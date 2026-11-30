@@ -8,14 +8,26 @@
 #
 # Runs on every pull request that touches a packaging input, so the scripts
 # cannot rot unexercised (the venue-bake workflow learned that the hard
-# way); on manual dispatch; and on a `v*` tag, where the artifacts are also
-# attached to a *draft* GitHub release for the author to publish — the only
-# route by which a release artifact is ever published (AGENTS.md).
+# way); nightly on main; on manual dispatch; and on a `v*` tag, where the
+# artifacts are also attached to a *draft* GitHub release for the author to
+# publish — the only route by which a release artifact is ever published
+# (AGENTS.md).
+#
+# A pull request packages Linux only. The macOS and Windows packages are
+# built nightly, on dispatch and on tags: every Cargo.lock bump touches a
+# packaging input, and the macOS leg is where runners are scarcest (#159's
+# macOS package job was never acquired and the run failed after 15
+# minutes). Dispatch this workflow on the branch to package all three
+# before merging a Qt or qtbridge bump (AGENTS.md, "Packaging and
+# releases").
 name: Release
 
 on:
   push:
     tags: ['v*']
+  schedule:
+    # Beside nightly.yml's App legs (19:17 UTC).
+    - cron: "37 19 * * *"
   workflow_dispatch:
   pull_request:
     paths:
@@ -38,11 +50,46 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  # A scheduled run on a commit that already packaged green on a scheduled
+  # run builds nothing; a failed night runs again the next night. Every
+  # other event packages.
+  gate:
+    name: New commits since the last green nightly package?
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - id: gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          last=$(gh api \
+            "repos/${{ github.repository }}/actions/workflows/release.yml/runs?event=schedule&status=success&branch=${{ github.ref_name }}&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""')
+          if [ "$last" = "$GITHUB_SHA" ]; then
+            echo "::notice::$GITHUB_SHA already packaged on a nightly run; nothing to do"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   package:
     name: Package (${{ matrix.os }})
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-24.04, macos-26, windows-2025]
+        # Pull requests package Linux only (see the header).
+        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"macos-26"},{"os":"windows-2025"}]' || '[]') }}
         include:
           - os: ubuntu-24.04
             script: tools/package/linux.sh
