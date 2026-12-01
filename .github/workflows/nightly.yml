@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The macOS and Windows App legs, moved out of ci.yml. Pull requests run
+# the Linux leg only: macOS arm64 runners queue for minutes under GitHub's
+# capacity limits and sometimes are never acquired (#159's macOS package
+# job waited 15 minutes and was cancelled without starting), and the
+# Windows leg took 6 to 13 minutes on every push. Both now run once a night
+# on main, and on dispatch for any branch: run this workflow by hand on a
+# pull request's branch before merging a change that is likely to break on
+# one platform only (a Qt, qtbridge, CXX or toolchain bump, build.rs,
+# platform-specific QML under qml/+windows/).
+#
+# The steps are the ones ci.yml ran on these runners. The Linux-only steps
+# (Xvfb gate walk, captures, release-profile walk) stay in ci.yml, and so
+# does the CXX generator alignment check: cargo metadata resolves every
+# target, so the Linux leg reads the same lockfile versions.
+name: Nightly (macOS, Windows)
+
+on:
+  schedule:
+    # 19:17 UTC, 03:17 in Singapore; the venue bake runs at 03:23 UTC.
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+
+# One run per ref at a time; a nightly is never cancelled by a dispatch.
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  # A scheduled run on a commit that already passed a scheduled run has
+  # nothing new to check, so it builds nothing. A failed or cancelled night
+  # does not count: the next night runs again. Dispatches always run.
+  gate:
+    name: New commits since the last green nightly?
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - id: gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          last=$(gh api \
+            "repos/${{ github.repository }}/actions/workflows/nightly.yml/runs?event=schedule&status=success&branch=${{ github.ref_name }}&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""')
+          if [ "$last" = "$GITHUB_SHA" ]; then
+            echo "::notice::$GITHUB_SHA already passed a nightly run; nothing to do"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  app:
+    name: App (${{ matrix.os }})
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, windows-2025]
+        include:
+          # aqt 3.3.0 cannot parse the Qt 6.11 Windows repository layout
+          # (miurahr/aqtinstall#1007: it looks for qt6_6112/qt6_6112/Updates.xml
+          # but Windows uses qt6_6112/qt6_6112_msvc2022_64/Updates.xml). The fix
+          # (miurahr/aqtinstall#1000) is merged to master but unreleased, so
+          # install aqt from the pinned merge commit on Windows only.
+          - os: windows-2025
+            aqt-source: git+https://github.com/miurahr/aqtinstall@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.98.1
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Qt 6.11
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.11.2'  # pinned; see ci.yml's App job and release.yml
+          aqtversion: '==3.3.*'
+          aqtsource: ${{ matrix.aqt-source }}
+          modules: 'qtquick3d qtshadertools qtquicktimeline qtgraphs'
+          cache: true
+      - name: Toolchain report
+        shell: bash
+        run: |
+          rustc --version
+          cargo --version
+          qmake -query QT_VERSION
+          balsam --version || echo "balsam not found on PATH"
+      - name: Build app
+        run: cargo build -p rowplay-app
+      - name: Clippy app
+        run: cargo clippy -p rowplay-app --all-targets -- -D warnings
+      - name: Smoke test binary starts (no display)
+        # No DYLD_FALLBACK_FRAMEWORK_PATH any more: build.rs emits the Qt
+        # lib dir as an LC_RPATH on macOS (docs/qt-bridges-notes.md note 10,
+        # Phase 9). Running the tests without the variable is what keeps
+        # that fix honest.
+        run: cargo test -p rowplay-app
+      # How the native Windows style looks (ADR 0015): nobody on the project
+      # runs Windows (#81), so CI takes the captures. The walk above runs
+      # offscreen, which draws no Quick 3D; these quick walks run in a real
+      # window on the runner's desktop, the replay on D3D11, for the Windows
+      # style and for FluentWinUI3 (the one the app selects on Windows,
+      # through qml/+windows/qtquickcontrols2.conf; the variable below
+      # overrides that file), light and dark. They are informational: a
+      # walk the runner cannot show is a finding, not a failed night.
+      - name: Windows captures in a real window (informational)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: bash
+        env:
+          ROWPLAY_GATE_PROFILE: quick
+          QT_QPA_PLATFORM: windows
+          QSG_RHI_BACKEND: d3d11
+        run: |
+          status=0
+          for style in Windows FluentWinUI3; do
+            for scheme in light dark; do
+              dir="$GITHUB_WORKSPACE/artifacts-windows/$style-$scheme"
+              echo "::group::$style, $scheme"
+              QT_QUICK_CONTROLS_STYLE=$style ROWPLAY_FORCE_COLOR_SCHEME=$scheme \
+                ROWPLAY_SMOKE_ARTIFACT_DIR="$dir" ROWPLAY_SMOKE_SCREENSHOT_DIR="$dir" \
+                cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture \
+                || { echo "::warning title=Windows capture walk::$style, $scheme failed"; status=1; }
+              echo "::endgroup::"
+            done
+          done
+          exit $status
+      - name: Upload the Windows captures
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-windows
+          path: |
+            artifacts-windows/*/*.png
+            artifacts-windows/*/gate-log.txt
+          if-no-files-found: warn
