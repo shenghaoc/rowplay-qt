@@ -1,0 +1,41 @@
+cold row run 1: first entry 3.75 s, walk 9.2 s, exit 0
+cold ski run 1: first entry 17.43 s, walk 23.4 s, exit 0
+cold bike run 1: first entry 16.88 s, walk 22.4 s, exit 0
+cold row run 2: first entry 3.71 s, walk 9.0 s, exit 0
+cold ski run 2: first entry 18.04 s, walk 24.3 s, exit 0
+cold bike run 2: first entry 17.12 s, walk 22.6 s, exit 0
+cold row run 3: first entry 3.55 s, walk 8.6 s, exit 0
+cold ski run 3: first entry 17.25 s, walk 23.0 s, exit 0
+cold bike run 3: first entry 16.89 s, walk 22.3 s, exit 0
+warm: primed the caches in 39.1 s (exit 0)
+warm row run 1: first entry 0.40 s, walk 5.0 s, exit 0
+warm ski run 1: first entry 15.34 s, walk 19.6 s, exit 0
+warm bike run 1: first entry 14.03 s, walk 18.1 s, exit 0
+warm row run 2: first entry 0.28 s, walk 4.7 s, exit 0
+warm ski run 2: first entry 14.18 s, walk 18.3 s, exit 0
+warm bike run 2: first entry 13.79 s, walk 18.1 s, exit 0
+warm row run 3: first entry 0.30 s, walk 5.0 s, exit 0
+warm ski run 3: first entry 13.75 s, walk 17.9 s, exit 0
+warm bike run 3: first entry 13.93 s, walk 18.1 s, exit 0
+
+Platform: Linux 6.18.44-fc-v1098, QPA xcb, API OpenGL, threaded render loop, debug build
+GPU: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 20.1.2, 256 bits) VERSION: 4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+
+Seconds are medians of the runs; the split columns are the first frame's, in ms.
+
+| Cache | Sport | Entry | Runs | Press → first frame (s) | GUI thread (ms) | Sync | Render | Swap | Shader gen (ms) | Pipelines (ms) | Pipelines | Each run (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cold | row | first | 3 | 3.71 | 7 | 26 | 947 | 2576 | 566 | 302 | 13 | 3.75, 3.71, 3.55 |
+| cold | row | again | 3 | 0.18 | 8 | 1 | 1 | 167 | 0 | 0 | 0 | 0.20, 0.17, 0.18 |
+| cold | ski | first | 3 | 17.43 | 370 | 27 | 915 | 16070 | 818 | 394 | 20 | 17.43, 18.04, 17.25 |
+| cold | ski | again | 3 | 0.14 | 10 | 1 | 1 | 111 | 0 | 0 | 0 | 0.12, 0.15, 0.14 |
+| cold | bike | first | 3 | 16.89 | 371 | 27 | 910 | 15590 | 679 | 330 | 18 | 16.88, 17.12, 16.89 |
+| cold | bike | again | 3 | 0.13 | 12 | 1 | 1 | 109 | 0 | 0 | 0 | 0.13, 0.12, 0.14 |
+| warm | row | first | 3 | 0.30 | 10 | 25 | 82 | 180 | 0 | 47 | 13 | 0.40, 0.28, 0.30 |
+| warm | row | again | 3 | 0.17 | 8 | 0 | 1 | 161 | 0 | 0 | 0 | 0.18, 0.17, 0.15 |
+| warm | ski | first | 3 | 14.18 | 396 | 29 | 116 | 13641 | 0 | 54 | 20 | 15.34, 14.18, 13.75 |
+| warm | ski | again | 3 | 0.13 | 8 | 1 | 1 | 114 | 0 | 0 | 0 | 0.13, 0.12, 0.13 |
+| warm | bike | first | 3 | 13.93 | 393 | 29 | 112 | 13385 | 0 | 46 | 18 | 14.03, 13.79, 13.93 |
+| warm | bike | again | 3 | 0.13 | 12 | 1 | 1 | 112 | 0 | 0 | 0 | 0.15, 0.13, 0.12 |
+
+logs: entry-before
