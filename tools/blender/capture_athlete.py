@@ -268,6 +268,10 @@ def main():
     originals = [p.read_text() for p in paths]
     main_qml = replace_once(originals[0], '            case 53: Replay.loadWorkout(1001); break     // rower demo workout',
                             '            case 53: Replay.pause(); Replay.loadGhost(-1); root.gateStep = 299; break')
+    # The walk's sequence is Rust's `gate::next_step`, which ends past the
+    # full walk's last step; the capture steps from 300 on count up by one.
+    main_qml = replace_once(main_qml, '            var next = finished === 0 ? 1 : Settings.gateNextStep(finished)',
+                            '            var next = finished === 0 ? 1 : finished >= 299 ? finished + 1 : Settings.gateNextStep(finished)')
     main_qml = replace_once(main_qml, '            switch (root.gateStep) {',
                             '            switch (root.gateStep) {\n'+'\n'.join(cases))
     anchor = '            result.saveToFile(Settings.screenshotDir + "/" + name + ".ppm")'
