@@ -1067,6 +1067,37 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             );
         }
     }
+    // Issue #102: the walk checks every replay grab once it is saved and
+    // logs "gate capture REFUSED <name>: <why>" for one that is fully
+    // transparent, flat or the previous sport's frame; the app then exits
+    // with status 3. Reported before the status, so the failure names the
+    // capture and the likely cause.
+    let refused: Vec<&str> = combined
+        .lines()
+        .filter(|line| line.contains("gate capture REFUSED"))
+        .collect();
+    assert!(
+        refused.is_empty(),
+        "the walk refused {} 3D capture(s) (issue #102):\n{}\n\napp log:\n{}",
+        refused.len(),
+        refused.join("\n"),
+        common::gate_log_lines(&combined)
+    );
+    // Under a platform that draws Quick 3D, the check must have run: a
+    // broken hook would otherwise pass every capture unseen.
+    let platform = std::env::var("QT_QPA_PLATFORM").unwrap_or_default();
+    if std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR").is_some()
+        && !platform.is_empty()
+        && platform != "offscreen"
+    {
+        assert!(
+            combined
+                .lines()
+                .any(|line| line.contains("gate capture ") && line.contains(" ok: opaque")),
+            "no replay capture was checked (\"gate capture <name> ok\")\n\napp log:\n{}",
+            common::gate_log_lines(&combined)
+        );
+    }
     assert!(
         output.status.success(),
         "gate walk exited with {}\nstderr:\n{stderr}",

@@ -11,6 +11,7 @@
 //! the `has_token` flag does — and every user-data string that can reach QML
 //! or a log line goes through `rowplay_core::privacy::redact`.
 
+pub mod capture_check;
 pub mod detail;
 pub mod gate;
 pub mod library;

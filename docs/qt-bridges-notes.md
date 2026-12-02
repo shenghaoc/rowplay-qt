@@ -987,6 +987,17 @@ Checked in native Metal captures and in the tools' output:
   frames are produced); screenshot CI steps need Xvfb/`xcb` (or a real
   Wayland session with software GL, which also works:
   `QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1`).
+- **Xvfb + llvmpipe runs the threaded render loop**, the same loop as a GPU
+  host (Qt 6.11.3, Mesa 25.2.8; `QSG_INFO=1` logs `threaded render loop`).
+  So `QSG_RENDER_LOOP=basic` is a real change of mechanism there, not a
+  restatement of what CI already runs (issue #102's first hypothesis).
+- **`QQuickWindow::grabWindow` is reachable from QML without C++**: QtTest's
+  `TestResult.grabImage(item)` calls it on the item's window and returns an
+  image QML can `save()`. Unlike `grabToImage` (a layer render pass on the
+  next frame), it renders the whole window into its own buffer and reads it
+  back. The gate uses it with `ROWPLAY_GATE_GRAB=window` (it needs the gate's
+  QtTest helper, `ROWPLAY_GATE_KEYS_QML`). Under llvmpipe the two paths'
+  replay captures agree within the 3D capture-noise bound (delta ≤ 3).
 - ID-based `.ts` catalogues need an empty `<source>` (see note 12); `lupdate`
   writes that shape itself, hand-written files with a non-empty source
   silently break `qsTrId` after `lrelease`.
