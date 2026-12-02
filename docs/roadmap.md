@@ -177,7 +177,7 @@ were delivered together as the bootstrap PR.
 
 ## Bridge maintenance (2026-09-26)
 
-Qt Bridge for Rust is pinned to 0.3.0; Rust MSRV is 1.88. Manual `RowPlay`
+Qt Bridge for Rust is pinned to 0.4.1 (0.3.0 until 2026-12-02, qt-bridges-notes #24); Rust MSRV is 1.88. Manual `RowPlay`
 1.0 singleton registration and the existing worker/frame paths are retained.
 The MSRV check is now `MSRV (Qt-free crates)`, with no version in its name,
 and the macOS App job verifies the CXX generator alignment before it builds.

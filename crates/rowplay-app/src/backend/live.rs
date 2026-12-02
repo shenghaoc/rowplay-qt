@@ -3,7 +3,7 @@
 //!
 //! Mirrors [`crate::backend::sync`]: `LiveSession` decides cadence on the Qt
 //! thread; `poll_recent` (or a demo no-op) runs off-thread; results travel
-//! over `mpsc` and a `QmlMethodInvoker` poke drains them via `pumpEvents`. A
+//! over `mpsc` and a `QThreadHandle` poke drains them via `pump_events`. A
 //! QML `Timer` (~50 ms while polling, ~1 s for `tick`) is the safety net.
 //!
 //! Live mode is logbook polling, not PM5 / Bluetooth / FTMS. "New" means a
@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use qtbridge::qobject;
-use qtbridge::{QmlElement, QmlMethodInvoker, QmlObject};
+use qtbridge::{QThreadHandle, QmlElement, QmlObject};
 use rowplay_platform::concept2::http::Concept2HttpClient;
 use rowplay_platform::live::{LivePollError, LivePollResult, poll_recent};
 use rowplay_platform::token_store::SecretToken;
@@ -86,7 +86,7 @@ impl Default for LiveBackend {
         };
 
         // Restore the persisted enable flag; the first `tick` starts the poll
-        // once the QObject (and invoker) is fully wired.
+        // once the QObject (and thread handle) is fully wired.
         if prefs.live_mode_enabled && can_enable {
             let now = SystemClock.now_ms();
             backend.session.enable(now);
@@ -366,7 +366,7 @@ impl LiveBackend {
         let (sender, receiver) = channel::<LiveEvent>();
         self.events = Some(receiver);
 
-        let invoker = self.get_qml_method_invoker();
+        let invoker = self.get_thread_handle();
         let cache = Arc::clone(&state.cache);
 
         if demo {
@@ -427,7 +427,7 @@ impl LiveBackend {
 
 fn finish(
     sender: &Sender<LiveEvent>,
-    invoker: &QmlMethodInvoker,
+    invoker: &QThreadHandle<LiveBackend>,
     outcome: Result<LivePollResult, LivePollError>,
     reschedule: bool,
 ) {
@@ -435,7 +435,13 @@ fn finish(
         outcome,
         reschedule,
     });
-    invoker.invoke_method("pumpEvents");
+    // `invoke_mut` aborts if the backend is already borrowed when the
+    // closure runs, which needs a nested event loop inside a `LiveBackend`
+    // slot. None spins one: the same reasoning as `sync::poke` (no
+    // `processEvents`, `exec` or `QEventLoop` in `src/` or `qml/`, and the
+    // `liveChanged` / `libraryRefreshRequested` handlers spin none either).
+    // `pump_events` mutates the session, so shared `invoke` is not enough.
+    invoker.invoke_mut(LiveBackend::pump_events);
 }
 
 fn run_live_poll(
@@ -444,7 +450,7 @@ fn run_live_poll(
     known_ids: &BTreeSet<i64>,
     reschedule: bool,
     sender: &Sender<LiveEvent>,
-    invoker: &QmlMethodInvoker,
+    invoker: &QThreadHandle<LiveBackend>,
 ) {
     let Ok(client) = Concept2HttpClient::new(token) else {
         finish(
