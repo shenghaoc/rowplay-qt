@@ -23,6 +23,26 @@ Reference check for the docs-only Blender roadmap revision (2026-09-27):
 fetched both repositories' current `main` and checked out the two SHAs above;
 both remain unchanged. No source, asset or fixture was copied or regenerated.
 
+## RowErg athlete oar-solve fixture (2026-12-02, refs #163)
+
+Reference check: fetched both repositories' current `main`. rowplay `main` is
+at `a3b4532e05605155014a90877328d70681d283ad`, ahead of the pin above.
+Between the pin and that commit, the only change to the sources and pack this
+fixture evaluates is the asset URL helper in `renderer3dV4Assets.ts`
+(`base` → `asset(...)`), which does not change the solve. rowplay-studio `main` is
+still `3d406a5b7677372de35fb0817c7133a2589c6564`. The pins above stay
+unchanged and the fixture is generated at the rowplay pin.
+
+| Web source / observable | Rust / Qt owner | Evidence and scope |
+| --- | --- | --- |
+| `renderer3dRowAvatar.ts` `placeArms` with the sampled skeleton (`refineV4Targets`, `sampleV4ArmRefinement`, `reachCorrections`), driven by `renderer3d.ts`'s RowErg lane order | `PoseSolver::pose` (`Posed::oar_yaw`) | `tools/gen-athlete-oar-parity.mjs` → `replay-athlete-oar-parity.json`, 128 samples × 2 sides. `the_posed_rower_shoulders_and_oar_inputs_match_the_web_athlete` passes: shoulders within 3.6e-9 m, draw, roll, preferred yaw, pin and inboard lever exact. `the_posed_rower_oar_yaw_matches_the_web_athlete` is `#[ignore]`d: the yaw is up to 0.0525 rad off, against a 1.04e-5 rad tolerance (see the divergence row "Rower oar solve, authored athlete"). |
+
+Until now `replay-rig-phase-parity.json` was the only record of the RowErg
+oar solve, and it records the web's procedural rig. With the authored athlete
+the web's own yaw differs from that rig's by up to 0.412 rad (23.6°) at the
+same poses. Most of the 21.7° gap that #163 reported is that web-internal
+difference, not the port.
+
 ## Blender Phase 5.0–5.1 contact audit (2026-09-27)
 
 Started from live `main` `2b13e718f4102add40b461d8d581fd5a87cd2da5`;
@@ -418,6 +438,7 @@ Web wins unless stated. "Kept from Studio" means the web has no equivalent.
 | `fmt_time` with huge hours | prints exponent notation | `--:--` | `--:--` beyond 1e15 hours | Same reasoning. |
 | `distance_band` labels | en dash (`3k–7k`) | hyphen (`3k-7k`) | web | Character-for-character parity; the fixture policy requires en dashes. |
 | Rower oar rotation composition | `oar.group.rotation = Euler(0, yaw, roll)` in three.js's default XYZ order — group quaternion `qy(yaw) ⊗ qz(roll)`, the roll's vertical lift (`inboard · sin(roll)`) is yaw-independent; the left oar mirrors only the visual child | Studio `ReplayRowerRig.applyPose` composed `qz(roll) ⊗ (qy(yaw) ⊗ mirror)` (doc said "roll after yaw") | web (fixed) | The Studio order scales the roll's handle lift by `cos(yaw)` — up to 6× short at the finish (`cos(1.4) ≈ 0.17`) — and was measured **0.181 m off the web's rendered grip at the catch** (`replay-rig-phase-parity.json` `handTargets`, rowplay#199: the pre-IK `v4HandTargets` surface). Fixed in `equipment::oar_rotations{,_from_yaws}` and both `pose.rs` grip-rebuild sites to `quat_mul(quat_mul(yaw, roll), mirror)`; the same family as the `armDraw` channel bug — invisible to contact residuals (the IK just reaches differently). Seventh defect found by fixtures. |
+| Rower oar solve, authored athlete (**open, not an approved divergence**; tracked in #163) | `placeArms` with the sampled skeleton: the solve starts from the shoulder **plus the settled wrist→palm contact offset** (0.0368 m), uses the structural shoulder→wrist reach `getArmReach` (proximal + distal, 0.7651 m), settles the arms on a first solve and solves again with the wrist's overshoot of that reach subtracted (`reachCorrections`, 126 of 256 sides, up to 0.0114 m) | — | one solve from the bare shoulder, with the reach `\|elbow − shoulder\| + \|contact − elbow\|` (0.8012–0.8015 m, palm offset included) | Measured against `replay-athlete-oar-parity.json`: the port's yaw is up to 0.0525 rad (3.01°) off the web's (mean 0.0142 rad), and equals the web's solve re-run with the port's law to 5.8e-9 rad. Each difference applied alone: correction up to 0.0174 rad, origin up to 0.123 rad, reach up to 0.0899 rad; they partly cancel. Shoulders (3.6e-9 m) and the oar inputs agree. `the_posed_rower_oar_yaw_matches_the_web_athlete` stays `#[ignore]`d until the arm-law decision; no pose or rig code changed. |
 | `distance_band` lowest band nominal | `(0 + min(750, 0)) / 2 = 0` | 375 | 375 | The web fixed its own quirk upstream (rowplay#202, adopted here with the reference bump to `173c6fa`); the port previously kept the web's 0 and had flagged it as a candidate upstream fix. The duration band had already been fixed the same way in the web, and the port matched then. |
 | `summarise_by_sport.best_pace` with no positive pace | `Infinity` sentinel | `0` | `None` | Representation only; `Option` is the idiomatic sentinel. Ties in the distance sort keep first-seen order (web, stable sort) rather than sorting by sport name (Studio). |
 | Personal bests | per sport, seven distances (`analytics.ts`); list variant across sports unless filtered (`workoutQuery.ts`) | one merged function with a sport filter, fastest across sports when unfiltered, plus 42 195 m | both web variants, seven distances | Studio's marathon distance and cross-sport merge are undocumented deviations. |

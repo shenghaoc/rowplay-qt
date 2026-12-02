@@ -2328,6 +2328,311 @@ mod tests {
         );
     }
 
+    /// Two float32 spacings at metre scale (`2 · f32::EPSILON` m): the
+    /// resolution at which the port and the web can agree on a point of the
+    /// posed skeleton. The athlete pack stores its rest pose and clip
+    /// keyframes as float32, three.js writes each interpolated keyframe back
+    /// into a float32 buffer while the port interpolates in f64, and the arm
+    /// chain sits within a couple of metres of the rig root.
+    const SKELETON_RESOLUTION: f64 = 2.0 * f32::EPSILON as f64;
+
+    /// One sample of `replay-athlete-oar-parity.json`, posed by the port the
+    /// way the replay poses a RowErg frame: the fixture's stroke-pose echo →
+    /// rig pose → contact targets and grip frames → [`PoseSolver::pose`] at
+    /// the web's clip time.
+    struct AthleteOarSample {
+        label: String,
+        web: serde_json::Value,
+        oar: RowerOarInputs,
+        posed: Posed,
+    }
+
+    fn athlete_oar_samples() -> (PoseSolver, Vec<AthleteOarSample>) {
+        use crate::replay::grip::{grip_frames, warped_cycle};
+        let fixture: serde_json::Value =
+            rowplay_fixtures::load_json("replay-athlete-oar-parity.json")
+                .expect("the athlete oar fixture (tools/gen-athlete-oar-parity.mjs)");
+        // The web solved with the pack the port loads.
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/replay");
+        for (name, recorded) in fixture["assetSha256s"].as_object().expect("assetSha256s") {
+            let bytes = std::fs::read(assets.join(name)).expect("vendored athlete pack file");
+            assert_eq!(
+                rowplay_fixtures::sha256_hex(&bytes),
+                recorded.as_str().expect("sha256"),
+                "{name}: the fixture was recorded with a different athlete pack"
+            );
+        }
+        let athlete = vendored();
+        let solver = PoseSolver::new(&athlete).expect("solver");
+        let clip = athlete.clip_for("rower").expect("row clip");
+        let samples: Vec<AthleteOarSample> = fixture["samples"]
+            .as_array()
+            .expect("samples")
+            .iter()
+            .map(|web| {
+                let pose = stroke_pose_from_echo(&web["pose"]);
+                let meters = web["meters"].as_f64().expect("meters");
+                let rig = solve_rig_pose(Sport::Rower, &pose, meters, false);
+                let targets = rig_targets(&rig);
+                let frames = grip_frames(Sport::Rower, &rig, None, warped_cycle(pose.warped_phase));
+                let time =
+                    clip_fraction(pose.cycle_frac, pose.phase, pose.drive_frac, clip.drive_end)
+                        * f64::from(clip.duration);
+                let posed = solver.pose(
+                    &athlete,
+                    Sport::Rower,
+                    clip,
+                    time,
+                    &targets.contacts,
+                    &frames,
+                    targets.oar,
+                );
+                AthleteOarSample {
+                    label: format!(
+                        "{} sweep, phase {}",
+                        web["sweep"].as_str().expect("sweep"),
+                        web["phaseIndex"]
+                    ),
+                    web: web.clone(),
+                    oar: targets.oar.expect("the rower rig has oar inputs"),
+                    posed,
+                }
+            })
+            .collect();
+        assert_eq!(samples.len(), 128, "two sweeps of 64 RowErg samples");
+        (solver, samples)
+    }
+
+    fn json_vec3(value: &serde_json::Value) -> [f64; 3] {
+        let axis = |index: usize| value[index].as_f64().expect("vector component");
+        [axis(0), axis(1), axis(2)]
+    }
+
+    /// World (rig-root) position of `joint` in a posed skeleton, through the
+    /// FK the solver's workspace runs.
+    fn posed_joint_world(solver: &PoseSolver, posed: &Posed, joint: usize) -> [f64; 3] {
+        let mut chain = vec![joint];
+        while let Some(parent) = solver.parent_of(*chain.last().expect("chain")) {
+            chain.push(parent);
+        }
+        let mut position = [0.0f64; 3];
+        let mut orientation = [0.0f64, 0.0, 0.0, 1.0];
+        for &index in chain.iter().rev() {
+            let local = &posed.locals[index];
+            position = add(position, rotate(orientation, local.translation));
+            orientation = quat_mul(orientation, local.rotation);
+        }
+        position
+    }
+
+    /// Everything the RowErg oar solve reads that is not the arm law: the
+    /// web athlete's sampled shoulders and the rig's oar inputs, against
+    /// `replay-athlete-oar-parity.json` (the web's authored athlete, driven
+    /// through its real controller; refs issue #163).
+    ///
+    /// Measured 2026-12-02 over all 256 sides: the port's upper-arm joint is
+    /// within 3.6e-9 m of the shoulder the web sampled, and the draw, blade
+    /// roll, preferred yaw, oar pin and inboard lever agree exactly. So the
+    /// port and the web solve from the same skeleton and the same oar, and
+    /// any yaw difference in
+    /// [`the_posed_rower_oar_yaw_matches_the_web_athlete`] is the arm law.
+    #[test]
+    fn the_posed_rower_shoulders_and_oar_inputs_match_the_web_athlete() {
+        let (solver, samples) = athlete_oar_samples();
+        for sample in &samples {
+            let web = &sample.web;
+            let draw = web["armDraw"].as_f64().expect("armDraw");
+            assert!(
+                (sample.oar.draw - draw).abs() <= 1e-12,
+                "{}: draw {} vs web {draw}",
+                sample.label,
+                sample.oar.draw
+            );
+            let seat = json_vec3(&web["seat"]);
+            for (index, side) in web["sides"].as_array().expect("sides").iter().enumerate() {
+                let sign = side["side"].as_f64().expect("side");
+                let number = |key: &str| side[key].as_f64().unwrap_or_else(|| panic!("{key}"));
+                let label = format!("{} side {sign}", sample.label);
+                for (name, port, recorded) in [
+                    ("roll", -sign * sample.oar.roll, number("roll")),
+                    (
+                        "preferred yaw",
+                        sign * sample.oar.preferred_yaw,
+                        number("preferredYaw"),
+                    ),
+                    (
+                        "inboard",
+                        -sign * geometry::ROW_INBOARD_CONTACT,
+                        number("inboard"),
+                    ),
+                ] {
+                    assert!(
+                        (port - recorded).abs() <= 1e-12,
+                        "{label}: {name} {port} vs web {recorded}"
+                    );
+                }
+                let pin = add(seat, json_vec3(&side["pin"]));
+                let oarlock = [
+                    sign * geometry::ROW_OARLOCK[0],
+                    geometry::ROW_OARLOCK[1],
+                    geometry::ROW_OARLOCK[2],
+                ];
+                assert!(
+                    length(sub(pin, oarlock)) <= 1e-12,
+                    "{label}: pin {pin:?} vs oarlock {oarlock:?}"
+                );
+                let upper = solver.bindings[index].upper;
+                let shoulder = posed_joint_world(&solver, &sample.posed, upper);
+                let web_shoulder = add(seat, json_vec3(&side["shoulder"]));
+                let gap = length(sub(shoulder, web_shoulder));
+                assert!(
+                    gap <= SKELETON_RESOLUTION,
+                    "{label}: port shoulder {shoulder:?} is {gap} m from the web's sampled \
+                     {web_shoulder:?}"
+                );
+            }
+        }
+    }
+
+    /// The port's composed RowErg oar yaw (`Posed::oar_yaw`) against the yaw
+    /// the web's authored athlete renders at the same pose, end to end
+    /// (refs issue #163). `replay-athlete-oar-parity.json` drives the real
+    /// web avatar and athlete controller through `refineV4Targets`, the
+    /// two-pass hero solve in `placeArms`.
+    ///
+    /// Tolerance, from the fixture: the port and the web pose the same
+    /// skeleton to [`SKELETON_RESOLUTION`] (the sibling test holds the
+    /// shoulders to it), so a port on the web's law would differ by at most
+    /// that resolution on the reach origin and on the requested reach, times
+    /// the solve's sensitivity to each. The sensitivities are measured here
+    /// at every recorded solution by central differences through
+    /// `solve_rower_oar_yaw`, which reproduces each recorded yaw first. At
+    /// the 2026-12-02 fixture both worst values are 21.8 rad/m (the yaw
+    /// depends on the origin only through the grip's distance from it, so
+    /// the origin gradient's norm equals the reach sensitivity): a tolerance
+    /// of 1.04e-5 rad.
+    ///
+    /// Measured 2026-12-02 (ignored until the arm-law decision): the port is
+    /// up to 0.0525 rad (3.01°) off the web, base sweep phase 35, left oar,
+    /// and 0.0142 rad (0.81°) on average; every one of the 256 sides is
+    /// outside the tolerance. The port's yaw equals the web's solve re-run
+    /// with the port's law to 5.8e-9 rad, and that law differs from the
+    /// web's in three places (each applied alone, in this order):
+    ///
+    /// - The reach correction: the web settles the arms on its first solve,
+    ///   measures the settled wrist's overshoot of the structural reach
+    ///   (126 of 256 sides, up to 0.0114 m) and solves again; the port solves
+    ///   once. Up to 0.0174 rad.
+    /// - The reach origin: the web solves from the shoulder plus the settled
+    ///   wrist→palm contact offset (0.0368 m long); the port from the bare
+    ///   shoulder. Up to 0.123 rad.
+    /// - The arm reach: the web's structural shoulder→wrist reach
+    ///   (`getArmReach`, 0.7651 m) against the port's
+    ///   `|elbow − shoulder| + |contact − elbow|`, which includes the palm
+    ///   offset (0.8012–0.8015 m). Up to 0.0899 rad.
+    ///
+    /// The terms partly cancel. For scale, the web's own athlete yaw differs
+    /// from its procedural rig's (`replay-rig-phase-parity.json`, the
+    /// comparison the issue reported) by up to 0.412 rad (23.6°).
+    #[test]
+    #[ignore = "refs issue #163: the posed oar yaw is up to 0.0525 rad (3.01 deg) off the web \
+                athlete's, against a 1.04e-5 rad tolerance; the arm-law fix is a separate \
+                decision"]
+    fn the_posed_rower_oar_yaw_matches_the_web_athlete() {
+        let (_, samples) = athlete_oar_samples();
+        let wrapped = |a: f64, b: f64| {
+            let delta = (a - b).rem_euclid(std::f64::consts::TAU);
+            delta.min(std::f64::consts::TAU - delta)
+        };
+        // The tolerance: the solve's worst sensitivities at the web's own
+        // solutions, times the skeleton resolution.
+        let step = 1e-7;
+        let (mut origin_sensitivity, mut reach_sensitivity) = (0.0f64, 0.0f64);
+        for sample in &samples {
+            for side in sample.web["sides"].as_array().expect("sides") {
+                let number = |key: &str| side[key].as_f64().unwrap_or_else(|| panic!("{key}"));
+                let pin = json_vec3(&side["pin"]);
+                let origin = json_vec3(&side["reachOrigin"]);
+                let solve = |origin: [f64; 3], reach: f64| {
+                    solve_rower_oar_yaw(
+                        origin,
+                        pin[0],
+                        pin[1],
+                        pin[2],
+                        number("inboard"),
+                        number("roll"),
+                        reach,
+                        number("preferredYaw"),
+                        true,
+                    )
+                };
+                let reach = number("requestedReach");
+                assert!(
+                    wrapped(solve(origin, reach), number("renderedYaw")) <= 1e-9,
+                    "{}: the recorded inputs do not reproduce the rendered yaw",
+                    sample.label
+                );
+                let mut gradient = [0.0f64; 3];
+                for (axis, slot) in gradient.iter_mut().enumerate() {
+                    let (mut ahead, mut behind) = (origin, origin);
+                    ahead[axis] += step;
+                    behind[axis] -= step;
+                    *slot = (solve(ahead, reach) - solve(behind, reach)) / (2.0 * step);
+                }
+                origin_sensitivity = origin_sensitivity.max(length(gradient));
+                reach_sensitivity = reach_sensitivity.max(
+                    ((solve(origin, reach + step) - solve(origin, reach - step)) / (2.0 * step))
+                        .abs(),
+                );
+            }
+        }
+        let tolerance = (origin_sensitivity + reach_sensitivity) * SKELETON_RESOLUTION;
+
+        let mut worst = (0.0f64, String::new());
+        let (mut total, mut outside) = (0.0f64, 0usize);
+        let mut count = 0usize;
+        for sample in &samples {
+            let yaws = sample
+                .posed
+                .oar_yaw
+                .expect("the rower pose composes oar yaws");
+            for (index, side) in sample.web["sides"]
+                .as_array()
+                .expect("sides")
+                .iter()
+                .enumerate()
+            {
+                let rendered = side["renderedYaw"].as_f64().expect("renderedYaw");
+                let delta = wrapped(yaws[index], rendered);
+                total += delta;
+                count += 1;
+                if delta > tolerance {
+                    outside += 1;
+                }
+                if delta > worst.0 {
+                    worst = (
+                        delta,
+                        format!(
+                            "{} side {}: port {} vs web {rendered}",
+                            sample.label, side["side"], yaws[index]
+                        ),
+                    );
+                }
+            }
+        }
+        assert!(
+            worst.0 <= tolerance,
+            "posed oar yaw vs the web athlete: worst {} rad ({:.3} deg) at {}; mean {} rad; \
+             {outside} of {count} sides outside the {tolerance:e} rad tolerance (sensitivity \
+             {origin_sensitivity} rad/m to the reach origin, {reach_sensitivity} rad/m to the \
+             requested reach)",
+            worst.0,
+            worst.0.to_degrees(),
+            worst.1,
+            total / count as f64,
+        );
+    }
+
     #[test]
     fn bike_feet_ride_the_pedals_and_the_pelvis_sits_over_the_bracket() {
         let pose = fallback_stroke_pose(Sport::Bike, 2.0, 85.0);

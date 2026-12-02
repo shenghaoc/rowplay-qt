@@ -146,6 +146,12 @@ and reshape its mid-body/cockpit only if a mismatch remains. Keep its 7.8 m
 length, grip semantics and oarlock/rig contract unless separately decided;
 never uniformly widen the hull or lose bow/stern slenderness.
 
+A prerequisite has landed (refs #163): `replay-athlete-oar-parity.json`
+records the RowErg oar solve of the web's authored athlete. The port's
+shoulders and oar inputs match it, but its composed yaw is up to 0.0525 rad
+(3.01°) off. That test stays ignored until the arm-law decision, and no oar,
+oarlock or stretcher fit starts before it passes.
+
 ### Blender Phase 7: wake, foam, spray and final water polish (planned)
 
 [Phase 7](../.kiro/specs/blender-07-water-polish/tasks.md) follows hero fit.
