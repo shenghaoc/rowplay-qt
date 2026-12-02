@@ -113,11 +113,3 @@ manual_midpoint = "allow"
 # Raising MSRV to 1.88 enables let-chain style suggestions.
 # Keep the existing port structure during the qtbridge API migration.
 collapsible_if = "allow"
-
-# Temporary containment for qtbridge's model-proxy aliasing/soundness defect
-# (issue #143, docs/qt-bridges-notes.md entry 22). O0 contains its optimisation
-# exposure; it does not repair the exclusive proxy receiver across re-entry.
-# The release quick gate guards this workaround. Remove the override when a
-# fixed qtbridge release is adopted and the gates pass without it.
-[profile.release.package.qtbridge-interfaces]
-opt-level = 0

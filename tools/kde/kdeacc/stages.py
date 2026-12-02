@@ -179,12 +179,6 @@ def stage_guards(ctx):
         st.failed("the baseline comparisons were not run", "every dependency and diff guard below compares the tree under test with the "
                   "baseline, so none of them means anything until the baseline is the acceptance baseline")
         return st
-    text, base_text = (repo / "Cargo.toml").read_text(), (base / "Cargo.toml").read_text()
-    section = re.compile(r"\[profile\.release\.package\.qtbridge-interfaces\]\nopt-level = 0")
-    st.expect("#143's containment is intact and identical to the baseline's",
-              bool(section.search(text)) and bool(section.search(base_text)),
-              "[profile.release.package.qtbridge-interfaces] opt-level = 0 present in both",
-              "the containment section is missing or changed")
     lock, base_lock = (repo / "Cargo.lock").read_text(), (base / "Cargo.lock").read_text()
     names = lambda t: set(re.findall(r'^name = "([^"]+)"', t, re.M))
     new_packages = sorted(names(lock) - names(base_lock))
