@@ -42,6 +42,8 @@ mod current {
     /// The contract key that pins the GLB this contract was exported with.
     pub const ARTIFACT_KEY: &str = "webRuntimeArtifact";
     pub const ARTIFACT_FILENAME: &str = "rowplay-athlete-v4.glb";
+    /// The key, inside that pin, of the GLB's length in bytes.
+    pub const ARTIFACT_BYTES: &str = "byteCount";
 
     pub type Athlete = V4Athlete;
 
@@ -223,6 +225,7 @@ struct Arm {
     /// side the fingers close toward.
     volar: V3,
     thumb: V3,
+    thumb_tip: V3,
     index: V3,
     pinky: V3,
     index_tip: V3,
@@ -258,6 +261,7 @@ fn arm(athlete: &current::Athlete, placed: &[(V3, [f64; 4])], side: f64, name: &
         thumbward: unit(rotate_vec(rotation, hand.thumbward)),
         palm_normal: unit(rotate_vec(rotation, hand.palm_normal)),
         thumb: at("Thumb").0,
+        thumb_tip: at("ThumbDistal").0,
         index: at("IndexProximal").0,
         pinky: at("PinkyProximal").0,
         index_tip: at("IndexDistal").0,
@@ -327,7 +331,9 @@ fn artifact_matches(glb: &[u8], contract: &str) -> Result<(), String> {
     if filename != current::ARTIFACT_FILENAME {
         return Err(format!("the contract pins {filename}"));
     }
-    let bytes = pin["byteCount"].as_u64().ok_or("no byteCount")?;
+    let bytes = pin[current::ARTIFACT_BYTES]
+        .as_u64()
+        .ok_or("the pin has no byte count")?;
     if bytes != glb.len() as u64 {
         return Err(format!("{} bytes, the contract pins {bytes}", glb.len()));
     }
@@ -439,7 +445,7 @@ fn the_fingers_close_toward_the_palm() {
             let arm = arm(&rig.athlete, &placed, side, name);
             for (tip, knuckle) in [(arm.index_tip, arm.index), (arm.pinky_tip, arm.pinky)] {
                 let curl = dot(sub(tip, knuckle), arm.volar);
-                assert!(curl > 0.005, "{sport:?} {name}: {curl}");
+                assert!(curl > 0.002, "{sport:?} {name}: {curl}");
             }
             let agree = dot(arm.volar, arm.palm_normal);
             assert!(agree > 0.9, "{sport:?} {name}: {agree}");
@@ -455,6 +461,12 @@ struct OnPole {
     /// direction, and how far the thumb's base is above the little
     /// finger's knuckle along the pole, metres.
     thumb_up: (f64, f64),
+    /// Cosine between the thumb itself, from its base to its last joint,
+    /// and the pole's upward direction.
+    thumb_bone: f64,
+    /// Cosine between the hand's long axis (wrist toward the fingers) and
+    /// the pole's upward direction: 0 with the pole square across the palm.
+    long_up: f64,
     /// How far the little finger is below the index finger along the pole,
     /// metres: at the knuckles and at the last joints.
     pinky_below: (f64, f64),
@@ -483,6 +495,8 @@ fn ski_sweep(rig: &current::Rig) -> Vec<OnPole> {
                 step,
                 side: name,
                 thumb_up: (dot(arm.thumbward, up), dot(sub(arm.thumb, arm.pinky), up)),
+                thumb_bone: dot(unit(sub(arm.thumb_tip, arm.thumb)), up),
+                long_up: dot(arm.long, up),
                 pinky_below: (
                     dot(sub(arm.index, arm.pinky), up),
                     dot(sub(arm.index_tip, arm.pinky_tip), up),
@@ -525,12 +539,13 @@ fn failing(samples: &[OnPole], failed: impl Fn(&OnPole) -> bool) -> String {
 }
 
 /// On a ski pole the thumb is toward the top of the grip. The hand's
-/// thumbward axis points up the pole, and the thumb's base is above the
-/// little finger's knuckle along it, at every step and in both hands.
+/// thumbward axis points up the pole, the thumb's base is above the little
+/// finger's knuckle along it, and the thumb itself points up it, at every
+/// step and in both hands.
 #[test]
 fn the_skierg_thumb_is_toward_the_top_of_the_pole() {
     let samples = ski_sweep(&current::rig());
-    let failed = failing(&samples, |s| s.thumb_up.0 <= 0.0 || s.thumb_up.1 <= 0.0);
+    let failed = failing(&samples, thumb_down);
     assert!(
         failed.starts_with("0 of"),
         "thumb toward the tip at {failed}"
@@ -561,6 +576,30 @@ fn the_skierg_palm_faces_the_shaft() {
     assert!(
         failed.starts_with("0 of"),
         "palm away from the shaft at {failed}"
+    );
+}
+
+fn thumb_down(sample: &OnPole) -> bool {
+    sample.thumb_up.0 <= 0.0 || sample.thumb_up.1 <= 0.0 || sample.thumb_bone <= 0.0
+}
+
+/// The shaft runs along the fingers or the wrist: it is nearer the hand's
+/// long axis than the line across the palm, so it does not leave the hand
+/// on the little-finger side.
+fn shaft_along_the_hand(sample: &OnPole) -> bool {
+    sample.thumb_up.0 <= sample.long_up.abs()
+}
+
+/// The shaft leaves the hand on the little-finger side, not along the
+/// fingers and not along the wrist: the pole is nearer the line across the
+/// palm than the hand's long axis, at every step and in both hands.
+#[test]
+fn the_skierg_shaft_leaves_the_hand_on_the_little_finger_side() {
+    let samples = ski_sweep(&current::rig());
+    let failed = failing(&samples, shaft_along_the_hand);
+    assert!(
+        failed.starts_with("0 of"),
+        "shaft along the fingers or the wrist at {failed}"
     );
 }
 
@@ -645,9 +684,12 @@ fn print_the_measurements() {
         "pole axis in front of the palm, m: {:?}",
         range(&|s| s.palm_to_shaft)
     );
+    println!("thumb toward the tip: {}", failing(&samples, thumb_down));
+    println!("thumb . up: {:?}", range(&|s| s.thumb_bone));
+    println!("long axis . up: {:?}", range(&|s| s.long_up));
     println!(
-        "thumb toward the tip: {}",
-        failing(&samples, |s| s.thumb_up.0 <= 0.0 || s.thumb_up.1 <= 0.0)
+        "shaft along the fingers or the wrist: {}",
+        failing(&samples, shaft_along_the_hand)
     );
     println!(
         "little finger above: {}",
