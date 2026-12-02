@@ -14,8 +14,8 @@ the copy of the web's hero athlete that the app drew until 2026-12-02; it
 is removed from the tree. "The web reference rig" is the test fixture that
 holds the web's hero athlete without its mesh. Measurements below that name
 the old athlete were taken while it was in the tree. The decision does not
-accept the athlete: draft PR #141 stays blocked, and the Layer B rerun is in
-progress.
+accept the athlete: draft PR #141 stays blocked. The Layer B rerun is done
+(macOS, 2026-12-02) and is reported [below](#layer-b-rerun-on-macos-measured-2026-12-02).
 
 The source decision was renumbered from ADR 0018 to ADR 0019 when this stack
 was rebased onto `main` on 2026-12-02; `main` had taken 0018 for the Plasma
@@ -25,8 +25,9 @@ with. They name the same decision and the pre-rebase commits.
 The pre-rebase heads are kept on GitHub as `archive/05a-pre-rebase-a6fe62d`
 and `archive/05b-pre-rebase-d094b4d`, so the evidence's pinned commit
 `5f7f0c6` stays reachable. It is not an ancestor of the rebased branch: the
-capture tool's ancestry check will ask for new captures, and none has been
-taken since the rebase.
+capture tool's ancestry check asks for new captures. The macOS captures of
+2026-12-02 are the only ones taken since the rebase; no Linux capture has
+been.
 
 ## Fixed-posture reach blocker
 
@@ -589,6 +590,47 @@ with a zero cross product. The right hand then flipped for single frames
 (step 1561 on arm64). `quat_from_unit_vectors` in `rowplay-core` now takes
 the half turn there too, and
 `opposite_unit_vectors_take_a_half_turn_whatever_their_rounding` pins it.
+
+## Layer B rerun on macOS (measured 2026-12-02)
+
+This is macOS evidence only (Apple M5, cocoa + Metal, Qt 6.11.2, a 2x
+display): [evidence and reproduction](evidence/blender054-macos/README.md).
+It is a measurement, not acceptance. Layer C has not started.
+
+The instrument holds: the native hand masks match the CPU-skinned
+silhouettes at IoU 0.9948 or better over 28 masks, and no hold ran out its
+bound. Rendered-skin contact, for the worse hand:
+
+| Phase | Helpers | Palm gap | Finger gap | Fingers inside the grip |
+| --- | --- | ---: | ---: | --- |
+| RowErg catch | 8/10 | 2.5 mm | 0 | 45–65 %, to 22.9 mm |
+| RowErg mid-drive | 8/10 | 0 | 0 | 41–69 %, to 22.9 mm |
+| RowErg finish | 8/10 | 0 | 0 | 20–44 %, to 13.6 mm |
+| RowErg half-slide | 8/10 | 0 | 0 | 42–71 %, to 23.0 mm |
+| SkiErg approach | 10/10 | 5.4 mm | 0 | 19–34 %, to 13.9 mm |
+| SkiErg plant | 10/10 | 3.3 mm | 0 | 18–24 %, to 15.1 mm |
+| SkiErg pull | 10/10 | 5.2 mm | 0 | 19–25 %, to 14.6 mm |
+| SkiErg release | 10/10 | 0 | **9.2–24.6 mm** | none |
+| SkiErg recovery | 10/10 | 5.4 mm | 0 | 19–24 %, to 14.6 mm |
+| BikeErg top | 10/10 | 13.1 mm | 0; pinky 2.9 mm | 1–20 %, to 13.6 mm |
+| BikeErg quarter | 10/10 | 13.1 mm | 0; pinky 0.5 mm | 2–17 %, to 12.3 mm |
+
+- The BikeErg skin reaches the hoods. Before the hip hinge the nearest
+  finger was 35.5 mm (top) and 48.5 mm (quarter) away, on Linux. The
+  conservative reach bound, which fell short by at least 18.8 mm, now
+  exceeds the hood's distance by at least 141.0 mm.
+- The SkiErg holds the grip in four of five phases. At the release the
+  fingers are 9.2 to 24.6 mm off it (109.9 mm before): that phase is in the
+  window where the arm's usable reach runs out.
+- The RowErg skin touches in every phase, as before. The thumb stays open.
+- In every closed phase the fingers pass into the grip, on the RowErg to
+  the handle's axis. The helper chains close on the grip's surface and the
+  skin around them is thicker than they assume. Layer C owns that
+  calibration. Nothing is fitted here.
+- The SkiErg release reads 10/10 helpers with every finger off the grip:
+  helper counts do not prove skin contact.
+- Deformation is unchanged and still needs refinement (torso, upper arms,
+  digits, palms).
 
 ## Candidate findings and remaining work
 
