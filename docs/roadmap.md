@@ -1393,7 +1393,8 @@ stack of five PRs merged bottom-up (spec, "Round 2"):
    split's number), and the detail header's name lost an English
    "intervals". The errors and statuses were audited path by path, and
    the application menu holds no Quit or window items (it never did).
-   Access keys are assessed in #104, not implemented.
+   Access keys are assessed in #104, not implemented. (Phase 1 has since
+   been implemented: "Access keys (ADR 0019)" below.)
 5. `docs/design-system-round-2`: ADR 0013's round-2 notes (what was not
    adopted, and why: Mica and acrylic, Kirigami and qqc2-desktop-style,
    HarmonyOS Sans and the Huawei visual language), the AGENTS.md style
@@ -1585,3 +1586,34 @@ and re-measured unchanged after the host moved to Plasma 6.7.5, KDE Frameworks
 - Local packaging on a Fedora 44 host produces a broken AppImage: linuxdeploy's
   pinned tools corrupt RELR-packed system libraries. Package comparisons are
   built in `ubuntu:24.04` (`tools/kde/ubuntu-package.sh`; `linux.sh`'s header).
+
+## Access keys (ADR 0019)
+
+Alt+letter on Windows and Linux, as #104 designed it. The spec is
+`.kiro/specs/ui-access-keys/`.
+
+- **Phase 1 (this change): the infrastructure, the menus and the dialogs.**
+  - The letters are a table of the desktop supplement in
+    `tools/convert-locales.mjs` (`ACCESS_KEYS`, 13 keys × 6 languages). It
+    generates `desktop.mnemonic.<key>` ids (`&Replay`, `重放(&R)`) and stops
+    on a letter that is not in its string outside its placeholders.
+  - QML asks with `Tr.m`, which gives the plain text on macOS.
+  - The style's controls strip the `&`, underline the letter and bind
+    Alt+letter. `AccessKeyCues` shows a dialog's underlines only while Alt
+    is held. Menus, and the zh and ja texts, keep Qt's underline.
+  - In use on the application menu, About included, the sort menu, the
+    logout dialog and the About dialog's standard button.
+  - `i18n_parity` lists the contexts and fails on a letter missing from its
+    string, a letter shared in one context, a key with letters in some
+    languages only, an unlisted `Tr.m` id, and an Alt+letter shortcut.
+  - The gate walk's keyboard contract presses every letter and holds Alt in
+    both dialogs (20 lines). It runs offscreen and on a display with a
+    window manager.
+  - Not yet done: a native check on KDE Plasma, and the review of the de, es
+    and fr letters by native speakers. Windows is checked in #81.
+- **Phase 2 (planned): the screens' push buttons and the settings rows.**
+  Replay, Explore demo, Connect, Retry sync, Cancel, Check now, Close, the
+  two sync buttons and About's Open log folder, then each settings row, whose letter sits in its
+  label and acts on its control through a `Shortcut` (Qt Quick has no
+  buddy). The window context has to be listed screen by screen, and Alt
+  pressed while a menu is open closes it and sends the letter to the window.

@@ -5109,5 +5109,83 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>システムのキーチェーンを利用できないため、トークンを保存できません。詳細はログを確認してください。</translation>
     </message>
+    <message id="desktop.mnemonic.nav.dashboard">
+        <source></source>
+        <oldsource>&amp;Dashboard</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>ダッシュボード(&amp;D)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.search">
+        <source></source>
+        <oldsource>&amp;Search</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>検索(&amp;S)</translation>
+    </message>
+    <message id="desktop.mnemonic.pwa.reload">
+        <source></source>
+        <oldsource>&amp;Reload</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>再読み込み(&amp;R)</translation>
+    </message>
+    <message id="desktop.mnemonic.settings.title">
+        <source></source>
+        <oldsource>&amp;Account &amp;&amp; data</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>アカウントとデータ(&amp;A)</translation>
+    </message>
+    <message id="desktop.mnemonic.nav.about">
+        <source></source>
+        <oldsource>A&amp;bout {app}</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>{app} について(&amp;B)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortDate">
+        <source></source>
+        <oldsource>&amp;Date</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>日付(&amp;D)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortDistance">
+        <source></source>
+        <oldsource>Di&amp;stance</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>距離(&amp;S)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortTime">
+        <source></source>
+        <oldsource>&amp;Time</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>時間(&amp;T)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortPace">
+        <source></source>
+        <oldsource>&amp;Pace</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>ペース(&amp;P)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortPower">
+        <source></source>
+        <oldsource>Po&amp;wer</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>パワー(&amp;W)</translation>
+    </message>
+    <message id="desktop.mnemonic.auth.logout">
+        <source></source>
+        <oldsource>&amp;Log out</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>ログアウト(&amp;L)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.compareCancel">
+        <source></source>
+        <oldsource>&amp;Cancel</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>キャンセル(&amp;C)</translation>
+    </message>
+    <message id="desktop.mnemonic.common.dismiss">
+        <source></source>
+        <oldsource>&amp;Dismiss</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>閉じる(&amp;D)</translation>
+    </message>
 </context>
 </TS>

@@ -385,40 +385,47 @@ ApplicationWindow {
                             // shell's commands (macOS gets the native menu
                             // bar instead). The style's menu items show no
                             // shortcut; the toolbar's tooltips name them.
+                            // Each item has an access key (Tr.m, ADR 0019):
+                            // the open menu takes the bare letter.
                             Menu {
                                 id: appMenu
                                 x: menuButton.width - width
                                 y: menuButton.height + Theme.spacingXSmall
 
                                 MenuItem {
-                                    text: Tr.t("nav.dashboard")
-                                    Accessible.name: text
+                                    id: dashboardItem
+                                    text: Tr.m("nav.dashboard")
+                                    Accessible.name: Tr.t("nav.dashboard")
                                     onTriggered: root.showDashboard()
                                 }
                                 MenuItem {
-                                    text: Tr.t("workoutList.search")
-                                    Accessible.name: text
+                                    id: searchItem
+                                    text: Tr.m("workoutList.search")
+                                    Accessible.name: Tr.t("workoutList.search")
                                     enabled: findShortcut.enabled
                                     onTriggered: root.focusSearch()
                                 }
                                 MenuItem {
-                                    text: Tr.t("pwa.reload")
-                                    Accessible.name: text
+                                    id: reloadItem
+                                    text: Tr.m("pwa.reload")
+                                    Accessible.name: Tr.t("pwa.reload")
                                     enabled: !Sync.isRunning
                                     onTriggered: Library.reload()
                                 }
                                 MenuSeparator {}
                                 MenuItem {
-                                    text: Tr.t("settings.title")
-                                    Accessible.name: text
+                                    id: settingsItem
+                                    text: Tr.m("settings.title")
+                                    Accessible.name: Tr.t("settings.title")
                                     onTriggered: root.showSettings()
                                 }
                                 // The About dialog, with the log folder
                                 // (issue #172); macOS has it in the
                                 // application menu.
                                 MenuItem {
-                                    text: Tr.t("nav.about", { app: root.title })
-                                    Accessible.name: text
+                                    id: aboutItem
+                                    text: Tr.m("nav.about", { app: root.title })
+                                    Accessible.name: Tr.t("nav.about", { app: root.title })
                                     onTriggered: aboutDialog.open()
                                 }
                             }
@@ -649,13 +656,19 @@ ApplicationWindow {
         width: Math.min(root.width - 2 * Theme.spacingXxxLarge, Theme.px(400))
         title: root.title
         modal: true
-        // The platform's button, named with the web's word ("Dismiss").
+        // The platform's button, named with the web's word ("Dismiss"), with
+        // an access key on Windows and Linux (ADR 0019).
         standardButtons: Dialog.Ok
         /// The last "Open log folder" found no file manager to answer.
         property bool logFolderFailed: false
         onAboutToShow: {
-            standardButton(Dialog.Ok).text = Tr.t("common.dismiss")
+            standardButton(Dialog.Ok).text = Tr.m("common.dismiss")
             logFolderFailed = false
+        }
+
+        AccessKeyCues {
+            id: aboutCues
+            dialog: aboutDialog
         }
 
         ColumnLayout {
@@ -1261,6 +1274,153 @@ ApplicationWindow {
         root.gateKey("the replay contract leaves keyboard focus where it found it",
                      root.gateRestoreFocus(focusBefore),
                      "focus is on " + root.activeFocusItem + ", was " + focusBefore)
+    }
+
+    // ---- The access-key contract (#104, ADR 0019) ----
+    // Every access key of the shell's menus and dialogs, sent as a real key event, triggers its
+    // control: the bare letter in an open menu, Alt+letter in a dialog, where holding Alt also
+    // shows the underline. The letters are read from the controls' texts, as Qt reads them, so the
+    // contract runs in any language; i18n_parity.rs checks the letters themselves. Like the
+    // shortcut contract it needs the active window (a dialog's keys are shortcuts), and it says
+    // why it did not run: macOS has no access keys.
+
+    /// Focus before the walk opened the menu a contract presses keys in.
+    property var gateAccessKeyFocus: null
+
+    /// The key of `text`'s access key ("&Account && data" → Qt.Key_A, "取消(&C)" → Qt.Key_C), or 0.
+    function gateAccessKey(text) {
+        const match = /&([^&])/.exec(text.split("&&").join(""))
+        return match ? match[1].toUpperCase().charCodeAt(0) : 0
+    }
+
+    function gateAccessKeysCanRun(context) {
+        if (!Tr.accessKeys) {
+            console.log("gate keys: access keys are off on this platform (" + context + ")")
+            return false
+        }
+        if (!gateKeys.item || !root.active) {
+            console.log("gate keys: window not active, access-key contract skipped (" + context + ")")
+            return false
+        }
+        return true
+    }
+
+    /// The application menu (open since the step before): each item's bare letter triggers it.
+    /// Then the shell is put back: the dashboard, and focus where the walk had it.
+    function gateAccessKeysAppMenu() {
+        if (!root.gateAccessKeysCanRun("the application menu")) {
+            return
+        }
+        const items = [["nav.dashboard", dashboardItem], ["workoutList.search", searchItem],
+                       ["pwa.reload", reloadItem], ["settings.title", settingsItem],
+                       ["nav.about", aboutItem]]
+        for (let i = 0; i < items.length; ++i) {
+            const key = items[i][0]
+            const item = items[i][1]
+            let triggered = 0
+            const count = function() { ++triggered }
+            item.triggered.connect(count)
+            // Opened afresh for each letter, as the sort menu is (gateAccessKeysSortMenu).
+            appMenu.close()
+            appMenu.open()
+            gateKeys.item.press(root.gateAccessKey(item.text))
+            item.triggered.disconnect(count)
+            // About opens its dialog, which is closed again here: the walk opens it itself
+            // for its own checks (steps 203 and 204).
+            const about = item === aboutItem
+            const aboutShown = about && aboutDialog.visible
+            if (about) {
+                aboutDialog.close()
+            }
+            root.gateKey("the application menu access key " + key + " triggers it",
+                         triggered === 1 && !appMenu.opened && (!about || aboutShown),
+                         "'" + item.text + "' triggered " + triggered + " time(s), menu "
+                         + (appMenu.opened ? "open" : "closed")
+                         + (about ? ", About " + (aboutShown ? "shown" : "not shown") : ""))
+        }
+        root.showDashboard()
+        root.gateKey("the application menu access keys leave keyboard focus where they found it",
+                     root.gateRestoreFocus(root.gateAccessKeyFocus),
+                     "focus is on " + root.activeFocusItem + ", was " + root.gateAccessKeyFocus)
+    }
+
+    /// The sort menu (open since the step before): each field's bare letter sorts by it. The
+    /// walk's sort order and focus are put back afterwards.
+    function gateAccessKeysSortMenu() {
+        if (!root.gateAccessKeysCanRun("the sort menu")) {
+            return
+        }
+        const field = Library.sortFieldIndex
+        const ascending = Library.sortAscending
+        const count = sidebarColumn.sortMenuItems().length
+        for (let i = 0; i < count; ++i) {
+            // Opened afresh for each letter, as a person would. The menu the step before opened
+            // can have lost its focus: it opened while About was still closing, and a dialog that
+            // ends an exit transition (FluentWinUI3's, 167 ms) gives focus back to the window
+            // (QQuickPopupPrivate::finalizeExitTransition), so its letters went nowhere.
+            sidebarColumn.showSortMenu(false)
+            sidebarColumn.showSortMenu(true)
+            const item = sidebarColumn.sortMenuItems()[i]
+            let triggered = 0
+            const countTrigger = function() { ++triggered }
+            item.triggered.connect(countTrigger)
+            gateKeys.item.press(root.gateAccessKey(item.text))
+            item.triggered.disconnect(countTrigger)
+            const menuOpen = sidebarColumn.sortMenuOpened()
+            root.gateKey("the sort menu access key " + Library.sortFieldIds[i] + " triggers it",
+                         triggered === 1 && !menuOpen && Library.sortFieldIndex === i,
+                         "'" + item.text + "' triggered " + triggered + " time(s), menu "
+                         + (menuOpen ? "open" : "closed") + ", list sorted by field "
+                         + Library.sortFieldIndex)
+        }
+        if (Library.sortFieldIndex !== field) {
+            Library.toggleSort(field)
+        }
+        if (Library.sortAscending !== ascending) {
+            Library.toggleSort(field)
+        }
+        const focusBack = root.gateRestoreFocus(root.gateAccessKeyFocus)
+        root.gateKey("the sort menu access keys leave the sort order and focus as they found them",
+                     count === Library.sortFieldIds.length && Library.sortFieldIndex === field
+                     && Library.sortAscending === ascending && focusBack,
+                     count + " items; field " + Library.sortFieldIndex + " (was " + field + "), ascending "
+                     + Library.sortAscending + " (was " + ascending + "), focus back " + focusBack)
+    }
+
+    /// An open dialog: holding Alt underlines its buttons' access keys, releasing Alt hides them
+    /// again (a zh / ja text keeps its "(X)" underlined, AccessKeyCues.qml), and Alt plus the
+    /// letter of `button` (named `key`) clicks it.
+    function gateAccessKeysDialog(name, dialog, cues, key, button) {
+        if (!root.gateAccessKeysCanRun(name)) {
+            return
+        }
+        const buttons = cues.buttons()
+        const labels = buttons.map(function(b) { return cues.label(b) })
+        const state = function() {
+            return labels.map(function(l) { return l ? String(l.mnemonicVisible) : "no label" }).join(",")
+        }
+        const atRest = function() {
+            return labels.every(function(l, i) {
+                return l !== null && l.mnemonicVisible === /\(&[^&]\)/.test(buttons[i].text)
+            })
+        }
+        root.gateKey("the " + name + "'s access keys rest hidden", buttons.length > 0 && atRest(),
+                     buttons.length + " buttons, underlines " + state())
+        gateKeys.item.holdAlt()
+        root.gateKey("Alt shows the " + name + "'s access keys",
+                     cues.altHeld && labels.every(function(l) { return l !== null && l.mnemonicVisible }),
+                     "Alt held " + cues.altHeld + ", underlines " + state())
+        gateKeys.item.releaseAlt()
+        root.gateKey("releasing Alt hides the " + name + "'s access keys again", !cues.altHeld && atRest(),
+                     "Alt held " + cues.altHeld + ", underlines " + state())
+        let clicked = 0
+        const count = function() { ++clicked }
+        button.clicked.connect(count)
+        gateKeys.item.pressAlt(root.gateAccessKey(button.text))
+        button.clicked.disconnect(count)
+        root.gateKey("the " + name + " access key " + key + " triggers it", clicked === 1 && !dialog.opened,
+                     "'" + button.text + "' clicked " + clicked + " time(s), dialog "
+                     + (dialog.opened ? "open" : "closed"))
     }
 
     /// The walk's exit is a person's Ctrl+Q where the platform has that
@@ -1936,20 +2096,32 @@ ApplicationWindow {
             case 101: Replay.setQualityIndex(1); Library.closeReplay(); Library.clearSelection(); break
             // The shell's platform layer (ADR 0013), after the main walk:
             // the application menu, the sidebar toggle, the About dialog and
-            // the sort menu are opened once each for the runtime-error scan.
-            case 200: root.screenIndex = 0; appMenu.open(); break
-            case 201: appMenu.close(); root.toggleSidebar(); break
+            // the sort menu are opened once each for the runtime-error scan,
+            // and each one's access keys are pressed once it has been open
+            // for a step (ADR 0019).
+            case 200:
+                root.screenIndex = 0
+                root.gateAccessKeyFocus = root.activeFocusItem
+                appMenu.open()
+                break
+            case 201: root.gateAccessKeysAppMenu(); appMenu.close(); root.toggleSidebar(); break
             case 202: root.grabScreen("sidebar-hidden"); break
-            case 203: root.toggleSidebar(); aboutDialog.open(); break
+            case 203:
+                root.toggleSidebar()
+                root.gateAccessKeyFocus = root.activeFocusItem
+                aboutDialog.open()
+                break
             case 204:
                 // The log folder the About dialog opens (issue #172): the
                 // gate test checks it is ROWPLAY_DATA_DIR's.
                 console.log("gate about: log folder", logFolderButton.visible,
                             Settings.logFolderUrl)
+                root.gateAccessKeysDialog("About dialog", aboutDialog, aboutCues, "common.dismiss",
+                                          aboutDialog.standardButton(Dialog.Ok))
                 aboutDialog.close()
                 sidebarColumn.showSortMenu(true)
                 break
-            case 205: sidebarColumn.showSortMenu(false); break
+            case 205: root.gateAccessKeysSortMenu(); sidebarColumn.showSortMenu(false); break
             // Settings opened over a replay: the replay closes on the way
             // in, Back returns to the workout, and Replay opens again (the
             // gate test asserts both lines).
@@ -1997,7 +2169,18 @@ ApplicationWindow {
                 console.log("gate: logout dialog open")
                 break
             case 211: break
-            case 212: detailColumn.children[2].showLogoutDialog(false); root.screenIndex = 0; break
+            case 212: {
+                // Cancel is pressed, never Log out: that deletes the cached workouts and replay
+                // data and then the stored token (issue #77), which can be the OS keychain's real
+                // one where the gate runs on a developer's machine.
+                const settingsScreen = detailColumn.children[2]
+                root.gateAccessKeysDialog("logout dialog", settingsScreen.logoutDialog,
+                                          settingsScreen.logoutCues, "workoutList.compareCancel",
+                                          settingsScreen.logoutDialog.standardButton(Dialog.Cancel))
+                settingsScreen.showLogoutDialog(false)
+                root.screenIndex = 0
+                break
+            }
             // The width classes (Theme.widthClass), at widths that scale
             // with the text like the breakpoints: a medium window with its
             // drawer, which a chosen workout closes, then the compact one

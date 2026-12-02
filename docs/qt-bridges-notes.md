@@ -1064,6 +1064,40 @@ Checked in native Metal captures and in the tools' output:
 - Popups (Dialog, Drawer, Menu) live in the window's overlay, not under the
   shell's `Item`, so a grab of that item never shows them; grab the popup's
   own item (`contentItem.parent`).
+- **Qt Quick Controls underlines an access key always, not while Alt is
+  held** (Qt 6.11.2 and 6.11.3; the files involved are byte-identical).
+  - A `&` in a button's or menu item's text is hidden, its letter is
+    underlined, and `AbstractButton` binds Alt+letter
+    (`QKeySequence::mnemonic`, empty on macOS). The underline comes from
+    the style's `IconLabel`, whose label is a `MnemonicLabel` with
+    `mnemonicVisible`. That property starts true, and nothing in Qt Quick
+    sets it, so the underline never waits for Alt as Windows and KDE do.
+  - With it false, a `(&X)` suffix (the zh / ja form) is dropped whole,
+    brackets included, so the text changes width.
+  - An open `Menu` takes the bare letter, and the Alt key closes it.
+  - Repro: `ApplicationWindow { visible: true; Dialog { visible: true;
+    standardButtons: Dialog.Cancel; Component.onCompleted:
+    standardButton(Dialog.Cancel).text = "&Cancel" } }` under Fusion on
+    Linux. The C is underlined before any key is pressed, and Alt+C closes
+    the dialog.
+  - Workaround (ADR 0019, `qml/RowPlay/AccessKeyCues.qml`): follow Alt with
+    `Keys` attached to the dialog's popup item, and bind each button's
+    `contentItem` label's `mnemonicVisible` to it. Worth reporting to Qt as
+    a missing Alt mode.
+- **A popup opened while another runs its exit transition loses focus when
+  that transition ends** (Qt 6.11.2 and 6.11.3).
+  - `QQuickPopupPrivate::finalizeExitTransition` passes focus on only to a
+    popup that has focus but not active focus. Otherwise it forces active
+    focus onto the window's last focus item.
+  - A menu opened during the closing dialog's transition already has
+    active focus, so it is passed over and loses its focus. The menu stays
+    open, and its letters go nowhere.
+  - FluentWinUI3's Dialog has a 167 ms exit transition. Fusion's and
+    Basic's have none, so only the Windows leg met this: the gate opened
+    the sort menu in the same step that dismissed About.
+  - Repro, under FluentWinUI3: in one handler, `dialog.close();
+    menu.open()`. Pressing a menu item's letter after 200 ms does nothing.
+  - The gate reopens each menu before pressing its letter.
 - Qt Graphs in Qt 6.11 uses the post-6.9 type names (`LineSeries`,
   `BarSeries`, `BarSet`, `ValueAxis`, `BarCategoryAxis`, `GraphsView`,
   `GraphsTheme`); most sample code on the web still shows the 6.8 names

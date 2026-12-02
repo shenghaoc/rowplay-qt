@@ -709,7 +709,9 @@ Concept2 token. Cache failures never silently fall back to demo data.
   on standard controls; custom components only for content (ADR 0015).
   - The bounded exceptions are ADR 0015's: a list delegate's content, the
     sidebar's split handle, the Drawer's structural content host, and the
-    live-mode spinner until the WebP plugin ships.
+    live-mode spinner until the WebP plugin ships. ADR 0019 adds one touch
+    that replaces nothing: `AccessKeyCues` binds a dialog button's label
+    `mnemonicVisible` to the Alt key.
   - Our own components are content: `AppSlider` (the replay HUD's
     scrubber), `FocusRing`, `Icon`, `MetricTile` and the charts.
     `CommandButton` is a stock tool button configured once: the platform's
@@ -775,6 +777,15 @@ bundles `qml_<lang>.qm` into the rcc at `:/qt/qml/RowPlay/i18n/`). Rules:
   others fall back to English, like the web. All its values share one
   placeholder set. A PR that adds or changes a translation lists it for a
   native speaker to check. Never invent an id anywhere else.
+- Access keys (ADR 0019): a stock control with an access key takes
+  `Tr.m("key")` as its text and `Tr.t("key")` as its `Accessible.name`,
+  where the key is a web key or a supplement id. `Tr.m` is the plain text on
+  macOS. Its letter goes in the supplement's `ACCESS_KEYS` table in
+  `tools/convert-locales.mjs`, one per language and never inside a `{name}`
+  placeholder, and the key in its context in `i18n_parity`'s
+  `access_key_contexts()`. A dialog with access keys gets an
+  `AccessKeyCues`. Never mark a letter in a QML string by hand, and never
+  bind an Alt+letter `Shortcut`.
 
 ## Review priorities
 

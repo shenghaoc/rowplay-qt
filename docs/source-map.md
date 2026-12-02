@@ -38,6 +38,14 @@ web's delete-and-sign-out flow was read at
 removed the server-side cache it cleared, so it is older than the pin and the
 pin stays. No source, asset or fixture was copied or regenerated.
 
+Reference check for the access keys, phase 1 of #104 (2026-12-02, rechecked
+2026-12-05 at the rebase onto the supplement and sign-out changes): fetched
+both repositories' current `main`. rowplay-studio's is still `3d406a5b`.
+rowplay's is `c652a7f2da1167ca41f3a98271d7cc62324f8e8c`, with no change under
+`src/lib/locales/` since the pin, so the pin stays and the catalogues were
+regenerated from it. Nothing was copied from either repository: neither has
+access keys (the web runs in a browser, Studio on macOS only).
+
 ## Blender Phase 5.0–5.1 contact audit (2026-09-27)
 
 Started from live `main` `2b13e718f4102add40b461d8d581fd5a87cd2da5`;
@@ -459,6 +467,35 @@ incremental sync with a `from` parameter, but the code never passes one.
 Decision memo: `docs/roadmap.md` Phase 8; parity row:
 `docs/parity-coverage.md`.
 
+Access-key letters (ADR 0019): the supplement's `ACCESS_KEYS` table in
+`tools/convert-locales.mjs`, generated as marked `desktop.mnemonic.<key>`
+supplement ids. en, zh and ja use the English letter; zh and ja show it in
+brackets after the text. de, es and fr were chosen for this change and wait
+for a native speaker's review. A letter is unique within its context (one
+menu or one dialog), is never marked inside a `{name}` placeholder, and
+`crates/rowplay-viewmodel/tests/i18n_parity.rs` checks both. The About
+dialog's Open log folder is a content button and gets its letter in phase 2.
+
+| Context | Key | en | de | es | fr | zh / ja |
+| --- | --- | --- | --- | --- | --- | --- |
+| Application menu | `nav.dashboard` | &Dashboard | &Dashboard | &Panel | &Tableau de bord | D |
+| Application menu | `workoutList.search` | &Search | &Suchen | &Buscar | &Rechercher | S |
+| Application menu | `pwa.reload` | &Reload | &Neu laden | &Recargar | Rec&harger | R |
+| Application menu | `settings.title` | &Account & data | &Konto & Daten | &Cuenta y datos | &Compte et données | A |
+| Application menu | `nav.about` (supplement) | A&bout {app} | Ü&ber {app} | &Acerca de {app} | À &propos de {app} | B |
+| Sort menu | `workoutList.sortDate` | &Date | &Datum | &Fecha | &Date | D |
+| Sort menu | `workoutList.sortDistance` | Di&stance | Di&stanz | &Distancia | Di&stance | S |
+| Sort menu | `workoutList.sortTime` | &Time | &Zeit | &Tiempo | &Temps | T |
+| Sort menu | `workoutList.sortPace` | &Pace | &Pace | &Ritmo | &Allure | P |
+| Sort menu | `workoutList.sortPower` | Po&wer | Po&wer | &Potencia | &Puissance | W |
+| Logout dialog | `auth.logout` | &Log out | Ab&melden | Cerrar &sesión | &Se déconnecter | L |
+| Logout dialog | `workoutList.compareCancel` | &Cancel | &Abbrechen | &Cancelar | &Annuler | C |
+| About dialog | `common.dismiss` | &Dismiss | &Ausblenden | &Cerrar | &Fermer | D |
+
+The letter follows the `&`; a literal `&` in the text is doubled in the
+catalogue (`&Account && data`) and shown single here. In en, About takes B
+because Account & data has A.
+
 Desktop-only liveMode keys (not yet on web; added so the Qt panel can localise a manual refresh / empty last-check / demo stub / Retry-After countdown): `liveMode.refresh`, `liveMode.neverUpdated`, `liveMode.notImplemented`, `liveMode.rateLimitRetry`. Injected by `tools/convert-locales.mjs` `DESKTOP_SUPPLEMENT` with their own translations ("Desktop supplement", Phase 4); the upstream web pin does not carry them — if the web grows the keys, generation fails until the supplement entries come out, and regeneration picks up the web's translations.
 
 Correction (2026-09): the original porting brief specified Phase 8 as PM5 over
@@ -550,7 +587,8 @@ Web wins unless stated. "Kept from Studio" means the web has no equivalent.
 | Sync failure | — | a status text | the settings sync section's status row, labelled "Sync failed" (`sync.failed`) above the error (`sync.errorHint`, the error alone) in the alert colour, with "Retry sync" (`sync.retry`) in the row, which runs the failed sync again in its mode | Round 2: the row showed the error alone, which named neither the sync nor a way to retry. Success stays a status line (`sync.done`, `sync.incrementalDone`), never a dialog. |
 | Window title / minimum size | browser tab title | `WindowGroup("RowPlay Studio")`, 1000×680 minimum | `rowplay`, 480×480 minimum, the width scaled with the text (`Theme.px(480)`), or wider where the toolbar needs it | The desktop app's own name; Studio's product title does not carry over. Since round 2 the width classes lay the window out down to 480 px, so Studio's 1000×680 no longer holds anything up, and Windows Snap halves and thirds and small laptop screens get the medium and compact layouts. |
 | Width classes | a single-column page on a narrow viewport: the workout list is a section of the dashboard page, and a mobile drawer (`nav.menuOpen` / `nav.menuClose`) holds the site navigation | `NavigationSplitView`: the sidebar stays beside the detail, collapsed only by the user | M3's window size classes scaled with the text (round 2 took HarmonyOS's 600 and 840, which match M3's lower three; round 3 adds M3's large ≥ 1200 and extra-large ≥ 1600): expanded and up (≥ 840 px) as before; below it the one sidebar moves into a drawer, modal over the content at medium (600–840 px) and the list's own page under the toolbar at compact, opened by a leading toolbar button named with `dashboard.sectionWorkoutsEyebrow` ("Workouts"), the sidebar toggle and Find | Round 2 (ADR 0013). No new string: the web has no key for a sidebar or list toggle. `dashboard.sectionWorkoutsEyebrow` is the eyebrow the locales carry for the dashboard's workouts section (the page itself shows `dashboard.sectionWorkouts` there now) and names what the drawer holds, where `nav.menuOpen` ("Open menu") already names the application menu button on Windows and Linux. The compact page is not modal because Qt 6.11 blocks window shortcuts outside a modal popup (docs/qt-bridges-notes.md). Large and extra-large (round 3's 2d) change the content, not the shell: the detail's supporting pane and the dashboard's feed open where the window is large and their own column fits two panes of `paneMinWidth` (460 px, scaled), so the default 1200 px window with its sidebar keeps one column; the content stops at `contentMaxWidth` (1440 px, scaled), centred, and running text at `readableWidth` (640 px). |
-| Keyboard shortcuts | browser defaults only | SwiftUI `.keyboardShortcut`: Cmd+1 dashboard, Cmd+R reload, Cmd+, settings (the Settings scene) | `QKeySequence.StandardKey` wherever Qt defines one: Preferences (Cmd+, on macOS, Ctrl+Shift+, on KDE, otherwise the common Ctrl+,), Quit (Ctrl+Q on Linux; the menu's Cmd+Q on macOS; none on Windows), Close, Find (focus the sidebar search), Refresh (F5 on Windows and Linux, Cmd+R on macOS, Ctrl+R on GNOME), Back (Alt+Left, Cmd+[); Ctrl/Cmd+1 stays; the sidebar toggle is F9, or Ctrl+Cmd+S on macOS | ADR 0013: each OS keeps its own chords; custom ones only where Qt has none, never over Quit or Close. Studio's Cmd+R becomes F5 on Windows and Linux. Back binds only the primary chord (docs/qt-bridges-notes.md). Since round 2 each toolbar button's tooltip names its shortcut, "Reload (⌘R)", from the `Shortcut`'s `nativeText`: the label is a web key, the chord Qt's text, and nothing new is translated. Access keys (mnemonics) are assessed in #104, not implemented. |
+| Keyboard shortcuts | browser defaults only | SwiftUI `.keyboardShortcut`: Cmd+1 dashboard, Cmd+R reload, Cmd+, settings (the Settings scene) | `QKeySequence.StandardKey` wherever Qt defines one: Preferences (Cmd+, on macOS, Ctrl+Shift+, on KDE, otherwise the common Ctrl+,), Quit (Ctrl+Q on Linux; the menu's Cmd+Q on macOS; none on Windows), Close, Find (focus the sidebar search), Refresh (F5 on Windows and Linux, Cmd+R on macOS, Ctrl+R on GNOME), Back (Alt+Left, Cmd+[); Ctrl/Cmd+1 stays; the sidebar toggle is F9, or Ctrl+Cmd+S on macOS | ADR 0013: each OS keeps its own chords; custom ones only where Qt has none, never over Quit or Close. Studio's Cmd+R becomes F5 on Windows and Linux. Back binds only the primary chord (docs/qt-bridges-notes.md). Since round 2 each toolbar button's tooltip names its shortcut, "Reload (⌘R)", from the `Shortcut`'s `nativeText`: the label is a web key, the chord Qt's text, and nothing new is translated. Access keys: the next row (ADR 0019). |
+| Access keys | none: the browser's own | none: macOS has no access keys | Windows and Linux: Alt+letter on the application menu (About included), the sort menu, the logout dialog and the About dialog's standard button, through the `desktop.mnemonic.<key>` supplement ids that `tools/convert-locales.mjs` generates from the supplement's `ACCESS_KEYS` table (the letters are listed under "Desktop supplement"); QML asks with `Tr.m`, which gives the plain web id on macOS. The style's controls strip the `&`, underline the letter and bind Alt+letter; dialog buttons underline only while Alt is held (`AccessKeyCues`) | Windows and KDE expect access keys (#104); neither reference has them, and the web's catalogues carry no `&`, so the marked texts are supplement ids. The web ids are untouched, and `Accessible.name` keeps them. The zh and ja texts add the Latin letter in brackets (`仪表板(&D)`), the Windows convention, which is new visible text in those locales. Phase 2 (the screens' buttons, About's Open log folder and the settings rows) is pending. |
 | Application menu | the web header's navigation | the SwiftUI app's native macOS menu bar | macOS: the native menu bar (`Qt.labs.platform`) with About / Preferences… / Quit as menu-item roles, so Qt places them in the application menu under its own titles ("About rowplay", "Preferences…" ⌘,, "Quit rowplay" ⌘Q; English in every language until Qt's catalogues ship, #80); Windows and Linux: a tool button at the toolbar's trailing edge (`nav.menuOpen`) opening the style's `Menu` with Dashboard, Search, Reload and Account & data | No new strings: the menu reuses existing keys and the macOS role items take Qt's own titles (`qcocoamenuitem.mm`), not the OS's, so not "Settings…". About is the style's `Dialog` with its standard button named by the web's `common.dismiss`, and shows existing strings only (tagline, version, not affiliated). The style's menu items show no shortcut (round 2's drew them); the toolbar's tooltips name them, and moving the shortcuts onto the menu's `Action`s would make them ambiguous with the window's `Shortcut`s. |
 | Toolbar icons | lucide icons (inline SVG) | SF Symbols | platform symbols on macOS and Windows (`Glyphs.iconName`): SF Symbols on macOS (Qt's Apple icon engine; freedesktop names mapped, SF names as they are), Segoe Fluent Icons / MDL2 glyphs on Windows (freedesktop names mapped, one-character names drawn as glyphs), an SVG built from `Glyphs.paths` on Linux | ADR 0015: macOS and Windows draw their platform symbols; Linux uses the SVG source directly, because a nonempty `icon.source` wins over `icon.name`. The AppImage deploys Qt Svg (docs/qt-bridges-notes.md). Until ADR 0015 the icons were `Icon.qml`'s own glyphs on every OS. |
 | Logout confirmation | none: the header's Log out acts at once | a confirmation dialog | the style's `Dialog` with `settings.deleteConfirm` and its standard OK and Cancel buttons, renamed `auth.logout` and `workoutList.compareCancel` as it opens, so the platform orders them | Studio's confirmation stays, and the web's own delete flow asked too (`settings.deleteConfirm` in a `confirm()`). Accepting it now does what the text says: it deletes the cached workouts and replay data, then the token (issue #77, "Sign-out" above). Qt's own OK / Cancel texts are replaced: the app's catalogues never translated them. The button order is the platform's, not one fixed order. Log out is no longer drawn as destructive: the styles have no destructive look for a button (ADR 0015). |
