@@ -223,7 +223,10 @@ Status: delivered (this PR).
   one that edits a tool README, runs no Rust, Qt, MSRV or visual gate at
   all; the Qt-free job keeps its `git diff --check` and the other required
   jobs report a notice. `ASSET_PROVENANCE.md`, which the asset tests read,
-  is code. The classifier and its cases live in `tools/ci/`.)
+  is code. The classifier and its cases live in `tools/ci/` 2026-12-02: the app runs in two parallel worker jobs,
+  `App walk (debug)` and `App release gate`, behind an aggregate
+  `App (ubuntu-24.04)` check, none waiting for the Qt-free job; the
+  step-529 job folded into the walk job; Qt comes from a plain cache.)
 - Docs: README, LICENSE and `LICENSES/`, `ASSET_PROVENANCE.md`, ADRs
   0001–0006, `docs/source-map.md` (web → Swift → Rust),
   `docs/qt-bridges-notes.md`, `.kiro/specs/phase-00-bootstrap/` and

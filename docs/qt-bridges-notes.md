@@ -695,7 +695,7 @@ PR #144 is temporary containment only; #143 stays open for that upstream fix.
 
 **Regression protection.** Gate step 45 types the sidebar date range with
 QtTest and leaves each field using Tab, asserting focus, range and filtered
-rows. The required Linux App job also runs the release quick gate and uploads
+rows. The `App release gate` job, required through `App (ubuntu-24.04)`, also runs the release quick gate and uploads
 `gate-log-release`; debug assertions retain the gate hooks. This remains the
 primary project protection. Until the upstream contract is fixed, the
 standalone reproducer additionally supports this inexpensive local/upstream
