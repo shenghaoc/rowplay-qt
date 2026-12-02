@@ -16,7 +16,7 @@ checked by `crates/rowplay-fixtures` tests.
 Redaction policy: see `Concept2/REDACTION.md` (copied from Studio). No fixture
 contains real athlete data, tokens, cookies, or hardware identifiers.
 
-Five fixtures are generated locally rather than vendored:
+Six fixtures are generated locally rather than vendored:
 
 - `replay-row-phase-parity.json` pins the web avatar's rower stroke-phase
   calibration (seat slide, oar sweep yaw, oar dip roll per cycle) directly
@@ -44,6 +44,25 @@ Five fixtures are generated locally rather than vendored:
   guard compares against instead of its former continuity budgets; the
   generator refuses to write unless the driven chain closes on its target
   (worst residual < 1e-6) and the avatar actually moved.
+- `replay-athlete-oar-parity.json` (refs issue #163) records the RowErg
+  oar solve of the web's **authored athlete**: the real RowErg avatar and the
+  real athlete controller, wired as `renderer3d.ts` wires a RowErg lane (its
+  own `gripEffectorOffsets`, `gripContractFor` and `replayV4ArmContactReach`,
+  evaluated from that file) and driven in the renderer's order through
+  `refineV4Targets`. Per sample and side (the 128 RowErg poses of
+  `replay-rig-phase-parity.json`): the sampled shoulder, contact offset, reach
+  origin, arm reach, reach correction, requested reach, oar pin, inboard
+  lever, blade roll, preferred yaw and rendered oar yaw, plus the first of the
+  web's two solves. A recording proxy around the controller observes the
+  values the web's own calls returned. The generator refuses to write unless
+  the reconstructed shoulder equals the `rower-shoulder-*` node, the real
+  `solveRowerOarYaw` fed the recording reproduces both solves' yaws (1e-12),
+  and every sample renders the same bits again in reverse order. It records
+  the SHA-256 of the athlete pack it loaded (`assetSha256s`), which the port
+  test checks against `assets/replay/`. Regenerate with
+  `node --experimental-transform-types tools/gen-athlete-oar-parity.mjs`
+  (web `node_modules` present; generated on Node 22.23.5, and a second run
+  wrote the same bytes).
 - `replay-stroke-model-parity.json` (parity coverage audit ranking 5,
   `docs/parity-coverage.md`) pins the **production stroke-pose pipeline**:
   `buildStrokeTimeline`, `strokePoseAt` and `fallbackStrokePose` imported from
@@ -106,6 +125,7 @@ its nearest double.
 | `replay-row-phase-parity.json` | 29459 | `ec426b6890bce64e0854837b569df42175198cc75e991f6255c2ea2bb446853d` |
 | `replay-stroke-model-parity.json` | 96504 | `11e3072f42921050af59d33a1e07d3c2475dd94078e2a3daca5a28499c3673a1` |
 | `replay-venue-shadow-parity.json` | 82832 | `e0139e8ec71b9da4245358713a9e962f638459066ed966e25c99d438a75e7c96` |
+| `replay-athlete-oar-parity.json` | 422199 | `18296d13801ae81fc3fdb0b65d7a3b39b972570331316d775c2d791263fc69d1` |
 
 ## Phase 5 contact equipment oracle
 
