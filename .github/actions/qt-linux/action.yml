@@ -86,4 +86,4 @@ runs:
         # GUI application: without a platform it aborts before printing.
         balsam_bin="$(command -v balsam)" || { echo "::error::balsam not found on PATH"; exit 1; }
         sha256sum "$balsam_bin"
-        QT_QPA_PLATFORM=offscreen balsam --help | head -n 2
+        QT_QPA_PLATFORM=offscreen balsam --help | sed -n 1,2p
