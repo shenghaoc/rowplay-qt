@@ -365,7 +365,10 @@ Vertex count is recorded as information, not bounded.
 
 **Regional allocation guidance** (targets; exact per-part budgets are pinned
 in the Phase 5.4 manifest once the part list exists, and the export refuses a
-part over budget, as Phases 3/4 do):
+part over budget, as Phases 3/4 do). *Superseded in part by the
+[owner decision](#owner-decision-2026-09-27): the per-part caps and the
+46,000-triangle core floor proposed here are guidance only. Only the complete
+exported athlete is enforced.* The proposal as issued:
 
 | Region | V4 measured | Guidance | Rationale |
 | --- | ---: | ---: | --- |

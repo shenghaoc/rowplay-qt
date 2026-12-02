@@ -12,7 +12,8 @@ consequence that dropped replacement-rower work and exempted its budget.
 The owner has accepted Route 3A under
 [ADR 0019](decisions/0019-reviewed-cc0-athlete-source.md): rebuild from the
 exact reviewed CC0 Human Base Meshes v1.4.1 snapshot, with a 60k exported
-triangle target and 75k hard ceiling. Phase 5.4 is authorized, not complete;
+triangle target and 75k hard ceiling. Phase 5.4 is in progress in draft PR
+#141 (the dependent athlete candidate), not complete;
 V4 remains the production baseline until the replacement is integrated and
 accepted. The 7.8 m shell
 contract, chase camera and loop remain the baseline too.
@@ -26,7 +27,7 @@ macOS verification from Linux captures.
 | [2](../.kiro/specs/blender-02-shell-oars/tasks.md) | Shell and oars | Complete |
 | [3](../.kiro/specs/blender-03-environment-water/tasks.md) | Environment and water | Complete |
 | [4](../.kiro/specs/blender-04-course-dressing/tasks.md) | Course dressing and venue furniture | Complete |
-| [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Seat/pelvis correction + contact-truth audit + athlete audit/refinement/replacement | 5.0–5.3 complete; Route 3A and 60k/75k budget accepted; 5.4 authorized, open |
+| [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Seat/pelvis correction + contact-truth audit + athlete audit/refinement/replacement | 5.0–5.3 complete; Route 3A and 60k/75k budget decided by ADR 0019; 5.4 in progress (draft PR #141), open |
 | [6](../.kiro/specs/blender-06-hero-fit/tasks.md) | Hero-fit integration | Planned |
 | [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish | Planned |
 
@@ -99,7 +100,7 @@ drawn any more. The frame, the camera, the rig and the loop are unchanged.
 Scope, the audit, budgets, evidence and measurements are in
 `.kiro/specs/blender-04-course-dressing/tasks.md` and `docs/blender-audit.md`.
 
-### Blender Phase 5: seat/pelvis, contact truth and athlete (5.4 authorized)
+### Blender Phase 5: seat/pelvis, contact truth and athlete (5.4 in progress)
 
 [Phase 5.0–5.1 report](blender-phase5-contact-audit.md): #130 corrected and
 baseline frozen; stale rowing wrist frame and pole leaf fit corrected;
@@ -121,8 +122,8 @@ versus re-derived (bone transforms, helper geometry, weight values).
 The owner accepted that Route 3A and budget on 2026-09-27.
 [ADR 0019](decisions/0019-reviewed-cc0-athlete-source.md) records the exact
 CC0 source exception and satisfies the owner checkpoint. The governance
-layer imports no human bytes. Phase 5.4 is authorized and open; Phases 6 and
-7 have not started.
+layer imports no human bytes. Phase 5.4 is authorized and in progress in
+draft PR #141; it is not accepted. Phases 6 and 7 have not started.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;
