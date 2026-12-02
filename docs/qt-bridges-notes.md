@@ -1097,7 +1097,12 @@ Checked in native Metal captures and in the tools' output:
   `sunLatitude`, then about Y by `sunLongitude`. Phase 5b confirmed the
   azimuth convention with the chase camera in frame: `atan2(-x, -z)` from the
   web's SUN_OFFSETS produces a Qt sun direction matching the web's normalised
-  offset to three decimal places for all three sports.
+  offset to three decimal places for all three sports. The workaround is
+  retired (2026-12-02, issue #67): the SkiErg and BikeErg skies are
+  committed, balsam-prefiltered probes now (ADR 0016, amended), so the
+  replay creates no `ProceduralSkyTextureData`. The upstream report stands.
+  A regenerated sky also costs a full prefilter of the probe on the next
+  frame, about 14 s under llvmpipe (`docs/roadmap.md`).
 - Qt Quick Controls 6.11.2 blocks every `Qt.WindowShortcut` whose item lies
   outside an open popup that is modal **or** closes on Escape
   (`isBlockedByPopup` in `qquickshortcutcontext.cpp`: the first such popup

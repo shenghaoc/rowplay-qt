@@ -133,7 +133,7 @@ The SkiErg and BikeErg skies (amended 2026-12-02, issue #67):
   `ProceduralSkyTextureData` on the GUI thread, and Quick 3D prefiltered it
   into the light probe on the next frame. Under llvmpipe that took about 14 s
   per entry, and no shader or pipeline cache keeps it (`docs/roadmap.md`,
-  "Replay entry measured per sport").
+  "The SkiErg and BikeErg skies baked").
 - **They are baked now, unchanged.** The look is not redesigned: Direction C
   stays rowing's. `tools/blender/sport_skies.py` computes the same four skies
   (two sports, two schemes) with the formula of Qt 6.11.3's generator, from
