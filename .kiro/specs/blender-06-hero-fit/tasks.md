@@ -65,6 +65,18 @@ reach. It leaves the RowErg alone. These are Phase 6's:
   ([#163](https://github.com/shenghaoc/rowplay-qt/issues/163)). Write the
   web-derived hero-athlete fixture before any oar, oarlock or stretcher
   change.
+- [ ] **SkiErg pole length (visual).** The pole is the web's 1.37 m, 73 %
+  of the athlete's 1.876 m stature (rest mesh). The classic fitting rule
+  is about 83 % of stature, which gives 1.557 m. Sources, from search
+  summaries only, not read in full: Decathlon's classic pole sizing guide,
+  and the FIS 83 % cap as summarised from Frontiers 2021 (PMC8100048).
+  Read a primary source before citing them. The length stays 1.37 m in
+  Phase 5 (owner decision, 2026-12-03); a longer pole makes the plant's
+  roll worse. Look at it in the hero views.
+- [ ] **SkiErg plant roll (known limit).** The plant passes the wrist
+  ranges with the forearm at about 80° supination (−79.7°, at the edge of
+  the range). `main`'s athlete has the same limit. Accepted in Phase 5
+  (owner decision, 2026-12-03); recorded, not fixed.
 - [ ] **Cockpit refit.** The rowing shell's cockpit
   (`assets/replay/authored/rowing-shell.glb`) was fitted in Blender Phase 2
   to the old athlete, and it is unchanged. Refit it to the athlete here.

@@ -363,6 +363,19 @@ Decisions and changes of 2026-12-02:
   list below. The owner poses the grip by hand: the `.blend` carries the
   two pose actions and the pole references, and
   `tools/blender/ski_grip_pose.py` exports them.
+- [x] **SkiErg thumb toward the grip top, plant accepted, pivot taken
+  out (owner decisions, 2026-12-03).** A modelled athlete's SkiErg thumb
+  opposition is derived (`grip::athlete_closure_options`, about -0.67 rad),
+  since the web's 1.75 rad folds the thumb toward the tip. The thumb check
+  reads the thumb as drawn and passes at every step with all its clauses.
+  The forearm roll is read from the thumb-up clinical neutral (its own
+  test). The plant is accepted inside the wrist ranges at about 80°
+  supination, a known limit shared with `main`'s athlete; the pole stays
+  1.37 m (Phase 6's visual list). A strap pivot in the opening hand was
+  tried again and taken out: it jumped 140 mm at the release onset and laid
+  the shaft along the hand on 721 steps
+  ([report](../../../docs/blender-phase5-athlete-rebuild.md), "SkiErg
+  thumb, plant and release").
 - [ ] **Open after the adaptation.** RowErg: against the real handle the
   hands miss by up to 26.4 mm (34.9 mm before the correction above; 4.5 mm
   was against the web's moved target), and the feet by 92.4 mm. Both are
@@ -395,10 +408,21 @@ the pole pivot and the oblique grip: the SkiErg captures predate it.
     `rowplay-athlete.blend`; `tools/blender/ski_grip_pose.py` exports the
     poses to `authored/sources/rowplay-athlete-ski-grip.json`. The solver
     does not read that file yet: using it is a separate decision.
-- [ ] **SkiErg thumb dip.** The thumb itself is just below level against
-  the pole on steps 595 to 638 (cosine -0.03 at worst).
-  `the_skierg_thumb_is_toward_the_top_of_the_pole` fails on it and is left
-  failing. The vendored athlete stayed above level there (+0.10).
+- [ ] **SkiErg release and recovery wrist (2026-12-03, latest).** Right
+  hand, by the pole's strap channel (no pivot in the tree):
+  - Release (steps 491 to 575): extension **139.8°**, 85 of 85 steps
+    outside the range.
+  - Recovery (576 to 1886): extension 135.2°, radial **82.3°**, ulnar
+    **76.5°**; **1186 of 1311** steps outside the range.
+  - Recovery elbow: flexion up to **160.9°**, past 145°. It is the
+    motion's, and it was there before the thumb and plant changes.
+  - A pivot of the pole in the opening hand that is a function of the step
+    alone must jump at the release onset (steps 532 to 560, where the
+    hand's in-palm angle passes through ±180°); one that keeps state would
+    break seeking and scrubbing. Any fix there needs a different design,
+    to be decided in Layer C.
+- [x] **SkiErg thumb dip.** Closed on 2026-12-03 by the derived thumb
+  opposition: the thumb check passes at every step.
 - [ ] **SkiErg forearm roll.** Outside 80° of pronation or supination on
   611 of 2001 steps (170 to 534, 1268 to 1513); 597 on the vendored
   athlete. It is the web's motion: the bend hint lifts the elbow level

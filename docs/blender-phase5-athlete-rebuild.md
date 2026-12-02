@@ -1055,6 +1055,86 @@ grip", says what to move and how to export. The export
 (`authored/sources/rowplay-athlete-ski-grip.json`) is not read by the
 solver.
 
+### SkiErg thumb, plant and release (owner decisions, 2026-12-03, latest)
+
+**This supersedes the thumb row of the checks above.** The SkiErg hand is
+still the web's law, and no pivot is in the tree.
+
+**Thumb.** The closure's web opposition (1.75 rad) folds the thumb toward
+the tip, on the web's hand and on this athlete's. For a modelled athlete
+the SkiErg thumb's opposition is now derived
+(`grip::athlete_closure_options`, `ski_thumb_toward_the_grip_top`): the
+thumb is laid along the pole toward the top of the grip and turned toward
+it until the closure's own solve puts its pad on the surface (about
+-0.67 rad on this athlete). Nothing is fitted. The web reference rig keeps
+the web's value. `athlete_checks.rs` now reads the thumb as drawn, with the
+closure laid over the pose, and
+`the_skierg_thumb_is_toward_the_top_of_the_pole` passes at every step with
+all three of its clauses: the thumbward axis, the thumb's base above the
+little finger's knuckle, and the thumb itself up the pole.
+
+**Forearm roll reference.** The roll is read from the clinical measuring
+position (elbow at 90°, thumb up; Norkin and White, as summarised by
+Physiopedia), not from the rig's rest pose.
+`the_forearm_roll_reads_from_the_thumb_up_neutral` turns the athlete's hand
+by 0, ±45 and ±80° in that position and reads the turn back to within
+2.36°, a constant offset between the knuckle plane and the hand's
+calibrated axes.
+
+**Grip angle for the pose scans.** The Blender pose scans held the pole at
+27° from the hand's transverse axis. That angle was chosen from within the
+15–30° range of Buchholz and Armstrong (1992), *J Biomech* 25(2):149–162,
+diagonal volar grasp. The paper does not print a measured angle. The
+scans are not in the tree; the solver does not use the angle.
+
+**Plant: accepted inside the ranges at about 80° supination (owner
+decision).** With the derived thumb, the plant is inside the wrist ranges
+with the forearm roll at -79.7°, at the edge of the range. This is a known
+limit, and `main`'s athlete shares it. The pole stays 1.37 m, 73 % of the
+athlete's 1.876 m stature, against about 83 % for the classic fitting rule
+(Phase 6's visual list, with its sources marked as search summaries).
+
+**Release: the strap pivot was tried again and taken out (owner
+decision).** The pivot turned the pole in the opening hand by up to
+(1 − pole contact) × 90°, spent only on wrist deviation past the range,
+with a forearm settled between the hand law and the arm. Against the tree
+without it, over the dense sweep:
+
+| Check | With the pivot | Without it |
+| --- | --- | --- |
+| Largest wrist move in one step | **140 mm** (bound fails) | passes |
+| Hands off the grip in the release | **8.7 mm** (hinge test fails) | closed |
+| Thumb toward the tip | **84 steps** (553 to 620, 633 to 648) | passes |
+| Little finger above the index finger | **59 steps** (556 to 614) | passes |
+| Shaft along the fingers or the wrist | **721 steps** (511 to 870, 1275 to 1635) | passes |
+| Right wrist outside the range in the recovery | 3 of 1311 steps | 1186 of 1311 |
+
+At the release onset (steps 532 to 560) the hand's in-palm angle passes
+through ±180° while the strap's share rises from 0.44 to 0.92. A pivot that
+is a function of the step alone must jump there, whatever its law. A pivot
+that keeps state from step to step would break seeking and scrubbing: the
+replay gives the same pose for a step however it got there. The pivot also
+brought back the shaft along the hand, which the owner had rejected. Any
+fix at the release needs a different design, to be decided in Layer C. The
+patch is kept outside the tree.
+
+**The wrist now, right hand, by the pole's strap channel** (degrees; AAOS
+range: flexion 80, extension 70, radial 20, ulnar 30; elbow as flexion from
+straight; the largest wrist move in one step with its target's move):
+
+| Phase | Steps | Flexion | Extension | Radial | Ulnar | Outside the range | Elbow, largest | Wrist move |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Plant and pull (hand closed) | 0–490 | 37.0 | 76.4 | 0 | 69.2 | 343 of 491 | 102.3 | 10.6 mm |
+| Release (strap's share rising) | 491–575 | 0 | **139.8** | 25.5 | 64.2 | 85 of 85 | 41.1 | 13.5 mm |
+| Recovery (strap carries the pole) | 576–1886 | 36.3 | **135.2** | **82.3** | **76.5** | **1186 of 1311** | **160.9** | 22.5 mm |
+| Approach (hand closing) | 1887–2000 | 7.7 | 4.3 | 0 | 67.5 | 114 of 114 | 76.3 | 5.6 mm |
+
+The recovery's elbow flexion past 145° is the motion's, and it was there
+before these changes. The both-hands table above, by the motion's phases,
+holds the same worst figures (1729 of 2001 steps outside). The release's
+139.8° extension, the recovery's 1186 steps and the elbow are open
+defects, carried to Layer C.
+
 ## Layer B rerun on macOS (measured 2026-12-02)
 
 This is macOS evidence only (Apple M5, cocoa + Metal, Qt 6.11.2, a 2x
