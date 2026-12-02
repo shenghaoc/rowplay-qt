@@ -842,6 +842,10 @@ fn catalogue_translation(lang: &str, id: &str) -> String {
 /// dependency (About and Quit translated), and the switch back to English
 /// dropped the Japanese titles. The wording itself is
 /// `macos_app_menu::APP_MENU`'s, verified against macOS's own apps.
+///
+/// The walk logs each title percent-encoded: Qt on Windows writes its log in
+/// the ANSI code page, so the German title once arrived as
+/// "Einstellungen \u{FFFD}" (a code-page byte that is not UTF-8).
 fn assert_app_menu_titles(combined: &str) {
     for entry in &macos_app_menu::APP_MENU {
         let prefix = format!("gate app menu {}: ", entry.language);
@@ -859,9 +863,18 @@ fn assert_app_menu_titles(combined: &str) {
             entry.language
         );
         for line in lines {
-            let titles: Vec<&str> = line.split(" | ").collect();
+            let titles: Vec<String> = line
+                .split(" | ")
+                .map(|title| {
+                    percent_decode_str(title)
+                        .decode_utf8()
+                        .unwrap_or_else(|error| panic!("probe {line:?}: {error}"))
+                        .into_owned()
+                })
+                .collect();
             assert_eq!(titles.len(), 3, "malformed probe {line:?}");
-            let (about, settings, quit) = (titles[0], titles[1], titles[2]);
+            let (about, settings, quit) =
+                (titles[0].as_str(), titles[1].as_str(), titles[2].as_str());
             assert_eq!(
                 settings, entry.settings,
                 "{}: the Preferences item would read {settings:?}, not the app's {:?}",

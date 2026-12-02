@@ -929,11 +929,12 @@ ApplicationWindow {
     // "Preferences..." title, Qt's qtbase_<lang>.qm loaded as its
     // dependency, and both reloaded by the live language switch. Gate-only
     // probes of Qt's strings, never user-visible text (src/macos_app_menu.rs).
+    // Percent-encoded: Qt on Windows writes the log in the ANSI code page,
+    // which mangles "…" and CJK, so the gate decodes the titles itself.
     function logGateAppMenu() {
-        console.log("gate app menu " + Qt.uiLanguage + ":",
-                    qsTranslate("MAC_APPLICATION_MENU", "About %1"), "|",
-                    qsTranslate("MAC_APPLICATION_MENU", "Preferences..."), "|",
-                    qsTranslate("MAC_APPLICATION_MENU", "Quit %1"))
+        const titles = ["About %1", "Preferences...", "Quit %1"].map(
+            source => encodeURIComponent(qsTranslate("MAC_APPLICATION_MENU", source)))
+        console.log("gate app menu " + Qt.uiLanguage + ": " + titles.join(" | "))
     }
 
     function logGateAccent() {
