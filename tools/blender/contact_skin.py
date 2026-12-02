@@ -268,9 +268,12 @@ def native_view(record, output):
     root_path=output/(record['name']+'.png')
     if root_path.exists():
         im=Image.open(root_path).convert('RGBA')
-        w,h=record['viewport']
+        # The viewport is recorded in points; the grab is in device pixels
+        # (2x on a Retina display). A record without the ratio is 1x.
+        scale=record.get('devicePixelRatio',1)
+        w,h=(v*scale for v in record['viewport'])
         # The first audit's full-screen replay had only its 57 px top bar.
-        x,y=record.get('viewportOrigin',[0,im.height-h])
+        x,y=(v*scale for v in record['viewportOrigin']) if 'viewportOrigin' in record else (0,im.height-h)
         return im.crop((round(x),round(y),round(x+w),round(y+h)))
     return None
 
