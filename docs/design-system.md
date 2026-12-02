@@ -11,6 +11,8 @@ The decisions behind this page:
 - [ADR 0013](decisions/0013-cross-platform-design-system.md): kept for the
   type scale, the lengths, the width classes, the focus ring on our own
   focusables and the contrast floors.
+- [ADR 0019](decisions/0019-access-keys-on-windows-and-linux.md): access
+  keys on Windows and Linux.
 
 The rules for writing QML are in [AGENTS.md](../AGENTS.md) ("Coding style"),
 and the history is in the spec `.kiro/specs/ui-native-styles/`.
@@ -68,6 +70,8 @@ and the history is in the spec `.kiro/specs/ui-native-styles/`.
 | Scroll bars (transient or not, as the system says) | the style's `ScrollBar`, through `ScrollView` | the screens and the sidebar |
 | Keyboard shortcuts | `Shortcut { sequences: [StandardKey.Find] }`, `StandardKey.Refresh`, `.Preferences`, `.Back`, `.Quit`, `.Close` | `Main.qml` |
 | A shortcut in the platform's notation | `Shortcut.nativeText` in the tooltip | `CommandButton` |
+| Access keys (Windows, Linux) | a `&` in a stock control's text: the style's `IconLabel` hides it and underlines the letter, and `AbstractButton` binds `QKeySequence::mnemonic` (Alt+letter), which is empty on macOS; an open `Menu` takes the bare letter | `Tr.m(id)` (`desktop.mnemonic.*` ids, plain text on macOS), the two menus and the two dialogs (ADR 0019) |
+| An access key's underline only while Alt is held | none in Qt Quick (the label's `mnemonicVisible` starts true); `AccessKeyCues` binds it to Alt on a dialog's buttons | `AccessKeyCues` (ADR 0019) |
 | Icons | `icon.name` uses SF Symbols through `QAppleIconEngine` and Segoe glyphs through `QWindowsIconEngine`. On Linux `icon.name` is a freedesktop standard action name, drawn from the desktop's icon theme where it has one, and `icon.source`, an SVG of our glyph decoded by packaged Qt Svg, is the fallback: Qt loads a theme file for the name before the source (ADR 0018). Glyphs with no standard action name use the SVG. | `Glyphs.qml`, `CommandButton` |
 | A dialog's buttons and their order | `Dialog.standardButtons`, renamed with web strings as the dialog opens | About, the logout confirmation |
 | The macOS menu bar | `Qt.labs.platform` `MenuBar` with `AboutRole`, `PreferencesRole`, `QuitRole` | `Main.qml` (a `ToolButton` and `Menu` elsewhere) |
@@ -92,6 +96,7 @@ and the history is in the spec `.kiro/specs/ui-native-styles/`.
 | Icons | SF Symbols | Segoe Fluent Icons (Windows 11), Segoe MDL2 Assets | the icon theme's standard action icons where it has them (Breeze under Plasma), otherwise our original SVG, decoded by Qt Svg in the AppImage |
 | Palette | the system's | the system's | the platform theme's. In the AppImage under Plasma, qtbase's KDE theme reads `kdeglobals`, and the accent comes through the highlight (ADR 0018). Elsewhere the generic or GNOME theme's, and the portal only for the colour scheme and contrast when forced or sandboxed |
 | How it is checked | natively, with the gate walk and scratch probes | CI captures in a real window (#81) | CI under Xvfb (the generic path, no theme); natively on Fedora 44 KDE Plasma, Wayland, by `tools/kde/acceptance.py` (the gates, platform-theme probes, KWin's view of the exact AppImage, a spatial visual contract, appearance changes with verified restoration; ADR 0018) |
+| Access keys | none (Qt binds none; `Tr.m` gives the plain text) | Alt+letter; dialog buttons underline while Alt is held, menus always, zh / ja always; the nightly's offscreen walk runs the gate's contract, and #81 checks it by hand | the same as Windows; the gate's contract runs offscreen or on Xvfb with a window manager, not in CI's Xvfb jobs; Plasma by hand is still to do (ADR 0019) |
 | Known issues | the style's spinner needs the WebP plugin; the slider's track beyond the knob all but vanishes on a grey surface | none known from CI's captures; the Windows style, no longer used, was unreadable under the dark scheme | GTK 3 platform-theme integration remains separate; Plasma reports no contrast preference to Qt, so high contrast engages there only when forced; the toolbar mixes theme icons with ours on a themed desktop |
 
 ## What stays ours
@@ -108,3 +113,35 @@ Bounded exceptions to "native by default", each in ADR 0015:
 - the sidebar's split handle;
 - the Basic-fallback Drawer's structural content host for reparenting the sidebar and its shortcuts;
 - the live-mode spinner, until the WebP plugin ships.
+
+One bounded touch of a style's control, in ADR 0019: a dialog's standard
+buttons have their label's `mnemonicVisible` bound to the Alt key, so the
+access key is underlined only while Alt is held. Nothing is replaced.
+
+## Access keys
+
+Windows and Linux give labelled controls an access key: Alt+letter acts,
+and the letter is underlined while Alt is held (ADR 0019). macOS has none.
+
+- A control with an access key takes its text from `Tr.m("web.key")`, and
+  its `Accessible.name` from `Tr.t("web.key")`. `Tr.m` returns
+  `desktop.mnemonic.web.key`, the text with its `&`, on Windows and Linux,
+  and the plain text on macOS.
+- The letters are a table in `tools/convert-locales.mjs` (`ACCESS_KEYS`),
+  one letter per language. en, de, es and fr mark a letter of the word
+  (`&Replay`); zh and ja add the Latin letter in brackets (`重放(&R)`).
+  Regenerate the catalogues after changing it.
+- A letter is unique within its context: a menu, a dialog, a window. The
+  contexts are listed in `crates/rowplay-viewmodel/tests/i18n_parity.rs`,
+  which fails on a letter missing from its string, a letter used twice in
+  one context, a key with letters in some languages only, an unlisted
+  `Tr.m` id, and a shortcut that takes Alt+letter.
+- Only stock controls take an access text. The style strips the `&`,
+  underlines the letter and binds Alt+letter.
+- A dialog with access keys gets an `AccessKeyCues` beside it, so its
+  buttons' underline shows only while Alt is held. Menus keep Qt's
+  underline: an open menu takes its letters without Alt. zh and ja keep it
+  too, because Qt drops the whole `(R)` when the underline is off.
+- Phase 1 covers the application menu, the sort menu, the logout dialog and
+  About. The screens' push buttons and the settings rows are phase 2
+  (`.kiro/specs/ui-access-keys/`).

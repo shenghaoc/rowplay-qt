@@ -1,7 +1,7 @@
 # ADR 0015 — Native Qt styles for standard controls; our identity in the content
 
 Status: accepted (2026-09-25); decisions 5 and 6 amended by ADR 0018
-(2026-09-28). Supersedes ADR 0013's control layer (its
+(2026-09-28); decision 2 refined by ADR 0019 (2026-12-02). Supersedes ADR 0013's control layer (its
 decisions on the Basic style and the shared controls). ADR 0013's type scale,
 lengths from the system font, width classes, focus ring on our own
 focusables, contrast floors and platform-behaviour layer stay.
@@ -106,6 +106,10 @@ What Qt 6.11.2 does, read from its sources at the tag:
    and, until Qt Image Formats' WebP plugin is installed and packaged, the
    live-mode panel's spinner: the macOS style's is a WebP animation and
    draws nothing without the plugin.
+   *Refined by ADR 0019:* a dialog's standard buttons have their style
+   label's `mnemonicVisible` bound to the Alt key on Windows and Linux, so
+   their access keys are underlined only while Alt is held. That property
+   is the only thing set; nothing is replaced.
 3. **Our identity lives in the content.** The charts, the metric colours,
    the tiles and personal-best cards, the splits table and the 3D replay
    with its HUD keep their own drawing. In the HUD, the panel, the times,

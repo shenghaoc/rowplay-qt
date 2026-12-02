@@ -676,7 +676,9 @@ Concept2 token. Cache failures never silently fall back to demo data.
   on standard controls; custom components only for content (ADR 0015).
   - The bounded exceptions are ADR 0015's: a list delegate's content, the
     sidebar's split handle, the Drawer's structural content host, and the
-    live-mode spinner until the WebP plugin ships.
+    live-mode spinner until the WebP plugin ships. ADR 0019 adds one touch
+    that replaces nothing: `AccessKeyCues` binds a dialog button's label
+    `mnemonicVisible` to the Alt key.
   - Our own components are content: `AppSlider` (the replay HUD's
     scrubber), `FocusRing`, `Icon`, `MetricTile` and the charts.
     `CommandButton` is a stock tool button configured once: the platform's
@@ -729,6 +731,13 @@ files are build inputs (`build.rs` runs `lrelease` and bundles
   reloads the catalogues live. New UI strings need a web key first — if the
   web has none, record the substitution in `docs/source-map.md` instead of
   inventing an id.
+- Access keys (ADR 0019): a stock control with an access key takes
+  `Tr.m("web.key")` as its text and `Tr.t("web.key")` as its
+  `Accessible.name`. `Tr.m` is the plain text on macOS. Its letter goes in
+  `ACCESS_KEYS` in `tools/convert-locales.mjs`, one per language, and the
+  key in its context in `i18n_parity`'s `access_key_contexts()`. A dialog
+  with access keys gets an `AccessKeyCues`. Never mark a letter in a QML
+  string by hand, and never bind an Alt+letter `Shortcut`.
 
 ## Review priorities
 

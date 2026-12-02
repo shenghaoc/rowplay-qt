@@ -1033,6 +1033,26 @@ Checked in native Metal captures and in the tools' output:
 - Popups (Dialog, Drawer, Menu) live in the window's overlay, not under the
   shell's `Item`, so a grab of that item never shows them; grab the popup's
   own item (`contentItem.parent`).
+- **Qt Quick Controls underlines an access key always, not while Alt is
+  held** (Qt 6.11.2 and 6.11.3; the files involved are byte-identical).
+  - A `&` in a button's or menu item's text is hidden, its letter is
+    underlined, and `AbstractButton` binds Alt+letter
+    (`QKeySequence::mnemonic`, empty on macOS). The underline comes from
+    the style's `IconLabel`, whose label is a `MnemonicLabel` with
+    `mnemonicVisible`. That property starts true, and nothing in Qt Quick
+    sets it, so the underline never waits for Alt as Windows and KDE do.
+  - With it false, a `(&X)` suffix (the zh / ja form) is dropped whole,
+    brackets included, so the text changes width.
+  - An open `Menu` takes the bare letter, and the Alt key closes it.
+  - Repro: `ApplicationWindow { visible: true; Dialog { visible: true;
+    standardButtons: Dialog.Cancel; Component.onCompleted:
+    standardButton(Dialog.Cancel).text = "&Cancel" } }` under Fusion on
+    Linux. The C is underlined before any key is pressed, and Alt+C closes
+    the dialog.
+  - Workaround (ADR 0019, `qml/RowPlay/AccessKeyCues.qml`): follow Alt with
+    `Keys` attached to the dialog's popup item, and bind each button's
+    `contentItem` label's `mnemonicVisible` to it. Worth reporting to Qt as
+    a missing Alt mode.
 - Qt Graphs in Qt 6.11 uses the post-6.9 type names (`LineSeries`,
   `BarSeries`, `BarSet`, `ValueAxis`, `BarCategoryAxis`, `GraphsView`,
   `GraphsTheme`); most sample code on the web still shows the 6.8 names
