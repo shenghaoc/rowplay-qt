@@ -5061,5 +5061,65 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
         <translation>Rate limit reached — retrying in {seconds}s</translation>
     </message>
+    <message id="desktop.mnemonic.nav.dashboard">
+        <source></source>
+        <oldsource>&amp;Dashboard</oldsource>
+        <translation>ダッシュボード(&amp;D)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.search">
+        <source></source>
+        <oldsource>&amp;Search</oldsource>
+        <translation>検索(&amp;S)</translation>
+    </message>
+    <message id="desktop.mnemonic.pwa.reload">
+        <source></source>
+        <oldsource>&amp;Reload</oldsource>
+        <translation>再読み込み(&amp;R)</translation>
+    </message>
+    <message id="desktop.mnemonic.settings.title">
+        <source></source>
+        <oldsource>&amp;Account &amp;&amp; data</oldsource>
+        <translation>アカウントとデータ(&amp;A)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortDate">
+        <source></source>
+        <oldsource>&amp;Date</oldsource>
+        <translation>日付(&amp;D)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortDistance">
+        <source></source>
+        <oldsource>Di&amp;stance</oldsource>
+        <translation>距離(&amp;S)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortTime">
+        <source></source>
+        <oldsource>&amp;Time</oldsource>
+        <translation>時間(&amp;T)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortPace">
+        <source></source>
+        <oldsource>&amp;Pace</oldsource>
+        <translation>ペース(&amp;P)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortPower">
+        <source></source>
+        <oldsource>Po&amp;wer</oldsource>
+        <translation>パワー(&amp;W)</translation>
+    </message>
+    <message id="desktop.mnemonic.auth.logout">
+        <source></source>
+        <oldsource>&amp;Log out</oldsource>
+        <translation>ログアウト(&amp;L)</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.compareCancel">
+        <source></source>
+        <oldsource>&amp;Cancel</oldsource>
+        <translation>キャンセル(&amp;C)</translation>
+    </message>
+    <message id="desktop.mnemonic.common.dismiss">
+        <source></source>
+        <oldsource>&amp;Dismiss</oldsource>
+        <translation>閉じる(&amp;D)</translation>
+    </message>
 </context>
 </TS>

@@ -5061,5 +5061,65 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
         <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
         <translation>Rate limit reached — retrying in {seconds}s</translation>
     </message>
+    <message id="desktop.mnemonic.nav.dashboard">
+        <source></source>
+        <oldsource>&amp;Dashboard</oldsource>
+        <translation>&amp;Panel</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.search">
+        <source></source>
+        <oldsource>&amp;Search</oldsource>
+        <translation>&amp;Buscar</translation>
+    </message>
+    <message id="desktop.mnemonic.pwa.reload">
+        <source></source>
+        <oldsource>&amp;Reload</oldsource>
+        <translation>&amp;Recargar</translation>
+    </message>
+    <message id="desktop.mnemonic.settings.title">
+        <source></source>
+        <oldsource>&amp;Account &amp;&amp; data</oldsource>
+        <translation>&amp;Cuenta y datos</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortDate">
+        <source></source>
+        <oldsource>&amp;Date</oldsource>
+        <translation>&amp;Fecha</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortDistance">
+        <source></source>
+        <oldsource>Di&amp;stance</oldsource>
+        <translation>&amp;Distancia</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortTime">
+        <source></source>
+        <oldsource>&amp;Time</oldsource>
+        <translation>&amp;Tiempo</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortPace">
+        <source></source>
+        <oldsource>&amp;Pace</oldsource>
+        <translation>&amp;Ritmo</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortPower">
+        <source></source>
+        <oldsource>Po&amp;wer</oldsource>
+        <translation>&amp;Potencia</translation>
+    </message>
+    <message id="desktop.mnemonic.auth.logout">
+        <source></source>
+        <oldsource>&amp;Log out</oldsource>
+        <translation>Cerrar &amp;sesión</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.compareCancel">
+        <source></source>
+        <oldsource>&amp;Cancel</oldsource>
+        <translation>&amp;Cancelar</translation>
+    </message>
+    <message id="desktop.mnemonic.common.dismiss">
+        <source></source>
+        <oldsource>&amp;Dismiss</oldsource>
+        <translation>&amp;Cerrar</translation>
+    </message>
 </context>
 </TS>

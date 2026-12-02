@@ -88,4 +88,23 @@ Item {
     function press(key, modifiers) {
         events.keyClick(key, modifiers === undefined ? Qt.NoModifier : modifiers, -1)
     }
+
+    // The access keys (ADR 0019). The app's QML names no Alt modifier:
+    // i18n_parity keeps Alt+letter for the access keys, so the gate's Alt
+    // chords are sent from here.
+
+    /// Presses Alt and keeps it down, as a person does to see the access keys.
+    function holdAlt() {
+        events.keyPress(Qt.Key_Alt, Qt.AltModifier, -1)
+    }
+
+    /// Releases the Alt that holdAlt() pressed.
+    function releaseAlt() {
+        events.keyRelease(Qt.Key_Alt, Qt.NoModifier, -1)
+    }
+
+    /// Presses and releases Alt+`key`: an access key.
+    function pressAlt(key) {
+        events.keyClick(key, Qt.AltModifier, -1)
+    }
 }

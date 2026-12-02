@@ -15,6 +15,20 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    // Access keys (#104, ADR 0019): Windows and Linux mark one letter of a
+    // control's text for Alt; macOS has none (Qt turns them off there too).
+    readonly property bool accessKeys: Qt.platform.os !== "osx" && Qt.platform.os !== "macos"
+
+    /// `t()` with the access key marked, for the controls of an access-key
+    /// context (each is listed in crates/rowplay-viewmodel/tests/i18n_parity.rs):
+    /// the generated `desktop.mnemonic.<id>` ("&Dashboard", "仪表板(&D)") on
+    /// Windows and Linux, the plain id on macOS. The stock control strips the
+    /// `&` for display and binds the letter itself: Alt+letter on a button,
+    /// the bare letter in an open menu. `Accessible.name` takes `t(id)`.
+    function m(id, vars) {
+        return t(accessKeys ? "desktop.mnemonic." + id : id, vars)
+    }
+
     function t(id, vars) {
         var text = qsTrId(id)
         if (text.length === 0) {

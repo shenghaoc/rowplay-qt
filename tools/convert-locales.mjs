@@ -39,6 +39,67 @@ const PINNED_COMMIT = "173c6facbcedef419ad39168c5e3e642abb7e57e";
 
 const LANGUAGES = ["en", "zh", "de", "es", "fr", "ja"];
 
+// Access keys (mnemonics) for Windows and Linux: issue #104, ADR 0019.
+//
+// The web carries no `&`, and a letter has to occur in each language's own
+// word, so the letters cannot come from the web catalogues or from the
+// English. This table holds them per web key and language; the generator
+// writes a parallel id, `desktop.mnemonic.<web key>`, holding the marked
+// text. QML asks for it through `Tr.m(key)` on Windows and Linux and for the
+// plain id on macOS, which has no access keys.
+//
+// - en, de, es and fr mark the first occurrence of the letter in the text,
+//   ignoring case: `&Dashboard`, `Ab&melden`.
+// - zh and ja follow the Windows convention of a Latin letter in parentheses
+//   after the text, `重放(&R)`. They take the English letter.
+// - A literal `&` in the text is written `&&` ("Account && data").
+// - Letters are ASCII letters or digits, which every keyboard layout in the
+//   six languages types with Alt.
+//
+// Every key needs a letter in all six languages, and a letter must be unique
+// within the menu or dialog that shows the key. Those contexts are listed,
+// and both rules checked, in crates/rowplay-viewmodel/tests/i18n_parity.rs.
+// The de, es and fr letters were chosen without a native speaker; the pull
+// request that adds a context lists them for review.
+const ACCESS_KEY_PREFIX = "desktop.mnemonic.";
+const SUFFIX_LANGUAGES = new Set(["zh", "ja"]);
+const ACCESS_KEYS = new Map([
+  // The Windows / Linux application menu (Main.qml).
+  ["nav.dashboard", { en: "D", zh: "D", de: "D", es: "P", fr: "T", ja: "D" }],
+  ["workoutList.search", { en: "S", zh: "S", de: "S", es: "B", fr: "R", ja: "S" }],
+  ["pwa.reload", { en: "R", zh: "R", de: "N", es: "R", fr: "H", ja: "R" }],
+  ["settings.title", { en: "A", zh: "A", de: "K", es: "C", fr: "C", ja: "A" }],
+  // The sidebar's sort menu (SidebarPanel.qml).
+  ["workoutList.sortDate", { en: "D", zh: "D", de: "D", es: "F", fr: "D", ja: "D" }],
+  ["workoutList.sortDistance", { en: "S", zh: "S", de: "S", es: "D", fr: "S", ja: "S" }],
+  ["workoutList.sortTime", { en: "T", zh: "T", de: "Z", es: "T", fr: "T", ja: "T" }],
+  ["workoutList.sortPace", { en: "P", zh: "P", de: "P", es: "R", fr: "A", ja: "P" }],
+  ["workoutList.sortPower", { en: "W", zh: "W", de: "W", es: "P", fr: "P", ja: "W" }],
+  // The logout confirmation (SettingsScreen.qml).
+  ["auth.logout", { en: "L", zh: "L", de: "M", es: "S", fr: "S", ja: "L" }],
+  ["workoutList.compareCancel", { en: "C", zh: "C", de: "A", es: "C", fr: "A", ja: "C" }],
+  // The About dialog (Main.qml).
+  ["common.dismiss", { en: "D", zh: "D", de: "A", es: "C", fr: "F", ja: "D" }],
+]);
+
+/** Marks `letter` in `text` as `language` writes an access key. Throws when it cannot. */
+function markAccessKey(language, text, letter) {
+  if (typeof letter !== "string" || !/^[A-Za-z0-9]$/.test(letter)) {
+    throw new Error(`the letter must be one ASCII letter or digit, got ${JSON.stringify(letter)}`);
+  }
+  const escaped = text.replaceAll("&", "&&");
+  if (SUFFIX_LANGUAGES.has(language)) {
+    return `${escaped}(&${letter.toUpperCase()})`;
+  }
+  const wanted = letter.toLowerCase();
+  for (let i = 0; i < escaped.length; i += 1) {
+    if (escaped[i].toLowerCase() === wanted) {
+      return `${escaped.slice(0, i)}&${escaped.slice(i)}`;
+    }
+  }
+  throw new Error(`the letter ${letter} is not in ${JSON.stringify(text)}`);
+}
+
 function parseArgs(argv) {
   const args = { check: false, locales: null, out: join(REPO, "i18n") };
   for (let i = 0; i < argv.length; i += 1) {
@@ -188,6 +249,34 @@ async function main() {
     for (const id of dict.keys()) {
       if (!english.has(id)) {
         console.error(`${language}: key not present in en: ${id}`);
+        process.exit(1);
+      }
+    }
+  }
+
+  // Access keys for Windows and Linux (#104, ADR 0019): one id per marked
+  // control, written after every web and supplement key so the existing ids
+  // keep their order. macOS has no access keys and keeps the plain id.
+  for (const [key, letters] of ACCESS_KEYS) {
+    if (!english.has(key)) {
+      console.error(`access key for ${key}: not a key in en`);
+      process.exit(1);
+    }
+    const unknown = Object.keys(letters).filter((language) => !LANGUAGES.includes(language));
+    if (unknown.length > 0) {
+      console.error(`access key for ${key}: unknown language(s) ${unknown.join(", ")}`);
+      process.exit(1);
+    }
+    for (const language of LANGUAGES) {
+      const letter = letters[language];
+      const dict = dictionaries.get(language);
+      // A missing translation falls back to English (buildTs below), and
+      // the letter has to be in the text the language actually shows.
+      const text = dict.get(key) ?? english.get(key);
+      try {
+        dict.set(`${ACCESS_KEY_PREFIX}${key}`, markAccessKey(language, text, letter));
+      } catch (error) {
+        console.error(`${language}: access key for ${key}: ${error.message}`);
         process.exit(1);
       }
     }

@@ -242,6 +242,33 @@ const KEYBOARD_CONTRACT: [&str; 19] = [
     "the replay contract leaves keyboard focus where it found it",
 ];
 
+/// The access-key contract (#104, ADR 0019; `Main.qml`'s `gateAccessKeys*`): every access key of
+/// the shell's menus and dialogs triggers its control when sent as a real key event, and a
+/// dialog's underlines show only while Alt is held. The keys are the web keys of
+/// `i18n_parity.rs`'s contexts. The logout dialog's Log out is not pressed: it clears the stored
+/// token. macOS has no access keys, and there the walk says so instead.
+const ACCESS_KEY_CONTRACT: [&str; 19] = [
+    "the application menu access key nav.dashboard triggers it",
+    "the application menu access key workoutList.search triggers it",
+    "the application menu access key pwa.reload triggers it",
+    "the application menu access key settings.title triggers it",
+    "the application menu access keys leave keyboard focus where they found it",
+    "the About dialog's access keys rest hidden",
+    "Alt shows the About dialog's access keys",
+    "releasing Alt hides the About dialog's access keys again",
+    "the About dialog access key common.dismiss triggers it",
+    "the sort menu access key workoutList.sortDate triggers it",
+    "the sort menu access key workoutList.sortDistance triggers it",
+    "the sort menu access key workoutList.sortTime triggers it",
+    "the sort menu access key workoutList.sortPace triggers it",
+    "the sort menu access key workoutList.sortPower triggers it",
+    "the sort menu access keys leave the sort order and focus as they found them",
+    "the logout dialog's access keys rest hidden",
+    "Alt shows the logout dialog's access keys",
+    "releasing Alt hides the logout dialog's access keys again",
+    "the logout dialog access key workoutList.compareCancel triggers it",
+];
+
 fn assert_keyboard_contract(log: &str) {
     let lines: Vec<&str> = log
         .lines()
@@ -307,6 +334,26 @@ fn assert_keyboard_contract(log: &str) {
             "no \"{want}\" in the walk's key checks:\n{}",
             lines.join("\n")
         );
+    }
+    // Access keys exist on Windows and Linux only; on macOS each context says it has none.
+    let access_keys_off = lines
+        .iter()
+        .any(|line| line.contains("gate keys: access keys are off on this platform"));
+    assert_eq!(
+        access_keys_off,
+        cfg!(target_os = "macos"),
+        "access keys must be on exactly where the platform is not macOS:\n{}",
+        lines.join("\n")
+    );
+    if !access_keys_off {
+        for name in ACCESS_KEY_CONTRACT {
+            let want = format!("gate keys: {name} ok");
+            assert!(
+                lines.iter().any(|line| line.ends_with(&want)),
+                "no \"{want}\" in the walk's access-key checks:\n{}",
+                lines.join("\n")
+            );
+        }
     }
     // The sidebar is beside the content or, at the compact and medium widths (a large window at
     // large text is medium), a modal drawer that holds the shortcuts behind it until Escape
