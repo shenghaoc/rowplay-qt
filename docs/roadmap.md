@@ -24,8 +24,9 @@ There is one athlete, with no versions (owner decision, 2026-12-02):
   cannot reach the web's BikeErg and SkiErg hand targets, so the motion and
   contact contract adapts to its measured reach
   ([ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md)). After the
-  adaptation the BikeErg closes; SkiErg and RowErg residuals and wrist
-  jumps are recorded as open. See the
+  adaptation the BikeErg and SkiErg hands close; the RowErg residuals, the
+  wrists past the normal range in all three sports and the SkiErg's hand,
+  which cannot open with its pole, are recorded as open. See the
   [measured blocker, options and results](blender-phase5-athlete-rebuild.md).
   Layer C has not started; this is not an accepted athlete freeze.
 - **The old athlete**, vendored from the web's hero athlete, is removed. Git

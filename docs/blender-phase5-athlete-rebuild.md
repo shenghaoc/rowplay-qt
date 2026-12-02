@@ -558,11 +558,19 @@ owns it. The web reference rig takes none of these paths.
    80 mm by moving the hand target, so the residual read against the moved
    target. The switch at 80 mm moved the hand 83 mm in one step (step 454).
    The athlete's residual is now always against the real grip, in every
-   sport. The pose does not change where the shortfall was forgiven; the
-   figure does. On the RowErg the hands miss the handle by up to 26.4 mm,
-   where 4.5 mm was recorded against the moved target. That is the oar's,
-   and Phase 6's ([#163](https://github.com/shenghaoc/rowplay-qt/issues/163)).
-2. **The wrist jump.** The web's spin relief turns the hand about the pole
+   sport. **Correction (2026-12-02, later):** this item first said the
+   pose does not change where the shortfall was forgiven. That was wrong.
+   The solver's later passes aimed at the moved target, so dropping it
+   moved the hands. Measured against the tree before the change: RowErg
+   hands moved by up to 26.3 mm toward the handle, on 1523 of 2001 steps
+   (34.9 mm from the real handle before, 26.4 mm after; 4.5 mm was
+   recorded against the moved target), and BikeErg hands moved by 34.5 to
+   35.8 mm onto the hoods at every step (35.8 mm from the real hoods
+   before, closed after). The RowErg's remaining 26.4 mm is the oar's, and
+   Phase 6's (see [#163](https://github.com/shenghaoc/rowplay-qt/issues/163)).
+2. **The wrist jump.** (Superseded the same day by the pole grip law in
+   the next section; kept as the record of what was tried.) The web's spin
+   relief turns the hand about the pole
    toward the forearm, clamped to 48°, by a signed angle that wraps where
    the forearm is exactly opposite the hand. The web's own motion holds the
    forearm near opposite through the release and the recovery, always on
@@ -607,8 +615,8 @@ velocity, by goniometer. Two limits of that source are stated here:
   never moves the angle away from the range. It does not bring the web's
   motion inside the range, and nothing here claims that.
 
-Worst hand residual per phase over the dense sweep, with this solver
-(`ski_hinge_closes_the_hands_toward_the_published_hip_range`):
+Worst hand residual per phase over the dense sweep, with the solver of
+that commit (superseded by the next section's figures):
 
 | Phase (steps of 2000) | Arc scale alone | Arc scale and hinge | Hinge |
 | --- | ---: | ---: | --- |
@@ -630,6 +638,121 @@ by about 1° per step for eight steps as the release begins (steps 638 to
 645). The shoulder moves at most 8.8 mm in one step. That is inside the
 continuity bound below, and it is recorded here because it is quick.
 
+### SkiErg pole grip, wrist range and the bounded pivot (2026-12-02, later)
+
+The rerun above left the wrist bent far past what a wrist does. A wrist
+guard now measures every sport against the normal range of motion, and the
+SkiErg hand takes its pole's own freedom in place of the web's two fitted
+reliefs. The web reference rig keeps the web's law verbatim.
+
+**The guard.** `wrists_against_the_normal_range_over_the_dense_sweep` reads
+each wrist as a goniometer would, from the posed joints alone: the
+forearm's direction in the hand's own frame. The range is the American
+Academy of Orthopaedic Surgeons': flexion 80°, extension 70°, radial
+deviation 20°, ulnar deviation 30° (*Joint Motion: Method of Measuring and
+Recording*, 1965, as tabulated by Schoenmarklin and Marras, "Dynamic
+capabilities of the wrist joint in industrial workers", *International
+Journal of Industrial Ergonomics* 11 (1993) 207–224, Table 8). Before the
+new law the SkiErg read extension 139.8°, radial 82.3° and ulnar 76.5°.
+
+**The law** (`pole_grip` in `pose.rs`, `pole_grip_freedom` in
+`rowplay-core`). The replay's SkiErg athlete holds ski poles, so the
+freedom is a pole's:
+
+1. The grip is round, so the hand may sit at any angle about the shaft. It
+   comes to the pole from the arm's side: it turns to the forearm the arm
+   would have with its wrist at the grip. That angle is read on the hand's
+   own side, cut a quarter turn past opposite
+   (`adaptation::SKI_SPIN_PAST_OPPOSITE`). The cut is not fitted: it has
+   to keep opposite (which the athlete's arm reaches) apart from the
+   square grip a full turn on, and a quarter turn past opposite is halfway
+   between them. The arm's side stays between 39.6° short of square and
+   7.3° past opposite, at least 50° from the cut.
+2. The pole pivots in the palm for the wrist deviation past the range, but
+   only while its strap carries it. The strap joins the hand to the top of
+   the grip: Exel's patent
+   ([US 7,014,210](https://patents.google.com/patent/US7014210)) has it
+   "able to pivot along with the hand with respect to the handgrip" once
+   the hand lets go, and Salomon's
+   ([US 5,092,629](https://patents.google.com/patent/US5092629)) fixes it
+   "proximate a center of rotation zone" of the pole. A closed hand lets
+   the pole pivot by nothing: its fingers lie on the grip's surface, where
+   the finger closure puts them. How far the strap carries the pole is one
+   minus the web's own pole contact channel (`GripFrame::pole_carried`): 0
+   while the basket is on the course, 1 from pole-off through the recovery.
+   The pole may pivot by that share of a quarter turn.
+3. The hand turns further about the shaft for the flexion or extension
+   still past the range.
+
+Nothing is fitted. The first version of the law let the pole pivot in
+every phase. No step was then outside the range, but the pole crossed a
+closed hand by more than 30° on 1195 of 2001 steps, and by 40° to 45°
+through the plant. The owner decided (2026-12-02): bound the pivot, and
+leave the loaded phases' wrist to show.
+
+Two solver corrections came with the law. `rotation_between` returned the
+identity for directions within 0.256°; neither the web nor Studio has that
+dead zone, and it left the hand up to 1.2 mm open (RowErg wrists moved by
+up to 1.2 mm when it went). And the forearm the grip reads is the one the
+grip and the arm agree on (`settled_pole_forearm`), not the first solve's.
+
+**The wrists over the dense sweep** (arm64; worst per row, degrees):
+
+| | Flexion | Extension | Radial | Ulnar | Steps outside the range | Pole pivot |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| SkiErg plant (0–299) | 15.2 | 1.3 | 0 | **79.2** | 240 of 300 | 0 |
+| SkiErg pull (300–539) | 54.0 | 0 | 0 | **67.2** | 132 of 240 | 17.4 |
+| SkiErg release (540–1099) | 19.6 | 4.4 | 20.0 | 4.0 | 0 of 560 | 70.9 |
+| SkiErg recovery (1100–1899) | 26.1 | 9.0 | 9.4 | 30.0 | 0 of 800 | 74.1 |
+| SkiErg approach (1900–2000) | 15.2 | 0 | 0 | **80.8** | 57 of 101 | 39.4 |
+| RowErg | 62.8 | 2.8 | **36.3** | 26.0 | 179 of 2001 | |
+| BikeErg | 0 | 39.3 | 0 | **32.7** | 2001 of 2001 | |
+| Web reference rig, SkiErg | 26.4 | 126.1 | 68.8 | 65.4 | 1666 of 2001 | |
+| Web reference rig, RowErg | 63.9 | 21.3 | | 35.0 | 335 of 2001 | |
+| Web reference rig, BikeErg | | 54.7 | | 31.7 | 2001 of 2001 | |
+
+- **The SkiErg's loaded phases are outside the range and are left to
+  show.** With the hand closed on the pole, ulnar deviation is past 30° on
+  429 of 2001 steps, by up to 50.8°: the forearm runs nearly along the
+  pole there. That is the motion's own demand on a closed hand.
+  [`ski-wrist-per-step.csv`](evidence/blender054-macos/pivot-bound/ski-wrist-per-step.csv)
+  holds every step.
+- The release and the recovery are inside the range at every step, with
+  the pole pivoting by up to 74.1°.
+- **RowErg and BikeErg are recorded, not changed.** Their handles cannot
+  turn in the hand, and their grip frames are the contract's: an oar
+  handle and a bar's hoods. RowErg radial deviation reaches 36.3° on 179
+  steps near the finish; BikeErg ulnar deviation is 32.7° at every step.
+
+**The hinge and the hands.** The hands close to rounding at every step
+(6.8e-16 m). The hinge only extends the trunk: by up to 2.90° late in the
+pull and 1.10° in the release (it reached −12.0° to +6.4° before the law).
+
+**Per rendered frame** (`the_skierg_per_frame_against_the_rowerg`; 60 fps,
+the demo library's median rates: SkiErg 40, RowErg 28 strokes a minute;
+"change" is how much the shoulder's move differs from one frame to the
+next):
+
+| Speed | SkiErg hinge | SkiErg hip angle | SkiErg shoulder | SkiErg change | RowErg hip angle | RowErg shoulder | RowErg change |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.5× | 2.76° | 2.57° | 18.5 mm | 21.7 mm | 8.75° | 17.9 mm | 5.7 mm |
+| 1× | 2.82° | 3.89° | 27.7 mm | 26.9 mm | 13.01° | 35.4 mm | 11.6 mm |
+| 1.5× | 2.88° | 5.20° | 36.9 mm | 43.9 mm | 15.71° | 52.5 mm | 16.8 mm |
+| 2× | 2.89° | 5.94° | 41.9 mm | 43.2 mm | 18.79° | 69.0 mm | 22.5 mm |
+| 4× | 2.89° | 9.96° | 73.7 mm | 61.5 mm | 28.11° | 133.0 mm | 59.5 mm |
+
+The SkiErg's hip angle changes less per frame than the RowErg's at every
+speed, and its shoulder does too except at half speed (18.5 mm against
+17.9 mm). Its frame-to-frame change is above the RowErg's at every speed.
+**This is open.** The cause is the hinge late in the pull: the closed
+hand's arm runs out of reach at step 458, and the trunk takes over the
+hand's travel inside one frame (0 to 2.7° in five steps of 2000). Nothing
+is smoothed: smoothing in time needs state the solver does not have, and a
+hand that opens with the pole (Layer C) removes the cause. With the pole
+free to pivot in every phase the hinge was at most 1.10° and the change at
+half speed 12.3 mm, against 5.7 mm for the RowErg and 7.1 mm for the web
+reference rig's SkiErg.
+
 ### Dense 2000-step sweep (measured 2026-12-02)
 
 Pinned by `closure_residuals_and_continuity_over_the_dense_sweep` and
@@ -646,17 +769,19 @@ movement of a wrist in one step beyond its hand target's own movement.
 | RowErg feet | 92.4 mm (Phase 6) | 31.3 mm |
 | RowErg hands | up to 26.4 mm against the real handle | 4.5 mm against its moved target |
 | RowErg wrist jump | 27.3 mm in one step | 25.1 mm |
-| SkiErg hands | up to 1.2 mm | 9.0 mm against its moved target |
-| SkiErg wrist jump | 8.8 mm in one step | 29.1 mm |
-| SkiErg wrist, largest step with its target | 22.2 mm (the target: 20.4 mm) | 40.6 mm |
-| SkiErg shoulder, largest step | 8.8 mm | 0.9 mm |
+| SkiErg hands | closed: 6.8e-16 m | 9.0 mm against its moved target |
+| SkiErg wrist jump | 17.8 mm in one step | 29.1 mm |
+| SkiErg wrist, largest step with its target | 28.7 mm (the target: 20.4 mm) | 40.6 mm |
+| SkiErg shoulder, largest step | 4.7 mm | 0.9 mm |
+| SkiErg hinge, largest step | 0.61° | no hinge |
 
 The continuity bound is the RowErg's level: no wrist may move more than
 28 mm in one step beyond its target, and no shoulder more than that, in
 any sport. The BikeErg and the SkiErg are closed and continuous. The RowErg
 wrist is at the web reference rig's level; its hands and feet are Phase
 6's. Before these corrections the SkiErg read 94.3 mm and a 102.3 mm wrist
-jump.
+jump. The SkiErg rows are the bounded pivot's; with the earlier spin and
+tilt reliefs they read 1.2 mm, 8.8 mm, 22.2 mm and 8.8 mm.
 
 The first sweep recorded RowErg hands at 8.4 mm and a 97.3 mm wrist jump.
 Both were one defect, found when CI's Linux run read 4.5 mm where macOS
@@ -709,7 +834,68 @@ bound. Rendered-skin contact, for the worse hand:
 - Deformation is unchanged and still needs refinement (torso, upper arms,
   digits, palms).
 
+### Third capture on macOS (2026-12-02, the pole grip and the worst steps)
+
+All three sports were captured again, light Medium and dark High, with
+seven worst-step samples beside the 11 phases
+([evidence](evidence/blender054-macos/README.md), `pivot-bound/`). **These
+rows supersede every row of the two tables around this section**: the
+hands of all three sports moved (the forgiven-shortfall correction above),
+and the SkiErg grip law changed. Light and dark agree to 0.05 mm.
+
+| Sample | Helpers | Palm gap | Finger gap | Fingers inside the grip |
+| --- | --- | ---: | ---: | --- |
+| RowErg catch | 8/10 | 0 | 0 | 30–48 %, to 16.9 mm |
+| RowErg mid-drive | 8/10 | 0 | 0 | 27–50 %, to 14.6 mm |
+| RowErg finish | 8/10 | 0 | 0 | 20–44 %, to 13.6 mm |
+| RowErg half-slide | 8/10 | 0 | 0 | 42–71 %, to 22.6 mm |
+| RowErg, largest radial deviation (step 731) | 8/10 | 0 | 0 | 19–44 %, to 13.6 mm |
+| RowErg, largest hand residual (step 1731) | 8/10 | 0 | 0 | 41–64 %, to 22.8 mm |
+| SkiErg approach (pivot 34.5°) | 10/10 | 0 | 0 | 8–23 %, to 14.3 mm |
+| SkiErg plant (ulnar 79.2°) | 10/10 | 5.6 mm | 0 | 19–25 %, to 14.6 mm |
+| SkiErg pull | 10/10 | 5.2 mm | 0 | 19–25 %, to 14.6 mm |
+| SkiErg release | 10/10 | 5.8 mm | 0 | 19–24 %, to 14.6 mm |
+| SkiErg recovery | 10/10 | 5.2 mm | 0 | 19–24 %, to 14.6 mm |
+| SkiErg, largest ulnar deviation in the pull (step 434) | 10/10 | 5.9 mm | 0 | 19–25 %, to 14.6 mm |
+| SkiErg, arm out of reach (step 462) | 10/10 | 5.9 mm | 0 | 19–24 %, to 14.6 mm |
+| SkiErg, largest pivot in the release (step 651, 70.9°) | 10/10 | 0 | 0; pinky 5.0 mm | 0–43 %, to 15.8 mm |
+| SkiErg, largest pivot (step 1294, 74.1°) | 10/10 | 0 | 0; pinky 4.2 mm | 0–32 %, to 14.3 mm |
+| SkiErg, largest ulnar deviation (step 1999, 80.8°) | 10/10 | 5.3 mm | 0 | 19–24 %, to 14.6 mm |
+| BikeErg top | 10/10 | 0 | 0; ring 7.3 mm, pinky 16.0 mm | 4–7 %, to 4.3 mm |
+| BikeErg quarter | 10/10 | 0 | 0; ring 7.3 mm, pinky 16.0 mm | 4–7 %, to 4.3 mm |
+
+- RowErg: the skin touches in every sample, the two worst steps included.
+  The thumb stays open.
+- BikeErg: the palm now touches the hood (13.1 mm off before), and the
+  ring finger and the pinky do not (the pinky was 0.5 to 2.9 mm off
+  before). The helpers read 10/10 all the same.
+- SkiErg with the hand closed: every finger touches, with the wrist as far
+  as 80.8° into ulnar deviation.
+- SkiErg with the pole pivoted: the fingers are still closed around a
+  square grip, so the pole crosses them. The pinky is 4.2 to 5.0 mm off
+  the pole and up to 43 % of a finger is inside it, with 10/10 helpers.
+- Helper counts are solved once per sport switch, in the hand's own frame.
+  They did not change, and they cannot follow the pivot.
+- No sample is the worst step of the palm gap: skin distances exist only
+  for captured samples. 5.9 mm is the largest of these 18.
+
+Open after this capture, and where each goes:
+
+| Open item | Evidence | Goes to |
+| --- | --- | --- |
+| SkiErg ulnar deviation past the range in the plant, the pull and the approach: up to 80.8°, 429 of 2001 steps | the wrist table above; `ski-wrist-per-step.csv` | Layer C (the hand-opening channel) |
+| The SkiErg hand does not open as the pole pivots: pinky 4.2–5.0 mm off, fingers to 43 % inside, 10/10 helpers | `ski-release-pivot`, `ski-pivot` | Layer C (the hand-opening channel) |
+| SkiErg hinge arrives inside one frame late in the pull: shoulder change 21.7 mm at half speed (RowErg 5.7 mm) | the per-frame table above | Layer C (the same channel removes the cause) |
+| BikeErg ring 7.3 mm and pinky 16.0 mm off the hood with 10/10 helpers | `bike-top`, `bike-quarter` | Layer C (digit calibration) |
+| BikeErg ulnar deviation 32.7° at every step, on fixed hoods | the wrist table above | Layer C (contact calibration) |
+| Fingers pass into every grip, to 22.8 mm on the RowErg | every row above | Layer C (digit calibration) |
+| RowErg radial deviation 36.3° on 179 steps, on the oar handle | the wrist table above; `row-radial` | Phase 6 (the oar fit) |
+| RowErg hands 26.4 mm from the handle, feet 92.4 mm from the stretcher | the dense sweep; `row-reach` | Phase 6 |
+| Deformation (torso, upper arms, digits, palms) | `deformation.json` | Layer B, before contact calibration |
+
 ### SkiErg rerun on macOS (2026-12-02, after the SkiErg corrections)
+
+(Superseded by the third capture above; kept as the record.)
 
 The five SkiErg phases were captured again, light Medium and dark High
 ([evidence](evidence/blender054-macos/README.md), `ski-rerun/`). The

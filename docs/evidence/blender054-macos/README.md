@@ -11,6 +11,11 @@ with ADR 0020's reach adaptation and one athlete. The thumb stays open on
 the RowErg, as decided. Layer C has not started, and nothing here is a
 contact tolerance or an acceptance claim.
 
+Three captures are kept here, oldest first. **The current state is the
+last one, [`pivot-bound/`](#pole-grip-wrist-range-and-worst-steps-2026-12-02-third-capture).**
+Its rows supersede every RowErg, SkiErg and BikeErg row of the two before
+it: the hand positions of all three sports changed in between.
+
 - `light/`: light scheme, Medium tier, all 11 RowErg, SkiErg and BikeErg
   phases. 93 captures, 22 hand masks.
 - `dark/`: dark scheme, High tier, row catch, ski release and bike quarter.
@@ -77,6 +82,116 @@ stand, and their SkiErg rows are superseded by this section.
 
 Reproduction: as below, with `--selection ski` on both capture commands
 and `--contacts` on both analyses.
+
+## Pole grip, wrist range and worst steps (2026-12-02, third capture)
+
+Captured at the commit "tools: capture the worst step of each measure, not
+only the phases" (the SHA is in each `pivot-bound/*/manifest.json`), after
+two solver commits: "fix: give the SkiErg hand its pole's freedom and bound
+every wrist by the normal range" and "fix: let the ski pole pivot in the
+palm only while its strap carries it".
+
+- `pivot-bound/light/`: light scheme, Medium tier. The 11 phases and seven
+  worst-step samples, 18 in all: 149 captures, 36 hand masks.
+- `pivot-bound/dark/`: dark scheme, High tier, the same 18 samples. Its
+  `skin.json` agrees with the light one to 0.05 mm in every row, so its
+  mask PNGs are not kept; `raw-capture-hashes.json` pins them.
+- No hold ran out its bound in either walk. Minimum mask IoU 0.9947
+  (light) and 0.9937 (dark); every mask has alpha 255.
+- `row-panel.jpg`, `ski-panel.jpg` and `bike-panel.jpg` are review
+  derivatives: one row per sample in the order of the table, with the
+  chase view, the left hand and the right hand.
+- `pivot-bound/ski-wrist-per-step.csv`: the SkiErg wrist at every step of
+  the 2000-step cycle, both hands (flexion, radial deviation, degrees past
+  the normal range, pole pivot, hip hinge). It is not a capture: the
+  ignored test `print_the_skierg_wrist_per_step` prints it from the solver
+  (arm64). Extension and ulnar deviation are negative.
+
+Why all three sports were captured again. Dropping the web's forgiven reach
+shortfall for the athlete moved the hands, because the solver's later
+passes aimed at the moved target. An earlier record said the pose did not
+change; that was wrong. Measured against the tree before the change:
+
+- RowErg hands moved by up to 26.3 mm toward the handle (34.9 mm from it
+  before, 26.4 mm after), on 1523 of 2001 steps.
+- BikeErg hands moved by 34.5 to 35.8 mm onto the hoods, at every step.
+
+The worst-step samples (steps of the 2000-step cycle):
+
+| Sample | Step | The worst step of |
+| --- | ---: | --- |
+| `row-radial` | 731 | RowErg wrist radial deviation, 36.3° |
+| `row-reach` | 1731 | RowErg hand residual against the handle, 26.4 mm |
+| `ski-pull-ulnar` | 434 | SkiErg ulnar deviation in the pull, 67.2° |
+| `ski-lock` | 462 | the closed hand's arm out of reach; the hip hinge has just arrived |
+| `ski-release-pivot` | 651 | SkiErg pole pivot in the release, 70.9° |
+| `ski-pivot` | 1294 | SkiErg pole pivot of the cycle, 74.1° |
+| `ski-ulnar` | 1999 | SkiErg ulnar deviation of the cycle, 80.8° |
+
+The plant sample (step 0) is itself the plant's largest ulnar deviation
+(79.2°). The BikeErg has no worst step: its wrist and its hand
+residual are the same at every step. No sample is the worst step of the
+palm gap: skin distances exist only for captured samples, so the largest
+palm gap below is the largest of 18 samples, not of the cycle.
+
+Rendered-skin contact, for the worse hand (`pivot-bound/light/skin.json`):
+
+| Sample | Helpers | Palm gap | Finger gap (index to pinky) | Thumb gap | Fingers inside the grip |
+| --- | --- | ---: | ---: | ---: | --- |
+| RowErg catch | 8/10 | 0 | 0 | 0 | 30–48 %, to 16.9 mm |
+| RowErg mid-drive | 8/10 | 0 | 0 | 0 | 27–50 %, to 14.6 mm |
+| RowErg finish | 8/10 | 0 | 0 | 0 | 20–44 %, to 13.6 mm |
+| RowErg half-slide | 8/10 | 0 | 0 | 0 | 42–71 %, to 22.6 mm |
+| RowErg `row-radial` | 8/10 | 0 | 0 | 0 | 19–44 %, to 13.6 mm |
+| RowErg `row-reach` | 8/10 | 0 | 0 | 0 | 41–64 %, to 22.8 mm |
+| SkiErg approach | 10/10 | 0 | 0 | 0 | 8–23 %, to 14.3 mm |
+| SkiErg plant | 10/10 | 5.6 mm | 0 | 0 | 19–25 %, to 14.6 mm |
+| SkiErg pull | 10/10 | 5.2 mm | 0 | 0 | 19–25 %, to 14.6 mm |
+| SkiErg release | 10/10 | 5.8 mm | 0 | 0 | 19–24 %, to 14.6 mm |
+| SkiErg recovery | 10/10 | 5.2 mm | 0 | 0 | 19–24 %, to 14.6 mm |
+| SkiErg `ski-pull-ulnar` | 10/10 | 5.9 mm | 0 | 0 | 19–25 %, to 14.6 mm |
+| SkiErg `ski-lock` | 10/10 | 5.9 mm | 0 | 0 | 19–24 %, to 14.6 mm |
+| SkiErg `ski-release-pivot` | 10/10 | 0 | 0; pinky **5.0 mm** | 0 | 0–43 %, to 15.8 mm |
+| SkiErg `ski-pivot` | 10/10 | 0 | 0; pinky **4.2 mm** | 0 | 0–32 %, to 14.3 mm |
+| SkiErg `ski-ulnar` | 10/10 | 5.3 mm | 0 | 0 | 19–24 %, to 14.6 mm |
+| BikeErg top | 10/10 | 0 | 0; ring **7.3 mm**, pinky **16.0 mm** | 0 | 4–7 %, to 4.3 mm |
+| BikeErg quarter | 10/10 | 0 | 0; ring **7.3 mm**, pinky **16.0 mm** | 0 | 4–7 %, to 4.3 mm |
+
+What the table shows:
+
+- **RowErg.** The skin touches in all six samples, the two worst steps
+  included, with 8/10 helpers and the thumb open. The catch's 2.5 mm palm
+  gap is gone. The fingers still pass into the handle, by less than before
+  at the catch and the mid-drive (to 16.9 mm and 14.6 mm; 22.9 mm before).
+- **BikeErg.** The palm skin now touches the hood (13.1 mm off before).
+  The ring finger is 7.3 mm and the pinky 16.0 mm off it, where the pinky
+  was 0.5 to 2.9 mm off before, and the helpers still read 10/10. The hand
+  now sits on the contract's grip point, and the two outer fingers do not
+  reach the hood from there. Layer C owns that.
+- **SkiErg, hand closed (plant, pull, the two pull extremes, release,
+  recovery, `ski-ulnar`).** The pole is square in the hand: pivot 0. Every
+  finger touches, and the rows agree with each other to 0.7 mm. The wrist
+  is what differs: ulnar deviation is 79.2° at the plant sample and 80.8°
+  at `ski-ulnar`, against a normal range of 30°. It is left to show.
+- **SkiErg, pole pivoted (`ski-release-pivot` 70.9°, `ski-pivot` 74.1°,
+  approach 34.5°).** The strap carries the pole and the pole crosses the
+  hand. The fingers are still closed, because the closure is solved once
+  per sport around a square grip: the pinky is 4.2 to 5.0 mm off the pole,
+  up to 43 % of a finger is inside it, and the helpers read 10/10. A hand
+  that opens with the pivot needs a per-frame finger channel, which the
+  frame does not carry. That is a Layer C requirement, written in the
+  spec with this evidence.
+- **Helper counts did not change and cannot.** 8/10, 10/10 and 10/10 are
+  solved once per sport switch, in the hand's own frame. They read the same
+  with the pole square or pivoted, and with the BikeErg's pinky 16 mm off.
+
+Reproduction: as below, with `--selection all` on both capture commands and
+`--contacts` on both analyses. The per-step table:
+
+```sh
+cargo test -p rowplay-viewmodel --test athlete print_the_skierg_wrist_per_step \
+  -- --ignored --nocapture | grep '^CSV,' | cut -c5-
+```
 
 ## Instrument check
 

@@ -1,0 +1,291 @@
+{
+  "schema": "rowplay.athlete.native.v1",
+  "tooling": {
+    "commit": "d095a100dced1ef9c370ab11b22473cc579df595",
+    "instruments": {
+      "tools/blender/capture_athlete.py": "9fc096beadfe8d59a56d58c17f658d6c5bc285466b6844c799627e9991f164b8",
+      "tools/blender/capture.py": "ecd46e21c22f85821a6bca0c1b8740c231eb93368efa3ebd9aacdc6f8c29da3e",
+      "tools/blender/capture_contact.py": "e19bc5c5f1589a05e4b7f62f07226f87cad71c07385b63c5846dfec211cd275c",
+      "tools/blender/athlete_evidence.py": "6b4cf7b3ca65e8532a7a3a8b57123d54a0e8885ce01dab98f2a52a757a8ae973",
+      "tools/blender/contact_skin.py": "b506defe3310fccb6dc79d4d8cb506ab33f1521fe5de2d01af662313ec7714de",
+      "tools/blender/export_athlete.py": "014c7ef7d25bd5cc5fbc0e8c6ab8f174b349073f2ada5cb30a6f84c739b523e7",
+      "tools/blender/canonical.py": "74ce09d2c588b1d0bfc6ea0ef168e699934c9e1e23ec88109a464ceaa3b2eba7",
+      "tools/blender/athlete_skin.py": "546819a4c9cb835f6d4e6661572e690ff6cf2a04a38cb102479c8b3c9182eee0",
+      "tools/blender/audit_athlete.py": "492c1721c7c1a7dc56367c90ab028443bb01de9823b0fbd8294e8adc2896fe62"
+    }
+  },
+  "inputs": {
+    "assets/replay/authored/rowplay-athlete.blend": "909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab",
+    "assets/replay/authored/rowplay-athlete.glb": "d64e735d5bb9b2c598392e60553a17c59f9606ed03eadce1ed1af60d739a4e98",
+    "assets/replay/authored/rowplay-athlete.contract.json": "249e27b5826f67c36b9cbd8e3172450bfb0d1e53fba07f7764eda8fe0dd7950b",
+    "assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend": "1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457",
+    "assets/replay/authored/sources/rowplay-athlete-motion.json": "ef5b406cc4cb284b031a31ddd45146ce76f69b7612fe77b62ace85f95deb5f6e",
+    "assets/replay/authored/rowing-shell.glb": "d9e884f0f7f253c6f0fbc82178a5b7c8677ced08e1cda9c6eb4697654cd55b0d",
+    "assets/replay/rowplay-rigs-v3.glb": "31418f4808b30fa786830129b0b637fc025b6e5ddbb539d848fc8cab74806925",
+    "qml/RowPlay/Theme.qml": "a8d86a3b9802deaaac4cbd43377fbee0d2c6245487ef4bc83b4147bf6a1eb5f3",
+    "qml/RowPlay/Replay/ReplayScene.qml": "d3ca255712503c6e5c597c96c37847c6ebfd5ea36f2c4631194ef3d3ccbf2373",
+    "qml/RowPlay/Main.qml": "97031a66b563bc2eeece73eb0343085f264ea2a85295f764a9791e144c5ef1e4"
+  },
+  "instrumented_qml": {
+    "qml/RowPlay/Main.qml": "930391524e7cec7f368b80596253b22ea07bfad8d7914714acf1a20bf1da3eba",
+    "qml/RowPlay/Replay/ReplayScene.qml": "c0043eddc0b56719aea182af63068f284f51607a54c8140a03b2e6efab5ca466"
+  },
+  "qt": "6.11.2",
+  "scheme": "dark",
+  "tier": "high",
+  "samples": {
+    "1001": [
+      [
+        "row-catch",
+        0
+      ],
+      [
+        "row-middrive",
+        380
+      ],
+      [
+        "row-finish",
+        760
+      ],
+      [
+        "row-halfslide",
+        1380
+      ],
+      [
+        "row-radial",
+        731
+      ],
+      [
+        "row-reach",
+        1731
+      ]
+    ],
+    "1003": [
+      [
+        "ski-approach",
+        1900
+      ],
+      [
+        "ski-plant",
+        0
+      ],
+      [
+        "ski-pull",
+        300
+      ],
+      [
+        "ski-release",
+        540
+      ],
+      [
+        "ski-recovery",
+        1100
+      ],
+      [
+        "ski-lock",
+        462
+      ],
+      [
+        "ski-pull-ulnar",
+        434
+      ],
+      [
+        "ski-release-pivot",
+        651
+      ],
+      [
+        "ski-pivot",
+        1294
+      ],
+      [
+        "ski-ulnar",
+        1999
+      ]
+    ],
+    "1004": [
+      [
+        "bike-top",
+        0
+      ],
+      [
+        "bike-quarter",
+        500
+      ]
+    ]
+  },
+  "expected": [
+    "row-catch-chase",
+    "row-catch-upper",
+    "row-catch-lower",
+    "row-catch-face",
+    "row-catch-left",
+    "row-catch-left-mask",
+    "row-catch-right",
+    "row-catch-right-mask",
+    "row-middrive-chase",
+    "row-middrive-upper",
+    "row-middrive-lower",
+    "row-middrive-face",
+    "row-middrive-left",
+    "row-middrive-left-mask",
+    "row-middrive-right",
+    "row-middrive-right-mask",
+    "row-finish-chase",
+    "row-finish-upper",
+    "row-finish-lower",
+    "row-finish-face",
+    "row-finish-left",
+    "row-finish-left-mask",
+    "row-finish-right",
+    "row-finish-right-mask",
+    "row-halfslide-chase",
+    "row-halfslide-upper",
+    "row-halfslide-lower",
+    "row-halfslide-face",
+    "row-halfslide-left",
+    "row-halfslide-left-mask",
+    "row-halfslide-right",
+    "row-halfslide-right-mask",
+    "row-radial-chase",
+    "row-radial-upper",
+    "row-radial-lower",
+    "row-radial-face",
+    "row-radial-left",
+    "row-radial-left-mask",
+    "row-radial-right",
+    "row-radial-right-mask",
+    "row-reach-chase",
+    "row-reach-upper",
+    "row-reach-lower",
+    "row-reach-face",
+    "row-reach-left",
+    "row-reach-left-mask",
+    "row-reach-right",
+    "row-reach-right-mask",
+    "ski-approach-chase",
+    "ski-approach-upper",
+    "ski-approach-lower",
+    "ski-approach-face",
+    "ski-approach-left",
+    "ski-approach-left-mask",
+    "ski-approach-right",
+    "ski-approach-right-mask",
+    "ski-plant-chase",
+    "ski-plant-upper",
+    "ski-plant-lower",
+    "ski-plant-face",
+    "ski-plant-left",
+    "ski-plant-left-mask",
+    "ski-plant-right",
+    "ski-plant-right-mask",
+    "ski-pull-chase",
+    "ski-pull-upper",
+    "ski-pull-lower",
+    "ski-pull-face",
+    "ski-pull-left",
+    "ski-pull-left-mask",
+    "ski-pull-right",
+    "ski-pull-right-mask",
+    "ski-release-chase",
+    "ski-release-upper",
+    "ski-release-lower",
+    "ski-release-face",
+    "ski-release-left",
+    "ski-release-left-mask",
+    "ski-release-right",
+    "ski-release-right-mask",
+    "ski-recovery-chase",
+    "ski-recovery-upper",
+    "ski-recovery-lower",
+    "ski-recovery-face",
+    "ski-recovery-left",
+    "ski-recovery-left-mask",
+    "ski-recovery-right",
+    "ski-recovery-right-mask",
+    "ski-lock-chase",
+    "ski-lock-upper",
+    "ski-lock-lower",
+    "ski-lock-face",
+    "ski-lock-left",
+    "ski-lock-left-mask",
+    "ski-lock-right",
+    "ski-lock-right-mask",
+    "ski-pull-ulnar-chase",
+    "ski-pull-ulnar-upper",
+    "ski-pull-ulnar-lower",
+    "ski-pull-ulnar-face",
+    "ski-pull-ulnar-left",
+    "ski-pull-ulnar-left-mask",
+    "ski-pull-ulnar-right",
+    "ski-pull-ulnar-right-mask",
+    "ski-release-pivot-chase",
+    "ski-release-pivot-upper",
+    "ski-release-pivot-lower",
+    "ski-release-pivot-face",
+    "ski-release-pivot-left",
+    "ski-release-pivot-left-mask",
+    "ski-release-pivot-right",
+    "ski-release-pivot-right-mask",
+    "ski-pivot-chase",
+    "ski-pivot-upper",
+    "ski-pivot-lower",
+    "ski-pivot-face",
+    "ski-pivot-left",
+    "ski-pivot-left-mask",
+    "ski-pivot-right",
+    "ski-pivot-right-mask",
+    "ski-ulnar-chase",
+    "ski-ulnar-upper",
+    "ski-ulnar-lower",
+    "ski-ulnar-face",
+    "ski-ulnar-left",
+    "ski-ulnar-left-mask",
+    "ski-ulnar-right",
+    "ski-ulnar-right-mask",
+    "bike-top-chase",
+    "bike-top-upper",
+    "bike-top-lower",
+    "bike-top-face",
+    "bike-top-left",
+    "bike-top-left-mask",
+    "bike-top-right",
+    "bike-top-right-mask",
+    "bike-quarter-chase",
+    "bike-quarter-upper",
+    "bike-quarter-lower",
+    "bike-quarter-face",
+    "bike-quarter-left",
+    "bike-quarter-left-mask",
+    "bike-quarter-right",
+    "bike-quarter-right-mask"
+  ],
+  "renderer": "metal",
+  "platform": "cocoa",
+  "clock": "fallback 30 spm; phase=step/2000*tau; distance=step*3 m",
+  "acceptance": "measurement capture; no automatic visual/contact acceptance claim",
+  "cargo": {
+    "package_id": "path+file://~/repos/rowplay-qt/.claude/worktrees/unblock-blender-phase-5-dbe0c0/crates/rowplay-app#0.1.0",
+    "out_dir": "~/repos/rowplay-qt/.claude/worktrees/unblock-blender-phase-5-dbe0c0/target/debug/build/rowplay-app-7433538367f465ab/out",
+    "executable": "~/repos/rowplay-qt/.claude/worktrees/unblock-blender-phase-5-dbe0c0/target/debug/rowplay-app",
+    "generated_qml": "~/repos/rowplay-qt/.claude/worktrees/unblock-blender-phase-5-dbe0c0/target/debug/build/rowplay-app-7433538367f465ab/out/replay-balsam/athlete/Rowplay_athlete.qml",
+    "athlete_mesh": "~/repos/rowplay-qt/.claude/worktrees/unblock-blender-phase-5-dbe0c0/target/debug/build/rowplay-app-7433538367f465ab/out/replay-balsam/athlete/meshes/rowplayAthlete_mesh.mesh",
+    "runtime_athlete": "~/repos/rowplay-qt/.claude/worktrees/unblock-blender-phase-5-dbe0c0/target/debug/build/rowplay-app-7433538367f465ab/out/replay_athlete.json",
+    "sha256": {
+      "executable": "3b7f223afe87402e43133b1ea795061b39487f5e8ca2f21f5214955ea3e3ab09",
+      "generated_qml": "2241bbc911cd807a612ad6cea8f12c880fa4d302c3ef65e76c6752cea1f40063",
+      "athlete_mesh": "c33c81ea8457593215ddf41eb3c3d8a9095d8e98aa577a7065b8b0d44b9f13c7",
+      "runtime_athlete": "9efd787ab8f870498e1be897880257b435fa01b2e7e365e70a7fd127e744ab96"
+    },
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "-p",
+      "path+file://~/repos/rowplay-qt/.claude/worktrees/unblock-blender-phase-5-dbe0c0/crates/rowplay-app#0.1.0",
+      "--message-format=json-render-diagnostics"
+    ],
+    "messages_sha256": "926058a4998879a5de1178c7b8c814e9afb18787abd2cad1318e172fc732fd8d",
+    "target_dir_env": null,
+    "launched_executable": "~/repos/rowplay-qt/.claude/worktrees/unblock-blender-phase-5-dbe0c0/target/debug/rowplay-app"
+  }
+}

@@ -1,0 +1,470 @@
+[
+  {
+    "name": "row-catch-left-mask",
+    "hand_roi": [
+      985,
+      635,
+      1822,
+      1448
+    ],
+    "native_pixels": 555381,
+    "cpu_pixels": 556541,
+    "iou": 0.9979156971364194,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-catch-right-mask",
+    "hand_roi": [
+      571,
+      635,
+      1410,
+      1449
+    ],
+    "native_pixels": 555850,
+    "cpu_pixels": 556945,
+    "iou": 0.9980267422214322,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-middrive-left-mask",
+    "hand_roi": [
+      1086,
+      619,
+      1926,
+      1404
+    ],
+    "native_pixels": 447096,
+    "cpu_pixels": 448604,
+    "iou": 0.9965717011539859,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-middrive-right-mask",
+    "hand_roi": [
+      497,
+      622,
+      1317,
+      1417
+    ],
+    "native_pixels": 441516,
+    "cpu_pixels": 443184,
+    "iou": 0.9962138049455198,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-finish-left-mask",
+    "hand_roi": [
+      1127,
+      614,
+      1837,
+      1199
+    ],
+    "native_pixels": 334119,
+    "cpu_pixels": 334473,
+    "iou": 0.9988758804606498,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-finish-right-mask",
+    "hand_roi": [
+      591,
+      616,
+      1278,
+      1243
+    ],
+    "native_pixels": 348239,
+    "cpu_pixels": 348600,
+    "iou": 0.998941492352354,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-halfslide-left-mask",
+    "hand_roi": [
+      1085,
+      642,
+      1798,
+      1454
+    ],
+    "native_pixels": 422157,
+    "cpu_pixels": 423474,
+    "iou": 0.9968805788285523,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-halfslide-right-mask",
+    "hand_roi": [
+      618,
+      645,
+      1318,
+      1458
+    ],
+    "native_pixels": 410905,
+    "cpu_pixels": 411990,
+    "iou": 0.9973325048483362,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-radial-left-mask",
+    "hand_roi": [
+      1102,
+      460,
+      1913,
+      1053
+    ],
+    "native_pixels": 413559,
+    "cpu_pixels": 413751,
+    "iou": 0.9992025518341308,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-radial-right-mask",
+    "hand_roi": [
+      493,
+      528,
+      1302,
+      1113
+    ],
+    "native_pixels": 388861,
+    "cpu_pixels": 389105,
+    "iou": 0.9991725428119154,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-reach-left-mask",
+    "hand_roi": [
+      1008,
+      649,
+      1638,
+      1477
+    ],
+    "native_pixels": 488786,
+    "cpu_pixels": 489703,
+    "iou": 0.9981233561498375,
+    "alpha_min": 255
+  },
+  {
+    "name": "row-reach-right-mask",
+    "hand_roi": [
+      761,
+      649,
+      1391,
+      1478
+    ],
+    "native_pixels": 489225,
+    "cpu_pixels": 490156,
+    "iou": 0.9980965282552325,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-approach-left-mask",
+    "hand_roi": [
+      1074,
+      276,
+      1901,
+      1168
+    ],
+    "native_pixels": 563306,
+    "cpu_pixels": 564697,
+    "iou": 0.9975367320881818,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-approach-right-mask",
+    "hand_roi": [
+      500,
+      276,
+      1329,
+      1167
+    ],
+    "native_pixels": 564459,
+    "cpu_pixels": 565685,
+    "iou": 0.9978327160875753,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-plant-left-mask",
+    "hand_roi": [
+      1071,
+      635,
+      1893,
+      1362
+    ],
+    "native_pixels": 505325,
+    "cpu_pixels": 506237,
+    "iou": 0.9981984722570654,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-plant-right-mask",
+    "hand_roi": [
+      506,
+      634,
+      1330,
+      1359
+    ],
+    "native_pixels": 505799,
+    "cpu_pixels": 506578,
+    "iou": 0.998186117383272,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-pull-left-mask",
+    "hand_roi": [
+      1114,
+      592,
+      1928,
+      1268
+    ],
+    "native_pixels": 448513,
+    "cpu_pixels": 449807,
+    "iou": 0.9971010110890772,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-pull-right-mask",
+    "hand_roi": [
+      471,
+      590,
+      1287,
+      1267
+    ],
+    "native_pixels": 454212,
+    "cpu_pixels": 455315,
+    "iou": 0.9975599524728817,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-release-left-mask",
+    "hand_roi": [
+      747,
+      603,
+      1350,
+      1284
+    ],
+    "native_pixels": 239684,
+    "cpu_pixels": 241151,
+    "iou": 0.9939001380866089,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-release-right-mask",
+    "hand_roi": [
+      1051,
+      603,
+      1660,
+      1287
+    ],
+    "native_pixels": 242710,
+    "cpu_pixels": 244227,
+    "iou": 0.9937885655558149,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-recovery-left-mask",
+    "hand_roi": [
+      1026,
+      724,
+      1636,
+      1415
+    ],
+    "native_pixels": 313735,
+    "cpu_pixels": 315589,
+    "iou": 0.9941252705259055,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-recovery-right-mask",
+    "hand_roi": [
+      764,
+      723,
+      1375,
+      1415
+    ],
+    "native_pixels": 314219,
+    "cpu_pixels": 316045,
+    "iou": 0.9942223417551298,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-lock-left-mask",
+    "hand_roi": [
+      742,
+      608,
+      1327,
+      1231
+    ],
+    "native_pixels": 298691,
+    "cpu_pixels": 300033,
+    "iou": 0.9954140976503916,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-lock-right-mask",
+    "hand_roi": [
+      1073,
+      609,
+      1661,
+      1235
+    ],
+    "native_pixels": 290996,
+    "cpu_pixels": 292456,
+    "iou": 0.9947827097771198,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-pull-ulnar-left-mask",
+    "hand_roi": [
+      1124,
+      607,
+      1636,
+      1172
+    ],
+    "native_pixels": 238925,
+    "cpu_pixels": 239922,
+    "iou": 0.9957612990347265,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-pull-ulnar-right-mask",
+    "hand_roi": [
+      796,
+      606,
+      1283,
+      1166
+    ],
+    "native_pixels": 229503,
+    "cpu_pixels": 230326,
+    "iou": 0.9964268037477315,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-release-pivot-left-mask",
+    "hand_roi": [
+      801,
+      608,
+      1322,
+      1278
+    ],
+    "native_pixels": 234785,
+    "cpu_pixels": 236126,
+    "iou": 0.9943208287100954,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-release-pivot-right-mask",
+    "hand_roi": [
+      1077,
+      610,
+      1599,
+      1276
+    ],
+    "native_pixels": 233648,
+    "cpu_pixels": 235011,
+    "iou": 0.9942002714766542,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-pivot-left-mask",
+    "hand_roi": [
+      1105,
+      102,
+      1821,
+      864
+    ],
+    "native_pixels": 545592,
+    "cpu_pixels": 545592,
+    "iou": 1.0,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-pivot-right-mask",
+    "hand_roi": [
+      579,
+      103,
+      1295,
+      864
+    ],
+    "native_pixels": 544876,
+    "cpu_pixels": 544876,
+    "iou": 1.0,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-ulnar-left-mask",
+    "hand_roi": [
+      1071,
+      636,
+      1833,
+      1386
+    ],
+    "native_pixels": 486203,
+    "cpu_pixels": 487061,
+    "iou": 0.9982384136689244,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-ulnar-right-mask",
+    "hand_roi": [
+      568,
+      636,
+      1330,
+      1384
+    ],
+    "native_pixels": 486120,
+    "cpu_pixels": 486910,
+    "iou": 0.9983200663758616,
+    "alpha_min": 255
+  },
+  {
+    "name": "bike-top-left-mask",
+    "hand_roi": [
+      922,
+      679,
+      1403,
+      1494
+    ],
+    "native_pixels": 307081,
+    "cpu_pixels": 307711,
+    "iou": 0.9971218721474537,
+    "alpha_min": 255
+  },
+  {
+    "name": "bike-top-right-mask",
+    "hand_roi": [
+      997,
+      679,
+      1478,
+      1494
+    ],
+    "native_pixels": 316563,
+    "cpu_pixels": 316847,
+    "iou": 0.9986431907105894,
+    "alpha_min": 255
+  },
+  {
+    "name": "bike-quarter-left-mask",
+    "hand_roi": [
+      922,
+      681,
+      1403,
+      1494
+    ],
+    "native_pixels": 310211,
+    "cpu_pixels": 311234,
+    "iou": 0.9964244295310638,
+    "alpha_min": 255
+  },
+  {
+    "name": "bike-quarter-right-mask",
+    "hand_roi": [
+      997,
+      680,
+      1478,
+      1494
+    ],
+    "native_pixels": 308643,
+    "cpu_pixels": 309754,
+    "iou": 0.996413282798608,
+    "alpha_min": 255
+  }
+]

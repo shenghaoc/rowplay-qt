@@ -47,6 +47,17 @@ reach. It leaves the RowErg alone. These are Phase 6's:
   19.6° (15.2° on average):
   the catch is about 20° shorter and the handle up to 259 mm nearer the
   body; the finish agrees.
+- [ ] **Hands on the handle.** Against the real handle the athlete's
+  hands miss by up to **26.4 mm** (step 1731 of 2000). The figure was read
+  against the web's moved target before 2026-12-02, as 4.5 mm.
+- [ ] **Wrist on the oar handle.** The athlete's RowErg wrist is past the
+  AAOS radial range (20°) on 179 of 2001 steps near the finish, by up to
+  16.3° (**36.3°** at step 731). The handle cannot turn in the hand, so
+  the oar's angle sets it. The web reference rig is outside the range on
+  335 steps (ulnar 35.0°). Measured by
+  `wrists_against_the_normal_range_over_the_dense_sweep`; captured as
+  `row-radial` in the third macOS capture. Fit it with the oar, not with a
+  wrist offset.
 - [ ] **Fixture first.** No fixture records the web hero athlete's oar yaw.
   The old athlete's yaw in the port differs from
   `replay-rig-phase-parity.json`, which records the web's procedural rig, by

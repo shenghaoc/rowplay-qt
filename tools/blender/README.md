@@ -386,7 +386,7 @@ Four modules stay as libraries for the athlete's capture and skin checks:
 
 | Module | What it holds |
 |---|---|
-| `capture_contact.py` | The sampled cycle steps and the QML transform recorder |
+| `capture_contact.py` | The sampled cycle steps (the 11 phases, and the worst step of each measure per sport: wrist deviation, pole pivot, hand residual) and the QML transform recorder |
 | `contact_skin.py` | GLB reading, CPU skinning, equipment surfaces, exact distances |
 | `audit_athlete.py` | Triangle, stretch and region measures |
 | `athlete_evidence.py` | The audited material fields and the instrument-commit check |
@@ -465,7 +465,7 @@ QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
   python3 tools/blender/capture_athlete.py --output build/athlete-dark \
   --scheme dark --tier high --selection stressed
 python3 tools/blender/athlete_skin.py build/athlete-light --contacts
-# one sport's phases only: --selection ski (the five SkiErg phases)
+# one sport's samples only: --selection ski (the SkiErg's five phases and five worst steps)
 python3 tools/blender/athlete_skin.py build/athlete-dark
 cargo build -p rowplay-app # rebuild: the capture's binary embeds the instrumented QML
 python3 -m unittest discover -s tools/blender -p 'test_athlete*.py'
