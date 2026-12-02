@@ -7,9 +7,10 @@ and real-time workout replay app for RowErg, SkiErg and BikeErg athletes.
 **Distribution: Linux, macOS and Windows** (ADR 0014; see
 [Packaged builds](#packaged-builds)): a Linux AppImage, a macOS disk image
 and a Windows installer and portable zip, each built and launch-checked by
-CI. **The Windows builds are not tested by the maintainer**, who has no
-Windows machine: CI builds and tests them, but nobody has looked at them
-(#81). The macOS and Windows packages are not code-signed, so macOS
+CI. **The Windows builds are tested by CI**: CI builds and tests them.
+Beyond CI there was one manual build, install and launch check on
+Windows 11 (2026-12-03, #83). It covered the subsystem and launch only; the
+UI was not reviewed (#81). The macOS and Windows packages are not code-signed, so macOS
 Gatekeeper and Windows SmartScreen warn on first launch.
 
 - **Rust** implements all application logic (`crates/rowplay-core`,
@@ -178,6 +179,20 @@ python3 -m venv ~/.venvs/aqtinstall
   -m qtquick3d qtshadertools qtquicktimeline qtgraphs --outputdir ~/Qt
 ```
 
+On Windows, released aqt 3.3.x cannot parse the Qt 6.11 Windows repository
+layout (miurahr/aqtinstall#1007); install aqt from the commit CI pins
+(`nightly.yml`), and the MSVC build. It needs:
+- Visual Studio 2022 (or its Build Tools) with the C++ desktop workload;
+- the Rust MSVC toolchain;
+- Git on `PATH`, because pip clones the `git+https` aqt pin with it.
+
+```powershell
+python -m venv $HOME\.venvs\aqtinstall
+& $HOME\.venvs\aqtinstall\Scripts\pip install "git+https://github.com/miurahr/aqtinstall@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b"
+& $HOME\.venvs\aqtinstall\Scripts\aqt install-qt windows desktop 6.11.2 win64_msvc2022_64 `
+  -m qtquick3d qtshadertools qtquicktimeline qtgraphs --outputdir $HOME\Qt
+```
+
 `qmake` must be on `PATH` (or `QMAKE` set) for `build.rs` to find `rcc`:
 
 ```bash
@@ -193,6 +208,35 @@ frameworks without any `DYLD_*` variable (note 10 in
 [`docs/qt-bridges-notes.md`](docs/qt-bridges-notes.md) has the history). The
 committed `.envrc` exports the paths above for both the Linux and the macOS
 install locations.
+
+On Windows, put `%USERPROFILE%\Qt\6.11.2\msvc2022_64\bin` on `PATH`. It
+carries `qmake` for the build and the Qt DLLs that `cargo run` and
+`cargo test` load, since Windows has no rpath. The `.envrc` covers Linux and
+macOS only.
+
+A build without debug assertions is a GUI-subsystem program (#83). That
+covers `cargo build --release` and the packages. It opens no console window,
+and started from a terminal it prints nothing.
+
+Debug builds stay console programs and print as usual. So does a release
+build with `--config profile.release.debug-assertions=true`, as CI's
+release gate (`ci.yml`) and `tools/kde/kdeacc/gates.py` build it. That is
+fine but not required: redirected output reaches the gate from either
+subsystem, as the launch check shows. Keeping the gate builds as console
+programs mainly keeps them behaving like the debug walk.
+
+To read a GUI-subsystem build's log, redirect its stderr. Set
+`QT_FORCE_STDERR_LOGGING=1` to get Qt's own messages as well. From `cmd`:
+`cmd /c "set QT_FORCE_STDERR_LOGGING=1&& target\release\rowplay-app.exe 2> rowplay.log"`.
+
+From PowerShell, use `Start-Process`, because `& exe 2>&1` neither waits
+for a GUI program nor captures its output:
+
+```powershell
+$env:QT_FORCE_STDERR_LOGGING=1; $p = Start-Process -Wait -NoNewWindow -PassThru -FilePath .\rowplay-qt.exe -RedirectStandardError rowplay.log; $p.ExitCode
+```
+
+It returns when the app exits, and `$p.ExitCode` is the app's exit status.
 
 On a Wayland desktop the app runs natively (`QT_QPA_PLATFORM` unset — Qt picks
 `libqwayland`) and the headless tests need no Xvfb:
@@ -216,10 +260,15 @@ All three platforms are distributed (ADR 0014). What stands behind each:
 
 - **Linux:** CI and hand-driven checks.
 - **macOS:** CI and a check on a real Mac.
-- **Windows:** CI only. For the tagged commit, the app's build, its tests
-  (the runtime-error gate walk among them) and the launch check all pass;
-  the other crates' tests run on Linux. No person has used it, so problems
-  that only a person would notice can ship (#81).
+- **Windows:** CI, plus one manual check.
+  - **CI** builds and tests it. For the tagged commit, the app's build, its
+    tests (the runtime-error gate walk among them) and the launch check all
+    pass; the other crates' tests run on Linux.
+  - **One manual build, install and launch check on Windows 11
+    (2026-12-03, #83)** covered the subsystem and launch only. The app
+    started from Explorer and the Start menu with no console window.
+  - The UI was not reviewed, so problems that only a person would notice
+    can ship (#81).
 
 **Release assets.** Until the release workflow is changed to attach the
 macOS and Windows packages (pending the author's approval), a draft release
@@ -251,7 +300,7 @@ run's artifacts. Check each package's SHA-256 against its `.sha256` file.
 | --- | --- | --- |
 | Linux (x86_64, X11 or Wayland) | `rowplay-qt-<version>-linux-x86_64.AppImage` | First time: `chmod +x rowplay-qt-….AppImage`, then run it (`./rowplay-qt-….AppImage`). Without FUSE 2: `APPIMAGE_EXTRACT_AND_RUN=1 ./rowplay-qt-….AppImage`. It bundles its own Qt 6.11 (6.11.2 in the 0.1.0 artifact), so no Qt install is needed. |
 | macOS 13+ (Apple silicon) | `rowplay-qt-<version>-macos-arm64.dmg` | Open the image and copy **rowplay-qt** into Applications. It is ad-hoc signed and not notarised, so Gatekeeper blocks the first launch; see **Unsigned builds** above. |
-| Windows 10/11 (x64) | `rowplay-qt-<version>-windows-x86_64-setup.exe` (or the portable `.zip`); **tested by CI only** | Run the installer (per-user by default; it installs the Microsoft VC++ runtime if needed). It is unsigned, so SmartScreen warns; see **Unsigned builds** above. |
+| Windows 10/11 (x64) | `rowplay-qt-<version>-windows-x86_64-setup.exe` (or the portable `.zip`); **tested by CI**, plus one manual build, install and launch check (2026-12-03; UI not reviewed, #81) | Run the installer (per-user by default; it installs the Microsoft VC++ runtime if needed). It is unsigned, so SmartScreen warns; see **Unsigned builds** above. |
 
 Every artifact has a `.sha256` sidecar and each release a `SHA256SUMS`.
 
