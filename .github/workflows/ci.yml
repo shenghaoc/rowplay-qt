@@ -496,6 +496,31 @@ jobs:
           name: gate-log-release
           path: artifacts-release/gate-log.txt
           if-no-files-found: ignore
+      # The modelled V5 athlete is a candidate behind the `athlete-v5` feature
+      # (ADR 0019, Blender Phase 5.4); the walks above run the production V4.
+      # This walk keeps the candidate building and loading in all three
+      # sports, and holds its own grip counts. No captures: it accepts
+      # nothing about how V5 looks.
+      - name: Modelled athlete candidate gate (athlete-v5 feature, full walk)
+        if: env.RUN_APP != 'false' && runner.os == 'Linux'
+        env:
+          ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts-athlete-v5
+          QT_QPA_PLATFORM: xcb
+          ROWPLAY_GATE_NO_WINDOW_MANAGER: '1'
+          QSG_RHI_BACKEND: opengl
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          LANG: C.UTF-8
+        run: >-
+          xvfb-run -a -s "-screen 0 1280x800x24"
+          cargo test -p rowplay-app --features athlete-v5
+          --test qml_runtime_gate -- --nocapture
+      - name: Upload the modelled athlete gate log
+        if: always() && env.RUN_APP != 'false' && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: gate-log-athlete-v5
+          path: artifacts-athlete-v5/gate-log.txt
+          if-no-files-found: ignore
 
   # The required check. It always runs and reports, like the Qt-free and MSRV
   # jobs: on a docs-only pull request it passes with a notice; on any other

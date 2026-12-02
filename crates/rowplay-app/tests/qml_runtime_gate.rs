@@ -1151,12 +1151,36 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         }
         format!("{contacted}/{total}")
     };
+    // The web's counts are properties of the V4 hand, so they are the V4
+    // parity assertion and nothing more. The modelled V5 athlete (the
+    // `athlete-v5` feature) is a different hand with its own counts:
+    //   - SkiErg 10/10: V5's anatomical pinkies reach the pole grip; V4's
+    //     stop short of it, which is the web's 8/10.
+    //   - BikeErg 10/10.
+    //   - RowErg 8/10: both thumbs are open, recorded and not accepted. The
+    //     web's 0.3 rad scull opposition is measured from V4's thumb rest
+    //     pose; on V5's longer first thumb segment it carries the knuckle
+    //     14.6 mm inside the flat handle-end stop. No single per-athlete
+    //     value closes all three sports, so the thumb stays open until
+    //     Blender Phase 5.4's Layer C.
+    // rowplay-viewmodel's athlete_v5 test derives both athletes' counts from
+    // the committed packs and holds the measurements. Neither count proves
+    // contact of the deformed skin.
+    let modelled_athlete = cfg!(feature = "athlete-v5");
     for sport in sports {
-        let expected = expected_contacts(match *sport {
-            "row" => "rower",
-            "ski" => "skierg",
-            other => other,
-        });
+        let expected = if modelled_athlete {
+            match *sport {
+                "row" => "8/10",
+                _ => "10/10",
+            }
+            .to_owned()
+        } else {
+            expected_contacts(match *sport {
+                "row" => "rower",
+                "ski" => "skierg",
+                other => other,
+            })
+        };
         let grip_needle = format!("replay grip {sport}:");
         let lines: Vec<&str> = combined
             .lines()
@@ -1173,7 +1197,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             assert!(
                 count == expected,
                 "replay grip contacts for {sport}: expected {expected} digit contacts \
-                 (the web's closure), got \"{count}\" in {line}\n\napp log:\n{}",
+                 (the web's closure for V4, the modelled athlete's own for V5), got \"{count}\" in {line}\n\napp log:\n{}",
                 common::gate_log_lines(&combined)
             );
         }

@@ -234,19 +234,37 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     )
     .expect("write replay_assets_meta.json");
 
-    // The modelled V5 athlete keeps the semantic V4 names/frame contract.
-    // Builds consume committed outputs; Blender is an authoring dependency.
-    // Historical V4 is neither converted nor packaged.
-    let athlete_glb = assets.join("authored/rowplay-athlete-v5.glb");
-    let contract = assets.join("authored/rowplay-athlete-v5.contract.json");
+    // The athlete the app runs. V4 stays the production athlete until the
+    // owner accepts the modelled V5 (ADR 0019, Blender Phase 5.4); the
+    // `athlete-v5` feature builds, packages and tests the V5 candidate
+    // instead. Builds consume committed outputs; Blender is an authoring
+    // dependency only.
+    let pack = athlete_pack();
+    let athlete_glb = assets.join(pack.glb);
+    let contract = assets.join(pack.contract);
     println!("cargo::rerun-if-changed={}", athlete_glb.display());
     println!("cargo::rerun-if-changed={}", contract.display());
     let athlete_bytes = std::fs::read(&athlete_glb)
         .unwrap_or_else(|error| panic!("read {}: {error}", athlete_glb.display()));
     let contract_json = std::fs::read_to_string(&contract)
         .unwrap_or_else(|error| panic!("read {}: {error}", contract.display()));
+    // The GLB and the contract must come from one export: a contract from
+    // another export can pass every structural check below. The modelled
+    // athlete's contract pins its GLB's length and SHA-256; V4's has no pin.
+    rowplay_viewmodel::replay::athlete::verify_export_pair(
+        &athlete_bytes,
+        &contract_json,
+        &rowplay_fixtures::sha256_hex(&athlete_bytes),
+    )
+    .unwrap_or_else(|error| panic!("{} and its contract differ: {error}", pack.glb));
     let athlete = rowplay_viewmodel::replay::athlete::read_v4(&athlete_bytes, &contract_json)
-        .unwrap_or_else(|error| panic!("authored V5 athlete pack fails its contract: {error}"));
+        .unwrap_or_else(|error| panic!("{} fails its contract: {error}", pack.glb));
+    assert_eq!(
+        athlete.hand_calibration.is_empty(),
+        !pack.modelled,
+        "{}: hand calibration does not match the selected athlete",
+        pack.glb
+    );
     std::fs::write(
         out_dir.join("replay_athlete_v4.json"),
         serde_json::to_string(&athlete).expect("serialize athlete"),
@@ -329,12 +347,7 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
             "RowingRig",
         ),
         ("rowplay-rigs-v3.glb", "Rowplay_rigs_v3.qml", "rigs", "Rigs"),
-        (
-            "authored/rowplay-athlete-v5.glb",
-            "Rowplay_athlete_v5.qml",
-            "athlete",
-            "Athlete",
-        ),
+        (ATHLETE_SLOT, ATHLETE_SLOT, "athlete", "Athlete"),
         (
             "venues/rowplay-venue-rower-low.glb",
             "Rowplay_venue_rower_low.qml",
@@ -418,7 +431,13 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     // entry carries an alias with the module-relative resource path.
     let mut qmldir = String::from("module RowPlay.ReplayAssets\n");
     let mut qrc_entries = Vec::new();
+    let athlete = athlete_pack();
     for (source, component, subdir, exported) in PACKS {
+        let (source, component) = if source == ATHLETE_SLOT {
+            (athlete.glb, athlete.component)
+        } else {
+            (source, component)
+        };
         let pack_out = module_root.join(subdir);
         std::fs::create_dir_all(&pack_out).expect("create balsam pack dir");
         // The V4 pack carries its three authored cycle clips; balsam would
@@ -446,7 +465,11 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
             "balsam produced no {component} for {source}"
         );
         if exported == "Athlete" {
-            bind_athlete_materials(&generated);
+            if athlete.modelled {
+                bind_athlete_materials(&generated);
+            } else {
+                declare_legacy_athlete_materials(&generated);
+            }
         }
         writeln!(qmldir, "{exported} 1.0 {subdir}/{component}").expect("format qmldir");
         qrc_entries.push(format!(
@@ -531,6 +554,89 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     )
     .expect("write rowplay_replay.qrc");
     rcc_binary(rcc, &qrc, &out_dir.join("rowplay_replay.rcc"));
+}
+
+/// Placeholder for the athlete's row in the pack table; [`athlete_pack`]
+/// names the files.
+const ATHLETE_SLOT: &str = "<athlete>";
+
+/// The athlete pack a build converts and embeds.
+struct AthletePack {
+    /// GLB path under `assets/replay/`.
+    glb: &'static str,
+    /// Contract JSON path under `assets/replay/`.
+    contract: &'static str,
+    /// The component balsam generates from the GLB.
+    component: &'static str,
+    /// A modelled athlete carries its own materials and hand calibration.
+    modelled: bool,
+}
+
+/// V4 unless the `athlete-v5` feature is on. Cargo reruns the build script
+/// when a feature changes, so the two builds never share generated files.
+fn athlete_pack() -> AthletePack {
+    if std::env::var_os("CARGO_FEATURE_ATHLETE_V5").is_some() {
+        AthletePack {
+            glb: "authored/rowplay-athlete-v5.glb",
+            contract: "authored/rowplay-athlete-v5.contract.json",
+            component: "Rowplay_athlete_v5.qml",
+            modelled: true,
+        }
+    } else {
+        AthletePack {
+            glb: "rowplay-athlete-v4.glb",
+            contract: "rowplay-athlete-v4.contract.json",
+            component: "Rowplay_athlete_v4.qml",
+            modelled: false,
+        }
+    }
+}
+
+/// Give the V4 component the interface the modelled athlete's has, so the
+/// scene declares one `Athlete` whichever pack is built.
+///
+/// V4 draws with the single material balsam generated for it. The eight role
+/// materials declared here are the ones the scene held before the modelled
+/// athlete: `MaterialRole::spec()`'s values, which `validateMaterials`
+/// cross-checks at start-up, with the ghost's 45 % shorts and trim. No V4
+/// mesh uses them, so V4 renders as it did.
+fn declare_legacy_athlete_materials(path: &Path) {
+    // (role suffix, property stem, metalness, roughness, ghost-blended)
+    const ROLES: [(&str, &str, &str, &str, bool); 8] = [
+        ("skin", "skin", "0.0", "0.55", false),
+        ("fabric", "fabric", "0.0", "0.8", false),
+        ("shorts", "shorts", "0.0", "0.8", true),
+        ("footwear", "footwear", "0.0", "0.6", false),
+        ("hair", "hair", "0.0", "0.45", false),
+        ("trim", "trim", "0.1", "0.4", true),
+        ("eye", "eye", "0.0", "0.15", false),
+        ("face-detail", "faceDetail", "0.0", "0.6", false),
+    ];
+    let mut qml = std::fs::read_to_string(path).expect("read generated athlete");
+    let mut block = String::from("    property bool ghost: false\n");
+    for (suffix, property, metalness, roughness, blended) in ROLES {
+        let id = format!("legacy_{}_material", suffix.replace('-', "_"));
+        writeln!(
+            block,
+            "    required property color {property}Color\n    \
+             readonly property Material {property}Material: {id}\n    \
+             PrincipledMaterial {{\n        id: {id}\n        \
+             objectName: \"athlete-{suffix}\"\n        \
+             baseColor: node.{property}Color\n        \
+             metalness: {metalness}\n        roughness: {roughness}"
+        )
+        .expect("format legacy material");
+        if blended {
+            block.push_str(
+                "        opacity: node.ghost ? 0.45 : 1.0\n        \
+                 alphaMode: node.ghost ? PrincipledMaterial.Blend : PrincipledMaterial.Opaque\n",
+            );
+        }
+        block.push_str("    }\n");
+    }
+    assert_eq!(qml.matches("    id: node\n").count(), 1);
+    qml = qml.replacen("    id: node\n", &format!("    id: node\n{block}"), 1);
+    std::fs::write(path, qml).expect("write legacy athlete materials");
 }
 
 /// Bind the eight authored primitive roles declaratively. PBR values and

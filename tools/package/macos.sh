@@ -50,7 +50,9 @@ DMG="$DIST/rowplay-qt-$VERSION-macos-$ARCH.dmg"
 echo "== rowplay-qt $VERSION, macOS $ARCH, Qt $("$QMAKE" -query QT_VERSION), minimum macOS $MIN_MACOS"
 
 # 1. release build (build.rs emits the @executable_path/../Frameworks rpath)
-cargo build --release -p rowplay-app
+# ROWPLAY_CARGO_FEATURES builds a candidate package, never a release one:
+# `athlete-v5` packages the modelled V5 athlete instead of the production V4.
+cargo build --release -p rowplay-app ${ROWPLAY_CARGO_FEATURES:+--features "$ROWPLAY_CARGO_FEATURES"}
 
 # 2. bundle skeleton
 rm -rf "$APP" && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/licenses"
