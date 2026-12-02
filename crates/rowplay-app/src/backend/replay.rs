@@ -1182,6 +1182,10 @@ impl ReplayBackend {
         let rig = solve_rig_pose(sport, &stroke, distance, self.reduce_motion);
         let targets = rig_targets(&rig);
         let mut live_oar_yaw: Option<[f64; 2]> = None;
+        // SkiErg: the poles the pose pass re-placed from the posed shoulders
+        // (web `placePoleArms` after `refineV4Targets`); the rig targets'
+        // authored-shoulder poles are only the fallback without a skin.
+        let mut live_poles = targets.poles;
         if let (Some(solver), Some(clip)) = (&self.solver, self.athlete.clip_for(sport_name(sport)))
         {
             let fraction = clip_fraction(
@@ -1203,8 +1207,12 @@ impl ReplayBackend {
                     warped_cycle(stroke.warped_phase),
                 ),
                 targets.oar,
+                targets.ski.as_ref(),
             );
             live_oar_yaw = posed.oar_yaw;
+            if posed.poles.is_some() {
+                live_poles = posed.poles;
+            }
             solver.pack(&posed, &mut self.frame);
         }
 
@@ -1373,7 +1381,7 @@ impl ReplayBackend {
                 write_quat(f, frame::EQ_BLADE_RIGHT + 3, right);
             }
             SportRigPose::SkiErg(ski) => {
-                if let Some([left, right]) = targets.poles {
+                if let Some([left, right]) = live_poles {
                     for (at, leaves_at, pole) in [
                         (frame::EQ_POLE_LEFT, frame::EQ_POLE_LEAVES_LEFT, left),
                         (frame::EQ_POLE_RIGHT, frame::EQ_POLE_LEAVES_RIGHT, right),
@@ -1431,6 +1439,7 @@ impl ReplayBackend {
             let g_rig = solve_rig_pose(g_sport, &g_stroke, g_distance, self.reduce_motion);
             let g_targets = rig_targets(&g_rig);
             let mut ghost_oar_yaw = None;
+            let mut ghost_poles = g_targets.poles;
             if let (Some(solver), Some(clip)) =
                 (&self.solver, self.athlete.clip_for(sport_name(g_sport)))
             {
@@ -1453,8 +1462,12 @@ impl ReplayBackend {
                         warped_cycle(g_stroke.warped_phase),
                     ),
                     g_targets.oar,
+                    g_targets.ski.as_ref(),
                 );
                 ghost_oar_yaw = posed.oar_yaw;
+                if posed.poles.is_some() {
+                    ghost_poles = posed.poles;
+                }
                 solver.pack(&posed, &mut self.ghost_frame);
             }
 
@@ -1531,7 +1544,7 @@ impl ReplayBackend {
                     }
                 }
                 SportRigPose::SkiErg(ski) => {
-                    if let Some([left_pole, right_pole]) = g_targets.poles {
+                    if let Some([left_pole, right_pole]) = ghost_poles {
                         for (pole_at, leaves_at, pole) in [
                             (frame::EQ_POLE_LEFT, frame::EQ_POLE_LEAVES_LEFT, left_pole),
                             (

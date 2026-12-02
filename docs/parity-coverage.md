@@ -502,11 +502,14 @@ audit's stage 3 fixed the bike (two constants, `rig_phase_parity_bike` green).
     unwrapping diverges from the web's rendered orientation at the wrap
     — it makes the port smoother than its oracle, a deliberate deviation
     to record in `docs/source-map.md`, not silent parity. **CLOSED
-    (2026-09-21; issue #40; residue tracked in issue #44):** the wraps are still there and still
-    faithful — the port renders one, 1.2993 rad at step 532 against the
-    web's 1.2953 at step 522 — but they no longer move the hand, because
-    the coupling this ranking measured was a port defect rather than the
-    architecture it was read as. See "The coupling reduced ~11×" below.
+    (2026-09-21; issue #40; residue closed with issue #44, 2026-12-02):** the wraps are still
+    there and still faithful — issue #40's fix rendered one, 1.2993 rad at
+    step 532 against the web's 1.2953 at step 522; since issue #44's
+    posed-shoulder closure the port renders both, at the web's own steps
+    and magnitudes — but they no longer move the hand, because the coupling
+    this ranking measured was a port defect rather than the architecture it
+    was read as. See "The coupling reduced ~11×" and "The residue closed"
+    below.
     Step 529 IS this wrap class — see ranking 12, whose re-measurement
     (clamp-path probe, this PR) retires the earlier "IK branch flip"
     attribution.
@@ -802,9 +805,11 @@ read from a previous step's `kept_twist`.
 
 ### Spin-wrap carve-out: CLOSED — the position coupling reduced ~11× (issue #40; residue in #44)
 
-**Status: fixed 2026-09-21.** The whole section below is the pre-fix
-record; the fix, its measurements and what it changed are in
-"The coupling reduced ~11×" immediately after it. The dense guard no longer
+**Status: fixed 2026-09-21; the residue closed 2026-12-02 (issue #44).**
+The whole section below is the pre-fix record; the fix, its measurements
+and what it changed are in "The coupling reduced ~11×" immediately after
+it, and the residue's root cause and fix in "The residue closed" after
+that. The dense guard no longer
 carves out any window: it compares every step of the SkiErg sweep
 against the web's own rendered continuity, recorded in
 `tests/fixtures/replay-v4-hand-parity.json` by
@@ -1056,17 +1061,21 @@ grip-channel offsets. What that turned out to be, and why the
 #### The coupling reduced ~11× (2026-09-21; issue #40; residue tracked in issue #44)
 
 **What this is not.** The coupling is **reduced, not eliminated** (issue
-#44). The web's snap is rigid — it rotates the hand frame and leaves the
-contact point exact, its own grip residual staying under 9.4e-7 through
-every step including both snaps. The port's snap is now a rigid re-aim
-about a fixed contact *in principle*, but it still spreads along the
-chain: at the port's own snap (step 532) its elbow moves 0.0411 against
-the web's worst elbow step of 0.0193 — **2.1× further** — where the web's
-mid-flight snap is nearly elbow-free (0.00197 at its own snap). So the
-grip residual's 0.0090 and its ~10% margin under `GRIP_CONTACT_BUDGET`
-are the residue of this defect, not a settled budget; the assert's
-comment names issue #44 for whoever trips it. The heading above says
-"reduced ~11×" rather than "fixed" for the same reason.
+#44, closed 2026-12-02 — see "The residue closed" below). The web's snap
+is rigid — it rotates the hand frame and leaves the contact point exact,
+its own grip residual staying under 9.4e-7 through every step including
+both snaps. The port's snap is now a rigid re-aim about a fixed contact
+*in principle*, but it still spreads along the chain: at the port's own
+snap (step 532) its elbow moves 0.041073 against the web's 0.006004 at
+the same step — **6.84× further** — where the web's mid-flight snap is
+nearly elbow-free (0.00197 at its own snap). (This record first put the
+port's same-step elbow against the web's *sweep-worst* elbow step,
+0.0193 at step 466, and called the ratio 2.1×; that compared different
+steps. Corrected 2026-12-02.) So the grip residual's 0.0090 and its ~10%
+margin under `GRIP_CONTACT_BUDGET` are the residue of this defect, not a
+settled budget; the assert's comment names issue #44 for whoever trips
+it. The heading above says "reduced ~11×" rather than "fixed" for the
+same reason.
 
 **What was wrong.** Three things, and they compounded:
 
@@ -1191,6 +1200,123 @@ fixture and the port still does not reproduce it — tracked as issue #43.
 That record is now an assertion (`assert_eq!(matched, 0, ...)` in the
 window-2 branch, matched on phase *and* magnitude) rather than prose, so
 fixing ranking 14 changes that assert rather than sliding under a `<=`.
+*(2026-12-02: ranking 14 closed with issue #44's closure, issue #43 — the
+port renders this snap at the web's step and magnitude, so that assert
+changed with it; see "Ranking 14 closed with it" below.)*
+
+#### The residue closed (2026-12-02; issue #44)
+
+**Root cause.** Two port defects, both upstream of the arm chain, that
+had to land together:
+
+1. **The pelvis target.** The port aligned the V4 hip bone onto
+   `(0, 0.72 − hip_compression·0.15, 0.02)`, a constant carry, where the
+   web lands it on the hinging torso frame's origin,
+   `(0, rig.pelvis_y, rig.pelvis_z)` — the carry the rig pose already
+   computed and the rig-phase fixture pins. Every joint from `v4Hips` to
+   `v4LeftUpperArm` sat off the web's by the same pure sagittal
+   translation, up to 7.7 cm.
+2. **The poles were solved from a shoulder the skin never posed.** The
+   port built the poles, the hand targets and the grip frames in
+   `rig_targets`, before the pose, from the rig's authored shoulder line
+   `(side·0.25, shoulder_y, shoulder_z)`. The web builds them in
+   `placePoleArms` *after* `refineV4Targets` has sampled the aligned
+   skin's shoulders (`renderer3dSkiAvatar` 917–918; the authored line is
+   only the pre-sample fallback), and hands the V4 chain everything it
+   closes on from that one closure: the reached grip `arm.handPoint` as
+   the target, `arm.hand`'s wrist frame as the orientation
+   (`softOrientEffector` copies it for SkiErg), and the closure's elbow
+   `arm.elbow` as the bend marker (`refreshBendHint` on a shared joint
+   target). The port re-derived the last two from the skin itself — the
+   orientation's refinements read the skin's first-solve forearm, the
+   bend plane the phase hint without the flight hang hold — and clamped
+   the target against the clip's wrist frame before the grip frame
+   replaced it.
+
+Correcting the pelvis alone put the dense guard over budget (residual
+0.0101 at step 527): the authored shoulder had been masking a reach
+shortfall against the posed one. The issue asked which of two fixes the
+web makes — express the hand path in the posed torso frame, or measure
+the residual against the reached hand. It is the second: the hand path
+stays where the rig authors it (the port's `in_root_frame` already
+matches the web's `upper` frame), and the web's residual is measured
+against `arm.handPoint`, which its oriented fixed point
+(`skiGripReach.ts`, `SkiGripReachSolver`) makes reachable by
+construction — a scalar extra arm length is only right when the fist
+channel points along the shoulder→contact ray.
+
+**The fix.** `rowplay_core::replay::ski_grip_reach` ports
+`skiGripReach.ts` (its unit tests re-expressed from the web suite), and
+`pose::skierg_place_posed` ports the V4 branch of `placePoleArms`: the
+preference clamped into the posed arm's envelope, the carried tip
+authored from it, the rigid pole seeded against the posed shoulder, then
+four contact passes (two-bone arm with the phase hint and the hang hold,
+the pole, the wrist frame from the closure's own forearm, and the
+oriented reach re-solve on all but the last). `PoseSolver::pose` runs it
+after the pelvis alignment and hands the chain the closure's grip, wrist
+frame and elbow; it takes no position solve before its first orient, as
+the web's `correctContactChain` does not (that extra swing left the
+humerus and forearm rolled up to 2.6 and 1.05 rad off the web's
+production chain, invisible in positions). `Posed::poles` carries the
+re-placed poles to the renderer; `rig_targets` keeps the procedural
+layer the rig-phase fixture pins.
+
+**Measured** (left hand, the 2000-step guard sweep, against the oracle
+fixture and a headless drive of the pinned web with its production grip
+contract):
+
+| quantity | issue #40 port | web | issue #44 port |
+| --- | --- | --- | --- |
+| spine chain gap (`v4Hips`…`v4LeftUpperArm`) | 0.076976 | — | 0.000000 |
+| snaps (`dq`) | 1.2993 @ 532 | 1.2953 @ 522, 1.6752 @ 1399 | 1.2953 @ 522, 1.6752 @ 1399 |
+| elbow step at the port's snap | 0.041073 @ 532 (web 0.006004) | 0.015426 @ 522 | 0.015426 @ 522 |
+| elbow `|Δ|`, sweep max | 0.041073 @ 532 | 0.019314 @ 466 | 0.019314 @ 466 |
+| hand-to-grip residual, sweep max | 0.0090 @ 529 | 9.4e-7 | 7.7e-7 @ 522 |
+| spine joints (`v4Spine`…`v4LeftUpperArm`) vs the web, worst | — | — | 9.3e-9 m |
+| hand position / contact / elbow vs the web, worst | — | — | 1.8e-8 / 1.8e-8 / 2.9e-8 m |
+| per-step hand / elbow / contact deltas vs the fixture, worst | — | — | 1.8e-8 / 2.8e-8 / 1.8e-8 m |
+| hand frame vs the web, worst | — | — | 7.0e-5 rad |
+| humerus / forearm roll vs the web, worst | — | — | 9.6e-4 / 1.9e-3 rad |
+
+The oracle generator installs the controller without the production
+`gripContract` (tracked in issue #190), which disables the web's wrist
+budget and elbow-twist split. Positions and the hand frame are
+unaffected (the two web drives agree to 1.0e-9 m and 9.9e-5 rad), so the
+fixture's recorded deltas stand, but bone roll is outside what it
+records: the drives' upper-arm and forearm rotations differ by up to 1.31
+and 2.61 rad. The roll row above was measured against a drive with the
+contract.
+
+**The guard now.** Both windows are asserted two-sidedly: each web snap
+must be met by a port snap in phase and of comparable magnitude. Two
+assertions pin this issue's done-when: at each port snap the elbow may
+move no further than the web's own elbow at the same step, and the worst
+SkiErg grip residual stays under 1e-5 m (`SAME_STEP_TOL`). The
+fixture-backed `skierg_pelvis_matches_every_composed_web_sample` pins the
+pelvis target against the rig-phase fixture's 128 SkiErg samples (it
+would have caught the constant carry), and
+`posed_skierg_poles_stay_rigid_and_planted_baskets_stay_put` pins the
+re-placed poles' hardware contracts. No parity fixture moved.
+
+**Ranking 14 closed with it (issue #43).** The port's spin snap renders at
+step 1399 with 1.6752 rad, the web's step and magnitude (guard report:
+port snaps `[(522, 1.2953), (1399, 1.6752)]`, web snaps the same), and the
+guard's window-2 branch changed from an absence to the two-sided
+establishment window 1 already had: a port snap within ±20 steps and no
+more than 0.35 rad smaller. With one port snap per window, that is
+`matched` = 1 where the absence record asserted 0. The first quantity
+upstream of the spin angle that diverged was the spin refinement's forearm
+input (`refine_grip_spin_for_wrist`'s `forearm`): the web's refinements
+read the closure's own `arm.handPoint − arm.elbowPoint`, the port read the
+skin's forearm. Two mutation runs of the guard isolate it. Feeding the
+refinements the skin's forearm with everything else from the closure kept
+renders neither snap (port snaps `[]`). Keeping the closure's forearm but
+bending the skin in the bare phase-hint plane instead of on the closure's
+elbow renders both snaps at the web's steps and magnitudes, and only the
+elbow step differs (0.020189 against the web's 0.015426 at step 522). So
+the closure's forearm, solved from the posed shoulder, is what puts the
+spin angle on the web's trajectory, and the closure's elbow is what puts
+the elbow on the web's path.
 
 13. **SkiErg pole-grip shortfall through the contact window — CLOSED
     2026-09-21 (issue #40); the record below is the pre-fix measurement,
@@ -1202,8 +1328,10 @@ fixing ranking 14 changes that assert rather than sliding under a `<=`.
     ported the residual is 0.0090 m at its worst (step 529) against
     `GRIP_CONTACT_BUDGET` 0.01, and the dense guard asserts it — the
     sampling gap this ranking identified is closed too. The 0.0090 itself
-    is the residue of the snap coupling (issue #44), not a grip
-    miscalibration; the budget was not tuned around it.
+    was the residue of the snap coupling (issue #44), not a grip
+    miscalibration; the budget was not tuned around it. With issue #44's
+    posed-shoulder closure (2026-12-02) the worst residual is 7.7e-7 m,
+    the web's own scale.
     *(pre-fix record:)* Through
     the SkiErg contact window the posed hand misses its authored
     pole-grip target by 9–10 cm persistently — measured on the
@@ -1226,7 +1354,14 @@ fixing ranking 14 changes that assert rather than sliding under a `<=`.
     constants).
 
 14. **Window 2's spin wrap diverges from the web in phase and
-    magnitude — OPEN, tracked as issue #43 (re-measured 2026-09-21 after
+    magnitude — CLOSED (2026-12-02; issue #43, with issue #44's
+    posed-shoulder closure):** the port's spin snap renders at step 1399
+    with 1.6752 rad, the web's step and magnitude, and the guard's
+    window-2 branch now requires it. The divergent upstream quantity was
+    the spin refinement's forearm input: the skin's forearm where the web
+    reads the closure's `arm.handPoint − arm.elbowPoint` (see "Ranking 14
+    closed with it" above). The record below is the state before that.
+    (Re-measured 2026-09-21 after
     the coupling fix: the port no longer reaches the wrap at all, while
     the web's 1.6752 rad snap is unchanged, so the divergence is now
     qualitative as well as quantitative, and the guard pins the *absence*
@@ -1241,7 +1376,7 @@ fixing ranking 14 changes that assert rather than sliding under a `<=`.
     trajectory from the web's. This is a **separate defect from the
     position coupling** above — fixing the coupling moves `dh`, not the
     phase or magnitude of `dq`, which the decoupling experiment left
-    bit-identical. Not investigated.
+    bit-identical. Not investigated then; traced 2026-12-02 (above).
 
 The former ranking 2 (`solve_skierg` phase calibration — torso base, head
 counter-tilt) is closed: the fix ports the web
