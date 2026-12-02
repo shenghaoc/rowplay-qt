@@ -229,25 +229,16 @@ production material change or shell-fit adjustment. Phase 5.3+ remains open.
 
 `crates/rowplay-viewmodel/tests/athlete_checks.rs` checks the athlete the app draws from its posed joints alone. It has no web equivalent: the web has no such test. Its `current` module is the only part that names the athlete, so a change of athlete edits that module and the checks stay.
 
-| Check | What it reads | The modelled athlete (2026-12-03, arm64) |
+| Check | What it reads | The modelled athlete (2026-12-03, arm64, after the revert of the pole pivot) |
 | --- | --- | --- |
 | `glb_and_contract_are_one_export` | the contract's `runtimeArtifact` name, length and SHA-256 against the packaged GLB | matches |
-| `wrists_against_the_normal_range_over_the_dense_sweep` | flexion, extension, radial and ulnar deviation of each wrist, as a goniometer reads them, against the AAOS range (80°, 70°, 20°, 30°; Schoenmarklin and Marras 1993, Table 8) over 2001 steps | recorded, not accepted: RowErg radial 36.3° (179 steps outside); SkiErg ulnar 69.9° (385 steps); BikeErg ulnar 32.7° (every step) |
-| `the_skierg_thumb_is_toward_the_top_of_the_pole` | the hand's thumbward axis, the thumb's base and the thumb itself, all up the pole | **fails on 694 of 2001 steps.** The thumb itself points down the pole on steps 607 to 916 (the release); the thumb's base is below the little finger's knuckle on steps 1263 to 1646 (the recovery) |
-| `the_skierg_shaft_leaves_the_hand_on_the_little_finger_side` | the pole nearer the line across the palm than the hand's long axis | **fails on 567 steps:** 615 to 871 (the shaft along the fingers), 1267 to 1378 and 1439 to 1636 (along the wrist) |
-| `the_skierg_little_finger_is_on_the_tip_side_of_the_fist`, `the_skierg_palm_faces_the_shaft` | little finger below the index finger along the pole; the pole's axis in front of the palm | pass at every step |
-| `the_skierg_forearm_roll_against_the_normal_range` | the palm's facing about the forearm against the plane of the upper arm and forearm; range 80° of pronation and of supination (AAOS values as secondary tables give them; the 1965 booklet was not read) | recorded, not accepted: outside on 604 steps (191 to 457, 524 to 645, 1284 to 1498) |
+| `wrists_against_the_normal_range_over_the_dense_sweep` | flexion, extension, radial and ulnar deviation of each wrist, as a goniometer reads them, against the AAOS range (80°, 70°, 20°, 30°; Schoenmarklin and Marras 1993, Table 8) over 2001 steps | recorded, not accepted: RowErg radial 36.3° (179 steps outside); SkiErg extension 139.8°, radial 82.3°, ulnar 76.5° (1729 steps); BikeErg ulnar 32.7° (every step) |
+| `the_skierg_thumb_is_toward_the_top_of_the_pole` | the hand's thumbward axis, the thumb's base and the thumb itself, all up the pole | **fails on 44 of 2001 steps, 595 to 638, and is left failing:** the thumb itself is just below level (cosine -0.03 at worst). The vendored athlete stayed above level (+0.10) |
+| `the_skierg_shaft_leaves_the_hand_on_the_little_finger_side`, `the_skierg_little_finger_is_on_the_tip_side_of_the_fist`, `the_skierg_palm_faces_the_shaft` | the pole nearer the line across the palm than the hand's long axis; little finger below the index finger along the pole; the pole's axis in front of the palm | pass at every step |
+| `the_skierg_forearm_roll_against_the_normal_range` | the palm's facing about the forearm against the plane of the upper arm and forearm; range 80° of pronation and of supination (AAOS values as secondary tables give them; the 1965 booklet was not read) | recorded, not accepted: outside on 611 steps (170 to 534, 1268 to 1513); 597 on the vendored athlete |
 | `the_fingers_close_toward_the_palm` | the left/right convention the orientation checks rest on: the rig's `Right` joints are at +X while it faces +Z | holds |
 
-The two failures are the pole's pivot in the open hand (`pole_grip_freedom`, up to 70° while the strap carries the pole). Measured at three commits of this branch, same checks:
-
-| Commit (by subject) | Thumb check | Shaft check | Wrist, steps outside | Forearm roll, steps outside |
-| --- | --- | --- | ---: | ---: |
-| "docs: record the SkiErg rerun of Layer B on macOS" (before the pivot) | thumb itself down the pole on 44 steps (595 to 638, cosine at worst -0.03) | passes | 1729 | 611 |
-| "docs: record the bounded pole pivot, the wrist range and the third macOS capture" (before the oblique grip) | fails, 607 to 916 and 1263 to 1646 | fails, 567 steps | 429 | 595 |
-| head | the same steps | the same steps | 385 | 604 |
-
-The oblique closed grip changed neither failure. The forearm's roll is outside the range at all three, and on the vendored athlete on `main` (597 steps): the elbow rises level with the hand through the pull (the web's bend hint) while the hand keeps its thumb up the pole.
+The checks were first run with the pole's pivot in the open hand, where the thumb check failed on 694 steps and the shaft check on 567. The owner had the pivot reverted (2026-12-03). [The rebuild document](blender-phase5-athlete-rebuild.md) has the figures at each commit.
 
 ## Blender roadmap revision (2026-09-27; planned work only)
 

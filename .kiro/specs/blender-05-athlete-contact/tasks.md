@@ -261,7 +261,8 @@ steps included) follows the pole grip law and the bounded pivot: every
 SkiErg finger touches with the hand closed, with the wrist past the normal
 range in the plant, the pull and the approach (ulnar deviation up to
 80.8°, left visible by owner decision); where the pole pivots in the open
-phases the fingers do not follow it. The fourth capture (2026-12-03,
+phases the fingers do not follow it. Both SkiErg grip laws of the third and fourth captures were reverted
+on 2026-12-03 (below), and this tree is not recaptured. The fourth capture (2026-12-03,
 SkiErg only) follows the oblique closed grip and the pole solve on the
 closed hand's reach: ulnar deviation is at most 69.9°, still past the
 range in the plant, the pull and the approach, and the hinge no longer
@@ -351,6 +352,17 @@ Decisions and changes of 2026-12-02:
   and shoulder per frame below the RowErg's at every speed. The plant and
   the pull are not inside the range, and the frame-to-frame change is
   still above the RowErg's. Both are in the Layer C list below.
+- [x] **SkiErg pole pivot and oblique grip reverted (owner decision,
+  2026-12-03).** Orientation checks (`athlete_checks.rs`) showed the
+  pole's pivot turned the hand along the pole: the thumb toward the tip on
+  694 of 2001 steps and the shaft off the little-finger side on 567. The
+  two items above are reverted, and the SkiErg hand is the web's law
+  again. Shaft, little finger and palm checks pass at every step. The
+  thumb itself dips just below level on steps 595 to 638 (left failing in
+  the test). The over-bent wrist and the forearm roll are in the Layer C
+  list below. The owner poses the grip by hand: the `.blend` carries the
+  two pose actions and the pole references, and
+  `tools/blender/ski_grip_pose.py` exports them.
 - [ ] **Open after the adaptation.** RowErg: against the real handle the
   hands miss by up to 26.4 mm (34.9 mm before the correction above; 4.5 mm
   was against the web's moved target), and the feet by 92.4 mm. Both are
@@ -365,50 +377,39 @@ CI's x86 run asserts the same bounds), the third macOS capture for the
 RowErg and the BikeErg (`pivot-bound/`) and the fourth for the SkiErg
 (`oblique-grip/`;
 [evidence](../../../docs/evidence/blender054-macos/README.md)). The SkiErg
-items were revised on 2026-12-03.
+items were revised on 2026-12-03, and again that day after the revert of
+the pole pivot and the oblique grip: the SkiErg captures predate it.
 
-- [ ] **Requirement: a per-frame hand-opening channel.** The SkiErg hand
-  must open as its strap takes the pole and close as the grip returns,
-  frame by frame. This is the proper correction for the strap release; the
-  frame is not changed in Layer B.
-  - Its scope is the open phases: the release, the recovery and the
-    approach while the hand closes. It cannot correct the plant or the
-    pull, where the hand is closed by design (the next item).
-  - Today the finger closure is solved once per sport switch, in the
-    hand's own frame, around the closed grip's oblique pole. The 225-float frame has no
-    finger channel, so the fingers cannot follow the pole and the helper
-    counts cannot change per frame.
-  - Evidence, open phases: the pole pivots in the palm by up to 70.9° in
-    the release and 74.1° in the recovery, and by up to 42.0° in the
-    approach. At steps 651, 663 and 1294 the pinky is 4.8, 3.9 and 4.1 mm
-    off the pole and up to 51 % of a finger is inside it, while the
-    helpers read 10/10.
-  - The channel changes the frame contract, so it needs its own recorded
-    decision first (this spec's contract paragraph below). It must come
-    from the replay's pole contact and strap geometry, not from a fitted
-    curve, and the helper counts must then be read per phase.
-- [ ] **SkiErg loaded wrist: a motion decision, not a grip one.** With
-  the oblique closed grip, ulnar deviation reaches 69.9° in the plant,
-  57.4° in the pull and 69.9° in the approach: 385 of 2001 steps are past
-  the AAOS 30°, by up to 39.9°. `oblique-grip/ski-wrist-per-step.csv`
-  holds every step.
-  - No fixed grip angle holds it: with the hand closed the web's
-    forearm-to-pole angle sweeps the deviation over 67.9°, against a 50°
-    range (`no_closed_grip_holds_the_loaded_phases_inside_the_range`).
-  - The cause is the web's arm against the web's pole. At the plant the
-    forearm is 10.8° from the pole (the web reference rig: 8.9°), with
-    the elbow under the hand.
-  - A remedy changes the elbow's place or the pole's angle at the plant.
-    Both are the web's motion, so it needs an owner decision. The owner
-    decided to leave the wrist visible until then.
-- [ ] **SkiErg release hinge: an owner decision on flying pole tips.**
-  The hinge acts only in the release (steps 656 to 720, at most 1.10°,
-  0 to 0.99° in about four steps). The web's flying pole tip is out of
-  the athlete's reach on any grip there. The shoulder's frame-to-frame
-  change at half speed is 12.3 mm, against 5.7 mm for the RowErg and
-  7.1 mm for the web reference rig's SkiErg. Deriving the flying tip from
-  the athlete's hand would remove it and would change a pole tip, which
-  the owner's rule keeps the web's.
+- [ ] **SkiErg over-bent wrist: open, and the owner poses the grip.**
+  After the revert of 2026-12-03 the hand is a fist square on the pole
+  (the web's law), and the wrist is outside the AAOS range on 1729 of 2001
+  steps. Per phase, the largest flexion, extension, radial and ulnar
+  deviation, and the steps outside:
+  - Plant: 37.1°, 2.2°, 0, **69.2°**; 241 of 300.
+  - Pull: 13.1°, **125.9°**, 0, **64.2°**; 152 of 240.
+  - Release: 11.0°, **139.8°**, **82.3°**, **39.0°**; 530 of 560.
+  - Recovery: 36.3°, 46.9°, 9.8°, **76.5°**; 705 of 800.
+  - Approach: 7.7°, 4.2°, 0, **67.5°**; 101 of 101.
+  - No other numeric fix is looked for (owner decision). The owner poses
+    the grip at the plant (step 0) and the release (step 651) in
+    `rowplay-athlete.blend`; `tools/blender/ski_grip_pose.py` exports the
+    poses to `authored/sources/rowplay-athlete-ski-grip.json`. The solver
+    does not read that file yet: using it is a separate decision.
+- [ ] **SkiErg thumb dip.** The thumb itself is just below level against
+  the pole on steps 595 to 638 (cosine -0.03 at worst).
+  `the_skierg_thumb_is_toward_the_top_of_the_pole` fails on it and is left
+  failing. The vendored athlete stayed above level there (+0.10).
+- [ ] **SkiErg forearm roll.** Outside 80° of pronation or supination on
+  611 of 2001 steps (170 to 534, 1268 to 1513); 597 on the vendored
+  athlete. It is the web's motion: the bend hint lifts the elbow level
+  with the hand through the pull. Recorded, not accepted.
+- [ ] **A per-frame hand-opening channel** stays a possible Layer C
+  requirement for the strap release. Its earlier evidence was the pole's
+  pivot, which is reverted, so its case has to be made again from the
+  owner's poses. It changes the frame contract and needs its own recorded
+  decision first.
+- [ ] **SkiErg hip hinge.** After the revert it reaches -12.0° in the
+  release and 6.4° in the recovery, and 1.19° in one step.
 - [ ] **BikeErg digits.** The palm touches the hood, the ring finger is
   7.3 mm off it and the pinky 16.0 mm off it, in both samples, and the
   helpers read 10/10. Helper contact does not describe the skin here.

@@ -120,6 +120,16 @@ decision.
    sport, not only the figure: RowErg hands moved by up to 26.3 mm toward
    the handle, and BikeErg hands 34.5 to 35.8 mm onto the hoods.
 
+   **Reverted on 2026-12-03 by owner decision: the rest of this item's
+   SkiErg text is history.** The pole's pivot turned the hand along the
+   pole (the thumb toward the tip on 694 of 2001 steps), and the owner
+   ruled that a correct fist with an over-bent wrist is the smaller error.
+   The pivot, the turn to the arm's side and the oblique closed grip are
+   out. The SkiErg hand keeps the web's spin and tilt reliefs, and its
+   wrist is outside the range on 1729 of 2001 steps (extension 139.8°,
+   radial 82.3°, ulnar 76.5°), recorded as open. The owner will pose the
+   grip by hand. The rebuild document has the measurements.
+
    The SkiErg hand takes its pole's own freedom in place of the web's spin
    and tilt reliefs (revised 2026-12-02, later the same day; the first
    revision kept the web's clamps and weights and left the wrist at 139.8°
@@ -220,10 +230,15 @@ turn the hip bone, and so the trunk and arms, about the lateral axis.
   own). Deriving the flying tip from the athlete's hand would remove it
   and would change a pole tip, so it is a new decision. Nothing is
   smoothed.
+- After the revert of 2026-12-03 (item 8) the SkiErg figures of the three
+  points above no longer hold: the hinge is -12.0° to 6.4° again, the wrist
+  moves at most 8.8 mm in one step beyond its target, and the closed-hand
+  reach and the release-only hinge went with the pivot's grip law.
 - The wrists are measured in every sport
-  (`wrists_against_the_normal_range_over_the_dense_sweep`). Outside the
-  range: SkiErg ulnar deviation up to 69.9° (385 of 2001 steps; 80.8° and
-  429 before the oblique grip), RowErg
+  (`wrists_against_the_normal_range_over_the_dense_sweep` in
+  `athlete_checks.rs`). Outside the
+  range: SkiErg extension up to 139.8°, radial deviation 82.3° and ulnar
+  76.5° (1729 of 2001 steps, after the revert), RowErg
   radial deviation up to 36.3° (179 steps), BikeErg ulnar deviation 32.7°
   (every step). All three are recorded, not accepted.
 - Skin contact is a separate measurement (Layer B). A closed solver contact

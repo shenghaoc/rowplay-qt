@@ -961,6 +961,99 @@ Where the pole pivots in the open hand the fingers still do not follow it.
 The wrist at the plant is visibly bent in the captures, as the table of
 angles says. It is a measurement, not acceptance.
 
+### SkiErg pole pivot and oblique grip reverted (owner decision, 2026-12-03)
+
+**This supersedes the SkiErg figures of the two sections above ("SkiErg
+pole grip, wrist range and the bounded pivot" and "SkiErg closed-grip axis
+and the pole solve's reach"), the SkiErg rows of the dense sweep, and the
+third and fourth macOS captures' SkiErg rows.** They stay as the record of
+what was tried.
+
+The owner judged the SkiErg hand visually wrong: turned along the pole,
+with the thumb toward the snow tip. Orientation checks were added
+(`crates/rowplay-viewmodel/tests/athlete_checks.rs`) and run at three
+commits. They found the cause in the pole's pivot in the open hand, not in
+the oblique grip:
+
+| Check (2001 steps, both hands) | Before the pivot | With the pivot, before the oblique grip | With the pivot and the oblique grip |
+| --- | --- | --- | --- |
+| Thumb toward the top of the pole | thumb itself just below level on 44 steps (595 to 638) | fails on 694 steps: thumb down the pole on 607 to 916, its base below the little finger's knuckle on 1263 to 1646 | the same steps |
+| Shaft leaves the hand on the little-finger side | passes | fails on 567 steps | the same steps |
+| Little finger on the tip side; palm toward the shaft | pass | pass | pass |
+| Forearm roll outside 80° of pronation or supination | 611 steps | 595 | 604 |
+| Wrist, steps outside the AAOS range | 1729 | 429 | 385 |
+
+No sign was inverted. With the pole pivoted by up to 74° the hand lay along
+the pole: in the release the fingers and the open thumb pointed to the tip,
+and in the recovery the shaft ran along the wrist.
+
+The owner decided (2026-12-03): **a correct fist with an over-bent wrist
+is a smaller error than a hand turned along the pole.** The three grip
+commits are reverted ("revert: take the pole pivot and the oblique grip
+back out of the SkiErg hand"), and the owner will pose the grip by hand
+(below). No other numeric fix is looked for.
+
+- The oblique grip went with the pivot. It was built on the pivot's grip
+  law. With only the pivot switched off in that law the orientation checks
+  pass, but the hands are left up to 160 mm open and the hip hinge reaches
+  20°. That was a trial and is not in the tree.
+- The SkiErg hand is the web's law again (its spin and tilt reliefs).
+- `rotation_between` keeps no dead zone (its own change). With it the hands
+  close to rounding, where this law left them 1.2 mm open before.
+- The tests that went with the revert: the athlete's own
+  `wrists_against_the_normal_range_over_the_dense_sweep`,
+  `the_skierg_per_frame_against_the_rowerg`,
+  `no_closed_grip_holds_the_loaded_phases_inside_the_range` and
+  `the_closed_grip_angle_is_the_athletes_knuckle_line`. The wrist range is
+  now checked in `athlete_checks.rs`, for every sport.
+
+**The checks now** (dense sweep, arm64):
+
+| Check | The athlete | The vendored athlete on `main` |
+| --- | --- | --- |
+| Shaft on the little-finger side | passes at every step | passes |
+| Little finger on the tip side; palm toward the shaft | pass | pass |
+| Thumb toward the top of the pole | **fails on 44 steps, 595 to 638**: the thumb itself is just below level (cosine to the pole at worst -0.03, step 616). Its base and the hand's thumbward axis stay up the pole | passes: the thumb's cosine is at least +0.10 (step 586) |
+| Forearm roll | outside on 611 steps (170 to 534, 1268 to 1513); it runs the whole turn | outside on 597 steps (163 to 525, 1308 to 1541); it runs the whole turn |
+
+The thumb's dip is left failing in the test. It is the same place in the
+cycle on both athletes (the start of the release), and the modelled thumb
+sits about 8° lower against the pole there. The forearm roll is the web's
+motion on both: the bend hint lifts the elbow level with the hand through
+the pull while the hand keeps its thumb up the pole.
+
+**The over-bent wrist is open.** Per phase, both hands, degrees (AAOS
+range: flexion 80°, extension 70°, radial 20°, ulnar 30°):
+
+| Phase | Flexion | Extension | Radial | Ulnar | Steps outside | `main`'s athlete: extension, radial, ulnar; steps outside |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Plant | 37.1° | 2.2° | 0 | **69.2°** | 241 of 300 | 47.4°, 0, 65.1°; 285 |
+| Pull | 13.1° | **125.9°** | 0 | **64.2°** | 152 of 240 | 126.1°, 30.6°, 54.6°; 150 |
+| Release | 11.0° | **139.8°** | **82.3°** | **39.0°** | 530 of 560 | 108.1°, 68.8°, 22.6°; 357 |
+| Recovery | 36.3° | 46.9° | 9.8° | **76.5°** | 705 of 800 | 86.2°, 0, 65.4°; 773 |
+| Approach | 7.7° | 4.2° | 0 | **67.5°** | 101 of 101 | 41.7°, 0, 64.0°; 101 |
+| Whole cycle | 37.1° | 139.8° | 82.3° | 76.5° | 1729 of 2001 | 126.2°, 68.8°, 65.4°; 1666 |
+
+Where the deviation is near 90° the flexion reading is not defined, so
+read the extension figures of the release with that in mind.
+
+**Other SkiErg figures now** (dense sweep): hands closed to rounding; hip
+hinge -8.3° to 0 in the pull, -12.0° to 0 in the release, 0 to 6.4° in the
+recovery, 0 to 6.2° in the approach; wrist jump 8.8 mm beyond its target
+and 22.5 mm with it; shoulder 8.8 mm in one step; hinge 1.19° in one step;
+hip angle 62.4° to 105.4°.
+
+**Not recaptured.** There is no macOS capture of this tree. The second
+capture (`ski-rerun/`) is of the same hand law with the hands still 1.2 mm
+open. The helper counts are unchanged (SkiErg 10/10).
+
+**The owner's poses.** `rowplay-athlete.blend` carries two pose actions and
+a pole reference per hand, at the solver's output for the plant (step 0)
+and the release (step 651). `tools/blender/README.md`, "Posing the SkiErg
+grip", says what to move and how to export. The export
+(`authored/sources/rowplay-athlete-ski-grip.json`) is not read by the
+solver.
+
 ## Layer B rerun on macOS (measured 2026-12-02)
 
 This is macOS evidence only (Apple M5, cocoa + Metal, Qt 6.11.2, a 2x
