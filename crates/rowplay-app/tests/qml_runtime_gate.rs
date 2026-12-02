@@ -902,8 +902,8 @@ fn assert_app_menu_titles(combined: &str) {
 /// not notify a language change, so a tooltip bound to it kept the start-up
 /// language's name. After each switch the walk logs the Close button's
 /// shortcut text beside Escape's current `nativeText` (percent-encoded, as
-/// the application-menu probe is): they must agree, and the French one is
-/// Qt's own translation, not English.
+/// the application-menu probe is): they must agree, and where Qt names keys
+/// in words the French one is Qt's own translation, not English.
 fn assert_shortcut_texts_follow_the_language(combined: &str) {
     let mut seen = std::collections::BTreeMap::new();
     for line in combined.lines() {
@@ -936,10 +936,14 @@ fn assert_shortcut_texts_follow_the_language(combined: &str) {
         ["de", "en", "es", "fr", "ja", "zh"],
         "the walk logged no shortcut probe for some language"
     );
-    assert_ne!(
-        seen["fr"], seen["en"],
-        "Escape's name did not follow the switch to French: qtbase_fr.qm did not load"
-    );
+    // macOS writes the key as a glyph ("⎋") in every language; elsewhere
+    // Qt's French catalogue names it "Échap".
+    if seen["en"] == "Esc" {
+        assert_ne!(
+            seen["fr"], seen["en"],
+            "Escape's name did not follow the switch to French: qtbase_fr.qm did not load"
+        );
+    }
 }
 
 /// The shell walk's assertions: languages, members, accent, keys, syncs,
