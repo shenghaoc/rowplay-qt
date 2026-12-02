@@ -72,7 +72,9 @@ imports only `QtQuick3D`, which `qml/RowPlay/Replay/*.qml` already imports.
      tree, delay loads included.
    - The names in the runtime's DLL families (`vcruntime*`, `msvcp*`,
      `concrt*`, `vccorlib*`), closed over those DLLs' own imports, are
-     copied from `%VCToolsRedistDir%\x64\Microsoft.VC143.CRT`.
+     copied from `%VCToolsRedistDir%\x64\Microsoft.VC*.CRT` (`VC143` in
+     Visual Studio 2022; the windows-2025 runner has Visual Studio 18, whose
+     redistributable was 14.52 on 2026-12-03).
    - A name missing there fails the script, and so does a scan that finds
      none.
    - The Universal CRT (`ucrtbase.dll`, `api-ms-win-crt-*`) is part of

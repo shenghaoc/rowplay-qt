@@ -25,7 +25,7 @@ What "done" means here, in order:
      installer is not staged
   4. a portable tree: the staged tree without vc_redist.x64.exe, plus every
      VC++ runtime DLL a binary in it imports (dumpbin /dependents), copied
-     from Visual Studio's Microsoft.VC143.CRT folder next to rowplay-qt.exe;
+     from Visual Studio's Microsoft.VC*.CRT folder next to rowplay-qt.exe;
      the script fails if one is missing there
   5. both trees' exe starts from a clean environment, renders 30 frames and
      exits 0 (tools\package\launch-check.py)
