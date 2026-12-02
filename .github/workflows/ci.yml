@@ -27,7 +27,7 @@ jobs:
   # integration"). tools/ci/change-scope.sh holds the allow-list of paths no
   # build, test or tool reads, and tools/ci/test-change-scope.sh pins it
   # case by case; both run here. Pushes and dispatches always build. The
-  # five required jobs still run on a docs-only pull request and report
+  # three required jobs still run on a docs-only pull request and report
   # their check names: the Qt-free job checks whitespace and conflict
   # markers, and the rest print a notice. Only their heavy steps are skipped.
   changes:
@@ -160,18 +160,14 @@ jobs:
     needs: [core, changes]
     # The step-529 straddle captures have their own core-independent job
     # below; this one stays gated on a green core like any normal PR.
+    # Linux only. The macOS and Windows legs run nightly and on dispatch
+    # (nightly.yml): macOS runners queue for minutes and sometimes never
+    # start, and the Windows leg is the slowest after Linux. The one-entry
+    # matrix keeps the required check's name, App (ubuntu-24.04).
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-26, windows-2025]
-        include:
-          # aqt 3.3.0 cannot parse the Qt 6.11 Windows repository layout
-          # (miurahr/aqtinstall#1007: it looks for qt6_6112/qt6_6112/Updates.xml
-          # but Windows uses qt6_6112/qt6_6112_msvc2022_64/Updates.xml). The fix
-          # (miurahr/aqtinstall#1000) is merged to master but unreleased, so
-          # install aqt from the pinned merge commit on Windows only.
-          - os: windows-2025
-            aqt-source: git+https://github.com/miurahr/aqtinstall@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b
+        os: [ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     env:
       # 'false' only for a docs-only pull request (the changes job); any
@@ -203,7 +199,6 @@ jobs:
           # aqt 3.3.0 is confirmed to install Qt 6.11.2 with its newer
           # repository layout on Linux/macOS; older aqt releases may not.
           aqtversion: '==3.3.*'
-          aqtsource: ${{ matrix.aqt-source }}
           modules: 'qtquick3d qtshadertools qtquicktimeline qtgraphs'
           cache: true
       - name: Linux GL and X11 runtime for the headless smoke test
@@ -233,9 +228,12 @@ jobs:
       # is not cxx's cannot link: the migration met cxx-gen 0.7.202 beside
       # CXX 1.0.198 on macOS (docs/qt-bridges-notes.md, entry 21). Cargo's own
       # resolution of the committed lockfile is read and printed in full
-      # before any verdict, and the step fails before the build.
+      # before any verdict, and the step fails before the build. cargo
+      # metadata resolves every target, so the Linux leg reads the same
+      # versions the macOS link uses and a lockfile bump is checked per
+      # pull request, not only nightly.
       - name: Verify CXX generator alignment
-        if: env.RUN_APP != 'false' && runner.os == 'macOS'
+        if: env.RUN_APP != 'false'
         shell: bash
         run: |
           cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/cargo-metadata.json"
@@ -350,53 +348,6 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
           LANG: C.UTF-8
         run: xvfb-run -a -s "-screen 0 1280x800x24" cargo test -p rowplay-app -- --nocapture
-      - name: Smoke test binary starts (no display)
-        if: env.RUN_APP != 'false' && runner.os != 'Linux'
-        # No DYLD_FALLBACK_FRAMEWORK_PATH any more: build.rs emits the Qt
-        # lib dir as an LC_RPATH on macOS (docs/qt-bridges-notes.md note 10,
-        # Phase 9). Running the tests without the variable is what keeps
-        # that fix honest.
-        run: cargo test -p rowplay-app
-      # How the native Windows style looks (ADR 0015): nobody on the project
-      # runs Windows (#81), so CI takes the captures. The required walk above
-      # runs offscreen, which draws no Quick 3D; these quick walks run in a
-      # real window on the runner's desktop, the replay on D3D11, for the
-      # Windows style and for FluentWinUI3 (the one the app selects on
-      # Windows, through qml/+windows/qtquickcontrols2.conf; the variable
-      # below overrides that file), light and dark. They are
-      # informational: a walk the runner cannot show is a finding, not a
-      # blocked pull request.
-      - name: Windows captures in a real window (informational)
-        if: env.RUN_APP != 'false' && runner.os == 'Windows'
-        continue-on-error: true
-        shell: bash
-        env:
-          ROWPLAY_GATE_PROFILE: quick
-          QT_QPA_PLATFORM: windows
-          QSG_RHI_BACKEND: d3d11
-        run: |
-          status=0
-          for style in Windows FluentWinUI3; do
-            for scheme in light dark; do
-              dir="$GITHUB_WORKSPACE/artifacts-windows/$style-$scheme"
-              echo "::group::$style, $scheme"
-              QT_QUICK_CONTROLS_STYLE=$style ROWPLAY_FORCE_COLOR_SCHEME=$scheme \
-                ROWPLAY_SMOKE_ARTIFACT_DIR="$dir" ROWPLAY_SMOKE_SCREENSHOT_DIR="$dir" \
-                cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture \
-                || { echo "::warning title=Windows capture walk::$style, $scheme failed"; status=1; }
-              echo "::endgroup::"
-            done
-          done
-          exit $status
-      - name: Upload the Windows captures
-        if: always() && env.RUN_APP != 'false' && runner.os == 'Windows'
-        uses: actions/upload-artifact@v7
-        with:
-          name: screenshots-windows
-          path: |
-            artifacts-windows/*/*.png
-            artifacts-windows/*/gate-log.txt
-          if-no-files-found: warn
       # The gate's timestamped app log (gate-log.txt), kept on failure too:
       # a slow or failing walk is only diagnosable from it.
       - name: Upload the gate log

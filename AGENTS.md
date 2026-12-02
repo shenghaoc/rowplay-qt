@@ -256,17 +256,22 @@ the AppImage and the Inno Setup installer + zip from a release build with
 Qt's own deployment tools (`macdeployqt`, `windeployqt`) and pinned,
 SHA-256-verified `linuxdeploy` tools; each script launch-checks its output
 from a clean environment before it keeps it. `.github/workflows/release.yml`
-runs all three on pull requests touching `packaging/**`, `tools/package/**`,
-`assets/icon/**`, the app `build.rs` or the Cargo manifests, on dispatch,
-and on `v*` tags, where it drafts a GitHub release. Rules:
+runs all three nightly on `main` (skipped when the commit already packaged
+green), on dispatch, and on `v*` tags, where it drafts a GitHub release.
+On pull requests touching `packaging/**`, `tools/package/**`,
+`assets/icon/**`, the app `build.rs` or the Cargo manifests it packages
+Linux only. Rules:
 
 - Release artifacts come only from that workflow. Never upload a hand-built
   package to a release.
-- Tag a release only on a commit whose `CI` run passed. `ci.yml` doesn't
-  run on tags, and `release.yml` doesn't check it yet (ADR 0014); "verified
-  by CI" means nothing for a commit CI never passed.
+- Tag a release only on a commit whose `CI` run and `Nightly (macOS,
+  Windows)` run both passed. `ci.yml` doesn't run on tags, and
+  `release.yml` doesn't check it yet (ADR 0014); "verified by CI" means
+  nothing for a commit CI never passed.
 - A Qt bump or a qtbridge bump must be re-packaged and launch-checked on
-  all three OSes in the same PR.
+  all three OSes in the same PR: dispatch `release.yml` (and
+  `nightly.yml`) on the branch, since the pull request itself packages
+  Linux only, and link the runs in the PR.
 - All three platforms are distributed (ADR 0014). The launch check proves
   start / load / render / exit, not pixels.
   - **macOS:** a person looks at the packaged app on a Mac before a release
@@ -289,18 +294,29 @@ and on `v*` tags, where it drafts a GitHub release. Rules:
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` gates every pull request. The ruleset on `main`
-requires five checks: `Qt-free crates (fmt, clippy, test)`, `MSRV
-(Qt-free crates)` and `App (ubuntu-24.04)`, `App (macos-26)`,
-`App (windows-2025)`. The MSRV check's name carries no version: raising the
-minimum (`rust-version` in `Cargo.toml` and the job's toolchain, together)
-renames no required check. The step-529 job is informational. Rules:
+`.github/workflows/ci.yml` gates every pull request, on Linux only. The
+ruleset on `main` requires three checks: `Qt-free crates (fmt, clippy,
+test)`, `MSRV (Qt-free crates)` and `App (ubuntu-24.04)`. The MSRV check's
+name carries no version: raising the minimum (`rust-version` in
+`Cargo.toml` and the job's toolchain, together) renames no required check.
+The step-529 job is informational.
+
+The macOS and Windows App legs run in `.github/workflows/nightly.yml`,
+`Nightly (macOS, Windows)`: every night on `main` (skipped when the commit
+already passed a nightly), and on dispatch for any branch. They left
+per-pull-request CI because macOS arm64 runners queue for minutes and are
+sometimes never acquired (#159), and the Windows leg ran 6 to 13 minutes
+on every push. A failed night is fixed on `main` like any red check.
+Dispatch the nightly on a pull request's branch before merging a change
+that is likely to break one platform only: a Qt, qtbridge, CXX or Rust
+toolchain bump, `build.rs`, `qml/+windows/`, or the
+packaging scripts. Rules:
 
 - A newer push to a pull request cancels the run it supersedes. Runs on
   `main` are never cancelled. A re-run of an older run cancels nothing: it
   waits for the run in progress.
 - A docs-only pull request compiles and tests nothing, yet still reports
-  all five required checks. `tools/ci/change-scope.sh` decides, and
+  all three required checks. `tools/ci/change-scope.sh` decides, and
   `tools/ci/test-change-scope.sh` pins its cases; the `Change scope` job
   runs both.
   - Docs-only means every changed path is under `docs/`, `.kiro/` or
@@ -309,7 +325,7 @@ renames no required check. The step-529 job is informational. Rules:
     `README.md` under `tools/`. A rename counts both its old and its new
     path, and an empty change list is code.
   - On such a pull request the Qt-free job checks out the tree and runs
-    only `git diff --check`. The MSRV job and each App leg print a notice
+    only `git diff --check`. The MSRV job and the App leg print a notice
     and nothing else: no Rust, no Qt, no apt packages, no gate walk, no
     artifacts. The step-529 job is skipped.
   - Markdown that something reads stays code. `asset_hashes.rs` reads
@@ -339,11 +355,14 @@ renames no required check. The step-529 job is informational. Rules:
   `gate-log-release`. It is part of the required `App (ubuntu-24.04)`
   check: a defect that only optimisation exposes fails the pull request
   (issue #143, bridge notes entry 22).
-- The Windows App job also runs four quick walks in a real window (the
-  Windows style and FluentWinUI3, light and dark, the replay on D3D11) and
-  uploads their captures as `screenshots-windows`. They are informational
-  (`continue-on-error`): the required walk is the offscreen one before it.
-- The macOS App job verifies the CXX generator alignment before it builds.
+- The nightly Windows App job also runs four quick walks in a real window
+  (the Windows style and FluentWinUI3, light and dark, the replay on D3D11)
+  and uploads their captures as `screenshots-windows`. They are
+  informational (`continue-on-error`): the walk that counts is the
+  offscreen one before it.
+- The Linux App job verifies the CXX generator alignment before it builds
+  (it ran on the macOS leg until that moved to the nightly; `cargo
+  metadata` resolves every target, so Linux reads the same versions).
   CXX-Qt generates its C++ with `cxx-gen`, which Cargo resolves apart from
   CXX, and CXX's macro and generators write their patch number into every
   bridge symbol. The step reads `cargo metadata --locked`, prints every
