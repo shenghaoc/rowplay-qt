@@ -142,6 +142,13 @@ The SkiErg and BikeErg skies (amended 2026-12-02, issue #67):
   as for the rower. `make blender-sport-skies` regenerates them. The
   manifest records the inputs, and a view-model test fails when the palette
   drifts from them.
+- **What differs is the horizon line, which is softer.** The probes keep
+  the rower's compaction to 128 px faces, where Quick 3D's run-time prefilter
+  made 512 px ones, and the sky box samples the probe's sharpest level. Away
+  from the horizon the captures agree within delta 3 in both schemes. At the
+  horizon the sky-to-ground edge spreads over about twice as many rows, up to
+  delta 51 where the dark SkiErg sky meets the snow. Larger faces would cost
+  four times the bytes per halving of the texel.
 - **No run-time procedural sky is left in the replay.** The scene loads one
   of six committed probes by sport and scheme, and `ProceduralSkyTextureData`
   remains only in the smoke scene.

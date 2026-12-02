@@ -100,6 +100,11 @@ The committed skies were made that way on Linux (bpy 5.2.1, Qt 6.11.3
 balsam, llvmpipe). Two runs gave identical bytes, and that balsam
 reproduces the committed `overcast.ktx` from `overcast.hdr` byte for byte.
 
+The probes have the rower's 128 px faces, where Quick 3D's run-time
+prefilter made 512 px ones. So the sky box's horizon line is softer than it
+was, and the rest of the sky matches within delta 3 (ADR 0016, "The SkiErg
+and BikeErg skies").
+
 ## Shell and oars (Phase 2)
 
 `shell.py` generates `rowing-shell.glb`, the single scull and its sculls: the
