@@ -306,11 +306,19 @@ Decisions and changes of 2026-12-02:
 - [x] **RowErg one-frame hand flip.** The right scull hand flipped for
   single frames (8.4 mm residual, 97.3 mm wrist jump): the unit-vector
   rotation read some exactly opposite pairs as identical. Corrected in
-  `rowplay-core`'s `quat_from_unit_vectors`; the RowErg is now at the web
-  reference rig's level (hands 4.5 mm, wrist jump 27.2 mm against 25.1 mm).
-- [ ] **Open after the adaptation (dense 2000-step sweep).** SkiErg: the
-  hands miss by up to 94.3 mm, and the wrist jumps 102.3 mm in one step.
-  Recorded as open, not accepted
+  `rowplay-core`'s `quat_from_unit_vectors`; the RowErg wrist is now at
+  the web reference rig's level (wrist jump 27.3 mm against 25.1 mm).
+- [x] **SkiErg reach, wrist jump and honest residual (2026-12-02).** The
+  SkiErg hip hinge is derived from reach on top of the arc scale, with a
+  one-sided hip-angle bound (92° to 148°, Lindinger et al. 2005). The
+  spin relief reads its angle on the hand's own side, the tilt relief
+  fades toward its wrap, and the athlete's residual is always against the
+  real grip. Dense sweep: SkiErg hands 1.2 mm at worst (94.3 mm before),
+  wrist jump 8.8 mm (102.3 mm before). Every sport is inside the RowErg's
+  level, 28 mm per step (`no_wrist_or_shoulder_jumps_over_the_dense_sweep`).
+- [ ] **Open after the adaptation.** RowErg: against the real handle the
+  hands miss by up to 26.4 mm (4.5 mm was against the web's moved target),
+  and the feet by 92.4 mm. Both are Phase 6's
   (`closure_residuals_and_continuity_over_the_dense_sweep`).
 
 - [ ] Implement only the selected route. An artistically modeled human uses a

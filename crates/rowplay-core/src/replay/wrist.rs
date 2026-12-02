@@ -203,21 +203,38 @@ pub fn refine_grip_spin_with_axis(
     forearm_dir: Vec3,
     max_palm_deviation: f64,
 ) -> Quat {
+    let Some(angle) = grip_spin_angle(hand, long_axis, shaft_dir, forearm_dir) else {
+        return hand;
+    };
+    let clamped = angle.clamp(-max_palm_deviation, max_palm_deviation);
+    if clamped.abs() < 1e-6 {
+        return hand;
+    }
+    quat_mul(axis_angle(normalize(shaft_dir), clamped), hand)
+}
+
+/// The signed angle about the shaft from the hand's long axis to the
+/// forearm, both projected across the shaft: the spin
+/// [`refine_grip_spin_with_axis`] spends. `None` where either projection
+/// vanishes. It wraps at ±π, where the hand's long axis points back along
+/// the forearm.
+#[must_use]
+pub fn grip_spin_angle(
+    hand: Quat,
+    long_axis: Vec3,
+    shaft_dir: Vec3,
+    forearm_dir: Vec3,
+) -> Option<f64> {
     let shaft = normalize(shaft_dir);
     let mut long = quat_rotate(hand, long_axis);
     long = add_scaled(long, shaft, -dot(long, shaft));
     let mut forearm = add_scaled(forearm_dir, shaft, -dot(forearm_dir, shaft));
     if dot(long, long) < 1e-8 || dot(forearm, forearm) < 1e-6 {
-        return hand;
+        return None;
     }
     long = normalize(long);
     forearm = normalize(forearm);
-    let angle = dot(cross(long, forearm), shaft).atan2(dot(long, forearm));
-    let clamped = angle.clamp(-max_palm_deviation, max_palm_deviation);
-    if clamped.abs() < 1e-6 {
-        return hand;
-    }
-    quat_mul(axis_angle(shaft, clamped), hand)
+    Some(dot(cross(long, forearm), shaft).atan2(dot(long, forearm)))
 }
 
 /// Let a held shaft run diagonally across the palm to relieve remaining wrist
@@ -252,22 +269,33 @@ pub fn refine_grip_tilt_with_frame(
     max_tilt: f64,
     strength: f64,
 ) -> Quat {
-    let normal = normalize(quat_rotate(hand, frame.palm_normal));
-    let mut long = quat_rotate(hand, frame.long_axis);
-    long = add_scaled(long, normal, -dot(long, normal));
-    let mut forearm = add_scaled(forearm_dir, normal, -dot(forearm_dir, normal));
-    if dot(long, long) < 1e-8 || dot(forearm, forearm) < 1e-6 {
+    let Some(angle) = grip_tilt_angle(hand, frame, forearm_dir) else {
         return hand;
-    }
-    long = normalize(long);
-    forearm = normalize(forearm);
-    let angle = dot(cross(long, forearm), normal).atan2(dot(long, forearm));
+    };
+    let normal = normalize(quat_rotate(hand, frame.palm_normal));
     let excess = (angle.abs() - comfort).max(0.0);
     let clamped = angle.signum() * excess.min(max_tilt) * strength.clamp(0.0, 1.0);
     if clamped.abs() < 1e-6 {
         return hand;
     }
     quat_mul(axis_angle(normal, clamped), hand)
+}
+
+/// The signed angle in the palm plane from the hand's long axis to the
+/// forearm: the bend [`refine_grip_tilt_with_frame`] relieves. `None` where
+/// either projection vanishes. It wraps at ±π.
+#[must_use]
+pub fn grip_tilt_angle(hand: Quat, frame: HandFrame, forearm_dir: Vec3) -> Option<f64> {
+    let normal = normalize(quat_rotate(hand, frame.palm_normal));
+    let mut long = quat_rotate(hand, frame.long_axis);
+    long = add_scaled(long, normal, -dot(long, normal));
+    let mut forearm = add_scaled(forearm_dir, normal, -dot(forearm_dir, normal));
+    if dot(long, long) < 1e-8 || dot(forearm, forearm) < 1e-6 {
+        return None;
+    }
+    long = normalize(long);
+    forearm = normalize(forearm);
+    Some(dot(cross(long, forearm), normal).atan2(dot(long, forearm)))
 }
 
 /// Authored rest frame a wrist-budget solve is measured against: the hand's
@@ -582,6 +610,29 @@ mod tests {
         assert!(rotation <= 0.2 + 1e-9);
         let axis = quat_rotate(after, hand_curl_axis_thumbward(1.0));
         assert!(dot(axis, shaft_dir) > 0.9999);
+    }
+
+    /// The spin angle is what the relief spends: spending all of it leaves
+    /// none, and with no projection across the shaft there is no angle.
+    #[test]
+    fn the_spin_angle_is_what_the_relief_spends() {
+        let shaft_dir = [0.0, 0.0, 1.0];
+        let long_axis = HandFrame::legacy(1.0).long_axis;
+        let before = orient_hand_to_grip_channel(
+            [0.0, 0.0, 0.0, 1.0],
+            1.0,
+            SCULL_RADIUS,
+            shaft_dir,
+            [0.0, -1.0, 0.0],
+            None,
+        );
+        let forearm = normalize([0.3, 1.0, 0.2]);
+        let angle = grip_spin_angle(before, long_axis, shaft_dir, forearm).expect("angle");
+        assert!(angle.abs() > 0.1);
+        let after = refine_grip_spin_with_axis(before, long_axis, shaft_dir, forearm, 4.0);
+        let left = grip_spin_angle(after, long_axis, shaft_dir, forearm).expect("angle");
+        assert!(left.abs() < 1e-9, "{left}");
+        assert!(grip_spin_angle(before, long_axis, shaft_dir, shaft_dir).is_none());
     }
 
     #[test]

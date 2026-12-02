@@ -86,9 +86,11 @@ rails, stretcher and all equipment remain fixed.
 `assets/replay/authored/rowplay-athlete.blend` is the modelled source
 (SHA-256 `909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab`).
 Until 2026-12-02 it was `rowplay-athlete-v5.blend` (SHA-256 `757365b6…`).
-The rename changed three datablock names by script, so the objects are now
-`rowplayAthlete` and `rowplay-athlete-root`. The exported GLB's binary chunk
-is byte-identical before and after; only names in its JSON differ.
+The rename changed four datablock names by script (the armature data, the
+mesh data and the two objects), so the objects are now `rowplayAthlete` and
+`rowplay-athlete-root`. The exported GLB's binary chunk is byte-identical
+before and after; only names in its JSON differ. `ASSET_PROVENANCE.md`
+holds the record, with both hashes in full.
 `sources/rowplay-human-base-male-v1.4.1.blend` preserves the exact reviewed
 CC0 snapshot. ASSET_PROVENANCE.md and MANIFEST.json pin both; the anatomical
 base remains CC0, with MIT RowPlay modifications. Export/validation tooling
@@ -524,8 +526,8 @@ Two sweeps are reported. The first table and the SkiErg step table are the
 | BikeErg feet, pelvis | 0.0 mm | 0.0 mm |
 | BikeErg hip hinge | none | 20.3° to 22.5° over the cycle |
 | BikeErg torso angle from the horizontal | 65° | 44.2° (bound: 40°) |
-| SkiErg hands, worst | 230.3 mm | **87.5 mm** |
-| SkiErg frames with a hand more than 1 mm open | | **17 of 100** |
+| SkiErg hands, worst | 230.3 mm | 87.5 mm with the arc scale alone; 1.2 mm with the hip hinge (dense sweep, below) |
+| SkiErg frames with a hand more than 1 mm open | | 17 of 100 with the arc scale alone; none with the hip hinge |
 | SkiErg pole tips moved | | 0.000 mm; shaft length kept to 1e-6 m |
 | SkiErg hand target moved | | up to 247.8 mm |
 | RowErg hands / feet, worst | 4.5 / 92.4 mm | unchanged (Phase 6) |
@@ -539,47 +541,122 @@ bend.
 SkiErg: the derived scale is the athlete's reach over the web reference
 rig's, 0.6286 / 0.8078 = 0.778,
 a 22.2 % shrink. The memo's skeleton-only shrink needed 24.5 %. The derived
-value does not close every frame. What stays open, per step of 2000 (worst
-hand, mm):
+value alone did not close every frame: 17 of 100 stayed open, 87.5 mm at
+worst. In those frames the hand target is already inside the arm's nominal
+reach (the pole solve caps the shoulder-to-target distance at 608.6 mm).
+The arm still fell short because the grip channel sits beside the wrist in
+those hand orientations: the athlete's wrist-to-channel distance is 82 to
+84 mm against the web reference rig's 42.7 mm. The SkiErg hip hinge, next,
+closes them.
 
-| Steps | Phase | Open by |
-| --- | --- | ---: |
-| 460–540 | end of the push, hands behind the hips | 30.1, 41.0, 43.1, **87.5**, 10.8 |
-| 660–740 | hands trailing, start of the recovery | 43.0, 42.3, 41.3, 39.5, 36.1 |
-| 860–880 | recovery | 2.7, 1.3 |
-| 1840–1920 | hands high in front, before the plant | 1.6, 4.0, 6.5, 9.6, 13.4 |
+### SkiErg hip hinge and wrist continuity (2026-12-02)
 
-In those frames the hand target is already inside the arm's nominal reach
-(the pole solve caps the shoulder-to-target distance at 608.6 mm). The arm
-still falls short because the grip channel sits beside the wrist in those
-hand orientations, so the usable reach is shorter than the arm's length plus
-the hand offset. The athlete's wrist-to-channel distance is 82 to 84 mm
-against the web reference rig's 42.7 mm. This is recorded as open. Closing
-it needs either a reach measure that knows the hand's orientation or a
-change to the wrist budgets, and each is a further decision.
+Three defects were in the solver, and each is corrected in the layer that
+owns it. The web reference rig takes none of these paths.
+
+1. **A hidden shortfall.** The web forgives a reach shortfall of up to
+   80 mm by moving the hand target, so the residual read against the moved
+   target. The switch at 80 mm moved the hand 83 mm in one step (step 454).
+   The athlete's residual is now always against the real grip, in every
+   sport. The pose does not change where the shortfall was forgiven; the
+   figure does. On the RowErg the hands miss the handle by up to 26.4 mm,
+   where 4.5 mm was recorded against the moved target. That is the oar's,
+   and Phase 6's ([#163](https://github.com/shenghaoc/rowplay-qt/issues/163)).
+2. **The wrist jump.** The web's spin relief turns the hand about the pole
+   toward the forearm, clamped to 48°, by a signed angle that wraps where
+   the forearm is exactly opposite the hand. The web's own motion holds the
+   forearm near opposite through the release and the recovery, always on
+   the hand's own side (the reference rig: at most 3.016 rad). The
+   athlete's forearm goes 0.10 rad past opposite. The wrapped angle changed
+   sign there, the clamped relief with it, and the wrist moved 102.3 mm in
+   one step. The athlete now reads that angle on the hand's own side, up to
+   a quarter turn past opposite (`adaptation::SKI_SPIN_PAST_OPPOSITE`); the
+   clamp and its weight are the web's. The tilt relief had the same wrap
+   (73.2 mm in one step) and fades out toward it with the web's own guard
+   for that wrap (`placeArms`, the rower's flat-wrist roll). Three other
+   laws were measured and rejected: fading the spin relief to zero at the
+   wrap left the wrist folded at its 150° budgets, where the frame is
+   singular (70 mm steps); letting the hand follow the forearm all the way
+   round jumped where the forearm passes the pole's axis (150 mm); blending
+   the two as rotations has one singular point, and the path goes through
+   it (104 mm).
+3. **The reach.** The trunk now turns about the hip bone, per frame, by
+   the smallest angle that brings both arms inside their reach of the
+   grips. It is derived, like the BikeErg hinge: the demand is the
+   solver's own first arm solve with the refined grip orientation, and the
+   limit is the limb solve's own reach. There is no fitted constant. The
+   pelvis, the poles and the feet stay where they were.
+
+The plausibility bound is the hip angle (shoulder midpoint, hip joint
+midpoint, knee midpoint): 92° to 148°. Those are the smallest mean minimum
+during the poling phase and the largest mean angle at its start in
+Lindinger, Holmberg, Stöggl and Müller, "Different technical strategies and
+biomechanical aspects of double poling in elite cross-country skiing",
+ISBS 2005 (Beijing), pp. 206–209, Table 1
+([proceedings](https://ojs.ub.uni-konstanz.de/cpa/article/view/1017/930)):
+eleven elite skiers on roller skis at 85 % of maximal double-poling
+velocity, by goniometer. Two limits of that source are stated here:
+
+- It measures double poling, the movement the SkiErg trains, not a SkiErg.
+  Concept2's technique pages give no angle.
+- The web's own motion is already outside it. The reference rig's hip
+  angle runs from 58.6° to 101.3°, so it is under 92° for part of every
+  cycle, and the athlete's from 62.4° to 105.4°. The bound is therefore
+  one-sided: the hinge flexes the trunk only while the angle stays at or
+  over 92°, and extends it only while the angle stays at or under 148°. It
+  never moves the angle away from the range. It does not bring the web's
+  motion inside the range, and nothing here claims that.
+
+Worst hand residual per phase over the dense sweep, with this solver
+(`ski_hinge_closes_the_hands_toward_the_published_hip_range`):
+
+| Phase (steps of 2000) | Arc scale alone | Arc scale and hinge | Hinge |
+| --- | ---: | ---: | --- |
+| Plant (0–299) | 0.0 mm | 0.0 mm | none |
+| Pull (300–539) | 58.8 mm | 1.1 mm | up to 8.3° of extension |
+| Release (540–1099) | 43.8 mm | 1.2 mm | up to 12.0° of extension |
+| Recovery (1100–1899) | 21.4 mm | 0.9 mm | up to 6.4° of flexion |
+| Approach (1900–2000) | 21.3 mm | 0.4 mm | up to 6.2° of flexion |
+
+The arc scale alone read 94.3 mm at worst before the wrist correction, and
+58.8 mm after it. The hinge extends the trunk where the hands go behind the
+hips, and flexes it as the hands come up before the plant. The bound never
+stops it: the hands close in every frame. What stays is the difference
+between the first arm solve and the final one, 1.2 mm at worst.
+
+The hinge is fast in places. It changes by up to 1.19° in one step of 2000,
+in the step where the web's own hand target moves 20.4 mm (step 654), and
+by about 1° per step for eight steps as the release begins (steps 638 to
+645). The shoulder moves at most 8.8 mm in one step. That is inside the
+continuity bound below, and it is recorded here because it is quick.
 
 ### Dense 2000-step sweep (measured 2026-12-02)
 
-Pinned by `closure_residuals_and_continuity_over_the_dense_sweep`, with
+Pinned by `closure_residuals_and_continuity_over_the_dense_sweep` and
+`no_wrist_or_shoulder_jumps_over_the_dense_sweep`, with
 `the_web_reference_rig_sweep_is_the_comparison` for the right-hand column.
 Residuals are the worst over the sweep. A wrist jump is the largest
-movement of the wrist in one step.
+movement of a wrist in one step beyond its hand target's own movement.
 
 | | The athlete | The web reference rig |
 | --- | ---: | ---: |
 | BikeErg hands, feet, pelvis | closed: under 0.1 mm | closed |
-| BikeErg wrist jump | 0.02 mm | |
+| BikeErg wrist jump | 0.00 mm | |
 | BikeErg hinge change per step | at most 0.000099 rad | no hinge |
 | RowErg feet | 92.4 mm (Phase 6) | 31.3 mm |
-| RowErg hands | up to 4.5 mm | 4.5 mm |
-| RowErg wrist jump | 27.2 mm in one step | 25.1 mm |
-| SkiErg hands | up to **94.3 mm** | 9.0 mm |
-| SkiErg wrist jump | **102.3 mm** in one step (step 576) | 29.1 mm |
+| RowErg hands | up to 26.4 mm against the real handle | 4.5 mm against its moved target |
+| RowErg wrist jump | 27.3 mm in one step | 25.1 mm |
+| SkiErg hands | up to 1.2 mm | 9.0 mm against its moved target |
+| SkiErg wrist jump | 8.8 mm in one step | 29.1 mm |
+| SkiErg wrist, largest step with its target | 22.2 mm (the target: 20.4 mm) | 40.6 mm |
+| SkiErg shoulder, largest step | 8.8 mm | 0.9 mm |
 
-The BikeErg is closed and continuous. The RowErg hands and wrist are now at
-the web reference rig's level. The SkiErg hand residual and wrist jump are
-recorded as open, not accepted. The dense sweep finds more than the
-100-step sweep does: SkiErg hands 94.3 mm against 87.5 mm.
+The continuity bound is the RowErg's level: no wrist may move more than
+28 mm in one step beyond its target, and no shoulder more than that, in
+any sport. The BikeErg and the SkiErg are closed and continuous. The RowErg
+wrist is at the web reference rig's level; its hands and feet are Phase
+6's. Before these corrections the SkiErg read 94.3 mm and a 102.3 mm wrist
+jump.
 
 The first sweep recorded RowErg hands at 8.4 mm and a 97.3 mm wrist jump.
 Both were one defect, found when CI's Linux run read 4.5 mm where macOS

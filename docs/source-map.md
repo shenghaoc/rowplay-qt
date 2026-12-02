@@ -126,7 +126,7 @@ the contract schema, `ReplayV4MotionController`, the `v4*` joints,
 
 The export pin moved from Blender 5.2.2 LTS to 5.3.0 in its own commit. The
 repeat export is byte-identical; only the glTF generator string differed
-from the 5.2.2 export. The rename changed three datablock names in the
+from the 5.2.2 export. The rename changed four datablock names in the
 `.blend`; the exported GLB's binary chunk is byte-identical before and
 after, and only names in its JSON differ.
 
@@ -155,6 +155,10 @@ none of these paths, so the web-parity tests keep the web's motion exactly.
 | --- | --- | --- |
 | `renderer3dSkiAvatar.ts` `placePoleArms`: hand solved on the rigid pole from the rig's shoulder, inside the rig arm's reach (0.49 + 0.47 − 0.02 m) | `PoseSolver::adapt_targets`: the web's solved hand scaled toward the athlete's own posed shoulder by reach over `adaptation::reference_arm_reach`, then `solve_rigid_contact3d` again from that shoulder inside the athlete's reach less the same 0.02 m | The hand path is the athlete's. Pole tips, plants and baskets are the web's, bit for bit. The app's equipment pack reads the adapted pole roots. |
 | BikeErg: the clip's trunk posture, bar at `BIKE_GRIP_*` | `PoseSolver::pose`: a forward hip hinge about the lateral axis through the hip bone, solved per frame so the shoulder-to-grip distance is at most `BIKE_REFERENCE_EXTENSION` of the athlete's reach, bounded by `BIKE_MIN_TORSO_ANGLE` (40°, Holliday and Swart 2021); reported as `Posed::hip_hinge` | The trunk leans 20.3° to 22.5° further forward. Pelvis, saddle, bar and pedal targets are the web's. |
+| SkiErg: the clip's trunk posture | `PoseSolver::solve_ski_hip_hinge`: a turn about the lateral axis through the hip bone, flexion or extension, solved per frame so both arms are inside the limb solve's own reach of their grips (`ski_arm_demand` runs the solver's first arm solve on a copy of the pose); bounded one-sidedly by `SKI_HIP_ANGLE_RANGE` (92° to 148°, Lindinger et al. 2005); reported as `Posed::hip_hinge` | The trunk extends up to 12.0° where the hands go behind the hips and flexes up to 6.4° before the plant. Pelvis, pole and foot targets are unchanged. |
+| `refineGripSpinForWrist`: the spin relief clamps a signed angle that wraps at ±π (the forearm opposite the hand about the shaft) | `PoseSolver::ski_refined`: the athlete reads the angle on the hand's own side, up to `SKI_SPIN_PAST_OPPOSITE` (a quarter turn) past opposite; same clamp (48°) and weight | The athlete's forearm goes 0.10 rad past opposite, where the web's wrapped angle changes sign: the wrist moved 102.3 mm in one step. The reference rig stays under π (3.016 rad at most) and keeps the web's law. |
+| `refineGripTiltForWrist`: the tilt relief turns by the sign of an angle that wraps at ±π | `PoseSolver::ski_refined`: the athlete's tilt strength fades toward the wrap with `wrap_guard`, the web's own guard for that wrap in `placeArms` (0.15 to 0.6 rad) | 73.2 mm in one step at the release without it. |
+| `solvePositionTowardTarget`'s forgiven reach shortfall (up to 80 mm): the anchor moves, and the residual is read against it | `PoseSolver::pose`: the athlete's residual is always against the real target, in every sport | The switch at 80 mm moved the SkiErg hand 83 mm in one step. The athlete's RowErg hands read 26.4 mm against the real handle (4.5 mm against the moved one); the pose there is unchanged. |
 | RowErg | none | Feet and oar are Phase 6's (see its spec and #163). |
 
 The reference reach and the reference extension are the web reference

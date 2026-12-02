@@ -308,6 +308,7 @@ mod reach {
         pub posed: Posed,
         pub shoulders: [V3; 2],
         pub hip_joints: [V3; 2],
+        pub knees: [V3; 2],
         pub wrists: [V3; 2],
     }
 
@@ -389,6 +390,7 @@ mod reach {
             targets,
             shoulders: [at("v4LeftUpperArm"), at("v4RightUpperArm")],
             hip_joints: [at("v4LeftUpperLeg"), at("v4RightUpperLeg")],
+            knees: [at("v4LeftLowerLeg"), at("v4RightLowerLeg")],
             wrists: [at("v4LeftHand"), at("v4RightHand")],
             posed,
         }
@@ -494,19 +496,16 @@ mod reach {
 
     /// SkiErg: the hand arc scales by the athlete's reach over the reference reach
     /// (0.778, a 22.2 % shrink), and the hand goes back on the rigid pole.
-    /// The pole tips do not move. The skeleton-only shrink that closed every
-    /// frame was 24.5 %, so the derived value does not close them all: 17 of
-    /// 100 frames stay open, 87.5 mm at worst (230.3 mm before). That is
-    /// recorded, not accepted: where the grip sits beside the wrist, behind
-    /// the hips, the arm's usable reach is shorter than its length.
+    /// The pole tips do not move. The arc scale alone left 17 of 100 frames
+    /// open, 94.3 mm at worst over the dense sweep. The hip hinge closes
+    /// them (`ski_hinge_closes_the_hands_toward_the_published_hip_range`).
     #[test]
-    fn ski_arc_scales_from_reach_and_records_what_stays_open() {
+    fn ski_arc_scales_from_reach_and_keeps_the_plant() {
         let athlete = read_athlete(GLB, CONTRACT).unwrap();
         let solver = PoseSolver::new(&athlete).unwrap();
         let ratio = solver.arm_reach(&athlete, Sport::Skierg)[0]
             / adaptation::reference_arm_reach(Sport::Skierg);
         assert!((ratio - 0.7782).abs() < 5e-4, "{ratio}");
-        let (mut open, mut worst) = (0, 0.0f64);
         for step in 0..STEPS {
             let f = frame(&athlete, &solver, Sport::Skierg, step);
             let (poles, reference) = (f.targets.poles.unwrap(), f.reference.poles.unwrap());
@@ -521,17 +520,114 @@ mod reach {
             }
             assert_eq!(f.targets.contacts.left_hand, poles[0].root);
             assert_eq!(f.targets.contacts.right_hand, poles[1].root);
+        }
+    }
+
+    /// The hip angle, degrees: shoulder midpoint, hip joint midpoint, knee
+    /// midpoint, on the solved pose.
+    fn hip_angle(f: &Frame) -> f64 {
+        let mid = |p: [V3; 2]| {
+            [
+                0.5 * (p[0][0] + p[1][0]),
+                0.5 * (p[0][1] + p[1][1]),
+                0.5 * (p[0][2] + p[1][2]),
+            ]
+        };
+        let hip = mid(f.hip_joints);
+        let (trunk, thigh) = (sub(mid(f.shoulders), hip), sub(mid(f.knees), hip));
+        let cosine = (trunk[0] * thigh[0] + trunk[1] * thigh[1] + trunk[2] * thigh[2])
+            / (len(trunk) * len(thigh));
+        cosine.clamp(-1.0, 1.0).acos().to_degrees()
+    }
+
+    /// The SkiErg cycle's phases as replay steps of the 2000-step cycle.
+    const SKI_PHASES: [(&str, std::ops::Range<u32>); 5] = [
+        ("plant", 0..300),
+        ("pull", 300..540),
+        ("release", 540..1100),
+        ("recovery", 1100..1900),
+        ("approach", 1900..2001),
+    ];
+
+    /// SkiErg: the hip hinge is solved from the athlete's reach, on top of
+    /// the arc scale. It closes both hands over the whole dense sweep, and
+    /// it only moves the hip angle toward the published range.
+    ///
+    /// Measured 2026-12-02, worst hand residual per phase, arc scale alone
+    /// and then with the hinge:
+    ///
+    /// | Phase | Arc scale alone | With the hinge | Hinge |
+    /// |---|---|---|---|
+    /// | plant | 0.0 mm | 0.0 mm | none |
+    /// | pull | 58.8 mm | 1.1 mm | -8.3 to 0 degrees |
+    /// | release | 43.8 mm | 1.2 mm | -12.0 to 0 degrees |
+    /// | recovery | 21.4 mm | 0.9 mm | 0 to 6.4 degrees |
+    /// | approach | 21.3 mm | 0.4 mm | 0 to 6.2 degrees |
+    ///
+    /// The hinge extends the trunk where the hands go behind the hips and
+    /// flexes it before the plant. The web's own motion holds the hip angle
+    /// under the published minimum for part of the cycle (the reference
+    /// rig: 58.6 to 101.3 degrees; `the_web_reference_rig_sweep_is_the_comparison`).
+    /// So the bound is one-sided: extension where the angle is under the
+    /// range's top, flexion where it stays over the range's bottom.
+    #[test]
+    fn ski_hinge_closes_the_hands_toward_the_published_hip_range() {
+        let athlete = read_athlete(GLB, CONTRACT).unwrap();
+        let solver = PoseSolver::new(&athlete).unwrap();
+        let (least, most) = adaptation::SKI_HIP_ANGLE_RANGE;
+        let mut worst = [0.0f64; 5];
+        let mut hinges = [(f64::MAX, f64::MIN); 5];
+        let mut hips = (f64::MAX, f64::MIN);
+        for step in 0..=2000u32 {
+            let f = frame_at(&athlete, &solver, Sport::Skierg, f64::from(step));
             let r = f.posed.residuals;
             assert!(
                 r.left_foot.max(r.right_foot).max(r.pelvis) < 1e-4,
                 "step {step}: {r:?}"
             );
-            let hand = r.left_hand.max(r.right_hand);
-            worst = worst.max(hand);
-            open += usize::from(hand > 0.001);
+            let phase = SKI_PHASES
+                .iter()
+                .position(|(_, steps)| steps.contains(&step))
+                .unwrap();
+            worst[phase] = worst[phase].max(r.left_hand.max(r.right_hand));
+            let hinge = f.posed.hip_hinge.unwrap();
+            hinges[phase] = (hinges[phase].0.min(hinge), hinges[phase].1.max(hinge));
+            let angle = hip_angle(&f);
+            hips = (hips.0.min(angle), hips.1.max(angle));
+            if hinge > 0.0 {
+                assert!(angle >= least.to_degrees() - 1e-6, "step {step}: {angle}");
+            } else if hinge < 0.0 {
+                assert!(angle <= most.to_degrees() + 1e-6, "step {step}: {angle}");
+            }
         }
-        assert_eq!(open, 17);
-        assert!((0.0870..0.0880).contains(&worst), "{worst}");
+        // Each range is tight: a change either way fails here.
+        let expected = [
+            (0.0, 1e-6, 0.0, 0.0),
+            (0.0009, 0.0013, -8.5, 0.0),
+            (0.0010, 0.0014, -12.2, 0.0),
+            (0.0007, 0.0011, 0.0, 6.6),
+            (0.0002, 0.0006, 0.0, 6.4),
+        ];
+        for (index, (name, _)) in SKI_PHASES.iter().enumerate() {
+            let (low, high, least_hinge, most_hinge) = expected[index];
+            assert!(
+                (low..high).contains(&worst[index]),
+                "{name}: {}",
+                worst[index]
+            );
+            let (from, to) = (hinges[index].0.to_degrees(), hinges[index].1.to_degrees());
+            assert!(
+                from >= least_hinge && to <= most_hinge,
+                "{name}: {from} to {to}"
+            );
+        }
+        // The hinge reaches both ways: extension behind the hips, flexion
+        // before the plant.
+        assert!(hinges[2].0.to_degrees() < -11.5 && hinges[3].1.to_degrees() > 6.0);
+        assert!(
+            (62.0..63.0).contains(&hips.0) && (105.0..106.0).contains(&hips.1),
+            "{hips:?}"
+        );
     }
 
     /// RowErg takes no adaptation in Phase 5: the feet and the oar are
@@ -559,8 +655,14 @@ mod reach {
     struct Sweep {
         /// Largest one-step wrist move beyond its hand target's own move.
         snap: f64,
+        /// Largest one-step wrist move, target motion included.
+        wrist_step: f64,
+        /// Largest one-step shoulder move.
+        shoulder_step: f64,
         /// Largest one-step change of the hip hinge, radians.
         hinge_step: f64,
+        /// Hip angle range, degrees.
+        hips: (f64, f64),
         hand: f64,
         foot: f64,
         pelvis: f64,
@@ -571,7 +673,10 @@ mod reach {
     fn sweep(athlete: &Athlete, solver: &PoseSolver, sport: Sport) -> Sweep {
         let mut out = Sweep {
             snap: 0.0,
+            wrist_step: 0.0,
+            shoulder_step: 0.0,
             hinge_step: 0.0,
+            hips: (f64::MAX, f64::MIN),
             hand: 0.0,
             foot: 0.0,
             pelvis: 0.0,
@@ -583,6 +688,8 @@ mod reach {
             out.hand = out.hand.max(r.left_hand.max(r.right_hand));
             out.foot = out.foot.max(r.left_foot.max(r.right_foot));
             out.pelvis = out.pelvis.max(r.pelvis);
+            let angle = hip_angle(&f);
+            out.hips = (out.hips.0.min(angle), out.hips.1.max(angle));
             if let Some(p) = &previous {
                 let targets = [
                     (f.targets.contacts.left_hand, p.targets.contacts.left_hand),
@@ -591,6 +698,10 @@ mod reach {
                 for (side, (now, before)) in targets.into_iter().enumerate() {
                     let moved = len(sub(f.wrists[side], p.wrists[side]));
                     out.snap = out.snap.max(moved - len(sub(now, before)));
+                    out.wrist_step = out.wrist_step.max(moved);
+                    out.shoulder_step = out
+                        .shoulder_step
+                        .max(len(sub(f.shoulders[side], p.shoulders[side])));
                 }
                 if let (Some(a), Some(b)) = (f.posed.hip_hinge, p.posed.hip_hinge) {
                     out.hinge_step = out.hinge_step.max((a - b).abs());
@@ -601,19 +712,53 @@ mod reach {
         out
     }
 
+    /// The largest one-step wrist move beyond its hand target's own move
+    /// that any sport may make, metres: the RowErg's level. The athlete's
+    /// RowErg measures 27.3 mm near the finish, the web reference rig's
+    /// 25.1 mm.
+    const WRIST_SNAP_BOUND: f64 = 0.028;
+
+    /// Continuity over the dense sweep, every sport: no wrist moves more
+    /// than the RowErg's level in one step beyond its target's own move,
+    /// and no shoulder moves more than that in one step.
+    ///
+    /// The SkiErg's wrist moved 102.3 mm in one step before the wrist
+    /// refinements read the forearm on the hand's own side
+    /// (`PoseSolver::ski_refined`), and 83 mm where the reach shortfall
+    /// switch moved the target.
+    #[test]
+    fn no_wrist_or_shoulder_jumps_over_the_dense_sweep() {
+        let athlete = read_athlete(GLB, CONTRACT).unwrap();
+        let solver = PoseSolver::new(&athlete).unwrap();
+        for sport in SPORTS {
+            let s = sweep(&athlete, &solver, sport);
+            assert!(s.snap < WRIST_SNAP_BOUND, "{sport:?} wrist {}", s.snap);
+            assert!(
+                s.shoulder_step < WRIST_SNAP_BOUND,
+                "{sport:?} shoulder {}",
+                s.shoulder_step
+            );
+        }
+    }
+
     /// The athlete's own closure, residual bounds and continuity over the
     /// dense sweep (measured 2026-12-02). The web-parity tests in `pose.rs`
     /// run on the web reference rig; these run on the athlete the app draws.
+    /// The athlete's hand residual is always against the real grip: the
+    /// web's forgiven shortfall moves the target, and the reference rig
+    /// keeps it.
     ///
-    /// BikeErg is closed and continuous. RowErg and SkiErg are not, and the
-    /// figures below are recorded, not accepted:
+    /// BikeErg and SkiErg are closed and continuous. RowErg is not, and its
+    /// figures are recorded, not accepted:
     ///
     /// - RowErg: the feet miss the stretcher by 92.4 mm (Phase 6), the hands
-    ///   by up to 4.5 mm, and the wrist jumps 27.2 mm in one step near the
-    ///   finish (the reference rig: 31.3 mm, 4.5 mm and 25.1 mm).
-    /// - SkiErg: the hands miss the grip by up to 94.3 mm where the arm's
-    ///   usable reach runs out, and the wrist jumps 102.3 mm in one step
-    ///   (the reference rig: 9.0 mm and 29.1 mm).
+    ///   miss the handle by up to 26.4 mm, and the wrist jumps 27.3 mm in
+    ///   one step near the finish. The reference rig: 31.3 mm, 4.5 mm
+    ///   against its moved target, and 25.1 mm.
+    /// - SkiErg: the hands close to 1.2 mm. The wrist moves at most 8.8 mm
+    ///   in one step beyond its target, 22.2 mm with it (the target itself
+    ///   moves 20.4 mm in one step at the release), and the shoulder 8.8 mm
+    ///   as the hinge follows. The reference rig: 9.0 mm and 29.1 mm.
     ///
     /// Each range is tight, so a change in either direction fails here and
     /// the record gets updated with its cause.
@@ -631,13 +776,31 @@ mod reach {
         let row = sweep(&athlete, &solver, Sport::Rower);
         assert!(row.pelvis < 1e-6, "{}", row.pelvis);
         assert!((0.0920..0.0928).contains(&row.foot), "{}", row.foot);
-        assert!((0.0043..0.0047).contains(&row.hand), "{}", row.hand);
+        assert!((0.0261..0.0267).contains(&row.hand), "{}", row.hand);
         assert!((0.0268..0.0277).contains(&row.snap), "{}", row.snap);
+        assert!(
+            (0.0318..0.0326).contains(&row.wrist_step),
+            "{}",
+            row.wrist_step
+        );
 
         let ski = sweep(&athlete, &solver, Sport::Skierg);
         assert!(ski.foot.max(ski.pelvis) < 1e-6);
-        assert!((0.0935..0.0950).contains(&ski.hand), "{}", ski.hand);
-        assert!((0.1015..0.1030).contains(&ski.snap), "{}", ski.snap);
+        assert!((0.0010..0.0014).contains(&ski.hand), "{}", ski.hand);
+        assert!((0.0084..0.0092).contains(&ski.snap), "{}", ski.snap);
+        assert!(
+            (0.0218..0.0227).contains(&ski.wrist_step),
+            "{}",
+            ski.wrist_step
+        );
+        assert!(
+            (0.0084..0.0093).contains(&ski.shoulder_step),
+            "{}",
+            ski.shoulder_step
+        );
+        // 1.19 degrees in the step where the target itself moves 20.4 mm.
+        let hinge_step = ski.hinge_step.to_degrees();
+        assert!((1.1..1.3).contains(&hinge_step), "{hinge_step}");
     }
 
     /// The same sweep on the web reference rig, for the comparison above.
@@ -655,5 +818,12 @@ mod reach {
         let bike = sweep(&rig, &solver, Sport::Bike);
         assert!(bike.hand.max(bike.foot).max(bike.pelvis) < 1e-4);
         assert!(bike.snap < 1e-4, "{}", bike.snap);
+        // The web's own SkiErg motion holds the hip angle under the
+        // published minimum (92 degrees) for part of the cycle.
+        assert!(
+            (58.0..59.0).contains(&ski.hips.0) && (101.0..102.0).contains(&ski.hips.1),
+            "{:?}",
+            ski.hips
+        );
     }
 }
