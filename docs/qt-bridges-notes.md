@@ -2,7 +2,7 @@
 
 Friction points, bugs and missing features met while building rowplay-qt with
 `qtbridge` (original observations: 0.2.0, Qt 6.11.2, Rust 1.98.1, Linux
-x86_64; current version: 0.3.0, migration entry 21 below). Each entry has a
+x86_64; current version: 0.4.1, migration entry 24 below; 0.3.0 in entry 21). Each entry has a
 minimal repro so it can be sent upstream
 (`https://codereview.qt-project.org/q/project:qt/qtbridge-rust`,
 bug tracker `https://qt-project.atlassian.net/browse/QTBRIDGES`).
@@ -236,6 +236,12 @@ evaluation instead of in `Component.onCompleted`.
 
 ## 13. `QmlMethodInvoker` cross-thread pattern works, with a borrow caveat
 
+**Superseded in 0.4.1 (entry 24):** `QmlMethodInvoker` and `invoke_method`
+are gone; Sync and Live now poke through `QThreadHandle`. The recipe below
+(channel + poke + timer fallback) is unchanged, and so is the borrow caveat
+below: a poke delivered while the object is mutably borrowed fails on either
+path (entry 24).
+
 The worker-thread pattern from the docs holds up: create the singleton on the
 Qt thread, call `get_qml_method_invoker()` inside a slot (the object is
 attached by then), move the invoker into a `std::thread`, and poke a
@@ -468,7 +474,7 @@ converted string), or allow an associated function as a slot.
 
 ## 21. Migration to qtbridge 0.3.0 (2026-09-26)
 
-The workspace now pins `qtbridge = "=0.3.0"` with the existing `serde_json`
+The workspace pinned `qtbridge = "=0.3.0"` (0.4.1 since entry 24) with the existing `serde_json`
 feature and Rust MSRV 1.88. Qt remains 6.11.2 and the edition remains 2024.
 The source reviewed is upstream release commit
 [`d9a89bc1767a444f280e0548edddbd5b2023104c`](https://github.com/qt/qtbridge-rust/tree/d9a89bc1767a444f280e0548edddbd5b2023104c),
@@ -715,7 +721,18 @@ ROWPLAY_GATE_PROFILE=quick cargo test --release \
 Keep #143 open after any merge of #144; closure requires adoption of the
 upstream source fix and validation without the O0 override.
 
+*Update (2026-12-02):* qtbridge 0.4.1 ships the source fix: its model
+proxies take shared (`&self`) receivers throughout, and no `&mut *proxy`
+remains in `qtbridge-interfaces` (57 occurrences in 0.3.0, 0 in 0.4.1). The
+defect was those exclusive receivers, so the fix is in the source, not
+platform-specific; the reproducer and both Linux release gate probes above
+pass without the override, which is removed, and #143 closes with the 0.4.1
+migration (entry 24). No macOS arm64 rerun is required for closure.
+
 ## 23. `QApp` cannot name the desktop entry (`QGuiApplication::desktopFileName`)
+
+*Still true in 0.4.1 (entry 24):* `QApp` has `application_name` and
+`qml_engine`, but no `desktop_file_name`; the workaround below stays.
 
 qtbridge 0.3.0's `QApp` exposes `application_name` and nothing else of
 `QGuiApplication`'s identity: no `desktopFileName`, organisation name or
@@ -737,6 +754,61 @@ as a direct dependency at the same exact version and calls
 `cxx_qt_lib::QGuiApplication::set_desktop_file_name(&QString::from(id))`
 before loading QML. Request: `QApp::desktop_file_name(&str)` beside
 `application_name`, or access to the wrapped `QGuiApplication`.
+
+## 24. Migration to qtbridge 0.4.1 (2026-12-02)
+
+Supersedes Dependabot PR #156, whose lockfile was clean (one 0.4.1 family,
+CXX-Qt and cxx-qt-lib 0.10.0, nothing resolved twice) but whose Rust no
+longer compiled. Qt 6.11.3 (the local install; CI pins its own), Rust
+1.98.1, Linux x86_64. qtbridge is now a Technology Preview.
+
+**Lockfile.** `cargo update -p qtbridge --precise 0.4.1` moves qtbridge,
+-build-utils, -gen, -interfaces, -runtime and -type-lib to 0.4.1 and drops
+`qtbridge-gen-common`. CI's CXX alignment script passes locally: CXX 1.0.198
+with cxx-gen 0.7.198 (ABI revision 198), CXX-Qt 0.10.0.
+
+**API changes met.** Only one broke this crate:
+
+- `QmlMethodInvoker`, `invoke_method` and `QmlObject::get_qml_method_invoker`
+  are removed. The replacement is `QThreadHandle<T>`, obtained on the Qt
+  thread with `QmlObject::get_thread_handle`. It posts a Rust closure to the
+  Qt event loop; `invoke` gets `&T`, `invoke_mut` `&mut T`; calls are
+  type-checked and need no `#[qslot]`; a closure whose target was deleted is
+  dropped silently. Sync and Live now call
+  `handle.invoke_mut(Backend::pump_events)`. `pumpEvents` keeps `#[qslot]`
+  because the 50 ms QML safety-net timers in `Main.qml` call it.
+- Hazard: a closure borrows the object's `Rc<RefCell<_>>`, and qtbridge
+  aborts if the object is already mutably borrowed. The 0.3.0 path shared
+  the condition: the queued `pumpEvents` call ran through the same mutable
+  `#[qslot]` borrow and was documented to panic in the same case (entry 13).
+  Either path fails only if delivery happens while the object is mutably
+  borrowed, i.e. from a nested event loop inside one of its slots. The risk
+  is not new: the 50 ms QML timers already call `pumpEvents` through that
+  same borrow. No slot in this crate runs a nested event loop (no `processEvents`, `exec` or `QEventLoop` in
+  `crates/rowplay-app/src` or `qml/`); the reasoning is in comments at
+  `sync::poke` and `live::finish`.
+- `QApp` still lacks `desktop_file_name` (entry 23).
+- Nothing else needed changing: the build, clippy and every test compiled
+  unmodified.
+
+**#143 probe, without the O0 override** (entry 22):
+
+| Run | Result |
+|---|---|
+| Standalone reproducer bumped to `=0.4.1`, `cargo run --release --locked --features singleton --config profile.release.codegen-units=1`, `QT_QPA_PLATFORM=offscreen` | PASS 3/3: count 0 → 1, `reset survived`, exit 0 |
+| `ROWPLAY_GATE_PROFILE=quick cargo test --release --config profile.release.debug-assertions=true --config profile.release.codegen-units=1 -p rowplay-app --test qml_runtime_gate -- --nocapture` (Xvfb + llvmpipe) | PASS, 4/4 tests, walk to step 232; steps 5 (language → `Library.reload`) and 45 (Tab out of the date fields) framed |
+| The same without `codegen-units=1` (CI's release quick gate) | PASS, 4/4, same steps |
+| Debug quick gate; debug `cargo test -p rowplay-app` with the full walk | PASS (4/4; 21 + 8 + 4 + 1 + 2) |
+
+The `[profile.release.package.qtbridge-interfaces] opt-level = 0` override
+is therefore removed. CI's required release quick gate remains the guard.
+Issue #143 closes with this migration: the defect was qtbridge's exclusive
+proxy receivers (`&mut *proxy`: 57 in 0.3.0, 0 in 0.4.1), and the Linux
+release probes pass without the override. The KDE acceptance harness's
+`guards` check for the override is dropped, since the override is gone for
+good.
+The reproducer's 0.4.1 bump was a scratch copy; the committed reproducer
+keeps documenting 0.3.0.
 
 ## What worked
 
