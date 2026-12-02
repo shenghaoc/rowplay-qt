@@ -179,6 +179,11 @@ pub const GRIP_CONTACT_BUDGET: f64 = 0.01;
 /// See [`GRIP_CONTACT_BUDGET`].
 pub const REACH_CONTACT_BUDGET: f64 = 0.12;
 
+/// A contact chain closer than this to its target only re-orients (web
+/// `CONTACT_DEADZONE_M`, `renderer3dV4Motion.ts:40`; `correctContactChain`,
+/// :2038–2041).
+const CONTACT_DEADZONE: f64 = 0.000_05;
+
 /// Where the rig wants the pelvis, hands and feet this frame (rig-root space).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ContactTargets {
@@ -602,6 +607,38 @@ pub struct PoseSolver {
     bindings: [Binding; 4],
     /// Wrist rest frames (left, right) the budget pass measures against.
     wrists: [WristRest; 2],
+    /// Structural shoulder→wrist reach per arm (left, right): the web's
+    /// `getArmReach` (`renderer3dV4Motion.ts:1611–1614`), the effector
+    /// metric's `proximalLength + distalLength`, which `effectorMetric`
+    /// (`renderer3dV4Assets.ts:616–617`) reads from the rest translations of
+    /// the forearm and hand bones. Bones only: the palm contact offset is not
+    /// part of it.
+    arm_reach: [f64; 2],
+}
+
+/// One side of the web's two-pass RowErg arm solve
+/// ([`PoseSolver::solve_rower_arms`]), every intermediate kept so the athlete
+/// oar fixture can check each one.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct RowerArmSide {
+    /// The sampled shoulder (upper-arm joint).
+    shoulder: [f64; 3],
+    /// First pass: the wrist→contact offset before the arms settle.
+    first_offset: [f64; 3],
+    /// First pass: the solved yaw.
+    first_yaw: f64,
+    /// First pass: the grip the solved yaw puts the hand on.
+    first_grip: [f64; 3],
+    /// The wrist→contact offset once the arm has settled onto `first_grip`.
+    settled_offset: [f64; 3],
+    /// The structural reach both passes use.
+    arm_reach: f64,
+    /// The settled wrist's overshoot of the structural reach (≥ 0).
+    correction: f64,
+    /// Second pass: the requested reach, correction subtracted.
+    requested: f64,
+    /// Second pass: the yaw the oar renders at.
+    yaw: f64,
 }
 
 impl PoseSolver {
@@ -671,6 +708,10 @@ impl PoseSolver {
             binding("left-foot", [-0.12, 0.18, 0.90])?,
             binding("right-foot", [0.12, 0.18, 0.90])?,
         ];
+        let structural_reach = |binding: &Binding| -> f64 {
+            length(athlete.joints[binding.lower].translation)
+                + length(athlete.joints[binding.terminal].translation)
+        };
         Ok(PoseSolver {
             parent,
             order,
@@ -680,6 +721,10 @@ impl PoseSolver {
             wrists: [
                 build_wrist_rest(athlete, bindings[0].terminal, -1.0),
                 build_wrist_rest(athlete, bindings[1].terminal, 1.0),
+            ],
+            arm_reach: [
+                structural_reach(&bindings[0]),
+                structural_reach(&bindings[1]),
             ],
         })
     }
@@ -703,6 +748,9 @@ impl PoseSolver {
         let mut targets = *targets;
         let mut frames = *frames;
         let mut work = Workspace::new(athlete.sample(clip, clip_time), &self.parent, &self.order);
+        // The RowErg arm solve samples the arms as the web's controller has
+        // them before any contact pass: the clip pose.
+        let clip_locals = (sport == Sport::Rower && oar.is_some()).then(|| work.locals.clone());
         // Clip snapshot of both forearm locals: the shoulder-share pass
         // measures the elbow-seam excess against these after the solves.
         let snapshot = [
@@ -759,72 +807,24 @@ impl PoseSolver {
 
         // RowErg arm-authority composition (web `placeArms`): the `armDraw`
         // channel schedules the requested shoulder→wrist reach, and the rigid
-        // oar's yaw is solved to put the inboard grip on that reach sphere.
-        // The authored sweep is only the solve's branch fallback, so the hand
-        // targets must be recomputed from the solved yaw before the arm
-        // solves below — otherwise the arms chase a grip the web never
-        // renders (the port fell ~0.13 m short at the forward catch).
+        // oar's yaw is solved to put the inboard grip on that reach sphere,
+        // in the web's two passes ([`Self::solve_rower_arms`]). The authored
+        // sweep is only the solve's branch fallback, so the hand targets
+        // must be recomputed from the solved yaw before the arm solves below
+        // — otherwise the arms chase a grip the web never renders (the port
+        // fell ~0.13 m short at the forward catch).
         let mut oar_yaw = None;
         if sport == Sport::Rower {
-            if let Some(oar) = oar {
-                let mut solved = [0.0f64; 2];
-                for (index, side) in [(0usize, -1.0f64), (1usize, 1.0f64)] {
-                    let binding = bindings[index];
-                    let shoulder = work.world_pos[binding.upper];
-                    let elbow = work.world_pos[binding.lower];
-                    let wrist = work.point(binding.offset, binding.terminal);
-                    // The skeleton's reach, as the web reads it from the V4
-                    // refinement (`armReaches`).
-                    let arm_reach = length(sub(elbow, shoulder)) + length(sub(wrist, elbow));
-                    let share = UPPER_ARM_LENGTH / (UPPER_ARM_LENGTH + FOREARM_LENGTH);
-                    let upper = arm_reach * share;
-                    let requested = rower_requested_wrist_reach(oar.draw, upper, arm_reach - upper);
-                    let yaw = solve_rower_oar_yaw(
-                        shoulder,
-                        side * geometry::ROW_OARLOCK[0],
-                        geometry::ROW_OARLOCK[1],
-                        geometry::ROW_OARLOCK[2],
-                        -side * geometry::ROW_INBOARD_CONTACT,
-                        -side * oar.roll,
-                        requested,
-                        side * oar.preferred_yaw,
-                        true,
-                    );
-                    solved[index] = yaw;
-                    // Rebuild this side's grip target from the solved yaw
-                    // (same rigid circle `rower_targets` uses, but with the
-                    // solved sweep instead of the authored one) — the web's
-                    // Euler-XYZ order (yaw ⊗ roll), whose yaw-independent
-                    // roll lift `solve_rower_oar_yaw` assumes.
-                    let yaw_q = axis_angle([0.0, 1.0, 0.0], yaw);
-                    let roll_q = axis_angle([0.0, 0.0, 1.0], -side * oar.roll);
-                    let orientation = quat_mul(yaw_q, roll_q);
-                    let local = [
-                        -side * geometry::ROW_INBOARD_CONTACT,
-                        geometry::ROW_GRIP_DROP,
-                        0.0,
-                    ];
-                    let pivot = [
-                        side * geometry::ROW_OARLOCK[0],
-                        geometry::ROW_OARLOCK[1],
-                        geometry::ROW_OARLOCK[2],
-                    ];
-                    let target = add(pivot, rotate(orientation, local));
-                    if index == 0 {
-                        targets.left_hand = target;
-                    } else {
-                        targets.right_hand = target;
-                    }
-                }
+            if let (Some(oar), Some(clip_locals)) = (oar, clip_locals) {
+                let arms = self.solve_rower_arms(sport, clip_locals, shift, &bindings, &frames, oar);
+                let solved = [arms[0].yaw, arms[1].yaw];
+                targets.left_hand = rower_grip(-1.0, solved[0], oar.roll);
+                targets.right_hand = rower_grip(1.0, solved[1], oar.roll);
                 // The wrist and equipment must consume the same final frame.
                 // The web placeArms updates the grip channel after its reach
                 // solve; retaining the authored sweep here turned the hand
                 // across an oar whose yaw had already changed.
-                let rotations = crate::replay::equipment::oar_rotations_from_yaws(solved, oar.roll);
-                for index in 0..2 {
-                    frames[index].base = rotations[index];
-                    frames[index].shaft_thumbward = rotate(rotations[index], [-1.0, 0.0, 0.0]);
-                }
+                frames = rower_frames(&frames, solved, oar.roll);
                 oar_yaw = Some(solved);
             }
         }
@@ -1093,6 +1093,123 @@ impl PoseSolver {
         }
     }
 
+    /// The web's RowErg arm solve with the sampled skeleton
+    /// (`renderer3dRowAvatar.ts` `refineV4Targets`, :1105–1149; the sampling
+    /// is `sampleV4ArmRefinement`, :1085–1104; each solve is `placeArms`,
+    /// :753–765).
+    ///
+    /// 1. Sample the arms as `orientHandsToTargets`
+    ///    (`renderer3dV4Motion.ts:1662–1677`) leaves them: clip pose, pelvis
+    ///    aligned, each hand on its incoming grip frame. The samples are the
+    ///    shoulder (`getShoulderWorld`, :1548–1554), the wrist→contact
+    ///    offset of the effector the contact pass drives
+    ///    (`getHandContactOffsetWorld`, :1590–1609) and the structural reach
+    ///    ([`PoseSolver::arm_reach`]).
+    /// 2. First solve: the yaw that puts the grip on the requested reach,
+    ///    measured from `shoulder + offset` (`reachOrigins`, :1090–1091),
+    ///    with no correction yet (:1120–1121).
+    /// 3. Settle the arms onto that grip (`settleHandContacts`, :1679–1701,
+    ///    which runs `correctContactChain`'s arm path, :2070–2085, under a
+    ///    grip contract): orient the hand on the first solve's frame, then
+    ///    six position passes that hold that frame.
+    /// 4. Re-sample, and measure how far the wrist that grip implies,
+    ///    `grip − settled offset`, lies beyond the structural reach less the
+    ///    2 mm contact margin (`reachCorrections`, :1132–1139).
+    /// 5. Second solve from `shoulder + settled offset`, with that overshoot
+    ///    subtracted from the requested reach (:753–754, :1142–1148).
+    ///
+    /// The settle runs on its own workspace and leaves the caller's pose
+    /// untouched, as `restoreHandPoseAfterSettle` (:1703–1711) does for the
+    /// web's.
+    fn solve_rower_arms(
+        &self,
+        sport: Sport,
+        clip_locals: Vec<LocalTransform>,
+        pelvis_shift: [f64; 3],
+        bindings: &[Binding; 4],
+        frames: &[GripFrame; 2],
+        oar: RowerOarInputs,
+    ) -> [RowerArmSide; 2] {
+        const SIDES: [(usize, f64); 2] = [(0, -1.0), (1, 1.0)];
+        let mut work = Workspace::new(clip_locals, &self.parent, &self.order);
+        work.locals[self.hips].translation = add(work.locals[self.hips].translation, pelvis_shift);
+        work.recompute_subtree(self.hips);
+        for (index, side) in SIDES {
+            self.orient_hand(&mut work, sport, bindings[index], side, &frames[index]);
+        }
+        let solve = |origin: [f64; 3], side: f64, requested: f64| -> f64 {
+            solve_rower_oar_yaw(
+                origin,
+                side * geometry::ROW_OARLOCK[0],
+                geometry::ROW_OARLOCK[1],
+                geometry::ROW_OARLOCK[2],
+                -side * geometry::ROW_INBOARD_CONTACT,
+                -side * oar.roll,
+                requested,
+                side * oar.preferred_yaw,
+                true,
+            )
+        };
+
+        let mut arms = [RowerArmSide::default(); 2];
+        for (index, side) in SIDES {
+            let binding = bindings[index];
+            let arm_reach = self.arm_reach[index];
+            let shoulder = work.world_pos[binding.upper];
+            let first_offset = work.offset_world(binding.offset, binding.terminal);
+            let first_yaw = solve(
+                add(shoulder, first_offset),
+                side,
+                requested_rower_wrist_reach(arm_reach, oar.draw),
+            );
+            arms[index] = RowerArmSide {
+                shoulder,
+                first_offset,
+                first_yaw,
+                first_grip: rower_grip(side, first_yaw, oar.roll),
+                arm_reach,
+                ..RowerArmSide::default()
+            };
+        }
+
+        let first_frames = rower_frames(frames, [arms[0].first_yaw, arms[1].first_yaw], oar.roll);
+        for (index, side) in SIDES {
+            let binding = bindings[index];
+            let grip = arms[index].first_grip;
+            let shoulder = work.world_pos[binding.upper];
+            let elbow = work.world_pos[binding.lower];
+            let measured = (
+                length(sub(elbow, shoulder)),
+                length(sub(work.world_pos[binding.terminal], elbow)),
+            );
+            let residual = length(sub(work.point(binding.offset, binding.terminal), grip));
+            self.orient_hand(&mut work, sport, binding, side, &first_frames[index]);
+            if residual > CONTACT_DEADZONE {
+                for _ in 0..6 {
+                    work.solve_limb_measured(
+                        &binding,
+                        grip,
+                        binding.bend_hint,
+                        Some(measured),
+                        true,
+                    );
+                }
+            }
+        }
+
+        for (index, side) in SIDES {
+            let binding = bindings[index];
+            let arm = &mut arms[index];
+            arm.shoulder = work.world_pos[binding.upper];
+            arm.settled_offset = work.offset_world(binding.offset, binding.terminal);
+            let wrist = sub(arm.first_grip, arm.settled_offset);
+            arm.correction = (length(sub(wrist, arm.shoulder)) - (arm.arm_reach - 0.002)).max(0.0);
+            arm.requested = requested_rower_wrist_reach(arm.arm_reach, oar.draw) - arm.correction;
+            arm.yaw = solve(add(arm.shoulder, arm.settled_offset), side, arm.requested);
+        }
+        arms
+    }
+
     /// Orient one hand onto its grip frame with the sport's refinements,
     /// then hold the wrist inside its budgets (web `softOrientEffector` +
     /// `constrainWristFrame`). Returns the solve metrics.
@@ -1252,6 +1369,51 @@ impl PoseSolver {
             }
         }
     }
+}
+
+/// The web's requested shoulder→wrist reach for an arm of structural reach
+/// `arm_reach` (`requestedRowerWristReach`, `renderer3dRowAvatar.ts:675–685`):
+/// the reach splits into upper arm and forearm by the procedural avatar's
+/// `UPPER_ARM_SHARE` (:613–616), then the `armDraw` flexion schedule applies.
+fn requested_rower_wrist_reach(arm_reach: f64, draw: f64) -> f64 {
+    let upper = arm_reach * (UPPER_ARM_LENGTH / (UPPER_ARM_LENGTH + FOREARM_LENGTH));
+    rower_requested_wrist_reach(draw, upper, arm_reach - upper)
+}
+
+/// The inboard grip a rigid oar at `yaw` puts the hand on (web `placeArms`,
+/// `renderer3dRowAvatar.ts:770–772`): the circle `rower_targets` rides, at
+/// the solved sweep instead of the authored one, in the web's Euler-XYZ
+/// order (yaw ⊗ roll), whose yaw-independent roll lift `solve_rower_oar_yaw`
+/// assumes.
+fn rower_grip(side: f64, yaw: f64, roll: f64) -> [f64; 3] {
+    let orientation = quat_mul(
+        axis_angle([0.0, 1.0, 0.0], yaw),
+        axis_angle([0.0, 0.0, 1.0], -side * roll),
+    );
+    let local = [
+        -side * geometry::ROW_INBOARD_CONTACT,
+        geometry::ROW_GRIP_DROP,
+        0.0,
+    ];
+    let pivot = [
+        side * geometry::ROW_OARLOCK[0],
+        geometry::ROW_OARLOCK[1],
+        geometry::ROW_OARLOCK[2],
+    ];
+    add(pivot, rotate(orientation, local))
+}
+
+/// `frames` re-based on the oars at `yaws`: the grip channel follows the
+/// solved oar (web `placeArms` builds the hand frame from the oar it has
+/// just yawed, `renderer3dRowAvatar.ts:813–825`).
+fn rower_frames(frames: &[GripFrame; 2], yaws: [f64; 2], roll: f64) -> [GripFrame; 2] {
+    let rotations = crate::replay::equipment::oar_rotations_from_yaws(yaws, roll);
+    let mut rebased = *frames;
+    for (frame, rotation) in rebased.iter_mut().zip(rotations) {
+        frame.base = rotation;
+        frame.shaft_thumbward = rotate(rotation, [-1.0, 0.0, 0.0]);
+    }
+    rebased
 }
 
 /// Rower flat-wrist roll (web `placeArms`): an explicit extra rotation about
@@ -2423,6 +2585,138 @@ mod tests {
             orientation = quat_mul(orientation, local.rotation);
         }
         position
+    }
+
+    #[test]
+    #[ignore = "diagnostic"]
+    fn zz_diag_rower_arm_intermediates() {
+        use crate::replay::grip::{grip_frames, warped_cycle};
+        let fixture: serde_json::Value =
+            rowplay_fixtures::load_json("replay-athlete-oar-parity.json").unwrap();
+        let athlete = vendored();
+        let solver = PoseSolver::new(&athlete).unwrap();
+        let clip = athlete.clip_for("rower").unwrap();
+        let mut worst = std::collections::BTreeMap::<&str, (f64, String)>::new();
+        let mut note = |key: &'static str, value: f64, label: &str| {
+            let entry = worst.entry(key).or_insert((0.0, String::new()));
+            if value > entry.0 { *entry = (value, label.to_owned()); }
+        };
+        for web in fixture["samples"].as_array().unwrap() {
+            let pose = stroke_pose_from_echo(&web["pose"]);
+            let rig = solve_rig_pose(Sport::Rower, &pose, 0.0, false);
+            let targets = rig_targets(&rig);
+            let frames = grip_frames(Sport::Rower, &rig, None, warped_cycle(pose.warped_phase));
+            let time = clip_fraction(pose.cycle_frac, pose.phase, pose.drive_frac, clip.drive_end)
+                * f64::from(clip.duration);
+            let locals = athlete.sample(clip, time);
+            let work = Workspace::new(locals.clone(), &solver.parent, &solver.order);
+            let shift = sub(targets.contacts.pelvis, work.world_pos[solver.hips]);
+            let bindings = [
+                Binding { offset: effective_hand_offset(Sport::Rower, -1.0, solver.bindings[0].offset), ..solver.bindings[0] },
+                Binding { offset: effective_hand_offset(Sport::Rower, 1.0, solver.bindings[1].offset), ..solver.bindings[1] },
+                solver.bindings[2],
+                solver.bindings[3],
+            ];
+            let arms = solver.solve_rower_arms(Sport::Rower, locals, shift, &bindings, &frames, targets.oar.unwrap());
+            let seat = json_vec3(&web["seat"]);
+            if web["phaseIndex"] == 23 && web["sweep"] == "base" {
+                println!("effective offset L {:?} R {:?}", bindings[0].offset, bindings[1].offset);
+                println!("port first offset L {:?} |{}|", arms[0].first_offset, length(arms[0].first_offset));
+                println!("port settled offset L {:?}", arms[0].settled_offset);
+                println!("frames L base {:?} shaft {:?} window {}", frames[0].base, frames[0].shaft_thumbward, frames[0].flat_window);
+            }
+            for (index, side) in web["sides"].as_array().unwrap().iter().enumerate() {
+                let label = format!("{} {} side {}", web["sweep"], web["phaseIndex"], side["side"]);
+                let arm = arms[index];
+                let first = &side["firstSolve"];
+                let num = |v: &serde_json::Value| v.as_f64().unwrap();
+                let wrapped = |a: f64, b: f64| { let d = (a - b).rem_euclid(std::f64::consts::TAU); d.min(std::f64::consts::TAU - d) };
+                note("shoulder", length(sub(arm.shoulder, add(seat, json_vec3(&side["shoulder"])))), &label);
+                note("first offset", length(sub(arm.first_offset, json_vec3(&first["contactOffset"]))), &label);
+                note("first yaw", wrapped(arm.first_yaw, num(&first["yaw"])), &label);
+                note("first grip", length(sub(arm.first_grip, add(seat, json_vec3(&first["handTarget"])))), &label);
+                note("settled offset", length(sub(arm.settled_offset, json_vec3(&side["contactOffset"]))), &label);
+                note("arm reach", (arm.arm_reach - num(&side["armReach"])).abs(), &label);
+                note("correction", (arm.correction - num(&side["reachCorrection"])).abs(), &label);
+                note("requested", (arm.requested - num(&side["requestedReach"])).abs(), &label);
+                note("yaw", wrapped(arm.yaw, num(&side["renderedYaw"])), &label);
+                // The port's law fed the web's recorded offsets.
+                {
+                    let oar = targets.oar.unwrap();
+                    let sgn = num(&side["side"]);
+                    let solve = |origin: [f64;3], requested: f64| solve_rower_oar_yaw(origin, sgn*geometry::ROW_OARLOCK[0], geometry::ROW_OARLOCK[1], geometry::ROW_OARLOCK[2], -sgn*geometry::ROW_INBOARD_CONTACT, -sgn*oar.roll, requested, sgn*oar.preferred_yaw, true);
+                    let off1 = json_vec3(&first["contactOffset"]);
+                    let y1 = solve(add(arm.shoulder, off1), requested_rower_wrist_reach(arm.arm_reach, oar.draw));
+                    let g1 = rower_grip(sgn, y1, oar.roll);
+                    let off2 = json_vec3(&side["contactOffset"]);
+                    let corr = (length(sub(sub(g1, off2), arm.shoulder)) - (arm.arm_reach - 0.002)).max(0.0);
+                    let y2 = solve(add(arm.shoulder, off2), requested_rower_wrist_reach(arm.arm_reach, oar.draw) - corr);
+                    note("injected first yaw", wrapped(y1, num(&first["yaw"])), &label);
+                    note("injected first grip", length(sub(g1, add(seat, json_vec3(&first["handTarget"])))), &label);
+                    note("injected correction", (corr - num(&side["reachCorrection"])).abs(), &label);
+                    note("injected yaw", wrapped(y2, num(&side["renderedYaw"])), &label);
+                }
+                // Angles between the offsets (direction only).
+                let ang = |a: [f64;3], b: [f64;3]| (dot(a,b)/(length(a)*length(b))).clamp(-1.0,1.0).acos();
+                note("first offset angle", ang(arm.first_offset, json_vec3(&first["contactOffset"])), &label);
+                note("settled offset angle", ang(arm.settled_offset, json_vec3(&side["contactOffset"])), &label);
+            }
+        }
+        for (key, (value, label)) in &worst { println!("{key:>22}: {value:.3e} at {label}"); }
+    }
+
+    #[test]
+    #[ignore = "diagnostic"]
+    fn zz_diag_rower_settle_frame() {
+        use crate::replay::grip::{grip_frames, warped_cycle};
+        let fixture: serde_json::Value =
+            rowplay_fixtures::load_json("replay-athlete-oar-parity.json").unwrap();
+        let athlete = vendored();
+        let solver = PoseSolver::new(&athlete).unwrap();
+        let clip = athlete.clip_for("rower").unwrap();
+        let ang = |a: [f64;3], b: [f64;3]| (dot(a,b)/(length(a)*length(b))).clamp(-1.0,1.0).acos();
+        let mut worst = [0.0f64; 4];
+        for web in fixture["samples"].as_array().unwrap() {
+            let pose = stroke_pose_from_echo(&web["pose"]);
+            let rig = solve_rig_pose(Sport::Rower, &pose, 0.0, false);
+            let targets = rig_targets(&rig);
+            let frames = grip_frames(Sport::Rower, &rig, None, warped_cycle(pose.warped_phase));
+            let time = clip_fraction(pose.cycle_frac, pose.phase, pose.drive_frac, clip.drive_end)
+                * f64::from(clip.duration);
+            let oar = targets.oar.unwrap();
+            let sides = web["sides"].as_array().unwrap();
+            let yaw1 = [sides[0]["firstSolve"]["yaw"].as_f64().unwrap(), sides[1]["firstSolve"]["yaw"].as_f64().unwrap()];
+            let f1 = rower_frames(&frames, yaw1, oar.roll);
+            for (index, side) in [(0usize, -1.0f64), (1, 1.0)] {
+                let mut work = Workspace::new(athlete.sample(clip, time), &solver.parent, &solver.order);
+                let shift = sub(targets.contacts.pelvis, work.world_pos[solver.hips]);
+                work.locals[solver.hips].translation = add(work.locals[solver.hips].translation, shift);
+                work.recompute_subtree(solver.hips);
+                let binding = Binding { offset: effective_hand_offset(Sport::Rower, side, solver.bindings[index].offset), ..solver.bindings[index] };
+                let web_offset = json_vec3(&sides[index]["contactOffset"]);
+                let frame = f1[index];
+                let channel = orient_hand_to_grip_channel(frame.base, side, frame.radius, frame.shaft_thumbward, frame.roll_reference, None);
+                let forearm = { let f = sub(work.world_pos[binding.terminal], work.world_pos[binding.lower]); scale(f, 1.0/length(f)) };
+                let shaft = frame.shaft_thumbward;
+                let across = { let along = dot(forearm, shaft); length(sub(forearm, scale(shaft, along))) };
+                let weight = frame.flat_window * smoothstep(across, 0.12, 0.3);
+                let rolled = if weight > 1e-4 { flat_wrist_roll(channel, side, shaft, forearm, weight) } else { channel };
+                let tilted = refine_grip_tilt_for_wrist(rolled, side, forearm, ROWER_PALM_TILT_COMFORT, ROWER_PALM_TILT, weight);
+                solver.orient_hand(&mut work, Sport::Rower, binding, side, &frame);
+                let clamped = work.offset_world(binding.offset, binding.terminal);
+                let values = [
+                    ang(rotate(channel, binding.offset), web_offset),
+                    ang(rotate(rolled, binding.offset), web_offset),
+                    ang(rotate(tilted, binding.offset), web_offset),
+                    ang(clamped, web_offset),
+                ];
+                for (w, v) in worst.iter_mut().zip(values) { *w = w.max(v); }
+                if web["phaseIndex"] == 23 && web["sweep"] == "base" && index == 0 {
+                    println!("base 23 L: channel {:.4} rolled {:.4} tilted {:.4} clamped {:.4} (weight {weight:.3})", values[0], values[1], values[2], values[3]);
+                }
+            }
+        }
+        println!("worst offset angle vs web settled, web yaw1: channel {:.4} rolled {:.4} tilted {:.4} clamped {:.4}", worst[0], worst[1], worst[2], worst[3]);
     }
 
     /// Everything the RowErg oar solve reads that is not the arm law: the
