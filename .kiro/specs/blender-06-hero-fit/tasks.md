@@ -21,6 +21,19 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
 
 ## Numerical acceptance
 
+- [x] Before any oar, oarlock or stretcher fit, record what the web's
+  authored athlete renders for the RowErg oar solve (AGENTS.md: write the
+  web-derived fixture first). `tools/gen-athlete-oar-parity.mjs` →
+  `tests/fixtures/replay-athlete-oar-parity.json` (refs #163, 2026-12-02).
+- [x] Decide the RowErg arm law (2026-12-02). The port keeps its own: it
+  orients the hand from the rendered skeleton's forearm, and the web's law
+  (settled-offset origin, structural reach, corrected second pass) is built
+  on the web's procedural forearm. The yaw gap, up to 0.0525 rad, is an
+  intentional divergence (`docs/source-map.md`, divergence row "Rower oar
+  solve, authored athlete").
+  `the_posed_rower_oar_yaw_stays_within_its_measured_gap_of_the_web_athlete`
+  pins the port's yaw within that gap. The oar, oarlock and stretcher fit
+  may proceed against the port's yaw.
 - [ ] Measure shoulder/hip width versus cockpit opening; thigh/knee clearance;
   seat width; rail spacing; stretcher width; heel-cup placement; rigger span
   relative to torso and arms; gunwale height; cockpit beam; bow/stern
