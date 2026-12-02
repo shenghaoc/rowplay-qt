@@ -5049,6 +5049,12 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>返回</translation>
     </message>
+    <message id="replay.noStrokeDataHint">
+        <source></source>
+        <oldsource>Replay needs per-stroke data</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>回放需要逐桨数据</translation>
+    </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>

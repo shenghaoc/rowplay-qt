@@ -5055,6 +5055,12 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Zurück</translation>
     </message>
+    <message id="replay.noStrokeDataHint">
+        <source></source>
+        <oldsource>Replay needs per-stroke data</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Replay benötigt Schlagdaten</translation>
+    </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>
