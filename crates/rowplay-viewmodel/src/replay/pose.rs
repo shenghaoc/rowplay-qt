@@ -884,12 +884,13 @@ impl PoseSolver {
         side: f64,
         mut desired: [f64; 4],
         hand_frame: HandFrame,
-        shaft: [f64; 3],
+        frame: &GripFrame,
         forearm: [f64; 3],
         reach: [f64; 3],
     ) -> [f64; 4] {
+        let shaft = frame.shaft_thumbward;
         if self.modelled_hands {
-            return pole_grip(side, desired, hand_frame, shaft, forearm, reach);
+            return pole_grip(side, desired, hand_frame, frame, forearm, reach);
         }
         let along = dot(forearm, shaft);
         let across = length(sub(forearm, scale(shaft, along)));
@@ -957,14 +958,7 @@ impl PoseSolver {
         let maximum = first + second - LIMB_REACH_MARGIN;
         let minimum = (first - second).abs() + LIMB_REACH_MARGIN;
         for _ in 0..POLE_FOREARM_PASSES {
-            let hand = self.ski_refined(
-                side,
-                square,
-                self.hands[index],
-                frame.shaft_thumbward,
-                forearm,
-                reach,
-            );
+            let hand = self.ski_refined(side, square, self.hands[index], frame, forearm, reach);
             // The limb solve's own arithmetic (`solve_limb_measured`).
             let wrist = sub(target, rotate(hand, offset));
             let chord = sub(wrist, shoulder);
@@ -1037,7 +1031,7 @@ impl PoseSolver {
                 side,
                 self.channel_orientation(side, frame),
                 self.hands[index],
-                frame.shaft_thumbward,
+                frame,
                 forearm,
                 reach_direction(&trial, binding, frame, target, measured),
             );
@@ -1760,7 +1754,7 @@ impl PoseSolver {
                     side,
                     desired,
                     hand_frame,
-                    shaft,
+                    frame,
                     forearm,
                     reach.unwrap_or(forearm),
                 );
@@ -1866,7 +1860,11 @@ impl PoseSolver {
 ///    runs along the shaft and has no angle about it (the web's own weight
 ///    for that).
 /// 2. The pole pivots in the palm for the wrist deviation past the normal
-///    range.
+///    range, but only as far as the strap carries the pole
+///    ([`GripFrame::pole_carried`], from the web's own contact channel). Through the
+///    plant and the pull the hand is closed on the grip and the pole does
+///    not pivot: the wrist's deviation there is the motion's own, and it
+///    is left to show.
 /// 3. The hand turns further about the shaft for the flexion or extension
 ///    still past the normal range.
 ///
@@ -1876,11 +1874,11 @@ fn pole_grip(
     side: f64,
     desired: [f64; 4],
     hand_frame: HandFrame,
-    shaft: [f64; 3],
+    frame: &GripFrame,
     forearm: [f64; 3],
     reach: [f64; 3],
 ) -> [f64; 4] {
-    let shaft = normalised_or(shaft, [0.0, 1.0, 0.0]);
+    let shaft = normalised_or(frame.shaft_thumbward, [0.0, 1.0, 0.0]);
     let across = |direction: [f64; 3]| length(sub(direction, scale(shaft, dot(direction, shaft))));
     // Step 1: the turn to the arm's side, read on the hand's own side.
     let own_side = |angle: f64| {
@@ -1899,7 +1897,7 @@ fn pole_grip(
     // freedom that brings it inside the normal range.
     let own = grip_spin_angle(turned, hand_frame.long_axis, shaft, forearm)
         .map_or(0.0, |angle| -side * angle);
-    let freedom = pole_grip_freedom(own, dot(forearm, shaft));
+    let freedom = pole_grip_freedom(own, dot(forearm, shaft), frame.pole_carried);
     let spun = normalise(quat_mul(
         axis_angle(shaft, -side * (own - freedom.kept_spin)),
         turned,

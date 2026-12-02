@@ -642,11 +642,15 @@ mod reach {
     ///
     /// Measured 2026-12-02 with the pole grip's freedom
     /// (`pole_grip_freedom`): every phase closes to rounding, and the hinge
-    /// only extends the trunk, by at most 0.14 degrees in the pull and 1.11
-    /// degrees in the release. Before the hand could turn about the pole
-    /// the hinge reached -12.0 to +6.4 degrees and left up to 1.2 mm open:
-    /// a hand held the wrong way round on the pole cost the arm that much
-    /// reach.
+    /// only extends the trunk, by at most 2.90 degrees late in the pull and
+    /// 1.11 degrees in the release. In the pull the hand is closed on the
+    /// pole, which does not pivot, and the arm runs out of reach from step
+    /// 458: the trunk then takes over the hand's travel (0 to 2.7 degrees
+    /// in five steps). That is quick, and it is recorded
+    /// (`the_skierg_per_frame_against_the_rowerg`). Before the hand could
+    /// turn about the pole the hinge reached -12.0 to +6.4 degrees and left
+    /// up to 1.2 mm open: a hand held the wrong way round on the pole cost
+    /// the arm that much reach.
     ///
     /// The web's own motion holds the hip angle under the published minimum
     /// for part of the cycle (the reference rig: 58.6 to 101.3 degrees;
@@ -686,7 +690,7 @@ mod reach {
         // Each range is tight: a change either way fails here. Degrees.
         let expected = [
             (0.0, 0.0),
-            (-0.16, -0.11),
+            (-2.95, -2.85),
             (-1.2, -1.0),
             (0.0, 0.0),
             (0.0, 0.0),
@@ -828,47 +832,88 @@ mod reach {
         out
     }
 
-    /// The SkiErg's release, per rendered frame at 60 fps, against the
-    /// RowErg at every playback speed the app offers (measured 2026-12-02).
-    /// The rates are the demo library's medians: SkiErg 40 strokes a
-    /// minute, RowErg 28.
+    /// The SkiErg per rendered frame at 60 fps, against the RowErg at every
+    /// playback speed the app offers (measured 2026-12-02). The rates are
+    /// the demo library's medians: SkiErg 40 strokes a minute, RowErg 28.
     ///
-    /// The SkiErg changes less per frame than the RowErg at every speed, so
-    /// nothing is smoothed:
+    /// | speed | SkiErg hinge | hip angle | shoulder | change | RowErg hip angle | shoulder | change |
+    /// |---|---|---|---|---|---|---|---|
+    /// | 0.5 | 2.76 | 2.57 | 18.5 mm | 21.7 mm | 8.75 | 17.9 mm | 5.7 mm |
+    /// | 1 | 2.82 | 3.89 | 27.7 mm | 26.9 mm | 13.01 | 35.4 mm | 11.6 mm |
+    /// | 1.5 | 2.88 | 5.20 | 36.9 mm | 43.9 mm | 15.71 | 52.5 mm | 16.8 mm |
+    /// | 2 | 2.89 | 5.94 | 41.9 mm | 43.2 mm | 18.79 | 69.0 mm | 22.5 mm |
+    /// | 4 | 2.89 | 9.96 | 73.7 mm | 61.5 mm | 28.11 | 133.0 mm | 59.5 mm |
     ///
-    /// | speed | SkiErg hinge | hip angle | shoulder | RowErg hip angle | shoulder |
-    /// |---|---|---|---|---|---|
-    /// | 0.5 | 1.10 | 1.26 | 9.3 mm | 8.75 | 17.9 mm |
-    /// | 1 | 1.06 | 2.51 | 18.6 mm | 12.14 | 35.4 mm |
-    /// | 1.5 | 1.01 | 3.76 | 27.8 mm | 15.71 | 52.5 mm |
-    /// | 2 | 1.01 | 5.01 | 37.1 mm | 18.79 | 69.0 mm |
-    /// | 4 | 1.01 | 9.91 | 73.6 mm | 28.11 | 133.0 mm |
+    /// (angles in degrees; "change" is how much the shoulder's move differs
+    /// from one frame to the next).
     ///
-    /// (angles in degrees). The hinge is at most 1.10 degrees, and all of
-    /// it arrives inside one frame at every speed: it rises over 8 of the
-    /// 2000 steps at the release (656 to 663) and is gone by step 721.
-    ///
-    /// One figure is above the RowErg's and is recorded, not bounded: at
-    /// half speed the shoulder's move changes by 12.3 mm from one frame to
-    /// the next where the hinge arrives, against 5.7 mm for the RowErg and
-    /// 7.1 mm for the web reference rig's SkiErg. At full speed the
-    /// motion's own change is larger than the hinge's (13.9 mm; the
-    /// reference rig 14.8 mm).
+    /// The SkiErg's hip angle changes less per frame than the RowErg's at
+    /// every speed, and so does its shoulder except at half speed (18.5 mm
+    /// against 17.9 mm). Its frame-to-frame change is above the RowErg's at
+    /// every speed. The cause is the hinge late in the pull: the closed
+    /// hand's arm runs out of reach at step 458, and the trunk takes over
+    /// the hand's travel within one frame (2.7 degrees in five steps of
+    /// 2000). It is recorded here and open: nothing is smoothed, because a
+    /// smoothing in time needs state the solver does not have. With the
+    /// pole free to pivot in every phase the hinge was at most 1.10 degrees
+    /// and the change at half speed 12.3 mm (the web reference rig's
+    /// SkiErg: 7.1 mm).
     #[test]
-    fn the_skierg_changes_less_per_frame_than_the_rowerg() {
+    fn the_skierg_per_frame_against_the_rowerg() {
         let athlete = read_athlete(GLB, CONTRACT).unwrap();
         let solver = PoseSolver::new(&athlete).unwrap();
         for speed in [0.5, 1.0, 1.5, 2.0, 4.0] {
             let ski = per_frame(&athlete, &solver, Sport::Skierg, 40.0, speed, 4);
             let row = per_frame(&athlete, &solver, Sport::Rower, 28.0, speed, 4);
-            assert!(ski.0 < 1.11, "speed {speed}: hinge {}", ski.0);
+            assert!(ski.0 < 2.95, "speed {speed}: hinge {}", ski.0);
             assert!(ski.1 < row.1, "speed {speed}: hip {} {}", ski.1, row.1);
-            assert!(ski.2 < row.2, "speed {speed}: shoulder {} {}", ski.2, row.2);
+            if speed > 0.5 {
+                assert!(ski.2 < row.2, "speed {speed}: shoulder {} {}", ski.2, row.2);
+            }
         }
         let ski = per_frame(&athlete, &solver, Sport::Skierg, 40.0, 0.5, 8);
         let row = per_frame(&athlete, &solver, Sport::Rower, 28.0, 0.5, 8);
-        assert!((0.0120..0.0126).contains(&ski.3), "ski change {}", ski.3);
+        assert!((0.0180..0.0190).contains(&ski.2), "ski shoulder {}", ski.2);
+        assert!((0.0175..0.0183).contains(&row.2), "row shoulder {}", row.2);
+        assert!((0.0212..0.0222).contains(&ski.3), "ski change {}", ski.3);
         assert!((0.0054..0.0060).contains(&row.3), "row change {}", row.3);
+    }
+
+    /// Prints the SkiErg wrist at every step of the dense sweep as CSV: the
+    /// source of `docs/evidence/blender054-macos/ski-wrist-per-step.csv`.
+    /// Run with `-- --ignored --nocapture` and keep the `CSV,` lines.
+    #[test]
+    #[ignore = "evidence generator, not a check"]
+    fn print_the_skierg_wrist_per_step() {
+        let athlete = read_athlete(GLB, CONTRACT).unwrap();
+        let solver = PoseSolver::new(&athlete).unwrap();
+        println!(
+            "CSV,step,phase,side,flexion_deg,radial_deg,past_norm_deg,pole_pivot_deg,hip_hinge_deg"
+        );
+        for step in 0..=2000u32 {
+            let f = frame_at(&athlete, &solver, Sport::Skierg, f64::from(step));
+            let phase = SKI_PHASES
+                .iter()
+                .find(|(_, steps)| steps.contains(&step))
+                .unwrap()
+                .0;
+            for (side, name) in ["left", "right"].into_iter().enumerate() {
+                let (flexion, radial) = f.wrist_angles[side];
+                let past = (flexion - WRIST_NORM_FLEXION)
+                    .max(-flexion - WRIST_NORM_EXTENSION)
+                    .max(radial - WRIST_NORM_RADIAL)
+                    .max(-radial - WRIST_NORM_ULNAR)
+                    .max(0.0);
+                println!(
+                    "CSV,{step},{phase},{name},{:.2},{:.2},{:.2},{:.2},{:.3}",
+                    flexion.to_degrees(),
+                    radial.to_degrees(),
+                    past.to_degrees(),
+                    f.pole_pivot[side].to_degrees(),
+                    f.posed.hip_hinge.unwrap_or(0.0).to_degrees(),
+                );
+            }
+        }
     }
 
     /// The largest one-step wrist move beyond its hand target's own move
@@ -920,9 +965,9 @@ mod reach {
     ///   one step near the finish. The reference rig: 31.3 mm, 4.5 mm
     ///   against its moved target, and 25.1 mm.
     /// - SkiErg: the hands close to rounding. The wrist moves at most
-    ///   12.2 mm in one step beyond its target, 23.1 mm with it (the target
+    ///   17.8 mm in one step beyond its target, 28.7 mm with it (the target
     ///   itself moves 20.4 mm in one step at the release), the shoulder
-    ///   2.1 mm and the hinge 0.31 degrees. The reference rig: 9.0 mm open,
+    ///   4.7 mm and the hinge 0.61 degrees. The reference rig: 9.0 mm open,
     ///   and 29.1 mm in one step.
     ///
     /// Each range is tight, so a change in either direction fails here and
@@ -952,25 +997,35 @@ mod reach {
         let ski = sweep(&athlete, &solver, Sport::Skierg);
         assert!(ski.foot.max(ski.pelvis) < 1e-6);
         assert!(ski.hand < 1e-9, "{}", ski.hand);
-        assert!((0.0117..0.0126).contains(&ski.snap), "{}", ski.snap);
+        assert!((0.0173..0.0182).contains(&ski.snap), "{}", ski.snap);
         assert!(
-            (0.0227..0.0236).contains(&ski.wrist_step),
+            (0.0282..0.0292).contains(&ski.wrist_step),
             "{}",
             ski.wrist_step
         );
         assert!(
-            (0.0018..0.0024).contains(&ski.shoulder_step),
+            (0.0044..0.0050).contains(&ski.shoulder_step),
             "{}",
             ski.shoulder_step
         );
         let hinge_step = ski.hinge_step.to_degrees();
-        assert!((0.28..0.34).contains(&hinge_step), "{hinge_step}");
+        assert!((0.58..0.64).contains(&hinge_step), "{hinge_step}");
     }
 
     /// Worst wrist angles over the dense sweep, degrees (flexion, extension,
     /// radial deviation, ulnar deviation), the number of steps with a wrist
     /// outside the normal range, and the largest pole pivot, degrees.
     fn wrist_range(athlete: &Athlete, solver: &PoseSolver, sport: Sport) -> ([f64; 4], usize, f64) {
+        wrist_range_over(athlete, solver, sport, 0..2001)
+    }
+
+    /// [`wrist_range`] over some steps of the 2000-step cycle.
+    fn wrist_range_over(
+        athlete: &Athlete,
+        solver: &PoseSolver,
+        sport: Sport,
+        steps: std::ops::Range<u32>,
+    ) -> ([f64; 4], usize, f64) {
         let norm = [
             WRIST_NORM_FLEXION,
             WRIST_NORM_EXTENSION,
@@ -980,7 +1035,7 @@ mod reach {
         let mut worst = [0.0f64; 4];
         let mut outside = 0;
         let mut pivot = 0.0f64;
-        for step in 0..=2000 {
+        for step in steps {
             let f = frame_at(athlete, solver, sport, f64::from(step));
             let mut out = false;
             for (side, (flexion, radial)) in f.wrist_angles.into_iter().enumerate() {
@@ -1003,11 +1058,27 @@ mod reach {
     /// the dense sweep. The angles are what a goniometer reads on the posed
     /// joints (`wrist_angles`), not the solver's own bookkeeping.
     ///
-    /// SkiErg: no step is outside. The hand turns about the pole's round
-    /// grip and the pole pivots in the palm on its strap
-    /// (`pole_grip_freedom`). Deviation stops at the norm itself (20 and 30
-    /// degrees) for most of the cycle, and the pole then crosses the palm
-    /// at up to 74.1 degrees from square. Before, the same sweep read
+    /// SkiErg (`pole_grip_freedom`): the hand turns about the pole's round
+    /// grip in every phase, and the pole pivots in the palm only as far as
+    /// its strap carries it, which is as far as its basket is off the
+    /// course. Worst over each phase:
+    ///
+    /// | Phase | Flexion | Extension | Radial | Ulnar | Steps outside | Pivot |
+    /// |---|---|---|---|---|---|---|
+    /// | Plant | 15.2 | 1.3 | 0 | 79.2 | 240 of 300 | 0 |
+    /// | Pull | 54.0 | 0 | 0 | 67.2 | 132 of 240 | 17.4 |
+    /// | Release | 19.6 | 4.4 | 20.0 | 4.0 | 0 of 560 | 70.9 |
+    /// | Recovery | 26.1 | 9.0 | 9.4 | 30.0 | 0 of 800 | 74.1 |
+    /// | Approach | 15.2 | 0 | 0 | 80.8 | 57 of 101 | 39.4 |
+    ///
+    /// The plant, the pull and the approach are outside the range in ulnar
+    /// deviation, by up to 50.8 degrees, on 429 steps of 2001. That is the
+    /// motion's own demand on a closed hand: the forearm runs nearly along
+    /// the pole there. It is recorded and left to show, not relieved: a
+    /// closed hand cannot let the pole pivot, and opening the hand needs a
+    /// per-frame finger channel (Layer C). With the pole free to pivot in
+    /// every phase no step was outside, and the pole crossed a closed hand
+    /// at up to 45 degrees in the plant. Before either, the sweep read
     /// extension 139.8, radial 82.3 and ulnar 76.5 degrees.
     ///
     /// RowErg and BikeErg hold a handle that cannot turn in the hand: an
@@ -1025,13 +1096,26 @@ mod reach {
         let solver = PoseSolver::new(&athlete).unwrap();
         let near = |value: f64, expected: f64| (value - expected).abs() < 0.3;
 
-        let (ski, outside, pivot) = wrist_range(&athlete, &solver, Sport::Skierg);
-        assert_eq!(outside, 0, "{ski:?}");
-        assert!(
-            near(ski[0], 33.1) && near(ski[1], 9.0) && near(ski[2], 20.0) && near(ski[3], 30.0),
-            "{ski:?}"
-        );
-        assert!(near(pivot, 74.1), "{pivot}");
+        // Flexion, extension, radial, ulnar, steps outside, pivot.
+        let expected = [
+            ([15.2, 1.3, 0.0, 79.2], 240, 0.0),
+            ([54.0, 0.0, 0.0, 67.2], 132, 17.4),
+            ([19.6, 4.4, 20.0, 4.0], 0, 70.9),
+            ([26.1, 9.0, 9.4, 30.0], 0, 74.1),
+            ([15.2, 0.0, 0.0, 80.8], 57, 39.4),
+        ];
+        let mut total = 0;
+        for ((name, steps), (angles, count, most)) in SKI_PHASES.into_iter().zip(expected) {
+            let (ski, outside, pivot) = wrist_range_over(&athlete, &solver, Sport::Skierg, steps);
+            assert!(
+                (0..4).all(|index| near(ski[index], angles[index])),
+                "{name}: {ski:?}"
+            );
+            assert!(outside.abs_diff(count) <= 2, "{name}: {outside}");
+            assert!(near(pivot, most), "{name}: {pivot}");
+            total += outside;
+        }
+        assert!(total.abs_diff(429) <= 4, "{total}");
 
         let (row, outside, _) = wrist_range(&athlete, &solver, Sport::Rower);
         assert!((170..190).contains(&outside), "{outside}");
