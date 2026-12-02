@@ -8,7 +8,8 @@
 # environment on both paths. The variables are the ones the action sets on a
 # miss: PATH gains bin/, LD_LIBRARY_PATH and PKG_CONFIG_PATH gain lib/ and
 # lib/pkgconfig/, and QT_ROOT_DIR, QT_PLUGIN_PATH and QML2_IMPORT_PATH are
-# set. The apt list is ours: of the action's own list the build needs only
+# set. The apt list is ours, and its downloaded archives are cached: of the
+# action's own list the build needs only
 # libgl1-mesa-dev (the link wants libGL.so), found by building without it.
 name: Qt 6.11 for Linux
 description: Restore or install Qt 6.11.2 and the apt packages the app build and the gate walk need.
@@ -59,20 +60,75 @@ runs:
           echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$qt/lib"
           echo "PKG_CONFIG_PATH=${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$qt/lib/pkgconfig"
         } >> "$GITHUB_ENV"
-    - name: Linux build, GL and X11 runtime
+    # The packages the build and the walk need. The six-locale HUD gate must
+    # measure real CJK glyphs, not missing-glyph boxes (fonts-noto-cjk, most
+    # of the 63.5 MB download).
+    - id: apt-list
+      name: apt package list
       shell: bash
       run: |
-        # A slow mirror once held this step for 19 minutes at 56 kB/s
-        # (2026-12-02): retry and time out rather than wait on it.
-        apt_opts=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30)
+        packages="xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4
+          libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0
+          libxcb-xinerama0 libxcb-xfixes0 libxcb-xkb1 libfontconfig1
+          libdbus-1-dev pkg-config fonts-noto-cjk libgl1-mesa-dev"
+        packages="$(echo $packages)"
+        echo "packages=$packages" >> "$GITHUB_OUTPUT"
+        # The runner image and the list name the cache; the archives in it
+        # (their file names carry the versions) complete the key at save time.
+        list_hash="$(echo "$packages" | sha256sum | cut -c1-16)"
+        echo "prefix=apt-debs-${ImageOS}-${ImageVersion}-${list_hash}-" >> "$GITHUB_OUTPUT"
+        echo "dir=$RUNNER_TEMP/apt-debs" >> "$GITHUB_OUTPUT"
+    # A slow mirror held the walk job's apt step for 16-19 minutes at about
+    # 60 kB/s in three of four runs (2026-12-02). The downloaded archives are
+    # cached; apt still resolves every package against a fresh index, and
+    # uses a cached archive only when it is the version the index names.
+    - id: apt-restore
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ steps.apt-list.outputs.dir }}
+        key: ${{ steps.apt-list.outputs.prefix }}
+        restore-keys: ${{ steps.apt-list.outputs.prefix }}
+    - id: apt-install
+      name: Linux build, GL and X11 runtime
+      shell: bash
+      env:
+        PACKAGES: ${{ steps.apt-list.outputs.packages }}
+        DEBS: ${{ steps.apt-list.outputs.dir }}
+        PREFIX: ${{ steps.apt-list.outputs.prefix }}
+      run: |
+        # apt downloads into the cached directory itself: a clean-up hook on
+        # /var/cache/apt/archives (docker-clean) cannot empty it.
+        mkdir -p "$DEBS/partial"
+        apt_opts=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30
+                  -o "Dir::Cache::archives=$DEBS")
+        echo "restored $(find "$DEBS" -maxdepth 1 -name '*.deb' | wc -l) cached archives"
         sudo apt-get "${apt_opts[@]}" update
-        # The six-locale HUD gate must measure real CJK glyphs, not missing-glyph boxes.
-        sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends \
-          xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
-          libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
-          libxcb-xinerama0 libxcb-xfixes0 libxcb-xkb1 libfontconfig1 \
-          libdbus-1-dev pkg-config fonts-noto-cjk \
-          libgl1-mesa-dev
+        # A slow mirror on a miss fails fast: three minutes, then one retry.
+        # apt keeps what it fetched, so the retry resumes, not restarts.
+        install() {
+          sudo timeout 180 apt-get "${apt_opts[@]}" install -y --no-install-recommends $PACKAGES
+        }
+        if ! install; then
+          echo "::warning::apt-get install failed or ran over 3 minutes; retrying once"
+          # A timeout can stop dpkg mid-unpack; finish what it started.
+          sudo dpkg --configure -a || true
+          install
+        fi
+        # Drop archives the index no longer offers, so a stale one leaves the
+        # cache and the newer one apt just fetched is saved under a new key.
+        sudo apt-get "${apt_opts[@]}" autoclean
+        sudo chown -R "$(id -u):$(id -g)" "$DEBS"
+        echo "keeping $(find "$DEBS" -maxdepth 1 -name '*.deb' | wc -l) archives"
+        content="$(find "$DEBS" -maxdepth 1 -name '*.deb' -printf '%f\n' | sort | sha256sum | cut -c1-16)"
+        echo "key=${PREFIX}${content}" >> "$GITHUB_OUTPUT"
+    # Save only when the archives differ from what was restored: a miss, or
+    # an index that moved on (the stale cache heals itself here).
+    - name: Save the apt archives
+      if: steps.apt-restore.outputs.cache-matched-key != steps.apt-install.outputs.key
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ steps.apt-list.outputs.dir }}
+        key: ${{ steps.apt-install.outputs.key }}
     - name: Toolchain report
       shell: bash
       run: |
