@@ -162,4 +162,10 @@ the archive." The consequences for this decision's text:
   byte-identical before and after, and its JSON differs only by those
   names. `ASSET_PROVENANCE.md` ("Approved athlete source identity") holds
   the record.
+- On 2026-12-03 the owner had two SkiErg grip pose actions and four pole
+  reference empties added to the modelled source, for posing the grip by
+  hand. They add no mesh, no anatomy and no other source. The source's
+  SHA-256 went to
+  `6c762299d7ac394951e3bd1c707f803faec02aa051f60bfad840f11b0a4848e0`. The
+  exported GLB is byte-identical. The same record holds the details.
 - This update does not accept the athlete. Phase 5.4 is not complete.

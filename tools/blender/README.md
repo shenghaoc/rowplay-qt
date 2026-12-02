@@ -411,8 +411,13 @@ glTF `asset.generator` string and the contract's `blender` field and GLB
 hash differ. The repeat export below was byte-identical for both files.
 The other authored assets keep their 5.2.2 pins.
 
-The SHA below is that of the source with its unversioned names: the objects
-are `rowplayAthlete` and `rowplay-athlete-root`.
+The SHA below is that of the source with its unversioned names (the objects
+are `rowplayAthlete` and `rowplay-athlete-root`) and with the SkiErg grip
+poses of 2026-12-03 ("Posing the SkiErg grip" below). The exporter accepts
+exactly those two pose actions and four pole reference empties beside the
+athlete, exports none of them, and exports from the rest pose whatever pose
+the rig was left showing. With them the GLB is byte-identical to the one
+before, and the contract differs only by the source's SHA-256.
 
 Pass the source SHA
 explicitly, rather than hashing arbitrary newly edited bytes to bless them:
@@ -420,11 +425,11 @@ explicitly, rather than hashing arbitrary newly edited bytes to bless them:
 ```sh
 blender --background -noaudio --python-exit-code 1 \
   --python tools/blender/export_athlete.py -- \
-  --source-sha256 909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab
+  --source-sha256 6c762299d7ac394951e3bd1c707f803faec02aa051f60bfad840f11b0a4848e0
 # For a repeat, use a new directory, retaining the basename:
 blender --background -noaudio --python-exit-code 1 \
   --python tools/blender/export_athlete.py -- \
-  --source-sha256 909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab \
+  --source-sha256 6c762299d7ac394951e3bd1c707f803faec02aa051f60bfad840f11b0a4848e0 \
   --output build/athlete-repeat/rowplay-athlete.glb
 cmp assets/replay/authored/rowplay-athlete.glb build/athlete-repeat/rowplay-athlete.glb
 cmp assets/replay/authored/rowplay-athlete.contract.json build/athlete-repeat/rowplay-athlete.contract.json
@@ -483,3 +488,82 @@ descendant joint allowed arbitrary rotations, not a new contact tolerance.
 
 The capture restores `Main.qml` and `ReplayScene.qml` in `finally`. The binary
 it built still embeds the instrumented QML, so rebuild the app afterwards.
+
+### Posing the SkiErg grip
+
+The owner poses the SkiErg grip by hand at two steps of the cycle: the
+plant (step 0) and the release (step 651). `rowplay-athlete.blend` holds
+what that needs. The solver does not read the result yet.
+
+| In the `.blend` | What it is |
+| --- | --- |
+| Action `rowplay-ski-grip-plant` | the solver's pose at step 0, one keyed pose at frame 1 |
+| Action `rowplay-ski-grip-release` | the solver's pose at step 651 |
+| Empties `rowplay-ski-pole-plant-left`, `-right` | each pole at step 0 |
+| Empties `rowplay-ski-pole-release-left`, `-right` | each pole at step 651 |
+
+A pole empty has its origin at the pole's grip point and its **+Y arrow up
+the shaft**, toward the top of the grip. The shaft runs down -Y, 1.37 m to
+the tip. The empties draw no shaft and no grip surface.
+
+To pose:
+
+1. Open the `.blend` in Blender 5.3.0. Select the armature
+   `rowplay-athlete-root` and enter Pose Mode.
+2. In the Dope Sheet's Action Editor, pick `rowplay-ski-grip-plant` (or
+   `-release`) for the armature. Stay on frame 1. Hide the other pose's
+   two empties.
+3. Move these bones, on either side or both: `v4LeftHand` / `v4RightHand`,
+   `v4LeftForearm` / `v4RightForearm`, `v4LeftUpperArm` /
+   `v4RightUpperArm` (rotation only), and the thumb, index, middle, ring
+   and little-finger bones under each hand.
+4. Keep fixed:
+   - the four pole empties (the poles are the web's);
+   - the shoulders: every bone above the upper arms, and the upper arms'
+     own positions. Rotate an upper arm; do not move it;
+   - the legs, the trunk and the head.
+   The export refuses a pose whose pole or shoulder is more than 1 mm from
+   the solver's (0.1° for a pole's direction).
+5. Key what you moved: select the bones, press `I` over the 3D viewport,
+   or turn on auto keying before you start. Keys go on frame 1 of the
+   action you picked.
+6. Save. You may leave either pose showing: the athlete's exporter exports
+   from the rest pose.
+
+Then export:
+
+```sh
+blender --background -noaudio --python-exit-code 1 \
+  --python tools/blender/ski_grip_pose.py -- export
+```
+
+It writes `assets/replay/authored/sources/rowplay-athlete-ski-grip.json`:
+for each pose and hand, the hand joint's rotation and the wrist's position
+in its pole's frame, and the rotation of every joint under the hand. The
+pole's frame is the empty's, with +X the athlete's +X made square to the
+shaft, in the athlete's root space (+Y up, facing +Z; quaternions x, y, z,
+w).
+
+A saved pose changes the `.blend`'s bytes. Before committing:
+
+- Record the new SHA-256 and size of the `.blend` and of the JSON in
+  `MANIFEST.json`, and the `.blend`'s in the source review record in
+  `ASSET_PROVENANCE.md`.
+- Export the athlete again with the new source SHA (above), so that the
+  contract carries it. The GLB must not change.
+- Run the tool's tests:
+
+  ```sh
+  blender --background -noaudio --python-exit-code 1 \
+    --python tools/blender/test_ski_grip_pose_blender.py
+  ```
+
+  They round-trip the solver's pose through a pose action and the export
+  (2e-5), and check that the committed JSON is what the `.blend` holds.
+
+`tools/blender/ski_grip_seed.json` is the solver's pose the actions started
+from. The athlete tests write and pin it
+(`the_ski_grip_seed_is_the_solvers_pose`). If the solver's SkiErg pose
+changes, that test fails; the tool's `seed` mode then writes the new pose
+into the `.blend`, **overwriting the poses made by hand**, so it needs the
+owner's word first.

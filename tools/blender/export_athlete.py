@@ -23,6 +23,9 @@ from pathlib import Path
 import struct
 import sys
 
+sys.path.insert(0, str(Path(__file__).parent))
+from ski_grip_pose import ACTIONS as GRIP_ACTIONS, EMPTIES as GRIP_EMPTIES
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'assets/replay/authored/rowplay-athlete.blend'
 BASE = ROOT / 'assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend'
@@ -228,21 +231,32 @@ def inspect_source(legacy):
     scene = bpy.context.scene
     require(scene.unit_settings.system == 'METRIC' and scene.unit_settings.scale_length == 1, 'source must use metres')
     require(scene.get('rowplaySourceSha256') == BASE_SHA, 'source snapshot identity differs')
-    objects = list(scene.objects)
-    require({o.name for o in objects} == {'rowplayAthlete', 'rowplay-athlete-root'}, 'unexpected source objects')
+    # Beside the athlete the source holds the owner's SkiErg grip poses
+    # (`ski_grip_pose.py`): two pose actions and a pole reference empty per
+    # hand and pose. None of them is exported.
+    require({o.name for o in scene.objects} == {'rowplayAthlete', 'rowplay-athlete-root', *GRIP_EMPTIES},
+            'unexpected source objects')
     body = bpy.data.objects['rowplayAthlete']
     rig = bpy.data.objects['rowplay-athlete-root']
+    objects = [body, rig]
     require(body.type == 'MESH' and rig.type == 'ARMATURE' and body.parent == rig, 'source object contract')
     for o in objects:
         require(all(abs(o.matrix_world[r][c]-(r == c)) < 1e-7 for r in range(4) for c in range(4)), 'source root transform')
-        require(o.animation_data is None, 'source may not carry competing animation')
+    require(body.animation_data is None, 'source may not carry competing animation')
+    # The rig may be left showing one of the two grip poses.
+    require(rig.animation_data is None or rig.animation_data.action is None
+            or rig.animation_data.action.name in GRIP_ACTIONS, 'source may not carry competing animation')
+    for name in GRIP_EMPTIES:
+        o = bpy.data.objects[name]
+        require(o.type == 'EMPTY' and o.parent is None and not o.children and o.animation_data is None,
+                'a pole reference must be a plain empty')
     require(len(body.modifiers) == 1 and body.modifiers[0].type == 'ARMATURE'
             and body.modifiers[0].object == rig and not body.modifiers[0].use_deform_preserve_volume,
             'only runtime-compatible linear skinning is allowed')
     # Blender's built-in Render Result is a transient VIEWER, not an image
     # dependency and never exported. File and generated images are forbidden.
     require(not body.data.shape_keys and not any(i.source != 'VIEWER' for i in bpy.data.images)
-            and not bpy.data.actions and not bpy.data.texts,
+            and {a.name for a in bpy.data.actions} == set(GRIP_ACTIONS) and not bpy.data.texts,
             'unapproved images, actions, corrective shapes or embedded scripts')
     expected = {b['name']: b['parent'] for b in legacy['bones']['hierarchy'] + legacy['bones']['helpers']}
     require({b.name: b.parent.name if b.parent else None for b in rig.data.bones} == expected,
@@ -381,7 +395,6 @@ def contract(doc, binary, legacy, body, rig, source_sha, stats):
 
 def main():
     import bpy
-    sys.path.insert(0, str(Path(__file__).parent))
     from canonical import canonicalize_pack, bound_attributes
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-sha256', required=True)
@@ -393,6 +406,11 @@ def main():
     legacy = json.loads(MOTION.read_text())
     bpy.ops.wm.open_mainfile(filepath=str(SOURCE))
     body, rig, stats = inspect_source(legacy)
+    # Export from the rest pose, whatever grip pose the rig was left showing.
+    rig.animation_data_clear()
+    for bone in rig.pose.bones:
+        bone.matrix_basis.identity()
+    bpy.context.view_layer.update()
     bpy.ops.object.select_all(action='DESELECT')
     body.select_set(True)
     rig.select_set(True)

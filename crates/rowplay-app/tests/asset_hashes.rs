@@ -420,6 +420,7 @@ const AUTHORED: &[&str] = &[
     "authored/rowing-environment.glb",
     "authored/rowing-shell.glb",
     "authored/sources/rowplay-athlete-motion.json",
+    "authored/sources/rowplay-athlete-ski-grip.json",
     "authored/sources/rowplay-human-base-male-v1.4.1.blend",
     "authored/vegetation.json",
     "authored/water-normal.png",

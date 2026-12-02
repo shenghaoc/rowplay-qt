@@ -830,4 +830,94 @@ mod reach {
             ski.hips
         );
     }
+
+    /// The steps the owner poses the SkiErg grip at: the plant and the
+    /// release. `tools/blender/ski_grip_pose.py` writes them into the
+    /// athlete's `.blend` as pose actions.
+    const SKI_GRIP_POSES: [(&str, u32); 2] = [("plant", 0), ("release", 651)];
+
+    /// The solver's pose at those steps, as the seed the pose actions start
+    /// from: every joint's local transform and each pole, in the athlete's
+    /// root space (metres, +Y up, facing +Z; quaternions `x, y, z, w`).
+    fn ski_grip_seed() -> serde_json::Value {
+        let athlete = read_athlete(GLB, CONTRACT).unwrap();
+        let solver = PoseSolver::new(&athlete).unwrap();
+        let transform = |t: [f64; 3], r: [f64; 4]| vec![t[0], t[1], t[2], r[0], r[1], r[2], r[3]];
+        let mut poses = serde_json::Map::new();
+        for (name, step) in SKI_GRIP_POSES {
+            let f = frame_at(&athlete, &solver, Sport::Skierg, f64::from(step));
+            let poles = f.targets.poles.unwrap();
+            let pole = |index: usize| {
+                let d = poles[index].direction;
+                serde_json::json!({
+                    "grip": poles[index].root,
+                    "up": [-d[0], -d[1], -d[2]],
+                })
+            };
+            let locals: Vec<Vec<f64>> = f
+                .posed
+                .locals
+                .iter()
+                .map(|local| transform(local.translation, local.rotation))
+                .collect();
+            poses.insert(
+                name.to_owned(),
+                serde_json::json!({
+                    "step": step,
+                    "locals": locals,
+                    "poles": { "left": pole(0), "right": pole(1) },
+                }),
+            );
+        }
+        serde_json::json!({
+            "about": "The solver's SkiErg pose at the steps the owner poses the grip at. \
+                      Written by the athlete tests; never edited by hand.",
+            "space": "athlete root: metres, +Y up, facing +Z; quaternions x, y, z, w; \
+                      a transform is tx, ty, tz, qx, qy, qz, qw, local to the parent joint; \
+                      a pole is its grip point and the unit direction up its shaft",
+            "joints": athlete.joints.iter().map(|j| j.name.clone()).collect::<Vec<_>>(),
+            "parents": athlete.joints.iter().map(|j| j.parent).collect::<Vec<_>>(),
+            "rest": athlete
+                .joints
+                .iter()
+                .map(|j| transform(j.translation, j.rotation))
+                .collect::<Vec<_>>(),
+            "poses": poses,
+        })
+    }
+
+    fn numbers(value: &serde_json::Value, out: &mut Vec<f64>) {
+        match value {
+            serde_json::Value::Number(n) => out.push(n.as_f64().unwrap()),
+            serde_json::Value::Array(items) => items.iter().for_each(|v| numbers(v, out)),
+            serde_json::Value::Object(map) => map.values().for_each(|v| numbers(v, out)),
+            _ => {}
+        }
+    }
+
+    /// The committed seed is the solver's pose now. If the solver's SkiErg
+    /// pose changes, this fails; write the seed again with
+    /// `ROWPLAY_WRITE_SKI_GRIP_SEED=1 cargo test -p rowplay-viewmodel --test athlete the_ski_grip_seed`
+    /// and pose the `.blend` again from it (`tools/blender/README.md`).
+    #[test]
+    fn the_ski_grip_seed_is_the_solvers_pose() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tools/blender/ski_grip_seed.json");
+        let seed = ski_grip_seed();
+        if std::env::var_os("ROWPLAY_WRITE_SKI_GRIP_SEED").is_some() {
+            let text = serde_json::to_string_pretty(&seed).unwrap() + "\n";
+            std::fs::write(&path, text).unwrap();
+        }
+        let committed: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(committed["joints"], seed["joints"]);
+        assert_eq!(committed["parents"], seed["parents"]);
+        let (mut have, mut want) = (Vec::new(), Vec::new());
+        numbers(&committed, &mut have);
+        numbers(&seed, &mut want);
+        assert_eq!(have.len(), want.len());
+        for (index, (a, b)) in have.iter().zip(&want).enumerate() {
+            assert!((a - b).abs() < 1e-9, "number {index}: {a} against {b}");
+        }
+    }
 }

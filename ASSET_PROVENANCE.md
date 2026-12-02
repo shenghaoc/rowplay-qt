@@ -70,6 +70,7 @@ licence, and it is not the reason the assets are MIT.
 | `assets/replay/authored/dressing.json` | MIT | placement data (derived) | exported from `rowing-dressing.blend`: the structures' classes, shadow roles and footprints, the variants' classes, and 24 furniture instances by tier | `export_dressing.py`, `build_all.py` |
 | `assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend` | CC0-1.0 | approved anatomical source snapshot | exact 2,246,454-byte male extraction from the pinned web reference; Dan Ulrich / Blender Studio, Human Base Meshes v1.4.1; hash and upstream below | none; immutable source copy |
 | `assets/replay/authored/sources/rowplay-athlete-motion.json` | MIT | the athlete's motion source | extracted from rowplay's hero athlete pack: the three cycle clips, the bone and helper hierarchy, the contract's animation block and the animated joints' bind rotations; no mesh, material or weight (inputs below) | `athlete_motion_source.py` |
+| `assets/replay/authored/sources/rowplay-athlete-ski-grip.json` | MIT | the SkiErg grip as posed by hand (derived) | exported from the two pose actions and the pole reference empties of `rowplay-athlete.blend`: each hand's rotation and wrist position in its pole's frame, and the hand joints' rotations, at the plant and the release. Not read by the solver | `ski_grip_pose.py` |
 | `assets/replay/authored/rowplay-athlete.blend` | MIT AND CC0-1.0 | authoritative modelled source (Blender Phase 5.4) | CC0 base above; MIT RowPlay uniform scale, topology edits, generic kit/hair/footwear, anatomical rig, helpers, weights, UV/material regions and original iris albedo | none; saved modelling source, no regeneration script |
 | `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend`; the MIT motion clips of the motion source converted to the new rest bases without changing timing; eight authored material primitives | `export_athlete.py`, `canonical.py` |
 | `assets/replay/authored/rowplay-athlete.contract.json` | MIT AND CC0-1.0 | measured rig/material/anatomy contract (derived) | the saved source and exported GLB; source-region hand masks independent of weights | `export_athlete.py` |
@@ -177,6 +178,7 @@ condition on that combination.
 | `rowplay-athlete.blend`, `rowplay-athlete.glb`, `rowplay-athlete.contract.json` | The anatomical base mesh: the male figure of Human Base Meshes v1.4.1 (Dan Ulrich / Blender Studio), scaled uniformly by 1.1064884850315604 and then modelled on | `authored/sources/rowplay-human-base-male-v1.4.1.blend`, SHA-256 `1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457`; the exact bytes of rowplay `static/replay-assets/source/rowplay-human-base-male-v1.4.1.blend` @ `173c6fa`; upstream bundle and licence check under "Approved athlete source identity" | CC0-1.0 (`LICENSES/CC0-1.0.txt`): no attribution required; the credit is kept for provenance |
 | `sources/rowplay-athlete-motion.json`, `rowplay-athlete.glb`, `rowplay-athlete.contract.json` | The three motion clips (key times, interpolation and rotations of the 19 semantic bones), which the exporter converts to the new rest bases | rowplay's hero athlete pack, `static/replay-assets/rowplay-athlete-v4.glb` @ `011e8303b66b`, SHA-256 `a564a4dbd4922e2ba76ef21a23f5bf0eb1b0180846548f9d7110e55ffd8f760e` | MIT (rowplay) |
 | `sources/rowplay-athlete-motion.json`, `rowplay-athlete.blend`, `rowplay-athlete.glb`, `rowplay-athlete.contract.json` | The names and parent hierarchy of the 19 semantic bones and 32 helpers, the contact roles, the animation block and the contract schema. No bone position, helper geometry, weight or mesh of the web's athlete is taken. | the same pack and its contract, `static/replay-assets/rowplay-athlete-v4.contract.json` @ `011e8303b66b`, SHA-256 `62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3` | MIT (rowplay) |
+| `sources/rowplay-athlete-ski-grip.json`, `rowplay-athlete.blend` (its two grip pose actions and four pole empties) | The pose the owner starts from: the SkiErg motion at steps 0 and 651 and the poles' positions there, as this repository's solver poses the athlete; the joint names | rowplay's SkiErg motion and pole placement as ported in `crates/rowplay-viewmodel/src/replay/pose.rs`, and the motion source above | MIT (rowplay) |
 | `rowplay-athlete.contract.json` | The eight material role names | rowplay's athlete role vocabulary, as ported in `crates/rowplay-viewmodel/src/replay/materials.rs` | MIT (rowplay) |
 | `course.json` | The lane radii the buoy rings sit just outside of: 30 m (live) and 26 m (comparison) | rowplay `src/lib/replay/renderer3d.ts` (`loopRadius`, `ghostRadius`) @ `173c6fa` | MIT (rowplay) |
 | `rowing-shell.glb` | Node names, material roles and composite rules; the 7.8 m length; where the grip sits on the oar | the vendored V3 rig pack `assets/replay/rowplay-rigs-v3.glb` (rowplay `static/replay-assets/rowplay-rigs-v3.glb`, see "Vendored assets") and its anchor table in rowplay `static/replay-assets/README.md` @ `173c6fa` | MIT (rowplay) |
@@ -418,3 +420,35 @@ modelled source and changed nothing else:
   `d9b0fe0a7f048b2bf3234a1d2e6c9760c963bf1a1ff33a8619a997325dede3c2`. The
   GLB's JSON differs only by those names. Checked again on 2026-12-02
   against the two exports in git history.
+
+Modelled source review record (2026-12-03). By owner decision the source
+gained what the owner needs to pose the SkiErg grip by hand. A script
+(`tools/blender/ski_grip_pose.py`, mode `seed`) added six datablocks and
+changed nothing else:
+
+| Datablock | Name | Content |
+| --- | --- | --- |
+| Action | `rowplay-ski-grip-plant` | one keyed pose of the 51 bones at frame 1: the solver's pose at SkiErg step 0. Fake user, not assigned to the rig |
+| Action | `rowplay-ski-grip-release` | the same for step 651 |
+| Object (empty) | `rowplay-ski-pole-plant-left`, `rowplay-ski-pole-plant-right` | each pole at step 0: origin at the grip point, +Y up the shaft |
+| Object (empty) | `rowplay-ski-pole-release-left`, `rowplay-ski-pole-release-right` | each pole at step 651 |
+
+- Before: 1,757,456 bytes, SHA-256
+  `909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab`.
+- After: 1,784,330 bytes, SHA-256
+  `6c762299d7ac394951e3bd1c707f803faec02aa051f60bfad840f11b0a4848e0`.
+  The script gave the same bytes on a second run.
+- The poses are the solver's output, written by the athlete tests to
+  `tools/blender/ski_grip_seed.json` and pinned there
+  (`the_ski_grip_seed_is_the_solvers_pose`). The pole positions and the
+  motion behind the poses are the web's (rowplay, MIT).
+- No mesh, material, bone, weight or anatomical source was added or
+  changed. `export_athlete.py` accepts exactly these six datablocks beside
+  the athlete and exports none of them. The exported GLB is byte-identical
+  before and after (SHA-256
+  `d64e735d5bb9b2c598392e60553a17c59f9606ed03eadce1ed1af60d739a4e98`), also
+  with the rig left showing a pose. The contract differs only by the
+  source's SHA-256.
+- When the owner poses the grip, the source's bytes change again. Record
+  the new SHA-256 here and in `MANIFEST.json`, and export the athlete
+  again so that the contract carries it.

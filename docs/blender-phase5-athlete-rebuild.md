@@ -84,7 +84,7 @@ rails, stretcher and all equipment remain fixed.
 ## Authoritative source
 
 `assets/replay/authored/rowplay-athlete.blend` is the modelled source
-(SHA-256 `909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab`).
+(SHA-256 `6c762299d7ac394951e3bd1c707f803faec02aa051f60bfad840f11b0a4848e0`; `909240c3…` until 2026-12-03, when the SkiErg grip poses were added to it).
 Until 2026-12-02 it was `rowplay-athlete-v5.blend` (SHA-256 `757365b6…`).
 The rename changed four datablock names by script (the armature data, the
 mesh data and the two objects), so the objects are now `rowplayAthlete` and
@@ -128,7 +128,7 @@ only the glTF generator string differed from the 5.2.2 export. The outputs
 are `rowplay-athlete.glb` (SHA-256
 `d64e735d5bb9b2c598392e60553a17c59f9606ed03eadce1ed1af60d739a4e98`) and
 `rowplay-athlete.contract.json` (SHA-256
-`249e27b5826f67c36b9cbd8e3172450bfb0d1e53fba07f7764eda8fe0dd7950b`), whose
+`2d915cdc5d50fbb3f364216b20d671d3575f186032a5f2c21827b8b765220a61`), whose
 `assetIdentity` is `rowplay-athlete`.
 The source SHA is required explicitly, and an incorrect SHA fails before
 the source is opened. Ordinary Cargo builds need only committed outputs.
@@ -1017,8 +1017,9 @@ back out of the SkiErg hand"), and the owner will pose the grip by hand
 | Forearm roll | outside on 611 steps (170 to 534, 1268 to 1513); it runs the whole turn | outside on 597 steps (163 to 525, 1308 to 1541); it runs the whole turn |
 
 The thumb's dip is left failing in the test. It is the same place in the
-cycle on both athletes (the start of the release), and the modelled thumb
-sits about 8° lower against the pole there. The forearm roll is the web's
+cycle on both athletes (the start of the release). At each athlete's own
+worst step the modelled thumb is about 2° below level and the vendored
+one about 6° above it; the two worst steps differ (616 and 586). The forearm roll is the web's
 motion on both: the bend hint lifts the elbow level with the hand through
 the pull while the hand keeps its thumb up the pole.
 
