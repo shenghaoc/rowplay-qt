@@ -709,6 +709,33 @@ bound. Rendered-skin contact, for the worse hand:
 - Deformation is unchanged and still needs refinement (torso, upper arms,
   digits, palms).
 
+### SkiErg rerun on macOS (2026-12-02, after the SkiErg corrections)
+
+The five SkiErg phases were captured again, light Medium and dark High
+([evidence](evidence/blender054-macos/README.md), `ski-rerun/`). The
+SkiErg rows of the table above are superseded by these; the RowErg and
+BikeErg rows stand.
+
+| Phase | Helpers | Palm gap | Finger gap | Fingers inside the grip |
+| --- | --- | ---: | ---: | --- |
+| SkiErg approach | 10/10 | 5.3 mm | 0 | 19–24 %, to 14.9 mm |
+| SkiErg plant | 10/10 | 3.3 mm | 0 | 18–24 %, to 15.1 mm |
+| SkiErg pull | 10/10 | 5.2 mm | 0 | 19–25 %, to 14.6 mm |
+| SkiErg release | 10/10 | 0.1 mm | **0** (was 9.2–24.6 mm) | 7–23 %, to 14.0 mm |
+| SkiErg recovery | 10/10 | 5.4 mm | 0 | 19–24 %, to 14.6 mm |
+
+- The release gap is gone: every finger touches the grip.
+- The helpers read 10/10 with the skin off the grip because the count
+  comes from the digit closure, solved in the hand's own frame around the
+  grip the hand aims at. The finger rotations are bit-identical in the
+  capture with the gap and the one without. With the hand short of the
+  pole the closure still closed.
+- At the release the wrist is bent past what a wrist does: flexion reaches
+  131° and deviation 112°, over 100° for 68 of 2000 steps (the web
+  reference rig: 109°, 8 steps). The contract's grip frame sits opposite
+  the forearm there. It is recorded as open with deformation.
+- Finger penetration is unchanged, and Layer C's.
+
 ## Candidate findings and remaining work
 
 The [bounded native evidence](evidence/blender054/README.md) retains the

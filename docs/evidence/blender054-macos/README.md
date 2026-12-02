@@ -26,6 +26,58 @@ contact tolerance or an acceptance claim.
 - In these copies the home directory in absolute paths is written `~`.
   Nothing else differs from the tool's output.
 
+## SkiErg rerun (2026-12-02, later the same day)
+
+The SkiErg blocked Layer B, so its five phases were captured again after
+the solver corrections of the commit "fix: close the SkiErg hands with a
+derived hip hinge and remove the wrist jump" (the SHA of the captured tree
+is in each `ski-rerun/*/manifest.json`). `light/` and `dark/` are kept as
+captured before those corrections: their RowErg and BikeErg rows still
+stand, and their SkiErg rows are superseded by this section.
+
+- `ski-rerun/light/`: light scheme, Medium tier, the five SkiErg phases.
+  40 captures, ten hand masks.
+- `ski-rerun/dark/`: dark scheme, High tier, the same five phases. 40
+  captures, ten hand masks.
+- No hold ran out its bound in either walk. Minimum mask IoU 0.9948
+  (light) and 0.9937 (dark); every mask has alpha 255.
+- Same files and the same `~` rule as above. `skin.json` is kept for both
+  schemes; they agree to the figures shown.
+
+| Phase | Helpers | Palm gap | Finger gap (index to pinky) | Thumb gap | Fingers inside the grip | Before the corrections: finger gap |
+| --- | --- | ---: | ---: | ---: | --- | ---: |
+| SkiErg approach | 10/10 | 5.3 mm | 0 | 0 | 19–24 %, to 14.9 mm | 0 |
+| SkiErg plant | 10/10 | 3.3 mm | 0 | 0 | 18–24 %, to 15.1 mm | 0 |
+| SkiErg pull | 10/10 | 5.2 mm | 0 | 0 | 19–25 %, to 14.6 mm | 0 |
+| SkiErg release | 10/10 | 0.1 mm | **0** | 0 | 7–23 %, to 14.0 mm | 9.2–24.6 mm |
+| SkiErg recovery | 10/10 | 5.4 mm | 0 | 0 | 19–24 %, to 14.6 mm | 0 |
+
+- **The release gap is gone.** The fingers were 9.2 to 24.6 mm off the
+  grip; every finger now touches it, in both hands and both schemes.
+- **Why the helpers read 10/10 while the skin was off the grip.** The
+  finger rotations in `frames.json.gz` (`grip`) are identical, bit for
+  bit, in the capture with the gap and the capture without it. The helper
+  count comes from the digit closure, which is solved in the hand's own
+  frame around the grip the hand aims at. It does not read where the
+  posed hand is. With the hand short of the pole, the closure still
+  closed, around a grip that was not there. The count is a statement
+  about the closure, not about contact.
+- The plant, pull and recovery rows are unchanged to 0.1 mm: no hinge acts
+  at those three samples. The approach row changed (palm 5.4 to 5.3 mm,
+  pinky share 34 % to 23 %): that sample is inside the flexion window.
+- **The wrist is bent past what a wrist does at the release.** In
+  `ski-rerun/light/ski-panel.jpg` the hand is folded back under the
+  forearm. The solver's own figures: wrist flexion reaches 131° and
+  deviation 112°, and one of them is over 100° for 68 of the 2000 steps
+  (524 to 595). The web reference rig reaches 109° and is over 100° for 8
+  steps. The grip frame the contract gives sits opposite the forearm
+  there, for the web's rig too. This is recorded as open with the
+  deformation findings. Nothing was fitted to hide it.
+- Fingers still pass into the grip in every phase. Layer C owns that.
+
+Reproduction: as below, with `--selection ski` on both capture commands
+and `--contacts` on both analyses.
+
 ## Instrument check
 
 `skin-validation.json`: the native hand mask against the CPU-skinned

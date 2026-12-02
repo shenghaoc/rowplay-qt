@@ -255,8 +255,10 @@ the fixed shoulder posture; the skin gap measured then was 83.2 mm. Native
 deformation also needs refinement. The Layer B rerun, with ADR 0020's reach
 adaptation, is done on macOS (2026-12-02,
 [evidence](../../../docs/evidence/blender054-macos/README.md)): the BikeErg
-skin reaches the hoods; the SkiErg release leaves the fingers 9.2 to
-24.6 mm off the grip; in every closed phase the fingers pass into the grip,
+skin reaches the hoods; the SkiErg release left the fingers 9.2 to
+24.6 mm off the grip, and after the SkiErg corrections and a SkiErg-only
+recapture every finger touches it, with the wrist bent up to 131° there
+(recorded as open); in every closed phase the fingers pass into the grip,
 which Layer C calibrates. It is a measurement, not acceptance, and it is
 not Linux evidence. The checklist remains open as a whole; Layer
 C/final calibration has not started. No tolerance or equipment is changed

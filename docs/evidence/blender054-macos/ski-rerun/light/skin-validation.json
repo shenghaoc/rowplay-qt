@@ -1,0 +1,132 @@
+[
+  {
+    "name": "ski-approach-left-mask",
+    "hand_roi": [
+      1057,
+      619,
+      1822,
+      1378
+    ],
+    "native_pixels": 495259,
+    "cpu_pixels": 496012,
+    "iou": 0.9984738333998637,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-approach-right-mask",
+    "hand_roi": [
+      580,
+      618,
+      1343,
+      1378
+    ],
+    "native_pixels": 494873,
+    "cpu_pixels": 495474,
+    "iou": 0.9987426460942309,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-plant-left-mask",
+    "hand_roi": [
+      1074,
+      611,
+      1909,
+      1341
+    ],
+    "native_pixels": 513819,
+    "cpu_pixels": 514708,
+    "iou": 0.9982611601461792,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-plant-right-mask",
+    "hand_roi": [
+      490,
+      610,
+      1328,
+      1340
+    ],
+    "native_pixels": 516181,
+    "cpu_pixels": 516679,
+    "iou": 0.9984095689003001,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-pull-left-mask",
+    "hand_roi": [
+      1113,
+      592,
+      1928,
+      1269
+    ],
+    "native_pixels": 450195,
+    "cpu_pixels": 451142,
+    "iou": 0.9978477415693976,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-pull-right-mask",
+    "hand_roi": [
+      471,
+      590,
+      1287,
+      1269
+    ],
+    "native_pixels": 455978,
+    "cpu_pixels": 456756,
+    "iou": 0.9982354357773059,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-release-left-mask",
+    "hand_roi": [
+      1108,
+      161,
+      1804,
+      807
+    ],
+    "native_pixels": 310283,
+    "cpu_pixels": 310973,
+    "iou": 0.997716917001894,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-release-right-mask",
+    "hand_roi": [
+      598,
+      158,
+      1290,
+      803
+    ],
+    "native_pixels": 307255,
+    "cpu_pixels": 307953,
+    "iou": 0.9976166587113722,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-recovery-left-mask",
+    "hand_roi": [
+      1009,
+      722,
+      1619,
+      1434
+    ],
+    "native_pixels": 319623,
+    "cpu_pixels": 321278,
+    "iou": 0.9948362798804781,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-recovery-right-mask",
+    "hand_roi": [
+      781,
+      722,
+      1393,
+      1434
+    ],
+    "native_pixels": 319706,
+    "cpu_pixels": 321244,
+    "iou": 0.9952061510684991,
+    "alpha_min": 255
+  }
+]
