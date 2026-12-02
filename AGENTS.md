@@ -72,6 +72,7 @@ ROWPLAY_GATE_PROFILE=quick QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl \
   ROWPLAY_SMOKE_SCREENSHOT_DIR=$PWD/artifacts \
   xvfb-run -a cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture
 git diff --check
+tools/replay-entry.py --help                  # replay press-to-first-frame per sport, cold/warm caches (#67)
 tools/kde/acceptance.py --help                # Fedora KDE Plasma native acceptance (ADR 0018; tools/kde/README.md)
 python3 -B -m unittest discover -s tools/kde/tests -t tools/kde   # that harness's tests (CI runs them too)
 tools/package/macos.sh                        # Phase 9: dist/rowplay-qt.app + .dmg (macOS)
@@ -167,10 +168,19 @@ manager (Xvfb), so the keyboard contract's "window not active" skip is accepted;
 that skip fails the test, on a real X11 desktop too (it is read by the test, not the app).
 An Xvfb display with a window manager (for example `openbox`) activates the window, so leave the
 variable unset there and the whole contract runs, ending with the Quit chord (24 checks, 2026-09-30).
-`ROWPLAY_EXIT_AFTER_FRAMES=N` is the one hook read in every build: the shell
-quits with status 0 after N rendered frames, which is how the packaged
+Two hooks are read in every build. `ROWPLAY_EXIT_AFTER_FRAMES=N` quits the
+shell with status 0 after N rendered frames, which is how the packaged
 release bundles are proven to start (`tools/package/launch-check.py`); it can
-only shorten a run.
+only shorten a run. `ROWPLAY_REPLAY_TRACE=1` adds the replay-entry trace
+(issue #67, `backend::trace`): `rowplay-trace <ms> <event> [key=value …]`
+lines on stderr from one monotonic clock, for the Replay press, the route
+switch, the load, the scene's setup, material validation, rule and venue
+walks, the sky rebuild, the first eight frames after the route opens (with
+the View3D's sync, prepare and render times and its shader-generation and
+pipeline-creation totals) and any window or scene-graph re-creation. It
+changes nothing but stderr and logs no user data, so a release build can be
+timed by hand; add `QSG_INFO=1 QSG_RENDER_TIMING=1` for Qt's own split of
+each frame (sync, render, swap).
 
 On Windows a build without debug assertions is a GUI-subsystem program
 (#83, `windows_subsystem` in `main.rs`, `not(debug_assertions)`), so started
@@ -213,6 +223,12 @@ hooks it is compiled out of release builds.
   equipment, grip and venue assertions: its venue must load before the
   first sport switch and match its tier inventory. The shadow check needs
   the tier cycle's High pair, so it runs in `full` only.
+- `entry` is the replay-entry measurement (issue #67), run by
+  `tools/replay-entry.py` and not by the gate test, which refuses it: it
+  asserts nothing. After start-up it selects a demo workout, presses
+  Replay, holds until eight frames have been presented and closes the
+  route, once per sport named in `ROWPLAY_GATE_ENTRY` (`row`, `ski`,
+  `bike`; default `row,ski,bike,row`), then quits.
 - `captures` runs only what the phase shots, their close-ups and the
   step-529 strip need: start-up (step 1), the workout the replay opens on
   (50), the route push (52), the rower (53), the tier the shots are taken

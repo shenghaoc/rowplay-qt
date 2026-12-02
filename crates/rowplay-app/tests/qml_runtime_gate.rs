@@ -129,6 +129,10 @@ fn gate_profile() -> Profile {
         Err(_) | Ok("full") => Profile::Full,
         Ok("quick") => Profile::Quick,
         Ok("captures") => Profile::Captures,
+        Ok("entry") => panic!(
+            "the entry profile is the replay-entry measurement (issue #67) and asserts \
+             nothing: run it with tools/replay-entry.py"
+        ),
         Ok(other) => panic!(
             "unknown ROWPLAY_GATE_PROFILE {other:?}: use \"full\", \"quick\" or \"captures\""
         ),

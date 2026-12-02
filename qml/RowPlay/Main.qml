@@ -720,14 +720,37 @@ ApplicationWindow {
         // Replay route: load the workout and switch the stack index.
         function onIsReplayPresentedChanged() {
             if (Library.isReplayPresented) {
+                root.trace("route.push")
                 sidebarDrawer.close()
                 root.screenIndex = 3
+                root.trace("route.shown")
                 Replay.loadWorkout(Library.selectedWorkoutId)
+                root.trace("route.loaded")
             } else if (root.screenIndex === 3) {
                 root.screenIndex = Library.selectedWorkoutId === -1 ? 0 : 1
+                root.trace("route.closed")
             }
         }
     }
+
+    // ---- Replay-entry trace (ROWPLAY_REPLAY_TRACE, issue #67) ----
+    // Log points only, on the trace's clock (backend::trace): the route
+    // switch above, and the window and scene-graph events that a re-created
+    // window shows (a hide and show, the scene graph invalidated and
+    // initialised again), which the review's AT-SPI drive suggested on the
+    // Replay press. The press and the load are traced in Rust, the scene's
+    // own steps and first frames in ReplayScene.qml. Signals the render
+    // thread emits reach these handlers queued, on the GUI thread.
+    function trace(event, detail) {
+        if (Settings.replayTrace)
+            Settings.trace(event, detail === undefined ? "" : detail)
+    }
+    onVisibleChanged: trace("window.visible", "value=" + visible)
+    onVisibilityChanged: (visibility) => trace("window.visibility", "value=" + visibility)
+    onScreenChanged: trace("window.screen")
+    onSceneGraphInitialized: trace("window.scenegraph-initialized")
+    onSceneGraphInvalidated: trace("window.scenegraph-invalidated")
+    onSceneGraphError: (error, message) => trace("window.scenegraph-error", "error=" + error)
     Connections {
         target: Settings
         function onSettingsChanged() {
@@ -1247,6 +1270,15 @@ ApplicationWindow {
     }
 
     property bool gateAwaitingSync: false
+    // The entry profile (ROWPLAY_GATE_PROFILE=entry, issue #67): after each
+    // Replay press the walk holds until eight frames have been presented
+    // since the press (the trace logs the first eight), bounded at 60 s so a
+    // software renderer's long first frame fits.
+    property bool gateAwaitingEntry: false
+    property int gateEntryFrom: 0
+    property int gateEntryWaits: 0
+    property int gateEntryCursor: 0
+    readonly property int gateEntryFrames: 8
     // Set while the replay scene applies its rules; the walk holds until the
     // scene reports ready (bounded, so a broken pack cannot hang the gate —
     // the error is logged and the pixel assertion fails instead).
@@ -1313,7 +1345,8 @@ ApplicationWindow {
     // settle ran out its tick bound. The gate timer kicks the first frame.
     FrameAnimation {
         running: root.gateMode
-                 && (root.gateAwaitingReplay || root.gateAwaitingScene)
+                 && (root.gateAwaitingReplay || root.gateAwaitingScene
+                     || root.gateAwaitingEntry)
         onTriggered: root.update()
     }
 
@@ -1464,6 +1497,18 @@ ApplicationWindow {
                     root.gateAwaitingBench = false
                 } else {
                     return  // still collecting
+                }
+            }
+            if (root.gateAwaitingEntry) {
+                if (root.gateRenderedFrames - root.gateEntryFrom >= root.gateEntryFrames) {
+                    root.gateAwaitingEntry = false
+                } else {
+                    root.gateEntryWaits += 1
+                    if (root.gateEntryWaits < 200) {
+                        return
+                    }
+                    console.log("gate entry: frames timed out, continuing")
+                    root.gateAwaitingEntry = false
                 }
             }
             if (root.gateAwaitingReplay) {
@@ -1809,6 +1854,32 @@ ApplicationWindow {
             case 99: Replay.seek(0); Replay.setQualityIndex(2); Replay.play(); root.benchRun("bike-high"); break
             case 100: Replay.seek(0); Replay.setQualityIndex(3); Replay.play(); root.benchRun("bike-ultra"); break
             case 101: Replay.setQualityIndex(1); Library.closeReplay(); Library.clearSelection(); break
+            // The entry profile (issue #67): select a workout, press Replay
+            // and hold for the route's first frames, close it; 302 goes back
+            // to 299 (then 300) while Settings.gateEntryWorkouts has more.
+            case 300:
+                // ROWPLAY_GATE_ENTRY naming no sport leaves nothing to open,
+                // and selecting `undefined` would time the wrong workout.
+                if (Settings.gateEntryWorkouts.length === 0) {
+                    console.log("gate entry: ROWPLAY_GATE_ENTRY names no workout (row, ski, bike)")
+                    gateTimer.running = false
+                    Qt.exit(1)
+                    break
+                }
+                Library.selectWorkout(Settings.gateEntryWorkouts[root.gateEntryCursor])
+                break
+            case 301:
+                root.gateEntryFrom = root.gateRenderedFrames
+                root.gateEntryWaits = 0
+                Library.requestReplay(false)
+                root.gateAwaitingEntry = true
+                break
+            case 302:
+                Library.closeReplay()
+                root.gateEntryCursor += 1
+                if (root.gateEntryCursor < Settings.gateEntryWorkouts.length)
+                    root.gateStep = 299
+                break
             // The shell's platform layer (ADR 0013), after the main walk:
             // the application menu, the sidebar toggle, the About dialog and
             // the sort menu are opened once each for the runtime-error scan.

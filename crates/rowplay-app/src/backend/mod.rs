@@ -18,6 +18,7 @@ pub mod live;
 pub mod replay;
 pub mod settings;
 pub mod sync;
+pub mod trace;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
