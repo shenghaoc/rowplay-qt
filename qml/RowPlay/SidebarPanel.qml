@@ -87,6 +87,23 @@ Pane {
         }
     }
 
+    /// Whether the sort menu is open, for the gate's access-key contract.
+    function sortMenuOpened() {
+        return sortMenu.opened
+    }
+
+    /// The sort menu's items in field order, for the gate's access-key contract.
+    function sortMenuItems() {
+        const items = []
+        for (let i = 0; i < sortMenu.count; ++i) {
+            const item = sortMenu.itemAt(i)
+            if (item && item.checkable) {
+                items.push(item)
+            }
+        }
+        return items
+    }
+
     // The search row sits in the same band as the content toolbar.
     topPadding: Math.round((Theme.toolbarHeight - Theme.controlHeight) / 2)
     leftPadding: Theme.spacingMedium + Theme.px(2)
@@ -152,12 +169,15 @@ Pane {
                             // the style's check, and the sort arrow after the
                             // label (as an item icon it pushed the label out
                             // of line with the others). The arrow is a symbol,
-                            // the same in every language.
-                            text: active ? Tr.t(modelData) + (Library.sortAscending ? " ↑" : " ↓")
-                                         : Tr.t(modelData)
+                            // the same in every language. Each field has an
+                            // access key (Tr.m, ADR 0019), which the open menu
+                            // takes as a bare letter.
+                            text: active ? Tr.m(modelData) + (Library.sortAscending ? " ↑" : " ↓")
+                                         : Tr.m(modelData)
                             checkable: true
                             checked: active
-                            Accessible.name: text
+                            Accessible.name: active ? Tr.t(modelData) + (Library.sortAscending ? " ↑" : " ↓")
+                                                    : Tr.t(modelData)
                             // A click re-sorts (and flips the direction of the
                             // active field); the checkmark follows the store.
                             onTriggered: {

@@ -608,6 +608,8 @@ Pane {
     // says so). Like that flow and Studio's Disconnect it asks first. The
     // dialog's standard buttons, in the platform's order, are named with web
     // strings: the app's catalogues never translated Qt's own OK / Cancel.
+    // On Windows and Linux they have access keys, underlined while Alt is
+    // held (ADR 0019).
     Dialog {
         id: disconnectDialog
         anchors.centerIn: parent
@@ -618,8 +620,13 @@ Pane {
         modal: true
         standardButtons: Dialog.Ok | Dialog.Cancel
         onAboutToShow: {
-            standardButton(Dialog.Ok).text = Tr.t("auth.logout")
-            standardButton(Dialog.Cancel).text = Tr.t("workoutList.compareCancel")
+            standardButton(Dialog.Ok).text = Tr.m("auth.logout")
+            standardButton(Dialog.Cancel).text = Tr.m("workoutList.compareCancel")
+        }
+
+        AccessKeyCues {
+            id: disconnectCues
+            dialog: disconnectDialog
         }
 
         // The text wraps inside a layout that spans the dialog: a bare
@@ -654,6 +661,10 @@ Pane {
         timezoneCombo.popup.open()
         return timezoneCombo.matches.length
     }
+
+    /// The logout dialog and its access-key cues, for the gate's contract.
+    property alias logoutDialog: disconnectDialog
+    property alias logoutCues: disconnectCues
 
     /// The runtime-error gate opens the logout dialog once (demo mode never
     /// shows the button that opens it).

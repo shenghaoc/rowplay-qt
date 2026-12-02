@@ -5115,5 +5115,83 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Der Schlüsselbund des Systems ist nicht verfügbar, daher kann das Token nicht gespeichert werden. Details stehen im Protokoll.</translation>
     </message>
+    <message id="desktop.mnemonic.nav.dashboard">
+        <source></source>
+        <oldsource>&amp;Dashboard</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>&amp;Dashboard</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.search">
+        <source></source>
+        <oldsource>&amp;Search</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>&amp;Suchen</translation>
+    </message>
+    <message id="desktop.mnemonic.pwa.reload">
+        <source></source>
+        <oldsource>&amp;Reload</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>&amp;Neu laden</translation>
+    </message>
+    <message id="desktop.mnemonic.settings.title">
+        <source></source>
+        <oldsource>&amp;Account &amp;&amp; data</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>&amp;Konto &amp;&amp; Daten</translation>
+    </message>
+    <message id="desktop.mnemonic.nav.about">
+        <source></source>
+        <oldsource>A&amp;bout {app}</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Ü&amp;ber {app}</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortDate">
+        <source></source>
+        <oldsource>&amp;Date</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>&amp;Datum</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortDistance">
+        <source></source>
+        <oldsource>Di&amp;stance</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Di&amp;stanz</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortTime">
+        <source></source>
+        <oldsource>&amp;Time</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>&amp;Zeit</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortPace">
+        <source></source>
+        <oldsource>&amp;Pace</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>&amp;Pace</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.sortPower">
+        <source></source>
+        <oldsource>Po&amp;wer</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Po&amp;wer</translation>
+    </message>
+    <message id="desktop.mnemonic.auth.logout">
+        <source></source>
+        <oldsource>&amp;Log out</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Ab&amp;melden</translation>
+    </message>
+    <message id="desktop.mnemonic.workoutList.compareCancel">
+        <source></source>
+        <oldsource>&amp;Cancel</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>&amp;Abbrechen</translation>
+    </message>
+    <message id="desktop.mnemonic.common.dismiss">
+        <source></source>
+        <oldsource>&amp;Dismiss</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>&amp;Ausblenden</translation>
+    </message>
 </context>
 </TS>

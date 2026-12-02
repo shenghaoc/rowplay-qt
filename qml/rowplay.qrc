@@ -29,6 +29,7 @@
         <file>RowPlay/ChartTheme.qml</file>
         <file>RowPlay/AppSlider.qml</file>
         <file>RowPlay/AppBusyIndicator.qml</file>
+        <file>RowPlay/AccessKeyCues.qml</file>
         <file>RowPlay/Replay/qmldir</file>
         <file>RowPlay/Replay/ReplayScene.qml</file>
         <file>RowPlay/Replay/RowingStyle.qml</file>

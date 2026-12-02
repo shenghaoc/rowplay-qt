@@ -21,3 +21,4 @@ FocusRing 1.0 FocusRing.qml
 ChartTheme 1.0 ChartTheme.qml
 AppSlider 1.0 AppSlider.qml
 AppBusyIndicator 1.0 AppBusyIndicator.qml
+AccessKeyCues 1.0 AccessKeyCues.qml
