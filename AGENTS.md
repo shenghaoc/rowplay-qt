@@ -170,6 +170,11 @@ manager (Xvfb), so the keyboard contract's "window not active" skip is accepted;
 that skip fails the test, on a real X11 desktop too (it is read by the test, not the app).
 An Xvfb display with a window manager (for example `openbox`) activates the window, so leave the
 variable unset there and the whole contract runs, ending with the Quit chord (24 checks, 2026-09-30).
+`ROWPLAY_GATE_GRAB=window` saves the shell through `QQuickWindow::grabWindow`
+instead of `grabToImage` (issue #102). It needs the gate's QtTest helper
+(`ROWPLAY_GATE_KEYS_QML`, which the gate test sets). `ROWPLAY_GATE_GRAB=swap` issues
+each grab from the next `frameSwapped` instead of the gate timer's tick, and
+`window,swap` does both. The walk logs which path and timing ran.
 `ROWPLAY_EXIT_AFTER_FRAMES=N` is the one hook read in every build: the shell
 quits with status 0 after N rendered frames, which is how the packaged
 release bundles are proven to start (`tools/package/launch-check.py`); it can
@@ -262,6 +267,27 @@ frame, budget 30 s under llvmpipe, warned about but never failed) and any
 step whose first frame took over a second. With `ROWPLAY_SMOKE_ARTIFACT_DIR`
 set, the whole timestamped app log is kept as `gate-log.txt`. Read those
 before guessing why a walk was slow.
+
+**Every replay grab is checked once it is saved** (issue #102,
+`backend/capture_check.rs`). The walk refuses a grab in four cases:
+- it is fully transparent;
+- one colour covers 60 % of the replay view;
+- under 20 % of the view's tiles changed since the last capture at another
+  sport;
+- the check cannot measure it (its PPM is missing or malformed, or the
+  replay view lies outside it).
+
+A refusal is logged as `gate capture REFUSED <name>: <cause>`. The walk
+still runs to its end, then exits with status 3, and the gate test fails
+with those lines. Every checked grab also logs the issue's statistics
+(`gate capture <name> ok: …`). Under llvmpipe correct captures stay far
+from the thresholds. Over the full walk with phase shots, the `captures`
+profile and the `grabWindow` path (2026-12-02), the top colour covered at
+most 33.9 %, and a sport switch changed 83.8–94.1 % of the tiles. On the
+offscreen platform the check is
+skipped and says so, since that platform draws no Quick 3D. Hardware GL
+captures on Intel iris (#102) are not trustworthy until that issue is
+understood. The recipes above set `LIBGL_ALWAYS_SOFTWARE=1`.
 
 **Natively on macOS, keep the gate's window visible.** Measured on an Apple
 M5 (Metal, 2026-09-24) with the full walk, phase shots and close-ups:

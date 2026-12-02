@@ -162,6 +162,16 @@ fn main() -> ExitCode {
         .load_qml_from_file(root)
         .run();
     logging::logger("app").info("rowplay-qt exited with status", &[&code]);
+    // Issue #102: a gate walk that refused a 3D capture ran to its end, but
+    // it fails; the walk's "gate capture REFUSED" lines say why.
+    let refused = backend::capture_check::refused_in_process();
+    if code == 0 && refused > 0 {
+        eprintln!(
+            "gate: {refused} 3D capture(s) refused (issue #102); the walk's log names each one \
+             and its likely cause"
+        );
+        return ExitCode::from(3);
+    }
     ExitCode::from(u8::try_from(code.clamp(0, 255)).unwrap_or(1))
 }
 

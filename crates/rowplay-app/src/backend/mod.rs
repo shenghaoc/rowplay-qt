@@ -19,6 +19,7 @@
 //! (wired in `Main.qml`): `Sync`, `Live`, `Replay` and `Library`, whose reload
 //! refreshes `Detail`.
 
+pub mod capture_check;
 pub mod detail;
 pub mod gate;
 pub mod library;

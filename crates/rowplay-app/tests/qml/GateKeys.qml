@@ -10,6 +10,10 @@
 // it by URL (ROWPLAY_GATE_KEYS_QML, set by tests/qml_runtime_gate.rs), so
 // `import QtTest` never reaches the app's own QML and the packaging tools
 // never deploy the test module.
+//
+// It also holds the gate's second grab path (ROWPLAY_GATE_GRAB=window,
+// issue #102): QtTest's grabImage is QQuickWindow::grabWindow, which no QML
+// type of the app's own modules exposes.
 
 import QtQuick
 import QtTest
@@ -17,6 +21,28 @@ import QtTest
 Item {
     TestEvent {
         id: events
+    }
+
+    TestResult {
+        id: results
+    }
+
+    /// Saves `item`'s part of the window as `<base>.png` and `<base>.ppm`
+    /// through QQuickWindow::grabWindow: a frame rendered into the window's
+    /// own buffer and read back, not grabToImage's offscreen pass. Returns
+    /// false when the window gave no image or a file could not be written.
+    function grabWindow(item, base) {
+        const image = results.grabImage(item)
+        if (!image)
+            return false
+        try {
+            image.save(base + ".png")
+            image.save(base + ".ppm")
+        } catch (error) {
+            console.log("gate grabWindow:", error)
+            return false
+        }
+        return true
     }
 
     /// Types `text` one character at a time into the focused item.
