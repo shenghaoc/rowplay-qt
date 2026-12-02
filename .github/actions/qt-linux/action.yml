@@ -8,8 +8,8 @@
 # environment on both paths. The variables are the ones the action sets on a
 # miss: PATH gains bin/, LD_LIBRARY_PATH and PKG_CONFIG_PATH gain lib/ and
 # lib/pkgconfig/, and QT_ROOT_DIR, QT_PLUGIN_PATH and QML2_IMPORT_PATH are
-# set. The apt list is ours: the action's own list was cut down to what the
-# build and the walk were found to need by building without it.
+# set. The apt list is ours: of the action's own list the build needs only
+# libgl1-mesa-dev (the link wants libGL.so), found by building without it.
 name: Qt 6.11 for Linux
 description: Restore or install Qt 6.11.2 and the apt packages the app build and the gate walk need.
 runs:
@@ -68,7 +68,8 @@ runs:
           xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
           libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
           libxcb-xinerama0 libxcb-xfixes0 libxcb-xkb1 libfontconfig1 \
-          libdbus-1-dev pkg-config fonts-noto-cjk
+          libdbus-1-dev pkg-config fonts-noto-cjk \
+          libgl1-mesa-dev
     - name: Toolchain report
       shell: bash
       run: |

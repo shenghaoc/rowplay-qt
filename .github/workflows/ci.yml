@@ -310,7 +310,6 @@ jobs:
           path: artifacts/gate-log.txt
           if-no-files-found: ignore
       - name: Upload shell and replay screenshots
-        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: screenshots
