@@ -35,6 +35,11 @@ Spec first, then one small commit per deliverable. Two stacked PRs: 4a on
       toggle, sync section (progress, cancel, last result).
 - [x] i18n: `tools/convert-locales.mjs` (six locales → ID-based `.ts`, English
       fill, `--check` mode); committed `i18n/rowplay_*.ts`.
+- [x] i18n (2026-12): the desktop supplement (`DESKTOP_SUPPLEMENT`) takes a
+      value per language with the English fallback, marks its messages with
+      an `<extracomment>`, and fails generation on a placeholder set that
+      differs between languages or an id the web has; `i18n_parity` accepts
+      the declared supplement ids and no other non-web id.
 - [x] i18n: `Tr.qml` (`t(id, vars)` = `qsTrId` + web-`interpolate` parity);
       every QML string in 4a through `Tr.t`.
 - [x] i18n: `build.rs` runs `lrelease` and bundles `qml_<lang>.qm` into the

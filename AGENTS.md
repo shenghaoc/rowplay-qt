@@ -737,23 +737,36 @@ Concept2 token. Cache failures never silently fall back to demo data.
 
 ## Internationalisation
 
-The six web locales are the only string source. `tools/convert-locales.mjs`
-(Node ≥ 23.6, no dependencies) regenerates the ID-based Qt catalogues in
-`i18n/` from `reference/rowplay/src/lib/locales/*.ts`; the committed `.ts`
-files are build inputs (`build.rs` runs `lrelease` and bundles
-`qml_<lang>.qm` into the rcc at `:/qt/qml/RowPlay/i18n/`). Rules:
+The six web locales are the string source, plus a small desktop
+supplement. `tools/convert-locales.mjs` (Node ≥ 23.6, no dependencies)
+regenerates the ID-based Qt catalogues in `i18n/` from
+`reference/rowplay/src/lib/locales/*.ts` and its own `DESKTOP_SUPPLEMENT`;
+the committed `.ts` files are build inputs (`build.rs` runs `lrelease` and
+bundles `qml_<lang>.qm` into the rcc at `:/qt/qml/RowPlay/i18n/`). Rules:
 
 - The message id is the web's dotted key; `<source>` must stay **empty** (a
   non-empty source silently breaks `qsTrId` lookup — qt-bridges-notes #12);
   the English text lives in `<oldsource>`.
 - Never hand-edit `i18n/*.ts`; re-run the generator and commit the result.
   `cargo test -p rowplay-viewmodel --test i18n_parity` fails on stale files
-  (when `reference/` exists), on key-set drift, on extra placeholders and on
-  any `Tr.t("…")` id in `qml/` that is not a web key.
+  (when `reference/` exists), on key-set drift, on extra placeholders, on a
+  supplement entry whose placeholder set differs between languages and on
+  any `Tr.t("…")` id in `qml/` that is neither a web key nor a supplement id.
+  Without `reference/` (CI) it checks the unmarked ids against the web key
+  set's pinned count and fingerprint (`WEB_KEYS`); a web pin bump that
+  changes the keys updates both, from the test's failure message.
 - The language preference drives `Qt.uiLanguage`; `QQmlApplicationEngine`
-  reloads the catalogues live. New UI strings need a web key first — if the
-  web has none, record the substitution in `docs/source-map.md` instead of
-  inventing an id.
+  reloads the catalogues live.
+- New UI strings use a web key first, wherever one fits; a wording
+  compromise is recorded as a divergence in `docs/source-map.md`. A string
+  the web should carry too belongs upstream in the web's locales.
+- The desktop supplement is only for desktop-only concepts the web has no
+  use for, and each entry is listed in `docs/source-map.md` ("Desktop
+  supplement"). An entry gives the English value and a value per language
+  where the translation is known, in the platform's usual UI wording; the
+  others fall back to English, like the web. All its values share one
+  placeholder set. A PR that adds or changes a translation lists it for a
+  native speaker to check. Never invent an id anywhere else.
 
 ## Review priorities
 

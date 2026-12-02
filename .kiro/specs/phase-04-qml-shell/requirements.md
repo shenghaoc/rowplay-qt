@@ -169,6 +169,10 @@ Architecture ground rules (from the phase brief):
   exists in that key set; (c) the committed `.ts` files match a fresh
   regeneration from the pinned reference checkout when it is present (skipped
   in CI, which has no `reference/`).
+  *(2026-12: (a) and (b) now admit the web keys plus the generator's
+  declared desktop supplement, whose messages carry an `<extracomment>`
+  mark; a supplement entry must keep one placeholder set across the six
+  languages. See `docs/source-map.md`, "Desktop supplement".)*
 
 ## R8: QML runtime-error gate
 

@@ -13,6 +13,11 @@
 // `qsTrId(id)` through the `Tr.t(id, vars)` helper (no numerus forms: the web
 // has no plural rules).
 //
+// The desktop supplement (DESKTOP_SUPPLEMENT below) adds the few ids the web
+// has no use for. Each carries SUPPLEMENT_NOTE as its <extracomment>, which
+// lrelease leaves out of the .qm and which the parity test reads to tell
+// supplement ids from web ids.
+//
 // Usage (Node >= 23.6, or >= 22.6 with --experimental-strip-types):
 //   node tools/convert-locales.mjs                 # regenerate i18n/rowplay_*.ts
 //   node tools/convert-locales.mjs --check         # fail unless committed files match
@@ -38,6 +43,111 @@ const REPO = resolve(HERE, "..");
 const PINNED_COMMIT = "173c6facbcedef419ad39168c5e3e642abb7e57e";
 
 const LANGUAGES = ["en", "zh", "de", "es", "fr", "ja"];
+
+// Desktop-only ids: concepts the desktop app has and the web has no use for,
+// so the web will never carry a key for them. Web keys come first (AGENTS.md,
+// "Internationalisation"): an entry is added here only when no web key fits,
+// and each one is listed in docs/source-map.md. `en` is required; a language
+// without its own value inherits the English one, the web's fallback rule.
+// Every value of an entry has the same `{name}` placeholders as `en`. If the
+// web grows one of these keys, generation fails until the entry comes out.
+//
+// The entry and its `{ … }` open on the same line, one entry per line or
+// block: crates/rowplay-viewmodel/tests/i18n_parity.rs reads the ids from
+// this block's text to check the catalogues against it without Node.
+const DESKTOP_SUPPLEMENT = new Map([
+  // Studio's explicit replay-motion toggle (the web follows the OS
+  // preference and has no toggle). Apple's wording for the OS setting.
+  ["settings.reduceMotion", {
+    en: "Reduce motion",
+    zh: "减弱动态效果",
+    de: "Bewegung reduzieren",
+    es: "Reducir movimiento",
+    fr: "Réduire les animations",
+    ja: "視差効果を減らす",
+  }],
+  // The in-app version line (the web shows no version).
+  ["settings.appVersion", {
+    en: "Version {version}",
+    zh: "版本 {version}",
+    de: "Version {version}",
+    es: "Versión {version}",
+    fr: "Version {version}",
+    ja: "バージョン {version}",
+  }],
+  // Phase 8 live-mode panel: a manual refresh, an empty last check, the demo
+  // stub and the Retry-After countdown; the web's live mode has none of them.
+  // The words follow the web's own liveMode strings in each language.
+  ["liveMode.refresh", {
+    en: "Check now",
+    zh: "立即检查",
+    de: "Jetzt prüfen",
+    es: "Comprobar ahora",
+    fr: "Vérifier maintenant",
+    ja: "今すぐ確認",
+  }],
+  // A dash, the same in every language.
+  ["liveMode.neverUpdated", { en: "—" }],
+  ["liveMode.notImplemented", {
+    en: "Demo live poll is not implemented yet",
+    zh: "演示模式的实时轮询尚未实现",
+    de: "Die Live-Abfrage im Demo-Modus ist noch nicht implementiert",
+    es: "La consulta en vivo del modo demo aún no está implementada",
+    fr: "L’interrogation en direct du mode démo n’est pas encore implémentée",
+    ja: "デモモードのライブ確認はまだ実装されていません",
+  }],
+  ["liveMode.rateLimitRetry", {
+    en: "Rate limit reached — retrying in {seconds}s",
+    zh: "已达到速率限制——{seconds} 秒后重试",
+    de: "Ratenlimit erreicht — neuer Versuch in {seconds} s",
+    es: "Límite de frecuencia alcanzado — nuevo intento en {seconds} s",
+    fr: "Limite de débit atteinte — nouvel essai dans {seconds} s",
+    ja: "レート制限に達しました — {seconds} 秒後に再試行します",
+  }],
+]);
+
+// The <extracomment> on every supplement message, in every catalogue. The
+// parity test matches it exactly.
+const SUPPLEMENT_NOTE =
+  "Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).";
+
+/** `{name}` placeholder tokens, the web `interpolate` syntax. */
+function placeholders(text) {
+  return [...text.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]).sort();
+}
+
+/**
+ * Checks DESKTOP_SUPPLEMENT against the web's English keys: known languages,
+ * an English value, no id the web already has, and one placeholder set per
+ * entry. Returns the problems found.
+ */
+function supplementProblems(english) {
+  const problems = [];
+  for (const [id, values] of DESKTOP_SUPPLEMENT) {
+    if (typeof values.en !== "string" || values.en.length === 0) {
+      problems.push(`${id}: no English value`);
+      continue;
+    }
+    if (english.has(id)) {
+      problems.push(
+        `${id}: the web has this key now; remove the supplement entry so the web's translations are used`,
+      );
+    }
+    const expected = placeholders(values.en).join(",");
+    for (const [language, value] of Object.entries(values)) {
+      if (!LANGUAGES.includes(language)) {
+        problems.push(`${id}: unknown language ${language}`);
+      } else if (typeof value !== "string" || value.length === 0) {
+        problems.push(`${id}: empty ${language} value`);
+      } else if (placeholders(value).join(",") !== expected) {
+        problems.push(
+          `${id}: ${language} placeholders {${placeholders(value).join("},{")}} differ from en {${placeholders(values.en).join("},{")}}`,
+        );
+      }
+    }
+  }
+  return problems;
+}
 
 function parseArgs(argv) {
   const args = { check: false, locales: null, out: join(REPO, "i18n") };
@@ -100,6 +210,9 @@ function buildTs(language, english, locale) {
     lines.push(`    <message id="${escapeXml(id)}">`);
     lines.push(`        <source></source>`);
     lines.push(`        <oldsource>${escapeXml(source)}</oldsource>`);
+    if (DESKTOP_SUPPLEMENT.has(id)) {
+      lines.push(`        <extracomment>${escapeXml(SUPPLEMENT_NOTE)}</extracomment>`);
+    }
     lines.push(`        <translation>${escapeXml(translation)}</translation>`);
     lines.push("    </message>");
   }
@@ -161,24 +274,15 @@ async function main() {
     dictionaries.set(language, flatten(dict));
   }
 
-  // Desktop-only keys: the web has no locale key for these, so the desktop
-  // port supplies the English value and every locale inherits it (the web's
-  // fallback rule). Kept as few as possible — only keys with no web
-  // equivalent that appear in committed QML.
-  const DESKTOP_SUPPLEMENT = new Map([
-    ["settings.reduceMotion", "Reduce motion"],
-    ["settings.appVersion", "Version {version}"],
-    // Phase 8 live-mode panel: no web keys yet. English fallback in all six
-    // locales (recorded in docs/source-map.md); when the web grows them,
-    // regeneration picks the web translations up and these entries come out.
-    ["liveMode.refresh", "Check now"],
-    ["liveMode.neverUpdated", "—"],
-    ["liveMode.notImplemented", "Demo live poll is not implemented yet"],
-    ["liveMode.rateLimitRetry", "Rate limit reached — retrying in {seconds}s"],
-  ]);
-  for (const [id, value] of DESKTOP_SUPPLEMENT) {
-    for (const [, dict] of dictionaries) {
-      dict.set(id, dict === dictionaries.get("en") ? value : value);
+  const problems = supplementProblems(dictionaries.get("en"));
+  if (problems.length > 0) {
+    for (const problem of problems) console.error(`DESKTOP_SUPPLEMENT ${problem}`);
+    process.exit(1);
+  }
+  // Each language takes its own value, or the English one (web fallback).
+  for (const [id, values] of DESKTOP_SUPPLEMENT) {
+    for (const [language, dict] of dictionaries) {
+      dict.set(id, values[language] ?? values.en);
     }
   }
 

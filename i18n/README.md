@@ -10,9 +10,13 @@ node tools/convert-locales.mjs           # write i18n/rowplay_<lang>.ts
 node tools/convert-locales.mjs --check   # CI-style freshness check
 ```
 
-Each message id is the web's dotted key (`dashboard.title`); the `<source>` is
-the English text and any key missing in a locale is filled with the English
-value, matching the web's per-key fallback. QML resolves ids through
+Each message id is the web's dotted key (`dashboard.title`); the `<source>`
+stays empty (id-based lookup needs it so), `<oldsource>` holds the English
+text and any key missing in a locale is filled with the English value,
+matching the web's per-key fallback. The generator's `DESKTOP_SUPPLEMENT` adds
+the few desktop-only ids the web has no use for, each with its own
+translations where known and an `<extracomment>` marking it (listed in
+`docs/source-map.md`, "Desktop supplement"). QML resolves ids through
 `Tr.t(id, vars)` (`qsTrId` + `{name}` interpolation, web `interpolate`
 parity); the web has no plural rules, so there are no numerus forms.
 
