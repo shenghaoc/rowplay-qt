@@ -129,9 +129,19 @@ follow-up PR, not a phase:
   two-sidedly for window 1 (the port may snap where the web snaps, and must
   not smooth a snap away) while pinning window 2's divergence as an absence
   (issue #43).
-- The coupling is **reduced ~11x, not eliminated** (issue #44): the port's
-  snap still reaches the elbow 2.1x further than the web's. Ranking 14
-  stays open (issue #43).
+- The coupling was **reduced ~11x, not eliminated** (issue #44): the
+  port's snap still reached the elbow 6.84x further than the web's at the
+  same step (first recorded as 2.1x against the web's sweep-worst step).
+- [x] Issue #44 (2026-12-02): the V4 hip bone aims at the rig's
+  `[0, pelvis_y, pelvis_z]`, and `PoseSolver::pose` closes each SkiErg arm
+  on its pole from the posed shoulder (`skierg_arm_closure` over
+  `rowplay_core::replay::ski_grip_reach`, the web's `placePoleArms` after
+  `refineV4Targets`). `replay-ski-arm-closure-parity.json`
+  (`tools/gen-ski-arm-closure-parity.mjs`) pins the closure in absolute
+  positions. The dense guard asserts same-step parity with the oracle
+  (1e-6 m, 1e-3 rad) and equal snap tables. Window 2's spin snap now
+  matches the web at step 1399, and the absence assert is gone (ranking
+  14, refs issue #43).
 
 T8's SkiErg captures were re-taken through the step walk
 (`Replay.setGuardCycleStep`, steps 520–540); on this macOS host the 3D

@@ -125,7 +125,7 @@ pub struct SkiErgRigPose {
     /// The carried pole's free-flight attitude, radians from horizontal
     /// (web `poleAngle = degToRad(80 − poleSweep·57)`): steep ~80° at the
     /// plant, ~23° at pole-off. Drives the free-tip vertical/horizontal
-    /// split in `pose::skierg_targets`, replacing the Studio
+    /// split in `pose::ski_pole_tip`, replacing the Studio
     /// `pole_rotation` approximation now that the fixture pins real pole
     /// tips.
     pub pole_attitude: f64,

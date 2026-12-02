@@ -868,12 +868,28 @@ Each rule exists because the failure happened.
   (the web's 0.0379) — close enough to read as "fixed". The oracle's own
   residual showed it was not: the web holds its contact point exact
   through its snaps (≤ 9.4e-7) while the port's snap still reached the
-  elbow 2.1x further than the web's (0.0411 vs 0.0193), and the surviving
-  9 mm grip residual was passing under a pre-existing 10 mm budget with
-  ~10 % margin. Both became issues (#44) rather than a claim of parity.
+  elbow 6.84x further than the web's at the same step (0.041073 vs
+  0.006004), and the surviving 9 mm grip residual was passing under a
+  pre-existing 10 mm budget with ~10 % margin. Both became issues (#44)
+  rather than a claim of parity. That ratio was first written as 2.1x,
+  against the web's *sweep-worst* elbow step (0.0193 at another step):
+  compare a step with the oracle's same step, never with its worst. The
+  residue turned out to be two more port defects (the pelvis target and
+  the shoulder the arms closed from); with both corrected the chain
+  matches the web step for step (2026-12-02).
   When a fix moves a number most of the way, compare the *structure* of
   the remaining error against the oracle's, and file it by name instead of
   letting a green assert imply the mechanism is gone.
+- **A per-step delta oracle cannot see a constant offset.** The V4 hand
+  oracle records how far each joint moves per step, so a skeleton riding
+  7.7 cm off the web's, by an amount that changed slowly with the phase,
+  passed it from its first run (issue #40) until issue #44 measured
+  positions. Record absolute positions as well
+  as deltas (`replay-ski-arm-closure-parity.json` is the pattern).
+- **A commit named in an issue or a status is a claim until `git cat-file
+  -e <sha>` finds it.** Issue #44's last status said the reorder plumbing
+  was committed in a named commit; no object and no remote branch held it,
+  and it was rebuilt from the web source (2026-12-02).
 - **A closing keyword is a scope wider than the sentence it sits in.**
   GitHub treats `close` / `fix` / `resolve` in **any tense**, followed by
   an issue reference, as closing that issue — in **commit bodies** and PR

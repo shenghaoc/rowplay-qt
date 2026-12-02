@@ -16,7 +16,7 @@ checked by `crates/rowplay-fixtures` tests.
 Redaction policy: see `Concept2/REDACTION.md` (copied from Studio). No fixture
 contains real athlete data, tokens, cookies, or hardware identifiers.
 
-Five fixtures are generated locally rather than vendored:
+Six fixtures are generated locally rather than vendored:
 
 - `replay-row-phase-parity.json` pins the web avatar's rower stroke-phase
   calibration (seat slide, oar sweep yaw, oar dip roll per cycle) directly
@@ -44,6 +44,22 @@ Five fixtures are generated locally rather than vendored:
   guard compares against instead of its former continuity budgets; the
   generator refuses to write unless the driven chain closes on its target
   (worst residual < 1e-6) and the avatar actually moved.
+- `replay-ski-arm-closure-parity.json` (issue #44) records the same sweep's
+  **absolute** SkiErg arm-closure positions at 280 steps (every eighth step,
+  plus every step around the two wrist-refinement snaps, 516–535 and
+  1393–1405), in the avatar group's frame: the pelvis the V4 `prepare`
+  lands, each shoulder and arm reach `refineV4Targets` samples, what
+  `placePoleArms` hands the V4 chain (hand target position and orientation,
+  elbow marker, pole tip) and what the chain renders (hand, its orientation,
+  elbow, grip-channel contact). Generated from rowplay commit `173c6fa` by
+  driving the real avatar and `ReplayV4MotionController` with the production
+  wiring, exactly as `replay-v4-hand-parity.json` is. Regenerate with
+  `node --experimental-transform-types tools/gen-ski-arm-closure-parity.mjs`.
+  The per-step deltas of the hand oracle cannot see a chain displaced by the
+  same amount on every step or drifting with the phase; this fixture can.
+  The generator refuses to write unless the chain closes on the target it
+  was handed (< 1e-6), the sampled shoulder is the posed upper arm (< 1e-9)
+  and the pole stays rigid (< 1e-9).
 - `replay-stroke-model-parity.json` (parity coverage audit ranking 5,
   `docs/parity-coverage.md`) pins the **production stroke-pose pipeline**:
   `buildStrokeTimeline`, `strokePoseAt` and `fallbackStrokePose` imported from

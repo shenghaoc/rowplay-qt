@@ -45,8 +45,8 @@ fn main() {
             let rig=solve_rig_pose(sport,&stroke,f64::from(step)*3.0,false);
             let targets=rig_targets(&rig);
             let fraction=clip_fraction(stroke.cycle_frac,stroke.phase,stroke.drive_frac,clip.drive_end);
-            let posed=solver.pose(&athlete,sport,clip,fraction*f64::from(clip.duration),&targets.contacts,
-                &grip_frames(sport,&rig,targets.poles,warped_cycle(stroke.warped_phase)),targets.oar);
+            let posed=solver.pose(&athlete,sport,clip,fraction*f64::from(clip.duration),&targets,
+                &grip_frames(sport,&rig,targets.poles,warped_cycle(stroke.warped_phase)));
             json!({"step":step,"cycle":stroke.cycle_frac,"drive_frac":stroke.drive_frac,
                 "pelvis":targets.contacts.pelvis,"hand_targets":[targets.contacts.left_hand,targets.contacts.right_hand],
                 "hand_residuals":[posed.residuals.left_hand,posed.residuals.right_hand],

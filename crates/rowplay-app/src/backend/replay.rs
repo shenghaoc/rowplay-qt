@@ -1182,6 +1182,10 @@ impl ReplayBackend {
         let rig = solve_rig_pose(sport, &stroke, distance, self.reduce_motion);
         let targets = rig_targets(&rig);
         let mut live_oar_yaw: Option<[f64; 2]> = None;
+        // SkiErg: the poles the arms closed on from the posed shoulders
+        // (`Posed::poles`); the pre-pose estimate only stands in when there
+        // is no athlete to pose.
+        let mut live_poles = targets.poles;
         if let (Some(solver), Some(clip)) = (&self.solver, self.athlete.clip_for(sport_name(sport)))
         {
             let fraction = clip_fraction(
@@ -1195,16 +1199,16 @@ impl ReplayBackend {
                 sport,
                 clip,
                 fraction * f64::from(clip.duration),
-                &targets.contacts,
+                &targets,
                 &grip_frames(
                     sport,
                     &rig,
                     targets.poles,
                     warped_cycle(stroke.warped_phase),
                 ),
-                targets.oar,
             );
             live_oar_yaw = posed.oar_yaw;
+            live_poles = posed.poles.or(live_poles);
             solver.pack(&posed, &mut self.frame);
         }
 
@@ -1373,7 +1377,7 @@ impl ReplayBackend {
                 write_quat(f, frame::EQ_BLADE_RIGHT + 3, right);
             }
             SportRigPose::SkiErg(ski) => {
-                if let Some([left, right]) = targets.poles {
+                if let Some([left, right]) = live_poles {
                     for (at, leaves_at, pole) in [
                         (frame::EQ_POLE_LEFT, frame::EQ_POLE_LEAVES_LEFT, left),
                         (frame::EQ_POLE_RIGHT, frame::EQ_POLE_LEAVES_RIGHT, right),
@@ -1431,6 +1435,7 @@ impl ReplayBackend {
             let g_rig = solve_rig_pose(g_sport, &g_stroke, g_distance, self.reduce_motion);
             let g_targets = rig_targets(&g_rig);
             let mut ghost_oar_yaw = None;
+            let mut ghost_poles = g_targets.poles;
             if let (Some(solver), Some(clip)) =
                 (&self.solver, self.athlete.clip_for(sport_name(g_sport)))
             {
@@ -1445,16 +1450,16 @@ impl ReplayBackend {
                     g_sport,
                     clip,
                     fraction * f64::from(clip.duration),
-                    &g_targets.contacts,
+                    &g_targets,
                     &grip_frames(
                         g_sport,
                         &g_rig,
                         g_targets.poles,
                         warped_cycle(g_stroke.warped_phase),
                     ),
-                    g_targets.oar,
                 );
                 ghost_oar_yaw = posed.oar_yaw;
+                ghost_poles = posed.poles.or(ghost_poles);
                 solver.pack(&posed, &mut self.ghost_frame);
             }
 
@@ -1531,7 +1536,7 @@ impl ReplayBackend {
                     }
                 }
                 SportRigPose::SkiErg(ski) => {
-                    if let Some([left_pole, right_pole]) = g_targets.poles {
+                    if let Some([left_pole, right_pole]) = ghost_poles {
                         for (pole_at, leaves_at, pole) in [
                             (frame::EQ_POLE_LEFT, frame::EQ_POLE_LEAVES_LEFT, left_pole),
                             (

@@ -196,7 +196,7 @@ All fixtures live in `tests/fixtures/`. Provenance splits in three:
 | **Chase camera** | `camera::{rig, chase}` | `renderer3d.ts` camera block | web | The repo's source quote-check (`constants_match_the_web_source_…`): 16 verbatim web lines — the original 11 (rig table, damping rates, snap thresholds, `aspect < 1.25`, `5.4 + ghostPullback`, FOV constants) plus the 5 ghost-framing lines (`GHOST_PULLBACK 1.05`, the with-ghost narrow-scale ternary `2.12`/`2.1`/`1.38`/`1.2`, `comparisonMargin` per sport, `Math.tan(horizontalHalfFov) * 0.9`, `Math.min(2.5, comparisonSpan * 0.16)`). Three behavioural tests pin the composition: `ghost_pullback_and_midpoint_focus_engage_when_ghost_is_placed` (BikeErg, midpoint focus + height addend + `GHOST_PULLBACK` on top of `rig.back`), `narrow_ghost_widens_the_pullback_scale_per_sport` (narrow rower `2.12` vs skierg `1.38`), `a_wide_pair_forces_comparison_pullback_from_the_horizontal_fov` (200 m pair forces back derived from horizontal half-tangent, height caps at `2.5`). | The quote-check still silently skips when `reference/` is absent (CI); the behavioural tests pin composition against Rust-side computed values rather than a web-sampled fixture. A full parity fixture sampling the web `render`'s camera output per (sport, aspect, focus, ghost placement, speed) state would upgrade this to `covered` and catch damping-rate drift — same pattern as the rig-phase fixture. |
 | **Course placement & loop radii** | `course::{place, accents, profile}` | `renderer3d.ts` `placeAvatar`/`SPORT_PROFILES`, `renderer3dAvatarKit.ts` `COURSE_LOOP_METERS` | web | Exact unit tests of the circle math and accents. **Verified against the web source at both audit passes** (`011e830` reference): `LIVE_LOOP_RADIUS 30` = web `loopRadius` (renderer3d.ts:825), `GHOST_LOOP_RADIUS 26` = web `ghostRadius` (:826), loop 1000 ✓, profiles (0.13/0.48, 0.08/1.45, 0.03/0) ✓, rower surge negation ✓, roll law ✓, `animPhase` rate ✓. The audit brief's suspicion ("set in 5b without a web check") is true of the process but the values agree. | No quote-check or fixture — the agreement is verified here, and a web change would not surface. `GHOST_LOOP_RADIUS` is not referenced by any test at all. Cheap to close: a `course` quote-check in the camera-test pattern plus one placement assertion. |
 | Athlete posing composition | `pose::{rig_targets, PoseSolver}`, `equipment::{oar_rotations, blade_roll_degrees, …}` | V4 clip mapping + `rowRig.ts`/`skiEquipment.ts`/`bikeRig.js` constants; avatar assembly conventions | web+Studio | `clip_fraction` pinned to the web mapping exactly; geometry constants cited and pinned (oarlock 0.88/0.51/0.28 ✓, pole 1.37 ✓, axle 0.335 ✓, blade offset 1.82/−0.06 ✓, head angle 73° ✓); quaternion assembly tests exact-analytic. **Phase 7 fixed the burial-roll keying** the stage-1 pass flagged: `solve_rower` now keys the dip on `blade_water`, not the feather channel. | The rower's remaining Studio leftovers (`handle_y`/`handle_z`/`torso_lean`, feather-keyed) are documented as unconsumed — the V4 clip plus contact targets pose the athlete — so their divergence from the web avatar (fixture: handle off by 0.18/0.79, torso −0.28 vs +0.56) is dead-surface debt, not a live defect. `equipment::blade_roll_degrees`' 90°→0° spoon square matches the web's squaring convention. No web-generated fixture for the composed posing layer beyond the rig-phase corpus. |
-| Runtime hand layer | `grip` (per-sport grip frames, `gripContractFor`, digit-chain collector, pose table), `PoseSolver` wrist orientation | `renderer3d{Row,Ski,Bike}Avatar.ts` grip frames + `handGrip.ts` runtime closure | web | Per-sport frames mirror the avatars (source-map Phase 7 row); unit tests + the gate's per-sport grip-contact assertions, whose counts come from the web's closure fixture (10/10 rower and bike, 8/10 SkiErg); wrist orientation consumes the covered `wrist` budgets. | Runtime composition (frames + closure + budgets per frame) has no web-generated fixture — the web's runtime is a renderer; the closest oracle is the phase-shot baseline (visual). Phase 7 slice 3. |
+| Runtime hand layer | `grip` (per-sport grip frames, `gripContractFor`, digit-chain collector, pose table), `PoseSolver` wrist orientation | `renderer3d{Row,Ski,Bike}Avatar.ts` grip frames + `handGrip.ts` runtime closure | web | Per-sport frames mirror the avatars (source-map Phase 7 row); unit tests + the gate's per-sport grip-contact assertions, whose counts come from the web's closure fixture (10/10 rower and bike, 8/10 SkiErg); wrist orientation consumes the covered `wrist` budgets. | SkiErg's runtime composition is fixture-backed since issue #44: `replay-ski-arm-closure-parity.json` pins the arm closure from the posed shoulders (hand target, its orientation, elbow marker, pole tip) and what the V4 chain renders, at 1e-6 m / 1e-6 rad (rendered orientation 1e-3 rad, after the wrist budgets), and `replay-v4-hand-parity.json` pins its per-step continuity, both recorded from the web's real avatar and V4 controller. RowErg and BikeErg runtime composition (frames + closure + budgets per frame) still has no web-generated fixture; the closest oracle there is the phase-shot baseline (visual). Phase 7 slice 3. |
 | V4 athlete reader & clip sampling | `athlete::*` | `rowplay-athlete-v4.glb` + contract (web asset) | web asset | Contract validation pins the vendored web asset exactly (51 joints, 3 clips, drive ends 0.38/0.34/0.5); slerp/spline maths unit-pinned analytically. | Sampling correctness is against the vendored binary, not web *outputs*; acceptable — the asset is the web's. Kept partial with reason. |
 | Material roles | `materials` | `renderer3dAssets.ts` roles + `renderer3dV4Assets.ts` surface roles | web | Role list pinned in V3 order; `validateMaterials` cross-checks QML against the Rust table; Theme-key scan. | The cross-check compares two transcriptions of the same table (self-referential); metalness/roughness values are Studio/web-mixed. Low risk — roles are enumerable strings. |
 | Venue palette / sky / sun | `palette` | `renderer3d.ts` `SUN_OFFSETS`, venue `themed()` pairs | web | Colours flow from `theme` (golden-covered); `SUN_OFFSETS` [−22,18,14]/[16,28,10]/[12,20,−10] verified verbatim in this audit; elevation/azimuth derivation unit-pinned and settled in 5b. | No fixture; drift-invisible but values verified. Low. |
@@ -502,11 +502,15 @@ audit's stage 3 fixed the bike (two constants, `rig_phase_parity_bike` green).
     unwrapping diverges from the web's rendered orientation at the wrap
     — it makes the port smoother than its oracle, a deliberate deviation
     to record in `docs/source-map.md`, not silent parity. **CLOSED
-    (2026-09-21; issue #40; residue tracked in issue #44):** the wraps are still there and still
-    faithful — the port renders one, 1.2993 rad at step 532 against the
-    web's 1.2953 at step 522 — but they no longer move the hand, because
+    (2026-09-21; issue #40; its residue was issue #44):** the wraps are still there and still
+    faithful, but they no longer move the hand, because
     the coupling this ranking measured was a port defect rather than the
     architecture it was read as. See "The coupling reduced ~11×" below.
+    Since issue #44 (2026-12-02) the port renders **both** of the web's
+    snaps on the web's own steps with the web's magnitudes — tilt 1.295254
+    rad at step 522, spin 1.675243 rad at step 1399 — where the #40 fix
+    left one, 1.2993 rad at step 532, and none in window 2. See "The
+    residue: the arms closed from the wrong shoulder" below.
     Step 529 IS this wrap class — see ranking 12, whose re-measurement
     (clamp-path probe, this PR) retires the earlier "IK branch flip"
     attribution.
@@ -802,9 +806,11 @@ read from a previous step's `kept_twist`.
 
 ### Spin-wrap carve-out: CLOSED — the position coupling reduced ~11× (issue #40; residue in #44)
 
-**Status: fixed 2026-09-21.** The whole section below is the pre-fix
+**Status: fixed 2026-09-21; the residue it left (issue #44) went with
+the posed-shoulder closure on 2026-12-02.** The whole section below is the pre-fix
 record; the fix, its measurements and what it changed are in
-"The coupling reduced ~11×" immediately after it. The dense guard no longer
+"The coupling reduced ~11×" immediately after it, and the residue in
+"The residue: the arms closed from the wrong shoulder" after that. The dense guard no longer
 carves out any window: it compares every step of the SkiErg sweep
 against the web's own rendered continuity, recorded in
 `tests/fixtures/replay-v4-hand-parity.json` by
@@ -1060,13 +1066,17 @@ grip-channel offsets. What that turned out to be, and why the
 contact point exact, its own grip residual staying under 9.4e-7 through
 every step including both snaps. The port's snap is now a rigid re-aim
 about a fixed contact *in principle*, but it still spreads along the
-chain: at the port's own snap (step 532) its elbow moves 0.0411 against
-the web's worst elbow step of 0.0193 — **2.1× further** — where the web's
-mid-flight snap is nearly elbow-free (0.00197 at its own snap). So the
+chain: at the port's own snap (step 532) its elbow moves 0.041073
+against the web's 0.006004 at the same step — **6.84× further**. (This
+record first set the port's same-step figure against the web's
+*sweep-worst* elbow step, 0.019314 at step 466, and called the ratio
+2.1×; issue #44 corrected it.) So the
 grip residual's 0.0090 and its ~10% margin under `GRIP_CONTACT_BUDGET`
 are the residue of this defect, not a settled budget; the assert's
 comment names issue #44 for whoever trips it. The heading above says
-"reduced ~11×" rather than "fixed" for the same reason.
+"reduced ~11×" rather than "fixed" for the same reason. *The residue is
+gone since 2026-12-02: see "The residue: the arms closed from the wrong
+shoulder" below.*
 
 **What was wrong.** Three things, and they compounded:
 
@@ -1148,7 +1158,8 @@ consequence (the chain now closes on the point the web closes on). The
 bike's `dh`/`dq` through the whole sweep collapsed to ~1e-4 m / 2e-4 rad
 (it had been carrying the same mis-aimed chord harmlessly).
 
-**The guard now.** No carve-out windows, no widened budgets: the SkiErg
+**The guard as the #40 fix left it** (superseded by same-step parity, see
+the residue section below). No carve-out windows, no widened budgets: the SkiErg
 branch of `requested_twist_stays_continuous_and_engages_the_budgets`
 compares each step against the web's own neighbourhood worst
 (`ORACLE_WINDOW = ±20` steps, so the port's later crossing phase is not
@@ -1175,6 +1186,7 @@ web's own numbers at the same cadence in parentheses):
 | --- | --- | --- | --- |
 | pre-fix SkiErg | 0.1889 m/frame | **0.1273** m/frame | 0.2390 |
 | fixed SkiErg | 0.2146 (web 0.2783) | **0.0404** (web 0.0414) | 0.2613 (web 0.2574) |
+| SkiErg after issue #44 | 0.2683 (web 0.2783) | 0.0403 (web 0.0414) | 0.2602 (web 0.2574) |
 | fixed Rower | 0.0289 | 0.0193 | 0.0228 |
 | fixed Bike | 0.0008 | 0.0008 | 0.0009 |
 
@@ -1184,13 +1196,110 @@ inside a press ramp that is itself ~0.26 m/frame at this cadence — the
 web's own window 1 measures 0.2783 there, larger than the port's. The
 asymmetry recorded in the issue ("isolated spikes bracketed by 0.03–0.05
 neighbours") no longer holds: the port and web now describe the same
-profile.
+profile. Re-run after issue #44 (2026-12-02; the rower and bike rows are
+unchanged on `main` and on the branch): the SkiErg window-1 peak moved
+from 0.2146 to 0.2683 m/frame, toward the web's 0.2783, because the port
+now takes its tilt snap at the web's phase. The remaining 0.010 m/frame
+against the web's cadence figure is not explained here; that figure came
+from a separate web probe, while the guard's same-step comparison at 2000
+steps per cycle agrees to 3.5e-8 m.
 
-**Not closed by this: ranking 14.** The web's spin snap is still in the
-fixture and the port still does not reproduce it — tracked as issue #43.
-That record is now an assertion (`assert_eq!(matched, 0, ...)` in the
+**Left open by the #40 fix: ranking 14.** The web's spin snap stayed in the
+fixture and the port did not reproduce it (issue #43).
+That record became an assertion (`assert_eq!(matched, 0, ...)` in the
 window-2 branch, matched on phase *and* magnitude) rather than prose, so
-fixing ranking 14 changes that assert rather than sliding under a `<=`.
+a change to ranking 14 had to change that assert rather than slide under
+a `<=`. It changed with the residue below.
+
+#### The residue: the arms closed from the wrong shoulder (issue #44, 2026-12-02)
+
+**What was wrong.** Two halves, which had to land together:
+
+1. **The pelvis target.** The port aimed the V4 hip bone at
+   `[0, 0.72 − hip_compression·0.15, 0.02]`; the web's `prepare` lands it
+   on the avatar's `upper` origin, `[0, pelvis_y, pelvis_z]`, which the
+   rig already computed and the rig-phase fixture already pinned. The
+   whole skeleton above the hips rode a phase-varying sagittal
+   translation of up to 7.7 cm.
+2. **The arm closure's shoulder and reach.** The port laid each pole
+   once, before the pose, around the clip's *authored* shoulder with the
+   procedural arm's 0.94 m reach, and solved the V4 chain onto that
+   contact. The web's `placePoleArms` runs again once `refineV4Targets`
+   has sampled the posed skeleton: the shoulder is the posed upper-arm
+   bone, the reach is that arm's bone reach (`getArmReach`, 0.765 m), the
+   preference is clamped to that reach plus the fist channel
+   (`SkiGripReachSolver.clampPreferredContact`), and four passes place
+   the hand on the procedural two-bone arm, lay the pole from it, orient
+   the fist on the shaft, and re-solve the contact with the *oriented*
+   channel offset (`SkiGripReachSolver.solve`, the fixed point). The V4
+   chain then closes on that hand, bent toward that closure's elbow, and
+   the grip refinements read that closure's forearm. Correcting the
+   pelvis alone exposed the second half: the authored-shoulder contact
+   sat up to ~0.13 m beyond what the V4 arm reaches from the posed
+   shoulder, and the residual went over `GRIP_CONTACT_BUDGET` (0.0101 at
+   step 527).
+
+The plumbing the issue's last status called committed was never on any
+branch (no object, no remote ref carries it); the closure was built
+again from the web source.
+
+**The fix.** `rowplay_core::replay::ski_grip_reach` ports `skiGripReach.ts`
+(clamp, maximum contact reach, the oriented fixed-point solve with its
+free-tip correction and post-release extension authority; its unit tests
+re-express `skiGripReach.test.ts`). `PoseSolver::pose` closes each SkiErg
+arm after the pelvis alignment from the posed shoulder
+(`skierg_arm_closure`: the web's hang hold, bend hint, two-bone split
+and grip orientation), feeds its hand, elbow marker, forearm and grip
+frame to the V4 pass, and returns the closed poles (`Posed::poles`),
+which the renderer draws. `rig_targets` keeps the pre-pose estimate,
+which is what the web's procedural avatar renders before any skeleton is
+sampled (the rig-phase fixture still matches it at 9.2e-16 m).
+
+**The oracle.** The per-step hand oracle cannot see a chain displaced by
+the same amount on every step, so a second fixture records absolute
+positions: `replay-ski-arm-closure-parity.json`
+(`tools/gen-ski-arm-closure-parity.mjs`, 280 steps of the guard's sweep,
+dense through both snaps) records the prepared pelvis, each sampled
+shoulder and reach, what `placePoleArms` hands the chain and what the
+chain renders. Measured worst, both sides:
+
+| quantity | port against web |
+| --- | --- |
+| pelvis | 1.4e-17 m |
+| shoulder | 8.0e-9 m |
+| arm reach | 1.2e-15 m |
+| hand target / elbow marker / pole tip | 1.5e-8 / 9.7e-9 / 1.2e-15 m |
+| hand target orientation | 6.0e-8 rad |
+| rendered hand / elbow / contact | 1.5e-8 / 2.2e-8 / 1.4e-8 m |
+| rendered hand orientation (after the wrist budgets) | 6.5e-5 rad |
+
+**Measured against the done-when** (left hand, 2000-step guard sweep):
+
+| quantity | web (oracle) | port after #40 | port now |
+| --- | --- | --- | --- |
+| window-1 snap | 1.295254 rad @ 522 | 1.299300 @ 532 | 1.295254 @ 522 |
+| window-2 snap | 1.675243 rad @ 1399 | none | 1.675243 @ 1399 |
+| elbow step @ 522 (web snap) | 0.015426 | — | 0.015426 |
+| elbow step @ 532 | 0.006004 | 0.041073 | 0.006004 |
+| elbow step, sweep max | 0.019314 @ 466 | 0.041073 @ 532 | 0.019314 @ 466 |
+| contact step, sweep max | 0.012954 @ 530 | 0.012026 @ 523 | 0.012954 @ 530 |
+| hand-to-grip residual, sweep max (both hands) | 9.375e-7 @ 522 | 0.0090 @ 529 | 9.387e-7 @ 522 |
+| hand-to-grip residual, 525–535 | ≤ 1.24e-9 | up to 0.0090 | ≤ 1.6e-15 |
+
+Every step agrees with the oracle's: hand, elbow and contact steps to
+3.5e-8 m, residual to 4.4e-9 m, orientation step to 3.4e-5 rad. The dense guard now asserts that
+same-step parity (1e-6 m, 1e-3 rad) instead of the ±20-step neighbourhood
+and its 0.03 m / 0.35 rad slacks, and asserts the snap tables equal; the
+window-2 absence assert is gone, because the port now takes the web's
+spin snap (ranking 14). `GRIP_CONTACT_BUDGET` stays 0.01 and no longer
+measures any residue.
+
+**What moved, and what did not.** No existing parity fixture moved:
+the rig-phase tests (procedural avatar, pre-pose), the rower and bike
+solves, the contact pass and the wrist budgets pass unchanged. The dense
+guard's window-1 phase moved from 532 to the web's 522 and its window-2
+snap appeared at the web's 1399: both are findings in the web's
+direction, recorded above.
 
 13. **SkiErg pole-grip shortfall through the contact window — CLOSED
     2026-09-21 (issue #40); the record below is the pre-fix measurement,
@@ -1202,8 +1311,10 @@ fixing ranking 14 changes that assert rather than sliding under a `<=`.
     ported the residual is 0.0090 m at its worst (step 529) against
     `GRIP_CONTACT_BUDGET` 0.01, and the dense guard asserts it — the
     sampling gap this ranking identified is closed too. The 0.0090 itself
-    is the residue of the snap coupling (issue #44), not a grip
-    miscalibration; the budget was not tuned around it.
+    was the residue of the snap coupling (issue #44), not a grip
+    miscalibration; the budget was not tuned around it. Since the arms
+    close on the poles from the posed shoulders (issue #44, 2026-12-02)
+    the worst residual is the web's own, 9.4e-7 m at the window-1 snap.
     *(pre-fix record:)* Through
     the SkiErg contact window the posed hand misses its authored
     pole-grip target by 9–10 cm persistently — measured on the
@@ -1225,8 +1336,22 @@ fixing ranking 14 changes that assert rather than sliding under a `<=`.
     against the web's post-pole-solve `arm.hand` before touching
     constants).
 
-14. **Window 2's spin wrap diverges from the web in phase and
-    magnitude — OPEN, tracked as issue #43 (re-measured 2026-09-21 after
+14. **Window 2's spin wrap — matches the web since 2026-12-02 (issue
+    #44's closure; refs issue #43, whose done-when it meets).** The port
+    takes the web's spin snap on the web's step with the web's magnitude:
+    1.675243 rad at step 1399 against the oracle's 1.675243, and the dense
+    guard asserts the snap tables equal instead of pinning an absence.
+    The upstream cause was the forearm the refinement reads. The web's
+    V4 pass refines the hand against the forearm of `placePoleArms`'
+    procedural closure from the posed shoulder (0.49/0.47 split of the
+    measured reach plus the fist channel); the port refined against the
+    V4 chain's own forearm after its first position solve, closed on a
+    contact laid around the authored shoulder, so its spin angle ran on
+    another trajectory. The record
+    below was right that this is separate from the position coupling,
+    and it shares its cause with issue #44's second half. *(pre-fix
+    record:)* **Window 2's spin wrap diverges from the web in phase and
+    magnitude — tracked as issue #43 (re-measured 2026-09-21 after
     the coupling fix: the port no longer reaches the wrap at all, while
     the web's 1.6752 rad snap is unchanged, so the divergence is now
     qualitative as well as quantitative, and the guard pins the *absence*
@@ -1456,6 +1581,13 @@ match the port.
   harness is a suspect equal to the port. The port itself agreed at 1e-10
   once it was fed the web's exact doubles. Rankings 1–4 are
   in flight as PRs #25–#28; check those before starting any of them.
+- The SkiErg arm closure (issue #44, 2026-12-02): the pelvis target and
+  the closure from the posed shoulders landed together, with
+  `replay-ski-arm-closure-parity.json` as their absolute-position oracle.
+  The dense guard now holds same-step parity with the web's rendered
+  chain through the whole sweep, both refinement snaps included; ranking
+  14 matches with it (refs issue #43). See "The residue: the arms closed
+  from the wrong shoulder".
 
 ## Capture caveat (narrower than the earlier wording suggested)
 
