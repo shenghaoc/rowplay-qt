@@ -1,0 +1,35 @@
+{
+ "lang": "en",
+ "expected": {
+  "settings.title": "Account & data",
+  "settings.demoMode": "Demo mode",
+  "common.demoMode": "demo mode",
+  "common.replay": "Replay",
+  "common.back": "Back",
+  "replay.closePanel": "Close",
+  "replay.noStrokeDataHint": "Replay needs per-stroke data"
+ },
+ "settings_toggle_found": true,
+ "demo_label_new": [
+  {
+   "role": "label",
+   "name": "Demo mode",
+   "description": ""
+  },
+  {
+   "role": "check box",
+   "name": "Demo mode",
+   "description": ""
+  }
+ ],
+ "demo_label_old": [],
+ "replay_found": true,
+ "back_button_new": [
+  {
+   "role": "push button",
+   "name": "Back",
+   "description": ""
+  }
+ ],
+ "back_button_old": []
+}

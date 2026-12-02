@@ -1,0 +1,35 @@
+{
+ "lang": "ja",
+ "expected": {
+  "settings.title": "アカウントとデータ",
+  "settings.demoMode": "デモモード",
+  "common.demoMode": "デモモード",
+  "common.replay": "リプレイ",
+  "common.back": "戻る",
+  "replay.closePanel": "閉じる",
+  "replay.noStrokeDataHint": "リプレイにはストロークデータが必要です"
+ },
+ "settings_toggle_found": true,
+ "demo_label_new": [
+  {
+   "role": "label",
+   "name": "デモモード",
+   "description": ""
+  },
+  {
+   "role": "check box",
+   "name": "デモモード",
+   "description": ""
+  }
+ ],
+ "demo_label_old": [],
+ "replay_found": true,
+ "back_button_new": [
+  {
+   "role": "push button",
+   "name": "戻る",
+   "description": ""
+  }
+ ],
+ "back_button_old": []
+}

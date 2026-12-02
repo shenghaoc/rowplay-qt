@@ -1,0 +1,49 @@
+{
+ "app": "rowplay-qt",
+ "date_fields": [
+  "検索",
+  "終了",
+  "開始"
+ ],
+ "list_items": [
+  "5000m steady; RowErg; 2024年1月14日; 5.00 km; 2:06.0/500m"
+ ],
+ "candidates": [
+  [
+   "list item",
+   "5000m steady; RowErg; 2024年1月14日; 5.00 km; 2:06.0/500m",
+   []
+  ]
+ ],
+ "selected_via": "click at 147,146",
+ "replay": [
+  {
+   "name": "リプレイ",
+   "description": "リプレイにはストロークデータが必要です",
+   "states": [
+    "showing",
+    "visible"
+   ]
+  }
+ ],
+ "hint": [
+  {
+   "role": "label",
+   "name": "リプレイにはストロークデータが必要です",
+   "states": [
+    "enabled",
+    "focusable",
+    "read only",
+    "sensitive",
+    "showing",
+    "visible"
+   ]
+  }
+ ],
+ "reading_order": {
+  "button": 25,
+  "hint": 26,
+  "hint_follows_button": true,
+  "nodes_between": []
+ }
+}
