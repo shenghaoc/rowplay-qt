@@ -10,6 +10,11 @@ was rebased onto `main` on 2026-12-02; `main` had taken 0018 for the Plasma
 decision. The retained evidence under `docs/evidence/blender054/` is pinned
 by hash and keeps the number and the commit identifiers it was recorded
 with. They name the same decision and the pre-rebase commits.
+The pre-rebase heads are kept on GitHub as `archive/05a-pre-rebase-a6fe62d`
+and `archive/05b-pre-rebase-d094b4d`, so the evidence's pinned commit
+`5f7f0c6` stays reachable. It is not an ancestor of the rebased branch: the
+capture tool's ancestry check will ask for new captures, and none has been
+taken since the rebase.
 
 ## Fixed-posture reach blocker
 
@@ -131,6 +136,40 @@ contact. Native geometry/material acceptance must precede Layer C.
 
 The corrected seat/pelvis baseline and every equipment asset/transform
 remain fixed. Phase 6 fit and Phase 7 water work have not started.
+
+### RowErg thumb closure: open until Layer C (measured 2026-12-02)
+
+The 8/10 RowErg helper count is both thumbs. All eight fingers close. Each
+thumb stops 14.6 mm inside the flat handle-end stop.
+
+The cause is a web constant that describes V4's thumb, not a pivot or length
+error in the V5 helpers. The scull contract opposes the thumb by 0.3 rad from
+its rest pose (`SCULL_THUMB_OPPOSE`). V4's thumb root helper sits part-way
+along the thumb with a 23.9 mm first segment; the angle moves the knuckle
+6 mm and leaves it 0.9 mm inside the stop, in the 4 mm contact band. V5's
+root helper is at the anatomical thumb base with a 54.5 mm first segment.
+The same angle moves the knuckle 14 mm, to 14.6 mm inside the stop.
+
+The owner's rule for a per-athlete value: derived from V5's measured thumb,
+stored in the V5 contract, and one value for all three sports. No such value
+exists:
+
+| Sport | Web opposition | V5 thumb closes for opposition in | V5 at the web value |
+| --- | ---: | --- | --- |
+| RowErg | 0.30 rad | at or below 0.08 rad | open, -14.6 mm both hands |
+| SkiErg | 1.75 rad | 1.558 to 1.984 rad | closed, 0.0 mm |
+| BikeErg | 1.56 rad | 1.524 to 1.997 rad | closed, +0.9 / +0.7 mm |
+
+An offset of the rest opposition needs at least 0.22 rad for RowErg and at
+most 0.036 rad for BikeErg. A scale of the web angle needs at most 0.27 for
+RowErg and at least 0.89 for SkiErg. The scale derived from the measured
+first thumb segments (V4 over V5, 0.44) closes none of RowErg. So no value
+is added to the contract, and the thumb closure stays open until Layer C.
+`crates/rowplay-viewmodel/tests/athlete_v5.rs` records the search and pins
+both athletes' counts: the web's counts for V4 (RowErg 10/10, SkiErg 8/10,
+BikeErg 10/10), and V5's own (RowErg 8/10 with the thumbs open, SkiErg
+10/10 because V5's pinkies reach the pole grip, BikeErg 10/10). Helper
+counts say where the chains stop; they do not prove skin contact.
 
 ## Candidate findings and remaining work
 
