@@ -195,9 +195,10 @@ hooks it is compiled out of release builds.
 
 Which one to run:
 
-- **CI runs `full` on every pull request**, in the App (ubuntu) job and the
-  step-529 job. Nothing here changes that. The App (ubuntu) job then runs
-  `quick` once more in a release build (below).
+- **CI runs `full` on every pull request**, in the `App walk (debug)` job,
+  with the phase shots, close-ups and step-529 strip. Nothing here changes
+  that. The `App release gate` job runs `quick` once more in a release build
+  (below), in parallel.
 - **A change to bridge or model code, or a qtbridge, CXX or Rust toolchain
   bump, also runs `quick` in release** before pushing. Optimisation changes
   what qtbridge's re-entrant calls see: issue #143 aborted every release
@@ -299,7 +300,37 @@ ruleset on `main` requires three checks: `Qt-free crates (fmt, clippy,
 test)`, `MSRV (Qt-free crates)` and `App (ubuntu-24.04)`. The MSRV check's
 name carries no version: raising the minimum (`rust-version` in
 `Cargo.toml` and the job's toolchain, together) renames no required check.
-The step-529 job is informational.
+
+The app is checked by two worker jobs and one aggregate job, and none of
+them waits for the Qt-free job: everything after `Change scope` starts at
+once.
+
+- `App walk (debug)` builds the app, verifies the CXX generator alignment,
+  and runs the unit tests and the `qml_runtime_gate`, `asset_hashes` and
+  `viewport_assert_selftest` binaries with the full walk, phase shots and
+  close-ups on. It uploads `gate-log`, `screenshots` and
+  `step529-straddle`, and checks the strip's 21 frames.
+- `App release gate` runs `cargo clippy -p rowplay-app --all-targets`, the
+  `smoke_screenshot` test (uploaded as `screenshot-smoke`) and the release
+  quick walk (`gate-log-release`).
+- `App (ubuntu-24.04)`, the required check, compiles nothing. It needs both
+  workers and passes only when both succeeded; on a docs-only pull request
+  it prints a notice and passes. A skipped or cancelled worker on a code
+  change fails it.
+
+Every test of `rowplay-app` runs in exactly one worker at the debug
+profile: a new test binary is added to one of the two lists in `ci.yml`.
+The workers may be skipped at job level because they are not required
+checks. Each worker has its own `rust-cache` key.
+
+Both workers set Qt up with `.github/actions/qt-linux`: it restores the Qt
+tree with `actions/cache` and runs `install-qt-action` (no cache, no apt
+step) only on a miss, so a hit pays neither aqt's `pip install` nor the
+action's apt list. One step exports the environment the action sets
+(`PATH`, `LD_LIBRARY_PATH`, `PKG_CONFIG_PATH`, `QT_ROOT_DIR`,
+`QT_PLUGIN_PATH`, `QML2_IMPORT_PATH`) on both paths, and one apt step
+installs only the packages the build and walk need. A Qt bump changes
+the version there and in its cache key.
 
 The macOS and Windows App legs run in `.github/workflows/nightly.yml`,
 `Nightly (macOS, Windows)`: every night on `main` (skipped when the commit
@@ -325,9 +356,9 @@ packaging scripts. Rules:
     `README.md` under `tools/`. A rename counts both its old and its new
     path, and an empty change list is code.
   - On such a pull request the Qt-free job checks out the tree and runs
-    only `git diff --check`. The MSRV job and the App leg print a notice
+    only `git diff --check`. The MSRV job and the `App (ubuntu-24.04)` check print a notice
     and nothing else: no Rust, no Qt, no apt packages, no gate walk, no
-    artifacts. The step-529 job is skipped.
+    artifacts. The two app workers are skipped.
   - Markdown that something reads stays code. `asset_hashes.rs` reads
     `ASSET_PROVENANCE.md`, and the asset and fixture manifest tests police
     the Markdown under `assets/`, `tests/fixtures/` and `i18n/`. No script
@@ -347,20 +378,18 @@ packaging scripts. Rules:
   (`tools/kde/tests`, no desktop needed). The Plasma acceptance run itself is local
   by design: a hosted runner is not a Plasma desktop on a real GPU, and an Xvfb job
   is not Plasma-native evidence (`tools/kde/README.md`).
-- The Linux App job and the step-529 job upload the gate's timestamped
-  app log (`gate-log`, `gate-log-step529`) whenever the walk writes one,
-  also when it fails.
-- The Linux App job ends with the quick walk in a release build (debug
-  assertions on, for the gate's hooks) and uploads its log as
-  `gate-log-release`. It is part of the required `App (ubuntu-24.04)`
-  check: a defect that only optimisation exposes fails the pull request
+- The app workers upload the gate's timestamped app log (`gate-log`,
+  `gate-log-release`) whenever the walk writes one, also when it fails.
+- `App release gate` runs the quick walk in a release build (debug
+  assertions on, for the gate's hooks). Through the aggregate it is part of
+  the required `App (ubuntu-24.04)` check: a defect that only optimisation exposes fails the pull request
   (issue #143, bridge notes entry 22).
 - The nightly Windows App job also runs four quick walks in a real window
   (the Windows style and FluentWinUI3, light and dark, the replay on D3D11)
   and uploads their captures as `screenshots-windows`. They are
   informational (`continue-on-error`): the walk that counts is the
   offscreen one before it.
-- The Linux App job verifies the CXX generator alignment before it builds
+- `App walk (debug)` verifies the CXX generator alignment before it builds
   (it ran on the macOS leg until that moved to the nightly; `cargo
   metadata` resolves every target, so Linux reads the same versions).
   CXX-Qt generates its C++ with `cxx-gen`, which Cargo resolves apart from
@@ -693,7 +722,7 @@ still apply.
 
 Numbers from a 4-core Linux VM (Xvfb + llvmpipe, 2026-09-24). With a warm
 build, the gate walk is minutes and everything else is seconds, and every
-push costs a CI round of about ten minutes.
+push costs a CI round of about five minutes with warm caches.
 
 - **Before a long run, check that the build is warm.** A no-op `cargo
   build -p rowplay-app` takes 0.1 s, a cold one about 85 s, most of it
