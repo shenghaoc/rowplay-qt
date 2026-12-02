@@ -177,6 +177,266 @@ BikeErg 10/10), and V5's own (RowErg 8/10 with the thumbs open, SkiErg
 10/10 because V5's pinkies reach the pole grip, BikeErg 10/10). Helper
 counts say where the chains stop; they do not prove skin contact.
 
+## Part 3 memo: what proportions the contact contract is built around (measured 2026-12-02)
+
+Status: measurement and prototypes only. Nothing below is applied. The
+prototypes ran in a throwaway worktree at this branch's head and are not
+committed. The owner decides.
+
+Method and limits:
+
+- The numbers come from a test harness that drives the committed
+  `PoseSolver` with both athletes over 100 steps of each sport's fallback
+  stroke (30 spm), and over the 128 RowErg samples of
+  `replay-rig-phase-parity.json`.
+- A prototype changes one input to that solver: the skeleton's translations
+  (scale, arm length), a clip rotation channel (posture), or a contact target
+  (equipment). No `.blend` was changed and nothing was re-exported.
+- So these are skeleton results. They say where the solver's hand and foot
+  contacts close. They do not prove skin contact, and no capture was taken:
+  the Mac's screen was locked for the whole session, and offscreen draws no
+  Quick 3D.
+- "Closed" means a hand residual no worse than V4's own worst in the same
+  sweep: RowErg 4.5 mm, SkiErg 2.7 mm, BikeErg 0.0 mm (plus 0.1 mm).
+
+### 1. Proportions against published anthropometry
+
+Source: Gordon et al., *2012 Anthropometric Survey of U.S. Army Personnel:
+Methods and Summary Statistics* (ANSUR II), NATICK/TR-15/007, males,
+n = 4,082. Means, with the standard deviation in brackets, in mm: stature
+1756.2 (68.6); acromion-radiale length 335.2 (17.5); radiale-stylion length
+267.9 (15.4); sleeve outseam 593.1 (30.8); hand length 193.3 (9.9); span
+1814.2 (84.6); trochanterion height 900.9 (49.2); lateral femoral epicondyle
+height 491.7 (26.6); lateral malleolus height 72.9 (5.7); acromial height
+1440.7 (63.3).
+
+ANSUR measures surface landmarks. The rigs hold joint centres. The V5 skin
+over the shoulder is 54.2 mm above the shoulder joint, so both are given
+where they differ.
+
+| Length (mm) | V4 | V5 | ANSUR II mean, scaled to V5's stature |
+| --- | ---: | ---: | ---: |
+| Stature (mesh) | 1894.8 | 1875.9 | 1875.9 |
+| Upper arm, joint centres | 390.1 | 288.1 | |
+| Forearm, joint centres | 374.9 | 258.6 | |
+| Shoulder joint to wrist joint | 765.1 | 546.7 | |
+| Skin over the shoulder to wrist joint | 760.4 | 597.1 | 633.5 (sleeve outseam) |
+| Wrist joint to fingertip | 102.2 | 209.5 | 206.5 (hand length) |
+| Shoulder joint to fingertip | 876.1 | 750.0 | |
+| Wrist to grip channel centre (solver) | 42.7 | 82–84 | |
+| Shoulder joint to grip channel, the solver's reach | 808 | 629 | |
+| Span | 2114.2 (T-pose mesh) | about 2006 (A-pose estimate) | 1937.8 |
+| Thigh, joint centres | 491.5 | 474.1 | 437.1 (trochanterion to epicondyle) |
+| Shin, joint centres | 479.4 | 427.4 | 447.3 (epicondyle to malleolus) |
+| Leg | 970.9 | 901.5 | 884.4 |
+| Hip joint to shoulder joint, vertical at rest | 492.2 | 505.7 | 576.6 (acromial minus trochanterion height) |
+
+| Ratio to stature | V4 | V5 | ANSUR II |
+| --- | ---: | ---: | ---: |
+| Shoulder to wrist (skin landmark) | 0.401 | 0.318 | 0.338 |
+| Shoulder to wrist (joint centres) | 0.404 | 0.291 | |
+| Span | 1.116 | about 1.07 | 1.033 |
+| Leg | 0.512 | 0.481 | 0.471 |
+
+Is V4's 765 mm arm anatomically plausible? **No, not as a
+shoulder-to-wrist length.** At V4's stature the survey mean is 640 mm with
+a standard deviation of about 33 mm, so V4 is about 3.6 standard deviations
+long. V4 gets there with a hand that is half length: 102 mm from wrist to
+fingertip against an expected 208 mm. Its shoulder-to-fingertip length
+(876 mm) and its span (2.114 m, ratio 1.116, about 1.7 standard deviations
+high) are those of a long-limbed person. In effect V4's wrist joint sits
+where a real hand's knuckles are. The contract then grips 42.7 mm beyond
+that wrist, 808 mm from the shoulder.
+
+V5's arm is within the normal range and on the short side: 597 mm against
+633.5 mm expected for its stature, about 1.1 standard deviations short. Its
+hand length matches the survey. Its solver reach is 629 mm.
+
+The web's own rig constants show what the contract assumes. The SkiErg rig
+records `upperArmLength` 0.49 and `forearmLength` 0.47 for a
+`standingHeight` of 1.64 (`replay-current-main-equipment.json`): a 0.96 m
+arm, 0.585 of stature. The RowErg oar law uses 0.39 + 0.38. **The contact
+contract is built around a mannequin's reach, not a person's.** A
+mean-proportioned adult of V5's stature would have a solver reach of about
+663 mm, still about 145 mm short of the contract's 808 mm.
+
+### 2. The gaps, all three sports
+
+Worst residual over the cycle, same posture and equipment:
+
+| | V4 | V5 |
+| --- | ---: | ---: |
+| RowErg hands | 4.5 mm | 4.5 mm |
+| RowErg feet (legs extended, steps 400–1400) | 31.2 mm | **92.4 mm** |
+| SkiErg hands | 2.7 mm | **230.3 mm** (step 500, hands behind the hips); 170.6 mm (step 1900, hands high in front) |
+| SkiErg feet | 0.0 | 0.0 |
+| BikeErg hands | 0.0 | **161.5 mm** (143.7 to 161.5 over the whole cycle) |
+| BikeErg feet | 0.0 | 0.0 |
+| Pelvis to its target | 0.0 | 0.0 |
+
+Two entries are new. V5's RowErg feet miss the stretcher by 92.4 mm when the
+legs are straight (V5's leg is 69 mm shorter than V4's). V4 itself misses by
+31.2 mm there. And the SkiErg gap is larger than the BikeErg gap that this
+document's first section reports.
+
+V5's elbow is at its 9.8° extension floor in every failing frame. The
+shoulder-to-target distances are 759–764 mm (SkiErg) and 762–780 mm
+(BikeErg) against 629 mm of reach.
+
+### 3. RowErg oar angles
+
+The RowErg hands close on V5 only because the oar moves to the hand. The
+web's law (`placeArms` in `renderer3dRowAvatar.ts` at the pinned commit)
+takes the shoulder and the arm reach from the athlete's own skeleton and
+solves the oar yaw to meet that reach. The port does the same. So the oar
+angle depends on the athlete by design.
+
+Right oar yaw across the stroke, V5 against V4, both in the port:
+
+| Cycle | V4 yaw (rad) | V5 yaw (rad) | Difference | Handle moved | V5 hand residual if V4's yaw is forced |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.00 (catch) | +1.198 | +0.856 | −19.6° | 258.8 mm | 213.3 mm |
+| 0.10 | +0.874 | +0.550 | −18.6° | 245.5 mm | 209.7 mm |
+| 0.20 | +0.354 | +0.080 | −15.7° | 207.8 mm | 199.3 mm |
+| 0.30 | −0.010 | −0.233 | −12.8° | 168.6 mm | 95.5 mm |
+| 0.40 (finish) | −0.848 | −0.845 | +0.2° | 2.6 mm | 0.0 mm |
+| 0.50 | −0.006 | −0.242 | −13.5° | 183.5 mm | 123.7 mm |
+| 0.60 | +0.181 | −0.085 | −15.2° | 206.5 mm | 190.2 mm |
+| 0.70 | +0.322 | +0.045 | −15.9° | 215.5 mm | 192.8 mm |
+| 0.80 | +0.643 | +0.335 | −17.6° | 238.9 mm | 200.3 mm |
+| 0.90 | +0.958 | +0.627 | −19.0° | 257.1 mm | 213.6 mm |
+
+Over 100 steps the difference is at most 19.6° and 15.2° on average. V5's
+catch is about 20° shorter: the blade enters later and the handle sits up to
+259 mm nearer the body. The finish agrees. With V4's yaws forced, V5's hands
+miss by up to 225.8 mm.
+
+**A finding about the oracle, not about V5.** No fixture records the web
+hero athlete's oar yaw. `replay-rig-phase-parity.json` records the web's
+procedural rig, whose shoulder comes from the torso, not from the V4
+skeleton. Against that fixture the port's own V4 differs by up to 21.7°
+(12.2° on average), and its shoulder is up to 240 mm from the fixture's.
+V5 differs by up to 34.9°. The pelvis targets agree to 0.00 mm in all 128
+samples. So "the web's oar angles" for the hero athlete are not pinned
+anywhere. The V4 column above is the port's, and it is the nearest
+available proxy. Before any oar fit, a web-derived fixture should record the
+hero path's yaw (the `tools/gen-*.mjs` pattern), as AGENTS.md requires for a
+mapping that no fixture consumes.
+
+### 4. Options: the smallest change that closes every gap
+
+The 5.0 seat/pelvis reference holds in every prototype except where noted:
+the pelvis targets were not touched and the pelvis residual stayed 0.0.
+
+**(a) Scale V5 to a taller athlete.** Scale alone does not close the gaps at
+any plausible height.
+
+| Uniform scale | Stature | RowErg feet | SkiErg hands | BikeErg hands | Oar yaw vs V4, max |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.00 | 1.876 m | 92.4 | 230.3 | 161.5 | 19.6° |
+| 1.05 | 1.970 m | 42.9 | 211.9 | 139.9 | 16.4° |
+| 1.10 | 2.064 m | 0.0 | 198.8 | 119.0 | 13.7° |
+| 1.25 | 2.345 m | 0.0 | 113.7 | 0.0 | |
+| 1.40 | 2.626 m | 0.0 | 89.1 | 0.0 | 17.7° |
+
+Closing needs ×1.093 (2.05 m) for the RowErg feet, ×1.250 (2.34 m) for the
+BikeErg and ×1.63 (3.06 m) for the SkiErg. ×1.05 is already 3.1 standard
+deviations above the survey mean stature. Lengthening only the arm closes
+the BikeErg at 645 mm (×1.18) and the SkiErg at 732 mm (×1.34): that is
+V4's proportion again. Effect on the 5.0 reference: none on the pelvis
+target. The sit surface offset (`BIKE_SIT_SURFACE_FROM_HIP_Y`) is fitted to
+a body, so a scaled body's skin would sit about 8 mm lower at ×1.05 (an
+estimate, not measured on skin). Motion parity: the clips' rotations are
+unchanged. The knee range changes (BikeErg minimum flexion 58° to 73° at
+×1.05).
+
+**(b) Change posture.**
+
+- BikeErg: a forward hip hinge of 15.5° closes both hands with the pelvis,
+  saddle and bar where they are (23.6° if taken at the spine instead).
+  Moving the pelvis instead needs 146–160 mm, which breaks the 5.0
+  reference.
+- SkiErg: no lean closes it. The two failing phases pull in opposite
+  directions (hands 0.54 m behind the pelvis at step 500, 0.71 m ahead and
+  1.6 m high at step 1900). Every lean tried made one of them worse (220 to
+  388 mm).
+- RowErg feet: posture cannot close them without moving the pelvis 92 mm
+  toward the stretcher, which breaks the 5.0 reference.
+- Motion parity: a hinge changes the trunk's world rotation by the hinge
+  angle in every frame, so the inherited "world rotation deltas preserved"
+  property of V5 no longer holds for the trunk and arms.
+- The feet were not rechecked under the hinge.
+
+Posture alone does not close every gap.
+
+**(c) Move the equipment.**
+
+- BikeErg: the bar 98.4 mm toward the shoulder (76 mm up, 62 mm back). Along
+  one axis: 159.5 mm back, or 145.6 mm up.
+- SkiErg: there is no machine to move. The hand path is an authored arc
+  sized for the 0.96 m arm. Shrinking it 24.5 % toward the shoulder closes
+  it. The poles follow the hand; pole length and plant were not rechecked.
+- RowErg: the stretcher 92.5 mm toward the seat closes the feet. The oar
+  yaw still differs from V4's by up to 19.6°. Making V5 reproduce V4's yaws
+  would need the handles about 213–226 mm nearer the shoulders, a change to
+  the oarlock or inboard geometry that was not prototyped.
+- 5.0 reference: untouched. Motion parity: the body's motion is unchanged.
+  The equipment constants leave the web's values, so the fixtures that pin
+  them at 1e-12 (`replay-current-main-equipment.json`) stop being parity
+  assertions for those constants. The RowErg items are Phase 6's subject
+  ("do not fit the boat twice").
+
+**(d) Combinations.** Remaining change after a scale and an arm length:
+
+| Stature | Arm (joint centres) | RowErg feet | BikeErg: bar shift, or hip hinge | SkiErg arc shrink | Oar yaw vs V4, max / mean |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.876 m | 547 mm (V5 as is) | 92.4 | 98.4 mm, or 15.5° | 24.5 % | 19.6° / 15.2° |
+| 1.876 m | 601 mm (+10 %) | 92.4 | 43.5 mm, or 6.9° | 17.3 % | 14.6° / 10.8° |
+| 1.970 m | 574 mm | 42.9 | 77.4 mm, or 11.7° | 21.8 % | 16.4° / 13.3° |
+| 1.970 m | 631 mm (+10 %) | 42.9 | 19.7 mm, or 3.0° | 14.2 % | 10.7° / 8.7° |
+| 1.992 m | 581 mm | 31.0 (V4's own) | 72.5 mm, or 10.9° | 21.3 % | 15.7° / 12.9° |
+| 1.992 m | 639 mm (+10 %) | 31.0 | 14.1 mm, or 2.2° | 13.5 % | 10.3° / 8.1° |
+
+No plausible body closes the SkiErg arc or reproduces V4's oar angles. Every
+row still needs the SkiErg arc changed.
+
+### 5. Recommendation
+
+Choose (d), and make the athlete the reference instead of the mannequin:
+
+1. Keep V5's anatomy. Do not stretch its arm toward V4's: the survey says
+   V4's shoulder-to-wrist length is the implausible one. At most, lengthen
+   V5's arm to the survey mean for its stature (about +6 %, 33 mm). That is
+   within the modelled-source route, and it is optional.
+2. Keep V5's stature, or go to 1.97 m at most. Scale buys little: 5 % of
+   stature removes 22 mm of a 162 mm BikeErg gap.
+3. BikeErg: take the hip hinge (15.5° for V5 as is). A rider hinges forward
+   to reach a bar, the pelvis reference stays, and no equipment moves.
+4. SkiErg: shrink the authored hand arc to the athlete's reach (24.5 % for
+   V5 as is). The arc's size is a rig constant fitted to a 0.96 m arm; it
+   has no physical counterpart to preserve.
+5. RowErg: leave the hands. Defer the stretcher (92.5 mm; V4 already misses
+   by 31.2 mm) and any oar or oarlock fit to Phase 6, after a web-derived
+   hero oar-yaw fixture exists. Accept until then that V5's catch is about
+   20° shorter than V4's.
+
+Items 3 and 4 change replay posture and a rig constant. Both are contract
+changes that the Phase 5.4 brief does not authorize, so each needs the
+owner's decision, and each needs its fixture written first.
+
+The alternative, if the web's motion must be kept exactly, is to stop
+fitting an anatomical athlete to this contract and keep V4.
+
+### Reproduction
+
+The harness is `crates/rowplay-viewmodel/tests/zz_part3.rs` in the throwaway
+worktree (not committed). It uses only public API of `rowplay-viewmodel` and
+`rowplay-core`:
+
+```bash
+cargo test -p rowplay-viewmodel --test zz_part3 --release -- --nocapture
+```
+
 ## Candidate findings and remaining work
 
 The [bounded native evidence](evidence/blender054/README.md) retains the
