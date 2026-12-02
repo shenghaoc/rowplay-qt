@@ -285,3 +285,274 @@ fn no_single_thumb_opposition_value_closes_v5_in_every_sport() {
     // calibration question for Layer C, not a reach limit.
     assert!(open_digits(&v5, Sport::Rower, Some(0.0)).is_empty());
 }
+
+mod reach {
+    //! ADR 0020: the contract adapts to a modelled athlete's reach.
+    use super::{CONTRACT, GLB, old};
+    use rowplay_core::models::Sport;
+    use rowplay_core::replay::rig_pose::solve_rig_pose;
+    use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+    use rowplay_viewmodel::replay::athlete::{LocalTransform, V4Athlete, read_v4};
+    use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
+    use rowplay_viewmodel::replay::grip::{grip_frames, warped_cycle};
+    use rowplay_viewmodel::replay::pose::{
+        PoseSolver, Posed, RigTargets, adaptation, clip_fraction, geometry, rig_targets,
+    };
+
+    type V3 = [f64; 3];
+    fn sub(a: V3, b: V3) -> V3 {
+        [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+    }
+    fn add(a: V3, b: V3) -> V3 {
+        [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+    }
+    fn len(a: V3) -> f64 {
+        (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt()
+    }
+
+    pub(super) const STEPS: usize = 100;
+
+    pub(super) struct Frame {
+        pub reference: RigTargets,
+        pub targets: RigTargets,
+        pub posed: Posed,
+        pub shoulders: [V3; 2],
+        pub hip_joints: [V3; 2],
+    }
+
+    fn joint_positions(athlete: &V4Athlete, locals: &[LocalTransform]) -> Vec<V3> {
+        fn place(
+            index: usize,
+            athlete: &V4Athlete,
+            locals: &[LocalTransform],
+            out: &mut Vec<Option<(V3, [f64; 4])>>,
+        ) -> (V3, [f64; 4]) {
+            if let Some(done) = out[index] {
+                return done;
+            }
+            let value = match athlete.joints[index].parent {
+                None => (locals[index].translation, locals[index].rotation),
+                Some(parent) => {
+                    let (position, rotation) = place(parent, athlete, locals, out);
+                    (
+                        add(position, rotate_vec(rotation, locals[index].translation)),
+                        quat_mul(rotation, locals[index].rotation),
+                    )
+                }
+            };
+            out[index] = Some(value);
+            value
+        }
+        let mut out = vec![None; locals.len()];
+        (0..locals.len())
+            .map(|index| place(index, athlete, locals, &mut out).0)
+            .collect()
+    }
+
+    pub(super) fn frame(
+        athlete: &V4Athlete,
+        solver: &PoseSolver,
+        sport: Sport,
+        step: usize,
+    ) -> Frame {
+        let name = match sport {
+            Sport::Rower => "rower",
+            Sport::Skierg => "skierg",
+            Sport::Bike => "bike",
+        };
+        let at = step as f64 * 2000.0 / STEPS as f64;
+        let stroke = fallback_stroke_pose(sport, at / 2000.0 * std::f64::consts::TAU, 30.0);
+        let rig = solve_rig_pose(sport, &stroke, at * 3.0, false);
+        let reference = rig_targets(&rig);
+        let clip = athlete.clip_for(name).unwrap();
+        let time = clip_fraction(
+            stroke.cycle_frac,
+            stroke.phase,
+            stroke.drive_frac,
+            clip.drive_end,
+        ) * f64::from(clip.duration);
+        let targets = solver.adapt_targets(athlete, sport, clip, time, &reference);
+        let frames = grip_frames(
+            sport,
+            &rig,
+            targets.poles,
+            warped_cycle(stroke.warped_phase),
+        );
+        let posed = solver.pose(
+            athlete,
+            sport,
+            clip,
+            time,
+            &targets.contacts,
+            &frames,
+            targets.oar,
+        );
+        let positions = joint_positions(athlete, &posed.locals);
+        let at = |joint: &str| positions[athlete.joint_index(joint).unwrap()];
+        Frame {
+            reference,
+            targets,
+            shoulders: [at("v4LeftUpperArm"), at("v4RightUpperArm")],
+            hip_joints: [at("v4LeftUpperLeg"), at("v4RightUpperLeg")],
+            posed,
+        }
+    }
+
+    const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
+
+    /// The reference reach is not a chosen number: it is V4's.
+    #[test]
+    fn the_reference_reach_is_v4s_measured_reach() {
+        let v4 = old();
+        let solver = PoseSolver::new(&v4).unwrap();
+        for sport in SPORTS {
+            for reach in solver.arm_reach(&v4, sport) {
+                assert!(
+                    (reach - adaptation::reference_arm_reach(sport)).abs() < 1e-12,
+                    "{sport:?} {reach}"
+                );
+            }
+        }
+        let mut extension = 0.0f64;
+        for step in 0..STEPS {
+            let f = frame(&v4, &solver, Sport::Bike, step);
+            let hands = [f.targets.contacts.left_hand, f.targets.contacts.right_hand];
+            for (side, hand) in hands.iter().enumerate() {
+                extension = extension.max(
+                    len(sub(*hand, f.shoulders[side])) / solver.arm_reach(&v4, Sport::Bike)[side],
+                );
+            }
+        }
+        assert!(
+            (extension - adaptation::BIKE_REFERENCE_EXTENSION).abs() < 1e-9,
+            "{extension}"
+        );
+    }
+
+    /// V4 keeps the web's motion exactly: no target moves and nothing hinges.
+    #[test]
+    fn v4_takes_no_reach_adaptation() {
+        let v4 = old();
+        let solver = PoseSolver::new(&v4).unwrap();
+        assert!(!solver.adapts_to_reach());
+        for sport in SPORTS {
+            for step in 0..STEPS {
+                let f = frame(&v4, &solver, sport, step);
+                assert_eq!(f.targets, f.reference, "{sport:?} step {step}");
+                assert_eq!(f.posed.hip_hinge, None);
+            }
+        }
+    }
+
+    /// BikeErg: the hip hinge is solved from V5's reach, closes both hands
+    /// with the pelvis and the bar where the web puts them, and stays inside
+    /// the cited torso-angle bound.
+    #[test]
+    fn v5_bike_hinge_closes_the_hands_inside_the_torso_bound() {
+        let v5 = read_v4(GLB, CONTRACT).unwrap();
+        let solver = PoseSolver::new(&v5).unwrap();
+        assert!(solver.adapts_to_reach());
+        let reach = solver.arm_reach(&v5, Sport::Bike);
+        for step in 0..STEPS {
+            let f = frame(&v5, &solver, Sport::Bike, step);
+            assert_eq!(f.targets, f.reference, "the bar does not move");
+            let r = f.posed.residuals;
+            for residual in [
+                r.left_hand,
+                r.right_hand,
+                r.left_foot,
+                r.right_foot,
+                r.pelvis,
+            ] {
+                assert!(residual < 1e-4, "step {step}: {r:?}");
+            }
+            // Measured 20.3 to 22.5 degrees over the cycle (2026-12-02).
+            let hinge = f.posed.hip_hinge.unwrap().to_degrees();
+            assert!((20.0..23.0).contains(&hinge), "step {step}: {hinge}");
+            let mid = |points: [V3; 2]| {
+                [
+                    0.5 * (points[0][1] + points[1][1]),
+                    0.5 * (points[0][2] + points[1][2]),
+                ]
+            };
+            let (hip, shoulder) = (mid(f.hip_joints), mid(f.shoulders));
+            let torso = (shoulder[0] - hip[0]).atan2((shoulder[1] - hip[1]).abs());
+            assert!(
+                torso >= adaptation::BIKE_MIN_TORSO_ANGLE,
+                "step {step}: {torso}"
+            );
+            // The arms get V4's extension, not more.
+            let hands = [f.targets.contacts.left_hand, f.targets.contacts.right_hand];
+            for (side, hand) in hands.iter().enumerate() {
+                let used = len(sub(*hand, f.shoulders[side])) / reach[side];
+                assert!(
+                    used <= adaptation::BIKE_REFERENCE_EXTENSION + 1e-6,
+                    "step {step}: {used}"
+                );
+            }
+        }
+    }
+
+    /// SkiErg: the hand arc scales by V5's reach over the reference reach
+    /// (0.778, a 22.2 % shrink), and the hand goes back on the rigid pole.
+    /// The pole tips do not move. The skeleton-only shrink that closed every
+    /// frame was 24.5 %, so the derived value does not close them all: 17 of
+    /// 100 frames stay open, 87.5 mm at worst (230.3 mm before). That is
+    /// recorded, not accepted: where the grip sits beside the wrist, behind
+    /// the hips, the arm's usable reach is shorter than its length.
+    #[test]
+    fn v5_ski_arc_scales_from_reach_and_records_what_stays_open() {
+        let v5 = read_v4(GLB, CONTRACT).unwrap();
+        let solver = PoseSolver::new(&v5).unwrap();
+        let ratio = solver.arm_reach(&v5, Sport::Skierg)[0]
+            / adaptation::reference_arm_reach(Sport::Skierg);
+        assert!((ratio - 0.7782).abs() < 5e-4, "{ratio}");
+        let (mut open, mut worst) = (0, 0.0f64);
+        for step in 0..STEPS {
+            let f = frame(&v5, &solver, Sport::Skierg, step);
+            let (poles, reference) = (f.targets.poles.unwrap(), f.reference.poles.unwrap());
+            for (pole, reference) in poles.iter().zip(&reference) {
+                assert_eq!(pole.tip, reference.tip, "the plant does not move");
+                assert_eq!(pole.basket, reference.basket);
+                let shaft = len(sub(pole.tip, pole.root));
+                assert!(
+                    (shaft - geometry::SKI_POLE_LENGTH).abs() < 1e-6,
+                    "step {step}: {shaft}"
+                );
+            }
+            assert_eq!(f.targets.contacts.left_hand, poles[0].root);
+            assert_eq!(f.targets.contacts.right_hand, poles[1].root);
+            let r = f.posed.residuals;
+            assert!(
+                r.left_foot.max(r.right_foot).max(r.pelvis) < 1e-4,
+                "step {step}: {r:?}"
+            );
+            let hand = r.left_hand.max(r.right_hand);
+            worst = worst.max(hand);
+            open += usize::from(hand > 0.001);
+        }
+        assert_eq!(open, 17);
+        assert!((0.0870..0.0880).contains(&worst), "{worst}");
+    }
+
+    /// RowErg takes no adaptation in Phase 5: the feet and the oar are
+    /// Phase 6's. V5's feet miss the stretcher by 92.4 mm with the legs
+    /// straight (V4's by 31.2 mm).
+    #[test]
+    fn v5_rower_feet_stay_open_until_phase_6() {
+        let v5 = read_v4(GLB, CONTRACT).unwrap();
+        let solver = PoseSolver::new(&v5).unwrap();
+        let mut worst = 0.0f64;
+        for step in 0..STEPS {
+            let f = frame(&v5, &solver, Sport::Rower, step);
+            assert_eq!(f.targets, f.reference);
+            worst = worst.max(
+                f.posed
+                    .residuals
+                    .left_foot
+                    .max(f.posed.residuals.right_foot),
+            );
+        }
+        assert!((0.0920..0.0928).contains(&worst), "{worst}");
+    }
+}

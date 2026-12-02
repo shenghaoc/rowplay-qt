@@ -505,6 +505,54 @@ pub struct Posed {
     /// renderer packs these as the oar rotations; `oar_sweep` alone is only
     /// the solve's branch fallback.
     pub oar_yaw: Option<[f64; 2]>,
+    /// BikeErg, modelled athletes only (ADR 0020): the forward hip hinge
+    /// solved from the athlete's reach, radians. `None` for V4.
+    pub hip_hinge: Option<f64>,
+}
+
+/// Reach adaptation for a modelled athlete (ADR 0020).
+///
+/// The web's motion and contact targets are sized for the V4 athlete, whose
+/// shoulder-to-wrist length is not a person's. A modelled athlete keeps the
+/// contract's meaning and adapts its size from its own measured reach. V4
+/// takes none of these paths: it keeps the web's motion exactly.
+pub mod adaptation {
+    use rowplay_core::models::Sport;
+
+    /// V4's arm reach per sport, metres: upper arm plus forearm plus the
+    /// distance from the wrist to the sport's grip channel centre, at rest.
+    /// `the_reference_reach_is_v4s_measured_reach` derives these from the
+    /// V4 pack.
+    #[must_use]
+    pub fn reference_arm_reach(sport: Sport) -> f64 {
+        match sport {
+            Sport::Rower => REFERENCE_REACH_ROWER,
+            Sport::Skierg => REFERENCE_REACH_SKIERG,
+            Sport::Bike => REFERENCE_REACH_BIKE,
+        }
+    }
+    /// See [`reference_arm_reach`].
+    pub const REFERENCE_REACH_ROWER: f64 = 0.801_855_477_285_968_5;
+    /// See [`reference_arm_reach`].
+    pub const REFERENCE_REACH_SKIERG: f64 = 0.807_784_273_914_399_2;
+    /// See [`reference_arm_reach`].
+    pub const REFERENCE_REACH_BIKE: f64 = 0.806_711_490_900_320_5;
+    /// The largest fraction of its reach that V4 uses on the BikeErg bar
+    /// over the cycle (shoulder-to-grip distance over reach). The hip hinge
+    /// gives a modelled athlete the same arm extension.
+    pub const BIKE_REFERENCE_EXTENSION: f64 = 0.978_530_576_426_840_5;
+    /// The web's margin inside the arm's reach for the SkiErg pole solve
+    /// (`SKI_MAX_REACH` is the rig's arm less 0.02 m).
+    pub const SKI_REACH_MARGIN: f64 = 0.02;
+    /// Plausibility bound of the BikeErg hip hinge: the torso angle from
+    /// the horizontal, hip joint centre to shoulder joint centre, never
+    /// goes below this. 40 degrees is the lower edge of the "fitness
+    /// cyclists" range (40 to 50 degrees, hands on the hoods) in Holliday
+    /// and Swart, "Anthropometrics, flexibility and training history as
+    /// determinants for bicycle configuration", Sports Medicine and Health
+    /// Science 3(2), 2021, Table 2 (after Pruitt and Matheny 2006), which
+    /// defines the angle between those two joint centres.
+    pub const BIKE_MIN_TORSO_ANGLE: f64 = 40.0 * std::f64::consts::PI / 180.0;
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -688,6 +736,161 @@ impl PoseSolver {
         })
     }
 
+    /// Whether this athlete takes the ADR 0020 reach adaptation (a modelled
+    /// athlete does; V4 does not).
+    #[must_use]
+    pub fn adapts_to_reach(&self) -> bool {
+        self.modelled_hands
+    }
+
+    /// The arm reach per hand (left, right) for `sport`, metres: upper arm
+    /// plus forearm plus the distance from the wrist to the sport's grip
+    /// channel centre, from the rest skeleton.
+    #[must_use]
+    pub fn arm_reach(&self, athlete: &V4Athlete, sport: Sport) -> [f64; 2] {
+        let one = |index: usize, side: f64| {
+            let binding = &self.bindings[index];
+            length(athlete.joints[binding.lower].translation)
+                + length(athlete.joints[binding.terminal].translation)
+                + length(self.hand_offset(sport, side, binding.offset))
+        };
+        [one(0, -1.0), one(1, 1.0)]
+    }
+
+    /// The rig's targets adapted to a modelled athlete's reach (ADR 0020).
+    /// V4, and every sport but the SkiErg, get `targets` back unchanged.
+    ///
+    /// SkiErg: the web's hand arc is sized for the rig's arm. Each hand
+    /// target is scaled toward the athlete's own shoulder by the ratio of
+    /// its reach to the reference reach, then put back on the rigid pole:
+    /// the nearest point at pole length from the tip that the arm reaches.
+    /// The pole tips, and so the plants and baskets, stay where the web
+    /// puts them.
+    #[must_use]
+    pub fn adapt_targets(
+        &self,
+        athlete: &V4Athlete,
+        sport: Sport,
+        clip: &Clip,
+        clip_time: f64,
+        targets: &RigTargets,
+    ) -> RigTargets {
+        let mut out = *targets;
+        let (true, Sport::Skierg, Some(mut poles)) = (self.modelled_hands, sport, out.poles) else {
+            return out;
+        };
+        let mut work = Workspace::new(athlete.sample(clip, clip_time), &self.parent, &self.order);
+        let shift = sub(targets.contacts.pelvis, work.world_pos[self.hips]);
+        work.locals[self.hips].translation = add(work.locals[self.hips].translation, shift);
+        work.recompute_subtree(self.hips);
+        let reach = self.arm_reach(athlete, sport);
+        let reference = adaptation::reference_arm_reach(sport);
+        for index in 0..2 {
+            let shoulder = work.world_pos[self.bindings[index].upper];
+            let ratio = (reach[index] / reference).min(1.0);
+            let pole = &mut poles[index];
+            let desired = add(shoulder, scale(sub(pole.root, shoulder), ratio));
+            let (root, _feasible) = solve_rigid_contact3d(
+                shoulder,
+                desired,
+                pole.tip,
+                geometry::SKI_POLE_LENGTH,
+                0.0,
+                reach[index] - adaptation::SKI_REACH_MARGIN,
+            );
+            pole.root = root;
+            pole.direction = normalised_or(sub(pole.tip, root), pole.direction);
+        }
+        out.contacts.left_hand = poles[0].root;
+        out.contacts.right_hand = poles[1].root;
+        out.poles = Some(poles);
+        out
+    }
+
+    /// The smallest forward hip hinge (radians, about the lateral axis
+    /// through the hip bone) that brings both shoulders within the
+    /// reference arm extension of their bar targets, bounded by
+    /// [`adaptation::BIKE_MIN_TORSO_ANGLE`].
+    fn solve_bike_hip_hinge(
+        &self,
+        work: &Workspace<'_>,
+        bindings: &[Binding; 4],
+        targets: &ContactTargets,
+    ) -> f64 {
+        let pivot = work.world_pos[self.hips];
+        let turned = |point: [f64; 3], angle: f64| {
+            add(
+                pivot,
+                rotate(axis_angle([1.0, 0.0, 0.0], angle), sub(point, pivot)),
+            )
+        };
+        let reach = |binding: &Binding| {
+            length(work.locals[binding.lower].translation)
+                + length(work.locals[binding.terminal].translation)
+                + length(binding.offset)
+        };
+        let shoulders = [
+            work.world_pos[bindings[0].upper],
+            work.world_pos[bindings[1].upper],
+        ];
+        let hands = [targets.left_hand, targets.right_hand];
+        let limits = [
+            reach(&bindings[0]) * adaptation::BIKE_REFERENCE_EXTENSION,
+            reach(&bindings[1]) * adaptation::BIKE_REFERENCE_EXTENSION,
+        ];
+        let reaches = |angle: f64| {
+            (0..2).all(|i| length(sub(hands[i], turned(shoulders[i], angle))) <= limits[i])
+        };
+        // Hip joint centres: the parents' origins of the two leg chains.
+        let hip_joints = [
+            work.world_pos[bindings[2].upper],
+            work.world_pos[bindings[3].upper],
+        ];
+        let torso_angle = |angle: f64| {
+            let hip = scale(
+                add(turned(hip_joints[0], angle), turned(hip_joints[1], angle)),
+                0.5,
+            );
+            let shoulder = scale(
+                add(turned(shoulders[0], angle), turned(shoulders[1], angle)),
+                0.5,
+            );
+            let rise = sub(shoulder, hip);
+            rise[1].atan2(rise[2].abs())
+        };
+        if reaches(0.0) {
+            return 0.0;
+        }
+        // The plausibility bound first: the largest hinge that keeps the
+        // torso at or above the minimum angle.
+        let mut bound = 0.0;
+        if torso_angle(0.0) > adaptation::BIKE_MIN_TORSO_ANGLE {
+            let (mut low, mut high) = (0.0, std::f64::consts::FRAC_PI_2);
+            for _ in 0..40 {
+                let mid = 0.5 * (low + high);
+                if torso_angle(mid) >= adaptation::BIKE_MIN_TORSO_ANGLE {
+                    low = mid;
+                } else {
+                    high = mid;
+                }
+            }
+            bound = low;
+        }
+        if !reaches(bound) {
+            return bound;
+        }
+        let (mut low, mut high) = (0.0, bound);
+        for _ in 0..40 {
+            let mid = 0.5 * (low + high);
+            if reaches(mid) {
+                high = mid;
+            } else {
+                low = mid;
+            }
+        }
+        high
+    }
+
     fn hand_offset(&self, sport: Sport, side: f64, authored: [f64; 3]) -> [f64; 3] {
         if !self.modelled_hands {
             return effective_hand_offset(sport, side, authored);
@@ -771,6 +974,22 @@ impl PoseSolver {
                 work.locals[self.hips].translation[1] += lift;
                 work.recompute_subtree(self.hips);
             }
+        }
+
+        // ADR 0020: a modelled athlete hinges forward at the hip until its
+        // arms have the extension V4's have on the same bar. The pelvis
+        // stays on its target; the legs re-close on the pedals below.
+        let mut hip_hinge = None;
+        if self.modelled_hands && sport == Sport::Bike {
+            let angle = self.solve_bike_hip_hinge(&work, &bindings, &targets);
+            if angle > 0.0 {
+                let world = quat_mul(
+                    axis_angle([1.0, 0.0, 0.0], angle),
+                    work.world_rot[self.hips],
+                );
+                work.set_world_rotation(self.hips, world);
+            }
+            hip_hinge = Some(angle);
         }
 
         // RowErg arm-authority composition (web `placeArms`): the `armDraw`
@@ -1103,6 +1322,7 @@ impl PoseSolver {
         }
         Posed {
             oar_yaw,
+            hip_hinge,
             locals: work.locals,
             residuals,
             wrist,

@@ -1186,7 +1186,7 @@ impl ReplayBackend {
         // kept for the equipment pack below: the RowErg oar rotations are the
         // arm-authority yaws solved in the pose pass, not `oar_sweep`.
         let rig = solve_rig_pose(sport, &stroke, distance, self.reduce_motion);
-        let targets = rig_targets(&rig);
+        let mut targets = rig_targets(&rig);
         let mut live_oar_yaw: Option<[f64; 2]> = None;
         if let (Some(solver), Some(clip)) = (&self.solver, self.athlete.clip_for(sport_name(sport)))
         {
@@ -1195,6 +1195,16 @@ impl ReplayBackend {
                 stroke.phase,
                 stroke.drive_frac,
                 clip.drive_end,
+            );
+            // ADR 0020: a modelled athlete's targets follow its reach; V4's
+            // come back unchanged. The equipment pack below reads the same
+            // adapted poles.
+            targets = solver.adapt_targets(
+                &self.athlete,
+                sport,
+                clip,
+                fraction * f64::from(clip.duration),
+                &targets,
             );
             let posed = solver.pose(
                 &self.athlete,
@@ -1435,7 +1445,7 @@ impl ReplayBackend {
             let g_sport = ghost.sport;
 
             let g_rig = solve_rig_pose(g_sport, &g_stroke, g_distance, self.reduce_motion);
-            let g_targets = rig_targets(&g_rig);
+            let mut g_targets = rig_targets(&g_rig);
             let mut ghost_oar_yaw = None;
             if let (Some(solver), Some(clip)) =
                 (&self.solver, self.athlete.clip_for(sport_name(g_sport)))
@@ -1445,6 +1455,13 @@ impl ReplayBackend {
                     g_stroke.phase,
                     g_stroke.drive_frac,
                     clip.drive_end,
+                );
+                g_targets = solver.adapt_targets(
+                    &self.athlete,
+                    g_sport,
+                    clip,
+                    fraction * f64::from(clip.duration),
+                    &g_targets,
                 );
                 let posed = solver.pose(
                     &self.athlete,
