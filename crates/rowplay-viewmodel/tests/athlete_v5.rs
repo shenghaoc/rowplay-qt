@@ -127,3 +127,161 @@ fn incomplete_calibration_and_false_counts_fail_closed() {
     c["measurements"]["triangles"] = 1.into();
     assert!(read_v4(GLB, &c.to_string()).is_err());
 }
+
+fn sha(bytes: &[u8]) -> String {
+    rowplay_fixtures::sha256_hex(bytes)
+}
+
+#[test]
+fn glb_and_contract_come_from_one_export() {
+    use rowplay_viewmodel::replay::athlete::{runtime_artifact, verify_export_pair};
+    let pin = runtime_artifact(CONTRACT)
+        .unwrap()
+        .expect("V5 pins its GLB");
+    assert_eq!(pin.filename, "rowplay-athlete-v5.glb");
+    verify_export_pair(GLB, CONTRACT, &sha(GLB)).expect("the committed pair matches");
+
+    // Same length, one byte changed: only the hash can tell.
+    let mut edited = GLB.to_vec();
+    let last = edited.len() - 1;
+    edited[last] ^= 1;
+    let error = verify_export_pair(&edited, CONTRACT, &sha(&edited)).unwrap_err();
+    assert!(error.to_string().contains("SHA-256"), "{error}");
+
+    // Another export's GLB beside this contract.
+    let error = verify_export_pair(OLD_GLB, CONTRACT, &sha(OLD_GLB)).unwrap_err();
+    assert!(error.to_string().contains("bytes"), "{error}");
+
+    // A caller cannot pass by quoting the pin instead of hashing the bytes
+    // it will package: the length is checked against the bytes themselves.
+    assert!(verify_export_pair(OLD_GLB, CONTRACT, &pin.sha256).is_err());
+
+    // A modelled contract without the pin fails closed.
+    let mut c: serde_json::Value = serde_json::from_str(CONTRACT).unwrap();
+    c.as_object_mut().unwrap().remove("runtimeArtifact");
+    assert!(verify_export_pair(GLB, &c.to_string(), &sha(GLB)).is_err());
+    let mut c: serde_json::Value = serde_json::from_str(CONTRACT).unwrap();
+    c["runtimeArtifact"]["sha256"] = "not-a-hash".into();
+    assert!(verify_export_pair(GLB, &c.to_string(), &sha(GLB)).is_err());
+
+    // The historical V4 contract carries no pin; its pack is pinned by the
+    // asset hash test instead.
+    let old_contract = include_str!("../../../assets/replay/rowplay-athlete-v4.contract.json");
+    assert_eq!(runtime_artifact(old_contract).unwrap(), None);
+    verify_export_pair(OLD_GLB, old_contract, &sha(OLD_GLB)).unwrap();
+}
+
+/// Digits that do not report contact, as `(side, digit, surface distance)`.
+fn open_digits(
+    athlete: &V4Athlete,
+    sport: rowplay_core::models::Sport,
+    thumb_oppose: Option<f64>,
+) -> Vec<(f64, String, f64)> {
+    use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
+    use rowplay_viewmodel::replay::grip::closure_options;
+    let mut open = Vec::new();
+    for side in [-1.0, 1.0] {
+        let chains = collect_hand_chains(athlete, side).unwrap();
+        let mut options = closure_options(sport, side);
+        if let Some(value) = thumb_oppose {
+            options.thumb_oppose = value;
+        }
+        let solved =
+            solve_hand_grip_closure_with_frame(&chains, &options, athlete.hand_frame(side));
+        assert_eq!(solved.contacts.len(), 5);
+        for contact in solved.contacts {
+            if !contact.contact {
+                open.push((side, contact.digit, contact.surface_distance));
+            }
+        }
+    }
+    open
+}
+
+/// The helper closure counts of the two athletes differ, and both are pinned.
+///
+/// The web's counts (`replay-current-main-grips.json`: rower 10/10, SkiErg
+/// 8/10, bike 10/10) are properties of the V4 hand. They stay the V4 parity
+/// assertion. V5 is a different hand, so it has its own expected counts:
+///
+/// - SkiErg 10/10. V4's pinkies stop short of the pole grip. V5's anatomical
+///   pinkies reach it.
+/// - BikeErg 10/10.
+/// - RowErg 8/10: both thumbs are open, and that is recorded, not accepted.
+///   The web's 0.3 rad scull opposition is measured from V4's thumb rest
+///   pose and its 24 mm first thumb segment. V5's thumb root is at the
+///   anatomical base with a 54.5 mm first segment, so the same angle swings
+///   the knuckle 14.6 mm inside the flat handle-end stop.
+///
+/// These counts say where the helper chains stop. They do not prove contact
+/// of the deformed skin; that is Layer C's measurement.
+#[test]
+fn v4_keeps_the_web_counts_and_v5_has_its_own() {
+    use rowplay_core::models::Sport;
+    let v4 = old();
+    assert!(open_digits(&v4, Sport::Rower, None).is_empty());
+    assert!(open_digits(&v4, Sport::Bike, None).is_empty());
+    let ski: Vec<_> = open_digits(&v4, Sport::Skierg, None)
+        .into_iter()
+        .map(|(_, digit, _)| digit)
+        .collect();
+    assert_eq!(ski, ["pinky", "pinky"]);
+
+    let v5 = read_v4(GLB, CONTRACT).unwrap();
+    assert!(open_digits(&v5, Sport::Skierg, None).is_empty());
+    assert!(open_digits(&v5, Sport::Bike, None).is_empty());
+    let row = open_digits(&v5, Sport::Rower, None);
+    assert_eq!(row.len(), 2, "{row:?}");
+    for (_, digit, distance) in row {
+        assert_eq!(digit, "thumb");
+        // Measured -14.6 mm on both hands (2026-12-02).
+        assert!((-0.0150..-0.0142).contains(&distance), "{distance}");
+    }
+}
+
+/// No single per-athlete thumb opposition value closes V5 in all three
+/// sports, so none is in the contract (owner rule, 2026-12-02: one value
+/// for all sports, derived from V5's measured thumb, or leave the thumb
+/// open until Layer C).
+///
+/// The two one-value forms are an offset of the thumb's rest opposition
+/// (`web - offset`) and a scale of the web's angle (`web * scale`). The
+/// scale derived from the measured first thumb segments, V4 over V5, is one
+/// point of the second form. RowErg needs the opposition at or below about
+/// 0.08 rad; SkiErg and BikeErg need about 1.56 to 1.98 rad. No offset and
+/// no scale maps 0.3, 1.75 and 1.56 into those ranges together.
+#[test]
+fn no_single_thumb_opposition_value_closes_v5_in_every_sport() {
+    use rowplay_core::models::Sport;
+    use rowplay_viewmodel::replay::grip::closure_options;
+    let v5 = read_v4(GLB, CONTRACT).unwrap();
+    let sports = [Sport::Rower, Sport::Skierg, Sport::Bike];
+    let web = sports.map(|sport| closure_options(sport, 1.0).thumb_oppose);
+    let closes_all = |map: &dyn Fn(f64) -> f64| {
+        sports
+            .iter()
+            .zip(web)
+            .all(|(&sport, value)| open_digits(&v5, sport, Some(map(value))).is_empty())
+    };
+    // The geometric candidate: keep the thumb pad's arc length.
+    let segment = |athlete: &V4Athlete| {
+        let chains = collect_hand_chains(athlete, 1.0).unwrap();
+        let thumb = chains.iter().find(|chain| chain.digit == "thumb").unwrap();
+        let (a, b) = (thumb.joints[0].position, thumb.joints[1].position);
+        (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f64>().sqrt()
+    };
+    let lever = segment(&old()) / segment(&v5);
+    assert!((0.43..0.45).contains(&lever), "{lever}");
+    assert!(!closes_all(&|value| value * lever));
+    for step in 0..=60 {
+        let offset = -0.3 + f64::from(step) * 0.01;
+        assert!(!closes_all(&|value| value - offset), "offset {offset}");
+    }
+    for step in 0..=75 {
+        let scale = f64::from(step) * 0.02;
+        assert!(!closes_all(&|value| value * scale), "scale {scale}");
+    }
+    // Each sport alone has a closing value, so the open thumb is a
+    // calibration question for Layer C, not a reach limit.
+    assert!(open_digits(&v5, Sport::Rower, Some(0.0)).is_empty());
+}

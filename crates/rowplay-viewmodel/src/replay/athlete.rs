@@ -227,6 +227,83 @@ impl V4Athlete {
     }
 }
 
+/// The runtime GLB that a modelled athlete's contract was exported with.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct RuntimeArtifact {
+    /// File name of the exported GLB, without a directory.
+    pub filename: String,
+    /// Exact byte length of that GLB.
+    pub bytes: u64,
+    /// Lower-case hexadecimal SHA-256 of that GLB.
+    pub sha256: String,
+}
+
+/// The export pin a contract carries. `None` for the historical V4 contract,
+/// which has none; the asset hash test pins that pack instead.
+///
+/// # Errors
+/// Unreadable contract JSON, or a modelled athlete's contract with a missing
+/// or malformed `runtimeArtifact`.
+pub fn runtime_artifact(contract_json: &str) -> Result<Option<RuntimeArtifact>, AssetError> {
+    let contract: Value = serde_json::from_str(contract_json)
+        .map_err(|error| athlete_error(format!("contract JSON unreadable: {error}")))?;
+    let modelled =
+        contract.get("assetIdentity").and_then(Value::as_str) == Some("rowplay-athlete-v5");
+    let Some(value) = contract.get("runtimeArtifact") else {
+        if modelled {
+            return Err(athlete_error("modelled athlete contract pins no GLB"));
+        }
+        return Ok(None);
+    };
+    let pin: RuntimeArtifact = serde_json::from_value(value.clone())
+        .map_err(|error| athlete_error(format!("runtime artifact pin: {error}")))?;
+    if pin.sha256.len() != 64
+        || !pin
+            .sha256
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return Err(athlete_error("runtime artifact pin is not a SHA-256"));
+    }
+    Ok(Some(pin))
+}
+
+/// Check that a GLB and a contract JSON come from the same export.
+///
+/// The exporter writes the GLB first and records its length and SHA-256 in
+/// the contract. A GLB from one export beside a contract from another can
+/// still pass every structural check, so the pair is compared by hash. This
+/// crate has no hasher: the caller passes the GLB's SHA-256 (lower-case
+/// hexadecimal).
+///
+/// # Errors
+/// A contract problem (see [`runtime_artifact`]), or a GLB whose length or
+/// SHA-256 differs from the contract's pin.
+pub fn verify_export_pair(
+    glb: &[u8],
+    contract_json: &str,
+    glb_sha256: &str,
+) -> Result<(), AssetError> {
+    let Some(pin) = runtime_artifact(contract_json)? else {
+        return Ok(());
+    };
+    if glb.len() as u64 != pin.bytes {
+        return Err(athlete_error(format!(
+            "{} is {} bytes, but its contract was exported with {} bytes",
+            pin.filename,
+            glb.len(),
+            pin.bytes
+        )));
+    }
+    if glb_sha256 != pin.sha256 {
+        return Err(athlete_error(format!(
+            "{} has SHA-256 {glb_sha256}, but its contract was exported with {}",
+            pin.filename, pin.sha256
+        )));
+    }
+    Ok(())
+}
+
 /// Read the V4 athlete pack and cross-check it against the contract JSON.
 ///
 /// # Errors
