@@ -214,7 +214,9 @@ Pane {
 
                         SwitchRow {
                             width: parent.width
-                            text: Tr.t("common.demoMode")
+                            // A desktop supplement id (#65): the web's
+                            // common.demoMode is a lower-case badge.
+                            text: Tr.t("settings.demoMode")
                             checked: Settings.demoModeEnabled
                             onToggled: {
                                 Settings.setDemoModeEnabled(checked)

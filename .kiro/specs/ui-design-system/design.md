@@ -265,7 +265,8 @@ a wider window (at 150 % text, 900 and 1260 px).
 - Pointer moves are compared by position (at least 1 px from the last one
   acted on), because Qt Quick sends a synthetic hover after every animated
   frame (`docs/qt-bridges-notes.md`).
-- The toolbar shows the way back (named "Close") and the workout's title,
+- The toolbar shows the way back (named "Close"; "Back" since #65, a
+  desktop supplement id) and the workout's title,
   and hides the sport filter and the trailing buttons. `SplitView` keeps the
   hidden sidebar's width.
 - No camera framing inset (R7.4): auto-hide keeps the scene clear, and the

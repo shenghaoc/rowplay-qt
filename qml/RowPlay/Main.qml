@@ -292,12 +292,14 @@ ApplicationWindow {
                         spacing: Theme.spacingSmall
                         visible: toolbar.replayShown
 
-                        // Named "Close" (the web's `replay.closePanel`): it
-                        // returns to the workout, where the web's
-                        // "Back to dashboard" would name the wrong place.
+                        // Named "Back" (the desktop supplement's
+                        // `common.back`, #65): it returns to the workout,
+                        // where the web's "Back to dashboard" would name
+                        // the wrong place. The label is its tooltip and
+                        // accessible name too (CommandButton).
                         CommandButton {
                             glyph: "chevron.left"
-                            text: Tr.t("replay.closePanel")
+                            text: Tr.t("common.back")
                             shortcutText: escapeShortcut.nativeText
                             onClicked: Library.closeReplay()
                         }

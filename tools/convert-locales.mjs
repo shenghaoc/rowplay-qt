@@ -66,6 +66,30 @@ const DESKTOP_SUPPLEMENT = new Map([
     fr: "Réduire les animations",
     ja: "視差効果を減らす",
   }],
+  // The label of the settings switch (#65). The web has no demo-mode
+  // switch: its `common.demoMode` is a lower-case badge ("demo mode"), and
+  // the desktop's sentence-case rule forbids case transforms in QML. The
+  // words are the web's own `common.demoMode` in each language.
+  ["settings.demoMode", {
+    en: "Demo mode",
+    zh: "演示模式",
+    de: "Demo-Modus",
+    es: "Modo demo",
+    fr: "Mode démo",
+    ja: "デモモード",
+  }],
+  // The replay route's navigation-stack back button (#65), which returns
+  // to the workout. The web's replay is a page whose link goes to the
+  // dashboard (`replay.back`, "Back to dashboard"); it has no stack to
+  // step back through.
+  ["common.back", {
+    en: "Back",
+    zh: "返回",
+    de: "Zurück",
+    es: "Atrás",
+    fr: "Retour",
+    ja: "戻る",
+  }],
   // The in-app version line (the web shows no version).
   ["settings.appVersion", {
     en: "Version {version}",

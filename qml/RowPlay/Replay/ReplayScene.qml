@@ -1085,9 +1085,10 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 Accessible.name: text
             }
+            // The same way back as the toolbar's button, by the same name.
             Button {
                 Layout.alignment: Qt.AlignHCenter
-                text: Tr.t("replay.closePanel")
+                text: Tr.t("common.back")
                 Accessible.name: text
                 onClicked: Library.closeReplay()
             }
