@@ -12,15 +12,19 @@ consequence that dropped replacement-rower work and exempted its budget.
 The owner has accepted Route 3A under
 [ADR 0019](decisions/0019-reviewed-cc0-athlete-source.md): rebuild from the
 exact reviewed CC0 Human Base Meshes v1.4.1 snapshot, with a 60k exported
-triangle target and 75k hard ceiling. Phase 5.4 is in progress in draft PR
-#141 (blocked, do not merge), not complete.
+triangle target and 75k hard ceiling. Phase 5.4 is in progress, not
+complete. Its Layer B (the authored athlete and runtime integration, draft
+PR #141) was closed by owner decision on 2026-12-03; deformation refinement
+and Layer C have not started.
 
 There is one athlete, with no versions (owner decision, 2026-12-02):
 
 - **The athlete** is the modelled one, rebuilt from the reviewed CC0
   snapshot. The app converts, packages and draws it in every build; there
-  is no Cargo feature. It is **not accepted**. It is **blocked at Layer B
-  acceptance**: native deformation needs refinement. Its anatomical arm
+  is no Cargo feature. **Layer B is closed** (owner decision, 2026-12-03;
+  [the accepted items and the open lists](blender-phase5-athlete-rebuild.md#layer-b-closure-owner-decision-2026-12-03)).
+  Its contact and native deformation are not accepted: deformation
+  refinement comes next, then Layer C. Its anatomical arm
   cannot reach the web's BikeErg and SkiErg hand targets, so the motion and
   contact contract adapts to its measured reach
   ([ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md)). After the
@@ -55,7 +59,7 @@ macOS verification from Linux captures.
 | [2](../.kiro/specs/blender-02-shell-oars/tasks.md) | Shell and oars | Complete |
 | [3](../.kiro/specs/blender-03-environment-water/tasks.md) | Environment and water | Complete |
 | [4](../.kiro/specs/blender-04-course-dressing/tasks.md) | Course dressing and venue furniture | Complete |
-| [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Seat/pelvis correction + contact-truth audit + athlete audit/refinement/replacement | 5.0–5.3 complete; Route 3A and 60k/75k budget decided by ADR 0019; 5.4 candidate built (draft PR #141), blocked at native acceptance; no final contact acceptance |
+| [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Seat/pelvis correction + contact-truth audit + athlete audit/refinement/replacement | 5.0–5.3 complete; Route 3A and 60k/75k budget decided by ADR 0019; 5.4 Layer B closed 2026-12-03 (PR #141); deformation refinement and Layer C not started; no final contact acceptance |
 | [6](../.kiro/specs/blender-06-hero-fit/tasks.md) | Hero-fit integration | Planned |
 | [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish | Planned |
 
@@ -150,8 +154,9 @@ versus re-derived (bone transforms, helper geometry, weight values).
 The owner accepted that Route 3A and budget on 2026-09-27.
 [ADR 0019](decisions/0019-reviewed-cc0-athlete-source.md) records the exact
 CC0 source exception and satisfies the owner checkpoint. The governance
-layer imports no human bytes. Phase 5.4 is authorized and in progress in
-draft PR #141; it is not accepted. Phases 6 and 7 have not started.
+layer imports no human bytes. Phase 5.4 is authorized and in progress. Its
+Layer B (PR #141) was closed by owner decision on 2026-12-03; deformation
+refinement and Layer C follow. Phases 6 and 7 have not started.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;

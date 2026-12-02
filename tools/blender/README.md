@@ -397,10 +397,11 @@ The authoritative source is `assets/replay/authored/rowplay-athlete.blend`,
 with the exact approved CC0 base under `authored/sources/`. See ADR 0019 and
 ASSET_PROVENANCE.md for the narrow CC0 + MIT exception. The saved .blend owns
 geometry, UVs, materials, rig and weights; **there is no human generator**.
-The athlete is still a candidate for Phase 5 acceptance. The candidate is
-blocked at native acceptance; do not mark Phase 5 complete
-or begin Layer C from these outputs. `docs/blender-phase5-athlete-rebuild.md`
-records the measured fixed-posture reach blocker and remaining visual defects.
+Layer B, the authored athlete and its runtime integration, was closed by
+owner decision on 2026-12-03. Its contact and native deformation are not
+accepted: do not mark Phase 5 complete, and do not begin Layer C before
+deformation refinement. `docs/blender-phase5-athlete-rebuild.md` records the
+closure, the open items and the remaining visual defects.
 
 Use Blender **5.3.0** and the reviewed source SHA from MANIFEST.json.
 

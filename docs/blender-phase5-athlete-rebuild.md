@@ -1,11 +1,70 @@
 # Blender Phase 5.4 — the athlete
 
-Status: **blocked at Layer B acceptance**. Phase 5.4 is **not complete**.
-Layer C has not started. ADR 0019's approved Route 3A is used; Route 4 has
-not been invoked. The draft asset is a reviewable candidate, not an accepted
-final athlete. One architectural decision is implemented:
+Status: **Layer B is closed** (owner decision, 2026-12-03; see
+[Layer B closure](#layer-b-closure-owner-decision-2026-12-03)). Phase 5.4 is
+**not complete**: deformation refinement and Layer C have not started.
+ADR 0019's approved Route 3A is used; Route 4 has not been invoked. One
+architectural decision is implemented:
 [ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md), the reach
 adaptation.
+
+## Layer B closure (owner decision, 2026-12-03)
+
+The owner accepted Layer B on 2026-12-03 on the list below, on green CI on
+every job for the head of draft PR #141 that carries this record. This
+closes the authored athlete and its runtime integration. It does not accept
+contact, deformation or the open items, which are carried as listed.
+
+Accepted, with the evidence:
+
+- **The athlete and its export.** One athlete from the reviewed CC0 Human
+  Base Meshes v1.4.1 snapshot (ADR 0019). The `.blend`, `.glb` and
+  contract are pinned; the repeat export is byte-identical on Blender
+  5.3.0; provenance is in `ASSET_PROVENANCE.md` (`asset_hashes`, the asset
+  tests, `glb_and_contract_are_one_export`).
+- **One athlete, no versions.** The old athlete is removed. The web
+  reference rig fixture keeps the pose solver's 32 web-parity tests.
+- **Qt integration.** The GLB is built in by `build.rs`, with no Cargo
+  feature. The eight material roles are checked in every capture
+  (`material-validation.json`).
+- **ADR 0020's reach adaptation**, derived and not fitted: the SkiErg hand
+  arc and hip hinge, the BikeErg hip hinge.
+- **Solver checks over the dense 2001-step sweep**
+  (`crates/rowplay-viewmodel/tests/athlete.rs`, `athlete_checks.rs`):
+  continuity and closure residuals in every sport; the SkiErg orientation
+  checks (thumb, shaft, little finger, palm) at every step. The gate counts
+  are RowErg 8/10, SkiErg 10/10, BikeErg 10/10.
+- **Native captures, macOS only**: the third, fourth and fifth captures
+  (`docs/evidence/blender054-macos/`). The BikeErg skin reaches the hoods.
+  Linux evidence is CI's gate walk and its captures.
+
+Open, and where each is carried:
+
+- **Layer C** ([Phase 5 spec](../.kiro/specs/blender-05-athlete-contact/tasks.md),
+  "Layer C"):
+  - SkiErg wrist: plant and approach ulnar deviation about 69°, release
+    extension 139.8°, 1186 of 1311 recovery steps outside the range; the
+    recovery elbow at 160.9°.
+  - The release design: a pivot of the pole in the opening hand needs a new
+    design (a stateless one jumps at the release onset; a stateful one
+    breaks seeking).
+  - The SkiErg thumb's skin 11.4 to 26.7 mm off the pole; fingers inside
+    the grips in all three sports; the SkiErg palm gap.
+  - The SkiErg forearm roll (611 steps outside the range) and hip hinge.
+  - The BikeErg ring finger and pinky off the hood, and its 32.7° ulnar
+    deviation.
+  - The RowErg thumbs (8/10); the hand-opening channel decision; whether
+    the solver reads the owner's Blender poses.
+- **Phase 6** ([its spec](../.kiro/specs/blender-06-hero-fit/tasks.md)):
+  the RowErg hands (26.4 mm), feet (92.4 mm) and radial deviation (36.3°);
+  the oar fixture (#163); the cockpit refit; the SkiErg pole length (visual)
+  and the plant's roll limit.
+
+Next, in order: deformation refinement and native deformation acceptance
+(the spec requires them before contact calibration), on a new branch from
+`main` after this stack merges, with its own spec section and PR; then
+Layer C, starting with the hand-opening channel and the release design;
+then Phase 6.
 
 There are no athlete versions (owner decision, 2026-12-02). There is one
 athlete, the modelled one this document describes, and git history is the
@@ -13,8 +72,8 @@ archive. In this document "the athlete" is that one. "The old athlete" is
 the copy of the web's hero athlete that the app drew until 2026-12-02; it
 is removed from the tree. "The web reference rig" is the test fixture that
 holds the web's hero athlete without its mesh. Measurements below that name
-the old athlete were taken while it was in the tree. The decision does not
-accept the athlete: draft PR #141 stays blocked. The Layer B rerun is done
+the old athlete were taken while it was in the tree. That decision did not
+accept the athlete; the Layer B closure above does. The Layer B rerun is done
 (macOS, 2026-12-02) and is reported [below](#layer-b-rerun-on-macos-measured-2026-12-02).
 
 The source decision was renumbered from ADR 0018 to ADR 0019 when this stack

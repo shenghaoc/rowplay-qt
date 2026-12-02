@@ -246,9 +246,14 @@ second, final contact calibration/acceptance third. Do not merge the stack
 or request/retrigger AI/code-bot review; normal CI runs on each PR.
 
 Current implementation: the athlete's source, deterministic outputs and
-static Qt integration are committed on the draft Layer B (draft PR #141,
-blocked, do not merge). **Acceptance is blocked**;
-see the [native reach/deformation report](../../../docs/blender-phase5-athlete-rebuild.md).
+static Qt integration are committed on Layer B (PR #141). **Layer B is
+closed** (owner decision, 2026-12-03), on green CI on every job for #141's
+head; the accepted items and the open lists are in the
+[report](../../../docs/blender-phase5-athlete-rebuild.md#layer-b-closure-owner-decision-2026-12-03).
+The open items are carried in the Layer C list below and in Phase 6's spec.
+Next: deformation refinement and native deformation acceptance, on a new
+branch from `main` after the stack merges, with its own spec section; then
+Layer C. The history below is kept as written.
 With the web's unadapted contract, at bike quarter-cycle, even unrestricted
 rotations cannot bring any palm skin within 18.8 mm of the actual hood with
 the fixed shoulder posture; the skin gap measured then was 83.2 mm. Native
@@ -381,6 +386,11 @@ Decisions and changes of 2026-12-02:
   was against the web's moved target), and the feet by 92.4 mm. Both are
   Phase 6's (`closure_residuals_and_continuity_over_the_dense_sweep`).
   The Layer C list below holds the rest.
+
+- [x] **Layer B closed (owner decision, 2026-12-03).** Accepted on the
+  list in the
+  [report](../../../docs/blender-phase5-athlete-rebuild.md#layer-b-closure-owner-decision-2026-12-03);
+  the open items are carried below and in Phase 6's spec.
 
 ### Layer C: requirements and open items carried from Layer B (recorded 2026-12-02)
 
