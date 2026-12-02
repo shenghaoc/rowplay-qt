@@ -80,6 +80,7 @@ DIAGNOSTIC = r'''
             rig:transform(rigGroup), camera:transform(camera),
             viewport:[scene.width,scene.height],
             viewportOrigin:[scene.mapToItem(null,0,0).x,scene.mapToItem(null,0,0).y], fov:camera.fieldOfView,
+            devicePixelRatio:scene.Screen.devicePixelRatio,
             poleGrips: {left:poleGripNodes["left"] ? transform(poleGripNodes["left"]) : null,
                         right:poleGripNodes["right"] ? transform(poleGripNodes["right"]) : null},
             tier:Replay.effectiveQuality, sport:Replay.sportIndex}
