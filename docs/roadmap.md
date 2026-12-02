@@ -230,6 +230,22 @@ token. Log out now does what it says, like the web's delete-and-sign-out flow:
 
 Mapping and divergences: [source map, "Sign-out"](source-map.md#sign-out-issue-77).
 
+## Gate capture check (2026-12-02, refs issue #102)
+
+Hardware GL on Intel iris saved replay grabs that were transparent, nearly
+white and, for the bike, almost byte-identical to the ski. The gate now checks
+every replay grab once it is saved (`backend/capture_check.rs`). It refuses a
+grab that is fully transparent, a view one colour covers 60 % of, a sport
+switch that changed under 20 % of the view's tiles, or a grab it cannot
+measure. It logs the issue's statistics for every grab, exits with status 3
+after the walk and fails the gate test with the cause. Every replay grab is
+checked: only the offscreen platform, which draws no Quick 3D, skips the
+check. `ROWPLAY_GATE_GRAB=window` adds the second grab path
+(`QQuickWindow::grabWindow`), and `ROWPLAY_GATE_GRAB=swap` issues each grab
+from the next `frameSwapped`. The root cause on iris is still open: the
+hypothesis matrix needs that host. AGENTS.md ("Gate profiles") holds the
+thresholds and the figures measured under llvmpipe.
+
 ## Phase 0 — Bootstrap
 
 Status: delivered (this PR).

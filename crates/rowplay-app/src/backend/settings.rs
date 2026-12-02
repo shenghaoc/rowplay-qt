@@ -26,6 +26,7 @@ use rowplay_platform::workout_cache::WorkoutCache;
 use rowplay_viewmodel::settings::{Language, timezone_matches, timezone_options, unit_options};
 
 use crate::backend::AppState;
+use crate::backend::capture_check::{self, CaptureCheck, Rect, Refusal, parse_ppm};
 use crate::backend::gate::{self, GateProfile, GateWalk};
 
 /// The replay quality tiers' ids, in the order of the stored index
@@ -85,6 +86,16 @@ pub struct SettingsBackend {
     /// `tests/qml_runtime_gate.rs`): QtTest key events, kept out of the app's
     /// QML module (issue #143). Empty outside the gate.
     gate_keys_url: String,
+    /// `ROWPLAY_GATE_GRAB=window` (issue #102): the gate saves the shell
+    /// through `QQuickWindow::grabWindow` (QtTest's `grabImage`, in the
+    /// keyboard helper) instead of `grabToImage`. Off outside the gate.
+    gate_grab_window: bool,
+    /// `ROWPLAY_GATE_GRAB=swap` (issue #102): the gate issues each grab from
+    /// the next `frameSwapped` instead of its timer's tick. Off outside the
+    /// gate.
+    gate_grab_on_swap: bool,
+    /// The walk's checks of its replay captures (issue #102).
+    capture_check: CaptureCheck,
     /// Replay quality tier index (0 Low, 1 Medium, 2 High, 3 Ultra).
     quality_index: i32,
     /// Quality tier ids for the Settings picker, in index order. QML words
@@ -212,6 +223,9 @@ impl Default for SettingsBackend {
                 bench: crate::backend::test_env("ROWPLAY_REPLAY_BENCH").is_some(),
             },
             gate_keys_url: crate::backend::test_env("ROWPLAY_GATE_KEYS_QML").unwrap_or_default(),
+            gate_grab_window: grab_option("window"),
+            gate_grab_on_swap: grab_option("swap"),
+            capture_check: CaptureCheck::default(),
             quality_index: i32::from(prefs.replay_quality.unwrap_or(1)),
             quality_ids: QUALITY_IDS.iter().map(|&id| id.to_owned()).collect(),
             bench_mode: crate::backend::test_env("ROWPLAY_REPLAY_BENCH").is_some(),
@@ -331,6 +345,11 @@ impl SettingsBackend {
     // The gate's keyboard helper (tests/qml/GateKeys.qml): real key events
     // for the date fields' Tab path (issue #143).
     qproperty!("gateKeysUrl", Member = gate_keys_url, Constant);
+    // The gate's grab path (ROWPLAY_GATE_GRAB=window): QQuickWindow's
+    // grabWindow instead of grabToImage (issue #102).
+    qproperty!("gateGrabWindow", Member = gate_grab_window, Constant);
+    // ROWPLAY_GATE_GRAB=swap: each grab waits for the next presented frame.
+    qproperty!("gateGrabOnSwap", Member = gate_grab_on_swap, Constant);
     // Replay quality: 0 Low, 1 Medium, 2 High, 3 Ultra.
     qproperty!(
         "qualityIndex",
@@ -425,6 +444,46 @@ impl SettingsBackend {
             .and_then(|step| gate::next_step(self.gate_walk, step))
             .and_then(|next| i32::try_from(next).ok())
             .unwrap_or(-1)
+    }
+
+    /// Checks the replay capture `name` the gate just saved
+    /// (`backend::capture_check`, issue #102) and returns the line the walk
+    /// logs after "gate capture": its measurements, or "REFUSED" and the
+    /// likely cause, also for a capture the check cannot measure. A walk
+    /// leaves a capture unchecked only on the offscreen platform, which
+    /// draws no Quick 3D. `sport` is `Replay.sportIndex`, `platform` the QPA
+    /// plugin's name, and `x`, `y`, `width` and `height` the replay view as
+    /// fractions of the capture.
+    #[qslot]
+    // qtbridge passes QML strings to a slot as owned `String`s (bridge notes
+    // #20), and the slot's arguments are QML's call.
+    #[allow(clippy::too_many_arguments, clippy::needless_pass_by_value)]
+    fn gate_check_capture(
+        &mut self,
+        name: String,
+        sport: i32,
+        platform: String,
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+    ) -> String {
+        if !self.gate_mode {
+            return format!("{name} not checked: the gate is off");
+        }
+        // The offscreen platform draws no Quick 3D (bridge notes #17): every
+        // replay view is the window colour, by design rather than defect.
+        if platform == "offscreen" {
+            return format!("{name} not checked: the offscreen platform draws no Quick 3D");
+        }
+        let base = std::path::Path::new(&self.screenshot_dir).join(&name);
+        check_saved_capture(
+            &mut self.capture_check,
+            &name,
+            sport,
+            &base,
+            [x, y, width, height],
+        )
     }
 
     #[qslot]
@@ -661,11 +720,80 @@ impl QmlElement for SettingsBackend {
     const IS_SINGLETON: bool = true;
 }
 
+/// Whether `ROWPLAY_GATE_GRAB` names `option` (issue #102). It takes a
+/// comma-separated list: `window`, `swap` or `window,swap`.
+fn grab_option(option: &str) -> bool {
+    crate::backend::test_env("ROWPLAY_GATE_GRAB")
+        .is_some_and(|value| grab_options_name(&value, option))
+}
+
+fn grab_options_name(value: &str, option: &str) -> bool {
+    value.split(',').any(|part| part.trim() == option)
+}
+
+/// Whether the PNG at `path` has alpha 0 in every sampled pixel (one in
+/// eight in each direction); false when it cannot be read or has no alpha.
+/// The PPM twin cannot tell: Qt writes a transparent pixel there as black.
+/// Checks the replay capture saved as `base`'s PNG and PPM, whose replay
+/// view is `view` (x, y, width and height as fractions of the capture).
+/// Called only where Quick 3D draws, so a capture the check cannot measure
+/// is refused too: a fully transparent PNG as such, even without its PPM.
+fn check_saved_capture(
+    check: &mut CaptureCheck,
+    name: &str,
+    sport: i32,
+    base: &std::path::Path,
+    view: [f64; 4],
+) -> String {
+    let transparent = png_fully_transparent(&base.with_extension("png"));
+    let unreadable = |why| {
+        let refusal = if transparent {
+            Refusal::Transparent
+        } else {
+            Refusal::Unreadable { why }
+        };
+        capture_check::refuse(name, &refusal)
+    };
+    let Ok(bytes) = std::fs::read(base.with_extension("ppm")) else {
+        return unreadable("its PPM could not be read");
+    };
+    let Some(image) = parse_ppm(&bytes) else {
+        return unreadable("its PPM is not an 8-bit P6 image");
+    };
+    let [x, y, width, height] = view;
+    let Some(rect) = Rect::from_fractions(image.width, image.height, x, y, width, height) else {
+        return unreadable("the replay view is outside the capture");
+    };
+    check.assess(name, sport, &image, rect, transparent)
+}
+
+fn png_fully_transparent(path: &std::path::Path) -> bool {
+    let Some(image) = std::fs::read(path)
+        .ok()
+        .and_then(|bytes| cxx_qt_lib::QImage::from_data(&bytes, Some("PNG")))
+    else {
+        return false;
+    };
+    image_fully_transparent(&image)
+}
+
+/// Whether every sampled pixel of `image` has alpha 0; an opaque capture
+/// answers on its first pixel.
+fn image_fully_transparent(image: &cxx_qt_lib::QImage) -> bool {
+    image.has_alpha_channel()
+        && (0..image.height()).step_by(8).all(|y| {
+            (0..image.width())
+                .step_by(8)
+                .all(|x| image.pixel_color(x, y).alpha() == 0)
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
     use std::sync::mpsc::channel;
 
+    use cxx_qt_lib::{QColor, QImage, QImageFormat};
     use rowplay_core::demo::demo_details;
     use rowplay_platform::account::{AccountWriters, SignOutError};
     use rowplay_platform::concept2::MockConcept2Client;
@@ -675,7 +803,9 @@ mod tests {
     };
     use rowplay_platform::workout_cache::{InMemoryWorkoutCache, WorkoutCache};
 
-    use super::run_sign_out;
+    use super::{
+        CaptureCheck, check_saved_capture, grab_options_name, image_fully_transparent, run_sign_out,
+    };
 
     /// A token store whose clear fails (a locked keychain, say).
     #[derive(Default)]
@@ -735,5 +865,90 @@ mod tests {
             writers.lease().is_some(),
             "polls may start once it is applied"
         );
+    }
+
+    /// `ROWPLAY_GATE_GRAB` is a list of options, and only whole names count.
+    #[test]
+    fn the_grab_options_are_a_list_of_whole_names() {
+        assert!(grab_options_name("window", "window"));
+        assert!(!grab_options_name("window", "swap"));
+        assert!(grab_options_name("window, swap", "swap"));
+        assert!(grab_options_name("swap,window", "window"));
+        assert!(!grab_options_name("windows", "window"));
+        assert!(!grab_options_name("", "swap"));
+    }
+
+    fn filled(format: QImageFormat, colour: &QColor) -> QImage {
+        let mut image = QImage::from_width_height_and_format(40, 30, format);
+        image.fill(colour);
+        image
+    }
+
+    /// The issue #102 grabs: alpha 0 everywhere is refused, an opaque or a
+    /// partly transparent grab is not, and a format without alpha never is.
+    #[test]
+    fn a_fully_transparent_grab_is_told_from_an_opaque_one() {
+        let clear = QColor::from_rgba(0, 0, 0, 0);
+        assert!(image_fully_transparent(&filled(
+            QImageFormat::Format_ARGB32,
+            &clear
+        )));
+        assert!(!image_fully_transparent(&filled(
+            QImageFormat::Format_ARGB32,
+            &QColor::from_rgba(246, 246, 246, 255)
+        )));
+        let mut corner = filled(QImageFormat::Format_ARGB32, &clear);
+        corner.set_pixel_color(16, 8, &QColor::from_rgba(10, 20, 30, 255));
+        assert!(!image_fully_transparent(&corner));
+        assert!(!image_fully_transparent(&filled(
+            QImageFormat::Format_RGB32,
+            &clear
+        )));
+    }
+
+    /// A 1 × 1 PNG whose only pixel has alpha 0.
+    const TRANSPARENT_PNG: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\
+        \x44\x52\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\
+        \x0b\x49\x44\x41\x54\x78\x9c\x63\x60\x00\x02\x00\x00\x05\x00\x01\x7a\x5e\xab\x3f\x00\x00\
+        \x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+
+    /// Where Quick 3D draws, a replay capture the check cannot measure is
+    /// refused, never passed unchecked (issue #102); a transparent PNG is
+    /// refused as such even without its PPM.
+    #[test]
+    fn a_capture_the_check_cannot_measure_is_refused() {
+        let dir =
+            std::env::temp_dir().join(format!("rowplay-capture-check-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("create the capture folder");
+        let mut check = CaptureCheck::default();
+        let whole = [0.0, 0.0, 1.0, 1.0];
+        let mut line = |name: &str, view: [f64; 4]| {
+            check_saved_capture(&mut check, name, 0, &dir.join(name), view)
+        };
+        assert!(
+            line("replay-row", whole)
+                .starts_with("REFUSED replay-row: could not be checked: its PPM could not be read"),
+            "a missing PPM"
+        );
+        std::fs::write(dir.join("replay-ski.ppm"), b"P3\n1 1\n255\n0 0 0\n").expect("write");
+        assert!(
+            line("replay-ski", whole).starts_with(
+                "REFUSED replay-ski: could not be checked: its PPM is not an 8-bit P6 image"
+            ),
+            "a PPM that is not P6"
+        );
+        std::fs::write(dir.join("replay-bike.ppm"), b"P6\n1 1\n255\n\x10\x20\x30").expect("write");
+        assert!(
+            line("replay-bike", [1.5, 0.0, 0.5, 1.0]).starts_with(
+                "REFUSED replay-bike: could not be checked: the replay view is outside the capture"
+            ),
+            "a view outside the capture"
+        );
+        std::fs::write(dir.join("replay-ghost.png"), TRANSPARENT_PNG).expect("write");
+        assert!(
+            line("replay-ghost", whole).starts_with("REFUSED replay-ghost: fully transparent"),
+            "a transparent PNG without its PPM"
+        );
+        std::fs::remove_dir_all(&dir).expect("remove the capture folder");
     }
 }

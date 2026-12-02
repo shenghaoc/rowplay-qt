@@ -1508,7 +1508,17 @@ that DO capture the 3D scene:
   and zero black samples across a 96-point grid over the `View3D`
   region.
 - The author's RHEL box (Wayland, Intel UHD 630), used for the Phase 7
-  T8 baseline.
+  T8 baseline. **Not on hardware GL at `main` since issue #102**: there the
+  gate's replay grabs came back blank, fully transparent or showing the
+  previous sport, while every grab logged "saved". The same walk with
+  `LIBGL_ALWAYS_SOFTWARE=1` captured correctly. The cause is open.
+  - The walks this section's 2026-09-20 note records on that box set
+    `QSG_NO_VSYNC=1`, and the #102 run did not.
+  - Both walks predate the gate's frame driver and 15-tick settle
+    (2026-09-24), and either difference is a suspect.
+  - Since #102 the gate checks every replay grab and refuses a transparent,
+    flat or previous-sport capture (AGENTS.md, "Gate profiles"), so a bad
+    hardware capture fails the walk instead of entering a baseline.
 - macOS in a real window: `QT_QPA_PLATFORM=cocoa QSG_RHI_BACKEND=metal
   ROWPLAY_PHASE_SHOTS=1 ROWPLAY_SMOKE_SCREENSHOT_DIR=…
   cargo test -p rowplay-app --test qml_runtime_gate` (the test keeps a
