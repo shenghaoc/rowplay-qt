@@ -275,7 +275,7 @@ ApplicationWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         glyph: "sidebar.left"
                         text: Tr.t("dashboard.sectionWorkoutsEyebrow")
-                        shortcutText: sidebarShortcut.nativeText
+                        shortcutText: Tr.keys(sidebarShortcut)
                         checkable: true
                         checked: sidebarDrawer.shown
                         onClicked: root.toggleSidebar(visualFocus)
@@ -296,9 +296,10 @@ ApplicationWindow {
                         // returns to the workout, where the web's
                         // "Back to dashboard" would name the wrong place.
                         CommandButton {
+                            id: closeReplayButton
                             glyph: "chevron.left"
                             text: Tr.t("replay.closePanel")
-                            shortcutText: escapeShortcut.nativeText
+                            shortcutText: Tr.keys(escapeShortcut)
                             onClicked: Library.closeReplay()
                         }
                         Label {
@@ -356,7 +357,7 @@ ApplicationWindow {
                         CommandButton {
                             glyph: "arrow.clockwise"
                             text: Tr.t("pwa.reload")
-                            shortcutText: refreshShortcut.nativeText
+                            shortcutText: Tr.keys(refreshShortcut)
                             enabled: !Sync.isRunning
                             onClicked: Library.reload()
                         }
@@ -364,9 +365,8 @@ ApplicationWindow {
                         CommandButton {
                             glyph: "sliders"
                             text: Tr.t("settings.title")
-                            shortcutText: preferencesShortcut.nativeText.length > 0
-                                          ? preferencesShortcut.nativeText
-                                          : preferencesFallback.nativeText
+                            shortcutText: Tr.keys(preferencesShortcut.nativeText.length > 0
+                                                  ? preferencesShortcut : preferencesFallback)
                             checkable: true
                             checked: root.screenIndex === 2
                             onClicked: root.toggleSettings()
@@ -935,6 +935,11 @@ ApplicationWindow {
         const titles = ["About %1", "Preferences...", "Quit %1"].map(
             source => encodeURIComponent(qsTranslate("MAC_APPLICATION_MENU", source)))
         console.log("gate app menu " + Qt.uiLanguage + ": " + titles.join(" | "))
+        // Qt's key names follow too ("Échap" in French): a tooltip's must
+        // read what the shortcut says now, not at start-up (Tr.keys).
+        console.log("gate shortcut text " + Qt.uiLanguage + ": "
+                    + encodeURIComponent(closeReplayButton.shortcutText) + " | "
+                    + encodeURIComponent(escapeShortcut.nativeText))
     }
 
     function logGateAccent() {
@@ -1082,10 +1087,12 @@ ApplicationWindow {
         }
 
         // The platform's own chords, read from the shortcuts (F5, F9 and Alt+Left on Linux and
-        // Windows; ⌘R, ⌃⌘S and ⌘[ on macOS), never assumed.
-        const refresh = keys.chord(refreshShortcut.nativeText)
-        const back = keys.chord(backShortcut.nativeText)
-        const sidebarChord = keys.chord(sidebarShortcut.nativeText)
+        // Windows; ⌘R, ⌃⌘S and ⌘[ on macOS), never assumed. Their portable text: Qt translates
+        // the native one into the UI language (#80; "Alt+Gauche" in French, the walk's language
+        // here).
+        const refresh = keys.chord(refreshShortcut.portableText)
+        const back = keys.chord(backShortcut.portableText)
+        const sidebarChord = keys.chord(sidebarShortcut.portableText)
         console.log("gate keys: chords: refresh", refresh.text, "| back", back.text, "| sidebar", sidebarChord.text)
 
         // The Refresh chord reloads the library once (libraryChanged fires).
@@ -1105,10 +1112,10 @@ ApplicationWindow {
         // Ctrl+, is only the fallback where the platform has none. On macOS the application
         // menu owns it and the shortcut is disabled: the walk says so and opens the settings
         // directly.
-        const platformChord = preferencesShortcut.enabled && preferencesShortcut.nativeText.length > 0
+        const platformChord = preferencesShortcut.enabled && preferencesShortcut.portableText.length > 0
         const menuOwned = !platformChord && !preferencesFallback.enabled
-        const chord = menuOwned ? null : keys.chord(platformChord ? preferencesShortcut.nativeText
-                                                                  : preferencesFallback.nativeText)
+        const chord = menuOwned ? null : keys.chord(platformChord ? preferencesShortcut.portableText
+                                                                  : preferencesFallback.portableText)
         if (chord) {
             console.log("gate keys: Preferences chord is", chord.text)
             keys.press(chord.key, chord.modifiers)
@@ -1218,8 +1225,8 @@ ApplicationWindow {
     /// exits non-zero.
     function gateQuit() {
         gateTimer.running = false
-        if (gateKeys.item && root.active && quitShortcut.enabled && quitShortcut.nativeText.length > 0) {
-            const quit = gateKeys.item.chord(quitShortcut.nativeText)
+        if (gateKeys.item && root.active && quitShortcut.enabled && quitShortcut.portableText.length > 0) {
+            const quit = gateKeys.item.chord(quitShortcut.portableText)
             console.log("gate keys: Ctrl+Q sent", quit.text)
             gateKeys.item.press(quit.key, quit.modifiers)
             gateQuitFallback.start()
@@ -1869,7 +1876,7 @@ ApplicationWindow {
                 // the helper is unavailable or the window is not active (no
                 // window manager: shortcuts do not fire).
                 if (gateKeys.item && root.active) {
-                    const back = gateKeys.item.chord(backShortcut.nativeText)
+                    const back = gateKeys.item.chord(backShortcut.portableText)
                     gateKeys.item.press(back.key, back.modifiers)
                 } else {
                     root.goBack()

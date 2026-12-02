@@ -624,7 +624,7 @@ Item {
                     id: playButton
                     glyph: Replay.playing ? "pause" : "play"
                     text: Replay.playing ? Tr.t("replay.pause") : Tr.t("replay.play")
-                    shortcutText: playShortcut.nativeText
+                    shortcutText: Tr.keys(playShortcut)
                     icon.width: Theme.px(18)
                     icon.height: Theme.px(18)
                     containmentMask: HitArea {

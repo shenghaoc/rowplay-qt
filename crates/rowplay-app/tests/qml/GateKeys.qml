@@ -36,11 +36,13 @@ Item {
         events.keyClick(Qt.Key_Backtab, Qt.ShiftModifier, -1)
     }
 
-    /// A shortcut's native text as the key and modifiers that send it: "Ctrl+Shift+,", "Alt+Left",
-    /// "F5", and macOS's glyphs ("⌘,", "⌃⌘S", "⌘[": ⌘ is Qt's Control, ⌃ is Qt's Meta). The shell's
-    /// chords differ by platform (Preferences is Ctrl+Shift+, under KDE and ⌘, on a Mac; Refresh is
-    /// F5 or ⌘R; the sidebar's is F9 or ⌃⌘S), so the gate reads them from the shortcuts and never
-    /// assumes one. Returns {text, key, modifiers}; key is 0 for a name it does not know.
+    /// A shortcut's text as the key and modifiers that send it: "Ctrl+Shift+,", "Alt+Left", "F5",
+    /// "Meta+Ctrl+S" (on macOS Qt's Ctrl is ⌘ and its Meta is ⌃), and macOS's glyphs ("⌘,", "⌃⌘S",
+    /// "⌘["). The shell's chords differ by platform (Preferences is Ctrl+Shift+, under KDE and ⌘,
+    /// on a Mac; Refresh is F5 or ⌘R; the sidebar's is F9 or ⌃⌘S), so the gate reads them from the
+    /// shortcuts and never assumes one. Pass a shortcut's `portableText`: Qt translates
+    /// `nativeText` into the UI language ("Alt+Gauche", "Strg+R"; #80). Returns {text, key,
+    /// modifiers}; key is 0 for a name it does not know.
     function chord(text) {
         const glyphs = { "\u2318": Qt.ControlModifier, "\u2303": Qt.MetaModifier, "\u2325": Qt.AltModifier, "\u21e7": Qt.ShiftModifier }
         const words = { "Ctrl": Qt.ControlModifier, "Shift": Qt.ShiftModifier, "Alt": Qt.AltModifier, "Meta": Qt.MetaModifier }

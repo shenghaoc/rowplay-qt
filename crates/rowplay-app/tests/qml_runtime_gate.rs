@@ -897,6 +897,51 @@ fn assert_app_menu_titles(combined: &str) {
     }
 }
 
+/// Qt's key names follow a live language switch in our tooltips too (#80).
+/// Qt translates `nativeText` from its own catalogue, but a `Shortcut` does
+/// not notify a language change, so a tooltip bound to it kept the start-up
+/// language's name. After each switch the walk logs the Close button's
+/// shortcut text beside Escape's current `nativeText` (percent-encoded, as
+/// the application-menu probe is): they must agree, and the French one is
+/// Qt's own translation, not English.
+fn assert_shortcut_texts_follow_the_language(combined: &str) {
+    let mut seen = std::collections::BTreeMap::new();
+    for line in combined.lines() {
+        let Some((_, rest)) = line.split_once("gate shortcut text ") else {
+            continue;
+        };
+        let (language, texts) = rest
+            .split_once(": ")
+            .unwrap_or_else(|| panic!("malformed shortcut probe {line:?}"));
+        let decoded: Vec<String> = texts
+            .split(" | ")
+            .map(|text| {
+                percent_decode_str(text)
+                    .decode_utf8()
+                    .unwrap_or_else(|error| panic!("shortcut probe {line:?}: {error}"))
+                    .into_owned()
+            })
+            .collect();
+        assert_eq!(decoded.len(), 2, "malformed shortcut probe {line:?}");
+        assert_eq!(
+            decoded[0], decoded[1],
+            "{language}: the Close button's tooltip names Escape {:?}, the shortcut says {:?}",
+            decoded[0], decoded[1]
+        );
+        seen.insert(language.to_owned(), decoded[1].clone());
+    }
+    let languages: Vec<&str> = seen.keys().map(String::as_str).collect();
+    assert_eq!(
+        languages,
+        ["de", "en", "es", "fr", "ja", "zh"],
+        "the walk logged no shortcut probe for some language"
+    );
+    assert_ne!(
+        seen["fr"], seen["en"],
+        "Escape's name did not follow the switch to French: qtbase_fr.qm did not load"
+    );
+}
+
 /// The shell walk's assertions: languages, members, accent, keys, syncs,
 /// settings over a replay, the date range, timezones and width classes.
 /// Every profile but `captures` runs these steps.
@@ -940,6 +985,7 @@ fn assert_shell_walk(combined: &str, quick: bool) {
          output:\n{combined}"
     );
     assert_app_menu_titles(combined);
+    assert_shortcut_texts_follow_the_language(combined);
     assert!(
         combined.contains("gate speed focus: true"),
         "the checked playback speed did not take keyboard focus\noutput:\n{combined}"
