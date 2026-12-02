@@ -4,7 +4,7 @@ use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure;
 use rowplay_core::replay::rig_pose::solve_rig_pose;
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-use rowplay_viewmodel::replay::athlete::read_v4;
+use rowplay_viewmodel::replay::athlete::read_athlete;
 use rowplay_viewmodel::replay::grip::{
     closure_options, collect_hand_chains, grip_frames, warped_cycle,
 };
@@ -12,11 +12,11 @@ use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
 use serde_json::json;
 
 fn main() {
-    let athlete = read_v4(
-        include_bytes!("../../../assets/replay/rowplay-athlete-v4.glb"),
-        include_str!("../../../assets/replay/rowplay-athlete-v4.contract.json"),
+    let athlete = read_athlete(
+        include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb"),
+        include_str!("../../../assets/replay/authored/rowplay-athlete.contract.json"),
     )
-    .expect("vendored V4");
+    .expect("the athlete pack");
     let solver = PoseSolver::new(&athlete).expect("solver");
     let mut reports = Vec::new();
     for (sport, name, steps) in [

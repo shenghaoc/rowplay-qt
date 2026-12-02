@@ -13,23 +13,35 @@ The owner has accepted Route 3A under
 [ADR 0019](decisions/0019-reviewed-cc0-athlete-source.md): rebuild from the
 exact reviewed CC0 Human Base Meshes v1.4.1 snapshot, with a 60k exported
 triangle target and 75k hard ceiling. Phase 5.4 is in progress in draft PR
-#141 (the dependent athlete candidate), not complete;
-Two athletes exist, with different status:
+#141 (blocked, do not merge), not complete.
 
-- **V4** is the accepted production athlete. It is the one the app converts,
-  packages and runs, and the one the web parity assertions apply to.
-- **V5** is the draft rebuild, a candidate that is **not accepted**. Only a
-  build with the `athlete-v5` feature converts, packages and runs it. It is
-  **blocked at Layer B acceptance**: native deformation needs refinement,
-  and its anatomical arm cannot reach the BikeErg and SkiErg hand targets
-  that V4's longer arm reaches. See the
-  [measured blocker and options](blender-phase5-athlete-rebuild.md).
+There is one athlete, with no versions (owner decision, 2026-12-02):
+
+- **The athlete** is the modelled one, rebuilt from the reviewed CC0
+  snapshot. The app converts, packages and draws it in every build; there
+  is no Cargo feature. It is **not accepted**. It is **blocked at Layer B
+  acceptance**: native deformation needs refinement. Its anatomical arm
+  cannot reach the web's BikeErg and SkiErg hand targets, so the motion and
+  contact contract adapts to its measured reach
+  ([ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md)). After the
+  adaptation the BikeErg closes; SkiErg and RowErg residuals and wrist
+  jumps are recorded as open. See the
+  [measured blocker, options and results](blender-phase5-athlete-rebuild.md).
   Layer C has not started; this is not an accepted athlete freeze.
+- **The old athlete**, vendored from the web's hero athlete, is removed. Git
+  history is the archive. The audit documents and evidence that call it
+  "V4" stay as written.
+- **The web reference rig** (`tests/fixtures/web-reference-rig.glb` and its
+  contract) is the web's hero athlete without its mesh. The pose solver's
+  web-parity tests load it. It is test-only: never built, packaged or
+  drawn.
 
-Licences: V4 is MIT (rowplay) over a CC0-1.0 base, as vendored. V5's
-`.blend`, GLB and contract are `MIT AND CC0-1.0` (CC0 anatomical base, MIT
-RowPlay modifications), and its unchanged source snapshot is CC0-1.0. All
-tooling is GPL-3.0-or-later. `ASSET_PROVENANCE.md` has the file rows.
+Licences: the athlete's `.blend`, GLB and contract are `MIT AND CC0-1.0`
+(CC0 anatomical base, MIT RowPlay modifications), and its unchanged source
+snapshot is CC0-1.0. Its motion source
+(`authored/sources/rowplay-athlete-motion.json`) and the web reference rig
+are MIT (rowplay). All tooling is GPL-3.0-or-later. `ASSET_PROVENANCE.md`
+and `tests/fixtures/PROVENANCE.md` have the file rows.
 
 The 7.8 m shell contract, chase camera and loop remain the baseline too.
 See `docs/blender-audit.md` and `tools/blender/README.md` for completed work.
@@ -126,9 +138,9 @@ athlete-route choice; no contact architecture is selected.
 [Phase 5.2 athlete audit](blender-phase5-athlete-audit.md) is complete: the
 canonical base comparison, bilateral anatomy/helper overlays, regional
 topology/weight metrics, native replay deformation and material/normal-only
-experiment are recorded. Production V4 is unchanged. The
+experiment are recorded. That audit changed nothing in the old athlete. The
 [Phase 5.3 recommendation](blender-phase5-athlete-recommendation.md) is
-complete: it recommends Route 3A — replace the V4 adaptation by rebuilding
+complete: it recommends Route 3A — replace the old athlete's adaptation by rebuilding
 from the already reviewed CC0 Human Base Meshes v1.4.1 snapshot as a
 reviewed `.blend` (fallback: an owner-authored sculpt on the same
 pipeline) — with a 60,000 exported-triangle target and 75,000 hard
@@ -145,8 +157,8 @@ continues to govern procedural versus modelled Blender source of truth;
 ADR 0002 governs common-asset licensing and provenance with ADR 0019's narrow
 source exception.
 The [Blender tooling guide](../tools/blender/README.md) follows ADR 0017:
-V4 remains the audit baseline, and the 60k target / 75k ceiling is approved
-before substantial modeling. The old 40k proposal
+the old athlete was the audit baseline, and the 60k target / 75k ceiling was
+approved before substantial modeling. The old 40k proposal
 is historical, not an active budget.
 
 [Phase 5's spec](../.kiro/specs/blender-05-athlete-contact/tasks.md) starts
@@ -157,7 +169,7 @@ closure counts do not establish contact of the rendered skin. Measure that
 skin against equipment, capture the required contact phases, classify each
 defect and correct it in its owning layer; no arbitrary QML offsets.
 
-Only then does 5.2 audit V4 geometry, proportions, rigging/deformation and
+Only then does 5.2 audit the old athlete's geometry, proportions, rigging/deformation and
 presentation, including a material/normal-only experiment in Qt. Recommend
 retaining, refining, replacing from a permissive base, or an owner-authored
 sculpt; report skeleton/helper/digit/weight reuse and set an athlete triangle
@@ -201,6 +213,12 @@ the web's rig and lane constants) and the CC0 base mesh of the athlete the
 shell is fitted to.
 
 ## Original implementation roadmap
+
+In the delivered phases below, "the V4 athlete" and
+`rowplay-athlete-v4.glb` name the old athlete: the web's hero athlete as
+vendored then. It was removed on 2026-12-02, and git history is the archive.
+The app now draws the modelled athlete (Blender Phase 5 above). "V4" also
+stays in the web's own names (its contract schema, controller and joints).
 
 rowplay-qt ports rowplay (SvelteKit + three.js, canonical) to a cross-platform
 desktop app: Rust for all logic, Qt Bridges for Rust to QML, Qt Quick 3D for the

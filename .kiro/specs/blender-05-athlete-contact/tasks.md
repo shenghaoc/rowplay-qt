@@ -20,9 +20,14 @@ Blender Phases 1–4 are merged and complete.
 This is the Blender roadmap, separate from the original implementation phases.
 [ADR 0017](../../../docs/decisions/0017-athlete-contact-truth-and-hero-fit.md) brings
 athlete refinement/replacement back into scope as an intentional visual
-divergence from the web V4 athlete. V4 remains the production baseline until
-the approved replacement passes its integration and acceptance gates. The
-original roadmap PR implemented none of these tasks.
+divergence from the web's hero athlete. The original roadmap PR implemented
+none of these tasks.
+
+On 2026-12-02 the owner decided that there are no athlete versions. There is
+one athlete, the modelled one, and git history is the archive. The old
+athlete (vendored from the web) is removed. In this file "the old athlete"
+names it, and "the athlete" names the modelled one. The athlete's acceptance
+is still open; see Phase 5.4.
 
 Order: correct the authoritative seat/pelvis reference, understand the contact
 chain, audit the human asset, obtain the owner's decision, then implement the
@@ -58,7 +63,7 @@ measurements performed by this roadmap PR. Reproduce them after Step 0.
 | --- | --- | --- |
 | RowErg | `the_composed_oar_grip_target_matches_the_web_hand_target` in `crates/rowplay-viewmodel/src/replay/pose.rs` pins the composed grip target to the web hand target at 1e-9; the closure and runtime gate report 10/10 digit contacts. The rendered hand still visually reads wrong against the oar. | Logical contact parity is not sufficient evidence of correct visible contact. Test hand-bone orientation, helper-joint placement, digit-chain proportions, skin weights, hand mesh proportions, palm thickness, grip-seat geometry and target-point versus deformed-skin location. |
 | SkiErg | `crates/rowplay-app/tests/qml_runtime_gate.rs` records 8/10 digit contacts from `replay-current-main-grips.json`: both pinkies stay short of the pole. The source map and parity audit record pole/hand-target motion concerns, including plant/contact behavior; visible hand/pole contact remains wrong. | The digit shortfall, motion behavior and visible skin failure need separate diagnoses. Distinguish pole motion/plant target, hand-target/IK, wrist orientation, digit-helper geometry and skinned hand geometry. Correct or isolate solver-level errors before blaming the mesh. |
-| BikeErg | The handlebar-anchor parity test and 10/10 closure provide a control case with simpler contact geometry and stronger existing parity. | Use it to distinguish global V4 hands/skin failures from cylindrical-closure, SkiErg-specific or motion-solve failures; it is not proof of skin contact by itself. |
+| BikeErg | The handlebar-anchor parity test and 10/10 closure provide a control case with simpler contact geometry and stronger existing parity. | Use it to distinguish global hand/skin failures of the old athlete from cylindrical-closure, SkiErg-specific or motion-solve failures; it is not proof of skin contact by itself. |
 
 Read the [source-map divergences](../../../docs/source-map.md#divergences-recorded-by-the-rust-port)
 and [parity audit](../../../docs/parity-coverage.md) with their chronology.
@@ -146,7 +151,7 @@ increased finger limits without evidence, or skin-weight edits merely to force
 numerical contact. Future acceptance must rerun the actual-skin instrument
 and native Qt phase evidence against the chosen athlete, not only helper tests.
 
-## Phase 5.2 — Existing V4 athlete audit
+## Phase 5.2 — Audit of the old athlete
 
 Only after the contact chain is understood, inspect the athlete itself against
 the corrected Step 0 reference.
@@ -162,7 +167,7 @@ the corrected Step 0 reference.
   painting and pose, including combinations. Separate it from contact-chain
   defects rather than calling every problem a bad mannequin.
 - [x] Run a **material/normal-only improvement experiment in Qt on the
-  existing V4 mesh** before concluding geometry must be replaced. Hold mesh
+  old athlete's mesh** before concluding geometry must be replaced. Hold mesh
   geometry, rig and pose fixed; compare flat material treatment, normals,
   roughness, skin/fabric separation and lighting response under controlled
   Qt views. Diagnose the lighting contribution separately. This experiment
@@ -180,12 +185,12 @@ records the route analysis, the reuse decisions and the budget.
 **Owner decision accepted on 2026-09-27; Phase 5.4 authorized.**
 
 - [x] Recommend one route, with evidence and tradeoffs:
-  1. Retain V4 geometry and improve presentation.
-  2. Substantially refine V4 in Blender.
-  3. Replace V4 using a permissively licensed base human.
+  1. Retain the old athlete's geometry and improve presentation.
+  2. Substantially refine the old athlete in Blender.
+  3. Replace the old athlete using a permissively licensed base human.
   4. Owner-authored sculpt, with the agent handling rig/export/validation.
 
-  Recommended: Route 3 (variant 3A) — replace the V4 adaptation by
+  Recommended: Route 3 (variant 3A) — replace the old athlete's adaptation by
   rebuilding from the already reviewed CC0 Human Base Meshes v1.4.1
   snapshot as a reviewed `.blend` in this repository. Fallback: Route 4 on
   the same pipeline only after a further owner decision. The owner accepted
@@ -240,31 +245,81 @@ governance first (documentation only), authored athlete/runtime integration
 second, final contact calibration/acceptance third. Do not merge the stack
 or request/retrigger AI/code-bot review; normal CI runs on each PR.
 
-Current implementation: V5 candidate source, deterministic outputs and static
-Qt integration are committed on the draft Layer B. **Acceptance is blocked**;
+Current implementation: the athlete's source, deterministic outputs and
+static Qt integration are committed on the draft Layer B (draft PR #141,
+blocked, do not merge). **Acceptance is blocked**;
 see the [native reach/deformation report](../../../docs/blender-phase5-athlete-rebuild.md).
-At bike quarter-cycle, even unrestricted rotations cannot bring any candidate
-palm skin within 18.8 mm of the actual hood with the fixed shoulder posture.
-The current skin gap is 83.2 mm. Native deformation also needs refinement.
-The checklist remains open as a whole; Layer C/final calibration has not
-started. No tolerance, equipment, replay posture or phase boundary is changed
-to evade the failure. Route 4 has not been invoked.
+With the web's unadapted contract, at bike quarter-cycle, even unrestricted
+rotations cannot bring any palm skin within 18.8 mm of the actual hood with
+the fixed shoulder posture; the skin gap measured then was 83.2 mm. Native
+deformation also needs refinement. The Layer B rerun, with ADR 0020's reach
+adaptation, is in progress. The checklist remains open as a whole; Layer
+C/final calibration has not started. No tolerance or equipment is changed
+to evade the failure. The replay posture and the SkiErg hand arc change only
+as [ADR 0020](../../../docs/decisions/0020-contract-adapts-to-the-athlete.md)
+decides. Route 4 has not been invoked.
+
+Decisions and changes of 2026-12-02:
+
+- [x] **Contract adaptation (ADR 0020).** The motion and contact contract
+  adapts to the athlete's measured reach: the SkiErg hand arc by reach
+  ratio, the BikeErg hip hinge with a cited torso bound. Derived, never
+  fitted. RowErg feet and oar go to Phase 6.
+- [x] **No athlete versions (owner decision).** There is one athlete. The
+  `athlete-v5` Cargo feature, its CI step and its packaging hook are
+  removed, so the adaptation applies to the athlete unconditionally. This
+  is not an acceptance of the athlete.
+- [x] **Old athlete removed.** `assets/replay/rowplay-athlete-v4.glb` and its
+  contract are deleted. Git history is the archive. The Phase 5.1/5.2 audit
+  CLIs that needed that asset are removed with it; `contact_skin.py`,
+  `audit_athlete.py`, `capture_contact.py` and `athlete_evidence.py` remain
+  as libraries. The retained evidence under `docs/evidence/` is unchanged.
+- [x] **Renames.** `assets/replay/authored/rowplay-athlete.blend`, `.glb`
+  and `.contract.json`; contract `assetIdentity` `rowplay-athlete`; objects
+  `rowplayAthlete` and `rowplay-athlete-root`. Three datablock names in the
+  `.blend` were renamed by script. The exported GLB's binary chunk is
+  byte-identical before and after; only names in its JSON differ.
+- [x] **Motion source.**
+  `assets/replay/authored/sources/rowplay-athlete-motion.json` (MIT) holds
+  the three cycle clips, the bone/helper hierarchy, the contract's
+  animation block and the animated joints' bind rotations, extracted from
+  the web's hero athlete pack by `tools/blender/athlete_motion_source.py`.
+  `export_athlete.py` reads it instead of the old GLB.
+- [x] **Web reference rig.** `tests/fixtures/web-reference-rig.glb` and
+  `web-reference-rig.contract.json` (`tools/gen-web-reference-rig.py`) hold
+  the web's hero athlete without its mesh. The pose solver's 32 web-parity
+  unit tests load it and pass unchanged. It takes no reach adaptation. It
+  is test-only: never built, packaged or drawn.
+- [x] **Blender 5.3.0 export pin.** The athlete's export pin moved from
+  Blender 5.2.2 LTS to 5.3.0 in its own commit. The repeat export is
+  byte-identical; only the glTF generator string differed from the 5.2.2
+  export.
+- [x] **Gate counts.** The runtime gate expects the athlete's own
+  digit-contact counts: RowErg 8/10 (both thumbs open, recorded and not
+  accepted, until Layer C), SkiErg 10/10, BikeErg 10/10. `rowplay-core`'s
+  `grip_closure_parity` keeps the pure closure's web parity.
+- [ ] **Open after the adaptation (dense 2000-step sweep).** RowErg: the
+  wrist jumps 97.3 mm in one step near the finish, and the hands miss by up
+  to 8.4 mm. SkiErg: the hands miss by up to 94.3 mm, and the wrist jumps
+  102.3 mm in one step. Recorded as open, not accepted
+  (`closure_residuals_and_continuity_over_the_dense_sweep`).
 
 - [ ] Implement only the selected route. An artistically modeled human uses a
   reviewed `.blend` source plus deterministic export/validation tooling.
   It stores the final anatomy, skeleton, helpers and all newly authored skin
-  weights. Do not create a Python human-body generator, repeat V4's segment
-  scaling or carry forward its region-threshold weights. Exporters inspect,
+  weights. Do not create a Python human-body generator, repeat the old
+  athlete's segment scaling or carry forward its region-threshold weights. Exporters inspect,
   validate and export the authored source; they do not recreate it.
-- [ ] Give the replacement a distinct identity; preserve V4 bytes and old
-  audit evidence. Switch build-time Balsam/static Qt integration to the new
-  committed GLB and stop converting/packaging V4 when runtime no longer needs
-  it. No normal-build Blender dependency, RuntimeLoader, runtime download,
+- [ ] Give the athlete one identity with no version (`rowplay-athlete`;
+  owner decision, 2026-12-02). Preserve the old audit evidence; the old
+  athlete's bytes are removed, and git history is the archive. Build-time
+  Balsam/static Qt integration uses the committed GLB, and nothing converts
+  or packages the old athlete. No normal-build Blender dependency, RuntimeLoader, runtime download,
   new scene discovery or additional per-frame bridge crossing.
 - [ ] Preserve plausible source anatomy, preferably with mostly global
   scaling near the existing 1.87–1.90 m hero scale. Record height, shoulder
   breadth, arm/forearm/hand/thigh/shin/foot dimensions and joint centres
-  against the reviewed source and V4. Measure palms, webbing, thumb bases,
+  against the reviewed source and the old athlete. Measure palms, webbing, thumb bases,
   digit lengths, MCP/PIP/DIP landmarks and fingertip extents. Fit the semantic
   skeleton to the anatomy, not anatomy to the old rest skeleton.
 - [ ] Validate complete exported triangle counts (target 60k, reject over
@@ -288,12 +343,12 @@ to evade the failure. Route 4 has not been invoked.
 - [ ] **Before contact calibration**, accept native Qt deformation at row
   catch/mid-drive/finish/half-slide, ski approach/pull/release/recovery and
   representative bike phases. Compare measurable shoulder, elbow, forearm,
-  wrist, palm/digit, torso, hip, knee and ankle deformation against V4; inspect
-  normal, clay and production material views with fixed camera/equipment.
+  wrist, palm/digit, torso, hip, knee and ankle deformation against the old
+  athlete's retained evidence; inspect normal, clay and production material views with fixed camera/equipment.
 - [ ] Calibrate final contact against the actual final hand mesh: palm
   dimensions, finger lengths, joint centres, grip-seat depth, flesh-radius
   assumptions and helper pivots must match that geometry. Do not blindly
-  inherit V4 helper offsets or contact geometry for a refined/replacement mesh.
+  inherit the old athlete's helper offsets or contact geometry for a refined/replacement mesh.
 - [ ] Re-run the actual-skin measurements, phase captures and deformation
   checks for the final athlete, with numerical and Qt visual acceptance,
   deterministic export, triangle-budget checks, provenance and parity evidence.

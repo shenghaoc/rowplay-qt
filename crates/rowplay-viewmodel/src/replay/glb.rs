@@ -97,8 +97,8 @@ pub enum AssetError {
         /// What failed.
         reason: String,
     },
-    /// The V4 athlete pack contradicts its contract JSON or cannot be decoded.
-    #[error("replay athlete V4 pack invalid: {0}")]
+    /// The athlete pack contradicts its contract JSON or cannot be decoded.
+    #[error("replay athlete pack invalid: {0}")]
     Athlete(String),
     /// A mesh attribute accessor declares non-finite bounds.
     #[error("replay asset geometry {node} invalid: {reason}")]

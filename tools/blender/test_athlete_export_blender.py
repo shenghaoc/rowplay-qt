@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Run with Blender's Python to fault-inject the V5 output validator.
+"""Run with Blender's Python to fault-inject the athlete output validator.
 
 blender -b --python-exit-code 1 --python tools/blender/test_athlete_export_blender.py
 Ordinary unittest discovery skips this class when mathutils is unavailable.
@@ -23,7 +23,7 @@ except ImportError:
 @unittest.skipUnless(HAS_BLENDER, 'requires Blender mathutils; run the documented Blender command')
 class ExportValidatorTests(unittest.TestCase):
     def setUp(self):
-        self.doc,self.binary = read_glb(ROOT/'assets/replay/authored/rowplay-athlete-v5.glb')
+        self.doc,self.binary = read_glb(ROOT/'assets/replay/authored/rowplay-athlete.glb')
 
     def validate(self):
         return validate_output(self.doc,self.binary)

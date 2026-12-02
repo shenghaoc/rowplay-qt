@@ -1,5 +1,9 @@
 # Direction C audit and acceptance
 
+Note (2026-12-02): in this document "V4" means the old athlete. It was
+vendored from the web and removed on 2026-12-02; git history is the
+archive. "V5" means the athlete: there is one athlete, with no versions.
+
 ## Baseline
 
 The reproducible inventory is [blender-asset-inventory.md](blender-asset-inventory.md).

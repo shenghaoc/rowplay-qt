@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The V4 athlete pack: skin joints, rest hierarchy and the three authored
-//! cycle clips read out of `rowplay-athlete-v4.glb` and cross-checked against
-//! `rowplay-athlete-v4.contract.json` (Phase 5b spec R2.2, task T3).
+//! The athlete pack: skin joints, rest hierarchy and the three cycle clips
+//! read out of `rowplay-athlete.glb` and cross-checked against
+//! `rowplay-athlete.contract.json` (Phase 5b spec R2.2, task T3). The pack
+//! keeps the web contract's schema and joint names (`rowplay.replay.athlete.v4`,
+//! `v4Hips`, ...). The same reader loads the web reference rig, the web's hero
+//! athlete without its mesh, for the pose solver's web-parity tests.
 //!
 //! Rust evaluates the clips itself (`balsam --removeComponentAnimations`
 //! strips them from the QML component): a clip is sampled to per-joint local
@@ -22,6 +25,10 @@ use super::glb::{Node, chunks, parse_nodes};
 
 /// Component type code of `float32` in glTF.
 const FLOAT32: u64 = 5126;
+
+/// `assetIdentity` of the modelled athlete's contract. The web reference rig's
+/// contract carries no identity, hand calibration or export pin.
+const MODELLED_IDENTITY: &str = "rowplay-athlete";
 
 /// Complete material vocabulary of the authored athlete.
 pub const ATHLETE_MATERIAL_ROLES: [&str; 8] = [
@@ -105,9 +112,9 @@ pub struct Clip {
     pub channels: Vec<Channel>,
 }
 
-/// The loaded and cross-checked V4 athlete.
+/// The loaded and cross-checked athlete.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct V4Athlete {
+pub struct Athlete {
     /// Every skin joint in skin order (the order the balsam `Skin` lists).
     pub joints: Vec<Joint>,
     /// Joint indices of the contract's semantic bones, contract order.
@@ -155,7 +162,7 @@ pub struct LocalTransform {
     pub scale: [f64; 3],
 }
 
-impl V4Athlete {
+impl Athlete {
     /// Calibration for a modelled left (negative) or right hand.
     #[must_use]
     pub fn calibration_for_hand(&self, side: f64) -> Option<&HandCalibration> {
@@ -163,7 +170,8 @@ impl V4Athlete {
             .get(if side < 0.0 { "left" } else { "right" })
     }
 
-    /// The athlete's own hand basis, or the immutable historical V4 basis.
+    /// The athlete's own hand basis, or the web's basis for a pack without
+    /// hand calibration (the web reference rig).
     #[must_use]
     pub fn hand_frame(&self, side: f64) -> HandFrame {
         self.calibration_for_hand(side)
@@ -238,8 +246,8 @@ pub struct RuntimeArtifact {
     pub sha256: String,
 }
 
-/// The export pin a contract carries. `None` for the historical V4 contract,
-/// which has none; the asset hash test pins that pack instead.
+/// The export pin a contract carries. `None` for the web reference rig's
+/// contract, which has none; the fixture manifest pins that pack instead.
 ///
 /// # Errors
 /// Unreadable contract JSON, or a modelled athlete's contract with a missing
@@ -247,8 +255,7 @@ pub struct RuntimeArtifact {
 pub fn runtime_artifact(contract_json: &str) -> Result<Option<RuntimeArtifact>, AssetError> {
     let contract: Value = serde_json::from_str(contract_json)
         .map_err(|error| athlete_error(format!("contract JSON unreadable: {error}")))?;
-    let modelled =
-        contract.get("assetIdentity").and_then(Value::as_str) == Some("rowplay-athlete-v5");
+    let modelled = contract.get("assetIdentity").and_then(Value::as_str) == Some(MODELLED_IDENTITY);
     let Some(value) = contract.get("runtimeArtifact") else {
         if modelled {
             return Err(athlete_error("modelled athlete contract pins no GLB"));
@@ -304,17 +311,17 @@ pub fn verify_export_pair(
     Ok(())
 }
 
-/// Read the V4 athlete pack and cross-check it against the contract JSON.
+/// Read an athlete pack and cross-check it against the contract JSON.
 ///
 /// # Errors
 /// Any decode failure or contract disagreement, naming the joint, clip or
 /// accessor involved.
-pub fn read_v4(bytes: &[u8], contract_json: &str) -> Result<V4Athlete, AssetError> {
+pub fn read_athlete(bytes: &[u8], contract_json: &str) -> Result<Athlete, AssetError> {
     let contract: Value = serde_json::from_str(contract_json)
         .map_err(|error| AssetError::Athlete(format!("contract JSON unreadable: {error}")))?;
     let (json, bin) = chunks(bytes)?;
     let nodes = parse_nodes(&json)?;
-    if contract.get("assetIdentity").and_then(Value::as_str) == Some("rowplay-athlete-v5") {
+    if contract.get("assetIdentity").and_then(Value::as_str) == Some(MODELLED_IDENTITY) {
         validate_modelled(&json, bin, &contract, &nodes)?;
     }
     let (joints, node_to_joint) = read_skin(&json, &nodes)?;
@@ -346,7 +353,7 @@ pub fn read_v4(bytes: &[u8], contract_json: &str) -> Result<V4Athlete, AssetErro
     }) {
         return Err(athlete_error("invalid authored material parameters"));
     }
-    Ok(V4Athlete {
+    Ok(Athlete {
         joints,
         semantic,
         clips,
@@ -444,7 +451,7 @@ fn read_hand_calibration(
     joints: &[Joint],
 ) -> Result<BTreeMap<String, HandCalibration>, AssetError> {
     let Some(value) = contract.get("handCalibration") else {
-        if contract.get("assetIdentity").and_then(Value::as_str) == Some("rowplay-athlete-v5") {
+        if contract.get("assetIdentity").and_then(Value::as_str) == Some(MODELLED_IDENTITY) {
             return Err(athlete_error("modelled athlete has no hand calibration"));
         }
         return Ok(BTreeMap::new());
@@ -1044,16 +1051,15 @@ fn normalise(q: [f64; 4]) -> [f64; 4] {
 mod tests {
     use super::*;
 
-    fn vendored() -> (Vec<u8>, String) {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("assets")
-            .join("replay");
+    fn web_reference_rig() -> (Vec<u8>, String) {
+        // The web's hero athlete without its mesh
+        // (tools/gen-web-reference-rig.py).
         (
-            std::fs::read(dir.join("rowplay-athlete-v4.glb")).expect("athlete pack"),
-            std::fs::read_to_string(dir.join("rowplay-athlete-v4.contract.json"))
-                .expect("contract"),
+            rowplay_fixtures::read_bytes("web-reference-rig.glb").expect("reference rig"),
+            String::from_utf8(
+                rowplay_fixtures::read_bytes("web-reference-rig.contract.json").expect("contract"),
+            )
+            .expect("contract is UTF-8"),
         )
     }
 
@@ -1146,8 +1152,8 @@ mod tests {
 
     #[test]
     fn the_vendored_athlete_matches_its_contract() {
-        let (bytes, contract) = vendored();
-        let athlete = read_v4(&bytes, &contract).expect("V4 pack");
+        let (bytes, contract) = web_reference_rig();
+        let athlete = read_athlete(&bytes, &contract).expect("web reference rig");
         assert_eq!(athlete.joints.len(), 51);
         assert_eq!(athlete.semantic.len(), 19);
         assert_eq!(athlete.joints[athlete.semantic[0]].name, "v4Hips");
@@ -1206,8 +1212,8 @@ mod tests {
 
     #[test]
     fn sampling_wraps_and_stays_unit_length() {
-        let (bytes, contract) = vendored();
-        let athlete = read_v4(&bytes, &contract).expect("V4 pack");
+        let (bytes, contract) = web_reference_rig();
+        let athlete = read_athlete(&bytes, &contract).expect("web reference rig");
         let clip = athlete.clip_for("rower").expect("row clip");
         let at_zero = athlete.sample(clip, 0.0);
         let at_lap = athlete.sample(clip, 1.0);
@@ -1243,7 +1249,7 @@ mod tests {
             (1.0, [0.0, half_root_two, 0.0, half_root_two]),
         ];
         let (bytes, contract) = synthetic("LINEAR", &keys, false);
-        let athlete = read_v4(&bytes, &contract).expect("synthetic");
+        let athlete = read_athlete(&bytes, &contract).expect("synthetic");
         let clip = &athlete.clips[0];
         let half = athlete.sample(clip, 0.5)[1].rotation;
         // Halfway between identity and 90° about Y is 45° about Y.
@@ -1254,7 +1260,7 @@ mod tests {
             "{half:?}"
         );
         let (bytes, contract) = synthetic("STEP", &keys, false);
-        let athlete = read_v4(&bytes, &contract).expect("synthetic step");
+        let athlete = read_athlete(&bytes, &contract).expect("synthetic step");
         assert_eq!(
             athlete.sample(&athlete.clips[0], 0.5)[1].rotation,
             [0.0, 0.0, 0.0, 1.0]
@@ -1265,7 +1271,7 @@ mod tests {
     fn cubic_spline_with_zero_tangents_is_a_smooth_hermite_blend() {
         let keys = [(0.0, [0.0, 0.0, 0.0, 1.0]), (1.0, [0.0, 1.0, 0.0, 0.0])];
         let (bytes, contract) = synthetic("CUBICSPLINE", &keys, true);
-        let athlete = read_v4(&bytes, &contract).expect("synthetic cubic");
+        let athlete = read_athlete(&bytes, &contract).expect("synthetic cubic");
         let clip = &athlete.clips[0];
         assert_eq!(clip.channels[0].values.len(), 2 * 3 * 4);
         // Zero tangents: p(u) = h00·v0 + h01·v1; at u = 0.5 both weights are 0.5.
@@ -1279,17 +1285,17 @@ mod tests {
 
     #[test]
     fn contract_disagreements_are_named_errors() {
-        let (bytes, contract) = vendored();
+        let (bytes, contract) = web_reference_rig();
         let wrong_count = contract.replace("\"totalCount\": 51", "\"totalCount\": 50");
-        let error = read_v4(&bytes, &wrong_count).expect_err("count mismatch");
+        let error = read_athlete(&bytes, &wrong_count).expect_err("count mismatch");
         assert!(
             error.to_string().contains("51 joints, contract says 50"),
             "{error}"
         );
         let renamed = contract.replace("\"v4RightFoot\"", "\"v4RightPaw\"");
-        let error = read_v4(&bytes, &renamed).expect_err("missing bone");
+        let error = read_athlete(&bytes, &renamed).expect_err("missing bone");
         assert!(error.to_string().contains("v4RightPaw"), "{error}");
-        let error = read_v4(b"nope", &contract).expect_err("container");
+        let error = read_athlete(b"nope", &contract).expect_err("container");
         assert!(matches!(error, AssetError::Container(_)));
         let (bytes, contract) = synthetic(
             "LINEAR",
@@ -1298,7 +1304,7 @@ mod tests {
         );
         let slow = contract.replace("\"durationSeconds\":0.5", "\"durationSeconds\":1.0");
         assert_ne!(slow, contract);
-        let error = read_v4(&bytes, &slow).expect_err("duration mismatch");
+        let error = read_athlete(&bytes, &slow).expect_err("duration mismatch");
         assert!(error.to_string().contains("lasts 0.5 s"), "{error}");
     }
 }

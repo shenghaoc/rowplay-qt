@@ -21,7 +21,7 @@ use rowplay_core::replay::rig_pose::SportRigPose;
 use rowplay_core::replay::row_equipment as row;
 use rowplay_core::replay::ski_equipment as ski;
 
-use super::athlete::V4Athlete;
+use super::athlete::Athlete;
 use super::equipment::{oar_rotations, pole_rotation, quat_mul, rotate_vec};
 use super::pose::PolePlacement;
 
@@ -322,7 +322,7 @@ fn digit_helper_names(prefix: &str, digit: &str, stages: &[&str; 3]) -> [String;
 /// length derived from the distal segment. Returns `None` for a hand whose
 /// helpers are incomplete.
 #[must_use]
-pub fn collect_hand_chains(athlete: &V4Athlete, side: f64) -> Option<Vec<HandDigitChain>> {
+pub fn collect_hand_chains(athlete: &Athlete, side: f64) -> Option<Vec<HandDigitChain>> {
     let prefix = if side < 0.0 { "v4Left" } else { "v4Right" };
     let hand_name = format!("{prefix}Hand");
     let hand = athlete.joint_index(&hand_name)?;
@@ -611,26 +611,25 @@ mod tests {
 
 #[cfg(test)]
 mod collector_tests {
-    use super::super::athlete::read_v4;
+    use super::super::athlete::read_athlete;
     use super::*;
 
-    fn vendored() -> V4Athlete {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("assets")
-            .join("replay");
-        let bytes = std::fs::read(dir.join("rowplay-athlete-v4.glb")).expect("athlete pack");
-        let contract = std::fs::read_to_string(dir.join("rowplay-athlete-v4.contract.json"))
-            .expect("contract");
-        read_v4(&bytes, &contract).expect("V4 pack")
+    fn web_reference_rig() -> Athlete {
+        // The web's hero athlete without its mesh: the rig the web recorded
+        // its parity fixtures on (tools/gen-web-reference-rig.py).
+        let bytes = rowplay_fixtures::read_bytes("web-reference-rig.glb").expect("reference rig");
+        let contract = String::from_utf8(
+            rowplay_fixtures::read_bytes("web-reference-rig.contract.json").expect("contract"),
+        )
+        .expect("contract is UTF-8");
+        read_athlete(&bytes, &contract).expect("web reference rig")
     }
 
     #[test]
     fn collected_chains_match_the_fixture_hands() {
         // The T2 cross-check: the runtime collector reads the same rest
         // hierarchy the grips fixture's `hands` section was generated from.
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let fixture: serde_json::Value =
             rowplay_fixtures::load_json("replay-current-main-grips.json").expect("fixture");
         for (side, key) in [(-1.0, "left"), (1.0, "right")] {

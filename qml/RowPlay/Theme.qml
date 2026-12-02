@@ -391,7 +391,8 @@ QtObject {
 
     // MARK: - Replay materials (Phase 5a)
     //
-    // The V3/V4 packs ship one neutral placeholder material; product colour
+    // The V3 pack ships one neutral placeholder material, and the athlete
+    // takes its colours by role; product colour
     // lives here so the 3D scene shares the shell's light/dark palettes.
     // `rowplay_viewmodel::replay::materials` maps every replayMaterialRole to
     // one of these tokens (or to the venue palette for lane paint) — QML must

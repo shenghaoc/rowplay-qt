@@ -47,15 +47,17 @@ Rust replay state/timing, motion graph, 225-float frame, sport semantics,
 equipment/target ownership, 19 semantic bones, 32 helper roles/hierarchy and
 the digit-chain/solver concepts. Actual transforms, helper geometry, digit
 lengths, closure calibration, all weights and final skin acceptance must be
-re-derived from the final modelled anatomy. V4 remains the athlete the app
-runs pending those implementation and acceptance gates; its bytes and audit evidence remain
-historical inputs after switching. Phase 5.4 is authorized, not complete;
+re-derived from the final modelled anatomy. At this checkpoint the old
+athlete (the web's hero athlete, vendored) was the athlete the app ran. It
+was removed on 2026-12-02 (see "One athlete, no versions" below); git
+history is the archive, and its audit evidence remains a historical input.
+Phase 5.4 is authorized, not complete;
 Phase 5.0's corrected reference and equipment stay fixed, with whole-system
 fit deferred to Phase 6 and water effects to Phase 7.
 
-## Blender Phase 5.4 candidate runtime and reach blocker (2026-09-27)
+## Blender Phase 5.4 athlete runtime and reach blocker (2026-09-27, revised 2026-12-02)
 
-On the draft rebuild branch, `assets/replay/authored/rowplay-athlete-v5.blend`
+On the draft rebuild branch, `assets/replay/authored/rowplay-athlete.blend`
 is the sole modelled source. The raw reviewed CC0 snapshot is preserved under
 `authored/sources/`; MANIFEST.json and ASSET_PROVENANCE.md pin source/output
 bytes and distinguish CC0 anatomy from MIT modifications. The governance
@@ -65,58 +67,107 @@ geometry is retained.
 `export_athlete.py` consumes the saved source under Blender 5.3.0, validates
 19 semantic and 32 helper joints, normalized four-influence skinning,
 inverse binds, topology, eight material roles and the 75k triangle ceiling,
-and exports 48,632 triangles. The immutable V4 clips are basis-converted
-against actual inverse binds; key times, world rotation deltas, motion graph
-and the 225-float frame survive. New hand frames and terminal lengths come
-from the source contract; legacy calibration remains for V4 parity tests.
+and exports 48,632 triangles. It reads the web's three clips from the
+pinned motion source (`authored/sources/rowplay-athlete-motion.json`) and
+basis-converts them against actual inverse binds; key times, world rotation
+deltas, motion graph and the 225-float frame survive. New hand frames and
+terminal lengths come from the source contract; the legacy calibration
+remains for the web-parity tests, which load the web reference rig.
 Final flesh/closure calibration is pending.
 
-`build.rs` converts and embeds one athlete. By default that is V4, the
-accepted athlete the app runs. With the `athlete-v5` feature of
-`rowplay-app` it is the V5 candidate, whose eight material roles it binds
-statically to Theme colours and saved PBR values; for V4 it declares the
-same eight role materials with `MaterialRole::spec()`'s values, so the scene
-declares one `Athlete` for either pack. Before reading either pack it checks
-that the GLB and the contract come from one export
+`build.rs` converts and embeds the one athlete, in every build; there is no
+Cargo feature. It binds the athlete's eight material roles statically to
+Theme colours and saved PBR values. Before reading the pack it checks that
+the GLB and the contract come from one export
 (`athlete::verify_export_pair`: the contract's `runtimeArtifact` length and
-SHA-256). V4 GLB/contract and historical evidence are unchanged.
+SHA-256). Historical evidence is unchanged.
 
-The gate's grip counts differ by athlete, on purpose. The web's counts
-(RowErg 10/10, SkiErg 8/10, BikeErg 10/10) are properties of the V4 hand
-and stay the V4 parity assertion. V5 is a different hand: SkiErg 10/10
-(its pinkies reach the pole grip), BikeErg 10/10, RowErg 8/10 with both
-thumbs recorded as open. That is a divergence from the web by construction,
-not a port defect; `crates/rowplay-viewmodel/tests/athlete_v5.rs` holds the
-measurements. No
+The gate expects the athlete's own digit-contact counts: SkiErg 10/10 (its
+pinkies reach the pole grip), BikeErg 10/10, RowErg 8/10 with both thumbs
+recorded as open and not accepted, until Layer C. The web's counts (RowErg
+10/10, SkiErg 8/10, BikeErg 10/10) describe the web's hand; `rowplay-core`'s
+`grip_closure_parity` keeps the pure closure's web parity. The athlete's
+counts are a divergence from the web by construction, not a port defect;
+`crates/rowplay-viewmodel/tests/athlete.rs` holds the measurements. No
 RuntimeLoader, runtime discovery, download, Blender build dependency or
-additional per-frame bridge crossing is introduced. Historical `V4Athlete`
-and schema names remain compatibility identifiers, not asset identity.
+additional per-frame bridge crossing is introduced. The contract's schema
+name (`rowplay.replay.athlete.v4`) is the web's and remains a compatibility
+identifier, not asset identity; `assetIdentity` is `rowplay-athlete`.
 
 The [candidate report](blender-phase5-athlete-rebuild.md) records native
 deformation regressions and a conservative fixed-posture BikeErg reach
 blocker: even arbitrary descendant rotations leave quarter-cycle palm skin
-at least 18.8 mm from the actual hood mesh. The current skin gap is 83.2 mm.
-The candidate is **not accepted**; Layer C and final contact calibration
-have not started. Equipment, the corrected seat/pelvis and replay targets
-remain fixed. Posture or fit changes require a separate owner decision.
+at least 18.8 mm from the actual hood mesh. The skin gap measured then was
+83.2 mm. That is the web's unadapted contract; ADR 0020 (next section) is
+the owner's posture decision for it.
+The athlete is **not accepted**; Layer C and final contact calibration
+have not started. Equipment and the corrected seat/pelvis remain fixed.
+Any further posture or fit change requires a separate owner decision.
 Phase 5 remains open; Phases 6 and 7 remain unstarted.
 
-## Reach adaptation for a modelled athlete (ADR 0020, 2026-12-02)
+## One athlete, no versions (owner decision, 2026-12-02)
 
-A deliberate divergence from the web, for the V5 candidate only
-([ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md)). V4 takes
-none of these paths and keeps the web's motion exactly.
+The owner decided that there are no athlete versions. There is one athlete,
+the modelled one, and git history is the archive. This is a divergence from
+the web, which ships its hero athlete pack.
 
-| Web | Rust port, modelled athlete only | Divergence |
+| Web | rowplay-qt | Divergence / provenance |
+| --- | --- | --- |
+| `static/replay-assets/rowplay-athlete-v4.glb` + `.contract.json`: the hero athlete the web draws | `assets/replay/authored/rowplay-athlete.blend`, `.glb`, `.contract.json` (`export_athlete.py`, Blender 5.3.0); `assetIdentity` `rowplay-athlete`; objects `rowplayAthlete` and `rowplay-athlete-root` | The app draws its own modelled athlete (ADR 0019), not the web's. The vendored copy of the web's pack (the old athlete) is removed, with the `athlete-v5` Cargo feature, its CI step and its packaging hook. Acceptance of the athlete is still open. |
+| The same pack's three cycle clips, bone and helper hierarchy, the contract's animation block and the animated joints' bind rotations | `assets/replay/authored/sources/rowplay-athlete-motion.json` (MIT), extracted by `tools/blender/athlete_motion_source.py`; read by `export_athlete.py` | The only web athlete data the athlete takes. No mesh, material or weight. Source: rowplay @ `011e8303b66b4d2265a6f1ec8b3ed9d8ed497086`, pack SHA-256 `a564a4dbd4922e2ba76ef21a23f5bf0eb1b0180846548f9d7110e55ffd8f760e`; rows in `ASSET_PROVENANCE.md`. |
+| The same pack without its mesh: nodes, skin joints and inverse binds, the three clips; the contract verbatim | `tests/fixtures/web-reference-rig.glb` + `web-reference-rig.contract.json` (`tools/gen-web-reference-rig.py`) | The web reference rig. The pose solver's 32 web-parity unit tests in `rowplay-viewmodel` (`athlete.rs` 5, `grip.rs` 6, `pose.rs` 21, including the issue #40 and #44 guards) load it and pass unchanged. Test-only: never built, packaged or drawn. Provenance in `tests/fixtures/PROVENANCE.md`. |
+
+Rust names follow: `read_athlete`, `Athlete`, the build output
+`replay_athlete.json`, the generated component `Rowplay_athlete.qml` and
+`crates/rowplay-viewmodel/tests/athlete.rs`. The web-origin names stay:
+the contract schema, `ReplayV4MotionController`, the `v4*` joints,
+`tests/fixtures/replay-v4-hand-parity.json` and
+`tools/gen-v4-hand-parity.mjs`.
+
+The export pin moved from Blender 5.2.2 LTS to 5.3.0 in its own commit. The
+repeat export is byte-identical; only the glTF generator string differed
+from the 5.2.2 export. The rename changed three datablock names in the
+`.blend`; the exported GLB's binary chunk is byte-identical before and
+after, and only names in its JSON differ.
+
+The old athlete's Phase 5.1/5.2 audit CLIs are removed with it:
+`capture_athlete_lower.py`, `publish_athlete_audit.py`,
+`audit_athlete_base.py`, the old `capture_athlete.py` material experiment,
+and the `main()` CLIs of `capture_contact.py`, `contact_skin.py` and
+`audit_athlete.py`. `contact_skin.py`, `audit_athlete.py`,
+`capture_contact.py` and `athlete_evidence.py` remain as libraries. Today's
+`capture_athlete.py`, `athlete_skin.py` and `test_athlete.py` are the
+athlete's tools. In the dated audit sections below, "V4" is the old athlete
+and the tool names are those of the time.
+
+The rowing shell's cockpit (`assets/replay/authored/rowing-shell.glb`) was
+fitted in Blender Phase 2 to the old athlete. It is unchanged; Phase 6
+refits it.
+
+## Reach adaptation for the athlete (ADR 0020, 2026-12-02)
+
+A deliberate divergence from the web, for the athlete
+([ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md)). It applies
+unconditionally: there is no Cargo feature. The web reference rig takes
+none of these paths, so the web-parity tests keep the web's motion exactly.
+
+| Web | Rust port, the athlete | Divergence |
 | --- | --- | --- |
 | `renderer3dSkiAvatar.ts` `placePoleArms`: hand solved on the rigid pole from the rig's shoulder, inside the rig arm's reach (0.49 + 0.47 − 0.02 m) | `PoseSolver::adapt_targets`: the web's solved hand scaled toward the athlete's own posed shoulder by reach over `adaptation::reference_arm_reach`, then `solve_rigid_contact3d` again from that shoulder inside the athlete's reach less the same 0.02 m | The hand path is the athlete's. Pole tips, plants and baskets are the web's, bit for bit. The app's equipment pack reads the adapted pole roots. |
 | BikeErg: the clip's trunk posture, bar at `BIKE_GRIP_*` | `PoseSolver::pose`: a forward hip hinge about the lateral axis through the hip bone, solved per frame so the shoulder-to-grip distance is at most `BIKE_REFERENCE_EXTENSION` of the athlete's reach, bounded by `BIKE_MIN_TORSO_ANGLE` (40°, Holliday and Swart 2021); reported as `Posed::hip_hinge` | The trunk leans 20.3° to 22.5° further forward. Pelvis, saddle, bar and pedal targets are the web's. |
 | RowErg | none | Feet and oar are Phase 6's (see its spec and #163). |
 
-The reference reach and the reference extension are V4's measured values;
-`the_reference_reach_is_v4s_measured_reach` derives them from the V4 pack.
-No web fixture asserts the adapted values. `athlete_v5.rs` (`mod reach`)
-pins V4's exclusion, the derivation and the measured results.
+The reference reach and the reference extension are the web reference
+rig's measured values; `the_reference_reach_is_the_web_rigs_measured_reach`
+derives them from the rig. No web fixture asserts the adapted values.
+`crates/rowplay-viewmodel/tests/athlete.rs` (`mod reach`) pins the web
+reference rig's exclusion (`the_web_reference_rig_takes_no_reach_adaptation`),
+the derivation and the measured results.
+`closure_residuals_and_continuity_over_the_dense_sweep` records what stays
+open over 2000 steps, with `the_web_reference_rig_sweep_is_the_comparison`
+beside it: the BikeErg is closed and continuous; RowErg and SkiErg hand
+residuals and one-step wrist jumps are recorded as open, not accepted
+([figures](blender-phase5-athlete-rebuild.md)).
 
 ## Blender Phase 5.0–5.1 contact audit (2026-09-27)
 
@@ -184,8 +235,8 @@ Blender Phases 1–4 are merged and complete. Their source mappings and evidence
 below retain the delivered history. [ADR 0017](decisions/0017-athlete-contact-truth-and-hero-fit.md)
 explicitly supersedes the dropped replacement-rower phase and athlete-budget
 exemption; refinement/replacement is an intentional visual divergence from the
-web V4 athlete, conditional on the Phase 5 audit and owner's route decision.
-Current V4 remains the baseline; no replay behavior changes in this revision.
+web's hero athlete, conditional on the Phase 5 audit and owner's route decision.
+At this revision the old athlete remained the baseline; no replay behavior changed in it.
 ADR 0017 governs the Phase 5–7 sequence; ADR 0016 continues to govern Blender
 procedural/modelled source policy and Direction C; ADR 0002 governs licensing
 and provenance. ADR 0016's prior amendments remain historical; this new
@@ -193,7 +244,7 @@ superseding decision receives its own number under the unchanged index rule.
 
 | Phase | Ownership and evidence boundary |
 | --- | --- |
-| [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Step 5.0 is the correction tracked in #130 and a frozen seat/pelvis reference. Step 5.1 traces equipment → logical target → wrist/hand/digit bones and helpers → skinned mesh → Qt contact. RowErg target parity at 1e-9 and 10/10 digit closure do not prove visible contact; SkiErg's 8/10 closure (both pinkies short), pole/plant motion history and visible failure are separate questions. BikeErg is the control. Then audit V4 geometry, deformation and presentation, run a material/normal-only experiment, set a triangle budget before substantial modeling, and stop for owner decision. Approved implementation calibrates helpers/contact to the final mesh. |
+| [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Step 5.0 is the correction tracked in #130 and a frozen seat/pelvis reference. Step 5.1 traces equipment → logical target → wrist/hand/digit bones and helpers → skinned mesh → Qt contact. RowErg target parity at 1e-9 and 10/10 digit closure do not prove visible contact; SkiErg's 8/10 closure (both pinkies short), pole/plant motion history and visible failure are separate questions. BikeErg is the control. Then audit the old athlete's geometry, deformation and presentation, run a material/normal-only experiment, set a triangle budget before substantial modeling, and stop for owner decision. Approved implementation calibrates helpers/contact to the final mesh. |
 | [6](../.kiro/specs/blender-06-hero-fit/tasks.md) | After the selected athlete is implemented, integrate athlete and equipment numerically and against real single-scull photos (catch, finish, half-slide recovery; several body types; URLs/provenance). Re-verify skinned-hand contact. Only a remaining mismatch justifies shell mid-body/cockpit reshaping, preserving 7.8 m length, grip semantics and the oarlock/rig contract unless separately decided, plus slender bow/stern. |
 | [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish after hero fit. Consume authoritative replay motion; no independent speed/distance model, world scrolling or circular-course compression compensation. |
 
@@ -413,14 +464,14 @@ the quality tiers Phase 5c.
 
 | Web source | Swift (rowplay-studio) | Rust / QML (rowplay-qt) | Notes |
 | --- | --- | --- | --- |
-| `static/replay-assets/rowplay-rigs-v3.glb`, `rowplay-athlete-v4.glb` + `.contract.json`, `environments/*/*-512.jpg` | `ASSET_PROVENANCE.md`, `script/sync_rowplay_reference.py` (USDZ derivatives under `ReplayReference/`; not a row in Studio's source map) | `assets/replay/` + `ASSET_PROVENANCE.md`, `tools/vendor-replay-assets.py` (`--emit-rust`), `rowplay-app/tests/asset_hashes.rs` | 42 byte-for-byte copies from the pinned rowplay commit: the V3 rig pack, the V4 athlete with its contract JSON and 13 Poly Haven families × 3 maps. The tool copies with size/SHA-256 checks and rewrites the provenance table; the Qt-free test pins path, byte count and SHA-256 per file and fails on any unpinned file (`environments/README.md` is the one unpinned document). The GLBs never ship — the binary carries the `balsam` output. |
+| `static/replay-assets/rowplay-rigs-v3.glb`, `environments/*/*-512.jpg` | `ASSET_PROVENANCE.md`, `script/sync_rowplay_reference.py` (USDZ derivatives under `ReplayReference/`; not a row in Studio's source map) | `assets/replay/` + `ASSET_PROVENANCE.md`, `tools/vendor-replay-assets.py` (`--emit-rust`), `rowplay-app/tests/asset_hashes.rs` | 40 byte-for-byte copies from the pinned rowplay commit: the V3 rig pack and 13 Poly Haven families × 3 maps. Phase 5a also vendored the web's hero athlete and its contract JSON (42 copies); they were removed on 2026-12-02 (see "One athlete, no versions" above for the motion source and the web reference rig that replace them). The tool copies with size/SHA-256 checks and rewrites the provenance table; the Qt-free test pins path, byte count and SHA-256 per file and fails on any unpinned file (`environments/README.md` is the one unpinned document). The GLBs never ship — the binary carries the `balsam` output. |
 | `src/lib/replay/renderer3dAssets.ts` (`collectReplayAssetTemplateLibrary`, `REPLAY_ASSET_MATERIAL_ROLES`, `REQUIRED_REPLAY_ASSET_V3_LEAF_SLOTS`) | `Views/Replay3D/ReplayAssetCatalog.swift`, `ReplayAssetLibrary.swift`, `ReplayBundledRigVisualProvider.swift` + `script/convert_rowplay_equipment.py` (per-sport USDZ with a sidecar contract; not rows in Studio's source map) | `rowplay_viewmodel::replay::glb` (`validate_v3`, `V3Library`, `AssetError`), `rowplay-app/build.rs` (`build_replay_asset_meta`), `rowplay-app/src/replay/assets.rs` | Bounded glTF JSON-chunk reader (64 MiB cap, no GL context): 7 template roots, 18 leaf slots, 11 material roles, identity root transforms, part counts, declared-vs-actual roles and finite accessor bounds; every error names the slot, template or node path. `build.rs` validates the exact bytes it converts (a drift fails the build) and embeds `replay_assets_meta.json` (templates, leaves, `meshRoles`); debug builds and `ROWPLAY_REPLAY_ASSETS` re-validate the on-disk pack at startup (`Replay.validationMode` `startup`, otherwise `build`). Synthesised-defect tests live in the module's `tests`. |
 | `renderer3dAssets.ts` (`replayMaterialRole` extras, `ReplayAssetMaterialResolver`), `renderer3dV4Assets.ts` (`REPLAY_V4_SURFACE_ROLES`) | `Views/Replay3D/ReplayAthleteMaterialLibrary.swift`, `ReplaySportRig.swift` (ghost translucency) | `rowplay_viewmodel::replay::materials` (`MaterialRole`, `ALL_ROLES`, `RoleSpec`), `qml/RowPlay/Replay/ReplayScene.qml` (static role materials + `validateMaterials`), `Theme.qml` `replay*` tokens | 15 roles: the 11 V3 roles plus four V4-only athlete surface roles (`athlete-shorts`, `athlete-trim`, `athlete-eye`, `athlete-face-detail`; the web's `REPLAY_V4_SURFACE_ROLES` spell them `lower`, `trim`, `eye`, `face-detail`). Each resolves to a `Theme.qml` token or the venue lane-paint flag (`equipment-painted`) plus metalness/roughness; ghost opacity 0.45 for equipment, the athlete stays opaque. `ReplayScene.qml` declares the 15 `PrincipledMaterial`s statically inside the scene with `baseColor` bound to `Theme.<token>` / `Replay.livePaint` (scheme switches recolour live) and `validateMaterials()` cross-checks every value against `Replay.materialSpecs` at startup, taking the error path on drift — transcribed and verified rather than built at load because static declarations need nothing kept alive; a dynamic material renders too as long as a QML parent or a retained reference owns it (docs/qt-bridges-notes.md). A unit test scans `Theme.qml` for every key and no colour literal appears in replay QML. |
 | `renderer.ts` `VENUES_*` (ported in Phase 2 as `rowplay_core::replay::theme`); `renderer3d.ts` venue environments (`skyZenith`/`skyHorizon`/`skyNadir`, `sun`, `fill`, `themed(light, dark)`) | `Views/Replay3D/Replay3DSceneBuilder.swift`, `ReplayEnvironmentPlan.swift` | `rowplay_viewmodel::replay::palette` (`sky_palette`, `ground_color`, `live_paint`, `ghost_paint`, `marker`, `safety`) → `Replay.skyZenith`/`skyHorizon`/`skyGround`/`skySun`, `groundColor`, `livePaint`, `ghostPaint` → `qml/RowPlay/Replay/ReplayScene.qml` | Selected from `venues_light`/`venues_dark` per sport and scheme: the venue's sky top, sky horizon, mid ground band and sun colour feed the procedural sky, its top ground band tints the plane, the canvas colours give the lane paints. The scene is an `ExtendedSceneEnvironment` (SkyBox, MSAA High, filmic) whose `lightProbe` is a `ProceduralSkyTextureData` (ADR 0004) rebuilt on every palette change (see divergences); the ground is a `#Rectangle` scaled 60 (6 km) at y = 0 with `baseColor: Replay.groundColor`, `receivesShadows` on and `castsShadows` off. Venue geometry is Phase 6 (ADR 0005). |
 | `renderer3d.ts` (`SUN_OFFSETS`, `SHADOW_TARGET_HEIGHT`, `sunLight` aimed at `sunLight.target`, `SHADOW_FRAMES`) | `Views/Replay3D/Replay3DSceneBuilder.swift` (lighting; per-sport sun and fill) | `rowplay_viewmodel::replay::palette::{sun_offset, SHADOW_TARGET_HEIGHT, sun_elevation_degrees, sun_azimuth_degrees}` → `Replay.sunOffset`, `shadowTargetHeight`, `sunElevation`, `sunAzimuth` → `ReplayScene.qml` `LookAtNode` + `DirectionalLight` | The web offsets verbatim (rower `[-22, 18, 14]`, skierg `[16, 28, 10]`, bike `[12, 20, -10]`) and the 0.55 m target: a `LookAtNode` at the offset points its −Z at a `Node` at `y: Replay.shadowTargetHeight`, and its child `DirectionalLight` (`color: Replay.skySun`, brightness 1.2) casts shadows with `ShadowMapQualityHigh`, `shadowFactor` 80, `shadowBias` 0.05 with a 32-bit map and PCF16, `pcfFactor` 0.05, `shadowMapFar` 60, `csmNumSplits` 2 (see "Shadow parameters"). Elevation and azimuth are derived from the offset for the procedural sky's `sunLatitude`/`sunLongitude` (not web constants; tests pin the values). Only the key light is ported (see divergences). |
 | `renderer3d.ts` (`new THREE.PerspectiveCamera(BASE_CAMERA_FOV[sport], 1, 0.1, 500)`) | `Replay/ReplayCamera.swift`, `Views/Replay3D/ReplayCameraController.swift` | `ReplayScene.qml` `PerspectiveCamera` (`clipNear: 0.1`, per-sport `cameraPosition`/`cameraEuler`) | Near plane 0.1 m as the web; Qt's default of 10 units clipped everything within 10 m of the metre-scale scene (the SkiErg and BikeErg rigs sit 7–7.5 m from their cameras). `clipFar` stays at Qt's 10000 and `fieldOfView` at Qt's default (see divergences). Static framing per sport; the rower camera sits at a stern-quarter yaw (~35° off the hull's Z axis) so the 7.8 m shell reads broadside instead of foreshortened. The chase camera and speed-aware FOV are Phase 5b. |
 | `static/replay-assets/README.md` (V3 anchor table), `renderer3dAssets.ts` (`setReplayAssetTemplateAnchor`) | `Views/Replay3D/ReplayAssetCatalog.swift` (bundled equipment contract; not a row in Studio's source map) | `rowplay_viewmodel::replay::anchors` (`ANCHORS`, `clone_position`, `clone_yaw`) → `Replay.anchors` → `ReplayScene.qml` `walkRigs` | The seven README rows: oar rigs at the oarlock pivots `(±0.88, 0.51, 0.28)` with the left clone yawed π, skis at `(side × 0.15, 0, 0.16)`, the other templates at the origin of their named space (row avatar root, moving rower group, wheel-group centre, crank-group local); unit-tested. 5a applies the primary clone (index 0) statically to the current sport's `equipment:<sport>:` templates and hides the 18 leaf shells; per-side clones and animation are Phase 5b. |
-| `src/lib/replay/renderer3dV4Assets.ts` (`collectReplayV4AssetTemplate`, `REPLAY_V4_CLIP_NAMES`, `REPLAY_V4_BONE_NAMES`; `GLTFLoader` + `AnimationMixer`) | `Views/Replay3D/ReplayAthleteCatalog.swift`, `ReplayAthleteLibrary.swift`, `ReplayAthleteInstance.swift`, `ReplayAthleteMaterialLibrary.swift` + `script/convert_rowplay_athlete.py` | `Athlete` component of the generated `RowPlay.ReplayAssets` module (`build.rs`), placed by `ReplayScene.qml` | The skinned V4 pack as a `balsam` component: `Skin { joints: [...] }` whose 51 joints are `Node`s carrying the contract's bone names (56 named `v4*` nodes with the four contact helpers), unposed (T-pose) at `(0, 0, -2.4)` behind the equipment on balsam's placeholder material over the pack's vertex colours (the V4 surface roles are applied in 5b). The three authored clips (`rowplay-v4-row-cycle`, `-ski-cycle`, `-bike-cycle`) are stripped with `--removeComponentAnimations` (see divergences); Phase 5b evaluates them in Rust. `rowplay-athlete-v4.contract.json` is vendored alongside. |
+| `src/lib/replay/renderer3dV4Assets.ts` (`collectReplayV4AssetTemplate`, `REPLAY_V4_CLIP_NAMES`, `REPLAY_V4_BONE_NAMES`; `GLTFLoader` + `AnimationMixer`) | `Views/Replay3D/ReplayAthleteCatalog.swift`, `ReplayAthleteLibrary.swift`, `ReplayAthleteInstance.swift`, `ReplayAthleteMaterialLibrary.swift` + `script/convert_rowplay_athlete.py` | `Athlete` component of the generated `RowPlay.ReplayAssets` module (`build.rs`), placed by `ReplayScene.qml` | The skinned V4 pack as a `balsam` component: `Skin { joints: [...] }` whose 51 joints are `Node`s carrying the contract's bone names (56 named `v4*` nodes with the four contact helpers), unposed (T-pose) at `(0, 0, -2.4)` behind the equipment on balsam's placeholder material over the pack's vertex colours (the V4 surface roles are applied in 5b). The three authored clips (`rowplay-v4-row-cycle`, `-ski-cycle`, `-bike-cycle`) are stripped with `--removeComponentAnimations` (see divergences); Phase 5b evaluates them in Rust. `rowplay-athlete-v4.contract.json` is vendored alongside. That is Phase 5a as delivered, on the old athlete. Since 2026-12-02 the component is `Rowplay_athlete.qml`, built from `assets/replay/authored/rowplay-athlete.glb`, with its contract beside it. |
 | — (the browser parses the `.glb` at runtime) | `script/convert_rowplay_equipment.py`, `script/convert_rowplay_athlete.py` (Blender → USDZ at development time) | `rowplay-app/build.rs` (`build_replay_balsam`) → generated `RowPlay.ReplayAssets` module (`Rigs`, `Athlete`, meshes, `qmldir`) in `rowplay_replay.rcc`, registered in `main.rs` | `balsam --removeComponentAnimations` on both packs in every build (found through `qmake -query` like `rcc`; `ROWPLAY_BALSAM` overrides); a hand-written `qmldir` and rcc aliases place the module at `/qt/qml/RowPlay/ReplayAssets/` as a third `rcc --binary` blob. Every node carries its glTF name as `objectName`, which the material-role walk (and 5b joint posing) needs; a `RuntimeLoader` scene is not addressable from QML (ADR 0008, `docs/qt-bridges-notes.md`). |
 | — (`CourseRenderer3D` owns this state inline) | `Views/Replay3D/RealityReplaySceneView.swift` | `rowplay-app/src/backend/replay.rs` (`ReplayBackend`, the `Replay` singleton under the `RowPlay` URI) | Thin adapter, no logic: constants `assetMode`, `validationMode`, `materialSpecs`, `meshRoles`, `anchors` (JSON), `sceneNames`, `shadowTargetHeight`; notify properties `loadState` (`loading` / `ready` / `error`), `errorText`, `sportIndex`, `schemeDark`, `skyZenith`/`skyHorizon`/`skyGround`/`skySun`, `groundColor`, `livePaint`, `ghostPaint`, `sunOffset`, `sunElevation`, `sunAzimuth`; slots `setSport(i)`, `setSchemeDark(bool)`, `reportReady()`, `reportError(message)`. `Main.qml` hosts `ReplayScene` on the replay route and lists `Replay` in the gate's member-probe registry; the overlay strings are `replay.view3dLoading`, `replay.view3dError` and, on its button, `replay.closePanel` (`replay.back` until the design system; see divergences, "Replay route chrome"). |
 | — | `App/ReplayAcceptanceHarnessView.swift`, `Views/Replay3D/ReplayAcceptanceMetrics.swift` (Studio's own acceptance gate) | `rowplay-app/tests/qml_runtime_gate.rs` (capture assertions inside `shell_walk_produces_no_qml_runtime_errors`), `tests/common/mod.rs` (`parse_ppm`, `colour_diversity`, `assert_rendered`), `Main.qml` gate steps 52–58 | The gate walk pushes the replay route, calls `Replay.setSport` with 0, 1 and 2 and grabs `replay-row`/`-ski`/`-bike` as PNG + PPM twins; the walk test then requires each capture ≥ 320×200 with ≥ 64 distinct colours and no single colour above 90 % of the frame. The grabs wait for rendered frames (`onAfterAnimating` count plus a `FrameAnimation` driving frames during the hold, and a minimum wall time) — a fixed tick raced the renderer and captured the previous sport's palette or half-uploaded geometry. The assertions live in the walk test itself: a separate `#[test]` runs concurrently and read the directory before the walk saved the captures. "was not placed in the graphics scene" joins the forbidden runtime patterns; CI uploads the three PNGs. |
@@ -464,7 +515,7 @@ quality tier.
 | `src/lib/replay/renderer3d.ts` (assets, materials, sky, key light), `renderer3dAssets.ts`, `renderer3dV4Assets.ts`, `static/replay-assets/README.md` | `Views/Replay3D/*.swift` | `assets/replay/`, `rowplay_viewmodel::replay::{glb,materials,palette,anchors}`, `qml/RowPlay/Replay/*.qml`, `rowplay-app/src/backend/replay.rs` | 5a (delivered; see above) |
 | `renderer3d.ts` (playback: pose, equipment clones, chase camera, HUD; ghosts), `replayRenderer.ts` (`QUALITY`, `PerfGovernor`) | `Views/Replay3D/*.swift`, `Views/ReplayView.swift`, `Replay/ReplayPerformanceGovernor.swift` | `qml/RowPlay/Replay/*.qml` + `rowplay-app/src/backend/replay.rs` over `rowplay_core::replay::{motion_graph,stroke_model,quality}` | 5b (playback), 5c (quality tiers, ghosts) |
 | `src/lib/replay/renderer3dEnvironment.ts` | `ReplayEnvironment*.swift` | baked `assets/replay/venues/*.glb` (ADR 0005) | 6a, 6b (both delivered; see above) |
-| `src/lib/replay/renderer3dV4Motion.ts`, `rigV4.ts`, `handGrip.ts` | `ReplayAthleteContactSolver.swift`, `ReplayHandClosure.swift` | `rowplay-core::replay::motion_graph` driving the V4 athlete; `replay::{hand_grip, wrist}` (geometry-closure grip + channel orientation and wrist budgets, slices 1–2); `replay::{row_equipment, ski_equipment, bike_equipment, bike_saddle}` (equipment contracts, slice 2); slice 3 wires the runtime — `rowplay_viewmodel::replay::grip` (per-sport frames mirroring `renderer3d{Row,Ski,Bike}Avatar.ts` + `gripContractFor`, digit-chain collector, pose table), `PoseSolver` per-frame hand orientation with budgets (ghost included), `Replay.gripPoses`/`gripContacts` applied by the scene walk with the gate asserting each sport's contact count from the web's closure (10/10 rower and bike, 8/10 SkiErg) | 7 |
+| `src/lib/replay/renderer3dV4Motion.ts`, `rigV4.ts`, `handGrip.ts` | `ReplayAthleteContactSolver.swift`, `ReplayHandClosure.swift` | `rowplay-core::replay::motion_graph` driving the athlete; `replay::{hand_grip, wrist}` (geometry-closure grip + channel orientation and wrist budgets, slices 1–2); `replay::{row_equipment, ski_equipment, bike_equipment, bike_saddle}` (equipment contracts, slice 2); slice 3 wires the runtime — `rowplay_viewmodel::replay::grip` (per-sport frames mirroring `renderer3d{Row,Ski,Bike}Avatar.ts` + `gripContractFor`, digit-chain collector, pose table), `PoseSolver` per-frame hand orientation with budgets (ghost included), `Replay.gripPoses`/`gripContacts` applied by the scene walk with the gate asserting each sport's contact count from the web's closure (10/10 rower and bike, 8/10 SkiErg) as delivered in Phase 7; since 2026-12-02 the gate expects the athlete's own counts (RowErg 8/10, SkiErg 10/10, BikeErg 10/10) and `grip_closure_parity` keeps the web's | 7 |
 | `src/lib/liveMode.ts`, `liveMode.svelte.ts`, `src/routes/api/live/*` | `Live/*.swift` (`LiveModeState`, `LivePollingCadence`, `LiveSource`), `Views/LiveModePanelView.swift` | `rowplay_viewmodel::live` (cadence / `LiveSession`), `rowplay_platform::live::poll_recent` (page 1×25, id dedupe, never touches `fully_synced`), prefs `live_*`, `rowplay-app` `Live` singleton + `qml/RowPlay/LiveModePanel.qml` | 8 (in progress: backend + panel landed; Qt smoke + `generateMockWorkout` deferred) |
 
 Live-mode divergences against the pinned web (`173c6fa`, checked 2026-09, no
@@ -500,7 +551,7 @@ Web wins unless stated. "Kept from Studio" means the web has no equivalent.
 | --- | --- | --- | --- | --- |
 | Concept2 mapper defaults | absent `workout_type` / `verified` stay `undefined` | `JustRow`, `verified = true` | web | The web keeps the API's `undefined`; Studio's defaults are undocumented. |
 | Rowing shell and sculls (Blender Phase 2) | the V3 rig pack's rowing templates: an open-U shell with strut riggers and a spoon blade | the same templates, converted (`convert_rowplay_equipment.py`) | `authored/rowing-shell.glb` in the scene, under the V3 names, roles and composite rules | The Direction C art pass (ADR 0016). The V3 pack stays vendored and pinned. `rowing_shell::validate_rowing_shell` holds the authored pack to its rowing names and roles and to the 60,000-triangle budget as drawn. Tests pin the pins to `OARLOCK_PIVOT` and the grip to the hand-contact constants. |
-| Seat and stretcher fit | seat carriage group at `(0, 0.29, −0.14)` in the moving rower group; pelvis target 0.376 m | — | the authored seat, floor and stretcher fit the athlete the port draws: pad top 0.118, 0.09 aft of the seat origin; heels on the floor at the finish | The port's anchor puts the seat template at the group origin, and its pelvis target is 0.30, so the V3 seat rendered 0.29 m low, inside the hull. The fit comes from skinning the V4 athlete with the replay's own frames (`docs/blender-audit.md`, "Phase 2"). Anchor and pelvis target were unchanged in Phase 2; #130 is now explicitly Blender Phase 5.0, before contact/athlete audits (see the roadmap revision above). |
+| Seat and stretcher fit | seat carriage group at `(0, 0.29, −0.14)` in the moving rower group; pelvis target 0.376 m | — | the authored seat, floor and stretcher fit the athlete the port draws: pad top 0.118, 0.09 aft of the seat origin; heels on the floor at the finish | The port's anchor puts the seat template at the group origin, and its pelvis target is 0.30, so the V3 seat rendered 0.29 m low, inside the hull. The fit comes from skinning the old athlete with the replay's own frames (`docs/blender-audit.md`, "Phase 2"); Phase 6 refits the cockpit to the athlete. Anchor and pelvis target were unchanged in Phase 2; #130 is now explicitly Blender Phase 5.0, before contact/athlete audits (see the roadmap revision above). |
 | Left blade | the blade leaf at `side · 1.82` with the same roll on both sides; the V3 spoon is near-symmetric | same | the left leaf is reflected in its own z (scale `(1, 1, −1)`), with a front-face-culled copy of its material | A hatchet blade has a handedness that the port's π turn of the left oar cannot give. Culling front faces keeps the reflected leaf's normals and lighting right; see the Qt notes. |
 | Hull wet band | none | none | vertex-colour masks on the hull scale roughness and clearcoat roughness toward the waterline | A Direction C addition. There is no texture and no UV set, and parts without the attribute are unaffected. |
 | Rowing land and vegetation (Blender Phase 3) | the venue builder's flat bank arcs, horizon and ridge bands, and instanced woodland and reeds (`renderer3dEnvironment.ts`), baked here into the rower venue GLBs | its own port of the builder (`ReplayEnvironment*.swift`) | `authored/rowing-environment.glb` and `vegetation.json`, from `rowing-environment.blend`: terrain from the near bank to the rim, woodland masses, a far bank, and six instanced variants over four tiers; the baked venue's land and vegetation round the basin are hidden, its structures and the island kept | Direction C (ADR 0016, amended). In the port the baked land read as a test arena: flat plates at water level, a faceted two-band ridge, and woodland that does not render (#121). The land uses follow the web's sectors, the terrain receives shadows as the web's banks do, and nothing casts, as the web's trees do not. |

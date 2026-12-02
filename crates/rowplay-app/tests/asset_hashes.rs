@@ -213,16 +213,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "6a639e0d23c6133df3a7906a8aa0ebdadfe9dba0472221dc21d7dc16fe2bcdc4",
     ),
     (
-        "rowplay-athlete-v4.contract.json",
-        27593,
-        "62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3",
-    ),
-    (
-        "rowplay-athlete-v4.glb",
-        4584320,
-        "a564a4dbd4922e2ba76ef21a23f5bf0eb1b0180846548f9d7110e55ffd8f760e",
-    ),
-    (
         "rowplay-rigs-v3.glb",
         733864,
         "31418f4808b30fa786830129b0b637fc025b6e5ddbb539d848fc8cab74806925",
@@ -421,14 +411,15 @@ const AUTHORED: &[&str] = &[
     "authored/dressing.json",
     "authored/overcast.hdr",
     "authored/overcast.ktx",
-    "authored/rowplay-athlete-v5.blend",
-    "authored/rowplay-athlete-v5.glb",
-    "authored/rowplay-athlete-v5.contract.json",
+    "authored/rowplay-athlete.blend",
+    "authored/rowplay-athlete.glb",
+    "authored/rowplay-athlete.contract.json",
     "authored/rowing-dressing.blend",
     "authored/rowing-dressing.glb",
     "authored/rowing-environment.blend",
     "authored/rowing-environment.glb",
     "authored/rowing-shell.glb",
+    "authored/sources/rowplay-athlete-motion.json",
     "authored/sources/rowplay-human-base-male-v1.4.1.blend",
     "authored/vegetation.json",
     "authored/water-normal.png",
@@ -868,9 +859,9 @@ fn every_authored_asset_has_its_approved_provenance_row() {
             .unwrap_or_else(|| panic!("assets/replay/{rel} has no row in ASSET_PROVENANCE.md"));
         let expected = match *rel {
             "authored/sources/rowplay-human-base-male-v1.4.1.blend" => "CC0-1.0",
-            "authored/rowplay-athlete-v5.blend"
-            | "authored/rowplay-athlete-v5.glb"
-            | "authored/rowplay-athlete-v5.contract.json" => "MIT AND CC0-1.0",
+            "authored/rowplay-athlete.blend"
+            | "authored/rowplay-athlete.glb"
+            | "authored/rowplay-athlete.contract.json" => "MIT AND CC0-1.0",
             _ => "MIT",
         };
         assert_eq!(

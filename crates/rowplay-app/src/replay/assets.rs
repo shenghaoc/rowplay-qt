@@ -84,15 +84,15 @@ impl Meta {
     }
 }
 
-/// The V4 athlete embedded by `build.rs` (skin joints, rest hierarchy, the
-/// three clips), already cross-checked against the vendored contract.
+/// The athlete embedded by `build.rs` (skin joints, rest hierarchy, the
+/// three clips), already cross-checked against the committed contract.
 #[must_use]
-pub fn embedded_athlete() -> rowplay_viewmodel::replay::athlete::V4Athlete {
+pub fn embedded_athlete() -> rowplay_viewmodel::replay::athlete::Athlete {
     serde_json::from_str(include_str!(concat!(
         env!("OUT_DIR"),
-        "/replay_athlete_v4.json"
+        "/replay_athlete.json"
     )))
-    .expect("replay_athlete_v4.json")
+    .expect("replay_athlete.json")
 }
 
 /// The development asset directory, when an on-disk pack should be

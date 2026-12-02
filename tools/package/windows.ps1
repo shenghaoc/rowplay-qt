@@ -45,10 +45,7 @@ $zip = Join-Path $dist "rowplay-qt-$version-windows-x86_64.zip"
 Write-Host "== rowplay-qt $version, Windows x64, Qt $((& $qmake -query QT_VERSION).Trim())"
 
 # 1. release build
-# ROWPLAY_CARGO_FEATURES builds a candidate package, never a release one:
-# `athlete-v5` packages the modelled V5 athlete instead of the production V4.
-$features = if ($env:ROWPLAY_CARGO_FEATURES) { @('--features', $env:ROWPLAY_CARGO_FEATURES) } else { @() }
-cargo build --release -p rowplay-app @features
+cargo build --release -p rowplay-app
 if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
 
 # 2. staging directory

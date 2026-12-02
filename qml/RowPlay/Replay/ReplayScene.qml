@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The replay scene (Phase 5a assets + Phase 5b playback): procedural-sky IBL,
 // filmic tonemapping, the web's per-sport key light, a ground plane tinted
-// from the venue palette, and the V3 equipment / V4 athlete as balsam
+// from the venue palette, and the V3 equipment and the athlete as balsam
 // components (ADR 0008). Phase 5b adds the chase camera, athlete joint
 // posing, equipment motion (oars, poles, crank, wheels on the course loop)
 // and the transport, a floating HUD since the design system (ADR 0013). One

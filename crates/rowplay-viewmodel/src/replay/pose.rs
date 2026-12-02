@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Posing the V4 athlete for one frame (Phase 5b spec R2): the clip time from
+//! Posing the athlete for one frame (Phase 5b spec R2): the clip time from
 //! the stroke pose (web `clipFraction`), the sampled clip over the rest pose,
 //! then the contact pass — pelvis alignment and a two-bone solve on each arm
 //! and leg toward the rig's contact targets (Studio
@@ -29,7 +29,7 @@ use rowplay_core::replay::wrist::{
     refine_grip_spin_with_axis, refine_grip_tilt_with_frame,
 };
 
-use super::athlete::{AssetError, Clip, LocalTransform, V4Athlete};
+use super::athlete::{AssetError, Athlete, Clip, LocalTransform};
 use super::frame;
 use super::grip::{
     GripFrame, ROWER_PALM_TILT, ROWER_PALM_TILT_COMFORT, SKI_FLAT_MAX_SPIN, SKI_PALM_TILT,
@@ -512,17 +512,19 @@ pub struct Posed {
 
 /// Reach adaptation for a modelled athlete (ADR 0020).
 ///
-/// The web's motion and contact targets are sized for the V4 athlete, whose
-/// shoulder-to-wrist length is not a person's. A modelled athlete keeps the
-/// contract's meaning and adapts its size from its own measured reach. V4
-/// takes none of these paths: it keeps the web's motion exactly.
+/// The web's motion and contact targets are sized for the web's hero
+/// athlete, whose shoulder-to-wrist length is not a person's. The modelled
+/// athlete keeps the contract's meaning and adapts its size from its own
+/// measured reach. The web reference rig (the web's hero athlete without
+/// its mesh, used by the parity tests) takes none of these paths: on it the
+/// solver keeps the web's motion exactly.
 pub mod adaptation {
     use rowplay_core::models::Sport;
 
-    /// V4's arm reach per sport, metres: upper arm plus forearm plus the
-    /// distance from the wrist to the sport's grip channel centre, at rest.
-    /// `the_reference_reach_is_v4s_measured_reach` derives these from the
-    /// V4 pack.
+    /// The web reference rig's arm reach per sport, metres: upper arm plus
+    /// forearm plus the distance from the wrist to the sport's grip channel
+    /// centre, at rest. `the_reference_reach_is_the_web_rigs_measured_reach`
+    /// derives these from `tests/fixtures/web-reference-rig.glb`.
     #[must_use]
     pub fn reference_arm_reach(sport: Sport) -> f64 {
         match sport {
@@ -537,8 +539,8 @@ pub mod adaptation {
     pub const REFERENCE_REACH_SKIERG: f64 = 0.807_784_273_914_399_2;
     /// See [`reference_arm_reach`].
     pub const REFERENCE_REACH_BIKE: f64 = 0.806_711_490_900_320_5;
-    /// The largest fraction of its reach that V4 uses on the BikeErg bar
-    /// over the cycle (shoulder-to-grip distance over reach). The hip hinge
+    /// The largest fraction of its reach that the web reference rig uses on
+    /// the BikeErg bar over the cycle (shoulder-to-grip distance over reach). The hip hinge
     /// gives a modelled athlete the same arm extension.
     pub const BIKE_REFERENCE_EXTENSION: f64 = 0.978_530_576_426_840_5;
     /// The web's margin inside the arm's reach for the SkiErg pole solve
@@ -611,7 +613,7 @@ fn effective_hand_offset(sport: Sport, side: f64, authored: [f64; 3]) -> [f64; 3
 /// offset in its parent (the forearm), the rest orientation is aligned so
 /// the hand's long axis continues that bone axis, and flexion/deviation
 /// complete the triad off the curl axis.
-fn build_wrist_rest(athlete: &V4Athlete, hand: usize, side: f64) -> WristRest {
+fn build_wrist_rest(athlete: &Athlete, hand: usize, side: f64) -> WristRest {
     let frame = athlete.hand_frame(side);
     let rest = &athlete.joints[hand];
     let bone_axis_local = normalised_or(rest.translation, [0.0, 1.0, 0.0]);
@@ -672,7 +674,7 @@ impl PoseSolver {
     ///
     /// # Errors
     /// A contact bone without two ancestors, or a broken hierarchy.
-    pub fn new(athlete: &V4Athlete) -> Result<Self, AssetError> {
+    pub fn new(athlete: &Athlete) -> Result<Self, AssetError> {
         let parent: Vec<Option<usize>> = athlete.joints.iter().map(|joint| joint.parent).collect();
         let mut order = Vec::with_capacity(parent.len());
         let mut queue: Vec<usize> = (0..parent.len()).filter(|&i| parent[i].is_none()).collect();
@@ -736,8 +738,8 @@ impl PoseSolver {
         })
     }
 
-    /// Whether this athlete takes the ADR 0020 reach adaptation (a modelled
-    /// athlete does; V4 does not).
+    /// Whether this athlete takes the ADR 0020 reach adaptation (the
+    /// modelled athlete does; the web reference rig does not).
     #[must_use]
     pub fn adapts_to_reach(&self) -> bool {
         self.modelled_hands
@@ -747,7 +749,7 @@ impl PoseSolver {
     /// plus forearm plus the distance from the wrist to the sport's grip
     /// channel centre, from the rest skeleton.
     #[must_use]
-    pub fn arm_reach(&self, athlete: &V4Athlete, sport: Sport) -> [f64; 2] {
+    pub fn arm_reach(&self, athlete: &Athlete, sport: Sport) -> [f64; 2] {
         let one = |index: usize, side: f64| {
             let binding = &self.bindings[index];
             length(athlete.joints[binding.lower].translation)
@@ -769,7 +771,7 @@ impl PoseSolver {
     #[must_use]
     pub fn adapt_targets(
         &self,
-        athlete: &V4Athlete,
+        athlete: &Athlete,
         sport: Sport,
         clip: &Clip,
         clip_time: f64,
@@ -911,7 +913,7 @@ impl PoseSolver {
     #[must_use]
     pub fn pose(
         &self,
-        athlete: &V4Athlete,
+        athlete: &Athlete,
         sport: Sport,
         clip: &Clip,
         clip_time: f64,
@@ -977,7 +979,7 @@ impl PoseSolver {
         }
 
         // ADR 0020: a modelled athlete hinges forward at the hip until its
-        // arms have the extension V4's have on the same bar. The pelvis
+        // arms have the extension the web reference rig's have on the same bar. The pelvis
         // stays on its target; the legs re-close on the pedals below.
         let mut hip_hinge = None;
         if self.modelled_hands && sport == Sport::Bike {
@@ -1952,16 +1954,15 @@ mod tests {
         }
     }
 
-    fn vendored() -> V4Athlete {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("assets")
-            .join("replay");
-        let bytes = std::fs::read(dir.join("rowplay-athlete-v4.glb")).expect("athlete pack");
-        let contract = std::fs::read_to_string(dir.join("rowplay-athlete-v4.contract.json"))
-            .expect("contract");
-        super::super::athlete::read_v4(&bytes, &contract).expect("V4 pack")
+    fn web_reference_rig() -> Athlete {
+        // The web's hero athlete without its mesh: the rig the web recorded
+        // its parity fixtures on (tools/gen-web-reference-rig.py).
+        let bytes = rowplay_fixtures::read_bytes("web-reference-rig.glb").expect("reference rig");
+        let contract = String::from_utf8(
+            rowplay_fixtures::read_bytes("web-reference-rig.contract.json").expect("contract"),
+        )
+        .expect("contract is UTF-8");
+        super::super::athlete::read_athlete(&bytes, &contract).expect("web reference rig")
     }
 
     fn sport_name(sport: Sport) -> &'static str {
@@ -2006,7 +2007,7 @@ mod tests {
     fn rower_wrist_uses_the_same_solved_oar_frame_as_the_equipment() {
         use crate::replay::equipment::{oar_rotations_from_yaws, rotate_vec};
         use crate::replay::grip::{grip_frames, warped_cycle};
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).unwrap();
         let clip = athlete.clip_for("rower").unwrap();
         for step in [0, 380, 760, 1380] {
@@ -2522,7 +2523,7 @@ mod tests {
     /// the grip *toward* the shoulder.
     #[test]
     fn the_rower_pose_composes_the_arm_authority_oar_solve() {
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let Ok(solver) = PoseSolver::new(&athlete) else {
             panic!("solver");
         };
@@ -2614,7 +2615,7 @@ mod tests {
 
     #[test]
     fn the_contact_pass_lands_the_pelvis_and_closes_the_contacts_for_every_sport() {
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).expect("plan");
         for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
             let clip = athlete.clip_for(sport_name(sport)).expect("clip");
@@ -2680,7 +2681,7 @@ mod tests {
         use rowplay_core::replay::wrist::{
             SKI_WRIST_TWIST_KEEP, WRIST_DEVIATION_BUDGET, WRIST_FLEXION_BUDGET, WRIST_TWIST_BUDGET,
         };
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).expect("plan");
         for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
             let clip = athlete.clip_for(sport_name(sport)).expect("clip");
@@ -2956,7 +2957,7 @@ mod tests {
         let oracle = Oracle::load();
         let mut oracle_measured = vec![OracleStep::default(); STEPS];
         let mut oracle_residual = vec![0.0f64; STEPS];
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).expect("plan");
         for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
             let clip = athlete.clip_for(sport_name(sport)).expect("clip");
@@ -3476,7 +3477,7 @@ mod tests {
     fn ski_shoulder_share_engages_on_the_water_and_rests_on_land() {
         // Pose-level: the share is SkiErg-only and engages where the seam
         // demand runs hot.
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).expect("plan");
         use crate::replay::grip::{grip_frames, warped_cycle};
         let poser = |sport: Sport, step: u32| -> Posed {
@@ -3553,7 +3554,7 @@ mod tests {
     fn render_cadence_probe() {
         use crate::replay::equipment::rotate_vec;
         use crate::replay::grip::{grip_frames, warped_cycle};
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).expect("plan");
         const FPS: f64 = 60.0;
         const SPM: f64 = 41.0;
@@ -3631,7 +3632,7 @@ mod tests {
 
     #[test]
     fn a_broken_contract_chain_is_a_named_error() {
-        let mut athlete = vendored();
+        let mut athlete = web_reference_rig();
         athlete.contacts[0].0 = "v4Hips".to_owned();
         let error = PoseSolver::new(&athlete).expect_err("hips have no two ancestors");
         assert!(error.to_string().contains("left-hand"), "{error}");

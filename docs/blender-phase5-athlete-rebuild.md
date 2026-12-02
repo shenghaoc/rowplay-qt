@@ -1,9 +1,21 @@
-# Blender Phase 5.4 — replacement athlete
+# Blender Phase 5.4 — the athlete
 
 Status: **blocked at Layer B acceptance**. Phase 5.4 is **not complete**.
 Layer C has not started. ADR 0019's approved Route 3A is used; Route 4 has
 not been invoked. The draft asset is a reviewable candidate, not an accepted
-final athlete. No additional architectural decision is implemented.
+final athlete. One architectural decision is implemented:
+[ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md), the reach
+adaptation.
+
+There are no athlete versions (owner decision, 2026-12-02). There is one
+athlete, the modelled one this document describes, and git history is the
+archive. In this document "the athlete" is that one. "The old athlete" is
+the copy of the web's hero athlete that the app drew until 2026-12-02; it
+is removed from the tree. "The web reference rig" is the test fixture that
+holds the web's hero athlete without its mesh. Measurements below that name
+the old athlete were taken while it was in the tree. The decision does not
+accept the athlete: draft PR #141 stays blocked, and the Layer B rerun is in
+progress.
 
 The source decision was renumbered from ADR 0018 to ADR 0019 when this stack
 was rebased onto `main` on 2026-12-02; `main` had taken 0018 for the Plasma
@@ -44,16 +56,16 @@ the current closure angles, or a favourable vertex subset.
 | Minimum possible palm/hood gap under that generous bound | **18.821 mm** | **18.927 mm** |
 | Current native palm/hood sampled minimum | 83.182 mm | 83.192 mm |
 
-The measurement uses the same current Qt palette whose 22 light-scheme
-hand silhouettes agree with CPU linear skinning (minimum IoU 0.987858).
-The final committed evidence records the repeat capture's exact values.
-The bound assumes the measured .blend/weights and the fixed shoulder
-position; it is not a claim that every conceivable human mesh is unable
-to reach this bike. Source overlays place the new shoulder inside the
-actual deltoid volume, and elbow/wrist on the anatomical boundary loops.
-V4's old source shoulder marker lies above the shoulder surface. Moving
-the new bone there or stretching the forearm to V4's 374.940 mm would
-repeat the very adaptation this route was meant to replace.
+The measurement uses the same current Qt palette whose 22 light-scheme hand
+silhouettes agree with CPU linear skinning (minimum IoU 0.987858). The final
+committed evidence records the repeat capture's exact values. The bound
+assumes the measured .blend/weights and the fixed shoulder position; it is
+not a claim that every conceivable human mesh is unable to reach this bike.
+Source overlays place the new shoulder inside the actual deltoid volume, and
+elbow/wrist on the anatomical boundary loops. The old athlete's source
+shoulder marker lies above the shoulder surface. Moving the new bone there
+or stretching the forearm to the old athlete's 374.940 mm would repeat the
+very adaptation this route was meant to replace.
 
 **Stop required by the Phase 5.4 brief:** grip calibration cannot bridge
 this distance while preserving the final anatomy, fixed equipment and
@@ -70,7 +82,12 @@ rails, stretcher and all equipment remain fixed.
 
 ## Authoritative source
 
-`assets/replay/authored/rowplay-athlete-v5.blend` is the modelled source.
+`assets/replay/authored/rowplay-athlete.blend` is the modelled source
+(SHA-256 `909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab`).
+Until 2026-12-02 it was `rowplay-athlete-v5.blend` (SHA-256 `757365b6…`).
+The rename changed three datablock names by script, so the objects are now
+`rowplayAthlete` and `rowplay-athlete-root`. The exported GLB's binary chunk
+is byte-identical before and after; only names in its JSON differ.
 `sources/rowplay-human-base-male-v1.4.1.blend` preserves the exact reviewed
 CC0 snapshot. ASSET_PROVENANCE.md and MANIFEST.json pin both; the anatomical
 base remains CC0, with MIT RowPlay modifications. Export/validation tooling
@@ -103,42 +120,78 @@ names/hierarchies survive. Final palm/flesh/closure calibration is pending.
 `tools/blender/export_athlete.py` validates the saved source and exports
 eight material primitives in Blender 5.3.0. It creates no artistic
 geometry. The repeat export is byte-identical for both GLB and contract.
+The export pin moved from Blender 5.2.2 LTS to 5.3.0 in its own commit;
+only the glTF generator string differed from the 5.2.2 export. The outputs
+are `rowplay-athlete.glb` (SHA-256
+`d64e735d5bb9b2c598392e60553a17c59f9606ed03eadce1ed1af60d739a4e98`) and
+`rowplay-athlete.contract.json` (SHA-256
+`249e27b5826f67c36b9cbd8e3172450bfb0d1e53fba07f7764eda8fe0dd7950b`), whose
+`assetIdentity` is `rowplay-athlete`.
 The source SHA is required explicitly, and an incorrect SHA fails before
 the source is opened. Ordinary Cargo builds need only committed outputs.
 
-The 19 semantic animation channels retain the immutable V4 key times and
-motion graph, expressed in the fitted bones' bases. V4's node TRS contains
-an initial animated pose; its actual semantic inverse-bind rotations are
-identity. The exporter verifies that premise. The Rust test compares the
-animated world skin rotation deltas against those actual binds, including
-between keys. Using V4's node TRS as its bind pose is an instrument error.
+The motion comes from the pinned motion source,
+`assets/replay/authored/sources/rowplay-athlete-motion.json` (MIT, SHA-256
+`ef5b406cc4cb284b031a31ddd45146ce76f69b7612fe77b62ace85f95deb5f6e`). It
+holds the three cycle clips, the bone/helper hierarchy, the contract's
+animation block and the animated joints' bind rotations.
+`tools/blender/athlete_motion_source.py` extracts it from the web's hero
+athlete pack (rowplay `static/replay-assets/rowplay-athlete-v4.glb` @
+`011e8303b66b4d2265a6f1ec8b3ed9d8ed497086`). The exporter reads it instead
+of the old athlete's GLB.
 
-V4 is the athlete the app runs. Ordinary builds convert and package V4, as
-on `main`. A build with the `athlete-v5` feature of `rowplay-app` converts
-and packages V5 instead (`cargo test -p rowplay-app --features athlete-v5`;
-`ROWPLAY_CARGO_FEATURES=athlete-v5` for the packaging scripts). The first
-version of this branch ran V5 unconditionally; that was withdrawn on
-2026-12-02 because V5 is not accepted. For V5, build-time static material
-properties bind the
+The 19 semantic animation channels retain the web's key times and motion
+graph unchanged, expressed in the fitted bones' bases. The web's hero
+athlete's node TRS contains an initial animated pose; its actual semantic
+inverse-bind rotations are identity. The exporter verifies that premise.
+The Rust test compares the animated world skin rotation deltas against
+those actual binds, including between keys. Using the web athlete's node
+TRS as its bind pose is an instrument error.
+
+The athlete is the one the app runs. Ordinary builds convert, package and
+draw it; there is no Cargo feature. Earlier on 2026-12-02 this branch kept
+it behind an `athlete-v5` feature of `rowplay-app`, with a CI step and a
+packaging hook, while the old athlete stayed the default. The owner's
+no-versions decision removed the feature, the CI step, the packaging hook
+and the old athlete. This is not an acceptance of the athlete. Build-time
+static material properties bind the
 eight explicit roles to the existing Theme colours while preserving the
 source's PBR values and albedo. No runtime discovery or new frame crossing
-is introduced. V4 bytes are unchanged. `build.rs` checks that the GLB and
-contract it reads come from one export. Historical schema/type identifiers remain for
-compatibility; the source/output asset identity is explicitly V5.
+is introduced. `build.rs` checks that the GLB and
+contract it reads come from one export. The web's schema identifier
+(`rowplay.replay.athlete.v4`) remains for compatibility; it is not the asset
+identity.
+
+The pose solver keeps its web parity on the web reference rig
+(`tests/fixtures/web-reference-rig.glb` and `web-reference-rig.contract.json`,
+from `tools/gen-web-reference-rig.py`): the web's hero athlete without its
+mesh, 63,808 bytes instead of 4.58 MB, plus the web contract verbatim. The
+solver's 32 web-parity unit tests in `rowplay-viewmodel` (`athlete.rs` 5,
+`grip.rs` 6, `pose.rs` 21, including the issue #40 and #44 guards) load it
+and pass unchanged. It is never built, packaged or drawn.
 
 ## Native evidence in progress
 
-`capture_athlete_v5.py` reuses the Phase 5.1 transform recorder and Phase
-5.2 material inventory without changing either historical instrument.
+`capture_athlete.py` (until 2026-12-02 `capture_athlete_v5.py`) reuses the
+Phase 5.1 transform recorder and Phase 5.2 material inventory. Those remain
+as libraries (`capture_contact.py`, `contact_skin.py`, `audit_athlete.py`,
+`athlete_evidence.py`); the old athlete's audit CLIs were removed with it.
+`athlete_skin.py` and `test_athlete.py` are the former `athlete_v5_skin.py`
+and `test_athlete_v5.py`.
 It requires committed inputs, verifies instrument ancestry, selects only
 the current Cargo invocation's exact executable/OUT_DIR, pins their bytes,
 and verifies all eight actual Qt materials. Captures cover all established
 Row/Ski/Bike phases, two schemes and Medium/High tiers.
 
-Initial Qt loading succeeded. The existing quick gate rejects the new
-RowErg helper count (8/10 against the legacy 10/10 assertion). This is an
-open calibration result, not a reason to change a threshold or claim skin
-contact. Native geometry/material acceptance must precede Layer C.
+Initial Qt loading succeeded. The quick gate of the time rejected the new
+RowErg helper count (8/10 against the web's 10/10 assertion). This is an
+open calibration result, not a reason to claim skin contact. Since
+2026-12-02 the runtime gate expects the athlete's own digit-contact counts:
+RowErg 8/10 (both thumbs open, recorded and not accepted, until Layer C),
+SkiErg 10/10 and BikeErg 10/10. The gate's old web-parity count assertion
+is gone; `rowplay-core`'s `grip_closure_parity` still holds the pure
+closure's web parity. Native geometry/material acceptance must precede
+Layer C.
 
 The corrected seat/pelvis baseline and every equipment asset/transform
 remain fixed. Phase 6 fit and Phase 7 water work have not started.
@@ -148,19 +201,21 @@ remain fixed. Phase 6 fit and Phase 7 water work have not started.
 The 8/10 RowErg helper count is both thumbs. All eight fingers close. Each
 thumb stops 14.6 mm inside the flat handle-end stop.
 
-The cause is a web constant that describes V4's thumb, not a pivot or length
-error in the V5 helpers. The scull contract opposes the thumb by 0.3 rad from
-its rest pose (`SCULL_THUMB_OPPOSE`). V4's thumb root helper sits part-way
-along the thumb with a 23.9 mm first segment; the angle moves the knuckle
-6 mm and leaves it 0.9 mm inside the stop, in the 4 mm contact band. V5's
-root helper is at the anatomical thumb base with a 54.5 mm first segment.
-The same angle moves the knuckle 14 mm, to 14.6 mm inside the stop.
+The cause is a web constant that describes the web hand's thumb, not a pivot
+or length error in the athlete's helpers. The scull contract opposes the
+thumb by 0.3 rad from its rest pose (`SCULL_THUMB_OPPOSE`). The old
+athlete's thumb root helper sits part-way along the thumb with a 23.9 mm
+first segment; the angle moves the knuckle 6 mm and leaves it 0.9 mm inside
+the stop, in the 4 mm contact band. The athlete's root helper is at the
+anatomical thumb base with a 54.5 mm first segment. The same angle moves the
+knuckle 14 mm, to 14.6 mm inside the stop.
 
-The owner's rule for a per-athlete value: derived from V5's measured thumb,
-stored in the V5 contract, and one value for all three sports. No such value
+The owner's rule for a per-athlete value: derived from the athlete's
+measured thumb, stored in the athlete's contract, and one value for all
+three sports. No such value
 exists:
 
-| Sport | Web opposition | V5 thumb closes for opposition in | V5 at the web value |
+| Sport | Web opposition | The athlete's thumb closes for opposition in | The athlete at the web value |
 | --- | ---: | --- | --- |
 | RowErg | 0.30 rad | at or below 0.08 rad | open, -14.6 mm both hands |
 | SkiErg | 1.75 rad | 1.558 to 1.984 rad | closed, 0.0 mm |
@@ -169,24 +224,30 @@ exists:
 An offset of the rest opposition needs at least 0.22 rad for RowErg and at
 most 0.036 rad for BikeErg. A scale of the web angle needs at most 0.27 for
 RowErg and at least 0.89 for SkiErg. The scale derived from the measured
-first thumb segments (V4 over V5, 0.44) closes none of RowErg. So no value
-is added to the contract, and the thumb closure stays open until Layer C.
-`crates/rowplay-viewmodel/tests/athlete_v5.rs` records the search and pins
-both athletes' counts: the web's counts for V4 (RowErg 10/10, SkiErg 8/10,
-BikeErg 10/10), and V5's own (RowErg 8/10 with the thumbs open, SkiErg
-10/10 because V5's pinkies reach the pole grip, BikeErg 10/10). Helper
-counts say where the chains stop; they do not prove skin contact.
+first thumb segments (the old athlete's over the athlete's, 0.44) closes
+none of RowErg. So no value is added to the contract, and the thumb closure
+stays open until Layer C. `crates/rowplay-viewmodel/tests/athlete.rs`
+records the search (`no_single_thumb_opposition_value_closes_every_sport`)
+and pins the athlete's own counts (`the_athletes_grip_counts_are_its_own`):
+RowErg 8/10 with the thumbs open, SkiErg 10/10 because the athlete's pinkies
+reach the pole grip, BikeErg 10/10. The web's counts (RowErg 10/10, SkiErg
+8/10, BikeErg 10/10) describe the web's hand; `rowplay-core`'s
+`grip_closure_parity` holds them. Helper counts say where the chains stop;
+they do not prove skin contact.
 
 ## Part 3 memo: what proportions the contact contract is built around (measured 2026-12-02)
 
-Status: measurement and prototypes only. Nothing below is applied. The
-prototypes ran in a throwaway worktree at this branch's head and are not
-committed. The owner decides.
+Status: measurement and prototypes only, as written before the owner's
+decision. Nothing in the memo itself is applied; ADR 0020 then took its
+combination, with derived values (next section). The prototypes ran in a
+throwaway worktree at this branch's head and are not committed. The old
+athlete was in the tree when these were measured; its skeleton is the web's
+hero athlete's, which the web reference rig keeps.
 
 Method and limits:
 
-- The numbers come from a test harness that drives the committed
-  `PoseSolver` with both athletes over 100 steps of each sport's fallback
+- The numbers come from a test harness that drove the committed
+  `PoseSolver` with the athlete and the old athlete over 100 steps of each sport's fallback
   stroke (30 spm), and over the 128 RowErg samples of
   `replay-rig-phase-parity.json`.
 - A prototype changes one input to that solver: the skeleton's translations
@@ -196,7 +257,7 @@ Method and limits:
   contacts close. They do not prove skin contact, and no capture was taken:
   the Mac's screen was locked for the whole session, and offscreen draws no
   Quick 3D.
-- "Closed" means a hand residual no worse than V4's own worst in the same
+- "Closed" means a hand residual no worse than the old athlete's own worst in the same
   sweep: RowErg 4.5 mm, SkiErg 2.7 mm, BikeErg 0.0 mm (plus 0.1 mm).
 
 ### 1. Proportions against published anthropometry
@@ -210,11 +271,11 @@ n = 4,082. Means, with the standard deviation in brackets, in mm: stature
 height 491.7 (26.6); lateral malleolus height 72.9 (5.7); acromial height
 1440.7 (63.3).
 
-ANSUR measures surface landmarks. The rigs hold joint centres. The V5 skin
-over the shoulder is 54.2 mm above the shoulder joint, so both are given
-where they differ.
+ANSUR measures surface landmarks. The rigs hold joint centres. The athlete's
+skin over the shoulder is 54.2 mm above the shoulder joint, so both are
+given where they differ.
 
-| Length (mm) | V4 | V5 | ANSUR II mean, scaled to V5's stature |
+| Length (mm) | The old athlete | The athlete | ANSUR II mean, scaled to the athlete's stature |
 | --- | ---: | ---: | ---: |
 | Stature (mesh) | 1894.8 | 1875.9 | 1875.9 |
 | Upper arm, joint centres | 390.1 | 288.1 | |
@@ -231,40 +292,40 @@ where they differ.
 | Leg | 970.9 | 901.5 | 884.4 |
 | Hip joint to shoulder joint, vertical at rest | 492.2 | 505.7 | 576.6 (acromial minus trochanterion height) |
 
-| Ratio to stature | V4 | V5 | ANSUR II |
+| Ratio to stature | The old athlete | The athlete | ANSUR II |
 | --- | ---: | ---: | ---: |
 | Shoulder to wrist (skin landmark) | 0.401 | 0.318 | 0.338 |
 | Shoulder to wrist (joint centres) | 0.404 | 0.291 | |
 | Span | 1.116 | about 1.07 | 1.033 |
 | Leg | 0.512 | 0.481 | 0.471 |
 
-Is V4's 765 mm arm anatomically plausible? **No, not as a
-shoulder-to-wrist length.** At V4's stature the survey mean is 640 mm with
-a standard deviation of about 33 mm, so V4 is about 3.6 standard deviations
-long. V4 gets there with a hand that is half length: 102 mm from wrist to
-fingertip against an expected 208 mm. Its shoulder-to-fingertip length
-(876 mm) and its span (2.114 m, ratio 1.116, about 1.7 standard deviations
-high) are those of a long-limbed person. In effect V4's wrist joint sits
-where a real hand's knuckles are. The contract then grips 42.7 mm beyond
-that wrist, 808 mm from the shoulder.
+Is the old athlete's 765 mm arm anatomically plausible? **No, not as a
+shoulder-to-wrist length.** At the old athlete's stature the survey mean is
+640 mm with a standard deviation of about 33 mm, so the old athlete is about
+3.6 standard deviations long. The old athlete gets there with a hand that is
+half length: 102 mm from wrist to fingertip against an expected 208 mm. Its
+shoulder-to-fingertip length (876 mm) and its span (2.114 m, ratio 1.116,
+about 1.7 standard deviations high) are those of a long-limbed person. In
+effect the old athlete's wrist joint sits where a real hand's knuckles are.
+The contract then grips 42.7 mm beyond that wrist, 808 mm from the shoulder.
 
-V5's arm is within the normal range and on the short side: 597 mm against
-633.5 mm expected for its stature, about 1.1 standard deviations short. Its
-hand length matches the survey. Its solver reach is 629 mm.
+The athlete's arm is within the normal range and on the short side: 597 mm
+against 633.5 mm expected for its stature, about 1.1 standard deviations
+short. Its hand length matches the survey. Its solver reach is 629 mm.
 
 The web's own rig constants show what the contract assumes. The SkiErg rig
 records `upperArmLength` 0.49 and `forearmLength` 0.47 for a
 `standingHeight` of 1.64 (`replay-current-main-equipment.json`): a 0.96 m
 arm, 0.585 of stature. The RowErg oar law uses 0.39 + 0.38. **The contact
 contract is built around a mannequin's reach, not a person's.** A
-mean-proportioned adult of V5's stature would have a solver reach of about
-663 mm, still about 145 mm short of the contract's 808 mm.
+mean-proportioned adult of the athlete's stature would have a solver reach
+of about 663 mm, still about 145 mm short of the contract's 808 mm.
 
 ### 2. The gaps, all three sports
 
 Worst residual over the cycle, same posture and equipment:
 
-| | V4 | V5 |
+| | The old athlete | The athlete |
 | --- | ---: | ---: |
 | RowErg hands | 4.5 mm | 4.5 mm |
 | RowErg feet (legs extended, steps 400–1400) | 31.2 mm | **92.4 mm** |
@@ -274,26 +335,28 @@ Worst residual over the cycle, same posture and equipment:
 | BikeErg feet | 0.0 | 0.0 |
 | Pelvis to its target | 0.0 | 0.0 |
 
-Two entries are new. V5's RowErg feet miss the stretcher by 92.4 mm when the
-legs are straight (V5's leg is 69 mm shorter than V4's). V4 itself misses by
-31.2 mm there. And the SkiErg gap is larger than the BikeErg gap that this
-document's first section reports.
+Two entries are new. The athlete's RowErg feet miss the stretcher by 92.4 mm
+when the legs are straight (the athlete's leg is 69 mm shorter than the old
+athlete's). The old athlete itself misses by 31.2 mm there. And the SkiErg
+gap is larger than the BikeErg gap that this document's first section
+reports.
 
-V5's elbow is at its 9.8° extension floor in every failing frame. The
+The athlete's elbow is at its 9.8° extension floor in every failing frame. The
 shoulder-to-target distances are 759–764 mm (SkiErg) and 762–780 mm
 (BikeErg) against 629 mm of reach.
 
 ### 3. RowErg oar angles
 
-The RowErg hands close on V5 only because the oar moves to the hand. The
-web's law (`placeArms` in `renderer3dRowAvatar.ts` at the pinned commit)
-takes the shoulder and the arm reach from the athlete's own skeleton and
-solves the oar yaw to meet that reach. The port does the same. So the oar
-angle depends on the athlete by design.
+The RowErg hands close on the athlete only because the oar moves to the
+hand. The web's law (`placeArms` in `renderer3dRowAvatar.ts` at the pinned
+commit) takes the shoulder and the arm reach from the athlete's own skeleton
+and solves the oar yaw to meet that reach. The port does the same. So the
+oar angle depends on the athlete by design.
 
-Right oar yaw across the stroke, V5 against V4, both in the port:
+Right oar yaw across the stroke, the athlete against the old athlete, both
+in the port:
 
-| Cycle | V4 yaw (rad) | V5 yaw (rad) | Difference | Handle moved | V5 hand residual if V4's yaw is forced |
+| Cycle | Old athlete's yaw (rad) | Athlete's yaw (rad) | Difference | Handle moved | Athlete's hand residual if the old athlete's yaw is forced |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 0.00 (catch) | +1.198 | +0.856 | −19.6° | 258.8 mm | 213.3 mm |
 | 0.10 | +0.874 | +0.550 | −18.6° | 245.5 mm | 209.7 mm |
@@ -306,32 +369,32 @@ Right oar yaw across the stroke, V5 against V4, both in the port:
 | 0.80 | +0.643 | +0.335 | −17.6° | 238.9 mm | 200.3 mm |
 | 0.90 | +0.958 | +0.627 | −19.0° | 257.1 mm | 213.6 mm |
 
-Over 100 steps the difference is at most 19.6° and 15.2° on average. V5's
-catch is about 20° shorter: the blade enters later and the handle sits up to
-259 mm nearer the body. The finish agrees. With V4's yaws forced, V5's hands
-miss by up to 225.8 mm.
+Over 100 steps the difference is at most 19.6° and 15.2° on average. The
+athlete's catch is about 20° shorter: the blade enters later and the handle
+sits up to 259 mm nearer the body. The finish agrees. With the old athlete's
+yaws forced, the athlete's hands miss by up to 225.8 mm.
 
-**A finding about the oracle, not about V5.** No fixture records the web
-hero athlete's oar yaw. `replay-rig-phase-parity.json` records the web's
-procedural rig, whose shoulder comes from the torso, not from the V4
-skeleton. Against that fixture the port's own V4 differs by up to 21.7°
-(12.2° on average), and its shoulder is up to 240 mm from the fixture's.
-V5 differs by up to 34.9°. The pelvis targets agree to 0.00 mm in all 128
-samples. So "the web's oar angles" for the hero athlete are not pinned
-anywhere. The V4 column above is the port's, and it is the nearest
-available proxy. Before any oar fit, a web-derived fixture should record the
-hero path's yaw (the `tools/gen-*.mjs` pattern), as AGENTS.md requires for a
-mapping that no fixture consumes.
+**A finding about the oracle, not about the athlete.** No fixture records
+the web hero athlete's oar yaw. `replay-rig-phase-parity.json` records the
+web's procedural rig, whose shoulder comes from the torso, not from the hero
+athlete's skeleton. Against that fixture the old athlete in the port differs
+by up to 21.7° (12.2° on average), and its shoulder is up to 240 mm from the
+fixture's. The athlete differs by up to 34.9°. The pelvis targets agree to
+0.00 mm in all 128 samples. So "the web's oar angles" for the hero athlete
+are not pinned anywhere. The old athlete's column above is the port's, and
+it is the nearest available proxy. Before any oar fit, a web-derived fixture
+should record the hero path's yaw (the `tools/gen-*.mjs` pattern), as
+AGENTS.md requires for a mapping that no fixture consumes.
 
 ### 4. Options: the smallest change that closes every gap
 
 The 5.0 seat/pelvis reference holds in every prototype except where noted:
 the pelvis targets were not touched and the pelvis residual stayed 0.0.
 
-**(a) Scale V5 to a taller athlete.** Scale alone does not close the gaps at
+**(a) Scale the athlete up.** Scale alone does not close the gaps at
 any plausible height.
 
-| Uniform scale | Stature | RowErg feet | SkiErg hands | BikeErg hands | Oar yaw vs V4, max |
+| Uniform scale | Stature | RowErg feet | SkiErg hands | BikeErg hands | Oar yaw vs the old athlete, max |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1.00 | 1.876 m | 92.4 | 230.3 | 161.5 | 19.6° |
 | 1.05 | 1.970 m | 42.9 | 211.9 | 139.9 | 16.4° |
@@ -342,13 +405,13 @@ any plausible height.
 Closing needs ×1.093 (2.05 m) for the RowErg feet, ×1.250 (2.34 m) for the
 BikeErg and ×1.63 (3.06 m) for the SkiErg. ×1.05 is already 3.1 standard
 deviations above the survey mean stature. Lengthening only the arm closes
-the BikeErg at 645 mm (×1.18) and the SkiErg at 732 mm (×1.34): that is
-V4's proportion again. Effect on the 5.0 reference: none on the pelvis
-target. The sit surface offset (`BIKE_SIT_SURFACE_FROM_HIP_Y`) is fitted to
-a body, so a scaled body's skin would sit about 8 mm lower at ×1.05 (an
-estimate, not measured on skin). Motion parity: the clips' rotations are
-unchanged. The knee range changes (BikeErg minimum flexion 58° to 73° at
-×1.05).
+the BikeErg at 645 mm (×1.18) and the SkiErg at 732 mm (×1.34): that is the
+old athlete's proportion again. Effect on the 5.0 reference: none on the
+pelvis target. The sit surface offset (`BIKE_SIT_SURFACE_FROM_HIP_Y`) is
+fitted to a body, so a scaled body's skin would sit about 8 mm lower at
+×1.05 (an estimate, not measured on skin). Motion parity: the clips'
+rotations are unchanged. The knee range changes (BikeErg minimum flexion 58°
+to 73° at ×1.05).
 
 **(b) Change posture.**
 
@@ -364,7 +427,7 @@ unchanged. The knee range changes (BikeErg minimum flexion 58° to 73° at
   toward the stretcher, which breaks the 5.0 reference.
 - Motion parity: a hinge changes the trunk's world rotation by the hinge
   angle in every frame, so the inherited "world rotation deltas preserved"
-  property of V5 no longer holds for the trunk and arms.
+  property of the athlete no longer holds for the trunk and arms.
 - The feet were not rechecked under the hinge.
 
 Posture alone does not close every gap.
@@ -377,7 +440,7 @@ Posture alone does not close every gap.
   sized for the 0.96 m arm. Shrinking it 24.5 % toward the shoulder closes
   it. The poles follow the hand; pole length and plant were not rechecked.
 - RowErg: the stretcher 92.5 mm toward the seat closes the feet. The oar
-  yaw still differs from V4's by up to 19.6°. Making V5 reproduce V4's yaws
+  yaw still differs from the old athlete's by up to 19.6°. Making the athlete reproduce the old athlete's yaws
   would need the handles about 213–226 mm nearer the shoulders, a change to
   the oarlock or inboard geometry that was not prototyped.
 - 5.0 reference: untouched. Motion parity: the body's motion is unchanged.
@@ -388,44 +451,44 @@ Posture alone does not close every gap.
 
 **(d) Combinations.** Remaining change after a scale and an arm length:
 
-| Stature | Arm (joint centres) | RowErg feet | BikeErg: bar shift, or hip hinge | SkiErg arc shrink | Oar yaw vs V4, max / mean |
+| Stature | Arm (joint centres) | RowErg feet | BikeErg: bar shift, or hip hinge | SkiErg arc shrink | Oar yaw vs the old athlete, max / mean |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.876 m | 547 mm (V5 as is) | 92.4 | 98.4 mm, or 15.5° | 24.5 % | 19.6° / 15.2° |
+| 1.876 m | 547 mm (the athlete as is) | 92.4 | 98.4 mm, or 15.5° | 24.5 % | 19.6° / 15.2° |
 | 1.876 m | 601 mm (+10 %) | 92.4 | 43.5 mm, or 6.9° | 17.3 % | 14.6° / 10.8° |
 | 1.970 m | 574 mm | 42.9 | 77.4 mm, or 11.7° | 21.8 % | 16.4° / 13.3° |
 | 1.970 m | 631 mm (+10 %) | 42.9 | 19.7 mm, or 3.0° | 14.2 % | 10.7° / 8.7° |
-| 1.992 m | 581 mm | 31.0 (V4's own) | 72.5 mm, or 10.9° | 21.3 % | 15.7° / 12.9° |
+| 1.992 m | 581 mm | 31.0 (the old athlete's own) | 72.5 mm, or 10.9° | 21.3 % | 15.7° / 12.9° |
 | 1.992 m | 639 mm (+10 %) | 31.0 | 14.1 mm, or 2.2° | 13.5 % | 10.3° / 8.1° |
 
-No plausible body closes the SkiErg arc or reproduces V4's oar angles. Every
-row still needs the SkiErg arc changed.
+No plausible body closes the SkiErg arc or reproduces the old athlete's oar
+angles. Every row still needs the SkiErg arc changed.
 
 ### 5. Recommendation
 
 Choose (d), and make the athlete the reference instead of the mannequin:
 
-1. Keep V5's anatomy. Do not stretch its arm toward V4's: the survey says
-   V4's shoulder-to-wrist length is the implausible one. At most, lengthen
-   V5's arm to the survey mean for its stature (about +6 %, 33 mm). That is
+1. Keep the athlete's anatomy. Do not stretch its arm toward the old athlete's: the survey says
+   the old athlete's shoulder-to-wrist length is the implausible one. At most, lengthen
+   the athlete's arm to the survey mean for its stature (about +6 %, 33 mm). That is
    within the modelled-source route, and it is optional.
-2. Keep V5's stature, or go to 1.97 m at most. Scale buys little: 5 % of
+2. Keep the athlete's stature, or go to 1.97 m at most. Scale buys little: 5 % of
    stature removes 22 mm of a 162 mm BikeErg gap.
-3. BikeErg: take the hip hinge (15.5° for V5 as is). A rider hinges forward
+3. BikeErg: take the hip hinge (15.5° for the athlete as is). A rider hinges forward
    to reach a bar, the pelvis reference stays, and no equipment moves.
 4. SkiErg: shrink the authored hand arc to the athlete's reach (24.5 % for
-   V5 as is). The arc's size is a rig constant fitted to a 0.96 m arm; it
+   the athlete as is). The arc's size is a rig constant fitted to a 0.96 m arm; it
    has no physical counterpart to preserve.
-5. RowErg: leave the hands. Defer the stretcher (92.5 mm; V4 already misses
+5. RowErg: leave the hands. Defer the stretcher (92.5 mm; the old athlete already misses
    by 31.2 mm) and any oar or oarlock fit to Phase 6, after a web-derived
-   hero oar-yaw fixture exists. Accept until then that V5's catch is about
-   20° shorter than V4's.
+   hero oar-yaw fixture exists. Accept until then that the athlete's catch is about
+   20° shorter than the old athlete's.
 
 Items 3 and 4 change replay posture and a rig constant. Both are contract
 changes that the Phase 5.4 brief does not authorize, so each needs the
 owner's decision, and each needs its fixture written first.
 
 The alternative, if the web's motion must be kept exactly, is to stop
-fitting an anatomical athlete to this contract and keep V4.
+fitting an anatomical athlete to this contract and keep the old athlete.
 
 ### Reproduction
 
@@ -441,10 +504,18 @@ cargo test -p rowplay-viewmodel --test zz_part3 --release -- --nocapture
 
 The owner chose the memo's combination, with the adjustments derived from
 the athlete's measured reach
-([ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md)). It runs only
-for a modelled athlete, so only with the `athlete-v5` feature. These are
-solver results over 100 steps per sport. Skin contact is Layer B's
-measurement, below.
+([ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md)). It applies
+to the athlete unconditionally; there is no Cargo feature. The reference
+reach constants are the web reference rig's measured reach
+(`the_reference_reach_is_the_web_rigs_measured_reach`). On the web
+reference rig the solver takes no adaptation
+(`the_web_reference_rig_takes_no_reach_adaptation`), which keeps the
+web-parity tests valid. Skin contact is Layer B's measurement, below.
+
+Two sweeps are reported. The first table and the SkiErg step table are the
+100-step sweep per sport. The dense 2000-step sweep follows them.
+
+### 100-step sweep
 
 | | Before | With the adaptation |
 | --- | ---: | ---: |
@@ -460,10 +531,12 @@ measurement, below.
 
 BikeErg: the hinge is larger than the 15.5° skeleton minimum in the memo.
 The memo's figure only closed the solver contact with the elbows locked.
-The derived law gives V5's arms the same extension V4's have (0.9785 of
-reach), so the elbows keep V4's soft bend.
+The derived law gives the athlete's arms the same extension the web
+reference rig's have (0.9785 of reach), so the elbows keep that rig's soft
+bend.
 
-SkiErg: the derived scale is V5's reach over V4's, 0.6286 / 0.8078 = 0.778,
+SkiErg: the derived scale is the athlete's reach over the web reference
+rig's, 0.6286 / 0.8078 = 0.778,
 a 22.2 % shrink. The memo's skeleton-only shrink needed 24.5 %. The derived
 value does not close every frame. What stays open, per step of 2000 (worst
 hand, mm):
@@ -478,11 +551,34 @@ hand, mm):
 In those frames the hand target is already inside the arm's nominal reach
 (the pole solve caps the shoulder-to-target distance at 608.6 mm). The arm
 still falls short because the grip channel sits beside the wrist in those
-hand orientations, so the usable reach is shorter than the arm's length
-plus the hand offset. V5's wrist-to-channel distance is 82 to 84 mm against
-V4's 42.7 mm. This is recorded as open. Closing it needs either a reach
-measure that knows the hand's orientation or a change to the wrist budgets,
-and each is a further decision.
+hand orientations, so the usable reach is shorter than the arm's length plus
+the hand offset. The athlete's wrist-to-channel distance is 82 to 84 mm
+against the web reference rig's 42.7 mm. This is recorded as open. Closing
+it needs either a reach measure that knows the hand's orientation or a
+change to the wrist budgets, and each is a further decision.
+
+### Dense 2000-step sweep (measured 2026-12-02)
+
+Pinned by `closure_residuals_and_continuity_over_the_dense_sweep`, with
+`the_web_reference_rig_sweep_is_the_comparison` for the right-hand column.
+Residuals are the worst over the sweep. A wrist jump is the largest
+movement of the wrist in one step.
+
+| | The athlete | The web reference rig |
+| --- | ---: | ---: |
+| BikeErg hands, feet, pelvis | closed: under 0.1 mm | closed |
+| BikeErg wrist jump | 0.02 mm | |
+| BikeErg hinge change per step | at most 0.000099 rad | no hinge |
+| RowErg feet | 92.4 mm (Phase 6) | 31.3 mm |
+| RowErg hands | up to 8.4 mm | 4.5 mm |
+| RowErg wrist jump | **97.3 mm** in one step, near the finish (step 695) | 25.1 mm |
+| SkiErg hands | up to **94.3 mm** | 9.0 mm |
+| SkiErg wrist jump | **102.3 mm** in one step (step 576) | 29.1 mm |
+
+The BikeErg is closed and continuous. The RowErg and SkiErg hand residuals
+and wrist jumps are recorded as open, not accepted. The dense sweep finds
+more than the 100-step sweep does: SkiErg hands 94.3 mm against 87.5 mm,
+and RowErg hands 8.4 mm against 4.5 mm.
 
 ## Candidate findings and remaining work
 
@@ -496,7 +592,7 @@ and the unchanged failing full Qt acceptance assertion.
 
 ![Native phase deformation comparison](evidence/blender054/deformation.jpg)
 
-| Observable | Historical V4 | V5 candidate |
+| Observable | The old athlete | The athlete (candidate) |
 | --- | ---: | ---: |
 | Complete exported triangles | 106,256 | 48,632 |
 | Complete height, including details/hair | 1.894786 m | 1.875919 m |
@@ -507,7 +603,7 @@ and the unchanged failing full Qt acceptance assertion.
 | Left palm extents in that hand basis | 87.171 × 90.435 × 55.625 mm | 130.700 × 95.268 × 59.435 mm |
 | Thigh joint length | 491.471 mm | 474.109 mm |
 | Shin joint length | 479.427 mm | 427.428 mm |
-| Single-influence source/export vertices | 71.6% (V4 export) | 28.895% (saved source) |
+| Single-influence source/export vertices | 71.6% (the old athlete's export) | 28.895% (saved source) |
 | Ski recovery shoulder rest area compressed below half | 26.42% | 1.86% |
 | Ski recovery upper-arm rest area compressed below half | 13.28% | 4.50% |
 | Ski pull shoulder rest area compressed below half | 0.54% | 11.99% |
@@ -515,23 +611,23 @@ and the unchanged failing full Qt acceptance assertion.
 | Actual Qt material roles | one uniform active material | eight independent static roles |
 
 The reviewed base's left-hand PCA extents are 192.691 × 145.108 × 53.715 mm.
-V5's dimensions are the uniform 1.106488485 scale of those source dimensions;
-it does not repeat V4's short/broad hand retarget. PCA breadth includes the
-spread thumb and must not be misreported as central palm breadth. The two
-weight percentages use different seam duplication bases and are labelled
-accordingly. Deformation regions use the historical dominant-bone labelling
-rule; changes in weights move region boundaries, so the native images remain
-necessary alongside these statistics.
+The athlete's dimensions are the uniform 1.106488485 scale of those source
+dimensions; it does not repeat the old athlete's short/broad hand retarget.
+PCA breadth includes the spread thumb and must not be misreported as central
+palm breadth. The two weight percentages use different seam duplication
+bases and are labelled accordingly. Deformation regions use the historical
+dominant-bone labelling rule; changes in weights move region boundaries, so
+the native images remain necessary alongside these statistics.
 
-The candidate improves the worst V4 recovery collapse but is **not accepted**:
-elbow creases, some shoulder/hip compression and hand webbing remain. The
-weight audit finds 703 exported vertices with >1% contralateral thigh or
-clavicle influence beyond 50 mm from the midline. Some central torso sharing
-is plausible, but the hip transitions need refinement. A bounded local
-weight-smoothing trial increased the stressed-region compression fraction
-(for example row catch 9.38% to 10.24% after six passes); it was rejected
-without changing the saved source. No quality claim follows from reducing
-the single-influence percentage.
+The candidate improves the old athlete's worst recovery collapse but is
+**not accepted**: elbow creases, some shoulder/hip compression and hand
+webbing remain. The weight audit finds 703 exported vertices with >1%
+contralateral thigh or clavicle influence beyond 50 mm from the midline.
+Some central torso sharing is plausible, but the hip transitions need
+refinement. A bounded local weight-smoothing trial increased the
+stressed-region compression fraction (for example row catch 9.38% to 10.24%
+after six passes); it was rejected without changing the saved source. No
+quality claim follows from reducing the single-influence percentage.
 
 Initial contact diagnostics are deliberately **not final tolerances**:
 

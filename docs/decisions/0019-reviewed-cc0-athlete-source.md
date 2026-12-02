@@ -2,6 +2,11 @@
 
 Status: accepted (2026-09-27, explicit owner decision for Blender Phase 5.4).
 
+Note (2026-12-02): in this document "V4" means the old athlete. It was
+vendored from the web and removed on 2026-12-02; git history is the
+archive. "V5" means the athlete: there is one athlete, with no versions.
+The body below is the record as decided; see the update at the end.
+
 ## Context
 
 The owner accepts Route 3A in the
@@ -126,3 +131,26 @@ All other source prohibitions and the Phase 5–7 sequence remain in force.
 V4 and the old evidence remain reproducible. New measurements must identify
 the final asset, source, exact instrument and Cargo artifacts, and renderer
 state; neither historical audit success nor this decision accepts a new skin.
+
+## Update 2026-12-02
+
+The owner decided that there are no athlete versions: "No athlete versions.
+I never intended V4/V5 versioning. There is one athlete, and git history is
+the archive." The consequences for this decision's text:
+
+- The replacement is the athlete. Its files are
+  `assets/replay/authored/rowplay-athlete.blend`, `.glb` and
+  `.contract.json`, and its contract's `assetIdentity` is `rowplay-athlete`.
+  The source exception, the triangle budget and every prohibition above are
+  unchanged.
+- The old athlete's GLB and contract are removed from the tree, so the
+  sentences above that keep its bytes in the tree no longer hold. Git
+  history is the archive. The retained evidence under `docs/evidence/` is
+  unchanged.
+- The web's motion clips, hierarchy and animation block now come from a
+  pinned MIT motion source,
+  `assets/replay/authored/sources/rowplay-athlete-motion.json`. A test-only
+  fixture, the web reference rig (`tests/fixtures/web-reference-rig.glb`
+  and its contract), keeps the pose solver's web parity. Neither adds a
+  human mesh or another anatomical source.
+- This update does not accept the athlete. Phase 5.4 is not complete.

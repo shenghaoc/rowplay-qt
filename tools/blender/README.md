@@ -24,7 +24,7 @@ them.
 The target uses factory startup and `--python-exit-code 1`. `build_all.py`
 rebuilds the entire new authored pack, including both skies, Qt-prefiltered
 probes, the water normal map, buoy mesh, placement records and hash manifest.
-The pre-existing vendored athlete/equipment/venues remain governed by their
+The pre-existing vendored equipment/venues remain governed by their
 existing vendor scripts; this target does not silently replace them.
 
 Blender tested here: 5.2.1 LTS, Linux, build `9e2066aef7ef`. Qt/balsam: 6.11.2.
@@ -73,9 +73,10 @@ the oarlock pivots, the grip the hands close on, and the blade leaf's origin.
   triangles as drawn: the boat and seat once, the oar rig and blade once per
   side. The app hides the V3 pack's rowing nodes and walks these instead.
   The V3 pack stays vendored and pinned.
-- **Fit.** The seat, rails, floor and stretcher are fitted to the athlete the
-  app draws. The V4 athlete was skinned with the replay's own pose frames over
-  one stroke, and the fit is recorded in `docs/blender-audit.md`, "Phase 2".
+- **Fit.** The seat, rails, floor and stretcher were fitted in Phase 2 to the
+  old athlete (removed; git history is the archive). That athlete was skinned
+  with the replay's own pose frames over one stroke, and the fit is recorded
+  in `docs/blender-audit.md`, "Phase 2". Phase 6 fits the boat to the athlete.
   The generator refuses a cockpit part that pokes through the hull at any seat
   position, and a fin that shows above the water at the top of the bob.
 - **Left blade.** The blade has a handedness. The app reflects the left leaf
@@ -260,12 +261,13 @@ the accepted Route 3A source exception and **60,000 exported-triangle target /
 75,000 hard ceiling** for the entire athlete. Reject exports above 75k;
 60,001–75,000 needs measured justification. Regional allocations are guidance,
 not independent hard caps or minimums; the old 40k proposal is inactive.
-Phase 5.4 is authorized, not complete. V4 remains the athlete the app runs until replacement
-integration/acceptance and stays an immutable audit input afterwards. Follow the
+Phase 5.4 is authorized, not complete. There is one athlete, the modelled
+one, and the app runs it. The old athlete was removed; git history is the
+archive. Follow the
 [Phase 5 work order](../../.kiro/specs/blender-05-athlete-contact/tasks.md).
 The final reviewed `.blend` owns anatomy, rig/helpers and all new skin weights.
-The exporter validates/exports it; no Python body generator or V4 region-scaling
-adaptation is authorized. Ordinary builds consume committed GLB/contract data
+The exporter validates/exports it; no Python body generator or region-scaling
+adaptation of the old athlete is authorized. Ordinary builds consume committed GLB/contract data
 through Balsam. Native deformation acceptance must precede final actual-skin
 contact calibration; keep the corrected Phase 5.0 equipment/reference fixed.
 [ADR 0016](../../docs/decisions/0016-authored-overcast-lighting.md) still governs
@@ -369,106 +371,34 @@ current layout.
 
 ## Phase 5.2 athlete audit
 
-Audit-only tools; see [the report](../../docs/blender-phase5-athlete-audit.md).
-The pinned `reference/rowplay` checkout supplies the actual reviewed base and
-builder. No `.blend`, GLB, production weight or material is saved. Blender
-5.2.2 LTS and Python with numpy/Pillow were used. The figure publisher uses
-DejaVu Sans at `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` on Linux.
+Phase 5.2 audited the old athlete. The old athlete was removed, and its
+audit tools were removed with it; git history is the archive. Those tools
+were the base inspector, the geometry and weight audit, the material
+experiment capture, the lower-body capture and the evidence publisher. The
+Phase 5.1 command lines of `capture_contact.py` and `contact_skin.py` were
+removed too. None of them can run without the old asset.
 
-```sh
-blender -b -noaudio --factory-startup --python-exit-code 1 \
-  -P tools/blender/audit_athlete_base.py -- --output build/phase52/base
-python3 tools/blender/audit_athlete.py \
-  --base build/phase52/base --output build/phase52/metrics
-source .envrc
-QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture_athlete.py --output build/phase52/native
-QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture_athlete_lower.py --output build/phase52/lower
-python3 tools/blender/publish_athlete_audit.py --base build/phase52/base \
-  --metrics build/phase52/metrics --capture build/phase52/native \
-  --lower build/phase52/lower --output build/phase52/evidence
-cargo build -p rowplay-app  # restore the production binary after temporary captures
-python3 -m unittest discover -s tools/blender
-```
+[The report](../../docs/blender-phase5-athlete-audit.md) and its evidence
+under `docs/evidence/` are kept as written. They name the tools and the
+asset as they were at that time. Do not regenerate that evidence.
 
-Commit capture/publisher tooling and tests **before** capturing. Both capture
-entry points refuse a dirty worktree and pin that clean HEAD plus exact hashes
-of their seven shared instrument/dependency files. Keep those files unchanged
-through publishing; the publisher requires the pinned commit to be an ancestor
-of HEAD and historical/HEAD/working bytes to agree. Commit generated evidence
-and documentation separately afterwards. A later tool edit requires recapture.
+Four modules stay as libraries for the athlete's capture and skin checks:
 
-The palette source is checked against the web pin in `docs/source-map.md`:
-reference HEAD must match and the palette's working bytes must equal `git show`
-at that pin. Its commit/path/hash are verified again at publication. Unrelated
-reference changes are allowed. Capture consumes the executable and OUT_DIR
-from its own Cargo JSON, using package ID and binary target metadata. It never
-searches old target directories and preserves a caller's `CARGO_TARGET_DIR`.
-For the custom-target smoke used in this repair:
+| Module | What it holds |
+|---|---|
+| `capture_contact.py` | The sampled cycle steps and the QML transform recorder |
+| `contact_skin.py` | GLB reading, CPU skinning, equipment surfaces, exact distances |
+| `audit_athlete.py` | Triangle, stretch and region measures |
+| `athlete_evidence.py` | The audited material fields and the instrument-commit check |
 
-```sh
-CARGO_TARGET_DIR=/tmp/rowplay-pr138-target \
-  QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture_athlete.py --smoke --output build/phase52/custom-smoke
-```
+## Phase 5.4 modelled athlete
 
-The full and lower captures can use that same target. Artifact paths, hashes,
-launched executable and verified mesh are recorded in each manifest. During
-an evidence refresh, add `--previous-capture <old-native> --previous-lower
-<old-lower>` to the publisher command. This compares every raw PNG numerically
-and refuses frame/pose/camera/equipment drift. Explain content changes in the
-report before treating the regenerated images as evidence.
-
-Run captures alone, with no concurrent app builds or QML edits. Each output
-capture directory must be new. Both scripts restore the two production QML
-files in `finally`; the lower-body supplement deliberately hides equipment
-and is **not** part of the fixed-equipment material experiment. `--smoke`
-on the main capture takes one face comparison for instrument diagnosis.
-
-The base inspector imports the real canonical builder and checks preserved
-polygon connectivity. Added-object join ordering is normalized by sorting
-the detail-position multiset, while retaining the body prefix. For a repeat,
-use another output directory and compare every `.npz` array with
-`numpy.array_equal` and `base-source.json` byte-for-byte. Do not compare the
-ZIP container timestamp as geometry. The metric JSON must match byte-for-byte
-on repeated analysis of fixed inputs. The analysis reuses Phase 5.1's
-immutable final palette archive; it never re-derives animation transforms.
-
-The material-map baker includes the complete tiled UV domain and verifies
-Balsam’s V flip against every imported position/UV tuple. `meshdebug` from
-Qt must be on PATH. The atlas test catches dropped fabric tiles and records
-remaining overlap; this is not a production material-role implementation.
-
-The material recorder freezes untouched production state before intervention,
-including QColor as an immutable literal (a live value reference leaks B into
-later variants). `athlete_evidence.py` defines the explicit 54-field contract,
-all material-bearing nodes/instances, texture identities/sources/hashes and
-transforms. Exact A/B/C/D/L/A0 deltas are checked on every instance; extra or
-missing nodes, wrong maps and unlisted state changes refuse publication.
-L must equal C materially; A0 changes only the normal fields. The compressed
-experiment records retain baseline and actual state for independent checking,
-while `validation.json` carries compact per-variant counts and baseline hashes.
-
-The publisher also refuses mismatched poses/cameras/equipment/lighting in A–D,
-allows only the deliberately changed key light in L, checks all ten native
-whole-athlete silhouettes against CPU skinning (4× coverage rasterization,
-IoU ≥.97), refuses blank/saturated frames, and requires A/A0 pixel identity.
-It also checks that isolated anatomy has the original joint and recorded
-equipment transforms; that capture hides the equipment’s parent nodes,
-whose children retain local `visible` values in the transform recorder. Numeric differences use raw PNGs, not review JPEGs.
-The committed evidence is bounded: compressed matrices/metrics, native
-lossless masks, labelled JPEG panels, diagnostic maps and input hashes.
-Original full-size PNG/PPM captures and large inspection arrays stay in
-`build/`. Old Phase 5.1 evidence must not be regenerated for this audit.
-
-## Phase 5.4 modelled athlete candidate
-
-The authoritative source is `assets/replay/authored/rowplay-athlete-v5.blend`,
+The authoritative source is `assets/replay/authored/rowplay-athlete.blend`,
 with the exact approved CC0 base under `authored/sources/`. See ADR 0019 and
 ASSET_PROVENANCE.md for the narrow CC0 + MIT exception. The saved .blend owns
 geometry, UVs, materials, rig and weights; **there is no human generator**.
-The candidate is blocked at native acceptance; do not mark Phase 5 complete
+The athlete is still a candidate for Phase 5 acceptance. The candidate is
+blocked at native acceptance; do not mark Phase 5 complete
 or begin Layer C from these outputs. `docs/blender-phase5-athlete-rebuild.md`
 records the measured fixed-posture reach blocker and remaining visual defects.
 
@@ -481,47 +411,63 @@ glTF `asset.generator` string and the contract's `blender` field and GLB
 hash differ. The repeat export below was byte-identical for both files.
 The other authored assets keep their 5.2.2 pins.
 
+The SHA below is that of the source with its unversioned names: the objects
+are `rowplayAthlete` and `rowplay-athlete-root`.
+
 Pass the source SHA
 explicitly, rather than hashing arbitrary newly edited bytes to bless them:
 
 ```sh
 blender --background -noaudio --python-exit-code 1 \
   --python tools/blender/export_athlete.py -- \
-  --source-sha256 757365b6794199812a5832e247b397d13b433ae1600e06f9d5441f4969f7f6c4
+  --source-sha256 909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab
 # For a repeat, use a new directory, retaining the basename:
 blender --background -noaudio --python-exit-code 1 \
   --python tools/blender/export_athlete.py -- \
-  --source-sha256 757365b6794199812a5832e247b397d13b433ae1600e06f9d5441f4969f7f6c4 \
-  --output build/athlete-repeat/rowplay-athlete-v5.glb
-cmp assets/replay/authored/rowplay-athlete-v5.glb build/athlete-repeat/rowplay-athlete-v5.glb
-cmp assets/replay/authored/rowplay-athlete-v5.contract.json build/athlete-repeat/rowplay-athlete-v5.contract.json
+  --source-sha256 909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab \
+  --output build/athlete-repeat/rowplay-athlete.glb
+cmp assets/replay/authored/rowplay-athlete.glb build/athlete-repeat/rowplay-athlete.glb
+cmp assets/replay/authored/rowplay-athlete.contract.json build/athlete-repeat/rowplay-athlete.contract.json
 ```
 
 The exporter validates source identity, metres/axes/root, 19+32 hierarchy,
 inverse binds, closed topology, slivers, four normalized influences, eight
 material primitives, UV/albedo and no image dependencies/extensions. It
 rejects >75,000 triangles and reports the 60,000 target separately. It adds
-only the immutable V4 motion channels expressed in the new rest bases;
-Rust evaluates them and Balsam removes component animations. Normal builds
-use committed GLB/contract and need no Blender. Historical V4 stays untouched.
-It is still the athlete ordinary builds package; V5 is built and packaged
-only with `--features athlete-v5` until the owner accepts it;
-`capture_athlete_v5.py` builds its binary with that feature.
+only the inherited motion channels, expressed in the new rest bases, without
+changing their key times. Rust evaluates them and Balsam removes component
+animations. Normal builds use committed GLB/contract and need no Blender.
+
+The motion comes from the pinned motion source,
+`assets/replay/authored/sources/rowplay-athlete-motion.json`. It holds the
+three cycle clips, the bone and helper hierarchy and the contract's animation
+block, copied from the web's athlete pack (rowplay, MIT). The exporter checks
+its SHA-256 and reads nothing else of the web's athlete. To extract it again
+from a checkout of rowplay at the pinned commit:
+
+```sh
+python3 tools/blender/athlete_motion_source.py --reference reference/rowplay
+```
+
+The tool checks the SHA-256 of the web's pack and of its contract. A changed
+motion source needs a new `MOTION_SHA` in `export_athlete.py` and a new export.
+
+There is no Cargo feature for the athlete. Every build packages this athlete,
+and `capture_athlete.py` builds the app with `cargo build -p rowplay-app`.
 
 Commit all instruments and inputs before capturing, and run captures alone.
-Python needs numpy and Pillow (analysis also imports the existing audit
-module). Source `.envrc` first; use a visible native Wayland window on Linux:
+Python needs numpy and Pillow. Source `.envrc` first; use a visible native Wayland window on Linux:
 
 ```sh
 QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture_athlete_v5.py --output build/v5-light
+  python3 tools/blender/capture_athlete.py --output build/athlete-light
 QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture_athlete_v5.py --output build/v5-dark \
+  python3 tools/blender/capture_athlete.py --output build/athlete-dark \
   --scheme dark --tier high --selection stressed
-python3 tools/blender/athlete_v5_skin.py build/v5-light --contacts
-python3 tools/blender/athlete_v5_skin.py build/v5-dark
-cargo build -p rowplay-app # restore the production binary after instrumentation
-python3 -m unittest discover -s tools/blender -p test_athlete_v5.py
+python3 tools/blender/athlete_skin.py build/athlete-light --contacts
+python3 tools/blender/athlete_skin.py build/athlete-dark
+cargo build -p rowplay-app # rebuild: the capture's binary embeds the instrumented QML
+python3 -m unittest discover -s tools/blender -p 'test_athlete*.py'
 blender -b -noaudio --python-exit-code 1 \
   --python tools/blender/test_athlete_export_blender.py
 ```
@@ -533,4 +479,6 @@ Hand masks come from authored surface labels independently of skin weights.
 Actual equipment triangle distance and the labelled cylinder proxy remain
 separate. `reach-bound.json` is a conservative palm reach proof with every
 descendant joint allowed arbitrary rotations, not a new contact tolerance.
-Historical V4 capture/analysis scripts and their manifests are unchanged.
+
+The capture restores `Main.qml` and `ReplayScene.qml` in `finally`. The binary
+it built still embeds the instrumented QML, so rebuild the app afterwards.

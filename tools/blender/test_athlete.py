@@ -1,24 +1,23 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Fault injection for the modelled source's motion and native evidence chain."""
+"""Fault injection for the athlete's motion source and native evidence chain."""
 from copy import deepcopy
 import json
 from pathlib import Path
-import struct
 from tempfile import TemporaryDirectory
 import unittest
 
 import numpy as np
 
-from export_athlete import ROOT, ROLES, ContractError, read_glb, inherit_motion
-from capture_athlete_v5 import cargo_artifacts, validate_materials
+from export_athlete import ROOT, ROLES, MOTION, ContractError, read_glb, inherit_motion
+from capture_athlete import cargo_artifacts, validate_materials
 from athlete_evidence import MAP_FIELDS, SCALAR_FIELDS
-from athlete_v5_skin import Glb, skin_all, palm_reach_bound
+from athlete_skin import Glb, skin_all, palm_reach_bound
 
 
 class SkinTests(unittest.TestCase):
     def test_all_primitives_recover_bind_and_fit_conservative_reach_bound(self):
-        glb = Glb(ROOT/'assets/replay/authored/rowplay-athlete-v5.glb')
-        contract = json.loads((ROOT/'assets/replay/authored/rowplay-athlete-v5.contract.json').read_text())
+        glb = Glb(ROOT/'assets/replay/authored/rowplay-athlete.glb')
+        contract = json.loads((ROOT/'assets/replay/authored/rowplay-athlete.contract.json').read_text())
         rig = Glb(ROOT/'assets/replay/rowplay-rigs-v3.glb')
         names = [glb.json['nodes'][i]['name'] for i in glb.json['skins'][0]['joints']]
         inverse = glb.accessor(glb.json['skins'][0]['inverseBindMatrices']).reshape(-1,4,4).transpose(0,2,1)
@@ -37,16 +36,21 @@ class SkinTests(unittest.TestCase):
 
 
 class MotionTests(unittest.TestCase):
-    def test_nonidentity_legacy_bind_is_rejected(self):
-        old, binary = read_glb(ROOT/'assets/replay/rowplay-athlete-v4.glb')
-        index = old['skins'][0]['inverseBindMatrices']
-        a = old['accessors'][index]
-        view = old['bufferViews'][a['bufferView']]
-        offset = view.get('byteOffset', 0) + a.get('byteOffset', 0)
-        struct.pack_into('<f', binary, offset, .5)
-        new, new_binary = read_glb(ROOT/'assets/replay/authored/rowplay-athlete-v5.glb')
+    def test_nonidentity_inherited_bind_is_rejected(self):
+        motion = json.loads(MOTION.read_text())
+        first = next(iter(motion['animatedBindRotations']))
+        motion['animatedBindRotations'][first][0] = .5
+        doc, binary = read_glb(ROOT/'assets/replay/authored/rowplay-athlete.glb')
         with self.assertRaisesRegex(ContractError, 'bind rotation'):
-            inherit_motion(new, new_binary, old, binary)
+            inherit_motion(doc, binary, motion)
+
+    def test_reviewed_motion_source_is_accepted_with_its_clips_and_key_times(self):
+        motion = json.loads(MOTION.read_text())
+        doc, binary = read_glb(ROOT/'assets/replay/authored/rowplay-athlete.glb')
+        inherit_motion(doc, binary, motion)
+        self.assertEqual([c['name'] for c in doc['animations']], [c['name'] for c in motion['clips']])
+        for clip, source in zip(doc['animations'], motion['clips']):
+            self.assertEqual(len(clip['channels']), len(source['channels']))
 
 
 class CargoTests(unittest.TestCase):
@@ -55,10 +59,10 @@ class CargoTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         out = self.root/'out'; (out/'replay-balsam/athlete/meshes').mkdir(parents=True)
         (self.root/'app').write_text('current executable')
-        (out/'replay-balsam/athlete/meshes/rowplayAthleteV5_mesh.mesh').write_bytes(b'current mesh')
-        (out/'replay_athlete_v4.json').write_text('{}')
-        (out/'replay-balsam/athlete/Rowplay_athlete_v5.qml').write_text(
-            'objectName: "rowplayAthleteV5"\n'+'required property color x\n'*8)
+        (out/'replay-balsam/athlete/meshes/rowplayAthlete_mesh.mesh').write_bytes(b'current mesh')
+        (out/'replay_athlete.json').write_text('{}')
+        (out/'replay-balsam/athlete/Rowplay_athlete.qml').write_text(
+            'objectName: "rowplayAthlete"\n'+'required property color x\n'*8)
         self.target = {'kind': ['bin'], 'name': 'rowplay-app'}
         self.messages = [dict(reason='compiler-artifact', package_id='current',
                               target=self.target, executable='app'),
@@ -84,13 +88,21 @@ class CargoTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'exactly one'): self.select()
 
     def test_missing_static_role(self):
-        (self.root/'out/replay-balsam/athlete/Rowplay_athlete_v5.qml').write_text('old athlete')
-        with self.assertRaisesRegex(ValueError, 'static V5'): self.select()
+        (self.root/'out/replay-balsam/athlete/Rowplay_athlete.qml').write_text('old athlete')
+        with self.assertRaisesRegex(ValueError, 'static athlete'): self.select()
+
+    def test_missing_mesh_does_not_fall_back(self):
+        (self.root/'out/replay-balsam/athlete/meshes/rowplayAthlete_mesh.mesh').unlink()
+        with self.assertRaisesRegex(ValueError, 'mesh inventory'): self.select()
+
+    def test_second_mesh_is_refused(self):
+        (self.root/'out/replay-balsam/athlete/meshes/other_mesh.mesh').write_bytes(b'other')
+        with self.assertRaisesRegex(ValueError, 'mesh inventory'): self.select()
 
 
 class MaterialTests(unittest.TestCase):
     def setUp(self):
-        self.contract = json.loads((ROOT/'assets/replay/authored/rowplay-athlete-v5.contract.json').read_text())
+        self.contract = json.loads((ROOT/'assets/replay/authored/rowplay-athlete.contract.json').read_text())
         materials = []
         for role in ROLES:
             state = dict.fromkeys(SCALAR_FIELDS, 0)
@@ -100,7 +112,7 @@ class MaterialTests(unittest.TestCase):
             materials.append(dict(objectName=role, identity=role, state=state))
         self.record = dict(name='row-catch-upper', schemeDark=False, tier=1,
                            enums={'opaque':3, 'back':0}, materials=[dict(
-                               objectName='rowplayAthleteV5', materialCount=8, materials=materials)])
+                               objectName='rowplayAthlete', materialCount=8, materials=materials)])
 
     def validate(self):
         return validate_materials([self.record], self.contract, 'light', 1)

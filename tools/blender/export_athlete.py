@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Validate and export the reviewed V5 .blend; this tool models nothing.
+"""Validate and export the reviewed athlete .blend; this tool models nothing.
 
 Run with Blender 5.3.0, for example::
 
@@ -8,7 +8,8 @@ Run with Blender 5.3.0, for example::
 The saved source owns geometry, UVs, material regions, bone placement and
 weights. The exporter rejects drift before exporting. The inherited motion
 clips are basis-converted, without changing their timing or motion, from the
-immutable V4 reference. Rust remains their only evaluator; Balsam strips its
+pinned motion source (`athlete_motion_source.py` extracts it from the web's
+pack). Rust remains their only evaluator; Balsam strips its
 animation components. No Blender executable is needed by an application build.
 """
 
@@ -23,11 +24,11 @@ import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / 'assets/replay/authored/rowplay-athlete-v5.blend'
+SOURCE = ROOT / 'assets/replay/authored/rowplay-athlete.blend'
 BASE = ROOT / 'assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend'
 BASE_SHA = '1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457'
-V4_SHA = 'a564a4dbd4922e2ba76ef21a23f5bf0eb1b0180846548f9d7110e55ffd8f760e'
-CONTRACT_SHA = '62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3'
+MOTION = ROOT / 'assets/replay/authored/sources/rowplay-athlete-motion.json'
+MOTION_SHA = 'ef5b406cc4cb284b031a31ddd45146ce76f69b7612fe77b62ace85f95deb5f6e'
 BLENDER = (5, 3, 0)
 ROLES = tuple('athlete-' + r for r in
               ('skin', 'fabric', 'shorts', 'footwear', 'hair', 'trim', 'eye', 'face-detail'))
@@ -118,36 +119,30 @@ def world_rotations(doc):
     return [world(i) for i in range(len(doc['nodes']))]
 
 
-def inherit_motion(doc, binary, old, old_binary):
+def inherit_motion(doc, binary, motion):
     """Change the coordinate bases, never the motion graph, phase or key times.
 
-    V4 semantic rest bases are identity. If Q is a new world rest basis,
-    A' = inverse(Q_parent) * A * Q_joint. Telescoping over the hierarchy
-    preserves every animated world delta. Translation channels only move
-    the root, whose absolute position is subsequently owned by Rust.
+    The motion source's semantic rest bases are identity. If Q is a new world
+    rest basis, A' = inverse(Q_parent) * A * Q_joint. Telescoping over the
+    hierarchy preserves every animated world delta. Translation channels only
+    move the root, whose absolute position is subsequently owned by Rust.
     """
-    # V4 node TRS contains an initial animated pose, not its bind pose.
-    # Establish the identity-basis premise from actual inverse binds.
-    animated = {c['target']['node'] for a in old['animations'] for c in a['channels']}
-    skin = old['skins'][0]
-    for node, inverse in zip(skin['joints'], accessor(old, old_binary, skin['inverseBindMatrices'])):
-        if node in animated:
-            require(all(abs(inverse[c*4+r] - (r == c)) < 1e-7
-                        for r in range(3) for c in range(3)),
-                    'inherited semantic bind rotation is not identity')
+    # Establish the identity-basis premise from the source's inverse binds.
+    for rotation in motion['animatedBindRotations'].values():
+        require(all(abs(rotation[c*3+r] - (r == c)) < 1e-7
+                    for r in range(3) for c in range(3)),
+                'inherited semantic bind rotation is not identity')
     by_name = {n['name']: i for i, n in enumerate(doc['nodes']) if 'name' in n}
     parent, world = parents(doc), world_rotations(doc)
     doc['animations'] = []
-    for old_clip in old['animations']:
-        clip = {'name': old_clip['name'], 'channels': [], 'samplers': []}
-        for channel in old_clip['channels']:
-            name = old['nodes'][channel['target']['node']]['name']
+    for source in motion['clips']:
+        clip = {'name': source['name'], 'channels': [], 'samplers': []}
+        for channel in source['channels']:
+            name, path = channel['node'], channel['path']
             target = by_name[name]
-            path = channel['target']['path']
-            sampler = old_clip['samplers'][channel['sampler']]
-            require(sampler['interpolation'] == 'LINEAR', 'unexpected inherited interpolation')
-            times = accessor(old, old_binary, sampler['input'])
-            values = accessor(old, old_binary, sampler['output'])
+            require(channel['interpolation'] == 'LINEAR', 'unexpected inherited interpolation')
+            times = [(t,) for t in channel['times']]
+            values = [tuple(v) for v in channel['values']]
             require(path in ('rotation', 'translation'), 'unexpected inherited motion channel')
             if path == 'rotation':
                 basis = world[parent[target]] if target in parent else [0, 0, 0, 1]
@@ -234,9 +229,9 @@ def inspect_source(legacy):
     require(scene.unit_settings.system == 'METRIC' and scene.unit_settings.scale_length == 1, 'source must use metres')
     require(scene.get('rowplaySourceSha256') == BASE_SHA, 'source snapshot identity differs')
     objects = list(scene.objects)
-    require({o.name for o in objects} == {'rowplayAthleteV5', 'rowplay-athlete-v5-root'}, 'unexpected source objects')
-    body = bpy.data.objects['rowplayAthleteV5']
-    rig = bpy.data.objects['rowplay-athlete-v5-root']
+    require({o.name for o in objects} == {'rowplayAthlete', 'rowplay-athlete-root'}, 'unexpected source objects')
+    body = bpy.data.objects['rowplayAthlete']
+    rig = bpy.data.objects['rowplay-athlete-root']
     require(body.type == 'MESH' and rig.type == 'ARMATURE' and body.parent == rig, 'source object contract')
     for o in objects:
         require(all(abs(o.matrix_world[r][c]-(r == c)) < 1e-7 for r in range(4) for c in range(4)), 'source root transform')
@@ -365,7 +360,7 @@ def contract(doc, binary, legacy, body, rig, source_sha, stats):
     stats['heightM'] = float(verts[:, 2].max()-verts[:, 2].min())
     stats['shoulderJointBreadthM'] = float(np.linalg.norm(np.array(centres['v4LeftUpperArm'])-centres['v4RightUpperArm']))
     return {'schema': 'rowplay.replay.athlete.v4', 'schemaVersion': 1,
-            'assetIdentity': 'rowplay-athlete-v5', 'sourceBlend': {'path': str(SOURCE.relative_to(ROOT)), 'sha256': source_sha},
+            'assetIdentity': 'rowplay-athlete', 'sourceBlend': {'path': str(SOURCE.relative_to(ROOT)), 'sha256': source_sha},
             'coordinateSystem': {'units': 'metres', 'upAxis': '+Y', 'forwardAxis': '+Z', 'handedness': 'right-handed'},
             'bones': {'count': 19, 'semanticCount': 19, 'semanticOrderedNames': semantic,
                       'orderedNames': semantic, 'totalCount': 51, 'helperCount': 32, 'helperNames': helpers,
@@ -380,7 +375,7 @@ def contract(doc, binary, legacy, body, rig, source_sha, stats):
             'provenance': {'licence': 'MIT AND CC0-1.0', 'base': {'path': str(BASE.relative_to(ROOT)), 'sha256': BASE_SHA},
                            'modifications': 'MIT RowPlay modelling, rig, weights and material regions; CC0 anatomical base retained',
                            'blender': '.'.join(map(str, BLENDER)), 'exporter': 'tools/blender/export_athlete.py',
-                           'motionSource': {'path': 'assets/replay/rowplay-athlete-v4.glb', 'sha256': V4_SHA},
+                           'motionSource': {'path': str(MOTION.relative_to(ROOT)), 'sha256': MOTION_SHA},
                            'motionConversion': 'rest-basis conjugation only; inherited key times and motion graph'}}
 
 
@@ -394,10 +389,8 @@ def main():
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
     require(sha(SOURCE) == args.source_sha256, 'reviewed source .blend SHA differs')
     require(sha(BASE) == BASE_SHA, 'approved CC0 snapshot SHA differs')
-    old_path = ROOT/'assets/replay/rowplay-athlete-v4.glb'
-    old_contract = ROOT/'assets/replay/rowplay-athlete-v4.contract.json'
-    require(sha(old_path) == V4_SHA and sha(old_contract) == CONTRACT_SHA, 'historical motion reference SHA differs')
-    legacy = json.loads(old_contract.read_text())
+    require(sha(MOTION) == MOTION_SHA, 'motion source SHA differs')
+    legacy = json.loads(MOTION.read_text())
     bpy.ops.wm.open_mainfile(filepath=str(SOURCE))
     body, rig, stats = inspect_source(legacy)
     bpy.ops.object.select_all(action='DESELECT')
@@ -419,8 +412,7 @@ def main():
     bound_attributes(out)
     doc, binary = read_glb(out)
     stats.update(validate_output(doc, binary))
-    old, old_binary = read_glb(old_path)
-    inherit_motion(doc, binary, old, old_binary)
+    inherit_motion(doc, binary, legacy)
     result = contract(doc, binary, legacy, body, rig, args.source_sha256, stats)
     write_glb(out, doc, binary)
     result['runtimeArtifact'] = {'filename': out.name, 'bytes': out.stat().st_size, 'sha256': sha(out)}

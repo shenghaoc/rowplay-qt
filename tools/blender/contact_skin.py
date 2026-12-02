@@ -1,20 +1,19 @@
-#!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Measure V4 skin using a palette captured from the native Qt frame.
+"""Skin the athlete on the CPU from a palette captured from the native Qt frame.
 
-Requires numpy and Pillow. No Blender, retargeting, or pose reconstruction:
-GLB POSITION/JOINTS_0/WEIGHTS_0/inverseBindMatrices and Qt's final joint world
-matrices drive linear blend skinning. Geometry is evaluated in rig metres.
+A library for `athlete_skin.py`. Requires numpy and Pillow. No Blender,
+retargeting, or pose reconstruction: GLB POSITION/JOINTS_0/WEIGHTS_0/
+inverseBindMatrices and Qt's final joint world matrices drive linear blend
+skinning. It also holds the equipment surfaces and the exact point/triangle
+distances. Geometry is evaluated in rig metres.
 """
-import argparse
 import hashlib
-import gzip
 import json
 from pathlib import Path
 import struct
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -195,74 +194,6 @@ def sampled_surface(vertices, triangles, mask, spacing=.001):
     return np.concatenate(batches),edges.ravel(),tri
 
 
-def calibration(vertices, triangles, masks, hand, palm, axis, side):
-    sign=-1 if side=='Left' else 1
-    def angle(local):
-        direction=hand[:3,:3]@np.array(local)
-        direction/=np.linalg.norm(direction)
-        return float(np.degrees(np.arccos(np.clip(abs(direction@axis),0,1))))
-    palm_tri=triangles[np.all(masks[side+'Palm'][triangles],axis=1)]
-    return {'channel_axis_error_deg':angle([-.61,.16*sign,.77*sign]),
-            'palm_normal_axis_angle_deg':angle([-.1052*sign,-.8513,.514]),
-            'palm_contact_to_all_skin_mm':float(surface_distance(palm[None],vertices[triangles])[0]*1000),
-            'palm_contact_to_palm_region_mm':float(surface_distance(palm[None],vertices[palm_tri])[0]*1000)}
-
-
-def analyse(glb,rig_glb,record,output):
-    world,triangles,masks,rest,weights = skin(glb,record)
-    inv_rig=np.linalg.inv(matrix(record['rig']))
-    vertices=transform(world,inv_rig)
-    result={'name':record['name'],'sport':record['sport'],'contacts':record['contacts'],
-            'equipment_sha256':rig_glb.sha256,
-            'hud_elapsed':record['frame'][4], 'hud_distance':record['frame'][1], 'hands':{}}
-    for side in ['Left','Right']:
-        origin,axis,radius,half=equipment(record,side)
-        surface=mesh_surface(rig_glb,record,side)
-        hand=inv_rig@matrix(record['nodes']['v4'+side+'Hand'])
-        palm=transform(np.array([[(-1 if side=='Left' else 1)*.08,-.01,.035]]),hand)[0]
-        pd=cylinder_sdf(palm[None],origin,axis,radius,half)
-        report={'radius_mm':radius*1000,'equipment_centre':origin.tolist(),'equipment_axis':axis.tolist(),
-                'palm_helper_proxy_mm':float(pd[0][0]*1000),
-                'palm_helper_actual_surface_mm':float(surface_distance(palm[None],surface)[0]*1000),
-                'regions':{}}
-        report.update(calibration(vertices,triangles,masks,hand,palm,axis,side))
-        for digit in ['Palm','Index','Middle','Ring','Pinky','Thumb']:
-            points,edges,tris=sampled_surface(vertices,triangles,masks[side+digit])
-            signed,radial,axial=cylinder_sdf(points,origin,axis,radius,half)
-            actual=surface_distance(points,surface)
-            report['regions'][digit]={'vertices':int(masks[side+digit].sum()),'triangles':len(tris),
-                'actual_min_mm':float(actual.min()*1000),
-                'actual_p05_mm':float(np.quantile(actual,.05)*1000),
-                'actual_fraction_within_2mm':float(np.mean(actual<=.002)),
-                'sample_cover_bound_mm':1.0,
-                'min_signed_mm':float(signed.min()*1000),'min_absolute_mm':float(np.abs(signed).min()*1000),
-                'p05_signed_mm':float(np.quantile(signed,.05)*1000),'median_signed_mm':float(np.median(signed)*1000),
-                'penetration_fraction':float(np.mean(signed<0)),
-                'edge_median_mm':float(np.median(edges)*1000),'edge_max_mm':float(edges.max()*1000)}
-            if digit != 'Palm':
-                intermediate='v4'+side+digit+'Intermediate'
-                distal='v4'+side+digit+'Distal'
-                im=inv_rig@matrix(record['nodes'][intermediate]);dm=inv_rig@matrix(record['nodes'][distal])
-                # Same explicit tip-length rule used by collect_hand_chains.
-                # The independent measured quantity is distance to actual skin.
-                tip_length=max(np.linalg.norm(dm[:3,3]-im[:3,3])*.92,.012)
-                helper=np.array([im[:3,3],dm[:3,3],transform(np.array([[0,tip_length,0]]),dm)[0]])
-                report['regions'][digit]['helper_to_own_skin_mm']=(surface_distance(helper,vertices[tris])*1000).tolist()
-        result['hands'][side]=report
-    # Project exact deformed triangles as a wire overlay on the same native view.
-    im=native_view(record,output)
-    if im is not None:
-        draw=ImageDraw.Draw(im)
-        xy,depth=project(world,record)
-        scale=np.array(im.size)/record['viewport']; xy*=scale
-        selected=np.logical_or.reduce(list(masks.values()))
-        for tri in triangles[np.all(selected[triangles],axis=1)]:
-            if np.all(depth[tri]>0): draw.line([tuple(xy[i]) for i in [*tri,tri[0]]],fill=(0,255,255,120),width=1)
-        im.save(output/(record['name']+'-skin-overlay.png'))
-    return result
-
-
-
 def native_view(record, output):
     """Crop the held root grab, never race it with another async View3D grab."""
     root_path=output/(record['name']+'.png')
@@ -272,72 +203,7 @@ def native_view(record, output):
         # (2x on a Retina display). A record without the ratio is 1x.
         scale=record.get('devicePixelRatio',1)
         w,h=(v*scale for v in record['viewport'])
-        # The first audit's full-screen replay had only its 57 px top bar.
+        # A capture with no recorded origin is a full-screen replay under its top bar.
         x,y=(v*scale for v in record['viewportOrigin']) if 'viewportOrigin' in record else (0,im.height-h)
         return im.crop((round(x),round(y),round(x+w),round(y+h)))
     return None
-
-
-def validate_mask(glb, record, output):
-    world, triangles, masks, _, _ = skin(glb,record)
-    native=native_view(record,output)
-    if native is not None:
-        image=np.asarray(native)
-        actual=(image[:,:,0]>150)&(image[:,:,2]>150)&(image[:,:,1]<80)
-        alpha_min=int(image[:,:,3].min())
-    else:
-        # The durable evidence stores lossless native segmentation masks;
-        # their original PNG hashes are recorded in the capture manifest.
-        actual=np.asarray(Image.open(output/(record['name']+'-silhouette.png')).convert('1'))
-        image=np.zeros((*actual.shape,4),dtype=np.uint8)
-        alpha_min=255
-    xy,depth=project(world,record)
-    xy *= np.array([image.shape[1],image.shape[0]])/record['viewport']
-    predicted=Image.new('1',(image.shape[1],image.shape[0]))
-    draw=ImageDraw.Draw(predicted)
-    for t in triangles[np.all(depth[triangles]>0.1,axis=1)]:
-        if np.isfinite(xy[t]).all(): draw.polygon([tuple(v) for v in xy[t]],fill=1)
-    expected=np.asarray(predicted)
-    side='Left' if '-left-' in record['name'] else 'Right'
-    hand=np.logical_or.reduce([mask for label,mask in masks.items() if label.startswith(side)])
-    bounds=xy[hand & (depth>.1)]
-    lo=np.maximum(np.floor(bounds.min(0)-5).astype(int),[0,0])
-    hi=np.minimum(np.ceil(bounds.max(0)+5).astype(int),[image.shape[1],image.shape[0]])
-    roi=(slice(lo[1],hi[1]),slice(lo[0],hi[0]))
-    a,b=actual[roi],expected[roi]
-    iou=float(np.sum(a&b)/np.sum(a|b))
-    return dict(name=record['name'],hand_roi=[*lo.tolist(),*hi.tolist()],
-                native_pixels=int(a.sum()),cpu_pixels=int(b.sum()),iou=iou,
-                alpha_min=alpha_min)
-
-def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('capture',type=Path)
-    p.add_argument('--validate-only',action='store_true',help='check native silhouettes without distance sampling')
-    args=p.parse_args()
-    glb=Glb(ROOT/'assets/replay/rowplay-athlete-v4.glb')
-    rig_glb=Glb(ROOT/'assets/replay/rowplay-rigs-v3.glb')
-    row_glb=Glb(ROOT/'assets/replay/authored/rowing-shell.glb')
-    frame_path=args.capture/'frames.json'
-    raw=frame_path.read_bytes() if frame_path.exists() else gzip.decompress((args.capture/'frames.json.gz').read_bytes())
-    records=json.loads(raw)
-    validation=[validate_mask(glb,r,args.capture) for r in records if r["name"].endswith("-mask")]
-    if not validation:
-        raise ValueError('no native masks; capture with --masks before interpreting skin')
-    if min(v['iou'] for v in validation) < .97:
-        raise ValueError('native/CPU skin silhouettes disagree; do not interpret contact measurements')
-    (args.capture/"skin-validation.json").write_text(json.dumps(validation,indent=2)+"\n")
-    if args.validate_only:
-        print(f'{len(validation)} native masks validated; minimum IoU {min(v["iou"] for v in validation):.6f}')
-        return
-    results=[]
-    for r in records:
-        if not r['name'].endswith('-chase'): continue
-        result=analyse(glb,row_glb if r['sport']==0 else rig_glb,r,args.capture)
-        results.append(result)
-        (args.capture/(r['name']+'-metrics.json')).write_text(json.dumps(result,indent=2)+'\n')
-        print(r['name'],flush=True)
-    (args.capture/'skin.json').write_text(json.dumps({'asset_sha256':glb.sha256,'row_equipment_sha256':row_glb.sha256,'v3_equipment_sha256':rig_glb.sha256,'samples':results},indent=2)+'\n')
-
-
-if __name__=='__main__': main()

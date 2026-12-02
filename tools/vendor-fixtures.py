@@ -62,6 +62,9 @@ GENERATED_FIXTURES = {
     "replay-stroke-model-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
     "replay-v4-hand-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
     "replay-venue-shadow-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
+    # The web's hero athlete without its mesh (tools/gen-web-reference-rig.py).
+    "web-reference-rig.contract.json": "011e8303b66b4d2265a6f1ec8b3ed9d8ed497086",
+    "web-reference-rig.glb": "011e8303b66b4d2265a6f1ec8b3ed9d8ed497086",
 }
 
 

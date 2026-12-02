@@ -1,5 +1,10 @@
 # Phase 5.4 candidate evidence — not acceptance
 
+> **Names (2026-12-02).** There is one athlete now. In this evidence "V4"
+> means the old athlete, vendored from the web and since removed (git
+> history is the archive), and "V5" means the athlete. The tools named here
+> were renamed or removed with it; the files are kept as written.
+
 The V5 candidate is blocked before Layer C. See
 [the report](../../blender-phase5-athlete-rebuild.md) for the fixed-posture
 BikeErg reach proof, remaining deformation defects, and owner decision needed.

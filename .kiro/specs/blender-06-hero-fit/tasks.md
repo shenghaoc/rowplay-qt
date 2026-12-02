@@ -32,25 +32,31 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
 
 ## Carried over from Phase 5 (ADR 0020, measured 2026-12-02)
 
-Phase 5 adapts the SkiErg hand arc and the BikeErg trunk to a modelled
-athlete's reach. It leaves the RowErg alone. These are Phase 6's:
+Phase 5 adapts the SkiErg hand arc and the BikeErg trunk to the athlete's
+reach. It leaves the RowErg alone. These are Phase 6's:
 
 - [ ] **Stretcher fit.** With the legs straight (steps 400 to 1400 of
-  2000), the V5 candidate's feet miss the stretcher by **92.4 mm**. V4's own
-  feet miss by 31.2 mm there. Moving the foot targets 92.5 mm toward the
-  seat closed V5's feet in a skeleton prototype; nothing is applied. Decide
+  2000), the athlete's feet miss the stretcher by **92.4 mm**. The web
+  reference rig's feet miss by 31.2 mm there. Moving the foot targets
+  92.5 mm toward the seat closed the athlete's feet in a skeleton prototype;
+  nothing is applied. Decide
   the fit from the athlete's measured leg (thigh 474.1 mm, shin 427.4 mm),
   as ADR 0020 requires: derive it, do not tune it.
 - [ ] **Oar fit.** The oar yaw is solved to meet the athlete's arm reach,
-  so V5's yaw differs from the port's V4 by up to 19.6° (15.2° on average):
+  so the athlete's yaw differs from the old athlete's in the port by up to
+  19.6° (15.2° on average):
   the catch is about 20° shorter and the handle up to 259 mm nearer the
   body; the finish agrees.
 - [ ] **Fixture first.** No fixture records the web hero athlete's oar yaw.
-  The port's V4 differs from `replay-rig-phase-parity.json`, which records
-  the web's procedural rig, by up to 21.7°
+  The old athlete's yaw in the port differs from
+  `replay-rig-phase-parity.json`, which records the web's procedural rig, by
+  up to 21.7°
   ([#163](https://github.com/shenghaoc/rowplay-qt/issues/163)). Write the
   web-derived hero-athlete fixture before any oar, oarlock or stretcher
   change.
+- [ ] **Cockpit refit.** The rowing shell's cockpit
+  (`assets/replay/authored/rowing-shell.glb`) was fitted in Blender Phase 2
+  to the old athlete, and it is unchanged. Refit it to the athlete here.
 
 ## Real-world visual acceptance
 

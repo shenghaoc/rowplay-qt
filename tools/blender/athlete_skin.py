@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Evaluate all eight V5 primitives using the unchanged Phase 5 LBS instrument.
+"""Evaluate all eight athlete primitives with the CPU linear-blend-skinning instrument.
 
 Anatomical hand masks are authored surface labels, independent of weights.
 Native silhouette agreement is mandatory before interpreting measurements.
-The historical V4 skin/geometry instruments and evidence remain unchanged.
 """
 import argparse
 from copy import copy, deepcopy
@@ -170,11 +169,11 @@ def main():
     parser.add_argument('--contacts',action='store_true')
     args = parser.parse_args()
     manifest = json.loads((args.capture/'manifest.json').read_text())
-    verify_instrument(manifest['tooling'], paths=list(manifest['tooling']['instruments']))
+    verify_instrument(manifest['tooling'], list(manifest['tooling']['instruments']))
     for path, expected in manifest['inputs'].items():
         if sha((ROOT/path).read_bytes()) != expected: raise ValueError('capture input drift: '+path)
-    glb = Glb(ROOT/'assets/replay/authored/rowplay-athlete-v5.glb')
-    contract = json.loads((ROOT/'assets/replay/authored/rowplay-athlete-v5.contract.json').read_text())
+    glb = Glb(ROOT/'assets/replay/authored/rowplay-athlete.glb')
+    contract = json.loads((ROOT/'assets/replay/authored/rowplay-athlete.contract.json').read_text())
     records = json.loads((args.capture/'frames.json').read_text())
     masks = [validate_mask(glb,contract,r,args.capture) for r in records if r['name'].endswith('-mask')]
     (args.capture/'skin-validation.json').write_text(json.dumps(masks,indent=2)+'\n')

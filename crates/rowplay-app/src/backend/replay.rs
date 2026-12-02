@@ -25,7 +25,7 @@ use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::{
     StrokeTimeline, build_stroke_timeline, fallback_stroke_pose, reduced_motion, stroke_pose_at,
 };
-use rowplay_viewmodel::replay::athlete::V4Athlete;
+use rowplay_viewmodel::replay::athlete::Athlete;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase};
 use rowplay_viewmodel::replay::course::{
     AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Placement, accents, advance_anim_phase, place,
@@ -109,7 +109,7 @@ pub struct ReplayBackend {
     sun_azimuth: f64,
     shadow_target_height: f64,
     // Playback (Phase 5b).
-    athlete: V4Athlete,
+    athlete: Athlete,
     solver: Option<PoseSolver>,
     // Capture-walk close-up camera (T8): frames the athlete's torso and
     // hands instead of the chase view while the phase-shot walk takes a
@@ -1196,8 +1196,7 @@ impl ReplayBackend {
                 stroke.drive_frac,
                 clip.drive_end,
             );
-            // ADR 0020: a modelled athlete's targets follow its reach; V4's
-            // come back unchanged. The equipment pack below reads the same
+            // ADR 0020: the modelled athlete's targets follow its reach. The equipment pack below reads the same
             // adapted poles.
             targets = solver.adapt_targets(
                 &self.athlete,
@@ -1896,7 +1895,7 @@ mod tests {
         );
     }
 
-    /// The V4 athlete contract declares 51 skin joints (19 semantic + 32
+    /// The athlete contract declares 51 skin joints (19 semantic + 32
     /// helpers). The 19 semantic bones are the ones the pose solver packs
     /// into the frame bundle; the remaining 32 are passive (finger, toe,
     /// ring bones that stay at their rest pose). A renamed or missing
@@ -1905,8 +1904,8 @@ mod tests {
     #[test]
     fn semantic_joint_count_matches_the_contract() {
         let athlete = assets::embedded_athlete();
-        assert_eq!(athlete.joints.len(), 51, "V4 contract: 51 skin joints");
-        assert_eq!(athlete.semantic.len(), 19, "V4 contract: 19 semantic bones");
+        assert_eq!(athlete.joints.len(), 51, "contract: 51 skin joints");
+        assert_eq!(athlete.semantic.len(), 19, "contract: 19 semantic bones");
         assert_eq!(athlete.semantic.len(), frame::JOINT_COUNT);
         // Every semantic index resolves to a real joint.
         for (slot, &joint_index) in athlete.semantic.iter().enumerate() {

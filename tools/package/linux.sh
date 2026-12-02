@@ -88,9 +88,7 @@ fetch linuxdeploy-x86_64.AppImage "$LINUXDEPLOY_URL" "$LINUXDEPLOY_SHA256"
 fetch linuxdeploy-plugin-qt-x86_64.AppImage "$PLUGIN_QT_URL" "$PLUGIN_QT_SHA256"
 
 # 1. release build
-# ROWPLAY_CARGO_FEATURES builds a candidate package, never a release one:
-# `athlete-v5` packages the modelled V5 athlete instead of the production V4.
-cargo build --release -p rowplay-app ${ROWPLAY_CARGO_FEATURES:+--features "$ROWPLAY_CARGO_FEATURES"}
+cargo build --release -p rowplay-app
 
 # 2. AppDir skeleton
 rm -rf "$APPDIR"

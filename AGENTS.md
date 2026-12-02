@@ -27,7 +27,7 @@ assets/                    # vendored .glb / textures / icon with provenance (AS
 packaging/                 # Phase 9 manifests: macOS Info.plist, Linux .desktop + AppStream, Windows Inno Setup script
 i18n/                      # generated ID-based Qt .ts catalogues (never hand-edited; see "Internationalisation")
 tools/                     # asset / locale / fixture pipeline scripts (Python, Node, Blender); tools/package/ builds the installers
-tests/fixtures/            # golden parity JSON from rowplay-studio + manifest.json + PROVENANCE.md
+tests/fixtures/            # golden parity JSON from rowplay-studio + the web reference rig + manifest.json + PROVENANCE.md
 docs/                      # roadmap.md, source-map.md, qt-bridges-notes.md, design-system.md, decisions/ (ADRs)
 .kiro/specs/               # per-phase requirements / design / tasks
 reference/                 # git-ignored checkouts of rowplay and rowplay-studio (never committed)
@@ -57,7 +57,6 @@ cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings     # add --workspace where Qt is installed
 cargo build -p rowplay-app                    # needs qmake on PATH (or QMAKE=/path/to/qmake)
 cargo run -p rowplay-app                      # the Phase 4 shell (demo data by default)
-cargo test -p rowplay-app --features athlete-v5   # the modelled V5 athlete candidate instead of V4 (not accepted)
 cargo test -p rowplay-app --test qml_runtime_gate        # QML runtime-error gate (any QPA)
 # headless screenshot + gate test (Linux, Mesa):
 QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
@@ -522,8 +521,9 @@ Phase 4) are authored (0016); Rust core first (0006); Plasma integration
 through Qt and freedesktop only, with Fusion in the portable AppImage and
 no bundled `org.kde.desktop`, KDE Frameworks, or desktop detection in
 product code or tests (0018); the motion and contact contract adapts to a
-modelled athlete's measured proportions, derived and never fitted, while V4
-keeps the web's motion exactly (0020). Never run host KDE binaries with the app's
+modelled athlete's measured proportions, derived and never fitted, and the
+web reference rig takes no adaptation, so it keeps the web's motion for the
+parity tests (0020). Never run host KDE binaries with the app's
 Qt on the loader path, or load host KDE QML modules into the bundled Qt.
 
 ## Parity is the test oracle
@@ -587,6 +587,14 @@ Qt on the loader path, or load host KDE QML modules into the bundled Qt.
   (`crates/rowplay-fixtures/tests/float_roundtrip.rs` asserts it over the
   whole fixtures directory). When a parity comparison fails, verify the
   recorder and the round-trip before changing port code.
+- The web reference rig keeps the pose solver's web parity.
+  `tests/fixtures/web-reference-rig.glb` and
+  `web-reference-rig.contract.json` hold the web's hero athlete without its
+  mesh (nodes, skin joints and inverse binds, the three clips) and the web
+  contract verbatim. The solver's web-parity unit tests in
+  `rowplay-viewmodel` load it. Regenerate it with
+  `tools/gen-web-reference-rig.py`. It is test-only: never build, package or
+  draw it.
 
 ## Blender athlete and contact work
 
@@ -595,8 +603,8 @@ Phase 5–7 sequence; ADR 0016 governs Blender asset sources; ADR 0002 governs
 licensing/provenance. Follow
 `.kiro/specs/blender-05-athlete-contact/tasks.md`: first correct the seat/pelvis
 reference tracked in #130, then audit the full equipment → target → bones/
-helpers → skinned hand → Qt contact chain, then audit V4 and run its
-material/normal-only experiment. Logical target parity and digit-contact
+helpers → skinned hand → Qt contact chain, then audit the old athlete and
+run its material/normal-only experiment. Logical target parity and digit-contact
 counts cannot prove contact of the actual deformed skin. Locate and correct
 the owning layer; do not hide defects with arbitrary QML-node offsets.
 
@@ -604,11 +612,17 @@ The audit/recommendation owner checkpoint is now satisfied: ADR 0019 records
 the 2026-09-27 acceptance of Route 3A using only the exact reviewed CC0 Human
 Base Meshes v1.4.1 male snapshot, with a 60,000 exported-triangle target and
 75,000 hard ceiling for the whole athlete. Phase 5.4 is authorized, not
-complete; Route 4 still requires a further owner decision. V4 is the
-athlete the app runs until the owner accepts V5: the `athlete-v5` Cargo
-feature of `rowplay-app` builds, packages and tests the V5 candidate
-instead, and the grip counts the gate expects differ by athlete (the web's
-for V4, V5's own for the candidate). Preserve the
+complete; Route 4 still requires a further owner decision.
+
+There is one athlete, with no versions (owner decision, 2026-12-02): the
+modelled one under `assets/replay/authored/`. The old athlete, vendored from
+the web, was removed, and git history is the archive. The app builds,
+packages and draws the athlete with no Cargo feature. Its acceptance is
+still open: Phase 5.4 is not complete and Layer C has not started. The
+runtime gate expects the athlete's own digit-contact counts: RowErg 8/10
+(both thumbs open, recorded and not accepted, until Layer C), SkiErg 10/10
+and BikeErg 10/10. The pure closure's web parity stays in `rowplay-core`'s
+`grip_closure_parity`. Preserve the
 governance → authored athlete/runtime → final contact `gh-stack` ancestry.
 Calibrate helpers, digit chains and contact assumptions against the final
 mesh. Modelled humans use reviewed `.blend` sources with deterministic
@@ -667,10 +681,14 @@ Concept2 token. Cache failures never silently fall back to demo data.
   because the owner holds their copyright and their provenance is clean, not
   because a script generated them.
   - The one exception is ADR 0019's athlete. Its three modelled files
-    (`rowplay-athlete-v5.blend`, `.glb` and `.contract.json`) are
+    (`rowplay-athlete.blend`, `.glb` and `.contract.json`) are
     `MIT AND CC0-1.0`: a CC0 anatomical base with MIT RowPlay modifications.
     The unchanged approved source snapshot under `authored/sources/` is
     `CC0-1.0`. No other source is authorized.
+  - The athlete's motion source,
+    `authored/sources/rowplay-athlete-motion.json`, is MIT like the other
+    common assets. `tools/blender/athlete_motion_source.py` extracts it from
+    the web's hero athlete pack, and `export_athlete.py` reads it.
   - Each asset gets a row in `ASSET_PROVENANCE.md` with its licence, which
     the asset tests check: MIT, except those four files, whose rows carry
     the licences above.

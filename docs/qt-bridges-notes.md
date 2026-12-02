@@ -1057,7 +1057,7 @@ Checked in native Metal captures and in the tools' output:
 - `balsam` output (6.11.2): one `PrincipledMaterial` placeholder per pack
   that every `Model` shares, the glTF `extras` (`replayAsset*`,
   `replayMaterialRole`) dropped, every node's `objectName` set to its glTF
-  name, the V4 skin as `Skin { joints: [...] }` (51 joints) over `Node`s
+  name, the old athlete's skin as `Skin { joints: [...] }` (51 joints) over `Node`s
   named after the contract's bones (56 `v4*` names, the four `*Contact`
   helpers included) and — unless `--removeComponentAnimations` is passed —
   the three authored clips (`rowplay-v4-row-cycle`, `-ski-cycle`,
@@ -1290,7 +1290,7 @@ Checked in native Metal captures and in the tools' output:
   files it expects. Rule for later phases: a capture that no test reads back
   is unverified, whatever the upload step says.
 - A Windows checkout with `core.autocrlf` breaks byte-exact asset hash
-  tests: the V4 contract JSON (835 lines) gained exactly 835 CR bytes and
+  tests: the old athlete's contract JSON (835 lines) gained exactly 835 CR bytes and
   failed `asset_hashes.rs` on the Windows CI leg only (macOS/Linux check
   out LF). The repo has no `.gitattributes` by default, so one now pins
   `*.json text eol=lf` plus the binary extensions; `git add --renormalize`
