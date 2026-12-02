@@ -229,7 +229,9 @@ class ServicesAudit(unittest.TestCase):
 
     def test_the_real_repository(self):
         rows = {r["capability"]: r["verdict"] for r in services.audit(REPO)}
-        self.assertEqual(rows["URL opening"], "not applicable")
+        # The About dialog's "Open log folder" (#172) opens the folder with
+        # Qt.openUrlExternally: the portal or xdg-open, no KIO.
+        self.assertEqual(rows["URL opening"], "Qt/XDG sufficient")
         self.assertEqual(rows["Global menu"], "not applicable")
         self.assertNotIn("needs code", rows.values())
 

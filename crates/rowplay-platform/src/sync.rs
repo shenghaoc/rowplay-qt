@@ -244,20 +244,16 @@ impl<'a> WorkoutSyncCoordinator<'a> {
                 Ok(detail) => match self.cache.save_details(std::slice::from_ref(&detail)) {
                     Ok(_) => saved_count += 1,
                     Err(error) => {
+                        // No result id: it names one of the athlete's
+                        // logbook entries (issue #172's audit).
                         let message = redact(&error.to_string());
-                        self.logger.warn(
-                            "cache save failed",
-                            &[&summary.id as &dyn std::fmt::Display, &message],
-                        );
+                        self.logger.warn("cache save failed", &[&message]);
                         failed_count += 1;
                     }
                 },
                 Err(error) => {
                     let message = redact(&error.to_string());
-                    self.logger.warn(
-                        "detail fetch failed",
-                        &[&summary.id as &dyn std::fmt::Display, &message],
-                    );
+                    self.logger.warn("detail fetch failed", &[&message]);
                     failed_count += 1;
                     if error.should_abort_sync() {
                         self.record_checkpoint(false);

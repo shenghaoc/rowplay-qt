@@ -25,6 +25,7 @@ use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::{
     StrokeTimeline, build_stroke_timeline, fallback_stroke_pose, reduced_motion, stroke_pose_at,
 };
+use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::V4Athlete;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase};
 use rowplay_viewmodel::replay::course::{
@@ -209,7 +210,7 @@ impl Default for ReplayBackend {
             ),
         };
         if load_state == "error" {
-            eprintln!("replay assets failed validation: {error_text}");
+            logger("replay").error("replay assets failed validation:", &[&error_text]);
         }
 
         let mut specs = Vec::new();
@@ -252,7 +253,7 @@ impl Default for ReplayBackend {
         let (solver, load_state, error_text) = match PoseSolver::new(&athlete) {
             Ok(solver) => (Some(solver), load_state, error_text),
             Err(error) if load_state != "error" => {
-                eprintln!("replay athlete failed its contact plan: {error}");
+                logger("replay").error("replay athlete failed its contact plan:", &[&error]);
                 (None, "error".to_owned(), error.to_string())
             }
             Err(_) => (None, load_state, error_text),

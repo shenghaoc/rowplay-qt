@@ -10,7 +10,8 @@
 use qtbridge::QmlElement;
 use qtbridge::qobject;
 use rowplay_core::models::DistanceUnit;
-use rowplay_platform::token_store::SecretToken;
+use rowplay_platform::logging::logger;
+use rowplay_platform::token_store::{SecretToken, TokenStoreError};
 use rowplay_viewmodel::settings::{Language, timezone_matches, timezone_options, unit_options};
 
 use crate::backend::AppState;
@@ -24,6 +25,14 @@ const QUALITY_IDS: [&str; 4] = ["low", "medium", "high", "ultra"];
 /// Backend for the settings screen (Studio's `SettingsView` state).
 pub struct SettingsBackend {
     has_token: bool,
+    /// Whether the OS keychain answered its last call; the token row says
+    /// so when it did not (issue #172).
+    keychain_available: bool,
+    /// The log folder (issue #172) as a native path for the About dialog,
+    /// and as a `file:` URL for `Qt.openUrlExternally`; empty when the app
+    /// keeps no log file (no log folder could be created).
+    log_folder_path: String,
+    log_folder_url: String,
     demo_mode_enabled: bool,
     reduce_replay_motion: bool,
     distance_unit_index: i32,
@@ -133,16 +142,20 @@ impl Default for SettingsBackend {
             .filter(|frames| *frames > 0)
             .unwrap_or(0);
         if exit_after_frames > 0 {
-            eprintln!(
-                "rowplay-qt: ROWPLAY_EXIT_AFTER_FRAMES={exit_after_frames} is set; \
-                 the shell will quit after {exit_after_frames} rendered frames."
+            logger("settings").warn(
+                "ROWPLAY_EXIT_AFTER_FRAMES is set; the shell will quit after this many rendered frames:",
+                &[&exit_after_frames],
             );
         }
 
         let profile =
             GateProfile::parse(crate::backend::test_env("ROWPLAY_GATE_PROFILE").as_deref());
+        let (log_folder_path, log_folder_url) = log_folder();
         SettingsBackend {
             has_token: state.has_token(),
+            keychain_available: state.keychain_available(),
+            log_folder_path,
+            log_folder_url,
             demo_mode_enabled: prefs.demo_mode_enabled,
             reduce_replay_motion: prefs.reduce_replay_motion,
             distance_unit_index: unit_index,
@@ -191,6 +204,16 @@ impl Default for SettingsBackend {
 #[qobject(NoQmlElement, ConvertToCamelCase)]
 impl SettingsBackend {
     qproperty!("hasToken", Member = has_token, Notify = settings_changed);
+    // False while the OS keychain is unusable (issue #172): the token row
+    // shows `token.keychainUnavailable`.
+    qproperty!(
+        "keychainAvailable",
+        Member = keychain_available,
+        Notify = settings_changed
+    );
+    // The log folder for the About dialog (issue #172); "" without one.
+    qproperty!("logFolderPath", Member = log_folder_path, Constant);
+    qproperty!("logFolderUrl", Member = log_folder_url, Constant);
     qproperty!(
         "demoModeEnabled",
         Member = demo_mode_enabled,
@@ -384,18 +407,26 @@ impl SettingsBackend {
         let state = AppState::get();
         let outcome = match SecretToken::new(&raw) {
             Err(_) => "token.rejected".to_owned(),
-            Ok(token) => match state.token_store.save(&token) {
-                Ok(()) => {
-                    self.has_token = state.refresh_has_token();
-                    // The web shows no "saved" toast: the header switching to
-                    // the Log-out control is the confirmation. Same here.
-                    String::new()
+            Ok(token) => {
+                let saved = state.token_store.save(&token);
+                state.note_keychain(&saved);
+                match saved {
+                    Ok(()) => {
+                        self.has_token = state.refresh_has_token();
+                        // The web shows no "saved" toast: the header switching
+                        // to the Log-out control is the confirmation. Same here.
+                        String::new()
+                    }
+                    // The keychain failed, not the token: the row's
+                    // keychain notice says so (issue #172).
+                    Err(TokenStoreError::Unavailable(_)) => String::new(),
+                    Err(TokenStoreError::Invalid(_)) => "token.rejected".to_owned(),
                 }
-                Err(_) => "token.rejected".to_owned(),
-            },
+            }
         };
         drop(raw); // the slot argument is the only Rust-side copy; consume it
         self.status_text_id = outcome;
+        self.keychain_available = state.keychain_available();
         self.settings_changed();
     }
 
@@ -403,13 +434,19 @@ impl SettingsBackend {
     #[qslot]
     fn clear_token(&mut self) {
         let state = AppState::get();
-        self.status_text_id = match state.token_store.clear() {
+        let cleared = state.token_store.clear();
+        state.note_keychain(&cleared);
+        self.status_text_id = match cleared {
             Ok(()) => {
                 self.has_token = state.refresh_has_token();
                 String::new()
             }
-            Err(_) => "token.rejected".to_owned(),
+            // The keychain notice explains it (issue #172); "Concept2
+            // rejected that token" would not.
+            Err(TokenStoreError::Unavailable(_)) => String::new(),
+            Err(TokenStoreError::Invalid(_)) => "token.rejected".to_owned(),
         };
+        self.keychain_available = state.keychain_available();
         self.settings_changed();
     }
 
@@ -446,10 +483,27 @@ impl SettingsBackend {
 
     fn apply(&mut self, update: impl FnOnce(&mut rowplay_platform::preferences::Preferences)) {
         if let Err(message) = AppState::get().update_prefs(update) {
-            eprintln!("could not persist preferences: {message}");
+            logger("settings").warn("could not persist preferences:", &[&message]);
             "settings.deleteFailed".clone_into(&mut self.status_text_id);
         }
     }
+}
+
+/// The log folder as a native path and as an encoded `file:` URL (Qt's
+/// `QUrl::fromLocalFile`, so spaces, `%` and non-ASCII names survive), or
+/// two empty strings when no log file is open.
+fn log_folder() -> (String, String) {
+    let Some(folder) = rowplay_platform::logging::log_file_path()
+        .as_deref()
+        .and_then(std::path::Path::parent)
+        .map(std::path::Path::to_path_buf)
+    else {
+        return (String::new(), String::new());
+    };
+    let path = folder.to_string_lossy().into_owned();
+    let url = cxx_qt_lib::QUrl::from_local_file(&cxx_qt_lib::QString::from(path.as_str()));
+    let url = String::from_utf8_lossy(url.to_encoded().as_slice()).into_owned();
+    (path, url)
 }
 
 // qtbridge derives the module URI from the Cargo package name; the manual

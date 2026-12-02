@@ -5085,5 +5085,29 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>レート制限に達しました — {seconds} 秒後に再試行します</translation>
     </message>
+    <message id="about.openLogFolder">
+        <source></source>
+        <oldsource>Open log folder</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>ログフォルダーを開く</translation>
+    </message>
+    <message id="about.logFolderFailed">
+        <source></source>
+        <oldsource>Could not open the log folder</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>ログフォルダーを開けませんでした</translation>
+    </message>
+    <message id="nav.about">
+        <source></source>
+        <oldsource>About {app}</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>{app} について</translation>
+    </message>
+    <message id="token.keychainUnavailable">
+        <source></source>
+        <oldsource>The system keychain is unavailable, so the token cannot be saved. The log has the details.</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>システムのキーチェーンを利用できないため、トークンを保存できません。詳細はログを確認してください。</translation>
+    </message>
 </context>
 </TS>

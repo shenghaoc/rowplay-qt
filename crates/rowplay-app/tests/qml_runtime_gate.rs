@@ -830,10 +830,119 @@ fn catalogue_translation(lang: &str, id: &str) -> String {
     message[start..start + end].to_owned()
 }
 
+/// The app's log file (issue #172): written under `ROWPLAY_DATA_DIR/logs`,
+/// opened by the start line and closed by the exit line, one timestamped
+/// line each.
+fn assert_log_file(log: Option<&str>) {
+    let log = log.expect("the walk left no logs/rowplay-qt.log under ROWPLAY_DATA_DIR");
+    let started = log
+        .lines()
+        .find(|line| line.contains("[INFO] [app] rowplay-qt started:"));
+    let started = started.unwrap_or_else(|| panic!("no start line in the log file:\n{log}"));
+    // `2026-12-02T21:45:03.123Z [INFO] …`: UTC, to the millisecond.
+    let stamp = started.split(' ').next().unwrap_or_default();
+    assert!(
+        stamp.len() == 24 && stamp.ends_with('Z') && stamp.as_bytes()[10] == b'T',
+        "the log line carries no UTC timestamp: {started}"
+    );
+    assert!(
+        log.lines()
+            .last()
+            .is_some_and(|line| line.ends_with("[INFO] [app] rowplay-qt exited with status 0")),
+        "the log file does not end with the exit line:\n{log}"
+    );
+}
+
+/// The Settings keychain notice follows the keychain, and the About
+/// dialog's log folder is the walk's own (issue #172): `log_dir`, the
+/// `ROWPLAY_DATA_DIR/logs` this test set.
+fn assert_log_and_keychain_lines(combined: &str, log_dir: &Path) {
+    let keychain = combined
+        .lines()
+        .find_map(|line| {
+            line.split_once("gate keychain: available ")
+                .map(|(_, rest)| rest)
+        })
+        .unwrap_or_else(|| panic!("the walk logged no keychain line\n{combined}"));
+    let shown = match keychain {
+        "true notice false" => false,
+        "false notice true" => true,
+        other => panic!("the keychain notice disagrees with the keychain: {other}"),
+    };
+    eprintln!("gate: keychain notice shown: {shown}");
+    let about = combined
+        .lines()
+        .find_map(|line| {
+            line.split_once("gate about: log folder ")
+                .map(|(_, rest)| rest)
+        })
+        .unwrap_or_else(|| panic!("the walk logged no About log-folder line\n{combined}"));
+    let (visible, url) = about.split_once(' ').unwrap_or((about, ""));
+    assert_eq!(
+        visible, "true",
+        "the About dialog shows no log folder button"
+    );
+    assert_file_url_names(url, log_dir);
+}
+
+/// `url` is a `file:` URL of exactly `dir`. Qt's `QUrl::fromLocalFile` built
+/// it, not `file_url`, and two encoders may escape the same byte
+/// differently, so this compares what names the folder, as
+/// `gate_keys_url_keeps_path_characters_out_of_url_syntax` does: scheme
+/// `file`, an empty host, no query or fragment, and the decoded path.
+fn assert_file_url_names(url: &str, dir: &Path) {
+    let native = dir.to_string_lossy();
+    let expected = if cfg!(windows) {
+        format!("/{}", native.replace('\\', "/"))
+    } else {
+        native.into_owned()
+    };
+    let parts = uri_parts(url);
+    let decoded = percent_decode_str(parts.path).decode_utf8_lossy();
+    assert!(
+        is_uri_text(url)
+            && (parts.scheme, parts.authority, parts.query, parts.fragment)
+                == (Some("file"), Some(""), None, None)
+            && decoded == expected,
+        "the About dialog's log folder is not ROWPLAY_DATA_DIR/logs ({expected}): {url}"
+    );
+}
+
+/// The About URL check takes the folder's own URL however its bytes are
+/// escaped, and no other folder's: not another `logs`, not the raw path, not
+/// the right path behind a host or with a query or fragment.
+#[test]
+fn file_url_check_names_one_folder() {
+    let dir = Path::new(if cfg!(windows) {
+        r"C:\Temp\rowplay gate #1\logs"
+    } else {
+        "/tmp/rowplay gate #1/logs"
+    });
+    let url = file_url(&dir.to_string_lossy(), cfg!(windows));
+    assert_file_url_names(&url, dir);
+    // The same folder with one more byte escaped (`e` as `%65`).
+    assert_file_url_names(&url.replace("gate", "gat%65"), dir);
+    let raw = format!("file://{}", dir.to_string_lossy());
+    let hosted = url.replacen("file:///", "file://host/", 1);
+    let queried = format!("{url}?x");
+    let fragment = format!("{url}#x");
+    for other in [
+        "file:///unrelated/logs",
+        raw.as_str(),
+        hosted.as_str(),
+        queried.as_str(),
+        fragment.as_str(),
+    ] {
+        let result = std::panic::catch_unwind(|| assert_file_url_names(other, dir));
+        assert!(result.is_err(), "{other:?} passed as {dir:?}");
+    }
+}
+
 /// The shell walk's assertions: languages, members, accent, keys, syncs,
 /// settings over a replay, the date range, timezones and width classes.
 /// Every profile but `captures` runs these steps.
-fn assert_shell_walk(combined: &str, quick: bool) {
+fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
+    assert_log_and_keychain_lines(combined, log_dir);
     // The gate logs its language probes; their presence proves the walk ran
     // and that translations loaded and retranslated live instead of falling
     // back to message ids.
@@ -1097,6 +1206,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     let _ = std::fs::remove_dir_all(&temp);
     command.env("ROWPLAY_DATA_DIR", &temp);
     let output = command.output().expect("launch rowplay-app in gate mode");
+    // The log file (issue #172) lands under the override, like the cache.
+    let log_file = std::fs::read_to_string(temp.join("logs").join("rowplay-qt.log"));
     let _ = std::fs::remove_dir_all(&temp);
 
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -1136,8 +1247,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         "gate walk exited with {}\nstderr:\n{stderr}",
         output.status
     );
+    assert_log_file(log_file.as_deref().ok());
     if shell {
-        assert_shell_walk(&combined, quick);
+        assert_shell_walk(&combined, quick, &temp.join("logs"));
     }
 
     // Phase 5b: structural equipment inventory check. The scene logs

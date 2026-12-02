@@ -644,7 +644,12 @@ Do not fit the boat twice.
   logs, fixtures, preferences or analytics payloads. `SecretToken` has no
   `Display` and is not serialisable.
 - All logging of user data goes through `rowplay_core::privacy::redact` /
-  `PrivacySafeLogger`.
+  `PrivacySafeLogger`. Every line also lands in the user's log file
+  (`rowplay_platform::logging`, issue #172), which bug reports attach: log
+  no workout or result id, no file path that a redaction would not catch
+  (the sink writes the home directory as `~`), and no Concept2 payload.
+  Use `logging::logger(category)`, never `eprintln!`, so the line reaches
+  the file.
 - Parsers bound raw input length before scanning (pace input, day keys,
   logbook timestamps, redaction).
 - Share / export strips hardware-identifying metadata (`serial_number`, `device`).

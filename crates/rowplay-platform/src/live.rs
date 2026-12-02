@@ -117,11 +117,10 @@ pub fn poll_recent(
                     result.new_ids.push(id);
                 }
                 Err(error) => {
+                    // No result id: it names one of the athlete's logbook
+                    // entries (issue #172's audit).
                     let message = redact(&error.to_string());
-                    log.warn(
-                        "cache save failed",
-                        &[&id as &dyn std::fmt::Display, &message],
-                    );
+                    log.warn("cache save failed", &[&message]);
                     return Err(LivePollError::Cache(message));
                 }
             },

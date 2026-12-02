@@ -178,11 +178,10 @@ impl PreferencesStore for FilePreferencesStore {
         let metadata = match std::fs::metadata(&self.path) {
             Ok(metadata) => metadata,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                // First launch: defaults, not an error.
-                self.logger.info(
-                    "no stored preferences; using defaults",
-                    &[&self.path.display() as &dyn std::fmt::Display],
-                );
+                // First launch: defaults, not an error. No path in the
+                // line: it carries the account name (issue #172's audit).
+                self.logger
+                    .info("no stored preferences; using defaults", &[]);
                 return Ok(Preferences::default());
             }
             Err(error) => {
@@ -207,7 +206,7 @@ impl PreferencesStore for FilePreferencesStore {
             // Never fatal, never echoed: the file may contain anything.
             self.logger.warn(
                 "stored preferences could not be decoded; using defaults",
-                &[&self.path.display() as &dyn std::fmt::Display],
+                &[],
             );
             return Ok(Preferences::default());
         };

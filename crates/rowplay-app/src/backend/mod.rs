@@ -24,10 +24,13 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use rowplay_core::models::WorkoutDetail;
 use rowplay_core::privacy::redact;
+use rowplay_platform::logging::logger;
 use rowplay_platform::preferences::{
     FilePreferencesStore, InMemoryPreferencesStore, Preferences, PreferencesStore,
 };
-use rowplay_platform::token_store::{InMemoryTokenStore, KeyringTokenStore, TokenStore};
+use rowplay_platform::token_store::{
+    InMemoryTokenStore, KeyringTokenStore, TokenStore, TokenStoreError,
+};
 use rowplay_platform::workout_cache::{InMemoryWorkoutCache, SqliteWorkoutCache, WorkoutCache};
 use rowplay_viewmodel::settings::Language;
 
@@ -67,6 +70,14 @@ pub struct AppState {
     prefs: Mutex<Preferences>,
     /// Mirrors `token_store.load()` so QML only ever sees a bool.
     has_token: AtomicBool,
+    /// True when `token_store` is the in-memory stand-in because the OS
+    /// keychain could not be opened at all.
+    keychain_fallback: bool,
+    /// Whether the OS keychain answered its last load, save or clear: false
+    /// after a `TokenStoreError::Unavailable` (no Secret Service, a locked
+    /// or denied keychain) and with the in-memory stand-in. Settings says so
+    /// beside the token instead of only logging it (issue #172).
+    keychain_available: AtomicBool,
     /// The loaded workout library, shared by the `Library` and `Detail`
     /// singletons (written by `Library.reload`, read by `Detail`).
     details: Mutex<Arc<Vec<WorkoutDetail>>>,
@@ -79,42 +90,52 @@ impl AppState {
     }
 
     fn open() -> AppState {
+        let log = logger("app-state");
         let prefs_store: Arc<dyn PreferencesStore> = match FilePreferencesStore::open_default() {
             Ok(store) => Arc::new(store),
             Err(error) => {
-                eprintln!(
-                    "preferences unavailable ({}); using an in-memory store",
-                    redact(&error.to_string())
+                log.warn(
+                    "preferences unavailable; using an in-memory store:",
+                    &[&error],
                 );
                 Arc::new(InMemoryPreferencesStore::default())
             }
         };
         let prefs = prefs_store.load().unwrap_or_else(|error| {
-            eprintln!(
-                "preferences unreadable ({}); using defaults",
-                redact(&error.to_string())
-            );
+            log.warn("preferences unreadable; using defaults:", &[&error]);
             Preferences::default()
         });
 
-        let token_store: Arc<dyn TokenStore> = match KeyringTokenStore::new() {
-            Ok(store) => Arc::new(store),
-            Err(error) => {
-                eprintln!(
-                    "OS keychain unavailable ({}); tokens will not persist",
-                    redact(&error.to_string())
-                );
-                Arc::new(InMemoryTokenStore::default())
-            }
-        };
-        let has_token = matches!(token_store.load(), Ok(Some(_)));
+        let (token_store, keychain_fallback): (Arc<dyn TokenStore>, bool) =
+            match KeyringTokenStore::new() {
+                Ok(store) => (Arc::new(store), false),
+                Err(error) => {
+                    log.warn(
+                        "OS keychain unavailable; tokens will not persist:",
+                        &[&error],
+                    );
+                    (Arc::new(InMemoryTokenStore::default()), true)
+                }
+            };
+        let loaded = token_store.load();
+        let has_token = matches!(loaded, Ok(Some(_)));
+        let keychain_available = !keychain_fallback && keychain_answered(&loaded);
+        if !keychain_available {
+            log.warn(
+                "OS keychain unavailable; the Concept2 token cannot be saved",
+                &[],
+            );
+        }
 
         let (cache, cache_error): (Arc<dyn WorkoutCache>, Option<String>) =
             match SqliteWorkoutCache::open_default() {
                 Ok(store) => (Arc::new(store), None),
                 Err(error) => {
                     let message = redact(&error.to_string());
-                    eprintln!("workout cache unavailable ({message}); workouts will not persist");
+                    log.warn(
+                        "workout cache unavailable; workouts will not persist:",
+                        &[&message],
+                    );
                     (Arc::new(InMemoryWorkoutCache::default()), Some(message))
                 }
             };
@@ -126,6 +147,8 @@ impl AppState {
             cache_error,
             prefs: Mutex::new(prefs),
             has_token: AtomicBool::new(has_token),
+            keychain_fallback,
+            keychain_available: AtomicBool::new(keychain_available),
             details: Mutex::new(Arc::new(Vec::new())),
         }
     }
@@ -156,9 +179,24 @@ impl AppState {
 
     /// Re-reads the keyring and returns the new flag.
     pub fn refresh_has_token(&self) -> bool {
-        let has = matches!(self.token_store.load(), Ok(Some(_)));
+        let loaded = self.token_store.load();
+        self.note_keychain(&loaded);
+        let has = matches!(loaded, Ok(Some(_)));
         self.has_token.store(has, Ordering::Relaxed);
         has
+    }
+
+    /// Whether the OS keychain answered its last call (see the field).
+    #[must_use]
+    pub fn keychain_available(&self) -> bool {
+        self.keychain_available.load(Ordering::Relaxed)
+    }
+
+    /// Records whether the keychain answered a token-store call. The
+    /// in-memory stand-in never counts as the keychain.
+    pub fn note_keychain<T>(&self, result: &Result<T, TokenStoreError>) {
+        let available = !self.keychain_fallback && keychain_answered(result);
+        self.keychain_available.store(available, Ordering::Relaxed);
     }
 
     /// The active UI language (English fallback like the web).
@@ -176,5 +214,28 @@ impl AppState {
     /// Publishes a freshly loaded library snapshot.
     pub fn set_details(&self, details: Vec<WorkoutDetail>) {
         *self.details.lock().expect("details lock") = Arc::new(details);
+    }
+}
+
+/// Whether a token-store call reached the keychain: anything but
+/// `Unavailable` (an invalid token is the token's fault, not the store's).
+fn keychain_answered<T>(result: &Result<T, TokenStoreError>) -> bool {
+    !matches!(result, Err(TokenStoreError::Unavailable(_)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keychain_answered;
+    use rowplay_platform::token_store::TokenStoreError;
+
+    #[test]
+    fn only_an_unavailable_store_counts_as_a_missing_keychain() {
+        assert!(keychain_answered::<()>(&Ok(())));
+        assert!(keychain_answered::<()>(&Err(TokenStoreError::Invalid(
+            "token is empty"
+        ))));
+        assert!(!keychain_answered::<()>(&Err(
+            TokenStoreError::Unavailable("platform credential store failure".to_owned())
+        )));
     }
 }

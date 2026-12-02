@@ -6,6 +6,11 @@
 //! Windows). Nothing stored here is a secret: the Concept2 token lives in the
 //! OS keychain ([`crate::token_store`]).
 //!
+//! The log folder ([`log_dir`]) follows each platform's convention for
+//! application logs instead: `~/Library/Logs/rowplay-qt` on macOS (where
+//! Console.app lists it), `%LOCALAPPDATA%\rowplay-qt\logs` on Windows and
+//! `$XDG_STATE_HOME/rowplay-qt` on Linux (default `~/.local/state`).
+//!
 //! On Unix the private directories are created with mode `0700` and the files
 //! with `0600`; the local cache holds the athlete's whole logbook, which is not
 //! secret but is nobody else's business.
@@ -35,7 +40,10 @@ pub fn project_dirs() -> Option<directories::ProjectDirs> {
     directories::ProjectDirs::from(QUALIFIER, ORGANISATION, APPLICATION)
 }
 
-/// Environment override for both [`data_dir`] and [`config_dir`].
+/// Name of the log folder on every platform (issue #172).
+const LOG_DIR_NAME: &str = APPLICATION;
+
+/// Environment override for [`data_dir`], [`config_dir`] and [`log_dir`].
 ///
 /// Exists so automated runs (the QML runtime gate) are hermetic: without it a
 /// gate run would sync into — and clear — the developer's real logbook cache.
@@ -73,6 +81,57 @@ pub fn config_dir() -> io::Result<PathBuf> {
     };
     create_private_dir(&dir)?;
     Ok(dir)
+}
+
+/// The log directory, created with owner-only permissions if missing.
+///
+/// macOS `~/Library/Logs/rowplay-qt`, Windows
+/// `%LOCALAPPDATA%\rowplay-qt\logs`, Linux and the other Unix systems
+/// `$XDG_STATE_HOME/rowplay-qt` (`~/.local/state/rowplay-qt` by default);
+/// `<ROWPLAY_DATA_DIR>/logs` when the override is set, like the cache.
+pub fn log_dir() -> io::Result<PathBuf> {
+    let dir = match override_dir() {
+        Some(base) => base.join("logs"),
+        None => platform_log_dir()?,
+    };
+    create_private_dir(&dir)?;
+    Ok(dir)
+}
+
+/// The platform's log directory for this app, without the override.
+fn platform_log_dir() -> io::Result<PathBuf> {
+    let base = directories::BaseDirs::new().ok_or_else(no_project_dirs)?;
+    // Only the XDG state directory can be missing. macOS and Windows always
+    // have theirs, so their `log_dir_in` returns a plain path (clippy's
+    // `unnecessary_wraps` rejects an `Option` that is never `None`).
+    #[cfg(any(target_os = "macos", windows))]
+    let dir = Some(log_dir_in(&base));
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let dir = log_dir_in(&base);
+    dir.ok_or_else(no_project_dirs)
+}
+
+/// macOS: `~/Library/Logs`, the folder Console.app lists as "Log Reports".
+#[cfg(target_os = "macos")]
+fn log_dir_in(base: &directories::BaseDirs) -> PathBuf {
+    base.home_dir()
+        .join("Library")
+        .join("Logs")
+        .join(LOG_DIR_NAME)
+}
+
+/// Windows: local (not roaming) application data, beside nothing that syncs.
+#[cfg(windows)]
+fn log_dir_in(base: &directories::BaseDirs) -> PathBuf {
+    base.data_local_dir().join(LOG_DIR_NAME).join("logs")
+}
+
+/// Linux and the other Unix systems: the XDG state directory, which the
+/// specification names for "logs, history" and other state that is not
+/// worth backing up.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn log_dir_in(base: &directories::BaseDirs) -> Option<PathBuf> {
+    base.state_dir().map(|dir| dir.join(LOG_DIR_NAME))
 }
 
 /// The default SQLite workout cache path.
@@ -175,6 +234,33 @@ mod tests {
         let preferences = default_preferences_path().expect("preferences path");
         assert_eq!(preferences.file_name().unwrap(), PREFERENCES_FILE);
         assert_eq!(preferences.parent().unwrap(), config_dir().unwrap());
+    }
+
+    #[test]
+    fn the_log_directory_follows_the_platform_convention() {
+        let base = directories::BaseDirs::new().expect("base directories");
+        let dir = platform_log_dir().expect("a log directory");
+        assert!(dir.ends_with(platform_log_suffix()), "{}", dir.display());
+        #[cfg(target_os = "macos")]
+        assert_eq!(dir, base.home_dir().join("Library/Logs/rowplay-qt"));
+        #[cfg(windows)]
+        assert_eq!(dir, base.data_local_dir().join("rowplay-qt").join("logs"));
+        #[cfg(not(any(target_os = "macos", windows)))]
+        assert_eq!(
+            dir,
+            base.state_dir()
+                .expect("XDG state directory")
+                .join("rowplay-qt")
+        );
+    }
+
+    /// The trailing components every platform's log path ends with.
+    fn platform_log_suffix() -> PathBuf {
+        if cfg!(windows) {
+            Path::new("rowplay-qt").join("logs")
+        } else {
+            PathBuf::from("rowplay-qt")
+        }
     }
 
     #[test]

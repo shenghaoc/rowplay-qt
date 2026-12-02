@@ -140,6 +140,50 @@ const DESKTOP_SUPPLEMENT = new Map([
     fr: "Limite de débit atteinte — nouvel essai dans {seconds} s",
     ja: "レート制限に達しました — {seconds} 秒後に再試行します",
   }],
+  // The About dialog's button that opens the app's log folder, and the line
+  // shown when no file manager opens it (#172). The web keeps no log on the
+  // user's machine. "Log" is the platforms' word for an app log, kept apart
+  // from the logbook: de "Protokoll" (the web says "Logbuch"), es
+  // "registros" ("diario"), ja "ログ" ("ログブック").
+  ["about.openLogFolder", {
+    en: "Open log folder",
+    zh: "打开日志文件夹",
+    de: "Protokollordner öffnen",
+    es: "Abrir la carpeta de registros",
+    fr: "Ouvrir le dossier des journaux",
+    ja: "ログフォルダーを開く",
+  }],
+  ["about.logFolderFailed", {
+    en: "Could not open the log folder",
+    zh: "无法打开日志文件夹",
+    de: "Protokollordner konnte nicht geöffnet werden",
+    es: "No se pudo abrir la carpeta de registros",
+    fr: "Impossible d’ouvrir le dossier des journaux",
+    ja: "ログフォルダーを開けませんでした",
+  }],
+  // The Windows / Linux application menu's About item (#172), which opens
+  // the About dialog macOS reaches from its own application menu. The web
+  // has no About. Each platform's usual "About <app>" wording.
+  ["nav.about", {
+    en: "About {app}",
+    zh: "关于 {app}",
+    de: "Über {app}",
+    es: "Acerca de {app}",
+    fr: "À propos de {app}",
+    ja: "{app} について",
+  }],
+  // The token group's notice while the OS keychain is unavailable (#172).
+  // The web keeps the token in a sealed cookie and has no keychain. The
+  // token is the web's own word in each language (`auth.useToken`: 令牌,
+  // Token, token, jeton, トークン).
+  ["token.keychainUnavailable", {
+    en: "The system keychain is unavailable, so the token cannot be saved. The log has the details.",
+    zh: "系统钥匙串不可用，无法保存令牌。详情请查看日志。",
+    de: "Der Schlüsselbund des Systems ist nicht verfügbar, daher kann das Token nicht gespeichert werden. Details stehen im Protokoll.",
+    es: "El llavero del sistema no está disponible, así que no se puede guardar el token. Los detalles están en el registro.",
+    fr: "Le trousseau du système n’est pas disponible : le jeton ne peut pas être enregistré. Le journal en donne le détail.",
+    ja: "システムのキーチェーンを利用できないため、トークンを保存できません。詳細はログを確認してください。",
+  }],
 ]);
 
 // The <extracomment> on every supplement message, in every catalogue. The

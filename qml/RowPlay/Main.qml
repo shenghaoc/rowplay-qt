@@ -413,6 +413,14 @@ ApplicationWindow {
                                     Accessible.name: text
                                     onTriggered: root.showSettings()
                                 }
+                                // The About dialog, with the log folder
+                                // (issue #172); macOS has it in the
+                                // application menu.
+                                MenuItem {
+                                    text: Tr.t("nav.about", { app: root.title })
+                                    Accessible.name: text
+                                    onTriggered: aboutDialog.open()
+                                }
                             }
                         }
                     }
@@ -630,9 +638,11 @@ ApplicationWindow {
         restoreMode: Binding.RestoreNone
     }
 
-    // macOS About (the native application menu's About item): the product
-    // name, tagline, version and the not-affiliated note, all existing
-    // strings. Windows and Linux show the version on the settings page.
+    // About: the product name, tagline, version and the not-affiliated
+    // note, then the log folder (issue #172). Opened from the native
+    // application menu's About item on macOS and from the application
+    // menu's last item on Windows and Linux (which also show the version on
+    // the settings page).
     Dialog {
         id: aboutDialog
         anchors.centerIn: parent
@@ -641,7 +651,12 @@ ApplicationWindow {
         modal: true
         // The platform's button, named with the web's word ("Dismiss").
         standardButtons: Dialog.Ok
-        onAboutToShow: standardButton(Dialog.Ok).text = Tr.t("common.dismiss")
+        /// The last "Open log folder" found no file manager to answer.
+        property bool logFolderFailed: false
+        onAboutToShow: {
+            standardButton(Dialog.Ok).text = Tr.t("common.dismiss")
+            logFolderFailed = false
+        }
 
         ColumnLayout {
             width: parent.width
@@ -669,6 +684,48 @@ ApplicationWindow {
                 color: Theme.textSecondary
                 wrapMode: Text.WordWrap
                 Accessible.name: text
+            }
+
+            // The log folder: what a bug report attaches. Its path is shown
+            // as well, selectable, for when no file manager answers or the
+            // path is wanted in a report. Absent when the app keeps no log
+            // file (no folder could be created).
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.spacingSmall
+                visible: Settings.logFolderUrl.length > 0
+                spacing: Theme.spacingXSmall
+
+                Button {
+                    id: logFolderButton
+                    text: Tr.t("about.openLogFolder")
+                    Accessible.name: text
+                    Accessible.description: Settings.logFolderPath
+                    onClicked: aboutDialog.logFolderFailed =
+                               !Qt.openUrlExternally(Settings.logFolderUrl)
+                }
+                TextEdit {
+                    id: logFolderPath
+                    Layout.fillWidth: true
+                    text: Settings.logFolderPath
+                    textFormat: TextEdit.PlainText
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.WrapAnywhere
+                    font: Theme.subheadline
+                    color: Theme.textSecondary
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: aboutDialog.logFolderFailed
+                    text: Tr.t("about.logFolderFailed")
+                    font: Theme.subheadline
+                    color: Theme.alertRed
+                    wrapMode: Text.WordWrap
+                    Accessible.name: text
+                }
             }
         }
     }
@@ -1555,7 +1612,13 @@ ApplicationWindow {
                 root.grabScreen("dashboard")
                 break
             case 3: root.showSettings(); break
-            case 4: root.grabScreen("settings"); break
+            case 4:
+                // The token row's keychain notice follows the keychain
+                // (issue #172); the gate test checks the two agree.
+                console.log("gate keychain: available", Settings.keychainAvailable,
+                            "notice", settingsScreen.keychainNoticeShown)
+                root.grabScreen("settings")
+                break
             case 5:
                 // High before the language switches below, which replace the
                 // quality control's translated model: the picker must keep
@@ -1837,7 +1900,14 @@ ApplicationWindow {
             case 201: appMenu.close(); root.toggleSidebar(); break
             case 202: root.grabScreen("sidebar-hidden"); break
             case 203: root.toggleSidebar(); aboutDialog.open(); break
-            case 204: aboutDialog.close(); sidebarColumn.showSortMenu(true); break
+            case 204:
+                // The log folder the About dialog opens (issue #172): the
+                // gate test checks it is ROWPLAY_DATA_DIR's.
+                console.log("gate about: log folder", logFolderButton.visible,
+                            Settings.logFolderUrl)
+                aboutDialog.close()
+                sidebarColumn.showSortMenu(true)
+                break
             case 205: sidebarColumn.showSortMenu(false); break
             // Settings opened over a replay: the replay closes on the way
             // in, Back returns to the workout, and Replay opens again (the
