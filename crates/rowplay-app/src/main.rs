@@ -7,6 +7,10 @@
 //! and shows the app shell. The Phase 0 smoke window stays available for the
 //! stack screenshot test (`ROWPLAY_SMOKE_SCREENSHOT` /
 //! `ROWPLAY_SMOKE_EXIT_AFTER_FRAMES`).
+//!
+//! Before anything else it opens the log file (issue #172,
+//! `rowplay_platform::logging`): a release build started from a desktop
+//! launcher has nowhere visible for stderr.
 
 #![forbid(unsafe_code)]
 // Windows (#83): link the release binary for the GUI subsystem, so starting
@@ -25,6 +29,8 @@ mod smoke;
 use std::process::ExitCode;
 
 use qtbridge::QApp;
+use rowplay_platform::logging::{self, StderrEcho};
+use rowplay_platform::paths;
 
 /// The freedesktop application ID: the desktop entry's file name without
 /// `.desktop`, the AppStream component ID and the macOS bundle identifier
@@ -64,7 +70,49 @@ fn set_desktop_identity() {
     cxx_qt_lib::QGuiApplication::set_desktop_file_name(&cxx_qt_lib::QString::from(APP_ID));
 }
 
+/// Opens the log file and records the start (issue #172). Debug builds also
+/// print every line to the terminal; a release build prints only while
+/// stderr is one, so a desktop launch writes the file alone. Without a log
+/// folder (no home directory, a read-only disk) lines stay on stderr.
+fn start_logging() {
+    let log = logging::logger("app");
+    let echo = if cfg!(debug_assertions) {
+        StderrEcho::Always
+    } else {
+        StderrEcho::WhenTerminal
+    };
+    if let Err(error) = paths::log_dir().and_then(|dir| logging::init_file_log(&dir, echo)) {
+        log.warn("log file unavailable; logging to stderr only", &[&error]);
+    }
+    install_panic_hook();
+    let profile = if cfg!(debug_assertions) {
+        "debug"
+    } else {
+        "release"
+    };
+    log.info(
+        "rowplay-qt started:",
+        &[
+            &env!("CARGO_PKG_VERSION"),
+            &profile,
+            &std::env::consts::OS,
+            &std::env::consts::ARCH,
+        ],
+    );
+}
+
+/// Records a panic in the log file before the default hook prints it to
+/// stderr: a release build's panic would otherwise leave no trace at all.
+fn install_panic_hook() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        logging::file_logger("panic").error("rowplay-qt panicked:", &[info]);
+        default_hook(info);
+    }));
+}
+
 fn main() -> ExitCode {
+    start_logging();
     let mut app = QApp::new();
     app.application_name("rowplay-qt");
     set_desktop_identity();
@@ -107,6 +155,7 @@ fn main() -> ExitCode {
         .add_import_path("qrc:/qt/qml")
         .load_qml_from_file(root)
         .run();
+    logging::logger("app").info("rowplay-qt exited with status", &[&code]);
     ExitCode::from(u8::try_from(code.clamp(0, 255)).unwrap_or(1))
 }
 

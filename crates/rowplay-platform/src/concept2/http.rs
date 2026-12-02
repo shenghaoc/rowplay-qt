@@ -521,9 +521,11 @@ impl Concept2Client for Concept2HttpClient {
             if let Ok(strokes) = self.fetch_raw_strokes(id) {
                 Some(strokes)
             } else {
+                // No result id: it names one of the athlete's logbook
+                // entries (issue #172's audit).
                 self.logger.warn(
                     "Concept2 stroke fetch failed; falling back to synthesised strokes",
-                    &[&id as &dyn fmt::Display],
+                    &[],
                 );
                 None
             }

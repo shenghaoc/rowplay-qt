@@ -5,7 +5,9 @@
 //   hardcoded labels; "connected" is expressed by the Log-out control
 //   appearing, exactly like the web header (no status string);
 // - the reduce-motion toggle uses a desktop-supplement key
-//   (settings.reduceMotion) because the web has none;
+//   (settings.reduceMotion) because the web has none, and so does the token
+//   group's notice when the OS keychain is unusable
+//   (token.keychainUnavailable, issue #172);
 // - the timezone picker is a flat list (labels carry the UTC offset) instead
 //   of the web's grouped <select>, filtered as you type (round 2).
 //
@@ -86,6 +88,10 @@ Pane {
     // The token section's status line (red detail text on its row).
     readonly property string tokenStatusText: Settings.statusTextId.length > 0
                                               ? Tr.t(Settings.statusTextId) : ""
+
+    // Whether the token group says the OS keychain is unusable (the gate
+    // checks it against Settings.keychainAvailable, issue #172).
+    readonly property bool keychainNoticeShown: keychainNotice.visible
 
     // A row's label and its optional detail line (layout, not a control).
     component RowLabel: ColumnLayout {
@@ -353,6 +359,21 @@ Pane {
                                     Accessible.name: text
                                     onClicked: disconnectDialog.open()
                                 }
+                            }
+
+                            // The OS keychain did not answer (no Secret
+                            // Service, a locked or denied keychain): said
+                            // here, beside the token, in either state, and
+                            // not only in the log (issue #172).
+                            Label {
+                                id: keychainNotice
+                                Layout.fillWidth: true
+                                visible: !Settings.keychainAvailable
+                                text: Tr.t("token.keychainUnavailable")
+                                font: Theme.subheadline
+                                color: Theme.alertRed
+                                wrapMode: Text.WordWrap
+                                Accessible.name: text
                             }
                         }
                     }

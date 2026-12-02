@@ -5085,5 +5085,29 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Limite de débit atteinte — nouvel essai dans {seconds} s</translation>
     </message>
+    <message id="about.openLogFolder">
+        <source></source>
+        <oldsource>Open log folder</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Ouvrir le dossier des journaux</translation>
+    </message>
+    <message id="about.logFolderFailed">
+        <source></source>
+        <oldsource>Could not open the log folder</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Impossible d’ouvrir le dossier des journaux</translation>
+    </message>
+    <message id="nav.about">
+        <source></source>
+        <oldsource>About {app}</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>À propos de {app}</translation>
+    </message>
+    <message id="token.keychainUnavailable">
+        <source></source>
+        <oldsource>The system keychain is unavailable, so the token cannot be saved. The log has the details.</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Le trousseau du système n’est pas disponible : le jeton ne peut pas être enregistré. Le journal en donne le détail.</translation>
+    </message>
 </context>
 </TS>

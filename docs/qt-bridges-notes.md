@@ -810,6 +810,37 @@ good.
 The reproducer's 0.4.1 bump was a scratch copy; the committed reproducer
 keeps documenting 0.3.0.
 
+## 25. No way to install a Qt message handler (`qInstallMessageHandler`)
+
+qtbridge 0.4.1 exposes nothing of Qt's logging: `QApp` has no message
+handler, and neither has any other public item of `qtbridge`,
+`qtbridge-runtime` or `qtbridge-interfaces`. cxx-qt-lib 0.10.0, the release
+qtbridge locks, binds `QtMsgType`, `QMessageLogContext`, `qFormatLogMessage`,
+`qSetMessagePattern` and `qt_message_output`, but not
+`qInstallMessageHandler`. Its argument is a plain C function pointer
+(`QtMessageHandler`); cxx passes Rust functions to C++ only as `rust::Fn`,
+so binding it takes a C++ trampoline, which is hand-written C++ and FFI.
+Issue #172 wanted Qt's and QML's messages (QML warnings, `console.log`) in
+the app's log file. Without a handler they keep going to Qt's default
+handler: stderr, or `OutputDebugString` on Windows when stderr is not a
+console. A release build started from a desktop launcher shows neither.
+
+Repro:
+`grep -rn qInstallMessageHandler ~/.cargo/registry/src/*/qtbridge-*0.4.1 ~/.cargo/registry/src/*/cxx-qt-lib-0.10.0`
+finds nothing.
+
+Request (qtbridge): a handler on `QApp`, such as
+`QApp::message_handler(impl Fn(MessageType, &str /* category */, &str) + Send + Sync + 'static)`,
+installed before the engine loads QML. Or, in cxx-qt-lib:
+`q_install_message_handler(fn(QtMsgType, &QMessageLogContext, &QString))`
+with the trampoline on its C++ side, next to the types it already binds.
+
+Status: open. rowplay-qt writes its own Rust lines to the log file and
+leaves Qt's messages on the default handler. Issue #172 stays open until
+they reach the file. Issue #193 weighs the options and recommends asking
+upstream for this hook (qtbridge or cxx-qt-lib) first, with a crate that
+hosts the C++ handler as the fallback.
+
 ## What worked
 
 - `QApp::new().register::<T>().add_import_path("qrc:/qt/qml").load_qml_from_file(...)`

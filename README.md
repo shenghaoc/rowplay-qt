@@ -318,6 +318,35 @@ pwsh tools/package/windows.ps1   # dist/*-setup.exe + .zip
 rendered frames; it is what the launch check uses and is safe to leave set
 nowhere else.
 
+### Log file
+
+Every build writes its log to `rowplay-qt.log` in the platform's log
+folder. **About → Open log folder** opens it; the dialog also shows the
+path, which you can select and copy. On Windows and Linux, About is the last
+item of the application menu.
+
+| Platform | Log folder |
+| --- | --- |
+| macOS | `~/Library/Logs/rowplay-qt/` |
+| Windows | `%LOCALAPPDATA%\rowplay-qt\logs\` |
+| Linux | `$XDG_STATE_HOME/rowplay-qt/` (default `~/.local/state/rowplay-qt/`) |
+
+- `ROWPLAY_DATA_DIR=<dir>` moves the log to `<dir>/logs/`, as it moves the
+  cache and the preferences under `<dir>`.
+- The file rolls over at 1 MiB, to `rowplay-qt.1.log` through
+  `rowplay-qt.4.log`: five files at most, the oldest dropped.
+- Each line is `<UTC time> [LEVEL] [category] message`. Lines go through the
+  same redaction as before (no tokens, authorisation headers, e-mail
+  addresses or workout ids), and the home directory is written as `~`.
+  On Unix the folder is owner-only (0700) and the files 0600.
+- Debug builds also print every line to the terminal. Release builds print
+  them only when stderr is a terminal, so a release started from a desktop
+  launcher writes the file alone.
+- Qt's and QML's own messages are not in the file yet: they need a Qt
+  message handler, which the bridge does not offer
+  ([bridge notes, entry 25](docs/qt-bridges-notes.md)). They still go to
+  stderr.
+
 ## Layout
 
 ```

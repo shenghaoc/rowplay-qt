@@ -5085,5 +5085,29 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Límite de frecuencia alcanzado — nuevo intento en {seconds} s</translation>
     </message>
+    <message id="about.openLogFolder">
+        <source></source>
+        <oldsource>Open log folder</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Abrir la carpeta de registros</translation>
+    </message>
+    <message id="about.logFolderFailed">
+        <source></source>
+        <oldsource>Could not open the log folder</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>No se pudo abrir la carpeta de registros</translation>
+    </message>
+    <message id="nav.about">
+        <source></source>
+        <oldsource>About {app}</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Acerca de {app}</translation>
+    </message>
+    <message id="token.keychainUnavailable">
+        <source></source>
+        <oldsource>The system keychain is unavailable, so the token cannot be saved. The log has the details.</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>El llavero del sistema no está disponible, así que no se puede guardar el token. Los detalles están en el registro.</translation>
+    </message>
 </context>
 </TS>

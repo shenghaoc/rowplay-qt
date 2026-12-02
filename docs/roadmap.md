@@ -930,6 +930,16 @@ ADR 0014 supersedes that:
   workaround is gone from CI and the README.
 - The icon is the web app's own, vendored with provenance and pinned;
   `.icns` / `.ico` are generated and pinned too.
+- A log file for packaged builds (issue #172, after Phase 9): the
+  privacy-safe logger also writes `rowplay-qt.log` in the platform's log
+  folder, rolled over at 1 MiB and kept to five files (README, "Log file";
+  source map, divergences, "Log file"). About opens the folder, and Settings
+  says beside the token when the OS keychain is unavailable. Still open:
+  Qt's and QML's own messages, which need a message handler the bridge does
+  not offer (bridge notes, entry 25; #172 stays open until they reach the
+  file, tracked in #193), and on Windows a console for a
+  terminal start (`AttachConsole`, out of scope in #172: it needs `unsafe`
+  and an ADR).
 - Recorded gaps (spec R6): the gate's pixel assertions run on the Linux leg
   only. The Linux-only policy had closed the macOS and Windows gaps as
   won't-do. Under ADR 0014 they read:

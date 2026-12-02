@@ -5091,5 +5091,29 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Ratenlimit erreicht — neuer Versuch in {seconds} s</translation>
     </message>
+    <message id="about.openLogFolder">
+        <source></source>
+        <oldsource>Open log folder</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Protokollordner öffnen</translation>
+    </message>
+    <message id="about.logFolderFailed">
+        <source></source>
+        <oldsource>Could not open the log folder</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Protokollordner konnte nicht geöffnet werden</translation>
+    </message>
+    <message id="nav.about">
+        <source></source>
+        <oldsource>About {app}</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Über {app}</translation>
+    </message>
+    <message id="token.keychainUnavailable">
+        <source></source>
+        <oldsource>The system keychain is unavailable, so the token cannot be saved. The log has the details.</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Der Schlüsselbund des Systems ist nicht verfügbar, daher kann das Token nicht gespeichert werden. Details stehen im Protokoll.</translation>
+    </message>
 </context>
 </TS>

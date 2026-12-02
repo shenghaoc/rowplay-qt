@@ -38,11 +38,16 @@ fn renders_the_smoke_scene_headlessly() {
     let _ = std::fs::remove_file(&png);
     let _ = std::fs::remove_file(&ppm);
 
+    // Hermetic like the gate: the app opens its log file (issue #172) at
+    // start-up, which must not land in the developer's own log folder.
+    let data_dir = std::env::temp_dir().join(format!("rowplay-smoke-data-{}", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_rowplay-app"))
         .env("ROWPLAY_SMOKE_SCREENSHOT", &png)
         .env("ROWPLAY_SMOKE_EXIT_AFTER_FRAMES", "24")
+        .env("ROWPLAY_DATA_DIR", &data_dir)
         .status()
         .expect("launch rowplay-app");
+    let _ = std::fs::remove_dir_all(&data_dir);
     assert!(status.success(), "rowplay-app exited with {status}");
 
     let png_bytes = std::fs::read(&png).expect("screenshot PNG written");

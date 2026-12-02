@@ -5085,5 +5085,29 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>已达到速率限制——{seconds} 秒后重试</translation>
     </message>
+    <message id="about.openLogFolder">
+        <source></source>
+        <oldsource>Open log folder</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>打开日志文件夹</translation>
+    </message>
+    <message id="about.logFolderFailed">
+        <source></source>
+        <oldsource>Could not open the log folder</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>无法打开日志文件夹</translation>
+    </message>
+    <message id="nav.about">
+        <source></source>
+        <oldsource>About {app}</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>关于 {app}</translation>
+    </message>
+    <message id="token.keychainUnavailable">
+        <source></source>
+        <oldsource>The system keychain is unavailable, so the token cannot be saved. The log has the details.</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>系统钥匙串不可用，无法保存令牌。详情请查看日志。</translation>
+    </message>
 </context>
 </TS>
