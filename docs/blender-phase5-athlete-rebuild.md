@@ -1135,6 +1135,14 @@ holds the same worst figures (1729 of 2001 steps outside). The release's
 139.8° extension, the recovery's 1186 steps and the elbow are open
 defects, carried to Layer C.
 
+**Round 6 (native macOS, 2026-12-03).** The plant and the release in the
+chase, front and side views and both hands
+([evidence](evidence/blender054-macos/README.md), "Round 6"). The helpers
+read 10/10, and the fingers and the palm reach the pole. **The thumb's
+rendered skin is 11.4 to 26.7 mm off the pole** while its helper's pad is
+on the surface; with the web's folded thumb the skin passed into the pole.
+Carried to Layer C.
+
 ## Layer B rerun on macOS (measured 2026-12-02)
 
 This is macOS evidence only (Apple M5, cocoa + Metal, Qt 6.11.2, a 2x

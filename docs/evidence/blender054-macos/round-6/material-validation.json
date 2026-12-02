@@ -1,0 +1,30 @@
+{
+  "captures": [
+    "ski-plant-chase",
+    "ski-plant-front",
+    "ski-plant-side",
+    "ski-plant-left",
+    "ski-plant-right",
+    "ski-release-chase",
+    "ski-release-front",
+    "ski-release-side",
+    "ski-release-left",
+    "ski-release-right",
+    "ski-release-pose-chase",
+    "ski-release-pose-front",
+    "ski-release-pose-side",
+    "ski-release-pose-left",
+    "ski-release-pose-right"
+  ],
+  "roles": [
+    "athlete-skin",
+    "athlete-fabric",
+    "athlete-shorts",
+    "athlete-footwear",
+    "athlete-hair",
+    "athlete-trim",
+    "athlete-eye",
+    "athlete-face-detail"
+  ],
+  "productionMaterialStateVerified": true
+}

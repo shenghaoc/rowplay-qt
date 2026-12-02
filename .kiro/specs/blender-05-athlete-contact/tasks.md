@@ -423,6 +423,11 @@ the pole pivot and the oblique grip: the SkiErg captures predate it.
     to be decided in Layer C.
 - [x] **SkiErg thumb dip.** Closed on 2026-12-03 by the derived thumb
   opposition: the thumb check passes at every step.
+- [ ] **SkiErg thumb skin off the pole (round 6, 2026-12-03).** With the
+  derived opposition the thumb's helper pad is on the pole, but the
+  rendered thumb skin is 11.4 to 26.7 mm off it at the plant and the
+  release (`docs/evidence/blender054-macos/round-6/`). The helper does not
+  describe the thumb's skin.
 - [ ] **SkiErg forearm roll.** Outside 80° of pronation or supination on
   611 of 2001 steps (170 to 534, 1268 to 1513); 597 on the vendored
   athlete. It is the web's motion: the bend hint lifts the elbow level

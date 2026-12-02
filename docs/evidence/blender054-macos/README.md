@@ -11,9 +11,11 @@ with ADR 0020's reach adaptation and one athlete. The thumb stays open on
 the RowErg, as decided. Layer C has not started, and nothing here is a
 contact tolerance or an acceptance claim.
 
-Four captures are kept here, oldest first. **The current state is
+Five captures are kept here. **The current state is
+[`round-6/`](#round-6-skierg-plant-and-release-2026-12-03-fifth-capture)
+for the SkiErg plant and release, and
 [`oblique-grip/`](#oblique-closed-grip-and-the-closed-hands-reach-2026-12-03-fourth-capture-skierg-only)
-for the SkiErg and
+for the other SkiErg samples, though their grip law was reverted, and
 [`pivot-bound/`](#pole-grip-wrist-range-and-worst-steps-2026-12-02-third-capture)
 for the RowErg and the BikeErg.** The third capture's rows supersede every
 row of the two before it: the hand positions of all three sports changed in
@@ -85,6 +87,38 @@ stand, and their SkiErg rows are superseded by this section.
 
 Reproduction: as below, with `--selection ski` on both capture commands
 and `--contacts` on both analyses.
+
+## Round 6: SkiErg plant and release (2026-12-03, fifth capture)
+
+Taken at the commit "tools: let the athlete capture's steps run past the
+gate's sequence" (the full SHA is in `round-6/manifest.json`): the web's
+SkiErg hand law with no pivot, and the derived thumb opposition. Light
+scheme, Medium tier, `--selection plant-release`: the plant (step 0) and
+the two release samples (540, 651), each in the chase, front and side
+views and both hands, with hand masks. macOS evidence only.
+
+- No hold ran out its bound. Every capture's alpha is 255. Mask IoU at
+  least 0.9954.
+- `ski-panel.jpg` is a review derivative: one row per sample, columns
+  chase, front, side, left hand, right hand.
+- The helpers read 10/10 in all three samples.
+
+Rendered skin to the pole (`round-6/skin.json`; the smallest distance of
+the actual skin, and the proxy's smallest signed distance, negative
+inside), millimetres, left and right hands:
+
+| Sample | Palm | Index | Middle | Ring | Pinky | Thumb |
+| --- | --- | --- | --- | --- | --- | --- |
+| Plant (0) | 0 / -2.5 | 0 / -13.3 | 0 / -13.5 | 0 / -15.1 | 0 / -10.1 | **18.8 / 13.3 and 15.3 / 9.2** |
+| Release (540) | 0 / -6.7 | 0 / -11.5 | 0 / -12.9 | 0 / -14.0 | 0 / -4.9 | **26.7 / 22.3 and 24.3 / 21.0** |
+| Release (651) | 0 / -11.1 | 0 / -9.4 | 0 / -14.4 | 0 / -11.7 | 0 / -15.9 | **15.6 / 15.6 and 11.4 / 11.4** |
+
+The fingers and the palm reach the pole and pass into it, as in every
+capture before (a Layer C item). **The thumb's skin is now 11.4 to
+26.7 mm off the pole**, while its helper's pad is on the surface. With the
+web's opposition the thumb, folded toward the tip, passed into the pole
+(proxy -8.2 to -16.0 mm in the captures above). Helper contact does not
+describe the thumb's skin here, as on the BikeErg's ring finger and pinky.
 
 ## Oblique closed grip and the closed hand's reach (2026-12-03, fourth capture, SkiErg only)
 
