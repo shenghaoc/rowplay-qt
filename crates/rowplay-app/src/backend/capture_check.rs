@@ -239,8 +239,8 @@ impl std::fmt::Display for Stats {
 pub fn stats(image: &Rgb<'_>) -> Stats {
     let mut histogram = [0usize; 256];
     let mut seen = vec![0u64; (1 << 24) / 64];
-    for pixel in image.pixels.chunks_exact(3) {
-        let [r, g, b] = [pixel[0], pixel[1], pixel[2]].map(u32::from);
+    for pixel in image.pixels.as_chunks::<3>().0 {
+        let [r, g, b] = pixel.map(u32::from);
         // At most 255 after the division: the weights sum to 1000.
         histogram[((299 * r + 587 * g + 114 * b + 500) / 1000) as usize] += 1;
         let colour = (r << 16 | g << 8 | b) as usize;
