@@ -12,6 +12,7 @@
 //! or a log line goes through `rowplay_core::privacy::redact`.
 
 pub mod detail;
+pub mod gate;
 pub mod library;
 pub mod live;
 pub mod replay;

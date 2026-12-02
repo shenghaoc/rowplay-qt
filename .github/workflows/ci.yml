@@ -155,13 +155,16 @@ jobs:
         if: env.RUN_CODE != 'false'
         run: cargo check -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures --all-targets
 
-  # The app is checked by two worker jobs that start beside the Qt-free job
+  # The app is checked by three worker jobs that start beside the Qt-free job
   # (none of them waits for another), and one aggregate job that carries the
-  # required check name. Every test of rowplay-app runs in exactly one worker
-  # at the debug profile: the walk job runs the unit tests and the
-  # qml_runtime_gate, asset_hashes and viewport_assert_selftest binaries; the
-  # release job runs smoke_screenshot, clippy and the release quick walk.
-  # A new test binary must be added to one of the two lists below.
+  # required check name. Every test of rowplay-app runs in exactly one of
+  # the walk and release jobs at the debug profile: the walk job runs the
+  # unit tests and the qml_runtime_gate, asset_hashes and
+  # viewport_assert_selftest binaries; the release job runs smoke_screenshot,
+  # clippy and the release quick walk. A new test binary must be added to
+  # one of those two lists. The captures job runs qml_runtime_gate a second
+  # time with the captures profile: the full walk is split between it and
+  # the walk job (backend::gate pins that the two cover every step).
   app-walk:
     name: App walk (debug)
     needs: changes
@@ -279,18 +282,9 @@ jobs:
         env:
           ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts
           # The gate walk saves per-screen PNGs (dashboard, settings, detail).
+          # The phase shots, their close-ups and the step-529 strip are the
+          # App captures job's: ROWPLAY_PHASE_SHOTS stays unset here.
           ROWPLAY_SMOKE_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts
-          # Also capture the twelve phase shots (catch/mid-drive/finish/
-          # mid-recovery × 3 sports) as the visual phase baseline, plus their
-          # torso-and-hands close-up twins, and the step-529 strip. This runs
-          # in CI because grabToImage on macOS/Metal returns the Quick 3D
-          # viewport black (the sidebar still satisfies assert_rendered, so a
-          # black viewport is invisible locally); under Xvfb+Mesa the captures
-          # carry the real scene. The twins exercise the close-up framing
-          # fixed in #25 — its whole purpose is judging wrist detail, which
-          # the wide shots cannot resolve.
-          ROWPLAY_PHASE_SHOTS: '1'
-          ROWPLAY_PHASE_CLOSEUPS: '1'
           QT_QPA_PLATFORM: xcb
           # Xvfb has no window manager, so no window is ever active: the keyboard contract
           # is skipped there and the gate accepts that only with this marker.
@@ -329,10 +323,68 @@ jobs:
             artifacts/replay-ghost.png
             artifacts/replay-row-high.png
             artifacts/replay-row-high-unshadowed.png
-            artifacts/phase-*.png
             artifacts/*-medium.png
             artifacts/*-compact.png
             artifacts/replay-gap-compact-*.png
+          if-no-files-found: error
+
+  app-captures:
+    name: App captures
+    needs: changes
+    # Not a required check; see App walk (debug).
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    # About three times a cold run, so a hang fails fast.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # One key per job. It builds what App walk (debug) builds, but the
+          # two must not save the same key.
+          key: app-captures-debug
+      - uses: ./.github/actions/qt-linux
+      - name: Build app
+        run: cargo build -p rowplay-app
+      - name: Phase shots, close-ups and step-529 strip (captures profile, Xvfb + Mesa)
+        env:
+          ROWPLAY_GATE_PROFILE: captures
+          ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts
+          ROWPLAY_SMOKE_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts
+          # The twelve phase shots (catch/mid-drive/finish/mid-recovery × 3
+          # sports) as the visual phase baseline, plus their torso-and-hands
+          # close-up twins, and the step-529 strip. This runs in CI because
+          # grabToImage on macOS/Metal returns the Quick 3D viewport black
+          # (the sidebar still satisfies assert_rendered, so a black viewport
+          # is invisible locally); under Xvfb+Mesa the captures carry the
+          # real scene. The twins exercise the close-up framing fixed in #25
+          # — its whole purpose is judging wrist detail, which the wide shots
+          # cannot resolve.
+          ROWPLAY_PHASE_SHOTS: '1'
+          ROWPLAY_PHASE_CLOSEUPS: '1'
+          QT_QPA_PLATFORM: xcb
+          # Xvfb has no window manager, so no window is ever active: the keyboard contract
+          # is skipped there and the gate accepts that only with this marker.
+          ROWPLAY_GATE_NO_WINDOW_MANAGER: '1'
+          QSG_RHI_BACKEND: opengl
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          LANG: C.UTF-8
+        run: >-
+          xvfb-run -a -s "-screen 0 1280x800x24"
+          cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture
+      - name: Upload the gate log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gate-log-captures
+          path: artifacts/gate-log.txt
+          if-no-files-found: ignore
+      - name: Upload the phase shots
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-phase
+          path: artifacts/phase-*.png
           if-no-files-found: error
       # The SkiErg wrap windows (steps 529 / 1377) and the guard conversion
       # that exposed them: issue #40 reduced the coupling ~11x, so the guard
@@ -424,16 +476,16 @@ jobs:
 
   # The required check. It always runs and reports, like the Qt-free and MSRV
   # jobs: on a docs-only pull request it passes with a notice; on any other
-  # change it passes only when both app workers succeeded, so a worker that
+  # change it passes only when all three app workers succeeded, so a worker that
   # was skipped, cancelled or failed fails it.
   app:
     name: App (ubuntu-24.04)
-    needs: [changes, app-walk, app-release]
+    needs: [changes, app-walk, app-captures, app-release]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     env:
       # 'false' only for a docs-only pull request (the changes job); any
-      # other value, an empty one included, requires both workers.
+      # other value, an empty one included, requires all three workers.
       RUN_APP: ${{ github.event_name != 'pull_request' && 'true' || needs.changes.outputs.code }}
     steps:
       # A required job skipped because a job it needs failed would report
@@ -450,11 +502,13 @@ jobs:
         if: env.RUN_APP != 'false'
         env:
           WALK: ${{ needs.app-walk.result }}
+          CAPTURES: ${{ needs.app-captures.result }}
           RELEASE: ${{ needs.app-release.result }}
         run: |
           echo "App walk (debug): $WALK"
+          echo "App captures: $CAPTURES"
           echo "App release gate: $RELEASE"
-          if [ "$WALK" != success ] || [ "$RELEASE" != success ]; then
-            echo "::error::an app worker did not succeed (walk: $WALK, release: $RELEASE)"
+          if [ "$WALK" != success ] || [ "$CAPTURES" != success ] || [ "$RELEASE" != success ]; then
+            echo "::error::an app worker did not succeed (walk: $WALK, captures: $CAPTURES, release: $RELEASE)"
             exit 1
           fi
