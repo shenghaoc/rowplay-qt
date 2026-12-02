@@ -14,6 +14,11 @@ comes from one 4-core Linux VM: Ubuntu 24.04, Qt 6.11.3, Xvfb + llvmpipe
 | before | `main` at `43b10f2`, with the procedural sky (light); `4186251`, the replay-entry trace branch on that `main`, trace off (dark) | `4186251` |
 | after | `baf5e41`, this change before its rebase onto `8a09ab1`, which changed no rendering code | `9771cae` with the trace branch's two commits cherry-picked onto it (local) |
 
+`4186251` and `baf5e41` were not pushed under those names. The trace branch
+(`claude/trusting-hopper-rhls6y`) was rebased onto `8a09ab1` since, and
+`8a09ab1` changes only the Windows release binary's subsystem. `9771cae` is
+on `claude/baked-sport-skies`, and the commits after it change only docs.
+
 ## Captures (`sport-skies/captures/`, `sport-skies/sheets/`)
 
 These are the full gate walk's replay captures (`replay-ski`, `replay-bike`,
