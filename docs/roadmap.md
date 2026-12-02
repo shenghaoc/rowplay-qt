@@ -983,7 +983,10 @@ one cause: the demo library selects its default workout while the
 `selectionChanged`, so `Detail` was never told and the first launch showed
 an empty detail pane (see #55; a genuinely stroke-less workout keeps its
 header and metric strip). The "at this time" subtext stays the web string.
-Item 3 needs a web locale key first and is tracked in #64. The same pass
+Item 3 needed a string the web does not have (#64); since 2026-12 the
+detail shows "Replay needs per-stroke data" under the disabled button, as
+its accessible description too, from the desktop supplement's
+`replay.noStrokeDataHint`. The same pass
 found and filed the shell's other standing defects, each with its own
 issue: the stroke pace axis printed negated seconds (see #48) over crowded
 ticks (#49), wide Y labels overflowed Qt Graphs' fixed 40 px column (#50),
@@ -1286,8 +1289,8 @@ after captures in both schemes.
     driving, the OS accent and contrast switches, and VoiceOver.
   - **Windows** ran the gate walk offscreen in CI; nobody has looked at it
     (#81).
-- **Open.** The replay's disabled state explains nothing until the web has
-  a string for it (#64). Replay entry is slow and not diagnosed (#67). Of
+- **Open.** Replay entry is slow and not diagnosed (#67). The replay's
+  disabled state says why since 2026-12 (#64, `replay.noStrokeDataHint`). Of
   the labels that inherit web wording (#65), the demo-mode switch and the
   replay's back button take desktop supplement ids since 2026-12
   (`settings.demoMode`, `common.back`); the token note's browser-cookie

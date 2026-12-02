@@ -23,6 +23,10 @@ Pane {
     padding: 0
     readonly property real pageMargin: Theme.spacingXxxLarge
 
+    // For the gate walk's Replay checks (Main.qml).
+    readonly property alias replayButton: replayButton
+    readonly property alias replayHint: replayHint
+
     // M3's supporting pane (round 3's 2d): in a large or extra-large window,
     // where the detail's own column fits two panes, the stroke charts sit
     // beside the summary and the splits instead of below them. The column's
@@ -128,18 +132,46 @@ Pane {
                     }
                 }
 
-                // The view's one prominent action: the style's button,
-                // highlighted; a label, no icon.
-                Button {
+                // The view's one prominent action, and under it, when the
+                // workout has no per-stroke data, why it is unavailable
+                // (#64). The reason wraps in at most a third of the row, so
+                // it never crowds the title; with no reason the column is
+                // the button alone.
+                ColumnLayout {
                     Layout.alignment: Qt.AlignTop
-                    text: Tr.t("common.replay")
-                    highlighted: true
-                    // Studio's policy: replay needs stroke data and no sync
-                    // in flight. The disabled state explains nothing yet:
-                    // the web has no string for why (tracked in #64).
-                    enabled: Detail.hasStrokeData && !Sync.isRunning
-                    Accessible.name: text
-                    onClicked: Library.requestReplay(Sync.isRunning)
+                    Layout.maximumWidth: Math.max(replayButton.implicitWidth,
+                                                  Math.min(Theme.px(200),
+                                                           header.width / 3))
+                    spacing: Theme.spacingXSmall
+
+                    // The style's button, highlighted; a label, no icon.
+                    Button {
+                        id: replayButton
+                        Layout.alignment: Qt.AlignRight
+                        text: Tr.t("common.replay")
+                        highlighted: true
+                        // Studio's policy: replay needs stroke data and no
+                        // sync in flight.
+                        enabled: Detail.hasStrokeData && !Sync.isRunning
+                        Accessible.name: text
+                        Accessible.description: replayHint.visible ? replayHint.text : ""
+                        onClicked: Library.requestReplay(Sync.isRunning)
+                    }
+                    // Plain text, so a screen reader reaches it in reading
+                    // order, right after the button: a disabled button
+                    // takes no keyboard focus, and only some readers speak
+                    // its description.
+                    Label {
+                        id: replayHint
+                        Layout.fillWidth: true
+                        visible: !Detail.hasStrokeData
+                        text: Tr.t("replay.noStrokeDataHint")
+                        font: Theme.subheadline
+                        color: Theme.textSecondary
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignRight
+                        Accessible.name: text
+                    }
                 }
             }
 

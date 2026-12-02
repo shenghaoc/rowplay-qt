@@ -90,6 +90,18 @@ const DESKTOP_SUPPLEMENT = new Map([
     fr: "Retour",
     ja: "戻る",
   }],
+  // Why the detail's Replay button is disabled (#64). The web replays a
+  // workout without per-stroke data from its splits, so its Replay is never
+  // unavailable; the desktop needs the strokes. Terms from the web's own
+  // `common.replay` and stroke-data strings in each language.
+  ["replay.noStrokeDataHint", {
+    en: "Replay needs per-stroke data",
+    zh: "回放需要逐桨数据",
+    de: "Replay benötigt Schlagdaten",
+    es: "El replay necesita datos de palada",
+    fr: "Le replay nécessite des données de coups",
+    ja: "リプレイにはストロークデータが必要です",
+  }],
   // The in-app version line (the web shows no version).
   ["settings.appVersion", {
     en: "Version {version}",

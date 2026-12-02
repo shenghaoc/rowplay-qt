@@ -446,7 +446,9 @@ first. A stack of five PRs, merged bottom-up: `ui/focus-ring-high-contrast`
     Check now), a refused date (now its own field, with the form it takes
     under it), a replay that fails to load (the scene's overlay, with
     Close; Back since #65). No success opens a dialog; the Replay button's disabled state
-    still explains nothing (#64, no web string).
+    still explains nothing (#64, no web string). *(2026-12: it does now,
+    with the desktop supplement's `replay.noStrokeDataHint` under the
+    button and as its accessible description.)*
   - [x] T11.4 The application menu holds Dashboard, Search, Reload and
     Account & data: no Quit or window-management items (checked, no
     change).

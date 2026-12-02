@@ -439,7 +439,7 @@ ApplicationWindow {
 
                         DashboardScreen {}
 
-                        DetailScreen {}
+                        DetailScreen { id: detailScreen }
 
                         // No dismiss button (ADR 0013): back navigation,
                         // Escape and the toolbar's settings toggle close it.
@@ -1357,6 +1357,19 @@ ApplicationWindow {
                     fresh ? "(scene changed)" : "(same scene)")
     }
 
+    // The detail's Replay reason (#64): whether it shows, whether the button
+    // is enabled, and whether the button's accessible description is the
+    // reason's text. The gate test reads these lines.
+    function logReplayHint(workoutId) {
+        var button = detailScreen.replayButton
+        var hint = detailScreen.replayHint
+        console.log("gate replay hint " + workoutId + ": shown " + hint.visible
+                    + ", enabled " + button.enabled
+                    + ", described " + (button.Accessible.description.length > 0
+                                        && button.Accessible.description === hint.text)
+                    + ", text " + hint.text)
+    }
+
     // Grabs the shell, or `item` (a popup, which lives in the window's
     // overlay, outside the shell).
     function grabScreen(name, item) {
@@ -1687,9 +1700,15 @@ ApplicationWindow {
                 break
             case 47: sidebarColumn.enterDateRange("", ""); break
             case 48: Library.toggleSort(0); Library.selectWorkout(9001); break
-            case 49: root.grabScreen("detail-nostrokes"); break
+            case 49:
+                root.logReplayHint(9001)
+                root.grabScreen("detail-nostrokes")
+                break
             case 50: Library.selectWorkout(1005); break
-            case 51: root.grabScreen("detail-full"); break
+            case 51:
+                root.logReplayHint(1005)
+                root.grabScreen("detail-full")
+                break
             case 52:                                 // route push + rower
                 // Pin the requested tier: the governor otherwise steps an
                 // llvmpipe scene down mid-walk, so which venue a capture

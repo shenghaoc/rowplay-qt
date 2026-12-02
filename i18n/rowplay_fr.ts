@@ -5049,6 +5049,12 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Retour</translation>
     </message>
+    <message id="replay.noStrokeDataHint">
+        <source></source>
+        <oldsource>Replay needs per-stroke data</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Le replay nécessite des données de coups</translation>
+    </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>
