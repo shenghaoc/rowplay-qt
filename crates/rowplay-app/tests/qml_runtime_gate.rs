@@ -1436,6 +1436,26 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                     }
                 }
             }
+            // With the close-ups on, each rower shot has a blade-lens twin:
+            // both blades in frame, so the roll reads in the capture (#129).
+            if std::env::var("ROWPLAY_PHASE_CLOSEUPS").is_ok() {
+                for phase in ["catch", "middrive", "finish", "midrecovery"] {
+                    let name = format!("phase-row-{phase}-blades");
+                    let ppm = Path::new(&dir).join(format!("{name}.ppm"));
+                    let bytes = std::fs::read(&ppm).unwrap_or_else(|error| {
+                        panic!(
+                            "read {}: {error} — the close-up walk must save {name}\n\napp log:\n{}",
+                            ppm.display(),
+                            common::gate_log_lines(&combined)
+                        )
+                    });
+                    let (width, height, pixels) = common::parse_ppm(&bytes);
+                    common::assert_rendered(width, height, pixels, &name);
+                    if std::env::var("QSG_RHI_BACKEND").is_ok() {
+                        common::assert_viewport_rendered(width, height, pixels, &name);
+                    }
+                }
+            }
         }
     }
 }

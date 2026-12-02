@@ -115,6 +115,10 @@ pub struct ReplayBackend {
     // hands instead of the chase view while the phase-shot walk takes a
     // "-closeup" twin. Chase state is untouched so it flips back cleanly.
     closeup_camera: bool,
+    // Capture-walk blade lens (issue #129): frames both RowErg blades for the
+    // rower phase shots' "-blades" twin, so their roll reads (squared through
+    // the drive, feathered in the recovery). Chase state is untouched.
+    blade_camera: bool,
     /// Capture-strip override: when ≥ 0, `advance` poses with the guard's
     /// `fallback_stroke_pose(sport, step/2000·τ, 30)` and `metres = step·3`
     /// so a frame named `stepN.png` is the same sample as guard step N.
@@ -293,6 +297,7 @@ impl Default for ReplayBackend {
             playback: None,
             camera: CameraState::new(Sport::Rower),
             closeup_camera: false,
+            blade_camera: false,
             guard_cycle_step: -1,
             anim_phase: 0.0,
             last_distance: 0.0,
@@ -445,6 +450,25 @@ fn closeup_camera_view_from_aim(
         aim_world[2] + offset[2],
     ];
     (position, aim_world, 45.0)
+}
+
+/// Rig-local eye of the blade lens (issue #129): on the centreline, 6 m
+/// toward the stern (rig +z, the way the athlete faces) and 2 m up.
+const BLADE_LENS_EYE: [f64; 3] = [0.0, 2.0, 6.0];
+/// Rig-local aim of the blade lens: just aft of the seat, near the water.
+const BLADE_LENS_AIM: [f64; 3] = [0.0, 0.3, -0.2];
+
+/// The blade lens for the capture walk: a fixed rig-local view from ahead of
+/// the athlete, looking back down the boat. Both blades, up to 2.7 m
+/// outboard, stay in frame from the catch to the finish, and a squared
+/// blade turns its drive face toward the lens while a feathered one lies
+/// flat, so the roll is legible on both sides.
+fn blade_camera_view(placement: &Placement) -> ([f64; 3], [f64; 3], f64) {
+    let world = |local: [f64; 3]| {
+        let v = yaw_to_world(placement.yaw, local[0], local[1], local[2]);
+        [placement.x + v[0], v[1], placement.z + v[2]]
+    };
+    (world(BLADE_LENS_EYE), world(BLADE_LENS_AIM), 45.0)
 }
 
 #[qobject(NoQmlElement, ConvertToCamelCase)]
@@ -919,6 +943,20 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
+    /// Capture-walk hook: frame both RowErg blades instead of the chase view
+    /// (the rower phase shots' "-blades" twin, issue #129). Other sports
+    /// ignore it. Like the close-up, the flip pushes a frame itself.
+    #[qslot]
+    fn set_blade_camera(&mut self, on: bool) {
+        if self.blade_camera == on {
+            return;
+        }
+        self.blade_camera = on;
+        self.dirty = true;
+        self.advance(0.0);
+        self.notify_frame();
+    }
+
     /// Step the speed preset up or down (the web's `[` and `]`).
     #[qslot]
     fn step_speed(&mut self, direction: i64) {
@@ -1317,15 +1355,18 @@ impl ReplayBackend {
                 (contacts.pelvis[2] + contacts.left_hand[2] + contacts.right_hand[2]) / 3.0,
             ]
         };
-        let (camera_position, camera_aim, camera_fov) = if self.closeup_camera {
-            if sport == Sport::Skierg {
-                closeup_camera_view_from_aim(&placement, closeup_aim, CLOSEUP_DISTANCE)
+        let (camera_position, camera_aim, camera_fov) =
+            if self.blade_camera && sport == Sport::Rower {
+                blade_camera_view(&placement)
+            } else if self.closeup_camera {
+                if sport == Sport::Skierg {
+                    closeup_camera_view_from_aim(&placement, closeup_aim, CLOSEUP_DISTANCE)
+                } else {
+                    closeup_camera_view(&placement, closeup_aim, CLOSEUP_DISTANCE)
+                }
             } else {
-                closeup_camera_view(&placement, closeup_aim, CLOSEUP_DISTANCE)
-            }
-        } else {
-            (self.camera.position, self.camera.aim, self.camera.fov)
-        };
+                (self.camera.position, self.camera.aim, self.camera.fov)
+            };
         for i in 0..3 {
             f[frame::CAMERA_POSITION + i] = camera_position[i] as f32;
             f[frame::CAMERA_AIM + i] = camera_aim[i] as f32;
@@ -2056,6 +2097,93 @@ mod tests {
                  inside the figure"
             );
             replay.set_closeup_camera(false);
+        }
+    }
+
+    /// The blade lens (issue #129) keeps both RowErg blades inside the view,
+    /// above the HUD card, at the four rower phase shots' seeks, so each
+    /// "-blades" twin shows both blades' roll. The blades are projected from
+    /// the frame the scene reads: rig-local leaf positions, the profile
+    /// accents' bob and surge, then the course placement.
+    #[test]
+    fn the_blade_camera_frames_both_blades_through_the_stroke() {
+        fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+            [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+        }
+        fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+            a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+        }
+        fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+            [
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            ]
+        }
+        fn unit(a: [f64; 3]) -> [f64; 3] {
+            let n = dot(a, a).sqrt();
+            [a[0] / n, a[1] / n, a[2] / n]
+        }
+        // The narrowest viewport the captures use (1200 × 752 under the
+        // header) is 1.6 wide; 1.5 leaves a margin. The HUD card's top edge
+        // sits at NDC y ≈ −0.67 in that viewport.
+        const ASPECT: f64 = 1.5;
+        seed_demo_library();
+        for (phase, fraction) in [
+            ("catch", 0.49995),
+            ("middrive", 0.50091),
+            ("finish", 0.50187),
+            ("midrecovery", 0.50343),
+        ] {
+            let mut replay = ReplayBackend::default();
+            replay.load_workout(1001);
+            replay.seek(fraction);
+            replay.set_blade_camera(true);
+            let pack = replay.frame.clone();
+            let vec3 = |at: usize| {
+                [
+                    f64::from(pack[at]),
+                    f64::from(pack[at + 1]),
+                    f64::from(pack[at + 2]),
+                ]
+            };
+            let eye = vec3(frame::CAMERA_POSITION);
+            let aim = vec3(frame::CAMERA_AIM);
+            let half = (f64::from(pack[frame::CAMERA_FOV]) / 2.0)
+                .to_radians()
+                .tan();
+            let course_yaw: [f64; 4] =
+                std::array::from_fn(|i| f64::from(pack[frame::COURSE_YAW + i]));
+            let forward = unit(sub(aim, eye));
+            let right = unit(cross(forward, [0.0, 1.0, 0.0]));
+            let up = cross(right, forward);
+            for (side, at) in [
+                ("left", frame::EQ_BLADE_LEFT),
+                ("right", frame::EQ_BLADE_RIGHT),
+            ] {
+                let local = vec3(at);
+                let accented = [
+                    local[0],
+                    local[1] + f64::from(pack[frame::ACCENT_BOB]),
+                    local[2] + f64::from(pack[frame::ACCENT_SURGE]),
+                ];
+                let turned = rowplay_viewmodel::replay::equipment::rotate_vec(course_yaw, accented);
+                let world = [
+                    f64::from(pack[frame::COURSE_X]) + turned[0],
+                    turned[1],
+                    f64::from(pack[frame::COURSE_Z]) + turned[2],
+                ];
+                let offset = sub(world, eye);
+                let depth = dot(offset, forward);
+                let screen_x = dot(offset, right) / (depth * half * ASPECT);
+                let screen_y = dot(offset, up) / (depth * half);
+                assert!(
+                    depth > 1.0 && screen_x.abs() < 0.9 && screen_y > -0.6 && screen_y < 0.9,
+                    "{phase}: the {side} blade projects to ({screen_x:.2}, {screen_y:.2}) at depth {depth:.2} m \
+                     — outside the blade lens's view or under the HUD card"
+                );
+            }
+            replay.set_blade_camera(false);
         }
     }
 
