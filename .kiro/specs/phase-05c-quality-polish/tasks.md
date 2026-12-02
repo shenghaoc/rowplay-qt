@@ -42,3 +42,16 @@
   CI installs Noto CJK fonts for these measurements and retains all six
   locale captures in its screenshot artifact; missing-glyph boxes cannot
   substitute for Chinese or Japanese visual validation.
+
+- [x] T10 The verdict names the rival session (#79). QML passed `{date}`
+  and `{distance}` to `replay.raceVerdictWinSession` / `LoseSession` as
+  empty strings, so it read "You beat your   by 3.2s". The replay backend
+  now exports the ghost workout's `ghostDateText` / `ghostDistanceText`,
+  formatted like the web's `fmtDate` / `fmtDistance`. The date follows a
+  language or time-zone change. The distance is the web's `fmtDistance`
+  whatever the preferred unit, because the template writes its margin in
+  metres and miles beside it would mix units. Unit tests pin the labels for
+  demo 1002 and the `fmtDistance` cases. The full gate walk
+  seeks the ghost race to the finish at step 61, logs the verdict, and
+  seeks back before the tier captures. Demo 1001 against 1002 reads "You
+  beat your May 24, 2026 5.00 km by 49.5s (you finished 214 m ahead)".

@@ -446,6 +446,7 @@ ApplicationWindow {
                         // Replay route (Phase 5b): the 3D scene with the chase
                         // camera, athlete posing and transport controls.
                         ReplayScene {
+                            id: replayScene
                             Component.onCompleted: {
                                 Replay.setSchemeDark(Theme.dark)
                                 Replay.setReduceMotion(Settings.reduceReplayMotion)
@@ -462,6 +463,9 @@ ApplicationWindow {
                                 function onSettingsChanged() {
                                     Replay.setReduceMotion(Settings.reduceReplayMotion)
                                     Replay.setQualityIndex(Settings.qualityIndex)
+                                    // The ghost's date follows the
+                                    // language and time zone (#79).
+                                    Replay.refreshStrings()
                                 }
                             }
                         }
@@ -1704,7 +1708,17 @@ ApplicationWindow {
             // Ghost: load workout 1002 as rival alongside the rower (1001).
             case 59: Replay.loadWorkout(1001); Replay.loadGhost(1002); break
             case 60: root.grabSettledScene("replay-ghost"); break
-            case 61: Replay.loadGhost(-1); break  // dismiss ghost
+            case 61: {
+                // The finished race's verdict names the rival session by its
+                // date and distance (#79). Seek back before dismissing, so
+                // the tier captures below frame the rower where they did.
+                const progress = Replay.progress
+                Replay.seek(1.0)
+                console.log("gate verdict:", replayScene.verdictLine)
+                Replay.seek(progress)
+                Replay.loadGhost(-1)  // dismiss ghost
+                break
+            }
             // Tier cycling: exercise all four quality tiers on the rower scene
             // so the gate can assert texture set counts per tier.
             case 62: Replay.setQualityIndex(0); break  // Low

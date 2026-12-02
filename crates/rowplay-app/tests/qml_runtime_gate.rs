@@ -1414,6 +1414,39 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         }
     }
 
+    // #79: the finished ghost race's verdict names the rival session by its
+    // date and distance, as the web's `fmtDate` / `fmtDistance` (demo 1002:
+    // the 5000 m steady piece of 24 May 2026). It used to read "You beat
+    // your   by …". The whole English sentence is the web's template: the
+    // rival's distance in km and the margin in metres, never a second unit.
+    // Only the full walk races a ghost.
+    if profile == Profile::Full {
+        let verdict = combined
+            .lines()
+            .find_map(|line| line.split_once("gate verdict: ").map(|(_, v)| v.trim_end()))
+            .unwrap_or_else(|| {
+                panic!(
+                    "the walk logged no race verdict\n\napp log:\n{}",
+                    common::gate_log_lines(&combined)
+                )
+            });
+        let rival = "May 24, 2026 5.00 km";
+        let (head, tail) = if verdict.starts_with("You beat") {
+            (format!("You beat your {rival} by "), " m ahead)")
+        } else {
+            (format!("Your {rival} beat you by "), " m behind)")
+        };
+        assert!(
+            verdict.starts_with(&head) && verdict.ends_with(tail),
+            "the verdict must name the rival by date and distance, as the web's \
+             template with fmtDate / fmtDistance: {verdict:?}"
+        );
+        assert!(
+            !verdict.contains("  ") && !verdict.contains(" mi") && !verdict.contains(" ft"),
+            "the verdict has an empty substitution or a second unit: {verdict:?}"
+        );
+    }
+
     // Phase 5b: the key light's shadow renders. Only High and Ultra cast
     // shadows, so the tier cycle grabs the rower at High twice: as the tier
     // sets the light and with its shadow off (the quick profile skips the
