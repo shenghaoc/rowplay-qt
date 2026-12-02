@@ -101,6 +101,23 @@ have not started. Equipment, the corrected seat/pelvis and replay targets
 remain fixed. Posture or fit changes require a separate owner decision.
 Phase 5 remains open; Phases 6 and 7 remain unstarted.
 
+## Reach adaptation for a modelled athlete (ADR 0020, 2026-12-02)
+
+A deliberate divergence from the web, for the V5 candidate only
+([ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md)). V4 takes
+none of these paths and keeps the web's motion exactly.
+
+| Web | Rust port, modelled athlete only | Divergence |
+| --- | --- | --- |
+| `renderer3dSkiAvatar.ts` `placePoleArms`: hand solved on the rigid pole from the rig's shoulder, inside the rig arm's reach (0.49 + 0.47 − 0.02 m) | `PoseSolver::adapt_targets`: the web's solved hand scaled toward the athlete's own posed shoulder by reach over `adaptation::reference_arm_reach`, then `solve_rigid_contact3d` again from that shoulder inside the athlete's reach less the same 0.02 m | The hand path is the athlete's. Pole tips, plants and baskets are the web's, bit for bit. The app's equipment pack reads the adapted pole roots. |
+| BikeErg: the clip's trunk posture, bar at `BIKE_GRIP_*` | `PoseSolver::pose`: a forward hip hinge about the lateral axis through the hip bone, solved per frame so the shoulder-to-grip distance is at most `BIKE_REFERENCE_EXTENSION` of the athlete's reach, bounded by `BIKE_MIN_TORSO_ANGLE` (40°, Holliday and Swart 2021); reported as `Posed::hip_hinge` | The trunk leans 20.3° to 22.5° further forward. Pelvis, saddle, bar and pedal targets are the web's. |
+| RowErg | none | Feet and oar are Phase 6's (see its spec and #163). |
+
+The reference reach and the reference extension are V4's measured values;
+`the_reference_reach_is_v4s_measured_reach` derives them from the V4 pack.
+No web fixture asserts the adapted values. `athlete_v5.rs` (`mod reach`)
+pins V4's exclusion, the derivation and the measured results.
+
 ## Blender Phase 5.0–5.1 contact audit (2026-09-27)
 
 Started from live `main` `2b13e718f4102add40b461d8d581fd5a87cd2da5`;

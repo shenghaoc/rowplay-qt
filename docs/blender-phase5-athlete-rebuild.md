@@ -437,6 +437,53 @@ worktree (not committed). It uses only public API of `rowplay-viewmodel` and
 cargo test -p rowplay-viewmodel --test zz_part3 --release -- --nocapture
 ```
 
+## Reach adaptation (ADR 0020): solver results (measured 2026-12-02)
+
+The owner chose the memo's combination, with the adjustments derived from
+the athlete's measured reach
+([ADR 0020](decisions/0020-contract-adapts-to-the-athlete.md)). It runs only
+for a modelled athlete, so only with the `athlete-v5` feature. These are
+solver results over 100 steps per sport. Skin contact is Layer B's
+measurement, below.
+
+| | Before | With the adaptation |
+| --- | ---: | ---: |
+| BikeErg hands, worst | 161.5 mm | 0.0 mm |
+| BikeErg feet, pelvis | 0.0 mm | 0.0 mm |
+| BikeErg hip hinge | none | 20.3° to 22.5° over the cycle |
+| BikeErg torso angle from the horizontal | 65° | 44.2° (bound: 40°) |
+| SkiErg hands, worst | 230.3 mm | **87.5 mm** |
+| SkiErg frames with a hand more than 1 mm open | | **17 of 100** |
+| SkiErg pole tips moved | | 0.000 mm; shaft length kept to 1e-6 m |
+| SkiErg hand target moved | | up to 247.8 mm |
+| RowErg hands / feet, worst | 4.5 / 92.4 mm | unchanged (Phase 6) |
+
+BikeErg: the hinge is larger than the 15.5° skeleton minimum in the memo.
+The memo's figure only closed the solver contact with the elbows locked.
+The derived law gives V5's arms the same extension V4's have (0.9785 of
+reach), so the elbows keep V4's soft bend.
+
+SkiErg: the derived scale is V5's reach over V4's, 0.6286 / 0.8078 = 0.778,
+a 22.2 % shrink. The memo's skeleton-only shrink needed 24.5 %. The derived
+value does not close every frame. What stays open, per step of 2000 (worst
+hand, mm):
+
+| Steps | Phase | Open by |
+| --- | --- | ---: |
+| 460–540 | end of the push, hands behind the hips | 30.1, 41.0, 43.1, **87.5**, 10.8 |
+| 660–740 | hands trailing, start of the recovery | 43.0, 42.3, 41.3, 39.5, 36.1 |
+| 860–880 | recovery | 2.7, 1.3 |
+| 1840–1920 | hands high in front, before the plant | 1.6, 4.0, 6.5, 9.6, 13.4 |
+
+In those frames the hand target is already inside the arm's nominal reach
+(the pole solve caps the shoulder-to-target distance at 608.6 mm). The arm
+still falls short because the grip channel sits beside the wrist in those
+hand orientations, so the usable reach is shorter than the arm's length
+plus the hand offset. V5's wrist-to-channel distance is 82 to 84 mm against
+V4's 42.7 mm. This is recorded as open. Closing it needs either a reach
+measure that knows the hand's orientation or a change to the wrist budgets,
+and each is a further decision.
+
 ## Candidate findings and remaining work
 
 The [bounded native evidence](evidence/blender054/README.md) retains the

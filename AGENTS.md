@@ -521,7 +521,9 @@ and vegetation (Blender Phase 3) and structures, furniture and island (Blender
 Phase 4) are authored (0016); Rust core first (0006); Plasma integration
 through Qt and freedesktop only, with Fusion in the portable AppImage and
 no bundled `org.kde.desktop`, KDE Frameworks, or desktop detection in
-product code or tests (0018). Never run host KDE binaries with the app's
+product code or tests (0018); the motion and contact contract adapts to a
+modelled athlete's measured proportions, derived and never fitted, while V4
+keeps the web's motion exactly (0020). Never run host KDE binaries with the app's
 Qt on the loader path, or load host KDE QML modules into the bundled Qt.
 
 ## Parity is the test oracle
