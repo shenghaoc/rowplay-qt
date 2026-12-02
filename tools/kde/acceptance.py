@@ -9,7 +9,7 @@ one self-contained directory: manifest.json (the source of truth), summary.md, h
 
 Modes (stages), any number of them:
   probe    host record, the bundled Qt's platform theme, palette, accent, contrast
-  guards   clean trees, #143's containment, no KDE dependency, nothing else touched
+  guards   clean trees, no KDE dependency, nothing else touched
   services URL opening, file chooser, notifications, tray, menu, MPRIS, secret store: from the source
   native   debug quick, release quick and full hardware-GL gates (branch), full gate (the acceptance baseline)
   visual   the spatial contract over the branch's captures against the acceptance baseline's (needs `native`, or --baseline-captures and --branch-captures)
