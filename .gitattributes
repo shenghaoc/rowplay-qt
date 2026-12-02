@@ -1,19 +1,29 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The hash test in crates/rowplay-app/tests/asset_hashes.rs pins the exact
-# bytes of every vendored file under assets/replay, so a checkout that
-# normalises line endings (Windows core.autocrlf) breaks the build: the V4
-# contract JSON gained one CR per line there. Attributes override client
-# config — keep the text files LF and state the binaries explicitly.
+# Every text file is checked out with LF line endings on every OS, whatever
+# the client's core.autocrlf says (attributes override client config).
+#
+# Tests and tools pin the exact bytes of committed text files, so a checkout
+# that converts to CRLF (Windows, core.autocrlf=true) fails them (#82):
+# - tests/fixtures/manifest.json pins the size and SHA-256 of every fixture,
+#   REDACTION.md included (1805 vs 1765 bytes under CRLF);
+# - assets/replay/{authored,venues}/MANIFEST.json and asset_hashes.rs pin the
+#   vendored and authored assets, a shell script among them (the V4 contract
+#   JSON and the icon SVG each broke once on the Windows CI leg);
+# - i18n_parity regenerates i18n/*.ts with tools/convert-locales.mjs and
+#   compares bytes, so a CRLF catalogue reads as stale;
+# - the parity generators (tools/gen-*.mjs) hash source text into their JSON.
+# Per-extension rules missed each new pinned type, so the default is now LF for
+# all text. The index already held LF only (git ls-files --eol, 2026-12-03), so
+# this changes no committed bytes, only what a Windows checkout writes to disk.
+* text=auto eol=lf
+
+# Binaries, stated explicitly rather than left to Git's detection.
+*.blend binary
 *.glb binary
-*.jpg binary
-*.png binary
-*.json text eol=lf
-# Phase 9: the icon set under assets/icon is pinned the same way (ICON_EXPECTED
-# in asset_hashes.rs). The SVG is a one-line text file that gained a CR on the
-# Windows CI leg's first run (236 vs 235 bytes); the .icns/.ico are binaries.
-*.svg text eol=lf
+*.gz binary
+*.hdr binary
 *.icns binary
 *.ico binary
-# Blender Phase 3: the environment's source file is pinned in the authored
-# pack's MANIFEST.json like its outputs.
-*.blend binary
+*.jpg binary
+*.ktx binary
+*.png binary
