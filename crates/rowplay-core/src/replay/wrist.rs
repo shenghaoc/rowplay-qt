@@ -329,9 +329,10 @@ pub struct PoleGripFreedom {
 
 /// The wrist a pole grip leaves, for a forearm at `spin` about the shaft
 /// from the hand's long axis (extension positive) and with cosine `along`
-/// to the shaft's thumbward direction, with the pole free to pivot in the
-/// palm by up to `pivot_bound`.
-fn pole_grip_wrist(spin: f64, along: f64, pivot_bound: f64) -> PoleGripFreedom {
+/// to the shaft's thumbward direction, with the pole lying `oblique` across
+/// the closed hand and free to pivot in the palm by up to `pivot_bound`
+/// from there.
+fn pole_grip_wrist(spin: f64, along: f64, oblique: f64, pivot_bound: f64) -> PoleGripFreedom {
     let across = (1.0 - along * along).max(0.0).sqrt();
     let forward = across * spin.cos();
     let out_of_palm = across * spin.sin();
@@ -346,8 +347,12 @@ fn pole_grip_wrist(spin: f64, along: f64, pivot_bound: f64) -> PoleGripFreedom {
             (norm.sin() / radius).asin()
         }
     };
-    let kept = in_plane.clamp(-bound(WRIST_NORM_ULNAR), bound(WRIST_NORM_RADIAL));
-    let pivot = (in_plane - kept).clamp(-pivot_bound, pivot_bound);
+    // The closed hand holds the pole obliquely, which turns the hand's long
+    // axis toward the pole's top. The strap's pivot is counted from there,
+    // and spent only on the deviation past the norm.
+    let closed = in_plane + oblique;
+    let kept = closed.clamp(-bound(WRIST_NORM_ULNAR), bound(WRIST_NORM_RADIAL));
+    let pivot = (closed - kept).clamp(-pivot_bound, pivot_bound) - oblique;
     let left = in_plane - pivot;
     PoleGripFreedom {
         kept_spin: spin,
@@ -385,46 +390,52 @@ fn deviation_past_the_norm(radial: f64) -> f64 {
 ///   turned in the palm would pass through them. Through the plant and the
 ///   pull the hand is closed and the pole carries the push, so the wrist's
 ///   deviation there is what the motion asks, whatever the range.
+/// - A closed hand does not hold a cylinder square to its long axis. The
+///   handle lies obliquely across the palm, its thumb end further toward
+///   the fingertips. `oblique` is that angle, radians, measured on the
+///   athlete's own hand (`Athlete::closed_grip_obliquity`, which cites
+///   it). With the hand closed the pole lies at exactly that angle.
 ///
 /// `carried` is how far the strap carries the pole, 0 to 1: 0 while the
 /// basket is on the course, 1 once it is off. The pole may pivot by up to
-/// that share of [`POLE_PIVOT_MAX`]. Nothing here is fitted.
+/// that share of [`POLE_PIVOT_MAX`] from where the closed hand holds it.
+/// Nothing here is fitted.
 ///
 /// The wrist bends first. The pole pivots for the deviation past the norm,
 /// as far as it may. The hand turns about the shaft for the extension or
 /// flexion still past the norm, as long as that does not put the deviation
-/// further past it. A hand whose wrist is inside the norm keeps the square
-/// grip.
+/// further past it. With `oblique` at 0, a hand whose wrist is inside the
+/// norm keeps the square grip.
 ///
 /// `spin` is the forearm's angle about the shaft from the hand's long axis,
 /// extension positive, and `along` the forearm's cosine to the shaft's
 /// thumbward direction.
 #[must_use]
-pub fn pole_grip_freedom(spin: f64, along: f64, carried: f64) -> PoleGripFreedom {
+pub fn pole_grip_freedom(spin: f64, along: f64, carried: f64, oblique: f64) -> PoleGripFreedom {
     let along = along.clamp(-1.0, 1.0);
     let pivot_bound = carried.clamp(0.0, 1.0) * POLE_PIVOT_MAX;
     // With no turn kept there is no extension. The deviation left there is
     // the least the pivot can leave, so no turn may leave more.
-    let none = pole_grip_wrist(0.0, along, pivot_bound);
+    let none = pole_grip_wrist(0.0, along, oblique, pivot_bound);
     let allowed = deviation_past_the_norm(none.radial) + 1e-12;
     let inside = |wrist: &PoleGripFreedom| {
         (-WRIST_NORM_FLEXION..=WRIST_NORM_EXTENSION).contains(&wrist.extension)
             && deviation_past_the_norm(wrist.radial) <= allowed
     };
-    let asked = pole_grip_wrist(spin, along, pivot_bound);
+    let asked = pole_grip_wrist(spin, along, oblique, pivot_bound);
     if inside(&asked) {
         return asked;
     }
     let (mut kept, mut past) = (0.0, spin);
     for _ in 0..60 {
         let middle = 0.5 * (kept + past);
-        if inside(&pole_grip_wrist(middle, along, pivot_bound)) {
+        if inside(&pole_grip_wrist(middle, along, oblique, pivot_bound)) {
             kept = middle;
         } else {
             past = middle;
         }
     }
-    pole_grip_wrist(kept, along, pivot_bound)
+    pole_grip_wrist(kept, along, oblique, pivot_bound)
 }
 
 /// Authored rest frame a wrist-budget solve is measured against: the hand's
@@ -623,7 +634,7 @@ mod tests {
     #[test]
     fn pole_grip_keeps_the_square_grip_inside_the_norm() {
         for (spin, along) in [(0.0, 0.0), (0.6, 0.2), (-1.0, -0.3), (1.2, 0.0)] {
-            let freedom = pole_grip_freedom(spin, along, 1.0);
+            let freedom = pole_grip_freedom(spin, along, 1.0, 0.0);
             assert_eq!(freedom.kept_spin, spin, "spin {spin}, along {along}");
             assert_eq!(freedom.pivot, 0.0, "spin {spin}, along {along}");
             assert!(pole_wrist_is_inside_the_norm(&freedom));
@@ -635,12 +646,12 @@ mod tests {
     #[test]
     fn pole_grip_pivots_for_deviation_past_the_norm_only() {
         // A forearm 50 degrees toward the basket end: radial deviation.
-        let radial = pole_grip_freedom(0.0, -(50.0_f64.to_radians().sin()), 1.0);
+        let radial = pole_grip_freedom(0.0, -(50.0_f64.to_radians().sin()), 1.0, 0.0);
         assert!((radial.radial - WRIST_NORM_RADIAL).abs() < 1e-12);
         assert!((radial.pivot + 30.0_f64.to_radians()).abs() < 1e-12);
         assert_eq!(radial.kept_spin, 0.0);
         // The same toward the pole's top: ulnar deviation.
-        let ulnar = pole_grip_freedom(0.0, 50.0_f64.to_radians().sin(), 1.0);
+        let ulnar = pole_grip_freedom(0.0, 50.0_f64.to_radians().sin(), 1.0, 0.0);
         assert!((ulnar.radial + WRIST_NORM_ULNAR).abs() < 1e-12);
         assert!((ulnar.pivot - 20.0_f64.to_radians()).abs() < 1e-12);
         assert_eq!(ulnar.kept_spin, 0.0);
@@ -650,11 +661,11 @@ mod tests {
     /// the norm: the wrist is left at the norm.
     #[test]
     fn pole_grip_turns_for_extension_or_flexion_past_the_norm_only() {
-        let extended = pole_grip_freedom(2.0, 0.0, 1.0);
+        let extended = pole_grip_freedom(2.0, 0.0, 1.0, 0.0);
         assert!((extended.kept_spin - WRIST_NORM_EXTENSION).abs() < 1e-12);
         assert!((extended.extension - WRIST_NORM_EXTENSION).abs() < 1e-12);
         assert_eq!(extended.pivot, 0.0);
-        let flexed = pole_grip_freedom(-2.0, 0.0, 1.0);
+        let flexed = pole_grip_freedom(-2.0, 0.0, 1.0, 0.0);
         assert!((flexed.kept_spin + WRIST_NORM_FLEXION).abs() < 1e-12);
         assert!((flexed.extension + WRIST_NORM_FLEXION).abs() < 1e-12);
     }
@@ -668,7 +679,7 @@ mod tests {
             let spin = f64::from(spin_step).to_radians();
             for along_step in -100..=100 {
                 let along = f64::from(along_step) / 100.0;
-                let freedom = pole_grip_freedom(spin, along, 1.0);
+                let freedom = pole_grip_freedom(spin, along, 1.0, 0.0);
                 assert!(
                     pole_wrist_is_inside_the_norm(&freedom),
                     "spin {spin_step}, along {along}: {freedom:?}"
@@ -689,7 +700,7 @@ mod tests {
             let spin = f64::from(spin_step).to_radians();
             for along_step in -100..=100 {
                 let along = f64::from(along_step) / 100.0;
-                let freedom = pole_grip_freedom(spin, along, 0.0);
+                let freedom = pole_grip_freedom(spin, along, 0.0, 0.0);
                 assert_eq!(freedom.pivot, 0.0);
                 // With no pivot the deviation is the forearm's angle to the
                 // plane across the shaft, whatever the turn.
@@ -703,9 +714,33 @@ mod tests {
                 );
             }
         }
-        let ulnar = pole_grip_freedom(0.3, 75.0_f64.to_radians().sin(), 0.0);
+        let ulnar = pole_grip_freedom(0.3, 75.0_f64.to_radians().sin(), 0.0, 0.0);
         assert!((ulnar.radial + 75.0_f64.to_radians()).abs() < 1e-12);
         assert_eq!(ulnar.kept_spin, 0.3);
+    }
+
+    /// A closed hand holds the pole at its oblique angle, exactly, and the
+    /// wrist's deviation is less by that angle. The strap's pivot is
+    /// counted from there.
+    #[test]
+    fn a_closed_grip_holds_the_pole_at_its_oblique_angle() {
+        let oblique = 12.0_f64.to_radians();
+        // Down to where the forearm is a quarter turn from the hand.
+        for along_step in -97..=100 {
+            let along = f64::from(along_step) / 100.0;
+            let freedom = pole_grip_freedom(0.0, along, 0.0, oblique);
+            assert!((freedom.pivot - oblique).abs() < 1e-12);
+            assert!(
+                (freedom.radial + along.asin() - oblique).abs() < 1e-9,
+                "along {along}: {freedom:?}"
+            );
+        }
+        // Half carried: an eighth of a turn either side of the oblique angle.
+        let ulnar = pole_grip_freedom(0.0, 80.0_f64.to_radians().sin(), 0.5, oblique);
+        assert!((ulnar.pivot.to_degrees() - 50.0).abs() < 1e-9);
+        assert!((ulnar.radial.to_degrees() + 30.0).abs() < 1e-9);
+        let radial = pole_grip_freedom(0.0, -(80.0_f64.to_radians().sin()), 0.5, oblique);
+        assert!((radial.pivot.to_degrees() + 33.0).abs() < 1e-9);
     }
 
     /// The pivot grows as the strap takes the pole, a share of a quarter
@@ -714,7 +749,7 @@ mod tests {
     fn the_pivot_is_bounded_by_how_far_the_strap_carries_the_pole() {
         let along = 75.0_f64.to_radians().sin();
         for (carried, pivot, ulnar) in [(0.0, 0.0, 75.0), (0.2, 18.0, 57.0), (0.5, 45.0, 30.0)] {
-            let freedom = pole_grip_freedom(0.0, along, carried);
+            let freedom = pole_grip_freedom(0.0, along, carried, 0.0);
             assert!(
                 (freedom.pivot.to_degrees() - pivot).abs() < 1e-9,
                 "{freedom:?}"

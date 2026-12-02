@@ -1036,7 +1036,7 @@ impl ReplayBackend {
                         .joint_index(helper)
                         .map(|index| self.athlete.joints[index].rotation)
                 },
-                self.athlete.hand_frame(side),
+                self.athlete.grip_hand_frame(sport, side),
             );
             for (helper, rotation) in &table.poses {
                 poses.insert(
@@ -1204,6 +1204,7 @@ impl ReplayBackend {
                 clip,
                 fraction * f64::from(clip.duration),
                 &targets,
+                &|poles| grip_frames(sport, &rig, Some(poles), warped_cycle(stroke.warped_phase)),
             );
             let posed = solver.pose(
                 &self.athlete,
@@ -1461,6 +1462,14 @@ impl ReplayBackend {
                     clip,
                     fraction * f64::from(clip.duration),
                     &g_targets,
+                    &|poles| {
+                        grip_frames(
+                            g_sport,
+                            &g_rig,
+                            Some(poles),
+                            warped_cycle(g_stroke.warped_phase),
+                        )
+                    },
                 );
                 let posed = solver.pose(
                     &self.athlete,

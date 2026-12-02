@@ -693,6 +693,9 @@ pub struct PoseSolver {
     wrists: [WristRest; 2],
     /// Measured axes in each athlete hand's own rest basis.
     hands: [HandFrame; 2],
+    /// How obliquely each closed hand holds a pole, radians
+    /// (`Athlete::closed_grip_obliquity`; 0 on the web reference rig).
+    pole_obliquity: [f64; 2],
     modelled_hands: bool,
 }
 
@@ -774,6 +777,10 @@ impl PoseSolver {
                 build_wrist_rest(athlete, bindings[1].terminal, 1.0),
             ],
             hands: [athlete.hand_frame(-1.0), athlete.hand_frame(1.0)],
+            pole_obliquity: [
+                athlete.closed_grip_obliquity(-1.0),
+                athlete.closed_grip_obliquity(1.0),
+            ],
             modelled_hands: !athlete.hand_calibration.is_empty(),
         })
     }
@@ -808,6 +815,18 @@ impl PoseSolver {
     /// the nearest point at pole length from the tip that the arm reaches.
     /// The pole tips, and so the plants and baskets, stay where the web
     /// puts them.
+    ///
+    /// "Reaches" is the arm with its hand as it holds the pole. The reach
+    /// of [`Self::arm_reach`] counts the wrist-to-grip distance in line
+    /// with the arm, and a hand closed on a pole is not in line with it:
+    /// its long axis lies across the shaft. Late in the pull the grip was
+    /// on that sphere and up to 26 mm past what the closed hand reaches
+    /// (measured 2026-12-02), and the hip hinge took the whole difference
+    /// inside five steps of 2000. So the sphere shrinks, by the smallest
+    /// amount, until the solver's own first arm solve closes
+    /// ([`Self::ski_one_arm_demand`], the hinge's own measure). `frames`
+    /// gives the grip frames for a pair of pole placements
+    /// (`grip::grip_frames` for this stroke).
     #[must_use]
     pub fn adapt_targets(
         &self,
@@ -816,6 +835,7 @@ impl PoseSolver {
         clip: &Clip,
         clip_time: f64,
         targets: &RigTargets,
+        frames: &dyn Fn([PolePlacement; 2]) -> [GripFrame; 2],
     ) -> RigTargets {
         let mut out = *targets;
         let (true, Sport::Skierg, Some(mut poles)) = (self.modelled_hands, sport, out.poles) else {
@@ -830,18 +850,53 @@ impl PoseSolver {
         for index in 0..2 {
             let shoulder = work.world_pos[self.bindings[index].upper];
             let ratio = (reach[index] / reference).min(1.0);
-            let pole = &mut poles[index];
-            let desired = add(shoulder, scale(sub(pole.root, shoulder), ratio));
-            let (root, _feasible) = solve_rigid_contact3d(
-                shoulder,
-                desired,
-                pole.tip,
-                geometry::SKI_POLE_LENGTH,
-                0.0,
-                reach[index] - adaptation::SKI_REACH_MARGIN,
-            );
-            pole.root = root;
-            pole.direction = normalised_or(sub(pole.tip, root), pole.direction);
+            let desired = add(shoulder, scale(sub(poles[index].root, shoulder), ratio));
+            let binding = Binding {
+                offset: self.hand_offset(
+                    sport,
+                    if index == 0 { -1.0 } else { 1.0 },
+                    self.bindings[index].offset,
+                ),
+                ..self.bindings[index]
+            };
+            // The pole with its grip inside the in-line reach less `cut`,
+            // and how much of its reach the arm then needs.
+            let placed = |cut: f64| {
+                let mut pole = poles[index];
+                let (root, _feasible) = solve_rigid_contact3d(
+                    shoulder,
+                    desired,
+                    pole.tip,
+                    geometry::SKI_POLE_LENGTH,
+                    0.0,
+                    reach[index] - adaptation::SKI_REACH_MARGIN - cut,
+                );
+                pole.root = root;
+                pole.direction = normalised_or(sub(pole.tip, root), pole.direction);
+                pole
+            };
+            let demand = |pole: PolePlacement| {
+                let mut pair = poles;
+                pair[index] = pole;
+                let frame = frames(pair)[index];
+                let mut trial = work.copy();
+                self.ski_one_arm_demand(&mut trial, &binding, index, pole.root, &frame)
+            };
+            let mut pole = placed(0.0);
+            if demand(pole) > 1.0 {
+                // Anywhere from the in-line reach down to the shoulder.
+                let (mut low, mut high) = (0.0, reach[index] - adaptation::SKI_REACH_MARGIN);
+                for _ in 0..40 {
+                    let middle = 0.5 * (low + high);
+                    if demand(placed(middle)) > 1.0 {
+                        low = middle;
+                    } else {
+                        high = middle;
+                    }
+                }
+                pole = placed(high);
+            }
+            poles[index] = pole;
         }
         out.contacts.left_hand = poles[0].root;
         out.contacts.right_hand = poles[1].root;
@@ -890,7 +945,8 @@ impl PoseSolver {
     ) -> [f64; 4] {
         let shaft = frame.shaft_thumbward;
         if self.modelled_hands {
-            return pole_grip(side, desired, hand_frame, frame, forearm, reach);
+            let oblique = self.pole_obliquity[usize::from(side >= 0.0)];
+            return pole_grip(side, desired, hand_frame, frame, forearm, reach, oblique);
         }
         let along = dot(forearm, shaft);
         let across = length(sub(forearm, scale(shaft, along)));
@@ -1009,12 +1065,30 @@ impl PoseSolver {
             trial.set_world_rotation(self.hips, world);
         }
         let mut worst = 0.0f64;
-        for (index, side, target) in [
-            (0usize, -1.0f64, targets.left_hand),
-            (1, 1.0, targets.right_hand),
-        ] {
-            let binding = &bindings[index];
-            let frame = &frames[index];
+        for (index, target) in [(0usize, targets.left_hand), (1, targets.right_hand)] {
+            worst = worst.max(self.ski_one_arm_demand(
+                &mut trial,
+                &bindings[index],
+                index,
+                target,
+                &frames[index],
+            ));
+        }
+        worst
+    }
+
+    /// [`Self::ski_arm_demand`] for one arm, on `trial` as it stands. It
+    /// solves that arm on `trial`.
+    fn ski_one_arm_demand(
+        &self,
+        trial: &mut Workspace<'_>,
+        binding: &Binding,
+        index: usize,
+        target: [f64; 3],
+        frame: &GripFrame,
+    ) -> f64 {
+        let side = if index == 0 { -1.0 } else { 1.0 };
+        {
             let shoulder = trial.world_pos[binding.upper];
             let measured = (
                 length(sub(trial.world_pos[binding.lower], shoulder)),
@@ -1026,14 +1100,14 @@ impl PoseSolver {
             let (clamped, _) = trial.clamp_hand_target(binding, target);
             let hint = project_bend_hint(frame.ski_bend_hint, shoulder, clamped);
             trial.solve_limb_measured(binding, clamped, hint, Some(measured), true);
-            let forearm = self.settled_pole_forearm(&trial, binding, side, frame, target, measured);
+            let forearm = self.settled_pole_forearm(trial, binding, side, frame, target, measured);
             let refined = self.ski_refined(
                 side,
                 self.channel_orientation(side, frame),
                 self.hands[index],
                 frame,
                 forearm,
-                reach_direction(&trial, binding, frame, target, measured),
+                reach_direction(trial, binding, frame, target, measured),
             );
             let s = trial.world_scale[binding.terminal];
             let offset = [
@@ -1043,9 +1117,8 @@ impl PoseSolver {
             ];
             let wrist = sub(target, rotate(refined, offset));
             let limit = measured.0 + measured.1 - LIMB_REACH_MARGIN;
-            worst = worst.max(length(sub(wrist, shoulder)) / limit);
+            length(sub(wrist, shoulder)) / limit
         }
-        worst
     }
 
     /// SkiErg: the hip angle (shoulders, hip joints, knees; degrees of
@@ -1859,7 +1932,9 @@ impl PoseSolver {
 ///    ([`adaptation::SKI_SPIN_PAST_OPPOSITE`]) and fades out where `reach`
 ///    runs along the shaft and has no angle about it (the web's own weight
 ///    for that).
-/// 2. The pole pivots in the palm for the wrist deviation past the normal
+/// 2. The closed hand holds the pole obliquely across the palm, at
+///    `oblique` (`Athlete::closed_grip_obliquity`). From there the pole
+///    pivots in the palm for the wrist deviation past the normal
 ///    range, but only as far as the strap carries the pole
 ///    ([`GripFrame::pole_carried`], from the web's own contact channel). Through the
 ///    plant and the pull the hand is closed on the grip and the pole does
@@ -1877,6 +1952,7 @@ fn pole_grip(
     frame: &GripFrame,
     forearm: [f64; 3],
     reach: [f64; 3],
+    oblique: f64,
 ) -> [f64; 4] {
     let shaft = normalised_or(frame.shaft_thumbward, [0.0, 1.0, 0.0]);
     let across = |direction: [f64; 3]| length(sub(direction, scale(shaft, dot(direction, shaft))));
@@ -1897,7 +1973,7 @@ fn pole_grip(
     // freedom that brings it inside the normal range.
     let own = grip_spin_angle(turned, hand_frame.long_axis, shaft, forearm)
         .map_or(0.0, |angle| -side * angle);
-    let freedom = pole_grip_freedom(own, dot(forearm, shaft), frame.pole_carried);
+    let freedom = pole_grip_freedom(own, dot(forearm, shaft), frame.pole_carried, oblique);
     let spun = normalise(quat_mul(
         axis_angle(shaft, -side * (own - freedom.kept_spin)),
         turned,

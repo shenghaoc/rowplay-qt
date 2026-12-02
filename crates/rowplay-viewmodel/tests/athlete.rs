@@ -187,8 +187,11 @@ fn open_digits(
         if let Some(value) = thumb_oppose {
             options.thumb_oppose = value;
         }
-        let solved =
-            solve_hand_grip_closure_with_frame(&chains, &options, athlete.hand_frame(side));
+        let solved = solve_hand_grip_closure_with_frame(
+            &chains,
+            &options,
+            athlete.grip_hand_frame(sport, side),
+        );
         assert_eq!(solved.contacts.len(), 5);
         for contact in solved.contacts {
             if !contact.contact {
@@ -317,7 +320,8 @@ mod reach {
         /// ulnar deviation are negative.
         pub wrist_angles: [(f64, f64); 2],
         /// SkiErg, per hand: the angle between the hand's thumbward axis
-        /// and the pole, radians. 0 is the square grip.
+        /// and the pole, radians. 0 is the square grip; a closed hand
+        /// holds the pole at `Athlete::closed_grip_obliquity`.
         pub pole_pivot: [f64; 2],
     }
 
@@ -441,7 +445,10 @@ mod reach {
             stroke.drive_frac,
             clip.drive_end,
         ) * f64::from(clip.duration);
-        let targets = solver.adapt_targets(athlete, sport, clip, time, &reference);
+        let cycle = warped_cycle(stroke.warped_phase);
+        let targets = solver.adapt_targets(athlete, sport, clip, time, &reference, &|poles| {
+            grip_frames(sport, &rig, Some(poles), cycle)
+        });
         let frames = grip_frames(
             sport,
             &rig,
@@ -640,17 +647,22 @@ mod reach {
     /// the arc scale. It closes both hands over the whole dense sweep, and
     /// it only moves the hip angle toward the published range.
     ///
-    /// Measured 2026-12-02 with the pole grip's freedom
-    /// (`pole_grip_freedom`): every phase closes to rounding, and the hinge
-    /// only extends the trunk, by at most 2.90 degrees late in the pull and
-    /// 1.11 degrees in the release. In the pull the hand is closed on the
-    /// pole, which does not pivot, and the arm runs out of reach from step
-    /// 458: the trunk then takes over the hand's travel (0 to 2.7 degrees
-    /// in five steps). That is quick, and it is recorded
-    /// (`the_skierg_per_frame_against_the_rowerg`). Before the hand could
-    /// turn about the pole the hinge reached -12.0 to +6.4 degrees and left
-    /// up to 1.2 mm open: a hand held the wrong way round on the pole cost
-    /// the arm that much reach.
+    /// Measured 2026-12-03 with the pole grip's freedom
+    /// (`pole_grip_freedom`) and the pole solve on the closed hand's own
+    /// reach (`adapt_targets`): every phase closes to rounding, and the
+    /// hinge acts only in the release (steps 656 to 720), where it extends
+    /// the trunk by at most 1.10 degrees. There the pole is in flight and
+    /// the web's pole tip is further from the shoulder than the pole and
+    /// the arm together, so no grip on that pole is in reach. The tips stay
+    /// the web's (ADR 0020), and the trunk takes the difference.
+    ///
+    /// Before that the hinge also reached 2.90 degrees late in the pull,
+    /// 0 to 2.7 degrees in five steps from step 458. The pole solve kept
+    /// the grip inside a reach that counts the hand in line with the arm,
+    /// and a hand closed across a pole is not. The oblique closed grip took
+    /// it to 0.92 degrees and the pole solve's own reach to 0. Before the
+    /// hand could turn about the pole the hinge reached -12.0 to +6.4
+    /// degrees and left up to 1.2 mm open.
     ///
     /// The web's own motion holds the hip angle under the published minimum
     /// for part of the cycle (the reference rig: 58.6 to 101.3 degrees;
@@ -688,13 +700,7 @@ mod reach {
             }
         }
         // Each range is tight: a change either way fails here. Degrees.
-        let expected = [
-            (0.0, 0.0),
-            (-2.95, -2.85),
-            (-1.2, -1.0),
-            (0.0, 0.0),
-            (0.0, 0.0),
-        ];
+        let expected = [(0.0, 0.0), (0.0, 0.0), (-1.2, -1.0), (0.0, 0.0), (0.0, 0.0)];
         for (index, (name, _)) in SKI_PHASES.iter().enumerate() {
             assert!(worst[index] < 1e-9, "{name}: {}", worst[index]);
             let (low, high) = expected[index];
@@ -838,26 +844,30 @@ mod reach {
     ///
     /// | speed | SkiErg hinge | hip angle | shoulder | change | RowErg hip angle | shoulder | change |
     /// |---|---|---|---|---|---|---|---|
-    /// | 0.5 | 2.76 | 2.57 | 18.5 mm | 21.7 mm | 8.75 | 17.9 mm | 5.7 mm |
-    /// | 1 | 2.82 | 3.89 | 27.7 mm | 26.9 mm | 13.01 | 35.4 mm | 11.6 mm |
-    /// | 1.5 | 2.88 | 5.20 | 36.9 mm | 43.9 mm | 15.71 | 52.5 mm | 16.8 mm |
-    /// | 2 | 2.89 | 5.94 | 41.9 mm | 43.2 mm | 18.79 | 69.0 mm | 22.5 mm |
-    /// | 4 | 2.89 | 9.96 | 73.7 mm | 61.5 mm | 28.11 | 133.0 mm | 59.5 mm |
+    /// | 0.5 | 1.10 | 1.26 | 9.3 mm | 12.3 mm | 8.75 | 17.9 mm | 5.7 mm |
+    /// | 1 | 1.10 | 2.51 | 18.6 mm | 13.9 mm | 13.01 | 35.4 mm | 11.6 mm |
+    /// | 1.5 | 1.10 | 3.76 | 27.8 mm | 21.3 mm | 15.71 | 52.5 mm | 16.8 mm |
+    /// | 2 | 1.06 | 5.01 | 37.1 mm | 28.2 mm | 18.79 | 69.0 mm | 22.5 mm |
+    /// | 4 | 1.01 | 9.96 | 73.7 mm | 61.5 mm | 28.11 | 133.0 mm | 59.5 mm |
     ///
     /// (angles in degrees; "change" is how much the shoulder's move differs
     /// from one frame to the next).
     ///
-    /// The SkiErg's hip angle changes less per frame than the RowErg's at
-    /// every speed, and so does its shoulder except at half speed (18.5 mm
-    /// against 17.9 mm). Its frame-to-frame change is above the RowErg's at
-    /// every speed. The cause is the hinge late in the pull: the closed
-    /// hand's arm runs out of reach at step 458, and the trunk takes over
-    /// the hand's travel within one frame (2.7 degrees in five steps of
-    /// 2000). It is recorded here and open: nothing is smoothed, because a
-    /// smoothing in time needs state the solver does not have. With the
-    /// pole free to pivot in every phase the hinge was at most 1.10 degrees
-    /// and the change at half speed 12.3 mm (the web reference rig's
-    /// SkiErg: 7.1 mm).
+    /// The SkiErg's hip angle and shoulder move less per frame than the
+    /// RowErg's at every speed. Its frame-to-frame change is still above
+    /// the RowErg's at every speed, for two reasons:
+    ///
+    /// - From 1x up it is the web's own motion: the web reference rig's
+    ///   SkiErg reads 14.8, 22.6, 29.9 and 65.1 mm, more than the athlete.
+    /// - At half speed it is the hinge in the release: 12.3 mm at step 664,
+    ///   against 7.1 mm for the web reference rig. The web's flying pole
+    ///   tip goes out of the athlete's reach there within a few steps
+    ///   (`ski_hinge_closes_the_hands_toward_the_published_hip_range`).
+    ///   It is recorded and open, and nothing is smoothed.
+    ///
+    /// Before the oblique closed grip and the pole solve's own reach, the
+    /// hinge reached 2.89 degrees per frame late in the pull, the shoulder
+    /// 18.5 mm and the change 21.7 mm at half speed.
     #[test]
     fn the_skierg_per_frame_against_the_rowerg() {
         let athlete = read_athlete(GLB, CONTRACT).unwrap();
@@ -865,17 +875,15 @@ mod reach {
         for speed in [0.5, 1.0, 1.5, 2.0, 4.0] {
             let ski = per_frame(&athlete, &solver, Sport::Skierg, 40.0, speed, 4);
             let row = per_frame(&athlete, &solver, Sport::Rower, 28.0, speed, 4);
-            assert!(ski.0 < 2.95, "speed {speed}: hinge {}", ski.0);
+            assert!(ski.0 < 1.15, "speed {speed}: hinge {}", ski.0);
             assert!(ski.1 < row.1, "speed {speed}: hip {} {}", ski.1, row.1);
-            if speed > 0.5 {
-                assert!(ski.2 < row.2, "speed {speed}: shoulder {} {}", ski.2, row.2);
-            }
+            assert!(ski.2 < row.2, "speed {speed}: shoulder {} {}", ski.2, row.2);
         }
         let ski = per_frame(&athlete, &solver, Sport::Skierg, 40.0, 0.5, 8);
         let row = per_frame(&athlete, &solver, Sport::Rower, 28.0, 0.5, 8);
-        assert!((0.0180..0.0190).contains(&ski.2), "ski shoulder {}", ski.2);
+        assert!((0.0090..0.0096).contains(&ski.2), "ski shoulder {}", ski.2);
         assert!((0.0175..0.0183).contains(&row.2), "row shoulder {}", row.2);
-        assert!((0.0212..0.0222).contains(&ski.3), "ski change {}", ski.3);
+        assert!((0.0119..0.0127).contains(&ski.3), "ski change {}", ski.3);
         assert!((0.0054..0.0060).contains(&row.3), "row change {}", row.3);
     }
 
@@ -965,9 +973,9 @@ mod reach {
     ///   one step near the finish. The reference rig: 31.3 mm, 4.5 mm
     ///   against its moved target, and 25.1 mm.
     /// - SkiErg: the hands close to rounding. The wrist moves at most
-    ///   17.8 mm in one step beyond its target, 28.7 mm with it (the target
+    ///   17.8 mm in one step beyond its target, 28.8 mm with it (the target
     ///   itself moves 20.4 mm in one step at the release), the shoulder
-    ///   4.7 mm and the hinge 0.61 degrees. The reference rig: 9.0 mm open,
+    ///   2.1 mm and the hinge 0.31 degrees. The reference rig: 9.0 mm open,
     ///   and 29.1 mm in one step.
     ///
     /// Each range is tight, so a change in either direction fails here and
@@ -999,17 +1007,17 @@ mod reach {
         assert!(ski.hand < 1e-9, "{}", ski.hand);
         assert!((0.0173..0.0182).contains(&ski.snap), "{}", ski.snap);
         assert!(
-            (0.0282..0.0292).contains(&ski.wrist_step),
+            (0.0283..0.0293).contains(&ski.wrist_step),
             "{}",
             ski.wrist_step
         );
         assert!(
-            (0.0044..0.0050).contains(&ski.shoulder_step),
+            (0.0019..0.0023).contains(&ski.shoulder_step),
             "{}",
             ski.shoulder_step
         );
         let hinge_step = ski.hinge_step.to_degrees();
-        assert!((0.58..0.64).contains(&hinge_step), "{hinge_step}");
+        assert!((0.29..0.33).contains(&hinge_step), "{hinge_step}");
     }
 
     /// Worst wrist angles over the dense sweep, degrees (flexion, extension,
@@ -1059,27 +1067,30 @@ mod reach {
     /// joints (`wrist_angles`), not the solver's own bookkeeping.
     ///
     /// SkiErg (`pole_grip_freedom`): the hand turns about the pole's round
-    /// grip in every phase, and the pole pivots in the palm only as far as
-    /// its strap carries it, which is as far as its basket is off the
-    /// course. Worst over each phase:
+    /// grip in every phase. The closed hand holds the pole obliquely, at
+    /// the athlete's own knuckle line (10.85 degrees,
+    /// `Athlete::closed_grip_obliquity`), and the pole pivots in the palm
+    /// from there only as far as its strap carries it, which is as far as
+    /// its basket is off the course. Worst over each phase ("pole in the
+    /// hand" is the pole's angle from square across the hand):
     ///
-    /// | Phase | Flexion | Extension | Radial | Ulnar | Steps outside | Pivot |
+    /// | Phase | Flexion | Extension | Radial | Ulnar | Steps outside | Pole in the hand |
     /// |---|---|---|---|---|---|---|
-    /// | Plant | 15.2 | 1.3 | 0 | 79.2 | 240 of 300 | 0 |
-    /// | Pull | 54.0 | 0 | 0 | 67.2 | 132 of 240 | 17.4 |
-    /// | Release | 19.6 | 4.4 | 20.0 | 4.0 | 0 of 560 | 70.9 |
-    /// | Recovery | 26.1 | 9.0 | 9.4 | 30.0 | 0 of 800 | 74.1 |
-    /// | Approach | 15.2 | 0 | 0 | 80.8 | 57 of 101 | 39.4 |
+    /// | Plant | 3.6 | 0 | 0 | 69.9 | 220 of 300 | 10.8 |
+    /// | Pull | 29.9 | 0 | 6.1 | 57.4 | 114 of 240 | 21.8 |
+    /// | Release | 19.6 | 4.4 | 20.0 | 0 | 0 of 560 | 70.9 |
+    /// | Recovery | 26.1 | 9.0 | 20.0 | 30.0 | 0 of 800 | 74.1 |
+    /// | Approach | 3.9 | 0 | 0 | 69.9 | 51 of 101 | 42.0 |
     ///
     /// The plant, the pull and the approach are outside the range in ulnar
-    /// deviation, by up to 50.8 degrees, on 429 steps of 2001. That is the
-    /// motion's own demand on a closed hand: the forearm runs nearly along
-    /// the pole there. It is recorded and left to show, not relieved: a
-    /// closed hand cannot let the pole pivot, and opening the hand needs a
-    /// per-frame finger channel (Layer C). With the pole free to pivot in
-    /// every phase no step was outside, and the pole crossed a closed hand
-    /// at up to 45 degrees in the plant. Before either, the sweep read
-    /// extension 139.8, radial 82.3 and ulnar 76.5 degrees.
+    /// deviation, by up to 39.9 degrees, on 385 steps of 2001. With the
+    /// square grip they read 79.2, 67.2 and 80.8 degrees, on 429 steps.
+    /// The oblique grip is not enough, and no fixed grip could be
+    /// (`no_closed_grip_holds_the_loaded_phases_inside_the_range`). It is
+    /// recorded and left to show. With the pole free to pivot in every
+    /// phase no step was outside, and the pole crossed a closed hand at up
+    /// to 45 degrees in the plant. Before either, the sweep read extension
+    /// 139.8, radial 82.3 and ulnar 76.5 degrees.
     ///
     /// RowErg and BikeErg hold a handle that cannot turn in the hand: an
     /// oar handle and a bar's hoods. Their grip frames are the web's and
@@ -1098,11 +1109,11 @@ mod reach {
 
         // Flexion, extension, radial, ulnar, steps outside, pivot.
         let expected = [
-            ([15.2, 1.3, 0.0, 79.2], 240, 0.0),
-            ([54.0, 0.0, 0.0, 67.2], 132, 17.4),
-            ([19.6, 4.4, 20.0, 4.0], 0, 70.9),
-            ([26.1, 9.0, 9.4, 30.0], 0, 74.1),
-            ([15.2, 0.0, 0.0, 80.8], 57, 39.4),
+            ([3.6, 0.0, 0.0, 69.9], 220, 10.8),
+            ([29.9, 0.0, 6.1, 57.4], 114, 21.8),
+            ([19.6, 4.4, 20.0, 0.0], 0, 70.9),
+            ([26.1, 9.0, 20.0, 30.0], 0, 74.1),
+            ([3.9, 0.0, 0.0, 69.9], 51, 42.0),
         ];
         let mut total = 0;
         for ((name, steps), (angles, count, most)) in SKI_PHASES.into_iter().zip(expected) {
@@ -1115,7 +1126,7 @@ mod reach {
             assert!(near(pivot, most), "{name}: {pivot}");
             total += outside;
         }
-        assert!(total.abs_diff(429) <= 4, "{total}");
+        assert!(total.abs_diff(385) <= 4, "{total}");
 
         let (row, outside, _) = wrist_range(&athlete, &solver, Sport::Rower);
         assert!((170..190).contains(&outside), "{outside}");
@@ -1130,6 +1141,63 @@ mod reach {
             bike[0] == 0.0 && near(bike[1], 39.3) && bike[2] == 0.0 && near(bike[3], 32.7),
             "{bike:?}"
         );
+    }
+
+    /// The closed-grip angle is the athlete's own knuckle line, on both
+    /// hands, inside the 10 to 20 degrees from square that Pheasant gives
+    /// for a firmly held cylindrical handle (`Athlete::closed_grip_obliquity`
+    /// cites it). The web reference rig has no hand calibration and none.
+    #[test]
+    fn the_closed_grip_angle_is_the_athletes_knuckle_line() {
+        let athlete = read_athlete(GLB, CONTRACT).unwrap();
+        for side in [-1.0, 1.0] {
+            let oblique = athlete.closed_grip_obliquity(side).to_degrees();
+            assert!((10.80..10.90).contains(&oblique), "{side}: {oblique}");
+            assert!((10.0..=20.0).contains(&oblique));
+        }
+        let rig = web_reference_rig();
+        assert_eq!(rig.closed_grip_obliquity(-1.0), 0.0);
+        assert_eq!(rig.closed_grip_obliquity(1.0), 0.0);
+    }
+
+    /// Why the oblique grip does not bring the plant and the pull inside
+    /// the range, and why no fixed grip angle could.
+    ///
+    /// While the basket is on the course the hand is closed and the pole
+    /// lies at one angle in it. The wrist's deviation then follows the
+    /// angle between the forearm and the pole, and over those steps that
+    /// angle sweeps further than a wrist deviates at all: the deviation
+    /// goes from 69.9 degrees ulnar at the plant (the forearm 10.8 degrees
+    /// from the pole) to 2.0 degrees ulnar in the pull (the forearm across
+    /// the pole), a sweep of 67.9 degrees, against a normal range of 50
+    /// degrees from full radial to full ulnar. Any fixed grip angle moves
+    /// both ends together.
+    ///
+    /// The sweep is the web's motion, not the athlete's reach: the web
+    /// reference rig's forearm is 8.9 degrees from the pole at the plant
+    /// and 83.2 degrees at step 300, with the elbow hanging under the hand
+    /// in both.
+    #[test]
+    fn no_closed_grip_holds_the_loaded_phases_inside_the_range() {
+        let athlete = read_athlete(GLB, CONTRACT).unwrap();
+        let solver = PoseSolver::new(&athlete).unwrap();
+        let closed = athlete.closed_grip_obliquity(-1.0);
+        let (mut least, mut most) = (f64::MAX, f64::MIN);
+        for step in 0..=2000u32 {
+            let f = frame_at(&athlete, &solver, Sport::Skierg, f64::from(step));
+            // Closed and loaded: the basket is on the course up to step
+            // 500, and the pole lies at the closed grip's own angle.
+            if step >= 500 || (f.pole_pivot[0] - closed).abs() > 1e-6 {
+                continue;
+            }
+            let ulnar = -f.wrist_angles[0].1.to_degrees();
+            least = least.min(ulnar);
+            most = most.max(ulnar);
+        }
+        assert!((1.8..2.2).contains(&least), "{least}");
+        assert!((69.7..70.1).contains(&most), "{most}");
+        let range = (WRIST_NORM_RADIAL + WRIST_NORM_ULNAR).to_degrees();
+        assert!(most - least > range + 10.0, "{} {range}", most - least);
     }
 
     /// The web reference rig's wrists over the same sweep, for comparison:
