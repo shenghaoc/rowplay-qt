@@ -80,8 +80,14 @@ jobs:
         if: env.RUN_CODE != 'false'
         with:
           components: rustfmt, clippy
+      - uses: ./.github/actions/rust-pin
+        if: env.RUN_CODE != 'false'
       - uses: Swatinem/rust-cache@v2
         if: env.RUN_CODE != 'false'
+        with:
+          # Only main saves; a pull request restores main's cache and rebuilds
+          # what changed (AGENTS.md, "Continuous integration").
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Secret Service build dependency for keyring (Linux)
         if: env.RUN_CODE != 'false'
         # keyring's sync-secret-service backend links libdbus-1 through
@@ -141,8 +147,14 @@ jobs:
         if: env.RUN_CODE != 'false'
       - uses: dtolnay/rust-toolchain@1.88
         if: env.RUN_CODE != 'false'
+      - uses: ./.github/actions/rust-pin
+        if: env.RUN_CODE != 'false'
       - uses: Swatinem/rust-cache@v2
         if: env.RUN_CODE != 'false'
+        with:
+          # Only main saves; a pull request restores main's cache and rebuilds
+          # what changed (AGENTS.md, "Continuous integration").
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Secret Service build dependency for keyring (Linux)
         if: env.RUN_CODE != 'false'
         # keyring's sync-secret-service backend links libdbus-1 through
@@ -178,10 +190,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
-          # One key per job: this job builds the dev profile only.
-          key: app-walk-debug
+          # One dev-profile cache, shared with App captures, which builds a
+          # subset of this job's targets and never saves it.
+          shared-key: app-debug
+          # Only main saves; a pull request restores main's cache and rebuilds
+          # what changed (AGENTS.md, "Continuous integration").
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
       # CXX-Qt (new with qtbridge 0.3) generates its C++ with cxx-gen, which
       # Cargo resolves apart from CXX: cxx-qt-build asks only for a 0.7 range.
@@ -339,11 +356,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
-          # One key per job. It builds what App walk (debug) builds, but the
-          # two must not save the same key.
-          key: app-captures-debug
+          # App walk (debug)'s cache: that job builds every target this one
+          # does, and only it saves the key.
+          shared-key: app-debug
+          save-if: false
       - uses: ./.github/actions/qt-linux
       - name: Build app
         run: cargo build -p rowplay-app
@@ -416,10 +435,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.98.1
         with:
           components: clippy
+      - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
-          # One key per job: this job builds clippy, dev and release.
+          # Its own key: this job builds clippy, dev and release.
           key: app-release
+          # Only main saves; a pull request restores main's cache and rebuilds
+          # what changed (AGENTS.md, "Continuous integration").
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
       - name: Clippy app
         run: cargo clippy -p rowplay-app --all-targets -- -D warnings
