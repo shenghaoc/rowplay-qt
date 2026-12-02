@@ -159,7 +159,9 @@ MATERIAL_RECORDER = r'''
         var index=view === "face" ? 4 : view === "lower" ? 0 : 2
         var target=jointNodes[index].mapPositionToScene(Qt.vector3d(0,0,0))
         var offset=view === "face" ? Qt.vector3d(.12,.10,.56)
-                  : view === "lower" ? Qt.vector3d(.85,.35,1.10) : Qt.vector3d(.90,.30,1.10)
+                  : view === "lower" ? Qt.vector3d(.85,.35,1.10)
+                  : view === "front" ? Qt.vector3d(0,.10,2.60)
+                  : view === "side" ? Qt.vector3d(2.60,.10,0) : Qt.vector3d(.90,.30,1.10)
         camera.position=target.plus(rigGroup.mapDirectionToScene(offset))
         camera.lookAt(target); camera.fieldOfView=45
     }
@@ -177,6 +179,12 @@ MATERIAL_RECORDER = (MATERIAL_RECORDER.replace('__SCALAR_FIELDS__', json.dumps(S
                      .replace('__TEXTURE_FIELDS__', json.dumps(TEXTURE_FIELDS)))
 
 
+VIEWS = ['upper', 'lower', 'face', 'left', 'right']
+# The SkiErg's plant and release, whole-body views first.
+PLANT_RELEASE = ('ski-plant', 'ski-release', 'ski-release-pose')
+PLANT_RELEASE_VIEWS = ['front', 'side', 'left', 'right']
+
+
 def capture_cases(scheme, tier, selection):
     cases, expected, step = [], [], 300
     def add(action):
@@ -191,9 +199,12 @@ def capture_cases(scheme, tier, selection):
                 continue
             if selection == 'ski' and not name.startswith('ski-'):
                 continue
+            if selection == 'plant-release' and name not in PLANT_RELEASE:
+                continue
+            views = PLANT_RELEASE_VIEWS if selection == 'plant-release' else VIEWS
             add(f'Replay.setGuardCycleStep({cycle}); root.grabSettledScene("{name}-chase")')
             expected.append(name+'-chase')
-            for view in ['upper','lower','face','left','right']:
+            for view in views:
                 capture=name+'-'+view
                 add(f'{scene}.contactMask(false); {scene}.athleteView("{view}"); root.grabSettledScene("{capture}")')
                 expected.append(capture)
@@ -246,7 +257,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--scheme', choices=['light','dark'], default='light')
     parser.add_argument('--tier', choices=['medium','high'], default='medium')
-    parser.add_argument('--selection', choices=['all','stressed','ski'], default='all')
+    parser.add_argument('--selection', choices=['all','stressed','ski','plant-release'], default='all')
     args = parser.parse_args()
     tooling = instrument_record()
     out = args.output.resolve()
