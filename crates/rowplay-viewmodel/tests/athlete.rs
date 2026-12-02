@@ -179,11 +179,11 @@ fn open_digits(
     thumb_oppose: Option<f64>,
 ) -> Vec<(f64, String, f64)> {
     use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
-    use rowplay_viewmodel::replay::grip::closure_options;
+    use rowplay_viewmodel::replay::grip::athlete_closure_options;
     let mut open = Vec::new();
     for side in [-1.0, 1.0] {
         let chains = collect_hand_chains(athlete, side).unwrap();
-        let mut options = closure_options(sport, side);
+        let mut options = athlete_closure_options(athlete, sport, side);
         if let Some(value) = thumb_oppose {
             options.thumb_oppose = value;
         }

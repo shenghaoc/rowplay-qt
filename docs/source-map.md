@@ -229,16 +229,19 @@ production material change or shell-fit adjustment. Phase 5.3+ remains open.
 
 `crates/rowplay-viewmodel/tests/athlete_checks.rs` checks the athlete the app draws from its posed joints alone. It has no web equivalent: the web has no such test. Its `current` module is the only part that names the athlete, so a change of athlete edits that module and the checks stay.
 
-| Check | What it reads | The modelled athlete (2026-12-03, arm64, after the revert of the pole pivot) |
+| Check | What it reads | The modelled athlete (2026-12-03, arm64, after the revert of the pole pivot and the derived thumb) |
 | --- | --- | --- |
 | `glb_and_contract_are_one_export` | the contract's `runtimeArtifact` name, length and SHA-256 against the packaged GLB | matches |
 | `wrists_against_the_normal_range_over_the_dense_sweep` | flexion, extension, radial and ulnar deviation of each wrist, as a goniometer reads them, against the AAOS range (80°, 70°, 20°, 30°; Schoenmarklin and Marras 1993, Table 8) over 2001 steps | recorded, not accepted: RowErg radial 36.3° (179 steps outside); SkiErg extension 139.8°, radial 82.3°, ulnar 76.5° (1729 steps); BikeErg ulnar 32.7° (every step) |
-| `the_skierg_thumb_is_toward_the_top_of_the_pole` | the hand's thumbward axis, the thumb's base and the thumb itself, all up the pole | **fails on 44 of 2001 steps, 595 to 638, and is left failing:** the thumb itself is just below level (cosine -0.03 at worst). The vendored athlete stayed above level (+0.10) |
+| `the_skierg_thumb_is_toward_the_top_of_the_pole` | the hand's thumbward axis, the thumb's base and the thumb itself, all up the pole, read as drawn (closure laid over the pose) | passes at every step since the derived thumb opposition (below). Before it, the thumb itself dipped just below level on steps 595 to 638 |
+| `the_forearm_roll_reads_from_the_thumb_up_neutral` | the athlete's hand turned by 0, ±45 and ±80° in the clinical measuring position (elbow at 90°, thumb up; Norkin and White as summarised by Physiopedia) | reads each turn back to within 2.36°, a constant offset |
 | `the_skierg_shaft_leaves_the_hand_on_the_little_finger_side`, `the_skierg_little_finger_is_on_the_tip_side_of_the_fist`, `the_skierg_palm_faces_the_shaft` | the pole nearer the line across the palm than the hand's long axis; little finger below the index finger along the pole; the pole's axis in front of the palm | pass at every step |
 | `the_skierg_forearm_roll_against_the_normal_range` | the palm's facing about the forearm against the plane of the upper arm and forearm; range 80° of pronation and of supination (AAOS values as secondary tables give them; the 1965 booklet was not read) | recorded, not accepted: outside on 611 steps (170 to 534, 1268 to 1513); 597 on the vendored athlete |
 | `the_fingers_close_toward_the_palm` | the left/right convention the orientation checks rest on: the rig's `Right` joints are at +X while it faces +Z | holds |
 
 The checks were first run with the pole's pivot in the open hand, where the thumb check failed on 694 steps and the shaft check on 567. The owner had the pivot reverted (2026-12-03). [The rebuild document](blender-phase5-athlete-rebuild.md) has the figures at each commit.
+
+**Divergence: the SkiErg thumb's opposition (2026-12-03).** The web's closure opposes the SkiErg thumb by 1.75 rad (`closure_options`), which folds the thumb across the fingers toward the pole's tip, on the web's hand and on this athlete's (thumb cosine to the pole -0.87 and -0.91). For a modelled athlete `grip::athlete_closure_options` replaces it with a derived value (`ski_thumb_toward_the_grip_top`, about -0.67 rad here): the thumb laid along the pole toward the top of the grip, turned toward the pole until the closure's own solve puts its pad on the surface. The web reference rig and `grip_closure_parity` keep the web's 1.75 rad. The app (`backend::replay::refresh_grip`) and both athlete test files use `athlete_closure_options`. A strap pivot of the pole in the opening hand was tried again the same day and taken out; [the rebuild document](blender-phase5-athlete-rebuild.md) has why.
 
 ## Blender roadmap revision (2026-09-27; planned work only)
 

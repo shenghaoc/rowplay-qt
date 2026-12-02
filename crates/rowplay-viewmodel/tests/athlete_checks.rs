@@ -30,7 +30,10 @@ mod current {
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
     use rowplay_viewmodel::replay::athlete::{Athlete as Modelled, LocalTransform, read_athlete};
-    use rowplay_viewmodel::replay::grip::{grip_frames, warped_cycle};
+    use rowplay_viewmodel::replay::grip::{
+        athlete_closure_options, collect_hand_chains, grip_frames, solve_grip_table_with_frame,
+        warped_cycle,
+    };
     use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
 
     pub const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
@@ -57,7 +60,11 @@ mod current {
 
     /// One posed replay step.
     pub struct Step {
+        /// The pose as drawn, with the sport's finger closure.
         pub locals: Vec<LocalTransform>,
+        /// The pose before the closure. The closure cups the finger roots,
+        /// so the palm's own plane is read here.
+        pub open: Vec<LocalTransform>,
         /// SkiErg, per hand (left, right): the unit direction up the pole,
         /// from the tip toward the top of the grip, and a point on its axis.
         pub poles: Option<[(V3, V3); 2]>,
@@ -96,8 +103,30 @@ mod current {
             &frames,
             targets.oar,
         );
+        let open = posed.locals;
+        let mut locals = open.clone();
+        // The fingers and the thumb as the app draws them: it solves the
+        // sport's closure once per sport switch and lays it over the pose.
+        for side in [-1.0, 1.0] {
+            let chains = collect_hand_chains(&rig.athlete, side).expect("the hand's digits");
+            let table = solve_grip_table_with_frame(
+                &chains,
+                &athlete_closure_options(&rig.athlete, sport, side),
+                &|helper| {
+                    rig.athlete
+                        .joint_index(helper)
+                        .map(|index| rig.athlete.joints[index].rotation)
+                },
+                rig.athlete.hand_frame(side),
+            );
+            for (helper, rotation) in table.poses {
+                let joint = rig.athlete.joint_index(&helper).expect("a closure joint");
+                locals[joint].rotation = rotation;
+            }
+        }
         Step {
-            locals: posed.locals,
+            locals,
+            open,
             poles: targets.poles.map(|poles| {
                 poles.map(|pole| {
                     (
@@ -231,7 +260,7 @@ struct Arm {
     pinky_tip: V3,
 }
 
-fn arm(athlete: &current::Athlete, placed: &[(V3, [f64; 4])], side: f64, name: &str) -> Arm {
+fn arm_of(athlete: &current::Athlete, placed: &[(V3, [f64; 4])], side: f64, name: &str) -> Arm {
     let at = |joint: &str| {
         placed[athlete
             .joint_index(&format!("v4{name}{joint}"))
@@ -380,7 +409,7 @@ fn wrist_sweep(rig: &current::Rig, sport: Sport) -> ([f64; 4], usize) {
         let placed = world(&rig.athlete, &posed.locals);
         let mut out = false;
         for (side, name) in SIDES {
-            let (flexion, radial) = wrist_angles(&arm(&rig.athlete, &placed, side, name));
+            let (flexion, radial) = wrist_angles(&arm_of(&rig.athlete, &placed, side, name));
             for (index, angle) in [flexion, -flexion, radial, -radial].into_iter().enumerate() {
                 let degrees = angle.to_degrees();
                 worst[index] = worst[index].max(degrees);
@@ -441,7 +470,7 @@ fn the_fingers_close_toward_the_palm() {
         let posed = current::step(&rig, sport, at);
         let placed = world(&rig.athlete, &posed.locals);
         for (side, name) in SIDES {
-            let arm = arm(&rig.athlete, &placed, side, name);
+            let arm = arm_of(&rig.athlete, &placed, side, name);
             for (tip, knuckle) in [(arm.index_tip, arm.index), (arm.pinky_tip, arm.pinky)] {
                 let curl = dot(sub(tip, knuckle), arm.volar);
                 assert!(curl > 0.002, "{sport:?} {name}: {curl}");
@@ -484,7 +513,8 @@ fn ski_sweep(rig: &current::Rig) -> Vec<OnPole> {
         let placed = world(&rig.athlete, &posed.locals);
         let poles = posed.poles.expect("SkiErg poles");
         for (index, (side, name)) in SIDES.into_iter().enumerate() {
-            let arm = arm(&rig.athlete, &placed, side, name);
+            let arm = arm_of(&rig.athlete, &placed, side, name);
+            let open = arm_of(&rig.athlete, &world(&rig.athlete, &posed.open), side, name);
             let (up, on_axis) = poles[index];
             let up = unit(up);
             let palm_centre = scale(add(add(arm.wrist, arm.index), arm.pinky), 1.0 / 3.0);
@@ -501,7 +531,7 @@ fn ski_sweep(rig: &current::Rig) -> Vec<OnPole> {
                     dot(sub(arm.index_tip, arm.pinky_tip), up),
                 ),
                 palm_to_shaft: dot(arm.volar, sub(nearest, palm_centre)),
-                roll: forearm_roll(&arm, side).map(f64::to_degrees),
+                roll: forearm_roll(&open, side).map(f64::to_degrees),
             });
         }
     }
@@ -540,7 +570,8 @@ fn failing(samples: &[OnPole], failed: impl Fn(&OnPole) -> bool) -> String {
 /// On a ski pole the thumb is toward the top of the grip. The hand's
 /// thumbward axis points up the pole, the thumb's base is above the little
 /// finger's knuckle along it, and the thumb itself points up it, at every
-/// step and in both hands.
+/// step and in both hands. The thumb is read as drawn, with the closure
+/// laid over the pose.
 #[test]
 fn the_skierg_thumb_is_toward_the_top_of_the_pole() {
     let samples = ski_sweep(&current::rig());
@@ -608,6 +639,80 @@ fn roll_outside(sample: &OnPole) -> bool {
         .is_some_and(|roll| roll > FOREARM_NORM[0] || roll < -FOREARM_NORM[1])
 }
 
+/// The roll is read from the position the clinical range is measured from:
+/// elbow at 90 degrees, upper arm at the side, forearm in its mid-position
+/// with the thumb up (Norkin and White, *Measurement of Joint Motion*, as
+/// summarised by Physiopedia, "Goniometry: Forearm Supination"). It is not
+/// read from the rig's rest pose. This athlete's hand, held in that
+/// position and turned about the forearm, reads its turn back: 0 with the
+/// thumb up, pronation positive.
+#[test]
+fn the_forearm_roll_reads_from_the_thumb_up_neutral() {
+    let rig = current::rig();
+    let athlete = &rig.athlete;
+    let rest = world(athlete, &athlete.rest_pose());
+    // The shortest rotation from one direction to another.
+    let arc = |from: V3, to: V3| {
+        let (from, to) = (unit(from), unit(to));
+        let axis = cross(from, to);
+        let quat = [axis[0], axis[1], axis[2], 1.0 + dot(from, to)];
+        let norm = quat.iter().map(|c| c * c).sum::<f64>().sqrt();
+        quat.map(|c| c / norm)
+    };
+    let forward = [0.0, 0.0, 1.0];
+    let up = [0.0, 1.0, 0.0];
+    for (side, name) in SIDES {
+        let index = |joint: &str| athlete.joint_index(&format!("v4{name}{joint}")).unwrap();
+        let (wrist0, hand0) = rest[index("Hand")];
+        let hand = current::hand(athlete, side);
+        let long0 = unit(rotate_vec(hand0, hand.long));
+        let thumb0 = unit(rotate_vec(hand0, hand.thumbward));
+        let shoulder = [side * 0.2, 1.4, 0.0];
+        let elbow = [side * 0.2, 1.1, 0.0];
+        let wrist = [side * 0.2, 1.1, 0.26];
+        let medial = [-side, 0.0, 0.0];
+        for turn in [0.0f64, 45.0, 80.0, -45.0, -80.0] {
+            let target = add(
+                scale(up, turn.to_radians().cos()),
+                scale(medial, turn.to_radians().sin()),
+            );
+            let onto_forearm = arc(long0, forward);
+            let thumb = across(rotate_vec(onto_forearm, thumb0), forward);
+            let spin = dot(cross(thumb, target), forward).atan2(dot(thumb, target));
+            let about = [0.0, 0.0, (spin / 2.0).sin(), (spin / 2.0).cos()];
+            let q = quat_mul(about, onto_forearm);
+            let mut placed = rest.clone();
+            for (i, joint) in athlete.joints.iter().enumerate() {
+                let hand_part = [
+                    "Hand", "Fingers", "Thumb", "Index", "Middle", "Ring", "Pinky",
+                ]
+                .iter()
+                .any(|part| joint.name.starts_with(&format!("v4{name}{part}")));
+                if hand_part {
+                    let (p, r) = rest[i];
+                    placed[i] = (add(wrist, rotate_vec(q, sub(p, wrist0))), quat_mul(q, r));
+                }
+            }
+            placed[index("UpperArm")].0 = shoulder;
+            placed[index("Forearm")].0 = elbow;
+            let roll = forearm_roll(&arm_of(athlete, &placed, side, name), side)
+                .expect("the elbow is bent")
+                .to_degrees();
+            println!("{name} turned {turn:+.0}: roll {roll:+.2}");
+            assert!(
+                (roll - turn).abs() < ROLL_READ_BACK,
+                "{name} hand turned {turn} degrees reads a roll of {roll:.2}"
+            );
+        }
+    }
+}
+
+/// How closely the roll reads back a turn of this athlete's hand, degrees.
+/// The roll reads the knuckle plane; the turn is applied to the hand's
+/// calibrated axes. They differ by a constant 2.36 degrees on this
+/// athlete (measured, both hands).
+const ROLL_READ_BACK: f64 = 3.0;
+
 /// The forearm's roll against the normal range ([`FOREARM_NORM`]:
 /// pronation 80 degrees, supination 80), wherever the elbow is bent enough
 /// to read it. The steps outside it are the athlete's own record
@@ -643,7 +748,7 @@ fn print_the_measurements() {
             let posed = current::step(&rig, sport, f64::from(step));
             let placed = world(&rig.athlete, &posed.locals);
             for (side, name) in SIDES {
-                match forearm_roll(&arm(&rig.athlete, &placed, side, name), side) {
+                match forearm_roll(&arm_of(&rig.athlete, &placed, side, name), side) {
                     Some(roll) => {
                         rolls[0] = rolls[0].min(roll.to_degrees());
                         rolls[1] = rolls[1].max(roll.to_degrees());

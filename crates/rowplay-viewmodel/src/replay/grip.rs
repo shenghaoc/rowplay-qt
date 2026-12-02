@@ -286,6 +286,102 @@ pub fn closure_options(sport: Sport, side: f64) -> ClosureOptions {
     }
 }
 
+/// The closure options for one athlete's hand.
+///
+/// The web reference rig takes the web's options verbatim. A modelled
+/// athlete takes them too, except the SkiErg thumb's opposition
+/// ([`ski_thumb_toward_the_grip_top`]).
+#[must_use]
+pub fn athlete_closure_options(athlete: &Athlete, sport: Sport, side: f64) -> ClosureOptions {
+    let mut options = closure_options(sport, side);
+    if sport == Sport::Skierg && athlete.calibration_for_hand(side).is_some() {
+        let frame = athlete.hand_frame(side);
+        if let Some(oppose) = ski_thumb_toward_the_grip_top(athlete, side, frame, &options) {
+            options.thumb_oppose = oppose;
+        }
+    }
+    options
+}
+
+/// SkiErg, modelled athletes: the thumb's opposition that lays the thumb
+/// along the pole toward the top of the grip.
+///
+/// The closure touches a continuous shaft with the thumb's pad only, so the
+/// thumb meets a pole only while it lies nearly along it. That holds in two
+/// ranges of the opposition: one with the thumb toward the top of the grip
+/// and one with it toward the tip, folded across the fingers. The web's
+/// 1.75 rad is in the second range, on the web's hand and on this athlete's
+/// (measured: the thumb's cosine to the pole is -0.87 and -0.91). On a ski
+/// pole the thumb is toward the top of the grip.
+///
+/// No angle is fitted. The opposition turns the thumb about its root's
+/// local Z. The turn that lays the thumb exactly along the pole, toward the
+/// top, leaves its pad beside the pole. From there the thumb turns toward
+/// the pole, and the first opposition at which the closure's own solve puts
+/// the pad on the surface is taken. `None` when the pad never reaches the
+/// pole inside a quarter turn; the caller then keeps the web's value.
+#[must_use]
+pub fn ski_thumb_toward_the_grip_top(
+    athlete: &Athlete,
+    side: f64,
+    frame: HandFrame,
+    options: &ClosureOptions,
+) -> Option<f64> {
+    let chains = collect_hand_chains(athlete, side)?;
+    let root = chains
+        .iter()
+        .find(|chain| chain.digit == "thumb")?
+        .joints
+        .first()?
+        .quaternion;
+    let x = rotate_vec(root, [1.0, 0.0, 0.0]);
+    let y = rotate_vec(root, [0.0, 1.0, 0.0]);
+    let shaft = frame.thumbward(side);
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let (along_x, along_y) = (dot(shaft, x), dot(shaft, y));
+    if along_x.hypot(along_y) < 1e-6 {
+        return None;
+    }
+    // The thumb points along its root's local Y. The closure applies
+    // `side * opposition` about local Z.
+    let sign = if side < 0.0 { -1.0 } else { 1.0 };
+    let parallel = sign * (along_y.atan2(along_x) - std::f64::consts::FRAC_PI_2);
+    let on_the_pole = |oppose: f64| {
+        let mut trial = options.clone();
+        trial.thumb_oppose = oppose;
+        solve_hand_grip_closure_with_frame(&chains, &trial, frame)
+            .contacts
+            .iter()
+            .find(|contact| contact.digit == "thumb")
+            .is_some_and(|contact| contact.surface_distance.abs() < ON_THE_SURFACE)
+    };
+    // Toward the web's opposition, a degree at a time, then the edge by
+    // bisection.
+    let step = (options.thumb_oppose - parallel).signum().to_radians();
+    let mut before = parallel;
+    for _ in 0..90 {
+        let after = before + step;
+        if on_the_pole(after) {
+            let (mut off, mut on) = (before, after);
+            for _ in 0..24 {
+                let middle = 0.5 * (off + on);
+                if on_the_pole(middle) {
+                    on = middle;
+                } else {
+                    off = middle;
+                }
+            }
+            return Some(on);
+        }
+        before = after;
+    }
+    None
+}
+
+/// A pad this near the surface is on it: the closure's own solve stops
+/// within this of zero (metres).
+const ON_THE_SURFACE: f64 = 1e-5;
+
 const DIGITS: [(&str, [&str; 3]); 5] = [
     ("index", ["Proximal", "Intermediate", "Distal"]),
     ("middle", ["Proximal", "Intermediate", "Distal"]),

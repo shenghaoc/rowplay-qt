@@ -38,7 +38,8 @@ use rowplay_viewmodel::replay::equipment::{
 };
 use rowplay_viewmodel::replay::frame;
 use rowplay_viewmodel::replay::grip::{
-    closure_options, collect_hand_chains, grip_frames, solve_grip_table_with_frame, warped_cycle,
+    athlete_closure_options, collect_hand_chains, grip_frames, solve_grip_table_with_frame,
+    warped_cycle,
 };
 use rowplay_viewmodel::replay::hud::{hud_bundle, hud_numbers, hud_strings, race_finished};
 use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
@@ -1027,7 +1028,7 @@ impl ReplayBackend {
             let Some(chains) = collect_hand_chains(&self.athlete, side) else {
                 continue;
             };
-            let options = closure_options(sport, side);
+            let options = athlete_closure_options(&self.athlete, sport, side);
             let table = solve_grip_table_with_frame(
                 &chains,
                 &options,
