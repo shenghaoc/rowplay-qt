@@ -5,8 +5,9 @@
 //! Threading (Phase 4 ground rule 3): the coordinator never runs on the Qt
 //! thread. `start()` spawns a `std::thread`; progress and completion events
 //! travel over an `mpsc` channel; the worker pokes the Qt event loop through
-//! qtbridge's `QmlMethodInvoker` (a queued `QMetaObject::invokeMethod`, see
-//! docs/qt-bridges-notes.md), which calls the `pumpEvents` slot here. A QML
+//! a qtbridge `QThreadHandle<SyncBackend>` (a closure posted to the Qt event
+//! loop, see docs/qt-bridges-notes.md entry 24), which calls `pump_events`
+//! here. A QML
 //! `Timer` polls `pumpEvents` while a sync runs as a safety net for dropped
 //! pokes. Cancel flips the coordinator's `AtomicBool`.
 
@@ -15,7 +16,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use qtbridge::qobject;
-use qtbridge::{QmlElement, QmlMethodInvoker, QmlObject};
+use qtbridge::{QThreadHandle, QmlElement, QmlObject};
 use rowplay_core::privacy::redact;
 use rowplay_platform::concept2::MockConcept2Client;
 use rowplay_platform::concept2::http::Concept2HttpClient;
@@ -222,10 +223,11 @@ impl SyncBackend {
         self.refresh_can_sync();
         self.sync_changed();
 
-        // The invoker is created on the Qt thread; the queued call lands back
-        // here on `pumpEvents`. The Rc keeps nothing alive across threads —
-        // only the invoker (Send) and the channel sender move.
-        let invoker = self.get_qml_method_invoker();
+        // The handle is created on the Qt thread; its posted closure lands
+        // back here in `pump_events`. The Rc keeps nothing alive across
+        // threads: only the handle (Send, a weak QPointer) and the channel
+        // sender move.
+        let invoker = self.get_thread_handle();
         let cache = Arc::clone(&state.cache);
         let counts = Arc::clone(&self.last_counts);
         std::thread::Builder::new()
@@ -370,6 +372,24 @@ impl SyncBackend {
     }
 }
 
+/// Asks the Qt thread to drain the event channel.
+///
+/// `invoke_mut` borrows the backend's `Rc<RefCell<_>>` mutably when the
+/// closure runs, and qtbridge aborts the application if the backend is
+/// already borrowed at that point. That would need a nested event loop to
+/// run while a `SyncBackend` slot holds `&mut self`. None does: no slot here
+/// calls `processEvents`, `exec` or anything else that spins the loop, and
+/// the signals they emit (`syncChanged`, `libraryRefreshRequested`) reach
+/// QML handlers that only read properties or call other singletons' slots,
+/// none of which spins the loop either (grep for `processEvents`, `exec(`
+/// and `QEventLoop` over `crates/rowplay-app/src` and `qml/` finds nothing,
+/// 2026-12-02). The closure therefore always runs from the top-level loop,
+/// where nothing borrows the backend. `pump_events` mutates the backend, so
+/// shared access via `invoke` is not enough.
+fn poke(invoker: &QThreadHandle<SyncBackend>) {
+    invoker.invoke_mut(SyncBackend::pump_events);
+}
+
 /// The worker body: blocking Concept2 sync off the Qt thread.
 fn run_sync(
     token: Option<SecretToken>,
@@ -377,12 +397,12 @@ fn run_sync(
     cancel: &AtomicBool,
     full: bool,
     sender: &Sender<SyncEvent>,
-    invoker: &QmlMethodInvoker,
+    invoker: &QThreadHandle<SyncBackend>,
     counts: &Mutex<(i64, Option<String>)>,
 ) {
     let finish = |outcome: Result<FinishedSync, String>| {
         let _ = sender.send(SyncEvent::Finished { outcome });
-        invoker.invoke_method("pumpEvents");
+        poke(invoker);
     };
 
     if let Some(token) = token {
@@ -412,7 +432,7 @@ fn run_coordinator(
     cancel: &AtomicBool,
     full: bool,
     sender: &Sender<SyncEvent>,
-    invoker: &QmlMethodInvoker,
+    invoker: &QThreadHandle<SyncBackend>,
     counts: &Mutex<(i64, Option<String>)>,
     finish: impl FnOnce(Result<FinishedSync, String>),
 ) {
@@ -433,7 +453,7 @@ fn run_coordinator(
             })
             .is_ok()
         {
-            invoker.invoke_method("pumpEvents");
+            poke(invoker);
         }
     });
 
