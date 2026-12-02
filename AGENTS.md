@@ -338,7 +338,29 @@ jobs at the debug profile: a new test binary is added to one of their two
 lists in `ci.yml`. `App captures` runs `qml_runtime_gate` again, for the
 other half of the walk.
 The workers may be skipped at job level because they are not required
-checks. Each worker has its own `rust-cache` key.
+checks.
+
+Rust caches (`Swatinem/rust-cache`), measured against the repository's
+10 GB cache limit:
+- **Only `main` saves them** (`save-if: github.ref == 'refs/heads/main'`).
+  A pull request restores `main`'s cache and rebuilds what changed. When
+  every pull request saved its own copy, the repository reached 11.2 GB
+  across 30 caches and evicted caches still in use (2026-12-02).
+- `App walk (debug)` and `App captures` share one dev-profile cache
+  (`shared-key: app-debug`). Only the walk job saves it: it builds every
+  target the captures job does. `App release gate` has its own key, and
+  the Qt-free and MSRV jobs keep their job keys.
+- Every Rust job runs `.github/actions/rust-pin` before rust-cache. It
+  uninstalls every rustup toolchain but the pinned one. rust-cache keys on
+  the rustc release of every installed toolchain, and the runner images'
+  preinstalled stable differs between image versions (1.100.0 and 1.100.1
+  on 2026-12-02), so the same job's key changed with its image. That holds
+  whatever `add-rust-environment-hash-key` says: that flag drops the
+  `Cargo.lock`, `Cargo.toml`, `rust-toolchain` and `RUSTFLAGS` hashing
+  instead, so leave it on.
+- A branch that adds or renames a Rust cache key has nothing to restore
+  until it reaches `main`, so its own pull-request runs build cold. Judge
+  its timings on the first `main` runs.
 
 All three workers set Qt up with `.github/actions/qt-linux`: it restores the Qt
 tree with `actions/cache` and runs `install-qt-action` (no cache, no apt

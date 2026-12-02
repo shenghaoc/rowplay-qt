@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Uninstall every rustup toolchain but the one this job uses, before
+# Swatinem/rust-cache computes its key.
+#
+# rust-cache keys on the rustc release of every installed toolchain,
+# whatever `add-rust-environment-hash-key` says (its README, "Cache
+# Details"). The runner images preinstall a stable toolchain that differs
+# between image versions (1.100.0 and 1.100.1 on 2026-12-02), so a job's key
+# changed with the image it landed on and its cache missed. With only the
+# pinned toolchain left, the key is the same on every image.
+name: Pinned Rust toolchain only
+description: Remove every rustup toolchain except the active one, so rust-cache's key does not depend on the runner image.
+runs:
+  using: composite
+  steps:
+    - name: Keep only the pinned Rust toolchain
+      shell: bash
+      run: |
+        echo "before:"
+        rustup toolchain list
+        # The active toolchain is the job's pin: rust-toolchain.toml, or
+        # RUSTUP_TOOLCHAIN in the MSRV job. rustc resolves (and if need be
+        # installs) it first.
+        rustc --version
+        keep="$(rustup show active-toolchain | cut -d' ' -f1)"
+        rustup toolchain list | cut -d' ' -f1 | grep -vxF "$keep" | xargs -r -n1 rustup toolchain uninstall
+        echo "after:"
+        rustup toolchain list
