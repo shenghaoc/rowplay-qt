@@ -153,4 +153,13 @@ the archive." The consequences for this decision's text:
   fixture, the web reference rig (`tests/fixtures/web-reference-rig.glb`
   and its contract), keeps the pose solver's web parity. Neither adds a
   human mesh or another anatomical source.
+- The rename changed the reviewed modelled source's bytes. A script
+  renamed four datablocks (the armature data, the mesh data and the two
+  objects) and nothing else. The source's SHA-256 went from
+  `757365b6794199812a5832e247b397d13b433ae1600e06f9d5441f4969f7f6c4` to
+  `909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab`. The
+  exported mesh bytes are identical: the GLB's binary chunk is
+  byte-identical before and after, and its JSON differs only by those
+  names. `ASSET_PROVENANCE.md` ("Approved athlete source identity") holds
+  the record.
 - This update does not accept the athlete. Phase 5.4 is not complete.

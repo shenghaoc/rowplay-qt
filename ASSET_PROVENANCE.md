@@ -396,3 +396,25 @@ automated request with a bot challenge), so that date is not a new check.
 The text that applies to the snapshot is CC0 1.0 Universal, kept in full in
 `LICENSES/CC0-1.0.txt`. A CC0 dedication is irrevocable, so a later change
 to the listing cannot withdraw it from these bytes.
+
+Modelled source review record (2026-12-02). When the athlete's files lost
+their version suffix, a script renamed four datablocks in the reviewed
+modelled source and changed nothing else:
+
+| Datablock | Before | After |
+| --- | --- | --- |
+| Armature data | `rowplayAthleteV5Rig` | `rowplayAthleteRig` |
+| Mesh data | `rowplayAthleteV5` | `rowplayAthlete` |
+| Object (skinned mesh) | `rowplayAthleteV5` | `rowplayAthlete` |
+| Object (root) | `rowplay-athlete-v5-root` | `rowplay-athlete-root` |
+
+- Before: `rowplay-athlete-v5.blend`, 1,758,599 bytes, SHA-256
+  `757365b6794199812a5832e247b397d13b433ae1600e06f9d5441f4969f7f6c4`.
+- After: `rowplay-athlete.blend`, 1,757,456 bytes, SHA-256
+  `909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab`.
+- The exported mesh bytes are identical. The GLB's binary chunk
+  (1,968,348 bytes: every vertex, index, weight, inverse bind and
+  animation sample) is byte-identical before and after, SHA-256
+  `d9b0fe0a7f048b2bf3234a1d2e6c9760c963bf1a1ff33a8619a997325dede3c2`. The
+  GLB's JSON differs only by those names. Checked again on 2026-12-02
+  against the two exports in git history.
