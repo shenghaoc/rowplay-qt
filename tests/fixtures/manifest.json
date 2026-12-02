@@ -173,6 +173,16 @@
       }
     },
     {
+      "path": "replay-ski-arm-closure-parity.json",
+      "bytes": 625656,
+      "sha256": "8c0ed2652f409274e849da92ffc3e47599b1d50fbf62b7155d339ccd475eaaa6",
+      "source": {
+        "repository": "https://github.com/shenghaoc/rowplay",
+        "commit": "173c6facbcedef419ad39168c5e3e642abb7e57e",
+        "path": "tests/fixtures/replay-ski-arm-closure-parity.json"
+      }
+    },
+    {
       "path": "replay-stroke-model-parity.json",
       "bytes": 96504,
       "sha256": "fe3b3da8b874544a0a4d4be979fd08e803b1234b485f0c8af41aa15c7e03bebd",

@@ -2232,6 +2232,204 @@ mod tests {
         assert!(planted > 0, "the sweep must cover the planted window");
     }
 
+    /// One joint's rig-root position and orientation through the posed
+    /// locals (root-local translation is world; every child adds its local
+    /// translation rotated by the accumulated parent rotation).
+    fn posed_world(solver: &PoseSolver, posed: &Posed, joint: usize) -> ([f64; 3], [f64; 4]) {
+        let mut chain = vec![joint];
+        while let Some(parent) = solver.parent_of(*chain.last().expect("non-empty")) {
+            chain.push(parent);
+        }
+        let mut position = [0.0f64; 3];
+        let mut rotation = [0.0f64, 0.0, 0.0, 1.0];
+        for &index in chain.iter().rev() {
+            let local = &posed.locals[index];
+            position = add(position, rotate(rotation, local.translation));
+            rotation = quat_mul(rotation, local.rotation);
+        }
+        (position, rotation)
+    }
+
+    /// The SkiErg arms close on their poles from the posed shoulders as the
+    /// web's V4 path does (issue #44), in absolute positions. The oracle in
+    /// `replay-v4-hand-parity.json` records per-step deltas, which cannot see
+    /// a whole chain displaced by the same amount on every step or drifting
+    /// with the phase (the pelvis target of issue #44 was a phase-varying
+    /// translation of up to 7.7 cm). `replay-ski-arm-closure-parity.json`
+    /// (`tools/gen-ski-arm-closure-parity.mjs`) records the web's real
+    /// avatar and V4 controller at 280 steps of the dense guard's sweep: the
+    /// prepared pelvis, each sampled shoulder and arm reach, what
+    /// `placePoleArms` hands the chain (hand target, its orientation, the
+    /// elbow marker, the pole tip) and what the chain renders.
+    ///
+    /// The closure's own outputs are re-derived here exactly as
+    /// [`PoseSolver::pose`] derives them: [`skierg_place_posed`] from the
+    /// posed shoulder, the solver's structural reach and the frame
+    /// [`grip_frames`](crate::replay::grip::grip_frames) built, and the
+    /// wrist frame from the grip frame re-based on the placed pole and the
+    /// closure's forearm.
+    ///
+    /// Measured worst over the fixture, both sides: positions 2.2e-8 m, the
+    /// closure's hand orientation 6.0e-8 rad, the rendered hand's 6.5e-5 rad
+    /// (the wrist budget pass, which sits after the closure). The bounds
+    /// keep 15–45x of that as headroom for libm differences between
+    /// platforms.
+    #[test]
+    fn the_skierg_arms_close_on_the_poles_from_the_posed_shoulders_like_the_web() {
+        use crate::replay::grip::{grip_frames, warped_cycle};
+        const POSITION: f64 = 1e-6;
+        const TARGET_ORIENTATION: f64 = 1e-6;
+        const HAND_ORIENTATION: f64 = 1e-3;
+        let fixture: serde_json::Value =
+            rowplay_fixtures::load_json("replay-ski-arm-closure-parity.json")
+                .expect("the SkiErg arm-closure fixture (tools/gen-ski-arm-closure-parity.mjs)");
+        let steps = fixture["steps"].as_f64().expect("steps");
+        let rate = fixture["rateSpm"].as_f64().expect("rateSpm");
+        let meters_per_step = fixture["metersPerStep"].as_f64().expect("metersPerStep");
+        let samples = fixture["samples"].as_array().expect("samples");
+        assert_eq!(samples.len(), 280, "the fixture's recorded steps");
+        let vector = |value: &serde_json::Value| -> [f64; 3] {
+            [0, 1, 2].map(|i| value[i].as_f64().expect("vector component"))
+        };
+        let quaternion = |value: &serde_json::Value| -> [f64; 4] {
+            [0, 1, 2, 3].map(|i| value[i].as_f64().expect("quaternion component"))
+        };
+        let angle = |a: [f64; 4], b: [f64; 4]| -> f64 {
+            let cosine = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]).abs();
+            2.0 * cosine.min(1.0).acos()
+        };
+        let athlete = vendored();
+        let solver = PoseSolver::new(&athlete).expect("plan");
+        let clip = athlete.clip_for("skierg").expect("clip");
+        let names = [
+            "pelvis",
+            "shoulder",
+            "arm reach",
+            "hand target",
+            "hand target orientation",
+            "elbow marker",
+            "pole tip",
+            "hand",
+            "hand orientation",
+            "elbow",
+            "contact",
+        ];
+        let bounds = [
+            POSITION,
+            POSITION,
+            POSITION,
+            POSITION,
+            TARGET_ORIENTATION,
+            POSITION,
+            POSITION,
+            POSITION,
+            HAND_ORIENTATION,
+            POSITION,
+            POSITION,
+        ];
+        let mut worst = [(0.0f64, 0u64); 11];
+        for sample in samples {
+            let step = sample["step"].as_u64().expect("step");
+            #[allow(clippy::cast_precision_loss)]
+            let step_f = step as f64;
+            let stroke =
+                fallback_stroke_pose(Sport::Skierg, step_f / steps * std::f64::consts::TAU, rate);
+            let rig = solve_rig_pose(Sport::Skierg, &stroke, step_f * meters_per_step, false);
+            let SportRigPose::SkiErg(ski) = rig else {
+                panic!("a SkiErg rig pose")
+            };
+            let targets = rig_targets(&rig);
+            let frames = grip_frames(
+                Sport::Skierg,
+                &rig,
+                targets.poles,
+                warped_cycle(stroke.warped_phase),
+            );
+            let clip_time = clip_fraction(
+                stroke.cycle_frac,
+                stroke.phase,
+                stroke.drive_frac,
+                clip.drive_end,
+            ) * f64::from(clip.duration);
+            let posed = solver.pose(
+                &athlete,
+                Sport::Skierg,
+                clip,
+                clip_time,
+                &targets.contacts,
+                &frames,
+                targets.oar,
+                targets.ski.as_ref(),
+            );
+            let poles = posed.poles.expect("the SkiErg pose carries its poles");
+            let mut errors = [0.0f64; 11];
+            errors[0] = length(sub(
+                posed_world(&solver, &posed, solver.hips).0,
+                vector(&sample["pelvis"]),
+            ));
+            for (index, side, key) in [(0usize, -1.0f64, "left"), (1, 1.0, "right")] {
+                let web = &sample[key];
+                let binding = solver.bindings[index];
+                let shoulder = posed_world(&solver, &posed, binding.upper).0;
+                let elbow = posed_world(&solver, &posed, binding.lower).0;
+                let (hand, hand_rotation) = posed_world(&solver, &posed, binding.terminal);
+                let reach = length(sub(elbow, shoulder)) + length(sub(hand, elbow));
+                let contact = add(
+                    hand,
+                    rotate(
+                        hand_rotation,
+                        effective_hand_offset(Sport::Skierg, side, binding.offset),
+                    ),
+                );
+                let placement = skierg_place_posed(
+                    &ski,
+                    side,
+                    shoulder,
+                    solver.arm_reach[index],
+                    &frames[index],
+                );
+                let grip = GripFrame {
+                    shaft_thumbward: scale(placement.pole.direction, -1.0),
+                    base: crate::replay::equipment::pole_rotation(placement.pole.direction),
+                    ..frames[index]
+                };
+                let target_rotation = grip_orientation(
+                    Sport::Skierg,
+                    &grip,
+                    side,
+                    normalised_or(sub(placement.hand, placement.elbow), [0.0, -1.0, 0.0]),
+                );
+                let side_errors = [
+                    length(sub(shoulder, vector(&web["shoulder"]))),
+                    (reach - web["armReach"].as_f64().expect("armReach")).abs(),
+                    length(sub(poles[index].root, vector(&web["handTarget"]))),
+                    angle(target_rotation, quaternion(&web["handTargetOrientation"])),
+                    length(sub(placement.elbow, vector(&web["elbowTarget"]))),
+                    length(sub(poles[index].tip, vector(&web["poleTip"]))),
+                    length(sub(hand, vector(&web["hand"]))),
+                    angle(hand_rotation, quaternion(&web["handOrientation"])),
+                    length(sub(elbow, vector(&web["elbow"]))),
+                    length(sub(contact, vector(&web["contact"]))),
+                ];
+                for (slot, value) in errors[1..].iter_mut().zip(side_errors) {
+                    *slot = slot.max(value);
+                }
+            }
+            for (slot, value) in worst.iter_mut().zip(errors) {
+                if value > slot.0 {
+                    *slot = (value, step);
+                }
+            }
+        }
+        for ((name, bound), (value, step)) in names.iter().zip(bounds).zip(worst) {
+            println!("skierg closure parity: {name} worst {value:.3e} at step {step}");
+            assert!(
+                value <= bound,
+                "skierg {name} departs from the web by {value:.3e} at step {step} (bound {bound})"
+            );
+        }
+    }
+
     #[test]
     fn rower_targets_mirror_and_feet_stay_on_the_stretcher() {
         let pose = fallback_stroke_pose(Sport::Rower, 1.0, 28.0);

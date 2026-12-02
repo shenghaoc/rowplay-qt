@@ -1296,7 +1296,17 @@ fixture-backed `skierg_pelvis_matches_every_composed_web_sample` pins the
 pelvis target against the rig-phase fixture's 128 SkiErg samples (it
 would have caught the constant carry), and
 `posed_skierg_poles_stay_rigid_and_planted_baskets_stay_put` pins the
-re-placed poles' hardware contracts. No parity fixture moved.
+re-placed poles' hardware contracts. The hand oracle's per-step deltas
+cannot see a chain displaced by the same amount on every step, so a new
+fixture records **absolute** positions: `replay-ski-arm-closure-parity.json`
+(`tools/gen-ski-arm-closure-parity.mjs`, 280 steps of the same sweep from
+the web's real avatar and V4 controller). Against it,
+`the_skierg_arms_close_on_the_poles_from_the_posed_shoulders_like_the_web`
+measures, worst over both sides: the pelvis 1.4e-17 m, every other
+position (shoulder, hand target, elbow marker, pole tip, hand, elbow,
+contact) at most 2.2e-8 m, the closure's hand orientation 6.0e-8 rad and
+the rendered hand's 6.5e-5 rad. Its bounds are 1e-6 m, 1e-6 rad and
+1e-3 rad. No existing parity fixture moved.
 
 **Ranking 14 closed with it (issue #43).** The port's spin snap renders at
 step 1399 with 1.6752 rad, the web's step and magnitude (guard report:
