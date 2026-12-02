@@ -36,8 +36,8 @@ pub struct AppMenuCatalogue {
     pub qtbase: &'static str,
     /// The Preferences item's title: what macOS 13+ apps call the item in
     /// that language (checked against macOS's own apps: TextEdit's
-    /// application menu, read on the nightly macOS runner; see
-    /// `docs/source-map.md`).
+    /// application menu, read by the release workflow's macOS leg with
+    /// `tools/package/macos-app-menu.py`; see `docs/source-map.md`).
     pub settings: &'static str,
 }
 

@@ -17,7 +17,9 @@
 #   1. cargo build --release
 #   2. assemble the bundle skeleton (Info.plist, icon, PkgInfo, licences)
 #   3. macdeployqt copies the frameworks, plugins and QML modules the shell
-#      imports (scanned from qml/) and rewrites the load commands
+#      imports (scanned from qml/) and rewrites the load commands. Qt's own
+#      qtbase_<lang>.qm catalogues need no copy: build.rs embeds them in the
+#      binary's resources beside the app's catalogues (#80)
 #   4. no Mach-O in the bundle may reference the Qt install by absolute
 #      path (otool scan) — the build machine's Qt must not be a hidden input
 #   5. the deployed binary starts from a clean environment, renders 30

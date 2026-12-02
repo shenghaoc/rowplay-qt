@@ -16,7 +16,10 @@ Apple-HIG pass (#47). It is delivered as a stack of seven PRs
   list and the splits table rows: #48, #51 and #59).
 - R0.2 No new strings. Every `Tr.t` id is an existing web key
   (`i18n_parity`), and `i18n/*.ts` is never edited. Where Qt supplies a
-  title (the macOS menu-item roles), the app does not replace it (#80).
+  title (the macOS menu-item roles), Qt's own catalogues translate it. The
+  one app-owned translation is of Qt's string, not a web key: the
+  Preferences item's title in the platform's wording, "Settings…" and its
+  macOS translations (#80, ADR 0013, `src/macos_app_menu.rs`).
 - R0.3 Nothing is added under `assets/` (`asset_hashes`). No C++. No new
   Rust dependency. Packaging is unchanged (ADR 0012).
 - R0.4 Every new source file (QML, Rust, scripts) carries the SPDX header,
@@ -126,19 +129,22 @@ Apple-HIG pass (#47). It is delivered as a stack of seven PRs
   Ctrl+Cmd+S on macOS, and is disabled during the replay. No custom shortcut
   shadows the platform's Quit or Close.
 - R4.2 macOS gets the native menu bar, with menu-item roles (Preferences,
-  Quit, About), so Qt supplies the titles and key equivalents (#80).
+  Quit, About), so Qt supplies the key equivalents and the titles, in the
+  UI language: "About rowplay", "Settings…" and "Quit rowplay" in English
+  (#80, R0.2).
   Windows and Linux get a menu button at the toolbar's trailing edge.
   Existing keys only (`settings.title`, `pwa.reload`, …).
 - R4.3 `DialogButtonBox` keeps its default layout, so the platform orders the
   dialog buttons. No `MacLayout`.
 - R4.4 Native title bars everywhere.
 - R4.5 Settings stay an in-app page with no dismiss button. On macOS the
-  application menu's Preferences… item (⌘,) reaches it. Back navigation,
+  application menu's Settings… item (⌘,) reaches it. Back navigation,
   Escape and the toolbar toggle close it.
 - R4.6 A toolbar button's tooltip names its command's shortcut in the
   platform's notation, "Reload (⌘R)" or "Reload (F5)" (round 2), from the
-  `Shortcut`'s `nativeText`: no new strings. The application menu holds
-  no Quit or window-management items.
+  `Shortcut`'s `nativeText`: no new strings. Its key names are Qt's, in
+  the UI language, and follow a live switch (`Tr.keys`, #80). The
+  application menu holds no Quit or window-management items.
 
 ## R5 — Dashboard and detail
 

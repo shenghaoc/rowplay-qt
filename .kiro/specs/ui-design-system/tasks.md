@@ -102,8 +102,8 @@ that delivers it.
     - StandardKey Preferences (Ctrl+, where the platform has none), Quit,
       Close, Find, Refresh and Back (primary chord only);
     - the sidebar toggle (F9, or Ctrl+Cmd+S on macOS; off in the replay);
-    - the macOS menu bar with About / Preferences… / Quit roles (Qt titles
-      them, in English: #80), created only on macOS;
+    - the macOS menu bar with About / Preferences / Quit roles (Qt titles
+      them; English in every language until T13), created only on macOS;
     - the Windows / Linux menu button with the shell's commands and their
       shortcut texts;
     - the About dialog of existing strings.
@@ -165,7 +165,8 @@ that delivers it.
     - the focused list showed nothing while its selected row was filtered
       out or scrolled away; it rings itself then (checked on a plain
       ListView in a scratch Qt Quick Test);
-    - the menu titles are Qt's "Preferences…", not "Settings…" (#80).
+    - the menu titles are Qt's "Preferences…", not "Settings…" (#80;
+      T13 gives them the platform's wording).
 - [x] T4 (4/7 `ui/04-dashboard-detail`) R5.
   - [x] T4.1 Dashboard:
     - tiles and PB cards as tonal cards in balanced grids
@@ -486,3 +487,38 @@ first. A stack of five PRs, merged bottom-up: `ui/focus-ring-high-contrast`
     of #100, #101, #103 and #105 (Xvfb + llvmpipe, a 12 px system font).
     The CI run times stayed usual (the Ubuntu App job 5.4 min on #103's
     run), so no slow-run issue was filed.
+- [x] T13 (#80) The macOS application menu's titles follow the UI language
+  (R0.2, R4.2, R4.5; ADR 0013's "Application menu titles").
+  - [x] T13.1 `build.rs` embeds Qt's `qtbase_<lang>.qm` for the six
+    languages beside `qml_<lang>.qm` and compiles each catalogue with a
+    dependency on it, so the engine's reload on a language switch brings
+    Qt's strings along. A missing Qt catalogue stops the build (a
+    dependency that does not load fails the whole catalogue).
+  - [x] T13.2 Each catalogue carries an app-owned `MAC_APPLICATION_MENU`
+    title for "Preferences..." (`src/macos_app_menu.rs`); the English one
+    pins all seven of Qt's application-menu titles, since `qtbase_en.qm` is
+    empty. Not a `Tr.t` id: `i18n_parity` is unaffected.
+  - [x] T13.3 The gate asks Qt's `MAC_APPLICATION_MENU` context for About,
+    Preferences and Quit after each live switch, through all six languages
+    and back to English, and asserts the titles (every walk, on Linux,
+    macOS and Windows). The probe percent-encodes them: Qt's log on
+    Windows is in the ANSI code page.
+  - [x] T13.4 The wording checked against TextEdit's application menu in
+    each language, and the packaged bundle's menu read at start-up in all
+    six languages (`tools/package/macos-app-menu.py` in `release.yml`'s
+    macOS leg, macOS 26.7.2): every Settings title matches TextEdit's,
+    German's space before the ellipsis included.
+  - [x] T13.5 Qt's key names follow the language as well: tooltips read
+    them through `Tr.keys`, so they follow a live switch (the gate checks
+    Escape's after every switch), and the gate's keyboard contract sends
+    chords from `portableText`, which Qt does not translate.
+  - [x] T13.6 The bundle's menu read across a live switch, and captures of
+    the open menu in English and German (`docs/evidence/macos-app-menu/`).
+    The script opens the settings with ⌘,, scrolls them to the language
+    picker, picks Deutsch with a click, two Down presses and Return, and
+    reads the menu. Right after the switch only Settings… had changed;
+    once Finder had taken focus and given it back, every item was German,
+    as Qt's source says. No restart is needed: the window's next focus
+    change is enough. What the script had to work around to drive Qt
+    Quick through macOS accessibility is in the bridge notes' role-items
+    entry.
