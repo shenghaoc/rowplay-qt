@@ -19,6 +19,10 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod backend;
+// The macOS application menu's titles: compiled into the catalogues by
+// `build.rs`, so the binary itself never reads the table.
+#[cfg(test)]
+mod macos_app_menu;
 mod replay;
 mod smoke;
 
@@ -37,7 +41,9 @@ const APP_ID: &str = "io.github.shenghaoc.rowplay";
 static RESOURCES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rowplay.rcc"));
 /// The `i18n/` catalogues, compiled by `build.rs` with `lrelease` to
 /// `:/qt/qml/RowPlay/i18n/qml_<lang>.qm`, where `QQmlApplicationEngine`
-/// picks them up when `Qt.uiLanguage` changes.
+/// picks them up when `Qt.uiLanguage` changes, and Qt's own
+/// `qtbase_<lang>.qm` beside them, which each `qml_<lang>.qm` depends on
+/// (the macOS application menu's titles, #80: `macos_app_menu`).
 static I18N_RESOURCES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rowplay_i18n.rcc"));
 /// The balsam-converted replay packs (Phase 5a): the generated
 /// `RowPlay.ReplayAssets` module with the rig and athlete components and
@@ -113,6 +119,7 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::APP_ID;
+    use super::macos_app_menu::{APP_MENU, QT_PREFERENCES, catalogue_ts};
 
     fn packaging(path: &str) -> String {
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packaging/");
@@ -135,5 +142,62 @@ mod tests {
             "<launchable type=\"desktop-id\">{APP_ID}.desktop</launchable>"
         )));
         assert!(packaging("macos/Info.plist").contains(&format!("<string>{APP_ID}</string>")));
+    }
+
+    /// Every generated web catalogue has a row, and every row a catalogue:
+    /// `build.rs` refuses to build otherwise, and this names the gap first.
+    #[test]
+    fn every_ui_language_has_a_row() {
+        let i18n = concat!(env!("CARGO_MANIFEST_DIR"), "/../../i18n");
+        let mut languages: Vec<String> = std::fs::read_dir(i18n)
+            .expect("read i18n/")
+            .filter_map(|entry| {
+                let name = entry.ok()?.file_name().into_string().ok()?;
+                Some(
+                    name.strip_prefix("rowplay_")?
+                        .strip_suffix(".ts")?
+                        .to_owned(),
+                )
+            })
+            .collect();
+        languages.sort();
+        let rows: Vec<&str> = APP_MENU.iter().map(|entry| entry.language).collect();
+        assert_eq!(languages, rows);
+    }
+
+    /// A title ends in the ellipsis character, as macOS writes it, never in
+    /// three full stops (Qt's own source string).
+    #[test]
+    fn settings_titles_end_in_an_ellipsis() {
+        for entry in &APP_MENU {
+            assert!(
+                entry.settings.ends_with('\u{2026}') && !entry.settings.contains("..."),
+                "{}: {:?}",
+                entry.language,
+                entry.settings
+            );
+        }
+    }
+
+    /// The generated source names the dependency and the override, and the
+    /// English one pins every application-menu title.
+    #[test]
+    fn the_catalogue_source_names_the_dependency_and_the_titles() {
+        let german = catalogue_ts(&APP_MENU[0]);
+        assert!(german.contains("<dependency catalog=\"qtbase_de\"/>"));
+        assert!(german.contains(&format!("<source>{QT_PREFERENCES}</source>")));
+        assert!(german.contains(&format!(
+            "<translation>{}</translation>",
+            APP_MENU[0].settings
+        )));
+        assert_eq!(german.matches("<message>").count(), 1);
+        let chinese = catalogue_ts(&APP_MENU[5]);
+        assert!(chinese.contains("<dependency catalog=\"qtbase_zh_CN\"/>"));
+        let english = catalogue_ts(&APP_MENU[1]);
+        assert_eq!(english.matches("<message>").count(), 7);
+        assert!(
+            english
+                .contains("<source>Quit %1</source>\n        <translation>Quit %1</translation>")
+        );
     }
 }

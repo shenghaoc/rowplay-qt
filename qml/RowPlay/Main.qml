@@ -672,11 +672,19 @@ ApplicationWindow {
     }
 
     // The native macOS menu bar. Its About, Preferences and Quit items carry
-    // menu-item roles, so Qt places them in the application menu under its
-    // own titles ("About rowplay", "Preferences…", "Quit rowplay"; English
-    // in every language, #80) and key equivalents (⌘, and ⌘Q); a menu whose
-    // items all move there is hidden. Created only on macOS: elsewhere
-    // Qt.labs.platform has no native menu bar and reports an error.
+    // menu-item roles, so Qt places them in the application menu with its
+    // key equivalents (⌘, and ⌘Q) and titles them itself, ignoring `text`:
+    // Qt's MAC_APPLICATION_MENU strings, translated by the UI language's
+    // catalogue ("About rowplay", "Settings…", "Quit rowplay" in English;
+    // "Über rowplay", "Einstellungen …", "rowplay beenden" in German). The
+    // catalogue supplies the Settings title in the platform's wording and
+    // takes the rest from Qt's qtbase_<lang>.qm (#80,
+    // crates/rowplay-app/src/macos_app_menu.rs). A live language switch
+    // retitles Settings at once, its text changing with the language; Qt
+    // retitles About, Quit and its own items when the window next gains
+    // focus. A menu whose items all move there is hidden. Created only on
+    // macOS: elsewhere Qt.labs.platform has no native menu bar and reports
+    // an error.
     Instantiator {
         active: root.isMac
         delegate: Platform.MenuBar {
@@ -914,6 +922,20 @@ ApplicationWindow {
     /// so every platform checks every branch, and then what this platform's
     /// own palette resolves to. The test asserts both; it never names a
     /// desktop, only Qt's palette defaults.
+    // The macOS application menu's titles (#80): Qt's Cocoa plugin titles
+    // the About, Preferences and Quit items itself, with exactly these
+    // QCoreApplication::translate lookups, so asking for them here checks
+    // the catalogue chain on every platform: qml_<lang>.qm's own
+    // "Preferences..." title, Qt's qtbase_<lang>.qm loaded as its
+    // dependency, and both reloaded by the live language switch. Gate-only
+    // probes of Qt's strings, never user-visible text (src/macos_app_menu.rs).
+    function logGateAppMenu() {
+        console.log("gate app menu " + Qt.uiLanguage + ":",
+                    qsTranslate("MAC_APPLICATION_MENU", "About %1"), "|",
+                    qsTranslate("MAC_APPLICATION_MENU", "Preferences..."), "|",
+                    qsTranslate("MAC_APPLICATION_MENU", "Quit %1"))
+    }
+
     function logGateAccent() {
         const cases = [
             ["#3d7eff", "#aabbcc"],   // a platform accent is used as is
@@ -1532,6 +1554,7 @@ ApplicationWindow {
                             Tr.t("workoutList.matching",
                                  { n: Library.filteredCount }),
                             "| uiLanguage:", Qt.uiLanguage)
+                root.logGateAppMenu()
                 root.checkGateMembers()
                 root.logGateAccent()
                 break
@@ -1551,6 +1574,7 @@ ApplicationWindow {
                 break
             case 6:
                 console.log("gate i18n zh:", Tr.t("nav.dashboard"))
+                root.logGateAppMenu()
                 root.gateKeyContractShell()
                 break
             case 7: Settings.setLanguageIndex(2); break   // de
@@ -1560,17 +1584,27 @@ ApplicationWindow {
                 console.log("gate i18n quality selection:", settingsScreen.qualityShownIndex,
                             "stored", Settings.qualityIndex)
                 Settings.setQualityIndex(root.gateQualityBefore)
-                Settings.setLanguageIndex(3)   // es
+                root.logGateAppMenu()                      // de
+                Settings.setLanguageIndex(3)               // es
                 break
-            case 9: Settings.setLanguageIndex(4); break   // fr
+            case 9:
+                root.logGateAppMenu()                      // es
+                Settings.setLanguageIndex(4)               // fr
+                break
             case 10:
+                root.logGateAppMenu()                      // fr
                 // The shell contract's second half: a second after the first, when a modal
                 // drawer's exit animation is over (200 ms is not enough: it still blocks).
                 root.gateKeyContractShortcuts()
                 Settings.setLanguageIndex(5)   // ja
                 break
-            case 11: Settings.setLanguageIndex(0); break  // en
+            case 11:
+                root.logGateAppMenu()                      // ja
+                Settings.setLanguageIndex(0)               // en
+                break
             case 12:
+                // Back in English: qtbase_ja.qm left with the Japanese catalogue.
+                root.logGateAppMenu()
                 // 1001 is already selected at startup (demo default); pick a
                 // different workout so the selection actually changes. The
                 // walk is still on the settings screen here, so route to the
