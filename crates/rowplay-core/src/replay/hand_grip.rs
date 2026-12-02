@@ -74,22 +74,6 @@ impl HandFrame {
     pub fn thumbward(self, side: f64) -> Vec3 {
         scale(self.curl_axis, side_sign(side))
     }
-
-    /// This frame for a handle that lies `oblique` radians across the
-    /// closed hand: the curl axis turned in the palm so its thumb end is
-    /// that much further toward the fingertips. The finger closure then
-    /// closes the fingers around the handle where the hand holds it.
-    #[must_use]
-    pub fn across_the_palm(mut self, side: f64, oblique: f64) -> Self {
-        let sign = side_sign(side);
-        let thumbward = add_scaled(
-            scale(self.thumbward(side), oblique.cos()),
-            self.long_axis,
-            oblique.sin(),
-        );
-        self.curl_axis = scale(thumbward, sign);
-        self
-    }
 }
 
 /// Fitted hand curl axis (right hand; mirrors on Y/Z per side).

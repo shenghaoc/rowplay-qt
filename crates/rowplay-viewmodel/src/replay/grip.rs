@@ -58,12 +58,6 @@ pub struct GripFrame {
     /// projected perpendicular to the shoulder→hand chord. `[0; 3]` for
     /// the other sports (their solvers keep the static binding hint).
     pub ski_bend_hint: [f64; 3],
-    /// SkiErg: how far the pole is off the course, 0 to 1: one minus the
-    /// web's `polePlant` contact channel. 0 through the plant and the pull,
-    /// where the basket is on the course, the hand grips the pole and the
-    /// pole carries the push; 1 from pole-off through the recovery, where
-    /// the strap carries the pole. 0 for the other sports.
-    pub pole_carried: f64,
 }
 
 /// THREE `MathUtils.smoothstep(x, min, max)`: 0 at or below `min`, 1 at or
@@ -136,7 +130,6 @@ pub fn grip_frames(
                     radius: row::SCULL_GRIP_RADIUS,
                     flat_window: window,
                     ski_bend_hint: [0.0; 3],
-                    pole_carried: 0.0,
                 }
             })
         }
@@ -212,12 +205,6 @@ pub fn grip_frames(
                 upper_local_hint[1] * pitch.cos() - upper_local_hint[2] * pitch.sin(),
                 upper_local_hint[1] * pitch.sin() + upper_local_hint[2] * pitch.cos(),
             ];
-            // The pole is carried by its strap as far as its basket is off
-            // the course.
-            let pole_carried = match rig {
-                SportRigPose::SkiErg(ski) => 1.0 - ski.pole_contact.clamp(0.0, 1.0),
-                _ => 0.0,
-            };
             [(-1.0, 0), (1.0, 1)].map(|(side, index)| {
                 let direction = directions.map_or([0.0, -1.0, 0.0], |pair| pair[index]);
                 GripFrame {
@@ -241,7 +228,6 @@ pub fn grip_frames(
                         root_hint[1],
                         root_hint[2],
                     ],
-                    pole_carried,
                 }
             })
         }
@@ -256,7 +242,6 @@ pub fn grip_frames(
                 radius: bike::HOOD_RADIUS,
                 flat_window: 1.0,
                 ski_bend_hint: [0.0; 3],
-                pole_carried: 0.0,
             })
         }
     }

@@ -83,11 +83,9 @@ mod current {
         ) * f64::from(clip.duration);
         let cycle = warped_cycle(stroke.warped_phase);
         // ADR 0020: the contract adapts to this athlete's reach.
-        let targets =
-            rig.solver
-                .adapt_targets(&rig.athlete, sport, clip, time, &reference, &|poles| {
-                    grip_frames(sport, &pose, Some(poles), cycle)
-                });
+        let targets = rig
+            .solver
+            .adapt_targets(&rig.athlete, sport, clip, time, &reference);
         let frames = grip_frames(sport, &pose, targets.poles, cycle);
         let posed = rig.solver.pose(
             &rig.athlete,
@@ -137,17 +135,17 @@ mod current {
     /// that is known and pinned, so that it cannot grow or move unseen.
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
         (Sport::Rower, [62.78, 2.80, 36.30, 26.02], 179),
-        (Sport::Skierg, [29.92, 8.96, 20.00, 69.93], 385),
+        (Sport::Skierg, [37.12, 139.82, 82.29, 76.49], 1729),
         (Sport::Bike, [0.0, 39.30, 0.0, 32.74], 2001),
     ];
 
     /// SkiErg: the steps of 2001 at which either forearm's roll is outside
     /// the normal range. Recorded, not accepted, like `WRISTS`. This
-    /// athlete's forearm is past the range through the pull and the start
-    /// of the release (steps 191 to 457 and 524 to 645) and late in the
-    /// recovery (1284 to 1498): the elbow rises level with the hand while
-    /// the hand keeps its thumb up the pole.
-    pub const SKI_ROLL_OUTSIDE: usize = 604;
+    /// athlete's forearm is past the range through the pull (steps 170 to
+    /// 534) and late in the recovery (1268 to 1513): the elbow rises level
+    /// with the hand while the hand keeps its thumb up the pole. The
+    /// vendored athlete had the same on 597 steps.
+    pub const SKI_ROLL_OUTSIDE: usize = 611;
 }
 
 fn sub(a: V3, b: V3) -> V3 {

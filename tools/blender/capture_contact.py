@@ -16,14 +16,10 @@ distance = step * 3 m; the capture manifest records this explicitly.
 #
 # - row-radial: the largest radial deviation of a wrist (36.3 degrees).
 # - row-reach: the largest hand residual against the handle (26.4 mm).
-# - ski-reach: the closed hand at the end of its reach late in the pull.
-#   The hip hinge arrived here (2.7 degrees) before the pole solve used the
-#   closed hand's own reach; it is 0 now.
-# - ski-pull-ulnar: the largest ulnar deviation in the pull (57.1 degrees).
-# - ski-hinge: the largest hip hinge (1.10 degrees, in the release).
-# - ski-release-pivot: the largest pole pivot in the release (70.9 degrees).
-# - ski-pivot: the largest pole pivot of the cycle (74.1 degrees).
-# - ski-ulnar: the largest ulnar deviation of the cycle (69.9 degrees).
+# - ski-thumb-dip: the thumb at its lowest against the pole (just below
+#   level, in the release).
+# - ski-release-pose: the release step the owner poses by hand
+#   (`tools/blender/README.md`, "Posing the SkiErg grip").
 #
 # The BikeErg has none: its hands sit on fixed hoods, and its wrist and hand
 # residual are the same at every step.
@@ -31,10 +27,8 @@ SAMPLES = {
     1001: [('row-catch', 0), ('row-middrive', 380), ('row-finish', 760),
            ('row-halfslide', 1380), ('row-radial', 731), ('row-reach', 1731)],
     1003: [('ski-approach', 1900), ('ski-plant', 0), ('ski-pull', 300),
-           ('ski-release', 540), ('ski-recovery', 1100), ('ski-reach', 462),
-           ('ski-pull-ulnar', 440), ('ski-release-pivot', 651),
-           ('ski-hinge', 663),
-           ('ski-pivot', 1294), ('ski-ulnar', 1999)],
+           ('ski-release', 540), ('ski-recovery', 1100),
+           ('ski-thumb-dip', 616), ('ski-release-pose', 651)],
     1004: [('bike-top', 0), ('bike-quarter', 500)],
 }
 
