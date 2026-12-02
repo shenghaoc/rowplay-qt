@@ -1236,6 +1236,8 @@ ApplicationWindow {
             let triggered = 0
             const count = function() { ++triggered }
             item.triggered.connect(count)
+            // Opened afresh for each letter, as the sort menu is (gateAccessKeysSortMenu).
+            appMenu.close()
             appMenu.open()
             gateKeys.item.press(root.gateAccessKey(item.text))
             item.triggered.disconnect(count)
@@ -1260,12 +1262,22 @@ ApplicationWindow {
         const ascending = Library.sortAscending
         const count = sidebarColumn.sortMenuItems().length
         for (let i = 0; i < count; ++i) {
+            // Opened afresh for each letter, as a person would. The menu the step before opened
+            // can have lost its focus: it opened while About was still closing, and a dialog that
+            // ends an exit transition (FluentWinUI3's, 167 ms) gives focus back to the window
+            // (QQuickPopupPrivate::finalizeExitTransition), so its letters went nowhere.
+            sidebarColumn.showSortMenu(false)
             sidebarColumn.showSortMenu(true)
             const item = sidebarColumn.sortMenuItems()[i]
+            let triggered = 0
+            const countTrigger = function() { ++triggered }
+            item.triggered.connect(countTrigger)
             gateKeys.item.press(root.gateAccessKey(item.text))
+            item.triggered.disconnect(countTrigger)
             root.gateKey("the sort menu access key " + Library.sortFieldIds[i] + " triggers it",
-                         Library.sortFieldIndex === i,
-                         "'" + item.text + "' left the list sorted by field " + Library.sortFieldIndex)
+                         triggered === 1 && Library.sortFieldIndex === i,
+                         "'" + item.text + "' triggered " + triggered + " time(s), list sorted by field "
+                         + Library.sortFieldIndex)
         }
         if (Library.sortFieldIndex !== field) {
             Library.toggleSort(field)

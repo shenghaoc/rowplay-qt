@@ -1053,6 +1053,20 @@ Checked in native Metal captures and in the tools' output:
     `Keys` attached to the dialog's popup item, and bind each button's
     `contentItem` label's `mnemonicVisible` to it. Worth reporting to Qt as
     a missing Alt mode.
+- **A popup opened while another runs its exit transition loses focus when
+  that transition ends** (Qt 6.11.2 and 6.11.3).
+  - `QQuickPopupPrivate::finalizeExitTransition` passes focus on only to a
+    popup that has focus but not active focus. Otherwise it forces active
+    focus onto the window's last focus item.
+  - A menu opened during the closing dialog's transition already has
+    active focus, so it is passed over and loses its focus. The menu stays
+    open, and its letters go nowhere.
+  - FluentWinUI3's Dialog has a 167 ms exit transition. Fusion's and
+    Basic's have none, so only the Windows leg met this: the gate opened
+    the sort menu in the same step that dismissed About.
+  - Repro, under FluentWinUI3: in one handler, `dialog.close();
+    menu.open()`. Pressing a menu item's letter after 200 ms does nothing.
+  - The gate reopens each menu before pressing its letter.
 - Qt Graphs in Qt 6.11 uses the post-6.9 type names (`LineSeries`,
   `BarSeries`, `BarSet`, `ValueAxis`, `BarCategoryAxis`, `GraphsView`,
   `GraphsTheme`); most sample code on the web still shows the 6.8 names

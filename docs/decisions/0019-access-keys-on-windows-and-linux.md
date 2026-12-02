@@ -156,6 +156,16 @@ wait for Alt.
 - **CI's nightly:** the macOS and Windows App legs run the gate offscreen,
   where the window is active. On Windows the contract runs; on macOS the
   test requires it to report access keys off.
+  - The first nightly on this change passed on macOS and failed the sort
+    menu's letters on Windows.
+  - The cause was the gate's timing, not the access keys: it opened the
+    sort menu while About was still in FluentWinUI3's exit transition,
+    which takes focus back from the menu when it ends (bridge notes,
+    "Platforms and tooling").
+  - Reproduced on Linux with `QT_QUICK_CONTROLS_STYLE=FluentWinUI3`. The
+    gate now reopens each menu before pressing its letter, and counts the
+    item's `triggered`, so the active field's line can no longer pass
+    without a trigger.
 - **KDE Plasma, natively:** not done in this change. The Fedora 44 Plasma
   host was not reachable from the session that wrote it. The pull request
   gives the steps.
