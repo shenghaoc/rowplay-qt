@@ -31,10 +31,9 @@ use rowplay_viewmodel::replay::course::{
     AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Placement, accents, advance_anim_phase, place,
 };
 use rowplay_viewmodel::replay::equipment::{
-    PoleLeafFit, blade_position, blade_roll_degrees, crank_rotation,
-    layout_json as equipment_layout_json, oar_rotations, oar_rotations_from_yaws, pole_leaf_fits,
-    pole_leaf_position, pole_rotation, pole_visual_rotation, roll_rotation, rower_seat_position,
-    wheel_rotation, yaw_rotation,
+    PoleLeafFit, crank_rotation, layout_json as equipment_layout_json, pole_leaf_fits,
+    pole_leaf_position, pole_rotation, pole_visual_rotation, roll_rotation, wheel_rotation,
+    write_rower_frame, yaw_rotation,
 };
 use rowplay_viewmodel::replay::frame;
 use rowplay_viewmodel::replay::grip::{
@@ -1383,35 +1382,10 @@ impl ReplayBackend {
         }
         match rig {
             SportRigPose::Rower(rower) => {
-                f[frame::EQ_SEAT_Z] = rower.seat_z as f32;
-                write_vec3(f, frame::EQ_SEAT_POSITION, rower_seat_position(&rower));
                 // The composed arm-authority yaw when the pose pass ran (the
                 // web renders this); `oar_sweep` is only its branch fallback,
                 // used when there is no solver/clip (e.g. reduced motion).
-                let [left, right] = match live_oar_yaw {
-                    Some([l, r]) => oar_rotations_from_yaws([l, r], rower.oar_feather),
-                    None => oar_rotations(rower.oar_sweep, rower.oar_feather),
-                };
-                write_quat(f, frame::EQ_OAR_LEFT, left);
-                write_quat(f, frame::EQ_OAR_RIGHT, right);
-                f[frame::EQ_BLADE_ROLL_DEG] = blade_roll_degrees(rower.blade_feather) as f32;
-                // Blade leaf transforms: oarlock + oarQuat × BLADE_OFFSET, rotation = oarQuat.
-                let left_oarlock = [
-                    -f64::from(anchors::OARLOCK_PIVOT[0]),
-                    f64::from(anchors::OARLOCK_PIVOT[1]),
-                    f64::from(anchors::OARLOCK_PIVOT[2]),
-                ];
-                let right_oarlock = [
-                    f64::from(anchors::OARLOCK_PIVOT[0]),
-                    f64::from(anchors::OARLOCK_PIVOT[1]),
-                    f64::from(anchors::OARLOCK_PIVOT[2]),
-                ];
-                let lbp = blade_position(left_oarlock, left);
-                write_vec3(f, frame::EQ_BLADE_LEFT, lbp);
-                write_quat(f, frame::EQ_BLADE_LEFT + 3, left);
-                let rbp = blade_position(right_oarlock, right);
-                write_vec3(f, frame::EQ_BLADE_RIGHT, rbp);
-                write_quat(f, frame::EQ_BLADE_RIGHT + 3, right);
+                write_rower_frame(f, &rower, live_oar_yaw);
             }
             SportRigPose::SkiErg(ski) => {
                 if let Some([left, right]) = targets.poles {
@@ -1542,34 +1516,7 @@ impl ReplayBackend {
             }
             match g_rig {
                 SportRigPose::Rower(rower) => {
-                    gf[frame::EQ_SEAT_Z] = rower.seat_z as f32;
-                    write_vec3(gf, frame::EQ_SEAT_POSITION, rower_seat_position(&rower));
-                    let [left, right] = ghost_oar_yaw.map_or_else(
-                        || oar_rotations(rower.oar_sweep, rower.oar_feather),
-                        |yaws| oar_rotations_from_yaws(yaws, rower.oar_feather),
-                    );
-                    write_quat(gf, frame::EQ_OAR_LEFT, left);
-                    write_quat(gf, frame::EQ_OAR_RIGHT, right);
-                    gf[frame::EQ_BLADE_ROLL_DEG] = blade_roll_degrees(rower.blade_feather) as f32;
-                    // Blade positions.
-                    let anchors_data = &anchors::ANCHORS;
-                    let oar_anchor = anchors_data
-                        .iter()
-                        .find(|a| a.template == "equipment:row:oar-rig");
-                    if let Some(anchor) = oar_anchor {
-                        for (at, oar_q, idx) in [
-                            (frame::EQ_BLADE_LEFT, left, 1u8),
-                            (frame::EQ_BLADE_RIGHT, right, 0),
-                        ] {
-                            let pos = anchors::clone_position(anchor.template, idx);
-                            let oarlock = [f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2])];
-                            let bp = blade_position(oarlock, oar_q);
-                            for i in 0..3 {
-                                gf[at + i] = bp[i] as f32;
-                            }
-                            write_quat(gf, at + 3, oar_q);
-                        }
-                    }
+                    write_rower_frame(gf, &rower, ghost_oar_yaw);
                 }
                 SportRigPose::SkiErg(ski) => {
                     if let Some([left_pole, right_pole]) = g_targets.poles {

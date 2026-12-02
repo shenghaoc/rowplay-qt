@@ -48,8 +48,10 @@ The shell is procedural under the amended ADR 0016 (its script is its source).
 It is drawn with 46,164 triangles against a 60,000 budget, and fitted to the
 athlete the app draws. Scope, evidence and the fit are in
 `.kiro/specs/blender-02-shell-oars/tasks.md` and `docs/blender-audit.md`.
-Found on the way and left for their own changes: the blades never square
-(#129), and the seat and pelvis sit below the web's (#130).
+Found on the way and left for their own changes: the blades never squared
+(#129, since squared: the frame's blade roll is applied per side and pinned
+against the web's rendered blades), and the seat and pelvis sit below the
+web's (#130).
 
 ### Blender Phase 3: environment and water (complete)
 

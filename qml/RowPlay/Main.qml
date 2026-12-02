@@ -1387,6 +1387,13 @@ ApplicationWindow {
             // pixel-diversity assertions — uncompressed P6 is trivial to
             // parse without an image crate.
             result.saveToFile(Settings.screenshotDir + "/" + name + ".ppm")
+            // The rower's blades as rendered in this grab (#129; the gate
+            // test checks the roll and, at the phase shots, its state).
+            if (name === "replay-row" || name === "replay-ghost"
+                    || /^phase-row-[a-z]+$/.test(name)) {
+                console.log("gate blades " + name + ": "
+                            + detailColumn.children[3].gateBladeReport())
+            }
             if (root.gateSceneCloseup) {
                 // Same seek, close-up camera.
                 root.gateSceneCloseup = false
