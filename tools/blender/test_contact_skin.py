@@ -20,6 +20,22 @@ class ContactInstrumentTests(unittest.TestCase):
             self.assertEqual(view.size,(4,3))
             self.assertEqual(view.getpixel((0,0)),(0,128,0,255))
 
+    def test_native_view_crops_a_hidpi_grab_in_device_pixels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)
+            # A 4x5 point window at 2x: a 1 point top bar over a 4x3 point view
+            # that starts 1 point down, with 1 point left below it.
+            held=Image.new('RGBA',(8,10),'red')
+            held.paste(Image.new('RGBA',(8,6),'green'),(0,2))
+            held.save(output/'sample.png')
+            record={'name':'sample','viewport':[4,3],'viewportOrigin':[0,1],'devicePixelRatio':2}
+            view=native_view(record,output)
+            self.assertEqual(view.size,(8,6))
+            self.assertEqual({view.getpixel((x,y)) for x in (0,7) for y in (0,5)},{(0,128,0,255)})
+            # The same grab read as 1x would take the top bar and a quarter of the view.
+            del record['devicePixelRatio']
+            self.assertEqual(native_view(record,output).size,(4,3))
+
     def test_triangle_interiors_edges_and_degenerate_edges(self):
         triangles = np.array([[[0., 0., 0.], [2., 0., 0.], [0., 2., 0.]]])
         points = np.array([[.5, .5, 3.], [1., -2., 0.], [2., 2., 0.]])
