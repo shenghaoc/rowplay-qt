@@ -14,6 +14,7 @@ use rowplay_platform::token_store::SecretToken;
 use rowplay_viewmodel::settings::{Language, timezone_matches, timezone_options, unit_options};
 
 use crate::backend::AppState;
+use crate::backend::gate::{self, GateProfile, GateWalk};
 
 /// Backend for the settings screen (Studio's `SettingsView` state).
 pub struct SettingsBackend {
@@ -43,6 +44,10 @@ pub struct SettingsBackend {
     /// The quick gate profile (`ROWPLAY_GATE_PROFILE=quick`): the walk stops
     /// after the first replay capture. The default is the full walk.
     gate_quick: bool,
+    /// The gate profile's name (`full`, `quick` or `captures`), for the log.
+    gate_profile: String,
+    /// The switches that set the walk's step sequence (`gate::next_step`).
+    gate_walk: GateWalk,
     /// URL of the gate's keyboard helper (`ROWPLAY_GATE_KEYS_QML`, set by
     /// `tests/qml_runtime_gate.rs`): QtTest key events, kept out of the app's
     /// QML module (issue #143). Empty outside the gate.
@@ -127,6 +132,8 @@ impl Default for SettingsBackend {
             );
         }
 
+        let profile =
+            GateProfile::parse(crate::backend::test_env("ROWPLAY_GATE_PROFILE").as_deref());
         SettingsBackend {
             has_token: state.has_token(),
             demo_mode_enabled: prefs.demo_mode_enabled,
@@ -155,8 +162,13 @@ impl Default for SettingsBackend {
             sync_mock_mode: crate::backend::test_env("ROWPLAY_SYNC_MOCK").is_some(),
             gate_member_check: crate::backend::test_env("ROWPLAY_GATE_MEMBER_CHECK")
                 .unwrap_or_default(),
-            gate_quick: crate::backend::test_env("ROWPLAY_GATE_PROFILE")
-                .is_some_and(|profile| profile == "quick"),
+            gate_quick: profile == GateProfile::Quick,
+            gate_profile: profile.name().to_owned(),
+            gate_walk: GateWalk {
+                profile,
+                phase_shots: crate::backend::test_env("ROWPLAY_PHASE_SHOTS").is_some(),
+                bench: crate::backend::test_env("ROWPLAY_REPLAY_BENCH").is_some(),
+            },
             gate_keys_url: crate::backend::test_env("ROWPLAY_GATE_KEYS_QML").unwrap_or_default(),
             quality_index: i32::from(prefs.replay_quality.unwrap_or(1)),
             quality_labels: vec![
@@ -256,6 +268,7 @@ impl SettingsBackend {
     // Quick gate profile: shell, languages, member check, mock syncs and one
     // replay load (AGENTS.md, "Gate profiles").
     qproperty!("gateQuick", Member = gate_quick, Constant);
+    qproperty!("gateProfile", Member = gate_profile, Constant);
     // The gate's keyboard helper (tests/qml/GateKeys.qml): real key events
     // for the date fields' Tab path (issue #143).
     qproperty!("gateKeysUrl", Member = gate_keys_url, Constant);
@@ -334,6 +347,17 @@ impl SettingsBackend {
             .into_iter()
             .map(|index| index as i32)
             .collect()
+    }
+
+    /// The gate step after `step`, or -1 when the walk quits
+    /// (`gate::next_step`; AGENTS.md, "Gate profiles").
+    #[qslot]
+    fn gate_next_step(&self, step: i32) -> i32 {
+        u32::try_from(step)
+            .ok()
+            .and_then(|step| gate::next_step(self.gate_walk, step))
+            .and_then(|next| i32::try_from(next).ok())
+            .unwrap_or(-1)
     }
 
     #[qslot]

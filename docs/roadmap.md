@@ -226,7 +226,10 @@ Status: delivered (this PR).
   is code. The classifier and its cases live in `tools/ci/` 2026-12-02: the app runs in two parallel worker jobs,
   `App walk (debug)` and `App release gate`, behind an aggregate
   `App (ubuntu-24.04)` check, none waiting for the Qt-free job; the
-  step-529 job folded into the walk job; Qt comes from a plain cache.)
+  step-529 job folded into the walk job; Qt comes from a plain cache.
+  The walk is then split: `App walk (debug)` runs `full` with the phase
+  shots off and `App captures` runs the new `captures` profile, and
+  `backend::gate` pins that the two cover the whole walk.)
 - Docs: README, LICENSE and `LICENSES/`, `ASSET_PROVENANCE.md`, ADRs
   0001–0006, `docs/source-map.md` (web → Swift → Rust),
   `docs/qt-bridges-notes.md`, `.kiro/specs/phase-00-bootstrap/` and

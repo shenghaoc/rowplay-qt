@@ -1500,18 +1500,23 @@ ApplicationWindow {
                 root.grabScreen(root.gateSceneGrabName)
                 return
             }
-            root.gateStep += 1
-            // Quick profile (ROWPLAY_GATE_PROFILE=quick): the shell, all six
-            // languages, the member check, the mock syncs and the first
-            // replay load, then teardown and the closing steps from 200 on
-            // (menus, sidebar, settings over a replay, dialogs). No other
-            // sport, ghost, tiers, phase shots or strip.
-            // The replay's keys run once, after the first replay's capture,
-            // in both profiles (the full walk carries on at step 55).
-            if (root.gateStep === 55) root.gateKeyContractReplay()
-            if (Settings.gateQuick && root.gateStep === 55) root.gateStep = 84
+            // The profile's sequence (ROWPLAY_GATE_PROFILE) is Rust's
+            // gate::next_step: full, quick (shell, languages, member check,
+            // syncs, the first replay load, then the closing steps from 200
+            // on) or captures (start-up, the rower, the phase shots and the
+            // strip). -1 ends the walk.
+            var finished = root.gateStep
+            var next = finished === 0 ? 1 : Settings.gateNextStep(finished)
+            if (next < 0) {
+                root.gateQuit()
+                return
+            }
+            root.gateStep = next
+            // The replay's keys run once, after the first replay's capture
+            // (step 54), in the profiles that take it.
+            if (finished === 54) root.gateKeyContractReplay()
             if (root.gateStep === 1)
-                console.log("gate profile:", Settings.gateQuick ? "quick" : "full")
+                console.log("gate profile:", Settings.gateProfile)
             console.log("gate step", root.gateStep)
             root.gateFrameMarkStep = root.gateStep
             switch (root.gateStep) {
@@ -1698,8 +1703,8 @@ ApplicationWindow {
             // computed from the demo timelines (see the phase-scan notes in
             // the Phase 7 tasks); each seek-then-settle lands the same
             // frame on every run.
+            // Reached only with ROWPLAY_PHASE_SHOTS (gate::next_step).
             case 66:
-                if (!Settings.phaseShots) { root.gateStep = 83; break }
                 break
             case 67: Replay.loadWorkout(1001); Replay.loadGhost(1002); break
             case 68: Replay.seek(0.49995); root.grabSettledScene("phase-row-catch"); break
@@ -1746,8 +1751,8 @@ ApplicationWindow {
             case 84: Replay.setQualityIndex(1); Replay.loadGhost(-1); Library.closeReplay(); Library.clearSelection(); break
             // Bench mode (ROWPLAY_REPLAY_BENCH=1): measure 600 frames per
             // sport × tier on hardware GL. Runs after the normal gate.
+            // Reached only with ROWPLAY_REPLAY_BENCH (gate::next_step).
             case 85:
-                if (!Settings.benchMode) { root.gateStep = 199; break }
                 Library.selectWorkout(1001)
                 Library.requestReplay(false)
                 root.gateAwaitingReplay = true
@@ -1897,7 +1902,6 @@ ApplicationWindow {
             // The localized gap must fit together with all four gauges at the
             // compact width. Check every locale after live retranslation.
             case 232:
-                if (Settings.gateQuick) { root.gateQuit(); break }
                 Library.requestReplay(false)
                 root.gateAwaitingReplay = true
                 root.width = Theme.px(480)
