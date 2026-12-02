@@ -99,17 +99,45 @@ fn remove_stale_captures(dir: &Path) {
     }
 }
 
-/// The walk's profile, `ROWPLAY_GATE_PROFILE`: `full` (the default and what
-/// CI runs) or `quick` (the shell, all six languages, the member check, the
-/// mock syncs and the first replay load). AGENTS.md, "Gate profiles".
-fn gate_profile_is_quick() -> bool {
-    match std::env::var("ROWPLAY_GATE_PROFILE").as_deref() {
-        Err(_) | Ok("full") => false,
-        Ok("quick") => true,
-        Ok(other) => {
-            panic!("unknown ROWPLAY_GATE_PROFILE {other:?}: use \"quick\" or \"full\"")
+/// The walk's profile, `ROWPLAY_GATE_PROFILE` (AGENTS.md, "Gate profiles";
+/// the app's `backend::gate` holds each profile's steps).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Profile {
+    /// The whole walk (the default).
+    Full,
+    /// The shell, all six languages, the member check, the mock syncs and
+    /// the first replay load.
+    Quick,
+    /// Start-up, the rower, the phase shots, their close-ups and the
+    /// step-529 strip; needs `ROWPLAY_PHASE_SHOTS`. CI runs it beside the
+    /// full walk with the phase shots off.
+    Captures,
+}
+
+impl Profile {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Quick => "quick",
+            Self::Captures => "captures",
         }
     }
+}
+
+fn gate_profile() -> Profile {
+    let profile = match std::env::var("ROWPLAY_GATE_PROFILE").as_deref() {
+        Err(_) | Ok("full") => Profile::Full,
+        Ok("quick") => Profile::Quick,
+        Ok("captures") => Profile::Captures,
+        Ok(other) => panic!(
+            "unknown ROWPLAY_GATE_PROFILE {other:?}: use \"full\", \"quick\" or \"captures\""
+        ),
+    };
+    assert!(
+        profile != Profile::Captures || std::env::var_os("ROWPLAY_PHASE_SHOTS").is_some(),
+        "the captures profile takes the phase shots: set ROWPLAY_PHASE_SHOTS=1"
+    );
+    profile
 }
 
 /// The accent rule (ADR 0018, `Theme.resolveAccent`), stated over Qt's
@@ -365,7 +393,7 @@ const BOUND_HITS: [&str; 3] = ["frames never settled", "load timed out", "grab t
 /// the log. A silence well past a bound's nominal 18 s means the gate timer
 /// itself ran slow (timer throttling). Returns the report and the entry
 /// latency, if the log carried one.
-fn walk_timing(log: &str, quick: bool) -> (String, Option<f64>) {
+fn walk_timing(log: &str, profile: &str) -> (String, Option<f64>) {
     let lines = timed_lines(log);
     let mut steps: Vec<(f64, u32)> = Vec::new();
     let mut latencies: Vec<(u32, f64)> = Vec::new();
@@ -402,7 +430,6 @@ fn walk_timing(log: &str, quick: bool) -> (String, Option<f64>) {
             None,
         );
     };
-    let profile = if quick { "quick" } else { "full" };
     let mut report = String::new();
     let _ = writeln!(
         report,
@@ -478,7 +505,7 @@ fn walk_timing_reads_phases_entry_and_stall_signatures() {
     46.000 qml: gate step 85
     47.000 qml: gate bench: done
 ";
-    let (report, entry) = walk_timing(log, false);
+    let (report, entry) = walk_timing(log, "full");
     assert_eq!(entry, Some(13.5), "{report}");
     for expected in [
         "gate walk (full profile): 47.0 s of app log",
@@ -784,6 +811,174 @@ fn qml_names_no_font_tabular_numbers_enum() {
     );
 }
 
+/// The shell walk's assertions: languages, members, accent, keys, syncs,
+/// settings over a replay, the date range, timezones and width classes.
+/// Every profile but `captures` runs these steps.
+fn assert_shell_walk(combined: &str, quick: bool) {
+    // The gate logs its language probes; their presence proves the walk ran
+    // and that translations loaded and retranslated live instead of falling
+    // back to message ids.
+    assert!(
+        combined.contains("gate i18n en: Dashboard"),
+        "translations did not load (qsTrId fell back to ids)\noutput:\n{combined}"
+    );
+    assert!(
+        combined.contains("gate i18n zh:") && !combined.contains("gate i18n zh: nav.dashboard"),
+        "live language switch to zh did not retranslate\noutput:\n{combined}"
+    );
+    assert!(
+        combined.contains("gate speed focus: true"),
+        "the checked playback speed did not take keyboard focus\noutput:\n{combined}"
+    );
+    if !quick {
+        for locale in ["en", "zh", "de", "es", "fr", "ja"] {
+            let expected = format!("gate compact gap: {locale} fits true");
+            assert!(
+                combined.contains(&expected),
+                "localized gap or metric chips overflow the compact HUD ({locale})\n{combined}"
+            );
+        }
+    }
+    // Singleton properties: every member QML references must resolve on the
+    // qtbridge object. A missing registration reads as `undefined` and
+    // produces no QML warning at all, so this is the only thing that catches
+    // it.
+    let members = referenced_members();
+    assert!(
+        members.len() > 50,
+        "member scan found only {} references — the scanner is stale",
+        members.len()
+    );
+    assert!(
+        !combined.contains("gate members unresolved:"),
+        "QML references singleton members that do not resolve (a missing \
+         qproperty! registration reads as `undefined` with no QML error):\n{}",
+        combined
+            .lines()
+            .filter(|line| line.contains("gate members"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+    assert!(
+        combined.contains("gate members:") && combined.contains("resolved"),
+        "the member check did not run\noutput:\n{combined}"
+    );
+
+    assert_accent_rule(combined);
+    assert_keyboard_contract(combined);
+    // A gate tick that fires while a step runs must be dropped (Main.qml, gateTimer): the key contracts
+    // process events, and a slow machine once ran the next step in the middle of one.
+    assert!(
+        combined.contains("gate tick re-entrancy: ok")
+            && !combined.contains("gate tick re-entrancy: FAILED"),
+        "the gate timer let a tick run inside another\noutput:\n{combined}"
+    );
+
+    // The mock sync must complete and land in the cache, not the demo data.
+    assert!(
+        combined.contains("gate sync: sync.done"),
+        "end-to-end mock sync did not complete\noutput:\n{combined}"
+    );
+    assert!(
+        combined.contains("library 17 cache"),
+        "mock sync did not populate the cache with the 17 demo workouts\noutput:\n{combined}"
+    );
+    // Incremental behaviour, end to end through the worker thread: the first
+    // sync saves everything, the second skips everything (fetching no
+    // details) and reports the web's "caught up" result, and a full re-sync
+    // ignores the cache again.
+    assert!(
+        combined.contains("gate resync: sync.incrementalDone added 0 skipped 17"),
+        "an incremental re-sync over an unchanged library must skip every \
+         detail\noutput:\n{combined}"
+    );
+    assert!(
+        combined.contains("gate full: sync.done added 17 skipped 0"),
+        "a full re-sync must re-download every detail\noutput:\n{combined}"
+    );
+
+    // Settings opened over a replay close it on the way in: Back then lands
+    // on the workout with no replay left presented, and Replay opens again
+    // instead of being refused as already presented (block reason 4).
+    assert!(
+        combined.contains("gate settings over the replay: screen 1 closed"),
+        "settings opened over a replay must close it, and Back return to the \
+         workout\n\napp log:\n{}",
+        common::gate_log_lines(combined)
+    );
+    assert!(
+        combined.contains("gate replay reopened: screen 3 block 0"),
+        "Replay must open again after settings closed it\n\napp log:\n{}",
+        common::gate_log_lines(combined)
+    );
+
+    // Issue #143: the range typed into the date fields and committed with
+    // Tab. Each Tab emits editingFinished, whose setDateRange resets the
+    // list model while the view re-enters roleNames(); a release build
+    // aborted there. The list must then show exactly the filtered rows.
+    let tab_line = combined
+        .lines()
+        .find_map(|line| {
+            line.split_once("gate date range via Tab: ")
+                .map(|(_, rest)| rest)
+        })
+        .unwrap_or_else(|| {
+            panic!(
+                "the date range Tab step did not run\n\napp log:\n{}",
+                common::gate_log_lines(combined)
+            )
+        });
+    let fields: Vec<&str> = tab_line.split_whitespace().collect();
+    let count = |label: &str| -> i64 {
+        fields
+            .iter()
+            .position(|field| *field == label)
+            .and_then(|at| fields.get(at + 1))
+            .and_then(|value| value.parse().ok())
+            .unwrap_or_else(|| panic!("no {label} count in \"{tab_line}\""))
+    };
+    assert!(
+        tab_line.starts_with("focus moved | range 2026-05-20 2026-05-31 |"),
+        "Tab did not move the focus to the To field, or the typed range did \
+         not reach Library: \"{tab_line}\""
+    );
+    let (rows, total, view) = (count("rows"), count("of"), count("view"));
+    assert!(
+        rows > 0 && rows < total && view == rows,
+        "the typed range must filter some rows, and the list must show them \
+         after the reset: \"{tab_line}\""
+    );
+
+    // A date the range refuses marks its own field, and the timezone
+    // picker's filter keeps New York alone for "york".
+    for expected in [
+        "gate date range: from refused to accepted",
+        "gate timezone filter: york keeps 1 of 48",
+    ] {
+        assert!(
+            combined.contains(expected),
+            "missing \"{expected}\"\n\napp log:\n{}",
+            common::gate_log_lines(combined)
+        );
+    }
+
+    // The width classes: in a medium window the sidebar is a drawer, which
+    // a chosen workout closes on its way to the workout; a compact window
+    // reaches the replay; back at full width the sidebar is beside the
+    // content again.
+    for expected in [
+        "gate width classes: medium 1 drawer closed screen 1",
+        "gate width classes: compact 0 drawer closed screen 3",
+        "gate width classes: full expanded or wider sidebar beside the content",
+    ] {
+        assert!(
+            combined.contains(expected),
+            "missing \"{expected}\"\n\napp log:\n{}",
+            common::gate_log_lines(combined)
+        );
+    }
+}
+
 #[test]
 fn shell_walk_produces_no_qml_runtime_errors() {
     // The walk saves per-screen captures here; on a fresh CI checkout the
@@ -795,7 +990,11 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         std::fs::create_dir_all(&dir).expect("create screenshot directory");
         remove_stale_captures(Path::new(&dir));
     }
-    let quick = gate_profile_is_quick();
+    let profile = gate_profile();
+    let quick = profile == Profile::Quick;
+    // The captures profile runs no shell screen: only the scan, the replay
+    // inventories and the phase shots apply to it.
+    let shell = profile != Profile::Captures;
     let mut command = Command::new(env!("CARGO_BIN_EXE_rowplay-app"));
     command
         .env("ROWPLAY_SMOKE_GATE", "1")
@@ -848,7 +1047,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         std::fs::create_dir_all(&dir).expect("create artifact directory");
         std::fs::write(Path::new(&dir).join("gate-log.txt"), &combined).expect("save the gate log");
     }
-    let (timing, entry) = walk_timing(&combined, quick);
+    let (timing, entry) = walk_timing(&combined, profile.name());
     eprintln!("{timing}");
     if let Some(entry) = entry {
         if entry > ENTRY_BUDGET_SECONDS {
@@ -873,167 +1072,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         "gate walk exited with {}\nstderr:\n{stderr}",
         output.status
     );
-    // The gate logs its language probes; their presence proves the walk ran
-    // and that translations loaded and retranslated live instead of falling
-    // back to message ids.
-    assert!(
-        combined.contains("gate i18n en: Dashboard"),
-        "translations did not load (qsTrId fell back to ids)\noutput:\n{combined}"
-    );
-    assert!(
-        combined.contains("gate i18n zh:") && !combined.contains("gate i18n zh: nav.dashboard"),
-        "live language switch to zh did not retranslate\noutput:\n{combined}"
-    );
-    assert!(
-        combined.contains("gate speed focus: true"),
-        "the checked playback speed did not take keyboard focus\noutput:\n{combined}"
-    );
-    if !quick {
-        for locale in ["en", "zh", "de", "es", "fr", "ja"] {
-            let expected = format!("gate compact gap: {locale} fits true");
-            assert!(
-                combined.contains(&expected),
-                "localized gap or metric chips overflow the compact HUD ({locale})\n{combined}"
-            );
-        }
-    }
-    // Singleton properties: every member QML references must resolve on the
-    // qtbridge object. A missing registration reads as `undefined` and
-    // produces no QML warning at all, so this is the only thing that catches
-    // it.
-    let members = referenced_members();
-    assert!(
-        members.len() > 50,
-        "member scan found only {} references — the scanner is stale",
-        members.len()
-    );
-    assert!(
-        !combined.contains("gate members unresolved:"),
-        "QML references singleton members that do not resolve (a missing \
-         qproperty! registration reads as `undefined` with no QML error):\n{}",
-        combined
-            .lines()
-            .filter(|line| line.contains("gate members"))
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
-    assert!(
-        combined.contains("gate members:") && combined.contains("resolved"),
-        "the member check did not run\noutput:\n{combined}"
-    );
-
-    assert_accent_rule(&combined);
-    assert_keyboard_contract(&combined);
-    // A gate tick that fires while a step runs must be dropped (Main.qml, gateTimer): the key contracts
-    // process events, and a slow machine once ran the next step in the middle of one.
-    assert!(
-        combined.contains("gate tick re-entrancy: ok")
-            && !combined.contains("gate tick re-entrancy: FAILED"),
-        "the gate timer let a tick run inside another\noutput:\n{combined}"
-    );
-
-    // The mock sync must complete and land in the cache, not the demo data.
-    assert!(
-        combined.contains("gate sync: sync.done"),
-        "end-to-end mock sync did not complete\noutput:\n{combined}"
-    );
-    assert!(
-        combined.contains("library 17 cache"),
-        "mock sync did not populate the cache with the 17 demo workouts\noutput:\n{combined}"
-    );
-    // Incremental behaviour, end to end through the worker thread: the first
-    // sync saves everything, the second skips everything (fetching no
-    // details) and reports the web's "caught up" result, and a full re-sync
-    // ignores the cache again.
-    assert!(
-        combined.contains("gate resync: sync.incrementalDone added 0 skipped 17"),
-        "an incremental re-sync over an unchanged library must skip every \
-         detail\noutput:\n{combined}"
-    );
-    assert!(
-        combined.contains("gate full: sync.done added 17 skipped 0"),
-        "a full re-sync must re-download every detail\noutput:\n{combined}"
-    );
-
-    // Settings opened over a replay close it on the way in: Back then lands
-    // on the workout with no replay left presented, and Replay opens again
-    // instead of being refused as already presented (block reason 4).
-    assert!(
-        combined.contains("gate settings over the replay: screen 1 closed"),
-        "settings opened over a replay must close it, and Back return to the \
-         workout\n\napp log:\n{}",
-        common::gate_log_lines(&combined)
-    );
-    assert!(
-        combined.contains("gate replay reopened: screen 3 block 0"),
-        "Replay must open again after settings closed it\n\napp log:\n{}",
-        common::gate_log_lines(&combined)
-    );
-
-    // Issue #143: the range typed into the date fields and committed with
-    // Tab. Each Tab emits editingFinished, whose setDateRange resets the
-    // list model while the view re-enters roleNames(); a release build
-    // aborted there. The list must then show exactly the filtered rows.
-    let tab_line = combined
-        .lines()
-        .find_map(|line| {
-            line.split_once("gate date range via Tab: ")
-                .map(|(_, rest)| rest)
-        })
-        .unwrap_or_else(|| {
-            panic!(
-                "the date range Tab step did not run\n\napp log:\n{}",
-                common::gate_log_lines(&combined)
-            )
-        });
-    let fields: Vec<&str> = tab_line.split_whitespace().collect();
-    let count = |label: &str| -> i64 {
-        fields
-            .iter()
-            .position(|field| *field == label)
-            .and_then(|at| fields.get(at + 1))
-            .and_then(|value| value.parse().ok())
-            .unwrap_or_else(|| panic!("no {label} count in \"{tab_line}\""))
-    };
-    assert!(
-        tab_line.starts_with("focus moved | range 2026-05-20 2026-05-31 |"),
-        "Tab did not move the focus to the To field, or the typed range did \
-         not reach Library: \"{tab_line}\""
-    );
-    let (rows, total, view) = (count("rows"), count("of"), count("view"));
-    assert!(
-        rows > 0 && rows < total && view == rows,
-        "the typed range must filter some rows, and the list must show them \
-         after the reset: \"{tab_line}\""
-    );
-
-    // A date the range refuses marks its own field, and the timezone
-    // picker's filter keeps New York alone for "york".
-    for expected in [
-        "gate date range: from refused to accepted",
-        "gate timezone filter: york keeps 1 of 48",
-    ] {
-        assert!(
-            combined.contains(expected),
-            "missing \"{expected}\"\n\napp log:\n{}",
-            common::gate_log_lines(&combined)
-        );
-    }
-
-    // The width classes: in a medium window the sidebar is a drawer, which
-    // a chosen workout closes on its way to the workout; a compact window
-    // reaches the replay; back at full width the sidebar is beside the
-    // content again.
-    for expected in [
-        "gate width classes: medium 1 drawer closed screen 1",
-        "gate width classes: compact 0 drawer closed screen 3",
-        "gate width classes: full expanded or wider sidebar beside the content",
-    ] {
-        assert!(
-            combined.contains(expected),
-            "missing \"{expected}\"\n\napp log:\n{}",
-            common::gate_log_lines(&combined)
-        );
+    if shell {
+        assert_shell_walk(&combined, quick);
     }
 
     // Phase 5b: structural equipment inventory check. The scene logs
@@ -1311,7 +1351,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // same test as the walk: a separate #[test] runs in its own process
     // concurrently and reads the directory before the walk has saved the
     // captures (CI Linux, fresh checkout, fails deterministically).
-    if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR") {
+    if let (true, Some(dir)) = (shell, std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR")) {
         for sport in sports {
             let ppm = Path::new(&dir).join(format!("replay-{sport}.ppm"));
             let bytes = std::fs::read(&ppm).unwrap_or_else(|error| {
@@ -1333,7 +1373,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // sets the light and with its shadow off (the quick profile skips the
     // cycle). Only checked under a real GPU backend — the offscreen QPA
     // does not render View3D content, so its captures are flat.
-    if !quick && std::env::var("QSG_RHI_BACKEND").is_ok() {
+    if profile == Profile::Full && std::env::var("QSG_RHI_BACKEND").is_ok() {
         if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR") {
             let read = |name: &str| {
                 let ppm = Path::new(&dir).join(format!("{name}.ppm"));

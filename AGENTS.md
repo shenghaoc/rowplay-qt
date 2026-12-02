@@ -192,13 +192,25 @@ hooks it is compiled out of release builds.
   equipment, grip and venue assertions: its venue must load before the
   first sport switch and match its tier inventory. The shadow check needs
   the tier cycle's High pair, so it runs in `full` only.
+- `captures` runs only what the phase shots, their close-ups and the
+  step-529 strip need: start-up (step 1), the workout the replay opens on
+  (50), the route push (52), the rower (53), the tier the shots are taken
+  at (65), the shots and the strip (66–83) and the teardown (84). It needs
+  `ROWPLAY_PHASE_SHOTS=1`. It runs the forbidden-pattern scan, the
+  equipment, grip, texture and venue checks on what it loads, and the phase
+  shots' assertions; the shell's assertions are the full walk's.
+  `backend::gate::next_step` holds every profile's sequence, and its unit
+  test pins that `full` without phase shots and `captures` together run
+  every step of `full` with phase shots.
 
 Which one to run:
 
-- **CI runs `full` on every pull request**, in the `App walk (debug)` job,
-  with the phase shots, close-ups and step-529 strip. Nothing here changes
-  that. The `App release gate` job runs `quick` once more in a release build
-  (below), in parallel.
+- **CI runs the full walk on every pull request, split across two jobs in
+  parallel:** `App walk (debug)` runs `full` with the phase shots off, and
+  `App captures` runs `captures` with the phase shots, close-ups and strip.
+  Locally, `full` with `ROWPLAY_PHASE_SHOTS=1 ROWPLAY_PHASE_CLOSEUPS=1`
+  remains the pre-merge walk: it is both in one run. The `App release gate`
+  job runs `quick` once more in a release build (below).
 - **A change to bridge or model code, or a qtbridge, CXX or Rust toolchain
   bump, also runs `quick` in release** before pushing. Optimisation changes
   what qtbridge's re-entrant calls see: issue #143 aborted every release
@@ -301,29 +313,34 @@ test)`, `MSRV (Qt-free crates)` and `App (ubuntu-24.04)`. The MSRV check's
 name carries no version: raising the minimum (`rust-version` in
 `Cargo.toml` and the job's toolchain, together) renames no required check.
 
-The app is checked by two worker jobs and one aggregate job, and none of
+The app is checked by three worker jobs and one aggregate job, and none of
 them waits for the Qt-free job: everything after `Change scope` starts at
 once.
 
 - `App walk (debug)` builds the app, verifies the CXX generator alignment,
   and runs the unit tests and the `qml_runtime_gate`, `asset_hashes` and
-  `viewport_assert_selftest` binaries with the full walk, phase shots and
-  close-ups on. It uploads `gate-log`, `screenshots` and
-  `step529-straddle`, and checks the strip's 21 frames.
+  `viewport_assert_selftest` binaries with the full walk and the phase
+  shots off. It uploads `gate-log` and `screenshots`.
+- `App captures` runs `qml_runtime_gate` with the `captures` profile, the
+  phase shots and close-ups on (Gate profiles). It uploads
+  `gate-log-captures`, `screenshots-phase` and `step529-straddle`, and
+  checks the strip's 21 frames.
 - `App release gate` runs `cargo clippy -p rowplay-app --all-targets`, the
   `smoke_screenshot` test (uploaded as `screenshot-smoke`) and the release
   quick walk (`gate-log-release`).
-- `App (ubuntu-24.04)`, the required check, compiles nothing. It needs both
-  workers and passes only when both succeeded; on a docs-only pull request
+- `App (ubuntu-24.04)`, the required check, compiles nothing. It needs all three
+  workers and passes only when all three succeeded; on a docs-only pull request
   it prints a notice and passes. A skipped or cancelled worker on a code
   change fails it.
 
-Every test of `rowplay-app` runs in exactly one worker at the debug
-profile: a new test binary is added to one of the two lists in `ci.yml`.
+Every test of `rowplay-app` runs in exactly one of the walk and release
+jobs at the debug profile: a new test binary is added to one of their two
+lists in `ci.yml`. `App captures` runs `qml_runtime_gate` again, for the
+other half of the walk.
 The workers may be skipped at job level because they are not required
 checks. Each worker has its own `rust-cache` key.
 
-Both workers set Qt up with `.github/actions/qt-linux`: it restores the Qt
+All three workers set Qt up with `.github/actions/qt-linux`: it restores the Qt
 tree with `actions/cache` and runs `install-qt-action` (no cache, no apt
 step) only on a miss, so a hit pays neither aqt's `pip install` nor the
 action's apt list. One step exports the environment the action sets
@@ -372,7 +389,7 @@ packaging scripts. Rules:
   - On such a pull request the Qt-free job checks out the tree and runs
     only `git diff --check`. The MSRV job and the `App (ubuntu-24.04)` check print a notice
     and nothing else: no Rust, no Qt, no apt packages, no gate walk, no
-    artifacts. The two app workers are skipped.
+    artifacts. The app workers are skipped.
   - Markdown that something reads stays code. `asset_hashes.rs` reads
     `ASSET_PROVENANCE.md`, and the asset and fixture manifest tests police
     the Markdown under `assets/`, `tests/fixtures/` and `i18n/`. No script
@@ -393,7 +410,7 @@ packaging scripts. Rules:
   by design: a hosted runner is not a Plasma desktop on a real GPU, and an Xvfb job
   is not Plasma-native evidence (`tools/kde/README.md`).
 - The app workers upload the gate's timestamped app log (`gate-log`,
-  `gate-log-release`) whenever the walk writes one, also when it fails.
+  `gate-log-captures`, `gate-log-release`) whenever the walk writes one, also when it fails.
 - `App release gate` runs the quick walk in a release build (debug
   assertions on, for the gate's hooks). Through the aggregate it is part of
   the required `App (ubuntu-24.04)` check: a defect that only optimisation exposes fails the pull request
@@ -787,8 +804,9 @@ push costs a CI round of about five minutes with warm caches.
 - **Recapture only the screens a change touches.** A change to one screen
   needs that screen's captures compared against the base
   (`tools/capture-diff.py <base> <branch> settings`), not the whole set. CI
-  uploads every PNG capture on every run: the `screenshots` artifact, plus
-  the step-529 strip as `step529-straddle`. Link that run instead of
+  uploads every PNG capture on every run: the `screenshots` artifact, the
+  phase shots as `screenshots-phase`, and the step-529 strip as
+  `step529-straddle`. Link that run instead of
   re-attaching captures. The PPMs that `tools/capture-diff.py` reads are
   not uploaded, so it compares local walks. Shared replay code
   (`ReplayScene.qml`, the replay backend, materials, assets) touches every
