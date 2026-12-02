@@ -59,11 +59,11 @@
     },
     "rowplay-athlete-v5.contract.json": {
       "bytes": 136134,
-      "sha256": "24c7fc21f10f50e66570ae4cad051ddbba2cb910f26a49399d177d0f150d5069"
+      "sha256": "33a40a78fafce581494c959cad685e195d9cce74c3ade59bcb328bb4d9f2c4fc"
     },
     "rowplay-athlete-v5.glb": {
       "bytes": 2028700,
-      "sha256": "99300aaa716a8df2cff2fa35b4df44f6d5bfe60d8358866cce94b1c89ca928eb"
+      "sha256": "54c1363fc57f1c44de4702f5d5e98865c6b40653aa77a166305acc391200f060"
     },
     "sources/rowplay-human-base-male-v1.4.1.blend": {
       "bytes": 2246454,
@@ -292,7 +292,7 @@
   },
   "athlete": {
     "identity": "rowplay-athlete-v5",
-    "blender": "5.2.2 LTS",
+    "blender": "5.3.0",
     "targetTriangles": 60000,
     "ceilingTriangles": 75000,
     "triangles": 48632,

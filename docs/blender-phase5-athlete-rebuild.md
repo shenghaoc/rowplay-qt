@@ -101,7 +101,7 @@ names/hierarchies survive. Final palm/flesh/closure calibration is pending.
 ## Export and runtime
 
 `tools/blender/export_athlete.py` validates the saved source and exports
-eight material primitives in Blender 5.2.2. It creates no artistic
+eight material primitives in Blender 5.3.0. It creates no artistic
 geometry. The repeat export is byte-identical for both GLB and contract.
 The source SHA is required explicitly, and an incorrect SHA fails before
 the source is opened. Ordinary Cargo builds need only committed outputs.

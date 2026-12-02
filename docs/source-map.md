@@ -62,7 +62,7 @@ bytes and distinguish CC0 anatomy from MIT modifications. The governance
 commit is an ancestor of the first asset commit. No generator of the human
 geometry is retained.
 
-`export_athlete.py` consumes the saved source under Blender 5.2.2, validates
+`export_athlete.py` consumes the saved source under Blender 5.3.0, validates
 19 semantic and 32 helper joints, normalized four-influence skinning,
 inverse binds, topology, eight material roles and the 75k triangle ceiling,
 and exports 48,632 triangles. The immutable V4 clips are basis-converted

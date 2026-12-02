@@ -7991,7 +7991,7 @@
       "sha256": "1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457"
     },
     "modifications": "MIT RowPlay modelling, rig, weights and material regions; CC0 anatomical base retained",
-    "blender": "5.2.2",
+    "blender": "5.3.0",
     "exporter": "tools/blender/export_athlete.py",
     "motionSource": {
       "path": "assets/replay/rowplay-athlete-v4.glb",
@@ -8002,6 +8002,6 @@
   "runtimeArtifact": {
     "filename": "rowplay-athlete-v5.glb",
     "bytes": 2028700,
-    "sha256": "99300aaa716a8df2cff2fa35b4df44f6d5bfe60d8358866cce94b1c89ca928eb"
+    "sha256": "54c1363fc57f1c44de4702f5d5e98865c6b40653aa77a166305acc391200f060"
   }
 }

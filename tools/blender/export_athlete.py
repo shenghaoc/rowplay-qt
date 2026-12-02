@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Validate and export the reviewed V5 .blend; this tool models nothing.
 
-Run with Blender 5.2.2, for example::
+Run with Blender 5.3.0, for example::
 
     blender -b --python tools/blender/export_athlete.py -- --source-sha256 SHA
 
@@ -28,7 +28,7 @@ BASE = ROOT / 'assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.ble
 BASE_SHA = '1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457'
 V4_SHA = 'a564a4dbd4922e2ba76ef21a23f5bf0eb1b0180846548f9d7110e55ffd8f760e'
 CONTRACT_SHA = '62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3'
-BLENDER = (5, 2, 2)
+BLENDER = (5, 3, 0)
 ROLES = tuple('athlete-' + r for r in
               ('skin', 'fabric', 'shorts', 'footwear', 'hair', 'trim', 'eye', 'face-detail'))
 TARGET, CEILING = 60_000, 75_000

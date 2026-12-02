@@ -472,7 +472,16 @@ The candidate is blocked at native acceptance; do not mark Phase 5 complete
 or begin Layer C from these outputs. `docs/blender-phase5-athlete-rebuild.md`
 records the measured fixed-posture reach blocker and remaining visual defects.
 
-Use Blender **5.2.2** and the reviewed source SHA from MANIFEST.json. Pass it
+Use Blender **5.3.0** and the reviewed source SHA from MANIFEST.json.
+
+The export pin moved from 5.2.2 LTS to 5.3.0 on 2026-12-02 (macOS). The
+source `.blend` is unchanged. Under 5.3.0 the GLB's binary chunk and every
+measurement in the contract are identical to the 5.2.2 export; only the
+glTF `asset.generator` string and the contract's `blender` field and GLB
+hash differ. The repeat export below was byte-identical for both files.
+The other authored assets keep their 5.2.2 pins.
+
+Pass the source SHA
 explicitly, rather than hashing arbitrary newly edited bytes to bless them:
 
 ```sh
