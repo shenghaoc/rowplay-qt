@@ -22,10 +22,12 @@ the earlier phases established. Decision record: ADR 0012.
 - R1.1 macOS: `rowplay-qt.app` (arm64) and a compressed `.dmg`; the bundle
   is self-contained (no Mach-O references the Qt install by path) and
   carries Info.plist, the `.icns`, and the licence texts.
-- R1.2 Windows: an Inno Setup installer (`…-setup.exe`, per-user by
-  default, all-users on request) and a portable `.zip`; both hold
-  `rowplay-qt.exe`, the deployed Qt tree, the licence texts and the VC++
-  runtime installer.
+- R1.2 Windows: a per-machine Inno Setup installer (`…-setup.exe`,
+  administrator rights, Program Files) and a portable `.zip`; both hold
+  `rowplay-qt.exe`, the deployed Qt tree and the licence texts. The
+  installer installs the VC++ runtime when it is missing and stops if that
+  fails; the zip carries the runtime DLLs its binaries import, app-local
+  (revised 2026-12-03, #175; first shipped per-user by default).
 - R1.3 Linux: an x86_64 AppImage with the desktop entry, icon, AppStream
   metadata and licence texts; runs under X11 and Wayland.
 - R1.4 Every artifact has a `.sha256` sidecar; a tag build also publishes a

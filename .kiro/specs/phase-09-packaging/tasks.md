@@ -69,6 +69,23 @@
   (R1.2). Measured on the Windows leg of `release.yml` (run 35449652423,
   first attempt): launch check ok in 2.8 s under the native platform,
   `…-setup.exe` 35 MB, `.zip` 54 MB, both with `.sha256`.
+- [x] T6a VC++ runtime (#175, found during #83). windeployqt had staged no
+  `vc_redist.x64.exe` locally or on CI ("VCINSTALLDIR is not set"), so the
+  installer skipped the runtime silently.
+  - `windows.ps1` enters the Visual Studio developer environment and fails
+    without the redistributable.
+  - The installer is per-machine. It runs the redistributable before copying
+    anything, stops on a failure exit code, and removes an earlier per-user
+    install.
+  - The zip carries an app-local CRT found by `dumpbin /dependents`.
+  - Verified on Windows 11 (2026-12-03):
+    - Both trees launch-checked, and the zip's exe loads `VCRUNTIME140*` and
+      `MSVCP140*` from its own folder.
+    - A stub redistributable exiting 2 stopped setup with exit code 7, before
+      any file was copied.
+    - Upgrade from a per-user install: that install was uninstalled first,
+      leaving one install in Program Files with an HKLM entry, and the
+      installed exe passed the launch check.
 - [x] T7 `.github/workflows/release.yml`: package matrix on PR / dispatch /
   tag, draft release with `SHA256SUMS` on tags (R4.1–R4.3).
 - [x] T8 Documentation: ADR 0012 + completed ADR index, README (install,

@@ -57,13 +57,55 @@ imports only `QtQuick3D`, which `qml/RowPlay/Replay/*.qml` already imports.
 2. Stage `rowplay-qt.exe`, `rowplay-qt.ico`, `LICENSE`, `licenses/`.
 3. `windeployqt --release --compiler-runtime --qmldir qml` copies the DLLs,
    plugins, QML modules and `vc_redist.x64.exe` (the Rust and Qt binaries
-   link the VC++ runtime dynamically).
-4. `launch-check.py` on the staged exe (the `windows` platform).
-5. `ISCC.exe` compiles `packaging/windows/rowplay-qt.iss` (`/DAppVersion`,
-   `/DStageDir`, `/DOutDir`): fixed `AppId` GUID, per-user default with an
-   all-users dialog, optional desktop icon, runs `vc_redist` quietly when it
-   was staged, offers to launch. `Compress-Archive` makes the portable zip.
-6. `Get-FileHash` sidecars.
+   link the VC++ runtime dynamically). windeployqt finds the redistributable
+   only through `VCINSTALLDIR`; without it, it warns, stages none and still
+   exits 0. So unless `VCINSTALLDIR`, `VCToolsRedistDir` and `dumpbin` are
+   all present, the script locates Visual Studio with `vswhere` and enters
+   its developer environment (`Launch-VsDevShell.ps1 -Arch amd64`) first,
+   and it fails unless exactly `vc_redist.x64.exe` was staged (found during
+   #83: the nightly package had shipped without it). The same environment
+   lets windeployqt find `dxcompiler.dll` and `dxil.dll` in the Windows SDK,
+   which that package lacked too.
+4. Portable tree: a copy of the staged tree without `vc_redist.x64.exe`,
+   plus an app-local VC++ runtime next to `rowplay-qt.exe`.
+   - `dumpbin /dependents` lists the imports of every exe and DLL in the
+     tree, delay loads included.
+   - The names in the runtime's DLL families (`vcruntime*`, `msvcp*`,
+     `concrt*`, `vccorlib*`), closed over those DLLs' own imports, are
+     copied from `%VCToolsRedistDir%\x64\Microsoft.VC143.CRT`.
+   - A name missing there fails the script, and so does a scan that finds
+     none.
+   - The Universal CRT (`ucrtbase.dll`, `api-ms-win-crt-*`) is part of
+     Windows 10 and 11 and is not copied.
+   - The installer's tree never gets these DLLs: it installs the runtime
+     machine-wide instead.
+5. `launch-check.py` on both trees' exe (the `windows` platform).
+6. `ISCC.exe` compiles `packaging/windows/rowplay-qt.iss` (`/DAppVersion`,
+   `/DStageDir`, `/DOutDir`) from the staged tree: fixed `AppId` GUID,
+   per-machine (`PrivilegesRequired=admin`, `{autopf}` = Program Files, the
+   uninstall entry under HKLM), optional desktop icon, offers to launch.
+   - It refuses to compile without `vc_redist.x64.exe` in the staging tree.
+     The redistributable is not installed into `{app}`.
+   - `PrepareToInstall` runs before any file is copied.
+     - It extracts the redistributable to `{tmp}` and runs it with
+       `/install /quiet /norestart`, unless the registry
+       (`HKLM\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64`, both
+       views) already records the same or a newer runtime.
+     - Exit codes 0 and 1638 (a newer runtime is present) pass, and 3010
+       passes with a restart request at the end. Any other code stops setup
+       with a message naming the code and the runtime's download link.
+       Nothing of rowplay is installed then.
+     - It then looks for a per-user install of the same AppId (the
+       installer's earlier default, registered under HKCU). It runs that
+       install's uninstaller silently and waits for its key to go; if the
+       key stays, setup stops and asks the user to uninstall it in Settings.
+       Only the account setup runs as is checked, so a per-user install
+       made by another account is not seen.
+   - `/DVCRedistVersion=99.0.0.0` forces the redistributable to run on a
+     machine that has the runtime, which is how the exit-code handling is
+     tested.
+   - `Compress-Archive` packs the portable tree into the zip.
+7. `Get-FileHash` sidecars.
 
 ## Linux (`tools/package/linux.sh`)
 
