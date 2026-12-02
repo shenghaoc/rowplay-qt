@@ -195,6 +195,20 @@ including MSRV, and are deliberately synchronized by hand with the local and
 release pins. Dependency and other action updates remain subject to PR review
 and CI; the exact qtbridge pin is retained until a deliberate upgrade.
 
+## Gate capture check (2026-12-02, refs issue #102)
+
+Hardware GL on Intel iris saved replay grabs that were transparent, nearly
+white and, for the bike, almost byte-identical to the ski. The gate now checks
+every replay grab once it is saved (`backend/capture_check.rs`). It refuses a
+grab that is fully transparent, a view one colour covers 60 % of, or a sport
+switch that changed under 20 % of the view's tiles. It logs the issue's
+statistics for every grab, exits with status 3 after the walk and fails the
+gate test with the cause. `ROWPLAY_GATE_GRAB=window` adds the second grab path
+(`QQuickWindow::grabWindow`), and `ROWPLAY_GATE_GRAB=swap` issues each grab
+from the next `frameSwapped`. The root cause on iris is still open: the
+hypothesis matrix needs that host. AGENTS.md ("Gate profiles") holds the
+thresholds and the figures measured under llvmpipe.
+
 ## Phase 0 — Bootstrap
 
 Status: delivered (this PR).

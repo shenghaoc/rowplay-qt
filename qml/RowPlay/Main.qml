@@ -1259,12 +1259,25 @@ ApplicationWindow {
     // test turns "gate step N" / "gate frame after step N" into latencies
     // (replay entry is step 52's).
     property int gateFrameMarkStep: 0
+    // A grab deferred to the next presented frame (ROWPLAY_GATE_GRAB=swap).
+    property var gateSwapGrab: null
+    property bool gateSwapGrabNow: false
     onFrameSwapped: {
         if (!root.gateMode) return
         root.gateRenderedFrames += 1
         if (root.gateFrameMarkStep > 0) {
             console.log("gate frame after step", root.gateFrameMarkStep)
             root.gateFrameMarkStep = 0
+        }
+        if (root.gateSwapGrab) {
+            var grab = root.gateSwapGrab
+            root.gateSwapGrab = null
+            root.gateSwapGrabNow = true
+            try {
+                root.grabScreen(grab.name, grab.item)
+            } finally {
+                root.gateSwapGrabNow = false
+            }
         }
     }
     // A capture right after the scene changed (sport, effective tier,
@@ -1357,57 +1370,99 @@ ApplicationWindow {
         }
         grabPending = true
         grabWaits = 0
+        // ROWPLAY_GATE_GRAB=swap (issue #102): issue the grab from the next
+        // presented frame's frameSwapped instead of the gate timer's tick.
+        if (Settings.gateGrabOnSwap && !gateSwapGrabNow) {
+            gateSwapGrab = { "name": name, "item": item }
+            root.update()
+            return
+        }
         var target = item ? item : shellRoot
+        var base = Settings.screenshotDir + "/" + name
+        // ROWPLAY_GATE_GRAB=window (issue #102): QQuickWindow::grabWindow
+        // renders a frame into the window's own buffer and reads it back,
+        // where grabToImage renders the shell again into an offscreen layer.
+        // It needs the QtTest helper and grabs the shell only.
+        if (Settings.gateGrabWindow && !item && gateKeys.item) {
+            console.log("gate screenshot",
+                        gateKeys.item.grabWindow(shellRoot, base) ? "saved" : "FAILED",
+                        base + ".png")
+            root.grabLanded(name, item)
+            return
+        }
         target.grabToImage(function(result) {
-            var path = Settings.screenshotDir + "/" + name + ".png"
+            var path = base + ".png"
             console.log("gate screenshot",
                         result.saveToFile(path) ? "saved" : "FAILED", path)
             // A PPM twin (same callback, same pixels) feeds the gate test's
             // pixel-diversity assertions — uncompressed P6 is trivial to
             // parse without an image crate.
-            result.saveToFile(Settings.screenshotDir + "/" + name + ".ppm")
-            if (root.gateSceneCloseup && name.indexOf("-closeup") < 0) {
-                // Same seek, close-up camera: settle again so the swapped
-                // lens has rendered, then re-enter grabScreen for the twin.
-                // gateAwaitingScene holds the walk; grabPending releases so
-                // the settle branch is reachable on the next ticks.
-                root.gateSceneCloseup = false
-                Replay.setCloseupCamera(true)
-                root.grabPending = false
-                root.gateAwaitingScene = true
-                root.gateSceneFramesTarget = root.gateRenderedFrames + 3
-                root.gateSceneWaits = 0
-                root.gateSceneTicks = 0
-                root.gateSceneTicksNeeded = 1
-                root.gateSceneGrabName = name + "-closeup"
-                console.log("gate scene: settling", root.gateSceneGrabName,
-                            "from", root.gateRenderedFrames, "frames")
-                return
-            }
-            if (name.indexOf("-closeup") >= 0) {
-                Replay.setCloseupCamera(false)
-            }
-            if (root.gateSceneUnshadowed) {
-                // Same frame, the key light's shadow off: settle again so it
-                // has rendered, then re-enter grabScreen for the twin.
-                root.gateSceneUnshadowed = false
-                detailColumn.children[3].shadowsSuppressed = true
-                root.grabPending = false
-                root.gateAwaitingScene = true
-                root.gateSceneFramesTarget = root.gateRenderedFrames + 3
-                root.gateSceneWaits = 0
-                root.gateSceneTicks = 0
-                root.gateSceneTicksNeeded = 1
-                root.gateSceneGrabName = name + "-unshadowed"
-                console.log("gate scene: settling", root.gateSceneGrabName,
-                            "from", root.gateRenderedFrames, "frames")
-                return
-            }
-            if (name.indexOf("-unshadowed") >= 0) {
-                detailColumn.children[3].shadowsSuppressed = false
-            }
-            root.grabPending = false
+            result.saveToFile(base + ".ppm")
+            root.grabLanded(name, item)
         })
+    }
+
+    // Issue #102: every replay grab is checked once its files are saved
+    // (backend/capture_check.rs). A fully transparent grab, a flat replay
+    // view or the previous sport's frame is logged as "gate capture
+    // REFUSED" with its likely cause, and the walk exits non-zero at its
+    // end. Popups and the 2D screens are not checked.
+    function gateCheckCapture(name, item) {
+        var scene = detailColumn.children[3]
+        if (item || root.screenIndex !== 3 || !scene || !scene.visible)
+            return
+        var view = scene.mapToItem(shellRoot, 0, 0, scene.width, scene.height)
+        console.log("gate capture", Settings.gateCheckCapture(
+                        name, Replay.sportIndex, Qt.platform.pluginName,
+                        view.x / shellRoot.width, view.y / shellRoot.height,
+                        view.width / shellRoot.width, view.height / shellRoot.height))
+    }
+
+    // A capture's files are saved: check it, then take the twin it asks for
+    // (close-up, unshadowed) or release the walk.
+    function grabLanded(name, item) {
+        root.gateCheckCapture(name, item)
+        if (root.gateSceneCloseup && name.indexOf("-closeup") < 0) {
+            // Same seek, close-up camera: settle again so the swapped
+            // lens has rendered, then re-enter grabScreen for the twin.
+            // gateAwaitingScene holds the walk; grabPending releases so
+            // the settle branch is reachable on the next ticks.
+            root.gateSceneCloseup = false
+            Replay.setCloseupCamera(true)
+            root.grabPending = false
+            root.gateAwaitingScene = true
+            root.gateSceneFramesTarget = root.gateRenderedFrames + 3
+            root.gateSceneWaits = 0
+            root.gateSceneTicks = 0
+            root.gateSceneTicksNeeded = 1
+            root.gateSceneGrabName = name + "-closeup"
+            console.log("gate scene: settling", root.gateSceneGrabName,
+                        "from", root.gateRenderedFrames, "frames")
+            return
+        }
+        if (name.indexOf("-closeup") >= 0) {
+            Replay.setCloseupCamera(false)
+        }
+        if (root.gateSceneUnshadowed) {
+            // Same frame, the key light's shadow off: settle again so it
+            // has rendered, then re-enter grabScreen for the twin.
+            root.gateSceneUnshadowed = false
+            detailColumn.children[3].shadowsSuppressed = true
+            root.grabPending = false
+            root.gateAwaitingScene = true
+            root.gateSceneFramesTarget = root.gateRenderedFrames + 3
+            root.gateSceneWaits = 0
+            root.gateSceneTicks = 0
+            root.gateSceneTicksNeeded = 1
+            root.gateSceneGrabName = name + "-unshadowed"
+            console.log("gate scene: settling", root.gateSceneGrabName,
+                        "from", root.gateRenderedFrames, "frames")
+            return
+        }
+        if (name.indexOf("-unshadowed") >= 0) {
+            detailColumn.children[3].shadowsSuppressed = false
+        }
+        root.grabPending = false
     }
 
     Timer {
@@ -1445,6 +1500,7 @@ ApplicationWindow {
                 }
                 console.log("gate screenshot: grab timed out, continuing")
                 root.grabPending = false
+                root.gateSwapGrab = null
             }
             if (root.gateAwaitingSync) {
                 if (Sync.isRunning) {
@@ -1515,8 +1571,14 @@ ApplicationWindow {
             // The replay's keys run once, after the first replay's capture
             // (step 54), in the profiles that take it.
             if (finished === 54) root.gateKeyContractReplay()
-            if (root.gateStep === 1)
+            if (root.gateStep === 1) {
                 console.log("gate profile:", Settings.gateProfile)
+                console.log("gate grab path:", (!Settings.gateGrabWindow ? "grabToImage"
+                            : gateKeys.item ? "grabWindow"
+                            : "grabToImage (grabWindow needs the QtTest helper, ROWPLAY_GATE_KEYS_QML)")
+                            + (Settings.gateGrabOnSwap ? ", from the next frameSwapped"
+                                                        : ", from the gate timer"))
+            }
             console.log("gate step", root.gateStep)
             root.gateFrameMarkStep = root.gateStep
             switch (root.gateStep) {
