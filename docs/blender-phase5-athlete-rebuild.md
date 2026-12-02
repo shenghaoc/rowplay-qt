@@ -113,11 +113,17 @@ identity. The exporter verifies that premise. The Rust test compares the
 animated world skin rotation deltas against those actual binds, including
 between keys. Using V4's node TRS as its bind pose is an instrument error.
 
-Qt Balsam converts only V5. Build-time static material properties bind the
+V4 is the athlete the app runs. Ordinary builds convert and package V4, as
+on `main`. A build with the `athlete-v5` feature of `rowplay-app` converts
+and packages V5 instead (`cargo test -p rowplay-app --features athlete-v5`;
+`ROWPLAY_CARGO_FEATURES=athlete-v5` for the packaging scripts). The first
+version of this branch ran V5 unconditionally; that was withdrawn on
+2026-12-02 because V5 is not accepted. For V5, build-time static material
+properties bind the
 eight explicit roles to the existing Theme colours while preserving the
 source's PBR values and albedo. No runtime discovery or new frame crossing
-is introduced. V4 bytes remain immutable audit inputs and are neither
-converted nor packaged. Historical schema/type identifiers remain for
+is introduced. V4 bytes are unchanged. `build.rs` checks that the GLB and
+contract it reads come from one export. Historical schema/type identifiers remain for
 compatibility; the source/output asset identity is explicitly V5.
 
 ## Native evidence in progress

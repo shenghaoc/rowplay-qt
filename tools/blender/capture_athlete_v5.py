@@ -82,7 +82,9 @@ def build_capture(out):
     targets = [t for t in package['targets'] if t['kind'] == ['bin'] and t['name'] == 'rowplay-app']
     if len(targets) != 1:
         raise ValueError('ambiguous application target')
-    command = ['cargo', 'build', '--locked', '-p', package['id'], '--message-format=json-render-diagnostics']
+    # The app runs V4 unless this feature is on; this instrument measures the V5 candidate.
+    command = ['cargo', 'build', '--locked', '-p', package['id'], '--features', 'athlete-v5',
+               '--message-format=json-render-diagnostics']
     log = out/'cargo-build.jsonl'
     with log.open('w') as output:
         subprocess.run(command, cwd=ROOT, stdout=output, check=True)

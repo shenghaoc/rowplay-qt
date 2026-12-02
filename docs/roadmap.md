@@ -14,14 +14,24 @@ The owner has accepted Route 3A under
 exact reviewed CC0 Human Base Meshes v1.4.1 snapshot, with a 60k exported
 triangle target and 75k hard ceiling. Phase 5.4 is in progress in draft PR
 #141 (the dependent athlete candidate), not complete;
-V4 remains the production baseline until the replacement is integrated and
-accepted. The 7.8 m shell
-contract, chase camera and loop remain the baseline too.
-The draft V5 rebuild now runs in Qt but is **blocked at Layer B acceptance**:
-native deformation needs refinement and anatomical palm reach cannot meet
-the fixed BikeErg posture/hood geometry. See the
-[measured blocker and options](blender-phase5-athlete-rebuild.md).
-Layer C has not started; this is not an accepted athlete freeze.
+Two athletes exist, with different status:
+
+- **V4** is the accepted production athlete. It is the one the app converts,
+  packages and runs, and the one the web parity assertions apply to.
+- **V5** is the draft rebuild, a candidate that is **not accepted**. Only a
+  build with the `athlete-v5` feature converts, packages and runs it. It is
+  **blocked at Layer B acceptance**: native deformation needs refinement,
+  and its anatomical arm cannot reach the BikeErg and SkiErg hand targets
+  that V4's longer arm reaches. See the
+  [measured blocker and options](blender-phase5-athlete-rebuild.md).
+  Layer C has not started; this is not an accepted athlete freeze.
+
+Licences: V4 is MIT (rowplay) over a CC0-1.0 base, as vendored. V5's
+`.blend`, GLB and contract are `MIT AND CC0-1.0` (CC0 anatomical base, MIT
+RowPlay modifications), and its unchanged source snapshot is CC0-1.0. All
+tooling is GPL-3.0-or-later. `ASSET_PROVENANCE.md` has the file rows.
+
+The 7.8 m shell contract, chase camera and loop remain the baseline too.
 See `docs/blender-audit.md` and `tools/blender/README.md` for completed work.
 Missing SkiErg/BikeErg venue furniture remains tracked in #121. Do not claim
 macOS verification from Linux captures.

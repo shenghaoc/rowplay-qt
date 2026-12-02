@@ -57,6 +57,7 @@ cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings     # add --workspace where Qt is installed
 cargo build -p rowplay-app                    # needs qmake on PATH (or QMAKE=/path/to/qmake)
 cargo run -p rowplay-app                      # the Phase 4 shell (demo data by default)
+cargo test -p rowplay-app --features athlete-v5   # the modelled V5 athlete candidate instead of V4 (not accepted)
 cargo test -p rowplay-app --test qml_runtime_gate        # QML runtime-error gate (any QPA)
 # headless screenshot + gate test (Linux, Mesa):
 QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
@@ -601,7 +602,11 @@ The audit/recommendation owner checkpoint is now satisfied: ADR 0019 records
 the 2026-09-27 acceptance of Route 3A using only the exact reviewed CC0 Human
 Base Meshes v1.4.1 male snapshot, with a 60,000 exported-triangle target and
 75,000 hard ceiling for the whole athlete. Phase 5.4 is authorized, not
-complete; Route 4 still requires a further owner decision. Preserve the
+complete; Route 4 still requires a further owner decision. V4 is the
+athlete the app runs until the owner accepts V5: the `athlete-v5` Cargo
+feature of `rowplay-app` builds, packages and tests the V5 candidate
+instead, and the grip counts the gate expects differ by athlete (the web's
+for V4, V5's own for the candidate). Preserve the
 governance → authored athlete/runtime → final contact `gh-stack` ancestry.
 Calibrate helpers, digit chains and contact assumptions against the final
 mesh. Modelled humans use reviewed `.blend` sources with deterministic
@@ -659,11 +664,14 @@ Concept2 token. Cache failures never silently fall back to demo data.
 - The common assets under `assets/replay/authored/` are MIT (ADR 0002)
   because the owner holds their copyright and their provenance is clean, not
   because a script generated them.
-  - ADR 0019's exact athlete exception preserves its CC0 anatomical base
-    and MIT RowPlay modifications as `MIT AND CC0-1.0`; the unchanged
-    approved source snapshot itself is `CC0-1.0`. No other source is authorized.
-  - Each gets an MIT row in `ASSET_PROVENANCE.md`, which the asset tests
-    check.
+  - The one exception is ADR 0019's athlete. Its three modelled files
+    (`rowplay-athlete-v5.blend`, `.glb` and `.contract.json`) are
+    `MIT AND CC0-1.0`: a CC0 anatomical base with MIT RowPlay modifications.
+    The unchanged approved source snapshot under `authored/sources/` is
+    `CC0-1.0`. No other source is authorized.
+  - Each asset gets a row in `ASSET_PROVENANCE.md` with its licence, which
+    the asset tests check: MIT, except those four files, whose rows carry
+    the licences above.
   - Record there every input taken from elsewhere, with its source and
     licence, and keep any attribution it requires. An input is anything the
     asset takes from outside: a web constant, a vendored pack's names or

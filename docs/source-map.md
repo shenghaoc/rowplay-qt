@@ -47,8 +47,8 @@ Rust replay state/timing, motion graph, 225-float frame, sport semantics,
 equipment/target ownership, 19 semantic bones, 32 helper roles/hierarchy and
 the digit-chain/solver concepts. Actual transforms, helper geometry, digit
 lengths, closure calibration, all weights and final skin acceptance must be
-re-derived from the final modelled anatomy. V4 remains active pending those
-implementation and acceptance gates; its bytes and audit evidence remain
+re-derived from the final modelled anatomy. V4 remains the athlete the app
+runs pending those implementation and acceptance gates; its bytes and audit evidence remain
 historical inputs after switching. Phase 5.4 is authorized, not complete;
 Phase 5.0's corrected reference and equipment stay fixed, with whole-system
 fit deferred to Phase 6 and water effects to Phase 7.
@@ -71,10 +71,23 @@ and the 225-float frame survive. New hand frames and terminal lengths come
 from the source contract; legacy calibration remains for V4 parity tests.
 Final flesh/closure calibration is pending.
 
-`build.rs` consumes committed V5 outputs and converts only V5 with Balsam.
-It binds eight material roles statically to Theme colours and saved PBR
-values. V4 GLB/contract and historical evidence remain unchanged audit
-references; neither V4 asset is packaged/converted on this branch. No
+`build.rs` converts and embeds one athlete. By default that is V4, the
+accepted athlete the app runs. With the `athlete-v5` feature of
+`rowplay-app` it is the V5 candidate, whose eight material roles it binds
+statically to Theme colours and saved PBR values; for V4 it declares the
+same eight role materials with `MaterialRole::spec()`'s values, so the scene
+declares one `Athlete` for either pack. Before reading either pack it checks
+that the GLB and the contract come from one export
+(`athlete::verify_export_pair`: the contract's `runtimeArtifact` length and
+SHA-256). V4 GLB/contract and historical evidence are unchanged.
+
+The gate's grip counts differ by athlete, on purpose. The web's counts
+(RowErg 10/10, SkiErg 8/10, BikeErg 10/10) are properties of the V4 hand
+and stay the V4 parity assertion. V5 is a different hand: SkiErg 10/10
+(its pinkies reach the pole grip), BikeErg 10/10, RowErg 8/10 with both
+thumbs recorded as open. That is a divergence from the web by construction,
+not a port defect; `crates/rowplay-viewmodel/tests/athlete_v5.rs` holds the
+measurements. No
 RuntimeLoader, runtime discovery, download, Blender build dependency or
 additional per-frame bridge crossing is introduced. Historical `V4Athlete`
 and schema names remain compatibility identifiers, not asset identity.

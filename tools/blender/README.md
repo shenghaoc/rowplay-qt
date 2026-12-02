@@ -260,7 +260,7 @@ the accepted Route 3A source exception and **60,000 exported-triangle target /
 75,000 hard ceiling** for the entire athlete. Reject exports above 75k;
 60,001–75,000 needs measured justification. Regional allocations are guidance,
 not independent hard caps or minimums; the old 40k proposal is inactive.
-Phase 5.4 is authorized, not complete. V4 remains active until replacement
+Phase 5.4 is authorized, not complete. V4 remains the athlete the app runs until replacement
 integration/acceptance and stays an immutable audit input afterwards. Follow the
 [Phase 5 work order](../../.kiro/specs/blender-05-athlete-contact/tasks.md).
 The final reviewed `.blend` owns anatomy, rig/helpers and all new skin weights.
@@ -494,8 +494,10 @@ material primitives, UV/albedo and no image dependencies/extensions. It
 rejects >75,000 triangles and reports the 60,000 target separately. It adds
 only the immutable V4 motion channels expressed in the new rest bases;
 Rust evaluates them and Balsam removes component animations. Normal builds
-use committed GLB/contract and need no Blender. Historical V4 stays untouched
-for its existing audit/parity tools and is no longer packaged.
+use committed GLB/contract and need no Blender. Historical V4 stays untouched.
+It is still the athlete ordinary builds package; V5 is built and packaged
+only with `--features athlete-v5` until the owner accepts it;
+`capture_athlete_v5.py` builds its binary with that feature.
 
 Commit all instruments and inputs before capturing, and run captures alone.
 Python needs numpy and Pillow (analysis also imports the existing audit
