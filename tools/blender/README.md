@@ -476,6 +476,7 @@ python3 tools/blender/athlete_skin.py build/athlete-light --contacts
 python3 tools/blender/athlete_skin.py build/athlete-dark
 cargo build -p rowplay-app # rebuild: the capture's binary embeds the instrumented QML
 python3 -m unittest discover -s tools/blender -p 'test_athlete*.py'
+python3 -m unittest discover -s tools/blender -p 'test_capture.py'  # both capture tools' steps run past the gate walk
 blender -b -noaudio --python-exit-code 1 \
   --python tools/blender/test_athlete_export_blender.py
 ```

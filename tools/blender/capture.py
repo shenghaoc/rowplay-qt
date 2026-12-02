@@ -21,18 +21,22 @@ def replace_once(text, old, new):
     return text.replace(old, new)
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--scheme", choices=("light", "dark"), default="light")
-    parser.add_argument("--baseline", action="store_true")
-    parser.add_argument("--baseline-ref", default="main")
-    args = parser.parse_args()
-    output = args.output.resolve()
-    output.mkdir(parents=True, exist_ok=False)
-    main_path = ROOT / "qml/RowPlay/Main.qml"
-    scene_path = ROOT / "qml/RowPlay/Replay/ReplayScene.qml"
-    original_main, original_scene = main_path.read_text(), scene_path.read_text()
+# The gate walk's sequence is Rust's `gate::next_step`, which ends the walk
+# past the full walk's last step (246). A capture's own steps, from 300 on,
+# count up by one instead.
+NEXT_STEP = '            var next = finished === 0 ? 1 : Settings.gateNextStep(finished)'
+FIRST_CAPTURE_STEP = 300
+
+
+def continue_past_the_walk(main_qml):
+    """Let the instrumented walk run the capture's own steps (300 on)."""
+    return replace_once(main_qml, NEXT_STEP, NEXT_STEP.replace(
+        'Settings.gateNextStep(finished)',
+        f'finished >= {FIRST_CAPTURE_STEP - 1} ? finished + 1 : Settings.gateNextStep(finished)'))
+
+
+def instrument(original_main):
+    """The gate's Main.qml with this capture's steps."""
     text = replace_once(original_main,
         '            case 61: Replay.loadGhost(-1); break  // dismiss ghost',
         '            case 61: Replay.loadGhost(-1); Replay.seek(0.50091); '
@@ -56,6 +60,22 @@ def main():
                         "            switch (root.gateStep) {\n" + "\n".join(cases))
     anchor = '            result.saveToFile(Settings.screenshotDir + "/" + name + ".ppm")'
     text = replace_once(text, anchor, anchor + '\n            console.log("ART_FRAME " + JSON.stringify({name: name, frame: Array.prototype.slice.call(Replay.poseFrame), grip: Replay.gripPoses, tier: Replay.effectiveQuality}))')
+    return continue_past_the_walk(text)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--scheme", choices=("light", "dark"), default="light")
+    parser.add_argument("--baseline", action="store_true")
+    parser.add_argument("--baseline-ref", default="main")
+    args = parser.parse_args()
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    main_path = ROOT / "qml/RowPlay/Main.qml"
+    scene_path = ROOT / "qml/RowPlay/Replay/ReplayScene.qml"
+    original_main, original_scene = main_path.read_text(), scene_path.read_text()
+    text = instrument(original_main)
     try:
         main_path.write_text(text)
         if args.baseline:
