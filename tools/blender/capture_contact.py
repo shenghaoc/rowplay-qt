@@ -7,11 +7,31 @@ Samples use the existing 2000-step debug clock: fallback 30 spm,
 distance = step * 3 m; the capture manifest records this explicitly.
 """
 
+# Workout id -> (capture name, replay step of the 2000-step cycle).
+#
+# The first names of each sport are its technique phases. The others are the
+# worst step of a measure over the dense sweep (2026-12-02, the athlete
+# tests in `crates/rowplay-viewmodel/tests/athlete.rs`), so the evidence
+# covers the extremes and not only the phases:
+#
+# - row-radial: the largest radial deviation of a wrist (36.3 degrees).
+# - row-reach: the largest hand residual against the handle (26.4 mm).
+# - ski-lock: the closed hand's arm has run out of reach late in the pull,
+#   and the hip hinge has just arrived (2.7 degrees).
+# - ski-pull-ulnar: the largest ulnar deviation in the pull (67.2 degrees).
+# - ski-release-pivot: the largest pole pivot in the release (70.9 degrees).
+# - ski-pivot: the largest pole pivot of the cycle (74.1 degrees).
+# - ski-ulnar: the largest ulnar deviation of the cycle (80.8 degrees).
+#
+# The BikeErg has none: its hands sit on fixed hoods, and its wrist and hand
+# residual are the same at every step.
 SAMPLES = {
     1001: [('row-catch', 0), ('row-middrive', 380), ('row-finish', 760),
-           ('row-halfslide', 1380)],
+           ('row-halfslide', 1380), ('row-radial', 731), ('row-reach', 1731)],
     1003: [('ski-approach', 1900), ('ski-plant', 0), ('ski-pull', 300),
-           ('ski-release', 540), ('ski-recovery', 1100)],
+           ('ski-release', 540), ('ski-recovery', 1100), ('ski-lock', 462),
+           ('ski-pull-ulnar', 434), ('ski-release-pivot', 651),
+           ('ski-pivot', 1294), ('ski-ulnar', 1999)],
     1004: [('bike-top', 0), ('bike-quarter', 500)],
 }
 
