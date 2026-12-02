@@ -86,6 +86,11 @@
     - Upgrade from a per-user install: that install was uninstalled first,
       leaving one install in Program Files with an HKLM entry, and the
       installed exe passed the launch check.
+    - The real redistributable, forced with `/DVCRedistVersion=99.0.0.0`,
+      ran elevated and exited 0 (the same runtime version was present), and
+      setup completed over the per-machine install.
+    - The silent uninstall removed `{app}`, the HKLM entry and the Start menu
+      folder, and left the machine-wide runtime installed.
 - [x] T7 `.github/workflows/release.yml`: package matrix on PR / dispatch /
   tag, draft release with `SHA256SUMS` on tags (R4.1–R4.3).
 - [x] T8 Documentation: ADR 0012 + completed ADR index, README (install,
