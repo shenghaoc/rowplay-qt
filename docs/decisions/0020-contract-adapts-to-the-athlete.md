@@ -116,9 +116,10 @@ bone, and so the trunk and arms, about the lateral axis.
 - The dense 2000-step sweep (2026-12-02,
   `closure_residuals_and_continuity_over_the_dense_sweep`) records what
   stays open. The BikeErg is closed and continuous. On the RowErg the hands
-  miss by up to 8.4 mm and the wrist jumps 97.3 mm in one step near the
-  finish. On the SkiErg the hands miss by up to 94.3 mm and the wrist jumps
-  102.3 mm in one step. These are recorded as open, not accepted. The
+  miss by up to 4.5 mm and the wrist jumps 27.2 mm in one step, which is
+  the web reference rig's level (4.5 mm and 25.1 mm). On the SkiErg the hands miss by up to 94.3 mm and the wrist jumps
+  102.3 mm in one step. The SkiErg figures are recorded as open, not
+  accepted. The
   figures, with the web reference rig's for comparison, are in
   [the rebuild document](../blender-phase5-athlete-rebuild.md).
 - Skin contact is a separate measurement (Layer B). A closed solver contact

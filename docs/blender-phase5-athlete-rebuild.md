@@ -570,15 +570,25 @@ movement of the wrist in one step.
 | BikeErg wrist jump | 0.02 mm | |
 | BikeErg hinge change per step | at most 0.000099 rad | no hinge |
 | RowErg feet | 92.4 mm (Phase 6) | 31.3 mm |
-| RowErg hands | up to 8.4 mm | 4.5 mm |
-| RowErg wrist jump | **97.3 mm** in one step, near the finish (step 695) | 25.1 mm |
+| RowErg hands | up to 4.5 mm | 4.5 mm |
+| RowErg wrist jump | 27.2 mm in one step | 25.1 mm |
 | SkiErg hands | up to **94.3 mm** | 9.0 mm |
 | SkiErg wrist jump | **102.3 mm** in one step (step 576) | 29.1 mm |
 
-The BikeErg is closed and continuous. The RowErg and SkiErg hand residuals
-and wrist jumps are recorded as open, not accepted. The dense sweep finds
-more than the 100-step sweep does: SkiErg hands 94.3 mm against 87.5 mm,
-and RowErg hands 8.4 mm against 4.5 mm.
+The BikeErg is closed and continuous. The RowErg hands and wrist are now at
+the web reference rig's level. The SkiErg hand residual and wrist jump are
+recorded as open, not accepted. The dense sweep finds more than the
+100-step sweep does: SkiErg hands 94.3 mm against 87.5 mm.
+
+The first sweep recorded RowErg hands at 8.4 mm and a 97.3 mm wrist jump.
+Both were one defect, found when CI's Linux run read 4.5 mm where macOS
+read 8.4 mm. The athlete's right scull hand turns half a turn from the
+oar's frame on every frame, and the web's `setFromUnitVectors` port read
+some exactly opposite pairs as identical: their `dot + 1` was one ULP of 1
+with a zero cross product. The right hand then flipped for single frames
+(step 1561 on arm64). `quat_from_unit_vectors` in `rowplay-core` now takes
+the half turn there too, and
+`opposite_unit_vectors_take_a_half_turn_whatever_their_rounding` pins it.
 
 ## Candidate findings and remaining work
 

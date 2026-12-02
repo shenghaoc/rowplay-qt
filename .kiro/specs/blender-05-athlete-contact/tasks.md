@@ -298,10 +298,14 @@ Decisions and changes of 2026-12-02:
   digit-contact counts: RowErg 8/10 (both thumbs open, recorded and not
   accepted, until Layer C), SkiErg 10/10, BikeErg 10/10. `rowplay-core`'s
   `grip_closure_parity` keeps the pure closure's web parity.
-- [ ] **Open after the adaptation (dense 2000-step sweep).** RowErg: the
-  wrist jumps 97.3 mm in one step near the finish, and the hands miss by up
-  to 8.4 mm. SkiErg: the hands miss by up to 94.3 mm, and the wrist jumps
-  102.3 mm in one step. Recorded as open, not accepted
+- [x] **RowErg one-frame hand flip.** The right scull hand flipped for
+  single frames (8.4 mm residual, 97.3 mm wrist jump): the unit-vector
+  rotation read some exactly opposite pairs as identical. Corrected in
+  `rowplay-core`'s `quat_from_unit_vectors`; the RowErg is now at the web
+  reference rig's level (hands 4.5 mm, wrist jump 27.2 mm against 25.1 mm).
+- [ ] **Open after the adaptation (dense 2000-step sweep).** SkiErg: the
+  hands miss by up to 94.3 mm, and the wrist jumps 102.3 mm in one step.
+  Recorded as open, not accepted
   (`closure_residuals_and_continuity_over_the_dense_sweep`).
 
 - [ ] Implement only the selected route. An artistically modeled human uses a

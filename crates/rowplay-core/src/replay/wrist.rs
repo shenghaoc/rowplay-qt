@@ -61,7 +61,8 @@ fn quat_from_unit_vectors(from: Vec3, to: Vec3) -> Quat {
     // zero, and that pair normalises to the identity, not a half turn. So
     // a cross product at rounding level with `r` near zero is opposite too.
     // A real angle that small has `r < EPSILON` already, so no other input
-    // changes.
+    // changes (measured 2026-12-02: the athlete's right hand flipped for one
+    // RowErg frame, step 1561 of 2000, on arm64 only).
     if r < f64::EPSILON || (r < 1e-6 && dot(axis, axis) < 1e-24) {
         let fallback = if from[0].abs() > from[2].abs() {
             normalize([-from[1], from[0], 0.0])
@@ -460,14 +461,12 @@ mod tests {
         2.0 * quat_dot(left, right).abs().clamp(-1.0, 1.0).acos()
     }
 
-    /// Exactly opposite unit vectors must give a half turn, whatever their
-    /// rounding. A scull hand that is opposite the oar's frame asks for one
-    /// on every RowErg frame, and some such pairs give `dot + 1` = one ULP
-    /// of 1 with a zero cross product, which the web's test alone reads as
-    /// the identity (measured 2026-12-02 on arm64 with the modelled athlete
-    /// of Blender Phase 5: its right hand flipped for one frame). The sweep
-    /// walks that construction over the oar's yaw range; without the
-    /// cross-product test it fails within the first 100 yaws.
+    /// Opposite vectors always get a half turn. The athlete's right scull
+    /// hand asks for one on every RowErg frame, and at step 1561 of 2000
+    /// its `dot + 1` was one ULP of 1 with a zero cross product (measured
+    /// 2026-12-02, arm64), which the web's test alone reads as the identity.
+    /// The sweep walks that construction over the oar's yaw range; without
+    /// the cross-product test it fails within the first 100 yaws.
     #[test]
     fn opposite_unit_vectors_take_a_half_turn_whatever_their_rounding() {
         let opposite = |base: Quat| {
