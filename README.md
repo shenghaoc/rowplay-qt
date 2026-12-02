@@ -251,7 +251,7 @@ run's artifacts. Check each package's SHA-256 against its `.sha256` file.
 | --- | --- | --- |
 | Linux (x86_64, X11 or Wayland) | `rowplay-qt-<version>-linux-x86_64.AppImage` | First time: `chmod +x rowplay-qt-….AppImage`, then run it (`./rowplay-qt-….AppImage`). Without FUSE 2: `APPIMAGE_EXTRACT_AND_RUN=1 ./rowplay-qt-….AppImage`. It bundles its own Qt 6.11 (6.11.2 in the 0.1.0 artifact), so no Qt install is needed. |
 | macOS 13+ (Apple silicon) | `rowplay-qt-<version>-macos-arm64.dmg` | Open the image and copy **rowplay-qt** into Applications. It is ad-hoc signed and not notarised, so Gatekeeper blocks the first launch; see **Unsigned builds** above. |
-| Windows 10/11 (x64) | `rowplay-qt-<version>-windows-x86_64-setup.exe` (or the portable `.zip`); **tested by CI only** | Run the installer (per-user by default; it installs the Microsoft VC++ runtime if needed). It is unsigned, so SmartScreen warns; see **Unsigned builds** above. |
+| Windows 10/11 (x64) | `rowplay-qt-<version>-windows-x86_64-setup.exe` (or the portable `.zip`); **tested by CI only** | Run the installer. It installs for all users into Program Files, so it asks for administrator rights. It installs the Microsoft VC++ runtime if the machine lacks it and stops with an error if that fails, and it replaces an earlier per-user install. Or unzip the portable `.zip` anywhere and run `rowplay-qt.exe`: it carries its own copy of the VC++ runtime DLLs, which Windows Update does not update, so a runtime security fix reaches it only with a new rowplay-qt zip. Both are unsigned, so SmartScreen warns; see **Unsigned builds** above. |
 
 Every artifact has a `.sha256` sidecar and each release a `SHA256SUMS`.
 

@@ -1,6 +1,7 @@
 # ADR 0012 — Packaging: macdeployqt bundle + DMG, windeployqt + Inno Setup, linuxdeploy AppImage; ad-hoc signing by default; Flatpak deferred
 
-Status: accepted (2026-09-19)
+Status: accepted (2026-09-19); Windows installer mode and the zip's runtime
+amended 2026-12-03 (#175, Consequences)
 
 ## Context
 
@@ -130,6 +131,25 @@ One script per platform under `tools/package/`, one workflow
   macOS and Windows rendering is still unverified by the gate's visual
   assertions (Linux-only, note #17); the Phase 9 spec records this as a
   known gap, not a solved one.
+- The Windows installer is per-machine (amended 2026-12-03, #175; it first
+  shipped per-user by default with an all-users dialog). The app links the
+  VC++ runtime dynamically, and that runtime installs only machine-wide.
+  - A per-user setup could only start the redistributable unelevated and
+    ignore its exit code. A standard user, or one who declined UAC, got
+    "installed" and an app that would not start.
+  - An elevated setup runs the redistributable before copying anything and
+    stops on a real failure.
+  - It replaces an earlier per-user install of the same AppId by running that
+    install's uninstaller, so a machine holds one install.
+  - The cost is a UAC prompt for every install, which a user without
+    administrator rights cannot pass. The portable zip is their route.
+- The portable zip carries an app-local VC++ runtime instead of the
+  redistributable, so it runs on a machine without the runtime.
+  - Those DLLs are copies, which Windows Update does not service: a runtime
+    security fix reaches zip users only through a new rowplay-qt zip built
+    with a newer Visual Studio. The README says so.
+  - The installed copy has no such DLLs and follows the machine-wide runtime,
+    which Microsoft Update can service and later redistributables replace.
 - Only the architectures qtbridge lists are packaged (note #8): macOS
   arm64, Windows x64, Linux x86_64. macOS x86_64 and Linux aarch64 are
   follow-ups.
