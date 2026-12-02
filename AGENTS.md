@@ -332,6 +332,20 @@ action's apt list. One step exports the environment the action sets
 installs only the packages the build and walk need. A Qt bump changes
 the version there and in its cache key.
 
+The same action caches the apt archives (`.deb` files only), keyed on the
+runner image and the package list, plus the archives' names when saved.
+A slow mirror once held that step for 16 to 19 minutes, in three of four
+runs (2026-12-02).
+- apt still runs `update` and `install` against a fresh index and
+  downloads straight into the cached directory (`Dir::Cache::archives`).
+  It uses a cached archive only when the index names that version; nothing
+  is installed from the cache by hand.
+- `autoclean` then drops archives the index no longer offers. A stale
+  cache heals itself: the newer archive is fetched and saved under a new
+  key.
+- `apt-get install` runs under a three-minute timeout with one retry, so a
+  slow mirror on a miss fails fast instead of hanging.
+
 The macOS and Windows App legs run in `.github/workflows/nightly.yml`,
 `Nightly (macOS, Windows)`: every night on `main` (skipped when the commit
 already passed a nightly), and on dispatch for any branch. They left
