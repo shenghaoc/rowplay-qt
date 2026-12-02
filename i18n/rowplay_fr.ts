@@ -5034,32 +5034,38 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     <message id="settings.reduceMotion">
         <source></source>
         <oldsource>Reduce motion</oldsource>
-        <translation>Reduce motion</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Réduire les animations</translation>
     </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Version {version}</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
         <oldsource>Check now</oldsource>
-        <translation>Check now</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Vérifier maintenant</translation>
     </message>
     <message id="liveMode.neverUpdated">
         <source></source>
         <oldsource>—</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>—</translation>
     </message>
     <message id="liveMode.notImplemented">
         <source></source>
         <oldsource>Demo live poll is not implemented yet</oldsource>
-        <translation>Demo live poll is not implemented yet</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>L’interrogation en direct du mode démo n’est pas encore implémentée</translation>
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
         <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
-        <translation>Rate limit reached — retrying in {seconds}s</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Limite de débit atteinte — nouvel essai dans {seconds} s</translation>
     </message>
 </context>
 </TS>

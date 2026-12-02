@@ -361,7 +361,10 @@ Foundation (4a):
   drives live retranslation. Qt-free parity tests guard the key set, the
   placeholders and every `Tr.t` id used in QML. (No numerus forms: the web
   has no plural rules — superseding the original "plurals use Qt numerus
-  forms" note.)
+  forms" note.) The generator's desktop supplement adds the few desktop-only
+  ids the web has no use for; since 2026-12 each entry carries its own
+  translations (English fallback where none is known), one placeholder set
+  across languages, and a row in the source map's "Desktop supplement".
 - The QML runtime-error gate: a smoke-mode walk over every screen and all six
   languages that fails CI on `TypeError` / `ReferenceError` / `Binding loop` /
   `Unable to assign` / `is not defined`, plus per-screen screenshot artifacts

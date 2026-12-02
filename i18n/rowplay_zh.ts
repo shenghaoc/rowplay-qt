@@ -5034,32 +5034,38 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     <message id="settings.reduceMotion">
         <source></source>
         <oldsource>Reduce motion</oldsource>
-        <translation>Reduce motion</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>减弱动态效果</translation>
     </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>
-        <translation>Version {version}</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>版本 {version}</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
         <oldsource>Check now</oldsource>
-        <translation>Check now</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>立即检查</translation>
     </message>
     <message id="liveMode.neverUpdated">
         <source></source>
         <oldsource>—</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>—</translation>
     </message>
     <message id="liveMode.notImplemented">
         <source></source>
         <oldsource>Demo live poll is not implemented yet</oldsource>
-        <translation>Demo live poll is not implemented yet</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>演示模式的实时轮询尚未实现</translation>
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
         <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
-        <translation>Rate limit reached — retrying in {seconds}s</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>已达到速率限制——{seconds} 秒后重试</translation>
     </message>
 </context>
 </TS>

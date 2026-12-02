@@ -5034,32 +5034,38 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     <message id="settings.reduceMotion">
         <source></source>
         <oldsource>Reduce motion</oldsource>
-        <translation>Reduce motion</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Reducir movimiento</translation>
     </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>
-        <translation>Version {version}</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Versión {version}</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
         <oldsource>Check now</oldsource>
-        <translation>Check now</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Comprobar ahora</translation>
     </message>
     <message id="liveMode.neverUpdated">
         <source></source>
         <oldsource>—</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>—</translation>
     </message>
     <message id="liveMode.notImplemented">
         <source></source>
         <oldsource>Demo live poll is not implemented yet</oldsource>
-        <translation>Demo live poll is not implemented yet</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>La consulta en vivo del modo demo aún no está implementada</translation>
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
         <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
-        <translation>Rate limit reached — retrying in {seconds}s</translation>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Límite de frecuencia alcanzado — nuevo intento en {seconds} s</translation>
     </message>
 </context>
 </TS>
