@@ -38,7 +38,7 @@ authored pack's inputs are listed with their own licences.
 
 The original environment/equipment work under `assets/replay/authored/` is
 **MIT**, copyright (c) 2026 shenghaoc (`LICENSES/MIT-rowplay.txt`, ADR 0002).
-The narrow ADR 0018 exception adds the exact reviewed CC0 anatomical source
+The narrow ADR 0019 exception adds the exact reviewed CC0 anatomical source
 and its modelled athlete derivative: **CC0 anatomical base + MIT RowPlay
 modifications**, expressed as `MIT AND CC0-1.0`. The base is not exclusively
 MIT-owned. No external image, logo, branded equipment design or HDRI is an
@@ -360,7 +360,7 @@ The venue `.glb` files are baked from the pinned rowplay checkout by `tools/bake
 | `assets/replay/venues/rowplay-venue-skierg-ultra.glb` | rowplay (generated) | `tools/bake-venues/bake.mjs` over `src/lib/replay/renderer3dEnvironment.ts` | `011e8303b66b` | `dee072effbaf6a0d5800b4562ff11553a0a96e47148a8331f87e223367d746a0` | MIT (rowplay, generated) (1104968 B) |
 | `assets/replay/venues/rowplay-venue-skierg-ultra.json` | rowplay (generated) | `tools/bake-venues/bake.mjs` (contract sidecar) | `011e8303b66b` | `70c9fc4842732e4f254435a92b9ee5bd0c222bf7dcc9e3dd54915e49e56fbb6c` | MIT (rowplay, generated contract) (163323 B) |
 
-## Approved athlete source identity (ADR 0018)
+## Approved athlete source identity (ADR 0019)
 
 The Phase 5.4 governance commit precedes the incorporation of this exact
 input. Layer B copies it into the tracked `authored/sources/` path above.

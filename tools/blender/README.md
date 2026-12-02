@@ -465,7 +465,7 @@ Original full-size PNG/PPM captures and large inspection arrays stay in
 ## Phase 5.4 modelled athlete candidate
 
 The authoritative source is `assets/replay/authored/rowplay-athlete-v5.blend`,
-with the exact approved CC0 base under `authored/sources/`. See ADR 0018 and
+with the exact approved CC0 base under `authored/sources/`. See ADR 0019 and
 ASSET_PROVENANCE.md for the narrow CC0 + MIT exception. The saved .blend owns
 geometry, UVs, materials, rig and weights; **there is no human generator**.
 The candidate is blocked at native acceptance; do not mark Phase 5 complete

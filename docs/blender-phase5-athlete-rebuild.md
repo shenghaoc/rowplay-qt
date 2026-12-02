@@ -1,9 +1,15 @@
 # Blender Phase 5.4 — replacement athlete
 
 Status: **blocked at Layer B acceptance**. Phase 5.4 is **not complete**.
-Layer C has not started. ADR 0018's approved Route 3A is used; Route 4 has
+Layer C has not started. ADR 0019's approved Route 3A is used; Route 4 has
 not been invoked. The draft asset is a reviewable candidate, not an accepted
 final athlete. No additional architectural decision is implemented.
+
+The source decision was renumbered from ADR 0018 to ADR 0019 when this stack
+was rebased onto `main` on 2026-12-02; `main` had taken 0018 for the Plasma
+decision. The retained evidence under `docs/evidence/blender054/` is pinned
+by hash and keeps the number and the commit identifiers it was recorded
+with. They name the same decision and the pre-rebase commits.
 
 ## Fixed-posture reach blocker
 

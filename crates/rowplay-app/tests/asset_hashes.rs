@@ -840,7 +840,7 @@ fn the_water_tile_matches_the_scene() {
     assert_eq!((u64::from(width), u64::from(height)), (size, size));
 }
 
-/// ADR 0002: original common assets are MIT. ADR 0018 permits exactly the
+/// ADR 0002: original common assets are MIT. ADR 0019 permits exactly the
 /// reviewed CC0 base and three CC0 + MIT derivatives. Every file needs its
 /// approved row, and no row may name a file the pack does not have.
 #[test]
@@ -875,7 +875,7 @@ fn every_authored_asset_has_its_approved_provenance_row() {
         };
         assert_eq!(
             licence, expected,
-            "assets/replay/{rel}: ADR 0002/0018 licence"
+            "assets/replay/{rel}: ADR 0002/0019 licence"
         );
     }
     let listed: Vec<_> = rows
