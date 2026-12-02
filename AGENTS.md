@@ -224,7 +224,7 @@ Which one to run:
   ```
 
   Debug assertions only keep the gate's hooks; the rest is the shipped
-  release profile, including its `qtbridge-interfaces` opt-level override.
+  release profile.
 - **A stacked series, validated locally:** run `quick` on the intermediate
   branches and `full` on the top branch, which contains every change below
   it. CI still runs `full` on each branch's pull request. This replaces
@@ -491,7 +491,7 @@ extended by the Phase 4 view-model crate).
   work with `FrameAnimation` calling one `tick(dt)` slot and reads a compact
   result; measure bridge crossings per frame before adding more. Sync and
   HTTP run on a `std::thread` worker; events come back over `mpsc` plus
-  qtbridge's `QmlMethodInvoker` (50 ms QML timer as a safety net).
+  qtbridge's `QThreadHandle` (50 ms QML timer as a safety net).
 
 **No hand-written C++.** If something needs a C++-only Qt API (subclassing
 `QQuick3DGeometry`, `QQuick3DTextureData`, …), stop and write an ADR with

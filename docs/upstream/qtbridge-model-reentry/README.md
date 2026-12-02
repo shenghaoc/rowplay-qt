@@ -60,6 +60,8 @@ before the check is reached; release with only qtbridge-interfaces at O0
 exits 0 after 0 → 1. A scratch copy whose reset leaves the model empty exits
 2 in all three variants without printing `reset survived`.
 
+2026-12-02, qtbridge 0.4.1 probe (Linux x86_64, Qt 6.11.3, Rust 1.98.1): a scratch copy of [`reproducer/`](reproducer/) pinned to `qtbridge = "=0.4.1"` from crates.io, with no O0 override, ran `QT_QPA_PLATFORM=offscreen cargo run --release --locked --features singleton --config profile.release.codegen-units=1` and passed 3/3 (0 → 1, `reset survived`, exit 0); the committed reproducer keeps its 0.3.0 path dependency as filed.
+
 Singleton registration is not required. The preserved `initial_selfref`
 variant is an explicitly invalid historical control: it has no required
 root property, reports an initial-property error, and never executes the

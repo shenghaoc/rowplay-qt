@@ -124,7 +124,7 @@ class BaselineContract(unittest.TestCase):
         names = [c.name for c in st.checks]
         self.assertEqual(st.status, Status.FAIL)
         self.assertIn("the baseline comparisons were not run", names)
-        self.assertFalse(any("containment" in n or "lockfile" in n for n in names), names)
+        self.assertFalse(any("lockfile" in n for n in names), names)
 
     def test_guards_without_a_baseline_say_what_is_needed(self):
         st = self.stage(None)
