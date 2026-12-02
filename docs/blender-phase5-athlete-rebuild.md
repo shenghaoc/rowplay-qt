@@ -640,6 +640,9 @@ continuity bound below, and it is recorded here because it is quick.
 
 ### SkiErg pole grip, wrist range and the bounded pivot (2026-12-02, later)
 
+(The SkiErg figures here are superseded by "SkiErg closed-grip axis and
+the pole solve's reach" below; kept as the record.)
+
 The rerun above left the wrist bent far past what a wrist does. A wrist
 guard now measures every sport against the normal range of motion, and the
 SkiErg hand takes its pole's own freedom in place of the web's two fitted
@@ -793,6 +796,171 @@ with a zero cross product. The right hand then flipped for single frames
 the half turn there too, and
 `opposite_unit_vectors_take_a_half_turn_whatever_their_rounding` pins it.
 
+### SkiErg closed-grip axis and the pole solve's reach (measured 2026-12-03)
+
+One more SkiErg round, on two questions: whether the closed hand's pole
+axis is why the loaded wrist is past the range, and why the hinge arrived
+inside five steps at step 458. **These figures supersede the SkiErg rows
+of the three sections above.** The web reference rig takes neither change.
+The 225-float frame is unchanged, and so are the helper counts (RowErg
+8/10, SkiErg 10/10, BikeErg 10/10).
+
+**The closed-grip axis.** The pole law held the pole square across the
+closed hand. A hand does not hold a handle that way:
+
+- Pheasant, *Bodyspace* (2nd ed., Taylor & Francis 1996), ch. 5, Fig. 5.7:
+  "the long axis of a cylindrical handle that is held firmly in the hand,
+  makes an angle of 100–110° to the axis of the forearm". With a neutral
+  wrist that is 10° to 20° from square.
+- Young, "Evolution of the human hand: the role of throwing and clubbing",
+  *Journal of Anatomy* 202(1) (2003) 165–174, after Marzke: the handle
+  lies in "a cylindrical cavity lying diagonally across the palm".
+- Napier's 1956 paper, the usual citation for the oblique power grip, was
+  not available to read. Nothing here is attributed to it.
+- No published hand-to-pole angle for a ski pole was found.
+
+The angle is not taken from those numbers. It is the athlete's own knuckle
+line: the line from the index knuckle to the little finger's, measured in
+the hand joint's frame (`Athlete::closed_grip_obliquity`). It is 10.85°
+from square, the thumb end toward the fingertips, in both hands. That is
+inside Pheasant's 10° to 20°.
+`the_closed_grip_angle_is_the_athletes_knuckle_line` pins it. The web
+reference rig has no hand calibration and reads 0.
+
+The closed hand now holds the pole at that angle. The strap's pivot is
+counted from there (`pole_grip_freedom`'s `oblique`), and the SkiErg
+finger closure closes around the pole at that angle
+(`Athlete::grip_hand_frame`, `HandFrame::across_the_palm`).
+
+**The wrist, per phase** (dense sweep, both hands, degrees;
+`wrists_against_the_normal_range_over_the_dense_sweep`; AAOS range:
+flexion 80°, extension 70°, radial 20°, ulnar 30°):
+
+| Phase | Flexion | Extension | Radial | Ulnar | Steps outside | Pole in hand, most |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Plant | 3.6° | 0 | 0 | **69.9°** | 220 of 300 | 10.8° |
+| Pull | 29.9° | 0 | 6.1° | **57.4°** | 114 of 240 | 21.8° |
+| Release | 19.6° | 4.4° | 20.0° | 0 | 0 of 560 | 70.9° |
+| Recovery | 26.1° | 9.0° | 20.0° | 30.0° | 0 of 800 | 74.1° |
+| Approach | 3.9° | 0 | 0 | **69.9°** | 51 of 101 | 42.0° |
+
+Before the oblique grip the ulnar deviation was 79.2° in the plant, 67.2°
+in the pull and 80.8° in the approach. Steps outside the range fell from
+429 to 385 of 2001, and the most past the range from 50.8° to 39.9°.
+**The plant and the pull do not come inside the range.**
+
+**What is left, and where it comes from.** It is the web's arm against the
+web's pole, not the grip:
+
+- At the plant (step 0) the forearm is 10.8° from the pole (8.9° on the
+  web reference rig). The pole is 13.9° from vertical. The grip is 0.208 m
+  above the shoulder and 0.442 m ahead of it, the elbow is at 106.6° and
+  hangs under the hand (the web's bend hint). A forearm that nearly lies
+  along the pole needs about 80° of ulnar deviation on any hand that holds
+  the pole near square.
+- With the hand closed (steps 0 to 499) the forearm-to-pole angle sweeps
+  the ulnar deviation from 69.9° (step 0) to 2.0° (step 345): 67.9°. The
+  whole normal range, radial to ulnar, is 50°. So **no fixed closed-grip
+  angle holds the loaded phases inside the range**
+  (`no_closed_grip_holds_the_loaded_phases_inside_the_range`). Trial
+  angles showed it: 25° leaves 54.6° at the plant and puts 12° to 26° of
+  radial deviation elsewhere; 55° brings the plant to 17.5° and puts 47°
+  to 59° of radial deviation elsewhere. They were trials, and none is in
+  the tree.
+- Forearm rotation does not help: the hand already turns freely about the
+  round shaft, and deviation is what is left after that turn.
+
+The remedy is therefore in the motion: where the elbow sits at the plant,
+or the pole's angle there. Both are the web's, and the owner's rule keeps
+pole tips, plants and equipment the web's. This stops here.
+
+**What it means for the hand-opening channel.** The channel cannot fix
+the plant or the pull: the hand is closed there by design. Its scope is
+the release and the recovery, where the pole pivots in the open hand by up
+to 70.9° and 74.1° while the fingers still close around it, and the
+approach while the hand closes (pivot to 42.0°). It stays a Layer C
+requirement for those. The loaded wrist is a separate item.
+
+**The hinge at step 458.** `adapt_targets`' pole solve kept the grip
+inside the arm's reach less 0.02 m, and that reach counts the wrist-to-grip
+offset in line with the arm. A hand closed across a pole is not in line.
+Late in the pull the grip sat up to 11.9 mm past what the closed hand
+reaches, and the hinge (the smallest angle that lets the arms close) took
+the difference inside five steps. The pole solve now shrinks its reach, by
+bisection, to the largest one at which the solver's own first arm solve
+closes (`ski_one_arm_demand`). The grips move on 53 of 2001 steps (461 to
+527). Nothing is smoothed.
+
+| SkiErg hinge by phase (it only extends the trunk) | Before | Now |
+| --- | ---: | ---: |
+| Plant | 0 | 0 |
+| Pull | up to 2.90° | 0 |
+| Release | up to 1.10° | up to 1.10° (steps 656 to 720) |
+| Recovery, approach | 0 | 0 |
+
+**Per rendered frame** (`the_skierg_per_frame_against_the_rowerg`, as
+above):
+
+| Speed | SkiErg hinge | SkiErg hip angle | SkiErg shoulder | SkiErg change | RowErg hip angle | RowErg shoulder | RowErg change | Web rig SkiErg shoulder | Web rig SkiErg change |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.5× | 1.10° | 1.26° | 9.3 mm | 12.3 mm | 8.75° | 17.9 mm | 5.7 mm | 9.7 mm | 7.1 mm |
+| 1× | 1.10° | 2.51° | 18.6 mm | 13.9 mm | 13.01° | 35.4 mm | 11.6 mm | 19.4 mm | 14.8 mm |
+| 1.5× | 1.10° | 3.76° | 27.8 mm | 21.3 mm | 15.71° | 52.5 mm | 16.8 mm | 29.1 mm | 22.6 mm |
+| 2× | 1.06° | 5.01° | 37.1 mm | 28.2 mm | 18.79° | 69.0 mm | 22.5 mm | 38.7 mm | 29.9 mm |
+| 4× | 1.01° | 9.96° | 73.7 mm | 61.5 mm | 28.11° | 133.0 mm | 59.5 mm | 76.9 mm | 65.1 mm |
+
+- Hip angle and shoulder: below the RowErg's at every speed, and the test
+  asserts it.
+- Frame-to-frame change: **still above the RowErg's at every speed, so the
+  target is not met on this measure.** From 1× up the SkiErg's figure is
+  below the web reference rig's own, which has no hinge: it is the web's
+  motion. At 0.5× it is not: 12.3 mm against the rig's 7.1 mm, and it is
+  the hinge in the release (step 663.9).
+
+**The hinge that is left** is in the release only, at most 1.10°, and it
+still arrives quickly (0 to 0.99° in about four steps). The pole solve
+cannot remove it. In flight the web places the pole tip from its own rig's
+hand, and that tip is farther from the athlete's shoulder than the pole's
+length plus the arm's reach (1.984 m against 1.37 m + 0.609 m at step
+663). No grip on that pole is inside the reach, so the trunk moves.
+Deriving the flying tip from the athlete's hand would remove it, and it
+would change a pole tip, which the owner's rule keeps the web's bit for
+bit. **It needs an owner decision.** It concerns flying tips only: a planted
+tip is on the course and would stay the web's.
+
+**Dense sweep, SkiErg rows now:** hands closed (7.0e-16 m); wrist jump
+17.8 mm; wrist, largest step with its target 28.8 mm; shoulder, largest
+step 2.1 mm (4.7 before); hinge, largest step 0.31° (0.61° before); hip
+angle 62.1° to 105.4°.
+
+**Fourth capture on macOS (2026-12-03, SkiErg only).** The 11 SkiErg
+samples were captured again, light Medium and dark High
+([evidence](evidence/blender054-macos/README.md), `oblique-grip/`). These
+rows supersede the SkiErg rows of the third capture below. RowErg and
+BikeErg were not captured again: neither change touches them (the oblique
+grip and the pole solve are the SkiErg's only), and their rows stand.
+Light and dark give the same skin distances.
+
+| Sample | Step | Helpers | Palm gap | Finger gap | Fingers inside the grip |
+| --- | ---: | --- | ---: | ---: | --- |
+| SkiErg approach | 1900 | 10/10 | 0 | 0 | 8–24 %, to 14.4 mm |
+| SkiErg plant | 0 | 10/10 | 4.2 mm | 0 | 20–24 %, to 15.0 mm |
+| SkiErg pull | 300 | 10/10 | 4.2 mm | 0 | 20–24 %, to 15.0 mm |
+| SkiErg release | 540 | 10/10 | 3.8 mm | 0 | 20–24 %, to 15.0 mm |
+| SkiErg recovery | 1100 | 10/10 | 4.7 mm | 0 | 20–24 %, to 14.8 mm |
+| SkiErg `ski-pull-ulnar` | 440 | 10/10 | 4.6 mm | 0 | 20–24 %, to 15.0 mm |
+| SkiErg `ski-reach` | 462 | 10/10 | 4.0 mm | 0 | 20–24 %, to 15.0 mm |
+| SkiErg `ski-release-pivot` | 651 | 10/10 | 0 | index 0.5 mm, pinky **4.8 mm** | 0–44 %, to 15.9 mm |
+| SkiErg `ski-hinge` | 663 | 10/10 | 0 | index 0.3 mm, pinky **3.9 mm** | 0–51 %, to 16.0 mm |
+| SkiErg `ski-pivot` | 1294 | 10/10 | 0 | pinky **4.1 mm** | 0–32 %, to 13.8 mm |
+| SkiErg `ski-ulnar` | 1999 | 10/10 | 4.2 mm | 0 | 20–24 %, to 15.0 mm |
+
+With the hand closed around the oblique pole every finger touches, and the
+palm is 3.8 to 4.7 mm off the pole (5.2 to 5.9 mm with the square grip).
+Where the pole pivots in the open hand the fingers still do not follow it.
+The wrist at the plant is visibly bent in the captures, as the table of
+angles says. It is a measurement, not acceptance.
+
 ## Layer B rerun on macOS (measured 2026-12-02)
 
 This is macOS evidence only (Apple M5, cocoa + Metal, Qt 6.11.2, a 2x
@@ -835,6 +1003,9 @@ bound. Rendered-skin contact, for the worse hand:
   digits, palms).
 
 ### Third capture on macOS (2026-12-02, the pole grip and the worst steps)
+
+(Its SkiErg rows are superseded by the fourth capture above. Its RowErg
+and BikeErg rows stand.)
 
 All three sports were captured again, light Medium and dark High, with
 seven worst-step samples beside the 11 phases

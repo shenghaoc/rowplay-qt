@@ -11,10 +11,13 @@ with ADR 0020's reach adaptation and one athlete. The thumb stays open on
 the RowErg, as decided. Layer C has not started, and nothing here is a
 contact tolerance or an acceptance claim.
 
-Three captures are kept here, oldest first. **The current state is the
-last one, [`pivot-bound/`](#pole-grip-wrist-range-and-worst-steps-2026-12-02-third-capture).**
-Its rows supersede every RowErg, SkiErg and BikeErg row of the two before
-it: the hand positions of all three sports changed in between.
+Four captures are kept here, oldest first. **The current state is
+[`oblique-grip/`](#oblique-closed-grip-and-the-closed-hands-reach-2026-12-03-fourth-capture-skierg-only)
+for the SkiErg and
+[`pivot-bound/`](#pole-grip-wrist-range-and-worst-steps-2026-12-02-third-capture)
+for the RowErg and the BikeErg.** The third capture's rows supersede every
+row of the two before it: the hand positions of all three sports changed in
+between. The fourth supersedes the third's SkiErg rows only.
 
 - `light/`: light scheme, Medium tier, all 11 RowErg, SkiErg and BikeErg
   phases. 93 captures, 22 hand masks.
@@ -83,7 +86,76 @@ stand, and their SkiErg rows are superseded by this section.
 Reproduction: as below, with `--selection ski` on both capture commands
 and `--contacts` on both analyses.
 
+## Oblique closed grip and the closed hand's reach (2026-12-03, fourth capture, SkiErg only)
+
+Captured at the commit "tools: capture the SkiErg's new worst steps" (the
+SHA is in each `oblique-grip/*/manifest.json`), after the solver commit
+"fix: hold the ski pole obliquely in the closed hand and solve the pole on
+that hand's reach". This is macOS evidence only.
+
+- `oblique-grip/light/`: light scheme, Medium tier, the 11 SkiErg samples:
+  93 captures, 22 hand masks.
+- `oblique-grip/dark/`: dark scheme, High tier, the same samples. Its
+  `skin.json` gives the same distances as the light one, so its mask PNGs
+  are not kept; `raw-capture-hashes.json` pins them.
+- No hold ran out its bound in either walk. Minimum mask IoU 0.9946
+  (light) and 0.9938 (dark); every mask has alpha 255.
+- `ski-panel.jpg` is a review derivative: one row per sample in the order
+  of the table, with the chase view, the left hand and the right hand.
+- `oblique-grip/ski-wrist-per-step.csv`: the SkiErg wrist at every step,
+  as in the third capture, on the new code.
+- **RowErg and BikeErg were not captured again.** The two changes are the
+  SkiErg's only: the oblique grip applies to the pole, and the reach
+  change is in the pole solve. Their rows in the third capture stand.
+
+The worst-step samples changed with the motion:
+
+| Sample | Step | The worst step of |
+| --- | ---: | --- |
+| `ski-pull-ulnar` | 440 (was 434) | ulnar deviation in the pull, 57.1° (was 67.2°) |
+| `ski-reach` | 462 (was `ski-lock`) | the closed hand at the end of its reach; the hinge is 0 here now |
+| `ski-release-pivot` | 651 | pole pivot in the release, 70.9° |
+| `ski-hinge` | 663 (new) | the hip hinge, 1.10°, in the release |
+| `ski-pivot` | 1294 | pole pivot of the cycle, 74.1° |
+| `ski-ulnar` | 1999 | ulnar deviation of the cycle, 69.9° (was 80.8°) |
+
+The plant sample (step 0) is also 69.9°.
+
+Rendered-skin contact, for the worse hand (`oblique-grip/light/skin.json`):
+
+| Sample | Helpers | Palm gap | Finger gap (index to pinky) | Thumb gap | Fingers inside the grip |
+| --- | --- | ---: | ---: | ---: | --- |
+| SkiErg approach | 10/10 | 0 | 0 | 0 | 8–24 %, to 14.4 mm |
+| SkiErg plant | 10/10 | 4.2 mm | 0 | 0 | 20–24 %, to 15.0 mm |
+| SkiErg pull | 10/10 | 4.2 mm | 0 | 0 | 20–24 %, to 15.0 mm |
+| SkiErg release | 10/10 | 3.8 mm | 0 | 0 | 20–24 %, to 15.0 mm |
+| SkiErg recovery | 10/10 | 4.7 mm | 0 | 0 | 20–24 %, to 14.8 mm |
+| SkiErg `ski-pull-ulnar` | 10/10 | 4.6 mm | 0 | 0 | 20–24 %, to 15.0 mm |
+| SkiErg `ski-reach` | 10/10 | 4.0 mm | 0 | 0 | 20–24 %, to 15.0 mm |
+| SkiErg `ski-release-pivot` | 10/10 | 0 | 0; index 0.5 mm, pinky **4.8 mm** | 0 | 0–44 %, to 15.9 mm |
+| SkiErg `ski-hinge` | 10/10 | 0 | 0; index 0.3 mm, pinky **3.9 mm** | 0 | 0–51 %, to 16.0 mm |
+| SkiErg `ski-pivot` | 10/10 | 0 | 0; pinky **4.1 mm** | 0 | 0–32 %, to 13.8 mm |
+| SkiErg `ski-ulnar` | 10/10 | 4.2 mm | 0 | 0 | 20–24 %, to 15.0 mm |
+
+What it shows:
+
+- **Hand closed.** The pole lies along the knuckle line, 10.85° from
+  square. Every finger touches, and the palm is 3.8 to 4.7 mm off the pole
+  (5.2 to 5.9 mm with the square grip). The wrist is still past the normal
+  range at the plant and at `ski-ulnar` (69.9° of ulnar deviation against
+  30°), and the panel shows it bent. It is left to show.
+- **Pole pivoted.** As before: the fingers stay closed while the pole
+  crosses the hand, the pinky is 3.9 to 4.8 mm off it, and the helpers
+  read 10/10.
+- **`ski-hinge`.** The trunk is 1.10° extended, the largest hinge of the
+  cycle. The hand is open on the strap there.
+
+Reproduction: as below, with `--selection ski` on both capture commands and
+`--contacts` on both analyses.
+
 ## Pole grip, wrist range and worst steps (2026-12-02, third capture)
+
+(Its SkiErg rows are superseded by the fourth capture above.)
 
 Captured at the commit "tools: capture the worst step of each measure, not
 only the phases" (the SHA is in each `pivot-bound/*/manifest.json`), after

@@ -66,6 +66,13 @@ decision.
    reach over reference reach. The hand then goes back on the rigid pole:
    the nearest point at pole length from the tip that the arm reaches. The
    pole tips, plants and baskets stay where the web puts them.
+   The reach in that solve is the closed hand's own (revised 2026-12-03).
+   The arm's length counts the wrist-to-grip offset in line with the arm,
+   and a hand closed across a pole is not in line. So the solve shrinks
+   its reach, by bisection, to the largest one at which the solver's own
+   first arm solve closes. No constant is fitted. Before this the grip
+   sat up to 11.9 mm past the hand late in the pull, and the hinge below
+   took the difference inside five steps.
    The trunk also turns about the hip bone, per frame, by the smallest
    angle that brings both arms inside their reach of the grips (added
    2026-12-02, after the arc scale alone left up to 94.3 mm open). The
@@ -129,12 +136,30 @@ decision.
    strap's pivot at the top of the grip is from US 7,014,210 (Exel) and
    US 5,092,629 (Salomon). Nothing is tuned to a gate.
 
+   The closed hand holds the pole obliquely, not square (revised
+   2026-12-03). A firmly held handle lies along the knuckle line: Pheasant,
+   *Bodyspace* (2nd ed., 1996), Fig. 5.7, gives 100° to 110° between a
+   firmly held cylindrical handle and the forearm, and Young, *Journal of
+   Anatomy* 202(1) (2003) 165–174, after Marzke, has the handle "lying
+   diagonally across the palm". Napier's 1956 paper was not available
+   and nothing is attributed to it. The angle is the athlete's own: the
+   line from its index knuckle to its little finger's, 10.85° from square
+   (`Athlete::closed_grip_obliquity`). The strap's pivot is counted from
+   that angle, and the SkiErg finger closure closes around the pole at it.
+   It is derived from the hand, not fitted to the wrist: the wrist result
+   below is what that angle gives.
+
    The owner decided (2026-12-02) to bound the pivot this way and to leave
    the result visible: in the plant, the pull and the approach the closed
    hand's wrist is past the range in ulnar deviation, by up to 50.8°, on
-   429 of 2001 steps. The proper correction is a per-frame hand-opening
-   channel, which is Layer C's and changes the frame only by a separate
-   decision. RowErg and BikeErg wrists are measured against the same
+   429 of 2001 steps (with the oblique grip: by up to 39.9°, on 385). A
+   per-frame hand-opening channel is Layer C's, for the open phases, and
+   changes the frame only by a separate decision. It cannot bring the
+   plant or the pull inside the range: the hand is closed there, and with
+   the hand closed the web's forearm-to-pole angle sweeps the deviation
+   over 67.9°, against a 50° range. No fixed grip angle holds that. The
+   remedy is in the motion (the elbow or the pole's angle at the plant)
+   and is a new decision. RowErg and BikeErg wrists are measured against the same
    range and not changed: their handles cannot turn in the hand.
    The hip-angle bound of item 5's SkiErg hinge comes from roller-ski
    double poling, not from a SkiErg, and is one-sided for that reason.
@@ -162,8 +187,9 @@ turn the hip bone, and so the trunk and arms, about the lateral axis.
   the hand, not the arc: where the grip sits beside the wrist, behind the
   hips, the arm's usable reach is shorter than its length. The SkiErg hip
   hinge closes them. With the pole grip of item 8 it only extends the
-  trunk, by up to 2.90° late in the pull and 1.10° in the release, and the
-  hands close to rounding (6.8e-16 m) at every step of the dense sweep.
+  trunk. Since item 5's closed-hand reach it acts in the release only, by
+  up to 1.10° (before: also up to 2.90° late in the pull), and the hands
+  close to rounding (7.0e-16 m) at every step of the dense sweep.
   Before item 8's revision it reached 12.0° of extension and 6.4° of
   flexion, with the hands 1.2 mm open.
 - The BikeErg hinge is 20.3° to 22.5° over the cycle, and the torso stays
@@ -180,16 +206,24 @@ turn the hip bone, and so the trunk and arms, about the lateral axis.
   web's moved target. That and the feet are
   Phase 6's. The figures, with the web reference rig's for comparison, are
   in [the rebuild document](../blender-phase5-athlete-rebuild.md).
-- The SkiErg hinge is quick in one place: the closed hand's arm runs out
-  of reach at step 458 of 2000, late in the pull, and the hinge goes from
-  0 to 2.7° in five steps (0.61° in one step at most; the shoulder 4.7 mm).
-  Per rendered frame the shoulder's frame-to-frame change is above the
-  RowErg's at every speed (21.7 mm against 5.7 mm at half speed). It is
-  inside the continuity bound, recorded as open, and not smoothed: a hand
-  that opens with the pole removes the cause.
+- The SkiErg hinge was quick late in the pull (0 to 2.7° in five steps
+  from step 458). Item 5's closed-hand reach removed that: the hinge is 0
+  through the pull, its largest step is 0.31° (0.61° before) and the
+  shoulder's 2.1 mm (4.7 mm). Per rendered frame the SkiErg's hip angle
+  and shoulder move less than the RowErg's at every playback speed.
+- One quick hinge is left, in the release (steps 656 to 720, at most
+  1.10°). There the web's flying pole tip is farther from the athlete's
+  shoulder than the pole's length plus the arm's reach, so no grip on the
+  pole is reachable and the trunk moves. The shoulder's frame-to-frame
+  change is still above the RowErg's at every speed (12.3 mm against
+  5.7 mm at half speed; from 1× up it is below the web reference rig's
+  own). Deriving the flying tip from the athlete's hand would remove it
+  and would change a pole tip, so it is a new decision. Nothing is
+  smoothed.
 - The wrists are measured in every sport
   (`wrists_against_the_normal_range_over_the_dense_sweep`). Outside the
-  range: SkiErg ulnar deviation up to 80.8° (429 of 2001 steps), RowErg
+  range: SkiErg ulnar deviation up to 69.9° (385 of 2001 steps; 80.8° and
+  429 before the oblique grip), RowErg
   radial deviation up to 36.3° (179 steps), BikeErg ulnar deviation 32.7°
   (every step). All three are recorded, not accepted.
 - Skin contact is a separate measurement (Layer B). A closed solver contact
