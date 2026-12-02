@@ -57,12 +57,25 @@ imports only `QtQuick3D`, which `qml/RowPlay/Replay/*.qml` already imports.
 2. Stage `rowplay-qt.exe`, `rowplay-qt.ico`, `LICENSE`, `licenses/`.
 3. `windeployqt --release --compiler-runtime --qmldir qml` copies the DLLs,
    plugins, QML modules and `vc_redist.x64.exe` (the Rust and Qt binaries
-   link the VC++ runtime dynamically).
+   link the VC++ runtime dynamically). windeployqt finds the redistributable
+   only through `VCINSTALLDIR`; without it, it warns, stages none and still
+   exits 0. So when `VCINSTALLDIR` is unset the script locates Visual Studio
+   with `vswhere` and enters its developer environment
+   (`Launch-VsDevShell.ps1 -Arch amd64`) first, and it fails unless exactly
+   `vc_redist.x64.exe` was staged (found during #83: the nightly package had
+   shipped without it). The same environment lets windeployqt find
+   `dxcompiler.dll` and `dxil.dll` in the Windows SDK, which that package
+   lacked too.
 4. `launch-check.py` on the staged exe (the `windows` platform).
 5. `ISCC.exe` compiles `packaging/windows/rowplay-qt.iss` (`/DAppVersion`,
    `/DStageDir`, `/DOutDir`): fixed `AppId` GUID, per-user default with an
-   all-users dialog, optional desktop icon, runs `vc_redist` quietly when it
-   was staged, offers to launch. `Compress-Archive` makes the portable zip.
+   all-users dialog, optional desktop icon, offers to launch. It refuses to
+   compile without `vc_redist.x64.exe` in the staging tree, and runs it with
+   `/install /quiet /norestart` unless the registry
+   (`HKLM\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64`) already
+   records the same or a newer runtime. The runtime is machine-wide, so on a
+   per-user install the redistributable raises its own UAC prompt; Inno Setup
+   ignores its exit code. `Compress-Archive` makes the portable zip.
 6. `Get-FileHash` sidecars.
 
 ## Linux (`tools/package/linux.sh`)

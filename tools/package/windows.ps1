@@ -8,15 +8,20 @@ Build the Windows x64 installer and portable zip (Phase 9, ADR 0012).
   (+ a .sha256 beside each)
 
 Needs the Qt 6.11 MSVC install (qmake on PATH or $env:QMAKE), cargo with the
-MSVC toolchain, Python 3, and Inno Setup 6 (ISCC.exe under Program Files
-(x86), or $env:ISCC). GitHub's windows-2025 image has all of them.
+MSVC toolchain, Visual Studio or its Build Tools with the C++ x64 tools
+(found with vswhere), Python 3, and Inno Setup 6 (ISCC.exe under Program
+Files (x86) or, for winget's per-user install, %LOCALAPPDATA%\Programs; or
+$env:ISCC). GitHub's windows-2025 image has all of them. No developer
+prompt is needed: the script enters the Visual Studio developer environment
+itself when VCINSTALLDIR is not set (step 3).
 
 What "done" means here, in order:
   1. cargo build --release
   2. a staging directory with rowplay-qt.exe, the icon and the licence texts
   3. windeployqt copies the Qt DLLs, plugins, QML modules the shell imports
      (scanned from qml\, the QML being compiled into the binary) and the
-     VC++ runtime installer
+     VC++ runtime installer, vc_redist.x64.exe; the script fails if that
+     installer is not staged
   4. the staged exe starts from a clean environment, renders 30 frames and
      exits 0 (tools\package\launch-check.py)
   5. ISCC compiles the installer; Compress-Archive packs the portable zip
@@ -32,8 +37,13 @@ $qmake = if ($env:QMAKE) { $env:QMAKE } else { 'qmake' }
 $qtBins = (& $qmake -query QT_INSTALL_BINS).Trim()
 $windeployqt = Join-Path $qtBins 'windeployqt.exe'
 if (-not (Test-Path $windeployqt)) { throw "windeployqt not found at $windeployqt" }
-$iscc = if ($env:ISCC) { $env:ISCC } else { Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe' }
-if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc; install Inno Setup 6 or set ISCC" }
+$iscc = if ($env:ISCC) { $env:ISCC } else {
+    # The machine-wide install, then winget's default per-user one.
+    @((Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+      (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')) |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $iscc -or -not (Test-Path $iscc)) { throw 'ISCC.exe not found; install Inno Setup 6 or set ISCC' }
 
 $metadata = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
 $version = ($metadata.packages | Where-Object name -eq 'rowplay-app').version
@@ -58,9 +68,40 @@ Copy-Item 'LICENSE' $stage
 Copy-Item 'LICENSE', 'ASSET_PROVENANCE.md' (Join-Path $stage 'licenses')
 Copy-Item 'LICENSES\*.txt' (Join-Path $stage 'licenses')
 
-# 3. deploy Qt next to the exe
+# 3. deploy Qt next to the exe.
+# windeployqt --compiler-runtime finds the VC++ runtime installer only
+# through VCINSTALLDIR (<VS>\VC\, whose Redist\MSVC it searches), which only a
+# Visual Studio developer environment sets. Without it windeployqt warns
+# "VCINSTALLDIR is not set", stages no installer and still exits 0, and the
+# installer then shipped without the runtime: that happened locally and on
+# CI's windows-2025 runner (#83). So enter the developer environment here.
+# It also lets windeployqt find dxcompiler.dll and dxil.dll (Direct3D 12's
+# shader compiler, from the Windows SDK), which CI's package lacked as well.
+if (-not $env:VCINSTALLDIR) {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (-not (Test-Path $vswhere)) {
+        throw "VCINSTALLDIR is not set and vswhere is not at $vswhere; install Visual Studio or its Build Tools with the C++ x64 tools"
+    }
+    $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if (-not $vsPath) { throw 'vswhere found no Visual Studio installation with the C++ x64 tools' }
+    $devShell = Join-Path $vsPath 'Common7\Tools\Launch-VsDevShell.ps1'
+    if (-not (Test-Path $devShell)) { throw "Launch-VsDevShell.ps1 not found at $devShell" }
+    Write-Host "== Visual Studio developer environment from $vsPath"
+    # The developer environment's own batch hooks call vswhere by name.
+    $env:PATH = "$(Split-Path $vswhere);$env:PATH"
+    & $devShell -VsInstallationPath $vsPath -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
+    if (-not $env:VCINSTALLDIR) { throw "the developer environment from $vsPath did not set VCINSTALLDIR" }
+}
+Write-Host "== VCINSTALLDIR $env:VCINSTALLDIR"
 & $windeployqt --release --compiler-runtime --qmldir (Join-Path $root 'qml') --verbose 1 (Join-Path $stage 'rowplay-qt.exe')
 if ($LASTEXITCODE -ne 0) { throw 'windeployqt failed' }
+# The installer runs exactly this file (packaging\windows\rowplay-qt.iss);
+# never ship without it.
+$redist = @(Get-ChildItem -Path $stage -Filter 'vc_redist*.exe')
+if ($redist.Count -ne 1 -or $redist[0].Name -ne 'vc_redist.x64.exe') {
+    throw "windeployqt staged $(if ($redist.Count) { $redist.Name -join ', ' } else { 'no VC++ runtime installer' }), expected exactly vc_redist.x64.exe (VCINSTALLDIR=$env:VCINSTALLDIR)"
+}
+Write-Host "== staged $($redist[0].Name) $($redist[0].VersionInfo.FileVersion)"
 
 # 4. it starts on its own (the `windows` platform plugin is the only one
 # windeployqt stages; a window flashes up for a couple of seconds)
