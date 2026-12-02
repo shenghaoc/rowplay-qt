@@ -54,7 +54,15 @@ fn quat_dot(left: Quat, right: Quat) -> f64 {
 /// `setFromUnitVectors`, including the exactly-opposite fallback axis).
 fn quat_from_unit_vectors(from: Vec3, to: Vec3) -> Quat {
     let r = dot(from, to) + 1.0;
-    if r < f64::EPSILON {
+    let axis = cross(from, to);
+    // Opposite vectors take the half turn below. The web tests only
+    // `r < EPSILON`, but `r` carries the inputs' rounding: two exactly
+    // opposite vectors can give `r` = one ULP of 1 with a cross product of
+    // zero, and that pair normalises to the identity, not a half turn. So
+    // a cross product at rounding level with `r` near zero is opposite too.
+    // A real angle that small has `r < EPSILON` already, so no other input
+    // changes.
+    if r < f64::EPSILON || (r < 1e-6 && dot(axis, axis) < 1e-24) {
         let fallback = if from[0].abs() > from[2].abs() {
             normalize([-from[1], from[0], 0.0])
         } else {
@@ -62,7 +70,6 @@ fn quat_from_unit_vectors(from: Vec3, to: Vec3) -> Quat {
         };
         return [fallback[0], fallback[1], fallback[2], 0.0];
     }
-    let axis = cross(from, to);
     normalize4([axis[0], axis[1], axis[2], r])
 }
 
@@ -372,6 +379,29 @@ mod tests {
     /// Shortest-arc angle between two orientations (three.js `angleTo`).
     fn quat_angle(left: Quat, right: Quat) -> f64 {
         2.0 * quat_dot(left, right).abs().clamp(-1.0, 1.0).acos()
+    }
+
+    /// Exactly opposite unit vectors must give a half turn, whatever their
+    /// rounding. A scull hand that is opposite the oar's frame asks for one
+    /// on every RowErg frame, and some such pairs give `dot + 1` = one ULP
+    /// of 1 with a zero cross product, which the web's test alone reads as
+    /// the identity (measured 2026-12-02 on arm64 with the modelled athlete
+    /// of Blender Phase 5: its right hand flipped for one frame). The sweep
+    /// walks that construction over the oar's yaw range; without the
+    /// cross-product test it fails within the first 100 yaws.
+    #[test]
+    fn opposite_unit_vectors_take_a_half_turn_whatever_their_rounding() {
+        let opposite = |base: Quat| {
+            let from = quat_rotate(base, [1.0, 0.0, 0.0]);
+            let to = normalize(quat_rotate(base, [-1.0, 0.0, 0.0]));
+            let turned = quat_rotate(quat_from_unit_vectors(from, to), from);
+            dot(turned, to)
+        };
+        for step in 0..=200_000 {
+            let yaw = -0.6 + 1.2 * f64::from(step) / 200_000.0;
+            let aligned = opposite(axis_angle([0.0, 1.0, 0.0], yaw));
+            assert!(aligned > 1.0 - 1e-12, "yaw {yaw}: {aligned}");
+        }
     }
 
     const SCULL_RADIUS: f64 = 0.023;

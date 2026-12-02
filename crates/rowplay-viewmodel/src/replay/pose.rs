@@ -1640,13 +1640,13 @@ fn rotate(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
 }
 
 /// The rotation taking unit `source` onto unit `target` (Studio `rotation(from:to:)`).
+/// It has no dead zone: an earlier version returned the identity for
+/// directions within 0.256 degrees (`dot > 0.99999`), which neither the web
+/// nor Studio does, and which left an aligned bone that far off its target.
 fn rotation_between(source: [f64; 3], target: [f64; 3]) -> [f64; 4] {
     let from = scale(source, 1.0 / length(source));
     let to = scale(target, 1.0 / length(target));
     let scalar = dot(from, to).clamp(-1.0, 1.0);
-    if scalar > 0.999_99 {
-        return [0.0, 0.0, 0.0, 1.0];
-    }
     if scalar < -0.999_99 {
         let basis = if from[0].abs() < from[1].abs() && from[0].abs() < from[2].abs() {
             [1.0, 0.0, 0.0]
@@ -1691,6 +1691,27 @@ mod tests {
     use rowplay_core::replay::motion_graph;
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+
+    /// `rotation_between` turns the source onto the target however close
+    /// they are. With the dead zone it returned the identity under 0.256
+    /// degrees, so the 0.2 degree case here stayed 0.2 degrees off.
+    #[test]
+    fn rotation_between_has_no_dead_zone() {
+        let source = [0.3, -0.5, 0.81];
+        for degrees in [1e-6, 0.01, 0.2, 0.25, 0.3, 5.0] {
+            let turn = axis_angle(
+                {
+                    let axis = cross(source, [0.0, 1.0, 0.0]);
+                    scale(axis, 1.0 / length(axis))
+                },
+                f64::to_radians(degrees),
+            );
+            let target = rotate(turn, source);
+            let turned = rotate(rotation_between(source, target), source);
+            let off = length(sub(turned, target));
+            assert!(off < 1e-12, "{degrees} degrees apart: {off} off");
+        }
+    }
 
     fn vendored() -> V4Athlete {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
