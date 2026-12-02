@@ -364,7 +364,30 @@ mod tests {
         std::fs::write(&blocker, b"not a directory").unwrap();
         let store = FilePreferencesStore::new(blocker.join("preferences.json"));
         assert!(store.save(&Preferences::default()).is_err());
-        assert!(store.load().is_err());
+
+        // Reading through the file is where the OSes really differ. Unix
+        // reports ENOTDIR, which load surfaces as an error. Windows reports
+        // ERROR_PATH_NOT_FOUND, the same code a config directory that does not
+        // exist yet gives on first launch (`a_missing_parent_directory_*`), so
+        // load cannot tell the two apart and yields defaults. The app reaches
+        // the same state either way: it starts on defaults and the next save
+        // fails, as asserted above.
+        let loaded = store.load();
+        if cfg!(windows) {
+            assert_eq!(loaded.unwrap(), Preferences::default());
+        } else {
+            assert!(
+                matches!(loaded, Err(PreferencesError::Unavailable(_))),
+                "{loaded:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_missing_parent_directory_yields_defaults_without_failing() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = FilePreferencesStore::new(dir.path().join("absent").join("preferences.json"));
+        assert_eq!(store.load().unwrap(), Preferences::default());
     }
 
     #[test]

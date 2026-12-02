@@ -1434,7 +1434,22 @@ mod tests {
         assert!(!debug.contains(TOKEN), "{debug}");
         assert!(debug.contains("REDACTED"), "{debug}");
 
-        // A real failure raised while the client is holding the token.
+        // A real failure raised while the client is holding the token: a
+        // refused connection. Windows retries the SYN after a loopback RST and
+        // reports the refusal only after about 2 s (measured 2.0-2.1 s on
+        // Windows 11, 2026-12-03), Linux and macOS at once. `test_client`'s
+        // 500 ms per-call budget ran out first there and read as `Timeout`,
+        // so this client's budget leaves room for the refusal on every OS.
+        let client = Concept2HttpClient::with_options(
+            "http://127.0.0.1:1",
+            SecretToken::new(TOKEN).expect("token"),
+            HttpOptions {
+                request_timeout: Duration::from_secs(10),
+                overall_timeout: Duration::from_secs(20),
+                ..HttpOptions::default()
+            },
+        )
+        .expect("client");
         let transport = client.list_results(1, 10).unwrap_err();
         assert_eq!(transport, Concept2Error::Transport("I/O error".to_owned()));
         assert!(!format!("{transport} {transport:?}").contains(TOKEN));
