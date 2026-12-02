@@ -340,17 +340,21 @@ other half of the walk.
 The workers may be skipped at job level because they are not required
 checks.
 
-Rust caches (`Swatinem/rust-cache`), measured against the repository's
-10 GB cache limit:
+Rust caches (`Swatinem/rust-cache`) across the four workflows: `ci.yml`,
+`nightly.yml` and `release.yml` use them, and `venue-bake-check.yml` keeps
+none. Measured against the repository's 10 GB cache limit:
 - **Only `main` saves them** (`save-if: github.ref == 'refs/heads/main'`).
-  A pull request restores `main`'s cache and rebuilds what changed. When
+  A pull request, a branch dispatch or a tag run restores `main`'s cache
+  and rebuilds what changed; the nightly and release runs on `main` save.
+  The Qt and apt caches keep their own rules. When
   every pull request saved its own copy, the repository reached 11.2 GB
   across 30 caches and evicted caches still in use (2026-12-02).
 - `App walk (debug)` and `App captures` share one dev-profile cache
   (`shared-key: app-debug`). Only the walk job saves it: it builds every
   target the captures job does. `App release gate` has its own key, and
   the Qt-free and MSRV jobs keep their job keys.
-- Every Rust job runs `.github/actions/rust-pin` before rust-cache. It
+- Every Rust job, on every OS, runs `.github/actions/rust-pin` before
+  rust-cache. It
   uninstalls every rustup toolchain but the pinned one. rust-cache keys on
   the rustc release of every installed toolchain, and the runner images'
   preinstalled stable differs between image versions (1.100.0 and 1.100.1

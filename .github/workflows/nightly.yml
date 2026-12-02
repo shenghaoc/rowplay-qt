@@ -87,7 +87,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.98.1
         with:
           components: clippy
+      - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Only main saves; a pull request, a branch dispatch or a tag run
+          # restores main's cache (AGENTS.md, "Continuous integration").
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install Qt 6.11
         uses: jurplel/install-qt-action@v4
         with:
