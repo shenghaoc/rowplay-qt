@@ -1,0 +1,14 @@
+# Exploration outputs stay local unless the owner asks to keep some.
+# Small review panels referenced by REPORT.md live in panels/ and are kept.
+build/
+captures/
+renders/
+scratch/
+*.blend
+*.blend1
+*.glb
+*.mesh
+*.ppm
+*.png
+!panels/*.png
+__pycache__/
