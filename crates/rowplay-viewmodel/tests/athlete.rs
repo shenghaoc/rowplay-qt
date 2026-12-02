@@ -282,6 +282,9 @@ mod reach {
     use rowplay_core::models::Sport;
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+    use rowplay_core::replay::wrist::{
+        WRIST_NORM_EXTENSION, WRIST_NORM_FLEXION, WRIST_NORM_RADIAL, WRIST_NORM_ULNAR,
+    };
     use rowplay_viewmodel::replay::athlete::{Athlete, LocalTransform, read_athlete};
     use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
     use rowplay_viewmodel::replay::grip::{grip_frames, warped_cycle};
@@ -310,6 +313,65 @@ mod reach {
         pub hip_joints: [V3; 2],
         pub knees: [V3; 2],
         pub wrists: [V3; 2],
+        /// Per hand: (flexion, radial deviation), radians; extension and
+        /// ulnar deviation are negative.
+        pub wrist_angles: [(f64, f64); 2],
+        /// SkiErg, per hand: the angle between the hand's thumbward axis
+        /// and the pole, radians. 0 is the square grip.
+        pub pole_pivot: [f64; 2],
+    }
+
+    fn dot(a: V3, b: V3) -> f64 {
+        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    }
+    fn unit(a: V3) -> V3 {
+        let l = len(a);
+        [a[0] / l, a[1] / l, a[2] / l]
+    }
+
+    /// What a goniometer reads at the wrist, from the posed joints alone:
+    /// the forearm's direction seen in the hand's own frame.
+    fn wrist_angles(
+        athlete: &Athlete,
+        locals: &[LocalTransform],
+        positions: &[V3],
+    ) -> [(f64, f64); 2] {
+        let mut out = [(0.0, 0.0); 2];
+        for (index, (side, hand, forearm)) in [
+            (-1.0, "v4LeftHand", "v4LeftForearm"),
+            (1.0, "v4RightHand", "v4RightForearm"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let hand = athlete.joint_index(hand).unwrap();
+            let elbow = athlete.joint_index(forearm).unwrap();
+            let frame = athlete.hand_frame(side);
+            let rotation = super::world(athlete, locals, hand);
+            let long = unit(rotate_vec(rotation, frame.long_axis));
+            let normal = rotate_vec(rotation, frame.palm_normal);
+            let normal = unit(sub(
+                normal,
+                [
+                    long[0] * dot(normal, long),
+                    long[1] * dot(normal, long),
+                    long[2] * dot(normal, long),
+                ],
+            ));
+            let thumb = rotate_vec(rotation, frame.thumbward(side));
+            let t0 = dot(thumb, long);
+            let t1 = dot(thumb, normal);
+            let thumb = unit([
+                thumb[0] - long[0] * t0 - normal[0] * t1,
+                thumb[1] - long[1] * t0 - normal[1] * t1,
+                thumb[2] - long[2] * t0 - normal[2] * t1,
+            ]);
+            let f = unit(sub(positions[hand], positions[elbow]));
+            let flexion = (-dot(f, normal)).atan2(dot(f, long));
+            let radial = (-dot(f, thumb)).clamp(-1.0, 1.0).asin();
+            out[index] = (flexion, radial);
+        }
+        out
     }
 
     fn joint_positions(athlete: &Athlete, locals: &[LocalTransform]) -> Vec<V3> {
@@ -352,12 +414,24 @@ mod reach {
 
     /// The frame at replay step `at` of the 2000-step cycle.
     fn frame_at(athlete: &Athlete, solver: &PoseSolver, sport: Sport, at: f64) -> Frame {
+        frame_at_rate(athlete, solver, sport, at, 30.0)
+    }
+
+    /// The frame at replay step `at` of the 2000-step cycle, at a stroke
+    /// rate in strokes per minute.
+    fn frame_at_rate(
+        athlete: &Athlete,
+        solver: &PoseSolver,
+        sport: Sport,
+        at: f64,
+        rate: f64,
+    ) -> Frame {
         let name = match sport {
             Sport::Rower => "rower",
             Sport::Skierg => "skierg",
             Sport::Bike => "bike",
         };
-        let stroke = fallback_stroke_pose(sport, at / 2000.0 * std::f64::consts::TAU, 30.0);
+        let stroke = fallback_stroke_pose(sport, at / 2000.0 * std::f64::consts::TAU, rate);
         let rig = solve_rig_pose(sport, &stroke, at * 3.0, false);
         let reference = rig_targets(&rig);
         let clip = athlete.clip_for(name).unwrap();
@@ -392,6 +466,19 @@ mod reach {
             hip_joints: [at("v4LeftUpperLeg"), at("v4RightUpperLeg")],
             knees: [at("v4LeftLowerLeg"), at("v4RightLowerLeg")],
             wrists: [at("v4LeftHand"), at("v4RightHand")],
+            wrist_angles: wrist_angles(athlete, &posed.locals, &positions),
+            pole_pivot: [(-1.0, "v4LeftHand", 0), (1.0, "v4RightHand", 1)].map(
+                |(side, hand, index)| {
+                    let hand = athlete.joint_index(hand).unwrap();
+                    let thumb = rotate_vec(
+                        super::world(athlete, &posed.locals, hand),
+                        athlete.hand_frame(side).thumbward(side),
+                    );
+                    dot(unit(thumb), frames[index].shaft_thumbward)
+                        .clamp(-1.0, 1.0)
+                        .acos()
+                },
+            ),
             posed,
         }
     }
@@ -553,23 +640,19 @@ mod reach {
     /// the arc scale. It closes both hands over the whole dense sweep, and
     /// it only moves the hip angle toward the published range.
     ///
-    /// Measured 2026-12-02, worst hand residual per phase, arc scale alone
-    /// and then with the hinge:
+    /// Measured 2026-12-02 with the pole grip's freedom
+    /// (`pole_grip_freedom`): every phase closes to rounding, and the hinge
+    /// only extends the trunk, by at most 0.14 degrees in the pull and 1.11
+    /// degrees in the release. Before the hand could turn about the pole
+    /// the hinge reached -12.0 to +6.4 degrees and left up to 1.2 mm open:
+    /// a hand held the wrong way round on the pole cost the arm that much
+    /// reach.
     ///
-    /// | Phase | Arc scale alone | With the hinge | Hinge |
-    /// |---|---|---|---|
-    /// | plant | 0.0 mm | 0.0 mm | none |
-    /// | pull | 58.8 mm | 1.1 mm | -8.3 to 0 degrees |
-    /// | release | 43.8 mm | 1.2 mm | -12.0 to 0 degrees |
-    /// | recovery | 21.4 mm | 0.9 mm | 0 to 6.4 degrees |
-    /// | approach | 21.3 mm | 0.4 mm | 0 to 6.2 degrees |
-    ///
-    /// The hinge extends the trunk where the hands go behind the hips and
-    /// flexes it before the plant. The web's own motion holds the hip angle
-    /// under the published minimum for part of the cycle (the reference
-    /// rig: 58.6 to 101.3 degrees; `the_web_reference_rig_sweep_is_the_comparison`).
-    /// So the bound is one-sided: extension where the angle is under the
-    /// range's top, flexion where it stays over the range's bottom.
+    /// The web's own motion holds the hip angle under the published minimum
+    /// for part of the cycle (the reference rig: 58.6 to 101.3 degrees;
+    /// `the_web_reference_rig_sweep_is_the_comparison`). So the bound is
+    /// one-sided: extension where the angle is under the range's top,
+    /// flexion where it stays over the range's bottom.
     #[test]
     fn ski_hinge_closes_the_hands_toward_the_published_hip_range() {
         let athlete = read_athlete(GLB, CONTRACT).unwrap();
@@ -600,30 +683,23 @@ mod reach {
                 assert!(angle <= most.to_degrees() + 1e-6, "step {step}: {angle}");
             }
         }
-        // Each range is tight: a change either way fails here.
+        // Each range is tight: a change either way fails here. Degrees.
         let expected = [
-            (0.0, 1e-6, 0.0, 0.0),
-            (0.0009, 0.0013, -8.5, 0.0),
-            (0.0010, 0.0014, -12.2, 0.0),
-            (0.0007, 0.0011, 0.0, 6.6),
-            (0.0002, 0.0006, 0.0, 6.4),
+            (0.0, 0.0),
+            (-0.16, -0.11),
+            (-1.2, -1.0),
+            (0.0, 0.0),
+            (0.0, 0.0),
         ];
         for (index, (name, _)) in SKI_PHASES.iter().enumerate() {
-            let (low, high, least_hinge, most_hinge) = expected[index];
-            assert!(
-                (low..high).contains(&worst[index]),
-                "{name}: {}",
-                worst[index]
-            );
+            assert!(worst[index] < 1e-9, "{name}: {}", worst[index]);
+            let (low, high) = expected[index];
             let (from, to) = (hinges[index].0.to_degrees(), hinges[index].1.to_degrees());
             assert!(
-                from >= least_hinge && to <= most_hinge,
+                (low..=high).contains(&from) && to == 0.0,
                 "{name}: {from} to {to}"
             );
         }
-        // The hinge reaches both ways: extension behind the hips, flexion
-        // before the plant.
-        assert!(hinges[2].0.to_degrees() < -11.5 && hinges[3].1.to_degrees() > 6.0);
         assert!(
             (62.0..63.0).contains(&hips.0) && (105.0..106.0).contains(&hips.1),
             "{hips:?}"
@@ -712,6 +788,89 @@ mod reach {
         out
     }
 
+    /// What one rendered frame at 60 fps changes, over a whole cycle from
+    /// `phases` starting offsets: the hip hinge (degrees), the hip angle
+    /// (degrees), the left shoulder's move (metres), and the change of that
+    /// move from one frame to the next (metres).
+    fn per_frame(
+        athlete: &Athlete,
+        solver: &PoseSolver,
+        sport: Sport,
+        rate: f64,
+        speed: f64,
+        phases: u32,
+    ) -> (f64, f64, f64, f64) {
+        // One frame is 1/60 s, and the cycle's 2000 steps take 60/rate s.
+        let per_frame = 2000.0 * speed * rate / 3600.0;
+        let mut out = (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
+        for phase in 0..phases {
+            let start = per_frame * f64::from(phase) / f64::from(phases);
+            let count = (2000.0 / per_frame).ceil() as usize + 2;
+            let frames: Vec<Frame> = (0..count)
+                .map(|k| {
+                    let at = start + per_frame * k as f64;
+                    frame_at_rate(athlete, solver, sport, at, rate)
+                })
+                .collect();
+            let mut before: Option<V3> = None;
+            for pair in frames.windows(2) {
+                let hinge = |f: &Frame| f.posed.hip_hinge.unwrap_or(0.0).to_degrees();
+                out.0 = out.0.max((hinge(&pair[1]) - hinge(&pair[0])).abs());
+                out.1 = out.1.max((hip_angle(&pair[1]) - hip_angle(&pair[0])).abs());
+                let moved = sub(pair[1].shoulders[0], pair[0].shoulders[0]);
+                out.2 = out.2.max(len(moved));
+                if let Some(before) = before {
+                    out.3 = out.3.max(len(sub(moved, before)));
+                }
+                before = Some(moved);
+            }
+        }
+        out
+    }
+
+    /// The SkiErg's release, per rendered frame at 60 fps, against the
+    /// RowErg at every playback speed the app offers (measured 2026-12-02).
+    /// The rates are the demo library's medians: SkiErg 40 strokes a
+    /// minute, RowErg 28.
+    ///
+    /// The SkiErg changes less per frame than the RowErg at every speed, so
+    /// nothing is smoothed:
+    ///
+    /// | speed | SkiErg hinge | hip angle | shoulder | RowErg hip angle | shoulder |
+    /// |---|---|---|---|---|---|
+    /// | 0.5 | 1.10 | 1.26 | 9.3 mm | 8.75 | 17.9 mm |
+    /// | 1 | 1.06 | 2.51 | 18.6 mm | 12.14 | 35.4 mm |
+    /// | 1.5 | 1.01 | 3.76 | 27.8 mm | 15.71 | 52.5 mm |
+    /// | 2 | 1.01 | 5.01 | 37.1 mm | 18.79 | 69.0 mm |
+    /// | 4 | 1.01 | 9.91 | 73.6 mm | 28.11 | 133.0 mm |
+    ///
+    /// (angles in degrees). The hinge is at most 1.10 degrees, and all of
+    /// it arrives inside one frame at every speed: it rises over 8 of the
+    /// 2000 steps at the release (656 to 663) and is gone by step 721.
+    ///
+    /// One figure is above the RowErg's and is recorded, not bounded: at
+    /// half speed the shoulder's move changes by 12.3 mm from one frame to
+    /// the next where the hinge arrives, against 5.7 mm for the RowErg and
+    /// 7.1 mm for the web reference rig's SkiErg. At full speed the
+    /// motion's own change is larger than the hinge's (13.9 mm; the
+    /// reference rig 14.8 mm).
+    #[test]
+    fn the_skierg_changes_less_per_frame_than_the_rowerg() {
+        let athlete = read_athlete(GLB, CONTRACT).unwrap();
+        let solver = PoseSolver::new(&athlete).unwrap();
+        for speed in [0.5, 1.0, 1.5, 2.0, 4.0] {
+            let ski = per_frame(&athlete, &solver, Sport::Skierg, 40.0, speed, 4);
+            let row = per_frame(&athlete, &solver, Sport::Rower, 28.0, speed, 4);
+            assert!(ski.0 < 1.11, "speed {speed}: hinge {}", ski.0);
+            assert!(ski.1 < row.1, "speed {speed}: hip {} {}", ski.1, row.1);
+            assert!(ski.2 < row.2, "speed {speed}: shoulder {} {}", ski.2, row.2);
+        }
+        let ski = per_frame(&athlete, &solver, Sport::Skierg, 40.0, 0.5, 8);
+        let row = per_frame(&athlete, &solver, Sport::Rower, 28.0, 0.5, 8);
+        assert!((0.0120..0.0126).contains(&ski.3), "ski change {}", ski.3);
+        assert!((0.0054..0.0060).contains(&row.3), "row change {}", row.3);
+    }
+
     /// The largest one-step wrist move beyond its hand target's own move
     /// that any sport may make, metres: the RowErg's level. The athlete's
     /// RowErg measures 27.3 mm near the finish, the web reference rig's
@@ -722,10 +881,11 @@ mod reach {
     /// than the RowErg's level in one step beyond its target's own move,
     /// and no shoulder moves more than that in one step.
     ///
-    /// The SkiErg's wrist moved 102.3 mm in one step before the wrist
-    /// refinements read the forearm on the hand's own side
-    /// (`PoseSolver::ski_refined`), and 83 mm where the reach shortfall
-    /// switch moved the target.
+    /// The SkiErg's wrist moved 102.3 mm in one step while the web's wrist
+    /// refinements read the forearm's angle about the pole where it wraps
+    /// (the athlete's hand now takes the pole's own freedom, `pole_grip` in
+    /// `pose.rs`), and 83 mm where the reach shortfall switch moved the
+    /// target.
     #[test]
     fn no_wrist_or_shoulder_jumps_over_the_dense_sweep() {
         let athlete = read_athlete(GLB, CONTRACT).unwrap();
@@ -746,7 +906,11 @@ mod reach {
     /// run on the web reference rig; these run on the athlete the app draws.
     /// The athlete's hand residual is always against the real grip: the
     /// web's forgiven shortfall moves the target, and the reference rig
-    /// keeps it.
+    /// keeps it. Dropping it for the athlete also moved the hands, because
+    /// the solver's later passes aimed at the moved target: the RowErg's by
+    /// up to 26.3 mm toward the handle (34.9 mm from it before, 26.4 mm
+    /// now), and the BikeErg's by 34.5 to 35.8 mm onto the hoods at every
+    /// step (measured 2026-12-02 against the tree before the change).
     ///
     /// BikeErg and SkiErg are closed and continuous. RowErg is not, and its
     /// figures are recorded, not accepted:
@@ -755,10 +919,11 @@ mod reach {
     ///   miss the handle by up to 26.4 mm, and the wrist jumps 27.3 mm in
     ///   one step near the finish. The reference rig: 31.3 mm, 4.5 mm
     ///   against its moved target, and 25.1 mm.
-    /// - SkiErg: the hands close to 1.2 mm. The wrist moves at most 8.8 mm
-    ///   in one step beyond its target, 22.2 mm with it (the target itself
-    ///   moves 20.4 mm in one step at the release), and the shoulder 8.8 mm
-    ///   as the hinge follows. The reference rig: 9.0 mm and 29.1 mm.
+    /// - SkiErg: the hands close to rounding. The wrist moves at most
+    ///   12.2 mm in one step beyond its target, 23.1 mm with it (the target
+    ///   itself moves 20.4 mm in one step at the release), the shoulder
+    ///   2.1 mm and the hinge 0.31 degrees. The reference rig: 9.0 mm open,
+    ///   and 29.1 mm in one step.
     ///
     /// Each range is tight, so a change in either direction fails here and
     /// the record gets updated with its cause.
@@ -786,21 +951,122 @@ mod reach {
 
         let ski = sweep(&athlete, &solver, Sport::Skierg);
         assert!(ski.foot.max(ski.pelvis) < 1e-6);
-        assert!((0.0010..0.0014).contains(&ski.hand), "{}", ski.hand);
-        assert!((0.0084..0.0092).contains(&ski.snap), "{}", ski.snap);
+        assert!(ski.hand < 1e-9, "{}", ski.hand);
+        assert!((0.0117..0.0126).contains(&ski.snap), "{}", ski.snap);
         assert!(
-            (0.0218..0.0227).contains(&ski.wrist_step),
+            (0.0227..0.0236).contains(&ski.wrist_step),
             "{}",
             ski.wrist_step
         );
         assert!(
-            (0.0084..0.0093).contains(&ski.shoulder_step),
+            (0.0018..0.0024).contains(&ski.shoulder_step),
             "{}",
             ski.shoulder_step
         );
-        // 1.19 degrees in the step where the target itself moves 20.4 mm.
         let hinge_step = ski.hinge_step.to_degrees();
-        assert!((1.1..1.3).contains(&hinge_step), "{hinge_step}");
+        assert!((0.28..0.34).contains(&hinge_step), "{hinge_step}");
+    }
+
+    /// Worst wrist angles over the dense sweep, degrees (flexion, extension,
+    /// radial deviation, ulnar deviation), the number of steps with a wrist
+    /// outside the normal range, and the largest pole pivot, degrees.
+    fn wrist_range(athlete: &Athlete, solver: &PoseSolver, sport: Sport) -> ([f64; 4], usize, f64) {
+        let norm = [
+            WRIST_NORM_FLEXION,
+            WRIST_NORM_EXTENSION,
+            WRIST_NORM_RADIAL,
+            WRIST_NORM_ULNAR,
+        ];
+        let mut worst = [0.0f64; 4];
+        let mut outside = 0;
+        let mut pivot = 0.0f64;
+        for step in 0..=2000 {
+            let f = frame_at(athlete, solver, sport, f64::from(step));
+            let mut out = false;
+            for (side, (flexion, radial)) in f.wrist_angles.into_iter().enumerate() {
+                for (index, angle) in [flexion, -flexion, radial, -radial].into_iter().enumerate() {
+                    worst[index] = worst[index].max(angle.to_degrees());
+                    // The solver stops at the norm itself; 1e-9 rad is
+                    // rounding, not a tolerance.
+                    out |= angle > norm[index] + 1e-9;
+                }
+                pivot = pivot.max(f.pole_pivot[side].to_degrees());
+            }
+            outside += usize::from(out);
+        }
+        (worst, outside, pivot)
+    }
+
+    /// The wrist guard: the athlete's wrists against the normal range of
+    /// motion (the AAOS values, `WRIST_NORM_*`: flexion 80, extension 70,
+    /// radial deviation 20, ulnar deviation 30 degrees) at every step of
+    /// the dense sweep. The angles are what a goniometer reads on the posed
+    /// joints (`wrist_angles`), not the solver's own bookkeeping.
+    ///
+    /// SkiErg: no step is outside. The hand turns about the pole's round
+    /// grip and the pole pivots in the palm on its strap
+    /// (`pole_grip_freedom`). Deviation stops at the norm itself (20 and 30
+    /// degrees) for most of the cycle, and the pole then crosses the palm
+    /// at up to 74.1 degrees from square. Before, the same sweep read
+    /// extension 139.8, radial 82.3 and ulnar 76.5 degrees.
+    ///
+    /// RowErg and BikeErg hold a handle that cannot turn in the hand: an
+    /// oar handle and a bar's hoods. Their grip frames are the web's and
+    /// stay as they are. Their figures are recorded, not accepted:
+    ///
+    /// - RowErg: radial deviation reaches 36.3 degrees (norm 20) near the
+    ///   finish, and 179 steps of 2001 are outside.
+    /// - BikeErg: ulnar deviation is 32.7 degrees (norm 30) at every step.
+    ///
+    /// Each range is tight, so a change in either direction fails here.
+    #[test]
+    fn wrists_against_the_normal_range_over_the_dense_sweep() {
+        let athlete = read_athlete(GLB, CONTRACT).unwrap();
+        let solver = PoseSolver::new(&athlete).unwrap();
+        let near = |value: f64, expected: f64| (value - expected).abs() < 0.3;
+
+        let (ski, outside, pivot) = wrist_range(&athlete, &solver, Sport::Skierg);
+        assert_eq!(outside, 0, "{ski:?}");
+        assert!(
+            near(ski[0], 33.1) && near(ski[1], 9.0) && near(ski[2], 20.0) && near(ski[3], 30.0),
+            "{ski:?}"
+        );
+        assert!(near(pivot, 74.1), "{pivot}");
+
+        let (row, outside, _) = wrist_range(&athlete, &solver, Sport::Rower);
+        assert!((170..190).contains(&outside), "{outside}");
+        assert!(
+            near(row[0], 62.8) && near(row[1], 2.8) && near(row[2], 36.3) && near(row[3], 26.0),
+            "{row:?}"
+        );
+
+        let (bike, outside, _) = wrist_range(&athlete, &solver, Sport::Bike);
+        assert_eq!(outside, 2001);
+        assert!(
+            bike[0] == 0.0 && near(bike[1], 39.3) && bike[2] == 0.0 && near(bike[3], 32.7),
+            "{bike:?}"
+        );
+    }
+
+    /// The web reference rig's wrists over the same sweep, for comparison:
+    /// the web's own motion is outside the normal range in every sport.
+    #[test]
+    fn the_web_reference_rig_wrists_are_the_comparison() {
+        let rig = web_reference_rig();
+        let solver = PoseSolver::new(&rig).unwrap();
+        let near = |value: f64, expected: f64| (value - expected).abs() < 0.3;
+        let (ski, outside, _) = wrist_range(&rig, &solver, Sport::Skierg);
+        assert!((1650..1680).contains(&outside), "{outside}");
+        assert!(
+            near(ski[1], 126.1) && near(ski[2], 68.8) && near(ski[3], 65.4),
+            "{ski:?}"
+        );
+        let (row, outside, _) = wrist_range(&rig, &solver, Sport::Rower);
+        assert!((325..345).contains(&outside), "{outside}");
+        assert!(near(row[3], 35.0), "{row:?}");
+        let (bike, outside, _) = wrist_range(&rig, &solver, Sport::Bike);
+        assert_eq!(outside, 2001);
+        assert!(near(bike[1], 54.7) && near(bike[3], 31.7), "{bike:?}");
     }
 
     /// The same sweep on the web reference rig, for the comparison above.
