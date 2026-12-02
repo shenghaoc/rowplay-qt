@@ -445,7 +445,7 @@ first. A stack of five PRs, merged bottom-up: `ui/focus-ring-high-contrast`
     the row), the live-mode errors (their panel, with automatic retry and
     Check now), a refused date (now its own field, with the form it takes
     under it), a replay that fails to load (the scene's overlay, with
-    Close). No success opens a dialog; the Replay button's disabled state
+    Close; Back since #65). No success opens a dialog; the Replay button's disabled state
     still explains nothing (#64, no web string).
   - [x] T11.4 The application menu holds Dashboard, Search, Reload and
     Account & data: no Quit or window-management items (checked, no

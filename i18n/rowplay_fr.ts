@@ -5037,6 +5037,18 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Réduire les animations</translation>
     </message>
+    <message id="settings.demoMode">
+        <source></source>
+        <oldsource>Demo mode</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Mode démo</translation>
+    </message>
+    <message id="common.back">
+        <source></source>
+        <oldsource>Back</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Retour</translation>
+    </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>

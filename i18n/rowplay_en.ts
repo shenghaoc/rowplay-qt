@@ -5037,6 +5037,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Reduce motion</translation>
     </message>
+    <message id="settings.demoMode">
+        <source></source>
+        <oldsource>Demo mode</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Demo mode</translation>
+    </message>
+    <message id="common.back">
+        <source></source>
+        <oldsource>Back</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Back</translation>
+    </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>

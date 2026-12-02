@@ -5037,6 +5037,18 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Reducir movimiento</translation>
     </message>
+    <message id="settings.demoMode">
+        <source></source>
+        <oldsource>Demo mode</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Modo demo</translation>
+    </message>
+    <message id="common.back">
+        <source></source>
+        <oldsource>Back</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Atrás</translation>
+    </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>

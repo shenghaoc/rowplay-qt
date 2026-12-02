@@ -1287,8 +1287,11 @@ after captures in both schemes.
   - **Windows** ran the gate walk offscreen in CI; nobody has looked at it
     (#81).
 - **Open.** The replay's disabled state explains nothing until the web has
-  a string for it (#64). Two labels inherit web wording that suits the web
-  better (#65). Replay entry is slow and not diagnosed (#67).
+  a string for it (#64). Replay entry is slow and not diagnosed (#67). Of
+  the labels that inherit web wording (#65), the demo-mode switch and the
+  replay's back button take desktop supplement ids since 2026-12
+  (`settings.demoMode`, `common.back`); the token note's browser-cookie
+  wording remains.
 
 ### Round 2 — Windows, KDE and HarmonyOS guidance
 
