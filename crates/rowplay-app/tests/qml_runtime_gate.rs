@@ -811,6 +811,25 @@ fn qml_names_no_font_tabular_numbers_enum() {
     );
 }
 
+/// The `<translation>` of message `id` in `i18n/rowplay_<lang>.ts` (the
+/// generated catalogue the app bundles).
+fn catalogue_translation(lang: &str, id: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../i18n")
+        .join(format!("rowplay_{lang}.ts"));
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|err| panic!("read {}: {err}", path.display()));
+    let message = text
+        .split(&format!("id=\"{id}\""))
+        .nth(1)
+        .unwrap_or_else(|| panic!("{id} missing from {}", path.display()));
+    let start = message.find("<translation>").expect("translation start") + "<translation>".len();
+    let end = message[start..]
+        .find("</translation>")
+        .expect("translation end");
+    message[start..start + end].to_owned()
+}
+
 /// The shell walk's assertions: languages, members, accent, keys, syncs,
 /// settings over a replay, the date range, timezones and width classes.
 /// Every profile but `captures` runs these steps.
@@ -825,6 +844,33 @@ fn assert_shell_walk(combined: &str, quick: bool) {
     assert!(
         combined.contains("gate i18n zh:") && !combined.contains("gate i18n zh: nav.dashboard"),
         "live language switch to zh did not retranslate\noutput:\n{combined}"
+    );
+    // The replay quality control is worded by the web's keys, not English
+    // literals (#78): in German its four options are the catalogue's
+    // translations of `replay.qualityLow` … `replay.qualityUltra`, in order.
+    let options_de = ["Low", "Medium", "High", "Ultra"]
+        .map(|tier| catalogue_translation("de", &format!("replay.quality{tier}")))
+        .join("|");
+    assert_ne!(
+        options_de, "Low|Medium|High|Ultra",
+        "the de catalogue must translate the quality keys"
+    );
+    assert!(
+        combined.lines().any(|line| line
+            .trim_end()
+            .ends_with(&format!("gate i18n quality de: {options_de}"))),
+        "the replay quality control is not translated in German (expected {options_de:?})\n\
+         output:\n{combined}"
+    );
+    // Each language switch replaces the control's translated model; the
+    // picker must still show the stored tier (High, set before the switches)
+    // rather than fall back to the first option (#78 review).
+    assert!(
+        combined.lines().any(|line| line
+            .trim_end()
+            .ends_with("gate i18n quality selection: 2 stored 2")),
+        "the replay quality picker lost the stored tier when the language changed\n\
+         output:\n{combined}"
     );
     assert!(
         combined.contains("gate speed focus: true"),

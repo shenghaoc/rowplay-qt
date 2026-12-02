@@ -29,6 +29,24 @@ Pane {
     padding: 0
     readonly property real pageMargin: Theme.spacingXxxLarge
 
+    // A replay quality tier's label: Rust exports the ids (Settings.qualityIds),
+    // the web's keys word them in the current language (#78).
+    function qualityLabel(id) {
+        switch (id) {
+        case "low": return Tr.t("replay.qualityLow")
+        case "medium": return Tr.t("replay.qualityMedium")
+        case "high": return Tr.t("replay.qualityHigh")
+        case "ultra": return Tr.t("replay.qualityUltra")
+        }
+        return id
+    }
+    // The quality control's option labels and selection as shown; the gate
+    // walk logs them.
+    readonly property var qualityOptions: qualityCombo.model.map(function(option) {
+        return option.text
+    })
+    readonly property int qualityShownIndex: qualityCombo.currentIndex
+
     // The sync section's last result / status line; every branch of the
     // Phase 4 expression is kept.
     readonly property string syncStatusText: {
@@ -229,8 +247,19 @@ Pane {
                         ComboBox {
                             id: qualityCombo
                             Layout.preferredWidth: Theme.px(220)
-                            model: Settings.qualityLabels
-                            currentIndex: Settings.qualityIndex
+                            // Settings.qualityIds in index order, worded
+                            // with the web's keys (#78). A language change
+                            // replaces this model, and ComboBox then resets
+                            // a currentIndex-driven selection to the first
+                            // option; selecting by value (the tier's id)
+                            // survives the replacement, so the picker keeps
+                            // showing the stored tier.
+                            model: Settings.qualityIds.map(function(id) {
+                                return { value: id, text: screen.qualityLabel(id) }
+                            })
+                            textRole: "text"
+                            valueRole: "value"
+                            currentValue: Settings.qualityIds[Settings.qualityIndex]
                             onActivated: function(index) {
                                 Settings.setQualityIndex(index)
                             }
