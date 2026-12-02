@@ -189,6 +189,8 @@ def capture_cases(scheme, tier, selection):
         for name, cycle in samples:
             if selection == 'stressed' and name not in ('row-catch', 'ski-release', 'bike-quarter'):
                 continue
+            if selection == 'ski' and not name.startswith('ski-'):
+                continue
             add(f'Replay.setGuardCycleStep({cycle}); root.grabSettledScene("{name}-chase")')
             expected.append(name+'-chase')
             for view in ['upper','lower','face','left','right']:
@@ -244,7 +246,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--scheme', choices=['light','dark'], default='light')
     parser.add_argument('--tier', choices=['medium','high'], default='medium')
-    parser.add_argument('--selection', choices=['all','stressed'], default='all')
+    parser.add_argument('--selection', choices=['all','stressed','ski'], default='all')
     args = parser.parse_args()
     tooling = instrument_record()
     out = args.output.resolve()

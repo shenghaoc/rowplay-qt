@@ -465,6 +465,7 @@ QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
   python3 tools/blender/capture_athlete.py --output build/athlete-dark \
   --scheme dark --tier high --selection stressed
 python3 tools/blender/athlete_skin.py build/athlete-light --contacts
+# one sport's phases only: --selection ski (the five SkiErg phases)
 python3 tools/blender/athlete_skin.py build/athlete-dark
 cargo build -p rowplay-app # rebuild: the capture's binary embeds the instrumented QML
 python3 -m unittest discover -s tools/blender -p 'test_athlete*.py'
