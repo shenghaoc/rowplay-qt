@@ -172,6 +172,27 @@ quits with status 0 after N rendered frames, which is how the packaged
 release bundles are proven to start (`tools/package/launch-check.py`); it can
 only shorten a run.
 
+On Windows a build without debug assertions is a GUI-subsystem program
+(#83, `windows_subsystem` in `main.rs`, `not(debug_assertions)`), so started
+from a terminal it prints nothing. That covers `cargo build --release` and
+the packages.
+- Debug builds stay console programs. So does a release build with
+  `--config profile.release.debug-assertions=true`: CI's release gate
+  (`ci.yml`) and `tools/kde/kdeacc/gates.py`. That is fine but not
+  required: redirected output reaches the gate from either subsystem, as the
+  launch check shows. Keeping the gate builds as console programs mainly
+  keeps them behaving like the debug walk.
+- Redirected handles still work. The launch check gets the app's own lines,
+  and so do `cmd /c "… 2> file"` and, from PowerShell,
+  `Start-Process -Wait -NoNewWindow -PassThru -RedirectStandardError file`,
+  whose `.ExitCode` is the app's.
+- `QT_FORCE_STDERR_LOGGING=1` adds Qt's messages.
+- PowerShell's `& exe 2>&1` doesn't wait for a GUI program and captures
+  nothing.
+
+Windows has no rpath, so the Qt `bin` directory must be on `PATH` for
+`cargo run` and `cargo test`.
+
 ### Gate profiles
 
 `ROWPLAY_GATE_PROFILE` picks the runtime-error gate's walk; like the other
@@ -292,8 +313,12 @@ Linux only. Rules:
     screen, 3D included, and `cargo test` with `QT_QPA_PLATFORM=cocoa
     QSG_RHI_BACKEND=metal` runs its visual assertions too (note #17), in
     either scheme ("Gate profiles").
-  - **Windows:** there is no one to look, so it ships verified by CI only
-    (#81), and the release notes say so.
+  - **Windows:** CI builds and tests it. There is no one to look at the
+    UI, so it ships verified by CI (#81), and the release notes say so.
+    Beyond CI there was one manual build, install and launch check on
+    Windows 11 (2026-12-03, #83), covering the subsystem and launch only.
+    The release binary opens no console window from Explorer, the
+    installer's Start-menu shortcut or a terminal. The UI was not reviewed.
 
   In CI, the gate's visual assertions run on the Linux leg only. Any
   release PR says what was looked at, where.

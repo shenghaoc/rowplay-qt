@@ -900,7 +900,9 @@ artifact, and macOS and Windows were built and launch-checked in CI only.
 ADR 0014 supersedes that:
 - all three platforms are distributed;
 - macOS is checked on a Mac by a person;
-- Windows ships verified by CI only (#81);
+- Windows ships verified by CI (#81). Beyond CI there was one manual
+  build, install and launch check on Windows 11 (2026-12-03, #83),
+  covering the subsystem and launch only; the UI was not reviewed;
 - signing and notarisation are open decisions for the author.
 
 - One script per platform under `tools/package/` — `macos.sh`
@@ -929,7 +931,15 @@ ADR 0014 supersedes that:
   only. The Linux-only policy had closed the macOS and Windows gaps as
   won't-do. Under ADR 0014 they read:
   - **macOS rendering:** verified natively on 2026-09-24 (#66).
-  - **Windows rendering:** CI only, with no person to look at it (#81).
+  - **Windows rendering:** CI builds and tests it, with no person to look
+    at the UI (#81). Beyond CI there was one manual build, install and
+    launch check on Windows 11 (2026-12-03, #83), covering the subsystem
+    and launch only.
+    - The release binary (no debug assertions) is now a GUI-subsystem
+      program. It opens no console from Explorer or the Start menu.
+    - The build, the app crate's tests, `windows.ps1` and its launch check
+      passed there.
+    - The UI was not reviewed.
   - **Code signing and notarisation:** open decisions for the author (ADR
     0014 lists what each needs).
   - **The macOS `grabToImage` "black viewport"** (bridge note #17): it was
