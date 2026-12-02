@@ -535,3 +535,73 @@ jobs:
             echo "::error::an app worker did not succeed (walk: $WALK, captures: $CAPTURES, release: $RELEASE)"
             exit 1
           fi
+
+  # TEMPORARY (scratch branch only, never in the reviewed stack): compare
+  # this run's 2D screens with the two latest green main runs, using
+  # tools/capture-diff.py's own compare() and noise_bound().
+  capture-compare:
+    name: Capture comparison (temporary)
+    needs: app-walk
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: screenshots
+          path: cmp/branch
+      - name: main's screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ids=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b main -s success -L 2 --json databaseId -q '.[].databaseId')
+          set -- $ids
+          echo "this run: $GITHUB_RUN_ID; main A: $1; main B: $2"
+          gh run download "$1" -R "$GITHUB_REPOSITORY" -n screenshots -D cmp/mainA
+          gh run download "$2" -R "$GITHUB_REPOSITORY" -n screenshots -D cmp/mainB
+      - name: Compare
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import importlib.util
+          from pathlib import Path
+          from PIL import Image
+          spec = importlib.util.spec_from_file_location("cd", "tools/capture-diff.py")
+          cd = importlib.util.module_from_spec(spec); spec.loader.exec_module(cd)
+          dirs = {k: Path("cmp") / k for k in ("mainA", "mainB", "branch")}
+          names = {k: {p.stem for p in d.glob("*.png")} for k, d in dirs.items()}
+          def load(k, n):
+              im = Image.open(dirs[k] / f"{n}.png")
+              if im.mode == "RGBA":
+                  lo = im.getchannel("A").getextrema()[0]
+                  assert lo == 255, f"{k}/{n}: alpha {lo} < 255, colours not comparable"
+              return im.size, im.convert("RGB").tobytes()
+          def cmp(a, b, n):
+              (sa, pa), (sb, pb) = load(a, n), load(b, n)
+              if sa != sb:
+                  return f"size {sa} vs {sb}", False
+              px, d = cd.compare(pa, pb)
+              bp, bd = cd.noise_bound(n)
+              return f"{px} px, delta {d}", px <= bp and d <= bd
+          eight = ["dashboard", "detail", "detail-full", "detail-nostrokes", "detail-compact",
+                   "drawer-medium", "settings", "sidebar-compact"]
+          print(f"{'screen':20} {'main A vs main B':28} {'main A vs this run':28}")
+          for n in eight:
+              row = [n]
+              for a, b in (("mainA", "mainB"), ("mainA", "branch")):
+                  if n in names[a] and n in names[b]:
+                      text, ok = cmp(a, b, n); row.append(f"{text} {'PASS' if ok else 'FAIL'}")
+                  else:
+                      row.append("missing")
+              print(f"{row[0]:20} {row[1]:28} {row[2]:28}")
+          print()
+          print("all 2D screens (main A vs this run):")
+          for n in sorted(names["mainA"] & names["branch"]):
+              if cd.noise_bound(n) == cd.BOUND_2D and not n.startswith(cd.SKIPPED):
+                  text, ok = cmp("mainA", "branch", n); print(f"  {n:28} {text} {'PASS' if ok else 'FAIL'}")
+          for a, b in (("mainA", "branch"), ("branch", "mainA"), ("mainA", "mainB")):
+              only = sorted(names[a] - names[b])
+              if only: print(f"only in {a}, not {b}: {only}")
+          PY
