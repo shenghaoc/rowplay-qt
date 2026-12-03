@@ -46,9 +46,13 @@ fn main() {
             let targets=rig_targets(&rig);
             let fraction=clip_fraction(stroke.cycle_frac,stroke.phase,stroke.drive_frac,clip.drive_end);
             let posed=solver.pose(&athlete,sport,clip,fraction*f64::from(clip.duration),&targets.contacts,
-                &grip_frames(sport,&rig,targets.poles,warped_cycle(stroke.warped_phase)),targets.oar);
+                &grip_frames(sport,&rig,targets.poles,warped_cycle(stroke.warped_phase)),targets.oar,
+                targets.ski.as_ref());
+            // SkiErg grips are re-placed from the posed shoulders inside the pose pass.
+            let hands=posed.poles.map_or([targets.contacts.left_hand,targets.contacts.right_hand],
+                |[left,right]|[left.root,right.root]);
             json!({"step":step,"cycle":stroke.cycle_frac,"drive_frac":stroke.drive_frac,
-                "pelvis":targets.contacts.pelvis,"hand_targets":[targets.contacts.left_hand,targets.contacts.right_hand],
+                "pelvis":targets.contacts.pelvis,"hand_targets":hands,
                 "hand_residuals":[posed.residuals.left_hand,posed.residuals.right_hand],
                 "oar_yaw":posed.oar_yaw,
                 "wrist":posed.wrist.map(|w|json!({"twist":w.twist,"flexion":w.flexion,"deviation":w.deviation,

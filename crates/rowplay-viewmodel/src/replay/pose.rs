@@ -23,6 +23,9 @@ use rowplay_core::replay::row_equipment::SCULL_GRIP_RADIUS;
 use rowplay_core::replay::row_equipment::{
     FOREARM_LENGTH, UPPER_ARM_LENGTH, rower_requested_wrist_reach, solve_rower_oar_yaw,
 };
+use rowplay_core::replay::ski_grip_reach::{
+    SkiGripReachSolver, ski_grip_channel_length, ski_post_release_extension_authority,
+};
 use rowplay_core::replay::two_bone::{
     add, cross, dot, length, scale, solve_rigid_contact3d, solve3d, sub,
 };
@@ -108,14 +111,15 @@ pub mod geometry {
     pub const SKI_PLANT_LATERAL: f64 = 0.46;
     /// See [`SKI_PLANT_LATERAL`].
     pub const SKI_CONTACT_Y: f64 = 0.055;
-    /// SkiErg: the arm's reach the pole solve stays inside.
+    /// SkiErg: the arm's reach the pole solve stays inside (web
+    /// `MAX_ARM_REACH` = upper arm + forearm − 0.02).
     pub const SKI_MAX_REACH: f64 = 0.49 + 0.47 - 0.02;
-    /// SkiErg: pelvis carry at full height, the compression drop, and z.
-    pub const SKI_PELVIS_Y: f64 = 0.72;
-    /// See [`SKI_PELVIS_Y`].
-    pub const SKI_PELVIS_COMPRESSION: f64 = 0.15;
-    /// See [`SKI_PELVIS_Y`].
-    pub const SKI_PELVIS_Z: f64 = 0.02;
+    /// SkiErg: the arm's folded-chain floor the pole solve stays outside
+    /// (web `MINIMUM_ARM_REACH` = |upper arm − forearm| + 0.008).
+    pub const SKI_MIN_REACH: f64 = (0.49 - 0.47) + 0.008;
+    /// SkiErg: the upper arm's share of the arm, which splits the pole/arm
+    /// closure's two-bone reach (web `UPPER_ARM_SHARE`).
+    pub const SKI_UPPER_ARM_SHARE: f64 = 0.49 / (0.49 + 0.47);
     /// BikeErg: axle height (tyre outer radius) and bottom bracket.
     pub const BIKE_AXLE_Y: f64 = 0.31 + 0.025;
     /// See [`BIKE_AXLE_Y`].
@@ -234,10 +238,16 @@ pub struct RowerOarInputs {
 pub struct RigTargets {
     /// The contact targets.
     pub contacts: ContactTargets,
-    /// Left and right poles (SkiErg only).
+    /// Left and right poles (SkiErg only), placed from the rig's authored
+    /// shoulder line: the web's procedural pole layer (`placePoleArms`
+    /// before any V4 skin is sampled). The pose pass re-places them from the
+    /// posed shoulders ([`Posed::poles`]), which is what the V4 hero renders.
     pub poles: Option<[PolePlacement; 2]>,
     /// RowErg arm-authority inputs (RowErg only).
     pub oar: Option<RowerOarInputs>,
+    /// SkiErg: the rig pose the pose pass re-solves the pole/arm closure
+    /// from once the posed shoulders are known (SkiErg only).
+    pub ski: Option<SkiErgRigPose>,
 }
 
 /// Derive the contact targets from the sport's rig pose (Studio's
@@ -297,102 +307,128 @@ fn rower_targets(rig: &RowerRigPose) -> RigTargets {
             preferred_yaw: rig.oar_sweep,
         }),
         poles: None,
+        ski: None,
     }
 }
 
-fn skierg_targets(rig: &SkiErgRigPose) -> RigTargets {
-    use geometry::{
-        SKI_CONTACT_Y, SKI_FOOT, SKI_HAND_LATERAL_MARGIN, SKI_MAX_REACH, SKI_PELVIS_COMPRESSION,
-        SKI_PELVIS_Y, SKI_PELVIS_Z, SKI_POLE_LENGTH, SKI_SHOULDER_HALF_WIDTH,
-    };
-    let place = |side: f64| -> PolePlacement {
-        // Phase 7.5 rewrite (web `placePoleArms` + `setPlantTipWorld`):
-        // the plant anchor is fixed at the catch in course space, so in
-        // rig-local it only rotates with the course turn (~5e-3 m drift
-        // over the contact window, pinned by the fixture's `poleTipLeft`);
-        // the carried tip is authored from the technique-phase attitude,
-        // then rotated in DIRECTION space toward the hand→plant ray so it
-        // converges exactly at contact — at contact the hand→plant
-        // distance IS the pole length, so tip position and velocity are
-        // continuous at both boundaries. The previous position lerp of a
-        // retreating plant slid the basket ~2 m rearward through every
-        // pull (0.977 m at the hand, visible on screen) and could pass
-        // underneath the hand — the web's own rejected law (its comment
-        // records the measured 955 mm wrist snap).
-        let desired_hand = [
-            side * (SKI_SHOULDER_HALF_WIDTH + SKI_HAND_LATERAL_MARGIN),
-            rig.preferred_hand_y,
-            rig.preferred_hand_z,
-        ];
+/// The SkiErg preferred contact (web `skiPreferredHand`): the authored
+/// shoulder-arc hand path, already evaluated in the hinging torso frame by
+/// the rig pose, pushed out by the hand's lateral margin.
+fn skierg_preferred_hand(rig: &SkiErgRigPose, side: f64) -> [f64; 3] {
+    use geometry::{SKI_HAND_LATERAL_MARGIN, SKI_SHOULDER_HALF_WIDTH};
+    [
+        side * (SKI_SHOULDER_HALF_WIDTH + SKI_HAND_LATERAL_MARGIN),
+        rig.preferred_hand_y,
+        rig.preferred_hand_z,
+    ]
+}
 
-        // Plant anchor in rig-local under the course-turn rotation.
-        let plant_basket = [
-            rig.plant_course_turn_x(side),
-            SKI_CONTACT_Y,
-            rig.plant_course_turn_z(side),
-        ];
+/// The pole tip this frame for a hand carried at `desired_hand` (web
+/// `placePoleArms`, from `setPlantTipWorld` to the contact lerp).
+///
+/// Phase 7.5 rewrite (web `placePoleArms` + `setPlantTipWorld`): the plant
+/// anchor is fixed at the catch in course space, so in rig-local it only
+/// rotates with the course turn (~5e-3 m drift over the contact window,
+/// pinned by the fixture's `poleTipLeft`); the carried tip is authored from
+/// the technique-phase attitude, then rotated in DIRECTION space toward the
+/// hand→plant ray so it converges exactly at contact — at contact the
+/// hand→plant distance IS the pole length, so tip position and velocity are
+/// continuous at both boundaries. The previous position lerp of a retreating
+/// plant slid the basket ~2 m rearward through every pull (0.977 m at the
+/// hand, visible on screen) and could pass underneath the hand — the web's
+/// own rejected law (its comment records the measured 955 mm wrist snap).
+fn skierg_pole_tip(rig: &SkiErgRigPose, side: f64, desired_hand: [f64; 3]) -> [f64; 3] {
+    use geometry::{SKI_CONTACT_Y, SKI_POLE_LENGTH};
+    // Plant anchor in rig-local under the course-turn rotation.
+    let plant_basket = [
+        rig.plant_course_turn_x(side),
+        SKI_CONTACT_Y,
+        rig.plant_course_turn_z(side),
+    ];
 
-        // Carried-tip attitude (web `poleAngle = degToRad(80 − sweep·57)`
-        // from horizontal, snow-clearance clamped): the vertical drop and
-        // its Pythagorean horizontal remainder keep the shaft exactly
-        // `SKI_POLE_LENGTH`; trail behind the hand, splayed outboard so
-        // the two shafts read separately.
-        let attitude = rig.pole_attitude;
-        let clearance = 0.015 + rig.pole_lift * 0.2;
-        let desired_vertical = -attitude.sin() * SKI_POLE_LENGTH;
-        let vertical = desired_vertical
-            .max(SKI_CONTACT_Y + clearance - desired_hand[1])
-            .min(SKI_POLE_LENGTH * 0.985);
-        let horizontal = (SKI_POLE_LENGTH * SKI_POLE_LENGTH - vertical * vertical)
-            .max(0.0)
-            .sqrt();
-        let lateral = side * 0.22;
-        let forward = -(1.0 - lateral * lateral).max(0.0).sqrt();
-        let carried_dir = [lateral, 0.0, forward];
-        let free_basket = [
-            desired_hand[0] + carried_dir[0] * horizontal,
-            desired_hand[1] + vertical,
-            desired_hand[2] + carried_dir[2] * horizontal,
-        ];
+    // Carried-tip attitude (web `poleAngle = degToRad(80 − sweep·57)` from
+    // horizontal, snow-clearance clamped): the vertical drop and its
+    // Pythagorean horizontal remainder keep the shaft exactly
+    // `SKI_POLE_LENGTH`; trail behind the hand, splayed outboard so the two
+    // shafts read separately.
+    let attitude = rig.pole_attitude;
+    let clearance = 0.015 + rig.pole_lift * 0.2;
+    let desired_vertical = -attitude.sin() * SKI_POLE_LENGTH;
+    let vertical = desired_vertical
+        .max(SKI_CONTACT_Y + clearance - desired_hand[1])
+        .min(SKI_POLE_LENGTH * 0.985);
+    let horizontal = (SKI_POLE_LENGTH * SKI_POLE_LENGTH - vertical * vertical)
+        .max(0.0)
+        .sqrt();
+    let lateral = side * 0.22;
+    let forward = -(1.0 - lateral * lateral).max(0.0).sqrt();
+    let carried_dir = [lateral, 0.0, forward];
+    let free_basket = [
+        desired_hand[0] + carried_dir[0] * horizontal,
+        desired_hand[1] + vertical,
+        desired_hand[2] + carried_dir[2] * horizontal,
+    ];
 
-        // Direction-space blend toward the plant: rotate the carried
-        // direction onto the hand→plant ray by the angle between them,
-        // scaled by (1 − flight) and the early-release fade. Antiparallel
-        // shafts rotate through the stable lateral axis.
-        let mut to_plant = sub(plant_basket, desired_hand);
-        let to_plant_len = length(to_plant);
-        let mut fore = normalised_or(sub(free_basket, desired_hand), [0.0, -1.0, 0.0]);
-        if to_plant_len > 1e-4 && rig.pole_flight < 1.0 {
-            to_plant = scale(to_plant, 1.0 / to_plant_len);
-            let cosine = dot(fore, to_plant).clamp(-1.0, 1.0);
-            let blend_angle = cosine.acos() * (1.0 - rig.pole_flight) * rig.release_fade;
-            let mut axis = cross(fore, to_plant);
-            if dot(axis, axis) < 1e-10 {
-                axis = [side, 0.0, 0.0];
-            }
-            axis = normalised_or(axis, [0.0, -1.0, 0.0]);
-            fore = crate::replay::equipment::rotate_vec(axis_angle(axis, blend_angle), fore);
+    // Direction-space blend toward the plant: rotate the carried direction
+    // onto the hand→plant ray by the angle between them, scaled by
+    // (1 − flight) and the early-release fade. Antiparallel shafts rotate
+    // through the stable lateral axis.
+    let mut to_plant = sub(plant_basket, desired_hand);
+    let to_plant_len = length(to_plant);
+    let mut fore = normalised_or(sub(free_basket, desired_hand), [0.0, -1.0, 0.0]);
+    if to_plant_len > 1e-4 && rig.pole_flight < 1.0 {
+        to_plant = scale(to_plant, 1.0 / to_plant_len);
+        let cosine = dot(fore, to_plant).clamp(-1.0, 1.0);
+        let blend_angle = cosine.acos() * (1.0 - rig.pole_flight) * rig.release_fade;
+        let mut axis = cross(fore, to_plant);
+        if dot(axis, axis) < 1e-10 {
+            axis = [side, 0.0, 0.0];
         }
-        let rotated_free = add(desired_hand, scale(fore, SKI_POLE_LENGTH));
-        // Final contact lerp (web `tipWorld.lerpVectors`): the direction
-        // rotation above has already converged the carried tip onto the
-        // hand→plant ray, so this lerp is ~zero at the boundary and lands
-        // the tip exactly on the plant at full contact — continuous in
-        // position and velocity at both ends (the property the web's
-        // comment records; without the rotation step the same lerp can
-        // pass underneath the hand and flip the shaft).
-        let blended = add(
-            rotated_free,
-            scale(
-                sub(plant_basket, rotated_free),
-                rig.pole_contact.clamp(0.0, 1.0),
-            ),
-        );
+        axis = normalised_or(axis, [0.0, -1.0, 0.0]);
+        fore = crate::replay::equipment::rotate_vec(axis_angle(axis, blend_angle), fore);
+    }
+    let rotated_free = add(desired_hand, scale(fore, SKI_POLE_LENGTH));
+    // Final contact lerp (web `tipWorld.lerpVectors`): the direction rotation
+    // above has already converged the carried tip onto the hand→plant ray, so
+    // this lerp is ~zero at the boundary and lands the tip exactly on the
+    // plant at full contact — continuous in position and velocity at both
+    // ends (the property the web's comment records; without the rotation step
+    // the same lerp can pass underneath the hand and flip the shaft).
+    add(
+        rotated_free,
+        scale(
+            sub(plant_basket, rotated_free),
+            rig.pole_contact.clamp(0.0, 1.0),
+        ),
+    )
+}
+
+/// The rigid pole from the solved grip to its snow tip.
+fn skierg_pole(root: [f64; 3], tip: [f64; 3]) -> PolePlacement {
+    PolePlacement {
+        root,
+        direction: normalised_or(sub(tip, root), [0.0, -1.0, 0.0]),
         // The rendered basket sits 0.026 m up-shaft from the tip (web
         // `pole.basket.position = tipLocalPoint + groundUp · 0.026`); the
         // fixture's `poleTipLeft` records that basket node.
-        let basket_node = [blended[0], blended[1] + 0.026, blended[2]];
+        basket: [tip[0], tip[1] + 0.026, tip[2]],
+        tip,
+    }
+}
 
+/// The rig's SkiErg targets on the web's procedural pole layer: each hand
+/// rides the rigid pole solved against the authored shoulder line (the
+/// `placePoleArms` branch with no V4 skin sampled, which the rig-phase
+/// fixture pins). The pose pass re-solves the poles and hands from the posed
+/// V4 shoulders once the pelvis is aligned ([`skierg_place_posed`]); the
+/// pelvis target is the hinging torso frame's origin, the carry the web
+/// writes to `upper.position` and the V4 pelvis alignment lands the hip bone
+/// on.
+fn skierg_targets(rig: &SkiErgRigPose) -> RigTargets {
+    use geometry::{SKI_FOOT, SKI_MAX_REACH, SKI_POLE_LENGTH, SKI_SHOULDER_HALF_WIDTH};
+    let place = |side: f64| -> PolePlacement {
+        let desired_hand = skierg_preferred_hand(rig, side);
+        let tip = skierg_pole_tip(rig, side, desired_hand);
         let shoulder = [
             side * SKI_SHOULDER_HALF_WIDTH,
             rig.shoulder_y,
@@ -401,27 +437,18 @@ fn skierg_targets(rig: &SkiErgRigPose) -> RigTargets {
         let (root, _feasible) = solve_rigid_contact3d(
             shoulder,
             desired_hand,
-            blended,
+            tip,
             SKI_POLE_LENGTH,
             0.0,
             SKI_MAX_REACH,
         );
-        PolePlacement {
-            root,
-            direction: normalised_or(sub(blended, root), [0.0, -1.0, 0.0]),
-            basket: basket_node,
-            tip: blended,
-        }
+        skierg_pole(root, tip)
     };
     let left = place(-1.0);
     let right = place(1.0);
     RigTargets {
         contacts: ContactTargets {
-            pelvis: [
-                0.0,
-                SKI_PELVIS_Y - rig.hip_compression.clamp(0.0, 1.0) * SKI_PELVIS_COMPRESSION,
-                SKI_PELVIS_Z,
-            ],
+            pelvis: [0.0, rig.pelvis_y, rig.pelvis_z],
             left_hand: left.root,
             right_hand: right.root,
             left_foot: [-SKI_FOOT[0], SKI_FOOT[1], SKI_FOOT[2]],
@@ -429,7 +456,172 @@ fn skierg_targets(rig: &SkiErgRigPose) -> RigTargets {
         },
         poles: Some([left, right]),
         oar: None,
+        ski: Some(*rig),
     }
+}
+
+/// The SkiErg flight hang hold's weight this frame (web `placePoleArms`
+/// `hangHold`): through the free-pole hang and early lift the elbow is pinned
+/// below the shoulder→hand chord, faded out across the plant window so the
+/// retrace hint carries the elbow into the next plant.
+fn skierg_hang_hold(rig: &SkiErgRigPose) -> f64 {
+    let cycle = rig.cycle_frac;
+    let plant_flare = smoothstep(cycle, 0.82, 0.94).max(1.0 - smoothstep(cycle, 0.06, 0.16));
+    rig.pole_flight
+        * (1.0 - plant_flare)
+        * smoothstep(cycle, 0.56, 0.7)
+        * (1.0 - smoothstep(cycle, 0.76, 0.86))
+        * 0.9
+}
+
+/// The SkiErg pole/arm closure's bend plane for a hand at `hand` (web
+/// `setArmBendHint` + `applyHangHold`): the phase hint projected
+/// perpendicular to the shoulder→hand chord, then — while the hang hold is
+/// engaged — blended toward a below-chord direction. The hang direction
+/// `(side·0.18, −1, 0)` is authored in the hinging torso frame, so it is
+/// pitched into the rig root like the phase hint (see `grip_frames`).
+fn skierg_arm_hint(
+    raw_hint: [f64; 3],
+    shoulder: [f64; 3],
+    hand: [f64; 3],
+    side: f64,
+    hang_hold: f64,
+    torso_pitch: f64,
+) -> [f64; 3] {
+    let hint = project_bend_hint(raw_hint, shoulder, hand);
+    if hang_hold <= 1e-4 {
+        return hint;
+    }
+    let chord = sub(hand, shoulder);
+    if dot(chord, chord) < 1e-8 {
+        return hint;
+    }
+    let chord = scale(chord, 1.0 / length(chord));
+    let hang = [side * 0.18, -torso_pitch.cos(), -torso_pitch.sin()];
+    let hang = sub(hang, scale(chord, dot(hang, chord)));
+    if dot(hang, hang) < 1e-6 {
+        return hint;
+    }
+    let hang = scale(hang, 1.0 / length(hang));
+    let blended = add(hint, scale(sub(hang, hint), hang_hold));
+    normalised_or(blended, hint)
+}
+
+/// One SkiErg arm placed from its posed shoulder: the grip the V4 chain
+/// closes on, the closure's own elbow, and the rigid pole. The closure's
+/// wrist frame (web `arm.hand`, which `softOrientEffector` copies) is not
+/// carried: the V4 orient rebuilds it from the same inputs, the grip frame
+/// re-based on `pole` and the forearm `hand − elbow`.
+#[derive(Debug, Clone, Copy)]
+struct SkiArmPlacement {
+    /// The reached grip contact (web `arm.handPoint`, the `v4Targets` hand).
+    hand: [f64; 3],
+    /// The closure's elbow (web `arm.elbowPoint`, the `v4Targets` elbow).
+    elbow: [f64; 3],
+    /// The rigid pole from `hand` to its tip.
+    pole: PolePlacement,
+}
+
+/// Place one SkiErg arm and its pole from the posed V4 shoulder (web
+/// `placePoleArms` once `refineV4Targets` has sampled the skin).
+///
+/// The pre-pose targets ([`skierg_targets`]) solve the pole against the
+/// rig's authored shoulder line, which sits up to ~0.1 m from the shoulder
+/// the V4 skin actually poses (issue #44). The web re-solves the closure from
+/// the posed shoulder and the skin's structural reach instead:
+///
+/// 1. The authored preference is clamped into the posed arm's envelope
+///    (`clampPreferredContact`), and the carried tip is authored from that
+///    reachable point.
+/// 2. The rigid pole is solved against the posed shoulder's annulus
+///    (`solveRigidContactPoint3D`).
+/// 3. Four contact passes each solve the two-bone arm onto the grip (bone
+///    reach plus the fist channel), place the pole and the wrist frame, and —
+///    on all but the last — re-solve the grip with the channel offset
+///    oriented by that frame ([`SkiGripReachSolver::solve`]). A scalar extra
+///    arm length is only right when the channel points along the
+///    shoulder→contact ray; the oriented fixed point is what lets the V4
+///    chain, which reaches with the wrist bone plus that offset, close on the
+///    grip exactly.
+fn skierg_place_posed(
+    rig: &SkiErgRigPose,
+    side: f64,
+    shoulder: [f64; 3],
+    structural_reach: f64,
+    frame: &GripFrame,
+) -> SkiArmPlacement {
+    use geometry::{SKI_MAX_REACH, SKI_MIN_REACH, SKI_POLE_LENGTH, SKI_UPPER_ARM_SHARE};
+    let reach = SkiGripReachSolver {
+        pole_length: SKI_POLE_LENGTH,
+        minimum_reach: SKI_MIN_REACH,
+    };
+    // The closure's two-bone segments match the V4 bone envelope plus the
+    // fitted channel, split at the procedural arm's proportion.
+    let active = structural_reach + ski_grip_channel_length();
+    let active_upper = active * SKI_UPPER_ARM_SHARE;
+    let active_forearm = active - active_upper;
+    let desired =
+        reach.clamp_preferred_contact(shoulder, skierg_preferred_hand(rig, side), structural_reach);
+    let mut tip = skierg_pole_tip(rig, side, desired);
+    let maximum = SKI_MAX_REACH.min(0.4f64.max(reach.maximum_contact_reach(structural_reach)));
+    let (mut solved, _) = solve_rigid_contact3d(
+        shoulder,
+        desired,
+        tip,
+        SKI_POLE_LENGTH,
+        SKI_MIN_REACH,
+        maximum,
+    );
+    // Always converge fully: the web's comment records a 0.13 m hand jump
+    // from switching the pass count on a threshold.
+    let extension = ski_post_release_extension_authority(rig.cycle_frac);
+    let hang_hold = skierg_hang_hold(rig);
+    let allow_tip_correction = rig.pole_contact < 1.0 - 1e-9;
+    const PASSES: usize = 4;
+    let mut placement = SkiArmPlacement {
+        hand: solved,
+        elbow: shoulder,
+        pole: skierg_pole(solved, tip),
+    };
+    for pass in 0..PASSES {
+        let hint = skierg_arm_hint(
+            frame.ski_bend_hint,
+            shoulder,
+            solved,
+            side,
+            hang_hold,
+            rig.joints.torso_lean,
+        );
+        let arm = solve3d(shoulder, solved, active_upper, active_forearm, hint);
+        let pole = skierg_pole(arm.end, tip);
+        let grip = GripFrame {
+            shaft_thumbward: scale(pole.direction, -1.0),
+            base: crate::replay::equipment::pole_rotation(pole.direction),
+            ..*frame
+        };
+        let forearm = normalised_or(sub(arm.end, arm.joint), [0.0, -1.0, 0.0]);
+        let orientation = grip_orientation(Sport::Skierg, &grip, side, forearm);
+        placement = SkiArmPlacement {
+            hand: arm.end,
+            elbow: arm.joint,
+            pole,
+        };
+        if pass + 1 < PASSES {
+            solved = reach
+                .solve(
+                    shoulder,
+                    desired,
+                    &mut tip,
+                    structural_reach,
+                    side,
+                    orientation,
+                    allow_tip_correction,
+                    extension,
+                )
+                .0;
+        }
+    }
+    placement
 }
 
 fn bike_targets(rig: &BikeErgRigPose) -> RigTargets {
@@ -455,6 +647,7 @@ fn bike_targets(rig: &BikeErgRigPose) -> RigTargets {
         },
         poles: None,
         oar: None,
+        ski: None,
     }
 }
 
@@ -507,6 +700,10 @@ pub struct Posed {
     /// renderer packs these as the oar rotations; `oar_sweep` alone is only
     /// the solve's branch fallback.
     pub oar_yaw: Option<[f64; 2]>,
+    /// SkiErg only: the poles (left, right) re-placed from the posed
+    /// shoulders (web `placePoleArms` after `refineV4Targets`). The renderer
+    /// packs these; [`RigTargets::poles`] is the pre-pose procedural layer.
+    pub poles: Option<[PolePlacement; 2]>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -602,6 +799,11 @@ pub struct PoseSolver {
     bindings: [Binding; 4],
     /// Wrist rest frames (left, right) the budget pass measures against.
     wrists: [WristRest; 2],
+    /// Structural arm reach per hand chain (left, right): the rest lengths of
+    /// the forearm and hand bones' offsets, upper arm → elbow → wrist (web
+    /// `ReplayV4MotionController.getArmReach`, `proximalLength +
+    /// distalLength` from the instance's effector metrics).
+    arm_reach: [f64; 2],
 }
 
 impl PoseSolver {
@@ -671,6 +873,10 @@ impl PoseSolver {
             binding("left-foot", [-0.12, 0.18, 0.90])?,
             binding("right-foot", [0.12, 0.18, 0.90])?,
         ];
+        let arm_reach = |binding: &Binding| {
+            length(athlete.joints[binding.lower].translation)
+                + length(athlete.joints[binding.terminal].translation)
+        };
         Ok(PoseSolver {
             parent,
             order,
@@ -681,6 +887,7 @@ impl PoseSolver {
                 build_wrist_rest(athlete, bindings[0].terminal, -1.0),
                 build_wrist_rest(athlete, bindings[1].terminal, 1.0),
             ],
+            arm_reach: [arm_reach(&bindings[0]), arm_reach(&bindings[1])],
         })
     }
 
@@ -689,6 +896,11 @@ impl PoseSolver {
     /// then replace the clip's authored wrist orientation with the grip
     /// channel frame (web `orientHandToGripChannel` + the sport refinements)
     /// under the wrist budgets, and re-close the hands onto their targets.
+    ///
+    /// `ski` (SkiErg, [`RigTargets::ski`]) re-places the poles and the hand
+    /// targets from the shoulders the aligned clip actually poses (web
+    /// `refineV4Targets` → `placePoleArms`), replacing the pre-pose targets'
+    /// authored-shoulder solve; `None` keeps the given targets.
     #[must_use]
     pub fn pose(
         &self,
@@ -699,6 +911,7 @@ impl PoseSolver {
         targets: &ContactTargets,
         frames: &[GripFrame; 2],
         oar: Option<RowerOarInputs>,
+        ski: Option<&SkiErgRigPose>,
     ) -> Posed {
         let mut targets = *targets;
         let mut frames = *frames;
@@ -754,6 +967,47 @@ impl PoseSolver {
             if lift > 1e-5 && lift <= REACH_CONTACT_BUDGET {
                 work.locals[self.hips].translation[1] += lift;
                 work.recompute_subtree(self.hips);
+            }
+        }
+
+        // SkiErg pole/arm closure from the posed shoulders (web
+        // `refineV4Targets` then `placePoleArms`): the web samples the V4
+        // skin's shoulders after the pelvis alignment and re-solves each rigid
+        // pole and its grip from them, so the chain below closes on a grip
+        // the posed arm can reach, and the wrist frame follows the shaft the
+        // renderer draws. See [`skierg_place_posed`] and issue #44.
+        let mut poles = None;
+        let mut closure_forearms = None;
+        let mut closure_elbows = None;
+        if sport == Sport::Skierg {
+            if let Some(rig) = ski {
+                let mut placed = [PolePlacement::default(); 2];
+                let mut forearms = [[0.0, -1.0, 0.0]; 2];
+                let mut elbows = [[0.0; 3]; 2];
+                for (index, side) in [(0usize, -1.0f64), (1usize, 1.0f64)] {
+                    let placement = skierg_place_posed(
+                        rig,
+                        side,
+                        work.world_pos[bindings[index].upper],
+                        self.arm_reach[index],
+                        &frames[index],
+                    );
+                    if index == 0 {
+                        targets.left_hand = placement.hand;
+                    } else {
+                        targets.right_hand = placement.hand;
+                    }
+                    frames[index].shaft_thumbward = scale(placement.pole.direction, -1.0);
+                    frames[index].base =
+                        crate::replay::equipment::pole_rotation(placement.pole.direction);
+                    placed[index] = placement.pole;
+                    forearms[index] =
+                        normalised_or(sub(placement.hand, placement.elbow), [0.0, -1.0, 0.0]);
+                    elbows[index] = placement.elbow;
+                }
+                poles = Some(placed);
+                closure_forearms = Some(forearms);
+                closure_elbows = Some(elbows);
             }
         }
 
@@ -871,6 +1125,22 @@ impl PoseSolver {
         ];
         for (index, target, is_hand) in roles {
             let binding = bindings[index];
+            // A SkiErg grip placed from the posed shoulder is the closure's
+            // reached hand (web `arm.handPoint`), and the web's arm chain
+            // takes no position solve before its first orient: it sets the
+            // grip frame, then closes position with that frame held
+            // (`correctContactChain`), clamping per pass against the frame
+            // the pass holds and measuring its residual against that same
+            // reached point. The pre-orient solve here would aim with the
+            // clip's wrist frame instead: a forgiving clamp would report a
+            // closed contact the hand never reaches (1.26 cm through the
+            // early drive), and the extra swing leaves the humerus and forearm
+            // rolled up to 2.6 and 1.05 rad off the web's production chain,
+            // since `aim_joint` swings from wherever the previous solve left
+            // each bone (issue #44).
+            if is_hand && poles.is_some() {
+                continue;
+            }
             let solve_target = if is_hand {
                 let (clamped, forgiven) = work.clamp_hand_target(&binding, target);
                 if forgiven {
@@ -927,18 +1197,22 @@ impl PoseSolver {
         // reach limit, inside the usability budget, not an iteration count.
         let mut wrist = [WristMetrics::default(), WristMetrics::default()];
         if sport == Sport::Skierg {
-            // The refinements' forearm input is captured ONCE per frame
-            // (after the first position solve), matching the web: the
-            // procedural `placePoleArms` reads the pole-solved
-            // `handPoint − elbowPoint` of its own pass — a stable per-frame
-            // input — while the V4 loop's orient never re-reads the live
-            // forearm. Reading the live pose inside the loop instead fed
-            // the refinements their own previous output (the loop rotates
-            // the wrist, the solve re-aims the elbow, the refinement sees
-            // a different forearm...), and the wrist frame oscillated
-            // between two solutions pass-to-pass (measured: `desired`
-            // alternating 2 rad within one frame at cyc ≈ 0.26).
-            let stable_forearms = [
+            // The refinements' forearm input is fixed for the frame: the
+            // web's V4 orient copies the wrist frame `placePoleArms` solved
+            // for `arm.hand`, whose refinements read that closure's own
+            // `handPoint − elbowPoint`, and never re-reads the live V4
+            // forearm. With a posed closure the port takes exactly that
+            // forearm. Reading the skin's own forearm instead (the pre-#44
+            // stand-in, measured after a first position solve) put the
+            // refinements' ±π crossings on another trajectory: the tilt
+            // snap fired 7 steps late and the spin snap of the flight
+            // window never fired at all (issues #44 and #43). Reading the
+            // live pose inside the loop fed the refinements their own
+            // previous output, and the wrist frame oscillated between two
+            // solutions pass-to-pass (`desired` alternating 2 rad within
+            // one frame at cyc ≈ 0.26). Without a closure (no rig pose)
+            // the first-solve forearm remains the fallback.
+            let stable_forearms = closure_forearms.unwrap_or([
                 normalised_or(
                     sub(
                         work.world_pos[bindings[0].terminal],
@@ -953,7 +1227,7 @@ impl PoseSolver {
                     ),
                     [0.0, -1.0, 0.0],
                 ),
-            ];
+            ]);
             // Web V4 `correctContactChain` (renderer3dV4Motion), arm path,
             // in the web's exact order:
             //
@@ -993,13 +1267,20 @@ impl PoseSolver {
                     Some(stable_forearms[index]),
                 );
             }
+            // The V4 bend plane (web `refreshBendHint`): SkiErg arms follow
+            // the shared elbow marker, the closure's own elbow, so the skin
+            // takes the branch the pole/arm closure chose — including the
+            // flight hang hold. Without a closure (no rig pose), the phase
+            // hint projected off the chord.
+            let ski_hint = |index: usize, shoulder: [f64; 3], target: [f64; 3]| -> [f64; 3] {
+                closure_elbows.map_or_else(
+                    || project_bend_hint(frames[index].ski_bend_hint, shoulder, target),
+                    |elbows: [[f64; 3]; 2]| sub(elbows[index], shoulder),
+                )
+            };
             for _ in 0..6 {
                 for (index, target) in [(0, effective.left_hand), (1, effective.right_hand)] {
-                    let hint = project_bend_hint(
-                        frames[index].ski_bend_hint,
-                        work.world_pos[bindings[index].upper],
-                        target,
-                    );
+                    let hint = ski_hint(index, work.world_pos[bindings[index].upper], target);
                     work.solve_limb_measured(
                         &bindings[index],
                         target,
@@ -1023,11 +1304,7 @@ impl PoseSolver {
                     );
                 }
                 for (index, target) in [(0, effective.left_hand), (1, effective.right_hand)] {
-                    let hint = project_bend_hint(
-                        frames[index].ski_bend_hint,
-                        work.world_pos[bindings[index].upper],
-                        target,
-                    );
+                    let hint = ski_hint(index, work.world_pos[bindings[index].upper], target);
                     work.solve_limb_measured(
                         &bindings[index],
                         target,
@@ -1087,6 +1364,7 @@ impl PoseSolver {
         }
         Posed {
             oar_yaw,
+            poles,
             locals: work.locals,
             residuals,
             wrist,
@@ -1131,61 +1409,7 @@ impl PoseSolver {
                 [0.0, -1.0, 0.0]
             }
         });
-        let roll_local = if frame.palm_roll {
-            Some(hand_palm_normal_out(side))
-        } else {
-            None
-        };
-        let mut desired = orient_hand_to_grip_channel(
-            frame.base,
-            side,
-            frame.radius,
-            frame.shaft_thumbward,
-            frame.roll_reference,
-            roll_local,
-        );
-        let shaft = frame.shaft_thumbward;
-        let across = |direction: [f64; 3]| -> f64 {
-            let along = dot(direction, shaft);
-            length(sub(direction, scale(shaft, along)))
-        };
-        match sport {
-            Sport::Skierg => {
-                let weight = smoothstep(across(forearm), 0.12, 0.35);
-                if weight > 1e-4 {
-                    desired = refine_grip_spin_for_wrist(
-                        desired,
-                        side,
-                        shaft,
-                        forearm,
-                        SKI_FLAT_MAX_SPIN * weight,
-                    );
-                }
-                desired = refine_grip_tilt_for_wrist(
-                    desired,
-                    side,
-                    forearm,
-                    SKI_PALM_TILT_COMFORT,
-                    SKI_PALM_TILT,
-                    1.0,
-                );
-            }
-            Sport::Rower => {
-                let weight = frame.flat_window * smoothstep(across(forearm), 0.12, 0.3);
-                if weight > 1e-4 {
-                    desired = flat_wrist_roll(desired, side, shaft, forearm, weight);
-                }
-                desired = refine_grip_tilt_for_wrist(
-                    desired,
-                    side,
-                    forearm,
-                    ROWER_PALM_TILT_COMFORT,
-                    ROWER_PALM_TILT,
-                    weight,
-                );
-            }
-            Sport::Bike => {}
-        }
+        let desired = grip_orientation(sport, frame, side, forearm);
         let parent_world = work.world_rot[binding.lower];
         let local = normalise(quat_mul(conjugate(parent_world), desired));
         let previous = work.locals[binding.terminal].rotation;
@@ -1676,6 +1900,68 @@ fn normalise(q: [f64; 4]) -> [f64; 4] {
     ]
 }
 
+/// The hand's desired world frame on its grip (web `orientHandToGripChannel`
+/// plus the sport's wrist refinements), for a forearm pointing along
+/// `forearm` (unit, elbow → wrist).
+fn grip_orientation(sport: Sport, frame: &GripFrame, side: f64, forearm: [f64; 3]) -> [f64; 4] {
+    let roll_local = if frame.palm_roll {
+        Some(hand_palm_normal_out(side))
+    } else {
+        None
+    };
+    let mut desired = orient_hand_to_grip_channel(
+        frame.base,
+        side,
+        frame.radius,
+        frame.shaft_thumbward,
+        frame.roll_reference,
+        roll_local,
+    );
+    let shaft = frame.shaft_thumbward;
+    let across = |direction: [f64; 3]| -> f64 {
+        let along = dot(direction, shaft);
+        length(sub(direction, scale(shaft, along)))
+    };
+    match sport {
+        Sport::Skierg => {
+            let weight = smoothstep(across(forearm), 0.12, 0.35);
+            if weight > 1e-4 {
+                desired = refine_grip_spin_for_wrist(
+                    desired,
+                    side,
+                    shaft,
+                    forearm,
+                    SKI_FLAT_MAX_SPIN * weight,
+                );
+            }
+            desired = refine_grip_tilt_for_wrist(
+                desired,
+                side,
+                forearm,
+                SKI_PALM_TILT_COMFORT,
+                SKI_PALM_TILT,
+                1.0,
+            );
+        }
+        Sport::Rower => {
+            let weight = frame.flat_window * smoothstep(across(forearm), 0.12, 0.3);
+            if weight > 1e-4 {
+                desired = flat_wrist_roll(desired, side, shaft, forearm, weight);
+            }
+            desired = refine_grip_tilt_for_wrist(
+                desired,
+                side,
+                forearm,
+                ROWER_PALM_TILT_COMFORT,
+                ROWER_PALM_TILT,
+                weight,
+            );
+        }
+        Sport::Bike => {}
+    }
+    desired
+}
+
 fn normalised_or(v: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
     let len = length(v);
     if len.is_finite() && len > 1e-9 {
@@ -1776,6 +2062,7 @@ mod tests {
                     &targets.contacts,
                     frames,
                     targets.oar,
+                    targets.ski.as_ref(),
                 )
             };
             let actual = solve(&frames);
@@ -1839,6 +2126,308 @@ mod tests {
             checked += 1;
         }
         assert_eq!(checked, 128);
+    }
+
+    /// Issue #44's first half: the SkiErg pelvis target is the hinging torso
+    /// frame's origin, `(0, rig.pelvis_y, rig.pelvis_z)`, which the web's V4
+    /// pelvis alignment lands the hip bone on. The port's former constant
+    /// carry `(0, 0.72 − compression·0.15, 0.02)` put every spine joint up
+    /// to 7.7 cm off the web's, a pure sagittal translation of the body.
+    #[test]
+    fn skierg_pelvis_matches_every_composed_web_sample() {
+        let fixture: serde_json::Value =
+            rowplay_fixtures::load_json("replay-rig-phase-parity.json").expect("fixture");
+        let mut checked = 0;
+        for sample in fixture["samples"].as_array().expect("samples") {
+            if sample["sport"] != "skierg" {
+                continue;
+            }
+            let pose = stroke_pose_from_echo(&sample["pose"]);
+            let rig = solve_rig_pose(
+                Sport::Skierg,
+                &pose,
+                sample["rig"]["meters"].as_f64().unwrap(),
+                false,
+            );
+            let pelvis = rig_targets(&rig).contacts.pelvis;
+            for (axis, value) in pelvis.iter().enumerate() {
+                let expected = sample["rig"]["targets"]["pelvis"][axis].as_f64().unwrap();
+                assert!(
+                    (value - expected).abs() < 1e-12,
+                    "sample {checked} axis {axis}: {value} vs {expected}"
+                );
+            }
+            checked += 1;
+        }
+        assert_eq!(checked, 128);
+    }
+
+    /// The poles the pose pass re-places from the posed shoulders (web
+    /// `placePoleArms` after `refineV4Targets`) keep the web's hardware
+    /// contracts: the shaft stays rigid, the grip is the pole root the chain
+    /// closes on, and a planted basket never moves (only a released one may
+    /// be translated to keep the grip reachable).
+    #[test]
+    fn posed_skierg_poles_stay_rigid_and_planted_baskets_stay_put() {
+        use crate::replay::grip::{grip_frames, warped_cycle};
+        let athlete = vendored();
+        let solver = PoseSolver::new(&athlete).expect("plan");
+        let clip = athlete.clip_for("skierg").expect("clip");
+        let mut planted = 0;
+        for step in 0..200 {
+            let phase = f64::from(step) / 200.0 * std::f64::consts::TAU;
+            let stroke = fallback_stroke_pose(Sport::Skierg, phase, 30.0);
+            let rig = solve_rig_pose(Sport::Skierg, &stroke, f64::from(step) * 3.0, false);
+            let SportRigPose::SkiErg(ski) = rig else {
+                panic!("sport mismatch")
+            };
+            let targets = rig_targets(&rig);
+            let frames = grip_frames(
+                Sport::Skierg,
+                &rig,
+                targets.poles,
+                warped_cycle(stroke.warped_phase),
+            );
+            let clip_time = clip_fraction(
+                stroke.cycle_frac,
+                stroke.phase,
+                stroke.drive_frac,
+                clip.drive_end,
+            ) * f64::from(clip.duration);
+            let posed = solver.pose(
+                &athlete,
+                Sport::Skierg,
+                clip,
+                clip_time,
+                &targets.contacts,
+                &frames,
+                targets.oar,
+                targets.ski.as_ref(),
+            );
+            let poles = posed.poles.expect("the SkiErg pose re-places its poles");
+            let before = targets.poles.expect("procedural poles");
+            for (side, pole) in poles.iter().enumerate() {
+                let shaft = length(sub(pole.tip, pole.root));
+                assert!(
+                    (shaft - geometry::SKI_POLE_LENGTH).abs() < 1e-9,
+                    "step {step} side {side}: the shaft telescopes to {shaft}"
+                );
+                assert!((length(pole.direction) - 1.0).abs() < 1e-12);
+                if ski.pole_contact >= 1.0 - 1e-9 {
+                    assert!(
+                        length(sub(pole.tip, before[side].tip)) < 1e-12,
+                        "step {step} side {side}: a planted basket moved"
+                    );
+                }
+            }
+            if ski.pole_contact >= 1.0 - 1e-9 {
+                planted += 1;
+            }
+            assert!(
+                posed.residuals.left_hand.max(posed.residuals.right_hand) < 1e-5,
+                "step {step}: {:?}",
+                posed.residuals
+            );
+        }
+        assert!(planted > 0, "the sweep must cover the planted window");
+    }
+
+    /// One joint's rig-root position and orientation through the posed
+    /// locals (root-local translation is world; every child adds its local
+    /// translation rotated by the accumulated parent rotation).
+    fn posed_world(solver: &PoseSolver, posed: &Posed, joint: usize) -> ([f64; 3], [f64; 4]) {
+        let mut chain = vec![joint];
+        while let Some(parent) = solver.parent_of(*chain.last().expect("non-empty")) {
+            chain.push(parent);
+        }
+        let mut position = [0.0f64; 3];
+        let mut rotation = [0.0f64, 0.0, 0.0, 1.0];
+        for &index in chain.iter().rev() {
+            let local = &posed.locals[index];
+            position = add(position, rotate(rotation, local.translation));
+            rotation = quat_mul(rotation, local.rotation);
+        }
+        (position, rotation)
+    }
+
+    /// The SkiErg arms close on their poles from the posed shoulders as the
+    /// web's V4 path does (issue #44), in absolute positions. The oracle in
+    /// `replay-v4-hand-parity.json` records per-step deltas, which cannot see
+    /// a whole chain displaced by the same amount on every step or drifting
+    /// with the phase (the pelvis target of issue #44 was a phase-varying
+    /// translation of up to 7.7 cm). `replay-ski-arm-closure-parity.json`
+    /// (`tools/gen-ski-arm-closure-parity.mjs`) records the web's real
+    /// avatar and V4 controller at 280 steps of the dense guard's sweep: the
+    /// prepared pelvis, each sampled shoulder and arm reach, what
+    /// `placePoleArms` hands the chain (hand target, its orientation, the
+    /// elbow marker, the pole tip) and what the chain renders.
+    ///
+    /// The closure's own outputs are re-derived here exactly as
+    /// [`PoseSolver::pose`] derives them: [`skierg_place_posed`] from the
+    /// posed shoulder, the solver's structural reach and the frame
+    /// [`grip_frames`](crate::replay::grip::grip_frames) built, and the
+    /// wrist frame from the grip frame re-based on the placed pole and the
+    /// closure's forearm.
+    ///
+    /// Measured worst over the fixture, both sides: positions 2.2e-8 m, the
+    /// closure's hand orientation 6.0e-8 rad, the rendered hand's 6.5e-5 rad
+    /// (the wrist budget pass, which sits after the closure). The bounds
+    /// keep 15–45x of that as headroom for libm differences between
+    /// platforms.
+    #[test]
+    fn the_skierg_arms_close_on_the_poles_from_the_posed_shoulders_like_the_web() {
+        use crate::replay::grip::{grip_frames, warped_cycle};
+        const POSITION: f64 = 1e-6;
+        const TARGET_ORIENTATION: f64 = 1e-6;
+        const HAND_ORIENTATION: f64 = 1e-3;
+        let fixture: serde_json::Value =
+            rowplay_fixtures::load_json("replay-ski-arm-closure-parity.json")
+                .expect("the SkiErg arm-closure fixture (tools/gen-ski-arm-closure-parity.mjs)");
+        let steps = fixture["steps"].as_f64().expect("steps");
+        let rate = fixture["rateSpm"].as_f64().expect("rateSpm");
+        let meters_per_step = fixture["metersPerStep"].as_f64().expect("metersPerStep");
+        let samples = fixture["samples"].as_array().expect("samples");
+        assert_eq!(samples.len(), 280, "the fixture's recorded steps");
+        let vector = |value: &serde_json::Value| -> [f64; 3] {
+            [0, 1, 2].map(|i| value[i].as_f64().expect("vector component"))
+        };
+        let quaternion = |value: &serde_json::Value| -> [f64; 4] {
+            [0, 1, 2, 3].map(|i| value[i].as_f64().expect("quaternion component"))
+        };
+        let angle = |a: [f64; 4], b: [f64; 4]| -> f64 {
+            let cosine = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]).abs();
+            2.0 * cosine.min(1.0).acos()
+        };
+        let athlete = vendored();
+        let solver = PoseSolver::new(&athlete).expect("plan");
+        let clip = athlete.clip_for("skierg").expect("clip");
+        let names = [
+            "pelvis",
+            "shoulder",
+            "arm reach",
+            "hand target",
+            "hand target orientation",
+            "elbow marker",
+            "pole tip",
+            "hand",
+            "hand orientation",
+            "elbow",
+            "contact",
+        ];
+        let bounds = [
+            POSITION,
+            POSITION,
+            POSITION,
+            POSITION,
+            TARGET_ORIENTATION,
+            POSITION,
+            POSITION,
+            POSITION,
+            HAND_ORIENTATION,
+            POSITION,
+            POSITION,
+        ];
+        let mut worst = [(0.0f64, 0u64); 11];
+        for sample in samples {
+            let step = sample["step"].as_u64().expect("step");
+            #[allow(clippy::cast_precision_loss)]
+            let step_f = step as f64;
+            let stroke =
+                fallback_stroke_pose(Sport::Skierg, step_f / steps * std::f64::consts::TAU, rate);
+            let rig = solve_rig_pose(Sport::Skierg, &stroke, step_f * meters_per_step, false);
+            let SportRigPose::SkiErg(ski) = rig else {
+                panic!("a SkiErg rig pose")
+            };
+            let targets = rig_targets(&rig);
+            let frames = grip_frames(
+                Sport::Skierg,
+                &rig,
+                targets.poles,
+                warped_cycle(stroke.warped_phase),
+            );
+            let clip_time = clip_fraction(
+                stroke.cycle_frac,
+                stroke.phase,
+                stroke.drive_frac,
+                clip.drive_end,
+            ) * f64::from(clip.duration);
+            let posed = solver.pose(
+                &athlete,
+                Sport::Skierg,
+                clip,
+                clip_time,
+                &targets.contacts,
+                &frames,
+                targets.oar,
+                targets.ski.as_ref(),
+            );
+            let poles = posed.poles.expect("the SkiErg pose carries its poles");
+            let mut errors = [0.0f64; 11];
+            errors[0] = length(sub(
+                posed_world(&solver, &posed, solver.hips).0,
+                vector(&sample["pelvis"]),
+            ));
+            for (index, side, key) in [(0usize, -1.0f64, "left"), (1, 1.0, "right")] {
+                let web = &sample[key];
+                let binding = solver.bindings[index];
+                let shoulder = posed_world(&solver, &posed, binding.upper).0;
+                let elbow = posed_world(&solver, &posed, binding.lower).0;
+                let (hand, hand_rotation) = posed_world(&solver, &posed, binding.terminal);
+                let reach = length(sub(elbow, shoulder)) + length(sub(hand, elbow));
+                let contact = add(
+                    hand,
+                    rotate(
+                        hand_rotation,
+                        effective_hand_offset(Sport::Skierg, side, binding.offset),
+                    ),
+                );
+                let placement = skierg_place_posed(
+                    &ski,
+                    side,
+                    shoulder,
+                    solver.arm_reach[index],
+                    &frames[index],
+                );
+                let grip = GripFrame {
+                    shaft_thumbward: scale(placement.pole.direction, -1.0),
+                    base: crate::replay::equipment::pole_rotation(placement.pole.direction),
+                    ..frames[index]
+                };
+                let target_rotation = grip_orientation(
+                    Sport::Skierg,
+                    &grip,
+                    side,
+                    normalised_or(sub(placement.hand, placement.elbow), [0.0, -1.0, 0.0]),
+                );
+                let side_errors = [
+                    length(sub(shoulder, vector(&web["shoulder"]))),
+                    (reach - web["armReach"].as_f64().expect("armReach")).abs(),
+                    length(sub(poles[index].root, vector(&web["handTarget"]))),
+                    angle(target_rotation, quaternion(&web["handTargetOrientation"])),
+                    length(sub(placement.elbow, vector(&web["elbowTarget"]))),
+                    length(sub(poles[index].tip, vector(&web["poleTip"]))),
+                    length(sub(hand, vector(&web["hand"]))),
+                    angle(hand_rotation, quaternion(&web["handOrientation"])),
+                    length(sub(elbow, vector(&web["elbow"]))),
+                    length(sub(contact, vector(&web["contact"]))),
+                ];
+                for (slot, value) in errors[1..].iter_mut().zip(side_errors) {
+                    *slot = slot.max(value);
+                }
+            }
+            for (slot, value) in worst.iter_mut().zip(errors) {
+                if value > slot.0 {
+                    *slot = (value, step);
+                }
+            }
+        }
+        for ((name, bound), (value, step)) in names.iter().zip(bounds).zip(worst) {
+            println!("skierg closure parity: {name} worst {value:.3e} at step {step}");
+            assert!(
+                value <= bound,
+                "skierg {name} departs from the web by {value:.3e} at step {step} (bound {bound})"
+            );
+        }
     }
 
     #[test]
@@ -2289,6 +2878,7 @@ mod tests {
             &targets.contacts,
             &frames,
             targets.oar,
+            targets.ski.as_ref(),
         );
         let yaws = posed.oar_yaw.expect("the rower pose composes oar yaws");
         assert!(
@@ -2382,6 +2972,7 @@ mod tests {
                         crate::replay::grip::warped_cycle(stroke.warped_phase),
                     ),
                     rig_targets(&rig).oar,
+                    rig_targets(&rig).ski.as_ref(),
                 );
                 assert_eq!(posed.locals.len(), 51);
                 for local in &posed.locals {
@@ -2453,6 +3044,7 @@ mod tests {
                     &targets.contacts,
                     &frames,
                     targets.oar,
+                    targets.ski.as_ref(),
                 );
                 // The grip frame replaces the clip's authored wrist: the hand
                 // locals differ from the raw clip sample at the same time.
@@ -2552,15 +3144,22 @@ mod tests {
     const SNAP_FLOOR: f64 = 0.5;
     /// How far the port's refinement crossing may lag the web's (samples).
     const ORACLE_WINDOW: usize = 20;
-    /// Slacks that absorb the port's slightly different chain geometry at the
-    /// oracle's own snap, stated from measurement rather than taste: at its
-    /// window-1 snap the port moves its hand bone 0.0405 m against the web's
-    /// 0.0379 m (its elbow 0.0411 against 0.0154 — see the fixture's
-    /// `leftForearmDelta`), and its orientation snap is 1.2993 rad against the
-    /// web's 1.2953. Both land inside these slacks with ~2x headroom; the
-    /// pre-fix coupling (0.0961 m hand, 0.1102 m at window 2) missed by 2-3x.
+    /// Slacks that absorb a chain geometry differing from the web's at the
+    /// oracle's own snap, stated from measurement rather than taste. They were
+    /// set against the issue #40 port, whose window-1 snap moved its hand bone
+    /// 0.0405 m against the web's 0.0379 m (its elbow 0.0411 against 0.0154 —
+    /// see the fixture's `leftForearmDelta`) with a 1.2993 rad orientation
+    /// step against the web's 1.2953, inside these slacks with ~2x headroom;
+    /// the pre-#40 coupling (0.0961 m hand, 0.1102 m at window 2) missed by
+    /// 2-3x. Since the posed-shoulder closure (issue #44) the port renders the
+    /// web's own steps at both snaps, to within 1e-6 of the fixture.
     const ORACLE_SLACK: f64 = 0.03;
     const ORIENTATION_SLACK: f64 = 0.35;
+    /// Same-step agreement with the web's chain, metres: the posed-shoulder
+    /// closure (issue #44) renders the oracle's elbow steps and closes the
+    /// grip to within 1e-6 (measured: elbow steps 9e-9 apart, worst residual
+    /// 7.7e-7 m against the web's 9.4e-7 m).
+    const SAME_STEP_TOL: f64 = 1e-5;
 
     /// One step's rendered hand: origin, elbow, orientation and the contact
     /// point the chain closed on.
@@ -2644,17 +3243,22 @@ mod tests {
 
     /// The phase half of [`port_establishes_snap`] is a real constraint, not
     /// decoration: a snap in the wrong part of the cycle must not be read as
-    /// satisfying a window's record (issue #43's pin asserts an *absence*, so
-    /// a stray large step would otherwise look like the fix landed).
+    /// establishing a window's crossing. Window 2 was pinned as an *absence*
+    /// until the posed-shoulder closure (issues #43 and #44), where a stray
+    /// large step would have looked like the fix landing; now both windows
+    /// must be established, and a stray step must not stand in for either.
     #[test]
     fn snap_establishment_requires_phase_and_magnitude() {
-        // The guard's live table: one snap, at window 1's index.
-        let port = [(532usize, 1.2993f64)];
-        // Window 1's crossing at 522, magnitude 1.2953: established.
+        // The guard's live table: the web's two crossings, at its own steps.
+        let port = [(522usize, 1.2953f64), (1399, 1.6752)];
         assert!(port_establishes_snap(&port, 522, 1.2953));
-        // Window 2's crossing at 1399, magnitude 1.6752: the port's only snap
-        // is 867 steps away, so it is not this window's crossing.
-        assert!(!port_establishes_snap(&port, 1399, 1.6752));
+        assert!(port_establishes_snap(&port, 1399, 1.6752));
+        // The issue #40 table, one snap at window 1's phase: it establishes
+        // window 1 within the phase window, and window 2's crossing 867
+        // steps away is not its crossing.
+        let earlier = [(532usize, 1.2993f64)];
+        assert!(port_establishes_snap(&earlier, 522, 1.2953));
+        assert!(!port_establishes_snap(&earlier, 1399, 1.6752));
         // The phase half is a real constraint. A snap big enough for window
         // 2 (floor 1.6752 − 0.35 = 1.3252) but placed in window 1's phase is
         // rejected; the same magnitude moved into window 2's phase matches.
@@ -2736,6 +3340,7 @@ mod tests {
                     &targets.contacts,
                     &frames,
                     targets.oar,
+                    targets.ski.as_ref(),
                 );
                 for hand in [0, 1] {
                     let metrics = posed.wrist[hand];
@@ -2835,20 +3440,19 @@ mod tests {
                             stroke.cycle_frac,
                             oracle_step.contact
                         );
-                        // Phase-tolerant parity: the port's refinements cross
-                        // their ±π singularities up to ORACLE_WINDOW steps
-                        // from the web's (window 1 lags 10 steps; window 2's
-                        // crossing phase is the open divergence recorded as
-                        // ranking 14 in docs/parity-coverage.md, issue #43),
-                        // so each step is compared against the web's own
-                        // worst *neighbourhood* rather than its same-index
-                        // value. The `<=` bounds below are the one-sided half
-                        // of this comparison (the port may not move more than
-                        // the web); the two-sided half — the port may not
-                        // *smooth away* a snap the web takes — is the
-                        // magnitude-and-phase snap match after the loop, and
-                        // it holds for window 1 only, with window 2 pinned as
-                        // an absence.
+                        // Phase-tolerant parity: each step is compared against
+                        // the web's own worst *neighbourhood* rather than its
+                        // same-index value, so a refinement may cross its ±π
+                        // singularity up to ORACLE_WINDOW steps from the
+                        // web's. (Before the posed-shoulder closure, issue
+                        // #44, window 1 crossed 10 steps late and window 2
+                        // not at all; both now cross on the web's own steps.)
+                        // The `<=` bounds below are the one-sided half of this
+                        // comparison (the port may not move more than the
+                        // web); the two-sided half — the port may not *smooth
+                        // away* a snap the web takes — is the
+                        // magnitude-and-phase snap match after the loop, for
+                        // both windows.
                         let (w_hand, w_elbow, w_ori, w_contact) = (
                             oracle_window.hand,
                             oracle_window.elbow,
@@ -2873,12 +3477,11 @@ mod tests {
                              neighbourhood worst {w_contact:.4} (cyc {:.4})",
                             stroke.cycle_frac
                         );
-                        // The orientation comparison is one-sided on purpose:
-                        // the port may not rotate further in one step than
-                        // the web's own neighbourhood does, but it is not
-                        // required to reproduce a snap the web takes at a
-                        // different phase (ranking 14). Its faithfulness
-                        // where it does snap is pinned below.
+                        // The orientation comparison is one-sided: the port
+                        // may not rotate further in one step than the web's
+                        // own neighbourhood does. That it takes each of the
+                        // web's snaps, in phase and of comparable magnitude,
+                        // is pinned below.
                         assert!(
                             dq <= w_ori + ORIENTATION_SLACK,
                             "{sport:?} step {step}: hand orientation jumps {dq:.4} against \
@@ -2919,23 +3522,24 @@ mod tests {
                         // Ranking 13 of docs/parity-coverage.md: the SkiErg
                         // grip shortfall that `is_usable` never caught only
                         // because the one test sampling it strides 0.025 of
-                        // the cycle across a 0.005-wide breach. With the
-                        // chain closing on the sport's grip channel the hand
-                        // stays on its target through the whole window
-                        // (worst 0.0090 m against the 0.09 m limit, down from
-                        // 0.1016 m), so the dense guard asserts it directly.
+                        // the cycle across a 0.005-wide breach. The dense
+                        // guard asserts it directly.
                         //
-                        // `GRIP_CONTACT_BUDGET` was NOT tuned around that
-                        // 0.0090: it predates this fix (Phase 5b, `558c590`)
-                        // and is stricter than the old gate it replaces
-                        // (`is_usable()` forgave 0.01 + 0.08 = 0.09 for
-                        // hands). But the 0.0090 is the residue of issue #40's
-                        // coupling — the port's snap still spreads ~2.1x
-                        // further along the arm chain than the web's, whose
-                        // own residual stays under 9.4e-7 through its snaps —
-                        // so the ~10% margin under this budget is measuring
-                        // **issue #44**, and whoever trips this assert next
-                        // should read that issue before retuning the budget.
+                        // `GRIP_CONTACT_BUDGET` was NOT tuned around any
+                        // measurement here: it predates both fixes (Phase 5b,
+                        // `558c590`) and is stricter than the old gate it
+                        // replaces (`is_usable()` forgave 0.01 + 0.08 = 0.09
+                        // for hands). Issue #40's fix left a 0.0090 m worst
+                        // residual (from 0.1016 m), the residue of a coupling
+                        // whose snap moved the elbow 6.84x the web's
+                        // same-step elbow (0.041073 vs 0.006004 at step 532).
+                        // Issue #44 traced it to the pelvis target and the
+                        // pre-pose shoulder the poles were solved from; with
+                        // the closure re-solved from the posed shoulders the
+                        // worst residual is 7.7e-7 m, as the web's own chain
+                        // (under 9.4e-7 through its snaps). A residual
+                        // approaching this budget again is a regression in
+                        // that closure, not a reason to retune it.
                         assert!(
                             oracle_residual[step] <= GRIP_CONTACT_BUDGET,
                             "skierg step {step}: hand misses its grip by \
@@ -3062,12 +3666,11 @@ mod tests {
                     // [`port_establishes_snap`], unit-tested below. The two
                     // windows are 877 steps apart and each scans ±20, so a
                     // window-1 snap can never reach window 2 regardless; the
-                    // rule's job is to refuse a stray in-phase step that
-                    // would otherwise satisfy window 2's absence record (a
-                    // fresh defect in the spin region reading as "ranking 14
-                    // fixed"). The "one snapshot per window" assert below is
-                    // what keeps "nearest" well defined.
-                    for (snap_index, (step, expected)) in web_snaps.iter().enumerate() {
+                    // rule's job is to refuse a stray step — out of phase or
+                    // too small — standing in for a window's crossing. The
+                    // "one snapshot per window" assert below is what keeps
+                    // "nearest" well defined.
+                    for (step, expected) in &web_snaps {
                         let lo = step.saturating_sub(ORACLE_WINDOW);
                         let hi = (step + ORACLE_WINDOW).min(oracle_measured.len() - 1);
                         let matched = oracle_measured[lo..=hi]
@@ -3078,40 +3681,24 @@ mod tests {
                             .iter()
                             .map(|&(i, value)| (i, value, i.abs_diff(*step)))
                             .min_by_key(|&(_, _, distance)| distance);
-                        if snap_index == 0 {
-                            // Window 1 (the tilt refinement, late press) is
-                            // faithful: the port must render the web's snap,
-                            // within the phase window and magnitude slack.
-                            assert!(
-                                port_establishes_snap(&port_snaps, *step, *expected),
-                                "the web snaps {expected:.4} rad about step {step}, but the \
-                                 port never reaches it within ±{ORACLE_WINDOW} steps — its \
-                                 window-1 snap has been smoothed away (port snaps: \
-                                 {port_snaps:?}, nearest {nearest:?})"
-                            );
-                        } else {
-                            // Window 2 (the spin refinement, mid flight) is the
-                            // open divergence: ranking 14 of
-                            // docs/parity-coverage.md (issue #43) records that
-                            // the port's spin angle runs on a different
-                            // trajectory and fired 39 samples early at 32%
-                            // smaller magnitude before this fix; with the
-                            // position coupling gone it no longer fires at
-                            // all, while the web still snaps 1.675 rad here.
-                            // Recorded, not asserted away — when ranking 14 is
-                            // fixed, this branch is what must change, and the
-                            // change is the point. The check is
-                            // phase-and-magnitude (see `established`), so a
-                            // wrong-phase port snap cannot fake the fix.
-                            assert!(
-                                !port_establishes_snap(&port_snaps, *step, *expected),
-                                "the port renders a snap within ±{ORACLE_WINDOW} steps of step \
-                                 {step} comparable to the web's {expected:.4} rad (port snaps: \
-                                 {port_snaps:?}, nearest {nearest:?}, matched {matched}) — if \
-                                 ranking 14 (issue #43) has been fixed, update this record (and \
-                                 the docs) rather than loosening it"
-                            );
-                        }
+                        // Window 1 (the tilt refinement, late press) and
+                        // window 2 (the spin refinement, mid flight) must both
+                        // be rendered: in phase and of comparable magnitude.
+                        // Window 2 was pinned as an absence until the
+                        // posed-shoulder closure (issue #44): the port's spin
+                        // angle ran on another trajectory, firing 39 samples
+                        // early at 32% smaller magnitude before issue #40's
+                        // fix and nowhere after it (ranking 14 of
+                        // docs/parity-coverage.md, issue #43). The check is
+                        // phase-and-magnitude (`port_establishes_snap`), so a
+                        // stray step cannot stand in for either crossing.
+                        assert!(
+                            port_establishes_snap(&port_snaps, *step, *expected),
+                            "the web snaps {expected:.4} rad about step {step}, but the port \
+                             never reaches it within ±{ORACLE_WINDOW} steps — the snap has been \
+                             smoothed away or moved out of phase (port snaps: {port_snaps:?}, \
+                             nearest {nearest:?}, matched {matched})"
+                        );
                     }
                     // Whatever the port's own snap table is, it must stay one
                     // snapshot per window: a second snap in the neighbourhood
@@ -3127,6 +3714,32 @@ mod tests {
                              inside ±{ORACLE_WINDOW} steps"
                         );
                     }
+                    // Issue #44's done-when, pinned: a snap may move the elbow
+                    // no further than the web's own elbow moves at the same
+                    // step. Issue #40's port moved it 6.84x the web's
+                    // (0.041073 against 0.006004 at step 532) because the
+                    // arms closed on poles solved from a shoulder the skin
+                    // never posed.
+                    for (step, _) in &port_snaps {
+                        let port_elbow = oracle_measured[*step].elbow;
+                        let web_elbow = oracle.at(*step).elbow;
+                        assert!(
+                            port_elbow <= web_elbow + SAME_STEP_TOL,
+                            "skierg step {step}: the snap moves the elbow {port_elbow:.6} m \
+                             against the web's same-step {web_elbow:.6} m"
+                        );
+                    }
+                    // The closure re-solved from the posed shoulders closes the
+                    // grip as the web's chain does (under 9.4e-7 m through its
+                    // snaps): a residual far above that scale, though still
+                    // inside `GRIP_CONTACT_BUDGET`, is the issue #44 residue
+                    // returning.
+                    let worst_residual = oracle_residual.iter().copied().fold(0.0, f64::max);
+                    assert!(
+                        worst_residual <= SAME_STEP_TOL,
+                        "skierg: worst grip residual {worst_residual:.3e} m; the web's chain \
+                         closes under 9.4e-7 m"
+                    );
                 }
                 Sport::Bike => {
                     assert!(
@@ -3250,6 +3863,7 @@ mod tests {
                 &targets.contacts,
                 &frames,
                 targets.oar,
+                targets.ski.as_ref(),
             )
         };
         for sport in [Sport::Rower, Sport::Bike] {
@@ -3328,6 +3942,7 @@ mod tests {
                     &targets.contacts,
                     &frames,
                     targets.oar,
+                    targets.ski.as_ref(),
                 );
                 // The rendered hand origin, through the same FK the guard uses.
                 let binding = solver.bindings[0];
