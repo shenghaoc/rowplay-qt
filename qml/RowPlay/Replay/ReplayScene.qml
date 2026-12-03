@@ -123,6 +123,33 @@ Item {
         return metricChips.count === 4
     }
 
+    // Gate hook (#129): each blade leaf as rendered (rotation and scale,
+    // quaternions as x, y, z, w) beside the frame values placeLeaf7 composed
+    // it from, so the runtime gate can check that QML applies the blade roll
+    // and that the blades square in the drive and feather in the recovery.
+    function gateBladeReport() {
+        var parts = []
+        function report(tag, node, f, at, sign) {
+            if (!node || !f || f.length < fl.length)
+                return
+            var q = node.rotation
+            var s = node.scale
+            parts.push(tag + " q=" + [q.x, q.y, q.z, q.scalar].join(",")
+                       + " s=" + [s.x, s.y, s.z].join(",")
+                       + " frame=" + [f[at + 3], f[at + 4], f[at + 5], f[at + 6]].join(",")
+                       + " roll=" + f[fl.bladeRollDeg] + " sign=" + sign)
+        }
+        var f = Replay.poseFrame
+        report("left", bladeNodes["left"], f, fl.bladeLeft, el.bladeRollSigns[0])
+        report("right", bladeNodes["right"], f, fl.bladeRight, el.bladeRollSigns[1])
+        if (Replay.hasGhost) {
+            var gf = Replay.ghostFrame
+            report("ghost-left", ghostBladeNodes["left"], gf, fl.bladeLeft, el.bladeRollSigns[0])
+            report("ghost-right", ghostBladeNodes["right"], gf, fl.bladeRight, el.bladeRollSigns[1])
+        }
+        return parts.join("; ")
+    }
+
     function gateSpeedFocusTracksSelection() {
         var original = Replay.speedIndex
         var next = original === 0 ? 1 : 0
@@ -1709,11 +1736,14 @@ Item {
                 if (leafBelongs) {
                     node.visible = true
                     cacheLeaf(meta.slot, side, node)
-                    if (isMirror && meta.slot === "equipment:row:blade") {
-                        // The left blade is the right one reflected, not
-                        // turned (rowingPaintMirror explains the culling).
-                        node.scale = Qt.vector3d(1, 1, -1)
-                        node.materials = [materialMap ? gMatPaintedMirror : rowingPaintMirror]
+                    if (meta.slot === "equipment:row:blade") {
+                        // The left blade is the right one reflected in its
+                        // own z, not turned (rowingPaintMirror explains the
+                        // culling); the layout holds both leaves' scales.
+                        var bladeScale = el.bladeLeafScales[isMirror ? 0 : 1]
+                        node.scale = Qt.vector3d(bladeScale[0], bladeScale[1], bladeScale[2])
+                        if (isMirror)
+                            node.materials = [materialMap ? gMatPaintedMirror : rowingPaintMirror]
                     }
                 } else {
                     node.visible = false
@@ -1795,9 +1825,10 @@ Item {
         if (oarRigNode) oarRigNode.rotation = quatFromFrame(f, fl.oarRight)
         if (oarRigMirror) oarRigMirror.rotation = quatFromFrame(f, fl.oarLeft)
 
-        // Blades: position and rotation precomputed in Rust.
-        placeLeaf7(bladeNodes["left"],  f, fl.bladeLeft)
-        placeLeaf7(bladeNodes["right"], f, fl.bladeRight)
+        // Blades: position and oar-rig rotation precomputed in Rust, rolled
+        // about the shaft by the frame's blade roll (placeLeaf7).
+        placeLeaf7(bladeNodes["left"],  f, fl.bladeLeft, el.bladeRollSigns[0])
+        placeLeaf7(bladeNodes["right"], f, fl.bladeRight, el.bladeRollSigns[1])
 
         // Wheel assemblies: both rotate by the same amount.
         var wq = quatFromFrame(f, fl.wheel)
@@ -1854,9 +1885,9 @@ Item {
         if (ghostWheelMirror) ghostWheelMirror.rotation = wq
         if (ghostDrivetrainNode) ghostDrivetrainNode.rotation = quatFromFrame(gf, fl.crank)
 
-        // Ghost blade positions.
-        placeLeaf7(ghostBladeNodes["right"], gf, fl.bladeRight)
-        placeLeaf7(ghostBladeNodes["left"], gf, fl.bladeLeft)
+        // Ghost blades, rolled like the player's.
+        placeLeaf7(ghostBladeNodes["right"], gf, fl.bladeRight, el.bladeRollSigns[1])
+        placeLeaf7(ghostBladeNodes["left"], gf, fl.bladeLeft, el.bladeRollSigns[0])
 
         // Ghost pole positions.
         applyPoleLeaves(gf, fl.poleLeft, fl.poleLeavesLeft, "left",
@@ -1882,10 +1913,17 @@ Item {
     }
 
     // Read a leaf's position (xyz) and rotation (quat xyzw) from the frame.
-    function placeLeaf7(node, f, at) {
+    // A blade leaf: the frame's position and oar-rig quaternion, then the
+    // blade's roll about its own x, the shaft (`oarQuat ⊗ qx(sign · roll)`;
+    // Rust's equipment::blade_leaf_rotation states the same product, and the
+    // rig-phase fixture pins it against the web's rendered blades, #129).
+    // `sign` is the leaf's equipmentLayout.bladeRollSigns entry: the left
+    // leaf's π turn and z reflection flip the roll the web applies to both.
+    function placeLeaf7(node, f, at, sign) {
         if (!node) return
         node.position = vec3FromFrame(f, at)
-        node.rotation = quatFromFrame(f, at + 3)
+        node.rotation = quatFromFrame(f, at + 3).times(
+                    Quaternion.fromAxisAndAngle(1, 0, 0, sign * f[fl.bladeRollDeg]))
     }
 
     // Read the pole leaf positions and authored +Z visual rotation. The

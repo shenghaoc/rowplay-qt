@@ -7,22 +7,26 @@
 //! the web's authored-leaf slots).
 //!
 //! Angles come in as the rig pose's radians; everything QML receives is a
-//! quaternion, a position, a scale or degrees, so no rotation is composed
-//! in QML.
+//! quaternion, a position, a scale or degrees. The one rotation QML composes
+//! is the blade's roll about its shaft, applied in the blade leaf's own frame
+//! after the oar-rig quaternion ([`blade_leaf_rotation`] states the product
+//! `ReplayScene.qml` forms; issue #129).
 
 use std::f64::consts::PI;
 
+use rowplay_core::replay::rig_pose::RowerRigPose;
 use rowplay_core::replay::two_bone::{add, cross, dot, length, scale, sub};
 use serde_json::{Value, json};
 
 use super::anchors::{OARLOCK_PIVOT, SKI_ANCHOR};
+use super::frame;
 use super::pose::geometry::{
     BIKE_AXLE_Y, BIKE_BB_Z, BIKE_HEAD_TOP_Y, BIKE_HEAD_TOP_Z, SKI_POLE_LENGTH,
 };
 
 /// Compose the web carriage attachment with its moving rower group.
 #[must_use]
-pub fn rower_seat_position(rig: &rowplay_core::replay::rig_pose::RowerRigPose) -> [f64; 3] {
+pub fn rower_seat_position(rig: &RowerRigPose) -> [f64; 3] {
     add(
         super::anchors::ROW_SEAT_CARRIAGE,
         [0.0, rig.seat_y, rig.seat_z],
@@ -35,6 +39,33 @@ pub type Bounds = ([f64; 3], [f64; 3]);
 /// The web row avatar's blade placement along the oar: `blade.position.set(
 /// side * 1.82, -0.06, 0)` in the oar frame whose origin is the oarlock.
 pub const BLADE_OFFSET: [f64; 3] = [1.82, -0.06, 0.0];
+
+/// The blade leaves' scales, `[left, right]`: the left leaf is the authored
+/// right blade reflected in its own z, because a hatchet blade has a
+/// handedness that the left oar rig's π turn cannot give (`docs/source-map.md`,
+/// "Left blade"). `ReplayScene.qml` sets these from `equipmentLayout`.
+pub const BLADE_LEAF_SCALES: [[f64; 3]; 2] = [[1.0, 1.0, -1.0], [1.0, 1.0, 1.0]];
+
+/// The sign of the blade roll on each leaf, `[left, right]` (issue #129).
+///
+/// The web rolls both blades by the same `+(1 − bladeFeather) · π/2` about
+/// their own x, inside oar groups that are pure rotations on both sides: it
+/// mirrors only the oar's visual child, never the blade. The authored blade
+/// lies flat with its concave drive face on +y and the hatchet's long edge
+/// on +z (`tools/blender/shell.py`), so a positive roll turns the drive face
+/// toward the stern and the long edge down.
+///
+/// The port's left leaf is carried by the left oar-rig quaternion, which
+/// ends in the π turn about y ([`oar_rotations`]), and is reflected in its
+/// own z ([`BLADE_LEAF_SCALES`]). A π turn about y followed by a roll `φ`
+/// about x equals a roll `−φ` followed by the π turn, so the left leaf takes
+/// the opposite sign. With it both drive faces square toward the stern and
+/// both long edges point down, matching the web's rendered blades sample by
+/// sample (`replay-rig-phase-parity.json`, `blade{Left,Right}Quaternion`).
+/// With `+1` on the left, its drive face squares toward the bow and its long
+/// edge points at the sky.
+pub const BLADE_ROLL_SIGNS: [f64; 2] = [-1.0, 1.0];
+
 /// Head-tube angle of the bike frame (web `HEAD_ANGLE`, 73°).
 const BIKE_HEAD_ANGLE: f64 = 73.0 * PI / 180.0;
 /// Fork rake and chainstay (web `FORK_RAKE`, `CHAINSTAY`).
@@ -177,6 +208,65 @@ pub fn blade_roll_degrees(blade_feather: f64) -> f64 {
         0.0
     };
     (1.0 - feather) * 90.0
+}
+
+/// The rotation `ReplayScene.qml`'s `placeLeaf7` gives a blade leaf: the
+/// frame's oar-rig quaternion, then the roll about the leaf's own x (the
+/// shaft), `oar_quat ⊗ qx(sign · roll_degrees)` — QML's
+/// `oarQuat.times(Quaternion.fromAxisAndAngle(1, 0, 0, sign * roll))`.
+/// `sign` is the leaf's entry in [`BLADE_ROLL_SIGNS`].
+#[must_use]
+pub fn blade_leaf_rotation(oar_quat: [f64; 4], roll_degrees: f64, sign: f64) -> [f64; 4] {
+    quat_mul(
+        oar_quat,
+        axis_angle([1.0, 0.0, 0.0], (sign * roll_degrees).to_radians()),
+    )
+}
+
+/// Write the RowErg equipment block of a frame (the live and the ghost
+/// frame alike): the seat, both oar-rig quaternions, the blade roll and the
+/// two blade leaves' positions and rotations.
+///
+/// `oar_yaw` is the pose pass's solved `[left, right]` yaw, which the web
+/// renders; without it (reduced motion, no clip) the rig's sweep is the
+/// fallback. The blade leaves carry the oar-rig quaternion; QML adds the
+/// roll ([`blade_leaf_rotation`]). Values outside the rower's slots are left
+/// as they are.
+pub fn write_rower_frame(f: &mut [f32], rower: &RowerRigPose, oar_yaw: Option<[f64; 2]>) {
+    f[frame::EQ_SEAT_Z] = rower.seat_z as f32;
+    write_frame_vec3(f, frame::EQ_SEAT_POSITION, rower_seat_position(rower));
+    let [left, right] = match oar_yaw {
+        Some(yaws) => oar_rotations_from_yaws(yaws, rower.oar_feather),
+        None => oar_rotations(rower.oar_sweep, rower.oar_feather),
+    };
+    write_frame_quat(f, frame::EQ_OAR_LEFT, left);
+    write_frame_quat(f, frame::EQ_OAR_RIGHT, right);
+    f[frame::EQ_BLADE_ROLL_DEG] = blade_roll_degrees(rower.blade_feather) as f32;
+    // Blade leaf transforms: oarlock + oarQuat × BLADE_OFFSET, rotation = oarQuat.
+    for (at, side, oar) in [
+        (frame::EQ_BLADE_LEFT, -1.0, left),
+        (frame::EQ_BLADE_RIGHT, 1.0, right),
+    ] {
+        let oarlock = [
+            side * f64::from(OARLOCK_PIVOT[0]),
+            f64::from(OARLOCK_PIVOT[1]),
+            f64::from(OARLOCK_PIVOT[2]),
+        ];
+        write_frame_vec3(f, at, blade_position(oarlock, oar));
+        write_frame_quat(f, at + 3, oar);
+    }
+}
+
+fn write_frame_quat(f: &mut [f32], at: usize, q: [f64; 4]) {
+    for i in 0..4 {
+        f[at + i] = q[i] as f32;
+    }
+}
+
+fn write_frame_vec3(f: &mut [f32], at: usize, v: [f64; 3]) {
+    for i in 0..3 {
+        f[at + i] = v[i] as f32;
+    }
 }
 
 /// A pole's rotation from its authored down-the-shaft axis `(0, −1, 0)` to
@@ -338,6 +428,10 @@ pub fn layout_json(leaf_bounds: &dyn Fn(&str) -> Option<Bounds>) -> Value {
             [OARLOCK_PIVOT[0], OARLOCK_PIVOT[1], OARLOCK_PIVOT[2]],
         ],
         "bladeOffset": BLADE_OFFSET,
+        // `[left, right]`: the leaf scales (the left blade is reflected) and
+        // the roll sign that reflection and the oar's π turn need.
+        "bladeLeafScales": BLADE_LEAF_SCALES,
+        "bladeRollSigns": BLADE_ROLL_SIGNS,
         "skiInstances": [
             [-SKI_ANCHOR[0], SKI_ANCHOR[1], SKI_ANCHOR[2]],
             [SKI_ANCHOR[0], SKI_ANCHOR[1], SKI_ANCHOR[2]],

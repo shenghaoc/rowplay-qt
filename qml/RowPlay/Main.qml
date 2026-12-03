@@ -1297,6 +1297,10 @@ ApplicationWindow {
     // second grab of the same seek through the close-up camera (the
     // torso-and-hands framing the wrist/posture judgement needs).
     property bool gateSceneCloseup: false
+    // With the close-ups on, a rower phase shot takes a third grab through
+    // the blade lens (Replay.setBladeCamera): both blades, so their roll
+    // reads, squared through the drive and feathered in the recovery (#129).
+    property bool gateSceneBlades: false
     // The shadow check's twin (tests/common, assert_shadows): after the
     // rower's High-tier grab, the same frame again with the key light's
     // shadow off. Only High and Ultra cast shadows.
@@ -1349,10 +1353,27 @@ ApplicationWindow {
         gateSceneTicksNeeded = fresh ? gateSceneMinTicks : 1
         gateSceneGrabName = name
         gateSceneCloseup = Settings.phaseCloseups && name.indexOf("phase-") === 0
+        gateSceneBlades = Settings.phaseCloseups && name.indexOf("phase-row-") === 0
         gateSceneUnshadowed = name === "replay-row-high"
         console.log("gate scene: settling", name, "from",
                     gateRenderedFrames, "frames",
                     fresh ? "(scene changed)" : "(same scene)")
+    }
+
+    // A twin of the grab just saved (same seek, another lens or light):
+    // settle again so the change has rendered, then re-enter grabScreen for
+    // `twinName`. gateAwaitingScene holds the walk; grabPending releases so
+    // the settle branch is reachable on the next ticks.
+    function settleTwin(twinName) {
+        grabPending = false
+        gateAwaitingScene = true
+        gateSceneFramesTarget = gateRenderedFrames + 3
+        gateSceneWaits = 0
+        gateSceneTicks = 0
+        gateSceneTicksNeeded = 1
+        gateSceneGrabName = twinName
+        console.log("gate scene: settling", gateSceneGrabName,
+                    "from", gateRenderedFrames, "frames")
     }
 
     // Grabs the shell, or `item` (a popup, which lives in the window's
@@ -1372,41 +1393,38 @@ ApplicationWindow {
             // pixel-diversity assertions — uncompressed P6 is trivial to
             // parse without an image crate.
             result.saveToFile(Settings.screenshotDir + "/" + name + ".ppm")
-            if (root.gateSceneCloseup && name.indexOf("-closeup") < 0) {
-                // Same seek, close-up camera: settle again so the swapped
-                // lens has rendered, then re-enter grabScreen for the twin.
-                // gateAwaitingScene holds the walk; grabPending releases so
-                // the settle branch is reachable on the next ticks.
+            // The rower's blades as rendered in this grab (#129; the gate
+            // test checks the roll and, at the phase shots, its state).
+            if (name === "replay-row" || name === "replay-ghost"
+                    || /^phase-row-[a-z]+$/.test(name)) {
+                console.log("gate blades " + name + ": "
+                            + detailColumn.children[3].gateBladeReport())
+            }
+            if (root.gateSceneCloseup) {
+                // Same seek, close-up camera.
                 root.gateSceneCloseup = false
                 Replay.setCloseupCamera(true)
-                root.grabPending = false
-                root.gateAwaitingScene = true
-                root.gateSceneFramesTarget = root.gateRenderedFrames + 3
-                root.gateSceneWaits = 0
-                root.gateSceneTicks = 0
-                root.gateSceneTicksNeeded = 1
-                root.gateSceneGrabName = name + "-closeup"
-                console.log("gate scene: settling", root.gateSceneGrabName,
-                            "from", root.gateRenderedFrames, "frames")
+                root.settleTwin(name + "-closeup")
                 return
             }
             if (name.indexOf("-closeup") >= 0) {
                 Replay.setCloseupCamera(false)
             }
+            if (root.gateSceneBlades) {
+                // Same seek, blade lens.
+                root.gateSceneBlades = false
+                Replay.setBladeCamera(true)
+                root.settleTwin(name.replace("-closeup", "") + "-blades")
+                return
+            }
+            if (name.indexOf("-blades") >= 0) {
+                Replay.setBladeCamera(false)
+            }
             if (root.gateSceneUnshadowed) {
-                // Same frame, the key light's shadow off: settle again so it
-                // has rendered, then re-enter grabScreen for the twin.
+                // Same frame, the key light's shadow off.
                 root.gateSceneUnshadowed = false
                 detailColumn.children[3].shadowsSuppressed = true
-                root.grabPending = false
-                root.gateAwaitingScene = true
-                root.gateSceneFramesTarget = root.gateRenderedFrames + 3
-                root.gateSceneWaits = 0
-                root.gateSceneTicks = 0
-                root.gateSceneTicksNeeded = 1
-                root.gateSceneGrabName = name + "-unshadowed"
-                console.log("gate scene: settling", root.gateSceneGrabName,
-                            "from", root.gateRenderedFrames, "frames")
+                root.settleTwin(name + "-unshadowed")
                 return
             }
             if (name.indexOf("-unshadowed") >= 0) {

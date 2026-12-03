@@ -202,7 +202,8 @@ hooks it is compiled out of release builds.
   languages, the member check and the three mock syncs, then the replay:
   all three sports plus the ghost, tier cycling and, with CI's
   `ROWPLAY_PHASE_SHOTS=1` / `ROWPLAY_PHASE_CLOSEUPS=1`, the phase shots,
-  their close-ups and the step-529 strip.
+  their close-ups (plus a blade-lens twin of each rower shot,
+  `phase-row-*-blades`) and the step-529 strip.
 - `quick` skips the rest of the replay walk after the first replay
   capture (the rower): the other sports, the ghost, tier cycling, the
   phase shots and the strip. It runs the shell, the languages, the member
@@ -210,7 +211,7 @@ hooks it is compiled out of release builds.
   closing steps: the application menu, the sidebar toggle, the About
   dialog, the sort menu, settings opened over a replay, and the logout
   dialog. The same forbidden-pattern scan applies, and so do the rower's
-  equipment, grip and venue assertions: its venue must load before the
+  equipment, grip, blade-roll and venue assertions: its venue must load before the
   first sport switch and match its tier inventory. The shadow check needs
   the tier cycle's High pair, so it runs in `full` only.
 - `captures` runs only what the phase shots, their close-ups and the

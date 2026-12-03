@@ -144,11 +144,11 @@
     },
     {
       "path": "replay-rig-phase-parity.json",
-      "bytes": 1193940,
-      "sha256": "fee48d0907a538db4b20c3d9bf57ee7ec766bf9796e6bc74b7c6b7cf2cef0394",
+      "bytes": 1245127,
+      "sha256": "f43f10860bee4db4b7d091ccf0e1a16a7d5375701a57f5316533b3eddfbe9431",
       "source": {
         "repository": "https://github.com/shenghaoc/rowplay",
-        "commit": "011e8303b66b4d2265a6f1ec8b3ed9d8ed497086",
+        "commit": "173c6facbcedef419ad39168c5e3e642abb7e57e",
         "path": "tests/fixtures/replay-rig-phase-parity.json"
       }
     },

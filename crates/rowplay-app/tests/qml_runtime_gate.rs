@@ -1515,6 +1515,239 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                     }
                 }
             }
+            // With the close-ups on, each rower shot has a blade-lens twin:
+            // both blades in frame, so the roll reads in the capture (#129).
+            if std::env::var("ROWPLAY_PHASE_CLOSEUPS").is_ok() {
+                for phase in ["catch", "middrive", "finish", "midrecovery"] {
+                    let name = format!("phase-row-{phase}-blades");
+                    let ppm = Path::new(&dir).join(format!("{name}.ppm"));
+                    let bytes = std::fs::read(&ppm).unwrap_or_else(|error| {
+                        panic!(
+                            "read {}: {error} — the close-up walk must save {name}\n\napp log:\n{}",
+                            ppm.display(),
+                            common::gate_log_lines(&combined)
+                        )
+                    });
+                    let (width, height, pixels) = common::parse_ppm(&bytes);
+                    common::assert_rendered(width, height, pixels, &name);
+                    if std::env::var("QSG_RHI_BACKEND").is_ok() {
+                        common::assert_viewport_rendered(width, height, pixels, &name);
+                    }
+                }
+            }
+        }
+    }
+
+    // Issue #129: the rower's blade leaves as rendered. Every rower grab
+    // logs both leaves (and the ghost's, when loaded); QML must compose the
+    // frame's oar-rig quaternion with the blade roll about the leaf's own x,
+    // and the phase shots must show the drive squared and the recovery
+    // feathered on both sides.
+    if std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR").is_some() {
+        // The captures profile skips the per-sport grabs (step 54 onward).
+        let mut expected = Vec::new();
+        if shell {
+            expected.push("replay-row");
+        }
+        if profile == Profile::Full {
+            expected.push("replay-ghost");
+        }
+        if !quick && std::env::var("ROWPLAY_PHASE_SHOTS").is_ok() {
+            expected.extend([
+                "phase-row-catch",
+                "phase-row-middrive",
+                "phase-row-finish",
+                "phase-row-midrecovery",
+            ]);
+        }
+        assert_blade_roll(&combined, &expected);
+    }
+}
+
+/// One blade leaf from a `gate blades <grab>:` line (`ReplayScene`'s
+/// `gateBladeReport`): the node's rotation and scale as rendered, and the
+/// frame values `placeLeaf7` composed it from. Quaternions are x, y, z, w.
+struct BladeLeaf {
+    rendered: [f64; 4],
+    scale: [f64; 3],
+    frame: [f64; 4],
+    roll_degrees: f64,
+    sign: f64,
+}
+
+fn parse_blade_leaf(text: &str) -> Option<(String, BladeLeaf)> {
+    let mut words = text.split_whitespace();
+    let side = words.next()?.to_owned();
+    let mut field = |key: &str| -> Option<Vec<f64>> {
+        let value = words.next()?.strip_prefix(key)?.strip_prefix('=')?;
+        value.split(',').map(|n| n.parse().ok()).collect()
+    };
+    let rendered = field("q")?;
+    let scale = field("s")?;
+    let frame = field("frame")?;
+    let roll = field("roll")?;
+    let sign = field("sign")?;
+    Some((
+        side,
+        BladeLeaf {
+            rendered: rendered.try_into().ok()?,
+            scale: scale.try_into().ok()?,
+            frame: frame.try_into().ok()?,
+            roll_degrees: *roll.first()?,
+            sign: *sign.first()?,
+        },
+    ))
+}
+
+/// The Hamilton product `a ⊗ b` (apply `b` first), quaternions as x, y, z, w.
+fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    let [ax, ay, az, aw] = a;
+    let [bx, by, bz, bw] = b;
+    [
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    ]
+}
+
+/// `v` turned by the unit quaternion `q` (x, y, z, w).
+fn quat_rotate(quat: [f64; 4], vector: [f64; 3]) -> [f64; 3] {
+    let [qx, qy, qz, qw] = quat;
+    let cross = |a: [f64; 3], b: [f64; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let axis = [qx, qy, qz];
+    let twice = cross(axis, vector).map(|c| 2.0 * c);
+    let again = cross(axis, twice);
+    [0, 1, 2].map(|i| vector[i] + qw * twice[i] + again[i])
+}
+
+/// Issue #129's runtime check, over every `gate blades <grab>:` line named
+/// in `grabs` (each must be logged).
+///
+/// Every leaf, player and ghost: the node's rotation is the frame's
+/// oar-rig quaternion followed by `sign · roll` about the leaf's x (the
+/// shaft), with the left leaf's sign −1 and z reflection, the right's +1
+/// and no reflection (`equipment::BLADE_ROLL_SIGNS`, `BLADE_LEAF_SCALES`).
+/// Those signs are what the rig-phase fixture pins against the web's
+/// rendered blades (`rowplay-viewmodel`'s
+/// `the_blade_roll_matches_the_web_rendered_blades_per_side`); here they
+/// are taken as reported, and the shots' anatomy checks them independently:
+/// at mid-drive (roll 90°) each blade is squared — its drive face (the
+/// leaf's +y) level and turned to the stern (+z) and its long edge (the
+/// authored +z, reflected on the left) pointing down — and at mid-recovery
+/// (roll 0°) each is feathered, its face up. A wrong left sign squares the
+/// left face toward the bow with the edge to the sky.
+fn assert_blade_roll(combined: &str, grabs: &[&str]) {
+    // Rendered quaternions pass through f32 (the frame and QQuaternion).
+    const COMPOSITION_TOLERANCE: f64 = 1e-4;
+    const ANATOMY_TOLERANCE: f64 = 1e-3;
+    for grab in grabs {
+        let needle = format!("gate blades {grab}: ");
+        let line = combined
+            .lines()
+            .rev()
+            .find_map(|line| {
+                line.split_once(&needle)
+                    .map(|(_, rest)| rest.trim().to_owned())
+            })
+            .unwrap_or_else(|| {
+                panic!(
+                    "no \"{needle}\" line — every rower grab logs its blades\n\napp log:\n{}",
+                    common::gate_log_lines(combined)
+                )
+            });
+        let leaves: Vec<(String, BladeLeaf)> = line
+            .split("; ")
+            .map(|part| {
+                parse_blade_leaf(part)
+                    .unwrap_or_else(|| panic!("{grab}: unparsable blade leaf {part:?}"))
+            })
+            .collect();
+        let sides: Vec<&str> = leaves.iter().map(|(side, _)| side.as_str()).collect();
+        assert!(
+            sides.starts_with(&["left", "right"]),
+            "{grab}: expected the player's left and right blades, got {sides:?}"
+        );
+        if *grab == "replay-ghost" {
+            assert!(
+                sides.contains(&"ghost-left") && sides.contains(&"ghost-right"),
+                "{grab}: expected the ghost's blades too, got {sides:?}"
+            );
+        }
+        for (side, leaf) in &leaves {
+            let left = side.ends_with("left");
+            let (sign, scale) = if left {
+                (-1.0, [1.0, 1.0, -1.0])
+            } else {
+                (1.0, [1.0, 1.0, 1.0])
+            };
+            assert!(
+                (leaf.sign - sign).abs() < f64::EPSILON && leaf.scale == scale,
+                "{grab} {side}: roll sign {} and scale {:?}, expected {sign} and {scale:?}",
+                leaf.sign,
+                leaf.scale
+            );
+            let half = (leaf.sign * leaf.roll_degrees).to_radians() / 2.0;
+            let expected = quat_mul(leaf.frame, [half.sin(), 0.0, 0.0, half.cos()]);
+            let same = if leaf
+                .rendered
+                .iter()
+                .zip(expected)
+                .map(|(a, b)| a * b)
+                .sum::<f64>()
+                < 0.0
+            {
+                -1.0
+            } else {
+                1.0
+            };
+            let worst = leaf
+                .rendered
+                .iter()
+                .zip(expected)
+                .map(|(r, e)| (r - same * e).abs())
+                .fold(0.0, f64::max);
+            assert!(
+                worst < COMPOSITION_TOLERANCE,
+                "{grab} {side}: the rendered blade {:?} is not the frame's oar quaternion \
+                 {:?} rolled {}° about its shaft ({expected:?}; worst component {worst:e})",
+                leaf.rendered,
+                leaf.frame,
+                leaf.sign * leaf.roll_degrees
+            );
+            // The ghost rows its own workout, at another point of its stroke.
+            let state = match *grab {
+                _ if side.starts_with("ghost") => None,
+                "phase-row-middrive" => Some(90.0),
+                "phase-row-midrecovery" => Some(0.0),
+                _ => None,
+            };
+            let Some(roll) = state else { continue };
+            assert!(
+                (leaf.roll_degrees - roll).abs() < ANATOMY_TOLERANCE,
+                "{grab} {side}: blade roll {}°, expected {roll}°",
+                leaf.roll_degrees
+            );
+            let face = quat_rotate(leaf.rendered, [0.0, leaf.scale[1], 0.0]);
+            let edge = quat_rotate(leaf.rendered, [0.0, 0.0, leaf.scale[2]]);
+            if roll > 45.0 {
+                assert!(
+                    face[1].abs() < ANATOMY_TOLERANCE && face[2] > 0.1 && edge[1] < -0.9,
+                    "{grab} {side}: not squared — drive face {face:?} must be level and \
+                     turned to the stern (+z), long edge {edge:?} pointing down"
+                );
+            } else {
+                assert!(
+                    face[1] > 0.95,
+                    "{grab} {side}: not feathered — drive face {face:?} must point up"
+                );
+            }
         }
     }
 }

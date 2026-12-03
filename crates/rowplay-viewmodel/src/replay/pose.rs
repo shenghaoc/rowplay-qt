@@ -2044,6 +2044,230 @@ mod tests {
         );
     }
 
+    /// The blade roll the frame carries (`frame::EQ_BLADE_ROLL_DEG`), as
+    /// `ReplayScene.qml` applies it to each blade leaf, against the web's
+    /// **rendered** blades (issue #129).
+    ///
+    /// For every rower sample the port's rig fills a frame through
+    /// `write_rower_frame`, the function both the live and the ghost frame
+    /// use. The oar yaw passed in is the web's rendered yaw, so the oar-rig
+    /// quaternion is the web's and the blade is what is under test. Each
+    /// leaf's linear map is its rotation, `blade_leaf_rotation` of the
+    /// frame's leaf quaternion, the frame's roll and the leaf's entry in
+    /// `BLADE_ROLL_SIGNS`, times its `BLADE_LEAF_SCALES` entry: the two
+    /// values QML reads from `equipmentLayout`. The web's blade is the
+    /// fixture's `blade{Left,Right}Quaternion`, which the generator checks
+    /// against the oar's and the blade's own Eulers before writing.
+    ///
+    /// The leaf frames differ by one convention: the port's leaf +x points
+    /// outboard on both sides, while the web's left blade sits at −1.82
+    /// along its oar group's +x. So the leaf's x axis must be `side ·` the
+    /// web's, and its y (the concave drive face) and z (the hatchet's long
+    /// edge) must be the web's own, to f32 precision.
+    ///
+    /// Then the anatomy at the catch, mid-drive and mid-recovery, which a
+    /// matching sign convention could not fake: through the drive the drive
+    /// face stands vertical, faces the stern and leads the blade along the
+    /// web's own blade path, and the long edge points down; in mid-recovery
+    /// the blade lies flat, drive face up; and the left blade mirrors the
+    /// right.
+    #[test]
+    fn the_blade_roll_matches_the_web_rendered_blades_per_side() {
+        use crate::replay::equipment::{
+            BLADE_LEAF_SCALES, BLADE_ROLL_SIGNS, blade_leaf_rotation, rotate_vec, write_rower_frame,
+        };
+        use crate::replay::frame;
+
+        fn vector(value: &serde_json::Value, key: &str) -> Vec<f64> {
+            value[key]
+                .as_array()
+                .unwrap_or_else(|| panic!("{key} missing"))
+                .iter()
+                .map(|v| v.as_f64().expect("number"))
+                .collect()
+        }
+        /// The leaf's x, y and z axes in rig space: rotation times scale.
+        fn leaf_axes(rotation: [f64; 4], scale: [f64; 3]) -> [[f64; 3]; 3] {
+            std::array::from_fn(|i| {
+                let mut axis = [0.0; 3];
+                axis[i] = scale[i];
+                rotate_vec(rotation, axis)
+            })
+        }
+
+        let fixture: serde_json::Value =
+            rowplay_fixtures::load_json("replay-rig-phase-parity.json").expect("fixture");
+        let samples: Vec<&serde_json::Value> = fixture["samples"]
+            .as_array()
+            .expect("samples")
+            .iter()
+            .filter(|sample| sample["sport"] == "rower")
+            .collect();
+        assert_eq!(samples.len(), 128, "two rower sweeps of 64 samples");
+
+        // [left, right] leaf axes in rig space, and the web's, by sample.
+        let mut port_axes = Vec::new();
+        let mut worst_axis = 0.0f64;
+        let mut worst_roll = 0.0f64;
+        let mut worst_at = String::new();
+        for sample in &samples {
+            let rig = &sample["rig"];
+            let pose = stroke_pose_from_echo(&sample["pose"]);
+            let SportRigPose::Rower(rower) =
+                solve_rig_pose(Sport::Rower, &pose, rig["meters"].as_f64().unwrap(), false)
+            else {
+                panic!("rower rig")
+            };
+            let yaws = [
+                rig["oarSolve"]["sides"][0]["renderedYaw"].as_f64().unwrap(),
+                rig["oarSolve"]["sides"][1]["renderedYaw"].as_f64().unwrap(),
+            ];
+            let mut f = vec![0.0f32; frame::LENGTH];
+            write_rower_frame(&mut f, &rower, Some(yaws));
+            let roll = f64::from(f[frame::EQ_BLADE_ROLL_DEG]);
+            let mut sides = [[[0.0; 3]; 3]; 2];
+            for (index, (side, at, key)) in [
+                (-1.0, frame::EQ_BLADE_LEFT, "Left"),
+                (1.0, frame::EQ_BLADE_RIGHT, "Right"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                // The web rolls each blade in its own frame by this angle.
+                let web_roll = vector(rig, &format!("blade{key}Rotation"))[0].to_degrees();
+                worst_roll = worst_roll.max((roll - web_roll).abs());
+                let leaf: [f64; 4] = std::array::from_fn(|i| f64::from(f[at + 3 + i]));
+                let axes = leaf_axes(
+                    blade_leaf_rotation(leaf, roll, BLADE_ROLL_SIGNS[index]),
+                    BLADE_LEAF_SCALES[index],
+                );
+                let web = vector(rig, &format!("blade{key}Quaternion"));
+                let web = leaf_axes([web[0], web[1], web[2], web[3]], [side, 1.0, 1.0]);
+                for (axis, (port, web)) in axes.iter().zip(&web).enumerate() {
+                    let delta = length(sub(*port, *web));
+                    if delta > worst_axis {
+                        worst_axis = delta;
+                        worst_at = format!(
+                            "{} phase {} {key} axis {axis}: port {port:?}, web {web:?}",
+                            sample["sweep"].as_str().unwrap_or("?"),
+                            sample["phaseIndex"]
+                        );
+                    }
+                }
+                sides[index] = axes;
+            }
+            port_axes.push(sides);
+        }
+        // f32 frame quaternions and roll: a few 1e-7 of rotation.
+        assert!(
+            worst_axis < 1e-5,
+            "a blade leaf does not render as the web's blade: worst axis delta \
+             {worst_axis:.3e} at {worst_at}"
+        );
+        assert!(
+            worst_roll < 1e-4,
+            "the frame's blade roll differs from the web's rendered roll by {worst_roll:.3e}°"
+        );
+
+        // The named phases of the base sweep (driveFrac 0.38, 64 samples).
+        let base = |phase: usize| {
+            samples
+                .iter()
+                .position(|s| s["sweep"] == "base" && s["phaseIndex"] == phase)
+                .expect("base sample")
+        };
+        let (catch, mid_drive, mid_recovery) = (base(0), base(12), base(44));
+        assert!(samples[mid_drive]["pose"]["drive"].as_bool().unwrap());
+        assert!(!samples[mid_recovery]["pose"]["drive"].as_bool().unwrap());
+        for (name, at, squared) in [
+            ("catch", catch, true),
+            ("mid-drive", mid_drive, true),
+            ("mid-recovery", mid_recovery, false),
+        ] {
+            let mut f = vec![0.0f32; frame::LENGTH];
+            let pose = stroke_pose_from_echo(&samples[at]["pose"]);
+            let SportRigPose::Rower(rower) = solve_rig_pose(Sport::Rower, &pose, 0.0, false) else {
+                panic!("rower rig")
+            };
+            write_rower_frame(&mut f, &rower, None);
+            let roll = f64::from(f[frame::EQ_BLADE_ROLL_DEG]);
+            let expected = if squared { 90.0 } else { 0.0 };
+            assert!(
+                (roll - expected).abs() < 1e-4,
+                "{name}: the frame's blade roll is {roll}°, expected {expected}°"
+            );
+            let [left, right] = port_axes[at];
+            for (key, [_, face, edge]) in [("left", left), ("right", right)] {
+                if squared {
+                    // At the catch the oar lies 1.40 rad off square (the
+                    // web's rendered yaw), so the face looks mostly
+                    // outboard: its stern component there is 0.166.
+                    assert!(
+                        face[1].abs() < 1e-4 && face[2] > 0.1,
+                        "{name}: the {key} drive face {face:?} is not vertical and \
+                         toward the stern"
+                    );
+                    assert!(
+                        edge[1] < -0.9,
+                        "{name}: the {key} long edge {edge:?} does not point down"
+                    );
+                } else {
+                    assert!(
+                        face[1] > 0.95,
+                        "{name}: the {key} blade {face:?} does not lie flat, drive face up"
+                    );
+                }
+            }
+            for (axis, (l, r)) in left.iter().zip(&right).enumerate() {
+                let mirrored = [-r[0], r[1], r[2]];
+                assert!(
+                    length(sub(*l, mirrored)) < 1e-5,
+                    "{name}: the left blade's axis {axis} {l:?} does not mirror the right's {r:?}"
+                );
+            }
+        }
+
+        // Through the squared drive, each drive face leads its blade along
+        // the path the web's blades take (central differences of the
+        // fixture's blade positions). Near the catch and the finish the
+        // blade turns round and barely moves (2.4 cm across the timing
+        // sweep's finish), so its direction is judged only where it travels
+        // at least 10 cm.
+        let mut led = 0;
+        for at in 1..samples.len() - 1 {
+            let (before, here, after) = (samples[at - 1], samples[at], samples[at + 1]);
+            if before["sweep"] != here["sweep"] || after["sweep"] != here["sweep"] {
+                continue;
+            }
+            let squared = |s: &serde_json::Value| {
+                (vector(&s["rig"], "bladeRightRotation")[0] - std::f64::consts::FRAC_PI_2).abs()
+                    < 1e-12
+            };
+            if !(squared(before) && squared(here) && squared(after)) {
+                continue;
+            }
+            for (index, key) in [(0, "bladeLeft"), (1, "bladeRight")] {
+                let a = vector(&before["rig"], key);
+                let b = vector(&after["rig"], key);
+                let travel = [b[0] - a[0], 0.0, b[2] - a[2]];
+                if length(travel) < 0.1 {
+                    continue;
+                }
+                let face = port_axes[at][index][1];
+                let cosine = (face[0] * travel[0] + face[2] * travel[2]) / length(travel);
+                assert!(
+                    cosine > 0.9,
+                    "{} phase {}: the {key} drive face {face:?} does not lead the blade's \
+                     travel {travel:?} (cosine {cosine:.3})",
+                    here["sweep"].as_str().unwrap_or("?"),
+                    here["phaseIndex"]
+                );
+                led += 1;
+            }
+        }
+        assert!(led >= 40, "only {led} squared drive samples checked");
+    }
+
     /// The skierg pole-contact solve against the web's post-solve hand
     /// targets (`v4HandTargets` exposes `arm.handTarget` after
     /// `placePoleArms`'s contact pass overwrites it with the solved hand —
