@@ -246,20 +246,28 @@ def allow_morph_runtime(worktree):
 
 
 def morph_correctives(worktree, name='correctives', drive=True):
-    """Corrective shapes in the GLB; weights driven by each hinge's angle."""
+    """Corrective shapes in the GLB; each weight comes from its shape's driver.
+
+    The driver arithmetic is `drivers.py`'s: the included angle for an elbow
+    or a knee, the rotation from the key pose for a shoulder. A correctives
+    file without drivers (the first probe) gets the angle driver.
+    """
     record = athlete_pair(worktree, name)
     allow_morph_runtime(worktree)
     shapes = json.loads((EXPLORE / 'build' / name / 'correctives.json').read_text())['shapes']
     order = sorted(shapes)  # apply_shape_keys.py adds them in this order
     joints = [shapes[k]['joint'] for k in order]
-    keys = [shapes[k]['includedAngleDeg'] for k in order]
+    specs = []
+    for k in order:
+        d = shapes[k].get('driver') or {'kind': 'angle', 'nodes': list(MORPH_JOINTS[shapes[k]['joint']]),
+                                        'keyDeg': shapes[k]['includedAngleDeg'], 'restDeg': 175}
+        specs.append({key: d[key] for key in ('kind', 'nodes', 'keyDeg', 'restDeg', 'keyAxes', 'restKeyDeg')
+                      if key in d})
     fn = f'''
-    // Morph probe (temporary instrument): one corrective per hinge, weight
-    // ramping from the rest angle to the angle the shape was derived at.
-    property var exploreMorphJoints: {json.dumps([MORPH_JOINTS[j] for j in joints])}
-    property var exploreMorphKeys: {json.dumps(keys)}
+    // Morph probe (temporary instrument): one corrective per joint; each
+    // weight comes from its driver (explore/athlete/tools/drivers.py).
+    property var exploreMorphDrivers: {json.dumps(specs)}
     property var exploreMorphNames: {json.dumps(order)}
-    property real exploreMorphRest: 175
     property bool exploreMorphDrive: {str(drive).lower()}
     property var exploreMorphTargets: []
     property var exploreMorphWeights: []
@@ -276,21 +284,33 @@ def morph_correctives(worktree, name='correctives', drive=True):
         visit(athlete)
         console.log("EXPLORE_APPLY morph targets " + exploreMorphTargets.length)
     }}
+    function exploreDriverWeight(d) {{
+        if (d.kind === "rotation") {{
+            // Angle between the child's local rotation (in its parent's
+            // frame) and the key pose's; 1 at the key, 0 at the bind pose.
+            var p = jointNodes[d.nodes[0]], c = jointNodes[d.nodes[1]]
+            var e = [Qt.vector3d(1, 0, 0), Qt.vector3d(0, 1, 0), Qt.vector3d(0, 0, 1)]
+            var t = 0
+            for (var i = 0; i < 3; ++i) {{
+                var a = p.mapDirectionFromScene(c.mapDirectionToScene(e[i])).normalized()
+                t += a.x * d.keyAxes[i][0] + a.y * d.keyAxes[i][1] + a.z * d.keyAxes[i][2]
+            }}
+            var theta = Math.acos(Math.max(-1, Math.min(1, (t - 1) / 2))) * 180 / Math.PI
+            return Math.max(0, Math.min(1, 1 - theta / d.restKeyDeg))
+        }}
+        var A = jointNodes[d.nodes[0]].scenePosition, B = jointNodes[d.nodes[1]].scenePosition
+        var C = jointNodes[d.nodes[2]].scenePosition
+        var u = A.minus(B).normalized(), v = C.minus(B).normalized()
+        var angle = Math.acos(Math.max(-1, Math.min(1, u.dotProduct(v)))) * 180 / Math.PI
+        return Math.max(0, Math.min(1, (d.restDeg - angle) / (d.restDeg - d.keyDeg)))
+    }}
     function exploreMorphUpdate() {{
-        // balsam writes one MorphTarget per shape per primitive (8 x 4 here),
-        // all on the one Model; every copy of a shape gets its weight.
+        // balsam writes one MorphTarget per shape per primitive, all on the
+        // one Model; every copy of a shape gets its weight.
         if (exploreMorphTargets.length === 0 || jointNodes.length < 19) return
         var w = []
-        for (var i = 0; i < exploreMorphJoints.length; ++i) {{
-            var j = exploreMorphJoints[i]
-            var a = jointNodes[j[0]].scenePosition, b = jointNodes[j[1]].scenePosition
-            var c = jointNodes[j[2]].scenePosition
-            var u = a.minus(b).normalized(), v = c.minus(b).normalized()
-            var angle = Math.acos(Math.max(-1, Math.min(1, u.dotProduct(v)))) * 180 / Math.PI
-            var weight = exploreMorphDrive
-                ? Math.max(0, Math.min(1, (exploreMorphRest - angle) / (exploreMorphRest - exploreMorphKeys[i]))) : 0
-            w.push(weight)
-        }}
+        for (var i = 0; i < exploreMorphDrivers.length; ++i)
+            w.push(exploreMorphDrive ? exploreDriverWeight(exploreMorphDrivers[i]) : 0)
         for (var k = 0; k < exploreMorphTargets.length; ++k) {{
             var s = exploreMorphNames.indexOf(exploreMorphTargets[k].objectName)
             if (s >= 0) exploreMorphTargets[k].weight = w[s]
@@ -303,8 +323,8 @@ def morph_correctives(worktree, name='correctives', drive=True):
     }}
 '''
     insert(worktree / 'qml/RowPlay/Replay/ReplayScene.qml', SCENE_FN_ANCHOR, fn)
-    record.update({'change': 'corrective morph targets, angle-driven' if drive else 'morph targets present, weights 0',
-                   'joints': joints, 'keyAnglesDeg': keys, 'restAngleDeg': 175})
+    record.update({'change': 'corrective morph targets, driven' if drive else 'morph targets present, weights 0',
+                   'joints': joints, 'drivers': specs})
     return record
 
 
@@ -343,4 +363,12 @@ VARIANTS = {
     'weights-smooth': glb_variant('weights-smooth'),
     'weights-sharpen': glb_variant('weights-sharpen'),
     'hairline': glb_variant('hairline'),
+    # Like-for-like set: elbows, knees and shoulders.
+    'll-weights': glb_variant('ll-weights'),
+    'll-correctives': lambda worktree: morph_correctives(worktree, name='ll-correctives'),
+    'll-both': lambda worktree: morph_correctives(worktree, name='ll-both'),
+    # Face bake profiles (bake_vertex_look.py --profile): v1 = the first report's.
+    'look-v1': glb_variant('look-v1'),
+    'look-v2': glb_variant('look-v2'),
+    'look-v3': glb_variant('look-v3'),
 }

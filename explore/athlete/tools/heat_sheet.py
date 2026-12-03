@@ -5,7 +5,7 @@
     python3 heat_sheet.py export CAPTURE --out DIR [--glb G] [--names a,b]
     blender -b --factory-startup --python-exit-code 1 \
         --python explore/athlete/tools/heat_render.py -- --dir DIR
-    python3 heat_sheet.py compose --out SHEET.jpg LABEL=DIR [LABEL=DIR ...]
+    python3 heat_sheet.py compose --out SHEET.jpg [--glob '*-shoulder.png'] LABEL=DIR [LABEL=DIR ...]
 
 `export` skins the athlete on the CPU with the joint matrices Qt reported for
 each chase record (morph weights from the capture's log included), colours
@@ -80,7 +80,7 @@ def compose(args):
     from PIL import Image, ImageDraw, ImageFont
     font = ImageFont.load_default(size=26)
     inputs = [i.split('=', 1) for i in args.inputs]
-    tiles = sorted(p.name for p in Path(inputs[0][1]).glob('*.png'))
+    tiles = sorted(p.name for p in Path(inputs[0][1]).glob(args.glob))
     size = Image.open(Path(inputs[0][1]) / tiles[0]).size
     head = 40
     sheet = Image.new('RGB', (size[0] * len(tiles), (size[1] + head) * len(inputs)), 'white')
@@ -108,6 +108,7 @@ def main():
     c = sub.add_parser('compose')
     c.add_argument('--out', type=Path, required=True)
     c.add_argument('--width', type=int, default=2400)
+    c.add_argument('--glob', default='*.png', help='which tiles of each directory, e.g. *-shoulder.png')
     c.add_argument('inputs', nargs='+')
     args = parser.parse_args()
     export(args) if args.cmd == 'export' else compose(args)

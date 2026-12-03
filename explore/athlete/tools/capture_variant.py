@@ -46,6 +46,8 @@ VIEWS = {
     'all': ['upper', 'lower', 'face', 'left', 'right'],
     'look': ['upper', 'face', 'front'],
     'deform': ['upper', 'lower', 'left', 'right'],
+    'closeup': ['elbow', 'knee', 'shoulder'],
+    'faces': ['face', 'front'],
     'none': [],
 }
 
@@ -54,6 +56,7 @@ VIEW_FUNCTION = r'''
     function exploreView(view) {
         hud.visible = false
         if (view === "left" || view === "right") { contactView(view); return }
+        if (view === "elbow" || view === "knee" || view === "shoulder") { exploreCloseup(view); return }
         var index = view === "face" ? 4 : view === "lower" ? 0 : 2
         var target = jointNodes[index].mapPositionToScene(Qt.vector3d(0, 0, 0))
         var offset = view === "face" ? Qt.vector3d(.12, .10, .56)
@@ -64,6 +67,34 @@ VIEW_FUNCTION = r'''
                    : Qt.vector3d(.90, .30, 1.10)
         camera.position = target.plus(rigGroup.mapDirectionToScene(offset))
         camera.lookAt(target); camera.fieldOfView = 45
+    }
+    // Close-ups of the left elbow, knee and shoulder. The elbow and knee
+    // camera looks along the normal of the bend plane (the crease shows in
+    // profile), tilted outward; the joint nodes alone place it, so every
+    // variant of one frame gets the same camera.
+    function exploreCloseup(view) {
+        function at(i) { return jointNodes[i].mapPositionToScene(Qt.vector3d(0, 0, 0)) }
+        var out = rigGroup.mapDirectionToScene(Qt.vector3d(-1, 0, 0)).normalized()
+        var up = rigGroup.mapDirectionToScene(Qt.vector3d(0, 1, 0)).normalized()
+        var forward = rigGroup.mapDirectionToScene(Qt.vector3d(0, 0, 1)).normalized()
+        var b, dir, distance
+        if (view === "shoulder") {
+            b = at(6)
+            dir = out.plus(forward.times(.5)).plus(up.times(.45)).normalized()
+            distance = .45
+        } else {
+            var i = view === "elbow" ? 6 : 13
+            var a = at(i); b = at(i + 1); var c = at(i + 2)
+            var u = a.minus(b), v = c.minus(b)
+            var n = u.crossProduct(v)
+            if (n.length() < .15 * u.length() * v.length()) n = out
+            n = n.normalized()
+            if (n.dotProduct(out.plus(up)) < 0) n = n.times(-1)
+            dir = n.plus(out.times(.35)).normalized()
+            distance = view === "elbow" ? .45 : .60
+        }
+        camera.position = b.plus(dir.times(distance))
+        camera.lookAt(b); camera.fieldOfView = 45
     }
     // GPU/CPU frame timing while the replay plays (QSG_RHI_PROFILE=1).
     property bool exploreBenching: false

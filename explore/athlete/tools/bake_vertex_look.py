@@ -44,6 +44,8 @@ def args_after_dashes():
     parser.add_argument('--rays', type=int, default=96)
     parser.add_argument('--features', default='',
                         help='comma list: redness,lips,brows,hairline,iris')
+    parser.add_argument('--profile', choices=sorted(PROFILES), default='v1',
+                        help='brow and lip shape: v1 (the first report), v2 (tuned) or v3 (v2, lip hue)')
     return parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 
 
@@ -148,6 +150,65 @@ BROW = [h / s for h, s in zip(HAIR, SKIN)]
 LIP = [0.80, 0.52, 0.52]          # a rosier, slightly darker vermilion
 IRIS = [x / e for x, e in zip(srgb_to_linear('#6b4a2f'), EYE)]  # hazel-brown
 
+# Brow and lip shapes. v1 is the first report's bake, kept reproducible.
+# v2 answers its critique: the brow edge is softer than the face's edge length
+# (a linear-interpolated edge narrower than a triangle steps along the mesh),
+# the brow is lighter, keeps its width and fades out along the tail instead of
+# thinning to a line the mesh cannot resolve, and the distance to the brow arc
+# is exact (polyline) rather than to the nearest of 25 samples. The lip tint
+# is weaker and smaller, with a softer edge.
+# v3 keeps v2's brows and lip shape and changes only the lip ratio. It was
+# solved in linear light from the v1 and v2 face captures (lip_contrast.py),
+# aimed at lips about 4 L* darker, 7 a* redder and 1 b* less yellow than the
+# nearby skin in the light scheme. The v3 capture measured 2.7 L* darker,
+# 5.0 a* redder and 1.9 b* more yellow (notes/lip-contrast.json): short of the
+# aim, with less than half of v2's yellow cast (+4.6). v1 and v2 left the lips
+# more yellow than the skin because they cut green and blue alike; v3 cuts
+# blue less.
+PROFILES = {
+    'v1': {'browStrength': 0.88, 'browSoft': 0.0028, 'browTaper': 0.45, 'browTailFade': 0.0,
+           'browArc': 'samples', 'lipRatio': LIP, 'lipHeight': 0.0115, 'lipWidth': 1.02, 'lipSoft': 0.35},
+    'v2': {'browStrength': 0.62, 'browSoft': 0.0065, 'browTaper': 0.15, 'browTailFade': 0.35,
+           'browArc': 'polyline', 'lipRatio': [0.90, 0.74, 0.72], 'lipHeight': 0.0095, 'lipWidth': 0.96,
+           'lipSoft': 0.65},
+    'v3': {'browStrength': 0.62, 'browSoft': 0.0065, 'browTaper': 0.15, 'browTailFade': 0.35,
+           'browArc': 'polyline', 'lipRatio': [0.78, 0.62, 0.71], 'lipHeight': 0.0095, 'lipWidth': 0.96,
+           'lipSoft': 0.65},
+}
+
+
+def brow_arc(e, sign, k):
+    u = k / 24
+    x = e.x + sign * (-0.019 + 0.046 * u)
+    z = e.z + 0.0165 + 0.0055 * math.sin(math.pi * min(1.0, u * 1.15)) - 0.004 * u * u
+    return x, z, u
+
+
+def brow_distance(p, e, sign, mode):
+    """(distance in the x-z plane, position along the arc 0..1) to one brow arc."""
+    pts = [brow_arc(e, sign, k) for k in range(25)]
+    if mode == 'samples':
+        return min((math.hypot(p.x - x, p.z - z), u) for x, z, u in pts)
+    best = (1e9, 0.0)
+    for (x0, z0, u0), (x1, z1, u1) in zip(pts, pts[1:]):
+        dx, dz = x1 - x0, z1 - z0
+        t = min(1.0, max(0.0, ((p.x - x0) * dx + (p.z - z0) * dz) / (dx * dx + dz * dz)))
+        d = math.hypot(p.x - (x0 + t * dx), p.z - (z0 + t * dz))
+        if d < best[0]:
+            best = (d, u0 + t * (u1 - u0))
+    return best
+
+
+def brow_edge(best, along, prof):
+    """The brow's edge profile, 1 inside, 0 outside (opacity apart)."""
+    half = 0.0042 * (1 - prof['browTaper'] * along)
+    return 1 - smoothstep(half, half + prof['browSoft'], best)
+
+
+def brow_opacity(along, prof):
+    fade = prof['browTailFade']
+    return prof['browStrength'] * (1 - smoothstep(1 - fade, 1.0, along) if fade > 0 else 1.0)
+
 
 def smoothstep(e0, e1, x):
     t = min(1.0, max(0.0, (x - e0) / (e1 - e0)))
@@ -158,7 +219,7 @@ def mix(a, b, t):
     return [x + (y - x) * t for x, y in zip(a, b)]
 
 
-def tint_field(mesh, regions, rig, features):
+def tint_field(mesh, regions, rig, features, prof):
     """Multiplicative RGB per vertex: redness, lips, brows, hairline, iris."""
     from mathutils.kdtree import KDTree
     marks = landmarks(rig)
@@ -191,6 +252,7 @@ def tint_field(mesh, regions, rig, features):
     # Eye: the dark disc (base colour) is the iris; its radius from the eye axis.
     tints = []
     stats = defaultdict(int)
+    brow = {}  # vertex -> (edge profile, opacity, side, best, along)
     for i, p in enumerate(co):
         t = [1.0, 1.0, 1.0]
         v = mesh.vertices[i]
@@ -209,27 +271,22 @@ def tint_field(mesh, regions, rig, features):
             if regions[i] not in (9, 10):
                 t = [x * 0.97 for x in t]
         if i in skin and 'lips' in features and p.y < mouth.y + 0.016:
-            dx, dz = (p.x - mouth.x) / (half_width * 1.02), (p.z - mouth.z) / 0.0115
-            lip = smoothstep(0.0, 0.35, 1.0 - dx * dx - dz * dz)
+            dx = (p.x - mouth.x) / (half_width * prof['lipWidth'])
+            dz = (p.z - mouth.z) / prof['lipHeight']
+            lip = smoothstep(0.0, prof['lipSoft'], 1.0 - dx * dx - dz * dz)
             if lip > 0:
                 stats['lipVertices'] += 1
-                t = [a * b for a, b in zip(t, mix([1, 1, 1], LIP, lip))]
+                t = [a * b for a, b in zip(t, mix([1, 1, 1], prof['lipRatio'], lip))]
         if i in skin and 'brows' in features and v.normal.y < -0.2:
             for s, sign in (('Left', 1), ('Right', -1)):
                 e = centre[s]
                 # Brow arc over the eye, inner end to outer end (Blender axes:
                 # +x is the athlete's left, -y is forward, +z up).
-                best, along = 1e9, 0.0
-                for k in range(25):
-                    u = k / 24
-                    x = e.x + sign * (-0.019 + 0.046 * u)
-                    z = e.z + 0.0165 + 0.0055 * math.sin(math.pi * min(1.0, u * 1.15)) - 0.004 * u * u
-                    d = math.hypot(p.x - x, p.z - z)
-                    if d < best:
-                        best, along = d, u
+                best, along = brow_distance(p, e, sign, prof['browArc'])
                 if abs(p.x - e.x) < 0.04 and p.y < e.y + 0.02:
-                    half = 0.0042 * (1 - 0.45 * along)
-                    w = 0.88 * (1 - smoothstep(half, half + 0.0028, best))
+                    edge = brow_edge(best, along, prof)
+                    w = brow_opacity(along, prof) * edge
+                    brow[i] = (edge, brow_opacity(along, prof), s, best, along)
                     if w > 0:
                         stats['browVertices'] += 1
                         t = [a * b for a, b in zip(t, mix([1, 1, 1], BROW, w))]
@@ -242,8 +299,50 @@ def tint_field(mesh, regions, rig, features):
         tints.append(t)
     record = {'mouth': list(mouth), 'mouthHalfWidth': half_width, 'nose': list(nose),
               'eyes': {k: list(v) for k, v in centre.items()}, 'ears': {k: list(v) for k, v in ears.items()},
-              'browRatio': BROW, 'lipRatio': LIP, 'irisRatio': IRIS, 'counts': dict(stats)}
+              'browRatio': BROW, 'lipRatio': prof['lipRatio'], 'irisRatio': IRIS, 'counts': dict(stats),
+              'profile': prof}
+    if brow:
+        record['browEdge'] = brow_staircase(mesh, co, brow, centre, prof)
     return tints, record
+
+
+def brow_staircase(mesh, co, brow, centre, prof):
+    """How far the drawn brow edge strays from the brow's own edge curve.
+
+    Qt interpolates vertex colours linearly across each triangle, so the drawn
+    edge is the 0.5 iso-line of the per-vertex edge profile, piecewise linear
+    on the mesh. Its distance from the analytic edge (where the profile is
+    0.5) is the staircase. Measured where the brow is drawn (opacity > 20 %
+    of its strength), in millimetres, with the skin edge length beside it.
+    """
+    mesh.calc_loop_triangles()
+    errors, edges = [], []
+    seen = set()
+    for tri in mesh.loop_triangles:
+        vs = list(tri.vertices)
+        if not all(i in brow for i in vs) or len({brow[i][2] for i in vs}) != 1:
+            continue
+        side = brow[vs[0]][2]
+        for a, b in ((vs[0], vs[1]), (vs[1], vs[2]), (vs[2], vs[0])):
+            key = (min(a, b), max(a, b))
+            if key not in seen:
+                seen.add(key)
+                edges.append((co[a] - co[b]).length)
+            ea, eb = brow[a][0] - 0.5, brow[b][0] - 0.5
+            if ea * eb >= 0:
+                continue
+            q = co[a].lerp(co[b], ea / (ea - eb))
+            best, along = brow_distance(q, centre[side], 1 if side == 'Left' else -1, prof['browArc'])
+            if brow_opacity(along, prof) < 0.2 * prof['browStrength']:
+                continue
+            half = 0.0042 * (1 - prof['browTaper'] * along)
+            errors.append(abs(best - (half + prof['browSoft'] / 2)) * 1000)
+    errors.sort()
+    edges.sort()
+    pick = lambda xs, q: xs[min(len(xs) - 1, int(q * len(xs)))] if xs else None
+    return {'isoPoints': len(errors), 'errorMm': {'p50': pick(errors, .5), 'p90': pick(errors, .9),
+                                                   'max': errors[-1] if errors else None},
+            'edgeLengthMm': {'p50': pick(edges, .5) * 1000, 'p90': pick(edges, .9) * 1000}}
 
 
 def iris_colours(mesh, base_loops, features):
@@ -301,7 +400,7 @@ def main():
     base_loops = [tuple(d.color) for d in attr.data]
     factor = [(1.0, 1.0, 1.0)] * len(mesh.vertices)
     features = set(args.features.split(',')) if args.features else set()
-    record = {'ao': None, 'tint': None, 'iris': None, 'features': sorted(features)}
+    record = {'ao': None, 'tint': None, 'iris': None, 'features': sorted(features), 'profile': args.profile}
     if args.ao:
         ao = smooth(mesh, bake_ao(mesh, args.ao_distance, args.rays))
         mult = [max(args.ao_floor, 1.0 - args.ao_strength * (1.0 - a)) for a in ao]
@@ -312,7 +411,7 @@ def main():
                         'multiplierQuantiles': {str(k): q[min(len(q) - 1, int(k * len(q)))]
                                                 for k in (0, .01, .05, .25, .5, .75, 1)}}
     if features - {'iris'}:
-        tint, marks = tint_field(mesh, regions, rig, features)
+        tint, marks = tint_field(mesh, regions, rig, features, PROFILES[args.profile])
         factor = [(f[0] * t[0], f[1] * t[1], f[2] * t[2]) for f, t in zip(factor, tint)]
         record['tint'] = marks
     base_loops, record['iris'] = iris_colours(mesh, base_loops, features)
@@ -323,7 +422,7 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(args.output.resolve()), compress=False, copy=True)
     digest = hashlib.sha256(args.output.read_bytes()).hexdigest()
-    record.update({'output': str(args.output), 'sha256': digest, 'vertices': len(mesh.vertices),
+    record.update({'output': args.output.name, 'sha256': digest, 'vertices': len(mesh.vertices),
                    'albedo': [attr.domain, attr.data_type]})
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)

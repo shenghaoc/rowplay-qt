@@ -19,6 +19,9 @@ axes, for `apply_shape_keys.py`.
 
     python3 make_correctives.py --capture CAP --pose row-finish-chase:LeftElbow,RightElbow \
         --pose row-catch-chase:LeftKnee,RightKnee --output build/correctives.json
+
+Each shape records its driver (`drivers.py`): the included angle for an
+elbow or a knee, the rotation from the key pose for a shoulder or a wrist.
 """
 import argparse
 import json
@@ -32,6 +35,8 @@ sys.path.insert(0, str(ROOT / 'tools/blender'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from contact_skin import Glb, matrix, transform  # noqa: E402
 from deform_metrics import HINGES, rest_joint  # noqa: E402
+import drivers  # noqa: E402
+from joint_rotations import bind_matrices  # noqa: E402
 
 
 def welded(glb):
@@ -183,6 +188,7 @@ def main():
     np.seterr(all='ignore')
     glb = Glb(args.glb)
     mesh = welded(glb)
+    bind = bind_matrices(glb)
     records = {r['name']: r for r in json.loads((args.capture / 'frames.json').read_text())}
     # Exported positions are the source's, converted (x, y, z)_blender -> (x, z, -y).
     out = {'schema': 'rowplay.explore.correctives.v1', 'glbSha256': glb.sha256, 'target': args.target,
@@ -209,6 +215,7 @@ def main():
                 'movedSourceVertices': len(rows),
                 'maxRestDeltaM': float(np.linalg.norm(d, axis=1).max()),
                 'maxWorldDeltaM': float(np.linalg.norm(result['worldDelta'], axis=1).max()),
+                'driver': drivers.spec(joint, (a, b, c), record, bind),
                 'deltasByBlenderPosition': rows}
             print(joint, name, f'angle {angle:.1f} deg, moved {len(rows)} source vertices, '
                   f'max delta {np.linalg.norm(d, axis=1).max()*1000:.1f} mm')

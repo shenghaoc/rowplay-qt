@@ -1,0 +1,567 @@
+{
+ "schema": "rowplay.explore.correctives-summary.v1",
+ "sets": {
+  "ll-correctives": {
+   "derivedOn": "committed athlete skin",
+   "glbSha256": "d64e735d5bb9b2c598392e60553a17c59f9606ed03eadce1ed1af60d739a4e98",
+   "target": "radial",
+   "iterations": 12,
+   "radius": 0.13,
+   "shapes": {
+    "corrective_LeftElbow": {
+     "joint": "LeftElbow",
+     "pose": "row-finish-chase",
+     "includedAngleDeg": 61.2595295758526,
+     "bones": [
+      "v4LeftUpperArm",
+      "v4LeftForearm",
+      "v4LeftHand"
+     ],
+     "movedSourceVertices": 736,
+     "maxRestDeltaM": 0.01851206399029919,
+     "maxWorldDeltaM": 0.010816109346681238,
+     "driver": {
+      "kind": "angle",
+      "bones": [
+       "v4LeftUpperArm",
+       "v4LeftForearm",
+       "v4LeftHand"
+      ],
+      "nodes": [
+       6,
+       7,
+       8
+      ],
+      "keyDeg": 61.25950356452263,
+      "restDeg": 175.0
+     }
+    },
+    "corrective_RightElbow": {
+     "joint": "RightElbow",
+     "pose": "row-finish-chase",
+     "includedAngleDeg": 61.25361340095592,
+     "bones": [
+      "v4RightUpperArm",
+      "v4RightForearm",
+      "v4RightHand"
+     ],
+     "movedSourceVertices": 741,
+     "maxRestDeltaM": 0.01853106983317882,
+     "maxWorldDeltaM": 0.010842430731992831,
+     "driver": {
+      "kind": "angle",
+      "bones": [
+       "v4RightUpperArm",
+       "v4RightForearm",
+       "v4RightHand"
+      ],
+      "nodes": [
+       10,
+       11,
+       12
+      ],
+      "keyDeg": 61.25364547309334,
+      "restDeg": 175.0
+     }
+    },
+    "corrective_LeftKnee": {
+     "joint": "LeftKnee",
+     "pose": "ski-release-chase",
+     "includedAngleDeg": 42.08908483437968,
+     "bones": [
+      "v4LeftUpperLeg",
+      "v4LeftLowerLeg",
+      "v4LeftFoot"
+     ],
+     "movedSourceVertices": 562,
+     "maxRestDeltaM": 0.017453732324516393,
+     "maxWorldDeltaM": 0.00813704130078834,
+     "driver": {
+      "kind": "angle",
+      "bones": [
+       "v4LeftUpperLeg",
+       "v4LeftLowerLeg",
+       "v4LeftFoot"
+      ],
+      "nodes": [
+       13,
+       14,
+       15
+      ],
+      "keyDeg": 42.08910083718468,
+      "restDeg": 175.0
+     }
+    },
+    "corrective_RightKnee": {
+     "joint": "RightKnee",
+     "pose": "ski-release-chase",
+     "includedAngleDeg": 42.089061879000724,
+     "bones": [
+      "v4RightUpperLeg",
+      "v4RightLowerLeg",
+      "v4RightFoot"
+     ],
+     "movedSourceVertices": 561,
+     "maxRestDeltaM": 0.016742286449967465,
+     "maxWorldDeltaM": 0.008559498881630467,
+     "driver": {
+      "kind": "angle",
+      "bones": [
+       "v4RightUpperLeg",
+       "v4RightLowerLeg",
+       "v4RightFoot"
+      ],
+      "nodes": [
+       16,
+       17,
+       18
+      ],
+      "keyDeg": 42.08907788178105,
+      "restDeg": 175.0
+     }
+    },
+    "corrective_LeftWrist": {
+     "joint": "LeftWrist",
+     "pose": "ski-release-chase",
+     "includedAngleDeg": 59.4610622612925,
+     "bones": [
+      "v4LeftForearm",
+      "v4LeftHand",
+      "v4LeftFingers"
+     ],
+     "movedSourceVertices": 744,
+     "maxRestDeltaM": 0.0073405196795276175,
+     "maxWorldDeltaM": 0.005425920489532918,
+     "driver": {
+      "kind": "rotation",
+      "parent": "v4LeftForearm",
+      "child": "v4LeftHand",
+      "nodes": [
+       7,
+       8
+      ],
+      "keyAxes": [
+       [
+        -0.7857146181392051,
+        -0.6056577398812026,
+        0.12582225941524341
+       ],
+       [
+        0.2088150989852796,
+        -0.45114913163660236,
+        -0.8676754666690236
+       ],
+       [
+        0.5822789651688709,
+        -0.6554717104082624,
+        0.4809449485921809
+       ]
+      ],
+      "restKeyDeg": 126.15867328315181
+     }
+    },
+    "corrective_RightWrist": {
+     "joint": "RightWrist",
+     "pose": "ski-release-chase",
+     "includedAngleDeg": 59.470506963995454,
+     "bones": [
+      "v4RightForearm",
+      "v4RightHand",
+      "v4RightFingers"
+     ],
+     "movedSourceVertices": 744,
+     "maxRestDeltaM": 0.007295268686115231,
+     "maxWorldDeltaM": 0.005052830712592659,
+     "driver": {
+      "kind": "rotation",
+      "parent": "v4RightForearm",
+      "child": "v4RightHand",
+      "nodes": [
+       11,
+       12
+      ],
+      "keyAxes": [
+       [
+        -0.7592374940455184,
+        0.6291059742639791,
+        -0.1666856345965424
+       ],
+       [
+        -0.17894143451223857,
+        -0.448037331102067,
+        -0.8759238054497889
+       ],
+       [
+        -0.62573028586619,
+        -0.6352072284572232,
+        0.4527398659997906
+       ]
+      ],
+      "restKeyDeg": 126.26659436222286
+     }
+    },
+    "corrective_LeftShoulder": {
+     "joint": "LeftShoulder",
+     "pose": "ski-pull-chase",
+     "includedAngleDeg": 111.52134698726833,
+     "bones": [
+      "v4LeftClavicle",
+      "v4LeftUpperArm",
+      "v4LeftForearm"
+     ],
+     "movedSourceVertices": 768,
+     "maxRestDeltaM": 0.016553967035235796,
+     "maxWorldDeltaM": 0.008742012927725107,
+     "driver": {
+      "kind": "rotation",
+      "parent": "v4LeftClavicle",
+      "child": "v4LeftUpperArm",
+      "nodes": [
+       5,
+       6
+      ],
+      "keyAxes": [
+       [
+        -0.1339822480833365,
+        0.5301359200657113,
+        -0.8372602125113902
+       ],
+       [
+        0.9264787052429605,
+        0.36684822935481215,
+        0.08402133866207463
+       ],
+       [
+        0.3516901561458084,
+        -0.7644463897980822,
+        -0.5403107912996148
+       ]
+      ],
+      "restKeyDeg": 152.2406396236906
+     }
+    },
+    "corrective_RightShoulder": {
+     "joint": "RightShoulder",
+     "pose": "ski-pull-chase",
+     "includedAngleDeg": 111.650228313818,
+     "bones": [
+      "v4RightClavicle",
+      "v4RightUpperArm",
+      "v4RightForearm"
+     ],
+     "movedSourceVertices": 776,
+     "maxRestDeltaM": 0.016517890309447388,
+     "maxWorldDeltaM": 0.008547890753379842,
+     "driver": {
+      "kind": "rotation",
+      "parent": "v4RightClavicle",
+      "child": "v4RightUpperArm",
+      "nodes": [
+       9,
+       10
+      ],
+      "keyAxes": [
+       [
+        -0.1455096742633175,
+        -0.5218842485350063,
+        0.840513989072659
+       ],
+       [
+        -0.9269165468509222,
+        0.3689418207758672,
+        0.06861230251601244
+       ],
+       [
+        -0.34590844145488053,
+        -0.769102570541562,
+        -0.5374277496711686
+       ]
+      ],
+      "restKeyDeg": 152.86690351765046
+     }
+    }
+   }
+  },
+  "ll-both": {
+   "derivedOn": "sharpened weights (ll-weights)",
+   "glbSha256": "07e001f596fa54f7e56ef8e0c9afae06cb2408463b2f3dabbf9bec9a5bb9983e",
+   "target": "radial",
+   "iterations": 12,
+   "radius": 0.13,
+   "shapes": {
+    "corrective_LeftElbow": {
+     "joint": "LeftElbow",
+     "pose": "row-finish-chase",
+     "includedAngleDeg": 61.2595295758526,
+     "bones": [
+      "v4LeftUpperArm",
+      "v4LeftForearm",
+      "v4LeftHand"
+     ],
+     "movedSourceVertices": 727,
+     "maxRestDeltaM": 0.014451286603635692,
+     "maxWorldDeltaM": 0.008483337001030903,
+     "driver": {
+      "kind": "angle",
+      "bones": [
+       "v4LeftUpperArm",
+       "v4LeftForearm",
+       "v4LeftHand"
+      ],
+      "nodes": [
+       6,
+       7,
+       8
+      ],
+      "keyDeg": 61.25950356452263,
+      "restDeg": 175.0
+     }
+    },
+    "corrective_RightElbow": {
+     "joint": "RightElbow",
+     "pose": "row-finish-chase",
+     "includedAngleDeg": 61.25361340095592,
+     "bones": [
+      "v4RightUpperArm",
+      "v4RightForearm",
+      "v4RightHand"
+     ],
+     "movedSourceVertices": 732,
+     "maxRestDeltaM": 0.014588638853149141,
+     "maxWorldDeltaM": 0.008586174299868389,
+     "driver": {
+      "kind": "angle",
+      "bones": [
+       "v4RightUpperArm",
+       "v4RightForearm",
+       "v4RightHand"
+      ],
+      "nodes": [
+       10,
+       11,
+       12
+      ],
+      "keyDeg": 61.25364547309334,
+      "restDeg": 175.0
+     }
+    },
+    "corrective_LeftKnee": {
+     "joint": "LeftKnee",
+     "pose": "ski-release-chase",
+     "includedAngleDeg": 42.08908483437968,
+     "bones": [
+      "v4LeftUpperLeg",
+      "v4LeftLowerLeg",
+      "v4LeftFoot"
+     ],
+     "movedSourceVertices": 556,
+     "maxRestDeltaM": 0.013925704877919451,
+     "maxWorldDeltaM": 0.007063204948115727,
+     "driver": {
+      "kind": "angle",
+      "bones": [
+       "v4LeftUpperLeg",
+       "v4LeftLowerLeg",
+       "v4LeftFoot"
+      ],
+      "nodes": [
+       13,
+       14,
+       15
+      ],
+      "keyDeg": 42.08910083718468,
+      "restDeg": 175.0
+     }
+    },
+    "corrective_RightKnee": {
+     "joint": "RightKnee",
+     "pose": "ski-release-chase",
+     "includedAngleDeg": 42.089061879000724,
+     "bones": [
+      "v4RightUpperLeg",
+      "v4RightLowerLeg",
+      "v4RightFoot"
+     ],
+     "movedSourceVertices": 555,
+     "maxRestDeltaM": 0.013911896849088019,
+     "maxWorldDeltaM": 0.00682779290309882,
+     "driver": {
+      "kind": "angle",
+      "bones": [
+       "v4RightUpperLeg",
+       "v4RightLowerLeg",
+       "v4RightFoot"
+      ],
+      "nodes": [
+       16,
+       17,
+       18
+      ],
+      "keyDeg": 42.08907788178105,
+      "restDeg": 175.0
+     }
+    },
+    "corrective_LeftWrist": {
+     "joint": "LeftWrist",
+     "pose": "ski-release-chase",
+     "includedAngleDeg": 59.4610622612925,
+     "bones": [
+      "v4LeftForearm",
+      "v4LeftHand",
+      "v4LeftFingers"
+     ],
+     "movedSourceVertices": 710,
+     "maxRestDeltaM": 0.004399655322426365,
+     "maxWorldDeltaM": 0.0031691051629489913,
+     "driver": {
+      "kind": "rotation",
+      "parent": "v4LeftForearm",
+      "child": "v4LeftHand",
+      "nodes": [
+       7,
+       8
+      ],
+      "keyAxes": [
+       [
+        -0.7857146181392051,
+        -0.6056577398812026,
+        0.12582225941524341
+       ],
+       [
+        0.2088150989852796,
+        -0.45114913163660236,
+        -0.8676754666690236
+       ],
+       [
+        0.5822789651688709,
+        -0.6554717104082624,
+        0.4809449485921809
+       ]
+      ],
+      "restKeyDeg": 126.15867328315181
+     }
+    },
+    "corrective_RightWrist": {
+     "joint": "RightWrist",
+     "pose": "ski-release-chase",
+     "includedAngleDeg": 59.470506963995454,
+     "bones": [
+      "v4RightForearm",
+      "v4RightHand",
+      "v4RightFingers"
+     ],
+     "movedSourceVertices": 707,
+     "maxRestDeltaM": 0.004410824577813602,
+     "maxWorldDeltaM": 0.0031423762173068736,
+     "driver": {
+      "kind": "rotation",
+      "parent": "v4RightForearm",
+      "child": "v4RightHand",
+      "nodes": [
+       11,
+       12
+      ],
+      "keyAxes": [
+       [
+        -0.7592374940455184,
+        0.6291059742639791,
+        -0.1666856345965424
+       ],
+       [
+        -0.17894143451223857,
+        -0.448037331102067,
+        -0.8759238054497889
+       ],
+       [
+        -0.62573028586619,
+        -0.6352072284572232,
+        0.4527398659997906
+       ]
+      ],
+      "restKeyDeg": 126.26659436222286
+     }
+    },
+    "corrective_LeftShoulder": {
+     "joint": "LeftShoulder",
+     "pose": "ski-pull-chase",
+     "includedAngleDeg": 111.52134698726833,
+     "bones": [
+      "v4LeftClavicle",
+      "v4LeftUpperArm",
+      "v4LeftForearm"
+     ],
+     "movedSourceVertices": 765,
+     "maxRestDeltaM": 0.01398719226281749,
+     "maxWorldDeltaM": 0.007504455492524932,
+     "driver": {
+      "kind": "rotation",
+      "parent": "v4LeftClavicle",
+      "child": "v4LeftUpperArm",
+      "nodes": [
+       5,
+       6
+      ],
+      "keyAxes": [
+       [
+        -0.1339822480833365,
+        0.5301359200657113,
+        -0.8372602125113902
+       ],
+       [
+        0.9264787052429605,
+        0.36684822935481215,
+        0.08402133866207463
+       ],
+       [
+        0.3516901561458084,
+        -0.7644463897980822,
+        -0.5403107912996148
+       ]
+      ],
+      "restKeyDeg": 152.2406396236906
+     }
+    },
+    "corrective_RightShoulder": {
+     "joint": "RightShoulder",
+     "pose": "ski-pull-chase",
+     "includedAngleDeg": 111.650228313818,
+     "bones": [
+      "v4RightClavicle",
+      "v4RightUpperArm",
+      "v4RightForearm"
+     ],
+     "movedSourceVertices": 774,
+     "maxRestDeltaM": 0.01392062323928156,
+     "maxWorldDeltaM": 0.007288081801690187,
+     "driver": {
+      "kind": "rotation",
+      "parent": "v4RightClavicle",
+      "child": "v4RightUpperArm",
+      "nodes": [
+       9,
+       10
+      ],
+      "keyAxes": [
+       [
+        -0.1455096742633175,
+        -0.5218842485350063,
+        0.840513989072659
+       ],
+       [
+        -0.9269165468509222,
+        0.3689418207758672,
+        0.06861230251601244
+       ],
+       [
+        -0.34590844145488053,
+        -0.769102570541562,
+        -0.5374277496711686
+       ]
+      ],
+      "restKeyDeg": 152.86690351765046
+     }
+    }
+   }
+  }
+ }
+}

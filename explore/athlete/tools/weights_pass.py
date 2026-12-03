@@ -3,10 +3,12 @@
 
     blender -b --factory-startup --python-exit-code 1 SOURCE.blend \
         --python explore/athlete/tools/weights_pass.py -- \
-        --mode smooth|sharpen --output scratch/NAME.blend [--radius 0.12] [--iterations 12]
+        --mode smooth|sharpen --output scratch/NAME.blend [--radius 0.12] [--iterations 12] \
+        [--joints LeftElbow,RightElbow,LeftKnee,RightKnee,LeftShoulder,RightShoulder,LeftWrist,RightWrist]
 
-For each elbow and knee it changes only how the two bones of the hinge share
-their combined weight (s = w_lower / (w_upper + w_lower)); every other group
+For each chosen joint (default: the elbows and knees) it changes only how the
+two bones share their combined weight (s = w_lower / (w_upper + w_lower), the
+clavicle and upper arm at a shoulder, the forearm and hand at a wrist); every other group
 and each vertex's total are unchanged, so the weights stay normalised and the
 influence count stays the same or grows by one. `smooth` widens the blend
 (Laplacian smoothing of s inside the joint radius), `sharpen` narrows it
@@ -28,6 +30,10 @@ HINGES = {
     'RightElbow': ('v4RightUpperArm', 'v4RightForearm'),
     'LeftKnee': ('v4LeftUpperLeg', 'v4LeftLowerLeg'),
     'RightKnee': ('v4RightUpperLeg', 'v4RightLowerLeg'),
+    'LeftShoulder': ('v4LeftClavicle', 'v4LeftUpperArm'),
+    'RightShoulder': ('v4RightClavicle', 'v4RightUpperArm'),
+    'LeftWrist': ('v4LeftForearm', 'v4LeftHand'),
+    'RightWrist': ('v4RightForearm', 'v4RightHand'),
 }
 
 
@@ -38,6 +44,7 @@ def main():
     parser.add_argument('--radius', type=float, default=0.12)
     parser.add_argument('--iterations', type=int, default=12)
     parser.add_argument('--gain', type=float, default=2.5, help='sharpen slope at s = 0.5')
+    parser.add_argument('--joints', default='LeftElbow,RightElbow,LeftKnee,RightKnee')
     args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:])
     body = bpy.data.objects['rowplayAthlete']
     rig = next(m.object for m in body.modifiers if m.type == 'ARMATURE')
@@ -57,7 +64,8 @@ def main():
     for v in mesh.vertices:
         coincident.setdefault(tuple(round(c, 6) for c in v.co), []).append(v.index)
     report = {}
-    for joint, (upper, lower) in HINGES.items():
+    for joint in args.joints.split(','):
+        upper, lower = HINGES[joint]
         gu, gl = groups[upper], groups[lower]
         centre = to_body @ rig.data.bones[lower].head_local
         region = [v.index for v in mesh.vertices
@@ -117,6 +125,7 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=str(args.output.resolve()), compress=False, copy=True)
     print('WEIGHTS_RESULT ' + json.dumps({'mode': args.mode, 'radius': args.radius, 'iterations': args.iterations,
                                           'gain': args.gain, 'joints': report,
+                                          'source': Path(bpy.data.filepath).name,
                                           'sha256': hashlib.sha256(args.output.read_bytes()).hexdigest()}))
 
 
