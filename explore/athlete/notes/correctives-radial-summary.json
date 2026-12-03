@@ -1,0 +1,61 @@
+{
+ "schema": "rowplay.explore.correctives.v1",
+ "glbSha256": "d64e735d5bb9b2c598392e60553a17c59f9606ed03eadce1ed1af60d739a4e98",
+ "target": "radial",
+ "iterations": 12,
+ "radius": 0.13,
+ "shapes": {
+  "corrective_LeftElbow": {
+   "joint": "LeftElbow",
+   "pose": "row-finish-chase",
+   "includedAngleDeg": 61.2595295758526,
+   "bones": [
+    "v4LeftUpperArm",
+    "v4LeftForearm",
+    "v4LeftHand"
+   ],
+   "movedSourceVertices": 736,
+   "maxRestDeltaM": 0.01851206399029919,
+   "maxWorldDeltaM": 0.010816109346681238
+  },
+  "corrective_RightElbow": {
+   "joint": "RightElbow",
+   "pose": "row-finish-chase",
+   "includedAngleDeg": 61.25361340095592,
+   "bones": [
+    "v4RightUpperArm",
+    "v4RightForearm",
+    "v4RightHand"
+   ],
+   "movedSourceVertices": 741,
+   "maxRestDeltaM": 0.01853106983317882,
+   "maxWorldDeltaM": 0.010842430731992831
+  },
+  "corrective_LeftKnee": {
+   "joint": "LeftKnee",
+   "pose": "row-catch-chase",
+   "includedAngleDeg": 62.887674023689605,
+   "bones": [
+    "v4LeftUpperLeg",
+    "v4LeftLowerLeg",
+    "v4LeftFoot"
+   ],
+   "movedSourceVertices": 552,
+   "maxRestDeltaM": 0.016614068816784414,
+   "maxWorldDeltaM": 0.009314975191938388
+  },
+  "corrective_RightKnee": {
+   "joint": "RightKnee",
+   "pose": "row-catch-chase",
+   "includedAngleDeg": 62.88764965064702,
+   "bones": [
+    "v4RightUpperLeg",
+    "v4RightLowerLeg",
+    "v4RightFoot"
+   ],
+   "movedSourceVertices": 549,
+   "maxRestDeltaM": 0.015522772998192626,
+   "maxWorldDeltaM": 0.008864688168441898
+  }
+ }
+}
