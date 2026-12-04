@@ -53,6 +53,38 @@
       "bytes": 912596,
       "sha256": "d9e884f0f7f253c6f0fbc82178a5b7c8677ced08e1cda9c6eb4697654cd55b0d"
     },
+    "sky-bike-dark.hdr": {
+      "bytes": 123640,
+      "sha256": "613d7734d3457f13c84aec33d4aff75c4d8c86abceac1193312f411022b16236"
+    },
+    "sky-bike-dark.ktx": {
+      "bytes": 1048436,
+      "sha256": "8fd55a47236a2f9759afc1505b3735b14a6da0a22c48de32aadcd8028dec05f9"
+    },
+    "sky-bike-light.hdr": {
+      "bytes": 49874,
+      "sha256": "dce312e7a2dc957fbd836acde51e8e29a14e04ccd4b794830151a8e813c84dcd"
+    },
+    "sky-bike-light.ktx": {
+      "bytes": 1048436,
+      "sha256": "e9d789f10e32e8e5076a31e662d19407b6370c27e471d52ed94314883976893d"
+    },
+    "sky-ski-dark.hdr": {
+      "bytes": 156700,
+      "sha256": "120256e5c45a36aa3aa1779ea7c076614a995c90f3b0adbf603853356061a329"
+    },
+    "sky-ski-dark.ktx": {
+      "bytes": 1048436,
+      "sha256": "d4c7361f646a0316ed94ea983c138309a1c4a5c266dace4ab770acce36b636fd"
+    },
+    "sky-ski-light.hdr": {
+      "bytes": 81825,
+      "sha256": "97eca91babd78bd41646dc13b6a468e44076dc65a5797e4878378429a83ce74d"
+    },
+    "sky-ski-light.ktx": {
+      "bytes": 1048436,
+      "sha256": "df78f0797c96b2347fecbdfd1579e35143f66e87c5b7c3413dda8827bb72fe3e"
+    },
     "vegetation.json": {
       "bytes": 39939,
       "sha256": "45bc39b7679cb2888538caa924a5749a9e6e95bd68ff7131c55b26b44947e736"
@@ -271,6 +303,61 @@
         "medium": 10000,
         "high": 20000,
         "ultra": 30000
+      }
+    }
+  },
+  "sportSkies": {
+    "generator": {
+      "file": "qtquick3d/src/helpers/proceduralskytexturedata.cpp",
+      "tag": "v6.11.3",
+      "sha256": "da96b6d0dbec9eb68f25e2892f08bf03141115f31ac03e609f0ddfbf9d63bc5d"
+    },
+    "width": 1024,
+    "height": 512,
+    "skies": {
+      "sky-ski-light": {
+        "sport": "ski",
+        "scheme": "light",
+        "skyTop": "#357db3",
+        "skyHorizon": "#dcecf5",
+        "ground": "#d5e4ee",
+        "sun": "#fff5cf",
+        "sunLatitude": 56.025715,
+        "sunLongitude": -122.00538,
+        "hdrError": 0.007765
+      },
+      "sky-ski-dark": {
+        "sport": "ski",
+        "scheme": "dark",
+        "skyTop": "#061522",
+        "skyHorizon": "#28516a",
+        "ground": "#9fbfd0",
+        "sun": "#e8d5a1",
+        "sunLatitude": 56.025715,
+        "sunLongitude": -122.00538,
+        "hdrError": 0.007799
+      },
+      "sky-bike-light": {
+        "sport": "bike",
+        "scheme": "light",
+        "skyTop": "#edf3f4",
+        "skyHorizon": "#cbd8da",
+        "ground": "#c99b68",
+        "sun": "#fff7d8",
+        "sunLatitude": 52.009274,
+        "sunLongitude": -50.19443,
+        "hdrError": 0.006998
+      },
+      "sky-bike-dark": {
+        "sport": "bike",
+        "scheme": "dark",
+        "skyTop": "#1b2934",
+        "skyHorizon": "#40515b",
+        "ground": "#775337",
+        "sun": "#f2c981",
+        "sunLatitude": 52.009274,
+        "sunLongitude": -50.19443,
+        "hdrError": 0.007736
       }
     }
   }
