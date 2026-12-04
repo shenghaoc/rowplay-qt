@@ -65,6 +65,8 @@ fn set_desktop_identity() {
 }
 
 fn main() -> ExitCode {
+    // The replay-entry trace's clock starts here (ROWPLAY_REPLAY_TRACE).
+    backend::trace::start();
     let mut app = QApp::new();
     app.application_name("rowplay-qt");
     set_desktop_identity();
@@ -96,8 +98,7 @@ fn main() -> ExitCode {
         "qrc:/qt/qml/RowPlay/Main.qml"
     };
 
-    let code = app
-        .register::<smoke::SmokeBackend>()
+    app.register::<smoke::SmokeBackend>()
         .register::<backend::library::LibraryBackend>()
         .register::<backend::detail::DetailBackend>()
         .register::<backend::settings::SettingsBackend>()
@@ -105,8 +106,9 @@ fn main() -> ExitCode {
         .register::<backend::live::LiveBackend>()
         .register::<backend::replay::ReplayBackend>()
         .add_import_path("qrc:/qt/qml")
-        .load_qml_from_file(root)
-        .run();
+        .load_qml_from_file(root);
+    backend::trace::mark("app.qml-loaded", "");
+    let code = app.run();
     ExitCode::from(u8::try_from(code.clamp(0, 255)).unwrap_or(1))
 }
 

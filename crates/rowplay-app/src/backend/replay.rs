@@ -45,7 +45,7 @@ use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
 use rowplay_viewmodel::replay::tier::tier_settings_json;
 use rowplay_viewmodel::replay::{anchors, glb, materials, palette, venue_runtime};
 
-use crate::backend::AppState;
+use crate::backend::{AppState, trace};
 use crate::replay::assets;
 
 /// The three sports in the sidebar filter's order.
@@ -749,6 +749,7 @@ impl ReplayBackend {
         if self.load_state != "loading" {
             return;
         }
+        trace::mark("scene.ready", "");
         "ready".clone_into(&mut self.load_state);
         self.notify_replay();
     }
@@ -767,17 +768,21 @@ impl ReplayBackend {
     /// frame paused.
     #[qslot]
     fn load_workout(&mut self, id: i64) {
+        trace::mark("load.begin", "");
         if !self.load_playback(id) {
             self.playback = None;
             self.has_workout = false;
             self.workout_id = -1;
             self.notify_playback();
+            trace::mark("load.end", "loaded=0");
             return;
         }
         self.dirty = true;
         self.advance(0.0);
+        trace::mark("load.first-pass", "");
         self.notify_playback();
         self.notify_frame();
+        trace::mark("load.end", "loaded=1");
     }
 
     /// Loads a rival workout as the ghost. The ghost uses the same sport's
@@ -1166,14 +1171,21 @@ impl ReplayBackend {
         self.anim_phase = 0.0;
         self.last_distance = 0.0;
         let index = SPORTS.iter().position(|s| *s == sport).unwrap_or(0) as i64;
-        if index != self.sport_index {
+        let tag = trace::sport_tag(sport);
+        if index == self.sport_index {
+            trace::mark("load.sport", &format!("sport={tag} changed=0"));
+        } else {
+            trace::mark("load.sport", &format!("sport={tag} changed=1"));
             self.sport_index = index;
             self.refresh_palette();
             self.refresh_tier();
             // As `set_sport` does: QML switches sport through here, and the
             // hands must close around this sport's equipment (#85).
             self.refresh_grip();
+            trace::mark("load.sport-prepared", &format!("sport={tag}"));
+            // The scene's rule walk and venue walk run inside this emission.
             self.notify_replay();
+            trace::mark("load.sport-applied", &format!("sport={tag}"));
         }
         true
     }

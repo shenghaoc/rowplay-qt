@@ -23,6 +23,12 @@ pub enum GateProfile {
     /// `full` walk with the phase shots off; together they are the full walk
     /// with the phase shots on.
     Captures,
+    /// The replay-entry measurement (issue #67, `tools/replay-entry.py`):
+    /// start-up, then for each workout of [`entry_workouts`] select it,
+    /// press Replay, hold for the route's first frames and close it. Read
+    /// with `ROWPLAY_REPLAY_TRACE`; it asserts nothing, so the gate test
+    /// does not run it.
+    Entry,
 }
 
 impl GateProfile {
@@ -33,6 +39,7 @@ impl GateProfile {
         match value {
             Some("quick") => Self::Quick,
             Some("captures") => Self::Captures,
+            Some("entry") => Self::Entry,
             _ => Self::Full,
         }
     }
@@ -44,8 +51,33 @@ impl GateProfile {
             Self::Full => "full",
             Self::Quick => "quick",
             Self::Captures => "captures",
+            Self::Entry => "entry",
         }
     }
+}
+
+/// The demo workout the entry walk opens for a sport name: the gate's own
+/// rower (1001), SkiErg (1003) and BikeErg (1004) workouts.
+fn entry_workout(sport: &str) -> Option<i32> {
+    match sport {
+        "row" => Some(1001),
+        "ski" => Some(1003),
+        "bike" => Some(1004),
+        _ => None,
+    }
+}
+
+/// The workouts the entry walk opens, in order, from `ROWPLAY_GATE_ENTRY`'s
+/// comma-separated sport names (`row`, `ski`, `bike`). The default enters
+/// each sport once and the rower again, which then has every cache of the
+/// process warm. Unknown names are skipped (the tool checks them first).
+#[must_use]
+pub fn entry_workouts(value: Option<&str>) -> Vec<i32> {
+    value
+        .unwrap_or("row,ski,bike,row")
+        .split(',')
+        .filter_map(|name| entry_workout(name.trim()))
+        .collect()
 }
 
 /// The walk's switches that change its sequence.
@@ -73,6 +105,15 @@ pub fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
         GateProfile::Captures if next == 51 => return Some(52),
         GateProfile::Captures if (54..65).contains(&next) => return Some(65),
         GateProfile::Captures if step >= 84 => return None,
+        // Start-up, then select (300), press (301) and close (302); 302
+        // returns to 299 while workouts remain, as the strip's 78 does to 77.
+        GateProfile::Entry => {
+            return match step {
+                1 | 299 => Some(300),
+                300 | 301 => Some(next),
+                _ => None,
+            };
+        }
         _ => {}
     }
     if !walk.phase_shots && (66..84).contains(&next) {
@@ -92,7 +133,7 @@ pub fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{GateProfile, GateWalk, next_step};
+    use super::{GateProfile, GateWalk, entry_workouts, next_step};
 
     fn steps(profile: GateProfile, phase_shots: bool) -> BTreeSet<u32> {
         let walk = GateWalk {
@@ -147,6 +188,28 @@ mod tests {
     }
 
     #[test]
+    fn the_entry_walk_is_start_up_and_the_press_cycle() {
+        assert_eq!(
+            steps(GateProfile::Entry, false),
+            BTreeSet::from([1, 300, 301, 302])
+        );
+        let walk = GateWalk {
+            profile: GateProfile::Entry,
+            phase_shots: false,
+            bench: false,
+        };
+        assert_eq!(next_step(walk, 299), Some(300));
+    }
+
+    #[test]
+    fn entry_workouts_name_the_gate_demo_workouts() {
+        assert_eq!(entry_workouts(None), [1001, 1003, 1004, 1001]);
+        assert_eq!(entry_workouts(Some("bike")), [1004]);
+        assert_eq!(entry_workouts(Some(" ski , nope,row")), [1003, 1001]);
+        assert!(entry_workouts(Some("")).is_empty());
+    }
+
+    #[test]
     fn the_bench_follows_the_teardown() {
         let walk = GateWalk {
             profile: GateProfile::Full,
@@ -168,7 +231,12 @@ mod tests {
 
     #[test]
     fn profile_names_round_trip() {
-        for profile in [GateProfile::Full, GateProfile::Quick, GateProfile::Captures] {
+        for profile in [
+            GateProfile::Full,
+            GateProfile::Quick,
+            GateProfile::Captures,
+            GateProfile::Entry,
+        ] {
             assert_eq!(GateProfile::parse(Some(profile.name())), profile);
         }
         assert_eq!(GateProfile::parse(None), GateProfile::Full);

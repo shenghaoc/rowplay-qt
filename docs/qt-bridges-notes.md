@@ -810,6 +810,29 @@ good.
 The reproducer's 0.4.1 bump was a scratch copy; the committed reproducer
 keeps documenting 0.3.0.
 
+## 25. No safe way to turn on Qt logging categories or set the message pattern (0.4.1)
+
+The replay-entry trace (issue #67) wanted Qt's own per-frame split
+(`qt.scenegraph.time.renderloop`: sync, render, swap) whenever
+`ROWPLAY_REPLAY_TRACE` is set. A Rust application cannot switch it on from
+inside the process without `unsafe` or C++:
+
+- `QApp` has no setter for logging filter rules
+  (`QLoggingCategory::setFilterRules`) and none for the message pattern.
+- cxx-qt-lib 0.10.0 binds `q_set_message_pattern`, but as an `unsafe fn`,
+  which `#![forbid(unsafe_code)]` rules out.
+- Rust 2024 makes `std::env::set_var` unsafe, so the process cannot set
+  `QSG_RENDER_TIMING`, `QT_LOGGING_RULES` or `QT_MESSAGE_PATTERN` for Qt to
+  read when the application starts.
+
+Minimal repro: any qtbridge application under `#![forbid(unsafe_code)]`
+that wants `qt.scenegraph.time.renderloop=true` without its user exporting
+`QT_LOGGING_RULES`. Workaround: the trace stamps its own lines from Rust
+(`eprintln!` on one monotonic clock), and `tools/replay-entry.py` exports
+`QSG_INFO=1`, `QSG_RENDER_TIMING=1` and `QT_MESSAGE_PATTERN` for the runs it
+launches. Asked for: `QApp::logging_filter_rules(&str)` and
+`QApp::message_pattern(&str)`, applied before the engine starts.
+
 ## What worked
 
 - `QApp::new().register::<T>().add_import_path("qrc:/qt/qml").load_qml_from_file(...)`
