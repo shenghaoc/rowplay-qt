@@ -1,0 +1,1619 @@
+[
+  {
+    "name": "ski-approach-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.373415371653636,
+        "palm_landmark_to_equipment_mm": 1.3937187986381192,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 0.039537369109526516,
+            "actual_p05_mm": 7.019125084267418,
+            "actual_fraction_within_2mm": 0.004463861715262608,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 0.30961992273424377,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 0.0018478433811711871,
+            "actual_p05_mm": 0.7465270815374642,
+            "actual_fraction_within_2mm": 0.10900645161290323,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.391427300193891,
+            "proxy_penetration_fraction": 0.15855483870967743,
+            "terminal_to_own_skin_mm": 0.09192495433414548,
+            "terminal_to_equipment_mm": 8.516678735167556
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 0.0007188543077515749,
+            "actual_p05_mm": 0.5674147597873661,
+            "actual_fraction_within_2mm": 0.15232734744929866,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -13.43127668445672,
+            "proxy_penetration_fraction": 0.23751451800232287,
+            "terminal_to_own_skin_mm": 0.06431243717355994,
+            "terminal_to_equipment_mm": 4.315109260425892
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.005698739741139228,
+            "actual_p05_mm": 0.6618051014615856,
+            "actual_fraction_within_2mm": 0.11452004860267315,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.42988158350074,
+            "proxy_penetration_fraction": 0.2158262454434994,
+            "terminal_to_own_skin_mm": 0.07623360728498582,
+            "terminal_to_equipment_mm": 0.7260576941913385
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 0.0007792324359904553,
+            "actual_p05_mm": 1.1546648678959734,
+            "actual_fraction_within_2mm": 0.08045466090932182,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -5.603212145583058,
+            "proxy_penetration_fraction": 0.08521717043434086,
+            "terminal_to_own_skin_mm": 0.2212883742621636,
+            "terminal_to_equipment_mm": 2.113013733519703
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.00029509621814924607,
+            "actual_p05_mm": 0.40524973898874117,
+            "actual_fraction_within_2mm": 0.21660586347852842,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.735265888663331,
+            "proxy_penetration_fraction": 0.3529954727264736,
+            "terminal_to_own_skin_mm": 0.42803877914614763,
+            "terminal_to_equipment_mm": 34.19887075357317
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390742848413202,
+        "palm_landmark_to_equipment_mm": 1.3883190878203209,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 0.04217907216936903,
+            "actual_p05_mm": 7.302315345804714,
+            "actual_fraction_within_2mm": 0.0036034170333937355,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 0.4120589109753922,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.0011946654060497552,
+            "actual_p05_mm": 0.7035970267823236,
+            "actual_fraction_within_2mm": 0.11292123426715388,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.371877136834527,
+            "proxy_penetration_fraction": 0.161743808363784,
+            "terminal_to_own_skin_mm": 0.010392920897206222,
+            "terminal_to_equipment_mm": 8.493912508768556
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 0.00016818971667200517,
+            "actual_p05_mm": 0.5572279499584688,
+            "actual_fraction_within_2mm": 0.1515617449369591,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -13.440645995800486,
+            "proxy_penetration_fraction": 0.23472301541976015,
+            "terminal_to_own_skin_mm": 0.02909757695814417,
+            "terminal_to_equipment_mm": 4.2724472754121825
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 0.0006927851025579117,
+            "actual_p05_mm": 0.5894927968112558,
+            "actual_fraction_within_2mm": 0.11857647652700656,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.163793334954146,
+            "proxy_penetration_fraction": 0.21580010095911156,
+            "terminal_to_own_skin_mm": 0.08447449854475894,
+            "terminal_to_equipment_mm": 0.8158655781698455
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 0.00014282449671633885,
+            "actual_p05_mm": 1.2260100719225098,
+            "actual_fraction_within_2mm": 0.07753326509723643,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -5.623064548353304,
+            "proxy_penetration_fraction": 0.08092374616171955,
+            "terminal_to_own_skin_mm": 0.057952757987266845,
+            "terminal_to_equipment_mm": 2.1023305855947187
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.00037293356461554886,
+            "actual_p05_mm": 0.42921941133695507,
+            "actual_fraction_within_2mm": 0.21172106169677163,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.76438971959035,
+            "proxy_penetration_fraction": 0.3696948284237954,
+            "terminal_to_own_skin_mm": 0.0941297144700171,
+            "terminal_to_equipment_mm": 34.41238967089186
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ski-plant-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.3734682582880895,
+        "palm_landmark_to_equipment_mm": 0.8961912489431082,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 4.180770079942135,
+            "actual_p05_mm": 9.236985055255982,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.675162110016982,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 0.0005490033092198459,
+            "actual_p05_mm": 0.6561122794083879,
+            "actual_fraction_within_2mm": 0.12020645161290322,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.545568388638937,
+            "proxy_penetration_fraction": 0.19612903225806452,
+            "terminal_to_own_skin_mm": 0.09192516646901963,
+            "terminal_to_equipment_mm": 4.117878633137877
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 0.001711166406075005,
+            "actual_p05_mm": 0.6935076023008103,
+            "actual_fraction_within_2mm": 0.1301706423657643,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.05235416904255,
+            "proxy_penetration_fraction": 0.2032967032967033,
+            "terminal_to_own_skin_mm": 0.06431255840281215,
+            "terminal_to_equipment_mm": 2.449070483558869
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.00022587514210874882,
+            "actual_p05_mm": 0.3967000641390641,
+            "actual_fraction_within_2mm": 0.1597812879708384,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.961127222383723,
+            "proxy_penetration_fraction": 0.24336776022681247,
+            "terminal_to_own_skin_mm": 0.0762336884393031,
+            "terminal_to_equipment_mm": 0.6233598597397916
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 0.0044806011814155795,
+            "actual_p05_mm": 0.708251013469575,
+            "actual_fraction_within_2mm": 0.12712725425450852,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.601512081908629,
+            "proxy_penetration_fraction": 0.2085979171958344,
+            "terminal_to_own_skin_mm": 0.22128877034103306,
+            "terminal_to_equipment_mm": 1.2235251102632723
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.00021084205182807342,
+            "actual_p05_mm": 0.24490861875237838,
+            "actual_fraction_within_2mm": 0.38473034152344954,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.96252963147884,
+            "proxy_penetration_fraction": 0.6719704628367984,
+            "terminal_to_own_skin_mm": 0.42803900578358234,
+            "terminal_to_equipment_mm": 8.017588159959224
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390506030677488,
+        "palm_landmark_to_equipment_mm": 0.8954922414605906,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 4.227280734817831,
+            "actual_p05_mm": 9.520593931465157,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.724825765814463,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.0005036274863362862,
+            "actual_p05_mm": 0.6050937378203137,
+            "actual_fraction_within_2mm": 0.12190418189200163,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.47069207719919,
+            "proxy_penetration_fraction": 0.19980714575720665,
+            "terminal_to_own_skin_mm": 0.010392933887891784,
+            "terminal_to_equipment_mm": 4.145558023384625
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 6.198804257819644e-05,
+            "actual_p05_mm": 0.7901475362429637,
+            "actual_fraction_within_2mm": 0.12428063084830646,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -13.994078662239447,
+            "proxy_penetration_fraction": 0.20115977683082195,
+            "terminal_to_own_skin_mm": 0.02909759144477673,
+            "terminal_to_equipment_mm": 2.4098531660127045
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 0.0004356223264355497,
+            "actual_p05_mm": 0.40301161556396004,
+            "actual_fraction_within_2mm": 0.1607269056032307,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.588614910835789,
+            "proxy_penetration_fraction": 0.24018172640080768,
+            "terminal_to_own_skin_mm": 0.08447458661117081,
+            "terminal_to_equipment_mm": 0.6678220719922775
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 0.001298200191289267,
+            "actual_p05_mm": 0.6919997877910062,
+            "actual_fraction_within_2mm": 0.12883828045035825,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.615857840007582,
+            "proxy_penetration_fraction": 0.20426049129989765,
+            "terminal_to_own_skin_mm": 0.057952823143991354,
+            "terminal_to_equipment_mm": 1.2360201573907608
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.00016652979791407377,
+            "actual_p05_mm": 0.23905251955563553,
+            "actual_fraction_within_2mm": 0.3906726140529082,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.921793316046,
+            "proxy_penetration_fraction": 0.6814468047520205,
+            "terminal_to_own_skin_mm": 0.09412971293201944,
+            "terminal_to_equipment_mm": 8.13650247598264
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ski-pull-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.373627541270295,
+        "palm_landmark_to_equipment_mm": 0.74047672059111,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 4.121141446471411,
+            "actual_p05_mm": 9.079637182483928,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.675685263596491,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 0.0020676380057125356,
+            "actual_p05_mm": 0.673219613494858,
+            "actual_fraction_within_2mm": 0.11081290322580645,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.545037564518521,
+            "proxy_penetration_fraction": 0.19612903225806452,
+            "terminal_to_own_skin_mm": 0.09192504917118778,
+            "terminal_to_equipment_mm": 4.803752699530506
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 0.0015401688365084892,
+            "actual_p05_mm": 0.6983581860775384,
+            "actual_fraction_within_2mm": 0.13329759671223085,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.04966023714219,
+            "proxy_penetration_fraction": 0.2032967032967033,
+            "terminal_to_own_skin_mm": 0.06431252696400008,
+            "terminal_to_equipment_mm": 2.2741938739284753
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.001554226848414356,
+            "actual_p05_mm": 0.4009544552291589,
+            "actual_fraction_within_2mm": 0.16124949372215472,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.960514390376535,
+            "proxy_penetration_fraction": 0.24336776022681247,
+            "terminal_to_own_skin_mm": 0.07623369200990031,
+            "terminal_to_equipment_mm": 0.5407122666074158
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 0.0003634631579025915,
+            "actual_p05_mm": 0.7109900145260535,
+            "actual_fraction_within_2mm": 0.1278257556515113,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.602941852560065,
+            "proxy_penetration_fraction": 0.2087249174498349,
+            "terminal_to_own_skin_mm": 0.2212887933739856,
+            "terminal_to_equipment_mm": 1.2506759112306192
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.00010457711802389122,
+            "actual_p05_mm": 0.24053893310724886,
+            "actual_fraction_within_2mm": 0.3766867390444376,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.962542700019892,
+            "proxy_penetration_fraction": 0.6720144169487056,
+            "terminal_to_own_skin_mm": 0.4280388910244597,
+            "terminal_to_equipment_mm": 8.46586783068764
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390407354691669,
+        "palm_landmark_to_equipment_mm": 0.6852746198967073,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 4.196267398497699,
+            "actual_p05_mm": 9.302226436428626,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.725899476802166,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.000514113730716873,
+            "actual_p05_mm": 0.6278978276869368,
+            "actual_fraction_within_2mm": 0.11773669240146283,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.47160896157675,
+            "proxy_penetration_fraction": 0.20002031694433156,
+            "terminal_to_own_skin_mm": 0.01039293450355709,
+            "terminal_to_equipment_mm": 4.754580521952748
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 0.0015996251089048523,
+            "actual_p05_mm": 0.7750509764653303,
+            "actual_fraction_within_2mm": 0.1297280674779247,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -13.992732833185306,
+            "proxy_penetration_fraction": 0.20111584589026052,
+            "terminal_to_own_skin_mm": 0.029097583621409753,
+            "terminal_to_equipment_mm": 2.2114126147172284
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 0.00029433965488104513,
+            "actual_p05_mm": 0.4439298120821655,
+            "actual_fraction_within_2mm": 0.16284704694598687,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.58783221553105,
+            "proxy_penetration_fraction": 0.24018172640080768,
+            "terminal_to_own_skin_mm": 0.0844745077047361,
+            "terminal_to_equipment_mm": 0.5242684396464109
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 0.0033993833630861633,
+            "actual_p05_mm": 0.6980363675929014,
+            "actual_fraction_within_2mm": 0.1296699078812692,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.616983227659045,
+            "proxy_penetration_fraction": 0.20426049129989765,
+            "terminal_to_own_skin_mm": 0.05795275974310542,
+            "terminal_to_equipment_mm": 1.2034074889799877
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.00025330793590730546,
+            "actual_p05_mm": 0.24352318027825812,
+            "actual_fraction_within_2mm": 0.38842026233272975,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.920056050981241,
+            "proxy_penetration_fraction": 0.6814468047520205,
+            "terminal_to_own_skin_mm": 0.0941296534559412,
+            "terminal_to_equipment_mm": 8.573182178541346
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ski-release-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.372371591144295,
+        "palm_landmark_to_equipment_mm": 1.4723896914112502,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 3.7311372530076734,
+            "actual_p05_mm": 8.975572268101294,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.6771671101411005,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 0.0010491122187115246,
+            "actual_p05_mm": 0.6812030762365523,
+            "actual_fraction_within_2mm": 0.11907096774193549,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.54676006771979,
+            "proxy_penetration_fraction": 0.19628387096774194,
+            "terminal_to_own_skin_mm": 0.09192517146666976,
+            "terminal_to_equipment_mm": 3.652883442403192
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 5.5948956222496015e-05,
+            "actual_p05_mm": 0.6989392294454699,
+            "actual_fraction_within_2mm": 0.12856249441615294,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.052063186488413,
+            "proxy_penetration_fraction": 0.2032967032967033,
+            "terminal_to_own_skin_mm": 0.06431252221768548,
+            "terminal_to_equipment_mm": 2.4587632986377845
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.00026305263747411885,
+            "actual_p05_mm": 0.37406820541173424,
+            "actual_fraction_within_2mm": 0.16362899959497773,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.963054831002557,
+            "proxy_penetration_fraction": 0.24346901579586877,
+            "terminal_to_own_skin_mm": 0.07623375380777252,
+            "terminal_to_equipment_mm": 1.5263440923623959
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 0.0014414892164096688,
+            "actual_p05_mm": 0.7168060421180775,
+            "actual_fraction_within_2mm": 0.12903225806451613,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.60217220734095,
+            "proxy_penetration_fraction": 0.2085979171958344,
+            "terminal_to_own_skin_mm": 0.22128882085746235,
+            "terminal_to_equipment_mm": 1.2337731733508377
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.00023092866631214555,
+            "actual_p05_mm": 0.2423873253038776,
+            "actual_fraction_within_2mm": 0.33466660806118415,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.96251110545446,
+            "proxy_penetration_fraction": 0.6719704628367984,
+            "terminal_to_own_skin_mm": 0.4280390389914803,
+            "terminal_to_equipment_mm": 9.239861542671104
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390393038646904,
+        "palm_landmark_to_equipment_mm": 1.4778722429424425,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 3.804505802158621,
+            "actual_p05_mm": 9.158067008059222,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.72840349044085,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.004237060561564142,
+            "actual_p05_mm": 0.6219081733605382,
+            "actual_fraction_within_2mm": 0.12195245835026412,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.474292871443623,
+            "proxy_penetration_fraction": 0.20002031694433156,
+            "terminal_to_own_skin_mm": 0.010392939881938797,
+            "terminal_to_equipment_mm": 3.602538677946376
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 0.00023801548691748214,
+            "actual_p05_mm": 0.803330021933569,
+            "actual_fraction_within_2mm": 0.12318235733427052,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -13.99853944334162,
+            "proxy_penetration_fraction": 0.20115977683082195,
+            "terminal_to_own_skin_mm": 0.029097582472952813,
+            "terminal_to_equipment_mm": 2.4310292517712746
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 0.000595665434800157,
+            "actual_p05_mm": 0.3622303380417377,
+            "actual_fraction_within_2mm": 0.16370519939424533,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.590204869428947,
+            "proxy_penetration_fraction": 0.24018172640080768,
+            "terminal_to_own_skin_mm": 0.08447459366382776,
+            "terminal_to_equipment_mm": 1.5114917848078158
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 0.0017986129594103862,
+            "actual_p05_mm": 0.687770211868559,
+            "actual_fraction_within_2mm": 0.13235670419651996,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.617254733655344,
+            "proxy_penetration_fraction": 0.20426049129989765,
+            "terminal_to_own_skin_mm": 0.057952841061907595,
+            "terminal_to_equipment_mm": 1.1938755746161493
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.0001247380499351738,
+            "actual_p05_mm": 0.22801338987958267,
+            "actual_fraction_within_2mm": 0.34911451662765536,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.920577280933601,
+            "proxy_penetration_fraction": 0.6814468047520205,
+            "terminal_to_own_skin_mm": 0.09412981827436784,
+            "terminal_to_equipment_mm": 9.350629137225894
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ski-recovery-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.373251759447592,
+        "palm_landmark_to_equipment_mm": 0.17037376411193372,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 4.700277264089872,
+            "actual_p05_mm": 9.126674565950326,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.700321791615846,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 0.0013641514222312802,
+            "actual_p05_mm": 0.7222499717664114,
+            "actual_fraction_within_2mm": 0.11329032258064516,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.492599356147789,
+            "proxy_penetration_fraction": 0.19736774193548387,
+            "terminal_to_own_skin_mm": 0.09192508444850604,
+            "terminal_to_equipment_mm": 4.596997543756194
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 0.0012086009154661083,
+            "actual_p05_mm": 0.6999746946321292,
+            "actual_fraction_within_2mm": 0.1392834807468954,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.111324411641668,
+            "proxy_penetration_fraction": 0.20115250603055482,
+            "terminal_to_own_skin_mm": 0.0643124947153326,
+            "terminal_to_equipment_mm": 1.6076504785330574
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.00043620139328752813,
+            "actual_p05_mm": 0.4356222884553841,
+            "actual_fraction_within_2mm": 0.16884366140137708,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.824251637228441,
+            "proxy_penetration_fraction": 0.24493722154718509,
+            "terminal_to_own_skin_mm": 0.07623370443510757,
+            "terminal_to_equipment_mm": 1.2324467392431355
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 0.001639584595079509,
+            "actual_p05_mm": 0.6604939578781561,
+            "actual_fraction_within_2mm": 0.1334772669545339,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -11.018093305843148,
+            "proxy_penetration_fraction": 0.21996443992887985,
+            "terminal_to_own_skin_mm": 0.2212885790855381,
+            "terminal_to_equipment_mm": 1.2730864645622146
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.0006323038178108497,
+            "actual_p05_mm": 0.2444590769954115,
+            "actual_fraction_within_2mm": 0.3786646740802602,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.864882311108413,
+            "proxy_penetration_fraction": 0.6694650784580898,
+            "terminal_to_own_skin_mm": 0.4280388461215104,
+            "terminal_to_equipment_mm": 6.192736663786988
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390528757718978,
+        "palm_landmark_to_equipment_mm": 0.17065509123571068,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 4.74538240978713,
+            "actual_p05_mm": 9.314777415938302,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.751334050279228,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.0021860454090101393,
+            "actual_p05_mm": 0.6777261383149095,
+            "actual_fraction_within_2mm": 0.11535728786033293,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.455075247814518,
+            "proxy_penetration_fraction": 0.202090946000812,
+            "terminal_to_own_skin_mm": 0.010392923092044266,
+            "terminal_to_equipment_mm": 4.619120966934189
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 0.0008194867473347593,
+            "actual_p05_mm": 0.7599951877101964,
+            "actual_fraction_within_2mm": 0.13139744321925934,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.068241629636566,
+            "proxy_penetration_fraction": 0.1992268154461187,
+            "terminal_to_own_skin_mm": 0.029097573626876976,
+            "terminal_to_equipment_mm": 1.5587633819384186
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 0.0002527352024619021,
+            "actual_p05_mm": 0.46429852961273455,
+            "actual_fraction_within_2mm": 0.16895507319535588,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.473590710066937,
+            "proxy_penetration_fraction": 0.24058556284704694,
+            "terminal_to_own_skin_mm": 0.08447449692685016,
+            "terminal_to_equipment_mm": 1.2880753248200132
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 0.0013821779851253622,
+            "actual_p05_mm": 0.6375028787642186,
+            "actual_fraction_within_2mm": 0.13581115660184237,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -11.021729417176296,
+            "proxy_penetration_fraction": 0.21539150460593653,
+            "terminal_to_own_skin_mm": 0.057952760487685814,
+            "terminal_to_equipment_mm": 1.2397713306889482
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.0010591869852974811,
+            "actual_p05_mm": 0.25418394289260454,
+            "actual_fraction_within_2mm": 0.3863445656494281,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.904401340791761,
+            "proxy_penetration_fraction": 0.6746455858322661,
+            "terminal_to_own_skin_mm": 0.09412966148400577,
+            "terminal_to_equipment_mm": 6.2996932041752824
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ski-reach-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.372060277166168,
+        "palm_landmark_to_equipment_mm": 1.13699427786158,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 3.951620280865282,
+            "actual_p05_mm": 9.149903017136323,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.674970675352608,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 0.0006440061400215605,
+            "actual_p05_mm": 0.6519136297800222,
+            "actual_fraction_within_2mm": 0.11494193548387097,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.545901645757924,
+            "proxy_penetration_fraction": 0.19607741935483872,
+            "terminal_to_own_skin_mm": 0.09192511886371718,
+            "terminal_to_equipment_mm": 3.734254953156203
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 2.2534704610013485e-06,
+            "actual_p05_mm": 0.7202435507500515,
+            "actual_fraction_within_2mm": 0.12525685696417405,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.051920936399656,
+            "proxy_penetration_fraction": 0.2032967032967033,
+            "terminal_to_own_skin_mm": 0.06431255301772174,
+            "terminal_to_equipment_mm": 2.352537455192506
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.00034894072820199133,
+            "actual_p05_mm": 0.36807385588017094,
+            "actual_fraction_within_2mm": 0.15962940461725394,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.960110376422023,
+            "proxy_penetration_fraction": 0.24336776022681247,
+            "terminal_to_own_skin_mm": 0.07623372494152116,
+            "terminal_to_equipment_mm": 0.8323124706654732
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 0.0007624815997718189,
+            "actual_p05_mm": 0.7054391029792154,
+            "actual_fraction_within_2mm": 0.12833375666751334,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.599665028573408,
+            "proxy_penetration_fraction": 0.2085979171958344,
+            "terminal_to_own_skin_mm": 0.22128891946084847,
+            "terminal_to_equipment_mm": 1.3223709727654962
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.00023722165960900175,
+            "actual_p05_mm": 0.266580047408483,
+            "actual_fraction_within_2mm": 0.3394576062590655,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.9639156024394,
+            "proxy_penetration_fraction": 0.6719704628367984,
+            "terminal_to_own_skin_mm": 0.42803947320366625,
+            "terminal_to_equipment_mm": 9.171744329684602
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390533789583879,
+        "palm_landmark_to_equipment_mm": 1.1664765315741006,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 3.985669902414799,
+            "actual_p05_mm": 9.394892561254963,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.729290022405033,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.0010257123971236504,
+            "actual_p05_mm": 0.6091189349600027,
+            "actual_fraction_within_2mm": 0.11788906948394962,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.475121267127081,
+            "proxy_penetration_fraction": 0.20002031694433156,
+            "terminal_to_own_skin_mm": 0.010392929587948642,
+            "terminal_to_equipment_mm": 3.7578984264234947
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 0.0005429215027357474,
+            "actual_p05_mm": 0.8312064703925338,
+            "actual_fraction_within_2mm": 0.12230373852304177,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -13.998630877664388,
+            "proxy_penetration_fraction": 0.20115977683082195,
+            "terminal_to_own_skin_mm": 0.029097591773264195,
+            "terminal_to_equipment_mm": 2.339357259145011
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 0.0004362399483161612,
+            "actual_p05_mm": 0.3851521368659307,
+            "actual_fraction_within_2mm": 0.1601716304896517,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.592020401111677,
+            "proxy_penetration_fraction": 0.24018172640080768,
+            "terminal_to_own_skin_mm": 0.08447463738881805,
+            "terminal_to_equipment_mm": 0.8316281135603513
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 0.0008498567015064234,
+            "actual_p05_mm": 0.6752029553799348,
+            "actual_fraction_within_2mm": 0.1301177072671443,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.620359728199265,
+            "proxy_penetration_fraction": 0.20483623336745138,
+            "terminal_to_own_skin_mm": 0.05795289074514117,
+            "terminal_to_equipment_mm": 1.3341747136908213
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 1.81194506335905e-05,
+            "actual_p05_mm": 0.26386221605265053,
+            "actual_fraction_within_2mm": 0.3518526696992448,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.918580866534409,
+            "proxy_penetration_fraction": 0.6814468047520205,
+            "terminal_to_own_skin_mm": 0.09412973379055482,
+            "terminal_to_equipment_mm": 9.27040653536208
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ski-pull-ulnar-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.372878095108016,
+        "palm_landmark_to_equipment_mm": 0.7276047928064159,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 4.228575677667433,
+            "actual_p05_mm": 8.686736318978834,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.675831465089438,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 7.69202173468416e-05,
+            "actual_p05_mm": 0.6968377771992542,
+            "actual_fraction_within_2mm": 0.1089032258064516,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.546934657686784,
+            "proxy_penetration_fraction": 0.19612903225806452,
+            "terminal_to_own_skin_mm": 0.09192513523908913,
+            "terminal_to_equipment_mm": 5.060405676441094
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 0.0017128755854496297,
+            "actual_p05_mm": 0.6054323436570664,
+            "actual_fraction_within_2mm": 0.1377200035736621,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.05179996986218,
+            "proxy_penetration_fraction": 0.2032967032967033,
+            "terminal_to_own_skin_mm": 0.06431252578940454,
+            "terminal_to_equipment_mm": 2.3321078536695636
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.0014982202193593113,
+            "actual_p05_mm": 0.48097164533557646,
+            "actual_fraction_within_2mm": 0.1644390441474281,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.961029012741376,
+            "proxy_penetration_fraction": 0.24336776022681247,
+            "terminal_to_own_skin_mm": 0.07623370064210332,
+            "terminal_to_equipment_mm": 1.75058528489375
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 0.0002232173259980499,
+            "actual_p05_mm": 0.7930207658693625,
+            "actual_fraction_within_2mm": 0.13163576327152654,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.60252158696996,
+            "proxy_penetration_fraction": 0.2085979171958344,
+            "terminal_to_own_skin_mm": 0.22128847064301482,
+            "terminal_to_equipment_mm": 0.4274956366256963
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 2.8817392102374006e-05,
+            "actual_p05_mm": 0.21008330639092965,
+            "actual_fraction_within_2mm": 0.3673684673201178,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.964933874987572,
+            "proxy_penetration_fraction": 0.6719704628367984,
+            "terminal_to_own_skin_mm": 0.4280389917194468,
+            "terminal_to_equipment_mm": 9.717727931880747
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390381592635699,
+        "palm_landmark_to_equipment_mm": 0.5555583143068533,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 4.553851480513293,
+            "actual_p05_mm": 8.980080354418371,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.727254651756149,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.0008490574724567538,
+            "actual_p05_mm": 0.6714531533771495,
+            "actual_fraction_within_2mm": 0.11499390491670053,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.472632535177013,
+            "proxy_penetration_fraction": 0.20002031694433156,
+            "terminal_to_own_skin_mm": 0.010392934081841195,
+            "terminal_to_equipment_mm": 4.973958620517513
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 1.707823783231971e-05,
+            "actual_p05_mm": 0.6796714814419639,
+            "actual_fraction_within_2mm": 0.13192461450599657,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -13.996624047212293,
+            "proxy_penetration_fraction": 0.20115977683082195,
+            "terminal_to_own_skin_mm": 0.029097595690912904,
+            "terminal_to_equipment_mm": 2.1252826397757274
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 0.0012886651267528858,
+            "actual_p05_mm": 0.49898909916788897,
+            "actual_fraction_within_2mm": 0.16314992428066633,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.589322318372401,
+            "proxy_penetration_fraction": 0.23987884906612822,
+            "terminal_to_own_skin_mm": 0.08447457314848222,
+            "terminal_to_equipment_mm": 1.8119266934320357
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 0.000431560936478047,
+            "actual_p05_mm": 0.7403265682647181,
+            "actual_fraction_within_2mm": 0.1344037871033777,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.615891079008508,
+            "proxy_penetration_fraction": 0.20426049129989765,
+            "terminal_to_own_skin_mm": 0.057952833826799124,
+            "terminal_to_equipment_mm": 0.09560414359814881
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 8.479892250476811e-05,
+            "actual_p05_mm": 0.20686407430833958,
+            "actual_fraction_within_2mm": 0.37247714525460407,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.919161134086032,
+            "proxy_penetration_fraction": 0.6814468047520205,
+            "terminal_to_own_skin_mm": 0.0941296411375088,
+            "terminal_to_equipment_mm": 9.838044249911965
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ski-release-pivot-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.373434691618208,
+        "palm_landmark_to_equipment_mm": 0.2443567443117819,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 0.0015926247513163036,
+            "actual_p05_mm": 8.110960898969983,
+            "actual_fraction_within_2mm": 0.007732013736322334,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -9.389570981368431,
+            "proxy_penetration_fraction": 0.01188063903760425
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 0.2541741135287969,
+            "actual_p05_mm": 4.174676063560714,
+            "actual_fraction_within_2mm": 0.020438709677419356,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -0.9500885871846116,
+            "proxy_penetration_fraction": 0.009651612903225807,
+            "terminal_to_own_skin_mm": 0.091925092598504,
+            "terminal_to_equipment_mm": 9.099579015427091
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 0.0020915601201117085,
+            "actual_p05_mm": 0.43766061784459975,
+            "actual_fraction_within_2mm": 0.19958902885732155,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.09636866551114,
+            "proxy_penetration_fraction": 0.36741713570981865,
+            "terminal_to_own_skin_mm": 0.06431255111401729,
+            "terminal_to_equipment_mm": 0.004368896331393326
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.0003401424037161747,
+            "actual_p05_mm": 0.33040881767451874,
+            "actual_fraction_within_2mm": 0.2665046577561766,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.849260952530308,
+            "proxy_penetration_fraction": 0.4423349534224382,
+            "terminal_to_own_skin_mm": 0.07623374708090494,
+            "terminal_to_equipment_mm": 3.5270386985266415
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 4.798238232629282,
+            "actual_p05_mm": 7.403369357643614,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 3.9616993828337255,
+            "proxy_penetration_fraction": 0.0,
+            "terminal_to_own_skin_mm": 0.22128855277319748,
+            "terminal_to_equipment_mm": 14.31861884365102
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 9.961632516432838e-05,
+            "actual_p05_mm": 2.296567891064578,
+            "actual_fraction_within_2mm": 0.04487714825721946,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.686501179940377,
+            "proxy_penetration_fraction": 0.055294272779218494,
+            "terminal_to_own_skin_mm": 0.42803913207186145,
+            "terminal_to_equipment_mm": 61.29193807622357
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390535135995688,
+        "palm_landmark_to_equipment_mm": 0.16942987261278872,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 0.005225186395665926,
+            "actual_p05_mm": 8.134559367611498,
+            "actual_fraction_within_2mm": 0.007147903420188672,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -9.359861552161993,
+            "proxy_penetration_fraction": 0.011594564268794415
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.4822080252706043,
+            "actual_p05_mm": 4.247116961117923,
+            "actual_fraction_within_2mm": 0.02065570442549736,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -0.7641416580036337,
+            "proxy_penetration_fraction": 0.00903369874137231,
+            "terminal_to_own_skin_mm": 0.01039290899596176,
+            "terminal_to_equipment_mm": 8.965310729239548
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 2.351504442836986e-05,
+            "actual_p05_mm": 0.3800855753492523,
+            "actual_fraction_within_2mm": 0.19580020208232657,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.047834169075372,
+            "proxy_penetration_fraction": 0.3698106576461802,
+            "terminal_to_own_skin_mm": 0.0290975714236664,
+            "terminal_to_equipment_mm": 0.07085717699923126
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 0.00033742737739885924,
+            "actual_p05_mm": 0.3471501049117818,
+            "actual_fraction_within_2mm": 0.2574962140333165,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.896073772026918,
+            "proxy_penetration_fraction": 0.43084300858152447,
+            "terminal_to_own_skin_mm": 0.08447452210804564,
+            "terminal_to_equipment_mm": 3.1181678498390584
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 4.824411289714745,
+            "actual_p05_mm": 7.552156809703133,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 3.9709173128018165,
+            "proxy_penetration_fraction": 0.0,
+            "terminal_to_own_skin_mm": 0.05795272793938029,
+            "terminal_to_equipment_mm": 14.345869923500464
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.0013418436626233177,
+            "actual_p05_mm": 2.2152399186625185,
+            "actual_fraction_within_2mm": 0.04619529214326724,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.73308057223173,
+            "proxy_penetration_fraction": 0.05714790442962505,
+            "terminal_to_own_skin_mm": 0.09412972512353251,
+            "terminal_to_equipment_mm": 61.20035811237523
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ski-hinge-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.373337890123731,
+        "palm_landmark_to_equipment_mm": 0.7137411411377631,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 0.0025817753884185175,
+            "actual_p05_mm": 8.26730318613503,
+            "actual_fraction_within_2mm": 0.007641560711507104,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -9.420569481381161,
+            "proxy_penetration_fraction": 0.012096473371772054
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 0.10070037228618829,
+            "actual_p05_mm": 4.066932054371818,
+            "actual_fraction_within_2mm": 0.023329032258064517,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -1.2737317530387027,
+            "proxy_penetration_fraction": 0.013832258064516129,
+            "terminal_to_own_skin_mm": 0.0919252056940188,
+            "terminal_to_equipment_mm": 9.076480004378935
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 0.0006828952166948686,
+            "actual_p05_mm": 0.4600408995329215,
+            "actual_fraction_within_2mm": 0.19606003752345216,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.24768529870884,
+            "proxy_penetration_fraction": 0.33838113106405787,
+            "terminal_to_own_skin_mm": 0.06431253077799448,
+            "terminal_to_equipment_mm": 0.09868378166016882
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.0018079172491229606,
+            "actual_p05_mm": 0.28241237551056464,
+            "actual_fraction_within_2mm": 0.30032401782098017,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.955890155075563,
+            "proxy_penetration_fraction": 0.5140745240988255,
+            "terminal_to_own_skin_mm": 0.0762337130506007,
+            "terminal_to_equipment_mm": 3.962400576829391
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 3.9296213774970106,
+            "actual_p05_mm": 6.204834094147842,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 3.42976797646026,
+            "proxy_penetration_fraction": 0.0,
+            "terminal_to_own_skin_mm": 0.22128882352508786,
+            "terminal_to_equipment_mm": 13.741594296981168
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.000261995555982659,
+            "actual_p05_mm": 2.2492310390786456,
+            "actual_fraction_within_2mm": 0.04628367983824887,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -9.4758113142923,
+            "proxy_penetration_fraction": 0.050942815700408775,
+            "terminal_to_own_skin_mm": 0.4280390900183688,
+            "terminal_to_equipment_mm": 59.54226294083472
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390469034090267,
+        "palm_landmark_to_equipment_mm": 0.720339774000826,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 0.00129621821807615,
+            "actual_p05_mm": 8.295337083910795,
+            "actual_fraction_within_2mm": 0.007139516757599377,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -9.387481590122052,
+            "proxy_penetration_fraction": 0.011764094570018186
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.29612285962968926,
+            "actual_p05_mm": 4.127992118267972,
+            "actual_fraction_within_2mm": 0.02207673568818514,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -1.0983828499907151,
+            "proxy_penetration_fraction": 0.01289078359723914,
+            "terminal_to_own_skin_mm": 0.010392939958546676,
+            "terminal_to_equipment_mm": 8.984307990381977
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 0.0011593359271855762,
+            "actual_p05_mm": 0.40238181399221845,
+            "actual_fraction_within_2mm": 0.1924175196590959,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.192979770237292,
+            "proxy_penetration_fraction": 0.3391907920748583,
+            "terminal_to_own_skin_mm": 0.029097587991488004,
+            "terminal_to_equipment_mm": 0.05222165153765494
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 4.611982550075904e-05,
+            "actual_p05_mm": 0.3003930045000403,
+            "actual_fraction_within_2mm": 0.29136799596163554,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.959011900609259,
+            "proxy_penetration_fraction": 0.4982836951034831,
+            "terminal_to_own_skin_mm": 0.08447459286512865,
+            "terminal_to_equipment_mm": 3.7271553650754297
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 3.906046888136813,
+            "actual_p05_mm": 6.28140050663413,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 3.4270620507681655,
+            "proxy_penetration_fraction": 0.0,
+            "terminal_to_own_skin_mm": 0.057952845906217194,
+            "terminal_to_equipment_mm": 13.692669355597884
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.002379596538627587,
+            "actual_p05_mm": 2.1965087923187405,
+            "actual_fraction_within_2mm": 0.04756436867906196,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -9.50400852427493,
+            "proxy_penetration_fraction": 0.05290818354458331,
+            "terminal_to_own_skin_mm": 0.09412970703889458,
+            "terminal_to_equipment_mm": 59.44008582615657
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ski-pivot-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.372172693998031,
+        "palm_landmark_to_equipment_mm": 0.7827886968880299,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 0.00018960993797419206,
+            "actual_p05_mm": 1.6784498817136073,
+            "actual_fraction_within_2mm": 0.05845109873267871,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.76884618019361,
+            "proxy_penetration_fraction": 0.0690949064042533
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 0.0001983997915170472,
+            "actual_p05_mm": 1.9886081659533836,
+            "actual_fraction_within_2mm": 0.05083870967741935,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -3.7340244540301875,
+            "proxy_penetration_fraction": 0.05899354838709677,
+            "terminal_to_own_skin_mm": 0.09192512436982561,
+            "terminal_to_equipment_mm": 10.484430635696876
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 0.0005177122698563495,
+            "actual_p05_mm": 0.45200763072218375,
+            "actual_fraction_within_2mm": 0.18274814616278032,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -13.833333254323843,
+            "proxy_penetration_fraction": 0.32104886982935765,
+            "terminal_to_own_skin_mm": 0.06431261800914057,
+            "terminal_to_equipment_mm": 1.736039123062159
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.0010058849022594667,
+            "actual_p05_mm": 0.6572285947117528,
+            "actual_fraction_within_2mm": 0.12899959497772379,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -9.393113539968777,
+            "proxy_penetration_fraction": 0.15314904819765088,
+            "terminal_to_own_skin_mm": 0.07623375710226786,
+            "terminal_to_equipment_mm": 0.846162528132027
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 4.128107804043453,
+            "actual_p05_mm": 7.161888477529782,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 3.2381837179380026,
+            "proxy_penetration_fraction": 0.0,
+            "terminal_to_own_skin_mm": 0.22128861692733326,
+            "terminal_to_equipment_mm": 11.159834513892033
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.0002519749990324052,
+            "actual_p05_mm": 1.13486799944774,
+            "actual_fraction_within_2mm": 0.07331545866115775,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.639793232563672,
+            "proxy_penetration_fraction": 0.12962067601424113,
+            "terminal_to_own_skin_mm": 0.4280389960755419,
+            "terminal_to_equipment_mm": 62.120289558134864
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390164540128982,
+        "palm_landmark_to_equipment_mm": 0.8144154141029707,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 6.181495486208773e-05,
+            "actual_p05_mm": 1.726303535926825,
+            "actual_fraction_within_2mm": 0.05704412382973924,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.767177763148055,
+            "proxy_penetration_fraction": 0.07174864900893141
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.0017451577526199002,
+            "actual_p05_mm": 2.009269754928355,
+            "actual_fraction_within_2mm": 0.04921779764323446,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -3.7407647727047375,
+            "proxy_penetration_fraction": 0.05922389272653393,
+            "terminal_to_own_skin_mm": 0.010392934604811891,
+            "terminal_to_equipment_mm": 10.424369589448027
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 0.0006867553595325028,
+            "actual_p05_mm": 0.47138190108322026,
+            "actual_fraction_within_2mm": 0.18165443922154373,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -13.83475785835594,
+            "proxy_penetration_fraction": 0.3177524930808769,
+            "terminal_to_own_skin_mm": 0.029097612056071125,
+            "terminal_to_equipment_mm": 1.7608240263141006
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 0.0020558286677841756,
+            "actual_p05_mm": 0.6476704941797661,
+            "actual_fraction_within_2mm": 0.127208480565371,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -9.713796706996881,
+            "proxy_penetration_fraction": 0.15164058556284704,
+            "terminal_to_own_skin_mm": 0.08447458382950108,
+            "terminal_to_equipment_mm": 0.7701702405066069
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 4.045575688077872,
+            "actual_p05_mm": 7.380696255960901,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 3.1471880459669372,
+            "proxy_penetration_fraction": 0.0,
+            "terminal_to_own_skin_mm": 0.05795279385838,
+            "terminal_to_equipment_mm": 11.089504758004448
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.00020965221678001975,
+            "actual_p05_mm": 1.0501149604012345,
+            "actual_fraction_within_2mm": 0.07710992359669655,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.661347302080856,
+            "proxy_penetration_fraction": 0.13333038908271871,
+            "terminal_to_own_skin_mm": 0.09412972801079146,
+            "terminal_to_equipment_mm": 62.179469830896
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ski-ulnar-chase",
+    "sport": 1,
+    "helpers": "10/10",
+    "hands": {
+      "Left": {
+        "palm_landmark_to_palm_skin_mm": 6.373402702257707,
+        "palm_landmark_to_equipment_mm": 0.8965727485197239,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 4.180381050804482,
+            "actual_p05_mm": 9.237423031098766,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.674671337107826,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 706,
+            "actual_min_mm": 0.0005270060987984381,
+            "actual_p05_mm": 0.6562267581694596,
+            "actual_fraction_within_2mm": 0.12020645161290322,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.54599674620037,
+            "proxy_penetration_fraction": 0.19623225806451614,
+            "terminal_to_own_skin_mm": 0.09192501120279781,
+            "terminal_to_equipment_mm": 4.117799368746236
+          },
+          "Middle": {
+            "triangles": 680,
+            "actual_min_mm": 0.0005314597423782099,
+            "actual_p05_mm": 0.6922992090001417,
+            "actual_fraction_within_2mm": 0.1301259715893862,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.051391591077692,
+            "proxy_penetration_fraction": 0.2032967032967033,
+            "terminal_to_own_skin_mm": 0.06431252237989614,
+            "terminal_to_equipment_mm": 2.450005600829294
+          },
+          "Ring": {
+            "triangles": 675,
+            "actual_min_mm": 0.00032363841141754907,
+            "actual_p05_mm": 0.3969104179578789,
+            "actual_fraction_within_2mm": 0.1597812879708384,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.960945753349213,
+            "proxy_penetration_fraction": 0.24336776022681247,
+            "terminal_to_own_skin_mm": 0.07623369716941304,
+            "terminal_to_equipment_mm": 0.6236997288597653
+          },
+          "Pinky": {
+            "triangles": 639,
+            "actual_min_mm": 0.004500931748120022,
+            "actual_p05_mm": 0.708048380765932,
+            "actual_fraction_within_2mm": 0.12712725425450852,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.601266136079225,
+            "proxy_penetration_fraction": 0.2085979171958344,
+            "terminal_to_own_skin_mm": 0.22128861861833654,
+            "terminal_to_equipment_mm": 1.224172525651578
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.0002402639459849408,
+            "actual_p05_mm": 0.2444139182432776,
+            "actual_fraction_within_2mm": 0.38451057096391367,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.961658985806471,
+            "proxy_penetration_fraction": 0.6719704628367984,
+            "terminal_to_own_skin_mm": 0.4280388901338402,
+            "terminal_to_equipment_mm": 8.018053711645884
+          }
+        }
+      },
+      "Right": {
+        "palm_landmark_to_palm_skin_mm": 6.390631386779815,
+        "palm_landmark_to_equipment_mm": 0.8957545591730038,
+        "regions": {
+          "Palm": {
+            "triangles": 1836,
+            "actual_min_mm": 4.227590294255631,
+            "actual_p05_mm": 9.51994638275998,
+            "actual_fraction_within_2mm": 0.0,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": 4.725118631323012,
+            "proxy_penetration_fraction": 0.0
+          },
+          "Index": {
+            "triangles": 707,
+            "actual_min_mm": 0.0003785596995736985,
+            "actual_p05_mm": 0.6044809056231808,
+            "actual_fraction_within_2mm": 0.12190418189200163,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -12.471571244775443,
+            "proxy_penetration_fraction": 0.19980714575720665,
+            "terminal_to_own_skin_mm": 0.010392924558236908,
+            "terminal_to_equipment_mm": 4.144767084825725
+          },
+          "Middle": {
+            "triangles": 679,
+            "actual_min_mm": 9.711050630704352e-05,
+            "actual_p05_mm": 0.7902352130797387,
+            "actual_fraction_within_2mm": 0.12428063084830646,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -13.994240576641776,
+            "proxy_penetration_fraction": 0.20115977683082195,
+            "terminal_to_own_skin_mm": 0.0290975640181037,
+            "terminal_to_equipment_mm": 2.409677876703373
+          },
+          "Ring": {
+            "triangles": 673,
+            "actual_min_mm": 0.00032194159172323276,
+            "actual_p05_mm": 0.40318778472842826,
+            "actual_fraction_within_2mm": 0.1607269056032307,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -14.588667311164993,
+            "proxy_penetration_fraction": 0.24018172640080768,
+            "terminal_to_own_skin_mm": 0.08447452981773178,
+            "terminal_to_equipment_mm": 0.6678706149421122
+          },
+          "Pinky": {
+            "triangles": 642,
+            "actual_min_mm": 0.00041524399226605614,
+            "actual_p05_mm": 0.6923505758751188,
+            "actual_fraction_within_2mm": 0.12890225179119755,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -10.6175878819084,
+            "proxy_penetration_fraction": 0.20426049129989765,
+            "terminal_to_own_skin_mm": 0.05795276960886931,
+            "terminal_to_equipment_mm": 1.2332259138823654
+          },
+          "Thumb": {
+            "triangles": 686,
+            "actual_min_mm": 0.00033779429518366553,
+            "actual_p05_mm": 0.23881642903046493,
+            "actual_fraction_within_2mm": 0.39076094157134655,
+            "sample_cover_bound_mm": 1.0,
+            "proxy_min_signed_mm": -15.922909925969456,
+            "proxy_penetration_fraction": 0.6814468047520205,
+            "terminal_to_own_skin_mm": 0.09412968007938669,
+            "terminal_to_equipment_mm": 8.137177616761196
+          }
+        }
+      }
+    }
+  }
+]

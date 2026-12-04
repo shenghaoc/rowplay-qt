@@ -49,8 +49,9 @@ are the phase summaries as each landed.
   and the platform's dialog button order. The replay's playback controls
   float over the scene and hide while it plays.
 
-- **Phase 5a — replay assets and scene:** the rowplay V3 rig pack, V4 athlete
-  and Poly Haven environment textures vendored with provenance and a SHA-256
+- **Phase 5a — replay assets and scene:** the rowplay V3 rig pack, the web's hero
+  athlete (removed since; the app now draws the modelled athlete of Blender
+  Phase 5) and Poly Haven environment textures vendored with provenance and a SHA-256
   pin; a Qt-free V3 contract validator with named-slot errors; the
   material-role, venue-palette and anchor tables in `rowplay-viewmodel`;
   `build.rs` converting both packs with Qt's `balsam` into a generated QML

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The V4 athlete pack: skin joints, rest hierarchy and the three authored
-//! cycle clips read out of `rowplay-athlete-v4.glb` and cross-checked against
-//! `rowplay-athlete-v4.contract.json` (Phase 5b spec R2.2, task T3).
+//! The athlete pack: skin joints, rest hierarchy and the three cycle clips
+//! read out of `rowplay-athlete.glb` and cross-checked against
+//! `rowplay-athlete.contract.json` (Phase 5b spec R2.2, task T3). The pack
+//! keeps the web contract's schema and joint names (`rowplay.replay.athlete.v4`,
+//! `v4Hips`, ...). The same reader loads the web reference rig, the web's hero
+//! athlete without its mesh, for the pose solver's web-parity tests.
 //!
 //! Rust evaluates the clips itself (`balsam --removeComponentAnimations`
 //! strips them from the QML component): a clip is sampled to per-joint local
@@ -12,6 +15,9 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
+
+use rowplay_core::replay::hand_grip::HandFrame;
 
 pub use super::glb::AssetError;
 
@@ -19,6 +25,22 @@ use super::glb::{Node, chunks, parse_nodes};
 
 /// Component type code of `float32` in glTF.
 const FLOAT32: u64 = 5126;
+
+/// `assetIdentity` of the modelled athlete's contract. The web reference rig's
+/// contract carries no identity, hand calibration or export pin.
+const MODELLED_IDENTITY: &str = "rowplay-athlete";
+
+/// Complete material vocabulary of the authored athlete.
+pub const ATHLETE_MATERIAL_ROLES: [&str; 8] = [
+    "athlete-skin",
+    "athlete-fabric",
+    "athlete-shorts",
+    "athlete-footwear",
+    "athlete-hair",
+    "athlete-trim",
+    "athlete-eye",
+    "athlete-face-detail",
+];
 
 /// A joint's rest transform and its place in the skin hierarchy.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -90,9 +112,9 @@ pub struct Clip {
     pub channels: Vec<Channel>,
 }
 
-/// The loaded and cross-checked V4 athlete.
+/// The loaded and cross-checked athlete.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct V4Athlete {
+pub struct Athlete {
     /// Every skin joint in skin order (the order the balsam `Skin` lists).
     pub joints: Vec<Joint>,
     /// Joint indices of the contract's semantic bones, contract order.
@@ -101,6 +123,32 @@ pub struct V4Athlete {
     pub clips: Vec<Clip>,
     /// The contract's contact offsets: `(bone name, role, local offset)`.
     pub contacts: Vec<(String, String, [f64; 3])>,
+    /// Saved-source measurements for modelled athletes. Absent on V4.
+    #[serde(default)]
+    pub hand_calibration: BTreeMap<String, HandCalibration>,
+    /// PBR parameters from the authored material slots; absent on V4.
+    #[serde(default)]
+    pub material_parameters: BTreeMap<String, MaterialParameters>,
+}
+
+/// Authored parameters shared by generated QML and its runtime assertion.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MaterialParameters {
+    /// Dielectric/metallic blend, 0..1.
+    pub metalness: f64,
+    /// Microfacet roughness, 0..1.
+    pub roughness: f64,
+}
+
+/// Geometry fitted to one actual hand, separate from replay semantics.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HandCalibration {
+    /// Local palm/channel axes and landmark.
+    #[serde(flatten)]
+    pub frame: HandFrame,
+    /// Actual DIP-to-terminal-cap reach, keyed by distal helper name.
+    pub terminal_lengths: BTreeMap<String, f64>,
 }
 
 /// A sampled local transform.
@@ -114,7 +162,22 @@ pub struct LocalTransform {
     pub scale: [f64; 3],
 }
 
-impl V4Athlete {
+impl Athlete {
+    /// Calibration for a modelled left (negative) or right hand.
+    #[must_use]
+    pub fn calibration_for_hand(&self, side: f64) -> Option<&HandCalibration> {
+        self.hand_calibration
+            .get(if side < 0.0 { "left" } else { "right" })
+    }
+
+    /// The athlete's own hand basis, or the web's basis for a pack without
+    /// hand calibration (the web reference rig).
+    #[must_use]
+    pub fn hand_frame(&self, side: f64) -> HandFrame {
+        self.calibration_for_hand(side)
+            .map_or_else(|| HandFrame::legacy(side), |c| c.frame)
+    }
+
     /// The clip authored for `sport` (`rower`, `skierg`, `bike`).
     #[must_use]
     pub fn clip_for(&self, sport: &str) -> Option<&Clip> {
@@ -172,26 +235,269 @@ impl V4Athlete {
     }
 }
 
-/// Read the V4 athlete pack and cross-check it against the contract JSON.
+/// The runtime GLB that a modelled athlete's contract was exported with.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct RuntimeArtifact {
+    /// File name of the exported GLB, without a directory.
+    pub filename: String,
+    /// Exact byte length of that GLB.
+    pub bytes: u64,
+    /// Lower-case hexadecimal SHA-256 of that GLB.
+    pub sha256: String,
+}
+
+/// The export pin a contract carries. `None` for the web reference rig's
+/// contract, which has none; the fixture manifest pins that pack instead.
+///
+/// # Errors
+/// Unreadable contract JSON, or a modelled athlete's contract with a missing
+/// or malformed `runtimeArtifact`.
+pub fn runtime_artifact(contract_json: &str) -> Result<Option<RuntimeArtifact>, AssetError> {
+    let contract: Value = serde_json::from_str(contract_json)
+        .map_err(|error| athlete_error(format!("contract JSON unreadable: {error}")))?;
+    let modelled = contract.get("assetIdentity").and_then(Value::as_str) == Some(MODELLED_IDENTITY);
+    let Some(value) = contract.get("runtimeArtifact") else {
+        if modelled {
+            return Err(athlete_error("modelled athlete contract pins no GLB"));
+        }
+        return Ok(None);
+    };
+    let pin: RuntimeArtifact = serde_json::from_value(value.clone())
+        .map_err(|error| athlete_error(format!("runtime artifact pin: {error}")))?;
+    if pin.sha256.len() != 64
+        || !pin
+            .sha256
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return Err(athlete_error("runtime artifact pin is not a SHA-256"));
+    }
+    Ok(Some(pin))
+}
+
+/// Check that a GLB and a contract JSON come from the same export.
+///
+/// The exporter writes the GLB first and records its length and SHA-256 in
+/// the contract. A GLB from one export beside a contract from another can
+/// still pass every structural check, so the pair is compared by hash. This
+/// crate has no hasher: the caller passes the GLB's SHA-256 (lower-case
+/// hexadecimal).
+///
+/// # Errors
+/// A contract problem (see [`runtime_artifact`]), or a GLB whose length or
+/// SHA-256 differs from the contract's pin.
+pub fn verify_export_pair(
+    glb: &[u8],
+    contract_json: &str,
+    glb_sha256: &str,
+) -> Result<(), AssetError> {
+    let Some(pin) = runtime_artifact(contract_json)? else {
+        return Ok(());
+    };
+    if glb.len() as u64 != pin.bytes {
+        return Err(athlete_error(format!(
+            "{} is {} bytes, but its contract was exported with {} bytes",
+            pin.filename,
+            glb.len(),
+            pin.bytes
+        )));
+    }
+    if glb_sha256 != pin.sha256 {
+        return Err(athlete_error(format!(
+            "{} has SHA-256 {glb_sha256}, but its contract was exported with {}",
+            pin.filename, pin.sha256
+        )));
+    }
+    Ok(())
+}
+
+/// Read an athlete pack and cross-check it against the contract JSON.
 ///
 /// # Errors
 /// Any decode failure or contract disagreement, naming the joint, clip or
 /// accessor involved.
-pub fn read_v4(bytes: &[u8], contract_json: &str) -> Result<V4Athlete, AssetError> {
+pub fn read_athlete(bytes: &[u8], contract_json: &str) -> Result<Athlete, AssetError> {
     let contract: Value = serde_json::from_str(contract_json)
         .map_err(|error| AssetError::Athlete(format!("contract JSON unreadable: {error}")))?;
     let (json, bin) = chunks(bytes)?;
     let nodes = parse_nodes(&json)?;
+    if contract.get("assetIdentity").and_then(Value::as_str) == Some(MODELLED_IDENTITY) {
+        validate_modelled(&json, bin, &contract, &nodes)?;
+    }
     let (joints, node_to_joint) = read_skin(&json, &nodes)?;
     let semantic = cross_check_bones(&contract, &joints)?;
     let clips = read_clips(&json, bin, &contract, &node_to_joint, &nodes)?;
     let contacts = read_contacts(&contract, &joints)?;
-    Ok(V4Athlete {
+    let hand_calibration = read_hand_calibration(&contract, &joints)?;
+    let material_parameters: BTreeMap<String, MaterialParameters> = contract
+        .get("materialParameters")
+        .map(|value| serde_json::from_value(value.clone()))
+        .transpose()
+        .map_err(|e| athlete_error(format!("material parameters: {e}")))?
+        .unwrap_or_default();
+    if !hand_calibration.is_empty()
+        && (material_parameters.len() != 8
+            || ATHLETE_MATERIAL_ROLES
+                .iter()
+                .any(|role| !material_parameters.contains_key(*role)))
+    {
+        return Err(athlete_error(
+            "modelled athlete material roles are incomplete",
+        ));
+    }
+    if material_parameters.values().any(|p| {
+        !p.metalness.is_finite()
+            || !p.roughness.is_finite()
+            || !(0.0..=1.0).contains(&p.metalness)
+            || !(0.0..=1.0).contains(&p.roughness)
+    }) {
+        return Err(athlete_error("invalid authored material parameters"));
+    }
+    Ok(Athlete {
         joints,
         semantic,
         clips,
         contacts,
+        hand_calibration,
+        material_parameters,
     })
+}
+
+/// Enforce the authored output's budget and primitive contract during an
+/// ordinary build, without requiring Blender. Full source topology/IBM
+/// validation belongs to the pinned exporter and its repeat-export gate.
+fn validate_modelled(
+    json: &Value,
+    bin: &[u8],
+    contract: &Value,
+    nodes: &[Node],
+) -> Result<(), AssetError> {
+    let fail = |message: &str| athlete_error(format!("modelled athlete: {message}"));
+    for name in ["extensionsUsed", "extensionsRequired", "images", "textures"] {
+        if json
+            .get(name)
+            .is_some_and(|v| v.as_array().is_none_or(|a| !a.is_empty()))
+        {
+            return Err(fail("unexpected extension/image dependency"));
+        }
+    }
+    let meshes = json["meshes"].as_array().ok_or_else(|| fail("no meshes"))?;
+    let skins = json["skins"].as_array().ok_or_else(|| fail("no skins"))?;
+    let materials = json["materials"]
+        .as_array()
+        .ok_or_else(|| fail("no materials"))?;
+    if meshes.len() != 1 || skins.len() != 1 || materials.len() != 8 {
+        return Err(fail("expected one mesh, one skin and eight materials"));
+    }
+    let roles: std::collections::BTreeSet<_> = materials
+        .iter()
+        .filter_map(|m| m["name"].as_str())
+        .collect();
+    if roles != ATHLETE_MATERIAL_ROLES.into_iter().collect() {
+        return Err(fail("material roles differ"));
+    }
+    let primitives = meshes[0]["primitives"]
+        .as_array()
+        .ok_or_else(|| fail("no primitives"))?;
+    let used: std::collections::BTreeSet<_> = primitives
+        .iter()
+        .filter_map(|p| p["material"].as_u64())
+        .collect();
+    if primitives.len() != 8 || used != (0..8).collect() {
+        return Err(fail("one primitive per material role required"));
+    }
+    let mut triangles = 0_u64;
+    for p in primitives {
+        if p.get("mode").and_then(Value::as_u64).unwrap_or(4) != 4 || p.get("targets").is_some() {
+            return Err(fail("only ordinary skinned triangles are supported"));
+        }
+        let index = p["indices"]
+            .as_u64()
+            .ok_or_else(|| fail("missing triangle indices"))? as usize;
+        let count = json["accessors"][index]["count"]
+            .as_u64()
+            .ok_or_else(|| fail("missing index count"))?;
+        if count == 0 || count % 3 != 0 || count > 225_000 {
+            return Err(fail("invalid triangle index count"));
+        }
+        triangles += count / 3;
+        let index = p["attributes"]["WEIGHTS_0"]
+            .as_u64()
+            .ok_or_else(|| fail("missing weights"))? as usize;
+        let (weights, stride) = read_accessor(json, bin, index, "modelled weights")?;
+        if stride != 4
+            || weights.as_chunks::<4>().0.iter().any(|w| {
+                w.iter().any(|v| !v.is_finite() || *v < 0.0)
+                    || (w.iter().sum::<f32>() - 1.0).abs() > 1e-5
+            })
+        {
+            return Err(fail("invalid normalized four-influence weights"));
+        }
+    }
+    if triangles > 75_000 || contract["measurements"]["triangles"].as_u64() != Some(triangles) {
+        return Err(fail("triangle ceiling or measured count differs"));
+    }
+    if contract["bones"]["semanticCount"].as_u64() != Some(19)
+        || contract["bones"]["helperCount"].as_u64() != Some(32)
+    {
+        return Err(fail("semantic/helper count changed"));
+    }
+    super::glb::validate_accessors(json, nodes)?;
+    Ok(())
+}
+
+fn read_hand_calibration(
+    contract: &Value,
+    joints: &[Joint],
+) -> Result<BTreeMap<String, HandCalibration>, AssetError> {
+    let Some(value) = contract.get("handCalibration") else {
+        if contract.get("assetIdentity").and_then(Value::as_str) == Some(MODELLED_IDENTITY) {
+            return Err(athlete_error("modelled athlete has no hand calibration"));
+        }
+        return Ok(BTreeMap::new());
+    };
+    let result: BTreeMap<String, HandCalibration> = serde_json::from_value(value.clone())
+        .map_err(|e| athlete_error(format!("hand calibration: {e}")))?;
+    if result.len() != 2 || !result.contains_key("left") || !result.contains_key("right") {
+        return Err(athlete_error("hand calibration must contain both hands"));
+    }
+    for (side, c) in &result {
+        for axis in [
+            c.frame.curl_axis,
+            c.frame.palm_normal,
+            c.frame.long_axis,
+            c.frame.channel_direction,
+        ] {
+            if axis.iter().any(|v| !v.is_finite())
+                || (axis.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() > 1e-5
+            {
+                return Err(athlete_error(format!(
+                    "{side} hand axis is not finite/unit"
+                )));
+            }
+        }
+        if c.frame.palm_contact.iter().any(|v| !v.is_finite()) || !c.frame.seat_flesh.is_finite() {
+            return Err(athlete_error(format!("{side} hand seat is non-finite")));
+        }
+        let prefix = if side == "left" { "v4Left" } else { "v4Right" };
+        let expected: Vec<_> = joints
+            .iter()
+            .filter(|j| j.name.starts_with(prefix) && j.name.ends_with("Distal"))
+            .collect();
+        if expected.len() != 5
+            || c.terminal_lengths.len() != 5
+            || expected.iter().any(|j| {
+                c.terminal_lengths
+                    .get(&j.name)
+                    .is_none_or(|v| !v.is_finite() || *v <= 0.0 || *v > 0.1)
+            })
+        {
+            return Err(athlete_error(format!(
+                "{side} hand terminal geometry is incomplete/invalid"
+            )));
+        }
+    }
+    Ok(result)
 }
 
 fn athlete_error(message: impl Into<String>) -> AssetError {
@@ -745,16 +1051,15 @@ fn normalise(q: [f64; 4]) -> [f64; 4] {
 mod tests {
     use super::*;
 
-    fn vendored() -> (Vec<u8>, String) {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("assets")
-            .join("replay");
+    fn web_reference_rig() -> (Vec<u8>, String) {
+        // The web's hero athlete without its mesh
+        // (tools/gen-web-reference-rig.py).
         (
-            std::fs::read(dir.join("rowplay-athlete-v4.glb")).expect("athlete pack"),
-            std::fs::read_to_string(dir.join("rowplay-athlete-v4.contract.json"))
-                .expect("contract"),
+            rowplay_fixtures::read_bytes("web-reference-rig.glb").expect("reference rig"),
+            String::from_utf8(
+                rowplay_fixtures::read_bytes("web-reference-rig.contract.json").expect("contract"),
+            )
+            .expect("contract is UTF-8"),
         )
     }
 
@@ -847,8 +1152,8 @@ mod tests {
 
     #[test]
     fn the_vendored_athlete_matches_its_contract() {
-        let (bytes, contract) = vendored();
-        let athlete = read_v4(&bytes, &contract).expect("V4 pack");
+        let (bytes, contract) = web_reference_rig();
+        let athlete = read_athlete(&bytes, &contract).expect("web reference rig");
         assert_eq!(athlete.joints.len(), 51);
         assert_eq!(athlete.semantic.len(), 19);
         assert_eq!(athlete.joints[athlete.semantic[0]].name, "v4Hips");
@@ -907,8 +1212,8 @@ mod tests {
 
     #[test]
     fn sampling_wraps_and_stays_unit_length() {
-        let (bytes, contract) = vendored();
-        let athlete = read_v4(&bytes, &contract).expect("V4 pack");
+        let (bytes, contract) = web_reference_rig();
+        let athlete = read_athlete(&bytes, &contract).expect("web reference rig");
         let clip = athlete.clip_for("rower").expect("row clip");
         let at_zero = athlete.sample(clip, 0.0);
         let at_lap = athlete.sample(clip, 1.0);
@@ -944,7 +1249,7 @@ mod tests {
             (1.0, [0.0, half_root_two, 0.0, half_root_two]),
         ];
         let (bytes, contract) = synthetic("LINEAR", &keys, false);
-        let athlete = read_v4(&bytes, &contract).expect("synthetic");
+        let athlete = read_athlete(&bytes, &contract).expect("synthetic");
         let clip = &athlete.clips[0];
         let half = athlete.sample(clip, 0.5)[1].rotation;
         // Halfway between identity and 90° about Y is 45° about Y.
@@ -955,7 +1260,7 @@ mod tests {
             "{half:?}"
         );
         let (bytes, contract) = synthetic("STEP", &keys, false);
-        let athlete = read_v4(&bytes, &contract).expect("synthetic step");
+        let athlete = read_athlete(&bytes, &contract).expect("synthetic step");
         assert_eq!(
             athlete.sample(&athlete.clips[0], 0.5)[1].rotation,
             [0.0, 0.0, 0.0, 1.0]
@@ -966,7 +1271,7 @@ mod tests {
     fn cubic_spline_with_zero_tangents_is_a_smooth_hermite_blend() {
         let keys = [(0.0, [0.0, 0.0, 0.0, 1.0]), (1.0, [0.0, 1.0, 0.0, 0.0])];
         let (bytes, contract) = synthetic("CUBICSPLINE", &keys, true);
-        let athlete = read_v4(&bytes, &contract).expect("synthetic cubic");
+        let athlete = read_athlete(&bytes, &contract).expect("synthetic cubic");
         let clip = &athlete.clips[0];
         assert_eq!(clip.channels[0].values.len(), 2 * 3 * 4);
         // Zero tangents: p(u) = h00·v0 + h01·v1; at u = 0.5 both weights are 0.5.
@@ -980,17 +1285,17 @@ mod tests {
 
     #[test]
     fn contract_disagreements_are_named_errors() {
-        let (bytes, contract) = vendored();
+        let (bytes, contract) = web_reference_rig();
         let wrong_count = contract.replace("\"totalCount\": 51", "\"totalCount\": 50");
-        let error = read_v4(&bytes, &wrong_count).expect_err("count mismatch");
+        let error = read_athlete(&bytes, &wrong_count).expect_err("count mismatch");
         assert!(
             error.to_string().contains("51 joints, contract says 50"),
             "{error}"
         );
         let renamed = contract.replace("\"v4RightFoot\"", "\"v4RightPaw\"");
-        let error = read_v4(&bytes, &renamed).expect_err("missing bone");
+        let error = read_athlete(&bytes, &renamed).expect_err("missing bone");
         assert!(error.to_string().contains("v4RightPaw"), "{error}");
-        let error = read_v4(b"nope", &contract).expect_err("container");
+        let error = read_athlete(b"nope", &contract).expect_err("container");
         assert!(matches!(error, AssetError::Container(_)));
         let (bytes, contract) = synthetic(
             "LINEAR",
@@ -999,7 +1304,7 @@ mod tests {
         );
         let slow = contract.replace("\"durationSeconds\":0.5", "\"durationSeconds\":1.0");
         assert_ne!(slow, contract);
-        let error = read_v4(&bytes, &slow).expect_err("duration mismatch");
+        let error = read_athlete(&bytes, &slow).expect_err("duration mismatch");
         assert!(error.to_string().contains("lasts 0.5 s"), "{error}");
     }
 }

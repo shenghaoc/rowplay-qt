@@ -30,6 +30,57 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
   acceptance established in Phase 5, including SkiErg and BikeErg controls.
   Passing collision tests is necessary but not sufficient.
 
+## Carried over from Phase 5 (ADR 0020, measured 2026-12-02)
+
+Phase 5 adapts the SkiErg hand arc and the BikeErg trunk to the athlete's
+reach. It leaves the RowErg alone. These are Phase 6's:
+
+- [ ] **Stretcher fit.** With the legs straight (steps 400 to 1400 of
+  2000), the athlete's feet miss the stretcher by **92.4 mm**. The web
+  reference rig's feet miss by 31.2 mm there. Moving the foot targets
+  92.5 mm toward the seat closed the athlete's feet in a skeleton prototype;
+  nothing is applied. Decide
+  the fit from the athlete's measured leg (thigh 474.1 mm, shin 427.4 mm),
+  as ADR 0020 requires: derive it, do not tune it.
+- [ ] **Oar fit.** The oar yaw is solved to meet the athlete's arm reach,
+  so the athlete's yaw differs from the old athlete's in the port by up to
+  19.6° (15.2° on average):
+  the catch is about 20° shorter and the handle up to 259 mm nearer the
+  body; the finish agrees.
+- [ ] **Hands on the handle.** Against the real handle the athlete's
+  hands miss by up to **26.4 mm** (step 1731 of 2000). The figure was read
+  against the web's moved target before 2026-12-02, as 4.5 mm.
+- [ ] **Wrist on the oar handle.** The athlete's RowErg wrist is past the
+  AAOS radial range (20°) on 179 of 2001 steps near the finish, by up to
+  16.3° (**36.3°** at step 731). The handle cannot turn in the hand, so
+  the oar's angle sets it. The web reference rig is outside the range on
+  335 steps (ulnar 35.0°). Measured by
+  `wrists_against_the_normal_range_over_the_dense_sweep`; captured as
+  `row-radial` in the third macOS capture. Fit it with the oar, not with a
+  wrist offset.
+- [ ] **Fixture first.** No fixture records the web hero athlete's oar yaw.
+  The old athlete's yaw in the port differs from
+  `replay-rig-phase-parity.json`, which records the web's procedural rig, by
+  up to 21.7°
+  ([#163](https://github.com/shenghaoc/rowplay-qt/issues/163)). Write the
+  web-derived hero-athlete fixture before any oar, oarlock or stretcher
+  change.
+- [ ] **SkiErg pole length (visual).** The pole is the web's 1.37 m, 73 %
+  of the athlete's 1.876 m stature (rest mesh). The classic fitting rule
+  is about 83 % of stature, which gives 1.557 m. Sources, from search
+  summaries only, not read in full: Decathlon's classic pole sizing guide,
+  and the FIS 83 % cap as summarised from Frontiers 2021 (PMC8100048).
+  Read a primary source before citing them. The length stays 1.37 m in
+  Phase 5 (owner decision, 2026-12-03); a longer pole makes the plant's
+  roll worse. Look at it in the hero views.
+- [ ] **SkiErg plant roll (known limit).** The plant passes the wrist
+  ranges with the forearm at about 80° supination (−79.7°, at the edge of
+  the range). `main`'s athlete has the same limit. Accepted in Phase 5
+  (owner decision, 2026-12-03); recorded, not fixed.
+- [ ] **Cockpit refit.** The rowing shell's cockpit
+  (`assets/replay/authored/rowing-shell.glb`) was fitted in Blender Phase 2
+  to the old athlete, and it is unchanged. Refit it to the athlete here.
+
 ## Real-world visual acceptance
 
 - [ ] Compare the Qt chase camera against real single-scull reference

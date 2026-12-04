@@ -24,7 +24,7 @@ them.
 The target uses factory startup and `--python-exit-code 1`. `build_all.py`
 rebuilds the entire new authored pack, including both skies, Qt-prefiltered
 probes, the water normal map, buoy mesh, placement records and hash manifest.
-The pre-existing vendored athlete/equipment/venues remain governed by their
+The pre-existing vendored equipment/venues remain governed by their
 existing vendor scripts; this target does not silently replace them.
 
 Blender tested here: 5.2.1 LTS, Linux, build `9e2066aef7ef`. Qt/balsam: 6.11.2.
@@ -73,9 +73,10 @@ the oarlock pivots, the grip the hands close on, and the blade leaf's origin.
   triangles as drawn: the boat and seat once, the oar rig and blade once per
   side. The app hides the V3 pack's rowing nodes and walks these instead.
   The V3 pack stays vendored and pinned.
-- **Fit.** The seat, rails, floor and stretcher are fitted to the athlete the
-  app draws. The V4 athlete was skinned with the replay's own pose frames over
-  one stroke, and the fit is recorded in `docs/blender-audit.md`, "Phase 2".
+- **Fit.** The seat, rails, floor and stretcher were fitted in Phase 2 to the
+  old athlete (removed; git history is the archive). That athlete was skinned
+  with the replay's own pose frames over one stroke, and the fit is recorded
+  in `docs/blender-audit.md`, "Phase 2". Phase 6 fits the boat to the athlete.
   The generator refuses a cockpit part that pokes through the hull at any seat
   position, and a fin that shows above the water at the top of the bob.
 - **Left blade.** The blade has a handedness. The app reflects the left leaf
@@ -260,12 +261,13 @@ the accepted Route 3A source exception and **60,000 exported-triangle target /
 75,000 hard ceiling** for the entire athlete. Reject exports above 75k;
 60,001–75,000 needs measured justification. Regional allocations are guidance,
 not independent hard caps or minimums; the old 40k proposal is inactive.
-Phase 5.4 is authorized, not complete. V4 remains active until replacement
-integration/acceptance and stays an immutable audit input afterwards. Follow the
+Phase 5.4 is authorized, not complete. There is one athlete, the modelled
+one, and the app runs it. The old athlete was removed; git history is the
+archive. Follow the
 [Phase 5 work order](../../.kiro/specs/blender-05-athlete-contact/tasks.md).
 The final reviewed `.blend` owns anatomy, rig/helpers and all new skin weights.
-The exporter validates/exports it; no Python body generator or V4 region-scaling
-adaptation is authorized. Ordinary builds consume committed GLB/contract data
+The exporter validates/exports it; no Python body generator or region-scaling
+adaptation of the old athlete is authorized. Ordinary builds consume committed GLB/contract data
 through Balsam. Native deformation acceptance must precede final actual-skin
 contact calibration; keep the corrected Phase 5.0 equipment/reference fixed.
 [ADR 0016](../../docs/decisions/0016-authored-overcast-lighting.md) still governs
@@ -369,95 +371,203 @@ current layout.
 
 ## Phase 5.2 athlete audit
 
-Audit-only tools; see [the report](../../docs/blender-phase5-athlete-audit.md).
-The pinned `reference/rowplay` checkout supplies the actual reviewed base and
-builder. No `.blend`, GLB, production weight or material is saved. Blender
-5.2.2 LTS and Python with numpy/Pillow were used. The figure publisher uses
-DejaVu Sans at `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` on Linux.
+Phase 5.2 audited the old athlete. The old athlete was removed, and its
+audit tools were removed with it; git history is the archive. Those tools
+were the base inspector, the geometry and weight audit, the material
+experiment capture, the lower-body capture and the evidence publisher. The
+Phase 5.1 command lines of `capture_contact.py` and `contact_skin.py` were
+removed too. None of them can run without the old asset.
+
+[The report](../../docs/blender-phase5-athlete-audit.md) and its evidence
+under `docs/evidence/` are kept as written. They name the tools and the
+asset as they were at that time. Do not regenerate that evidence.
+
+Four modules stay as libraries for the athlete's capture and skin checks:
+
+| Module | What it holds |
+|---|---|
+| `capture_contact.py` | The sampled cycle steps (the 11 phases, and the worst step of each measure per sport: wrist deviation, pole pivot, hand residual) and the QML transform recorder |
+| `contact_skin.py` | GLB reading, CPU skinning, equipment surfaces, exact distances |
+| `audit_athlete.py` | Triangle, stretch and region measures |
+| `athlete_evidence.py` | The audited material fields and the instrument-commit check |
+
+## Phase 5.4 modelled athlete
+
+The authoritative source is `assets/replay/authored/rowplay-athlete.blend`,
+with the exact approved CC0 base under `authored/sources/`. See ADR 0019 and
+ASSET_PROVENANCE.md for the narrow CC0 + MIT exception. The saved .blend owns
+geometry, UVs, materials, rig and weights; **there is no human generator**.
+Layer B, the authored athlete and its runtime integration, was closed by
+owner decision on 2026-12-03. Its contact and native deformation are not
+accepted: do not mark Phase 5 complete, and do not begin Layer C before
+deformation refinement. `docs/blender-phase5-athlete-rebuild.md` records the
+closure, the open items and the remaining visual defects.
+
+Use Blender **5.3.0** and the reviewed source SHA from MANIFEST.json.
+
+The export pin moved from 5.2.2 LTS to 5.3.0 on 2026-12-02 (macOS). The
+source `.blend` is unchanged. Under 5.3.0 the GLB's binary chunk and every
+measurement in the contract are identical to the 5.2.2 export; only the
+glTF `asset.generator` string and the contract's `blender` field and GLB
+hash differ. The repeat export below was byte-identical for both files.
+The other authored assets keep their 5.2.2 pins.
+
+The SHA below is that of the source with its unversioned names (the objects
+are `rowplayAthlete` and `rowplay-athlete-root`) and with the SkiErg grip
+poses of 2026-12-03 ("Posing the SkiErg grip" below). The exporter accepts
+exactly those two pose actions and four pole reference empties beside the
+athlete, exports none of them, and exports from the rest pose whatever pose
+the rig was left showing. With them the GLB is byte-identical to the one
+before, and the contract differs only by the source's SHA-256.
+
+Pass the source SHA
+explicitly, rather than hashing arbitrary newly edited bytes to bless them:
 
 ```sh
-blender -b -noaudio --factory-startup --python-exit-code 1 \
-  -P tools/blender/audit_athlete_base.py -- --output build/phase52/base
-python3 tools/blender/audit_athlete.py \
-  --base build/phase52/base --output build/phase52/metrics
-source .envrc
-QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture_athlete.py --output build/phase52/native
-QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture_athlete_lower.py --output build/phase52/lower
-python3 tools/blender/publish_athlete_audit.py --base build/phase52/base \
-  --metrics build/phase52/metrics --capture build/phase52/native \
-  --lower build/phase52/lower --output build/phase52/evidence
-cargo build -p rowplay-app  # restore the production binary after temporary captures
-python3 -m unittest discover -s tools/blender
+blender --background -noaudio --python-exit-code 1 \
+  --python tools/blender/export_athlete.py -- \
+  --source-sha256 6c762299d7ac394951e3bd1c707f803faec02aa051f60bfad840f11b0a4848e0
+# For a repeat, use a new directory, retaining the basename:
+blender --background -noaudio --python-exit-code 1 \
+  --python tools/blender/export_athlete.py -- \
+  --source-sha256 6c762299d7ac394951e3bd1c707f803faec02aa051f60bfad840f11b0a4848e0 \
+  --output build/athlete-repeat/rowplay-athlete.glb
+cmp assets/replay/authored/rowplay-athlete.glb build/athlete-repeat/rowplay-athlete.glb
+cmp assets/replay/authored/rowplay-athlete.contract.json build/athlete-repeat/rowplay-athlete.contract.json
 ```
 
-Commit capture/publisher tooling and tests **before** capturing. Both capture
-entry points refuse a dirty worktree and pin that clean HEAD plus exact hashes
-of their seven shared instrument/dependency files. Keep those files unchanged
-through publishing; the publisher requires the pinned commit to be an ancestor
-of HEAD and historical/HEAD/working bytes to agree. Commit generated evidence
-and documentation separately afterwards. A later tool edit requires recapture.
+The exporter validates source identity, metres/axes/root, 19+32 hierarchy,
+inverse binds, closed topology, slivers, four normalized influences, eight
+material primitives, UV/albedo and no image dependencies/extensions. It
+rejects >75,000 triangles and reports the 60,000 target separately. It adds
+only the inherited motion channels, expressed in the new rest bases, without
+changing their key times. Rust evaluates them and Balsam removes component
+animations. Normal builds use committed GLB/contract and need no Blender.
 
-The palette source is checked against the web pin in `docs/source-map.md`:
-reference HEAD must match and the palette's working bytes must equal `git show`
-at that pin. Its commit/path/hash are verified again at publication. Unrelated
-reference changes are allowed. Capture consumes the executable and OUT_DIR
-from its own Cargo JSON, using package ID and binary target metadata. It never
-searches old target directories and preserves a caller's `CARGO_TARGET_DIR`.
-For the custom-target smoke used in this repair:
+The motion comes from the pinned motion source,
+`assets/replay/authored/sources/rowplay-athlete-motion.json`. It holds the
+three cycle clips, the bone and helper hierarchy and the contract's animation
+block, copied from the web's athlete pack (rowplay, MIT). The exporter checks
+its SHA-256 and reads nothing else of the web's athlete. To extract it again
+from a checkout of rowplay at the pinned commit:
 
 ```sh
-CARGO_TARGET_DIR=/tmp/rowplay-pr138-target \
-  QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture_athlete.py --smoke --output build/phase52/custom-smoke
+python3 tools/blender/athlete_motion_source.py --reference reference/rowplay
 ```
 
-The full and lower captures can use that same target. Artifact paths, hashes,
-launched executable and verified mesh are recorded in each manifest. During
-an evidence refresh, add `--previous-capture <old-native> --previous-lower
-<old-lower>` to the publisher command. This compares every raw PNG numerically
-and refuses frame/pose/camera/equipment drift. Explain content changes in the
-report before treating the regenerated images as evidence.
+The tool checks the SHA-256 of the web's pack and of its contract. A changed
+motion source needs a new `MOTION_SHA` in `export_athlete.py` and a new export.
 
-Run captures alone, with no concurrent app builds or QML edits. Each output
-capture directory must be new. Both scripts restore the two production QML
-files in `finally`; the lower-body supplement deliberately hides equipment
-and is **not** part of the fixed-equipment material experiment. `--smoke`
-on the main capture takes one face comparison for instrument diagnosis.
+There is no Cargo feature for the athlete. Every build packages this athlete,
+and `capture_athlete.py` builds the app with `cargo build -p rowplay-app`.
 
-The base inspector imports the real canonical builder and checks preserved
-polygon connectivity. Added-object join ordering is normalized by sorting
-the detail-position multiset, while retaining the body prefix. For a repeat,
-use another output directory and compare every `.npz` array with
-`numpy.array_equal` and `base-source.json` byte-for-byte. Do not compare the
-ZIP container timestamp as geometry. The metric JSON must match byte-for-byte
-on repeated analysis of fixed inputs. The analysis reuses Phase 5.1's
-immutable final palette archive; it never re-derives animation transforms.
+Commit all instruments and inputs before capturing, and run captures alone.
+Python needs numpy and Pillow. Source `.envrc` first; use a visible native Wayland window on Linux:
 
-The material-map baker includes the complete tiled UV domain and verifies
-Balsam’s V flip against every imported position/UV tuple. `meshdebug` from
-Qt must be on PATH. The atlas test catches dropped fabric tiles and records
-remaining overlap; this is not a production material-role implementation.
+```sh
+QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
+  python3 tools/blender/capture_athlete.py --output build/athlete-light
+QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
+  python3 tools/blender/capture_athlete.py --output build/athlete-dark \
+  --scheme dark --tier high --selection stressed
+python3 tools/blender/athlete_skin.py build/athlete-light --contacts
+# one sport's samples only: --selection ski (the SkiErg's five phases and five worst steps)
+# the SkiErg plant and release only, with front and side views of the whole
+# athlete and both hands: --selection plant-release
+python3 tools/blender/athlete_skin.py build/athlete-dark
+cargo build -p rowplay-app # rebuild: the capture's binary embeds the instrumented QML
+python3 -m unittest discover -s tools/blender -p 'test_athlete*.py'
+python3 -m unittest discover -s tools/blender -p 'test_capture.py'  # both capture tools' steps run past the gate walk
+blender -b -noaudio --python-exit-code 1 \
+  --python tools/blender/test_athlete_export_blender.py
+```
 
-The material recorder freezes untouched production state before intervention,
-including QColor as an immutable literal (a live value reference leaks B into
-later variants). `athlete_evidence.py` defines the explicit 54-field contract,
-all material-bearing nodes/instances, texture identities/sources/hashes and
-transforms. Exact A/B/C/D/L/A0 deltas are checked on every instance; extra or
-missing nodes, wrong maps and unlisted state changes refuse publication.
-L must equal C materially; A0 changes only the normal fields. The compressed
-experiment records retain baseline and actual state for independent checking,
-while `validation.json` carries compact per-variant counts and baseline hashes.
+Every native capture pins committed instrument ancestry, source/GLB/contract,
+equipment, exact current Cargo executable/OUT_DIR, material state and pose/
+camera matrices. Analysis rejects native/CPU hand silhouette IoU below .97.
+Hand masks come from authored surface labels independently of skin weights.
+Actual equipment triangle distance and the labelled cylinder proxy remain
+separate. `reach-bound.json` is a conservative palm reach proof with every
+descendant joint allowed arbitrary rotations, not a new contact tolerance.
 
-The publisher also refuses mismatched poses/cameras/equipment/lighting in A–D,
-allows only the deliberately changed key light in L, checks all ten native
-whole-athlete silhouettes against CPU skinning (4× coverage rasterization,
-IoU ≥.97), refuses blank/saturated frames, and requires A/A0 pixel identity.
-It also checks that isolated anatomy has the original joint and recorded
-equipment transforms; that capture hides the equipment’s parent nodes,
-whose children retain local `visible` values in the transform recorder. Numeric differences use raw PNGs, not review JPEGs.
-The committed evidence is bounded: compressed matrices/metrics, native
-lossless masks, labelled JPEG panels, diagnostic maps and input hashes.
-Original full-size PNG/PPM captures and large inspection arrays stay in
-`build/`. Old Phase 5.1 evidence must not be regenerated for this audit.
+The capture restores `Main.qml` and `ReplayScene.qml` in `finally`. The binary
+it built still embeds the instrumented QML, so rebuild the app afterwards.
+
+### Posing the SkiErg grip
+
+The owner poses the SkiErg grip by hand at two steps of the cycle: the
+plant (step 0) and the release (step 651). `rowplay-athlete.blend` holds
+what that needs. The solver does not read the result yet.
+
+| In the `.blend` | What it is |
+| --- | --- |
+| Action `rowplay-ski-grip-plant` | the solver's pose at step 0, one keyed pose at frame 1 |
+| Action `rowplay-ski-grip-release` | the solver's pose at step 651 |
+| Empties `rowplay-ski-pole-plant-left`, `-right` | each pole at step 0 |
+| Empties `rowplay-ski-pole-release-left`, `-right` | each pole at step 651 |
+
+A pole empty has its origin at the pole's grip point and its **+Y arrow up
+the shaft**, toward the top of the grip. The shaft runs down -Y, 1.37 m to
+the tip. The empties draw no shaft and no grip surface.
+
+To pose:
+
+1. Open the `.blend` in Blender 5.3.0. Select the armature
+   `rowplay-athlete-root` and enter Pose Mode.
+2. In the Dope Sheet's Action Editor, pick `rowplay-ski-grip-plant` (or
+   `-release`) for the armature. Stay on frame 1. Hide the other pose's
+   two empties.
+3. Move these bones, on either side or both: `v4LeftHand` / `v4RightHand`,
+   `v4LeftForearm` / `v4RightForearm`, `v4LeftUpperArm` /
+   `v4RightUpperArm` (rotation only), and the thumb, index, middle, ring
+   and little-finger bones under each hand.
+4. Keep fixed:
+   - the four pole empties (the poles are the web's);
+   - the shoulders: every bone above the upper arms, and the upper arms'
+     own positions. Rotate an upper arm; do not move it;
+   - the legs, the trunk and the head.
+   The export refuses a pose whose pole or shoulder is more than 1 mm from
+   the solver's (0.1° for a pole's direction).
+5. Key what you moved: select the bones, press `I` over the 3D viewport,
+   or turn on auto keying before you start. Keys go on frame 1 of the
+   action you picked.
+6. Save. You may leave either pose showing: the athlete's exporter exports
+   from the rest pose.
+
+Then export:
+
+```sh
+blender --background -noaudio --python-exit-code 1 \
+  --python tools/blender/ski_grip_pose.py -- export
+```
+
+It writes `assets/replay/authored/sources/rowplay-athlete-ski-grip.json`:
+for each pose and hand, the hand joint's rotation and the wrist's position
+in its pole's frame, and the rotation of every joint under the hand. The
+pole's frame is the empty's, with +X the athlete's +X made square to the
+shaft, in the athlete's root space (+Y up, facing +Z; quaternions x, y, z,
+w).
+
+A saved pose changes the `.blend`'s bytes. Before committing:
+
+- Record the new SHA-256 and size of the `.blend` and of the JSON in
+  `MANIFEST.json`, and the `.blend`'s in the source review record in
+  `ASSET_PROVENANCE.md`.
+- Export the athlete again with the new source SHA (above), so that the
+  contract carries it. The GLB must not change.
+- Run the tool's tests:
+
+  ```sh
+  blender --background -noaudio --python-exit-code 1 \
+    --python tools/blender/test_ski_grip_pose_blender.py
+  ```
+
+  They round-trip the solver's pose through a pose action and the export
+  (2e-5), and check that the committed JSON is what the `.blend` holds.
+
+`tools/blender/ski_grip_seed.json` is the solver's pose the actions started
+from. The athlete tests write and pin it
+(`the_ski_grip_seed_is_the_solvers_pose`). If the solver's SkiErg pose
+changes, that test fails; the tool's `seed` mode then writes the new pose
+into the `.blend`, **overwriting the poses made by hand**, so it needs the
+owner's word first.

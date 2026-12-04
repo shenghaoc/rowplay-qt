@@ -1,0 +1,80 @@
+[
+  {
+    "name": "ski-plant-left-mask",
+    "hand_roi": [
+      1074,
+      82,
+      1909,
+      1272
+    ],
+    "native_pixels": 769321,
+    "cpu_pixels": 770828,
+    "iou": 0.9980164470142273,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-plant-right-mask",
+    "hand_roi": [
+      490,
+      88,
+      1328,
+      1272
+    ],
+    "native_pixels": 769457,
+    "cpu_pixels": 770553,
+    "iou": 0.9985335530840806,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-release-left-mask",
+    "hand_roi": [
+      947,
+      160,
+      1767,
+      809
+    ],
+    "native_pixels": 376607,
+    "cpu_pixels": 377634,
+    "iou": 0.9972487024679589,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-release-right-mask",
+    "hand_roi": [
+      637,
+      157,
+      1458,
+      807
+    ],
+    "native_pixels": 373545,
+    "cpu_pixels": 374467,
+    "iou": 0.9974951598905134,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-release-pose-left-mask",
+    "hand_roi": [
+      1022,
+      640,
+      1952,
+      1418
+    ],
+    "native_pixels": 396240,
+    "cpu_pixels": 397909,
+    "iou": 0.9954194368646133,
+    "alpha_min": 255
+  },
+  {
+    "name": "ski-release-pose-right-mask",
+    "hand_roi": [
+      450,
+      641,
+      1377,
+      1418
+    ],
+    "native_pixels": 395580,
+    "cpu_pixels": 397100,
+    "iou": 0.9954335715562358,
+    "alpha_min": 255
+  }
+]

@@ -2,6 +2,11 @@
 
 Status: accepted (2026-09-27, explicit owner decision for Blender Phase 5.4).
 
+Note (2026-12-02): in this document "V4" means the old athlete. It was
+vendored from the web and removed on 2026-12-02; git history is the
+archive. "V5" means the athlete: there is one athlete, with no versions.
+The body below is the record as decided; see the update at the end.
+
 ## Context
 
 The owner accepts Route 3A in the
@@ -126,3 +131,41 @@ All other source prohibitions and the Phase 5–7 sequence remain in force.
 V4 and the old evidence remain reproducible. New measurements must identify
 the final asset, source, exact instrument and Cargo artifacts, and renderer
 state; neither historical audit success nor this decision accepts a new skin.
+
+## Update 2026-12-02
+
+The owner decided that there are no athlete versions: "No athlete versions.
+I never intended V4/V5 versioning. There is one athlete, and git history is
+the archive." The consequences for this decision's text:
+
+- The replacement is the athlete. Its files are
+  `assets/replay/authored/rowplay-athlete.blend`, `.glb` and
+  `.contract.json`, and its contract's `assetIdentity` is `rowplay-athlete`.
+  The source exception, the triangle budget and every prohibition above are
+  unchanged.
+- The old athlete's GLB and contract are removed from the tree, so the
+  sentences above that keep its bytes in the tree no longer hold. Git
+  history is the archive. The retained evidence under `docs/evidence/` is
+  unchanged.
+- The web's motion clips, hierarchy and animation block now come from a
+  pinned MIT motion source,
+  `assets/replay/authored/sources/rowplay-athlete-motion.json`. A test-only
+  fixture, the web reference rig (`tests/fixtures/web-reference-rig.glb`
+  and its contract), keeps the pose solver's web parity. Neither adds a
+  human mesh or another anatomical source.
+- The rename changed the reviewed modelled source's bytes. A script
+  renamed four datablocks (the armature data, the mesh data and the two
+  objects) and nothing else. The source's SHA-256 went from
+  `757365b6794199812a5832e247b397d13b433ae1600e06f9d5441f4969f7f6c4` to
+  `909240c3d09f45faf67c52dcf4be4ba977fb90e1deee61e85e94eb9c83e6ebab`. The
+  exported mesh bytes are identical: the GLB's binary chunk is
+  byte-identical before and after, and its JSON differs only by those
+  names. `ASSET_PROVENANCE.md` ("Approved athlete source identity") holds
+  the record.
+- On 2026-12-03 the owner had two SkiErg grip pose actions and four pole
+  reference empties added to the modelled source, for posing the grip by
+  hand. They add no mesh, no anatomy and no other source. The source's
+  SHA-256 went to
+  `6c762299d7ac394951e3bd1c707f803faec02aa051f60bfad840f11b0a4848e0`. The
+  exported GLB is byte-identical. The same record holds the details.
+- This update does not accept the athlete. Phase 5.4 is not complete.

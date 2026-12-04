@@ -1,0 +1,461 @@
+{
+  "about": "The SkiErg grip as posed by hand in rowplay-athlete.blend. Written by tools/blender/ski_grip_pose.py; never edited by hand. The solver does not read this file.",
+  "space": "handInPole is the hand joint's rotation in its pole's frame and wristInPole its position there (metres). The pole's frame: origin at the grip point, +Y up the shaft, +X the athlete's +X made square to the shaft, +Z = X cross Y. digits are each hand joint's rotation in its parent joint. Quaternions x, y, z, w.",
+  "source": "rowplay-athlete.blend",
+  "poses": {
+    "plant": {
+      "step": 0,
+      "hands": {
+        "left": {
+          "handInPole": [
+            0.48882,
+            -0.613062,
+            -0.386932,
+            0.485277
+          ],
+          "wristInPole": [
+            -0.019322,
+            -0.016853,
+            -0.077759
+          ],
+          "digits": {
+            "v4LeftFingers": [
+              0.0,
+              -0.0,
+              0.0,
+              1.0
+            ],
+            "v4LeftIndexDistal": [
+              0.063236,
+              0.000313,
+              -0.002373,
+              0.997996
+            ],
+            "v4LeftIndexIntermediate": [
+              -0.157618,
+              0.002474,
+              -0.069182,
+              0.985071
+            ],
+            "v4LeftIndexProximal": [
+              -0.037259,
+              0.014631,
+              0.090465,
+              0.995095
+            ],
+            "v4LeftMiddleDistal": [
+              0.0346,
+              -0.010908,
+              0.098933,
+              0.994433
+            ],
+            "v4LeftMiddleIntermediate": [
+              -0.129325,
+              0.000103,
+              -0.006942,
+              0.991578
+            ],
+            "v4LeftMiddleProximal": [
+              -0.041469,
+              -0.003109,
+              -0.01973,
+              0.99894
+            ],
+            "v4LeftPinkyDistal": [
+              0.102775,
+              0.000225,
+              -0.016219,
+              0.994572
+            ],
+            "v4LeftPinkyIntermediate": [
+              -0.115546,
+              -3.5e-05,
+              0.035253,
+              0.992676
+            ],
+            "v4LeftPinkyProximal": [
+              -0.039781,
+              -0.043468,
+              -0.275789,
+              0.959411
+            ],
+            "v4LeftRingDistal": [
+              0.117579,
+              -0.010915,
+              0.053216,
+              0.991577
+            ],
+            "v4LeftRingIntermediate": [
+              -0.219667,
+              -0.000186,
+              0.001876,
+              0.975573
+            ],
+            "v4LeftRingProximal": [
+              -0.037457,
+              -0.012407,
+              -0.07679,
+              0.996266
+            ],
+            "v4LeftThumb": [
+              -0.171871,
+              0.00486,
+              0.327711,
+              0.929001
+            ],
+            "v4LeftThumbDistal": [
+              -0.007884,
+              -0.024841,
+              0.19882,
+              0.979689
+            ],
+            "v4LeftThumbIntermediate": [
+              0.025781,
+              0.014879,
+              -0.103944,
+              0.994138
+            ]
+          }
+        },
+        "right": {
+          "handInPole": [
+            0.48874,
+            0.613008,
+            0.386986,
+            0.485382
+          ],
+          "wristInPole": [
+            0.019342,
+            -0.016837,
+            -0.077769
+          ],
+          "digits": {
+            "v4RightFingers": [
+              0.0,
+              0.0,
+              -0.0,
+              1.0
+            ],
+            "v4RightIndexDistal": [
+              0.063461,
+              -0.000695,
+              0.005199,
+              0.997971
+            ],
+            "v4RightIndexIntermediate": [
+              -0.159166,
+              -0.002504,
+              0.069347,
+              0.98481
+            ],
+            "v4RightIndexProximal": [
+              -0.036649,
+              -0.014677,
+              -0.090399,
+              0.995123
+            ],
+            "v4RightMiddleDistal": [
+              0.039436,
+              0.01038,
+              -0.097066,
+              0.994442
+            ],
+            "v4RightMiddleIntermediate": [
+              -0.130674,
+              -0.000107,
+              0.00705,
+              0.9914
+            ],
+            "v4RightMiddleProximal": [
+              -0.040897,
+              0.003074,
+              0.019435,
+              0.99897
+            ],
+            "v4RightPinkyDistal": [
+              0.100929,
+              -0.000235,
+              0.015235,
+              0.994777
+            ],
+            "v4RightPinkyIntermediate": [
+              -0.116036,
+              6e-06,
+              -0.035595,
+              0.992607
+            ],
+            "v4RightPinkyProximal": [
+              -0.039146,
+              0.043632,
+              0.275637,
+              0.959473
+            ],
+            "v4RightRingDistal": [
+              0.110885,
+              0.013812,
+              -0.065403,
+              0.991583
+            ],
+            "v4RightRingIntermediate": [
+              -0.218917,
+              0.000337,
+              -0.003396,
+              0.975738
+            ],
+            "v4RightRingProximal": [
+              -0.037797,
+              0.012465,
+              0.077318,
+              0.996212
+            ],
+            "v4RightThumb": [
+              -0.171871,
+              -0.00486,
+              -0.327711,
+              0.929001
+            ],
+            "v4RightThumbDistal": [
+              -0.030877,
+              0.029938,
+              -0.201088,
+              0.978629
+            ],
+            "v4RightThumbIntermediate": [
+              0.025781,
+              -0.014879,
+              0.103945,
+              0.994138
+            ]
+          }
+        }
+      }
+    },
+    "release": {
+      "step": 651,
+      "hands": {
+        "left": {
+          "handInPole": [
+            0.598798,
+            -0.376086,
+            -0.598798,
+            0.376086
+          ],
+          "wristInPole": [
+            -0.036657,
+            0.031281,
+            -0.066193
+          ],
+          "digits": {
+            "v4LeftFingers": [
+              0.0,
+              -0.0,
+              0.0,
+              1.0
+            ],
+            "v4LeftIndexDistal": [
+              0.063236,
+              0.000313,
+              -0.002373,
+              0.997996
+            ],
+            "v4LeftIndexIntermediate": [
+              -0.157618,
+              0.002474,
+              -0.069182,
+              0.985071
+            ],
+            "v4LeftIndexProximal": [
+              -0.037259,
+              0.014631,
+              0.090465,
+              0.995095
+            ],
+            "v4LeftMiddleDistal": [
+              0.0346,
+              -0.010908,
+              0.098933,
+              0.994433
+            ],
+            "v4LeftMiddleIntermediate": [
+              -0.129325,
+              0.000103,
+              -0.006942,
+              0.991578
+            ],
+            "v4LeftMiddleProximal": [
+              -0.041469,
+              -0.003109,
+              -0.01973,
+              0.99894
+            ],
+            "v4LeftPinkyDistal": [
+              0.102775,
+              0.000225,
+              -0.016219,
+              0.994572
+            ],
+            "v4LeftPinkyIntermediate": [
+              -0.115546,
+              -3.5e-05,
+              0.035253,
+              0.992676
+            ],
+            "v4LeftPinkyProximal": [
+              -0.039781,
+              -0.043468,
+              -0.275789,
+              0.959411
+            ],
+            "v4LeftRingDistal": [
+              0.117579,
+              -0.010916,
+              0.053216,
+              0.991577
+            ],
+            "v4LeftRingIntermediate": [
+              -0.219667,
+              -0.000186,
+              0.001876,
+              0.975573
+            ],
+            "v4LeftRingProximal": [
+              -0.037457,
+              -0.012407,
+              -0.07679,
+              0.996266
+            ],
+            "v4LeftThumb": [
+              -0.171871,
+              0.00486,
+              0.327711,
+              0.929001
+            ],
+            "v4LeftThumbDistal": [
+              -0.007884,
+              -0.024841,
+              0.19882,
+              0.979689
+            ],
+            "v4LeftThumbIntermediate": [
+              0.025781,
+              0.014879,
+              -0.103945,
+              0.994138
+            ]
+          }
+        },
+        "right": {
+          "handInPole": [
+            0.599465,
+            0.375022,
+            0.599465,
+            0.375022
+          ],
+          "wristInPole": [
+            0.036658,
+            0.031543,
+            -0.066083
+          ],
+          "digits": {
+            "v4RightFingers": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "v4RightIndexDistal": [
+              0.063461,
+              -0.000695,
+              0.005199,
+              0.997971
+            ],
+            "v4RightIndexIntermediate": [
+              -0.159166,
+              -0.002504,
+              0.069347,
+              0.98481
+            ],
+            "v4RightIndexProximal": [
+              -0.036649,
+              -0.014677,
+              -0.090399,
+              0.995123
+            ],
+            "v4RightMiddleDistal": [
+              0.039436,
+              0.01038,
+              -0.097066,
+              0.994442
+            ],
+            "v4RightMiddleIntermediate": [
+              -0.130674,
+              -0.000107,
+              0.00705,
+              0.9914
+            ],
+            "v4RightMiddleProximal": [
+              -0.040897,
+              0.003074,
+              0.019435,
+              0.99897
+            ],
+            "v4RightPinkyDistal": [
+              0.100929,
+              -0.000235,
+              0.015235,
+              0.994777
+            ],
+            "v4RightPinkyIntermediate": [
+              -0.116036,
+              6e-06,
+              -0.035595,
+              0.992607
+            ],
+            "v4RightPinkyProximal": [
+              -0.039146,
+              0.043632,
+              0.275637,
+              0.959473
+            ],
+            "v4RightRingDistal": [
+              0.110885,
+              0.013812,
+              -0.065403,
+              0.991583
+            ],
+            "v4RightRingIntermediate": [
+              -0.218917,
+              0.000337,
+              -0.003396,
+              0.975738
+            ],
+            "v4RightRingProximal": [
+              -0.037797,
+              0.012465,
+              0.077318,
+              0.996212
+            ],
+            "v4RightThumb": [
+              -0.171871,
+              -0.00486,
+              -0.327711,
+              0.929001
+            ],
+            "v4RightThumbDistal": [
+              -0.030877,
+              0.029938,
+              -0.201088,
+              0.978629
+            ],
+            "v4RightThumbIntermediate": [
+              0.025781,
+              -0.014879,
+              0.103944,
+              0.994138
+            ]
+          }
+        }
+      }
+    }
+  }
+}

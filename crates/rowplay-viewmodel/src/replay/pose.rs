@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Posing the V4 athlete for one frame (Phase 5b spec R2): the clip time from
+//! Posing the athlete for one frame (Phase 5b spec R2): the clip time from
 //! the stroke pose (web `clipFraction`), the sampled clip over the rest pose,
 //! then the contact pass — pelvis alignment and a two-bone solve on each arm
 //! and leg toward the rig's contact targets (Studio
@@ -15,9 +15,7 @@
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::bike_equipment::HOOD_RADIUS;
-use rowplay_core::replay::hand_grip::{
-    HAND_FIST_CENTRE, hand_channel_centre, hand_curl_axis, hand_long_axis, hand_palm_normal_out,
-};
+use rowplay_core::replay::hand_grip::{HAND_FIST_CENTRE, HandFrame, hand_channel_centre};
 use rowplay_core::replay::rig_pose::{BikeErgRigPose, RowerRigPose, SkiErgRigPose, SportRigPose};
 use rowplay_core::replay::row_equipment::SCULL_GRIP_RADIUS;
 use rowplay_core::replay::row_equipment::{
@@ -27,11 +25,11 @@ use rowplay_core::replay::two_bone::{
     add, cross, dot, length, scale, solve_rigid_contact3d, solve3d, sub,
 };
 use rowplay_core::replay::wrist::{
-    WristMetrics, WristRest, constrain_wrist_frame, orient_hand_to_grip_channel,
-    refine_grip_spin_for_wrist, refine_grip_tilt_for_wrist,
+    WristMetrics, WristRest, constrain_wrist_frame, grip_spin_angle, grip_tilt_angle,
+    orient_hand_with_frame, refine_grip_spin_with_axis, refine_grip_tilt_with_frame,
 };
 
-use super::athlete::{AssetError, Clip, LocalTransform, V4Athlete};
+use super::athlete::{AssetError, Athlete, Clip, LocalTransform};
 use super::frame;
 use super::grip::{
     GripFrame, ROWER_PALM_TILT, ROWER_PALM_TILT_COMFORT, SKI_FLAT_MAX_SPIN, SKI_PALM_TILT,
@@ -507,6 +505,83 @@ pub struct Posed {
     /// renderer packs these as the oar rotations; `oar_sweep` alone is only
     /// the solve's branch fallback.
     pub oar_yaw: Option<[f64; 2]>,
+    /// BikeErg, modelled athletes only (ADR 0020): the forward hip hinge
+    /// solved from the athlete's reach, radians. `None` for V4.
+    pub hip_hinge: Option<f64>,
+}
+
+/// Reach adaptation for a modelled athlete (ADR 0020).
+///
+/// The web's motion and contact targets are sized for the web's hero
+/// athlete, whose shoulder-to-wrist length is not a person's. The modelled
+/// athlete keeps the contract's meaning and adapts its size from its own
+/// measured reach. The web reference rig (the web's hero athlete without
+/// its mesh, used by the parity tests) takes none of these paths: on it the
+/// solver keeps the web's motion exactly.
+pub mod adaptation {
+    use rowplay_core::models::Sport;
+
+    /// SkiErg: how far past opposite the forearm is still read as past
+    /// opposite about the shaft, a quarter turn. Past that it is read as
+    /// coming round the other way, like the web's angle.
+    pub const SKI_SPIN_PAST_OPPOSITE: f64 = std::f64::consts::FRAC_PI_2;
+
+    /// The web reference rig's arm reach per sport, metres: upper arm plus
+    /// forearm plus the distance from the wrist to the sport's grip channel
+    /// centre, at rest. `the_reference_reach_is_the_web_rigs_measured_reach`
+    /// derives these from `tests/fixtures/web-reference-rig.glb`.
+    #[must_use]
+    pub fn reference_arm_reach(sport: Sport) -> f64 {
+        match sport {
+            Sport::Rower => REFERENCE_REACH_ROWER,
+            Sport::Skierg => REFERENCE_REACH_SKIERG,
+            Sport::Bike => REFERENCE_REACH_BIKE,
+        }
+    }
+    /// See [`reference_arm_reach`].
+    pub const REFERENCE_REACH_ROWER: f64 = 0.801_855_477_285_968_5;
+    /// See [`reference_arm_reach`].
+    pub const REFERENCE_REACH_SKIERG: f64 = 0.807_784_273_914_399_2;
+    /// See [`reference_arm_reach`].
+    pub const REFERENCE_REACH_BIKE: f64 = 0.806_711_490_900_320_5;
+    /// The largest fraction of its reach that the web reference rig uses on
+    /// the BikeErg bar over the cycle (shoulder-to-grip distance over reach). The hip hinge
+    /// gives a modelled athlete the same arm extension.
+    pub const BIKE_REFERENCE_EXTENSION: f64 = 0.978_530_576_426_840_5;
+    /// The web's margin inside the arm's reach for the SkiErg pole solve
+    /// (`SKI_MAX_REACH` is the rig's arm less 0.02 m).
+    pub const SKI_REACH_MARGIN: f64 = 0.02;
+    /// Plausibility bound of the BikeErg hip hinge: the torso angle from
+    /// the horizontal, hip joint centre to shoulder joint centre, never
+    /// goes below this. 40 degrees is the lower edge of the "fitness
+    /// cyclists" range (40 to 50 degrees, hands on the hoods) in Holliday
+    /// and Swart, "Anthropometrics, flexibility and training history as
+    /// determinants for bicycle configuration", Sports Medicine and Health
+    /// Science 3(2), 2021, Table 2 (after Pruitt and Matheny 2006), which
+    /// defines the angle between those two joint centres.
+    pub const BIKE_MIN_TORSO_ANGLE: f64 = 40.0 * std::f64::consts::PI / 180.0;
+    /// Plausibility bound of the SkiErg hip hinge: the hip angle (shoulder
+    /// midpoint, hip joint midpoint, knee midpoint) the hinge may move
+    /// toward, radians. 92 degrees is the smallest mean minimum during the
+    /// poling phase and 148 degrees the largest mean angle at its start, in
+    /// Lindinger, Holmberg, Stöggl and Müller, "Different technical
+    /// strategies and biomechanical aspects of double poling in elite
+    /// cross-country skiing", ISBS 2005 (Beijing), pp. 206-209, Table 1:
+    /// eleven elite skiers double poling on roller skis at 85 % of maximal
+    /// velocity, hip angle by goniometer. It is double poling, the movement
+    /// the SkiErg trains, not a measurement on a SkiErg; Concept2's
+    /// technique pages give no angle.
+    ///
+    /// The bound is one-sided, because the web's own motion already holds
+    /// the hip angle under the range for part of the cycle (the reference
+    /// rig: 58.6 to 101.3 degrees). The hinge flexes the trunk only while
+    /// the angle stays at or over the least, and extends it only while the
+    /// angle stays at or under the most. It never moves the angle away
+    /// from the range.
+    pub const SKI_HIP_ANGLE_RANGE: (f64, f64) = (
+        92.0 * std::f64::consts::PI / 180.0,
+        148.0 * std::f64::consts::PI / 180.0,
+    );
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -565,14 +640,15 @@ fn effective_hand_offset(sport: Sport, side: f64, authored: [f64; 3]) -> [f64; 3
 /// offset in its parent (the forearm), the rest orientation is aligned so
 /// the hand's long axis continues that bone axis, and flexion/deviation
 /// complete the triad off the curl axis.
-fn build_wrist_rest(athlete: &V4Athlete, hand: usize, side: f64) -> WristRest {
+fn build_wrist_rest(athlete: &Athlete, hand: usize, side: f64) -> WristRest {
+    let frame = athlete.hand_frame(side);
     let rest = &athlete.joints[hand];
     let bone_axis_local = normalised_or(rest.translation, [0.0, 1.0, 0.0]);
     let mut hand_rest = rest.rotation;
-    let long_in_forearm = rotate(hand_rest, hand_long_axis(side));
+    let long_in_forearm = rotate(hand_rest, frame.long_axis);
     let align = rotation_between(long_in_forearm, bone_axis_local);
     hand_rest = normalise(quat_mul(align, hand_rest));
-    let mut flex = rotate(hand_rest, hand_curl_axis(side));
+    let mut flex = rotate(hand_rest, frame.curl_axis);
     let along = dot(flex, bone_axis_local);
     flex = [
         flex[0] - bone_axis_local[0] * along,
@@ -602,6 +678,9 @@ pub struct PoseSolver {
     bindings: [Binding; 4],
     /// Wrist rest frames (left, right) the budget pass measures against.
     wrists: [WristRest; 2],
+    /// Measured axes in each athlete hand's own rest basis.
+    hands: [HandFrame; 2],
+    modelled_hands: bool,
 }
 
 impl PoseSolver {
@@ -622,7 +701,7 @@ impl PoseSolver {
     ///
     /// # Errors
     /// A contact bone without two ancestors, or a broken hierarchy.
-    pub fn new(athlete: &V4Athlete) -> Result<Self, AssetError> {
+    pub fn new(athlete: &Athlete) -> Result<Self, AssetError> {
         let parent: Vec<Option<usize>> = athlete.joints.iter().map(|joint| joint.parent).collect();
         let mut order = Vec::with_capacity(parent.len());
         let mut queue: Vec<usize> = (0..parent.len()).filter(|&i| parent[i].is_none()).collect();
@@ -681,7 +760,433 @@ impl PoseSolver {
                 build_wrist_rest(athlete, bindings[0].terminal, -1.0),
                 build_wrist_rest(athlete, bindings[1].terminal, 1.0),
             ],
+            hands: [athlete.hand_frame(-1.0), athlete.hand_frame(1.0)],
+            modelled_hands: !athlete.hand_calibration.is_empty(),
         })
+    }
+
+    /// Whether this athlete takes the ADR 0020 reach adaptation (the
+    /// modelled athlete does; the web reference rig does not).
+    #[must_use]
+    pub fn adapts_to_reach(&self) -> bool {
+        self.modelled_hands
+    }
+
+    /// The arm reach per hand (left, right) for `sport`, metres: upper arm
+    /// plus forearm plus the distance from the wrist to the sport's grip
+    /// channel centre, from the rest skeleton.
+    #[must_use]
+    pub fn arm_reach(&self, athlete: &Athlete, sport: Sport) -> [f64; 2] {
+        let one = |index: usize, side: f64| {
+            let binding = &self.bindings[index];
+            length(athlete.joints[binding.lower].translation)
+                + length(athlete.joints[binding.terminal].translation)
+                + length(self.hand_offset(sport, side, binding.offset))
+        };
+        [one(0, -1.0), one(1, 1.0)]
+    }
+
+    /// The rig's targets adapted to a modelled athlete's reach (ADR 0020).
+    /// V4, and every sport but the SkiErg, get `targets` back unchanged.
+    ///
+    /// SkiErg: the web's hand arc is sized for the rig's arm. Each hand
+    /// target is scaled toward the athlete's own shoulder by the ratio of
+    /// its reach to the reference reach, then put back on the rigid pole:
+    /// the nearest point at pole length from the tip that the arm reaches.
+    /// The pole tips, and so the plants and baskets, stay where the web
+    /// puts them.
+    #[must_use]
+    pub fn adapt_targets(
+        &self,
+        athlete: &Athlete,
+        sport: Sport,
+        clip: &Clip,
+        clip_time: f64,
+        targets: &RigTargets,
+    ) -> RigTargets {
+        let mut out = *targets;
+        let (true, Sport::Skierg, Some(mut poles)) = (self.modelled_hands, sport, out.poles) else {
+            return out;
+        };
+        let mut work = Workspace::new(athlete.sample(clip, clip_time), &self.parent, &self.order);
+        let shift = sub(targets.contacts.pelvis, work.world_pos[self.hips]);
+        work.locals[self.hips].translation = add(work.locals[self.hips].translation, shift);
+        work.recompute_subtree(self.hips);
+        let reach = self.arm_reach(athlete, sport);
+        let reference = adaptation::reference_arm_reach(sport);
+        for index in 0..2 {
+            let shoulder = work.world_pos[self.bindings[index].upper];
+            let ratio = (reach[index] / reference).min(1.0);
+            let pole = &mut poles[index];
+            let desired = add(shoulder, scale(sub(pole.root, shoulder), ratio));
+            let (root, _feasible) = solve_rigid_contact3d(
+                shoulder,
+                desired,
+                pole.tip,
+                geometry::SKI_POLE_LENGTH,
+                0.0,
+                reach[index] - adaptation::SKI_REACH_MARGIN,
+            );
+            pole.root = root;
+            pole.direction = normalised_or(sub(pole.tip, root), pole.direction);
+        }
+        out.contacts.left_hand = poles[0].root;
+        out.contacts.right_hand = poles[1].root;
+        out.poles = Some(poles);
+        out
+    }
+
+    /// The unrefined grip-channel orientation of one hand (web
+    /// `orientHandToGripChannel`), before the sport's wrist refinements.
+    fn channel_orientation(&self, side: f64, frame: &GripFrame) -> [f64; 4] {
+        let hand_frame = self.hands[usize::from(side >= 0.0)];
+        let roll_local = frame.palm_roll.then_some(hand_frame.palm_normal);
+        orient_hand_with_frame(
+            frame.base,
+            side,
+            frame.radius,
+            frame.shaft_thumbward,
+            frame.roll_reference,
+            roll_local,
+            hand_frame,
+        )
+    }
+
+    /// The SkiErg wrist refinements (web `refineGripSpinForWrist` then
+    /// `refineGripTiltForWrist`) for a forearm direction.
+    ///
+    /// The web reference rig keeps the web's law verbatim. Its spin relief
+    /// clamps a signed angle that wraps at ±π: the forearm exactly opposite
+    /// the hand about the shaft. The web's own motion holds the forearm
+    /// near opposite through the release and the recovery, always on the
+    /// hand's own side of it (measured on the reference rig: at most
+    /// 3.016 rad).
+    ///
+    /// A modelled athlete's forearm goes just past opposite (measured: by
+    /// 0.10 rad at full weight). The wrapped angle changes sign there, the
+    /// clamped relief with it, and the wrist moved 102.3 mm in one step.
+    /// So the athlete reads the angle on the hand's own side: a forearm
+    /// past opposite is past it, up to
+    /// [`adaptation::SKI_SPIN_PAST_OPPOSITE`]. The clamp and the weight are
+    /// the web's.
+    ///
+    /// The tilt relief turns by the sign of an angle that wraps the same
+    /// way (measured: 73.2 mm in one step at the release). The athlete
+    /// fades it out toward the wrap with the web's own guard for this wrap
+    /// in the rower's flat-wrist roll.
+    fn ski_refined(
+        &self,
+        side: f64,
+        mut desired: [f64; 4],
+        hand_frame: HandFrame,
+        shaft: [f64; 3],
+        forearm: [f64; 3],
+    ) -> [f64; 4] {
+        let along = dot(forearm, shaft);
+        let across = length(sub(forearm, scale(shaft, along)));
+        let weight = smoothstep(across, 0.12, 0.35);
+        if weight > 1e-4 {
+            if !self.modelled_hands {
+                desired = refine_grip_spin_with_axis(
+                    desired,
+                    hand_frame.long_axis,
+                    shaft,
+                    forearm,
+                    SKI_FLAT_MAX_SPIN * weight,
+                );
+            } else if let Some(angle) =
+                grip_spin_angle(desired, hand_frame.long_axis, shaft, forearm)
+            {
+                let mut own = -side * angle;
+                if own < adaptation::SKI_SPIN_PAST_OPPOSITE - std::f64::consts::PI {
+                    own += 2.0 * std::f64::consts::PI;
+                }
+                let clamp = SKI_FLAT_MAX_SPIN * weight;
+                let relief = -side * own.clamp(-clamp, clamp);
+                if relief.abs() >= 1e-6 {
+                    desired = normalise(quat_mul(
+                        axis_angle(normalised_or(shaft, [0.0, 1.0, 0.0]), relief),
+                        desired,
+                    ));
+                }
+            }
+        }
+        let fade = if self.modelled_hands {
+            grip_tilt_angle(desired, hand_frame, forearm).map_or(1.0, wrap_guard)
+        } else {
+            1.0
+        };
+        refine_grip_tilt_with_frame(
+            desired,
+            hand_frame,
+            forearm,
+            SKI_PALM_TILT_COMFORT,
+            SKI_PALM_TILT,
+            fade,
+        )
+    }
+
+    /// SkiErg: how much of its reach the longer-stretched arm needs with
+    /// the trunk flexed by `angle` about the hip bone: shoulder-to-wrist
+    /// distance over the limb solve's own limit, so above 1 the hand
+    /// cannot close.
+    ///
+    /// It runs the solver's own first arm solve on a copy of the pose and
+    /// reads the forearm from it, as the wrist refinements do. An estimate
+    /// from the shoulder-to-wrist chord differed from the solved wrist and
+    /// left up to 3.6 mm open.
+    fn ski_arm_demand(
+        &self,
+        work: &Workspace<'_>,
+        bindings: &[Binding; 4],
+        targets: &ContactTargets,
+        frames: &[GripFrame; 2],
+        angle: f64,
+    ) -> f64 {
+        let mut trial = work.copy();
+        if angle != 0.0 {
+            let world = quat_mul(
+                axis_angle([1.0, 0.0, 0.0], angle),
+                trial.world_rot[self.hips],
+            );
+            trial.set_world_rotation(self.hips, world);
+        }
+        let mut worst = 0.0f64;
+        for (index, side, target) in [
+            (0usize, -1.0f64, targets.left_hand),
+            (1, 1.0, targets.right_hand),
+        ] {
+            let binding = &bindings[index];
+            let frame = &frames[index];
+            let shoulder = trial.world_pos[binding.upper];
+            let measured = (
+                length(sub(trial.world_pos[binding.lower], shoulder)),
+                length(sub(
+                    trial.world_pos[binding.terminal],
+                    trial.world_pos[binding.lower],
+                )),
+            );
+            let (clamped, _) = trial.clamp_hand_target(binding, target);
+            let hint = project_bend_hint(frame.ski_bend_hint, shoulder, clamped);
+            trial.solve_limb_measured(binding, clamped, hint, Some(measured), true);
+            let forearm = normalised_or(
+                sub(
+                    trial.world_pos[binding.terminal],
+                    trial.world_pos[binding.lower],
+                ),
+                [0.0, -1.0, 0.0],
+            );
+            let refined = self.ski_refined(
+                side,
+                self.channel_orientation(side, frame),
+                self.hands[index],
+                frame.shaft_thumbward,
+                forearm,
+            );
+            let s = trial.world_scale[binding.terminal];
+            let offset = [
+                binding.offset[0] * s[0],
+                binding.offset[1] * s[1],
+                binding.offset[2] * s[2],
+            ];
+            let wrist = sub(target, rotate(refined, offset));
+            let limit = measured.0 + measured.1 - LIMB_REACH_MARGIN;
+            worst = worst.max(length(sub(wrist, shoulder)) / limit);
+        }
+        worst
+    }
+
+    /// SkiErg: the hip angle (shoulders, hip joints, knees; degrees of
+    /// arc in radians) with the trunk flexed by `angle` and the feet
+    /// re-closed on the skis.
+    fn ski_hip_angle(
+        &self,
+        work: &Workspace<'_>,
+        bindings: &[Binding; 4],
+        targets: &ContactTargets,
+        angle: f64,
+    ) -> f64 {
+        let mut trial = work.copy();
+        let world = quat_mul(
+            axis_angle([1.0, 0.0, 0.0], angle),
+            trial.world_rot[self.hips],
+        );
+        trial.set_world_rotation(self.hips, world);
+        trial.solve_limb_contact(&bindings[2], targets.left_foot);
+        trial.solve_limb_contact(&bindings[3], targets.right_foot);
+        let mid = |a: usize, b: usize| scale(add(trial.world_pos[a], trial.world_pos[b]), 0.5);
+        let hip = mid(bindings[2].upper, bindings[3].upper);
+        let trunk = normalised_or(
+            sub(mid(bindings[0].upper, bindings[1].upper), hip),
+            [0.0, 1.0, 0.0],
+        );
+        let thigh = normalised_or(
+            sub(mid(bindings[2].lower, bindings[3].lower), hip),
+            [0.0, -1.0, 0.0],
+        );
+        dot(trunk, thigh).clamp(-1.0, 1.0).acos()
+    }
+
+    /// SkiErg, modelled athletes (ADR 0020): the smallest trunk turn about
+    /// the hip bone (radians; flexion positive, extension negative) that
+    /// brings both arms inside their reach of the grips, on top of the arc
+    /// scale. The pelvis and the poles stay where the web puts them, and
+    /// the legs re-close on the skis.
+    ///
+    /// The direction is the one that shortens the demand. The size is
+    /// bounded by [`adaptation::SKI_HIP_ANGLE_RANGE`], read on the hip
+    /// angle after the legs re-close. Where the bound stops the hinge
+    /// short, it returns the bound and the residual stays open.
+    fn solve_ski_hip_hinge(
+        &self,
+        work: &Workspace<'_>,
+        bindings: &[Binding; 4],
+        targets: &ContactTargets,
+        frames: &[GripFrame; 2],
+    ) -> f64 {
+        let demand = |angle: f64| self.ski_arm_demand(work, bindings, targets, frames, angle);
+        let limit = 1.0;
+        if demand(0.0) <= limit {
+            return 0.0;
+        }
+        let hip = |angle: f64| self.ski_hip_angle(work, bindings, targets, angle);
+        let (least, most) = adaptation::SKI_HIP_ANGLE_RANGE;
+        // Flexing forward closes the hip angle; extending opens it.
+        let direction = if demand(0.01) < demand(-0.01) {
+            1.0
+        } else {
+            -1.0
+        };
+        let allowed = |size: f64| {
+            let angle = hip(direction * size);
+            if direction > 0.0 {
+                angle >= least
+            } else {
+                angle <= most
+            }
+        };
+        let mut bound = 0.0;
+        if allowed(0.0) {
+            let (mut low, mut high) = (0.0, std::f64::consts::FRAC_PI_2);
+            for _ in 0..30 {
+                let mid = 0.5 * (low + high);
+                if allowed(mid) {
+                    low = mid;
+                } else {
+                    high = mid;
+                }
+            }
+            bound = low;
+        }
+        if demand(direction * bound) > limit {
+            return direction * bound;
+        }
+        let (mut low, mut high) = (0.0, bound);
+        for _ in 0..40 {
+            let mid = 0.5 * (low + high);
+            if demand(direction * mid) <= limit {
+                high = mid;
+            } else {
+                low = mid;
+            }
+        }
+        direction * high
+    }
+
+    /// The smallest forward hip hinge (radians, about the lateral axis
+    /// through the hip bone) that brings both shoulders within the
+    /// reference arm extension of their bar targets, bounded by
+    /// [`adaptation::BIKE_MIN_TORSO_ANGLE`].
+    fn solve_bike_hip_hinge(
+        &self,
+        work: &Workspace<'_>,
+        bindings: &[Binding; 4],
+        targets: &ContactTargets,
+    ) -> f64 {
+        let pivot = work.world_pos[self.hips];
+        let turned = |point: [f64; 3], angle: f64| {
+            add(
+                pivot,
+                rotate(axis_angle([1.0, 0.0, 0.0], angle), sub(point, pivot)),
+            )
+        };
+        let reach = |binding: &Binding| {
+            length(work.locals[binding.lower].translation)
+                + length(work.locals[binding.terminal].translation)
+                + length(binding.offset)
+        };
+        let shoulders = [
+            work.world_pos[bindings[0].upper],
+            work.world_pos[bindings[1].upper],
+        ];
+        let hands = [targets.left_hand, targets.right_hand];
+        let limits = [
+            reach(&bindings[0]) * adaptation::BIKE_REFERENCE_EXTENSION,
+            reach(&bindings[1]) * adaptation::BIKE_REFERENCE_EXTENSION,
+        ];
+        let reaches = |angle: f64| {
+            (0..2).all(|i| length(sub(hands[i], turned(shoulders[i], angle))) <= limits[i])
+        };
+        // Hip joint centres: the parents' origins of the two leg chains.
+        let hip_joints = [
+            work.world_pos[bindings[2].upper],
+            work.world_pos[bindings[3].upper],
+        ];
+        let torso_angle = |angle: f64| {
+            let hip = scale(
+                add(turned(hip_joints[0], angle), turned(hip_joints[1], angle)),
+                0.5,
+            );
+            let shoulder = scale(
+                add(turned(shoulders[0], angle), turned(shoulders[1], angle)),
+                0.5,
+            );
+            let rise = sub(shoulder, hip);
+            rise[1].atan2(rise[2].abs())
+        };
+        if reaches(0.0) {
+            return 0.0;
+        }
+        // The plausibility bound first: the largest hinge that keeps the
+        // torso at or above the minimum angle.
+        let mut bound = 0.0;
+        if torso_angle(0.0) > adaptation::BIKE_MIN_TORSO_ANGLE {
+            let (mut low, mut high) = (0.0, std::f64::consts::FRAC_PI_2);
+            for _ in 0..40 {
+                let mid = 0.5 * (low + high);
+                if torso_angle(mid) >= adaptation::BIKE_MIN_TORSO_ANGLE {
+                    low = mid;
+                } else {
+                    high = mid;
+                }
+            }
+            bound = low;
+        }
+        if !reaches(bound) {
+            return bound;
+        }
+        let (mut low, mut high) = (0.0, bound);
+        for _ in 0..40 {
+            let mid = 0.5 * (low + high);
+            if reaches(mid) {
+                high = mid;
+            } else {
+                low = mid;
+            }
+        }
+        high
+    }
+
+    fn hand_offset(&self, sport: Sport, side: f64, authored: [f64; 3]) -> [f64; 3] {
+        if !self.modelled_hands {
+            return effective_hand_offset(sport, side, authored);
+        }
+        let radius = match sport {
+            Sport::Rower => SCULL_GRIP_RADIUS,
+            Sport::Skierg => rowplay_core::replay::ski_equipment::POLE_GRIP_RADIUS,
+            Sport::Bike => HOOD_RADIUS,
+        };
+        self.hands[usize::from(side >= 0.0)].channel_centre(radius)
     }
 
     /// Pose the athlete: sample `clip` at the stroke's clip time, align the
@@ -692,7 +1197,7 @@ impl PoseSolver {
     #[must_use]
     pub fn pose(
         &self,
-        athlete: &V4Athlete,
+        athlete: &Athlete,
         sport: Sport,
         clip: &Clip,
         clip_time: f64,
@@ -717,11 +1222,11 @@ impl PoseSolver {
         // equipment sits at. See [`effective_hand_offset`].
         let bindings = [
             Binding {
-                offset: effective_hand_offset(sport, -1.0, self.bindings[0].offset),
+                offset: self.hand_offset(sport, -1.0, self.bindings[0].offset),
                 ..self.bindings[0]
             },
             Binding {
-                offset: effective_hand_offset(sport, 1.0, self.bindings[1].offset),
+                offset: self.hand_offset(sport, 1.0, self.bindings[1].offset),
                 ..self.bindings[1]
             },
             self.bindings[2],
@@ -755,6 +1260,33 @@ impl PoseSolver {
                 work.locals[self.hips].translation[1] += lift;
                 work.recompute_subtree(self.hips);
             }
+        }
+
+        // ADR 0020: a modelled athlete hinges forward at the hip until its
+        // arms have the extension the web reference rig's have on the same bar. The pelvis
+        // stays on its target; the legs re-close on the pedals below.
+        let mut hip_hinge = None;
+        if self.modelled_hands && sport == Sport::Bike {
+            let angle = self.solve_bike_hip_hinge(&work, &bindings, &targets);
+            if angle > 0.0 {
+                let world = quat_mul(
+                    axis_angle([1.0, 0.0, 0.0], angle),
+                    work.world_rot[self.hips],
+                );
+                work.set_world_rotation(self.hips, world);
+            }
+            hip_hinge = Some(angle);
+        }
+        if self.modelled_hands && sport == Sport::Skierg {
+            let angle = self.solve_ski_hip_hinge(&work, &bindings, &targets, &frames);
+            if angle != 0.0 {
+                let world = quat_mul(
+                    axis_angle([1.0, 0.0, 0.0], angle),
+                    work.world_rot[self.hips],
+                );
+                work.set_world_rotation(self.hips, world);
+            }
+            hip_hinge = Some(angle);
         }
 
         // RowErg arm-authority composition (web `placeArms`): the `armDraw`
@@ -873,7 +1405,11 @@ impl PoseSolver {
             let binding = bindings[index];
             let solve_target = if is_hand {
                 let (clamped, forgiven) = work.clamp_hand_target(&binding, target);
-                if forgiven {
+                // A modelled athlete's residual is always against the real
+                // target. Forgiving a shortfall moves the target, and the
+                // switch at the tolerance moved the hand in one step
+                // (measured 83 mm, SkiErg step 454).
+                if forgiven && !self.modelled_hands {
                     if index == 0 {
                         effective.left_hand = clamped;
                     } else {
@@ -1087,6 +1623,7 @@ impl PoseSolver {
         }
         Posed {
             oar_yaw,
+            hip_hinge,
             locals: work.locals,
             residuals,
             wrist,
@@ -1131,19 +1668,8 @@ impl PoseSolver {
                 [0.0, -1.0, 0.0]
             }
         });
-        let roll_local = if frame.palm_roll {
-            Some(hand_palm_normal_out(side))
-        } else {
-            None
-        };
-        let mut desired = orient_hand_to_grip_channel(
-            frame.base,
-            side,
-            frame.radius,
-            frame.shaft_thumbward,
-            frame.roll_reference,
-            roll_local,
-        );
+        let hand_frame = self.hands[usize::from(side >= 0.0)];
+        let mut desired = self.channel_orientation(side, frame);
         let shaft = frame.shaft_thumbward;
         let across = |direction: [f64; 3]| -> f64 {
             let along = dot(direction, shaft);
@@ -1151,33 +1677,17 @@ impl PoseSolver {
         };
         match sport {
             Sport::Skierg => {
-                let weight = smoothstep(across(forearm), 0.12, 0.35);
-                if weight > 1e-4 {
-                    desired = refine_grip_spin_for_wrist(
-                        desired,
-                        side,
-                        shaft,
-                        forearm,
-                        SKI_FLAT_MAX_SPIN * weight,
-                    );
-                }
-                desired = refine_grip_tilt_for_wrist(
-                    desired,
-                    side,
-                    forearm,
-                    SKI_PALM_TILT_COMFORT,
-                    SKI_PALM_TILT,
-                    1.0,
-                );
+                desired = self.ski_refined(side, desired, hand_frame, shaft, forearm);
             }
             Sport::Rower => {
                 let weight = frame.flat_window * smoothstep(across(forearm), 0.12, 0.3);
                 if weight > 1e-4 {
-                    desired = flat_wrist_roll(desired, side, shaft, forearm, weight);
+                    desired =
+                        flat_wrist_roll(desired, hand_frame.long_axis, shaft, forearm, weight);
                 }
-                desired = refine_grip_tilt_for_wrist(
+                desired = refine_grip_tilt_with_frame(
                     desired,
-                    side,
+                    hand_frame,
                     forearm,
                     ROWER_PALM_TILT_COMFORT,
                     ROWER_PALM_TILT,
@@ -1254,6 +1764,13 @@ impl PoseSolver {
     }
 }
 
+/// The web's guard for a signed angle that wraps at ±π (`placeArms`): 1
+/// away from the wrap, fading to 0 within 0.6 rad of it and 0 inside
+/// 0.15 rad.
+fn wrap_guard(angle: f64) -> f64 {
+    smoothstep(std::f64::consts::PI - angle.abs(), 0.15, 0.6)
+}
+
 /// Rower flat-wrist roll (web `placeArms`): an explicit extra rotation about
 /// the shaft laying the hand's long axis onto the solved forearm —
 /// Concept2's "wrists should be flat" made literal. The weight fades through
@@ -1261,7 +1778,7 @@ impl PoseSolver {
 /// wrap, so the applied roll goes smoothly to zero on both sides of it.
 fn flat_wrist_roll(
     hand: [f64; 4],
-    side: f64,
+    long_axis: [f64; 3],
     shaft: [f64; 3],
     forearm: [f64; 3],
     weight: f64,
@@ -1270,7 +1787,7 @@ fn flat_wrist_roll(
         let along = dot(direction, shaft);
         sub(direction, scale(shaft, along))
     };
-    let long = project(rotate(hand, hand_long_axis(side)));
+    let long = project(rotate(hand, long_axis));
     let fore = project(forearm);
     if dot(long, long) <= 1e-8 || dot(fore, fore) <= 1e-8 {
         return hand;
@@ -1280,13 +1797,16 @@ fn flat_wrist_roll(
     let cosine = dot(long, fore).clamp(-1.0, 1.0);
     let sine = dot(cross(long, fore), shaft);
     let angle = sine.atan2(cosine);
-    let wrap_guard = smoothstep(std::f64::consts::PI - angle.abs(), 0.15, 0.6);
-    let applied = angle * weight * wrap_guard;
+    let applied = angle * weight * wrap_guard(angle);
     if applied.abs() < 1e-9 {
         return hand;
     }
     normalise(quat_mul(axis_angle(shaft, applied), hand))
 }
+
+/// The web's absolute margin inside a limb's reach, and outside its folded
+/// length, metres (`solvePositionTowardTarget`).
+const LIMB_REACH_MARGIN: f64 = 0.002;
 
 /// Mutable world-transform workspace over the local pose (Studio
 /// `ReplayAthleteMatrixWorkspace`): changing a joint recomputes only its
@@ -1301,6 +1821,18 @@ struct Workspace<'a> {
 }
 
 impl<'a> Workspace<'a> {
+    /// A copy to try a pose on.
+    fn copy(&self) -> Self {
+        Workspace {
+            locals: self.locals.clone(),
+            parent: self.parent,
+            order: self.order,
+            world_pos: self.world_pos.clone(),
+            world_rot: self.world_rot.clone(),
+            world_scale: self.world_scale.clone(),
+        }
+    }
+
     fn new(locals: Vec<LocalTransform>, parent: &'a [Option<usize>], order: &'a [usize]) -> Self {
         let n = locals.len();
         let mut work = Workspace {
@@ -1385,8 +1917,8 @@ impl<'a> Workspace<'a> {
         let desired = sub(target, offset);
         let first = length(sub(lower, shoulder));
         let second = length(sub(self.world_pos[binding.terminal], lower));
-        let maximum = first + second - 0.002;
-        let minimum = (first - second).abs() + 0.002;
+        let maximum = first + second - LIMB_REACH_MARGIN;
+        let minimum = (first - second).abs() + LIMB_REACH_MARGIN;
         let delta = sub(desired, shoulder);
         let distance = length(delta);
         if distance <= 1e-6 || maximum <= 1e-5 {
@@ -1498,8 +2030,8 @@ impl<'a> Workspace<'a> {
         let offset = self.offset_world(binding.offset, binding.terminal);
         let desired = sub(target, offset);
         let reach = length(sub(desired, root));
-        let maximum = first + second - 0.002;
-        let minimum = (first - second).abs() + 0.002;
+        let maximum = first + second - LIMB_REACH_MARGIN;
+        let minimum = (first - second).abs() + LIMB_REACH_MARGIN;
         let reachable = if reach > maximum && reach > 1e-6 {
             add(root, scale(sub(desired, root), maximum / reach))
         } else if reach < minimum && reach > 1e-6 {
@@ -1640,13 +2172,13 @@ fn rotate(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
 }
 
 /// The rotation taking unit `source` onto unit `target` (Studio `rotation(from:to:)`).
+/// It has no dead zone: an earlier version returned the identity for
+/// directions within 0.256 degrees (`dot > 0.99999`), which neither the web
+/// nor Studio does, and which left an aligned bone that far off its target.
 fn rotation_between(source: [f64; 3], target: [f64; 3]) -> [f64; 4] {
     let from = scale(source, 1.0 / length(source));
     let to = scale(target, 1.0 / length(target));
     let scalar = dot(from, to).clamp(-1.0, 1.0);
-    if scalar > 0.999_99 {
-        return [0.0, 0.0, 0.0, 1.0];
-    }
     if scalar < -0.999_99 {
         let basis = if from[0].abs() < from[1].abs() && from[0].abs() < from[2].abs() {
             [1.0, 0.0, 0.0]
@@ -1692,16 +2224,36 @@ mod tests {
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 
-    fn vendored() -> V4Athlete {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("assets")
-            .join("replay");
-        let bytes = std::fs::read(dir.join("rowplay-athlete-v4.glb")).expect("athlete pack");
-        let contract = std::fs::read_to_string(dir.join("rowplay-athlete-v4.contract.json"))
-            .expect("contract");
-        super::super::athlete::read_v4(&bytes, &contract).expect("V4 pack")
+    /// `rotation_between` turns the source onto the target however close
+    /// they are. With the dead zone it returned the identity under 0.256
+    /// degrees, so the 0.2 degree case here stayed 0.2 degrees off.
+    #[test]
+    fn rotation_between_has_no_dead_zone() {
+        let source = [0.3, -0.5, 0.81];
+        for degrees in [1e-6, 0.01, 0.2, 0.25, 0.3, 5.0] {
+            let turn = axis_angle(
+                {
+                    let axis = cross(source, [0.0, 1.0, 0.0]);
+                    scale(axis, 1.0 / length(axis))
+                },
+                f64::to_radians(degrees),
+            );
+            let target = rotate(turn, source);
+            let turned = rotate(rotation_between(source, target), source);
+            let off = length(sub(turned, target));
+            assert!(off < 1e-12, "{degrees} degrees apart: {off} off");
+        }
+    }
+
+    fn web_reference_rig() -> Athlete {
+        // The web's hero athlete without its mesh: the rig the web recorded
+        // its parity fixtures on (tools/gen-web-reference-rig.py).
+        let bytes = rowplay_fixtures::read_bytes("web-reference-rig.glb").expect("reference rig");
+        let contract = String::from_utf8(
+            rowplay_fixtures::read_bytes("web-reference-rig.contract.json").expect("contract"),
+        )
+        .expect("contract is UTF-8");
+        super::super::athlete::read_athlete(&bytes, &contract).expect("web reference rig")
     }
 
     fn sport_name(sport: Sport) -> &'static str {
@@ -1746,7 +2298,7 @@ mod tests {
     fn rower_wrist_uses_the_same_solved_oar_frame_as_the_equipment() {
         use crate::replay::equipment::{oar_rotations_from_yaws, rotate_vec};
         use crate::replay::grip::{grip_frames, warped_cycle};
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).unwrap();
         let clip = athlete.clip_for("rower").unwrap();
         for step in [0, 380, 760, 1380] {
@@ -2262,7 +2814,7 @@ mod tests {
     /// the grip *toward* the shoulder.
     #[test]
     fn the_rower_pose_composes_the_arm_authority_oar_solve() {
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let Ok(solver) = PoseSolver::new(&athlete) else {
             panic!("solver");
         };
@@ -2354,7 +2906,7 @@ mod tests {
 
     #[test]
     fn the_contact_pass_lands_the_pelvis_and_closes_the_contacts_for_every_sport() {
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).expect("plan");
         for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
             let clip = athlete.clip_for(sport_name(sport)).expect("clip");
@@ -2420,7 +2972,7 @@ mod tests {
         use rowplay_core::replay::wrist::{
             SKI_WRIST_TWIST_KEEP, WRIST_DEVIATION_BUDGET, WRIST_FLEXION_BUDGET, WRIST_TWIST_BUDGET,
         };
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).expect("plan");
         for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
             let clip = athlete.clip_for(sport_name(sport)).expect("clip");
@@ -2696,7 +3248,7 @@ mod tests {
         let oracle = Oracle::load();
         let mut oracle_measured = vec![OracleStep::default(); STEPS];
         let mut oracle_residual = vec![0.0f64; STEPS];
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).expect("plan");
         for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
             let clip = athlete.clip_for(sport_name(sport)).expect("clip");
@@ -3216,7 +3768,7 @@ mod tests {
     fn ski_shoulder_share_engages_on_the_water_and_rests_on_land() {
         // Pose-level: the share is SkiErg-only and engages where the seam
         // demand runs hot.
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).expect("plan");
         use crate::replay::grip::{grip_frames, warped_cycle};
         let poser = |sport: Sport, step: u32| -> Posed {
@@ -3293,7 +3845,7 @@ mod tests {
     fn render_cadence_probe() {
         use crate::replay::equipment::rotate_vec;
         use crate::replay::grip::{grip_frames, warped_cycle};
-        let athlete = vendored();
+        let athlete = web_reference_rig();
         let solver = PoseSolver::new(&athlete).expect("plan");
         const FPS: f64 = 60.0;
         const SPM: f64 = 41.0;
@@ -3371,7 +3923,7 @@ mod tests {
 
     #[test]
     fn a_broken_contract_chain_is_a_named_error() {
-        let mut athlete = vendored();
+        let mut athlete = web_reference_rig();
         athlete.contacts[0].0 = "v4Hips".to_owned();
         let error = PoseSolver::new(&athlete).expect_err("hips have no two ancestors");
         assert!(error.to_string().contains("left-hand"), "{error}");

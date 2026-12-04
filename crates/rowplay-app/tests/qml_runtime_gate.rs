@@ -1172,37 +1172,25 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     } else {
         &["row", "ski", "bike"]
     };
-    // Each sport's closure is the web's own: replay-current-main-grips.json,
-    // which rowplay-core's grip_closure_parity pins to 1e-9. All ten digits
-    // close on the rower's handle and the bike's bar, and both SkiErg pinkies
-    // stay short of the pole grip (8/10). Until #85 every sport logged the
-    // rower's count, because loading a workout kept the rower's table.
-    let grip_fixture: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(repo_root().join("tests/fixtures/replay-current-main-grips.json"))
-            .expect("read the vendored grip fixture"),
-    )
-    .expect("the grip fixture is valid JSON");
-    let expected_contacts = |fixture_sport: &str| -> String {
-        let (mut contacted, mut total) = (0, 0);
-        for side in ["left", "right"] {
-            let digits = grip_fixture["closures"][fixture_sport][side]["contacts"]
-                .as_array()
-                .unwrap_or_else(|| panic!("grip fixture: no {fixture_sport}/{side} contacts"));
-            for digit in digits {
-                total += 1;
-                if digit["contact"].as_bool() == Some(true) {
-                    contacted += 1;
-                }
-            }
-        }
-        format!("{contacted}/{total}")
-    };
+    // The athlete's own digit-contact counts, which rowplay-viewmodel's
+    // `athlete` test derives from the committed pack:
+    //   - RowErg 8/10: both thumbs are open, recorded and not accepted. The
+    //     web's 0.3 rad scull opposition was measured on the web's hand; on
+    //     this athlete's longer first thumb segment it carries the knuckle
+    //     14.6 mm inside the flat handle-end stop. No single value closes all
+    //     three sports, so the thumb stays open until Blender Phase 5.4's
+    //     Layer C.
+    //   - SkiErg 10/10 and BikeErg 10/10.
+    // The web's counts (10/10, 8/10, 10/10) describe the web's hand; the
+    // pure closure keeps its web parity in rowplay-core's
+    // `grip_closure_parity`. A count does not prove contact of the deformed
+    // skin. Until #85 every sport logged the rower's count, because loading
+    // a workout kept the rower's table.
     for sport in sports {
-        let expected = expected_contacts(match *sport {
-            "row" => "rower",
-            "ski" => "skierg",
-            other => other,
-        });
+        let expected = match *sport {
+            "row" => "8/10",
+            _ => "10/10",
+        };
         let grip_needle = format!("replay grip {sport}:");
         let lines: Vec<&str> = combined
             .lines()
@@ -1219,7 +1207,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             assert!(
                 count == expected,
                 "replay grip contacts for {sport}: expected {expected} digit contacts \
-                 (the web's closure), got \"{count}\" in {line}\n\napp log:\n{}",
+                 (the athlete's own closure), got \"{count}\" in {line}\n\napp log:\n{}",
                 common::gate_log_lines(&combined)
             );
         }

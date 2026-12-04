@@ -25,7 +25,7 @@ use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::{
     StrokeTimeline, build_stroke_timeline, fallback_stroke_pose, reduced_motion, stroke_pose_at,
 };
-use rowplay_viewmodel::replay::athlete::V4Athlete;
+use rowplay_viewmodel::replay::athlete::Athlete;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase};
 use rowplay_viewmodel::replay::course::{
     AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Placement, accents, advance_anim_phase, place,
@@ -38,7 +38,8 @@ use rowplay_viewmodel::replay::equipment::{
 };
 use rowplay_viewmodel::replay::frame;
 use rowplay_viewmodel::replay::grip::{
-    closure_options, collect_hand_chains, grip_frames, solve_grip_table, warped_cycle,
+    athlete_closure_options, collect_hand_chains, grip_frames, solve_grip_table_with_frame,
+    warped_cycle,
 };
 use rowplay_viewmodel::replay::hud::{hud_bundle, hud_numbers, hud_strings, race_finished};
 use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
@@ -109,7 +110,7 @@ pub struct ReplayBackend {
     sun_azimuth: f64,
     shadow_target_height: f64,
     // Playback (Phase 5b).
-    athlete: V4Athlete,
+    athlete: Athlete,
     solver: Option<PoseSolver>,
     // Capture-walk close-up camera (T8): frames the athlete's torso and
     // hands instead of the chase view while the phase-shot walk takes a
@@ -212,15 +213,17 @@ impl Default for ReplayBackend {
             eprintln!("replay assets failed validation: {error_text}");
         }
 
+        let athlete = assets::embedded_athlete();
         let mut specs = Vec::new();
         for role in materials::ALL_ROLES {
             let spec = role.spec();
+            let authored = athlete.material_parameters.get(role.as_id());
             specs.push(serde_json::json!({
                 "id": role.as_id(),
                 "themeKey": spec.theme_key,
                 "venue": spec.venue,
-                "metalness": spec.metalness,
-                "roughness": spec.roughness,
+                "metalness": authored.map_or(f64::from(spec.metalness), |p| p.metalness),
+                "roughness": authored.map_or(f64::from(spec.roughness), |p| p.roughness),
                 "ghostOpacity": spec.ghost_opacity(role),
             }));
         }
@@ -248,7 +251,6 @@ impl Default for ReplayBackend {
         let anchors = build_anchors(0);
         let mirror_anchors = build_anchors(1);
 
-        let athlete = assets::embedded_athlete();
         let (solver, load_state, error_text) = match PoseSolver::new(&athlete) {
             Ok(solver) => (Some(solver), load_state, error_text),
             Err(error) if load_state != "error" => {
@@ -1090,12 +1092,17 @@ impl ReplayBackend {
             let Some(chains) = collect_hand_chains(&self.athlete, side) else {
                 continue;
             };
-            let options = closure_options(sport, side);
-            let table = solve_grip_table(&chains, &options, &|helper| {
-                self.athlete
-                    .joint_index(helper)
-                    .map(|index| self.athlete.joints[index].rotation)
-            });
+            let options = athlete_closure_options(&self.athlete, sport, side);
+            let table = solve_grip_table_with_frame(
+                &chains,
+                &options,
+                &|helper| {
+                    self.athlete
+                        .joint_index(helper)
+                        .map(|index| self.athlete.joints[index].rotation)
+                },
+                self.athlete.hand_frame(side),
+            );
             for (helper, rotation) in &table.poses {
                 poses.insert(
                     helper.clone(),
@@ -1244,7 +1251,7 @@ impl ReplayBackend {
         // kept for the equipment pack below: the RowErg oar rotations are the
         // arm-authority yaws solved in the pose pass, not `oar_sweep`.
         let rig = solve_rig_pose(sport, &stroke, distance, self.reduce_motion);
-        let targets = rig_targets(&rig);
+        let mut targets = rig_targets(&rig);
         let mut live_oar_yaw: Option<[f64; 2]> = None;
         if let (Some(solver), Some(clip)) = (&self.solver, self.athlete.clip_for(sport_name(sport)))
         {
@@ -1253,6 +1260,15 @@ impl ReplayBackend {
                 stroke.phase,
                 stroke.drive_frac,
                 clip.drive_end,
+            );
+            // ADR 0020: the modelled athlete's targets follow its reach. The equipment pack below reads the same
+            // adapted poles.
+            targets = solver.adapt_targets(
+                &self.athlete,
+                sport,
+                clip,
+                fraction * f64::from(clip.duration),
+                &targets,
             );
             let posed = solver.pose(
                 &self.athlete,
@@ -1493,7 +1509,7 @@ impl ReplayBackend {
             let g_sport = ghost.sport;
 
             let g_rig = solve_rig_pose(g_sport, &g_stroke, g_distance, self.reduce_motion);
-            let g_targets = rig_targets(&g_rig);
+            let mut g_targets = rig_targets(&g_rig);
             let mut ghost_oar_yaw = None;
             if let (Some(solver), Some(clip)) =
                 (&self.solver, self.athlete.clip_for(sport_name(g_sport)))
@@ -1503,6 +1519,13 @@ impl ReplayBackend {
                     g_stroke.phase,
                     g_stroke.drive_frac,
                     clip.drive_end,
+                );
+                g_targets = solver.adapt_targets(
+                    &self.athlete,
+                    g_sport,
+                    clip,
+                    fraction * f64::from(clip.duration),
+                    &g_targets,
                 );
                 let posed = solver.pose(
                     &self.athlete,
@@ -1957,7 +1980,7 @@ mod tests {
         );
     }
 
-    /// The V4 athlete contract declares 51 skin joints (19 semantic + 32
+    /// The athlete contract declares 51 skin joints (19 semantic + 32
     /// helpers). The 19 semantic bones are the ones the pose solver packs
     /// into the frame bundle; the remaining 32 are passive (finger, toe,
     /// ring bones that stay at their rest pose). A renamed or missing
@@ -1966,8 +1989,8 @@ mod tests {
     #[test]
     fn semantic_joint_count_matches_the_contract() {
         let athlete = assets::embedded_athlete();
-        assert_eq!(athlete.joints.len(), 51, "V4 contract: 51 skin joints");
-        assert_eq!(athlete.semantic.len(), 19, "V4 contract: 19 semantic bones");
+        assert_eq!(athlete.joints.len(), 51, "contract: 51 skin joints");
+        assert_eq!(athlete.semantic.len(), 19, "contract: 19 semantic bones");
         assert_eq!(athlete.semantic.len(), frame::JOINT_COUNT);
         // Every semantic index resolves to a real joint.
         for (slot, &joint_index) in athlete.semantic.iter().enumerate() {

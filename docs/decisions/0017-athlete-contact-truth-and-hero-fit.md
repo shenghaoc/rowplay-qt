@@ -2,6 +2,10 @@
 
 Status: accepted (2026-09-27, owner-directed Blender roadmap revision).
 
+Note (2026-12-02): in this document "V4" means the old athlete. It was
+vendored from the web and removed on 2026-12-02; git history is the
+archive. "V5" means the athlete: there is one athlete, with no versions.
+
 ## Context
 
 Blender Phases 1–4 are merged and complete. Direction C, its generated skies,

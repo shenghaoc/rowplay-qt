@@ -1,5 +1,11 @@
 # Blender Phase 5.3 — athlete route recommendation
 
+Note (2026-12-02): in this document "V4" means the old athlete. It was
+vendored from the web and removed on 2026-12-02; git history is the
+archive. "V5" means the athlete: there is one athlete, with no versions.
+The Phase 5.1/5.2 audit tools were removed with the old athlete, so the
+commands below are those of the time.
+
 **Status: recommendation complete; owner accepted Route 3A on 2026-09-27.**
 [ADR 0019](decisions/0019-reviewed-cc0-athlete-source.md) records the narrow
 source exception and approved 60,000 exported-triangle target / 75,000 hard

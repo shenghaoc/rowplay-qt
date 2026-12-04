@@ -2,11 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Vendor the rowplay replay assets into assets/replay/ byte for byte.
 
-Copies `rowplay-rigs-v3.glb`, `rowplay-athlete-v4.glb`,
-`rowplay-athlete-v4.contract.json` and the `environments/` texture sets from
+Copies `rowplay-rigs-v3.glb` and the `environments/` texture sets from
 the git-ignored `reference/rowplay` checkout, verifies every byte against the
-expected SHA-256 table below (the two GLB hashes and the contract hash are
-reviewed literals; the 39 texture hashes are parsed out of the upstream
+expected SHA-256 table below (the GLB hash is a reviewed literal; the 39 texture hashes are parsed out of the upstream
 `environments/README.md`, which pins them per file), and rewrites the
 vendored table in `ASSET_PROVENANCE.md`.
 
@@ -31,14 +29,6 @@ ARTIFACTS = {
     "rowplay-rigs-v3.glb": (
         733_864,
         "31418f4808b30fa786830129b0b637fc025b6e5ddbb539d848fc8cab74806925",
-    ),
-    "rowplay-athlete-v4.glb": (
-        4_584_320,
-        "a564a4dbd4922e2ba76ef21a23f5bf0eb1b0180846548f9d7110e55ffd8f760e",
-    ),
-    "rowplay-athlete-v4.contract.json": (
-        27_593,
-        "62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3",
     ),
 }
 
@@ -134,10 +124,8 @@ def rewrite_provenance(repo_root: Path, rows: str) -> None:
         + "\n\nEvery file below is a byte-for-byte copy verified by "
         "`tools/vendor-replay-assets.py` (sizes and SHA-256 of the committed "
         "bytes; the same table is asserted by "
-        "`crates/rowplay-app/tests/asset_hashes.rs`). The V3 rig pack and the "
-        "V4 athlete are MIT from rowplay; the V4 anatomy derives from Dan "
-        "Ulrich / Blender Studio Human Base Meshes v1.4.1 (CC0-1.0) with MIT "
-        "modifications. The environment maps are resized 512 px derivatives of "
+        "`crates/rowplay-app/tests/asset_hashes.rs`). The V3 rig pack is MIT "
+        "from rowplay. The environment maps are resized 512 px derivatives of "
         "Poly Haven 1K JPEGs, CC0-1.0, creators named per family.\n\n"
         "| Asset | Source repository | Source path | Commit | SHA-256 | Licence |\n"
         "| --- | --- | --- | --- | --- | --- |\n"
@@ -176,8 +164,6 @@ def main() -> None:
     for name, (size, digest) in ARTIFACTS.items():
         copy_checked(source / name, target / name, size, digest)
         licence = "MIT (rowplay)"
-        if name == "rowplay-athlete-v4.glb":
-            licence = "MIT (rowplay) + CC0-1.0 (Human Base Meshes v1.4.1 base)"
         vendored.append((name, size, digest, licence))
 
     print("vendoring environment texture sets:")

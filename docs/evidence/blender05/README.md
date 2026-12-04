@@ -1,5 +1,10 @@
 # Phase 5.0–5.1 evidence
 
+> **Names (2026-12-02).** There is one athlete now. In this evidence "V4"
+> means the old athlete, vendored from the web and since removed (git
+> history is the archive), and "V5" means the athlete. The tools named here
+> were renamed or removed with it; the files are kept as written.
+
 Read the [contact report](../../blender-phase5-contact-audit.md) for scope,
 methods, tolerances, classifications and the limits of each claim.
 

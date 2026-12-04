@@ -16,7 +16,8 @@ checked by `crates/rowplay-fixtures` tests.
 Redaction policy: see `Concept2/REDACTION.md` (copied from Studio). No fixture
 contains real athlete data, tokens, cookies, or hardware identifiers.
 
-Five fixtures are generated locally rather than vendored:
+Five fixtures are generated locally rather than vendored (the web reference
+rig, a sixth local artifact, has its own section below):
 
 - `replay-row-phase-parity.json` pins the web avatar's rower stroke-phase
   calibration (seat slide, oar sweep yaw, oar dip roll per cycle) directly
@@ -125,6 +126,40 @@ Rust constants. Existing fixtures are unchanged. Reproduce with Node 24.21.0:
 node --experimental-transform-types tools/gen-contact-equipment-parity.mjs
 python3 tools/vendor-fixtures.py reference/rowplay-studio
 ```
+
+## Web reference rig
+
+`web-reference-rig.glb` and `web-reference-rig.contract.json` are the web's
+hero athlete without its mesh. They exist so the pose solver keeps its web
+parity: the solver's web-parity unit tests in `crates/rowplay-viewmodel`
+(`athlete.rs`, `grip.rs`, `pose.rs`, including the issue #40 and #44 guards)
+replay fixtures that the web recorded on its own hero athlete, so they need
+that athlete's skeleton.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `web-reference-rig.glb` | 63808 | `333d18a277560289c6fb3f2e909ba819639febf023aec283ff27690f69912eb2` |
+| `web-reference-rig.contract.json` | 27593 | `62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3` |
+
+- Generator: `tools/gen-web-reference-rig.py [<rowplay-checkout>]`. It refuses
+  to write unless both inputs match the hashes below. Refresh
+  `manifest.json` with `tools/vendor-fixtures.py` afterwards.
+- Source: **shenghaoc/rowplay** at commit
+  `011e8303b66b4d2265a6f1ec8b3ed9d8ed497086`.
+  - `static/replay-assets/rowplay-athlete-v4.glb` (4,584,320 bytes), SHA-256
+    `a564a4dbd4922e2ba76ef21a23f5bf0eb1b0180846548f9d7110e55ffd8f760e`.
+  - `static/replay-assets/rowplay-athlete-v4.contract.json`, SHA-256
+    `62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3`.
+- Kept in the `.glb`: the nodes, the skin's joints and inverse bind
+  matrices, and the three cycle clips. The kept accessors are copied byte
+  for byte, in their original order.
+- Dropped from the `.glb`: meshes, materials, images, textures, vertex data
+  and skin weights. That takes the file from 4.58 MB to 63,808 bytes.
+- The contract is the web contract verbatim, so its hash is the source's.
+- Licence: MIT (rowplay).
+- Test-only. Nothing builds, packages or draws it. The athlete the app draws
+  is the modelled one under `assets/replay/authored/`
+  (`ASSET_PROVENANCE.md`).
 
 ## Licence
 

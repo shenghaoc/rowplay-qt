@@ -53,6 +53,30 @@
       "bytes": 912596,
       "sha256": "d9e884f0f7f253c6f0fbc82178a5b7c8677ced08e1cda9c6eb4697654cd55b0d"
     },
+    "rowplay-athlete.blend": {
+      "bytes": 1784330,
+      "sha256": "6c762299d7ac394951e3bd1c707f803faec02aa051f60bfad840f11b0a4848e0"
+    },
+    "rowplay-athlete.contract.json": {
+      "bytes": 136147,
+      "sha256": "2d915cdc5d50fbb3f364216b20d671d3575f186032a5f2c21827b8b765220a61"
+    },
+    "rowplay-athlete.glb": {
+      "bytes": 2028688,
+      "sha256": "d64e735d5bb9b2c598392e60553a17c59f9606ed03eadce1ed1af60d739a4e98"
+    },
+    "sources/rowplay-athlete-motion.json": {
+      "bytes": 134787,
+      "sha256": "ef5b406cc4cb284b031a31ddd45146ce76f69b7612fe77b62ace85f95deb5f6e"
+    },
+    "sources/rowplay-athlete-ski-grip.json": {
+      "bytes": 11281,
+      "sha256": "39cb3dc25d163098215298ccdc000c4be14817c929880486979195a3ed40582e"
+    },
+    "sources/rowplay-human-base-male-v1.4.1.blend": {
+      "bytes": 2246454,
+      "sha256": "1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457"
+    },
     "vegetation.json": {
       "bytes": 39939,
       "sha256": "45bc39b7679cb2888538caa924a5749a9e6e95bd68ff7131c55b26b44947e736"
@@ -273,5 +297,24 @@
         "ultra": 30000
       }
     }
+  },
+  "athlete": {
+    "identity": "rowplay-athlete",
+    "blender": "5.3.0",
+    "targetTriangles": 60000,
+    "ceilingTriangles": 75000,
+    "triangles": 48632,
+    "regionalTriangles": {
+      "arms": 9608,
+      "eyes": 596,
+      "feet": 1058,
+      "hair": 766,
+      "hands": 10992,
+      "headNeck": 6984,
+      "legs": 11392,
+      "torso": 7236
+    },
+    "source": "rowplay-athlete.blend",
+    "exporter": "tools/blender/export_athlete.py"
   }
 }
