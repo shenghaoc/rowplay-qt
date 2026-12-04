@@ -130,15 +130,15 @@ Explicit wrappers fail loudly at load, where the runtime gate catches them.
   Quit or Close.
 - **Menus.** macOS gets the native menu bar, whose items carry roles
   (Preferences, Quit, About), so Qt moves them into the application menu
-  under its own titles and key equivalents: "About rowplay",
-  "Preferences…" (⌘,) and "Quit rowplay" (⌘Q), in English until Qt's own
-  catalogues ship (tracked in #80). Windows and Linux get a menu button at
-  the toolbar's trailing edge. No new strings.
+  with its key equivalents and titles them itself: "About rowplay",
+  "Settings…" (⌘,) and "Quit rowplay" (⌘Q) in English, in the UI language
+  (see "Application menu titles" below). Windows and Linux get a menu
+  button at the toolbar's trailing edge. No new web strings.
 - **Dialog button order.** `DialogButtonBox` keeps its default layout, so the
   platform theme orders the buttons.
 - **Window chrome.** Native title bars everywhere.
 - **Settings** stay an in-app page with no dismiss button. On macOS the
-  application menu's Preferences… item (⌘,) opens it. Back navigation,
+  application menu's Settings… item (⌘,) opens it. Back navigation,
   Escape and the toolbar toggle close it.
 
 ## Consequences
@@ -277,3 +277,46 @@ Expressive and the Material style.
 
 The details and the per-PR record are in `.kiro/specs/ui-native-styles/`
 and `docs/design-system.md`.
+
+## Application menu titles (2026-12-02, #80)
+
+The first version of this ADR said the role items' titles were "Settings…"
+and supplied by the OS. They are neither: Qt's Cocoa plugin titles them
+from its own `MAC_APPLICATION_MENU` strings ("About %1", "Preferences...",
+"Quit %1"; qtbase `qcocoamenuitem.mm`) through
+`QCoreApplication::translate`, ignores the item's `text`, and the app loaded
+no catalogue for that context, so the menu read "About rowplay /
+Preferences… / Quit rowplay" in every language. The owner chose to make
+them follow the UI language in the platform's wording:
+
+- **Qt's catalogues.** `build.rs` embeds Qt's `qtbase_<lang>.qm` for the
+  six languages beside `qml_<lang>.qm` in `:/qt/qml/RowPlay/i18n/`, and
+  compiles each `qml_<lang>.qm` with a dependency on it. The catalogue
+  `QQmlApplicationEngine` reloads on every `Qt.uiLanguage` change brings
+  Qt's strings with it. Every build carries them, the macOS bundle
+  included, so `tools/package/macos.sh` copies nothing.
+- **The platform's wording.** Each catalogue also carries an app-owned
+  `MAC_APPLICATION_MENU` title for "Preferences...": what macOS 13+ apps
+  call the item (`crates/rowplay-app/src/macos_app_menu.rs`, checked
+  against TextEdit's menu in each language). A catalogue's own messages are
+  searched before its dependencies', so it wins over Qt's "Einstellungen...",
+  "Preferencias…" and so on. These titles are Qt's strings, not web keys or
+  `Tr.t` ids, and stay outside `i18n/`.
+- **A live language switch** retitles Settings… at once (its `text`
+  changes with the language, so Qt re-syncs the item). Qt retitles About,
+  Quit and the items it adds itself (Services, Hide, Show All) only when it
+  rebuilds the menu bar, which it does when the focus window changes; it
+  does not handle a language change. Those titles follow the next time the
+  window gains focus, or the next launch. That is read from Qt's source
+  (`docs/qt-bridges-notes.md`) and on macOS 26.7.2: after a live switch
+  from English to German only Settings… read "Einstellungen …", and once
+  the window had lost and regained focus every item was German
+  (`docs/evidence/macos-app-menu/`). The app does not force a rebuild: the
+  owner asked for a note rather than a workaround (#80).
+- **Qt's other strings follow too.** Key names in the toolbar's tooltips
+  are Qt's (`Shortcut.nativeText`), so they read "Abspielen (Leertaste)"
+  or "Fermer (Échap)" and follow a live switch through `Tr.keys`. The
+  standard dialog buttons are translated as well, but both dialogs name
+  theirs with web strings anyway.
+- **No C++, no new bridge API.** qtbridge exposes no `QTranslator`; the
+  `.qm` dependency is Qt's own mechanism (`docs/qt-bridges-notes.md`).

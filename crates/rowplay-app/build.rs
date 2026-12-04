@@ -3,7 +3,9 @@
 //! and (Phase 4) compiles the `i18n/rowplay_<lang>.ts` catalogues with
 //! `lrelease` into a second binary resource that places `qml_<lang>.qm` at
 //! `:/qt/qml/RowPlay/i18n/`, where `QQmlApplicationEngine` picks translations
-//! up automatically when `Qt.uiLanguage` changes.
+//! up automatically when `Qt.uiLanguage` changes. Each `qml_<lang>.qm` also
+//! carries the macOS application menu's titles and depends on Qt's own
+//! `qtbase_<lang>.qm`, embedded beside it (#80, `src/macos_app_menu.rs`).
 //!
 //! qtbridge's `include_bytes_qml!` embeds one file per call as a byte-literal
 //! token stream, which does not scale to `.glb` assets; `rcc --binary` plus
@@ -14,6 +16,9 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+#[path = "src/macos_app_menu.rs"]
+mod macos_app_menu;
 
 fn qmake() -> String {
     std::env::var("QMAKE").unwrap_or_else(|_| "qmake".to_owned())
@@ -61,9 +66,10 @@ fn find_tool(env_override: &str, tool: &str) -> PathBuf {
     );
 }
 
-/// Reruns this script when a Qt tool's binary changes (a Qt upgrade or
-/// reinstall at the same path), not only when a listed input does. Only an
-/// absolute path that exists: a missing path would rerun it on every build.
+/// Reruns this script when a Qt tool's binary, or a file Qt ships that the
+/// build embeds (`qtbase_<lang>.qm`), changes (a Qt upgrade or reinstall at
+/// the same path), not only when a listed input does. Only an absolute path
+/// that exists: a missing path would rerun it on every build.
 fn watch_tool(tool: &Path) {
     if tool.is_absolute() && tool.is_file() {
         println!("cargo::rerun-if-changed={}", tool.display());
@@ -94,9 +100,33 @@ fn rcc_binary(rcc: &Path, qrc: &Path, out: &Path) {
     );
 }
 
+/// Qt's own catalogues (`qtbase_<lang>.qm`): `ROWPLAY_QT_TRANSLATIONS`, or
+/// `QT_INSTALL_TRANSLATIONS` through qmake.
+fn find_qt_translations() -> PathBuf {
+    println!("cargo::rerun-if-env-changed=ROWPLAY_QT_TRANSLATIONS");
+    if let Some(path) = std::env::var_os("ROWPLAY_QT_TRANSLATIONS") {
+        return PathBuf::from(path);
+    }
+    qmake_query("QT_INSTALL_TRANSLATIONS").unwrap_or_else(|| {
+        panic!(
+            "qmake reports no QT_INSTALL_TRANSLATIONS; install Qt's translations \
+             (aqt's qttranslations archive) or point ROWPLAY_QT_TRANSLATIONS at the \
+             directory holding qtbase_<lang>.qm"
+        )
+    })
+}
+
 /// Compiles every `i18n/rowplay_<lang>.ts` with `lrelease` into
 /// `OUT_DIR/i18n/qml_<lang>.qm`, then bundles them with `rcc` under the
 /// prefix `QQmlApplicationEngine` searches when `Qt.uiLanguage` is set.
+///
+/// Each catalogue is compiled together with its row of
+/// `macos_app_menu::APP_MENU` (the application menu's titles and a
+/// dependency on `qtbase_<lang>.qm`), and Qt's `qtbase_<lang>.qm` is copied
+/// into the same resource directory, where `QTranslator` resolves the
+/// dependency. A dependency that does not load fails the whole catalogue
+/// (qtbase v6.11.2 `QTranslatorPrivate::do_load`), so a missing Qt
+/// catalogue stops the build here rather than leaving the app untranslated.
 fn build_i18n_resources(rcc: &Path, out_dir: &Path) {
     println!("cargo::rerun-if-env-changed=ROWPLAY_LRELEASE");
     let i18n_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"))
@@ -129,23 +159,52 @@ fn build_i18n_resources(rcc: &Path, out_dir: &Path) {
         "no i18n/rowplay_<lang>.ts catalogues found; regenerate them with tools/convert-locales.mjs"
     );
 
+    let menu_languages: Vec<&str> = macos_app_menu::APP_MENU
+        .iter()
+        .map(|entry| entry.language)
+        .collect();
+    assert_eq!(
+        languages, menu_languages,
+        "i18n/ and src/macos_app_menu.rs disagree on the UI languages; give every \
+         catalogue an APP_MENU row (its qtbase catalogue and Settings title)"
+    );
+
     let lrelease = find_lrelease();
     watch_tool(&lrelease);
+    let qt_translations = find_qt_translations();
     let qm_dir = out_dir.join("i18n");
     std::fs::create_dir_all(&qm_dir).expect("create OUT_DIR/i18n");
 
     let mut qrc_entries = Vec::new();
-    for language in &languages {
+    for entry in &macos_app_menu::APP_MENU {
+        let language = entry.language;
+        let qtbase = format!("qtbase_{}.qm", entry.qtbase);
+        let qtbase_source = qt_translations.join(&qtbase);
+        assert!(
+            qtbase_source.is_file(),
+            "{} not found: qml_{language}.qm depends on it; install Qt's translations or \
+             set ROWPLAY_QT_TRANSLATIONS",
+            qtbase_source.display()
+        );
+        watch_tool(&qtbase_source);
+        std::fs::copy(&qtbase_source, qm_dir.join(&qtbase))
+            .unwrap_or_else(|error| panic!("copy {}: {error}", qtbase_source.display()));
+
+        let menu_ts = qm_dir.join(format!("app_menu_{language}.ts"));
+        std::fs::write(&menu_ts, macos_app_menu::catalogue_ts(entry))
+            .unwrap_or_else(|error| panic!("write {}: {error}", menu_ts.display()));
         let ts = i18n_dir.join(format!("rowplay_{language}.ts"));
         let qm = qm_dir.join(format!("qml_{language}.qm"));
         let status = Command::new(&lrelease)
             .arg(&ts)
+            .arg(&menu_ts)
             .arg("-qm")
             .arg(&qm)
             .status()
             .expect("run lrelease");
         assert!(status.success(), "lrelease failed for {}", ts.display());
         qrc_entries.push(format!("        <file>i18n/qml_{language}.qm</file>"));
+        qrc_entries.push(format!("        <file>i18n/{qtbase}</file>"));
     }
 
     // rcc resolves <file> paths relative to the .qrc location, so the

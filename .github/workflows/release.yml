@@ -19,7 +19,8 @@
 # macOS package job was never acquired and the run failed after 15
 # minutes). Dispatch this workflow on the branch to package all three
 # before merging a Qt or qtbridge bump (AGENTS.md, "Packaging and
-# releases").
+# releases"). The macOS leg also reads the packaged app's application menu
+# (tools/package/macos-app-menu.py, informational).
 name: Release
 
 on:
@@ -146,6 +147,28 @@ jobs:
             dist/*.zip
             dist/*.sha256
           if-no-files-found: error
+      # What the packaged app's application menu says (#80): Qt titles its
+      # About, Settings and Quit items and the app supplies the
+      # translations. Read through the accessibility API in the runner's
+      # window session, beside TextEdit's menu (Apple's wording), at
+      # start-up in each language and across a live switch, with captures
+      # in English and German. Informational: a menu the runner cannot read
+      # is a finding, not a failed package.
+      - name: macOS application menu (informational)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          status=0
+          python3 tools/package/macos-app-menu.py dist/rowplay-qt.app --out artifacts-menu || status=$?
+          if [ -f artifacts-menu/report.md ]; then cat artifacts-menu/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $status
+      - name: Upload the application-menu report
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-app-menu
+          path: artifacts-menu/
+          if-no-files-found: warn
 
   release:
     name: Draft GitHub release

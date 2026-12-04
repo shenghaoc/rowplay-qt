@@ -194,7 +194,8 @@ behaviour mapped to Qt API, and what stays ours.
     through Computer Use; product contrast and HUD containment were
     measured without app overrides. About, Preferences and Quit worked,
     including shortcuts and the documented Japanese/English role-title
-    exception (#80).
+    exception (#80; since 2026-12-02 the titles follow the UI language,
+    ADR 0013).
   - Original system preferences were visibly restored. T9.3 and T9.4 are
     complete. This is native debug-app evidence, not release-package
     approval; platform-owned animation and disabled-colour exceptions

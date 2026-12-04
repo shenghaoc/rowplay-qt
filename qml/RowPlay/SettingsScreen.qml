@@ -576,8 +576,8 @@ Pane {
     // Studio wraps Disconnect in a confirmation dialog; the web's log out is
     // immediate. Desktop keeps the confirmation (keychain write is cheap, but
     // losing the token is annoying). The dialog's standard buttons, in the
-    // platform's order, are named with web strings: the app's catalogues
-    // never translated Qt's own OK / Cancel.
+    // platform's order, are named with web strings: Qt's own OK / Cancel
+    // follow the UI language since #80, but "Log out" says what OK does.
     Dialog {
         id: disconnectDialog
         anchors.centerIn: parent

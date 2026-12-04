@@ -13,7 +13,8 @@ import RowPlay
 ToolButton {
     /// Glyph key (Glyphs.paths / Glyphs.platformNames).
     property string glyph: ""
-    /// The command's shortcut (a `Shortcut`'s `nativeText`); "" for none.
+    /// The command's shortcut in the platform's notation and the UI language
+    /// (`Tr.keys(shortcut)`, which follows a live switch); "" for none.
     property string shortcutText: ""
     property bool tipDismissed: false
 

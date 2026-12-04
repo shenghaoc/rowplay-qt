@@ -1265,6 +1265,12 @@ after captures in both schemes.
 
     It also filed what lies outside the stack (#76–#80). The macOS menu's
     role titles turned out to be Qt's English "Preferences…" (#80).
+    Since 2026-12-02 (#80, spec T13) the application menu speaks the UI
+    language: each `qml_<lang>.qm` depends on Qt's embedded
+    `qtbase_<lang>.qm` and carries the platform's Settings title, which
+    wins over Qt's "Preferences…". A live switch retitles Settings at once
+    and Qt's own items when the window next gains focus, as read on macOS
+    26.7.2 (ADR 0013).
 
   The Qt findings are in `docs/qt-bridges-notes.md`.
 - **Verified where.**

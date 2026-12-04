@@ -123,7 +123,8 @@ overrides:
   and Cmd+, opened settings; Cmd+Q and clicking Quit each exited the
   process. In Japanese, the native role titles stayed English, matching
   #80. The test app bundle was named Rowplay QA; this was a debug native
-  menu check, not release-package approval.
+  menu check, not release-package approval. (Since 2026-12-02 the titles
+  follow the UI language: #80, ADR 0013's "Application menu titles".)
 - Original settings were recorded and visibly restored: Appearance Auto,
   accent Multicolour, highlight Automatic and Increase Contrast off. No
   text-size setting was changed, and other accessibility preferences were
