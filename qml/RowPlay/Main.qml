@@ -65,6 +65,8 @@ ApplicationWindow {
     // switch (driven from Rust by ROWPLAY_SMOKE_GATE=1).
     readonly property bool gateMode: Settings.gateMode
     property int gateStep: 0
+    // The stored replay quality before the gate's language steps set High.
+    property int gateQualityBefore: 1
     // Temporary step-529 strip (demo 1003, close-up camera, steps 520–540).
     property int step529Cursor: 520
 
@@ -439,11 +441,12 @@ ApplicationWindow {
 
                         // No dismiss button (ADR 0013): back navigation,
                         // Escape and the toolbar's settings toggle close it.
-                        SettingsScreen {}
+                        SettingsScreen { id: settingsScreen }
 
                         // Replay route (Phase 5b): the 3D scene with the chase
                         // camera, athlete posing and transport controls.
                         ReplayScene {
+                            id: replayScene
                             Component.onCompleted: {
                                 Replay.setSchemeDark(Theme.dark)
                                 Replay.setReduceMotion(Settings.reduceReplayMotion)
@@ -460,6 +463,9 @@ ApplicationWindow {
                                 function onSettingsChanged() {
                                     Replay.setReduceMotion(Settings.reduceReplayMotion)
                                     Replay.setQualityIndex(Settings.qualityIndex)
+                                    // The ghost's date follows the
+                                    // language and time zone (#79).
+                                    Replay.refreshStrings()
                                 }
                             }
                         }
@@ -1535,13 +1541,27 @@ ApplicationWindow {
                 break
             case 3: root.showSettings(); break
             case 4: root.grabScreen("settings"); break
-            case 5: Settings.setLanguageIndex(1); break   // zh
+            case 5:
+                // High before the language switches below, which replace the
+                // quality control's translated model: the picker must keep
+                // showing the stored tier (#78 review). Restored at step 8.
+                root.gateQualityBefore = Settings.qualityIndex
+                Settings.setQualityIndex(2)
+                Settings.setLanguageIndex(1)   // zh
+                break
             case 6:
                 console.log("gate i18n zh:", Tr.t("nav.dashboard"))
                 root.gateKeyContractShell()
                 break
             case 7: Settings.setLanguageIndex(2); break   // de
-            case 8: Settings.setLanguageIndex(3); break   // es
+            case 8:
+                // The quality tiers are worded by the web's keys (#78).
+                console.log("gate i18n quality de:", settingsScreen.qualityOptions.join("|"))
+                console.log("gate i18n quality selection:", settingsScreen.qualityShownIndex,
+                            "stored", Settings.qualityIndex)
+                Settings.setQualityIndex(root.gateQualityBefore)
+                Settings.setLanguageIndex(3)   // es
+                break
             case 9: Settings.setLanguageIndex(4); break   // fr
             case 10:
                 // The shell contract's second half: a second after the first, when a modal
@@ -1688,7 +1708,17 @@ ApplicationWindow {
             // Ghost: load workout 1002 as rival alongside the rower (1001).
             case 59: Replay.loadWorkout(1001); Replay.loadGhost(1002); break
             case 60: root.grabSettledScene("replay-ghost"); break
-            case 61: Replay.loadGhost(-1); break  // dismiss ghost
+            case 61: {
+                // The finished race's verdict names the rival session by its
+                // date and distance (#79). Seek back before dismissing, so
+                // the tier captures below frame the rower where they did.
+                const progress = Replay.progress
+                Replay.seek(1.0)
+                console.log("gate verdict:", replayScene.verdictLine)
+                Replay.seek(progress)
+                Replay.loadGhost(-1)  // dismiss ghost
+                break
+            }
             // Tier cycling: exercise all four quality tiers on the rower scene
             // so the gate can assert texture set counts per tier.
             case 62: Replay.setQualityIndex(0); break  // Low

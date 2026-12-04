@@ -245,7 +245,9 @@ that delivers it.
     layer's own code. Two older string defects show on this page and are
     tracked: the logout confirmation promises to delete cached workouts
     that the action keeps (#77), and the quality labels are Rust literals,
-    English in every language (#78). The two-way distance-unit choice is
+    English in every language (#78). Since then, Rust exports the tiers'
+    ids and QML words them with the web's `replay.quality*` keys; the gate
+    walk checks them in German. The two-way distance-unit choice is
     a pop-up button where ADR 0013 calls for a segmented control; that is
     left to the owner.
 - [x] T6 (6/7 `ui/06-replay`) R7 and the rest of R2.2.

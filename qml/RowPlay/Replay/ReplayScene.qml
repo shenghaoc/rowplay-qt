@@ -19,6 +19,9 @@ import RowPlay.ReplayAssets
 Item {
     id: replayRoot
 
+    // The race verdict as the HUD words it; the gate walk logs it (#79).
+    readonly property alias verdictLine: verdictLabel.text
+
     // ---- constants from the Replay singleton ----
     readonly property var fl: Replay.frameLayout
     readonly property var el: Replay.equipmentLayout
@@ -945,8 +948,11 @@ Item {
             }
 
             // Race verdict at finish (locale ids from the web): the words
-            // carry the result, the colour only repeats it.
+            // carry the result, the colour only repeats it. The rival is
+            // always a past session here (the port has no pace or file
+            // ghost), named by its date and distance as on the web (#79).
             Label {
+                id: verdictLabel
                 Layout.fillWidth: true
                 visible: Replay.hasGhost && Replay.verdictText.length > 0
                 text: {
@@ -954,11 +960,13 @@ Item {
                     if (parts[0] === "win")
                         return Tr.t("replay.raceVerdictWinSession",
                             { seconds: parts[1], m: parts[2],
-                              date: "", distance: "" })
+                              date: Replay.ghostDateText,
+                              distance: Replay.ghostDistanceText })
                     if (parts[0] === "lose")
                         return Tr.t("replay.raceVerdictLoseSession",
                             { seconds: parts[1], m: parts[2],
-                              date: "", distance: "" })
+                              date: Replay.ghostDateText,
+                              distance: Replay.ghostDistanceText })
                     return Tr.t("replay.raceFinished")
                 }
                 font: Theme.bodyEmphasized

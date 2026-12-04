@@ -811,6 +811,25 @@ fn qml_names_no_font_tabular_numbers_enum() {
     );
 }
 
+/// The `<translation>` of message `id` in `i18n/rowplay_<lang>.ts` (the
+/// generated catalogue the app bundles).
+fn catalogue_translation(lang: &str, id: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../i18n")
+        .join(format!("rowplay_{lang}.ts"));
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|err| panic!("read {}: {err}", path.display()));
+    let message = text
+        .split(&format!("id=\"{id}\""))
+        .nth(1)
+        .unwrap_or_else(|| panic!("{id} missing from {}", path.display()));
+    let start = message.find("<translation>").expect("translation start") + "<translation>".len();
+    let end = message[start..]
+        .find("</translation>")
+        .expect("translation end");
+    message[start..start + end].to_owned()
+}
+
 /// The shell walk's assertions: languages, members, accent, keys, syncs,
 /// settings over a replay, the date range, timezones and width classes.
 /// Every profile but `captures` runs these steps.
@@ -825,6 +844,33 @@ fn assert_shell_walk(combined: &str, quick: bool) {
     assert!(
         combined.contains("gate i18n zh:") && !combined.contains("gate i18n zh: nav.dashboard"),
         "live language switch to zh did not retranslate\noutput:\n{combined}"
+    );
+    // The replay quality control is worded by the web's keys, not English
+    // literals (#78): in German its four options are the catalogue's
+    // translations of `replay.qualityLow` … `replay.qualityUltra`, in order.
+    let options_de = ["Low", "Medium", "High", "Ultra"]
+        .map(|tier| catalogue_translation("de", &format!("replay.quality{tier}")))
+        .join("|");
+    assert_ne!(
+        options_de, "Low|Medium|High|Ultra",
+        "the de catalogue must translate the quality keys"
+    );
+    assert!(
+        combined.lines().any(|line| line
+            .trim_end()
+            .ends_with(&format!("gate i18n quality de: {options_de}"))),
+        "the replay quality control is not translated in German (expected {options_de:?})\n\
+         output:\n{combined}"
+    );
+    // Each language switch replaces the control's translated model; the
+    // picker must still show the stored tier (High, set before the switches)
+    // rather than fall back to the first option (#78 review).
+    assert!(
+        combined.lines().any(|line| line
+            .trim_end()
+            .ends_with("gate i18n quality selection: 2 stored 2")),
+        "the replay quality picker lost the stored tier when the language changed\n\
+         output:\n{combined}"
     );
     assert!(
         combined.contains("gate speed focus: true"),
@@ -1366,6 +1412,39 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             let label = format!("replay-{sport}");
             common::assert_rendered(width, height, pixels, &label);
         }
+    }
+
+    // #79: the finished ghost race's verdict names the rival session by its
+    // date and distance, as the web's `fmtDate` / `fmtDistance` (demo 1002:
+    // the 5000 m steady piece of 24 May 2026). It used to read "You beat
+    // your   by …". The whole English sentence is the web's template: the
+    // rival's distance in km and the margin in metres, never a second unit.
+    // Only the full walk races a ghost.
+    if profile == Profile::Full {
+        let verdict = combined
+            .lines()
+            .find_map(|line| line.split_once("gate verdict: ").map(|(_, v)| v.trim_end()))
+            .unwrap_or_else(|| {
+                panic!(
+                    "the walk logged no race verdict\n\napp log:\n{}",
+                    common::gate_log_lines(&combined)
+                )
+            });
+        let rival = "May 24, 2026 5.00 km";
+        let (head, tail) = if verdict.starts_with("You beat") {
+            (format!("You beat your {rival} by "), " m ahead)")
+        } else {
+            (format!("Your {rival} beat you by "), " m behind)")
+        };
+        assert!(
+            verdict.starts_with(&head) && verdict.ends_with(tail),
+            "the verdict must name the rival by date and distance, as the web's \
+             template with fmtDate / fmtDistance: {verdict:?}"
+        );
+        assert!(
+            !verdict.contains("  ") && !verdict.contains(" mi") && !verdict.contains(" ft"),
+            "the verdict has an empty substitution or a second unit: {verdict:?}"
+        );
     }
 
     // Phase 5b: the key light's shadow renders. Only High and Ultra cast

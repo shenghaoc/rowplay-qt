@@ -16,6 +16,11 @@ use rowplay_viewmodel::settings::{Language, timezone_matches, timezone_options, 
 use crate::backend::AppState;
 use crate::backend::gate::{self, GateProfile, GateWalk};
 
+/// The replay quality tiers' ids, in the order of the stored index
+/// (`replay_quality`: 0 Low, 1 Medium, 2 High, 3 Ultra). Ids, not labels:
+/// `SettingsScreen.qml` maps each to the web's `replay.quality*` key (#78).
+const QUALITY_IDS: [&str; 4] = ["low", "medium", "high", "ultra"];
+
 /// Backend for the settings screen (Studio's `SettingsView` state).
 pub struct SettingsBackend {
     has_token: bool,
@@ -54,8 +59,10 @@ pub struct SettingsBackend {
     gate_keys_url: String,
     /// Replay quality tier index (0 Low, 1 Medium, 2 High, 3 Ultra).
     quality_index: i32,
-    /// Quality tier labels for the Settings picker.
-    quality_labels: Vec<String>,
+    /// Quality tier ids for the Settings picker, in index order. QML words
+    /// each with the web's locale key (`replay.qualityLow` …), so the ids
+    /// are never shown (#78).
+    quality_ids: Vec<String>,
     /// Bench mode: run 600-tick measurements per sport per tier.
     bench_mode: bool,
     /// Phase-shot mode: capture catch / mid-drive / finish / mid-recovery
@@ -171,12 +178,7 @@ impl Default for SettingsBackend {
             },
             gate_keys_url: crate::backend::test_env("ROWPLAY_GATE_KEYS_QML").unwrap_or_default(),
             quality_index: i32::from(prefs.replay_quality.unwrap_or(1)),
-            quality_labels: vec![
-                "Low".to_owned(),
-                "Medium".to_owned(),
-                "High".to_owned(),
-                "Ultra".to_owned(),
-            ],
+            quality_ids: QUALITY_IDS.iter().map(|&id| id.to_owned()).collect(),
             bench_mode: crate::backend::test_env("ROWPLAY_REPLAY_BENCH").is_some(),
             phase_shots: crate::backend::test_env("ROWPLAY_PHASE_SHOTS").is_some(),
             phase_closeups: crate::backend::test_env("ROWPLAY_PHASE_CLOSEUPS").is_some(),
@@ -278,7 +280,8 @@ impl SettingsBackend {
         Member = quality_index,
         Notify = settings_changed
     );
-    qproperty!("qualityLabels", Member = quality_labels, Constant);
+    // The tiers' ids in index order; SettingsScreen.qml words them.
+    qproperty!("qualityIds", Member = quality_ids, Constant);
     qproperty!("benchMode", Member = bench_mode, Constant);
     // Phase-shot mode (ROWPLAY_PHASE_SHOTS): stroke-phase captures per
     // sport for the T8 visual baseline.

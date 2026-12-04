@@ -158,6 +158,14 @@ pub struct ReplayBackend {
     has_ghost: bool,
     gap_text: String,
     verdict_text: String,
+    /// The ghost workout's id (−1 without a ghost), kept so its labels can be
+    /// re-formatted when the language or time zone changes.
+    ghost_id: i64,
+    /// The ghost workout's date and distance, formatted like the web's
+    /// `fmtDate(ghost.date)` / `fmtDistance(ghost.distance)` for the race
+    /// verdict's `{date}` / `{distance}` (#79). Empty without a ghost.
+    ghost_date_text: String,
+    ghost_distance_text: String,
     // Governor (Phase 5c).
     governor: PerfGovernor,
     /// True = Automatic (governor applies degradation); false = pinned tier.
@@ -321,6 +329,9 @@ impl Default for ReplayBackend {
             has_ghost: false,
             gap_text: String::new(),
             verdict_text: String::new(),
+            ghost_id: -1,
+            ghost_date_text: String::new(),
+            ghost_distance_text: String::new(),
             // Governor: 22 ms budget, 30-frame window, 60-frame grace,
             // max 3 levels, 120-frame calibration (web defaults).
             governor: PerfGovernor::new(22.0, 30, 60, 3, 120),
@@ -552,6 +563,18 @@ impl ReplayBackend {
     qproperty!("hasGhost", Member = has_ghost, Notify = playback_changed);
     qproperty!("gapText", Member = gap_text, Notify = frame_changed);
     qproperty!("verdictText", Member = verdict_text, Notify = frame_changed);
+    // The ghost workout's date and distance for the verdict's {date} and
+    // {distance} (#79); QML words the sentence with Tr.t.
+    qproperty!(
+        "ghostDateText",
+        Member = ghost_date_text,
+        Notify = ghost_labels_changed
+    );
+    qproperty!(
+        "ghostDistanceText",
+        Member = ghost_distance_text,
+        Notify = ghost_labels_changed
+    );
     // Finger grip table for the current sport (helper → final local
     // rotation, JSON) and its contact count, solved once per sport switch.
     qproperty!("gripPoses", Member = grip_poses, Notify = replay_changed);
@@ -600,6 +623,18 @@ impl ReplayBackend {
     /// while frames render).
     #[qsignal(qml_name = "diagnosticsChanged")]
     fn diagnostics_changed(&mut self);
+
+    /// Emitted when the ghost's date or distance label changed (a ghost
+    /// loaded or dismissed, or a language or time-zone change).
+    #[qsignal(qml_name = "ghostLabelsChanged")]
+    fn ghost_labels_changed(&mut self);
+
+    /// Re-formats the strings that depend on the preferences (the ghost's
+    /// date) after a language or time-zone change.
+    #[qslot]
+    fn refresh_strings(&mut self) {
+        self.format_ghost_labels();
+    }
 
     /// Selects the sport whose equipment and palette the scene shows.
     #[qslot]
@@ -759,6 +794,8 @@ impl ReplayBackend {
             self.has_ghost = false;
             self.gap_text.clear();
             self.verdict_text.clear();
+            self.ghost_id = -1;
+            self.format_ghost_labels();
             self.notify_playback();
             self.dirty = true;
             if self.advance(0.0) {
@@ -788,6 +825,8 @@ impl ReplayBackend {
         // keep showing the departed one's margin (the web's `raceFinished`
         // formats against the active ghost).
         self.verdict_text.clear();
+        self.ghost_id = id;
+        self.format_ghost_labels();
         self.has_ghost = true;
         self.dirty = true;
         self.notify_playback();
@@ -975,6 +1014,31 @@ impl ReplayBackend {
 impl ReplayBackend {
     fn sport(&self) -> Sport {
         SPORTS[self.sport_index as usize]
+    }
+
+    /// Sets the ghost workout's verdict labels ([`ghost_labels`]) from the
+    /// loaded library and the current language and home time zone. Empty
+    /// without a ghost. Notifies only on a change.
+    fn format_ghost_labels(&mut self) {
+        let (date, distance) = {
+            let state = AppState::get();
+            let details = state.details();
+            match details.iter().find(|d| d.id() == self.ghost_id) {
+                Some(detail) if self.ghost_id >= 0 => ghost_labels(
+                    &detail.workout,
+                    state.language(),
+                    state.prefs().home_timezone.as_deref(),
+                ),
+                _ => (String::new(), String::new()),
+            }
+        };
+        if date != self.ghost_date_text || distance != self.ghost_distance_text {
+            self.ghost_date_text = date;
+            self.ghost_distance_text = distance;
+            if self.attached() {
+                self.ghost_labels_changed();
+            }
+        }
     }
 
     /// Build a `Workout` for `race_result` from the loaded library.
@@ -1638,6 +1702,26 @@ impl QmlElement for ReplayBackend {
     const MAJOR_VERSION: u8 = 1;
     const MINOR_VERSION: u8 = 0;
     const IS_SINGLETON: bool = true;
+}
+
+/// The race verdict's `{date}` and `{distance}` for a session rival, as the
+/// web's `fmtDate(ghost.date)` and `fmtDistance(ghost.distance)` (#79):
+/// - the date by `dates::fmt_date`, in the UI language and home time zone,
+///   as the detail header;
+/// - the distance by `formatting::fmt_distance`, the web's `fmtDistance`
+///   (`X.XX km` from 1 km, whole metres below). It takes no unit: the
+///   verdict template writes its margin in metres ("you finished {m} m
+///   ahead"), so the rival's distance in miles would mix units in one
+///   sentence.
+fn ghost_labels(
+    workout: &rowplay_core::models::Workout,
+    language: rowplay_viewmodel::settings::Language,
+    home_timezone: Option<&str>,
+) -> (String, String) {
+    (
+        rowplay_viewmodel::dates::fmt_date(&workout.date, language, home_timezone),
+        rowplay_core::formatting::fmt_distance(workout.distance),
+    )
 }
 
 #[cfg(test)]
@@ -2324,5 +2408,69 @@ mod tests {
             replay.verdict_text, fresh.verdict_text,
             "the swapped rival's verdict reads as if it had been raced from the start"
         );
+    }
+
+    /// #79: the verdict names the rival session by its date and distance,
+    /// as the web's `fmtDate(ghost.date)` / `fmtDistance(ghost.distance)`.
+    /// The verdict used to pass both as "", reading "You beat your   by …".
+    /// Demo 1002 is the 5000 m steady piece of 24 May 2026; the player's own
+    /// workout (1001, a 2000 m test) must not leak into the labels.
+    #[test]
+    fn the_ghost_labels_name_the_rival_session() {
+        seed_demo_library();
+        let mut replay = ReplayBackend::default();
+        replay.load_workout(1001);
+        assert_eq!(replay.ghost_date_text, "", "no ghost, no date");
+        assert_eq!(replay.ghost_distance_text, "", "no ghost, no distance");
+
+        replay.load_ghost(1002);
+        assert_eq!(replay.ghost_date_text, "May 24, 2026");
+        assert_eq!(replay.ghost_distance_text, "5.00 km");
+        replay.seek(1.0);
+        assert!(
+            !replay.verdict_text.is_empty(),
+            "the labels serve a verdict at the finish"
+        );
+        assert_eq!(replay.ghost_date_text, "May 24, 2026", "kept at the finish");
+
+        // A swapped rival brings its own labels; dismissing clears them.
+        replay.load_ghost(1003);
+        assert_eq!(replay.ghost_distance_text, "1.00 km");
+        replay.load_ghost(-1);
+        assert_eq!(replay.ghost_date_text, "");
+        assert_eq!(replay.ghost_distance_text, "");
+    }
+
+    /// The rival's distance is the web's `fmtDistance` output in every case,
+    /// whatever the preferred unit: `(m / 1000).toFixed(2) + " km"` from
+    /// 1 km, `Math.round(m) + " m"` below. `ghost_labels` takes no unit, so
+    /// the verdict never puts miles beside its "{m} m" margin. The date
+    /// follows the language: the German detail header's form.
+    #[test]
+    fn ghost_labels_format_like_the_web() {
+        use rowplay_core::models::Workout;
+        use rowplay_viewmodel::settings::Language;
+        let workout = |distance: f64| Workout {
+            distance,
+            ..rowplay_core::demo::demo_details()[1].workout.clone()
+        };
+        for (distance, expected) in [
+            (5000.0, "5.00 km"),
+            (1000.0, "1.00 km"),
+            (21_097.5, "21.10 km"),
+            (999.4, "999 m"),
+            (500.0, "500 m"),
+        ] {
+            let (_, text) = ghost_labels(&workout(distance), Language::En, None);
+            assert_eq!(text, expected, "{distance} m");
+        }
+        let detail_1002 = &rowplay_core::demo::demo_details()[1];
+        assert_eq!(detail_1002.id(), 1002, "demo order changed");
+        let (date_en, _) = ghost_labels(&detail_1002.workout, Language::En, None);
+        let (date_de, _) = ghost_labels(&detail_1002.workout, Language::De, None);
+        assert_eq!(date_en, "May 24, 2026");
+        assert_eq!(date_de, "24. Mai 2026");
+        // Pins the signature: no unit parameter can creep back in.
+        let _: fn(&Workout, Language, Option<&str>) -> (String, String) = ghost_labels;
     }
 }
