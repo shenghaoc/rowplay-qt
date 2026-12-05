@@ -459,6 +459,23 @@ impl LibraryBackend {
         self.sync_nav();
         self.selection_changed();
     }
+
+    /// After a log out emptied the cache (issue #77): drops the selection
+    /// and the replay route, then re-reads the library, which is now the
+    /// demo library or the empty state. The shared snapshot that `Detail`
+    /// and `Replay` read is replaced with it, so no signed-in workout stays
+    /// in memory. The sidebar's search, date range, sport filter and sort
+    /// are kept, as a reload keeps them: they are the view's state, not
+    /// the account's, and the sidebar's fields still show them.
+    #[qslot]
+    fn reset_for_sign_out(&mut self) {
+        self.selected_workout_id = DASHBOARD_SELECTION;
+        self.replay_block_reason = 0;
+        self.reload_data();
+        self.notify_model_reset();
+        self.library_changed();
+        self.selection_changed();
+    }
 }
 
 impl LibraryBackend {

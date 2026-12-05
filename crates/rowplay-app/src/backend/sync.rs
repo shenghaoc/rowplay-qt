@@ -10,6 +10,12 @@
 //! here. A QML
 //! `Timer` polls `pumpEvents` while a sync runs as a safety net for dropped
 //! pokes. Cancel flips the coordinator's `AtomicBool`.
+//!
+//! A sync holds a `rowplay_platform::account::WriteLease` from start to
+//! finish, and its cancel flag is the lease's: a log out sets it, waits for
+//! the worker to drop the lease after its last write and its `Finished`
+//! event, and only then deletes. `resetForSignOut` drops whatever the run
+//! left here afterwards.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -111,7 +117,8 @@ impl Default for SyncBackend {
 #[qobject(NoQmlElement, ConvertToCamelCase)]
 impl SyncBackend {
     qproperty!("isRunning", Member = is_running, Notify = sync_changed);
-    // True with a stored token, demo mode off and no sync running.
+    // True with a stored token, demo mode off, no sync running and no log
+    // out under way.
     qproperty!("canSync", Member = can_sync, Notify = sync_changed);
     // The ProgressBar reads `progressFraction` (indeterminate at -1); the
     // label reads `progressTotal`/`progressText`. `progressCompleted` was
@@ -211,8 +218,13 @@ impl SyncBackend {
             }
         };
 
+        // Refused only while a log out runs, which `can_sync` already
+        // excludes: both are decided on this thread.
+        let Some(lease) = state.writers.lease() else {
+            return;
+        };
         let (sender, receiver) = channel::<SyncEvent>();
-        let cancel = Arc::new(AtomicBool::new(false));
+        let cancel = lease.cancel_flag();
         self.events = Some(receiver);
         self.cancel_flag = Some(Arc::clone(&cancel));
         self.is_running = true;
@@ -234,6 +246,9 @@ impl SyncBackend {
             .name("rowplay-sync".to_owned())
             .spawn(move || {
                 run_sync(token, &cache, &cancel, full, &sender, &invoker, &counts);
+                // After the last write and the `Finished` event: a log out
+                // waiting on the lease then finds the worker done.
+                drop(lease);
             })
             .expect("spawn the sync worker");
     }
@@ -361,6 +376,37 @@ impl SyncBackend {
         self.refresh_can_sync();
         self.sync_changed();
     }
+
+    /// After a log out emptied the cache (`Settings.accountDataCleared`):
+    /// forget the last run, its counts and any event it left unread, as a
+    /// fresh launch would show. The worker is gone by then: the log out
+    /// waited for its lease. The total is re-read, as at launch, for the
+    /// one case where the outcome never arrived and the cache may not be
+    /// empty.
+    #[qslot]
+    fn reset_for_sign_out(&mut self) {
+        let total = AppState::get()
+            .cache
+            .list_workouts()
+            .map_or(0, |workouts| workouts.len() as i64);
+        self.is_running = false;
+        self.cancel_flag = None;
+        self.events = None;
+        self.progress_total = 0;
+        self.progress_fraction = 0.0;
+        self.progress_text.clear();
+        self.status_id.clear();
+        self.status_added = 0;
+        self.status_total = total;
+        self.status_date.clear();
+        self.status_message.clear();
+        self.status_skipped = 0;
+        self.full_mode = false;
+        self.last_finished = None;
+        *self.last_counts.lock().expect("sync counts") = (total, None);
+        self.refresh_can_sync();
+        self.sync_changed();
+    }
 }
 
 impl SyncBackend {
@@ -368,7 +414,10 @@ impl SyncBackend {
         let state = AppState::get();
         let prefs = state.prefs();
         let mock = crate::backend::test_env("ROWPLAY_SYNC_MOCK").is_some();
-        self.can_sync = (state.has_token() || mock) && !prefs.demo_mode_enabled && !self.is_running;
+        self.can_sync = (state.has_token() || mock)
+            && !prefs.demo_mode_enabled
+            && !self.is_running
+            && !state.writers.is_signing_out();
     }
 }
 

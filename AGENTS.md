@@ -153,8 +153,10 @@ a green CI job alone. Do not proceed with 3D work while `cargo build
 
 Test/QA environment hooks: `ROWPLAY_SMOKE_GATE=1` walks every screen
 and exits and `ROWPLAY_SYNC_MOCK=1` runs syncs against the deterministic
-mock client (no token); both are compiled out of release builds
-(`backend::test_env`). `ROWPLAY_FORCE_COLOR_SCHEME=dark|light` pins the
+mock client (no token needed) and keeps a saved token in memory, never in
+the OS keychain (whose notice shows what start-up found); both are compiled
+out of release builds (`backend::test_env`).
+`ROWPLAY_FORCE_COLOR_SCHEME=dark|light` pins the
 scheme and asks Qt for it (the macOS and Windows system palettes follow),
 `ROWPLAY_FORCE_CONTRAST=high|normal` pins the contrast preference (high
 draws in the system palette's colours, so on a normal system it shows the
@@ -199,7 +201,8 @@ Windows has no rpath, so the Qt `bin` directory must be on `PATH` for
 hooks it is compiled out of release builds.
 
 - `full` (the default) is the whole walk. That covers every screen, all six
-  languages, the member check and the three mock syncs, then the replay:
+  languages, the member check, the three mock syncs and a log out that
+  cancels a fourth (issue #77), then the replay:
   all three sports plus the ghost, tier cycling and, with CI's
   `ROWPLAY_PHASE_SHOTS=1` / `ROWPLAY_PHASE_CLOSEUPS=1`, the phase shots,
   their close-ups and the step-529 strip.

@@ -8,9 +8,16 @@
 //!
 //! Live mode is logbook polling, not PM5 / Bluetooth / FTMS. "New" means a
 //! result **id** absent from the known set — never a count or position.
+//!
+//! A poll saves new workouts to the cache, so it holds a
+//! `rowplay_platform::account::WriteLease` while it runs, and no poll starts
+//! while a log out runs. After a log out `resetForSignOut` starts the session
+//! afresh, as a launch with an empty cache would, keeping the live-mode
+//! preferences.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use qtbridge::qobject;
@@ -58,19 +65,6 @@ pub struct LiveBackend {
 
 impl Default for LiveBackend {
     fn default() -> Self {
-        let state = AppState::get();
-        let prefs = state.prefs();
-        let interval = parse_interval(prefs.live_interval_sec);
-        let mut session = LiveSession {
-            demo: prefs.demo_mode_enabled,
-            ..LiveSession::default()
-        };
-        session.state.interval_sec = interval;
-        if let Ok(workouts) = state.cache.list_workouts() {
-            session.known_ids = workouts.into_iter().map(|w| w.id).collect();
-        }
-
-        let can_enable = state.has_token() || prefs.demo_mode_enabled;
         let mut backend = LiveBackend {
             enabled: false,
             polling: false,
@@ -79,20 +73,12 @@ impl Default for LiveBackend {
             last_poll_text: String::new(),
             has_warning: false,
             failure_count: 0,
-            interval_sec: i32::try_from(interval).unwrap_or(DEFAULT_LIVE_INTERVAL_SEC as i32),
-            can_enable,
-            session,
+            interval_sec: DEFAULT_LIVE_INTERVAL_SEC as i32,
+            can_enable: false,
+            session: LiveSession::default(),
             events: None,
         };
-
-        // Restore the persisted enable flag; the first `tick` starts the poll
-        // once the QObject (and thread handle) is fully wired.
-        if prefs.live_mode_enabled && can_enable {
-            let now = SystemClock.now_ms();
-            backend.session.enable(now);
-            backend.enabled = true;
-        }
-        backend.sync_from_session();
+        backend.start_fresh_session();
         backend
     }
 }
@@ -180,6 +166,9 @@ impl LiveBackend {
     /// Manual refresh: poll now without moving `next_poll_at`.
     #[qslot]
     fn refresh(&mut self) {
+        if AppState::get().writers.is_signing_out() {
+            return;
+        }
         match self.session.manual_refresh() {
             LiveAction::StartPoll => self.start_poll_worker(false),
             LiveAction::None | LiveAction::SignedOut => {}
@@ -191,6 +180,11 @@ impl LiveBackend {
     /// Called by a QML `Timer` (~1 s): start a poll when due.
     #[qslot]
     fn tick(&mut self) {
+        // A due poll waits for the log out to finish; the session's state is
+        // left as it is, so the next tick after it decides afresh.
+        if AppState::get().writers.is_signing_out() {
+            return;
+        }
         self.refresh_can_enable();
         self.session.demo = AppState::get().prefs().demo_mode_enabled;
         let now = SystemClock.now_ms();
@@ -242,6 +236,9 @@ impl LiveBackend {
                     self.polling = false;
                     self.events = None;
                     match outcome {
+                        // A cancelled poll (only a log out cancels one) is a
+                        // short one: what it saved is new, and the next poll
+                        // imports the rest, unless the log out resets first.
                         Ok(result) => {
                             self.session.on_poll_ok(now, &result.new_ids, reschedule);
                             self.status_id.clear();
@@ -312,9 +309,44 @@ impl LiveBackend {
             self.live_changed();
         }
     }
+
+    /// After a log out emptied the cache (`Settings.accountDataCleared`):
+    /// the known ids, the last poll and its status go, and the session
+    /// starts as a launch would with the preferences as they are.
+    #[qslot]
+    fn reset_for_sign_out(&mut self) {
+        self.start_fresh_session();
+        self.live_changed();
+    }
 }
 
 impl LiveBackend {
+    /// The session a launch starts: the live-mode preferences, the cache's
+    /// ids as the known set, no poll, no status. After a log out the worker
+    /// is gone (the log out waited for its lease), so an unread result is
+    /// dropped with the receiver.
+    fn start_fresh_session(&mut self) {
+        let state = AppState::get();
+        let prefs = state.prefs();
+        self.session = LiveSession {
+            demo: prefs.demo_mode_enabled,
+            ..LiveSession::default()
+        };
+        self.session.state.interval_sec = parse_interval(prefs.live_interval_sec);
+        self.seed_known_ids();
+        self.events = None;
+        self.status_id.clear();
+        self.status_retry_secs = 0;
+        self.last_poll_text.clear();
+        self.can_enable = state.has_token() || prefs.demo_mode_enabled;
+        // Restore the persisted enable flag; the first `tick` starts the poll
+        // once the QObject (and thread handle) is fully wired.
+        if prefs.live_mode_enabled && self.can_enable {
+            self.session.enable(SystemClock.now_ms());
+        }
+        self.sync_from_session();
+    }
+
     fn refresh_can_enable(&mut self) {
         let state = AppState::get();
         let prefs = state.prefs();
@@ -388,6 +420,21 @@ impl LiveBackend {
             return;
         }
 
+        // Refused only while a log out runs, which `tick` and `refresh`
+        // already excluded on this thread, where the log out begins; were it
+        // refused, the poll would end as a transient failure and retry.
+        let Some(lease) = state.writers.lease() else {
+            self.events = None;
+            self.polling = false;
+            let _ = self
+                .session
+                .on_poll_err(SystemClock.now_ms(), LiveFailureKind::Transient);
+            "liveMode.errorRetry".clone_into(&mut self.status_id);
+            self.status_retry_secs = 0;
+            self.sync_from_session();
+            self.live_changed();
+            return;
+        };
         let token = match state.token_store.load() {
             Ok(Some(token)) => token,
             Ok(None) => {
@@ -416,10 +463,16 @@ impl LiveBackend {
             }
         };
 
+        // A log out sets it, and the poll stops before its next detail.
+        let cancel = lease.cancel_flag();
         std::thread::Builder::new()
             .name("rowplay-live".to_owned())
             .spawn(move || {
-                run_live_poll(token, &cache, &known_ids, reschedule, &sender, &invoker);
+                run_live_poll(
+                    token, &cache, &known_ids, &cancel, reschedule, &sender, &invoker,
+                );
+                // After the poll's writes and its `Finished` event.
+                drop(lease);
             })
             .expect("spawn the live worker");
     }
@@ -448,6 +501,7 @@ fn run_live_poll(
     token: SecretToken,
     cache: &Arc<dyn WorkoutCache>,
     known_ids: &BTreeSet<i64>,
+    cancel: &AtomicBool,
     reschedule: bool,
     sender: &Sender<LiveEvent>,
     invoker: &QThreadHandle<LiveBackend>,
@@ -461,7 +515,7 @@ fn run_live_poll(
         );
         return;
     };
-    let outcome = poll_recent(&client, cache.as_ref(), known_ids);
+    let outcome = poll_recent(&client, cache.as_ref(), known_ids, cancel);
     finish(sender, invoker, outcome, reschedule);
 }
 

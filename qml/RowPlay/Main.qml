@@ -794,6 +794,16 @@ ApplicationWindow {
             Sync.refresh()
             Library.reload()
         }
+        // A log out emptied the cache (issue #77): every singleton that
+        // held the account's data returns to the signed-out state, without
+        // a restart. Settings itself already has; this handler calls none
+        // of its slots (its signals' re-entrancy rule).
+        function onAccountDataCleared() {
+            Sync.resetForSignOut()
+            Live.resetForSignOut()
+            Replay.unload()
+            Library.resetForSignOut()
+        }
     }
     // The sync worker writes to the cache on its own thread; every few
     // details (and on completion) it asks the shell to re-read the library so
@@ -834,6 +844,13 @@ ApplicationWindow {
         repeat: true
         running: Live.polling
         onTriggered: Live.pumpEvents()
+    }
+    // And for the log out's worker.
+    Timer {
+        interval: 50
+        repeat: true
+        running: Settings.signingOut
+        onTriggered: Settings.pumpEvents()
     }
     // Live cadence: the view-model decides when a poll is due; this timer
     // only asks. Runs while enabled so polls continue with Settings closed.
@@ -1525,7 +1542,7 @@ ApplicationWindow {
                 root.grabPending = false
             }
             if (root.gateAwaitingSync) {
-                if (Sync.isRunning) {
+                if (Sync.isRunning || Settings.signingOut) {
                     return
                 }
                 root.gateAwaitingSync = false
@@ -1671,8 +1688,12 @@ ApplicationWindow {
             case 24:
                 if (Settings.syncMockMode) {
                     // End-to-end worker-thread sync against the deterministic
-                    // mock client: demo mode off, start, wait, verify.
+                    // mock client: demo mode off, start, wait, verify. The
+                    // token is for the log out at step 43 to remove; the
+                    // mock mode keeps it in memory, never in the keychain.
                     Settings.setDemoModeEnabled(false)
+                    Settings.saveToken("rowplay-gate-token")
+                    console.log("gate token:", Settings.hasToken)
                     Sync.refresh()
                 }
                 break
@@ -1722,12 +1743,32 @@ ApplicationWindow {
                                 "added", Sync.statusAdded,
                                 "skipped", Sync.statusSkipped,
                                 "library", Library.totalCount)
+                    // Log out in the middle of a fourth sync (issue #77): the
+                    // sync is cancelled, then the cache emptied, then the
+                    // token removed; the walk holds until the shell is back
+                    // in the signed-out state.
+                    Sync.startFull()
                     Settings.setDemoModeEnabled(true)
-                    Settings.clearCachedWorkouts()
-                    Library.reload()
+                    Settings.logOut()
+                    console.log("gate logout begins:",
+                                "sync", Sync.isRunning ? "running" : "idle",
+                                "canSync", Sync.canSync,
+                                "signingOut", Settings.signingOut)
+                    root.gateAwaitingSync = true
                 }
                 break
-            case 44: Library.toggleSort(3); break        // pace ascending
+            case 44:
+                if (Settings.syncMockMode) {
+                    console.log("gate logout:", Settings.statusTextId,
+                                "token", Settings.hasToken,
+                                "library", Library.totalCount,
+                                Library.isDemoLibrary ? "demo" : "cache",
+                                "sync", Sync.isRunning ? "running" : "idle",
+                                "status", JSON.stringify(Sync.statusId),
+                                "total", Sync.statusTotal)
+                }
+                Library.toggleSort(3)                    // pace ascending
+                break
             // The date range through the sidebar's fields: a range typed
             // and committed with Tab (real key events, issue #143), a
             // refused From (marked on that field alone), then cleared.
