@@ -81,7 +81,8 @@ pwsh tools/package/windows.ps1                # Phase 9: dist/*-setup.exe + .zip
 
 Set `LANG=C.UTF-8` when Qt warns about the C locale. `ROWPLAY_RCC` /
 `ROWPLAY_LRELEASE` override the `rcc` / `lrelease` executables found through
-`qmake`. The repo root has a committed `.envrc` exporting the local Qt 6.11.2
+`qmake`, and `ROWPLAY_QT_TRANSLATIONS` the directory of Qt's own
+`qtbase_<lang>.qm` catalogues (`QT_INSTALL_TRANSLATIONS`; #80). The repo root has a committed `.envrc` exporting the local Qt 6.11.2
 paths (`~/Qt/6.11.2/gcc_64` on Linux, `~/Qt/6.11.2/macos` on macOS, per the
 README install recipe); source it (or `direnv allow`) before any
 `rowplay-app` command when qmake is not already on `PATH`. macOS needs no
@@ -786,6 +787,12 @@ bundles `qml_<lang>.qm` into the rcc at `:/qt/qml/RowPlay/i18n/`). Rules:
   `access_key_contexts()`. A dialog with access keys gets an
   `AccessKeyCues`. Never mark a letter in a QML string by hand, and never
   bind an Alt+letter `Shortcut`.
+- Qt's own strings follow the same switch (#80, ADR 0013): `build.rs`
+  compiles each `qml_<lang>.qm` with a dependency on Qt's `qtbase_<lang>.qm`,
+  embedded beside it, plus the macOS application menu's Settings title from
+  `crates/rowplay-app/src/macos_app_menu.rs`. That title is Qt's
+  `MAC_APPLICATION_MENU` context, not a `Tr.t` id or a web key, so it lives
+  outside `i18n/` and `i18n_parity` never sees it; the QML gate checks it.
 
 ## Review priorities
 

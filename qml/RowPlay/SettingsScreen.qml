@@ -607,9 +607,9 @@ Pane {
     // as the web's settings delete did (issue #77; `settings.deleteConfirm`
     // says so). Like that flow and Studio's Disconnect it asks first. The
     // dialog's standard buttons, in the platform's order, are named with web
-    // strings: the app's catalogues never translated Qt's own OK / Cancel.
-    // On Windows and Linux they have access keys, underlined while Alt is
-    // held (ADR 0019).
+    // strings: Qt's own OK / Cancel follow the UI language since #80, but
+    // "Log out" says what OK does. On Windows and Linux they have access
+    // keys, underlined while Alt is held (ADR 0019).
     Dialog {
         id: disconnectDialog
         anchors.centerIn: parent

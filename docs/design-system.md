@@ -64,7 +64,8 @@ and the history is in the spec `.kiro/specs/ui-native-styles/`.
      focus ring and the scrubber's fill.
 6. **Same product, native manners.** Every platform has the same screens,
    web-localized content strings and behaviour. The native macOS application
-   menu's role titles remain in Qt's English until its catalogues ship (#80).
+   menu's role titles are Qt's, translated into the UI language, with
+   Settings… in the platform's wording (ADR 0013, #80).
    The manners are each platform's own:
    the controls, the icons, the shortcuts and their notation, the dialog
    order and the menus.
@@ -77,7 +78,7 @@ and the history is in the spec `.kiro/specs/ui-native-styles/`.
 | A control the style lacks (on macOS: tool button, tool tip, drawer, pane, popup) | Qt's run-time fallback, Basic; the styles declare Fusion, but Basic wins | ADR 0015, "Context" |
 | Scroll bars (transient or not, as the system says) | the style's `ScrollBar`, through `ScrollView` | the screens and the sidebar |
 | Keyboard shortcuts | `Shortcut { sequences: [StandardKey.Find] }`, `StandardKey.Refresh`, `.Preferences`, `.Back`, `.Quit`, `.Close` | `Main.qml` |
-| A shortcut in the platform's notation | `Shortcut.nativeText` in the tooltip | `CommandButton` |
+| A shortcut in the platform's notation and the UI language | `Shortcut.nativeText`, read through `Tr.keys` so it follows a live switch, in the tooltip | `CommandButton` |
 | Access keys (Windows, Linux) | a `&` in a stock control's text: the style's `IconLabel` hides it and underlines the letter, and `AbstractButton` binds `QKeySequence::mnemonic` (Alt+letter), which is empty on macOS; an open `Menu` takes the bare letter | `Tr.m(id)` (`desktop.mnemonic.*` ids, plain text on macOS), the two menus and the two dialogs (ADR 0019) |
 | An access key's underline only while Alt is held | none in Qt Quick (the label's `mnemonicVisible` starts true); `AccessKeyCues` binds it to Alt on a dialog's buttons | `AccessKeyCues` (ADR 0019) |
 | Icons | `icon.name` uses SF Symbols through `QAppleIconEngine` and Segoe glyphs through `QWindowsIconEngine`. On Linux `icon.name` is a freedesktop standard action name, drawn from the desktop's icon theme where it has one, and `icon.source`, an SVG of our glyph decoded by packaged Qt Svg, is the fallback: Qt loads a theme file for the name before the source (ADR 0018). Glyphs with no standard action name use the SVG. | `Glyphs.qml`, `CommandButton` |
