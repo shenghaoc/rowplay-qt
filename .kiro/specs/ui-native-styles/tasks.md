@@ -175,7 +175,8 @@ pull request that delivers it.
   - [x] T9.4 Actual macOS System Settings and native menus checked with
     Computer Use: purple accent; Increase Contrast in light and dark;
     About, Preferences / Cmd+, and Quit / Cmd+Q. Japanese app content
-    retains Qt's documented English native role titles (#80). Original
+    retained Qt's documented English native role titles (#80; since
+    ui-design-system T13 they follow the UI language). Original
     appearance, accent and contrast settings were visibly restored.
   - [x] T9.5 R8.2 Windows: CI's captures looked at. The Windows style is
     unreadable under the dark scheme; FluentWinUI3 is not, so it is

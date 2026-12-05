@@ -275,7 +275,7 @@ ApplicationWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         glyph: "sidebar.left"
                         text: Tr.t("dashboard.sectionWorkoutsEyebrow")
-                        shortcutText: sidebarShortcut.nativeText
+                        shortcutText: Tr.keys(sidebarShortcut)
                         checkable: true
                         checked: sidebarDrawer.shown
                         onClicked: root.toggleSidebar(visualFocus)
@@ -298,9 +298,10 @@ ApplicationWindow {
                         // the wrong place. The label is its tooltip and
                         // accessible name too (CommandButton).
                         CommandButton {
+                            id: closeReplayButton
                             glyph: "chevron.left"
                             text: Tr.t("common.back")
-                            shortcutText: escapeShortcut.nativeText
+                            shortcutText: Tr.keys(escapeShortcut)
                             onClicked: Library.closeReplay()
                         }
                         Label {
@@ -358,7 +359,7 @@ ApplicationWindow {
                         CommandButton {
                             glyph: "arrow.clockwise"
                             text: Tr.t("pwa.reload")
-                            shortcutText: refreshShortcut.nativeText
+                            shortcutText: Tr.keys(refreshShortcut)
                             enabled: !Sync.isRunning
                             onClicked: Library.reload()
                         }
@@ -366,9 +367,8 @@ ApplicationWindow {
                         CommandButton {
                             glyph: "sliders"
                             text: Tr.t("settings.title")
-                            shortcutText: preferencesShortcut.nativeText.length > 0
-                                          ? preferencesShortcut.nativeText
-                                          : preferencesFallback.nativeText
+                            shortcutText: Tr.keys(preferencesShortcut.nativeText.length > 0
+                                                  ? preferencesShortcut : preferencesFallback)
                             checkable: true
                             checked: root.screenIndex === 2
                             onClicked: root.toggleSettings()
@@ -744,11 +744,19 @@ ApplicationWindow {
     }
 
     // The native macOS menu bar. Its About, Preferences and Quit items carry
-    // menu-item roles, so Qt places them in the application menu under its
-    // own titles ("About rowplay", "Preferences…", "Quit rowplay"; English
-    // in every language, #80) and key equivalents (⌘, and ⌘Q); a menu whose
-    // items all move there is hidden. Created only on macOS: elsewhere
-    // Qt.labs.platform has no native menu bar and reports an error.
+    // menu-item roles, so Qt places them in the application menu with its
+    // key equivalents (⌘, and ⌘Q) and titles them itself, ignoring `text`:
+    // Qt's MAC_APPLICATION_MENU strings, translated by the UI language's
+    // catalogue ("About rowplay", "Settings…", "Quit rowplay" in English;
+    // "Über rowplay", "Einstellungen …", "rowplay beenden" in German). The
+    // catalogue supplies the Settings title in the platform's wording and
+    // takes the rest from Qt's qtbase_<lang>.qm (#80,
+    // crates/rowplay-app/src/macos_app_menu.rs). A live language switch
+    // retitles Settings at once, its text changing with the language; Qt
+    // retitles About, Quit and its own items when the window next gains
+    // focus. A menu whose items all move there is hidden. Created only on
+    // macOS: elsewhere Qt.labs.platform has no native menu bar and reports
+    // an error.
     Instantiator {
         active: root.isMac
         delegate: Platform.MenuBar {
@@ -1003,6 +1011,26 @@ ApplicationWindow {
     /// so every platform checks every branch, and then what this platform's
     /// own palette resolves to. The test asserts both; it never names a
     /// desktop, only Qt's palette defaults.
+    // The macOS application menu's titles (#80): Qt's Cocoa plugin titles
+    // the About, Preferences and Quit items itself, with exactly these
+    // QCoreApplication::translate lookups, so asking for them here checks
+    // the catalogue chain on every platform: qml_<lang>.qm's own
+    // "Preferences..." title, Qt's qtbase_<lang>.qm loaded as its
+    // dependency, and both reloaded by the live language switch. Gate-only
+    // probes of Qt's strings, never user-visible text (src/macos_app_menu.rs).
+    // Percent-encoded: Qt on Windows writes the log in the ANSI code page,
+    // which mangles "…" and CJK, so the gate decodes the titles itself.
+    function logGateAppMenu() {
+        const titles = ["About %1", "Preferences...", "Quit %1"].map(
+            source => encodeURIComponent(qsTranslate("MAC_APPLICATION_MENU", source)))
+        console.log("gate app menu " + Qt.uiLanguage + ": " + titles.join(" | "))
+        // Qt's key names follow too ("Échap" in French): a tooltip's must
+        // read what the shortcut says now, not at start-up (Tr.keys).
+        console.log("gate shortcut text " + Qt.uiLanguage + ": "
+                    + encodeURIComponent(closeReplayButton.shortcutText) + " | "
+                    + encodeURIComponent(escapeShortcut.nativeText))
+    }
+
     function logGateAccent() {
         const cases = [
             ["#3d7eff", "#aabbcc"],   // a platform accent is used as is
@@ -1223,10 +1251,12 @@ ApplicationWindow {
         }
 
         // The platform's own chords, read from the shortcuts (F5, F9 and Alt+Left on Linux and
-        // Windows; ⌘R, ⌃⌘S and ⌘[ on macOS), never assumed.
-        const refresh = keys.chord(refreshShortcut.nativeText)
-        const back = keys.chord(backShortcut.nativeText)
-        const sidebarChord = keys.chord(sidebarShortcut.nativeText)
+        // Windows; ⌘R, ⌃⌘S and ⌘[ on macOS), never assumed. Their portable text: Qt translates
+        // the native one into the UI language (#80; "Alt+Gauche" in French, the walk's language
+        // here).
+        const refresh = keys.chord(refreshShortcut.portableText)
+        const back = keys.chord(backShortcut.portableText)
+        const sidebarChord = keys.chord(sidebarShortcut.portableText)
         console.log("gate keys: chords: refresh", refresh.text, "| back", back.text, "| sidebar", sidebarChord.text)
 
         // The Refresh chord reloads the library once (libraryChanged fires).
@@ -1246,10 +1276,10 @@ ApplicationWindow {
         // Ctrl+, is only the fallback where the platform has none. On macOS the application
         // menu owns it and the shortcut is disabled: the walk says so and opens the settings
         // directly.
-        const platformChord = preferencesShortcut.enabled && preferencesShortcut.nativeText.length > 0
+        const platformChord = preferencesShortcut.enabled && preferencesShortcut.portableText.length > 0
         const menuOwned = !platformChord && !preferencesFallback.enabled
-        const chord = menuOwned ? null : keys.chord(platformChord ? preferencesShortcut.nativeText
-                                                                  : preferencesFallback.nativeText)
+        const chord = menuOwned ? null : keys.chord(platformChord ? preferencesShortcut.portableText
+                                                                  : preferencesFallback.portableText)
         if (chord) {
             console.log("gate keys: Preferences chord is", chord.text)
             keys.press(chord.key, chord.modifiers)
@@ -1506,8 +1536,8 @@ ApplicationWindow {
     /// exits non-zero.
     function gateQuit() {
         gateTimer.running = false
-        if (gateKeys.item && root.active && quitShortcut.enabled && quitShortcut.nativeText.length > 0) {
-            const quit = gateKeys.item.chord(quitShortcut.nativeText)
+        if (gateKeys.item && root.active && quitShortcut.enabled && quitShortcut.portableText.length > 0) {
+            const quit = gateKeys.item.chord(quitShortcut.portableText)
             console.log("gate keys: Ctrl+Q sent", quit.text)
             gateKeys.item.press(quit.key, quit.modifiers)
             gateQuitFallback.start()
@@ -1889,6 +1919,7 @@ ApplicationWindow {
                             Tr.t("workoutList.matching",
                                  { n: Library.filteredCount }),
                             "| uiLanguage:", Qt.uiLanguage)
+                root.logGateAppMenu()
                 root.checkGateMembers()
                 root.logGateAccent()
                 root.logGateContrast()
@@ -1915,6 +1946,7 @@ ApplicationWindow {
                 break
             case 6:
                 console.log("gate i18n zh:", Tr.t("nav.dashboard"))
+                root.logGateAppMenu()
                 root.gateKeyContractShell()
                 break
             case 7: Settings.setLanguageIndex(2); break   // de
@@ -1924,17 +1956,27 @@ ApplicationWindow {
                 console.log("gate i18n quality selection:", settingsScreen.qualityShownIndex,
                             "stored", Settings.qualityIndex)
                 Settings.setQualityIndex(root.gateQualityBefore)
-                Settings.setLanguageIndex(3)   // es
+                root.logGateAppMenu()                      // de
+                Settings.setLanguageIndex(3)               // es
                 break
-            case 9: Settings.setLanguageIndex(4); break   // fr
+            case 9:
+                root.logGateAppMenu()                      // es
+                Settings.setLanguageIndex(4)               // fr
+                break
             case 10:
+                root.logGateAppMenu()                      // fr
                 // The shell contract's second half: a second after the first, when a modal
                 // drawer's exit animation is over (200 ms is not enough: it still blocks).
                 root.gateKeyContractShortcuts()
                 Settings.setLanguageIndex(5)   // ja
                 break
-            case 11: Settings.setLanguageIndex(0); break  // en
+            case 11:
+                root.logGateAppMenu()                      // ja
+                Settings.setLanguageIndex(0)               // en
+                break
             case 12:
+                // Back in English: qtbase_ja.qm left with the Japanese catalogue.
+                root.logGateAppMenu()
                 // 1001 is already selected at startup (demo default); pick a
                 // different workout so the selection actually changes. The
                 // walk is still on the settings screen here, so route to the
@@ -2251,7 +2293,7 @@ ApplicationWindow {
                 // the helper is unavailable or the window is not active (no
                 // window manager: shortcuts do not fire).
                 if (gateKeys.item && root.active) {
-                    const back = gateKeys.item.chord(backShortcut.nativeText)
+                    const back = gateKeys.item.chord(backShortcut.portableText)
                     gateKeys.item.press(back.key, back.modifiers)
                 } else {
                     root.goBack()

@@ -41,6 +41,10 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_perc
 use rowplay_platform::workout_cache::{SqliteWorkoutCache, WorkoutCache};
 
 mod common;
+// The macOS application menu's titles, as build.rs compiles them (#80).
+#[allow(dead_code)]
+#[path = "../src/macos_app_menu.rs"]
+mod macos_app_menu;
 
 const FORBIDDEN_PATTERNS: [&str; 6] = [
     "TypeError",
@@ -1453,6 +1457,118 @@ fn assert_venue_draws(
     }
 }
 
+/// The macOS application menu's titles in every language (#80). The walk
+/// asks Qt's `MAC_APPLICATION_MENU` context for them exactly as the Cocoa
+/// plugin does, after each live language switch, so this checks the whole
+/// catalogue chain on every platform: the app's own "Preferences..." title
+/// wins over Qt's, Qt's `qtbase_<lang>.qm` loaded as the catalogue's
+/// dependency (About and Quit translated), and the switch back to English
+/// dropped the Japanese titles. The wording itself is
+/// `macos_app_menu::APP_MENU`'s, verified against macOS's own apps.
+///
+/// The walk logs each title percent-encoded: Qt on Windows writes its log in
+/// the ANSI code page, so the German title once arrived as
+/// "Einstellungen \u{FFFD}" (a code-page byte that is not UTF-8).
+fn assert_app_menu_titles(combined: &str) {
+    for entry in &macos_app_menu::APP_MENU {
+        let prefix = format!("gate app menu {}: ", entry.language);
+        let lines: Vec<&str> = combined
+            .lines()
+            .filter_map(|line| line.split_once(&prefix).map(|(_, rest)| rest))
+            .collect();
+        // English twice: at start-up and after the switch back from Japanese.
+        let expected_lines = if entry.language == "en" { 2 } else { 1 };
+        assert_eq!(
+            lines.len(),
+            expected_lines,
+            "the walk logged {} application-menu probe(s) for {}, not {expected_lines}\n{combined}",
+            lines.len(),
+            entry.language
+        );
+        for line in lines {
+            let titles: Vec<String> = line
+                .split(" | ")
+                .map(|title| {
+                    percent_decode_str(title)
+                        .decode_utf8()
+                        .unwrap_or_else(|error| panic!("probe {line:?}: {error}"))
+                        .into_owned()
+                })
+                .collect();
+            assert_eq!(titles.len(), 3, "malformed probe {line:?}");
+            let (about, settings, quit) =
+                (titles[0].as_str(), titles[1].as_str(), titles[2].as_str());
+            assert_eq!(
+                settings, entry.settings,
+                "{}: the Preferences item would read {settings:?}, not the app's {:?}",
+                entry.language, entry.settings
+            );
+            if entry.language == "en" {
+                assert_eq!((about, quit), ("About %1", "Quit %1"), "en: {line:?}");
+            } else {
+                // Qt's own translation: proves qtbase_<lang>.qm loaded.
+                for (title, source) in [(about, "About %1"), (quit, "Quit %1")] {
+                    assert!(
+                        title != source && title.contains("%1"),
+                        "{}: {source:?} came back as {title:?}: qtbase_{}.qm did not load",
+                        entry.language,
+                        entry.qtbase
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Qt's key names follow a live language switch in our tooltips too (#80).
+/// Qt translates `nativeText` from its own catalogue, but a `Shortcut` does
+/// not notify a language change, so a tooltip bound to it kept the start-up
+/// language's name. After each switch the walk logs the Back button's
+/// shortcut text beside Escape's current `nativeText` (percent-encoded, as
+/// the application-menu probe is): they must agree, and where Qt names keys
+/// in words the French one is Qt's own translation, not English.
+fn assert_shortcut_texts_follow_the_language(combined: &str) {
+    let mut seen = std::collections::BTreeMap::new();
+    for line in combined.lines() {
+        let Some((_, rest)) = line.split_once("gate shortcut text ") else {
+            continue;
+        };
+        let (language, texts) = rest
+            .split_once(": ")
+            .unwrap_or_else(|| panic!("malformed shortcut probe {line:?}"));
+        let decoded: Vec<String> = texts
+            .split(" | ")
+            .map(|text| {
+                percent_decode_str(text)
+                    .decode_utf8()
+                    .unwrap_or_else(|error| panic!("shortcut probe {line:?}: {error}"))
+                    .into_owned()
+            })
+            .collect();
+        assert_eq!(decoded.len(), 2, "malformed shortcut probe {line:?}");
+        assert_eq!(
+            decoded[0], decoded[1],
+            "{language}: the Back button's tooltip names Escape {:?}, the shortcut says {:?}",
+            decoded[0], decoded[1]
+        );
+        seen.insert(language.to_owned(), decoded[1].clone());
+    }
+    let languages: Vec<&str> = seen.keys().map(String::as_str).collect();
+    assert_eq!(
+        languages,
+        ["de", "en", "es", "fr", "ja", "zh"],
+        "the walk logged no shortcut probe for some language"
+    );
+    // macOS writes the key as a glyph ("⎋") in every language; elsewhere
+    // Qt's French catalogue names it "Échap".
+    if seen["en"] == "Esc" {
+        assert_ne!(
+            seen["fr"], seen["en"],
+            "Escape's name did not follow the switch to French: qtbase_fr.qm did not load"
+        );
+    }
+}
+
 /// The shell walk's assertions: languages, members, accent, keys, syncs,
 /// settings over a replay, the date range, timezones and width classes.
 /// Every profile but `captures` runs these steps.
@@ -1496,6 +1612,8 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         "the replay quality picker lost the stored tier when the language changed\n\
          output:\n{combined}"
     );
+    assert_app_menu_titles(combined);
+    assert_shortcut_texts_follow_the_language(combined);
     assert!(
         combined.contains("gate speed focus: true"),
         "the checked playback speed did not take keyboard focus\noutput:\n{combined}"

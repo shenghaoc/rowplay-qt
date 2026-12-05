@@ -162,7 +162,10 @@ ROWPLAY_QT_SMOKE=1 ROWPLAY_SMOKE_ARTIFACT_DIR=$PWD/artifacts \
 CI installs Qt with `jurplel/install-qt-action` (in `ci.yml` only on a cache miss); for a local build `aqtinstall` fetches the
 same archives. Install the modules the app imports and leave the **default
 archives** alone: on Linux the defaults are what bring `qtwayland`, so the app
-runs natively under Wayland (a restricted `--archives` list would drop it).
+runs natively under Wayland (a restricted `--archives` list would drop it), and
+on every platform they bring `qttranslations`, whose `qtbase_<lang>.qm` the
+build embeds so Qt's own strings follow the UI language (#80; the build stops
+when they are missing).
 
 ```bash
 python3 -m venv ~/.venvs/aqtinstall

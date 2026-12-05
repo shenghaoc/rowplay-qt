@@ -234,6 +234,82 @@ Suggestion: still worth exposing the engine (or a `set_ui_language` helper)
 on `QApp` so the startup language can be applied before the first QML
 evaluation instead of in `Component.onCompleted`.
 
+**Qt's own catalogues need no `QTranslator` either (#80, 2026-12-02).**
+The macOS application menu's role items are titled by Qt from its
+`MAC_APPLICATION_MENU` strings, which only Qt's `qtbase_<lang>.qm`
+translates. Still no `QTranslator` in qtbridge 0.4.1 or cxx-qt-lib 0.10.0
+(`grep -rl QTranslator` over both crates finds nothing; `QApp::qml_engine`
+is `#[doc(hidden)]` and cxx-qt-lib's `QQmlEngine` binds no translation
+API), so a second translator cannot be installed from Rust. Qt's `.qm`
+format has its own answer: a catalogue can name **dependencies**
+(`<dependencies><dependency catalog="qtbase_de"/></dependencies>` in the
+`.ts`; `lrelease a.ts b.ts -qm out.qm` merges several sources and keeps
+the dependency). `build.rs` compiles each `qml_<lang>.qm` with a
+dependency on `qtbase_<lang>.qm` and embeds that beside it, so the one
+catalogue the engine reloads on a `Qt.uiLanguage` change brings Qt's
+strings along. What qtbase v6.11.2's `qtranslator.cpp` guarantees:
+- a dependency loads from the directory of the catalogue that names it,
+  resources included (`do_load`'s `directory` argument);
+- a catalogue's own messages are searched before its dependencies'
+  (`do_translate` falls through to `subTranslators`), so the app's
+  `MAC_APPLICATION_MENU` "Preferences..." title wins over qtbase's;
+- a dependency that does not load fails the whole catalogue, so
+  `build.rs` refuses to build without every `qtbase_<lang>.qm`.
+
+Two Qt facts found on the way:
+- `qtbase_en.qm` holds no messages (33 bytes in 6.11.3): an English UI
+  takes Qt's untranslated source strings, or any other installed
+  catalogue's.
+- `QQmlApplicationEngine` installs a second translator of its own at
+  construction: `qt_<QLocale()>.qm` from `QLibraryInfo::TranslationsPath`
+  (`qqmlapplicationengine.cpp`, `QQmlApplicationEnginePrivate::init`). It
+  follows the **system** locale, fixed at start-up, and loads in a
+  development build (Qt's install has the catalogues), not from the macOS
+  bundle (macdeployqt deploys none). It was installed first, so the app's
+  catalogue is searched before it; the English catalogue pins Qt's seven
+  application-menu titles so that it cannot leak into them.
+
+What loading Qt's catalogues changed beyond the menu:
+- **Key names follow the language.** `QKeySequence::toString(NativeText)`
+  translates in the `QShortcut` context, so a `Shortcut`'s `nativeText`
+  reads "Strg+R", "Alt+Gauche", "Échap" or "Leertaste". But `Shortcut`
+  does not notify a language change (`qquickshortcut.cpp` emits
+  `nativeTextChanged` only when the sequence changes), and
+  `QQmlEngine::retranslate` notifies only bindings that called `qsTr`,
+  `qsTranslate` or `qsTrId` (they call `captureTranslation`,
+  `qqmlbuiltinfunctions.cpp`). A tooltip bound to `nativeText` kept the
+  start-up language's names. `Tr.keys(shortcut)` reads `nativeText`
+  inside a `QShortcut` lookup, so the binding follows the switch. The
+  gate sends chords from `portableText`, which Qt never translates: on
+  Windows, where it runs the keyboard contract in French, it could not
+  parse "Alt+Gauche".
+- **The log is not UTF-8 on Windows.** Qt writes `console.log` there in
+  the ANSI code page, and the German title reached the gate as
+  "Einstellungen \u{FFFD}". The gate's probes percent-encode their text.
+- **2D captures moved, unexplained.** Against the `main` this change was
+  rebased onto (2026-12-05), eight 2D captures exceed the noise bound, at
+  most 1,378 px and delta 6. All but seven changed pixels lie on a glyph
+  edge (a 3×3 luminance range over 40), and no glyph changes shape: text
+  moved by a fraction of a pixel. Two parts of the change each move some
+  of it:
+  - Embedding the six `qtbase_*.qm` files in `main`'s resource bundle,
+    unused and with the catalogue unchanged, moves the same eight
+    captures (at most 928 px): the sidebar's right-hand column and text in
+    the detail pane.
+  - Loading them as the catalogue's dependency also moves the sidebar's
+    bold text (seven captures against that control, at most 605 px).
+
+  Which text moves depends on the build. On the `main` before (2026-12-02)
+  the whole shift was in the sidebar's bold text (seven captures, at most
+  1,156 px), and embedding alone reproduced it. There a build that changed
+  only one panic message moved nothing, and two walks of one build agreed.
+  The mechanism (Qt's distance-field text under llvmpipe) was not found.
+
+Repro of the gap: `grep -rn "QTranslator\|installTranslator"` over
+`qtbridge-0.4.1`, `qtbridge-runtime-0.4.1` and `cxx-qt-lib-0.10.0` prints
+nothing. Request: `QApp::install_translator` (or a `QTranslator` binding),
+for catalogues that do not belong in the engine's `qml_<lang>.qm`.
+
 ## 13. `QmlMethodInvoker` cross-thread pattern works, with a borrow caveat
 
 **Superseded in 0.4.1 (entry 24):** `QmlMethodInvoker` and `invoke_method`
@@ -1840,12 +1916,42 @@ variant's object graph:
   - **Role items.** On macOS, items with a role (About, Preferences, Quit)
     move into the application menu. Their titles come from Qt's own
     `MAC_APPLICATION_MENU` strings ("About %1", "Preferences...", "Quit %1",
-    `qcocoamenuitem.mm`) through `QCoreApplication::translate`. The app
-    loads only its own `qml_<lang>.qm` (note 12), so those titles stay in
-    English until Qt's catalogues are shipped.
+    `qcocoamenuitem.mm`) through `QCoreApplication::translate`, after a
+    `QMenuBar`-context lookup no Qt catalogue fills; the item's `text` is
+    ignored. Since #80 the app's catalogues translate them (note 12).
+  - **Live language switch.** Qt's Cocoa plugin does not handle a language
+    change. It titles an item when it syncs it (`QCocoaMenuItem::sync` via
+    `mergeText`) and retitles the whole application menu in
+    `QCocoaMenuBar::updateMenuBarImmediately` (`qtTranslateApplicationMenu`),
+    which runs when the focus window changes or a menu is inserted. The
+    Preferences item's `text` follows the language, so `Qt.labs.platform`
+    re-syncs it and its title changes at once; About and Quit (whose `text`
+    is the app name) and the items Qt adds (Services, Hide, Hide Others,
+    Show All) keep the previous language until the window next gains
+    focus. Opening the application menu does not retitle it: its `NSMenu`
+    has no platform menu, so `menuWillOpen:` returns early
+    (`qcocoansmenu.mm`).
   - **Empty menus.** A menu left with no visible items after the move is
     hidden (`qcocoamenubar.mm`).
-  - **Not verified on a Mac** (tracked in #66).
+  - **Read on macOS** by the release workflow's macOS leg
+    (`tools/package/macos-app-menu.py`, #80; macOS 26.7.2): the packaged
+    app's menu at start-up in all six languages, beside TextEdit's, and
+    across a live switch from English to German made with the settings'
+    language picker. Right after the switch only Settings… had changed
+    ("Einstellungen …"); About, Services, Hide, Hide Others, Show All and
+    Quit were still English. After Finder took focus and the app took it
+    back, all seven were German. That is the behaviour read from the
+    source above (`docs/evidence/macos-app-menu/`). #66 lists what a
+    person still checks.
+  - **Driving Qt Quick through macOS accessibility** (what the script
+    met). Qt leaves offscreen items out of the tree
+    (`QCocoaAccessible::shouldBeIgnored` ignores `offscreen`), so a control
+    below a scroll view's edge cannot be found until it is scrolled into
+    view. A non-editable `ComboBox` is an `AXMenuButton`, not a pop-up
+    button, and its `Accessible.name` is its AXTitle, while AXDescription
+    carries `Accessible.description` (`qcocoaaccessibility.mm`,
+    `qcocoaaccessibilityelement.mm`). System Events' `click` opened no
+    menu on GitHub's runner, where a posted CGEvent click did.
 - **While anything animates, Qt Quick sends a synthetic hover every
   frame** (UI design system, the replay HUD). After each frame that changed
   an item, `QQuickDeliveryAgentPrivate::flushFrameSynchronousEvents`

@@ -44,4 +44,16 @@ QtObject {
         }
         return text
     }
+
+    // A shortcut's key in the platform's notation and the UI language
+    // ("Ctrl+R", "Strg+R", "⌘R"), or "" for none. Qt translates key names in
+    // its "QShortcut" context (qtbase_<lang>.qm, #80), but a Shortcut's
+    // `nativeText` does not notify a language change. The lookup below is
+    // one QKeySequence makes for that text; like t()'s, it ties the calling
+    // binding to the UI language, so the engine re-evaluates the binding
+    // after every switch (QQmlEngine::retranslate).
+    function keys(shortcut) {
+        qsTranslate("QShortcut", "Ctrl")
+        return shortcut ? shortcut.nativeText : ""
+    }
 }
