@@ -1553,7 +1553,9 @@ variant's object graph:
   the layout's named offsets from `Replay.frameLayout` (a JSON object) and
   indexes the flat `Replay.poseFrame` array by those offsets. Every transform
   is computed in Rust (`rowplay_viewmodel::replay::frame`,
-  `equipment.rs`); QML assigns, never composes.
+  `equipment.rs`); QML assigns, never composes. The one exception, since
+  issue #129: each RowErg blade's roll about its shaft, one quaternion
+  product in `placeLeaf7` whose operands come from the frame and the layout.
 - **Three gate assertions and what each catches** (Phase 5b). (1) Colour
   diversity (≥64 distinct colours, no single colour >90%): catches blank or
   single-colour renders — a completely failed scene or a sky-only frame.

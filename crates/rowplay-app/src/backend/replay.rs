@@ -32,10 +32,9 @@ use rowplay_viewmodel::replay::course::{
     AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Placement, accents, advance_anim_phase, place,
 };
 use rowplay_viewmodel::replay::equipment::{
-    PoleLeafFit, blade_position, blade_roll_degrees, crank_rotation,
-    layout_json as equipment_layout_json, oar_rotations, oar_rotations_from_yaws, pole_leaf_fits,
-    pole_leaf_position, pole_rotation, pole_visual_rotation, roll_rotation, rower_seat_position,
-    wheel_rotation, yaw_rotation,
+    PoleLeafFit, crank_rotation, layout_json as equipment_layout_json, pole_leaf_fits,
+    pole_leaf_position, pole_rotation, pole_visual_rotation, roll_rotation, wheel_rotation,
+    write_rower_frame, yaw_rotation,
 };
 use rowplay_viewmodel::replay::frame;
 use rowplay_viewmodel::replay::grip::{
@@ -111,6 +110,10 @@ pub struct ReplayBackend {
     // hands instead of the chase view while the phase-shot walk takes a
     // "-closeup" twin. Chase state is untouched so it flips back cleanly.
     closeup_camera: bool,
+    // Capture-walk blade lens (issue #129): frames both RowErg blades for the
+    // rower phase shots' "-blades" twin, so their roll reads (squared through
+    // the drive, feathered in the recovery). Chase state is untouched.
+    blade_camera: bool,
     /// Capture-strip override: when ≥ 0, `advance` poses with the guard's
     /// `fallback_stroke_pose(sport, step/2000·τ, 30)` and `metres = step·3`
     /// so a frame named `stepN.png` is the same sample as guard step N.
@@ -292,6 +295,7 @@ impl Default for ReplayBackend {
             playback: None,
             camera: CameraState::new(Sport::Rower),
             closeup_camera: false,
+            blade_camera: false,
             guard_cycle_step: -1,
             anim_phase: 0.0,
             last_distance: 0.0,
@@ -447,6 +451,25 @@ fn closeup_camera_view_from_aim(
         aim_world[2] + offset[2],
     ];
     (position, aim_world, 45.0)
+}
+
+/// Rig-local eye of the blade lens (issue #129): on the centreline, 6 m
+/// toward the stern (rig +z, the way the athlete faces) and 2 m up.
+const BLADE_LENS_EYE: [f64; 3] = [0.0, 2.0, 6.0];
+/// Rig-local aim of the blade lens: just aft of the seat, near the water.
+const BLADE_LENS_AIM: [f64; 3] = [0.0, 0.3, -0.2];
+
+/// The blade lens for the capture walk: a fixed rig-local view from ahead of
+/// the athlete, looking back down the boat. Both blades, up to 2.7 m
+/// outboard, stay in frame from the catch to the finish, and a squared
+/// blade turns its drive face toward the lens while a feathered one lies
+/// flat, so the roll is legible on both sides.
+fn blade_camera_view(placement: &Placement) -> ([f64; 3], [f64; 3], f64) {
+    let world = |local: [f64; 3]| {
+        let v = yaw_to_world(placement.yaw, local[0], local[1], local[2]);
+        [placement.x + v[0], v[1], placement.z + v[2]]
+    };
+    (world(BLADE_LENS_EYE), world(BLADE_LENS_AIM), 45.0)
 }
 
 #[qobject(NoQmlElement, ConvertToCamelCase)]
@@ -971,6 +994,20 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
+    /// Capture-walk hook: frame both RowErg blades instead of the chase view
+    /// (the rower phase shots' "-blades" twin, issue #129). Other sports
+    /// ignore it. Like the close-up, the flip pushes a frame itself.
+    #[qslot]
+    fn set_blade_camera(&mut self, on: bool) {
+        if self.blade_camera == on {
+            return;
+        }
+        self.blade_camera = on;
+        self.dirty = true;
+        self.advance(0.0);
+        self.notify_frame();
+    }
+
     /// Step the speed preset up or down (the web's `[` and `]`).
     #[qslot]
     fn step_speed(&mut self, direction: i64) {
@@ -1405,15 +1442,18 @@ impl ReplayBackend {
                 (contacts.pelvis[2] + contacts.left_hand[2] + contacts.right_hand[2]) / 3.0,
             ]
         };
-        let (camera_position, camera_aim, camera_fov) = if self.closeup_camera {
-            if sport == Sport::Skierg {
-                closeup_camera_view_from_aim(&placement, closeup_aim, CLOSEUP_DISTANCE)
+        let (camera_position, camera_aim, camera_fov) =
+            if self.blade_camera && sport == Sport::Rower {
+                blade_camera_view(&placement)
+            } else if self.closeup_camera {
+                if sport == Sport::Skierg {
+                    closeup_camera_view_from_aim(&placement, closeup_aim, CLOSEUP_DISTANCE)
+                } else {
+                    closeup_camera_view(&placement, closeup_aim, CLOSEUP_DISTANCE)
+                }
             } else {
-                closeup_camera_view(&placement, closeup_aim, CLOSEUP_DISTANCE)
-            }
-        } else {
-            (self.camera.position, self.camera.aim, self.camera.fov)
-        };
+                (self.camera.position, self.camera.aim, self.camera.fov)
+            };
         for i in 0..3 {
             f[frame::CAMERA_POSITION + i] = camera_position[i] as f32;
             f[frame::CAMERA_AIM + i] = camera_aim[i] as f32;
@@ -1430,35 +1470,10 @@ impl ReplayBackend {
         }
         match rig {
             SportRigPose::Rower(rower) => {
-                f[frame::EQ_SEAT_Z] = rower.seat_z as f32;
-                write_vec3(f, frame::EQ_SEAT_POSITION, rower_seat_position(&rower));
                 // The composed arm-authority yaw when the pose pass ran (the
                 // web renders this); `oar_sweep` is only its branch fallback,
                 // used when there is no solver/clip (e.g. reduced motion).
-                let [left, right] = match live_oar_yaw {
-                    Some([l, r]) => oar_rotations_from_yaws([l, r], rower.oar_feather),
-                    None => oar_rotations(rower.oar_sweep, rower.oar_feather),
-                };
-                write_quat(f, frame::EQ_OAR_LEFT, left);
-                write_quat(f, frame::EQ_OAR_RIGHT, right);
-                f[frame::EQ_BLADE_ROLL_DEG] = blade_roll_degrees(rower.blade_feather) as f32;
-                // Blade leaf transforms: oarlock + oarQuat × BLADE_OFFSET, rotation = oarQuat.
-                let left_oarlock = [
-                    -f64::from(anchors::OARLOCK_PIVOT[0]),
-                    f64::from(anchors::OARLOCK_PIVOT[1]),
-                    f64::from(anchors::OARLOCK_PIVOT[2]),
-                ];
-                let right_oarlock = [
-                    f64::from(anchors::OARLOCK_PIVOT[0]),
-                    f64::from(anchors::OARLOCK_PIVOT[1]),
-                    f64::from(anchors::OARLOCK_PIVOT[2]),
-                ];
-                let lbp = blade_position(left_oarlock, left);
-                write_vec3(f, frame::EQ_BLADE_LEFT, lbp);
-                write_quat(f, frame::EQ_BLADE_LEFT + 3, left);
-                let rbp = blade_position(right_oarlock, right);
-                write_vec3(f, frame::EQ_BLADE_RIGHT, rbp);
-                write_quat(f, frame::EQ_BLADE_RIGHT + 3, right);
+                write_rower_frame(f, &rower, live_oar_yaw);
             }
             SportRigPose::SkiErg(ski) => {
                 if let Some([left, right]) = live_poles {
@@ -1594,34 +1609,7 @@ impl ReplayBackend {
             }
             match g_rig {
                 SportRigPose::Rower(rower) => {
-                    gf[frame::EQ_SEAT_Z] = rower.seat_z as f32;
-                    write_vec3(gf, frame::EQ_SEAT_POSITION, rower_seat_position(&rower));
-                    let [left, right] = ghost_oar_yaw.map_or_else(
-                        || oar_rotations(rower.oar_sweep, rower.oar_feather),
-                        |yaws| oar_rotations_from_yaws(yaws, rower.oar_feather),
-                    );
-                    write_quat(gf, frame::EQ_OAR_LEFT, left);
-                    write_quat(gf, frame::EQ_OAR_RIGHT, right);
-                    gf[frame::EQ_BLADE_ROLL_DEG] = blade_roll_degrees(rower.blade_feather) as f32;
-                    // Blade positions.
-                    let anchors_data = &anchors::ANCHORS;
-                    let oar_anchor = anchors_data
-                        .iter()
-                        .find(|a| a.template == "equipment:row:oar-rig");
-                    if let Some(anchor) = oar_anchor {
-                        for (at, oar_q, idx) in [
-                            (frame::EQ_BLADE_LEFT, left, 1u8),
-                            (frame::EQ_BLADE_RIGHT, right, 0),
-                        ] {
-                            let pos = anchors::clone_position(anchor.template, idx);
-                            let oarlock = [f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2])];
-                            let bp = blade_position(oarlock, oar_q);
-                            for i in 0..3 {
-                                gf[at + i] = bp[i] as f32;
-                            }
-                            write_quat(gf, at + 3, oar_q);
-                        }
-                    }
+                    write_rower_frame(gf, &rower, ghost_oar_yaw);
                 }
                 SportRigPose::SkiErg(ski) => {
                     if let Some([left_pole, right_pole]) = ghost_poles {
@@ -2205,6 +2193,98 @@ mod tests {
                  inside the figure"
             );
             replay.set_closeup_camera(false);
+        }
+    }
+
+    /// The blade lens (issue #129) keeps both RowErg blades inside the view,
+    /// above the HUD card, at the four rower phase shots' seeks, so each
+    /// "-blades" twin shows both blades' roll. The blades are projected from
+    /// the frame the scene reads, in `ReplayScene.qml`'s order: rig-local
+    /// leaf positions, `rigGroup`'s hull roll, bob and surge, then the
+    /// course placement.
+    #[test]
+    fn the_blade_camera_frames_both_blades_through_the_stroke() {
+        fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+            [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+        }
+        fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+            a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+        }
+        fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+            [
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            ]
+        }
+        fn unit(a: [f64; 3]) -> [f64; 3] {
+            let n = dot(a, a).sqrt();
+            [a[0] / n, a[1] / n, a[2] / n]
+        }
+        // The narrowest viewport the captures use (1200 × 752 under the
+        // header) is 1.6 wide; 1.5 leaves a margin. The HUD card's top edge
+        // sits at NDC y ≈ −0.67 in that viewport.
+        const ASPECT: f64 = 1.5;
+        seed_demo_library();
+        for (phase, fraction) in [
+            ("catch", 0.49995),
+            ("middrive", 0.50091),
+            ("finish", 0.50187),
+            ("midrecovery", 0.50343),
+        ] {
+            let mut replay = ReplayBackend::default();
+            replay.load_workout(1001);
+            replay.seek(fraction);
+            replay.set_blade_camera(true);
+            let pack = replay.frame.clone();
+            let vec3 = |at: usize| {
+                [
+                    f64::from(pack[at]),
+                    f64::from(pack[at + 1]),
+                    f64::from(pack[at + 2]),
+                ]
+            };
+            let eye = vec3(frame::CAMERA_POSITION);
+            let aim = vec3(frame::CAMERA_AIM);
+            let half = (f64::from(pack[frame::CAMERA_FOV]) / 2.0)
+                .to_radians()
+                .tan();
+            let course_yaw: [f64; 4] =
+                std::array::from_fn(|i| f64::from(pack[frame::COURSE_YAW + i]));
+            let hull_roll: [f64; 4] =
+                std::array::from_fn(|i| f64::from(pack[frame::ACCENT_ROLL + i]));
+            let forward = unit(sub(aim, eye));
+            let right = unit(cross(forward, [0.0, 1.0, 0.0]));
+            let up = cross(right, forward);
+            for (side, at) in [
+                ("left", frame::EQ_BLADE_LEFT),
+                ("right", frame::EQ_BLADE_RIGHT),
+            ] {
+                // rigGroup rotates by the hull roll, then moves by bob and
+                // surge.
+                let rolled = rowplay_viewmodel::replay::equipment::rotate_vec(hull_roll, vec3(at));
+                let accented = [
+                    rolled[0],
+                    rolled[1] + f64::from(pack[frame::ACCENT_BOB]),
+                    rolled[2] + f64::from(pack[frame::ACCENT_SURGE]),
+                ];
+                let turned = rowplay_viewmodel::replay::equipment::rotate_vec(course_yaw, accented);
+                let world = [
+                    f64::from(pack[frame::COURSE_X]) + turned[0],
+                    turned[1],
+                    f64::from(pack[frame::COURSE_Z]) + turned[2],
+                ];
+                let offset = sub(world, eye);
+                let depth = dot(offset, forward);
+                let screen_x = dot(offset, right) / (depth * half * ASPECT);
+                let screen_y = dot(offset, up) / (depth * half);
+                assert!(
+                    depth > 1.0 && screen_x.abs() < 0.9 && screen_y > -0.6 && screen_y < 0.9,
+                    "{phase}: the {side} blade projects to ({screen_x:.2}, {screen_y:.2}) at depth {depth:.2} m \
+                     — outside the blade lens's view or under the HUD card"
+                );
+            }
+            replay.set_blade_camera(false);
         }
     }
 
