@@ -55,6 +55,34 @@ adds previously unobserved geometry. The audit's
 remain future owner/architecture decisions; Phase 5.2/5.3 conclusions are
 deferred and no contact architecture is selected.
 
+## RowErg athlete oar solve addendum (2026-12-02, refs #163)
+
+`replay-rig-phase-parity.json` covers the web's **procedural** RowErg rig. The
+replay renders the authored athlete, and for it the web's `placeArms` solves
+the oar from the sampled skeleton in two passes (`refineV4Targets`). Until now
+no fixture covered that path, so nothing pinned `Posed::oar_yaw` end to end.
+`tools/gen-athlete-oar-parity.mjs` now drives the real avatar and athlete
+controller through it (`replay-athlete-oar-parity.json`, the same 128 poses):
+
+- Covered and green: the port's sampled shoulders (within 3.6e-9 m) and every
+  oar input of the solve (draw, roll, preferred yaw, pin, inboard lever)
+  (`the_posed_rower_shoulders_and_oar_inputs_match_the_web_athlete`).
+- Covered, **bounded, not matched**: the composed yaw. It is up to 0.0525 rad
+  (3.01°) off the web, 0.0142 rad on average, where parity would be
+  1.04e-5 rad (derived from the fixture). The port orients the hand from the
+  rendered skeleton's forearm, the web from its procedural forearm, and the
+  web's arm law is built on that frame: it solves from the shoulder plus the
+  settled contact offset, with the structural reach and a second, corrected
+  pass. Adopted without the web's hand frame, that law makes the yaw worse
+  (0.148 rad). The owner kept the port's hand frame and law as an intentional
+  divergence (2026-12-02); the source map's divergence row has the numbers.
+  `the_posed_rower_oar_yaw_stays_within_its_measured_gap_of_the_web_athlete`
+  holds the worst and mean gaps at their measured values plus the parity
+  tolerance. No pose or rig code changed.
+- For scale: the web's own athlete yaw differs from its procedural yaw by up
+  to 0.412 rad at the same poses. The procedural fixture cannot stand in for
+  the athlete path.
+
 ## How to read a row
 
 - **Rust / web** — the function-level pairing. The web column is what the code
@@ -197,6 +225,7 @@ All fixtures live in `tests/fixtures/`. Provenance splits in three:
 | **Course placement & loop radii** | `course::{place, accents, profile}` | `renderer3d.ts` `placeAvatar`/`SPORT_PROFILES`, `renderer3dAvatarKit.ts` `COURSE_LOOP_METERS` | web | Exact unit tests of the circle math and accents. **Verified against the web source at both audit passes** (`011e830` reference): `LIVE_LOOP_RADIUS 30` = web `loopRadius` (renderer3d.ts:825), `GHOST_LOOP_RADIUS 26` = web `ghostRadius` (:826), loop 1000 ✓, profiles (0.13/0.48, 0.08/1.45, 0.03/0) ✓, rower surge negation ✓, roll law ✓, `animPhase` rate ✓. The audit brief's suspicion ("set in 5b without a web check") is true of the process but the values agree. | No quote-check or fixture — the agreement is verified here, and a web change would not surface. `GHOST_LOOP_RADIUS` is not referenced by any test at all. Cheap to close: a `course` quote-check in the camera-test pattern plus one placement assertion. |
 | Athlete posing composition | `pose::{rig_targets, PoseSolver}`, `equipment::{oar_rotations, blade_roll_degrees, …}` | V4 clip mapping + `rowRig.ts`/`skiEquipment.ts`/`bikeRig.js` constants; avatar assembly conventions | web+Studio | `clip_fraction` pinned to the web mapping exactly; geometry constants cited and pinned (oarlock 0.88/0.51/0.28 ✓, pole 1.37 ✓, axle 0.335 ✓, blade offset 1.82/−0.06 ✓, head angle 73° ✓); quaternion assembly tests exact-analytic. **Phase 7 fixed the burial-roll keying** the stage-1 pass flagged: `solve_rower` now keys the dip on `blade_water`, not the feather channel. | The rower's remaining Studio leftovers (`handle_y`/`handle_z`/`torso_lean`, feather-keyed) are documented as unconsumed — the V4 clip plus contact targets pose the athlete — so their divergence from the web avatar (fixture: handle off by 0.18/0.79, torso −0.28 vs +0.56) is dead-surface debt, not a live defect. `equipment::blade_roll_degrees`' 90°→0° spoon square matches the web's squaring convention. No web-generated fixture for the composed posing layer beyond the rig-phase corpus. |
 | Runtime hand layer | `grip` (per-sport grip frames, `gripContractFor`, digit-chain collector, pose table), `PoseSolver` wrist orientation | `renderer3d{Row,Ski,Bike}Avatar.ts` grip frames + `handGrip.ts` runtime closure | web | Per-sport frames mirror the avatars (source-map Phase 7 row); unit tests + the gate's per-sport grip-contact assertions, whose counts come from the web's closure fixture (10/10 rower and bike, 8/10 SkiErg); wrist orientation consumes the covered `wrist` budgets. | Runtime composition (frames + closure + budgets per frame) has no web-generated fixture — the web's runtime is a renderer; the closest oracle is the phase-shot baseline (visual). Phase 7 slice 3. |
+| **RowErg athlete oar solve (composed)** | `PoseSolver::pose` → `Posed::oar_yaw` | `renderer3dRowAvatar.ts` `placeArms` + `refineV4Targets` (sampled shoulders, contact offsets, arm reach, reach corrections), `renderer3d.ts` lane order | web (deliberate divergence) | `replay-athlete-oar-parity.json` (128 samples × 2 sides, real avatar + controller). Shoulders within 3.6e-9 m and all oar inputs exact (`the_posed_rower_shoulders_and_oar_inputs_match_the_web_athlete`, green). | The composed yaw is bounded, not matched: up to 0.0525 rad off, mean 0.0142 rad (`the_posed_rower_oar_yaw_stays_within_its_measured_gap_of_the_web_athlete`, green). The port orients the hand from the rendered skeleton's forearm and keeps its own arm law; the web's law sits on its procedural forearm (source-map divergence row, 2026-12-02 addendum). Blender Phase 6 fits the oar, oarlock and stretcher against the port's yaw, which the guard pins. |
 | V4 athlete reader & clip sampling | `athlete::*` | `rowplay-athlete-v4.glb` + contract (web asset) | web asset | Contract validation pins the vendored web asset exactly (51 joints, 3 clips, drive ends 0.38/0.34/0.5); slerp/spline maths unit-pinned analytically. | Sampling correctness is against the vendored binary, not web *outputs*; acceptable — the asset is the web's. Kept partial with reason. |
 | Material roles | `materials` | `renderer3dAssets.ts` roles + `renderer3dV4Assets.ts` surface roles | web | Role list pinned in V3 order; `validateMaterials` cross-checks QML against the Rust table; Theme-key scan. | The cross-check compares two transcriptions of the same table (self-referential); metalness/roughness values are Studio/web-mixed. Low risk — roles are enumerable strings. |
 | Venue palette / sky / sun | `palette` | `renderer3d.ts` `SUN_OFFSETS`, venue `themed()` pairs | web | Colours flow from `theme` (golden-covered); `SUN_OFFSETS` [−22,18,14]/[16,28,10]/[12,20,−10] verified verbatim in this audit; elevation/azimuth derivation unit-pinned and settled in 5b. | No fixture; drift-invisible but values verified. Low. |

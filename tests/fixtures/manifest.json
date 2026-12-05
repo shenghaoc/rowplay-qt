@@ -73,6 +73,16 @@
       }
     },
     {
+      "path": "replay-athlete-oar-parity.json",
+      "source": {
+        "repository": "https://github.com/shenghaoc/rowplay",
+        "commit": "173c6facbcedef419ad39168c5e3e642abb7e57e",
+        "path": "tests/fixtures/replay-athlete-oar-parity.json"
+      },
+      "bytes": 422199,
+      "sha256": "18296d13801ae81fc3fdb0b65d7a3b39b972570331316d775c2d791263fc69d1"
+    },
+    {
       "path": "replay-contact-equipment-parity.json",
       "source": {
         "repository": "https://github.com/shenghaoc/rowplay",
