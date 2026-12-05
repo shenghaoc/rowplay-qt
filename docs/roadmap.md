@@ -701,6 +701,22 @@ Wayland (`cargo run -p rowplay-app`).
   band. The 6b table above stands as the historical record for its build;
   current-main High/Ultra medians are ~15–17 ms, still under the 22 ms
   budget on medians, with p95 straddling it as recorded.
+- **Instancing ran for the first time in #121** (2026-12-02). The walk
+  looked the plan's instance groups up by name in a list, so no group was
+  ever instanced, and the dead branch named Qt Quick 3D's nonexistent
+  `Instance` type. Every archetype drew once at the venue origin: SkiErg's
+  trees, foothills, peaks, snowbanks, fences, piste poles and floodlights
+  and BikeErg's rail posts were missing at every tier. The rower's groups were affected the
+  same way until Blender Phases 3–4 replaced the whole web rower venue,
+  so the rower draws none of them by design. Both measurement tables above
+  were taken without venue instancing. SkiErg now draws 32 / 146 / 304 /
+  461 instances at Low / Medium / High / Ultra and BikeErg 8 / 12 / 16 /
+  20; no hardware re-bench has been taken since, so their frame cost on the
+  UHD 630 is unmeasured (open as the 6b spec's T11). The gate now checks a
+  draw inventory read back from the live scene for all twelve variants, and
+  the full walk must reach every sport's four tiers (SkiErg's and BikeErg's
+  cycle too). A twin capture that hides SkiErg's instanced draws must change
+  the frame.
 
 ### Phase 7 — Motion
 

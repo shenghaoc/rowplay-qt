@@ -137,6 +137,59 @@ pub fn assert_shadows(width: usize, height: usize, shadowed: &[u8], unshadowed: 
     );
 }
 
+/// A channel change an instanced draw must exceed: twice the 3D capture
+/// noise bound's channel delta (AGENTS.md, "Working efficiently").
+const INSTANCE_NOISE_DELTA: u8 = 8;
+
+/// The pixels the venue's instanced draws must cover in the SkiErg capture.
+/// Measured under CI's Linux recipe (Xvfb, llvmpipe, Medium): 161,707 px
+/// (#121, 2026-12-02). The floor is eight times the 3D noise bound's 250 px
+/// and far below the measurement, so a camera or venue retune does not trip
+/// it, while a twin pair whose instanced draws rendered nothing differs by
+/// noise only.
+#[allow(dead_code)]
+pub const INSTANCED_DRAW_MIN_PX: usize = 2000;
+
+/// Asserts that a venue's instanced draws rasterise, from two grabs of the
+/// same frame: `drawn` as the walk left the venue, and `hidden` with every
+/// bucket Model of the shown variant hidden (#121). The inventory proves the
+/// object graph; a dynamically created `InstanceList` can be intact there
+/// and still draw nothing (docs/qt-bridges-notes.md, the dynamic-content
+/// rule), so the twins must differ by more than the noise in at least
+/// `min_px` pixels.
+#[allow(dead_code)]
+pub fn assert_instanced_draws(
+    width: usize,
+    height: usize,
+    drawn: &[u8],
+    hidden: &[u8],
+    min_px: usize,
+    what: &str,
+) -> usize {
+    let n = width * height;
+    assert!(
+        drawn.len() >= n * 3 && hidden.len() >= n * 3,
+        "{what}: truncated pixel buffer"
+    );
+    let changed = (0..n)
+        .filter(|&i| {
+            (0..3).any(|c| drawn[i * 3 + c].abs_diff(hidden[i * 3 + c]) > INSTANCE_NOISE_DELTA)
+        })
+        .count();
+    // Printed on a pass too, like the shadow check's figures.
+    eprintln!(
+        "{what}: the venue's instanced draws cover {changed} px by more than delta \
+         {INSTANCE_NOISE_DELTA} (need at least {min_px})"
+    );
+    assert!(
+        changed >= min_px,
+        "{what}: hiding the venue's instanced draws changes only {changed} px by more than \
+         delta {INSTANCE_NOISE_DELTA}, need at least {min_px} — the instanced draws did not \
+         render"
+    );
+    changed
+}
+
 /// The app's gate progress lives in its captured stdout/stderr, invisible in
 /// a CI log; a failing capture assertion must carry the relevant lines so
 /// the run is diagnosable without a re-push.
@@ -151,6 +204,7 @@ pub fn gate_log_lines(combined: &str) -> String {
                 || line.contains("replay scene rules")
                 || line.contains("replay equipment")
                 || line.contains("replay textures")
+                || line.contains("replay venue")
                 || line.contains("gate screenshot")
         })
         .collect::<Vec<_>>()

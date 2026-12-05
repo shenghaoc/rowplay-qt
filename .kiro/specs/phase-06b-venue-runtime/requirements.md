@@ -89,6 +89,23 @@ venues present. Layered on PR 6a (branch `phase-06a-venue-bake`).
 - R4.3 New gate steps capture one venue-specific assertion per sport (the
   inventory line above); no new screenshots are needed beyond the existing
   three, which now cover venue rendering.
+- R4.4 *Added 2026-12-02 (#121):* R4.1's line counts the plan, so it matched
+  the contract while no group was instanced. After each load the scene also
+  logs `replay venue <sport> draws <tier>:`, read back from the live objects:
+  the groups and instances drawn (each bucket `Model`'s `instancing` is its
+  list, the list holds the bucket's entries, the bucket's tinted material is
+  bound, and every node above it in the variant is visible), the groups and
+  instances replaced by the rowing venue's authored assets (ADR 0016), the
+  groups that are neither (broken), and the sums of the live entries'
+  positions, rotations and scales. The gate requires, per sport and tier:
+  no broken group, drawn plus replaced equal to the contract's groups and
+  instances, the rower's groups all replaced and the other sports' all
+  drawn, and the transform sums equal to the contract's within 0.02. The
+  full walk must draw every sport at all four tiers, the captures walk each
+  sport at Medium and the quick walk the rower at Medium. The
+  SkiErg capture is grabbed again with every bucket `Model` hidden
+  (`replay-ski-uninstanced`), and the instanced draws must change at least
+  2,000 px of it by more than delta 8.
 
 ## R5 — Measurements
 

@@ -995,6 +995,46 @@ Checked in native Metal captures and in the tools' output:
   capture darkened by 8.68 % in light, from Phase 3's 1.05 % / 7.83 %. No
   bound was touched; the 1 % floor and 5 % darkening stand.
 
+### Venue instancing (#121, 2026-12-02)
+
+Phase 6b's bucketed venue instancing never ran, from its first commit until
+#121. Audited at the issue's reproduction (workout 1001, ghost dismissed,
+seek 0.50091, Medium; Xvfb, llvmpipe, Qt 6.11.3) by dumping the live
+variant's object graph:
+
+- **The lookup could never match.** The plan's `instanceGroups` is a JSON
+  list of `{node, buckets}` (`VenuePlan::to_json`), and `walkVenue` indexed
+  it by archetype name, so `instanceGroups["environment:rower:pines"]` was
+  `undefined` for every node. Every archetype kept `instancing: null` and
+  its untinted contract material, and drew once at its own transform. That
+  is the identity, at the venue origin, for every archetype: the baker
+  premultiplies the group transform into the instance records.
+- **The dead branch named a type Qt Quick 3D does not have.**
+  `InstanceList { instances: [Instance { … }] }` fails with `Instance is not
+  a type`, and `Qt.createQmlObject` throws. The entry type is
+  `InstanceListEntry`; the Direction C pipeline note above met the same
+  error in generated QML. Had the lookup matched, the walk would have thrown
+  at its first group.
+- **The inventory logged the plan, not the scene.** `replay venue <sport>:
+  … instanced groups, … instances` counts the plan's records, so it matched
+  the contract exactly while nothing was instanced. The scene now also logs
+  a draw inventory read back from the live objects (`replay venue <sport>
+  draws <tier>`: groups drawn, replaced and broken, and the live entries'
+  transform sums), and the gate holds it against the contract.
+- **A dynamically created `InstanceList`, assigned from JavaScript to a
+  statically declared balsam Model, renders.** With the lookup and the type
+  fixed, every SkiErg and BikeErg variant draws all its groups. Hiding the
+  bucket Models changes 161,707 px of the SkiErg Medium capture by more than
+  delta 8 (the gate's twin check, Xvfb + llvmpipe; the gate asks for 2,000).
+  This is a per-case proof under the consolidated dynamic-content rule above,
+  which stands: the components themselves are static.
+- **Bucket 0 replaces the archetype's material.** The bucket Models after
+  the first must read the contract material's name from the archetype's
+  balsam placeholder before the loop: once bucket 0 is assigned, the
+  archetype carries the tinted copy, whose `objectName` is a registry key.
+  The first run of the fix failed on exactly this, and the new inventory
+  caught it as five broken groups.
+
 ### Platforms and tooling
 
 - The `offscreen` QPA platform falls back to the software scene graph, where
@@ -1367,10 +1407,13 @@ Checked in native Metal captures and in the tools' output:
   instanced copies never rendered. The root cause was not conclusively
   isolated — it is one instance of the consolidated dynamic-content rule
   above. The workaround: a second `Rigs` balsam component for the
-  mirror-side copies (see "dual-component pattern" below). Phase 6b's venue
-  runtime later applied `instancing` from JavaScript successfully on
-  statically declared components, so the failing ingredient is the dynamic
-  creation path, not the property assignment.
+  mirror-side copies (see "dual-component pattern" below). An earlier
+  version of this entry said Phase 6b's venue runtime had since applied
+  `instancing` from JavaScript successfully; that path never ran until #121
+  (see "Venue instancing" below). Since #121 it does: a dynamically created
+  `InstanceList` assigned from JavaScript to the statically declared venue
+  components renders, so the property assignment itself is not the failing
+  ingredient. What failed in Phase 5b was never isolated.
 - **Dual-component pattern for multi-instance templates** (Phase 5b). The V3
   pack has three templates with `instances > 1` (oar-rig, ski-assembly,
   wheel-assembly) and four equipment leaves (blade, three pole parts) that

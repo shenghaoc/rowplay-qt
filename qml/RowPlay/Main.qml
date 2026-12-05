@@ -1537,6 +1537,11 @@ ApplicationWindow {
     // rower's High-tier grab, the same frame again with the key light's
     // shadow off. Only High and Ultra cast shadows.
     property bool gateSceneUnshadowed: false
+    // The venue draw check's twin (#121): after the SkiErg grab, the same
+    // frame again with the venue's instanced draws hidden. A dynamic
+    // InstanceList can sit intact in the object graph and draw nothing, so
+    // the gate holds the pixels, not only the inventory.
+    property bool gateSceneUninstanced: false
 
     // An idle scene renders exactly one frame per change, so a "+N frames"
     // settle target is unreachable and mesh-buffer uploads (which only
@@ -1572,6 +1577,14 @@ ApplicationWindow {
     readonly property int gateSceneMinTicks: 15
     readonly property int gateSceneMaxTicks: 60
 
+    // Low, High, Ultra, then Medium again: every tier change walks that
+    // tier's venue variant on first show, synchronously, and logs its
+    // inventory.
+    function cycleVenueTiers() {
+        var tiers = [0, 2, 3, 1]
+        for (var i = 0; i < tiers.length; ++i) Replay.setQualityIndex(tiers[i])
+    }
+
     function grabSettledScene(name) {
         if (Settings.screenshotDir.length === 0) {
             return
@@ -1586,6 +1599,7 @@ ApplicationWindow {
         gateSceneGrabName = name
         gateSceneCloseup = Settings.phaseCloseups && name.indexOf("phase-") === 0
         gateSceneUnshadowed = name === "replay-row-high"
+        gateSceneUninstanced = name === "replay-ski"
         console.log("gate scene: settling", name, "from",
                     gateRenderedFrames, "frames",
                     fresh ? "(scene changed)" : "(same scene)")
@@ -1660,6 +1674,25 @@ ApplicationWindow {
             }
             if (name.indexOf("-unshadowed") >= 0) {
                 detailColumn.children[3].shadowsSuppressed = false
+            }
+            if (root.gateSceneUninstanced) {
+                // Same frame, the venue's instanced draws hidden: settle
+                // again, then re-enter grabScreen for the twin.
+                root.gateSceneUninstanced = false
+                detailColumn.children[3].venueInstancesSuppressed = true
+                root.grabPending = false
+                root.gateAwaitingScene = true
+                root.gateSceneFramesTarget = root.gateRenderedFrames + 3
+                root.gateSceneWaits = 0
+                root.gateSceneTicks = 0
+                root.gateSceneTicksNeeded = 1
+                root.gateSceneGrabName = name + "-uninstanced"
+                console.log("gate scene: settling", root.gateSceneGrabName,
+                            "from", root.gateRenderedFrames, "frames")
+                return
+            }
+            if (name.indexOf("-uninstanced") >= 0) {
+                detailColumn.children[3].venueInstancesSuppressed = false
             }
             root.grabPending = false
         })
@@ -1988,10 +2021,14 @@ ApplicationWindow {
                 break
             case 55: Replay.loadWorkout(1003); break     // skierg demo workout
             case 56: root.grabSettledScene("replay-ski"); break
-            case 57: Replay.loadWorkout(1004); break     // bike demo workout
+            // Each sport walks its venue at every tier (#121): the draw
+            // inventory is checked per variant. The rower's tiers cycle at
+            // 62-65; SkiErg's and BikeErg's here, synchronously, before the
+            // next load, ending on Medium.
+            case 57: root.cycleVenueTiers(); Replay.loadWorkout(1004); break     // bike demo workout
             case 58: root.grabSettledScene("replay-bike"); break
             // Ghost: load workout 1002 as rival alongside the rower (1001).
-            case 59: Replay.loadWorkout(1001); Replay.loadGhost(1002); break
+            case 59: root.cycleVenueTiers(); Replay.loadWorkout(1001); Replay.loadGhost(1002); break
             case 60: root.grabSettledScene("replay-ghost"); break
             case 61: {
                 // The finished race's verdict names the rival session by its

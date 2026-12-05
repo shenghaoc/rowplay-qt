@@ -34,3 +34,24 @@
   settings clear the athlete's speckle. The shadow check (T6) still passes,
   on the rower's own shadow now: 1.62 % in light, 1.49 % in dark (Apple
   M5).
+- [x] T10 (#121) Venue instancing runs. The walk looked the plan's
+  `instanceGroups` list up by node name, which never matched, and the
+  branch it guarded named a type Qt Quick 3D does not have (`Instance`), so
+  every archetype drew once at the venue origin with its untinted material.
+  The walk keys the groups by node, emits `InstanceListEntry`s, binds each
+  bucket's tinted material from the archetype's placeholder name and counts
+  each contract material's bindings once per variant. The gate holds a draw
+  inventory read from the live objects against the contracts at every
+  sport's four tiers (R4.4): the rower's legacy groups are all replaced by
+  the authored assets, the SkiErg's and BikeErg's all drawn. The SkiErg
+  twin (`replay-ski-uninstanced`) proves the draws render: 161,707 px
+  change under Xvfb and llvmpipe. Captures across Low, Medium, High and
+  Ultra in `docs/evidence/issue121/`. The hardware re-bench is T11.
+- [ ] T11 Re-bench with venue instancing on (R5.1–R5.3). T7's table and the
+  post-Phase 7.5 re-measurement in the roadmap were both taken while no
+  group was instanced; SkiErg now draws 32 / 146 / 304 / 461 instances and
+  BikeErg 8 / 12 / 16 / 20 (Low to Ultra). Measure per sport and tier on
+  the 5c reference machine (Intel UHD 630, native Wayland, 144 Hz,
+  `QSG_NO_VSYNC=1`, ghost on), and apply the R5.2 ladder if Medium exceeds
+  the governor budget at p95. It needs that machine: llvmpipe under Xvfb is
+  no stand-in for its budget.
