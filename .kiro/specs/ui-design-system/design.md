@@ -152,11 +152,17 @@ a wider window (at 150 % text, 900 and 1260 px).
   reaches, which a layout that clips reserves.
 - **Accent.** `Theme.accentColor` is `SystemPalette.accent`, unless that
   reads as Qt's built-in default `#308cc6` (the platform supplied none), in
-  which case it is the brand blue `#0066CC` / `#0A84FF`. `Theme.onAccent` is
-  white or `#0e1014`, whichever contrasts more with the accent: at least
-  4.5:1 on the brand blues and the macOS system blue, but under it for an
-  accent of luminance about 0.183–0.198 (#76). `focusRing` is
-  the accent, or `textPrimary` if the accent falls below 3:1 on the window.
+  which case it is the brand blue `#0066CC` / `#0A84FF`.
+  *Corrected 2026-12-02 (ADR 0015, #76):* this design drew text on accent
+  fills with `Theme.onAccent`, white or `#0e1014`, whichever contrasts
+  more, which stays under 4.5:1 for an accent of luminance about
+  0.183–0.198. `onAccent` is gone: under ADR 0015 the selection, the
+  switches and the prominent buttons are the style's, in the platform's
+  own colour pairs. Our content uses the accent only for non-text marks:
+  `focusRing` and `scrubberFill` are the accent moved toward the text just
+  far enough to reach 3:1 on the surfaces they are drawn on, measured as
+  drawn (8 bits a channel); under high contrast the ring is the text
+  colour.
 - **Ramps.** The values and their measured ratios are in
   `docs/source-map.md` ("Surface and text colours").
 

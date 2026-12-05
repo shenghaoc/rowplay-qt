@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The replay HUD's scrubber (ADR 0013; content under ADR 0015, which keeps
 // the HUD's own drawing): a thin rounded track in the segment-track tone
-// with the accent fill up to a white knob that carries a hairline outline,
+// with the accent's fill (`Theme.scrubberFill`, 3:1 on the track and the
+// HUD) up to a white knob that carries a hairline outline,
 // and the focus ring on keyboard focus. The track thickens under the
 // pointer, and takes an outline under high contrast. Sizes scale with the
 // system font.
@@ -35,7 +36,7 @@ Slider {
             width: control.visualPosition * parent.width
             height: parent.height
             radius: height / 2
-            color: control.enabled ? Theme.accentColor : Theme.textDisabled
+            color: control.enabled ? Theme.scrubberFill : Theme.textDisabled
         }
     }
 

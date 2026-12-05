@@ -111,10 +111,16 @@ Explicit wrappers fail loudly at load, where the runtime gate catches them.
 - **Colour scheme** follows `Qt.styleHints.colorScheme`.
 - **Accent.** The system accent (`palette.accent`) colours selection, focus
   rings, switch-on and prominent buttons, with the brand blue as the
-  fallback. The metric colours never follow it. Text on an accent fill is
-  white or near-black, whichever contrasts more. That passes AA on the brand
-  blues and on the macOS system blue, but not on every accent: for an accent
-  of luminance about 0.183–0.198 both stay under 4.5:1 (tracked in #76).
+  fallback. The metric colours never follow it.
+  *Corrected by ADR 0015 (2026-12-02, #76):* this round drew the text on
+  those fills itself (`Theme.onAccent`, white or near-black, whichever
+  contrasts more) and held it to AA, which no such choice reaches on every
+  accent: for an accent of luminance about 0.183–0.198 both stay under
+  4.5:1. Under ADR 0015 the selection, the switches and the prominent
+  buttons are the style's, drawn in the platform's own colour pairs, and
+  `onAccent` is gone. What our content still draws in the accent is
+  non-text: the focus ring and the replay scrubber's fill, each fitted to
+  3:1 (`Theme.focusRing`, `Theme.scrubberFill`).
 - **Contrast.** Under the OS contrast preference (`QAccessibilityHints`)
   every colour comes from the system palette's pairs, as Windows' contrast
   themes require: window and window text for surfaces and text, highlight
