@@ -1274,9 +1274,11 @@ ApplicationWindow {
             item.triggered.connect(countTrigger)
             gateKeys.item.press(root.gateAccessKey(item.text))
             item.triggered.disconnect(countTrigger)
+            const menuOpen = sidebarColumn.sortMenuOpened()
             root.gateKey("the sort menu access key " + Library.sortFieldIds[i] + " triggers it",
-                         triggered === 1 && Library.sortFieldIndex === i,
-                         "'" + item.text + "' triggered " + triggered + " time(s), list sorted by field "
+                         triggered === 1 && !menuOpen && Library.sortFieldIndex === i,
+                         "'" + item.text + "' triggered " + triggered + " time(s), menu "
+                         + (menuOpen ? "open" : "closed") + ", list sorted by field "
                          + Library.sortFieldIndex)
         }
         if (Library.sortFieldIndex !== field) {

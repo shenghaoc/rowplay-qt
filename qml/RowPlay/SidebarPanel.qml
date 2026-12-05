@@ -87,6 +87,11 @@ Pane {
         }
     }
 
+    /// Whether the sort menu is open, for the gate's access-key contract.
+    function sortMenuOpened() {
+        return sortMenu.opened
+    }
+
     /// The sort menu's items in field order, for the gate's access-key contract.
     function sortMenuItems() {
         const items = []
