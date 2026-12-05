@@ -31,8 +31,9 @@ ReplayScene.qml: createObject(venue root) → walk → materials + InstanceLists
       "vertexColors": bool, "depthWrite": bool,
       "normalScale": [u,v],
       "textures": { "map": {"kind":"set|procedural","path":"…"}, … } } },
-  "instanceGroups": { "<node name>": [ { "tint": [r,g,b], "transforms":
-      [[px,py,pz,qx,qy,qz,qw,sx,sy,sz], …] }, … ] },   // shade buckets
+  "instanceGroups": [ { "node": "<node name>", "buckets": [ { "tint":
+      [r,g,b], "transforms": [[px,py,pz,qx,qy,qz,qw,sx,sy,sz], …] }, … ] },
+      … ],                                           // shade buckets
   "bounds": {"min": […], "max": […]}
 }
 ```
@@ -84,12 +85,17 @@ PR).
     `lighting: NoLighting` for `basic`, `blend`/opacity for alpha,
     `vertexColorsEnabled`, `clearcoatAmount` for physical glass,
     `cullMode: DisableCulling` for double-sided.
-  - instances: if the name is in `instanceGroups`, create the bucketed
-    `InstanceList`s (`Instance { position, rotation, scale }` per transform)
-    parented under `venueRoot` (retained), one per bucket, each `Model` gets
-    `instancing` set and its archetype draw otherwise suppressed by the list
-    (the single-vertex-offset archetype draw is avoided by giving every
-    bucket list the archetype mesh and never rendering the bare Model).
+  - instances: if a group of `instanceGroups` names the node, create the
+    bucketed `InstanceList`s (`InstanceListEntry { position, rotation,
+    scale }` per transform; Qt Quick 3D has no `Instance` type) parented
+    under `venueRoot` (retained), one per bucket. Bucket 0 sets the
+    archetype `Model`'s own `instancing` and tinted material; every further
+    bucket clones the `Model` beside it, with the archetype mesh, its own
+    list and its own tinted material, so the bare archetype is never drawn.
+    The contract material's name is read from the archetype's balsam
+    placeholder before the first bucket replaces it. *Corrected 2026-12-02
+    (#121):* the walk first indexed the list by node name, which never
+    matched, and named `Instance`; nothing was instanced until then.
   - textures: only when `Replay.tierSettings.normalMaps || textureSets.length`
     says the tier binds them; `Texture { source: qrc path }` created per bound
     slot (also retained), assigned to the material. Low/Medium create none.

@@ -1,0 +1,14 @@
+# Draw inventory of the captures walk with tier-shots.patch on this branch:
+# one line per variant load, read back from the live scene.
+replay venue bike draws high: 1 instanced groups, 16 instances drawn; 0 groups, 0 instances replaced; 0 broken; transform sums 0.000 9.200 0.000 0.000 0.000 0.000 16.000 16.000 16.000 16.000
+replay venue bike draws low: 1 instanced groups, 8 instances drawn; 0 groups, 0 instances replaced; 0 broken; transform sums 0.000 4.600 0.000 0.000 0.000 0.000 8.000 8.000 8.000 8.000
+replay venue bike draws medium: 1 instanced groups, 12 instances drawn; 0 groups, 0 instances replaced; 0 broken; transform sums 0.000 6.900 0.000 0.000 0.000 0.000 12.000 12.000 12.000 12.000
+replay venue bike draws ultra: 1 instanced groups, 20 instances drawn; 0 groups, 0 instances replaced; 0 broken; transform sums 0.000 11.500 0.000 0.000 0.000 0.000 20.000 20.000 20.000 20.000
+replay venue row draws high: 0 instanced groups, 0 instances drawn; 10 groups, 207 instances replaced; 0 broken; transform sums -108.962 256.001 -1040.872 0.000 64.229 0.000 117.601 234.470 210.252 224.065
+replay venue row draws low: 0 instanced groups, 0 instances drawn; 5 groups, 40 instances replaced; 0 broken; transform sums -3.196 45.173 53.191 0.000 10.191 0.000 25.327 40.478 38.950 40.676
+replay venue row draws medium: 0 instanced groups, 0 instances drawn; 8 groups, 101 instances replaced; 0 broken; transform sums -28.284 118.614 -484.213 0.000 31.521 0.000 57.161 118.313 99.646 110.656
+replay venue row draws ultra: 0 instanced groups, 0 instances drawn; 12 groups, 325 instances replaced; 0 broken; transform sums -3.399 368.646 -230.076 -16.971 95.803 0.000 189.138 359.319 312.120 346.078
+replay venue ski draws high: 16 instanced groups, 304 instances drawn; 0 groups, 0 instances replaced; 0 broken; transform sums -1342.689 824.823 -5767.275 -5.557 74.716 0.609 181.951 365.962 348.614 307.965
+replay venue ski draws low: 6 instanced groups, 32 instances drawn; 0 groups, 0 instances replaced; 0 broken; transform sums -721.738 91.246 -1266.167 0.000 9.139 0.000 17.315 34.041 31.284 30.568
+replay venue ski draws medium: 14 instanced groups, 146 instances drawn; 0 groups, 0 instances replaced; 0 broken; transform sums 1193.850 393.180 -1113.601 -3.489 32.761 0.367 95.450 174.349 168.507 143.243
+replay venue ski draws ultra: 17 instanced groups, 461 instances drawn; 0 groups, 0 instances replaced; 0 broken; transform sums -941.742 1323.131 -9654.672 -5.557 122.969 0.609 270.527 573.133 510.014 477.037

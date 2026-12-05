@@ -78,3 +78,36 @@ fn shadow_twins_fail_without_a_shadow_and_pass_with_one() {
         "a 3.5 % shadow must fail"
     );
 }
+
+/// Self-test for `common::assert_instanced_draws` (#121): identical twins
+/// (an `InstanceList` that drew nothing) and differences inside the noise
+/// delta must fail; a block of drawn instances passes.
+#[test]
+fn instanced_draw_twins_fail_without_draws_and_pass_with_them() {
+    let (w, h) = (400usize, 200usize);
+    let min = 2000;
+    let fails = |drawn: &[u8], hidden: &[u8]| {
+        std::panic::catch_unwind(|| {
+            common::assert_instanced_draws(w, h, drawn, hidden, min, "twins");
+        })
+        .is_err()
+    };
+    let hidden = vec![200u8; w * h * 3];
+    assert!(fails(&hidden, &hidden), "identical twins must fail");
+    // Every pixel off by the 3D noise bound's delta: still noise.
+    let noisy: Vec<u8> = hidden.iter().map(|v| v - 4).collect();
+    assert!(fails(&noisy, &hidden), "a noise-level difference must fail");
+    // `rows` full rows of a dark instanced draw over the snow.
+    let drawn = |rows: usize| {
+        let mut frame = hidden.clone();
+        for value in &mut frame[..rows * w * 3] {
+            *value = 40;
+        }
+        frame
+    };
+    assert!(fails(&drawn(4), &hidden), "1,600 px is under the minimum");
+    assert_eq!(
+        common::assert_instanced_draws(w, h, &drawn(10), &hidden, min, "drawn"),
+        4000
+    );
+}

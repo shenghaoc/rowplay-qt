@@ -76,6 +76,29 @@ Item {
     // Gate hook: the shadow check's twin capture renders the same frame with
     // the key light's shadow off (Main.qml, the tier cycle's High step).
     property bool shadowsSuppressed: false
+    // Gate hook: the venue draw check's twin capture renders the same frame
+    // with the shown variant's instanced draws hidden (Main.qml, the SkiErg
+    // capture, #121). Restores exactly the Models it hid.
+    property bool venueInstancesSuppressed: false
+    property var venueSuppressedModels: []
+    onVenueInstancesSuppressedChanged: {
+        if (venueInstancesSuppressed) {
+            var draws = venueInstanceDraws[Replay.sportIndex + "|" + Replay.effectiveQuality] || []
+            var hidden = []
+            for (var i = 0; i < draws.length; ++i) {
+                if (draws[i].model.visible) {
+                    draws[i].model.visible = false
+                    hidden.push(draws[i].model)
+                }
+            }
+            venueSuppressedModels = hidden
+            console.log("replay venue instanced draws hidden:", hidden.length)
+        } else {
+            for (var j = 0; j < venueSuppressedModels.length; ++j)
+                venueSuppressedModels[j].visible = true
+            venueSuppressedModels = []
+        }
+    }
     // ---- HUD text parts (updated by applyFrame) ----
     property string clockText: ""
     property string totalText: ""
@@ -1420,7 +1443,7 @@ Item {
                     + scene.environment.antialiasingMode
                     + " aaQuality=" + scene.environment.antialiasingQuality
                     + " shadow=" + keyLight.castsShadow)
-        console.log("replay textures " + tierTag + ":", sets.length, "sets",
+        console.log("replay textures " + sportTag + " " + tierTag + ":", sets.length, "sets",
                     sets.length > 0 ? sets.join(",") : "(none)")
     }
 
@@ -1438,6 +1461,16 @@ Item {
     property var venueMaterials: ({})
     property var venueTextureCache: ({})
     property var venueWalked: ({})
+    // Contract materials whose texture bindings a walk has counted, per
+    // variant: bucket tints clone a material, and the count is the
+    // contract's, one per material.
+    property var venueBindingsCounted: ({})
+    // Per variant, the bucket Models and InstanceLists the walk built, which
+    // its draw inventory reads back.
+    property var venueInstanceDraws: ({})
+    // Separates a bucket Model's name from its archetype's; no venue node
+    // name contains it.
+    readonly property string venueBucketMark: "#bucket"
     property bool venueSchemeCached: false
     // The tier's normal-map flag for the walk in progress, read once per walk
     // instead of converting Replay.tierSettings for every texture slot.
@@ -1532,6 +1565,9 @@ Item {
         for (var property in properties) material[property] = properties[property]
         var bindings = bindVenueTextures(material, spec)
         venueMaterials[key] = { material: material, spec: spec, name: name, tint: tint || null }
+        var counted = variantKey + "|" + name
+        if (venueBindingsCounted[counted] === true) bindings = 0
+        venueBindingsCounted[counted] = true
         return { material: material, bindings: bindings }
     }
 
@@ -1570,23 +1606,32 @@ Item {
     }
 
     // Turn one archetype Model into its bucketed InstanceLists. The bucket
-    // tints ride on cloned materials (no custom shaders).
+    // tints ride on cloned materials (no custom shaders). Returns the texture
+    // bindings the walk applied, like the plain-material branch.
     function applyInstanceGroup(venuePlan, variantKey, node, plan) {
         var buckets = plan.buckets
+        var bindings = 0
+        var draws = venueInstanceDraws[variantKey]
+        // The archetype's balsam material names the contract entry; bucket 0
+        // replaces it on the archetype, so read it once, before any bucket.
+        var original = node.materials[0]
+        var materialName = original.objectName
         for (var b = 0; b < buckets.length; ++b) {
             var bucket = buckets[b]
+            // Qt 6.11's entry type is InstanceListEntry; Qt Quick 3D has no
+            // `Instance`, and naming it fails the whole list (#121).
             var qml = "import QtQuick3D; InstanceList { instances: ["
             for (var i = 0; i < bucket.transforms.length; ++i) {
                 var t = bucket.transforms[i]
-                qml += "Instance { position: Qt.vector3d(" + t[0] + "," + t[1] + "," + t[2] + ")"
+                qml += "InstanceListEntry { position: Qt.vector3d(" + t[0] + "," + t[1] + "," + t[2] + ")"
                 qml += "; rotation: Qt.quaternion(" + t[6] + "," + t[3] + "," + t[4] + "," + t[5] + ")"
                 qml += "; scale: Qt.vector3d(" + t[7] + "," + t[8] + "," + t[9] + ") },"
             }
             qml += "] }"
             var list = Qt.createQmlObject(qml, venueRoot, "venueInstances")
-            var built = venueMaterial(venuePlan, variantKey, node.materials[0].objectName,
-                                      bucket.tint, node.materials[0])
-            if (built === null) return 0
+            var built = venueMaterial(venuePlan, variantKey, materialName, bucket.tint, original)
+            if (built === null) return bindings
+            bindings += built.bindings
             // A Model carries exactly one instancing, so each bucket draws
             // through its own Model over the shared archetype mesh. The
             // archetype sits at identity (the baker premultiplied the group
@@ -1594,8 +1639,11 @@ Item {
             // transform of their own.
             var target = node
             if (b > 0) {
+                // Named after its archetype and bucket, which also tells the
+                // walk, still iterating this parent's children, to pass it by.
                 target = Qt.createQmlObject("import QtQuick3D; Model {}",
                                             node.parent, "venueBucketModel")
+                target.objectName = node.objectName + venueBucketMark + b
                 target.source = node.source
                 target.castsShadows = node.castsShadows
                 target.receivesShadows = node.receivesShadows
@@ -1604,14 +1652,16 @@ Item {
             }
             target.instancing = list
             target.materials = [built.material]
+            draws.push({ group: plan.node, model: target, list: list,
+                         material: built.material, expected: bucket.transforms.length })
         }
-        return buckets.length
+        return bindings
     }
 
     // Walk one static venue variant: re-material every Model from the plan,
     // and convert instance-group archetypes into bucketed instanced draws.
-    function walkVenue(variantKey, node, plan) {
-        var instanceGroups = plan.instanceGroups
+    // `groups` indexes the plan's instance groups (a list) by archetype name.
+    function walkVenue(variantKey, node, plan, groups) {
         var children = node.children
         var applied = 0
         for (var i = 0; children && i < children.length; ++i) {
@@ -1623,9 +1673,9 @@ Item {
             // dock, buildings, bridge, posts, boardwalk, hide) and the island.
             // Every rower venue node is therefore hidden; the walk still
             // builds its materials, so the venue texture counts hold.
-            if (child.visible !== undefined && child.objectName
-                    && child.objectName.indexOf("environment:rower:") === 0
-                    && replacedVenueNode.test(child.objectName))
+            if (child.objectName && child.objectName.indexOf(venueBucketMark) > 0)
+                continue
+            if (replacedByRowingAssets(child))
                 child.visible = false
             if (child.instancing !== undefined && child.source !== undefined) {
                 // The web's shadow flags, before an instance group copies
@@ -1633,7 +1683,7 @@ Item {
                 var shadowFlags = Replay.venueShadowFlags(child.objectName)
                 child.castsShadows = (shadowFlags & 1) !== 0
                 child.receivesShadows = (shadowFlags & 2) !== 0
-                var groupPlan = instanceGroups[child.objectName]
+                var groupPlan = groups[child.objectName]
                 if (groupPlan !== undefined) {
                     applied += applyInstanceGroup(plan, variantKey, child, groupPlan)
                 } else if (child.materials.length > 0) {
@@ -1644,16 +1694,20 @@ Item {
                     applied += built.bindings
                 }
             }
-            applied += walkVenue(variantKey, child, plan)
+            applied += walkVenue(variantKey, child, plan, groups)
         }
         return applied
     }
 
     function applyVenuePlan(item, plan) {
         var key = Replay.sportIndex + "|" + Replay.effectiveQuality
-        var applied = walkVenue(key, item, plan)
+        var groups = {}
+        for (var p = 0; p < plan.instanceGroups.length; ++p)
+            groups[plan.instanceGroups[p].node] = plan.instanceGroups[p]
+        venueInstanceDraws[key] = []
+        var applied = walkVenue(key, item, plan, groups)
         var inv = plan.inventory
-        var groups = plan.instanceGroups.length
+        var groupCount = plan.instanceGroups.length
         var instances = 0
         for (var g = 0; g < plan.instanceGroups.length; ++g) {
             var buckets = plan.instanceGroups[g].buckets
@@ -1662,11 +1716,101 @@ Item {
         }
         var sportTag = ["row", "ski", "bike"][Replay.sportIndex]
         console.log("replay venue " + sportTag + ":", inv.nodes, "nodes,",
-                    groups, "instanced groups,", instances, "instances,",
+                    groupCount, "instanced groups,", instances, "instances,",
                     inv.materials, "materials")
         var tierTag = ["low", "medium", "high", "ultra"][Replay.effectiveQuality] || "medium"
         console.log("replay venue " + sportTag + " textures " + tierTag + ":",
                     applied)
+        logVenueDraws(item, key, plan, sportTag, tierTag)
+    }
+
+    // The venue's draw inventory (#121): what the walk left drawable, read
+    // back from the scene rather than from the plan. Each instance group is
+    // drawn (every bucket Model visible up to the variant root, instancing
+    // its own list, the live list holding the bucket's entries, drawn with
+    // the bucket's material), replaced (every bucket Model hidden under a
+    // node that the authored rowing assets replace) or broken (anything
+    // else, which fails the venue). The variant root's own visibility is
+    // its selection binding, which may not have re-evaluated yet inside
+    // this notification. The transform sums run over every live entry,
+    // drawn or not, so the gate can hold them against the contract.
+    function logVenueDraws(item, key, plan, sportTag, tierTag) {
+        var draws = venueInstanceDraws[key] || []
+        var byGroup = {}
+        for (var d = 0; d < draws.length; ++d) {
+            var entry = draws[d]
+            if (byGroup[entry.group] === undefined) byGroup[entry.group] = []
+            byGroup[entry.group].push(entry)
+        }
+        var shown = [0, 0], replaced = [0, 0], broken = []
+        var sums = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        for (var g = 0; g < plan.instanceGroups.length; ++g) {
+            var group = plan.instanceGroups[g]
+            var built = byGroup[group.node] || []
+            var instances = 0
+            for (var b = 0; b < group.buckets.length; ++b)
+                instances += group.buckets[b].transforms.length
+            var visible = 0, intact = built.length === group.buckets.length
+            for (var i = 0; i < built.length; ++i) {
+                var draw = built[i]
+                var list = draw.list
+                intact = intact && draw.model.instancing === list
+                    && list.instanceCount === draw.expected
+                    && draw.model.materials.length === 1
+                    && draw.model.materials[0] === draw.material
+                var node = draw.model
+                while (node && node !== item && node.visible) node = node.parent
+                if (node === item) visible += 1
+                for (var e = 0; e < list.instances.length; ++e) {
+                    var entryItem = list.instances[e]
+                    var values = [entryItem.position.x, entryItem.position.y, entryItem.position.z,
+                                  entryItem.rotation.x, entryItem.rotation.y, entryItem.rotation.z,
+                                  entryItem.rotation.scalar,
+                                  entryItem.scale.x, entryItem.scale.y, entryItem.scale.z]
+                    for (var v = 0; v < values.length; ++v) sums[v] += values[v]
+                }
+            }
+            if (intact && visible === built.length) {
+                shown[0] += 1
+                shown[1] += instances
+            } else if (intact && visible === 0 && built.every(function (draw) {
+                           return hiddenByRowingAssets(draw.model, item) })) {
+                replaced[0] += 1
+                replaced[1] += instances
+            } else {
+                broken.push(group.node)
+            }
+        }
+        for (var s = 0; s < sums.length; ++s) sums[s] = sums[s].toFixed(3)
+        console.log("replay venue " + sportTag + " draws " + tierTag + ":",
+                    shown[0], "instanced groups,", shown[1], "instances drawn;",
+                    replaced[0], "groups,", replaced[1], "instances replaced;",
+                    broken.length, "broken; transform sums", sums.join(" "))
+        if (broken.length > 0)
+            failVenue("instance groups not drawn: " + broken.join(", "))
+    }
+
+    // The rule walkVenue hides a rower venue node by: the authored rowing
+    // assets draw what it drew.
+    function replacedByRowingAssets(node) {
+        return node.visible !== undefined && !!node.objectName
+            && node.objectName.indexOf("environment:rower:") === 0
+            && replacedVenueNode.test(node.objectName)
+    }
+
+    // Whether a venue node is hidden only because the walk hid it or an
+    // ancestor below the variant root for the rowing assets: every hidden
+    // node on its chain must be one the walk hid.
+    function hiddenByRowingAssets(node, item) {
+        var hidden = false
+        while (node && node !== item) {
+            if (!node.visible) {
+                if (!replacedByRowingAssets(node)) return false
+                hidden = true
+            }
+            node = node.parent
+        }
+        return hidden && node === item
     }
 
     // Scheme change: re-tint the retained materials in place — no re-walk.

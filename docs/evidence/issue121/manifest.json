@@ -1,0 +1,77 @@
+{
+  "issue": 121,
+  "base": "43b10f261e494968147a1691ed5245d642eaa850",
+  "patches_apply_to": "3851758e9f9514714ae0516e10f4f6837247ca4b",
+  "issue_checked_at": "5879a90",
+  "reference_web": "173c6facbcedef419ad39168c5e3e642abb7e57e",
+  "reference_studio": "3d406a5b7677372de35fb0817c7133a2589c6564",
+  "environment": {
+    "platform": "Linux, Xvfb (xcb), OpenGL RHI, Mesa llvmpipe",
+    "qt": "6.11.3",
+    "rustc": "1.98.1",
+    "qtbridge": "0.4.1",
+    "window": "1200x800"
+  },
+  "captures": {
+    "main": {
+      "tier-bike-high.png": "4843b730ec8da8dcb98a0bafc7feb177b666b8a519aed98a0216268a2cdcf4b4",
+      "tier-bike-low.png": "dfde0d69590a0fafd26ae0d55b0041ba00445da933a894c20d79f52baad33ff3",
+      "tier-bike-medium.png": "7ce6a50d33840519dfc168a558f2fb0b81999566a723995ec0ddc937822060e9",
+      "tier-bike-ultra.png": "c74b101edf9d0eba378bd27832575e77d1f085446697962d03c909fdf168676b",
+      "tier-row-high.png": "2402abc940896c15d1c9004905ff3e9c181ad549186d471ed4dd3271138b2dd7",
+      "tier-row-low.png": "ce1489e83e48ffff90d0c12376bc29fd39703df6fce9e2bf1ee1e8fb29db4cdc",
+      "tier-row-medium.png": "4a60ce641ae64540bbdb659401367facf6207955e2f6bfe03e979e533de7b2ba",
+      "tier-row-ultra.png": "a52c741ab2042af6c233cadf71dac5a230cbd861561bf18585508f804cd57ba9",
+      "tier-ski-high.png": "41e8bd6a9dcac5d892033f887eb351caf77c2081485737ba606281e27f1c7d1c",
+      "tier-ski-low.png": "2cb7c7e97c449b9efeacb04ac6203da5ffb8d2189bd25fdda7b459f1b9be9fba",
+      "tier-ski-medium.png": "5fab888e03b9c2bff914be235ef4bd65ad8ee981e7f087eaa8a015ec8f0e40e6",
+      "tier-ski-ultra.png": "8a473709c489b31f9760237639ca12d2d6a728c1aa456de530b9fed6b14a9f77"
+    },
+    "fix": {
+      "tier-bike-high.png": "adc616c87edd82d4c46e07d26a7165fdc1799e195933dc00b221761049dc399a",
+      "tier-bike-low.png": "729b453be07db75c9029f5ae93801502549755c8b5e211e4165bd7aacc4078a7",
+      "tier-bike-medium.png": "8a10d912a07da3dd915ed45848e19151bbc31f7d118e68ddd6ec5ed18b24c8f1",
+      "tier-bike-ultra.png": "76bdf3747d056b59983ec94cf6eacea487571c28df36ecc25ef074605807a30a",
+      "tier-row-high.png": "c5f5dda30dc809df304ba005cba1442670557f0b421e796fd53e101e7e1a9627",
+      "tier-row-low.png": "c1ef932538914afe9887904bbd870dcaca393c17d46c5857ff7bbac0483b20da",
+      "tier-row-medium.png": "cd1f160861c5820cab21101361b022add17ea79494d0cdb33c52c894ee40c254",
+      "tier-row-ultra.png": "4a01ae0f5cae4e99ea054a3da2771d4d2ef59665c4429e4071cc2f2979b559c3",
+      "tier-ski-high.png": "424409a2164179deedbaed8196e793c2c71305b44b8d447a752ff0be14c9179a",
+      "tier-ski-low.png": "5d2e9ce3b4941e669613060c1685544f55f7cb4ab34d0f0c5595b413d9920096",
+      "tier-ski-medium.png": "f6a8ae61ac92e8e1b1e7099773004e3573e6ab30a45b2dd7cef2c2b60582d9ef",
+      "tier-ski-ultra.png": "de72688e40ffefb818491026c19cb4ff0affea83800ec5fe0e7fc32a1bcbd105"
+    },
+    "legacy-main": {
+      "tier-row-high.png": "30fa6cc0409a58f54b551c56dd0eea54564b6a03da78089b3728566267750668",
+      "tier-row-low.png": "bdf1bd63e44a36d70e26b8f882168d706792a438bcb94d9b9f0f8563a105a076",
+      "tier-row-medium.png": "1c163bdd72356dc559f70507f2dff97ee447977ddc04454d8e51816e1311c937",
+      "tier-row-ultra.png": "dedd062a3853a4d0335fb7b22468b80677f8715bafe5954bd85cba83d79fc59d"
+    },
+    "legacy-fix": {
+      "tier-row-high.png": "25ddaa4d122725077baf68146870d37d55efdc0609b066af86fe0332e975a32c",
+      "tier-row-low.png": "28eeb217221b4a053ffee303da52cebf7275bca8a983ac81fb482bfc07646a0e",
+      "tier-row-medium.png": "694b920f424ca486a21c2eed50887d2bf360458a7580e5453023666f9a99f289",
+      "tier-row-ultra.png": "29bd7ccace2ef4cc7019a28452fdb008ea570d00838ae9dd207e8a2e70b92721"
+    },
+    "twin": {
+      "replay-ski.png": "703562c89df8b1f2a9deee6d0fad5c3a845cf2a616292b74e08d053be1d8fabc",
+      "replay-ski-uninstanced.png": "f7f5f3213c49731dcb8c1469cf85a36054ce6b4d8b7351da112280c6acbb4c27"
+    }
+  },
+  "files": {
+    "README.md": "0803505bd4f8dd472d7df3bc08236b61281f73dfefa5c155730a5fd42b1ca088",
+    "audit-instrumentation.patch": "e913849a752001e8f7949a9d02d10ace6beccf559228e2458bb884a057edba2c",
+    "audit-main.txt": "e570d74a382c7524a2385f387cc7d5a4bcac9a7a4c7d100d33a158bbda7b1cb2",
+    "bike.jpg": "1a164edd4a68ff01cecad60e81c31a794bc7308c1e217346decdccd83aaf953c",
+    "capture-diff.txt": "0fcee43dc64847c3393941bc303ddc981318e1e69b8058361cbd36d2fe2b04d6",
+    "draws.txt": "5c385080713d10aca620367c8c1c5639ccfc0243f560958e74f88252e715c280",
+    "legacy-venue.patch": "453037c75e807f2e5997794333d365ca635fd900a45a7dbf238db661301a931f",
+    "projection-legacy-rower.txt": "35d3343457eec9b31015421a50e1b3950f1f5abb9e8d9560dfe3b13db6e4219c",
+    "projection.patch": "4cfde6135c96f98e92afa94b59e5114b902021412f4cb0423b175c7facacc179",
+    "rower-legacy.jpg": "127f1bd1b2fa03575479dd42bde6b28e1506b216e92ec89af263f90e030598e7",
+    "rower.jpg": "8a371363e85c0c04f8a7fb2de50aa11f83d3b7d75755a2b98a6f211172de4fd1",
+    "skierg-twin.jpg": "63c2d7f3534dee4ba47052cfb8454b1115c89774fd3c3168f58cd625c4375691",
+    "skierg.jpg": "2c46abcbec73ca80d160e8aef8df5b120c793ff28b26e2f1ae48d330e1d4afda",
+    "tier-shots.patch": "6765f0e4dbd064aa5c433cc579688f3c1f38245beeae95c6bc6408f7d29c4508"
+  }
+}
