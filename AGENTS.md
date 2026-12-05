@@ -957,10 +957,13 @@ Each rule exists because the failure happened.
   The issue #40 fix took the rendered hand's snap from 0.096 m to 0.0405
   (the web's 0.0379) — close enough to read as "fixed". The oracle's own
   residual showed it was not: the web holds its contact point exact
-  through its snaps (≤ 9.4e-7) while the port's snap still reached the
-  elbow 2.1x further than the web's (0.0411 vs 0.0193), and the surviving
-  9 mm grip residual was passing under a pre-existing 10 mm budget with
-  ~10 % margin. Both became issues (#44) rather than a claim of parity.
+  through its snaps (≤ 9.4e-7) while the port's snap still moved the
+  elbow 6.84x further than the web's at the same step (0.041073 vs
+  0.006004 at step 532), and the surviving 9 mm grip residual was passing
+  under a pre-existing 10 mm budget with ~10 % margin. Both became issues
+  (#44) rather than a claim of parity. (The ratio was first written as
+  2.1x, against the web's sweep-worst elbow step at another step: compare
+  like with like, the same step against the same step.)
   When a fix moves a number most of the way, compare the *structure* of
   the remaining error against the oracle's, and file it by name instead of
   letting a green assert imply the mechanism is gone.

@@ -27,6 +27,7 @@ pub mod rig_pose;
 pub mod rivals;
 pub mod row_equipment;
 pub mod ski_equipment;
+pub mod ski_grip_reach;
 pub mod sport_kinematics;
 pub mod stroke_model;
 pub mod theme;

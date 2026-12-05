@@ -1092,8 +1092,10 @@ two candidate causes, separated by a render-cadence measurement
   comparison against a recorded oracle. The device profiles below (frame
   pacing, and the press ramp's legitimate 0.26 m/frame) are unchanged and
   still the co-cause of the reported jerkiness. The *rendered hand* no
-  longer snaps; a ~11x-smaller residue still reaches the elbow at the
-  snap (issues #44, #43).
+  longer snaps; a ~11x-smaller residue still reached the elbow at the
+  snap (issues #44, #43) until issue #44's posed-shoulder closure
+  (2026-12-02), which renders the web's hand, elbow and contact at every
+  step of the guard sweep, both snaps included.
 - **Large per-frame motion also exists legitimately**, and is bigger
   than the snaps: the SkiErg press ramp peaks at 0.23 m/frame at 60 fps
   (sustained over ~8 frames — fast, not snapped), and the rower drive

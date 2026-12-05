@@ -16,7 +16,7 @@ checked by `crates/rowplay-fixtures` tests.
 Redaction policy: see `Concept2/REDACTION.md` (copied from Studio). No fixture
 contains real athlete data, tokens, cookies, or hardware identifiers.
 
-Six fixtures are generated locally rather than vendored:
+Seven fixtures are generated locally rather than vendored:
 
 - `replay-row-phase-parity.json` pins the web avatar's rower stroke-phase
   calibration (seat slide, oar sweep yaw, oar dip roll per cycle) directly
@@ -63,6 +63,26 @@ Six fixtures are generated locally rather than vendored:
   `node --experimental-transform-types tools/gen-athlete-oar-parity.mjs`
   (web `node_modules` present; generated on Node 22.23.5, and a second run
   wrote the same bytes).
+- `replay-ski-arm-closure-parity.json` (issue #44) records the same sweep's
+  **absolute** SkiErg arm-closure positions at 280 steps (every eighth step,
+  plus every step around the two wrist-refinement snaps, 516–535 and
+  1393–1405), in the avatar group's frame: the pelvis the V4 `prepare`
+  lands, each shoulder and arm reach `refineV4Targets` samples, what
+  `placePoleArms` hands the V4 chain (hand target position and orientation,
+  elbow marker, pole tip) and what the chain renders (hand, its orientation,
+  elbow, grip-channel contact). Generated from rowplay commit `173c6fa` by
+  driving the real avatar and `ReplayV4MotionController` wired exactly as
+  for `replay-v4-hand-parity.json`: the production effector offsets, without
+  the production `gripContract`. That omission moves no recorded position
+  (two drives agree to 1.0e-9 m) and the hand frame by under 9.9e-5 rad, and
+  it leaves bone roll unrecorded (tracked in issue #190). Regenerate with
+  `node --experimental-transform-types tools/gen-ski-arm-closure-parity.mjs`.
+  The per-step deltas of the hand oracle cannot see a chain displaced by the
+  same amount on every step or drifting with the phase; this fixture can.
+  The generator refuses to write unless the chain closes on the target it
+  was handed (< 1e-6), the sampled shoulder is the posed upper arm (< 1e-9)
+  and the pole stays rigid (< 1e-9), and refuses a reference checkout whose
+  tracked files differ from the pinned commit.
 - `replay-stroke-model-parity.json` (parity coverage audit ranking 5,
   `docs/parity-coverage.md`) pins the **production stroke-pose pipeline**:
   `buildStrokeTimeline`, `strokePoseAt` and `fallbackStrokePose` imported from
@@ -90,8 +110,10 @@ Six fixtures are generated locally rather than vendored:
   reference checkout that is not at the pin.
 
 All of them record the web source-file SHA-256s inside the JSON, and
-`tools/vendor-fixtures.py` preserves their manifest entries. Never hand-edit
-any of them.
+`tools/vendor-fixtures.py` preserves their manifest entries. After
+regenerating one, run `python3 tools/vendor-fixtures.py reference/rowplay-studio`:
+it rehashes that fixture's manifest entry (size and SHA-256), which the
+`crates/rowplay-fixtures` tests check. Never hand-edit any of them.
 
 Float parsing note: the generated fixtures serialise every double at 17
 significant digits (`toPrecision(17)`), and serde_json's **default** fast
