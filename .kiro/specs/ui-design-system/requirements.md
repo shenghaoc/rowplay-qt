@@ -36,9 +36,13 @@ Apple-HIG pass (#47). It is delivered as a stack of seven PRs
   are unchanged. The metric colours never follow the accent.
 - R1.2 Surfaces and text use this repository's own neutral light and dark
   ramps. Every text level passes WCAG AA (≥ 4.5:1) on every surface it is
-  used on, control outlines and the focus ring reach ≥ 3:1, and text on an
-  accent fill passes AA (not met for every possible system accent: #76).
+  used on, and control outlines and the focus ring reach ≥ 3:1.
   Radii, spacing and chart styling are this repository's own.
+  *Corrected 2026-12-02 (#76):* R1.2 also asked that text on an accent
+  fill pass AA, which white or near-black cannot meet on every system
+  accent. Under ADR 0015 that text is the style's, in the platform's own
+  colour pairs; the accent's marks in our content (the focus ring, the
+  replay scrubber's fill) reach ≥ 3:1.
 - R1.3 Every font size and length derives from the system font
   (`Qt.application.font`) as a ratio of a 13 px reference, with no
   hardcoded pixel sizes beyond the window's own size and hairline or 2 px

@@ -1022,6 +1022,81 @@ ApplicationWindow {
                     "| accentColor", Theme.accentColor)
     }
 
+    /// What our own content draws on the system's colours (#76). Text on the
+    /// accent is the style's, in the platform's pairs (ADR 0015); ours is
+    /// the PB capsule's label on the comparison orange (4.5:1) and the
+    /// accent's two marks, the focus ring on every text surface and the
+    /// scrubber's fill on its track and the HUD (3:1). Theme's pure
+    /// derivations run over fixed palettes, each normal and under high
+    /// contrast, and a sweep of accents; then the live tokens. Each line
+    /// lists the colours drawn and the surfaces they are drawn on, and
+    /// qml_runtime_gate.rs measures them with its own arithmetic.
+    function logGateContrast() {
+        // [name, window, window text, button, button text], as SystemPalette
+        // reports them; composited the way Theme composites the live ones.
+        const palettes = [
+            // macOS 27 (spec ui-native-styles, design.md); its button colours
+            // are not recorded, so the window's stand in.
+            ["macos-light", "#ffffff", "#d8000000", "#ffffff", "#d8000000"],
+            ["macos-dark", "#1e1e1e", "#d8ffffff", "#1e1e1e", "#d8ffffff"],
+            // Breeze Light under Plasma (ADR 0018); its button text is not
+            // recorded, so the window text stands in.
+            ["breeze-light", "#eff0f1", "#232629", "#fcfcfc", "#232629"],
+            // Qt 6.11's own Fusion palette (offscreen, no platform theme).
+            ["fusion-light", "#efefef", "#000000", "#efefef", "#000000"],
+            // The extremes a contrast theme or a black scheme reaches.
+            ["white", "#ffffff", "#000000", "#ffffff", "#000000"],
+            ["black", "#000000", "#ffffff", "#000000", "#ffffff"]
+        ]
+        // Every colour is logged as drawn (8 bits a channel), so the test
+        // measures what the screen shows.
+        const hex = colour => String(Theme.drawn(colour))
+        // #76's table, the brand blues, Fusion's default, Breeze's
+        // highlight, the KDE harness's loud accent and what Plasma made of
+        // it, the extremes; then every 15 degrees of hue at eight levels of
+        // lightness.
+        const accents = ["#0a60ff", "#e0383e", "#e8403f", "#0066cc", "#0a84ff",
+                         "#308cc6", "#3daee9", "#f67400", "#f89d4c",
+                         "#ffffff", "#808080", "#000000"]
+        for (let h = 0; h < 24; ++h) {
+            for (let l = 0; l < 8; ++l) {
+                accents.push(hex(Qt.hsla(h / 24, 0.85, 0.15 + l * 0.1, 1)))
+            }
+        }
+        console.log("gate contrast accents:", accents.join(" "))
+        for (let i = 0; i < palettes.length; ++i) {
+            const row = palettes[i]
+            const window = Theme.over(row[1], "#808080")
+            const button = Theme.over(row[3], window)
+            for (const high of [false, true]) {
+                const p = { window: window, text: Theme.over(row[2], window), button: button,
+                            buttonText: Theme.over(row[4], button), highContrast: high }
+                const t = Theme.tonesIn(p)
+                const head = row[0] + " " + (high ? "high" : "normal")
+                const fill = Theme.comparisonOrangeIn(p)
+                console.log("gate contrast pb:", head, hex(fill),
+                            hex(Theme.textOnIn(fill, p)))
+                const rings = []
+                const fills = []
+                for (let a = 0; a < accents.length; ++a) {
+                    rings.push(hex(Theme.focusRingIn(accents[a], p)))
+                    fills.push(hex(Theme.scrubberFillIn(accents[a], p)))
+                }
+                console.log("gate contrast ring:", head, hex(t.window), hex(t.sidebar),
+                            hex(t.group), "->", rings.join(" "))
+                console.log("gate contrast scrubber:", head, hex(t.track), hex(t.group),
+                            "->", fills.join(" "))
+            }
+        }
+        console.log("gate contrast live:", Theme.highContrast ? "high" : "normal",
+                    "pb", hex(Theme.comparisonOrange),
+                    hex(Theme.textOn(Theme.comparisonOrange)),
+                    "ring", hex(Theme.focusRing), hex(Theme.windowBackground),
+                    hex(Theme.sidebarBackground), hex(Theme.groupBackground),
+                    "scrubber", hex(Theme.scrubberFill), hex(Theme.segmentTrack),
+                    hex(Theme.overlayBackground), "accent", hex(Theme.accentColor))
+    }
+
     // The keyboard contract (issue #143, ADR 0018): every chord the shell
     // documents, sent to the window as real key events by the gate's
     // helper (tests/qml/GateKeys.qml), never by calling the handler. Each
@@ -1816,6 +1891,7 @@ ApplicationWindow {
                             "| uiLanguage:", Qt.uiLanguage)
                 root.checkGateMembers()
                 root.logGateAccent()
+                root.logGateContrast()
                 break
             case 2:
                 root.gateCheckTickGuard()

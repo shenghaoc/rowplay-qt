@@ -215,6 +215,273 @@ fn assert_accent_rule(log: &str) {
     println!("accent: palette accent {accent}, highlight {highlight}, resolved {resolved}");
 }
 
+/// WCAG 2.x relative luminance of an opaque `#rrggbb` colour. The test's own
+/// arithmetic, so `Theme.contrastRatio` is not checked against itself. (WCAG
+/// 2.2's 0.04045 knee and 2.1's 0.03928 agree on every 8-bit value.)
+fn relative_luminance(colour: &str) -> f64 {
+    let hex = colour
+        .strip_prefix('#')
+        .filter(|hex| hex.len() == 6)
+        .unwrap_or_else(|| panic!("not an opaque #rrggbb colour: {colour:?}"));
+    let channel = |at: usize| {
+        let byte = u8::from_str_radix(&hex[at..at + 2], 16)
+            .unwrap_or_else(|_| panic!("not an opaque #rrggbb colour: {colour:?}"));
+        let value = f64::from(byte) / 255.0;
+        if value <= 0.039_28 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
+}
+
+fn contrast_ratio(a: &str, b: &str) -> f64 {
+    let (la, lb) = (relative_luminance(a), relative_luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+/// A measured ratio as the docs state it: truncated, never rounded up
+/// (AGENTS.md: WCAG does not round).
+fn truncated(ratio: f64, decimals: i32) -> String {
+    let scale = 10_f64.powi(decimals);
+    let places = usize::try_from(decimals).unwrap_or(0);
+    format!("{:.places$}", (ratio * scale).floor() / scale)
+}
+
+#[test]
+fn contrast_arithmetic_matches_wcag_reference_pairs() {
+    assert!((contrast_ratio("#ffffff", "#000000") - 21.0).abs() < 1e-9);
+    assert!((contrast_ratio("#e0383e", "#e0383e") - 1.0).abs() < 1e-12);
+    // The lightest grey that reaches 4.5:1 on white, and the next one.
+    assert_eq!(truncated(contrast_ratio("#767676", "#ffffff"), 2), "4.54");
+    assert_eq!(truncated(contrast_ratio("#777777", "#ffffff"), 2), "4.47");
+    // #76's red rows: white and #0e1014 on #e0383e both under 4.5:1, and
+    // #0e1014 over it on #e8403f.
+    assert_eq!(truncated(contrast_ratio("#ffffff", "#e0383e"), 2), "4.37");
+    assert_eq!(truncated(contrast_ratio("#0e1014", "#e0383e"), 2), "4.35");
+    assert_eq!(truncated(contrast_ratio("#ffffff", "#e8403f"), 2), "4.01");
+    assert_eq!(truncated(contrast_ratio("#0e1014", "#e8403f"), 2), "4.74");
+    // Truncation never rounds up.
+    assert_eq!(truncated(4.499_999, 2), "4.49");
+    assert_eq!(truncated(2.999_95, 4), "2.9999");
+}
+
+/// One contrast floor and what the gate's lines measured against it.
+struct Floor {
+    what: &'static str,
+    target: f64,
+    checked: usize,
+    worst: Option<(f64, String)>,
+    failures: Vec<String>,
+}
+
+impl Floor {
+    fn new(what: &'static str, target: f64) -> Self {
+        Self {
+            what,
+            target,
+            checked: 0,
+            worst: None,
+            failures: Vec::new(),
+        }
+    }
+
+    /// Measures `colour` on `surface`, unrounded; `case` names the pair.
+    fn check(&mut self, colour: &str, surface: &str, case: &dyn Fn() -> String) {
+        let ratio = contrast_ratio(colour, surface);
+        self.checked += 1;
+        if ratio < self.target {
+            self.failures.push(format!(
+                "{}: {} {colour} on {surface} is {}:1, under {}:1",
+                self.what,
+                case(),
+                truncated(ratio, 4),
+                self.target
+            ));
+        }
+        if self.worst.as_ref().is_none_or(|(worst, _)| ratio < *worst) {
+            self.worst = Some((ratio, format!("{} {colour} on {surface}", case())));
+        }
+    }
+
+    fn summary(&self) -> String {
+        let (ratio, case) = self.worst.as_ref().expect("a floor with no checks");
+        format!(
+            "{} >= {}:1 in {} pairs, the lowest {}:1 ({case})",
+            self.what,
+            self.target,
+            self.checked,
+            truncated(*ratio, 2)
+        )
+    }
+}
+
+/// The contrast floors on what our own content draws on the system's colours
+/// (`Main.qml`'s `logGateContrast`, #76): the PB capsule's label on its fill
+/// at 4.5:1, the focus ring on every text surface and the scrubber's fill on
+/// its track and on the HUD at 3:1. Every fixed palette is checked normal and
+/// under high contrast, with every accent of the sweep, and then the live
+/// tokens of the palette this run has. Text on the accent itself is the
+/// style's, in the platform's own pairs (ADR 0015), and is not ours to check.
+fn assert_contrast_floors(log: &str) {
+    const PALETTES: [&str; 6] = [
+        "macos-light",
+        "macos-dark",
+        "breeze-light",
+        "fusion-light",
+        "white",
+        "black",
+    ];
+    // #76's table stays in the sweep.
+    const ISSUE_ROWS: [&str; 3] = ["#0a60ff", "#e0383e", "#e8403f"];
+    let lines = |tag: &str| -> Vec<Vec<String>> {
+        log.lines()
+            .filter_map(|line| line.split_once(tag))
+            .map(|(_, rest)| {
+                rest.split_whitespace()
+                    .map(str::to_ascii_lowercase)
+                    .collect()
+            })
+            .collect()
+    };
+    let accents = lines("gate contrast accents:");
+    let [accents] = accents.as_slice() else {
+        panic!("the gate logged {} accent sweeps", accents.len());
+    };
+    assert!(
+        accents.len() >= 200,
+        "the accent sweep has only {} accents",
+        accents.len()
+    );
+    for row in ISSUE_ROWS {
+        assert!(
+            accents.iter().any(|accent| accent == row),
+            "the sweep lost {row}"
+        );
+    }
+
+    let expected: Vec<(String, String)> = PALETTES
+        .iter()
+        .flat_map(|name| ["normal", "high"].map(|mode| ((*name).to_owned(), mode.to_owned())))
+        .collect();
+    let named = |rows: &[Vec<String>]| -> Vec<(String, String)> {
+        rows.iter()
+            .map(|words| (words[0].clone(), words[1].clone()))
+            .collect()
+    };
+    let pb_lines = lines("gate contrast pb:");
+    let ring_lines = lines("gate contrast ring:");
+    let scrubber_lines = lines("gate contrast scrubber:");
+    assert_eq!(named(&pb_lines), expected, "the gate's PB capsule lines");
+    assert_eq!(named(&ring_lines), expected, "the gate's focus ring lines");
+    assert_eq!(
+        named(&scrubber_lines),
+        expected,
+        "the gate's scrubber lines"
+    );
+
+    let mut pb = Floor::new("PB capsule label", 4.5);
+    let mut ring = Floor::new("focus ring", 3.0);
+    let mut scrubber = Floor::new("scrubber fill", 3.0);
+    // `<name> <mode> <fill> <label>`
+    for words in &pb_lines {
+        let [name, mode, fill, label] = words.as_slice() else {
+            panic!("a PB capsule line reads {words:?}");
+        };
+        pb.check(label, fill, &|| format!("{name} {mode}:"));
+    }
+    // `<name> <mode> <surface>… -> <drawn colour per accent>…`
+    let sweep = |floor: &mut Floor, rows: &[Vec<String>], surfaces: usize| {
+        for words in rows {
+            let (name, mode) = (&words[0], &words[1]);
+            assert_eq!(
+                words[2 + surfaces],
+                "->",
+                "a {} line reads {words:?}",
+                floor.what
+            );
+            let drawn = &words[3 + surfaces..];
+            assert_eq!(
+                drawn.len(),
+                accents.len(),
+                "{name} {mode}: {} colours for {} accents",
+                drawn.len(),
+                accents.len()
+            );
+            for (accent, colour) in accents.iter().zip(drawn) {
+                for surface in &words[2..2 + surfaces] {
+                    floor.check(colour, surface, &|| {
+                        format!("{name} {mode}, accent {accent}:")
+                    });
+                }
+            }
+        }
+    };
+    sweep(&mut ring, &ring_lines, 3);
+    sweep(&mut scrubber, &scrubber_lines, 2);
+
+    // `<mode> pb <fill> <label> ring <ring> <window> <sidebar> <group>
+    //  scrubber <fill> <track> <hud> accent <accent>`
+    let live = lines("gate contrast live:");
+    let [words] = live.as_slice() else {
+        panic!("the gate logged {} live contrast lines", live.len());
+    };
+    let [
+        mode,
+        pb_tag,
+        fill,
+        label,
+        ring_tag,
+        ring_colour,
+        window,
+        sidebar,
+        group,
+        scrubber_tag,
+        scrubber_fill,
+        track,
+        hud,
+        accent_tag,
+        accent,
+    ] = words.as_slice()
+    else {
+        panic!("the live contrast line reads {words:?}");
+    };
+    assert_eq!(
+        [pb_tag, ring_tag, scrubber_tag, accent_tag].map(String::as_str),
+        ["pb", "ring", "scrubber", "accent"],
+        "the live contrast line reads {words:?}"
+    );
+    let case = || format!("this platform's palette ({mode}, accent {accent}):");
+    pb.check(label, fill, &case);
+    for surface in [window, sidebar, group] {
+        ring.check(ring_colour, surface, &case);
+    }
+    for surface in [track, hud] {
+        scrubber.check(scrubber_fill, surface, &case);
+    }
+
+    let failures: Vec<&str> = [&pb, &ring, &scrubber]
+        .iter()
+        .flat_map(|floor| floor.failures.iter().map(String::as_str))
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "{} pairs under their contrast floor:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+    println!(
+        "contrast: {} palettes x 2 modes x {} accents, and this platform's \
+         palette ({mode}, accent {accent})",
+        PALETTES.len(),
+        accents.len()
+    );
+    for floor in [&pb, &ring, &scrubber] {
+        println!("  {}", floor.summary());
+    }
+}
+
 /// The keyboard contract (`Main.qml`'s `gateKeyContractShell` and
 /// `gateKeyContractReplay`, and the walk's own Esc, Alt+Left and Ctrl+Q):
 /// every chord the shell documents, sent as a real key event by
@@ -1268,6 +1535,7 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
     );
 
     assert_accent_rule(combined);
+    assert_contrast_floors(combined);
     assert_keyboard_contract(combined);
     // A gate tick that fires while a step runs must be dropped (Main.qml, gateTimer): the key contracts
     // process events, and a slow machine once ran the next step in the middle of one.

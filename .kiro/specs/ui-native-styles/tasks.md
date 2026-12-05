@@ -191,3 +191,26 @@ pull request that delivers it.
     Windows styles.
   - [x] T10.3 ADR 0015's decision 1 amended; the design-system page,
     AGENTS.md, the README and the source map follow.
+- [x] T11 (#76) What our content draws on the system's colours (R3.2, R4).
+  - [x] T11.1 Text on the accent is left to the style, in the platform's
+    own colour pairs; no palette role is set and nothing is darkened.
+    ADR 0013, the round-2 spec's R1.2 and design.md no longer claim AA
+    for accent fills of ours, and `Icon.qml` no longer names `onAccent`.
+  - [x] T11.2 Contrast is measured as drawn: `Theme.drawn` rounds each
+    channel to 8 bits, and a fit passes only where both the blend and
+    the drawn colour reach the target. Four of the macOS fits recorded
+    in the source map stood under 4.5:1 as drawn; each now moves just
+    far enough to pass as drawn.
+  - [x] T11.3 The scrubber's fill was the raw accent: macOS's dark blue
+    at 2.70:1 on its track, Breeze's highlight at 1.88:1. It is now
+    `Theme.scrubberFill`, fitted to 3:1 on the track and the HUD like the
+    focus ring; under high contrast the highlight where it reaches 3:1,
+    the button text where it does not.
+  - [x] T11.4 The pure derivations (`tonesIn`, `paletteColourIn`,
+    `textOnIn`, `comparisonOrangeIn`, `focusRingIn`, `scrubberFillIn`)
+    take a palette, so the gate walk runs them over six recorded palettes
+    × normal and high contrast × 204 accents (#76's rows, the brand
+    blues, Breeze, a hue × lightness grid) plus the live palette.
+    `qml_runtime_gate.rs` recomputes WCAG contrast on its own and
+    asserts the personal-best capsule's label ≥ 4.5:1, the focus ring
+    ≥ 3:1 on three surfaces and the scrubber's fill ≥ 3:1 on two.

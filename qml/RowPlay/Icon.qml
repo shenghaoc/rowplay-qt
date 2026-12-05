@@ -4,8 +4,9 @@
 // with the same glyph as an SVG fallback (Glyphs.iconName / iconSource).
 //
 // Colour comes from the caller (`color`), exactly like a template image, so
-// a glyph follows its control's state (accent when checked, onAccent on a
-// focused selection, the disabled text colour when disabled).
+// a glyph takes the colour of what it sits in: a metric colour on the
+// landing page, a sidebar row's secondary text, or the style's highlighted
+// text on that row's focused selection.
 import QtQuick
 import QtQuick.Shapes
 import RowPlay

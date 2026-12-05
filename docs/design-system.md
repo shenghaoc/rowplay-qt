@@ -52,8 +52,16 @@ and the history is in the spec `.kiro/specs/ui-native-styles/`.
    - Lengths and type scale from the system font.
    - Surfaces, text and lines derive from the system palette, fitted to the
      contrast floors.
-   - The accent is the system's. Light or dark follows the palette in use,
-     and high contrast follows the system's contrast preference.
+   - The accent is the system's. Text on it (the selection, the prominent
+     buttons) is the style's, in the platform's own colour pairs, as every
+     native app shows it. Our content uses the accent only for non-text
+     marks, the focus ring and the scrubber's fill, fitted to 3:1 (#76).
+   - Light or dark follows the palette in use, and high contrast follows
+     the system's contrast preference.
+   - A contrast floor is met as drawn, at 8 bits a channel, not by the
+     unrounded blend. The runtime gate sweeps 204 accents over six
+     palettes for our own pairs: the personal-best capsule's label, the
+     focus ring and the scrubber's fill.
 6. **Same product, native manners.** Every platform has the same screens,
    web-localized content strings and behaviour. The native macOS application
    menu's role titles remain in Qt's English until its catalogues ship (#80).
@@ -104,7 +112,10 @@ and the history is in the spec `.kiro/specs/ui-native-styles/`.
 Content, drawn by us:
 - the charts (`ChartTheme`, `StrokeChart`) and `MetricTile`;
 - the personal-best cards and the splits table;
-- the replay scene and its HUD panel, with `AppSlider` as the scrubber;
+- the sidebar rows' personal-best capsule, in the comparison orange with
+  its label in `Theme.textOn`;
+- the replay scene and its HUD panel, with `AppSlider` as the scrubber
+  (its fill is `Theme.scrubberFill`);
 - `FocusRing` on our own focusables;
 - `Icon`, the glyphs drawn in content.
 

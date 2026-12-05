@@ -11,8 +11,11 @@
 // - every font size and every length derives from the system font
 //   (Qt.application.font) as a ratio of a 13 px design reference, so a
 //   larger system text size scales the whole UI instead of clipping it;
-// - the accent (selection, focus rings) follows the system accent, with the
-//   brand blue as the fallback; the metric colours never follow it;
+// - the accent follows the system accent, with the brand blue as the
+//   fallback; of it we draw only non-text marks (the focus ring, the replay
+//   scrubber's fill), fitted to 3:1 like any other mark. Text on the accent
+//   (the selection, the prominent buttons) is the style's, in the platform's
+//   own colour pairs (ADR 0015, #76). The metric colours never follow it;
 // - under the OS contrast preference (Qt 6.10 QStyleHints::accessibility())
 //   every colour role comes from the system palette's pairs, as Windows'
 //   contrast themes require, with 2 px outlines where two surfaces become
@@ -91,26 +94,41 @@ QtObject {
     // MARK: - Contrast helpers (WCAG relative luminance)
 
     function luminance(value) {
-        const c = Qt.lighter(value, 1.0)
+        // Qt.tint with transparent returns the colour itself, as a color.
+        const c = Qt.tint(value, "transparent")
         function channel(v) {
             return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
     }
 
-    function contrastRatio(a, b) {
+    /// `value` as the screen shows a solid fill of it: each channel rounded
+    /// to 8 bits, opaque. A blend lands between 8-bit values, and a fitted
+    /// colour measured before rounding could be drawn more than 0.04 under
+    /// its floor (#76), so contrast is measured on this.
+    function drawn(value) {
+        const c = Qt.tint(value, "transparent")
+        return Qt.rgba(Math.round(c.r * 255) / 255, Math.round(c.g * 255) / 255,
+                       Math.round(c.b * 255) / 255, 1)
+    }
+
+    /// The contrast of two colours as given (WCAG 2.x, unrounded).
+    function blendContrast(a, b) {
         const la = luminance(a)
         const lb = luminance(b)
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
     }
 
+    /// The contrast of two colours as drawn (WCAG 2.x, unrounded).
+    function contrastRatio(a, b) {
+        return blendContrast(drawn(a), drawn(b))
+    }
+
     /// White or near-black, whichever contrasts more with `fill` (a label
-    /// on a solid badge or on the accent); under high contrast the system
-    /// palette's window or window-text colour.
+    /// on a solid badge of ours: the PB capsule); under high contrast the
+    /// system palette's window or window-text colour.
     function textOn(fill) {
-        const light = highContrast ? (dark ? hcWindowText : hcWindow) : "#ffffff"
-        const deep = highContrast ? (dark ? hcWindow : hcWindowText) : "#0e1014"
-        return contrastRatio(fill, light) >= contrastRatio(fill, deep) ? light : deep
+        return textOnIn(fill, systemColours)
     }
 
     /// `foreground` composited over the opaque `background`: what the screen
@@ -144,15 +162,9 @@ QtObject {
     /// `colour` moved toward the system text colour only as far as it takes
     /// to reach `target` on every one of `surfaces`: the colour itself where
     /// it passes, the least change where it does not (the PM5 blue on the
-    /// macOS dark window's cards measures 4.1:1).
+    /// macOS dark window's cards measures 4.04:1 as drawn).
     function fitContrast(colour, surfaces, target) {
-        for (var step = 0; step <= 50; ++step) {
-            const candidate = mix(colour, sysText, step / 50)
-            if (worstContrast(candidate, surfaces) >= target) {
-                return candidate
-            }
-        }
-        return sysText
+        return fitContrastToward(colour, sysText, surfaces, target)
     }
 
     /// A colour of our own palette (a metric or a status colour) on the
@@ -161,6 +173,9 @@ QtObject {
     /// on its own (hcFit, with its `fallback`). The label beside a metric
     /// names it, so no meaning is lost.
     function paletteColour(colour, surface, fallback) {
+        if (surface === undefined && fallback === undefined) {
+            return paletteColourIn(colour, systemColours)
+        }
         if (highContrast) {
             return hcFit(colour, surface, fallback)
         }
@@ -178,6 +193,106 @@ QtObject {
         const base = surface === undefined ? hcWindow : surface
         const text = fallback === undefined ? hcWindowText : fallback
         return contrastRatio(colour, base) >= 4.5 ? colour : text
+    }
+
+    // MARK: - Derivations from a palette (pure)
+    //
+    // What our own content draws on the system's colours, as functions of a
+    // palette `p`: its opaque `window`, `text`, `button` and `buttonText`
+    // colours and whether `highContrast` is on. The tokens below are these
+    // at the system palette (`systemColours`). The gate's contrast sweep
+    // (`gate contrast`, Main.qml) runs them over fixed palettes and accents,
+    // and qml_runtime_gate.rs measures what they return (#76).
+
+    /// The system palette as the derivations take it.
+    readonly property var systemColours: ({
+        window: sysWindow, text: sysText, button: hcButton,
+        buttonText: hcButtonText, highContrast: highContrast
+    })
+
+    /// `colour` moved toward `toward` only as far as it takes to reach
+    /// `target` on every one of `surfaces`: the colour itself where it
+    /// passes, the least change where it does not, and `toward` where even
+    /// that falls short. A step passes when it reaches `target` both as the
+    /// blend and as drawn (`contrastRatio`), so a colour moves only where
+    /// the screen showed it under the target.
+    function fitContrastToward(colour, toward, surfaces, target) {
+        for (var step = 0; step <= 50; ++step) {
+            const candidate = mix(colour, toward, step / 50)
+            if (worstContrast(candidate, surfaces) >= target
+                    && surfaces.every(s => blendContrast(candidate, s) >= target)) {
+                return candidate
+            }
+        }
+        return Qt.tint(toward, "transparent")
+    }
+
+    /// The surfaces our content draws on: the window, the sidebar (4 %
+    /// toward the text), the grouped surface (5 %, also the replay HUD's)
+    /// and the scrubber's track (8 %). Under high contrast every surface is
+    /// the window and the track is the button colour.
+    function tonesIn(p) {
+        const window = Qt.tint(p.window, "transparent")
+        if (p.highContrast) {
+            return { window: window, sidebar: window, group: window,
+                     track: Qt.tint(p.button, "transparent") }
+        }
+        return { window: window, sidebar: mix(p.window, p.text, 0.04),
+                 group: mix(p.window, p.text, 0.05), track: mix(p.window, p.text, 0.08) }
+    }
+
+    /// `paletteColour` on `p`'s text surfaces: fitted toward the text to
+    /// 4.5:1; under high contrast kept where it reaches 4.5:1 on the window,
+    /// otherwise the text colour.
+    function paletteColourIn(colour, p) {
+        if (p.highContrast) {
+            return contrastRatio(colour, p.window) >= 4.5 ? colour : p.text
+        }
+        const t = tonesIn(p)
+        return fitContrastToward(colour, p.text, [t.window, t.sidebar, t.group], 4.5)
+    }
+
+    /// `textOn` on `p`: white or near-black, whichever contrasts more with
+    /// `fill`; under high contrast the window or the text colour. Text on
+    /// the system accent is not ours: the style draws the selection and the
+    /// prominent buttons in the platform's own pairs (ADR 0015).
+    function textOnIn(fill, p) {
+        const isDark = luminance(p.window) < 0.5
+        const light = p.highContrast ? (isDark ? p.text : p.window) : "#ffffff"
+        const deep = p.highContrast ? (isDark ? p.window : p.text) : "#0e1014"
+        return contrastRatio(fill, light) >= contrastRatio(fill, deep) ? light : deep
+    }
+
+    /// The comparison orange on `p` (`comparisonOrange`): the fill of the
+    /// personal-best capsule, whose label is `textOnIn` it.
+    function comparisonOrangeIn(p) {
+        return paletteColourIn(luminance(p.window) < 0.5 ? "#FF9F0A" : "#9A5700", p)
+    }
+
+    /// The focus ring's outer band for `accent` on `p` (`focusRing`): the
+    /// accent moved toward the text only as far as it takes to reach 3:1 on
+    /// every text surface; the text colour under high contrast.
+    function focusRingIn(accent, p) {
+        if (p.highContrast) {
+            return Qt.tint(p.text, "transparent")
+        }
+        const t = tonesIn(p)
+        return fitContrastToward(accent, p.text, [t.window, t.sidebar, t.group], 3)
+    }
+
+    /// The replay scrubber's fill for `accent` on `p` (`scrubberFill`): the
+    /// accent moved toward the text only as far as it takes to reach 3:1 on
+    /// the track beyond it and on the HUD around it. Under high contrast the
+    /// accent is the system highlight, kept where it reaches 3:1 on both,
+    /// otherwise the button text, the colour the contrast theme pairs with
+    /// the track's button colour.
+    function scrubberFillIn(accent, p) {
+        const t = tonesIn(p)
+        if (p.highContrast) {
+            return Qt.tint(worstContrast(accent, [t.track, t.group]) >= 3 ? accent : p.buttonText,
+                           "transparent")
+        }
+        return fitContrastToward(accent, p.text, [t.track, t.group], 3)
     }
 
     // MARK: - System palette (high contrast)
@@ -237,8 +352,10 @@ QtObject {
     readonly property bool systemAccentAvailable: systemAccent.a > 0
     /// Monitor Blue (DESIGN.md: primary actions and the accent colour role).
     readonly property color brandBlue: dark ? "#0A84FF" : "#0066CC"
-    /// Selection, switch-on and prominent buttons; the system highlight
-    /// under high contrast.
+    /// The accent our content's marks start from (`focusRing`,
+    /// `scrubberFill`, each fitted to 3:1); the system highlight under high
+    /// contrast. The style draws its own selection, switches and prominent
+    /// buttons from the palette (ADR 0015).
     readonly property color accentColor: highContrast ? hcHighlight
                                          : (systemAccentAvailable ? systemAccent : brandBlue)
 
@@ -247,8 +364,9 @@ QtObject {
 
     /// Primary brand blue — distance, key emphasis.
     readonly property color primaryBlue: paletteColour(dark ? "#0A84FF" : "#0066CC")
-    /// Warm comparison orange — watts, splits, secondary emphasis.
-    readonly property color comparisonOrange: paletteColour(dark ? "#FF9F0A" : "#9A5700")
+    /// Warm comparison orange — watts, splits, secondary emphasis, and the
+    /// personal-best capsule's fill (comparisonOrangeIn).
+    readonly property color comparisonOrange: comparisonOrangeIn(systemColours)
     /// Energetic green — positive deltas, success states, cadence highlights.
     readonly property color energeticGreen: paletteColour(dark ? "#30D158" : "#137333")
     /// Alert red — negative deltas, heart rate, finish markers.
@@ -302,14 +420,14 @@ QtObject {
     // surface is the system window colour and controls the button colour;
     // the outlines below keep them apart.)
 
+    /// The surfaces at the system palette (tonesIn).
+    readonly property var tones: tonesIn(systemColours)
     /// The content canvas and the toolbar above it.
-    readonly property color windowBackground: highContrast ? hcWindow : sysWindow
+    readonly property color windowBackground: tones.window
     /// The sidebar column.
-    readonly property color sidebarBackground: highContrast ? hcWindow
-                                               : mix(sysWindow, sysText, 0.04)
+    readonly property color sidebarBackground: tones.sidebar
     /// Grouped surfaces: cards, grouped settings rows, chart panels.
-    readonly property color groupBackground: highContrast ? hcWindow
-                                             : mix(sysWindow, sysText, 0.05)
+    readonly property color groupBackground: tones.group
     /// The surfaces text is drawn on, for the contrast fitting.
     readonly property var textSurfaces: [windowBackground, sidebarBackground, groupBackground]
     readonly property color panelBackground: groupBackground
@@ -353,18 +471,24 @@ QtObject {
     readonly property color selectionFillInactive: highContrast
                                                    ? hcWindow : Qt.alpha(sysText, 0.09)
     readonly property color selectionOutline: highContrast ? hcHighlight : "transparent"
-    readonly property color segmentTrack: highContrast ? hcButton
-                                          : mix(sysWindow, sysText, 0.08)
+    /// The replay scrubber's track (AppSlider).
+    readonly property color segmentTrack: tones.track
+    /// The replay scrubber's fill up to the knob: the accent, moved toward
+    /// the text colour only as far as it takes to reach 3:1 on the track
+    /// and on the HUD (macOS's blue measures 2.70:1 on its dark track); the
+    /// system highlight under high contrast where it reaches 3:1, the button
+    /// text where it does not (scrubberFillIn).
+    readonly property color scrubberFill: scrubberFillIn(accentColor, systemColours)
     /// The replay scrubber's knob (AppSlider).
     readonly property color switchKnob: highContrast ? hcButtonText : "#FFFFFF"
     /// Keyboard focus ring on our own focusables, two-tone (FocusRing.qml):
     /// the outer band in the accent, moved toward the text colour only as
     /// far as it takes to reach 3:1 on every surface (macOS's blue measures
-    /// 2.9:1 on its dark grouped surface), the primary text colour under
-    /// high contrast; and the inner band in the window colour, so one of the
-    /// two contrasts with whatever the ring surrounds or crosses.
-    readonly property color focusRing: highContrast ? textPrimary
-                                       : fitContrast(accentColor, textSurfaces, 3)
+    /// 2.89:1 on its dark grouped surface), the primary text colour under
+    /// high contrast (focusRingIn); and the inner band in the window colour,
+    /// so one of the two contrasts with whatever the ring surrounds or
+    /// crosses.
+    readonly property color focusRing: focusRingIn(accentColor, systemColours)
     readonly property color focusRingInner: windowBackground
     readonly property int focusRingWidth: 2
     readonly property int focusRingInnerWidth: 1

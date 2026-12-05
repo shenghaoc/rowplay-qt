@@ -1530,6 +1530,21 @@ requests on the round-2 stack's composed top:
       `qml/+windows/qtquickcontrols2.conf` names FluentWinUI3 for Windows
       alone, beside a base file that names no style.
     - No Rust and no packaging change. ADR 0015's decision 1 is amended.
+11. #76, what our content draws on the system's colours (spec T11).
+    - #76 asked for text on any accent to reach 4.5:1. Under ADR 0015 that
+      text is the style's: the sidebar's selection and the prominent
+      buttons are drawn in the platform's own colour pairs, as every
+      native app shows them, so nothing is darkened and no palette role
+      is set. ADR 0013, R1.2 and the round-2 design are corrected.
+    - What stays ours is checked over 204 accents and six palettes, light,
+      dark and high contrast: the personal-best capsule's label (4.5:1),
+      the focus ring and the scrubber's fill (3:1).
+    - The sweep found the scrubber's fill was the raw accent, under 3:1
+      on its track for macOS's dark blue and Breeze's highlight. It is
+      now fitted like the focus ring.
+    - It also found fits judged on the unrounded blend landing under
+      their floor once drawn at 8 bits a channel (down to 2.97:1 for a
+      3:1 ring), so contrast is now measured as drawn.
 
 ## Plasma integration (ADR 0018)
 
