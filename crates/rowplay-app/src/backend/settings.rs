@@ -25,9 +25,9 @@ use rowplay_platform::token_store::{SecretToken, TokenStore, TokenStoreError};
 use rowplay_platform::workout_cache::WorkoutCache;
 use rowplay_viewmodel::settings::{Language, timezone_matches, timezone_options, unit_options};
 
-use crate::backend::AppState;
 use crate::backend::capture_check::{self, CaptureCheck, Rect, Refusal, parse_ppm};
 use crate::backend::gate::{self, GateProfile, GateWalk};
+use crate::backend::{AppState, trace};
 
 /// The replay quality tiers' ids, in the order of the stored index
 /// (`replay_quality`: 0 Low, 1 Medium, 2 High, 3 Ultra). Ids, not labels:
@@ -82,6 +82,9 @@ pub struct SettingsBackend {
     gate_profile: String,
     /// The switches that set the walk's step sequence (`gate::next_step`).
     gate_walk: GateWalk,
+    /// The workouts the entry walk opens (`ROWPLAY_GATE_ENTRY`,
+    /// `gate::entry_workouts`); read only by the entry profile.
+    gate_entry_workouts: Vec<i32>,
     /// URL of the gate's keyboard helper (`ROWPLAY_GATE_KEYS_QML`, set by
     /// `tests/qml_runtime_gate.rs`): QtTest key events, kept out of the app's
     /// QML module (issue #143). Empty outside the gate.
@@ -110,6 +113,9 @@ pub struct SettingsBackend {
     /// Close-up twins for the phase shots: a second, torso-and-hands
     /// framing per capture (the wrist/posture judgement shots, T8).
     phase_closeups: bool,
+    /// The replay-entry trace (`ROWPLAY_REPLAY_TRACE`, issue #67): QML adds
+    /// its log points through `trace` only while this is set.
+    replay_trace: bool,
     /// Quit after this many rendered frames of the shell (`0` = never).
     /// Read in every build, unlike the gate hooks: a packaged binary has
     /// no other way to prove it starts, and an early quit is the one
@@ -222,6 +228,9 @@ impl Default for SettingsBackend {
                 phase_shots: crate::backend::test_env("ROWPLAY_PHASE_SHOTS").is_some(),
                 bench: crate::backend::test_env("ROWPLAY_REPLAY_BENCH").is_some(),
             },
+            gate_entry_workouts: gate::entry_workouts(
+                crate::backend::test_env("ROWPLAY_GATE_ENTRY").as_deref(),
+            ),
             gate_keys_url: crate::backend::test_env("ROWPLAY_GATE_KEYS_QML").unwrap_or_default(),
             gate_grab_window: grab_option("window"),
             gate_grab_on_swap: grab_option("swap"),
@@ -231,6 +240,7 @@ impl Default for SettingsBackend {
             bench_mode: crate::backend::test_env("ROWPLAY_REPLAY_BENCH").is_some(),
             phase_shots: crate::backend::test_env("ROWPLAY_PHASE_SHOTS").is_some(),
             phase_closeups: crate::backend::test_env("ROWPLAY_PHASE_CLOSEUPS").is_some(),
+            replay_trace: trace::enabled(),
             exit_after_frames,
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
         }
@@ -342,6 +352,8 @@ impl SettingsBackend {
     // replay load (AGENTS.md, "Gate profiles").
     qproperty!("gateQuick", Member = gate_quick, Constant);
     qproperty!("gateProfile", Member = gate_profile, Constant);
+    // The entry profile's workouts, in order (issue #67).
+    qproperty!("gateEntryWorkouts", Member = gate_entry_workouts, Constant);
     // The gate's keyboard helper (tests/qml/GateKeys.qml): real key events
     // for the date fields' Tab path (issue #143).
     qproperty!("gateKeysUrl", Member = gate_keys_url, Constant);
@@ -366,6 +378,9 @@ impl SettingsBackend {
     // phase grab also saves a torso-and-hands framing (the wrist/posture
     // judgement captures; T8).
     qproperty!("phaseCloseups", Member = phase_closeups, Constant);
+    // The replay-entry trace (ROWPLAY_REPLAY_TRACE): read in every build,
+    // it only adds stderr lines (backend::trace).
+    qproperty!("replayTrace", Member = replay_trace, Constant);
     // Packaged-launch probe (ROWPLAY_EXIT_AFTER_FRAMES): Main.qml drives
     // this many frames, then quits with status 0. Release-safe by design;
     // see the field comment.
@@ -484,6 +499,18 @@ impl SettingsBackend {
             &base,
             [x, y, width, height],
         )
+    }
+
+    /// One replay-entry trace line from QML, on the trace's own clock
+    /// (`backend::trace`). QML reads `replayTrace` first, so an untraced run
+    /// never crosses the bridge for it. It lives here, not on `Replay`,
+    /// because the scene's log points run inside `Replay`'s own slots.
+    // A slot takes an owned String and a receiver it does not read
+    // (qt-bridges-notes #20).
+    #[allow(clippy::unused_self, clippy::needless_pass_by_value)]
+    #[qslot]
+    fn trace(&self, event: String, detail: String) {
+        trace::mark(&event, &detail);
     }
 
     #[qslot]

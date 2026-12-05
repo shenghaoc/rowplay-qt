@@ -1233,6 +1233,63 @@ window (`QT_QPA_PLATFORM=cocoa` on macOS, `wayland` on Linux, as in the
 test commands in AGENTS.md) and `-- --nocapture`, and read its
 "replay entry" line.
 
+**Replay entry measured per sport (2026-12-02, issue #67).**
+`ROWPLAY_REPLAY_TRACE=1` stamps the path from the Replay press to the
+route's first presented frames on one clock (`backend::trace`): the press,
+the route switch, the load, the scene's setup, material validation, rule
+and venue walks, the sky rebuild, the first eight frames with the View3D's
+own timings, and any window or scene-graph re-creation.
+`tools/replay-entry.py` runs the `entry` gate profile: each run is a fresh
+process that opens one sport's demo workout twice. A cold run has every Qt
+shader and pipeline cache empty (Mesa's too, on Linux); a warm run follows
+one priming walk. Three runs per row, medians, a debug build, the same
+4-core VM (Xvfb + llvmpipe, Mesa 25.2.8, LLVM 20.1.2, threaded render
+loop):
+
+| Cache | Sport | First entry | GUI thread | First frame: render / swap | Same route again |
+| --- | --- | --- | --- | --- | --- |
+| cold | row | 3.59 s | 7 ms | 866 / 2584 ms | 0.19 s |
+| cold | ski | 17.87 s | 394 ms | 936 / 16508 ms | 0.13 s |
+| cold | bike | 17.78 s | 407 ms | 964 / 16397 ms | 0.13 s |
+| warm | row | 0.30 s | 8 ms | 82 / 180 ms | 0.19 s |
+| warm | ski | 14.79 s | 396 ms | 113 / 14229 ms | 0.14 s |
+| warm | bike | 14.83 s | 412 ms | 126 / 14266 ms | 0.13 s |
+
+What the trace shows:
+
+- **The GUI thread's share is small.** The press, the route switch, the
+  load, both rule walks (2 ms each) and the venue walk (8 ms) take 7–10 ms
+  together. For ski and bike, `ProceduralSkyTextureData` adds about 370 ms,
+  generating its sky texture synchronously on the GUI thread.
+- **The first frame is the entry.** Its render phase holds Quick 3D's
+  shader generation (525–789 ms cold, none warm) and pipeline creation
+  (290–368 ms cold, 45–57 ms warm). Its swap holds the work llvmpipe
+  defers to the flush:
+  - compiling the GL programs, 2.3–2.4 s cold, which the warm Mesa and Qt
+    caches remove;
+  - for ski and bike, prefiltering the procedural sky into the light probe,
+    about 14 s. It runs on every sport change, and no cache keeps it.
+
+  The rower has used a baked KTX probe since ADR 0016, so it has no
+  prefilter. Its first entry with warm caches took 13.7 s on 2026-09-24
+  and takes 0.30 s now.
+- **No window re-creation.** The trace logs no window or scene-graph event
+  after start-up, and `xev` on the root window saw no create, destroy, map
+  or unmap around the presses. The AT-SPI observation above did not
+  reproduce under xcb.
+- **Experiments, not changes.** With ski and bike on the rower's baked
+  probe, their first entries took 3.46 s and 3.43 s cold, and 0.37 s and
+  0.39 s warm. One of the warm ski runs took 1.96 s, because it
+  regenerated 520 ms of shaders; the cause is unexplained. The procedural
+  sky at its lowest texture quality (512 instead of 1024) cut the GUI
+  thread's share to 164–206 ms but left the prefilter at 13.8 s (14.08 s
+  and 14.30 s warm), so the prefilter's cost does not follow the sky
+  texture's size.
+
+Hardware is not measured yet. Run `tools/replay-entry.py` on Windows D3D11
+and on Linux iris; its docstring has the commands. The remedy is the owner's
+call and is not started.
+
 ## UI design system (ADR 0013)
 
 One visual design system of our own, the same on Linux, macOS and Windows,

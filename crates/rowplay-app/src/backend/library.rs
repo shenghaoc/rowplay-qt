@@ -29,7 +29,7 @@ use rowplay_viewmodel::library::{
 };
 use rowplay_viewmodel::nav::{DetailNavigationState, ReplayUnavailability};
 
-use crate::backend::AppState;
+use crate::backend::{AppState, trace};
 
 /// Studio's dashboard pseudo-selection (`ContentView.dashboardSelectionID`).
 const DASHBOARD_SELECTION: i64 = -1;
@@ -430,6 +430,12 @@ impl LibraryBackend {
     #[qslot]
     fn request_replay(&mut self, is_library_loading: bool) {
         let detail = self.selected_detail();
+        // The Replay press (issue #67's clock starts here): the button, its
+        // shortcut and the gate all come through this slot.
+        if trace::enabled() {
+            let sport = detail.map_or("none", |detail| trace::sport_tag(detail.workout.sport));
+            trace::mark("press", &format!("sport={sport}"));
+        }
         let reason = self
             .nav_state
             .replay_unavailability(detail, is_library_loading);
@@ -449,7 +455,13 @@ impl LibraryBackend {
             Some(ReplayUnavailability::AlreadyPresented) => 4,
         };
         self.sync_nav();
+        // QML switches the route and loads the workout synchronously inside
+        // this emission, so `press.end` is where the GUI thread is free again.
         self.selection_changed();
+        trace::mark(
+            "press.end",
+            &format!("blocked={}", self.replay_block_reason),
+        );
     }
 
     /// Pops the replay route (back navigation).
