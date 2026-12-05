@@ -146,6 +146,16 @@ and reshape its mid-body/cockpit only if a mismatch remains. Keep its 7.8 m
 length, grip semantics and oarlock/rig contract unless separately decided;
 never uniformly widen the hull or lose bow/stern slenderness.
 
+The RowErg oar prerequisite is met (refs #163). `replay-athlete-oar-parity.json`
+records the RowErg oar solve of the web's authored athlete. The port's
+shoulders and oar inputs match it. Its composed yaw is up to 0.0525 rad (3.01°)
+off, an intentional divergence: the port orients the hand from the rendered
+skeleton's forearm, the web from its procedural forearm (`docs/source-map.md`,
+"Rower oar solve, authored athlete"). The oar, oarlock and stretcher fit may
+proceed against the port's yaw, which
+`the_posed_rower_oar_yaw_stays_within_its_measured_gap_of_the_web_athlete`
+pins within that measured gap.
+
 ### Blender Phase 7: wake, foam, spray and final water polish (planned)
 
 [Phase 7](../.kiro/specs/blender-07-water-polish/tasks.md) follows hero fit.
