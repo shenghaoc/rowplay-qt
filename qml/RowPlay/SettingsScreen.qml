@@ -309,7 +309,8 @@ Pane {
                                 visible: !Settings.hasToken
                                 text: Tr.t("token.apiToken")
                                 detail: screen.tokenStatusText
-                                detailColor: Theme.alertRed
+                                detailColor: Settings.statusIsError ? Theme.alertRed
+                                                                    : Theme.textSecondary
                             }
                             RowLayout {
                                 visible: !Settings.hasToken
@@ -351,11 +352,17 @@ Pane {
 
                                 RowLabel {
                                     detail: screen.tokenStatusText
-                                    detailColor: Theme.alertRed
+                                    detailColor: Settings.statusIsError ? Theme.alertRed
+                                                                        : Theme.textSecondary
                                 }
+                                // A running sync does not disable it: logging
+                                // out cancels the sync first (issue #77). While
+                                // the data is deleted it reads as the web's
+                                // delete button does.
                                 Button {
-                                    text: Tr.t("auth.logout")
-                                    enabled: !Sync.isRunning
+                                    text: Settings.signingOut ? Tr.t("common.loading")
+                                                              : Tr.t("auth.logout")
+                                    enabled: !Settings.signingOut
                                     Accessible.name: text
                                     onClicked: disconnectDialog.open()
                                 }
@@ -596,11 +603,11 @@ Pane {
         }
     }
 
-    // Studio wraps Disconnect in a confirmation dialog; the web's log out is
-    // immediate. Desktop keeps the confirmation (keychain write is cheap, but
-    // losing the token is annoying). The dialog's standard buttons, in the
-    // platform's order, are named with web strings: the app's catalogues
-    // never translated Qt's own OK / Cancel.
+    // Log out deletes the cached workouts and replay data, then the token,
+    // as the web's settings delete did (issue #77; `settings.deleteConfirm`
+    // says so). Like that flow and Studio's Disconnect it asks first. The
+    // dialog's standard buttons, in the platform's order, are named with web
+    // strings: the app's catalogues never translated Qt's own OK / Cancel.
     Dialog {
         id: disconnectDialog
         anchors.centerIn: parent
@@ -632,7 +639,7 @@ Pane {
             }
         }
 
-        onAccepted: Settings.clearToken()
+        onAccepted: Settings.logOut()
     }
 
     /// The runtime-error gate filters the timezone list once: it types

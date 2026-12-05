@@ -643,7 +643,7 @@ mod tests {
             Err(CacheError::Query("disk is full".to_owned()))
         }
 
-        fn clear(&self) -> Result<(), CacheError> {
+        fn clear(&self) -> Result<usize, CacheError> {
             self.inner.clear()
         }
     }
@@ -676,8 +676,8 @@ mod tests {
             Ok(0)
         }
 
-        fn clear(&self) -> Result<(), CacheError> {
-            Ok(())
+        fn clear(&self) -> Result<usize, CacheError> {
+            Ok(0)
         }
     }
 

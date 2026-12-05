@@ -10,6 +10,14 @@
 //! Privacy invariants: the Concept2 token never crosses the Qt bridge — only
 //! the `has_token` flag does — and every user-data string that can reach QML
 //! or a log line goes through `rowplay_core::privacy::redact`.
+//!
+//! Signing out (`Settings.logOut`, issue #77) runs
+//! `rowplay_platform::account`'s ordered teardown: the workers that write the
+//! cache (`Sync`, `Live`) hold a lease from [`AppState::writers`] while they
+//! run, and the sign-out cancels and waits for them before it deletes. The
+//! in-memory copies are reset afterwards through `Settings.accountDataCleared`
+//! (wired in `Main.qml`): `Sync`, `Live`, `Replay` and `Library`, whose reload
+//! refreshes `Detail`.
 
 pub mod detail;
 pub mod gate;
@@ -24,14 +32,15 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use rowplay_core::models::WorkoutDetail;
 use rowplay_core::privacy::redact;
+use rowplay_platform::account::AccountWriters;
 use rowplay_platform::logging::logger;
 use rowplay_platform::preferences::{
     FilePreferencesStore, InMemoryPreferencesStore, Preferences, PreferencesStore,
 };
 use rowplay_platform::token_store::{
-    InMemoryTokenStore, KeyringTokenStore, TokenStore, TokenStoreError,
+    InMemoryTokenStore, KeyringTokenStore, SecretToken, TokenStore, TokenStoreError,
 };
-use rowplay_platform::workout_cache::{InMemoryWorkoutCache, SqliteWorkoutCache, WorkoutCache};
+use rowplay_platform::workout_cache::{FallbackWorkoutCache, SqliteWorkoutCache, WorkoutCache};
 use rowplay_viewmodel::settings::Language;
 
 static APP_STATE: OnceLock<AppState> = OnceLock::new();
@@ -41,7 +50,10 @@ static APP_STATE: OnceLock<AppState> = OnceLock::new();
 /// `ROWPLAY_SYNC_MOCK` and `ROWPLAY_GATE_MEMBER_CHECK` exist for automated
 /// runs; compiled out of release builds so a stray variable in a user's
 /// environment cannot make a shipped binary serve demo data while looking
-/// like a real sync. (`ROWPLAY_DATA_DIR`, `ROWPLAY_FORCE_COLOR_SCHEME`,
+/// like a real sync. `ROWPLAY_SYNC_MOCK` also keeps the token in memory: a
+/// walk that connects a test token and logs out must never replace, or
+/// delete, the developer's real token in the OS keychain.
+/// (`ROWPLAY_DATA_DIR`, `ROWPLAY_FORCE_COLOR_SCHEME`,
 /// `ROWPLAY_FORCE_CONTRAST` and `ROWPLAY_EXIT_AFTER_FRAMES` are deliberately
 /// *not* here: those are documented user-facing overrides, and the last one
 /// is what the packaged release bundles are launched with to prove they
@@ -66,6 +78,8 @@ pub struct AppState {
     pub cache: Arc<dyn WorkoutCache>,
     /// Redacted reason the cache could not be opened (`None` when healthy).
     pub cache_error: Option<String>,
+    /// The workers writing the cache, and the sign-out that waits for them.
+    pub writers: Arc<AccountWriters>,
     /// Live preferences copy, mutated only on the Qt thread.
     prefs: Mutex<Preferences>,
     /// Mirrors `token_store.load()` so QML only ever sees a bool.
@@ -73,6 +87,10 @@ pub struct AppState {
     /// True when `token_store` is the in-memory stand-in because the OS
     /// keychain could not be opened at all.
     keychain_fallback: bool,
+    /// True under `ROWPLAY_SYNC_MOCK`: `token_store` is an in-memory store
+    /// that no call reaches the keychain through, so `keychain_available`
+    /// keeps what start-up found.
+    tokens_in_memory: bool,
     /// Whether the OS keychain answered its last load, save or clear: false
     /// after a `TokenStoreError::Unavailable` (no Secret Service, a locked
     /// or denied keychain) and with the in-memory stand-in. Settings says so
@@ -106,7 +124,7 @@ impl AppState {
             Preferences::default()
         });
 
-        let (token_store, keychain_fallback): (Arc<dyn TokenStore>, bool) =
+        let (keychain, keychain_fallback): (Arc<dyn TokenStore>, bool) =
             match KeyringTokenStore::new() {
                 Ok(store) => (Arc::new(store), false),
                 Err(error) => {
@@ -117,8 +135,7 @@ impl AppState {
                     (Arc::new(InMemoryTokenStore::default()), true)
                 }
             };
-        let loaded = token_store.load();
-        let has_token = matches!(loaded, Ok(Some(_)));
+        let loaded = keychain.load();
         let keychain_available = !keychain_fallback && keychain_answered(&loaded);
         if !keychain_available {
             log.warn(
@@ -126,6 +143,14 @@ impl AppState {
                 &[],
             );
         }
+        // Under `ROWPLAY_SYNC_MOCK` a saved token stays in memory (see
+        // `test_env`); the keychain notice keeps what start-up found.
+        let tokens_in_memory = test_env("ROWPLAY_SYNC_MOCK").is_some();
+        let (token_store, has_token): (Arc<dyn TokenStore>, bool) = if tokens_in_memory {
+            (Arc::new(InMemoryTokenStore::default()), false)
+        } else {
+            (keychain, matches!(loaded, Ok(Some(_))))
+        };
 
         let (cache, cache_error): (Arc<dyn WorkoutCache>, Option<String>) =
             match SqliteWorkoutCache::open_default() {
@@ -136,7 +161,13 @@ impl AppState {
                         "workout cache unavailable; workouts will not persist:",
                         &[&message],
                     );
-                    (Arc::new(InMemoryWorkoutCache::default()), Some(message))
+                    // A log out must still empty the file this run could not
+                    // open, or fail and keep the token (issue #77).
+                    let fallback = FallbackWorkoutCache::new(|| {
+                        SqliteWorkoutCache::open_default()
+                            .map(|database| Box::new(database) as Box<dyn WorkoutCache>)
+                    });
+                    (Arc::new(fallback), Some(message))
                 }
             };
 
@@ -145,9 +176,11 @@ impl AppState {
             token_store,
             cache,
             cache_error,
+            writers: AccountWriters::new(),
             prefs: Mutex::new(prefs),
             has_token: AtomicBool::new(has_token),
             keychain_fallback,
+            tokens_in_memory,
             keychain_available: AtomicBool::new(keychain_available),
             details: Mutex::new(Arc::new(Vec::new())),
         }
@@ -177,11 +210,13 @@ impl AppState {
         self.has_token.load(Ordering::Relaxed)
     }
 
-    /// Re-reads the keyring and returns the new flag.
+    /// Re-reads the keyring and returns the new flag. A keychain that cannot
+    /// be read (locked) keeps the last known flag: after a log out whose token
+    /// removal failed for that reason, Log out stays offered for a retry.
     pub fn refresh_has_token(&self) -> bool {
         let loaded = self.token_store.load();
         self.note_keychain(&loaded);
-        let has = matches!(loaded, Ok(Some(_)));
+        let has = token_flag(self.has_token(), &loaded);
         self.has_token.store(has, Ordering::Relaxed);
         has
     }
@@ -195,6 +230,9 @@ impl AppState {
     /// Records whether the keychain answered a token-store call. The
     /// in-memory stand-in never counts as the keychain.
     pub fn note_keychain<T>(&self, result: &Result<T, TokenStoreError>) {
+        if self.tokens_in_memory {
+            return;
+        }
         let available = !self.keychain_fallback && keychain_answered(result);
         self.keychain_available.store(available, Ordering::Relaxed);
     }
@@ -223,10 +261,22 @@ fn keychain_answered<T>(result: &Result<T, TokenStoreError>) -> bool {
     !matches!(result, Err(TokenStoreError::Unavailable(_)))
 }
 
+/// The token flag after reading the store: whether it holds a token, or,
+/// when it cannot be read, `last`. An unreadable keychain says nothing about
+/// the token, and treating it as empty would hide Log out after a log out
+/// whose token removal failed.
+fn token_flag(last: bool, read: &Result<Option<SecretToken>, TokenStoreError>) -> bool {
+    match read {
+        Ok(token) => token.is_some(),
+        Err(_) => last,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::keychain_answered;
-    use rowplay_platform::token_store::TokenStoreError;
+    use rowplay_platform::token_store::{SecretToken, TokenStoreError};
+
+    use super::{keychain_answered, token_flag};
 
     #[test]
     fn only_an_unavailable_store_counts_as_a_missing_keychain() {
@@ -237,5 +287,15 @@ mod tests {
         assert!(!keychain_answered::<()>(&Err(
             TokenStoreError::Unavailable("platform credential store failure".to_owned())
         )));
+    }
+
+    #[test]
+    fn an_unreadable_keychain_keeps_the_last_token_flag() {
+        let token = SecretToken::new("backend-test-token").unwrap();
+        assert!(token_flag(false, &Ok(Some(token))));
+        assert!(!token_flag(true, &Ok(None)));
+        let locked = Err(TokenStoreError::Unavailable("locked".into()));
+        assert!(token_flag(true, &locked), "a failed log out keeps Log out");
+        assert!(!token_flag(false, &locked));
     }
 }

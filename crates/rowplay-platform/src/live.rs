@@ -9,8 +9,13 @@
 //!
 //! "New" is identified by result **id**, not by count or position (web
 //! `knownIds`).
+//!
+//! A poll is cancellable like the sync: a log out sets the flag
+//! ([`crate::account`]), and the poll stops before its next detail request,
+//! keeping what it had saved.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use rowplay_core::privacy::redact;
 
@@ -29,6 +34,9 @@ pub struct LivePollResult {
     pub skipped_count: usize,
     /// Ids that were unknown before this poll and were saved.
     pub new_ids: Vec<i64>,
+    /// Whether the cancel flag stopped the poll before every unknown id was
+    /// imported. What it saved stays, and the next poll imports the rest.
+    pub cancelled: bool,
 }
 
 /// Typed live-poll failures the UI can branch on (auth, rate limit, other).
@@ -60,6 +68,10 @@ pub const LIVE_PER_PAGE: u32 = 25;
 /// Fetch the newest results page, import unknown ids by id, leave the
 /// full-history checkpoint untouched.
 ///
+/// `cancel` is checked before each detail request; once it is set the poll
+/// stops there and returns what it saved, marked
+/// [`LivePollResult::cancelled`].
+///
 /// `known_ids` is the set of result ids the session already treats as seen
 /// (typically the library plus any ids discovered earlier in this live
 /// session). Ids already in the cache via [`WorkoutCache::list_workouts`]
@@ -69,6 +81,7 @@ pub fn poll_recent(
     client: &dyn Concept2Client,
     cache: &dyn WorkoutCache,
     known_ids: &BTreeSet<i64>,
+    cancel: &AtomicBool,
 ) -> Result<LivePollResult, LivePollError> {
     let log = logger("live-poll");
 
@@ -109,6 +122,10 @@ pub fn poll_recent(
         if known_ids.contains(&id) || cached_ids.contains(&id) {
             result.skipped_count += 1;
             continue;
+        }
+        if cancel.load(Ordering::Relaxed) {
+            result.cancelled = true;
+            break;
         }
         match client.result_detail(id) {
             Ok(detail) => match cache.save_details(std::slice::from_ref(&detail)) {
@@ -258,6 +275,10 @@ mod tests {
         }
     }
 
+    fn not_cancelled() -> AtomicBool {
+        AtomicBool::new(false)
+    }
+
     #[test]
     fn checkpoint_invariant_holds_when_fully_synced_is_true() {
         let cache = InMemoryWorkoutCache::default();
@@ -270,7 +291,7 @@ mod tests {
             vec![existing],
         );
         let before = cache.is_fully_synced().unwrap();
-        let result = poll_recent(&client, &cache, &BTreeSet::new()).unwrap();
+        let result = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap();
         let after = cache.is_fully_synced().unwrap();
 
         assert!(checkpoint_untouched(before, after));
@@ -288,7 +309,7 @@ mod tests {
         let fresh = detail(42, "2026-09-01 08:00:00");
         let client = ScriptedClient::new(vec![Ok(page(vec![fresh.workout.clone()]))], vec![fresh]);
         let before = cache.is_fully_synced().unwrap();
-        let result = poll_recent(&client, &cache, &BTreeSet::new()).unwrap();
+        let result = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap();
         let after = cache.is_fully_synced().unwrap();
 
         assert!(checkpoint_untouched(before, after));
@@ -329,7 +350,7 @@ mod tests {
             .into_iter()
             .map(|w| w.id)
             .collect();
-        let result = poll_recent(&client, &cache, &BTreeSet::new()).unwrap();
+        let result = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap();
         assert_eq!(result.saved_count, 0);
         assert_eq!(result.skipped_count, 2);
         assert!(result.new_ids.is_empty());
@@ -362,7 +383,7 @@ mod tests {
             ],
             vec![fresh.clone(), old.clone()],
         );
-        let result = poll_recent(&client, &cache, &BTreeSet::new()).unwrap();
+        let result = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap();
         assert_eq!(result.new_ids, vec![99]);
         assert_eq!(result.saved_count, 1);
         assert_eq!(result.skipped_count, 1);
@@ -377,10 +398,79 @@ mod tests {
 
         // Second identical poll adds nothing.
         let known = BTreeSet::from([99, 1]);
-        let again = poll_recent(&client, &cache, &known).unwrap();
+        let again = poll_recent(&client, &cache, &known, &not_cancelled()).unwrap();
         assert!(again.new_ids.is_empty());
         assert_eq!(again.saved_count, 0);
         assert_eq!(again.skipped_count, 2);
+        assert_eq!(cache.list_workouts().unwrap().len(), 2);
+    }
+
+    /// A log out sets the lease's cancel flag: a poll that sees it set
+    /// requests no detail and saves nothing, and says it was cancelled.
+    #[test]
+    fn a_cancelled_poll_requests_no_detail() {
+        let cache = InMemoryWorkoutCache::default();
+        let fresh = detail(99, "2026-09-18 18:00:00");
+        let client = ScriptedClient::new(vec![Ok(page(vec![fresh.workout.clone()]))], vec![fresh]);
+        let result =
+            poll_recent(&client, &cache, &BTreeSet::new(), &AtomicBool::new(true)).unwrap();
+        assert!(result.cancelled);
+        assert_eq!(result.saved_count, 0);
+        assert!(result.new_ids.is_empty());
+        assert_eq!(client.calls(), vec!["list:1:25"]);
+        assert!(cache.list_workouts().unwrap().is_empty());
+    }
+
+    /// Cancelled mid-way, a poll stops before its next detail request and
+    /// keeps what it saved; the next poll imports the rest.
+    #[test]
+    fn a_poll_cancelled_mid_way_keeps_what_it_saved() {
+        /// Sets the flag once the first detail has been served, as a log out
+        /// arriving during the poll would.
+        struct CancelAfterFirstDetail<'a> {
+            inner: ScriptedClient,
+            cancel: &'a AtomicBool,
+        }
+        impl Concept2Client for CancelAfterFirstDetail<'_> {
+            fn list_results(&self, page: u32, per_page: u32) -> Result<ResultsPage, Concept2Error> {
+                self.inner.list_results(page, per_page)
+            }
+            fn result_detail(&self, id: i64) -> Result<WorkoutDetail, Concept2Error> {
+                let detail = self.inner.result_detail(id);
+                self.cancel.store(true, Ordering::Relaxed);
+                detail
+            }
+            fn strokes(
+                &self,
+                id: i64,
+                sport: Sport,
+            ) -> Result<Vec<rowplay_core::models::Stroke>, Concept2Error> {
+                self.inner.strokes(id, sport)
+            }
+        }
+
+        let cache = InMemoryWorkoutCache::default();
+        let newer = detail(99, "2026-09-18 18:00:00");
+        let older = detail(98, "2026-09-17 18:00:00");
+        let summaries = vec![newer.workout.clone(), older.workout.clone()];
+        let cancel = AtomicBool::new(false);
+        let client = CancelAfterFirstDetail {
+            inner: ScriptedClient::new(
+                vec![Ok(page(summaries.clone()))],
+                vec![newer.clone(), older.clone()],
+            ),
+            cancel: &cancel,
+        };
+        let result = poll_recent(&client, &cache, &BTreeSet::new(), &cancel).unwrap();
+        assert!(result.cancelled);
+        assert_eq!(result.new_ids, vec![99]);
+        assert_eq!(client.inner.calls(), vec!["list:1:25", "detail:99"]);
+        assert_eq!(cache.list_workouts().unwrap().len(), 1);
+
+        let next = ScriptedClient::new(vec![Ok(page(summaries))], vec![newer, older]);
+        let rest = poll_recent(&next, &cache, &BTreeSet::from([99]), &not_cancelled()).unwrap();
+        assert!(!rest.cancelled);
+        assert_eq!(rest.new_ids, vec![98]);
         assert_eq!(cache.list_workouts().unwrap().len(), 2);
     }
 
@@ -400,7 +490,7 @@ mod tests {
             vec![corrected],
         );
         let known = BTreeSet::from([7]);
-        let result = poll_recent(&client, &cache, &known).unwrap();
+        let result = poll_recent(&client, &cache, &known, &not_cancelled()).unwrap();
         assert!(result.new_ids.is_empty());
         assert_eq!(result.skipped_count, 1);
         assert_eq!(result.saved_count, 0);
@@ -414,7 +504,7 @@ mod tests {
         cache.set_fully_synced(true).unwrap();
         let client = ScriptedClient::new(vec![Err(Concept2Error::Unauthorized)], vec![]);
         let before = cache.is_fully_synced().unwrap();
-        let err = poll_recent(&client, &cache, &BTreeSet::new()).unwrap_err();
+        let err = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap_err();
         assert_eq!(err, LivePollError::Unauthorized);
         assert_eq!(cache.is_fully_synced().unwrap(), before);
     }
@@ -423,7 +513,7 @@ mod tests {
     fn forbidden_maps_to_unauthorized() {
         let cache = InMemoryWorkoutCache::default();
         let client = ScriptedClient::new(vec![Err(Concept2Error::Forbidden)], vec![]);
-        let err = poll_recent(&client, &cache, &BTreeSet::new()).unwrap_err();
+        let err = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap_err();
         assert_eq!(err, LivePollError::Unauthorized);
     }
 
@@ -436,7 +526,7 @@ mod tests {
             })],
             vec![],
         );
-        let err = poll_recent(&client, &cache, &BTreeSet::new()).unwrap_err();
+        let err = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap_err();
         assert_eq!(
             err,
             LivePollError::RateLimited {
@@ -455,7 +545,7 @@ mod tests {
             vec![],
         );
         let before = cache.is_fully_synced().unwrap();
-        let err = poll_recent(&client, &cache, &BTreeSet::new()).unwrap_err();
+        let err = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap_err();
         assert!(matches!(err, LivePollError::Client(_)));
         assert_eq!(cache.is_fully_synced().unwrap(), before);
     }
@@ -464,7 +554,7 @@ mod tests {
     fn live_poll_asks_for_page_one_with_twenty_five() {
         let cache = InMemoryWorkoutCache::default();
         let client = ScriptedClient::new(vec![Ok(page(vec![]))], vec![]);
-        poll_recent(&client, &cache, &BTreeSet::new()).unwrap();
+        poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap();
         assert_eq!(client.calls(), vec!["list:1:25"]);
     }
 
@@ -492,9 +582,9 @@ mod tests {
             ],
             vec![fresh, old],
         );
-        let _ = poll_recent(&client, &cache, &BTreeSet::new()).unwrap();
+        let _ = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap();
         let known = BTreeSet::from([99, 1]);
-        let again = poll_recent(&client, &cache, &known).unwrap();
+        let again = poll_recent(&client, &cache, &known, &not_cancelled()).unwrap();
         let caught = std::panic::catch_unwind(|| {
             assert!(!again.new_ids.is_empty()); // deliberately wrong
         });
@@ -512,7 +602,8 @@ mod tests {
                 vec![Ok(page(vec![corrected.workout.clone()]))],
                 vec![corrected],
             );
-            let result = poll_recent(&client, &cache, &BTreeSet::from([7])).unwrap();
+            let result =
+                poll_recent(&client, &cache, &BTreeSet::from([7]), &not_cancelled()).unwrap();
             assert_eq!(result.saved_count, 1); // deliberately wrong
         });
         assert!(caught.is_err(), "corrected same id must not re-import");
@@ -521,7 +612,7 @@ mod tests {
         let caught = std::panic::catch_unwind(|| {
             let cache = InMemoryWorkoutCache::default();
             let client = ScriptedClient::new(vec![Err(Concept2Error::Unauthorized)], vec![]);
-            let err = poll_recent(&client, &cache, &BTreeSet::new()).unwrap_err();
+            let err = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap_err();
             assert_eq!(
                 err,
                 LivePollError::RateLimited {
@@ -535,7 +626,7 @@ mod tests {
         let caught = std::panic::catch_unwind(|| {
             let cache = InMemoryWorkoutCache::default();
             let client = ScriptedClient::new(vec![Err(Concept2Error::Forbidden)], vec![]);
-            let err = poll_recent(&client, &cache, &BTreeSet::new()).unwrap_err();
+            let err = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap_err();
             assert_eq!(err, LivePollError::Client("x".into()));
         });
         assert!(caught.is_err(), "403 must map to Unauthorized");
@@ -549,7 +640,7 @@ mod tests {
                 })],
                 vec![],
             );
-            let err = poll_recent(&client, &cache, &BTreeSet::new()).unwrap_err();
+            let err = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap_err();
             assert_eq!(
                 err,
                 LivePollError::RateLimited {

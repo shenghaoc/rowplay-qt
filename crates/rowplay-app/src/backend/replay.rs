@@ -781,6 +781,32 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
+    /// Drops the loaded workout and ghost after a log out (issue #77): a
+    /// closed replay keeps its playback, and with it the workout's strokes,
+    /// until the next load. The scene keeps its sport, tier and venue; the
+    /// next replay loads its workout as it always does.
+    #[qslot]
+    fn unload(&mut self) {
+        self.playback = None;
+        self.ghost_playback = None;
+        self.ghost_frame = Vec::new();
+        self.has_workout = false;
+        self.has_ghost = false;
+        self.workout_id = -1;
+        // The rival's labels name a workout of the signed-out account (#79);
+        // with the id gone, a later language change formats nothing.
+        self.ghost_id = -1;
+        self.format_ghost_labels();
+        self.playing = false;
+        self.progress = 0.0;
+        self.duration_seconds = 0.0;
+        self.hud_text.clear();
+        self.gap_text.clear();
+        self.verdict_text.clear();
+        self.notify_playback();
+        self.notify_frame();
+    }
+
     /// Loads a rival workout as the ghost. The ghost uses the same sport's
     /// clips and poses, sampled from its own `ReplayState` over the rival's
     /// strokes at the player's time on every frame. Pass −1 to dismiss the
@@ -2001,6 +2027,42 @@ mod tests {
             replay.workout_id, DEFAULT_WORKOUT_ID,
             "unknown ids fall back to the demo default"
         );
+    }
+
+    /// Issue #77: a log out drops the loaded workout and ghost, strokes
+    /// and all, and leaves the scene's sport as it was.
+    #[test]
+    fn unloading_drops_the_workout_and_the_ghost() {
+        seed_demo_library();
+        let mut replay = ReplayBackend::default();
+        replay.load_workout(1003);
+        replay.load_ghost(1005);
+        replay.play();
+        replay.tick(0.5);
+        assert!(replay.has_workout && replay.has_ghost);
+        assert!(!replay.hud_text.is_empty());
+        assert!(!replay.ghost_date_text.is_empty() && !replay.ghost_distance_text.is_empty());
+
+        replay.unload();
+        assert!(replay.playback.is_none() && replay.ghost_playback.is_none());
+        assert!(!replay.has_workout && !replay.has_ghost && !replay.playing);
+        assert_eq!(replay.workout_id, -1);
+        assert_eq!(replay.ghost_id, -1, "no rival id outlives the account");
+        assert!(
+            replay.ghost_date_text.is_empty() && replay.ghost_distance_text.is_empty(),
+            "the rival's date and distance leave with the account (#79)"
+        );
+        replay.refresh_strings();
+        assert!(
+            replay.ghost_date_text.is_empty(),
+            "a language change after the log out formats no departed rival"
+        );
+        assert!(replay.ghost_frame.is_empty());
+        assert!(replay.hud_text.is_empty() && replay.gap_text.is_empty());
+        assert!(replay.verdict_text.is_empty());
+        assert!(replay.duration_seconds == 0.0 && replay.progress == 0.0);
+        assert_eq!(replay.sport_index, 1, "the scene keeps its sport");
+        assert!(!replay.advance(0.1), "no workout, no frame");
     }
 
     /// Issue #84: the venue plan was set only by `refresh_tier`, and nothing

@@ -4,10 +4,13 @@
 //!
 //! [`SqliteWorkoutCache`] is the production implementation (Phase 3);
 //! [`InMemoryWorkoutCache`] and [`FailingWorkoutCache`] stay for tests and demo
-//! mode.
+//! mode. [`FallbackWorkoutCache`] stands in for a database that could not be
+//! opened at start-up.
 
+pub mod fallback;
 pub mod sqlite;
 
+pub use fallback::FallbackWorkoutCache;
 pub use sqlite::{SCHEMA_VERSION, SqliteWorkoutCache};
 
 use std::collections::BTreeMap;
@@ -81,8 +84,13 @@ pub trait WorkoutCache: Send + Sync {
     fn details(&self, ids: &[i64]) -> Result<BTreeMap<i64, WorkoutDetail>, CacheError>;
     /// Insert or replace details; returns how many rows were written.
     fn save_details(&self, details: &[WorkoutDetail]) -> Result<usize, CacheError>;
-    /// Remove every row (disconnect / delete local data).
-    fn clear(&self) -> Result<(), CacheError>;
+    /// Remove every row and reset the sync checkpoint
+    /// ([`Self::is_fully_synced`]): the sign-out's delete
+    /// ([`crate::account`]). Returns how many rows were removed.
+    ///
+    /// All or nothing: a store with transactions removes the rows and resets
+    /// the checkpoint in one, so a failure leaves both as they were.
+    fn clear(&self) -> Result<usize, CacheError>;
     /// Identity stamps for every cached row, keyed by result id.
     ///
     /// An incremental sync skips the detail fetch for an id whose stamp still
@@ -164,9 +172,15 @@ impl WorkoutCache for InMemoryWorkoutCache {
         Ok(details.len())
     }
 
-    fn clear(&self) -> Result<(), CacheError> {
-        self.rows.lock().expect("cache lock").clear();
-        Ok(())
+    fn clear(&self) -> Result<usize, CacheError> {
+        let removed = {
+            let mut rows = self.rows.lock().expect("cache lock");
+            let removed = rows.len();
+            rows.clear();
+            removed
+        };
+        *self.fully_synced.lock().expect("cache lock") = false;
+        Ok(removed)
     }
 
     fn is_fully_synced(&self) -> Result<bool, CacheError> {
@@ -204,7 +218,7 @@ impl WorkoutCache for FailingWorkoutCache {
         Err(self.error.clone())
     }
 
-    fn clear(&self) -> Result<(), CacheError> {
+    fn clear(&self) -> Result<usize, CacheError> {
         Err(self.error.clone())
     }
 
@@ -244,8 +258,14 @@ mod tests {
                 .strokes
                 .len()
         );
-        cache.clear().unwrap();
+        cache.set_fully_synced(true).unwrap();
+        assert_eq!(cache.clear().unwrap(), details.len());
         assert!(cache.list_workouts().unwrap().is_empty());
+        assert!(
+            !cache.is_fully_synced().unwrap(),
+            "clear resets the checkpoint"
+        );
+        assert_eq!(cache.clear().unwrap(), 0);
     }
 
     #[test]

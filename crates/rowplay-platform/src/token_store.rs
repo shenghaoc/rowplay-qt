@@ -85,7 +85,7 @@ impl Drop for SecretToken {
 }
 
 /// Token store failures. Messages never include the token.
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[derive(Debug, Clone, thiserror::Error, PartialEq, Eq)]
 pub enum TokenStoreError {
     /// The token failed validation.
     #[error("invalid Concept2 token: {0}")]

@@ -25,7 +25,10 @@ use std::sync::{Mutex, MutexGuard};
 use rowplay_core::models::{Workout, WorkoutDetail};
 use rusqlite::{Connection, params_from_iter};
 
+use rowplay_core::privacy::redact;
+
 use super::CacheError;
+use crate::logging::logger;
 use crate::paths;
 
 /// Current schema version, stored in `PRAGMA user_version`.
@@ -331,12 +334,31 @@ impl super::WorkoutCache for SqliteWorkoutCache {
         Ok(details.len())
     }
 
-    fn clear(&self) -> Result<(), CacheError> {
-        let connection = self.lock()?;
-        connection
+    /// One transaction deletes every row and resets the checkpoint, then
+    /// `VACUUM` rewrites the file. A `DELETE` (and the `REPLACE` of every
+    /// re-sync before it) only unlinks rows: their bytes stay in the file's
+    /// free pages until SQLite reuses them, and a sign-out promises they are
+    /// gone. The rewrite is best effort: if it fails, the rows are already
+    /// deleted from every query, and SQLite reuses the free pages.
+    fn clear(&self) -> Result<usize, CacheError> {
+        let mut connection = self.lock()?;
+        let transaction = connection
+            .transaction()
+            .map_err(|error| query_error(&error))?;
+        let removed = transaction
             .execute("DELETE FROM workouts;", [])
             .map_err(|error| query_error(&error))?;
-        Ok(())
+        transaction
+            .execute(UPSERT_FULLY_SYNCED, rusqlite::params![false])
+            .map_err(|error| query_error(&error))?;
+        transaction.commit().map_err(|error| query_error(&error))?;
+        if let Err(error) = connection.execute_batch("VACUUM;") {
+            logger("workout-cache").warn(
+                "the cleared cache was not compacted",
+                &[&redact(&query_error(&error).to_string())],
+            );
+        }
+        Ok(removed)
     }
 
     /// Flat stamp read: id, date and `date_utc` come from columns, so the
@@ -475,9 +497,64 @@ mod tests {
         assert!(cache.details(&[424_242]).unwrap().is_empty());
         assert!(cache.details(&[]).unwrap().is_empty());
 
-        cache.clear().unwrap();
+        assert_eq!(cache.clear().unwrap(), details.len());
         assert!(cache.list_workouts().unwrap().is_empty());
         assert!(cache.details(&ids).unwrap().is_empty());
+    }
+
+    /// Clearing resets the sync checkpoint in the same transaction: an
+    /// empty cache is not known to be current.
+    #[test]
+    fn clearing_resets_the_sync_checkpoint() {
+        let (_dir, cache) = cache();
+        cache.migrate().unwrap();
+        cache.save_details(&demo_details()).unwrap();
+        cache.set_fully_synced(true).unwrap();
+        assert_eq!(cache.clear().unwrap(), 17);
+        assert!(!cache.is_fully_synced().unwrap());
+        assert_eq!(cache.clear().unwrap(), 0);
+    }
+
+    /// The sign-out's promise, read from the database file itself: after a
+    /// clear no byte of a deleted workout is left in it, including the
+    /// copies a re-sync's `REPLACE` left in free pages before the clear.
+    #[test]
+    fn a_cleared_database_file_keeps_no_deleted_bytes() {
+        const MARKER: &str = "rowplay-issue-77-private-comment";
+        let (dir, cache) = cache();
+        cache.migrate().unwrap();
+        let mut details = demo_details();
+        for detail in &mut details {
+            detail.workout.comments = Some(format!("{MARKER} {}", detail.id()));
+        }
+        cache.save_details(&details).unwrap();
+        // A full re-sync replaces every row, leaving the old copies behind.
+        cache.save_details(&details).unwrap();
+        let path = dir.path().join("workouts.sqlite");
+        let contains_marker = |bytes: &[u8]| {
+            bytes
+                .windows(MARKER.len())
+                .any(|window| window == MARKER.as_bytes())
+        };
+        assert!(
+            contains_marker(&std::fs::read(&path).unwrap()),
+            "the fixture must put the marker in the file"
+        );
+
+        cache.clear().unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        assert!(
+            !contains_marker(&bytes),
+            "a deleted workout's comment is still in the database file"
+        );
+        for suffix in ["-journal", "-wal"] {
+            let mut side_file = path.clone().into_os_string();
+            side_file.push(suffix);
+            assert!(
+                !std::path::Path::new(&side_file).exists(),
+                "{suffix} file left beside the database"
+            );
+        }
     }
 
     #[test]

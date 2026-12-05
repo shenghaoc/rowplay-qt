@@ -195,6 +195,31 @@ including MSRV, and are deliberately synchronized by hand with the local and
 release pins. Dependency and other action updates remain subject to PR review
 and CI; the exact qtbridge pin is retained until a deliberate upgrade.
 
+## Sign-out deletes the account's data (2026-12-02)
+
+Issue #77: the logout dialog's text (web `settings.deleteConfirm`) promised to
+delete the cached workouts and replay data, and the action only removed the
+token. Log out now does what it says, like the web's delete-and-sign-out flow:
+
+- `rowplay-platform::account` orders it. `AccountWriters` hands every sync
+  and live poll a write lease; a sign-out refuses new leases, cancels the
+  held ones and waits until they are dropped, then empties the cache in one
+  transaction (`WorkoutCache::clear`, followed by `VACUUM`), then removes the
+  token. New leases stay refused until the app has applied the outcome. A
+  cache failure deletes nothing (a sync it cancelled has still tried to clear
+  the full-sync checkpoint, as any cancelled sync does, and only logs a failed
+  write, which leaves the checkpoint as it was); a token failure leaves an
+  empty cache and the user still signed in, with Log out still offered. On the
+  in-memory fallback for a database that could not be opened, a log out
+  empties that database too, or fails and keeps the token.
+- `Settings.logOut` runs it on a worker thread; on the outcome the shell
+  resets `Sync`, `Live`, `Replay` and `Library` to the signed-out state
+  without a restart. Preferences, demo mode included, are kept.
+- The gate walk logs out in the middle of a fourth mock sync and checks the
+  signed-out shell and the empty database file.
+
+Mapping and divergences: [source map, "Sign-out"](source-map.md#sign-out-issue-77).
+
 ## Phase 0 — Bootstrap
 
 Status: delivered (this PR).
