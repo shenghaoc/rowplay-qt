@@ -130,8 +130,24 @@ follow-up PR, not a phase:
   not smooth a snap away) while pinning window 2's divergence as an absence
   (issue #43).
 - The coupling is **reduced ~11x, not eliminated** (issue #44): the port's
-  snap still reaches the elbow 2.1x further than the web's. Ranking 14
-  stays open (issue #43).
+  snap still moves the elbow 6.84x further than the web's at the same step
+  (0.041073 vs 0.006004 at step 532; first recorded as 2.1x against the
+  web's sweep-worst step). Ranking 14 stays open (issue #43).
+- [x] **Issue #44 (2026-12-02):** the SkiErg pelvis target follows the rig's
+  carry (`rig.pelvis_y` / `rig.pelvis_z`), and the poles, hand targets and
+  grip frames are rebuilt from the posed shoulder after the pelvis alignment
+  (`pose::skierg_place_posed`, the web's V4 `placePoleArms` closure, with
+  `ski_grip_reach` porting `skiGripReach.ts`). The chain closes on the
+  closure's grip, wrist frame and elbow; hand, elbow and contact match the
+  web at every guard step (≤ 3e-8 m), the worst grip residual is 7.7e-7 m,
+  and both windows' snaps render at the web's steps and magnitudes, so the
+  guard asserts window 2 two-sidedly too, plus same-step elbow parity at
+  each port snap.
+- [x] **Ranking 14 closes with it (issue #43, 2026-12-02):** the spin snap
+  renders at step 1399 with 1.6752 rad, the web's. Its divergent upstream
+  quantity was the spin refinement's forearm input, the skin's forearm
+  where the web reads the closure's `handPoint − elbowPoint`
+  (`docs/parity-coverage.md`, "Ranking 14 closed with it").
 
 T8's SkiErg captures were re-taken through the step walk
 (`Replay.setGuardCycleStep`, steps 520–540); on this macOS host the 3D

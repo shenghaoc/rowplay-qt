@@ -10,6 +10,7 @@ Pipeline scripts. Nothing here is linked into the app.
 | `gen-stroke-model-parity.mjs` | Regenerate `tests/fixtures/replay-stroke-model-parity.json`: imports the web's real `strokeModel.ts` at the pinned commit and records `buildStrokeTimeline` / `strokePoseAt` / `fallbackStrokePose` outputs over nine timelines and a boundary-inclusive query sweep (Node ≥ 23.6; no node_modules needed). Parity audit ranking 5. |
 | `gen-v4-hand-parity.mjs` | Regenerate `tests/fixtures/replay-v4-hand-parity.json`: installs the web's real `ReplayV4MotionController` on the real SkiErg avatar with the production wiring and drives it through the dense guard's own sweep (2000 steps, 30 spm, `meters = step·3`), recording the rendered hand's per-step position / orientation / elbow / contact-point deltas and the grip residual — the oracle the guard compares against instead of a continuity budget (issue #40; Node ≥ 23.6 with `--experimental-transform-types`). |
 | `gen-athlete-oar-parity.mjs` | Regenerate `tests/fixtures/replay-athlete-oar-parity.json`: installs the web's real athlete controller on the real RowErg avatar with `renderer3d.ts`'s RowErg wiring and drives it in the renderer's order through `refineV4Targets`. Over the 128 RowErg poses of the rig-phase fixture it records the oar solve's sampled shoulders, contact offsets, reach origins, arm reaches, reach corrections, requested reach and rendered yaw, observed through a recording proxy around the controller. It refuses to write unless the recording reproduces both solves' yaws and every sample renders the same bits again in reverse order (refs issue #163; uses the `gen-rig-phase-resolve.mjs` hooks; generated on Node 22.23.5 with `--experimental-transform-types`). |
+| `gen-ski-arm-closure-parity.mjs` | Regenerate `tests/fixtures/replay-ski-arm-closure-parity.json`: drives the same real avatar and `ReplayV4MotionController`, wired as `gen-v4-hand-parity.mjs` (no `gripContract`, issue #190), through the dense guard's sweep (every eighth step, plus every step around the two wrist-refinement snaps) and records **absolute** positions in the avatar group's frame: the prepared pelvis, each sampled shoulder and arm reach, what `placePoleArms` hands the V4 chain (hand target and its orientation, elbow marker, pole tip) and what the chain renders. Refuses to write unless the chain closes on its target, the sampled shoulder is the posed upper arm and the pole stays rigid (issue #44; Node ≥ 23.6 with `--experimental-transform-types`). |
 | `gen-venue-shadow-parity.mjs` (+ `gen-venue-shadow-resolve.mjs`) | Regenerate `tests/fixtures/replay-venue-shadow-parity.json`: builds the web's production `CourseRenderer3D` headless (the resolve hook gives the web's modules the stand-in `WebGLRenderer` its own tests mock in) for every sport at High and Ultra, and records each venue mesh's `castShadow` / `receiveShadow` under the vendored GLBs' names (issue #96; Node ≥ 24 with `--experimental-transform-types`). |
 | `package/macos.sh`, `package/linux.sh`, `package/windows.ps1` | Phase 9 packaging (ADR 0012): release build → platform bundle (`macdeployqt` / `linuxdeploy` + Qt plugin / `windeployqt` + Inno Setup) → launch check → `.dmg` / `.AppImage` / installer + zip under `dist/`, each with a `.sha256`. `.github/workflows/release.yml` runs all three. |
 | `package/launch-check.py` | Starts a packaged binary from a clean environment (no `PATH`, `DYLD_*`, `LD_LIBRARY_PATH`, `QT_*`), with `ROWPLAY_EXIT_AFTER_FRAMES=30`, and fails on a non-zero exit, a timeout, or a loader / QML failure signature. Shared by the three package scripts. |
@@ -28,11 +29,15 @@ Every script that reads the working tree of `reference/` refuses to run
 unless the checkout is at the commit pinned in `docs/source-map.md`:
 `convert-locales.mjs`, `gen-ski-arm-hand-window.mjs`,
 `gen-rig-phase-parity.mjs`, `gen-v4-hand-parity.mjs`,
-`gen-athlete-oar-parity.mjs`, `gen-venue-shadow-parity.mjs` and
+`gen-athlete-oar-parity.mjs`, `gen-ski-arm-closure-parity.mjs`,
+`gen-venue-shadow-parity.mjs` and
 `web-tilt-probe.mjs` against
 `reference/rowplay`, `vendor-fixtures.py` against `reference/rowplay-studio`;
 `vendor-replay-assets.py` compares the checkout's texture-pin table against
 the committed vendored one (its assets predate the current session pin).
+`gen-ski-arm-closure-parity.mjs` also refuses a checkout whose tracked files
+differ from the pin (a locally edited source or GLB); the others check the
+commit only, tracked in #198.
 `gen-row-phase-parity.mjs` and `gen-stroke-model-parity.mjs` need no guard:
 they read blobs via `git show <pinned-commit>:<path>`, and the venue baker's
 output is byte-pinned by the venues manifest (verified by `vendor-venues.py`
