@@ -31,7 +31,20 @@ Seven fixtures are generated locally rather than vendored:
   all three sports over the full cycle — rig-local transforms and the V4
   contact landmarks from `renderer3d{Row,Ski,Bike}Avatar.ts` at the pinned
   rowplay commit `173c6fa` (384 samples × 2 timing sweeps). Regenerate with
-  `node --experimental-transform-types tools/gen-rig-phase-parity.mjs`.
+  `node --experimental-transform-types tools/gen-rig-phase-parity.mjs`
+  (Node 23.6 to 25; Node 26 rejects the flag). Generator 1.2.0 (issue #129)
+  added each rower sample's rendered blades: `blade{Left,Right}Rotation`, the
+  blade's own Euler (its x is the web's `(1 − bladeFeather) · π/2` roll), and
+  `blade{Left,Right}Quaternion`, the blade's world quaternion, which the
+  generator rebuilds from the oar group's and the blade's rotations and
+  refuses to record unless the two agree to 1e-12. The regeneration is
+  otherwise additive with one exception, recorded as **unexplained**: on an
+  x86_64 Linux host, Node 23.11.1, 24.23.0 and 25.9.0 produced identical
+  files that differ from the committed one in 98 numbers across 14 samples,
+  each at most 6 ULP (1.33e-15) away. The three Node versions agree, so the
+  difference follows the host rather than the Node version; the earlier file's
+  host was not recorded. The regenerated file is committed whole, as
+  generated.
 - `replay-v4-hand-parity.json` (issue #40) records the web's **rendered**
   V4 SkiErg hand continuity through the dense guard's own sweep — the
   hand bone's, elbow's and contact point's per-step deltas, and the
@@ -136,7 +149,7 @@ its nearest double.
 | `duration-band-parity.json` | 6120 | `b25819daecb6458eb1a32d226965aeeb66335d2166028dfdbfaca8cb4d918ee4` |
 | `performance-predictor-parity.json` | 1304 | `46cdec99696325feacdd1bd1df89409fdc5704b2fefc2bf34f995ecc2343712d` |
 | `replay-current-main-2d.json` | 112327 | `407a4a4db8b4c96dcf0121fec5018f820be5485e6d3111f084c1a98baeea2693` |
-| `replay-rig-phase-parity.json` | 1193940 | see `manifest.json` — generated locally by `tools/gen-rig-phase-parity.mjs` (avatar parented to a throwaway `THREE.Scene` so `placePoleArms` runs; numbers serialised through `toPrecision(17)` for byte-identity across Node versions; skierg samples record `hipsRotation` and left `shoulderLeft` position; since the 173c6fa pin every sample also records the pre-IK `handTargets` from `avatar.v4HandTargets` — post-pole-solve for skierg, the oar-solved grip for rower, the static bar anchor for bike, with a rower identity self-check against the hand node) |
+| `replay-rig-phase-parity.json` | 1245127 | see `manifest.json` — generated locally by `tools/gen-rig-phase-parity.mjs` (avatar parented to a throwaway `THREE.Scene` so `placePoleArms` runs; numbers serialised through `toPrecision(17)` for byte-identity across Node versions on one host, though not across hosts (up to 6 ULP, see above); skierg samples record `hipsRotation` and left `shoulderLeft` position; since the 173c6fa pin every sample also records the pre-IK `handTargets` from `avatar.v4HandTargets` — post-pole-solve for skierg, the oar-solved grip for rower, the static bar anchor for bike, with a rower identity self-check against the hand node; since generator 1.2.0 every rower sample also records both blades' rendered roll and world quaternion, self-checked against the oar group) |
 | `replay-current-main-equipment.json` | 61418 | `d403eb47c835dc2c8766ac13f235c7a6313962f2157bf5854e37932921f9d865` |
 | `replay-current-main-grips.json` | 55216 | `50940759fe637d35267a3b20eb60f92fb8bc5debff6ce7f43c087b39563b962b` |
 | `replay-current-main-motion.json` | 482320 | `e47ffdf5e2332ce86911bda2b8b963f5b3ec559f252feee8aa8aaf9bbfdee230` |

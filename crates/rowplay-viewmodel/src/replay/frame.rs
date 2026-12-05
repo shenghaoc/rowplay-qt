@@ -63,7 +63,9 @@ pub const JOINTS: usize = 28;
 
 /// Equipment block, a fixed superset across sports (unused entries are the
 /// identity / zero): every rotation is a quaternion `x, y, z, w` QML assigns
-/// as-is, so nothing is composed per frame in QML.
+/// as-is. The one product QML composes is each RowErg blade's roll about its
+/// shaft, from `EQ_BLADE_ROLL_DEG` and the layout's per-side signs
+/// (`equipment::blade_leaf_rotation` states it; issue #129).
 pub const EQUIPMENT: usize = JOINTS + JOINT_COUNT * JOINT_STRIDE;
 /// RowErg seat carriage z offset (m).
 pub const EQ_SEAT_Z: usize = EQUIPMENT;

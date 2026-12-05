@@ -44,7 +44,7 @@ const OUT_DEFAULT = join(REPO, "tests", "fixtures", "replay-rig-phase-parity.jso
 
 /** The reference commit this generator is pinned to (docs/source-map.md). */
 const PINNED_COMMIT = "173c6facbcedef419ad39168c5e3e642abb7e57e";
-const GENERATOR_VERSION = "gen-rig-phase-parity/1.1.0";
+const GENERATOR_VERSION = "gen-rig-phase-parity/1.2.0";
 
 /** The web sources whose evaluation this fixture captures. */
 const SOURCE_FILES = [
@@ -252,6 +252,45 @@ function named(root, name) {
 }
 
 /**
+ * The RowErg blades as the web renders them (issue #129): each blade mesh's
+ * local rotation (`oar.blade.rotation`, the roll about the shaft that
+ * squares and feathers the spoon) and its rendered orientation as a
+ * rig-local quaternion `x, y, z, w`, read from the scene graph.
+ *
+ * The blade is a child of its oar group (not of the mirrored `oarVisual`),
+ * so the rendered quaternion must equal the oar group's Euler composed with
+ * the blade's own; the generator rebuilds it from the two recorded Eulers
+ * and refuses to write the fixture on a mismatch, so a wrong frame (a
+ * non-identity rig root, a re-parented blade, a second local rotation)
+ * cannot be recorded silently.
+ */
+function rowerBlades(THREE, root) {
+  const out = {};
+  for (const suffix of ["left", "right"]) {
+    const Suffix = suffix === "left" ? "Left" : "Right";
+    const oar = named(root, `rower-oar-${suffix}`);
+    const blade = named(root, `rower-blade-${suffix}`);
+    if (blade.parent !== oar) {
+      throw new Error(`rower-blade-${suffix} is not a child of rower-oar-${suffix}`);
+    }
+    const rendered = blade.getWorldQuaternion(new THREE.Quaternion());
+    const rebuilt = new THREE.Quaternion()
+      .setFromEuler(oar.rotation)
+      .multiply(new THREE.Quaternion().setFromEuler(blade.rotation));
+    const alignment = Math.abs(rendered.dot(rebuilt));
+    if (!(alignment > 1 - 1e-12)) {
+      throw new Error(
+        `RowErg blade self-check failed (${suffix}): rendered ${rendered.toArray()} vs ` +
+          `oar ⊗ blade Eulers ${rebuilt.toArray()} — the frame is not rig-local; do not write the fixture`,
+      );
+    }
+    out[`blade${Suffix}Rotation`] = euler(blade);
+    out[`blade${Suffix}Quaternion`] = rendered.toArray();
+  }
+  return out;
+}
+
+/**
  * The RowErg oar solve's inputs and output, read from the animated scene.
  *
  * `solveRowerOarYaw` is a pure function of (shoulder→pin delta, signed inboard
@@ -263,7 +302,7 @@ function named(root, name) {
  * its own recording and asserts it reproduces the rendered yaw, so wrong
  * observables cannot be recorded silently.
  */
-function sample(avatar, sport, pose, meters, scratch) {
+function sample(THREE, avatar, sport, pose, meters, scratch) {
   avatar.group.updateMatrixWorld(true);
   const v4 = avatar.v4Targets;
   const t = avatar.group;
@@ -294,6 +333,7 @@ function sample(avatar, sport, pose, meters, scratch) {
     out.oarRightRotation = euler(named(t, "rower-oar-right"));
     out.bladeLeft = worldPosition(named(t, "rower-blade-left"), scratch);
     out.bladeRight = worldPosition(named(t, "rower-blade-right"), scratch);
+    Object.assign(out, rowerBlades(THREE, t));
   } else if (sport === "skierg") {
     const upper = named(t, "skierg-upper");
     out.upper = [upper.position.x, upper.position.y, upper.position.z];
@@ -539,7 +579,7 @@ async function main() {
           cues = avatar.animate(pose.phase, false, pose, meters);
         }
         avatar.resolveWorldContacts?.();
-        const recorded = sample(avatar, sport, pose, meters, scratch);
+        const recorded = sample(THREE, avatar, sport, pose, meters, scratch);
         recorded.cues = cues;
         if (sport === "rower") {
           const graph = sampleRowerMotionGraph(pose);
@@ -557,7 +597,7 @@ async function main() {
   const fixture = {
     schema: "rowplay.replay.rig-phase-parity.v1",
     description:
-      "Web avatar rig calibration over the full stroke cycle: seat/oars/torso (rower), pole/torso/hand landmarks (skierg), crank/wheel/pedals (bike), plus the V4 contact target rig and the pre-IK hand targets (v4HandTargets; post-pole-solve for skierg), sampled rig-local from renderer3d{Row,Ski,Bike}Avatar at the pinned rowplay commit.",
+      "Web avatar rig calibration over the full stroke cycle: seat/oars/torso and the rendered blade roll and orientation (rower), pole/torso/hand landmarks (skierg), crank/wheel/pedals (bike), plus the V4 contact target rig and the pre-IK hand targets (v4HandTargets; post-pole-solve for skierg), sampled rig-local from renderer3d{Row,Ski,Bike}Avatar at the pinned rowplay commit.",
     sourceCommit: head,
     generatorVersion: GENERATOR_VERSION,
     sourceFileSha256s,
