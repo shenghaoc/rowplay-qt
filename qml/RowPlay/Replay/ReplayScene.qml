@@ -171,6 +171,10 @@ Item {
         readonly property var ts: Replay.tierSettings
         readonly property int msaa: ts ? ts.msaaSamples : 4
 
+        // The trace reads the shader generation and pipeline creation
+        // totals, which Quick 3D only collects with the extended data on.
+        renderStats.extendedDataCollectionEnabled: Settings.replayTrace
+
         environment: ExtendedSceneEnvironment {
             backgroundMode: SceneEnvironment.SkyBox
             antialiasingMode: scene.msaa > 0 ? SceneEnvironment.MSAA
@@ -206,6 +210,9 @@ Item {
         function rebuildSky() {
             if (scene.builtSkyKey === scene.skyKey) return
             scene.builtSkyKey = scene.skyKey
+            // The light probe Quick 3D prefilters on the next rendered frame.
+            replayRoot.trace("sky.rebuild", "kind=" + (Replay.sportIndex === 0 ? "ktx" : "procedural")
+                             + " sport=" + replayRoot.traceSport())
             if (Replay.sportIndex === 0) {
                 skyProbe.textureData = null
                 skyProbe.source = "qrc:/qt/qml/RowPlay/Environments/authored/"
@@ -541,6 +548,7 @@ Item {
         }
 
         Component.onCompleted: {
+            replayRoot.trace("scene.create")
             scene.rebuildSky()
             replayRoot.setupScene()
         }
@@ -1150,6 +1158,52 @@ Item {
         if (!visible) {
             Replay.pause()
         }
+        trace("scene.visible", "value=" + visible)
+        if (visible)
+            traceFrames = 0
+    }
+
+    // ---- Replay-entry trace (ROWPLAY_REPLAY_TRACE, issue #67) ----
+    // Log points on the trace's clock (backend::trace): the sky rebuild,
+    // setupScene, material validation, the rule walk and the venue walk mark
+    // their start and end where they run, and the handler below logs the
+    // window's first frames after the route is shown, each with the View3D's
+    // own statistics of the last frame it rendered. Quick 3D keeps those per
+    // frame and its getters read them without a notification, so they are
+    // the latest frame's. The handler runs on the GUI thread (frameSwapped
+    // is a render-thread signal, queued here), before the next frame can
+    // sync. `gen` and `pipe` are running totals in ms since start-up: shader
+    // generation (Quick 3D's material shaders, cache misses only) and
+    // pipeline creation (QRhi: shader compilation or cache lookups).
+    //
+    // The sport is read when called: a binding would still hold the previous
+    // sport inside the handlers that a sport switch runs.
+    function traceSport() {
+        return ["row", "ski", "bike"][Replay.sportIndex] || "unknown"
+    }
+    readonly property int traceFrameCount: 8
+    property int traceFrames: traceFrameCount
+    function trace(event, detail) {
+        if (Settings.replayTrace)
+            Settings.trace(event, detail === undefined ? "" : detail)
+    }
+    Connections {
+        target: Settings.replayTrace ? replayRoot.Window.window : null
+        function onFrameSwapped() {
+            if (replayRoot.traceFrames >= replayRoot.traceFrameCount)
+                return
+            replayRoot.traceFrames += 1
+            var stats = scene.renderStats
+            replayRoot.trace("frame", "n=" + replayRoot.traceFrames
+                             + " sport=" + replayRoot.traceSport()
+                             + " sync=" + stats.syncTime
+                             + " prep=" + stats.renderPrepareTime
+                             + " render=" + stats.renderTime
+                             + " gen=" + stats.materialGenerationTime
+                             + " pipe=" + stats.pipelineCreationTime
+                             + " pipelines=" + stats.pipelineCount
+                             + " api=" + stats.graphicsApiName)
+        }
     }
 
     // ---- Connections ----
@@ -1208,6 +1262,7 @@ Item {
 
     // ---- setupScene ----
     function setupScene() {
+        trace("setup.begin", "sport=" + traceSport())
         var list = Replay.anchors
         for (var i = 0; i < list.length; ++i)
             anchorsByTemplate[list[i].template] = list[i]
@@ -1225,7 +1280,10 @@ Item {
         for (var k = 0; k < semanticBones.length; ++k) gjn.push(null)
         walkForJoints(ghostAthlete, gjn)
         ghostJointNodes = gjn
-        if (!validateMaterials()) return
+        trace("materials.validate.begin")
+        var materialsValid = validateMaterials()
+        trace("materials.validate.end", "valid=" + materialsValid)
+        if (!materialsValid) return
         applySceneRules()
         // The key light's shadow roles, as the web flags its objects: the
         // live athlete casts and receives, the live equipment only casts,
@@ -1245,6 +1303,7 @@ Item {
         venueSchemeCached = Replay.schemeDark
         syncVenue()
         Replay.reportReady()
+        trace("setup.end", "sport=" + traceSport())
     }
 
     function setShadowRoles(node, casts, receives) {
@@ -1301,6 +1360,7 @@ Item {
     onSportPrefixChanged: { if (Replay.loadState === "ready") applySceneRules() }
 
     function applySceneRules() {
+        trace("rules.begin", "sport=" + traceSport())
         materialsApplied = 0; templatesPlaced = 0; leavesHidden = 0
         seatNode = null; boatNode = null
         drivetrainNode = null; frameNode = null
@@ -1345,6 +1405,8 @@ Item {
                     templatesPlaced, "templates placed,", leavesHidden, "leaves hidden")
         walkGripHelpers()
         equipmentCheck()
+        trace("rules.end", "sport=" + traceSport() + " materials=" + materialsApplied
+              + " templates=" + templatesPlaced)
     }
 
     // Finger grip table (Phase 7): the backend solves each sport's digit
@@ -1499,7 +1561,9 @@ Item {
             failVenue("no static component for " + key)
             return
         }
+        trace("venue.walk.begin", "sport=" + traceSport() + " tier=" + Replay.effectiveQuality)
         applyVenuePlan(item, plan)
+        trace("venue.walk.end", "sport=" + traceSport() + " tier=" + Replay.effectiveQuality)
     }
 
     function failVenue(reason) {
