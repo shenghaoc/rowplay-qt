@@ -18,7 +18,7 @@ name: Nightly (macOS, Windows)
 
 on:
   schedule:
-    # 19:17 UTC, 03:17 in Singapore; the venue bake runs at 03:23 UTC.
+    # 19:17 UTC, 03:17 in Singapore.
     - cron: "17 19 * * *"
   workflow_dispatch:
 

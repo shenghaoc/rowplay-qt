@@ -183,8 +183,8 @@ def main() -> None:
     print("vendoring environment texture sets:")
     env_readme = source / "environments" / "README.md"
     hashes = environment_hashes(env_readme)
-    # Staleness guard (same class as convert-locales.mjs's pinned-commit
-    # check): the texture hash table is parsed from the checkout's own
+    # Staleness guard (the pinned-commit check): the texture hash table is
+    # parsed from the checkout's own
     # README, so a checkout carrying different pins would verify itself.
     # The default reference checkout must still pin exactly the bytes the
     # committed vendored README pins; an explicit --reference is the
