@@ -745,6 +745,20 @@ Wayland (`cargo run -p rowplay-app`).
   the full walk must reach every sport's four tiers (SkiErg's and BikeErg's
   cycle too). A twin capture that hides SkiErg's instanced draws must change
   the frame.
+- **Only the first shade bucket drew until 2026-12-06** (spec T12). Each
+  further bucket cloned its archetype Model and copied its `source`, which
+  balsam writes relative to its component. The clone resolved it against
+  `ReplayScene.qml`'s directory, found no mesh and drew nothing, and Quick
+  3D logged `Failed to find file` and `Failed to load mesh` for it: about
+  1,260 lines over 26 meshes in a full walk, which nothing checked. SkiErg
+  drew 20 / 101 / 186 / 287 of its 32 / 146 / 304 / 461 instances at Low /
+  Medium / High / Ultra. The counts in the bullet above are what the walk
+  built, and the twin's change was bucket 0's alone. A clone now copies the
+  URL resolved in the archetype's context. The draw inventory requires each
+  bucket's mesh to be its archetype's file, and the gate fails on either
+  Quick 3D message. The SkiErg captures gain the missing pines, broadleaves
+  and pine crowns (`docs/evidence/venue-bucket-meshes/`); the rower and
+  BikeErg captures are unchanged.
 
 ### Phase 7 — Motion
 

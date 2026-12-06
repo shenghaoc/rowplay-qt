@@ -6,10 +6,10 @@
 //! six languages and exercises the preference slots on a timer, then exits 0.
 //! The test fails when stderr contains a QML `TypeError`, `ReferenceError`,
 //! `Binding loop`, `Unable to assign`, `is not defined` or `was not placed in
-//! the graphics scene` — the classes of silent breakage QML bindings and
-//! dynamically created Quick 3D objects produce at runtime, which the
-//! compiler and `qmllint` (no `.qmltypes` for Rust types, qt-bridges-notes
-//! #9) cannot see.
+//! the graphics scene`, or Quick 3D's `Failed to find file` or `Failed to load
+//! mesh` — the classes of silent breakage QML bindings and dynamically
+//! created Quick 3D objects produce at runtime, which the compiler and
+//! `qmllint` (no `.qmltypes` for Rust types, qt-bridges-notes #9) cannot see.
 //!
 //! Unlike the 3D smoke screenshot test this needs no GL: the shell is pure
 //! Qt Quick 2D, so `offscreen` renders it and the gate runs in every
@@ -46,7 +46,7 @@ mod common;
 #[path = "../src/macos_app_menu.rs"]
 mod macos_app_menu;
 
-const FORBIDDEN_PATTERNS: [&str; 6] = [
+const FORBIDDEN_PATTERNS: [&str; 8] = [
     "TypeError",
     "ReferenceError",
     "Binding loop",
@@ -55,6 +55,15 @@ const FORBIDDEN_PATTERNS: [&str; 6] = [
     // A Quick 3D object created with `createObject` under a 2D parent never
     // reaches the scene graph (Phase 5a: the rebuilt sky texture data).
     "was not placed in the graphics scene",
+    // Quick 3D found no file behind a Model's `source`, and the Model draws
+    // nothing. A url property keeps a relative path as written and resolves
+    // it in the context of the object that holds it, so a mesh path copied
+    // out of a balsam component points elsewhere. The venue's bucket Models
+    // drew nothing that way from the day venue instancing first ran (#121,
+    // 2026-12-05) until 2026-12-06. Logged only where Quick 3D renders, not
+    // offscreen.
+    "Failed to find file",
+    "Failed to load mesh",
 ];
 
 /// The Qt-bridge singletons whose members QML must resolve.
