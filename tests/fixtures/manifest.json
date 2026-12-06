@@ -133,6 +133,16 @@
       }
     },
     {
+      "path": "replay-hull-roll-parity.json",
+      "source": {
+        "repository": "https://github.com/shenghaoc/rowplay",
+        "commit": "173c6facbcedef419ad39168c5e3e642abb7e57e",
+        "path": "tests/fixtures/replay-hull-roll-parity.json"
+      },
+      "bytes": 128414,
+      "sha256": "7032b5c0fe6a87f3652047d9925f74da8c05df67707c7e8e87dc9db608cab236"
+    },
+    {
       "path": "replay-race-gap-parity.json",
       "bytes": 3283,
       "sha256": "e526bd38de15812967d573645f6177945a91b7f4ab048cd3378355c7b90987b8",

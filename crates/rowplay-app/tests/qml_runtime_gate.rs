@@ -2488,13 +2488,16 @@ fn shell_walk_produces_no_qml_runtime_errors() {
 
 /// One blade leaf from a `gate blades <grab>:` line (`ReplayScene`'s
 /// `gateBladeReport`): the node's rotation and scale as rendered, and the
-/// frame values `placeLeaf7` composed it from. Quaternions are x, y, z, w.
+/// frame values `placeLeaf7` composed it from, and where the node sits in
+/// the scene. Quaternions are x, y, z, w.
 struct BladeLeaf {
     rendered: [f64; 4],
     scale: [f64; 3],
     frame: [f64; 4],
     roll_degrees: f64,
     sign: f64,
+    /// The leaf's origin in the scene, metres (the water plane is y = 0).
+    position: [f64; 3],
 }
 
 fn parse_blade_leaf(text: &str) -> Option<(String, BladeLeaf)> {
@@ -2509,6 +2512,7 @@ fn parse_blade_leaf(text: &str) -> Option<(String, BladeLeaf)> {
     let frame = field("frame")?;
     let roll = field("roll")?;
     let sign = field("sign")?;
+    let position = field("p")?;
     Some((
         side,
         BladeLeaf {
@@ -2517,6 +2521,7 @@ fn parse_blade_leaf(text: &str) -> Option<(String, BladeLeaf)> {
             frame: frame.try_into().ok()?,
             roll_degrees: *roll.first()?,
             sign: *sign.first()?,
+            position: position.try_into().ok()?,
         },
     ))
 }
@@ -2671,5 +2676,43 @@ fn assert_blade_roll(combined: &str, grabs: &[&str]) {
                 );
             }
         }
+        if *grab == "phase-row-middrive" {
+            assert_buried_hull_roll(grab, &leaves);
+        }
     }
+}
+
+/// Issue #186's runtime check, at the mid-drive shot: both blades are buried
+/// there (`bladeWater` 1), where the web cuts the hull roll by 80 %. The two
+/// leaves sit level with each other in the rig frame and the oars sweep
+/// symmetrically, so the line between them runs across the hull and the
+/// hull roll alone tilts it: the roll is `asin(Δy / span)`.
+///
+/// The bound is the largest roll the web renders with the blades buried,
+/// 0.01446 rad (0.83°) over the 54 buried samples of
+/// `replay-hull-roll-parity.json`; undamped, the same samples roll up to
+/// 0.0723 rad, and the port's undamped mid-drive shot rolled 0.037 rad,
+/// sinking the left blade 0.13 m and floating the right. The positions pass
+/// through f32, under 1e-6 rad over the 5 m span.
+fn assert_buried_hull_roll(grab: &str, leaves: &[(String, BladeLeaf)]) {
+    const WEB_BURIED_ROLL_LIMIT: f64 = 0.0145;
+    let at = |name: &str| {
+        let (_, leaf) = leaves
+            .iter()
+            .find(|(side, _)| side == name)
+            .unwrap_or_else(|| panic!("{grab}: no {name} blade"));
+        leaf.position
+    };
+    let (left, right) = (at("left"), at("right"));
+    let span = [0, 1, 2].map(|i| left[i] - right[i]);
+    let length = span.iter().map(|c| c * c).sum::<f64>().sqrt();
+    let roll = (span[1] / length).asin();
+    assert!(
+        roll.abs() <= WEB_BURIED_ROLL_LIMIT,
+        "{grab}: with both blades buried the hull rolls {roll} rad (left blade at y {}, \
+         right at {} over a {length} m span); the web keeps it within \
+         {WEB_BURIED_ROLL_LIMIT} rad",
+        left[1],
+        right[1]
+    );
 }

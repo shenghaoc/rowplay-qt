@@ -150,6 +150,8 @@ Item {
     // quaternions as x, y, z, w) beside the frame values placeLeaf7 composed
     // it from, so the runtime gate can check that QML applies the blade roll
     // and that the blades square in the drive and feather in the recovery.
+    // `p` is the leaf's position in the scene, hull roll included, so the
+    // gate can check how far the hull rolls with both blades buried (#186).
     function gateBladeReport() {
         var parts = []
         function report(tag, node, f, at, sign) {
@@ -157,10 +159,12 @@ Item {
                 return
             var q = node.rotation
             var s = node.scale
+            var p = node.scenePosition
             parts.push(tag + " q=" + [q.x, q.y, q.z, q.scalar].join(",")
                        + " s=" + [s.x, s.y, s.z].join(",")
                        + " frame=" + [f[at + 3], f[at + 4], f[at + 5], f[at + 6]].join(",")
-                       + " roll=" + f[fl.bladeRollDeg] + " sign=" + sign)
+                       + " roll=" + f[fl.bladeRollDeg] + " sign=" + sign
+                       + " p=" + [p.x, p.y, p.z].join(","))
         }
         var f = Replay.poseFrame
         report("left", bladeNodes["left"], f, fl.bladeLeft, el.bladeRollSigns[0])
