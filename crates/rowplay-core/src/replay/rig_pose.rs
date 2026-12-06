@@ -126,8 +126,7 @@ pub struct SkiErgRigPose {
     /// (web `poleAngle = degToRad(80 − poleSweep·57)`): steep ~80° at the
     /// plant, ~23° at pole-off. Drives the free-tip vertical/horizontal
     /// split in `pose::skierg_targets`, replacing the Studio
-    /// `pole_rotation` approximation now that the fixture pins real pole
-    /// tips.
+    /// `pole_rotation` approximation.
     pub pole_attitude: f64,
     /// 0..1 closure of the basket-to-course contact channel.
     pub pole_contact: f64,
@@ -155,7 +154,7 @@ pub struct SkiErgRigPose {
     /// `setPlantTipWorld`'s `courseTurn`): the plant is fixed in course
     /// space at the catch, so in rig-local its lateral/forward offset
     /// rotates by this about the rig origin. ~0.013 rad per cycle at 8 m
-    /// strokes on the 1 km loop (the fixture's 0.240 → 0.235 `z` drift).
+    /// strokes on the 1 km loop (a measured 0.240 → 0.235 `z` drift).
     pub plant_course_turn: f64,
     /// Forward coordinate of the retired course-anchored plant model
     /// (pre-Phase-7.5). Superseded by [`Self::plant_course_turn`] for the
@@ -240,8 +239,7 @@ pub mod ski_proportions {
     /// Forward offset of the planted basket from the rig root, metres.
     pub const POLE_PLANT_FORWARD_OFFSET: f64 = 0.24;
     /// Lateral offset of the planted basket, just outside the ski (web
-    /// `SKI_ATHLETE_PROPORTIONS.polePlantLateralOffset`, the fixture's
-    /// `poleTipLeft.x ≈ −0.46`).
+    /// `SKI_ATHLETE_PROPORTIONS.polePlantLateralOffset`).
     pub const SKI_PLANT_LATERAL: f64 = 0.46;
 }
 
@@ -290,8 +288,8 @@ fn solve_rower(pose: &StrokePose) -> RowerRigPose {
     let feather = unit(graph.contacts.blade_feather.value);
 
     // The web avatar's phase calibration (renderer3dRowAvatar.ts `animate`),
-    // pinned sample-by-sample by the replay-row-phase-parity fixture: the
-    // seat rides `pelvisTravel` from the catch z +0.26 — CLOSEST to the
+    // ported from it by reading: the seat rides `pelvisTravel` from the catch
+    // z +0.26 — CLOSEST to the
     // fixed feet — through −0.44 of travel; the **oar** sweep and the roll's
     // handle-rise term ride `armDraw`, the arm-authority profile, from the
     // catch yaw +0.68 (grips ahead of the shoulders toward the stretcher) to
@@ -376,8 +374,8 @@ fn solve_skierg(pose: &StrokePose) -> SkiErgRigPose {
     // stays down-course while the torso hinges. Studio's `0.18 + 0.55·hinge`
     // torso base and `torso_lean · 0.2` head derivation are op-for-op with
     // Studio's `ReplayRigPose` and phase-inverted / off-scale against the web
-    // avatar the SkiErg scene actually mirrors — the audit's rig-phase
-    // fixture caught them (docs/parity-coverage.md ranking 2).
+    // avatar the SkiErg scene actually mirrors (docs/parity-coverage.md
+    // ranking 2 records how they were caught).
     let torso_lean = 0.055 + hinge * 0.56;
     let head_local_pitch = -hinge * 0.38;
     let hip_counter_tilt = -hinge * 0.14;
@@ -402,19 +400,14 @@ fn solve_skierg(pose: &StrokePose) -> SkiErgRigPose {
     // port's composition — same direction, same phase as the web, within
     // 1–3° of the exact `poleAngle - π/2` reparameterisation (the earlier
     // "phase-inverted" reading was mine; Studio approximated the web here
-    // in a different frame). Kept until the rig-phase fixture ships real
-    // scene-graph oracle values for the pole shafts — the current
-    // `poleShaftLeftRotation` samples are all zero because
-    // `placePoleArms` early-returns on `!group.parent` and the generator
-    // constructs the avatar detached (docs/parity-coverage.md).
+    // in a different frame). Kept as the Studio fallback beside the web law
+    // below (docs/parity-coverage.md).
     let pole_rotation = -0.20 - pole_sweep * 0.92;
     // Web `renderer3dSkiAvatar.placePoleArms` authors the carried pole's
     // attitude directly from the technique phase (its line ~971):
     // `poleAngle = degToRad(80 - poleSweep · 57)` measured from
     // horizontal — steep ~80° at the plant, shallowest ~23° at pole-off,
-    // both on-snow measured. Supersedes the Studio approximation kept
-    // "until the fixture ships real oracle values for the pole shafts" —
-    // it now has them (`poleTipLeft/Right` in the rig-phase fixture).
+    // both on-snow measured. Supersedes the Studio approximation above.
     let pole_attitude = (80.0 - pole_sweep * 57.0).to_radians();
     let pole_lift = unit(graph.body.pole_lift.value);
     let pole_flight = unit(graph.body.pole_flight.value);
@@ -531,7 +524,7 @@ fn solve_bike(pose: &StrokePose, distance: f64) -> BikeErgRigPose {
     let graph = sample_bike_motion_graph(pose);
     let crank_angle = graph.crank.angle;
     // Web avatar calibration (renderer3dBikeAvatar.ts `placePedalLegs` /
-    // wheel roll, pinned by the rig-phase parity fixture): the pedals ride
+    // wheel roll): the pedals ride
     // `-(r·cos, r·sin)` around the bottom bracket, and the wheel rolls on
     // the rim radius `WHEEL_RADIUS` (0.31), not the outer-tyre axle height
     // (0.335) — the previous divisor under-rotated the wheels ≈7.5% against
@@ -728,8 +721,7 @@ mod tests {
                 panic!("sport mismatch");
             };
             assert_joints_bounded(&rig.joints);
-            // Web ranges (renderer3dRowAvatar.ts; the row-phase-parity
-            // fixture pins them sample-by-sample): the catch seat sits
+            // Web ranges (renderer3dRowAvatar.ts): the catch seat sits
             // CLOSEST to the feet at +0.26, the catch sweep ahead of the
             // shoulders at +0.68.
             assert!((-0.18..=0.26).contains(&rig.seat_z), "seat {}", rig.seat_z);

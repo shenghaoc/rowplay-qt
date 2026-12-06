@@ -5,8 +5,8 @@
 //! [`StrokePose`](crate::replay::stroke_model::StrokePose): no random state,
 //! no mutable globals, safe to call for the live and ghost athlete in the same
 //! frame. Every body / contact transition carries its own C2-continuous
-//! envelope; evaluation order mirrors the web module so the golden corpus
-//! (`replay-current-main-motion.json`) compares within 1e-10.
+//! envelope; evaluation order mirrors the web module (ported by reading its
+//! source).
 //!
 //! The web also exposes allocation-conscious `*Into` scratch samplers; those
 //! are a JavaScript GC optimisation and are deliberately not ported (Rust

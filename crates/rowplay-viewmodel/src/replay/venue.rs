@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Venue pack reader and contract validator (Phase 6a, spec R4.2).
 //!
-//! The Phase 6a bake (`tools/bake-venues/`) writes one `.glb` and one contract
+//! The vendored venues (baked in Phase 6a, ADR 0020) are one `.glb` and one contract
 //! JSON per sport per quality tier. This module reads the pair back and
 //! asserts the structure the runtime depends on: every node and material
 //! named, names carrying the `environment:<sport>:` prefix, no embedded

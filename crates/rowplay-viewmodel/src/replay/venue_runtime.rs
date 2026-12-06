@@ -415,8 +415,8 @@ fn venue_mesh_family(name: &str) -> String {
 
 /// Whether a baked venue mesh casts and receives the key light's shadow, as
 /// a mask of [`SHADOW_CASTS`] and [`SHADOW_RECEIVES`]: the web's flags,
-/// which the GLB bake does not carry (`tests/fixtures/
-/// replay-venue-shadow-parity.json` records them). three.js meshes cast and
+/// which the vendored GLBs do not carry (the web's `renderer3d.ts` sets them
+/// on its own objects). three.js meshes cast and
 /// receive nothing unless flagged, a Qt Quick 3D `Model` both by default:
 /// unflagged, the BikeErg roof shell shadowed the whole track and the snow
 /// field shadowed itself (#96). Only High and Ultra cast a shadow at all.

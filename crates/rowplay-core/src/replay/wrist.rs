@@ -11,9 +11,8 @@
 //! the refinements spend its free spin on wrist flatness, and the budget
 //! pass redistributes excess axial rotation into the forearm instead of
 //! corkscrewing the wrist. The rest-frame axes a solve needs come from the
-//! V4 contract at runtime (T6 wires them); the fixture corpus pins the
-//! budgets through the equipment half of `equipment_contact_parity`, and the
-//! unit tests below re-express the web `handGrip.test.ts` orientation suite.
+//! V4 contract at runtime (T6 wires them); the unit tests below re-express the
+//! web `handGrip.test.ts` orientation suite.
 //! Evaluation order mirrors the web modules.
 
 use crate::models::Sport;

@@ -8,9 +8,8 @@ Copies Tests/RowPlayCoreTests/Fixtures/*.json (plus Concept2/*) into
 tests/fixtures/, then rewrites tests/fixtures/manifest.json with the SHA-256 of
 every file and the source commit (read from the checkout's git HEAD).
 
-Locally generated fixtures (GENERATED_FIXTURES below, produced by the
-generators in tools/) are re-hashed in place so a Studio re-vendor never drops
-them; regenerate them with their own generators first.
+Only plain copies of Studio's files belong here: nothing in tests/fixtures/ is
+produced by executing rowplay's code (ADR 0020).
 """
 from __future__ import annotations
 
@@ -26,7 +25,7 @@ DEST = REPO / "tests" / "fixtures"
 
 # The golden fixtures are only reproducible from the rowplay-studio commit
 # pinned in docs/source-map.md; the default reference checkout must be at it
-# before vendoring (same guard idiom as tools/convert-locales.mjs — a stale
+# before vendoring (a stale
 # checkout silently re-vendors reverted fixtures, and only the manifest's
 # recorded commit would show it).
 PINNED_STUDIO_COMMIT = "3d406a5b7677372de35fb0817c7133a2589c6564"
@@ -38,34 +37,12 @@ FILES = [
     "replay-race-gap-parity.json",
     "replay-race-result-parity.json",
     "replay-rival-sources-parity.json",
-    "replay-current-main-motion.json",
-    "replay-current-main-grips.json",
-    "replay-current-main-equipment.json",
-    "replay-current-main-2d.json",
     "Concept2/REDACTION.md",
     "Concept2/rower-steady.fixture.json",
     "Concept2/rower-interval.fixture.json",
     "Concept2/ski-steady.fixture.json",
     "Concept2/bike-steady.fixture.json",
 ]
-
-# Fixtures generated in this repository from the rowplay web sources (not
-# vendored from Studio; see PROVENANCE.md): each generator evaluates the web
-# at a pinned commit under Node. Regenerate them with their generators before
-# re-vendoring after a reference change. The manifest entry records the
-# generator's commit; an existing entry is refreshed in place rather than
-# rewritten, so a recorded pin survives re-vendoring.
-GENERATED_FIXTURES = {
-    "replay-athlete-oar-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
-    "replay-contact-equipment-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
-    "replay-hull-roll-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
-    "replay-row-phase-parity.json": "4d96480e7c6fb382f800555bd3aa463d9fe5b1a6",
-    "replay-rig-phase-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
-    "replay-ski-arm-closure-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
-    "replay-stroke-model-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
-    "replay-v4-hand-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
-    "replay-venue-shadow-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
-}
 
 
 def main() -> int:
@@ -112,28 +89,6 @@ def main() -> int:
                 },
             }
         )
-    manifest_path = DEST / "manifest.json"
-    existing = (
-        json.loads(manifest_path.read_text()) if manifest_path.exists() else {"fixtures": []}
-    )
-    for rel, generated_commit in GENERATED_FIXTURES.items():
-        target = DEST / rel
-        if not target.exists():
-            continue
-        prior = next((e for e in existing["fixtures"] if e["path"] == rel), None)
-        if prior is None:
-            prior = {
-                "path": rel,
-                "source": {
-                    "repository": "https://github.com/shenghaoc/rowplay",
-                    "commit": generated_commit,
-                    "path": f"tests/fixtures/{rel}",
-                },
-            }
-        data = target.read_bytes()
-        prior["bytes"] = len(data)
-        prior["sha256"] = hashlib.sha256(data).hexdigest()
-        entries.append(prior)
     entries.sort(key=lambda e: e["path"])
     manifest = {
         "schema": "rowplay-qt.fixtures.manifest.v1",

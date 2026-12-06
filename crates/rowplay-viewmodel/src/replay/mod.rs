@@ -28,8 +28,6 @@ pub mod materials;
 pub mod palette;
 pub mod pose;
 pub mod rowing_shell;
-#[cfg(test)]
-pub(crate) mod test_support;
 pub mod tier;
 pub mod venue;
 pub mod venue_runtime;
