@@ -1,6 +1,6 @@
 # ADR 0005 — Bake venues to `.glb`; do not port `renderer3dEnvironment.ts`
 
-Status: accepted (2026-09-11)
+Status: accepted (2026-09-11). Amended by [ADR 0020](0020-venues-vendored-rowplay-code-is-read-not-run.md): the baked venues stay as vendored assets, but nothing in the repository bakes them any more, and a native builder ported by reading the source is future work.
 
 ## Context
 

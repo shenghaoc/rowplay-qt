@@ -20,8 +20,9 @@ Gatekeeper and Windows SmartScreen warn on first launch.
   charts, on **Qt 6.11**. No hand-written C++.
 - The web app is the canonical behaviour and
   [rowplay-studio](https://github.com/shenghaoc/rowplay-studio) (native macOS)
-  supplies the layering and the golden parity fixtures that every port is
-  tested against.
+  supplies the layering and plain-data fixtures. Ports are made by **reading**
+  the web's source and writing the Rust / QML equivalent; its code is never
+  run (ADR 0020).
 
 Not affiliated with Concept2. Concept2, RowErg, SkiErg and BikeErg are
 Concept2 trademarks.
@@ -360,8 +361,8 @@ crates/rowplay-platform   services behind traits with mocks (no Qt)
 crates/rowplay-viewmodel  Qt-free UI logic: navigation, dates, settings, screens
 crates/rowplay-app        qtbridge binary, QML shell, Qt Quick 3D
 crates/rowplay-fixtures   dev-only loader for tests/fixtures
-qml/                      QML modules            tests/fixtures/  golden parity JSON
-assets/  i18n/  tools/    assets, locales, pipeline scripts
+qml/                      QML modules            tests/fixtures/  rowplay-studio data
+assets/  i18n/  tools/    assets, Qt Linguist catalogues, pipeline scripts
 docs/                     roadmap, source map, Qt Bridges notes, ADRs
 .kiro/specs/              per-phase requirements / design / tasks
 ```

@@ -1,5 +1,12 @@
 # rowplay-qt roadmap
 
+> **ADR 0020 (2026-12-07).** rowplay's code is read, never run. The Node
+> tooling named in the phase notes below (the locale converter, the parity
+> generators, the venue baker) and the fixtures it produced were removed; those
+> notes are the historical record of what was delivered and how. Venues are
+> vendored assets with no in-repo generator, and a native builder ported by
+> reading `renderer3dEnvironment.ts` is future work.
+
 ## Blender Direction C pass (in progress)
 
 The owner-approved art direction adds script-generated overcast lighting,
@@ -415,7 +422,7 @@ Foundation (4a):
   `QmlMethodInvoker` pokes, `AtomicBool` cancel, mock-client CI coverage).
 - `Theme.qml`: Studio's `DesignTokens` / `DESIGN.md` ported with light and
   dark palettes following `Qt.styleHints.colorScheme`.
-- i18n: `tools/convert-locales.mjs` converts the six web locales into
+- i18n: the retired locale generator (ADR 0020) converts the six web locales into
   ID-based `.ts` catalogues (message id = the web's dotted key, empty
   `<source>` so `qsTrId` resolves, English fill for the web's per-key
   fallback); `build.rs` runs `lrelease` and bundles `qml_<lang>.qm` into the
@@ -630,9 +637,9 @@ Wayland (`cargo run -p rowplay-app`).
   `SimplexNoise`; pinning `Math.random` (mulberry32, seed `20260913`) before
   the module is imported fixes the permutation. A double bake is
   byte-identical, asserted on every run.
-- `tools/bake-venues/`: one GLB per sport per tier (12 total; the geometry
+- the retired venue baker (ADR 0020): one GLB per sport per tier (12 total; the geometry
   differs at every `environmentDetail` level) plus a contract JSON, all from
-  one command (`tools/bake-venues/bake.sh`). Textures are not baked in —
+  one command (the retired venue baker (ADR 0020)). Textures are not baked in —
   bindings are recorded in the contract, `repeat` is multiplied into the GLB
   UVs, and the procedural water/snow maps are encoded to PNG by the baker's
   own deterministic `node:zlib` encoder. `InstancedMesh` is split into an
@@ -839,7 +846,7 @@ layer** the port leaves at clip identity rather than rewiring the athlete.
   against the web (seat farthest from the feet at the catch, catch grips
   behind the torso; the web source comments predict the exact symptom).
   Fixed fixture-first with a new web-generated fixture
-  (`replay-row-phase-parity.json`, `tools/gen-row-phase-parity.mjs`) that
+  (`replay-row-phase-parity.json`, a retired generator (ADR 0020)) that
   pins the web avatar's seat/sweep/dip-roll mapping per cycle — the corpus
   had no phase coverage, which is how the inversion slipped through.
   Post-fix the row wrist demand sweeps −41°…+178° continuously (previously
@@ -1787,7 +1794,7 @@ Alt+letter on Windows and Linux, as #104 designed it. The spec is
 
 - **Phase 1 (this change): the infrastructure, the menus and the dialogs.**
   - The letters are a table of the desktop supplement in
-    `tools/convert-locales.mjs` (`ACCESS_KEYS`, 13 keys × 6 languages). It
+    the retired locale generator (ADR 0020) (`ACCESS_KEYS`, 13 keys × 6 languages). It
     generates `desktop.mnemonic.<key>` ids (`&Replay`, `重放(&R)`) and stops
     on a letter that is not in its string outside its placeholders.
   - QML asks with `Tr.m`, which gives the plain text on macOS.
@@ -1796,7 +1803,7 @@ Alt+letter on Windows and Linux, as #104 designed it. The spec is
     is held. Menus, and the zh and ja texts, keep Qt's underline.
   - In use on the application menu, About included, the sort menu, the
     logout dialog and the About dialog's standard button.
-  - `i18n_parity` lists the contexts and fails on a letter missing from its
+  - the retired `i18n_parity` test (ADR 0020) listed the contexts and failed on a letter missing from its
     string, a letter shared in one context, a key with letters in some
     languages only, an unlisted `Tr.m` id, and an Alt+letter shortcut.
   - The gate walk's keyboard contract presses every letter and holds Alt in

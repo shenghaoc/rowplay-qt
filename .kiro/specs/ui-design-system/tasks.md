@@ -502,7 +502,7 @@ first. A stack of five PRs, merged bottom-up: `ui/focus-ring-high-contrast`
   - [x] T13.2 Each catalogue carries an app-owned `MAC_APPLICATION_MENU`
     title for "Preferences..." (`src/macos_app_menu.rs`); the English one
     pins all seven of Qt's application-menu titles, since `qtbase_en.qm` is
-    empty. Not a `Tr.t` id: `i18n_parity` is unaffected.
+    empty. Not a `Tr.t` id: the retired `i18n_parity` test (ADR 0020) is unaffected.
   - [x] T13.3 The gate asks Qt's `MAC_APPLICATION_MENU` context for About,
     Preferences and Quit after each live switch, through all six languages
     and back to English, and asserts the titles (every walk, on Linux,

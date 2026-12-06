@@ -1,3 +1,5 @@
+> **Superseded (ADR 0020, 2026-12-07).** The bake pipeline this spec describes was removed; the venues are vendored assets with no in-repo generator. Kept as the record of how they were made.
+
 # Phase 6a — Venue baking pipeline: requirements
 
 Bakes the web app's procedural replay venues (RowErg regatta basin, SkiErg
@@ -18,7 +20,7 @@ validation. No runtime changes in this PR.
 
 ## R2 — The baker
 
-- R2.1 `tools/bake-venues/bake.mjs` runs from the repo root with one command,
+- R2.1 the retired venue baker (ADR 0020) runs from the repo root with one command,
   reads the pinned `reference/rowplay` checkout (fails with a clear error if
   missing) and writes 12 GLBs — one per sport (`rower`, `skierg`, `bike`) per
   quality tier (`low`, `medium`, `high`, `ultra`) — plus one contract JSON per
@@ -56,7 +58,7 @@ validation. No runtime changes in this PR.
 
 ## R3 — Blender hygiene pass
 
-- R3.1 `tools/bake-venues/cleanup.py` runs under
+- R3.1 the retired venue baker (ADR 0020) runs under
   `blender --background --python`, single-threaded with `PYTHONHASHSEED=0`
   (the reproducibility guards the web's own rig authoring uses), over every
   staged GLB. It drops degenerate geometry (zero-area faces, loose verts) and

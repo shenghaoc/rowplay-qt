@@ -227,7 +227,7 @@ binding with zero Rust involvement.
 Caveat found while wiring this up (Qt, not qtbridge): ID-based `.ts` files
 must have an **empty `<source>`** for `lrelease` to emit the id lookup —
 with a non-empty source, `qsTrId` silently misses even though
-`qsTranslate(context, source)` hits. `tools/convert-locales.mjs` generates
+`qsTranslate(context, source)` hits. the retired locale generator (ADR 0020) generates
 the canonical shape (`<source></source>`, English kept in `<oldsource>`).
 
 Suggestion: still worth exposing the engine (or a `set_ui_language` helper)
@@ -1632,7 +1632,7 @@ variant's object graph:
   attributing whatever remains to the ghost geometry.
 - **Desktop-supplement locale keys** (Phase 5c). The web has no UI toggle
   for reduce-motion, so there's no locale key for it. The converter
-  (`tools/convert-locales.mjs`) gained a `DESKTOP_SUPPLEMENT` map that
+  (the retired locale generator (ADR 0020)) gained a `DESKTOP_SUPPLEMENT` map that
   injects desktop-only keys with the English value into all six locales,
   keeping the pipeline as the single source. The i18n parity test pins at
   909 = 908 web + 1 supplement.

@@ -139,17 +139,18 @@ and the letter is underlined while Alt is held (ADR 0019). macOS has none.
   its `Accessible.name` from `Tr.t("key")`, where the key is a web key or a
   supplement id. `Tr.m` returns `desktop.mnemonic.key`, the text with its
   `&`, on Windows and Linux, and the plain text on macOS.
-- The letters are a table of the desktop supplement in
-  `tools/convert-locales.mjs` (`ACCESS_KEYS`), one letter per language.
+- The letters are marked in the `desktop.mnemonic.<key>` entries of
+  `i18n/*.ts` (desktop supplement), one letter per language, edited by hand
+  (ADR 0020).
   en, de, es and fr mark a letter of the word (`&Replay`); zh and ja add
   the Latin letter in brackets (`重放(&R)`). A letter is never taken from
-  inside a `{name}` placeholder (`A&bout {app}`). Regenerate the catalogues
-  after changing it.
+  inside a `{name}` placeholder (`A&bout {app}`).
 - A letter is unique within its context: a menu, a dialog, a window. The
-  contexts are listed in `crates/rowplay-viewmodel/tests/i18n_parity.rs`,
-  which fails on a letter missing from its string, a letter used twice in
+  contexts were listed in the retired `i18n_parity` test (ADR 0020), which
+  failed on a letter missing from its string, a letter used twice in
   one context, a key with letters in some languages only, an unlisted
-  `Tr.m` id, and a shortcut that takes Alt+letter.
+  `Tr.m` id, and a shortcut that takes Alt+letter; review applies those rules
+  now.
 - Only stock controls take an access text. The style strips the `&`,
   underlines the letter and binds Alt+letter.
 - A dialog with access keys gets an `AccessKeyCues` beside it, so its

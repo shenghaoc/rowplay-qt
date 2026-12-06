@@ -11,7 +11,7 @@
 | Dashboard | `Views/DashboardView.swift`, `Views/MetricTile.swift` | `src/routes/dashboard/` | `qml/RowPlay/DashboardScreen.qml`, `MetricTile.qml` | `rowplay_viewmodel::dashboard` |
 | Workout detail | `Views/WorkoutDetailView.swift` | `src/routes/workout/` | `qml/RowPlay/DetailScreen.qml` | `rowplay_viewmodel::detail` |
 | Stroke analysis | `Views/WorkoutStrokeAnalysisView.swift` | `replay` chart derivations | `qml/RowPlay/StrokeAnalysisPanel.qml` | `rowplay_viewmodel::strokes` |
-| i18n | — | `src/lib/i18n*.ts`, `src/lib/locales/*.ts` | `qml/RowPlay/Tr.qml` (singleton) | `tools/convert-locales.mjs`, `crates/rowplay-app/build.rs`, `crates/rowplay-viewmodel/tests/i18n_parity.rs` |
+| i18n | — | `src/lib/i18n*.ts`, `src/lib/locales/*.ts` | `qml/RowPlay/Tr.qml` (singleton) | the retired locale generator (ADR 0020), `crates/rowplay-app/build.rs`, the retired `i18n_parity` test (ADR 0020) |
 
 ## `rowplay-viewmodel` crate
 
@@ -149,7 +149,7 @@ view-model where the axis is data-driven (pace axis).
 
 ## i18n pipeline
 
-Conversion (`tools/convert-locales.mjs`, Node ≥ 22 type stripping, no deps):
+Conversion (the retired locale generator (ADR 0020), Node ≥ 22 type stripping, no deps):
 
 1. Import the six `reference/rowplay/src/lib/locales/*.ts` (named exports).
 2. Flatten to dotted keys (908 per locale; identical key sets — verified).
@@ -195,7 +195,7 @@ mirrors it into a `language` property; `Main.qml` binds
 Startup: the backend's `Default` reads preferences before QML loads, so the
 first binding already carries the stored language.
 
-Parity tests (`crates/rowplay-viewmodel/tests/i18n_parity.rs`, Qt-free):
+Parity tests (the retired `i18n_parity` test (ADR 0020), Qt-free):
 
 - parse the six committed `i18n/rowplay_*.ts`; assert identical id sets and
   908 ids; assert every `<source>` matches across locales; assert `{var}`

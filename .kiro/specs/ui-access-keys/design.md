@@ -5,12 +5,12 @@ where each part lives.
 
 ## Data
 
-`tools/convert-locales.mjs`, `ACCESS_KEYS`: a table of the desktop
+the retired locale generator (ADR 0020), `ACCESS_KEYS`: a table of the desktop
 supplement, a map from a web key or a supplement id to a letter per
 language. `markAccessKey(language, text, letter)` writes the access text,
 skipping `{name}` placeholders. The generator adds `desktop.mnemonic.<key>`
 to each catalogue after the web keys and the rest of the supplement, with
-the supplement's note, and `i18n_parity` reads the declared ids from the
+the supplement's note, and the retired `i18n_parity` test (ADR 0020) reads the declared ids from the
 table (`declared_access_keys`).
 
 ## QML
@@ -29,7 +29,7 @@ table (`declared_access_keys`).
 
 ## Tests
 
-- `crates/rowplay-viewmodel/tests/i18n_parity.rs`:
+- the retired `i18n_parity` test (ADR 0020):
   - `access_key_contexts()` lists the contexts, each with its QML file and
     keys. The sort menu's keys come from
     `rowplay_viewmodel::library::sort_fields`, and its file must contain
@@ -53,14 +53,14 @@ table (`declared_access_keys`).
   are off, which it must say exactly on macOS.
 - `crates/rowplay-app/tests/qml/GateKeys.qml`: `holdAlt`, `releaseAlt`
   and `pressAlt` send the walk's Alt chords, so the app's QML names no Alt
-  modifier (the `i18n_parity` check above).
+  modifier (the retired `i18n_parity` test (ADR 0020) check above).
 
 ## Phase 2
 
 - Push buttons: `common.replay`, `landing.exploreDemo`, `landing.connect`,
   `token.connect`, `settings.syncIncremental`, `settings.syncFull`,
   `sync.retry`, `workoutList.compareCancel`, `liveMode.refresh`,
-  `replay.closePanel` and About's `about.openLogFolder`. Each screen becomes a context in `i18n_parity`,
+  `replay.closePanel` and About's `about.openLogFolder`. Each screen becomes a context in the retired `i18n_parity` test (ADR 0020),
   together with the shell's menu button and toolbar.
 - Settings rows (`common.demoMode`, `settings.reduceMotion`,
   `liveMode.enabled`, `replay.quality`, `settings.timezoneLabel`,

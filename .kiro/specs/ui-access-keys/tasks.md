@@ -3,7 +3,7 @@
 Ticked in the pull request that delivers them.
 
 - [x] T1 Phase 1 data.
-  - [x] T1.1 `ACCESS_KEYS` in `tools/convert-locales.mjs` for the
+  - [x] T1.1 `ACCESS_KEYS` in the retired locale generator (ADR 0020) for the
     application menu (About included), the sort menu, the logout dialog
     and the About dialog: 13 keys × 6 languages, a table of the desktop
     supplement. Bad rows stop the generator, and a letter is never taken
@@ -18,7 +18,7 @@ Ticked in the pull request that delivers them.
   - [x] T2.3 The logout dialog's and About's standard buttons use `Tr.m`.
   - [x] T2.4 `AccessKeyCues`: a dialog's underline only while Alt is held.
 - [x] T3 Phase 1 tests.
-  - [x] T3.1 `i18n_parity`: the context list, letter, uniqueness,
+  - [x] T3.1 the retired `i18n_parity` test (ADR 0020): the context list, letter, uniqueness,
     completeness, `Tr.m` id and Alt-chord checks, and a parser test.
   - [x] T3.2 The gate walk's access-key contract (20 lines), required by
     `qml_runtime_gate.rs` except on macOS, where it must report off.

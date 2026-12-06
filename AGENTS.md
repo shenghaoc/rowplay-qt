@@ -25,9 +25,9 @@ crates/rowplay-fixtures/   # dev-only loader for tests/fixtures
 qml/                       # QML modules (RowPlay/qmldir, Main.qml, Theme/Tr singletons, screens) + rowplay.qrc
 assets/                    # vendored .glb / textures / icon with provenance (ASSET_PROVENANCE.md)
 packaging/                 # Phase 9 manifests: macOS Info.plist, Linux .desktop + AppStream, Windows Inno Setup script
-i18n/                      # generated ID-based Qt .ts catalogues (never hand-edited; see "Internationalisation")
-tools/                     # asset / locale / fixture pipeline scripts (Python, Node, Blender); tools/package/ builds the installers
-tests/fixtures/            # golden parity JSON from rowplay-studio + manifest.json + PROVENANCE.md
+i18n/                      # ID-based Qt .ts catalogues, maintained directly (see "Internationalisation")
+tools/                     # asset / fixture / packaging scripts (Python, shell, Blender); tools/package/ builds the installers
+tests/fixtures/            # plain-data fixtures copied from rowplay-studio + manifest.json + PROVENANCE.md
 docs/                      # roadmap.md, source-map.md, qt-bridges-notes.md, design-system.md, decisions/ (ADRs)
 .kiro/specs/               # per-phase requirements / design / tasks
 reference/                 # git-ignored checkouts of rowplay and rowplay-studio (never committed)
@@ -50,7 +50,7 @@ need, with provenance (source repo, path, commit, SHA-256).
 
 ```bash
 cargo build                                   # Qt-free default members (core, platform, viewmodel, fixtures)
-cargo test                                    # unit + parity + i18n tests without Qt
+cargo test                                    # unit + fixture tests without Qt
 cargo test --workspace                        # also the app crate (needs Qt 6.11)
 ROWPLAY_KEYRING_TESTS=1 cargo test -p rowplay-platform   # opt-in OS keychain round trip
 cargo fmt --all -- --check
@@ -414,9 +414,9 @@ other half of the walk.
 The workers may be skipped at job level because they are not required
 checks.
 
-Rust caches (`Swatinem/rust-cache`) across the four workflows: `ci.yml`,
-`nightly.yml` and `release.yml` use them, and `venue-bake-check.yml` keeps
-none. Measured against the repository's 10 GB cache limit:
+Rust caches (`Swatinem/rust-cache`) across the three workflows: `ci.yml`,
+`nightly.yml` and `release.yml` use them. Measured against the repository's
+10 GB cache limit:
 - **Only `main` saves them** (`save-if: github.ref == 'refs/heads/main'`).
   A pull request, a branch dispatch or a tag run restores `main`'s cache
   and rebuilds what changed; the nightly and release runs on `main` save.
@@ -539,8 +539,9 @@ extended by the Phase 4 view-model crate).
 - **rowplay-core** — pure domain logic. It may use `serde`, `serde_json`,
   `regex`, `chrono` and `chrono-tz`; it must not depend on Qt, perform file or
   network I/O, or read the clock beyond `datetime::now_*`. Everything with a
-  web equivalent has a parity test. `serde_json` is there for the Concept2
-  payload mapper (`concept2`), which takes byte slices.
+  web equivalent has a test re-expressed from the web's own suite or
+  hand-computed. `serde_json` is there for the Concept2 payload mapper
+  (`concept2`), which takes byte slices.
 - **rowplay-platform** — non-UI services as traits with production and mock
   implementations: `TokenStore` (`KeyringTokenStore` over the OS keychain),
   `WorkoutCache` (`SqliteWorkoutCache` over rusqlite), `Concept2Client`
@@ -588,76 +589,56 @@ we author, with GPL tooling (0002); `.glb` only, Blender authoring, no
 USDZ (0003); procedural-sky IBL, no external HDRIs, with script-generated baked
 skies allowed (0004, 0016); authored assets from reviewed generation scripts
 or, for hand-modelled ones, a reviewed `.blend` plus a deterministic export and
-validation script (0016); bake venues rather than
-port `renderer3dEnvironment.ts` (0005), except the rowing venue, whose land
-and vegetation (Blender Phase 3) and structures, furniture and island (Blender
-Phase 4) are authored (0016); Rust core first (0006); Plasma integration
+validation script (0016); the web's code is read, never run, and the baked
+venues are vendored assets with no in-repo generator (0020, superseding 0010):
+a native builder ported from `renderer3dEnvironment.ts` by reading it is future
+work, not started. The rowing venue's land and vegetation (Blender Phase 3)
+and structures, furniture and island (Blender Phase 4) are already authored
+(0016); Rust core first (0006); Plasma integration
 through Qt and freedesktop only, with Fusion in the portable AppImage and
 no bundled `org.kde.desktop`, KDE Frameworks, or desktop detection in
 product code or tests (0018). Never run host KDE binaries with the app's
 Qt on the loader path, or load host KDE QML modules into the bundled Qt.
 
-## Parity is the test oracle
+## Ports are read, never run
 
-- Every ported web helper gets a golden-fixture test or a test re-expressed
-  from the web `*.test.ts` suite. Compare floats with a per-fixture tolerance
-  and state it in the test.
-- If the web and Swift versions disagree, the web wins unless Studio's source
-  map documents a deliberate deviation (for example the interpolated finish
-  crossing). Record every divergence in `docs/source-map.md`.
-- Fixtures under `tests/fixtures/` are never edited by hand; refresh them with
-  `tools/vendor-fixtures.py` and update `PROVENANCE.md`.
-- Replay-related fixtures may land early with `#[ignore]` tests that name the
-  phase that will enable them.
-- Enable the ignored fixture *before* porting to it, not after: three
-  geometry defects in Phase 7 (two in slice 1, the palm-normal facing in
-  slice 2) all looked correct in isolation with passing unit tests and were
-  caught only because a fixture consumed them. Unit tests cannot substitute
-  for parity fixtures on geometry code.
-- A green parity suite means the *covered surface* agrees, not that the port
-  is correct. Phase 7's rower rig stroked backwards against the web for two
-  slices because the corpus covered the web's static rig contracts but had
-  zero samples of the stroke-phase calibration — Studio (the only source for
-  it) was itself inverted, and nothing failed. When porting a calibration or
-  a mapping (not just pure functions), ask what fixture consumes it; if the
-  answer is nothing, write the web-derived fixture first
-  (`tools/gen-row-phase-parity.mjs` is the pattern: evaluate the pinned web
-  commit under Node, record source hashes inside the JSON).
-- Record what the web *renders*, not how the web *computes*. A generator
-  that re-derives the web's formula in JavaScript inherits whatever the
-  porter believed at port time and then asserts the port matches itself; it
-  can only ever confirm the port's own reading of the source. A generator
-  that builds the web's real object and samples its animated output records
-  independent observables, so a wrong channel or a missing layer shows up as
-  a diff. Phase 7's `replay-row-phase-parity.json` re-implemented
-  `OAR_YAW_CATCH + handleTravel·span` in the generator (the port's own
-  channel choice) and passed; the audit's `replay-rig-phase-parity.json`
-  sampled the avatar's rendered transforms and caught that the web actually
-  drives the oar from `armDraw` — a 1.05 rad error, plus the reach solve the
-  port never composed. Where a quantity is only reachable as a pure function,
-  record that function's *inputs and output* at each sample and feed them to
-  the port verbatim; and have the generator assert its reconstruction equals
-  the rendered value, so wrong observables cannot be recorded silently.
+rowplay-qt is ported by **reading** rowplay's source and writing the idiomatic
+Rust / QML equivalent, as in oxpinyin. We never run rowplay's code (its
+TypeScript, under Node or a browser) to obtain expected behaviour, and nothing
+in this repository exists to run it or holds content produced by running it
+(ADR 0020). No script installs or calls Node, no workflow sets it up, and no
+fixture is a recording of the web's output.
+
+- Every ported web helper gets a test re-expressed from the web `*.test.ts`
+  suite, or hand-computed expected values with the arithmetic shown. Compare
+  floats with a tolerance and state it in the test.
+- Fixtures under `tests/fixtures/` are plain copies of rowplay-studio's data
+  (redacted Concept2 payloads and Studio-semantics helpers), never edited by
+  hand; refresh them with `tools/vendor-fixtures.py` and update
+  `PROVENANCE.md`. A new fixture is hand-authored or copied from Studio with
+  its provenance recorded; never one recorded from running the web.
+- If the web and Swift versions disagree, the web's *source* wins unless
+  Studio's source map documents a deliberate deviation (for example the
+  interpolated finish crossing). Record every divergence in
+  `docs/source-map.md`.
+- When porting a calibration or a mapping (not just a pure function), read the
+  web's whole chain, from the channel it is driven by to the value it renders,
+  and write down the channel and the layer order in the port's module docs. A
+  port that matches the shape of the web's architecture but not its law can be
+  wrong while every test is green: Phase 7's rower rig stroked backwards, and
+  its oar rode the wrong channel, because the port's own reading of the source
+  was never checked against the source's own wiring. Re-read the source when a
+  test written from the port's reading passes too easily.
 - Residuals cannot validate orientation: a re-solve absorbs an orientation
   error and reports convergence, so a contact residual measures "did the
   solver find *a* solution", not "is the solution anatomically real" (Phase
   7 slice 3: the left scull shaft pointed outboard with green residuals).
   Orientation claims need anatomy assertions — shaft directions, twist
   budgets, envelope checks — not just closed contacts.
-- The harness is a suspect equal to the port. Four parity failures turned
-  out to be instrument faults, each presenting as an apparent port defect: a
-  corpus that re-derived the web's formula (agreeing with the port by
-  construction), a recorder animating the avatar detached from a scene graph
-  (an early return collapsed its targets to the pelvis), a recorder that
-  mirrored one side's inputs into the other, and — on the Rust side of the
-  harness — serde_json's default float parser landing 1 ULP off the
-  fixtures' long literals, silently perturbing every float-bearing corpus's
-  parsed inputs. The round-trip through the file is part of the instrument:
-  every float literal in every fixture must read back bit-identical to its
-  nearest double through the parser the tests use
-  (`crates/rowplay-fixtures/tests/float_roundtrip.rs` asserts it over the
-  whole fixtures directory). When a parity comparison fails, verify the
-  recorder and the round-trip before changing port code.
+- A test that mirrors the port's own formula agrees with the port by
+  construction. Prefer expectations that come from a different route: the
+  source's own tests, hand arithmetic, or an invariant (rigid lengths,
+  symmetry, continuity).
 
 ## Blender athlete and contact work
 
@@ -796,24 +777,20 @@ Concept2 token. Cache failures never silently fall back to demo data.
 
 ## Internationalisation
 
-The six web locales are the string source, plus a small desktop
-supplement. `tools/convert-locales.mjs` (Node ≥ 23.6, no dependencies)
-regenerates the ID-based Qt catalogues in `i18n/` from
-`reference/rowplay/src/lib/locales/*.ts` and its own `DESKTOP_SUPPLEMENT`;
-the committed `.ts` files are build inputs (`build.rs` runs `lrelease` and
-bundles `qml_<lang>.qm` into the rcc at `:/qt/qml/RowPlay/i18n/`). Rules:
+The six web locales are the string source, plus a small desktop supplement.
+The ID-based Qt Linguist catalogues `i18n/*.ts` are the **source of truth and
+are maintained directly** (ADR 0020): there is no generator and no
+regeneration test. The web's locale files are read when a string is added or
+changed, never executed. The committed `.ts` files are build inputs
+(`build.rs` runs `lrelease` and bundles `qml_<lang>.qm` into the rcc at
+`:/qt/qml/RowPlay/i18n/`); `i18n/README.md` has the editing rules. Rules:
 
 - The message id is the web's dotted key; `<source>` must stay **empty** (a
   non-empty source silently breaks `qsTrId` lookup — qt-bridges-notes #12);
   the English text lives in `<oldsource>`.
-- Never hand-edit `i18n/*.ts`; re-run the generator and commit the result.
-  `cargo test -p rowplay-viewmodel --test i18n_parity` fails on stale files
-  (when `reference/` exists), on key-set drift, on extra placeholders, on a
-  supplement entry whose placeholder set differs between languages and on
-  any `Tr.t("…")` id in `qml/` that is neither a web key nor a supplement id.
-  Without `reference/` (CI) it checks the unmarked ids against the web key
-  set's pinned count and fingerprint (`WEB_KEYS`); a web pin bump that
-  changes the keys updates both, from the test's failure message.
+- Edit all six catalogues together: the same ids, the same `{name}`
+  placeholders (a translation may drop one, as the web's may, never add one).
+  Every `Tr.t("…")` id in `qml/` must be a web key or a supplement id.
 - The language preference drives `Qt.uiLanguage`; `QQmlApplicationEngine`
   reloads the catalogues live.
 - New UI strings use a web key first, wherever one fits; a wording
@@ -829,18 +806,17 @@ bundles `qml_<lang>.qm` into the rcc at `:/qt/qml/RowPlay/i18n/`). Rules:
 - Access keys (ADR 0019): a stock control with an access key takes
   `Tr.m("key")` as its text and `Tr.t("key")` as its `Accessible.name`,
   where the key is a web key or a supplement id. `Tr.m` is the plain text on
-  macOS. Its letter goes in the supplement's `ACCESS_KEYS` table in
-  `tools/convert-locales.mjs`, one per language and never inside a `{name}`
-  placeholder, and the key in its context in `i18n_parity`'s
-  `access_key_contexts()`. A dialog with access keys gets an
-  `AccessKeyCues`. Never mark a letter in a QML string by hand, and never
-  bind an Alt+letter `Shortcut`.
+  macOS. Its letter is marked in the `desktop.mnemonic.<key>` catalogue entry
+  of each language, one per language and never inside a `{name}`
+  placeholder, unique within its context (menu or dialog). A dialog with
+  access keys gets an `AccessKeyCues`. Never mark a letter in a QML string by
+  hand, and never bind an Alt+letter `Shortcut`.
 - Qt's own strings follow the same switch (#80, ADR 0013): `build.rs`
   compiles each `qml_<lang>.qm` with a dependency on Qt's `qtbase_<lang>.qm`,
   embedded beside it, plus the macOS application menu's Settings title from
   `crates/rowplay-app/src/macos_app_menu.rs`. That title is Qt's
   `MAC_APPLICATION_MENU` context, not a `Tr.t` id or a web key, so it lives
-  outside `i18n/` and `i18n_parity` never sees it; the QML gate checks it.
+  outside `i18n/`; the QML gate checks it.
 
 ## Review priorities
 
@@ -962,13 +938,13 @@ Each rule exists because the failure happened.
   point while the web aims it at the terminal *origin* and lets the wrist
   bone absorb the offset, and the port closed on the contract's authored
   palm point where the web overrides it per sport. Both differences were
-  visible only by **driving the web's own code** — the "the Node harness
-  cannot drive the hero chain" assumption in the issue was wrong, and one
-  headless install of the real controller turned three weeks of
-  architectural explanation into two measured arithmetic errors
-  (2026-09-21). When a defect is attributed to an architecture the port
-  copies, drive the original and measure it before writing the
-  attribution into a comment or a doc.
+  found by executing the web's own code at the time (2026-09-21), which
+  turned three weeks of architectural explanation into two arithmetic
+  errors. That route is closed (ADR 0020, the web's code is read, never
+  run), but both laws are stated in the web's source. When a defect is
+  attributed to an architecture the port copies, **read the original's
+  source for the law** (what the chain aims at, what it overrides per
+  sport) before writing the attribution into a comment or a doc.
 - **A widened tolerance and a skipped window are the same defect wearing
   different clothes.** The guard's two carved-out cycle windows were the
   record of issue #40 for two phases; the fix deleted them rather than
@@ -987,8 +963,10 @@ Each rule exists because the failure happened.
   2.1x, against the web's sweep-worst elbow step at another step: compare
   like with like, the same step against the same step.)
   When a fix moves a number most of the way, compare the *structure* of
-  the remaining error against the oracle's, and file it by name instead of
-  letting a green assert imply the mechanism is gone.
+  the remaining error against whatever reference you have (that oracle was a
+  recording of the web, retired by ADR 0020; today it is the source's own
+  tests, constants and invariants), and file it by name instead of letting a
+  green assert imply the mechanism is gone.
 - **A closing keyword is a scope wider than the sentence it sits in.**
   GitHub treats `close` / `fix` / `resolve` in **any tense**, followed by
   an issue reference, as closing that issue — in **commit bodies** and PR
