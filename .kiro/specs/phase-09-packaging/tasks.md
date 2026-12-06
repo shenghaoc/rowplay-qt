@@ -69,6 +69,31 @@
   (R1.2). Measured on the Windows leg of `release.yml` (run 35449652423,
   first attempt): launch check ok in 2.8 s under the native platform,
   `…-setup.exe` 35 MB, `.zip` 54 MB, both with `.sha256`.
+- [x] T6a VC++ runtime (#175, found during #83). windeployqt had staged no
+  `vc_redist.x64.exe` locally or on CI ("VCINSTALLDIR is not set"), so the
+  installer skipped the runtime silently, and the same missing environment
+  left out `dxcompiler.dll` and `dxil.dll`.
+  - The runtime is app-local in both packages (owner decision, after the
+    pattern of Telegram Desktop's Inno Setup installer). `windows.ps1`
+    enters the Visual Studio developer environment and copies the CRT DLLs
+    that `dumpbin /dependents` finds into the one staging tree. It refuses
+    to package if one of them, `dxcompiler.dll` or `dxil.dll` is missing.
+  - The installer stays per-user, never elevates, and no longer ships or
+    runs a redistributable.
+  - Verified on Windows 11 from an unelevated shell (2026-12-06):
+    - `windows.ps1` end to end, then a silent install with no elevation
+      (`Administrative install mode: No`, HKCU, the user's Start menu).
+    - The installed tree and the unzipped zip are byte-identical to the
+      staging tree.
+    - Launch checks pass on the installed exe and on the zip unpacked into
+      a path with a space, and both processes load `VCRUNTIME140*` and
+      `MSVCP140*` from their own folder.
+    - The silent uninstall removed `{app}`, the HKCU entry and the Start
+      menu folder, and kept every file under `%APPDATA%\rowplay` and
+      `%LOCALAPPDATA%\rowplay-qt`.
+    - ISCC refuses a staging tree that lacks a DLL of `/DCrtDlls` (naming
+      it) or holds a `vc_redist.x64.exe`, and `windows.ps1` refuses a CRT
+      folder that lacks an imported DLL.
 - [x] T7 `.github/workflows/release.yml`: package matrix on PR / dispatch /
   tag, draft release with `SHA256SUMS` on tags (R4.1–R4.3).
 - [x] T8 Documentation: ADR 0012 + completed ADR index, README (install,

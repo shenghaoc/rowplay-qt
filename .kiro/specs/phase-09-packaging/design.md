@@ -55,15 +55,52 @@ imports only `QtQuick3D`, which `qml/RowPlay/Replay/*.qml` already imports.
 
 1. `cargo build --release -p rowplay-app` (MSVC).
 2. Stage `rowplay-qt.exe`, `rowplay-qt.ico`, `LICENSE`, `licenses/`.
-3. `windeployqt --release --compiler-runtime --qmldir qml` copies the DLLs,
-   plugins, QML modules and `vc_redist.x64.exe` (the Rust and Qt binaries
-   link the VC++ runtime dynamically).
-4. `launch-check.py` on the staged exe (the `windows` platform).
-5. `ISCC.exe` compiles `packaging/windows/rowplay-qt.iss` (`/DAppVersion`,
-   `/DStageDir`, `/DOutDir`): fixed `AppId` GUID, per-user default with an
-   all-users dialog, optional desktop icon, runs `vc_redist` quietly when it
-   was staged, offers to launch. `Compress-Archive` makes the portable zip.
-6. `Get-FileHash` sidecars.
+3. `windeployqt --release --no-compiler-runtime --qmldir qml` copies the Qt
+   DLLs, plugins, QML modules and Direct3D 12's `dxcompiler.dll` and
+   `dxil.dll`, which it finds in the Windows SDK. Outside a Visual Studio
+   developer environment it warns, leaves those two out and still exits 0;
+   CI's packages lacked them until #175. So unless `VCToolsRedistDir`,
+   `WindowsSdkDir` and `dumpbin` are all present, the script locates Visual
+   Studio with `vswhere` and enters its developer environment
+   (`Launch-VsDevShell.ps1 -Arch amd64`) first. It fails if either DX DLL is
+   missing, or if a `vc_redist*.exe` was staged.
+4. An app-local VC++ runtime next to `rowplay-qt.exe`, in the one staging
+   tree both packages are made from. The Rust and Qt binaries link the
+   runtime dynamically, and neither package installs it machine-wide.
+   - `dumpbin /dependents` lists the imports of every exe and DLL in the
+     tree, delay loads included.
+   - The names in the runtime's DLL families (`vcruntime*`, `msvcp*`,
+     `concrt*`, `vccorlib*`), closed over those DLLs' own imports, are
+     copied from `%VCToolsRedistDir%\x64\Microsoft.VC*.CRT`, never from
+     System32. That folder is `Microsoft.VC143.CRT` in Visual Studio 2022;
+     the windows-2025 runner has Visual Studio 18, whose redistributable was
+     14.52 on 2026-12-03.
+   - A name missing there fails the script, and so does a scan that finds
+     none.
+   - The Universal CRT (`ucrtbase.dll`, `api-ms-win-crt-*`) is part of
+     Windows 10 and 11 and is not copied.
+   - Windows Update does not service these copies. Each release refreshes
+     them with the Visual Studio it was built with (ADR 0012).
+5. `launch-check.py` on the staged exe (the `windows` platform).
+6. `ISCC.exe` compiles `packaging/windows/rowplay-qt.iss` (`/DAppVersion`,
+   `/DStageDir`, `/DOutDir`), and `Compress-Archive` packs the zip, both from
+   the staged tree, so the two packages hold the same files.
+   - The installer has a fixed `AppId` GUID and is per-user only:
+     `PrivilegesRequired=lowest` with no override dialog, so it never asks
+     for elevation.
+   - It installs to `{localappdata}\Programs\rowplay-qt` and registers the
+     uninstall entry under HKCU. It adds a Start-menu shortcut and an
+     optional desktop icon, and offers to launch the app.
+   - `windows.ps1` passes the CRT DLLs it copied as `/DCrtDlls=a.dll;b.dll`.
+     The `.iss` refuses to compile without that list, with a list that omits
+     `vcruntime140.dll`, when a listed DLL is missing from the staging tree
+     (naming it), or with a `vc_redist.x64.exe` in the tree. A hand-run ISCC
+     has to pass the same list.
+   - `[InstallDelete]` drops the `vc_redist.x64.exe` that 0.1.0 installers
+     copied into `{app}`.
+   - Settings, cache and logs live in the user's profile directories, not
+     in `{app}`. Uninstalling leaves them.
+7. `Get-FileHash` sidecars.
 
 ## Linux (`tools/package/linux.sh`)
 
