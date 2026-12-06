@@ -16,7 +16,7 @@ checked by `crates/rowplay-fixtures` tests.
 Redaction policy: see `Concept2/REDACTION.md` (copied from Studio). No fixture
 contains real athlete data, tokens, cookies, or hardware identifiers.
 
-Seven fixtures are generated locally rather than vendored:
+Eight fixtures are generated locally rather than vendored:
 
 - `replay-row-phase-parity.json` pins the web avatar's rower stroke-phase
   calibration (seat slide, oar sweep yaw, oar dip roll per cycle) directly
@@ -76,6 +76,27 @@ Seven fixtures are generated locally rather than vendored:
   `node --experimental-transform-types tools/gen-athlete-oar-parity.mjs`
   (web `node_modules` present; generated on Node 22.23.5, and a second run
   wrote the same bytes).
+- `replay-hull-roll-parity.json` (issue #186) records the RowErg lane's
+  accents as the web **renders** them: the real `CourseRenderer3D.placeAvatar`
+  places the real RowErg avatar under a lane group, and the fixture reads the
+  athlete group's `rotation.z` (the hull roll, damped by the avatar's
+  `rollDamp = 1 − 0.8 · bladeWater`), `position.y` (bob) and `position.z`
+  (surge), and the lane's position and yaw. The renderer needs a DOM and a
+  GPU, so `placeAvatar` runs against a host carrying only the fields it reads
+  (`animPhase`, `reduceMotion`, `sport`, the real `loopAngle` and the RowErg
+  `SPORT_PROFILES` entry read from the source); host and profile throw on any
+  other read. Beside each of the 128 RowErg poses of
+  `replay-rig-phase-parity.json` it records the inputs: the renderer clock
+  and cadence, the cues `animate` returned (observed by wrapping it) and the
+  web motion graph's `bladeWater`. The generator refuses to write unless the
+  roll rebuilt from those inputs equals the rendered one (1e-15), the
+  returned `rollDamp` is `1 − 0.8 · bladeWater`, some samples have their
+  blades fully buried (54 do), every sample renders the same bits again in
+  reverse order, and the reference checkout is the pinned commit with no
+  modified or untracked file. Regenerate with
+  `node --experimental-transform-types tools/gen-hull-roll-parity.mjs`
+  (web `node_modules` present; generated on Node 24.23.0 on Windows, and a
+  second run wrote the same bytes; Node 26 no longer accepts the flag).
 - `replay-ski-arm-closure-parity.json` (issue #44) records the same sweep's
   **absolute** SkiErg arm-closure positions at 280 steps (every eighth step,
   plus every step around the two wrist-refinement snaps, 516–535 and
@@ -161,6 +182,7 @@ its nearest double.
 | `replay-stroke-model-parity.json` | 96504 | `11e3072f42921050af59d33a1e07d3c2475dd94078e2a3daca5a28499c3673a1` |
 | `replay-venue-shadow-parity.json` | 82832 | `e0139e8ec71b9da4245358713a9e962f638459066ed966e25c99d438a75e7c96` |
 | `replay-athlete-oar-parity.json` | 422199 | `18296d13801ae81fc3fdb0b65d7a3b39b972570331316d775c2d791263fc69d1` |
+| `replay-hull-roll-parity.json` | 128414 | `7032b5c0fe6a87f3652047d9925f74da8c05df67707c7e8e87dc9db608cab236` |
 
 ## Phase 5 contact equipment oracle
 

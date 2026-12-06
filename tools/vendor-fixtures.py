@@ -58,6 +58,7 @@ FILES = [
 GENERATED_FIXTURES = {
     "replay-athlete-oar-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
     "replay-contact-equipment-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
+    "replay-hull-roll-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
     "replay-row-phase-parity.json": "4d96480e7c6fb382f800555bd3aa463d9fe5b1a6",
     "replay-rig-phase-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
     "replay-ski-arm-closure-parity.json": "173c6facbcedef419ad39168c5e3e642abb7e57e",
