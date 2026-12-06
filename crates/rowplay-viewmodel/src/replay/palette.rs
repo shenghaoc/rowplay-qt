@@ -113,12 +113,26 @@ pub fn sun_offset(sport: Sport) -> [f32; 3] {
 pub const SHADOW_TARGET_HEIGHT: f32 = 0.55;
 
 /// The sun's elevation above the horizon in degrees, derived from
-/// [`sun_offset`]: the baked SkiErg and BikeErg skies' `sunLatitude` (the web
-/// draws its sun disc along the same offset, `renderer3d.ts` `sun.position`).
+/// [`sun_offset`] as `asin(y / |offset|)`: the baked SkiErg and BikeErg
+/// skies' `sunLatitude` (the web draws its sun disc along the same offset,
+/// `renderer3d.ts` `sun.position`).
+///
+/// The angles are pinned f32 constants, not computed at run time: the skies
+/// were baked from the f32 results of the platform's `asinf`/`atan2f`, which
+/// are not correctly rounded everywhere, so the same expression gave a value
+/// one ULP apart on Windows (MSVC) and on Linux (glibc). The constants are
+/// the f32 values the skies were baked with (`assets/replay/authored/
+/// MANIFEST.json`, checked by `tests/baked_sky_inputs.rs`); a unit test
+/// recomputes each from [`sun_offset`] in f64 and holds it within one f32
+/// ULP. The rower's sky is not baked, so its angles are the correctly
+/// rounded ones.
 #[must_use]
 pub fn sun_elevation_degrees(sport: Sport) -> f32 {
-    let [x, y, z] = sun_offset(sport);
-    (y / (x * x + y * y + z * z).sqrt()).asin().to_degrees()
+    match sport {
+        Sport::Rower => 34.616_096,
+        Sport::Skierg => 56.025_715,
+        Sport::Bike => 52.009_274,
+    }
 }
 
 /// The sun's azimuth in degrees, the baked SkiErg and BikeErg skies'
@@ -126,11 +140,16 @@ pub fn sun_elevation_degrees(sport: Sport) -> f32 {
 /// Qt 6.11) starts the sun at `(0, 0, -1)`, tilts it by the latitude about
 /// X and then turns it by the longitude about Y, so a longitude `b` puts the
 /// sun along `(-sin b, ·, -cos b)`; solving for the web offset gives
-/// `atan2(-x, -z)`.
+/// `atan2(-x, -z)`. Pinned like [`sun_elevation_degrees`]: the SkiErg and
+/// BikeErg values are each one f32 ULP from the correctly rounded angle,
+/// as Linux's `atan2f` returned them when the skies were baked.
 #[must_use]
 pub fn sun_azimuth_degrees(sport: Sport) -> f32 {
-    let [x, _, z] = sun_offset(sport);
-    (-x).atan2(-z).to_degrees()
+    match sport {
+        Sport::Rower => 122.471_19,
+        Sport::Skierg => -122.005_38,
+        Sport::Bike => -50.194_43,
+    }
 }
 
 #[cfg(test)]
@@ -184,6 +203,37 @@ mod tests {
                 (azimuth - expected).abs() < 0.1,
                 "{sport:?}: {azimuth} vs {expected}"
             );
+        }
+    }
+
+    /// One f32 ULP at `value` (the gap to the next float away from zero).
+    fn f32_ulp(value: f32) -> f64 {
+        let next = f32::from_bits(value.to_bits() + 1);
+        (f64::from(next) - f64::from(value)).abs()
+    }
+
+    #[test]
+    fn the_pinned_sun_angles_follow_the_offsets() {
+        // Each pinned angle lies within one f32 ULP of the angle derived
+        // from the web offset in f64 (whose own error, about 1e-16 relative,
+        // is far below an f32 ULP). One ULP rather than half: the SkiErg and
+        // BikeErg values are faithfully, not correctly, rounded (0.59 and
+        // 0.63 ULP from the exact azimuth), because the skies were baked
+        // from Linux's `atan2f`.
+        for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
+            let [x, y, z] = sun_offset(sport).map(f64::from);
+            let elevation = (y / (x * x + y * y + z * z).sqrt()).asin().to_degrees();
+            let azimuth = (-x).atan2(-z).to_degrees();
+            for (what, pinned, exact) in [
+                ("elevation", sun_elevation_degrees(sport), elevation),
+                ("azimuth", sun_azimuth_degrees(sport), azimuth),
+            ] {
+                let error = (f64::from(pinned) - exact).abs();
+                assert!(
+                    error <= f32_ulp(pinned),
+                    "{sport:?} {what}: pinned {pinned} is {error:e} from {exact}"
+                );
+            }
         }
     }
 
