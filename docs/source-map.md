@@ -135,6 +135,36 @@ rowplay-studio `main` is still `3d406a5b7677372de35fb0817c7133a2589c6564`.
 | --- | --- | --- |
 | `renderer3d.ts` `placeAvatar` (hull roll `(ambientRoll + strokeRoll) · rollDamp`, bob, surge, lane position and yaw) with `renderer3dRowAvatar.ts`'s `rollDamp = 1 − 0.8 · bladeWater` | `course::accents` (`BURIED_BLADE_ROLL_DAMPING`), `AccentCues::from_graph`, `course::place` | `tools/gen-hull-roll-parity.mjs` → `replay-hull-roll-parity.json`, the 128 RowErg rig-phase poses, 54 of them with the blades fully buried. `the_accents_match_the_web_rendered_lane` feeds each sample's recorded inputs to `accents` and `place` (roll, bob and surge within 1e-15; lane position and yaw within 1e-13). `the_rower_roll_from_its_motion_graph_matches_the_web` composes the roll from the pose through the port's motion graph (cues within 1e-12, roll within 1e-13). Without the damping both fail at the first sample. The runtime gate logs each blade leaf's scene position and, at the mid-drive shot, holds the hull roll the two buried blades imply (`asin(Δy / span)`) within the web's largest buried roll in the fixture, 0.0145 rad. |
 
+## Blender Phase 5.4 governance (2026-09-27)
+
+Started from verified live `main`
+`8cb4fc48a1a78ddf8905c17ba72c737b15dfaccc` (merged recommendation #139),
+checking GitHub's API and remote ref before starting. Both reference
+repositories' current `main` still match the pins above; the ignored local
+checkouts are at those commits.
+
+[ADR 0020](decisions/0020-reviewed-cc0-athlete-source.md) records the owner's
+accepted Route 3A and complete-athlete 60k target / 75k ceiling. Its source
+exception is only `rowplay`'s
+`static/replay-assets/source/rowplay-human-base-male-v1.4.1.blend` at the web
+pin: 2,246,454 bytes, SHA-256
+`1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457`.
+The working file matches its pinned Git object and the immutable Phase 5.2
+source record. CC0 anatomical base and MIT RowPlay modifications keep their
+distinct provenance; tooling remains GPL. The governance layer incorporates
+no human asset bytes and changes no runtime, fixture or historical evidence.
+
+The approved replacement is an intentional visual divergence. It preserves
+Rust replay state/timing, motion graph, 225-float frame, sport semantics,
+equipment/target ownership, 19 semantic bones, 32 helper roles/hierarchy and
+the digit-chain/solver concepts. Actual transforms, helper geometry, digit
+lengths, closure calibration, all weights and final skin acceptance must be
+re-derived from the final modelled anatomy. V4 remains active pending those
+implementation and acceptance gates; its bytes and audit evidence remain
+historical inputs after switching. Phase 5.4 is authorized, not complete;
+Phase 5.0's corrected reference and equipment stay fixed, with whole-system
+fit deferred to Phase 6 and water effects to Phase 7.
+
 ## Blender Phase 5.0–5.1 contact audit (2026-09-27)
 
 Started from live `main` `2b13e718f4102add40b461d8d581fd5a87cd2da5`;
