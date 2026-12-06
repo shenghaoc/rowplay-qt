@@ -2,8 +2,8 @@
 // ID-based translation helper.
 //
 // `t(id, vars)` resolves the web app's dotted message ids ("dashboard.title")
-// through qsTrId — the .qm bundles in :/qt/qml/RowPlay/i18n/ are generated
-// from the web locales with those ids (tools/convert-locales.mjs) — and
+// through qsTrId — the .qm bundles in :/qt/qml/RowPlay/i18n/ are compiled
+// from the i18n/*.ts catalogues, keyed by those ids — and
 // interpolates {name} placeholders exactly like the web's `interpolate`
 // (src/lib/i18n.ts): a replaceAll per variable with String(value).
 //
@@ -20,7 +20,7 @@ QtObject {
     readonly property bool accessKeys: Qt.platform.os !== "osx" && Qt.platform.os !== "macos"
 
     /// `t()` with the access key marked, for the controls of an access-key
-    /// context (each is listed in crates/rowplay-viewmodel/tests/i18n_parity.rs):
+    /// context (ADR 0019 lists them):
     /// the generated `desktop.mnemonic.<id>` ("&Dashboard", "仪表板(&D)") on
     /// Windows and Linux, the plain id on macOS. The stock control strips the
     /// `&` for display and binds the letter itself: Alt+letter on a button,

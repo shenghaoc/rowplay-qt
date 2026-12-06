@@ -27,7 +27,6 @@ expect() {
 expect false "PR #135's paths (docs/, .kiro/, AGENTS.md, tools/blender/README.md)" \
   docs/roadmap.md docs/decisions/0017-athlete-contact.md docs/blender-audit.md \
   .kiro/specs/blender-05-athlete-contact/tasks.md AGENTS.md tools/blender/README.md
-expect false "tools/bake-venues/README.md" tools/bake-venues/README.md
 expect false "tools/README.md" tools/README.md
 expect false "root README, shims" README.md CLAUDE.md GEMINI.md
 expect false "licences" LICENSE LICENSES/MIT.txt LICENSES/GPL-3.0-or-later.txt
@@ -40,9 +39,7 @@ expect true "crates/ Markdown" crates/rowplay-core/README.md
 expect true "qml/" qml/RowPlay/Main.qml
 expect true "qrc" qml/rowplay.qrc
 expect true "Python tool" tools/vendor-fixtures.py
-expect true "Node tool" tools/convert-locales.mjs
 expect true "Blender script" tools/blender/build_all.py
-expect true "bake script" tools/bake-venues/bake.mjs
 expect true "packaging script" tools/package/linux.sh
 expect true "the classifier itself" tools/ci/change-scope.sh
 expect true "tool Markdown other than a README" tools/blender/notes.md

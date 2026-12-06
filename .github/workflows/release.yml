@@ -7,11 +7,10 @@
 # frames and exits 0 — see tools/package/launch-check.py).
 #
 # Runs on every pull request that touches a packaging input, so the scripts
-# cannot rot unexercised (the venue-bake workflow learned that the hard
-# way); nightly on main; on manual dispatch; and on a `v*` tag, where the
-# artifacts are also attached to a *draft* GitHub release for the author to
-# publish — the only route by which a release artifact is ever published
-# (AGENTS.md).
+# cannot rot unexercised; nightly on main; on manual dispatch; and on a `v*`
+# tag, where the artifacts are also attached to a *draft* GitHub release for
+# the author to publish — the only route by which a release artifact is ever
+# published (AGENTS.md).
 #
 # A pull request packages Linux only. The macOS and Windows packages are
 # built nightly, on dispatch and on tags: every Cargo.lock bump touches a

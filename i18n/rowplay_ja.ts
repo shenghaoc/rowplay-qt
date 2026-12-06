@@ -5034,163 +5034,163 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     <message id="settings.reduceMotion">
         <source></source>
         <oldsource>Reduce motion</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>視差効果を減らす</translation>
     </message>
     <message id="settings.demoMode">
         <source></source>
         <oldsource>Demo mode</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>デモモード</translation>
     </message>
     <message id="common.back">
         <source></source>
         <oldsource>Back</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>戻る</translation>
     </message>
     <message id="replay.noStrokeDataHint">
         <source></source>
         <oldsource>Replay needs per-stroke data</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>リプレイにはストロークデータが必要です</translation>
     </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>バージョン {version}</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
         <oldsource>Check now</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>今すぐ確認</translation>
     </message>
     <message id="liveMode.neverUpdated">
         <source></source>
         <oldsource>—</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>—</translation>
     </message>
     <message id="liveMode.notImplemented">
         <source></source>
         <oldsource>Demo live poll is not implemented yet</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>デモモードのライブ確認はまだ実装されていません</translation>
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
         <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>レート制限に達しました — {seconds} 秒後に再試行します</translation>
     </message>
     <message id="about.openLogFolder">
         <source></source>
         <oldsource>Open log folder</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>ログフォルダーを開く</translation>
     </message>
     <message id="about.logFolderFailed">
         <source></source>
         <oldsource>Could not open the log folder</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>ログフォルダーを開けませんでした</translation>
     </message>
     <message id="nav.about">
         <source></source>
         <oldsource>About {app}</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>{app} について</translation>
     </message>
     <message id="token.keychainUnavailable">
         <source></source>
         <oldsource>The system keychain is unavailable, so the token cannot be saved. The log has the details.</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>システムのキーチェーンを利用できないため、トークンを保存できません。詳細はログを確認してください。</translation>
     </message>
     <message id="desktop.mnemonic.nav.dashboard">
         <source></source>
         <oldsource>&amp;Dashboard</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>ダッシュボード(&amp;D)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.search">
         <source></source>
         <oldsource>&amp;Search</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>検索(&amp;S)</translation>
     </message>
     <message id="desktop.mnemonic.pwa.reload">
         <source></source>
         <oldsource>&amp;Reload</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>再読み込み(&amp;R)</translation>
     </message>
     <message id="desktop.mnemonic.settings.title">
         <source></source>
         <oldsource>&amp;Account &amp;&amp; data</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>アカウントとデータ(&amp;A)</translation>
     </message>
     <message id="desktop.mnemonic.nav.about">
         <source></source>
         <oldsource>A&amp;bout {app}</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>{app} について(&amp;B)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDate">
         <source></source>
         <oldsource>&amp;Date</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>日付(&amp;D)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDistance">
         <source></source>
         <oldsource>Di&amp;stance</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>距離(&amp;S)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortTime">
         <source></source>
         <oldsource>&amp;Time</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>時間(&amp;T)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortPace">
         <source></source>
         <oldsource>&amp;Pace</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>ペース(&amp;P)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortPower">
         <source></source>
         <oldsource>Po&amp;wer</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>パワー(&amp;W)</translation>
     </message>
     <message id="desktop.mnemonic.auth.logout">
         <source></source>
         <oldsource>&amp;Log out</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>ログアウト(&amp;L)</translation>
     </message>
     <message id="desktop.mnemonic.settings.deleteAction">
         <source></source>
         <oldsource>&amp;Delete my cached data</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>キャッシュデータを削除(&amp;D)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.compareCancel">
         <source></source>
         <oldsource>&amp;Cancel</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>キャンセル(&amp;C)</translation>
     </message>
     <message id="desktop.mnemonic.common.dismiss">
         <source></source>
         <oldsource>&amp;Dismiss</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>閉じる(&amp;D)</translation>
     </message>
 </context>

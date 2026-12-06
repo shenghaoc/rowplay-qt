@@ -118,7 +118,7 @@ Item {
     }
 
     // The access keys (ADR 0019). The app's QML names no Alt modifier:
-    // i18n_parity keeps Alt+letter for the access keys, so the gate's Alt
+    // Alt+letter is kept for the access keys (ADR 0019), so the gate's Alt
     // chords are sent from here.
 
     /// Presses Alt and keeps it down, as a person does to see the access keys.

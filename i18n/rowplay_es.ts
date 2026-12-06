@@ -5034,163 +5034,163 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     <message id="settings.reduceMotion">
         <source></source>
         <oldsource>Reduce motion</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>Reducir movimiento</translation>
     </message>
     <message id="settings.demoMode">
         <source></source>
         <oldsource>Demo mode</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>Modo demo</translation>
     </message>
     <message id="common.back">
         <source></source>
         <oldsource>Back</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>Atrás</translation>
     </message>
     <message id="replay.noStrokeDataHint">
         <source></source>
         <oldsource>Replay needs per-stroke data</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>El replay necesita datos de palada</translation>
     </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>Versión {version}</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
         <oldsource>Check now</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>Comprobar ahora</translation>
     </message>
     <message id="liveMode.neverUpdated">
         <source></source>
         <oldsource>—</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>—</translation>
     </message>
     <message id="liveMode.notImplemented">
         <source></source>
         <oldsource>Demo live poll is not implemented yet</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>La consulta en vivo del modo demo aún no está implementada</translation>
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
         <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>Límite de frecuencia alcanzado — nuevo intento en {seconds} s</translation>
     </message>
     <message id="about.openLogFolder">
         <source></source>
         <oldsource>Open log folder</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>Abrir la carpeta de registros</translation>
     </message>
     <message id="about.logFolderFailed">
         <source></source>
         <oldsource>Could not open the log folder</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>No se pudo abrir la carpeta de registros</translation>
     </message>
     <message id="nav.about">
         <source></source>
         <oldsource>About {app}</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>Acerca de {app}</translation>
     </message>
     <message id="token.keychainUnavailable">
         <source></source>
         <oldsource>The system keychain is unavailable, so the token cannot be saved. The log has the details.</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>El llavero del sistema no está disponible, así que no se puede guardar el token. Los detalles están en el registro.</translation>
     </message>
     <message id="desktop.mnemonic.nav.dashboard">
         <source></source>
         <oldsource>&amp;Dashboard</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Panel</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.search">
         <source></source>
         <oldsource>&amp;Search</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Buscar</translation>
     </message>
     <message id="desktop.mnemonic.pwa.reload">
         <source></source>
         <oldsource>&amp;Reload</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Recargar</translation>
     </message>
     <message id="desktop.mnemonic.settings.title">
         <source></source>
         <oldsource>&amp;Account &amp;&amp; data</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Cuenta y datos</translation>
     </message>
     <message id="desktop.mnemonic.nav.about">
         <source></source>
         <oldsource>A&amp;bout {app}</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Acerca de {app}</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDate">
         <source></source>
         <oldsource>&amp;Date</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Fecha</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDistance">
         <source></source>
         <oldsource>Di&amp;stance</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Distancia</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortTime">
         <source></source>
         <oldsource>&amp;Time</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Tiempo</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortPace">
         <source></source>
         <oldsource>&amp;Pace</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Ritmo</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortPower">
         <source></source>
         <oldsource>Po&amp;wer</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Potencia</translation>
     </message>
     <message id="desktop.mnemonic.auth.logout">
         <source></source>
         <oldsource>&amp;Log out</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>Cerrar &amp;sesión</translation>
     </message>
     <message id="desktop.mnemonic.settings.deleteAction">
         <source></source>
         <oldsource>&amp;Delete my cached data</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>Borrar mis &amp;datos en caché</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.compareCancel">
         <source></source>
         <oldsource>&amp;Cancel</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Cancelar</translation>
     </message>
     <message id="desktop.mnemonic.common.dismiss">
         <source></source>
         <oldsource>&amp;Dismiss</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>&amp;Cerrar</translation>
     </message>
 </context>

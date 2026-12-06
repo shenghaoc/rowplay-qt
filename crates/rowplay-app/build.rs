@@ -156,7 +156,7 @@ fn build_i18n_resources(rcc: &Path, out_dir: &Path) {
     languages.sort();
     assert!(
         !languages.is_empty(),
-        "no i18n/rowplay_<lang>.ts catalogues found; regenerate them with tools/convert-locales.mjs"
+        "no i18n/rowplay_<lang>.ts catalogues found; the Linguist catalogues in i18n/ are the translation source"
     );
 
     let menu_languages: Vec<&str> = macos_app_menu::APP_MENU

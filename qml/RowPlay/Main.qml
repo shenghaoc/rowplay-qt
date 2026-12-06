@@ -1408,7 +1408,7 @@ ApplicationWindow {
     // Every access key of the shell's menus and dialogs, sent as a real key event, triggers its
     // control: the bare letter in an open menu, Alt+letter in a dialog, where holding Alt also
     // shows the underline. The letters are read from the controls' texts, as Qt reads them, so the
-    // contract runs in any language; i18n_parity.rs checks the letters themselves. Like the
+    // contract runs in any language; the letters themselves live in the catalogues (ADR 0019). Like the
     // shortcut contract it needs the active window (a dialog's keys are shortcuts), and it says
     // why it did not run: macOS has no access keys.
 

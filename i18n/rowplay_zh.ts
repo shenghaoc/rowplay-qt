@@ -5034,163 +5034,163 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     <message id="settings.reduceMotion">
         <source></source>
         <oldsource>Reduce motion</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>减弱动态效果</translation>
     </message>
     <message id="settings.demoMode">
         <source></source>
         <oldsource>Demo mode</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>演示模式</translation>
     </message>
     <message id="common.back">
         <source></source>
         <oldsource>Back</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>返回</translation>
     </message>
     <message id="replay.noStrokeDataHint">
         <source></source>
         <oldsource>Replay needs per-stroke data</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>回放需要逐桨数据</translation>
     </message>
     <message id="settings.appVersion">
         <source></source>
         <oldsource>Version {version}</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>版本 {version}</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
         <oldsource>Check now</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>立即检查</translation>
     </message>
     <message id="liveMode.neverUpdated">
         <source></source>
         <oldsource>—</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>—</translation>
     </message>
     <message id="liveMode.notImplemented">
         <source></source>
         <oldsource>Demo live poll is not implemented yet</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>演示模式的实时轮询尚未实现</translation>
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
         <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>已达到速率限制——{seconds} 秒后重试</translation>
     </message>
     <message id="about.openLogFolder">
         <source></source>
         <oldsource>Open log folder</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>打开日志文件夹</translation>
     </message>
     <message id="about.logFolderFailed">
         <source></source>
         <oldsource>Could not open the log folder</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>无法打开日志文件夹</translation>
     </message>
     <message id="nav.about">
         <source></source>
         <oldsource>About {app}</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>关于 {app}</translation>
     </message>
     <message id="token.keychainUnavailable">
         <source></source>
         <oldsource>The system keychain is unavailable, so the token cannot be saved. The log has the details.</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>系统钥匙串不可用，无法保存令牌。详情请查看日志。</translation>
     </message>
     <message id="desktop.mnemonic.nav.dashboard">
         <source></source>
         <oldsource>&amp;Dashboard</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>仪表板(&amp;D)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.search">
         <source></source>
         <oldsource>&amp;Search</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>搜索(&amp;S)</translation>
     </message>
     <message id="desktop.mnemonic.pwa.reload">
         <source></source>
         <oldsource>&amp;Reload</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>重新加载(&amp;R)</translation>
     </message>
     <message id="desktop.mnemonic.settings.title">
         <source></source>
         <oldsource>&amp;Account &amp;&amp; data</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>账户与数据(&amp;A)</translation>
     </message>
     <message id="desktop.mnemonic.nav.about">
         <source></source>
         <oldsource>A&amp;bout {app}</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>关于 {app}(&amp;B)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDate">
         <source></source>
         <oldsource>&amp;Date</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>日期(&amp;D)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDistance">
         <source></source>
         <oldsource>Di&amp;stance</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>距离(&amp;S)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortTime">
         <source></source>
         <oldsource>&amp;Time</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>时间(&amp;T)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortPace">
         <source></source>
         <oldsource>&amp;Pace</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>配速(&amp;P)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortPower">
         <source></source>
         <oldsource>Po&amp;wer</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>功率(&amp;W)</translation>
     </message>
     <message id="desktop.mnemonic.auth.logout">
         <source></source>
         <oldsource>&amp;Log out</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>退出登录(&amp;L)</translation>
     </message>
     <message id="desktop.mnemonic.settings.deleteAction">
         <source></source>
         <oldsource>&amp;Delete my cached data</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>删除我的缓存数据(&amp;D)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.compareCancel">
         <source></source>
         <oldsource>&amp;Cancel</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>取消(&amp;C)</translation>
     </message>
     <message id="desktop.mnemonic.common.dismiss">
         <source></source>
         <oldsource>&amp;Dismiss</oldsource>
-        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
         <translation>关闭(&amp;D)</translation>
     </message>
 </context>

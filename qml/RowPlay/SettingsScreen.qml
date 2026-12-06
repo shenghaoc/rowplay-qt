@@ -244,7 +244,7 @@ Pane {
 
                 // Replay quality + reduce motion -------------------------
                 // The reduce-motion key is a desktop supplement
-                // (tools/convert-locales.mjs DESKTOP_SUPPLEMENT): the web has
+                // (a desktop supplement id in i18n/*.ts, docs/source-map.md): the web has
                 // none.
                 GroupBox {
                     Layout.fillWidth: true

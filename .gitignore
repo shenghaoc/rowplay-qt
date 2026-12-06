@@ -22,7 +22,7 @@ aqtinstall.log
 *.qmlc
 *.jsc
 
-# Venue bake scratch output (tools/bake-venues/bake.sh writes here)
+# Local build scratch output
 /build/
 /tools/blender/__pycache__/
 **/__pycache__/
