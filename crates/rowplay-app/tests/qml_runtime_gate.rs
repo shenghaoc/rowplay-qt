@@ -1698,6 +1698,12 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         combined.contains("gate full: sync.done added 17 skipped 0"),
         "a full re-sync must re-download every detail\noutput:\n{combined}"
     );
+    // Issue #188: the first sync runs without a token, as when the keychain
+    // lost it, and the cached workouts it leaves can still be deleted.
+    assert!(
+        combined.contains("gate cached without token: token false delete offered true"),
+        "cached workouts without a token must still be offered for deletion\noutput:\n{combined}"
+    );
     // Issue #77: logging out in the middle of a fourth sync cancels it,
     // empties the cache and removes the token, and the shell is signed out
     // without a restart: the demo library (demo mode is on), no token, no

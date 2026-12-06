@@ -5175,6 +5175,12 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>&amp;Se déconnecter</translation>
     </message>
+    <message id="desktop.mnemonic.settings.deleteAction">
+        <source></source>
+        <oldsource>&amp;Delete my cached data</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Supprimer mes &amp;données en cache</translation>
+    </message>
     <message id="desktop.mnemonic.workoutList.compareCancel">
         <source></source>
         <oldsource>&amp;Cancel</oldsource>
