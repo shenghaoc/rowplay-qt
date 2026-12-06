@@ -18,6 +18,7 @@ from probes import bake
 import export_dressing
 import export_environment
 import shell
+import sport_skies
 from water import normals as water_field
 
 SEED = 20260926
@@ -65,6 +66,43 @@ def sky(output, dark):
     scene.render.image_settings.file_format = "HDR"
     scene.render.filepath = str(output)
     bpy.ops.render.render(write_still=True)
+
+
+def sport_sky(output, sky):
+    """One SkiErg or BikeErg sky (sport_skies.py), written through Blender's
+    image API as linear Radiance HDR and checked by reading it back."""
+    reset()
+    pixels = sport_skies.radiance(sky)
+    height, width, _ = pixels.shape
+    rgba = np.ones((height, width, 4), dtype=np.float32)
+    rgba[:, :, :3] = pixels[::-1]  # Blender's pixel rows run bottom to top
+    img = bpy.data.images.new(sky["name"], width, height, alpha=False, float_buffer=True)
+    # Non-Color writes the floats as they are. With "Linear Rec.709", the
+    # float image's default, Blender 5.2.1 sRGB-encoded them on save.
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(rgba.ravel())
+    img.filepath_raw = str(output)
+    img.file_format = "HDR"
+    img.save()
+    return sport_skies.check_written(output, pixels)
+
+
+def sport_skies_pack(output, balsam):
+    """The four sport skies and their Qt-prefiltered probes (issue #67),
+    with the inputs crates/rowplay-viewmodel/tests/baked_sky_inputs.rs pins."""
+    record = {"generator": sport_skies.QT_SOURCE, "width": sport_skies.WIDTH,
+              "height": sport_skies.HEIGHT, "skies": {}}
+    names = []
+    for sky in sport_skies.SKIES:
+        name = sky["name"]
+        error = sport_sky(output / f"{name}.hdr", sky)
+        bake(output / f"{name}.hdr", output / f"{name}.ktx", balsam, ROOT / "build/blender-probes")
+        inputs = {key: value for key, value in sky.items() if key != "name"}
+        inputs["sunLatitude"] = float(inputs["sunLatitude"])
+        inputs["sunLongitude"] = float(inputs["sunLongitude"])
+        record["skies"][name] = dict(inputs, hdrError=round(error, 6))
+        names += [f"{name}.hdr", f"{name}.ktx"]
+    return record, names
 
 
 def water(output):
@@ -139,9 +177,10 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "assets/replay/authored")
     parser.add_argument("--previews", type=Path, default=ROOT / "build/previews")
     parser.add_argument("--balsam", default=os.environ.get("ROWPLAY_BALSAM", "balsam"))
-    parser.add_argument("--only", choices=("all", "shell", "water", "environment", "dressing"), default="all",
+    parser.add_argument("--only", choices=("all", "shell", "water", "environment", "dressing", "sport-skies"),
+                        default="all",
                         help="rebuild one part alone and re-pin it in MANIFEST.json: shell (Phase 2), "
-                             "water or environment (Phase 3), dressing (Phase 4)")
+                             "water or environment (Phase 3), dressing (Phase 4), sport-skies (issue #67)")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     args.output.mkdir(parents=True, exist_ok=True)
     print("Blender", bpy.app.version_string, "seed", SEED)
@@ -153,6 +192,8 @@ def main():
         elif args.only == "water":
             report["water"] = water(args.output / "water-normal.png")
             pinned = ["water-normal.png"]
+        elif args.only == "sport-skies":
+            report["sportSkies"], pinned = sport_skies_pack(args.output, args.balsam)
         elif args.only == "dressing":
             report["dressing"] = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
             pinned = ["rowing-dressing.blend", "rowing-dressing.glb", "dressing.json"]
@@ -171,6 +212,7 @@ def main():
     for name in ("overcast", "blue-hour"):
         bake(args.output / f"{name}.hdr", args.output / f"{name}.ktx", args.balsam,
              ROOT / "build/blender-probes")
+    sport_skies_report, _ = sport_skies_pack(args.output, args.balsam)
     water_report = water(args.output / "water-normal.png")
     triangles = buoy(args.output / "buoy.glb", args.previews)
     (args.output / "course.json").write_text(course_json(placements()))
@@ -188,14 +230,16 @@ def main():
     report = {"blender": bpy.app.version_string, "seed": SEED,
               "buoyTriangles": triangles, "buoyInstances": 256,
               "textureMax": 512, "shell": shell_report, "water": water_report,
-              "environment": environment_report, "dressing": dressing_report, "files": files}
+              "environment": environment_report, "dressing": dressing_report,
+              "sportSkies": sport_skies_report, "files": files}
     write_manifest(args.output, report)
 
 
 # The authored pack's plain-Git budget (ADR 0011). Blender Phase 3 raised it
-# from 4 to 6 MiB for the environment's source file and its outputs, and
-# Phase 4 to 8 MiB for the dressing's.
-PACK_BUDGET = 8 * 1024 * 1024
+# from 4 to 6 MiB for the environment's source file and its outputs,
+# Phase 4 to 8 MiB for the dressing's, and the baked SkiErg and BikeErg
+# skies (issue #67, ADR 0016) to 13 MiB for their four probes and HDRs.
+PACK_BUDGET = 13 * 1024 * 1024
 
 
 def write_manifest(output, report):

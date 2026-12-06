@@ -3,9 +3,10 @@
 //!
 //! `rowplay_core::replay::theme` owns the web's per-sport venue palettes
 //! (golden-tested against the 2D fixture); this module selects the handful of
-//! entries the Qt Quick 3D scene needs — procedural-sky zenith/horizon/sun,
-//! the ground plane tint and the lane-paint colours — so QML binds exported
-//! strings instead of palette hex literals. The palettes are *data* (the web
+//! entries the Qt Quick 3D scene needs — the inputs of the baked SkiErg and
+//! BikeErg skies, the key light's colour, the ground plane tint and the
+//! lane-paint colours — so QML binds exported strings instead of palette hex
+//! literals. The palettes are *data* (the web
 //! stylesheet mirrored), which is why they bypass `Theme.qml` (recorded
 //! divergence, Phase 5a).
 
@@ -16,14 +17,17 @@ fn canvas(dark: bool) -> &'static rowplay_core::replay::theme::CanvasColors {
     if dark { &COLORS_DARK } else { &COLORS_LIGHT }
 }
 
-/// The four procedural-sky inputs (ADR 0004: no HDRI, ever).
+/// The four sky inputs (ADR 0004: no external HDRI). The SkiErg and BikeErg
+/// skies are Qt's procedural sky baked from them (issue #67, ADR 0016):
+/// `tools/blender/sport_skies.py` holds a copy, and
+/// `tests/baked_sky_inputs.rs` fails when the two disagree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SkyPalette {
-    /// `ProceduralSkyTextureData.zenithColor`.
+    /// The generator's `skyTopColor`.
     pub zenith: &'static str,
-    /// `ProceduralSkyTextureData.horizonColor`.
+    /// The generator's `skyHorizonColor`.
     pub horizon: &'static str,
-    /// `ProceduralSkyTextureData.groundColor`.
+    /// The generator's `groundHorizonColor` and `groundBottomColor`.
     pub ground: &'static str,
     /// The art-directed sun colour of the directional key.
     pub sun: &'static str,
@@ -109,16 +113,16 @@ pub fn sun_offset(sport: Sport) -> [f32; 3] {
 pub const SHADOW_TARGET_HEIGHT: f32 = 0.55;
 
 /// The sun's elevation above the horizon in degrees, derived from
-/// [`sun_offset`] for the procedural sky's `sunLatitude` (the web draws its
-/// sun disc along the same offset, `renderer3d.ts` `sun.position`).
+/// [`sun_offset`]: the baked SkiErg and BikeErg skies' `sunLatitude` (the web
+/// draws its sun disc along the same offset, `renderer3d.ts` `sun.position`).
 #[must_use]
 pub fn sun_elevation_degrees(sport: Sport) -> f32 {
     let [x, y, z] = sun_offset(sport);
     (y / (x * x + y * y + z * z).sqrt()).asin().to_degrees()
 }
 
-/// The sun's azimuth in degrees for the procedural sky's `sunLongitude`,
-/// derived from [`sun_offset`]. Qt's generator (`proceduralskytexturedata.cpp`,
+/// The sun's azimuth in degrees, the baked SkiErg and BikeErg skies'
+/// `sunLongitude`, derived from [`sun_offset`]. Qt's generator (`proceduralskytexturedata.cpp`,
 /// Qt 6.11) starts the sun at `(0, 0, -1)`, tilts it by the latitude about
 /// X and then turns it by the longitude about Y, so a longitude `b` puts the
 /// sun along `(-sin b, ·, -cos b)`; solving for the web offset gives

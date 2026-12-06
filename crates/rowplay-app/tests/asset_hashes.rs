@@ -426,6 +426,14 @@ const AUTHORED: &[&str] = &[
     "authored/rowing-environment.blend",
     "authored/rowing-environment.glb",
     "authored/rowing-shell.glb",
+    "authored/sky-bike-dark.hdr",
+    "authored/sky-bike-dark.ktx",
+    "authored/sky-bike-light.hdr",
+    "authored/sky-bike-light.ktx",
+    "authored/sky-ski-dark.hdr",
+    "authored/sky-ski-dark.ktx",
+    "authored/sky-ski-light.hdr",
+    "authored/sky-ski-light.ktx",
     "authored/vegetation.json",
     "authored/water-normal.png",
 ];
@@ -433,8 +441,9 @@ const AUTHORED: &[&str] = &[
 /// The authored pack's plain-Git budget (ADR 0011). Blender Phase 3 raised it
 /// from 4 to 6 MiB for the environment's `.blend` source and its outputs,
 /// and Blender Phase 4 to 8 MiB for the dressing's (`docs/blender-audit.md`,
-/// "Phase 3" and "Phase 4").
-const AUTHORED_PACK_BUDGET: u64 = 8 * 1024 * 1024;
+/// "Phase 3" and "Phase 4"). The baked SkiErg and BikeErg skies raised it to
+/// 13 MiB for their four probes and HDRs (issue #67, ADR 0016).
+const AUTHORED_PACK_BUDGET: u64 = 13 * 1024 * 1024;
 
 #[test]
 fn authored_assets_match_manifest_and_budgets() {

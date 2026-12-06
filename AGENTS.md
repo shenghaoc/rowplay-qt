@@ -159,7 +159,9 @@ mock client (no token needed) and keeps a saved token in memory, never in
 the OS keychain (whose notice shows what start-up found); both are compiled
 out of release builds (`backend::test_env`).
 `ROWPLAY_FORCE_COLOR_SCHEME=dark|light` pins the
-scheme and asks Qt for it (the macOS and Windows system palettes follow),
+scheme and asks Qt for it (the macOS and Windows system palettes follow;
+under Xvfb the palette stays light and so does the walk, so add
+`QT_QPA_PLATFORMTHEME=gtk3 GTK_THEME=Adwaita:dark` there, which needs GTK 3),
 `ROWPLAY_FORCE_CONTRAST=high|normal` pins the contrast preference (high
 draws in the system palette's colours, so on a normal system it shows the
 mapping, not a contrast theme) and
@@ -727,7 +729,10 @@ Concept2 token. Cache failures never silently fall back to demo data.
 - Snake-case ports keep the web names (`fmt_time`, `pb_workout_ids`,
   `workout_local_day_key`) so `docs/source-map.md` stays greppable.
 - Every source file (Rust, QML, scripts, workflows, qrc) starts with
-  `SPDX-License-Identifier: GPL-3.0-or-later`.
+  `SPDX-License-Identifier: GPL-3.0-or-later`. The one exception is
+  `tools/blender/sport_skies.py`: it follows Qt's GPL-3.0-only sky
+  generator, so it is GPL-3.0-only and carries Qt's copyright notice
+  (ADR 0016).
 - The common assets under `assets/replay/authored/` are MIT (ADR 0002)
   because the owner holds their copyright and their provenance is clean, not
   because a script generated them.
