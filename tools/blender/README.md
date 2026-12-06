@@ -15,6 +15,7 @@ make blender-shell BLENDER=...   # the shell and oars alone (Phase 2)
 make blender-water BLENDER=...   # the water normal alone (Phase 3)
 make blender-environment BLENDER=...   # export the environment from its .blend (Phase 3)
 make blender-dressing BLENDER=...   # export the course dressing from its .blend (Phase 4)
+make blender-sport-skies BLENDER=...   # the SkiErg and BikeErg skies alone (issue #67)
 ```
 
 Each `--only` mode rebuilds one part and re-pins just its files in
@@ -22,8 +23,8 @@ Each `--only` mode rebuilds one part and re-pins just its files in
 them.
 
 The target uses factory startup and `--python-exit-code 1`. `build_all.py`
-rebuilds the entire new authored pack, including both skies, Qt-prefiltered
-probes, the water normal map, buoy mesh, placement records and hash manifest.
+rebuilds the entire new authored pack, including the rower's two skies and
+the four SkiErg and BikeErg skies, their Qt-prefiltered probes, the water normal map, buoy mesh, placement records and hash manifest.
 The pre-existing vendored athlete/equipment/venues remain governed by their
 existing vendor scripts; this target does not silently replace them.
 
@@ -55,6 +56,56 @@ V3 rules the app enforces require finite bounds on every attribute.
 `common.py` owns metre units and the Blender Z-up to glTF Y-up conversion.
 One glTF unit is one Qt scene metre; there is no 100x import scale. Qt built-in
 Rectangle is 100 units wide, explicitly accounted for by `RowingWater.qml`.
+
+## SkiErg and BikeErg skies (issue #67)
+
+`sport_skies.py` computes the four skies the replay used to generate at run
+time with Qt Quick 3D's `ProceduralSkyTextureData`: SkiErg and BikeErg, each
+in the light and the dark scheme. It reimplements the formula of Qt 6.11.3's
+`proceduralskytexturedata.cpp` (the sRGB conversion, the horizon-to-top and
+ground curves, the one-degree sun disc and its 100-degree glow, the
+generator's defaults) at the replay's Medium size, 1024 by 512, from the
+inputs the replay passed: the web venue palette's sky colours and the sun's
+elevation and azimuth from the key light's offset. The look is Qt's, not a
+redesign.
+
+`build_all.py --only sport-skies` writes each sky through Blender's image API
+as a linear Radiance HDR (`sky-<sport>-<scheme>.hdr`), with the image set to
+Non-Color: Blender 5.2.1 sRGB-encodes a float image saved with its default
+"Linear Rec.709" setting. It reads every HDR back and refuses one that
+differs from the computed radiance by more than RGBE's 8-bit precision. Then
+`probes.py` bakes each with balsam and compacts it into
+`sky-<sport>-<scheme>.ktx`, as for the rower, and the run re-pins the eight
+files and records the inputs under `sportSkies` in `MANIFEST.json`.
+`crates/rowplay-viewmodel/tests/baked_sky_inputs.rs` compares those inputs
+with `rowplay_viewmodel::replay::palette`. `sport_skies.py` keeps its own
+copy of those inputs in `SKIES`, so regenerating alone records the old values
+again. When the palette changes, the test fails until the matching `SKIES`
+entries carry the new values and the skies are regenerated:
+
+```sh
+make blender-sport-skies BLENDER="$HOME/opt/blender-5.2.1-linux-x64/blender"
+```
+
+balsam needs a display for its OpenGL context. On a headless Linux machine,
+wrap the command in `xvfb-run -a` (with `LIBGL_ALWAYS_SOFTWARE=1`, llvmpipe).
+Without the Blender application, PyPI's `bpy` 5.2.1 module (the same build,
+`9e2066aef7ef`) runs the same script:
+
+```sh
+python3.13 -m venv /tmp/bpy && /tmp/bpy/bin/pip install bpy==5.2.1
+PYTHONHASHSEED=0 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a /tmp/bpy/bin/python \
+  tools/blender/build_all.py -- --only sport-skies --balsam "$(qmake -query QT_HOST_BINS)/balsam"
+```
+
+The committed skies were made that way on Linux (bpy 5.2.1, Qt 6.11.3
+balsam, llvmpipe). Two runs gave identical bytes, and that balsam
+reproduces the committed `overcast.ktx` from `overcast.hdr` byte for byte.
+
+The probes have the rower's 128 px faces, where Quick 3D's run-time
+prefilter made 512 px ones. So the sky box's horizon line is softer than it
+was, and the rest of the sky matches within delta 3 (ADR 0016, "The SkiErg
+and BikeErg skies").
 
 ## Shell and oars (Phase 2)
 
@@ -247,9 +298,9 @@ the two `.blend` files are the environment's and the dressing's own sources. Gen
 | Furniture instances, Low / Medium / High / Ultra | 10 / 40 / 80 / 120 |
 | Furniture triangles drawn, Low / Medium / High / Ultra | 4k / 10k / 20k / 30k |
 | Water detail | 512 square, periodic tangent-space normal PNG |
-| Sky source | 512 x 256 linear HDR |
+| Sky source | 512 x 256 linear HDR (the rower's); 1024 x 512 (SkiErg and BikeErg, Qt's Medium procedural sky) |
 | Runtime IBL | 128 square per face, six Qt-prefiltered levels |
-| Entire authored pack | 8 MiB (4 MiB before Phase 3, 6 MiB before Phase 4) |
+| Entire authored pack | 13 MiB (4 MiB before Phase 3, 6 MiB before Phase 4, 8 MiB before the SkiErg and BikeErg skies) |
 | Entire replay inventory | 100 MiB (ADR 0011) |
 
 The earlier retained-athlete / dropped-replacement decision is historical:
@@ -271,8 +322,8 @@ and the furniture 24 instances of six.
 
 Run `python3 tools/blender/audit.py --output docs/blender-asset-inventory.md`
 to inventory every model/texture and count exported triangles. The pipeline
-tests (canonicalisation, KTX layout, the water field, the environment and
-dressing exports' helpers) run with Blender's bundled Python, which supplies
+tests (canonicalisation, KTX layout, the water field, the sport skies, the
+environment and dressing exports' helpers) run with Blender's bundled Python, which supplies
 NumPy:
 `<blender-dir>/5.2/python/bin/python3.13 -m unittest discover -s tools/blender`.
 

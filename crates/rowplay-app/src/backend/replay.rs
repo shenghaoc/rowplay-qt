@@ -97,17 +97,12 @@ pub struct ReplayBackend {
     // Palette inputs.
     sport_index: i64,
     scheme_dark: bool,
-    sky_zenith: String,
-    sky_horizon: String,
-    sky_ground: String,
     sky_sun: String,
     ground_color: String,
     live_paint: String,
     ghost_paint: String,
-    // Key light (web SUN_OFFSETS / SHADOW_TARGET_HEIGHT), metres and degrees.
+    // Key light (web SUN_OFFSETS / SHADOW_TARGET_HEIGHT), metres.
     sun_offset: Vec<f64>,
-    sun_elevation: f64,
-    sun_azimuth: f64,
     shadow_target_height: f64,
     // Playback (Phase 5b).
     athlete: V4Athlete,
@@ -285,16 +280,11 @@ impl Default for ReplayBackend {
             error_text,
             sport_index: 0,
             scheme_dark: false,
-            sky_zenith: String::new(),
-            sky_horizon: String::new(),
-            sky_ground: String::new(),
             sky_sun: String::new(),
             ground_color: String::new(),
             live_paint: String::new(),
             ghost_paint: String::new(),
             sun_offset: Vec::new(),
-            sun_elevation: 0.0,
-            sun_azimuth: 0.0,
             shadow_target_height: f64::from(palette::SHADOW_TARGET_HEIGHT),
             athlete,
             solver,
@@ -524,10 +514,8 @@ impl ReplayBackend {
     // 0 = RowErg, 1 = SkiErg, 2 = BikeErg.
     qproperty!("sportIndex", Member = sport_index, Notify = replay_changed);
     qproperty!("schemeDark", Member = scheme_dark, Notify = replay_changed);
-    // Procedural-sky inputs from the sport's venue palette (ADR 0004).
-    qproperty!("skyZenith", Member = sky_zenith, Notify = replay_changed);
-    qproperty!("skyHorizon", Member = sky_horizon, Notify = replay_changed);
-    qproperty!("skyGround", Member = sky_ground, Notify = replay_changed);
+    // The SkiErg and BikeErg key light's colour, the venue palette's sun.
+    // The skies themselves are baked per sport and scheme (issue #67).
     qproperty!("skySun", Member = sky_sun, Notify = replay_changed);
     qproperty!(
         "groundColor",
@@ -538,15 +526,8 @@ impl ReplayBackend {
     qproperty!("livePaint", Member = live_paint, Notify = replay_changed);
     qproperty!("ghostPaint", Member = ghost_paint, Notify = replay_changed);
     // The key light's position relative to its target, [x, y, z] metres
-    // (web SUN_OFFSETS), and the sun's elevation / azimuth in degrees for the
-    // procedural sky's sunLatitude / sunLongitude.
+    // (web SUN_OFFSETS).
     qproperty!("sunOffset", Member = sun_offset, Notify = replay_changed);
-    qproperty!(
-        "sunElevation",
-        Member = sun_elevation,
-        Notify = replay_changed
-    );
-    qproperty!("sunAzimuth", Member = sun_azimuth, Notify = replay_changed);
     // Height of the key light's target above the ground, metres.
     qproperty!(
         "shadowTargetHeight",
@@ -1084,11 +1065,9 @@ impl ReplayBackend {
     }
 
     fn refresh_palette(&mut self) {
-        let sky = palette::sky_palette(self.sport(), self.scheme_dark);
-        sky.zenith.clone_into(&mut self.sky_zenith);
-        sky.horizon.clone_into(&mut self.sky_horizon);
-        sky.ground.clone_into(&mut self.sky_ground);
-        sky.sun.clone_into(&mut self.sky_sun);
+        palette::sky_palette(self.sport(), self.scheme_dark)
+            .sun
+            .clone_into(&mut self.sky_sun);
         palette::ground_color(self.sport(), self.scheme_dark).clone_into(&mut self.ground_color);
         palette::live_paint(self.scheme_dark).clone_into(&mut self.live_paint);
         palette::ghost_paint(self.scheme_dark).clone_into(&mut self.ghost_paint);
@@ -1096,8 +1075,6 @@ impl ReplayBackend {
             .iter()
             .map(|value| f64::from(*value))
             .collect();
-        self.sun_elevation = f64::from(palette::sun_elevation_degrees(self.sport()));
-        self.sun_azimuth = f64::from(palette::sun_azimuth_degrees(self.sport()));
     }
 
     fn refresh_tier(&mut self) {
@@ -2044,7 +2021,7 @@ mod tests {
         replay.load_workout(1003);
         assert_eq!(replay.workout_id, 1003);
         assert_eq!(replay.sport_index, 1, "1003 is the demo SkiErg workout");
-        assert_eq!(replay.sky_zenith, "#357db3");
+        assert_eq!(replay.sky_sun, "#fff5cf", "the SkiErg light key colour");
         replay.load_workout(1004);
         assert_eq!(replay.sport_index, 2);
         replay.load_workout(424_242);

@@ -1287,8 +1287,52 @@ What the trace shows:
   texture's size.
 
 Hardware is not measured yet. Run `tools/replay-entry.py` on Windows D3D11
-and on Linux iris; its docstring has the commands. The remedy is the owner's
-call and is not started.
+and on Linux iris; its docstring has the commands. The remedy, baking the
+SkiErg and BikeErg skies, follows.
+
+**The SkiErg and BikeErg skies baked (2026-12-02, issue #67).** Measured
+with the replay-entry trace (`ROWPLAY_REPLAY_TRACE=1`, PR #179), about 14 s
+of every SkiErg or BikeErg entry under llvmpipe was Quick 3D prefiltering
+the procedural sky into the light probe on the first frame. That came back
+on every sport change, and no cache kept it. The rower has had a baked probe
+since ADR 0016. Those two sports' skies are baked now too, unchanged (ADR
+0016, amended).
+`tools/blender/sport_skies.py` computes Qt's procedural sky from the same
+palette inputs, and balsam prefilters it as it does the rower's
+(`make blender-sport-skies`). The scene loads one of six committed probes,
+and the run-time `ProceduralSkyTextureData` is gone.
+
+Measured with that PR's `tools/replay-entry.py` on the same 4-core VM (Xvfb +
+llvmpipe, debug build). The table gives the press to the first presented
+frame, with medians of three runs:
+
+| Cache | Sport | Before | After | First frame's swap, before → after |
+| --- | --- | --- | --- | --- |
+| cold | row | 3.71 s | 3.60 s | 2576 → 2526 ms |
+| cold | ski | 17.43 s | 3.38 s | 16070 → 2454 ms |
+| cold | bike | 16.89 s | 3.24 s | 15590 → 2369 ms |
+| warm | row | 0.30 s | 0.30 s | 180 → 181 ms |
+| warm | ski | 14.18 s | 0.33 s | 13641 → 173 ms |
+| warm | bike | 13.93 s | 0.35 s | 13385 → 170 ms |
+
+- **SkiErg and BikeErg now enter as fast as the rower.** Generating the
+  procedural texture on the GUI thread is gone too (370–396 ms before,
+  36–64 ms after).
+- **What a cold entry still holds** is shader generation (0.6–0.7 s) and GL
+  program compilation in the swap (about 2.4 s). Warm caches remove both.
+- **An unexplained outlier, in both sets:** the first warm SkiErg run after
+  the priming walk generated 410–419 ms of shaders that the other two did
+  not. The median leaves it out.
+- **The look is unchanged except at the horizon.** Away from it, the
+  SkiErg and BikeErg captures agree within delta 3 in both schemes. The
+  horizon line is softer: up to delta 10 (light bike), 17 (dark bike) and
+  51 (dark ski, where the dark sky meets the snow), over 10–23 rows. The
+  baked probes have the rower's 128 px faces, where the run-time prefilter
+  made 512 px ones.
+
+The captures, sheets and timing outputs are on the
+[`claude/baked-sport-skies-evidence`](https://github.com/shenghaoc/rowplay-qt/tree/claude/baked-sport-skies-evidence)
+branch. Hardware is still unmeasured: Windows D3D11 and Linux iris.
 
 ## UI design system (ADR 0013)
 
@@ -1431,7 +1475,9 @@ after captures in both schemes.
     driving, the OS accent and contrast switches, and VoiceOver.
   - **Windows** ran the gate walk offscreen in CI; nobody has looked at it
     (#81).
-- **Open.** Replay entry is slow and not diagnosed (#67). The replay's
+- **Open.** Replay entry was slow (#67): SkiErg and BikeErg spent about
+  14 s prefiltering their procedural skies, and those are baked now (UI
+  follow-ups, "The SkiErg and BikeErg skies baked"). The replay's
   disabled state says why since 2026-12 (#64, `replay.noStrokeDataHint`). Of
   the labels that inherit web wording (#65), the demo-mode switch and the
   replay's back button take desktop supplement ids since 2026-12

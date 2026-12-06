@@ -3,8 +3,9 @@
 Status: accepted (2026-09-26, Direction C approval); the source rule is
 amended 2026-09-26, before the shell and oars (Blender Phase 2), and the
 licence of what it produces the same day (with ADR 0002); the rowing
-environment is added the same day (Blender Phase 3), and the course dressing
-on 2026-09-27 (Blender Phase 4).
+environment is added the same day (Blender Phase 3), the course dressing
+on 2026-09-27 (Blender Phase 4), and the SkiErg and BikeErg skies are baked
+on 2026-12-02 (issue #67).
 
 ## Context
 
@@ -24,6 +25,8 @@ The runtime uses the same probe for sky and lighting. Keep all roughness levels
 when reducing face resolution, including Qt's final diffuse level.
 
 Start with rowing. Skiing and cycling retain their existing procedural skies.
+(Amended 2026-12-02: their procedural skies are now baked through the same
+pipeline; see "The SkiErg and BikeErg skies" below.)
 Record generated outputs in ASSET_PROVENANCE.md and enforce the plain-Git
 budget from ADR 0011. Ordinary application builds consume committed outputs and
 do not require Blender or run the sky baker.
@@ -116,6 +119,48 @@ The rowing course dressing (amended 2026-09-27, Blender Phase 4):
 - **Its shadow roles are recorded per structure.** The structures cast and
   receive the key light's shadow at High and Ultra (the web's tower and
   bridge cast); the island receives; the furniture casts none.
+
+The SkiErg and BikeErg skies (amended 2026-12-02, issue #67):
+
+- **Why they had stayed procedural.** The decision above started with rowing
+  because Direction C is the rowing replay's language. It recorded no other
+  reason for SkiErg and BikeErg, and nothing about their skies varies at run
+  time. Their inputs are constants of the sport and the colour scheme: the
+  web venue palette's sky colours (`palette::sky_palette`) and the sun's
+  direction derived from the key light's offset (`sun_elevation_degrees`,
+  `sun_azimuth_degrees`).
+- **What it cost.** Every switch into SkiErg or BikeErg built Qt's
+  `ProceduralSkyTextureData` on the GUI thread, and Quick 3D prefiltered it
+  into the light probe on the next frame. Under llvmpipe that took about 14 s
+  per entry, and no shader or pipeline cache keeps it (`docs/roadmap.md`,
+  "The SkiErg and BikeErg skies baked").
+- **They are baked now, unchanged.** The look is not redesigned: Direction C
+  stays rowing's. `tools/blender/sport_skies.py` computes the same four skies
+  (two sports, two schemes) with the formula of Qt 6.11.3's generator, from
+  the same inputs and at the same size. `build_all.py` writes them through
+  Blender's image API, balsam prefilters them and `probes.py` compacts them,
+  as for the rower. `make blender-sport-skies` regenerates them. The
+  manifest records the inputs, and a view-model test fails when the palette
+  drifts from them.
+- **What differs is the horizon line, which is softer.** The probes keep
+  the rower's compaction to 128 px faces, where Quick 3D's run-time prefilter
+  made 512 px ones, and the sky box samples the probe's sharpest level. Away
+  from the horizon the captures agree within delta 3 in both schemes. At the
+  horizon the sky-to-ground edge spreads over about twice as many rows, up to
+  delta 51 where the dark SkiErg sky meets the snow. Larger faces would cost
+  four times the bytes per halving of the texel.
+- **No run-time procedural sky is left in the replay.** The scene loads one
+  of six committed probes by sport and scheme, and `ProceduralSkyTextureData`
+  remains only in the smoke scene.
+- **The authored pack's budget rises from 8 to 13 MiB.** The four probes and
+  HDRs add 4,605,783 bytes (4.39 MiB), and the pack is 12.11 MiB. The
+  repository-wide ceiling of ADR 0011 is unchanged.
+- **`sport_skies.py` is GPL-3.0-only.** It follows Qt's
+  `proceduralskytexturedata.cpp` and the defaults in its private header,
+  which Qt licenses as `LicenseRef-Qt-Commercial OR GPL-3.0-only`. So it
+  takes GPL-3.0-only, with Qt's copyright notice, where the rest of the
+  tooling stays GPL-3.0-or-later. The skies stay MIT as recorded: they hold
+  radiance computed from the web's inputs, and no Qt code.
 
 ## Consequences
 

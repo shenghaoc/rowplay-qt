@@ -194,46 +194,23 @@ Item {
             }
         }
 
-        Component {
-            id: skyDataFactory
-            ProceduralSkyTextureData {
-                sunEnergy: 1.0; skyEnergy: 1.0; groundEnergy: 1.0
-            }
-        }
-        property var skyData: null
+        // The sky box and light probe: one committed, Qt-prefiltered probe
+        // per sport and scheme (ADR 0016). The SkiErg and BikeErg skies are
+        // Qt's procedural sky baked from the venue palette (issue #67), so no
+        // sport's first frame prefilters a sky.
         property string builtSkyKey: ""
-        readonly property string skyKey: Replay.skyZenith + Replay.skyHorizon
-                                         + Replay.skyGround + Replay.skySun
-                                         + Replay.sunElevation + Replay.sunAzimuth
-                                         + Replay.sportIndex + Replay.schemeDark
+        readonly property string skyKey: Replay.sportIndex + "/" + Replay.schemeDark
         onSkyKeyChanged: rebuildSky()
         function rebuildSky() {
             if (scene.builtSkyKey === scene.skyKey) return
             scene.builtSkyKey = scene.skyKey
-            // The light probe Quick 3D prefilters on the next rendered frame.
-            replayRoot.trace("sky.rebuild", "kind=" + (Replay.sportIndex === 0 ? "ktx" : "procedural")
-                             + " sport=" + replayRoot.traceSport())
-            if (Replay.sportIndex === 0) {
-                skyProbe.textureData = null
-                skyProbe.source = "qrc:/qt/qml/RowPlay/Environments/authored/"
-                        + (Replay.schemeDark ? "blue-hour.ktx" : "overcast.ktx")
-                if (scene.skyData !== null) scene.skyData.destroy()
-                scene.skyData = null
-                return
-            }
-            skyProbe.source = ""
-            var next = skyDataFactory.createObject(skyProbe, {
-                skyTopColor: Replay.skyZenith,
-                skyHorizonColor: Replay.skyHorizon,
-                groundHorizonColor: Replay.skyGround,
-                groundBottomColor: Replay.skyGround,
-                sunColor: Replay.skySun,
-                sunLatitude: Replay.sunElevation,
-                sunLongitude: Replay.sunAzimuth
-            })
-            skyProbe.textureData = next
-            if (scene.skyData !== null) scene.skyData.destroy()
-            scene.skyData = next
+            // A committed, prefiltered probe: Quick 3D only uploads it.
+            replayRoot.trace("sky.rebuild", "kind=ktx sport=" + replayRoot.traceSport())
+            var name = Replay.sportIndex === 0
+                    ? (Replay.schemeDark ? "blue-hour" : "overcast")
+                    : (Replay.sportIndex === 1 ? "sky-ski-" : "sky-bike-")
+                      + (Replay.schemeDark ? "dark" : "light")
+            skyProbe.source = "qrc:/qt/qml/RowPlay/Environments/authored/" + name + ".ktx"
         }
 
         PerspectiveCamera { id: camera; clipNear: 0.1; clipFar: 1000 }
