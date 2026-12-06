@@ -51,7 +51,10 @@ athlete the app draws. Scope, evidence and the fit are in
 Found on the way and left for their own changes: the blades never squared
 (#129, since squared: the frame's blade roll is applied per side and pinned
 against the web's rendered blades), and the seat and pelvis sit below the
-web's (#130).
+web's (#130). Squaring them showed the hull rolling undamped through the
+drive, which sank the left blade and floated the right (#186); the roll now
+takes the web's 80 % damping while the blades are buried, pinned against the
+web's rendered roll (`replay-hull-roll-parity.json`).
 
 ### Blender Phase 3: environment and water (complete)
 
@@ -229,6 +232,12 @@ token. Log out now does what it says, like the web's delete-and-sign-out flow:
   without a restart. Preferences, demo mode included, are kept.
 - The gate walk logs out in the middle of a fourth mock sync and checks the
   signed-out shell and the empty database file.
+- Cached workouts can outlive the token: an unavailable keychain keeps it in
+  memory only, and its entry can be removed outside the app. Log out shows
+  only with a token, so Settings then offers the web's delete section
+  (`settings.deleteTitle`), which runs the same `Settings.logOut` (issue
+  #188, 2026-12-06). The gate walk's first mock sync runs without a token
+  and checks that the delete is offered.
 
 Mapping and divergences: [source map, "Sign-out"](source-map.md#sign-out-issue-77).
 

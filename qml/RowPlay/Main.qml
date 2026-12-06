@@ -2118,11 +2118,10 @@ ApplicationWindow {
                 if (Settings.syncMockMode) {
                     // End-to-end worker-thread sync against the deterministic
                     // mock client: demo mode off, start, wait, verify. The
-                    // token is for the log out at step 43 to remove; the
-                    // mock mode keeps it in memory, never in the keychain.
+                    // mock mode syncs without a token, so the first sync
+                    // leaves cached workouts and no token (issue #188); the
+                    // token comes at step 31.
                     Settings.setDemoModeEnabled(false)
-                    Settings.saveToken("rowplay-gate-token")
-                    console.log("gate token:", Settings.hasToken)
                     Sync.refresh()
                 }
                 break
@@ -2143,6 +2142,15 @@ ApplicationWindow {
                                 "total", Sync.statusTotal,
                                 "library", Library.totalCount,
                                 Library.isDemoLibrary ? "demo" : "cache")
+                    // Cached workouts and no token, as after a keychain that
+                    // lost the token (issue #188): Settings still offers to
+                    // delete them.
+                    console.log("gate cached without token:", "token", Settings.hasToken,
+                                "delete offered", settingsScreen.accountDeleteOffered)
+                    // The token is for the log out at step 43 to remove; the
+                    // mock mode keeps it in memory, never in the keychain.
+                    Settings.saveToken("rowplay-gate-token")
+                    console.log("gate token:", Settings.hasToken)
                     // Second pass over the now-caught-up library: an
                     // incremental sync must fetch nothing.
                     root.gateAwaitingSync = true

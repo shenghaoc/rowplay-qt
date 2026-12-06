@@ -18,7 +18,7 @@ use rowplay_core::demo::DEFAULT_WORKOUT_ID;
 use rowplay_core::models::Sport;
 use rowplay_core::replay::engine::{ReplaySpeed, ReplayState};
 use rowplay_core::replay::motion::PerfGovernor;
-use rowplay_core::replay::motion_graph::{ReplayMotionGraph, sample_motion_graph};
+use rowplay_core::replay::motion_graph::sample_motion_graph;
 use rowplay_core::replay::quality::RenderQuality;
 use rowplay_core::replay::race_gap::ghost_elapsed_at;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
@@ -1335,17 +1335,7 @@ impl ReplayBackend {
 
         // Course placement and the profile accents.
         let placement = place(sport, distance, LIVE_LOOP_RADIUS);
-        let cues = match sample_motion_graph(sport, &stroke) {
-            ReplayMotionGraph::Rower(graph) => AccentCues {
-                vertical: graph.accents.vertical.value,
-                surge: graph.accents.surge.value,
-            },
-            ReplayMotionGraph::Skierg(graph) => AccentCues {
-                vertical: graph.accents.rebound.value,
-                surge: graph.accents.surge.value,
-            },
-            ReplayMotionGraph::Bike(_) => AccentCues::default(),
-        };
+        let cues = AccentCues::from_graph(&sample_motion_graph(sport, &stroke));
         self.anim_phase = advance_anim_phase(
             self.anim_phase,
             sampled.spm,
@@ -1568,17 +1558,7 @@ impl ReplayBackend {
 
             // Ghost course placement (the camera computed the same one).
             let g_placement = place(g_sport, g_distance, GHOST_LOOP_RADIUS);
-            let g_cues = match sample_motion_graph(g_sport, &g_stroke) {
-                ReplayMotionGraph::Rower(g) => AccentCues {
-                    vertical: g.accents.vertical.value,
-                    surge: g.accents.surge.value,
-                },
-                ReplayMotionGraph::Skierg(g) => AccentCues {
-                    vertical: g.accents.rebound.value,
-                    surge: g.accents.surge.value,
-                },
-                ReplayMotionGraph::Bike(_) => AccentCues::default(),
-            };
+            let g_cues = AccentCues::from_graph(&sample_motion_graph(g_sport, &g_stroke));
             self.ghost_anim_phase = advance_anim_phase(
                 self.ghost_anim_phase,
                 g_sampled.spm,

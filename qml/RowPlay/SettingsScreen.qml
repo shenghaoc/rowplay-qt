@@ -93,6 +93,13 @@ Pane {
     // checks it against Settings.keychainAvailable, issue #172).
     readonly property bool keychainNoticeShown: keychainNotice.visible
 
+    // The delete section shows: cached workouts and no token (issue #188).
+    readonly property bool cachedDataDeleteShown: !Settings.hasToken
+                                                  && Library.hasCachedWorkouts
+    // Whether the page offers to delete the cached account data: Log out
+    // with a token, the delete section without one. The gate logs it.
+    readonly property bool accountDeleteOffered: Settings.hasToken || cachedDataDeleteShown
+
     // A row's label and its optional detail line (layout, not a control).
     component RowLabel: ColumnLayout {
         property string text: ""
@@ -392,6 +399,36 @@ Pane {
                     }
                 }
 
+                // Cached workouts without a token (issue #188) ------------
+                // The keychain can lose the token (it was unavailable, or
+                // the entry was removed outside the app) while the cache
+                // keeps the workouts, and Log out shows only with a token.
+                // The web's own delete section (`settings.deleteTitle`) runs
+                // the same flow: the confirmation, then `Settings.logOut`,
+                // which deletes the cached workouts, their replay data and
+                // the sync state, and any token with them.
+                GroupBox {
+                    Layout.fillWidth: true
+                    visible: screen.cachedDataDeleteShown
+                    title: Tr.t("settings.deleteTitle")
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: Theme.spacingMedium
+
+                        RowLabel {
+                            detail: Tr.t("settings.deleteNote")
+                        }
+                        Button {
+                            text: Settings.signingOut ? Tr.t("common.loading")
+                                                      : Tr.t("settings.deleteAction")
+                            enabled: !Settings.signingOut
+                            Accessible.name: text
+                            onClicked: disconnectDialog.open()
+                        }
+                    }
+                }
+
                 // Sync ---------------------------------------------------
                 // Two modes, matching settings.syncNote: the incremental
                 // button is the default; full re-sync is the slower escape
@@ -616,11 +653,14 @@ Pane {
         // Explicit width: with implicit sizing the Dialog and its content
         // form a binding loop (caught by the runtime-error gate).
         width: Math.min(screen.width - 2 * Theme.spacingXLarge, Theme.px(420))
-        title: Tr.t("auth.logout")
+        // Without a token it is the delete section's (issue #188), named as
+        // that section names it.
+        title: Settings.hasToken ? Tr.t("auth.logout") : Tr.t("settings.deleteTitle")
         modal: true
         standardButtons: Dialog.Ok | Dialog.Cancel
         onAboutToShow: {
-            standardButton(Dialog.Ok).text = Tr.m("auth.logout")
+            standardButton(Dialog.Ok).text = Settings.hasToken ? Tr.m("auth.logout")
+                                                               : Tr.m("settings.deleteAction")
             standardButton(Dialog.Cancel).text = Tr.m("workoutList.compareCancel")
         }
 

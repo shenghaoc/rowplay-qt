@@ -19,7 +19,8 @@ use rowplay_core::models::{Sport, Workout, WorkoutDetail};
 use rowplay_core::workout_query::{
     SortDir, WorkoutListQuery, filter_and_sort_workouts, pb_workout_ids,
 };
-use rowplay_platform::library::{WorkoutLibrarySource, load_library};
+use rowplay_platform::library::{WorkoutLibrarySnapshot, WorkoutLibrarySource, load_library};
+use rowplay_platform::workout_cache::CacheError;
 use rowplay_viewmodel::dashboard::{
     by_sport_series, distance_axis_label, pace_axis_labels, pace_chart_sport, pb_cards,
     recent_pace_domain, recent_pace_series, tiles,
@@ -79,6 +80,9 @@ pub struct LibraryBackend {
     filtered_count: i64,
     total_count: i64,
     is_demo_library: bool,
+    /// The library came from the cache, which holds at least one workout:
+    /// account data that a log out deletes, with or without a token.
+    has_cached_workouts: bool,
     is_empty: bool,
     cache_error: String,
     sport_names: Vec<String>,
@@ -135,6 +139,7 @@ impl Default for LibraryBackend {
             filtered_count: 0,
             total_count: 0,
             is_demo_library: false,
+            has_cached_workouts: false,
             is_empty: true,
             cache_error: String::new(),
             sport_names,
@@ -202,6 +207,13 @@ impl LibraryBackend {
     qproperty!(
         "isDemoLibrary",
         Member = is_demo_library,
+        Notify = library_changed
+    );
+    // The cache holds workouts. Settings offers to delete them even without
+    // a token (issue #188): the keychain can lose the token and keep none.
+    qproperty!(
+        "hasCachedWorkouts",
+        Member = has_cached_workouts,
         Notify = library_changed
     );
     // No workouts at all; the shell shows the empty state when this is true
@@ -495,7 +507,9 @@ impl LibraryBackend {
         let state = AppState::get();
         let prefs = state.prefs();
         self.cache_error = state.cache_error.clone().unwrap_or_default();
-        match load_library(state.cache.as_ref(), prefs.demo_mode_enabled) {
+        let loaded = load_library(state.cache.as_ref(), prefs.demo_mode_enabled);
+        self.has_cached_workouts = holds_cached_workouts(&loaded);
+        match loaded {
             Ok(snapshot) => {
                 self.is_demo_library = snapshot.source == WorkoutLibrarySource::Demo;
                 self.details = snapshot.details;
@@ -668,4 +682,54 @@ impl QmlElement for LibraryBackend {
     const MAJOR_VERSION: u8 = 1;
     const MINOR_VERSION: u8 = 0;
     const IS_SINGLETON: bool = true;
+}
+
+/// Whether a library load found workouts in the cache: account data that a
+/// log out deletes, offered for deletion even without a token (issue #188).
+/// Demo data, an empty cache and a cache that could not be read hold none
+/// that the app can show.
+fn holds_cached_workouts(loaded: &Result<WorkoutLibrarySnapshot, CacheError>) -> bool {
+    matches!(
+        loaded,
+        Ok(snapshot)
+            if snapshot.source == WorkoutLibrarySource::Cache && !snapshot.details.is_empty()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use rowplay_core::demo::demo_details;
+    use rowplay_platform::library::load_library;
+    use rowplay_platform::workout_cache::{CacheError, FailingWorkoutCache, InMemoryWorkoutCache};
+
+    use super::holds_cached_workouts;
+
+    /// Issue #188: the flag that offers the delete without a token is true
+    /// exactly when the library came from a cache holding workouts, demo
+    /// mode on or off, and false for demo data, an empty cache and a cache
+    /// error.
+    #[test]
+    fn only_workouts_loaded_from_the_cache_count_as_cached() {
+        let cached = InMemoryWorkoutCache::with_details(&demo_details()[..3]);
+        assert!(holds_cached_workouts(&load_library(&cached, false)));
+        assert!(holds_cached_workouts(&load_library(&cached, true)));
+
+        let empty = InMemoryWorkoutCache::default();
+        assert!(
+            !holds_cached_workouts(&load_library(&empty, true)),
+            "demo data"
+        );
+        assert!(
+            !holds_cached_workouts(&load_library(&empty, false)),
+            "empty cache"
+        );
+
+        let failing = FailingWorkoutCache {
+            error: CacheError::Query("disk I/O error".to_owned()),
+        };
+        assert!(
+            !holds_cached_workouts(&load_library(&failing, false)),
+            "cache error"
+        );
+    }
 }

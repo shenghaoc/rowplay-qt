@@ -9,7 +9,7 @@ use crate::workout_cache::{CacheError, WorkoutCache};
 /// Which data source the library loaded from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WorkoutLibrarySource {
-    /// The persistent cache.
+    /// The persistent cache, holding at least one workout.
     Cache,
     /// Deterministic demo fixtures.
     Demo,
