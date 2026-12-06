@@ -1974,6 +1974,7 @@ fn normalised_or(v: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::replay::test_support::stroke_pose_from_echo;
     use rowplay_core::replay::motion_graph;
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
@@ -1995,36 +1996,6 @@ mod tests {
             Sport::Rower => "rower",
             Sport::Skierg => "skierg",
             Sport::Bike => "bike",
-        }
-    }
-
-    /// Rebuild a [`StrokePose`] from the fixture's pose echo (the same
-    /// field-for-field reconstruction core's parity harness uses).
-    fn stroke_pose_from_echo(
-        echo: &serde_json::Value,
-    ) -> rowplay_core::replay::stroke_model::StrokePose {
-        let f = |key: &str| {
-            echo[key]
-                .as_f64()
-                .unwrap_or_else(|| panic!("pose.{key} missing"))
-        };
-        rowplay_core::replay::stroke_model::StrokePose {
-            index: echo["index"].as_u64().expect("pose.index") as usize,
-            phase: f("phase"),
-            warped_phase: f("warpedPhase"),
-            cycle_frac: f("cycleFrac"),
-            drive_frac: f("driveFrac"),
-            drive: echo["drive"].as_bool().expect("pose.drive"),
-            drive_progress: f("driveProgress"),
-            recovery_progress: f("recoveryProgress"),
-            stroke_seconds: f("strokeSeconds"),
-            stroke_meters: f("strokeMeters"),
-            rate: f("rate"),
-            watts: f("watts"),
-            intensity: f("intensity"),
-            amplitude: f("amplitude"),
-            fatigue: f("fatigue"),
-            real: echo["real"].as_bool().expect("pose.real"),
         }
     }
 

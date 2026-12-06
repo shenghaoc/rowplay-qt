@@ -51,7 +51,10 @@ athlete the app draws. Scope, evidence and the fit are in
 Found on the way and left for their own changes: the blades never squared
 (#129, since squared: the frame's blade roll is applied per side and pinned
 against the web's rendered blades), and the seat and pelvis sit below the
-web's (#130).
+web's (#130). Squaring them showed the hull rolling undamped through the
+drive, which sank the left blade and floated the right (#186); the roll now
+takes the web's 80 % damping while the blades are buried, pinned against the
+web's rendered roll (`replay-hull-roll-parity.json`).
 
 ### Blender Phase 3: environment and water (complete)
 
