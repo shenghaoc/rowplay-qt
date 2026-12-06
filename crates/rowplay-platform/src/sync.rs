@@ -153,9 +153,13 @@ impl<'a> WorkoutSyncCoordinator<'a> {
     ///   pages all the way to the end and picks up the older workouts;
     /// - **full** (`true`): every page is walked and every detail re-fetched.
     ///
-    /// A clean run (every page walked, zero failures, no cancellation) is
-    /// recorded through [`WorkoutCache::set_fully_synced`]; anything else
-    /// clears the flag.
+    /// The checkpoint ([`WorkoutCache::set_fully_synced`]) is cleared before
+    /// the first request, and the run stops with
+    /// [`WorkoutSyncError::CacheFailed`] if that write fails. Only a clean
+    /// run (every page walked, zero failures, no cancellation) sets it again
+    /// at the end. A run that does not end cleanly, including one the process
+    /// never returns from, leaves it cleared, so the next incremental run
+    /// pages to the end; a failed write at the end leaves it cleared too.
     ///
     /// `progress` is called once per processed detail.
     pub fn sync_with(
@@ -192,19 +196,22 @@ impl<'a> WorkoutSyncCoordinator<'a> {
             (stamps, fully_synced)
         };
 
+        // 0c. From here on the cache is not known to be complete until this
+        // run finishes cleanly. Clearing the checkpoint now, rather than on
+        // each way out, means no early return, crash or failed write can
+        // leave the previous run's checkpoint standing (issue #197).
+        self.cache.set_fully_synced(false).map_err(|error| {
+            let message = redact(&error.to_string());
+            self.logger
+                .warn("could not clear sync checkpoint", &[&message]);
+            WorkoutSyncError::CacheFailed(message)
+        })?;
+
         // 1. Summaries, page by page (early stop when caught up *and* the
-        // previous run is known to have finished the job). A paging failure
-        // interrupts the walk, so the cache is no longer known to be complete.
-        let summaries = match self.fetch_summaries(cancel, full, may_stop_early, &stamps) {
-            Ok(summaries) => summaries,
-            Err(error) => {
-                self.record_checkpoint(false);
-                return Err(error);
-            }
-        };
+        // previous run is known to have finished the job).
+        let summaries = self.fetch_summaries(cancel, full, may_stop_early, &stamps)?;
         let total = summaries.len();
         if cancel.load(Ordering::Relaxed) {
-            self.record_checkpoint(false);
             return Ok(outcome(started_at, total, 0, 0, 0, true));
         }
 
@@ -214,7 +221,6 @@ impl<'a> WorkoutSyncCoordinator<'a> {
         let mut failed_count = 0;
         for (completed, summary) in summaries.iter().enumerate() {
             if cancel.load(Ordering::Relaxed) {
-                self.record_checkpoint(false);
                 return Ok(outcome(
                     started_at,
                     total,
@@ -256,7 +262,6 @@ impl<'a> WorkoutSyncCoordinator<'a> {
                     self.logger.warn("detail fetch failed", &[&message]);
                     failed_count += 1;
                     if error.should_abort_sync() {
-                        self.record_checkpoint(false);
                         progress(SyncProgress {
                             completed: completed + 1,
                             total,
@@ -280,7 +285,10 @@ impl<'a> WorkoutSyncCoordinator<'a> {
         // means the walk either paged to the reported end or stopped early,
         // and an early stop is only permitted when the cache was already
         // known to be complete — so both are consistent with a complete cache.
-        self.record_checkpoint(failed_count == 0);
+        // A run with failures leaves the checkpoint cleared.
+        if failed_count == 0 {
+            self.record_clean_run();
+        }
         Ok(outcome(
             started_at,
             total,
@@ -348,13 +356,14 @@ impl<'a> WorkoutSyncCoordinator<'a> {
 }
 
 impl WorkoutSyncCoordinator<'_> {
-    /// Persists whether the cache is now known to hold every page.
+    /// Persists that the cache is now known to hold every page.
     ///
-    /// A failure here never fails the sync: the worst case is that the next
+    /// A failure here never fails the sync. The run cleared the checkpoint
+    /// when it started, so a failed write leaves it cleared: the next
     /// incremental run walks the summary pages again instead of stopping
     /// early, which is the safe direction.
-    fn record_checkpoint(&self, fully_synced: bool) {
-        if let Err(error) = self.cache.set_fully_synced(fully_synced) {
+    fn record_clean_run(&self) {
+        if let Err(error) = self.cache.set_fully_synced(true) {
             let message = redact(&error.to_string());
             self.logger
                 .warn("could not record sync checkpoint", &[&message]);
@@ -641,6 +650,48 @@ mod tests {
 
         fn save_details(&self, _details: &[WorkoutDetail]) -> Result<usize, CacheError> {
             Err(CacheError::Query("disk is full".to_owned()))
+        }
+
+        fn clear(&self) -> Result<usize, CacheError> {
+            self.inner.clear()
+        }
+    }
+
+    /// A cache whose checkpoint writes fail while `refuse_checkpoint` is set:
+    /// a database that starts failing part-way through a run (a full disk, a
+    /// lock) and recovers before the next one.
+    #[derive(Default)]
+    struct FlakyCheckpointCache {
+        inner: InMemoryWorkoutCache,
+        refuse_checkpoint: AtomicBool,
+    }
+
+    impl WorkoutCache for FlakyCheckpointCache {
+        fn migrate(&self) -> Result<(), CacheError> {
+            self.inner.migrate()
+        }
+
+        fn is_fully_synced(&self) -> Result<bool, CacheError> {
+            self.inner.is_fully_synced()
+        }
+
+        fn set_fully_synced(&self, fully_synced: bool) -> Result<(), CacheError> {
+            if self.refuse_checkpoint.load(Ordering::Relaxed) {
+                return Err(CacheError::Query("database is locked".to_owned()));
+            }
+            self.inner.set_fully_synced(fully_synced)
+        }
+
+        fn list_workouts(&self) -> Result<Vec<Workout>, CacheError> {
+            self.inner.list_workouts()
+        }
+
+        fn details(&self, ids: &[i64]) -> Result<BTreeMap<i64, WorkoutDetail>, CacheError> {
+            self.inner.details(ids)
+        }
+
+        fn save_details(&self, details: &[WorkoutDetail]) -> Result<usize, CacheError> {
+            self.inner.save_details(details)
         }
 
         fn clear(&self) -> Result<usize, CacheError> {
@@ -935,8 +986,8 @@ mod tests {
         assert!(cache.is_fully_synced().unwrap(), "and now it is complete");
     }
 
-    /// A failed detail is retried on the next incremental run, because the
-    /// failure cleared the checkpoint.
+    /// A failed detail is retried on the next incremental run, because a run
+    /// with failures leaves the checkpoint cleared.
     #[test]
     fn a_failed_detail_is_refetched_on_the_next_incremental_run() {
         let client = demo_client().failing_detail(1001, Concept2Error::NotFound(1001));
@@ -1012,6 +1063,110 @@ mod tests {
             .unwrap();
         assert_eq!(third.fetched_count, 5);
         assert_eq!(&client.calls()[third_baseline..], &["list:1"]);
+    }
+
+    /// Issue #197: an interrupted run after an earlier clean one must not
+    /// leave the checkpoint set, even when the cache refuses checkpoint writes
+    /// from the moment it is interrupted. Otherwise the next incremental run
+    /// stops at the newest page, which the interrupted run saved, and never
+    /// fetches the new workouts on the page after it.
+    #[test]
+    fn an_interrupted_run_after_a_clean_one_cannot_leave_a_stale_checkpoint() {
+        let library = demo_client();
+        // The Logbook a week ago: the oldest seven of the seventeen results.
+        let older = TestClient::new(
+            library.summaries[10..]
+                .iter()
+                .map(|summary| library.details[&summary.id].clone())
+                .collect(),
+        );
+        let cache = FlakyCheckpointCache::default();
+        let clean = WorkoutSyncCoordinator::with_per_page(&older, &cache, 5)
+            .sync_all()
+            .unwrap();
+        assert_eq!(clean.saved_count, 7);
+        assert!(cache.is_fully_synced().unwrap(), "an earlier clean run");
+
+        // Ten new results since: pages 1 and 2 are new, page 3 is cached. The
+        // run is cancelled once page 1's details are saved, and the cache
+        // refuses checkpoint writes from then on.
+        let cancel = AtomicBool::new(false);
+        let interrupted = WorkoutSyncCoordinator::with_per_page(&library, &cache, 5).sync_with(
+            &cancel,
+            false,
+            &mut |progress| {
+                if progress.completed == 5 {
+                    cancel.store(true, Ordering::Relaxed);
+                    cache.refuse_checkpoint.store(true, Ordering::Relaxed);
+                }
+            },
+        );
+        assert!(interrupted.unwrap().cancelled);
+        assert_eq!(cache.list_workouts().unwrap().len(), 12);
+
+        // The cache recovers; the next incremental run must reach page 2.
+        cache.refuse_checkpoint.store(false, Ordering::Relaxed);
+        let calls_before = library.calls().len();
+        let next = WorkoutSyncCoordinator::with_per_page(&library, &cache, 5)
+            .sync_all()
+            .unwrap();
+        let calls = &library.calls()[calls_before..];
+        assert_eq!(
+            next.saved_count, 5,
+            "page 2's new workouts are fetched: {calls:?}"
+        );
+        assert_eq!(cache.list_workouts().unwrap().len(), 17);
+        assert!(cache.is_fully_synced().unwrap());
+    }
+
+    /// A sync clears the checkpoint before its first request, so a run that
+    /// never reaches its end (a crash, a killed process, a refused write) can
+    /// only leave it cleared.
+    #[test]
+    fn the_checkpoint_is_cleared_while_a_run_is_in_flight() {
+        for full in [false, true] {
+            let client = demo_client();
+            let cache = InMemoryWorkoutCache::default();
+            WorkoutSyncCoordinator::with_per_page(&client, &cache, 5)
+                .sync_all()
+                .unwrap();
+            assert!(cache.is_fully_synced().unwrap());
+
+            let mut seen = Vec::new();
+            WorkoutSyncCoordinator::with_per_page(&client, &cache, 5)
+                .sync_with(&AtomicBool::new(false), full, &mut |_| {
+                    seen.push(cache.is_fully_synced().unwrap());
+                })
+                .unwrap();
+            assert!(!seen.is_empty(), "full: {full}");
+            assert!(
+                seen.iter().all(|fully_synced| !fully_synced),
+                "full: {full}: {seen:?}"
+            );
+            assert!(cache.is_fully_synced().unwrap(), "full: {full}");
+        }
+    }
+
+    /// If the checkpoint cannot be cleared, the run stops before any request:
+    /// it could not otherwise promise that an interruption leaves it cleared.
+    #[test]
+    fn a_checkpoint_that_cannot_be_cleared_stops_the_sync() {
+        let client = demo_client();
+        let cache = FlakyCheckpointCache::default();
+        WorkoutSyncCoordinator::with_per_page(&client, &cache, 5)
+            .sync_all()
+            .unwrap();
+        let calls_before = client.calls().len();
+
+        cache.refuse_checkpoint.store(true, Ordering::Relaxed);
+        let error = WorkoutSyncCoordinator::with_per_page(&client, &cache, 5)
+            .sync_all()
+            .unwrap_err();
+        assert_eq!(
+            error,
+            WorkoutSyncError::CacheFailed("cache query failed: database is locked".to_owned())
+        );
+        assert_eq!(client.calls().len(), calls_before, "no request was sent");
     }
 
     /// The second sync over an unchanged library issues zero detail requests.

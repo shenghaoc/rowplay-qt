@@ -218,9 +218,9 @@ token. Log out now does what it says, like the web's delete-and-sign-out flow:
   held ones and waits until they are dropped, then empties the cache in one
   transaction (`WorkoutCache::clear`, followed by `VACUUM`), then removes the
   token. New leases stay refused until the app has applied the outcome. A
-  cache failure deletes nothing (a sync it cancelled has still tried to clear
-  the full-sync checkpoint, as any cancelled sync does, and only logs a failed
-  write, which leaves the checkpoint as it was); a token failure leaves an
+  cache failure deletes nothing (a sync it cancelled leaves the full-sync
+  checkpoint cleared, as any cancelled sync does, since every sync clears it
+  before its first request; issue #197); a token failure leaves an
   empty cache and the user still signed in, with Log out still offered. On the
   in-memory fallback for a database that could not be opened, a log out
   empties that database too, or fails and keeps the token.

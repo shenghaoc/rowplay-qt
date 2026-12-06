@@ -25,11 +25,9 @@
 //!    If that fails the transaction deletes nothing and the token is not
 //!    touched: the account stays signed in with its data
 //!    ([`SignOutError::Cache`]). A sync that step 1 cancelled keeps what it
-//!    had written and, like any interrupted sync, tries to clear the
-//!    full-sync checkpoint so that the next sync walks every page. The sync
-//!    only logs a failed write (on the same broken database, say); the
-//!    checkpoint then keeps its earlier value, and an incremental sync may
-//!    stop at the first page it already holds.
+//!    had written. Like any sync, it cleared the full-sync checkpoint before
+//!    its first request and sets it again only at the end of a clean run, so
+//!    a cancelled one leaves it cleared and the next sync walks every page.
 //! 3. **The token is removed.** If that fails the cache is already empty:
 //!    the account is signed in with nothing cached, the state right after a
 //!    token is first connected, and signing out again finishes the job
@@ -249,9 +247,8 @@ impl SignedOut {
 pub enum SignOutError {
     /// The cache could not be emptied. Its transaction deleted nothing and
     /// the token was kept: still signed in, with every cached workout. A
-    /// sync the sign-out cancelled has still tried to clear the full-sync
-    /// checkpoint, as any cancelled sync does; a failed write is only
-    /// logged and leaves the checkpoint as it was.
+    /// sync the sign-out cancelled leaves the full-sync checkpoint cleared,
+    /// as any cancelled sync does: it cleared it when it started.
     #[error("the cached workouts could not be deleted: {0}")]
     Cache(CacheError),
     /// The cache was emptied, but the token could not be removed: still

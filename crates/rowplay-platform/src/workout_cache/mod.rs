@@ -113,7 +113,9 @@ pub trait WorkoutCache: Send + Sync {
     /// older workouts forever. It is persisted rather than kept in memory so a
     /// cancelled-then-restarted app still pages all the way to the end.
     fn is_fully_synced(&self) -> Result<bool, CacheError>;
-    /// Records the outcome of a finished sync (see [`Self::is_fully_synced`]).
+    /// Sets or clears the checkpoint (see [`Self::is_fully_synced`]). A sync
+    /// clears it before its first request and sets it at the end of a clean
+    /// run.
     fn set_fully_synced(&self, fully_synced: bool) -> Result<(), CacheError>;
 }
 
