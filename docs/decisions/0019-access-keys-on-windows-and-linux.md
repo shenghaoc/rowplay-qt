@@ -3,7 +3,7 @@
 Status: accepted (2026-12-02), phase 1 of #104: the infrastructure, the
 menus and the dialogs. The screens' push buttons and the settings rows are
 phase 2. Refines ADR 0015 decision 2: one property of the style's own label
-is set, and nothing the style draws is replaced.
+is set, and nothing the style draws is replaced. Amended by [ADR 0020](0020-venues-vendored-rowplay-code-is-read-not-run.md): the catalogues are now maintained directly (the generator, its letter table and the `i18n_parity` test described below are removed); the per-language letters and the contexts below stay as the rules a reviewer applies.
 
 ## Context
 

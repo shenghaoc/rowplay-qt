@@ -1,6 +1,6 @@
 # ADR 0010 — Venue baking runs the web builder headless in Node; instances live in a contract, not the GLB
 
-Status: accepted (2026-09-13)
+Status: superseded by [ADR 0020](0020-venues-vendored-rowplay-code-is-read-not-run.md) (2026-12-07): the venues are vendored assets with no in-repo generator, and `tools/bake-venues/` is removed. Accepted 2026-09-13.
 
 ## Context
 

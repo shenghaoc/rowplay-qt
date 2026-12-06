@@ -1,3 +1,5 @@
+> **Superseded (ADR 0020, 2026-12-07).** The bake pipeline this spec describes was removed; the venues are vendored assets with no in-repo generator. Kept as the record of how they were made.
+
 # Phase 6a — Venue baking pipeline: design
 
 ## Pipeline overview

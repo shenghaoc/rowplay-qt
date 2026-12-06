@@ -25,7 +25,7 @@
 ## Follow-ups
 
 - [x] T9 (#96) The venue casts and receives the key light's shadow as the
-  web flags it. `tools/gen-venue-shadow-parity.mjs` reads the web's flags
+  web flags it. a retired generator (ADR 0020) reads the web's flags
   off the scene its production renderer builds, for every mesh of the High
   and Ultra variants, under the GLBs' names;
   `venue_runtime::venue_shadow_flags` is checked against it, and the scene

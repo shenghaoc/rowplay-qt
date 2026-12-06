@@ -8,10 +8,7 @@
 #   REDACTION.md included (1805 vs 1765 bytes under CRLF);
 # - assets/replay/{authored,venues}/MANIFEST.json and asset_hashes.rs pin the
 #   vendored and authored assets, a shell script among them (the V4 contract
-#   JSON and the icon SVG each broke once on the Windows CI leg);
-# - i18n_parity regenerates i18n/*.ts with tools/convert-locales.mjs and
-#   compares bytes, so a CRLF catalogue reads as stale;
-# - the parity generators (tools/gen-*.mjs) hash source text into their JSON.
+#   JSON and the icon SVG each broke once on the Windows CI leg).
 # Per-extension rules missed each new pinned type, so the default is now LF for
 # all text. The index already held LF only (git ls-files --eol, 2026-12-03), so
 # this changes no committed bytes, only what a Windows checkout writes to disk.
@@ -27,3 +24,7 @@
 *.jpg binary
 *.ktx binary
 *.png binary
+
+# The Qt Linguist catalogues are XML with a .ts extension: keep GitHub from
+# counting them as TypeScript.
+i18n/*.ts linguist-language=XML

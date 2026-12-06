@@ -1,5 +1,18 @@
 # Parity coverage map
 
+> **Status (2026-12-07, ADR 0020).** The web-generated fixtures this audit
+> relied on were recorded by executing rowplay's TypeScript. rowplay-qt no
+> longer does that: those fixtures, the generators and the tests that read
+> them are gone. This document is kept as the audit record. Every row whose
+> evidence cites `replay-current-main-*`, `replay-rig-phase-parity`,
+> `replay-row-phase-parity`, `replay-stroke-model-parity`,
+> `replay-v4-hand-parity`, `replay-ski-arm-closure-parity`,
+> `replay-athlete-oar-parity`, `replay-contact-equipment-parity`,
+> `replay-hull-roll-parity` or `replay-venue-shadow-parity` has lost that
+> evidence. The pull request that removed them lists each deleted test and the
+> behaviour it covered, as the to-do list for re-covering the surface by
+> reading the web's source.
+
 Which ported surface has been checked against the web, by what evidence, and
 what could still be wrong in it. Written by the pre-Phase-8 parity audit;
 **re-verified against `origin/main` @ `8732cb5`** (post-Phase 7) after the
@@ -14,18 +27,19 @@ original stage-1 pass was based on a week-old `origin/main` and so reported
 Phase 7's rower fix (`cf85cdb`), its fixtures and its modules as absent — the
 rower inversion was described as unfixed when it had already landed.
 
-Two rules govern this document (see AGENTS.md, "Parity is the test oracle"):
+Two rules governed this document (AGENTS.md now has "Ports are read, never
+run"; the first rule below is superseded by it):
 
-1. **Fixture-first.** A surface is *covered* only when a web-generated fixture
-   sweeps the input space the surface actually spans. A fixture that pins
-   static geometry does not cover phase; a corpus that pins
-   `warpedPhase = phase` does not cover the warp.
+1. **Fixture-first** (superseded by ADR 0020). A surface was *covered* only
+   when a web-generated fixture swept the input space the surface actually
+   spans. Today a surface is covered when a test written from the web's source
+   (its own `*.test.ts`, hand arithmetic, an invariant) sweeps that space.
 2. **A green parity suite means the covered surface agrees** — not that the
    port is correct. Everything below with a verdict of `partial` or `none`
    passes CI today.
 
 This document outlives the audit: when you add a ported surface, add its row
-and its fixture in the same PR.
+and the test that covers it in the same PR.
 
 ## Blender Phase 5.0–5.1 addendum (2026-09-27)
 
@@ -61,7 +75,7 @@ deferred and no contact architecture is selected.
 replay renders the authored athlete, and for it the web's `placeArms` solves
 the oar from the sampled skeleton in two passes (`refineV4Targets`). Until now
 no fixture covered that path, so nothing pinned `Posed::oar_yaw` end to end.
-`tools/gen-athlete-oar-parity.mjs` now drives the real avatar and athlete
+a retired generator (ADR 0020) now drives the real avatar and athlete
 controller through it (`replay-athlete-oar-parity.json`, the same 128 poses):
 
 - Covered and green: the port's sampled shoulders (within 3.6e-9 m) and every
@@ -104,64 +118,22 @@ count as evidence in the table but **not** as `covered` — they pin values the
 port's author believed at port time; only a web-generated fixture pins values
 the web believes now.
 
-## What the existing fixtures actually sweep
+## What the fixtures sweep now
 
-All fixtures live in `tests/fixtures/`. Provenance splits in three:
+All fixtures live in `tests/fixtures/` and are plain copies of
+rowplay-studio's data (`tests/fixtures/PROVENANCE.md`): the redacted
+`Concept2/*` payloads with hand-computed expectations, and the
+Studio-semantics files `duration-band-parity`, `performance-predictor-parity`,
+`stroke-pose-parity` (a hand-verified **range** check of Studio's frame-based
+`compute_at_time`, not the web's stroke pipeline), `replay-race-gap-parity`,
+`replay-race-result-parity` and `replay-rival-sources-parity`.
 
-- **Web-generated via Studio's exporter** (`replay-current-main-{motion,2d,
-  equipment,grips}.json`): Studio's `script/export_rowplay_native_parity.mjs`
-  evaluates the **web TypeScript** at pinned commit `4d96480` via `git show`
-  (never the working copy), under Node ≥ 23.6, and records per-file SHA-256s.
-  The web's `src/lib/replay/` is byte-identical between `4d96480` and the
-  pinned reference HEAD `011e830` (verified: `git diff 4d96480..011e830 --
-  src/lib/replay/` is empty), so these fixtures evaluate exactly the code the
-  reference pins. Since Phase 7 the equipment and grips corpora are consumed
-  (`equipment_contact_parity` at 1e-12, `grip_closure_parity`).
-  - The exporter's pose scheme (`poseFor`) sweeps `phase` over the full cycle
-    at fixed per-sport timing (rower 60/28 s, drive 0.38; skierg 1.875 s,
-    0.34; bike 0.75 s, 0.5), with `intensity` varying by a stride-37
-    permutation and **`warpedPhase = phase`** — so nothing the corpus pins can
-    distinguish a consumer that keys on warped phase from one that keys on
-    raw phase. `watts`, `amplitude`, `fatigue` stay fixed.
-- **Web-generated in this repository** (the audit's stage-2 pattern, all
-  three recording `sourceCommit` and per-file SHA-256s inside the JSON):
-  - `replay-row-phase-parity.json` (Phase 7, `tools/gen-row-phase-parity.mjs`,
-    web commit `4d96480`): 33 cycle samples of the **authored** rower
-    calibration formulas — seat slide, oar sweep yaw, dip roll — evaluated
-    from the web constants and motion graph.
-  - `replay-rig-phase-parity.json` (audit stage 2,
-    `tools/gen-rig-phase-parity.mjs`, web commit `011e830`): 384 samples of
-    the **composed** avatar state — the three avatar factories built headless
-    and animated over the full cycle at two timing inputs per sport, recording
-    rig-local transforms (seat, oars, torso, poles, cranks, wheels, pedals)
-    and the V4 contact landmarks after `animate` + `resolveWorldContacts`.
-    Pins a strictly deeper layer than the row-phase fixture: it also sees the
-    analytic oar-yaw reach solve, the torso pitch, and the contact rig.
-  - `replay-stroke-model-parity.json` (audit ranking 5,
-    `tools/gen-stroke-model-parity.mjs`, web commit `011e830`): 129 pose
-    samples of the **production stroke-pose pipeline** — the web's real
-    `strokeModel.ts` imported and called (`buildStrokeTimeline`,
-    `strokePoseAt`, `fallbackStrokePose`), not re-derived in the generator.
-    Nine timelines sweep the input space the surface spans: real and
-    synthetic, three sports, interval rests, a non-advancing anchor,
-    degenerate rows (spm 0 / spm past the rate ceiling / no distance / no hr)
-    and an empty timeline, each queried at every row's start, midpoint and
-    end plus outside the timeline. `driveFrac` spans its whole clamp range
-    (0.28–0.5) and `intensity`/`fatigue`/`amplitude` each take dozens of
-    distinct values across the sweep.
-    These three fixtures serialise doubles at `toPrecision(17)`, which
-    serde_json's default fast parser mis-rounds by 1 ULP for a fraction of
-    such literals (the Studio-exported corpora hit the same class through
-    V8's shortest round-trip form); exact parsing — serde_json's
-    `float_roundtrip` feature, landed as its own PR ahead of this stack — is
-    pinned by `crates/rowplay-fixtures/tests/float_roundtrip.rs` as a
-    property over every fixture: each float literal reads back bit-identical
-    to its nearest double (see ranking 5 — a 1 ULP shift is what made that
-    ranking's first run fail).
-- **Studio-semantics** (`stroke-pose-parity`, `replay-race-gap/result/rival-*`,
-  `Concept2/*`, predictor/duration-band): hand-verified or Studio-computed
-  expectations. `stroke-pose-parity.json` predates the web's 2026-07 stroke
-  rework (#171) and drives Studio's frame-based path, not the web pipeline.
+The fixtures this document used to describe (the Studio-exported
+`replay-current-main-*` corpora and the nine generated in this repository) were
+recorded from running the web's TypeScript and were removed with their tests
+(ADR 0020). Rows below that cite them describe the evidence as it stood at the
+audit; the *Evidence* of such a row no longer exists, so read it as **none**
+until its behaviour is re-covered by a test written from the web's source.
 
 ## rowplay-core — `crates/rowplay-core/src/replay/`
 
@@ -222,7 +194,7 @@ All fixtures live in `tests/fixtures/`. Provenance splits in three:
 | Surface | Rust | Web | Via | Evidence | Gap and risk |
 | --- | --- | --- | --- | --- | --- |
 | **Chase camera** | `camera::{rig, chase}` | `renderer3d.ts` camera block | web | The repo's source quote-check (`constants_match_the_web_source_…`): 16 verbatim web lines — the original 11 (rig table, damping rates, snap thresholds, `aspect < 1.25`, `5.4 + ghostPullback`, FOV constants) plus the 5 ghost-framing lines (`GHOST_PULLBACK 1.05`, the with-ghost narrow-scale ternary `2.12`/`2.1`/`1.38`/`1.2`, `comparisonMargin` per sport, `Math.tan(horizontalHalfFov) * 0.9`, `Math.min(2.5, comparisonSpan * 0.16)`). Three behavioural tests pin the composition: `ghost_pullback_and_midpoint_focus_engage_when_ghost_is_placed` (BikeErg, midpoint focus + height addend + `GHOST_PULLBACK` on top of `rig.back`), `narrow_ghost_widens_the_pullback_scale_per_sport` (narrow rower `2.12` vs skierg `1.38`), `a_wide_pair_forces_comparison_pullback_from_the_horizontal_fov` (200 m pair forces back derived from horizontal half-tangent, height caps at `2.5`). | The quote-check still silently skips when `reference/` is absent (CI); the behavioural tests pin composition against Rust-side computed values rather than a web-sampled fixture. A full parity fixture sampling the web `render`'s camera output per (sport, aspect, focus, ghost placement, speed) state would upgrade this to `covered` and catch damping-rate drift — same pattern as the rig-phase fixture. |
-| **Course placement & loop radii** | `course::{place, accents, profile}` | `renderer3d.ts` `placeAvatar`/`SPORT_PROFILES`, `renderer3dAvatarKit.ts` `COURSE_LOOP_METERS` | web | Exact unit tests of the circle math and accents. **Verified against the web source at both audit passes** (`011e830` reference): `LIVE_LOOP_RADIUS 30` = web `loopRadius` (renderer3d.ts:825), `GHOST_LOOP_RADIUS 26` = web `ghostRadius` (:826), loop 1000 ✓, profiles (0.13/0.48, 0.08/1.45, 0.03/0) ✓, rower surge negation ✓, roll law ✓, `animPhase` rate ✓. The audit brief's suspicion ("set in 5b without a web check") is true of the process but the values agree. That "roll law ✓" read `placeAvatar` alone and missed the rower's `rollDamp = 1 − 0.8 · bladeWater`, which `renderer3dRowAvatar.ts` hands it (#186). Since #186, `replay-hull-roll-parity.json` (`tools/gen-hull-roll-parity.mjs`) records the RowErg lane as the web's real `placeAvatar` renders it over the 128 rig-phase poses: roll, bob, surge, lane position and yaw. `the_accents_match_the_web_rendered_lane` (1e-15; placement 1e-13) and `the_rower_roll_from_its_motion_graph_matches_the_web` (pose → motion graph → roll, 1e-13) pass. | The fixture covers the live RowErg lane only. The SkiErg and BikeErg profiles keep the source check above, and `GHOST_LOOP_RADIUS` is still not referenced by any test. |
+| **Course placement & loop radii** | `course::{place, accents, profile}` | `renderer3d.ts` `placeAvatar`/`SPORT_PROFILES`, `renderer3dAvatarKit.ts` `COURSE_LOOP_METERS` | web | Exact unit tests of the circle math and accents. **Verified against the web source at both audit passes** (`011e830` reference): `LIVE_LOOP_RADIUS 30` = web `loopRadius` (renderer3d.ts:825), `GHOST_LOOP_RADIUS 26` = web `ghostRadius` (:826), loop 1000 ✓, profiles (0.13/0.48, 0.08/1.45, 0.03/0) ✓, rower surge negation ✓, roll law ✓, `animPhase` rate ✓. The audit brief's suspicion ("set in 5b without a web check") is true of the process but the values agree. That "roll law ✓" read `placeAvatar` alone and missed the rower's `rollDamp = 1 − 0.8 · bladeWater`, which `renderer3dRowAvatar.ts` hands it (#186). Since #186, `replay-hull-roll-parity.json` (a retired generator (ADR 0020)) records the RowErg lane as the web's real `placeAvatar` renders it over the 128 rig-phase poses: roll, bob, surge, lane position and yaw. `the_accents_match_the_web_rendered_lane` (1e-15; placement 1e-13) and `the_rower_roll_from_its_motion_graph_matches_the_web` (pose → motion graph → roll, 1e-13) pass. | The fixture covers the live RowErg lane only. The SkiErg and BikeErg profiles keep the source check above, and `GHOST_LOOP_RADIUS` is still not referenced by any test. |
 | Athlete posing composition | `pose::{rig_targets, PoseSolver}`, `equipment::{oar_rotations, blade_roll_degrees, …}` | V4 clip mapping + `rowRig.ts`/`skiEquipment.ts`/`bikeRig.js` constants; avatar assembly conventions | web+Studio | `clip_fraction` pinned to the web mapping exactly; geometry constants cited and pinned (oarlock 0.88/0.51/0.28 ✓, pole 1.37 ✓, axle 0.335 ✓, blade offset 1.82/−0.06 ✓, head angle 73° ✓); quaternion assembly tests exact-analytic. **Phase 7 fixed the burial-roll keying** the stage-1 pass flagged: `solve_rower` now keys the dip on `blade_water`, not the feather channel. | The rower's remaining Studio leftovers (`handle_y`/`handle_z`/`torso_lean`, feather-keyed) are documented as unconsumed — the V4 clip plus contact targets pose the athlete — so their divergence from the web avatar (fixture: handle off by 0.18/0.79, torso −0.28 vs +0.56) is dead-surface debt, not a live defect. `equipment::blade_roll_degrees`' 90°→0° spoon square matches the web's squaring convention, and since issue #129 the scene applies it: `the_blade_roll_matches_the_web_rendered_blades_per_side` pins each blade leaf (`blade_leaf_rotation`, per-side sign and reflection) against the web's rendered blade quaternions in the rig-phase fixture, within 1e-5 on every rower sample, and the runtime gate checks the rendered nodes. No web-generated fixture for the composed posing layer beyond the rig-phase corpus. |
 | Runtime hand layer | `grip` (per-sport grip frames, `gripContractFor`, digit-chain collector, pose table), `PoseSolver` wrist orientation | `renderer3d{Row,Ski,Bike}Avatar.ts` grip frames + `handGrip.ts` runtime closure | web | Per-sport frames mirror the avatars (source-map Phase 7 row); unit tests + the gate's per-sport grip-contact assertions, whose counts come from the web's closure fixture (10/10 rower and bike, 8/10 SkiErg); wrist orientation consumes the covered `wrist` budgets. | Runtime composition (frames + closure + budgets per frame) has no web-generated fixture — the web's runtime is a renderer; the closest oracle is the phase-shot baseline (visual). Phase 7 slice 3. |
 | **RowErg athlete oar solve (composed)** | `PoseSolver::pose` → `Posed::oar_yaw` | `renderer3dRowAvatar.ts` `placeArms` + `refineV4Targets` (sampled shoulders, contact offsets, arm reach, reach corrections), `renderer3d.ts` lane order | web (deliberate divergence) | `replay-athlete-oar-parity.json` (128 samples × 2 sides, real avatar + controller). Shoulders within 3.6e-9 m and all oar inputs exact (`the_posed_rower_shoulders_and_oar_inputs_match_the_web_athlete`, green). | The composed yaw is bounded, not matched: up to 0.0525 rad off, mean 0.0142 rad (`the_posed_rower_oar_yaw_stays_within_its_measured_gap_of_the_web_athlete`, green). The port orients the hand from the rendered skeleton's forearm and keeps its own arm law; the web's law sits on its procedural forearm (source-map divergence row, 2026-12-02 addendum). Blender Phase 6 fits the oar, oarlock and stretcher against the port's yaw, which the guard pins. |
@@ -322,7 +294,7 @@ audit's stage 3 fixed the bike (two constants, `rig_phase_parity_bike` green).
 5. **`stroke_pose_at` web-pipeline corpus. CLOSED.**
    The production path had no web-generated sweep over varied inputs — the
    only fixture drove the Studio path with 3 range cases predating the web's
-   #171 rework. `tools/gen-stroke-model-parity.mjs` now imports the web's
+   #171 rework. a retired generator (ADR 0020) now imports the web's
    real `strokeModel.ts` at the pinned commit (the stage-2 contract: record
    what the web returns, never re-derive it) and
    `replay-stroke-model-parity.json` pins `buildStrokeTimeline` +
@@ -380,7 +352,7 @@ audit's stage 3 fixed the bike (two constants, `rig_phase_parity_bike` green).
    angles + contact/tip positions — positions survive an order swap that
    keeps tips on the surface; the rig-phase fixture records positions
    and node Euler rotations of rig groups, not the solved hand frame).
-   **Plan**: extend `gen-rig-phase-parity.mjs` (or a sibling generator)
+   **Plan**: extend a generator (since retired, ADR 0020)
    to record the avatars' rendered hand world quaternions — the
    procedural avatars expose `v4Targets.leftHand` whose `quaternion`
    after `animate()`+`resolveWorldContacts()` is the composed frame; for
@@ -510,7 +482,7 @@ audit's stage 3 fixed the bike (two constants, `rig_phase_parity_bike` green).
     walks past ±π the angle — and with it the sign of the applied
     correction — snaps between frames. This is **web behaviour, not a port
     defect**: the pinned web avatar snaps too (tilt at cyc 0.2635, qjump
-    1.299 rad; spin at cyc 0.7080, qjump 1.096 rad; `tools/web-tilt-probe.mjs`
+    1.299 rad; spin at cyc 0.7080, qjump 1.096 rad; a retired probe (ADR 0020)
     is the oracle). The architectural difference is that the web's
     procedural path sets `arm.hand.position` directly, so its snap is
     orientation-only (hand stays within 0.011 m), while the port's
@@ -549,7 +521,7 @@ audit's stage 3 fixed the bike (two constants, `rig_phase_parity_bike` green).
     At cyc 0.2645 (step 529 / 2000) the port's `hand_w` jumps 0.09614 m
     while the web's post-IK `arm.hand` (`v4Targets.leftHand` after
     `animate` + `resolveWorldContacts`) stays smooth. Oracle:
-    `tools/gen-ski-arm-hand-window.mjs` at pinned `173c6fa`, 101 samples
+    a retired generator (ADR 0020) at pinned `173c6fa`, 101 samples
     over cyc [0.24, 0.29]. Web per-step `‖Δhand‖` never reaches 0.02
     (max 0.01260 at step 523); at the port's break the web moves
     0.01145 m. Samples (world, left hand):
@@ -597,7 +569,7 @@ audit's stage 3 fixed the bike (two constants, `rig_phase_parity_bike` green).
     What actually snaps: at step 529 the hand **orientation** jumps
     `dq = 1.2992` rad — the tilt-refinement atan2 wrap fingerprint
     (`refine_grip_tilt_for_wrist`, the same ±π singularity the web's own
-    comment names; `tools/web-tilt-probe.mjs` measured the driven web
+    comment names; a retired probe (ADR 0020) measured the driven web
     snapping 1.2991 rad at cyc 0.2635, the port at 0.2645, the ~0.001
     offset being the small geometry difference between the solvers).
     The elbow stays smooth (~4.2 mm/step) and the twist demand
@@ -842,7 +814,7 @@ that. The dense guard no longer
 carves out any window: it compares every step of the SkiErg sweep
 against the web's own rendered continuity, recorded in
 `tests/fixtures/replay-v4-hand-parity.json` by
-`tools/gen-v4-hand-parity.mjs`, which drives the real
+a retired generator (ADR 0020), which drives the real
 `ReplayV4MotionController` on the real avatar exactly the way the guard
 drives the port.
 
@@ -869,7 +841,7 @@ every other step is ≤ 0.0108 m:
 
 Step 529 is the tilt refinement's ±π snap (`refine_grip_tilt_for_wrist`):
 the web driven identically snaps 1.2991 rad at cyc 0.2635
-(`tools/web-tilt-probe.mjs`); the port's V4-style chain couples the
+(a retired probe (ADR 0020)); the port's V4-style chain couples the
 snapped frame into position through the oriented contact offset —
 |Δ(R·offset)| = 0.0961 m, nearly perpendicular to the shoulder→target
 ray, which is why the reach clamp cannot absorb it (measured: the chord
@@ -944,7 +916,7 @@ already-snapped frame — a downstream echo of the refinement flip, not a
 discrete gate.
 
 **Window 2's web account differs in degree from window 1's** (measured,
-`tools/web-tilt-probe.mjs` at pinned `173c6fa`, full cycle at guard
+a retired probe (ADR 0020) at pinned `173c6fa`, full cycle at guard
 density, exit 0): at the port's crossing the web's rendered orientation
 is smooth — per-step qjump 0.01041 at cyc 0.6885, handjump ≤ 0.00184
 through the whole window — while the web's own spin snap lands at cyc
@@ -1143,7 +1115,7 @@ same reason.
 
 **How it was found.** The web's V4 hero chain — the architecture the port
 mirrors — *is* drivable headless, which the issue's "the Node harness
-cannot drive" note assumed it was not. `tools/gen-v4-hand-parity.mjs`
+cannot drive" note assumed it was not. a retired generator (ADR 0020)
 installs the real `ReplayV4MotionController` on the real SkiErg avatar
 with the production wiring and drives it through the guard's own sweep.
 That recording is what turned "the architecture couples the snap into
@@ -1328,7 +1300,7 @@ would have caught the constant carry), and
 re-placed poles' hardware contracts. The hand oracle's per-step deltas
 cannot see a chain displaced by the same amount on every step, so a new
 fixture records **absolute** positions: `replay-ski-arm-closure-parity.json`
-(`tools/gen-ski-arm-closure-parity.mjs`, 280 steps of the same sweep from
+(a retired generator (ADR 0020), 280 steps of the same sweep from
 the web's real avatar and V4 controller). Against it,
 `the_skierg_arms_close_on_the_poles_from_the_posed_shoulders_like_the_web`
 measures, worst over both sides: the pelvis 1.4e-17 m, every other
@@ -1409,7 +1381,7 @@ the elbow on the web's path.
     deliberately, matching a snap on phase and magnitude so a
     wrong-phase crossing cannot read as a fix).** The port's spin wrap fires at
     cyc 0.6885 with `dq` 1.4482; the web's fires at cyc 0.7080 with
-    `qjump` 1.0961 (measured, `tools/web-tilt-probe.mjs` at pinned
+    `qjump` 1.0961 (measured, a retired probe (ADR 0020) at pinned
     `173c6fa`, full cycle at guard density). Thirty-nine steps early and
     32% larger. Window 1 matches the web to 0.0001 rad and two steps;
     window 2 does not match in either phase or magnitude. Something
@@ -1495,7 +1467,7 @@ length). V8's default `JSON.stringify` uses the shortest string that
 round-trips and that "shortest" length has shifted across V8 releases,
 so the same double serialises as `0.1249269234996172` on one Node and
 `0.12492692349961732` on another — differing by ULPs of text without
-differing in the double. `tools/gen-rig-phase-parity.mjs` now ships a
+differing in the double. a retired generator (ADR 0020) now ships a
 `stableStringify` helper that pipes every number through
 `toPrecision(17)` before writing; regenerating under Node 22.22.2 and
 Node 24.5.0 produces byte-identical fixtures. All parity tests tolerated
@@ -1506,38 +1478,18 @@ output independent of V8's number-to-string algorithm rather than
 tracking it. The next stage-2 generator should adopt `stableStringify`
 from the start.
 
-## Stage-2 generator contract
+## Stage-2 generator contract (retired)
 
-**Record what the web renders, not how it computes it** (AGENTS.md). Phase 7's
-row-phase generator re-implemented the web's formula — including the porter's
-`handleTravel` channel choice — and asserted the port matched itself; this
-audit's rig-phase generator builds the real avatar, samples its animated
-transforms, and re-solves from its own recording to prove the recording is
-faithful, which is what exposed the 1.05 rad channel error. Where a quantity is
-only reachable as a pure function, record that function's inputs *and* output
-per sample, and self-check the reconstruction against the rendered value.
-
-Follow the in-repo pattern (`tools/gen-row-phase-parity.mjs`, Phase 7,
-`tools/gen-rig-phase-parity.mjs`, this audit, and
-`tools/gen-stroke-model-parity.mjs`, ranking 5): evaluate the **web source**
-at a pinned commit under Node ≥ 23.6 (Studio's exporter reads via `git show`;
-the rig-phase and stroke-model generators assert the checkout's HEAD equals
-the pin and record per-file SHA-256s), sweep the input space the surface
-spans (a phase calibration needs samples across the full cycle at varied
-`driveFrac`/rate, not one fixed timing), and record provenance in the
-fixture so a reference change surfaces as a diff. Where the quantity is
-reachable as a module, **import the web's module and call it** (the
-stroke-model generator imports the real `strokeModel.ts`); re-deriving its
-formula in the generator records the porter's reading of the source instead
-of the web's behaviour. Commit the generator under `tools/`, register the
-fixture in `tests/fixtures/manifest.json` and `PROVENANCE.md`, and add it to
-`GENERATED_FIXTURES` in `tools/vendor-fixtures.py`. Serialise doubles at
-`toPrecision(17)` (`stableStringify`) for byte-stable output — and note the
-Rust side must parse them with serde_json's `float_roundtrip` feature (see
-ranking 5); the default fast parser is 1 ULP off on ~9% of such literals.
-**Run the test before fixing anything** and state in the PR whether the
-fixture passed first run or caught a defect — never adjust a fixture to
-match the port.
+The stage-2 pattern recorded what the web *renders* by running its modules
+under Node and committing the result as a fixture. ADR 0020 retired it with
+the generators (`tools/gen-*.mjs`) and the fixtures they wrote: rowplay's code
+is read, never run. What the pattern taught survives as a way of reading:
+trace a quantity from the channel that drives it to the value that is
+rendered (the oar rides `armDraw`, not `handleTravel`; the reach solve sits
+on top), and write the channel and the layer order into the port's module
+docs. A test that mirrors the port's own formula agrees with the port by
+construction, so prefer expectations from a different route (the web's own
+`*.test.ts`, hand arithmetic, an invariant).
 
 ## State of this audit
 
@@ -1545,7 +1497,7 @@ match the port.
   the top). Headline: of 40 surfaces, **15 covered, 16 partial, 8 none**
   (3 none-by-design).
 - Stage 2, group 1 (composed rig-phase fixture): delivered and re-run
-  post-Phase-7. `tools/gen-rig-phase-parity.mjs` evaluates the web avatar
+  post-Phase-7. a retired generator (ADR 0020) evaluates the web avatar
   factories at the pinned commit over the full cycle at two timing inputs per
   sport (`tests/fixtures/replay-rig-phase-parity.json`, 384 samples, 16
   hashed sources, deterministic). **First run (stale base, pre-fix): 13 of 13

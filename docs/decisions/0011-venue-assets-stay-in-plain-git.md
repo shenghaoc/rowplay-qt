@@ -1,6 +1,6 @@
 # ADR 0011 — Venues stay in plain Git; the ADR 0009 ceiling is raised to 100 MB with a documented basis
 
-Status: accepted (2026-09-13)
+Status: accepted (2026-09-13). Amended by [ADR 0020](0020-venues-vendored-rowplay-code-is-read-not-run.md): `tools/vendor-venues.py` is removed; the manifest and the hash table are re-pinned by hand.
 
 ## Context
 
