@@ -1712,7 +1712,12 @@ Item {
                 target = Qt.createQmlObject("import QtQuick3D; Model {}",
                                             node.parent, "venueBucketModel")
                 target.objectName = node.objectName + venueBucketMark + b
-                target.source = node.source
+                // balsam writes the mesh path relative to its component
+                // (`meshes/mesh_N_mesh.mesh`), and a url property keeps it
+                // as written. Copied as is, the clone resolves it against
+                // its own context, this file's directory, where no mesh
+                // lies, and draws nothing.
+                target.source = Qt.resolvedUrl(node.source, node)
                 target.castsShadows = node.castsShadows
                 target.receivesShadows = node.receivesShadows
                 // A sibling, not a child: a hidden archetype hides its clones.
@@ -1792,16 +1797,23 @@ Item {
         logVenueDraws(item, key, plan, sportTag, tierTag)
     }
 
+    // The file a venue Model's mesh loads from: its source resolved against
+    // the Model's own QML context, as Quick 3D resolves it.
+    function venueMeshUrl(model) {
+        return String(Qt.resolvedUrl(model.source, model))
+    }
+
     // The venue's draw inventory (#121): what the walk left drawable, read
     // back from the scene rather than from the plan. Each instance group is
     // drawn (every bucket Model visible up to the variant root, instancing
     // its own list, the live list holding the bucket's entries, drawn with
-    // the bucket's material), replaced (every bucket Model hidden under a
-    // node that the authored rowing assets replace) or broken (anything
-    // else, which fails the venue). The variant root's own visibility is
-    // its selection binding, which may not have re-evaluated yet inside
-    // this notification. The transform sums run over every live entry,
-    // drawn or not, so the gate can hold them against the contract.
+    // the bucket's material, its mesh the archetype's file), replaced
+    // (every bucket Model hidden under a node that the authored rowing
+    // assets replace) or broken (anything else, which fails the venue). The
+    // variant root's own visibility is its selection binding, which may not
+    // have re-evaluated yet inside this notification. The transform sums run
+    // over every live entry, drawn or not, so the gate can hold them against
+    // the contract.
     function logVenueDraws(item, key, plan, sportTag, tierTag) {
         var draws = venueInstanceDraws[key] || []
         var byGroup = {}
@@ -1810,7 +1822,7 @@ Item {
             if (byGroup[entry.group] === undefined) byGroup[entry.group] = []
             byGroup[entry.group].push(entry)
         }
-        var shown = [0, 0], replaced = [0, 0], broken = []
+        var shown = [0, 0], replaced = [0, 0], broken = [], strayMeshes = []
         var sums = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         for (var g = 0; g < plan.instanceGroups.length; ++g) {
             var group = plan.instanceGroups[g]
@@ -1819,13 +1831,20 @@ Item {
             for (var b = 0; b < group.buckets.length; ++b)
                 instances += group.buckets[b].transforms.length
             var visible = 0, intact = built.length === group.buckets.length
+            // Bucket 0 is the archetype itself; every other bucket must load
+            // its mesh from the same file.
+            var mesh = built.length > 0 ? venueMeshUrl(built[0].model) : ""
             for (var i = 0; i < built.length; ++i) {
                 var draw = built[i]
                 var list = draw.list
+                var drawMesh = venueMeshUrl(draw.model)
+                if (drawMesh !== mesh)
+                    strayMeshes.push(draw.model.objectName + " loads " + drawMesh)
                 intact = intact && draw.model.instancing === list
                     && list.instanceCount === draw.expected
                     && draw.model.materials.length === 1
                     && draw.model.materials[0] === draw.material
+                    && drawMesh === mesh
                 var node = draw.model
                 while (node && node !== item && node.visible) node = node.parent
                 if (node === item) visible += 1
@@ -1855,7 +1874,10 @@ Item {
                     replaced[0], "groups,", replaced[1], "instances replaced;",
                     broken.length, "broken; transform sums", sums.join(" "))
         if (broken.length > 0)
-            failVenue("instance groups not drawn: " + broken.join(", "))
+            failVenue("instance groups not drawn: " + broken.join(", ")
+                      + (strayMeshes.length > 0
+                         ? "; bucket meshes not their archetype's: " + strayMeshes.join(", ")
+                         : ""))
     }
 
     // The rule walkVenue hides a rower venue node by: the authored rowing

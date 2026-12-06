@@ -1133,6 +1133,27 @@ variant's object graph:
   archetype carries the tinted copy, whose `objectName` is a registry key.
   The first run of the fix failed on exactly this, and the new inventory
   caught it as five broken groups.
+- **Corrected 2026-12-06: only bucket 0 drew.** Every further bucket was a
+  `Qt.createQmlObject("import QtQuick3D; Model {}", …)` clone that copied the
+  archetype's `source`, and balsam writes that path relative to its
+  component (`meshes/mesh_N_mesh.mesh`). Since Qt 6 a url property keeps a
+  relative URL as written and resolves it only where it is used
+  ("Changes to Qt QML", URL resolution), and Quick 3D resolves a Model's
+  `source` in the Model's own QML context. The clone's context is the one
+  `Qt.createQmlObject` ran in, `ReplayScene.qml`'s, so it looked for
+  `:/qt/qml/RowPlay/Replay/meshes/mesh_N_mesh.mesh`, logged `QSSG.warning:
+  Failed to find file` and `Failed to load mesh`, and drew nothing. Its
+  `bounds` stayed empty (minimum +FLT_MAX, maximum −FLT_MAX), while its
+  archetype's were the mesh's. The 161,707 px twin above measured bucket
+  0's draws alone, and "draws all its groups" counted the bucket Models the
+  walk built, not what they loaded. The clone now takes
+  `Qt.resolvedUrl(node.source, node)`: Qt 6.11's two-argument form resolves
+  in the context of the object it is given. The draw inventory compares
+  each bucket Model's `source`, resolved in its own context, with its
+  archetype's, and the gate fails on either Quick 3D message (spec T12,
+  `docs/evidence/venue-bucket-meshes/`). The general rule: a url read from
+  one component's object is relative to that component, so resolve it in
+  that object's context before handing it to an object created elsewhere.
 
 ### Platforms and tooling
 

@@ -55,3 +55,22 @@
   `QSG_NO_VSYNC=1`, ghost on), and apply the R5.2 ladder if Medium exceeds
   the governor budget at p95. It needs that machine: llvmpipe under Xvfb is
   no stand-in for its budget.
+- [x] T12 (2026-12-06) Every bucket draws its mesh. From T10 on, only bucket
+  0 rendered. Every further bucket cloned the archetype `Model` with
+  `Qt.createQmlObject` and copied its `source`, which balsam writes relative
+  to its component (`meshes/mesh_N_mesh.mesh`). A url property keeps a
+  relative URL as written, and Quick 3D resolves a Model's `source` in the
+  Model's own QML context. The clone's context is `ReplayScene.qml`'s, so it
+  looked under `:/qt/qml/RowPlay/Replay/meshes/`, found nothing, logged
+  `Failed to find file` and `Failed to load mesh`, and drew nothing: its
+  bounds stayed empty while its archetype's were the mesh's. SkiErg drew 20
+  of 32, 101 of 146, 186 of 304 and 287 of 461 instances at Low, Medium,
+  High and Ultra; the rower's clones are hidden by design and BikeErg has
+  one bucket per group. The walk now copies the URL resolved in the
+  archetype's context (`Qt.resolvedUrl(node.source, node)`). R4.4's draw
+  inventory requires every bucket's mesh to resolve to its archetype's
+  file, which fails the walk on any platform, offscreen included, and the
+  gate fails on either Quick 3D message, where Quick 3D renders. T10's twin
+  had measured bucket 0's draws alone. T11's re-bench now has more to
+  draw. The diagnostics, log excerpts and captures are in
+  `docs/evidence/venue-bucket-meshes/`.

@@ -96,6 +96,11 @@ PR).
     placeholder before the first bucket replaces it. *Corrected 2026-12-02
     (#121):* the walk first indexed the list by node name, which never
     matched, and named `Instance`; nothing was instanced until then.
+    *Corrected 2026-12-06 (T12):* the clones copied the archetype's
+    `source`, a path balsam writes relative to its component, and resolved
+    it in their own context, the scene's, where no mesh lies; only bucket 0
+    drew. A clone now takes the URL resolved in the archetype's context
+    (`Qt.resolvedUrl(node.source, node)`).
   - textures: only when `Replay.tierSettings.normalMaps || textureSets.length`
     says the tier binds them; `Texture { source: qrc path }` created per bound
     slot (also retained), assigned to the material. Low/Medium create none.

@@ -105,7 +105,14 @@ venues present. Layered on PR 6a (branch `phase-06a-venue-bake`).
   sport at Medium and the quick walk the rower at Medium. The
   SkiErg capture is grabbed again with every bucket `Model` hidden
   (`replay-ski-uninstanced`), and the instanced draws must change at least
-  2,000 px of it by more than delta 8.
+  2,000 px of it by more than delta 8. *Amended 2026-12-06:* a bucket
+  `Model` counts as drawn or replaced only if its `source`, resolved in its
+  own QML context, names the same file as its archetype's. The bucket
+  clones had resolved the archetype's relative mesh path in the scene's
+  context and loaded nothing, which the inventory did not check and the twin
+  could not see, since bucket 0 alone changes far more than 2,000 px. The
+  gate also fails on Quick 3D's `Failed to find file` and `Failed to load
+  mesh` (T12).
 
 ## R5 — Measurements
 
