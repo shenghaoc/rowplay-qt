@@ -5175,6 +5175,12 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>&amp;Log out</translation>
     </message>
+    <message id="desktop.mnemonic.settings.deleteAction">
+        <source></source>
+        <oldsource>&amp;Delete my cached data</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>&amp;Delete my cached data</translation>
+    </message>
     <message id="desktop.mnemonic.workoutList.compareCancel">
         <source></source>
         <oldsource>&amp;Cancel</oldsource>

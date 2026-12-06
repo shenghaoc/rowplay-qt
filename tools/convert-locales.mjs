@@ -272,8 +272,10 @@ const ACCESS_KEYS = new Map([
   ["workoutList.sortTime", { en: "T", zh: "T", de: "Z", es: "T", fr: "T", ja: "T" }],
   ["workoutList.sortPace", { en: "P", zh: "P", de: "P", es: "R", fr: "A", ja: "P" }],
   ["workoutList.sortPower", { en: "W", zh: "W", de: "W", es: "P", fr: "P", ja: "W" }],
-  // The logout confirmation (SettingsScreen.qml).
+  // The logout confirmation (SettingsScreen.qml); without a token it deletes
+  // the cached data (issue #188).
   ["auth.logout", { en: "L", zh: "L", de: "M", es: "S", fr: "S", ja: "L" }],
+  ["settings.deleteAction", { en: "D", zh: "D", de: "D", es: "D", fr: "D", ja: "D" }],
   ["workoutList.compareCancel", { en: "C", zh: "C", de: "A", es: "C", fr: "A", ja: "C" }],
   // The About dialog (Main.qml).
   ["common.dismiss", { en: "D", zh: "D", de: "A", es: "C", fr: "F", ja: "D" }],

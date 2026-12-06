@@ -5175,6 +5175,12 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Cerrar &amp;sesión</translation>
     </message>
+    <message id="desktop.mnemonic.settings.deleteAction">
+        <source></source>
+        <oldsource>&amp;Delete my cached data</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Borrar mis &amp;datos en caché</translation>
+    </message>
     <message id="desktop.mnemonic.workoutList.compareCancel">
         <source></source>
         <oldsource>&amp;Cancel</oldsource>

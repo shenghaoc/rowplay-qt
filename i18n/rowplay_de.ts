@@ -5181,6 +5181,12 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
         <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
         <translation>Ab&amp;melden</translation>
     </message>
+    <message id="desktop.mnemonic.settings.deleteAction">
+        <source></source>
+        <oldsource>&amp;Delete my cached data</oldsource>
+        <extracomment>Desktop supplement: no web key (tools/convert-locales.mjs, docs/source-map.md).</extracomment>
+        <translation>Meine gecachten &amp;Daten löschen</translation>
+    </message>
     <message id="desktop.mnemonic.workoutList.compareCancel">
         <source></source>
         <oldsource>&amp;Cancel</oldsource>

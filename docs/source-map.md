@@ -37,6 +37,14 @@ rowplay-studio `main` is still the pin above. rowplay `main` is at
 change under `src/lib/locales/`, so the pin stays and the catalogues were
 regenerated from the pinned commit.
 
+Reference check for the cached-data delete without a token (issue #188,
+2026-12-06): rowplay's current `main` is
+`539fb5ce9b66047bbd7e26722656178baeb808ad`, 27 commits past the pin, with no
+change under `src/lib/locales/`; rowplay-studio's is still the pin. The web's
+delete section was read at `3e7443f`, as for the sign-out change below. Both
+pins stay, and the catalogues were regenerated from the pinned commit for the
+one new access-key id. No source, asset or fixture was copied.
+
 Reference check for the sign-out change (issue #77, rechecked 2026-12-05):
 rowplay's current `main` is `c652a7f2da1167ca41f3a98271d7cc62324f8e8c`, 26
 commits past the pin; the two after `a3b4532` bump dependencies only, and its
@@ -387,6 +395,7 @@ logbook will not be changed."
 | --- | --- | --- | --- |
 | `src/routes/settings/+page.svelte` (`deleteData`), `src/routes/api/account/delete/+server.ts`, `src/lib/server/data.ts` (`clearUserCachedData`) @`3e7443f` | `Platform/Concept2SyncController.swift` (`disconnect(library:)`) | `rowplay-platform::account` (`AccountWriters`, `SignOut::run`), `WorkoutCache::clear`, the `Settings.logOut` slot | The web cleared the user's cached workouts and sync state on the server, then the session, and answered `{demo: true}` with nothing to delete when there was no session. At the pin the server keeps no cache, and `/auth/logout` destroys the session and clears the service worker's page and API caches. Either way nothing of the account outlives the log out. |
 | `src/routes/+layout.svelte` (Log out shown only with `data.user`) | the Disconnect button, shown when connected | the Log out button, shown with a token | Unchanged: no token, no Log out. |
+| `src/routes/settings/+page.svelte` (the delete section: `settings.deleteTitle`, `settings.deleteNote`, `settings.deleteAction`) @`3e7443f` | — (Disconnect only) | the Settings page's "Clear cached data" group, shown with no token while the cache holds workouts (`Library.hasCachedWorkouts`); its button opens the same confirmation and runs `Settings.logOut` | Issue #188. The web showed its delete section on every settings page; here it shows only when Log out cannot: the keychain was unavailable (the token lived in memory and died with the process) or its entry was removed outside the app, and the cache kept the workouts. The flow, its order and its write barrier are the log out's. The confirmation is titled `settings.deleteTitle` and its OK reads `settings.deleteAction` then, since there is nobody to log out; its text stays the web's `settings.deleteConfirm`, which also says "and sign out", as the web's did for the same button. |
 | `src/lib/safeStorage.ts`, `src/lib/i18n.ts` (language, replay and live-mode settings in `localStorage`) | `Platform/AppPreferences.swift` | `rowplay-platform::preferences` | Kept across a log out in all three: they are the user's settings, not the account's data. |
 
 What a log out clears, in order: it refuses new syncs and live polls and cancels
@@ -570,6 +579,7 @@ dialog's Open log folder is a content button and gets its letter in phase 2.
 | Sort menu | `workoutList.sortPace` | &Pace | &Pace | &Ritmo | &Allure | P |
 | Sort menu | `workoutList.sortPower` | Po&wer | Po&wer | &Potencia | &Puissance | W |
 | Logout dialog | `auth.logout` | &Log out | Ab&melden | Cerrar &sesión | &Se déconnecter | L |
+| Logout dialog | `settings.deleteAction` (no token, #188) | &Delete my cached data | Meine gecachten &Daten löschen | Borrar mis &datos en caché | Supprimer mes &données en cache | D |
 | Logout dialog | `workoutList.compareCancel` | &Cancel | &Abbrechen | &Cancelar | &Annuler | C |
 | About dialog | `common.dismiss` | &Dismiss | &Ausblenden | &Cerrar | &Fermer | D |
 

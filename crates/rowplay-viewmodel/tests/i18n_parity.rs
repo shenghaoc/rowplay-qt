@@ -528,7 +528,11 @@ fn access_key_contexts() -> Vec<AccessKeyContext> {
             name: "the logout dialog",
             file: "qml/RowPlay/SettingsScreen.qml",
             source: KeySource::Literals,
-            keys: vec!["auth.logout", "workoutList.compareCancel"],
+            keys: vec![
+                "auth.logout",
+                "settings.deleteAction",
+                "workoutList.compareCancel",
+            ],
         },
         AccessKeyContext {
             name: "the About dialog",
