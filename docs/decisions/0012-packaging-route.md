@@ -1,6 +1,7 @@
 # ADR 0012 — Packaging: macdeployqt bundle + DMG, windeployqt + Inno Setup, linuxdeploy AppImage; ad-hoc signing by default; Flatpak deferred
 
-Status: accepted (2026-09-19)
+Status: accepted (2026-09-19); the Windows runtime amended 2026-12-06
+(#175, Consequences)
 
 ## Context
 
@@ -36,7 +37,7 @@ One script per platform under `tools/package/`, one workflow
 | Platform | Route | Artifact |
 | --- | --- | --- |
 | macOS (arm64) | assemble `rowplay-qt.app` (Info.plist template, `.icns`, licences) → `macdeployqt -qmldir=qml` → otool scan → launch check → `hdiutil` UDZO | `rowplay-qt-<v>-macos-arm64.dmg` |
-| Windows (x64) | stage `rowplay-qt.exe` + licences → `windeployqt --qmldir qml --compiler-runtime` → launch check → Inno Setup 6 (`packaging/windows/rowplay-qt.iss`) + `Compress-Archive` | `…-windows-x86_64-setup.exe`, `…-windows-x86_64.zip` |
+| Windows (x64) | stage `rowplay-qt.exe` + licences → `windeployqt --qmldir qml --no-compiler-runtime` → app-local VC++ runtime DLLs (`dumpbin /dependents`) → launch check → Inno Setup 6 (`packaging/windows/rowplay-qt.iss`, per-user) + `Compress-Archive`, both from that tree | `…-windows-x86_64-setup.exe`, `…-windows-x86_64.zip` |
 | Linux (x86_64) | AppDir (desktop entry, icon, AppStream metainfo, licences) → `linuxdeploy --plugin qt --output appimage` with `QML_SOURCES_PATHS=qml` and the Wayland platform plugins → launch check under Xvfb | `…-linux-x86_64.AppImage` |
 
 - **Qt's own deployment tools** (`macdeployqt`, `windeployqt`) and the
@@ -130,6 +131,26 @@ One script per platform under `tools/package/`, one workflow
   macOS and Windows rendering is still unverified by the gate's visual
   assertions (Linux-only, note #17); the Phase 9 spec records this as a
   known gap, not a solved one.
+- The Windows VC++ runtime is app-local in both packages (amended
+  2026-12-06, #175). 0.1.0 meant to bundle the redistributable installer,
+  but windeployqt never found it on CI, so its packages carried no runtime.
+  - The installer and the zip come from one staging tree, so they hold the
+    same files. Among them are the runtime DLLs the binaries import, copied
+    from Visual Studio's redist folder (`dumpbin /dependents` finds them).
+  - Neither package installs anything machine-wide, so the per-user
+    installer never asks for elevation. That is the owner's decision, after
+    the pattern of Telegram Desktop's Inno Setup installer.
+  - The rejected alternative chained `vc_redist.x64.exe` from the installer.
+    The redistributable installs only machine-wide, so every install would
+    need administrator rights, which a standard user does not have. The
+    installer would also have shipped different files from the zip, which
+    has no installer step and needs the DLLs app-local anyway. App-local in
+    both keeps the installer free of elevation and its files identical to
+    the zip's.
+  - The cost of app-local: Windows Update does not service these DLLs. A
+    runtime security fix reaches users only through a new rowplay-qt
+    release built with a newer Visual Studio, and each release refreshes
+    them. The README says so.
 - Only the architectures qtbridge lists are packaged (note #8): macOS
   arm64, Windows x64, Linux x86_64. macOS x86_64 and Linux aarch64 are
   follow-ups.
