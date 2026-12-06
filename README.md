@@ -337,7 +337,9 @@ item of the application menu.
 - `ROWPLAY_DATA_DIR=<dir>` moves the log to `<dir>/logs/`, as it moves the
   cache and the preferences under `<dir>`.
 - The file rolls over at 1 MiB, to `rowplay-qt.1.log` through
-  `rowplay-qt.4.log`: five files at most, the oldest dropped.
+  `rowplay-qt.4.log`: five files at most, the oldest dropped. When the
+  current file cannot be renamed (on Windows, another program holding it
+  open), it is emptied in place instead, so the cap still holds.
 - Each line is `<UTC time> [LEVEL] [category] message`. Lines go through the
   same redaction as before (no tokens, authorisation headers, e-mail
   addresses or workout ids), and the home directory is written as `~`.

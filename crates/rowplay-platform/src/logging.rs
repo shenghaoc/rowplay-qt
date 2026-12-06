@@ -127,28 +127,46 @@ impl RotatingFile {
             }
         });
         if self.keep == 1 || shifted.is_err() {
-            let file = self.open_current()?;
-            file.set_len(0)?;
-            return Ok(file);
+            self.empty_current()?;
         }
         self.open_current()
     }
 
+    /// Empties the current file through a handle of its own. The appending
+    /// handle cannot do it on Windows: a handle opened for appending lacks
+    /// `FILE_WRITE_DATA`, so setting its length is "Access is denied", and
+    /// the file would never be written again.
+    fn empty_current(&self) -> io::Result<()> {
+        self.open_with(private_options().create(true).write(true))?
+            .set_len(0)
+    }
+
     /// Opens the current file for appending, owner-only on Unix.
     fn open_current(&self) -> io::Result<File> {
-        let mut options = OpenOptions::new();
-        options.create(true).append(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
+        self.open_with(private_options().create(true).append(true))
+    }
 
-            options.mode(0o600);
-        }
+    /// Opens the current file with `options` and restricts it to the owner.
+    fn open_with(&self, options: &OpenOptions) -> io::Result<File> {
         let path = self.path();
         let file = options.open(&path)?;
         crate::paths::restrict_permissions(&path)?;
         Ok(file)
     }
+}
+
+/// Options that create a log file owner-only (0600) on Unix.
+fn private_options() -> OpenOptions {
+    let options = OpenOptions::new();
+    #[cfg(unix)]
+    let options = {
+        use std::os::unix::fs::OpenOptionsExt;
+
+        let mut options = options;
+        options.mode(0o600);
+        options
+    };
+    options
 }
 
 /// The process-wide sink behind [`logger`]: stderr, plus the log file once
@@ -379,6 +397,37 @@ mod tests {
         file.append_line("abcde").unwrap();
         assert_eq!(contents(&file.path()), "abcde\n");
         assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
+    }
+
+    /// The fallback Windows needs: a log another process holds open without
+    /// delete sharing cannot be renamed, so the current file is emptied in
+    /// place, and later lines keep reaching it.
+    #[cfg(windows)]
+    #[test]
+    fn a_log_held_open_elsewhere_is_emptied_instead_of_renamed() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        const FILE_SHARE_READ: u32 = 0x1;
+        const FILE_SHARE_WRITE: u32 = 0x2;
+
+        let root = tempfile::tempdir().expect("temp dir");
+        let file = RotatingFile::open(root.path(), 12, 3).expect("open");
+        file.append_line("12345").unwrap();
+        file.append_line("67890").unwrap();
+        let held = OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .open(file.path())
+            .expect("hold the log open");
+        assert!(
+            fs::rename(file.path(), file.rotated_path(1)).is_err(),
+            "the held file must refuse a rename for this test to mean anything"
+        );
+        file.append_line("abcde").unwrap();
+        file.append_line("f").unwrap();
+        assert_eq!(contents(&file.path()), "abcde\nf\n");
+        assert!(!file.rotated_path(1).exists());
+        drop(held);
     }
 
     #[test]
