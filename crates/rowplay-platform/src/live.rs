@@ -6,6 +6,10 @@
 //! polling is not a full history walk. Getting this wrong in the setting
 //! direction permanently loses older history on the next incremental sync;
 //! wrong in the clearing direction re-downloads everything on every restart.
+//! The poll never writes it, not even to put back a value it read earlier: a
+//! sync may run alongside it and clears the checkpoint when it starts (issue
+//! #197), and restoring the poll's earlier reading would mark that unfinished
+//! sync complete. The tests compare the flag before and after each poll.
 //!
 //! "New" is identified by result **id**, not by count or position (web
 //! `knownIds`).
@@ -91,13 +95,6 @@ pub fn poll_recent(
         LivePollError::Cache(message)
     })?;
 
-    // Snapshot the checkpoint *before* any network work so the invariant
-    // test can prove we neither set nor clear it.
-    let checkpoint_before = cache.is_fully_synced().map_err(|error| {
-        let message = redact(&error.to_string());
-        LivePollError::Cache(message)
-    })?;
-
     let page = client
         .list_results(1, LIVE_PER_PAGE)
         .map_err(|error| map_client_error(&log, error))?;
@@ -147,24 +144,6 @@ pub fn poll_recent(
         }
     }
 
-    let checkpoint_after = cache.is_fully_synced().map_err(|error| {
-        let message = redact(&error.to_string());
-        LivePollError::Cache(message)
-    })?;
-    debug_assert_eq!(
-        checkpoint_before, checkpoint_after,
-        "live poll must not touch fully_synced"
-    );
-    // Defence in depth: if somehow the flag moved, restore it. A live poll
-    // must never be the writer of this checkpoint.
-    if checkpoint_after != checkpoint_before {
-        let _ = cache.set_fully_synced(checkpoint_before);
-        log.warn(
-            "live poll restored a corrupted fully_synced checkpoint",
-            &[],
-        );
-    }
-
     Ok(result)
 }
 
@@ -199,7 +178,7 @@ mod tests {
     use rowplay_core::models::{Sport, Workout, WorkoutDetail};
 
     use crate::concept2::{Concept2Client, Concept2Error, ResultsPage};
-    use crate::workout_cache::{InMemoryWorkoutCache, WorkoutCache};
+    use crate::workout_cache::{CacheError, InMemoryWorkoutCache, WorkoutCache};
 
     fn detail(id: i64, date: &str) -> WorkoutDetail {
         WorkoutDetail {
@@ -548,6 +527,62 @@ mod tests {
         let err = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap_err();
         assert!(matches!(err, LivePollError::Client(_)));
         assert_eq!(cache.is_fully_synced().unwrap(), before);
+    }
+
+    /// A sync may start while a poll is in flight (live mode does not block
+    /// syncing), and a sync clears the checkpoint when it starts (issue
+    /// #197). The poll must leave that write alone: putting its own earlier
+    /// reading back would mark an unfinished sync complete.
+    #[test]
+    fn a_sync_starting_mid_poll_keeps_the_checkpoint_it_cleared() {
+        struct SyncStartsMidPoll {
+            inner: InMemoryWorkoutCache,
+        }
+
+        impl WorkoutCache for SyncStartsMidPoll {
+            fn migrate(&self) -> Result<(), CacheError> {
+                self.inner.migrate()
+            }
+
+            fn list_workouts(&self) -> Result<Vec<Workout>, CacheError> {
+                // The sync's first write, between the poll's two cache reads.
+                self.inner.set_fully_synced(false)?;
+                self.inner.list_workouts()
+            }
+
+            fn details(&self, ids: &[i64]) -> Result<BTreeMap<i64, WorkoutDetail>, CacheError> {
+                self.inner.details(ids)
+            }
+
+            fn save_details(&self, details: &[WorkoutDetail]) -> Result<usize, CacheError> {
+                self.inner.save_details(details)
+            }
+
+            fn clear(&self) -> Result<usize, CacheError> {
+                self.inner.clear()
+            }
+
+            fn is_fully_synced(&self) -> Result<bool, CacheError> {
+                self.inner.is_fully_synced()
+            }
+
+            fn set_fully_synced(&self, fully_synced: bool) -> Result<(), CacheError> {
+                self.inner.set_fully_synced(fully_synced)
+            }
+        }
+
+        let cache = SyncStartsMidPoll {
+            inner: InMemoryWorkoutCache::default(),
+        };
+        cache.inner.set_fully_synced(true).unwrap();
+        let fresh = detail(7, "2026-09-18 18:00:00");
+        let client = ScriptedClient::new(vec![Ok(page(vec![fresh.workout.clone()]))], vec![fresh]);
+        let result = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap();
+        assert_eq!(result.new_ids, vec![7]);
+        assert!(
+            !cache.is_fully_synced().unwrap(),
+            "the running sync's cleared checkpoint must stay cleared"
+        );
     }
 
     #[test]
