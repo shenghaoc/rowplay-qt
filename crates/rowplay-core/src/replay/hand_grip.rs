@@ -7,10 +7,9 @@
 //!
 //! The solver is pure geometry over hand-local rest-space digit chains —
 //! the chains are *input data* (collected from the V4 contract's helper rest
-//! transforms by the view-model, or read from the parity fixture), so this
+//! transforms by the view-model), so this
 //! module stays Qt-free and I/O-free like the rest of `rowplay-core`.
-//! Evaluation order mirrors the web module so the golden corpus
-//! (`replay-current-main-grips.json`) compares within 1e-9.
+//! Evaluation order mirrors the web module (ported by reading its source).
 
 use serde::Deserialize;
 
@@ -339,7 +338,7 @@ pub struct DigitContact {
 /// The solved closure: per-helper poses (document order) + per-digit reports.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GripClosure {
-    /// One pose per helper joint, in fixture/document order.
+    /// One pose per helper joint, in document order.
     pub poses: Vec<DigitStagePose>,
     /// One report per digit, in chain order.
     pub contacts: Vec<DigitContact>,
@@ -977,8 +976,8 @@ mod tests {
     fn every_solved_flexion_stays_within_anatomical_limits() {
         // Whatever the geometry, no stage may be driven past its anatomical
         // maximum (fingers 1.57/1.92/1.40 rad, thumb 1.0/1.25/1.35). Reach
-        // outcomes for real hands are pinned by `grip_closure_parity` against
-        // the fixture; this guards the bound itself.
+        // outcomes for real hands are covered by the app gate's digit-contact
+        // counts; this guards the bound itself.
         let closure = solve_hand_grip_closure(&chains_with_thumb(), &options(0.02, None));
         for pose in &closure.poses {
             let is_thumb = pose.helper.starts_with("test:thumb");

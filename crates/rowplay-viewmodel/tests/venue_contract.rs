@@ -32,7 +32,7 @@ fn every_vendored_venue_validates_against_its_contract() {
             let stem = format!("rowplay-venue-{sport}-{tier}");
             let glb = std::fs::read(dir.join(format!("{stem}.glb"))).unwrap_or_else(|error| {
                 panic!(
-                    "vendored venue missing: {stem}.glb ({error}); run tools/bake-venues/bake.sh"
+                    "vendored venue missing: {stem}.glb ({error}); the venues are vendored under assets/replay/venues (ADR 0020)"
                 )
             });
             let contract = std::fs::read_to_string(dir.join(format!("{stem}.json")))

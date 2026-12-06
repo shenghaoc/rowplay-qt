@@ -5,9 +5,7 @@
 //! equipment package and the penetration guards all read the same stations.
 //! Local frame: origin at the bike rig's saddle centre, +Z forward, +Y up;
 //! the top surface at the widest station is the pad top. Pure geometry,
-//! Qt-free and I/O-free like the rest of `rowplay-core`. Compared against
-//! the `saddle` tree and `saddleDrop` grid of
-//! `replay-current-main-equipment.json` at 1e-12.
+//! Qt-free and I/O-free like the rest of `rowplay-core`.
 
 /// How sharply the shell climbs from the channel to the wing.
 pub const CHANNEL_FALLOFF: f64 = 0.22;

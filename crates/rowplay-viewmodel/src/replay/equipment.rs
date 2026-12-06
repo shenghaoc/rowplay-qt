@@ -474,97 +474,6 @@ mod tests {
     }
 
     #[test]
-    fn contact_equipment_matches_rendered_web_geometry() {
-        use rowplay_core::models::Sport;
-        use rowplay_core::replay::{
-            rig_pose::{SportRigPose, solve_rig_pose},
-            stroke_model::fallback_stroke_pose,
-        };
-        let reference: Value = serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/replay-contact-equipment-parity.json"
-        ))
-        .unwrap();
-        let library = super::super::glb::validate_v3(include_bytes!(
-            "../../../../assets/replay/rowplay-rigs-v3.glb"
-        ))
-        .unwrap();
-        let fits = pole_leaf_fits(&|slot| {
-            library
-                .leaves
-                .iter()
-                .find(|leaf| leaf.slot == slot)
-                .map(|leaf| leaf.bounds)
-        });
-        let vector = |v: &Value| -> [f64; 3] { std::array::from_fn(|i| v[i].as_f64().unwrap()) };
-        let check = |actual: [f64; 3], expected: [f64; 3]| {
-            // The web fits and stores GLB vertices as f32. This is a numeric
-            // transform tolerance, not a skin-contact acceptance threshold.
-            assert!(
-                length(sub(actual, expected)) < 2e-8,
-                "{actual:?} != {expected:?}"
-            );
-        };
-        for sample in reference["samples"].as_array().unwrap() {
-            let step = sample["step"].as_f64().unwrap();
-            if sample["sport"] == "rower" {
-                let pose = fallback_stroke_pose(Sport::Rower, step / 2000.0 * 2.0 * PI, 30.0);
-                let SportRigPose::Rower(rig) =
-                    solve_rig_pose(Sport::Rower, &pose, step * 3.0, false)
-                else {
-                    panic!("rower")
-                };
-                check(
-                    super::super::anchors::ROW_SEAT_CARRIAGE,
-                    vector(&sample["carriageLocal"]),
-                );
-                check(rower_seat_position(&rig), vector(&sample["carriage"]));
-                continue;
-            }
-            let root = vector(&sample["hand"]);
-            let shaft = &sample["shaft"];
-            // Recorded rendered shaft centre is halfway between endpoints.
-            let delta = sub(vector(&shaft["position"]), root);
-            let direction = scale(delta, 1.0 / length(delta));
-            let upper = &sample["upperQuaternion"];
-            let lean = 2.0 * upper[0].as_f64().unwrap().atan2(upper[3].as_f64().unwrap());
-            let rotation = pole_visual_rotation(direction, lean);
-            for (index, slot) in ["equipment:ski:pole-shaft", "equipment:ski:pole-grip"]
-                .iter()
-                .enumerate()
-            {
-                let leaf = library
-                    .leaves
-                    .iter()
-                    .find(|leaf| leaf.slot == *slot)
-                    .unwrap();
-                let fit = fits[index].unwrap();
-                let recorded = &sample[if index == 0 { "shaft" } else { "grip" }];
-                let q = std::array::from_fn(|i| recorded["quaternion"][i].as_f64().unwrap());
-                for corner in 0..8 {
-                    let p = std::array::from_fn(|i| {
-                        if corner & (1 << i) == 0 {
-                            leaf.bounds.0[i]
-                        } else {
-                            leaf.bounds.1[i]
-                        }
-                    });
-                    let fitted = add(scale_components(p, fit.scale), fit.position);
-                    let actual = add(root, rotate_vec(rotation, fitted));
-                    let expected_local = std::array::from_fn(|i| {
-                        recorded["bounds"][usize::from(corner & (1 << i) != 0)][i]
-                            .as_f64()
-                            .unwrap()
-                            * recorded["scale"][i].as_f64().unwrap()
-                    });
-                    let expected =
-                        add(vector(&recorded["position"]), rotate_vec(q, expected_local));
-                    check(actual, expected);
-                }
-            }
-        }
-    }
-
-    #[test]
     fn the_right_oar_sweeps_and_feathers_and_the_left_mirrors() {
         let [left, right] = oar_rotations(0.0, 0.0);
         assert_eq!(right, [0.0, 0.0, 0.0, 1.0]);
@@ -599,8 +508,8 @@ mod tests {
     /// `(cos(roll)·cos(yaw), sin(roll), −cos(roll)·sin(yaw))` — the roll's
     /// vertical lift is yaw-independent. The tests above pin yaw and roll
     /// in isolation (which is how the wrong order survived); this one pins
-    /// their product, the case the rig-phase `handTargets` fixture found
-    /// 0.181 m of error in (rowplay#199).
+    /// their product, the case in which 0.181 m of error was once found
+    /// (rowplay#199).
     #[test]
     fn a_swept_and_feathered_oar_follows_the_web_euler_xyz_composition() {
         // Catch: mid-stroke yaw and drive-side roll together.

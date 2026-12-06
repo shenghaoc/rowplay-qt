@@ -2,7 +2,7 @@
 //! The venue palette bridge for the 3D scene (Phase 5a spec R4.1).
 //!
 //! `rowplay_core::replay::theme` owns the web's per-sport venue palettes
-//! (golden-tested against the 2D fixture); this module selects the handful of
+//! (transcribed from the web); this module selects the handful of
 //! entries the Qt Quick 3D scene needs — the inputs of the baked SkiErg and
 //! BikeErg skies, the key light's colour, the ground plane tint and the
 //! lane-paint colours — so QML binds exported strings instead of palette hex

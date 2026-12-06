@@ -4,8 +4,7 @@
 //! Canvas can't read CSS custom properties, so the web mirrors `app.css`
 //! here; the Qt Quick Canvas in Phase 4 needs the same constants, and the
 //! `live`/`ghost` values must stay in sync with the web stylesheet. Values
-//! are asserted against the `palettes` block of
-//! `tests/fixtures/replay-current-main-2d.json`.
+//! are transcribed from the web's `renderer.ts` and `app.css` by reading them.
 
 use crate::models::Sport;
 

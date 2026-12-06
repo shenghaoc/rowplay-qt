@@ -5,7 +5,7 @@
 //! Positive gap means the player is ahead; negative means behind.
 //! Approximate seconds use the player's current speed (500 / pace per 500 m).
 //! Non-finite distances collapse to zero before the subtraction (Studio's
-//! guard, which the golden gap fixture was verified against).
+//! guard).
 
 use crate::models::Stroke;
 use crate::replay::engine::{Frame, sample_at};

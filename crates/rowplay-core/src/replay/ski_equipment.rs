@@ -4,8 +4,7 @@
 //! per-tier equipment detail.
 //!
 //! Pure data plus one tier lookup; Qt-free and I/O-free like the rest of
-//! `rowplay-core`. Compared against the `ski` tree of
-//! `replay-current-main-equipment.json` at 1e-12.
+//! `rowplay-core`.
 
 use crate::replay::hand_grip::HAND_FIST_REFERENCE_GRIP_RADIUS;
 use crate::replay::quality::RenderQuality;

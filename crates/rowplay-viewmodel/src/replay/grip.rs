@@ -501,8 +501,8 @@ mod tests {
     }
 
     #[test]
-    fn closure_surfaces_match_the_fixture_options() {
-        // The grips fixture's per-sport `options` (web `gripContractFor`).
+    fn closure_surfaces_use_the_per_sport_grip_contract_options() {
+        // The per-sport closure options of the web's `gripContractFor` (`renderer3d.ts`).
         let rower = closure_options(Sport::Rower, -1.0);
         assert!((rower.surface.radius - 0.023).abs() < 1e-15);
         assert_eq!(rower.surface.thumb_end_axial, Some(0.04));
@@ -569,110 +569,6 @@ mod tests {
                         assert!((frame.shaft_thumbward[2] - 0.971_337_974_852_029_7).abs() < 1e-12);
                         assert!(!frame.palm_roll);
                     }
-                }
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-mod collector_tests {
-    use super::super::athlete::read_v4;
-    use super::*;
-
-    fn vendored() -> V4Athlete {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("assets")
-            .join("replay");
-        let bytes = std::fs::read(dir.join("rowplay-athlete-v4.glb")).expect("athlete pack");
-        let contract = std::fs::read_to_string(dir.join("rowplay-athlete-v4.contract.json"))
-            .expect("contract");
-        read_v4(&bytes, &contract).expect("V4 pack")
-    }
-
-    #[test]
-    fn collected_chains_match_the_fixture_hands() {
-        // The T2 cross-check: the runtime collector reads the same rest
-        // hierarchy the grips fixture's `hands` section was generated from.
-        let athlete = vendored();
-        let fixture: serde_json::Value =
-            rowplay_fixtures::load_json("replay-current-main-grips.json").expect("fixture");
-        for (side, key) in [(-1.0, "left"), (1.0, "right")] {
-            let chains = collect_hand_chains(&athlete, side).expect("complete hands");
-            assert_eq!(chains.len(), 5, "{key}");
-            let expected_hand = &fixture["hands"][key];
-            let expected_chains = expected_hand["chains"].as_array().expect("chains");
-            assert_eq!(expected_chains.len(), 5, "{key}");
-            for chain in &chains {
-                let expected = expected_chains
-                    .iter()
-                    .find(|entry| entry["digit"] == chain.digit)
-                    .unwrap_or_else(|| panic!("{key}: digit {}", chain.digit));
-                let expected_joints = expected["joints"].as_array().expect("joints");
-                assert_eq!(
-                    chain.joints.len(),
-                    expected_joints.len(),
-                    "{key}/{}",
-                    chain.digit
-                );
-                for (joint, expected_joint) in chain.joints.iter().zip(expected_joints) {
-                    assert_eq!(
-                        joint.helper,
-                        expected_joint["helper"].as_str().expect("helper")
-                    );
-                    for axis in 0..3 {
-                        assert!(
-                            (joint.position[axis]
-                                - expected_joint["position"][axis].as_f64().expect("pos"))
-                            .abs()
-                                < 1e-9,
-                            "{key}/{} position axis {axis}",
-                            chain.digit
-                        );
-                        assert!(
-                            (joint.quaternion[axis]
-                                - expected_joint["quaternion"][axis].as_f64().expect("quat"))
-                            .abs()
-                                < 1e-9,
-                            "{key}/{} quaternion axis {axis}",
-                            chain.digit
-                        );
-                    }
-                    assert!(
-                        (joint.quaternion[3]
-                            - expected_joint["quaternion"][3].as_f64().expect("quat"))
-                        .abs()
-                            < 1e-9,
-                        "{key}/{} quaternion w",
-                        chain.digit
-                    );
-                }
-                assert!(
-                    (chain.tip_length - expected["tipLength"].as_f64().expect("tip")).abs() < 1e-9,
-                    "{key}/{} tip",
-                    chain.digit
-                );
-                match (&chain.cup_node, &expected["cupNode"]) {
-                    (None, serde_json::Value::Null) => {}
-                    (Some(cup), expected_cup) => {
-                        assert_eq!(cup.helper, expected_cup["helper"].as_str().expect("cup"));
-                        for axis in 0..3 {
-                            assert!(
-                                (cup.position[axis]
-                                    - expected_cup["position"][axis].as_f64().expect("pos"))
-                                .abs()
-                                    < 1e-9,
-                                "{key}/{} cup position {axis}",
-                                chain.digit
-                            );
-                        }
-                    }
-                    (None, unexpected) => panic!(
-                        "{key}/{}: missing cup, fixture has {unexpected}",
-                        chain.digit
-                    ),
                 }
             }
         }

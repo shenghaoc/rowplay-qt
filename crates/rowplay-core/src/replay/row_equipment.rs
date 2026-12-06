@@ -6,8 +6,7 @@
 //! scull grip, oarlock, elbow corridor/plane, draw flexions) plus the rigid
 //! oar yaw solve and the law-of-cosines elbow conversions. Pure geometry,
 //! Qt-free and I/O-free like the rest of `rowplay-core`. Evaluation order
-//! mirrors the web module so the golden corpus
-//! (`replay-current-main-equipment.json`) compares within 1e-12.
+//! mirrors the web module (ported by reading its source).
 
 /// Foot contact: lateral offset, height, and stern-side position (m).
 pub const FOOT_CONTACT: [f64; 3] = [0.12, 0.215, 0.75];

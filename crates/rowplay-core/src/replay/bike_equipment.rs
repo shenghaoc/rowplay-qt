@@ -4,9 +4,8 @@
 //! Authored the way a bike is actually fitted: the frame comes from real
 //! road geometry and the rider's hip is *derived* from leg reach against the
 //! bottom bracket. Every intermediate is a named constant mirroring the web
-//! module's derivation order so the golden corpus
-//! (`replay-current-main-equipment.json`, `bike` tree) compares within
-//! 1e-12. Pure geometry, Qt-free and I/O-free like the rest of
+//! module's derivation order (ported by reading the web source). Pure
+//! geometry, Qt-free and I/O-free like the rest of
 //! `rowplay-core`.
 
 /// Femur length: `v4LeftLowerLeg` offset from `v4LeftUpperLeg` (m).

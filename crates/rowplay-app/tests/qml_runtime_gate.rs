@@ -530,7 +530,7 @@ const KEYBOARD_CONTRACT: [&str; 19] = [
 /// The access-key contract (#104, ADR 0019; `Main.qml`'s `gateAccessKeys*`): every access key of
 /// the shell's menus and dialogs triggers its control when sent as a real key event, and a
 /// dialog's underlines show only while Alt is held. The keys are the web keys of
-/// `i18n_parity.rs`'s contexts. The logout dialog's Log out is not pressed: it clears the stored
+/// the shell's access-key contexts (ADR 0019). The logout dialog's Log out is not pressed: it clears the stored
 /// token. macOS has no access keys, and there the walk says so instead.
 const ACCESS_KEY_CONTRACT: [&str; 20] = [
     "the application menu access key nav.dashboard triggers it",
@@ -2040,10 +2040,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
 
     // Phase 7: finger grip contacts. The scene logs
     // "replay grip <sport>: N/M digit contacts" from the applied table after
-    // each applySceneRules. Every line must match the web's own closure for
-    // its sport (the grip fixture, read below): 10/10 for the rower and the
-    // bike, 8/10 for SkiErg. A FAILED line anywhere fails the walk: an
-    // unsolved hand must fail loudly.
+    // each applySceneRules. Every line must match the sport's recorded closure:
+    // 10/10 for the rower and the bike, 8/10 for SkiErg. A FAILED line anywhere
+    // fails the walk: an unsolved hand must fail loudly.
     assert!(
         !combined.contains("replay grip FAILED"),
         "a sport's finger helpers did not resolve\n\napp log:\n{}",
@@ -2056,37 +2055,19 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     } else {
         &["row", "ski", "bike"]
     };
-    // Each sport's closure is the web's own: replay-current-main-grips.json,
-    // which rowplay-core's grip_closure_parity pins to 1e-9. All ten digits
-    // close on the rower's handle and the bike's bar, and both SkiErg pinkies
-    // stay short of the pole grip (8/10). Until #85 every sport logged the
-    // rower's count, because loading a workout kept the rower's table.
-    let grip_fixture: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(repo_root().join("tests/fixtures/replay-current-main-grips.json"))
-            .expect("read the vendored grip fixture"),
-    )
-    .expect("the grip fixture is valid JSON");
-    let expected_contacts = |fixture_sport: &str| -> String {
-        let (mut contacted, mut total) = (0, 0);
-        for side in ["left", "right"] {
-            let digits = grip_fixture["closures"][fixture_sport][side]["contacts"]
-                .as_array()
-                .unwrap_or_else(|| panic!("grip fixture: no {fixture_sport}/{side} contacts"));
-            for digit in digits {
-                total += 1;
-                if digit["contact"].as_bool() == Some(true) {
-                    contacted += 1;
-                }
-            }
+    // Each sport's expected count is the port's own recorded closure: all ten
+    // digits close on the rower's handle and the bike's bar, and both SkiErg
+    // pinkies stay short of the pole grip (8/10). Until #85 every sport
+    // logged the rower's count, because loading a workout kept the rower's
+    // table.
+    let expected_contacts = |sport: &str| -> &'static str {
+        match sport {
+            "ski" => "8/10",
+            _ => "10/10",
         }
-        format!("{contacted}/{total}")
     };
     for sport in sports {
-        let expected = expected_contacts(match *sport {
-            "row" => "rower",
-            "ski" => "skierg",
-            other => other,
-        });
+        let expected = expected_contacts(sport);
         let grip_needle = format!("replay grip {sport}:");
         let lines: Vec<&str> = combined
             .lines()
@@ -2103,7 +2084,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             assert!(
                 count == expected,
                 "replay grip contacts for {sport}: expected {expected} digit contacts \
-                 (the web's closure), got \"{count}\" in {line}\n\napp log:\n{}",
+                 (the recorded closure), got \"{count}\" in {line}\n\napp log:\n{}",
                 common::gate_log_lines(&combined)
             );
         }
@@ -2567,9 +2548,8 @@ fn quat_rotate(quat: [f64; 4], vector: [f64; 3]) -> [f64; 3] {
 /// oar-rig quaternion followed by `sign · roll` about the leaf's x (the
 /// shaft), with the left leaf's sign −1 and z reflection, the right's +1
 /// and no reflection (`equipment::BLADE_ROLL_SIGNS`, `BLADE_LEAF_SCALES`).
-/// Those signs are what the rig-phase fixture pins against the web's
-/// rendered blades (`rowplay-viewmodel`'s
-/// `the_blade_roll_matches_the_web_rendered_blades_per_side`); here they
+/// Those signs were once pinned against the web's rendered blades by a
+/// run-derived fixture (ADR 0020 retired it); here they
 /// are taken as reported, and the shots' anatomy checks them independently:
 /// at mid-drive (roll 90°) each blade is squared — its drive face (the
 /// leaf's +y) level and turned to the stern (+z) and its long edge (the
@@ -2689,19 +2669,21 @@ fn assert_blade_roll(combined: &str, grabs: &[&str]) {
 }
 
 /// Issue #186's runtime check, at the mid-drive shot: both blades are buried
-/// there (`bladeWater` 1), where the web cuts the hull roll by 80 %. The two
+/// there (`bladeWater` 1), where the hull roll is cut by 80 % (the web's
+/// `rollDamp`, read from `renderer3dRowAvatar.ts`). The two
 /// leaves sit level with each other in the rig frame and the oars sweep
 /// symmetrically, so the line between them runs across the hull and the
 /// hull roll alone tilts it: the roll is `asin(Δy / span)`.
 ///
-/// The bound is the largest roll the web renders with the blades buried,
-/// 0.01446 rad (0.83°) over the 54 buried samples of
-/// `replay-hull-roll-parity.json`; undamped, the same samples roll up to
+/// The bound, 0.0145 rad (0.83°), is this port's own limit, set from the
+/// largest damped roll measured over the 54 buried samples of the retired
+/// `replay-hull-roll-parity.json` (0.01446 rad; ADR 0020 removed that
+/// run-derived fixture). Undamped, the same samples rolled up to
 /// 0.0723 rad, and the port's undamped mid-drive shot rolled 0.037 rad,
 /// sinking the left blade 0.13 m and floating the right. The positions pass
 /// through f32, under 1e-6 rad over the 5 m span.
 fn assert_buried_hull_roll(grab: &str, leaves: &[(String, BladeLeaf)]) {
-    const WEB_BURIED_ROLL_LIMIT: f64 = 0.0145;
+    const BURIED_ROLL_LIMIT: f64 = 0.0145;
     let at = |name: &str| {
         let (_, leaf) = leaves
             .iter()
@@ -2714,10 +2696,10 @@ fn assert_buried_hull_roll(grab: &str, leaves: &[(String, BladeLeaf)]) {
     let length = span.iter().map(|c| c * c).sum::<f64>().sqrt();
     let roll = (span[1] / length).asin();
     assert!(
-        roll.abs() <= WEB_BURIED_ROLL_LIMIT,
+        roll.abs() <= BURIED_ROLL_LIMIT,
         "{grab}: with both blades buried the hull rolls {roll} rad (left blade at y {}, \
-         right at {} over a {length} m span); the web keeps it within \
-         {WEB_BURIED_ROLL_LIMIT} rad",
+         right at {} over a {length} m span); the limit is \
+         {BURIED_ROLL_LIMIT} rad",
         left[1],
         right[1]
     );
