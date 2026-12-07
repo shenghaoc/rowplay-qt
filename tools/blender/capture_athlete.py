@@ -140,28 +140,46 @@ MATERIAL_RECORDER = r'''
         }
         return result
     }
+    // Each view's joint (its index in the frame) and the camera's offset
+    // from it in the rig's frame, metres.
+    property var athleteViews: __VIEWS__
     function athleteView(view) {
         hud.visible=false
         if (view === "left" || view === "right") { contactView(view); return }
-        var index=view === "face" ? 4 : view === "lower" ? 0 : 2
-        var target=jointNodes[index].mapPositionToScene(Qt.vector3d(0,0,0))
-        var offset=view === "face" ? Qt.vector3d(.12,.10,.56)
-                  : view === "lower" ? Qt.vector3d(.85,.35,1.10)
-                  : view === "front" ? Qt.vector3d(0,.10,2.60)
-                  : view === "side" ? Qt.vector3d(2.60,.10,0) : Qt.vector3d(.90,.30,1.10)
-        camera.position=target.plus(rigGroup.mapDirectionToScene(offset))
+        var aim=athleteViews[view]
+        var target=jointNodes[aim[0]].mapPositionToScene(Qt.vector3d(0,0,0))
+        camera.position=target.plus(rigGroup.mapDirectionToScene(Qt.vector3d(aim[1],aim[2],aim[3])))
         camera.lookAt(target); camera.fieldOfView=45
+    }
+    // The athlete alone in one matte material, so a joint's shape reads
+    // without its colours or the equipment in front of it.
+    function athleteClay(on) {
+        contactMask(on)
+        for (var i=0; on && i<contactSavedMaterials.length; ++i)
+            contactSavedMaterials[i].node.materials = [athleteClayMaterial]
     }
     function athleteDump(name) {
         console.log("ATHLETE_MATERIALS " + JSON.stringify({name:name,
-            materials:name.endsWith("-mask") ? [] : auditSnapshot(),
+            materials:(name.endsWith("-mask") || name.endsWith("-clay")) ? [] : auditSnapshot(),
             schemeDark:Replay.schemeDark, tier:Replay.effectiveQuality,
             keyBrightness:keyLight.brightness, probeExposure:scene.environment.probeExposure,
             probe:skyProbe.source.toString(),
             enums:{opaque:PrincipledMaterial.Opaque, back:Material.BackFaceCulling}}))
     }
 '''
+# A view's joint, by its index in the frame's 19 bones, and the camera's
+# offset from it in the rig's frame (x toward the athlete's `right` joints,
+# y up, z toward its front), metres.
+VIEW_AIMS = {
+    'upper': (2, .90, .30, 1.10), 'lower': (0, .85, .35, 1.10), 'face': (4, .12, .10, .56),
+    'front': (2, 0, .10, 2.60), 'side': (2, 2.60, .10, 0),
+    # The joints a deformation is judged at, each on the `right` side.
+    'shoulder': (10, .45, .20, .50), 'elbow': (11, .50, .10, .30),
+    'hip': (16, .80, .20, .35), 'knee': (17, .65, .15, .35),
+    'torso': (1, .35, .10, 1.05), 'back': (2, -.45, .25, -1.00),
+}
 MATERIAL_RECORDER = (MATERIAL_RECORDER.replace('__SCALAR_FIELDS__', json.dumps(SCALAR_FIELDS))
+                     .replace('__VIEWS__', json.dumps(VIEW_AIMS))
                      .replace('__MAP_FIELDS__', json.dumps(MAP_FIELDS))
                      .replace('__TEXTURE_FIELDS__', json.dumps(TEXTURE_FIELDS)))
 
@@ -170,6 +188,36 @@ VIEWS = ['upper', 'lower', 'face', 'left', 'right']
 # The SkiErg's plant and release, whole-body views first.
 PLANT_RELEASE = ('ski-plant', 'ski-release')
 PLANT_RELEASE_VIEWS = ['front', 'side', 'left', 'right']
+# The phases a deformation is judged at, and the joints' views. Each joint
+# view is taken twice: as the app draws it, and in clay with the equipment
+# hidden. The hand views show the wrists.
+DEFORMATION = ('row-catch', 'row-middrive', 'row-finish', 'row-halfslide',
+               'ski-plant', 'ski-pull', 'ski-release', 'ski-recovery', 'bike-top', 'bike-quarter')
+JOINT_VIEWS = ['shoulder', 'elbow', 'hip', 'knee', 'torso', 'back']
+DEFORMATION_VIEWS = JOINT_VIEWS + ['left', 'right']
+# The sweep: every 50th step of each sport's 2,000-step cycle, chase view
+# only. It records the palettes a deformation is measured from over the
+# whole cycle; nothing is judged from its grabs.
+SWEEP_STRIDE = 50
+# Each sport's first sweep step also takes both hand views and their masks:
+# the analysis reads no palette before the native and CPU silhouettes agree.
+SWEEP_VIEWS = ['left', 'right']
+SPORTS = {1001: 'row', 1003: 'ski', 1004: 'bike'}
+
+
+def selected_samples(selection):
+    """Per workout, the (name, step) samples a selection captures, and their views."""
+    if selection == 'sweep':
+        return {workout: [(f'{sport}-sweep-{step:04}', step) for step in range(0, 2000, SWEEP_STRIDE)]
+                for workout, sport in SPORTS.items()}, SWEEP_VIEWS
+    keep = {'all': lambda name: True,
+            'stressed': lambda name: name in ('row-catch', 'ski-release', 'bike-quarter'),
+            'ski': lambda name: name.startswith('ski-'),
+            'plant-release': lambda name: name in PLANT_RELEASE,
+            'deformation': lambda name: name in DEFORMATION}[selection]
+    views = {'plant-release': PLANT_RELEASE_VIEWS, 'deformation': DEFORMATION_VIEWS}.get(selection, VIEWS)
+    return {workout: [sample for sample in samples if keep(sample[0])]
+            for workout, samples in SAMPLES.items()}, views
 
 
 def capture_cases(scheme, tier, selection):
@@ -179,19 +227,13 @@ def capture_cases(scheme, tier, selection):
         cases.append(f'case {step}: {action}; break')
         step += 1
     scene = 'detailColumn.children[3]'
-    for workout, samples in SAMPLES.items():
+    samples, views = selected_samples(selection)
+    for workout, chosen in samples.items():
         add(f'Replay.loadWorkout({workout}); Replay.loadGhost(-1); Replay.setQualityIndex({tier}); Replay.setSchemeDark({str(scheme == "dark").lower()})')
-        for name, cycle in samples:
-            if selection == 'stressed' and name not in ('row-catch', 'ski-release', 'bike-quarter'):
-                continue
-            if selection == 'ski' and not name.startswith('ski-'):
-                continue
-            if selection == 'plant-release' and name not in PLANT_RELEASE:
-                continue
-            views = PLANT_RELEASE_VIEWS if selection == 'plant-release' else VIEWS
+        for name, cycle in chosen:
             add(f'Replay.setGuardCycleStep({cycle}); root.grabSettledScene("{name}-chase")')
             expected.append(name+'-chase')
-            for view in views:
+            for view in (views if selection != 'sweep' or cycle == 0 else []):
                 capture=name+'-'+view
                 add(f'{scene}.contactMask(false); {scene}.athleteView("{view}"); root.grabSettledScene("{capture}")')
                 expected.append(capture)
@@ -199,20 +241,33 @@ def capture_cases(scheme, tier, selection):
                     add(f'{scene}.contactMask(true); root.grabSettledScene("{capture}-mask")')
                     expected.append(capture+'-mask')
                     add(f'{scene}.contactMask(false)')
+                if view in JOINT_VIEWS:
+                    add(f'{scene}.athleteClay(true); root.grabSettledScene("{capture}-clay")')
+                    expected.append(capture+'-clay')
+                    add(f'{scene}.athleteClay(false)')
     add('Qt.quit()')
     return cases, expected
 
 
+# Grabs drawn flat on purpose: a hand mask over its clear colour, and the
+# athlete in clay with the equipment hidden.
+FLAT = ('-mask', '-clay')
+
+
 def refused_grabs(returncode, log):
-    """The gate's capture check (issue #102) refuses a flat grab and the app
-    then exits with status 3. A contact mask is flat by design; any other
-    refusal, and any other status, fails the capture."""
-    refused = [line.split('REFUSED ', 1)[1].split(':', 1)[0]
+    """The gate's capture check (issue #102) refuses a grab that is flat,
+    transparent, stale or unreadable, and the app then exits with status 3.
+    A mask or a clay view is flat by design, so that one refusal of it is
+    expected; any other refusal, and any other status, fails the capture."""
+    refused = [line.split('REFUSED ', 1)[1].partition(': ')[::2]
                for line in log.splitlines() if 'gate capture REFUSED ' in line]
-    unexpected = [name for name in refused if not name.endswith('-mask')]
+    names = [name for name, _ in refused]
+    unexpected = [name for name, cause in refused
+                  if not (name.endswith(FLAT) and cause.startswith('flat:'))]
     if unexpected or returncode not in ((3,) if refused else (0,)):
-        raise ValueError(f'capture run failed (status {returncode}); refused: {refused}; inspect gate.log')
-    return refused
+        raise ValueError(f'capture run failed (status {returncode}); refused: {names}; '
+                         f'not flat by design: {unexpected}; inspect gate.log')
+    return names
 
 
 def material_parameters(glb):
@@ -233,7 +288,7 @@ def validate_materials(records, expected, scheme, tier):
     for record in records:
         if record['schemeDark'] != (scheme == 'dark') or record['tier'] != tier:
             raise ValueError('scheme/tier drift: '+record['name'])
-        if record['name'].endswith('-mask'):
+        if record['name'].endswith(FLAT):
             continue
         entries = record['materials']
         if len(entries) != 1 or entries[0]['objectName'] != 'rowplayAthlete' or entries[0]['materialCount'] != 8:
@@ -268,7 +323,8 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--scheme', choices=['light','dark'], default='light')
     parser.add_argument('--tier', choices=['medium','high'], default='medium')
-    parser.add_argument('--selection', choices=['all','stressed','ski','plant-release'], default='all')
+    parser.add_argument('--selection', default='all',
+                        choices=['all','stressed','ski','plant-release','deformation','sweep'])
     args = parser.parse_args()
     tooling = instrument_record()
     out = args.output.resolve()
@@ -287,13 +343,15 @@ def main():
     scene = replace_once(originals[1], '    // ---- applyFrame (the per-tick frame-bundle reader) ----',
                          DIAGNOSTIC+MATERIAL_RECORDER+'\n    // ---- applyFrame (the per-tick frame-bundle reader) ----')
     anchor = '        PerspectiveCamera { id: camera; clipNear: 0.1; clipFar: 1000 }'
-    scene = replace_once(scene, anchor, '        DefaultMaterial { id: contactMaskMaterial; lighting: DefaultMaterial.NoLighting; diffuseColor: "#ff00ff"; vertexColorsEnabled: false }\n'+anchor)
+    scene = replace_once(scene, anchor, '        DefaultMaterial { id: contactMaskMaterial; lighting: DefaultMaterial.NoLighting; diffuseColor: "#ff00ff"; vertexColorsEnabled: false }\n'
+                         '        PrincipledMaterial { id: athleteClayMaterial; baseColor: "#b8b2a8"; roughness: 0.8 }\n'+anchor)
     expected_materials = material_parameters(read_glb(ROOT/INPUTS[1])[0])
     manifest = {'schema': 'rowplay.athlete.native.v1', 'tooling': tooling,
                 'inputs': {p: sha((ROOT/p).read_bytes()) for p in INPUTS},
                 'instrumented_qml': {str(p.relative_to(ROOT)): sha(s.encode()) for p,s in zip(paths,[main_qml,scene])},
                 'qt': subprocess.check_output(['qmake','-query','QT_VERSION'],encoding='utf-8').strip(),
-                'scheme': args.scheme, 'tier': args.tier, 'samples': SAMPLES, 'expected': expected,
+                'scheme': args.scheme, 'tier': args.tier, 'selection': args.selection,
+                'samples': selected_samples(args.selection)[0], 'expected': expected,
                 'renderer': os.environ.get('QSG_RHI_BACKEND'), 'platform': os.environ.get('QT_QPA_PLATFORM'),
                 'clock': 'fallback 30 spm; phase=step/2000*tau; distance=step*3 m',
                 'acceptance': 'measurement capture; no automatic visual/contact acceptance claim'}
@@ -303,7 +361,10 @@ def main():
         manifest['cargo'] = artifacts
         manifest['cargo']['launched_executable'] = artifacts['executable']
         (out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n', encoding='utf-8', newline='\n')
+        # Windows sends Qt's messages to the debugger unless told to use
+        # stderr, and the frames are read from the log.
         env = dict(os.environ, ROWPLAY_SMOKE_GATE='1', ROWPLAY_SYNC_MOCK='1', ROWPLAY_GATE_PROFILE='full',
+                   QT_FORCE_STDERR_LOGGING='1',
                    ROWPLAY_FORCE_COLOR_SCHEME=args.scheme, ROWPLAY_SMOKE_SCREENSHOT_DIR=str(out),
                    ROWPLAY_DATA_DIR=str(out/'data'), QT_MESSAGE_PATTERN='[%{time process}] %{message}')
         with (out/'gate.log').open('w', encoding='utf-8', newline='\n') as log:

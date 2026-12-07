@@ -20,7 +20,14 @@ repository alone, and nothing more:
 - `silhouettes.csv`: per hand mask, the native and CPU silhouettes and
   their IoU.
 - `deformation.csv`: per sample and body region, the triangles' area ratio
-  and stretch.
+  and stretch. The regions are each triangle's dominant bone, so they move
+  with the weights.
+- `joints.csv`: the same measures per joint region (shoulders, elbows,
+  wrists, hips, knees and the torso), which are fixed in the rest pose and
+  so compare between two exports of the athlete.
+- `<sport>-joints.jpg`, `<sport>-joints-clay.jpg`: when the capture took
+  the joint views, a row per sample and a column per joint, as the app
+  draws it and in clay with the equipment hidden.
 - `manifest.json`: the capture's manifest, one key per line, with paths
   inside the repository written from its root (`./`) and the home
   directory written `~`, with `/` separators on every OS.
@@ -41,6 +48,8 @@ from capture_contact import SAMPLES
 
 SPORTS = {1001: 'row', 1003: 'ski', 1004: 'bike'}
 TILE = 420
+JOINT_TILE = 300
+JOINT_VIEWS = ('shoulder', 'elbow', 'hip', 'knee', 'torso', 'back')
 FONT = Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
 
 
@@ -50,14 +59,14 @@ def font(size):
     return ImageFont.truetype(str(FONT), size) if FONT.is_file() else ImageFont.load_default(size)
 
 
-def tile(path, label):
+def tile(path, label, width=TILE):
     """One grab, scaled to the tile width, with its name on it."""
     from PIL import Image, ImageDraw  # only the panels need Pillow
     image = Image.open(path)
     if image.mode != 'RGBA' or image.getextrema()[3][0] != 255:
         raise ValueError(f'{path.name}: the grab is not opaque; its colours cannot be read')
     image = image.convert('RGB')
-    image = image.resize((TILE, round(image.height * TILE / image.width)), Image.LANCZOS)
+    image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
     draw = ImageDraw.Draw(image)
     text = font(15)
     box = draw.textbbox((8, 6), label, font=text)
@@ -66,31 +75,42 @@ def tile(path, label):
     return image
 
 
-def panels(capture, record, expected):
-    """One panel per sport: a row per sample, a column per view."""
+def sheet(rows, width, path):
+    """Rows of tiles pasted into one image."""
     from PIL import Image
+    heights = [max(t.height for t in row) for row in rows]
+    image = Image.new('RGB', (max(len(row) for row in rows) * width, sum(heights)), (255, 255, 255))
+    y = 0
+    for row, height in zip(rows, heights):
+        for x, cell in enumerate(row):
+            image.paste(cell, (x * width, y))
+        y += height
+    image.save(path, quality=85, optimize=True)
+    return path.name
+
+
+def panels(capture, record, expected, samples=SAMPLES):
+    """Per sport: a panel with a row per sample and a column per view, and,
+    when the capture took the joint views, a panel of them as drawn and one
+    in clay. A sample with the chase view alone (a sweep's) gets no row."""
     written = []
-    for workout, samples in SAMPLES.items():
+    for workout, chosen in samples.items():
+        sport = SPORTS[int(workout)]
         rows = []
-        for name, step in samples:
+        for name, step in chosen:
             views = [view for view in ('chase', 'front', 'side', 'left', 'right')
                      if f'{name}-{view}' in expected]
-            if views:
+            if len(views) > 1:
                 rows.append([tile(capture / f'{name}-{view}.png', f'{name} (step {step}) {view}')
                              for view in views])
-        if not rows:
-            continue
-        width = max(len(row) for row in rows) * TILE
-        heights = [max(t.height for t in row) for row in rows]
-        sheet = Image.new('RGB', (width, sum(heights)), (255, 255, 255))
-        y = 0
-        for row, height in zip(rows, heights):
-            for x, image in enumerate(row):
-                sheet.paste(image, (x * TILE, y))
-            y += height
-        path = record / f'{SPORTS[workout]}-panel.jpg'
-        sheet.save(path, quality=85, optimize=True)
-        written.append(path.name)
+        if rows:
+            written.append(sheet(rows, TILE, record / f'{sport}-panel.jpg'))
+        for suffix in ('', '-clay'):
+            rows = [[tile(capture / f'{name}-{view}{suffix}.png', f'{name} {view}', JOINT_TILE)
+                     for view in JOINT_VIEWS]
+                    for name, _ in chosen if f'{name}-{JOINT_VIEWS[0]}{suffix}' in expected]
+            if rows:
+                written.append(sheet(rows, JOINT_TILE, record / f'{sport}-joints{suffix}.jpg'))
     return written
 
 
@@ -137,9 +157,21 @@ def deformation_rows(deformation):
                    number(row['rest_area_fraction_stretched_over_two'], 5)]
 
 
+def joint_rows(deformation):
+    """A row per sample and joint region (`athlete_skin.region_row`)."""
+    for sample in deformation:
+        for region, row in sample['joints'].items():
+            yield [sample['name'].removesuffix('-chase'), region, row['triangles'],
+                   number(row['rest_area_m2'], 5), number(row['area_kept'], 4),
+                   number(row['min_stretch_p05'], 4), number(row['max_stretch_p95'], 4),
+                   number(row['rest_area_fraction_compressed_below_half'], 5),
+                   number(row['rest_area_fraction_stretched_over_two'], 5)]
+
+
 REPOSITORY = Path(__file__).resolve().parents[2]
-GENERATED = {'skin.csv', 'silhouettes.csv', 'deformation.csv', 'manifest.json',
-             *(f'{sport}-panel.jpg' for sport in SPORTS.values())}
+GENERATED = {'skin.csv', 'silhouettes.csv', 'deformation.csv', 'joints.csv', 'manifest.json',
+             *(f'{sport}-{panel}.jpg' for sport in SPORTS.values()
+               for panel in ('panel', 'joints', 'joints-clay'))}
 
 
 def portable(value, roots=None):
@@ -217,8 +249,9 @@ def main():
     capture = args.capture.resolve()
     manifest = json.loads((capture / 'manifest.json').read_text(encoding='utf-8'))
     prepare_record(args.record)
-    written = panels(capture, args.record, set(manifest['expected']))
+    written = panels(capture, args.record, set(manifest['expected']), manifest.get('samples', SAMPLES))
     silhouettes = json.loads((capture / 'skin-validation.json').read_text(encoding='utf-8'))
+    deformation = json.loads((capture / 'deformation.json').read_text(encoding='utf-8'))
     write_csv(args.record / 'silhouettes.csv',
               ['mask', 'native_pixels', 'cpu_pixels', 'iou', 'alpha_min'],
               [[r['name'], r['native_pixels'], r['cpu_pixels'], number(r['iou'], 4), r['alpha_min']]
@@ -227,8 +260,12 @@ def main():
               ['sample', 'region', 'triangles', 'area_ratio_min', 'area_ratio_median',
                'area_ratio_max', 'min_stretch_min', 'max_stretch_max',
                'rest_area_compressed_below_half', 'rest_area_stretched_over_two'],
-              deformation_rows(json.loads((capture / 'deformation.json').read_text(encoding='utf-8'))))
-    written += ['silhouettes.csv', 'deformation.csv']
+              deformation_rows(deformation))
+    write_csv(args.record / 'joints.csv',
+              ['sample', 'region', 'triangles', 'rest_area_m2', 'area_kept', 'min_stretch_p05',
+               'max_stretch_p95', 'rest_area_compressed_below_half', 'rest_area_stretched_over_two'],
+              joint_rows(deformation))
+    written += ['silhouettes.csv', 'deformation.csv', 'joints.csv']
     if (capture / 'skin.json').is_file():
         write_csv(args.record / 'skin.csv',
                   ['sample', 'hand', 'region', 'triangles', 'equipment_min_mm', 'equipment_p05_mm',

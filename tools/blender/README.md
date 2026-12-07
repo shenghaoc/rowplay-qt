@@ -557,6 +557,14 @@ QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
 # four worst wrist steps and the release pose); the SkiErg plant and release
 # only, with front and side views of the whole athlete and both hands:
 # --selection plant-release
+# the ten phases a deformation is judged at (RowErg catch, mid-drive, finish
+# and half-slide; SkiErg plant, pull, release and recovery; BikeErg top and
+# quarter), each with the shoulder, elbow, hip, knee, torso and back views,
+# as drawn and in clay with the equipment hidden, and both hands:
+# --selection deformation
+# every 50th step of each sport's cycle, chase view only, for the palettes a
+# change of weights is measured over; nothing is judged from its grabs:
+# --selection sweep
 blender --background -noaudio --python-exit-code 1 \
   --python tools/blender/athlete_masks.py -- build/athlete-light
 python3 tools/blender/athlete_skin.py build/athlete-light --contacts
@@ -585,13 +593,32 @@ rotations, not a new contact tolerance.
 Everything a capture writes stays in its output directory under `build/`:
 the tools regenerate it, and the repository keeps summaries and small CSVs
 only. `athlete_record.py` writes that record: a review panel per sport,
-`skin.csv`, `silhouettes.csv`, `deformation.csv` and the manifest, with
-paths written from the repository's root with `/` separators on every OS
+`skin.csv`, `silhouettes.csv`, `deformation.csv`, `joints.csv` and the
+manifest, with paths written from the repository's root with `/` separators
+on every OS
 ([`docs/evidence/blender054/`](../../docs/evidence/blender054/README.md)).
+When the capture took the joint views it also writes a sheet of them per
+sport, as drawn and in clay.
+
+`deformation.csv`'s regions are each triangle's dominant bone, so they move
+when the weights do. `joints.csv` measures the same things per joint region:
+the shoulders, elbows, wrists, hips and knees are spheres about the joints'
+rest centres (0.12, 0.09, 0.06, 0.14 and 0.11 m), and the torso is the slab
+between the hips and the neck inside the shoulders' breadth. They read the
+rest pose only, so two exports of the athlete compare triangle for triangle.
+Each row gives the rest area's share compressed below half and stretched
+past 2× (the largest principal stretch), the surface kept, and the 5th
+percentile of the smallest stretch and the 95th of the largest, weighted by
+rest area.
+
+On Windows, run the capture from a shell with Qt's `bin` on `PATH` and
+`QT_QPA_PLATFORM=windows` (Direct3D 11, the default there); the window must
+stay visible, as on macOS.
 
 The capture restores `Main.qml` and `ReplayScene.qml` in `finally`. The
 binary it built still embeds the instrumented QML, so rebuild the app
 afterwards. The capture's own steps start at 400, past the gate walk and the
 entry profile. The gate's capture check (issue #102) still runs on every
-grab: the tool accepts a refused contact mask, which is flat by design, and
-fails on any other refusal.
+grab: the tool accepts a contact mask or a clay view refused as flat, which
+each is by design, and fails on any other refusal of one (transparent, stale
+or unreadable) and on any refusal of another grab.
