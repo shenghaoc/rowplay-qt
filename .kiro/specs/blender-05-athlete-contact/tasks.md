@@ -240,6 +240,18 @@ governance first (documentation only), authored athlete/runtime integration
 second, final contact calibration/acceptance third. Do not merge the stack
 or request/retrigger AI/code-bot review; normal CI runs on each PR.
 
+Phase 5.4 work so far, in the order it landed. None of it is an acceptance
+of the athlete.
+
+- [x] **The athlete's source and export.**
+  `assets/replay/authored/rowplay-athlete.blend`, `.glb` and
+  `.contract.json`; contract schema `rowplay.replay.athlete` (no version);
+  objects `rowplayAthlete` and `rowplay-athlete-root`. Exported with Blender
+  5.3.0 in the rest pose, with no animation; the repeat export is
+  byte-identical. The contract holds bone roles, helper roles, the measured
+  hand and sole constants and the GLB pin, one record per line; joints, rest
+  transforms and inverse binds are read from the GLB.
+
 - [ ] Implement only the selected route. An artistically modeled human uses a
   reviewed `.blend` source plus deterministic export/validation tooling.
   It stores the final anatomy, skeleton, helpers and all newly authored skin

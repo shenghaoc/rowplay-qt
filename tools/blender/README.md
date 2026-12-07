@@ -512,3 +512,70 @@ The committed evidence is bounded: compressed matrices/metrics, native
 lossless masks, labelled JPEG panels, diagnostic maps and input hashes.
 Original full-size PNG/PPM captures and large inspection arrays stay in
 `build/`. Old Phase 5.1 evidence must not be regenerated for this audit.
+
+## Phase 5.4 modelled athlete
+
+The authoritative source is `assets/replay/authored/rowplay-athlete.blend`,
+with the exact approved CC0 base under `authored/sources/`. See ADR 0021 and
+ASSET_PROVENANCE.md for the narrow CC0 + MIT exception. The saved .blend owns
+geometry, UVs, materials, rig and weights; **there is no human generator**.
+Its contact and native deformation are not accepted: do not mark Phase 5
+complete, and do not begin Layer C before deformation refinement.
+`docs/blender-phase5-athlete-rebuild.md` records the open items and the
+remaining visual defects.
+
+Use Blender **5.3.0** and the reviewed source SHA from MANIFEST.json. The
+other authored assets keep their 5.2.2 pins. The `bpy` 5.3.0 wheel from PyPI
+gives the same bytes as the Blender application: the repeat export below was
+byte-identical for both files with either (Linux, 2026-12-07).
+
+The source holds exactly two objects, `rowplayAthlete` and
+`rowplay-athlete-root`, saved in the rest pose with no action. The body is
+posed in Rust (ADR 0022), so the source carries no animation and the export
+none either.
+
+Pass the source SHA explicitly, rather than hashing arbitrary newly edited
+bytes to bless them:
+
+```sh
+blender --background -noaudio --python-exit-code 1 \
+  --python tools/blender/export_athlete.py -- \
+  --source-sha256 38394be6c6a9506aa940ca24ee34f55f191c8928d0204661c71beb8501f783e9
+# For a repeat, use a new directory, retaining the basename:
+blender --background -noaudio --python-exit-code 1 \
+  --python tools/blender/export_athlete.py -- \
+  --source-sha256 38394be6c6a9506aa940ca24ee34f55f191c8928d0204661c71beb8501f783e9 \
+  --output build/athlete-repeat/rowplay-athlete.glb
+cmp assets/replay/authored/rowplay-athlete.glb build/athlete-repeat/rowplay-athlete.glb
+cmp assets/replay/authored/rowplay-athlete.contract.json build/athlete-repeat/rowplay-athlete.contract.json
+```
+
+The exporter validates source identity, metres/axes/root, the 19 semantic
+bones and 32 hand helpers and their hierarchy, inverse binds, closed
+topology, slivers, four normalized influences, eight material primitives,
+UV/albedo and no image dependencies/extensions. It rejects >75,000 triangles
+and reports the 60,000 target separately, with the other source
+measurements, on standard output. Normal builds use the committed GLB and
+contract and need no Blender.
+
+The contract, `rowplay-athlete.contract.json` (schema
+`rowplay.replay.athlete`), holds only what the GLB does not say, one record
+per line:
+
+| Key | What it holds |
+| --- | --- |
+| `glb` | the exported GLB's file name, byte length and SHA-256 |
+| `bones` | the 19 semantic roles in frame order, each with its joint |
+| `helpers` | the 32 hand helpers: joint, hand, digit and segment |
+| `hands` | per hand, the palm contact, palm normal, long and curl axes and the five fingertip lengths, measured on the source's bones |
+| `feet` | per foot, the sole contact measured on the source's foot bone |
+
+Joints, rest transforms, inverse binds and material parameters are read from
+the GLB (`rowplay_viewmodel::replay::athlete`).
+
+The output validator's fault-injection tests run under Blender's Python:
+
+```sh
+blender --background -noaudio --python-exit-code 1 \
+  --python tools/blender/test_athlete_export_blender.py
+```
