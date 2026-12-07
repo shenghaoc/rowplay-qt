@@ -26,6 +26,8 @@ use rowplay_core::replay::stroke_model::{
     StrokeTimeline, build_stroke_timeline, fallback_stroke_pose, reduced_motion, stroke_pose_at,
 };
 use rowplay_platform::logging::logger;
+use rowplay_viewmodel::replay::athlete::{Athlete, Side};
+use rowplay_viewmodel::replay::body::BodySolver;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase};
 use rowplay_viewmodel::replay::course::{
     AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Placement, accents, advance_anim_phase, place,
@@ -36,13 +38,10 @@ use rowplay_viewmodel::replay::equipment::{
     write_rower_frame, yaw_rotation,
 };
 use rowplay_viewmodel::replay::frame;
-use rowplay_viewmodel::replay::grip::{
-    closure_options, collect_hand_chains, grip_frames, solve_grip_table, warped_cycle,
-};
+use rowplay_viewmodel::replay::grip::{athlete_grip_table, warped_cycle};
 use rowplay_viewmodel::replay::hud::{hud_bundle, hud_numbers, hud_strings, race_finished};
-use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
+use rowplay_viewmodel::replay::pose::rig_targets;
 use rowplay_viewmodel::replay::tier::tier_settings_json;
-use rowplay_viewmodel::replay::v4::V4Athlete;
 use rowplay_viewmodel::replay::{anchors, glb, materials, palette, venue_runtime};
 
 use crate::backend::{AppState, trace};
@@ -77,6 +76,8 @@ pub struct ReplayBackend {
     validation_mode: String,
     material_specs: serde_json::Value,
     mesh_roles: serde_json::Value,
+    /// The 19 frame bones' joint names, frame order, from the athlete's GLB.
+    bone_names: serde_json::Value,
     anchors: serde_json::Value,
     mirror_anchors: serde_json::Value,
     scene_names: Vec<String>,
@@ -104,8 +105,8 @@ pub struct ReplayBackend {
     sun_offset: Vec<f64>,
     shadow_target_height: f64,
     // Playback (Phase 5b).
-    athlete: V4Athlete,
-    solver: Option<PoseSolver>,
+    athlete: Athlete,
+    solver: Option<BodySolver>,
     // Capture-walk close-up camera (T8): frames the athlete's torso and
     // hands instead of the chase view while the phase-shot walk takes a
     // "-closeup" twin. Chase state is untouched so it flips back cleanly.
@@ -211,18 +212,37 @@ impl Default for ReplayBackend {
             logger("replay").error("replay assets failed validation:", &[&error_text]);
         }
 
+        let athlete = assets::embedded_athlete();
         let mut specs = Vec::new();
         for role in materials::ALL_ROLES {
             let spec = role.spec();
+            // The athlete's surfaces keep the PBR values authored on it.
+            let (metalness, roughness) = athlete.material(role).map_or(
+                (f64::from(spec.metalness), f64::from(spec.roughness)),
+                |authored| (authored.metalness, authored.roughness),
+            );
             specs.push(serde_json::json!({
                 "id": role.as_id(),
                 "themeKey": spec.theme_key,
                 "venue": spec.venue,
-                "metalness": spec.metalness,
-                "roughness": spec.roughness,
+                "metalness": metalness,
+                "roughness": roughness,
                 "ghostOpacity": spec.ghost_opacity(role),
             }));
         }
+        let bone_names = serde_json::Value::Array(
+            athlete
+                .bones
+                .iter()
+                .map(|&joint| {
+                    // The loader checked every bone against the skeleton; an
+                    // empty name would fail the scene's joint check.
+                    serde_json::Value::from(
+                        athlete.joints.get(joint).map_or("", |j| j.name.as_str()),
+                    )
+                })
+                .collect(),
+        );
 
         // The README anchor table: primary clone (index 0) and mirror clone
         // (index 1) positions and yaws. QML places one `Rigs` at the primary
@@ -247,11 +267,10 @@ impl Default for ReplayBackend {
         let anchors = build_anchors(0);
         let mirror_anchors = build_anchors(1);
 
-        let athlete = assets::embedded_athlete();
-        let (solver, load_state, error_text) = match PoseSolver::new(&athlete) {
+        let (solver, load_state, error_text) = match BodySolver::new(&athlete) {
             Ok(solver) => (Some(solver), load_state, error_text),
             Err(error) if load_state != "error" => {
-                logger("replay").error("replay athlete failed its contact plan:", &[&error]);
+                logger("replay").error("replay athlete cannot be posed:", &[&error]);
                 (None, "error".to_owned(), error.to_string())
             }
             Err(_) => (None, load_state, error_text),
@@ -264,6 +283,7 @@ impl Default for ReplayBackend {
             validation_mode,
             material_specs: serde_json::Value::Array(specs),
             mesh_roles,
+            bone_names,
             anchors: serde_json::Value::Array(anchors),
             mirror_anchors: serde_json::Value::Array(mirror_anchors),
             scene_names: meta.scene_names(),
@@ -483,6 +503,9 @@ impl ReplayBackend {
     qproperty!("materialSpecs", Member = material_specs, Constant);
     // { node name: {role, template, slot} } for the QML material walker.
     qproperty!("meshRoles", Member = mesh_roles, Constant);
+    // The frame's 19 bones as joint node names, frame order: the scene poses
+    // these nodes from the frame's joint block.
+    qproperty!("boneNames", Member = bone_names, Constant);
     // [{template, position, yaw, instances, space}] — the asset README's
     // anchor table (primary clone), applied to the loaded template roots.
     qproperty!("anchors", Member = anchors, Constant);
@@ -1124,24 +1147,27 @@ impl ReplayBackend {
 
     /// Solve the finger grip table for the current sport: collect both
     /// hands' digit chains from the athlete's rest hierarchy, close each
-    /// around the sport's equipment surface, and bake the helpers' final
-    /// local rotations for the QML sport walk. A hand whose helpers are
-    /// incomplete keeps the previous table rather than blanking the scene.
+    /// around the sport's equipment surface in the hand's measured frame,
+    /// and bake the helpers' final local rotations for the QML sport walk.
+    /// A hand whose helpers are incomplete keeps the previous table rather
+    /// than blanking the scene.
     fn refresh_grip(&mut self) {
         let sport = SPORTS[self.sport_index as usize];
+        let Some(solver) = &self.solver else {
+            return;
+        };
         let mut poses = serde_json::Map::new();
         let mut contacts = 0;
         let mut digits = 0;
-        for side in [-1.0, 1.0] {
-            let Some(chains) = collect_hand_chains(&self.athlete, side) else {
-                continue;
-            };
-            let options = closure_options(sport, side);
-            let table = solve_grip_table(&chains, &options, &|helper| {
-                self.athlete
-                    .joint_index(helper)
-                    .map(|index| self.athlete.joints[index].rotation)
-            });
+        for side in Side::BOTH {
+            let table =
+                match athlete_grip_table(&self.athlete, sport, side, solver.hand_frame(side)) {
+                    Ok(table) => table,
+                    Err(error) => {
+                        logger("replay").error("replay grip cannot be solved:", &[&error]);
+                        continue;
+                    }
+                };
             for (helper, rotation) in &table.poses {
                 poses.insert(
                     helper.clone(),
@@ -1293,44 +1319,23 @@ impl ReplayBackend {
             stroke = reduced_motion(&stroke);
         }
 
-        // Rig pose → contact targets → the posed athlete. The posed result is
-        // kept for the equipment pack below: the RowErg oar rotations are the
-        // arm-authority yaws solved in the pose pass, not `oar_sweep`.
+        // Rig pose → the posed athlete. The posed result is kept for the
+        // equipment pack below: the RowErg oar rotations are the
+        // arm-authority yaws solved with the arms, not `oar_sweep`.
         let rig = solve_rig_pose(sport, &stroke, distance, self.reduce_motion);
         let targets = rig_targets(&rig);
         let mut live_oar_yaw: Option<[f64; 2]> = None;
-        // SkiErg: the poles the pose pass re-placed from the posed shoulders
-        // (web `placePoleArms` after `refineV4Targets`); the rig targets'
-        // authored-shoulder poles are only the fallback without a skin.
+        // SkiErg: the poles the body solver re-placed from the posed
+        // shoulders (web `placePoleArms`); the rig targets' authored-shoulder
+        // poles are only the fallback without a solver.
         let mut live_poles = targets.poles;
-        if let (Some(solver), Some(clip)) = (&self.solver, self.athlete.clip_for(sport_name(sport)))
-        {
-            let fraction = clip_fraction(
-                stroke.cycle_frac,
-                stroke.phase,
-                stroke.drive_frac,
-                clip.drive_end,
-            );
-            let posed = solver.pose(
-                &self.athlete,
-                sport,
-                clip,
-                fraction * f64::from(clip.duration),
-                &targets.contacts,
-                &grip_frames(
-                    sport,
-                    &rig,
-                    targets.poles,
-                    warped_cycle(stroke.warped_phase),
-                ),
-                targets.oar,
-                targets.ski.as_ref(),
-            );
+        if let Some(solver) = &self.solver {
+            let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
             live_oar_yaw = posed.oar_yaw;
             if posed.poles.is_some() {
                 live_poles = posed.poles;
             }
-            solver.pack(&posed, &mut self.frame);
+            BodySolver::pack(&posed, &mut self.frame);
         }
 
         // Course placement and the profile accents.
@@ -1525,35 +1530,13 @@ impl ReplayBackend {
             let g_targets = rig_targets(&g_rig);
             let mut ghost_oar_yaw = None;
             let mut ghost_poles = g_targets.poles;
-            if let (Some(solver), Some(clip)) =
-                (&self.solver, self.athlete.clip_for(sport_name(g_sport)))
-            {
-                let fraction = clip_fraction(
-                    g_stroke.cycle_frac,
-                    g_stroke.phase,
-                    g_stroke.drive_frac,
-                    clip.drive_end,
-                );
-                let posed = solver.pose(
-                    &self.athlete,
-                    g_sport,
-                    clip,
-                    fraction * f64::from(clip.duration),
-                    &g_targets.contacts,
-                    &grip_frames(
-                        g_sport,
-                        &g_rig,
-                        g_targets.poles,
-                        warped_cycle(g_stroke.warped_phase),
-                    ),
-                    g_targets.oar,
-                    g_targets.ski.as_ref(),
-                );
+            if let Some(solver) = &self.solver {
+                let posed = solver.pose(&g_rig, warped_cycle(g_stroke.warped_phase));
                 ghost_oar_yaw = posed.oar_yaw;
                 if posed.poles.is_some() {
                     ghost_poles = posed.poles;
                 }
-                solver.pack(&posed, &mut self.ghost_frame);
+                BodySolver::pack(&posed, &mut self.ghost_frame);
             }
 
             // Ghost course placement (the camera computed the same one).
@@ -1954,31 +1937,26 @@ mod tests {
         );
     }
 
-    /// The V4 athlete contract declares 51 skin joints (19 semantic + 32
-    /// helpers). The 19 semantic bones are the ones the pose solver packs
-    /// into the frame bundle; the remaining 32 are passive (finger, toe,
-    /// ring bones that stay at their rest pose). A renamed or missing
-    /// semantic bone would silently pose nothing, so assert the count
-    /// and confirm every semantic name resolves.
+    /// The athlete's skin has 51 joints: the 19 bones the body solver packs
+    /// into the frame and the 32 helpers the grip table poses. A bone role
+    /// pointing past the skeleton would pose nothing, so assert the counts,
+    /// that every role resolves, and that the solver can be built.
     #[test]
-    fn semantic_joint_count_matches_the_contract() {
+    fn the_embedded_athlete_has_the_frame_bones() {
         let athlete = assets::embedded_athlete();
-        assert_eq!(athlete.joints.len(), 51, "V4 contract: 51 skin joints");
-        assert_eq!(athlete.semantic.len(), 19, "V4 contract: 19 semantic bones");
-        assert_eq!(athlete.semantic.len(), frame::JOINT_COUNT);
-        // Every semantic index resolves to a real joint.
-        for (slot, &joint_index) in athlete.semantic.iter().enumerate() {
+        assert_eq!(athlete.joints.len(), 51, "19 bones and 32 helpers");
+        assert_eq!(athlete.bones.len(), frame::JOINT_COUNT);
+        assert_eq!(athlete.helpers.len(), 32);
+        for (slot, &joint) in athlete.bones.iter().enumerate() {
             assert!(
-                joint_index < athlete.joints.len(),
-                "semantic slot {slot} points at joint index {joint_index} \
-                 but the skeleton has only {} joints",
+                joint < athlete.joints.len(),
+                "bone slot {slot} points at joint {joint} but the skeleton has only {}",
                 athlete.joints.len()
             );
         }
-        // The solver can be built (the contact plan resolves).
         assert!(
-            PoseSolver::new(&athlete).is_ok(),
-            "PoseSolver::new must succeed on the embedded athlete"
+            BodySolver::new(&athlete).is_ok(),
+            "the body solver must accept the embedded athlete"
         );
     }
 

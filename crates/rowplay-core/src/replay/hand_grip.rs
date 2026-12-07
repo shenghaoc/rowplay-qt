@@ -6,7 +6,7 @@
 //! hood), with signed contact reports.
 //!
 //! The solver is pure geometry over hand-local rest-space digit chains —
-//! the chains are *input data* (collected from the V4 contract's helper rest
+//! the chains are *input data* (collected from the athlete's helper rest
 //! transforms by the view-model), so this
 //! module stays Qt-free and I/O-free like the rest of `rowplay-core`.
 //! Evaluation order mirrors the web module (ported by reading its source).
@@ -31,14 +31,14 @@ pub struct HandFrame {
     pub palm_normal: Vec3,
     /// Wrist-to-middle-metacarpal direction.
     pub long_axis: Vec3,
-    /// Palm-to-held-channel direction (distinct from the V4 surface normal).
+    /// Palm-to-held-channel direction (distinct from the palm's surface normal).
     pub channel_direction: Vec3,
     /// Signed palm-seat allowance added to the equipment radius, metres.
     pub seat_flesh: f64,
 }
 
 impl HandFrame {
-    /// The unchanged V4/web geometry for golden fixtures and old evidence.
+    /// The web hero's unchanged geometry, for golden fixtures and old evidence.
     #[must_use]
     pub fn legacy(side: f64) -> Self {
         let sign = side_sign(side);
@@ -83,11 +83,11 @@ pub const HAND_FIST_CENTRE: Vec3 = [0.0393, -0.0088, 0.0142];
 pub const HAND_FIST_RADIUS: f64 = 0.0169;
 /// The reference grip radius the fist was measured against.
 pub const HAND_FIST_REFERENCE_GRIP_RADIUS: f64 = 0.016;
-/// Authored palm-surface contact point (right hand) — the V4 contract's
-/// `v4RightHand` contact offset, pinned here so the channel model and the
+/// Authored palm-surface contact point (right hand) — the right hand's
+/// contact offset in the web hero's contract, pinned here so the channel model and the
 /// contact solver cannot drift onto two different palms.
 pub const HAND_PALM_CONTACT: Vec3 = [0.08, -0.01, 0.035];
-/// Outward palm normal measured from the shipped V4 bind geometry (right
+/// Outward palm normal measured from the web hero's bind geometry (right
 /// hand; x mirrors per side). This is a separate measurement from
 /// [`hand_palm_normal_in`] — the construction ray used to seat a cylinder
 /// inside the hand — and describes the palm's true facing, which the wrist
@@ -96,7 +96,8 @@ pub const HAND_PALM_NORMAL_OUT: Vec3 = [-0.1052, -0.8513, 0.514];
 /// Hand long axis — wrist origin toward the middle-finger root.
 pub const HAND_LONG_AXIS: Vec3 = [0.926, 0.105, 0.363];
 /// Palm-cup carrying posture the grip channel was fitted under: rotation
-/// about the `v4*Fingers` helper's local Y applied before curling.
+/// about the finger carrier helper's (`*Fingers`) local Y applied before
+/// curling.
 pub const HAND_CLOSURE_CUP: f64 = 0.14;
 /// Full-fist anatomical maxima (MCP ~90°, PIP ~110°, DIP ~80°).
 pub const FINGER_STAGE_LIMITS: [f64; 3] = [1.57, 1.92, 1.4];
@@ -188,7 +189,7 @@ pub fn hand_curl_axis_thumbward(side: f64) -> Vec3 {
 }
 
 /// Hand long axis — wrist origin toward the middle-finger root — measured
-/// from the sealed V4 helper rest transforms (right hand; x mirrors).
+/// from the web hero's helper rest transforms (right hand; x mirrors).
 #[must_use]
 pub fn hand_long_axis(side: f64) -> Vec3 {
     let mirror = side.signum();
@@ -305,7 +306,7 @@ pub(crate) fn quat_rotate(quaternion: Quat, vector: Vec3) -> Vec3 {
 /// One joint of a digit chain, in hand-local rest space.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DigitJoint {
-    /// The helper's name (`v4LeftIndexProximal`, …).
+    /// The helper's name (`athleteLeftIndexProximal`, …).
     pub helper: String,
     /// Rest position relative to the hand bone.
     pub position: Vec3,
@@ -322,7 +323,7 @@ pub struct HandDigitChain {
     pub joints: Vec<DigitJoint>,
     /// Estimated distal-tip length beyond the last joint (m).
     pub tip_length: f64,
-    /// The `v4*Fingers` palm-cup helper the chain hangs under, when present
+    /// The `*Fingers` palm-cup helper the chain hangs under, when present
     /// (thumbs parent the hand directly and carry no cup node).
     pub cup_node: Option<DigitJoint>,
 }
@@ -364,7 +365,7 @@ pub struct ClosureOptions {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DigitStagePose {
-    /// The helper joint's name (`v4LeftIndexProximal`, …).
+    /// The helper joint's name (`athleteLeftIndexProximal`, …).
     pub helper: String,
     /// Flexion about the helper's local X (radians, sign as the web solver).
     pub flex: f64,
@@ -417,7 +418,7 @@ fn side_sign(side: f64) -> f64 {
 
 /// Apply one solved digit-stage pose to a helper's rest orientation: the
 /// live bone rotation the renderer holds (web `applyGripHelpers`). The
-/// `v4*Fingers` cup helper holds the carrying posture the channel was fitted
+/// `*Fingers` cup helper holds the carrying posture the channel was fitted
 /// in (rest × Y-rotation); every other helper composes rest × oppose (local
 /// Z) × flex (local X). `side` signs the cup like the web (`-side * cup`).
 #[must_use]
@@ -432,7 +433,7 @@ pub fn pose_digit_stage(rest: Quat, flex: f64, oppose: f64, side: f64, is_cup: b
 }
 
 /// Apply the carrying cup to a finger chain: conjugate every joint by the
-/// cup rotation about the `v4*Fingers` node — exactly the composition the
+/// cup rotation about the `*Fingers` node — exactly the composition the
 /// renderer applies to the live helper. Chains without a cup node (thumbs,
 /// minimal test rigs) pass through untouched.
 fn cup_chain(chain: &HandDigitChain, side: f64) -> HandDigitChain {

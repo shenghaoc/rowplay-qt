@@ -1,5 +1,9 @@
 # Direction C audit and acceptance
 
+Note (2026-12-07): in this document "V4" means the old athlete, vendored
+from the web and removed at the switch to the modelled athlete (ADR 0022);
+git history is its archive. There is one athlete now, with no versions.
+
 ## Baseline
 
 The reproducible inventory is [blender-asset-inventory.md](blender-asset-inventory.md).

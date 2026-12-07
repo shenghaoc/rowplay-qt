@@ -20,8 +20,9 @@ Blender Phases 1–4 are merged and complete.
 This is the Blender roadmap, separate from the original implementation phases.
 [ADR 0017](../../../docs/decisions/0017-athlete-contact-truth-and-hero-fit.md) brings
 athlete refinement/replacement back into scope as an intentional visual
-divergence from the web V4 athlete. V4 remains the production baseline until
-the approved replacement passes its integration and acceptance gates. The
+divergence from the web V4 athlete. The app draws the approved replacement
+since the switch (ADR 0022), and V4 is removed; git history keeps its bytes
+as the audit baseline. The replacement's acceptance gates are still open. The
 original roadmap PR implemented none of these tasks.
 
 Order: correct the authoritative seat/pelvis reference, understand the contact
@@ -274,11 +275,24 @@ of the athlete.
   weights. Do not create a Python human-body generator, repeat V4's segment
   scaling or carry forward its region-threshold weights. Exporters inspect,
   validate and export the authored source; they do not recreate it.
-- [ ] Give the replacement a distinct identity; preserve V4 bytes and old
+- [x] Give the replacement a distinct identity; preserve V4 bytes and old
   audit evidence. Switch build-time Balsam/static Qt integration to the new
   committed GLB and stop converting/packaging V4 when runtime no longer needs
   it. No normal-build Blender dependency, RuntimeLoader, runtime download,
   new scene discovery or additional per-frame bridge crossing.
+  - The switch: `build.rs` reads the skeleton from the athlete's GLB,
+    checks the contract's pin and converts the GLB with balsam; the app
+    poses it with the body solver and packs the same 19 bones into the
+    frame. The scene reads the bone names from the backend
+    (`Replay.boneNames`, one constant property) and binds the athlete's own
+    materials, which keep their authored PBR values, to the palette. The
+    old athlete's GLB and contract are removed (owner decision,
+    2026-12-02); git history keeps their bytes, and the audit evidence
+    stays as written. No bridge crossing was added per frame.
+  - The checks moved to the athlete: `athlete_checks.rs` records its
+    figures, and the gate expects its digit counts (RowErg 8/10, SkiErg and
+    BikeErg 10/10). Worse figures than the old record are the Layer C list
+    in `docs/blender-phase5-athlete-rebuild.md`.
 - [ ] Preserve plausible source anatomy, preferably with mostly global
   scaling near the existing 1.87–1.90 m hero scale. Record height, shoulder
   breadth, arm/forearm/hand/thigh/shin/foot dimensions and joint centres

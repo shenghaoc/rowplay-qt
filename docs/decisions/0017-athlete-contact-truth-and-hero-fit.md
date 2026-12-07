@@ -2,6 +2,10 @@
 
 Status: accepted (2026-09-27, owner-directed Blender roadmap revision).
 
+Note (2026-12-07): in this document "V4" means the old athlete, vendored
+from the web and removed at the switch to the modelled athlete (ADR 0022);
+git history is its archive. There is one athlete now, with no versions.
+
 ## Context
 
 Blender Phases 1–4 are merged and complete. Direction C, its generated skies,

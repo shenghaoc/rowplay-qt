@@ -7,8 +7,8 @@
 # - tests/fixtures/manifest.json pins the size and SHA-256 of every fixture,
 #   REDACTION.md included (1805 vs 1765 bytes under CRLF);
 # - assets/replay/{authored,venues}/MANIFEST.json and asset_hashes.rs pin the
-#   vendored and authored assets, a shell script among them (the V4 contract
-#   JSON and the icon SVG each broke once on the Windows CI leg).
+#   vendored and authored assets, a shell script among them (the old athlete's
+#   contract JSON and the icon SVG each broke once on the Windows CI leg).
 # Per-extension rules missed each new pinned type, so the default is now LF for
 # all text. The index already held LF only (git ls-files --eol, 2026-12-03), so
 # this changes no committed bytes, only what a Windows checkout writes to disk.

@@ -32,9 +32,10 @@ GRIP_RADIUS = 0.023                  # row_equipment::SCULL_GRIP_RADIUS
 BLADE_OFFSET = (1.82, -0.06, 0.0)    # equipment::BLADE_OFFSET, the blade leaf's origin
 TRIANGLE_BUDGET = 60_000             # boat plus both oars, as drawn
 
-# ---- Fit to the athlete the app draws --------------------------------------
-# Measured by skinning the V4 athlete with the replay's own pose frames over
-# one stroke of demo 1001 (docs/blender-audit.md, "Phase 2"). The pelvis
+# ---- Fit to the athlete (Phase 2) -------------------------------------------
+# Measured in Phase 2 by skinning the old athlete (removed; git history is the
+# archive) with the replay's own pose frames over one stroke of demo 1001
+# (docs/blender-audit.md, "Phase 2"). Phase 6 fits the boat again. The pelvis
 # rests at y 0.121-0.126 under the ischia and 0.099 on the centre line, 0.16
 # aft of the seat origin; the soles lie on a 44-degree plane from the heels
 # (y 0.045, z 0.64) to the ball of the foot (y 0.162, z 0.76); the feet

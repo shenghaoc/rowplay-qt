@@ -1,5 +1,12 @@
 # Blender Phase 5.2 — existing V4 athlete audit
 
+Note (2026-12-07): in this document "V4" means the old athlete, vendored
+from the web and removed at the switch to the modelled athlete (ADR 0022);
+git history is its archive. There is one athlete now, with no versions.
+The Phase 5.1–5.3 audit tools measured the old athlete and read its
+files, so the commands below are those of the time: run them at the audit's
+commit.
+
 **Status: audit complete; no athlete route selected.** This is evidence for
 Phase 5.3 under [ADR 0017](decisions/0017-athlete-contact-truth-and-hero-fit.md),
 not a retain/refine/replace recommendation. Production assets, QML, materials,
