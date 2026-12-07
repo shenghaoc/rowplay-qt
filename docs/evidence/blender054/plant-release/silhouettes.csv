@@ -1,0 +1,5 @@
+mask,native_pixels,cpu_pixels,iou,alpha_min
+ski-plant-left-mask,180988,182167,0.9935,255
+ski-plant-right-mask,181183,182084,0.9945,255
+ski-release-left-mask,139562,140382,0.9942,255
+ski-release-right-mask,139519,140304,0.9944,255
