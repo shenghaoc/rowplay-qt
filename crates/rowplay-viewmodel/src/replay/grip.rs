@@ -20,9 +20,9 @@ use rowplay_core::replay::rig_pose::SportRigPose;
 use rowplay_core::replay::row_equipment as row;
 use rowplay_core::replay::ski_equipment as ski;
 
-use super::athlete::V4Athlete;
 use super::equipment::{oar_rotations, pole_rotation, quat_mul, rotate_vec};
 use super::pose::PolePlacement;
+use super::v4::V4Athlete;
 
 /// Rower palm-tilt relief cap (rad; web `ROWER_PALM_TILT`).
 pub const ROWER_PALM_TILT: f64 = 0.75;

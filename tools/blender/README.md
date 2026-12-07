@@ -305,11 +305,20 @@ the two `.blend` files are the environment's and the dressing's own sources. Gen
 
 The earlier retained-athlete / dropped-replacement decision is historical:
 [ADR 0017](../../docs/decisions/0017-athlete-contact-truth-and-hero-fit.md)
-supersedes it and restores athlete/contact work as Blender Phase 5. V4 remains
-the baseline until the audit and owner checkpoint. Phase 5 must establish a
-fresh measured athlete triangle budget before substantial modelling; the old
-40k proposal is not an active budget. Follow the
+supersedes it and restores athlete/contact work as Blender Phase 5.
+[ADR 0021](../../docs/decisions/0021-reviewed-cc0-athlete-source.md) records
+the accepted Route 3A source exception and **60,000 exported-triangle target /
+75,000 hard ceiling** for the entire athlete. Reject exports above 75k;
+60,001–75,000 needs measured justification. Regional allocations are guidance,
+not independent hard caps or minimums; the old 40k proposal is inactive.
+Phase 5.4 is authorized, not complete. V4 remains active until replacement
+integration/acceptance and stays an immutable audit input afterwards. Follow the
 [Phase 5 work order](../../.kiro/specs/blender-05-athlete-contact/tasks.md).
+The final reviewed `.blend` owns anatomy, rig/helpers and all new skin weights.
+The exporter validates/exports it; no Python body generator or V4 region-scaling
+adaptation is authorized. Ordinary builds consume committed GLB/contract data
+through Balsam. Native deformation acceptance must precede final actual-skin
+contact calibration; keep the corrected Phase 5.0 equipment/reference fixed.
 [ADR 0016](../../docs/decisions/0016-authored-overcast-lighting.md) still governs
 Blender source-of-truth rules;
 [ADR 0002](../../docs/decisions/0002-gpl-3-licence-and-asset-provenance.md)
@@ -503,3 +512,84 @@ The committed evidence is bounded: compressed matrices/metrics, native
 lossless masks, labelled JPEG panels, diagnostic maps and input hashes.
 Original full-size PNG/PPM captures and large inspection arrays stay in
 `build/`. Old Phase 5.1 evidence must not be regenerated for this audit.
+
+## Phase 5.4 modelled athlete
+
+The authoritative source is `assets/replay/authored/rowplay-athlete.blend`,
+with the exact approved CC0 base under `authored/sources/`. See ADR 0021 and
+ASSET_PROVENANCE.md for the narrow CC0 + MIT exception. The saved .blend owns
+geometry, UVs, materials, rig and weights; **there is no human generator**.
+Its contact and native deformation are not accepted: do not mark Phase 5
+complete, and do not begin Layer C before deformation refinement.
+`docs/blender-phase5-athlete-rebuild.md` records the open items and the
+remaining visual defects.
+
+Use the reviewed source SHA from MANIFEST.json. Its `athlete` record names
+the Blender release the committed GLB and contract were exported with. The
+exporter accepts any release, but another one may write other bytes: compare
+its export with the committed pair (below) before replacing them, and record
+the release there when you do. PyPI's `bpy` wheel of the same release gives
+the same bytes as the Blender application: the repeat export below was
+byte-identical for both files with either (Linux, 2026-12-07). The export
+writes the same bytes on every OS; the contract is UTF-8 with LF line
+endings (Windows, 2026-12-07).
+
+The source holds exactly two objects, `rowplayAthlete` and
+`rowplay-athlete-root`, saved in the rest pose with no action. The body is
+posed in Rust (ADR 0022), so the source carries no animation and the export
+none either.
+
+Pass the source SHA explicitly, rather than hashing arbitrary newly edited
+bytes to bless them. Export into a staging directory, keeping the basename:
+the exporter writes the GLB before it validates it, so a failed export never
+leaves the tracked GLB beside a contract from another export. Replace the
+tracked pair only once the export has validated and its repeat is
+byte-identical:
+
+```sh
+export_to() {
+  blender --background -noaudio --python-exit-code 1 \
+    --python tools/blender/export_athlete.py -- \
+    --source-sha256 38394be6c6a9506aa940ca24ee34f55f191c8928d0204661c71beb8501f783e9 \
+    --output "$1/rowplay-athlete.glb"
+}
+rm -rf build/athlete-export build/athlete-repeat
+export_to build/athlete-export && export_to build/athlete-repeat &&
+cmp build/athlete-export/rowplay-athlete.glb build/athlete-repeat/rowplay-athlete.glb &&
+cmp build/athlete-export/rowplay-athlete.contract.json build/athlete-repeat/rowplay-athlete.contract.json &&
+cp build/athlete-export/rowplay-athlete.glb build/athlete-export/rowplay-athlete.contract.json \
+  assets/replay/authored/
+```
+
+To check the committed pair instead, export once into a staging directory
+and `cmp` it with the tracked files.
+
+The exporter validates source identity, metres/axes/root, the 19 semantic
+bones and 32 hand helpers and their hierarchy, inverse binds, closed
+topology, slivers, four normalized influences, eight material primitives,
+UV/albedo and no image dependencies/extensions. It rejects >75,000 triangles
+and reports the 60,000 target separately, with the other source
+measurements, on standard output. Normal builds use the committed GLB and
+contract and need no Blender.
+
+The contract, `rowplay-athlete.contract.json` (schema
+`rowplay.replay.athlete`), holds only what the GLB does not say, one record
+per line:
+
+| Key | What it holds |
+| --- | --- |
+| `glb` | the exported GLB's file name, byte length and SHA-256 |
+| `bones` | the 19 semantic roles in frame order, each with its joint |
+| `helpers` | the 32 hand helpers: joint, hand, digit and segment |
+| `hands` | per hand, the palm contact, palm normal, long and curl axes and the five fingertip lengths, measured on the source's bones |
+| `feet` | per foot, the sole contact measured on the source's foot bone |
+
+Joints, rest transforms, inverse binds and material parameters are read from
+the GLB (`rowplay_viewmodel::replay::athlete`).
+
+The output validator's fault-injection tests run under Blender's Python:
+
+```sh
+blender --background -noaudio --python-exit-code 1 \
+  --python tools/blender/test_athlete_export_blender.py
+```
