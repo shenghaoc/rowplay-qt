@@ -2109,20 +2109,25 @@ Item {
                         ghostPoleShaftNodes, ghostGripNodes, ghostBasketNodes)
     }
 
-    // Set the constant pole-leaf scales from the equipmentLayout (once per
-    // sport change, not per frame).
+    // Set the constant pole-leaf scales from the equipmentLayout, on the
+    // live athlete's poles and the ghost's (once per sport change, not per
+    // frame). An unscaled leaf draws its mesh at full size around the
+    // athlete (#218).
     function initPoleScales() {
         var scales = el.poleLeafScales
         if (!scales || scales.length < 3) return
-        function setScale(node, s) {
-            if (node) node.scale = Qt.vector3d(s[0], s[1], s[2])
+        scalePoleLeaves(scales, poleShaftNodes, poleGripNodes, poleBasketNodes)
+        scalePoleLeaves(scales, ghostPoleShaftNodes, ghostGripNodes, ghostBasketNodes)
+    }
+
+    // One participant's pole leaves, by side, as applyPoleLeaves takes them.
+    function scalePoleLeaves(scales, shaftMap, gripMap, basketMap) {
+        var maps = [shaftMap, gripMap, basketMap]  // the scales' order
+        for (var part = 0; part < maps.length; ++part) {
+            var s = Qt.vector3d(scales[part][0], scales[part][1], scales[part][2])
+            if (maps[part]["left"]) maps[part]["left"].scale = s
+            if (maps[part]["right"]) maps[part]["right"].scale = s
         }
-        setScale(poleShaftNodes["left"],  scales[0])
-        setScale(poleShaftNodes["right"], scales[0])
-        setScale(poleGripNodes["left"],   scales[1])
-        setScale(poleGripNodes["right"],  scales[1])
-        setScale(poleBasketNodes["left"],  scales[2])
-        setScale(poleBasketNodes["right"], scales[2])
     }
 
     // Read a leaf's position (xyz) and rotation (quat xyzw) from the frame.
