@@ -1,8 +1,8 @@
 # Blender Phase 5.4 — the athlete
 
-Status: **authored, not yet drawn.** The athlete, its sources, its contract
-and its exporter are in the tree and tested. The app still draws the old
-athlete. ADR 0021's approved Route 3A is used; Route 4 has not been
+Status: **authored and posed, not yet drawn.** The athlete, its sources,
+its contract, its exporter and its pose solver are in the tree and tested.
+The app still draws the old athlete. ADR 0021's approved Route 3A is used; Route 4 has not been
 invoked.
 
 In this document "the athlete" is the modelled one. "The old athlete" is
@@ -71,3 +71,47 @@ Earlier drafts of this stack exported the web's three cycle clips, carried
 over to the new rest bases, with a contract that repeated the skeleton and
 held per-vertex hand masks (8,007 lines). Both are gone; the capture tools
 derive the hand masks from the source when they need them.
+
+## Posing
+
+`replay::body` poses the athlete from the step's rig pose alone, with no
+clips (ADR 0022). Over the dense sweep (2,001 steps of a 30 spm stroke per
+sport, `crates/rowplay-viewmodel/tests/athlete_body.rs`):
+
+| Sport | Hands off their grips, worst | Wrist step | Grip step | Shoulder step |
+| --- | ---: | ---: | ---: | ---: |
+| RowErg | 0.0000 mm | 11.06 mm (step 724) | 11.29 mm (step 724) | 1.94 mm |
+| SkiErg | 0.0100 mm | 11.20 mm (step 531) | 11.24 mm (step 534) | 0.62 mm |
+| BikeErg | 0.0000 mm | 0.00 mm | 0.00 mm | 0.26 mm |
+
+The bar is under 0.5 mm for the hands and under 28 mm a step. The RowErg
+and BikeErg solves close exactly; the SkiErg closure stops 0.01 mm outside
+its reach interval, in four to eight passes. A RowErg hand alternates
+orientation and solve at most 27 times before the two agree.
+
+- **Elbows and knees** stay inside their normal range on every step: elbow
+  9.8° to 145.1° (limit 150°), knee 7.6° to 122.1° (limit 135°).
+- **BikeErg:** the hip hinge is 26.2° to 31.7°, and the torso stays at
+  43.9° to 44.5°, above its 40° bound.
+- **The arm reach** (shoulder joint to the grip channel centre) is 0.632 m
+  on the RowErg, 0.629 m on the SkiErg and 0.630 m on the BikeErg, against
+  the web hero's 0.802, 0.808 and 0.807 m. The SkiErg arc scale is 0.778.
+- **RowErg feet:** with the legs straight at step 408 the feet are 20.5 mm
+  short of the stretcher (the clip-driven candidate: 92.4 mm). The fit is
+  Phase 6's.
+- **Stateless:** a step posed after a scrub backwards, or by a fresh
+  solver, is bit for bit the step posed in order.
+
+- **The SkiErg thumb** (owner decision, 2026-12-03) lies along the pole
+  toward the top of the grip. The web opposes it by 1.75 rad, which folds
+  it across the fingers toward the tip (on this athlete, cosine −0.914 to
+  the top of the grip). The athlete's opposition is derived
+  (`grip::ski_thumb_toward_the_grip_top`): the thumb laid along the pole,
+  toward the top, then turned toward the pole until the closure's own solve
+  puts its pad on the surface, −0.674 rad left and −0.670 rad right. The
+  thumb's cosine to the top of the grip is then 0.947 and 0.946, and all
+  five digits seat. Nothing is fitted.
+
+The wrists and forearms are measured with the anatomy checks once the
+checks move to this athlete; figures worse than the old athlete's record go
+on the Layer C list.

@@ -254,6 +254,19 @@ of the athlete.
   byte-identical. The contract holds bone roles, helper roles, the measured
   hand and sole constants and the GLB pin, one record per line; joints, rest
   transforms and inverse binds are read from the GLB.
+- [x] **The body solver (ADR 0022).** `replay::body` poses the athlete from
+  the step's rig pose with no clips: the trunk from the procedural avatars'
+  attitudes over its bone roles, analytic two-bone IK with poles and joint
+  limits, the grip closure against its measured hand frame, and the reach
+  adaptation (RowErg arm authority on its own bones, SkiErg converged
+  closure, BikeErg hip hinge). Over the dense sweep the hands close to
+  0.01 mm at worst and nothing moves 28 mm in a step
+  (`tests/athlete_body.rs`; figures in
+  `docs/blender-phase5-athlete-rebuild.md`). The app does not draw it yet.
+- [x] **The SkiErg thumb toward the top of the grip** (owner decision,
+  2026-12-03). The opposition is derived from the athlete's hand
+  (`grip::ski_thumb_toward_the_grip_top`); the web's 1.75 rad folds the
+  thumb toward the tip. `tests/athlete_body.rs` asserts the direction.
 
 - [ ] Implement only the selected route. An artistically modeled human uses a
   reviewed `.blend` source plus deterministic export/validation tooling.

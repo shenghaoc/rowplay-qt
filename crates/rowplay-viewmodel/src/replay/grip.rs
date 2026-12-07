@@ -13,13 +13,15 @@
 use rowplay_core::models::Sport;
 use rowplay_core::replay::bike_equipment as bike;
 use rowplay_core::replay::hand_grip::{
-    ClosureOptions, DigitJoint, GripClosure, GripSurface, HandDigitChain, solve_hand_grip_closure,
+    ClosureOptions, DigitJoint, GripClosure, GripSurface, HandDigitChain, HandFrame,
+    solve_hand_grip_closure, solve_hand_grip_closure_with_frame,
 };
 use rowplay_core::replay::motion_graph::SKI_POLE_OFF_CYCLE;
 use rowplay_core::replay::rig_pose::SportRigPose;
 use rowplay_core::replay::row_equipment as row;
 use rowplay_core::replay::ski_equipment as ski;
 
+use super::athlete::{Athlete, BoneRole, Digit, Limb, Segment, Side};
 use super::equipment::{oar_rotations, pole_rotation, quat_mul, rotate_vec};
 use super::pose::PolePlacement;
 use super::v4::V4Athlete;
@@ -381,6 +383,206 @@ pub fn collect_hand_chains(athlete: &V4Athlete, side: f64) -> Option<Vec<HandDig
     Some(chains)
 }
 
+/// Why a modelled athlete's hand has no digit chains.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum HandChainError {
+    /// The contract names no helper for this digit's segment.
+    #[error("the {hand:?} hand has no {segment:?} helper for the {digit:?}")]
+    MissingHelper {
+        /// The hand.
+        hand: Side,
+        /// The digit.
+        digit: Digit,
+        /// The segment.
+        segment: Segment,
+    },
+    /// A helper's joint does not hang from its hand's bone.
+    #[error("helper joint {0} does not hang from its hand")]
+    NotUnderHand(usize),
+}
+
+/// The digits in the web's closure order (`collectHandDigitChains`), with
+/// the names the closure reads.
+const WEB_DIGITS: [(Digit, &str); 5] = [
+    (Digit::Index, "index"),
+    (Digit::Middle, "middle"),
+    (Digit::Ring, "ring"),
+    (Digit::Pinky, "pinky"),
+    (Digit::Thumb, "thumb"),
+];
+
+/// One hand's digit chains on a modelled athlete (web
+/// `collectHandDigitChains`): each helper's rest transform composed down
+/// from the hand bone, the finger carrier taken as the cup node of the
+/// chains that hang from it, and each tip's length the one the contract
+/// measured on the mesh, where the web estimates it from the distal bone.
+/// The helpers are found by the roles the contract gives them, not by name.
+///
+/// # Errors
+///
+/// [`HandChainError`] when a digit's helper is missing or does not hang
+/// from the hand.
+pub fn athlete_hand_chains(
+    athlete: &Athlete,
+    side: Side,
+) -> Result<Vec<HandDigitChain>, HandChainError> {
+    let hand = athlete.joint(BoneRole::sided(side, Limb::Hand));
+    let carrier = athlete.helper(side, None, Segment::Carrier);
+    let mut chains = Vec::with_capacity(WEB_DIGITS.len());
+    for (digit, name) in WEB_DIGITS {
+        let mut joints = Vec::with_capacity(3);
+        let mut cup_node = None;
+        for segment in [Segment::Proximal, Segment::Intermediate, Segment::Distal] {
+            let joint = athlete.helper(side, Some(digit), segment).ok_or(
+                HandChainError::MissingHelper {
+                    hand: side,
+                    digit,
+                    segment,
+                },
+            )?;
+            let mut path = Vec::new();
+            let mut node = joint;
+            while node != hand {
+                if path.len() > athlete.joints.len() {
+                    return Err(HandChainError::NotUnderHand(joint));
+                }
+                path.push(node);
+                node = athlete.joints[node]
+                    .parent
+                    .ok_or(HandChainError::NotUnderHand(joint))?;
+            }
+            let mut position = [0.0; 3];
+            let mut quaternion = [0.0, 0.0, 0.0, 1.0];
+            for &node in path.iter().rev() {
+                let rest = &athlete.joints[node];
+                position = add_vec(position, rotate_vec(quaternion, rest.translation));
+                quaternion = quat_mul(quaternion, rest.rotation);
+                if cup_node.is_none() && Some(node) == carrier {
+                    cup_node = Some(DigitJoint {
+                        helper: rest.name.clone(),
+                        position,
+                        quaternion,
+                    });
+                }
+            }
+            joints.push(DigitJoint {
+                helper: athlete.joints[joint].name.clone(),
+                position,
+                quaternion,
+            });
+        }
+        chains.push(HandDigitChain {
+            digit: name,
+            joints,
+            tip_length: *athlete.hands.get(side).tip_lengths.get(digit),
+            cup_node,
+        });
+    }
+    Ok(chains)
+}
+
+/// One sport's grip table for a modelled athlete's hand: the web's closure
+/// options on [`athlete_hand_chains`], solved in the hand's measured frame.
+///
+/// # Errors
+///
+/// [`HandChainError`] as [`athlete_hand_chains`].
+pub fn athlete_grip_table(
+    athlete: &Athlete,
+    sport: Sport,
+    side: Side,
+    frame: HandFrame,
+) -> Result<GripTable, HandChainError> {
+    let chains = athlete_hand_chains(athlete, side)?;
+    let mut options = closure_options(sport, side.sign());
+    if sport == Sport::Skierg
+        && let Some(oppose) = ski_thumb_toward_the_grip_top(&chains, side, frame, &options)
+    {
+        options.thumb_oppose = oppose;
+    }
+    let rest = |name: &str| {
+        athlete
+            .joint_index(name)
+            .map(|joint| athlete.joints[joint].rotation)
+    };
+    Ok(solve_grip_table_with_frame(&chains, &options, &rest, frame))
+}
+
+/// SkiErg: the thumb's opposition that lays the thumb along the pole toward
+/// the top of the grip.
+///
+/// The closure touches a continuous shaft with the thumb's pad only, so the
+/// thumb meets a pole only while it lies nearly along it. That holds in two
+/// ranges of the opposition: one with the thumb toward the top of the grip,
+/// and one with it toward the tip, folded across the fingers. The web's
+/// 1.75 rad (`gripContractFor`) is in the second range, on the web's hand and
+/// on this athlete's. On a ski pole the thumb is toward the top of the grip.
+///
+/// No angle is fitted. The opposition turns the thumb about its root's local
+/// Z (the closure applies `side · opposition`). The turn that lays the thumb
+/// exactly along the pole, toward the top, leaves its pad beside the pole.
+/// From there the thumb turns toward the web's value a degree at a time, and
+/// the first opposition at which the closure's own solve puts the pad on the
+/// surface is taken, its edge found by bisection. `None` when the pad never
+/// reaches the pole inside a quarter turn; the caller then keeps the web's
+/// value.
+#[must_use]
+pub fn ski_thumb_toward_the_grip_top(
+    chains: &[HandDigitChain],
+    side: Side,
+    frame: HandFrame,
+    options: &ClosureOptions,
+) -> Option<f64> {
+    let root = chains
+        .iter()
+        .find(|chain| chain.digit == "thumb")?
+        .joints
+        .first()?
+        .quaternion;
+    let x = rotate_vec(root, [1.0, 0.0, 0.0]);
+    let y = rotate_vec(root, [0.0, 1.0, 0.0]);
+    let shaft = frame.thumbward(side.sign());
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let (along_x, along_y) = (dot(shaft, x), dot(shaft, y));
+    if along_x.hypot(along_y) < 1e-6 {
+        return None;
+    }
+    // The thumb points along its root's local Y.
+    let parallel = side.sign() * (along_y.atan2(along_x) - std::f64::consts::FRAC_PI_2);
+    let mut trial = options.clone();
+    let mut on_the_pole = |oppose: f64| {
+        trial.thumb_oppose = oppose;
+        solve_hand_grip_closure_with_frame(chains, &trial, frame)
+            .contacts
+            .iter()
+            .find(|contact| contact.digit == "thumb")
+            .is_some_and(|contact| contact.surface_distance.abs() < ON_THE_SURFACE)
+    };
+    let step = (options.thumb_oppose - parallel).signum().to_radians();
+    let mut before = parallel;
+    for _ in 0..90 {
+        let after = before + step;
+        if on_the_pole(after) {
+            let (mut off, mut on) = (before, after);
+            for _ in 0..24 {
+                let middle = 0.5 * (off + on);
+                if on_the_pole(middle) {
+                    on = middle;
+                } else {
+                    off = middle;
+                }
+            }
+            return Some(on);
+        }
+        before = after;
+    }
+    None
+}
+
+/// A pad this near the surface is on it: the closure's own solve stops
+/// within this of zero, metres.
+const ON_THE_SURFACE: f64 = 1e-5;
+
 fn add_vec(left: [f64; 3], right: [f64; 3]) -> [f64; 3] {
     [left[0] + right[0], left[1] + right[1], left[2] + right[2]]
 }
@@ -416,7 +618,36 @@ pub fn solve_grip_table(
     options: &ClosureOptions,
     rest_rotation_of: &dyn Fn(&str) -> Option<[f64; 4]>,
 ) -> GripTable {
-    let solved: GripClosure = solve_hand_grip_closure(chains, options);
+    grip_table(
+        chains,
+        options,
+        rest_rotation_of,
+        &solve_hand_grip_closure(chains, options),
+    )
+}
+
+/// [`solve_grip_table`] in a modelled athlete's measured hand frame.
+#[must_use]
+pub fn solve_grip_table_with_frame(
+    chains: &[HandDigitChain],
+    options: &ClosureOptions,
+    rest_rotation_of: &dyn Fn(&str) -> Option<[f64; 4]>,
+    frame: HandFrame,
+) -> GripTable {
+    grip_table(
+        chains,
+        options,
+        rest_rotation_of,
+        &solve_hand_grip_closure_with_frame(chains, options, frame),
+    )
+}
+
+fn grip_table(
+    chains: &[HandDigitChain],
+    options: &ClosureOptions,
+    rest_rotation_of: &dyn Fn(&str) -> Option<[f64; 4]>,
+    solved: &GripClosure,
+) -> GripTable {
     let by_helper: std::collections::HashMap<
         &str,
         &rowplay_core::replay::hand_grip::DigitStagePose,
