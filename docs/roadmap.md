@@ -140,8 +140,10 @@ own proportions, with no motion clips
 ([ADR 0022](decisions/0022-athlete-posed-in-rust.md)): its pose solver closes
 both hands on every step of the dense sweep in every sport, and the app draws
 it. Its wrist figures worse than the old athlete's record are the Layer C
-list in [the rebuild document](blender-phase5-athlete-rebuild.md). Phases 6
-and 7 have not started.
+list in [the rebuild document](blender-phase5-athlete-rebuild.md). Its
+[native captures](evidence/blender054/README.md) measure the deformed skin
+against the equipment (the document's Layer B); the figures that are worse
+join that list. Phases 6 and 7 have not started.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;

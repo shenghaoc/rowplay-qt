@@ -45,6 +45,17 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
   - The shell's cockpit (seat, floor, stretcher, heel cups) was measured on
     the old athlete vendored from the web (`ASSET_PROVENANCE.md`), which the
     switch removed. Measure it again on the athlete the app draws.
+- [ ] **SkiErg pole length (visual).** The pole is 1.37 m
+  (`rowplay_viewmodel::replay::pose::geometry::SKI_POLE_LENGTH`, which sizes
+  the drawn pole and the arm solve; `rowplay-core`'s
+  `ski_equipment::POLE_LENGTH` is a separate constant of the same value, so
+  change the two together), 73 % of the athlete's 1.876 m stature
+  (the rest mesh, hair included). The classic fitting rule is about 83 %
+  of stature, which would give 1.557 m. That rule is from search summaries,
+  not a primary source (a retailer's classic pole sizing guide, and a 2021
+  review's summary of the FIS 83 % cap): read one before citing it. The
+  length stays 1.37 m through Phase 5 (owner decision, 2026-12-03); look at
+  it in the hero views and fit it here.
 - [ ] Record values, coordinate spaces, reference basis and justified bounds
   over the relevant replay phases. Re-verify the final rendered-skin contact
   acceptance established in Phase 5, including SkiErg and BikeErg controls.
