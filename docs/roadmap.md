@@ -143,7 +143,12 @@ it. Its wrist figures worse than the old athlete's record are the Layer C
 list in [the rebuild document](blender-phase5-athlete-rebuild.md). Its
 [native captures](evidence/blender054/README.md) measure the deformed skin
 against the equipment (the document's Layer B); the figures that are worse
-join that list. Phases 6 and 7 have not started.
+join that list. Its shoulder weights were then repainted and its
+deformation measured natively before and after
+([the captures](evidence/blender055/README.md), the document's
+"Deformation"): the chest, back and waist are cleaner, the shoulders and
+the flexed hip are still open, and the SkiErg arm's roll between steps is a
+defect of the pose solver found on the way. Phases 6 and 7 have not started.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;

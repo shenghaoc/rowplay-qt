@@ -2,9 +2,11 @@
 
 Status: **authored, posed and drawn; not accepted.** The athlete, its
 sources, its contract, its exporter and its pose solver are in the tree and
-tested, and the app draws it. Layer C and the final contact calibration
-have not started. ADR 0021's approved Route 3A is used; Route 4 has not been
-invoked.
+tested, and the app draws it. Its shoulder weights have been repainted and
+measured natively ([Deformation](#deformation)); what weights cannot do is
+listed there, and nothing is accepted by being measured. Layer C and the
+final contact calibration have not started. ADR 0021's approved Route 3A is
+used; Route 4 has not been invoked.
 
 In this document "the athlete" is the modelled one. "The old athlete" is
 the copy of the web's hero athlete that the app drew before it, removed at
@@ -40,8 +42,9 @@ These counts alone do not establish quality.
 
 New anatomical bone centres, helper pivots and skin weights are stored in
 the .blend. The weights are heat-solved, with the shoulders' transition
-repainted and the thighs' reach up the back cut (`ASSET_PROVENANCE.md`,
-the record of 2026-12-08). Four normalized influences at most are exported.
+repainted and the thighs' reach up the back cut
+([Deformation](#deformation); `ASSET_PROVENANCE.md`, the record of
+2026-12-08). Four normalized influences at most are exported.
 The source distribution is 7,357 vertices with one influence, 9,010 with
 two, 5,200 with three, and 2,759 with four (30.243% single-influence).
 It is a diagnostic, not a quality target. All 19 semantic and 32 helper
@@ -200,9 +203,182 @@ its figures as recorded at the same commit):
 | Shoulders, SkiErg pull | 11.99 % | 11.67 % |
 | Upper arms, RowErg mid-drive | 6.99 % | 7.57 % |
 
-The weights have changed since (`ASSET_PROVENANCE.md`, the record of
-2026-12-08), and none of these figures has been measured on the repainted
-athlete.
+The weights have changed since; [Deformation](#deformation) has the figures
+for the athlete as it is now.
+
+## Deformation
+
+Measured in two native captures on one machine
+([`docs/evidence/blender055/`](evidence/blender055/README.md): Windows,
+Direct3D 11, light scheme, Medium tier, 2026-12-08), before and after the
+weights changed, at the ten phases a deformation is judged at. The regions
+are fixed in the rest pose (`audit_athlete.joint_regions`), so the two
+compare triangle for triangle. "Compressed" is the share of a region's rest
+area whose area fell below half, and "stretched" the share whose largest
+principal stretch passed 2×; figures are truncated.
+
+**What was wrong.** Heat-solved weights let each arm follow onto the chest
+and back, 0.20 m behind the shoulder joint, and each thigh 0.33 m up the
+back. The sports raise the arm 50° to 139° off its rest direction at these
+phases. At those angles a small share on a long lever drags the chest and
+back into folds, and linear blending of a wide transition loses the
+shoulder's volume: 22.3 % of the shoulders' rest area was compressed below
+half at the RowErg half-slide, and the shoulders kept as little as 77.4 %
+of their surface.
+
+**What changed.** The arm's share at each shoulder is repainted as a
+harmonic field fitted over 60 poses from the body solver, and the thigh's
+reach up the back is cut (`ASSET_PROVENANCE.md`, the record of 2026-12-08).
+Nothing else in the source changed: 3,683 of 24,326 vertices, none of them
+on a hand, so [Layer B](#layer-b)'s contact figures stand. The athlete has
+48,632 triangles, as before.
+
+| Over the ten phases | Shoulders | Hips | Torso |
+| --- | ---: | ---: | ---: |
+| Compressed, mean | 14.92 % → 11.09 % | 6.28 % → 6.29 % | 3.35 % → 1.51 % |
+| Compressed, worst | 22.31 % → 16.92 % | 14.05 % → 14.73 % | 6.92 % → 2.46 % |
+| Stretched, mean | 0.61 % → 3.66 % | 0.40 % → 0.40 % | 2.21 % → 3.95 % |
+| Stretched, worst | 1.04 % → 5.83 % | 2.70 % → 2.70 % | 4.95 % → 7.18 % |
+| Surface kept, worst | 77.42 % → 88.16 % | 89.41 % → 89.23 % | 94.99 % → 97.41 % |
+
+The elbows (compressed 8.80 % at worst), wrists (9.78 %) and knees (7.58 %)
+are unchanged to every digit.
+
+**The upper arms are not better.** By dominant bone their compressed share
+at the RowErg mid-drive reads 7.56 % before and 2.57 % after, but over
+different triangles: the repaint moved 536 of that label's 4,572 triangles,
+the band nearest the shoulder, to the shoulders' and the torso's labels, and
+that band holds most of the compression. Over the same triangles, skinned
+from both exports at the captures' pose
+([how](evidence/blender055/README.md#the-upper-arms-over-one-set-of-triangles)):
+
+| RowErg mid-drive | Compressed | Stretched | Surface kept |
+| --- | ---: | ---: | ---: |
+| All 4,572 triangles | 7.56 % → 8.10 % | 2.37 % → 9.89 % | 103.71 % → 110.94 % |
+| The 4,036 still labelled upper arm | 0.40 % → 2.57 % | 1.48 % → 7.23 % | 109.78 % → 113.70 % |
+| The 536 the repaint relabelled | 38.02 % → 31.65 % | 6.14 % → 21.20 % | 77.88 % → 99.17 % |
+
+The band at the shoulder crumples less and stretches more, as the shoulder
+region does, and the arm below it pays a little of both. The first
+candidate's 6.99 % was measured by dominant bone on another export in
+another pose, so it compares with none of these rows.
+
+**What the captures show.**
+
+- The chest, the back and the waist are cleaner in every phase: the folds
+  the arm dragged across the pectoral and the shoulder blade are gone, and
+  the torso's compressed share fell by more than half.
+- The shoulder keeps more of its surface, and pays for it in stretch: the
+  band across the armpit and the deltoid now stretches past 2× over 3.7 %
+  of the region, where it used to crumple. Narrowing a transition trades
+  one for the other. Wider ones, skinned on the captured poses, lose the
+  volume again (the surface kept fell to 57 to 69 %).
+- The shoulder is still not right. A sixth of its rest area is compressed
+  below half at the SkiErg pull, and the armpit folds there in the clay
+  view. Weights alone do not fix a ball joint turned 100° and more.
+- The hips are as they were. Repainting the hip like the shoulder was
+  measured natively and withdrawn: it kept more of the glute's surface
+  (89.4 % → 98.4 % at worst) but doubled the compressed share (6.3 % →
+  12.1 % on average) and creased the hip at the RowErg finish. The crease
+  at the front of a hip flexed past 100° is the next thing weights cannot
+  do.
+- The lower back stretches more at the RowErg catch (7.2 % of the torso
+  past 2×, from 3.2 %), where the thigh no longer drags it. It reads as
+  skin pulled over a bent back, with no fold.
+
+**Frame time.** 600 frames per sport and tier with the ghost drawn,
+Direct3D 11 on the Intel UHD Graphics 630, median frame time in
+milliseconds, two runs of each build interleaved. A standard release build
+compiles the bench's hook out (`backend::test_env`), so each build is the
+release profile with debug assertions on, as the release gate's is: built
+at the commit "tools: measure the athlete's deformation at its joints"
+(before) and at "fix: Blender Phase 5 - repaint the athlete's shoulder
+weights" (after), each binary copied aside and run in a visible window with
+vertical sync off.
+
+```sh
+cargo build --release --config profile.release.debug-assertions=true -p rowplay-app
+ROWPLAY_SMOKE_GATE=1 ROWPLAY_GATE_PROFILE=quick ROWPLAY_REPLAY_BENCH=1 \
+  ROWPLAY_SYNC_MOCK=1 ROWPLAY_DATA_DIR=<an empty directory> \
+  ROWPLAY_GATE_KEYS_QML=file:///<repo>/crates/rowplay-app/tests/qml/GateKeys.qml \
+  QT_QPA_PLATFORM=windows QSG_RHI_BACKEND=d3d11 QSG_NO_VSYNC=1 \
+  QT_FORCE_STDERR_LOGGING=1 <the copied rowplay-app.exe> 2> bench.log
+```
+
+The walk's bench step logs a `replay bench` line per sport and tier:
+
+| | RowErg High | RowErg Ultra | SkiErg High | SkiErg Ultra | BikeErg High | BikeErg Ultra |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 15.59, 16.18 | 20.32, 20.94 | 13.89, 14.09 | 19.43, 19.67 | 11.75, 12.20 | 15.49, 15.88 |
+| After | 16.12, 16.30 | 20.79, 21.18 | 14.01, 14.09 | 19.59, 19.68 | 12.34, 12.35 | 15.89, 15.86 |
+
+The runs drift upward in the order they ran (RowErg High: 15.59, 16.12,
+16.18, 16.30) and the builds do not separate, as they should not: the mesh,
+its vertex format and its four influences are the same. Low and Medium ran
+at 5.6 to 7.0 ms in every run, at or near the display's 165 Hz interval,
+and do not separate the builds either.
+
+### What weights cannot do
+
+**Pose-driven corrective shapes are proven end to end, and need the frame
+to grow.** A spike, kept out of the tree, took two shape keys from the
+`.blend` through glTF and balsam into Qt Quick 3D, with their weights
+computed in Rust from the elbows' flexion and carried in the frame:
+
+- The exporter writes each shape key as a glTF morph target (position and
+  normal) on all eight primitives, and balsam writes one `MorphTarget` per
+  primitive and key into the generated component.
+- Qt Quick 3D reads only the first *n* entries of `Model.morphTargets`,
+  where *n* is the mesh's target count, and entry *i* drives key *i* on
+  every primitive. In a probe, entries 0 and 1 moved one elbow each (1,001
+  and 1,194 pixels) and entries 2 and 3 moved nothing. `build.rs` would
+  bind `weight` on the first *n*.
+- In a native capture the driven keys changed the elbow views where the
+  elbows flex (2,349 pixels at the RowErg finish, 1,701 at the SkiErg pull)
+  and nothing at the knees.
+- Two keys added about 198 kB to the GLB. With both driven, the median
+  frame time on the same bench was 18.89 and 19.00 ms (RowErg High) against
+  18.19 and 18.91 ms without, on a warmer machine than the table above:
+  inside the spread.
+- The 225 floats are all spoken for (28 header, 19 joints × 7, 64 of
+  equipment), so the weights need new slots. That is the frame contract
+  growing, which is not this change's to decide. It is proposed
+  separately, for the owner's decision.
+
+Until that is decided no corrective is authored. Two would come first: one
+per shoulder, driven by the arm's swing, and one per hip, driven by its
+flexion.
+
+**A clavicle that takes a share of the arm's swing** would help without
+growing the frame: the clavicle is already a frame joint, and the solver
+holds it nearly still (0° to 6°), so the ball joint alone takes the whole
+swing. Measured on the captured poses with the weights as they are, a share
+of one third takes the shoulders' compressed share from 11.09 % to 8.17 %
+on average and from 16.92 % to 13.68 % at worst. It is a change to the pose
+solver's law (ADR 0022), so it is proposed with the frame's growth and not
+made here.
+
+**The SkiErg arm rolls about its own axis between neighbouring steps.**
+Found while measuring, and not a matter of weights:
+
+- The hand's grip on the pole asks the forearm for a twist that stays near
+  ±180° between steps 353 and 530 of the dense sweep. The wrist keeps 30°
+  of it and the forearm takes the rest, half of which the solver gives to
+  the humerus (`share_ski_pronation`). Each time the asked twist crosses
+  ±180° the forearm's share changes sign: the upper arm turns 143.8° to
+  151.0° about its own axis in one step, and the forearm 60.0° to 69.6°,
+  at steps 400, 508 and 525 on the right arm and 399, 509 and 524 on the
+  left. The joints move a few millimetres there (the wrist 4.1 mm at step
+  525), which is why `nothing_jumps_between_steps` passes: it bounds
+  positions, not rotations.
+- The shoulder is twisted past 90° about the upper arm on 197 to 199 of
+  the 2,000 steps (the RowErg's largest is 59.2° and the BikeErg's 26.9°). That twist
+  is what folds the SkiErg shoulder at the pull and wrings it at the
+  release, and no weight or corrective shape answers a twist that changes
+  sign in one step.
+- It breaks ADR 0022's first rule (every step a function of the step alone,
+  and continuous). It is recorded here as open, and comes before any
+  SkiErg corrective shape or release.
 
 ## Layer C
 
@@ -226,11 +402,25 @@ capture and the first candidate:
 - **SkiErg thumb skin off the pole:** to 26.3 mm against 25.9 mm, at the
   worst ulnar step (1399; the record's was 1367). The thumbs are 10.9 mm
   (right) and 14.5 mm (left) off at best. The `ski` panel's rows show it.
-- **RowErg mid-drive upper-arm compression:** 7.57 % of the rest area
-  against the candidate's 6.99 %, with the heat-solved weights; not
-  measured since the repaint.
+- **RowErg mid-drive upper-arm compression:** by dominant bone it was
+  7.57 % of the rest area (rounded) against the candidate's 6.99 %. The
+  repaint did not improve it: over the same triangles it went from 7.56 %
+  to 8.10 % (truncated), and the 2.57 % the label reads now is over fewer
+  triangles ([Deformation](#deformation)). Still open.
 - Not in the record, so not compared: the thumb inside the grip's
   cylinder, 20.5 mm on the RowErg handle and 17.8 mm on the BikeErg hood.
 - Unchanged and still open: the BikeErg ring finger (7.2 mm) and pinky
   (15.9 mm) off the hood, and fingers 15.9 mm inside the SkiErg grip's
   cylinder.
+
+From the deformation captures ([Deformation](#deformation)), open and not
+accepted:
+
+- **The shoulders:** 16.92 % of their rest area compressed below half at
+  worst (SkiErg pull), and the armpit folds there.
+- **The hips:** 14.73 % at worst (RowErg catch), with a crease at the front
+  of the flexed hip.
+- **The SkiErg arm's roll:** the upper arm turns up to 151.0° and the
+  forearm up to 69.6° about their own axes in one step, at three steps of
+  the cycle on each arm, and the shoulder is twisted past 90° on 197 to 199
+  steps.
