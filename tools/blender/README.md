@@ -466,7 +466,8 @@ with the exact approved CC0 base under `authored/sources/`. See ADR 0021 and
 ASSET_PROVENANCE.md for the narrow CC0 + MIT exception. The saved .blend owns
 geometry, UVs, materials, rig and weights; **there is no human generator**.
 Its contact and native deformation are not accepted: do not mark Phase 5
-complete, and do not begin Layer C before deformation refinement.
+complete. Its shoulder weights have been refined and measured; Layer C
+waits for the owner's decision on its design.
 `docs/blender-phase5-athlete-rebuild.md` records the open items and the
 remaining visual defects.
 
@@ -596,8 +597,9 @@ only. `athlete_record.py` writes that record: a review panel per sport,
 `skin.csv`, `silhouettes.csv`, `deformation.csv`, `joints.csv` and the
 manifest, with paths written from the repository's root with `/` separators
 on every OS
-([`docs/evidence/blender054/`](../../docs/evidence/blender054/README.md)).
-When the capture took the joint views it also writes a sheet of them per
+([`docs/evidence/blender054/`](../../docs/evidence/blender054/README.md);
+[`blender055/`](../../docs/evidence/blender055/README.md) for a deformation
+capture). When the capture took the joint views it also writes a sheet of them per
 sport, as drawn and in clay.
 
 `deformation.csv`'s regions are each triangle's dominant bone, so they move

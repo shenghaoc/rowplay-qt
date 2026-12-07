@@ -42,6 +42,15 @@ rowplay-studio `main` is still the pin above. rowplay `main` is at
 change under `src/lib/locales/`, so the pin stays and the catalogues were
 regenerated from the pinned commit.
 
+Reference check for the athlete's deformation refinement (2026-12-08):
+rowplay-studio `main` is still the pin above. rowplay `main` is at
+`539fb5ce9b66047bbd7e26722656178baeb808ad`, 27 commits past the pin. Under
+`src/lib/replay/` they change tests and seven other files by ten changed
+lines at most, none of them an avatar's motion (`renderer3dSkiAvatar.ts` and
+`renderer3dRowAvatar.ts` are identical at both commits). This change ports
+nothing from the web: it repaints skin weights in the athlete's own source
+and measures them, so the pin stays.
+
 Reference check for the cached-data delete without a token (issue #188,
 2026-12-06): rowplay's current `main` is
 `539fb5ce9b66047bbd7e26722656178baeb808ad`, 27 commits past the pin, with no

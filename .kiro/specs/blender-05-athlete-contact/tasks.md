@@ -322,6 +322,24 @@ of the athlete.
   representative bike phases. Compare measurable shoulder, elbow, forearm,
   wrist, palm/digit, torso, hip, knee and ankle deformation against V4; inspect
   normal, clay and production material views with fixed camera/equipment.
+  - Measured and refined, not accepted (2026-12-08). The tools measure
+    each joint in regions fixed in the rest pose and capture six joint
+    views per phase, as drawn and in clay (`--selection deformation`). The
+    shoulders' transition was repainted and the thighs' reach up the back
+    cut: over the ten phases the shoulders' compressed share fell from
+    14.92 % to 11.09 % on average and the torso's from 3.35 % to 1.51 %,
+    with the hips, elbows, wrists and knees as they were. Both native
+    captures are in
+    [`docs/evidence/blender055/`](../../../docs/evidence/blender055/README.md),
+    and the rebuild record's "Deformation" says what they show.
+  - Open: the shoulders (16.92 % compressed at worst), the upper arms (at
+    the RowErg mid-drive 7.56 % compressed before and 8.10 % after, over
+    the same triangles, and 9.89 % stretched past 2× from 2.37 %) and the
+    crease at the flexed hip, which weights do not fix. Corrective shapes
+    are proven from the `.blend` to Qt Quick 3D with weights from Rust, and
+    need the frame to grow, so none is authored until that is decided. The
+    SkiErg arm rolls up to 151.0° about its own axis in one step at three
+    steps of its cycle; that is the pose solver's, and comes first.
 - [ ] Calibrate final contact against the actual final hand mesh: palm
   dimensions, finger lengths, joint centres, grip-seat depth, flesh-radius
   assumptions and helper pivots must match that geometry. Do not blindly
