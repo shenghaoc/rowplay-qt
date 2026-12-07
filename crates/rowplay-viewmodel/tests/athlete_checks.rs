@@ -416,8 +416,17 @@ fn glb_and_contract_are_one_export() {
 
 /// The largest flexion, extension, radial and ulnar deviation over the
 /// dense sweep, degrees, and the steps with either wrist outside the range.
-fn wrist_sweep(rig: &current::Rig, sport: Sport) -> ([f64; 4], usize) {
+struct WristSweep {
+    worst: [f64; 4],
+    /// The step of each worst angle: the native capture's samples
+    /// (`tools/blender/capture_contact.py`) come from these.
+    at: [u32; 4],
+    outside: usize,
+}
+
+fn wrist_sweep(rig: &current::Rig, sport: Sport) -> WristSweep {
     let mut worst = [0.0f64; 4];
+    let mut at = [0u32; 4];
     let mut outside = 0;
     for step in 0..=2000u32 {
         let posed = current::step(rig, sport, f64::from(step));
@@ -432,14 +441,17 @@ fn wrist_sweep(rig: &current::Rig, sport: Sport) -> ([f64; 4], usize) {
             );
             for (index, angle) in [flexion, -flexion, radial, -radial].into_iter().enumerate() {
                 let degrees = angle.to_degrees();
-                worst[index] = worst[index].max(degrees);
+                if degrees > worst[index] {
+                    worst[index] = degrees;
+                    at[index] = step;
+                }
                 // 1e-7 degrees is rounding, not a tolerance.
                 out |= degrees > WRIST_NORM[index] + 1e-7;
             }
         }
         outside += usize::from(out);
     }
-    (worst, outside)
+    WristSweep { worst, at, outside }
 }
 
 /// The wrist guard: each wrist against the normal range of motion
@@ -454,7 +466,7 @@ fn wrist_sweep(rig: &current::Rig, sport: Sport) -> ([f64; 4], usize) {
 fn wrists_against_the_normal_range_over_the_dense_sweep() {
     let rig = current::rig();
     for (sport, expected, expected_outside) in current::WRISTS {
-        let (worst, outside) = wrist_sweep(&rig, sport);
+        let WristSweep { worst, outside, .. } = wrist_sweep(&rig, sport);
         for index in 0..4 {
             assert!(
                 (worst[index] - expected[index]).abs() < 0.1,
@@ -768,10 +780,10 @@ fn the_skierg_forearm_roll_against_the_normal_range() {
 fn print_the_measurements() {
     let rig = current::rig();
     for sport in SPORTS {
-        let (worst, outside) = wrist_sweep(&rig, sport);
+        let WristSweep { worst, at, outside } = wrist_sweep(&rig, sport);
         println!(
-            "wrist {sport:?}: flexion {:.2} extension {:.2} radial {:.2} ulnar {:.2}, {outside} steps outside",
-            worst[0], worst[1], worst[2], worst[3]
+            "wrist {sport:?}: flexion {:.2} (step {}) extension {:.2} (step {}) radial {:.2} (step {}) ulnar {:.2} (step {}), {outside} steps outside",
+            worst[0], at[0], worst[1], at[1], worst[2], at[2], worst[3], at[3]
         );
         let mut rolls = [f64::INFINITY, f64::NEG_INFINITY];
         let mut unread = 0;

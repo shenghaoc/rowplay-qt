@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Instrument checks; run with Python containing numpy and Pillow."""
+"""Checks of the athlete skin library; run with Python containing numpy and Pillow."""
 import unittest
 import tempfile
 from pathlib import Path

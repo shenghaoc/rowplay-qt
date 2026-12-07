@@ -321,6 +321,13 @@ of the athlete.
   offline reconstruction against native Qt. Pin source/GLB hashes, committed
   instrument ancestry, exact current Cargo executable/OUT_DIR and renderer,
   scheme, tier, replay/pose/camera/equipment state; refuse stale artifacts.
+  - The tools (2026-12-07): `capture_athlete.py` captures the athlete the
+    app draws at each sport's phases and its worst wrist steps, with both
+    hands' views and masks; `athlete_masks.py` reads the hand masks from the
+    source's face sets into the capture's directory; `athlete_skin.py`
+    checks the native silhouettes against CPU skinning and measures the
+    deformed skin against the equipment. Their output stays in `build/`
+    (`tools/blender/README.md`, "Capturing the athlete").
 - [ ] Derive final contact tolerances from final hand scale, grip geometry,
   skin deformation and native evidence. Check gaps/penetration, palm seating,
   finger wrap, thumb and pinky/ring reach, wrist orientation and intentional
