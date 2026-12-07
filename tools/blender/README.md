@@ -125,9 +125,10 @@ the oarlock pivots, the grip the hands close on, and the blade leaf's origin.
   triangles as drawn: the boat and seat once, the oar rig and blade once per
   side. The app hides the V3 pack's rowing nodes and walks these instead.
   The V3 pack stays vendored and pinned.
-- **Fit.** The seat, rails, floor and stretcher are fitted to the athlete the
-  app draws. The V4 athlete was skinned with the replay's own pose frames over
-  one stroke, and the fit is recorded in `docs/blender-audit.md`, "Phase 2".
+- **Fit.** The seat, rails, floor and stretcher were fitted in Phase 2 to the
+  old athlete (removed; git history is the archive). That athlete was skinned
+  with the replay's own pose frames over one stroke, and the fit is recorded
+  in `docs/blender-audit.md`, "Phase 2". Phase 6 fits the boat to the athlete.
   The generator refuses a cockpit part that pokes through the hull at any seat
   position, and a fin that shows above the water at the top of the bob.
 - **Left blade.** The blade has a handedness. The app reflects the left leaf
@@ -312,14 +313,15 @@ the accepted Route 3A source exception and **60,000 exported-triangle target /
 75,000 hard ceiling** for the entire athlete. Reject exports above 75k;
 60,001–75,000 needs measured justification. Regional allocations are guidance,
 not independent hard caps or minimums; the old 40k proposal is inactive.
-Phase 5.4 is authorized, not complete. V4 remains active until replacement
-integration/acceptance and stays an immutable audit input afterwards. Its
-audit tools are removed; the capture tools read the modelled athlete as the
-app draws it, from the switch on ("Capturing the athlete" below). Follow the
+Phase 5.4 is authorized, not complete. There is one athlete, the modelled
+one, and the app draws it (ADR 0022). The old athlete was removed; git
+history is the archive and holds it as the Phase 5.1–5.3 audit input. Its
+audit tools are removed too; the capture tools read the modelled athlete
+("Capturing the athlete" below). Follow the
 [Phase 5 work order](../../.kiro/specs/blender-05-athlete-contact/tasks.md).
 The final reviewed `.blend` owns anatomy, rig/helpers and all new skin weights.
-The exporter validates/exports it; no Python body generator or V4 region-scaling
-adaptation is authorized. Ordinary builds consume committed GLB/contract data
+The exporter validates/exports it; no Python body generator or region-scaling
+adaptation of the old athlete is authorized. Ordinary builds consume committed GLB/contract data
 through Balsam. Native deformation acceptance must precede final actual-skin
 contact calibration; keep the corrected Phase 5.0 equipment/reference fixed.
 [ADR 0016](../../docs/decisions/0016-authored-overcast-lighting.md) still governs

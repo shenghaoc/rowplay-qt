@@ -998,7 +998,7 @@ Open any workout from the dashboard and press **Replay**.
 
 The animation follows the workout's valid logged cycles: each stroke row advances one authored stroke, pole cycle, or pedal turn, while non-moving interval anchors are ignored. The visible kinematics are a deterministic illustration, not recorded biomechanics — Concept2 does not provide force curves, handle paths, drive length, joint positions, or measured posture, and rowplay derives watts from pace. RowErg now sequences legs, body, then arms and reverses that order on recovery; SkiErg separates reach, plant/pull, and recovery; BikeErg separates cadence-driven cranks from distance-driven wheel roll. Both 2D and 3D use sport-specific water, snow, and track surfaces. In 3D, hands and feet stay on the relevant equipment targets, and a closer sport-aware chase camera smooths both its position and look target.
 
-The 2D view draws a lightweight procedural athlete. In 3D, rowplay loads a compact, repository-owned generic athlete as one skinned mesh. RowErg, SkiErg, and BikeErg each have an authored canonical technique clip, sampled deterministically from replay pose and time; after each sample, analytic hand and foot correction preserves the authoritative equipment contacts. If V4 cannot load, the V3 authored geometry and procedural 3D paths remain available, with Canvas 2D as the stable outer fallback. The figure and clips are presentation art, not athlete-specific biomechanics: the assets contain no scan, avatar-generator output, user image, recorded motion, or athlete likeness.
+The 2D view draws a lightweight procedural athlete. In 3D, rowplay loads a compact, repository-owned generic athlete as one skinned mesh. Its pose is computed for each replay step from that step alone and from the athlete's own proportions, with no motion clips; the hands and feet are placed on the equipment's contact points. The athlete ships inside the app and is checked when the app is built, so it cannot go missing at run time and there is no stand-in figure. The figure and its motion are presentation art, not athlete-specific biomechanics: the assets contain no scan, avatar-generator output, user image, recorded motion, or athlete likeness.
 
 The 3D RowErg presentation uses a bow-first, approximately 7.8 m open-cockpit single shell. The athlete faces aft with feet secured to a fixed 42° stern-side stretcher by visible straps and heel restraints; fixed oarlocks guide paired scull handles from the catch to the lower chest.
 
@@ -1037,7 +1037,7 @@ Dashboard and replay data are fetched live from Concept2. **Live mode** can also
 
 动画会跟随训练中有效的已记录周期：每一条桨频记录推进一次编排好的划桨、撑杖周期或踏板转动；时间和距离都没有前进的间歇锚点不会生成假动作。画面中的运动学是确定性的示意动画，并非测得的生物力学。Concept2 不提供力曲线、手柄轨迹、发力行程、关节位置或身体姿态，rowplay 的功率则由配速换算。RowErg 按腿、躯干、手臂的顺序发力，并在回桨时反向衔接；SkiErg 将前伸、点杖/下压和恢复分开；BikeErg 将由踏频驱动的曲柄与由距离驱动的车轮转动分开。2D 和 3D 都会按项目显示水面、雪道或赛车场。3D 中手脚会保持在器械接触点上，更近且针对项目调整的追踪镜头会同时平滑跟随位置和注视点。
 
-2D 视图继续绘制轻量的程序化运动员形象。3D 模式会加载一个由 rowplay 仓库拥有的紧凑通用运动员，并以单个蒙皮网格呈现。RowErg、SkiErg 和 BikeErg 各有一段编排好的标准技术动作；系统根据回放姿态与时间进行确定性采样，再通过解析式手脚校正保持权威的器械接触点。若 V4 无法加载，V3 造型资源和程序化 3D 路径仍可使用，Canvas 2D 则是稳定的最终回退。人物与动作片段只是通用演示，并非运动员专属生物力学；资源不含人物扫描、头像生成器输出、用户图像、动作捕捉记录或运动员肖像。
+2D 视图继续绘制轻量的程序化运动员形象。3D 模式会加载一个由 rowplay 仓库拥有的紧凑通用运动员，并以单个蒙皮网格呈现。运动员的姿态在每个回放步骤单独计算，只取决于该步骤和运动员自身的身体比例，不使用任何动作片段；双手和双脚会落在器械的接触点上。运动员模型内置于应用之中，并在构建应用时完成校验，因此运行时不会缺失，也没有替代模型。人物与动作只是通用演示，并非运动员专属生物力学；资源不含人物扫描、头像生成器输出、用户图像、动作捕捉记录或运动员肖像。
 
 3D RowErg 使用一艘船首向前、约 7.8 米长、带开放座舱的单人赛艇。运动员面向船尾，双脚通过可见绑带和脚跟约束固定在船尾侧 42° 脚撑上；固定桨架引导双桨手柄从入水位移动到下胸部。
 

@@ -36,6 +36,9 @@ percent-encoding.workspace = true
 # the name -> material-role map (Phase 5a).
 rowplay-viewmodel.workspace = true
 serde_json.workspace = true
+# SHA-256 for build.rs's check that the athlete GLB and its contract come
+# from one export. Build time only; nothing of it ships.
+rowplay-fixtures.workspace = true
 
 [lints]
 workspace = true

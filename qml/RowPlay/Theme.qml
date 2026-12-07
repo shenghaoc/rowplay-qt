@@ -515,8 +515,9 @@ QtObject {
 
     // MARK: - Replay materials (Phase 5a)
     //
-    // The V3/V4 packs ship one neutral placeholder material; product colour
-    // lives here so the 3D scene shares the shell's light/dark palettes.
+    // The V3 pack ships one neutral placeholder material, and the athlete
+    // takes its colours by role; product colour lives here so the 3D scene
+    // shares the shell's light/dark palettes.
     // `rowplay_viewmodel::replay::materials` maps every replayMaterialRole to
     // one of these tokens (or to the venue palette for lane paint) — QML must
     // not hardcode material hex values. The one exception is the rowing
@@ -524,7 +525,7 @@ QtObject {
     // oars, water, fog, key light and venue tints. It colours only the 3D
     // scene, never text or controls.
 
-    /// Athlete skin (V4 vertex-colour skin regions).
+    /// Athlete skin.
     readonly property color replaySkin: dark ? "#c98d68" : "#d99a72"
     /// Athlete top / primary fabric (V3 `athlete-fabric`).
     readonly property color replayFabric: dark ? "#2f6fb2" : "#2a62a0"
@@ -532,7 +533,7 @@ QtObject {
     readonly property color replayHair: dark ? "#3a2b22" : "#4a372c"
     /// Athlete footwear.
     readonly property color replayFootwear: dark ? "#d8d8dc" : "#eceef0"
-    /// Athlete shorts (V4 lower body).
+    /// Athlete shorts.
     readonly property color replayShorts: dark ? "#23262b" : "#2c3036"
     /// Athlete trim / accents.
     readonly property color replayTrim: dark ? "#ffd60a" : "#b58900"

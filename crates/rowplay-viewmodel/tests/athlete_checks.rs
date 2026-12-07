@@ -20,7 +20,6 @@
 
 use rowplay_core::models::Sport;
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
-use rowplay_viewmodel::replay::v4::LocalTransform;
 
 type V3 = [f64; 3];
 
@@ -45,40 +44,61 @@ enum Joint {
 mod current {
     use super::{Joint, V3};
     use rowplay_core::models::Sport;
-    use rowplay_core::replay::hand_grip::{
-        hand_curl_axis_thumbward, hand_long_axis, hand_palm_normal_out,
-    };
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-    use rowplay_viewmodel::replay::grip::{grip_frames, warped_cycle};
-    use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
-    use rowplay_viewmodel::replay::v4::{LocalTransform, V4Athlete, read_v4};
+    use rowplay_viewmodel::replay::athlete::{
+        Athlete as Read, BoneRole, Digit, Limb, Segment, Side, read_athlete,
+    };
+    use rowplay_viewmodel::replay::body::{BodySolver, JointPose, skin_locals};
+    use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
 
-    pub const GLB: &[u8] = include_bytes!("../../../assets/replay/rowplay-athlete-v4.glb");
+    pub const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
     pub const CONTRACT: &str =
-        include_str!("../../../assets/replay/rowplay-athlete-v4.contract.json");
+        include_str!("../../../assets/replay/authored/rowplay-athlete.contract.json");
     /// The contract key that pins the GLB this contract was exported with.
-    pub const ARTIFACT_KEY: &str = "webRuntimeArtifact";
-    pub const ARTIFACT_FILENAME: &str = "rowplay-athlete-v4.glb";
-    /// The key, inside that pin, of the GLB's length in bytes.
-    pub const ARTIFACT_BYTES: &str = "byteCount";
+    pub const ARTIFACT_KEY: &str = "glb";
+    pub const ARTIFACT_FILENAME: &str = "rowplay-athlete.glb";
+    /// The keys, inside that pin, of the GLB's name and length in bytes.
+    pub const ARTIFACT_NAME: &str = "file";
+    pub const ARTIFACT_BYTES: &str = "bytes";
 
-    pub type Athlete = V4Athlete;
+    pub type Athlete = Read;
+    pub type Local = JointPose;
 
     pub struct Rig {
         pub athlete: Athlete,
-        solver: PoseSolver,
+        solver: BodySolver,
+        /// Each sport's grip, per hand: solved once, as the app does.
+        grips: [[GripTable; 2]; 3],
+    }
+
+    const fn slot(sport: Sport) -> usize {
+        match sport {
+            Sport::Rower => 0,
+            Sport::Skierg => 1,
+            Sport::Bike => 2,
+        }
     }
 
     pub fn rig() -> Rig {
-        let athlete = read_v4(GLB, CONTRACT).expect("the athlete pack");
-        let solver = PoseSolver::new(&athlete).expect("the pose solver");
-        Rig { athlete, solver }
+        let athlete = read_athlete(GLB, CONTRACT).expect("the athlete");
+        let solver = BodySolver::new(&athlete).expect("the body solver");
+        let grips = [Sport::Rower, Sport::Skierg, Sport::Bike].map(|sport| {
+            Side::BOTH.map(|side| {
+                athlete_grip_table(&athlete, sport, side, solver.hand_frame(side))
+                    .expect("the grip")
+            })
+        });
+        Rig {
+            athlete,
+            solver,
+            grips,
+        }
     }
 
     /// One posed replay step.
     pub struct Step {
-        pub locals: Vec<LocalTransform>,
+        pub locals: Vec<Local>,
         /// SkiErg, per hand (left, right): the unit direction up the pole,
         /// from the tip toward the top of the grip, and a point on its axis.
         pub poles: Option<[(V3, V3); 2]>,
@@ -87,42 +107,12 @@ mod current {
     /// The pose at replay step `at` of the 2000-step cycle, as the app
     /// solves it for this athlete.
     pub fn step(rig: &Rig, sport: Sport, at: f64) -> Step {
-        let name = match sport {
-            Sport::Rower => "rower",
-            Sport::Skierg => "skierg",
-            Sport::Bike => "bike",
-        };
         let stroke = fallback_stroke_pose(sport, at / 2000.0 * std::f64::consts::TAU, 30.0);
         let pose = solve_rig_pose(sport, &stroke, at * 3.0, false);
-        let targets = rig_targets(&pose);
-        let clip = rig.athlete.clip_for(name).expect("the sport's clip");
-        let time = clip_fraction(
-            stroke.cycle_frac,
-            stroke.phase,
-            stroke.drive_frac,
-            clip.drive_end,
-        ) * f64::from(clip.duration);
-        let frames = grip_frames(
-            sport,
-            &pose,
-            targets.poles,
-            warped_cycle(stroke.warped_phase),
-        );
-        let posed = rig.solver.pose(
-            &rig.athlete,
-            sport,
-            clip,
-            time,
-            &targets.contacts,
-            &frames,
-            targets.oar,
-            targets.ski.as_ref(),
-        );
+        let posed = rig.solver.pose(&pose, warped_cycle(stroke.warped_phase));
         Step {
-            locals: posed.locals,
-            // The poles the app draws: the pose pass re-places them from
-            // the posed shoulders, and the rig's own are only its fallback.
-            poles: posed.poles.or(targets.poles).map(|poles| {
+            locals: skin_locals(&rig.athlete, &posed, &rig.grips[slot(sport)]),
+            poles: posed.poles.map(|poles| {
                 poles.map(|pole| {
                     (
                         [-pole.direction[0], -pole.direction[1], -pole.direction[2]],
@@ -134,24 +124,27 @@ mod current {
     }
 
     /// This athlete's joint for `joint`, on the left (`side` −1) or the
-    /// right (+1): its index in the skeleton.
+    /// right (+1): its index in the skeleton, found by the role the
+    /// contract gives it.
     pub fn joint(athlete: &Athlete, side: f64, joint: Joint) -> usize {
-        let side = if side < 0.0 { "Left" } else { "Right" };
-        let part = match joint {
-            Joint::Shoulder => "UpperArm",
-            Joint::Elbow => "Forearm",
-            Joint::Wrist => "Hand",
-            Joint::Thumb => "Thumb",
-            Joint::ThumbTip => "ThumbDistal",
-            Joint::IndexKnuckle => "IndexProximal",
-            Joint::PinkyKnuckle => "PinkyProximal",
-            Joint::IndexTip => "IndexDistal",
-            Joint::PinkyTip => "PinkyDistal",
+        let side = if side < 0.0 { Side::Left } else { Side::Right };
+        let bone = |limb| athlete.joint(BoneRole::sided(side, limb));
+        let helper = |digit, segment| {
+            athlete
+                .helper(side, Some(digit), segment)
+                .unwrap_or_else(|| panic!("the {side:?} {digit:?} {segment:?} helper"))
         };
-        let name = format!("v4{side}{part}");
-        athlete
-            .joint_index(&name)
-            .unwrap_or_else(|| panic!("joint {name}"))
+        match joint {
+            Joint::Shoulder => bone(Limb::UpperArm),
+            Joint::Elbow => bone(Limb::Forearm),
+            Joint::Wrist => bone(Limb::Hand),
+            Joint::Thumb => helper(Digit::Thumb, Segment::Proximal),
+            Joint::ThumbTip => helper(Digit::Thumb, Segment::Distal),
+            Joint::IndexKnuckle => helper(Digit::Index, Segment::Proximal),
+            Joint::PinkyKnuckle => helper(Digit::Pinky, Segment::Proximal),
+            Joint::IndexTip => helper(Digit::Index, Segment::Distal),
+            Joint::PinkyTip => helper(Digit::Pinky, Segment::Distal),
+        }
     }
 
     /// The hand's own axes, in the hand joint's frame.
@@ -164,11 +157,15 @@ mod current {
         pub palm_normal: V3,
     }
 
-    pub fn hand(_athlete: &Athlete, side: f64) -> Hand {
+    /// The axes the contract measured on the mesh.
+    pub fn hand(athlete: &Athlete, side: f64) -> Hand {
+        let side = if side < 0.0 { Side::Left } else { Side::Right };
+        let measured = athlete.hands.get(side);
+        let thumbward = measured.curl_axis.map(|value| value * side.sign());
         Hand {
-            long: hand_long_axis(side),
-            thumbward: hand_curl_axis_thumbward(side),
-            palm_normal: hand_palm_normal_out(side),
+            long: measured.long_axis,
+            thumbward,
+            palm_normal: measured.palm_normal,
         }
     }
 
@@ -178,9 +175,9 @@ mod current {
     /// range. Recorded, not accepted: a figure past the range is a defect
     /// that is known and pinned, so that it cannot grow or move unseen.
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
-        (Sport::Rower, [63.91, 21.35, 0.0, 34.97], 335),
-        (Sport::Skierg, [27.21, 128.09, 73.37, 87.24], 1687),
-        (Sport::Bike, [0.0, 54.73, 0.0, 31.70], 2001),
+        (Sport::Rower, [51.40, 0.0, 16.77, 24.82], 0),
+        (Sport::Skierg, [53.91, 127.17, 85.82, 79.74], 1634),
+        (Sport::Bike, [0.0, 44.11, 0.0, 32.95], 2001),
     ];
 
     /// SkiErg: the steps of the sweep at which either forearm's roll is
@@ -188,7 +185,7 @@ mod current {
     /// accepted, like `WRISTS`; empty for an athlete whose forearm stays
     /// inside the range. This athlete's forearm is past the range through
     /// the pull.
-    pub const SKI_ROLL_OUTSIDE: &[(u32, u32)] = &[(183, 521)];
+    pub const SKI_ROLL_OUTSIDE: &[(u32, u32)] = &[(192, 525)];
 
     /// SkiErg: the hand-steps of 4002 at which the elbow is too straight to
     /// read the forearm's roll. Such a hand is not measured, so the ranges
@@ -227,11 +224,11 @@ fn across(a: V3, axis: V3) -> V3 {
 }
 
 /// Every joint's world position and rotation.
-fn world(athlete: &current::Athlete, locals: &[LocalTransform]) -> Vec<(V3, [f64; 4])> {
+fn world(athlete: &current::Athlete, locals: &[current::Local]) -> Vec<(V3, [f64; 4])> {
     fn place(
         index: usize,
         athlete: &current::Athlete,
-        locals: &[LocalTransform],
+        locals: &[current::Local],
         out: &mut Vec<Option<(V3, [f64; 4])>>,
     ) -> (V3, [f64; 4]) {
         if let Some(done) = out[index] {
@@ -370,7 +367,7 @@ fn artifact_matches(glb: &[u8], contract: &str) -> Result<(), String> {
     let pin = contract
         .get(current::ARTIFACT_KEY)
         .ok_or_else(|| format!("the contract has no {}", current::ARTIFACT_KEY))?;
-    let filename = pin["filename"].as_str().ok_or("no filename")?;
+    let filename = pin[current::ARTIFACT_NAME].as_str().ok_or("no filename")?;
     if filename != current::ARTIFACT_FILENAME {
         return Err(format!("the contract pins {filename}"));
     }

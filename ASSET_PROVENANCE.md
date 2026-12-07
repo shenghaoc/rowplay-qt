@@ -1,13 +1,12 @@
 # Asset provenance
 
-Every visual asset rowplay-qt ships has recorded provenance below. The vendored
-V4 athlete already records its CC0 anatomical base separately from RowPlay's
-MIT work. [ADR 0021](docs/decisions/0021-reviewed-cc0-athlete-source.md)
-permits that exact reviewed Human Base Meshes v1.4.1 male snapshot as the
-modelled-source input of the modelled athlete under
-`assets/replay/authored/`: **CC0 base + MIT RowPlay modifications**. The app
-still draws the vendored athlete. This is the sole exception to ADR 0002's
-human-source
+Every visual asset rowplay-qt ships has recorded provenance below. There is
+one athlete. [ADR 0021](docs/decisions/0021-reviewed-cc0-athlete-source.md)
+permits the exact reviewed Human Base Meshes v1.4.1 male snapshot as its
+modelled-source input, under `assets/replay/authored/`: **CC0 base + MIT
+RowPlay modifications**. The athlete vendored from the web is removed (owner
+decision, 2026-12-02; ADR 0022); git history is its archive, and older
+documents call it "V4". This is the sole exception to ADR 0002's human-source
 prohibition. Other downloaded humans, third-party characters, generator
 outputs, scans, likenesses and user images remain prohibited; the exception
 does not authorize morphs, clothing/hair packs or third-party textures.
@@ -23,9 +22,9 @@ runtime probes.
 | --- | --- |
 | Application source: Rust, QML, build scripts and `tools/`, including the Blender generation, export and validation tooling | GPL-3.0-or-later (`LICENSE`) |
 | Original common RowPlay-family assets authored here | MIT (`LICENSES/MIT-rowplay.txt`) |
-| The modelled athlete (ADR 0021) | CC0 anatomical base + MIT RowPlay modifications (`MIT AND CC0-1.0`); file-level rows and hashes below |
-| Assets vendored from rowplay: the V3 rig pack, the V4 athlete's RowPlay work, the baked venues, the icon | MIT (rowplay) |
-| Third-party inputs: both athletes' Human Base Meshes base mesh, the Poly Haven material maps | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
+| The athlete (ADR 0021) | CC0 anatomical base + MIT RowPlay modifications (`MIT AND CC0-1.0`); file-level rows and hashes below |
+| Assets vendored from rowplay: the V3 rig pack, the baked venues, the icon | MIT (rowplay) |
+| Third-party inputs: the athlete's Human Base Meshes base mesh, the Poly Haven material maps | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
 
 ADR 0002 sets the rule, with ADR 0021's exact-source exception. A visual asset meant for reuse across rowplay,
 rowplay-studio and rowplay-qt is MIT when two things hold: the owner holds its
@@ -169,9 +168,10 @@ source rule decides each file's source:
   `export_dressing.py`, which checks the budgets, the lane band, the terrain
   contact of every structure, the plants and the tiers before it writes.
 
-The vendored athlete and the existing venue packs below are unchanged. The
-modelled athlete above is authored and tested; the app still draws the
-vendored one. The V3 rig
+The existing venue packs below are unchanged. The modelled athlete above is
+the one athlete the app builds, packages and draws; its acceptance is still
+open (Blender Phase 5.4). The athlete vendored from the web is removed. The
+V3 rig
 pack is unchanged too and stays vendored and pinned, but the scene now draws
 `rowing-shell.glb` in place of its rowing templates and blade leaf. The
 upstream licences and provenance of these packs continue to apply: MIT for
@@ -207,7 +207,7 @@ condition on that combination.
 | `rowing-shell.glb` | The scull grip (radius 0.023 m, length 0.32 m, palm anchor 0.04 m from the end) and the oarlock pivot (0.88, 0.51, 0.28) | rowplay `src/lib/replay/rowRig.ts` (`ROWER_SCULL_GRIP`, `ROWER_OARLOCK`) @ `173c6fa` | MIT (rowplay) |
 | `rowing-shell.glb` | The grip's drop below the pin line (−0.04 m) and the blade leaf's origin (1.82, −0.06, 0) | rowplay `src/lib/replay/renderer3dRowAvatar.ts` @ `173c6fa` | MIT (rowplay) |
 | `rowing-shell.glb` | The bob (±1.94 cm) and roll (4.5°) that the floor and the fin clear | rowplay `src/lib/replay/renderer3d.ts` (`SPORT_PROFILES`, `placeAvatar`) @ `173c6fa`, as ported to `rowplay_viewmodel::replay::course` | MIT (rowplay) |
-| `rowing-shell.glb` | The cockpit fit (seat, floor, stretcher, heel cups), measured on the athlete skinned with the replay's frames. Only measurements are taken; no athlete geometry enters the shell. | the vendored V4 athlete `assets/replay/rowplay-athlete-v4.glb` (see "Vendored assets") | MIT (rowplay), on Dan Ulrich / Blender Studio Human Base Meshes v1.4.1 (CC0-1.0) |
+| `rowing-shell.glb` | The cockpit fit (seat, floor, stretcher, heel cups), measured on the athlete skinned with the replay's frames. Only measurements are taken; no athlete geometry enters the shell. | the athlete vendored from the web at the time (rowplay `static/replay-assets/rowplay-athlete-v4.glb` @ `011e8303b66b`), since removed; Blender Phase 6 refits the cockpit to the athlete | MIT (rowplay), on Dan Ulrich / Blender Studio Human Base Meshes v1.4.1 (CC0-1.0) |
 | `rowing-environment.blend` and its exports | Constraints (Phase 3): the footprints and base heights of the web rower venue's structures the scene then kept (finish tower, launch dock, pavilion, boathouse, timing tower, course bridge leg, wetland boardwalk and hide). The terrain was authored to meet them; since Blender Phase 4 the plants keep out of the authored dressing's footprints instead, and no venue geometry is copied. | the vendored baked venue `assets/replay/venues/rowplay-venue-rower-ultra.glb` (rowplay `renderer3dEnvironment.ts` @ `173c6fa`, baked; see "Baked venues") | MIT (rowplay) |
 | `rowing-dressing.blend` and its exports | Numbers: where the web venue placed its structures round the loop, kept so the Phase 3 terrain still meets them (the finish tower at 52 degrees on the quay, the launch at 31 degrees, the campus buildings at 17, 32 and 43 degrees, the bridge at 148 degrees, the boardwalk from 304 to 350 degrees and the hide at 335 degrees, the island's 15.5 m radius), and the lane band the structures keep out of (buoy rings at 23.1 and 33.3 m). No venue geometry is copied. | rowplay `src/lib/replay/renderer3dEnvironment.ts` (`addRowerRegattaWorld` and the builders it calls, `ROW_LANDMARKS`) and `renderer3d.ts` @ `173c6fa` | MIT (rowplay) |
 | `rowing-dressing.blend` and its exports | Visual reference only: the typology, proportions and construction of generic regatta-course furniture (judges' towers, aligning and launch pontoons, distance boards, footbridges) as commonly built; no photograph, drawing or measurement of any particular venue was used or copied, and nothing was traced. | general knowledge of rowing courses | none incorporated |
@@ -240,13 +240,11 @@ which also fails on any unlisted file under `assets/icon/`.
 
 ## Vendored assets
 
-Every file below is a byte-for-byte copy verified by `tools/vendor-replay-assets.py` (sizes and SHA-256 of the committed bytes; the same table is asserted by `crates/rowplay-app/tests/asset_hashes.rs`). The V3 rig pack and the V4 athlete are MIT from rowplay; the V4 anatomy derives from Dan Ulrich / Blender Studio Human Base Meshes v1.4.1 (CC0-1.0) with MIT modifications. The environment maps are resized 512 px derivatives of Poly Haven 1K JPEGs, CC0-1.0, creators named per family.
+Every file below is a byte-for-byte copy verified by `tools/vendor-replay-assets.py` (sizes and SHA-256 of the committed bytes; the same table is asserted by `crates/rowplay-app/tests/asset_hashes.rs`). The V3 rig pack is MIT from rowplay. The environment maps are resized 512 px derivatives of Poly Haven 1K JPEGs, CC0-1.0, creators named per family.
 
 | Asset | Source repository | Source path | Commit | SHA-256 | Licence |
 | --- | --- | --- | --- | --- | --- |
 | `assets/replay/rowplay-rigs-v3.glb` | rowplay | `static/replay-assets/rowplay-rigs-v3.glb` | `011e8303b66b` | `31418f4808b30fa786830129b0b637fc025b6e5ddbb539d848fc8cab74806925` | MIT (rowplay) (733864 B) |
-| `assets/replay/rowplay-athlete-v4.glb` | rowplay | `static/replay-assets/rowplay-athlete-v4.glb` | `011e8303b66b` | `a564a4dbd4922e2ba76ef21a23f5bf0eb1b0180846548f9d7110e55ffd8f760e` | MIT (rowplay) + CC0-1.0 (Human Base Meshes v1.4.1 base) (4584320 B) |
-| `assets/replay/rowplay-athlete-v4.contract.json` | rowplay | `static/replay-assets/rowplay-athlete-v4.contract.json` | `011e8303b66b` | `62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3` | MIT (rowplay) (27593 B) |
 | `assets/replay/environments/aerial-grass-rock/aerial-grass-rock-diffuse-512.jpg` | rowplay | `static/replay-assets/environments/aerial-grass-rock/aerial-grass-rock-diffuse-512.jpg` | `011e8303b66b` | `0ba2f50ac5472ea90f9a7110ae8805402592997e0f0c6e5f0ac33c8f3a3e2e34` | CC0-1.0 (Poly Haven Aerial Grass Rock, Rob Tuytel) (99466 B) |
 | `assets/replay/environments/aerial-grass-rock/aerial-grass-rock-normal-gl-512.jpg` | rowplay | `static/replay-assets/environments/aerial-grass-rock/aerial-grass-rock-normal-gl-512.jpg` | `011e8303b66b` | `7186ea4554c8a657869af2e5441503126b1060d4008798c2526bf229d58af653` | CC0-1.0 (Poly Haven Aerial Grass Rock, Rob Tuytel) (105694 B) |
 | `assets/replay/environments/aerial-grass-rock/aerial-grass-rock-roughness-512.jpg` | rowplay | `static/replay-assets/environments/aerial-grass-rock/aerial-grass-rock-roughness-512.jpg` | `011e8303b66b` | `dc7c447546f9b9439b57d1a1ee730f6785c1d6189891ae2d9211949982f4e8fb` | CC0-1.0 (Poly Haven Aerial Grass Rock, Rob Tuytel) (76118 B) |

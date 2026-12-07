@@ -84,15 +84,19 @@ impl Meta {
     }
 }
 
-/// The V4 athlete embedded by `build.rs` (skin joints, rest hierarchy, the
-/// three clips), already cross-checked against the vendored contract.
+/// The athlete embedded by `build.rs` (skin joints, rest hierarchy, roles
+/// and measured constants), already checked against its contract there.
+///
+/// # Panics
+/// Never in practice: `build.rs` writes this JSON from the same type, so a
+/// failure here is a broken build, not a runtime condition.
 #[must_use]
-pub fn embedded_athlete() -> rowplay_viewmodel::replay::v4::V4Athlete {
+pub fn embedded_athlete() -> rowplay_viewmodel::replay::athlete::Athlete {
     serde_json::from_str(include_str!(concat!(
         env!("OUT_DIR"),
-        "/replay_athlete_v4.json"
+        "/replay_athlete.json"
     )))
-    .expect("replay_athlete_v4.json")
+    .expect("build.rs writes replay_athlete.json from the same type")
 }
 
 /// The development asset directory, when an on-disk pack should be

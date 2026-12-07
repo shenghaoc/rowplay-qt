@@ -9,7 +9,7 @@
 use crate::replay::hand_grip::HAND_FIST_REFERENCE_GRIP_RADIUS;
 use crate::replay::quality::RenderQuality;
 
-/// Measured rest-pose stature of the shipped V4 athlete (m).
+/// Measured rest-pose stature of the web's hero athlete (m).
 pub const STANDING_HEIGHT: f64 = 1.64;
 /// Shoulder half-width (m).
 pub const SHOULDER_HALF_WIDTH: f64 = 0.25;

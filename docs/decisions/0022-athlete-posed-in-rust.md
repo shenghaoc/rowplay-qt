@@ -96,9 +96,10 @@ compensate elsewhere. This is that decision.
    leaves is recorded as open. The reference is the hero's reach per sport:
    upper arm plus forearm at rest plus the offset the web's arm closes on
    (RowErg 0.8019 m, SkiErg 0.8078 m, BikeErg 0.8067 m), and the most of
-   it the hero uses on the BikeErg bar (0.9785). Both are measured on the
-   vendored old athlete, which is the hero's skeleton
-   (`the_reference_reach_is_the_web_heros_measured_reach`).
+   it the hero uses on the BikeErg bar (0.9785). Both were measured on the
+   vendored old athlete, which is the hero's skeleton. The test that
+   measured them left with that athlete at the switch; git history keeps
+   it, and the constants keep its figures.
    - One value is chosen rather than derived, and it is disclosed: the
      elbow pole `[0.80, −0.10, −0.60]` (`ARM_POLE` in `replay::body`). It
      is Studio's anatomical bend plane `[0.65, −0.22, −0.70]` turned by
@@ -214,9 +215,9 @@ the BikeErg hinge, the wrist continuity and the thumb are kept.
 ## Consequences
 
 - The athlete's hand paths and its BikeErg trunk differ from the web's. That
-  is intended, and no web fixture asserts them. Tests pin the derivation
-  (`the_reference_reach_is_the_web_heros_measured_reach`) and the results
-  (`crates/rowplay-viewmodel/tests/athlete_body.rs`).
+  is intended, and no web fixture asserts them. Tests pin the results
+  (`crates/rowplay-viewmodel/tests/athlete_body.rs`); the derivation's test
+  left with the old athlete (item 4).
 - The bar: both hands closed to under 0.5 mm on every step of the dense
   2,000-step sweep in every sport, and the wrists, grips and shoulders
   moving less than 28 mm a step. The figures are in
@@ -226,8 +227,10 @@ the BikeErg hinge, the wrist continuity and the thumb are kept.
   is carried to Layer C, not accepted.
 - Skin contact is a separate measurement (Layer B). A closed solver contact
   does not prove it.
-- The old athlete stays drawn until the switch, and its clip solver
-  (`replay::v4` and the clip parts of `replay::pose`) leaves with it. The
-  reference constants stay, with their derivation in the history.
+- The old athlete stayed drawn until the switch, and its clip solver
+  (`replay::v4` and the clip parts of `replay::pose`) left with it: the
+  app draws the athlete, and the old athlete's GLB and contract are
+  removed. The reference constants stay, with their derivation in the
+  history.
 - Changing the reference, a bound, a pole or the form of a law is a new
   decision.

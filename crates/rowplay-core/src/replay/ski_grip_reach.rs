@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The SkiErg grip-reach closure between one V4 arm and its rigid pole (web
+//! The SkiErg grip-reach closure between one arm and its rigid pole (web
 //! `skiGripReach.ts`).
 //!
 //! The sport rig authors a contact point (the fitted fist-channel centre),
-//! while the V4 chain reaches with a wrist bone plus an oriented
+//! while the arm's chain reaches with a wrist bone plus an oriented
 //! fist-channel offset. Treating that offset as a scalar "extra arm length"
 //! is only valid when it points along the shoulder→contact ray; through
 //! recovery it does not, which is the web's recorded 135 mm one-sided grip
@@ -13,8 +13,9 @@
 //! the two spheres disjoint is moved by the minimum distance that makes them
 //! touch, and a planted one never moves.
 //!
-//! The web runs this inside `placePoleArms` once the posed V4 shoulders are
-//! known (`refineV4Targets`), as a short fixed point whose every pass also
+//! The web runs this inside `placePoleArms` once its hero's posed shoulders
+//! are known (after its target refinement, which `docs/source-map.md`
+//! names), as a short fixed point whose every pass also
 //! re-establishes the rigid pole and the wrist frame; the viewmodel's pose
 //! pass (`rowplay_viewmodel::replay::pose`) owns that loop. The unit tests
 //! below re-express the web `skiGripReach.test.ts` suite.

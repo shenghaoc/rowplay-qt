@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Hand-grip runtime application (Phase 7, slices 3–4): the per-sport grip
-//! frames the `PoseSolver` orients hands with each frame, the digit-chain
-//! collector feeding the install-time closure, and the per-sport pose table
-//! the scene applies to the finger helper joints.
+//! frames the body solver orients hands with each frame, the digit chains
+//! feeding the install-time closure, and the per-sport pose table the scene
+//! applies to the finger helper joints.
 //!
 //! The frames mirror the web sport avatar layers (`renderer3dRowAvatar.ts`,
 //! `renderer3dSkiAvatar.ts`, `renderer3dBikeAvatar.ts`): each names the
@@ -14,7 +14,7 @@ use rowplay_core::models::Sport;
 use rowplay_core::replay::bike_equipment as bike;
 use rowplay_core::replay::hand_grip::{
     ClosureOptions, DigitJoint, GripClosure, GripSurface, HandDigitChain, HandFrame,
-    solve_hand_grip_closure, solve_hand_grip_closure_with_frame,
+    solve_hand_grip_closure_with_frame,
 };
 use rowplay_core::replay::motion_graph::SKI_POLE_OFF_CYCLE;
 use rowplay_core::replay::rig_pose::SportRigPose;
@@ -24,7 +24,6 @@ use rowplay_core::replay::ski_equipment as ski;
 use super::athlete::{Athlete, BoneRole, Digit, Limb, Segment, Side};
 use super::equipment::{oar_rotations, pole_rotation, quat_mul, rotate_vec};
 use super::pose::PolePlacement;
-use super::v4::V4Athlete;
 
 /// Rower palm-tilt relief cap (rad; web `ROWER_PALM_TILT`).
 pub const ROWER_PALM_TILT: f64 = 0.75;
@@ -287,102 +286,6 @@ pub fn closure_options(sport: Sport, side: f64) -> ClosureOptions {
     }
 }
 
-const DIGITS: [(&str, [&str; 3]); 5] = [
-    ("index", ["Proximal", "Intermediate", "Distal"]),
-    ("middle", ["Proximal", "Intermediate", "Distal"]),
-    ("ring", ["Proximal", "Intermediate", "Distal"]),
-    ("pinky", ["Proximal", "Intermediate", "Distal"]),
-    ("thumb", ["", "Intermediate", "Distal"]),
-];
-
-fn digit_helper_names(prefix: &str, digit: &str, stages: &[&str; 3]) -> [String; 3] {
-    if digit == "thumb" {
-        [
-            format!("{prefix}Thumb"),
-            format!("{prefix}ThumbIntermediate"),
-            format!("{prefix}ThumbDistal"),
-        ]
-    } else {
-        let capital = match digit {
-            "index" => "Index",
-            "middle" => "Middle",
-            "ring" => "Ring",
-            _ => "Pinky",
-        };
-        [
-            format!("{prefix}{capital}{}", stages[0]),
-            format!("{prefix}{capital}{}", stages[1]),
-            format!("{prefix}{capital}{}", stages[2]),
-        ]
-    }
-}
-
-/// Collect one hand's digit chains from the athlete's rest hierarchy (web
-/// `collectHandDigitChains`): each helper's rest transform composed relative
-/// to the hand bone, the `v4*Fingers` cup node captured on the way, the tip
-/// length derived from the distal segment. Returns `None` for a hand whose
-/// helpers are incomplete.
-#[must_use]
-pub fn collect_hand_chains(athlete: &V4Athlete, side: f64) -> Option<Vec<HandDigitChain>> {
-    let prefix = if side < 0.0 { "v4Left" } else { "v4Right" };
-    let hand_name = format!("{prefix}Hand");
-    let hand = athlete.joint_index(&hand_name)?;
-    let joint = |name: &str| -> Option<usize> { athlete.joint_index(name) };
-    let mut chains = Vec::with_capacity(5);
-    for (digit, stages) in DIGITS {
-        let names = digit_helper_names(prefix, digit, &stages);
-        let mut joints = Vec::with_capacity(3);
-        let mut cup_node = None;
-        for name in &names {
-            let mut bone = joint(name)?;
-            // Compose rest transforms from the hand's child down to the bone.
-            let mut stack = vec![bone];
-            while bone != hand {
-                let parent = athlete.joints.get(bone)?.parent?;
-                if parent == hand {
-                    break;
-                }
-                bone = parent;
-                stack.push(bone);
-            }
-            if athlete.joints.get(bone)?.parent != Some(hand) && bone != hand {
-                return None;
-            }
-            let mut position = [0.0; 3];
-            let mut quaternion = [0.0, 0.0, 0.0, 1.0];
-            for &node in stack.iter().rev() {
-                let rest = &athlete.joints[node];
-                position = add_vec(position, rotate_vec(quaternion, rest.translation));
-                quaternion = quat_mul(quaternion, rest.rotation);
-                if cup_node.is_none() && rest.name == format!("{prefix}Fingers") {
-                    cup_node = Some(DigitJoint {
-                        helper: rest.name.clone(),
-                        position,
-                        quaternion,
-                    });
-                }
-            }
-            joints.push(DigitJoint {
-                helper: name.clone(),
-                position,
-                quaternion,
-            });
-        }
-        if joints.len() < 3 {
-            return None;
-        }
-        let segment = sub_vec(joints[2].position, joints[1].position);
-        let tip_length = (length_vec(segment) * 0.92).max(0.012);
-        chains.push(HandDigitChain {
-            digit,
-            joints,
-            tip_length,
-            cup_node,
-        });
-    }
-    Some(chains)
-}
-
 /// Why a modelled athlete's hand has no digit chains.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum HandChainError {
@@ -587,14 +490,6 @@ fn add_vec(left: [f64; 3], right: [f64; 3]) -> [f64; 3] {
     [left[0] + right[0], left[1] + right[1], left[2] + right[2]]
 }
 
-fn sub_vec(left: [f64; 3], right: [f64; 3]) -> [f64; 3] {
-    [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
-}
-
-fn length_vec(vector: [f64; 3]) -> f64 {
-    (vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]).sqrt()
-}
-
 /// One sport's solved grip table: every helper's final local rotation plus
 /// the contact count the gate asserts.
 #[derive(Debug, Clone, PartialEq)]
@@ -607,26 +502,11 @@ pub struct GripTable {
     pub digits: usize,
 }
 
-/// Solve the install-time closure for one sport and bake the helpers' final
-/// local rotations (web `applyGripHelpers` composition over the solved
-/// poses): the cup helper holds the carrying posture, every other helper
-/// composes rest × oppose × flex. Solved once per sport switch, not per
-/// frame.
-#[must_use]
-pub fn solve_grip_table(
-    chains: &[HandDigitChain],
-    options: &ClosureOptions,
-    rest_rotation_of: &dyn Fn(&str) -> Option<[f64; 4]>,
-) -> GripTable {
-    grip_table(
-        chains,
-        options,
-        rest_rotation_of,
-        &solve_hand_grip_closure(chains, options),
-    )
-}
-
-/// [`solve_grip_table`] in a modelled athlete's measured hand frame.
+/// Solve the install-time closure for one sport in a hand's measured frame
+/// and bake the helpers' final local rotations (web `applyGripHelpers`
+/// composition over the solved poses): the cup helper holds the carrying
+/// posture, every other helper composes rest × oppose × flex. Solved once
+/// per sport switch, not per frame.
 #[must_use]
 pub fn solve_grip_table_with_frame(
     chains: &[HandDigitChain],

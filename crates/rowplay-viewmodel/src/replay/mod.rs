@@ -7,10 +7,10 @@
 //! the authored rowing shell's gate against the V3 contract
 //! ([`rowing_shell`]); Blender Phase 3 the authored rowing environment's
 //! gate ([`environment`]); Blender Phase 4 the authored course dressing's
-//! gate ([`dressing`]); Blender Phase 5.4 the modelled athlete's loader
-//! ([`athlete`]), which reads its skeleton from the GLB, and its clip-free
-//! pose solver ([`body`], ADR 0022), beside the vendored V4 athlete's reader
-//! ([`v4`]) and solver ([`pose`]) that the app draws until the switch.
+//! gate ([`dressing`]); Blender Phase 5.4 the athlete's loader
+//! ([`athlete`]), which reads its skeleton from the GLB, its clip-free body
+//! solver ([`body`], ADR 0022) and the rig's contact targets it closes on
+//! ([`pose`]).
 //!
 //! Everything here is Qt-free data and validation: the app crate's `Replay`
 //! singleton adapts it to QML, and no hex colour or anchor coordinate is
@@ -33,6 +33,5 @@ pub mod palette;
 pub mod pose;
 pub mod rowing_shell;
 pub mod tier;
-pub mod v4;
 pub mod venue;
 pub mod venue_runtime;

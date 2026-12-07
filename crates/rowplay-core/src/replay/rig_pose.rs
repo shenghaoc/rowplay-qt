@@ -364,7 +364,7 @@ pub struct SkiErgRigPose {
     /// rendered plant; kept only because the Studio contract tests read it.
     pub plant_basket_z: f64,
     /// Preferred hand height: the web's shoulder-arc hand path evaluated in
-    /// the hinging torso frame (the V4 clip's hand keys follow it).
+    /// the hinging torso frame (the web's clip keys its hands along it).
     pub preferred_hand_y: f64,
     /// Preferred hand forward offset (see `preferred_hand_y`).
     pub preferred_hand_z: f64,
@@ -532,8 +532,9 @@ fn solve_rower(pose: &StrokePose) -> RowerRigPose {
     let oar_feather = blade_water * 0.28 + draw * 0.04;
 
     // The remaining channels are Studio's joint-pose outputs; the Qt port
-    // poses the athlete from the V4 clip plus the contact targets above, so
-    // nothing consumes them (kept for the Studio surface — see source-map).
+    // poses the athlete from the body pose and the contact targets above
+    // (ADR 0022), so nothing consumes them (kept for the Studio surface —
+    // see source-map).
     let handle_y = 0.62 - handle * 0.05 + feather * 0.03;
     let handle_z = 0.66 - handle * 0.22;
     let handle_rot_x = feather * 0.20;
