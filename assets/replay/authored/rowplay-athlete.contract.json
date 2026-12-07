@@ -1,6 +1,6 @@
 {
 "schema":"rowplay.replay.athlete",
-"glb":{"file":"rowplay-athlete.glb","bytes":1982036,"sha256":"378ea1803427075a4855a4633d1feda85ed4027e4b17303305ec3379f90e0c71"},
+"glb":{"file":"rowplay-athlete.glb","bytes":1982032,"sha256":"d870be45f844d4f02a4dae6a466bd35b3a28a04094d6940e2d18d78d6b5fe36a"},
 "bones":[
 {"role":"hips","joint":"athleteHips"},
 {"role":"spine","joint":"athleteSpine"},

@@ -480,3 +480,48 @@ renamed each bone's vertex group with it. The script changed nothing else.
   contract is 4,894 bytes, SHA-256
   `325f380161e1e697cc31003466854ed07a65e59575f53801cea83113a8b4702a`. The
   repeat export is byte-identical for the GLB and the contract.
+
+Modelled source review record (2026-12-08, the shoulder weights repainted).
+The heat-solved weights let each arm reach onto the chest and back: a vertex
+0.20 m behind the shoulder joint still followed the arm by more than 0.05.
+With the arm raised 100° or more, that small share on a long lever folded
+the chest and the back. Each thigh reached 0.33 m up the back in the same
+way. A script repainted both, and changed nothing else.
+
+- At each shoulder, the share of a vertex that follows the arm (the upper
+  arm and every bone below it) is the harmonic interpolant over the mesh's
+  edges, weighted by inverse length, between all of it (past 0.1228 m along
+  the upper arm) and none (more than 0.0388 m behind the joint, or more
+  than 0.1583 m from it), sharpened by an exponent of 1.4236. The four
+  numbers were fitted to the lowest symmetric Dirichlet energy of the
+  skinned triangles within 0.36 m of the shoulders and hips, over 60 poses
+  from the body solver: every 100th step of each sport's cycle. Within the
+  arm's bones, and within the others, each vertex keeps its proportions.
+  Behind the joint the arm now reaches 0.128 m at most.
+- At each hip, the leg's share is cut behind the joint, from none at
+  0.16 m from it to all at 0.26 m, fading out over the first 0.08 m along
+  the thigh, and given to the vertex's other bones in proportion. Behind
+  the joint the leg now reaches 0.242 m at most. The transition at the hip
+  itself is unchanged: repainting it like the shoulder's creased the hip at
+  the RowErg finish.
+- 3,683 of the 24,326 vertices changed. None of the 5,922 that a hand or
+  finger bone weights did, so the hands' skin is the same. The distribution
+  is now 7,357 vertices with one influence, 9,010 with two, 5,200 with
+  three and 2,759 with four.
+- Before: 1,757,504 bytes, SHA-256
+  `38394be6c6a9506aa940ca24ee34f55f191c8928d0204661c71beb8501f783e9`.
+- After: 1,743,686 bytes, SHA-256
+  `5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041`.
+- Checked in Blender, read-only on both files: every vertex position, every
+  face, its material and its smoothing, the UVs, the mesh attributes, the
+  vertex group order, the modifiers, every bone's parent, rest matrix,
+  head, tail, flags and custom properties, every pose bone's transform, the
+  objects, their parents and world matrices, the datablock lists, the
+  materials' node values, the custom properties of the scene, objects, mesh
+  and armature and the units are identical before and after. The weights
+  differ on those 3,683 vertices and on no other.
+- The GLB is 1,982,032 bytes, SHA-256
+  `d870be45f844d4f02a4dae6a466bd35b3a28a04094d6940e2d18d78d6b5fe36a`; the
+  contract is 4,894 bytes, SHA-256
+  `ab783925eb6b64e232c800f2ae39686a113b96c4d7409a00f17aeca257375899`. The
+  repeat export is byte-identical for the GLB and the contract.

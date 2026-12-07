@@ -13,7 +13,7 @@ the switch (ADR 0022); git history is its archive.
 ## Authoritative source
 
 `assets/replay/authored/rowplay-athlete.blend` is the modelled source
-(SHA-256 `38394be6c6a9506aa940ca24ee34f55f191c8928d0204661c71beb8501f783e9`).
+(SHA-256 `5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041`).
 Its objects are `rowplayAthlete` and `rowplay-athlete-root`, saved in the
 rest pose with no action.
 `ASSET_PROVENANCE.md` holds the record of its identity, with every hash in
@@ -38,10 +38,12 @@ Full height is 1.875918525 m including hair. Shoulder joint breadth is
 measurements; the joint centres and bone lengths are the GLB's rest pose.
 These counts alone do not establish quality.
 
-New anatomical bone centres, helper pivots and heat-solved skin weights are
-stored in the .blend. Four normalized influences at most are exported.
-The source distribution is 7,029 vertices with one influence, 8,921 with
-two, 4,156 with three, and 4,220 with four (28.895% single-influence).
+New anatomical bone centres, helper pivots and skin weights are stored in
+the .blend. The weights are heat-solved, with the shoulders' transition
+repainted and the thighs' reach up the back cut (`ASSET_PROVENANCE.md`,
+the record of 2026-12-08). Four normalized influences at most are exported.
+The source distribution is 7,357 vertices with one influence, 9,010 with
+two, 5,200 with three, and 2,759 with four (30.243% single-influence).
 It is a diagnostic, not a quality target. All 19 semantic and 32 helper
 hierarchies survive. Each joint is named `athlete` and then its part
 (`athleteHips`, `athleteLeftThumbProximal`), without the version prefix
@@ -53,10 +55,10 @@ the web athlete's names carry. Final palm/flesh/closure calibration is pending.
 eight material primitives in Blender 5.3.0, in the rest pose and with no
 animation: the body is posed in Rust (ADR 0022). It creates no artistic
 geometry. The repeat export is byte-identical for both GLB and contract.
-The outputs are `rowplay-athlete.glb` (1,982,036 bytes, SHA-256
-`378ea1803427075a4855a4633d1feda85ed4027e4b17303305ec3379f90e0c71`) and
+The outputs are `rowplay-athlete.glb` (1,982,032 bytes, SHA-256
+`d870be45f844d4f02a4dae6a466bd35b3a28a04094d6940e2d18d78d6b5fe36a`) and
 `rowplay-athlete.contract.json` (67 lines, SHA-256
-`325f380161e1e697cc31003466854ed07a65e59575f53801cea83113a8b4702a`).
+`ab783925eb6b64e232c800f2ae39686a113b96c4d7409a00f17aeca257375899`).
 The source SHA is required explicitly, and an incorrect SHA fails before
 the source is opened. Ordinary Cargo builds need only committed outputs.
 
@@ -180,23 +182,27 @@ native and CPU-skinned hand silhouettes agree (minimum IoU 0.9875 against
 the tools' floor of 0.97), and the eight material roles hold their source
 values in every capture.
 
-Deformation, as the share of a region's rest area compressed below half
-(the regions are the historical dominant-bone labels, so a change of
-weights moves their boundaries). The largest per region: shoulders 14.4 %
-(BikeErg top), upper arms 9.0 % (SkiErg plant), pelvis 8.6 % (BikeErg
-quarter), palms 8.2 % and digits 7.2 % (BikeErg), thighs 6.2 %, torso
-3.9 %, forearms 3.3 %; as the share of rest area whose largest principal
-(linear) stretch exceeds 2×, the upper arms 8.9 % (SkiErg pull) and every
-other region under 4 %. Against the first
-native candidate (Linux, 2026-09-27, the web's unadapted pose; its
-figures as recorded at the same commit):
+Deformation in those captures, with the heat-solved weights, as the share
+of a region's rest area compressed below half (the regions are the
+historical dominant-bone labels, so a change of weights moves their
+boundaries). The largest per region: shoulders 14.4 % (BikeErg top), upper
+arms 9.0 % (SkiErg plant), pelvis 8.6 % (BikeErg quarter), palms 8.2 % and
+digits 7.2 % (BikeErg), thighs 6.2 %, torso 3.9 %, forearms 3.3 %; as the
+share of rest area whose largest principal (linear) stretch exceeds 2×, the
+upper arms 8.9 % (SkiErg pull) and every other region under 4 %. Against
+the first native candidate (Linux, 2026-09-27, the web's unadapted pose;
+its figures as recorded at the same commit):
 
-| Region, sample | Candidate | Now |
+| Region, sample | Candidate | Heat-solved weights |
 | --- | ---: | ---: |
 | Shoulders, SkiErg recovery | 1.86 % | 1.53 % |
 | Upper arms, SkiErg recovery | 4.50 % | 3.89 % |
 | Shoulders, SkiErg pull | 11.99 % | 11.67 % |
 | Upper arms, RowErg mid-drive | 6.99 % | 7.57 % |
+
+The weights have changed since (`ASSET_PROVENANCE.md`, the record of
+2026-12-08), and none of these figures has been measured on the repainted
+athlete.
 
 ## Layer C
 
@@ -221,7 +227,8 @@ capture and the first candidate:
   worst ulnar step (1399; the record's was 1367). The thumbs are 10.9 mm
   (right) and 14.5 mm (left) off at best. The `ski` panel's rows show it.
 - **RowErg mid-drive upper-arm compression:** 7.57 % of the rest area
-  against the candidate's 6.99 %.
+  against the candidate's 6.99 %, with the heat-solved weights; not
+  measured since the repaint.
 - Not in the record, so not compared: the thumb inside the grip's
   cylinder, 20.5 mm on the RowErg handle and 17.8 mm on the BikeErg hood.
 - Unchanged and still open: the BikeErg ring finger (7.2 mm) and pinky

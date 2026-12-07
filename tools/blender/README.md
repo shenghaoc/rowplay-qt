@@ -496,7 +496,7 @@ byte-identical:
 export_to() {
   blender --background -noaudio --python-exit-code 1 \
     --python tools/blender/export_athlete.py -- \
-    --source-sha256 38394be6c6a9506aa940ca24ee34f55f191c8928d0204661c71beb8501f783e9 \
+    --source-sha256 5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041 \
     --output "$1/rowplay-athlete.glb"
 }
 rm -rf build/athlete-export build/athlete-repeat
