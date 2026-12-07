@@ -1271,6 +1271,9 @@ two candidate causes, separated by a render-cadence measurement
   workout of that sport, and drops it when a workout of another sport
   loads. `ReplayBackend` hands it workouts and shows what it reports. The
   web likewise compares like with like (`comparabilityGuard`).
+  The grey translucent shape around that rival was a second fault, which a
+  same-sport rival showed too: only the live athlete's pole parts were
+  ever scaled, so the ghost's drew at their meshes' full size.
 
 Open question, connection not chased: the review's AT-SPI drive saw the
 app **re-create its X window** on the Replay press and paint only after
