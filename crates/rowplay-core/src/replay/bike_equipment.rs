@@ -8,13 +8,16 @@
 //! geometry, Qt-free and I/O-free like the rest of
 //! `rowplay-core`.
 
-/// Femur length: `v4LeftLowerLeg` offset from `v4LeftUpperLeg` (m).
+/// Femur length: the web hero's left knee joint offset from its left hip
+/// joint (m).
 pub const ATHLETE_THIGH: f64 = 0.4915;
-/// Tibia length: `v4LeftFoot` offset from `v4LeftLowerLeg` (m).
+/// Tibia length: the web hero's left ankle joint offset from its left knee
+/// joint (m).
 pub const ATHLETE_SHIN: f64 = 0.4794;
 /// Ankle-to-sole drop (m).
 pub const ATHLETE_SOLE_DROP: f64 = 0.055;
-/// Pelvis root to femoral head: the femur starts 25 mm below `v4Hips` (m).
+/// Pelvis root to femoral head: the femur starts 25 mm below the web hero's
+/// hips joint (m).
 pub const HIP_ROOT_TO_FEMORAL_HEAD: f64 = 0.025;
 /// Knee flexion at bottom dead centre: the Holmes road-fit window is 25–35°,
 /// 30° is the middle (rad).
@@ -45,7 +48,7 @@ pub const REACH: f64 = 0.385;
 pub const FORK_RAKE: f64 = 0.05;
 /// Chainstay length (m).
 pub const CHAINSTAY: f64 = 0.41;
-/// Ischial sit-bone surface relative to `v4Hips` (m).
+/// Ischial sit-bone surface relative to the web hero's hips joint (m).
 pub const SIT_SURFACE_FROM_HIP_Y: f64 = -0.158;
 /// Perineal centreline relative to the hips (m).
 pub const PERINEUM_FROM_HIP_Y: f64 = -0.1952;
@@ -215,13 +218,14 @@ pub fn rider_pelvis_offset() -> [f64; 3] {
     [0.0, 0.0, -0.005]
 }
 
-/// Measured ischial sit surface relative to `v4Hips` (m).
+/// Measured ischial sit surface relative to the web hero's hips joint (m).
 #[must_use]
 pub fn rider_sit_surface_from_hip() -> [f64; 3] {
     [0.0, SIT_SURFACE_FROM_HIP_Y, SIT_CONTACT_Z_FROM_HIP]
 }
 
-/// Rider limb lengths, so procedural legs cannot drift from the V4 rig (m).
+/// Rider limb lengths, so procedural legs cannot drift from the web hero's
+/// rig (m).
 #[must_use]
 pub fn rider_athlete() -> [f64; 3] {
     [ATHLETE_THIGH, ATHLETE_SHIN, ATHLETE_SOLE_DROP]

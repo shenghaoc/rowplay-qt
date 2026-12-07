@@ -1,12 +1,14 @@
 # Blender Phase 5.4 — the athlete
 
-Status: **authored and posed, not yet drawn.** The athlete, its sources,
-its contract, its exporter and its pose solver are in the tree and tested.
-The app still draws the old athlete. ADR 0021's approved Route 3A is used; Route 4 has not been
+Status: **authored, posed and drawn; not accepted.** The athlete, its
+sources, its contract, its exporter and its pose solver are in the tree and
+tested, and the app draws it. Layer C and the final contact calibration
+have not started. ADR 0021's approved Route 3A is used; Route 4 has not been
 invoked.
 
 In this document "the athlete" is the modelled one. "The old athlete" is
-the copy of the web's hero athlete that the app draws.
+the copy of the web's hero athlete that the app drew before it, removed at
+the switch (ADR 0022); git history is its archive.
 
 ## Authoritative source
 
@@ -112,6 +114,48 @@ orientation and solve at most 27 times before the two agree.
   thumb's cosine to the top of the grip is then 0.947 and 0.946, and all
   five digits seat. Nothing is fitted.
 
-The wrists and forearms are measured with the anatomy checks once the
-checks move to this athlete; figures worse than the old athlete's record go
-on the Layer C list.
+## Wrists and forearms
+
+`crates/rowplay-viewmodel/tests/athlete_checks.rs` reads the posed joints
+the way a goniometer would, over the same sweep, against the normal range
+of motion (flexion 80°, extension 70°, radial deviation 20°, ulnar
+deviation 30°). Its `current` module names the athlete; the checks are the
+same ones that measured the old athlete, and its figures were the record
+until the switch. Worst angles in degrees, and the steps of 2,001 with
+either wrist outside the range:
+
+| Sport | | Flexion | Extension | Radial | Ulnar | Steps outside |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| RowErg | the athlete | 51.40 | 0.00 | 16.77 | 24.82 | 0 |
+| | the record | 63.91 | 21.35 | 0.00 | 34.97 | 335 |
+| SkiErg | the athlete | 53.91 | 127.17 | 85.82 | 79.74 | 1,634 |
+| | the record | 27.21 | 128.09 | 73.37 | 87.24 | 1,687 |
+| BikeErg | the athlete | 0.00 | 44.11 | 0.00 | 32.95 | 2,001 |
+| | the record | 0.00 | 54.73 | 0.00 | 31.70 | 2,001 |
+
+The RowErg wrist is now inside the range on every step. On the BikeErg both
+athletes are past the ulnar range on every step: the hood's frame sets it.
+
+On the SkiErg pole every orientation check passes on every step: the thumb
+toward the top of the grip (with the web's opposition this athlete's lay
+toward the tip; see the thumb above), the
+little finger on the tip side of the fist, the palm toward the shaft and
+the shaft leaving the hand on the little finger's side. The forearm's roll
+is past its normal range on 334 steps, 192 to 525; the record was 339
+steps, 183 to 521.
+
+## Layer C
+
+Each figure here is worse than the old athlete's record. None is accepted
+by being recorded; each is pinned in `athlete_checks.rs` so it cannot grow
+or move unseen, and each is judged from native captures of the plant, the
+release and the worst steps.
+
+- **RowErg radial deviation:** 16.77° against 0.00°. It is inside the 20°
+  range.
+- **SkiErg flexion:** 53.91° against 27.21°. It is inside the 80° range.
+- **SkiErg radial deviation:** 85.82° against 73.37°, both far past 20°.
+- **BikeErg ulnar deviation:** 32.95° against 31.70°, both past 30°.
+- **SkiErg forearm roll:** the steps past the range end at 525 against 521
+  and start at 192 against 183. There are fewer of them (334 against 339),
+  so it is a shift, not growth; it is listed so the captures check it.

@@ -2040,9 +2040,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
 
     // Phase 7: finger grip contacts. The scene logs
     // "replay grip <sport>: N/M digit contacts" from the applied table after
-    // each applySceneRules. Every line must match the sport's recorded closure:
-    // 10/10 for the rower and the bike, 8/10 for SkiErg. A FAILED line anywhere
-    // fails the walk: an unsolved hand must fail loudly.
+    // each applySceneRules. Every line must match the athlete's recorded
+    // closure: 8/10 for the rower, 10/10 for SkiErg and the bike. A FAILED
+    // line anywhere fails the walk: an unsolved hand must fail loudly.
     assert!(
         !combined.contains("replay grip FAILED"),
         "a sport's finger helpers did not resolve\n\napp log:\n{}",
@@ -2055,14 +2055,22 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     } else {
         &["row", "ski", "bike"]
     };
-    // Each sport's expected count is the port's own recorded closure: all ten
-    // digits close on the rower's handle and the bike's bar, and both SkiErg
-    // pinkies stay short of the pole grip (8/10). Until #85 every sport
-    // logged the rower's count, because loading a workout kept the rower's
-    // table.
+    // Each sport's expected count is the athlete's own closure
+    // (`athlete_body.rs`, `the_grip_seats_the_recorded_digits`):
+    //   - RowErg 8/10: both thumbs stay open, recorded and not accepted. The
+    //     web's 0.3 rad scull opposition was measured on the web's hand; on
+    //     this athlete's longer first thumb segment it carries the knuckle
+    //     inside the flat handle-end stop. It stays open until Blender Phase
+    //     5.4's Layer C.
+    //   - SkiErg 10/10, with the thumb toward the top of the grip, and
+    //     BikeErg 10/10.
+    // The web's own counts describe the web's hand; the pure closure keeps
+    // its web parity in rowplay-core's `grip_closure_parity`. A count does
+    // not prove contact of the deformed skin. Until #85 every sport logged
+    // the rower's count, because loading a workout kept the rower's table.
     let expected_contacts = |sport: &str| -> &'static str {
         match sport {
-            "ski" => "8/10",
+            "row" => "8/10",
             _ => "10/10",
         }
     };
@@ -2084,7 +2092,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             assert!(
                 count == expected,
                 "replay grip contacts for {sport}: expected {expected} digit contacts \
-                 (the recorded closure), got \"{count}\" in {line}\n\napp log:\n{}",
+                 (the athlete's own closure), got \"{count}\" in {line}\n\napp log:\n{}",
                 common::gate_log_lines(&combined)
             );
         }

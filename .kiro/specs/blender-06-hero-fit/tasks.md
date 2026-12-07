@@ -34,10 +34,17 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
   `the_posed_rower_oar_yaw_stays_within_its_measured_gap_of_the_web_athlete`
   pins the port's yaw within that gap. The oar, oarlock and stretcher fit
   may proceed against the port's yaw.
+  - Since the switch (2026-12-07, ADR 0022) the yaw is the body solver's,
+    solved with the athlete's own arm (`the_rower_oar_yaw_is_solved_with_the_arm`);
+    the gap above was measured on the old athlete's clip solver. Fit
+    against the yaw the app draws.
 - [ ] Measure shoulder/hip width versus cockpit opening; thigh/knee clearance;
   seat width; rail spacing; stretcher width; heel-cup placement; rigger span
   relative to torso and arms; gunwale height; cockpit beam; bow/stern
   transition; hand/grip and hand/pole contact; apparent scale.
+  - The shell's cockpit (seat, floor, stretcher, heel cups) was measured on
+    the old athlete vendored from the web (`ASSET_PROVENANCE.md`), which the
+    switch removed. Measure it again on the athlete the app draws.
 - [ ] Record values, coordinate spaces, reference basis and justified bounds
   over the relevant replay phases. Re-verify the final rendered-skin contact
   acceptance established in Phase 5, including SkiErg and BikeErg controls.

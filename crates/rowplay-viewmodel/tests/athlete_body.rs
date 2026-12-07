@@ -10,27 +10,22 @@
 //! - The pose of a step does not depend on the steps posed before it.
 //! - The grip closure seats the digits the record says it does, and the
 //!   SkiErg thumb lies along the pole toward the top of the grip.
-//! - The web hero's reach and BikeErg extension, which the reach adaptation
-//!   measures this athlete against, are the vendored V4 athlete's.
+//! - The SkiErg poles stay rigid and a planted basket stays put; the RowErg
+//!   oar's yaw is solved with the arm and keeps the authored branch.
 
 use rowplay_core::models::Sport;
-use rowplay_core::replay::bike_equipment::HOOD_RADIUS;
-use rowplay_core::replay::hand_grip::{HAND_FIST_CENTRE, hand_channel_centre};
-use rowplay_core::replay::rig_pose::solve_rig_pose;
-use rowplay_core::replay::row_equipment::SCULL_GRIP_RADIUS;
+use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{
-    BIKE_MIN_TORSO_ANGLE, BIKE_REFERENCE_EXTENSION, BodyPosed, BodySolver, ELBOW_FLEXION,
-    KNEE_FLEXION, reference_arm_reach, skin_locals,
+    BIKE_MIN_TORSO_ANGLE, BodyPosed, BodySolver, ELBOW_FLEXION, KNEE_FLEXION, skin_locals,
 };
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 use rowplay_viewmodel::replay::grip::{
-    athlete_grip_table, athlete_hand_chains, closure_options, grip_frames,
-    ski_thumb_toward_the_grip_top, warped_cycle,
+    athlete_grip_table, athlete_hand_chains, closure_options, ski_thumb_toward_the_grip_top,
+    warped_cycle,
 };
-use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
-use rowplay_viewmodel::replay::v4::read_v4;
+use rowplay_viewmodel::replay::pose::{geometry, rig_targets};
 
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
 const CONTRACT: &str =
@@ -342,7 +337,7 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
         assert_eq!(table.contacts, 5, "{side:?}: the thumb still seats");
         assert!(
             (POLE_THUMB_OPPOSE - 1.75).abs() < 1e-12,
-            "the web's value is kept for V4"
+            "the web's value stays the fallback"
         );
     }
 }
@@ -368,117 +363,74 @@ fn the_skin_carries_the_body_and_the_grip() {
     }
 }
 
-/// The web hero's reach and BikeErg extension, measured on the vendored V4
-/// athlete, which is the web hero. The reach is upper arm plus forearm at
-/// rest plus the hand offset the web's arm closes on for the sport
-/// (`gripEffectorOffsets`: the channel centre on the RowErg and the BikeErg,
-/// the fist centre on the SkiErg). The extension is the most of that reach
-/// the web's own BikeErg motion uses: the clip's shoulders to the bar. This
-/// test goes when the V4 athlete leaves the repository; the constants stay,
-/// with this derivation in their history.
+/// The poles the body solver re-places from the posed shoulders (web
+/// `placePoleArms`) keep the web's hardware contracts: the shaft stays rigid,
+/// the grip is the pole root the arm closes on, and a planted basket never
+/// moves. Only a released one may be carried with the hand.
 #[test]
-fn the_reference_reach_is_the_web_heros_measured_reach() {
-    const V4_GLB: &[u8] = include_bytes!("../../../assets/replay/rowplay-athlete-v4.glb");
-    const V4_CONTRACT: &str =
-        include_str!("../../../assets/replay/rowplay-athlete-v4.contract.json");
-    let hero = read_v4(V4_GLB, V4_CONTRACT).expect("the V4 athlete");
-    let joint = |name: &str| hero.joint_index(name).expect(name);
-    let length = |v: [f64; 3]| distance(v, [0.0; 3]);
-    let mut reach = [[0.0; 2]; 3];
-    for (slot, (side, sign)) in [("Left", -1.0), ("Right", 1.0)].into_iter().enumerate() {
-        let forearm = &hero.joints[joint(&format!("v4{side}Forearm"))];
-        let hand = &hero.joints[joint(&format!("v4{side}Hand"))];
-        assert_eq!(forearm.scale, [1.0; 3]);
-        assert_eq!(hand.scale, [1.0; 3]);
-        let structural = length(forearm.translation) + length(hand.translation);
-        let fist = [
-            sign * HAND_FIST_CENTRE[0],
-            HAND_FIST_CENTRE[1],
-            HAND_FIST_CENTRE[2],
-        ];
-        for (index, offset) in [
-            hand_channel_centre(SCULL_GRIP_RADIUS, sign),
-            fist,
-            hand_channel_centre(HOOD_RADIUS, sign),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            reach[index][slot] = structural + length(offset);
-        }
-    }
-    for (index, sport) in SPORTS.into_iter().enumerate() {
-        for value in reach[index] {
-            assert!(
-                (value - reference_arm_reach(sport)).abs() < 1e-12,
-                "{sport:?}: {value}"
-            );
-        }
-    }
-
-    let solver = PoseSolver::new(&hero).expect("the V4 solver");
-    let clip = hero.clip_for("bike").expect("the BikeErg clip");
-    let shoulders = [joint("v4LeftUpperArm"), joint("v4RightUpperArm")];
-    let mut extension = 0.0f64;
+fn the_skierg_poles_stay_rigid_and_planted_baskets_stay_put() {
+    let (_, solver) = athlete();
+    let mut planted = 0;
     for step in 0..=STEPS {
         let at = f64::from(step);
         let stroke = fallback_stroke_pose(
-            Sport::Bike,
+            Sport::Skierg,
             at / f64::from(STEPS) * std::f64::consts::TAU,
             30.0,
         );
-        let rig = solve_rig_pose(Sport::Bike, &stroke, at * 3.0, false);
-        let targets = rig_targets(&rig);
-        let time = clip_fraction(
-            stroke.cycle_frac,
-            stroke.phase,
-            stroke.drive_frac,
-            clip.drive_end,
-        ) * f64::from(clip.duration);
-        let frames = grip_frames(
-            Sport::Bike,
-            &rig,
-            targets.poles,
-            warped_cycle(stroke.warped_phase),
-        );
-        let posed = solver.pose(
-            &hero,
-            Sport::Bike,
-            clip,
-            time,
-            &targets.contacts,
-            &frames,
-            None,
-            None,
-        );
-        let mut position = vec![[0.0; 3]; hero.joints.len()];
-        let mut rotation = vec![[0.0, 0.0, 0.0, 1.0]; hero.joints.len()];
-        for (index, joint) in hero.joints.iter().enumerate() {
-            let local = &posed.locals[index];
-            let (p, r) = match joint.parent {
-                None => (local.translation, local.rotation),
-                Some(parent) => {
-                    assert!(parent < index, "the V4 joints are in hierarchy order");
-                    let moved = rotate_vec(rotation[parent], local.translation);
-                    let base = position[parent];
-                    (
-                        [base[0] + moved[0], base[1] + moved[1], base[2] + moved[2]],
-                        quat_mul(rotation[parent], local.rotation),
-                    )
-                }
-            };
-            position[index] = p;
-            rotation[index] = r;
+        let rig = solve_rig_pose(Sport::Skierg, &stroke, at * 3.0, false);
+        let SportRigPose::SkiErg(ski) = rig else {
+            panic!("a SkiErg rig")
+        };
+        let before = rig_targets(&rig).poles.expect("the procedural poles");
+        let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
+        let poles = posed.poles.expect("the SkiErg pose re-places its poles");
+        let is_planted = ski.pole_contact >= 1.0 - 1e-9;
+        for (side, pole) in poles.iter().enumerate() {
+            let shaft = distance(pole.tip, pole.root);
+            assert!(
+                (shaft - geometry::SKI_POLE_LENGTH).abs() < 1e-9,
+                "step {step} side {side}: the shaft is {shaft} m"
+            );
+            assert!((distance(pole.direction, [0.0; 3]) - 1.0).abs() < 1e-12);
+            if is_planted {
+                assert!(
+                    distance(pole.tip, before[side].tip) < 1e-12,
+                    "step {step} side {side}: a planted basket moved"
+                );
+            }
         }
-        for (slot, hand) in [targets.contacts.left_hand, targets.contacts.right_hand]
-            .into_iter()
-            .enumerate()
-        {
-            extension = extension.max(distance(hand, position[shoulders[slot]]) / reach[2][slot]);
+        planted += u32::from(is_planted);
+    }
+    assert!(planted > 0, "the sweep covers the planted window");
+}
+
+/// RowErg: the oar's yaw is solved with the arm (web `placeArms` →
+/// `solveRowerOarYaw`), finite on every step, and on the branch of the
+/// authored sweep: it never jumps to the far side of the oar's circle.
+#[test]
+fn the_rower_oar_yaw_is_solved_with_the_arm() {
+    let (_, solver) = athlete();
+    for step in 0..=STEPS {
+        let at = f64::from(step);
+        let stroke = fallback_stroke_pose(
+            Sport::Rower,
+            at / f64::from(STEPS) * std::f64::consts::TAU,
+            30.0,
+        );
+        let rig = solve_rig_pose(Sport::Rower, &stroke, at * 3.0, false);
+        let SportRigPose::Rower(rower) = rig else {
+            panic!("a RowErg rig")
+        };
+        let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
+        let yaws = posed.oar_yaw.expect("the RowErg pose solves the oar's yaw");
+        for (yaw, sign) in yaws.into_iter().zip([-1.0, 1.0]) {
+            assert!(yaw.is_finite(), "step {step}: {yaws:?}");
+            assert!(
+                (yaw - sign * rower.oar_sweep).abs() < std::f64::consts::FRAC_PI_2,
+                "step {step}: yaw {yaw} against the authored {}",
+                sign * rower.oar_sweep
+            );
         }
     }
-    assert!(
-        (extension - BIKE_REFERENCE_EXTENSION).abs() < 1e-9,
-        "{extension}"
-    );
 }

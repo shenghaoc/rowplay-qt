@@ -20,9 +20,9 @@ The owner has accepted Route 3A under
 [ADR 0021](decisions/0021-reviewed-cc0-athlete-source.md): rebuild from the
 exact reviewed CC0 Human Base Meshes v1.4.1 snapshot, with a 60k exported
 triangle target and 75k hard ceiling. Phase 5.4 is in progress in pull request
-#141 (the dependent athlete candidate), not complete;
-V4 remains the production baseline until the replacement is integrated and
-accepted. The 7.8 m shell
+#141 and the stack below it, not complete. The app draws the athlete, and
+the old athlete (V4) is removed (ADR 0022); its acceptance gates are still
+open. The 7.8 m shell
 contract, chase camera and loop remain the baseline too.
 See `docs/blender-audit.md` and `tools/blender/README.md` for completed work.
 Missing SkiErg/BikeErg venue furniture remains tracked in #121. Do not claim
@@ -139,7 +139,9 @@ pull request #141; it is not accepted. The athlete is posed in Rust from its
 own proportions, with no motion clips
 ([ADR 0022](decisions/0022-athlete-posed-in-rust.md)): its pose solver closes
 both hands on every step of the dense sweep in every sport, and the app draws
-it from the switch onward. Phases 6 and 7 have not started.
+it. Its wrist figures worse than the old athlete's record are the Layer C
+list in [the rebuild document](blender-phase5-athlete-rebuild.md). Phases 6
+and 7 have not started.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;

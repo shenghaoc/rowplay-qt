@@ -1,5 +1,10 @@
 # Phase 5.0–5.1 evidence
 
+> **Names (2026-12-07).** There is one athlete now. In this evidence "V4"
+> means the old athlete, vendored from the web and removed at the switch to
+> the modelled athlete (ADR 0022); git history is its archive. The tools
+> named here measured it; the files are kept as written.
+
 Read the [contact report](../../blender-phase5-contact-audit.md) for scope,
 methods, tolerances, classifications and the limits of each claim.
 

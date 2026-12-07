@@ -113,8 +113,8 @@ pub const KNEE_FLEXION: FlexionRange = FlexionRange {
 /// Which way each elbow points, before the side's sign is applied to `x`:
 /// out, back and a little down. This one value is chosen, not derived (ADR
 /// 0022, item 4). It is Studio's anatomical bend plane `[0.65, −0.22,
-/// −0.70]` (the hint the V4 solver gives its arms) turned by 12.4°: 10.3°
-/// further out and 7.3° less far down. It was found by trial. With Studio's
+/// −0.70]` (the hint the old clip solver gave its arms) turned by 12.4°:
+/// 10.3° further out and 7.3° less far down. It was found by trial. With Studio's
 /// plane this athlete's RowErg wrist deviated radially past the 20° normal
 /// range on 85 steps of the dense sweep (24.45° at worst); with this one it
 /// stays inside the range on every step (16.77° at worst). The per-step
@@ -158,9 +158,9 @@ pub const SKI_SPIN_PAST_OPPOSITE: f64 = std::f64::consts::FRAC_PI_2;
 
 /// The web hero's arm reach per sport, metres: upper arm plus forearm plus
 /// the distance from the wrist to the sport's grip channel centre, at rest.
-/// The web sizes its motion for that arm; measured on the V4 skeleton, which
-/// is the web hero's (`tests/athlete_body.rs` checks them while the V4 asset
-/// is in the repository).
+/// The web sizes its motion for that arm. Measured on the hero's skeleton
+/// while it was vendored (the old athlete, removed since; ADR 0022 item 4
+/// and the history of `tests/athlete_body.rs` hold the derivation).
 #[must_use]
 pub const fn reference_arm_reach(sport: Sport) -> f64 {
     match sport {
@@ -1780,6 +1780,21 @@ fn wrap(angle: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `rotation_between` turns the source onto the target however close
+    /// they are. A dead zone (an identity under 0.256 degrees, which an
+    /// earlier solver had) would leave the 0.2 degree case 0.2 degrees off.
+    #[test]
+    fn rotation_between_has_no_dead_zone() {
+        let source = [0.3, -0.5, 0.81];
+        let axis = normalise_vec(cross(source, [0.0, 1.0, 0.0]));
+        for degrees in [1e-6, 0.01, 0.2, 0.25, 0.3, 5.0] {
+            let target = rotate_vec(axis_angle(axis, f64::to_radians(degrees)), source);
+            let turned = rotate_vec(rotation_between(source, target), source);
+            let off = length(sub(turned, target)) / length(source);
+            assert!(off < 1e-12, "{degrees} degrees apart: {off} off");
+        }
+    }
 
     /// The elbow pole is Studio's bend plane turned by the angle ADR 0022
     /// discloses. By hand: the dot product of the two unit vectors is

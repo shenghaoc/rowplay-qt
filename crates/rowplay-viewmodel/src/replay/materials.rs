@@ -3,7 +3,8 @@
 //!
 //! The V3 pack ships one neutral placeholder material on purpose: product
 //! colour lives outside the GLB. The eleven `replayMaterialRole` values of
-//! `renderer3dAssets.ts` plus the three extra V4 surface roles form one enum
+//! `renderer3dAssets.ts` plus the athlete's four extra surface roles (the web's
+//! hero athlete introduced them) form one enum
 //! here; each role resolves to a `Theme.qml` token key (the single colour
 //! source for shell chrome) or, for lane paint, to the venue palette data in
 //! [`super::palette`]. QML binds `Theme[spec.theme_key]` and only the PBR
@@ -37,17 +38,17 @@ pub enum MaterialRole {
     EquipmentGrip,
     /// V3 `equipment-trim`.
     EquipmentTrim,
-    /// V4-only surface role `athlete-shorts`.
+    /// Athlete-only surface role `athlete-shorts`.
     AthleteShorts,
-    /// V4-only surface role `athlete-trim`.
+    /// Athlete-only surface role `athlete-trim`.
     AthleteTrim,
-    /// V4-only surface role `athlete-eye`.
+    /// Athlete-only surface role `athlete-eye`.
     AthleteEye,
-    /// V4-only surface role `athlete-face-detail`.
+    /// Athlete-only surface role `athlete-face-detail`.
     AthleteFaceDetail,
 }
 
-/// All roles, V3 pack order then the V4 additions.
+/// All roles, V3 pack order then the athlete-only ones.
 pub const ALL_ROLES: [MaterialRole; 15] = [
     MaterialRole::AthleteSkin,
     MaterialRole::AthleteFabric,
@@ -81,9 +82,9 @@ pub const V3_ROLES: [MaterialRole; 11] = [
     MaterialRole::EquipmentTrim,
 ];
 
-/// Ghost equipment transparency (Phase 5a spec R3.2). The V4 athlete stays
-/// opaque even as a ghost — the contract's depth rule — so only equipment
-/// and effects use this.
+/// Ghost equipment transparency (Phase 5a spec R3.2). The athlete's body
+/// stays opaque even as a ghost (the web's athlete depth rule), so only
+/// equipment and effects use this.
 pub const GHOST_EQUIPMENT_OPACITY: f32 = 0.45;
 
 impl MaterialRole {
@@ -250,7 +251,7 @@ impl RoleSpec {
     /// Opacity for this role when rendering a ghost.
     #[must_use]
     pub fn ghost_opacity(self, role: MaterialRole) -> f32 {
-        // The V4 depth contract keeps deforming skins opaque; equipment and
+        // The web's athlete depth rule keeps deforming skins opaque; equipment and
         // effects go translucent.
         if role.is_v3()
             && !matches!(

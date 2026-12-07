@@ -293,24 +293,34 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     )
     .expect("write replay_assets_meta.json");
 
-    // The V4 athlete's skin, rest hierarchy and clips, cross-checked against
-    // the vendored contract, embedded as JSON (~100 KB) so the app evaluates
-    // the clips in Rust without shipping the 4.6 MB GLB (ADR 0008).
-    let athlete_glb = assets.join("rowplay-athlete-v4.glb");
-    let contract = assets.join("rowplay-athlete-v4.contract.json");
+    // The athlete's skin, rest hierarchy and meaning, read from its GLB and
+    // checked against its contract, embedded as JSON so the app poses it in
+    // Rust (ADR 0022) without shipping the GLB itself (ADR 0008). Builds
+    // read the committed export; Blender is an authoring tool only.
+    let athlete_glb = assets.join("authored/rowplay-athlete.glb");
+    let contract = assets.join("authored/rowplay-athlete.contract.json");
     println!("cargo::rerun-if-changed={}", athlete_glb.display());
     println!("cargo::rerun-if-changed={}", contract.display());
     let athlete_bytes = std::fs::read(&athlete_glb)
         .unwrap_or_else(|error| panic!("read {}: {error}", athlete_glb.display()));
     let contract_json = std::fs::read_to_string(&contract)
         .unwrap_or_else(|error| panic!("read {}: {error}", contract.display()));
-    let athlete = rowplay_viewmodel::replay::v4::read_v4(&athlete_bytes, &contract_json)
-        .unwrap_or_else(|error| panic!("vendored V4 athlete pack fails its contract: {error}"));
+    // A contract from another export can pass every structural check, so
+    // the pair is checked first: the contract pins its GLB's length and
+    // SHA-256.
+    rowplay_viewmodel::replay::athlete::verify_export_pair(
+        &athlete_bytes,
+        &contract_json,
+        &rowplay_fixtures::sha256_hex(&athlete_bytes),
+    )
+    .unwrap_or_else(|error| panic!("the athlete GLB and its contract differ: {error}"));
+    let athlete = rowplay_viewmodel::replay::athlete::read_athlete(&athlete_bytes, &contract_json)
+        .unwrap_or_else(|error| panic!("the athlete fails its contract: {error}"));
     std::fs::write(
-        out_dir.join("replay_athlete_v4.json"),
+        out_dir.join("replay_athlete.json"),
         serde_json::to_string(&athlete).expect("serialize athlete"),
     )
-    .expect("write replay_athlete_v4.json");
+    .expect("write replay_athlete.json");
 
     // Phase 6a: every vendored venue pair (3 sports x 4 quality tiers) is
     // read back and checked against its contract at build time, so a bad bake
@@ -389,8 +399,8 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         ),
         ("rowplay-rigs-v3.glb", "Rowplay_rigs_v3.qml", "rigs", "Rigs"),
         (
-            "rowplay-athlete-v4.glb",
-            "Rowplay_athlete_v4.qml",
+            "authored/rowplay-athlete.glb",
+            "Rowplay_athlete.qml",
             "athlete",
             "Athlete",
         ),
@@ -480,11 +490,10 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     for (source, component, subdir, exported) in PACKS {
         let pack_out = module_root.join(subdir);
         std::fs::create_dir_all(&pack_out).expect("create balsam pack dir");
-        // The V4 pack carries its three authored cycle clips; balsam would
-        // turn them into auto-running `Timeline`s (plus `.qad` keyframe
-        // files), but the athlete is posed from Rust — 5b evaluates the
-        // clips itself (spec D2) — so Qt's animation system must not touch
-        // the joints. Strip the animation component at conversion time.
+        // No pack carries an animation today (the athlete is posed from
+        // Rust, ADR 0022), but a GLB that did would become auto-running
+        // `Timeline`s (plus `.qad` keyframe files) that fight the posing, so
+        // the animation component is stripped at conversion time.
         //
         // balsam is a QGuiApplication: with no display it dies initialising
         // the default platform plugin (xcb on a headless CI builder) before
@@ -504,6 +513,9 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
             generated.is_file(),
             "balsam produced no {component} for {source}"
         );
+        if exported == "Athlete" {
+            bind_athlete_materials(&generated);
+        }
         writeln!(qmldir, "{exported} 1.0 {subdir}/{component}").expect("format qmldir");
         qrc_entries.push(format!(
             "        <file alias=\"RowPlay/ReplayAssets/{subdir}/{component}\">replay-balsam/{subdir}/{component}</file>"
@@ -587,6 +599,74 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     )
     .expect("write rowplay_replay.qrc");
     rcc_binary(rcc, &qrc, &out_dir.join("rowplay_replay.rcc"));
+}
+
+/// Bind the athlete's eight material roles declaratively. The PBR values
+/// stay the reviewed asset's; the scene supplies the colours from its
+/// palette (so the athlete follows the light and dark schemes) and the
+/// ghost's opacity, through properties on the generated component. No
+/// runtime walk looks the materials up.
+fn bind_athlete_materials(path: &Path) {
+    let mut qml = std::fs::read_to_string(path).expect("read generated athlete");
+    let mut properties = String::from("    property bool ghost: false\n");
+    use rowplay_viewmodel::replay::{athlete::MATERIAL_ROLES, materials::MaterialRole};
+    for role in MATERIAL_ROLES.map(MaterialRole::as_id) {
+        let suffix = role.strip_prefix("athlete-").expect("an athlete role");
+        let property = if suffix == "face-detail" {
+            "faceDetail"
+        } else {
+            suffix
+        };
+        let material = format!("{}_material", role.replace('-', "_"));
+        let marker = format!("    PrincipledMaterial {{\n        id: {material}\n");
+        assert_eq!(qml.matches(&marker).count(), 1, "material {role}");
+        let start = qml.find(&marker).expect("counted above");
+        let end = start + qml[start..].find("    }\n").expect("material block end") + 6;
+        let original = &qml[start..end];
+        assert!(original.contains(&format!("objectName: \"{role}\"")));
+        assert!(
+            !original.contains("Texture"),
+            "the athlete has an unreviewed map"
+        );
+        let mut block = original
+            .lines()
+            .map(|line| {
+                if line.trim_start().starts_with("baseColor:") {
+                    format!("        baseColor: node.{property}Color")
+                } else {
+                    line.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        block.push('\n');
+        // The ghost draws its shorts and trim translucent (the web's
+        // `materialSpecs.ghostOpacity`), its body opaque.
+        if matches!(suffix, "shorts" | "trim") {
+            block = block.replace(
+                "alphaMode: PrincipledMaterial.Opaque",
+                "alphaMode: node.ghost ? PrincipledMaterial.Blend : PrincipledMaterial.Opaque",
+            );
+            block = block.replace(
+                "        objectName:",
+                "        opacity: node.ghost ? 0.45 : 1.0\n        objectName:",
+            );
+        }
+        qml.replace_range(start..end, &block);
+        writeln!(
+            properties,
+            "    required property color {property}Color\n    readonly property Material {property}Material: {material}"
+        )
+        .expect("format material property");
+    }
+    assert_eq!(qml.matches("PrincipledMaterial {").count(), 8);
+    assert_eq!(qml.matches("    id: node\n").count(), 1);
+    qml = qml.replacen("    id: node\n", &format!("    id: node\n{properties}"), 1);
+    std::fs::write(
+        path,
+        format!("// SPDX-License-Identifier: GPL-3.0-or-later\n{qml}"),
+    )
+    .expect("write athlete material bindings");
 }
 
 /// Blender Phase 3: the rowing environment, exported from its reviewed source

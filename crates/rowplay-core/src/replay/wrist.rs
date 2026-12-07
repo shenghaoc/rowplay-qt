@@ -2,17 +2,17 @@
 //! Hand orientation and wrist budgets (Phase 7): the port of the web's
 //! grip-frame orientation (`orientHandToGripChannel`,
 //! `refineGripSpinForWrist`, `refineGripTiltForWrist` in `handGrip.ts`) and
-//! the V4 controller's swing–twist wrist budget (`constrainWristFrame` plus
-//! the SkiErg twist-keep and pronation-share rules in
-//! `renderer3dV4Motion.ts`).
+//! the swing–twist wrist budget of the web hero's motion controller
+//! (`constrainWristFrame` plus the SkiErg twist-keep and pronation-share
+//! rules; `docs/source-map.md` names its module).
 //!
 //! Everything here is pure quaternion maths over the grip channel the
 //! [`crate::replay::hand_grip`] module owns: orienting reads the channel,
 //! the refinements spend its free spin on wrist flatness, and the budget
 //! pass redistributes excess axial rotation into the forearm instead of
 //! corkscrewing the wrist. The rest-frame axes a solve needs come from the
-//! V4 contract at runtime (T6 wires them); the unit tests below re-express the
-//! web `handGrip.test.ts` orientation suite.
+//! athlete at runtime (the view-model reads them); the unit tests below
+//! re-express the web `handGrip.test.ts` orientation suite.
 //! Evaluation order mirrors the web modules.
 
 use crate::models::Sport;
@@ -297,8 +297,9 @@ pub fn grip_tilt_angle(hand: Quat, frame: HandFrame, forearm_dir: Vec3) -> Optio
 }
 
 /// Authored rest frame a wrist-budget solve is measured against: the hand's
-/// rest orientation plus its anatomical axes in the forearm-local frame. T6
-/// collects these from the vendored V4 contract.
+/// rest orientation plus its anatomical axes in the forearm-local frame. The
+/// view-model collects these from the athlete it draws (its GLB's rest
+/// transforms and its contract's hand constants).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WristRest {
     /// The hand's rest orientation in the forearm-local frame.
@@ -313,8 +314,8 @@ pub struct WristRest {
     pub deviation_axis_local: Vec3,
 }
 
-/// Per-hand wrist metrics after a constrained solve (radians, web
-/// `ReplayV4WristMetrics`).
+/// Per-hand wrist metrics after a constrained solve (radians; the web's
+/// wrist metrics, as `docs/source-map.md` names them).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct WristMetrics {
     /// Pronation/supination the wrist itself carries relative to rest.
@@ -468,7 +469,8 @@ pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest, sport: Sport) -> 
 /// humerus about its own long axis — shoulder internal rotation — while the
 /// forearm's world orientation is restored. Returns the humerus roll, or 0
 /// below the web's 1e-6 threshold. The bone re-targeting itself rides the
-/// V4 controller (T6); this pins the portable arithmetic.
+/// body solver (`rowplay_viewmodel::replay::body`); this pins the portable
+/// arithmetic.
 #[must_use]
 pub fn ski_humerus_roll(excess_twist: f64) -> f64 {
     let roll = excess_twist * SKI_PRONATION_SHOULDER_SHARE;

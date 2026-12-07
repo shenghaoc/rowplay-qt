@@ -51,7 +51,6 @@
 | `assets/replay/environments/wood-floor/wood-floor-diffuse-512.jpg` | 74,574 | texture |
 | `assets/replay/environments/wood-floor/wood-floor-normal-gl-512.jpg` | 26,004 | texture |
 | `assets/replay/environments/wood-floor/wood-floor-roughness-512.jpg` | 66,641 | texture |
-| `assets/replay/rowplay-athlete-v4.glb` | 4,584,320 | 106,256 mesh triangles; 0 embedded images |
 | `assets/replay/rowplay-rigs-v3.glb` | 733,864 | 29,292 mesh triangles; 0 embedded images |
 | `assets/replay/venues/procedural/snow-groomed-128.png` | 10,630 | texture |
 | `assets/replay/venues/procedural/snow-groomed-64.png` | 3,044 | texture |

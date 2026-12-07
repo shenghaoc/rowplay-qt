@@ -1,5 +1,12 @@
 # Blender Phase 5.0–5.1: seat reference and contact truth
 
+Note (2026-12-07): in this document "V4" means the old athlete, vendored
+from the web and removed at the switch to the modelled athlete (ADR 0022);
+git history is its archive. There is one athlete now, with no versions.
+The Phase 5.1–5.3 audit tools measured the old athlete and read its
+files, so the commands below are those of the time: run them at the audit's
+commit.
+
 Scope: [ADR 0017](decisions/0017-athlete-contact-truth-and-hero-fit.md),
 [Phase 5 tasks](../.kiro/specs/blender-05-athlete-contact/tasks.md), and issue
 [#130](https://github.com/shenghaoc/rowplay-qt/issues/130). This report stops

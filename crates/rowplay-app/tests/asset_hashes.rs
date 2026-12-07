@@ -213,16 +213,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "6a639e0d23c6133df3a7906a8aa0ebdadfe9dba0472221dc21d7dc16fe2bcdc4",
     ),
     (
-        "rowplay-athlete-v4.contract.json",
-        27593,
-        "62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3",
-    ),
-    (
-        "rowplay-athlete-v4.glb",
-        4584320,
-        "a564a4dbd4922e2ba76ef21a23f5bf0eb1b0180846548f9d7110e55ffd8f760e",
-    ),
-    (
         "rowplay-rigs-v3.glb",
         733864,
         "31418f4808b30fa786830129b0b637fc025b6e5ddbb539d848fc8cab74806925",
