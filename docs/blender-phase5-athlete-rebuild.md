@@ -342,8 +342,10 @@ computed in Rust from the elbows' flexion and carried in the frame:
   inside the spread.
 - The 225 floats are all spoken for (28 header, 19 joints × 7, 64 of
   equipment), so the weights need new slots. That is the frame contract
-  growing, which is not this change's to decide. It is proposed
-  separately, for the owner's decision.
+  growing, which is not this change's to decide. It is proposed in
+  [ADR 0023](decisions/0023-frame-grows-for-pose-driven-channels.md), a
+  draft. The owner decides it after the SkiErg pull and the clavicle share
+  are built, on the compression that remains (2026-12-08).
 
 Until that is decided no corrective is authored. Two would come first: one
 per shoulder, driven by the arm's swing, and one per hip, driven by its
@@ -355,8 +357,10 @@ holds it nearly still (0° to 6°), so the ball joint alone takes the whole
 swing. Measured on the captured poses with the weights as they are, a share
 of one third takes the shoulders' compressed share from 11.09 % to 8.17 %
 on average and from 16.92 % to 13.68 % at worst. It is a change to the pose
-solver's law (ADR 0022), so it is proposed with the frame's growth and not
-made here.
+solver's law (ADR 0022), so it is not made here. The owner accepted it on
+2026-12-08, at about one third, as the body's own scapulohumeral rhythm
+([Layer C design](blender-phase5-layer-c-design.md#5-the-shoulders-and-hips-f)).
+It is built after the SkiErg pull and before any shoulder corrective.
 
 **The SkiErg arm rolls about its own axis between neighbouring steps.**
 Found while measuring, and not a matter of weights:
@@ -378,9 +382,22 @@ Found while measuring, and not a matter of weights:
   sign in one step.
 - It breaks ADR 0022's first rule (every step a function of the step alone,
   and continuous). It is recorded here as open, and comes before any
-  SkiErg corrective shape or release.
+  SkiErg corrective shape.
+- Its cause is in the pull's pose: the hand circles the shoulder once a
+  cycle, so the asked twist winds a full turn and no division of it is
+  continuous. That follows from the planted pole tip, the web's law. The
+  owner decided on 2026-12-08 that the pull follows the hand's arc and the
+  pole follows the hand, so the planted tip goes; it is not built. The
+  [Layer C design](blender-phase5-layer-c-design.md#1-the-skierg-pull) has
+  the measurements, the law and its acceptance.
 
 ## Layer C
+
+How these are to be closed, with the measurements behind each, is in the
+[Layer C design](blender-phase5-layer-c-design.md), which records the
+owner's decisions of 2026-12-08. Nothing in it is implemented. No SkiErg
+strap release or hand opening is planned: the hand stays closed on the
+pole.
 
 Each figure here is worse than the old athlete's record. None is accepted
 by being recorded; each is pinned in `athlete_checks.rs` so it cannot grow

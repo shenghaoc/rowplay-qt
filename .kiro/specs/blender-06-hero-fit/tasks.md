@@ -50,12 +50,19 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
   the drawn pole and the arm solve; `rowplay-core`'s
   `ski_equipment::POLE_LENGTH` is a separate constant of the same value, so
   change the two together), 73 % of the athlete's 1.876 m stature
-  (the rest mesh, hair included). The classic fitting rule is about 83 %
-  of stature, which would give 1.557 m. That rule is from search summaries,
-  not a primary source (a retailer's classic pole sizing guide, and a 2021
-  review's summary of the FIS 83 % cap): read one before citing it. The
-  length stays 1.37 m through Phase 5 (owner decision, 2026-12-03); look at
-  it in the hero views and fit it here.
+  (the rest mesh, hair included).
+  - **Decided (owner, 2026-12-08): the pole is 83 % of stature**, 1.557 m,
+    the FIS cap for classical technique (ICR Book II, article 343.8.1,
+    read in the October 2026 edition). This replaces the decision of
+    2026-12-03 that kept 1.37 m through Phase 5.
+  - The length changes in Phase 5, with the SkiErg pull of Layer C, because
+    the pull's arc depends on it
+    ([Layer C design](../../../docs/blender-phase5-layer-c-design.md#1-the-skierg-pull),
+    which links the sources). It is not built yet.
+  - Left for this phase: look at the longer pole in the hero views, and fit
+    the drawn pole (grip, strap, basket) to it. Which length the 83 %
+    measures on the drawn pole is stated when the pull is built: FIS
+    measures from the tip to the strap's highest attachment.
 - [ ] Record values, coordinate spaces, reference basis and justified bounds
   over the relevant replay phases. Re-verify the final rendered-skin contact
   acceptance established in Phase 5, including SkiErg and BikeErg controls.

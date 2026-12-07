@@ -148,7 +148,17 @@ deformation measured natively before and after
 ([the captures](evidence/blender055/README.md), the document's
 "Deformation"): the chest, back and waist are cleaner, the shoulders and
 the flexed hip are still open, and the SkiErg arm's roll between steps is a
-defect of the pose solver found on the way. Phases 6 and 7 have not started.
+defect of the pose solver found on the way. Layer C is decided and not
+started: the [Layer C design](blender-phase5-layer-c-design.md) records the
+owner's decisions of 2026-12-08. In order: the digit flesh; the thumbs; the
+SkiErg pull, where the hand follows its arc, the pole follows the hand in
+place of the web's planted tip, and the pole becomes 83 % of stature; then
+the clavicle's share of the arm's swing. The hand stays closed on the pole:
+no hand opening or strap release is planned. Corrective shapes come last
+and only if still needed; the frame's growth they need is the draft
+[ADR 0023](decisions/0023-frame-grows-for-pose-driven-channels.md), decided
+after the pull and the clavicle share are built. Phases 6 and 7 have not
+started.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;
