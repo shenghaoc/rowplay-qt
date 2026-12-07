@@ -71,11 +71,212 @@ impl AthleteJointPose {
     };
 }
 
+/// A body segment's attitude: three angles in the web's three.js Euler
+/// order (XYZ). `pitch` turns about the rig's lateral X axis, and a positive
+/// pitch tips +Y toward +Z, which is forward for the athlete, who faces +Z
+/// in every sport. `yaw` turns about Y and `roll` about Z. Radians.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Attitude {
+    /// About X: positive tips the segment forward.
+    pub pitch: f64,
+    /// About Y.
+    pub yaw: f64,
+    /// About Z.
+    pub roll: f64,
+}
+
+impl Attitude {
+    /// No rotation.
+    pub const LEVEL: Attitude = Attitude {
+        pitch: 0.0,
+        yaw: 0.0,
+        roll: 0.0,
+    };
+
+    /// A pure pitch.
+    #[must_use]
+    pub const fn pitch(pitch: f64) -> Self {
+        Attitude {
+            pitch,
+            yaw: 0.0,
+            roll: 0.0,
+        }
+    }
+
+    /// The same attitude with every angle replaced by `fallback`'s where
+    /// it is not finite.
+    #[must_use]
+    fn finite_or(self, fallback: Attitude) -> Self {
+        Attitude {
+            pitch: finite(self.pitch, fallback.pitch),
+            yaw: finite(self.yaw, fallback.yaw),
+            roll: finite(self.roll, fallback.roll),
+        }
+    }
+}
+
+/// How the procedural athlete holds its trunk and feet for one pose: the
+/// web's procedural avatars (`renderer3dRowAvatar.ts` `placeUpperBody` and
+/// its stretcher shoe, `renderer3dSkiAvatar.ts` `animate`,
+/// `renderer3dBikeAvatar.ts` `placeBikeTorso` and its pedal shoe), ported by
+/// reading them. Each attitude is a rotation away from an upright athlete
+/// standing on level feet. The view-model poses the athlete's skeleton from
+/// these through its bone roles (ADR 0022).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct BodyPose {
+    /// The pelvis, in the rig frame.
+    pub pelvis: Attitude,
+    /// The torso (chest, shoulders, neck and head together), in the rig
+    /// frame.
+    pub torso: Attitude,
+    /// The shoulder girdle, relative to the torso.
+    pub girdle: Attitude,
+    /// The neck, relative to the torso.
+    pub neck: Attitude,
+    /// The head, relative to the torso.
+    pub head: Attitude,
+    /// The feet (left, right), in the rig frame: the angle of the
+    /// stretcher's footplate or of the pedal, which the shoe is strapped to.
+    pub feet: [Attitude; 2],
+}
+
+impl BodyPose {
+    /// The same pose with every non-finite angle replaced by `fallback`'s.
+    #[must_use]
+    fn finite_or(self, fallback: BodyPose) -> Self {
+        BodyPose {
+            pelvis: self.pelvis.finite_or(fallback.pelvis),
+            torso: self.torso.finite_or(fallback.torso),
+            girdle: self.girdle.finite_or(fallback.girdle),
+            neck: self.neck.finite_or(fallback.neck),
+            head: self.head.finite_or(fallback.head),
+            feet: [
+                self.feet[0].finite_or(fallback.feet[0]),
+                self.feet[1].finite_or(fallback.feet[1]),
+            ],
+        }
+    }
+}
+
+/// RowErg trunk pitch at the catch and the finish (web `BODY_PITCH_CATCH`,
+/// `BODY_PITCH_FINISH`): forward over the feet at the catch, laid back at
+/// the finish.
+pub const ROW_BODY_PITCH_CATCH: f64 = 0.56;
+/// See [`ROW_BODY_PITCH_CATCH`].
+pub const ROW_BODY_PITCH_FINISH: f64 = -0.3;
+/// RowErg pelvis pitch at the catch and the finish (web
+/// `PELVIS_PITCH_CATCH`, `PELVIS_PITCH_FINISH`).
+pub const ROW_PELVIS_PITCH_CATCH: f64 = 0.07;
+/// See [`ROW_PELVIS_PITCH_CATCH`].
+pub const ROW_PELVIS_PITCH_FINISH: f64 = -0.105;
+/// RowErg shoe pitch on the footplate at the catch and the finish (web
+/// `ROWER_STRETCHER.shoeCatchPitch`, `shoeFinishPitch`: −35° and −42°, the
+/// toes up).
+pub const ROW_SHOE_PITCH_CATCH: f64 = -35.0 * std::f64::consts::PI / 180.0;
+/// See [`ROW_SHOE_PITCH_CATCH`].
+pub const ROW_SHOE_PITCH_FINISH: f64 = -42.0 * std::f64::consts::PI / 180.0;
+/// SkiErg pelvis counter-tilt and head gaze counter-tilt per unit of hip
+/// hinge (web `SKI_PELVIS_COUNTER_TILT`, `SKI_HEAD_GAZE_COUNTER_TILT`).
+pub const SKI_PELVIS_COUNTER_TILT: f64 = 0.14;
+/// See [`SKI_PELVIS_COUNTER_TILT`].
+pub const SKI_HEAD_GAZE_COUNTER_TILT: f64 = 0.38;
+/// BikeErg aero spine lean and the head's gaze compensation (web
+/// `BIKE_AERO_SPINE_LEAN`, `BIKE_HEAD_GAZE_COMPENSATION`).
+pub const BIKE_AERO_SPINE_LEAN: f64 = 0.8;
+/// See [`BIKE_AERO_SPINE_LEAN`].
+pub const BIKE_HEAD_GAZE_COMPENSATION: f64 = -0.47;
+/// BikeErg shoe pitch bounds on the pedal (web `BIKE_ANKLE_MIN`,
+/// `BIKE_ANKLE_MAX`): ankling is restrained, so the feet stay planted.
+pub const BIKE_ANKLE_MIN: f64 = -0.22;
+/// See [`BIKE_ANKLE_MIN`].
+pub const BIKE_ANKLE_MAX: f64 = 0.14;
+
+/// The RowErg trunk and feet (web `placeUpperBody` and the stretcher shoe).
+/// `swing` is the `spineHinge` channel, `set` `shoulderSet`, `bob`
+/// `headBob` and `legs` `legExtension`.
+fn rower_body(swing: f64, set: f64, bob: f64, legs: f64) -> BodyPose {
+    let pitch = ROW_BODY_PITCH_CATCH + swing * (ROW_BODY_PITCH_FINISH - ROW_BODY_PITCH_CATCH);
+    let lead = (set - swing) * 0.025;
+    let shoe = ROW_SHOE_PITCH_CATCH + legs * (ROW_SHOE_PITCH_FINISH - ROW_SHOE_PITCH_CATCH);
+    BodyPose {
+        pelvis: Attitude::pitch(
+            ROW_PELVIS_PITCH_CATCH
+                + swing * (ROW_PELVIS_PITCH_FINISH - ROW_PELVIS_PITCH_CATCH)
+                + lead,
+        ),
+        torso: Attitude::pitch(pitch + lead),
+        girdle: Attitude::pitch(set * 0.07),
+        neck: Attitude::pitch(-pitch * 0.08),
+        head: Attitude::pitch(-pitch * 0.32 - 0.02 + bob * 0.12),
+        feet: [Attitude::pitch(shoe); 2],
+    }
+}
+
+/// The SkiErg trunk (web `animate`): the torso hinges forward with the hip
+/// hinge, the pelvis and the gaze counter-tilt against it. The feet stand
+/// level.
+fn skierg_body(torso_pitch: f64, hinge: f64) -> BodyPose {
+    BodyPose {
+        pelvis: Attitude::pitch(-hinge * SKI_PELVIS_COUNTER_TILT),
+        torso: Attitude::pitch(torso_pitch),
+        head: Attitude::pitch(-hinge * SKI_HEAD_GAZE_COUNTER_TILT),
+        ..BodyPose::default()
+    }
+}
+
+/// The BikeErg channels [`bike_body`] reads.
+#[derive(Debug, Clone, Copy, Default)]
+struct BikeBodyChannels {
+    pelvis_rock: f64,
+    torso_sway: f64,
+    spine_lean: f64,
+    shoulder_counter_rotation: f64,
+    head_stabilization: f64,
+    /// Left pedal drive minus right (web `pedalLoadShift`).
+    load_shift: f64,
+    /// Left leg extension minus right (web `pedalExtensionShift`).
+    extension_shift: f64,
+    /// Each pedal's `ankleFlex` (left, right).
+    ankle_flex: [f64; 2],
+}
+
+/// The BikeErg trunk and feet (web `placeBikeTorso` and the pedal shoe).
+fn bike_body(c: BikeBodyChannels) -> BodyPose {
+    let shoe =
+        |flex: f64| Attitude::pitch((-0.05 + flex * 0.3).clamp(BIKE_ANKLE_MIN, BIKE_ANKLE_MAX));
+    BodyPose {
+        pelvis: Attitude {
+            pitch: c.spine_lean * 0.3 + c.extension_shift * 0.01,
+            yaw: c.load_shift * 0.024,
+            roll: c.pelvis_rock * 0.7 + c.load_shift * 0.018,
+        },
+        torso: Attitude {
+            pitch: BIKE_AERO_SPINE_LEAN + c.spine_lean * 0.9 + c.extension_shift * 0.015,
+            yaw: c.load_shift * 0.018,
+            roll: c.torso_sway * 0.58,
+        },
+        girdle: Attitude {
+            pitch: -c.spine_lean * 0.28,
+            yaw: c.load_shift * 0.024,
+            roll: c.shoulder_counter_rotation * 0.7,
+        },
+        neck: Attitude::LEVEL,
+        head: Attitude {
+            pitch: BIKE_HEAD_GAZE_COMPENSATION - c.spine_lean * 0.78,
+            yaw: -c.load_shift * 0.018,
+            roll: c.head_stabilization * 0.55,
+        },
+        feet: [shoe(c.ankle_flex[0]), shoe(c.ankle_flex[1])],
+    }
+}
+
 /// RowErg rig pose (Studio `ReplayRowerRigPose`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowerRigPose {
     /// Common athlete joint angles.
     pub joints: AthleteJointPose,
+    /// The trunk and feet the athlete is posed from.
+    pub body: BodyPose,
     /// Moving rower group height: web `graph.accents.vertical.value * 0.03`.
     pub seat_y: f64,
     /// Moving rower group Z: catch +0.26, travel −0.44 m.
@@ -107,6 +308,8 @@ pub struct RowerRigPose {
 pub struct SkiErgRigPose {
     /// Common athlete joint angles.
     pub joints: AthleteJointPose,
+    /// The trunk and feet the athlete is posed from.
+    pub body: BodyPose,
     /// Hip compression, 0 = tall, 1 = fully compressed.
     pub hip_compression: f64,
     /// Pelvis carry height in rig root space (web
@@ -206,6 +409,8 @@ pub struct PedalPosition {
 pub struct BikeErgRigPose {
     /// Common athlete joint angles.
     pub joints: AthleteJointPose,
+    /// The trunk and feet the athlete is posed from.
+    pub body: BodyPose,
     /// Crank angle, continuous, drives the pedal positions.
     pub crank_angle: f64,
     /// Wheel rotation, continuous.
@@ -227,6 +432,18 @@ pub enum SportRigPose {
     SkiErg(SkiErgRigPose),
     /// BikeErg.
     Bike(BikeErgRigPose),
+}
+
+impl SportRigPose {
+    /// The trunk and feet the athlete is posed from.
+    #[must_use]
+    pub const fn body(&self) -> &BodyPose {
+        match self {
+            SportRigPose::Rower(rig) => &rig.body,
+            SportRigPose::SkiErg(rig) => &rig.body,
+            SportRigPose::Bike(rig) => &rig.body,
+        }
+    }
 }
 
 /// Studio `ReplaySkiGripContract.AthleteProportions` — the reach the ski
@@ -343,8 +560,17 @@ fn solve_rower(pose: &StrokePose) -> RowerRigPose {
         ankle_dorsi_r: finite(ankle_dorsi, 0.0),
     };
 
+    let body = rower_body(
+        torso,
+        finite(graph.body.shoulder_set.value, 0.0),
+        finite(graph.body.head_bob.value, 0.0),
+        legs,
+    )
+    .finite_or(ROWER_UPRIGHT);
+
     RowerRigPose {
         joints,
+        body,
         seat_y: finite(graph.accents.vertical.value * 0.03, 0.0),
         seat_z: finite(seat_z, -0.1),
         handle_y: finite(handle_y, 0.72),
@@ -498,6 +724,7 @@ fn solve_skierg(pose: &StrokePose) -> SkiErgRigPose {
 
     SkiErgRigPose {
         joints,
+        body: skierg_body(torso_lean, hinge).finite_or(skierg_body(0.055, 0.0)),
         hip_compression: finite(hip_compression, 0.0),
         pelvis_y: finite(pelvis_carry_y, 0.735),
         pelvis_z: finite(pelvis_carry_z, 0.0),
@@ -560,8 +787,25 @@ fn solve_bike(pose: &StrokePose, distance: f64) -> BikeErgRigPose {
         ankle_dorsi_r: finite(graph.right_pedal.ankle_flex.value * 0.3, 0.0),
     };
 
+    let body = bike_body(BikeBodyChannels {
+        pelvis_rock: graph.body.pelvis_rock.value,
+        torso_sway: graph.body.torso_sway.value,
+        spine_lean: graph.body.spine_lean.value,
+        shoulder_counter_rotation: graph.body.shoulder_counter_rotation.value,
+        head_stabilization: graph.body.head_stabilization.value,
+        load_shift: graph.left_pedal.drive.value - graph.right_pedal.drive.value,
+        extension_shift: graph.left_pedal.leg_extension.value
+            - graph.right_pedal.leg_extension.value,
+        ankle_flex: [
+            graph.left_pedal.ankle_flex.value,
+            graph.right_pedal.ankle_flex.value,
+        ],
+    })
+    .finite_or(bike_body(BikeBodyChannels::default()));
+
     BikeErgRigPose {
         joints,
+        body,
         crank_angle: finite(crank_angle, 0.0),
         wheel_angle: finite(wheel_angle, 0.0),
         pedal_pos_l: PedalPosition {
@@ -576,12 +820,26 @@ fn solve_bike(pose: &StrokePose, distance: f64) -> BikeErgRigPose {
     }
 }
 
+/// The RowErg's neutral trunk: upright, as Studio's neutral joint pose is,
+/// with the shoes on the footplate halfway between their catch and finish
+/// pitch. The reduced pose holds it, and a non-finite channel falls back to
+/// it.
+const ROWER_UPRIGHT: BodyPose = BodyPose {
+    pelvis: Attitude::LEVEL,
+    torso: Attitude::LEVEL,
+    girdle: Attitude::LEVEL,
+    neck: Attitude::LEVEL,
+    head: Attitude::LEVEL,
+    feet: [Attitude::pitch(0.5 * (ROW_SHOE_PITCH_CATCH + ROW_SHOE_PITCH_FINISH)); 2],
+};
+
 /// The stable neutral pose per sport (Studio `reducedPose`).
 #[must_use]
 pub fn reduced_pose(sport: Sport) -> SportRigPose {
     match sport {
         Sport::Rower => SportRigPose::Rower(RowerRigPose {
             joints: AthleteJointPose::NEUTRAL,
+            body: ROWER_UPRIGHT,
             seat_y: 0.0,
             seat_z: -0.1,
             handle_y: 0.72,
@@ -601,6 +859,7 @@ pub fn reduced_pose(sport: Sport) -> SportRigPose {
                 knee_flex_r: -0.05,
                 ..AthleteJointPose::NEUTRAL
             },
+            body: skierg_body(0.055, 0.0),
             hip_compression: 0.0,
             pelvis_y: 0.735,
             pelvis_z: 0.0,
@@ -630,6 +889,7 @@ pub fn reduced_pose(sport: Sport) -> SportRigPose {
                 elbow_flex_r: 0.4,
                 ..AthleteJointPose::NEUTRAL
             },
+            body: bike_body(BikeBodyChannels::default()),
             crank_angle: 0.0,
             wheel_angle: 0.0,
             pedal_pos_l: PedalPosition {
@@ -952,5 +1212,108 @@ mod tests {
         assert_eq!(unit(f64::NAN), 0.0);
         assert_eq!(finite(f64::NEG_INFINITY, 7.0), 7.0);
         assert!((cubic_bezier(0.0, 1.0, 1.0, 1.0, 2.0) - 1.0).abs() < 1e-12);
+    }
+
+    /// The RowErg trunk laws at their ends, by hand from the web's
+    /// constants (tolerance 1e-12):
+    /// - catch (every channel 0): pelvis 0.07, torso 0.56, girdle 0, neck
+    ///   −0.08·0.56 = −0.0448, head −0.32·0.56 − 0.02 = −0.1992, shoes −35°;
+    /// - finish (every channel 1, so the shoulders' lead `(set − swing)` is
+    ///   0): pelvis −0.105, torso −0.3, girdle 0.07, neck 0.024, head
+    ///   0.096 − 0.02 + 0.12 = 0.196, shoes −42°.
+    #[test]
+    fn the_rower_trunk_swings_from_the_catch_to_the_finish() {
+        let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-12, "{a} against {b}");
+        let catch = rower_body(0.0, 0.0, 0.0, 0.0);
+        close(catch.pelvis.pitch, 0.07);
+        close(catch.torso.pitch, 0.56);
+        close(catch.girdle.pitch, 0.0);
+        close(catch.neck.pitch, -0.0448);
+        close(catch.head.pitch, -0.1992);
+        close(catch.feet[0].pitch, (-35.0f64).to_radians());
+        let finish = rower_body(1.0, 1.0, 1.0, 1.0);
+        close(finish.pelvis.pitch, -0.105);
+        close(finish.torso.pitch, -0.3);
+        close(finish.girdle.pitch, 0.07);
+        close(finish.neck.pitch, 0.024);
+        close(finish.head.pitch, 0.196);
+        close(finish.feet[1].pitch, (-42.0f64).to_radians());
+        // The shoulders lead the body by 0.025 of their head start.
+        let leading = rower_body(0.0, 1.0, 0.0, 0.0);
+        close(leading.torso.pitch, 0.56 + 0.025);
+        close(leading.pelvis.pitch, 0.07 + 0.025);
+    }
+
+    /// The SkiErg pelvis and gaze counter-tilt against the hinge (web
+    /// `SKI_PELVIS_COUNTER_TILT` 0.14, `SKI_HEAD_GAZE_COUNTER_TILT` 0.38):
+    /// a 0.5 rad hinge tilts the pelvis back 0.07 and the head 0.19.
+    #[test]
+    fn the_skierg_pelvis_and_gaze_counter_the_hinge() {
+        let body = skierg_body(0.4, 0.5);
+        assert!((body.torso.pitch - 0.4).abs() < 1e-12);
+        assert!((body.pelvis.pitch + 0.07).abs() < 1e-12);
+        assert!((body.head.pitch + 0.19).abs() < 1e-12);
+        assert_eq!(body.feet, [Attitude::LEVEL; 2]);
+    }
+
+    /// The BikeErg aero trunk at rest: the spine leans 0.8 rad, the head
+    /// looks up the road by −0.47, and each shoe sits at −0.05 on its
+    /// pedal; the ankle's pitch stays inside its bounds however far the
+    /// channel flexes.
+    #[test]
+    fn the_bike_trunk_leans_into_the_aero_position() {
+        let rest = bike_body(BikeBodyChannels::default());
+        assert!((rest.torso.pitch - 0.8).abs() < 1e-12);
+        assert!((rest.head.pitch + 0.47).abs() < 1e-12);
+        assert!((rest.feet[0].pitch + 0.05).abs() < 1e-12);
+        for flex in [-10.0, 10.0] {
+            let body = bike_body(BikeBodyChannels {
+                ankle_flex: [flex, -flex],
+                ..BikeBodyChannels::default()
+            });
+            for foot in body.feet {
+                assert!((BIKE_ANKLE_MIN..=BIKE_ANKLE_MAX).contains(&foot.pitch));
+            }
+        }
+    }
+
+    /// Every sport's solved rig carries a finite body over a whole stroke,
+    /// and the RowErg trunk spans its catch-to-finish swing.
+    #[test]
+    fn every_rig_carries_a_finite_body() {
+        for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
+            let mut pitch = (f64::INFINITY, f64::NEG_INFINITY);
+            for step in 0..200 {
+                let phase = f64::from(step) / 200.0 * std::f64::consts::TAU;
+                let stroke = fallback_stroke_pose(sport, phase, 30.0);
+                let rig = solve_rig_pose(sport, &stroke, f64::from(step) * 0.03, false);
+                let body = rig.body();
+                for attitude in [body.pelvis, body.torso, body.girdle, body.neck, body.head]
+                    .into_iter()
+                    .chain(body.feet)
+                {
+                    assert!(
+                        attitude.pitch.is_finite()
+                            && attitude.yaw.is_finite()
+                            && attitude.roll.is_finite(),
+                        "{sport:?} step {step}"
+                    );
+                }
+                pitch = (pitch.0.min(body.torso.pitch), pitch.1.max(body.torso.pitch));
+            }
+            if sport == Sport::Rower {
+                assert!(pitch.0 < -0.25 && pitch.1 > 0.5, "{pitch:?}");
+            }
+        }
+    }
+
+    /// A non-finite channel falls back to the neutral body instead of
+    /// reaching the skeleton.
+    #[test]
+    fn a_broken_channel_falls_back_to_the_neutral_body() {
+        let broken = rower_body(f64::NAN, 0.0, 0.0, 0.0).finite_or(ROWER_UPRIGHT);
+        assert_eq!(broken.torso, ROWER_UPRIGHT.torso);
+        assert_eq!(broken.pelvis, ROWER_UPRIGHT.pelvis);
+        assert!(broken.feet[0].pitch.is_finite());
     }
 }

@@ -199,6 +199,41 @@ vendored from the web, and `asset_hashes` pins both.
 The loader's own tests (`replay::athlete`) read the modelled athlete's
 export.
 
+### The body solver (2026-12-07)
+
+`rowplay-viewmodel`'s `replay::body` poses the modelled athlete from the
+step's rig pose alone (ADR 0022); the app still draws the vendored athlete
+through the V4 clip solver until the switch. What it reads, at the pinned
+web commit (the files are identical at rowplay `main`
+`539fb5ce9b66047bbd7e26722656178baeb808ad`, checked 2026-12-07):
+
+- **The trunk** (`rowplay-core`'s `rig_pose::BodyPose`):
+  `renderer3dRowAvatar.ts` `placeUpperBody` and its stretcher shoe,
+  `renderer3dSkiAvatar.ts` `animate`, `renderer3dBikeAvatar.ts`
+  `placeBikeTorso` and its pedal shoe. Each gives the pelvis, torso,
+  shoulder girdle, neck and head an attitude from the web's own channels
+  (`spineHinge`, `shoulderSet`, `headBob`, `legExtension`, the SkiErg hip
+  hinge, the BikeErg aero lean), with the web's constants.
+- **The RowErg arm** (`renderer3dRowAvatar.ts` `placeArms`,
+  `rowRig.ts` `solveRowerOarYaw`): the `armDraw` channel schedules the
+  wrist's reach for the athlete's own upper arm and forearm
+  (`rower_requested_wrist_reach`), and the oar's yaw is solved on that
+  reach about the shoulder plus the hand's channel offset (the web's
+  `reachOrigins`; its `reachCorrections` stay zero in the web).
+- **The SkiErg arm** (`renderer3dSkiAvatar.ts` `placePoleArms`,
+  `skiGripReach.ts`): the web's closure, with ADR 0022's arc, channel,
+  passes and post-release floor.
+- **The hands**: `handGrip.ts`'s closure, against the athlete's measured
+  hand frame (`HandFrame`, from the contract), solved once per sport and
+  hand from the helpers' rest transforms (`grip::athlete_grip_table`).
+
+The tests are `crates/rowplay-viewmodel/tests/athlete_body.rs`: the hands
+close, nothing jumps, the elbows and knees stay in range, a step does not
+depend on the steps before it, the grip seats the recorded digits, the
+BikeErg torso keeps its bound, and the web hero's reach and BikeErg
+extension are the vendored athlete's. The divergences are in the table
+below.
+
 The [candidate report](blender-phase5-athlete-rebuild.md) records native
 deformation regressions measured on the clip-driven candidate. The athlete
 is **not accepted**; Layer C and final contact calibration have not started.
@@ -840,3 +875,10 @@ Web wins unless stated. "Kept from Studio" means the web has no equivalent.
 | In-app version | the web has no version display (served with its own deploy metadata) | — | `Settings.appVersion` (`CARGO_PKG_VERSION`) shown as a Settings-screen line through the desktop-supplement locale key `settings.appVersion` ("Version {version}"; "Desktop supplement", Phase 4) | A release you cannot identify from inside the app makes every future bug report worse (Phase 9, R6.5); the web has no key, so the substitution is recorded here instead of inventing an id silently. |
 | Opposite unit vectors (`setFromUnitVectors`) | three.js takes its half-turn fallback only when `dot + 1 < EPSILON` | — | `rowplay-core::replay::wrist::quat_from_unit_vectors` also takes it when `dot + 1 < 1e-6` and the cross product is at rounding level (squared length under 1e-24) | A scull hand that is opposite the oar's frame asks for a half turn on every RowErg frame. Some exactly opposite pairs give `dot + 1` = one ULP of 1 with a zero cross product, which normalises to the identity: the hand flips for a single frame. A real angle that small is under `EPSILON` already, so no other input changes, and every parity test is unchanged. Found 2026-12-02 on the modelled athlete of Blender Phase 5 (its right hand, step 1561 of 2000, on arm64 and not on x86-64). Whether the vendored athlete on `main` ever met such a pair was not measured. `opposite_unit_vectors_take_a_half_turn_whatever_their_rounding` pins it. |
 | Rotation between two directions, close together | `setFromUnitVectors`: no dead zone | `rotation(from:to:)`: no dead zone | `rotation_between` (`rowplay-viewmodel`, `pose.rs`) returned the identity for directions within 0.256° (`dot > 0.99999`); the dead zone is removed | Neither source has it. It left an aligned bone up to 0.256° off its target. Every parity test and the gate are unchanged by its removal. On the modelled athlete of Blender Phase 5 it had left the SkiErg hand up to 1.2 mm open; the effect on the vendored athlete was not measured. `rotation_between_has_no_dead_zone` pins it. The copy in `equipment.rs` keeps its threshold, and this change does not touch it. Since the SkiErg arm closure the pose pass reaches that copy through `pole_rotation`, for the pole's rotation from its authored down axis only. Over the `rowplay-viewmodel` unit tests' sweeps the pole stays at least 11.4° from that axis (33,996 calls, none inside the 0.256° zone; measured 2026-12-06), so the dead zone does not apply there. |
+| Athlete motion (Blender Phase 5.4, ADR 0022) | the hero is posed from three authored cycle clips, one per sport, bent onto the contacts by IK passes (`ReplayV4MotionController`) | a procedural rig pose (`ReplayRigPose`) applied to the athlete rig (`ReplayAthleteRig.swift`) | the modelled athlete is posed with no clips (`replay::body`): the trunk from the procedural avatars' attitudes over its bone roles, analytic two-bone IK for the limbs, the grip closure for the fingers; every step a function of the step alone | The clips are sized for the hero's arm, 3.6 standard deviations long for its stature; bent onto a body they were not made for, they gave the earlier drafts two SkiErg hand solutions and a 102.1 mm wrist jump. The vendored athlete keeps the clip solver until the switch. |
+| Trunk attitude | the procedural avatars give the pelvis, torso, shoulder girdle, neck and head each an attitude (`placeUpperBody`, `animate`, `placeBikeTorso`) | one `torsoLean` angle | web; the spine takes half of the turn from the pelvis to the torso | The web's avatars have no spine joint between the pelvis and the chest; the athlete has two, and turning the spine half-way bends the trunk over both instead of folding it at one. |
+| Elbow pole | — | the anatomical bend plane `[0.65, −0.22, −0.70]` (glTF space, mirrored per side) | `[0.80, −0.10, −0.60]`: Studio's turned about 10° further out | The one chosen value in ADR 0022. With Studio's, the athlete's RowErg wrist deviated radially past the 20° normal range on 85 steps of the dense sweep (24.5° at worst); with this one, on none (16.8° at worst). |
+| RowErg grip lever | `solveRowerOarYaw` places the handle at the inboard along the shaft, without the grip's drop below it | — | the yaw solve uses the grip's own lever: the inboard and the 0.04 m drop, rotated by the blade roll (`grip_lever` in `replay::body`) | Leaving the drop out left the athlete's hands up to 12.7 mm off the handle on the solved sphere. With it, the solve is exact and the hands close to 0 mm. |
+| RowErg reach at the oar's tangency | where the scheduled reach is shorter than the nearest the oar can bring the grip, the solve pins to that nearest | — | the reach eases onto the tangency, a C¹ ramp over a squared margin of 4 × 10⁻³ m² (`ease_tangency`) | Pinned, the athlete's grip stepped 53 mm at the finish and the arm passes ran to their guard. Eased, the grip moves at most 11.3 mm a step. |
+| SkiErg floor after the release | the hand is held out on a floor of wrist reach that switches on after the release (`skiPostReleaseExtensionAuthority`) | — | the floor eases onto the arm over 20 mm of reach (`ski_floor_reach`), and where it binds the grip moves out along its line from the shoulder and a free pole tip is placed again from the moved grip (`skierg_pole_tip`) | Switched on, the floor flipped the athlete's arm between branches (263 mm in one step); eased alone, it still stepped 34 mm. Carrying the pole with the hand keeps the pole's length and the planted tip, and the wrist moves at most 11.2 mm a step. |
+| Tilt relief where the palm's plane collapses (SkiErg, RowErg) | `refineGripTiltForWrist` reads the tilt in the palm's plane, unguarded; a forearm near the palm's normal sweeps it | — | the relief takes the wrap guard of `placeArms` and fades in with the forearm's share in the palm's plane, none below 0.15, all above 0.45 (`tilt_guard`) | Near the palm's normal the projected angle sweeps with no change of pose, and the athlete's wrist stepped 28.3 mm at step 530. Guarded, 11.2 mm. |

@@ -251,6 +251,15 @@ of the athlete.
   byte-identical. The contract holds bone roles, helper roles, the measured
   hand and sole constants and the GLB pin, one record per line; joints, rest
   transforms and inverse binds are read from the GLB.
+- [x] **The body solver (ADR 0022).** `replay::body` poses the athlete from
+  the step's rig pose with no clips: the trunk from the procedural avatars'
+  attitudes over its bone roles, analytic two-bone IK with poles and joint
+  limits, the grip closure against its measured hand frame, and the reach
+  adaptation (RowErg arm authority on its own bones, SkiErg converged
+  closure, BikeErg hip hinge). Over the dense sweep the hands close to
+  0.01 mm at worst and nothing moves 28 mm in a step
+  (`tests/athlete_body.rs`; figures in
+  `docs/blender-phase5-athlete-rebuild.md`). The app does not draw it yet.
 
 - [ ] Implement only the selected route. An artistically modeled human uses a
   reviewed `.blend` source plus deterministic export/validation tooling.

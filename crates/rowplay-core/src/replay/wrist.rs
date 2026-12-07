@@ -17,9 +17,9 @@
 
 use crate::models::Sport;
 use crate::replay::hand_grip::{
-    Quat, Vec3, add_scaled, axis_angle, dot, hand_channel_centre, hand_curl_axis_thumbward,
-    hand_long_axis, hand_palm_normal_out, length, normalize, quat_inverse, quat_mul, quat_rotate,
-    scale,
+    HandFrame, Quat, Vec3, add_scaled, axis_angle, dot, hand_channel_centre,
+    hand_curl_axis_thumbward, hand_long_axis, length, normalize, quat_inverse, quat_mul,
+    quat_rotate, scale,
 };
 
 /// Wrist twist budget: pronation/supination share the wrist itself may carry
@@ -106,14 +106,53 @@ pub fn orient_hand_to_grip_channel(
     roll_reference: Vec3,
     roll_vector_local: Option<Vec3>,
 ) -> Quat {
+    orient_to_channel(
+        base,
+        hand_curl_axis_thumbward(side),
+        hand_channel_centre(radius, side),
+        shaft_thumbward,
+        roll_reference,
+        roll_vector_local,
+    )
+}
+
+/// Orient using an athlete's measured local hand frame.
+#[must_use]
+pub fn orient_hand_with_frame(
+    base: Quat,
+    side: f64,
+    radius: f64,
+    shaft_thumbward: Vec3,
+    roll_reference: Vec3,
+    roll_vector_local: Option<Vec3>,
+    frame: HandFrame,
+) -> Quat {
+    orient_to_channel(
+        base,
+        frame.thumbward(side),
+        frame.channel_centre(radius),
+        shaft_thumbward,
+        roll_reference,
+        roll_vector_local,
+    )
+}
+
+fn orient_to_channel(
+    base: Quat,
+    thumbward: Vec3,
+    channel: Vec3,
+    shaft_thumbward: Vec3,
+    roll_reference: Vec3,
+    roll_vector_local: Option<Vec3>,
+) -> Quat {
     let mut hand = base;
-    let axis = quat_rotate(hand, hand_curl_axis_thumbward(side));
+    let axis = quat_rotate(hand, thumbward);
     let target = normalize(shaft_thumbward);
     hand = quat_mul(quat_from_unit_vectors(axis, target), hand);
 
     let mut local = match roll_vector_local {
         Some(vector) => normalize(vector),
-        None => normalize(hand_channel_centre(radius, side)),
+        None => normalize(channel),
     };
     local = quat_rotate(hand, local);
     let mut reference = normalize(roll_reference);
@@ -144,21 +183,56 @@ pub fn refine_grip_spin_for_wrist(
     forearm_dir: Vec3,
     max_palm_deviation: f64,
 ) -> Quat {
-    let shaft = normalize(shaft_dir);
-    let mut long = quat_rotate(hand, hand_long_axis(side));
-    long = add_scaled(long, shaft, -dot(long, shaft));
-    let mut forearm = add_scaled(forearm_dir, shaft, -dot(forearm_dir, shaft));
-    if dot(long, long) < 1e-8 || dot(forearm, forearm) < 1e-6 {
+    refine_grip_spin_with_axis(
+        hand,
+        hand_long_axis(side),
+        shaft_dir,
+        forearm_dir,
+        max_palm_deviation,
+    )
+}
+
+/// Spend axial spin using the current athlete's measured hand long axis.
+#[must_use]
+pub fn refine_grip_spin_with_axis(
+    hand: Quat,
+    long_axis: Vec3,
+    shaft_dir: Vec3,
+    forearm_dir: Vec3,
+    max_palm_deviation: f64,
+) -> Quat {
+    let Some(angle) = grip_spin_angle(hand, long_axis, shaft_dir, forearm_dir) else {
         return hand;
-    }
-    long = normalize(long);
-    forearm = normalize(forearm);
-    let angle = dot(cross(long, forearm), shaft).atan2(dot(long, forearm));
+    };
     let clamped = angle.clamp(-max_palm_deviation, max_palm_deviation);
     if clamped.abs() < 1e-6 {
         return hand;
     }
-    quat_mul(axis_angle(shaft, clamped), hand)
+    quat_mul(axis_angle(normalize(shaft_dir), clamped), hand)
+}
+
+/// The signed angle about the shaft from the hand's long axis to the
+/// forearm, both projected across the shaft: the spin
+/// [`refine_grip_spin_with_axis`] spends. `None` where either projection
+/// vanishes. It wraps at ±π, where the hand's long axis points back along
+/// the forearm.
+#[must_use]
+pub fn grip_spin_angle(
+    hand: Quat,
+    long_axis: Vec3,
+    shaft_dir: Vec3,
+    forearm_dir: Vec3,
+) -> Option<f64> {
+    let shaft = normalize(shaft_dir);
+    let mut long = quat_rotate(hand, long_axis);
+    long = add_scaled(long, shaft, -dot(long, shaft));
+    let mut forearm = add_scaled(forearm_dir, shaft, -dot(forearm_dir, shaft));
+    if dot(long, long) < 1e-8 || dot(forearm, forearm) < 1e-6 {
+        return None;
+    }
+    long = normalize(long);
+    forearm = normalize(forearm);
+    Some(dot(cross(long, forearm), shaft).atan2(dot(long, forearm)))
 }
 
 /// Let a held shaft run diagonally across the palm to relieve remaining wrist
@@ -173,22 +247,53 @@ pub fn refine_grip_tilt_for_wrist(
     max_tilt: f64,
     strength: f64,
 ) -> Quat {
-    let normal = normalize(quat_rotate(hand, hand_palm_normal_out(side)));
-    let mut long = quat_rotate(hand, hand_long_axis(side));
-    long = add_scaled(long, normal, -dot(long, normal));
-    let mut forearm = add_scaled(forearm_dir, normal, -dot(forearm_dir, normal));
-    if dot(long, long) < 1e-8 || dot(forearm, forearm) < 1e-6 {
+    refine_grip_tilt_with_frame(
+        hand,
+        HandFrame::legacy(side),
+        forearm_dir,
+        comfort,
+        max_tilt,
+        strength,
+    )
+}
+
+/// Relieve wrist bend in the current athlete's measured palm plane.
+#[must_use]
+pub fn refine_grip_tilt_with_frame(
+    hand: Quat,
+    frame: HandFrame,
+    forearm_dir: Vec3,
+    comfort: f64,
+    max_tilt: f64,
+    strength: f64,
+) -> Quat {
+    let Some(angle) = grip_tilt_angle(hand, frame, forearm_dir) else {
         return hand;
-    }
-    long = normalize(long);
-    forearm = normalize(forearm);
-    let angle = dot(cross(long, forearm), normal).atan2(dot(long, forearm));
+    };
+    let normal = normalize(quat_rotate(hand, frame.palm_normal));
     let excess = (angle.abs() - comfort).max(0.0);
     let clamped = angle.signum() * excess.min(max_tilt) * strength.clamp(0.0, 1.0);
     if clamped.abs() < 1e-6 {
         return hand;
     }
     quat_mul(axis_angle(normal, clamped), hand)
+}
+
+/// The signed angle in the palm plane from the hand's long axis to the
+/// forearm: the bend [`refine_grip_tilt_with_frame`] relieves. `None` where
+/// either projection vanishes. It wraps at ±π.
+#[must_use]
+pub fn grip_tilt_angle(hand: Quat, frame: HandFrame, forearm_dir: Vec3) -> Option<f64> {
+    let normal = normalize(quat_rotate(hand, frame.palm_normal));
+    let mut long = quat_rotate(hand, frame.long_axis);
+    long = add_scaled(long, normal, -dot(long, normal));
+    let mut forearm = add_scaled(forearm_dir, normal, -dot(forearm_dir, normal));
+    if dot(long, long) < 1e-8 || dot(forearm, forearm) < 1e-6 {
+        return None;
+    }
+    long = normalize(long);
+    forearm = normalize(forearm);
+    Some(dot(cross(long, forearm), normal).atan2(dot(long, forearm)))
 }
 
 /// Authored rest frame a wrist-budget solve is measured against: the hand's
@@ -373,21 +478,21 @@ pub fn ski_humerus_roll(excess_twist: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::replay::hand_grip::{hand_channel_centre, hand_curl_axis_thumbward};
+    use crate::replay::hand_grip::{
+        hand_channel_centre, hand_curl_axis_thumbward, hand_palm_normal_out,
+    };
 
     /// Shortest-arc angle between two orientations (three.js `angleTo`).
     fn quat_angle(left: Quat, right: Quat) -> f64 {
         2.0 * quat_dot(left, right).abs().clamp(-1.0, 1.0).acos()
     }
 
-    /// Exactly opposite unit vectors must give a half turn, whatever their
-    /// rounding. A scull hand that is opposite the oar's frame asks for one
-    /// on every RowErg frame, and some such pairs give `dot + 1` = one ULP
-    /// of 1 with a zero cross product, which the web's test alone reads as
-    /// the identity (measured 2026-12-02 on arm64 with the modelled athlete
-    /// of Blender Phase 5: its right hand flipped for one frame). The sweep
-    /// walks that construction over the oar's yaw range; without the
-    /// cross-product test it fails within the first 100 yaws.
+    /// Opposite vectors always get a half turn. The athlete's right scull
+    /// hand asks for one on every RowErg frame, and at step 1561 of 2000
+    /// its `dot + 1` was one ULP of 1 with a zero cross product (measured
+    /// 2026-12-02, arm64), which the web's test alone reads as the identity.
+    /// The sweep walks that construction over the oar's yaw range; without
+    /// the cross-product test it fails within the first 100 yaws.
     #[test]
     fn opposite_unit_vectors_take_a_half_turn_whatever_their_rounding() {
         let opposite = |base: Quat| {
@@ -503,6 +608,29 @@ mod tests {
         assert!(rotation <= 0.2 + 1e-9);
         let axis = quat_rotate(after, hand_curl_axis_thumbward(1.0));
         assert!(dot(axis, shaft_dir) > 0.9999);
+    }
+
+    /// The spin angle is what the relief spends: spending all of it leaves
+    /// none, and with no projection across the shaft there is no angle.
+    #[test]
+    fn the_spin_angle_is_what_the_relief_spends() {
+        let shaft_dir = [0.0, 0.0, 1.0];
+        let long_axis = HandFrame::legacy(1.0).long_axis;
+        let before = orient_hand_to_grip_channel(
+            [0.0, 0.0, 0.0, 1.0],
+            1.0,
+            SCULL_RADIUS,
+            shaft_dir,
+            [0.0, -1.0, 0.0],
+            None,
+        );
+        let forearm = normalize([0.3, 1.0, 0.2]);
+        let angle = grip_spin_angle(before, long_axis, shaft_dir, forearm).expect("angle");
+        assert!(angle.abs() > 0.1);
+        let after = refine_grip_spin_with_axis(before, long_axis, shaft_dir, forearm, 4.0);
+        let left = grip_spin_angle(after, long_axis, shaft_dir, forearm).expect("angle");
+        assert!(left.abs() < 1e-9, "{left}");
+        assert!(grip_spin_angle(before, long_axis, shaft_dir, shaft_dir).is_none());
     }
 
     #[test]
