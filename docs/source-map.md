@@ -301,6 +301,40 @@ Equipment and the corrected seat/pelvis remain fixed. Any further posture or
 fit change requires a separate owner decision. Phase 5 remains open; Phases
 6 and 7 remain unstarted.
 
+## Blender Phase 7.0 water-effects audit (2026-12-07)
+
+Reference check: fetched both repositories' current `main`. rowplay `main` is
+at `539fb5ce9b66047bbd7e26722656178baeb808ad`, 27 commits past the pin;
+rowplay-studio `main` is still `3d406a5b7677372de35fb0817c7133a2589c6564`.
+The web sources below were read at the pin `173c6fa`, which stays. They were
+read, not run (ADR 0020). Nothing was copied or ported: this is an audit and
+a plan (`.kiro/specs/blender-07-water-polish/design.md`, whose section 5
+writes down the web's values with their file:line references).
+
+| Web source | Rust today | Status |
+| --- | --- | --- |
+| `renderer3d.ts` `WakeTrail` (`:732-815`), built at `:1220-1227`, driven by `advanceWake` (`:3226-3230`) from the change in replay distance, at 4.15 m (RowErg) or 1.6 m behind the lane placement (`:2813-2819`, `:2931-2937`) | none | Not ported. Planned for slice 7.1 as a Qt particle emitter at the stern |
+| `renderer3d.ts` catch spray and drive mist (`:1229-1239`, `:2821-2886`), `strokeModel.ts` `catchTransitions` (`:373-382`), `motion.ts` `ParticlePool` (`:85`) | `motion::ParticlePool`, `motion::catch_events`, `stroke_model::catch_transitions`: ported, unit-tested, no consumer | Not drawn. Planned for slice 7.1, which removes `ParticlePool` (Qt's particle system does its job) and consumes `catch_transitions` |
+| `renderer3d.ts` `QUALITY` `wake`, `sprayParticles`, `sprayPerCatch` (`:65-138`): 0/20/32/52, 0/64/80/112, 0/7/8/10 | `quality::RenderQuality::budgets`: 0/16/28/44, 0/40/48/72, 0/4/4/6, sent to QML as `wakeCap` and `sprayCap` and read by nothing | The port's values are the web's table before rowplay#171 (`da0dc73`), taken through Studio's Phase 8D (`31bbef9`). Owner decision (2026-12-07): adopt the web's current values. The code changes in slice 7.1 |
+| `renderer.ts` `COLORS_*.foam` (`:92`, `:118`), used by the 3D spray material (`renderer3d.ts:1234`, `:2408`) | `theme::COLORS_LIGHT.foam` / `COLORS_DARK.foam`, no test and no consumer | Planned for both the trail and the spray; the web's trail is fixed white |
+| Blade puddles, hull-side foam | none | The 3D web draws neither. `renderer.ts:1480-1486` draws blade-tip foam in 2D only. Blade puddles are not built (owner decision, 2026-12-07) |
+
+Owner direction (2026-12-07): the effects are Qt Quick 3D Particles declared
+in QML, random like the web's; Rust keeps catches, side, the blade's position,
+blade-in-water and speed. What still diverges from the web, recorded before
+any code. None is built yet; the slice that builds one moves its row to
+"Divergences recorded by the Rust port".
+
+| Topic | Web | Rust / Qt (planned) | Reason |
+| --- | --- | --- | --- |
+| Wake trail's length | The newest n stamps, one each 0.18 m of scene travel (`renderer3d.ts:763`, `:768-770`), whatever the speed | Particles emitted at speed / 0.18 m a second, each with a life span in seconds chosen so about n are alive | Qt's particles live by time, not by count. At a steady speed the two agree |
+| Wake fade and spread | Opacity `√f · f · 0.22`, scale `0.42 + (1 − f) · 0.48`, drift alternating port and starboard (`:792-800`) | Qt's fade and end scale over the particle's life; a random sideways drift | Qt's particle properties, set to look like the web's |
+| Wake's start | The lane placement moved 4.15 m back along the tangent, ignoring the stroke surge (`:2813-2819`) | The emitter sits at the stern of the rig and follows the hull's surge | An emitter on the hull, and no particle laid under it |
+| Wake after a seek | Empty, then regrows (`:3226-3230`) | Laid again at once with positioned bursts | Owner direction: a moving boat never sits without a trail |
+| Spray's start point | The lane placement moved 2.2 m sideways (`sprayOffset`, `:644`; `:2830-2839`), whatever the oars do | The emitter sits on the blade, at its tip | A fixed offset would put spray beside a blade that enters elsewhere, and Blender Phase 6 can move the blade |
+| Drive mist | Its own smaller, slower droplets, a 35 % chance per frame and side, stopped when the pool is over 55 % full (`:2850-2876`) | The catch burst's emitter and droplets, at 21 a second a side | One emitter for both (owner direction) |
+| Spray effort | Velocity and size scale with the stroke's intensity, 0.85 to 1.70 (`:2833`) | Not scaled | Less to carry from Rust; added later if the spray reads flat |
+
 ## Blender Phase 5.0–5.1 contact audit (2026-09-27)
 
 Started from live `main` `2b13e718f4102add40b461d8d581fd5a87cd2da5`;
@@ -378,7 +412,7 @@ and provenance.
 | --- | --- |
 | [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Step 5.0 is the correction tracked in #130 and a frozen seat/pelvis reference. Step 5.1 traces equipment → logical target → wrist/hand/digit bones and helpers → skinned mesh → Qt contact. RowErg target parity at 1e-9 and 10/10 digit closure do not prove visible contact; SkiErg's 8/10 closure (both pinkies short), pole/plant motion history and visible failure are separate questions. BikeErg is the control. Then audit V4 geometry, deformation and presentation, run a material/normal-only experiment, set a triangle budget before substantial modeling, and stop for owner decision. Approved implementation calibrates helpers/contact to the final mesh. |
 | [6](../.kiro/specs/blender-06-hero-fit/tasks.md) | After the selected athlete is implemented, integrate athlete and equipment numerically and against real single-scull photos (catch, finish, half-slide recovery; several body types; URLs/provenance). Re-verify skinned-hand contact. Only a remaining mismatch justifies shell mid-body/cockpit reshaping, preserving 7.8 m length, grip semantics and the oarlock/rig contract unless separately decided, plus slender bow/stern. |
-| [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish after hero fit. Consume authoritative replay motion; no independent speed/distance model, world scrolling or circular-course compression compensation. |
+| [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish, after Phase 6's numerical acceptance merged (ADR 0017 decision 6, owner decision 2026-12-11); Phase 6's visual acceptance is #259's and is not waited for. Consume authoritative replay motion; no independent speed/distance model, world scrolling or circular-course compression compensation. Phase 7.0's audit is the section "Blender Phase 7.0 water-effects audit" above. |
 
 The Phase 5 evidence links to the current tests and the chronological parity
 records; historical corrected SkiErg deltas are not claimed as current
