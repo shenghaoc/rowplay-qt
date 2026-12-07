@@ -23,7 +23,9 @@ import json
 from pathlib import Path
 import sys
 
-from export_athlete import SOURCE, accessor, inspect_source, read_glb, require, sha
+# Blender's --python does not put the script's folder on sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from export_athlete import SOURCE, accessor, inspect_source, read_glb, require, sha  # noqa: E402
 
 GLB = SOURCE.with_suffix('.glb')
 SCHEMA = 'rowplay.athlete.masks'

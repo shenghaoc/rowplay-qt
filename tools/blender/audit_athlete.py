@@ -43,6 +43,44 @@ def stretch(rest, posed, triangles):
     return small,large,valid
 
 
+def weighted_quantile(values, weights, q):
+    """The value below which a share `q` of the total weight lies."""
+    order = np.argsort(values)
+    cumulative = np.cumsum(weights[order])
+    return float(values[order][np.searchsorted(cumulative, q*cumulative[-1])])
+
+
+# The joints a deformation is judged at, each a sphere about the joint's
+# rest centre: (region, the joint's part on each side, radius in metres).
+# The radii are about 0.4 of the upper arm, 0.35 of the forearm, half the
+# hand, 0.3 of the thigh and 0.25 of the shin of the modelled athlete, so
+# neighbouring spheres on a limb never meet.
+JOINT_REGIONS = (('shoulders', 'UpperArm', 0.12), ('elbows', 'Forearm', 0.09),
+                 ('wrists', 'Hand', 0.06), ('hips', 'UpperLeg', 0.14), ('knees', 'LowerLeg', 0.11))
+
+
+def joint_regions(rest, centres):
+    """Each rest vertex's joint region, from the rest pose alone.
+
+    `centres` maps a joint's name to its rest centre. The regions do not
+    read the skin weights, so a change of weights leaves every boundary
+    where it was and two exports compare triangle for triangle. The torso
+    is the slab between the hip joints' and the neck joint's heights, inside
+    the shoulder joints' breadth, outside the shoulder and hip spheres: in
+    the rest pose the arms hang outside that breadth.
+    """
+    labels = np.full(len(rest), '', dtype='<U9')
+    for label, part, radius in JOINT_REGIONS:
+        for side in ('Left', 'Right'):
+            centre = np.asarray(centres['athlete'+side+part])
+            labels[np.linalg.norm(rest-centre, axis=1) <= radius] = label
+    breadth = abs(centres['athleteLeftUpperArm'][0])
+    low, high = centres['athleteLeftUpperLeg'][1], centres['athleteNeck'][1]
+    slab = (np.abs(rest[:,0]) < breadth) & (rest[:,1] > low) & (rest[:,1] < high)
+    labels[slab & (labels == '')] = 'torso'
+    return labels
+
+
 def region(name):
     if any(s in name for s in ['Index','Middle','Ring','Pinky','Thumb']): return 'digits'
     for suffix,label in [('Clavicle','shoulders'),('UpperArm','upper_arms'),('Forearm','forearms'),

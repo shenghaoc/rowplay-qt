@@ -18,7 +18,8 @@ import numpy as np
 from contact_skin import (ROOT, Glb, skin, matrix, transform, project, native_view,
                           surface_distance, sampled_surface, equipment, mesh_surface,
                           cylinder_sdf)
-from audit_athlete import stretch, triangle_metrics, stats, region
+from audit_athlete import (stretch, triangle_metrics, stats, region, joint_regions,
+                           weighted_quantile)
 from athlete_evidence import sha, verify_capture
 
 
@@ -98,7 +99,39 @@ def validate_mask(glb, masks, record, output):
                 iou=float((a&b).sum()/(a|b).sum()),alpha_min=int(image[:,:,3].min()))
 
 
+def rest_centres(glb):
+    """Each skin joint's rest centre, from the inverse bind matrices."""
+    names = [glb.json['nodes'][i]['name'] for i in glb.json['skins'][0]['joints']]
+    inverse = glb.accessor(glb.json['skins'][0]['inverseBindMatrices']).reshape(-1,4,4).transpose(0,2,1)
+    return {name: np.linalg.inv(m)[:3,3] for name, m in zip(names, inverse)}
+
+
+def region_row(q, area, small, large):
+    """One region's measures over its triangles `q`.
+
+    Besides the extremes, three figures weigh every triangle by its rest
+    area: the share of the surface the pose keeps (`area_kept`, below 1
+    where the skin loses surface), and the principal stretches a twentieth
+    of the surface lies beyond (`min_stretch_p05`, `max_stretch_p95`).
+    """
+    ratio = small*large
+    return {'triangles':int(q.sum()),'rest_area_m2':float(area[q].sum()),
+            'area_ratio':stats(ratio[q]),'min_stretch':stats(small[q]),'max_stretch':stats(large[q]),
+            'area_kept':float((area[q]*ratio[q]).sum()/area[q].sum()),
+            'min_stretch_p05':weighted_quantile(small[q],area[q],.05),
+            'max_stretch_p95':weighted_quantile(large[q],area[q],.95),
+            'rest_area_fraction_compressed_below_half':float(area[q & (ratio<.5)].sum()/area[q].sum()),
+            'rest_area_fraction_stretched_over_two':float(area[q & (large>2)].sum()/area[q].sum())}
+
+
 def deformation(glb, masks, record):
+    """A sample's stretch per region, under two labellings.
+
+    `regions` labels each triangle by the bone that moves it most, as the
+    earlier records do; a change of weights moves those boundaries.
+    `joints` labels it from the rest pose alone (`joint_regions`), so two
+    exports of the athlete compare over the same triangles.
+    """
     world,t,_,rest,w,joints = skin_all(glb,masks,record)
     posed = transform(world,np.linalg.inv(matrix(record['rig'])))
     small,large,valid = stretch(rest,posed,t)
@@ -107,13 +140,13 @@ def deformation(glb, masks, record):
     labels = np.array([region(names[i]) for i in joints[np.arange(len(w)),np.argmax(w,axis=1)]])
     tl = labels[t]
     tri_labels = np.where((tl[:,0]==tl[:,1])|(tl[:,0]==tl[:,2]),tl[:,0],np.where(tl[:,1]==tl[:,2],tl[:,1],tl[:,0]))
-    result = {'name':record['name'], 'regions':{}}
+    result = {'name':record['name'], 'regions':{}, 'joints':{}}
     for label in sorted(set(tri_labels)):
-        q = (tri_labels==label)&valid
-        result['regions'][label] = {'triangles':int(q.sum()),'rest_area_m2':float(area[q].sum()),
-            'area_ratio':stats((small*large)[q]),'min_stretch':stats(small[q]),'max_stretch':stats(large[q]),
-            'rest_area_fraction_compressed_below_half':float(area[q & (small*large<.5)].sum()/area[q].sum()),
-            'rest_area_fraction_stretched_over_two':float(area[q & (large>2)].sum()/area[q].sum())}
+        result['regions'][label] = region_row((tri_labels==label)&valid,area,small,large)
+    jl = joint_regions(rest,rest_centres(glb))[t]
+    for label in sorted(set(jl[:,0])-{''}):
+        # A triangle belongs to a joint region when all its corners do.
+        result['joints'][label] = region_row(np.all(jl==label,axis=1)&valid,area,small,large)
     return result
 
 
