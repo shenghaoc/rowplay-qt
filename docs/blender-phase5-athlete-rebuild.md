@@ -102,6 +102,16 @@ orientation and solve at most 27 times before the two agree.
 - **Stateless:** a step posed after a scrub backwards, or by a fresh
   solver, is bit for bit the step posed in order.
 
+- **The SkiErg thumb** (owner decision, 2026-12-03) lies along the pole
+  toward the top of the grip. The web opposes it by 1.75 rad, which folds
+  it across the fingers toward the tip (on this athlete, cosine −0.914 to
+  the top of the grip). The athlete's opposition is derived
+  (`grip::ski_thumb_toward_the_grip_top`): the thumb laid along the pole,
+  toward the top, then turned toward the pole until the closure's own solve
+  puts its pad on the surface, −0.674 rad left and −0.670 rad right. The
+  thumb's cosine to the top of the grip is then 0.947 and 0.946, and all
+  five digits seat. Nothing is fitted.
+
 The wrists and forearms are measured with the anatomy checks once the
 checks move to this athlete; figures worse than the old athlete's record go
 on the Layer C list.

@@ -8,7 +8,8 @@
 //!   each move less than 28 mm a step.
 //! - Elbows and knees stay inside their normal range.
 //! - The pose of a step does not depend on the steps posed before it.
-//! - The grip closure seats the digits the record says it does.
+//! - The grip closure seats the digits the record says it does, and the
+//!   SkiErg thumb lies along the pole toward the top of the grip.
 //! - The web hero's reach and BikeErg extension, which the reach adaptation
 //!   measures this athlete against, are the vendored V4 athlete's.
 
@@ -24,7 +25,10 @@ use rowplay_viewmodel::replay::body::{
     KNEE_FLEXION, reference_arm_reach, skin_locals,
 };
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
-use rowplay_viewmodel::replay::grip::{athlete_grip_table, grip_frames, warped_cycle};
+use rowplay_viewmodel::replay::grip::{
+    athlete_grip_table, athlete_hand_chains, closure_options, grip_frames,
+    ski_thumb_toward_the_grip_top, warped_cycle,
+};
 use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
 use rowplay_viewmodel::replay::v4::read_v4;
 
@@ -261,6 +265,85 @@ fn the_grip_seats_the_recorded_digits() {
             assert_eq!(table.digits, 5, "{sport:?} {side:?}");
             assert_eq!(table.contacts, contacts, "{sport:?} {side:?}");
         }
+    }
+}
+
+/// SkiErg: the thumb lies along the pole toward the top of the grip, never
+/// toward the tip. The web's opposition (1.75 rad) folds it the other way,
+/// across the fingers; the athlete's is derived
+/// (`grip::ski_thumb_toward_the_grip_top`). Measured in the hand's frame, on
+/// the posed chain from the thumb's root to its last joint, against the
+/// pole's direction toward the top of the grip.
+#[test]
+fn the_skierg_thumb_lies_toward_the_grip_top() {
+    use rowplay_core::replay::ski_equipment::POLE_THUMB_OPPOSE;
+    use rowplay_viewmodel::replay::athlete::{Digit, Segment};
+    let (athlete, solver) = athlete();
+    for side in Side::BOTH {
+        let frame = solver.hand_frame(side);
+        let table = athlete_grip_table(&athlete, Sport::Skierg, side, frame).expect("the grip");
+        let hand = athlete.joint(BoneRole::sided(side, Limb::Hand));
+        let thumb = |segment| {
+            athlete
+                .helper(side, Some(Digit::Thumb), segment)
+                .expect("the thumb")
+        };
+        // Each joint's position in the hand's frame, with the grip's
+        // rotations on the helpers it poses.
+        let in_hand = |joint: usize| {
+            let mut path = vec![joint];
+            while let Some(parent) = athlete.joints[*path.last().expect("a joint")].parent {
+                if parent == hand {
+                    break;
+                }
+                path.push(parent);
+            }
+            let mut position = [0.0; 3];
+            let mut rotation = [0.0, 0.0, 0.0, 1.0];
+            for &node in path.iter().rev() {
+                let rest = &athlete.joints[node];
+                let moved = rotate_vec(rotation, rest.translation);
+                position = [
+                    position[0] + moved[0],
+                    position[1] + moved[1],
+                    position[2] + moved[2],
+                ];
+                let local = table
+                    .poses
+                    .iter()
+                    .find(|(name, _)| *name == rest.name)
+                    .map_or(rest.rotation, |(_, rotation)| *rotation);
+                rotation = quat_mul(rotation, local);
+            }
+            position
+        };
+        let (root, last) = (
+            in_hand(thumb(Segment::Proximal)),
+            in_hand(thumb(Segment::Distal)),
+        );
+        let along = [last[0] - root[0], last[1] - root[1], last[2] - root[2]];
+        let top = frame.thumbward(side.sign());
+        let cosine =
+            (along[0] * top[0] + along[1] * top[1] + along[2] * top[2]) / distance(along, [0.0; 3]);
+        let oppose = ski_thumb_toward_the_grip_top(
+            &athlete_hand_chains(&athlete, side).expect("the hand"),
+            side,
+            frame,
+            &closure_options(Sport::Skierg, side.sign()),
+        )
+        .expect("an opposition that seats the thumb");
+        eprintln!(
+            "{side:?} thumb: opposition {oppose:.4} rad, cosine to the top of the grip {cosine:.3}"
+        );
+        assert!(
+            cosine > 0.5,
+            "{side:?}: the thumb's cosine to the top of the grip is {cosine:.3}"
+        );
+        assert_eq!(table.contacts, 5, "{side:?}: the thumb still seats");
+        assert!(
+            (POLE_THUMB_OPPOSE - 1.75).abs() < 1e-12,
+            "the web's value is kept for V4"
+        );
     }
 }
 

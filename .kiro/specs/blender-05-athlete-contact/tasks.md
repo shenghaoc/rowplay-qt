@@ -260,6 +260,10 @@ of the athlete.
   0.01 mm at worst and nothing moves 28 mm in a step
   (`tests/athlete_body.rs`; figures in
   `docs/blender-phase5-athlete-rebuild.md`). The app does not draw it yet.
+- [x] **The SkiErg thumb toward the top of the grip** (owner decision,
+  2026-12-03). The opposition is derived from the athlete's hand
+  (`grip::ski_thumb_toward_the_grip_top`); the web's 1.75 rad folds the
+  thumb toward the tip. `tests/athlete_body.rs` asserts the direction.
 
 - [ ] Implement only the selected route. An artistically modeled human uses a
   reviewed `.blend` source plus deterministic export/validation tooling.
