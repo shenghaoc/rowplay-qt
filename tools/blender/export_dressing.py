@@ -386,7 +386,7 @@ def validate(assets):
             problems.append(f"{t}: {drawn[t]} furniture triangles drawn over {BUDGET['drawn'][t]}")
 
     # The plants keep out of the structures; the island's lawn keeps its trees.
-    plants = json.loads((assets / "authored/vegetation.json").read_text())
+    plants = json.loads((assets / "authored/vegetation.json").read_text(encoding="utf-8"))
     for plant in plants:
         x, _, z = plant["position"]
         margin = 0.3 if plant["variant"] == "reeds" else 1.5
@@ -525,7 +525,7 @@ def build(source, output):
         if name not in primitives:
             raise ContractError(f"the GLB lost {name}")
         classes[name] = match_classes(slots, primitives[name])
-    (output / "dressing.json").write_text(dressing_json(plan, classes))
+    (output / "dressing.json").write_text(dressing_json(plan, classes), encoding="utf-8", newline="\n")
     return {
         "source": Path(source).name,
         "sourceSha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),

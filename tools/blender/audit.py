@@ -43,6 +43,6 @@ if __name__ == "__main__":
     report = inventory()
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(report)
+        args.output.write_text(report, encoding="utf-8", newline="\n")
     else:
         print(report, end="")

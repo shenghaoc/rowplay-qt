@@ -192,7 +192,7 @@ def buoys_and_water(scheme):
     fogged(mat, scheme)
     buoy.data.materials.clear()
     buoy.data.materials.append(mat)
-    for entry in json.loads((AUTHORED / "course.json").read_text()):
+    for entry in json.loads((AUTHORED / "course.json").read_text(encoding="utf-8")):
         copy = bpy.data.objects.new("buoy", buoy.data)
         copy.location = gl(entry["position"])
         copy.color = linear(entry["color"])
