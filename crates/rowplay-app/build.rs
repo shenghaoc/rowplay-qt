@@ -304,7 +304,7 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
         .unwrap_or_else(|error| panic!("read {}: {error}", athlete_glb.display()));
     let contract_json = std::fs::read_to_string(&contract)
         .unwrap_or_else(|error| panic!("read {}: {error}", contract.display()));
-    let athlete = rowplay_viewmodel::replay::athlete::read_v4(&athlete_bytes, &contract_json)
+    let athlete = rowplay_viewmodel::replay::v4::read_v4(&athlete_bytes, &contract_json)
         .unwrap_or_else(|error| panic!("vendored V4 athlete pack fails its contract: {error}"));
     std::fs::write(
         out_dir.join("replay_athlete_v4.json"),

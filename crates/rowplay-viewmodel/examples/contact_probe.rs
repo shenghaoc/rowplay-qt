@@ -4,11 +4,11 @@ use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure;
 use rowplay_core::replay::rig_pose::solve_rig_pose;
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-use rowplay_viewmodel::replay::athlete::read_v4;
 use rowplay_viewmodel::replay::grip::{
     closure_options, collect_hand_chains, grip_frames, warped_cycle,
 };
 use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
+use rowplay_viewmodel::replay::v4::read_v4;
 use serde_json::json;
 
 fn main() {

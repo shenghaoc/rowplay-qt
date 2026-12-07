@@ -1,0 +1,404 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Validate and export the reviewed athlete .blend; this tool models nothing.
+
+Run with Blender 5.3.0, for example::
+
+    blender -b --python tools/blender/export_athlete.py -- --source-sha256 SHA
+
+The saved source owns geometry, UVs, material regions, bone placement and
+weights. The exporter rejects drift before exporting. The GLB carries no
+animation: Rust poses the body every frame (ADR 0022), so the export is the
+rest pose and its skin only. No Blender executable is needed by an
+application build.
+
+Beside the GLB the exporter writes `rowplay-athlete.contract.json`, which
+holds only what the GLB does not say: the role of each of the 19 semantic
+bones, the 32 hand helpers, the measured hand and sole constants and the
+GLB's own length and SHA-256. Joints, rest transforms and inverse binds are
+read from the GLB at build time. The contract is written one record per line.
+"""
+
+import argparse
+from collections import Counter
+import hashlib
+import json
+import math
+from pathlib import Path
+import struct
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / 'assets/replay/authored/rowplay-athlete.blend'
+BASE = ROOT / 'assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend'
+BASE_SHA = '1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457'
+BLENDER = (5, 3, 0)
+ROLES = tuple('athlete-' + r for r in
+              ('skin', 'fabric', 'shorts', 'footwear', 'hair', 'trim', 'eye', 'face-detail'))
+TARGET, CEILING = 60_000, 75_000
+SCHEMA = 'rowplay.replay.athlete'
+SIDES = ('left', 'right')
+
+# The 19 semantic bones in frame order: (role, joint, parent joint). The
+# 225-float frame packs them in this order; `BoneRole` in the viewmodel's
+# `replay::athlete` holds the same order.
+SEMANTIC = (
+    ('hips', 'v4Hips', None),
+    ('spine', 'v4Spine', 'v4Hips'),
+    ('chest', 'v4Chest', 'v4Spine'),
+    ('neck', 'v4Neck', 'v4Chest'),
+    ('head', 'v4Head', 'v4Neck'),
+    ('leftClavicle', 'v4LeftClavicle', 'v4Chest'),
+    ('leftUpperArm', 'v4LeftUpperArm', 'v4LeftClavicle'),
+    ('leftForearm', 'v4LeftForearm', 'v4LeftUpperArm'),
+    ('leftHand', 'v4LeftHand', 'v4LeftForearm'),
+    ('rightClavicle', 'v4RightClavicle', 'v4Chest'),
+    ('rightUpperArm', 'v4RightUpperArm', 'v4RightClavicle'),
+    ('rightForearm', 'v4RightForearm', 'v4RightUpperArm'),
+    ('rightHand', 'v4RightHand', 'v4RightForearm'),
+    ('leftUpperLeg', 'v4LeftUpperLeg', 'v4Hips'),
+    ('leftLowerLeg', 'v4LeftLowerLeg', 'v4LeftUpperLeg'),
+    ('leftFoot', 'v4LeftFoot', 'v4LeftLowerLeg'),
+    ('rightUpperLeg', 'v4RightUpperLeg', 'v4Hips'),
+    ('rightLowerLeg', 'v4RightLowerLeg', 'v4RightUpperLeg'),
+    ('rightFoot', 'v4RightFoot', 'v4RightLowerLeg'),
+)
+DIGITS = ('index', 'middle', 'pinky', 'ring', 'thumb')
+SEGMENTS = ('proximal', 'intermediate', 'distal')
+
+
+def helper_joint(side, digit, segment):
+    """Joint name of a hand helper; the thumb's proximal bone is `v4<Side>Thumb`."""
+    stem = 'v4' + side.title() + digit.title()
+    if digit == 'thumb':
+        return stem if segment == 'proximal' else stem + segment.title()
+    return stem + segment.title()
+
+
+def helper_rows():
+    """The 32 helpers in skin order: (joint, parent, side, digit, segment).
+
+    Each hand has a finger carrier under the hand, three segments per finger
+    under the carrier and three thumb segments under the hand.
+    """
+    rows = []
+    for side in SIDES:
+        hand = 'v4' + side.title() + 'Hand'
+        carrier = 'v4' + side.title() + 'Fingers'
+        rows.append((carrier, hand, side, None, 'carrier'))
+        for digit in DIGITS:
+            parent = hand if digit == 'thumb' else carrier
+            for segment in SEGMENTS:
+                joint = helper_joint(side, digit, segment)
+                rows.append((joint, parent, side, digit, segment))
+                parent = joint
+    return rows
+
+
+class ContractError(ValueError):
+    """A source or output differs from the reviewed export contract."""
+
+
+def require(condition, message):
+    if not condition:
+        raise ContractError(message)
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read_glb(path):
+    data = path.read_bytes()
+    require(len(data) >= 28, 'truncated GLB')
+    magic, version, length, size, kind = struct.unpack_from('<5I', data)
+    require((magic, version, length, kind) == (0x46546C67, 2, len(data), 0x4E4F534A),
+            'invalid GLB header')
+    binary_size, binary_kind = struct.unpack_from('<2I', data, 20 + size)
+    require(binary_kind == 0x004E4942 and 28 + size + binary_size == len(data), 'invalid binary chunk')
+    return json.loads(data[20:20 + size]), bytearray(data[28 + size:])
+
+
+def accessor(doc, binary, index):
+    a = doc['accessors'][index]
+    v = doc['bufferViews'][a['bufferView']]
+    require('sparse' not in a and 'byteStride' not in v, 'expected dense tightly packed accessors')
+    width = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']]
+    code = {5126: 'f', 5125: 'I', 5123: 'H', 5121: 'B'}[a['componentType']]
+    offset = v.get('byteOffset', 0) + a.get('byteOffset', 0)
+    values = struct.unpack_from('<' + code * (a['count'] * width), binary, offset)
+    return [values[i:i + width] for i in range(0, len(values), width)]
+
+
+def parents(doc):
+    return {child: i for i, n in enumerate(doc['nodes']) for child in n.get('children', [])}
+
+
+def validate_output(doc, binary):
+    import numpy as np
+    require(not doc.get('extensionsUsed') and not doc.get('extensionsRequired'), 'unsupported glTF extension')
+    require(not any(doc.get(k) for k in ('images', 'textures', 'cameras')), 'unapproved external/render dependency')
+    encoded = json.dumps(doc)
+    require(not any(s in encoded for s in ('/home/', '/tmp/', 'file:', ':\\')), 'source path leakage')
+    require(len(doc.get('meshes', [])) == len(doc.get('skins', [])) == 1, 'expected one mesh and skin')
+    require(set(m['name'] for m in doc['materials']) == set(ROLES) and len(doc['materials']) == 8,
+            'material role completeness/uniqueness')
+    primitives = doc['meshes'][0]['primitives']
+    require(len(primitives) == 8 and len({p['material'] for p in primitives}) == 8, 'one primitive per role')
+    skin = doc['skins'][0]
+    joint_ids = set(skin['joints'])
+    require(len(joint_ids) == 51, 'expected 51 skin joints')
+    pmap = parents(doc)
+    matrices = {}
+    from mathutils import Matrix, Quaternion, Vector
+    def matrix(i):
+        if i not in matrices:
+            node = doc['nodes'][i]
+            require('matrix' not in node, 'expected decomposed node transforms')
+            t = Vector(node.get('translation', [0, 0, 0]))
+            x, y, z, w = node.get('rotation', [0, 0, 0, 1])
+            q = Quaternion((w, x, y, z))
+            s = Vector(node.get('scale', [1, 1, 1]))
+            require(abs(sum(v*v for v in q) - 1) < 1e-5 and max(abs(v-1) for v in s) < 1e-5, 'non-rigid joint transform')
+            local = Matrix.LocRotScale(t, q, s)
+            matrices[i] = matrix(pmap[i]) @ local if i in pmap else local
+        return matrices[i]
+    for i in range(len(doc['nodes'])):
+        m = matrix(i)
+        require(all(math.isfinite(v) for row in m for v in row), 'non-finite node matrix')
+        if i not in joint_ids:
+            require(max(abs(m[r][c] - (r == c)) for r in range(4) for c in range(4)) < 1e-5,
+                    'nonidentity mesh/root transform')
+    inverse = np.array(accessor(doc, binary, skin['inverseBindMatrices'])).reshape(-1, 4, 4).transpose(0, 2, 1)
+    for k, i in enumerate(skin['joints']):
+        require(np.max(np.abs(np.array(matrix(i)) @ inverse[k] - np.eye(4))) < 2e-5,
+                'inverse bind differs from authored rest transform')
+    triangles = 0
+    counts = {}
+    for p in primitives:
+        require(p.get('mode', 4) == 4 and not p.get('targets'), 'only triangles; no hidden deformation')
+        require(set(p['attributes']) == {'POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0'},
+                'unexpected/missing vertex attributes')
+        a = {k: np.array(accessor(doc, binary, v)) for k, v in p['attributes'].items()}
+        require(all(np.isfinite(v).all() for v in a.values()), 'non-finite vertex attributes')
+        require(np.max(np.abs(np.linalg.norm(a['NORMAL'], axis=1)-1)) < 1e-4, 'nonunit normals')
+        w, j = a['WEIGHTS_0'], a['JOINTS_0']
+        require(w.shape[1] == 4 and w.min() >= 0 and np.max(np.abs(w.sum(axis=1)-1)) < 1e-5,
+                'skin weights must be normalized, nonnegative, at most four influences')
+        require(j.min() >= 0 and j.max() < 51, 'invalid skin joint index')
+        indices = np.array(accessor(doc, binary, p['indices'])).reshape(-1)
+        require(len(indices) % 3 == 0 and indices.min() >= 0 and indices.max() < len(w), 'invalid indices')
+        count = len(indices) // 3
+        triangles += count
+        counts[doc['materials'][p['material']]['name']] = count
+    require(triangles <= CEILING, f'{triangles} triangles exceeds the {CEILING} hard ceiling')
+    return {'triangles': triangles, 'target': TARGET, 'ceiling': CEILING,
+            'targetAchieved': triangles <= TARGET, 'materialTriangles': counts}
+
+
+def inspect_source():
+    import bpy
+    import bmesh
+    import numpy as np
+    require(bpy.app.version == BLENDER, f'expected Blender {BLENDER}; got {bpy.app.version}')
+    scene = bpy.context.scene
+    require(scene.unit_settings.system == 'METRIC' and scene.unit_settings.scale_length == 1, 'source must use metres')
+    require(scene.get('rowplaySourceSha256') == BASE_SHA, 'source snapshot identity differs')
+    require({o.name for o in scene.objects} == {'rowplayAthlete', 'rowplay-athlete-root'},
+            'unexpected source objects')
+    body = bpy.data.objects['rowplayAthlete']
+    rig = bpy.data.objects['rowplay-athlete-root']
+    objects = [body, rig]
+    require(body.type == 'MESH' and rig.type == 'ARMATURE' and body.parent == rig, 'source object contract')
+    for o in objects:
+        require(all(abs(o.matrix_world[r][c]-(r == c)) < 1e-7 for r in range(4) for c in range(4)), 'source root transform')
+    require(body.animation_data is None and rig.animation_data is None,
+            'source may not carry animation; Rust poses the body')
+    require(all(b.matrix_basis == b.matrix_basis.Identity(4) for b in rig.pose.bones),
+            'source must be saved in its rest pose')
+    require(len(body.modifiers) == 1 and body.modifiers[0].type == 'ARMATURE'
+            and body.modifiers[0].object == rig and not body.modifiers[0].use_deform_preserve_volume,
+            'only runtime-compatible linear skinning is allowed')
+    # Blender's built-in Render Result is a transient VIEWER, not an image
+    # dependency and never exported. File and generated images are forbidden.
+    require(not body.data.shape_keys and not any(i.source != 'VIEWER' for i in bpy.data.images)
+            and not bpy.data.actions and not bpy.data.texts,
+            'unapproved images, actions, corrective shapes or embedded scripts')
+    expected = {joint: parent for _, joint, parent in SEMANTIC}
+    expected.update({joint: parent for joint, parent, *_ in helper_rows()})
+    require({b.name: b.parent.name if b.parent else None for b in rig.data.bones} == expected,
+            'semantic/helper names or hierarchy changed')
+    require([m.name for m in body.data.materials] == list(ROLES), 'source material slots/order changed')
+    require(set(p.material_index for p in body.data.polygons) == set(range(8)), 'unused material role')
+    require(len(body.data.uv_layers) == 1 and all(math.isfinite(x) for v in body.data.uv_layers[0].data for x in v.uv),
+            'one finite UV set required')
+    require(len(body.data.color_attributes) == 1 and body.data.color_attributes[0].name == 'Albedo',
+            'only the reviewed albedo attribute is allowed')
+    require(all(math.isfinite(x) and 0 <= x <= 1 for v in body.data.color_attributes[0].data for x in v.color),
+            'albedo must be finite and bounded')
+    require(all(m.use_nodes and all(n.type != 'TEX_IMAGE' for n in m.node_tree.nodes) for m in body.data.materials),
+            'no image dependencies permitted')
+    names = {g.index: g.name for g in body.vertex_groups}
+    require(set(names.values()) == set(expected), 'weight group inventory changed')
+    distribution = Counter()
+    for v in body.data.vertices:
+        require(all(math.isfinite(x) for x in v.co), 'non-finite source position')
+        weights = [g.weight for g in v.groups if g.weight > 0]
+        require(1 <= len(weights) <= 4 and all(math.isfinite(w) and w >= 0 for w in weights)
+                and abs(sum(weights)-1) < 1e-5, 'invalid source weights')
+        distribution[len(weights)] += 1
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    require(all(e.is_manifold for e in bm.edges) and all(v.link_faces for v in bm.verts),
+            'nonmanifold/open/loose source topology')
+    bm.free()
+    body.data.calc_loop_triangles()
+    p = np.array([v.co[:] for v in body.data.vertices])
+    t = np.array([t.vertices[:] for t in body.data.loop_triangles])
+    a, b, c = [p[t[:, k]] for k in range(3)]
+    area = np.linalg.norm(np.cross(b-a, c-a), axis=1)/2
+    require(area.min() > 1e-10, 'degenerate source triangles')
+    require(len({tuple(sorted(row)) for row in t}) == len(t), 'duplicate source triangles')
+    edges = np.stack((np.linalg.norm(b-a, axis=1), np.linalg.norm(c-b, axis=1), np.linalg.norm(a-c, axis=1)), axis=1)
+    quality = 4*np.sqrt(3)*area / np.sum(edges*edges, axis=1)
+    require(quality.min() > .002, 'extreme source sliver')
+    return body, rig, {'sourceVertices': len(p), 'sourceTriangles': len(t),
+                       'weightInfluences': dict(sorted(distribution.items())),
+                       'singleInfluencePercent': distribution[1]/len(p)*100,
+                       'minimumTriangleAreaM2': float(area.min()),
+                       'triangleQualityQuantiles': np.quantile(quality, [0, .01, .5, 1]).tolist(),
+                       'openEdges': 0, 'nonmanifoldEdges': 0, 'degenerateTriangles': 0,
+                       'duplicateTriangles': 0, 'looseVertices': 0}
+
+
+def regional_triangles(body):
+    """Triangles per anatomical region, from the source's face sets.
+
+    Printed with the other measurements for the source review record; the
+    contract does not carry them.
+    """
+    fs = body.data.attributes['.sculpt_face_set']
+    hands = {9, 10, *range(64, 104)}
+    regions = {'hands': hands, 'arms': {11, 12, 20, 21}, 'legs': {15, 16, 18, 23, 24},
+               # Blender preserves distinct face sets when joining objects:
+               # 104/105 are the eyes; 119/121 the authored shoe envelopes.
+               'feet': {13, 14, 119, 121, *range(25, 64)}, 'headNeck': {2, 3, 4, 5, 7, 8, 17, 22},
+               'torso': {1, 19}}
+    allocation = Counter()
+    for f in body.data.polygons:
+        region = fs.data[f.index].value
+        role = body.data.materials[f.material_index].name
+        group = ('eyes' if region in {104, 105} else 'hair' if role == 'athlete-hair' else
+                 next(k for k, ids in regions.items() if region in ids))
+        allocation[group] += len(f.vertices) - 2
+    return dict(sorted(allocation.items()))
+
+
+def contract(doc, rig):
+    """The contract: what the GLB does not say, read from the saved source.
+
+    Bone roles and helper roles come from the reviewed names (checked by
+    `inspect_source`); the hand and sole constants are the custom properties
+    the source review measured on the hand and foot bones.
+    """
+    skin = [doc['nodes'][i]['name'] for i in doc['skins'][0]['joints']]
+    semantic = [joint for _, joint, _ in SEMANTIC]
+    helpers = [joint for joint, *_ in helper_rows()]
+    require(len(skin) == len(set(skin)) and set(skin) == set(semantic + helpers),
+            'skin joints differ from the semantic bones and helpers')
+    hands, feet = {}, {}
+    for side in SIDES:
+        bone = rig.data.bones['v4' + side.title() + 'Hand']
+        hand = {key: [float(v) for v in bone['rowplay' + field]] for key, field in [
+            ('palmContact', 'PalmContact'), ('palmNormal', 'PalmNormal'),
+            ('longAxis', 'LongAxis'), ('curlAxis', 'CurlAxis')]}
+        hand['tipLengths'] = {
+            digit: float(rig.data.bones[helper_joint(side, digit, 'distal')]['rowplayTerminalLength'])
+            for digit in DIGITS}
+        hands[side] = hand
+        foot = rig.data.bones['v4' + side.title() + 'Foot']
+        require('rowplaySoleContact' in foot, 'authored sole landmark missing')
+        feet[side] = {'soleContact': [float(v) for v in foot['rowplaySoleContact']]}
+    return {
+        'schema': SCHEMA,
+        'glb': None,
+        'bones': [{'role': role, 'joint': joint} for role, joint, _ in SEMANTIC],
+        'helpers': [{'joint': joint, 'hand': side, 'digit': digit, 'segment': segment}
+                    for joint, _, side, digit, segment in helper_rows()],
+        'hands': hands,
+        'feet': feet,
+    }
+
+
+def compact(value):
+    return json.dumps(value, separators=(',', ':'), allow_nan=False)
+
+
+def write_contract(path, result):
+    """Write one record per line: top-level scalars and records inline,
+    lists and maps of records one entry per line."""
+    lines = ['{']
+    keys = list(result)
+    for k, key in enumerate(keys):
+        value = result[key]
+        tail = ',' if k + 1 < len(keys) else ''
+        if isinstance(value, list):
+            lines.append(compact(key) + ':[')
+            lines += [compact(v) + (',' if i + 1 < len(value) else '') for i, v in enumerate(value)]
+            lines.append(']' + tail)
+        elif isinstance(value, dict) and all(isinstance(v, dict) for v in value.values()):
+            lines.append(compact(key) + ':{')
+            items = list(value.items())
+            lines += [compact(name) + ':' + compact(v) + (',' if i + 1 < len(items) else '')
+                      for i, (name, v) in enumerate(items)]
+            lines.append('}' + tail)
+        else:
+            lines.append(compact(key) + ':' + compact(value) + tail)
+    lines.append('}')
+    path.write_text('\n'.join(lines) + '\n')
+
+
+def main():
+    import bpy
+    from canonical import canonicalize_pack, bound_attributes
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--source-sha256', required=True)
+    parser.add_argument('--output', type=Path, default=SOURCE.with_suffix('.glb'))
+    args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
+    require(sha(SOURCE) == args.source_sha256, 'reviewed source .blend SHA differs')
+    require(sha(BASE) == BASE_SHA, 'approved CC0 snapshot SHA differs')
+    bpy.ops.wm.open_mainfile(filepath=str(SOURCE))
+    body, rig, stats = inspect_source()
+    bpy.ops.object.select_all(action='DESELECT')
+    body.select_set(True)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    out = args.output.resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=str(out), export_format='GLB', use_selection=True, export_yup=True,
+        export_materials='EXPORT', export_texcoords=True, export_normals=True, export_tangents=False,
+        export_vertex_color='NAME', export_vertex_color_name='Albedo', export_all_vertex_colors=False, export_extras=False,
+        export_apply=False, export_animations=False, export_cameras=False, export_lights=False,
+        export_def_bones=False, export_leaf_bone=False, export_armature_object_remove=False,
+        export_skins=True, export_influence_nb=4, export_all_influences=False,
+        export_rest_position_armature=True, export_draco_mesh_compression_enable=False,
+        export_meshopt_compression_enable=False, export_use_gltfpack=False)
+    canonicalize_pack(out)
+    bound_attributes(out)
+    doc, binary = read_glb(out)
+    stats.update(validate_output(doc, binary))
+    stats['regionalTriangles'] = regional_triangles(body)
+    import numpy as np
+    verts = np.array([v.co[:] for v in body.data.vertices])
+    stats['heightM'] = float(verts[:, 2].max() - verts[:, 2].min())
+    arms = [rig.data.bones['v4' + s.title() + 'UpperArm'].head_local for s in SIDES]
+    stats['shoulderJointBreadthM'] = float((arms[0] - arms[1]).length)
+    result = contract(doc, rig)
+    result['glb'] = {'file': out.name, 'bytes': out.stat().st_size, 'sha256': sha(out)}
+    write_contract(out.with_suffix('.contract.json'), result)
+    require(sha(SOURCE) == args.source_sha256, 'export mutated the source')
+    print(json.dumps({'output': str(out), 'sha256': sha(out), 'measurements': stats}, indent=2))
+
+
+if __name__ == '__main__':
+    main()

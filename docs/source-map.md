@@ -170,6 +170,42 @@ historical inputs after switching. Phase 5.4 is authorized, not complete;
 Phase 5.0's corrected reference and equipment stay fixed, with whole-system
 fit deferred to Phase 6 and water effects to Phase 7.
 
+## Blender Phase 5.4 athlete (2026-09-27, revised 2026-12-07)
+
+`assets/replay/authored/rowplay-athlete.blend` is the sole modelled source.
+The raw reviewed CC0 snapshot is preserved under `authored/sources/`;
+MANIFEST.json and ASSET_PROVENANCE.md pin source/output bytes and
+distinguish CC0 anatomy from MIT modifications. No generator of the human
+geometry is retained.
+
+`export_athlete.py` consumes the saved source under Blender 5.3.0, validates
+19 semantic and 32 helper joints, normalized four-influence skinning,
+inverse binds, topology, eight material roles and the 75k triangle ceiling,
+and exports 48,632 triangles in the rest pose. The GLB carries no
+animation: nothing of the web's clips is kept, and the body is posed in
+Rust (ADR 0022). The names and hierarchy of the 19 semantic bones and 32
+helpers are the web contract's; nothing else of the web's athlete is taken.
+
+The contract (`rowplay-athlete.contract.json`, schema
+`rowplay.replay.athlete`, no version) holds only what the GLB does not say:
+each semantic bone's role, each helper's hand, digit and segment, the hand
+frames, fingertip lengths and sole contacts measured on the source's bones,
+and the GLB's byte length and SHA-256. It is written one record per line.
+`replay::athlete` reads joints, rest transforms, inverse binds and material
+parameters from the GLB itself, so the two cannot disagree.
+
+The app does not build or draw this athlete yet. It draws the athlete
+vendored from the web, and `asset_hashes` pins both.
+The loader's own tests (`replay::athlete`) read the modelled athlete's
+export.
+
+The [candidate report](blender-phase5-athlete-rebuild.md) records native
+deformation regressions measured on the clip-driven candidate. The athlete
+is **not accepted**; Layer C and final contact calibration have not started.
+Equipment and the corrected seat/pelvis remain fixed. Any further posture or
+fit change requires a separate owner decision. Phase 5 remains open; Phases
+6 and 7 remain unstarted.
+
 ## Blender Phase 5.0–5.1 contact audit (2026-09-27)
 
 Started from live `main` `2b13e718f4102add40b461d8d581fd5a87cd2da5`;

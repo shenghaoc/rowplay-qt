@@ -53,6 +53,18 @@
       "bytes": 912596,
       "sha256": "d9e884f0f7f253c6f0fbc82178a5b7c8677ced08e1cda9c6eb4697654cd55b0d"
     },
+    "rowplay-athlete.blend": {
+      "bytes": 1757459,
+      "sha256": "bcac4269cda72808648caece81f077e2cdbbd55afa84483482be453fd242cfcf"
+    },
+    "rowplay-athlete.contract.json": {
+      "bytes": 4623,
+      "sha256": "7b32650c263be2e9d2dc40ec7752787b3f24758b2430456bcdd7af4ad1d7a21f"
+    },
+    "rowplay-athlete.glb": {
+      "bytes": 1981764,
+      "sha256": "72ac4a7beee5b5e47b679af5e8c2e3eccd24516d9307ed18fc4191cbc3b281bb"
+    },
     "sky-bike-dark.hdr": {
       "bytes": 123640,
       "sha256": "613d7734d3457f13c84aec33d4aff75c4d8c86abceac1193312f411022b16236"
@@ -84,6 +96,10 @@
     "sky-ski-light.ktx": {
       "bytes": 1048436,
       "sha256": "df78f0797c96b2347fecbdfd1579e35143f66e87c5b7c3413dda8827bb72fe3e"
+    },
+    "sources/rowplay-human-base-male-v1.4.1.blend": {
+      "bytes": 2246454,
+      "sha256": "1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457"
     },
     "vegetation.json": {
       "bytes": 39939,
@@ -360,5 +376,24 @@
         "hdrError": 0.007736
       }
     }
+  },
+  "athlete": {
+    "identity": "rowplay-athlete",
+    "blender": "5.3.0",
+    "targetTriangles": 60000,
+    "ceilingTriangles": 75000,
+    "triangles": 48632,
+    "regionalTriangles": {
+      "arms": 9608,
+      "eyes": 596,
+      "feet": 1058,
+      "hair": 766,
+      "hands": 10992,
+      "headNeck": 6984,
+      "legs": 11392,
+      "torso": 7236
+    },
+    "source": "rowplay-athlete.blend",
+    "exporter": "tools/blender/export_athlete.py"
   }
 }
