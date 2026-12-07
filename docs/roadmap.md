@@ -1262,6 +1262,15 @@ two candidate causes, separated by a render-cadence measurement
   9 m behind, the bike's shorter rival finished and holding its last
   stroke) instead of around a ghost on its start line; Studio's
   elapsed-time sampling had read 95 m and 12 m there.
+- **A rival of another sport: FIXED 2026-12-08 (#218).** The gate walk
+  raced the SkiErg and BikeErg workouts against RowErg demo pieces, and the
+  ghost kept its own sport, so the rival was posed as a seated rower with
+  the live sport's equipment. A race now has one sport, the loaded
+  workout's, and the rule has one owner: the view-model's `race::Race`
+  holds the sport, the player and the rival, takes a rival only from a
+  workout of that sport, and drops it when a workout of another sport
+  loads. `ReplayBackend` hands it workouts and shows what it reports. The
+  web likewise compares like with like (`comparabilityGuard`).
 
 Open question, connection not chased: the review's AT-SPI drive saw the
 app **re-create its X window** on the Replay press and paint only after

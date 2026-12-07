@@ -6,8 +6,9 @@
 //!
 //! A thin adapter over `rowplay_viewmodel::replay` and
 //! `rowplay_core::replay`: the contract validation, the material-role table,
-//! the palettes, the rig-pose solver, the athlete posing and the chase
-//! camera all live Qt-free; this object shapes them into bridge types. QML
+//! the palettes, the rig-pose solver, the athlete posing, the chase camera
+//! and the race with its one-sport rule (`race::Race`) all live Qt-free;
+//! this object shapes them into bridge types. QML
 //! drives `tick(dt)` from one `FrameAnimation` and reads `poseFrame` in one
 //! `onFrameChanged` handler — exactly one bridge crossing per frame (spec
 //! R1.3), counted at the single emission site.
@@ -16,15 +17,12 @@ use qtbridge::QmlElement;
 use qtbridge::qobject;
 use rowplay_core::demo::DEFAULT_WORKOUT_ID;
 use rowplay_core::models::Sport;
-use rowplay_core::replay::engine::{ReplaySpeed, ReplayState};
+use rowplay_core::replay::engine::ReplaySpeed;
 use rowplay_core::replay::motion::PerfGovernor;
 use rowplay_core::replay::motion_graph::sample_motion_graph;
 use rowplay_core::replay::quality::RenderQuality;
-use rowplay_core::replay::race_gap::ghost_elapsed_at;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
-use rowplay_core::replay::stroke_model::{
-    StrokeTimeline, build_stroke_timeline, fallback_stroke_pose, reduced_motion, stroke_pose_at,
-};
+use rowplay_core::replay::stroke_model::{fallback_stroke_pose, reduced_motion, stroke_pose_at};
 use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::{Athlete, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
@@ -41,6 +39,7 @@ use rowplay_viewmodel::replay::frame;
 use rowplay_viewmodel::replay::grip::{athlete_grip_table, warped_cycle};
 use rowplay_viewmodel::replay::hud::{hud_bundle, hud_numbers, hud_strings, race_finished};
 use rowplay_viewmodel::replay::pose::rig_targets;
+use rowplay_viewmodel::replay::race::Race;
 use rowplay_viewmodel::replay::tier::tier_settings_json;
 use rowplay_viewmodel::replay::{anchors, glb, materials, palette, venue_runtime};
 
@@ -61,13 +60,6 @@ const SPEEDS: [ReplaySpeed; 5] = [
 
 /// The web clamps a frame delta to 100 ms (`clampDt`).
 const MAX_DT_SECONDS: f64 = 0.1;
-
-/// The loaded workout's playback state.
-struct Playback {
-    state: ReplayState,
-    timeline: StrokeTimeline,
-    sport: Sport,
-}
 
 /// Backend for the 3D replay route.
 pub struct ReplayBackend {
@@ -121,7 +113,9 @@ pub struct ReplayBackend {
     /// −1 (default) uses the loaded workout's timeline.
     guard_cycle_step: i64,
     pole_fits: [Option<PoleLeafFit>; 3],
-    playback: Option<Playback>,
+    /// The loaded workout and its rival. The view-model's [`Race`] decides
+    /// which rival may join and when it leaves; this object only shows it.
+    race: Option<Race>,
     camera: CameraState,
     anim_phase: f64,
     last_distance: f64,
@@ -149,8 +143,7 @@ pub struct ReplayBackend {
     grip_poses: String,
     /// Contact count of the current table ("n/m digit contacts").
     grip_contacts: String,
-    // Ghost (Phase 5c).
-    ghost_playback: Option<Playback>,
+    // Ghost (Phase 5c); its strokes are the rival's, in `race`.
     ghost_frame: Vec<f32>,
     ghost_camera: CameraState,
     ghost_anim_phase: f64,
@@ -312,7 +305,7 @@ impl Default for ReplayBackend {
             athlete,
             solver,
             pole_fits,
-            playback: None,
+            race: None,
             camera: CameraState::new(Sport::Rower),
             closeup_camera: false,
             blade_camera: false,
@@ -336,7 +329,6 @@ impl Default for ReplayBackend {
             playback_notify_count: 0,
             grip_poses: String::from("{}"),
             grip_contacts: String::from("0/0"),
-            ghost_playback: None,
             ghost_frame: Vec::new(),
             ghost_camera: CameraState::new(Sport::Rower),
             ghost_anim_phase: 0.0,
@@ -798,7 +790,8 @@ impl ReplayBackend {
     fn load_workout(&mut self, id: i64) {
         trace::mark("load.begin", "");
         if !self.load_playback(id) {
-            self.playback = None;
+            self.race = None;
+            self.clear_absent_ghost();
             self.has_workout = false;
             self.workout_id = -1;
             self.notify_playback();
@@ -819,42 +812,36 @@ impl ReplayBackend {
     /// next replay loads its workout as it always does.
     #[qslot]
     fn unload(&mut self) {
-        self.playback = None;
-        self.ghost_playback = None;
-        self.ghost_frame = Vec::new();
-        self.has_workout = false;
-        self.has_ghost = false;
-        self.workout_id = -1;
+        self.race = None;
         // The rival's labels name a workout of the signed-out account (#79);
-        // with the id gone, a later language change formats nothing.
-        self.ghost_id = -1;
-        self.format_ghost_labels();
+        // with its id gone, a later language change formats nothing.
+        self.clear_absent_ghost();
+        self.has_workout = false;
+        self.workout_id = -1;
         self.playing = false;
         self.progress = 0.0;
         self.duration_seconds = 0.0;
         self.hud_text.clear();
-        self.gap_text.clear();
-        self.verdict_text.clear();
         self.notify_playback();
         self.notify_frame();
     }
 
-    /// Loads a rival workout as the ghost. The ghost uses the same sport's
-    /// clips and poses, sampled from its own `ReplayState` over the rival's
-    /// strokes at the player's time on every frame. Pass −1 to dismiss the
-    /// ghost. A paused replay emits no
+    /// Offers workout `id` from the library to the race as its rival (the
+    /// ghost). The [`Race`] takes only a workout of its own sport; one it
+    /// refuses changes nothing, like an unknown id, and so does any id while
+    /// no workout is loaded.
+    ///
+    /// The ghost is posed from its own strokes, which the race keeps at the
+    /// player's time. Pass −1 to dismiss it. A paused replay emits no
     /// frames, so either way the change pushes one the way a seek does: the
     /// ghost appears (or leaves) and the chase camera re-frames for it.
     #[qslot]
     fn load_ghost(&mut self, id: i64) {
         if id < 0 {
-            self.ghost_playback = None;
-            self.ghost_frame = Vec::new();
-            self.has_ghost = false;
-            self.gap_text.clear();
-            self.verdict_text.clear();
-            self.ghost_id = -1;
-            self.format_ghost_labels();
+            if let Some(race) = self.race.as_mut() {
+                race.dismiss_rival();
+            }
+            self.clear_absent_ghost();
             self.notify_playback();
             self.dirty = true;
             if self.advance(0.0) {
@@ -862,21 +849,19 @@ impl ReplayBackend {
             }
             return;
         }
+        let Some(race) = self.race.as_mut() else {
+            return;
+        };
         let state = AppState::get();
         let details = state.details();
         let Some(detail) = details.iter().find(|d| d.id() == id) else {
             return;
         };
-        let sport = detail.workout.sport;
-        let timeline =
-            build_stroke_timeline(&detail.strokes, sport, detail.workout.has_stroke_data);
-        self.ghost_playback = Some(Playback {
-            state: ReplayState::new(detail.strokes.clone()),
-            timeline,
-            sport,
-        });
+        if race.set_rival(detail).is_err() {
+            return;
+        }
         self.ghost_frame = frame::empty_frame();
-        self.ghost_camera = CameraState::new(sport);
+        self.ghost_camera = CameraState::new(race.sport());
         self.ghost_anim_phase = 0.0;
         self.ghost_last_distance = 0.0;
         // The verdict belongs to the rival being raced. A rival swapped in
@@ -915,9 +900,9 @@ impl ReplayBackend {
     /// Start playback.
     #[qslot]
     fn play(&mut self) {
-        if let Some(playback) = self.playback.as_mut() {
-            playback.state.play();
-            self.playing = playback.state.playing();
+        if let Some(race) = self.race.as_mut() {
+            race.play();
+            self.playing = race.player().state().playing();
             self.notify_playback();
         }
     }
@@ -925,8 +910,8 @@ impl ReplayBackend {
     /// Pause playback.
     #[qslot]
     fn pause(&mut self) {
-        if let Some(playback) = self.playback.as_mut() {
-            playback.state.pause();
+        if let Some(race) = self.race.as_mut() {
+            race.pause();
             self.playing = false;
             self.notify_playback();
         }
@@ -935,9 +920,9 @@ impl ReplayBackend {
     /// Toggle playback (Space).
     #[qslot]
     fn toggle(&mut self) {
-        if let Some(playback) = self.playback.as_mut() {
-            playback.state.toggle();
-            self.playing = playback.state.playing();
+        if let Some(race) = self.race.as_mut() {
+            race.toggle();
+            self.playing = race.player().state().playing();
             self.notify_playback();
         }
     }
@@ -945,7 +930,7 @@ impl ReplayBackend {
     /// Seek to a fraction 0..1 of the workout (the transport slider).
     #[qslot]
     fn seek(&mut self, fraction: f64) {
-        let Some(playback) = self.playback.as_mut() else {
+        let Some(race) = self.race.as_mut() else {
             return;
         };
         let fraction = if fraction.is_finite() {
@@ -953,8 +938,7 @@ impl ReplayBackend {
         } else {
             0.0
         };
-        let time = fraction * playback.state.duration();
-        playback.state.seek(time);
+        race.seek(fraction * race.player().state().duration());
         self.dirty = true;
         self.advance(0.0);
         self.notify_frame();
@@ -963,14 +947,13 @@ impl ReplayBackend {
     /// Seek by `delta` seconds (the web's ±10 s arrows, ±30 s with Shift).
     #[qslot]
     fn seek_by(&mut self, delta: f64) {
-        let Some(playback) = self.playback.as_mut() else {
+        let Some(race) = self.race.as_mut() else {
             return;
         };
         if !delta.is_finite() {
             return;
         }
-        let time = playback.state.time() + delta;
-        playback.state.seek(time);
+        race.seek(race.player().state().time() + delta);
         self.dirty = true;
         self.advance(0.0);
         self.notify_frame();
@@ -981,8 +964,8 @@ impl ReplayBackend {
     fn set_speed_index(&mut self, index: i64) {
         let clamped = index.clamp(0, (SPEEDS.len() as i64) - 1);
         self.speed_index = clamped;
-        if let Some(playback) = self.playback.as_mut() {
-            playback.state.set_speed(SPEEDS[clamped as usize].factor());
+        if let Some(race) = self.race.as_mut() {
+            race.set_speed(SPEEDS[clamped as usize].factor());
         }
         self.notify_playback();
     }
@@ -1049,7 +1032,7 @@ impl ReplayBackend {
         self.reduce_motion = enabled;
         self.dirty = true;
         self.notify_playback();
-        if self.playback.is_some() {
+        if self.race.is_some() {
             self.advance(0.0);
             self.notify_frame();
         }
@@ -1087,6 +1070,26 @@ impl ReplayBackend {
 impl ReplayBackend {
     fn sport(&self) -> Sport {
         SPORTS[self.sport_index as usize]
+    }
+
+    /// Clears everything here that shows the rival (its frame, its labels,
+    /// the gap and the verdict) unless the race reports one. Called after
+    /// every change that can leave the race without a rival; the caller
+    /// notifies.
+    fn clear_absent_ghost(&mut self) {
+        if self
+            .race
+            .as_ref()
+            .is_some_and(|race| race.rival().is_some())
+        {
+            return;
+        }
+        self.ghost_frame = Vec::new();
+        self.has_ghost = false;
+        self.gap_text.clear();
+        self.verdict_text.clear();
+        self.ghost_id = -1;
+        self.format_ghost_labels();
     }
 
     /// Sets the ghost workout's verdict labels ([`ghost_labels`]) from the
@@ -1203,7 +1206,7 @@ impl ReplayBackend {
     }
 
     /// Resolve `id` in the loaded library (the demo default for −1 / unknown)
-    /// and build its playback state.
+    /// and make it the race's workout.
     fn load_playback(&mut self, id: i64) -> bool {
         let state = AppState::get();
         let details = state.details();
@@ -1219,17 +1222,19 @@ impl ReplayBackend {
         let Some(detail) = detail else {
             return false;
         };
-        let sport = detail.workout.sport;
-        let timeline =
-            build_stroke_timeline(&detail.strokes, sport, detail.workout.has_stroke_data);
-        let mut replay = ReplayState::new(detail.strokes.clone());
-        replay.set_speed(SPEEDS[self.speed_index as usize].factor());
-        self.duration_seconds = replay.duration();
-        self.playback = Some(Playback {
-            state: replay,
-            timeline,
-            sport,
-        });
+        let race = match &mut self.race {
+            Some(race) => {
+                race.set_workout(detail);
+                race
+            }
+            none => none.insert(Race::new(detail)),
+        };
+        race.set_speed(SPEEDS[self.speed_index as usize].factor());
+        let sport = race.sport();
+        self.duration_seconds = race.player().state().duration();
+        // The race decided whether the rival stays. A departed one leaves
+        // the screen before the scene hears of the new sport below.
+        self.clear_absent_ghost();
         self.workout_id = detail.id();
         self.has_workout = true;
         self.playing = false;
@@ -1284,7 +1289,7 @@ impl ReplayBackend {
     /// Run the per-frame pipeline. Returns whether a new frame was produced
     /// (playing, or a pending seek / load / preference change while paused).
     fn advance(&mut self, dt: f64) -> bool {
-        let Some(playback) = self.playback.as_mut() else {
+        let Some(race) = self.race.as_mut() else {
             return false;
         };
         let dt = if dt.is_finite() {
@@ -1292,17 +1297,18 @@ impl ReplayBackend {
         } else {
             0.0
         };
-        let moved = playback.state.tick(dt);
+        let moved = race.tick(dt);
         if !moved && !self.dirty {
             return false;
         }
         self.dirty = false;
 
-        let sport = playback.sport;
-        let sampled = playback.state.current_frame();
-        let time = playback.state.time();
-        let duration = playback.state.duration();
-        let playing = playback.state.playing();
+        let sport = race.sport();
+        let player = race.player();
+        let sampled = player.state().current_frame();
+        let time = player.state().time();
+        let duration = player.state().duration();
+        let playing = player.state().playing();
         // The dense guard samples `fallback_stroke_pose(..., 30 spm)` and
         // `metres = step·3`, not the loaded workout. A capture named
         // `stepN.png` must use that same sample or the rendered jump and
@@ -1313,7 +1319,7 @@ impl ReplayBackend {
             let phase = step_f / 2000.0 * std::f64::consts::TAU;
             (fallback_stroke_pose(sport, phase, 30.0), step_f * 3.0)
         } else {
-            (stroke_pose_at(&playback.timeline, time), sampled.d)
+            (stroke_pose_at(player.timeline(), time), sampled.d)
         };
         if self.reduce_motion {
             stroke = reduced_motion(&stroke);
@@ -1359,30 +1365,15 @@ impl ReplayBackend {
         // Chase camera.
         let advanced = distance - self.last_distance;
         self.last_distance = distance;
-        // The ghost runs on the player's clock: the web samples it at the
-        // player's absolute frame time (`sampleAt(ghostStrokes, f.t)`), so
-        // it is sought to that instant on its own axis. Studio samples at
-        // the player's elapsed time from the ghost's first stroke
-        // (`ReplayRaceGap.ghostFrame`), which differs whenever the two
-        // workouts' first strokes do; the web wins. Its state is only ever
-        // sought, never played, so a play, pause, seek or speed change
-        // moves both at once, and past the end of a shorter rival the ghost
-        // holds its last stroke (#97). It is sought here, before the
-        // camera, which frames the pair from the ghost's course position at
-        // this same instant. The web reads the placement its previous ghost
+        // The race keeps the ghost at the player's instant (#97), so its
+        // course position is read here, before the camera, which frames
+        // the pair from it. The web reads the placement its previous ghost
         // render pass left, and its continuous loop corrects that a frame
         // later; a paused replay renders no later pass, so reading last
         // pass's packed position framed a sought pair around where the
         // ghost had been.
-        let player_strokes = playback.state.strokes();
-        let ghost_placement = self.ghost_playback.as_mut().and_then(|ghost| {
-            let at = ghost_elapsed_at(time, player_strokes, ghost.state.strokes());
-            ghost.state.seek(at);
-            let at = place(
-                ghost.sport,
-                ghost.state.current_frame().d,
-                GHOST_LOOP_RADIUS,
-            );
+        let ghost_placement = race.rival().and_then(|ghost| {
+            let at = place(sport, ghost.state().current_frame().d, GHOST_LOOP_RADIUS);
             (at.x.is_finite() && at.z.is_finite()).then_some((at.x, at.z))
         });
         self.camera = chase(
@@ -1514,19 +1505,21 @@ impl ReplayBackend {
             0.0
         };
 
-        // Ghost pipeline: same pose/course/equipment but into ghost_frame.
-        if let Some(ghost) = self.ghost_playback.as_mut() {
-            // Sought to the player's time before the camera, above.
-            let g_time = ghost.state.time();
-            let g_sampled = ghost.state.current_frame();
-            let mut g_stroke = stroke_pose_at(&ghost.timeline, g_time);
+        // Ghost pipeline: the race's sport, the rival's strokes, the same
+        // pose/course/equipment but into ghost_frame.
+        if let Some(race) = &self.race
+            && let Some(ghost) = race.rival()
+        {
+            // At the player's instant, as the camera read it above.
+            let g_time = ghost.state().time();
+            let g_sampled = ghost.state().current_frame();
+            let mut g_stroke = stroke_pose_at(ghost.timeline(), g_time);
             if self.reduce_motion {
                 g_stroke = reduced_motion(&g_stroke);
             }
             let g_distance = g_sampled.d;
-            let g_sport = ghost.sport;
 
-            let g_rig = solve_rig_pose(g_sport, &g_stroke, g_distance, self.reduce_motion);
+            let g_rig = solve_rig_pose(sport, &g_stroke, g_distance, self.reduce_motion);
             let g_targets = rig_targets(&g_rig);
             let mut ghost_oar_yaw = None;
             let mut ghost_poles = g_targets.poles;
@@ -1540,8 +1533,8 @@ impl ReplayBackend {
             }
 
             // Ghost course placement (the camera computed the same one).
-            let g_placement = place(g_sport, g_distance, GHOST_LOOP_RADIUS);
-            let g_cues = AccentCues::from_graph(&sample_motion_graph(g_sport, &g_stroke));
+            let g_placement = place(sport, g_distance, GHOST_LOOP_RADIUS);
+            let g_cues = AccentCues::from_graph(&sample_motion_graph(sport, &g_stroke));
             self.ghost_anim_phase = advance_anim_phase(
                 self.ghost_anim_phase,
                 g_sampled.spm,
@@ -1550,7 +1543,7 @@ impl ReplayBackend {
                 self.reduce_motion,
             );
             let g_accent = accents(
-                g_sport,
+                sport,
                 g_cues,
                 self.ghost_anim_phase,
                 g_sampled.spm,
@@ -1636,11 +1629,12 @@ impl ReplayBackend {
                 self.verdict_text.clear();
             } else if self.verdict_text.is_empty() {
                 use rowplay_core::replay::race_result::{RaceOutcome, race_result};
-                let ghost_strokes = ghost.state.strokes().to_vec();
-                if let (Some(playback), Some(workout)) =
-                    (&self.playback, &self.workout_for_result())
-                {
-                    let result = race_result(playback.state.strokes(), &ghost_strokes, workout);
+                if let Some(workout) = self.workout_for_result() {
+                    let result = race_result(
+                        race.player().state().strokes(),
+                        ghost.state().strokes(),
+                        &workout,
+                    );
                     if let Some(result) = result {
                         let seconds = result.time_margin.unwrap_or(0.0);
                         let metres = result.distance_margin.unwrap_or(0.0);
@@ -1706,12 +1700,19 @@ fn ghost_labels(
 
 #[cfg(test)]
 mod tests {
+    use rowplay_viewmodel::replay::race::Playback;
+
     use super::*;
 
     /// The library is loaded by the `Library` singleton in the app; the
     /// tests publish the demo library directly.
     fn seed_demo_library() {
         AppState::get().set_details(rowplay_core::demo::demo_details());
+    }
+
+    /// The loaded race's rival, if any.
+    fn ghost_of(replay: &ReplayBackend) -> Option<&Playback> {
+        replay.race.as_ref()?.rival()
     }
 
     #[test]
@@ -1977,6 +1978,62 @@ mod tests {
         );
     }
 
+    /// Issue #218: a rival the race refuses shows nothing. Which rivals a
+    /// race takes is `Race`'s rule, tested in the view-model; this is what
+    /// QML sees of a refusal: no ghost, no frame, no labels, no emission.
+    /// Demo 1003 is a SkiErg piece, 1001 and 1002 are rowing.
+    #[test]
+    fn a_refused_rival_shows_nothing() {
+        seed_demo_library();
+        let mut replay = ReplayBackend::default();
+        replay.load_ghost(1002);
+        assert!(!replay.has_ghost, "no workout, no ghost");
+        assert!(replay.ghost_frame.is_empty());
+
+        replay.load_workout(1001);
+        let frames = replay.emit_count;
+        let notified = replay.playback_notify_count;
+        replay.load_ghost(1003);
+        assert!(!replay.has_ghost && replay.ghost_frame.is_empty());
+        assert_eq!(replay.ghost_id, -1);
+        assert!(replay.ghost_date_text.is_empty() && replay.gap_text.is_empty());
+        assert_eq!(replay.emit_count, frames, "nothing changed, no frame");
+        assert_eq!(replay.playback_notify_count, notified);
+
+        // Like an unknown id, it leaves the current rival on screen.
+        replay.load_ghost(1002);
+        let shown = replay.ghost_frame.clone();
+        replay.load_ghost(1003);
+        assert!(replay.has_ghost);
+        assert_eq!(replay.ghost_id, 1002);
+        assert_eq!(replay.ghost_frame, shown);
+    }
+
+    /// Issue #218: a workout change the rival survives keeps it on screen,
+    /// and one that drops it clears the ghost's frame, labels, gap and
+    /// verdict, as a dismissal does. `Race` decides which is which.
+    #[test]
+    fn a_rival_the_race_drops_leaves_the_screen() {
+        seed_demo_library();
+        let mut replay = ReplayBackend::default();
+        replay.load_workout(1001);
+        replay.load_ghost(1002);
+
+        replay.load_workout(1007);
+        assert!(replay.has_ghost, "another rowing workout keeps the rival");
+        assert_eq!(replay.ghost_id, 1002);
+        assert_eq!(replay.ghost_frame.len(), frame::LENGTH);
+
+        replay.seek(1.0);
+        assert!(!replay.gap_text.is_empty() && !replay.verdict_text.is_empty());
+        replay.load_workout(1003);
+        assert!(!replay.has_ghost);
+        assert!(replay.ghost_frame.is_empty());
+        assert_eq!(replay.ghost_id, -1);
+        assert!(replay.ghost_date_text.is_empty() && replay.ghost_distance_text.is_empty());
+        assert!(replay.gap_text.is_empty() && replay.verdict_text.is_empty());
+    }
+
     /// Issue #77: a log out drops the loaded workout and ghost, strokes
     /// and all, and leaves the scene's sport as it was.
     #[test]
@@ -1984,7 +2041,7 @@ mod tests {
         seed_demo_library();
         let mut replay = ReplayBackend::default();
         replay.load_workout(1003);
-        replay.load_ghost(1005);
+        replay.load_ghost(1008);
         replay.play();
         replay.tick(0.5);
         assert!(replay.has_workout && replay.has_ghost);
@@ -1992,7 +2049,7 @@ mod tests {
         assert!(!replay.ghost_date_text.is_empty() && !replay.ghost_distance_text.is_empty());
 
         replay.unload();
-        assert!(replay.playback.is_none() && replay.ghost_playback.is_none());
+        assert!(replay.race.is_none(), "the ghost went with it");
         assert!(!replay.has_workout && !replay.has_ghost && !replay.playing);
         assert_eq!(replay.workout_id, -1);
         assert_eq!(replay.ghost_id, -1, "no rival id outlives the account");
@@ -2257,9 +2314,12 @@ mod tests {
         use rowplay_viewmodel::replay::hud::race_gap_bundle;
 
         fn frames(replay: &ReplayBackend) -> (Frame, Frame) {
-            let player = replay.playback.as_ref().expect("a workout is loaded");
-            let ghost = replay.ghost_playback.as_ref().expect("a ghost is loaded");
-            (player.state.current_frame(), ghost.state.current_frame())
+            let race = replay.race.as_ref().expect("a workout is loaded");
+            let ghost = race.rival().expect("a ghost is loaded");
+            (
+                race.player().state().current_frame(),
+                ghost.state().current_frame(),
+            )
         }
 
         seed_demo_library();
@@ -2336,14 +2396,12 @@ mod tests {
         use rowplay_viewmodel::replay::hud::race_gap_bundle;
 
         fn assert_on_one_clock(replay: &ReplayBackend, rival: &[rowplay_core::models::Stroke]) {
-            let playback = replay.playback.as_ref().expect("a workout is loaded");
-            let player = playback.state.current_frame();
-            let player_first = playback.state.strokes()[0].t;
-            let ghost = replay
-                .ghost_playback
-                .as_ref()
+            let race = replay.race.as_ref().expect("a workout is loaded");
+            let player = race.player().state().current_frame();
+            let player_first = race.player().state().strokes()[0].t;
+            let ghost = ghost_of(replay)
                 .expect("a ghost is loaded")
-                .state
+                .state()
                 .current_frame();
             let expected = sample_at(rival, player_first + player.t).d;
             assert!(
@@ -2367,15 +2425,13 @@ mod tests {
         let mut replay = ReplayBackend::default();
         replay.load_workout(1001);
         replay.load_ghost(1002);
-        let rival = replay
-            .ghost_playback
-            .as_ref()
-            .map(|ghost| ghost.state.strokes().to_vec())
+        let rival = ghost_of(&replay)
+            .map(|ghost| ghost.state().strokes().to_vec())
             .unwrap_or_default();
         let player_first = replay
-            .playback
+            .race
             .as_ref()
-            .map_or(f64::NAN, |playback| playback.state.strokes()[0].t);
+            .map_or(f64::NAN, |race| race.player().state().strokes()[0].t);
         assert!(
             (player_first - rival[0].t).abs() > 0.1,
             "the pair must start at different stroke times to tell the web's \
@@ -2497,10 +2553,10 @@ mod tests {
         let first = replay.verdict_text.clone();
         assert!(!first.is_empty(), "the finish has a verdict to replace");
 
-        replay.load_ghost(1003);
+        replay.load_ghost(1006);
         let mut fresh = ReplayBackend::default();
         fresh.load_workout(1001);
-        fresh.load_ghost(1003);
+        fresh.load_ghost(1006);
         fresh.seek(1.0);
         assert_ne!(
             first, fresh.verdict_text,
@@ -2537,7 +2593,7 @@ mod tests {
         assert_eq!(replay.ghost_date_text, "May 24, 2026", "kept at the finish");
 
         // A swapped rival brings its own labels; dismissing clears them.
-        replay.load_ghost(1003);
+        replay.load_ghost(1013);
         assert_eq!(replay.ghost_distance_text, "1.00 km");
         replay.load_ghost(-1);
         assert_eq!(replay.ghost_date_text, "");

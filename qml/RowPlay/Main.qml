@@ -2307,7 +2307,7 @@ ApplicationWindow {
             case 69: Replay.seek(0.50091); root.grabSettledScene("phase-row-middrive"); break
             case 70: Replay.seek(0.50187); root.grabSettledScene("phase-row-finish"); break
             case 71: Replay.seek(0.50343); root.grabSettledScene("phase-row-midrecovery"); break
-            case 72: Replay.loadWorkout(1003); Replay.loadGhost(1005); break
+            case 72: Replay.loadWorkout(1003); Replay.loadGhost(1008); break
             case 73: Replay.seek(0.50073); root.grabSettledScene("phase-ski-catch"); break
             case 74: Replay.seek(0.50201); root.grabSettledScene("phase-ski-middrive"); break
             case 75: Replay.seek(0.49710); root.grabSettledScene("phase-ski-finish"); break
@@ -2315,7 +2315,7 @@ ApplicationWindow {
             // Temporary step-529 strip: Replay.loadWorkout(1003)
             // "1000m SkiErg" 2026-05-21. Do not Library.selectWorkout —
             // that leaves the 3D replay for the detail-chart screen.
-            // Dismiss the rower ghost from case 72. Close-up camera
+            // Dismiss the SkiErg ghost from case 72. Close-up camera
             // (SkiErg: surged chest, stand-off from the aim, CLOSEUP_DISTANCE
             // 2.4 m — the tightest framing the app has). Pose via
             // Replay.setGuardCycleStep so frame `stepN` is guard step N
@@ -2339,7 +2339,7 @@ ApplicationWindow {
                 root.step529Cursor += 1
                 root.gateStep = 77
                 break
-            case 79: Replay.loadWorkout(1004); Replay.loadGhost(1006); break
+            case 79: Replay.loadWorkout(1004); Replay.loadGhost(1016); break
             case 80: Replay.seek(0.49937); root.grabSettledScene("phase-bike-catch"); break
             case 81: Replay.seek(0.50001); root.grabSettledScene("phase-bike-middrive"); break
             case 82: Replay.seek(0.49960); root.grabSettledScene("phase-bike-finish"); break
@@ -2363,13 +2363,13 @@ ApplicationWindow {
             case 89: Replay.seek(0); Replay.setQualityIndex(2); Replay.play(); root.benchRun("row-high"); break
             case 90: Replay.seek(0); Replay.setQualityIndex(3); Replay.play(); root.benchRun("row-ultra"); break
             // SkiErg × 4 tiers
-            case 91: Replay.loadWorkout(1003); Replay.loadGhost(1005); break
+            case 91: Replay.loadWorkout(1003); Replay.loadGhost(1008); break
             case 92: Replay.setQualityIndex(0); Replay.play(); root.benchRun("ski-low"); break
             case 93: Replay.seek(0); Replay.setQualityIndex(1); Replay.play(); root.benchRun("ski-medium"); break
             case 94: Replay.seek(0); Replay.setQualityIndex(2); Replay.play(); root.benchRun("ski-high"); break
             case 95: Replay.seek(0); Replay.setQualityIndex(3); Replay.play(); root.benchRun("ski-ultra"); break
             // BikeErg × 4 tiers
-            case 96: Replay.loadWorkout(1004); Replay.loadGhost(1006); break
+            case 96: Replay.loadWorkout(1004); Replay.loadGhost(1016); break
             case 97: Replay.setQualityIndex(0); Replay.play(); root.benchRun("bike-low"); break
             case 98: Replay.seek(0); Replay.setQualityIndex(1); Replay.play(); root.benchRun("bike-medium"); break
             case 99: Replay.seek(0); Replay.setQualityIndex(2); Replay.play(); root.benchRun("bike-high"); break
@@ -2560,7 +2560,7 @@ ApplicationWindow {
                 break
             case 233:
                 Replay.loadWorkout(1004)
-                Replay.loadGhost(1006)
+                Replay.loadGhost(1016)
                 Replay.seek(0.5) // four gauges and a longer real gap (shorter rival)
                 break
             case 234: case 236: case 238: case 240: case 242: case 244:
