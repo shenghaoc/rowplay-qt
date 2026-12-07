@@ -594,7 +594,9 @@ venues are vendored assets with no in-repo generator (0020, superseding 0010):
 a native builder ported from `renderer3dEnvironment.ts` by reading it is future
 work, not started. The rowing venue's land and vegetation (Blender Phase 3)
 and structures, furniture and island (Blender Phase 4) are already authored
-(0016); Rust core first (0006); Plasma integration
+(0016); Rust core first (0006); the athlete is posed in Rust from its own
+proportions, with no motion clips, and its contract keeps only what the GLB
+does not say (0022); Plasma integration
 through Qt and freedesktop only, with Fusion in the portable AppImage and
 no bundled `org.kde.desktop`, KDE Frameworks, or desktop detection in
 product code or tests (0018). Never run host KDE binaries with the app's
@@ -652,13 +654,26 @@ material/normal-only experiment. Logical target parity and digit-contact
 counts cannot prove contact of the actual deformed skin. Locate and correct
 the owning layer; do not hide defects with arbitrary QML-node offsets.
 
-Stop after the audit recommendation for the owner's retain/refine/replace/
-sculpt decision. Set the athlete triangle budget before substantial modeling.
+The audit/recommendation owner checkpoint is now satisfied: ADR 0021 records
+the 2026-09-27 acceptance of Route 3A using only the exact reviewed CC0 Human
+Base Meshes v1.4.1 male snapshot, with a 60,000 exported-triangle target and
+75,000 hard ceiling for the whole athlete. Phase 5.4 is authorized, not
+complete; Route 4 still requires a further owner decision. Preserve the
+`gh-stack` ancestry: the decision and the authored athlete/runtime (one
+commit since the owner folded them together on 2026-12-07), then final
+contact.
 Calibrate helpers, digit chains and contact assumptions against the final
 mesh. Modelled humans use reviewed `.blend` sources with deterministic
 export/validation; Phase 2's procedural shell is no Python-geometry precedent.
 Apply ADR 0002, including the explicit decision needed before importing a new
 human base, and preserve CC0 base + MIT modifications as distinct provenance.
+
+ADR 0022 governs how the athlete is posed: no clips, the trunk mapped
+through bone roles, analytic two-bone IK with poles and joint limits, the
+grip closure, every step a function of the step alone, and targets derived
+from the athlete's measured reach, never fitted. Raw evidence dumps stay out
+of the repository (summaries and small CSVs only), and generated JSON that
+stays is written one record per line.
 
 Rust owns meaning and replay truth; Qt/QML owns the runtime presentation object
 graph; Blender + Qt tooling owns authored/renderable assets. Preserve replay
@@ -718,8 +733,14 @@ Concept2 token. Cache failures never silently fall back to demo data.
 - The common assets under `assets/replay/authored/` are MIT (ADR 0002)
   because the owner holds their copyright and their provenance is clean, not
   because a script generated them.
-  - Each gets an MIT row in `ASSET_PROVENANCE.md`, which the asset tests
-    check.
+  - The one exception is ADR 0021's athlete. Its three modelled files
+    (`rowplay-athlete.blend`, `.glb` and `.contract.json`) are
+    `MIT AND CC0-1.0`: a CC0 anatomical base with MIT RowPlay modifications.
+    The unchanged approved source snapshot under `authored/sources/` is
+    `CC0-1.0`. No other source is authorized.
+  - Each asset gets a row in `ASSET_PROVENANCE.md` with its licence, which
+    the asset tests check: MIT, except those four files, whose rows carry
+    the licences above.
   - Record there every input taken from elsewhere, with its source and
     licence, and keep any attribution it requires. An input is anything the
     asset takes from outside: a web constant, a vendored pack's names or

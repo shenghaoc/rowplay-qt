@@ -140,6 +140,78 @@ rowplay-studio `main` is still `3d406a5b7677372de35fb0817c7133a2589c6564`.
 | --- | --- | --- |
 | `renderer3d.ts` `placeAvatar` (hull roll `(ambientRoll + strokeRoll) · rollDamp`, bob, surge, lane position and yaw) with `renderer3dRowAvatar.ts`'s `rollDamp = 1 − 0.8 · bladeWater` | `course::accents` (`BURIED_BLADE_ROLL_DAMPING`), `AccentCues::from_graph`, `course::place` | No fixture since ADR 0020: `replay-hull-roll-parity.json` and its tests (`the_accents_match_the_web_rendered_lane`, `the_rower_roll_from_its_motion_graph_matches_the_web`) were removed. The damping is read from `renderer3dRowAvatar.ts`. The runtime gate logs each blade leaf's scene position and, at the mid-drive shot, holds the hull roll the two buried blades imply (`asin(Δy / span)`) within 0.0145 rad, the port's own limit. |
 
+## Blender Phase 5.4 governance (2026-09-27)
+
+Started from verified live `main`
+`8cb4fc48a1a78ddf8905c17ba72c737b15dfaccc` (merged recommendation #139),
+checking GitHub's API and remote ref before starting. Both reference
+repositories' current `main` still match the pins above; the ignored local
+checkouts are at those commits.
+
+[ADR 0021](decisions/0021-reviewed-cc0-athlete-source.md) records the owner's
+accepted Route 3A and complete-athlete 60k target / 75k ceiling. Its source
+exception is only `rowplay`'s
+`static/replay-assets/source/rowplay-human-base-male-v1.4.1.blend` at the web
+pin: 2,246,454 bytes, SHA-256
+`1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457`.
+The working file matches its pinned Git object and the immutable Phase 5.2
+source record. CC0 anatomical base and MIT RowPlay modifications keep their
+distinct provenance; tooling remains GPL. The decision lands in the commit
+that brings in the source and the authored athlete; it changes no fixture or
+historical evidence.
+
+The approved replacement is an intentional visual divergence. It preserves
+Rust replay state/timing, motion graph, 225-float frame, sport semantics,
+equipment/target ownership, 19 semantic bones, 32 helper roles/hierarchy and
+the digit-chain/solver concepts. Actual transforms, helper geometry, digit
+lengths, closure calibration, all weights and final skin acceptance must be
+re-derived from the final modelled anatomy. V4 remains active pending those
+implementation and acceptance gates; its bytes and audit evidence remain
+historical inputs after switching. Phase 5.4 is authorized, not complete;
+Phase 5.0's corrected reference and equipment stay fixed, with whole-system
+fit deferred to Phase 6 and water effects to Phase 7.
+
+## Blender Phase 5.4 athlete (2026-09-27, revised 2026-12-07)
+
+`assets/replay/authored/rowplay-athlete.blend` is the sole modelled source.
+The raw reviewed CC0 snapshot is preserved under `authored/sources/`;
+MANIFEST.json and ASSET_PROVENANCE.md pin source/output bytes and
+distinguish CC0 anatomy from MIT modifications. No generator of the human
+geometry is retained.
+
+`export_athlete.py` consumes the saved source under Blender, validates
+19 semantic and 32 helper joints, normalized four-influence skinning,
+inverse binds, topology, eight material roles and the 75k triangle ceiling,
+and exports 48,632 triangles in the rest pose. The GLB carries no
+animation: nothing of the web's clips is kept, and the body is posed in
+Rust (ADR 0022). The names and hierarchy of the 19 semantic bones and 32
+helpers are the web contract's; nothing else of the web's athlete is taken.
+
+The contract (`rowplay-athlete.contract.json`, schema
+`rowplay.replay.athlete`, no version) holds only what the GLB does not say:
+each semantic bone's role, each helper's hand, digit and segment, the hand
+frames, fingertip lengths and sole contacts measured on the source's bones,
+and the GLB's byte length and SHA-256. It is written one record per line.
+`replay::athlete` reads joints, rest transforms, inverse binds and material
+parameters from the GLB itself, so the two cannot disagree. Reading is a
+gate: one joint per role and one helper per slot; one mesh node, skinned by
+the skin; an identity armature root; finite inverse binds that invert the
+rest transforms; no animation; indices that name their primitive's
+vertices, under the triangle ceiling; and per vertex four normalised weights
+on joints of the skin, every accessor inside its buffer view.
+
+The app does not build or draw this athlete yet. It draws the athlete
+vendored from the web, and `asset_hashes` pins both.
+The loader's own tests (`replay::athlete`) read the modelled athlete's
+export.
+
+The [candidate report](blender-phase5-athlete-rebuild.md) records native
+deformation regressions measured on the clip-driven candidate. The athlete
+is **not accepted**; Layer C and final contact calibration have not started.
+Equipment and the corrected seat/pelvis remain fixed. Any further posture or
+fit change requires a separate owner decision. Phase 5 remains open; Phases
+6 and 7 remain unstarted.
+
 ## Blender Phase 5.0–5.1 contact audit (2026-09-27)
 
 Started from live `main` `2b13e718f4102add40b461d8d581fd5a87cd2da5`;

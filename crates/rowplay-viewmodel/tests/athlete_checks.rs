@@ -19,8 +19,8 @@
 //! and it is not accepted by being recorded.
 
 use rowplay_core::models::Sport;
-use rowplay_viewmodel::replay::athlete::LocalTransform;
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
+use rowplay_viewmodel::replay::v4::LocalTransform;
 
 type V3 = [f64; 3];
 
@@ -50,9 +50,9 @@ mod current {
     };
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-    use rowplay_viewmodel::replay::athlete::{LocalTransform, V4Athlete, read_v4};
     use rowplay_viewmodel::replay::grip::{grip_frames, warped_cycle};
     use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
+    use rowplay_viewmodel::replay::v4::{LocalTransform, V4Athlete, read_v4};
 
     pub const GLB: &[u8] = include_bytes!("../../../assets/replay/rowplay-athlete-v4.glb");
     pub const CONTRACT: &str =

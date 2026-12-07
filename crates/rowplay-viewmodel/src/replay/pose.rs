@@ -34,12 +34,12 @@ use rowplay_core::replay::wrist::{
     refine_grip_spin_for_wrist, refine_grip_tilt_for_wrist,
 };
 
-use super::athlete::{AssetError, Clip, LocalTransform, V4Athlete};
 use super::frame;
 use super::grip::{
     GripFrame, ROWER_PALM_TILT, ROWER_PALM_TILT_COMFORT, SKI_FLAT_MAX_SPIN, SKI_PALM_TILT,
     SKI_PALM_TILT_COMFORT, smoothstep,
 };
+use super::v4::{AssetError, Clip, LocalTransform, V4Athlete};
 
 /// The web `clipFraction`: map the stroke cycle fraction onto the authored
 /// clip so the source drive end lands on the clip's drive end.
@@ -2007,7 +2007,7 @@ mod tests {
         let bytes = std::fs::read(dir.join("rowplay-athlete-v4.glb")).expect("athlete pack");
         let contract = std::fs::read_to_string(dir.join("rowplay-athlete-v4.contract.json"))
             .expect("contract");
-        super::super::athlete::read_v4(&bytes, &contract).expect("V4 pack")
+        super::super::v4::read_v4(&bytes, &contract).expect("V4 pack")
     }
 
     fn sport_name(sport: Sport) -> &'static str {
