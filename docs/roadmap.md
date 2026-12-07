@@ -36,7 +36,7 @@ macOS verification from Linux captures.
 | [4](../.kiro/specs/blender-04-course-dressing/tasks.md) | Course dressing and venue furniture | Complete |
 | [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Seat/pelvis correction + contact-truth audit + athlete audit/refinement/replacement | 5.0–5.3 complete; Route 3A and 60k/75k budget decided by ADR 0021; 5.4 in progress (pull request #141), open |
 | [6](../.kiro/specs/blender-06-hero-fit/tasks.md) | Hero-fit integration | Numerical acceptance in pull request #261 and the hull's mid-body reshape stacked after it; visual acceptance in #259 |
-| [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish | Planned |
+| [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish | 7.0 audit and plan complete; no effect implemented |
 
 Correct the authoritative seat/pelvis reference and understand hand/equipment
 contact failures before deciding which athlete asset to keep; then fit the
@@ -178,7 +178,8 @@ so that the forearm's turn sits neither at the elbow nor at the wrist. The
 frame grows by 16 floats, to 257, when they are built, which the owner has
 accepted. They are built in a later stack, after the RowErg and the
 BikeErg move to `ArmIk`. Phase 6's numerical acceptance is in pull request
-#261 (below); Phase 7 has not started.
+#261 (below); Phase 7's audit and plan (7.0) are complete, and nothing
+of it is built.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;
@@ -271,13 +272,56 @@ photographs (links and judged cameras only) is for #259's visual check;
 `cargo xtask hero-fit` on the final athlete is the numerical acceptance
 above.
 
-### Blender Phase 7: wake, foam, spray and final water polish (planned)
+### Blender Phase 7: wake, foam, spray and final water polish (7.0 audit and plan complete)
 
-[Phase 7](../.kiro/specs/blender-07-water-polish/tasks.md) starts after
-Phase 6's numerical acceptance has merged; it does not wait for the visual
-acceptance, which is #259's "Final check".
+[Phase 7](../.kiro/specs/blender-07-water-polish/tasks.md) follows Phase 6's
+numerical acceptance, which has merged (ADR 0017 decision 6, owner decision
+2026-12-11); it does not wait for the visual acceptance, which is #259's
+"Final check". It changes no athlete, pose, grip or shell code.
 It may consume authoritative replay motion; it may not invent speed/distance
 models, scroll the world or compensate for circular-course compression.
+
+Phase 7.0 is the audit and plan
+([design](../.kiro/specs/blender-07-water-polish/design.md)); it draws
+nothing. Its findings:
+
+- The Qt scene has no wake, foam or spray. `rowplay-core` carries the
+  budgets, a droplet pool, two catch counters and the foam colour. The first
+  three are unit-tested, and none is used by the scene.
+- The web draws a distance-sampled trail of fading discs behind both lanes
+  and a catch burst with a drive mist on the live lane, random and on the
+  wall clock. It draws no blade puddles in 3D.
+- The port's wake and spray budgets are the web's table from before
+  rowplay#171, taken through Studio. Owner decision (2026-12-07): adopt the
+  web's current values (wake 0/20/32/52, pool 0/64/80/112, 0/7/8/10 per
+  side), as each tier's particle `maxAmount`. The code changes in slice 7.1.
+- Owner direction (2026-12-07): the effects are Qt Quick 3D Particles,
+  declared in QML, with no instance tables of our own and no C++. They are
+  random, like the web's. Determinism is kept only where tests need it: the
+  gate walk fixes the particle seed, and the fit and contact views run with
+  the effects off.
+- Rust keeps meaning and timing (catches, side, where the blade is, whether
+  it is in the water, the boat's speed); Qt owns the particles. The wake is
+  an emitter at the stern whose rate is the replay's speed over the web's
+  0.18 m stamp spacing; the spray is a burst at each blade tip at each
+  catch; the mist is the same emitter while the blade is in the water. Foam
+  against the hull is a water-material term for after Phase 6.
+- Values are read from the web's source at the pin and written down with
+  file:line references (ADR 0020); nothing runs the web's code.
+- Acceptance is set before code: per-tier budgets, frame-time ceilings on
+  the reference machine (the Intel UHD 630) with the Apple M5 as a looser
+  second check, no regression from a recorded baseline on CI's llvmpipe,
+  chase captures in both themes, and the fit and contact views that stay
+  effects-off.
+- Packaging: the AppImage already ships the Particles3D module; the Windows
+  packages do not, and macOS is unconfirmed. Slice 7.1 adds a check to each
+  package script.
+
+The slices, one pull request each: 7.1 RowErg water (wake, catch spray and
+drive mist, with the budgets, the switch, the baseline and the packaging
+check); 7.2 SkiErg; 7.6 final polish and sign-off after Phase 6. Blade
+puddles are not built (owner decision, 2026-12-07); they could return after
+7.6.
 
 ### Licensing of the authored assets (2026-09-26)
 
