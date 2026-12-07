@@ -6,6 +6,12 @@ accepted on 2026-12-02 and which earlier drafts of this stack recorded as a
 separate ADR that never merged. The SkiErg closure in item 6 is the owner's
 direction of 2026-12-07.
 
+Two amendments were decided by the owner on 2026-12-08 and are not built:
+the SkiErg pull leaves item 6's planted tip for the hand's arc with a
+derived tip, and the clavicle takes about one third of the arm's swing
+(the [Layer C design](../blender-phase5-layer-c-design.md)). Until they
+land, this text describes the solver as built, and it is amended with them.
+
 This ADR decides how the athlete of ADR 0021 is posed. It does not accept
 the athlete: Phase 5.4 is not complete, and Layer C and the final contact
 calibration have not started. There are no athlete versions (owner decision,

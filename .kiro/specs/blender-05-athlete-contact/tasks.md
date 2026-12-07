@@ -68,6 +68,10 @@ Phase 7.5; its historical 0.977 m delta is not a current measurement.
 Later arm/wrist/contact work is recorded there too. Re-measure the current
 plant, approach and contact behavior; do not reopen an old numerical defect
 by copying an obsolete bound or equate target parity with skin acceptance.
+The owner's decision of 2026-12-08 replaces the web's planted tip with a
+tip derived from the hand (the
+[Layer C design](../../../docs/blender-phase5-layer-c-design.md#1-the-skierg-pull)).
+That is a new law and a recorded divergence, not the old defect returning.
 
 ### Trace the full chain for all three sports
 
@@ -374,6 +378,29 @@ of the athlete.
   finger wrap, thumb and pinky/ring reach, wrist orientation and intentional
   release. Helper contact must describe visible skin; no arbitrary offsets,
   inflated radii, unevidenced limits or weights chosen to force a count.
+  - Decided, not started (2026-12-08): the
+    [Layer C design](../../../docs/blender-phase5-layer-c-design.md)
+    records the owner's decisions, each with its measurements and what it
+    depends on. In order:
+    - A: the digit flesh, measured on the mesh.
+    - B: the thumbs (the SkiErg thumb keeps its rule and is seated on the
+      grip's real top, measured first; the RowErg anchor from the hand; the
+      BikeErg thumb held along its joints), the BikeErg hood measured under
+      the ring finger and pinky, and the BikeErg forearm squared from the
+      hood's contact axis.
+    - The SkiErg pull: the hand follows its arc, the pole follows the hand
+      with a derived tip, and the pole is 83 % of stature. The planted-tip
+      law goes. It lands with a rotation-continuity test (D) and is a
+      recorded divergence from the web (`docs/source-map.md`).
+    - The clavicle takes about one third of the arm's swing (amends ADR
+      0022's solver law when it lands).
+    - Corrective shapes, only if still needed. They need the frame to
+      grow:
+      [ADR 0023](../../../docs/decisions/0023-frame-grows-for-pose-driven-channels.md),
+      a draft, decided after the pull and the clavicle share are built.
+    - The "intentional release" above is not a hand opening: the hand
+      opening and the strap release are dropped, and the hand stays closed
+      on the pole.
 - [ ] Publish source-to-final comparisons, budget/topology/weight/material
   results, deterministic export proof, native deformation/contact evidence,
   regression/parity/gate results and remaining limits. Run quick gates on
