@@ -10,7 +10,8 @@
 //! gate ([`dressing`]); Blender Phase 5.4 the athlete's loader
 //! ([`athlete`]), which reads its skeleton from the GLB, its clip-free body
 //! solver ([`body`], ADR 0022) and the rig's contact targets it closes on
-//! ([`pose`]).
+//! ([`pose`]). [`race`] holds the race being replayed: the player, an
+//! optional rival, and the rule that both are of one sport (#218).
 //!
 //! Everything here is Qt-free data and validation: the app crate's `Replay`
 //! singleton adapts it to QML, and no hex colour or anchor coordinate is
@@ -31,6 +32,7 @@ pub mod hud;
 pub mod materials;
 pub mod palette;
 pub mod pose;
+pub mod race;
 pub mod rowing_shell;
 pub mod tier;
 pub mod venue;
