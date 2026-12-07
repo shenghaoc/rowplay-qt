@@ -181,6 +181,38 @@ pub fn solve_rower_oar_yaw(
             .atan2((selected - preferred_yaw).cos())
 }
 
+/// The nearest the inboard grip comes to `shoulder` as the oar yaws, metres:
+/// the distance [`solve_rower_oar_yaw`] meets when no yaw reaches the
+/// requested sphere and it settles on the circle's closest point. Same
+/// arguments as that solve.
+///
+/// The squared grip distance over yaw `ψ` is
+/// `B + 2·L·(px·cos ψ + pz·sin ψ + dy·sin r)`, with `B = |pin − shoulder|² +
+/// L²` and `(px, pz)` the pin offset's horizontal part scaled by `cos r`;
+/// its minimum is `B + 2·L·dy·sin r − 2·|L|·hypot(px, pz)`.
+#[must_use]
+pub fn rower_closest_grip_distance(
+    shoulder: [f64; 3],
+    pin: [f64; 3],
+    signed_inboard: f64,
+    blade_roll: f64,
+) -> f64 {
+    let delta = [
+        pin[0] - shoulder[0],
+        pin[1] - shoulder[1],
+        pin[2] - shoulder[2],
+    ];
+    let amplitude = (delta[0] * blade_roll.cos()).hypot(delta[2] * blade_roll.cos());
+    let base = delta[0] * delta[0]
+        + delta[1] * delta[1]
+        + delta[2] * delta[2]
+        + signed_inboard * signed_inboard;
+    (base + 2.0 * signed_inboard * delta[1] * blade_roll.sin()
+        - 2.0 * signed_inboard.abs() * amplitude)
+        .max(0.0)
+        .sqrt()
+}
+
 /// Shoulder→wrist reach that yields `flexion` for the given segment pair
 /// (web `rowerReachForFlexion`, law of cosines).
 #[must_use]
@@ -242,6 +274,46 @@ mod tests {
             solve_rower_oar_yaw([0.0, 0.0, 0.0], 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, -1.1, false),
             -1.1
         );
+    }
+
+    /// The closest distance is the minimum of the grip's distance over a
+    /// dense sweep of yaws, and the solve lands on it when the request is
+    /// shorter. Grip positions follow the oar's Euler-XYZ composition,
+    /// written out here: local X goes to (cos r·cos ψ, sin r, −cos r·sin ψ).
+    #[test]
+    fn the_closest_grip_distance_is_the_circles_nearest_point() {
+        let shoulder = [0.22, 0.83, -0.40];
+        let pin = [0.88, 0.51, 0.28];
+        for (inboard, roll) in [(-0.82f64, 0.0f64), (-0.82, -0.12), (0.82, 0.07)] {
+            let grip = |yaw: f64| {
+                [
+                    pin[0] + inboard * roll.cos() * yaw.cos(),
+                    pin[1] + inboard * roll.sin(),
+                    pin[2] - inboard * roll.cos() * yaw.sin(),
+                ]
+            };
+            let distance = |yaw: f64| {
+                let g = grip(yaw);
+                ((g[0] - shoulder[0]).powi(2)
+                    + (g[1] - shoulder[1]).powi(2)
+                    + (g[2] - shoulder[2]).powi(2))
+                .sqrt()
+            };
+            let sampled = (0..200_000)
+                .map(|i| distance(f64::from(i) / 200_000.0 * std::f64::consts::TAU))
+                .fold(f64::INFINITY, f64::min);
+            let closest = rower_closest_grip_distance(shoulder, pin, inboard, roll);
+            // The sweep's spacing is 3.1e-5 rad, so it can sit up to
+            // ~1e-10 m above the true minimum.
+            assert!(
+                (closest - sampled).abs() < 1e-9,
+                "{inboard} {roll}: {closest} {sampled}"
+            );
+            let yaw = solve_rower_oar_yaw(
+                shoulder, pin[0], pin[1], pin[2], inboard, roll, 0.1, 0.4, true,
+            );
+            assert!((distance(yaw) - closest).abs() < 1e-12);
+        }
     }
 
     #[test]
