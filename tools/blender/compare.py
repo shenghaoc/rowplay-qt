@@ -21,7 +21,7 @@ except ImportError:  # the Linux host this began on had ImageMagick instead
 
 def frames(directory):
     result = {}
-    for line in (directory / "gate.log").read_text().splitlines():
+    for line in (directory / "gate.log").read_text(encoding="utf-8").splitlines():
         if "ART_FRAME " in line:
             record = json.loads(line.split("ART_FRAME ", 1)[1])
             result[record["name"]] = record
@@ -29,7 +29,7 @@ def frames(directory):
 
 
 def measure(*args):
-    return subprocess.check_output(["magick", "-limit", "thread", "1", *map(str, args)], text=True).strip()
+    return subprocess.check_output(["magick", "-limit", "thread", "1", *map(str, args)], encoding="utf-8").strip()
 
 
 def pixels(path):
@@ -141,7 +141,7 @@ def main():
                     str(args.after / "motion-%03d.png"), "-filter_complex",
                     "[0:v][1:v]hstack=inputs=2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
                     "-y", str(args.output / "motion.mp4")], check=True)
-    (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps({key: value for key, value in report.items() if key != "captures"}, indent=2))
 
 

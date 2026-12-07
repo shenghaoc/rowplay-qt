@@ -78,7 +78,7 @@ def sport_sky(output, sky):
     rgba[:, :, :3] = pixels[::-1]  # Blender's pixel rows run bottom to top
     img = bpy.data.images.new(sky["name"], width, height, alpha=False, float_buffer=True)
     # Non-Color writes the floats as they are. With "Linear Rec.709", the
-    # float image's default, Blender 5.2.1 sRGB-encoded them on save.
+    # float image's default, Blender sRGB-encoded them on save.
     img.colorspace_settings.name = "Non-Color"
     img.pixels.foreach_set(rgba.ravel())
     img.filepath_raw = str(output)
@@ -185,7 +185,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     print("Blender", bpy.app.version_string, "seed", SEED)
     if args.only != "all":
-        report = json.loads((args.output / "MANIFEST.json").read_text())
+        report = json.loads((args.output / "MANIFEST.json").read_text(encoding="utf-8"))
         if args.only == "shell":
             report["shell"] = rowing_shell(args.output / "rowing-shell.glb", args.previews)
             pinned = ["rowing-shell.glb"]
@@ -215,7 +215,7 @@ def main():
     sport_skies_report, _ = sport_skies_pack(args.output, args.balsam)
     water_report = water(args.output / "water-normal.png")
     triangles = buoy(args.output / "buoy.glb", args.previews)
-    (args.output / "course.json").write_text(course_json(placements()))
+    (args.output / "course.json").write_text(course_json(placements()), encoding="utf-8", newline="\n")
     shell_report = rowing_shell(args.output / "rowing-shell.glb", args.previews)
     # Last: each opens its source file in place of the scene. The dressing
     # goes first, since the environment's export reads its footprints.
@@ -271,7 +271,7 @@ PACK_BUDGET = 20 * 1024 * 1024
 def write_manifest(output, report):
     if sum(f["bytes"] for f in report["files"].values()) > PACK_BUDGET:
         raise ValueError(f"authored pack exceeds {PACK_BUDGET} bytes")
-    (output / "MANIFEST.json").write_text(json.dumps(report, indent=2) + "\n")
+    (output / "MANIFEST.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(report, indent=2))
 
 

@@ -259,7 +259,7 @@ measurements, inferences and unresolved causes separately.
 | `renderer3dRowAvatar.ts`: moving group's vertical cue, carriage `[0,.29,−.14]`, hips `[0,.38,−.14]` | core `RowerRigPose.seat_y`, view-model `ROW_SEAT_CARRIAGE`, `rower_targets`, `rower_seat_position`; app packs complete XYZ for player/ghost | #130 corrected. Existing 128-sample pelvis fixture unchanged; new rendered carriage samples. Phase 2 shell local geometry retained, resulting mismatch deferred to Phase 6. |
 | `renderer3dRowAvatar.ts::placeArms`: grip channel follows the reach-solved oar yaw | `PoseSolver::pose` updates the wrist frame after solving the oar | Retires stale authored-yaw wrist frame and ghost equipment yaw; regressions failed at catch/start line before fixes. Does not claim parity of the whole V4 refinement loop. |
 | `renderer3dSkiAvatar.ts`: +Z shaft/grip; grip shifted .042 m toward tip; `renderer3dAssets.ts` fits actual leaf bounds | `pole_leaf_fits`, `pole_visual_rotation`, per-frame visual quaternion aliases; QML assigns values | Retires Studio-style Y-long fit/.075 m shift. The web-fitted mesh fixture that pinned this was removed (ADR 0020). Logical -Y wrist frame and existing basket placement remain separate. |
-| V4 bind mesh, weights, helper joints and final native joint matrices | `tools/blender/contact_skin.py`, `capture_contact.py`, `contact_probe` example | CPU LBS validated against 22 native hand silhouettes; actual authored rowing-shell and V3 ski/bike triangle distances. No asset changed. |
+| V4 bind mesh, weights, helper joints and final native joint matrices | `tools/blender/contact_skin.py`, `capture_contact.py`, `contact_probe` example | CPU LBS validated against 22 native hand silhouettes; actual authored rowing-shell and V3 ski/bike triangle distances. No asset changed. The two tools' Phase 5.1 command lines are removed (git history keeps them); they stay as libraries of the athlete's capture (`capture_athlete.py`, `athlete_skin.py`). |
 
 The `replay-contact-equipment-parity.json` fixture this audit added was recorded from real web objects under Node. ADR 0020 removed it with its generator and its test (`contact_equipment_matches_rendered_web_geometry`).
 
@@ -291,6 +291,14 @@ Evidence is separate in `docs/evidence/blender052/`; Phase 5.1 evidence is
 unchanged. No Qt Bridges issue was encountered. Phase 5.2 completes the four
 audit checklist items, with no athlete route, budget, architecture choice,
 production material change or shell-fit adjustment. Phase 5.3+ remains open.
+
+The audit's command lines read only the old athlete and are removed:
+`audit_athlete_base.py`, `capture_athlete_lower.py` and
+`publish_athlete_audit.py`. `audit_athlete.py`, `capture_athlete.py`,
+`capture_contact.py`, `contact_skin.py` and `athlete_evidence.py` capture and
+measure the modelled athlete as the app draws it (`tools/blender/README.md`,
+"Capturing the athlete"). The audit's evidence is reproduced at the audit's
+commit.
 
 ## Athlete checks (2026-12-03)
 

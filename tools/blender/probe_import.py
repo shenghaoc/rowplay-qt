@@ -44,14 +44,15 @@ def main():
     converted.mkdir(exist_ok=True)
     result = subprocess.run([args.balsam, "-o", str(converted), str(path)],
                             env=dict(os.environ, QT_QPA_PLATFORM="offscreen"),
-                            capture_output=True, text=True, check=True, timeout=120)
-    qml = (converted / "Probe.qml").read_text()
+                            capture_output=True, encoding="utf-8", errors="replace",
+                            check=True, timeout=120)
+    qml = (converted / "Probe.qml").read_text(encoding="utf-8")
     for property in ("clearcoatAmount", "clearcoatRoughnessAmount", "transmissionFactor",
                      "indexOfRefraction", "normalMap"):
         if property not in qml:
             raise RuntimeError(f"balsam dropped {property}; inspect {converted}")
     report = "Qt material probe passed: clearcoat, transmission, IOR and PNG normal map.\n"
-    (args.output / "report.txt").write_text(report + result.stdout + result.stderr)
+    (args.output / "report.txt").write_text(report + result.stdout + result.stderr, encoding="utf-8", newline="\n")
     print(report, end="")
 
 

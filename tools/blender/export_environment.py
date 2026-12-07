@@ -123,7 +123,7 @@ def _dressing_footprints(assets):
     Radii in metres from the basin centre, angles in degrees round the loop
     (atan2(x, z), as the course places the boat); a footprint past 360
     degrees straddles the loop's 0."""
-    placements = json.loads((assets / DRESSING).read_text())
+    placements = json.loads((assets / DRESSING).read_text(encoding="utf-8"))
     found = {}
     for entry in placements["structures"]:
         r0, r1, a0, a1 = entry["footprint"]
@@ -348,7 +348,7 @@ def build(source, output):
     plan = validate(assets)
     glb = output / "rowing-environment.glb"
     export(glb, plan)
-    (output / "vegetation.json").write_text(placement_json(plan["instances"]))
+    (output / "vegetation.json").write_text(placement_json(plan["instances"]), encoding="utf-8", newline="\n")
     return {
         "source": Path(source).name,
         "sourceSha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),

@@ -1,14 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Instrument checks; run with Python containing numpy and Pillow."""
+"""Checks of the athlete skin library. The grab checks need Pillow and skip without it."""
 import unittest
 import tempfile
 from pathlib import Path
-from PIL import Image
 import numpy as np
 from contact_skin import matrix, transform, surface_distance, sampled_surface, native_view
 
+try:
+    from PIL import Image
+except ModuleNotFoundError:
+    Image = None
+PILLOW = "needs Pillow; tools/blender/README.md says how to add it to Blender's Python"
+
 
 class ContactInstrumentTests(unittest.TestCase):
+    @unittest.skipIf(Image is None, PILLOW)
     def test_native_view_uses_the_held_root_not_a_racing_secondary_grab(self):
         with tempfile.TemporaryDirectory() as directory:
             output=Path(directory)
@@ -20,6 +26,7 @@ class ContactInstrumentTests(unittest.TestCase):
             self.assertEqual(view.size,(4,3))
             self.assertEqual(view.getpixel((0,0)),(0,128,0,255))
 
+    @unittest.skipIf(Image is None, PILLOW)
     def test_native_view_crops_a_hidpi_grab_in_device_pixels(self):
         with tempfile.TemporaryDirectory() as directory:
             output=Path(directory)
