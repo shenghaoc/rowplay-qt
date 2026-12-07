@@ -135,7 +135,11 @@ The owner accepted that Route 3A and budget on 2026-09-27.
 [ADR 0021](decisions/0021-reviewed-cc0-athlete-source.md) records the exact
 CC0 source exception and satisfies the owner checkpoint. It lands with the
 athlete it authorizes, in one commit. Phase 5.4 is authorized and in progress in
-pull request #141; it is not accepted. Phases 6 and 7 have not started.
+pull request #141; it is not accepted. The athlete is posed in Rust from its
+own proportions, with no motion clips
+([ADR 0022](decisions/0022-athlete-posed-in-rust.md)): its pose solver closes
+both hands on every step of the dense sweep in every sport, and the app draws
+it from the switch onward. Phases 6 and 7 have not started.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;

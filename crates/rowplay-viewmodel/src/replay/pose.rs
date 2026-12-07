@@ -25,6 +25,7 @@ use rowplay_core::replay::row_equipment::{
 };
 use rowplay_core::replay::ski_grip_reach::{
     SkiGripReachSolver, ski_grip_channel_length, ski_post_release_extension_authority,
+    web_fist_channel,
 };
 use rowplay_core::replay::two_bone::{
     add, cross, dot, length, scale, solve_rigid_contact3d, solve3d, sub,
@@ -314,7 +315,7 @@ fn rower_targets(rig: &RowerRigPose) -> RigTargets {
 /// The SkiErg preferred contact (web `skiPreferredHand`): the authored
 /// shoulder-arc hand path, already evaluated in the hinging torso frame by
 /// the rig pose, pushed out by the hand's lateral margin.
-fn skierg_preferred_hand(rig: &SkiErgRigPose, side: f64) -> [f64; 3] {
+pub(crate) fn skierg_preferred_hand(rig: &SkiErgRigPose, side: f64) -> [f64; 3] {
     use geometry::{SKI_HAND_LATERAL_MARGIN, SKI_SHOULDER_HALF_WIDTH};
     [
         side * (SKI_SHOULDER_HALF_WIDTH + SKI_HAND_LATERAL_MARGIN),
@@ -337,7 +338,7 @@ fn skierg_preferred_hand(rig: &SkiErgRigPose, side: f64) -> [f64; 3] {
 /// plant slid the basket ~2 m rearward through every pull (0.977 m at the
 /// hand, visible on screen) and could pass underneath the hand — the web's
 /// own rejected law (its comment records the measured 955 mm wrist snap).
-fn skierg_pole_tip(rig: &SkiErgRigPose, side: f64, desired_hand: [f64; 3]) -> [f64; 3] {
+pub(crate) fn skierg_pole_tip(rig: &SkiErgRigPose, side: f64, desired_hand: [f64; 3]) -> [f64; 3] {
     use geometry::{SKI_CONTACT_Y, SKI_POLE_LENGTH};
     // Plant anchor in rig-local under the course-turn rotation.
     let plant_basket = [
@@ -404,7 +405,7 @@ fn skierg_pole_tip(rig: &SkiErgRigPose, side: f64, desired_hand: [f64; 3]) -> [f
 }
 
 /// The rigid pole from the solved grip to its snow tip.
-fn skierg_pole(root: [f64; 3], tip: [f64; 3]) -> PolePlacement {
+pub(crate) fn skierg_pole(root: [f64; 3], tip: [f64; 3]) -> PolePlacement {
     PolePlacement {
         root,
         direction: normalised_or(sub(tip, root), [0.0, -1.0, 0.0]),
@@ -464,7 +465,7 @@ fn skierg_targets(rig: &SkiErgRigPose) -> RigTargets {
 /// `hangHold`): through the free-pole hang and early lift the elbow is pinned
 /// below the shoulder→hand chord, faded out across the plant window so the
 /// retrace hint carries the elbow into the next plant.
-fn skierg_hang_hold(rig: &SkiErgRigPose) -> f64 {
+pub(crate) fn skierg_hang_hold(rig: &SkiErgRigPose) -> f64 {
     let cycle = rig.cycle_frac;
     let plant_flare = smoothstep(cycle, 0.82, 0.94).max(1.0 - smoothstep(cycle, 0.06, 0.16));
     rig.pole_flight
@@ -480,7 +481,7 @@ fn skierg_hang_hold(rig: &SkiErgRigPose) -> f64 {
 /// engaged — blended toward a below-chord direction. The hang direction
 /// `(side·0.18, −1, 0)` is authored in the hinging torso frame, so it is
 /// pitched into the rig root like the phase hint (see `grip_frames`).
-fn skierg_arm_hint(
+pub(crate) fn skierg_arm_hint(
     raw_hint: [f64; 3],
     shoulder: [f64; 3],
     hand: [f64; 3],
@@ -554,6 +555,7 @@ fn skierg_place_posed(
     let reach = SkiGripReachSolver {
         pole_length: SKI_POLE_LENGTH,
         minimum_reach: SKI_MIN_REACH,
+        channel: web_fist_channel(side),
     };
     // The closure's two-bone segments match the V4 bone envelope plus the
     // fitted channel, split at the procedural arm's proportion.
@@ -613,7 +615,6 @@ fn skierg_place_posed(
                     desired,
                     &mut tip,
                     structural_reach,
-                    side,
                     orientation,
                     allow_tip_correction,
                     extension,

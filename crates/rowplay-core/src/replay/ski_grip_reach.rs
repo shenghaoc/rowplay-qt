@@ -84,6 +84,22 @@ pub struct SkiGripReachSolver {
     pub pole_length: f64,
     /// The arm's folded-chain floor the closure keeps out of.
     pub minimum_reach: f64,
+    /// The fist-channel centre in the hand's own basis: the point of the
+    /// hand that sits on the pole. [`web_fist_channel`] is the web hand's
+    /// fitted one; a modelled athlete supplies its measured channel.
+    pub channel: Vec3,
+}
+
+/// The web hand's fitted fist-channel centre for one side (web
+/// `HAND_FIST_CENTRE`, mirrored as the web's override is: x by side, y and z
+/// unchanged).
+#[must_use]
+pub fn web_fist_channel(side: f64) -> Vec3 {
+    [
+        side * HAND_FIST_CENTRE[0],
+        HAND_FIST_CENTRE[1],
+        HAND_FIST_CENTRE[2],
+    ]
 }
 
 impl SkiGripReachSolver {
@@ -113,7 +129,69 @@ impl SkiGripReachSolver {
     #[must_use]
     pub fn maximum_contact_reach(&self, structural_reach: f64) -> f64 {
         SKI_GRIP_REACH_MARGIN_M
-            .max(structural_reach + ski_grip_channel_length() - SKI_GRIP_REACH_MARGIN_M)
+            .max(structural_reach + length(self.channel) - SKI_GRIP_REACH_MARGIN_M)
+    }
+
+    /// The wrist-reach interval `(minimum, maximum)` [`Self::solve`] keeps
+    /// the grip inside, measured from the shoulder shifted by the oriented
+    /// channel.
+    #[must_use]
+    pub fn wrist_reach_interval(
+        &self,
+        structural_reach: f64,
+        extension_authority: f64,
+    ) -> (f64, f64) {
+        let authority = extension_authority.clamp(0.0, 1.0);
+        let maximum = SKI_GRIP_REACH_MARGIN_M.max(
+            structural_reach - SKI_GRIP_REACH_MARGIN_M
+                + authority * SKI_POST_RELEASE_REACH_CONTINUATION_M,
+        );
+        // Raise the reach floor continuously toward a narrow extension
+        // window: authority 0 and its limit agree exactly, and authority 1
+        // keeps enough interval for the rigid-contact solve to follow one
+        // branch rather than bifurcate at a tangent intersection.
+        let floor = self
+            .minimum_reach
+            .max(maximum - SKI_POST_RELEASE_REACH_WINDOW_M);
+        let minimum = self.minimum_reach + (floor - self.minimum_reach) * authority;
+        (minimum, maximum)
+    }
+
+    /// How far a grip at `contact` leaves the wrist outside the interval
+    /// [`Self::solve`] solves for, with the hand at `hand_world`: zero when
+    /// the arm closes on it. The web's fixed pass count has no such
+    /// measure; the pose pass uses it to tell when its passes have closed
+    /// the hand.
+    #[must_use]
+    pub fn residual(
+        &self,
+        shoulder: Vec3,
+        contact: Vec3,
+        structural_reach: f64,
+        hand_world: Quat,
+        extension_authority: f64,
+    ) -> f64 {
+        self.residual_within(
+            shoulder,
+            contact,
+            hand_world,
+            self.wrist_reach_interval(structural_reach, extension_authority),
+        )
+    }
+
+    /// [`Self::residual`] against an explicit wrist-reach interval
+    /// `(minimum, maximum)`.
+    #[must_use]
+    pub fn residual_within(
+        &self,
+        shoulder: Vec3,
+        contact: Vec3,
+        hand_world: Quat,
+        (minimum, maximum): (f64, f64),
+    ) -> f64 {
+        let origin = add(shoulder, quat_rotate(hand_world, self.channel));
+        let reach = length(sub(contact, origin));
+        (reach - maximum).max(minimum - reach).max(0.0)
     }
 
     /// Solve one oriented grip contact (web `solve`).
@@ -131,33 +209,33 @@ impl SkiGripReachSolver {
         preferred: Vec3,
         tip: &mut Vec3,
         structural_reach: f64,
-        side: f64,
         hand_world: Quat,
         allow_free_tip_correction: bool,
         extension_authority: f64,
     ) -> (Vec3, bool) {
-        let offset = quat_rotate(
+        self.solve_within(
+            shoulder,
+            preferred,
+            tip,
             hand_world,
-            [
-                side * HAND_FIST_CENTRE[0],
-                HAND_FIST_CENTRE[1],
-                HAND_FIST_CENTRE[2],
-            ],
-        );
-        let origin = add(shoulder, offset);
-        let authority = extension_authority.clamp(0.0, 1.0);
-        let maximum = SKI_GRIP_REACH_MARGIN_M.max(
-            structural_reach - SKI_GRIP_REACH_MARGIN_M
-                + authority * SKI_POST_RELEASE_REACH_CONTINUATION_M,
-        );
-        // Raise the reach floor continuously toward a narrow extension
-        // window: authority 0 and its limit agree exactly, and authority 1
-        // keeps enough interval for the rigid-contact solve to follow one
-        // branch rather than bifurcate at a tangent intersection.
-        let floor = self
-            .minimum_reach
-            .max(maximum - SKI_POST_RELEASE_REACH_WINDOW_M);
-        let minimum = self.minimum_reach + (floor - self.minimum_reach) * authority;
+            allow_free_tip_correction,
+            self.wrist_reach_interval(structural_reach, extension_authority),
+        )
+    }
+
+    /// [`Self::solve`] within an explicit wrist-reach interval
+    /// `(minimum, maximum)`, for a caller that shapes the interval itself.
+    #[must_use]
+    pub fn solve_within(
+        &self,
+        shoulder: Vec3,
+        preferred: Vec3,
+        tip: &mut Vec3,
+        hand_world: Quat,
+        allow_free_tip_correction: bool,
+        (minimum, maximum): (f64, f64),
+    ) -> (Vec3, bool) {
+        let origin = add(shoulder, quat_rotate(hand_world, self.channel));
         let (point, exact) =
             solve_rigid_contact3d(origin, preferred, *tip, self.pole_length, minimum, maximum);
         if exact || !allow_free_tip_correction {
@@ -195,22 +273,16 @@ mod tests {
     const IDENTITY: Quat = [0.0, 0.0, 0.0, 1.0];
     const CLOSE: f64 = 5e-10;
 
-    fn solver() -> SkiGripReachSolver {
+    fn solver(side: f64) -> SkiGripReachSolver {
         SkiGripReachSolver {
             pole_length: POLE_LENGTH,
             minimum_reach: MINIMUM_REACH,
+            channel: web_fist_channel(side),
         }
     }
 
     fn wrist_world(contact: Vec3, side: f64) -> Vec3 {
-        sub(
-            contact,
-            [
-                side * HAND_FIST_CENTRE[0],
-                HAND_FIST_CENTRE[1],
-                HAND_FIST_CENTRE[2],
-            ],
-        )
+        sub(contact, web_fist_channel(side))
     }
 
     #[test]
@@ -219,12 +291,11 @@ mod tests {
         let preferred = [-0.35, 1.3, 0.5];
         let original = [-0.45, 0.055, 2.4];
         let mut tip = original;
-        let (solved, exact) = solver().solve(
+        let (solved, exact) = solver(-1.0).solve(
             shoulder,
             preferred,
             &mut tip,
             STRUCTURAL_REACH,
-            -1.0,
             IDENTITY,
             true,
             0.0,
@@ -235,18 +306,52 @@ mod tests {
         assert!(length(sub(wrist_world(solved, -1.0), shoulder)) <= STRUCTURAL_REACH);
     }
 
+    /// Not a web test: `residual` is this port's measure of whether a pass
+    /// has closed the hand. It is zero exactly where `solve` leaves the
+    /// grip, and the shortfall where the arm cannot reach.
+    #[test]
+    fn the_residual_is_zero_on_a_solved_grip_and_the_shortfall_off_it() {
+        let shoulder = [0.0, 1.1, 0.0];
+        let preferred = [-0.35, 1.3, 0.5];
+        let mut tip = [-0.45, 0.055, 1.7];
+        let solver = solver(-1.0);
+        let (solved, exact) = solver.solve(
+            shoulder,
+            preferred,
+            &mut tip,
+            STRUCTURAL_REACH,
+            IDENTITY,
+            false,
+            0.0,
+        );
+        assert!(exact);
+        assert!(solver.residual(shoulder, solved, STRUCTURAL_REACH, IDENTITY, 0.0) < CLOSE);
+        // A grip 0.1 m further out along the wrist's own ray is 0.1 m
+        // beyond the reach, less the room the solved grip had.
+        let origin = add(shoulder, web_fist_channel(-1.0));
+        let ray = sub(solved, origin);
+        let reach = length(ray);
+        let maximum = STRUCTURAL_REACH - SKI_GRIP_REACH_MARGIN_M;
+        let far = add(origin, scale(ray, (maximum + 0.1) / reach));
+        let open = solver.residual(shoulder, far, STRUCTURAL_REACH, IDENTITY, 0.0);
+        assert!((open - 0.1).abs() < CLOSE, "{open}");
+        // Inside the folded-chain floor it is the distance to the floor.
+        let near = add(origin, scale(ray, 0.01 / reach));
+        let open = solver.residual(shoulder, near, STRUCTURAL_REACH, IDENTITY, 0.0);
+        assert!((open - (MINIMUM_REACH - 0.01)).abs() < CLOSE, "{open}");
+    }
+
     #[test]
     fn never_moves_a_planted_basket_when_the_same_geometry_is_unreachable() {
         let shoulder = [0.0, 1.1, 0.0];
         let preferred = [-0.35, 1.3, 0.5];
         let original = [-0.45, 0.055, 2.4];
         let mut tip = original;
-        let (solved, exact) = solver().solve(
+        let (solved, exact) = solver(-1.0).solve(
             shoulder,
             preferred,
             &mut tip,
             STRUCTURAL_REACH,
-            -1.0,
             IDENTITY,
             false,
             0.0,
@@ -258,7 +363,7 @@ mod tests {
 
     #[test]
     fn mirrors_the_fitted_channel_and_clamps_free_preferences_per_arm() {
-        let solver = solver();
+        let solver = solver(1.0);
         let shoulder_left = [-0.25, 1.0, 0.0];
         let shoulder_right = [0.25, 1.0, 0.0];
         let left =
