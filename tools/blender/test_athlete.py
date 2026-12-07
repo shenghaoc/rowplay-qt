@@ -11,6 +11,7 @@ import numpy as np
 from export_athlete import ROOT, ROLES, read_glb
 from capture_athlete import cargo_artifacts, material_parameters, validate_materials
 from athlete_evidence import MAP_FIELDS, SCALAR_FIELDS
+from athlete_record import REPOSITORY, manifest_lines, portable, prepare_record, skin_rows
 from athlete_skin import MASKS_SCHEMA, Glb, bone, helper, load_masks, skin_all, palm_reach_bound
 
 ATHLETE = ROOT/'assets/replay/authored/rowplay-athlete'
@@ -180,6 +181,64 @@ class MaterialTests(unittest.TestCase):
     def test_wrong_scheme(self):
         self.record['schemeDark'] = True
         with self.assertRaisesRegex(ValueError, 'scheme'): self.validate()
+
+
+class RecordTests(unittest.TestCase):
+    def test_manifest_names_no_machine_directory(self):
+        """This OS's own paths, separators included, come out the same everywhere."""
+        package = 'path+' + (REPOSITORY / 'crates/rowplay-app').as_uri() + '#0.1.0'
+        manifest = {'cargo': {'executable': str(REPOSITORY / 'target/debug/rowplay-app'),
+                              'cache': str(Path.home() / '.cache/qt'), 'package_id': package},
+                    'qt': '6.11.3'}
+        self.assertEqual(portable(manifest)['cargo'],
+                         {'executable': './target/debug/rowplay-app', 'cache': '~/.cache/qt',
+                          'package_id': 'path+file://./crates/rowplay-app#0.1.0'})
+
+    def test_a_root_is_replaced_only_where_a_directory_name_ends(self):
+        roots = ((Path('/home/alice/rowplay-qt'), '.'), (Path('/home/alice'), '~'))
+        manifest = {'executable': '/home/alice/rowplay-qt-target/debug/rowplay-app',
+                    'out_dir': '/home/alice/rowplay-qt/target/debug/build',
+                    'checkout': '/home/alice/rowplay-qt', 'home': '/home/alice',
+                    'other': '/home/alicex/rowplay-qt',
+                    'package_id': 'path+file:///home/alice/rowplay-qt/crates/rowplay-app#0.1.0'}
+        self.assertEqual(portable(manifest, roots),
+                         {'executable': '~/rowplay-qt-target/debug/rowplay-app',
+                          'out_dir': './target/debug/build', 'checkout': '.', 'home': '~',
+                          'other': '/home/alicex/rowplay-qt',
+                          'package_id': 'path+file://./crates/rowplay-app#0.1.0'})
+
+    def test_a_record_holds_one_capture(self):
+        with TemporaryDirectory() as temp:
+            record = Path(temp)/'light'
+            prepare_record(record)
+            self.assertEqual(list(record.iterdir()), [])
+            for name in ('row-panel.jpg', 'bike-panel.jpg', 'skin.csv', 'manifest.json'):
+                (record/name).write_text('an earlier capture', encoding='utf-8', newline='\n')
+            prepare_record(record)
+            self.assertEqual(list(record.iterdir()), [], 'an earlier run\'s files are removed')
+            (record/'skin.csv').write_text('an earlier capture', encoding='utf-8', newline='\n')
+            (record/'notes.md').write_text('not generated', encoding='utf-8', newline='\n')
+            with self.assertRaisesRegex(ValueError, 'notes.md is not part of a generated record'):
+                prepare_record(record)
+            self.assertTrue((record/'skin.csv').is_file(), 'a refused directory is left as it was')
+
+    def test_manifest_is_one_key_per_line(self):
+        manifest = {'schema': 'rowplay.athlete.native.v1', 'samples': {'1001': [['row-catch', 0]]}}
+        text = manifest_lines(manifest)
+        self.assertEqual(json.loads(text), manifest)
+        self.assertEqual(len(text.splitlines()), len(manifest) + 2)
+
+    def test_skin_rows_fill_each_regions_own_columns(self):
+        region = dict(triangles=10, actual_min_mm=0.0004, actual_p05_mm=1.25,
+                      actual_fraction_within_2mm=0.5, proxy_min_signed_mm=-2.0,
+                      proxy_penetration_fraction=0.125)
+        thumb = dict(region, terminal_to_own_skin_mm=0.25, terminal_to_equipment_mm=30.0)
+        rows = list(skin_rows([{'name': 'row-catch-chase', 'hands': {'Left': {
+            'palm_landmark_to_palm_skin_mm': 0.5, 'palm_landmark_to_equipment_mm': 1.875,
+            'regions': {'Palm': region, 'Thumb': thumb}}}}]))
+        common = [10, '0.000', '1.250', '0.5000', '-2.000', '0.1250']
+        self.assertEqual(rows, [['row-catch', 'Left', 'Palm', *common, '', '', '0.500', '1.875'],
+                                ['row-catch', 'Left', 'Thumb', *common, '0.250', '30.000', '', '']])
 
 
 if __name__ == '__main__':

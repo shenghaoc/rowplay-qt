@@ -560,6 +560,8 @@ QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
 blender --background -noaudio --python-exit-code 1 \
   --python tools/blender/athlete_masks.py -- build/athlete-light
 python3 tools/blender/athlete_skin.py build/athlete-light --contacts
+# the committed record: panels and small tables only
+python3 tools/blender/athlete_record.py build/athlete-light docs/evidence/<record>/light
 cargo build -p rowplay-app # rebuild: the capture's binary embeds the instrumented QML
 blender --background -noaudio --python-exit-code 1 \
   --python tools/blender/run_tests.py -- -p 'test_athlete*.py'
@@ -582,7 +584,10 @@ rotations, not a new contact tolerance.
 
 Everything a capture writes stays in its output directory under `build/`:
 the tools regenerate it, and the repository keeps summaries and small CSVs
-only.
+only. `athlete_record.py` writes that record: a review panel per sport,
+`skin.csv`, `silhouettes.csv`, `deformation.csv` and the manifest, with
+paths written from the repository's root with `/` separators on every OS
+([`docs/evidence/blender054/`](../../docs/evidence/blender054/README.md)).
 
 The capture restores `Main.qml` and `ReplayScene.qml` in `finally`. The
 binary it built still embeds the instrumented QML, so rebuild the app

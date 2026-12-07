@@ -342,6 +342,15 @@ of the athlete.
     checks the native silhouettes against CPU skinning and measures the
     deformed skin against the equipment. Their output stays in `build/`
     (`tools/blender/README.md`, "Capturing the athlete").
+  - The captures (2026-12-07): one native set on Linux (Xvfb, llvmpipe,
+    light scheme, Medium tier), 23 samples plus the SkiErg plant and
+    release from the front and side. `athlete_record.py` keeps the review
+    panels and small tables in
+    [`docs/evidence/blender054/`](../../../docs/evidence/blender054/README.md);
+    the native and CPU silhouettes agree (IoU at least 0.9875). The skin
+    and deformation figures are the rebuild record's "Layer B", and those
+    worse than before are on its Layer C list. Contact tolerances are not
+    derived from them yet (the next item).
 - [ ] Derive final contact tolerances from final hand scale, grip geometry,
   skin deformation and native evidence. Check gaps/penetration, palm seating,
   finger wrap, thumb and pinky/ring reach, wrist orientation and intentional

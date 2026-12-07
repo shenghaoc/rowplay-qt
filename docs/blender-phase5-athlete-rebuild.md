@@ -144,6 +144,60 @@ the shaft leaving the hand on the little finger's side. The forearm's roll
 is past its normal range on 334 steps, 192 to 525; the record was 339
 steps, 183 to 521.
 
+## Layer B
+
+What the deformed skin does, measured in the athlete's
+[native captures](evidence/blender054/README.md) (Linux, Xvfb and
+llvmpipe, light scheme, Medium tier, 2026-12-07; `skin.csv` and
+`deformation.csv` there). "Record" is the same athlete posed by the
+removed clips, captured natively on macOS on 2026-12-07 and recorded in
+the previous version of this stack (commit `f909887`,
+`docs/evidence/blender054-macos/`). Distances are to the drawn equipment's own
+triangles, truncated to 0.1 mm; a distance of zero can be an intersection,
+not a wrap. "Inside the cylinder" is the signed distance to the grip's
+labelled cylinder, a diagnostic and not a distance to the real mesh.
+
+| | RowErg, 8 samples | SkiErg, 11 | BikeErg, 4 |
+| --- | --- | --- | --- |
+| Helpers seated (the gate's count) | 8/10 | 10/10 | 10/10 |
+| Digits whose skin is within 2 mm of the equipment | 10/10 | 8/10 | 6/10 |
+| Palm skin | touches | touches | touches |
+| Palm landmark to the equipment | 0.4 to 0.5 mm (record 0.3 to 7.5) | 0.2 to 1.4 mm (record 0.0 to 1.4) | 2.0 mm (record 2.0) |
+| Skin off the equipment | none | both thumbs, 10.9 to 26.3 mm (record 11.0 to 25.9) | ring finger 7.2 mm, pinky 15.9 mm, both hands (record the same) |
+| Fingers inside the cylinder, deepest | 15.1 mm (record 22.7) | 15.9 mm (record 15.9) | 4.2 mm (record 4.2) |
+| Thumb inside the cylinder, deepest | 20.5 mm | off the pole | 17.8 mm |
+
+The record gave no thumb figure inside the cylinder. The SkiErg thumb
+lies along the pole toward the top of the grip, as decided, and its skin
+does not reach the pole: 10.9 to 11.3 mm on the right hand and 14.5 to
+15.3 mm on the left through the phases, growing to 24.5 and 26.3 mm at the
+worst ulnar step (1399). The RowErg thumbs stay open (8/10) and their skin
+still touches the handle. The helper count is the solver's and reads no
+skin; the table is what the skin does.
+
+Every fingertip helper lies within 0.4 mm of its own skin. The
+native and CPU-skinned hand silhouettes agree (minimum IoU 0.9875 against
+the tools' floor of 0.97), and the eight material roles hold their source
+values in every capture.
+
+Deformation, as the share of a region's rest area compressed below half
+(the regions are the historical dominant-bone labels, so a change of
+weights moves their boundaries). The largest per region: shoulders 14.4 %
+(BikeErg top), upper arms 9.0 % (SkiErg plant), pelvis 8.6 % (BikeErg
+quarter), palms 8.2 % and digits 7.2 % (BikeErg), thighs 6.2 %, torso
+3.9 %, forearms 3.3 %; as the share of rest area whose largest principal
+(linear) stretch exceeds 2×, the upper arms 8.9 % (SkiErg pull) and every
+other region under 4 %. Against the first
+native candidate (Linux, 2026-09-27, the web's unadapted pose; its
+figures as recorded at the same commit):
+
+| Region, sample | Candidate | Now |
+| --- | ---: | ---: |
+| Shoulders, SkiErg recovery | 1.86 % | 1.53 % |
+| Upper arms, SkiErg recovery | 4.50 % | 3.89 % |
+| Shoulders, SkiErg pull | 11.99 % | 11.67 % |
+| Upper arms, RowErg mid-drive | 6.99 % | 7.57 % |
+
 ## Layer C
 
 Each figure here is worse than the old athlete's record. None is accepted
@@ -159,3 +213,17 @@ release and the worst steps.
 - **SkiErg forearm roll:** the steps past the range end at 525 against 521
   and start at 192 against 183. There are fewer of them (334 against 339),
   so it is a shift, not growth; it is listed so the captures check it.
+
+From the native captures ([Layer B](#layer-b)), against the clip-posed
+capture and the first candidate:
+
+- **SkiErg thumb skin off the pole:** to 26.3 mm against 25.9 mm, at the
+  worst ulnar step (1399; the record's was 1367). The thumbs are 10.9 mm
+  (right) and 14.5 mm (left) off at best. The `ski` panel's rows show it.
+- **RowErg mid-drive upper-arm compression:** 7.57 % of the rest area
+  against the candidate's 6.99 %.
+- Not in the record, so not compared: the thumb inside the grip's
+  cylinder, 20.5 mm on the RowErg handle and 17.8 mm on the BikeErg hood.
+- Unchanged and still open: the BikeErg ring finger (7.2 mm) and pinky
+  (15.9 mm) off the hood, and fingers 15.9 mm inside the SkiErg grip's
+  cylinder.
