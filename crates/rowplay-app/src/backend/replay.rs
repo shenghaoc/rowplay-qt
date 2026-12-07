@@ -26,7 +26,6 @@ use rowplay_core::replay::stroke_model::{
     StrokeTimeline, build_stroke_timeline, fallback_stroke_pose, reduced_motion, stroke_pose_at,
 };
 use rowplay_platform::logging::logger;
-use rowplay_viewmodel::replay::athlete::V4Athlete;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase};
 use rowplay_viewmodel::replay::course::{
     AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Placement, accents, advance_anim_phase, place,
@@ -43,6 +42,7 @@ use rowplay_viewmodel::replay::grip::{
 use rowplay_viewmodel::replay::hud::{hud_bundle, hud_numbers, hud_strings, race_finished};
 use rowplay_viewmodel::replay::pose::{PoseSolver, clip_fraction, rig_targets};
 use rowplay_viewmodel::replay::tier::tier_settings_json;
+use rowplay_viewmodel::replay::v4::V4Athlete;
 use rowplay_viewmodel::replay::{anchors, glb, materials, palette, venue_runtime};
 
 use crate::backend::{AppState, trace};

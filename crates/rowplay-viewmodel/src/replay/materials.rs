@@ -11,7 +11,9 @@
 //! material colour appears in `qml/`.
 
 /// Every material role the replay renderer resolves, V3 pack order first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// Serialised as its id (`athlete-skin`, ...), the GLB material name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum MaterialRole {
     /// V3 `athlete-skin`.
     AthleteSkin,
@@ -334,6 +336,15 @@ mod tests {
             } else {
                 assert_eq!(opacity, GHOST_EQUIPMENT_OPACITY, "{role:?}");
             }
+        }
+    }
+
+    #[test]
+    fn a_role_serialises_as_its_id() {
+        for role in ALL_ROLES {
+            let json = serde_json::to_string(&role).expect("serialise");
+            assert_eq!(json, format!("\"{}\"", role.as_id()));
+            assert_eq!(serde_json::from_str::<MaterialRole>(&json).ok(), Some(role));
         }
     }
 }

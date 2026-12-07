@@ -221,25 +221,51 @@ def main():
     # goes first, since the environment's export reads its footprints.
     dressing_report = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
     environment_report = export_environment.build(args.output / "rowing-environment.blend", args.output)
-    files = {}
-    for path in sorted(args.output.iterdir()):
-        if path.name == "MANIFEST.json" or not path.is_file():
-            continue
-        data = path.read_bytes()
-        files[path.name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
     report = {"blender": bpy.app.version_string, "seed": SEED,
               "buoyTriangles": triangles, "buoyInstances": 256,
               "textureMax": 512, "shell": shell_report, "water": water_report,
               "environment": environment_report, "dressing": dressing_report,
-              "sportSkies": sport_skies_report, "files": files}
+              "sportSkies": sport_skies_report, "files": pin_files(args.output)}
+    report.update(carried_records(args.output / "MANIFEST.json"))
     write_manifest(args.output, report)
+
+
+# Records of the pack this script does not build, kept from the manifest it
+# replaces: the athlete's, written by its own Blender 5.3.0 export
+# (`export_athlete.py`, ADR 0021). Its files are pinned with the rest.
+CARRIED = ("athlete",)
+
+
+def pin_files(output):
+    """Every file of the pack, in its folders too, by its path from `output`.
+
+    The athlete's approved source snapshot lives in `sources/`.
+    """
+    files = {}
+    for path in sorted(p for p in output.rglob("*") if p.is_file()):
+        name = path.relative_to(output).as_posix()
+        if name == "MANIFEST.json":
+            continue
+        data = path.read_bytes()
+        files[name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    return files
+
+
+def carried_records(manifest):
+    """The `CARRIED` records of the manifest being replaced, if any."""
+    if not manifest.is_file():
+        return {}
+    previous = json.loads(manifest.read_text())
+    return {key: previous[key] for key in CARRIED if key in previous}
 
 
 # The authored pack's plain-Git budget (ADR 0011). Blender Phase 3 raised it
 # from 4 to 6 MiB for the environment's source file and its outputs,
 # Phase 4 to 8 MiB for the dressing's, and the baked SkiErg and BikeErg
-# skies (issue #67, ADR 0016) to 13 MiB for their four probes and HDRs.
-PACK_BUDGET = 13 * 1024 * 1024
+# skies (issue #67, ADR 0016) to 13 MiB for their four probes and HDRs, and
+# Phase 5.4's athlete (ADR 0021: the CC0 snapshot, the modelled source and
+# its export, about 6.0 MB) to 20 MiB, the bound `asset_hashes.rs` checks.
+PACK_BUDGET = 20 * 1024 * 1024
 
 
 def write_manifest(output, report):
