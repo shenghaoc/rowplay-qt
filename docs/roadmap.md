@@ -36,7 +36,7 @@ macOS verification from Linux captures.
 | [4](../.kiro/specs/blender-04-course-dressing/tasks.md) | Course dressing and venue furniture | Complete |
 | [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Seat/pelvis correction + contact-truth audit + athlete audit/refinement/replacement | 5.0–5.3 complete; Route 3A and 60k/75k budget decided by ADR 0021; 5.4 in progress (pull request #141), open |
 | [6](../.kiro/specs/blender-06-hero-fit/tasks.md) | Hero-fit integration | Numerical acceptance in pull request #261 and the hull's mid-body reshape stacked after it; visual acceptance in #259 |
-| [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish | 7.1 complete: the RowErg's wake, catch spray and drive mist; 7.2 and 7.6 not started |
+| [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish | 7.1 and 7.2 complete: the RowErg's wake, catch spray and drive mist, the SkiErg's snow trail and pole spray, re-verified on the accepted hero system (2026-12-11); the final acceptance is #259's, hull-side foam not built |
 
 Correct the authoritative seat/pelvis reference and understand hand/equipment
 contact failures before deciding which athlete asset to keep; then fit the
@@ -178,8 +178,8 @@ so that the forearm's turn sits neither at the elbow nor at the wrist. The
 frame grows by 16 floats, to 257, when they are built, which the owner has
 accepted. They are built in a later stack, after the RowErg and the
 BikeErg move to `ArmIk`. Phase 6's numerical acceptance is in pull request
-#261 (below); Phase 7's audit and plan (7.0) are complete, and nothing
-of it is built.
+#261 (below); Phase 7's slices 7.1 and 7.2 are built and re-verified on it
+(2026-12-11); its final acceptance is #259's.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;
@@ -272,7 +272,7 @@ photographs (links and judged cameras only) is for #259's visual check;
 `cargo xtask hero-fit` on the final athlete is the numerical acceptance
 above.
 
-### Blender Phase 7: wake, foam, spray and final water polish (7.1 complete)
+### Blender Phase 7: wake, foam, spray and final water polish (7.1 and 7.2 complete; the rest in #259)
 
 [Phase 7](../.kiro/specs/blender-07-water-polish/tasks.md) follows Phase 6's
 numerical acceptance, which has merged (ADR 0017 decision 6, owner decision
@@ -359,6 +359,32 @@ wake's rate and life span, and a seek counter.
 
 Evidence, measurements and what was looked at are in the slice's pull
 request and in the spec's design file.
+
+**Slice 7.2 (2026-12-07).** The SkiErg replay has a snow trail behind both
+lanes and a burst at each pole basket at each plant, with no mist; the
+BikeErg has no effect. It is slice 7.1's particle system: the trail's
+emitters 1.6 m behind the skier, the burst emitters under the baskets as the
+scene has placed them.
+
+- The trail is the web's white disc, with a peak opacity of 0.30. It reads
+  at blue hour; on the light theme's near-white snow it barely does. It is
+  left as the web has it, and slice 7.6 looks at it again.
+- The gate's water walk goes on to the skier for one capture,
+  `water-ski-plant`, just after a pole plant.
+
+**Re-verification on the accepted hero system (2026-12-11).** Phases 5 and
+6 merged, and the stack was rebased onto them. The wake moved: it started
+at the web's lane point, 4.15 m astern, and now starts at the hull's stern
+as the scene places it (`WaterEffects.qml` `sternOnLane`, 3.9 m,
+`row_equipment::HULL_STERN`), rising with the hull's bob; the gate holds
+both wakes there, and a rower without its hull Model fails the walk. The
+spray and mist sit under the blade leaves as placed, with the mist on while
+both leaves are under the water plane; the pole spray sits on the authored
+pole's baskets; no particle starts in the cockpit opening. What 7.6 planned
+beyond that is #259's "Final check": the final acceptance on both themes
+and all tiers, the frame time on the reference machine and the Apple M5,
+the blue-hour captures, emit-rate tuning, and the SkiErg trail on the light
+theme. Hull-side foam is not built.
 
 ### Licensing of the authored assets (2026-09-26)
 

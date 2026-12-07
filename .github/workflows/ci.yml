@@ -261,7 +261,7 @@ jobs:
             artifacts/*-medium.png
             artifacts/*-compact.png
             artifacts/replay-gap-compact-*.png
-            artifacts/water-row-*.png
+            artifacts/water-*.png
           if-no-files-found: error
 
   app-captures:

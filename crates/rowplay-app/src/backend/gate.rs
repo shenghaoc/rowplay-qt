@@ -93,9 +93,10 @@ pub struct GateWalk {
 /// The water walk (Blender Phase 7): the rower and a rival played into the
 /// drive and paused for `water-row-middrive`, the check that the paused
 /// replay then stops presenting frames, and the capture's twin without the
-/// particles. It follows the tier cycle (65) in the full walk, and the walk
-/// rejoins its sequence at 66.
-pub const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=112;
+/// particles; then the skier, paused just after a pole plant for
+/// `water-ski-plant`. It follows the tier cycle (65) in the full walk, and
+/// the walk rejoins its sequence at 66.
+pub const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=114;
 
 /// The step after `step`, or `None` when the walk quits.
 #[must_use]
@@ -177,7 +178,7 @@ mod tests {
         let whole = steps(GateProfile::Full, true);
         assert_eq!(
             whole,
-            &(&range(1, 84) | &range(110, 112)) | &range(200, 246)
+            &(&range(1, 84) | &range(110, 114)) | &range(200, 246)
         );
         let split = &steps(GateProfile::Full, false) | &steps(GateProfile::Captures, true);
         assert_eq!(
@@ -207,13 +208,13 @@ mod tests {
             bench: false,
         };
         assert_eq!(next_step(walk, 65), Some(110));
-        assert_eq!(next_step(walk, 111), Some(112));
-        assert_eq!(next_step(walk, 112), Some(84));
+        assert_eq!(next_step(walk, 113), Some(114));
+        assert_eq!(next_step(walk, 114), Some(84));
         let shots = GateWalk {
             phase_shots: true,
             ..walk
         };
-        assert_eq!(next_step(shots, 112), Some(66));
+        assert_eq!(next_step(shots, 114), Some(66));
         assert!(!steps(GateProfile::Captures, true).contains(&110));
         assert!(!steps(GateProfile::Quick, false).contains(&110));
     }

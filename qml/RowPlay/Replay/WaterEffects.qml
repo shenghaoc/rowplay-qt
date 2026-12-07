@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Blender Phase 7: the RowErg's wake, catch spray and drive mist, as Qt Quick
-// 3D Particles. Qt owns the particles (when one is emitted, where it flies,
+// Blender Phase 7: the RowErg's wake, catch spray and drive mist, and the
+// SkiErg's snow trail and pole spray, as Qt Quick 3D Particles. The BikeErg
+// has none. Qt owns the particles (when one is emitted, where it flies,
 // how it fades, the random draws); Rust says what happened in the replay:
 // a catch, the mist window, how fast each lane travels, a seek
 // (`Replay.waterFrame`, rowplay_viewmodel::replay::water). Values are the
@@ -41,8 +42,10 @@ Node {
     // The web's discs are at most 0.22 opaque (renderer3d.ts:798) over
     // teal water (:649). Direction C's water is lighter, so the same disc
     // lifts it half as far; this peak gives a fresh disc the web's lift
-    // (the spec's design.md, section 5, has the arithmetic).
-    readonly property real wakePeak: 0.45
+    // (the spec's design.md, section 5, has the arithmetic). The SkiErg's
+    // snow is lighter than the web's too: its peak gives the web's lift at
+    // blue hour, and nothing white can on the light theme's snow.
+    readonly property real wakePeak: Replay.sportIndex === 0 ? 0.45 : 0.30
 
     // Set from the bundle by apply(), once a frame.
     property bool on: false
@@ -51,8 +54,11 @@ Node {
 
     // The tier, the sport and reduce motion can change on a paused replay,
     // before Rust sends another bundle.
-    readonly property bool allowed: wakeCap > 0 && Replay.sportIndex === 0
+    readonly property bool allowed: wakeCap > 0 && Replay.sportIndex !== 2
                                     && !Replay.reduceMotion
+    // +1 where the lane's +z points astern (the row rig is turned round),
+    // -1 where its -z does.
+    readonly property real astern: Replay.sportIndex === 0 ? 1 : -1
     // Whether the effects are drawn.
     readonly property bool drawn: on && allowed
     onDrawnChanged: if (!drawn) live = false
@@ -250,11 +256,11 @@ Node {
         }
     }
 
-    // One emitter a blade: a burst at each catch, and the mist while the
-    // blade is in the water. `side` is +1 or -1 along the lane's x, away
-    // from the hull. The web's start velocities (renderer3d.ts:2840-2844):
-    // outward 0.35 to 1.05, astern 0.45 to 1.15, upward 1.35 to 2.90 m/s.
-    // The row lane's +z points astern.
+    // One emitter a blade, or a pole basket: a burst at each catch, and the
+    // RowErg's mist while the blade is in the water. `side` is +1 or -1
+    // along the lane's x, away from the athlete. The web's start velocities
+    // (renderer3d.ts:2840-2844): outward 0.35 to 1.05, astern 0.45 to 1.15,
+    // upward 1.35 to 2.90 m/s.
     component SprayEmitter: ParticleEmitter3D {
         id: sprayEmitter
         property real side: 1
@@ -266,14 +272,14 @@ Node {
         particleScaleVariation: 0.55
         particleEndScale: 0.44
         velocity: VectorDirection3D {
-            direction: Qt.vector3d(sprayEmitter.side * 0.7, 2.125, 0.8)
+            direction: Qt.vector3d(sprayEmitter.side * 0.7, 2.125, water.astern * 0.8)
             directionVariation: Qt.vector3d(0.35, 0.775, 0.35)
         }
     }
 
-    // Where a blade meets the water, in the lane's frame: under the middle
-    // of the blade leaf, just above the surface (the web starts its droplets
-    // 0.10 to 0.18 m up).
+    // Where a blade meets the water, or a basket the snow, in the lane's
+    // frame: under the middle of the leaf, just above the surface (the web
+    // starts its droplets 0.10 to 0.18 m up).
     function placeSpray(emitter, blade) {
         if (!blade) return
         var b = blade.bounds
@@ -302,9 +308,13 @@ Node {
     // bounds, the wake would start off the boat, so that is logged once a
     // system, and the gate counts the line (FORBIDDEN_PATTERNS).
     function sternOnLane(lane, rig, hull, emitterZ) {
+        // Only the rower has a hull; the scene caches the shell's hull node
+        // whatever the sport, so the sport decides, not the node.
+        if (Replay.sportIndex !== 0)
+            return Qt.vector3d(0, wl.wakeHeight, emitterZ)
         var b = hull ? hull.bounds : null
         if (!b || b.maximum.z === b.minimum.z) {
-            if (Replay.sportIndex === 0 && !hullReported) {
+            if (!hullReported) {
                 hullReported = true
                 console.warn("replay water: no hull node for the wake, which starts at the lane offset")
             }
@@ -356,7 +366,7 @@ Node {
 
     // Once a frame, from applyFrame: read the bundle, and hand it to the
     // particle system if there is one. `left` and `right` are the live blade
-    // leaves.
+    // leaves, or the SkiErg's pole baskets.
     function apply(left, right) {
         var w = Replay.waterFrame
         if (!w || w.length < wl.length) return

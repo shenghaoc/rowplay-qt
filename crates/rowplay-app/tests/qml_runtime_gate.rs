@@ -2404,12 +2404,13 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         // the drive: the scene bursts for the catch Rust reported, lays the
         // trail after the walk's seek, and runs on the fixed seed.
         let walk = report("walk");
-        let count = |key: &str| -> u32 {
-            walk.split(", ")
+        let count_in = |line: &str, key: &str| -> u32 {
+            line.split(", ")
                 .find_map(|part| part.strip_prefix(key))
                 .and_then(|value| value.trim().parse().ok())
-                .unwrap_or_else(|| panic!("no `{key}` count in {walk:?}"))
+                .unwrap_or_else(|| panic!("no `{key}` count in {line:?}"))
         };
+        let count = |key: &str| count_in(&walk, key);
         let (catches, bursts) = (count("catches "), count("bursts "));
         assert!(
             catches >= 1 && bursts >= 1 && bursts <= catches,
@@ -2495,6 +2496,35 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             idle.starts_with("0 frames in three ticks,") && idle.contains(", system none,"),
             "a paused replay still presents frames, or keeps its particle system: {idle:?}"
         );
+        // The SkiErg (slice 7.2) plays through a pole plant: a new system,
+        // the trail laid and a burst at the plant, counted from where the
+        // rower's walk ended.
+        let ski = report("walk ski");
+        assert!(
+            ski.starts_with(
+                "on true, wake 20, ghost wake 20, spray 64, per catch 7, \
+                 system allocated 52/52/112,"
+            ),
+            "the SkiErg draws its snow trail and pole spray at Medium: {ski:?}"
+        );
+        let since_row = |key: &str| count_in(&ski, key) - count(key);
+        assert!(
+            since_row("catches ") >= 1 && since_row("bursts ") >= 1,
+            "the SkiErg's walk bursts at its pole plant: {ski:?} after {walk:?}"
+        );
+        assert!(
+            since_row("trails ") >= 1 && since_row("systems ") >= 1,
+            "the SkiErg's walk makes a system and lays the snow trail: {ski:?} after {walk:?}"
+        );
+        // The skier has no hull: its trail starts on the lane at the web's
+        // offset, 1.6 m behind the placement (`water::WAKE_OFFSET_OTHER`,
+        // `renderer3d.ts:2813`), the lane's −z pointing astern, 0.02 m over
+        // the snow with no bob to add.
+        let [x, y, z] = at_in(&ski, "wake at ");
+        assert!(
+            x.abs() < 0.01 && (z + 1.6).abs() < 0.01 && (y - 0.02).abs() < 0.001,
+            "the SkiErg's trail {x},{y},{z} does not start 1.6 m behind the skier on the lane: {ski:?}"
+        );
         // The mid-drive capture against its twin without the particles, the
         // same paused frame: the effects must have drawn something.
         // Random particles have no pixel bound of their own, so this is a
@@ -2513,6 +2543,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                     )
                 })
             };
+            let plant = read("water-ski-plant");
+            let (width, height, pixels) = common::parse_ppm(&plant);
+            common::assert_rendered(width, height, pixels, "water-ski-plant");
             let (on, off) = (read("water-row-middrive"), read("water-row-middrive-off"));
             let (width, height, on) = common::parse_ppm(&on);
             let (off_width, off_height, off) = common::parse_ppm(&off);

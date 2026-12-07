@@ -30,3 +30,4 @@ aqtinstall.log
 # Packaging output (tools/package/*.sh / .ps1 write here; release.yml uploads it)
 /dist/
 /tools/package/.cache/
+artifacts-release/
