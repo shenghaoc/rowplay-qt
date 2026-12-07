@@ -197,6 +197,12 @@ needs neither: it is declared in QML, and Qt keeps the per-particle state.
 RowErg has all three. SkiErg has the trail as snow and the burst at the pole
 baskets, with no mist. BikeErg has none.
 
+The SkiErg (slice 7.2) uses the same system. Its trail starts 1.6 m behind
+the skier on the lane, whose -z points astern where the turned row rig's +z
+does, so the spray's astern velocity takes the lane's sign. Its burst
+emitters sit under the pole baskets as the scene has placed them, and burst
+at the catch, which is the pole plant.
+
 **Allocation.** Each particle's `maxAmount` is set once, at the Ultra budget:
 52 discs a wake and 112 droplets. The tier sets the wake's life span, and so
 how many discs are alive, and the burst count. Qt resets a particle whose
@@ -285,7 +291,7 @@ the water alone). The slice measures the real cost in the app.
 | Wake fade | Opacity `√f · f · 0.22` by rank (`:798`) | Qt's linear fade over the particle's life, from 0.45 | Qt fades linearly, and a colour table cannot bend it (above). The peak is higher because Direction C's water is lighter than the web's (section 5). The scale, the white and the alternating drift are the web's |
 | Wake after a seek | Empty, then regrows (`:3226-3230`) | Laid again at once with positioned bursts, when the replay next plays | Owner direction: a moving boat never sits without a trail |
 | Pause | The wake stays and the spray hangs where it was: nothing advances while paused (`:2724`, `:2828`, `:3225-3229`) | The particles run on for a second and are then unloaded, so a paused replay shows no foam | Qt redraws the window while a particle system exists, and a paused replay must idle (owner decision, 2026-12-07) |
-| Spray's start point | The lane placement moved 2.2 m sideways (`:644`, `:2830-2839`) | The emitter sits on the blade, at its tip | A fixed offset would put spray beside a blade that enters the water elsewhere, and Phase 6 can move the blade |
+| Spray's start point | The lane placement moved sideways: 2.2 m for the RowErg, 0.4 m for the SkiErg (`:644`, `:672`, `:2830-2839`) | The emitter sits on the blade, or on the pole basket | A fixed offset would put spray beside a blade or a basket that meets the surface elsewhere, and Phases 5.4 and 6 can move both |
 | Drive mist | Its own smaller, slower droplets; a 35 % chance per frame and side, so the rate follows the frame rate; stops when the pool is over 55 % full (`:2850-2876`) | The catch burst's emitter and droplets, at 21 a second a side (the web's rate at 60 frames a second); no 55 % rule, since the mist and one burst stay under each tier's pool (Allocation, above) | One emitter for both, as the owner directed |
 | Spray effort | Velocity and size scale with the stroke's intensity, 0.85 to 1.70 (`:2833`) | Not scaled | Less to carry from Rust. Added later if the spray reads flat |
 
@@ -358,6 +364,16 @@ The brightest tenth of the wake now lifts the water about as far as one
 fresh disc of the web's does, in both themes, and the wake covers two and a
 half times the pixels. The fade stays linear, so the tail is brighter than
 the web's `√f · f` would be.
+
+The SkiErg's trail is the same white disc (`:674`) on snow (`:677`:
+`#aabfd0` light, `#8fa5b3` dark), which one fresh disc lifts from L\* 76.3
+to 81.6 (+5.3) and from 66.5 to 74.1 (+7.6). Direction C's snow is lighter
+again: L\* 94.0 in the light theme and 73.9 at blue hour, sampled from a
+SkiErg capture without the particles. A peak of 0.30 gives the web's lift
+at blue hour (0.30 of 26.1 is 7.8). On the light theme's snow nothing white
+can: 6 L\* is all the room there is, and 0.30 gives 1.8. So the snow trail
+reads at blue hour and barely in the light theme. It is left as the web has
+it (owner decision, 2026-12-07), and slice 7.6 looks at it again.
 
 ### Wake stamps (`renderer3d.ts:763`, `:2813-2819`, `:2931-2937`, `:3226-3230`)
 
@@ -554,7 +570,11 @@ meaning. One paused frame a sport, where the effect shows (owner decision,
   pauses on, since the particles are gone a second later.
 - `water-row-middrive-off`: the same paused frame once the system has been
   unloaded, the twin the effects are measured against.
-- The SkiErg's capture comes with its slice.
+- `water-ski-plant`: the skier, 0.15 s after a pole plant, with the burst
+  in the air at both baskets. It has no twin. The snow trail starts behind
+  and below this view, as the rower's wake does in the plain chase view.
+- The BikeErg has no capture: it has no effect, which is a Rust unit test
+  (`water::effects_on`).
 
 CI's walk takes them in the light theme under llvmpipe. The blue-hour set is
 taken natively with `ROWPLAY_FORCE_COLOR_SCHEME=dark`.
@@ -582,6 +602,8 @@ and at the blades.
 - **A paused replay idles.** After the water walk's pause the walk holds for
   eight ticks without asking for a frame. In the last three no frame is
   presented, and the gate reports no particle system.
+- **SkiErg.** The skier's walk makes a new system, lays the trail and bursts
+  at its pole plant.
 - **Catches.** In the water walk the scene bursts once for each catch Rust
   reported, and lays the trails again after the walk's seek.
 - **The stern.** At the mid-drive pause the gate logs where each wake

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What Rust tells the Qt particle systems (Blender Phase 7): wake, catch
-//! spray and drive mist.
+//! What Rust tells the Qt particle systems (Blender Phase 7): the RowErg's
+//! wake, catch spray and drive mist, and the SkiErg's snow trail and pole
+//! spray.
 //!
 //! The effects themselves are Qt Quick 3D Particles declared in QML; Qt owns
 //! when a particle is emitted, where it flies and how it fades. Rust keeps
@@ -100,12 +101,14 @@ pub fn layout_json() -> serde_json::Value {
 
 /// Whether the water effects are drawn at all.
 ///
-/// Slice 7.1 draws the RowErg's; the SkiErg's snow joins in slice 7.2 and
-/// the BikeErg has none. A tier with no wake budget (Low), reduce motion and
-/// the `ROWPLAY_WATER_EFFECTS=off` switch all turn them off.
+/// The RowErg has its wake, spray and mist, and the SkiErg its snow trail
+/// and pole spray; the BikeErg has none (web `trailColor` and `sprayOffset`,
+/// lines 644–646, 672–674 and 699–701). A tier with no wake budget (Low),
+/// reduce motion and the `ROWPLAY_WATER_EFFECTS=off` switch all turn them
+/// off.
 #[must_use]
 pub fn effects_on(sport: Sport, wake_budget: u16, reduce_motion: bool, switched_off: bool) -> bool {
-    sport == Sport::Rower && wake_budget > 0 && !reduce_motion && !switched_off
+    has_wake(sport) && wake_budget > 0 && !reduce_motion && !switched_off
 }
 
 /// Whether the sport leaves a wake (web `trailColor`, lines 646, 674, 701:
@@ -326,8 +329,32 @@ mod tests {
         assert!(!effects_on(Sport::Rower, 20, true, false));
         assert!(!effects_on(Sport::Rower, 20, false, true));
         assert!(!effects_on(Sport::Bike, 20, false, false));
-        // The SkiErg's snow is slice 7.2's.
-        assert!(!effects_on(Sport::Skierg, 20, false, false));
+    }
+
+    /// The web's SkiErg profile: a trail (`trailColor`, `renderer3d.ts:674`)
+    /// that starts 1.6 m behind the skier (`:2813`),
+    /// a burst at each pole plant (`sprayOffset`, `:672`; the burst is the
+    /// catch's, `:2829`), and no mist, which is the rower's alone (`:2852`).
+    /// The BikeErg has neither trail nor spray (`:699-701`).
+    #[test]
+    fn the_skierg_has_a_trail_and_bursts_and_no_mist() {
+        for (budget, on) in [(0, false), (20, true), (32, true), (52, true)] {
+            assert_eq!(effects_on(Sport::Skierg, budget, false, false), on);
+            assert!(!effects_on(Sport::Bike, budget, false, false));
+        }
+        assert!(!effects_on(Sport::Skierg, 20, true, false));
+        assert!(!effects_on(Sport::Skierg, 20, false, true));
+        assert_eq!(wake_emitter_z(Sport::Skierg), -1.6);
+        // The trail is stamped as the rower's is: one each 0.18 m.
+        let trail = wake_emission(0.848_230, 20);
+        assert!(close(trail.rate, 4.712_389, 1e-5));
+        // No mist anywhere in the pull.
+        let mut stroke = fallback_stroke_pose(Sport::Skierg, 0.0, 42.0);
+        stroke.drive = true;
+        for progress in [0.0, 0.08, 0.3, 0.5, 0.78, 1.0] {
+            stroke.drive_progress = progress;
+            assert!(!mist_active(Sport::Skierg, &stroke, true), "{progress}");
+        }
     }
 
     #[test]

@@ -2405,6 +2405,15 @@ ApplicationWindow {
             // The same paused frame without the particles: the twin the gate
             // test measures the effects against.
             case 112: root.grabScreen("water-row-middrive-off"); break
+            // The SkiErg: a snow trail behind the skier and a burst at each
+            // pole basket at the plant, with no mist. The plant is the
+            // phase shots' catch (step 73); the replay pauses 0.15 s after
+            // it, with the burst in the air.
+            case 113: Replay.loadGhost(-1); Replay.loadWorkout(1003); break
+            case 114:
+                Replay.seek(0.5000)
+                root.gatePlayWaterTo(0.50137, "water-ski-plant", " ski")
+                break
             // Phase shots (ROWPLAY_PHASE_SHOTS=1): stroke-phase captures
             // per sport with the ghost loaded — the T8 visual baseline.
             // Fractions below are deterministic mid-workout stroke phases

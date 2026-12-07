@@ -2070,7 +2070,8 @@ Item {
         if (Replay.hasGhost) applyGhostFrame()
 
         // Water effects: one small bundle, read after both lanes are placed.
-        waterEffects.apply(bladeNodes["left"], bladeNodes["right"])
+        var spray = Replay.sportIndex === 1 ? poleBasketNodes : bladeNodes
+        waterEffects.apply(spray["left"], spray["right"])
     }
 
     function applyGhostFrame() {

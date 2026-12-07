@@ -227,8 +227,9 @@ hooks it is compiled out of release builds.
   all three sports plus the ghost, the SkiErg's two twin grabs (the venue's
   instanced draws hidden, and the athlete's shoulder shapes forced: ADR
   0025), tier cycling, the water walk (the rower and a rival played into the
-  drive and paused for `water-row-middrive`, then the check that the paused
-  replay stops presenting frames, Blender Phase 7) and, with CI's
+  drive and paused for `water-row-middrive`, the check that the paused
+  replay stops presenting frames, then the skier paused just after a pole
+  plant for `water-ski-plant`, Blender Phase 7) and, with CI's
   `ROWPLAY_PHASE_SHOTS=1` / `ROWPLAY_PHASE_CLOSEUPS=1`, the phase shots,
   their close-ups (plus a blade-lens twin of each rower shot,
   `phase-row-*-blades`) and the step-529 strip.
