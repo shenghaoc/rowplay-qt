@@ -13,8 +13,8 @@
 use rowplay_core::models::Sport;
 use rowplay_core::replay::bike_equipment as bike;
 use rowplay_core::replay::hand_grip::{
-    ClosureOptions, DigitJoint, FingerFlesh, GripClosure, GripSurface, HandDigitChain, HandFrame,
-    StationFlesh, solve_hand_grip_closure_with_frame,
+    ClosureOptions, DigitJoint, FingerFlesh, GripClosure, GripShape, GripSurface, HandDigitChain,
+    HandFrame, StationFlesh, solve_hand_grip_closure_with_frame,
 };
 use rowplay_core::replay::motion_graph::SKI_POLE_OFF_CYCLE;
 use rowplay_core::replay::rig_pose::SportRigPose;
@@ -254,6 +254,7 @@ pub fn closure_options(sport: Sport, side: f64) -> ClosureOptions {
         Sport::Rower => (
             GripSurface {
                 radius: row::SCULL_GRIP_RADIUS,
+                shape: GripShape::Cylinder,
                 thumb_end_axial: Some(row::SCULL_GRIP_ANCHOR_FROM_END),
             },
             row::SCULL_THUMB_OPPOSE,
@@ -262,6 +263,7 @@ pub fn closure_options(sport: Sport, side: f64) -> ClosureOptions {
         Sport::Skierg => (
             GripSurface {
                 radius: ski::POLE_GRIP_RADIUS,
+                shape: GripShape::Cylinder,
                 thumb_end_axial: None,
             },
             ski::POLE_THUMB_OPPOSE,
@@ -270,6 +272,7 @@ pub fn closure_options(sport: Sport, side: f64) -> ClosureOptions {
         Sport::Bike => (
             GripSurface {
                 radius: bike::HOOD_RADIUS,
+                shape: GripShape::Cylinder,
                 thumb_end_axial: None,
             },
             bike::HOOD_THUMB_OPPOSE,
