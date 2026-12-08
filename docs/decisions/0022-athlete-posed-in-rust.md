@@ -91,7 +91,8 @@ compensate elsewhere. This is that decision.
    rest transforms and inverse binds are read from the GLB at build time.
    The contract (schema `rowplay.replay.athlete`, no version) keeps the
    bone roles, the helper roles, the hand and sole constants measured on
-   the source's bones and the GLB pin (length and SHA-256). Generated JSON
+   the source's bones, the digits' flesh measured on its skin and the GLB
+   pin (length and SHA-256). Generated JSON
    that stays in the repository is written compactly, one record per line.
 3. **The motion adapts to the athlete.** The targets derive from the
    athlete's own measured proportions. This is a deliberate departure from

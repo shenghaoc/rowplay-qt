@@ -25,18 +25,11 @@ import sys
 
 # Blender's --python does not put the script's folder on sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from export_athlete import SOURCE, accessor, inspect_source, read_glb, require, sha  # noqa: E402
+from export_athlete import (  # noqa: E402
+    HAND_REGIONS as REGIONS, SOURCE, accessor, inspect_source, read_glb, require, sha)
 
 GLB = SOURCE.with_suffix('.glb')
 SCHEMA = 'rowplay.athlete.masks'
-
-# The reviewed source's face sets of each hand region.
-REGIONS = {'LeftPalm': [10], 'RightPalm': [9],
-           'LeftIndex': list(range(88, 92)), 'RightIndex': list(range(76, 80)),
-           'LeftMiddle': list(range(92, 96)), 'RightMiddle': list(range(72, 76)),
-           'LeftRing': list(range(96, 100)), 'RightRing': list(range(68, 72)),
-           'LeftPinky': list(range(100, 104)), 'RightPinky': list(range(64, 68)),
-           'LeftThumb': list(range(84, 88)), 'RightThumb': list(range(80, 84))}
 
 
 def vertex_labels(body):

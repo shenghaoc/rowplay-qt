@@ -5,13 +5,15 @@ blender -b --python-exit-code 1 --python tools/blender/test_athlete_export_blend
 Ordinary unittest discovery skips this class when mathutils is unavailable.
 """
 from copy import deepcopy
+import json
 from pathlib import Path
 import struct
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).parent))
-from export_athlete import ROOT, ContractError, read_glb, validate_output
+from export_athlete import (ROOT, SIDES, SOURCE, ContractError, digit_flesh, inspect_source,
+                            read_glb, validate_output)
 
 try:
     import mathutils
@@ -80,6 +82,26 @@ class ExportValidatorTests(unittest.TestCase):
     def test_nan_position(self):
         self.change_float(self.doc['meshes'][0]['primitives'][0]['attributes']['POSITION'],float('nan'))
         with self.assertRaisesRegex(ContractError,'non-finite'): self.validate()
+
+
+@unittest.skipUnless(HAS_BLENDER, 'requires Blender; run the documented Blender command')
+class DigitFleshTests(unittest.TestCase):
+    """The committed contract's digit flesh is what the export measures on
+    the saved source."""
+
+    @classmethod
+    def setUpClass(cls):
+        import bpy
+        bpy.ops.wm.open_mainfile(filepath=str(SOURCE))
+        cls.body, cls.rig, _ = inspect_source()
+
+    def test_the_contract_holds_the_measured_flesh(self):
+        flesh, pads = digit_flesh(self.body, self.rig)
+        contract = json.loads(SOURCE.with_suffix('.contract.json').read_text(encoding='utf-8'))
+        for side in SIDES:
+            self.assertEqual(contract['hands'][side]['digitFlesh'], flesh[side])
+            for at in pads[side].values():
+                self.assertTrue(0.0 <= at <= 1.0)
 
 
 if __name__ == '__main__':

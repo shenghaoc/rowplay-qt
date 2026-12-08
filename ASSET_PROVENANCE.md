@@ -81,7 +81,7 @@ the assets are MIT.
 | `assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend` | CC0-1.0 | approved anatomical source snapshot | exact 2,246,454-byte male extraction from the pinned web reference; Dan Ulrich / Blender Studio, Human Base Meshes v1.4.1; hash and upstream below | none; immutable source copy |
 | `assets/replay/authored/rowplay-athlete.blend` | MIT AND CC0-1.0 | authoritative modelled source (Blender Phase 5.4) | CC0 base above; MIT RowPlay uniform scale, topology edits, generic kit/hair/footwear, anatomical rig, helpers, weights, UV/material regions and original iris albedo | none; saved modelling source, no regeneration script |
 | `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend` in its rest pose: one skinned mesh of eight authored material primitives and its 51-joint skin; no animation | `export_athlete.py`, `canonical.py` |
-| `assets/replay/authored/rowplay-athlete.contract.json` | MIT AND CC0-1.0 | bone roles and measured constants (derived) | the saved source: the roles of the 19 semantic bones and 32 hand helpers, the hand frames, fingertip lengths and sole contacts measured on the source's bones, and the GLB's byte length and SHA-256. Joints, rest transforms and inverse binds are read from the GLB | `export_athlete.py` |
+| `assets/replay/authored/rowplay-athlete.contract.json` | MIT AND CC0-1.0 | bone roles and measured constants (derived) | the saved source: the roles of the 19 semantic bones and 32 hand helpers, the hand frames, fingertip lengths and sole contacts measured on the source's bones, each digit's flesh at its intermediate and distal joints and its pad measured on the source's mesh, and the GLB's byte length and SHA-256. Joints, rest transforms and inverse binds are read from the GLB | `export_athlete.py` |
 | `assets/replay/authored/MANIFEST.json` | MIT | pack manifest | byte sizes and SHA-256 of the files above | `build_all.py` |
 
 `MANIFEST.json` records the complete output inventory, byte sizes,
@@ -525,3 +525,24 @@ way. A script repainted both, and changed nothing else.
   contract is 4,894 bytes, SHA-256
   `ab783925eb6b64e232c800f2ae39686a113b96c4d7409a00f17aeca257375899`. The
   repeat export is byte-identical for the GLB and the contract.
+
+Export record (2026-12-08, the digits' flesh measured). The source is
+unchanged (1,743,686 bytes, SHA-256
+`5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041`). The
+exporter now also measures each digit's flesh on the source's mesh, in the
+rest pose: at its intermediate and distal joints and the fullest point of
+its pad, from the bone's axis to the skin of the digit's own face set along
+the bone's palm side (`digit_flesh`, `tools/blender/README.md`). It writes
+them into the contract beside each hand's other constants (`digitFlesh`).
+Nothing is taken from outside the athlete.
+
+- The GLB is byte-identical: 1,982,032 bytes, SHA-256
+  `d870be45f844d4f02a4dae6a466bd35b3a28a04094d6940e2d18d78d6b5fe36a`.
+- The contract grows from 4,894 bytes, SHA-256
+  `ab783925eb6b64e232c800f2ae39686a113b96c4d7409a00f17aeca257375899`, to
+  5,592 bytes, SHA-256
+  `b2ac0ccc809f28f1b0d5df57b0a307a1cd9f5aded00c559111b7f1cab3ae0eaa`. Only
+  the two hands' records changed. The repeat export is byte-identical for
+  the GLB and the contract.
+- The flesh runs from 6.97 mm (the right pinky's distal joint) to 12.90 mm
+  (the left thumb's pad), and the two hands differ by 0.24 mm at most.

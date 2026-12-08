@@ -61,17 +61,17 @@ geometry. The repeat export is byte-identical for both GLB and contract.
 The outputs are `rowplay-athlete.glb` (1,982,032 bytes, SHA-256
 `d870be45f844d4f02a4dae6a466bd35b3a28a04094d6940e2d18d78d6b5fe36a`) and
 `rowplay-athlete.contract.json` (67 lines, SHA-256
-`ab783925eb6b64e232c800f2ae39686a113b96c4d7409a00f17aeca257375899`).
+`b2ac0ccc809f28f1b0d5df57b0a307a1cd9f5aded00c559111b7f1cab3ae0eaa`).
 The source SHA is required explicitly, and an incorrect SHA fails before
 the source is opened. Ordinary Cargo builds need only committed outputs.
 
 The contract (schema `rowplay.replay.athlete`, no version) holds only what
 the GLB does not say: the 19 bone roles, the 32 helper roles, the hand and
-sole constants measured on the source's bones and the GLB pin, one record
-per line. `replay::athlete` reads joints, rest transforms, inverse binds and
-material parameters from the GLB and checks the inverse binds against the
-rest transforms, the roles against the hierarchy and the constants'
-ranges. `athlete::verify_export_pair` checks that the GLB and the contract
+sole constants measured on the source's bones, each digit's flesh measured
+on its mesh and the GLB pin, one record per line. `replay::athlete` reads
+joints, rest transforms, inverse binds and material parameters from the GLB
+and checks the inverse binds against the rest transforms, the roles against
+the hierarchy and the constants' ranges. `athlete::verify_export_pair` checks that the GLB and the contract
 come from one export (the pin's length and SHA-256).
 
 Earlier drafts of this stack exported the web's three cycle clips, carried
