@@ -18,8 +18,11 @@ application build.
 Beside the GLB the exporter writes `rowplay-athlete.contract.json`, which
 holds only what the GLB does not say: the role of each of the 19 semantic
 bones, the 32 hand helpers, the measured hand and sole constants and the
-GLB's own length and SHA-256. Joints, rest transforms and inverse binds are
-read from the GLB at build time. The contract is written one record per line.
+GLB's own length and SHA-256. Each hand's constants include its digit flesh:
+the distance from each digit's bone to its palm-side skin at the stations the
+grip closure holds, measured on the mesh (`digit_flesh`). Joints, rest
+transforms and inverse binds are read from the GLB at build time. The
+contract is written one record per line.
 """
 
 import argparse
@@ -77,6 +80,28 @@ SEMANTIC = tuple((role, joint_name(role), parent and joint_name(parent)) for rol
 ))
 DIGITS = ('index', 'middle', 'pinky', 'ring', 'thumb')
 SEGMENTS = ('proximal', 'intermediate', 'distal')
+
+# The reviewed source's face sets of each hand region: each hand's palm and
+# five digits. `athlete_masks.py` labels the capture's vertices with them,
+# and the digit flesh below is measured on each digit's own.
+HAND_REGIONS = {'LeftPalm': [10], 'RightPalm': [9],
+                'LeftIndex': list(range(88, 92)), 'RightIndex': list(range(76, 80)),
+                'LeftMiddle': list(range(92, 96)), 'RightMiddle': list(range(72, 76)),
+                'LeftRing': list(range(96, 100)), 'RightRing': list(range(68, 72)),
+                'LeftPinky': list(range(100, 104)), 'RightPinky': list(range(64, 68)),
+                'LeftThumb': list(range(84, 88)), 'RightThumb': list(range(80, 84))}
+
+# The stations at which the grip closure holds a digit off the held surface:
+# the joints at the heads of its intermediate and distal bones, and its pad
+# (the closure holds the fingertip there). The proximal bone's head is the
+# chain's pivot and never moves onto a grip, so it is not a station.
+FLESH_STATIONS = ('intermediate', 'distal', 'pad')
+# Intervals along the distal bone, from its joint to the fingertip, over
+# which the pad's fullest point is found: under 0.4 mm each on this hand.
+PAD_INTERVALS = 64
+# The flesh between a digit's bone and its palm-side skin, metres, that a
+# measurement may report: outside it a ray has missed the digit.
+FLESH_RANGE = (0.002, 0.03)
 
 
 def helper_joint(side, digit, segment):
@@ -302,12 +327,115 @@ def regional_triangles(body):
     return dict(sorted(allocation.items()))
 
 
-def contract(doc, rig):
+def first_exit(origin, direction, points, triangles):
+    """Distance along a ray to the first of `triangles` it crosses, or None.
+
+    The crossing must leave the surface (the triangle's outward normal along
+    the ray), so the origin is inside the closed skin; a ray that enters
+    first started outside it. Möller–Trumbore, in float64.
+    """
+    import numpy as np
+    a, b, c = (points[triangles[:, k]] for k in range(3))
+    e1, e2 = b - a, c - a
+    h = np.cross(direction, e2)
+    det = (e1 * h).sum(axis=1)
+    usable = np.abs(det) > 1e-18
+    inverse = np.divide(1.0, det, out=np.zeros_like(det), where=usable)
+    s = origin - a
+    u = inverse * (s * h).sum(axis=1)
+    q = np.cross(s, e1)
+    v = inverse * (q * direction).sum(axis=1)
+    t = inverse * (e2 * q).sum(axis=1)
+    crossed = usable & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0)
+    if not crossed.any():
+        return None
+    first = int(np.argmin(np.where(crossed, t, np.inf)))
+    leaves = float((np.cross(e1[first], e2[first]) * direction).sum()) > 0
+    return float(t[first]) if leaves else None
+
+
+def truncate_to_micrometres(metres):
+    return math.floor(metres * 1e6) / 1e6
+
+
+def digit_flesh(body, rig):
+    """Each digit's flesh at its stations (`FLESH_STATIONS`), per hand.
+
+    Measured on the saved mesh in the rest pose, on the digit's own faces
+    (`HAND_REGIONS`), along the bone's palm side: its local -Z, the side the
+    grip closure flexes it toward (a stage turns the bone about its local X,
+    carrying its tip toward -Z). The flesh at a joint is the distance from
+    the joint, on the bone's axis, to the skin. The pad's is the fullest
+    point of the distal bone's palm side, sampled from its joint to the
+    fingertip the closure holds (`rowplayTerminalLength`): where a surface
+    that the last phalanx lies along meets it. Values are in metres,
+    truncated to the micrometre.
+
+    Returns the flesh, `{side: {digit: {station: metres}}}`, and where along
+    the distal bone each pad was found, as a fraction of the tip's length.
+    """
+    import numpy as np
+    mesh = body.data
+    mesh.calc_loop_triangles()
+    points = np.array([v.co[:] for v in mesh.vertices], dtype=np.float64)
+    face_sets = mesh.attributes['.sculpt_face_set']
+    triangles = np.array([t.vertices[:] for t in mesh.loop_triangles])
+    triangle_sets = np.array([face_sets.data[t.polygon_index].value for t in mesh.loop_triangles])
+    flesh, pads = {}, {}
+    for side in SIDES:
+        flesh[side], pads[side] = {}, {}
+        for digit in DIGITS:
+            region = side.title() + digit.title()
+            own = triangles[np.isin(triangle_sets, HAND_REGIONS[region])]
+            require(len(own) > 0, f'no faces in the {region} region')
+
+            def depth(segment, along):
+                m = np.array(rig.data.bones[helper_joint(side, digit, segment)].matrix_local,
+                             dtype=np.float64)
+                palm_side = -m[:3, 2] / np.linalg.norm(m[:3, 2])
+                axis = m[:3, 1] / np.linalg.norm(m[:3, 1])
+                return first_exit(m[:3, 3] + along * axis, palm_side, points, own)
+
+            stations = {}
+            for segment in ('intermediate', 'distal'):
+                stations[segment] = depth(segment, 0.0)
+                require(stations[segment] is not None,
+                        f'{side} {digit} {segment} joint is not inside its own skin')
+            tip = float(rig.data.bones[helper_joint(side, digit, 'distal')]['rowplayTerminalLength'])
+            samples = [(k, depth('distal', tip * k / PAD_INTERVALS)) for k in range(PAD_INTERVALS + 1)]
+            samples = [(k, d) for k, d in samples if d is not None]
+            require(samples, f'{side} {digit} pad: no point of the distal bone inside its skin')
+            at, stations['pad'] = max(samples, key=lambda sample: sample[1])
+            flesh[side][digit] = {station: truncate_to_micrometres(stations[station])
+                                  for station in FLESH_STATIONS}
+            pads[side][digit] = at / PAD_INTERVALS
+    validate_flesh(flesh)
+    return flesh, pads
+
+
+def validate_flesh(flesh):
+    """Refuse digit flesh that is not one finite value in `FLESH_RANGE` per
+    hand, digit and station."""
+    require(isinstance(flesh, dict) and tuple(flesh) == SIDES, 'digit flesh: expected both hands')
+    low, high = FLESH_RANGE
+    for side, digits in flesh.items():
+        require(isinstance(digits, dict) and tuple(digits) == DIGITS,
+                f'digit flesh: {side} hand: expected the five digits')
+        for digit, stations in digits.items():
+            require(isinstance(stations, dict) and tuple(stations) == FLESH_STATIONS,
+                    f'digit flesh: {side} {digit}: expected the stations {FLESH_STATIONS}')
+            for station, value in stations.items():
+                require(isinstance(value, float) and math.isfinite(value) and low <= value <= high,
+                        f'digit flesh: {side} {digit} {station} is {value!r} m, outside {FLESH_RANGE}')
+
+
+def contract(doc, rig, flesh):
     """The contract: what the GLB does not say, read from the saved source.
 
     Bone roles and helper roles come from the reviewed names (checked by
     `inspect_source`); the hand and sole constants are the custom properties
-    the source review measured on the hand and foot bones.
+    the source review measured on the hand and foot bones, and each hand's
+    digit flesh is what `digit_flesh` measured on its mesh.
     """
     skin = [doc['nodes'][i]['name'] for i in doc['skins'][0]['joints']]
     semantic = [joint for _, joint, _ in SEMANTIC]
@@ -323,6 +451,7 @@ def contract(doc, rig):
         hand['tipLengths'] = {
             digit: float(rig.data.bones[helper_joint(side, digit, 'distal')]['rowplayTerminalLength'])
             for digit in DIGITS}
+        hand['digitFlesh'] = flesh[side]
         hands[side] = hand
         foot = rig.data.bones[joint_name(side + 'Foot')]
         require('rowplaySoleContact' in foot, 'authored sole landmark missing')
@@ -405,7 +534,9 @@ def main():
     stats['heightM'] = float(verts[:, 2].max() - verts[:, 2].min())
     arms = [rig.data.bones[joint_name(s + 'UpperArm')].head_local for s in SIDES]
     stats['shoulderJointBreadthM'] = float((arms[0] - arms[1]).length)
-    result = contract(doc, rig)
+    flesh, pads = digit_flesh(body, rig)
+    stats['digitFleshPadAt'] = pads
+    result = contract(doc, rig, flesh)
     result['glb'] = {'file': out.name, 'bytes': out.stat().st_size, 'sha256': sha(out)}
     write_contract(out.with_suffix('.contract.json'), result)
     require(sha(SOURCE) == args.source_sha256, 'export mutated the source')

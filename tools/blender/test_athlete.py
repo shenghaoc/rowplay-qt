@@ -8,7 +8,8 @@ import unittest
 
 import numpy as np
 
-from export_athlete import ROOT, ROLES, read_glb
+from export_athlete import (ROOT, ROLES, DIGITS, FLESH_RANGE, FLESH_STATIONS, SIDES, ContractError,
+                            first_exit, read_glb, validate_flesh)
 from capture_athlete import cargo_artifacts, material_parameters, validate_materials
 from athlete_evidence import MAP_FIELDS, SCALAR_FIELDS
 from athlete_record import REPOSITORY, manifest_lines, portable, prepare_record, skin_rows
@@ -68,6 +69,86 @@ class ContractTests(unittest.TestCase):
             for digit in ('index', 'middle', 'ring', 'pinky', 'thumb'):
                 self.assertIn(helper(contract, side, digit, 'distal'), joints)
                 self.assertGreater(contract['hands'][side]['tipLengths'][digit], 0)
+
+
+class DigitFleshTests(unittest.TestCase):
+    """The digit flesh the export measures (`export_athlete.digit_flesh`)."""
+
+    def setUp(self):
+        contract = json.loads(ATHLETE.with_suffix('.contract.json').read_text(encoding='utf-8'))
+        self.flesh = {side: contract['hands'][side]['digitFlesh'] for side in SIDES}
+
+    def test_the_committed_contract_carries_every_station(self):
+        validate_flesh(self.flesh)
+        for side in SIDES:
+            for digit in DIGITS:
+                for station in FLESH_STATIONS:
+                    value = self.flesh[side][digit][station]
+                    # Truncated to the micrometre, as the export writes it.
+                    self.assertEqual(value, int(round(value * 1e6)) / 1e6)
+
+    def test_the_two_hands_are_measured_alike(self):
+        # The hands are mirror images in the source; their flesh differs by
+        # 0.24 mm at most (the ring finger's pad). A ray that missed its
+        # digit on one side would differ by millimetres.
+        for digit in DIGITS:
+            for station in FLESH_STATIONS:
+                left, right = (self.flesh[side][digit][station] for side in SIDES)
+                self.assertLess(abs(left - right), 0.0005, f'{digit} {station}')
+
+    def refused(self, edit):
+        flesh = json.loads(json.dumps(self.flesh))
+        edit(flesh)
+        with self.assertRaisesRegex(ContractError, 'digit flesh'):
+            validate_flesh(flesh)
+
+    def test_flesh_outside_the_range_is_refused(self):
+        low, high = FLESH_RANGE
+        for value in (low / 2, high * 2, -0.01, float('nan'), float('inf')):
+            self.refused(lambda f: f['left']['ring'].__setitem__('pad', value))
+
+    def test_a_missing_or_extra_station_is_refused(self):
+        self.refused(lambda f: f['right']['thumb'].pop('distal'))
+        self.refused(lambda f: f['right']['index'].__setitem__('proximal', 0.01))
+
+    def test_a_missing_digit_or_hand_is_refused(self):
+        self.refused(lambda f: f['left'].pop('pinky'))
+        self.refused(lambda f: f.pop('right'))
+
+    def test_a_value_that_is_not_a_number_is_refused(self):
+        self.refused(lambda f: f['left']['middle'].__setitem__('intermediate', '0.01'))
+        self.refused(lambda f: f['left']['middle'].__setitem__('intermediate', None))
+
+
+class FirstExitTests(unittest.TestCase):
+    """The ray cast the flesh is measured with, on a closed cube 2 m wide
+    centred at the origin, its faces wound outward."""
+
+    def setUp(self):
+        self.points = np.array([[x, y, z] for x in (-1.0, 1.0) for y in (-1.0, 1.0) for z in (-1.0, 1.0)])
+        quads = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+        self.triangles = np.array([t for a, b, c, d in quads for t in ((a, b, c), (a, c, d))])
+        centre = self.points[self.triangles].mean(axis=1)
+        normals = np.cross(self.points[self.triangles[:, 1]] - self.points[self.triangles[:, 0]],
+                           self.points[self.triangles[:, 2]] - self.points[self.triangles[:, 0]])
+        self.assertTrue(((normals * centre).sum(axis=1) > 0).all(), 'the cube is wound outward')
+
+    def test_a_ray_from_inside_reports_the_distance_to_the_skin(self):
+        distance = first_exit(np.array([0.25, 0.0, 0.0]), np.array([0.0, 0.0, -1.0]),
+                              self.points, self.triangles)
+        self.assertAlmostEqual(distance, 1.0, places=12)
+        distance = first_exit(np.array([0.25, 0.5, 0.0]), np.array([1.0, 0.0, 0.0]),
+                              self.points, self.triangles)
+        self.assertAlmostEqual(distance, 0.75, places=12)
+
+    def test_a_ray_from_outside_is_refused(self):
+        # It enters the cube first: its origin is not inside the skin.
+        self.assertIsNone(first_exit(np.array([0.0, 0.0, 3.0]), np.array([0.0, 0.0, -1.0]),
+                                     self.points, self.triangles))
+
+    def test_a_ray_that_misses_is_refused(self):
+        self.assertIsNone(first_exit(np.array([0.0, 0.0, 3.0]), np.array([0.0, 0.0, 1.0]),
+                                     self.points, self.triangles))
 
 
 class MaskTests(unittest.TestCase):

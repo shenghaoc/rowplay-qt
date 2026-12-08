@@ -58,6 +58,11 @@ const UNIT_TOLERANCE: f64 = 1e-5;
 /// The longest plausible fingertip beyond its last joint, metres.
 const MAX_TIP_LENGTH: f64 = 0.1;
 
+/// The flesh between a digit's bone and its palm-side skin that a
+/// measurement may report, metres: the exporter's own bounds
+/// (`FLESH_RANGE` in `tools/blender/export_athlete.py`).
+const DIGIT_FLESH_RANGE: (f64, f64) = (0.002, 0.03);
+
 /// `float32` in glTF.
 const FLOAT32: u64 = 5126;
 /// `unsigned byte`, `unsigned short` and `unsigned int` in glTF.
@@ -389,6 +394,26 @@ pub struct HandConstants {
     pub curl_axis: [f64; 3],
     /// How far each fingertip reaches past its last joint, metres.
     pub tip_lengths: PerDigit<f64>,
+    /// Each digit's flesh at the stations the grip closure holds it by.
+    pub digit_flesh: PerDigit<DigitFlesh>,
+}
+
+/// A digit's flesh, measured on the saved source in the rest pose: metres
+/// from the bone's axis to the skin on the palm side (the bone's local −Z,
+/// toward which the grip closure flexes it), at each station the closure
+/// holds off the held surface.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DigitFlesh {
+    /// At the joint at the head of the intermediate bone: a finger's middle
+    /// joint, the thumb's first knuckle.
+    pub intermediate: f64,
+    /// At the joint at the head of the distal bone: a finger's end joint,
+    /// the thumb's last knuckle.
+    pub distal: f64,
+    /// Under the pad, at the fullest point of the distal bone's palm side;
+    /// the closure holds the fingertip there.
+    pub pad: f64,
 }
 
 /// A foot's constants, measured on the saved source in the foot bone's space.
@@ -761,6 +786,23 @@ fn check_hand(side: Side, hand: &HandConstants) -> Result<(), AthleteError> {
                 what: "tip length",
                 reason: format!("{digit:?} tip is {tip} m, outside (0, {MAX_TIP_LENGTH}]"),
             });
+        }
+        let flesh = hand.digit_flesh.get(digit);
+        let (low, high) = DIGIT_FLESH_RANGE;
+        for (station, value) in [
+            ("intermediate", flesh.intermediate),
+            ("distal", flesh.distal),
+            ("pad", flesh.pad),
+        ] {
+            if !(low..=high).contains(&value) {
+                return Err(AthleteError::Measurement {
+                    side,
+                    what: "digit flesh",
+                    reason: format!(
+                        "{digit:?} {station} flesh is {value} m, outside [{low}, {high}]"
+                    ),
+                });
+            }
         }
     }
     Ok(())
@@ -1434,6 +1476,22 @@ mod tests {
         assert!(matches!(
             refused(&|c| c["hands"]["right"]["tipLengths"]["pinky"] = 0.5.into()),
             Err(AthleteError::Measurement { .. })
+        ));
+        // Flesh outside the exporter's bounds, either way, or not a number.
+        for value in [0.5, 0.001, -0.01] {
+            assert!(matches!(
+                refused(&|c| c["hands"]["left"]["digitFlesh"]["ring"]["pad"] = value.into()),
+                Err(AthleteError::Measurement { .. })
+            ));
+        }
+        assert!(matches!(
+            refused(&|c| c["hands"]["left"]["digitFlesh"]["thumb"]["distal"] = Value::Null),
+            Err(AthleteError::Contract(_))
+        ));
+        // A station the closure does not hold.
+        assert!(matches!(
+            refused(&|c| c["hands"]["right"]["digitFlesh"]["index"]["proximal"] = 0.01.into()),
+            Err(AthleteError::Contract(_))
         ));
     }
 

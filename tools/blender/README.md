@@ -528,11 +528,30 @@ per line:
 | `glb` | the exported GLB's file name, byte length and SHA-256 |
 | `bones` | the 19 semantic roles in frame order, each with its joint |
 | `helpers` | the 32 hand helpers: joint, hand, digit and segment |
-| `hands` | per hand, the palm contact, palm normal, long and curl axes and the five fingertip lengths, measured on the source's bones |
+| `hands` | per hand, the palm contact, palm normal, long and curl axes and the five fingertip lengths, measured on the source's bones, and `digitFlesh`: each digit's flesh at its intermediate and distal joints and its pad, measured on the mesh (below) |
 | `feet` | per foot, the sole contact measured on the source's foot bone |
 
 Joints, rest transforms, inverse binds and material parameters are read from
 the GLB (`rowplay_viewmodel::replay::athlete`).
+
+`digitFlesh` is how deep each digit's bone lies under its palm-side skin:
+the offset the grip closure keeps between a digit's bone points and a grip
+(Layer C step A). Per hand and digit it gives three stations, in metres,
+truncated to the micrometre:
+
+- `intermediate` and `distal`: at the head of the digit's intermediate and
+  distal helper bones, the distance from the bone's axis to the skin along
+  the bone's palm side, its local −Z, the side the helpers flex toward.
+- `pad`: the deepest of 65 such distances spaced evenly along the distal
+  bone, from its joint to the tip (the fingertip length). The export prints
+  where along the bone each pad was found (`digitFleshPadAt`).
+
+Each distance is a ray cast in the rest pose against the triangles of the
+digit's own face set (the hand masks' labels), and the first crossing must
+leave the flesh, or the export fails. The validator refuses a station
+missing, extra or outside 2 to 30 mm. The tests pin that the two hands
+agree within 0.5 mm; they differ by 0.24 mm at most (the ring finger's
+pad).
 
 The output validator's fault-injection tests run under Blender's Python:
 

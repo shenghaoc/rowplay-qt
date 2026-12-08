@@ -201,14 +201,16 @@ The contract (`rowplay-athlete.contract.json`, schema
 `rowplay.replay.athlete`, no version) holds only what the GLB does not say:
 each semantic bone's role, each helper's hand, digit and segment, the hand
 frames, fingertip lengths and sole contacts measured on the source's bones,
-and the GLB's byte length and SHA-256. It is written one record per line.
-`replay::athlete` reads joints, rest transforms, inverse binds and material
-parameters from the GLB itself, so the two cannot disagree. Reading is a
-gate: one joint per role and one helper per slot; one mesh node, skinned by
-the skin; an identity armature root; finite inverse binds that invert the
-rest transforms; no animation; indices that name their primitive's
-vertices, under the triangle ceiling; and per vertex four normalised weights
-on joints of the skin, every accessor inside its buffer view.
+each digit's flesh at the grip closure's stations measured on the source's
+mesh (`digitFlesh`), and the GLB's byte length and SHA-256. It is written
+one record per line. `replay::athlete` reads joints, rest transforms,
+inverse binds and material parameters from the GLB itself, so the two
+cannot disagree. Reading is a gate: one joint per role and one helper per
+slot; one mesh node, skinned by the skin; an identity armature root; finite
+inverse binds that invert the rest transforms; no animation; indices that
+name their primitive's vertices, under the triangle ceiling; and per vertex
+four normalised weights on joints of the skin, every accessor inside its
+buffer view.
 
 The app builds and draws this athlete since the switch (below). The
 athlete vendored from the web is removed, and `asset_hashes` pins the
