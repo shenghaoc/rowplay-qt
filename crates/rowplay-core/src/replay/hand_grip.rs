@@ -11,7 +11,8 @@
 //! module stays Qt-free and I/O-free like the rest of `rowplay-core`.
 //! Evaluation order mirrors the web module (ported by reading its source).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 /// A point or direction in hand-local space.
 pub type Vec3 = [f64; 3];
@@ -215,6 +216,14 @@ pub(crate) fn dot(left: Vec3, right: Vec3) -> f64 {
     left[0] * right[0] + left[1] * right[1] + left[2] * right[2]
 }
 
+pub(crate) fn cross(left: Vec3, right: Vec3) -> Vec3 {
+    [
+        left[1] * right[2] - left[2] * right[1],
+        left[2] * right[0] - left[0] * right[2],
+        left[0] * right[1] - left[1] * right[0],
+    ]
+}
+
 pub(crate) fn length(vector: Vec3) -> f64 {
     dot(vector, vector).sqrt()
 }
@@ -328,19 +337,329 @@ pub struct HandDigitChain {
     pub cup_node: Option<DigitJoint>,
 }
 
-/// The held equipment: a cylinder/capsule of `radius` (the rendered rubber,
-/// shaft or hood body — *not* the hand's fist radius), with an optional
-/// signed axial flat-end coordinate for the thumb to press.
-#[derive(Debug, Clone, PartialEq)]
+/// The held equipment: its surface about the closure's axis ([`GripShape`]),
+/// the radius the palm seats it at, and an optional signed axial flat-end
+/// coordinate for the thumb to press.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GripSurface {
-    /// Cylinder/capsule radius of the held equipment (m) — the rendered
-    /// rubber, shaft or hood body, *not* the hand's fist radius. The solver
-    /// adds the digits' flesh itself, so passing the fist channel radius
-    /// would double-count it and seat the axis too deep in the palm.
+    /// The equipment's distance from the channel axis under the palm (m):
+    /// the channel centre lies this far plus the palm's seat flesh from the
+    /// palm contact. For a [`GripShape::Cylinder`] it is the cylinder's
+    /// radius, the web's model: the rendered rubber, shaft or hood body,
+    /// *not* the hand's fist radius. The solver adds the digits' flesh
+    /// itself, so passing the fist channel radius would double-count it and
+    /// seat the axis too deep in the palm.
     pub radius: f64,
+    /// The surface the digits close on.
+    pub shape: GripShape,
     /// Signed axial coordinate along the thumb-ward channel axis of a flat
     /// handle end for the thumb to press (`None` for continuous shafts).
     pub thumb_end_axial: Option<f64>,
+}
+
+/// The held equipment's surface about the closure's axis: the channel axis
+/// through the channel centre, thumb-ward positive, as the closure works.
+///
+/// A modelled athlete's surfaces are measured on the drawn equipment (the
+/// view-model's `grip_surface`); the web's are cylinders.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub enum GripShape {
+    /// A cylinder of [`GripSurface::radius`] about the axis, without ends.
+    #[default]
+    Cylinder,
+    /// Round sections whose radius changes along the axis: `[axial,
+    /// radius]` stations in ascending axial order. Between stations the
+    /// radius runs linearly; the surface ends in a flat cap at the first and
+    /// the last station.
+    Revolution(GripStations<[f64; 2]>),
+    /// Sections that are not round: the drawn outline at stations in
+    /// ascending axial order. Between stations the signed distance runs
+    /// linearly; the surface ends in a flat cap at the first and the last.
+    Sections(GripStations<GripSection>),
+}
+
+impl GripShape {
+    /// A [`Self::Revolution`] of `profile`.
+    ///
+    /// # Errors
+    /// [`GripShapeError`] when `profile` has fewer than two stations.
+    pub fn revolution(profile: Vec<[f64; 2]>) -> Result<Self, GripShapeError> {
+        GripStations::new(profile).map(Self::Revolution)
+    }
+
+    /// A [`Self::Sections`] of `sections`.
+    ///
+    /// # Errors
+    /// [`GripShapeError`] when `sections` has fewer than two stations.
+    pub fn sections(sections: Vec<GripSection>) -> Result<Self, GripShapeError> {
+        GripStations::new(sections).map(Self::Sections)
+    }
+}
+
+/// The stations of a [`GripShape::Revolution`] or a [`GripShape::Sections`]:
+/// at least two, so that the surface has a length to interpolate along and
+/// a cap at each end. Built with [`GripStations::new`] or deserialised, and
+/// refused with fewer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "Vec<T>", into = "Vec<T>")]
+#[serde(bound(
+    serialize = "T: Station + Clone + Serialize",
+    deserialize = "T: Station + Deserialize<'de>"
+))]
+pub struct GripStations<T>(Vec<T>);
+
+/// One station of a [`GripStations`] list.
+pub trait Station {
+    /// The [`GripShape`] variant whose stations these are, for errors.
+    const SHAPE: &'static str;
+}
+
+impl Station for [f64; 2] {
+    const SHAPE: &'static str = "Revolution";
+}
+
+impl Station for GripSection {
+    const SHAPE: &'static str = "Sections";
+}
+
+/// Why a grip shape's stations are refused.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("a {shape} grip shape needs at least two stations, and this one has {count}")]
+pub struct GripShapeError {
+    /// The [`GripShape`] variant.
+    pub shape: &'static str,
+    /// How many stations it was given.
+    pub count: usize,
+}
+
+impl<T: Station> GripStations<T> {
+    /// The stations, in ascending axial order.
+    ///
+    /// # Errors
+    /// [`GripShapeError`] naming the shape when there are fewer than two.
+    pub fn new(stations: Vec<T>) -> Result<Self, GripShapeError> {
+        if stations.len() < 2 {
+            return Err(GripShapeError {
+                shape: T::SHAPE,
+                count: stations.len(),
+            });
+        }
+        Ok(Self(stations))
+    }
+}
+
+impl<T: Station> TryFrom<Vec<T>> for GripStations<T> {
+    type Error = GripShapeError;
+
+    fn try_from(stations: Vec<T>) -> Result<Self, Self::Error> {
+        Self::new(stations)
+    }
+}
+
+impl<T> From<GripStations<T>> for Vec<T> {
+    fn from(stations: GripStations<T>) -> Self {
+        stations.0
+    }
+}
+
+impl<'a, T> IntoIterator for &'a GripStations<T> {
+    type Item = &'a T;
+    type IntoIter = std::slice::Iter<'a, T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
+}
+
+impl<T> std::ops::Deref for GripStations<T> {
+    type Target = [T];
+
+    fn deref(&self) -> &[T] {
+        &self.0
+    }
+}
+
+/// One station of a [`GripShape::Sections`] surface.
+///
+/// Its coordinates are taken across the axis along [`section_basis`]: the
+/// first along the channel's direction from the hand's origin, the second
+/// along the thumb-ward axis crossed with the first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GripSection {
+    /// Axial coordinate of the station along the thumb-ward axis, from the
+    /// channel centre (m).
+    pub axial: f64,
+    /// The drawn outline's edges in the station's plane, each from its first
+    /// point to its second with the equipment's outside on its right.
+    pub edges: Vec<[[f64; 2]; 2]>,
+}
+
+impl GripSurface {
+    /// Signed distance from the surface of a point at `axial` along the
+    /// thumb-ward axis from the channel centre and at `across` in the
+    /// [`section_basis`] (m, negative inside): the closure's clearance of a
+    /// bone point before its flesh. A cylinder's and a profile's depend on
+    /// the distance across alone.
+    #[must_use]
+    pub fn clearance_at(&self, axial: f64, across: [f64; 2]) -> f64 {
+        let radial = across[0].hypot(across[1]);
+        match &self.shape {
+            GripShape::Cylinder => radial - self.radius,
+            GripShape::Revolution(profile) => revolution_clearance(profile, axial, radial),
+            GripShape::Sections(sections) => sections_clearance(sections, axial, across),
+        }
+    }
+}
+
+impl GripShape {
+    /// The finest axial spacing of the shape's stations: the resolution a
+    /// phalanx is sampled at across it. `None` for a cylinder, whose
+    /// clearance over a segment is exact.
+    #[must_use]
+    pub fn resolution(&self) -> Option<f64> {
+        let axials: Vec<f64> = match self {
+            Self::Cylinder => return None,
+            Self::Revolution(profile) => profile.iter().map(|station| station[0]).collect(),
+            Self::Sections(sections) => sections.iter().map(|section| section.axial).collect(),
+        };
+        axials
+            .windows(2)
+            .map(|pair| pair[1] - pair[0])
+            .filter(|step| *step > 0.0)
+            .reduce(f64::min)
+    }
+}
+
+/// The two directions across the channel axis a [`GripSection`]'s
+/// coordinates are taken along, in the hand's own frame: the channel
+/// centre's direction from the hand's origin, made perpendicular to the
+/// thumb-ward axis, and the axis crossed with it.
+///
+/// It is the direction the hand's roll about its equipment resolves (`wrist`
+/// `orient_hand_with_frame` without a palm roll vector), so a surface
+/// measured with the equipment's roll reference as the first coordinate
+/// lands on the hand's.
+#[must_use]
+pub fn section_basis(channel_centre: Vec3, thumbward: Vec3) -> [Vec3; 2] {
+    let axis = normalize(thumbward);
+    let across = normalize(add_scaled(channel_centre, axis, -dot(channel_centre, axis)));
+    [across, cross(axis, across)]
+}
+
+/// Signed distance of a point from a surface of revolution, from its axial
+/// and radial coordinates: radial outside, the nearer cap's depth inside,
+/// and the cap's rim or face beyond an end.
+fn revolution_clearance(profile: &[[f64; 2]], axial: f64, radial: f64) -> f64 {
+    let (Some(first), Some(last)) = (profile.first(), profile.last()) else {
+        return f64::INFINITY;
+    };
+    if axial > last[0] {
+        return beyond_cap(axial - last[0], radial - last[1]);
+    }
+    if axial < first[0] {
+        return beyond_cap(first[0] - axial, radial - first[1]);
+    }
+    let after = profile
+        .partition_point(|station| station[0] <= axial)
+        .clamp(1, profile.len() - 1);
+    let (low, high) = (profile[after - 1], profile[after]);
+    let span = high[0] - low[0];
+    let radius = if span > 0.0 {
+        low[1] + (axial - low[0]) / span * (high[1] - low[1])
+    } else {
+        low[1]
+    };
+    inside_caps(radial - radius, axial, first[0], last[0])
+}
+
+/// Signed distance of a point from a sectioned surface, from its axial
+/// coordinate and its coordinates across the axis.
+fn sections_clearance(sections: &[GripSection], axial: f64, across: [f64; 2]) -> f64 {
+    let (Some(first), Some(last)) = (sections.first(), sections.last()) else {
+        return f64::INFINITY;
+    };
+    if axial > last.axial {
+        return beyond_cap(axial - last.axial, section_distance(last, across));
+    }
+    if axial < first.axial {
+        return beyond_cap(first.axial - axial, section_distance(first, across));
+    }
+    let after = sections
+        .partition_point(|section| section.axial <= axial)
+        .clamp(1, sections.len() - 1);
+    let (low, high) = (&sections[after - 1], &sections[after]);
+    let (near, far) = (
+        section_distance(low, across),
+        section_distance(high, across),
+    );
+    if !near.is_finite() || !far.is_finite() {
+        return f64::INFINITY;
+    }
+    let span = high.axial - low.axial;
+    let distance = if span > 0.0 {
+        near + (axial - low.axial) / span * (far - near)
+    } else {
+        near
+    };
+    inside_caps(distance, axial, first.axial, last.axial)
+}
+
+/// Inside a capped surface, the shallower of the side's and the caps'
+/// depths; outside, the side's distance.
+fn inside_caps(side: f64, axial: f64, first: f64, last: f64) -> f64 {
+    if side < 0.0 {
+        side.max((axial - last).max(first - axial))
+    } else {
+        side
+    }
+}
+
+/// Distance beyond a flat cap: `beyond` past its plane, `across` the signed
+/// distance across the axis from its edge (inside it when negative).
+fn beyond_cap(beyond: f64, across: f64) -> f64 {
+    if across <= 0.0 {
+        beyond
+    } else {
+        beyond.hypot(across)
+    }
+}
+
+/// Signed distance of a point from one station's outline in its plane: the
+/// distance to the nearest edge, negative on the edge's left (inside). At a
+/// point two edges share, the edge the point lies more squarely off decides
+/// the side.
+fn section_distance(section: &GripSection, point: [f64; 2]) -> f64 {
+    let mut best = f64::INFINITY;
+    let mut side = 0.0_f64;
+    for [start, end] in &section.edges {
+        let run = [end[0] - start[0], end[1] - start[1]];
+        let run_sq = run[0] * run[0] + run[1] * run[1];
+        let offset = [point[0] - start[0], point[1] - start[1]];
+        let along = if run_sq > 0.0 {
+            ((offset[0] * run[0] + offset[1] * run[1]) / run_sq).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let off = [offset[0] - along * run[0], offset[1] - along * run[1]];
+        let distance_sq = off[0] * off[0] + off[1] * off[1];
+        // The right-hand normal is (run.y, −run.x).
+        let facing = if distance_sq > 0.0 && run_sq > 0.0 {
+            (off[0] * run[1] - off[1] * run[0]) / (distance_sq * run_sq).sqrt()
+        } else {
+            0.0
+        };
+        // Two edges meeting at the nearest point reach it to within rounding.
+        let tie = best.is_finite() && (distance_sq - best).abs() <= 1e-12 * best;
+        if (distance_sq < best && !tie) || (tie && facing.abs() > side.abs()) {
+            best = distance_sq;
+            side = facing;
+        }
+    }
+    if !best.is_finite() {
+        return f64::INFINITY;
+    }
+    let distance = best.sqrt();
+    if side < 0.0 { -distance } else { distance }
 }
 
 /// The flesh under one digit's held bone points (m): how far its palm-side
@@ -627,9 +946,89 @@ fn axial_coordinate(point: Vec3, centre: Vec3, axis: Vec3) -> f64 {
     dot(sub(point, centre), axis)
 }
 
+/// The closure's frame about the held surface: the channel centre, the
+/// thumb-ward axis, the [`section_basis`] across it and the resolution a
+/// phalanx is sampled at against a measured shape.
+#[derive(Debug, Clone, Copy)]
+struct Channel {
+    centre: Vec3,
+    axis: Vec3,
+    across: [Vec3; 2],
+    resolution: Option<f64>,
+}
+
+impl Channel {
+    fn new(centre: Vec3, axis: Vec3, surface: &GripSurface) -> Self {
+        Self {
+            centre,
+            axis,
+            across: section_basis(centre, axis),
+            resolution: surface.shape.resolution(),
+        }
+    }
+}
+
+/// Signed distance of a bone point from the surface, before its flesh
+/// (negative inside).
+fn surface_clearance(surface: &GripSurface, channel: &Channel, point: Vec3) -> f64 {
+    match &surface.shape {
+        GripShape::Cylinder => {
+            distance_to_axis(point, channel.centre, channel.axis) - surface.radius
+        }
+        GripShape::Revolution(profile) => revolution_clearance(
+            profile,
+            axial_coordinate(point, channel.centre, channel.axis),
+            distance_to_axis(point, channel.centre, channel.axis),
+        ),
+        GripShape::Sections(sections) => {
+            let delta = sub(point, channel.centre);
+            sections_clearance(
+                sections,
+                dot(delta, channel.axis),
+                [dot(delta, channel.across[0]), dot(delta, channel.across[1])],
+            )
+        }
+    }
+}
+
+/// Least clearance of a complete phalanx segment, its flesh running
+/// linearly between its ends: exact against a cylinder
+/// ([`segment_clearance`]); against a measured shape, the least over points
+/// along the segment no further apart than the shape's stations.
+fn phalanx_clearance(
+    surface: &GripSurface,
+    channel: &Channel,
+    [start, end]: [Vec3; 2],
+    [flesh_start, flesh_end]: [f64; 2],
+) -> f64 {
+    let Some(step) = channel.resolution else {
+        return segment_clearance(
+            start,
+            end,
+            channel.centre,
+            channel.axis,
+            surface.radius,
+            flesh_start,
+            flesh_end,
+        );
+    };
+    let count = (distance(start, end) / step).ceil().max(1.0);
+    let mut least = f64::INFINITY;
+    let mut sample = 0.0;
+    while sample <= count {
+        let along = sample / count;
+        let point = add_scaled(start, sub(end, start), along);
+        let flesh = flesh_start + along * (flesh_end - flesh_start);
+        least = least.min(surface_clearance(surface, channel, point) - flesh);
+        sample += 1.0;
+    }
+    least
+}
+
 /// Clearance of the constrained points for one candidate stage flexion
 /// state: min over the constrained points of the signed distance to the
-/// surface (radial, or axial for a thumb pressing a flat handle end).
+/// surface (to the surface, or axial for a thumb pressing a flat handle
+/// end).
 #[allow(clippy::too_many_arguments)]
 fn stage_clearance(
     chain: &HandDigitChain,
@@ -638,8 +1037,7 @@ fn stage_clearance(
     thumb_end: bool,
     surface: &GripSurface,
     flesh: StationFlesh,
-    centre: Vec3,
-    axis: Vec3,
+    channel: &Channel,
     first_collision_point: usize,
     points: &mut [Vec3; 4],
 ) -> f64 {
@@ -654,9 +1052,11 @@ fn stage_clearance(
     {
         let flesh = flesh.under(index, tip);
         let value = if thumb_end {
-            axial_coordinate(*point, centre, axis) - surface.thumb_end_axial.unwrap() - flesh
+            axial_coordinate(*point, channel.centre, channel.axis)
+                - surface.thumb_end_axial.unwrap()
+                - flesh
         } else {
-            distance_to_axis(*point, centre, axis) - surface.radius - flesh
+            surface_clearance(surface, channel, *point) - flesh
         };
         nearest = nearest.min(value);
     }
@@ -669,7 +1069,7 @@ fn stage_clearance(
 /// hand's curl axis, thumb-ward positive; finger chains are first posed into
 /// the [`HAND_CLOSURE_CUP`] carrying posture the channel was fitted in. Each
 /// stage flexes until a constrained bone point reaches the surface
-/// (radius + that point's flesh, [`ClosureOptions::finger_flesh`] and
+/// ([`GripSurface::shape`] + that point's flesh, [`ClosureOptions::finger_flesh`] and
 /// [`ClosureOptions::thumb_flesh`]); penetration is minimised, not forbidden — read the
 /// contact report's `surface_distance` rather than assuming non-negative.
 /// An install-time solve: cache the returned poses, never call per frame.
@@ -719,6 +1119,7 @@ fn solve_closure(
         }
     }
 
+    let channel = Channel::new(centre, axis, &options.surface);
     let mut closure = GripClosure::default();
     let mut points = [[0.0; 3]; 4];
 
@@ -771,8 +1172,7 @@ fn solve_closure(
                     thumb_end,
                     &options.surface,
                     flesh,
-                    centre,
-                    axis,
+                    &channel,
                     first_collision_point($stage),
                     &mut points,
                 )
@@ -795,28 +1195,32 @@ fn solve_closure(
                     for distal in 0..=WRAP_GRID_STEPS {
                         flexions[2] = (limits[2] * f64::from(distal)) / f64::from(WRAP_GRID_STEPS);
                         digit_points(chain, &flexions, oppose, &mut points);
+                        // The tip, then the points, can reject a pose before
+                        // its phalanges are measured: each bound below is
+                        // already broken by them alone.
+                        let tip_distance =
+                            surface_clearance(&options.surface, &channel, points[tip]) - flesh.pad;
+                        if tip_distance.abs() >= CONTACT_BAND {
+                            continue;
+                        }
                         let mut nearest = f64::INFINITY;
                         for (index, point) in points.iter().enumerate().take(tip + 1).skip(1) {
                             nearest = nearest.min(
-                                distance_to_axis(*point, centre, axis)
-                                    - options.surface.radius
+                                surface_clearance(&options.surface, &channel, *point)
                                     - flesh.under(index, tip),
                             );
                         }
+                        if nearest < -WRAP_MAX_PENETRATION {
+                            continue;
+                        }
                         for segment in 1..tip {
-                            nearest = nearest.min(segment_clearance(
-                                points[segment],
-                                points[segment + 1],
-                                centre,
-                                axis,
-                                options.surface.radius,
-                                flesh.under(segment, tip),
-                                flesh.under(segment + 1, tip),
+                            nearest = nearest.min(phalanx_clearance(
+                                &options.surface,
+                                &channel,
+                                [points[segment], points[segment + 1]],
+                                [flesh.under(segment, tip), flesh.under(segment + 1, tip)],
                             ));
                         }
-                        let tip_distance = distance_to_axis(points[tip], centre, axis)
-                            - options.surface.radius
-                            - flesh.pad;
                         if nearest < -WRAP_MAX_PENETRATION
                             || nearest.abs() >= CONTACT_BAND
                             || tip_distance.abs() >= CONTACT_BAND
@@ -849,8 +1253,7 @@ fn solve_closure(
                 first_point,
                 &options.surface,
                 flesh,
-                centre,
-                axis,
+                &channel,
                 true,
                 &mut points,
                 &mut closure,
@@ -991,8 +1394,7 @@ fn solve_closure(
             first_point,
             &options.surface,
             flesh,
-            centre,
-            axis,
+            &channel,
             false,
             &mut points,
             &mut closure,
@@ -1010,8 +1412,7 @@ fn record_digit(
     first_point: usize,
     surface: &GripSurface,
     flesh: StationFlesh,
-    centre: Vec3,
-    axis: Vec3,
+    channel: &Channel,
     report_segments: bool,
     points: &mut [Vec3; 4],
     closure: &mut GripClosure,
@@ -1025,9 +1426,11 @@ fn record_digit(
     for (index, point) in points.iter().enumerate().take(tip + 1).skip(first_point) {
         let flesh = flesh.under(index, tip);
         let value = if thumb_end {
-            axial_coordinate(*point, centre, axis) - surface.thumb_end_axial.unwrap() - flesh
+            axial_coordinate(*point, channel.centre, channel.axis)
+                - surface.thumb_end_axial.unwrap()
+                - flesh
         } else {
-            distance_to_axis(*point, centre, axis) - surface.radius - flesh
+            surface_clearance(surface, channel, *point) - flesh
         };
         surface_distance = surface_distance.min(value);
     }
@@ -1035,14 +1438,11 @@ fn record_digit(
     if report_segments {
         let mut segment_nearest = f64::INFINITY;
         for segment in 1..tip {
-            segment_nearest = segment_nearest.min(segment_clearance(
-                points[segment],
-                points[segment + 1],
-                centre,
-                axis,
-                surface.radius,
-                flesh.under(segment, tip),
-                flesh.under(segment + 1, tip),
+            segment_nearest = segment_nearest.min(phalanx_clearance(
+                surface,
+                channel,
+                [points[segment], points[segment + 1]],
+                [flesh.under(segment, tip), flesh.under(segment + 1, tip)],
             ));
         }
         segment_surface_distance = Some(segment_nearest);
@@ -1101,6 +1501,7 @@ mod tests {
             side: 1.0,
             surface: GripSurface {
                 radius,
+                shape: GripShape::Cylinder,
                 thumb_end_axial,
             },
             thumb_oppose: 0.3,
@@ -1452,5 +1853,202 @@ mod tests {
         let first = solve_hand_grip_closure(&chains_with_thumb(), &options(0.023, Some(0.04)));
         let second = solve_hand_grip_closure(&chains_with_thumb(), &options(0.023, Some(0.04)));
         assert_eq!(first, second);
+    }
+
+    /// A square outline of half-side `half` about the axis at `axial`, its
+    /// edges run counter-clockwise so the outside is on their right.
+    fn square(axial: f64, half: f64) -> GripSection {
+        let corners = [[half, -half], [half, half], [-half, half], [-half, -half]];
+        GripSection {
+            axial,
+            edges: (0..4)
+                .map(|at| [corners[at], corners[(at + 1) % 4]])
+                .collect(),
+        }
+    }
+
+    /// A regular `sides`-gon of corner radius `radius` at `axial`, run
+    /// counter-clockwise.
+    fn polygon(axial: f64, radius: f64, sides: u32) -> GripSection {
+        let corner = |at: u32| {
+            let angle = std::f64::consts::TAU * f64::from(at) / f64::from(sides);
+            [radius * angle.cos(), radius * angle.sin()]
+        };
+        GripSection {
+            axial,
+            edges: (0..sides).map(|at| [corner(at), corner(at + 1)]).collect(),
+        }
+    }
+
+    #[test]
+    fn a_section_is_signed_from_its_outside() {
+        // A 20 mm square about the axis: 10 mm deep at the axis, 5 mm off
+        // 15 mm out across a side, √(5² + 5²) = 7.0711 mm off its corner,
+        // 1 mm deep 9 mm out, and 1 mm deep at (9, 9), where two sides are
+        // equally near.
+        let section = square(0.0, 0.01);
+        for (point, expected) in [
+            ([0.0, 0.0], -0.01),
+            ([0.015, 0.0], 0.005),
+            ([0.0, -0.015], 0.005),
+            ([0.015, 0.015], 0.005_f64.hypot(0.005)),
+            ([0.0, 0.009], -0.001),
+            ([0.009, 0.009], -0.001),
+        ] {
+            let distance = section_distance(&section, point);
+            assert!(
+                (distance - expected).abs() < 1e-12,
+                "{point:?}: {distance} vs {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn sections_run_linearly_between_stations_and_end_in_flat_caps() {
+        // A 20 mm square at 0 and a 40 mm square at 10 mm.
+        let surface = GripSurface {
+            radius: 0.01,
+            shape: GripShape::sections(vec![square(0.0, 0.01), square(0.01, 0.02)])
+                .expect("two stations"),
+            thumb_end_axial: None,
+        };
+        for (axial, across, expected) in [
+            // Halfway, 12 mm out: 2 mm off the small square, 8 mm into the
+            // large one, so 2 + 0.5 × (−8 − 2) = −3 mm.
+            (0.005, [0.012, 0.0], -0.003),
+            // 3 mm past the large square's cap and 4 mm out from its side:
+            // 5 mm off its rim.
+            (0.013, [0.024, 0.0], 0.005),
+            // 3 mm past it on the axis: 3 mm off its face.
+            (0.013, [0.0, 0.0], 0.003),
+            // 2 mm before the small square, on the axis: 2 mm off.
+            (-0.002, [0.0, 0.0], 0.002),
+            // 1 mm short of the cap on the axis: −10 + 0.9 × (−20 + 10) =
+            // −19 mm from the sides, but only 1 mm from the cap.
+            (0.009, [0.0, 0.0], -0.001),
+        ] {
+            let clearance = surface.clearance_at(axial, across);
+            assert!(
+                (clearance - expected).abs() < 1e-12,
+                "{axial}, {across:?}: {clearance} vs {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_profile_runs_linearly_between_stations_and_ends_in_flat_caps() {
+        // 10 mm radius at −10 mm, 20 mm at +10 mm.
+        let surface = GripSurface {
+            radius: 0.015,
+            shape: GripShape::revolution(vec![[-0.01, 0.01], [0.01, 0.02]]).expect("two stations"),
+            thumb_end_axial: None,
+        };
+        for (axial, radial, expected) in [
+            // 15 mm radius halfway: 17 mm out is 2 mm off.
+            (0.0, 0.017, 0.002),
+            // 3 mm past the top and 4 mm out from its rim: 5 mm.
+            (0.013, 0.024, 0.005),
+            // 0.5 mm above the bottom cap, on the axis: the side is 10.25
+            // mm away, the cap 0.5 mm.
+            (-0.0095, 0.0, -0.0005),
+        ] {
+            let clearance = surface.clearance_at(axial, [radial, 0.0]);
+            assert!(
+                (clearance - expected).abs() < 1e-12,
+                "{axial}, {radial}: {clearance} vs {expected}"
+            );
+        }
+        assert_eq!(GripShape::Cylinder.resolution(), None);
+        let uneven = GripShape::revolution(vec![[0.0, 0.01], [0.002, 0.01], [0.003, 0.01]])
+            .expect("three stations");
+        assert!((uneven.resolution().expect("stations") - 0.001).abs() < 1e-15);
+    }
+
+    #[test]
+    fn a_profile_needs_two_stations() {
+        // One station has no length to interpolate along: it is refused when
+        // built and when read, naming the shape, and two are taken.
+        for count in [0, 1] {
+            let refused = GripShape::revolution(vec![[0.0, 0.01]; count]);
+            assert_eq!(
+                refused,
+                Err(GripShapeError {
+                    shape: "Revolution",
+                    count
+                })
+            );
+            let refused = GripShape::sections(vec![square(0.0, 0.01); count]);
+            assert_eq!(
+                refused,
+                Err(GripShapeError {
+                    shape: "Sections",
+                    count
+                })
+            );
+        }
+        let read = |json: &str| serde_json::from_str::<GripShape>(json).map_err(|e| e.to_string());
+        let error = read(r#"{"Revolution":[[0.0,0.01]]}"#).expect_err("one station");
+        assert!(
+            error.contains("Revolution") && error.contains("has 1"),
+            "{error}"
+        );
+        let error = read(r#"{"Sections":[{"axial":0.0,"edges":[]}]}"#).expect_err("one");
+        assert!(
+            error.contains("Sections") && error.contains("has 1"),
+            "{error}"
+        );
+        let two = GripShape::revolution(vec![[0.0, 0.01], [0.01, 0.01]]).expect("two stations");
+        let json = serde_json::to_string(&two).expect("written");
+        assert_eq!(json, r#"{"Revolution":[[0.0,0.01],[0.01,0.01]]}"#);
+        assert_eq!(read(&json), Ok(two));
+    }
+
+    #[test]
+    fn a_round_measured_shape_closes_as_its_cylinder() {
+        // A 20 mm profile and a 256-gon of the same radius, both stationed
+        // every millimetre well past the hand, close the stub hand as the
+        // cylinder does. The polygon's sides lie 20 × (1 − cos(π/256)) =
+        // 0.0015 mm inside the circle, and a phalanx is sampled where the
+        // cylinder's is exact, so the angles agree within a milliradian and
+        // the reported distances within 0.01 mm.
+        let stations: Vec<f64> = (-100..=100).map(|at| f64::from(at) * 0.001).collect();
+        let profile = GripShape::revolution(stations.iter().map(|&axial| [axial, 0.02]).collect())
+            .expect("stations");
+        let sections = GripShape::sections(
+            stations
+                .iter()
+                .map(|&axial| polygon(axial, 0.02, 256))
+                .collect(),
+        )
+        .expect("stations");
+        for wrap in [false, true] {
+            let mut cylinder = options(0.02, None);
+            cylinder.wrap_finger_stages = wrap;
+            let reference = solve_hand_grip_closure(&chains_with_thumb(), &cylinder);
+            for shape in [&profile, &sections] {
+                let mut measured = cylinder.clone();
+                measured.surface.shape = shape.clone();
+                let closure = solve_hand_grip_closure(&chains_with_thumb(), &measured);
+                for (got, want) in closure.poses.iter().zip(&reference.poses) {
+                    assert!(
+                        (got.flex - want.flex).abs() < 1e-3,
+                        "wrap {wrap}, {}: {} vs {}",
+                        got.helper,
+                        got.flex,
+                        want.flex
+                    );
+                }
+                for (got, want) in closure.contacts.iter().zip(&reference.contacts) {
+                    assert!(
+                        (got.surface_distance - want.surface_distance).abs() < 1e-5,
+                        "wrap {wrap}, {}: {} vs {}",
+                        got.digit,
+                        got.surface_distance,
+                        want.surface_distance
+                    );
+                    assert_eq!(got.contact, want.contact, "{}", got.digit);
+                }
+            }
+        }
     }
 }

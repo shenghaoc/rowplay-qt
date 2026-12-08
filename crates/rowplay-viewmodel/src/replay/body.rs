@@ -419,6 +419,23 @@ struct RowerArms {
     closed: [ClosedArm; 2],
 }
 
+/// A modelled athlete's hand frame for `side`: its contract's measured
+/// palm and axes, with the held channel straight out of the palm's surface
+/// and no seat flesh beyond the palm contact, which is on the skin.
+#[must_use]
+pub fn athlete_hand_frame(athlete: &Athlete, side: Side) -> HandFrame {
+    let measured = athlete.hands.get(side);
+    HandFrame {
+        curl_axis: measured.curl_axis,
+        palm_contact: measured.palm_contact,
+        palm_normal: measured.palm_normal,
+        long_axis: measured.long_axis,
+        // The held channel lies straight out of the palm's surface.
+        channel_direction: measured.palm_normal,
+        seat_flesh: 0.0,
+    }
+}
+
 /// The per-athlete solver: rest skeleton, limb chains and hand frames.
 #[derive(Debug, Clone)]
 pub struct BodySolver {
@@ -493,19 +510,10 @@ impl BodySolver {
             chain(Side::Left, leg, KNEE_FLEXION, LEG_POLE)?,
             chain(Side::Right, leg, KNEE_FLEXION, LEG_POLE)?,
         ];
-        let hand = |side: Side| {
-            let measured = athlete.hands.get(side);
-            HandFrame {
-                curl_axis: measured.curl_axis,
-                palm_contact: measured.palm_contact,
-                palm_normal: measured.palm_normal,
-                long_axis: measured.long_axis,
-                // The held channel lies straight out of the palm's surface.
-                channel_direction: measured.palm_normal,
-                seat_flesh: 0.0,
-            }
-        };
-        let hands = [hand(Side::Left), hand(Side::Right)];
+        let hands = [
+            athlete_hand_frame(athlete, Side::Left),
+            athlete_hand_frame(athlete, Side::Right),
+        ];
         let wrist = |side: Side| {
             let role = BoneRole::sided(side, Limb::Hand);
             wrist_rest(rest[role.index()], hands[slot(side)])

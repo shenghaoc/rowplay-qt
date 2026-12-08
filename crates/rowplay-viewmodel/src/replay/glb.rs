@@ -11,6 +11,7 @@
 //! failure names the slot, template or node path that failed (Phase 5a spec
 //! R2.3–R2.5): validation is a hard gate, never a warning.
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
@@ -746,6 +747,225 @@ fn validate_leaves(
     Ok((found, mesh_roles))
 }
 
+/// One mesh node's triangles as the file stores them, in the node's own
+/// coordinates: its positions and its triangle list, every primitive's
+/// joined.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MeshTriangles {
+    /// Vertex positions (m).
+    pub positions: Vec<[f64; 3]>,
+    /// Triangles as indices into [`MeshTriangles::positions`].
+    pub triangles: Vec<[u32; 3]>,
+}
+
+/// The triangles of the mesh node named `name` (glTF triangle-list
+/// primitives, `float32` positions, unsigned indices, dense and tightly
+/// packed). The node and every ancestor must carry no transform: the
+/// positions are returned as stored, so a transform the reader does not
+/// apply is refused rather than ignored.
+///
+/// # Errors
+/// [`AssetError::Container`] / [`AssetError::Json`] for an unreadable file,
+/// [`AssetError::Geometry`] naming the node for anything else.
+pub fn node_triangles(bytes: &[u8], name: &str) -> Result<MeshTriangles, AssetError> {
+    let (json, bin) = chunks(bytes)?;
+    let nodes = parse_nodes(&json)?;
+    let fail = |reason: String| AssetError::Geometry {
+        node: name.to_owned(),
+        reason,
+    };
+    let node = nodes
+        .iter()
+        .find(|node| node.name == name)
+        .ok_or_else(|| fail("no node has this name".to_owned()))?;
+    // A parent chain is at most every node long; a longer one cycles.
+    let mut at = Some(node.index);
+    let mut steps = 0;
+    while let Some(index) = at {
+        steps += 1;
+        if steps > nodes.len() {
+            return Err(AssetError::Hierarchy(format!(
+                "the parent chain of {name} cycles"
+            )));
+        }
+        let carries_matrix = json
+            .get("nodes")
+            .and_then(|list| list.get(index))
+            .is_some_and(|raw| raw.get("matrix").is_some());
+        if carries_matrix || !is_identity(&nodes[index]) {
+            return Err(fail(format!(
+                "{} carries a transform the reader does not apply",
+                nodes[index].description()
+            )));
+        }
+        at = nodes[index].parent;
+    }
+    let mesh = node
+        .mesh
+        .and_then(|mesh| json.get("meshes")?.get(mesh))
+        .ok_or_else(|| fail("has no mesh".to_owned()))?;
+    let primitives = mesh
+        .get("primitives")
+        .and_then(Value::as_array)
+        .ok_or_else(|| fail("mesh has no primitives".to_owned()))?;
+    let mut out = MeshTriangles {
+        positions: Vec::new(),
+        triangles: Vec::new(),
+    };
+    for primitive in primitives {
+        if primitive.get("mode").and_then(Value::as_u64).unwrap_or(4) != 4 {
+            return Err(fail("a primitive is not a triangle list".to_owned()));
+        }
+        let position = primitive
+            .get("attributes")
+            .and_then(|attributes| attributes.get("POSITION"))
+            .and_then(Value::as_u64)
+            .ok_or_else(|| fail("a primitive has no positions".to_owned()))?;
+        let (bytes, count, width, component) = accessor_bytes(&json, bin, position, &fail)?;
+        if component != 5126 || width != 3 {
+            return Err(fail("positions are not float32 triples".to_owned()));
+        }
+        let base = u32::try_from(out.positions.len())
+            .map_err(|_| fail("too many positions".to_owned()))?;
+        out.positions
+            .extend(bytes.as_chunks::<12>().0.iter().map(|xyz| {
+                let read = |at: usize| {
+                    f64::from(f32::from_le_bytes([
+                        xyz[at],
+                        xyz[at + 1],
+                        xyz[at + 2],
+                        xyz[at + 3],
+                    ]))
+                };
+                [read(0), read(4), read(8)]
+            }));
+        let indices: Vec<u32> = match primitive.get("indices").and_then(Value::as_u64) {
+            None => (0..u32::try_from(count).map_err(|_| fail("too many positions".to_owned()))?)
+                .collect(),
+            Some(accessor) => {
+                let (bytes, _, width, component) = accessor_bytes(&json, bin, accessor, &fail)?;
+                if width != 1 {
+                    return Err(fail("indices are not scalars".to_owned()));
+                }
+                match component {
+                    5121 => bytes.iter().map(|&b| u32::from(b)).collect(),
+                    5123 => bytes
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|b| u32::from(u16::from_le_bytes(*b)))
+                        .collect(),
+                    5125 => bytes
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|b| u32::from_le_bytes(*b))
+                        .collect(),
+                    _ => return Err(fail("indices are not unsigned integers".to_owned())),
+                }
+            }
+        };
+        if !indices.len().is_multiple_of(3) {
+            return Err(fail(format!(
+                "{} indices is not whole triangles",
+                indices.len()
+            )));
+        }
+        if indices.iter().any(|&index| index as usize >= count) {
+            return Err(fail(
+                "an index is past the primitive's positions".to_owned(),
+            ));
+        }
+        out.triangles.extend(
+            indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|triangle| triangle.map(|index| index + base)),
+        );
+    }
+    Ok(out)
+}
+
+/// A dense accessor's bytes, element count, components per element and
+/// component type, checked to lie inside its view and the view inside the
+/// binary chunk, tightly packed.
+fn accessor_bytes<'a>(
+    json: &Value,
+    bin: &'a [u8],
+    at: u64,
+    fail: &dyn Fn(String) -> AssetError,
+) -> Result<(&'a [u8], usize, usize, u64), AssetError> {
+    let accessor = json
+        .get("accessors")
+        .and_then(|list| list.get(usize::try_from(at).ok()?))
+        .ok_or_else(|| fail(format!("accessor {at} is missing")))?;
+    if accessor.get("sparse").is_some() {
+        return Err(fail(format!("accessor {at} is sparse")));
+    }
+    let component = accessor
+        .get("componentType")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| fail(format!("accessor {at} has no component type")))?;
+    let size = match component {
+        5121 => 1,
+        5123 => 2,
+        5125 | 5126 => 4,
+        _ => return Err(fail(format!("accessor {at} has an unread component type"))),
+    };
+    let width = match accessor.get("type").and_then(Value::as_str) {
+        Some("SCALAR") => 1,
+        Some("VEC3") => 3,
+        _ => return Err(fail(format!("accessor {at} has an unread type"))),
+    };
+    let count = accessor
+        .get("count")
+        .and_then(Value::as_u64)
+        .and_then(|count| usize::try_from(count).ok())
+        .ok_or_else(|| fail(format!("accessor {at} has no count")))?;
+    let view = accessor
+        .get("bufferView")
+        .and_then(Value::as_u64)
+        .and_then(|view| json.get("bufferViews")?.get(usize::try_from(view).ok()?))
+        .ok_or_else(|| fail(format!("accessor {at} has no buffer view")))?;
+    // The binary chunk is buffer 0, the one buffer with no URI.
+    let embedded = view.get("buffer").and_then(Value::as_u64) == Some(0)
+        && json
+            .get("buffers")
+            .and_then(|list| list.get(0))
+            .is_some_and(|buffer| buffer.get("uri").is_none());
+    if !embedded {
+        return Err(fail(format!(
+            "accessor {at} reads a buffer other than the embedded binary chunk"
+        )));
+    }
+    let element = width * size;
+    if view
+        .get("byteStride")
+        .is_some_and(|stride| stride.as_u64() != Some(element as u64))
+    {
+        return Err(fail(format!("accessor {at} is not tightly packed")));
+    }
+    let number = |value: &Value, key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_u64)
+            .and_then(|value| usize::try_from(value).ok())
+    };
+    let view_start = number(view, "byteOffset").unwrap_or(0);
+    let view_bytes = number(view, "byteLength")
+        .and_then(|length| view_start.checked_add(length))
+        .and_then(|end| bin.get(view_start..end))
+        .ok_or_else(|| fail(format!("accessor {at}'s view overruns the binary chunk")))?;
+    let start = number(accessor, "byteOffset").unwrap_or(0);
+    let bytes = count
+        .checked_mul(element)
+        .and_then(|length| start.checked_add(length))
+        .and_then(|end| view_bytes.get(start..end))
+        .ok_or_else(|| fail(format!("accessor {at} overruns its view")))?;
+    Ok((bytes, count, width, component))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -970,5 +1190,152 @@ mod tests {
         json["nodes"] = serde_json::json!([]);
         let error = validate_v3(&glb(&json)).expect_err("no composites");
         assert!(matches!(error, AssetError::Hierarchy(_)), "{error}");
+    }
+
+    /// A glTF binary with a JSON chunk and a binary chunk.
+    fn glb_with_bin(json: &Value, bin: &[u8]) -> Vec<u8> {
+        let mut json_bytes = serde_json::to_vec(json).expect("json");
+        while !json_bytes.len().is_multiple_of(4) {
+            json_bytes.push(b' ');
+        }
+        let mut bin = bin.to_vec();
+        while !bin.len().is_multiple_of(4) {
+            bin.push(0);
+        }
+        let mut out = Vec::new();
+        out.extend_from_slice(b"glTF");
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&((12 + 8 + json_bytes.len() + 8 + bin.len()) as u32).to_le_bytes());
+        out.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"JSON");
+        out.extend_from_slice(&json_bytes);
+        out.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"BIN\0");
+        out.extend_from_slice(&bin);
+        out
+    }
+
+    /// Two triangles of one primitive (`u16` indices) and one of another
+    /// (`u8` indices), under a parent node.
+    fn triangle_pack() -> (Value, Vec<u8>) {
+        let mut bin = Vec::new();
+        for value in [
+            0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0,
+        ] {
+            bin.extend_from_slice(&value.to_le_bytes());
+        }
+        for index in [0_u16, 1, 2, 2, 1, 3] {
+            bin.extend_from_slice(&index.to_le_bytes());
+        }
+        for value in [0.0_f32, 0.0, 2.0, 1.0, 0.0, 2.0, 0.0, 1.0, 2.0] {
+            bin.extend_from_slice(&value.to_le_bytes());
+        }
+        bin.extend_from_slice(&[0, 1, 2]);
+        let json = serde_json::json!({
+            "asset": {"version": "2.0"},
+            "nodes": [
+                {"name": "parent", "children": [1]},
+                {"name": "grip", "mesh": 0},
+            ],
+            "meshes": [{"primitives": [
+                {"attributes": {"POSITION": 0}, "indices": 1},
+                {"attributes": {"POSITION": 2}, "indices": 3, "mode": 4},
+            ]}],
+            "bufferViews": [
+                {"buffer": 0, "byteOffset": 0, "byteLength": 48},
+                {"buffer": 0, "byteOffset": 48, "byteLength": 12},
+                {"buffer": 0, "byteOffset": 60, "byteLength": 36},
+                {"buffer": 0, "byteOffset": 96, "byteLength": 3},
+            ],
+            "accessors": [
+                {"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3"},
+                {"bufferView": 1, "componentType": 5123, "count": 6, "type": "SCALAR"},
+                {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC3"},
+                {"bufferView": 3, "componentType": 5121, "count": 3, "type": "SCALAR"},
+            ],
+            "buffers": [{"byteLength": 100}],
+        });
+        (json, bin)
+    }
+
+    #[test]
+    fn a_node_reads_as_its_triangles() {
+        let (json, bin) = triangle_pack();
+        let mesh = node_triangles(&glb_with_bin(&json, &bin), "grip").expect("triangles");
+        assert_eq!(mesh.positions.len(), 7);
+        assert_eq!(mesh.positions[3], [1.0, 1.0, 0.0]);
+        assert_eq!(mesh.positions[6], [0.0, 1.0, 2.0]);
+        // The second primitive's indices follow the first's positions.
+        assert_eq!(mesh.triangles, vec![[0, 1, 2], [2, 1, 3], [4, 5, 6]]);
+    }
+
+    #[test]
+    fn a_node_the_reader_cannot_take_as_stored_is_refused() {
+        let (json, bin) = triangle_pack();
+        let refused = |json: &Value, bin: &[u8]| {
+            node_triangles(&glb_with_bin(json, bin), "grip")
+                .expect_err("refused")
+                .to_string()
+        };
+        let mut moved = json.clone();
+        moved["nodes"][0]["translation"] = serde_json::json!([0.0, 1.0, 0.0]);
+        assert!(
+            refused(&moved, &bin).contains("transform"),
+            "{}",
+            refused(&moved, &bin)
+        );
+        let mut matrix = json.clone();
+        matrix["nodes"][1]["matrix"] =
+            serde_json::json!([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+        assert!(refused(&matrix, &bin).contains("transform"));
+        let mut strip = json.clone();
+        strip["meshes"][0]["primitives"][1]["mode"] = serde_json::json!(5);
+        assert!(refused(&strip, &bin).contains("not a triangle list"));
+        let mut past = bin.clone();
+        past[48] = 9;
+        assert!(refused(&json, &past).contains("past the primitive's positions"));
+        let mut short = json.clone();
+        short["accessors"][0]["count"] = serde_json::json!(40);
+        assert!(
+            refused(&short, &bin).contains("accessor 0"),
+            "{}",
+            refused(&short, &bin)
+        );
+        // A parent chain that cycles is refused, not walked for ever.
+        let mut cycle = json.clone();
+        cycle["nodes"][1]["children"] = serde_json::json!([0]);
+        let error = node_triangles(&glb_with_bin(&cycle, &bin), "grip").expect_err("cycle");
+        assert!(
+            matches!(&error, AssetError::Hierarchy(reason) if reason.contains("cycles")),
+            "{error}"
+        );
+        // Only the embedded binary chunk is read: a view of another buffer,
+        // or a buffer 0 that names a file, is refused before it is sliced.
+        let mut other = json.clone();
+        other["buffers"]
+            .as_array_mut()
+            .expect("buffers")
+            .push(serde_json::json!({"byteLength": 100, "uri": "other.bin"}));
+        other["bufferViews"][0]["buffer"] = serde_json::json!(1);
+        assert!(
+            refused(&other, &bin).contains("accessor 0 reads a buffer other than"),
+            "{}",
+            refused(&other, &bin)
+        );
+        let mut external = json.clone();
+        external["buffers"][0]["uri"] = serde_json::json!("grip.bin");
+        assert!(refused(&external, &bin).contains("other than the embedded"));
+        let mut unnamed = json.clone();
+        unnamed["bufferViews"][2]
+            .as_object_mut()
+            .expect("view")
+            .remove("buffer");
+        assert!(refused(&unnamed, &bin).contains("accessor 2 reads a buffer"));
+        assert!(
+            node_triangles(&glb_with_bin(&json, &bin), "handle")
+                .expect_err("no such node")
+                .to_string()
+                .contains("no node has this name")
+        );
     }
 }

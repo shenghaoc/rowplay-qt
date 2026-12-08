@@ -59,6 +59,21 @@ The closure's flesh options were read there (`fingerFlesh`, `thumbFlesh`:
 one number each); the per-station flesh is this port's (the divergence
 table's "Digit flesh" row). The pin stays, and nothing was copied.
 
+Reference check for the grip closure's surfaces (Layer C, 2026-12-08):
+rowplay-studio `main` is still the pin above, and rowplay `main` is still
+`539fb5ce9b66047bbd7e26722656178baeb808ad`. The web closes each hand on a
+cylinder about its channel axis, of the radius its own renderer draws
+(`gripContractFor` in `renderer3d.ts`: `ROWER_SCULL_GRIP.radius`, 23 mm;
+`SKI_POLE_GRIP_RADIUS`, 16 mm, which is `HAND_FIST_REFERENCE_GRIP_RADIUS`;
+`BIKE_RIG.handlebar.hood.radius`, 18 mm). The fingers see no end on any
+sport. The RowErg thumb does: it presses the handle's flat end, 0.04 m
+thumb-ward of the channel centre (`thumb_end_axial`,
+`row_equipment::SCULL_GRIP_ANCHOR_FROM_END`), so the RowErg grip is not a
+cylinder without an end. The SkiErg's and the BikeErg's have no end. The
+modelled athlete's are measured on the equipment this app draws
+(`replay::grip_surface`); the RowErg's keeps the same 0.04 m stop. The pin
+stays, and nothing was copied.
+
 Reference check for the cached-data delete without a token (issue #188,
 2026-12-06): rowplay's current `main` is
 `539fb5ce9b66047bbd7e26722656178baeb808ad`, 27 commits past the pin, with no
