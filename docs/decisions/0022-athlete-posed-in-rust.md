@@ -13,8 +13,9 @@ derived tip, and the clavicle takes about one third of the arm's swing
 land, this text describes the solver as built, and it is amended with them.
 
 This ADR decides how the athlete of ADR 0021 is posed. It does not accept
-the athlete: Phase 5.4 is not complete, and Layer C and the final contact
-calibration have not started. There are no athlete versions (owner decision,
+the athlete: Phase 5.4 is not complete, Layer C has taken only its first
+step (the digits' measured flesh) and the final contact calibration has not
+started. There are no athlete versions (owner decision,
 2026-12-02): there is one athlete, the modelled one, and it replaces the old
 athlete vendored from the web.
 

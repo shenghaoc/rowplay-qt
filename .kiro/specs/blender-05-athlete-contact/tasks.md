@@ -378,11 +378,16 @@ of the athlete.
   finger wrap, thumb and pinky/ring reach, wrist orientation and intentional
   release. Helper contact must describe visible skin; no arbitrary offsets,
   inflated radii, unevidenced limits or weights chosen to force a count.
-  - Decided, not started (2026-12-08): the
+  - Decided (2026-12-08), A built: the
     [Layer C design](../../../docs/blender-phase5-layer-c-design.md)
     records the owner's decisions, each with its measurements and what it
     depends on. In order:
-    - A: the digit flesh, measured on the mesh.
+    - A, built: the digit flesh, measured on the mesh by the export and
+      written to the contract (`digitFlesh`); the closure holds each digit
+      by its own stations, with no compression. One exception: on the
+      SkiErg and the BikeErg it holds the thumb by its pad alone, not by
+      its middle or end joint. The BikeErg thumb held along its joints is
+      B, not done here. Its figures are the rebuild record's Layer C.
     - B: the thumbs (the SkiErg thumb keeps its rule and is seated on the
       grip's real top, measured first; the RowErg anchor from the hand; the
       BikeErg thumb held along its joints), the BikeErg hood measured under

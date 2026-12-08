@@ -22,8 +22,8 @@ use rowplay_viewmodel::replay::body::{
 };
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 use rowplay_viewmodel::replay::grip::{
-    athlete_grip_table, athlete_hand_chains, closure_options, ski_thumb_toward_the_grip_top,
-    warped_cycle,
+    athlete_closure_flesh, athlete_closure_options, athlete_grip_table, athlete_hand_chains,
+    closure_options, ski_thumb_toward_the_grip_top, warped_cycle,
 };
 use rowplay_viewmodel::replay::pose::{geometry, rig_targets};
 
@@ -247,9 +247,12 @@ fn a_step_does_not_depend_on_the_steps_before_it() {
     }
 }
 
-/// The closure seats eight digits of ten on the RowErg (the little fingers
-/// hang off the end of the scull grip) and all ten on the SkiErg and the
-/// BikeErg, as the record does.
+/// The closure seats eight digits of ten on the RowErg (both thumbs stay
+/// open: straight, each tip is already past where its pad would rest on the
+/// handle's flat end) and all ten on the SkiErg and the BikeErg, as the
+/// record does. The digits are held by the athlete's measured flesh (Layer C
+/// step A), so a seated digit's modelled skin, not its bone, is on the
+/// surface; the counts are the same as with the web's 0.9 mm.
 #[test]
 fn the_grip_seats_the_recorded_digits() {
     let (athlete, solver) = athlete();
@@ -320,13 +323,18 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
         let top = frame.thumbward(side.sign());
         let cosine =
             (along[0] * top[0] + along[1] * top[1] + along[2] * top[2]) / distance(along, [0.0; 3]);
-        let oppose = ski_thumb_toward_the_grip_top(
-            &athlete_hand_chains(&athlete, side).expect("the hand"),
-            side,
-            frame,
-            &closure_options(Sport::Skierg, side.sign()),
-        )
-        .expect("an opposition that seats the thumb");
+        // Derived with the athlete's own flesh, as the grip table derives it.
+        let chains = athlete_hand_chains(&athlete, side).expect("the hand");
+        let mut options = closure_options(Sport::Skierg, side.sign());
+        let (fingers, thumb) = athlete_closure_flesh(athlete.hands.get(side));
+        options.finger_flesh = Some(fingers);
+        options.thumb_flesh = Some(thumb);
+        let oppose = ski_thumb_toward_the_grip_top(&chains, side, frame, &options)
+            .expect("an opposition that seats the thumb");
+        assert_eq!(
+            athlete_closure_options(&athlete, Sport::Skierg, side, frame, &chains).thumb_oppose,
+            oppose
+        );
         eprintln!(
             "{side:?} thumb: opposition {oppose:.4} rad, cosine to the top of the grip {cosine:.3}"
         );

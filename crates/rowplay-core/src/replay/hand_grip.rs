@@ -335,12 +335,77 @@ pub struct HandDigitChain {
 pub struct GripSurface {
     /// Cylinder/capsule radius of the held equipment (m) — the rendered
     /// rubber, shaft or hood body, *not* the hand's fist radius. The solver
-    /// adds the pad flesh itself, so passing the fist channel radius would
-    /// double-count it and seat the axis too deep in the palm.
+    /// adds the digits' flesh itself, so passing the fist channel radius
+    /// would double-count it and seat the axis too deep in the palm.
     pub radius: f64,
     /// Signed axial coordinate along the thumb-ward channel axis of a flat
     /// handle end for the thumb to press (`None` for continuous shafts).
     pub thumb_end_axial: Option<f64>,
+}
+
+/// The flesh under one digit's held bone points (m): how far its palm-side
+/// skin lies from the bone at each point the closure holds off a surface.
+/// The closure holds a point at the surface plus its station's flesh, so
+/// the skin, not the bone, meets the surface.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StationFlesh {
+    /// At the head of the intermediate bone (and before it).
+    pub intermediate: f64,
+    /// At the head of the distal bone.
+    pub distal: f64,
+    /// Under the pad: the flesh the fingertip point is held by.
+    pub pad: f64,
+}
+
+impl StationFlesh {
+    /// The same flesh at every station.
+    #[must_use]
+    pub const fn uniform(flesh: f64) -> Self {
+        Self {
+            intermediate: flesh,
+            distal: flesh,
+            pad: flesh,
+        }
+    }
+
+    /// The flesh under bone point `point` of a chain whose tip is point
+    /// `tip`, numbered as the solver poses them: the joints proximal to
+    /// distal, then the tip.
+    #[must_use]
+    pub const fn under(self, point: usize, tip: usize) -> f64 {
+        if point >= tip {
+            self.pad
+        } else if point + 1 == tip {
+            self.distal
+        } else {
+            self.intermediate
+        }
+    }
+}
+
+/// [`StationFlesh`] for each of the four fingers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(missing_docs)]
+pub struct FingerFlesh {
+    pub index: StationFlesh,
+    pub middle: StationFlesh,
+    pub ring: StationFlesh,
+    pub pinky: StationFlesh,
+}
+
+impl FingerFlesh {
+    /// The flesh of the finger a chain names (`index` … `pinky`); `None` for
+    /// the thumb or any other name.
+    #[must_use]
+    pub fn of(&self, digit: &str) -> Option<StationFlesh> {
+        match digit {
+            "index" => Some(self.index),
+            "middle" => Some(self.middle),
+            "ring" => Some(self.ring),
+            "pinky" => Some(self.pinky),
+            _ => None,
+        }
+    }
 }
 
 /// Closure options, mirroring the web `HandGripClosureOptions`.
@@ -352,11 +417,14 @@ pub struct ClosureOptions {
     pub surface: GripSurface,
     /// Base opposition (local Z at the thumb root) bringing the thumb across.
     pub thumb_oppose: f64,
-    /// Finger-pad flesh; defaults to [`DEFAULT_DIGIT_FLESH`].
-    pub finger_flesh: Option<f64>,
-    /// Thumb-pad flesh; defaults to radial [`DEFAULT_DIGIT_FLESH`], or
-    /// [`THUMB_END_PAD_ALLOWANCE`] when pressing a flat handle end.
-    pub thumb_flesh: Option<f64>,
+    /// Each finger's flesh per station; `None` holds every finger point by
+    /// [`DEFAULT_DIGIT_FLESH`], the web's (a modelled athlete measures its
+    /// own, in its contract).
+    pub finger_flesh: Option<FingerFlesh>,
+    /// The thumb's flesh per station; `None` holds every thumb point by
+    /// [`DEFAULT_DIGIT_FLESH`], or by [`THUMB_END_PAD_ALLOWANCE`] when
+    /// pressing a flat handle end, the web's.
+    pub thumb_flesh: Option<StationFlesh>,
     /// Solve all three bounded finger stages together for a final enclosure.
     pub wrap_finger_stages: bool,
 }
@@ -379,10 +447,13 @@ pub struct DigitStagePose {
 pub struct DigitContact {
     /// `index` | `middle` | `ring` | `pinky` | `thumb`.
     pub digit: String,
-    /// Signed distance of the closest bone point to the equipment surface
-    /// (negative = penetration).
+    /// Signed clearance of the digit from the equipment surface: the least,
+    /// over the bone points the closure holds, of a point's distance to the
+    /// surface less its flesh (negative = penetration). With measured flesh
+    /// it is the skin's clearance as the closure models it.
     pub surface_distance: f64,
-    /// Closest complete phalanx segment, for final-enclosure contracts.
+    /// The same clearance over each complete phalanx segment, its flesh
+    /// interpolated between its ends, for final-enclosure contracts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub segment_surface_distance: Option<f64>,
     /// True when the digit stopped because it reached the surface, not its
@@ -504,19 +575,51 @@ fn distance_to_axis(point: Vec3, centre: Vec3, axis: Vec3) -> f64 {
     (dot(delta, delta) - along * along).max(0.0).sqrt()
 }
 
-/// Minimum radial distance from a complete phalanx segment to the grip axis.
-fn segment_distance_to_axis(start: Vec3, end: Vec3, centre: Vec3, axis: Vec3) -> f64 {
-    let s = add_scaled(sub(start, centre), axis, -dot(sub(start, centre), axis));
-    let mut d = sub(end, centre);
-    d = add_scaled(d, axis, -dot(d, axis));
-    d = sub(d, s);
-    let length_sq = dot(d, d);
-    let along = if length_sq <= f64::EPSILON {
-        0.0
-    } else {
-        (-dot(s, d) / length_sq).clamp(0.0, 1.0)
+/// Least clearance of a complete phalanx segment from a cylinder of
+/// `radius` about the grip axis, with the flesh running linearly from
+/// `flesh_start` at `start` to `flesh_end` at `end`: the minimum over
+/// `t ∈ [0, 1]` of the radial distance of `start + t·(end − start)`, less
+/// the radius and the flesh at `t`.
+///
+/// The radial distance is the norm of an affine function of `t` and the
+/// flesh is affine, so the clearance is convex, and its minimum lies at an
+/// end or at its one stationary point. With `s` and `d` the radial parts of
+/// `start` and `end − start`, `a = d·d`, `b = s·d`, `k` the flesh's slope,
+/// `u = a·t + b` and `D = a·(s·s) − b² ≥ 0`, the squared distance is
+/// `(u² + D)/a` and the slope `u·√a / √(u² + D) − k`, which is zero at
+/// `u = k·√(D / (a − k²))` when `a > k²`; otherwise the clearance is
+/// monotone. With equal flesh (`k = 0`) the point is the closest one.
+#[allow(clippy::too_many_arguments)]
+fn segment_clearance(
+    start: Vec3,
+    end: Vec3,
+    centre: Vec3,
+    axis: Vec3,
+    radius: f64,
+    flesh_start: f64,
+    flesh_end: f64,
+) -> f64 {
+    let from = add_scaled(sub(start, centre), axis, -dot(sub(start, centre), axis));
+    let mut run = sub(end, centre);
+    run = add_scaled(run, axis, -dot(run, axis));
+    run = sub(run, from);
+    // `a`, `b` and `s·s` of the derivation.
+    let (run_sq, cross, from_sq) = (dot(run, run), dot(from, run), dot(from, from));
+    let slope = flesh_end - flesh_start;
+    let at = |along: f64| {
+        (run_sq * along * along + 2.0 * cross * along + from_sq)
+            .max(0.0)
+            .sqrt()
+            - radius
+            - (flesh_start + slope * along)
     };
-    length(add_scaled(s, d, along))
+    let mut least = at(0.0).min(at(1.0));
+    if run_sq > f64::EPSILON && run_sq > slope * slope {
+        let spread = (run_sq * from_sq - cross * cross).max(0.0);
+        let stationary = slope * (spread / (run_sq - slope * slope)).sqrt();
+        least = least.min(at(((stationary - cross) / run_sq).clamp(0.0, 1.0)));
+    }
+    least
 }
 
 /// Signed axial coordinate of a point along the grip axis from `centre`.
@@ -534,15 +637,22 @@ fn stage_clearance(
     oppose: f64,
     thumb_end: bool,
     surface: &GripSurface,
-    flesh: f64,
+    flesh: StationFlesh,
     centre: Vec3,
     axis: Vec3,
     first_collision_point: usize,
     points: &mut [Vec3; 4],
 ) -> f64 {
     digit_points(chain, flexions, oppose, points);
+    let tip = chain.joints.len();
     let mut nearest = f64::INFINITY;
-    for point in &points[first_collision_point..=chain.joints.len()] {
+    for (index, point) in points
+        .iter()
+        .enumerate()
+        .take(tip + 1)
+        .skip(first_collision_point)
+    {
+        let flesh = flesh.under(index, tip);
         let value = if thumb_end {
             axial_coordinate(*point, centre, axis) - surface.thumb_end_axial.unwrap() - flesh
         } else {
@@ -559,7 +669,8 @@ fn stage_clearance(
 /// hand's curl axis, thumb-ward positive; finger chains are first posed into
 /// the [`HAND_CLOSURE_CUP`] carrying posture the channel was fitted in. Each
 /// stage flexes until a constrained bone point reaches the surface
-/// (radius + pad flesh); penetration is minimised, not forbidden — read the
+/// (radius + that point's flesh, [`ClosureOptions::finger_flesh`] and
+/// [`ClosureOptions::thumb_flesh`]); penetration is minimised, not forbidden — read the
 /// contact report's `surface_distance` rather than assuming non-negative.
 /// An install-time solve: cache the returned poses, never call per frame.
 #[must_use]
@@ -593,7 +704,6 @@ fn solve_closure(
     mut axis: Vec3,
     centre: Vec3,
 ) -> GripClosure {
-    let finger_flesh = options.finger_flesh.unwrap_or(DEFAULT_DIGIT_FLESH);
     let posed: Vec<HandDigitChain> = chains
         .iter()
         .map(|chain| cup_chain(chain, options.side))
@@ -627,14 +737,20 @@ fn solve_closure(
         let mut flexions = [0.0_f64; 3];
         let thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
         let flesh = if is_thumb {
-            options.thumb_flesh.unwrap_or(if thumb_end {
-                THUMB_END_PAD_ALLOWANCE
-            } else {
-                DEFAULT_DIGIT_FLESH
-            })
+            options
+                .thumb_flesh
+                .unwrap_or(StationFlesh::uniform(if thumb_end {
+                    THUMB_END_PAD_ALLOWANCE
+                } else {
+                    DEFAULT_DIGIT_FLESH
+                }))
         } else {
-            finger_flesh
+            options
+                .finger_flesh
+                .and_then(|fingers| fingers.of(chain.digit))
+                .unwrap_or(StationFlesh::uniform(DEFAULT_DIGIT_FLESH))
         };
+        let tip = chain.joints.len();
 
         // A thumb lies nearly along the shaft it opposes: in radial mode only
         // the pad tip is the opposing contact. Fingers wrap across the shaft
@@ -680,28 +796,27 @@ fn solve_closure(
                         flexions[2] = (limits[2] * f64::from(distal)) / f64::from(WRAP_GRID_STEPS);
                         digit_points(chain, &flexions, oppose, &mut points);
                         let mut nearest = f64::INFINITY;
-                        for point in &points[1..=chain.joints.len()] {
+                        for (index, point) in points.iter().enumerate().take(tip + 1).skip(1) {
                             nearest = nearest.min(
                                 distance_to_axis(*point, centre, axis)
                                     - options.surface.radius
-                                    - flesh,
+                                    - flesh.under(index, tip),
                             );
                         }
-                        for segment in 1..chain.joints.len() {
-                            nearest = nearest.min(
-                                segment_distance_to_axis(
-                                    points[segment],
-                                    points[segment + 1],
-                                    centre,
-                                    axis,
-                                ) - options.surface.radius
-                                    - flesh,
-                            );
+                        for segment in 1..tip {
+                            nearest = nearest.min(segment_clearance(
+                                points[segment],
+                                points[segment + 1],
+                                centre,
+                                axis,
+                                options.surface.radius,
+                                flesh.under(segment, tip),
+                                flesh.under(segment + 1, tip),
+                            ));
                         }
-                        let tip_distance =
-                            distance_to_axis(points[chain.joints.len()], centre, axis)
-                                - options.surface.radius
-                                - flesh;
+                        let tip_distance = distance_to_axis(points[tip], centre, axis)
+                            - options.surface.radius
+                            - flesh.pad;
                         if nearest < -WRAP_MAX_PENETRATION
                             || nearest.abs() >= CONTACT_BAND
                             || tip_distance.abs() >= CONTACT_BAND
@@ -894,7 +1009,7 @@ fn record_digit(
     thumb_end: bool,
     first_point: usize,
     surface: &GripSurface,
-    flesh: f64,
+    flesh: StationFlesh,
     centre: Vec3,
     axis: Vec3,
     report_segments: bool,
@@ -902,11 +1017,13 @@ fn record_digit(
     closure: &mut GripClosure,
 ) {
     digit_points(chain, flexions, oppose, points);
+    let tip = chain.joints.len();
     let mut surface_distance = f64::INFINITY;
     // Same constrained-point rule as the solver: a radial thumb's only
     // opposing contact is its pad tip; fingers constrain every downstream
     // point.
-    for point in &points[first_point..=chain.joints.len()] {
+    for (index, point) in points.iter().enumerate().take(tip + 1).skip(first_point) {
+        let flesh = flesh.under(index, tip);
         let value = if thumb_end {
             axial_coordinate(*point, centre, axis) - surface.thumb_end_axial.unwrap() - flesh
         } else {
@@ -917,12 +1034,16 @@ fn record_digit(
     let mut segment_surface_distance = None;
     if report_segments {
         let mut segment_nearest = f64::INFINITY;
-        for segment in 1..chain.joints.len() {
-            segment_nearest = segment_nearest.min(
-                segment_distance_to_axis(points[segment], points[segment + 1], centre, axis)
-                    - surface.radius
-                    - flesh,
-            );
+        for segment in 1..tip {
+            segment_nearest = segment_nearest.min(segment_clearance(
+                points[segment],
+                points[segment + 1],
+                centre,
+                axis,
+                surface.radius,
+                flesh.under(segment, tip),
+                flesh.under(segment + 1, tip),
+            ));
         }
         segment_surface_distance = Some(segment_nearest);
     }
@@ -1126,7 +1247,13 @@ mod tests {
         // larger pad rests further from the shaft.
         let thin = solve_hand_grip_closure(&chains_with_thumb(), &options(0.02, None));
         let mut fat_options = options(0.02, None);
-        fat_options.finger_flesh = Some(DEFAULT_DIGIT_FLESH + 0.005);
+        let fat_flesh = StationFlesh::uniform(DEFAULT_DIGIT_FLESH + 0.005);
+        fat_options.finger_flesh = Some(FingerFlesh {
+            index: fat_flesh,
+            middle: fat_flesh,
+            ring: fat_flesh,
+            pinky: fat_flesh,
+        });
         let fat = solve_hand_grip_closure(&chains_with_thumb(), &fat_options);
         let thin_index = thin.contacts.iter().find(|c| c.digit == "index").unwrap();
         let fat_index = fat.contacts.iter().find(|c| c.digit == "index").unwrap();
@@ -1136,6 +1263,147 @@ mod tests {
             fat_index.surface_distance,
             thin_index.surface_distance
         );
+    }
+
+    #[test]
+    fn each_point_takes_its_station_flesh() {
+        // The solver numbers a chain's points proximal joint 0, intermediate
+        // 1, distal 2, tip 3; the proximal joint is never held, and takes the
+        // intermediate station's flesh if asked.
+        let flesh = StationFlesh {
+            intermediate: 0.010,
+            distal: 0.007,
+            pad: 0.011,
+        };
+        assert_eq!(flesh.under(0, 3), 0.010);
+        assert_eq!(flesh.under(1, 3), 0.010);
+        assert_eq!(flesh.under(2, 3), 0.007);
+        assert_eq!(flesh.under(3, 3), 0.011);
+        let fingers = FingerFlesh {
+            index: StationFlesh::uniform(0.001),
+            middle: StationFlesh::uniform(0.002),
+            ring: StationFlesh::uniform(0.003),
+            pinky: StationFlesh::uniform(0.004),
+        };
+        assert_eq!(fingers.of("ring"), Some(StationFlesh::uniform(0.003)));
+        assert_eq!(fingers.of("thumb"), None);
+    }
+
+    #[test]
+    fn unset_flesh_is_the_web_allowance_at_every_station() {
+        // `None` keeps the web's scalar allowances: the same closure as the
+        // uniform stations set explicitly, radial and on a flat end, with
+        // and without the wrap search.
+        let web = FingerFlesh {
+            index: StationFlesh::uniform(DEFAULT_DIGIT_FLESH),
+            middle: StationFlesh::uniform(DEFAULT_DIGIT_FLESH),
+            ring: StationFlesh::uniform(DEFAULT_DIGIT_FLESH),
+            pinky: StationFlesh::uniform(DEFAULT_DIGIT_FLESH),
+        };
+        for (end, thumb, wrap) in [
+            (None, DEFAULT_DIGIT_FLESH, false),
+            (None, DEFAULT_DIGIT_FLESH, true),
+            (Some(0.01), THUMB_END_PAD_ALLOWANCE, false),
+        ] {
+            let mut unset = options(0.02, end);
+            unset.wrap_finger_stages = wrap;
+            let mut set = unset.clone();
+            set.finger_flesh = Some(web);
+            set.thumb_flesh = Some(StationFlesh::uniform(thumb));
+            assert_eq!(
+                solve_hand_grip_closure(&chains_with_thumb(), &unset),
+                solve_hand_grip_closure(&chains_with_thumb(), &set)
+            );
+        }
+    }
+
+    #[test]
+    fn segment_clearance_by_hand() {
+        let z = [0.0, 0.0, 1.0];
+        let origin = [0.0; 3];
+        // Parallel to the axis 0.03 m out: the radial distance is 0.03 all
+        // along, so the least clearance is at the fuller end:
+        // 0.03 − 0.02 − 0.008 = 0.002.
+        let along = segment_clearance(
+            [0.03, 0.0, 0.0],
+            [0.03, 0.0, 0.05],
+            origin,
+            z,
+            0.02,
+            0.004,
+            0.008,
+        );
+        assert!((along - 0.002).abs() < 1e-15, "{along}");
+        // Radially outward from 0.025 to 0.035 m: the clearance is
+        // 0.025 + 0.01t − 0.02 − (0.002 + 0.006t) = 0.003 + 0.004t, least at
+        // the start (0.003); with the flesh rising to 0.014 instead it is
+        // 0.003 − 0.002t, least at the end (0.001).
+        let outward = segment_clearance(
+            [0.025, 0.0, 0.0],
+            [0.035, 0.0, 0.0],
+            origin,
+            z,
+            0.02,
+            0.002,
+            0.008,
+        );
+        assert!((outward - 0.003).abs() < 1e-15, "{outward}");
+        let steep = segment_clearance(
+            [0.025, 0.0, 0.0],
+            [0.035, 0.0, 0.0],
+            origin,
+            z,
+            0.02,
+            0.002,
+            0.014,
+        );
+        assert!((steep - 0.001).abs() < 1e-15, "{steep}");
+        // Across the axis at 0.03 m with equal flesh: the closest point,
+        // 0.03 − 0.02 − 0.005 = 0.005.
+        let across = segment_clearance(
+            [0.03, -0.01, 0.0],
+            [0.03, 0.01, 0.0],
+            origin,
+            z,
+            0.02,
+            0.005,
+            0.005,
+        );
+        assert!((across - 0.005).abs() < 1e-15, "{across}");
+    }
+
+    #[test]
+    fn segment_clearance_is_the_least_over_the_segment() {
+        // Against a dense sample of the segment (2^16 intervals): the exact
+        // minimum is never above a sample, and no sample is more than
+        // 1e-6 m above it (the clearance changes by at most ~0.1 m per unit
+        // of t here, so a sample interval moves it by under 2e-6 m).
+        let axis = normalize([0.2, -0.3, 0.9]);
+        let centre = [0.01, 0.02, -0.01];
+        let cases = [
+            ([0.04, -0.03, 0.0], [0.03, 0.04, 0.02], 0.0, 0.008),
+            ([0.04, -0.03, 0.0], [0.03, 0.04, 0.02], 0.011, 0.007),
+            ([0.05, 0.01, 0.01], [0.02, 0.03, -0.01], 0.009, 0.009),
+            ([0.03, 0.03, 0.0], [0.031, 0.029, 0.04], 0.012, 0.003),
+        ];
+        for (start, end, flesh_start, flesh_end) in cases {
+            let exact = segment_clearance(start, end, centre, axis, 0.016, flesh_start, flesh_end);
+            let steps = 1 << 16;
+            let sampled = (0..=steps)
+                .map(|step| {
+                    let t = f64::from(step) / f64::from(steps);
+                    let point = add_scaled(start, sub(end, start), t);
+                    distance_to_axis(point, centre, axis)
+                        - 0.016
+                        - (flesh_start + (flesh_end - flesh_start) * t)
+                })
+                .fold(f64::INFINITY, f64::min);
+            assert!(exact <= sampled + 1e-15, "{exact} above a sample {sampled}");
+            assert!(
+                sampled - exact < 1e-6,
+                "{exact} below every sample {sampled}"
+            );
+        }
     }
 
     #[test]

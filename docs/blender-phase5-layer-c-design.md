@@ -1,7 +1,8 @@
 # Blender Phase 5: Layer C design
 
-Status: **decided by the owner on 2026-12-08, as recorded here. Nothing in
-it is implemented.** One decision is left open on purpose: whether the frame
+Status: **decided by the owner on 2026-12-08, as recorded here. Step A,
+the digit flesh, is implemented ([§ 2](#2-digit-flesh-a)); nothing else
+is.** One decision is left open on purpose: whether the frame
 grows for corrective shapes
 ([ADR 0023](decisions/0023-frame-grows-for-pose-driven-channels.md), still a
 draft), which is taken after the pull and the clavicle share are built.
@@ -379,6 +380,41 @@ well.
 
 No architecture changes and the frame does not grow. This is first because
 every skin-contact figure after it is measured against it.
+
+**Status: implemented (2026-12-08).** As decided, with two departures
+from the text above. The owner dropped the compression: the closure seats
+the measured skin exactly on the surface. And the flesh in the contract is
+the export's own measurement, not this section's scratch figures: from the
+bone's axis along its palm side to the skin of the digit's own faces, at
+the head of the intermediate and distal bones, and the fullest of 65
+points along the distal bone for the pad. It runs from 6.97 mm (the right
+pinky's end joint) to 12.90 mm (the left thumb's pad): the joints read
+about 1 to 4 mm thinner than the table above, and the pads up to 2 mm
+thinner (the middle finger's). What it did:
+
+- The fingers sink much less. At the RowErg's and the SkiErg's phases they
+  touch the drawn equipment and lie 2 to 5 mm inside the grip's cylinder,
+  where they lay 12 to 15 mm inside (deepest over the samples: RowErg
+  15.1 → 8.5 mm, SkiErg 15.9 → 15.8 mm at the release, BikeErg 4.2 mm
+  inside → 1.7 mm outside).
+- The closure seats the same digits (RowErg 8/10, SkiErg and BikeErg
+  10/10), so the gate's counts did not change. They still disagree with
+  the skin's (digits within 2 mm in every sample: 10/10 → 8/10, 8/10 →
+  4/10, 6/10 → 2/10), now because digits the closure seats stand off: the
+  BikeErg ring finger and pinky (11.7 and 25.8 mm, the hood under them,
+  B), its index and middle (2.3 and 2.2 mm, the wrap search's 4 mm band),
+  the RowErg pinky at the catch (5.2 mm) and the SkiErg index at the
+  release (5.6 mm), where the equipment moves in the hand between samples.
+- The SkiErg thumb's derived opposition moved from −0.674 and −0.670 rad to
+  −0.7872 and −0.7837 rad, and its skin is further off the pole (to
+  30.7 mm, from 26.3 mm), which B owns.
+- No compression is proposed: none of the gaps is flesh standing proud of
+  a grip, and seated digits are still inside the cylinder.
+
+The channel, the hand targets, the arms' solve, the SkiErg arm closure's
+passes and the wrists' pinned figures are unchanged, bit for bit. The
+figures are the [rebuild record's Layer C](blender-phase5-athlete-rebuild.md#layer-c)
+and [the captures' record](evidence/layer-c-digit-flesh/README.md).
 
 ## 3. Thumbs (B)
 

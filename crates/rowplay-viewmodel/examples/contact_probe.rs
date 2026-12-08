@@ -11,8 +11,7 @@ use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Side, read_athlete};
 use rowplay_viewmodel::replay::body::{BodySolver, skin_locals};
 use rowplay_viewmodel::replay::grip::{
-    athlete_grip_table, athlete_hand_chains, closure_options, ski_thumb_toward_the_grip_top,
-    warped_cycle,
+    athlete_closure_options, athlete_grip_table, athlete_hand_chains, warped_cycle,
 };
 use rowplay_viewmodel::replay::pose::rig_targets;
 use serde_json::json;
@@ -35,12 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for side in Side::BOTH {
             let frame = solver.hand_frame(side);
             let chains = athlete_hand_chains(&athlete, side)?;
-            let mut options = closure_options(sport, side.sign());
-            if sport == Sport::Skierg
-                && let Some(oppose) = ski_thumb_toward_the_grip_top(&chains, side, frame, &options)
-            {
-                options.thumb_oppose = oppose;
-            }
+            let options = athlete_closure_options(&athlete, sport, side, frame, &chains);
             let solved = solve_hand_grip_closure_with_frame(&chains, &options, frame);
             closure.push(json!({
                 "side": side.sign(),
