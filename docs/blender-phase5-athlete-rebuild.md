@@ -115,9 +115,11 @@ orientation and solve at most 27 times before the two agree.
   the top of the grip). The athlete's opposition is derived
   (`grip::ski_thumb_toward_the_grip_top`): the thumb laid along the pole,
   toward the top, then turned toward the pole until the closure's own solve
-  puts its pad on the surface, −0.674 rad left and −0.670 rad right. The
-  thumb's cosine to the top of the grip is then 0.947 and 0.946, and all
-  five digits seat. Nothing is fitted.
+  puts its pad on the surface, held by the thumb's measured flesh: −0.7872
+  rad left and −0.7837 rad right. The thumb's cosine to the top of the grip
+  is then 0.976 and 0.975, and all five digits seat. Nothing is fitted.
+  With the web's 0.9 mm of flesh, before Layer C step A, the opposition was
+  −0.674 and −0.670 rad (cosines 0.947 and 0.946).
 
 ## Wrists and forearms
 
@@ -161,6 +163,8 @@ the previous version of this stack (commit `f909887`,
 triangles, truncated to 0.1 mm; a distance of zero can be an intersection,
 not a wrap. "Inside the cylinder" is the signed distance to the grip's
 labelled cylinder, a diagnostic and not a distance to the real mesh.
+The table is the closure with the web's flesh, before Layer C step A;
+[Layer C](#layer-c) has the figures since.
 
 | | RowErg, 8 samples | SkiErg, 11 | BikeErg, 4 |
 | --- | --- | --- | --- |
@@ -395,9 +399,37 @@ Found while measuring, and not a matter of weights:
 
 How these are to be closed, with the measurements behind each, is in the
 [Layer C design](blender-phase5-layer-c-design.md), which records the
-owner's decisions of 2026-12-08. Nothing in it is implemented. No SkiErg
-strap release or hand opening is planned: the hand stays closed on the
-pole.
+owner's decisions of 2026-12-08. Step A, the digit flesh, is built
+(below); nothing else in it is. No SkiErg strap release or hand opening
+is planned: the hand stays closed on the pole.
+
+**Step A, the digit flesh (2026-12-08).** The export measures each digit's
+flesh on the mesh, at its intermediate and distal joints and its pad, and
+writes it to the contract; the closure holds each of the digit's points by
+its own station's flesh, 6.97 to 12.90 mm, where it held them by the web's
+0.9 mm (9.5 mm under the RowErg thumb). No compression is added or taken.
+The fist's channel, the hand targets, the arms' solve, the SkiErg arm
+closure's passes and the wrists' figures are unchanged, bit for bit. Native
+captures before and after, Xvfb and llvmpipe
+([the record](evidence/layer-c-digit-flesh/README.md)):
+
+| Before → after | RowErg | SkiErg | BikeErg |
+| --- | --- | --- | --- |
+| Helpers seated (the gate's count) | 8/10 → 8/10 | 10/10 → 10/10 | 10/10 → 10/10 |
+| Digits whose skin is within 2 mm in every sample | 10/10 → 8/10 | 8/10 → 4/10 | 6/10 → 2/10 |
+| Fingers inside the cylinder, deepest | 15.1 → 8.5 mm | 15.9 → 15.8 mm | 4.2 mm → 1.7 mm outside |
+| Skin off the equipment, worst | none → pinky 5.2 mm | thumbs 26.3 → 30.7 mm; index 5.6 mm, pinky 2.9 mm | ring 7.2 → 11.7 mm, pinky 15.9 → 25.8 mm; index 2.3 mm, middle 2.2 mm |
+
+At the RowErg's and the SkiErg's phases the fingers now touch the drawn
+equipment and lie 2 to 5 mm inside the cylinder, where they lay 12 to
+15 mm inside. The helper counts did not move, and they still disagree with
+the skin's, now the other way: digits the closure seats stand off. The
+record traces each gap to something other than flesh, so no compression is
+proposed: the BikeErg hood under the ring finger and pinky (step B); the
+wrap search's 4 mm band for the BikeErg index and middle; the equipment
+moving in the hand between samples for the RowErg pinky at the catch and
+the SkiErg index at the release; and the SkiErg thumb's opposition, derived
+with the thumb's measured flesh (step B).
 
 Each figure here is worse than the old athlete's record. None is accepted
 by being recorded; each is pinned in `athlete_checks.rs` so it cannot grow
@@ -416,19 +448,23 @@ release and the worst steps.
 From the native captures ([Layer B](#layer-b)), against the clip-posed
 capture and the first candidate:
 
-- **SkiErg thumb skin off the pole:** to 26.3 mm against 25.9 mm, at the
-  worst ulnar step (1399; the record's was 1367). The thumbs are 10.9 mm
-  (right) and 14.5 mm (left) off at best. The `ski` panel's rows show it.
+- **SkiErg thumb skin off the pole:** to 30.7 mm since step A (26.3 mm
+  before it) against 25.9 mm, at the worst ulnar step (1399; the record's
+  was 1367). The thumbs are 14.0 mm (right) and 18.1 mm (left) off at best
+  (10.9 and 14.5 mm before step A). The `ski` panel's rows show it.
 - **RowErg mid-drive upper-arm compression:** by dominant bone it was
   7.57 % of the rest area (rounded) against the candidate's 6.99 %. The
   repaint did not improve it: over the same triangles it went from 7.56 %
   to 8.10 % (truncated), and the 2.57 % the label reads now is over fewer
   triangles ([Deformation](#deformation)). Still open.
 - Not in the record, so not compared: the thumb inside the grip's
-  cylinder, 20.5 mm on the RowErg handle and 17.8 mm on the BikeErg hood.
-- Unchanged and still open: the BikeErg ring finger (7.2 mm) and pinky
-  (15.9 mm) off the hood, and fingers 15.9 mm inside the SkiErg grip's
-  cylinder.
+  cylinder, 20.5 mm on the RowErg handle and 14.5 mm on the BikeErg hood
+  (17.8 mm before step A).
+- Still open after step A: the BikeErg ring finger (11.7 mm) and pinky
+  (25.8 mm) off the hood, and its index and middle (2.3 and 2.2 mm); the
+  RowErg pinky 5.2 mm off at the catch and the SkiErg index 5.6 mm off at
+  the release; the SkiErg pinky 15.8 mm inside the grip's cylinder at the
+  release; and the helper counts, which still disagree with the skin's.
 
 From the deformation captures ([Deformation](#deformation)), open and not
 accepted:

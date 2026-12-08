@@ -2055,8 +2055,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     } else {
         &["row", "ski", "bike"]
     };
-    // Each sport's expected count is the athlete's own closure
-    // (`athlete_body.rs`, `the_grip_seats_the_recorded_digits`):
+    // Each sport's expected count is the athlete's own closure, holding each
+    // digit by its measured flesh (`athlete_body.rs`,
+    // `the_grip_seats_the_recorded_digits`):
     //   - RowErg 8/10: both thumbs stay open, recorded and not accepted. The
     //     web's 0.3 rad scull opposition was measured on the web's hand; on
     //     this athlete's longer first thumb segment it carries the knuckle

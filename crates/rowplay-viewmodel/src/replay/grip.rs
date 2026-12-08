@@ -13,15 +13,15 @@
 use rowplay_core::models::Sport;
 use rowplay_core::replay::bike_equipment as bike;
 use rowplay_core::replay::hand_grip::{
-    ClosureOptions, DigitJoint, GripClosure, GripSurface, HandDigitChain, HandFrame,
-    solve_hand_grip_closure_with_frame,
+    ClosureOptions, DigitJoint, FingerFlesh, GripClosure, GripSurface, HandDigitChain, HandFrame,
+    StationFlesh, solve_hand_grip_closure_with_frame,
 };
 use rowplay_core::replay::motion_graph::SKI_POLE_OFF_CYCLE;
 use rowplay_core::replay::rig_pose::SportRigPose;
 use rowplay_core::replay::row_equipment as row;
 use rowplay_core::replay::ski_equipment as ski;
 
-use super::athlete::{Athlete, BoneRole, Digit, Limb, Segment, Side};
+use super::athlete::{Athlete, BoneRole, Digit, DigitFlesh, HandConstants, Limb, Segment, Side};
 use super::equipment::{oar_rotations, pole_rotation, quat_mul, rotate_vec};
 use super::pose::PolePlacement;
 
@@ -384,8 +384,57 @@ pub fn athlete_hand_chains(
     Ok(chains)
 }
 
-/// One sport's grip table for a modelled athlete's hand: the web's closure
-/// options on [`athlete_hand_chains`], solved in the hand's measured frame.
+/// A modelled athlete's digit flesh as the closure takes it: each digit's
+/// stations from its contract (Layer C step A), replacing the web's
+/// allowances ([`closure_options`]). Nothing is added for skin pressed on a
+/// grip: the closure seats the measured skin on the surface.
+#[must_use]
+pub fn athlete_closure_flesh(hand: &HandConstants) -> (FingerFlesh, StationFlesh) {
+    let station = |flesh: &DigitFlesh| StationFlesh {
+        intermediate: flesh.intermediate,
+        distal: flesh.distal,
+        pad: flesh.pad,
+    };
+    let digits = &hand.digit_flesh;
+    (
+        FingerFlesh {
+            index: station(&digits.index),
+            middle: station(&digits.middle),
+            ring: station(&digits.ring),
+            pinky: station(&digits.pinky),
+        },
+        station(&digits.thumb),
+    )
+}
+
+/// A modelled athlete's closure options for one sport and hand: the web's
+/// ([`closure_options`]) with the athlete's own digit flesh
+/// ([`athlete_closure_flesh`]) and, on the SkiErg, the thumb's opposition
+/// toward the top of the grip ([`ski_thumb_toward_the_grip_top`], derived
+/// with that flesh), or the web's when none seats it.
+#[must_use]
+pub fn athlete_closure_options(
+    athlete: &Athlete,
+    sport: Sport,
+    side: Side,
+    frame: HandFrame,
+    chains: &[HandDigitChain],
+) -> ClosureOptions {
+    let mut options = closure_options(sport, side.sign());
+    let (fingers, thumb) = athlete_closure_flesh(athlete.hands.get(side));
+    options.finger_flesh = Some(fingers);
+    options.thumb_flesh = Some(thumb);
+    if sport == Sport::Skierg
+        && let Some(oppose) = ski_thumb_toward_the_grip_top(chains, side, frame, &options)
+    {
+        options.thumb_oppose = oppose;
+    }
+    options
+}
+
+/// One sport's grip table for a modelled athlete's hand: its closure options
+/// ([`athlete_closure_options`]) on [`athlete_hand_chains`], solved in the
+/// hand's measured frame.
 ///
 /// # Errors
 ///
@@ -397,12 +446,7 @@ pub fn athlete_grip_table(
     frame: HandFrame,
 ) -> Result<GripTable, HandChainError> {
     let chains = athlete_hand_chains(athlete, side)?;
-    let mut options = closure_options(sport, side.sign());
-    if sport == Sport::Skierg
-        && let Some(oppose) = ski_thumb_toward_the_grip_top(&chains, side, frame, &options)
-    {
-        options.thumb_oppose = oppose;
-    }
+    let options = athlete_closure_options(athlete, sport, side, frame, &chains);
     let rest = |name: &str| {
         athlete
             .joint_index(name)
