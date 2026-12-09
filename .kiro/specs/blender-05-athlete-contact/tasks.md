@@ -314,6 +314,17 @@ of the athlete.
     its bound moved from 30° to 51°, deliberately: its upper arms and hand
     joints turn by up to 16.6° (1,544 of 2,000 steps). The RowErg and the
     BikeErg wrists are now inside.
+  - The analytic arm solver, `rowplay_core::replay::arm_ik` (2026-12-09):
+    Tolani et al. 2000 with Kallmann 2008's feasible swivel intervals. Every
+    ranged joint is held inside its published range, with two exceptions: the
+    shoulder's axial rotation is not checked where the shoulder is not read
+    (below 20° of elevation or above 160°), and the elbow's sideways bend is
+    held within ±15°, the carrying angle's upper end either way, not within
+    the 5–15° carrying angle. The elbow stays on its hinge, or the solve
+    returns `Infeasible`. No caller yet. The stack moves
+    onto it in order: the SkiErg pull, then the RowErg and the BikeErg
+    (`docs/blender-phase5-layer-c-design.md`, "The arm solver the pull is
+    built on").
 - [ ] Preserve plausible source anatomy, preferably with mostly global
   scaling near the existing 1.87–1.90 m hero scale. Record height, shoulder
   breadth, arm/forearm/hand/thigh/shin/foot dimensions and joint centres

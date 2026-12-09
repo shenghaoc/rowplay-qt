@@ -12,6 +12,7 @@
 //! externally supplied ticks, parsers consume byte slices, and the motion
 //! graph is a deterministic function of a [`stroke_model::StrokePose`].
 
+pub mod arm_ik;
 pub mod bike_equipment;
 pub mod bike_saddle;
 pub mod comparability;
