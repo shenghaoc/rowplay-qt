@@ -769,9 +769,13 @@ really is (next).
   off the hood. The closure's hood is an 18 mm cylinder, and the drawn hood
   under those two fingers was not compared with it. **Decided: measure it.**
   The drawn hood's section is measured under each finger, and the closure
-  takes that surface. Built in [A2](#2b-grip-surfaces-a2): the closure
-  seats both, 1.76 and 1.18 mm (left) off the drawn hood by its own
-  report, the skin not yet measured.
+  takes that surface. Built in [A2](#2b-grip-surfaces-a2). By its own
+  report the closure seats both, its helpers 1.76 mm (ring) and 1.18 mm
+  (pinky) off the drawn hood on the left. The skin is measured: the ring
+  fingers' and pinkies' skin is 2.4 to 2.8 mm off the drawn hood in every
+  sample, past the 2 mm acceptance, because the posed skin over a flexed
+  end joint is thinner than the rest flesh the closure holds it by
+  ([§ 2b, acceptance](#acceptance-not-met)).
 - **Ulnar deviation, 32.95°, past 30° on every step.** The forearm is 57.0°
   to 60.4° from the hood's axis, 33° from square, all cycle. **Decided: the
   forearm is squared from the hood's contact axis.** The other route, the
@@ -851,7 +855,7 @@ The order is the order of work. "Flesh" is [section 2](#2-digit-flesh-a),
 | RowErg helpers | 8/10 | the thumbs start inside the handle's end | the anchor from the hand | flesh |
 | Thumb inside the cylinder | 20.5 mm RowErg, 17.8 mm BikeErg | the anchor; the thumb held at its tip only | the anchor; the thumb held along its joints | flesh |
 | SkiErg thumb off the pole | 10.9 and 14.5 mm at best, 26.3 mm at step 1399 | laid along a pole that ends below it; off the snow, the wrist | the rule kept and the grip's top kept (A2: 32.99 mm), so not seated: open, with no step; the worst step with the pull | pull |
-| BikeErg ring finger and pinky off the hood | 7.2 mm, 15.9 mm | not yet measured: the closure's hood is an 18 mm cylinder | measure the drawn hood's section under each finger, then give the closure that surface (A2, built) | flesh |
+| BikeErg ring finger and pinky off the hood | skin 2.4 to 2.8 mm off after A2 (7.2 and 15.9 mm before); the closure's helpers 1.18 to 1.76 mm | before A2, the closure's hood was an 18 mm cylinder; after it, the posed skin over the flexed end joint is 1.8 to 2.5 mm thinner than the rest flesh ([§ 2b](#acceptance-not-met)) | the drawn hood's section under each finger, given to the closure (A2, built); the candidate later step, the flesh measured on the posed skin, is not decided | flesh |
 | RowErg radial deviation | 16.77°, inside 20° | the forearm is 106.8° from the handle at its widest | no change of its own; re-measured after the anchor moves the hand | thumbs |
 | BikeErg ulnar deviation | 32.95°, past 30° on every step | the forearm is 57.0° to 60.4° from the hood's axis, 33° from square, all cycle | square the forearm from the hood's contact axis | nothing; built with B |
 | SkiErg flexion | 53.91° at step 1286 | a closed fist on a carried pole, off the snow | pull: the pole follows the hand, and its attitude off the snow | pull |
