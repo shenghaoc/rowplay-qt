@@ -2041,7 +2041,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // Phase 7: finger grip contacts. The scene logs
     // "replay grip <sport>: N/M digit contacts" from the applied table after
     // each applySceneRules. Every line must match the athlete's recorded
-    // closure: 8/10 for the rower, 10/10 for SkiErg and the bike. A FAILED
+    // closure: 8/10 for every sport. A FAILED
     // line anywhere fails the walk: an unsolved hand must fail loudly.
     assert!(
         !combined.contains("replay grip FAILED"),
@@ -2056,27 +2056,25 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         &["row", "ski", "bike"]
     };
     // Each sport's expected count is the athlete's own closure, holding each
-    // digit by its measured flesh (`athlete_body.rs`,
-    // `the_grip_seats_the_recorded_digits`):
-    //   - RowErg 8/10: both thumbs stay open, recorded and not accepted. The
-    //     web's 0.3 rad scull opposition was measured on the web's hand; on
-    //     this athlete's longer first thumb segment it carries the knuckle
-    //     inside the flat handle-end stop. It stays open until Blender Phase
-    //     5.4's Layer C.
-    //   - SkiErg 10/10, with the thumb toward the top of the grip, and
-    //     BikeErg 10/10.
-    // The web's own counts describe the web's hand; the pure closure keeps
-    // its web parity in rowplay-core's `grip_closure_parity`. A count does
-    // not prove contact of the deformed skin. Until #85 every sport logged
-    // the rower's count, because loading a workout kept the rower's table.
-    let expected_contacts = |sport: &str| -> &'static str {
-        match sport {
-            "row" => "8/10",
-            _ => "10/10",
-        }
-    };
+    // digit by its measured flesh on the grip surfaces measured on the drawn
+    // equipment (`athlete_body.rs`, `the_grip_seats_the_recorded_digits`):
+    // the four fingers of each hand, and no thumb, recorded and not
+    // accepted.
+    //   - RowErg: the web's 0.3 rad scull opposition was measured on the
+    //     web's hand; on this athlete's longer first thumb segment it carries
+    //     the knuckle inside the flat handle-end stop.
+    //   - SkiErg: the thumb laid toward the top of the grip reaches past the
+    //     drawn grip's top, where the measured surface ends (it seated on
+    //     the web's endless pole).
+    //   - BikeErg: the web's opposition leaves the thumb's pad off the drawn
+    //     hood, which lies away from where the web's 18 mm cylinder put it.
+    // The thumbs are Blender Phase 5.4 Layer C's step B. The web's own
+    // counts describe the web's hand; the pure closure keeps its web parity
+    // in rowplay-core's `grip_closure_parity`. A count does not prove
+    // contact of the deformed skin. Until #85 every sport logged the
+    // rower's count, because loading a workout kept the rower's table.
+    let expected = "8/10";
     for sport in sports {
-        let expected = expected_contacts(sport);
         let grip_needle = format!("replay grip {sport}:");
         let lines: Vec<&str> = combined
             .lines()

@@ -99,6 +99,21 @@ pub fn embedded_athlete() -> rowplay_viewmodel::replay::athlete::Athlete {
     .expect("build.rs writes replay_athlete.json from the same type")
 }
 
+/// The grip closure's surfaces, measured by `build.rs` on the drawn
+/// equipment in the embedded athlete's closure frames
+/// (`grip_surface::GripSurfaces::measure`).
+///
+/// # Panics
+/// Never in practice: `build.rs` writes this JSON from the same type.
+#[must_use]
+pub fn embedded_grip_surfaces() -> rowplay_viewmodel::replay::grip_surface::GripSurfaces {
+    serde_json::from_str(include_str!(concat!(
+        env!("OUT_DIR"),
+        "/replay_grip_surfaces.json"
+    )))
+    .expect("build.rs writes replay_grip_surfaces.json from the same type")
+}
+
 /// The development asset directory, when an on-disk pack should be
 /// re-validated at startup (the scene itself always loads the balsam bundle).
 #[must_use]

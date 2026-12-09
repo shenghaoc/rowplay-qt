@@ -744,6 +744,14 @@ pub struct ClosureOptions {
     /// [`DEFAULT_DIGIT_FLESH`], or by [`THUMB_END_PAD_ALLOWANCE`] when
     /// pressing a flat handle end, the web's.
     pub thumb_flesh: Option<StationFlesh>,
+    /// A surface the thumb is posed on in place of [`Self::surface`]; `None`
+    /// poses it on [`Self::surface`]. The thumb's contact is always reported
+    /// against [`Self::surface`], in that surface's mode (radial or flat
+    /// end) and, without [`Self::thumb_flesh`], with that surface's default
+    /// flesh; the pose takes the pose surface's. For a thumb that lies along a shaft past
+    /// the end of the drawn grip: closing on the grip itself finds nothing
+    /// under the pad and flexes every stage to its limit.
+    pub thumb_pose_surface: Option<GripSurface>,
     /// Solve all three bounded finger stages together for a final enclosure.
     pub wrap_finger_stages: bool,
 }
@@ -1136,33 +1144,53 @@ fn solve_closure(
             0.0
         };
         let mut flexions = [0.0_f64; 3];
-        let thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
-        let flesh = if is_thumb {
-            options
-                .thumb_flesh
-                .unwrap_or(StationFlesh::uniform(if thumb_end {
-                    THUMB_END_PAD_ALLOWANCE
-                } else {
-                    DEFAULT_DIGIT_FLESH
-                }))
-        } else {
-            options
-                .finger_flesh
-                .and_then(|fingers| fingers.of(chain.digit))
-                .unwrap_or(StationFlesh::uniform(DEFAULT_DIGIT_FLESH))
+        let posed_on = options
+            .thumb_pose_surface
+            .as_ref()
+            .filter(|_| is_thumb)
+            .map(|surface| (surface, Channel::new(centre, axis, surface)));
+        let (pose_surface, pose_channel) = posed_on
+            .as_ref()
+            .map_or((&options.surface, &channel), |(surface, channel)| {
+                (*surface, channel)
+            });
+        // The thumb is posed against its pose surface and reported against
+        // the held one: each takes its own mode and, where the thumb's flesh
+        // is not measured, its own default (a flat end's pad allowance or a
+        // radial surface's flesh).
+        let thumb_end = is_thumb && pose_surface.thumb_end_axial.is_some();
+        let reported_thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
+        let digit_flesh = |thumb_end: bool| {
+            if is_thumb {
+                options
+                    .thumb_flesh
+                    .unwrap_or(StationFlesh::uniform(if thumb_end {
+                        THUMB_END_PAD_ALLOWANCE
+                    } else {
+                        DEFAULT_DIGIT_FLESH
+                    }))
+            } else {
+                options
+                    .finger_flesh
+                    .and_then(|fingers| fingers.of(chain.digit))
+                    .unwrap_or(StationFlesh::uniform(DEFAULT_DIGIT_FLESH))
+            }
         };
+        let flesh = digit_flesh(thumb_end);
+        let reported_flesh = digit_flesh(reported_thumb_end);
         let tip = chain.joints.len();
 
         // A thumb lies nearly along the shaft it opposes: in radial mode only
         // the pad tip is the opposing contact. Fingers wrap across the shaft
         // and constrain every downstream point.
-        let first_collision_point = |stage: usize| {
+        let collision_point = |stage: usize, thumb_end: bool| {
             if is_thumb && !thumb_end {
                 chain.joints.len()
             } else {
                 stage + 1
             }
         };
+        let first_collision_point = |stage: usize| collision_point(stage, thumb_end);
         macro_rules! clearance {
             ($stage:expr) => {
                 stage_clearance(
@@ -1170,9 +1198,9 @@ fn solve_closure(
                     &flexions,
                     oppose,
                     thumb_end,
-                    &options.surface,
+                    pose_surface,
                     flesh,
-                    &channel,
+                    pose_channel,
                     first_collision_point($stage),
                     &mut points,
                 )
@@ -1390,10 +1418,10 @@ fn solve_closure(
             chain,
             &flexions,
             oppose,
-            thumb_end,
-            first_point,
+            reported_thumb_end,
+            collision_point(0, reported_thumb_end),
             &options.surface,
-            flesh,
+            reported_flesh,
             &channel,
             false,
             &mut points,
@@ -1507,6 +1535,7 @@ mod tests {
             thumb_oppose: 0.3,
             finger_flesh: None,
             thumb_flesh: None,
+            thumb_pose_surface: None,
             wrap_finger_stages: false,
         }
     }
@@ -1621,6 +1650,98 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_thumb_pose_surface_poses_the_thumb_and_nothing_else() {
+        // The thumb is posed on its own surface and reported against the
+        // held one; the fingers never see the thumb's.
+        let chains = chains_with_thumb();
+        let held = options(0.02, None);
+        let plain = solve_hand_grip_closure(&chains, &held);
+        let mut same = held.clone();
+        same.thumb_pose_surface = Some(held.surface.clone());
+        assert_eq!(solve_hand_grip_closure(&chains, &same), plain);
+
+        let mut thin = held.clone();
+        thin.surface.radius = 0.0001;
+        let unreached = solve_hand_grip_closure(&chains, &thin);
+        thin.thumb_pose_surface = Some(held.surface.clone());
+        let posed = solve_hand_grip_closure(&chains, &thin);
+        let thumb = |closure: &GripClosure| -> Vec<f64> {
+            closure
+                .poses
+                .iter()
+                .filter(|pose| pose.helper.starts_with("test:thumb"))
+                .map(|pose| pose.flex)
+                .collect()
+        };
+        assert_eq!(thumb(&posed), thumb(&plain), "posed on its own surface");
+        for (with, without) in posed.poses.iter().zip(&unreached.poses) {
+            if !with.helper.starts_with("test:thumb") {
+                assert_eq!(with, without, "a finger moved");
+            }
+        }
+        let report = |closure: &GripClosure| {
+            closure
+                .contacts
+                .iter()
+                .find(|contact| contact.digit == "thumb")
+                .expect("the thumb's report")
+                .clone()
+        };
+        // Reported against the held surface, not the one it was posed on:
+        // this thumb's pose is the same on both, so its report on the thin
+        // shaft is the thin shaft's own, and differs from the thick one's.
+        assert_eq!(thumb(&posed), thumb(&unreached));
+        assert_eq!(report(&posed), report(&unreached));
+        assert_ne!(report(&posed), report(&plain));
+    }
+
+    #[test]
+    fn a_thumb_is_reported_with_the_held_surfaces_default_flesh() {
+        // Posed against a flat end with no measured thumb flesh, the thumb
+        // is held off it by the flat end's pad allowance. Reported against
+        // a radial held surface, its pad tip is measured radially and less
+        // the radial default flesh, not the flat end's 9.5 mm, which would
+        // read it 8.6 mm nearer than it is.
+        let frame = HandFrame::legacy(1.0);
+        let mut options = options(0.02, None);
+        options.thumb_pose_surface = Some(GripSurface {
+            thumb_end_axial: Some(0.01),
+            ..options.surface.clone()
+        });
+        let closure = solve_hand_grip_closure_with_frame(&chains_with_thumb(), &options, frame);
+        let thumb = closure
+            .contacts
+            .iter()
+            .find(|contact| contact.digit == "thumb")
+            .expect("the thumb's report");
+        let centre = frame.channel_centre(options.surface.radius);
+        let expected = distance_to_axis(thumb.tip, centre, frame.curl_axis)
+            - options.surface.radius
+            - DEFAULT_DIGIT_FLESH;
+        assert!(
+            (thumb.surface_distance - expected).abs() < 1e-12,
+            "{} vs {expected}",
+            thumb.surface_distance
+        );
+        assert_eq!(thumb.contact, expected.abs() < CONTACT_BAND);
+        // The solve still took the flat end's allowance: posed on the same
+        // flat end with the radial default as its measured flesh, the
+        // thumb lands elsewhere.
+        let mut measured = options.clone();
+        measured.thumb_flesh = Some(StationFlesh::uniform(DEFAULT_DIGIT_FLESH));
+        let measured = solve_hand_grip_closure_with_frame(&chains_with_thumb(), &measured, frame);
+        let tip = |closure: &GripClosure| {
+            closure
+                .contacts
+                .iter()
+                .find(|contact| contact.digit == "thumb")
+                .expect("the thumb's report")
+                .tip
+        };
+        assert_ne!(tip(&measured), thumb.tip);
     }
 
     #[test]

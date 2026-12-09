@@ -51,8 +51,12 @@ mod current {
     };
     use rowplay_viewmodel::replay::body::{BodySolver, JointPose, skin_locals};
     use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
+    use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 
     pub const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
+    /// The drawn equipment the grip surfaces are measured on.
+    const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
+    const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
     pub const CONTRACT: &str =
         include_str!("../../../assets/replay/authored/rowplay-athlete.contract.json");
     /// The contract key that pins the GLB this contract was exported with.
@@ -82,11 +86,19 @@ mod current {
 
     pub fn rig() -> Rig {
         let athlete = read_athlete(GLB, CONTRACT).expect("the athlete");
-        let solver = BodySolver::new(&athlete).expect("the body solver");
+        let meshes = GripMeshes::read(SHELL, RIGS).expect("the drawn grips");
+        let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
+        let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
         let grips = [Sport::Rower, Sport::Skierg, Sport::Bike].map(|sport| {
             Side::BOTH.map(|side| {
-                athlete_grip_table(&athlete, sport, side, solver.hand_frame(side))
-                    .expect("the grip")
+                athlete_grip_table(
+                    &athlete,
+                    sport,
+                    side,
+                    solver.hand_frame(side),
+                    solver.grip_surface(sport, side),
+                )
+                .expect("the grip")
             })
         });
         Rig {
@@ -174,10 +186,17 @@ mod current {
     /// degrees, and the steps of 2001 with either wrist outside the normal
     /// range. Recorded, not accepted: a figure past the range is a defect
     /// that is known and pinned, so that it cannot grow or move unseen.
+    ///
+    /// Truncated to two decimals. Recorded with the fist's channel on the
+    /// seat radius measured on the drawn grip (`grip_surface`), at the same
+    /// steps as on the web's radii before it: RowErg 22.35 mm for 23 mm
+    /// (flexion 51.40 to 51.69), SkiErg 15.34 mm for 16 mm (every figure
+    /// within 0.24) and BikeErg 20.92 mm for 18 mm (extension 44.10 to
+    /// 45.75, ulnar 32.95 to 33.00).
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
-        (Sport::Rower, [51.40, 0.0, 16.77, 24.82], 0),
-        (Sport::Skierg, [53.91, 127.17, 85.82, 79.74], 1634),
-        (Sport::Bike, [0.0, 44.11, 0.0, 32.95], 2001),
+        (Sport::Rower, [51.69, 0.0, 16.76, 24.81], 0),
+        (Sport::Skierg, [53.67, 127.11, 85.74, 79.78], 1634),
+        (Sport::Bike, [0.0, 45.75, 0.0, 33.00], 2001),
     ];
 
     /// SkiErg: the steps of the sweep at which either forearm's roll is
