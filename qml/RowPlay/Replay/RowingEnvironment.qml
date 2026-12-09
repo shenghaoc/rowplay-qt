@@ -47,11 +47,44 @@ Node {
         cullMode: Material.NoCulling
     }
 
+    // The far bank's tree line is cards: each tree variant drawn from the
+    // side (tools/blender/impostors.py), on a rectangle that faces the basin.
+    // A card is lit like the canopy it stands in for; its image carries the
+    // tree's colours and its coverage.
+    component CardMaterial: PrincipledMaterial {
+        required property string variant
+        baseColor: RowingStyle.foliageTint
+        baseColorMap: Texture {
+            source: "qrc:/qt/qml/RowPlay/Environments/authored/impostor-" + variant + ".png"
+            generateMipmaps: true
+            mipFilter: Texture.Linear
+            tilingModeHorizontal: Texture.ClampToEdge
+            tilingModeVertical: Texture.ClampToEdge
+        }
+        alphaMode: PrincipledMaterial.Mask
+        alphaCutoff: 0.5
+        roughness: 0.85
+        specularAmount: 0.25
+    }
+    CardMaterial {
+        id: broadleafACard
+        variant: "tree-broadleaf-a"
+    }
+    CardMaterial {
+        id: broadleafBCard
+        variant: "tree-broadleaf-b"
+    }
+    CardMaterial {
+        id: coniferCard
+        variant: "tree-conifer"
+    }
+
     EnvironmentScene {
         tier: environment.tier
         land: landMaterial
         far: farMaterial
         canopy: canopyMaterial
         reeds: reedMaterial
+        cards: [broadleafACard, broadleafBCard, coniferCard]
     }
 }

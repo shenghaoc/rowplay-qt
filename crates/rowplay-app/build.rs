@@ -1100,6 +1100,10 @@ impl Tables<'_> {
 /// `FileInstancing` reads `instances/vegetation-<variant>.bin`. Each table is
 /// sorted by tier, so each tier's instances are a prefix of it and
 /// `instanceCountOverride` selects the prefix: a tier change uploads nothing.
+/// The far bank's tree line is drawn the same way from
+/// `instances/impostor-<variant>.bin` (`tools/blender/impostors.py`): one
+/// instanced Model per card, each Qt's unit `#Rectangle` with that card's
+/// material, whose rows carry the card's size as their scale.
 /// The scene passes the materials in; no runtime walk touches the
 /// environment.
 fn build_environment(
@@ -1189,6 +1193,8 @@ fn build_environment(
          Node {\n    id: environment\n    required property int tier\n\
          \x20   required property Material land\n    required property Material far\n\
          \x20   required property Material canopy\n    required property Material reeds\n\
+         \x20   // One per far-bank card, in ENVIRONMENT_CARDS' order.\n\
+         \x20   required property list<Material> cards\n\
          \x20   readonly property int tierIndex: Math.max(0, Math.min(3, tier))\n",
     );
     for (name, material, receives) in LAND {
@@ -1221,6 +1227,30 @@ fn build_environment(
             counts.map(|c| c.to_string()).join(", ")
         )
         .expect("format vegetation model");
+    }
+    for (index, name) in rowplay_viewmodel::replay::environment::ENVIRONMENT_CARDS
+        .iter()
+        .enumerate()
+    {
+        let table = format!("impostor-{name}");
+        let counts = tables.convert_tiered(&table, qrc_entries);
+        assert!(
+            counts[0] > 0,
+            "the {name} card has no Low instance: an empty instance table is not drawn"
+        );
+        writeln!(
+            qml,
+            "    Model {{\n        id: card{index}\n        objectName: \"{PREFIX}impostor-{name}\"\n\
+             \x20       source: \"#Rectangle\"\n        materials: [environment.cards[{index}]]\n\
+             \x20       castsShadows: false\n        receivesShadows: false\n\
+             \x20       readonly property var tierCounts: [{}]\n\
+             \x20       instancing: FileInstancing {{\n\
+             \x20           source: \"instances/{table}.bin\"\n\
+             \x20           instanceCountOverride: card{index}.tierCounts[environment.tierIndex]\n\
+             \x20       }}\n    }}",
+            counts.map(|c| c.to_string()).join(", ")
+        )
+        .expect("format card model");
     }
     qml.push_str("}\n");
     std::fs::write(module_root.join("EnvironmentScene.qml"), qml).expect("write environment scene");
