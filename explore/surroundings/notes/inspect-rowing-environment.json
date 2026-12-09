@@ -1,0 +1,201 @@
+INSPECT {
+ "collections": {
+  "land": {
+   "objects": 3,
+   "children": []
+  },
+  "rowplay-environment": {
+   "objects": 0,
+   "children": [
+    "land",
+    "vegetation-variants",
+    "vegetation-low",
+    "vegetation-medium",
+    "vegetation-high",
+    "vegetation-ultra"
+   ]
+  },
+  "vegetation-high": {
+   "objects": 76,
+   "children": []
+  },
+  "vegetation-low": {
+   "objects": 76,
+   "children": []
+  },
+  "vegetation-medium": {
+   "objects": 76,
+   "children": []
+  },
+  "vegetation-ultra": {
+   "objects": 75,
+   "children": []
+  },
+  "vegetation-variants": {
+   "objects": 6,
+   "children": []
+  }
+ },
+ "meshes": {
+  "environment:row:far-bank": {
+   "object": "environment:row:far-bank",
+   "tris": 6480,
+   "verts": 4320,
+   "r_min": 236.0,
+   "r_max": 680.0,
+   "z_min": -98.05,
+   "z_max": 49.03,
+   "attrs": [
+    "Col",
+    "position"
+   ],
+   "materials": [
+    "preview-land"
+   ],
+   "users": 1
+  },
+  "environment:row:reeds": {
+   "object": "environment:row:reeds",
+   "tris": 16,
+   "verts": 48,
+   "r_min": 0.0,
+   "r_max": 0.6,
+   "z_min": -0.5,
+   "z_max": 1.78,
+   "attrs": [
+    "Col",
+    "position"
+   ],
+   "materials": [
+    "preview-vegetation"
+   ],
+   "users": 67
+  },
+  "environment:row:shrub": {
+   "object": "environment:row:shrub",
+   "tris": 300,
+   "verts": 152,
+   "r_min": 0.2,
+   "r_max": 2.7,
+   "z_min": -1.08,
+   "z_max": 2.12,
+   "attrs": [
+    "Col",
+    "position",
+    "sharp_face"
+   ],
+   "materials": [
+    "preview-vegetation"
+   ],
+   "users": 133
+  },
+  "environment:row:terrain": {
+   "object": "environment:row:terrain",
+   "tris": 13350,
+   "verts": 6900,
+   "r_min": 35.0,
+   "r_max": 252.6,
+   "z_min": -0.9,
+   "z_max": 13.43,
+   "attrs": [
+    "Col",
+    "position"
+   ],
+   "materials": [
+    "preview-land"
+   ],
+   "users": 1
+  },
+  "environment:row:tree-broadleaf-a": {
+   "object": "environment:row:tree-broadleaf-a",
+   "tris": 559,
+   "verts": 285,
+   "r_min": 0.2,
+   "r_max": 7.2,
+   "z_min": -0.3,
+   "z_max": 9.67,
+   "attrs": [
+    "Col",
+    "position",
+    "sharp_face"
+   ],
+   "materials": [
+    "preview-vegetation"
+   ],
+   "users": 35
+  },
+  "environment:row:tree-broadleaf-b": {
+   "object": "environment:row:tree-broadleaf-b",
+   "tris": 599,
+   "verts": 305,
+   "r_min": 0.1,
+   "r_max": 8.6,
+   "z_min": -0.3,
+   "z_max": 12.78,
+   "attrs": [
+    "Col",
+    "position",
+    "sharp_face"
+   ],
+   "materials": [
+    "preview-vegetation"
+   ],
+   "users": 41
+  },
+  "environment:row:tree-conifer": {
+   "object": "environment:row:tree-conifer",
+   "tris": 132,
+   "verts": 84,
+   "r_min": 0.0,
+   "r_max": 3.0,
+   "z_min": -0.3,
+   "z_max": 14.05,
+   "attrs": [
+    "Col",
+    "position"
+   ],
+   "materials": [
+    "preview-vegetation"
+   ],
+   "users": 24
+  },
+  "environment:row:tree-poplar": {
+   "object": "environment:row:tree-poplar",
+   "tris": 379,
+   "verts": 195,
+   "r_min": 0.1,
+   "r_max": 1.8,
+   "z_min": -1.86,
+   "z_max": 18.82,
+   "attrs": [
+    "Col",
+    "position",
+    "sharp_face"
+   ],
+   "materials": [
+    "preview-vegetation"
+   ],
+   "users": 9
+  },
+  "environment:row:woodland": {
+   "object": "environment:row:woodland",
+   "tris": 2436,
+   "verts": 1477,
+   "r_min": 118.5,
+   "r_max": 180.6,
+   "z_min": 2.06,
+   "z_max": 19.51,
+   "attrs": [
+    "Col",
+    "position"
+   ],
+   "materials": [
+    "preview-land"
+   ],
+   "users": 1
+  }
+ }
+}
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:31:21)
+
+Blender quit

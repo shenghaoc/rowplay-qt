@@ -1,0 +1,16 @@
+# Large or regenerable outputs stay out of git (exploration brief).
+blend/
+captures/
+renders/
+build/
+*.ppm
+*.glb
+*.mesh
+*.ktx
+*.hdr
+*.exr
+.DS_Store
+# Images stay local too, the report's included (owner, 2026-12-10).
+report-images/
+*.png
+*.jpg
