@@ -1219,8 +1219,8 @@ mod tests {
                     "the drawn {node} ({sport:?}, {side:?}) is not the grip the closure was \
                      checked on. The closure measures it afresh, so its hands, arms and wrists \
                      move with it: print the new surfaces with `cargo run -p rowplay-viewmodel \
-                     --example grip_surfaces`, re-take the skin distances \
-                     (docs/evidence/layer-c-grip-surfaces), re-pin what moved and then this"
+                     --example grip_surfaces`, re-take the skin distances on the drawn \
+                     equipment, re-pin what moved and then this"
                 );
             }
         }
@@ -1253,7 +1253,7 @@ mod tests {
                 "the drawn {node} ({sport:?}) has moved a station or an outline point the \
                  closure reads by a micrometre or more, though its summary may read the same. \
                  Its hands move with it: re-take the skin record, the agreement table and the \
-                 native captures (docs/evidence/layer-c-grip-surfaces), re-pin what moved \
+                 native captures, re-pin what moved \
                  (`athlete_checks.rs`, the gate's helper counts) and then this. Every sport's, \
                  measured: {}",
                 measured

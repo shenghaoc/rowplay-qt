@@ -177,12 +177,10 @@ steps, 183 to 521.
 ## Layer B
 
 What the deformed skin does, measured in the athlete's
-[native captures](evidence/blender054/README.md) (Linux, Xvfb and
-llvmpipe, light scheme, Medium tier, 2026-12-07; `skin.csv` and
-`deformation.csv` there). "Record" is the same athlete posed by the
-removed clips, captured natively on macOS on 2026-12-07 and recorded in
-the previous version of this stack (commit `f909887`,
-`docs/evidence/blender054-macos/`). Distances are to the drawn equipment's own
+native captures (Linux, Xvfb and
+llvmpipe, light scheme, Medium tier, 2026-12-07). "Record" is the same
+athlete posed by the clips it had before ADR 0022, captured natively on
+macOS on 2026-12-07 at commit `f909887`. Distances are to the drawn equipment's own
 triangles, truncated to 0.1 mm; a distance of zero can be an intersection,
 not a wrap. "Inside the cylinder" is the signed distance to the grip's
 labelled cylinder, a diagnostic and not a distance to the real mesh.
@@ -236,7 +234,7 @@ for the athlete as it is now.
 ## Deformation
 
 Measured in two native captures on one machine
-([`docs/evidence/blender055/`](evidence/blender055/README.md): Windows,
+(Windows,
 Direct3D 11, light scheme, Medium tier, 2026-12-08), before and after the
 weights changed, at the ten phases a deformation is judged at. The regions
 are fixed in the rest pose (`audit_athlete.joint_regions`), so the two
@@ -276,8 +274,7 @@ at the RowErg mid-drive reads 7.56 % before and 2.57 % after, but over
 different triangles: the repaint moved 536 of that label's 4,572 triangles,
 the band nearest the shoulder, to the shoulders' and the torso's labels, and
 that band holds most of the compression. Over the same triangles, skinned
-from both exports at the captures' pose
-([how](evidence/blender055/README.md#the-upper-arms-over-one-set-of-triangles)):
+from both exports at the captures' pose:
 
 | RowErg mid-drive | Compressed | Stretched | Surface kept |
 | --- | ---: | ---: | ---: |
@@ -296,8 +293,8 @@ another pose, so it compares with none of these rows.
   the arm dragged across the pectoral and the shoulder blade are gone, and
   the torso's compressed share fell by more than half.
 - The shoulder keeps more of its surface, and pays for it in stretch: the
-  band across the armpit and the deltoid now stretches past 2× over 3.7 %
-  of the region, where it used to crumple. Narrowing a transition trades
+  band across the armpit and the deltoid stretches past 2× over 3.7 %
+  of the region, where before the repaint it crumpled. Narrowing a transition trades
   one for the other. Wider ones, skinned on the captured poses, lose the
   volume again (the surface kept fell to 57 to 69 %).
 - The shoulder is still not right. A sixth of its rest area is compressed
@@ -310,7 +307,7 @@ another pose, so it compares with none of these rows.
   at the front of a hip flexed past 100° is the next thing weights cannot
   do.
 - The lower back stretches more at the RowErg catch (7.2 % of the torso
-  past 2×, from 3.2 %), where the thigh no longer drags it. It reads as
+  past 2×, from 3.2 %), where the thigh does not drag it. It reads as
   skin pulled over a bent back, with no fold.
 
 **Frame time.** 600 frames per sport and tier with the ghost drawn,
@@ -434,8 +431,7 @@ its own station's flesh, 6.97 to 12.90 mm, where it held them by the web's
 0.9 mm (9.5 mm under the RowErg thumb). No compression is added or taken.
 The fist's channel, the hand targets, the arms' solve, the SkiErg arm
 closure's passes and the wrists' figures are unchanged, bit for bit. Native
-captures before and after, Xvfb and llvmpipe
-([the record](evidence/layer-c-digit-flesh/README.md)):
+captures before and after, Xvfb and llvmpipe:
 
 | Before → after | RowErg | SkiErg | BikeErg |
 | --- | --- | --- | --- |
@@ -483,8 +479,7 @@ surface is within 1.17 mm of the drawn triangles where the closure's model
 of it lies.
 
 The skin was captured natively afterwards, at `main` and at this step,
-over step A's 23 samples (macOS, `cocoa` and Metal;
-[the record](evidence/layer-c-grip-surfaces/README.md)). **The acceptance
+over step A's 23 samples (macOS, `cocoa` and Metal). **The acceptance
 is not met: the counts and the skin disagree on every sport.**
 
 | Before → after | RowErg | SkiErg | BikeErg |

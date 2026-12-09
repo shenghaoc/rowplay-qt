@@ -434,8 +434,7 @@ fn glb_and_contract_are_one_export() {
 /// dense sweep, degrees, and the steps with either wrist outside the range.
 struct WristSweep {
     worst: [f64; 4],
-    /// The step of each worst angle: the native capture's samples
-    /// (`tools/blender/capture_contact.py`) come from these.
+    /// The step of each worst angle.
     at: [u32; 4],
     outside: usize,
 }

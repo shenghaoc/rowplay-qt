@@ -35,9 +35,9 @@ pub struct AppMenuCatalogue {
     /// `QT_INSTALL_TRANSLATIONS`. Qt names Simplified Chinese `zh_CN`.
     pub qtbase: &'static str,
     /// The Preferences item's title: what macOS 13+ apps call the item in
-    /// that language (checked against macOS's own apps: TextEdit's
-    /// application menu, read by the release workflow's macOS leg with
-    /// `tools/package/macos-app-menu.py`; see `docs/source-map.md`).
+    /// that language (checked against macOS's own apps — TextEdit's
+    /// application menu, read over the accessibility API on a packaged
+    /// build, 2026-12-05; see `docs/source-map.md`).
     pub settings: &'static str,
 }
 

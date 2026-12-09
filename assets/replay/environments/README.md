@@ -286,7 +286,7 @@ composition-tier difference.
 BikeErg High/Ultra separates materials by construction: Brushed Concrete 2 on
 the arena slab and infield, Concrete Floor Painted on wall and staging bays,
 Brown Planks 03 on the inner safety boards, and Wood Floor on the tangentially
-unwrapped racing surface. The previous Clean Asphalt set is no longer shipped
+unwrapped racing surface. No Clean Asphalt set is shipped
 or loaded.
 
 ## Brushed Concrete 2

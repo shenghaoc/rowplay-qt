@@ -53,12 +53,9 @@ import math
 from pathlib import Path
 import struct
 
-try:
-    import bpy
-    from mathutils import Euler, Matrix, Vector
-    from mathutils.bvhtree import BVHTree
-except ImportError:  # test_export_dressing.py checks the pure helpers without Blender
-    bpy = None
+import bpy
+from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 from canonical import bound_attributes, canonicalize_pack
 

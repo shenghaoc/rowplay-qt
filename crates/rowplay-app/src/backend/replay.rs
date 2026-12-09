@@ -1629,8 +1629,8 @@ impl ReplayBackend {
             // "win|<seconds>|<metres>", "lose|<seconds>|<metres>" or "tie".
             // It belongs to the finish line (the web's `raceFinished`): it
             // appears when the player's clock reaches the end and leaves
-            // when a seek goes back. It used to appear whenever playback
-            // was paused, on the start line too (#97).
+            // when a seek goes back, never merely because playback is
+            // paused, on the start line least of all (#97).
             if !race_finished(time, duration) {
                 self.verdict_text.clear();
             } else if self.verdict_text.is_empty() {
@@ -2122,9 +2122,9 @@ mod tests {
     }
 
     /// The capture-walk close-up camera must frame the athlete, not the venue
-    /// centre: it is the lens used to judge wrist and posture detail, and it
-    /// previously sat ~one loop radius away (framing venue geometry on all
-    /// three sports). Assert the camera lands within a couple of metres of the
+    /// centre: it is the lens used to judge wrist and posture detail, and
+    /// a camera ~one loop radius away frames venue geometry on all
+    /// three sports. Assert the camera lands within a couple of metres of the
     /// athlete's placement, on the far side of the loop too.
     ///
     /// It must also *track* the stroke: a fixed rig offset cropped the near
@@ -2311,8 +2311,8 @@ mod tests {
 
     /// The race gap crosses the bridge as data (`hud::race_gap_bundle` over
     /// the player's and the ghost's frames), and QML words it with the web's
-    /// `replay.ahead` / `replay.behind`. It used to be English composed here
-    /// ("20 m (0:04 ahead)") in every language, with a "—" under half a
+    /// `replay.ahead` / `replay.behind`: never English composed here
+    /// ("20 m (0:04 ahead)") in every language, nor a "—" under half a
     /// metre that the web does not show.
     #[test]
     fn the_race_gap_crosses_the_bridge_as_data() {
@@ -2509,9 +2509,9 @@ mod tests {
     }
 
     /// #97: the verdict belongs to the finish line, as the web's
-    /// `raceFinished` (the player's clock within 0.05 s of the end). It
-    /// used to appear whenever the replay was paused, on the start line
-    /// included, and a seek back left it standing.
+    /// `raceFinished` (the player's clock within 0.05 s of the end). A
+    /// pause must not show it, on the start line least of all, and a seek
+    /// back takes it down.
     #[test]
     fn the_verdict_waits_for_the_finish() {
         seed_demo_library();
@@ -2577,7 +2577,7 @@ mod tests {
 
     /// #79: the verdict names the rival session by its date and distance,
     /// as the web's `fmtDate(ghost.date)` / `fmtDistance(ghost.distance)`.
-    /// The verdict used to pass both as "", reading "You beat your   by …".
+    /// Passing both as "" reads "You beat your   by …".
     /// Demo 1002 is the 5000 m steady piece of 24 May 2026; the player's own
     /// workout (1001, a 2000 m test) must not leak into the labels.
     #[test]

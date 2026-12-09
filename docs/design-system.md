@@ -104,9 +104,9 @@ and the history is in the spec `.kiro/specs/ui-native-styles/`.
 | Controls the style lacks | Basic | Basic (the drawer, panes, labels, the split view) | (Fusion has them) |
 | Icons | SF Symbols | Segoe Fluent Icons (Windows 11), Segoe MDL2 Assets | the icon theme's standard action icons where it has them (Breeze under Plasma), otherwise our original SVG, decoded by Qt Svg in the AppImage |
 | Palette | the system's | the system's | the platform theme's. In the AppImage under Plasma, qtbase's KDE theme reads `kdeglobals`, and the accent comes through the highlight (ADR 0018). Elsewhere the generic or GNOME theme's, and the portal only for the colour scheme and contrast when forced or sandboxed |
-| How it is checked | natively, with the gate walk and scratch probes | CI captures in a real window (#81) | CI under Xvfb (the generic path, no theme); natively on Fedora 44 KDE Plasma, Wayland, by `tools/kde/acceptance.py` (the gates, platform-theme probes, KWin's view of the exact AppImage, a spatial visual contract, appearance changes with verified restoration; ADR 0018) |
+| How it is checked | natively, with the gate walk and scratch probes | CI captures in a real window (#81) | CI under Xvfb (the generic path, no theme); natively by hand on a Plasma desktop with the gate walk, light and dark, 150 % text included (ADR 0018) |
 | Access keys | none (Qt binds none; `Tr.m` gives the plain text) | Alt+letter; dialog buttons underline while Alt is held, menus always, zh / ja always; the nightly's offscreen walk runs the gate's contract, and #81 checks it by hand | the same as Windows; the gate's contract runs offscreen or on Xvfb with a window manager, not in CI's Xvfb jobs; Plasma by hand is still to do (ADR 0019) |
-| Known issues | the style's spinner needs the WebP plugin; the slider's track beyond the knob all but vanishes on a grey surface | none known from CI's captures; the Windows style, no longer used, was unreadable under the dark scheme | GTK 3 platform-theme integration remains separate; Plasma reports no contrast preference to Qt, so high contrast engages there only when forced; the toolbar mixes theme icons with ours on a themed desktop |
+| Known issues | the style's spinner needs the WebP plugin; the slider's track beyond the knob all but vanishes on a grey surface | none known from CI's captures; the Windows style, which the app does not use, was unreadable under the dark scheme | GTK 3 platform-theme integration remains separate; Plasma reports no contrast preference to Qt, so high contrast engages there only when forced; the toolbar mixes theme icons with ours on a themed desktop |
 
 ## What stays ours
 
@@ -145,11 +145,11 @@ and the letter is underlined while Alt is held (ADR 0019). macOS has none.
   en, de, es and fr mark a letter of the word (`&Replay`); zh and ja add
   the Latin letter in brackets (`重放(&R)`). A letter is never taken from
   inside a `{name}` placeholder (`A&bout {app}`).
-- A letter is unique within its context: a menu, a dialog, a window. The
-  contexts were listed in the retired `i18n_parity` test (ADR 0020), which
-  failed on a letter missing from its string, a letter used twice in
+- A letter is unique within its context: a menu, a dialog, a window. A
+  letter missing from its string, a letter used twice in
   one context, a key with letters in some languages only, an unlisted
-  `Tr.m` id, and a shortcut that takes Alt+letter; review applies those rules
+  `Tr.m` id, and a shortcut that takes Alt+letter are defects; review
+  applies those rules
   now.
 - Only stock controls take an access text. The style strips the `&`,
   underlines the letter and binds Alt+letter.

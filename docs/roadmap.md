@@ -1810,8 +1810,9 @@ and re-measured unchanged after the host moved to Plasma 6.7.5, KDE Frameworks
   - **Services and menus:** none needs code (the harness reads it from the source).
     Not adopted: `org.kde.desktop` in the AppImage, Kirigami, KConfig, KI18n, KIO,
     a tray icon, MPRIS, Plasma widgets, and host-module injection.
-- What checks it (`tools/kde/acceptance.py`, `tools/kde/README.md`): a repeatable
-  native harness with a self-contained evidence directory; its unit tests run in CI.
+- What checked it (the KDE acceptance harness, since retired and deleted,
+  2026-12-09): a repeatable
+  native harness with a self-contained evidence directory; its unit tests ran in CI.
   It compares with an acceptance baseline that is a commit (`046c2e3`, proved by
   SHA, a detached worktree is fine), not the moving `main`. The run of
   2026-09-30 on the monolith, from a clean worktree, passed every stage: the debug
@@ -1852,7 +1853,7 @@ and re-measured unchanged after the host moved to Plasma 6.7.5, KDE Frameworks
   actions drive it instead).
 - Local packaging on a Fedora 44 host produces a broken AppImage: linuxdeploy's
   pinned tools corrupt RELR-packed system libraries. Package comparisons are
-  built in `ubuntu:24.04` (`tools/kde/ubuntu-package.sh`; `linux.sh`'s header).
+  built in `ubuntu:24.04` (the recipe in `linux.sh`'s header).
 
 ## Access keys (ADR 0019)
 

@@ -195,8 +195,8 @@ pull request that delivers it.
 - [x] T11 (#76) What our content draws on the system's colours (R3.2, R4).
   - [x] T11.1 Text on the accent is left to the style, in the platform's
     own colour pairs; no palette role is set and nothing is darkened.
-    ADR 0013, the round-2 spec's R1.2 and design.md no longer claim AA
-    for accent fills of ours, and `Icon.qml` no longer names `onAccent`.
+    ADR 0013, the round-2 spec's R1.2 and design.md do not claim AA
+    for accent fills of ours, and `Icon.qml` does not name `onAccent`.
   - [x] T11.2 Contrast is measured as drawn: `Theme.drawn` rounds each
     channel to 8 bits, and a fit passes only where both the blend and
     the drawn colour reach the target. Four of the macOS fits recorded

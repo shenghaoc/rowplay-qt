@@ -5,7 +5,7 @@
 //! step the hand
 //! targets, the residuals, the oar's yaw, the wrist metrics and every skin
 //! joint's local transform. `--dense` prints all 2000 steps. The contact
-//! audit's skinning tools read it (`docs/blender-phase5-contact-audit.md`).
+//! audit read it (`docs/blender-phase5-contact-audit.md`).
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
 use rowplay_core::replay::rig_pose::solve_rig_pose;

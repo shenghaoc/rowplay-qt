@@ -111,7 +111,7 @@ polish. Do not fit the boat twice. Existing mathematical parity remains useful
 but cannot substitute for actual-skin and Qt acceptance; corrected historical
 SkiErg defects must not be represented as current measurements.
 
-ADR 0016 retains its exact pre-PR history, including the now-superseded athlete
+ADR 0016 is unchanged in text; this decision supersedes only its athlete
 consequence. Its Direction C, generated-sky, asset-source, MIT asset/GPL tooling,
 Phase 3 environment and Phase 4 dressing decisions are not superseded. ADR 0002
 is unchanged. The roadmap, source map, Phase 5–7 specs and agent guide refer to

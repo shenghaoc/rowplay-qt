@@ -33,8 +33,8 @@ BLADE_OFFSET = (1.82, -0.06, 0.0)    # equipment::BLADE_OFFSET, the blade leaf's
 TRIANGLE_BUDGET = 60_000             # boat plus both oars, as drawn
 
 # ---- Fit to the athlete (Phase 2) -------------------------------------------
-# Measured in Phase 2 by skinning the old athlete (removed; git history is the
-# archive) with the replay's own pose frames over one stroke of demo 1001
+# Measured in Phase 2 by skinning the athlete the app drew then with the
+# replay's own pose frames over one stroke of demo 1001
 # (docs/blender-audit.md, "Phase 2"). Phase 6 fits the boat again. The pelvis
 # rests at y 0.121-0.126 under the ischia and 0.099 on the centre line, 0.16
 # aft of the seat origin; the soles lie on a 44-degree plane from the heels

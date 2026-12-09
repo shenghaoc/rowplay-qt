@@ -4,13 +4,13 @@ Status: accepted (2026-09-27, explicit owner decision for Blender Phase 5.4).
 
 ## Context
 
-The owner accepts Route 3A in the
-[Phase 5.3 recommendation](../blender-phase5-athlete-recommendation.md):
+The owner accepts Route 3A, the Phase 5.3 recommendation:
 replace the V4 adaptation by rebuilding from its already reviewed Blender
-Human Base Meshes v1.4.1 anatomical source. The landed
-[athlete audit](../blender-phase5-athlete-audit.md) attributes the major
-proportion distortions to the adaptation; it does not establish that the
-CC0 base is inadequate. Phase 5.0–5.3 evidence remains the before-state.
+Human Base Meshes v1.4.1 anatomical source. The Phase 5.2 athlete audit
+attributed the major
+proportion distortions to the adaptation; it did not establish that the
+CC0 base is inadequate. Phase 5.0–5.3 measurements remain the
+before-state.
 
 [ADR 0002](0002-gpl-3-licence-and-asset-provenance.md) says:
 
@@ -43,9 +43,8 @@ as the modelled source input of the replacement RowPlay-family athlete.
 | Extraction script SHA-256 | `f7dc3af883f0a340ec2a9a6ac7cfd79cfc8e411dfd39056cf74a1e35e52f8764` |
 
 The snapshot retains the realistic male body and two eyes, applies one
-Multires level and removes the library layout. Verify its bytes against both
-the Git object at the pinned commit and the Phase 5.2
-[source hashes](../evidence/blender052/athlete-metrics.json.gz) before copying.
+Multires level and removes the library layout. Verify its bytes against
+the Git object at the pinned commit before copying.
 Use those available bytes; do not download a different copy of the human.
 The pinned records identify the official upstream archive but record no
 verifiable archive SHA-256. No archive hash or new archive verification is

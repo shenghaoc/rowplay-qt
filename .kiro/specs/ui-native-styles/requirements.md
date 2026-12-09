@@ -7,15 +7,15 @@ control layer. It is delivered as a stack of pull requests (`tasks.md`).
 
 ## R0 — Scope and invariants
 
-- R0.1 No new strings: every `Tr.t` id is an existing web key
-  (the retired `i18n_parity` test (ADR 0020)), `i18n/*.ts` is never edited, and where Qt supplies a
+- R0.1 No new strings: every `Tr.t` id is an existing web key, the
+  catalogues gain no id, and where Qt supplies a
   button's text its label is set from a web key.
 - R0.2 Nothing is added under `assets/` (`asset_hashes`). No C++. No new
   Rust dependency.
 - R0.3 `tools/package/**` and `release.yml` change only with the owner's
   go-ahead: packaging changes are proposed in a pull request's description.
-- R0.4 The QML runtime-error gate stays green, and so do the tests, fmt,
-  clippy and the retired `i18n_parity` test (ADR 0020).
+- R0.4 The QML runtime-error gate stays green, and so do the tests, fmt
+  and clippy.
 - R0.5 Numbers and dates are formatted in Rust.
 - R0.6 Every control keeps its `Accessible.name`; an icon-only button
   carries its label as its accessible name and its tooltip.

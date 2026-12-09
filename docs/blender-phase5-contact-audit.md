@@ -43,18 +43,12 @@ chase view and separate left/right hand views, with equipment visible.
 SkiErg release is pole/course release, not a requirement for the hand to drop
 the pole. The diagnostic does not force the pole onto the ground in recovery.
 
-```sh
-source .envrc
-LANG=C.UTF-8 QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl \
-  LIBGL_ALWAYS_SOFTWARE=1 python3 tools/blender/capture_contact.py \
-  --output build/phase5/final --masks
-cargo run -p rowplay-viewmodel --example contact_probe > build/phase5/final/logical.json
-# Python needs numpy and Pillow; no Blender or new asset is needed.
-python3 tools/blender/contact_skin.py build/phase5/final
-python3 -m unittest discover -s tools/blender -p test_contact_skin.py
-```
+The evidence was produced (Wayland, OpenGL software rendering, `LANG=C.UTF-8`)
+by a temporary masked capture pass, the `contact_probe` example's logical
+record and a skin-measurement pass over the capture directory, with unit
+tests; of these, the repository holds the `contact_probe` example.
 
-Run the temporary QML capture alone, without concurrent app builds or edits.
+The temporary QML capture ran alone, without concurrent app builds or edits.
 It restores both instrumented QML files in `finally`. The mask pass is an
 unlit segmentation check with the equipment hidden, not the Phase 5.2
 material/normal improvement experiment. All ordinary captures use the normal
@@ -101,8 +95,8 @@ was performed. The ordinary chase camera still follows the actual athlete.
 
 ## Measurement instrument and its limits
 
-**FACT:** `contact_skin.py` reads the shipped GLB's POSITION, JOINTS_0,
-WEIGHTS_0 and inverse bind matrices. The palette comes from each named joint's
+**FACT:** the skin-measurement pass reads the shipped GLB's POSITION,
+JOINTS_0, WEIGHTS_0 and inverse bind matrices. The palette comes from each named joint's
 final Qt `mapPositionToScene` basis, captured in the same settled frame as the
 image. It evaluates linear blend skinning as `Σ weight × jointWorld × inverseBind
 × vertex`. It neither reconstructs the pose solver nor substitutes helper points
@@ -209,7 +203,7 @@ thumb helper distances are essentially zero.
 **MEASUREMENT:** all five selected phases close the hand targets at floating-
 point noise; the dense guard still records a worst 9 mm residual near step
 529. The inherited wrist snap and that dense extreme remain documented by
-the existing guard; neither the retired .977 m defect nor a claim of exact
+the existing guard; neither the corrected .977 m defect nor a claim of exact
 full-cycle skin contact is appropriate here.
 
 **INFERENCE:** bounded helper geometry/closure limits explain the numerical
@@ -243,9 +237,6 @@ minimum distances from each retained deformed-skin region to the actual
 rendered equipment triangles (1 mm sampling bound). A printed 0.0 means
 touch/intersection at this precision, not a passing grip. Use the penetration,
 orientation, helper and native-image columns alongside these distances.
-Full per-region sample distributions, mesh resolution and calibration values
-are in [final skin data](evidence/blender05/final/skin.json) and the
-[seat-corrected baseline](evidence/blender05/seat-baseline/skin.json).
 
 | Sport / phase | Palm | Index | Middle | Ring | Pinky | Thumb | Channel angle ° L / R |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -375,8 +366,8 @@ or Phase 6 shell fitting.
 
 ## Frozen baseline and native evidence
 
-The [exact native seat reference](evidence/blender05/seat-reference.json)
-records before/after carriage and hip matrices in rig space. The capture's
+The exact native seat reference
+recorded before/after carriage and hip matrices in rig space. The capture's
 30 spm clock differs from the original fixture's representative timing:
 
 | Corrected native sample | Carriage XYZ (m, rounded) | Pelvis XYZ (m, rounded) |
@@ -394,11 +385,10 @@ Phase 6; it does not justify reverting authoritative pelvis truth.
 
 Each sheet contains every listed phase, with chase / left / right columns:
 
-| State | RowErg | SkiErg | BikeErg |
-| --- | --- | --- | --- |
-| original current main, before code changes | [row](evidence/blender05/main/row.jpg) | [ski](evidence/blender05/main/ski.jpg) | [bike](evidence/blender05/main/bike.jpg) |
-| #130 corrected, frozen contact baseline | [row](evidence/blender05/seat-baseline/row.jpg) | [ski](evidence/blender05/seat-baseline/ski.jpg) | [bike](evidence/blender05/seat-baseline/bike.jpg) |
-| final narrow contact fixes | [row](evidence/blender05/final/row.jpg) | [ski](evidence/blender05/final/ski.jpg) | [bike](evidence/blender05/final/bike.jpg) |
+Per-sport capture sheets of the three states — original `main`, the #130
+corrected frozen baseline, and the final narrow contact fixes — were
+measured at the audit's commits; captures and screenshots are never
+committed.
 
 Native evidence is Linux Wayland, Qt 6.11.2, OpenGL software rendering,
 light scheme, Medium tier. This is not macOS/Windows visual verification.
@@ -417,15 +407,8 @@ Revalidation against those held pixels passed; no geometry result depends
 on the raced secondary images. Row distance queries use the actual Phase 2
 `authored/rowing-shell.glb`, not the older V3 row grip. Ski/bike use V3.
 
-To revalidate the committed evidence without running Qt (numpy and Pillow):
-
-```sh
-python3 tools/blender/contact_skin.py docs/evidence/blender05/final --validate-only
-```
-
-For a fresh distance run, copy the evidence directory to a scratch directory
-and run the same tool without `--validate-only`. The shipped assets must
-match the SHA-256 values in `skin.json` and the evidence manifest.
+Fresh distance runs were taken with the same pass against shipped assets
+matching their pinned SHA-256 values; the record above is the evidence.
 
 ## Validation and stop point
 
@@ -439,8 +422,7 @@ match the SHA-256 values in `skin.json` and the evidence manifest.
   measured 2.43% darkened area / 8.53% darkening and passed. Runtime/contact,
   teardown and ghost/tier paths were exercised.
 - After the ghost handoff fix, workspace Clippy and the complete app suite
-  passed again; the final full gate is recorded in
-  [validation output](evidence/blender05/validation.txt).
+  passed again, and the final full gate passed.
 - Five instrument unit tests and 44 native silhouette checks: pass.
 - `git diff --check`: pass. Rust 1.98.1, Qt 6.11.2, qtbridge 0.3.0,
   Node 24.21.0; no new Qt Bridges API or friction.

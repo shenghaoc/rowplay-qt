@@ -1931,7 +1931,7 @@ mod tests {
     #[test]
     fn thumb_end_press_uses_the_pad_allowance() {
         // With a flat handle end the thumb presses axially; its report is an
-        // axial distance and the radial pad flesh no longer applies.
+        // axial distance and the radial pad flesh does not apply.
         let closure = solve_hand_grip_closure(&chains_with_thumb(), &options(0.02, Some(0.01)));
         let thumb = closure
             .contacts

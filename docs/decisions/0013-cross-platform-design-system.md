@@ -316,8 +316,8 @@ them follow the UI language in the platform's wording:
   window gains focus, or the next launch. That is read from Qt's source
   (`docs/qt-bridges-notes.md`) and on macOS 26.7.2: after a live switch
   from English to German only Settings… read "Einstellungen …", and once
-  the window had lost and regained focus every item was German
-  (`docs/evidence/macos-app-menu/`). The app does not force a rebuild: the
+  the window had lost and regained focus every item was German. The app
+  does not force a rebuild: the
   owner asked for a note rather than a workaround (#80).
 - **Qt's other strings follow too.** Key names in the toolbar's tooltips
   are Qt's (`Shortcut.nativeText`), so they read "Abspielen (Leertaste)"

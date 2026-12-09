@@ -22,9 +22,10 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
 ## Numerical acceptance
 
 - [x] Before any oar, oarlock or stretcher fit, record what the web's
-  authored athlete renders for the RowErg oar solve (AGENTS.md: write the
-  web-derived fixture first). a retired generator (ADR 0020) →
-  `tests/fixtures/replay-athlete-oar-parity.json` (refs #163, 2026-12-02).
+  authored athlete renders for the RowErg oar solve. The figures were
+  measured on the driven web (a route ADR 0020 closes; the repository
+  holds no such fixture) and are quoted where used (refs #163,
+  2026-12-02).
 - [x] Decide the RowErg arm law (2026-12-02). The port keeps its own: it
   orients the hand from the rendered skeleton's forearm, and the web's law
   (settled-offset origin, structural reach, corrected second pass) is built

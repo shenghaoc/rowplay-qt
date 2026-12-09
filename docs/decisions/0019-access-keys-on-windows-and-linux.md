@@ -3,7 +3,7 @@
 Status: accepted (2026-12-02), phase 1 of #104: the infrastructure, the
 menus and the dialogs. The screens' push buttons and the settings rows are
 phase 2. Refines ADR 0015 decision 2: one property of the style's own label
-is set, and nothing the style draws is replaced. Amended by [ADR 0020](0020-venues-vendored-rowplay-code-is-read-not-run.md): the catalogues are now maintained directly (the generator, its letter table and the `i18n_parity` test described below are removed); the per-language letters and the contexts below stay as the rules a reviewer applies.
+is set, and nothing the style draws is replaced. Amended by [ADR 0020](0020-venues-vendored-rowplay-code-is-read-not-run.md): the catalogues are maintained directly, and the per-language letters and the contexts below are the rules a reviewer applies.
 
 ## Context
 
@@ -52,10 +52,9 @@ wait for Alt.
 
 ## Decision
 
-1. **The letters are data in the generator.** `tools/convert-locales.mjs`
-   holds `ACCESS_KEYS`, a table of the desktop supplement: one row per key
-   (a web key or a supplement id), one letter per language, for all six. It
-   writes a parallel id per key, `desktop.mnemonic.<key>`, into every
+1. **The letters are data in the catalogues.** Each access key (a web key
+   or a supplement id) has one letter per language, for all six, carried as
+   a parallel id per key, `desktop.mnemonic.<key>`, in every
    catalogue:
    - en, de, es and fr put `&` before the first occurrence of the letter,
      in either case (`&Replay`, `Ab&melden`).
@@ -67,13 +66,11 @@ wait for Alt.
      never lands in text the app substitutes.
    - The letter must be ASCII alphanumeric, the key a web key or a
      supplement id, the language one of the six, and the letter must occur
-     in its string outside its placeholders. Any failure stops the
-     generator, so the catalogues are never written with a bad letter.
-   - Nothing is hand-edited, and the web ids stay as they are. The access
-     ids are supplement ids: each carries the supplement's note, and
-     `i18n_parity` reads them from the table, so it fails on a marked id the
-     table does not declare and on an unmarked one it does (source map,
-     "Desktop supplement").
+     in its string outside its placeholders; a violation is a defect the
+     review catches (`i18n/README.md`).
+   - The web ids stay as they are. The access ids are supplement ids: each
+     carries the supplement's note and a row under the source map's
+     "Desktop supplement".
 2. **QML asks with `Tr.m(id)`.** It returns the access text on Windows and
    Linux, and the plain text on macOS (`Tr.accessKeys`), so macOS never sees
    a `&`. `Accessible.name` keeps `Tr.t(id)`, so a screen reader hears the
@@ -101,9 +98,9 @@ wait for Alt.
    - **zh and ja.** With the underline off, the label drops the whole
      `(R)`, so a button would change width each time Alt is pressed. On
      Windows that bracket is always shown.
-6. **The contexts are listed, and tested.** An access key acts within a
+6. **The contexts.** An access key acts within a
    window, a dialog or an open menu, so a letter has to be unique there.
-   `crates/rowplay-viewmodel/tests/i18n_parity.rs` lists the contexts:
+   The contexts:
    - the application menu: Dashboard, Search, Reload, Account & data,
      About;
    - the sort menu: date, distance, time, pace, power, read from
@@ -139,8 +136,8 @@ wait for Alt.
 - Every key in the table needs a letter checked by a speaker of the
   language. en, zh and ja reuse the English letter. de, es and fr were
   chosen for this change and are listed in its pull request for review.
-- When the web renames a key, the generator stops on the stale row; the row
-  is renamed with it.
+- When the web renames a key, the `desktop.mnemonic.<key>` id is renamed
+  with it.
 - Phase 2 adds the screens' push buttons and the settings rows. A row's
   letter sits in its label and acts on its control, KDE's buddy pattern;
   Qt Quick has no buddy, so each row binds its letter with a `Shortcut`.
@@ -176,7 +173,7 @@ wait for Alt.
     "Platforms and tooling").
   - Reproduced on Linux with `QT_QUICK_CONTROLS_STYLE=FluentWinUI3`. The
     gate now reopens each menu before pressing its letter, and counts the
-    item's `triggered`, so the active field's line can no longer pass
+    item's `triggered`, so the active field's line cannot pass
     without a trigger. Reverting that failed the sort menu's lines in
     FluentWinUI3 again; after the rebase a quick walk in FluentWinUI3
     passed all 20 lines.

@@ -2,7 +2,7 @@
 
 Loads the Phase 6a baked venues into the replay scene, binds the quality-tier
 texture sets to them, extends the gate, and re-measures performance with the
-venues present. Layered on PR 6a (branch `phase-06a-venue-bake`).
+venues present. Layered on Phase 6a, the venue bake.
 
 ## R1 — Loading
 
@@ -73,14 +73,11 @@ venues present. Layered on PR 6a (branch `phase-06a-venue-bake`).
   against the vendored contracts (read from `assets/replay/venues/`), per
   sport — a missing line, a wrong count, or a `replay venue FAILED` line
   fails the walk. There is no fallback path.
-- R4.2 The per-sport gate screenshots (`replay-row/-ski/-bike`) now contain
-  the venue; the existing render assertions (size, colour diversity) and the
-  shadow-luminance margin stay. If the venue shifts the luminance regions,
-  the sample fractions are re-derived from the new deterministic framing and
-  the change is recorded in the test comment (5b lesson). *Superseded
-  2026-09-25 (round 2's shadow-check PR, #99):* the per-sport region margin
-  measured albedo, not a shadow, because the per-sport captures are Medium,
-  where nothing casts shadows. The shadow check now compares the rower at
+- R4.2 The per-sport gate screenshots (`replay-row/-ski/-bike`) contain
+  the venue; the existing render assertions (size, colour diversity) stay.
+  A per-sport region margin would measure albedo, not a shadow, because the
+  per-sport captures are Medium,
+  where nothing casts shadows (#99). The shadow check compares the rower at
   High (`replay-row-high`) with its twin captured with the key light's
   shadow off (`replay-row-high-unshadowed`), after checking that both
   twins' 3D viewports rendered: the shadow must darken at least 1 % of the

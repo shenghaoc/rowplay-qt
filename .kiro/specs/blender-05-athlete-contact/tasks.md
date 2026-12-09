@@ -173,15 +173,15 @@ the corrected Step 0 reference.
   Qt views. Diagnose the lighting contribution separately. This experiment
   cannot excuse genuinely bad geometry or deformation.
 
-[Audit report and evidence](../../../docs/blender-phase5-athlete-audit.md)
-record the source comparison, bilateral hand overlays, topology/weights,
-native deformation and controlled presentation experiment. That audit selected
+The audit recorded the source comparison, bilateral hand overlays,
+topology/weights, native deformation and controlled presentation experiment
+(ADR 0021 carries what it decided). It selected
 no route, budget or production refinement; the later owner choice is below.
 
 ## Phase 5.3 — Recommendation and owner checkpoint
 
-The [Phase 5.3 recommendation](../../../docs/blender-phase5-athlete-recommendation.md)
-records the route analysis, the reuse decisions and the budget.
+The Phase 5.3 recommendation analysed the routes, the reuse decisions and
+the budget; ADR 0021 records its outcome.
 **Owner decision accepted on 2026-09-27; Phase 5.4 authorized.**
 
 - [x] Recommend one route, with evidence and tradeoffs:
@@ -203,8 +203,8 @@ records the route analysis, the reuse decisions and the budget.
   and closure parameters, and all current skin-weight values are not, and
   are re-derived against the final mesh.
 - [x] Establish an explicit athlete triangle budget **before substantial
-  modeling**, with counting scope and validation recorded. The old exemption
-  from a replacement-rower budget is superseded. Approved:
+  modeling**, with counting scope and validation recorded. There is no
+  replacement-rower budget exemption. Approved:
   60,000 exported-triangle target, 75,000 hard ceiling,
   complete-athlete exported-GLB counting scope, regional allocation
   guidance and machine validation. Regional guidance is neither independent
@@ -224,9 +224,9 @@ textures, scans, likenesses or user images. No commit may incorporate the CC0
 source without ADR 0021's decision: the decision lands in the commit that first
 brings the source in. Use the existing
 pinned reference bytes after verifying their hash, not a new download.
-The [Phase 5.3 recommendation](../../../docs/blender-phase5-athlete-recommendation.md)
-records each route's ADR 0002 path and verifies the reviewed CC0 base's
-current upstream terms; it imports nothing, and the recording obligations
+The Phase 5.3 recommendation recorded each route's ADR 0002 path and
+verified the reviewed CC0 base's
+upstream terms (ADR 0021); it imported nothing, and the recording obligations
 below remain import-time obligations for Phase 5.4.
 
 - [ ] Audit clothing, hair, textures, accessories, morphs and community assets
@@ -281,7 +281,7 @@ of the athlete.
   validate and export the authored source; they do not recreate it.
 - [x] Give the replacement a distinct identity; preserve V4 bytes and old
   audit evidence. Switch build-time Balsam/static Qt integration to the new
-  committed GLB and stop converting/packaging V4 when runtime no longer needs
+  committed GLB and stop converting/packaging V4 once runtime does not need
   it. No normal-build Blender dependency, RuntimeLoader, runtime download,
   new scene discovery or additional per-frame bridge crossing.
   - The switch: `build.rs` reads the skeleton from the athlete's GLB,
@@ -333,10 +333,8 @@ of the athlete.
     shoulders' transition was repainted and the thighs' reach up the back
     cut: over the ten phases the shoulders' compressed share fell from
     14.92 % to 11.09 % on average and the torso's from 3.35 % to 1.51 %,
-    with the hips, elbows, wrists and knees as they were. Both native
-    captures are in
-    [`docs/evidence/blender055/`](../../../docs/evidence/blender055/README.md),
-    and the rebuild record's "Deformation" says what they show.
+    with the hips, elbows, wrists and knees as they were. The rebuild
+    record's "Deformation" says what the two native captures showed.
   - Open: the shoulders (16.92 % compressed at worst), the upper arms (at
     the RowErg mid-drive 7.56 % compressed before and 8.10 % after, over
     the same triangles, and 9.89 % stretched past 2× from 2.37 %) and the
@@ -358,18 +356,14 @@ of the athlete.
   offline reconstruction against native Qt. Pin source/GLB hashes, committed
   instrument ancestry, exact current Cargo executable/OUT_DIR and renderer,
   scheme, tier, replay/pose/camera/equipment state; refuse stale artifacts.
-  - The tools (2026-12-07): `capture_athlete.py` captures the athlete the
+  - The measurement (2026-12-07): a capture pass took the athlete the
     app draws at each sport's phases and its worst wrist steps, with both
-    hands' views and masks; `athlete_masks.py` reads the hand masks from the
-    source's face sets into the capture's directory; `athlete_skin.py`
-    checks the native silhouettes against CPU skinning and measures the
-    deformed skin against the equipment. Their output stays in `build/`
-    (`tools/blender/README.md`, "Capturing the athlete").
+    hands' views and masks read from the source's face sets; a skin pass
+    checked the native silhouettes against CPU skinning and measured the
+    deformed skin against the equipment. Nothing of it is committed.
   - The captures (2026-12-07): one native set on Linux (Xvfb, llvmpipe,
     light scheme, Medium tier), 23 samples plus the SkiErg plant and
-    release from the front and side. `athlete_record.py` keeps the review
-    panels and small tables in
-    [`docs/evidence/blender054/`](../../../docs/evidence/blender054/README.md);
+    release from the front and side;
     the native and CPU silhouettes agree (IoU at least 0.9875). The skin
     and deformation figures are the rebuild record's "Layer B", and those
     worse than before are on its Layer C list. Contact tolerances are not
@@ -397,8 +391,7 @@ of the athlete.
       The closure holds them in place of the web's radii, and the channel
       centre takes each surface's seat radius. The hand targets, arms and
       wrists that follow the channel are re-pinned. The skin capture
-      after A2 is taken
-      ([record](../../../docs/evidence/layer-c-grip-surfaces/README.md)),
+      after A2 is taken,
       and the acceptance is not met: the counts and the skin agree on 6,
       7 and 4 of 10 digits. Beyond the RowErg and BikeErg thumbs (B),
       with no step yet: the BikeErg ring fingers and pinkies 2.4 to 2.8 mm

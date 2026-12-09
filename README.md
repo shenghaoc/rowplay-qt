@@ -51,8 +51,8 @@ are the phase summaries as each landed.
   float over the scene and hide while it plays.
 
 - **Phase 5a — replay assets and scene:** the rowplay V3 rig pack, the web's
-  hero athlete (removed since; the app draws the modelled athlete of Blender
-  Phase 5.4) and Poly Haven environment textures vendored with provenance and a SHA-256
+  hero athlete (the app draws the modelled athlete of Blender
+  Phase 5.4 instead) and Poly Haven environment textures vendored with provenance and a SHA-256
   pin; a Qt-free V3 contract validator with named-slot errors; the
   material-role, venue-palette and anchor tables in `rowplay-viewmodel`;
   `build.rs` converting both packs with Qt's `balsam` into a generated QML
@@ -90,27 +90,15 @@ are the phase summaries as each landed.
 
 See [`docs/roadmap.md`](docs/roadmap.md) for every phase.
 
-![Phase 0 smoke scene](docs/screenshots/phase-00-smoke.png)
-
-The current UI on macOS, with demo data. Standard controls are each
-platform's own: the macOS style here, FluentWinUI3 on Windows and Fusion on
-Linux. The content (charts, metric colours, tiles, the replay) is the same
-everywhere ([ADR 0015](docs/decisions/0015-native-qt-styles.md),
-[design system](docs/design-system.md)). It follows the system's light or dark
-scheme (pinned here with `ROWPLAY_FORCE_COLOR_SCHEME`).
-
-| Dashboard | Workout detail, dark |
-| --- | --- |
-| ![Dashboard](docs/screenshots/ui-dashboard.png) | ![Workout detail, dark scheme](docs/screenshots/ui-detail-dark.png) |
-
-| Settings | Replay, RowErg |
-| --- | --- |
-| ![Settings](docs/screenshots/ui-settings.png) | ![Replay, RowErg, with the playback controls shown](docs/screenshots/ui-replay-row.png) |
-
-The replay in the dark scheme. Its playback controls hide while it plays and
-come back when the pointer moves:
-
-![Replay, RowErg, dark scheme](docs/screenshots/ui-replay-row-dark.png)
+Standard controls are each platform's own: the macOS style, FluentWinUI3 on
+Windows and Fusion on Linux. The content (charts, metric colours, tiles, the
+replay) is the same everywhere
+([ADR 0015](docs/decisions/0015-native-qt-styles.md),
+[design system](docs/design-system.md)), and follows the system's light or
+dark scheme. No screenshots are committed: every CI run uploads the gate
+walk's capture of each screen — the `screenshots` artifact, with the
+replay's phase shots as `screenshots-phase` — so the current UI is in the
+latest [CI run's artifacts](https://github.com/shenghaoc/rowplay-qt/actions/workflows/ci.yml?query=branch%3Amain).
 
 ## Requirements
 
@@ -225,7 +213,7 @@ and started from a terminal it prints nothing.
 
 Debug builds stay console programs and print as usual. So does a release
 build with `--config profile.release.debug-assertions=true`, as CI's
-release gate (`ci.yml`) and `tools/kde/kdeacc/gates.py` build it. That is
+release gate (`ci.yml`) builds it. That is
 fine but not required: redirected output reaches the gate from either
 subsystem, as the launch check shows. Keeping the gate builds as console
 programs mainly keeps them behaving like the debug walk.

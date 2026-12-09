@@ -134,8 +134,8 @@ overrides:
 
 Fmt and both clippy scopes passed. `cargo test` passed 585 tests (two
 existing ignored tests); app tests excluding the separately run native
-walk passed 27 tests. The focused grouping regression passed, and all three
-`i18n_parity` tests passed. `git diff --check` passed. No product fix or
+walk passed 27 tests. The focused grouping regression passed, and the
+catalogue parity tests passed. `git diff --check` passed. No product fix or
 functional change was needed for this verification.
 
 The existing Shortcut multiple-binding diagnostic and Qt Graphs axis-colour

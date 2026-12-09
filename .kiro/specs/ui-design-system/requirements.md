@@ -14,8 +14,8 @@ Apple-HIG pass (#47). It is delivered as a stack of seven PRs
   requirement below names a Rust change, and except 1/7's pre-existing
   defects that lived in Rust (the stroke pace axis, the trend chart's date
   list and the splits table rows: #48, #51 and #59).
-- R0.2 No new strings. Every `Tr.t` id is an existing web key
-  (the retired `i18n_parity` test (ADR 0020)), and `i18n/*.ts` is never edited. Where Qt supplies a
+- R0.2 No new strings. Every `Tr.t` id is an existing web key, and the
+  catalogues gain no id. Where Qt supplies a
   title (the macOS menu-item roles), Qt's own catalogues translate it. The
   one app-owned translation is of Qt's string, not a web key: the
   Preferences item's title in the platform's wording, "Settings…" and its
@@ -212,7 +212,7 @@ Apple-HIG pass (#47). It is delivered as a stack of seven PRs
 
 - R9.1 `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets
   -- -D warnings`, `cargo test --workspace` under `ci.yml`'s Linux recipe
-  (Xvfb + Mesa) including the gate, the retired `i18n_parity` test (ADR 0020) and `asset_hashes`, and
+  (Xvfb + Mesa) including the gate and `asset_hashes`, and
   `git diff --check`, all with exit status 0.
 - R9.2 Before and after captures in light and dark for the screens a PR
   touches, in its PR body, with pixel statistics read before any visual

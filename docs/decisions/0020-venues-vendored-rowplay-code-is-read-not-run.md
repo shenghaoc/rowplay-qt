@@ -1,7 +1,7 @@
 # ADR 0020 — rowplay's code is read, never run; venues are vendored assets
 
-Status: accepted (2026-12-07, owner-directed). Supersedes ADR 0010 (the venue
-baking route). Amends ADR 0005 (its "bake with the web exporter" half), ADR
+Status: accepted (2026-12-07, owner-directed). Amends ADR 0005 (its "bake
+with the web exporter" half), ADR
 0011 (the `tools/vendor-venues.py` consequence) and ADR 0019 (the generated
 catalogues and the `i18n_parity` test).
 
@@ -11,8 +11,7 @@ rowplay-qt grew a set of Node tools that execute rowplay's TypeScript to
 produce things this repository then trusts:
 
 - `tools/bake-venues/` ran the web's `renderer3dEnvironment.ts` headless under
-  Node and baked the venues to `.glb` (ADR 0010), checked nightly by
-  `venue-bake-check.yml`;
+  Node and baked the venues to `.glb`, re-checked by a nightly workflow;
 - thirteen `tools/*.mjs` generators and Studio's
   `export_rowplay_native_parity.mjs` evaluated the web's avatar, motion graph,
   stroke model and renderer and recorded what they returned as parity fixtures;
@@ -40,8 +39,8 @@ pinned reference checkout it needs is not part of the repository.
    with hand-computed expectations, and the small Studio-semantics files whose
    provenance cannot be shown to be a run (listed in `PROVENANCE.md`). The
    fixtures recorded from the running web, the tests that asserted only against
-   them, and their harness are removed. `tools/vendor-fixtures.py` only copies
-   Studio's files.
+   them, and their harness are removed. The fixtures that remain are plain
+   copies of Studio's files.
 3. **`i18n/*.ts` are the source of truth.** The Linguist catalogues are edited
    directly; there is no generator and no regeneration test. The id scheme (the
    web's dotted keys, empty `<source>`, English in `<oldsource>`) and the
@@ -66,13 +65,13 @@ pinned reference checkout it needs is not part of the repository.
 
 ## Consequences
 
-- The claim ADR 0010 made, that the venues are byte-reproducible from the
-  pinned reference, no longer exists and is not tested. Bytes still cannot
+- The venues are not claimed to be byte-reproducible from the pinned
+  reference, and that is not tested. Bytes still cannot
   drift silently: every file stays SHA-256-pinned.
 - Parity coverage shrinks where it rested on run-derived corpora: the motion
   graph, the 2D kinematics projections, the equipment and grip closures, the
   rig-phase calibrations, the stroke-model pipeline and the V4 / athlete oar /
-  hull roll / venue shadow oracles no longer have a fixture. The pull request
+  hull roll / venue shadow oracles have no fixture. The pull request
   that removed them lists every deleted test and the behaviour it covered, so
   coverage can be rebuilt from the source (by reading it) test by test. The
   ports' own unit tests, which re-express `*.test.ts` suites, remain.

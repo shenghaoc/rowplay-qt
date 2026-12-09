@@ -222,7 +222,7 @@ that delivers it.
       token;
     - one prominent or destructive button at a time;
     - the live-mode panel as a section.
-  - [x] T5.2 The timezone note is the row's detail, no longer a hover-only
+  - [x] T5.2 The timezone note is the row's detail, not a hover-only
     tooltip (#63).
   - [x] T5.3 The logout confirmation: an AppDialog with web-string
     PushButtons in the platform order. The gate opens it (it logs a marker
@@ -286,12 +286,10 @@ that delivers it.
     `ToolbarButton` now claims Space while focused (T2.10). The spec's
     layer list and R2.1 now name `AppSlider`.
 - [x] T7 (7/7 `ui/07-docs`) R8.2, the roadmap outcome, the README
-  screenshots; #47 superseded, with links to the stack.
-  - [x] T7.1 README: one current set of five screenshots (256-colour PNGs,
-    240 KB) replaces `docs/screenshots/phase-04-*` (514 KB). The Phase 5a
-    replay shots leave the README but stay on disk: the Phase 5a spec
-    records the row, ski and bike captures, and
-    `phase-05a-replay-row-dark.png` is now referenced nowhere. The status list gains a design-system bullet.
+  gallery, with links to the stack.
+  - [x] T7.1 README: the gallery points at CI's uploaded captures (the
+    repository commits no screenshots). The status list gains a
+    design-system bullet.
   - [x] T7.2 AGENTS.md: the shared-controls rule beside the QML style
     line, and three operational lessons (a capture's alpha; thresholds
     compared unrounded; a fix aimed at one configuration checked in all
@@ -502,7 +500,7 @@ first. A stack of five PRs, merged bottom-up: `ui/focus-ring-high-contrast`
   - [x] T13.2 Each catalogue carries an app-owned `MAC_APPLICATION_MENU`
     title for "Preferences..." (`src/macos_app_menu.rs`); the English one
     pins all seven of Qt's application-menu titles, since `qtbase_en.qm` is
-    empty. Not a `Tr.t` id: the retired `i18n_parity` test (ADR 0020) is unaffected.
+    empty. Not a `Tr.t` id: it lives outside the web key set.
   - [x] T13.3 The gate asks Qt's `MAC_APPLICATION_MENU` context for About,
     Preferences and Quit after each live switch, through all six languages
     and back to English, and asserts the titles (every walk, on Linux,
@@ -510,20 +508,19 @@ first. A stack of five PRs, merged bottom-up: `ui/focus-ring-high-contrast`
     Windows is in the ANSI code page.
   - [x] T13.4 The wording checked against TextEdit's application menu in
     each language, and the packaged bundle's menu read at start-up in all
-    six languages (`tools/package/macos-app-menu.py` in `release.yml`'s
+    six languages (on `release.yml`'s
     macOS leg, macOS 26.7.2): every Settings title matches TextEdit's,
     German's space before the ellipsis included.
   - [x] T13.5 Qt's key names follow the language as well: tooltips read
     them through `Tr.keys`, so they follow a live switch (the gate checks
     Escape's after every switch), and the gate's keyboard contract sends
     chords from `portableText`, which Qt does not translate.
-  - [x] T13.6 The bundle's menu read across a live switch, and captures of
-    the open menu in English and German (`docs/evidence/macos-app-menu/`).
-    The script opens the settings with ⌘,, scrolls them to the language
-    picker, picks Deutsch with a click, two Down presses and Return, and
-    reads the menu. Right after the switch only Settings… had changed;
+  - [x] T13.6 The bundle's menu read across a live switch, in English
+    and German: the settings opened with ⌘,, scrolled to the language
+    picker, Deutsch picked, and the menu read. Right after the switch
+    only Settings… had changed;
     once Finder had taken focus and given it back, every item was German,
     as Qt's source says. No restart is needed: the window's next focus
-    change is enough. What the script had to work around to drive Qt
-    Quick through macOS accessibility is in the bridge notes' role-items
-    entry.
+    change is enough. What driving Qt
+    Quick through macOS accessibility had to work around is in the bridge
+    notes' role-items entry.

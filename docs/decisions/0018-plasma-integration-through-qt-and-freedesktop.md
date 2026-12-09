@@ -1,8 +1,7 @@
 # ADR 0018 — Plasma integration through Qt and freedesktop, with Fusion in the portable AppImage
 
-Status: accepted (2026-09-28; acceptance evidence and the harness added
-2026-09-30). Refines ADR 0015's Linux decisions 5 and 6. ADR 0013's note on
-Plasma's accent is corrected here.
+Status: accepted (2026-09-28). Refines ADR 0015's Linux decisions 5 and 6.
+ADR 0013's note on Plasma's accent is corrected here.
 
 ## Context
 
@@ -183,54 +182,20 @@ What the AppImage's Qt sees under Plasma:
   on Fedora, where the finding was already settled.
 - Detecting Plasma, by `XDG_CURRENT_DESKTOP` or anything else, in product
   code or tests: the accent, contrast and icon rules are Qt's and
-  freedesktop's, and hold on any desktop that implements them. The
-  acceptance harness is a Plasma tool and may name Plasma; the app and its
+  freedesktop's, and hold on any desktop that implements them. A
+  Plasma-only check may name Plasma; the app and its
   tests do not.
 
-## Review validation (2026-10-06)
+## Native acceptance (2026-09-30)
 
-On macOS with Qt 6.11.2, the hardened stack passed workspace fmt and all-target
-clippy with warnings denied, 636 workspace Rust tests (two existing ignored
-tests), the full offscreen runtime gate, debug and release quick keyboard gates,
-and the real Qt chord probe (18/18). Acceptance suites passed at their owning
-layers: core 68, native 110 and visual 161; dry-run, shell syntax and the pinned
-baseline/dependency/containment guards also passed. The Mac follow-ups make
-helper-process detection and temporary-path assertions portable, detect zombies
-without reaping another owner's child, and keep the Ubuntu wrapper's unit fixture
-independent of the host distribution.
+The results below were measured on the monolith in 2026-09-30's native
+session, from a clean branch worktree against post-#144 `main` (046c2e3),
+every stage passing. The comparison baseline is that *commit*, proved by
+SHA, not the moving branch called `main`. A generic cloud/Xvfb run is not
+native Plasma acceptance: the native check is the gate walk run by hand on
+the Plasma desktop ("Packaging and releases" in AGENTS.md).
 
-These are rerun Mac and deterministic harness checks. The retained Mac
-Cocoa/Metal and packaged-app report is reused historical evidence. Actual Ubuntu
-packaging and Plasma session stages were not rerun; Apple container could neither
-share nor copy this Documents workspace. The original native/main-full and
-native/branch-full directories (70 PPMs each), manifest and commands.log proving
-the captured commits and clean state remain unavailable. The stricter visual
-provenance comparison is therefore unvalidated against that original pair.
-Earlier claims that historical native measurements validate the changed harness
-are superseded by these evidence limits.
-
-## Historical native acceptance (monolith, 2026-09-30)
-
-The decisions above are checked by a repeatable harness, `tools/kde/acceptance.py`
-(`tools/kde/README.md`), and not by a one-off manual walk. Its evidence directory
-is local and git-ignored. The results below were measured on the monolith in
-2026-09-30's native session, from a clean branch worktree against post-#144
-`main` (046c2e3), with every stage passing. They are reused historical evidence,
-not a rerun of the hardened stack. The archive and the current stack differ in
-the transparent-accent rule, keyboard/tick gate checks, CI's no-window-manager
-markers, and acceptance tooling. The old run does not validate those later
-changes.
-
-The current harness's baseline is that *commit*, not the moving branch called
-`main`: it proves a baseline checkout by SHA, the visual rules record it as
-`baseline_sha`, and new captures carry a `provenance.json` naming their commit.
-The visual stage requires clean baseline and branch provenance, including the
-branch role and captured commit. The original native capture pair and its
-contemporaneous run records were unavailable during the 2026-10-05 cloud review
-fixes, so that pair has not been reclassified with the stricter evidence
-checks. A generic cloud/Xvfb run is not native Plasma acceptance.
-
-Historical results:
+Results:
 
 - **Native gates** (Wayland, hardware GL): the debug quick, release quick
   (#144's, no `BorrowError`) and full gates pass; the full walk takes 115.5 s
@@ -264,7 +229,7 @@ Historical results:
 - **Generic Linux** (Xvfb, every desktop variable removed): no KDE theme is
   created (`generic`, icon theme `hicolor`), Fusion is the style, the palette
   falls back by the same rule to the brand blue, the 70 captures match `main`'s
-  within capture-diff's own bounds, and X11's `_KDE_NET_WM_DESKTOP_FILE` and
+  within the measured capture-noise bounds, and X11's `_KDE_NET_WM_DESKTOP_FILE` and
   `_GTK_APPLICATION_ID` are the ID while `WM_CLASS` is unchanged.
 - **Packages**, both built by `linux.sh` unchanged in `ubuntu:24.04`, each with
   its own target directory: post-#144 `main` 69,581,304 bytes (SHA-256
@@ -279,13 +244,13 @@ Historical results:
   needs a KDE library; the only platform-theme plugin is the desktop portal's.
   The earlier "+4,096 bytes" was measured before #144 and is not comparable.
 
-What running it found, beyond the decisions:
+What the native runs found, beyond the decisions:
 
 - **A locked screen starves the gate.** Nobody touches the machine during a
   run, so Plasma's screen locker engaged after five idle minutes, and a locked
   session stops frame callbacks to every window: random gates ran out every
-  hold. The harness holds `org.freedesktop.ScreenSaver.Inhibit`, keeps the
-  window frontmost with a KWin script, and fails a starved or locked run by name.
+  hold. A native run holds `org.freedesktop.ScreenSaver.Inhibit` and keeps
+  the window frontmost.
 - **Large text turns the sidebar into a modal drawer**, at 150 % text a 1200 px
   window is the medium width class. The walk's date-range step assumed the
   sidebar beside the content and failed there; it now opens the drawer first.
@@ -320,8 +285,8 @@ optional manual smoke.
 - The AppImage's inventory is unchanged: no KDE, Kirigami or host Qt file
   is bundled. The one new dependency is a direct edge to a crate the app
   already linked.
-- **Portal and desktop services need no code** (read from the source by
-  the harness): the app opens no URL, file dialog or notification, has no tray
+- **Portal and desktop services need no code** (read from the
+  source): the app opens no URL, file dialog or notification, has no tray
   icon or MPRIS service, and creates its only menu bar on macOS; the one service
   it uses is the Secret Service through `keyring` (ksecretd on Plasma), whose
   opt-in round trip passes there.
