@@ -294,9 +294,8 @@ of the athlete.
     2026-12-02); git history keeps their bytes, and the audit evidence
     stays as written. No bridge crossing was added per frame.
   - The checks moved to the athlete: `athlete_checks.rs` records its
-    figures, and the gate expects its digit counts (8/10 on every sport
-    since Layer C step A2; RowErg 8/10, SkiErg and BikeErg 10/10 before
-    it). Worse figures than the old record are the Layer C list
+    figures, and the gate expects its digit counts: RowErg 10/10, SkiErg
+    8/10, BikeErg 8/10. Worse figures than the old record are the Layer C list
     in `docs/blender-phase5-athlete-rebuild.md`.
 - [ ] Preserve plausible source anatomy, preferably with mostly global
   scaling near the existing 1.87–1.90 m hero scale. Record height, shoulder
@@ -381,8 +380,8 @@ of the athlete.
       written to the contract (`digitFlesh`); the closure holds each digit
       by its own stations, with no compression. One exception: on the
       SkiErg and the BikeErg it holds the thumb by its pad alone, not by
-      its middle or end joint. The BikeErg thumb held along its joints is
-      B, not done here. Its figures are the rebuild record's Layer C.
+      its middle or end joint. The BikeErg thumb stays so: its seat is an
+      open item. Its figures are the rebuild record's Layer C.
     - A2, built: the grip surfaces, measured in Rust on the drawn
       equipment's GLBs at build time (`replay::grip_surface`), in each
       hand's closure frame: the RowErg handle a cylinder of 22.35 mm, the
@@ -393,8 +392,7 @@ of the athlete.
       wrists that follow the channel are re-pinned. The skin capture
       after A2 is taken,
       and the acceptance is not met: the counts and the skin agree on 6,
-      7 and 4 of 10 digits. Beyond the RowErg and BikeErg thumbs (B),
-      with no step yet: the BikeErg ring fingers and pinkies 2.4 to 2.8 mm
+      7 and 4 of 10 digits. Beyond the thumbs (B), with no step yet: the BikeErg ring fingers and pinkies 2.4 to 2.8 mm
       off the hood (the skin over a flexed end joint is 1.8 to 2.5 mm
       thinner than its rest flesh, so the 2 mm acceptance cannot be met
       there with rest-pose flesh; measuring the flesh on the posed skin is
@@ -404,10 +402,14 @@ of the athlete.
       under the rule, on a realistic grip, it reaches past the top (the
       nearest seated pose is 19.4 mm off, fully folded). Its seat is open,
       with no step.
-    - B: the thumbs (the RowErg anchor from the hand; the BikeErg thumb
-      held along its joints) and the BikeErg forearm squared
-      from the hood's contact axis. The hood under the ring finger and
-      pinky is measured in A2.
+    - B: the RowErg thumb's opposition derived from the athlete's hand
+      (`grip::row_thumb_on_the_end_face`: −3.38° and −3.32° against the
+      web's 17.18°; the web's 40 mm anchor stays, so the hand targets, the
+      oar, the arms and every finger are unchanged and both thumbs seat,
+      10/10), and the BikeErg forearm squared from the hood's contact
+      axis. The BikeErg thumb is posed as on `main`, its seat an open
+      item ([design § 3](../../../docs/blender-phase5-layer-c-design.md#bikeerg-the-thumb-open)).
+      The hood under the ring finger and pinky is measured in A2.
     - The SkiErg pull: the hand follows its arc, the pole follows the hand
       with a derived tip, and the pole is 83 % of stature. The planted-tip
       law goes. It lands with a rotation-continuity test (D) and is a

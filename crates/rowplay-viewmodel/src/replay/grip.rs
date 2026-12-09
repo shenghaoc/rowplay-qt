@@ -422,8 +422,9 @@ pub fn athlete_closure_flesh(hand: &HandConstants) -> (FingerFlesh, StationFlesh
 /// cylinder, the athlete's own digit flesh ([`athlete_closure_flesh`]) and,
 /// on the SkiErg, the thumb's opposition toward the top of the grip
 /// ([`ski_thumb_toward_the_grip_top`], derived with that flesh on the shaft
-/// under the palm: a cylinder of the measured seat radius), or the web's
-/// when none seats it.
+/// under the palm: a cylinder of the measured seat radius), and, on the
+/// RowErg, the thumb's opposition that seats it on the handle's end face
+/// ([`row_thumb_on_the_end_face`]), or the web's when none seats it.
 #[must_use]
 pub fn athlete_closure_options(
     athlete: &Athlete,
@@ -438,6 +439,11 @@ pub fn athlete_closure_options(
     let (fingers, thumb) = athlete_closure_flesh(athlete.hands.get(side));
     options.finger_flesh = Some(fingers);
     options.thumb_flesh = Some(thumb);
+    if sport == Sport::Rower
+        && let Some(oppose) = row_thumb_on_the_end_face(chains, frame, &options)
+    {
+        options.thumb_oppose = oppose;
+    }
     if sport == Sport::Skierg {
         // The SkiErg thumb lies along the pole toward its handle end (the
         // owner's rule), and the drawn grip ends below it: the straight
@@ -526,8 +532,57 @@ pub fn ski_thumb_toward_the_grip_top(
     }
     // The thumb points along its root's local Y.
     let parallel = side.sign() * (along_y.atan2(along_x) - std::f64::consts::FRAC_PI_2);
+    let step = (options.thumb_oppose - parallel).signum().to_radians();
+    first_on_the_surface(chains, frame, options, parallel, step)
+}
+
+/// RowErg: the thumb's opposition that seats it on the handle's end face,
+/// with the hand held where the web holds it (the end 40 mm thumb-ward of
+/// the channel centre, [`GripSurface::thumb_end_axial`]).
+///
+/// The web's 0.3 rad (`SCULL_THUMB_OPPOSE`) was set on the web's hand. On
+/// this athlete's longer first thumb segment it carries the thumb's knuckle
+/// inside that end, where no flexion brings it back, so the pad cannot rest
+/// on the face. The closure presses the end with the thumb's pad, so the
+/// thumb seats once its knuckle, with its flesh, no longer lies inside the
+/// end. No angle is fitted. From the web's value the opposition turns a
+/// degree at a time, both ways, and the first opposition at which the
+/// closure's own solve seats the thumb is taken, its edge found by
+/// bisection, as [`ski_thumb_toward_the_grip_top`] finds the SkiErg's. The
+/// nearer of the two directions wins. `None` when the thumb never seats
+/// inside a quarter turn either way; the caller then keeps the web's value.
+#[must_use]
+pub fn row_thumb_on_the_end_face(
+    chains: &[HandDigitChain],
+    frame: HandFrame,
+    options: &ClosureOptions,
+) -> Option<f64> {
+    let web = options.thumb_oppose;
+    let step = 1.0_f64.to_radians();
+    let up = first_on_the_surface(chains, frame, options, web, step);
+    let down = first_on_the_surface(chains, frame, options, web, -step);
+    match (up, down) {
+        (Some(up), Some(down)) => Some(if (up - web).abs() <= (down - web).abs() {
+            up
+        } else {
+            down
+        }),
+        (up, down) => up.or(down),
+    }
+}
+
+/// The first opposition from `from`, turning by `step` a time (at most a
+/// quarter turn), at which the closure's own solve puts the thumb's pad on
+/// the surface, its edge found by bisection. `None` when it never does.
+fn first_on_the_surface(
+    chains: &[HandDigitChain],
+    frame: HandFrame,
+    options: &ClosureOptions,
+    from: f64,
+    step: f64,
+) -> Option<f64> {
     let mut trial = options.clone();
-    let mut on_the_pole = |oppose: f64| {
+    let mut on_the_surface = |oppose: f64| {
         trial.thumb_oppose = oppose;
         solve_hand_grip_closure_with_frame(chains, &trial, frame)
             .contacts
@@ -535,15 +590,14 @@ pub fn ski_thumb_toward_the_grip_top(
             .find(|contact| contact.digit == "thumb")
             .is_some_and(|contact| contact.surface_distance.abs() < ON_THE_SURFACE)
     };
-    let step = (options.thumb_oppose - parallel).signum().to_radians();
-    let mut before = parallel;
+    let mut before = from;
     for _ in 0..90 {
         let after = before + step;
-        if on_the_pole(after) {
+        if on_the_surface(after) {
             let (mut off, mut on) = (before, after);
             for _ in 0..24 {
                 let middle = 0.5 * (off + on);
-                if on_the_pole(middle) {
+                if on_the_surface(middle) {
                     on = middle;
                 } else {
                     off = middle;

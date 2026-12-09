@@ -3,7 +3,9 @@
 Status: **decided by the owner on 2026-12-08, as recorded here. Step A,
 the digit flesh, and step A2, the grip surfaces measured on the drawn
 equipment, are implemented ([§ 2](#2-digit-flesh-a),
-[§ 2b](#2b-grip-surfaces-a2)); nothing else is. A2's skin evidence is
+[§ 2b](#2b-grip-surfaces-a2)), and so is the RowErg thumb's opposition, the
+first part of step B ([§ 3](#rowerg-the-thumbs-opposition-from-the-hand));
+nothing else is. A2's skin evidence is
 captured, and its acceptance does not hold: the helper counts and the skin
 still disagree on every sport, at the thumbs and at five other pairs of
 digits ([§ 2b](#acceptance-not-met)).** One decision is
@@ -90,8 +92,10 @@ Three findings changed what Layer C is.
    any sport ([§ 2b](#acceptance-not-met)): besides the thumbs, the BikeErg
    ring fingers and pinkies stand 2.4 to 2.8 mm off the hood, and the
    RowErg pinkies, the SkiErg pinkies and the SkiErg right index leave the
-   grip by 2.0 to 4.0 mm in one sample each. The RowErg and BikeErg thumbs
-   are B's. The SkiErg thumb's seat, the BikeErg wrap's band, the skin
+   grip by 2.0 to 4.0 mm in one sample each. The RowErg thumb is B's, and
+   built: its opposition is derived from the athlete's hand, which seats
+   both thumbs (10/10). The BikeErg thumb is an open item
+   ([§ 3](#bikeerg-the-thumb-open)). The SkiErg thumb's seat, the BikeErg wrap's band, the skin
    over the flexed end joints and the digits at the hand's ends, where the
    equipment moves in the hand, are not yet any step's.
 3. **The thumbs fail for three different reasons**, one per sport: the
@@ -105,7 +109,7 @@ What the owner decided, in the order of work:
 | --- | --- | --- | --- |
 | A | Digit flesh measured on the mesh | none | go ahead |
 | A2 | The grip surfaces measured on the drawn equipment: the RowErg handle, the SkiErg grip with its real top, and the BikeErg hood under each finger | none | go ahead, after A: B's measurements, taken first as a step of their own |
-| B | Thumbs: the RowErg anchor from the hand, the BikeErg thumb held along its joints (the SkiErg thumb's seat left B on 2026-12-08: [§ 3](#skierg-pointing-up-the-pole-past-the-grips-real-top)). With them, the forearm squared from the hood's contact axis (the hood's measurement is A2) | none | go ahead, after A2 |
+| B | Thumbs: the RowErg thumb's opposition from the hand (the anchor stays the web's), the BikeErg thumb (open: [§ 3](#bikeerg-the-thumb-open)); the SkiErg thumb's seat left B on 2026-12-08 ([§ 3](#skierg-pointing-up-the-pole-past-the-grips-real-top)). With them, the forearm squared from the hood's contact axis (the hood's measurement is A2) | none | go ahead, after A2 |
 | C | The SkiErg pull follows the hand's arc, the pole follows the hand, and the pole is 83 % of stature | none | decided; a recorded divergence from the web |
 | D | A rotation-continuity test for the arms | none | go ahead; lands with C |
 | F1 | The clavicle takes about one third of the arm's swing | none | accepted; amends ADR 0022's solver law |
@@ -617,8 +621,9 @@ and middle from 2.3 and 2.2 mm to 1.6 and 1.2 mm, and the SkiErg index at
 the release from 5.6 mm to 2.0 mm. What is left, by cause:
 
 - **The RowErg and BikeErg thumbs (B).** Their skin touches the
-  equipment in every sample while the closure does not seat them (the
-  RowErg anchor; the BikeErg thumb held by its pad alone).
+  equipment in every sample while the closure did not seat them (the
+  RowErg thumb's opposition, built in B; the BikeErg thumb held by its pad
+  alone, open).
 - **The SkiErg thumbs** agree: unseated, and off the grip in every
   sample (13.8 to 30.4 mm). Their seat is open, with no step
   ([§ 3](#skierg-pointing-up-the-pole-past-the-grips-real-top)).
@@ -726,37 +731,112 @@ Its skin distance is 10.9 mm right and 14.5 mm left at the best steps,
 snow and is measured again with
 [the pull](#what-the-decisions-leave-to-the-build).
 
-### RowErg: 20.5 mm into the handle, and open (8/10)
+### RowErg: the thumb's opposition from the hand
 
-One fact explains both. The RowErg thumb presses the handle's flat end. The
-palm is anchored 40 mm inboard of that end (`SCULL_GRIP_ANCHOR_FROM_END`,
-the web hero's hand). On this athlete the thumb's tip starts 14.56 mm on the
-wrong side of where the pad should rest, with the thumb straight (stages 0°,
-0° and 25°, opposition 17.2°). Flexing or opposing it cannot bring it back
-out, so the closure reports no contact, which is the two missing helpers of
-8/10. Less the closure's 9.5 mm allowance, the bone's tip is about 5 mm
-inside the handle's end, and 12.8 to 13.1 mm of pad takes the skin most of
-the way to the 20.5 mm Layer B measured.
+**The fault: 16.6 mm short of the handle's end (8/10 before).** The RowErg
+thumb presses the handle's flat end, 0.04 m thumb-ward of the palm's channel
+centre (`SCULL_GRIP_ANCHOR_FROM_END`, the web hero's hand). The web turns the
+thumb by 0.3 rad (17.18°, `SCULL_THUMB_OPPOSE`), set on the web's hand. On
+this athlete's longer first thumb segment that carries the thumb's knuckle,
+with its flesh, inside the end, and flexing cannot bring it back out: the
+closure reports the thumb 16.61 mm (left) and 16.57 mm (right) short of the
+stop, which is the two missing helpers of 8/10, and the skin lies in the
+handle (20.5 mm inside the grip's labelled cylinder at its deepest, as the
+[rebuild record](blender-phase5-athlete-rebuild.md) has it).
 
-**Decided: go ahead.** The anchor is derived from the athlete's hand: the
-palm sits inboard of the end by the thumb's own axial reach at rest plus
-its measured pad (40 + 14.56 + 13.0 − 9.5), about 58 mm on this athlete
-against the hero's 40. The handle is 320 mm long, so the hand fits. The
-RowErg hand target moves 18 mm along the handle, so the oar's yaw and the
-wrists are re-measured: the radial deviation is 16.77° against a range of
-20° and must stay inside it. It depends on the flesh.
+**Decided (owner, 2026-12-09): derive the thumb's opposition, and keep the
+web's 40 mm anchor.** In sculling the hand sits near the end of the handle
+with the fingers wrapped round it and the thumb capping the end, so the hand
+stays where the web puts it and the thumb turns until it clears the end.
+Moving the hand to the thumb is the other way, and it is measured below and
+not taken.
 
-### BikeErg: 17.8 mm into the hood
+**Built.** `grip::row_thumb_on_the_end_face` derives the opposition as
+`ski_thumb_toward_the_grip_top` derives the SkiErg's, with the athlete's
+measured flesh and on the measured surface, and no angle is fitted. From the
+web's value the thumb turns a degree at a time, both ways, and the first
+opposition at which the closure's own solve puts the pad on the end face is
+taken, its edge found by bisection; the nearer direction wins. On this
+athlete it is −3.38° (left) and −3.32° (right), against the web's 17.18°. At
+it the closure seats both thumbs: its first stage straight, its middle stage
+at the stage's 71.61° limit and its last at 47.39° (left) and 45.18° (right),
+the pad on the face within 0.01 mm. The RowErg's count is 10/10, and the gate
+expects it. The web's value stays the fallback when no opposition within a
+quarter turn seats the thumb.
 
-The thumb hooks under the hood (opposition 89.4°, stages 9.5°, 0° and
-12.9°), and the closure holds only its pad's tip on the hood's cylinder.
-The thumb's joints carry 13.8 to 15.9 mm of flesh and are not held at all,
-so the thumb's length lies inside the cylinder.
+**What moved, against `main`, over the dense sweep** (`contact_probe --dense`,
+2,000 steps per sport): the six thumb helpers on the RowErg, at every step,
+and nothing else on any sport. The hand targets, the residuals, the oar's
+yaw, the wrists, the pelvis and every other joint's local transform are
+bit-identical, on the RowErg, the SkiErg and the BikeErg. So the arms, the
+oar and the hands stand where they did, the radial deviation is as pinned
+(16.76° at most, inside its 20° range), and every finger is posed as before:
+the index finger overhangs the handle's end by what it did (0.8 mm on `main`),
+by construction, since only the thumb's helpers turn.
 
-**Decided: go ahead.** The thumb's joints are held like the fingers' are
-(`wrap_finger_stages`, which the BikeErg already uses for the fingers),
-with the measured flesh. It depends on the flesh, and on what the hood
-really is (next).
+**What the closure does not see.** Its end is a plane, as the web's, not the
+handle's disc. With the knuckle on the face, the pad lies past the rim: its
+flesh stands 12.1 and 12.2 mm from it. The thumb's skin at the derived
+opposition is not measured: the closure's report is, and the fingers' skin is
+as in [§ 2b](#acceptance-not-met), their poses being unchanged. The RowErg
+thumbs' agreement with the skin is open until it is.
+
+**Measured and not taken: the anchor moved to the hand.** With the opposition
+at the web's value, the end can stand as far thumb-ward as the straight
+thumb clears it: 23.38 mm (left) and 23.42 mm (right) of the channel centre,
+where the web's hand is 40. The knuckle sets it. The hand target moves
+toward the end, 16.5 to 16.6 mm, to 796.61 and 796.57 mm from the pivot
+against the web's 780, and both thumbs seat. It also:
+
+- moves the hand targets by up to 66.3 mm (median 17.6 mm, step 728) and
+  turns the oar's yaw by up to 4.8° and 3.0° either side of the tangency
+  near the drive's end (steps 705 to 734 and 884 to 919), where the arm
+  draw asks for a grip about as near as the oar's circle comes and the yaw
+  moves as the square root of the reach's margin
+  ([ADR 0022](decisions/0022-athlete-posed-in-rust.md), item 5), and by
+  less than 0.9° elsewhere;
+- turns the upper arms up to 17.2°, the hands up to 24.0° and the forearms
+  up to 3.9°, and moves the wrist: radial deviation 14.44° (16.76°);
+- leaves the index finger overhanging the end by 17.3 and 17.4 mm (0.7 and
+  0.8 mm before);
+- moves the RowErg pinkies 0.39 to 0.50 mm further off the handle: 4.59 and
+  4.52 mm at the catch (4.09 and 4.02) and 2.19 and 2.12 mm at the worst
+  ulnar step (1.79 and 1.73).
+
+An estimate that the anchor should sit about 58 mm inboard of the end, and
+the hand move 18 mm away from it, had the sign of the knuckle's depth
+reversed: the knuckle starts inside the end, so the anchor that clears it is
+nearer the end, not further.
+
+### BikeErg: the thumb, open
+
+The thumb hooks under the hood: the web's opposition, 89.38°, with the first
+stage at 11.93°, the middle at 0° and the last at 77.34°. The closure holds
+only the pad's tip on the hood's cylinder, and reports it 13.32 mm (left) and
+12.79 mm (right) off, so it does not seat it (8/10). The thumb's joints
+carry 13.8 to 15.9 mm of flesh and are not held at all, so the thumb's
+length lies inside the cylinder (the skin 17.8 mm inside it at its deepest).
+
+**Decided (owner, 2026-12-09): the thumb stays posed as on `main`, and its
+seat is an open item.** Holding its joints along the hood as the BikeErg
+fingers are (`wrap_finger_stages`), with the measured flesh and against the
+measured hood sections, was tried. Three poses are measured, left and right,
+on the posed skin against the drawn hood:
+
+- **The joints held at the web's opposition (89.38°).** The first stage
+  closes to about 46° and the pad leaves the hood: the last segment's skin
+  stands 35.5 mm off it and the middle one's 6.2 mm, the first segment is
+  still 10.8 and 10.7 mm inside, and the thumb sticks out beside the hood.
+- **About 131°.** The closure wraps the thumb along the top of the hood,
+  pointing back.
+- **6.6°.** The web's law for this thumb (seated, hooked under the hood, not
+  outboard of the contact), applied to the held thumb, is met only between
+  6° and 7.25° of opposition (6.25° and 7.25° on the right), and there the
+  pad meets the brake lever.
+
+A real hood grip wraps the thumb round the hood's inner side, and none of
+the three poses does. **The lever is not modelled.** What would seat the
+thumb is open, with no step yet.
 
 ### BikeErg: the hood and the forearm
 
@@ -847,11 +927,11 @@ The order is the order of work. "Flesh" is [section 2](#2-digit-flesh-a),
 | --- | --- | --- | --- | --- |
 | Fingers inside the grip's cylinder | 15.9 mm SkiErg, 15.1 mm RowErg | flesh of 0.9 mm against 8 to 13 mm | flesh | nothing |
 | Helper counts against the skin | differ on all three sports | the same; and the closure's surfaces, the web's radii and not the drawn equipment | flesh (A), then the drawn surfaces (A2); the skin's capture after A2 shows they still disagree, on 6, 7 and 4 of 10 digits agreeing ([§ 2b](#acceptance-not-met)) | nothing |
-| RowErg helpers | 8/10 | the thumbs start inside the handle's end | the anchor from the hand | flesh |
-| Thumb inside the cylinder | 20.5 mm RowErg, 17.8 mm BikeErg | the anchor; the thumb held at its tip only | the anchor; the thumb held along its joints | flesh |
+| RowErg helpers | 10/10 (8/10 before B) | the web's opposition carries the thumbs inside the handle's end | the thumb's opposition derived from the hand (B, built) | flesh |
+| Thumb inside the cylinder | 20.5 mm RowErg (not remeasured after B), 17.8 mm BikeErg | the opposition; the thumb held at its tip only | the opposition (B, built); the BikeErg thumb is open | flesh |
 | SkiErg thumb off the pole | 10.9 and 14.5 mm at best, 26.3 mm at step 1399 | laid along a pole that ends below it; off the snow, the wrist | the rule kept and the grip's top kept (A2: 32.99 mm), so not seated: open, with no step; the worst step with the pull | pull |
 | BikeErg ring finger and pinky off the hood | skin 2.4 to 2.8 mm off after A2 (7.2 and 15.9 mm before); the closure's helpers 1.18 to 1.76 mm | before A2, the closure's hood was an 18 mm cylinder; after it, the posed skin over the flexed end joint is 1.8 to 2.5 mm thinner than the rest flesh ([§ 2b](#acceptance-not-met)) | the drawn hood's section under each finger, given to the closure (A2, built); the candidate later step, the flesh measured on the posed skin, is not decided | flesh |
-| RowErg radial deviation | 16.77°, inside 20° | the forearm is 106.8° from the handle at its widest | no change of its own; re-measured after the anchor moves the hand | thumbs |
+| RowErg radial deviation | 16.76°, inside 20° | the forearm is 106.8° from the handle at its widest | no change of its own: the hand does not move with the thumb's opposition | thumbs |
 | BikeErg ulnar deviation | 32.95°, past 30° on every step | the forearm is 57.0° to 60.4° from the hood's axis, 33° from square, all cycle | square the forearm from the hood's contact axis | nothing; built with B |
 | SkiErg flexion | 53.91° at step 1286 | a closed fist on a carried pole, off the snow | pull: the pole follows the hand, and its attitude off the snow | pull |
 | SkiErg radial deviation | 85.82° at step 627 | the pole 175.8° from the forearm off the snow; 147° at pole-off | the same | pull |
@@ -868,7 +948,7 @@ re-pinned, so each change is judged alone.
 
 Decided by the owner on 2026-12-08:
 
-1. The flesh calibration (A), the RowErg and BikeErg thumbs (B), the
+1. The flesh calibration (A), the RowErg thumb (B), the
    BikeErg hood's measurement and the rotation-continuity test (D) go
    ahead.
 2. The SkiErg pull follows the hand's arc, the pole follows the hand, the
@@ -887,6 +967,10 @@ Decided by the owner on 2026-12-08:
 8. The SkiErg thumb is posed as on `main`, along the pole toward its
    handle end, and reported unseated. The drawn grip's top stays where it
    is.
+9. The RowErg thumb's opposition is derived from the athlete's hand, and
+   the web's 40 mm anchor stays (2026-12-09).
+10. The BikeErg thumb is posed as on `main`, and its seat is open
+    ([§ 3](#bikeerg-the-thumb-open)). The brake lever is not modelled.
 
 Still open:
 
@@ -906,6 +990,8 @@ Still open:
   solved per sport and hand: the RowErg pinkies 4.0 mm at the catch, the
   SkiErg pinkies 3.2 and 3.1 mm at the worst ulnar step, and the SkiErg
   right index 2.04 mm at the release.
+- **The BikeErg thumb's seat**, with no step
+  ([§ 3](#bikeerg-the-thumb-open)): the thumb is posed as on `main`.
 - **The SkiErg thumb's seat**, with no step: under the owner's rule, on
   a realistic grip, the straight thumb reaches past the top. The nearest
   seated pose is 19.4 mm off, fully folded, and 41.3 mm off with flexion

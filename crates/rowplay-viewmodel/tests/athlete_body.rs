@@ -14,6 +14,7 @@
 //!   oar's yaw is solved with the arm and keeps the authored branch.
 
 use rowplay_core::models::Sport;
+use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
@@ -23,7 +24,7 @@ use rowplay_viewmodel::replay::body::{
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 use rowplay_viewmodel::replay::grip::{
     athlete_closure_flesh, athlete_closure_options, athlete_grip_table, athlete_hand_chains,
-    closure_options, ski_thumb_toward_the_grip_top, warped_cycle,
+    closure_options, row_thumb_on_the_end_face, ski_thumb_toward_the_grip_top, warped_cycle,
 };
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_viewmodel::replay::pose::{geometry, rig_targets};
@@ -258,25 +259,25 @@ fn a_step_does_not_depend_on_the_steps_before_it() {
 }
 
 /// The closure seats the four fingers of each hand on every sport, on the
-/// surfaces measured on the drawn equipment, and no thumb:
+/// surfaces measured on the drawn equipment, and the thumb on the RowErg:
 ///
-/// - RowErg: straight, each thumb's tip is already past where its pad would
-///   rest on the handle's flat end, as before the surfaces were measured.
+/// - RowErg: the thumb's opposition is derived
+///   (`grip::row_thumb_on_the_end_face`), so its pad rests on the handle's
+///   flat end, 40 mm thumb-ward of the palm as the web holds it.
 /// - SkiErg: laid along the pole toward the top of the grip, the thumb's pad
 ///   lies beyond the drawn grip's top, which ends the measured surface (it
 ///   seated on the web's pole, which has no end). It is posed on the shaft
-///   under the palm, as before the surfaces were measured, and stays
-///   unseated: an open Layer C item.
+///   under the palm and stays unseated: an open Layer C item.
 /// - BikeErg: the web's opposition leaves the thumb's pad off the drawn
-///   hood, which lies away from where the web's 18 mm cylinder put it.
+///   hood, which lies away from where the web's 18 mm cylinder put it: an
+///   open Layer C item.
 ///
-/// Seating the RowErg and BikeErg thumbs is Layer C step B. The digits are held by the
-/// athlete's measured flesh (step A), so a seated digit's modelled skin, not
-/// its bone, is on the surface.
+/// The digits are held by the athlete's measured flesh (step A), so a seated
+/// digit's modelled skin, not its bone, is on the surface.
 #[test]
 fn the_grip_seats_the_recorded_digits() {
     let (athlete, solver) = athlete();
-    for (sport, contacts) in [(Sport::Rower, 4), (Sport::Skierg, 4), (Sport::Bike, 4)] {
+    for (sport, contacts) in [(Sport::Rower, 5), (Sport::Skierg, 4), (Sport::Bike, 4)] {
         for side in Side::BOTH {
             let table = athlete_grip_table(
                 &athlete,
@@ -289,6 +290,69 @@ fn the_grip_seats_the_recorded_digits() {
             assert_eq!(table.digits, 5, "{sport:?} {side:?}");
             assert_eq!(table.contacts, contacts, "{sport:?} {side:?}");
         }
+    }
+}
+
+/// RowErg: the thumb's opposition is derived from this athlete's hand, with
+/// the hand held where the web holds it (the handle's end 40 mm thumb-ward of
+/// the channel centre, `SCULL_GRIP_ANCHOR_FROM_END`). The web's 0.3 rad
+/// carries the thumb's knuckle inside that end. The derived opposition seats
+/// the thumb's pad on the end face, within a quarter turn of the web's, and
+/// the table uses it.
+#[test]
+fn the_rowerg_thumb_seats_on_the_end_face() {
+    use rowplay_core::replay::row_equipment::{SCULL_GRIP_ANCHOR_FROM_END, SCULL_THUMB_OPPOSE};
+    let (athlete, solver) = athlete();
+    for side in Side::BOTH {
+        let frame = solver.hand_frame(side);
+        let surface = solver.grip_surface(Sport::Rower, side);
+        assert_eq!(surface.thumb_end_axial, Some(SCULL_GRIP_ANCHOR_FROM_END));
+        let chains = athlete_hand_chains(&athlete, side).expect("the hand");
+        // Derived with the athlete's own flesh, as the grip table derives it.
+        let mut options = closure_options(Sport::Rower, side.sign());
+        options.surface = surface.clone();
+        let (fingers, thumb) = athlete_closure_flesh(athlete.hands.get(side));
+        options.finger_flesh = Some(fingers);
+        options.thumb_flesh = Some(thumb);
+        let oppose = row_thumb_on_the_end_face(&chains, frame, &options)
+            .expect("an opposition that seats the thumb");
+        let derived =
+            athlete_closure_options(&athlete, Sport::Rower, side, frame, &chains, surface);
+        assert_eq!(derived.thumb_oppose, oppose);
+        eprintln!(
+            "{side:?} thumb: opposition {:.4} degrees (the web's {:.4})",
+            oppose.to_degrees(),
+            SCULL_THUMB_OPPOSE.to_degrees()
+        );
+        assert!(
+            (oppose - SCULL_THUMB_OPPOSE).abs() < std::f64::consts::FRAC_PI_2,
+            "{side:?}: within a quarter turn of the web's opposition"
+        );
+        let closure = solve_hand_grip_closure_with_frame(&chains, &derived, frame);
+        let thumb = closure
+            .contacts
+            .iter()
+            .find(|contact| contact.digit == "thumb")
+            .expect("the thumb");
+        assert!(
+            thumb.surface_distance.abs() < 1e-4,
+            "{side:?}: the thumb's pad is {:.6} m from the end face",
+            thumb.surface_distance
+        );
+        // On the web's opposition the same thumb is 16 mm short of it.
+        let mut web = derived.clone();
+        web.thumb_oppose = SCULL_THUMB_OPPOSE;
+        let web = solve_hand_grip_closure_with_frame(&chains, &web, frame);
+        let web = web
+            .contacts
+            .iter()
+            .find(|contact| contact.digit == "thumb")
+            .expect("the thumb");
+        assert!(
+            web.surface_distance < -0.015,
+            "{side:?}: the web's opposition leaves the thumb {:.4} m inside",
+            web.surface_distance
+        );
     }
 }
 
