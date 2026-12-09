@@ -260,6 +260,41 @@ pub const FOREARM_PRONATION: RangeOfMotion = RangeOfMotion {
     most_source: ENGSTRAND_2021,
 };
 
+/// The elbow's carrying angle in adults, at full extension with the
+/// forearm supinated: 5 to 15 degrees of valgus.
+///
+/// It is the anatomical angle between the upper arm and the forearm, not
+/// an ISB reading of the rig. A rig's humerus frame is its elbow's own
+/// hinge, so the ISB elbow's second angle reads how far the forearm bends
+/// sideways off that hinge, and a hinge reads 0. The arm solver
+/// (`arm_ik`) bounds that sideways bend by this range's upper end, either
+/// way: a real elbow's sideways angle stays within its carrying angle. The
+/// athlete checks do not apply the bound; they hold the drawn elbow to its
+/// recorded figures. The figures are a typical range: no normative source
+/// with a standard deviation was taken.
+pub const ELBOW_CARRYING_ANGLE: RangeOfMotion = RangeOfMotion {
+    least: Radians::from_degrees(5.0),
+    most: Radians::from_degrees(15.0),
+    least_source: ALSUBAEL_2010,
+    most_source: ALSUBAEL_2010,
+};
+
+/// Alsubael and Hegazy's carrying angle, as Umur and Surucu cite it.
+pub const ALSUBAEL_2010: Source = Source {
+    cited: "Alsubael and Hegazy, \"Radiographic evaluation of the normal elbow \
+             carrying angle in adults\", Journal of Medical Sciences 10 (2010) 40-44",
+    read_in: "Umur and Surucu, \"Association between increased elbow carrying angle \
+             and lateral epicondylitis\", Cureus 14(3) (2022) e22981, Introduction; \
+             the 2010 paper was not read",
+};
+
+/// The least elevation at which the shoulder is read, from 0 and from 180
+/// degrees. Nearer either one the plane of elevation and the axial rotation
+/// of the humerus relative to the thorax turn about nearly one axis (gimbal
+/// lock), and how the split between them falls is not a measurement.
+/// Chosen, not published: 20 degrees.
+pub const SHOULDER_LEAST_ELEVATION: Radians = Radians::from_degrees(20.0);
+
 /// Shoulder axial rotation, internal positive (the third angle of the ISB
 /// humerus relative to the thorax): 130 degrees external to 70 internal.
 /// Inui et al.: external rotation at 90 degrees of abduction, the
@@ -873,6 +908,7 @@ mod tests {
         }
         for range in [
             ELBOW_FLEXION,
+            ELBOW_CARRYING_ANGLE,
             KNEE_FLEXION,
             WRIST_FLEXION,
             WRIST_DEVIATION,

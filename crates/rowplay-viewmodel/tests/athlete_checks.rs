@@ -27,8 +27,8 @@
 use rowplay_core::models::Sport;
 use rowplay_core::replay::joint_angles::{
     ELBOW_FLEXION, ElbowAngles, FOREARM_PRONATION, Radians, RangeOfMotion, SHOULDER_AXIAL_ROTATION,
-    SegmentFrame, ShoulderAngles, WRIST_DEVIATION, WRIST_FLEXION, WristAngles, elbow, hinge,
-    humerothoracic, wrist,
+    SHOULDER_LEAST_ELEVATION, SegmentFrame, ShoulderAngles, WRIST_DEVIATION, WRIST_FLEXION,
+    WristAngles, elbow, hinge, humerothoracic, wrist,
 };
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 
@@ -421,11 +421,8 @@ fn rest_hinge(athlete: &current::Athlete, side: f64) -> V3 {
 }
 
 /// The shoulder is read only between this elevation and 180 degrees less
-/// it. Outside that the plane of elevation and the axial rotation turn about
-/// nearly one axis (gimbal lock), and how the split between them falls is
-/// not a measurement.
-/// Chosen, not published: 20 degrees.
-const LEAST_ELEVATION: Radians = Radians::from_degrees(20.0);
+/// it (`joint_angles::SHOULDER_LEAST_ELEVATION`, 20 degrees, chosen).
+const LEAST_ELEVATION: Radians = SHOULDER_LEAST_ELEVATION;
 
 /// One arm's joint angles at one step, ISB convention.
 #[derive(Clone, Copy)]

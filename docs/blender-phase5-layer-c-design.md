@@ -353,6 +353,54 @@ measurement, not a pass or a fail.
   It is amended when the pull lands, not before: until then it describes
   the solver as built.
 
+### The arm solver the pull is built on (2026-12-09)
+
+`rowplay_core::replay::arm_ik` solves one arm analytically, after Tolani,
+Goswami and Badler (*Graphical Models* 62(5), 2000, 353–388), with the
+feasible swivel intervals inside the joint limits after Kallmann (*Computer
+Animation and Virtual Worlds* 19(2), 2008, 79–91). It has no caller yet; the
+SkiErg pull moves onto it first, then the RowErg and the BikeErg.
+
+- **The closed form.** The elbow's flexion follows from the shoulder–wrist
+  distance alone. The elbow lies on a circle about that line, and the swivel
+  angle places it there: 0 is the elbow's lowest point, and for a forward
+  reach a positive swivel raises it outward. The elbow bends on the plane's
+  normal, so it stays on its hinge: the ISB carrying angle reads 0.
+- **Hard limits.** A swivel is feasible when every ranged joint is inside its
+  published range in the ISB convention (`joint_angles`):
+  - shoulder axial rotation, where the shoulder is read (20° to 160° of
+    elevation);
+  - elbow flexion;
+  - the elbow's sideways bend, within the carrying angle's upper end (15°;
+    Alsubael and Hegazy 2010, as Umur and Surucu 2022 cite it);
+  - forearm pronation;
+  - wrist flexion and deviation.
+
+  A goal with no feasible swivel is `Infeasible`, naming the limit that
+  binds. So is a wrist beyond reach, or one that needs the elbow past its
+  range. The solver never returns a pose past a range.
+- **The intervals.** Each ranged angle meets a range's end where a
+  trigonometric polynomial of the swivel vanishes: first order for the
+  shoulder's rotation, the elevations it is read between and the wrist's
+  flexion, second order for the forearm's pronation and the wrist's
+  deviation (the derivation is in the module's docs). First-order roots are
+  closed form, φ = δ ± acos(−k / R). Second-order roots are isolated by
+  halving the circle until a bound on the second derivative shows that a
+  piece holds no root or is monotone, and found by bracketed Newton steps.
+  The roots cut the circle into arcs, and one evaluation decides each arc.
+  A quartic in tan(φ/2), solved by Ferrari's method, was used first: it lost
+  roots near ±180°, where it is ill-conditioned, so goals read as infeasible
+  or reported swivels past a range (found 2026-12-10). Unit tests check
+  every limit's crossings against a bisected re-read of the angle, and the
+  intervals against a sweep of 23,000 goals. A solve costs about 10 µs
+  (the nearest swivel) to 21 µs (least strain) in a release build on an
+  Apple M5, over 200 forward reaches; the quartic took 6 to 17 µs, and
+  bracketing the ends on 720 samples about 155 µs.
+- **The choice.** It is either the feasible swivel nearest a preferred one
+  (Kallmann) or the one whose worst joint is furthest inside its range
+  (`strain`). The solve has no state: no warm start and no iteration on the
+  pose.
+
 ### The rotation-continuity test (D)
 
 `nothing_jumps_between_steps` bounds positions, and the roll flips move the
