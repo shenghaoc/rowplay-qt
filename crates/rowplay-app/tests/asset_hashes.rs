@@ -399,8 +399,6 @@ fn assets_dir() -> PathBuf {
 
 const AUTHORED: &[&str] = &[
     "authored/MANIFEST.json",
-    "authored/blue-hour.hdr",
-    "authored/blue-hour.ktx",
     "authored/buoy.glb",
     "authored/instances/course.xml",
     "authored/instances/dressing-bench.xml",
@@ -415,8 +413,6 @@ const AUTHORED: &[&str] = &[
     "authored/instances/vegetation-tree-broadleaf-b.xml",
     "authored/instances/vegetation-tree-conifer.xml",
     "authored/instances/vegetation-tree-poplar.xml",
-    "authored/overcast.hdr",
-    "authored/overcast.ktx",
     "authored/rowplay-athlete.blend",
     "authored/rowplay-athlete.glb",
     "authored/rowing-dressing.blend",

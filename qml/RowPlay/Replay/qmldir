@@ -2,6 +2,7 @@
 module RowPlay.Replay
 ReplayScene 1.0 ReplayScene.qml
 singleton RowingStyle 1.0 RowingStyle.qml
+RowingSky 1.0 RowingSky.qml
 RowingWater 1.0 RowingWater.qml
 RowingWaterWell 1.0 RowingWaterWell.qml
 WaterEffects 1.0 WaterEffects.qml

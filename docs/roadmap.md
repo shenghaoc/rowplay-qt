@@ -482,7 +482,7 @@ reflection view, the water's base tone and the bank edge.
 | Layer | Scope | Status |
 | --- | --- | --- |
 | 1 | Qt 6.12.1 in CI, the setup docs and the local environment; qtbridge 0.4.1 unchanged | Open (pull request #246) |
-| 2 | Atmosphere and sky: horizon-matched haze, a cloud sky with a re-baked lighting probe, the blue hour's own sky, haze colour and lit windows | Planned |
+| 2 | Atmosphere and sky: a cloud sky that Qt 6.12's `SkyMaterial` draws and lights the scene with, haze in the sky's horizon colour, the blue hour's own dusk sky, haze colour and lit windows | Open (pull request #249) |
 | 3 | Far-bank tree-line impostors, built from the environment's own vegetation | Planned |
 | 4 | Water: planar reflection, dark base tone and wet shoreline band | Planned |
 

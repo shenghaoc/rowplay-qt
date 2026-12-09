@@ -2,7 +2,8 @@
 
 Direction C (overcast championship morning) is canonical. Blue-hour overcast is
 the dark companion. Direction A is only a restrained depth reference; B is only
-a Low-tier simplification reference. See ADR 0016.
+a Low-tier simplification reference. See ADR 0016. The rowing sky is not in
+this pipeline: Qt draws it from `qml/RowPlay/Replay/rowing-sky.frag`.
 
 ## Build
 
@@ -114,13 +115,12 @@ PYTHONHASHSEED=0 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a /tmp/bpy/bin/python \
 
 The committed skies were made that way on Linux (the `bpy` release
 MANIFEST.json records, Qt 6.11.3 balsam, llvmpipe). Two runs gave identical
-bytes, and that balsam reproduces the committed `overcast.ktx` from
-`overcast.hdr` byte for byte.
+bytes.
 
-The probes have the rower's 128 px faces, where Quick 3D's run-time
-prefilter made 512 px ones. So the sky box's horizon line is softer than it
-was, and the rest of the sky matches within delta 3 (ADR 0016, "The SkiErg
-and BikeErg skies").
+The probes have 128 px faces, where Quick 3D's run-time prefilter makes
+512 px ones. So the sky box's horizon line is softer than a run-time sky's,
+and the rest of the sky matches within delta 3 (ADR 0016, "The SkiErg and
+BikeErg skies").
 
 ## Shell and oars (Phase 2)
 
