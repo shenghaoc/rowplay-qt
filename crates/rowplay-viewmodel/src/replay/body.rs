@@ -21,7 +21,10 @@
 //!    range ([`ELBOW_FLEXION`], [`KNEE_FLEXION`]); a pole says which way
 //!    the joint points; the hand or foot keeps the world orientation its
 //!    contact asks for, so the solve aims the terminal joint's origin and
-//!    the contact closes exactly whenever it is in reach.
+//!    the contact closes exactly whenever it is in reach. On the BikeErg the
+//!    elbow's pole turns toward the hood's contact axis until the forearm is
+//!    within the wrist's ulnar range of square to it
+//!    ([`WRIST_ULNAR_RANGE`]).
 //! 3. **The hands.** Each takes its grip channel's frame and the sport's
 //!    wrist refinements under the wrist budgets, alternating with its arm's
 //!    solve until the two agree. The last step is a solve, so the contact
@@ -186,6 +189,15 @@ pub const BIKE_REFERENCE_EXTENSION: f64 = 0.978_530_576_426_840_5;
 /// Table 2 (after Pruitt and Matheny 2006), which measures the angle
 /// between those two joint centres.
 pub const BIKE_MIN_TORSO_ANGLE: Radians = Radians::from_degrees(40.0);
+/// The published normal range of the wrist joint's ulnar deviation: 30
+/// degrees (the American Academy of Orthopaedic Surgeons' *Joint Motion:
+/// Method of Measuring and Recording*, 1965, as tabulated by Schoenmarklin
+/// and Marras, *International Journal of Industrial Ergonomics* 11, 1993,
+/// Table 8). On the BikeErg the hood crosses the hand along its
+/// radial-ulnar line, so the wrist's ulnar deviation is how far the forearm
+/// leans off square toward that contact axis, and the elbow swings until it
+/// is within this range.
+pub const WRIST_ULNAR_RANGE: Radians = Radians::from_degrees(30.0);
 /// Half the width of the RowErg tangency ease, square metres of the
 /// squared reach margin ([`ease_tangency`]). At the finish the margin
 /// changes by about 1.3e-3 m² a replay step at 2,000 steps a stroke; over
@@ -662,7 +674,16 @@ impl BodySolver {
                 poles = Some(placed);
                 ski_closure_passes = Some(passes);
             }
-            SportRigPose::Bike(_) => {}
+            SportRigPose::Bike(_) => {
+                for side in Side::BOTH {
+                    let s = slot(side);
+                    let target = match side {
+                        Side::Left => contacts.left_hand,
+                        Side::Right => contacts.right_hand,
+                    };
+                    arm_poles[s] = self.bike_arm_pole(&work, side, target, &frames[s]);
+                }
+            }
         }
 
         let mut wrist = [WristMetrics::default(); 2];
@@ -1262,6 +1283,58 @@ impl BodySolver {
             }
         }
         high
+    }
+
+    /// The BikeErg elbow's pole: the arm pole, turned about the line from
+    /// the shoulder to the wrist toward the hood's contact axis only as far
+    /// as the forearm needs to come within [`WRIST_ULNAR_RANGE`] of square
+    /// to that axis. A step already within it keeps the arm pole.
+    ///
+    /// The shoulder and the wrist stay where they are, so this swing is all
+    /// the elbow has. The hand and the trunk do not move with it either: the
+    /// BikeErg hand takes its grip channel's orientation whatever the arm
+    /// does (no wrist refinements, and the wrist budget never clamps its
+    /// swing).
+    fn bike_arm_pole(
+        &self,
+        work: &Work,
+        side: Side,
+        target: [f64; 3],
+        frame: &GripFrame,
+    ) -> [f64; 3] {
+        let chain = &self.arms[slot(side)];
+        let parent = work.rotation[BoneRole::sided(side, Limb::Clavicle).index()];
+        let shoulder = self.shoulder(work, side);
+        let hand = self.channel_orientation(side, frame);
+        let wrist = sub(target, rotate_vec(hand, self.channel(Sport::Bike, side)));
+        let axis = frame.shaft_thumbward;
+        let line = unit_or(sub(wrist, shoulder), [0.0, -1.0, 0.0]);
+        let around = |v: [f64; 3]| unit_or(sub(v, scale(line, dot(v, line))), any_normal(line));
+        let from = around(chain.pole);
+        let to = around(axis);
+        let swing = dot(cross(from, to), line).atan2(dot(from, to));
+        let pole = |share: f64| rotate_vec(axis_angle(line, share * swing), from);
+        let within = |share: f64| {
+            let limb = solve_limb(chain, &self.rest, parent, shoulder, wrist, pole(share));
+            let along_upper = self.rest[chain.lower.index()].translation;
+            let elbow = add(shoulder, rotate_vec(limb.upper, along_upper));
+            // The forearm's lean off square toward the axis.
+            dot(unit_or(sub(wrist, elbow), line), axis) <= WRIST_ULNAR_RANGE.0.sin()
+        };
+        if within(0.0) {
+            return chain.pole;
+        }
+        // Bisect to the smallest swing that is within; all of it if none is.
+        let (mut outside, mut inside) = (0.0, 1.0);
+        for _ in 0..40 {
+            let share = 0.5 * (outside + inside);
+            if within(share) {
+                inside = share;
+            } else {
+                outside = share;
+            }
+        }
+        pole(inside)
     }
 
     /// The bare grip-channel orientation of one hand (web

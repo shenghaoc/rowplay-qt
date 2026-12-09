@@ -148,9 +148,11 @@ holds each hand on the surface measured on the drawn equipment, with the
 SkiErg grip's real top; its skin capture shows the helper counts and the
 skin still disagree on every sport, beyond the thumbs too; the SkiErg
 thumb stays as on `main`, straight toward the handle end and unseated,
-its seat an open item); the RowErg thumb (built: its opposition is
-derived from the athlete's hand, so it seats on the handle's end, and the
-BikeErg thumb is posed as on `main`, its seat an open item); the
+its seat an open item); the RowErg thumb and the BikeErg forearm (built:
+the RowErg thumb's opposition is derived from the athlete's hand, so it
+seats on the handle's end; the BikeErg elbow turns toward the hood until the
+wrist's ulnar deviation is inside its normal range; the BikeErg thumb is
+posed as on `main`, its seat an open item); the
 SkiErg pull, where the hand follows its arc, the pole follows the hand in
 place of the web's planted tip, and the pole becomes 83 % of stature; then
 the clavicle's share of the arm's swing. The hand stays closed on the pole:

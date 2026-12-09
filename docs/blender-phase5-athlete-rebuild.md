@@ -166,11 +166,12 @@ until the switch. Worst angles in degrees, truncated, and the steps of
 | | the record | 63.91 | 21.35 | 0.00 | 34.97 | 335 |
 | SkiErg | the athlete | 53.67 | 127.11 | 85.74 | 79.78 | 1,634 |
 | | the record | 27.21 | 128.09 | 73.37 | 87.24 | 1,687 |
-| BikeErg | the athlete | 0.00 | 45.75 | 0.00 | 33.00 | 2,001 |
+| BikeErg | the athlete | 0.00 | 46.40 | 0.00 | 30.00 | 0 |
 | | the record | 0.00 | 54.73 | 0.00 | 31.70 | 2,001 |
 
-The RowErg wrist is now inside the range on every step. On the BikeErg both
-athletes are past the ulnar range on every step: the hood's frame sets it.
+The RowErg and BikeErg wrists are now inside the range on every step. The
+record's BikeErg athlete is past the ulnar range on every step, as this one
+was until Layer C step B turned its elbow toward the hood.
 
 On the SkiErg pole every orientation check passes on every step: the thumb
 toward the top of the grip (with the web's opposition this athlete's lay
@@ -425,10 +426,11 @@ Found while measuring, and not a matter of weights:
 
 How these are to be closed, with the measurements behind each, is in the
 [Layer C design](blender-phase5-layer-c-design.md), which records the
-owner's decisions of 2026-12-08. Step A, the digit flesh, and step A2,
-the grip surfaces measured on the drawn equipment, are built, and so is
-step B's RowErg thumb opposition (below); nothing else in it is. No SkiErg strap release or hand opening is
-planned: the hand stays closed on the pole.
+owner's decisions of 2026-12-08. Step A, the digit flesh, step A2, the
+grip surfaces measured on the drawn equipment, and of step B the RowErg
+thumb's opposition and the BikeErg forearm are built (below); nothing else
+in it is. No SkiErg strap release or hand opening is planned: the hand
+stays closed on the pole.
 
 **Step A, the digit flesh (2026-12-08).** The export measures each digit's
 flesh on the mesh, at its intermediate and distal joints and its pad, and
@@ -548,6 +550,18 @@ and the oar's yaw up to 4.8°, and the index finger then overhangs the end by
 The BikeErg thumb is posed as on `main`; its seat is open
 ([design § 3](blender-phase5-layer-c-design.md#bikeerg-the-thumb-open)).
 
+**Step B, the BikeErg forearm (2026-12-09).** The elbow turns toward the
+hood's contact axis until the forearm is within the wrist joint's published
+normal range of ulnar deviation (30°, the American Academy of Orthopaedic
+Surgeons', as the wrist checks cite it) of square to it
+([design § 3](blender-phase5-layer-c-design.md#bikeerg-the-hood-and-the-forearm),
+with what moved): the ulnar deviation is 30.00° at most (33.00° with the
+fixed pole) and no step is outside the range. The shoulders, wrists, hands,
+hand targets, fingers and trunk are unchanged. Swinging on to the forearm's
+80° of supination squares it further and was not taken: the wrist then turns
+72.8° to 75.0°, where the skin creases, and the rig has no forearm twist
+bone to share that turn.
+
 Each figure here is worse than the old athlete's record. None is accepted
 by being recorded; each is pinned in `athlete_checks.rs` so it cannot grow
 or move unseen, and each is judged from native captures of the plant, the
@@ -559,8 +573,6 @@ release and the worst steps.
   inside the 80° range.
 - **SkiErg radial deviation:** 85.74° against 73.37° (85.81° before step
   A2), both far past 20°.
-- **BikeErg ulnar deviation:** 33.00° against 31.70° (32.95° before step
-  A2), both past 30°.
 - **SkiErg forearm roll:** the steps past the range end at 525 against 521
   and start at 192 against 183. There are fewer of them (334 against 339),
   so it is a shift, not growth; it is listed so the captures check it.

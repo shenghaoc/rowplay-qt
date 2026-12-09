@@ -144,7 +144,8 @@ compensate elsewhere. This is that decision.
      every step), each by rolling the forearm past its range. A pole that
      is a function of the step alone but jumps between steps breaks the
      stateless continuity of rule 1, so the fixed value stays until a
-     derived rule does as well.
+     derived rule does as well. On the BikeErg, item 7 turns it toward
+     the hood.
 5. **RowErg.** The web's arm authority is kept on the athlete's own bones.
    - The `armDraw` channel schedules the wrist's reach from the shoulder
      for this athlete's upper arm and forearm (`rower_requested_wrist_reach`).
@@ -202,6 +203,14 @@ compensate elsewhere. This is that decision.
    for bicycle configuration", *Sports Medicine and Health Science*
    3(2):93–100, 2021, doi:10.1016/j.smhs.2021.02.007, Table 2 (after Pruitt
    and Matheny 2006). Concept2 publishes no torso angle for the BikeErg.
+   - The forearm is squared from the hood's contact axis (owner decision,
+     2026-12-08). The elbow's pole turns about the line from the shoulder to
+     the wrist, from item 4's toward that axis, until the forearm is within
+     the wrist joint's published normal range of ulnar deviation (30°, the
+     same AAOS range) of square to it. A step already within it keeps item
+     4's pole. The hand, the wrist and the trunk do not move with the elbow.
+     The ulnar deviation is 30.00° at most
+     ([Layer C design](../blender-phase5-layer-c-design.md#bikeerg-the-hood-and-the-forearm)).
 8. **The residual is honest.** A hand's residual is always against the real
    grip. The web forgives a shortfall of up to 80 mm by moving the target;
    the athlete's solve does not.
