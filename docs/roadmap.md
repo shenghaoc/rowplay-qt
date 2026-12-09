@@ -152,9 +152,10 @@ its seat an open item); the RowErg thumb and the BikeErg forearm (built:
 the RowErg thumb's opposition is derived from the athlete's hand, so it
 seats on the handle's end; the BikeErg elbow turns toward the hood until the
 wrist's ulnar deviation is inside its normal range; the BikeErg thumb is
-posed as on `main`, its seat an open item); the
-SkiErg pull, where the hand follows its arc, the pole follows the hand in
-place of the web's planted tip, and the pole becomes 83 % of stature; then
+posed as on `main`, its seat an open item); the SkiErg pole's length
+(built: 83 % of stature to the drawn strap, as FIS measures it); the
+SkiErg pull, where the hand follows its arc and the pole follows the hand in
+place of the web's planted tip; then
 the clavicle's share of the arm's swing. The hand stays closed on the pole:
 no hand opening or strap release is planned. Corrective shapes come last
 and only if still needed; the frame's growth they need is the draft

@@ -624,7 +624,10 @@ mod tests {
             layout["poleLeaves"][0]["slot"],
             json!("equipment:ski:pole-shaft")
         );
-        assert!((layout["poleLeaves"][0]["scale"][2].as_f64().expect("scale") - 1.37).abs() < 1e-9);
+        // The shaft spans the pole: 83 % of the athlete to the strap, plus
+        // the strap's 7.53 mm below the channel centre.
+        let shaft = layout["poleLeaves"][0]["scale"][2].as_f64().expect("scale");
+        assert!((shaft - 1.564_610_722).abs() < 1e-9, "{shaft}");
         // An unknown leaf keeps the identity fit rather than failing.
         assert_eq!(layout["poleLeaves"][2]["scale"], json!([1.0, 1.0, 1.0]));
         assert_eq!(layout["bladeOffset"], json!([1.82, -0.06, 0.0]));

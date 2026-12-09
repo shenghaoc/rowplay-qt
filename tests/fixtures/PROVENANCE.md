@@ -25,7 +25,7 @@ contains real athlete data, tokens, cookies, or hardware identifiers.
 | `duration-band-parity.json` | Studio | Boundary cases of `durationBand`, written in Studio's `DurationBandParityTests`. |
 | `performance-predictor-parity.json` | Studio | Predictor outputs from Studio's `PerformancePredictorParityTests`; formatted the way Swift's `JSONEncoder` pretty-prints (sorted keys, `" : "`). |
 | `replay-race-gap-parity.json`, `replay-race-result-parity.json`, `replay-rival-sources-parity.json` | Studio | Studio-semantics replay helpers (the interpolated finish crossing is a documented deviation, `docs/source-map.md`). |
-| `stroke-pose-parity.json` | Studio | Three cases (one per sport) with hand-verified **ranges** for Studio's frame-based `computeAtTime`, not the web's stroke pipeline. |
+| `stroke-pose-parity.json` | Studio, edited | Three cases (one per sport) with hand-verified **ranges** for Studio's frame-based `computeAtTime`, not the web's stroke pipeline. Edited on 2026-12-09: the SkiErg case's `driveFracRange` is [0.266, 0.267] in place of Studio's [0.459, 0.461], because the SkiErg's drive share is now the published poling share, (11 × 26.9 + 5 × 26) / 16 = 26.61875 % (`stroke_model::SKIERG_POLING_SHARE`). |
 
 The origin of the last four rows is stated by Studio's own specs ("verified web
 output", "hand-verified") but not shown by any script or metadata in either

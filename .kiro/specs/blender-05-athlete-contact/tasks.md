@@ -443,10 +443,12 @@ of the athlete.
       The BikeErg thumb is posed as on `main`, its seat an open
       item ([design § 3](../../../docs/blender-phase5-layer-c-design.md#bikeerg-the-thumb-open)).
       The hood under the ring finger and pinky is measured in A2.
-    - The SkiErg pull: the hand follows its arc, the pole follows the hand
-      with a derived tip, and the pole is 83 % of stature. The planted-tip
-      law goes. It lands with a rotation-continuity test (D) and is a
-      recorded divergence from the web (`docs/source-map.md`).
+    - C, the pole's length, built: 83 % of stature, as FIS measures it
+      ([design, decision 3](../../../docs/blender-phase5-layer-c-design.md#the-decided-law)).
+    - The SkiErg pull: the hand follows its arc and the pole follows the
+      hand with a derived tip. The planted-tip law goes. It lands with a
+      rotation-continuity test (D) and is a recorded divergence from the
+      web (`docs/source-map.md`).
     - The clavicle takes about one third of the arm's swing (amends ADR
       0022's solver law when it lands).
     - Corrective shapes, only if still needed. They need the frame to

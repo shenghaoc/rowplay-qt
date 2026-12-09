@@ -35,7 +35,7 @@
         "index": 1,
         "cycleFrac": 0.5,
         "drive": false,
-        "driveFracRange": [0.459, 0.461],
+        "driveFracRange": [0.266, 0.267],
         "intensityRange": [0.80, 0.81],
         "fatigueRange": [0.29, 0.30],
         "amplitudeRange": [1.15, 1.17]

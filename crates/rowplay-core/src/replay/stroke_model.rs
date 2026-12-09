@@ -177,11 +177,33 @@ fn meters_from_pace(seconds: f64, pace: f64) -> f64 {
     (seconds / pace) * 500.0
 }
 
+/// The SkiErg's drive share: the double-poling phase's share of the cycle,
+/// as measured on skiers.
+///
+/// - Holmberg et al. 2005 (*Med Sci Sports Exerc* 37(5):807–818, Table 3):
+///   26.9 ± 2.9 %, 11 elite men on roller skis at 85 % of their maximal
+///   double-poling speed.
+/// - Zhu et al. 2024 (*Sci Rep* 14:7073): 26 ± 1 %, 5 experienced men,
+///   field roller skiing at 16 km/h.
+///
+/// The value is their mean weighted by participants:
+/// (11 × 26.9 + 5 × 26) / 16 = 26.61875 %. It is one value for every
+/// stroke: Stöggl and Holmberg 2016 (*Med Sci Sports Exerc*
+/// 48(8):1580–1589) found the poling share of flat double poling the same
+/// at 24 and 28.5 km/h (24 ± 3 %), so the share does not follow the rate.
+/// This replaces the web's estimate (0.34 moved by rate, power and duration
+/// and clamped to 0.28–0.46), which has no source.
+pub const SKIERG_POLING_SHARE: f64 = (11.0 * 0.269 + 5.0 * 0.26) / 16.0;
+
 /// Estimated drive share of the cycle, biased by rate, power and duration
-/// (web `driveFraction`).
+/// (web `driveFraction`). The SkiErg's is [`SKIERG_POLING_SHARE`], whatever
+/// the stroke.
 fn drive_fraction(sport: Sport, seconds: f64, rate: f64, intensity: f64) -> f64 {
     if sport == Sport::Bike {
         return 0.5;
+    }
+    if sport == Sport::Skierg {
+        return SKIERG_POLING_SHARE;
     }
     // Guard against NaN from corrupt sensor data (web-only hardening).
     let safe_intensity = if intensity.is_finite() {
@@ -189,8 +211,8 @@ fn drive_fraction(sport: Sport, seconds: f64, rate: f64, intensity: f64) -> f64 
     } else {
         0.5
     };
-    let base = if sport == Sport::Skierg { 0.34 } else { 0.38 };
-    let rate_base = if sport == Sport::Skierg { 32.0 } else { 28.0 };
+    let base = 0.38;
+    let rate_base = 28.0;
     let rate_bias = clamp((rate - rate_base) / 40.0, -0.12, 0.12);
     let power_bias = (safe_intensity - 0.5) * 0.08;
     let duration_bias = clamp((2.0 - seconds) / 8.0, -0.06, 0.06);
@@ -200,7 +222,7 @@ fn drive_fraction(sport: Sport, seconds: f64, rate: f64, intensity: f64) -> f64 
 fn default_drive_fraction(sport: Sport) -> f64 {
     match sport {
         Sport::Bike => 0.5,
-        Sport::Skierg => 0.34,
+        Sport::Skierg => SKIERG_POLING_SHARE,
         Sport::Rower => 0.38,
     }
 }
@@ -709,6 +731,19 @@ pub fn catch_transitions_up_to(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_skierg_drive_share_is_the_published_poling_share_at_every_stroke() {
+        // Hand arithmetic: (11 × 26.9 + 5 × 26) / 16 = (295.9 + 130) / 16
+        // = 425.9 / 16 = 26.61875 %. Tolerance 1e-12.
+        assert!((SKIERG_POLING_SHARE - 0.266_187_5).abs() < 1e-12);
+        // It ignores the rate, power and duration that move the others.
+        for (seconds, rate, intensity) in [(1.0, 60.0, 1.0), (2.0, 32.0, 0.5), (4.0, 15.0, 0.0)] {
+            let share = drive_fraction(Sport::Skierg, seconds, rate, intensity);
+            assert!((share - SKIERG_POLING_SHARE).abs() < 1e-12);
+        }
+        assert!((default_drive_fraction(Sport::Skierg) - SKIERG_POLING_SHARE).abs() < 1e-12);
+    }
 
     fn stroke(t: f64, d: f64, spm: f64, watts: f64, hr: Option<f64>) -> Stroke {
         Stroke {
