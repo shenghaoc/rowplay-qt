@@ -678,32 +678,24 @@ whenever the let-else does not fire (confirmed by the three green
 
 ### Skierg twist demand reaches the keep budget independently
 
-`requested_twist` is the pre-clamp `twist_angle`. Between the `let mut`
-declaration (`wrist.rs:266`) and the read (`wrist.rs:349`) the only writes
-are the ±2π short-representation wrap (`wrist.rs:267–271`).
-`SKI_WRIST_TWIST_KEEP` is assigned to `twist_budget` (`wrist.rs:276`) and
-used only as `let kept_twist = twist_angle.clamp(-twist_budget, twist_budget)`
-(`wrist.rs:279`) — that does not write `twist_angle`. Full span as evidence:
+`requested_twist` is the pre-clamp `twist_angle` that
+`joint_angles::swing_twist` returns in `constrain_wrist_frame`. That function
+writes it only through the ±2π short-representation wrap; after it the twist
+is only read. `SKI_WRIST_TWIST_KEEP` is assigned to `twist_budget` and used
+only as `let kept_twist = twist_angle.clamp(-twist_budget, twist_budget)`,
+which does not write `twist_angle`. Full span as evidence:
 
 ```
     let delta = quat_mul(effector, quat_inverse(rest.hand_rest));
-    let dot_twist = delta[0] * rest.bone_axis_local[0]
-        + delta[1] * rest.bone_axis_local[1]
-        + delta[2] * rest.bone_axis_local[2];
-    // Signed twist about the bone axis; 2·atan2(dot, w) is exact for the
-    // normalised (dot·â, w) projection. Wrap to the short representation.
-    let mut twist_angle = 2.0 * dot_twist.atan2(delta[3]);
-    if twist_angle > std::f64::consts::PI {
-        twist_angle -= 2.0 * std::f64::consts::PI;
-    } else if twist_angle < -std::f64::consts::PI {
-        twist_angle += 2.0 * std::f64::consts::PI;
-    }
-    let twist = axis_angle(rest.bone_axis_local, twist_angle);
-    let swing = quat_mul(delta, quat_inverse(twist));
+    // Signed twist about the bone axis, and the swing left after it.
+    let SwingTwist {
+        twist: twist_angle,
+        swing,
+    } = swing_twist(delta, rest.bone_axis_local);
 
     let twist_budget = match sport {
-        Sport::Skierg => SKI_WRIST_TWIST_KEEP,
-        Sport::Rower | Sport::Bike => WRIST_TWIST_BUDGET,
+        Sport::Skierg => SKI_WRIST_TWIST_KEEP.0,
+        Sport::Rower | Sport::Bike => WRIST_TWIST_BUDGET.0,
     };
     let kept_twist = twist_angle.clamp(-twist_budget, twist_budget);
     let excess = twist_angle - kept_twist;
@@ -719,27 +711,10 @@ used only as `let kept_twist = twist_angle.clamp(-twist_budget, twist_budget)`
 
     // Split the swing into flexion about the curl axis and deviation about
     // the remaining axis; each clamps on its own budget.
-    let swing_half = swing[3].abs().clamp(0.0, 1.0).acos();
-    let swing_full = 2.0 * swing_half;
-    let swing_sin = (1.0 - swing[3] * swing[3]).max(0.0).sqrt();
-    let (mut flexion, mut deviation) = (0.0, f64::NAN);
-    if swing_sin > 1e-7 {
-        let flip = if swing[3] >= 0.0 { 1.0 } else { -1.0 };
-        let scale_factor = swing_full / swing_sin * flip;
-        let v = [
-            swing[0] * scale_factor,
-            swing[1] * scale_factor,
-            swing[2] * scale_factor,
-        ];
-        flexion = v[0] * rest.flex_axis_local[0]
-            + v[1] * rest.flex_axis_local[1]
-            + v[2] * rest.flex_axis_local[2];
-        deviation = v[0] * rest.deviation_axis_local[0]
-            + v[1] * rest.deviation_axis_local[1]
-            + v[2] * rest.deviation_axis_local[2];
-    }
-    let kept_flexion = flexion.clamp(-WRIST_FLEXION_BUDGET, WRIST_FLEXION_BUDGET);
-    let kept_deviation = deviation.clamp(-WRIST_DEVIATION_BUDGET, WRIST_DEVIATION_BUDGET);
+    let (flexion, deviation) =
+        swing_components(swing, rest.flex_axis_local, rest.deviation_axis_local);
+    let kept_flexion = flexion.clamp(-WRIST_FLEXION_BUDGET.0, WRIST_FLEXION_BUDGET.0);
+    let kept_deviation = deviation.clamp(-WRIST_DEVIATION_BUDGET.0, WRIST_DEVIATION_BUDGET.0);
     let clamped_swing = (flexion - kept_flexion).hypot(deviation - kept_deviation);
     if clamped_swing > 1e-5 {
         // Rebuild the in-budget swing and recompose the hand; the recompose

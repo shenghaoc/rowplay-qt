@@ -891,9 +891,14 @@ ADR 0022's item 4) toward the hood's contact axis until the forearm is within
 the wrist joint's published normal range of ulnar deviation, 30° (the American
 Academy of Orthopaedic Surgeons' *Joint Motion*, 1965, as tabulated by
 Schoenmarklin and Marras 1993, Table 8), of square to that axis
-(`WRIST_ULNAR_RANGE`): on the hoods the ulnar deviation is that lean. The
-bound is the range the wrist checks cite, not an acceptance limit of ours. A step already within it keeps
-the arm pole. Against `main`, over the dense sweep:
+(`joint_angles::WRIST_DEVIATION`). The bound takes the range's figure, not
+an acceptance limit of ours, but it bounds the forearm's lean, not the ISB
+wrist angle: read in ISB with the wrist extended 38.84°, the same lean is
+39.93° of ulnar deviation, past the range on every step (the athlete checks,
+since 2026-12-09). Since the ranges became the mean + 2 SD (Engstrand et al.
+2021; owner decision, 2026-12-09) the bound is 51°: the wrist reads 37.65° of
+extension and 42.14° of ulnar deviation, inside the range on every step. A
+step already within it keeps the arm pole. Against `main`, over the dense sweep:
 
 - Ulnar deviation 30.00° at most (33.00°), and no step outside the range.
   The forearm is 60.0° to 60.3° from the hood's axis (56.9° to 60.3°).
@@ -982,6 +987,11 @@ that decision.
 The order is the order of work. "Flesh" is [section 2](#2-digit-flesh-a),
 "pull" is [section 1](#1-the-skierg-pull).
 
+The wrist and forearm figures in this table are ISB readings
+(`athlete_checks.rs`, 2026-12-09) against the ranges of the mean + 2 SD.
+The 16.76° and 30.00° elsewhere in this document are the earlier
+goniometer's.
+
 | Item | Now | Cause, as measured | Approach, as decided | Depends on |
 | --- | --- | --- | --- | --- |
 | Fingers inside the grip's cylinder | 15.9 mm SkiErg, 15.1 mm RowErg | flesh of 0.9 mm against 8 to 13 mm | flesh | nothing |
@@ -990,12 +1000,10 @@ The order is the order of work. "Flesh" is [section 2](#2-digit-flesh-a),
 | Thumb inside the cylinder | 20.5 mm RowErg (not remeasured after B), 17.8 mm BikeErg | the opposition; the thumb held at its tip only | the opposition (B, built); the BikeErg thumb is open | flesh |
 | SkiErg thumb off the pole | 10.9 and 14.5 mm at best, 26.3 mm at step 1399 | laid along a pole that ends below it; off the snow, the wrist | the rule kept and the grip's top kept (A2: 32.99 mm), so not seated: open, with no step; the worst step with the pull | pull |
 | BikeErg ring finger and pinky off the hood | skin 2.4 to 2.8 mm off after A2 (7.2 and 15.9 mm before); the closure's helpers 1.18 to 1.76 mm | before A2, the closure's hood was an 18 mm cylinder; after it, the posed skin over the flexed end joint is 1.8 to 2.5 mm thinner than the rest flesh ([§ 2b](#acceptance-not-met)) | the drawn hood's section under each finger, given to the closure (A2, built); the candidate later step, the flesh measured on the posed skin, is not decided | flesh |
-| RowErg radial deviation | 16.76°, inside 20° | the forearm is 106.8° from the handle at its widest | no change of its own: the hand does not move with the thumb's opposition | thumbs |
-| BikeErg ulnar deviation | 32.95°, past 30° on every step | the forearm is 57.0° to 60.4° from the hood's axis, 33° from square, all cycle | square the forearm from the hood's contact axis: built, 30.00° at most ([§ 3](#bikeerg-the-hood-and-the-forearm)) | nothing; built with B |
-| SkiErg flexion | 53.91° at step 1286 | a closed fist on a carried pole, off the snow | pull: the pole follows the hand, and its attitude off the snow | pull |
-| SkiErg radial deviation | 85.82° at step 627 | the pole 175.8° from the forearm off the snow; 147° at pole-off | the same | pull |
-| SkiErg extension | 127.17° at step 533 | the release ramp, the pole still planted | pull: the planted tip goes | pull |
-| SkiErg forearm roll | past its range on steps 192 to 525 | the twist winds | pull | pull |
+| RowErg radial deviation | 25.43°, inside its 39° | the forearm is 106.8° from the handle at its widest | no change of its own: the hand does not move with the thumb's opposition | thumbs |
+| BikeErg ulnar deviation | 42.14°, inside its 51° | the forearm is 60.0° to 60.3° from the hood's axis, all cycle | square the forearm from the hood's contact axis: built ([§ 3](#bikeerg-the-hood-and-the-forearm)) | nothing; built with B |
+| SkiErg wrist | 153.77° of extension, 89.95° of radial and 89.92° of ulnar deviation; outside its range on 1,338 of 2,001 steps | a closed fist on a carried pole, off the snow; the release ramp, the pole still planted | pull: the pole follows the hand, and its attitude off the snow; the planted tip goes | pull |
+| SkiErg forearm roll | past its range on steps 223 to 467, 509 to 525 and 534 to 602 | the twist winds | pull | pull |
 | SkiErg arm's roll | 151.0° and 69.6° in one step, three steps an arm | the same, at the seam | pull, with the rotation test | pull |
 | Shoulders | 16.92 % compressed at worst | a ball joint turned past 100°, and on the SkiErg twisted past 90° | the clavicle share; a corrective shape only if still needed | pull; then ADR 0023 |
 | Hips | 14.73 % at worst | the crease at the front of a hip flexed past 100° | a corrective shape, if the frame's growth is accepted | ADR 0023 |
