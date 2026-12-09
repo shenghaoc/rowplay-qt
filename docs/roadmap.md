@@ -471,20 +471,38 @@ output. Its inputs from elsewhere are recorded with their licences in
 the web's rig and lane constants) and the CC0 base mesh of the athlete the
 shell is fitted to.
 
-## Qt 6.12, surroundings and water reflection (stack, open)
+## Qt 6.12, surroundings and water reflection (stack, complete)
 
-Four dependent pull requests in one `gh-stack`, based on `main`. None of them
-merges until Blender Phases 5, 6 and 7 are on `main`; the stack is then
-rebased onto `main`, each conflict is resolved in the layer that owns it, and
-the gates run again. Phase 7 owns wake, foam and spray: layer 4 keeps to the
-reflection view, the water's base tone and the bank edge.
+Four dependent pull requests in one `gh-stack`, rebased onto `main` on
+2026-12-11 after Blender Phases 5, 6 and 7 merged, each conflict resolved in
+the layer that owns it. They merge as one stack. The gates ran again on the
+rebased stack on macOS (Cocoa, Metal), in both schemes. What the rebase
+reconciled:
+
+- **Qt 6.12.1 and Phase 5's shapes.** balsam 6.12.1 names the athlete's
+  root `root` (6.11.2: `node`) and writes its 64 morph targets in the same
+  order. `build.rs` reads the root's id from the generated file and finds
+  the materials by name. The first eight entries still draw every shape on
+  every primitive, and the gate's `replay-ski-shapes` check passes (ADR
+  0025, "Verified again on Qt 6.12.1").
+- **Qt 6.12.1 and Phase 7's particles.** Qt Quick 3D Particles draw the
+  wake, catch spray and drive mist as before, and a content layer on the
+  particle system keeps them out of the water's mirror view (ADR 0016,
+  "The water's particles are not mirrored").
+- **Phase 6's water level.** The mirror camera's near plane is the water
+  plane, `y = 0`, where the rig's origin sits, and the floating hull's bob
+  is in the frame's rig pose, so its reflection follows it. The frame is
+  241 floats (ADR 0025), and the mirror camera stays its own property.
+- **Assets.** The tree-line impostors were generated again from Phase 3's
+  unchanged environment, and the pack is 38 files, 17,530,551 bytes, with
+  3,440,969 left of the 20 MiB bound (ADR 0016).
 
 | Layer | Scope | Status |
 | --- | --- | --- |
-| 1 | Qt 6.12.1 in CI, the setup docs and the local environment; qtbridge 0.4.1 unchanged | Open (pull request #246) |
-| 2 | Atmosphere and sky: a cloud sky that Qt 6.12's `SkyMaterial` draws and lights the scene with, haze in the sky's horizon colour, the blue hour's own dusk sky, haze colour and lit windows | Open (pull request #249) |
-| 3 | Far-bank tree-line impostors: cards drawn from the environment's own tree variants and scattered over the ridge, with their own triangle, texel and byte budgets | Open (pull request #251) |
-| 4 | Water: planar reflection, dark base tone and wet shoreline band | Planned |
+| 1 | Qt 6.12.1 in CI, the setup docs and the local environment; qtbridge 0.4.1 unchanged | Complete (pull request #246) |
+| 2 | Atmosphere and sky: a cloud sky that Qt 6.12's `SkyMaterial` draws and lights the scene with, haze in the sky's horizon colour, the blue hour's own dusk sky, haze colour and lit windows | Complete (pull request #249) |
+| 3 | Far-bank tree-line impostors: cards drawn from the environment's own tree variants and scattered over the ridge, with their own triangle, texel and byte budgets | Complete (pull request #251) |
+| 4 | Water: a planar reflection from a second view of the scene at Medium and above, with the reflected light tonemapped once; a dark body (`#33464a`); a wet band on the banks at the waterline; Phase 7's particles kept out of the reflection | Complete (pull request #252) |
 
 ## Original implementation roadmap
 

@@ -57,13 +57,7 @@ Node {
         specularAmount: 0.2
     }
     // The island's lawn and beach: the environment's land material.
-    PrincipledMaterial {
-        id: groundMaterial
-        baseColor: RowingStyle.landTint
-        vertexColorsEnabled: true
-        roughness: 0.95
-        specularAmount: 0.2
-    }
+    RowingLandMaterial { id: groundMaterial }
 
     DressingScene {
         tier: dressing.tier

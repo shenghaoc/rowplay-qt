@@ -126,6 +126,10 @@ Node {
             readonly property vector3d sprayLeftAt: sprayLeft.position
             readonly property vector3d sprayRightAt: sprayRight.position
 
+            // The root's layers: the scene puts them on the layer the
+            // water's mirror view does not draw (ADR 0016, "The rowing
+            // water"). A Node's layers do not reach its children.
+            layers: water.layers
             // The gate walk fixes the seed; a user's replay is random.
             useRandomSeed: !Settings.gateMode
             seed: 7

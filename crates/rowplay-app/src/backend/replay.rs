@@ -28,7 +28,7 @@ use rowplay_core::replay::stroke_model::{
 use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
-use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase};
+use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase, mirror_view};
 use rowplay_viewmodel::replay::course::{
     AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Placement, accents, advance_anim_phase, place,
 };
@@ -167,6 +167,9 @@ pub struct ReplayBackend {
     grip_poses: Vec<f32>,
     /// Contact count of the current table ("n/m digit contacts").
     grip_contacts: String,
+    /// The rowing water's mirror camera for this frame (`camera::mirror_view`);
+    /// empty for the other sports.
+    mirror_camera: Vec<f64>,
     // Ghost (Phase 5c); its strokes are the rival's, in `race`.
     ghost_frame: Vec<f32>,
     ghost_camera: CameraState,
@@ -370,6 +373,7 @@ impl Default for ReplayBackend {
             grip_helpers: Vec::new(),
             grip_poses: Vec::new(),
             grip_contacts: String::from("0/0"),
+            mirror_camera: Vec::new(),
             ghost_frame: Vec::new(),
             ghost_camera: CameraState::new(Sport::Rower),
             ghost_anim_phase: 0.0,
@@ -664,6 +668,13 @@ impl ReplayBackend {
         Notify = frame_changed
     );
     qproperty!("foamColor", Member = foam_color, Notify = replay_changed);
+    // The rowing water's mirror camera for the frame: position, aim and a
+    // row-major projection (camera::mirror_view). Empty off the water.
+    qproperty!(
+        "mirrorCamera",
+        Member = mirror_camera,
+        Notify = frame_changed
+    );
     // Ghost frame (same layout as poseFrame, empty when no ghost).
     qproperty!("ghostFrame", Member = ghost_frame, Notify = frame_changed);
     qproperty!("hasGhost", Member = has_ghost, Notify = playback_changed);
@@ -1633,6 +1644,11 @@ impl ReplayBackend {
             f[frame::CAMERA_AIM + i] = camera_aim[i] as f32;
         }
         f[frame::CAMERA_FOV] = camera_fov as f32;
+        self.mirror_camera = if sport == Sport::Rower {
+            mirror_view(camera_position, camera_aim, camera_fov, self.aspect).to_vec()
+        } else {
+            Vec::new()
+        };
         f[frame::COURSE_X] = placement.x as f32;
         f[frame::COURSE_Z] = placement.z as f32;
         write_quat(f, frame::COURSE_YAW, yaw_rotation(placement.yaw));
@@ -1889,6 +1905,7 @@ fn ghost_labels(
 
 #[cfg(test)]
 mod tests {
+    use rowplay_viewmodel::replay::camera::MIRROR_VIEW_LEN;
     use rowplay_viewmodel::replay::race::Playback;
 
     use super::*;
@@ -2010,6 +2027,39 @@ mod tests {
         replay.load_ghost(-1);
         assert_eq!(replay.emit_count, before + 2, "dismissing pushes a frame");
         assert!(!replay.has_ghost);
+    }
+
+    /// The rowing water's mirror camera travels with the frame: the frame's
+    /// camera with its height negated, and nothing for the sports with no
+    /// water. The frame stores `f32`, so the comparison is at its precision
+    /// (1e-4 m on tens of metres).
+    #[test]
+    fn the_mirror_camera_follows_the_rowing_frame() {
+        seed_demo_library();
+        let mut replay = ReplayBackend::default();
+        replay.load_workout(1001);
+        replay.seek(0.4);
+        let mirror = replay.mirror_camera.clone();
+        assert_eq!(mirror.len(), MIRROR_VIEW_LEN);
+        for (block, at) in [(frame::CAMERA_POSITION, 0), (frame::CAMERA_AIM, 3)] {
+            let sign = [1.0, -1.0, 1.0];
+            for i in 0..3 {
+                let expected = f64::from(replay.frame[block + i]) * sign[i];
+                assert!(
+                    (mirror[at + i] - expected).abs() < 1e-4,
+                    "{} against {expected}",
+                    mirror[at + i]
+                );
+            }
+        }
+        assert!(
+            replay.frame[frame::CAMERA_POSITION + 1] > 0.0,
+            "the chase camera is above the water"
+        );
+        for id in [1003, 1004] {
+            replay.load_workout(id);
+            assert!(replay.mirror_camera.is_empty(), "workout {id} has no water");
+        }
     }
 
     /// #93: while paused, a new viewport aspect re-frames the chase camera
