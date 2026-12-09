@@ -296,6 +296,24 @@ of the athlete.
     figures, and the gate expects its digit counts: RowErg 10/10, SkiErg
     8/10, BikeErg 8/10. Worse figures than the old record are the Layer C list
     in `docs/blender-phase5-athlete-rebuild.md`.
+  - The checks and the solver read joint angles through one module,
+    `rowplay_core::replay::joint_angles` (2026-12-09): the ISB convention
+    (Wu et al. 2005), typed ranges with their sources, and the swing–twist
+    split the wrist budget uses. Moving to the module moved no pose; the
+    ranges that came with it move the BikeErg's (below), and the RowErg's
+    and the SkiErg's stay bit-identical (a dense dump of 2,000 steps
+    each). The checks gained the forearm's
+    pronation and the shoulder's axial rotation in every sport, and the
+    elbow's hinge; the records are re-pinned in the new convention
+    (`docs/source-map.md`, "Athlete checks").
+  - The ranges are the population's mean + 2 SD where a normative study
+    gives a mean and an SD (owner decision, 2026-12-09): Engstrand et al.
+    2021 for the wrist and the forearm, Inui et al. 2009 for external
+    rotation, both small samples; AAOS's typical values elsewhere, internal
+    rotation included. The BikeErg's elbow swing reads the ulnar end, so
+    its bound moved from 30° to 51°, deliberately: its upper arms and hand
+    joints turn by up to 16.6° (1,544 of 2,000 steps). The RowErg and the
+    BikeErg wrists are now inside.
 - [ ] Preserve plausible source anatomy, preferably with mostly global
   scaling near the existing 1.87–1.90 m hero scale. Record height, shoulder
   breadth, arm/forearm/hand/thigh/shin/foot dimensions and joint centres
@@ -408,7 +426,8 @@ of the athlete.
       10/10), and the BikeErg forearm squared from the hood's contact axis:
       the elbow turns toward it until the forearm is within the wrist
       joint's published normal ulnar range (30°) of square, so the ulnar
-      deviation is 30.00° at most
+      deviation was 30.00° at most (the bound has been 51° since
+      2026-12-09, and the upper arms and hand joints moved with it)
       ([design § 3](../../../docs/blender-phase5-layer-c-design.md#bikeerg-the-hood-and-the-forearm)).
       The BikeErg thumb is posed as on `main`, its seat an open
       item ([design § 3](../../../docs/blender-phase5-layer-c-design.md#bikeerg-the-thumb-open)).

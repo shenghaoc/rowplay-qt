@@ -23,8 +23,8 @@
 //!    contact asks for, so the solve aims the terminal joint's origin and
 //!    the contact closes exactly whenever it is in reach. On the BikeErg the
 //!    elbow's pole turns toward the hood's contact axis until the forearm is
-//!    within the wrist's ulnar range of square to it
-//!    ([`WRIST_ULNAR_RANGE`]).
+//!    within 51 degrees of square to it, the figure of the wrist's ulnar
+//!    deviation range ([`WRIST_DEVIATION`]).
 //! 3. **The hands.** Each takes its grip channel's frame and the sport's
 //!    wrist refinements under the wrist budgets, alternating with its arm's
 //!    solve until the two agree. The last step is a solve, so the contact
@@ -39,6 +39,7 @@
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::{GripSurface, HandFrame};
+use rowplay_core::replay::joint_angles::{RangeOfMotion, WRIST_DEVIATION};
 use rowplay_core::replay::rig_pose::{Attitude, BodyPose, SkiErgRigPose, SportRigPose};
 use rowplay_core::replay::row_equipment::{
     rower_closest_grip_distance, rower_requested_wrist_reach, solve_rower_oar_yaw,
@@ -72,44 +73,7 @@ use super::pose::{
 const BONES: usize = frame::JOINT_COUNT;
 const IDENTITY: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
 
-/// An angle in radians.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
-pub struct Radians(pub f64);
-
-impl Radians {
-    /// An angle given in degrees.
-    #[must_use]
-    pub const fn from_degrees(degrees: f64) -> Self {
-        Radians(degrees * std::f64::consts::PI / 180.0)
-    }
-
-    /// The angle in degrees.
-    #[must_use]
-    pub fn degrees(self) -> f64 {
-        self.0.to_degrees()
-    }
-}
-
-/// A hinge joint's range, from straight (no flexion) to its most flexed.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct FlexionRange {
-    /// The most flexion the joint allows.
-    pub max: Radians,
-}
-
-/// The elbow's normal range: 0 to 150 degrees of flexion. The American
-/// Academy of Orthopaedic Surgeons' value (*Joint Motion: Method of
-/// Measuring and Recording*, 1965), as secondary tables give it; the
-/// anatomy checks cite the same source for the wrist and the forearm. The
-/// solve never bends the elbow further, so a contact closer than that is
-/// left open and shows as a residual instead of a broken arm.
-pub const ELBOW_FLEXION: FlexionRange = FlexionRange {
-    max: Radians::from_degrees(150.0),
-};
-/// The knee's normal range: 0 to 135 degrees of flexion (same source).
-pub const KNEE_FLEXION: FlexionRange = FlexionRange {
-    max: Radians::from_degrees(135.0),
-};
+pub use rowplay_core::replay::joint_angles::{ELBOW_FLEXION, KNEE_FLEXION, Radians};
 
 /// Which way each elbow points, before the side's sign is applied to `x`:
 /// out, back and a little down. This one value is chosen, not derived (ADR
@@ -189,15 +153,6 @@ pub const BIKE_REFERENCE_EXTENSION: f64 = 0.978_530_576_426_840_5;
 /// Table 2 (after Pruitt and Matheny 2006), which measures the angle
 /// between those two joint centres.
 pub const BIKE_MIN_TORSO_ANGLE: Radians = Radians::from_degrees(40.0);
-/// The published normal range of the wrist joint's ulnar deviation: 30
-/// degrees (the American Academy of Orthopaedic Surgeons' *Joint Motion:
-/// Method of Measuring and Recording*, 1965, as tabulated by Schoenmarklin
-/// and Marras, *International Journal of Industrial Ergonomics* 11, 1993,
-/// Table 8). On the BikeErg the hood crosses the hand along its
-/// radial-ulnar line, so the wrist's ulnar deviation is how far the forearm
-/// leans off square toward that contact axis, and the elbow swings until it
-/// is within this range.
-pub const WRIST_ULNAR_RANGE: Radians = Radians::from_degrees(30.0);
 /// Half the width of the RowErg tangency ease, square metres of the
 /// squared reach margin ([`ease_tangency`]). At the finish the margin
 /// changes by about 1.3e-3 m² a replay step at 2,000 steps a stroke; over
@@ -329,7 +284,7 @@ struct Chain {
     lower_axis: [f64; 3],
     /// The joint's flexion at rest, radians.
     rest_flexion: f64,
-    range: FlexionRange,
+    range: RangeOfMotion,
     /// Which way the joint points, in the rig frame.
     pole: [f64; 3],
 }
@@ -508,7 +463,7 @@ impl BodySolver {
             });
             rest_work.place(&rest, role, rest[0].translation, normalise(world));
         }
-        let chain = |side: Side, limbs: [Limb; 3], range: FlexionRange, pole: [f64; 3]| {
+        let chain = |side: Side, limbs: [Limb; 3], range: RangeOfMotion, pole: [f64; 3]| {
             let [upper, lower, terminal] = limbs.map(|limb| BoneRole::sided(side, limb));
             Chain::measure(&rest, &rest_work, [upper, lower, terminal], range, {
                 [side.sign() * pole[0], pole[1], pole[2]]
@@ -1287,8 +1242,12 @@ impl BodySolver {
 
     /// The BikeErg elbow's pole: the arm pole, turned about the line from
     /// the shoulder to the wrist toward the hood's contact axis only as far
-    /// as the forearm needs to come within [`WRIST_ULNAR_RANGE`] of square
-    /// to that axis. A step already within it keeps the arm pole.
+    /// as the forearm needs to come within 51 degrees of square to that
+    /// axis, the figure of the wrist's ulnar deviation range
+    /// ([`WRIST_DEVIATION`]). A step already within it keeps the arm pole.
+    /// The bound is on the forearm's lean, not on the ISB wrist angle: with
+    /// the wrist extended, the same lean reads as more ulnar deviation (the
+    /// athlete checks read the ISB angle).
     ///
     /// The shoulder and the wrist stay where they are, so this swing is all
     /// the elbow has. The hand and the trunk do not move with it either: the
@@ -1319,7 +1278,7 @@ impl BodySolver {
             let along_upper = self.rest[chain.lower.index()].translation;
             let elbow = add(shoulder, rotate_vec(limb.upper, along_upper));
             // The forearm's lean off square toward the axis.
-            dot(unit_or(sub(wrist, elbow), line), axis) <= WRIST_ULNAR_RANGE.0.sin()
+            dot(unit_or(sub(wrist, elbow), line), axis) <= WRIST_DEVIATION.most.0.sin()
         };
         if within(0.0) {
             return chain.pole;
@@ -1403,7 +1362,7 @@ impl Chain {
         rest: &[JointPose; BONES],
         placed: &Work,
         [upper, lower, terminal]: [BoneRole; 3],
-        range: FlexionRange,
+        range: RangeOfMotion,
         pole: [f64; 3],
     ) -> Result<Self, BodyError> {
         let upper_length = length(rest[lower.index()].translation);
@@ -1491,7 +1450,7 @@ fn solve_limb(
 ) -> LimbSolve {
     let (a, b) = (chain.upper_length, chain.lower_length);
     // The flexed limb's shortest root-to-terminal distance.
-    let folded = (a * a + b * b + 2.0 * a * b * chain.range.max.0.cos())
+    let folded = (a * a + b * b + 2.0 * a * b * chain.range.most.0.cos())
         .max(0.0)
         .sqrt()
         .max((a - b).abs() + REACH_MARGIN);
@@ -1499,7 +1458,7 @@ fn solve_limb(
     let to_target = sub(target, root);
     let distance = length(to_target).clamp(folded, longest);
     let cosine = ((distance * distance - a * a - b * b) / (2.0 * a * b)).clamp(-1.0, 1.0);
-    let flexion = cosine.acos().min(chain.range.max.0);
+    let flexion = cosine.acos().min(chain.range.most.0);
     let lower_local = quat_mul(
         rest[chain.lower.index()].rotation,
         axis_angle(chain.hinge, flexion - chain.rest_flexion),

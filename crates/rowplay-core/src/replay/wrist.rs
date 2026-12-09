@@ -21,18 +21,25 @@ use crate::replay::hand_grip::{
     hand_curl_axis_thumbward, hand_long_axis, length, normalize, quat_inverse, quat_mul,
     quat_rotate, scale,
 };
+use crate::replay::joint_angles::{Radians, SwingTwist, swing_components, swing_twist};
 
-/// Wrist twist budget: pronation/supination share the wrist itself may carry
-/// (rad, 75°). Beyond it rotation is redistributed into the forearm.
-pub const WRIST_TWIST_BUDGET: f64 = 75.0 * std::f64::consts::PI / 180.0;
-/// Wrist flexion/extension budget about the curl axis (rad, 150°).
-pub const WRIST_FLEXION_BUDGET: f64 = 150.0 * std::f64::consts::PI / 180.0;
-/// Wrist radial/ulnar deviation budget (rad, 150°).
-pub const WRIST_DEVIATION_BUDGET: f64 = 150.0 * std::f64::consts::PI / 180.0;
-/// SkiErg wrist twist keep-cap (rad, 30°): the ski clip's hands are authored
-/// on the pole-grip branch, so the wrist keeps only this much and the
-/// elbow-seam excess moves into shoulder internal rotation.
-pub const SKI_WRIST_TWIST_KEEP: f64 = 30.0 * std::f64::consts::PI / 180.0;
+// The budgets below are what the wrist may carry before the solver moves
+// the excess twist into the forearm or clamps the swing. They are budgets,
+// not ranges of motion: each is wider than the published range for the same
+// movement (`joint_angles::WRIST_FLEXION`, `WRIST_DEVIATION`), and the
+// athlete checks judge the posed wrist against those ranges, in the ISB
+// convention.
+
+/// Wrist twist budget: the pronation/supination the wrist itself may carry
+/// (75°). Beyond it rotation is redistributed into the forearm.
+pub const WRIST_TWIST_BUDGET: Radians = Radians::from_degrees(75.0);
+/// Wrist flexion/extension budget about the curl axis (150°).
+pub const WRIST_FLEXION_BUDGET: Radians = Radians::from_degrees(150.0);
+/// Wrist radial/ulnar deviation budget (150°).
+pub const WRIST_DEVIATION_BUDGET: Radians = Radians::from_degrees(150.0);
+/// SkiErg wrist twist keep-cap (30°): the wrist keeps only this much and
+/// the excess at the elbow moves into shoulder internal rotation.
+pub const SKI_WRIST_TWIST_KEEP: Radians = Radians::from_degrees(30.0);
 /// Share of the residual SkiErg pronation carried as shoulder internal
 /// rotation rather than forearm roll.
 pub const SKI_PRONATION_SHOULDER_SHARE: f64 = 0.5;
@@ -370,23 +377,15 @@ pub struct WristSolve {
 pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest, sport: Sport) -> Option<WristSolve> {
     // Deviation from rest expressed in the forearm frame: current = D · rest.
     let delta = quat_mul(effector, quat_inverse(rest.hand_rest));
-    let dot_twist = delta[0] * rest.bone_axis_local[0]
-        + delta[1] * rest.bone_axis_local[1]
-        + delta[2] * rest.bone_axis_local[2];
-    // Signed twist about the bone axis; 2·atan2(dot, w) is exact for the
-    // normalised (dot·â, w) projection. Wrap to the short representation.
-    let mut twist_angle = 2.0 * dot_twist.atan2(delta[3]);
-    if twist_angle > std::f64::consts::PI {
-        twist_angle -= 2.0 * std::f64::consts::PI;
-    } else if twist_angle < -std::f64::consts::PI {
-        twist_angle += 2.0 * std::f64::consts::PI;
-    }
-    let twist = axis_angle(rest.bone_axis_local, twist_angle);
-    let swing = quat_mul(delta, quat_inverse(twist));
+    // Signed twist about the bone axis, and the swing left after it.
+    let SwingTwist {
+        twist: twist_angle,
+        swing,
+    } = swing_twist(delta, rest.bone_axis_local);
 
     let twist_budget = match sport {
-        Sport::Skierg => SKI_WRIST_TWIST_KEEP,
-        Sport::Rower | Sport::Bike => WRIST_TWIST_BUDGET,
+        Sport::Skierg => SKI_WRIST_TWIST_KEEP.0,
+        Sport::Rower | Sport::Bike => WRIST_TWIST_BUDGET.0,
     };
     let kept_twist = twist_angle.clamp(-twist_budget, twist_budget);
     let excess = twist_angle - kept_twist;
@@ -402,27 +401,10 @@ pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest, sport: Sport) -> 
 
     // Split the swing into flexion about the curl axis and deviation about
     // the remaining axis; each clamps on its own budget.
-    let swing_half = swing[3].abs().clamp(0.0, 1.0).acos();
-    let swing_full = 2.0 * swing_half;
-    let swing_sin = (1.0 - swing[3] * swing[3]).max(0.0).sqrt();
-    let (mut flexion, mut deviation) = (0.0, 0.0);
-    if swing_sin > 1e-7 {
-        let flip = if swing[3] >= 0.0 { 1.0 } else { -1.0 };
-        let scale_factor = swing_full / swing_sin * flip;
-        let v = [
-            swing[0] * scale_factor,
-            swing[1] * scale_factor,
-            swing[2] * scale_factor,
-        ];
-        flexion = v[0] * rest.flex_axis_local[0]
-            + v[1] * rest.flex_axis_local[1]
-            + v[2] * rest.flex_axis_local[2];
-        deviation = v[0] * rest.deviation_axis_local[0]
-            + v[1] * rest.deviation_axis_local[1]
-            + v[2] * rest.deviation_axis_local[2];
-    }
-    let kept_flexion = flexion.clamp(-WRIST_FLEXION_BUDGET, WRIST_FLEXION_BUDGET);
-    let kept_deviation = deviation.clamp(-WRIST_DEVIATION_BUDGET, WRIST_DEVIATION_BUDGET);
+    let (flexion, deviation) =
+        swing_components(swing, rest.flex_axis_local, rest.deviation_axis_local);
+    let kept_flexion = flexion.clamp(-WRIST_FLEXION_BUDGET.0, WRIST_FLEXION_BUDGET.0);
+    let kept_deviation = deviation.clamp(-WRIST_DEVIATION_BUDGET.0, WRIST_DEVIATION_BUDGET.0);
     let clamped_swing = (flexion - kept_flexion).hypot(deviation - kept_deviation);
     if clamped_swing > 1e-5 {
         // Rebuild the in-budget swing and recompose the hand; the recompose
@@ -665,7 +647,7 @@ mod tests {
         let effector = axis_angle([0.0, 1.0, 0.0], 100.0 * std::f64::consts::PI / 180.0);
         let solved = constrain_wrist_frame(effector, &rest, Sport::Rower).expect("finite");
         assert!(solved.redistributed);
-        assert!((solved.metrics.twist - WRIST_TWIST_BUDGET).abs() < 1e-9);
+        assert!((solved.metrics.twist - WRIST_TWIST_BUDGET.0).abs() < 1e-9);
         assert!((solved.metrics.forearm_twist - 25.0 * std::f64::consts::PI / 180.0).abs() < 1e-9);
         assert_eq!(solved.metrics.clamped_swing, 0.0);
     }
@@ -675,7 +657,7 @@ mod tests {
         let rest = rest_frame();
         let effector = axis_angle([0.0, 1.0, 0.0], 100.0 * std::f64::consts::PI / 180.0);
         let solved = constrain_wrist_frame(effector, &rest, Sport::Skierg).expect("finite");
-        assert!((solved.metrics.twist - SKI_WRIST_TWIST_KEEP).abs() < 1e-9);
+        assert!((solved.metrics.twist - SKI_WRIST_TWIST_KEEP.0).abs() < 1e-9);
         assert!((solved.metrics.forearm_twist - 70.0 * std::f64::consts::PI / 180.0).abs() < 1e-9);
     }
 
@@ -697,7 +679,7 @@ mod tests {
         let rest = rest_frame();
         let over = axis_angle([1.0, 0.0, 0.0], 170.0 * std::f64::consts::PI / 180.0);
         let solved = constrain_wrist_frame(over, &rest, Sport::Rower).expect("finite");
-        assert!((solved.metrics.flexion - WRIST_FLEXION_BUDGET).abs() < 1e-9);
+        assert!((solved.metrics.flexion - WRIST_FLEXION_BUDGET.0).abs() < 1e-9);
         assert!(solved.metrics.clamped_swing > 0.0);
         let healthy = axis_angle([1.0, 0.0, 0.0], 55.0 * std::f64::consts::PI / 180.0);
         let kept = constrain_wrist_frame(healthy, &rest, Sport::Rower).expect("finite");

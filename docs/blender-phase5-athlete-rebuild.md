@@ -148,13 +148,18 @@ orientation and solve at most 27 times before the two agree.
 ## Wrists and forearms
 
 `crates/rowplay-viewmodel/tests/athlete_checks.rs` reads the posed joints
-the way a goniometer would, over the same sweep, against the normal range
-of motion (flexion 80°, extension 70°, radial deviation 20°, ulnar
-deviation 30°). Its `current` module names the athlete; the checks are the
-same ones that measured the old athlete, and its figures were the record
-until the switch. Worst angles in degrees, truncated, and the steps of
-2,001 with either wrist outside the range, since Layer C step A2 (its
-[list](#layer-c) has the figures before it):
+over the same sweep against the normal range of motion (flexion 80°,
+extension 70°, radial deviation 20°, ulnar deviation 30°). Its `current`
+module names the athlete; the checks are the same ones that measured the
+old athlete, and its figures were the record until the switch. The table
+below and the [Layer C list](#layer-c) were read with the earlier
+goniometer, which measured the forearm's direction in the hand's own
+frame. Since 2026-12-09 the checks read the ISB convention, against
+ranges at the population's mean + 2 SD where a normative study gives one
+(AAOS's typical values above otherwise); the records are in [the source map](source-map.md#athlete-checks-2026-12-03-isb-convention-since-2026-12-09).
+Worst angles in degrees, truncated, and the steps of 2,001 with either
+wrist outside the range, since Layer C step A2 (its [list](#layer-c) has
+the figures before it):
 
 | Sport | | Flexion | Extension | Radial | Ulnar | Steps outside |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |

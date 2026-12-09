@@ -169,14 +169,14 @@ fn elbows_and_knees_stay_inside_their_range() {
             let flexion = pose(&solver, sport, step).flexion;
             for elbow in flexion.elbows {
                 assert!(
-                    (0.0..=ELBOW_FLEXION.max.0).contains(&elbow.0),
+                    (0.0..=ELBOW_FLEXION.most.0).contains(&elbow.0),
                     "{sport:?} step {step}: elbow {:.1}°",
                     elbow.degrees()
                 );
             }
             for knee in flexion.knees {
                 assert!(
-                    (0.0..=KNEE_FLEXION.max.0).contains(&knee.0),
+                    (0.0..=KNEE_FLEXION.most.0).contains(&knee.0),
                     "{sport:?} step {step}: knee {:.1}°",
                     knee.degrees()
                 );
