@@ -7,7 +7,8 @@
 //! the authored rowing shell's gate against the V3 contract
 //! ([`rowing_shell`]); Blender Phase 3 the authored rowing environment's
 //! gate ([`environment`]); Blender Phase 4 the authored course dressing's
-//! gate ([`dressing`]); Blender Phase 5.4 the athlete's loader
+//! gate ([`dressing`]) and the tier prefixes of the instance tables the
+//! course is placed from ([`instance_table`]); Blender Phase 5.4 the athlete's loader
 //! ([`athlete`]), which reads its skeleton from the GLB, its clip-free body
 //! solver ([`body`], ADR 0022) and the rig's contact targets it closes on
 //! ([`pose`]). [`race`] holds the race being replayed: the player, an
@@ -30,6 +31,7 @@ pub mod glb;
 pub mod grip;
 pub mod grip_surface;
 pub mod hud;
+pub mod instance_table;
 pub mod materials;
 pub mod palette;
 pub mod pose;

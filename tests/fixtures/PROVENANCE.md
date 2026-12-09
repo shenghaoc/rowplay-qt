@@ -6,14 +6,12 @@ verbatim from **shenghaoc/rowplay-studio** at commit `3d406a5b7677372de35fb0817c
 of every file and is checked by `crates/rowplay-fixtures` tests, which also fail
 on a file the manifest does not list.
 
-**No fixture here was produced by executing rowplay's code** (ADR 0020).
-rowplay-qt is ported by reading rowplay's source and writing the Rust / QML
-equivalent; it never runs the web app's TypeScript to obtain expected
-behaviour, and no fixture here is a recording of such a run (ADR 0020).
+**No fixture here was produced by executing rowplay's or rowplay-studio's
+code** (ADR 0020).
 
-Never edit a fixture by hand. To refresh, copy the file from the pinned
-rowplay-studio checkout, record its SHA-256 in `manifest.json`, and record
-the new commit here (the fixture tests verify both).
+A fixture is test data like any other: it may be added, edited or
+hand-authored. Its size and SHA-256 go in `manifest.json`, and its row below
+says where it came from and whether it differs from that source.
 
 Redaction policy: see `Concept2/REDACTION.md` (copied from Studio). No fixture
 contains real athlete data, tokens, cookies, or hardware identifiers.

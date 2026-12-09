@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Shared metre-scale Blender authoring, export and preview helpers."""
 
+import json
+
 import bpy
 from mathutils import Vector
 
@@ -51,6 +53,31 @@ def export(path, triangle_limit=5000):
     )
     canonicalize(path)
     return triangles
+
+
+def instance_table(entries):
+    """Qt Quick 3D's instance table XML (`FileInstancing`, Qt's `instancer`
+    tool), one instance per line, so a moved instance is a one-line diff.
+
+    Each entry has a position and a colour, and may have a yaw about +Y, a
+    uniform scale and a quality tier. Qt ignores the `tier` attribute; a
+    tiered table lists its instances from Low to Ultra, so each tier draws a
+    prefix of it (`instanceCountOverride`)."""
+    def numbers(*values):
+        return " ".join(json.dumps(v) for v in values)
+
+    lines = ['<?xml version="1.0" encoding="UTF-8" ?>', "<InstanceTable>"]
+    for e in entries:
+        attributes = [] if "tier" not in e else [f'tier="{e["tier"]}"']
+        attributes.append(f'position="{numbers(*e["position"])}"')
+        if "yaw" in e:
+            attributes.append(f'eulerRotation="{numbers(0, e["yaw"], 0)}"')
+        if "scale" in e:
+            attributes.append(f'scale="{numbers(*(e["scale"],) * 3)}"')
+        attributes.append(f'color="{e["color"]}"')
+        lines.append("<Instance " + " ".join(attributes) + "/>")
+    lines.append("</InstanceTable>")
+    return "\n".join(lines) + "\n"
 
 
 def camera(location, target, ortho=1.0):

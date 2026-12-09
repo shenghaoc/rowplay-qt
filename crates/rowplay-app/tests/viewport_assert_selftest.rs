@@ -80,7 +80,7 @@ fn shadow_twins_fail_without_a_shadow_and_pass_with_one() {
 }
 
 /// Self-test for `common::assert_instanced_draws` (#121): identical twins
-/// (an `InstanceList` that drew nothing) and differences inside the noise
+/// (instanced draws that drew nothing) and differences inside the noise
 /// delta must fail; a block of drawn instances passes.
 #[test]
 fn instanced_draw_twins_fail_without_draws_and_pass_with_them() {

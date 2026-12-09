@@ -1692,9 +1692,9 @@ ApplicationWindow {
     // shadow off. Only High and Ultra cast shadows.
     property bool gateSceneUnshadowed: false
     // The venue draw check's twin (#121): after the SkiErg grab, the same
-    // frame again with the venue's instanced draws hidden. A dynamic
-    // InstanceList can sit intact in the object graph and draw nothing, so
-    // the gate holds the pixels, not only the inventory.
+    // frame again with the venue's instanced draws hidden. An instancing
+    // assigned at run time can sit intact in the object graph and draw
+    // nothing, so the gate holds the pixels, not only the inventory.
     property bool gateSceneUninstanced: false
 
     // An idle scene renders exactly one frame per change, so a "+N frames"

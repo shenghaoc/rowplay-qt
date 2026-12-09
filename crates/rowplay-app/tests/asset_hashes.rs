@@ -359,11 +359,7 @@ const EXPECTED: &[(&str, u64, &str)] = &[
 ];
 
 /// Documentation that ships with the assets but carries no hash pin.
-const UNPINNED_DOCS: &[&str] = &[
-    "environments/README.md",
-    "venues/MANIFEST.json",
-    "venues/README.md",
-];
+const UNPINNED_DOCS: &[&str] = &["environments/README.md", "venues/README.md"];
 
 /// The application icon set under `assets/icon/` (Phase 9): the web app's
 /// icon vendored from rowplay `static/` (MIT) and the two platform icon
@@ -406,13 +402,23 @@ const AUTHORED: &[&str] = &[
     "authored/blue-hour.hdr",
     "authored/blue-hour.ktx",
     "authored/buoy.glb",
-    "authored/course.json",
-    "authored/dressing.json",
+    "authored/instances/course.xml",
+    "authored/instances/dressing-bench.xml",
+    "authored/instances/dressing-bollard.xml",
+    "authored/instances/dressing-finish-buoy.xml",
+    "authored/instances/dressing-flagpole.xml",
+    "authored/instances/dressing-life-ring.xml",
+    "authored/instances/dressing-trestle-hull.xml",
+    "authored/instances/vegetation-reeds.xml",
+    "authored/instances/vegetation-shrub.xml",
+    "authored/instances/vegetation-tree-broadleaf-a.xml",
+    "authored/instances/vegetation-tree-broadleaf-b.xml",
+    "authored/instances/vegetation-tree-conifer.xml",
+    "authored/instances/vegetation-tree-poplar.xml",
     "authored/overcast.hdr",
     "authored/overcast.ktx",
     "authored/rowplay-athlete.blend",
     "authored/rowplay-athlete.glb",
-    "authored/rowplay-athlete.contract.json",
     "authored/rowing-dressing.blend",
     "authored/rowing-dressing.glb",
     "authored/rowing-environment.blend",
@@ -427,7 +433,6 @@ const AUTHORED: &[&str] = &[
     "authored/sky-ski-light.hdr",
     "authored/sky-ski-light.ktx",
     "authored/sources/rowplay-human-base-male-v1.4.1.blend",
-    "authored/vegetation.json",
     "authored/water-normal.png",
 ];
 
@@ -473,30 +478,92 @@ fn authored_assets_match_manifest_and_budgets() {
     let shell = &manifest["shell"];
     assert_eq!(shell["budget"].as_u64(), Some(60_000));
     assert!(shell["triangles"]["rendered"].as_u64().unwrap() <= 60_000);
-    let course_text = std::fs::read_to_string(dir.join("course.json")).unwrap();
-    let course: Vec<serde_json::Value> = serde_json::from_str(&course_text).unwrap();
+    // tools/blender/build_all.py writes Qt's instance table, one buoy per
+    // line, so a moved buoy is a one-line diff.
+    let course = table("course");
     assert_eq!(course.len(), 256);
-    // tools/blender/build_all.py writes one buoy per line, so a moved buoy
-    // is a one-line diff.
     assert_eq!(
-        course_text.lines().count(),
-        course.len() + 2,
-        "one buoy per line"
+        manifest["buoyInstances"].as_u64(),
+        Some(course.len() as u64)
     );
-    for entry in course {
-        let p = entry["position"].as_array().unwrap();
-        assert_eq!(p.len(), 3);
-        assert_eq!(p[1].as_f64(), Some(0.0));
-        let radius = p[0].as_f64().unwrap().hypot(p[2].as_f64().unwrap());
+    for buoy in course {
+        assert_eq!(buoy.tier, None);
+        assert_eq!(buoy.position[1], 0.0);
+        let radius = buoy.position[0].hypot(buoy.position[2]);
         assert!((radius - 23.1).abs() < 1e-5 || (radius - 33.3).abs() < 1e-5);
     }
 }
 
+/// One placed instance of an authored table.
+struct Placed {
+    /// Its tier, when the table is tiered.
+    tier: Option<usize>,
+    position: [f64; 3],
+    /// Its uniform scale.
+    scale: f64,
+}
+
+/// One authored instance table (`assets/replay/authored/instances/`), as
+/// the exporters write it.
+fn table_text(name: &str) -> String {
+    let path = assets_dir()
+        .join("authored")
+        .join("instances")
+        .join(format!("{name}.xml"));
+    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{name}: {error}"))
+}
+
+/// The instances of an authored table, one per line.
+fn table(name: &str) -> Vec<Placed> {
+    let text = table_text(name);
+    let attribute = |line: &str, key: &str| -> Option<Vec<f64>> {
+        let (_, rest) = line.split_once(&format!(" {key}=\""))?;
+        let (value, _) = rest.split_once('"')?;
+        Some(
+            value
+                .split(' ')
+                .map(|n| n.parse().expect("a number"))
+                .collect(),
+        )
+    };
+    let instances: Vec<Placed> = text
+        .lines()
+        .filter(|line| line.contains("<Instance "))
+        .map(|line| {
+            let p = attribute(line, "position").expect("a position");
+            let s = attribute(line, "scale").unwrap_or_else(|| vec![1.0; 3]);
+            assert!(
+                s.iter().all(|v| *v == s[0]),
+                "{name}: a scale that is not uniform"
+            );
+            Placed {
+                tier: attribute(line, "tier").map(|tier| tier[0] as usize),
+                position: [p[0], p[1], p[2]],
+                scale: s[0],
+            }
+        })
+        .collect();
+    assert_eq!(
+        text.lines().count(),
+        instances.len() + 3,
+        "{name}: one instance per line"
+    );
+    instances
+}
+
+/// The instances each tier shows, from a tiered table sorted by tier (the
+/// scene's instanceCountOverride draws a prefix of it).
+fn tier_counts(name: &str) -> [u64; 4] {
+    rowplay_viewmodel::replay::instance_table::tier_counts(&table_text(name))
+        .unwrap_or_else(|error| panic!("{name}: {error}"))
+        .map(|count| count as u64)
+}
+
 /// Blender Phase 3: the environment is exported from the committed `.blend`
 /// (`tools/blender/export_environment.py`). The manifest records which source
-/// the GLB and the placements came from, and their budgets; the triangle
+/// the GLB and the instance tables came from, and their budgets; the triangle
 /// counts are recounted from the GLB, every budget is pinned here, and the
-/// placements keep the invariants the scene relies on.
+/// instance tables keep the invariants the scene relies on.
 #[test]
 fn the_environment_matches_its_source_and_budgets() {
     use rowplay_viewmodel::replay::environment::{
@@ -568,38 +635,15 @@ fn the_environment_matches_its_source_and_budgets() {
         );
     }
 
-    // One instance per line, so a moved tree is a one-line diff; sorted by
-    // variant and then tier, so each tier is a prefix of its variant's list
-    // (the scene's instanceCountOverride relies on it).
-    let text = std::fs::read_to_string(dir.join("vegetation.json")).unwrap();
-    let placements: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
-    assert_eq!(
-        text.lines().count(),
-        placements.len() + 2,
-        "one instance per line"
-    );
-    let key = |e: &serde_json::Value| {
-        (
-            e["variant"].as_str().unwrap().to_owned(),
-            e["tier"].as_u64().unwrap(),
-        )
-    };
-    assert!(
-        placements.windows(2).all(|w| key(&w[0]) <= key(&w[1])),
-        "vegetation.json must be sorted by variant, then tier"
-    );
+    // One table per variant, one instance per line, so a moved tree is a
+    // one-line diff, and sorted by tier, so each tier is a prefix of it.
     let tiers = ["low", "medium", "high", "ultra"];
     let mut shown = [0_u64; 4];
     let mut drawn = [0_u64; 4];
     for variant in VARIANTS {
-        let mut counts = [0_u64; 4];
-        for entry in placements.iter().filter(|e| e["variant"] == variant) {
-            let tier = usize::try_from(entry["tier"].as_u64().unwrap()).unwrap();
-            for count in &mut counts[tier..] {
-                *count += 1;
-            }
-            let p = entry["position"].as_array().unwrap();
-            let radius = p[0].as_f64().unwrap().hypot(p[2].as_f64().unwrap());
+        let name = format!("vegetation-{variant}");
+        for plant in table(&name) {
+            let radius = plant.position[0].hypot(plant.position[2]);
             // Clear of the course: the outer buoy ring is at 33.3 m and the
             // quay at 36.2 m or beyond; only reeds stand in the shallows, and
             // the island's lawn (Blender Phase 4, inside 12.4 m) has its trees.
@@ -608,9 +652,9 @@ fn the_environment_matches_its_source_and_budgets() {
                 radius >= floor || radius <= 12.4,
                 "{variant} at r {radius:.2} m"
             );
-            let scale = entry["scale"].as_f64().unwrap();
-            assert!((0.3..=2.0).contains(&scale));
+            assert!((0.3..=2.0).contains(&plant.scale));
         }
+        let counts = tier_counts(&name);
         assert!(
             counts[0] > 0,
             "{variant} has no Low instance: an empty instance table is not drawn"
@@ -633,15 +677,13 @@ fn the_environment_matches_its_source_and_budgets() {
         assert!(shown[i] <= budget["instances"][tier].as_u64().unwrap());
         assert!(drawn[i] <= budget["drawn"][tier].as_u64().unwrap());
     }
-    assert_eq!(placements.len() as u64, shown[3]);
 }
 
 /// Blender Phase 4: the course dressing is exported from the committed
 /// `.blend` (`tools/blender/export_dressing.py`). The manifest records which
-/// source the GLB and the placements came from, and their budgets; the
-/// triangle counts are recounted from the GLB against the placements, every
-/// budget is pinned here, and the placements keep the invariants the scene
-/// relies on.
+/// source the GLB and the instance tables came from, and their budgets; the
+/// triangle counts are recounted from the GLB, every budget is pinned here,
+/// and the instance tables keep the invariants the scene relies on.
 #[test]
 fn the_dressing_matches_its_source_and_budgets() {
     use rowplay_viewmodel::replay::dressing::{
@@ -678,15 +720,10 @@ fn the_dressing_matches_its_source_and_budgets() {
         );
     }
 
-    // The placements name the meshes; the GLB is validated against them and
-    // its counts checked against the manifest's and the placements' own.
-    let text = std::fs::read_to_string(dir.join("dressing.json")).unwrap();
-    let placements: serde_json::Value = serde_json::from_str(&text).unwrap();
-    let recount = validate_dressing(
-        &std::fs::read(dir.join("rowing-dressing.glb")).unwrap(),
-        &placements,
-    )
-    .expect("the dressing GLB honours its contract");
+    // The GLB's extras name the meshes' classes and roles; its counts are
+    // checked against the manifest's.
+    let recount = validate_dressing(&std::fs::read(dir.join("rowing-dressing.glb")).unwrap())
+        .expect("the dressing GLB honours its contract");
     let triangles = dressing["triangles"].as_object().unwrap();
     assert_eq!(
         triangles.len(),
@@ -705,60 +742,19 @@ fn the_dressing_matches_its_source_and_budgets() {
                 .all(|class| DRESSING_CLASSES.contains(&class.as_str()))
         );
     }
-    for (entry, mesh) in placements["structures"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .zip(&recount.structures)
-    {
-        assert_eq!(
-            entry["triangles"].as_u64(),
-            Some(mesh.triangles),
-            "{}",
-            mesh.name
-        );
-        let footprint = entry["footprint"].as_array().unwrap();
-        assert_eq!(footprint.len(), 4, "{}: footprint", mesh.name);
-    }
     let structure_total: u64 = recount.structures.iter().map(|s| s.triangles).sum();
     assert!(structure_total <= STRUCTURES_BUDGET);
 
-    // Instances: one per line, sorted by variant and then tier (the scene's
-    // instanceCountOverride relies on it), clear of the lanes, the buoys on
-    // the water and everything else on the ground or a deck.
-    let instances = placements["instances"].as_array().unwrap();
-    assert_eq!(
-        text.lines()
-            .filter(|line| line.starts_with("    {\"variant\""))
-            .count(),
-        instances.len(),
-        "one instance per line"
-    );
-    let key = |e: &serde_json::Value| {
-        (
-            e["variant"].as_str().unwrap().to_owned(),
-            e["tier"].as_u64().unwrap(),
-        )
-    };
-    assert!(
-        instances.windows(2).all(|w| key(&w[0]) <= key(&w[1])),
-        "dressing.json must be sorted by variant, then tier"
-    );
+    // Instances: one table per variant, one per line, sorted by tier (the
+    // scene's instanceCountOverride relies on it), clear of the lanes, the
+    // buoys on the water and everything else on the ground or a deck.
     let tiers = ["low", "medium", "high", "ultra"];
     let mut shown = [0_u64; 4];
     let mut drawn = [0_u64; 4];
     for variant in &recount.variants {
-        let mut counts = [0_u64; 4];
-        for entry in instances
-            .iter()
-            .filter(|e| e["variant"] == variant.name.as_str())
-        {
-            let tier = usize::try_from(entry["tier"].as_u64().unwrap()).unwrap();
-            for count in &mut counts[tier..] {
-                *count += 1;
-            }
-            let p = entry["position"].as_array().unwrap();
-            let radius = p[0].as_f64().unwrap().hypot(p[2].as_f64().unwrap());
+        let name = format!("dressing-{}", variant.name);
+        for instance in table(&name) {
+            let radius = instance.position[0].hypot(instance.position[2]);
             // The lane band (tools/blender/export_dressing.py): the buoy
             // rings at 23.1 and 33.3 m, the blades to about 33 m.
             assert!(
@@ -766,12 +762,12 @@ fn the_dressing_matches_its_source_and_budgets() {
                 "{} at r {radius:.2} m",
                 variant.name
             );
-            let scale = entry["scale"].as_f64().unwrap();
-            assert!((0.5..=2.0).contains(&scale));
+            assert!((0.5..=2.0).contains(&instance.scale));
             if variant.name == "finish-buoy" {
-                assert_eq!(p[1].as_f64(), Some(0.0), "a finish buoy floats at 0 m");
+                assert_eq!(instance.position[1], 0.0, "a finish buoy floats at 0 m");
             }
         }
+        let counts = tier_counts(&name);
         // Furniture may be absent at Low; a variant with no instance at a
         // tier is hidden by a binding in the generated scene.
         assert!(
@@ -797,7 +793,6 @@ fn the_dressing_matches_its_source_and_budgets() {
         assert!(shown[i] <= budget["instances"][tier].as_u64().unwrap());
         assert!(drawn[i] <= budget["drawn"][tier].as_u64().unwrap());
     }
-    assert_eq!(instances.len() as u64, shown[3]);
 }
 
 /// Blender Phase 3: the water normal's tile is the one the scene repeats.
@@ -867,9 +862,7 @@ fn every_authored_asset_has_its_approved_provenance_row() {
             .unwrap_or_else(|| panic!("assets/replay/{rel} has no row in ASSET_PROVENANCE.md"));
         let expected = match *rel {
             "authored/sources/rowplay-human-base-male-v1.4.1.blend" => "CC0-1.0",
-            "authored/rowplay-athlete.blend"
-            | "authored/rowplay-athlete.glb"
-            | "authored/rowplay-athlete.contract.json" => "MIT AND CC0-1.0",
+            "authored/rowplay-athlete.blend" | "authored/rowplay-athlete.glb" => "MIT AND CC0-1.0",
             _ => "MIT",
         };
         assert_eq!(

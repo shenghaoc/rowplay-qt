@@ -1,7 +1,7 @@
 # Blender Phase 5.4 — the athlete
 
 Status: **authored, posed and drawn; not accepted.** The athlete, its
-sources, its contract, its exporter and its pose solver are in the tree and
+sources, its exporter and its pose solver are in the tree and
 tested, and the app draws it. Its shoulder weights have been repainted and
 measured natively ([Deformation](#deformation)); what weights cannot do is
 listed there, and nothing is accepted by being measured. Layer C and the
@@ -57,27 +57,23 @@ the web athlete's names carry. Final palm/flesh/closure calibration is pending.
 `tools/blender/export_athlete.py` validates the saved source and exports
 eight material primitives in Blender 5.3.0, in the rest pose and with no
 animation: the body is posed in Rust (ADR 0022). It creates no artistic
-geometry. The repeat export is byte-identical for both GLB and contract.
-The outputs are `rowplay-athlete.glb` (1,982,032 bytes, SHA-256
-`d870be45f844d4f02a4dae6a466bd35b3a28a04094d6940e2d18d78d6b5fe36a`) and
-`rowplay-athlete.contract.json` (67 lines, SHA-256
-`b2ac0ccc809f28f1b0d5df57b0a307a1cd9f5aded00c559111b7f1cab3ae0eaa`).
+geometry. The repeat export is byte-identical. The output is
+`rowplay-athlete.glb` (1,983,560 bytes, SHA-256
+`2621e1d06edf750f5430a36e8b4f250ee773c1322c3e92b30f077020ac4eb25a`).
 The source SHA is required explicitly, and an incorrect SHA fails before
-the source is opened. Ordinary Cargo builds need only committed outputs.
+the source is opened. Ordinary Cargo builds need only the committed GLB.
 
-The contract (schema `rowplay.replay.athlete`, no version) holds only what
-the GLB does not say: the 19 bone roles, the 32 helper roles, the hand and
-sole constants measured on the source's bones, each digit's flesh measured
-on its mesh and the GLB pin, one record per line. `replay::athlete` reads
-joints, rest transforms, inverse binds and material parameters from the GLB
-and checks the inverse binds against the rest transforms, the roles against
-the hierarchy and the constants' ranges. `athlete::verify_export_pair` checks that the GLB and the contract
-come from one export (the pin's length and SHA-256).
+The hand and sole constants measured on the source's bones and each
+digit's flesh measured on its mesh are the glTF `extras` of the hand and
+foot joints, and a joint's role is its name. `replay::athlete` reads
+joints, rest transforms, inverse binds, material parameters and those
+constants from the GLB, and checks the inverse binds against the rest
+transforms, the roles against the hierarchy and the constants' ranges.
 
 Earlier drafts of this stack exported the web's three cycle clips, carried
-over to the new rest bases, with a contract that repeated the skeleton and
-held per-vertex hand masks (8,007 lines). Both are gone; the capture tools
-derive the hand masks from the source when they need them.
+over to the new rest bases, with a contract file that repeated the skeleton
+and held per-vertex hand masks (8,007 lines). Neither is in the tree; the
+capture tools derive the hand masks from the source when they need them.
 
 ## Posing
 
@@ -434,7 +430,7 @@ stays closed on the pole.
 
 **Step A, the digit flesh (2026-12-08).** The export measures each digit's
 flesh on the mesh, at its intermediate and distal joints and its pad, and
-writes it to the contract; the closure holds each of the digit's points by
+writes it into the GLB with the hand's other constants; the closure holds each of the digit's points by
 its own station's flesh, 6.97 to 12.90 mm, where it held them by the web's
 0.9 mm (9.5 mm under the RowErg thumb). No compression is added or taken.
 The fist's channel, the hand targets, the arms' solve, the SkiErg arm

@@ -1,6 +1,6 @@
-# ADR 0005 — Bake venues to `.glb`; do not port `renderer3dEnvironment.ts`
+# ADR 0005 — Venues are baked `.glb` assets; the runtime generates no venue geometry
 
-Status: accepted (2026-09-11). Amended by [ADR 0020](0020-venues-vendored-rowplay-code-is-read-not-run.md): the baked venues stay as vendored assets, but nothing in the repository bakes them any more, and a native builder ported by reading the source is future work.
+Status: accepted (2026-09-11).
 
 ## Context
 
@@ -13,18 +13,17 @@ pipeline in Rust.
 
 ## Decision
 
-- **Bake, don't port.** A `tools/` Node script runs rowplay's environment
-  builder per sport and exports the result to `.glb` with three.js
-  `GLTFExporter`. The author polishes the result in Blender, and the baked
-  `.glb` files are vendored with provenance (ADR 0002, ADR 0003).
-- The runtime never generates venue geometry; it loads baked assets and applies
-  the procedural sky (ADR 0004), lighting and materials.
-- If the exporter turns out to need DOM or canvas APIs that block Node, that is
-  a new ADR (options: jsdom shim, headless browser export, Blender rebuild).
+- **Venues are baked assets.** Each sport's venue is a `.glb` per quality
+  tier, baked once from the web's builder and vendored with provenance
+  (ADR 0002, ADR 0003, ADR 0020). Nothing in the repository bakes them.
+- The runtime never generates venue geometry; it loads baked or authored
+  assets and applies the sky (ADR 0004, ADR 0016), lighting and materials.
+- A native venue builder, written as Rust, Blender and QML from a reading
+  of the web's builder, is future work. ADR 0016's authored rowing
+  environment and dressing already replace the rowing venue's land and
+  structures.
 
 ## Consequences
 
-- Venue work is Phase 6 and depends on the Node exporter, not on porting
-  three.js code.
 - Quality tiers (low / medium / high / ultra) select between baked variants or
   toggle features rather than changing generated geometry.

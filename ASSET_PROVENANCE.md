@@ -70,18 +70,27 @@ the assets are MIT.
 | `assets/replay/authored/sky-bike-dark.ktx` | MIT | runtime probe (derived) | `sky-bike-dark.hdr`, prefiltered by Qt 6.11.3 balsam | `build_all.py`, `probes.py` |
 | `assets/replay/authored/water-normal.png` | MIT | texture (Blender Phase 3) | seeded periodic wind-sea spectrum, 360 wave vectors on an 8 m tile | `water.py`, `build_all.py` |
 | `assets/replay/authored/buoy.glb` | MIT | mesh | generated in Blender | `build_all.py`, `common.py`, `canonical.py` |
-| `assets/replay/authored/course.json` | MIT | placement data | generated: two buoy rings just outside the web's two lanes (inputs below) | `build_all.py` |
+| `assets/replay/authored/instances/course.xml` | MIT | instance table | generated: two buoy rings just outside the web's two lanes (inputs below), in Qt's instance-table XML | `build_all.py`, `common.py` |
 | `assets/replay/authored/rowing-shell.glb` | MIT | mesh (Blender Phase 2) | generated in Blender to the V3 pack's rowing contract, fitted to the athlete (inputs below) | `shell.py`, `build_all.py`, `common.py`, `canonical.py` |
 | `assets/replay/authored/rowing-environment.blend` | MIT | modelled source (Blender Phase 3) | authored in Blender 5: terrain, far bank, woodland masses, six vegetation variants and their placements by tier (inputs below) | none: it is the source |
 | `assets/replay/authored/rowing-environment.glb` | MIT | mesh (derived) | exported from `rowing-environment.blend`: terrain, far bank, woodland and the six variants, vertex colours, no materials | `export_environment.py`, `canonical.py`, `build_all.py` |
-| `assets/replay/authored/vegetation.json` | MIT | placement data (derived) | exported from `rowing-environment.blend`: 303 instances of the six variants, by tier (nine of them on the island's lawn since Blender Phase 4) | `export_environment.py`, `build_all.py` |
+| `assets/replay/authored/instances/vegetation-reeds.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 66 `reeds` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/vegetation-shrub.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 132 `shrub` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/vegetation-tree-broadleaf-a.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 34 `tree-broadleaf-a` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/vegetation-tree-broadleaf-b.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 40 `tree-broadleaf-b` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/vegetation-tree-conifer.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 23 `tree-conifer` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/vegetation-tree-poplar.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 8 `tree-poplar` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/rowing-dressing.blend` | MIT | modelled source (Blender Phase 4) | authored in Blender 5: the finish tower, the start jetty, the launch and coaching pontoons and the coaching launch, the course bridge, the clubhouse, boathouse and regatta office, the wetland boardwalk and hide, three distance boards, the island, six furniture variants and their placements by tier (inputs below) | none: it is the source |
-| `assets/replay/authored/rowing-dressing.glb` | MIT | mesh (derived) | exported from `rowing-dressing.blend`: fourteen structures and six variants, one mesh each with its primitives split by material class, vertex colours, no materials | `export_dressing.py`, `canonical.py`, `build_all.py` |
-| `assets/replay/authored/dressing.json` | MIT | placement data (derived) | exported from `rowing-dressing.blend`: the structures' classes, shadow roles and footprints, the variants' classes, and 24 furniture instances by tier | `export_dressing.py`, `build_all.py` |
+| `assets/replay/authored/rowing-dressing.glb` | MIT | mesh (derived) | exported from `rowing-dressing.blend`: fourteen structures and six variants, one mesh each with its primitives split by material class, vertex colours, no materials; glTF extras give each mesh's classes and each node's kind and, for a structure, its shadow roles and footprint | `export_dressing.py`, `canonical.py`, `build_all.py` |
+| `assets/replay/authored/instances/dressing-bench.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 6 `bench` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/dressing-bollard.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 8 `bollard` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/dressing-finish-buoy.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 2 `finish-buoy` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/dressing-flagpole.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 2 `flagpole` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/dressing-life-ring.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 4 `life-ring` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/dressing-trestle-hull.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 2 `trestle-hull` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend` | CC0-1.0 | approved anatomical source snapshot | exact 2,246,454-byte male extraction from the pinned web reference; Dan Ulrich / Blender Studio, Human Base Meshes v1.4.1; hash and upstream below | none; immutable source copy |
 | `assets/replay/authored/rowplay-athlete.blend` | MIT AND CC0-1.0 | authoritative modelled source (Blender Phase 5.4) | CC0 base above; MIT RowPlay uniform scale, topology edits, generic kit/hair/footwear, anatomical rig, helpers, weights, UV/material regions and original iris albedo | none; saved modelling source, no regeneration script |
-| `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend` in its rest pose: one skinned mesh of eight authored material primitives and its 51-joint skin; no animation | `export_athlete.py`, `canonical.py` |
-| `assets/replay/authored/rowplay-athlete.contract.json` | MIT AND CC0-1.0 | bone roles and measured constants (derived) | the saved source: the roles of the 19 semantic bones and 32 hand helpers, the hand frames, fingertip lengths and sole contacts measured on the source's bones, each digit's flesh at its intermediate and distal joints and its pad measured on the source's mesh, and the GLB's byte length and SHA-256. Joints, rest transforms and inverse binds are read from the GLB | `export_athlete.py` |
+| `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend` in its rest pose: one skinned mesh of eight authored material primitives and its 51-joint skin, no animation; as the glTF `extras` of each hand and foot joint, the hand frames, fingertip lengths and sole contacts measured on the source's bones and each digit's flesh at its intermediate and distal joints and its pad measured on the source's mesh | `export_athlete.py`, `canonical.py` |
 | `assets/replay/authored/MANIFEST.json` | MIT | pack manifest | byte sizes and SHA-256 of the files above | `build_all.py` |
 
 `MANIFEST.json` records the complete output inventory, byte sizes,
@@ -97,9 +106,9 @@ source rule decides each file's source:
   environment and the Blender Phase 4 course dressing.
   `rowing-environment.blend` and `rowing-dressing.blend` are committed, MIT,
   and pinned like the outputs; `export_environment.py` exports
-  `rowing-environment.glb` and `vegetation.json` from the first, and
-  `export_dressing.py` exports `rowing-dressing.glb` and `dressing.json`
-  from the second, deterministically; the manifest's `environment` and
+  `rowing-environment.glb` and the vegetation's instance tables from the
+  first, and `export_dressing.py` exports `rowing-dressing.glb` and the
+  furniture's instance tables from the second, deterministically; the manifest's `environment` and
   `dressing` sections record the SHA-256 of the file each came from. No
   script rebuilds a `.blend` itself.
 
@@ -127,8 +136,11 @@ source rule decides each file's source:
   `water` section records the spectrum. It replaced Phase 1's 16-component
   map.
 - `buoy.glb`: original 224-triangle generic buoy, metre units, plain glTF 2.0.
-- `course.json`: 256 fixed world-space placements around the existing loop,
-  in two rings of 128 just outside the web's two lanes.
+- `instances/course.xml`: 256 fixed world-space placements around the
+  existing loop, in two rings of 128 just outside the web's two lanes, as a
+  Qt Quick 3D instance table. Every placement set in the pack is one: the
+  XML that `FileInstancing` reads, one instance per line, which the app's
+  build script converts with Qt's `instancer` tool.
 - `rowing-shell.glb` (Blender Phase 2): the single scull and its sculls,
   generated by `tools/blender/shell.py` (with `build_all.py`, `common.py` and
   `canonical.py`) in Blender 5 on macOS (`cargo xtask blender shell`). It is
@@ -146,10 +158,11 @@ source rule decides each file's source:
   (seeded noise, a union-of-lumps crown, placement by land use) and then
   judged and adjusted by eye; the file, not that session, is the source.
   Nothing in it is imported, scanned or downloaded, and it holds no image.
-- `rowing-environment.glb`, `vegetation.json`: exported from it by
-  `export_environment.py`, which checks the budgets, the waterline, the
-  course dressing's footprints and the tiers before it writes. Since Blender
-  Phase 4 the island's lawn carries nine of its plants.
+- `rowing-environment.glb`, `instances/vegetation-*.xml`: exported from it
+  by `export_environment.py`, which checks the budgets, the waterline, the
+  course dressing's footprints and the tiers before it writes: 303 plants,
+  one table per variant, sorted by tier. Since Blender Phase 4 the island's
+  lawn carries nine of them.
 - `rowing-dressing.blend` (Blender Phase 4): the course dressing's source,
   authored in Blender 5 on macOS. It holds fourteen structures
   modelled where they stand on the loop (a judges' tower with a finish-line
@@ -165,9 +178,12 @@ source rule decides each file's source:
   session, is the source. Every design is generic and original: no real
   venue, maker's shape, logo, sponsor board or reference image is an input,
   and it holds no image.
-- `rowing-dressing.glb`, `dressing.json`: exported from it by
+- `rowing-dressing.glb`, `instances/dressing-*.xml`: exported from it by
   `export_dressing.py`, which checks the budgets, the lane band, the terrain
-  contact of every structure, the plants and the tiers before it writes.
+  contact of every structure, the plants and the tiers before it writes: the
+  GLB carries the structures' classes, shadow roles and footprints in its
+  glTF extras, and 24 furniture instances lie in one table per variant,
+  sorted by tier.
 
 The existing venue packs below are unchanged. The modelled athlete above is
 the one athlete the app builds, packages and draws; its acceptance is still
@@ -200,10 +216,10 @@ condition on that combination.
 | `sky-*.hdr` (four) | The sky colours per sport and scheme: the venue's sky top, sky horizon, mid ground band and sun | rowplay `src/lib/replay/renderer.ts` (`VENUES_LIGHT`, `VENUES_DARK`) @ `173c6fa`, through `rowplay_core::replay::theme` and `rowplay_viewmodel::replay::palette::sky_palette` | MIT (rowplay) |
 | `sky-*.hdr` (four) | The sun's direction: the key light's offsets, SkiErg `[16, 28, 10]` and BikeErg `[12, 20, -10]`, as elevation and azimuth | rowplay `src/lib/replay/renderer3d.ts` (`SUN_OFFSETS`) @ `173c6fa`, through `palette::{sun_elevation_degrees, sun_azimuth_degrees}` | MIT (rowplay) |
 | `sky-*.hdr` (four) | The sky's formula and defaults: the sRGB-to-linear conversion, the horizon-to-top and ground curves, the one-degree sun disc and its 100-degree glow | Qt Quick 3D 6.11.3 `src/helpers/proceduralskytexturedata.cpp` (SHA-256 `da96b6d0dbec9eb68f25e2892f08bf03141115f31ac03e609f0ddfbf9d63bc5d`), reimplemented in `tools/blender/sport_skies.py` | LicenseRef-Qt-Commercial OR GPL-3.0-only. It covers the code, not what the code computes: the HDRs hold radiance computed from the two rowplay inputs above, and no Qt code. `sport_skies.py` is GPL-3.0-only for it, with Qt's copyright notice |
-| `rowplay-athlete.blend`, `rowplay-athlete.glb`, `rowplay-athlete.contract.json` | The anatomical base mesh: the male figure of Human Base Meshes v1.4.1 (Dan Ulrich / Blender Studio), scaled uniformly by 1.1064884850315604 and then modelled on | `authored/sources/rowplay-human-base-male-v1.4.1.blend`, SHA-256 `1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457`; the exact bytes of rowplay `static/replay-assets/source/rowplay-human-base-male-v1.4.1.blend` @ `173c6fa`; upstream bundle and licence check under "Approved athlete source identity" | CC0-1.0 (`LICENSES/CC0-1.0.txt`): no attribution required; the credit is kept for provenance |
-| `rowplay-athlete.blend`, `rowplay-athlete.glb`, `rowplay-athlete.contract.json` | The parent hierarchy of the 19 semantic bones and 32 helpers, and the body-part words of their names (the joints were renamed on 2026-12-07 without the source's `v4` prefix). No bone position, helper geometry, weight, motion or mesh of the web's athlete is taken. | rowplay's hero athlete contract, `static/replay-assets/rowplay-athlete-v4.contract.json` @ `011e8303b66b`, SHA-256 `62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3` | MIT (rowplay) |
+| `rowplay-athlete.blend`, `rowplay-athlete.glb` | The anatomical base mesh: the male figure of Human Base Meshes v1.4.1 (Dan Ulrich / Blender Studio), scaled uniformly by 1.1064884850315604 and then modelled on | `authored/sources/rowplay-human-base-male-v1.4.1.blend`, SHA-256 `1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457`; the exact bytes of rowplay `static/replay-assets/source/rowplay-human-base-male-v1.4.1.blend` @ `173c6fa`; upstream bundle and licence check under "Approved athlete source identity" | CC0-1.0 (`LICENSES/CC0-1.0.txt`): no attribution required; the credit is kept for provenance |
+| `rowplay-athlete.blend`, `rowplay-athlete.glb` | The parent hierarchy of the 19 semantic bones and 32 helpers, and the body-part words of their names (the joints were renamed on 2026-12-07 without the source's `v4` prefix). No bone position, helper geometry, weight, motion or mesh of the web's athlete is taken. | rowplay's hero athlete contract, `static/replay-assets/rowplay-athlete-v4.contract.json` @ `011e8303b66b`, SHA-256 `62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3` | MIT (rowplay) |
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The eight material role names | rowplay's athlete role vocabulary, as ported in `crates/rowplay-viewmodel/src/replay/materials.rs` | MIT (rowplay) |
-| `course.json` | The lane radii the buoy rings sit just outside of: 30 m (live) and 26 m (comparison) | rowplay `src/lib/replay/renderer3d.ts` (`loopRadius`, `ghostRadius`) @ `173c6fa` | MIT (rowplay) |
+| `instances/course.xml` | The lane radii the buoy rings sit just outside of: 30 m (live) and 26 m (comparison) | rowplay `src/lib/replay/renderer3d.ts` (`loopRadius`, `ghostRadius`) @ `173c6fa` | MIT (rowplay) |
 | `rowing-shell.glb` | Node names, material roles and composite rules; the 7.8 m length; where the grip sits on the oar | the vendored V3 rig pack `assets/replay/rowplay-rigs-v3.glb` (rowplay `static/replay-assets/rowplay-rigs-v3.glb`, see "Vendored assets") and its anchor table in rowplay `static/replay-assets/README.md` @ `173c6fa` | MIT (rowplay) |
 | `rowing-shell.glb` | The scull grip (radius 0.023 m, length 0.32 m, palm anchor 0.04 m from the end) and the oarlock pivot (0.88, 0.51, 0.28) | rowplay `src/lib/replay/rowRig.ts` (`ROWER_SCULL_GRIP`, `ROWER_OARLOCK`) @ `173c6fa` | MIT (rowplay) |
 | `rowing-shell.glb` | The grip's drop below the pin line (−0.04 m) and the blade leaf's origin (1.82, −0.06, 0) | rowplay `src/lib/replay/renderer3dRowAvatar.ts` @ `173c6fa` | MIT (rowplay) |
@@ -292,7 +308,7 @@ Every file below is a byte-for-byte copy of its source (sizes and SHA-256 of the
 
 
 
-The venue `.glb` files were baked once from the pinned rowplay checkout (ADR 0005): they are **vendored assets with no in-repo generator** (ADR 0020). A native venue builder ported by reading `renderer3dEnvironment.ts` and `renderer3dVenueKit.ts` is future work (ADR 0020). Each `.glb` is accompanied by a contract JSON describing its materials, tier texture bindings and per-instance transforms; the spatial maps under `procedural/` are the web builder's water and snow DataTextures encoded to PNG. The bake was seeded (`20260913`) and byte-reproducible when it ran; the hashes below are asserted by `crates/rowplay-app/tests/asset_hashes.rs`, and `venues/MANIFEST.json` pins the same files. A change to a venue asset is a reviewed, hand-made re-pin of both.
+The venue `.glb` files were baked once from the pinned rowplay checkout (ADR 0005): they are **vendored assets with no in-repo generator** (ADR 0020). A native venue builder ported by reading `renderer3dEnvironment.ts` and `renderer3dVenueKit.ts` is future work (ADR 0020). Each `.glb` is accompanied by a contract JSON describing its materials, tier texture bindings and per-instance transforms; the spatial maps under `procedural/` are the web builder's water and snow DataTextures encoded to PNG. The bake was seeded (`20260913`) and byte-reproducible when it ran; the hashes below are asserted by `crates/rowplay-app/tests/asset_hashes.rs`. A change to a venue asset is a reviewed, hand-made re-pin there.
 
 | Asset | Source repository | Source | Commit | SHA-256 | Licence |
 | --- | --- | --- | --- | --- | --- |
@@ -547,3 +563,21 @@ Nothing is taken from outside the athlete.
   the GLB and the contract.
 - The flesh runs from 6.97 mm (the right pinky's distal joint) to 12.90 mm
   (the left thumb's pad), and the two hands differ by 0.24 mm at most.
+
+Export record (2026-12-09, the measured constants in the GLB). The source
+is unchanged (1,743,686 bytes, SHA-256
+`5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041`). The
+exporter writes the hand and sole constants it measures as the glTF
+`extras` of the joints they belong to (`athleteLeftHand`,
+`athleteRightHand`, `athleteLeftFoot`, `athleteRightFoot`). The roles of
+the semantic bones and the hand helpers are their joints' names, which
+`rowplay_viewmodel::replay::athlete` reads. Nothing is taken from outside
+the athlete.
+
+- The GLB is 1,983,560 bytes, SHA-256
+  `2621e1d06edf750f5430a36e8b4f250ee773c1322c3e92b30f077020ac4eb25a`.
+  Its binary chunk, and its JSON chunk apart from those four `extras`, are
+  identical to the export above's (1,982,032 bytes, SHA-256
+  `d870be45f844d4f02a4dae6a466bd35b3a28a04094d6940e2d18d78d6b5fe36a`), and
+  the `extras` hold the values that export measured.
+- The repeat export is byte-identical.

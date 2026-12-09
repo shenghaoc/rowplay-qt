@@ -1,6 +1,6 @@
 # ADR 0011 — Venues stay in plain Git; the ADR 0009 ceiling is raised to 100 MB with a documented basis
 
-Status: accepted (2026-09-13). Amended by [ADR 0020](0020-venues-vendored-rowplay-code-is-read-not-run.md): `tools/vendor-venues.py` is removed; the manifest and the hash table are re-pinned by hand.
+Status: accepted (2026-09-13).
 
 ## Context
 
@@ -46,5 +46,5 @@ Vendored assets **stay as ordinary Git blobs**. No Git LFS.
 - If a future phase pushes the total past 100 MB, that is again a decision
   point (LFS, or splitting venue packs into a separate repository), taken on
   fresh measurements.
-- `venues/MANIFEST.json` plus `tools/vendor-venues.py` make each venue change
-  a reviewed, hashed diff in the same spirit as the upstream artifact pins.
+- Every venue file is SHA-256-pinned in `asset_hashes.rs`, so a venue
+  change is a reviewed re-pin of that table (ADR 0020).

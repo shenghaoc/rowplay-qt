@@ -114,10 +114,9 @@ fn print_sections(sections: &[rowplay_core::replay::hand_grip::GripSection], pal
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let athlete = read_athlete(
-        include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb"),
-        include_str!("../../../assets/replay/authored/rowplay-athlete.contract.json"),
-    )?;
+    let athlete = read_athlete(include_bytes!(
+        "../../../assets/replay/authored/rowplay-athlete.glb"
+    ))?;
     let meshes = GripMeshes::read(
         include_bytes!("../../../assets/replay/authored/rowing-shell.glb"),
         include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb"),

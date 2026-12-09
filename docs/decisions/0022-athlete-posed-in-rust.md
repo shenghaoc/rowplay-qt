@@ -1,10 +1,9 @@
 # ADR 0022 — The athlete is posed in Rust from its own proportions
 
 Status: accepted (2026-12-07, explicit owner direction for Blender Phase 5.4).
-It folds in the contract's adaptation to the athlete, which the owner
-accepted on 2026-12-02 and which earlier drafts of this stack recorded as a
-separate ADR that never merged. The SkiErg closure in item 6 is the owner's
-direction of 2026-12-07.
+The motion's adaptation to the athlete was accepted by the owner on
+2026-12-02, and the SkiErg closure in item 6 is the owner's direction of
+2026-12-07.
 
 Two amendments were decided by the owner on 2026-12-08 and are not built:
 the SkiErg pull leaves item 6's planted tip for the hand's arc with a
@@ -88,13 +87,14 @@ compensate elsewhere. This is that decision.
      closure (`handGrip.ts`'s law), solved once per sport and hand.
    - **Stateless.** Every step is a function of the step alone: the same
      step gives the same pose, bit for bit, however the replay got there.
-2. **The GLB is the skeleton; the contract keeps meaning only.** Joints,
-   rest transforms and inverse binds are read from the GLB at build time.
-   The contract (schema `rowplay.replay.athlete`, no version) keeps the
-   bone roles, the helper roles, the hand and sole constants measured on
-   the source's bones, the digits' flesh measured on its skin and the GLB
-   pin (length and SHA-256). Generated JSON
-   that stays in the repository is written compactly, one record per line.
+2. **The GLB is the athlete.** Joints, rest transforms and inverse binds
+   are read from the GLB, which the app embeds and reads at first use
+   (ADR 0024). A joint's role is its name: the bone roles, and each
+   helper's hand, digit and segment. The hand and sole constants measured
+   on the source's bones, and the digits' flesh measured on its skin, are
+   the glTF `extras` of the hand and foot joints. Nothing beside the GLB
+   repeats it, and the asset tests pin its bytes. Generated JSON that stays
+   in the repository is written compactly, one record per line.
 3. **The motion adapts to the athlete.** The targets derive from the
    athlete's own measured proportions. This is a deliberate departure from
    the web's motion.
@@ -218,7 +218,7 @@ compensate elsewhere. This is that decision.
    solver, the web reference rig with its generator and the tests that need
    it (a test that still needs a skeleton uses the athlete's), the SkiErg
    grip-pose scaffolding with its posing actions and pole empties in the
-   `.blend`, and the contract's copy of the skeleton. Raw evidence dumps are
+   `.blend`, and any copy of the skeleton beside the GLB. Raw evidence dumps are
    not kept in the repository: summaries and small CSVs are, and the capture
    tools regenerate the rest.
 

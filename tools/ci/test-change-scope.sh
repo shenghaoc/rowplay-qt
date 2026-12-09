@@ -59,7 +59,7 @@ expect true "fixture JSON" tests/fixtures/manifest.json
 expect true "assets/README.md" assets/README.md
 expect true "assets/replay/venues/README.md" assets/replay/venues/README.md
 expect true "assets/replay/environments/README.md" assets/replay/environments/README.md
-expect true "venue manifest" assets/replay/venues/MANIFEST.json
+expect true "venue contract JSON" assets/replay/venues/rowplay-venue-rower-low.json
 expect true "i18n/README.md" i18n/README.md
 expect true "i18n catalogue" i18n/rowplay_de.ts
 expect true "packaging manifest" packaging/linux/rowplay-qt.desktop

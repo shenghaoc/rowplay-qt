@@ -152,8 +152,8 @@ pub const INSTANCED_DRAW_MIN_PX: usize = 2000;
 
 /// Asserts that a venue's instanced draws rasterise, from two grabs of the
 /// same frame: `drawn` as the walk left the venue, and `hidden` with every
-/// bucket Model of the shown variant hidden (#121). The inventory proves the
-/// object graph; a dynamically created `InstanceList` can be intact there
+/// instanced Model of the shown variant hidden (#121). The inventory proves the
+/// object graph; an instancing assigned at run time can be intact there
 /// and still draw nothing (docs/qt-bridges-notes.md, the dynamic-content
 /// rule), so the twins must differ by more than the noise in at least
 /// `min_px` pixels.

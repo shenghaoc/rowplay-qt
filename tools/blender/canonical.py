@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Canonicalise opaque GLB triangle order without changing winding or vertices."""
+"""Canonicalise opaque GLB triangle order without changing winding or vertices,
+and write the bounds and extras the app reads into a GLB's JSON chunk."""
 
 import json
 import struct
@@ -161,6 +162,24 @@ def bound_attributes(path):
         if code != "f":
             accessor["min"] = [round(v * scale) for v in accessor["min"]]
             accessor["max"] = [round(v * scale) for v in accessor["max"]]
+    _write(path, data, doc, binary_start)
+
+
+def set_extras(path, nodes=None, meshes=None):
+    """Write glTF `extras` onto the named nodes and meshes, which must exist:
+    what the scene needs to know about an exported part travels in the GLB
+    with it. Rebuilds the JSON chunk in place."""
+    data, doc, binary_start, _ = _read(path)
+    for key, extras in (("nodes", nodes or {}), ("meshes", meshes or {})):
+        named = {item.get("name"): item for item in doc.get(key, [])}
+        for name, value in extras.items():
+            if name not in named:
+                raise ValueError(f"the GLB has no {key[:-1]} {name!r}")
+            named[name]["extras"] = value
+    _write(path, data, doc, binary_start)
+
+
+def _write(path, data, doc, binary_start):
     encoded = json.dumps(doc, separators=(",", ":")).encode()
     encoded += b" " * (-len(encoded) % 4)
     binary = bytes(data[binary_start - 8:])

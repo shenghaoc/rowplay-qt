@@ -1,9 +1,11 @@
-# ADR 0019 — Access keys on Windows and Linux: generated per-language letters, the style's own handling
+# ADR 0019 — Access keys on Windows and Linux: per-language letters, the style's own handling
 
 Status: accepted (2026-12-02), phase 1 of #104: the infrastructure, the
 menus and the dialogs. The screens' push buttons and the settings rows are
 phase 2. Refines ADR 0015 decision 2: one property of the style's own label
-is set, and nothing the style draws is replaced. Amended by [ADR 0020](0020-venues-vendored-rowplay-code-is-read-not-run.md): the catalogues are maintained directly, and the per-language letters and the contexts below are the rules a reviewer applies.
+is set, and nothing the style draws is replaced. The catalogues are
+maintained directly (ADR 0020), and the per-language letters and the
+contexts below are the rules a reviewer applies.
 
 ## Context
 
@@ -52,8 +54,8 @@ wait for Alt.
 
 ## Decision
 
-1. **The letters are data in the catalogues.** Each access key (a web key
-   or a supplement id) has one letter per language, for all six, carried as
+1. **The letters are data in the catalogues.** Each access key (a message
+   id) has one letter per language, for all six, carried as
    a parallel id per key, `desktop.mnemonic.<key>`, in every
    catalogue:
    - en, de, es and fr put `&` before the first occurrence of the letter,
@@ -64,13 +66,12 @@ wait for Alt.
    - A `{name}` placeholder is skipped: the letter is marked at its first
      occurrence outside the placeholders (`A&bout {app}`), so the marker
      never lands in text the app substitutes.
-   - The letter must be ASCII alphanumeric, the key a web key or a
-     supplement id, the language one of the six, and the letter must occur
+   - The letter must be ASCII alphanumeric, the key a message id in the
+     catalogues, the language one of the six, and the letter must occur
      in its string outside its placeholders; a violation is a defect the
      review catches (`i18n/README.md`).
-   - The web ids stay as they are. The access ids are supplement ids: each
-     carries the supplement's note and a row under the source map's
-     "Desktop supplement".
+   - The ids they mark stay as they are; the access ids are ids of their
+     own.
 2. **QML asks with `Tr.m(id)`.** It returns the access text on Windows and
    Linux, and the plain text on macOS (`Tr.accessKeys`), so macOS never sees
    a `&`. `Accessible.name` keeps `Tr.t(id)`, so a screen reader hears the

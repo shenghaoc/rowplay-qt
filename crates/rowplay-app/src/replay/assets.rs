@@ -7,111 +7,91 @@
 //! imported nodes and no traversable `children` list — so neither the
 //! material-role walk nor Phase 5b joint posing could reach it
 //! (docs/qt-bridges-notes.md). `balsam`'s components name every node and
-//! every `Joint` of the athlete's skin with the contract's bone names.
+//! every `Joint` of the athlete's skin with its glTF bone names.
 //!
-//! `build.rs` validates the exact pack bytes it converts; development
+//! The V3 pack and the athlete are embedded with `include_bytes!`, the same
+//! bytes `build.rs` checks, and read once at first use by the readers in
+//! `rowplay_viewmodel::replay`. The grip surfaces are the table `build.rs`
+//! writes, since their measurement takes too long for start-up. Development
 //! (`ROWPLAY_REPLAY_ASSETS`, or the repository assets in debug builds)
 //! re-validates the on-disk pack at startup so an edited asset fails loudly
 //! with its slot name instead of rendering wrong.
 
+use std::sync::LazyLock;
+
+use rowplay_viewmodel::replay::athlete::{Athlete, read_athlete};
 use rowplay_viewmodel::replay::glb::{self, V3Library};
+use rowplay_viewmodel::replay::grip_surface::GripSurfaces;
 
-/// Metadata embedded by `build.rs` (validated V3 manifest + name → role map).
-pub struct Meta {
-    raw: serde_json::Value,
-}
+static LIBRARY: LazyLock<V3Library> = LazyLock::new(|| {
+    glb::validate_v3(include_bytes!(
+        "../../../../assets/replay/rowplay-rigs-v3.glb"
+    ))
+    .expect("build.rs checked the V3 pack")
+});
 
-impl Meta {
-    /// The build-time metadata of the bundled pack.
-    #[must_use]
-    pub fn embedded() -> Meta {
-        let raw: serde_json::Value = serde_json::from_str(include_str!(concat!(
-            env!("OUT_DIR"),
-            "/replay_assets_meta.json"
-        )))
-        .expect("replay_assets_meta.json");
-        Meta { raw }
-    }
-    /// `balsam`: the generated-component path (the only shipped mode).
-    #[must_use]
-    pub fn asset_mode(&self) -> &str {
-        self.raw["assetMode"].as_str().expect("assetMode")
-    }
+static ATHLETE: LazyLock<Athlete> = LazyLock::new(|| {
+    read_athlete(include_bytes!(
+        "../../../../assets/replay/authored/rowplay-athlete.glb"
+    ))
+    .expect("build.rs read the athlete")
+});
 
-    /// The name → role map as a JSON object for QML.
-    #[must_use]
-    pub fn mesh_roles(&self) -> serde_json::Value {
-        self.raw["meshRoles"].clone()
-    }
+#[allow(clippy::unreadable_literal, clippy::approx_constant)]
+static GRIP_SURFACES: LazyLock<GripSurfaces> = LazyLock::new(|| {
+    use rowplay_core::replay::hand_grip::{GripSection, GripShape, GripSurface};
+    use rowplay_viewmodel::replay::grip_surface::MeasuredGrip;
+    include!(concat!(env!("OUT_DIR"), "/replay_grip_surfaces.rs"))
+});
 
-    /// A leaf slot's mesh bounds (`min`, `max`), for the runtime shell fits.
-    #[must_use]
-    pub fn leaf_bounds(&self, slot: &str) -> Option<([f64; 3], [f64; 3])> {
-        let leaf = self.raw["leaves"]
-            .as_array()?
-            .iter()
-            .find(|leaf| leaf["slot"].as_str() == Some(slot))?;
-        let read = |index: usize| -> Option<[f64; 3]> {
-            let values = leaf["bounds"].get(index)?.as_array()?;
-            Some([
-                values.first()?.as_f64()?,
-                values.get(1)?.as_f64()?,
-                values.get(2)?.as_f64()?,
-            ])
-        };
-        Some((read(0)?, read(1)?))
-    }
+/// `balsam`: the generated-component path (the only shipped mode).
+pub const ASSET_MODE: &str = "balsam";
 
-    /// Every node name the loaded scene must contain (roots + leaves).
-    #[must_use]
-    pub fn scene_names(&self) -> Vec<String> {
-        let mut names: Vec<String> = self.raw["templates"]
-            .as_array()
-            .expect("templates")
-            .iter()
-            .filter_map(|entry| entry["template"].as_str().map(ToOwned::to_owned))
-            .collect();
-        names.extend(
-            self.raw["meshRoles"]
-                .as_object()
-                .expect("meshRoles")
-                .keys()
-                .cloned(),
-        );
-        names.sort();
-        names.dedup();
-        names
-    }
-}
-
-/// The athlete embedded by `build.rs` (skin joints, rest hierarchy, roles
-/// and measured constants), already checked against its contract there.
-///
-/// # Panics
-/// Never in practice: `build.rs` writes this JSON from the same type, so a
-/// failure here is a broken build, not a runtime condition.
+/// The bundled V3 pack's metadata: its templates, mesh roles and leaves.
 #[must_use]
-pub fn embedded_athlete() -> rowplay_viewmodel::replay::athlete::Athlete {
-    serde_json::from_str(include_str!(concat!(
-        env!("OUT_DIR"),
-        "/replay_athlete.json"
-    )))
-    .expect("build.rs writes replay_athlete.json from the same type")
+pub fn library() -> &'static V3Library {
+    &LIBRARY
+}
+
+/// A leaf slot's mesh bounds (`min`, `max`), for the runtime shell fits.
+#[must_use]
+pub fn leaf_bounds(slot: &str) -> Option<([f64; 3], [f64; 3])> {
+    LIBRARY
+        .leaves
+        .iter()
+        .find(|leaf| leaf.slot == slot)
+        .map(|leaf| leaf.bounds)
+}
+
+/// Every node name the loaded scene must contain (roots + leaves).
+#[must_use]
+pub fn scene_names() -> Vec<String> {
+    let mut names: Vec<String> = LIBRARY
+        .manifest
+        .templates
+        .iter()
+        .map(|template| &template.template)
+        .chain(LIBRARY.mesh_roles.iter().map(|entry| &entry.name))
+        .cloned()
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// The athlete: its skin joints, rest hierarchy, roles and measured
+/// constants, read from its GLB.
+#[must_use]
+pub fn embedded_athlete() -> &'static Athlete {
+    &ATHLETE
 }
 
 /// The grip closure's surfaces, measured by `build.rs` on the drawn
-/// equipment in the embedded athlete's closure frames
+/// equipment in the athlete's closure frames
 /// (`grip_surface::GripSurfaces::measure`).
-///
-/// # Panics
-/// Never in practice: `build.rs` writes this JSON from the same type.
 #[must_use]
-pub fn embedded_grip_surfaces() -> rowplay_viewmodel::replay::grip_surface::GripSurfaces {
-    serde_json::from_str(include_str!(concat!(
-        env!("OUT_DIR"),
-        "/replay_grip_surfaces.json"
-    )))
-    .expect("build.rs writes replay_grip_surfaces.json from the same type")
+pub fn embedded_grip_surfaces() -> &'static GripSurfaces {
+    &GRIP_SURFACES
 }
 
 /// The development asset directory, when an on-disk pack should be
@@ -147,37 +127,30 @@ pub fn validate_on_disk(
     glb::validate_v3(&bytes)
 }
 
-/// The embedded venue runtime plans (Phase 6b), written by `build.rs` after
-/// the 6a drift gate: per sport and tier, the balsam component URL, the
-/// material specs with resolved rcc texture sources, the bucketed instance
-/// groups and the structural inventory the gate asserts.
-pub struct VenueMeta {
-    raw: serde_json::Value,
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rowplay_viewmodel::replay::grip_surface::GripMeshes;
 
-impl VenueMeta {
-    /// The build-time plans of all twelve variants.
-    #[must_use]
-    pub fn embedded() -> VenueMeta {
-        let raw: serde_json::Value = serde_json::from_str(include_str!(concat!(
-            env!("OUT_DIR"),
-            "/replay_venues_meta.json"
-        )))
-        .expect("replay_venues_meta.json");
-        VenueMeta { raw }
+    fn asset(path: &str) -> Vec<u8> {
+        let full = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/replay")
+            .join(path);
+        std::fs::read(&full).unwrap_or_else(|error| panic!("read {}: {error}", full.display()))
     }
 
-    /// The plan for one sport and tier, with the loadable component URL.
-    #[must_use]
-    pub fn plan(&self, sport: &str, tier: &str) -> Option<serde_json::Value> {
-        let mut plan = self
-            .raw
-            .get(format!("rowplay-venue-{sport}-{tier}"))?
-            .clone();
-        let component = plan["component"].as_str()?.to_owned();
-        plan["url"] =
-            format!("qrc:/qt/qml/RowPlay/ReplayAssets/venues/{sport}-{tier}/{component}.qml")
-                .into();
-        Some(plan)
+    /// The table `build.rs` wrote compiles back to the measurement, floats
+    /// included (`{:?}` writes the shortest form that reads back exactly).
+    #[test]
+    fn the_written_grip_surfaces_are_the_measurement() {
+        let meshes = GripMeshes::read(
+            &asset("authored/rowing-shell.glb"),
+            &asset("rowplay-rigs-v3.glb"),
+        )
+        .expect("the drawn grips");
+        assert_eq!(
+            embedded_grip_surfaces(),
+            &GripSurfaces::measure(embedded_athlete(), &meshes).expect("measured")
+        );
     }
 }

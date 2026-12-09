@@ -15,7 +15,8 @@
   pipeline in every build (`balsam --removeComponentAnimations` on both
   packs, the generated `RowPlay.ReplayAssets` module bundled as
   `rowplay_replay.rcc` and registered in `main.rs`), build-time validation
-  of the converted bytes into `replay_assets_meta.json`, and the startup
+  of the converted bytes, the same pack embedded and read at first use, and
+  the startup
   re-validation of the on-disk pack in development (`ROWPLAY_REPLAY_ASSETS`,
   or `assets/replay/` in debug builds). No `replay_asset_mode.txt`, no
   `RuntimeLoader` and no GLB in the rcc (ADR 0008; the balsam outcome and

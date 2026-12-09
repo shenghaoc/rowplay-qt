@@ -173,9 +173,7 @@ Explicit wrappers fail loudly at load, where the runtime gate catches them.
   and Windows run the gate offscreen in CI. macOS was checked natively on
   2026-09-24 (#66, which lists what is left for a human there); Windows has
   CI only. The
-  per-OS behaviour found on the way is recorded in `docs/qt-bridges-notes.md`,
-  and every divergence from the web and Studio is recorded in
-  `docs/source-map.md`.
+  per-OS behaviour found on the way is recorded in `docs/qt-bridges-notes.md`.
 
 ## Round 2 notes (2026-09-25)
 

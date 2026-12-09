@@ -102,12 +102,11 @@ their `meshes/*.mesh` and the `qmldir` as a third `rcc --binary` blob
 `main.rs` next to the shell and i18n bundles). The GLBs themselves are not in
 any rcc: `qml/rowplay.qrc` lists only the replay QML.
 
-`build_replay_asset_meta` then validates the same bytes with `validate_v3`
-and writes `OUT_DIR/replay_assets_meta.json` (`assetMode: "balsam"`,
-`byteLength`, `templates`, `leaves`, `meshRoles`), read by
-`src/replay/assets.rs` via `include_str!` and exposed to QML as
-`Replay.assetMode`, `Replay.meshRoles` and `Replay.sceneNames` (the last two
-are constants; only `meshRoles` is read by QML in 5a).
+`build_replay_asset_meta` then validates the same bytes with `validate_v3`.
+`src/replay/assets.rs` embeds the same pack with `include_bytes!` and reads
+its templates, leaves and mesh roles once at first use (`LazyLock`), exposed
+to QML as `Replay.assetMode`, `Replay.meshRoles` and `Replay.sceneNames`
+(only `meshRoles` is read by QML in 5a).
 
 Why not `RuntimeLoader` (the plan in ADR 0003 and the first draft of this
 design): `RuntimeLoader` exposes only `source`, `status`, `errorString`,

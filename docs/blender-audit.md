@@ -201,13 +201,14 @@ The initial sandboxed bake could not access MTLDevice; the unsandboxed bake pass
 
 Local balsam output contains exactly one Model, sourcing one
 `meshes/sphere_mesh.mesh`. `RowingCourse.qml` assigns its `instancing` to the
-single `CourseInstances` InstanceList once at Component.onCompleted. That list
-has 256 InstanceListEntry records, not 256 Models or geometry copies.
-`build.rs` parses course.json at build time and emits this static component;
-there is no runtime JSON parsing or per-frame placement work. Materials and
-instance data have static QML ownership. Only authored KTX/PNG files enter the
-environment resource pack; source HDRs, GLB, placement JSON and manifest are
-excluded. The separately converted buoy mesh/QML and instance QML are embedded.
+single `FileInstancing` once at Component.onCompleted. Its binary table holds
+256 instances, not 256 Models or geometry copies. `build.rs` converts
+`instances/course.xml` with Qt's `instancer` tool at build time; there is no
+runtime parsing or per-frame placement work. Materials and instance data have
+static QML ownership. Only authored KTX/PNG files enter the environment
+resource pack; source HDRs, GLB, instance-table XML and manifest are excluded.
+The separately converted buoy mesh/QML and binary instance table are
+embedded.
 
 ### 53.09 ms investigation
 
@@ -576,7 +577,7 @@ caught by the export:
 | `water-normal.png` | procedural | `tools/blender/water.py`, written by `build_all.py` |
 | `rowing-environment.blend` | modelled source (MIT) | itself: authored in Blender and judged by eye |
 | `rowing-environment.glb` | derived | exported from the `.blend` by `export_environment.py` |
-| `vegetation.json` | derived placement data | exported from the `.blend` by `export_environment.py` |
+| `instances/vegetation-*.xml` | derived instance tables | exported from the `.blend` by `export_environment.py`, one Qt instance table per variant |
 
 The environment is the first modelled asset under ADR 0016's source rule. Its
 first version came from a scripted Blender session: a polar height field with
@@ -626,8 +627,8 @@ meshes, each drawn by one flat node with no transform, which balsam's mesh
 files would drop, triangle lists with vertex colours, and no materials. It
 checks balsam's mesh file names and the placement invariants, then generates
 `EnvironmentScene.qml`: the three land Models and six instanced Models, whose
-`InstanceList`s come from `vegetation.json`. The file is sorted by variant and
-then tier, so a tier's instances are a prefix of each list, and
+`FileInstancing` reads each variant's table, converted by Qt's `instancer`.
+Each table is sorted by tier, so a tier's instances are a prefix of it, and
 `instanceCountOverride` selects the prefix. `RowingEnvironment.qml` declares
 the materials. Vertex colours carry the albedo, blue hour tints them cooler,
 and each instance's colour multiplies in. No runtime walker touches the
@@ -877,9 +878,9 @@ island and the boards' backs receive only, as the exporter records.
 | --- | --- | --- |
 | `rowing-dressing.blend` | modelled source (MIT) | itself: authored in Blender and judged by eye in Blender and in Qt |
 | `rowing-dressing.glb` | derived | exported from the `.blend` by `export_dressing.py` |
-| `dressing.json` | derived placement data | exported from the `.blend` by `export_dressing.py`: the structures' classes, shadow roles and footprints, the variants' classes, every furniture instance by tier |
+| `instances/dressing-*.xml` | derived instance tables | exported from the `.blend` by `export_dressing.py`: every furniture instance by tier, one Qt instance table per variant; the GLB's glTF extras carry the classes, shadow roles and footprints |
 | `rowing-environment.blend` | modelled source (MIT, Phase 3) | edited in place: nine plants on the island's lawn, in the tier collections |
-| `vegetation.json` | derived (Phase 3) | re-exported; the environment GLB is byte-identical |
+| `instances/vegetation-*.xml` | derived (Phase 3) | re-exported; the environment GLB is byte-identical |
 
 The dressing is the second modelled asset under ADR 0016's source rule, on
 the Phase 3 precedent: its first version came from a scripted Blender
@@ -934,14 +935,14 @@ file's layout) have their own tests.
 
 ### In Qt
 
-`build.rs` gates the GLB through `replay::dressing::validate_dressing`
-against `dressing.json`, runs balsam for the mesh files alone (twenty, one
-per structure and variant, named as the Phase 3 note predicts), and
-generates `DressingScene.qml`: one Model per structure with one material
-per primitive in the exporter's class order and the shadow roles it
-records; one instanced Model per furniture variant, its `InstanceList`
-sorted by tier so `instanceCountOverride` selects a prefix, and hidden by a
-binding at a tier with no instance. `RowingDressing.qml` declares the six
+`build.rs` gates the GLB through `replay::dressing::validate_dressing`,
+which reads the classes and roles from its glTF extras, runs balsam for the
+mesh files alone (twenty, one per structure and variant, named as the Phase
+3 note predicts), and generates `DressingScene.qml`: one Model per structure
+with one material per primitive in the class order the GLB lists and the
+shadow roles it records; one instanced Model per furniture variant, its
+`FileInstancing` table sorted by tier so `instanceCountOverride` selects a
+prefix, and hidden by a binding at a tier with no instance. `RowingDressing.qml` declares the six
 class materials (paint, timber, metal, glass, float, and the island's
 ground, which is the environment's land material). Nothing walks the
 dressing at runtime. The web rower venue's structures and island are hidden

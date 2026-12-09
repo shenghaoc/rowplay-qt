@@ -44,7 +44,8 @@ ReplayScene refactor.
   (the Blender review scene draws the dressing since this phase), then in Qt.
 - [x] Classify every new asset: `rowing-dressing.blend` is a modelled source
   (ADR 0016, on the Phase 3 precedent); `rowing-dressing.glb` and
-  `dressing.json` are exported from it by `export_dressing.py`; repeated
+  the furniture's instance tables are exported from it by
+  `export_dressing.py`; repeated
   furniture is instanced from six variants, placed in tier collections.
 - [x] The finish tower: a judges' tower on a lattice frame with an open
   stair, a mid landing, a glazed cabin with a gallery, a finish-line boom

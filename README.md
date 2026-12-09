@@ -1,8 +1,8 @@
 # rowplay-qt
 
-Cross-platform (Linux, macOS, Windows) desktop port of
-[rowplay](https://github.com/shenghaoc/rowplay), a Concept2 logbook analytics
-and real-time workout replay app for RowErg, SkiErg and BikeErg athletes.
+Cross-platform (Linux, macOS, Windows) desktop app for Concept2 logbook
+analytics and real-time workout replay for RowErg, SkiErg and BikeErg
+athletes, and the lead implementation of RowPlay.
 
 **Distribution: Linux, macOS and Windows** (ADR 0014; see
 [Packaged builds](#packaged-builds)): a Linux AppImage, a macOS disk image
@@ -18,11 +18,11 @@ Gatekeeper and Windows SmartScreen warn on first launch.
 - **Qt Bridges for Rust** (`qtbridge`, public beta) exposes Rust objects to
   **QML / Qt Quick**; **Qt Quick 3D** renders the replay and **Qt Graphs** the
   charts, on **Qt 6.11**. No hand-written C++.
-- The web app is the canonical behaviour and
-  [rowplay-studio](https://github.com/shenghaoc/rowplay-studio) (native macOS)
-  supplies the layering and plain-data fixtures. Ports are made by **reading**
-  the web's source and writing the Rust / QML equivalent; its code is never
-  run (ADR 0020).
+- The owner's earlier implementations,
+  [rowplay](https://github.com/shenghaoc/rowplay) (web) and
+  [rowplay-studio](https://github.com/shenghaoc/rowplay-studio) (native
+  macOS), are prior art: behaviour may be taken from **reading** their
+  source, and their code is never run (ADR 0020, ADR 0024).
 
 Not affiliated with Concept2. Concept2, RowErg, SkiErg and BikeErg are
 Concept2 trademarks.

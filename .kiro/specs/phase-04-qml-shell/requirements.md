@@ -1,12 +1,10 @@
 # Phase 4 — QML shell: requirements
 
-The web app (`shenghaoc/rowplay`, pinned `011e830`) is canonical; rowplay-studio
-(pinned `3d406a5`) is the second reference and supplies the views to port
-(`ContentView`, `SidebarView`, `DashboardView`, `WorkoutDetailView`,
-`WorkoutStrokeAnalysisView`, `SettingsView`, `MetricTile`, `DesignTokens`) and
-`DESIGN.md`. When they disagree the web wins unless Studio's source map
-documents a deviation; every choice the Qt port makes is recorded in
-`docs/source-map.md`.
+Behaviour is read from the web app (`shenghaoc/rowplay`, at `011e830`) and
+rowplay-studio (at `3d406a5`), prior art rather than authorities (ADR 0024);
+Studio's views (`ContentView`, `SidebarView`, `DashboardView`,
+`WorkoutDetailView`, `WorkoutStrokeAnalysisView`, `SettingsView`,
+`MetricTile`, `DesignTokens`) and `DESIGN.md` are read for the shell.
 
 Phase 4 ships as two stacked PRs: **4a (foundation)** — view-model crate,
 theme, app shell, settings, i18n pipeline, runtime-error gate — and

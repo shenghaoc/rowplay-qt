@@ -9,10 +9,12 @@ contract below, and writes two runtime outputs:
 - `rowing-dressing.glb`: every structure and every furniture variant, one
   mesh each, its primitives split by material class (the scene's materials
   are declared in `RowingDressing.qml`), with vertex colours and no
-  materials;
-- `dressing.json`: the structures' classes, shadow roles and footprints, the
-  variants' classes, and every furniture instance, one per line, sorted by
-  variant and then by tier, so each tier is a prefix of its variant's list.
+  materials. Each mesh's `extras` lists its primitives' classes; each
+  node's `extras` gives its kind (`furniture` for a variant) and, for a
+  structure, its shadow roles and footprint;
+- `instances/dressing-<variant>.xml`: one Qt instance table per furniture
+  variant (`FileInstancing`'s XML), one instance per line, sorted by tier,
+  so each tier is a prefix of its variant's table.
 
 The contract of the source file:
 
@@ -31,7 +33,7 @@ The contract of the source file:
   tier, and where its own transform channels put it.
 
 And of the venue it stands in (`rowing-environment.blend` is read for its
-terrain, `vegetation.json` for its plants):
+terrain, the vegetation's instance tables for its plants):
 
 - nothing solid inside the lane band, r 22.8 to 33.6 m, below the bridge's
   clearance: the buoy rings are at 23.1 and 33.3 m and the blades reach
@@ -52,12 +54,14 @@ import json
 import math
 from pathlib import Path
 import struct
+import xml.etree.ElementTree as ElementTree
 
 import bpy
 from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-from canonical import bound_attributes, canonicalize_pack
+from canonical import bound_attributes, canonicalize_pack, set_extras
+from common import instance_table
 
 PREFIX = "dressing:row:"
 CLASSES = ("paint", "timber", "metal", "glass", "float", "ground")
@@ -383,7 +387,13 @@ def validate(assets):
             problems.append(f"{t}: {drawn[t]} furniture triangles drawn over {BUDGET['drawn'][t]}")
 
     # The plants keep out of the structures; the island's lawn keeps its trees.
-    plants = json.loads((assets / "authored/vegetation.json").read_text(encoding="utf-8"))
+    plants = []
+    for table in sorted((assets / "authored/instances").glob("vegetation-*.xml")):
+        for row in ElementTree.parse(table).getroot().iter("Instance"):
+            position = [float(v) for v in row.get("position").split()]
+            plants.append({"variant": table.stem.removeprefix("vegetation-"), "position": position})
+    if not plants:
+        problems.append("no vegetation instance tables under authored/instances")
     for plant in plants:
         x, _, z = plant["position"]
         margin = 0.3 if plant["variant"] == "reeds" else 1.5
@@ -482,33 +492,30 @@ def match_classes(slots, primitives):
     return classes
 
 
-def dressing_json(plan, classes):
-    """The structures, variants and instances, one per line each."""
-    lines = ["{", '  "structures": [']
-    entries = []
-    for name in STRUCTURES:
-        kind, casts, receives = STRUCTURES[name]
-        entry = {"name": name, "kind": kind, "classes": classes[PREFIX + name], "casts": casts,
-                 "receives": receives, "triangles": plan["triangles"][PREFIX + name],
-                 "footprint": plan["footprints"][name]}
-        entries.append("    " + json.dumps(entry, separators=(", ", ": ")))
-    lines += [",\n".join(entries), "  ],", '  "variants": [']
-    entries = []
+def write_extras(glb, plan, classes):
+    """The scene's records, on the meshes and nodes they describe: each
+    mesh's primitive classes, each structure's kind, shadow roles and
+    footprint, and `furniture` as each variant's kind."""
+    nodes = {}
+    for name, (kind, casts, receives) in STRUCTURES.items():
+        nodes[PREFIX + name] = {"kind": kind, "casts": casts, "receives": receives,
+                                "footprint": plan["footprints"][name]}
     for name in VARIANTS:
-        entry = {"name": name, "classes": classes[PREFIX + name], "triangles": plan["triangles"][PREFIX + name]}
-        entries.append("    " + json.dumps(entry, separators=(", ", ": ")))
-    lines += [",\n".join(entries), "  ],", '  "instances": [']
-    entries = []
-    for e in plan["instances"]:
-        entry = {"variant": e["variant"], "tier": e["tier"], "position": e["position"],
-                 "yaw": e["yaw"], "scale": e["scale"], "color": e["color"]}
-        entries.append("    " + json.dumps(entry, separators=(", ", ": ")))
-    lines += [",\n".join(entries), "  ]", "}"]
-    return "\n".join(lines) + "\n"
+        nodes[PREFIX + name] = {"kind": "furniture"}
+    set_extras(glb, nodes=nodes, meshes={name: {"classes": found} for name, found in classes.items()})
+
+
+def write_tables(output, instances):
+    """One instance table per furniture variant, its instances sorted by tier."""
+    tables = output / "instances"
+    tables.mkdir(exist_ok=True)
+    for variant in VARIANTS:
+        rows = [e for e in instances if e["variant"] == variant]
+        (tables / f"dressing-{variant}.xml").write_text(instance_table(rows), encoding="utf-8", newline="\n")
 
 
 def build(source, output):
-    """Open the source, validate it, write the GLB and the placements.
+    """Open the source, validate it, write the GLB and the instance tables.
 
     Returns the manifest's `dressing` section."""
     assets = Path(source).resolve().parents[1]
@@ -522,7 +529,8 @@ def build(source, output):
         if name not in primitives:
             raise ContractError(f"the GLB lost {name}")
         classes[name] = match_classes(slots, primitives[name])
-    (output / "dressing.json").write_text(dressing_json(plan, classes), encoding="utf-8", newline="\n")
+    write_extras(glb, plan, classes)
+    write_tables(output, plan["instances"])
     return {
         "source": Path(source).name,
         "sourceSha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),

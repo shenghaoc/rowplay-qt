@@ -221,164 +221,102 @@ fn build_i18n_resources(rcc: &Path, out_dir: &Path) {
     rcc_binary(rcc, &qrc, &out_dir.join("rowplay_i18n.rcc"));
 }
 
-/// Validates the vendored V3 rig pack against the asset contract at build
-/// time (Phase 5a spec R2) and writes the name → material-role map the QML
-/// material walker and the gate need into `OUT_DIR/replay_assets_meta.json`.
+/// Checks the replay's assets at build time (Phase 5a spec R2) on the exact
+/// bytes `balsam` converts, so a drift fails the build with the named slot
+/// instead of rendering wrong: the V3 rig pack, the authored shell and the
+/// athlete. The app reads the pack and the athlete itself at start-up, from
+/// the same files embedded with `include_bytes!` (`src/replay/assets.rs`).
 ///
-/// The scene loads through `balsam`-generated QML components (see
-/// [`build_replay_balsam`]), because a `RuntimeLoader` scene is not
-/// addressable from QML — no objectNames, no traversable `children`
-/// (docs/qt-bridges-notes.md). The contract is enforced here on the exact
-/// bytes `balsam` converts; a drift fails the build with the named slot.
-/// Development (`ROWPLAY_REPLAY_ASSETS`) re-validates an on-disk pack at
-/// startup, so editing the asset surfaces immediately.
+/// The grip surfaces are the one value written here: their measurement takes
+/// about 110 ms in a release build, too long for start-up, so `build.rs`
+/// writes it as a Rust table (`replay_grip_surfaces.rs`).
 fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     let assets = manifest_dir
         .join("..")
         .join("..")
         .join("assets")
         .join("replay");
-    let rigs = assets.join("rowplay-rigs-v3.glb");
-    println!("cargo::rerun-if-changed={}", rigs.display());
-    let bytes =
-        std::fs::read(&rigs).unwrap_or_else(|error| panic!("read {}: {error}", rigs.display()));
-    let library = rowplay_viewmodel::replay::glb::validate_v3(&bytes)
+    let read = |path: &str| {
+        let file = assets.join(path);
+        println!("cargo::rerun-if-changed={}", file.display());
+        std::fs::read(&file).unwrap_or_else(|error| panic!("read {}: {error}", file.display()))
+    };
+    let rigs = read("rowplay-rigs-v3.glb");
+    let library = rowplay_viewmodel::replay::glb::validate_v3(&rigs)
         .unwrap_or_else(|error| panic!("vendored V3 rig pack fails its contract: {error}"));
-
     // Blender Phase 2: the authored shell and sculls stand in for the V3
     // pack's rowing geometry in the scene. They must carry exactly its rowing
-    // names, roles and composite rules, within the triangle budget as drawn,
-    // checked here on the bytes balsam converts.
-    let shell_path = assets.join("authored").join("rowing-shell.glb");
-    println!("cargo::rerun-if-changed={}", shell_path.display());
-    let shell_bytes = std::fs::read(&shell_path)
-        .unwrap_or_else(|error| panic!("read {}: {error}", shell_path.display()));
-    let shell =
-        rowplay_viewmodel::replay::rowing_shell::validate_rowing_shell(&shell_bytes, &library)
-            .unwrap_or_else(|error| panic!("authored rowing shell fails the V3 contract: {error}"));
-
-    let mut mesh_roles = serde_json::Map::new();
-    for entry in &library.mesh_roles {
-        mesh_roles.insert(
-            entry.name.clone(),
-            serde_json::json!({
-                "role": entry.role,
-                "template": entry.template,
-                "slot": entry.slot,
-            }),
-        );
-    }
-    let meta = serde_json::json!({
-        "byteLength": library.byte_length,
-        "assetMode": "balsam",
-        "templates": library.manifest.templates.iter().map(|template| serde_json::json!({
-            "template": template.template,
-            "partCount": template.part_count,
-            "materialRoles": template.material_roles,
-        })).collect::<Vec<_>>(),
-        "leaves": library.leaves.iter().map(|leaf| serde_json::json!({
-            "slot": leaf.slot,
-            "materialRole": leaf.material_role,
-            "bounds": [leaf.bounds.0, leaf.bounds.1],
-        })).collect::<Vec<_>>(),
-        "meshRoles": mesh_roles,
-        "rowingShell": {
-            "byteLength": shell.byte_length,
-            "renderedTriangles": shell.rendered_triangles,
-        },
-    });
-    std::fs::write(
-        out_dir.join("replay_assets_meta.json"),
-        serde_json::to_string_pretty(&meta).expect("serialize meta"),
-    )
-    .expect("write replay_assets_meta.json");
-
-    // The athlete's skin, rest hierarchy and meaning, read from its GLB and
-    // checked against its contract, embedded as JSON so the app poses it in
-    // Rust (ADR 0022) without shipping the GLB itself (ADR 0008). Builds
-    // read the committed export; Blender is an authoring tool only.
-    let athlete_glb = assets.join("authored/rowplay-athlete.glb");
-    let contract = assets.join("authored/rowplay-athlete.contract.json");
-    println!("cargo::rerun-if-changed={}", athlete_glb.display());
-    println!("cargo::rerun-if-changed={}", contract.display());
-    let athlete_bytes = std::fs::read(&athlete_glb)
-        .unwrap_or_else(|error| panic!("read {}: {error}", athlete_glb.display()));
-    let contract_json = std::fs::read_to_string(&contract)
-        .unwrap_or_else(|error| panic!("read {}: {error}", contract.display()));
-    // A contract from another export can pass every structural check, so
-    // the pair is checked first: the contract pins its GLB's length and
-    // SHA-256.
-    rowplay_viewmodel::replay::athlete::verify_export_pair(
-        &athlete_bytes,
-        &contract_json,
-        &rowplay_fixtures::sha256_hex(&athlete_bytes),
-    )
-    .unwrap_or_else(|error| panic!("the athlete GLB and its contract differ: {error}"));
-    let athlete = rowplay_viewmodel::replay::athlete::read_athlete(&athlete_bytes, &contract_json)
-        .unwrap_or_else(|error| panic!("the athlete fails its contract: {error}"));
-    std::fs::write(
-        out_dir.join("replay_athlete.json"),
-        serde_json::to_string(&athlete).expect("serialize athlete"),
-    )
-    .expect("write replay_athlete.json");
+    // names, roles and composite rules, within the triangle budget as drawn.
+    let shell = read("authored/rowing-shell.glb");
+    rowplay_viewmodel::replay::rowing_shell::validate_rowing_shell(&shell, &library)
+        .unwrap_or_else(|error| panic!("authored rowing shell fails the V3 contract: {error}"));
+    let athlete =
+        rowplay_viewmodel::replay::athlete::read_athlete(&read("authored/rowplay-athlete.glb"))
+            .unwrap_or_else(|error| panic!("the athlete GLB is refused: {error}"));
 
     // Layer C: the grip closure's surfaces, measured on the drawn handle,
-    // SkiErg grip and BikeErg hoods in each hand's closure frame. They
-    // follow the GLBs read above (and their rerun lines): a redrawn grip is
-    // re-measured on the next build, and one the measurement cannot take
-    // fails the build naming the sport and the node.
-    let grip_meshes =
-        rowplay_viewmodel::replay::grip_surface::GripMeshes::read(&shell_bytes, &bytes)
-            .unwrap_or_else(|error| panic!("read the grip meshes: {error}"));
-    let grip_surfaces =
-        rowplay_viewmodel::replay::grip_surface::GripSurfaces::measure(&athlete, &grip_meshes)
+    // SkiErg grip and BikeErg hoods in each hand's closure frame. A redrawn
+    // grip is re-measured on the next build, and one the measurement cannot
+    // take fails the build naming the sport and the node.
+    let meshes = rowplay_viewmodel::replay::grip_surface::GripMeshes::read(&shell, &rigs)
+        .unwrap_or_else(|error| panic!("read the grip meshes: {error}"));
+    let surfaces =
+        rowplay_viewmodel::replay::grip_surface::GripSurfaces::measure(&athlete, &meshes)
             .unwrap_or_else(|error| panic!("measure the grip surfaces: {error}"));
-    std::fs::write(
-        out_dir.join("replay_grip_surfaces.json"),
-        serde_json::to_string(&grip_surfaces).expect("serialize grip surfaces"),
-    )
-    .expect("write replay_grip_surfaces.json");
+    write_grip_surfaces(out_dir, &surfaces);
+}
 
-    // Phase 6a: every vendored venue pair (3 sports x 4 quality tiers) is
-    // read back and checked against its contract at build time, so a bad bake
-    // fails the build naming the file and rule instead of rendering wrong (the
-    // `validate_v3` pattern). Phase 6b embeds the full runtime plan —
-    // materials with resolved rcc texture sources and bucketed instance
-    // groups — so the scene can build the venue without re-parsing anything.
-    let venues = assets.join("venues");
-    let mut venue_meta = serde_json::Map::new();
-    for sport in ["rower", "skierg", "bike"] {
-        for tier in ["low", "medium", "high", "ultra"] {
-            let stem = format!("rowplay-venue-{sport}-{tier}");
-            let glb = venues.join(format!("{stem}.glb"));
-            let contract = venues.join(format!("{stem}.json"));
-            println!("cargo::rerun-if-changed={}", glb.display());
-            println!("cargo::rerun-if-changed={}", contract.display());
-            let glb_bytes = std::fs::read(&glb)
-                .unwrap_or_else(|error| panic!("read {}: {error}", glb.display()));
-            let contract_json = std::fs::read_to_string(&contract)
-                .unwrap_or_else(|error| panic!("read {}: {error}", contract.display()));
-            let package =
-                rowplay_viewmodel::replay::venue::validate_venue(&glb_bytes, &contract_json)
-                    .unwrap_or_else(|error| {
-                        panic!("vendored venue {stem} fails its contract: {error}")
-                    });
-            let contract_value: serde_json::Value = serde_json::from_str(&contract_json)
-                .unwrap_or_else(|error| panic!("parse {stem} contract: {error}"));
-            let plan =
-                rowplay_viewmodel::replay::venue_runtime::venue_plan(sport, tier, &contract_value)
-                    .unwrap_or_else(|error| panic!("venue plan {stem}: {error}"));
-            let mut entry = plan.to_json();
-            entry["inventory"] = package.inventory_json();
-            venue_meta.insert(stem, entry);
+/// Writes the measured grip surfaces as the Rust expression that builds
+/// them. `{:?}` writes each float in the shortest form that reads back
+/// exactly.
+fn write_grip_surfaces(
+    out_dir: &Path,
+    surfaces: &rowplay_viewmodel::replay::grip_surface::GripSurfaces,
+) {
+    use rowplay_core::replay::hand_grip::GripShape;
+    let mut source = String::from(
+        "// Generated by build.rs from the measured grip surfaces. Do not edit.\nGripSurfaces { grips: [\n",
+    );
+    for sport in &surfaces.grips {
+        source.push_str("    [\n");
+        for grip in sport {
+            let shape = match &grip.surface.shape {
+                GripShape::Cylinder => "GripShape::Cylinder".to_owned(),
+                GripShape::Revolution(profile) => format!(
+                    "GripShape::revolution(vec!{:?}).expect(\"two stations\")",
+                    profile.into_iter().collect::<Vec<_>>()
+                ),
+                GripShape::Sections(sections) => {
+                    let mut list = String::from("GripShape::sections(vec![");
+                    for section in sections {
+                        write!(
+                            list,
+                            "GripSection {{ axial: {:?}, edges: vec!{:?} }}, ",
+                            section.axial, section.edges
+                        )
+                        .expect("format section");
+                    }
+                    list + "]).expect(\"two stations\")"
+                }
+            };
+            writeln!(
+                source,
+                "        MeasuredGrip {{ surface: GripSurface {{ radius: {:?}, shape: {shape}, \
+                 thumb_end_axial: {:?} }}, roundness: {:?}, radii: {:?}, extent: {:?}, drawn: {:?} }},",
+                grip.surface.radius,
+                grip.surface.thumb_end_axial,
+                grip.roundness,
+                grip.radii,
+                grip.extent,
+                grip.drawn
+            )
+            .expect("format grip");
         }
+        source.push_str("    ],\n");
     }
-    std::fs::write(
-        out_dir.join("replay_venues_meta.json"),
-        serde_json::to_string_pretty(&serde_json::Value::Object(venue_meta))
-            .expect("serialize venue meta"),
-    )
-    .expect("write replay_venues_meta.json");
+    source.push_str("] }\n");
+    std::fs::write(out_dir.join("replay_grip_surfaces.rs"), source)
+        .expect("write replay_grip_surfaces.rs");
 }
 
 /// Converts the vendored packs with Qt's `balsam` into QML components and
@@ -386,7 +324,7 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
 /// `RowPlay.ReplayAssets` inside a third binary resource.
 ///
 /// `balsam`'s components name every node (`objectName`) and every Joint of
-/// the athlete's skin with the contract's bone names, which is what makes
+/// the athlete's skin with its glTF bone names, which is what makes
 /// both the runtime material walk (role by node name) and Phase 5b posing
 /// possible at all; a `RuntimeLoader` scene exposes none of that to QML.
 /// Balsam also collapses each pack into its neutral placeholder material and
@@ -396,6 +334,9 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     println!("cargo::rerun-if-env-changed=ROWPLAY_BALSAM");
     let balsam = find_tool("ROWPLAY_BALSAM", "balsam");
     watch_tool(&balsam);
+    println!("cargo::rerun-if-env-changed=ROWPLAY_INSTANCER");
+    let instancer = find_tool("ROWPLAY_INSTANCER", "instancer");
+    watch_tool(&instancer);
     let assets = manifest_dir
         .join("..")
         .join("..")
@@ -403,9 +344,6 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         .join("replay");
 
     // (source GLB, generated component, module subdirectory, exported type)
-    // The venues' stems match `venue_runtime::component_name` ("skierg"
-    // trims to "ski"), so the scene can compute component URLs from the
-    // sport and tier alone.
     const PACKS: [(&str, &str, &str, &str); 16] = [
         ("authored/buoy.glb", "Buoy.qml", "buoy", "CourseBuoy"),
         (
@@ -533,10 +471,23 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         if exported == "Athlete" {
             bind_athlete_materials(&generated);
         }
-        writeln!(qmldir, "{exported} 1.0 {subdir}/{component}").expect("format qmldir");
         qrc_entries.push(format!(
             "        <file alias=\"RowPlay/ReplayAssets/{subdir}/{component}\">replay-balsam/{subdir}/{component}</file>"
         ));
+        let registered = if exported.starts_with("Venue") {
+            wrap_venue(
+                &assets,
+                source,
+                subdir,
+                component,
+                exported,
+                &module_root,
+                &mut qrc_entries,
+            )
+        } else {
+            component.to_owned()
+        };
+        writeln!(qmldir, "{exported} 1.0 {subdir}/{registered}").expect("format qmldir");
         let meshes = pack_out.join("meshes");
         if meshes.is_dir() {
             let mut files: Vec<PathBuf> = std::fs::read_dir(&meshes)
@@ -552,39 +503,18 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
             }
         }
     }
-    let course_path = assets.join("authored/course.json");
-    println!("cargo::rerun-if-changed={}", course_path.display());
-    let course: Vec<serde_json::Value> =
-        serde_json::from_slice(&std::fs::read(&course_path).expect("read authored course"))
-            .expect("parse authored course");
-    let mut instances = String::from(
-        "// SPDX-License-Identifier: GPL-3.0-or-later\n// Generated from authored/course.json\nimport QtQuick3D\nInstanceList { instances: [\n",
-    );
-    for entry in course {
-        let p = entry["position"].as_array().expect("course position");
-        assert_eq!(p.len(), 3);
-        let color = entry["color"].as_str().expect("course color");
-        assert!(
-            color.len() == 7
-                && color.starts_with('#')
-                && color[1..].bytes().all(|c| c.is_ascii_hexdigit())
-        );
-        writeln!(
-            instances,
-            "InstanceListEntry {{ position: Qt.vector3d({}, {}, {}); color: \"{color}\" }},",
-            p[0].as_f64().expect("x"),
-            p[1].as_f64().expect("y"),
-            p[2].as_f64().expect("z")
-        )
-        .expect("format instance");
-    }
-    instances.push_str("] }\n");
-    std::fs::write(module_root.join("CourseInstances.qml"), instances)
-        .expect("write course instances");
-    qmldir.push_str("CourseInstances 1.0 CourseInstances.qml\n");
-    qrc_entries.push("        <file alias=\"RowPlay/ReplayAssets/CourseInstances.qml\">replay-balsam/CourseInstances.qml</file>".to_owned());
+    // The course buoys: one instanced Model, `RowingCourse.qml`.
+    let tables = Tables {
+        instancer: &instancer,
+        source: assets.join("authored").join("instances"),
+        out: module_root.join("instances"),
+        converted: std::cell::RefCell::default(),
+    };
+    std::fs::create_dir_all(&tables.out).expect("create instances dir");
+    tables.convert("course", &mut qrc_entries);
     build_environment(
         &balsam,
+        &tables,
         &assets,
         &module_root,
         &mut qmldir,
@@ -592,11 +522,13 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     );
     build_dressing(
         &balsam,
+        &tables,
         &assets,
         &module_root,
         &mut qmldir,
         &mut qrc_entries,
     );
+    tables.check_all_converted();
     std::fs::write(module_root.join("qmldir"), qmldir).expect("write ReplayAssets qmldir");
     qrc_entries.insert(
         0,
@@ -616,6 +548,260 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     )
     .expect("write rowplay_replay.qrc");
     rcc_binary(rcc, &qrc, &out_dir.join("rowplay_replay.rcc"));
+}
+
+/// Phase 6b: a venue variant's walk data, as a QML component that extends
+/// the balsam component of its GLB (`<exported>.qml`, beside it), which the
+/// module registers in its place.
+///
+/// The vendored contract is checked against the GLB first
+/// (`rowplay_viewmodel::replay::venue::validate_venue`). balsam's materials
+/// carry each light colour, metalness, roughness, alpha, lighting and
+/// culling; the component adds what balsam cannot, per material: the light
+/// and dark colours the scene switches between, the vertex colours and the
+/// tier's texture bindings. Each instance group becomes a Qt instance table
+/// (`instances/<n>.xml`), read by a `FileInstancing` of the component. Its
+/// tints are the instances' colours; a table's colour cannot exceed 1, so a
+/// tinted group's tints are divided by its largest channel and its own
+/// material's colours multiplied by it, in linear light. Nothing of the venue
+/// passes through Rust at runtime.
+fn wrap_venue(
+    assets: &Path,
+    glb: &str,
+    subdir: &str,
+    component: &str,
+    exported: &str,
+    module_root: &Path,
+    qrc_entries: &mut Vec<String>,
+) -> String {
+    use serde_json::Value;
+    let stem = glb
+        .strip_prefix("venues/")
+        .and_then(|name| name.strip_suffix(".glb"))
+        .expect("a venue GLB");
+    let contract_path = assets.join("venues").join(format!("{stem}.json"));
+    println!("cargo::rerun-if-changed={}", contract_path.display());
+    let contract_text = std::fs::read_to_string(&contract_path)
+        .unwrap_or_else(|error| panic!("read {}: {error}", contract_path.display()));
+    let glb_bytes =
+        std::fs::read(assets.join(glb)).unwrap_or_else(|error| panic!("read {glb}: {error}"));
+    let package = rowplay_viewmodel::replay::venue::validate_venue(&glb_bytes, &contract_text)
+        .unwrap_or_else(|error| panic!("vendored venue {stem} fails its contract: {error}"));
+    let contract: Value = serde_json::from_str(&contract_text).expect("validated above");
+    // The GLB's JSON chunk, for the materials of each node's mesh.
+    let length = u32::from_le_bytes(glb_bytes[12..16].try_into().expect("four bytes")) as usize;
+    let gltf: Value = serde_json::from_slice(&glb_bytes[20..20 + length]).expect("validated above");
+    let nodes = gltf["nodes"].as_array().expect("nodes");
+    let materials_of = |node: &Value| -> Vec<String> {
+        let Some(mesh) = node["mesh"].as_u64() else {
+            return Vec::new();
+        };
+        gltf["meshes"][mesh as usize]["primitives"]
+            .as_array()
+            .expect("primitives")
+            .iter()
+            .map(|primitive| {
+                let material = primitive["material"].as_u64().expect("a material") as usize;
+                gltf["materials"][material]["name"]
+                    .as_str()
+                    .expect("a named material")
+                    .to_owned()
+            })
+            .collect()
+    };
+
+    let out = module_root.join(subdir);
+    std::fs::create_dir_all(out.join("instances")).expect("create venue instances dir");
+    let mut tint_scales = std::collections::HashMap::new();
+    let mut groups = String::new();
+    let mut tables = String::new();
+    let instancing = contract["instancing"].as_object().expect("instancing");
+    for (index, (group, instances)) in instancing.iter().enumerate() {
+        let instances = instances.as_array().expect("an instance list");
+        let numbers = |value: &Value| -> Vec<f64> {
+            value
+                .as_array()
+                .expect("a vector")
+                .iter()
+                .map(|number| number.as_f64().expect("a number"))
+                .collect()
+        };
+        let tinted = instances.iter().filter(|i| i.get("c").is_some()).count();
+        assert!(
+            tinted == 0 || tinted == instances.len(),
+            "{stem}: group {group} tints only some instances"
+        );
+        let scale = instances
+            .iter()
+            .filter_map(|instance| instance.get("c"))
+            .flat_map(&numbers)
+            .fold(0.0, f64::max);
+        let mut xml =
+            String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<InstanceTable>\n");
+        for instance in instances {
+            let (position, rotation, size) = (
+                numbers(&instance["p"]),
+                numbers(&instance["q"]),
+                numbers(&instance["s"]),
+            );
+            // The contract writes each component to five decimals, and Qt's
+            // rotation matrix scales by the quaternion's length.
+            let length = rotation.iter().map(|v| v * v).sum::<f64>().sqrt();
+            let [x, y, z, w] = [0, 1, 2, 3].map(|i| rotation[i] / length);
+            write!(
+                xml,
+                "<Instance position=\"{} {} {}\" quaternion=\"{x} {y} {z} {w}\" scale=\"{} {} {}\"",
+                position[0], position[1], position[2], size[0], size[1], size[2]
+            )
+            .expect("format instance");
+            if let Some(tint) = instance.get("c") {
+                let channels = numbers(tint).into_iter().map(|channel| channel / scale);
+                write!(xml, " color=\"{}\"", srgb_hex(channels)).expect("format tint");
+            }
+            xml.push_str("/>\n");
+        }
+        xml.push_str("</InstanceTable>\n");
+        std::fs::write(out.join("instances").join(format!("{index}.xml")), xml)
+            .expect("write venue instance table");
+        qrc_entries.push(format!(
+            "        <file alias=\"RowPlay/ReplayAssets/{subdir}/instances/{index}.xml\">replay-balsam/{subdir}/instances/{index}.xml</file>"
+        ));
+        if tinted > 0 {
+            let node = nodes
+                .iter()
+                .find(|node| node["name"] == group.as_str())
+                .expect("validated group");
+            for material in materials_of(node) {
+                let users = nodes
+                    .iter()
+                    .filter(|other| materials_of(other).contains(&material))
+                    .count();
+                assert_eq!(users, 1, "{stem}: tinted group {group} shares {material}");
+                tint_scales.insert(material, scale);
+            }
+        }
+        writeln!(
+            groups,
+            "        {group:?}: {{ instancing: group{index}, instances: {} }},",
+            instances.len()
+        )
+        .expect("format group");
+        writeln!(
+            tables,
+            "    FileInstancing {{ id: group{index}; source: \"instances/{index}.xml\" }}"
+        )
+        .expect("format table");
+    }
+
+    let mut materials = String::new();
+    for (name, spec) in contract["materials"].as_object().expect("materials") {
+        let colour = |which: &str| {
+            let hex = spec["color"][which].as_str().expect("a colour");
+            match tint_scales.get(name) {
+                Some(scale) => srgb_hex((1..7).step_by(2).map(|at| {
+                    let channel = u8::from_str_radix(&hex[at..at + 2], 16).expect("a hex colour");
+                    linear(f64::from(channel) / 255.0) * scale
+                })),
+                None => hex.to_owned(),
+            }
+        };
+        let mut fields = vec![
+            format!("light: \"{}\"", colour("light")),
+            format!("dark: \"{}\"", colour("dark")),
+        ];
+        if spec["vertexColors"] == true {
+            fields.push("vertexColors: true".to_owned());
+        }
+        let textures = spec["textures"].as_object().cloned().unwrap_or_default();
+        if !textures.is_empty() {
+            // The environments resource holds `environments/<family>/<file>`
+            // and `procedural/<file>` (build_environments_resource).
+            let sources = textures.iter().map(|(slot, texture)| {
+                let (source, file) = match texture["kind"].as_str() {
+                    Some("set") => {
+                        let path = texture["path"]
+                            .as_str()
+                            .and_then(|path| path.strip_prefix("/replay-assets/"));
+                        (path, path.map(|path| assets.join(path)))
+                    }
+                    Some("procedural") => {
+                        let png = texture["png"].as_str();
+                        (png, png.map(|png| assets.join("venues").join(png)))
+                    }
+                    _ => (None, None),
+                };
+                let (Some(source), Some(file)) = (source, file) else {
+                    panic!("{stem}: material {name} binds {texture}");
+                };
+                assert!(
+                    file.is_file(),
+                    "{stem}: material {name} binds {}, which is missing",
+                    file.display()
+                );
+                format!("{slot}: \"qrc:/qt/qml/RowPlay/Environments/{source}\"")
+            });
+            fields.push(format!(
+                "textures: {{ {} }}",
+                sources.collect::<Vec<_>>().join(", ")
+            ));
+        }
+        if textures.contains_key("normalMap") {
+            fields.push(format!("normalStrength: {}", spec["normalScale"][0]));
+        }
+        writeln!(materials, "        {name:?}: {{ {} }},", fields.join(", "))
+            .expect("format material");
+    }
+
+    let base = component.strip_suffix(".qml").expect("a QML component");
+    let file = format!("{exported}.qml");
+    std::fs::write(
+        out.join(&file),
+        format!(
+            "// SPDX-License-Identifier: GPL-3.0-or-later\n\
+             // Generated by build.rs from venues/{stem}.glb and .json. Do not edit.\n\
+             import QtQuick\nimport QtQuick3D\n\n{base} {{\n\
+             \x20   readonly property int venueNodes: {}\n\
+             \x20   // Each material's colours and the tier's texture bindings.\n\
+             \x20   readonly property var venueMaterials: ({{\n{materials}    }})\n\
+             \x20   // Each instanced archetype's table and instance count.\n\
+             \x20   readonly property var venueGroups: ({{\n{groups}    }})\n{tables}}}\n",
+            package.nodes.len()
+        ),
+    )
+    .expect("write venue component");
+    qrc_entries.push(format!(
+        "        <file alias=\"RowPlay/ReplayAssets/{subdir}/{file}\">replay-balsam/{subdir}/{file}</file>"
+    ));
+    file
+}
+
+/// An sRGB colour's channel in linear light.
+fn linear(channel: f64) -> f64 {
+    if channel <= 0.04045 {
+        channel / 12.92
+    } else {
+        ((channel + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// `#rrggbb` for three channels in linear light, none above 1.
+fn srgb_hex(channels: impl Iterator<Item = f64>) -> String {
+    let mut hex = String::from("#");
+    for channel in channels {
+        assert!(channel <= 1.0 + 1e-9, "a colour channel above 1: {channel}");
+        let encoded = if channel <= 0.003_130_8 {
+            channel * 12.92
+        } else {
+            1.055 * channel.powf(1.0 / 2.4) - 0.055
+        };
+        write!(
+            hex,
+            "{:02x}",
+            (encoded.clamp(0.0, 1.0) * 255.0).round() as u8
+        )
+        .expect("format channel");
+    }
+    hex
 }
 
 /// Bind the athlete's eight material roles declaratively. The PBR values
@@ -686,6 +872,88 @@ fn bind_athlete_materials(path: &Path) {
     .expect("write athlete material bindings");
 }
 
+/// The authored instance tables (`assets/replay/authored/instances/`), which
+/// the Blender exporters write in Qt's XML format: each is converted with
+/// Qt's `instancer` tool into the binary table `FileInstancing` reads, and
+/// bundled at `RowPlay/ReplayAssets/instances/<name>.bin`.
+struct Tables<'a> {
+    instancer: &'a Path,
+    source: PathBuf,
+    out: PathBuf,
+    converted: std::cell::RefCell<Vec<String>>,
+}
+
+impl Tables<'_> {
+    /// Converts one table and returns its text.
+    fn convert(&self, name: &str, qrc_entries: &mut Vec<String>) -> String {
+        let xml = self.source.join(format!("{name}.xml"));
+        println!("cargo::rerun-if-changed={}", xml.display());
+        let text = std::fs::read_to_string(&xml)
+            .unwrap_or_else(|error| panic!("read {}: {error}", xml.display()));
+        let instances = text.matches("<Instance ").count();
+        assert!(
+            instances > 0,
+            "authored/instances/{name}.xml places nothing"
+        );
+        let binary = self.out.join(format!("{name}.bin"));
+        let output = Command::new(self.instancer)
+            .env("QT_QPA_PLATFORM", "offscreen")
+            .arg(&xml)
+            .arg(&binary)
+            .output()
+            .unwrap_or_else(|error| panic!("run instancer on {name}.xml: {error}"));
+        assert!(
+            output.status.success() && binary.is_file(),
+            "instancer failed on authored/instances/{name}.xml: {}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        // The binary's header (`QtIR`, version, stride, offset, count):
+        // instancer reports an unreadable table only on its output.
+        let bytes = std::fs::read(&binary).expect("read converted instance table");
+        let count = bytes
+            .get(16..20)
+            .map(|field| u32::from_le_bytes(field.try_into().expect("four bytes")));
+        assert!(
+            bytes.starts_with(b"QtIR") && count == u32::try_from(instances).ok(),
+            "instancer converted authored/instances/{name}.xml to {count:?} instances, not {instances}"
+        );
+        qrc_entries.push(format!(
+            "        <file alias=\"RowPlay/ReplayAssets/instances/{name}.bin\">replay-balsam/instances/{name}.bin</file>"
+        ));
+        self.converted.borrow_mut().push(format!("{name}.xml"));
+        text
+    }
+
+    /// Every table in the directory is one the scene draws.
+    fn check_all_converted(&self) {
+        println!("cargo::rerun-if-changed={}", self.source.display());
+        let mut found: Vec<String> = std::fs::read_dir(&self.source)
+            .expect("read authored/instances")
+            .map(|entry| {
+                entry
+                    .expect("instance table entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        found.sort();
+        let mut converted = self.converted.borrow().clone();
+        converted.sort();
+        assert_eq!(
+            found, converted,
+            "authored/instances holds a table the scene does not draw, or lacks one it does"
+        );
+    }
+
+    /// Converts a tiered table and returns the instances each tier draws.
+    fn convert_tiered(&self, name: &str, qrc_entries: &mut Vec<String>) -> [usize; 4] {
+        let text = self.convert(name, qrc_entries);
+        rowplay_viewmodel::replay::instance_table::tier_counts(&text)
+            .unwrap_or_else(|error| panic!("authored/instances/{name}.xml: {error}"))
+    }
+}
+
 /// Blender Phase 3: the rowing environment, exported from its reviewed source
 /// file (`authored/rowing-environment.blend`) by
 /// `tools/blender/export_environment.py`.
@@ -696,13 +964,14 @@ fn bind_athlete_materials(path: &Path) {
 /// GLB first, since only its meshes reach the scene. A generated
 /// `EnvironmentScene.qml` declares the Models: the terrain, the far bank, the
 /// woodland, and one instanced Model per vegetation variant whose
-/// `InstanceList` comes from `authored/vegetation.json`. That file is sorted by
-/// variant and then by tier, so each tier's instances are a prefix of its
-/// variant's list and `instanceCountOverride` selects the prefix: a tier
-/// change uploads nothing. The scene passes the materials in; no runtime walk
-/// touches the environment.
+/// `FileInstancing` reads `instances/vegetation-<variant>.bin`. Each table is
+/// sorted by tier, so each tier's instances are a prefix of it and
+/// `instanceCountOverride` selects the prefix: a tier change uploads nothing.
+/// The scene passes the materials in; no runtime walk touches the
+/// environment.
 fn build_environment(
     balsam: &Path,
+    tables: &Tables,
     assets: &Path,
     module_root: &Path,
     qmldir: &mut String,
@@ -726,7 +995,6 @@ fn build_environment(
         ("shrub", "canopy"),
         ("reeds", "reeds"),
     ];
-    const TIERS: usize = 4;
     const PREFIX: &str = rowplay_viewmodel::replay::environment::ENVIRONMENT_PREFIX;
     let mesh_file = |name: &str| balsam_mesh_file(&format!("{PREFIX}{name}"));
 
@@ -780,16 +1048,10 @@ fn build_environment(
         ));
     }
 
-    let placements_path = assets.join("authored").join("vegetation.json");
-    println!("cargo::rerun-if-changed={}", placements_path.display());
-    let placements: Vec<serde_json::Value> =
-        serde_json::from_slice(&std::fs::read(&placements_path).expect("read authored vegetation"))
-            .expect("parse authored vegetation");
-
     let mut qml = String::from(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n\
          // Generated by build.rs from authored/rowing-environment.glb and\n\
-         // authored/vegetation.json (Blender Phase 3). Do not edit.\n\
+         // its instance tables (Blender Phase 3). Do not edit.\n\
          import QtQuick3D\n\n\
          Node {\n    id: environment\n    required property int tier\n\
          \x20   required property Material land\n    required property Material far\n\
@@ -806,42 +1068,8 @@ fn build_environment(
         .expect("format land model");
     }
     for (index, (name, material)) in VARIANTS.iter().enumerate() {
-        let mut counts = [0_usize; TIERS];
-        let mut entries = String::new();
-        let mut last_tier = 0;
-        for entry in placements.iter().filter(|entry| entry["variant"] == *name) {
-            let tier = usize::try_from(entry["tier"].as_u64().expect("vegetation tier"))
-                .expect("tier fits");
-            assert!(tier < TIERS, "{name}: tier {tier} out of range");
-            assert!(
-                tier >= last_tier,
-                "authored/vegetation.json must list each variant's instances by tier"
-            );
-            last_tier = tier;
-            for count in &mut counts[tier..] {
-                *count += 1;
-            }
-            let p = entry["position"].as_array().expect("vegetation position");
-            assert_eq!(p.len(), 3);
-            let [x, y, z] = [0, 1, 2].map(|i| p[i].as_f64().expect("coordinate"));
-            let yaw = entry["yaw"].as_f64().expect("vegetation yaw");
-            let scale = entry["scale"].as_f64().expect("vegetation scale");
-            assert!(
-                [x, y, z, yaw, scale].iter().all(|v| v.is_finite()) && scale > 0.0,
-                "{name}: invalid transform"
-            );
-            let color = entry["color"].as_str().expect("vegetation color");
-            assert!(
-                color.len() == 7
-                    && color.starts_with('#')
-                    && color[1..].bytes().all(|c| c.is_ascii_hexdigit())
-            );
-            writeln!(
-                entries,
-                "                InstanceListEntry {{ position: Qt.vector3d({x}, {y}, {z}); eulerRotation: Qt.vector3d(0, {yaw}, 0); scale: Qt.vector3d({scale}, {scale}, {scale}); color: \"{color}\" }},"
-            )
-            .expect("format vegetation instance");
-        }
+        let table = format!("vegetation-{name}");
+        let counts = tables.convert_tiered(&table, qrc_entries);
         assert!(
             counts[0] > 0,
             "{name} has no Low instance: an empty instance table is not drawn"
@@ -852,23 +1080,15 @@ fn build_environment(
              \x20       source: \"environment/meshes/{}\"\n        materials: [environment.{material}]\n\
              \x20       castsShadows: false\n        receivesShadows: false\n\
              \x20       readonly property var tierCounts: [{}]\n\
-             \x20       instancing: InstanceList {{\n\
+             \x20       instancing: FileInstancing {{\n\
+             \x20           source: \"instances/{table}.bin\"\n\
              \x20           instanceCountOverride: variant{index}.tierCounts[environment.tierIndex]\n\
-             \x20           instances: [\n{entries}            ]\n        }}\n    }}",
+             \x20       }}\n    }}",
             mesh_file(name),
             counts.map(|c| c.to_string()).join(", ")
         )
         .expect("format vegetation model");
     }
-    let listed: usize = VARIANTS
-        .iter()
-        .map(|(name, _)| placements.iter().filter(|e| e["variant"] == *name).count())
-        .sum();
-    assert_eq!(
-        listed,
-        placements.len(),
-        "authored/vegetation.json names a variant the environment does not have"
-    );
     qml.push_str("}\n");
     std::fs::write(module_root.join("EnvironmentScene.qml"), qml).expect("write environment scene");
     qmldir.push_str("EnvironmentScene 1.0 EnvironmentScene.qml\n");
@@ -901,35 +1121,30 @@ fn balsam_mesh_file(name: &str) -> String {
 ///
 /// balsam converts `authored/rowing-dressing.glb` for its meshes only, as
 /// for the environment. `rowplay_viewmodel::replay::dressing::validate_dressing`
-/// checks the GLB against `authored/dressing.json` first: each mesh's
-/// primitives are split by material class, in the order that file records,
-/// and the generated `DressingScene.qml` passes one material per primitive.
-/// Every structure is one Model, modelled where it stands, with the shadow
-/// roles the exporter records; every furniture variant is one instanced
-/// Model whose `InstanceList` comes from the placements, sorted by tier so
-/// `instanceCountOverride` selects a prefix, as the vegetation does. No
+/// checks the GLB and reads its extras first: each mesh's primitives are
+/// split by material class, in the order its extras list, and the generated
+/// `DressingScene.qml` passes one material per primitive. Every structure is
+/// one Model, modelled where it stands, with the shadow roles its node's
+/// extras give; every furniture variant is one instanced Model whose
+/// `FileInstancing` reads `instances/dressing-<variant>.bin`, sorted by tier
+/// so `instanceCountOverride` selects a prefix, as the vegetation does. No
 /// runtime walk touches the dressing.
 fn build_dressing(
     balsam: &Path,
+    tables: &Tables,
     assets: &Path,
     module_root: &Path,
     qmldir: &mut String,
     qrc_entries: &mut Vec<String>,
 ) {
-    const TIERS: usize = 4;
     const PREFIX: &str = rowplay_viewmodel::replay::dressing::DRESSING_PREFIX;
 
     let glb = assets.join("authored").join("rowing-dressing.glb");
     println!("cargo::rerun-if-changed={}", glb.display());
-    let placements_path = assets.join("authored").join("dressing.json");
-    println!("cargo::rerun-if-changed={}", placements_path.display());
     let bytes =
         std::fs::read(&glb).unwrap_or_else(|error| panic!("read {}: {error}", glb.display()));
-    let placements: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&placements_path).expect("read authored dressing"))
-            .expect("parse authored dressing");
-    let dressing = rowplay_viewmodel::replay::dressing::validate_dressing(&bytes, &placements)
-        .unwrap_or_else(|error| {
+    let dressing =
+        rowplay_viewmodel::replay::dressing::validate_dressing(&bytes).unwrap_or_else(|error| {
             panic!(
                 "authored/rowing-dressing.glb fails its contract: {error}; \
                  re-export it with `cargo xtask blender dressing`"
@@ -973,7 +1188,7 @@ fn build_dressing(
     let mut qml = String::from(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n\
          // Generated by build.rs from authored/rowing-dressing.glb and\n\
-         // authored/dressing.json (Blender Phase 4). Do not edit.\n\
+         // its instance tables (Blender Phase 4). Do not edit.\n\
          import QtQuick3D\n\n\
          Node {\n    id: dressing\n    required property int tier\n",
     );
@@ -994,58 +1209,12 @@ fn build_dressing(
         )
         .expect("format structure model");
     }
-    let instances = placements["instances"]
-        .as_array()
-        .expect("dressing instances");
     for (index, variant) in dressing.variants.iter().enumerate() {
-        let mut counts = [0_usize; TIERS];
-        let mut entries = String::new();
-        let mut last_tier = 0;
-        for entry in instances
-            .iter()
-            .filter(|entry| entry["variant"] == variant.name.as_str())
-        {
-            let tier =
-                usize::try_from(entry["tier"].as_u64().expect("dressing tier")).expect("tier fits");
-            assert!(tier < TIERS, "{}: tier {tier} out of range", variant.name);
-            assert!(
-                tier >= last_tier,
-                "authored/dressing.json must list each variant's instances by tier"
-            );
-            last_tier = tier;
-            for count in &mut counts[tier..] {
-                *count += 1;
-            }
-            let p = entry["position"].as_array().expect("dressing position");
-            assert_eq!(p.len(), 3);
-            let [x, y, z] = [0, 1, 2].map(|i| p[i].as_f64().expect("coordinate"));
-            let yaw = entry["yaw"].as_f64().expect("dressing yaw");
-            let scale = entry["scale"].as_f64().expect("dressing scale");
-            assert!(
-                [x, y, z, yaw, scale].iter().all(|v| v.is_finite()) && scale > 0.0,
-                "{}: invalid transform",
-                variant.name
-            );
-            let color = entry["color"].as_str().expect("dressing color");
-            assert!(
-                color.len() == 7
-                    && color.starts_with('#')
-                    && color[1..].bytes().all(|c| c.is_ascii_hexdigit())
-            );
-            writeln!(
-                entries,
-                "                InstanceListEntry {{ position: Qt.vector3d({x}, {y}, {z}); eulerRotation: Qt.vector3d(0, {yaw}, 0); scale: Qt.vector3d({scale}, {scale}, {scale}); color: \"{color}\" }},"
-            )
-            .expect("format dressing instance");
-        }
+        let table = format!("dressing-{}", variant.name);
+        let counts = tables.convert_tiered(&table, qrc_entries);
         // Furniture may be absent at a tier (Low keeps the finish buoys and
         // little else): a variant with no instance at the tier is hidden by
-        // a binding rather than drawn with an empty table.
-        assert!(
-            counts[TIERS - 1] > 0,
-            "{} has no instance at any tier",
-            variant.name
-        );
+        // a binding rather than drawn with no instances.
         writeln!(
             qml,
             "    Model {{\n        id: furniture{index}\n        objectName: \"{PREFIX}{}\"\n\
@@ -1053,9 +1222,10 @@ fn build_dressing(
              \x20       castsShadows: false\n        receivesShadows: false\n\
              \x20       readonly property var tierCounts: [{}]\n\
              \x20       visible: furniture{index}.tierCounts[dressing.tierIndex] > 0\n\
-             \x20       instancing: InstanceList {{\n\
+             \x20       instancing: FileInstancing {{\n\
+             \x20           source: \"instances/{table}.bin\"\n\
              \x20           instanceCountOverride: furniture{index}.tierCounts[dressing.tierIndex]\n\
-             \x20           instances: [\n{entries}            ]\n        }}\n    }}",
+             \x20       }}\n    }}",
             variant.name,
             balsam_mesh_file(&format!("{PREFIX}{}", variant.name)),
             materials(&variant.classes),
@@ -1063,21 +1233,6 @@ fn build_dressing(
         )
         .expect("format furniture model");
     }
-    let listed: usize = dressing
-        .variants
-        .iter()
-        .map(|variant| {
-            instances
-                .iter()
-                .filter(|e| e["variant"] == variant.name.as_str())
-                .count()
-        })
-        .sum();
-    assert_eq!(
-        listed,
-        instances.len(),
-        "authored/dressing.json names a variant the dressing does not have"
-    );
     qml.push_str("}\n");
     std::fs::write(module_root.join("DressingScene.qml"), qml).expect("write dressing scene");
     qmldir.push_str("DressingScene 1.0 DressingScene.qml\n");
@@ -1131,7 +1286,7 @@ fn main() {
 /// Bundles the venue surface textures — the Poly Haven set derivatives and
 /// the bake's procedural maps — as a fourth binary resource under
 /// `/qt/qml/RowPlay/Environments/…`, mirroring the `assets/replay` layout
-/// the venue plans' `source` fields point at (Phase 6b spec R3.1). Not a QML
+/// the venue components' texture URLs point at (Phase 6b spec R3.1). Not a QML
 /// module: plain resources the scene's `Texture { source }` bindings load.
 fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) {
     let replay = manifest_dir

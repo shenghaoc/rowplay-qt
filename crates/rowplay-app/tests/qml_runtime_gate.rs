@@ -6,10 +6,11 @@
 //! six languages and exercises the preference slots on a timer, then exits 0.
 //! The test fails when stderr contains a QML `TypeError`, `ReferenceError`,
 //! `Binding loop`, `Unable to assign`, `is not defined` or `was not placed in
-//! the graphics scene`, or Quick 3D's `Failed to find file` or `Failed to load
-//! mesh` — the classes of silent breakage QML bindings and dynamically
-//! created Quick 3D objects produce at runtime, which the compiler and
-//! `qmllint` (no `.qmltypes` for Rust types, qt-bridges-notes #9) cannot see.
+//! the graphics scene`, or Quick 3D's `Failed to find file`, `Failed to load
+//! mesh` or a `FileInstancing` that could not read its table — the classes
+//! of silent breakage QML bindings and dynamically created Quick 3D objects
+//! produce at runtime, which the compiler and `qmllint` (no `.qmltypes` for
+//! Rust types, qt-bridges-notes #9) cannot see.
 //!
 //! Unlike the 3D smoke screenshot test this needs no GL: the shell is pure
 //! Qt Quick 2D, so `offscreen` renders it and the gate runs in every
@@ -46,7 +47,7 @@ mod common;
 #[path = "../src/macos_app_menu.rs"]
 mod macos_app_menu;
 
-const FORBIDDEN_PATTERNS: [&str; 8] = [
+const FORBIDDEN_PATTERNS: [&str; 9] = [
     "TypeError",
     "ReferenceError",
     "Binding loop",
@@ -58,12 +59,13 @@ const FORBIDDEN_PATTERNS: [&str; 8] = [
     // Quick 3D found no file behind a Model's `source`, and the Model draws
     // nothing. A url property keeps a relative path as written and resolves
     // it in the context of the object that holds it, so a mesh path copied
-    // out of a balsam component points elsewhere. The venue's bucket Models
-    // drew nothing that way from the day venue instancing first ran (#121,
-    // 2026-12-05) until 2026-12-06. Logged only where Quick 3D renders, not
-    // offscreen.
+    // out of a balsam component points elsewhere. Logged only where Quick 3D
+    // renders, not offscreen.
     "Failed to find file",
     "Failed to load mesh",
+    // A FileInstancing could not open its table, and draws nothing. Logged
+    // at the scene sync that reads it, so only where Quick 3D renders.
+    "QQuick3DFileInstancing::getInstanceBuffer",
 ];
 
 /// The Qt-bridge singletons whose members QML must resolve.
@@ -1276,29 +1278,22 @@ fn file_url_check_names_one_folder() {
 #[derive(Debug, PartialEq)]
 struct VenueDraws {
     tier: String,
-    /// Instance groups and instances drawn: every bucket Model visible
-    /// below the variant root, instancing a live list of the bucket's size.
+    /// Instance groups and instances drawn: every group's Model visible
+    /// below the variant root, instancing its table, which holds the
+    /// group's instances.
     drawn: [usize; 2],
     /// Groups and instances hidden because the authored rowing assets
     /// (Blender Phases 3–4) draw them instead.
     replaced: [usize; 2],
     broken: usize,
-    /// Sums over every live entry: position x y z, rotation x y z w, scale
-    /// x y z.
-    sums: [f64; 10],
 }
 
 fn parse_venue_draws(line: &str, tag: &str) -> Option<VenueDraws> {
     let rest = line.split(&format!("replay venue {tag} draws ")).nth(1)?;
-    let (tier, rest) = rest.split_once(": ")?;
-    let (counts, sums) = rest.split_once("transform sums")?;
+    let (tier, counts) = rest.split_once(": ")?;
     let counts: Vec<usize> = counts
         .split(|c: char| !c.is_ascii_digit())
         .filter(|part| !part.is_empty())
-        .map(|part| part.parse().ok())
-        .collect::<Option<_>>()?;
-    let sums: Vec<f64> = sums
-        .split_whitespace()
         .map(|part| part.parse().ok())
         .collect::<Option<_>>()?;
     Some(VenueDraws {
@@ -1306,15 +1301,13 @@ fn parse_venue_draws(line: &str, tag: &str) -> Option<VenueDraws> {
         drawn: [*counts.first()?, *counts.get(1)?],
         replaced: [*counts.get(2)?, *counts.get(3)?],
         broken: *counts.get(4).filter(|_| counts.len() == 5)?,
-        sums: sums.try_into().ok()?,
     })
 }
 
 #[test]
 fn parse_venue_draws_reads_the_scene_line() {
     let line = "  19.711 qml: replay venue ski draws medium: 14 instanced groups, 146 \
-                instances drawn; 0 groups, 0 instances replaced; 0 broken; transform \
-                sums 1.000 -2.500 3.000 0.000 4.250 0.000 9.125 10.000 11.000 12.000";
+                instances drawn; 0 groups, 0 instances replaced; 0 broken";
     assert_eq!(
         parse_venue_draws(line, "ski"),
         Some(VenueDraws {
@@ -1322,14 +1315,13 @@ fn parse_venue_draws_reads_the_scene_line() {
             drawn: [14, 146],
             replaced: [0, 0],
             broken: 0,
-            sums: [1.0, -2.5, 3.0, 0.0, 4.25, 0.0, 9.125, 10.0, 11.0, 12.0],
         })
     );
     assert_eq!(parse_venue_draws(line, "row"), None);
     assert_eq!(
-        parse_venue_draws(&line.replace(" 12.000", ""), "ski"),
+        parse_venue_draws(&line.replace("; 0 broken", ""), "ski"),
         None,
-        "a short sum list must not parse"
+        "a short count list must not parse"
     );
 }
 
@@ -1338,7 +1330,7 @@ fn parse_venue_draws_reads_the_scene_line() {
 #[test]
 fn venue_draws_require_every_tier_the_profile_visits() {
     let log = "replay venue ski draws medium: 14 instanced groups, 146 instances drawn; \
-               0 groups, 0 instances replaced; 0 broken; transform sums 0 0 0 0 0 0 0 0 0 0";
+               0 groups, 0 instances replaced; 0 broken";
     let result = std::panic::catch_unwind(|| {
         assert_venue_draws(
             log,
@@ -1370,12 +1362,11 @@ fn venue_draws_require_every_tier_the_profile_visits() {
 /// - drawn and replaced partition the contract's groups and instances;
 /// - the rower draws none of them: Blender Phases 3–4 replace every web
 ///   rower venue node with the authored environment and dressing;
-/// - SkiErg and BikeErg replace none;
-/// - the live entries' transform sums match the contract's records.
+/// - SkiErg and BikeErg replace none.
 ///
-/// The sums are float32 entries summed in JavaScript and printed to three
-/// decimals; 0.02 covers that rounding (at most 461 entries of magnitude
-/// under 200) and is far below any one instance's contribution.
+/// A group counts as drawn when the walk gave its Model the group's table
+/// and the Model is visible. Whether Qt could read the table is Qt's own
+/// warning, which `FORBIDDEN_PATTERNS` holds.
 fn assert_venue_draws(
     combined: &str,
     venue_dir: &Path,
@@ -1384,7 +1375,6 @@ fn assert_venue_draws(
     loads: usize,
     tiers: &[&str],
 ) {
-    const SUM_TOLERANCE: f64 = 0.02;
     let needle = format!("replay venue {tag} draws ");
     let lines: Vec<&str> = combined
         .lines()
@@ -1421,23 +1411,10 @@ fn assert_venue_draws(
         .unwrap_or_else(|error| panic!("read {sport} {} contract: {error}", draws.tier));
         let contract: serde_json::Value = serde_json::from_str(&text).expect("contract JSON");
         let groups = contract["instancing"].as_object().expect("instancing");
-        let mut sums = [0.0_f64; 10];
-        let mut instances = 0;
-        for records in groups.values() {
-            for record in records.as_array().expect("instance records") {
-                instances += 1;
-                let values = ["p", "q", "s"].iter().flat_map(|key| {
-                    record[*key]
-                        .as_array()
-                        .expect("transform field")
-                        .iter()
-                        .map(|value| value.as_f64().expect("transform value"))
-                });
-                for (sum, value) in sums.iter_mut().zip(values) {
-                    *sum += value;
-                }
-            }
-        }
+        let instances: usize = groups
+            .values()
+            .map(|records| records.as_array().expect("instance records").len())
+            .sum();
         let context = format!("{sport} {}: {line}", draws.tier);
         assert_eq!(draws.broken, 0, "instance groups not drawn, {context}");
         assert_eq!(
@@ -1459,12 +1436,6 @@ fn assert_venue_draws(
                 draws.replaced,
                 [0, 0],
                 "nothing replaces this venue, {context}"
-            );
-        }
-        for (index, (live, recorded)) in draws.sums.iter().zip(sums).enumerate() {
-            assert!(
-                (live - recorded).abs() <= SUM_TOLERANCE,
-                "transform sum {index}: live {live} against the contract's {recorded}, {context}"
             );
         }
     }

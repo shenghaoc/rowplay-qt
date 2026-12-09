@@ -9,8 +9,9 @@ contract below, and writes two runtime outputs:
 - `rowing-environment.glb`: the terrain, the far bank, the woodland masses
   and the vegetation variants, one mesh each, with vertex colours and no materials (the scene's
   materials are declared in `RowingEnvironment.qml`);
-- `vegetation.json`: every placed vegetation instance, one per line, sorted by
-  variant and then by tier, so each tier is a prefix of its variant's list.
+- `instances/vegetation-<variant>.xml`: one Qt instance table per variant
+  (`FileInstancing`'s XML), one instance per line, sorted by tier, so each
+  tier is a prefix of its variant's table.
 
 The contract of the source file:
 
@@ -43,6 +44,7 @@ from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 from canonical import bound_attributes, canonicalize_pack
+from common import instance_table
 
 LAND = ("environment:row:terrain", "environment:row:far-bank", "environment:row:woodland")
 VARIANTS = ("tree-broadleaf-a", "tree-broadleaf-b", "tree-conifer", "tree-poplar", "shrub", "reeds")
@@ -61,20 +63,21 @@ BUDGET = {
     "drawn": {"low": 60_000, "medium": 90_000, "high": 120_000, "ultra": 150_000},
 }
 # The water ring the environment must stay out of: the outer buoy ring is at
-# 33.3 m (course.json) and the oar blades reach about 33 m on the live lane.
+# 33.3 m (instances/course.xml) and the oar blades reach about 33 m on the
+# live lane.
 # The quay meets the launch pontoon's gangway, at 36.27 m.
 SHORE_MIN = 36.2
-# The island at the course's centre (Blender Phase 4, `dressing.json`): its
+# The island at the course's centre (Blender Phase 4, the dressing): its
 # lawn may carry plants, its beach and skirt may not, and nothing else stands
 # inside the basin.
 ISLAND_LAWN = 12.4
 ISLAND_RADIUS = 16.5
-# The course dressing's structures (Blender Phase 4) read from its
-# placements as annular sectors (radius and loop angle ranges), which fit the
+# The course dressing's structures (Blender Phase 4) read from its GLB's
+# node extras as annular sectors (radius and loop angle ranges), which fit the
 # compact buildings, the radial bridge and the curved boardwalk alike;
 # nothing is planted inside them. The dressing's own export checks that they
 # stand on this terrain.
-DRESSING = "authored/dressing.json"
+DRESSING = "authored/rowing-dressing.glb"
 
 
 class ContractError(ValueError):
@@ -115,18 +118,24 @@ def _check_mesh(obj, problems):
 
 
 def _dressing_footprints(assets):
-    """{structure: (r_min, r_max, a_min, a_max)} from the dressing's placements.
+    """{structure: (r_min, r_max, a_min, a_max)} from the dressing GLB's node
+    extras (`export_dressing.py`).
 
     Radii in metres from the basin centre, angles in degrees round the loop
     (atan2(x, z), as the course places the boat); a footprint past 360
     degrees straddles the loop's 0."""
-    placements = json.loads((assets / DRESSING).read_text(encoding="utf-8"))
+    data = (assets / DRESSING).read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
     found = {}
-    for entry in placements["structures"]:
-        r0, r1, a0, a1 = entry["footprint"]
+    for node in json.loads(data[20:20 + size])["nodes"]:
+        extras = node.get("extras", {})
+        if "footprint" not in extras:
+            continue
+        name = node["name"].removeprefix("dressing:row:")
+        r0, r1, a0, a1 = extras["footprint"]
         if not 0.0 <= r0 <= r1 or not 0.0 <= a0 <= a1 <= 720.0:
-            raise ContractError(f"{entry['name']}: footprint {entry['footprint']} is not a sector")
-        found[entry["name"]] = (r0, r1, a0, a1)
+            raise ContractError(f"{name}: footprint {extras['footprint']} is not a sector")
+        found[name] = (r0, r1, a0, a1)
     if not found:
         raise ContractError(f"{DRESSING} names no structures")
     return found
@@ -326,18 +335,17 @@ def export(glb, plan):
     bound_attributes(glb)
 
 
-def placement_json(instances):
-    """One instance per line, so a moved tree is a one-line diff."""
-    lines = []
-    for e in instances:
-        entry = {"variant": e["variant"], "tier": e["tier"], "position": e["position"],
-                 "yaw": e["yaw"], "scale": e["scale"], "color": e["color"]}
-        lines.append("  " + json.dumps(entry, separators=(", ", ": ")))
-    return "[\n" + ",\n".join(lines) + "\n]\n"
+def write_tables(output, instances):
+    """One instance table per variant, its instances sorted by tier."""
+    tables = output / "instances"
+    tables.mkdir(exist_ok=True)
+    for variant in VARIANTS:
+        rows = [e for e in instances if e["variant"] == variant]
+        (tables / f"vegetation-{variant}.xml").write_text(instance_table(rows), encoding="utf-8", newline="\n")
 
 
 def build(source, output):
-    """Open the source, validate it, write the GLB and the placements.
+    """Open the source, validate it, write the GLB and the instance tables.
 
     Returns the manifest's `environment` section."""
     assets = Path(source).resolve().parents[1]
@@ -345,7 +353,7 @@ def build(source, output):
     plan = validate(assets)
     glb = output / "rowing-environment.glb"
     export(glb, plan)
-    (output / "vegetation.json").write_text(placement_json(plan["instances"]), encoding="utf-8", newline="\n")
+    write_tables(output, plan["instances"])
     return {
         "source": Path(source).name,
         "sourceSha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),

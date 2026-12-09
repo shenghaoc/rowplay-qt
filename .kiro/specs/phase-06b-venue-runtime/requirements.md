@@ -9,13 +9,12 @@ venues present. Layered on Phase 6a, the venue bake.
 - R1.1 `build.rs` converts all 12 venue GLBs with `balsam` into the existing
   `RowPlay.ReplayAssets` module (one component per sport per tier, meshes
   bundled in the rcc), after the 6a drift gate has validated the bytes.
-- R1.2 Exactly one venue component is instantiated at a time: the active
-  sport's tier variant, selected by the effective quality's
-  `environmentDetail` (low→low … ultra→ultra, matching the web's
-  `cfg.environmentDetail`). Sport or effective-tier changes swap the instance;
-  the old one is destroyed. Instantiation is dynamic (`Qt.createComponent` +
-  `createObject` under the scene root, retained reference) because a `Loader`
-  item cannot live inside a `View3D` scene graph.
+- R1.2 Exactly one venue component is visible at a time: the active sport's
+  tier variant, selected by the effective quality's `environmentDetail`
+  (low→low … ultra→ultra, matching the web's `cfg.environmentDetail`). All
+  twelve are instantiated statically under the scene root, since a
+  dynamically created Quick 3D component never renders (qt-bridges-notes),
+  so a sport or tier change is a visibility flip.
 - R1.3 A venue that fails to load or fails its material/instance walk is a
   visible error state (`Replay.loadState = "error"`), never a silent fallback
   to the Phase 5 ground plane.
@@ -27,23 +26,22 @@ venues present. Layered on Phase 6a, the venue bake.
 ## R2 — Materials and instances
 
 - R2.1 After load, the scene walks the venue subtree by `objectName` and
-  applies materials built from the contract: light/dark base colour (live
-  re-tint on scheme change), roughness, metalness, opacity/alpha mode,
-  double-sided, vertex colours, unlit (the web's `MeshBasicMaterial`), and
-  clearcoat for the two glass materials. Material objects are created
-  dynamically and kept in a retained registry (qt-bridges-notes: a dynamic
-  material without a parent or retained reference is garbage-collected).
-- R2.2 Per-instance colour tints are applied without custom shaders: the
-  view-model buckets each instance group's tints into a small fixed set of
-  shade classes and emits, per bucket, one transform list plus its tint; the
-  scene creates one `InstanceList` + one tinted material per bucket. The
-  bucket count is fixed (4) and the quantisation is deterministic; unit tests
-  pin bucket counts, tint values and transform preservation.
+  styles balsam's materials, which carry the GLB's light colour, roughness,
+  metalness, opacity/alpha mode, culling, unlit (the web's
+  `MeshBasicMaterial`) and clearcoat: the scheme's base colour (live re-tint
+  on scheme change), vertex colours and tier textures, from the properties
+  of the component `build.rs` writes for the variant.
+- R2.2 Per-instance colour tints are applied without custom shaders: each
+  instance group is one `FileInstancing` table that carries every
+  instance's tint as its colour, and one draw. Qt multiplies the colour into
+  the base colour in linear light and cannot exceed 1, so `build.rs` scales a
+  tinted group's material colours by its largest tint channel and divides
+  each tint by it.
 - R2.3 Instance groups come from the contract (`instancing`, keyed by
-  archetype node name): the scene turns each archetype `Model` into an
-  instanced draw (`Model.instancing: InstanceList`), replacing the single
-  instance. The contract's transforms are world-space already (the baker
-  premultiplied the node transform).
+  archetype node name): the scene sets each archetype `Model`'s
+  `instancing` to its group's table, replacing the single instance. The
+  contract's transforms are world-space already (the baker premultiplied the
+  node transform).
 
 ## R3 — Quality tiers and textures
 
@@ -86,30 +84,21 @@ venues present. Layered on Phase 6a, the venue bake.
 - R4.3 New gate steps capture one venue-specific assertion per sport (the
   inventory line above); no new screenshots are needed beyond the existing
   three, which now cover venue rendering.
-- R4.4 *Added 2026-12-02 (#121):* R4.1's line counts the plan, so it matched
-  the contract while no group was instanced. After each load the scene also
-  logs `replay venue <sport> draws <tier>:`, read back from the live objects:
-  the groups and instances drawn (each bucket `Model`'s `instancing` is its
-  list, the list holds the bucket's entries, the bucket's tinted material is
-  bound, and every node above it in the variant is visible), the groups and
-  instances replaced by the rowing venue's authored assets (ADR 0016), the
-  groups that are neither (broken), and the sums of the live entries'
-  positions, rotations and scales. The gate requires, per sport and tier:
-  no broken group, drawn plus replaced equal to the contract's groups and
-  instances, the rower's groups all replaced and the other sports' all
-  drawn, and the transform sums equal to the contract's within 0.02. The
-  full walk must draw every sport at all four tiers, the captures walk each
-  sport at Medium and the quick walk the rower at Medium. The
-  SkiErg capture is grabbed again with every bucket `Model` hidden
-  (`replay-ski-uninstanced`), and the instanced draws must change at least
-  2,000 px of it by more than delta 8. *Amended 2026-12-06:* a bucket
-  `Model` counts as drawn or replaced only if its `source`, resolved in its
-  own QML context, names the same file as its archetype's. The bucket
-  clones had resolved the archetype's relative mesh path in the scene's
-  context and loaded nothing, which the inventory did not check and the twin
-  could not see, since bucket 0 alone changes far more than 2,000 px. The
-  gate also fails on Quick 3D's `Failed to find file` and `Failed to load
-  mesh` (T12).
+- R4.4 After each load the scene also logs `replay venue <sport> draws
+  <tier>:`, read back from the live objects: the groups and instances drawn
+  (each group's `Model` instances its table, and every node above it in the
+  variant is visible), the groups and instances replaced by the rowing
+  venue's authored assets (ADR 0016), and the groups that are neither
+  (broken). The gate requires, per
+  sport and tier: no broken group, drawn plus replaced equal to the
+  contract's groups and instances, and the rower's groups all replaced and
+  the other sports' all drawn. The full walk must draw every sport at all
+  four tiers, the captures walk each sport at Medium and the quick walk the
+  rower at Medium. The SkiErg capture is grabbed again with every instanced
+  `Model` hidden (`replay-ski-uninstanced`), and the instanced draws must
+  change at least 2,000 px of it by more than delta 8. The gate also fails
+  on Quick 3D's `Failed to find file` and `Failed to load mesh`, and on a
+  `FileInstancing` that cannot read its table.
 
 ## R5 — Measurements
 
@@ -129,7 +118,7 @@ venues present. Layered on Phase 6a, the venue bake.
 
 - R6.1 `docs/roadmap.md` 6b entry, `docs/source-map.md` runtime rows,
   `docs/qt-bridges-notes.md` for any new bridge friction (dynamic component
-  creation inside `View3D`, InstanceList behaviour).
+  creation inside `View3D`, instancing behaviour).
 - R6.2 All user-visible strings come from the locale pipeline; the venue adds
   no new user-visible strings (load errors reuse `replay.view3dError`).
 - R6.3 No hand-written C++; no new replay maths outside `rowplay-core`/the

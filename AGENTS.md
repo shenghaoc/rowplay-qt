@@ -2,14 +2,15 @@
 
 ## Project purpose
 
-rowplay-qt is the cross-platform (Linux, macOS, Windows) desktop port of
-rowplay — Concept2 logbook analytics and real-time workout replay for RowErg,
-SkiErg and BikeErg athletes. Rust implements all logic; Qt Bridges for Rust
-(`qtbridge`) exposes it to QML / Qt Quick; Qt Quick 3D renders the replay and
-Qt Graphs the charts. The only sources of truth are the author's two existing
-repositories: **rowplay** (web, canonical behaviour) and **rowplay-studio**
-(native macOS, layering and golden parity fixtures). The repository is public,
-and it describes what exists now: git history is the only archive.
+rowplay-qt is the cross-platform (Linux, macOS, Windows) desktop app for
+Concept2 logbook analytics and real-time workout replay for RowErg, SkiErg
+and BikeErg athletes, and the lead implementation of RowPlay. Rust
+implements all logic; Qt Bridges for Rust (`qtbridge`) exposes it to QML /
+Qt Quick; Qt Quick 3D renders the replay and Qt Graphs the charts. The
+owner's earlier implementations, **rowplay** (web) and **rowplay-studio**
+(native macOS), are prior art, not authorities: see "The lead
+implementation". The repository is public, and it describes what exists
+now: git history is the only archive.
 
 Not affiliated with Concept2. Concept2, RowErg, SkiErg and BikeErg are
 Concept2 trademarks and stay untranslated.
@@ -28,10 +29,10 @@ assets/                    # vendored .glb / textures / icon with provenance (AS
 packaging/                 # Phase 9 manifests: macOS Info.plist, Linux .desktop + AppStream, Windows Inno Setup script
 i18n/                      # ID-based Qt .ts catalogues, maintained directly (see "Internationalisation")
 tools/                     # packaging and CI scripts (shell) + the Blender asset pipeline; tools/package/ builds the installers
-tests/fixtures/            # plain-data fixtures copied from rowplay-studio + manifest.json + PROVENANCE.md
-docs/                      # roadmap.md, source-map.md, qt-bridges-notes.md, design-system.md, decisions/ (ADRs)
+tests/fixtures/            # plain-data test fixtures + manifest.json (SHA-256) + PROVENANCE.md
+docs/                      # roadmap.md, qt-bridges-notes.md, design-system.md, decisions/ (ADRs), source-map.md
 .kiro/specs/               # per-phase requirements / design / tasks
-reference/                 # git-ignored checkouts of rowplay and rowplay-studio (never committed)
+reference/                 # optional, git-ignored checkouts of rowplay and rowplay-studio to read (never committed)
 ```
 
 ## Agent instructions
@@ -40,12 +41,12 @@ reference/                 # git-ignored checkouts of rowplay and rowplay-studio
 `GEMINI.md` are import-only shims and must contain only `@AGENTS.md`. Do not
 add vendor-specific guides unless a tool cannot read `AGENTS.md`.
 
-Before coding read `docs/roadmap.md`, `docs/source-map.md`,
-`docs/qt-bridges-notes.md`, the ADRs in `docs/decisions/` and the phase spec
-under `.kiro/specs/`, and before any UI work `docs/design-system.md`. At
-session start check out the reference repositories at current `main` into
-`reference/` and record both SHAs in `docs/source-map.md`; copy only what you
-need, with provenance (source repo, path, commit, SHA-256).
+Before coding read `docs/roadmap.md`, `docs/qt-bridges-notes.md`, the ADRs
+in `docs/decisions/` and the phase spec under `.kiro/specs/`, and before any
+UI work `docs/design-system.md`. When prior art helps, check rowplay or
+rowplay-studio out into `reference/` and read it; `docs/source-map.md` shows
+where an existing port was read from. Anything copied from them is recorded
+with its provenance (source repository, path, commit, SHA-256).
 
 ## Build, test and development commands
 
@@ -78,8 +79,9 @@ tools/package/linux.sh                        # Phase 9: dist/*.AppImage (Linux 
 pwsh tools/package/windows.ps1                # Phase 9: dist/*-setup.exe + .zip (Windows; Inno Setup 6)
 ```
 
-Set `LANG=C.UTF-8` when Qt warns about the C locale. `ROWPLAY_RCC` /
-`ROWPLAY_LRELEASE` override the `rcc` / `lrelease` executables found through
+Set `LANG=C.UTF-8` when Qt warns about the C locale. `ROWPLAY_RCC`,
+`ROWPLAY_LRELEASE`, `ROWPLAY_BALSAM` and `ROWPLAY_INSTANCER` override the
+`rcc`, `lrelease`, `balsam` and `instancer` executables found through
 `qmake`, and `ROWPLAY_QT_TRANSLATIONS` the directory of Qt's own
 `qtbase_<lang>.qm` catalogues (`QT_INSTALL_TRANSLATIONS`; #80). The repo root has a committed `.envrc` exporting the local Qt 6.11.2
 paths (`~/Qt/6.11.2/gcc_64` on Linux, `~/Qt/6.11.2/macos` on macOS, per the
@@ -528,9 +530,9 @@ extended by the Phase 4 view-model crate).
 
 - **rowplay-core** — pure domain logic. It may use `serde`, `serde_json`,
   `regex`, `chrono` and `chrono-tz`; it must not depend on Qt, perform file or
-  network I/O, or read the clock beyond `datetime::now_*`. Everything with a
-  web equivalent has a test re-expressed from the web's own suite or
-  hand-computed. `serde_json` is there for the Concept2 payload mapper
+  network I/O, or read the clock beyond `datetime::now_*`. Its tests take
+  their expectations from hand arithmetic, an invariant or a suite read from
+  prior art. `serde_json` is there for the Concept2 payload mapper
   (`concept2`), which takes byte slices.
 - **rowplay-platform** — non-UI services as traits with production and mock
   implementations: `TokenStore` (`KeyringTokenStore` over the OS keychain),
@@ -561,7 +563,7 @@ extended by the Phase 4 view-model crate).
 **No hand-written C++.** If something needs a C++-only Qt API (subclassing
 `QQuick3DGeometry`, `QQuick3DTextureData`, …), stop and write an ADR with
 options (asset baking, a QML-only alternative, a CXX-Qt island). Qt tooling
-invoked from `build.rs` (`rcc`, `balsam`, `lupdate`) is fine.
+invoked from `build.rs` (`rcc`, `balsam`, `instancer`, `lupdate`) is fine.
 
 **qtbridge is newer than any model's training data.** Read the crate sources
 (`qtbridge`, `qtbridge-runtime`, `qtbridge-interfaces`, `qtbridge-gen`) and
@@ -582,41 +584,54 @@ or, for hand-modelled ones, a reviewed `.blend` plus a deterministic export and
 validation script (0016); the web's code is read, never run, and the baked
 venues are vendored assets with no in-repo generator (0020):
 a native builder ported from `renderer3dEnvironment.ts` by reading it is future
-work, not started. The rowing venue's land and vegetation (Blender Phase 3)
+work, not started; rowplay-qt is the lead implementation, and its data
+formats are Rust's and Qt's (0024). The rowing venue's land and vegetation (Blender Phase 3)
 and structures, furniture and island (Blender Phase 4) are already authored
 (0016); Rust core first (0006); the athlete is posed in Rust from its own
-proportions, with no motion clips, and its contract keeps only what the GLB
-does not say (0022); Plasma integration
+proportions, with no motion clips, and its GLB says everything about it:
+roles in the joint names, measured constants in their `extras` (0022, 0024); Plasma integration
 through Qt and freedesktop only, with Fusion in the portable AppImage and
 no bundled `org.kde.desktop`, KDE Frameworks, or desktop detection in
 product code or tests (0018). Never run host KDE binaries with the app's
 Qt on the loader path, or load host KDE QML modules into the bundled Qt.
 
-## Ports are read, never run
+## The lead implementation
 
-rowplay-qt is ported by **reading** rowplay's source and writing the idiomatic
-Rust / QML equivalent, as in oxpinyin. We never run rowplay's code (its
-TypeScript, under Node or a browser) to obtain expected behaviour, and nothing
-in this repository exists to run it or holds content produced by running it
-(ADR 0020). No script installs or calls Node, no workflow sets it up, and no
-fixture is a recording of the web's output.
+rowplay-qt is the lead implementation (ADR 0024). rowplay (web) and
+rowplay-studio (Swift) are earlier implementations by the same owner that
+are not actively developed. They are prior art to read when useful, not
+authorities: nothing here needs to match their format, structure, naming or
+output, and work here does not wait on them.
 
-- Every ported web helper gets a test re-expressed from the web `*.test.ts`
-  suite, or hand-computed expected values with the arithmetic shown. Compare
-  floats with a tolerance and state it in the test.
-- Fixtures under `tests/fixtures/` are plain copies of rowplay-studio's data
-  (redacted Concept2 payloads and Studio-semantics helpers), never edited by
-  hand; refresh one by copying the file from the pinned rowplay-studio
-  checkout and recording the new SHA-256 in `manifest.json` and
-  `PROVENANCE.md` (the fixture tests verify both). A new fixture is hand-authored or copied from Studio with
-  its provenance recorded; never one recorded from running the web.
-- If the web and Swift versions disagree, the web's *source* wins unless
-  Studio's source map documents a deliberate deviation (for example the
-  interpolated finish crossing). Record every divergence in
-  `docs/source-map.md`.
-- When porting a calibration or a mapping (not just a pure function), read the
-  web's whole chain, from the channel it is driven by to the value it renders,
-  and write down the channel and the layer order in the port's module docs. A
+- Behaviour may be taken from reading their source. Their code is never
+  run: nothing in this repository exists to run it or holds content produced
+  by running it, no script installs or calls Node, and no workflow sets it
+  up (ADR 0020).
+- Anything copied from them (an asset, a fixture, a table of constants)
+  keeps exact licence and provenance facts: source repository, path, commit
+  and SHA-256 (ADR 0002).
+- Format, structure and naming are Rust's and Qt's, and what Qt and Cargo
+  already provide is preferred over a format or mechanism of our own. Rust
+  computes what it consumes from the embedded assets at start-up; what only
+  QML consumes lives in the asset or in QML properties. A general-purpose
+  tool written to move data between two parts of this project is a sign the
+  data is in the wrong place.
+- Existing code keeps its names and layout: a port that carries the web's
+  name (`fmt_time`, `pb_workout_ids`) is not renamed, and new code is named
+  for what it does here.
+- Tests take their expectations from a route other than the code under
+  test: hand arithmetic with the arithmetic shown, an invariant (rigid
+  lengths, symmetry, continuity), or a test suite read from prior art.
+  Compare floats with a tolerance and state it in the test.
+- `tests/fixtures/` holds plain test data: redacted Concept2 payloads and
+  small helper files. Each has its SHA-256 in `manifest.json` and its
+  source in `PROVENANCE.md`, which the fixture tests verify; a fixture that
+  is hand-authored or changed says so there. No fixture is recorded from
+  running another implementation.
+- When a calibration or a mapping (not just a pure function) is taken from
+  prior art, read its whole chain, from the channel it is driven by to the
+  value it renders, and write down the channel and the layer order in the
+  module docs. A
   port that matches the shape of the web's architecture but not its law can be
   wrong while every test is green: Phase 7's rower rig stroked backwards, and
   its oar rode the wrong channel, because the port's own reading of the source
@@ -628,10 +643,8 @@ fixture is a recording of the web's output.
   7 slice 3: the left scull shaft pointed outboard with green residuals).
   Orientation claims need anatomy assertions — shaft directions, twist
   budgets, envelope checks — not just closed contacts.
-- A test that mirrors the port's own formula agrees with the port by
-  construction. Prefer expectations that come from a different route: the
-  source's own tests, hand arithmetic, or an invariant (rigid lengths,
-  symmetry, continuity).
+- A test that mirrors the code's own formula agrees with it by
+  construction, which is why expectations come from another route.
 
 ## Blender athlete and contact work
 
@@ -681,7 +694,7 @@ decision rather than compensate elsewhere. Phase 6 fits the hero system only
 after the athlete is implemented; Phase 7 owns wake/foam/spray/water polish.
 Do not fit the boat twice.
 
-## Privacy and security invariants (from rowplay-studio)
+## Privacy and security invariants
 
 - Concept2 tokens live only in the OS keychain via `keyring` — never in files,
   logs, fixtures, preferences or analytics payloads. `SecretToken` has no
@@ -710,9 +723,10 @@ Do not fit the boat twice.
 
 ## Deterministic demo mode
 
-Demo mode is first-class. `rowplay_core::demo` reproduces the web app's seeded
-generator byte for byte; the app must be fully explorable with it and no
-Concept2 token. Cache failures never silently fall back to demo data.
+Demo mode is first-class. `rowplay_core::demo` generates the web app's seeded
+demo workouts, read from its source: the workouts are the behaviour, and
+its code is Rust's. The app must be fully explorable with it and no Concept2
+token. Cache failures never silently fall back to demo data.
 
 ## Coding style
 
@@ -721,8 +735,9 @@ Concept2 token. Cache failures never silently fall back to demo data.
   `thiserror` for library errors; `must_use` on pure functions.
 - The Rust toolchain is pinned in `rust-toolchain.toml` and CI; it is bumped
   deliberately, in its own PR (new clippy lints land with each stable).
-- Snake-case ports keep the web names (`fmt_time`, `pb_workout_ids`,
-  `workout_local_day_key`) so `docs/source-map.md` stays greppable.
+- Name new code as idiomatic Rust, for what it does here. Ports that
+  already carry the web's name (`fmt_time`, `pb_workout_ids`,
+  `workout_local_day_key`) keep it.
 - Every source file (Rust, QML, scripts, workflows, qrc) starts with
   `SPDX-License-Identifier: GPL-3.0-or-later`. The one exception is
   `tools/blender/sport_skies.py`: it follows Qt's GPL-3.0-only sky
@@ -731,13 +746,13 @@ Concept2 token. Cache failures never silently fall back to demo data.
 - The common assets under `assets/replay/authored/` are MIT (ADR 0002)
   because the owner holds their copyright and their provenance is clean, not
   because a script generated them.
-  - The one exception is ADR 0021's athlete. Its three modelled files
-    (`rowplay-athlete.blend`, `.glb` and `.contract.json`) are
+  - The one exception is ADR 0021's athlete. Its two modelled files
+    (`rowplay-athlete.blend` and `.glb`) are
     `MIT AND CC0-1.0`: a CC0 anatomical base with MIT RowPlay modifications.
     The unchanged approved source snapshot under `authored/sources/` is
     `CC0-1.0`. No other source is authorized.
   - Each asset gets a row in `ASSET_PROVENANCE.md` with its licence, which
-    the asset tests check: MIT, except those four files, whose rows carry
+    the asset tests check: MIT, except those three files, whose rows carry
     the licences above.
   - Record there every input taken from elsewhere, with its source and
     licence, and keep any attribution it requires. An input is anything the
@@ -746,7 +761,7 @@ Concept2 token. Cache failures never silently fall back to demo data.
   - Binary assets and JSON carry no SPDX header.
   - The scripts that make these assets stay GPL.
 - QML: one module per directory with a `qmldir`; strings through
-  `Tr.t("dotted.web.key", { vars })` (never `qsTr` with inline English, never
+  `Tr.t("dotted.key", { vars })` (never `qsTr` with inline English, never
   hardcoded user-visible text); each platform's own Qt Quick Controls
   style and no palette role set (ADR 0015: macOS and Fusion, Qt's
   defaults, and FluentWinUI3 on Windows, named by
@@ -796,35 +811,29 @@ Concept2 token. Cache failures never silently fall back to demo data.
 
 ## Internationalisation
 
-The six web locales are the string source, plus a small desktop supplement.
-The ID-based Qt Linguist catalogues `i18n/*.ts` are the **source of truth and
-are maintained directly** (ADR 0020): there is no generator and no
-regeneration test. The web's locale files are read when a string is added or
-changed, never executed. The committed `.ts` files are build inputs
-(`build.rs` runs `lrelease` and bundles `qml_<lang>.qm` into the rcc at
+The ID-based Qt Linguist catalogues `i18n/*.ts` are the strings' **source
+and are maintained directly** (ADR 0020): there is no generator and no
+regeneration test. The committed `.ts` files are build inputs (`build.rs`
+runs `lrelease` and bundles `qml_<lang>.qm` into the rcc at
 `:/qt/qml/RowPlay/i18n/`); `i18n/README.md` has the editing rules. Rules:
 
-- The message id is the web's dotted key; `<source>` must stay **empty** (a
-  non-empty source silently breaks `qsTrId` lookup — qt-bridges-notes #12);
-  the English text lives in `<oldsource>`.
+- A message id is a dotted key (`dashboard.title`); `<source>` must stay
+  **empty** (a non-empty source silently breaks `qsTrId` lookup —
+  qt-bridges-notes #12); the English text lives in `<oldsource>`.
 - Edit all six catalogues together: the same ids, the same `{name}`
-  placeholders (a translation may drop one, as the web's may, never add one).
-  Every `Tr.t("…")` id in `qml/` must be a web key or a supplement id.
+  placeholders (a translation may drop one, never add one). Every
+  `Tr.t("…")` id in `qml/` exists in the catalogues.
 - The language preference drives `Qt.uiLanguage`; `QQmlApplicationEngine`
   reloads the catalogues live.
-- New UI strings use a web key first, wherever one fits; a wording
-  compromise is recorded as a divergence in `docs/source-map.md`. A string
-  the web should carry too belongs upstream in the web's locales.
-- The desktop supplement is only for desktop-only concepts the web has no
-  use for, and each entry is listed in `docs/source-map.md` ("Desktop
-  supplement"). An entry gives the English value and a value per language
-  where the translation is known, in the platform's usual UI wording; the
-  others fall back to English, like the web. All its values share one
+- A new string reuses an existing id whose wording fits, or gets a new id
+  named for what it says. It gives the English value and a value per
+  language where the translation is known, in the platform's usual UI
+  wording; the others fall back to English. All of an id's values share one
   placeholder set. A PR that adds or changes a translation lists it for a
-  native speaker to check. Never invent an id anywhere else.
+  native speaker to check.
 - Access keys (ADR 0019): a stock control with an access key takes
-  `Tr.m("key")` as its text and `Tr.t("key")` as its `Accessible.name`,
-  where the key is a web key or a supplement id. `Tr.m` is the plain text on
+  `Tr.m("key")` as its text and `Tr.t("key")` as its `Accessible.name`.
+  `Tr.m` is the plain text on
   macOS. Its letter is marked in the `desktop.mnemonic.<key>` catalogue entry
   of each language, one per language and never inside a `{name}`
   placeholder, unique within its context (menu or dialog). A dialog with
@@ -834,16 +843,15 @@ changed, never executed. The committed `.ts` files are build inputs
   compiles each `qml_<lang>.qm` with a dependency on Qt's `qtbase_<lang>.qm`,
   embedded beside it, plus the macOS application menu's Settings title from
   `crates/rowplay-app/src/macos_app_menu.rs`. That title is Qt's
-  `MAC_APPLICATION_MENU` context, not a `Tr.t` id or a web key, so it lives
+  `MAC_APPLICATION_MENU` context, not a `Tr.t` id, so it lives
   outside `i18n/`; the QML gate checks it.
 
 ## Review priorities
 
 P1 (must fix before merge):
 
-- Missing or outdated documentation for the change: `docs/source-map.md`
-  (including divergences), `docs/roadmap.md` and the phase's `.kiro/specs/`
-  tasks, `docs/qt-bridges-notes.md` for any bridge friction, an ADR for any
+- Missing or outdated documentation for the change: `docs/roadmap.md` and
+  the phase's `.kiro/specs/` tasks, `docs/qt-bridges-notes.md` for any bridge friction, an ADR for any
   architectural decision, provenance files for any vendored asset or fixture.
 - A privacy invariant above weakened.
 - New C++ or a runtime-downloaded asset.
@@ -857,12 +865,12 @@ P1 (must fix before merge):
 5. The app builds wherever Qt is available; for QML / 3D changes link the CI
    run whose artifacts hold the captures.
 6. The PR lists scope, validation commands with results, toolchain versions,
-   pinned reference SHAs, what was deferred, known gaps and every Qt Bridges issue hit.
+   what was deferred, known gaps and every Qt Bridges issue hit.
 
 ## Commit and PR style
 
-One PR per phase; commits scoped per logical step with subjects in the
-rowplay-studio style, e.g. `feat: Phase 1 - Core parity foundation`.
+One PR per phase; commits scoped per logical step with subjects in the form
+`feat: Phase 1 - Core parity foundation`.
 
 ### Dependent PR stacks
 
@@ -915,8 +923,7 @@ push costs a CI round of about five minutes with warm caches.
   goes stale or needs an edit. Link to branches or compare views, name
   commits by subject, and put evidence in as
   links to the CI run or its artifacts. Update a body only when its facts
-  change. Pinned reference SHAs (rowplay, rowplay-studio) are the
-  exception: they do not move.
+  change.
 - **Capture noise is measured once, here.** Over five pairs of full walks
   under CI's Linux recipe (270 capture comparisons): 3D captures
   (`replay-*`, `phase-*`, `step5*`) differ by at most 150 scattered pixels

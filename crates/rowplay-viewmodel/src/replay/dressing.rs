@@ -6,18 +6,21 @@
 //! buildings, the boardwalk and hide, the distance boards, the island) and
 //! the furniture variants, one mesh each, exported from the reviewed
 //! `rowing-dressing.blend` by `tools/blender/export_dressing.py`. Each
-//! mesh's primitives are split by material class, in the order the
-//! exporter records in `authored/dressing.json`, and the scene passes one
-//! material per primitive. The app's build script converts the GLB with
-//! balsam for the mesh files alone and generates the scene that draws
-//! them, so a node transform or a material in the GLB would be dropped
-//! without a sound. [`validate_dressing`] is the build-time gate: exactly
-//! the meshes the placements name, each drawn by one top-level node with no
-//! transform, one triangle-list primitive per recorded class with
+//! mesh's primitives are split by material class, in the order its glTF
+//! `extras` list (`classes`), and the scene passes one material per
+//! primitive. Each node's `extras` give its `kind` (`furniture` for a
+//! variant) and, for a structure, whether it casts and receives the key
+//! light's shadow and its footprint. The furniture is placed from Qt
+//! instance tables ([`super::instance_table`]). The app's build script
+//! converts the GLB with balsam for the mesh files alone and generates the
+//! scene that draws them, so a node transform or a material in the GLB would
+//! be dropped without a sound. [`validate_dressing`] is the build-time gate:
+//! every node a structure or a variant drawing its own mesh, flat and with
+//! no transform, one triangle-list primitive per listed class with
 //! positions, normals and vertex colours, no materials, and each mesh's
 //! triangles recounted from its accessors against the budgets.
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::glb::{AssetError, chunks, is_identity, parse_nodes, validate_accessors};
 use super::rowing_shell::mesh_triangles;
@@ -27,6 +30,13 @@ pub const DRESSING_PREFIX: &str = "dressing:row:";
 
 /// The material classes a primitive may carry, as the scene names them.
 pub const DRESSING_CLASSES: [&str; 6] = ["paint", "timber", "metal", "glass", "float", "ground"];
+
+/// The kinds of structure: how each meets the world
+/// (`tools/blender/export_dressing.py`).
+pub const STRUCTURE_KINDS: [&str; 4] = ["land", "water", "span", "island"];
+
+/// The kind a furniture variant's node gives.
+pub const FURNITURE_KIND: &str = "furniture";
 
 /// Triangles one structure may draw (`tools/blender/export_dressing.py`).
 pub const STRUCTURE_BUDGET: u64 = 5_000;
@@ -38,7 +48,7 @@ pub const VARIANT_BUDGET: u64 = 600;
 /// The attributes the scene's materials read: vertex colours carry the albedo.
 const ATTRIBUTES: [&str; 3] = ["POSITION", "NORMAL", "COLOR_0"];
 
-/// One mesh of the pack, as `dressing.json` describes it.
+/// One mesh of the pack, as its node and mesh `extras` describe it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DressingMesh {
     /// The name without the prefix.
@@ -58,21 +68,25 @@ pub struct DressingMesh {
 pub struct Dressing {
     /// Byte length of the container.
     pub byte_length: usize,
-    /// The structures, in the placements' order.
+    /// The structures, in node order.
     pub structures: Vec<DressingMesh>,
-    /// The furniture variants, in the placements' order.
+    /// The furniture variants, in node order.
     pub variants: Vec<DressingMesh>,
 }
 
-fn described(entry: &Value, kind: &str) -> Result<DressingMesh, AssetError> {
-    let name = entry
-        .get("name")
-        .and_then(Value::as_str)
-        .ok_or_else(|| AssetError::Hierarchy(format!("a {kind} in dressing.json has no name")))?;
-    let classes: Vec<String> = entry
-        .get("classes")
+fn hierarchy(reason: String) -> AssetError {
+    AssetError::Hierarchy(reason)
+}
+
+/// The classes a mesh's `extras` list, each one the scene has a material for.
+fn classes(name: &str, mesh: &Value) -> Result<Vec<String>, AssetError> {
+    let listed = mesh
+        .get("extras")
+        .and_then(|extras| extras.get("classes"))
         .and_then(Value::as_array)
-        .ok_or_else(|| AssetError::Hierarchy(format!("{kind} {name} lists no classes")))?
+        .filter(|list| !list.is_empty())
+        .ok_or_else(|| hierarchy(format!("{name} lists no classes in its extras")))?;
+    listed
         .iter()
         .map(|class| {
             class
@@ -80,35 +94,53 @@ fn described(entry: &Value, kind: &str) -> Result<DressingMesh, AssetError> {
                 .filter(|class| DRESSING_CLASSES.contains(class))
                 .map(str::to_owned)
                 .ok_or_else(|| {
-                    AssetError::Hierarchy(format!(
-                        "{kind} {name} names a class the scene has no material for"
+                    hierarchy(format!(
+                        "{name} names a class the scene has no material for"
                     ))
                 })
         })
-        .collect::<Result<_, _>>()?;
-    if classes.is_empty() {
-        return Err(AssetError::Hierarchy(format!(
-            "{kind} {name} lists no classes"
-        )));
-    }
-    Ok(DressingMesh {
-        name: name.to_owned(),
-        classes,
-        casts: entry.get("casts").and_then(Value::as_bool).unwrap_or(false),
-        receives: entry
-            .get("receives")
-            .and_then(Value::as_bool)
-            .unwrap_or(false),
-        triangles: 0,
-    })
+        .collect()
 }
 
-/// Validates the authored dressing pack against its placements and
-/// recounts its triangles.
+/// Whether a node's `extras` describe a structure (its shadow roles, and a
+/// footprint of four finite numbers) or a furniture variant.
+fn described(name: &str, extras: &Map<String, Value>) -> Result<Option<(bool, bool)>, AssetError> {
+    match extras.get("kind").and_then(Value::as_str) {
+        Some(FURNITURE_KIND) => Ok(None),
+        Some(kind) if STRUCTURE_KINDS.contains(&kind) => {
+            let flag = |key: &str| {
+                extras
+                    .get(key)
+                    .and_then(Value::as_bool)
+                    .ok_or_else(|| hierarchy(format!("structure {name} gives no {key} flag")))
+            };
+            let footprint = extras
+                .get("footprint")
+                .and_then(Value::as_array)
+                .filter(|values| {
+                    values.len() == 4
+                        && values
+                            .iter()
+                            .all(|v| v.as_f64().is_some_and(f64::is_finite))
+                });
+            if footprint.is_none() {
+                return Err(hierarchy(format!(
+                    "structure {name} gives no footprint of four numbers"
+                )));
+            }
+            Ok(Some((flag("casts")?, flag("receives")?)))
+        }
+        _ => Err(hierarchy(format!(
+            "{name} gives no kind among {STRUCTURE_KINDS:?} or {FURNITURE_KIND:?}"
+        ))),
+    }
+}
+
+/// Validates the authored dressing pack and recounts its triangles.
 ///
 /// # Errors
 /// Any contract violation, naming the mesh or node involved.
-pub fn validate_dressing(bytes: &[u8], placements: &Value) -> Result<Dressing, AssetError> {
+pub fn validate_dressing(bytes: &[u8]) -> Result<Dressing, AssetError> {
     let (json, _) = chunks(bytes)?;
     let nodes = parse_nodes(&json)?;
     validate_accessors(&json, &nodes)?;
@@ -117,69 +149,33 @@ pub fn validate_dressing(bytes: &[u8], placements: &Value) -> Result<Dressing, A
         .and_then(Value::as_array)
         .is_some_and(|materials| !materials.is_empty())
     {
-        return Err(AssetError::Hierarchy(
+        return Err(hierarchy(
             "the dressing carries materials; the scene declares them".to_owned(),
         ));
     }
     let empty = Vec::new();
-    let mut structures: Vec<DressingMesh> = placements
-        .get("structures")
-        .and_then(Value::as_array)
-        .unwrap_or(&empty)
-        .iter()
-        .map(|entry| described(entry, "structure"))
-        .collect::<Result<_, _>>()?;
-    let mut variants: Vec<DressingMesh> = placements
-        .get("variants")
-        .and_then(Value::as_array)
-        .unwrap_or(&empty)
-        .iter()
-        .map(|entry| described(entry, "variant"))
-        .collect::<Result<_, _>>()?;
-    if structures.is_empty() || variants.is_empty() {
-        return Err(AssetError::Hierarchy(
-            "dressing.json names no structures or no variants".to_owned(),
-        ));
-    }
-
     let meshes = json
         .get("meshes")
         .and_then(Value::as_array)
         .unwrap_or(&empty);
-    let names: Vec<&str> = meshes
-        .iter()
-        .map(|mesh| mesh.get("name").and_then(Value::as_str).unwrap_or_default())
-        .collect();
-    let expected: Vec<String> = structures
-        .iter()
-        .chain(&variants)
-        .map(|mesh| format!("{DRESSING_PREFIX}{}", mesh.name))
-        .collect();
-    let mut found = names.clone();
-    found.sort_unstable();
-    let mut wanted: Vec<&str> = expected.iter().map(String::as_str).collect();
-    wanted.sort_unstable();
-    wanted.dedup();
-    if found != wanted || wanted.len() != expected.len() {
-        return Err(AssetError::Hierarchy(format!(
-            "the dressing holds the meshes {found:?}, expected {wanted:?}"
-        )));
-    }
-
     let raw_nodes = json
         .get("nodes")
         .and_then(Value::as_array)
         .unwrap_or(&empty);
+
     let mut drawn = vec![0_usize; meshes.len()];
+    let mut structures = Vec::new();
+    let mut variants = Vec::new();
+    let mut total = 0;
     for (node, raw) in nodes.iter().zip(raw_nodes) {
         let Some(mesh) = node.mesh.filter(|&mesh| mesh < meshes.len()) else {
-            return Err(AssetError::Hierarchy(format!(
+            return Err(hierarchy(format!(
                 "{} draws no dressing mesh",
                 node.description()
             )));
         };
         if node.parent.is_some() || !node.children.is_empty() {
-            return Err(AssetError::Hierarchy(format!(
+            return Err(hierarchy(format!(
                 "{} is nested; the dressing's nodes are flat",
                 node.description()
             )));
@@ -193,36 +189,34 @@ pub fn validate_dressing(bytes: &[u8], placements: &Value) -> Result<Dressing, A
             });
         }
         drawn[mesh] += 1;
-    }
-
-    let mut total = 0;
-    for (entry, budget) in structures
-        .iter_mut()
-        .map(|entry| (entry, STRUCTURE_BUDGET))
-        .chain(variants.iter_mut().map(|entry| (entry, VARIANT_BUDGET)))
-    {
-        let name = format!("{DRESSING_PREFIX}{}", entry.name);
-        let mesh = names
-            .iter()
-            .position(|found| *found == name)
-            .expect("the mesh names were checked");
-        if drawn[mesh] != 1 {
-            return Err(AssetError::Hierarchy(format!(
-                "{name} is drawn by {} nodes, not one",
-                drawn[mesh]
+        let full = meshes[mesh]
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let Some(name) = full.strip_prefix(DRESSING_PREFIX) else {
+            return Err(hierarchy(format!(
+                "mesh {full:?} is not named {DRESSING_PREFIX}…"
+            )));
+        };
+        if node.name != full {
+            return Err(hierarchy(format!(
+                "{} draws {full}; a node is named like its mesh",
+                node.description()
             )));
         }
+        let shadows = described(full, &node.extras)?;
+        let classes = classes(full, &meshes[mesh])?;
         let primitives = meshes[mesh]
             .get("primitives")
             .and_then(Value::as_array)
             .unwrap_or(&empty);
-        if primitives.len() != entry.classes.len() {
+        if primitives.len() != classes.len() {
             return Err(AssetError::Geometry {
-                node: name,
+                node: full.to_owned(),
                 reason: format!(
-                    "{} primitives for the {} classes dressing.json records",
+                    "{} primitives for the {} classes its extras list",
                     primitives.len(),
-                    entry.classes.len()
+                    classes.len()
                 ),
             });
         }
@@ -232,24 +226,51 @@ pub fn validate_dressing(bytes: &[u8], placements: &Value) -> Result<Dressing, A
                 .find(|attribute| primitive["attributes"].get(**attribute).is_none())
             {
                 return Err(AssetError::Geometry {
-                    node: name,
+                    node: full.to_owned(),
                     reason: format!("a primitive has no {missing}"),
                 });
             }
         }
-        entry.triangles = mesh_triangles(&json, mesh, &name)?;
-        if entry.triangles > budget {
+        let triangles = mesh_triangles(&json, mesh, full)?;
+        let budget = if shadows.is_some() {
+            STRUCTURE_BUDGET
+        } else {
+            VARIANT_BUDGET
+        };
+        if triangles > budget {
             return Err(AssetError::Geometry {
-                node: name,
-                reason: format!("{} triangles over its budget of {budget}", entry.triangles),
+                node: full.to_owned(),
+                reason: format!("{triangles} triangles over its budget of {budget}"),
             });
         }
-        if budget == STRUCTURE_BUDGET {
-            total += entry.triangles;
+        let (casts, receives) = shadows.unwrap_or_default();
+        let entry = DressingMesh {
+            name: name.to_owned(),
+            classes,
+            casts,
+            receives,
+            triangles,
+        };
+        if shadows.is_some() {
+            total += triangles;
+            structures.push(entry);
+        } else {
+            variants.push(entry);
         }
     }
+    if let Some(mesh) = drawn.iter().position(|&count| count != 1) {
+        return Err(hierarchy(format!(
+            "mesh {mesh} is drawn by {} nodes, not one",
+            drawn[mesh]
+        )));
+    }
+    if structures.is_empty() || variants.is_empty() {
+        return Err(hierarchy(
+            "the dressing holds no structure or no furniture variant".to_owned(),
+        ));
+    }
     if total > STRUCTURES_BUDGET {
-        return Err(AssetError::Hierarchy(format!(
+        return Err(hierarchy(format!(
             "the structures draw {total} triangles, over {STRUCTURES_BUDGET}"
         )));
     }
@@ -281,25 +302,31 @@ mod tests {
 
     /// Two structures and one variant; mesh `i` has `i + 1` triangles per
     /// primitive, the tower two primitives.
-    fn synthetic() -> (Value, Value) {
-        let placements = json!({
-            "structures": [
-                {"name": "finish-tower", "classes": ["paint", "metal"], "casts": true, "receives": true},
-                {"name": "island", "classes": ["ground"], "casts": false, "receives": true},
-            ],
-            "variants": [{"name": "bollard", "classes": ["metal"]}],
-            "instances": [],
-        });
+    fn synthetic() -> Value {
         let bounds = json!({"count": 3, "min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]});
         let mut accessors = vec![bounds.clone(), bounds.clone(), bounds];
         let mut meshes = Vec::new();
         let mut nodes = Vec::new();
-        for (index, (name, primitives)) in [("finish-tower", 2), ("island", 1), ("bollard", 1)]
-            .into_iter()
-            .enumerate()
+        let footprint = json!([30.0, 42.0, 48.0, 57.0]);
+        for (index, (name, classes, extras)) in [
+            (
+                "finish-tower",
+                json!(["paint", "metal"]),
+                json!({"kind": "land", "casts": true, "receives": true, "footprint": footprint}),
+            ),
+            (
+                "island",
+                json!(["ground"]),
+                json!({"kind": "island", "casts": false, "receives": true,
+                       "footprint": [0.0, 16.5, 0.0, 360.0]}),
+            ),
+            ("bollard", json!(["metal"]), json!({"kind": "furniture"})),
+        ]
+        .into_iter()
+        .enumerate()
         {
             let mut list = Vec::new();
-            for _ in 0..primitives {
+            for _ in 0..classes.as_array().expect("classes").len() {
                 accessors.push(json!({"count": 3 * (index + 1)}));
                 list.push(json!({
                     "attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2},
@@ -307,19 +334,15 @@ mod tests {
                 }));
             }
             let full = format!("{DRESSING_PREFIX}{name}");
-            meshes.push(json!({"name": full, "primitives": list}));
-            nodes.push(json!({"name": full, "mesh": index}));
+            meshes.push(json!({"name": full, "primitives": list, "extras": {"classes": classes}}));
+            nodes.push(json!({"name": full, "mesh": index, "extras": extras}));
         }
-        (
-            json!({"nodes": nodes, "meshes": meshes, "accessors": accessors}),
-            placements,
-        )
+        json!({"nodes": nodes, "meshes": meshes, "accessors": accessors})
     }
 
     #[test]
-    fn a_flat_pack_matching_its_placements_validates_and_is_recounted() {
-        let (json, placements) = synthetic();
-        let dressing = validate_dressing(&glb(&json), &placements).expect("valid");
+    fn a_flat_pack_with_its_extras_validates_and_is_recounted() {
+        let dressing = validate_dressing(&glb(&synthetic())).expect("valid");
         assert_eq!(dressing.structures.len(), 2);
         assert_eq!(dressing.variants.len(), 1);
         assert_eq!(dressing.structures[0].name, "finish-tower");
@@ -333,52 +356,52 @@ mod tests {
 
     #[test]
     fn drift_from_the_contract_fails_naming_it() {
-        let moved = |json: &mut Value, _: &mut Value| {
-            json["nodes"][1]["translation"] = json!([0.0, 0.5, 0.0]);
-        };
-        let matrix = |json: &mut Value, _: &mut Value| {
+        let moved = |json: &mut Value| json["nodes"][1]["translation"] = json!([0.0, 0.5, 0.0]);
+        let matrix = |json: &mut Value| {
             json["nodes"][0]["matrix"] = json!([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.2, 0, 1]);
         };
-        let renamed = |json: &mut Value, _: &mut Value| {
-            json["meshes"][2]["name"] = json!("dressing:row:post");
-        };
-        let missing = |json: &mut Value, _: &mut Value| {
+        let renamed = |json: &mut Value| json["meshes"][2]["name"] = json!("dressing:post");
+        let misnamed = |json: &mut Value| json["nodes"][2]["name"] = json!("dressing:row:post");
+        let undrawn = |json: &mut Value| {
             json["nodes"].as_array_mut().expect("nodes").pop();
         };
-        let nested = |json: &mut Value, _: &mut Value| json["nodes"][0]["children"] = json!([1]);
-        let no_colour = |json: &mut Value, _: &mut Value| {
+        let nested = |json: &mut Value| json["nodes"][0]["children"] = json!([1]);
+        let no_colour = |json: &mut Value| {
             json["meshes"][1]["primitives"][0]["attributes"]
                 .as_object_mut()
                 .expect("attributes")
                 .remove("COLOR_0");
         };
-        let material = |json: &mut Value, _: &mut Value| {
-            json["materials"] = json!([{"name": "paint"}]);
+        let material = |json: &mut Value| json["materials"] = json!([{"name": "paint"}]);
+        let fewer_classes =
+            |json: &mut Value| json["meshes"][0]["extras"]["classes"] = json!(["paint"]);
+        let unknown_class =
+            |json: &mut Value| json["meshes"][1]["extras"]["classes"] = json!(["chrome"]);
+        let no_classes = |json: &mut Value| {
+            json["meshes"][2]
+                .as_object_mut()
+                .expect("mesh")
+                .remove("extras");
         };
-        let fewer_classes = |_: &mut Value, placements: &mut Value| {
-            placements["structures"][0]["classes"] = json!(["paint"]);
+        let no_kind = |json: &mut Value| json["nodes"][2]["extras"] = json!({});
+        let no_flag = |json: &mut Value| {
+            json["nodes"][0]["extras"]
+                .as_object_mut()
+                .expect("extras")
+                .remove("casts");
         };
-        let unknown_class = |_: &mut Value, placements: &mut Value| {
-            placements["structures"][1]["classes"] = json!(["chrome"]);
-        };
-        let extra_structure = |_: &mut Value, placements: &mut Value| {
-            placements["structures"]
-                .as_array_mut()
-                .expect("structures")
-                .push(json!({"name": "hut", "classes": ["timber"]}));
-        };
-        let lines = |json: &mut Value, _: &mut Value| {
-            json["meshes"][2]["primitives"][0]["mode"] = json!(1);
-        };
+        let no_footprint = |json: &mut Value| json["nodes"][1]["extras"]["footprint"] = json!([1]);
+        let lines = |json: &mut Value| json["meshes"][2]["primitives"][0]["mode"] = json!(1);
         for (label, mutate, needle) in [
             (
                 "moved node",
-                &moved as &dyn Fn(&mut Value, &mut Value),
+                &moved as &dyn Fn(&mut Value),
                 "carries a transform",
             ),
             ("matrix node", &matrix, "carries a transform"),
-            ("renamed mesh", &renamed, "expected"),
-            ("undrawn mesh", &missing, "drawn by 0 nodes"),
+            ("renamed mesh", &renamed, "is not named"),
+            ("misnamed node", &misnamed, "named like its mesh"),
+            ("undrawn mesh", &undrawn, "drawn by 0 nodes"),
             ("nested node", &nested, "nested"),
             ("no vertex colour", &no_colour, "no COLOR_0"),
             ("material", &material, "carries materials"),
@@ -388,29 +411,28 @@ mod tests {
                 "primitives for the 1 classes",
             ),
             ("unknown class", &unknown_class, "no material for"),
-            ("extra structure", &extra_structure, "expected"),
+            ("no classes", &no_classes, "lists no classes"),
+            ("no kind", &no_kind, "gives no kind"),
+            ("no shadow flag", &no_flag, "no casts flag"),
+            ("bad footprint", &no_footprint, "no footprint"),
             ("line primitive", &lines, "not a triangle list"),
         ] {
-            let (mut json, mut placements) = synthetic();
-            mutate(&mut json, &mut placements);
-            let error = validate_dressing(&glb(&json), &placements).expect_err(label);
+            let mut json = synthetic();
+            mutate(&mut json);
+            let error = validate_dressing(&glb(&json)).expect_err(label);
             assert!(error.to_string().contains(needle), "{label}: {error}");
         }
-        let (json, placements) = synthetic();
-        let mut truncated = glb(&json);
+        let mut truncated = glb(&synthetic());
         truncated.truncate(30);
-        let error = validate_dressing(&truncated, &placements).expect_err("truncated");
+        let error = validate_dressing(&truncated).expect_err("truncated");
         assert!(matches!(error, AssetError::Container(_)), "{error}");
     }
 
     #[test]
     fn the_authored_dressing_honours_the_contract() {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/replay/authored");
-        let placements: Value =
-            serde_json::from_slice(&std::fs::read(dir.join("dressing.json")).expect("placements"))
-                .expect("placements JSON");
         let bytes = std::fs::read(dir.join("rowing-dressing.glb")).expect("dressing GLB");
-        let dressing = validate_dressing(&bytes, &placements).expect("valid");
+        let dressing = validate_dressing(&bytes).expect("valid");
         assert!(dressing.structures.iter().any(|s| s.name == "finish-tower"));
         assert!(dressing.variants.iter().any(|v| v.name == "finish-buoy"));
         assert!(

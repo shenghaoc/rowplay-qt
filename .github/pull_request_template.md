@@ -16,7 +16,6 @@
 
 ## Documentation (P1 review item)
 
-- [ ] `docs/source-map.md` updated for every ported or changed helper, including divergences from the web app or Studio
 - [ ] `docs/roadmap.md` status and the phase's `.kiro/specs/` tasks updated
 - [ ] `docs/qt-bridges-notes.md` updated with any Qt Bridges friction, bug or missing feature (with a minimal repro)
 - [ ] ADR added under `docs/decisions/` for any architectural decision, in particular anything that would need C++

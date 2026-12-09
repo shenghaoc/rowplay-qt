@@ -32,10 +32,8 @@ Cargo workspace with dependency direction **app → platform → core**:
 
 ## Consequences
 
-- The parity oracle is `tests/fixtures/` (from rowplay-studio); every ported
-  web helper gets a golden-fixture or web-test-derived test with a stated
-  tolerance. When the web and Swift versions disagree, the web wins unless
-  Studio's source map documents a deliberate deviation; every divergence is
-  recorded in `docs/source-map.md`.
+- Every helper has tests with a stated tolerance, whose expectations come
+  from hand arithmetic, an invariant, a fixture under `tests/fixtures/` or a
+  suite read from prior art (ADR 0024).
 - `cargo build` / `cargo test` at the workspace root default to the Qt-free
   crates (`default-members`); `--workspace` or `-p rowplay-app` needs Qt.
