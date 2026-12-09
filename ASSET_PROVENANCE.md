@@ -77,6 +77,12 @@ the assets are MIT.
 | `assets/replay/authored/instances/vegetation-tree-broadleaf-b.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 40 `tree-broadleaf-b` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-tree-conifer.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 23 `tree-conifer` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-tree-poplar.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 8 `tree-poplar` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/impostor-tree-broadleaf-a.png` | MIT | texture (derived) | the `tree-broadleaf-a` variant of `rowing-environment.blend` seen from the side: its vertex colours, shaded by how far each surface faces the sky, with its coverage as alpha; rasterised by the script, no renderer and no photo input | `impostors.py`, `build_all.py` |
+| `assets/replay/authored/impostor-tree-broadleaf-b.png` | MIT | texture (derived) | the `tree-broadleaf-b` variant of `rowing-environment.blend` seen from the side: its vertex colours, shaded by how far each surface faces the sky, with its coverage as alpha; rasterised by the script, no renderer and no photo input | `impostors.py`, `build_all.py` |
+| `assets/replay/authored/impostor-tree-conifer.png` | MIT | texture (derived) | the `tree-conifer` variant of `rowing-environment.blend` seen from the side: its vertex colours, shaded by how far each surface faces the sky, with its coverage as alpha; rasterised by the script, no renderer and no photo input | `impostors.py`, `build_all.py` |
+| `assets/replay/authored/instances/impostor-tree-broadleaf-a.xml` | MIT | instance table (generated) | a seeded scatter of the 366 `tree-broadleaf-a` cards over the far bank's ridge of `rowing-environment.blend`, by tier, in Qt's instance-table XML | `impostors.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/impostor-tree-broadleaf-b.xml` | MIT | instance table (generated) | a seeded scatter of the 344 `tree-broadleaf-b` cards over the far bank's ridge of `rowing-environment.blend`, by tier, in Qt's instance-table XML | `impostors.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/impostor-tree-conifer.xml` | MIT | instance table (generated) | a seeded scatter of the 177 `tree-conifer` cards over the far bank's ridge of `rowing-environment.blend`, by tier, in Qt's instance-table XML | `impostors.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/rowing-dressing.blend` | MIT | modelled source (Blender Phase 4) | authored in Blender 5: the finish tower, the start jetty, the launch and coaching pontoons and the coaching launch, the course bridge, the clubhouse, boathouse and regatta office, the wetland boardwalk and hide, three distance boards, the island, six furniture variants and their placements by tier (inputs below) | none: it is the source |
 | `assets/replay/authored/rowing-dressing.glb` | MIT | mesh (derived) | exported from `rowing-dressing.blend`: fourteen structures and six variants, one mesh each with its primitives split by material class, vertex colours, no materials; glTF extras give each mesh's classes and each node's kind and, for a structure, its shadow roles and footprint | `export_dressing.py`, `canonical.py`, `build_all.py` |
 | `assets/replay/authored/instances/dressing-bench.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 6 `bench` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
@@ -128,6 +134,15 @@ source rule decides each file's source:
   an 8 m tile, wavelengths 6 cm to 2.8 m; no photo input. The manifest's
   `water` section records the spectrum. It replaced Phase 1's 16-component
   map.
+- `impostor-tree-broadleaf-a.png`, `impostor-tree-broadleaf-b.png`,
+  `impostor-tree-conifer.png` and their `instances/impostor-*.xml` tables:
+  the far bank's tree line. `tools/blender/impostors.py` reads the committed
+  `rowing-environment.blend`, draws three of its own tree variants from the
+  side at 16 texels a metre, and scatters 887 cards over the ridge 240 to
+  300 m from the basin's centre from a fixed seed, standing on the far
+  bank's surface. Nothing comes from outside that file. The manifest's
+  `impostors` section records the file's SHA-256, the seed, the cards'
+  sizes, the counts by tier and the budgets.
 - `buoy.glb`: original 224-triangle generic buoy, metre units, plain glTF 2.0.
 - `instances/course.xml`: 256 fixed world-space placements around the
   existing loop, in two rings of 128 just outside the web's two lanes, as a

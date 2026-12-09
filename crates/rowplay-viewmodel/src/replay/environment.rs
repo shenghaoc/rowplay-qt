@@ -24,6 +24,11 @@ pub const ENVIRONMENT_PREFIX: &str = "environment:row:";
 /// canopy behind the woodland edges.
 pub const ENVIRONMENT_LAND: [&str; 3] = ["terrain", "far-bank", "woodland"];
 
+/// The tree variants the far bank's tree line draws as cards
+/// (`tools/blender/impostors.py`): `authored/impostor-<variant>.png` and
+/// `authored/instances/impostor-<variant>.xml`.
+pub const ENVIRONMENT_CARDS: [&str; 3] = ["tree-broadleaf-a", "tree-broadleaf-b", "tree-conifer"];
+
 /// The vegetation variants, each drawn instanced.
 pub const ENVIRONMENT_VARIANTS: [&str; 6] = [
     "tree-broadleaf-a",

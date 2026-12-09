@@ -17,6 +17,7 @@ from common import contact_sheet, export, instance_table, material, reset
 from probes import bake
 import export_dressing
 import export_environment
+import impostors
 import shell
 import ski_pole
 import sport_skies
@@ -142,12 +143,13 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "assets/replay/authored")
     parser.add_argument("--previews", type=Path, default=ROOT / "build/previews")
     parser.add_argument("--balsam", default=os.environ.get("ROWPLAY_BALSAM", "balsam"))
-    parser.add_argument("--only", choices=("all", "shell", "ski-pole", "water", "environment", "dressing",
-                                            "sport-skies"),
+    parser.add_argument("--only", choices=("all", "shell", "ski-pole", "water", "environment", "impostors",
+                                            "dressing", "sport-skies"),
                         default="all",
                         help="rebuild one part alone and re-pin it in MANIFEST.json: shell (Phase 2), "
                              "ski-pole (Phase 6), "
-                             "water or environment (Phase 3), dressing (Phase 4), sport-skies (issue #67)")
+                             "water or environment (Phase 3), impostors (the far bank's tree line), "
+                             "dressing (Phase 4), sport-skies (issue #67)")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if bpy.app.version[0] != 5:
         sys.exit("Blender 5 is required (any 5.x release); this is " + bpy.app.version_string)
@@ -166,6 +168,8 @@ def main():
             pinned = ["water-normal.png"]
         elif args.only == "sport-skies":
             report["sportSkies"], pinned = sport_skies_pack(args.output, args.balsam)
+        elif args.only == "impostors":
+            report["impostors"], pinned = impostors.build(args.output / "rowing-environment.blend", args.output)
         elif args.only == "dressing":
             report["dressing"] = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
             pinned = ["rowing-dressing.blend", "rowing-dressing.glb",
@@ -193,10 +197,11 @@ def main():
     # goes first, since the environment's export reads its footprints.
     dressing_report = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
     environment_report = export_environment.build(args.output / "rowing-environment.blend", args.output)
+    impostors_report, _ = impostors.build(args.output / "rowing-environment.blend", args.output)
     report = {"blender": bpy.app.version_string, "seed": SEED,
               "buoyTriangles": triangles, "buoyInstances": 256,
               "textureMax": 512, "shell": shell_report, "skiPole": pole_report, "water": water_report,
-              "environment": environment_report, "dressing": dressing_report,
+              "environment": environment_report, "impostors": impostors_report, "dressing": dressing_report,
               "sportSkies": sport_skies_report, "files": pin_files(args.output)}
     report.update(carried_records(args.output / "MANIFEST.json"))
     write_manifest(args.output, report)

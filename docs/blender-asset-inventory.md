@@ -3,6 +3,9 @@
 | Asset | Bytes | Contents |
 | --- | ---: | --- |
 | `assets/replay/authored/buoy.glb` | 7,404 | 224 mesh triangles; 0 embedded images |
+| `assets/replay/authored/impostor-tree-broadleaf-a.png` | 22,266 | texture |
+| `assets/replay/authored/impostor-tree-broadleaf-b.png` | 27,524 | texture |
+| `assets/replay/authored/impostor-tree-conifer.png` | 10,761 | texture |
 | `assets/replay/authored/rowing-dressing.glb` | 637,208 | 9,884 mesh triangles; 0 embedded images |
 | `assets/replay/authored/rowing-environment.glb` | 595,504 | 24,251 mesh triangles; 0 embedded images |
 | `assets/replay/authored/rowing-shell.glb` | 912,596 | 39,926 mesh triangles; 0 embedded images |

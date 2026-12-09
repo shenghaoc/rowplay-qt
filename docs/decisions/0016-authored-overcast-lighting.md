@@ -96,6 +96,26 @@ The rowing environment (Blender Phase 3):
   shadow, as the web's banks do, and nothing in it casts, as the web's trees
   do not.
 
+The far bank's tree line:
+
+- **It is cards, made from the environment's own trees.** The far bank's
+  ridge is 240 to 300 m from the basin's centre, where a tree is a few
+  dozen pixels tall. `tools/blender/impostors.py` draws three of
+  `rowing-environment.blend`'s tree variants from the side into one small
+  image each, and scatters 887 cards over the ridge from a fixed seed. They
+  are generated assets under the rule above: the script, the seed and that
+  file reproduce them byte for byte, with no renderer and no outside input.
+- **A card faces the basin.** The camera stays over the course, within
+  about 40 m of the basin's centre, so it never sees a card more than about
+  10 degrees off its normal, and the cards need no turning at run time. Each variant is one
+  instanced draw of Qt's `#Rectangle`, alpha-tested, lit and hazed like the
+  canopy it stands in for, with each tier a prefix of its table.
+- **Its budgets** are 500, 750, 1,000 and 1,000 cards from Low to Ultra (two
+  triangles each), 131,072 texels for the three images, and 262,144 bytes
+  for the images and tables together. The generator and the asset tests
+  enforce them. It uses 438, 654, 887 and 887 cards, 101,902 texels and
+  170,439 bytes.
+
 The rowing course dressing (Blender Phase 4):
 
 - **It is authored, and replaces the baked structures and island.** The
@@ -188,7 +208,7 @@ The SkiErg and BikeErg skies (issue #67):
   committed probes by sport and scheme, and `ProceduralSkyTextureData`
   appears only in the smoke scene.
 - **They take 4,605,783 bytes of the authored pack.** That is the four
-  probes and their HDRs (4.39 MiB). The pack is 17,360,112 bytes against
+  probes and their HDRs (4.39 MiB). The pack is 17,530,551 bytes against
   its 20 MiB bound (`asset_hashes.rs`), and the repository-wide ceiling of
   ADR 0011 applies.
 - **`sport_skies.py` is GPL-3.0-only.** It follows Qt's

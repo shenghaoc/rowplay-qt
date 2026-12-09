@@ -60,7 +60,7 @@ def instance_table(entries):
     tool), one instance per line, so a moved instance is a one-line diff.
 
     Each entry has a position and a colour, and may have a yaw about +Y, a
-    uniform scale and a quality tier. Qt ignores the `tier` attribute; a
+    scale (one number for all three axes, or one per axis) and a quality tier. Qt ignores the `tier` attribute; a
     tiered table lists its instances from Low to Ultra, so each tier draws a
     prefix of it (`instanceCountOverride`)."""
     def numbers(*values):
@@ -73,7 +73,8 @@ def instance_table(entries):
         if "yaw" in e:
             attributes.append(f'eulerRotation="{numbers(0, e["yaw"], 0)}"')
         if "scale" in e:
-            attributes.append(f'scale="{numbers(*(e["scale"],) * 3)}"')
+            scale = e["scale"]
+            attributes.append(f'scale="{numbers(*(scale if isinstance(scale, list) else (scale,) * 3))}"')
         attributes.append(f'color="{e["color"]}"')
         lines.append("<Instance " + " ".join(attributes) + "/>")
     lines.append("</InstanceTable>")
