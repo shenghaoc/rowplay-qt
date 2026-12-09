@@ -199,6 +199,10 @@ jobs:
       - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
+          # The Qt version is part of the key: a cache built against another
+          # Qt keeps that Qt's library directory on the link line
+          # (docs/ci-and-releases.md, "Caches").
+          prefix-key: v0-rust-qt-6.12.1
           # One dev-profile cache, shared with App captures, which builds a
           # subset of this job's targets and never saves it.
           shared-key: app-debug
@@ -278,6 +282,7 @@ jobs:
       - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
+          prefix-key: v0-rust-qt-6.12.1
           # App walk (debug)'s cache: that job builds every target this one
           # does, and only it saves the key.
           shared-key: app-debug
@@ -357,6 +362,7 @@ jobs:
       - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
+          prefix-key: v0-rust-qt-6.12.1
           # Its own key: this job builds clippy, dev and release.
           key: app-release
           # Only main saves; a pull request restores main's cache and rebuilds

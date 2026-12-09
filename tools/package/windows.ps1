@@ -10,7 +10,7 @@ Build the Windows x64 installer and portable zip (Phase 9, ADR 0012).
 Both are made from one staging tree, so they hold the same files, the
 app-local VC++ runtime DLLs among them.
 
-Needs the Qt 6.11 MSVC install (qmake on PATH or $env:QMAKE), cargo with the
+Needs the Qt 6.12 MSVC install (qmake on PATH or $env:QMAKE), cargo with the
 MSVC toolchain, Visual Studio or its Build Tools with the C++ x64 tools
 (found with vswhere), and Inno Setup 6 (ISCC.exe under Program
 Files (x86) or, for winget's per-user install, %LOCALAPPDATA%\Programs; or
