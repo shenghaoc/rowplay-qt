@@ -15,14 +15,12 @@ are llvmpipe captures.** Two captures with the same tools
 | Directory | The closure's flesh | Captured at |
 | --- | --- | --- |
 | `before/` | the web's | `main`, "docs: record the Layer C design and the owner's decisions" |
-| `after/` | the athlete's, from its contract | a provisional commit holding this change's code and none of its documents (below) |
+| `after/` | the athlete's, from its contract | this change's code, before its documents were folded in (below) |
 
-The `after/` manifest names that provisional commit, which is not on the
-branch: the evidence cannot be captured at the commit that records it. Its
-tree differs from "feat: Blender Phase 5 - hold the digits by their
-measured flesh" only in documents, two test comments and this folder; the
-instruments and inputs the manifest pins by SHA-256 are that commit's. It
-is measurement, not acceptance.
+The `after/` capture ran on a tree whose code is that of "feat: Blender
+Phase 5 - hold the digits by their measured flesh", the commit its manifest
+names, before the documents (and two test comments) were folded in. It is
+measurement, not acceptance.
 
 ## What is kept
 
@@ -136,10 +134,11 @@ seat flesh is untouched.
 ## The gate's captures
 
 The full walk with the phase shots and close-ups, before (`main`) and
-after (the provisional commit), compared with `tools/capture-diff.py`:
-every 3D capture differs only at the athletes' hands, the far athlete's
-included (crops of every difference were looked at, and the differing
-pixels lie in tight clusters on the hands).
+after (a tree whose code is that of "feat: Blender Phase 5 - hold the
+digits by their measured flesh", before the documents were folded in),
+compared with `tools/capture-diff.py`: every 3D capture differs only at the
+athletes' hands, the far athlete's included (crops of every difference were
+looked at, and the differing pixels lie in tight clusters on the hands).
 
 Eight 2D screens are also beyond the bound (`dashboard`, the four
 `detail` captures, `drawer-medium`, `settings` and `sidebar-compact`: 498
