@@ -1,11 +1,11 @@
 # rowplay-qt roadmap
 
-> **ADR 0020 (2026-12-07).** rowplay's code is read, never run. The Node
-> tooling named in the phase notes below (the locale converter, the parity
-> generators, the venue baker) and the fixtures it produced were removed; those
-> notes are the historical record of what was delivered and how. Venues are
-> vendored assets with no in-repo generator, and a native builder ported by
-> reading `renderer3dEnvironment.ts` is future work.
+> **ADR 0020.** rowplay's code is read, never run: the repository holds no
+> Node tooling and no fixture recorded from running the web. Where a phase
+> note names the bake or a recording, it states how a delivered asset or
+> figure was obtained, not a tool that exists. Venues are vendored assets
+> with no in-repo generator, and a native builder ported by reading
+> `renderer3dEnvironment.ts` is future work.
 
 ## Blender Direction C pass (in progress)
 
@@ -120,18 +120,11 @@ actual skin measured against native Qt. Hand contact remains unaccepted.
 The audit records [open contact-calibration questions](blender-phase5-contact-audit.md#open-contact-calibration-questions)
 for Phase 5.2/5.3 and any later architectural decision after the owner's
 athlete-route choice; no contact architecture is selected.
-[Phase 5.2 athlete audit](blender-phase5-athlete-audit.md) is complete: the
-canonical base comparison, bilateral anatomy/helper overlays, regional
-topology/weight metrics, native replay deformation and material/normal-only
-experiment are recorded. Production V4 is unchanged. The
-[Phase 5.3 recommendation](blender-phase5-athlete-recommendation.md) is
-complete: it recommends Route 3A — replace the V4 adaptation by rebuilding
-from the already reviewed CC0 Human Base Meshes v1.4.1 snapshot as a
-reviewed `.blend` (fallback: an owner-authored sculpt on the same
-pipeline) — with a 60,000 exported-triangle target and 75,000 hard
-ceiling, and records what is reusable (semantic contracts, instruments)
-versus re-derived (bone transforms, helper geometry, weight values).
-The owner accepted that Route 3A and budget on 2026-09-27.
+The Phase 5.2 athlete audit and the Phase 5.3 recommendation are complete:
+Route 3A — rebuild from the already reviewed CC0 Human Base Meshes v1.4.1
+snapshot as a reviewed `.blend` — with a 60,000 exported-triangle target
+and 75,000 hard ceiling. The owner accepted that route and budget on
+2026-09-27.
 [ADR 0021](decisions/0021-reviewed-cc0-athlete-source.md) records the exact
 CC0 source exception and satisfies the owner checkpoint. It lands with the
 athlete it authorizes, in one commit. Phase 5.4 is authorized and in progress in
@@ -140,12 +133,10 @@ own proportions, with no motion clips
 ([ADR 0022](decisions/0022-athlete-posed-in-rust.md)): its pose solver closes
 both hands on every step of the dense sweep in every sport, and the app draws
 it. Its wrist figures worse than the old athlete's record are the Layer C
-list in [the rebuild document](blender-phase5-athlete-rebuild.md). Its
-[native captures](evidence/blender054/README.md) measure the deformed skin
+list in [the rebuild document](blender-phase5-athlete-rebuild.md). Native captures measure the deformed skin
 against the equipment (the document's Layer B); the figures that are worse
 join that list. Its shoulder weights were then repainted and its
-deformation measured natively before and after
-([the captures](evidence/blender055/README.md), the document's
+deformation measured natively before and after (the document's
 "Deformation"): the chest, back and waist are cleaner, the shoulders and
 the flexed hip are still open, and the SkiErg arm's roll between steps is a
 defect of the pose solver found on the way. Layer C is decided, and its
@@ -477,18 +468,16 @@ Foundation (4a):
   `QmlMethodInvoker` pokes, `AtomicBool` cancel, mock-client CI coverage).
 - `Theme.qml`: Studio's `DesignTokens` / `DESIGN.md` ported with light and
   dark palettes following `Qt.styleHints.colorScheme`.
-- i18n: the retired locale generator (ADR 0020) converts the six web locales into
-  ID-based `.ts` catalogues (message id = the web's dotted key, empty
-  `<source>` so `qsTrId` resolves, English fill for the web's per-key
-  fallback); `build.rs` runs `lrelease` and bundles `qml_<lang>.qm` into the
-  rcc; `Tr.t(id, vars)` interpolates `{name}` like the web; `Qt.uiLanguage`
-  drives live retranslation. Qt-free parity tests guard the key set, the
-  placeholders and every `Tr.t` id used in QML. (No numerus forms: the web
-  has no plural rules — superseding the original "plurals use Qt numerus
-  forms" note.) The generator's desktop supplement adds the few desktop-only
-  ids the web has no use for; since 2026-12 each entry carries its own
-  translations (English fallback where none is known), one placeholder set
-  across languages, and a row in the source map's "Desktop supplement".
+- i18n: the six web locales are carried as ID-based `.ts` catalogues,
+  maintained directly (ADR 0020; message id = the web's dotted key, empty
+  `<source>` so `qsTrId` resolves, English in `<oldsource>` for the web's
+  per-key fallback); `build.rs` runs `lrelease` and bundles `qml_<lang>.qm`
+  into the rcc; `Tr.t(id, vars)` interpolates `{name}` like the web;
+  `Qt.uiLanguage` drives live retranslation. (No numerus forms: the web has
+  no plural rules.) The desktop supplement adds the few desktop-only ids the
+  web has no use for; each entry carries its own translations (English
+  fallback where none is known), one placeholder set across languages, and a
+  row in the source map's "Desktop supplement".
 - The QML runtime-error gate: a smoke-mode walk over every screen and all six
   languages that fails CI on `TypeError` / `ReferenceError` / `Binding loop` /
   `Unable to assign` / `is not defined`, plus per-screen screenshot artifacts
@@ -530,8 +519,7 @@ Status: delivered (this PR).
   (`rowplay-rigs-v3.glb`), the V4 athlete (`rowplay-athlete-v4.glb` plus its
   contract JSON) and the 13 Poly Haven environment texture families (three
   maps each) from rowplay commit `173c6fa…` — 42 hash-pinned files plus the
-  environments `README.md` — with their `ASSET_PROVENANCE.md` rows,
-  `tools/vendor-replay-assets.py` (`--emit-rust` regenerates the hash table)
+  environments `README.md` — with their `ASSET_PROVENANCE.md` rows
   and `crates/rowplay-app/tests/asset_hashes.rs`, which pins path, byte
   count and SHA-256 and fails on any unpinned file.
 - `rowplay_viewmodel::replay::glb`: a bounded glTF JSON-chunk reader and
@@ -681,7 +669,7 @@ Wayland (`cargo run -p rowplay-app`).
 
 **6a — the baking pipeline** (delivered, this PR):
 
-- Feasibility checked first (ADR 0010): the web builder runs under plain Node
+- Feasibility checked first: the web builder runs under plain Node
   — its only DOM references are the two guarded lines in
   `loadEnvironmentTexture`, and the web repo's own vitest suite already builds
   all three worlds under `environment: "node"`. No headless browser needed.
@@ -692,9 +680,9 @@ Wayland (`cargo run -p rowplay-app`).
   `SimplexNoise`; pinning `Math.random` (mulberry32, seed `20260913`) before
   the module is imported fixes the permutation. A double bake is
   byte-identical, asserted on every run.
-- the retired venue baker (ADR 0020): one GLB per sport per tier (12 total; the geometry
-  differs at every `environmentDetail` level) plus a contract JSON, all from
-  one command (the retired venue baker (ADR 0020)). Textures are not baked in —
+- The bake (run once; no generator is in the repository, ADR 0020): one GLB
+  per sport per tier (12 total; the geometry
+  differs at every `environmentDetail` level) plus a contract JSON. Textures are not baked in —
   bindings are recorded in the contract, `repeat` is multiplied into the GLB
   UVs, and the procedural water/snow maps are encoded to PNG by the baker's
   own deterministic `node:zlib` encoder. `InstancedMesh` is split into an
@@ -704,7 +692,7 @@ Wayland (`cargo run -p rowplay-app`).
   drop loose/degenerate geometry, consolidate the material copies Blender
   splits out (a shared material used by meshes that disagree about vertex
   colours), verify every name/material/UV/colour layer survives, re-export.
-  No merge-by-material, no AO baking (ADR 0010).
+  No merge-by-material, no AO baking.
 - Vendored into `assets/replay/venues/` (28 files, 9.66 MiB) with a reviewed
   `MANIFEST.json`, SHA-256 pins in `tests/asset_hashes.rs`, rows in
   `ASSET_PROVENANCE.md` and a `README.md` naming convention. The whole
@@ -828,7 +816,7 @@ Wayland (`cargo run -p rowplay-app`).
   URL resolved in the archetype's context. The draw inventory requires each
   bucket's mesh to be its archetype's file, and the gate fails on either
   Quick 3D message. The SkiErg captures gain the missing pines, broadleaves
-  and pine crowns (`docs/evidence/venue-bucket-meshes/`); the rower and
+  and pine crowns; the rower and
   BikeErg captures are unchanged.
 
 ### Phase 7 — Motion
@@ -901,7 +889,7 @@ layer** the port leaves at clip identity rather than rewiring the athlete.
   against the web (seat farthest from the feet at the catch, catch grips
   behind the torso; the web source comments predict the exact symptom).
   Fixed fixture-first with a new web-generated fixture
-  (`replay-row-phase-parity.json`, a retired generator (ADR 0020)) that
+  (`replay-row-phase-parity.json`, a run of the web's code (closed by ADR 0020)) that
   pins the web avatar's seat/sweep/dip-roll mapping per cycle — the corpus
   had no phase coverage, which is how the inversion slipped through.
   Post-fix the row wrist demand sweeps −41°…+178° continuously (previously
@@ -1051,10 +1039,7 @@ Status: delivered in the Phase 9 PR (ADR 0012, spec
 rankings by the handover's priority call: a public port with a rigorous
 audit and no installer ships nothing.
 
-**Distribution policy (ADR 0014, 2026-09-24): Linux, macOS and Windows.**
-When Phase 9 landed, the Linux AppImage was the only distributed
-artifact, and macOS and Windows were built and launch-checked in CI only.
-ADR 0014 supersedes that:
+**Distribution policy (ADR 0014): Linux, macOS and Windows.**
 - all three platforms are distributed;
 - macOS is checked on a Mac by a person;
 - Windows ships verified by CI (#81). Beyond CI there was one manual
@@ -1078,7 +1063,7 @@ ADR 0014 supersedes that:
   starts from a clean environment (no `PATH`, `DYLD_*`, `LD_LIBRARY_PATH`,
   `QT_*`), renders 30 frames under the new release-safe
   `ROWPLAY_EXIT_AFTER_FRAMES` probe and exits 0, or the build fails
-  (`tools/package/launch-check.py`; proven to bite on two broken bundles).
+  (`cargo xtask launch-check`; proven to bite on two broken bundles).
 - macOS binaries now carry their own `LC_RPATH`s from `build.rs`
   (qt-bridges-notes #10 resolved on our side); the `DYLD_FALLBACK_FRAMEWORK_PATH`
   workaround is gone from CI and the README.
@@ -1212,7 +1197,7 @@ two candidate causes, separated by a render-cadence measurement
     120 frames/s from the replay's tick animation, which ran while paused
     (#93, fixed below).
 
-  Two side effects went with it. A paused replay no longer feeds the
+  Two side effects went with it. A paused replay does not feed the
   governor, so an idle scene cannot be stepped down any more (it could
   before, and did at 32 s on llvmpipe). That held under llvmpipe only until
   #93's fix: on macOS the paused scene kept rendering and feeding the
@@ -1256,7 +1241,7 @@ two candidate causes, separated by a render-cadence measurement
   first view showed the hull filling the screen until the first seek or
   play. Why a frame applied before that first resize draws wrong was not
   isolated. Playback that reaches the end now tells the transport, which
-  kept showing pause. A paused scene no longer feeds the governor on any
+  kept showing pause. A paused scene does not feed the governor on any
   platform. The Codex review found two paused framing gaps, both fixed
   with a test each. A ghost loaded while paused was framed without the
   ghost: the camera read the ghost's position before the pipeline wrote
@@ -1338,7 +1323,7 @@ route's first presented frames on one clock (`backend::trace`): the press,
 the route switch, the load, the scene's setup, material validation, rule
 and venue walks, the sky rebuild, the first eight frames with the View3D's
 own timings, and any window or scene-graph re-creation.
-`tools/replay-entry.py` runs the `entry` gate profile: each run is a fresh
+The measurement runs the `entry` gate profile: each run is a fresh
 process that opens one sport's demo workout twice. A cold run has every Qt
 shader and pipeline cache empty (Mesa's too, on Linux); a warm run follows
 one priming walk. Three runs per row, medians, a debug build, the same
@@ -1385,8 +1370,9 @@ What the trace shows:
   and 14.30 s warm), so the prefilter's cost does not follow the sky
   texture's size.
 
-Hardware is not measured yet. Run `tools/replay-entry.py` on Windows D3D11
-and on Linux iris; its docstring has the commands. The remedy, baking the
+Hardware is not measured yet. Run the `entry` gate profile with
+`ROWPLAY_REPLAY_TRACE=1` on Windows D3D11
+and on Linux iris. The remedy, baking the
 SkiErg and BikeErg skies, follows.
 
 **The SkiErg and BikeErg skies baked (2026-12-02, issue #67).** Measured
@@ -1398,10 +1384,11 @@ since ADR 0016. Those two sports' skies are baked now too, unchanged (ADR
 0016, amended).
 `tools/blender/sport_skies.py` computes Qt's procedural sky from the same
 palette inputs, and balsam prefilters it as it does the rower's
-(`make blender-sport-skies`). The scene loads one of six committed probes,
+(`cargo xtask blender sport-skies`). The scene loads one of six committed probes,
 and the run-time `ProceduralSkyTextureData` is gone.
 
-Measured with that PR's `tools/replay-entry.py` on the same 4-core VM (Xvfb +
+Measured with that PR's replay-entry harness on
+the same 4-core VM (Xvfb +
 llvmpipe, debug build). The table gives the press to the first presented
 frame, with medians of three runs:
 
@@ -1436,8 +1423,8 @@ branch. Hardware is still unmeasured: Windows D3D11 and Linux iris.
 ## UI design system (ADR 0013)
 
 One visual design system of our own, the same on Linux, macOS and Windows,
-plus a thin platform-behaviour layer. It supersedes the unmerged Apple-HIG
-pass (#47). The spec is `.kiro/specs/ui-design-system/`, delivered as a
+plus a thin platform-behaviour layer. The spec is
+`.kiro/specs/ui-design-system/`, delivered as a
 stack of seven PRs, each green on its own:
 
 1. `ui/01-fixes`: the pre-existing defects above, one issue each.
@@ -1645,8 +1632,8 @@ stack of five PRs merged bottom-up (spec, "Round 2"):
    split's number), and the detail header's name lost an English
    "intervals". The errors and statuses were audited path by path, and
    the application menu holds no Quit or window items (it never did).
-   Access keys are assessed in #104, not implemented. (Phase 1 has since
-   been implemented: "Access keys (ADR 0019)" below.)
+   Access keys are assessed in #104, not implemented. (Phase 1 is
+   implemented: "Access keys (ADR 0019)" below.)
 5. `docs/design-system-round-2`: ADR 0013's round-2 notes (what was not
    adopted, and why: Mica and acrylic, Kirigami and qqc2-desktop-style,
    HarmonyOS Sans and the Huawei visual language), the AGENTS.md style
@@ -1785,11 +1772,10 @@ requests on the round-2 stack's composed top:
 ## Plasma integration (ADR 0018)
 
 The Linux desktop's own manners under KDE Plasma, through Qt and freedesktop
-interfaces; the portable AppImage keeps Fusion and gains no KDE dependency. The
-spec is `.kiro/specs/kde-plasma-integration/`. Probes began on Debian 13
-(Plasma 6.3.6), which was abandoned because the machine was unstable. Fedora 44
-KDE Plasma is the native host; the findings were first measured on Plasma 6.6.4
-and re-measured unchanged after the host moved to Plasma 6.7.5, KDE Frameworks
+interfaces; the portable AppImage keeps Fusion and gains no KDE dependency
+(ADR 0018). Fedora 44
+KDE Plasma is the native host; the findings were measured on Plasma 6.6.4
+and re-measured unchanged on Plasma 6.7.5, KDE Frameworks
 6.30.0, kernel 7.2.7 and host Qt 6.11.2 (Wayland, Mesa 26.2.3, Intel UHD 630).
 
 - What landed:
@@ -1807,40 +1793,15 @@ and re-measured unchanged after the host moved to Plasma 6.7.5, KDE Frameworks
     with our SVG as the fallback; a full-colour category icon had turned the
     Settings button into a solid silhouette.
   - **Contrast:** Plasma reports none to Qt 6.11.2; documented, not guessed.
-  - **Services and menus:** none needs code (the harness reads it from the source).
+  - **Services and menus:** none needs code.
     Not adopted: `org.kde.desktop` in the AppImage, Kirigami, KConfig, KI18n, KIO,
     a tray icon, MPRIS, Plasma widgets, and host-module injection.
-- What checked it (the KDE acceptance harness, since retired and deleted,
-  2026-12-09): a repeatable
-  native harness with a self-contained evidence directory; its unit tests ran in CI.
-  It compares with an acceptance baseline that is a commit (`046c2e3`, proved by
-  SHA, a detached worktree is fine), not the moving `main`. The run of
-  2026-09-30 on the monolith, from a clean worktree, passed every stage: the debug
-  quick, release quick and full native gates (115.5 s, 70 captures); a spatial
-  visual contract (40 of 70 captures exceed the generic noise bound, every changed
-  pixel inside a recorded region, 0 unexpected); the exact AppImage through a
-  desktop entry on Plasma Wayland; a loud accent, Breeze Dark and 150 % text on
-  the live desktop, restored and verified; generic Xvfb/Fusion with every desktop
-  variable removed; and both AppImages in `ubuntu:24.04` (69,581,304 bytes on
-  post-#144 `main`, 69,597,688 on the branch, 2,319 files each, only the binary
-  differing, by 20,552 bytes; AppImage totals vary by 4,096 bytes between builds
-  of one tree; no KDE stack in either).
-  These native results are reused historical evidence. Later transparent-accent,
-  keyboard/tick gate, environment, process-cleanup, configured-Qt and provenance
-  fixes are covered separately; the native stages and original native capture
-  comparison were not rerun during the 2026-10-05 cloud review fixes. The saved
-  native input pair and contemporaneous run provenance were unavailable there.
-  Generic Xvfb validation is not evidence for the changed native harness.
-- Review validation rerun on macOS (2026-10-06, Qt 6.11.2): workspace fmt,
-  all-target clippy with warnings denied, 636 workspace Rust tests (two existing
-  ignored tests), full offscreen runtime and debug/release quick keyboard gates,
-  chord probe 18/18, core/native/visual suites 68/110/161, dry-run, shell syntax
-  and pinned-baseline/dependency/containment guards. The historical Mac native
-  report is reused evidence. Actual Ubuntu packaging and Plasma stages were not
-  rerun; Apple container could neither share nor copy the Documents workspace.
-  The original native PPM pair, manifest and commands.log are still missing, so
-  the stricter native provenance comparison remains unvalidated.
-- What running it found: a locked screen starves the gate (the harness inhibits
+- What checks it: the gate walk run natively on a Plasma desktop, light and
+  dark, 150 % text included, plus CI's generic Xvfb/Fusion leg (ADR 0018;
+  "Packaging and releases" in AGENTS.md). Generic Xvfb validation is not
+  evidence for native Plasma behaviour, and a comparison baseline is a
+  commit, never a branch name.
+- What native runs found: a locked screen starves the gate (the harness inhibits
   it); large text turns the sidebar into a modal drawer, which the walk's date-range
   step had never met (it now opens it); shortcuts fire only in an active window,
   which Xvfb never has (the contract says it was skipped there).
@@ -1861,19 +1822,15 @@ Alt+letter on Windows and Linux, as #104 designed it. The spec is
 `.kiro/specs/ui-access-keys/`.
 
 - **Phase 1 (this change): the infrastructure, the menus and the dialogs.**
-  - The letters are a table of the desktop supplement in
-    the retired locale generator (ADR 0020) (`ACCESS_KEYS`, 13 keys × 6 languages). It
-    generates `desktop.mnemonic.<key>` ids (`&Replay`, `重放(&R)`) and stops
-    on a letter that is not in its string outside its placeholders.
+  - The letters are the `desktop.mnemonic.<key>` entries of the desktop
+    supplement (13 keys × 6 languages; `&Replay`, `重放(&R)`), maintained
+    directly in the catalogues like every other id.
   - QML asks with `Tr.m`, which gives the plain text on macOS.
   - The style's controls strip the `&`, underline the letter and bind
     Alt+letter. `AccessKeyCues` shows a dialog's underlines only while Alt
     is held. Menus, and the zh and ja texts, keep Qt's underline.
   - In use on the application menu, About included, the sort menu, the
     logout dialog and the About dialog's standard button.
-  - the retired `i18n_parity` test (ADR 0020) listed the contexts and failed on a letter missing from its
-    string, a letter shared in one context, a key with letters in some
-    languages only, an unlisted `Tr.m` id, and an Alt+letter shortcut.
   - The gate walk's keyboard contract presses every letter and holds Alt in
     both dialogs (20 lines). It runs offscreen and on a display with a
     window manager.

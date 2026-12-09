@@ -9,14 +9,11 @@ on a file the manifest does not list.
 **No fixture here was produced by executing rowplay's code** (ADR 0020).
 rowplay-qt is ported by reading rowplay's source and writing the Rust / QML
 equivalent; it never runs the web app's TypeScript to obtain expected
-behaviour. Fixtures that were generated that way, by this repository's own
-`tools/gen-*.mjs` generators or by Studio's `export_rowplay_native_parity.mjs`,
-were removed together with the tests that asserted against them (the list is in
-the pull request that removed them).
+behaviour, and no fixture here is a recording of such a run (ADR 0020).
 
-Never edit a fixture by hand. To refresh, run
-`python3 tools/vendor-fixtures.py <path-to-rowplay-studio-checkout>` and record
-the new commit here.
+Never edit a fixture by hand. To refresh, copy the file from the pinned
+rowplay-studio checkout, record its SHA-256 in `manifest.json`, and record
+the new commit here (the fixture tests verify both).
 
 Redaction policy: see `Concept2/REDACTION.md` (copied from Studio). No fixture
 contains real athlete data, tokens, cookies, or hardware identifiers.

@@ -1451,6 +1451,8 @@ name = "rowplay-app"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "cxx",
+ "cxx-gen",
  "cxx-qt-lib",
  "percent-encoding",
  "qtbridge",
@@ -2356,6 +2358,13 @@ checksum = "ec1cdab258fb55c0da61328dc52c8764709b249011b2cad0454c72f0bf10a1f6"
 dependencies = [
  "libc",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "xtask"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
 ]
 
 [[package]]

@@ -15,3 +15,7 @@
 # (84 s -> 180 s) for a 5 % shorter gate walk (295 s -> 281 s).
 [profile.dev.package."*"]
 debug = "line-tables-only"
+
+# The development tasks (crates/xtask): `cargo xtask <task>`.
+[alias]
+xtask = "run --quiet --locked -p xtask --"

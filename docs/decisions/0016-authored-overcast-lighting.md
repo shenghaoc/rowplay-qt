@@ -139,7 +139,7 @@ The SkiErg and BikeErg skies (amended 2026-12-02, issue #67):
   (two sports, two schemes) with the formula of Qt 6.11.3's generator, from
   the same inputs and at the same size. `build_all.py` writes them through
   Blender's image API, balsam prefilters them and `probes.py` compacts them,
-  as for the rower. `make blender-sport-skies` regenerates them. The
+  as for the rower. `cargo xtask blender sport-skies` regenerates them. The
   manifest records the inputs, and a view-model test fails when the palette
   drifts from them.
 - **What differs is the horizon line, which is softer.** The probes keep

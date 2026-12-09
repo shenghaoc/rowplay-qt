@@ -1,9 +1,8 @@
 # Phase 5a — Assets and scene: tasks
 
-- [x] T1 `tools/vendor-replay-assets.py`: copy the R1.1 file set from
-  `reference/` into `assets/replay/`, verify byte counts and SHA-256 against
-  the embedded expectation table, rewrite the vendored table in
-  `ASSET_PROVENANCE.md`; `--emit-rust` regenerates T2's table (R1.1–R1.3).
+- [x] T1 Vendor the R1.1 file set from `reference/` into `assets/replay/`
+  byte for byte, with byte counts and SHA-256 recorded in the vendored
+  table of `ASSET_PROVENANCE.md` and in T2's table (R1.1–R1.3).
 - [x] T2 `crates/rowplay-app/tests/asset_hashes.rs`: the Qt-free hash pin,
   failing on any file under `assets/replay/` the table does not know (R1.4).
 - [x] T3 `crates/rowplay-viewmodel/src/replay/glb.rs`: the bounded

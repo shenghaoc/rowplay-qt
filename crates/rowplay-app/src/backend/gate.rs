@@ -23,8 +23,8 @@ pub enum GateProfile {
     /// `full` walk with the phase shots off; together they are the full walk
     /// with the phase shots on.
     Captures,
-    /// The replay-entry measurement (issue #67, `tools/replay-entry.py`):
-    /// start-up, then for each workout of [`entry_workouts`] select it,
+    /// The replay-entry measurement (issue #67): start-up, then for each
+    /// workout of [`entry_workouts`] select it,
     /// press Replay, hold for the route's first frames and close it. Read
     /// with `ROWPLAY_REPLAY_TRACE`; it asserts nothing, so the gate test
     /// does not run it.

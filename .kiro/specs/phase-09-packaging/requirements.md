@@ -62,7 +62,7 @@ the earlier phases established. Decision record: ADR 0012.
   the debug-only `test_env`), because the release bundle carries no gate
   hooks and needs a probe. It can only shorten a run; it exposes and alters
   no data. Documented next to `ROWPLAY_DATA_DIR` in AGENTS.md.
-- R3.2 A shared check (`tools/package/launch-check.py`) starts the deployed
+- R3.2 A shared check (`cargo xtask launch-check`) starts the deployed
   binary from an environment stripped of `PATH`, `DYLD_*`, `LD_LIBRARY_PATH`,
   `QT_*` and `QML*`, with a temporary `ROWPLAY_DATA_DIR`, and fails on a
   non-zero exit, a timeout, or a loader / QML failure signature on stderr.
@@ -77,18 +77,12 @@ the earlier phases established. Decision record: ADR 0012.
 - R4.1 `.github/workflows/release.yml` packages all three platforms on
   every pull request that touches a packaging input, on manual dispatch,
   and on a `v*` tag.
-- R4.2 A tag build attaches the Linux AppImage and `SHA256SUMS` to a
-  **draft** GitHub release; publishing stays a human action. The macOS and
-  Windows packages are built and launch-checked by the same workflow but
-  are not attached: Linux is the distributed target, the other platforms
-  exist to keep the port cross-platform. *(Superseded on 2026-09-24 by ADR 0014: all three
-  platforms are distributed; attaching the macOS and Windows packages is a
-  workflow change awaiting the author's approval.)*
+- R4.2 A tag build attaches the packages and `SHA256SUMS` to a
+  **draft** GitHub release; publishing stays a human action. All three
+  platforms are distributed (ADR 0014).
 - R4.3 The workflow needs no secret. Signing is ad-hoc (macOS) / absent
-  (Windows); notarisation and signing follow-ups are closed as
-  **won't-do** — those platforms are not distributed
-  (`ROWPLAY_MAC_SIGN_IDENTITY` stays unused). *(Superseded on 2026-09-24 by ADR 0014: signing and
-  notarisation are open decisions for the author, not won't-do.)*
+  (Windows); signing and notarisation are open decisions for the author
+  (ADR 0014; `ROWPLAY_MAC_SIGN_IDENTITY` stays unused).
 - R4.4 The existing CI matrix keeps building the app on all three OSes; the
   macOS test step runs without `DYLD_FALLBACK_FRAMEWORK_PATH` so R2.4 stays
   exercised.
@@ -110,10 +104,8 @@ the earlier phases established. Decision record: ADR 0012.
 
 - R6.1 Rendering beyond launch is verified on Linux only: the gate's
   visual assertions run on the Linux leg and the human look (T9) covers
-  the AppImage on X11 and Wayland. macOS/Windows rendering verification
-  is closed as **won't-do** — those platforms are built in CI but not
-  distributed. *(Superseded on 2026-09-24 by ADR 0014: macOS rendering was verified natively
-  (#66); Windows ships verified by CI only (#81).)*
+  the AppImage on X11 and Wayland. macOS rendering is verified natively by
+  a person (#66); Windows ships verified by CI only (ADR 0014, #81).
 - R6.2 macOS x86_64 and Linux aarch64 are not packaged (qtbridge's support
   statement, note #8).
 - R6.3 The macOS bundle is ~215 MB because `macdeployqt` copies the whole

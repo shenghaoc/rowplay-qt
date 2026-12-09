@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The baked SkiErg and BikeErg skies (issue #67, ADR 0016) were generated
 //! from this crate's palette: `tools/blender/sport_skies.py` holds the
-//! inputs the replay used to pass to Qt's `ProceduralSkyTextureData`, and
+//! inputs Qt's `ProceduralSkyTextureData` would take at run time, and
 //! `tools/blender/build_all.py` records them in the authored pack's
 //! `MANIFEST.json`. This test fails when the palette and the recorded inputs
 //! disagree, which means the committed skies are stale: regenerate them with
-//! `make blender-sport-skies` (tools/blender/README.md).
+//! `cargo xtask blender sport-skies` (tools/blender/README.md).
 
 use std::path::Path;
 

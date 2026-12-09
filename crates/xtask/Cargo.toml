@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Development tasks for this repository: cargo xtask <task>"
+publish = false
+
+[dependencies]
+# launch-check's hermetic data directory.
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

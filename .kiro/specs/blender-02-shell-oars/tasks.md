@@ -12,7 +12,7 @@ alone. File anything else as an issue.
   a deterministic export and validation script.
 - [x] Classify the shell and oars: procedural. The script is the source and no
   `.blend` is committed. The reasons are in the PR description.
-- [x] Generate `rowing-shell.glb` (`tools/blender/shell.py`, `make blender-shell`):
+- [x] Generate `rowing-shell.glb` (`tools/blender/shell.py`, `cargo xtask blender shell`):
   - hull section, taper and deck; canvases; the cockpit and gunwales;
   - three-stay riggers; round swivel pins;
   - sliding seat and tracks; foot stretcher with heel cups; fin; bow ball and

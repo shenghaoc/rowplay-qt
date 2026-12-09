@@ -20,7 +20,7 @@
 #      (scanned from qml/, because the QML itself is compiled into the
 #      binary), then appimagetool packs the AppImage
 #   4. the AppImage starts from a clean environment, renders 30 frames and
-#      exits 0 (tools/package/launch-check.py; under Xvfb + Mesa when headless)
+#      exits 0 (cargo xtask launch-check; under Xvfb + Mesa when headless)
 #   5. the SHA-256 is written beside it
 set -euo pipefail
 
@@ -36,8 +36,9 @@ export QMAKE
 ARCH=$(uname -m)
 [ "$ARCH" = x86_64 ] || { echo "only x86_64 is packaged (the linuxdeploy pins below are x86_64 builds)" >&2; exit 1; }
 
-VERSION=$(cargo metadata --no-deps --format-version 1 \
-    | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"]=="rowplay-app"))')
+# cargo pkgid prints `<source>#<version>` (or `#name@version` where the
+# directory name differs); either way the version follows the last # or @.
+VERSION=$(cargo pkgid -p rowplay-app | sed -E 's/.*[#@]//')
 APP_ID=io.github.shenghaoc.rowplay
 DIST="$ROOT/dist"
 APPDIR="$DIST/AppDir"
@@ -66,7 +67,7 @@ echo "== rowplay-qt $VERSION, Linux $ARCH, Qt $("$QMAKE" -query QT_VERSION)"
 #     -v "$HOME/Qt":"$HOME/Qt":ro -v "$HOME/.cargo":"$HOME/.cargo" \
 #     -v "$HOME/.rustup":"$HOME/.rustup" -w /src ubuntu:24.04 bash -c '...'
 # where the script installs the apt packages release.yml does, plus
-# build-essential, curl, python3, git, libgl-dev and the X11 / Wayland /
+# build-essential, curl, git, libgl-dev and the X11 / Wayland /
 # GLib runtime libraries the hosted image has, then exports HOME, PATH,
 # QMAKE and LD_LIBRARY_PATH for that Qt and runs this script (ADR 0018).
 LINUXDEPLOY_URL=https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
@@ -181,7 +182,7 @@ export LDAI_OUTPUT="$DIST/$OUTPUT_NAME" OUTPUT="$DIST/$OUTPUT_NAME"
 [ -f "$DIST/$OUTPUT_NAME" ] || { echo "linuxdeploy produced no $OUTPUT_NAME in $DIST" >&2; ls -la "$DIST" >&2; exit 1; }
 
 # 4. it starts on its own (xcb; under Xvfb + software Mesa when headless)
-check=(python3 tools/package/launch-check.py "$DIST/$OUTPUT_NAME" --platform xcb
+check=(cargo xtask launch-check "$DIST/$OUTPUT_NAME" --platform xcb
        --env APPIMAGE_EXTRACT_AND_RUN=1)
 if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
     command -v xvfb-run >/dev/null || { echo "no display and no xvfb-run for the launch check" >&2; exit 1; }

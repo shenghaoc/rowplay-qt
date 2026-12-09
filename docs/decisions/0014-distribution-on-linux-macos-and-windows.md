@@ -49,7 +49,7 @@ What each platform has behind it on 2026-09-24:
      gate walk among them (on `offscreen`, which proves every screen loads
      and walks without a QML runtime error). `release.yml`'s Windows
      package, the deployed installer tree, starts from a clean environment,
-     renders 30 frames and exits 0 (`tools/package/launch-check.py`).
+     renders 30 frames and exits 0 (`cargo xtask launch-check`).
      `ci.yml` doesn't run on tags and `release.yml` doesn't wait for it. So
      until the workflow change (5) gates the draft release on a passing
      `CI` run, the author tags only a commit whose `CI` run passed;

@@ -51,7 +51,7 @@ One script per platform under `tools/package/`, one workflow
   The generated `RowPlay.ReplayAssets` module (build-time balsam output) only
   imports `QtQuick3D`, which `qml/` already imports, so nothing is missed.
 - **Every package is launch-checked on its own runner**
-  (`tools/package/launch-check.py`): the deployed binary runs from an
+  (`cargo xtask launch-check`): the deployed binary runs from an
   environment stripped of `PATH`, `DYLD_*`, `LD_LIBRARY_PATH`, `QT_*` and
   `QML*`, with `ROWPLAY_EXIT_AFTER_FRAMES=30`, and must exit 0 with no
   loader / QML failure signature on stderr. `ROWPLAY_EXIT_AFTER_FRAMES` is
@@ -86,9 +86,9 @@ One script per platform under `tools/package/`, one workflow
   side-effect. Bundle/display name `rowplay`, executable `rowplay-qt`.
 - **Icon.** The web app's `static/icon-512.png` and `favicon.svg` (MIT,
   rowplay, commit `173c6fa`) vendored under `assets/icon/` with provenance;
-  `tools/package/gen-icons.py` (Pillow) derives the committed `.icns` and
-  `.ico`, all four SHA-256-pinned by `asset_hashes.rs` like the replay
-  assets. Nothing is downloaded at build time (ADR 0002 / 0009 spirit).
+  the committed `.icns` and
+  `.ico` derive from it, all four SHA-256-pinned by `asset_hashes.rs` like
+  the replay assets. Nothing is downloaded at build time (ADR 0002 / 0009 spirit).
 - **Version** comes from `Cargo.toml` (`cargo metadata`) into Info.plist,
   the Inno script, the AppStream release entry and every file name;
   `QApp` has no version setter (note #5), so nothing in the running app

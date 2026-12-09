@@ -12,7 +12,7 @@ app-local VC++ runtime DLLs among them.
 
 Needs the Qt 6.11 MSVC install (qmake on PATH or $env:QMAKE), cargo with the
 MSVC toolchain, Visual Studio or its Build Tools with the C++ x64 tools
-(found with vswhere), Python 3, and Inno Setup 6 (ISCC.exe under Program
+(found with vswhere), and Inno Setup 6 (ISCC.exe under Program
 Files (x86) or, for winget's per-user install, %LOCALAPPDATA%\Programs; or
 $env:ISCC). GitHub's windows-2025 image has all of them. No developer
 prompt is needed: the script enters the Visual Studio developer environment
@@ -31,7 +31,7 @@ What "done" means here, in order:
      folder (never from System32) next to rowplay-qt.exe; the script fails
      if one is missing there
   5. the staged exe starts from a clean environment, renders 30 frames and
-     exits 0 (tools\package\launch-check.py)
+     exits 0 (cargo xtask launch-check)
   6. ISCC compiles the installer (given the list of step 4's DLLs, which it
      checks against the tree) and Compress-Archive packs the zip, both from
      the staged tree
@@ -161,7 +161,7 @@ foreach ($name in ($crtNeeded.Keys | Sort-Object)) {
 
 # 5. it starts on its own (the `windows` platform plugin is the only one
 # windeployqt stages; a window flashes up for a couple of seconds)
-python (Join-Path $root 'tools\package\launch-check.py') (Join-Path $stage 'rowplay-qt.exe')
+cargo xtask launch-check (Join-Path $stage 'rowplay-qt.exe')
 if ($LASTEXITCODE -ne 0) { throw 'launch check failed' }
 
 # 6. installer and portable zip, both from the staged tree

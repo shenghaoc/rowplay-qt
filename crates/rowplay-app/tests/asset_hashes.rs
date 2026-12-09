@@ -2,8 +2,7 @@
 //! Pins the vendored replay assets (Phase 5a, spec R1.4).
 //!
 //! Every byte under `assets/replay/` is a byte-for-byte copy of a reviewed
-//! upstream artifact; the table below (regenerable with
-//! `tools/vendor-replay-assets.py --emit-rust`) asserts size and SHA-256 per
+//! upstream artifact; the table below asserts size and SHA-256 per
 //! file, and the walk at the end fails on any file the table does not know,
 //! so a silent asset swap — or an unreviewed addition — fails CI. Qt-free on
 //! purpose: this runs in the default `cargo test`.
@@ -13,8 +12,8 @@ use std::path::{Path, PathBuf};
 use rowplay_fixtures::sha256_hex;
 
 /// (path relative to `assets/replay/`, byte count, SHA-256).
-// Emitted verbatim by `tools/vendor-replay-assets.py --emit-rust`; the byte
-// counts stay as the script prints them so the table is never hand-edited.
+// One row per reviewed copy: a refresh updates the row from the new file's
+// measured size and hash, never the other way round.
 #[allow(clippy::unreadable_literal)]
 const EXPECTED: &[(&str, u64, &str)] = &[
     (
@@ -367,8 +366,8 @@ const UNPINNED_DOCS: &[&str] = &[
 ];
 
 /// The application icon set under `assets/icon/` (Phase 9): the web app's
-/// icon vendored from rowplay `static/` (MIT) and the two platform icon files
-/// `tools/package/gen-icons.py` derives from it. Same rule as the replay
+/// icon vendored from rowplay `static/` (MIT) and the two platform icon
+/// files derived from it. Same rule as the replay
 /// assets: every byte pinned, nothing unlisted.
 #[allow(clippy::unreadable_literal)]
 const ICON_EXPECTED: &[(&str, u64, &str)] = &[
@@ -384,13 +383,13 @@ const ICON_EXPECTED: &[(&str, u64, &str)] = &[
     ),
     (
         "rowplay-qt.icns",
-        68370,
-        "b9af4984f0cc1405a65c7b003af6de28e13dc5b9b40477225eb7323692258742",
+        27268,
+        "4d3fbb81d605bca9c89cb82e78efd70a7143c9f606fefc5064bb0caaa72cfb14",
     ),
     (
         "rowplay-qt.ico",
-        14465,
-        "4ede6df19fb4b3ef0b9630755717ead3e16965e7c6b92042ba5a91cb6996349e",
+        109905,
+        "fedf66ddcea7d3de40c0ea8a126e1a0fb10674991e036271d16fbdee88ba9d14",
     ),
 ];
 
@@ -516,7 +515,7 @@ fn the_environment_matches_its_source_and_budgets() {
     assert_eq!(
         environment["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
-        "rowing-environment.blend changed without a re-export (make blender-environment)"
+        "rowing-environment.blend changed without a re-export (cargo xtask blender environment)"
     );
     let budget = &environment["budget"];
     let triangles = environment["triangles"].as_object().unwrap();
@@ -657,7 +656,7 @@ fn the_dressing_matches_its_source_and_budgets() {
     assert_eq!(
         dressing["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
-        "rowing-dressing.blend changed without a re-export (make blender-dressing)"
+        "rowing-dressing.blend changed without a re-export (cargo xtask blender dressing)"
     );
     let budget = &dressing["budget"];
     assert_eq!(budget["structure"].as_u64(), Some(STRUCTURE_BUDGET));
@@ -913,7 +912,7 @@ fn vendored_assets_match_the_reviewed_hashes() {
         assert_eq!(
             bytes.len() as u64,
             *size,
-            "{rel}: byte count changed; refresh with tools/vendor-replay-assets.py"
+            "{rel}: byte count changed; re-copy the file from its pinned source              and re-pin this row (ASSET_PROVENANCE.md)"
         );
         assert_eq!(
             sha256_hex(&bytes),

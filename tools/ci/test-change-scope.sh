@@ -38,7 +38,6 @@ expect true "crates/" crates/rowplay-core/src/lib.rs
 expect true "crates/ Markdown" crates/rowplay-core/README.md
 expect true "qml/" qml/RowPlay/Main.qml
 expect true "qrc" qml/rowplay.qrc
-expect true "Python tool" tools/vendor-fixtures.py
 expect true "Blender script" tools/blender/build_all.py
 expect true "packaging script" tools/package/linux.sh
 expect true "the classifier itself" tools/ci/change-scope.sh

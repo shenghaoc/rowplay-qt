@@ -4,7 +4,7 @@
 # installer + portable zip and the Linux AppImage, each produced by its
 # script under tools/package/ and each launch-checked on the runner that
 # built it (the deployed binary starts from a clean environment, renders 30
-# frames and exits 0 — see tools/package/launch-check.py).
+# frames and exits 0 — see `cargo xtask launch-check`).
 #
 # Runs on every pull request that touches a packaging input, so the scripts
 # cannot rot unexercised; nightly on main; on manual dispatch; and on a `v*`
@@ -32,6 +32,7 @@ on:
     paths:
       - '.github/workflows/release.yml'
       - 'tools/package/**'
+      - 'crates/xtask/**'
       - 'packaging/**'
       - 'assets/icon/**'
       - 'crates/rowplay-app/build.rs'

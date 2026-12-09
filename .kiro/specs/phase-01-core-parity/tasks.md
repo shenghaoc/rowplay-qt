@@ -10,7 +10,7 @@
 - [x] Port `performance_predictor`.
 - [x] Port `workout_query` (parse / serialise / filter / sort / chips) and `workout_tag`.
 - [x] Port `demo` (web `mockData.ts` generator) byte for byte.
-- [x] Vendor Studio fixtures with manifest + provenance; add `rowplay-fixtures` loader crate and `tools/vendor-fixtures.py`.
+- [x] Vendor Studio fixtures with manifest + provenance; add the `rowplay-fixtures` loader crate.
 - [x] Golden tests: predictor (0.5%), duration bands (exact labels); `#[ignore]` placeholders for Concept2 mapper (Phase 3), replay (Phase 2), grips/equipment (Phase 5/7).
 - [x] Platform crate: `TokenStore`, `WorkoutCache`, `Concept2Client`, `PreferencesStore` traits with mocks; `load_library`; stderr log sink.
 - [x] Record every divergence in `docs/source-map.md`.

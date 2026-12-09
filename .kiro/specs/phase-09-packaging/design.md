@@ -5,7 +5,7 @@
 ```
 cargo build --release ─▶ platform skeleton ─▶ Qt deployment tool ─▶ self-containment check
                                                                           │
-   .dmg / installer+zip / AppImage  ◀── checksum ◀── launch-check.py ◀────┘
+   .dmg / installer+zip / AppImage  ◀── checksum ◀── cargo xtask launch-check ◀────┘
 ```
 
 Three scripts, one per platform, each a linear list of the steps above with
@@ -47,7 +47,7 @@ imports only `QtQuick3D`, which `qml/RowPlay/Replay/*.qml` already imports.
    errors in the deploy log) and nothing in rowplay-qt uses QtSql.
 5. Self-containment: every executable / `.dylib` in the bundle is scanned
    with `otool -l`; any reference to `QT_INSTALL_LIBS` fails the build.
-6. `launch-check.py` on `Contents/MacOS/rowplay-qt` under cocoa (the only
+6. `cargo xtask launch-check` on `Contents/MacOS/rowplay-qt` under cocoa (the only
    platform plugin `macdeployqt` deploys; a window flashes for ~2 s).
 7. `hdiutil create -format UDZO` and `shasum -a 256`.
 
@@ -81,7 +81,7 @@ imports only `QtQuick3D`, which `qml/RowPlay/Replay/*.qml` already imports.
      Windows 10 and 11 and is not copied.
    - Windows Update does not service these copies. Each release refreshes
      them with the Visual Studio it was built with (ADR 0012).
-5. `launch-check.py` on the staged exe (the `windows` platform).
+5. `cargo xtask launch-check` on the staged exe (the `windows` platform).
 6. `ISCC.exe` compiles `packaging/windows/rowplay-qt.iss` (`/DAppVersion`,
    `/DStageDir`, `/DOutDir`), and `Compress-Archive` packs the zip, both from
    the staged tree, so the two packages hold the same files.
@@ -118,7 +118,7 @@ imports only `QtQuick3D`, which `qml/RowPlay/Replay/*.qml` already imports.
    `EXTRA_PLATFORM_PLUGINS` = the two Wayland platform plugins and
    `EXTRA_QT_PLUGINS` = the three `wayland-*` plugin directories they
    dlopen, `VERSION` for the file name.
-5. `launch-check.py` on the AppImage (extract-and-run) with the xcb
+5. `cargo xtask launch-check` on the AppImage (extract-and-run) with the xcb
    platform; under `xvfb-run` with `QSG_RHI_BACKEND=opengl` and
    `LIBGL_ALWAYS_SOFTWARE=1` when there is no display (CI).
 6. `sha256sum` sidecar.
@@ -134,7 +134,7 @@ frames, so the driver is what makes "N frames" reachable. The gate's
 member check picks the new property up automatically (it scans `qml/` for
 `Settings.*` references).
 
-`launch-check.py` keeps only the variables a process needs to find its home
+`cargo xtask launch-check` keeps only the variables a process needs to find its home
 directory and a window system (`HOME`, `DISPLAY`, `XDG_RUNTIME_DIR`,
 `SystemRoot`, …), cuts `PATH` to the system directories, sets
 `ROWPLAY_EXIT_AFTER_FRAMES`, `QT_FORCE_STDERR_LOGGING=1` (Windows routes
