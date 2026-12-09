@@ -242,41 +242,54 @@ Item {
         renderStats.extendedDataCollectionEnabled: Settings.replayTrace
 
         environment: ExtendedSceneEnvironment {
-            backgroundMode: SceneEnvironment.SkyBox
+            backgroundMode: Replay.sportIndex === 0 ? SceneEnvironment.SkyMaterial
+                                                    : SceneEnvironment.SkyBox
+            skyMaterial: Replay.sportIndex === 0 ? rowingSky : null
             antialiasingMode: scene.msaa > 0 ? SceneEnvironment.MSAA
                                               : SceneEnvironment.NoAA
             antialiasingQuality: scene.msaa >= 4 ? SceneEnvironment.High
                                                  : SceneEnvironment.Medium
             tonemapMode: SceneEnvironment.TonemapModeFilmic
             exposure: 1.0
-            lightProbe: Texture { id: skyProbe }
+            // A light probe beside a SkyMaterial leaves the background
+            // undrawn, even with no image in it (Qt 6.12.1).
+            lightProbe: Replay.sportIndex === 0 ? null : skyProbe
             fog: Fog {
                 enabled: Replay.sportIndex === 0
                 depthEnabled: true
-                depthNear: 45
-                depthFar: 180
-                density: 0.35
+                // Haze over the whole basin: it starts at the boat and
+                // thickens early, so the near bank keeps its colour and the
+                // far bank, 240 to 300 m out, sits in the sky's horizon.
+                depthNear: 10
+                depthFar: 700
+                depthCurve: 0.6
+                density: 0.75
                 color: RowingStyle.fog
             }
         }
 
-        // The sky box and light probe: one committed, Qt-prefiltered probe
-        // per sport and scheme (ADR 0016). The SkiErg and BikeErg skies are
-        // Qt's procedural sky baked from the venue palette (issue #67), so no
-        // sport's first frame prefilters a sky.
+        // The sky and the light it gives (ADR 0016). The rowing venue's is
+        // RowingSky, which Qt renders and filters when the scheme changes.
+        // The SkiErg and BikeErg skies are Qt's procedural sky baked from
+        // the venue palette into one committed, prefiltered probe per scheme
+        // (issue #67), which Quick 3D only uploads.
+        RowingSky { id: rowingSky }
+        Texture { id: skyProbe }
         property string builtSkyKey: ""
         readonly property string skyKey: Replay.sportIndex + "/" + Replay.schemeDark
         onSkyKeyChanged: rebuildSky()
         function rebuildSky() {
             if (scene.builtSkyKey === scene.skyKey) return
             scene.builtSkyKey = scene.skyKey
-            // A committed, prefiltered probe: Quick 3D only uploads it.
+            if (Replay.sportIndex === 0) {
+                replayRoot.trace("sky.rebuild", "kind=material sport=" + replayRoot.traceSport())
+                skyProbe.source = ""
+                return
+            }
             replayRoot.trace("sky.rebuild", "kind=ktx sport=" + replayRoot.traceSport())
-            var name = Replay.sportIndex === 0
-                    ? (Replay.schemeDark ? "blue-hour" : "overcast")
-                    : (Replay.sportIndex === 1 ? "sky-ski-" : "sky-bike-")
-                      + (Replay.schemeDark ? "dark" : "light")
-            skyProbe.source = "qrc:/qt/qml/RowPlay/Environments/authored/" + name + ".ktx"
+            skyProbe.source = "qrc:/qt/qml/RowPlay/Environments/authored/"
+                    + (Replay.sportIndex === 1 ? "sky-ski-" : "sky-bike-")
+                    + (Replay.schemeDark ? "dark" : "light") + ".ktx"
         }
 
         PerspectiveCamera { id: camera; clipNear: 0.1; clipFar: 1000 }

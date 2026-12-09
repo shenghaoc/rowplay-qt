@@ -45,6 +45,7 @@ Node {
         id: glassMaterial
         baseColor: RowingStyle.dressingTint
         vertexColorsEnabled: true
+        emissiveFactor: RowingStyle.windowLight
         roughness: 0.12
         specularAmount: 1.0
     }
