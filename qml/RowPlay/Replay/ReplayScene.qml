@@ -227,6 +227,50 @@ Item {
     }
 
     // ---- 3D scene ----
+    // The water's mirror image (ADR 0016): the rowing scene again, from the
+    // camera mirrored in the water plane, at half the size, from the Medium
+    // tier up. It is never seen itself: the water samples it
+    // (RowingWater.qml). Content layers keep the two views apart. Layer 1 is
+    // the scene's alone (the water, which is not in its own reflection, the
+    // water's particles, and the key light that casts the shadow), and
+    // layer 2 is this view's (the key light again, without a shadow pass).
+    View3D {
+        id: mirrorView
+        readonly property bool wanted: Replay.sportIndex === 0 && Replay.effectiveQuality > 0
+        visible: false
+        width: scene.width / 2
+        height: scene.height / 2
+        importScene: scene.scene
+        camera: mirrorCamera
+        environment: SceneEnvironment {
+            backgroundMode: SceneEnvironment.SkyMaterial
+            // Its own sky: on OpenGL, a SkyMaterial that two views share
+            // is drawn wrongly in one of them (qt-bridges-notes). A quarter
+            // of the scene's cube is enough at this view's size.
+            skyMaterial: RowingSky { radianceMapSize: 256 }
+            fog: rowingHaze
+            // Linear writes the light this view gathers with no tonemap
+            // curve, so the scene's view tonemaps it once, with the water.
+            tonemapMode: SceneEnvironment.TonemapModeLinear
+            antialiasingMode: SceneEnvironment.NoAA
+        }
+        // Rust places it with every frame (camera::mirror_view): the
+        // scene's camera reflected in the water, with a projection whose
+        // near plane is the water, so nothing under the surface is drawn.
+        readonly property var pose: wanted ? Replay.mirrorCamera : null
+        onPoseChanged: {
+            var m = mirrorView.pose
+            if (!m || m.length < 22) return
+            mirrorCamera.position = Qt.vector3d(m[0], m[1], m[2])
+            mirrorCamera.lookAt(Qt.vector3d(m[3], m[4], m[5]))
+            mirrorCamera.projection = Qt.matrix4x4(m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13],
+                                                   m[14], m[15], m[16], m[17], m[18], m[19], m[20], m[21])
+        }
+        CustomCamera {
+            id: mirrorCamera
+            layers: ContentLayer.Layer0 | ContentLayer.Layer2
+        }
+    }
     View3D {
         id: scene
         // The scene fills the route; the transport floats over it.
@@ -255,6 +299,7 @@ Item {
             // undrawn, even with no image in it (Qt 6.12.1).
             lightProbe: Replay.sportIndex === 0 ? null : skyProbe
             fog: Fog {
+                id: rowingHaze
                 enabled: Replay.sportIndex === 0
                 depthEnabled: true
                 // Haze over the whole basin: it starts at the boat and
@@ -292,7 +337,15 @@ Item {
                     + (Replay.schemeDark ? "dark" : "light") + ".ktx"
         }
 
-        PerspectiveCamera { id: camera; clipNear: 0.1; clipFar: 1000 }
+        PerspectiveCamera {
+            id: camera
+            // camera::CLIP_NEAR and CLIP_FAR, which the mirror view repeats.
+            clipNear: 0.1
+            clipFar: 1000
+            // Layer 1 is this view's alone: the rowing water and the key
+            // light that casts the shadow (see mirrorView).
+            layers: ContentLayer.Layer0 | ContentLayer.Layer1
+        }
 
         // Key light (web SUN_OFFSETS, LookAtNode → DirectionalLight).
         Node { id: sunTarget; y: Replay.shadowTargetHeight }
@@ -300,8 +353,18 @@ Item {
             position: Qt.vector3d(Replay.sunOffset[0], Replay.sunOffset[1],
                                   Replay.sunOffset[2])
             target: sunTarget
+            // The mirror view's key light: the same light without the
+            // shadow, which would cost that view a second shadow pass. A
+            // camera's layers choose its lights as well as its models.
+            DirectionalLight {
+                visible: mirrorView.wanted
+                layers: ContentLayer.Layer2
+                color: keyLight.color
+                brightness: keyLight.brightness
+            }
             DirectionalLight {
                 id: keyLight
+                layers: ContentLayer.Layer1
                 color: Replay.sportIndex === 0 ? RowingStyle.key : Replay.skySun
                 brightness: Replay.sportIndex === 0 ? RowingStyle.keyBrightness : 1.2
                 castsShadow: !replayRoot.shadowsSuppressed
@@ -338,6 +401,10 @@ Item {
             tier: Replay.effectiveQuality
             cockpit: Replay.loadState !== "error" ? rigGroup : null
             rival: Replay.hasGhost && Replay.loadState !== "error" ? ghostRigGroup : null
+            layers: ContentLayer.Layer1
+            mirror: mirrorView.wanted ? mirrorView : null
+            viewSize: Qt.vector2d(scene.width * Screen.devicePixelRatio,
+                                  scene.height * Screen.devicePixelRatio)
         }
         RowingCourse { visible: Replay.sportIndex === 0 && Replay.loadState !== "error" }
         // Blender Phase 3: the banks, woodland and far bank around the basin.
@@ -612,6 +679,8 @@ Item {
         // 3D Particles on the lane nodes. Rust says when; Qt owns the rest.
         WaterEffects {
             id: waterEffects
+            // Not in the water's mirror image (ADR 0016).
+            layers: ContentLayer.Layer1
             liveLane: courseNode
             ghostLane: ghostCourseNode
             liveRig: rigGroup

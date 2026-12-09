@@ -17,6 +17,11 @@ Model {
     // The surface's material and its tile, for RowingWaterWell.
     readonly property CustomMaterial surface: surfaceMaterial
     readonly property real tileMetres: 100 * scale.x / waterNormal.scaleU
+    // The second view that draws the scene mirrored in the water plane, or
+    // null where the water shows no mirror image (the Low tier).
+    property Item mirror: null
+    // The main view's size in pixels.
+    property vector2d viewSize: Qt.vector2d(1, 1)
     source: "#Rectangle"
     // Qt primitives are 100 units wide. One scene unit remains one metre.
     scale: Qt.vector3d(60, 60, 1)
@@ -28,8 +33,10 @@ Model {
         shadingMode: CustomMaterial.Shaded
         fragmentShader: "rowing-water.frag"
 
-        // The PrincipledMaterial values the water had before the cockpit
-        // sank below it; Qt shades the custom material the same way.
+        // Without a mirror image (Low) these are the PrincipledMaterial
+        // values the water had before the cockpit sank below it, and Qt
+        // shades the custom material the same way. With one, the colour is
+        // the body under what the water reflects (rowing-water.frag).
         property color waterColor: RowingStyle.water
         property real metalness: 0.15
         property real roughness: water.tier === 0 ? 0.38 : 0.32
@@ -51,6 +58,18 @@ Model {
                 generateMipmaps: true
                 mipFilter: Texture.Linear
             }
+        }
+
+        // The mirror image (ADR 0016, "The rowing water"): the second view,
+        // sampled at each fragment's mirrored row and pushed sideways by
+        // the waves by `ripple`, added by Fresnel's law at `mirrorStrength`.
+        property bool mirrorOn: water.mirror !== null
+        property real ripple: 0.012
+        property real mirrorStrength: 0.85
+        property vector2d viewSize: water.viewSize
+        property TextureInput mirrorTexture: TextureInput {
+            enabled: water.mirror !== null
+            texture: Texture { sourceItem: water.mirror }
         }
 
         // The cockpit's opening, cut in the hull's own frame (x to the

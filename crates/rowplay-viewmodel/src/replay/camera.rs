@@ -13,7 +13,8 @@
 //!
 //! All maths runs in Rust inside `tick`; the result crosses the bridge as
 //! part of the flat frame (position, aim, field of view) and QML only
-//! assigns them. Damping uses [`rowplay_core::replay::motion::damp_factor`]
+//! assigns them. [`mirror_view`] is the rowing water's second camera, made
+//! from the first; it crosses as its own property. Damping uses [`rowplay_core::replay::motion::damp_factor`]
 //! so it is frame-rate independent, exactly as the web.
 
 use rowplay_core::models::Sport;
@@ -340,6 +341,104 @@ fn distance_squared(a: [f64; 3], b: [f64; 3]) -> f64 {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)
 }
 
+/// The scene camera's near clip plane, metres (`ReplayScene.qml`).
+pub const CLIP_NEAR: f64 = 0.1;
+/// The scene camera's far clip plane, metres (`ReplayScene.qml`).
+pub const CLIP_FAR: f64 = 1000.0;
+/// Floats in a [`mirror_view`]: position, aim, then the projection's 16.
+pub const MIRROR_VIEW_LEN: usize = 22;
+
+/// The view that draws the rowing water's mirror image: the camera
+/// reflected in the water plane (`y = 0`), with a projection whose near
+/// plane is the water.
+///
+/// Returns the mirrored position and aim (QML calls `lookAt` with the aim,
+/// as for the scene's camera) and the projection matrix in row-major order,
+/// OpenGL's convention (depth -1 to 1), which is what a Quick 3D
+/// `CustomCamera` takes.
+///
+/// The mirrored camera is under the water and looks up through it, so
+/// without help it would also draw what is under the surface: a buried
+/// blade, the hull below its waterline. The projection is the ordinary
+/// perspective one with its depth row replaced so that the near plane lies
+/// in the water plane (Lengyel, "Oblique View Frustum Depth Projection and
+/// Clipping", 2005): everything under the water is clipped, and the other
+/// three rows, which place a point on screen, are untouched. Where that
+/// plane cannot be built (the camera at or under the water, or looking
+/// straight up or down), the result is the ordinary projection.
+#[must_use]
+pub fn mirror_view(
+    position: [f64; 3],
+    aim: [f64; 3],
+    fov_degrees: f64,
+    aspect: f64,
+) -> [f64; MIRROR_VIEW_LEN] {
+    let eye = [position[0], -position[1], position[2]];
+    let target = [aim[0], -aim[1], aim[2]];
+    let aspect = if aspect.is_finite() && aspect > 0.0 {
+        aspect
+    } else {
+        1.0
+    };
+    let tangent = (fov_degrees.to_radians() / 2.0).tan();
+    let (near, far) = (CLIP_NEAR, CLIP_FAR);
+    let x_scale = 1.0 / (aspect * tangent);
+    let y_scale = 1.0 / tangent;
+    let depth_scale = -(far + near) / (far - near);
+    let depth_offset = -2.0 * far * near / (far - near);
+    let mut depth_row = [0.0, 0.0, depth_scale, depth_offset];
+
+    // The mirrored camera's axes in the world: right, up and back (it looks
+    // along minus back), with the world's +y as its up reference.
+    let forward = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
+    let length =
+        (forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]).sqrt();
+    let level = (forward[0] * forward[0] + forward[2] * forward[2]).sqrt();
+    if eye[1] < -1e-6 && length > 1e-9 && level > 1e-6 * length {
+        let back_y = -forward[1] / length;
+        // right = forward x up is level, so its y is 0; up = right x forward.
+        let right_y = 0.0;
+        let up_y = level / length;
+        // The water plane in the camera's space: the camera is on its
+        // negative side, and what the mirror shows is on its positive one.
+        let plane = [right_y, up_y, back_y, eye[1]];
+        // The corner of the far plane that lies furthest along the plane's
+        // normal, taken back through the ordinary projection.
+        let corner = [
+            plane[0].signum() / x_scale,
+            plane[1].signum() / y_scale,
+            -1.0,
+            (1.0 + depth_scale) / depth_offset,
+        ];
+        let reach = plane[0] * corner[0]
+            + plane[1] * corner[1]
+            + plane[2] * corner[2]
+            + plane[3] * corner[3];
+        if reach.is_finite() && reach > 1e-12 {
+            let scale = 2.0 / reach;
+            depth_row = [
+                plane[0] * scale,
+                plane[1] * scale,
+                plane[2] * scale + 1.0,
+                plane[3] * scale,
+            ];
+        }
+    }
+    let mut view = [0.0; MIRROR_VIEW_LEN];
+    view[..3].copy_from_slice(&eye);
+    view[3..6].copy_from_slice(&target);
+    view[6] = x_scale;
+    view[11] = y_scale;
+    view[14..18].copy_from_slice(&depth_row);
+    view[20] = -1.0;
+    for value in &mut view {
+        if !value.is_finite() {
+            *value = 0.0;
+        }
+    }
+    view
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -663,5 +762,110 @@ mod tests {
             state.position[1],
             rig_bike.height + COMPARISON_HEIGHT_CAP
         );
+    }
+
+    /// A world point through a [`mirror_view`]: its clip-space coordinates.
+    /// The camera's axes are built here from the cross products, the long
+    /// way round, not from the shortcuts `mirror_view` takes.
+    fn through_mirror(view: &[f64; MIRROR_VIEW_LEN], point: [f64; 3]) -> [f64; 4] {
+        let cross = |a: [f64; 3], b: [f64; 3]| {
+            [
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            ]
+        };
+        let unit = |v: [f64; 3]| {
+            let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            [v[0] / n, v[1] / n, v[2] / n]
+        };
+        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        let eye = [view[0], view[1], view[2]];
+        let forward = unit([view[3] - eye[0], view[4] - eye[1], view[5] - eye[2]]);
+        let right = unit(cross(forward, [0.0, 1.0, 0.0]));
+        let up = cross(right, forward);
+        let offset = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
+        let local = [
+            dot(offset, right),
+            dot(offset, up),
+            -dot(offset, forward),
+            1.0,
+        ];
+        let mut clip = [0.0; 4];
+        for (row, value) in clip.iter_mut().enumerate() {
+            *value = (0..4).map(|col| view[6 + row * 4 + col] * local[col]).sum();
+        }
+        clip
+    }
+
+    const CHASE_POSITION: [f64; 3] = [3.0, 2.4, 31.0];
+    const CHASE_AIM: [f64; 3] = [-1.0, 0.6, 26.0];
+
+    /// The mirror's pose is the camera's with the height negated.
+    #[test]
+    fn the_mirror_view_is_the_camera_reflected_in_the_water() {
+        let view = mirror_view(CHASE_POSITION, CHASE_AIM, 42.0, 1.5);
+        assert_eq!(view[..3], [3.0, -2.4, 31.0]);
+        assert_eq!(view[3..6], [-1.0, -0.6, 26.0]);
+    }
+
+    /// The near plane is the water: a point on it lands on depth -1, one
+    /// above it inside the frustum, one under it in front of the near plane.
+    /// Tolerance 1e-9 on a depth of order 1.
+    #[test]
+    fn the_mirror_view_clips_at_the_water() {
+        let view = mirror_view(CHASE_POSITION, CHASE_AIM, 42.0, 1.5);
+        for (x, z) in [(-1.0, 26.0), (-8.0, 12.0), (5.0, 20.0), (-40.0, -90.0)] {
+            let on = through_mirror(&view, [x, 0.0, z]);
+            assert!(on[3] > 0.0, "the point is in front of the camera");
+            assert!(
+                (on[2] / on[3] + 1.0).abs() < 1e-9,
+                "water at ({x}, {z}): {on:?}"
+            );
+            let above = through_mirror(&view, [x, 0.4, z]);
+            assert!(above[2] / above[3] > -1.0, "above the water at ({x}, {z})");
+            assert!(
+                above[2] / above[3] < 1.0,
+                "inside the far plane at ({x}, {z})"
+            );
+            let under = through_mirror(&view, [x, -0.2, z]);
+            assert!(under[2] / under[3] < -1.0, "under the water at ({x}, {z})");
+        }
+    }
+
+    /// Only the depth row differs from the ordinary projection, so a point
+    /// lands on the same pixel. The expected rows are written out from the
+    /// field of view: 1 / (aspect * tan(21 deg)) and 1 / tan(21 deg).
+    #[test]
+    fn the_mirror_view_keeps_the_perspective() {
+        let view = mirror_view(CHASE_POSITION, CHASE_AIM, 42.0, 1.5);
+        let tangent = 21.0_f64.to_radians().tan();
+        let expected_x = [1.0 / (1.5 * tangent), 0.0, 0.0, 0.0];
+        let expected_y = [0.0, 1.0 / tangent, 0.0, 0.0];
+        for col in 0..4 {
+            assert!((view[6 + col] - expected_x[col]).abs() < 1e-12);
+            assert!((view[10 + col] - expected_y[col]).abs() < 1e-12);
+        }
+        assert_eq!(view[18..22], [0.0, 0.0, -1.0, 0.0]);
+    }
+
+    /// With no water plane to clip at, the projection is the ordinary one:
+    /// depth row (0, 0, -(f + n) / (f - n), -2fn / (f - n)) for n = 0.1 and
+    /// f = 1000, which is (0, 0, -1.00020002..., -0.20002000...).
+    #[test]
+    fn the_mirror_view_falls_back_to_the_ordinary_projection() {
+        let ordinary = [0.0, 0.0, -1000.1 / 999.9, -200.0 / 999.9];
+        let cases = [
+            mirror_view([3.0, 0.0, 31.0], CHASE_AIM, 42.0, 1.5),
+            mirror_view([3.0, -1.0, 31.0], CHASE_AIM, 42.0, 1.5),
+            mirror_view([3.0, 2.4, 31.0], [3.0, 0.0, 31.0], 42.0, 1.5),
+        ];
+        for view in cases {
+            for col in 0..4 {
+                assert!((view[14 + col] - ordinary[col]).abs() < 1e-12, "{view:?}");
+            }
+        }
+        let odd = mirror_view(CHASE_POSITION, CHASE_AIM, 42.0, f64::NAN);
+        assert!(odd.iter().all(|value| value.is_finite()));
     }
 }

@@ -16,13 +16,7 @@ Node {
     id: environment
     required property int tier
 
-    PrincipledMaterial {
-        id: landMaterial
-        baseColor: RowingStyle.landTint
-        vertexColorsEnabled: true
-        roughness: 0.95
-        specularAmount: 0.2
-    }
+    RowingLandMaterial { id: landMaterial }
     PrincipledMaterial {
         id: farMaterial
         baseColor: RowingStyle.farTint
