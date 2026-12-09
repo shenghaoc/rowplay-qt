@@ -49,7 +49,7 @@ not create an exception for this new athlete-roadmap decision.
    hand scale, equipment radius, deformation and visual inspection, not from
    existing joint-target tolerances.
 4. **Audit V4, experiment, then stop for the owner.** The
-   [Phase 5 spec](../../.kiro/specs/blender-05-athlete-contact/tasks.md) retains
+   [Phase 5 records](../blender-phase5-contact-audit.md) retain
    the evidence chronology, required phase captures, geometry/proportion and
    rigging/deformation checklist, and material/normal-only Qt experiment.
    Recommend retain/presentation improvement, substantial Blender refinement,
@@ -59,7 +59,7 @@ not create an exception for this new athlete-roadmap decision.
    the approved route and calibrate contact against the actual final hand
    mesh, never by blindly inheriting V4 helper offsets.
 5. **Phase 6 follows the chosen and implemented final athlete.** The
-   [hero-fit spec](../../.kiro/specs/blender-06-hero-fit/tasks.md) integrates
+   [hero-fit record](../blender-phase6-hero-fit.md) integrates
    athlete, seat, rails, stretcher, cockpit, riggers, oars/poles and shell/
    machine. Phase 6's acceptance is numerical: every measured row has a
    bound and its source, or says why it has none, and Phase 5's
@@ -87,13 +87,14 @@ not create an exception for this new athlete-roadmap decision.
 6. **Phase 7 follows Phase 6's numerical acceptance, once merged** (owner
    decision 2026-12-11); it does not wait for the photographic calibration,
    which is #259's. The
-   [water-polish outline](../../.kiro/specs/blender-07-water-polish/tasks.md)
+   [water-polish record](../blender-phase7-water-effects.md)
    owns wake, foam, spray and final water interaction polish. It may consume
    authoritative replay motion, but may not invent independent speed/distance
    models, scroll the world or compensate for circular-course compression.
 7. **Preserve contracts unless the audit proves the contract encodes the
-   defect.** Preserve authoritative replay state, stroke timing, the 225-float
-   frame, replay-driven pose, rig/contact semantics and hand/oar and hand/pole
+   defect.** Preserve authoritative replay state, stroke timing, the 241-float
+   frame ([ADR 0025](0025-deformation-block-in-the-frame.md); 225 floats when
+   this was written), replay-driven pose, rig/contact semantics and hand/oar and hand/pole
    relationships. If skeleton semantics, helper placement, digit chains,
    contact geometry or another fixed contract makes correct rendered contact
    impossible, stop and present an architectural decision with evidence and
@@ -131,7 +132,7 @@ SkiErg defects must not be represented as current measurements.
 ADR 0016 is unchanged in text; this decision supersedes only its athlete
 consequence. Its Direction C, generated-sky, asset-source, MIT asset/GPL tooling,
 Phase 3 environment and Phase 4 dressing decisions are not superseded. ADR 0002
-is unchanged. The roadmap, source map, Phase 5–7 specs and agent guide refer to
+is unchanged. The roadmap, source map and Blender Phase 5 records refer to
 ADR 0017 for the new sequence, ADR 0016 for asset sources and ADR 0002 for
 licensing/provenance. No general in-place amendment exception is introduced.
 

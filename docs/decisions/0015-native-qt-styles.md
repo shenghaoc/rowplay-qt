@@ -197,8 +197,8 @@ behaviour mapped to Qt API, and what stays ours.
     including shortcuts and the documented Japanese/English role-title
     exception (#80; since 2026-12-02 the titles follow the UI language,
     ADR 0013).
-  - Original system preferences were visibly restored. T9.3 and T9.4 are
-    complete. This is native debug-app evidence, not release-package
+  - Original system preferences were visibly restored. The native macOS
+    gates and the System Settings and menu check are complete. This is native debug-app evidence, not release-package
     approval; platform-owned animation and disabled-colour exceptions
     remain unchanged.
 - **Windows:** CI's captures in a real window (D3D11), both styles, light

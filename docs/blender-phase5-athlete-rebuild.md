@@ -7,6 +7,8 @@ measured natively ([Deformation](#deformation)); what weights cannot do is
 listed there, and nothing is accepted by being measured. Layer C and the
 final contact calibration have not started. ADR 0021's approved Route 3A is
 used; Route 4 has not been invoked.
+What remains of Phase 5 is tracked in [#259](https://github.com/shenghaoc/rowplay-qt/issues/259); the
+rules its work follows are in [Rules and what remains](#rules-and-what-remains).
 
 In this document "the athlete" is the modelled one. "The old athlete" is
 the copy of the web's hero athlete that the app drew before it, removed at
@@ -758,3 +760,60 @@ accepted:
   forearm up to 69.6° about their own axes in one step, at three steps of
   the cycle on each arm, and the shoulder is twisted past 90° on 197 to 199
   steps.
+
+## Rules and what remains
+
+Phase 5 is built and merged. What remains of it is tracked in
+[#259](https://github.com/shenghaoc/rowplay-qt/issues/259): the Layer C items still open, the clavicle's share of the arm's
+swing, the flexed hip's crease, the forearm twist joints, the RowErg and the
+BikeErg on the reference-clip scheme, and the final inspection of the look.
+ADR 0017 governs the Phase 5–7 sequence, ADR 0021 the source and budget, ADR
+0022 the posing and ADR 0025 the frame. Route 4 (an owner-authored sculpt)
+needs a further owner decision.
+
+### Rules
+
+- Rust owns meaning and replay truth; Qt/QML owns the runtime presentation
+  object graph; Blender + Qt tooling owns authored and renderable assets.
+  Replay state and timing, the 241-float frame
+  ([ADR 0025](decisions/0025-deformation-block-in-the-frame.md): 225 floats
+  plus the 16-float deformation block), replay-driven pose and the
+  grip/contact semantics are preserved unless separately decided. Phase 5
+  authorizes no new animation architecture. If a skeleton, helper or contact
+  contract itself encodes a defect, stop and record an architectural
+  decision before changing it (ADR 0017).
+- The athlete is posed in Rust from its own proportions
+  ([ADR 0022](decisions/0022-athlete-posed-in-rust.md)): the trunk mapped
+  through bone roles, analytic two-bone IK with poles and joint limits, the
+  grip closure, every step a function of the step alone, and targets derived
+  from the athlete's measured reach, never fitted. Where
+  [its amendment](decisions/0022-athlete-posed-in-rust.md#amendment-accepted-2026-12-10-keyframed-reference-strokes-for-the-skierg)
+  applies, a reference clip carried in the GLB is sampled in Rust with an IK
+  layer for the contacts, and Qt never plays it. The frame carries the
+  skin's deformation, eight corrective shape weights and two shoulder
+  helpers' rotations, computed in Rust (ADR 0025).
+- Correct each defect in the layer that owns it. Arbitrary QML-node
+  offsets, inflated grip radii, finger limits raised without evidence and
+  skin weights chosen to force a count are not corrections. Helper parity
+  and digit-contact counts do not prove contact of the deformed skin.
+- Calibrate helpers, digit chains and contact assumptions against the final
+  mesh; do not inherit the old athlete's helper offsets or contact geometry.
+- The seat/pelvis reference, the shell, cockpit, seat, rails, stretcher and
+  riggers are Phase 6's ([record](blender-phase6-hero-fit.md)); the boat is
+  fitted once. An athlete change that moves them records a hero-fit mismatch
+  (`cargo xtask hero-fit`) instead of fitting the boat again.
+- Raw evidence dumps stay out of the repository, and generated JSON that
+  stays is written one record per line.
+
+### Views and phases for contact evidence
+
+At each phase: ordinary chase/replay framing, a hand close-up and the
+equipment surface, with a skeleton or helper overlay where useful. Floating
+hands, intersection, a grip through the palm, fingers failing to wrap and
+implausible wrist orientation must be clearly resolved.
+
+| Sport | Minimum phases |
+| --- | --- |
+| RowErg | Catch; mid-drive; finish; recovery / half slide. |
+| SkiErg | Pre-plant approach; plant/contact; loaded pull; pole release; recovery. |
+| BikeErg | Representative replay phases as the control, both hands. |

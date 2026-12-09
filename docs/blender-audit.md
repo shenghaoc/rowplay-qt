@@ -61,7 +61,7 @@ distance/1000 turns and is not valid unchanged-motion evidence.
 Opaque alpha and image variance are checked before visual inspection. Early
 failed integration runs are not acceptance evidence. Current unchecked work
 and platform gaps are listed in
-[the Phase 1 task list](../.kiro/specs/blender-01-pipeline/tasks.md).
+[the roadmap's Phase 1 record](roadmap.md#blender-phase-1-direction-c-pipeline-complete).
 
 ## Linux results
 

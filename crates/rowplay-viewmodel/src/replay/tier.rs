@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Quality-tier settings resolver (Phase 5c spec R1).
+//! Quality-tier settings resolver (Phase 5c).
 //!
 //! Maps `RenderQuality` + sport to a plain-data struct the QML scene binds:
 //! shadow on/off, shadow map size, MSAA samples, the list of environment

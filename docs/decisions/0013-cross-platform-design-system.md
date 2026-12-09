@@ -181,7 +181,7 @@ A second pass took rules the Apple and GNOME guidelines had not covered
 from Microsoft's Windows and Fluent guidance (WinUI as the reference), the
 KDE HIG and HarmonyOS's width breakpoints, each checked against the code
 first. The decisions above gained the round's rules where they belong;
-the spec's "Round 2" tasks (T8–T12) record how each was checked.
+the roadmap's "Round 2" records how each was checked.
 
 **Adopted:** a two-tone focus ring; high contrast drawn in the system
 palette's colour pairs; a text floor (12 px on Windows and Linux, 11 px on
@@ -279,8 +279,8 @@ the M3 items:
 Not adopted, as the round planned: ripples, Roboto, elevation, M3
 Expressive and the Material style.
 
-The details and the per-PR record are in `.kiro/specs/ui-native-styles/`
-and `docs/design-system.md`.
+The details and the per-PR record are in `docs/roadmap.md` ("Native Qt
+styles") and `docs/design-system.md`.
 
 ## Application menu titles (2026-12-02, #80)
 

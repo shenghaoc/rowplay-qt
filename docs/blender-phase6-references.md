@@ -2,7 +2,7 @@
 
 Phase 6 compares the athlete and boat with real single-scull photographs at
 the catch, the finish and the recovery at half slide
-([spec](../.kiro/specs/blender-06-hero-fit/tasks.md), "Real-world visual
+([record](blender-phase6-hero-fit.md), "Real-world visual
 acceptance"). This page is the reference set. It holds **links and our own
 judgements only**: the photographs are not vendored, traced, cropped,
 redrawn or modelled from, and no runtime or authored asset takes anything
@@ -81,7 +81,7 @@ inboard, oar length and overlap to, for a man in a single (the athlete is a
 | Oar length | 288–290 cm | British Rowing, as above | the end of the grip to the blade's tip (Concept2's definition) |
 
 The dry run on `main`'s rig
-([tasks.md](../.kiro/specs/blender-06-hero-fit/tasks.md), "Dry run") is
+([record](blender-phase6-hero-fit.md#dry-run-2026-12-10-not-acceptance), "Dry run") is
 **out of bounds** on three of them:
 
 - **Span:** 1.760 m between the pins, 16 cm wider than 160 cm.
@@ -175,7 +175,7 @@ stands a fixed 0.110 m over the pad's crest at every phase
 (`ROW_PELVIS_OVER_SEAT`) and the pelvis pitches forward, swinging the
 sitting bones up; at mid-drive, the finish and half slide the skin
 presses 18, 17 and 12 mm into the pad's surface under it. All four are
-tracked in #259 ([tasks.md](../.kiro/specs/blender-06-hero-fit/tasks.md)).
+tracked in #259 ([record](blender-phase6-hero-fit.md)).
 
 The ends, measured in the same photographs (the hull's coloured band per
 image column, read from the published files in a browser): in Ruder-EM

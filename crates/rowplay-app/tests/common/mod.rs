@@ -72,7 +72,7 @@ pub fn assert_rendered(width: usize, height: usize, pixels: &[u8], what: &str) {
 }
 
 /// A luminance change a shadow must exceed: the 3D capture noise bound's
-/// channel delta (AGENTS.md, "Working efficiently").
+/// channel delta (CONTRIBUTING.md, "Reading captures").
 const SHADOW_NOISE_DELTA: f64 = 4.0;
 
 /// Asserts that the key light's shadow renders, from two grabs of the same
@@ -138,7 +138,7 @@ pub fn assert_shadows(width: usize, height: usize, shadowed: &[u8], unshadowed: 
 }
 
 /// A channel change an instanced draw must exceed: twice the 3D capture
-/// noise bound's channel delta (AGENTS.md, "Working efficiently").
+/// noise bound's channel delta (CONTRIBUTING.md, "Reading captures").
 const INSTANCE_NOISE_DELTA: u8 = 8;
 
 /// The pixels the venue's instanced draws must cover in the SkiErg capture.

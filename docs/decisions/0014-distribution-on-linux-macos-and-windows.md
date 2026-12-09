@@ -7,7 +7,7 @@ Status: accepted (2026-09-24)
 [ADR 0012](0012-packaging-route.md) chose the packaging route on all three
 platforms and a draft release "with every artifact and a combined
 `SHA256SUMS`". When Phase 9 landed (#35), a narrower distribution policy
-went into the roadmap, the README, the Phase 9 spec and `release.yml`
+went into the roadmap, the README and `release.yml`
 instead. Under it the Linux AppImage was the only distributed artifact. The
 macOS `.dmg` and the Windows installer and portable `.zip` were built and
 launch-checked in CI but not attached to releases. Their rendering
@@ -110,7 +110,7 @@ What each platform has behind it on 2026-09-24:
 
 ## Consequences
 
-- The README, the roadmap's Phase 9 record, AGENTS.md, the Phase 9 spec and
+- The README, the roadmap's Phase 9 record, `docs/ci-and-releases.md` and
   qt-bridges-notes #17 now say "three platforms", with Windows marked
   CI-verified only.
 - A Windows regression that CI cannot see can reach users. The release notes

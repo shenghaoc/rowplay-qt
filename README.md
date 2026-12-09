@@ -345,18 +345,24 @@ item of the application menu.
 ## Layout
 
 ```
-crates/rowplay-core       pure domain logic (no Qt, no I/O)
-crates/rowplay-platform   services behind traits with mocks (no Qt)
-crates/rowplay-viewmodel  Qt-free UI logic: navigation, dates, settings, screens
-crates/rowplay-app        qtbridge binary, QML shell, Qt Quick 3D
-crates/rowplay-fixtures   dev-only loader for tests/fixtures
-qml/                      QML modules            tests/fixtures/  rowplay-studio data
-assets/  i18n/  tools/    assets, Qt Linguist catalogues, pipeline scripts
-docs/                     roadmap, source map, Qt Bridges notes, ADRs
-.kiro/specs/              per-phase requirements / design / tasks
+crates/rowplay-core/       pure domain logic; no Qt, no I/O beyond parsing byte slices
+crates/rowplay-platform/   services behind traits with mocks: token store, cache, Concept2 client, preferences, sync, paths
+crates/rowplay-viewmodel/  Qt-free UI logic: navigation state, locale date display, settings options, screen view models
+crates/rowplay-app/        the binary: qtbridge backend objects, QML shell, Qt Quick 3D (build.rs runs rcc + lrelease)
+crates/rowplay-fixtures/   dev-only loader for tests/fixtures
+crates/xtask/              dev tasks (cargo xtask): launch-check, the Blender pipeline runner, hero-fit
+qml/                       QML modules (RowPlay/qmldir, Main.qml, Theme/Tr singletons, screens) + rowplay.qrc
+assets/                    vendored .glb / textures / icon with provenance (ASSET_PROVENANCE.md)
+packaging/                 macOS Info.plist, Linux .desktop + AppStream, Windows Inno Setup script
+i18n/                      ID-based Qt .ts catalogues, maintained directly
+tools/                     packaging and CI scripts + the Blender asset pipeline; tools/package/ builds the installers
+tests/fixtures/            plain-data test fixtures + manifest.json (SHA-256) + PROVENANCE.md
+docs/                      architecture, CI and releases, roadmap, design system, Qt Bridges notes, source map, ADRs
+reference/                 optional, git-ignored checkouts of rowplay and rowplay-studio to read (never committed)
 ```
 
-`AGENTS.md` is the canonical guide for contributors and coding agents.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and submit
+changes.
 
 ## Licence
 

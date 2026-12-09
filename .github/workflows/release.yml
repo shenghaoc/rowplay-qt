@@ -10,15 +10,15 @@
 # cannot rot unexercised; nightly on main; on manual dispatch; and on a `v*`
 # tag, where the artifacts are also attached to a *draft* GitHub release for
 # the author to publish — the only route by which a release artifact is ever
-# published (AGENTS.md).
+# published (docs/ci-and-releases.md).
 #
 # A pull request packages Linux only. The macOS and Windows packages are
 # built nightly, on dispatch and on tags: every Cargo.lock bump touches a
 # packaging input, and the macOS leg is where runners are scarcest (#159's
 # macOS package job was never acquired and the run failed after 15
 # minutes). Dispatch this workflow on the branch to package all three
-# before merging a Qt or qtbridge bump (AGENTS.md, "Packaging and
-# releases").
+# before merging a Qt or qtbridge bump (docs/ci-and-releases.md,
+# "Packaging and releases").
 name: Release
 
 on:
@@ -101,7 +101,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           # Only main saves; a pull request, a branch dispatch or a tag run
-          # restores main's cache (AGENTS.md, "Continuous integration").
+          # restores main's cache (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install Qt 6.11
         uses: jurplel/install-qt-action@v4

@@ -24,11 +24,11 @@ expect() {
 }
 
 # Docs-only: no Rust, Qt or visual gate.
-expect false "PR #135's paths (docs/, .kiro/, AGENTS.md, tools/blender/README.md)" \
+expect false "docs/, root Markdown, a tool README" \
   docs/roadmap.md docs/decisions/0017-athlete-contact.md docs/blender-audit.md \
-  .kiro/specs/blender-05-athlete-contact/tasks.md AGENTS.md tools/blender/README.md
+  AGENTS.md CONTRIBUTING.md tools/blender/README.md
 expect false "tools/README.md" tools/README.md
-expect false "root README, shims" README.md CLAUDE.md GEMINI.md
+expect false "root README" README.md
 expect false "licences" LICENSE LICENSES/MIT.txt LICENSES/GPL-3.0-or-later.txt
 expect false "pull request template" .github/pull_request_template.md
 

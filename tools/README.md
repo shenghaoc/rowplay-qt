@@ -8,7 +8,7 @@ tasks live in the workspace as `crates/xtask`, run as `cargo xtask <task>`
 | Script | Purpose |
 | --- | --- |
 | `package/macos.sh`, `package/linux.sh`, `package/windows.ps1` | Phase 9 packaging (ADR 0012): release build → platform bundle (`macdeployqt` / `linuxdeploy` + Qt plugin / `windeployqt` + Inno Setup) → launch check (`cargo xtask launch-check`) → `.dmg` / `.AppImage` / installer + zip under `dist/`, each with a `.sha256`. `.github/workflows/release.yml` runs all three. |
-| `ci/change-scope.sh` (+ `ci/test-change-scope.sh`) | The CI workflow's docs-only classifier: prints `code=true` or `code=false` for a change list on stdin or for `--diff <base-ref>`. The test script pins its cases, renames through git included; CI runs it before every classification (AGENTS.md, "Continuous integration"). Bash and git only. |
+| `ci/change-scope.sh` (+ `ci/test-change-scope.sh`) | The CI workflow's docs-only classifier: prints `code=true` or `code=false` for a change list on stdin or for `--diff <base-ref>`. The test script pins its cases, renames through git included; CI runs it before every classification (`docs/ci-and-releases.md`, "Docs-only pull requests"). Bash and git only. |
 | `blender/` | The Blender asset pipeline (generation, export and validation of the committed replay assets), driven by `cargo xtask blender <part>`. See `tools/blender/README.md`. |
 
 No script here executes rowplay's TypeScript: rowplay is read as source,
