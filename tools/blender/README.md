@@ -333,10 +333,11 @@ the accepted Route 3A source exception and **60,000 exported-triangle target /
 75,000 hard ceiling** for the entire athlete. Reject exports above 75k;
 60,001–75,000 needs measured justification. Regional allocations are guidance,
 not independent hard caps or minimums; the old 40k proposal is inactive.
-Phase 5.4 is authorized, not complete. There is one athlete, the modelled
+Phase 5 is merged; what remains of it is tracked in
+[#259](https://github.com/shenghaoc/rowplay-qt/issues/259). There is one athlete, the modelled
 one, and the app draws it (ADR 0022); git history holds the Phase 5.1–5.3
 audit input it replaced. Follow the
-[Phase 5 work order](../../.kiro/specs/blender-05-athlete-contact/tasks.md).
+[Phase 5 rules](../../docs/blender-phase5-athlete-rebuild.md#rules-and-what-remains).
 The final reviewed `.blend` owns anatomy, rig/helpers and all new skin weights.
 The exporter validates/exports it; no Python body generator or region-scaling
 adaptation of the old athlete is authorized. Ordinary builds consume the committed GLB. Native deformation acceptance must precede final actual-skin
@@ -405,11 +406,11 @@ The authoritative source is `assets/replay/authored/rowplay-athlete.blend`,
 with the exact approved CC0 base under `authored/sources/`. See ADR 0021 and
 ASSET_PROVENANCE.md for the narrow CC0 + MIT exception. The saved .blend owns
 geometry, UVs, materials, rig and weights; **there is no human generator**.
-Its contact and native deformation are not accepted: do not mark Phase 5
-complete. Its shoulder weights have been refined and measured; Layer C
-waits for the owner's decision on its design.
-`docs/blender-phase5-athlete-rebuild.md` records the open items and the
-remaining visual defects.
+Phase 5 is merged; the final acceptance of its look, the Layer C items
+still open and the other remaining defects are tracked in
+[#259](https://github.com/shenghaoc/rowplay-qt/issues/259).
+`docs/blender-phase5-athlete-rebuild.md` records the measurements and the
+rules.
 
 Use the reviewed source SHA recorded in the recipe below. MANIFEST.json's
 `athlete` record names
@@ -424,8 +425,10 @@ bytes on every OS (Windows, 2026-12-09).
 
 The source holds exactly two objects, `rowplayAthlete` and
 `rowplay-athlete-root`, saved in the rest pose with no action. The body is
-posed in Rust (ADR 0022), so the source carries no animation and the export
-none either.
+posed in Rust (ADR 0022), so the source carries no animation of its own;
+the one exception is the SkiErg's reference strokes, keyframed here and
+carried in the GLB as glTF animation that Rust samples and Qt never plays
+(ADR 0022's amendment).
 
 The export multiplies the athlete's look into its vertex colours
 (`athlete_look.py`, called by the exporter; the source keeps its plain

@@ -1448,7 +1448,7 @@ fn main() {
 /// Bundles the venue surface textures — the Poly Haven set derivatives and
 /// the bake's procedural maps — as a fourth binary resource under
 /// `/qt/qml/RowPlay/Environments/…`, mirroring the `assets/replay` layout
-/// the venue components' texture URLs point at (Phase 6b spec R3.1). Not a QML
+/// the venue components' texture URLs point at (Phase 6b). Not a QML
 /// module: plain resources the scene's `Texture { source }` bindings load.
 fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) {
     let replay = manifest_dir

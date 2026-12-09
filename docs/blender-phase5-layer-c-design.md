@@ -318,7 +318,7 @@ the tip, the pole's direction, the hand's frame, the wrist, the arm.
   body, 40.5 mm below the grip's top, where a real strap leaves the grip.
   Moving it there would shorten the solver's pole by about 40.5 mm and
   change the pull; it is not done
-  ([Phase 6's spec](../.kiro/specs/blender-06-hero-fit/tasks.md)).
+  ([#259](https://github.com/shenghaoc/rowplay-qt/issues/259), "Known departures").
 
 The replay's state, the stroke's timing and the frame are untouched. The
 law changes where the arm and the pole are within the cycle, and nothing

@@ -91,7 +91,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           # Only main saves; a pull request, a branch dispatch or a tag run
-          # restores main's cache (AGENTS.md, "Continuous integration").
+          # restores main's cache (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install Qt 6.11
         uses: jurplel/install-qt-action@v4

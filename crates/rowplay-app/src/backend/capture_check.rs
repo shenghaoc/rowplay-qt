@@ -52,8 +52,8 @@ pub const STALE_TILE_SHARE: f64 = 0.2;
 const TILE: usize = 16;
 
 /// A tile changed when one of its mean channels moved by more than this: twice
-/// the 3D capture noise bound's channel delta (AGENTS.md, "Working
-/// efficiently"), and a mean over 256 pixels moves far less with noise.
+/// the 3D capture noise bound's channel delta (CONTRIBUTING.md,
+/// "Reading captures"), and a mean over 256 pixels moves far less with noise.
 const TILE_DELTA: f32 = 8.0;
 
 /// Every third pixel in each direction is enough to find a dominant colour.

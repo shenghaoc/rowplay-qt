@@ -8,7 +8,7 @@ files, so the commands below are those of the time: run them at the audit's
 commit.
 
 Scope: [ADR 0017](decisions/0017-athlete-contact-truth-and-hero-fit.md),
-[Phase 5 tasks](../.kiro/specs/blender-05-athlete-contact/tasks.md), and issue
+[Phase 5's rules](blender-phase5-athlete-rebuild.md#rules-and-what-remains), and issue
 [#130](https://github.com/shenghaoc/rowplay-qt/issues/130). This report stops
 before Phase 5.2. It is a contact investigation, not acceptance of V4 or a
 retain/refine/replace recommendation.
@@ -354,7 +354,7 @@ arbitrary QML offsets, inflated grip radii, increased finger limits without
 evidence, or skin-weight edits made merely to force numerical contact. Future
 acceptance must rerun the actual-skin instrument and native Qt phase evidence;
 helper parity alone cannot establish it. These guardrails also live in the
-[Phase 5 workflow](../.kiro/specs/blender-05-athlete-contact/tasks.md#stop-after-phase-51).
+[Phase 5's rules](blender-phase5-athlete-rebuild.md#rules).
 
 The stop condition remains: **Phase 5.0 complete; Phase 5.1 investigation
 complete; rendered hand contact NOT accepted; Phase 5.2+ NOT started.** The

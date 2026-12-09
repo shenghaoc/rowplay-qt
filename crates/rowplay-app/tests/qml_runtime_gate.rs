@@ -129,7 +129,7 @@ fn remove_stale_captures(dir: &Path) {
     }
 }
 
-/// The walk's profile, `ROWPLAY_GATE_PROFILE` (AGENTS.md, "Gate profiles";
+/// The walk's profile, `ROWPLAY_GATE_PROFILE` (CONTRIBUTING.md, "Gate profiles";
 /// the app's `backend::gate` holds each profile's steps).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Profile {
@@ -275,7 +275,7 @@ fn contrast_ratio(a: &str, b: &str) -> f64 {
 }
 
 /// A measured ratio as the docs state it: truncated, never rounded up
-/// (AGENTS.md: WCAG does not round).
+/// (CONTRIBUTING.md: WCAG does not round).
 fn truncated(ratio: f64, decimals: i32) -> String {
     let scale = 10_f64.powi(decimals);
     let places = usize::try_from(decimals).unwrap_or(0);

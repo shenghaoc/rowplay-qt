@@ -307,8 +307,8 @@ audit's stage 3 fixed the bike (two constants, `rig_phase_parity_bike` green).
    workspace-wide (serde_json's `float_roundtrip` feature) plus the property
    pin `crates/rowplay-fixtures/tests/float_roundtrip.rs` — every float
    literal in every fixture must read back bit-identical to its nearest
-   double — and the AGENTS.md rule it motivates (the harness is a suspect
-   equal to the port). After it, every
+   double — and the rule it motivates: the harness is a suspect equal to
+   the port. After it, every
    recorded timeline field, aggregate and pose field agreed at 1e-10 with no
    port change — the production intensity/fatigue/drive-fraction composition
    is confirmed against the web pipeline, not just its own unit pins.
@@ -1434,8 +1434,8 @@ approach windows (0.977 m / 0.033 m) against the documented
 - The workspace parses floats exactly (serde_json's `float_roundtrip`,
   pinned by `float_roundtrip.rs`): serde_json's default parser is off by
   1 ULP on long literals, which silently perturbs every parity
-  comparison's inputs — the harness is a suspect equal to the port
-  (AGENTS.md). With exact doubles the stroke-model port agrees at 1e-10
+  comparison's inputs — the harness is a suspect equal to the port.
+  With exact doubles the stroke-model port agrees at 1e-10
   (ranking 5).
 - Open: rankings 6–10, and re-covering the `replay-*-parity` surfaces by
   reading the web's source (the evidence rule at the top).
@@ -1469,7 +1469,7 @@ that DO capture the 3D scene:
   - Both walks predate the gate's frame driver and 15-tick settle
     (2026-09-24), and either difference is a suspect.
   - Since #102 the gate checks every replay grab and refuses a transparent,
-    flat or previous-sport capture (AGENTS.md, "Gate profiles"), so a bad
+    flat or previous-sport capture (CONTRIBUTING.md, "The capture check"), so a bad
     hardware capture fails the walk instead of entering a baseline.
 - macOS in a real window: `QT_QPA_PLATFORM=cocoa QSG_RHI_BACKEND=metal
   ROWPLAY_PHASE_SHOTS=1 ROWPLAY_SMOKE_SCREENSHOT_DIR=…

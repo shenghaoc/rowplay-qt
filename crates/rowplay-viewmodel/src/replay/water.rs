@@ -11,7 +11,7 @@
 //! the replay's, through the course mapping of [`super::course`].
 //!
 //! Values are read from the web's `renderer3d.ts` at the pin `173c6fa`
-//! (`.kiro/specs/blender-07-water-polish/design.md`, section 5).
+//! (`docs/blender-phase7-water-effects.md`, section 5).
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::quality::QualityBudgets;

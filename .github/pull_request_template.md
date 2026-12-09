@@ -1,6 +1,6 @@
 ## Scope
 
-<!-- Which phase or fix; link the .kiro spec. -->
+<!-- Which phase or fix; link the roadmap entry or issue. -->
 
 ## Validation
 
@@ -16,7 +16,7 @@
 
 ## Documentation (P1 review item)
 
-- [ ] `docs/roadmap.md` status and the phase's `.kiro/specs/` tasks updated
+- [ ] `docs/roadmap.md` status and open steps updated
 - [ ] `docs/qt-bridges-notes.md` updated with any Qt Bridges friction, bug or missing feature (with a minimal repro)
 - [ ] ADR added under `docs/decisions/` for any architectural decision, in particular anything that would need C++
 - [ ] `ASSET_PROVENANCE.md` / `tests/fixtures/PROVENANCE.md` updated for vendored assets or fixtures

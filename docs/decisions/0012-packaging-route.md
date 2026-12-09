@@ -129,8 +129,8 @@ One script per platform under `tools/package/`, one workflow
   re-packaged and launch-checked on all three OSes.
 - The launch check proves *start, load, render frames, exit* — not pixels.
   macOS and Windows rendering is still unverified by the gate's visual
-  assertions (Linux-only, note #17); the Phase 9 spec records this as a
-  known gap, not a solved one.
+  assertions (Linux-only, note #17); the roadmap's Phase 9 record lists
+  this as a known gap, not a solved one.
 - The Windows VC++ runtime is app-local in both packages (amended
   2026-12-06, #175). 0.1.0 meant to bundle the redistributable installer,
   but windeployqt never found it on CI, so its packages carried no runtime.

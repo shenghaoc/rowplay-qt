@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The runtime-error gate's step sequence per profile (AGENTS.md, "Gate
-//! profiles"). `Main.qml` runs one step per gate tick and asks
+//! The runtime-error gate's step sequence per profile (CONTRIBUTING.md,
+//! "Gate profiles"). `Main.qml` runs one step per gate tick and asks
 //! [`next_step`] which step comes next, so the jumps that make a profile
 //! live here, in one pure function a unit test can enumerate, and not as
 //! scattered assignments in the walk.
@@ -172,7 +172,7 @@ mod tests {
     /// CI runs the full walk with the phase shots off and the captures
     /// profile in two jobs. Together they must run every step of the full
     /// walk with the phase shots on, the walk that ran in one job before
-    /// (AGENTS.md, "Gate profiles"): a step dropped from both fails here.
+    /// (CONTRIBUTING.md, "Gate profiles"): a step dropped from both fails here.
     #[test]
     fn the_two_ci_walks_cover_the_full_walk_with_phase_shots() {
         let whole = steps(GateProfile::Full, true);

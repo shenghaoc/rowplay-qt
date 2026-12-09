@@ -193,7 +193,7 @@ session, from a clean branch worktree against post-#144 `main` (046c2e3),
 every stage passing. The comparison baseline is that *commit*, proved by
 SHA, not the moving branch called `main`. A generic cloud/Xvfb run is not
 native Plasma acceptance: the native check is the gate walk run by hand on
-the Plasma desktop ("Packaging and releases" in AGENTS.md).
+the Plasma desktop (CONTRIBUTING.md, "Native walks").
 
 Results:
 

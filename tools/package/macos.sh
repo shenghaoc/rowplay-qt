@@ -78,8 +78,8 @@ fi
 # what the "can't open file: /usr/local/lib/libmimerapi.dylib" errors above
 # are about). Nothing in rowplay-qt uses QtSql (the cache is rusqlite), so
 # the drivers go. Everything else stays: trimming unused QML modules is an
-# optimisation with a runtime-load failure mode and is tracked in the Phase
-# 9 spec, not done blind here.
+# optimisation with a runtime-load failure mode and is tracked in the
+# roadmap's Phase 9 record, not done blind here.
 rm -rf "$APP/Contents/PlugIns/sqldrivers"
 
 # The replay's wake and spray are Qt Quick 3D Particles (Blender Phase 7):

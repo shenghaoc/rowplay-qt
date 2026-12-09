@@ -14,8 +14,7 @@ The decisions behind this page:
 - [ADR 0019](decisions/0019-access-keys-on-windows-and-linux.md): access
   keys on Windows and Linux.
 
-The rules for writing QML are in [AGENTS.md](../AGENTS.md) ("Coding style"),
-and the history is in the spec `.kiro/specs/ui-native-styles/`.
+The rules for writing QML are in [Writing QML](#writing-qml).
 
 ## Six principles
 
@@ -32,7 +31,8 @@ and the history is in the spec `.kiro/specs/ui-native-styles/`.
      hover.
    - App-owned motion stills under reduce motion; Qt owns animations inside
      platform-drawn controls.
-   - The replay HUD's controls answer within 40 px.
+   - The replay HUD's controls answer within at least 40 px (`HitArea`),
+     without moving and with no two hit areas overlapping.
 2. **Native by default.**
    - A platform-drawn standard control uses the style's background and
      content; the bounded structural exceptions are listed below.
@@ -159,4 +159,35 @@ and the letter is underlined while Alt is held (ADR 0019). macOS has none.
 - Phase 1 covers the application menu, About included, the sort menu, the
   logout dialog and the About dialog's standard button. The screens' push
   buttons, About's Open log folder and the settings rows are phase 2
-  (`.kiro/specs/ui-access-keys/`).
+  ([roadmap](roadmap.md#access-keys-adr-0019)).
+
+## Writing QML
+
+- One module per directory with a `qmldir`.
+- Strings go through `Tr.t("dotted.key", { vars })`: never `qsTr` with
+  inline English, never hardcoded user-visible text
+  ([i18n/README.md](../i18n/README.md)). Text is in sentence case (no
+  `toUpperCase()`).
+- Each platform's own Qt Quick Controls style, and no palette role set
+  (ADR 0015). Use the standard controls as-is: never override `background`
+  or `contentItem` on one. Custom components are for content, within the
+  exceptions listed in [What stays ours](#what-stays-ours). `CommandButton`
+  is a stock tool button configured once: the platform's icon, and a
+  tooltip with the shortcut.
+- Our own content takes its colours from `Theme`'s tokens, which derive
+  from the system palette and are fitted to the contrast floors. The only
+  literal colours outside `Theme` are `transparent`, alpha washes of its
+  tokens, the smoke test's own, and the rowing scene's palette in
+  `Replay/RowingStyle.qml` (ADR 0016), which colours only the 3D scene,
+  never text or controls.
+- Type goes through `Theme.fontPx`.
+- A layout that depends on the window's width reads `Theme.widthClass`. A
+  content layout that splits into panes also checks its own column against
+  `Theme.paneMinWidth`, since the sidebar takes part of the window.
+- Our animations use `Theme`'s motion tokens: `durationShort`,
+  `durationMedium` and `durationLong`, with `easingStandard` or
+  `easingEmphasized` as an `Easing.BezierSpline`. Reduce motion makes these
+  durations 0. No literal duration, except a spinner's period.
+- New symbols are original path data in `Glyphs.qml`, never image files.
+- Data values are formatted, and per-frame arithmetic done, in Rust
+  ([architecture](architecture.md#layers)).

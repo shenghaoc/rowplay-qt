@@ -19,24 +19,26 @@ consequence that dropped replacement-rower work and exempted its budget.
 The owner has accepted Route 3A under
 [ADR 0021](decisions/0021-reviewed-cc0-athlete-source.md): rebuild from the
 exact reviewed CC0 Human Base Meshes v1.4.1 snapshot, with a 60k exported
-triangle target and 75k hard ceiling. Phase 5.4 is in progress in pull request
-#141 and the stack below it, not complete. The app draws the athlete, and
-the old athlete (V4) is removed (ADR 0022); its acceptance gates are still
-open. The 7.8 m shell
-contract, chase camera and loop remain the baseline too.
+triangle target and 75k hard ceiling. Blender Phases 5, 6 and 7 are merged:
+the app draws the modelled athlete (the old athlete, V4, is removed: ADR
+0022) on a rig and cockpit fitted to real single sculls, in a hull that
+floats with its load, with the water effects. What remains of the three
+(the final inspection of the look, the Layer C items still open, the
+recorded hero-fit mismatches and the water effects' final acceptance) is
+tracked in [#259](https://github.com/shenghaoc/rowplay-qt/issues/259). The chase camera and loop remain the baseline too.
 See `docs/blender-audit.md` and `tools/blender/README.md` for completed work.
 Missing SkiErg/BikeErg venue furniture remains tracked in #121. Do not claim
 macOS verification from Linux captures.
 
 | Blender phase | Scope | Status |
 | --- | --- | --- |
-| [1](../.kiro/specs/blender-01-pipeline/tasks.md) | Direction C pipeline | Complete |
-| [2](../.kiro/specs/blender-02-shell-oars/tasks.md) | Shell and oars | Complete |
-| [3](../.kiro/specs/blender-03-environment-water/tasks.md) | Environment and water | Complete |
-| [4](../.kiro/specs/blender-04-course-dressing/tasks.md) | Course dressing and venue furniture | Complete |
-| [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Seat/pelvis correction + contact-truth audit + athlete audit/refinement/replacement | 5.0–5.3 complete; Route 3A and 60k/75k budget decided by ADR 0021; 5.4 in progress (pull request #141), open |
-| [6](../.kiro/specs/blender-06-hero-fit/tasks.md) | Hero-fit integration | Numerical acceptance in pull request #261 and the hull's mid-body reshape stacked after it; visual acceptance in #259 |
-| [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish | 7.1 and 7.2 complete: the RowErg's wake, catch spray and drive mist, the SkiErg's snow trail and pole spray, re-verified on the accepted hero system (2026-12-11); the final acceptance is #259's, hull-side foam not built |
+| [1](#blender-phase-1-direction-c-pipeline-complete) | Direction C pipeline | Complete |
+| [2](#blender-phase-2-shell-and-oars-complete) | Shell and oars | Complete |
+| [3](#blender-phase-3-environment-and-water-complete) | Environment and water | Complete |
+| [4](#blender-phase-4-course-dressing-and-venue-furniture-complete) | Course dressing and venue furniture | Complete |
+| [5](#blender-phase-5-seatpelvis-contact-truth-and-athlete-complete-the-rest-in-259) | Seat/pelvis correction + contact-truth audit + athlete audit/refinement/replacement | 5.0–5.4 complete and merged; Route 3A and the 60k/75k budget decided by ADR 0021; the Layer C items still open and the final acceptance of the look are #259's |
+| [6](#blender-phase-6-hero-fit-integration-numerical-acceptance) | Hero-fit integration | Numerical acceptance complete and merged (2026-12-11), the hull's mid-body reshaped with it; visual acceptance in #259 |
+| [7](#blender-phase-7-wake-foam-spray-and-final-water-polish-71-and-72-complete-the-rest-in-259) | Wake, foam, spray and final water polish | 7.1 and 7.2 complete: the RowErg's wake, catch spray and drive mist, the SkiErg's snow trail and pole spray, re-verified on the accepted hero system (2026-12-11); the final acceptance is #259's, hull-side foam not built |
 
 Correct the authoritative seat/pelvis reference and understand hand/equipment
 contact failures before deciding which athlete asset to keep; then fit the
@@ -68,7 +70,7 @@ materials onto. The rig tests and the grip and pivot checks are unchanged.
 The shell is procedural under the amended ADR 0016 (its script is its source).
 It is drawn with 46,164 triangles against a 60,000 budget, and fitted to the
 athlete the app draws. Scope, evidence and the fit are in
-`.kiro/specs/blender-02-shell-oars/tasks.md` and `docs/blender-audit.md`.
+`docs/blender-audit.md`.
 Found on the way and left for their own changes: the blades never squared
 (#129, since squared: the frame's blade roll is applied per side and pinned
 against the web's rendered blades), and the seat and pelvis sit below the
@@ -90,7 +92,7 @@ baked web venue's rowing land and vegetation round the basin (ADR 0016,
 amended); the venue's structures and the island at the course's centre stay
 until Phase 4. The frame, the camera, the rig and the loop are
 unchanged. Scope, budgets, evidence and measurements are in
-`.kiro/specs/blender-03-environment-water/tasks.md` and `docs/blender-audit.md`.
+`docs/blender-audit.md`.
 
 ### Blender Phase 4: course dressing and venue furniture (complete)
 
@@ -110,9 +112,9 @@ single on slings, finish buoys) gives the zones human scale by tier.
 Phase 3 terrain, the lane band and the plants. Nothing of the rower bake is
 drawn any more. The frame, the camera, the rig and the loop are unchanged.
 Scope, the audit, budgets, evidence and measurements are in
-`.kiro/specs/blender-04-course-dressing/tasks.md` and `docs/blender-audit.md`.
+`docs/blender-audit.md`.
 
-### Blender Phase 5: seat/pelvis, contact truth and athlete (5.4 in progress)
+### Blender Phase 5: seat/pelvis, contact truth and athlete (complete; the rest in #259)
 
 [Phase 5.0–5.1 report](blender-phase5-contact-audit.md): #130 corrected and
 baseline frozen; stale rowing wrist frame and pole leaf fit corrected;
@@ -127,10 +129,11 @@ and 75,000 hard ceiling. The owner accepted that route and budget on
 2026-09-27.
 [ADR 0021](decisions/0021-reviewed-cc0-athlete-source.md) records the exact
 CC0 source exception and satisfies the owner checkpoint. It lands with the
-athlete it authorizes, in one commit. Phase 5.4 is authorized and in progress in
-pull request #141; it is not accepted. The athlete is posed in Rust from its
-own proportions, with no motion clips
-([ADR 0022](decisions/0022-athlete-posed-in-rust.md)): its pose solver closes
+athlete it authorizes, in one commit. Phase 5.4 was built in pull request
+#141 and the stack below it, and merged; the look's final acceptance is
+#259's. The athlete is posed in Rust from its
+own proportions, with no motion clips but the SkiErg's reference strokes
+([ADR 0022](decisions/0022-athlete-posed-in-rust.md) and its amendment): its pose solver closes
 both hands on every step of the dense sweep in every sport, and the app draws
 it. Its wrist figures worse than the old athlete's record are the Layer C
 list in [the rebuild document](blender-phase5-athlete-rebuild.md). Native captures measure the deformed skin
@@ -190,8 +193,8 @@ V4 remains the audit baseline, and the 60k target / 75k ceiling is approved
 before substantial modeling. The old 40k proposal
 is historical, not an active budget.
 
-[Phase 5's spec](../.kiro/specs/blender-05-athlete-contact/tasks.md) starts
-with **5.0: correct #130 and freeze the seat/pelvis reference**. Then 5.1
+Phase 5 started with **5.0: correct #130 and freeze the seat/pelvis
+reference**. Then 5.1
 traces equipment geometry → logical target → bones/helpers → skinned hand →
 visible Qt contact for RowErg, SkiErg and BikeErg. Target parity and digit
 closure counts do not establish contact of the rendered skin. Measure that
@@ -208,10 +211,14 @@ deformation, then calibrate final skin contact. No commit may bring in the
 source without ADR 0021's decision; CC0 base and MIT RowPlay
 modifications remain distinct. The protected replay contracts and frozen
 equipment remain fixed, and Route 4 requires a further owner choice.
+What remains of Phase 5 is tracked in [#259](https://github.com/shenghaoc/rowplay-qt/issues/259). The rules its work
+follows, and the views the contact evidence is captured in, are in the
+rebuild record's
+[Rules and what remains](blender-phase5-athlete-rebuild.md#rules-and-what-remains).
 
 ### Blender Phase 6: hero-fit integration (numerical acceptance)
 
-[Phase 6](../.kiro/specs/blender-06-hero-fit/tasks.md) integrates the
+[Phase 6](blender-phase6-hero-fit.md) integrates the
 implemented athlete, seat, rails, stretcher, cockpit, riggers, oars/poles and
 shell/machine numerically (owner decision 2026-12-11, ADR 0017 decision 5).
 The chase view's comparison with real single-scull photographs and the final
@@ -227,7 +234,7 @@ were set together (2026-12-08): span 1.60 m, gate height 0.17 m, inboard
 0.88 m, oar 2.89 m, the seat 0.155 m above the heel cups, and the Phase
 5.0 pelvis re-measured on the final athlete
 ([cockpit bounds](blender-phase6-references.md#cockpit-bounds); before and
-after in the Phase 6 spec). The hull's mid-body has Falcon's 7.8 m
+after in the [Phase 6 record](blender-phase6-hero-fit.md)). The hull's mid-body has Falcon's 7.8 m
 single-scull sections, and the water lies where the hull floats with 14 kg
 of boat and the athlete's estimated 88.8 kg, on the finest bottom that
 keeps the feet inside the hull's inner skin: the freeboard is 0.076 m, the
@@ -257,15 +264,75 @@ against the solver's. Real-world visual acceptance (the chase camera
 against the photographs, "reads as a real single scull", same-state
 captures) moved to #259's "Final check", after all phases.
 
-The RowErg oar prerequisite is met (refs #163). `replay-athlete-oar-parity.json`
-records the RowErg oar solve of the web's authored athlete. The port's
-shoulders and oar inputs match it. Its composed yaw is up to 0.0525 rad (3.01°)
-off, an intentional divergence: the port orients the hand from the rendered
-skeleton's forearm, the web from its procedural forearm (`docs/source-map.md`,
-"Rower oar solve, authored athlete"). The oar, oarlock and stretcher fit may
-proceed against the port's yaw, which
-`the_posed_rower_oar_yaw_stays_within_its_measured_gap_of_the_web_athlete`
-pins within that measured gap.
+The RowErg oar prerequisite is met (refs #163). The web's authored
+athlete's RowErg oar solve was measured on the driven web (a route ADR 0020
+closes; the repository holds no such fixture), and the port keeps its own
+arm law, an intentional divergence (`docs/source-map.md`, "Rower oar solve,
+authored athlete"). Since the switch to the modelled athlete (ADR 0022) the
+yaw is the body solver's, solved with the athlete's own arm
+(`the_rower_oar_yaw_is_solved_with_the_arm`). Fit the oar, oarlock and
+stretcher against the yaw the app draws.
+
+Numerical acceptance:
+
+- [ ] Measure shoulder and hip width against the cockpit opening; thigh and
+  knee clearance; seat width; rail spacing; stretcher width; heel-cup
+  placement; rigger span relative to torso and arms; gunwale height;
+  cockpit beam; the bow/stern transition; hand/grip and hand/pole contact;
+  apparent scale. The shell's cockpit was measured on the old athlete:
+  measure it again on the athlete the app draws.
+- [ ] **SkiErg pole length.** The owner decided on 2026-12-08 that the pole
+  is 83 % of stature, 1.557 m, the FIS cap for classical technique (ICR
+  Book II, article 343.8.1). The length changes in Blender Phase 5, with
+  the SkiErg pull, because the pull's arc depends on it
+  ([Layer C design](blender-phase5-layer-c-design.md#1-the-skierg-pull)).
+  Until then it is 1.37 m:
+  `rowplay_viewmodel::replay::pose::geometry::SKI_POLE_LENGTH` sizes the
+  drawn pole and the arm solve, and `rowplay-core`'s
+  `ski_equipment::POLE_LENGTH` is a separate constant of the same value, so
+  the two change together. Left for this phase: look at the longer pole in
+  the hero views, and fit the drawn pole (grip, strap, basket) to it. Which
+  length the 83 % measures on the drawn pole is stated when the pull is
+  built: FIS measures from the tip to the strap's highest attachment.
+- [ ] Record values, coordinate spaces, reference basis and justified bounds
+  over the relevant replay phases. Re-verify Phase 5's rendered-skin contact
+  acceptance, including the SkiErg and BikeErg controls. Passing collision
+  tests is necessary but not sufficient.
+
+Real-world visual acceptance:
+
+- [ ] Compare the Qt chase camera with real single-scull photographs at the
+  catch, the finish and recovery at half slide, across several athletes and
+  body types. Record source URLs and provenance, and account for camera
+  perspective rather than tuning anatomy to one photograph.
+- [ ] Use photographs as calibration evidence only: do not vendor them as
+  runtime assets, trace copyrighted silhouettes, reproduce branding, clone
+  one athlete or model one manufacturer's shell exactly.
+- [ ] Answer, with measured and visual evidence in Qt (not a Blender render
+  or a collision pass), whether the athlete and equipment plausibly read as
+  a real single scull. Keep ordinary replay views alongside close-ups and
+  numerical checks.
+
+Correction order and shell constraints:
+
+1. Correct remaining athlete geometry, contact and pose-anchor issues in
+   their owning layer, within Phase 5's decision boundary.
+2. Re-evaluate the Phase 2 shell against the final athlete.
+3. Modify the shell only if a real mismatch remains.
+
+- [ ] If the shell needs adjustment, keep the 7.8 m overall length, the
+  oarlock/rig contract unless separately decided, and grip semantics.
+  Reshape the mid-body and cockpit sections; never uniformly widen the hull
+  or lose bow/stern slenderness. Record the mismatch first.
+- [ ] Recheck the whole athlete/seat/rails/stretcher/cockpit/riggers/
+  equipment relationship after any change, especially hand/grip and
+  hand/pole contact. Preserve replay state, timing and frame truth.
+- [ ] Record numerical tables, photograph provenance, same-state Qt
+  captures, visual acceptance and the local and runtime checks. Carry any
+  unresolved finding explicitly; do not hide it in water effects.
+
+Exit: the hero system passes numerical and real-world visual acceptance,
+with Phase 5's contact acceptance re-verified.
 
 The [reference set](blender-phase6-references.md) of nine Commons
 photographs (links and judged cameras only) is for #259's visual check;
@@ -274,7 +341,7 @@ above.
 
 ### Blender Phase 7: wake, foam, spray and final water polish (7.1 and 7.2 complete; the rest in #259)
 
-[Phase 7](../.kiro/specs/blender-07-water-polish/tasks.md) follows Phase 6's
+[Phase 7](blender-phase7-water-effects.md) follows Phase 6's
 numerical acceptance, which has merged (ADR 0017 decision 6, owner decision
 2026-12-11); it does not wait for the visual acceptance, which is #259's
 "Final check". It changes no athlete, pose, grip or shell code.
@@ -282,7 +349,7 @@ It may consume authoritative replay motion; it may not invent speed/distance
 models, scroll the world or compensate for circular-course compression.
 
 Phase 7.0 is the audit and plan
-([design](../.kiro/specs/blender-07-water-polish/design.md)); it draws
+([design](blender-phase7-water-effects.md)); it draws
 nothing. Its findings:
 
 - The Qt scene has no wake, foam or spray. `rowplay-core` carries the
@@ -479,7 +546,7 @@ checked: only the offscreen platform, which draws no Quick 3D, skips the
 check. `ROWPLAY_GATE_GRAB=window` adds the second grab path
 (`QQuickWindow::grabWindow`), and `ROWPLAY_GATE_GRAB=swap` issues each grab
 from the next `frameSwapped`. The root cause on iris is still open: the
-hypothesis matrix needs that host. AGENTS.md ("Gate profiles") holds the
+hypothesis matrix needs that host. CONTRIBUTING.md ("The capture check") holds the
 thresholds and the figures measured under llvmpipe.
 
 ## Phase 0 — Bootstrap
@@ -490,7 +557,7 @@ Status: delivered (this PR).
   Quick 3D and `QtQuick3D.Helpers` imports resolve, `rustc` ≥ 1.87.
 - Workspace skeleton: `crates/rowplay-core`, `crates/rowplay-platform`,
   `crates/rowplay-app`, `crates/rowplay-fixtures` (dev only), `qml/`,
-  `assets/`, `i18n/`, `tools/`, `tests/fixtures/`, `docs/`, `.kiro/specs/`.
+  `assets/`, `i18n/`, `tools/`, `tests/fixtures/`, `docs/`.
 - Stack smoke test: a qtbridge app with a Rust backend object (`RowPlay.Smoke`,
   one `tick(dt)` slot per frame from `FrameAnimation`), a QML window and a
   `View3D` with one PBR sphere and one cube lit by the procedural-sky
@@ -502,11 +569,10 @@ Status: delivered (this PR).
   build matrix on Ubuntu, macOS and Windows with `jurplel/install-qt-action`
   (Qt 6.11 with `qtquick3d qtshadertools qtquicktimeline qtgraphs`); the
   Linux app job also runs the screenshot test. No blocking docs-check job —
-  docs are enforced in review (AGENTS.md P1 rule and the PR template).
+  docs are enforced in review (CONTRIBUTING.md, "Documentation", and the PR template).
   (2026-09-24: a docs-only pull request skips the app build and test steps
   and the step-529 job, while the app jobs still report their required
-  checks, and a newer push cancels the run it supersedes; AGENTS.md,
-  "Continuous integration". 2026-09-26: a docs-only pull request, now also
+  checks, and a newer push cancels the run it supersedes; `docs/ci-and-releases.md`. 2026-09-26: a docs-only pull request, now also
   one that edits a tool README, runs no Rust, Qt, MSRV or visual gate at
   all; the Qt-free job keeps its `git diff --check` and the other required
   jobs report a notice. `ASSET_PROVENANCE.md`, which the asset tests read,
@@ -519,9 +585,7 @@ Status: delivered (this PR).
   `backend::gate` pins that the two cover the whole walk.)
 - Docs: README, LICENSE and `LICENSES/`, `ASSET_PROVENANCE.md`, ADRs
   0001–0006, `docs/source-map.md` (web → Swift → Rust),
-  `docs/qt-bridges-notes.md`, `.kiro/specs/phase-00-bootstrap/` and
-  `phase-01-core-parity/`, `AGENTS.md` (canonical; `CLAUDE.md` and
-  `GEMINI.md` are `@AGENTS.md` shims).
+  `docs/qt-bridges-notes.md`.
 
 Exit criteria: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
 `cargo test --workspace`, `git diff --check` pass; the app builds wherever Qt is
@@ -770,7 +834,7 @@ Wayland (`cargo run -p rowplay-app`).
     design system hid the sidebar during the replay its centre sample
     landed on the athlete and hull. So it compared their albedo with the
     water's: it passed in light, and failed the dark scheme on Metal at
-    4.9 % (AGENTS.md had pinned light for native runs). The gate now grabs
+    4.9 % (the native recipe had pinned light). The gate now grabs
     the rower at High twice, as the tier sets the key light and with its
     shadow off, and the check measures the darkening against the same
     pixels unshadowed: at least 1 % of the capture must lose more than the
@@ -972,17 +1036,22 @@ Wayland (`cargo run -p rowplay-app`).
   were taken without venue instancing. SkiErg now draws 32 / 146 / 304 /
   461 instances at Low / Medium / High / Ultra and BikeErg 8 / 12 / 16 /
   20; no hardware re-bench has been taken since, so their frame cost on the
-  UHD 630 is unmeasured (open as the 6b spec's T11). The gate now checks a
+  UHD 630 is unmeasured (open: the re-bench below). The gate now checks a
   draw inventory read back from the live scene for all twelve variants, and
   the full walk must reach every sport's four tiers (SkiErg's and BikeErg's
   cycle too). A twin capture that hides SkiErg's instanced draws must change
   the frame.
+- [ ] **Re-bench with venue instancing on.** Measure the frame cost per
+  sport and tier on the Phase 5c reference machine (Intel UHD 630, native
+  Wayland, 144 Hz, `QSG_NO_VSYNC=1`, ghost on), and step the tier ladder
+  down if Medium exceeds the governor budget at p95. It needs that machine:
+  llvmpipe under Xvfb is no stand-in for its budget.
 
 ### Phase 7 — Motion
 
-Status: in progress (spec + slices 1–2 landed).
+Status: in progress (slices 1–3 landed).
 
-The exploration finding (spec R0): the web's V4 is "clip-contact-constrained"
+The exploration finding: the web's V4 is "clip-contact-constrained"
 — the motion graph drives a procedural rig that provides contact targets, and
 the V4 skin constrains onto them. The Rust port already matches that split
 (`solve_rig_pose` consumes the parity-pinned graph and derives targets;
@@ -1036,13 +1105,13 @@ layer** the port leaves at clip identity rather than rewiring the athlete.
 - Slice 3 follow-up: the SkiErg elbow-seam excess now splits 50/50 into
   shoulder internal rotation like production (`distributeSkiElbowTwist`,
   forearm world bit-exact), and the wrist metrics carry the unclamped
-  `requested_twist` beside the clamped value so T8 can tell a saturating
+  `requested_twist` beside the clamped value so the per-stroke check can tell a saturating
   budget from a frame bug. Measured verdict: no flips or wraps anywhere.
   The row finish→recovery swing whip first traced to the feather-window
   weights turned out to be those weights interacting with the inverted
   rower phase (below) — resolved by the phase fix, not by the wrist layer;
   what remains on it is the full-speed feather read.
-- Rower phase fix (T8 finding): the first T8 capture review caught the
+- Rower phase fix: the first per-stroke capture review caught the
   rower rig stroking backwards against the equipment — Studio's phase
   calibration had been ported op-for-op while Studio itself is inverted
   against the web (seat farthest from the feet at the catch, catch grips
@@ -1056,9 +1125,21 @@ layer** the port leaves at clip identity rather than rewiring the athlete.
   halved. Capture tooling gained close-up twins
   (`ROWPLAY_PHASE_CLOSEUPS=1`, torso-and-hands framing) because the wide
   shots cannot resolve wrist detail.
-- Remaining: per-stroke verification (T8, including the catch/finish
-  visual on all three sports — now against the corrected phase); docs
-  (T9).
+- [ ] **Per-stroke verification.** An end-to-end per-stroke variation test
+  and the source map's architecture note. The wrist budgets (75°/150°,
+  SkiErg 30° keep) are exact on paper and can still look broken at the
+  stroke extremes: run the athlete and look at the catch and the finish on
+  all three sports, and at the ghost, which runs the same path, so any
+  orientation error doubles on screen. The held-phase close-ups already
+  show flat wrists with no snap at either window edge; what remains is the
+  full-speed read of the feather, which held frames cannot settle: run the
+  app (`cargo run -p rowplay-app`), or assemble a true-frame-rate video from
+  deterministic seeks, on a machine with a display. With the demand now
+  crossing the budget mid-drive instead of pegging it, a stiff-looking
+  wrist at the extremes would indict the 75° budget itself: widen the
+  budget rather than chase the frame.
+- [ ] Close the phase: the roadmap, source map and Qt Bridges notes, and a
+  full validation.
 - Post-audit upstream bump (reference `011e8303` → `173c6fa`, rowplay
   PRs #199/#200/#202): regenerated all three web-generated fixtures and
   adopted the two web fixes with recorded divergences (fr `emptyTrend`
@@ -1104,6 +1185,10 @@ platform page-1 poll (`rowplay_platform::live::poll_recent`), preferences
 `Live` QML singleton (`rowplay-app` backend, Sync-shaped worker + mpsc +
 `QmlMethodInvoker`), and `LiveModePanel.qml` in Settings have landed. Qt
 runtime / smoke verification is still owed on a machine with Qt 6.11.
+**The phase waits for the owner's erg:** live mode polls the Concept2
+Logbook for the owner's own fresh uploads, so its verification against real
+data, and the decision below, wait until there is one to upload from.
+Nothing more lands here until then.
 
 Live mode is logbook polling, not hardware: rowplay reads the Concept2 Logbook
 after upload and never connects to a PM5 (web README, repeated in its
@@ -1193,8 +1278,7 @@ the "deletes working behaviour" cost of option 2 is overstated above.
 
 ### Phase 9 — Packaging
 
-Status: delivered in the Phase 9 PR (ADR 0012, spec
-`.kiro/specs/phase-09-packaging/`), ahead of the remaining parity-audit
+Status: delivered in the Phase 9 PR (ADR 0012), ahead of the remaining parity-audit
 rankings by the handover's priority call: a public port with a rigorous
 audit and no installer ships nothing.
 
@@ -1238,7 +1322,7 @@ audit and no installer ships nothing.
   file, tracked in #193), and on Windows a console for a
   terminal start (`AttachConsole`, out of scope in #172: it needs `unsafe`
   and an ADR).
-- Recorded gaps (spec R6): the gate's pixel assertions run on the Linux leg
+- Recorded gaps: the gate's pixel assertions run on the Linux leg
   only. The Linux-only policy had closed the macOS and Windows gaps as
   won't-do. Under ADR 0014 they read:
   - **macOS rendering:** verified natively on 2026-09-24 (#66).
@@ -1473,7 +1557,7 @@ regression visible. On a GPU the bake is a GPU job, so the llvmpipe
 number says nothing about hardware. The hardware budget is still to be set
 from a measurement on the author's machines: run the same gate with a real
 window (`QT_QPA_PLATFORM=cocoa` on macOS, `wayland` on Linux, as in the
-test commands in AGENTS.md) and `-- --nocapture`, and read its
+test commands in CONTRIBUTING.md) and `-- --nocapture`, and read its
 "replay entry" line.
 
 **Replay entry measured per sport (2026-12-02, issue #67).**
@@ -1582,8 +1666,7 @@ branch. Hardware is still unmeasured: Windows D3D11 and Linux iris.
 ## UI design system (ADR 0013)
 
 One visual design system of our own, the same on Linux, macOS and Windows,
-plus a thin platform-behaviour layer. The spec is
-`.kiro/specs/ui-design-system/`, delivered as a
+plus a thin platform-behaviour layer, delivered as a
 stack of seven PRs, each green on its own:
 
 1. `ui/01-fixes`: the pre-existing defects above, one issue each.
@@ -1603,14 +1686,15 @@ stack of seven PRs, each green on its own:
    - Codex review of #70: a keyboard press hid the next hover's tooltip,
      settings opened over the replay left it presented, and very large text
      could squeeze the sport filter to 0 px. Each is fixed in its layer
-     (the filter's floor is a 2/7 control property) and recorded in T3.7.
+     (the filter's floor is a 2/7 control property).
    - Second-reviewer pass: half-pixel centring, the sort direction for
-     screen readers and the list's focus cue off screen (T3.8).
+     screen readers and the list's focus cue off screen, each fixed.
 4. `ui/04-dashboard-detail`: tiles, charts, metric grid and splits table.
    - Delivered in #71 and validated there: the full suite and the captures
      before and after, scrolled views included.
    - Second-reviewer pass: Replay's clipped focus ring and scroll-bar
-     overlap, and the splits card's jump on hovering its scroll bar (T4.6).
+     overlap, and the splits card's jump on hovering its scroll bar, each
+     fixed.
 5. `ui/05-settings`: the grouped settings page.
    - Delivered in #72 and validated there: the full suite, the captures
      before and after, and the whole-row and direct switch clicks driven
@@ -1621,7 +1705,7 @@ stack of seven PRs, each green on its own:
      before and after, and the auto-hide cycle and the sidebar's return
      driven with xdotool in both schemes.
    - Second-reviewer pass: the scrubber's half-pixel centring, and Space on
-     the focused Close button (fixed in 2/7's `ToolbarButton`) (T6.7).
+     the focused Close button (fixed in 2/7's `ToolbarButton`).
 7. `ui/07-docs`: the README screenshots and the final documentation pass.
 
 **Outcome (2026-09-23, the stack as opened).** PRs #68–#74, in that order;
@@ -1696,7 +1780,7 @@ after captures in both schemes.
 
     It also filed what lies outside the stack (#76–#80). The macOS menu's
     role titles turned out to be Qt's English "Preferences…" (#80).
-    Since 2026-12-02 (#80, spec T13) the application menu speaks the UI
+    Since 2026-12-02 (#80) the application menu speaks the UI
     language: each `qml_<lang>.qm` depends on Qt's embedded
     `qtbase_<lang>.qm` and carries the platform's Settings title, which
     wins over Qt's "Preferences…". A live switch retitles Settings at once
@@ -1734,7 +1818,7 @@ after captures in both schemes.
 Rules the Apple and GNOME guidelines did not cover, from Microsoft's
 Windows and Fluent guidance (WinUI as reference), the KDE HIG and
 HarmonyOS's width breakpoints, each checked against the code first. A
-stack of five PRs merged bottom-up (spec, "Round 2"):
+stack of five PRs merged bottom-up:
 
 1. `ui/focus-ring-high-contrast`: the focus ring is two-tone like Windows'
    focus visual (a 1 px band in the window colour right outside the
@@ -1773,7 +1857,7 @@ stack of five PRs merged bottom-up (spec, "Round 2"):
    not fit. The minimum window drops from 1000 × 680 to 480 × 480.
    - A scratch probe walked five screens at the three widths in English,
      Spanish and Japanese, light and dark, natively and at 150 % text:
-     nothing elided or past the window's edge beyond T9's known chart
+     nothing elided or past the window's edge beyond the known chart
      labels. A second one pressed real keys and clicks through QtTest's
      `TestEvent`. The gate now walks medium and compact.
    - Two Qt 6.11 behaviours shaped the drawer (docs/qt-bridges-notes.md):
@@ -1795,8 +1879,8 @@ stack of five PRs merged bottom-up (spec, "Round 2"):
    implemented: "Access keys (ADR 0019)" below.)
 5. `docs/design-system-round-2`: ADR 0013's round-2 notes (what was not
    adopted, and why: Mica and acrylic, Kirigami and qqc2-desktop-style,
-   HarmonyOS Sans and the Huawei visual language), the AGENTS.md style
-   lines, and the documentation pass.
+   HarmonyOS Sans and the Huawei visual language), the QML style
+   rules, and the documentation pass.
    - Plasma, from the sources: the accent follows the colour scheme,
      because KDE's platform theme sets `QPalette::Accent`, but no KDE
      theme reports a contrast preference, so a high-contrast Plasma
@@ -1815,7 +1899,7 @@ The owner redirected the design system on 2026-09-25: standard controls
 become Qt's own, per platform, and the product's identity lives in its
 content (the charts, metric colours, tiles and personal-best cards, the
 splits table, the replay and its HUD). ADR 0015 supersedes ADR 0013's
-control layer; the spec is `.kiro/specs/ui-native-styles/`. A stack of pull
+control layer. A stack of pull
 requests on the round-2 stack's composed top:
 
 1. `ui/native-style-switch`: no style is forced any more, so Qt 6.11.2
@@ -1879,8 +1963,8 @@ requests on the round-2 stack's composed top:
    gone). Round 3's motion tokens (2e) replace the last ad hoc durations:
    three durations and M3's two curves, all instant under reduce motion.
    Two Basic imports stay by decision: the HUD's scrubber (content) and
-   the live-mode spinner (until the WebP plugin ships). AGENTS.md's QML
-   rules now say to use native Qt Quick Controls as-is.
+   the live-mode spinner (until the WebP plugin ships). The QML
+   rules ([design system](design-system.md#writing-qml)) say to use native Qt Quick Controls as-is.
 8. `ui/native-large-layouts`: round 3's 2d. `Theme.widthClass` has M3's
    five classes, adding large (≥ 1200) and extra-large (≥ 1600). In a
    large window whose own column fits two panes, the detail opens M3's
@@ -1903,7 +1987,7 @@ requests on the round-2 stack's composed top:
    - Current composed #118 code verified natively on macOS: full light
      and dark gates; five width classes, en/es/ja, 100/150 % text and both
      schemes; real mouse/keyboard input; actual purple accent, Increase
-     Contrast and native menu roles. T9 is complete, with original system
+     Contrast and native menu roles. The check is complete, with original system
      preferences restored. See the [verification record](native-macos-verification.md).
 10. `ui/windows-fluent`: Windows gets FluentWinUI3.
     - CI's captures showed the Windows style unreadable under the dark
@@ -1912,12 +1996,12 @@ requests on the round-2 stack's composed top:
       `qml/+windows/qtquickcontrols2.conf` names FluentWinUI3 for Windows
       alone, beside a base file that names no style.
     - No Rust and no packaging change. ADR 0015's decision 1 is amended.
-11. #76, what our content draws on the system's colours (spec T11).
+11. #76, what our content draws on the system's colours.
     - #76 asked for text on any accent to reach 4.5:1. Under ADR 0015 that
       text is the style's: the sidebar's selection and the prominent
       buttons are drawn in the platform's own colour pairs, as every
       native app shows them, so nothing is darkened and no palette role
-      is set. ADR 0013, R1.2 and the round-2 design are corrected.
+      is set. ADR 0013 and the round-2 design are corrected.
     - What stays ours is checked over 204 accents and six palettes, light,
       dark and high contrast: the personal-best capsule's label (4.5:1),
       the focus ring and the scrubber's fill (3:1).
@@ -1957,7 +2041,7 @@ and re-measured unchanged on Plasma 6.7.5, KDE Frameworks
     a tray icon, MPRIS, Plasma widgets, and host-module injection.
 - What checks it: the gate walk run natively on a Plasma desktop, light and
   dark, 150 % text included, plus CI's generic Xvfb/Fusion leg (ADR 0018;
-  "Packaging and releases" in AGENTS.md). Generic Xvfb validation is not
+  CONTRIBUTING.md, "Native walks"). Generic Xvfb validation is not
   evidence for native Plasma behaviour, and a comparison baseline is a
   commit, never a branch name.
 - What native runs found: a locked screen starves the gate (the harness inhibits
@@ -1977,8 +2061,7 @@ and re-measured unchanged on Plasma 6.7.5, KDE Frameworks
 
 ## Access keys (ADR 0019)
 
-Alt+letter on Windows and Linux, as #104 designed it. The spec is
-`.kiro/specs/ui-access-keys/`.
+Alt+letter on Windows and Linux, as #104 designed it.
 
 - **Phase 1 (this change): the infrastructure, the menus and the dialogs.**
   - The letters are the `desktop.mnemonic.<key>` entries of the desktop
@@ -1993,8 +2076,11 @@ Alt+letter on Windows and Linux, as #104 designed it. The spec is
   - The gate walk's keyboard contract presses every letter and holds Alt in
     both dialogs (20 lines). It runs offscreen and on a display with a
     window manager.
-  - Not yet done: a native check on KDE Plasma, and the review of the de, es
-    and fr letters by native speakers. Windows is checked in #81.
+  - [ ] A native check on KDE Plasma (Wayland): Alt shows the dialogs'
+    underlines, and every key acts, in en and one of zh / ja. The gate walk
+    under Wayland runs the contract natively; the rest is by hand.
+  - [ ] The de, es and fr letters reviewed by native speakers.
+  - [ ] Windows, checked in #81.
 - **Phase 2 (planned): the screens' push buttons and the settings rows.**
   Replay, Explore demo, Connect, Retry sync, Cancel, Check now, Close, the
   two sync buttons and About's Open log folder, then each settings row, whose letter sits in its

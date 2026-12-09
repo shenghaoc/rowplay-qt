@@ -3,7 +3,8 @@
 #
 # CI change scope: does a pull request touch code, or only documentation?
 # Prints `code=true` or `code=false` (the CI workflow appends it to
-# $GITHUB_OUTPUT); AGENTS.md, "Continuous integration", states the policy.
+# $GITHUB_OUTPUT); docs/ci-and-releases.md, "Docs-only pull requests",
+# states the policy.
 #
 #   tools/ci/change-scope.sh --diff <base-ref>   classify <base-ref>...HEAD
 #   tools/ci/change-scope.sh < paths             classify one path per line
@@ -20,7 +21,7 @@
 # counts as code. tools/ci/test-change-scope.sh pins every case.
 set -euo pipefail
 
-docs='^(docs/|\.kiro/|LICENSES/|LICENSE$|\.github/pull_request_template\.md$|[^/]+\.md$|tools/([^/]+/)*README\.md$)'
+docs='^(docs/|LICENSES/|LICENSE$|\.github/pull_request_template\.md$|[^/]+\.md$|tools/([^/]+/)*README\.md$)'
 deny='^ASSET_PROVENANCE\.md$'
 
 if [ "${1:-}" = "--diff" ]; then

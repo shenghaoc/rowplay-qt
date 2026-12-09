@@ -27,8 +27,8 @@ runs:
       uses: jurplel/install-qt-action@v4
       with:
         # Pinned to the patch release the repository is built and packaged
-        # with; a Qt bump is its own pull request (AGENTS.md, "Packaging and
-        # releases"). '6.11.*' moved CI to 6.11.3 the day it appeared, before
+        # with; a Qt bump is its own pull request (docs/ci-and-releases.md,
+        # "Packaging and releases"). '6.11.*' moved CI to 6.11.3 the day it appeared, before
         # download.qt.io published its checksums, and aqt failed every run
         # (2026-09-24). release.yml and nightly.yml carry the same pin; bump
         # them together, and bump the cache key above with them.

@@ -167,8 +167,8 @@ impl Default for SettingsBackend {
 
         // Deliberately plain `env::var`, not `test_env`: the packaged
         // launch check (tools/package/*) runs the *release* bundle and
-        // needs it to exit on its own. Documented in AGENTS.md next to
-        // ROWPLAY_DATA_DIR and ROWPLAY_FORCE_COLOR_SCHEME. Loud on
+        // needs it to exit on its own. Documented in CONTRIBUTING.md
+        // ("Test and QA hooks"). Loud on
         // purpose: the probe also engages in any *user* environment where
         // the variable happens to be set (a leftover from packaging
         // work), and a mysterious quit must explain itself on stderr.
@@ -349,7 +349,7 @@ impl SettingsBackend {
     // probes every member QML references and fails on any miss.
     qproperty!("gateMemberCheck", Member = gate_member_check, Constant);
     // Quick gate profile: shell, languages, member check, mock syncs and one
-    // replay load (AGENTS.md, "Gate profiles").
+    // replay load (CONTRIBUTING.md, "Gate profiles").
     qproperty!("gateQuick", Member = gate_quick, Constant);
     qproperty!("gateProfile", Member = gate_profile, Constant);
     // The entry profile's workouts, in order (issue #67).
@@ -451,7 +451,7 @@ impl SettingsBackend {
     }
 
     /// The gate step after `step`, or -1 when the walk quits
-    /// (`gate::next_step`; AGENTS.md, "Gate profiles").
+    /// (`gate::next_step`; CONTRIBUTING.md, "Gate profiles").
     #[qslot]
     fn gate_next_step(&self, step: i32) -> i32 {
         u32::try_from(step)

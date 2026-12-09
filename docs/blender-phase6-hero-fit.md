@@ -1,17 +1,19 @@
 # Blender Phase 6 — hero-fit integration
 
-Authority: [ADR 0017](../../../docs/decisions/0017-athlete-contact-truth-and-hero-fit.md)
+Authority: [ADR 0017](decisions/0017-athlete-contact-truth-and-hero-fit.md)
 restores the athlete to Phase 5 and defines the contact/hero-fit/water sequence.
-[ADR 0016](../../../docs/decisions/0016-authored-overcast-lighting.md) governs
+[ADR 0016](decisions/0016-authored-overcast-lighting.md) governs
 procedural versus modelled Blender source of truth;
-[ADR 0002](../../../docs/decisions/0002-gpl-3-licence-and-asset-provenance.md)
+[ADR 0002](decisions/0002-gpl-3-licence-and-asset-provenance.md)
 governs licensing and provenance.
 
-Status: numerical acceptance complete (2026-12-11); the phase ends when it
-merges. Real-world visual acceptance moved to
+Status: numerical acceptance complete and merged (2026-12-11). Real-world
+visual acceptance moved to
 [#259](https://github.com/shenghaoc/rowplay-qt/issues/259), "Final check",
 after all phases (below). The boat is fitted once, around the final
-[Phase 5](../blender-05-athlete-contact/tasks.md) athlete.
+[Phase 5](blender-phase5-athlete-rebuild.md) athlete. This is the phase's
+record, moved here from the retired spec directory on 2026-12-11: the
+measurements, the mismatches and the layer each was fixed in.
 
 Make the complete hero system coherent:
 
@@ -23,7 +25,7 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
 ## Preparation (done before the final athlete)
 
 What does not depend on the final athlete is in place
-([reference set](../../../docs/blender-phase6-references.md)):
+([reference set](blender-phase6-references.md)):
 
 - [x] A reference set: nine single-scull photographs on Wikimedia Commons,
   three each at the catch, the finish and the recovery at half slide, of
@@ -87,7 +89,7 @@ strokes a minute. A pair is left / right.
 **The rig follows real single sculls.** The "oarlock/rig contract unless
 separately decided" clause below is decided: Phase 6 may change the span,
 gate height, inboard and oar length without stopping to ask, inside these
-bounds ([sources](../../../docs/blender-phase6-references.md#rig-bounds);
+bounds ([sources](blender-phase6-references.md#rig-bounds);
 ADR 0017, decision 5). rowplay-qt changes first and the
 change is ported back to rowplay later; until then it is an intended
 divergence from the web, recorded in `docs/source-map.md`.
@@ -112,7 +114,7 @@ divergence from the web, recorded in `docs/source-map.md`.
     `rower_oar_roll` holds the blade leaf at the web's height, so the blade
     buries where the web's does.
 - [x] Fit the cockpit to a real single's heights (owner decision
-  2026-12-08; [bounds](../../../docs/blender-phase6-references.md#cockpit-bounds)):
+  2026-12-08; [bounds](blender-phase6-references.md#cockpit-bounds)):
   the seat's crest 0.155 m above the heel cups and the gate 0.17 m above
   the seat's sitting surface (the pad's flat top under the sitting bones,
   10 mm under the crest: this project's reading of Basic Rigging's "lowest
@@ -239,7 +241,7 @@ divergence from the web, recorded in `docs/source-map.md`.
     judged against the photographs: it moved to #259 with the visual items.
 - [x] **SkiErg pole length.** The pole is 83 % of stature, as FIS
   measures it, built in Phase 5 because the SkiErg pull depends on it
-  ([Layer C design, decision 3](../../../docs/blender-phase5-layer-c-design.md#the-decided-law)
+  ([Layer C design, decision 3](blender-phase5-layer-c-design.md#the-decided-law)
   has the figures, the sources and the test). Left for this phase: look at
   the longer pole in the hero views, and fit the drawn pole (grip, strap,
   basket) to it. A redrawn strap moves the solver's length with it.
@@ -272,7 +274,7 @@ divergence from the web, recorded in `docs/source-map.md`.
   - Values, spaces and bounds: the final table below, in the rig's frame
     (metres, y up from the waterline at rest, z toward the stern); every
     bound's source is in
-    [Hero-fit bounds](../../../docs/blender-phase6-references.md#hero-fit-bounds).
+    [Hero-fit bounds](blender-phase6-references.md#hero-fit-bounds).
     `cargo xtask hero-fit` exits 1 and
     `the_athlete_fits_the_boat_inside_every_bound` (a release-build test,
     like the pose budget) fails on a row outside its bound.
@@ -294,7 +296,7 @@ divergence from the web, recorded in `docs/source-map.md`.
 `cargo xtask hero-fit` on the floating hull. The bounded rows and the
 recorded mismatch; the unbounded
 rows and their reasons are in
-[Hero-fit bounds](../../../docs/blender-phase6-references.md#hero-fit-bounds).
+[Hero-fit bounds](blender-phase6-references.md#hero-fit-bounds).
 
 | Measure | catch | mid-drive | finish | half slide | Bound | Verdict |
 |---|---|---|---|---|---|---|
@@ -352,7 +354,7 @@ Moved to [#259](https://github.com/shenghaoc/rowplay-qt/issues/259),
 "Final check" (2026-12-11), with the reference set above. Phase 6 ends on
 its numerical acceptance; these are judged after all phases.
 
-- [ ] Compare the Qt chase camera against real single-scull reference
+- Compare the Qt chase camera against real single-scull reference
   photography at catch, finish and recovery at half slide. Use several
   athletes/body types, record source URLs/provenance and account for camera
   perspective rather than tuning anatomy to a single photograph.
@@ -363,7 +365,7 @@ its numerical acceptance; these are judged after all phases.
   one athlete or model one manufacturer's shell exactly.
   - Held: the repository holds links and judged cameras only, no
     photograph; the rule goes with the comparison to #259.
-- [ ] Answer with measured and visual evidence: **Does the athlete/equipment
+- Answer with measured and visual evidence: **Does the athlete/equipment
   relationship plausibly read as a real single scull?** Retain ordinary replay
   views alongside close-ups and numerical checks; establish hero-system
   visual acceptance in Qt, not just a Blender render or collision pass.
@@ -491,6 +493,6 @@ Exit: the final hero system passes numerical acceptance, with Phase 5's
 numerical contact tests passing on it, and merges. Real-world visual
 acceptance and the final rendered-skin contact re-verification are #259's
 "Final check", after all phases. Wake, foam, spray and final water
-polish start in [Phase 7](../blender-07-water-polish/tasks.md) once Phase
+polish start in [Phase 7](blender-phase7-water-effects.md) once Phase
 6's numerical acceptance has merged; they do not wait for the visual
 acceptance.

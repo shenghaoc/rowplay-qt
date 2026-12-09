@@ -3,8 +3,11 @@
 Written 2026-12-07 on `blender/07-water`, from rowplay-qt `main` after ADR
 0020. Web references are to rowplay at the pin `173c6fa`; Studio's to
 `3d406a5` (`docs/source-map.md`). The web's code was read, never run. Nothing
-is implemented by this document. The task list built from it is in
-[tasks.md](tasks.md).
+is implemented by this document. The slices built from it, and what remains,
+are in the [roadmap](roadmap.md#blender-phase-7-wake-foam-spray-and-final-water-polish-71-and-72-complete-the-rest-in-259)
+and in [#259](https://github.com/shenghaoc/rowplay-qt/issues/259). This is the Phase 7.0 record as written, moved here from
+the retired spec directory on 2026-12-11; "planned" below means planned on
+2026-12-07.
 
 Revised the same day on the owner's direction: the effects are Qt Quick 3D
 Particles, declared in QML, and they are random, as the web's are. An earlier
@@ -581,7 +584,7 @@ taken natively with `ROWPLAY_FORCE_COLOR_SCHEME=dark`.
 
 The particles run on the wall clock, so two runs do not give the same
 pixels even with the seed fixed. The `water-*` captures therefore have no
-run-to-run bound (AGENTS.md's capture-noise paragraph), as the smoke test's
+run-to-run bound (CONTRIBUTING.md, "Reading captures"), as the smoke test's
 has none. Each one passes the existing grab check, and the mid-drive
 capture is compared with its twin: some pixels differ, astern of the boats
 and at the blades.

@@ -60,7 +60,7 @@ A clip bent onto a body it was not made for is where the defects of the
 earlier drafts came from: the SkiErg hand had two solutions to switch
 between, its wrist jumped 102.1 mm in one step where a relief angle wrapped,
 and the RowErg hand closed on a target the web had moved by up to 80 mm. A
-contract that repeats the GLB can disagree with it. AGENTS.md says that if a
+contract that repeats the GLB can disagree with it. ADR 0017 says that if a
 contract encodes the defect, record an architectural decision rather than
 compensate elsewhere. This is that decision.
 

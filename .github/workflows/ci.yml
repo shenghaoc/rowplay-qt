@@ -23,8 +23,8 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
-  # Docs-only pull requests compile and test nothing (AGENTS.md, "Continuous
-  # integration"). tools/ci/change-scope.sh holds the allow-list of paths no
+  # Docs-only pull requests compile and test nothing (docs/ci-and-releases.md,
+  # "Docs-only pull requests"). tools/ci/change-scope.sh holds the allow-list of paths no
   # build, test or tool reads, and tools/ci/test-change-scope.sh pins it
   # case by case; both run here. Pushes and dispatches always build. The
   # three required jobs still run on a docs-only pull request and report
@@ -86,7 +86,7 @@ jobs:
         if: env.RUN_CODE != 'false'
         with:
           # Only main saves; a pull request restores main's cache and rebuilds
-          # what changed (AGENTS.md, "Continuous integration").
+          # what changed (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Secret Service build dependency for keyring (Linux)
         if: env.RUN_CODE != 'false'
@@ -125,7 +125,7 @@ jobs:
         run: git diff --check HEAD~1 HEAD
 
   msrv:
-    # A required check (AGENTS.md, "Continuous integration"). Its name
+    # A required check (docs/ci-and-releases.md). Its name
     # carries no version, so raising the minimum renames no required check.
     name: MSRV (Qt-free crates)
     needs: changes
@@ -159,7 +159,7 @@ jobs:
         if: env.RUN_CODE != 'false'
         with:
           # Only main saves; a pull request restores main's cache and rebuilds
-          # what changed (AGENTS.md, "Continuous integration").
+          # what changed (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Secret Service build dependency for keyring (Linux)
         if: env.RUN_CODE != 'false'
@@ -203,7 +203,7 @@ jobs:
           # subset of this job's targets and never saves it.
           shared-key: app-debug
           # Only main saves; a pull request restores main's cache and rebuilds
-          # what changed (AGENTS.md, "Continuous integration").
+          # what changed (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
       # The CXX / cxx-gen ABI alignment (docs/qt-bridges-notes.md, entry 21)
@@ -360,7 +360,7 @@ jobs:
           # Its own key: this job builds clippy, dev and release.
           key: app-release
           # Only main saves; a pull request restores main's cache and rebuilds
-          # what changed (AGENTS.md, "Continuous integration").
+          # what changed (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
       - name: Clippy app
