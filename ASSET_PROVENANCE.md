@@ -56,10 +56,6 @@ the assets are MIT.
 
 | Asset | Licence | Kind | Made from | Tooling (GPL-3.0-or-later) |
 | --- | --- | --- | --- | --- |
-| `assets/replay/authored/overcast.hdr` | MIT | source radiance | Blender Cycles world nodes, daytime palette | `build_all.py` |
-| `assets/replay/authored/blue-hour.hdr` | MIT | source radiance | Blender Cycles world nodes, blue-hour palette | `build_all.py` |
-| `assets/replay/authored/overcast.ktx` | MIT | runtime probe (derived) | `overcast.hdr`, prefiltered by Qt 6.11.2 balsam | `build_all.py`, `probes.py` |
-| `assets/replay/authored/blue-hour.ktx` | MIT | runtime probe (derived) | `blue-hour.hdr`, prefiltered by Qt 6.11.2 balsam | `build_all.py`, `probes.py` |
 | `assets/replay/authored/sky-ski-light.hdr` | MIT | source radiance (issue #67) | Qt's procedural sky formula, the web's SkiErg light sky palette and sun offset (inputs below) | `sport_skies.py`, `build_all.py` |
 | `assets/replay/authored/sky-ski-light.ktx` | MIT | runtime probe (derived) | `sky-ski-light.hdr`, prefiltered by Qt 6.11.3 balsam | `build_all.py`, `probes.py` |
 | `assets/replay/authored/sky-ski-dark.hdr` | MIT | source radiance (issue #67) | Qt's procedural sky formula, the web's SkiErg dark sky palette and sun offset (inputs below) | `sport_skies.py`, `build_all.py` |
@@ -113,10 +109,6 @@ source rule decides each file's source:
   `dressing` sections record the SHA-256 of the file each came from. No
   script rebuilds a `.blend` itself.
 
-- `overcast.hdr`, `blue-hour.hdr`: linear equirectangular radiance from Blender
-  Cycles world nodes, independently authored daytime and blue-hour palettes.
-- `overcast.ktx`, `blue-hour.ktx`: Qt 6.11.2 balsam-prefiltered radiance, reduced
-  by the script to 128-pixel faces without dropping any roughness level.
 - `sky-ski-light.hdr`, `sky-ski-dark.hdr`, `sky-bike-light.hdr`,
   `sky-bike-dark.hdr` (issue #67): linear equirectangular radiance, 1024 by
   512, computed by `tools/blender/sport_skies.py` and written through
@@ -129,8 +121,8 @@ source rule decides each file's source:
   palette the replay used.
 - `sky-ski-light.ktx`, `sky-ski-dark.ktx`, `sky-bike-light.ktx`,
   `sky-bike-dark.ktx`: those four, prefiltered by Qt 6.11.3 balsam and
-  reduced to 128-pixel faces by the rower's `probes.py`. The same balsam
-  reproduces the committed `overcast.ktx` from `overcast.hdr` byte for byte.
+  reduced by `probes.py` to 128-pixel faces without dropping any roughness
+  level.
 - `water-normal.png` (Blender Phase 3): seeded periodic wave derivatives from
   a wind-sea spectrum (`tools/blender/water.py`), 360 integer wave vectors on
   an 8 m tile, wavelengths 6 cm to 2.8 m; no photo input. The manifest's

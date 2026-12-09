@@ -6,7 +6,28 @@ import RowPlay
 QtObject {
     readonly property bool dark: Replay.schemeDark
     readonly property color water: "#809296"
-    readonly property color fog: dark ? "#94a8bf" : "#c7cdd1"
+    // The sky (RowingSky.qml): an overcast deck by day, a clearing dusk
+    // at blue hour, with the tones under it that light the scene from
+    // below. The dusk colours are the afterglow at the key light's bearing,
+    // the belt of Venus and the earth's shadow opposite, and the lit and
+    // shaded sides of its streaks of cloud.
+    readonly property color skyZenith: dark ? "#7e96b9" : "#e1e7eb"
+    readonly property color skyHorizon: dark ? "#aeb9cc" : "#ccd0cf"
+    readonly property color skyGround: dark ? "#424e61" : "#747d7c"
+    readonly property color skyAfterglow: "#e3b49a"
+    readonly property color skyBelt: "#b8a9c2"
+    readonly property color skyEarthShadow: "#8d9ab3"
+    readonly property color skyCloudLit: "#d6a7a0"
+    readonly property color skyCloudShade: "#5e6a86"
+    readonly property real skyRadiance: 1.15
+    // The haze is the sky's colour at the horizon, at the sky's radiance,
+    // so the far bank fades into the sky behind it. The dusk horizon
+    // changes with the bearing; its haze is the mean around the horizon.
+    readonly property color fog: dark ? "#c4bdc7" : "#d9dddc"
+    // At blue hour the buildings' windows are lit: warm, and below white
+    // once tonemapped.
+    readonly property vector3d windowLight: dark ? Qt.vector3d(1.0, 0.7, 0.38)
+                                                 : Qt.vector3d(0, 0, 0)
     readonly property color key: dark ? "#bbcde5" : "#f3f1ea"
     readonly property real keyBrightness: Replay.effectiveQuality < 2
         ? (dark ? 0.5 : 0.85) : (dark ? 1.4 : 1.2)

@@ -13,7 +13,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import contact_sheet, export, instance_table, linear, material, reset
+from common import contact_sheet, export, instance_table, material, reset
 from probes import bake
 import export_dressing
 import export_environment
@@ -24,49 +24,6 @@ from water import normals as water_field
 
 SEED = 20260926
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def sky(output, dark):
-    scene = reset()
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples = 8
-    scene.cycles.seed = SEED
-    scene.render.resolution_x = 512
-    scene.render.resolution_y = 256
-    scene.render.resolution_percentage = 100
-    world = bpy.data.worlds.new("blue-hour" if dark else "overcast")
-    world.use_nodes = True
-    scene.world = world
-    nodes, links = world.node_tree.nodes, world.node_tree.links
-    tex = nodes.new("ShaderNodeTexCoord")
-    separate = nodes.new("ShaderNodeSeparateXYZ")
-    links.new(tex.outputs["Normal"], separate.inputs[0])
-    scale = nodes.new("ShaderNodeMath")
-    scale.operation = "MULTIPLY_ADD"
-    scale.inputs[1].default_value = 0.5
-    scale.inputs[2].default_value = 0.5
-    links.new(separate.outputs["Z"], scale.inputs[0])
-    ramp = nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements.remove(ramp.color_ramp.elements[1])
-    # Independent later-ambient palette: a bright cool horizon above darker water.
-    colors = ("#424e61", "#aeb9cc", "#7e96b9") if dark else ("#747d7c", "#ccd0cf", "#e1e7eb")
-    for i, (position, color) in enumerate(zip((0.0, 0.5, 1.0), colors)):
-        elem = ramp.color_ramp.elements[0] if i == 0 else ramp.color_ramp.elements.new(position)
-        elem.position = position
-        elem.color = linear(color)
-    links.new(scale.outputs[0], ramp.inputs[0])
-    links.new(ramp.outputs["Color"], nodes["Background"].inputs["Color"])
-    nodes["Background"].inputs["Strength"].default_value = 1.15
-    cam_data = bpy.data.cameras.new("equirectangular")
-    cam_data.type = "PANO"
-    cam_data.panorama_type = "EQUIRECTANGULAR"
-    cam = bpy.data.objects.new("equirectangular", cam_data)
-    scene.collection.objects.link(cam)
-    cam.rotation_euler = (math.pi / 2, 0, 0)
-    scene.camera = cam
-    scene.render.image_settings.file_format = "HDR"
-    scene.render.filepath = str(output)
-    bpy.ops.render.render(write_still=True)
 
 
 def sport_sky(output, sky):
@@ -224,11 +181,6 @@ def main():
         report["files"] = dict(sorted(report["files"].items()))
         write_manifest(args.output, report)
         return
-    sky(args.output / "overcast.hdr", False)
-    sky(args.output / "blue-hour.hdr", True)
-    for name in ("overcast", "blue-hour"):
-        bake(args.output / f"{name}.hdr", args.output / f"{name}.ktx", args.balsam,
-             ROOT / "build/blender-probes")
     sport_skies_report, _ = sport_skies_pack(args.output, args.balsam)
     water_report = water(args.output / "water-normal.png")
     triangles = buoy(args.output / "buoy.glb", args.previews)

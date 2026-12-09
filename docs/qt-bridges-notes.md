@@ -1285,6 +1285,31 @@ changes, then in the replay scene.
   `opacity`, `scale` and position changes reach both. Qt 6.12.1 applies all
   of them in both views (10 of 10 for `visible`). Tier changes and the scene
   rules hide models through `visible`.
+- **`SkyMaterial` (Qt 6.12.1): a light probe beside it leaves the sky
+  undrawn.** With `backgroundMode: SceneEnvironment.SkyMaterial`, a
+  `skyMaterial` in the default `SkyMaterial.Cubemap` mode and any `Texture`
+  as the environment's `lightProbe`, the background is not drawn: a grab's
+  sky is `0, 0, 0`, and in a window the item behind shows through. A
+  `Texture` with no source does it too, and so does `enableIBL: false`
+  with a loaded probe, which the documentation describes as supported
+  ("Cubemap forces the cubemap to be generated even when enableIBL is
+  false"). Nothing is logged. With `lightProbe: null` the sky is drawn and
+  lights the scene. The replay binds `lightProbe` to `null` for rowing and
+  to the baked probe for the other sports.
+  - Repro: an `ExtendedSceneEnvironment` with `backgroundMode:
+    SceneEnvironment.SkyMaterial`, `skyMaterial: SkyMaterial {}` and
+    `lightProbe: Texture {}`.
+  - A relative `fragmentShader` URL resolves against the QML file, in the
+    resource system too, and a QML `color` property arrives in the shader
+    linear, as documented.
+  - Two `View3D`s on one scene can name the same `SkyMaterial`: each drew
+    the sky with its own tonemap, within one level of a single view.
+- **Software OpenGL is not available for a Quick 3D check on this Windows
+  machine.** `QSG_RHI_BACKEND=opengl QT_OPENGL=software` fails to create a
+  context with Qt 6.12.1's `opengl32sw.dll` ("Unable to create a GL
+  Context", then a window that never draws). Direct3D's software rasteriser
+  works: `QSG_RHI_PREFER_SOFTWARE_RENDERER=1` with the default Direct3D 11
+  picks the Microsoft Basic Render Driver.
 - **An untonemapped view is not the linear input of a tonemapped one where
   a light probe is involved** (qtquick3d `v6.12.1`, the same in 6.11.2).
   `qt_exposure` (`tonemapping.glsllib`) applies `1 - exp(-colour * exposure)`
