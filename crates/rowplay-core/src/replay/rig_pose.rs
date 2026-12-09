@@ -359,9 +359,9 @@ pub struct SkiErgRigPose {
     /// rotates by this about the rig origin. ~0.013 rad per cycle at 8 m
     /// strokes on the 1 km loop (a measured 0.240 → 0.235 `z` drift).
     pub plant_course_turn: f64,
-    /// Forward coordinate of the retired course-anchored plant model
-    /// (pre-Phase-7.5). Superseded by [`Self::plant_course_turn`] for the
-    /// rendered plant; kept only because the Studio contract tests read it.
+    /// Forward coordinate of the course-anchored plant model that only
+    /// the Studio contract tests read; the rendered plant takes
+    /// [`Self::plant_course_turn`] instead.
     pub plant_basket_z: f64,
     /// Preferred hand height: the web's shoulder-arc hand path evaluated in
     /// the hinging torso frame (the web's clip keys its hands along it).
@@ -634,7 +634,8 @@ fn solve_skierg(pose: &StrokePose) -> SkiErgRigPose {
     // attitude directly from the technique phase (its line ~971):
     // `poleAngle = degToRad(80 - poleSweep · 57)` measured from
     // horizontal — steep ~80° at the plant, shallowest ~23° at pole-off,
-    // both on-snow measured. Supersedes the Studio approximation above.
+    // both on-snow measured; the rendered pole takes this web law, not the
+    // Studio approximation above.
     let pole_attitude = (80.0 - pole_sweep * 57.0).to_radians();
     let pole_lift = unit(graph.body.pole_lift.value);
     let pole_flight = unit(graph.body.pole_flight.value);

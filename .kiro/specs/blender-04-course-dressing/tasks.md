@@ -41,7 +41,7 @@ ReplayScene refactor.
   4k/10k/20k/30k furniture triangles by tier, no textures, the pack at 8 MiB.
 - [x] Model in Blender and judge from the chase camera: the concept was
   rendered from the approved view, the zone views and close-ups
-  (`review_environment.py` draws the dressing since this phase), then in Qt.
+  (the Blender review scene draws the dressing since this phase), then in Qt.
 - [x] Classify every new asset: `rowing-dressing.blend` is a modelled source
   (ADR 0016, on the Phase 3 precedent); `rowing-dressing.glb` and
   `dressing.json` are exported from it by `export_dressing.py`; repeated

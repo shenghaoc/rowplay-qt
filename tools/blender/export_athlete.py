@@ -82,8 +82,7 @@ DIGITS = ('index', 'middle', 'pinky', 'ring', 'thumb')
 SEGMENTS = ('proximal', 'intermediate', 'distal')
 
 # The reviewed source's face sets of each hand region: each hand's palm and
-# five digits. `athlete_masks.py` labels the capture's vertices with them,
-# and the digit flesh below is measured on each digit's own.
+# five digits. The digit flesh below is measured on each digit's own.
 HAND_REGIONS = {'LeftPalm': [10], 'RightPalm': [9],
                 'LeftIndex': list(range(88, 92)), 'RightIndex': list(range(76, 80)),
                 'LeftMiddle': list(range(92, 96)), 'RightMiddle': list(range(72, 76)),

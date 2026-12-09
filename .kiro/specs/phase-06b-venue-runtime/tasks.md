@@ -25,10 +25,10 @@
 ## Follow-ups
 
 - [x] T9 (#96) The venue casts and receives the key light's shadow as the
-  web flags it. a retired generator (ADR 0020) reads the web's flags
-  off the scene its production renderer builds, for every mesh of the High
+  web flags it. The web's flags were read off the scene its production
+  renderer builds (a route ADR 0020 closes), for every mesh of the High
   and Ultra variants, under the GLBs' names;
-  `venue_runtime::venue_shadow_flags` is checked against it, and the scene
+  `venue_runtime::venue_shadow_flags` was checked against them, and the scene
   applies it in the venue walk. The athlete, the equipment and the ghost
   take the web's roles, Ultra's map is 2048, and the bias, depth and PCF
   settings clear the athlete's speckle. The shadow check (T6) still passes,
@@ -45,8 +45,8 @@
   sport's four tiers (R4.4): the rower's legacy groups are all replaced by
   the authored assets, the SkiErg's and BikeErg's all drawn. The SkiErg
   twin (`replay-ski-uninstanced`) proves the draws render: 161,707 px
-  change under Xvfb and llvmpipe. Captures across Low, Medium, High and
-  Ultra in `docs/evidence/issue121/`. The hardware re-bench is T11.
+  change under Xvfb and llvmpipe, captured across Low, Medium, High and
+  Ultra. The hardware re-bench is T11.
 - [ ] T11 Re-bench with venue instancing on (R5.1–R5.3). T7's table and the
   post-Phase 7.5 re-measurement in the roadmap were both taken while no
   group was instanced; SkiErg now draws 32 / 146 / 304 / 461 instances and
@@ -71,6 +71,5 @@
   inventory requires every bucket's mesh to resolve to its archetype's
   file, which fails the walk on any platform, offscreen included, and the
   gate fails on either Quick 3D message, where Quick 3D renders. T10's twin
-  had measured bucket 0's draws alone. T11's re-bench now has more to
-  draw. The diagnostics, log excerpts and captures are in
-  `docs/evidence/venue-bucket-meshes/`.
+  had measured bucket 0's draws alone. T11's re-bench has more to
+  draw.

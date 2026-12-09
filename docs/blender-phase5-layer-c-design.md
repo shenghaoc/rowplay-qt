@@ -142,8 +142,8 @@ turn per cycle (+1.00, both arms, in the world and in the chest's frame).
 The RowErg's and the BikeErg's turn by zero. A skier's hand comes down in
 front of the chest and returns the way it came. This one passes above the
 shoulder joint at step 400, with the elbow straight behind, and comes back
-underneath. The pull and release rows of
-[the SkiErg panel](evidence/blender055/after/ski-panel.jpg) show it: the
+underneath. The pull and release rows of the SkiErg panel (a removed
+`blender055` capture; its manifest still pins it) showed it: the
 hands at the ears with the elbows up, then the arms behind the back.
 
 **Why.** The web authors a hand path that does not wind: `skiPreferredHand`
@@ -435,8 +435,7 @@ thinner (the middle finger's). What it did:
 
 The channel, the hand targets, the arms' solve, the SkiErg arm closure's
 passes and the wrists' pinned figures are unchanged, bit for bit. The
-figures are the [rebuild record's Layer C](blender-phase5-athlete-rebuild.md#layer-c)
-and [the captures' record](evidence/layer-c-digit-flesh/README.md).
+figures are the [rebuild record's Layer C](blender-phase5-athlete-rebuild.md#layer-c).
 
 ## 2b. Grip surfaces (A2)
 
@@ -489,8 +488,7 @@ Rust and not the Blender export, because:
   figure, and on any change of a micrometre or more to a station or an
   outline point the closure reads (a fingerprint of the closure's
   geometry, beside the readable summary). It names the example that prints them (`cargo run -p
-  rowplay-viewmodel --example grip_surfaces`) and
-  [the record](evidence/layer-c-grip-surfaces/README.md), so the change
+  rowplay-viewmodel --example grip_surfaces`), so the change
   is re-measured and re-judged, not absorbed.
 
 In each hand's closure frame the axis is the line through its hand
@@ -603,8 +601,7 @@ its skin within 2 mm of the drawn surface in every sample, and the
 reverse. On the closure's side every seated finger is within 1.76 mm of
 its surface at the solve, and every model is within 1.17 mm of the drawn
 triangles. The skin was captured natively afterwards, at `main` and at
-this step, over step A's 23 samples
-([the record](evidence/layer-c-grip-surfaces/README.md)). **It does not
+this step, over step A's 23 samples. **It does not
 agree with the counts on any sport**, truncated figures:
 
 | After A2 | RowErg | SkiErg | BikeErg |
@@ -635,8 +632,7 @@ the release from 5.6 mm to 2.0 mm. What is left, by cause:
   hood lies on the far side of each end joint from the curl, and there
   the posed skin is 4.51 to 5.84 mm from the joint: 2.1 to 4.6 mm thinner
   than the rest mesh in the same direction of the bone, and 1.8 to 2.5 mm
-  thinner than the rest flesh the closure holds the joint by (the
-  [record](evidence/layer-c-grip-surfaces/README.md)).
+  thinner than the rest flesh the closure holds the joint by.
 - **The digits at the hand's ends**, off in one sample each: the RowErg
   pinkies 4.0 mm at the catch, the SkiErg pinkies 3.2 and 3.1 mm at the
   worst ulnar step, and the SkiErg right index 2.04 mm at the release
@@ -672,7 +668,7 @@ Two facts, both measured.
   above the centre. The thumb side of this athlete's hand is further from
   the centre than that. So the thumb lies along a pole that is not there,
   and it is seen standing above the top, like a thumb held up
-  ([the plant row of the SkiErg panel](evidence/blender055/after/ski-panel.jpg)).
+  (the plant row of the SkiErg panel, a removed `blender055` capture).
   The 33 mm is read from the constants and agrees with the captures.
 
 **Decided: the thumb's rule stays.** It points toward the handle end of the
@@ -692,7 +688,7 @@ Only its seating changes, so that the thumb lies on a grip that is there:
 
 Steps 1 and 2 are built in [A2](#2b-grip-surfaces-a2): the top is
 32.99 mm above the channel centre, and the closure, which now ends the
-grip there, no longer seats the thumb.
+grip there, does not seat the thumb.
 
 **Step 3 cannot be done, and is withdrawn (owner, 2026-12-08).** Measured
 in the closure's frame, on the right hand (the left is within 0.1 mm
@@ -725,9 +721,8 @@ the shaft as on `main` and reports it honestly unseated; the gate's count
 stays 8/10. **The SkiErg thumb's seat is an open Layer C item with no
 step.** B cannot seat it either, so it is not in B.
 
-Its skin distance (10.9 mm right and 14.5 mm left at the best steps,
-26.3 mm at step 1399, before A) is in the
-[record](evidence/layer-c-grip-surfaces/README.md). The worst is off the
+Its skin distance is 10.9 mm right and 14.5 mm left at the best steps,
+26.3 mm at step 1399, before A. The worst is off the
 snow and is measured again with
 [the pull](#what-the-decisions-leave-to-the-build).
 
@@ -902,8 +897,7 @@ Still open:
   for skin on a grip, and which length of the pole the 83 % is. The grip's
   top on the drawn pole and the drawn hood's section are A2's
   ([§ 2b](#2b-grip-surfaces-a2)).
-- **After A2's skin evidence** (the
-  [record](evidence/layer-c-grip-surfaces/README.md)), with no step yet:
+- **After A2's skin evidence**, with no step yet:
   the BikeErg ring fingers and pinkies 2.4 to 2.8 mm off the hood (the
   wrap's 4 mm band, and 0.7 to 1.6 mm between the closure's report and the
   skin, which is the skin drawn in over the flexed end joints: 1.8 to

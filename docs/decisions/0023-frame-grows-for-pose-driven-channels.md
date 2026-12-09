@@ -12,7 +12,7 @@ when it is decided:
   floats this draft asked for them are gone. The only growth left is the
   corrective shapes' four.
 - The clavicle's share of the arm's swing was accepted on its own. It needs
-  no growth, so it is no longer this ADR's to decide
+  no growth, so it is not this ADR's to decide
   ([below](#decided-separately-the-clavicle-share)).
 - This ADR is decided after the SkiErg pull and the clavicle share are
   built, on the compression that remains.

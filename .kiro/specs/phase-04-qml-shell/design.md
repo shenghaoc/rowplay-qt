@@ -11,7 +11,7 @@
 | Dashboard | `Views/DashboardView.swift`, `Views/MetricTile.swift` | `src/routes/dashboard/` | `qml/RowPlay/DashboardScreen.qml`, `MetricTile.qml` | `rowplay_viewmodel::dashboard` |
 | Workout detail | `Views/WorkoutDetailView.swift` | `src/routes/workout/` | `qml/RowPlay/DetailScreen.qml` | `rowplay_viewmodel::detail` |
 | Stroke analysis | `Views/WorkoutStrokeAnalysisView.swift` | `replay` chart derivations | `qml/RowPlay/StrokeAnalysisPanel.qml` | `rowplay_viewmodel::strokes` |
-| i18n | — | `src/lib/i18n*.ts`, `src/lib/locales/*.ts` | `qml/RowPlay/Tr.qml` (singleton) | the retired locale generator (ADR 0020), `crates/rowplay-app/build.rs`, the retired `i18n_parity` test (ADR 0020) |
+| i18n | — | `src/lib/i18n*.ts`, `src/lib/locales/*.ts` | `qml/RowPlay/Tr.qml` (singleton) | `i18n/*.ts` (maintained directly, ADR 0020), `crates/rowplay-app/build.rs` |
 
 ## `rowplay-viewmodel` crate
 
@@ -149,17 +149,14 @@ view-model where the axis is data-driven (pace axis).
 
 ## i18n pipeline
 
-Conversion (the retired locale generator (ADR 0020), Node ≥ 22 type stripping, no deps):
-
-1. Import the six `reference/rowplay/src/lib/locales/*.ts` (named exports).
-2. Flatten to dotted keys (908 per locale; identical key sets — verified).
-3. Emit `i18n/rowplay_<lang>.ts` (Qt TS 2.1): one `<context name="rowplay">`,
-   one `<message id="dotted.key">` per key, `<source>` = English text,
-   `<translation>` = locale text (English fill for missing keys, `type`
-   attribute omitted; `en` translates to itself so the id lookup always
-   resolves). XML-escaped, `{} placeholders untouched, no numerus forms.
-4. `--check` mode diffs against committed files (used by the parity test when
-   `reference/` exists).
+The catalogues (`i18n/rowplay_<lang>.ts`, Qt TS 2.1) are the source of
+truth, maintained directly (ADR 0020; `i18n/README.md`): one
+`<context name="rowplay">`, one `<message id="dotted.key">` per web key
+(empty `<source>` so `qsTrId` resolves, English in `<oldsource>`),
+`<translation>` = locale text (English fill for missing keys; `en`
+translates to itself so the id lookup always resolves). XML-escaped,
+`{}` placeholders untouched, no numerus forms. The web's locale files are
+read when a string is added or changed, never executed.
 
 `Tr.qml`:
 
@@ -195,15 +192,11 @@ mirrors it into a `language` property; `Main.qml` binds
 Startup: the backend's `Default` reads preferences before QML loads, so the
 first binding already carries the stored language.
 
-Parity tests (the retired `i18n_parity` test (ADR 0020), Qt-free):
-
-- parse the six committed `i18n/rowplay_*.ts`; assert identical id sets and
-  908 ids; assert every `<source>` matches across locales; assert `{var}`
-  placeholder sets are equal per id across locales.
-- scan `qml/**/*.qml` for `Tr.t("literal")` / `t("literal")` ids; assert each
-  id is in the key set (ids built dynamically are not allowed — lint rule).
-- when `reference/rowplay/src/lib/locales/` exists, re-run the generator
-  in-memory and assert it matches the committed files byte for byte.
+Catalogue rules (checked in review; `i18n/README.md`): the six files carry
+identical id sets; `{var}` placeholder sets are equal per id across locales
+(a translation may drop one, never add one); every `Tr.t("literal")` id in
+`qml/**/*.qml` is a web key or a supplement id, and ids are never built
+dynamically.
 
 ## Runtime-error gate
 

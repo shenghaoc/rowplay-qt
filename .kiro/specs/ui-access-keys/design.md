@@ -5,13 +5,12 @@ where each part lives.
 
 ## Data
 
-the retired locale generator (ADR 0020), `ACCESS_KEYS`: a table of the desktop
-supplement, a map from a web key or a supplement id to a letter per
-language. `markAccessKey(language, text, letter)` writes the access text,
-skipping `{name}` placeholders. The generator adds `desktop.mnemonic.<key>`
-to each catalogue after the web keys and the rest of the supplement, with
-the supplement's note, and the retired `i18n_parity` test (ADR 0020) reads the declared ids from the
-table (`declared_access_keys`).
+The access letters live in the `desktop.mnemonic.<key>` entries of the six
+catalogues, one letter per language for each web key or supplement id,
+marked in the entry's text and never inside a `{name}` placeholder. The
+entries sit after the web keys and the rest of the supplement, with the
+supplement's note, and are edited directly (`i18n/README.md`; AGENTS.md,
+"Internationalisation").
 
 ## QML
 
@@ -29,18 +28,12 @@ table (`declared_access_keys`).
 
 ## Tests
 
-- the retired `i18n_parity` test (ADR 0020):
-  - `access_key_contexts()` lists the contexts, each with its QML file and
-    keys. The sort menu's keys come from
-    `rowplay_viewmodel::library::sort_fields`, and its file must contain
-    `Tr.m(modelData)`.
-  - `parse_access_key` reads a text as Qt does (the first unescaped `&`).
-  - `access_key_text_problems` checks each access text's form: one marker,
-    an uppercase suffix letter in zh / ja, the plain text once the marker
-    is stripped, and no marker inside a placeholder. A self-test drives
-    each rule to fail.
-  - The tests check letters, uniqueness, completeness, `Tr.m` ids and
-    Alt+letter shortcuts.
+- The access-text rules (one marker, read as Qt reads it — the first
+  unescaped `&`; an uppercase suffix letter in zh / ja; the plain text once
+  the marker is stripped; no marker inside a placeholder; one letter per
+  context per language, in every language or none) are the review's
+  checklist: each catalogue edit is checked against them by hand
+  (`i18n/README.md`).
 - `qml/RowPlay/Main.qml`, the gate walk:
   - Steps 200–205 test the application menu (About included), the About
     dialog and the sort menu. Each menu is reopened before each letter, and
@@ -53,14 +46,14 @@ table (`declared_access_keys`).
   are off, which it must say exactly on macOS.
 - `crates/rowplay-app/tests/qml/GateKeys.qml`: `holdAlt`, `releaseAlt`
   and `pressAlt` send the walk's Alt chords, so the app's QML names no Alt
-  modifier (the retired `i18n_parity` test (ADR 0020) check above).
+  modifier.
 
 ## Phase 2
 
 - Push buttons: `common.replay`, `landing.exploreDemo`, `landing.connect`,
   `token.connect`, `settings.syncIncremental`, `settings.syncFull`,
   `sync.retry`, `workoutList.compareCancel`, `liveMode.refresh`,
-  `replay.closePanel` and About's `about.openLogFolder`. Each screen becomes a context in the retired `i18n_parity` test (ADR 0020),
+  `replay.closePanel` and About's `about.openLogFolder`. Each screen becomes an access-key context of its own,
   together with the shell's menu button and toolbar.
 - Settings rows (`common.demoMode`, `settings.reduceMotion`,
   `liveMode.enabled`, `replay.quality`, `settings.timezoneLabel`,

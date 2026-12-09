@@ -33,13 +33,12 @@ Spec first, then one small commit per deliverable. Two stacked PRs: 4a on
 - [x] Settings screen: token section (password field, save, disconnect with
       confirmation), preferences (units, timezone, language), demo-mode
       toggle, sync section (progress, cancel, last result).
-- [x] i18n: the retired locale generator (ADR 0020) (six locales → ID-based `.ts`, English
-      fill, `--check` mode); committed `i18n/rowplay_*.ts`.
-- [x] i18n (2026-12): the desktop supplement (`DESKTOP_SUPPLEMENT`) takes a
-      value per language with the English fallback, marks its messages with
-      an `<extracomment>`, and fails generation on a placeholder set that
-      differs between languages or an id the web has; the retired `i18n_parity` test (ADR 0020) accepts
-      the declared supplement ids and no other non-web id.
+- [x] i18n: the six web locales as committed ID-based `i18n/rowplay_*.ts`
+      catalogues (English fill), maintained directly (ADR 0020).
+- [x] i18n (2026-12): the desktop supplement carries a value per language
+      with the English fallback and marks its messages with an
+      `<extracomment>`; one placeholder set across languages, and no
+      non-web id outside the supplement.
 - [x] i18n: `Tr.qml` (`t(id, vars)` = `qsTrId` + web-`interpolate` parity);
       every QML string in 4a through `Tr.t`.
 - [x] i18n: `build.rs` runs `lrelease` and bundles `qml_<lang>.qm` into the

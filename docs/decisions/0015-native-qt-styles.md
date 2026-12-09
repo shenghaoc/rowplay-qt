@@ -171,7 +171,7 @@ What Qt 6.11.2 does, read from its sources at the tag:
   portal theme reports the colour scheme and contrast preference, but not
   GNOME's palette; GTK platform-theme support remains separate work.
 - Windows is verified by CI captures only (#81).
-- The app's reduce-motion toggle no longer stills the controls the style
+- The app's reduce-motion toggle does not still the controls the style
   draws, where the style animates them (Fusion slides its switch's
   handle): Qt 6.11 surfaces no OS motion preference for a style to read.
   Our own motion runs on `Theme`'s motion tokens (round 3's 2e), which
@@ -212,6 +212,6 @@ behaviour mapped to Qt API, and what stays ours.
   - FluentWinUI3 draws both schemes, so decision 1 now selects it on
     Windows.
 - **Linux:** CI under Xvfb (Fusion, light). Dark was checked through Fusion
-  on macOS, because Xvfb has no platform theme to report dark. Since ADR 0018
-  it is also checked natively on Fedora 44 KDE Plasma (light, dark, a custom
-  accent, 150 % text), by `tools/kde/acceptance.py`.
+  on macOS, because Xvfb has no platform theme to report dark. It is also
+  checked natively on Fedora 44 KDE Plasma (light, dark, a custom
+  accent, 150 % text) with the gate walk run by hand (ADR 0018).

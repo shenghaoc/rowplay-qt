@@ -73,8 +73,6 @@ ROWPLAY_GATE_PROFILE=quick QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl \
   xvfb-run -a cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture
 git diff --check
 tools/replay-entry.py --help                  # replay press-to-first-frame per sport, cold/warm caches (#67)
-tools/kde/acceptance.py --help                # Fedora KDE Plasma native acceptance (ADR 0018; tools/kde/README.md)
-python3 -B -m unittest discover -s tools/kde/tests -t tools/kde   # that harness's tests (CI runs them too)
 tools/package/macos.sh                        # Phase 9: dist/rowplay-qt.app + .dmg (macOS)
 tools/package/linux.sh                        # Phase 9: dist/*.AppImage (Linux x86_64; xvfb-run when headless)
 pwsh tools/package/windows.ps1                # Phase 9: dist/*-setup.exe + .zip (Windows; Inno Setup 6)
@@ -198,7 +196,7 @@ from a terminal it prints nothing. That covers `cargo build --release` and
 the packages.
 - Debug builds stay console programs. So does a release build with
   `--config profile.release.debug-assertions=true`: CI's release gate
-  (`ci.yml`) and `tools/kde/kdeacc/gates.py`. That is fine but not
+  (`ci.yml`). That is fine but not
   required: redirected output reaches the gate from either subsystem, as the
   launch check shows. Keeping the gate builds as console programs mainly
   keeps them behaving like the debug walk.
@@ -505,10 +503,6 @@ packaging scripts. Rules:
   means updating the ruleset. Never skip a required job with a job-level
   `if:`: a matrix job skipped at job level does not report its per-OS
   check names, which blocks merging. Skip its steps instead.
-- The Qt-free job also runs the KDE acceptance harness's unit tests
-  (`tools/kde/tests`, no desktop needed). The Plasma acceptance run itself is local
-  by design: a hosted runner is not a Plasma desktop on a real GPU, and an Xvfb job
-  is not Plasma-native evidence (`tools/kde/README.md`).
 - The app workers upload the gate's timestamped app log (`gate-log`,
   `gate-log-captures`, `gate-log-release`) whenever the walk writes one, also when it fails.
 - `App release gate` runs the quick walk in a release build (debug
@@ -856,7 +850,8 @@ P1 (must fix before merge):
 2. `cargo clippy --all-targets -- -D warnings` passes (with `--workspace` where Qt is installed).
 3. `cargo test --workspace` passes, or `cargo test && cargo test -p rowplay-app`, which runs the same tests (state which crates ran if Qt was unavailable).
 4. `git diff --check` passes.
-5. The app builds wherever Qt is available; attach the smoke screenshot for QML / 3D changes.
+5. The app builds wherever Qt is available; for QML / 3D changes link the CI
+   run whose artifacts hold the captures.
 6. The PR lists scope, validation commands with results, toolchain versions,
    pinned reference SHAs, what was deferred, known gaps and every Qt Bridges issue hit.
 
@@ -913,8 +908,8 @@ push costs a CI round of about five minutes with warm caches.
   Each push re-runs CI, and in a stack it restacks every branch above.
 - **PR bodies link; they don't quote commit SHAs.** A restack rewrites
   every SHA in the stack, and each SHA quoted in a body or comment then
-  goes stale or needs an edit. Link to branches, compare views or the
-  `ui/screenshots` branch, name commits by subject, and put evidence in as
+  goes stale or needs an edit. Link to branches or compare views, name
+  commits by subject, and put evidence in as
   links to the CI run or its artifacts. Update a body only when its facts
   change. Pinned reference SHAs (rowplay, rowplay-studio) are the
   exception: they do not move.
@@ -936,6 +931,10 @@ push costs a CI round of about five minutes with warm caches.
   single pair of native walks on the same `main` (cocoa + Metal, spec
   T10.8): at most 664 px on a 2D screen and 144 px on a 3D capture, every
   difference at delta 1. That is one pair, not a bound.
+- **Captures and screenshots are never committed** — not under `docs/`, not
+  as evidence, not in a PR branch. CI uploads every capture on every run;
+  link the run or its artifacts instead. Evidence folders keep text
+  summaries and small CSVs only.
 - **Recapture only the screens a change touches.** A change to one screen
   needs that screen's captures compared against the base
   (`tools/capture-diff.py <base> <branch> settings`), not the whole set. CI
@@ -1093,17 +1092,17 @@ Each rule exists because the failure happened.
   frontmost one.** On Plasma the screen locker engages after five idle minutes
   (nobody touches the machine during a gate), and a locked session stops frame
   callbacks to every window: random gates ran out every hold (2026-09-30). A
-  window KWin maps behind another starves the same way. `tools/kde/` holds
-  `org.freedesktop.ScreenSaver.Inhibit`, raises the window with a KWin script and
-  fails a starved or locked run by name. By hand: keep the window frontmost and the
-  screen awake, and read the "holds that ran out their tick bound" line.
+  window KWin maps behind another starves the same way. Keep the window
+  frontmost and the screen awake (`org.freedesktop.ScreenSaver.Inhibit` holds
+  Plasma's locker off for the run), and read the "holds that ran out their
+  tick bound" line.
 - **The walk has to be run at large text, not only at the default.** At 150 %
   text a 1200 px window is the medium width class and the sidebar is a modal
   drawer, so the date-range step (which assumed the sidebar beside the content)
   failed, and a modal drawer keeps every shortcut behind it quiet until its exit
   animation ends (still visible 205 ms after Escape). The macOS 150 % matrix
-  never met this because it never ran that step there. `tools/kde/`'s appearance
-  stage runs the full gate at 150 % on Plasma.
+  never met this because it never ran that step there. A native validation of
+  UI work runs the full gate at 150 % text as well as at the default.
 - **`root.forceActiveFocus()` does not take focus back from a Tab-reached list
   view.** A test that moves focus must restore it and check that it did (the
   keyboard contract's `leaves keyboard focus where it found it`): the leak drew the
@@ -1112,13 +1111,14 @@ Each rule exists because the failure happened.
   with no window manager (Xvfb) never has: the contract says it was skipped there,
   and a skip anywhere else is a failure.
 - **Native hardware captures carry delta-1 dithering the Xvfb bound was not
-  measured on** (two same-tree runs: 2D up to 450 px, 3D up to 76 px, never above
-  delta 1). `tools/kde/expected-visual-diff.json` holds a named noise profile for
-  them; the global capture-diff bounds are unchanged.
-- **A comparison baseline is a commit, never a branch name.** The KDE acceptance
-  compared the branch with "the checkout on `main`", which is the acceptance
-  baseline only until the first layer of the stack merges; after that `main`
-  contains the change, every comparison is against itself, and the visual rules'
-  `must_change` fail forty times. `tools/kde/` names `046c2e3`, proves a checkout by
-  its SHA (a detached worktree is the intended one) and records the commit on the
-  rules and beside the captures, so evidence is judged by what it was taken at.
+  measured on** (two same-tree runs on Fedora KDE, hardware GL: 2D up to 450 px,
+  3D up to 76 px, never above delta 1). The capture-noise bounds in "Working
+  efficiently" hold for Xvfb + llvmpipe only; allow for that dithering before
+  reading a native pair.
+- **A comparison baseline is a commit, never a branch name.** The retired KDE
+  acceptance harness compared the branch with "the checkout on `main`", which is
+  the baseline only until the first layer of the stack merges; after that `main`
+  contains the change, every comparison is against itself, and forty must-change
+  rules fail at once. Name the baseline commit, prove a checkout by its SHA (a
+  detached worktree is the intended one) and record that commit beside the
+  evidence, so it is judged by what it was taken at.

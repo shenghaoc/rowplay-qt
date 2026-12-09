@@ -42,8 +42,7 @@ reversing winding or changing any vertex attribute. It refuses non-opaque
 primitives, where draw order could matter. Its supported input is deliberately
 one unextended opaque mesh primitive/material with an embedded buffer and
 disjoint, tightly packed views. Mixed primitives, transmission/extensions,
-index/attribute aliasing and out-of-view indices fail before writing. Regression
-tests check winding, idempotence, these refusals and the committed buoy's bytes.
+index/attribute aliasing and out-of-view indices fail before writing.
 The shell pack uses `canonicalize_pack`, the same contract applied to every
 primitive of a multi-mesh pack, then `bound_attributes`. Blender writes one
 index accessor for primitives of identical topology (the dressing's boxes and
@@ -156,8 +155,7 @@ a 28-degree wind with a second direction 74 degrees away, and an 18 % seeded
 amplitude variation. The slopes are scaled to an RMS of 0.11, chosen in Qt
 (`docs/blender-audit.md`, "Phase 3"). `RowingWater.qml` repeats the tile every
 8 m: it is fixed in the world and never scrolls. `build_all.py` writes the
-normals through Blender's image API. `test_water.py` checks that the field
-tiles, its RMS, its spectrum, and that no component or direction dominates.
+normals through Blender's image API.
 
 **Environment** (a modelled asset: `assets/replay/authored/rowing-environment.blend`
 is its source, MIT). `export_environment.py` does not model; it opens the
@@ -202,18 +200,6 @@ no materials. Two things trip the exporter:
   topology.
 - **Icosphere subdivisions.** `bmesh.ops.create_icosphere` counts them from
   one: 3 is 320 faces.
-
-**Review renders** (`review_environment.py`, Blender only, not acceptance
-evidence). They put the committed `.blend` in the context the replay draws it
-in: the Phase 2 shell at the approved moment, the buoys, the web venue's
-retained structures, the water, the authored sky, and Qt's depth fog
-reproduced in every material. Views: `chase`, `lap` (eight chase views round
-the loop), `wide`, `top`, `bank` and `water`.
-
-```sh
-blender -b --factory-startup -P tools/blender/review_environment.py -- \
-    --output build/previews/environment-light --scheme light
-```
 
 ## Course dressing (Phase 4)
 
@@ -273,10 +259,6 @@ whose `InstanceList` is sorted by tier so `instanceCountOverride` selects a
 prefix; a variant with no instance at a tier is hidden by a binding.
 `RowingDressing.qml` declares the six class materials.
 
-**Review renders** (`review_environment.py`) draw the dressing in place of
-the web venue's structures since Phase 4, with a `zones` view set (launch,
-finish, bridge, far bank, coaching pontoon, wetland) beside the Phase 3 ones.
-
 ## Outputs and budgets
 
 Committed build outputs live in `assets/replay/authored/`, with their hashes in
@@ -316,8 +298,7 @@ not independent hard caps or minimums; the old 40k proposal is inactive.
 Phase 5.4 is authorized, not complete. There is one athlete, the modelled
 one, and the app draws it (ADR 0022). The old athlete was removed; git
 history is the archive and holds it as the Phase 5.1–5.3 audit input. Its
-audit tools are removed too; the capture tools read the modelled athlete
-("Capturing the athlete" below). Follow the
+audit and capture tools are removed too. Follow the
 [Phase 5 work order](../../.kiro/specs/blender-05-athlete-contact/tasks.md).
 The final reviewed `.blend` owns anatomy, rig/helpers and all new skin weights.
 The exporter validates/exports it; no Python body generator or region-scaling
@@ -333,27 +314,6 @@ Export checks mesh triangles; generation enforces the
 pack size; Rust tests verify hashes, inventory, placement radii and budgets.
 The course buoys are 256 instances of one shared mesh, not a combined mesh,
 and the furniture 24 instances of six.
-
-Run `python3 tools/blender/audit.py --output docs/blender-asset-inventory.md`
-to inventory every model/texture and count exported triangles. The pipeline
-tests (canonicalisation, KTX layout, the water field, the sport skies, the
-environment and dressing exports' helpers, the athlete tools) run with
-Blender's bundled Python, which supplies NumPy. `run_tests.py` runs them with
-it from inside Blender (`sys.executable`), so one command serves every OS and
-Blender release:
-
-```sh
-blender --background -noaudio --python-exit-code 1 --python tools/blender/run_tests.py
-```
-
-Options after `--` go to `unittest discover`, as in `-- -p 'test_capture.py'`.
-The tests that read or draw images need Pillow, which Blender does not
-bundle, and skip without it. Add it to Blender's Python for your user:
-
-```sh
-blender --background -noaudio --python-exit-code 1 --python-expr \
-  "import subprocess, sys; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--user', 'Pillow'])"
-```
 
 `probes.py` validates Qt's exact KTX layout before independently box-reducing
 every mip. The little-endian RGBA16F 512-square, six-face/six-level layout,
@@ -373,10 +333,11 @@ time of day; subsequent Apple M5/Metal acceptance is recorded in
 
 ## Importer compatibility
 
-`python3 tools/blender/probe_import.py` converts a generated GLB with clearcoat,
-transmission, IOR and a PNG normal map, then fails if their Qt material
-properties disappear. Passed on Linux balsam 6.11.2. The shipped athlete also
-converts to a Qt Skin with joints and is exercised by the replay captures.
+A retired conversion probe fed balsam a generated GLB with clearcoat,
+transmission, IOR and a PNG normal map, and failed if their Qt material
+properties disappeared; it passed on Linux balsam 6.11.2. The shipped athlete
+also converts to a Qt Skin with joints and is exercised by the gate walk's
+replay captures.
 The runtime uses PrincipledMaterial for base colour, roughness, metalness,
 normal strength and clearcoat; no transmission is needed by this pack.
 
@@ -394,70 +355,24 @@ requires InstanceListEntry, used by the generated course component. Blender's
 documentation endpoint was unavailable during that session; API names were
 checked against runtime RNA and the shipped glTF exporter instead.
 
-## Review
+## Previews
 
-The build renders a four-view buoy contact sheet to
-`build/previews/buoy-contact-sheet.png`. The approved local reference page is
-`build/blender-scratch/rowplay-style-frames.html`; its generated files are not
-source assets and are not committed.
-
-```sh
-source .envrc
-QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture.py --output build/previews/c-light --scheme light
-```
-
-Use `--scheme dark` for blue hour. `--baseline` uses the scene at `main`;
-`--baseline-ref <ref>` selects another comparison base. Each output directory
-must be new. Do not edit Main.qml or ReplayScene.qml while a capture
-is running: the script instruments their in-memory snapshots and restores them
-in `finally`. Rebuild the app afterwards to remove the instrumented binary.
-
-The capture uses the existing gate to load demo 1001, dismiss the ghost and
-seek to 0.50091 (208.829 s, approximately 4.83 m/s), matching the approved
-mid-drive frame. It captures Low through Ultra and 13 quarter-second samples
-of real replay time. ART_FRAME records pose, grip and tier for comparison.
-Check pixel variance, opaque alpha and inter-frame differences before viewing.
-Do not infer visibility from successful file creation or from a green test.
-
-The historical scratch speed proof advanced its orbit at speed/radius,
-whereas the app uses distance/1000 turns. It is not evidence for unchanged app
-motion. Only same-renderer, runtime-driven sequences qualify for acceptance.
-
-`python3 tools/blender/compare.py <before-dir> <after-dir> --output <comparison-dir>`
-checks all 18 runtime states (excluding only the sequence counter), opaque
-alpha, nonblank pixels, tier/grip equality and water-band differences. It also
-checks that the same replay state renders the same pixels at two wall-clock
-times (`style-medium` and `motion-000`), so nothing moves on its own clock. It
-creates side-by-side stills and a 4 fps comparison clip. It reads pixels with
-Pillow and numpy where they are installed and with ImageMagick otherwise
-(the same-state pair is then decoded through FFmpeg), and needs FFmpeg for
-the clip; none of these is required by generation or the app build. Ask
-before installing them. The water band is a fixed 250 x 230 patch of near
-water at (0, 1150); Phase 1's (0, 420) lies across the far bank in the
-current layout.
+The build renders preview sheets into gitignored `build/previews/`: a
+four-view buoy contact sheet, and the shell's contact sheet and close-ups
+("Shell and oars" above). They are for looking at, never evidence: the app's
+own captures come from the gate walk, as CI uploads them.
 
 ## Phase 5.2 athlete audit
 
-Phase 5.2 audited the athlete vendored from the web (the old athlete). Its
-audit tools are removed; git history is the archive. Those tools were the
-base inspector, the geometry and weight audit, the material experiment
-capture, the lower-body capture and the evidence publisher. The Phase 5.1
-command lines of `capture_contact.py` and `contact_skin.py` are removed too.
+Phase 5.2 audited the athlete vendored from the web (the old athlete). The
+capture, skin-analysis, audit and evidence tools that produced its record —
+and the later ones that read the modelled athlete — are all removed; git
+history is the archive.
 
-[The report](../../docs/blender-phase5-athlete-audit.md) and its evidence
-under `docs/evidence/` are kept as written. They name the tools and the
-asset as they were at that time. Do not regenerate that evidence.
-
-Four modules stay as libraries for the modelled athlete's capture and skin
-checks:
-
-| Module | What it holds |
-|---|---|
-| `capture_contact.py` | The sampled cycle steps (the 11 phases, and per sport the worst step of each wrist angle) and the QML transform recorder |
-| `contact_skin.py` | GLB reading, CPU skinning, equipment surfaces, exact distances |
-| `audit_athlete.py` | Triangle, stretch and region measures |
-| `athlete_evidence.py` | The audited material fields, the capture's instrument and input lists, and the check that a capture was made by those instruments from those inputs |
+[The report](../../docs/blender-phase5-athlete-audit.md) and the text
+summaries and small CSVs under `docs/evidence/` are kept as written. They
+name the tools, captures and asset as they were at that time. Do not
+regenerate that evidence.
 
 ## Phase 5.4 modelled athlete
 
@@ -547,90 +462,17 @@ truncated to the micrometre:
   where along the bone each pad was found (`digitFleshPadAt`).
 
 Each distance is a ray cast in the rest pose against the triangles of the
-digit's own face set (the hand masks' labels), and the first crossing must
+digit's own face set, and the first crossing must
 leave the flesh, or the export fails. The validator refuses a station
-missing, extra or outside 2 to 30 mm. The tests pin that the two hands
+missing, extra or outside 2 to 30 mm. The two hands
 agree within 0.5 mm; they differ by 0.24 mm at most (the ring finger's
 pad).
 
-The output validator's fault-injection tests run under Blender's Python:
-
-```sh
-blender --background -noaudio --python-exit-code 1 \
-  --python tools/blender/test_athlete_export_blender.py
-```
-
-### Capturing the athlete
-
-The capture tools read the athlete as the app builds and draws it, so they
-run only on a tree where the app draws it. Commit all instruments and inputs before capturing, and run captures alone.
-Python needs numpy and Pillow, and the hand masks need Blender. Source
-`.envrc` first; use a visible native Wayland window on Linux:
-
-```sh
-QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture_athlete.py --output build/athlete-light
-QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  python3 tools/blender/capture_athlete.py --output build/athlete-dark \
-  --scheme dark --tier high --selection stressed
-# one sport's samples only: --selection ski (the SkiErg's five phases, its
-# four worst wrist steps and the release pose); the SkiErg plant and release
-# only, with front and side views of the whole athlete and both hands:
-# --selection plant-release
-# the ten phases a deformation is judged at (RowErg catch, mid-drive, finish
-# and half-slide; SkiErg plant, pull, release and recovery; BikeErg top and
-# quarter), each with the shoulder, elbow, hip, knee, torso and back views,
-# as drawn and in clay with the equipment hidden, and both hands:
-# --selection deformation
-# every 50th step of each sport's cycle, chase view only, for the palettes a
-# change of weights is measured over; nothing is judged from its grabs:
-# --selection sweep
-blender --background -noaudio --python-exit-code 1 \
-  --python tools/blender/athlete_masks.py -- build/athlete-light
-python3 tools/blender/athlete_skin.py build/athlete-light --contacts
-# the committed record: panels and small tables only
-python3 tools/blender/athlete_record.py build/athlete-light docs/evidence/<record>/light
-cargo build -p rowplay-app # rebuild: the capture's binary embeds the instrumented QML
-blender --background -noaudio --python-exit-code 1 \
-  --python tools/blender/run_tests.py -- -p 'test_athlete*.py'
-blender --background -noaudio --python-exit-code 1 \
-  --python tools/blender/run_tests.py -- -p 'test_capture.py'  # both capture tools' steps run past the gate walk
-```
-
-Every native capture pins committed instrument ancestry, source/GLB/contract,
-equipment, the exact current Cargo executable and OUT_DIR, material state and
-pose/camera matrices. Analysis checks the manifest against the same complete
-instrument and input lists that capture uses, and refuses one that leaves an
-entry out before it compares any bytes. It rejects native/CPU hand silhouette IoU below
-.97. The hand masks come from the source's face sets, independently of skin
-weights: `athlete_masks.py` writes them into the capture's directory with
-the hashes of the `.blend` and GLB they were read from, and `athlete_skin.py`
-refuses masks of other files. Actual equipment triangle distance and the
-labelled cylinder proxy remain separate. `reach-bound.json` is a
-conservative palm reach proof with every descendant joint allowed arbitrary
-rotations, not a new contact tolerance.
-
-Everything a capture writes stays in its output directory under `build/`:
-the tools regenerate it, and the repository keeps summaries and small CSVs
-only. `athlete_record.py` writes that record: a review panel per sport,
-`skin.csv`, `silhouettes.csv`, `deformation.csv`, `joints.csv` and the
-manifest, with paths written from the repository's root with `/` separators
-on every OS
-([`docs/evidence/blender054/`](../../docs/evidence/blender054/README.md);
-[`blender055/`](../../docs/evidence/blender055/README.md) for a deformation
-capture). When the capture took the joint views it also writes a sheet of them per
-sport, as drawn and in clay.
-
-`deformation.csv`'s regions are each triangle's dominant bone, so they move
-when the weights do. `joints.csv` measures the same things per joint region:
-the shoulders, elbows, wrists, hips and knees are spheres about the joints'
-rest centres (0.12, 0.09, 0.06, 0.14 and 0.11 m), and the torso is the slab
-between the hips and the neck inside the shoulders' breadth. They read the
-rest pose only, so two exports of the athlete compare triangle for triangle.
-Each row gives the rest area's share compressed below half and stretched
-past 2× (the largest principal stretch), the surface kept, and the 5th
-percentile of the smallest stretch and the 95th of the largest, weighted by
-rest area.
+The capture, mask, skin-analysis and evidence tools that once read the
+athlete as the app draws it are removed, with their test suites; the gate
+walk's own replay captures and assertions are what exercises the drawn
+athlete now. The committed records they produced under `docs/evidence/`
+(summaries and small CSVs) are kept as written and are not regenerated.
 
 On Windows, run the capture from a shell with Qt's `bin` on `PATH` and
 `QT_QPA_PLATFORM=windows` (Direct3D 11, the default there); the window must

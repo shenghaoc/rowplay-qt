@@ -2,8 +2,8 @@
 
 The RowErg regatta basin, SkiErg alpine stadium and BikeErg velodrome as
 static glTF. They were baked from the pinned rowplay checkout (rowplay
-`011e830`, ADR 0005, ADR 0010) before ADR 0020 removed the baking tool:
-**these are vendored assets with no in-repo generator**. A native venue
+`011e830`, ADR 0005): **these are vendored assets with no in-repo
+generator** (ADR 0020). A native venue
 builder ported by reading `renderer3dEnvironment.ts` / `renderer3dVenueKit.ts`
 is future work (ADR 0020), not started.
 
@@ -42,7 +42,7 @@ The sidecar is what the runtime needs beyond geometry:
   per-instance colour tints, keyed by the archetype node name. three.js would
   write `EXT_mesh_gpu_instancing`, but balsam drops that extension silently
   and Blender expands it, so instances travel here and the GLB holds one
-  archetype mesh per group (ADR 0010, superseded by ADR 0020 for the tool).
+  archetype mesh per group.
 - `hidden`: names of meshes the web builds but hides (the generic infield
   underlay the RowErg/SkiErg centre replaces); they are not in the GLB.
 - `environmentDetail`, `innerR` (22) and `outerR` (34): the web's tier detail
