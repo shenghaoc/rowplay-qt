@@ -334,7 +334,7 @@ fn default_seconds(sport: Sport) -> f64 {
 fn default_drive_fraction(sport: Sport) -> f64 {
     match sport {
         Sport::Bike => 0.5,
-        Sport::Skierg => 0.34,
+        Sport::Skierg => crate::replay::stroke_model::SKIERG_POLING_SHARE,
         Sport::Rower => 0.38,
     }
 }

@@ -2,11 +2,12 @@
 
 Status: **decided by the owner on 2026-12-08, as recorded here. Step A,
 the digit flesh, step A2, the grip surfaces measured on the drawn
-equipment, and of step B the RowErg thumb's opposition and the BikeErg
-forearm are implemented ([§ 2](#2-digit-flesh-a),
-[§ 2b](#2b-grip-surfaces-a2),
+equipment, of step B the RowErg thumb's opposition and the BikeErg
+forearm, and of step C the pole's length are implemented
+([§ 2](#2-digit-flesh-a), [§ 2b](#2b-grip-surfaces-a2),
 [§ 3](#rowerg-the-thumbs-opposition-from-the-hand),
-[§ 3](#bikeerg-the-hood-and-the-forearm)); nothing else is. The BikeErg
+[§ 3](#bikeerg-the-hood-and-the-forearm), [§ 1](#the-decided-law));
+nothing else is. The BikeErg
 thumb's seat is open ([§ 3](#bikeerg-the-thumb-open)). A2's skin evidence is
 captured, and its acceptance does not hold: the helper counts and the skin
 still disagree on every sport, at the thumbs and at five other pairs of
@@ -286,21 +287,25 @@ the tip, the pole's direction, the hand's frame, the wrist, the arm.
   the owner takes from Torvik et al. and Carlsen et al.
   [Torvik et al.](https://doi.org/10.3389/fspor.2021.654864) report 83.9 %
   ± 0.9 for the classic poles of 123 elite skiers.
-- For this athlete's 1.876 m (the rest mesh, hair included) that is
-  1.557 m, about 1.56 m, against today's 1.37 m, which is 73 %.
-- FIS measures stature with boots on and the pole from its tip to the
-  strap's highest attachment. The solver's length runs from the tip to the
-  centre of the hand's channel, and the drawn pole's top is above that
-  ([the grip's top](#skierg-pointing-up-the-pole-past-the-grips-real-top)).
-  Which of the two the 83 % measures on this pole is stated when it is
-  built.
+- **Built.** For this athlete's 1.876 m (the rest mesh, hair included)
+  83 % is 1.557 m, against the web's 1.37 m, which is 73 %.
+- FIS measures the pole from its tip to the strap's highest attachment.
+  On the drawn pole that is the top of the strap ring, 7.53 mm below the
+  centre of the hand's channel, where the solver holds the pole. So the
+  solver's length, tip to channel centre, is 1.557 + 0.0075 = 1.5646 m
+  (`ski_equipment::POLE_LENGTH`; `pose::geometry::SKI_POLE_LENGTH` is the
+  same constant, so the two cannot differ). FIS measures stature with
+  boots on; the athlete's stature here is the rest mesh's, sole to hair.
+  `the_skierg_pole_is_83_percent_of_stature` (`athlete_body.rs`) measures
+  both on the drawn assets and pins them.
+- The drawn pole is not re-authored: the scene fits its shaft and basket
+  leaves to the length at run time (`equipment::pole_leaf_fits`), and the
+  grip is unchanged.
 - Phase 6 owns the pole. The arc's geometry depends on its length (where
   the tip meets the snow, and so where contact begins), so the length
   changes with the pull, in Phase 5. Phase 6 still looks at it in the hero
   views and fits the drawn pole to it;
-  [its spec](../.kiro/specs/blender-06-hero-fit/tasks.md) says so. The two
-  constants (`pose::geometry::SKI_POLE_LENGTH` and `rowplay-core`'s
-  `ski_equipment::POLE_LENGTH`) change together.
+  [its spec](../.kiro/specs/blender-06-hero-fit/tasks.md) says so.
 
 The replay's state, the stroke's timing and the frame are untouched. The
 law changes where the arm and the pole are within the cycle, and nothing
@@ -1050,8 +1055,8 @@ goniometer's.
 | BikeErg ring finger and pinky off the hood | skin 2.4 to 2.8 mm off after A2 (7.2 and 15.9 mm before); the closure's helpers 1.18 to 1.76 mm | before A2, the closure's hood was an 18 mm cylinder; after it, the posed skin over the flexed end joint is 1.8 to 2.5 mm thinner than the rest flesh ([§ 2b](#acceptance-not-met)) | the drawn hood's section under each finger, given to the closure (A2, built); the candidate later step, the flesh measured on the posed skin, is not decided | flesh |
 | RowErg radial deviation | 25.43°, inside its 39° | the forearm is 106.8° from the handle at its widest | no change of its own: the hand does not move with the thumb's opposition | thumbs |
 | BikeErg ulnar deviation | 42.14°, inside its 51° | the forearm is 60.0° to 60.3° from the hood's axis, all cycle | square the forearm from the hood's contact axis: built ([§ 3](#bikeerg-the-hood-and-the-forearm)) | nothing; built with B |
-| SkiErg wrist | 153.77° of extension, 89.95° of radial and 89.92° of ulnar deviation; outside its range on 1,338 of 2,001 steps | a closed fist on a carried pole, off the snow; the release ramp, the pole still planted | pull: the pole follows the hand, and its attitude off the snow; the planted tip goes | pull |
-| SkiErg forearm roll | past its range on steps 223 to 467, 509 to 525 and 534 to 602 | the twist winds | pull | pull |
+| SkiErg wrist | 173.53° of extension, 89.95° of radial and 89.97° of ulnar deviation; outside its range on 1,538 of 2,001 steps | a closed fist on a carried pole, off the snow; the release ramp, the pole still planted | pull: the pole follows the hand, and its attitude off the snow; the planted tip goes | pull |
+| SkiErg forearm roll | past its range on steps 193 to 435, 526 to 535 and 541 to 602 | the twist winds | pull | pull |
 | SkiErg arm's roll | 151.0° and 69.6° in one step, three steps an arm | the same, at the seam | pull, with the rotation test | pull |
 | Shoulders | 16.92 % compressed at worst | a ball joint turned past 100°, and on the SkiErg twisted past 90° | the clavicle share; a corrective shape only if still needed | pull; then ADR 0023 |
 | Hips | 14.73 % at worst | the crease at the front of a hip flexed past 100° | a corrective shape, if the frame's growth is accepted | ADR 0023 |
