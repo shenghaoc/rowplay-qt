@@ -1302,14 +1302,22 @@ changes, then in the replay scene.
   - A relative `fragmentShader` URL resolves against the QML file, in the
     resource system too, and a QML `color` property arrives in the shader
     linear, as documented.
-  - Two `View3D`s on one scene can name the same `SkyMaterial`: each drew
-    the sky with its own tonemap, within one level of a single view.
-- **Software OpenGL is not available for a Quick 3D check on this Windows
-  machine.** `QSG_RHI_BACKEND=opengl QT_OPENGL=software` fails to create a
-  context with Qt 6.12.1's `opengl32sw.dll` ("Unable to create a GL
-  Context", then a window that never draws). Direct3D's software rasteriser
-  works: `QSG_RHI_PREFER_SOFTWARE_RENDERER=1` with the default Direct3D 11
-  picks the Microsoft Basic Render Driver.
+  - Two `View3D`s on one scene can name the same `SkyMaterial` on
+    Direct3D 11: each drew the sky with its own tonemap, within one level
+    of a single view. On OpenGL they cannot (Intel UHD 630, Windows, Qt
+    6.12.1). A second view that is only sampled as a texture gets a sky
+    that darkens toward the zenith, and with both views on screen the
+    first one's sky is black and its image-based lighting is wrong.
+    Nothing is logged. A `SkyMaterial` instance per view draws both
+    correctly, and the OpenGL capture then matches Direct3D's.
+- **Software OpenGL on this Windows machine is no stand-in for CI's
+  llvmpipe.** Qt 6.12.1's `opengl32sw.dll` is Mesa 11.2.2 (llvmpipe,
+  OpenGL 3.0). The gate's quick walk with `QSG_RHI_BACKEND=opengl
+  QT_OPENGL=software` gets a context and passes, but the rowing scene it
+  draws has a white sky and no instanced models. It still shows which way
+  up a texture is. Direct3D's
+  software rasteriser works: `QSG_RHI_PREFER_SOFTWARE_RENDERER=1` with the
+  default Direct3D 11 picks the Microsoft Basic Render Driver.
 - **An untonemapped view is not the linear input of a tonemapped one where
   a light probe is involved** (qtquick3d `v6.12.1`, the same in 6.11.2).
   `qt_exposure` (`tonemapping.glsllib`) applies `1 - exp(-colour * exposure)`
@@ -1325,6 +1333,39 @@ changes, then in the replay scene.
   `200, 235, 249`. Rendering both views with the same tonemapper instead
   tonemaps the sampled pixels twice (`239, 247, 249` for that sky, and
   `253, 241, 186` for an unlit `243, 194, 79`).
+  - `TonemapModeLinear` is the route that works. It applies the exposure
+    and `qt_linearTosRGB`, Qt's polynomial approximation of the sRGB curve,
+    and no tonemap curve. A custom material that samples such a view and
+    applies the inverse, `x * (x * (x * 0.305306011 + 0.682171111) +
+    0.012522878)`, hands the sampling view linear light, which it tonemaps
+    once. For the rowing scene the sampled pixels then match the sampling
+    view's own render within 0.42 of 255 on average (3.00 at most) by day
+    and 0.45 (3.81) at blue hour.
+- **A `View3D` that is only a `Texture.sourceItem` renders while
+  `visible: false`, and its rows follow the graphics API.** Sampled in a
+  custom material at `FRAGCOORD.xy / size`, the view's picture comes out
+  upright on Direct3D 11 and upside down on OpenGL, hardware and Mesa
+  alike: `FRAGCOORD.y` counts from the bottom where `FRAMEBUFFER_Y_UP` is
+  positive, and the texture's first row is the picture's top on both. A
+  shader that wants a given row tests `FRAMEBUFFER_Y_UP`
+  (`rowing-water.frag`).
+- **A camera's `layers` choose its lights as well as its models** (Qt
+  6.12.1, `QSSGLayerRenderData`'s node filter). A light on a layer the
+  camera does not name does not light that view and runs no shadow pass
+  for it. Two cameras on one scene can so share every model and differ in
+  one light.
+- **`CustomCamera.projection` takes OpenGL's convention on every
+  backend**: depth from -1 to 1, and Qt applies the clip-space correction
+  itself. A projection with an oblique near plane clips at that plane on
+  Direct3D 11 and on OpenGL.
+- **A shaded `CustomMaterial` gets the mesh's vertex colours only if its
+  shader names `VAR_COLOR`, and Qt then multiplies them into `BASE_COLOR`
+  itself** (Qt 6.12.1; the documentation does not say so). A fragment
+  shader that never mentions `VAR_COLOR` draws the mesh as if its colours
+  were white. One that multiplies `VAR_COLOR.rgb` into `BASE_COLOR` draws
+  them squared. Naming it once, for instance as `BASE_COLOR`'s alpha,
+  gives what a `PrincipledMaterial` with `vertexColorsEnabled` draws, to
+  the pixel (`rowing-land.frag`).
 - Qt's QML JavaScript engine has no `String.prototype.replaceAll` (ES2021)
   in 6.11 or 6.12; use `split(…).join(…)`.
 - `ApplicationWindow.contentItem` is C++-created and refuses `grabToImage`

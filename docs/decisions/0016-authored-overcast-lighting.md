@@ -179,6 +179,99 @@ The rowing sky (Qt 6.12):
   1.0 s later. Qt's `ProceduralSkyTextureData` took about 14 s under
   llvmpipe (below), which is why the other two skies are baked.
 
+The rowing water (Qt 6.12):
+
+- **The water shows what stands above it.** From the Medium tier up, a
+  second `View3D` on the same scene (`importScene`) draws it from the
+  camera reflected in the water plane, at half the scene's size, and is
+  never shown itself. The water's material (`rowing-water.frag`, a shaded
+  `CustomMaterial`) samples that picture at each fragment's mirrored row,
+  pushed sideways by the wave normal. Schlick's Fresnel term (0.02 at
+  normal incidence) shares the light: the body keeps `1 - F` of its colour
+  and the picture is added as emission at `0.85 F`. Seen steeply the water
+  shows its body, and toward the far bank it shows the banks, the tower,
+  the tree line and the sky.
+- **Its body is dark.** `#33464a` in both schemes, where the plain surface
+  was `#809296`. What it reflects carries the scheme.
+- **Rust places the mirror camera.** `camera::mirror_view` (view model)
+  reflects the frame's camera in `y = 0` and gives it a projection whose
+  near plane is the water plane (Lengyel's oblique depth projection), so
+  nothing under the surface is in the picture: a buried blade and the hull
+  below its waterline showed as dark shapes beside the boat without it. It
+  crosses the bridge as its own 22-number property with the frame, whose
+  241 floats (ADR 0025) are unchanged, and QML assigns it to a
+  `CustomCamera`. The hull's bob is in the frame's rig pose, so the
+  floating hull is mirrored about the same plane as everything else.
+- **Content layers keep the two views apart.** The water is on layer 1,
+  which only the scene's camera draws, so it is not in its own reflection.
+  The key light that casts the shadow is on layer 1 as well, and a twin
+  without a shadow is on layer 2, the mirror camera's: the mirror view runs
+  no shadow pass. Blender Phase 7's wake, catch spray and drive mist are
+  on layer 1 too (below). Everything else is drawn in both.
+- **The reflected light is tonemapped once.** The mirror view uses
+  `TonemapModeLinear`, which applies the exposure and Qt's sRGB
+  approximation and no tonemap curve, and the water's shader inverts that
+  approximation. Against the scene's own render of the same pixels the
+  error is 0.42 of 255 on average in the light scheme (3.00 at most) and
+  0.45 in the dark one (3.81 at most). `TonemapModeNone` is 15 to 19 levels
+  off on the sky, and the scene's tonemapper in both views is 16.3 off on
+  average by day and 32.1 at blue hour (86.6 at most). The scene's own
+  picture does not change: above the banks' wet band every rowing capture
+  is identical, pixel for pixel, with and without the second view, in both
+  schemes and after sport and tier changes.
+- **The mirror view has a sky of its own.** A `RowingSky` with 256 px
+  faces. On OpenGL a `SkyMaterial` that two views share is drawn wrongly in
+  one of them (`docs/qt-bridges-notes.md`), and at half size the smaller
+  cube differs from a 512 px one by at most 2 of 255.
+- **The banks are wet at the waterline.** `RowingLandMaterial`
+  (`rowing-land.frag`) draws the terrain and the island as before, by
+  vertex colour and the scheme's tint, and below 0.45 m above the water it
+  darkens them to 0.6 of their colour, lowers their roughness from 0.95 to
+  0.45 and raises their specular amount from 0.2 to 0.5. Above the band
+  the land is unchanged to the pixel.
+- **Low draws no mirror image.** It runs no second view, and the same
+  `CustomMaterial` shades the body and the wave normal with the plain
+  surface's metalness and specular amount, as Qt's `PrincipledMaterial`
+  would.
+- **What it costs.** Measured on an Apple M5 (macOS 27.2, Metal,
+  2026-12-11), against `main` before this stack (Qt 6.11.2), release
+  builds with the test hooks, 600 frames a tier with the ghost loaded, two
+  runs of each build taken alternately. The frame time stays at the
+  display's 120 Hz interval in every run, `QSG_NO_VSYNC` or not, so the
+  window's GPU time per frame (`QSG_RHI_PROFILE`) and the views' render
+  times on the render thread are what can differ. Medians, in ms:
+
+  | RowErg tier | GPU, before | GPU, after | Render thread, before | Render thread, after (scene + mirror view) |
+  | --- | ---: | ---: | ---: | ---: |
+  | Low | 4.05, 4.26 | 4.41, 4.36 | 0.92, 0.95 | 0.93, 0.95 (no mirror view) |
+  | Medium | 4.35, 7.62 | 4.63, 4.51 | 0.93, 0.73 | 0.49 + 1.34, 0.53 + 1.49 |
+  | High | 4.49, 4.25 | 4.61, 4.19 | 0.60, 0.57 | 0.43 + 1.65, 0.43 + 1.67 |
+  | Ultra | 4.34, 4.06 | 4.36, 4.79 | 0.59, 0.57 | 0.42 + 1.60, 0.43 + 1.66 |
+
+  The SkiErg's GPU time moves by up to 0.43 ms between two runs of one
+  build, so on this GPU the rowing differences are inside the spread
+  between runs. The mirror view adds 1.3 to 1.7 ms on the render thread
+  from Medium up. It draws the scene's models a second time and adds no
+  geometry, texture or byte to the pack. On Windows 11 with an Intel UHD
+  630 (Direct3D 11, 2026-12-10, before the stack was rebased onto Blender
+  Phases 5 to 7) the median frame grew by 1.0 to 1.4 ms at Medium, 1.2 to
+  1.7 ms at High and 1.6 to 1.9 ms at Ultra, with Low unchanged, and a
+  rowing entry reached its eighth frame in 338 and 344 ms against 300 and
+  339 ms (debug build), inside the spread between runs.
+- **The water's particles are not mirrored.** Blender Phase 7's wake, catch
+  spray and drive mist (`WaterEffects.qml`) are sprites of one
+  `ParticleSystem3D`, whose `layers` put them on layer 1, so the mirror view
+  does not draw them. Mirrored, they added nothing that reads: the wake's
+  discs lie on the surface, so their image falls on themselves, and the
+  spray's droplets are a few pixels each. With and without them in the
+  mirror view the rowing captures could not be told apart by eye, in either
+  scheme (macOS, Metal, 2026-12-11). The gate's mid-drive shot differed in
+  13,343 pixels in the light scheme and 13,778 in the dark one, and the same
+  shot with the effects off, which the change cannot reach, differed in
+  12,950 and 13,258 between the two runs. In the mirror view they cost
+  nothing measurable either (the bench above, both variants run
+  alternately), so the reason they are left out is that they do not read.
+
 The SkiErg and BikeErg skies (issue #67):
 
 - **Why they are baked.** Nothing about their skies varies at run time.

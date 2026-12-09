@@ -5,7 +5,9 @@ import RowPlay
 
 QtObject {
     readonly property bool dark: Replay.schemeDark
-    readonly property color water: "#809296"
+    // The water's body: what shows where it reflects little. What it
+    // reflects carries the scheme (RowingWater.qml).
+    readonly property color water: "#33464a"
     // The sky (RowingSky.qml): an overcast deck by day, a clearing dusk
     // at blue hour, with the tones under it that light the scene from
     // below. The dusk colours are the afterglow at the key light's bearing,
