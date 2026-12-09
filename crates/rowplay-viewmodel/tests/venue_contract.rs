@@ -116,7 +116,9 @@ fn minimal_contract(sport: &str, quality: &str) -> String {
     )
 }
 
-/// Wraps a glTF JSON string in a minimal, correctly-sized GLB container.
+/// Wraps a glTF JSON string in a minimal, correctly-sized GLB container. The
+/// fixtures' JSON is schema-valid glTF: one float32 triple in a 12-byte
+/// buffer that nothing reads.
 fn glb_from_json(json: &str) -> Vec<u8> {
     let json_bytes = json.as_bytes();
     let padded = (json_bytes.len() + 3) & !3;
@@ -137,14 +139,14 @@ fn minimal_glb(node_name: &str, material_name: Option<&str>) -> Vec<u8> {
         format!(r#","materials":[{{"name":"{name}"}}]"#)
     });
     let json = format!(
-        r#"{{"asset":{{"version":"2.0"}},"nodes":[{{"name":"{node_name}"}}],"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}}}}]}}],"accessors":[{{"type":"VEC3","min":[-1.0,-1.0,-1.0],"max":[1.0,1.0,1.0]}}]{material}}}"#
+        r#"{{"asset":{{"version":"2.0"}},"nodes":[{{"name":"{node_name}"}}],"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}}}}]}}],"bufferViews":[{{"buffer":0,"byteLength":12}}],"buffers":[{{"byteLength":12}}],"accessors":[{{"bufferView":0,"componentType":5126,"count":1,"type":"VEC3","min":[-1.0,-1.0,-1.0],"max":[1.0,1.0,1.0]}}]{material}}}"#
     );
     glb_from_json(&json)
 }
 
 #[test]
 fn unnamed_node_fails() {
-    let json = r#"{"asset":{"version":"2.0"},"nodes":[{"name":""}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"accessors":[{"type":"VEC3","min":[-1.0,-1.0,-1.0],"max":[1.0,1.0,1.0]}]}"#;
+    let json = r#"{"asset":{"version":"2.0"},"nodes":[{"name":""}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"bufferViews":[{"buffer":0,"byteLength":12}],"buffers":[{"byteLength":12}],"accessors":[{"bufferView":0,"componentType":5126,"count":1,"type":"VEC3","min":[-1.0,-1.0,-1.0],"max":[1.0,1.0,1.0]}]}"#;
     let error =
         validate_venue(&glb_from_json(json), &minimal_contract("rower", "low")).unwrap_err();
     assert!(
@@ -202,7 +204,7 @@ fn contract_material_missing_from_glb_fails() {
 
 #[test]
 fn embedded_images_fail() {
-    let base = r#"{"asset":{"version":"2.0"},"nodes":[{"name":"environment:rower:thing"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"accessors":[{"type":"VEC3","min":[-1.0,-1.0,-1.0],"max":[1.0,1.0,1.0]}]}"#;
+    let base = r#"{"asset":{"version":"2.0"},"nodes":[{"name":"environment:rower:thing"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"bufferViews":[{"buffer":0,"byteLength":12}],"buffers":[{"byteLength":12}],"accessors":[{"bufferView":0,"componentType":5126,"count":1,"type":"VEC3","min":[-1.0,-1.0,-1.0],"max":[1.0,1.0,1.0]}]}"#;
     let with_image = base.replace(
         r#""nodes""#,
         r#""images":[{"uri":"data:image/png;base64,AA=="}],"nodes""#,
@@ -220,7 +222,7 @@ fn embedded_images_fail() {
 
 #[test]
 fn out_of_range_bounds_fail() {
-    let base = r#"{"asset":{"version":"2.0"},"nodes":[{"name":"environment:rower:thing"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"accessors":[{"type":"VEC3","min":[-1.0,-1.0,-1.0],"max":[1.0,1.0,999.0]}]}"#;
+    let base = r#"{"asset":{"version":"2.0"},"nodes":[{"name":"environment:rower:thing"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"bufferViews":[{"buffer":0,"byteLength":12}],"buffers":[{"byteLength":12}],"accessors":[{"bufferView":0,"componentType":5126,"count":1,"type":"VEC3","min":[-1.0,-1.0,-1.0],"max":[1.0,1.0,999.0]}]}"#;
     let error =
         validate_venue(&glb_from_json(base), &minimal_contract("rower", "low")).unwrap_err();
     assert!(

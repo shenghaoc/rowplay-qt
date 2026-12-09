@@ -17,11 +17,12 @@
    `balsam`-generated `RowPlay.ReplayAssets` module built by `build.rs`, and
    `qml/RowPlay/Replay/` (scene, materials).
 
-Dependency direction stays app → viewmodel → platform → core (ADR 0006). No
-new crate and no new workspace dependency: the GLB reader is a small parser
-in `rowplay_viewmodel::replay::glb` with no dependencies beyond `serde_json`
-and `thiserror` (both already in the crate; here `serde_json` parses the glTF
-JSON chunk only). The app's `build.rs` gains a build-dependency on the
+Dependency direction stays app → viewmodel → platform → core (ADR 0006).
+The GLB reader in `rowplay_viewmodel::replay::glb` reads with gltf-rs (the
+`gltf` workspace dependency, default features off: byte slices only, no
+file or URI import, no image decoding; it replaced a hand-written parser on
+2026-12-10, with every reader's output over the committed assets proven
+byte-identical). The app's `build.rs` gains a build-dependency on the
 workspace's own `rowplay-viewmodel` so the same validator runs at build time.
 
 ## D1 — Vendoring and hash pin
@@ -39,10 +40,12 @@ fails on any file the table does not know. It is Qt-free (pure file IO +
 
 ## D2 — The glTF JSON-chunk reader (`rowplay-viewmodel/src/replay/glb.rs`)
 
-A minimal, bounded reader in the view-model crate — Qt-free, so it runs in
-the default `cargo test` and inside the app's `build.rs`: parse the 12-byte
-header, locate the JSON chunk, `serde_json` it into a `serde_json::Value`,
-then walk `nodes` / `meshes` / `accessors` / `extras`. `validate_v3(bytes)`
+A bounded reader in the view-model crate — Qt-free, so it runs in the
+default `cargo test` and inside the app's `build.rs`: gltf-rs reads the
+container and the JSON chunk and validates the document against the glTF
+2.0 schema (an index out of range or a missing required property is a
+`Json` error naming its path), then the contracts walk the typed nodes,
+meshes, accessors and `extras`. `validate_v3(bytes)`
 validates the V3 contract (R2.3) over the node tree *as the contract defines
 it* — `replayAssetKind`, `replayAssetTemplateSlot`, `replayAssetVersion`,
 `replayAssetPartCount`, `replayMaterialRoles`, `replayAssetSlot`,
@@ -57,11 +60,14 @@ node names are unique across the pack. Finiteness of accessor min/max for
 every mesh attribute is checked from the accessors (cheaper and
 context-free).
 
-The reader never loads buffers or images: it is a metadata validator. Bounds:
-files above 64 MiB (`MAX_GLB_BYTES`) are rejected before anything is parsed
-(the athlete GLB is 4.6 MiB), the header's total length must equal the byte
-slice, and every chunk length is checked against the container before the
-chunk is read (privacy-invariant style bounded scanning).
+The V3 contract never reads buffers or images: it is a metadata validator.
+Where a reader needs an accessor's bytes (the athlete's skin, the grip
+meshes), `glb::dense` slices them bounds-checked: dense only, from the
+embedded binary chunk, tightly packed, the elements inside the view and the
+view inside the chunk. Bounds: files above 64 MiB (`MAX_GLB_BYTES`) are
+rejected before anything is parsed (the athlete GLB is 4.6 MiB), and
+gltf-rs checks the header's length and every chunk length against the
+container before the chunk is read.
 
 Tests are unit tests in the file's `tests` module, not a separate
 `tests/asset_contract.rs`: `a_valid_pack_validates` wraps a synthetic pack

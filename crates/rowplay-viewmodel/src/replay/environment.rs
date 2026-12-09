@@ -14,9 +14,7 @@
 //! materials, and each mesh's triangles recounted from its accessors, so the
 //! manifest's counts are checked rather than trusted.
 
-use serde_json::Value;
-
-use super::glb::{AssetError, chunks, is_identity, parse_nodes, validate_accessors};
+use super::glb::{AssetError, is_identity, read, validate_accessors};
 use super::rowing_shell::mesh_triangles;
 
 /// The prefix of every environment mesh name.
@@ -54,27 +52,19 @@ pub struct Environment {
 /// # Errors
 /// Any contract violation, naming the mesh or node involved.
 pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
-    let (json, _) = chunks(bytes)?;
-    let nodes = parse_nodes(&json)?;
-    validate_accessors(&json, &nodes)?;
-    if json
-        .get("materials")
-        .and_then(Value::as_array)
-        .is_some_and(|materials| !materials.is_empty())
-    {
+    let glb = read(bytes)?;
+    let nodes = glb.nodes()?;
+    validate_accessors(&glb, &nodes)?;
+    if glb.document.materials().next().is_some() {
         return Err(AssetError::Hierarchy(
             "the environment carries materials; the scene declares them".to_owned(),
         ));
     }
 
-    let empty = Vec::new();
-    let meshes = json
-        .get("meshes")
-        .and_then(Value::as_array)
-        .unwrap_or(&empty);
+    let meshes: Vec<gltf::Mesh<'_>> = glb.document.meshes().collect();
     let names: Vec<&str> = meshes
         .iter()
-        .map(|mesh| mesh.get("name").and_then(Value::as_str).unwrap_or_default())
+        .map(|mesh| mesh.name().unwrap_or_default())
         .collect();
     let expected: Vec<String> = ENVIRONMENT_LAND
         .iter()
@@ -91,12 +81,8 @@ pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
         )));
     }
 
-    let raw_nodes = json
-        .get("nodes")
-        .and_then(Value::as_array)
-        .unwrap_or(&empty);
     let mut drawn = vec![0_usize; meshes.len()];
-    for (node, raw) in nodes.iter().zip(raw_nodes) {
+    for node in &nodes {
         let Some(mesh) = node.mesh.filter(|&mesh| mesh < meshes.len()) else {
             return Err(AssetError::Hierarchy(format!(
                 "{} draws no environment mesh",
@@ -109,7 +95,7 @@ pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
                 node.description()
             )));
         }
-        if !is_identity(node) || raw.get("matrix").is_some() {
+        if !is_identity(node) || node.matrix {
             return Err(AssetError::Geometry {
                 node: node.description(),
                 reason: "carries a transform, which balsam's mesh files drop; \
@@ -132,22 +118,19 @@ pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
                 drawn[mesh]
             )));
         }
-        for primitive in meshes[mesh]
-            .get("primitives")
-            .and_then(Value::as_array)
-            .unwrap_or(&empty)
-        {
-            if let Some(missing) = ATTRIBUTES
-                .iter()
-                .find(|attribute| primitive["attributes"].get(**attribute).is_none())
-            {
+        for primitive in meshes[mesh].primitives() {
+            if let Some(missing) = ATTRIBUTES.iter().find(|attribute| {
+                !primitive
+                    .attributes()
+                    .any(|(semantic, _)| semantic.to_string() == **attribute)
+            }) {
                 return Err(AssetError::Geometry {
                     node: name.clone(),
                     reason: format!("a primitive has no {missing}"),
                 });
             }
         }
-        let count = mesh_triangles(&json, mesh, name)?;
+        let count = mesh_triangles(&glb, mesh, name)?;
         triangles.push((name[ENVIRONMENT_PREFIX.len()..].to_owned(), count));
     }
     Ok(Environment {
@@ -159,11 +142,12 @@ pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
     use std::path::PathBuf;
 
     fn glb(json: &Value) -> Vec<u8> {
-        let mut body = serde_json::to_vec(json).expect("json");
+        let mut body =
+            serde_json::to_vec(&crate::replay::glb::schema_complete(json)).expect("json");
         body.resize(body.len().div_ceil(4) * 4, b' ');
         let mut out = Vec::new();
         out.extend_from_slice(b"glTF");
