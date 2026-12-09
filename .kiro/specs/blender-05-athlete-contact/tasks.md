@@ -406,8 +406,12 @@ of the athlete.
       (`grip::row_thumb_on_the_end_face`: −3.38° and −3.32° against the
       web's 17.18°; the web's 40 mm anchor stays, so the hand targets, the
       oar, the arms and every finger are unchanged and both thumbs seat,
-      10/10), and the BikeErg forearm squared from the hood's contact
-      axis. The BikeErg thumb is posed as on `main`, its seat an open
+      10/10), and the BikeErg forearm squared from the hood's contact axis:
+      the elbow turns toward it until the forearm is within the wrist
+      joint's published normal ulnar range (30°) of square, so the ulnar
+      deviation is 30.00° at most
+      ([design § 3](../../../docs/blender-phase5-layer-c-design.md#bikeerg-the-hood-and-the-forearm)).
+      The BikeErg thumb is posed as on `main`, its seat an open
       item ([design § 3](../../../docs/blender-phase5-layer-c-design.md#bikeerg-the-thumb-open)).
       The hood under the ring finger and pinky is measured in A2.
     - The SkiErg pull: the hand follows its arc, the pole follows the hand

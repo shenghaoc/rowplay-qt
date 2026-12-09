@@ -193,10 +193,15 @@ mod current {
     /// (flexion 51.40 to 51.69), SkiErg 15.34 mm for 16 mm (every figure
     /// within 0.24) and BikeErg 20.92 mm for 18 mm (extension 44.10 to
     /// 45.75, ulnar 32.95 to 33.00).
+    ///
+    /// The BikeErg's elbow is swung toward the hood until each forearm is
+    /// within 30 degrees of square to its contact axis (`WRIST_ULNAR_RANGE`),
+    /// so the ulnar deviation is 30.00 at most, and no step is outside the
+    /// range.
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
         (Sport::Rower, [51.69, 0.0, 16.76, 24.81], 0),
         (Sport::Skierg, [53.67, 127.11, 85.74, 79.78], 1634),
-        (Sport::Bike, [0.0, 45.75, 0.0, 33.00], 2001),
+        (Sport::Bike, [0.0, 46.40, 0.0, 30.00], 0),
     ];
 
     /// SkiErg: the steps of the sweep at which either forearm's roll is
@@ -492,6 +497,8 @@ fn wrists_against_the_normal_range_over_the_dense_sweep() {
             outside.abs_diff(expected_outside) <= 4,
             "{sport:?}: {outside} steps outside, recorded {expected_outside}"
         );
+        // A sport recorded inside the range is inside it on every step.
+        assert!(expected_outside > 0 || outside == 0, "{sport:?}: {outside}");
         let within = (0..4).all(|index| expected[index] <= WRIST_NORM[index]);
         assert_eq!(
             within,

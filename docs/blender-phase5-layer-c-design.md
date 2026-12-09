@@ -1,11 +1,13 @@
 # Blender Phase 5: Layer C design
 
 Status: **decided by the owner on 2026-12-08, as recorded here. Step A,
-the digit flesh, and step A2, the grip surfaces measured on the drawn
-equipment, are implemented ([§ 2](#2-digit-flesh-a),
-[§ 2b](#2b-grip-surfaces-a2)), and so is the RowErg thumb's opposition, the
-first part of step B ([§ 3](#rowerg-the-thumbs-opposition-from-the-hand));
-nothing else is. A2's skin evidence is
+the digit flesh, step A2, the grip surfaces measured on the drawn
+equipment, and of step B the RowErg thumb's opposition and the BikeErg
+forearm are implemented ([§ 2](#2-digit-flesh-a),
+[§ 2b](#2b-grip-surfaces-a2),
+[§ 3](#rowerg-the-thumbs-opposition-from-the-hand),
+[§ 3](#bikeerg-the-hood-and-the-forearm)); nothing else is. The BikeErg
+thumb's seat is open ([§ 3](#bikeerg-the-thumb-open)). A2's skin evidence is
 captured, and its acceptance does not hold: the helper counts and the skin
 still disagree on every sport, at the thumbs and at five other pairs of
 digits ([§ 2b](#acceptance-not-met)).** One decision is
@@ -838,6 +840,31 @@ A real hood grip wraps the thumb round the hood's inner side, and none of
 the three poses does. **The lever is not modelled.** What would seat the
 thumb is open, with no step yet.
 
+**Not built (step B, 2026-12-09): the thumb is posed as on `main`, for the
+owner to decide.** On the measured hood, holding its joints does not seat
+the thumb; it pushes it out beside the hood. Measured on the posed skin
+(left and right), against the drawn hood:
+
+- As on `main`, held by its pad: stages 11.93°, 0° and 77.34° at the web's
+  89.38° opposition, and no contact by the closure (its tip 13.32 and
+  12.79 mm off). The first segment's skin is 11.2 mm inside the hood and
+  the middle one's 10.5 mm; the last stands 5.9 and 6.0 mm off.
+- Held along its joints at that opposition: the first stage closes to about
+  46°, and the pad leaves the hood. The last segment's skin stands 35.5 mm
+  off and the middle one's 6.2 mm, the first is still 10.8 and 10.7 mm
+  inside, and the thumb sticks out beside the hood.
+- The web's law for this thumb (seated, hooked under the hood, not outboard
+  of the contact), applied to the held thumb: met only between 6° and 7.25°
+  of opposition (6.25° and 7.25° on the right), against the web's 89.38°.
+  There the pad meets the brake lever, which the closure's surface does not
+  hold. Near 131° the closure also wraps it, along the top of the hood,
+  pointing back.
+
+So no pose holds the thumb along its length and hooked under the hood
+without meeting the lever. What would be needed is open: the lever in the
+closure's surface, an opposition of this athlete's own, or the thumb kept
+as it is.
+
 ### BikeErg: the hood and the forearm
 
 - **The hood under the ring finger and pinky.** They are 7.2 mm and 15.9 mm
@@ -856,6 +883,38 @@ thumb is open, with no step yet.
   forearm is squared from the hood's contact axis.** The other route, the
   hip hinge that sizes the reach, is not taken. The figure is 2.95° past
   the range.
+
+**The forearm, built (step B, 2026-12-09).** With the shoulder and the
+wrist where they are, what the arm can give is a swing of the elbow about the
+line between them. The elbow's pole turns from the arm pole (`ARM_POLE`,
+ADR 0022's item 4) toward the hood's contact axis until the forearm is within
+the wrist joint's published normal range of ulnar deviation, 30° (the American
+Academy of Orthopaedic Surgeons' *Joint Motion*, 1965, as tabulated by
+Schoenmarklin and Marras 1993, Table 8), of square to that axis
+(`WRIST_ULNAR_RANGE`): on the hoods the ulnar deviation is that lean. The
+bound is the range the wrist checks cite, not an acceptance limit of ours. A step already within it keeps
+the arm pole. Against `main`, over the dense sweep:
+
+- Ulnar deviation 30.00° at most (33.00°), and no step outside the range.
+  The forearm is 60.0° to 60.3° from the hood's axis (56.9° to 60.3°).
+- The elbow moves at most 14.2 mm, up and outward, and 913 of the 4,002
+  arm-steps do not move at all. The upper arms turn up to 16.6° and the
+  hands against the forearms with them; the shoulders, the wrists, the
+  hands and the trunk stay where they are.
+- Wrist extension 46.40° (45.75°). The forearm's roll is 50.1° to 67.3° of
+  supination (48.1° to 52.2°), inside its 80°. The rig has no forearm twist
+  bone, so that turn is the wrist's: up to 64.0° from rest (46.1°), inside
+  its 75° budget.
+
+The trunk does not move: the hip hinge is sized from the shoulder joint to
+the channel centre's reach, and neither moves.
+
+**Measured and not taken:** swinging on until the forearm's supination
+reaches its 80°. It squares the forearm 2.0° to 4.2° further (ulnar 27.91° at
+most) with the forearm at the end of its range on every step, but the wrist
+turns 72.8° to 75.0° and the skin creases at the wrist, and the rig has no
+forearm twist bones to share that turn. Swung all the way to the axis, the
+elbow would ride above the arm and the forearm would pass a half turn.
 
 ## 4. The hand stays closed
 
@@ -932,7 +991,7 @@ The order is the order of work. "Flesh" is [section 2](#2-digit-flesh-a),
 | SkiErg thumb off the pole | 10.9 and 14.5 mm at best, 26.3 mm at step 1399 | laid along a pole that ends below it; off the snow, the wrist | the rule kept and the grip's top kept (A2: 32.99 mm), so not seated: open, with no step; the worst step with the pull | pull |
 | BikeErg ring finger and pinky off the hood | skin 2.4 to 2.8 mm off after A2 (7.2 and 15.9 mm before); the closure's helpers 1.18 to 1.76 mm | before A2, the closure's hood was an 18 mm cylinder; after it, the posed skin over the flexed end joint is 1.8 to 2.5 mm thinner than the rest flesh ([§ 2b](#acceptance-not-met)) | the drawn hood's section under each finger, given to the closure (A2, built); the candidate later step, the flesh measured on the posed skin, is not decided | flesh |
 | RowErg radial deviation | 16.76°, inside 20° | the forearm is 106.8° from the handle at its widest | no change of its own: the hand does not move with the thumb's opposition | thumbs |
-| BikeErg ulnar deviation | 32.95°, past 30° on every step | the forearm is 57.0° to 60.4° from the hood's axis, 33° from square, all cycle | square the forearm from the hood's contact axis | nothing; built with B |
+| BikeErg ulnar deviation | 32.95°, past 30° on every step | the forearm is 57.0° to 60.4° from the hood's axis, 33° from square, all cycle | square the forearm from the hood's contact axis: built, 30.00° at most ([§ 3](#bikeerg-the-hood-and-the-forearm)) | nothing; built with B |
 | SkiErg flexion | 53.91° at step 1286 | a closed fist on a carried pole, off the snow | pull: the pole follows the hand, and its attitude off the snow | pull |
 | SkiErg radial deviation | 85.82° at step 627 | the pole 175.8° from the forearm off the snow; 147° at pole-off | the same | pull |
 | SkiErg extension | 127.17° at step 533 | the release ramp, the pole still planted | pull: the planted tip goes | pull |
@@ -960,7 +1019,9 @@ Decided by the owner on 2026-12-08:
    real top, measured first. (Withdrawn the same day, once measured: the
    straight thumb reaches past the top, so it is not seated, and the grip
    is not moved. Item 8.)
-5. The BikeErg forearm is squared from the hood's contact axis.
+5. The BikeErg forearm is squared from the hood's contact axis. (Built to
+   within the wrist joint's published normal ulnar range, 30°:
+   [§ 3](#bikeerg-the-hood-and-the-forearm).)
 6. The clavicle takes about one third of the arm's swing.
 7. The order of work is A → B → the pull with D → the clavicle share → the
    corrective shapes, only if still needed.
@@ -976,6 +1037,11 @@ Still open:
 
 - **ADR 0023**, the frame's growth for corrective shapes (+4), decided on
   what compression remains after the pull and the clavicle share.
+- **The BikeErg thumb's seat** (step B): posed as on `main`. Holding its
+  joints at the web's opposition leaves the pad 35.5 mm off, 131° lies on
+  top of the hood pointing back, and 6.6° meets the brake lever; a real
+  hood grip wraps the thumb round the hood's inner side
+  ([§ 3](#bikeerg-the-thumb-open)).
 - **Measured when built**, since no figure exists yet: the tip's slip in
   the world, the eye line and the hip on the mesh, the compression allowed
   for skin on a grip, and which length of the pole the 83 % is. The grip's
