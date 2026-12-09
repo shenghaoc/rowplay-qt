@@ -554,7 +554,9 @@ extended by the Phase 4 view-model crate).
   formatting), locale date display (`dates`, golden-tested against the web's
   `Intl` output), chart series building, settings validation and the
   `DetailNavigationState` port (`nav`). It may use `serde`, `serde_json`,
-  `chrono`/`chrono-tz` and `thiserror`; no Qt, no I/O. All user-visible
+  `chrono`/`chrono-tz`, `thiserror` and `gltf` (gltf-rs, the replay
+  assets' reader, over byte slices: no file or URI import, no image
+  decoding); no Qt, no I/O. All user-visible
   numbers and dates are formatted here or in core — **never in QML** (no
   `toFixed`, `toLocaleString` or JS `Date` for data values).
 - **rowplay-app** — the only crate that links Qt. Backend objects are thin

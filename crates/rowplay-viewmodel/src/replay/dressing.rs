@@ -22,7 +22,7 @@
 
 use serde_json::{Map, Value};
 
-use super::glb::{AssetError, chunks, is_identity, parse_nodes, validate_accessors};
+use super::glb::{AssetError, extras, is_identity, read, validate_accessors};
 use super::rowing_shell::mesh_triangles;
 
 /// The prefix of every dressing mesh name.
@@ -79,10 +79,9 @@ fn hierarchy(reason: String) -> AssetError {
 }
 
 /// The classes a mesh's `extras` list, each one the scene has a material for.
-fn classes(name: &str, mesh: &Value) -> Result<Vec<String>, AssetError> {
-    let listed = mesh
-        .get("extras")
-        .and_then(|extras| extras.get("classes"))
+fn classes(name: &str, extras: &Map<String, Value>) -> Result<Vec<String>, AssetError> {
+    let listed = extras
+        .get("classes")
         .and_then(Value::as_array)
         .filter(|list| !list.is_empty())
         .ok_or_else(|| hierarchy(format!("{name} lists no classes in its extras")))?;
@@ -141,33 +140,21 @@ fn described(name: &str, extras: &Map<String, Value>) -> Result<Option<(bool, bo
 /// # Errors
 /// Any contract violation, naming the mesh or node involved.
 pub fn validate_dressing(bytes: &[u8]) -> Result<Dressing, AssetError> {
-    let (json, _) = chunks(bytes)?;
-    let nodes = parse_nodes(&json)?;
-    validate_accessors(&json, &nodes)?;
-    if json
-        .get("materials")
-        .and_then(Value::as_array)
-        .is_some_and(|materials| !materials.is_empty())
-    {
+    let glb = read(bytes)?;
+    let nodes = glb.nodes()?;
+    validate_accessors(&glb, &nodes)?;
+    if glb.document.materials().next().is_some() {
         return Err(hierarchy(
             "the dressing carries materials; the scene declares them".to_owned(),
         ));
     }
-    let empty = Vec::new();
-    let meshes = json
-        .get("meshes")
-        .and_then(Value::as_array)
-        .unwrap_or(&empty);
-    let raw_nodes = json
-        .get("nodes")
-        .and_then(Value::as_array)
-        .unwrap_or(&empty);
+    let meshes: Vec<gltf::Mesh<'_>> = glb.document.meshes().collect();
 
     let mut drawn = vec![0_usize; meshes.len()];
     let mut structures = Vec::new();
     let mut variants = Vec::new();
     let mut total = 0;
-    for (node, raw) in nodes.iter().zip(raw_nodes) {
+    for node in &nodes {
         let Some(mesh) = node.mesh.filter(|&mesh| mesh < meshes.len()) else {
             return Err(hierarchy(format!(
                 "{} draws no dressing mesh",
@@ -180,7 +167,7 @@ pub fn validate_dressing(bytes: &[u8]) -> Result<Dressing, AssetError> {
                 node.description()
             )));
         }
-        if !is_identity(node) || raw.get("matrix").is_some() {
+        if !is_identity(node) || node.matrix {
             return Err(AssetError::Geometry {
                 node: node.description(),
                 reason: "carries a transform, which balsam's mesh files drop; \
@@ -189,10 +176,7 @@ pub fn validate_dressing(bytes: &[u8]) -> Result<Dressing, AssetError> {
             });
         }
         drawn[mesh] += 1;
-        let full = meshes[mesh]
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
+        let full = meshes[mesh].name().unwrap_or_default();
         let Some(name) = full.strip_prefix(DRESSING_PREFIX) else {
             return Err(hierarchy(format!(
                 "mesh {full:?} is not named {DRESSING_PREFIX}…"
@@ -205,11 +189,8 @@ pub fn validate_dressing(bytes: &[u8]) -> Result<Dressing, AssetError> {
             )));
         }
         let shadows = described(full, &node.extras)?;
-        let classes = classes(full, &meshes[mesh])?;
-        let primitives = meshes[mesh]
-            .get("primitives")
-            .and_then(Value::as_array)
-            .unwrap_or(&empty);
+        let classes = classes(full, &extras(meshes[mesh].extras())?)?;
+        let primitives: Vec<_> = meshes[mesh].primitives().collect();
         if primitives.len() != classes.len() {
             return Err(AssetError::Geometry {
                 node: full.to_owned(),
@@ -220,18 +201,19 @@ pub fn validate_dressing(bytes: &[u8]) -> Result<Dressing, AssetError> {
                 ),
             });
         }
-        for primitive in primitives {
-            if let Some(missing) = ATTRIBUTES
-                .iter()
-                .find(|attribute| primitive["attributes"].get(**attribute).is_none())
-            {
+        for primitive in &primitives {
+            if let Some(missing) = ATTRIBUTES.iter().find(|attribute| {
+                !primitive
+                    .attributes()
+                    .any(|(semantic, _)| semantic.to_string() == **attribute)
+            }) {
                 return Err(AssetError::Geometry {
                     node: full.to_owned(),
                     reason: format!("a primitive has no {missing}"),
                 });
             }
         }
-        let triangles = mesh_triangles(&json, mesh, full)?;
+        let triangles = mesh_triangles(&glb, mesh, full)?;
         let budget = if shadows.is_some() {
             STRUCTURE_BUDGET
         } else {
@@ -288,7 +270,8 @@ mod tests {
     use std::path::PathBuf;
 
     fn glb(json: &Value) -> Vec<u8> {
-        let mut body = serde_json::to_vec(json).expect("json");
+        let mut body =
+            serde_json::to_vec(&crate::replay::glb::schema_complete(json)).expect("json");
         body.resize(body.len().div_ceil(4) * 4, b' ');
         let mut out = Vec::new();
         out.extend_from_slice(b"glTF");

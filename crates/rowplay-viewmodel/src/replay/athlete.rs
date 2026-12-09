@@ -20,7 +20,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
-use super::glb::{AssetError, Node, chunks, is_identity, parse_nodes, validate_accessors};
+use gltf::Semantic;
+use gltf::accessor::{DataType, Dimensions};
+use gltf::mesh::Mode;
+
+use super::glb::{AssetError, DenseError, Glb, Node, dense, is_identity, read, validate_accessors};
 use super::materials::MaterialRole;
 
 /// The word every joint name starts with, before its part in camel case.
@@ -71,13 +75,6 @@ const MAX_TIP_LENGTH: f64 = 0.1;
 /// measurement may report, metres: the exporter's own bounds
 /// (`FLESH_RANGE` in `tools/blender/export_athlete.py`).
 const DIGIT_FLESH_RANGE: (f64, f64) = (0.002, 0.03);
-
-/// `float32` in glTF.
-const FLOAT32: u64 = 5126;
-/// `unsigned byte`, `unsigned short` and `unsigned int` in glTF.
-const UNSIGNED_BYTE: u64 = 5121;
-const UNSIGNED_SHORT: u64 = 5123;
-const UNSIGNED_INT: u64 = 5125;
 
 /// Why an athlete pack was refused.
 #[derive(Debug, Error, PartialEq)]
@@ -514,12 +511,12 @@ impl Athlete {
 /// Any decode failure or disagreement, naming the bone, helper, constant or
 /// GLB part involved.
 pub fn read_athlete(glb: &[u8]) -> Result<Athlete, AthleteError> {
-    let (json, bin) = chunks(glb)?;
-    let nodes = parse_nodes(&json)?;
-    validate_accessors(&json, &nodes)?;
+    let glb = read(glb)?;
+    let nodes = glb.nodes()?;
+    validate_accessors(&glb, &nodes)?;
     check_mesh_node(&nodes)?;
-    let joints = read_skin(&json, bin, &nodes)?;
-    let materials = read_surfaces(&json, bin, joints.len())?;
+    let joints = read_skin(&glb, &nodes)?;
+    let materials = read_surfaces(&glb, joints.len())?;
     let bones = read_bones(&joints)?;
     let helpers = read_helpers(&joints, &bones)?;
     if bones.len() + helpers.len() != joints.len() {
@@ -734,16 +731,12 @@ fn check_mesh_node(nodes: &[Node]) -> Result<(), AthleteError> {
 
 /// Skin 0's joints in order, with parents remapped into joint indices, rigid
 /// rest transforms, and inverse binds that invert the rest world transforms.
-fn read_skin(json: &Value, bin: &[u8], nodes: &[Node]) -> Result<Vec<Joint>, AthleteError> {
-    let skins = json.get("skins").and_then(Value::as_array);
-    let [skin] = skins.map(Vec::as_slice).unwrap_or_default() else {
+fn read_skin(glb: &Glb, nodes: &[Node]) -> Result<Vec<Joint>, AthleteError> {
+    let skins: Vec<gltf::Skin<'_>> = glb.document.skins().collect();
+    let [skin] = skins.as_slice() else {
         return Err(skin_error("must hold exactly one skin"));
     };
-    let joint_nodes: Vec<usize> = skin
-        .get("joints")
-        .and_then(Value::as_array)
-        .map(|list| list.iter().filter_map(Value::as_u64).map(index).collect())
-        .unwrap_or_default();
+    let joint_nodes: Vec<usize> = skin.joints().map(|node| node.index()).collect();
     if joint_nodes.is_empty() {
         return Err(skin_error("skin has no joints"));
     }
@@ -760,10 +753,9 @@ fn read_skin(json: &Value, bin: &[u8], nodes: &[Node]) -> Result<Vec<Joint>, Ath
         }
     }
     let inverse_binds = skin
-        .get("inverseBindMatrices")
-        .and_then(Value::as_u64)
+        .inverse_bind_matrices()
         .ok_or_else(|| skin_error("skin has no inverse bind matrices"))?;
-    let (inverse, width) = read_floats(json, bin, index(inverse_binds), "inverse binds")?;
+    let (inverse, width) = read_floats(glb, &inverse_binds, "inverse binds")?;
     if width != 16 || inverse.len() != joint_nodes.len() * 16 {
         return Err(skin_error("needs one MAT4 inverse bind per joint"));
     }
@@ -921,55 +913,49 @@ fn mat_mul(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
 /// ordinary skinned triangles under the ceiling whose indices name its
 /// vertices, and per vertex four normalised weights on joints of the skin's
 /// `joint_count`. No animation: the body is posed in Rust (ADR 0022).
-fn read_surfaces(
-    json: &Value,
-    bin: &[u8],
-    joint_count: usize,
-) -> Result<Vec<SurfaceMaterial>, AthleteError> {
-    for key in [
-        "extensionsUsed",
-        "extensionsRequired",
-        "images",
-        "textures",
-        "animations",
+fn read_surfaces(glb: &Glb, joint_count: usize) -> Result<Vec<SurfaceMaterial>, AthleteError> {
+    let document = &glb.document;
+    for (key, used) in [
+        (
+            "extensionsUsed",
+            document.extensions_used().next().is_some(),
+        ),
+        (
+            "extensionsRequired",
+            document.extensions_required().next().is_some(),
+        ),
+        ("images", document.images().next().is_some()),
+        ("textures", document.textures().next().is_some()),
+        ("animations", document.animations().next().is_some()),
     ] {
-        if json
-            .get(key)
-            .is_some_and(|v| v.as_array().is_none_or(|a| !a.is_empty()))
-        {
+        if used {
             return Err(skin_error(format!("may not use {key}")));
         }
     }
-    let meshes = json.get("meshes").and_then(Value::as_array);
-    let [mesh] = meshes.map(Vec::as_slice).unwrap_or_default() else {
+    let meshes: Vec<gltf::Mesh<'_>> = document.meshes().collect();
+    let [mesh] = meshes.as_slice() else {
         return Err(skin_error("must hold exactly one mesh"));
     };
-    let empty = Vec::new();
-    let materials = json
-        .get("materials")
-        .and_then(Value::as_array)
-        .unwrap_or(&empty);
-    let mut surfaces = Vec::with_capacity(materials.len());
-    for material in materials {
-        let name = material.get("name").and_then(Value::as_str).unwrap_or("");
+    let mut surfaces = Vec::with_capacity(document.materials().len());
+    for material in document.materials() {
+        let name = material.name().unwrap_or("");
         let role = MaterialRole::from_id(name)
             .filter(|role| MATERIAL_ROLES.contains(role))
             .ok_or_else(|| skin_error(format!("material {name:?} is not an athlete role")))?;
         if surfaces.iter().any(|s: &SurfaceMaterial| s.role == role) {
             return Err(skin_error(format!("material {name} appears twice")));
         }
-        let pbr = material.get("pbrMetallicRoughness");
-        // glTF's defaults for an absent factor are 1.0.
-        let factor = |key| {
-            pbr.and_then(|p| p.get(key))
-                .map_or(Some(1.0), Value::as_f64)
+        let pbr = material.pbr_metallic_roughness();
+        // glTF's default for an absent factor, 1.0, is the crate's.
+        let factor = |key: &str, value: f32| {
+            Some(f64::from(value))
                 .filter(|v| (0.0..=1.0).contains(v))
                 .ok_or_else(|| skin_error(format!("material {name} has an invalid {key}")))
         };
         surfaces.push(SurfaceMaterial {
             role,
-            metalness: factor("metallicFactor")?,
-            roughness: factor("roughnessFactor")?,
+            metalness: factor("metallicFactor", pbr.metallic_factor())?,
+            roughness: factor("roughnessFactor", pbr.roughness_factor())?,
         });
     }
     if surfaces.len() != MATERIAL_ROLES.len() {
@@ -979,44 +965,38 @@ fn read_surfaces(
             MATERIAL_ROLES.len()
         )));
     }
-    let primitives = mesh
-        .get("primitives")
-        .and_then(Value::as_array)
-        .unwrap_or(&empty);
-    let mut used: Vec<u64> = primitives
+    let primitives: Vec<gltf::Primitive<'_>> = mesh.primitives().collect();
+    let mut used: Vec<usize> = primitives
         .iter()
-        .filter_map(|p| p.get("material").and_then(Value::as_u64))
+        .filter_map(|p| p.material().index())
         .collect();
     used.sort_unstable();
-    if primitives.len() != surfaces.len() || used != (0..surfaces.len() as u64).collect::<Vec<_>>()
-    {
+    if primitives.len() != surfaces.len() || used != (0..surfaces.len()).collect::<Vec<_>>() {
         return Err(skin_error("needs one primitive per material role"));
     }
     let mut triangles: u64 = 0;
-    for primitive in primitives {
-        if primitive.get("mode").and_then(Value::as_u64).unwrap_or(4) != 4
-            || primitive.get("targets").is_some()
-        {
+    for primitive in &primitives {
+        if primitive.mode() != Mode::Triangles || primitive.morph_targets().next().is_some() {
             return Err(skin_error("may hold only ordinary skinned triangles"));
         }
-        let attribute = |name: &str| {
+        let attribute = |semantic: Semantic, name: &str| {
             primitive
-                .get("attributes")
-                .and_then(|a| a.get(name))
-                .and_then(Value::as_u64)
-                .map(index)
+                .get(&semantic)
                 .ok_or_else(|| skin_error(format!("primitive has no {name}")))
         };
-        let positions = accessor(json, bin, attribute("POSITION")?, "positions")?;
-        if positions.component != FLOAT32 || positions.width != 3 {
+        let positions = accessor(
+            glb,
+            &attribute(Semantic::Positions, "POSITION")?,
+            "positions",
+        )?;
+        if positions.data_type != DataType::F32 || positions.width() != 3 {
             return Err(skin_error("positions are not float32 VEC3"));
         }
         let vertices = positions.count;
         let indices = primitive
-            .get("indices")
-            .and_then(Value::as_u64)
+            .indices()
             .ok_or_else(|| skin_error("primitive has no indices"))?;
-        let (indices, width) = read_uints(json, bin, index(indices), "indices")?;
+        let (indices, width) = read_uints(glb, &indices, "indices")?;
         if width != 1 || indices.is_empty() || !indices.len().is_multiple_of(3) {
             return Err(skin_error("primitive's indices are not whole triangles"));
         }
@@ -1032,7 +1012,11 @@ fn read_surfaces(
                 "has over {TRIANGLE_CEILING} triangles, the ceiling"
             )));
         }
-        let (weights, weight_width) = read_floats(json, bin, attribute("WEIGHTS_0")?, "weights")?;
+        let (weights, weight_width) = read_floats(
+            glb,
+            &attribute(Semantic::Weights(0), "WEIGHTS_0")?,
+            "weights",
+        )?;
         if weight_width != 4
             || weights.len() != vertices * 4
             || weights.as_chunks::<4>().0.iter().any(|w| {
@@ -1044,14 +1028,14 @@ fn read_surfaces(
                 "weights are not four normalised non-negative influences per vertex",
             ));
         }
-        let joints = attribute("JOINTS_0")?;
+        let joints = attribute(Semantic::Joints(0), "JOINTS_0")?;
         if !matches!(
-            accessor(json, bin, joints, "joints")?.component,
-            UNSIGNED_BYTE | UNSIGNED_SHORT
+            accessor(glb, &joints, "joints")?.data_type,
+            DataType::U8 | DataType::U16
         ) {
             return Err(skin_error("joints are not unsigned bytes or shorts"));
         }
-        let (joints, joint_width) = read_uints(json, bin, joints, "joints")?;
+        let (joints, joint_width) = read_uints(glb, &joints, "joints")?;
         if joint_width != 4 || joints.len() != weights.len() {
             return Err(skin_error("joints are not four indices per weight vector"));
         }
@@ -1064,144 +1048,67 @@ fn read_surfaces(
     Ok(surfaces)
 }
 
-fn index(value: u64) -> usize {
-    usize::try_from(value).unwrap_or(usize::MAX)
-}
-
-/// A dense accessor's bytes, its element count, components per element and
-/// component type.
-struct Accessor<'a> {
-    bytes: &'a [u8],
-    count: usize,
-    width: usize,
-    component: u64,
-}
-
 /// Read accessor `accessor`: dense, tightly packed, inside its buffer view,
-/// and the view inside the binary chunk.
+/// the view inside the binary chunk, of a type the athlete uses.
 fn accessor<'a>(
-    json: &Value,
-    bin: &'a [u8],
-    at: usize,
+    glb: &'a Glb,
+    accessor: &gltf::Accessor<'_>,
     what: &str,
-) -> Result<Accessor<'a>, AthleteError> {
+) -> Result<super::glb::Dense<'a>, AthleteError> {
+    let at = accessor.index();
     let fail = |reason: &str| skin_error(format!("{what} (accessor {at}): {reason}"));
-    let a = json
-        .get("accessors")
-        .and_then(|list| list.get(at))
-        .ok_or_else(|| fail("missing"))?;
-    if a.get("sparse").is_some() {
-        return Err(fail("only dense accessors are read"));
+    if matches!(accessor.data_type(), DataType::I8 | DataType::I16) {
+        return Err(fail("unsupported component type"));
     }
-    let component = a
-        .get("componentType")
-        .and_then(Value::as_u64)
-        .ok_or_else(|| fail("no component type"))?;
-    let size = match component {
-        UNSIGNED_BYTE => 1,
-        UNSIGNED_SHORT => 2,
-        UNSIGNED_INT | FLOAT32 => 4,
-        _ => return Err(fail("unsupported component type")),
-    };
-    let width = match a.get("type").and_then(Value::as_str) {
-        Some("SCALAR") => 1,
-        Some("VEC3") => 3,
-        Some("VEC4") => 4,
-        Some("MAT4") => 16,
-        _ => return Err(fail("unsupported type")),
-    };
-    let count = index(a.get("count").and_then(Value::as_u64).unwrap_or(0));
-    let view = a
-        .get("bufferView")
-        .and_then(Value::as_u64)
-        .and_then(|v| json.get("bufferViews")?.get(index(v)))
-        .ok_or_else(|| fail("no buffer view"))?;
-    let element = width * size;
-    if view
-        .get("byteStride")
-        .is_some_and(|s| s.as_u64() != Some(element as u64))
-    {
-        return Err(fail("only tightly packed views are read"));
+    if !matches!(
+        accessor.dimensions(),
+        Dimensions::Scalar | Dimensions::Vec3 | Dimensions::Vec4 | Dimensions::Mat4
+    ) {
+        return Err(fail("unsupported type"));
     }
-    let view_offset = index(view.get("byteOffset").and_then(Value::as_u64).unwrap_or(0));
-    let view_length = view
-        .get("byteLength")
-        .and_then(Value::as_u64)
-        .map(index)
-        .ok_or_else(|| fail("its buffer view has no length"))?;
-    let view_bytes = view_offset
-        .checked_add(view_length)
-        .and_then(|end| bin.get(view_offset..end))
-        .ok_or_else(|| fail("its buffer view overruns the binary chunk"))?;
-    let offset = index(a.get("byteOffset").and_then(Value::as_u64).unwrap_or(0));
-    let bytes = count
-        .checked_mul(element)
-        .and_then(|length| offset.checked_add(length))
-        .and_then(|end| view_bytes.get(offset..end))
-        .ok_or_else(|| fail("overruns its buffer view"))?;
-    Ok(Accessor {
-        bytes,
-        count,
-        width,
-        component,
+    dense(glb, accessor).map_err(|error| {
+        fail(match error {
+            DenseError::Sparse(_) => "only dense accessors are read",
+            DenseError::NoView(_) => "no buffer view",
+            DenseError::External(_) => "reads a buffer other than the embedded binary chunk",
+            DenseError::Strided(_) => "only tightly packed views are read",
+            DenseError::ViewOverrun(_) => "its buffer view overruns the binary chunk",
+            DenseError::Overrun(_) => "overruns its buffer view",
+        })
     })
 }
 
 /// A dense `float32` accessor: its values and components per element.
 fn read_floats(
-    json: &Value,
-    bin: &[u8],
-    at: usize,
+    glb: &Glb,
+    at: &gltf::Accessor<'_>,
     what: &str,
 ) -> Result<(Vec<f32>, usize), AthleteError> {
-    let read = accessor(json, bin, at, what)?;
-    if read.component != FLOAT32 {
-        return Err(skin_error(format!(
-            "{what} (accessor {at}): only float32 is read"
-        )));
-    }
-    let values = read
-        .bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|b| f32::from_le_bytes(*b))
-        .collect();
-    Ok((values, read.width))
+    let read = accessor(glb, at, what)?;
+    let values = read.floats().ok_or_else(|| {
+        skin_error(format!(
+            "{what} (accessor {}): only float32 is read",
+            at.index()
+        ))
+    })?;
+    Ok((values, read.width()))
 }
 
 /// A dense unsigned integer accessor (indices, joints): its values and
 /// components per element.
 fn read_uints(
-    json: &Value,
-    bin: &[u8],
-    at: usize,
+    glb: &Glb,
+    at: &gltf::Accessor<'_>,
     what: &str,
 ) -> Result<(Vec<u32>, usize), AthleteError> {
-    let read = accessor(json, bin, at, what)?;
-    let values = match read.component {
-        UNSIGNED_BYTE => read.bytes.iter().map(|&b| u32::from(b)).collect(),
-        UNSIGNED_SHORT => read
-            .bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|b| u32::from(u16::from_le_bytes(*b)))
-            .collect(),
-        UNSIGNED_INT => read
-            .bytes
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|b| u32::from_le_bytes(*b))
-            .collect(),
-        _ => {
-            return Err(skin_error(format!(
-                "{what} (accessor {at}): only unsigned integers are read"
-            )));
-        }
-    };
-    Ok((values, read.width))
+    let read = accessor(glb, at, what)?;
+    let values = read.unsigned().ok_or_else(|| {
+        skin_error(format!(
+            "{what} (accessor {}): only unsigned integers are read",
+            at.index()
+        ))
+    })?;
+    Ok((values, read.width()))
 }
 
 #[cfg(test)]
@@ -1327,6 +1234,39 @@ mod tests {
             ),
             Ok(_) => panic!("accepted an athlete that should fail with {needle:?}"),
         }
+    }
+
+    /// A hand that takes the hips as its child gives them two parents, and
+    /// one that takes the armature root closes a cycle.
+    #[test]
+    fn a_node_graph_that_is_not_a_forest_is_refused() {
+        let json = json_of(&committed());
+        let nodes = json["nodes"].as_array().expect("nodes");
+        let index = |name: &str| {
+            nodes
+                .iter()
+                .position(|node| node["name"] == name)
+                .unwrap_or_else(|| panic!("node {name}"))
+        };
+        let hips = index("athleteHips");
+        let root = nodes
+            .iter()
+            .position(|node| {
+                node["children"]
+                    .as_array()
+                    .is_some_and(|children| children.contains(&hips.into()))
+            })
+            .expect("the armature root");
+        let adopt = |child: usize| {
+            with_node("athleteLeftHand", |node| {
+                node["children"]
+                    .as_array_mut()
+                    .expect("the hand's helpers")
+                    .push(child.into());
+            })
+        };
+        refused_with(&adopt(hips), "two parents");
+        refused_with(&adopt(root), "cycles");
     }
 
     #[test]

@@ -49,6 +49,10 @@ serde = { version = "1.0", features = ["derive"] }
 # formatting). Preferences carries no float fields.
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 thiserror = "2.0"
+# glTF 2.0 (gltf-rs): the replay assets' reader. Default features off: no
+# file or URI import and no image decoding; the readers take byte slices.
+# `names` and `extras` keep the node names and the extras the contracts read.
+gltf = { version = "1.4.1", default-features = false, features = ["names", "extras"] }
 regex = "1.11"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"

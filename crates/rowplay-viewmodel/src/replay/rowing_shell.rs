@@ -12,9 +12,11 @@
 
 use serde_json::Value;
 
+use gltf::mesh::Mode;
+
 use super::glb::{
-    AssetError, MeshNodeRole, V3Library, chunks, declared_roles, extra_str, is_identity,
-    parse_nodes, snapshot, template_error, template_of, validate_accessors,
+    AssetError, Glb, MeshNodeRole, V3Library, declared_roles, extra_str, is_identity, read,
+    snapshot, template_error, template_of, validate_accessors,
 };
 
 /// The rowing template roots the authored pack carries.
@@ -49,40 +51,32 @@ fn is_rowing(role: &MeshNodeRole) -> bool {
         || role.slot.as_deref() == Some(ROWING_BLADE_SLOT)
 }
 
+/// An accessor's count is the file's word, so every sum of counts is checked.
+const TOO_MANY: &str = "more triangles than can be counted";
+
 /// Triangles in one mesh (every primitive must be a triangle list).
-pub(crate) fn mesh_triangles(json: &Value, mesh: usize, owner: &str) -> Result<u64, AssetError> {
+pub(crate) fn mesh_triangles(glb: &Glb, mesh: usize, owner: &str) -> Result<u64, AssetError> {
     let geometry = |reason: String| AssetError::Geometry {
         node: owner.to_owned(),
         reason,
     };
-    let primitives = json
-        .get("meshes")
-        .and_then(Value::as_array)
-        .and_then(|meshes| meshes.get(mesh))
-        .and_then(|mesh| mesh.get("primitives"))
-        .and_then(Value::as_array)
+    let mesh = glb
+        .mesh(mesh)
         .ok_or_else(|| geometry("mesh has no primitives".to_owned()))?;
     let mut total = 0;
-    for primitive in primitives {
-        if primitive.get("mode").and_then(Value::as_u64).unwrap_or(4) != 4 {
+    for primitive in mesh.primitives() {
+        if primitive.mode() != Mode::Triangles {
             return Err(geometry("primitive is not a triangle list".to_owned()));
         }
-        let accessor = primitive
-            .get("indices")
-            .or_else(|| primitive.get("attributes").and_then(|a| a.get("POSITION")))
-            .and_then(Value::as_u64)
-            .ok_or_else(|| geometry("primitive has no indices or positions".to_owned()))?;
-        let count = json
-            .get("accessors")
-            .and_then(Value::as_array)
-            .and_then(|accessors| accessors.get(usize::try_from(accessor).ok()?))
-            .and_then(|accessor| accessor.get("count"))
-            .and_then(Value::as_u64)
-            .ok_or_else(|| geometry(format!("accessor {accessor} has no count")))?;
-        if count % 3 != 0 {
+        let count = primitive
+            .indices()
+            .or_else(|| primitive.get(&gltf::Semantic::Positions))
+            .ok_or_else(|| geometry("primitive has no indices or positions".to_owned()))?
+            .count() as u64;
+        if !count.is_multiple_of(3) {
             return Err(geometry(format!("{count} indices is not whole triangles")));
         }
-        total += count / 3;
+        total = u64::checked_add(total, count / 3).ok_or_else(|| geometry(TOO_MANY.to_owned()))?;
     }
     Ok(total)
 }
@@ -93,9 +87,9 @@ pub(crate) fn mesh_triangles(json: &Value, mesh: usize, owner: &str) -> Result<u
 /// # Errors
 /// Any contract violation, naming the template, slot or node involved.
 pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShell, AssetError> {
-    let (json, _) = chunks(bytes)?;
-    let nodes = parse_nodes(&json)?;
-    validate_accessors(&json, &nodes)?;
+    let glb = read(bytes)?;
+    let nodes = glb.nodes()?;
+    validate_accessors(&glb, &nodes)?;
 
     let mut roots = Vec::new();
     for node in &nodes {
@@ -162,7 +156,6 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
             .and_then(Value::as_u64)
             .ok_or_else(|| template_error(template, "has an invalid part count"))?;
         let mut roles = Vec::new();
-        let mut path = String::new();
         let before = mesh_roles.len();
         let meshes = u64::from(snapshot(
             &nodes,
@@ -170,7 +163,6 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
             template,
             &mut roles,
             &mut mesh_roles,
-            &mut path,
         )?);
         if meshes != part_count {
             return Err(template_error(
@@ -192,7 +184,11 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
                 .iter()
                 .find(|candidate| candidate.name == role.name)
                 .expect("snapshot names come from the node list");
-            total += mesh_triangles(&json, mesh_node.mesh.expect("a mesh part"), &role.name)?;
+            let part = mesh_triangles(&glb, mesh_node.mesh.expect("a mesh part"), &role.name)?;
+            total = u64::checked_add(total, part).ok_or_else(|| AssetError::Geometry {
+                node: role.name.clone(),
+                reason: TOO_MANY.to_owned(),
+            })?;
         }
         triangles.push((template.to_owned(), total));
     }
@@ -220,7 +216,7 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
         template: None,
         slot: Some(ROWING_BLADE_SLOT.to_owned()),
     });
-    let blade_triangles = mesh_triangles(&json, blade.mesh.expect("leaf mesh"), &blade.name)?;
+    let blade_triangles = mesh_triangles(&glb, blade.mesh.expect("leaf mesh"), &blade.name)?;
     triangles.push((ROWING_BLADE_SLOT.to_owned(), blade_triangles));
 
     let stray = nodes
@@ -268,9 +264,15 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
             .find(|(name, _)| name == slot)
             .map_or(0, |(_, count)| *count)
     };
-    let rendered = count("equipment:row:boat-assembly")
-        + count("equipment:row:seat-carriage")
-        + 2 * (count("equipment:row:oar-rig") + count(ROWING_BLADE_SLOT));
+    let rendered = count("equipment:row:oar-rig")
+        .checked_add(count(ROWING_BLADE_SLOT))
+        .and_then(|oar| oar.checked_mul(2))
+        .and_then(|oars| oars.checked_add(count("equipment:row:boat-assembly")))
+        .and_then(|sum| sum.checked_add(count("equipment:row:seat-carriage")))
+        .ok_or_else(|| AssetError::Geometry {
+            node: "rowing shell".to_owned(),
+            reason: TOO_MANY.to_owned(),
+        })?;
     if rendered > ROWING_TRIANGLE_BUDGET {
         return Err(AssetError::Geometry {
             node: "rowing shell".to_owned(),
@@ -316,7 +318,8 @@ mod tests {
     }
 
     fn glb(json: &Value) -> Vec<u8> {
-        let mut body = serde_json::to_vec(json).expect("json");
+        let mut body =
+            serde_json::to_vec(&crate::replay::glb::schema_complete(json)).expect("json");
         body.resize(body.len().div_ceil(4) * 4, b' ');
         let mut out = Vec::new();
         out.extend_from_slice(b"glTF");
@@ -415,6 +418,45 @@ mod tests {
         );
     }
 
+    /// Index counts of 2⁶⁴ − 1 are refused where they would overflow a mesh's
+    /// sum, and where two oars' would overflow the total as drawn.
+    #[test]
+    fn triangle_counts_past_the_integer_are_refused() {
+        let base = base();
+        let refused = |json: &Value| {
+            let error = validate_rowing_shell(&glb(json), &base).expect_err("refused");
+            assert!(error.to_string().contains(TOO_MANY), "{error}");
+        };
+        let huge = json!({"count": u64::MAX, "bufferView": 0});
+        // Four primitives of one mesh: 4 × (2⁶⁴ − 1) / 3 is past 2⁶⁴.
+        let mut mesh = synthetic(&base, 1);
+        mesh["accessors"][1] = huge.clone();
+        let primitive = mesh["meshes"][0]["primitives"][0].clone();
+        mesh["meshes"][0]["primitives"] = json!(vec![primitive; 4]);
+        refused(&mesh);
+        // One oar part and the blade, each (2⁶⁴ − 1) / 3: each sums, and two
+        // of each oar do not.
+        let mut drawn = synthetic(&base, 1);
+        drawn["accessors"]
+            .as_array_mut()
+            .expect("accessors")
+            .push(huge);
+        let mut big = drawn["meshes"][0].clone();
+        big["primitives"][0]["indices"] = json!(2);
+        drawn["meshes"].as_array_mut().expect("meshes").push(big);
+        let nodes = drawn["nodes"].as_array_mut().expect("nodes");
+        let oar = nodes
+            .iter()
+            .position(|node| {
+                node["extras"]["replayAssetTemplateSlot"] == "equipment:row:oar-rig"
+                    && node.get("mesh").is_some()
+            })
+            .expect("an oar part");
+        nodes[oar]["mesh"] = json!(1);
+        nodes.last_mut().expect("the blade")["mesh"] = json!(1);
+        refused(&drawn);
+    }
+
     #[test]
     fn the_authored_shell_honours_the_v3_rowing_contract_and_budget() {
         let shell = validate_rowing_shell(&shell_bytes(), &base()).expect("authored shell");
@@ -426,38 +468,27 @@ mod tests {
     /// layout: one embedded buffer, tightly packed float views).
     fn positions(name: &str) -> Vec<[f64; 3]> {
         let bytes = shell_bytes();
-        let (json, bin) = chunks(&bytes).expect("container");
-        let node = json["nodes"]
-            .as_array()
-            .expect("nodes")
-            .iter()
-            .find(|node| node["name"] == name)
+        let glb = crate::replay::glb::read(&bytes).expect("container");
+        let mesh = glb
+            .document
+            .nodes()
+            .find(|node| node.name() == Some(name))
+            .and_then(|node| node.mesh())
             .unwrap_or_else(|| panic!("{name}"));
-        let mesh =
-            &json["meshes"][usize::try_from(node["mesh"].as_u64().expect("mesh")).expect("index")];
         let mut out = Vec::new();
-        for primitive in mesh["primitives"].as_array().expect("primitives") {
-            let accessor = &json["accessors"][usize::try_from(
-                primitive["attributes"]["POSITION"].as_u64().expect("pos"),
-            )
-            .expect("index")];
-            let view = &json["bufferViews"]
-                [usize::try_from(accessor["bufferView"].as_u64().expect("view")).expect("index")];
-            let start = usize::try_from(
-                view["byteOffset"].as_u64().unwrap_or(0)
-                    + accessor["byteOffset"].as_u64().unwrap_or(0),
-            )
-            .expect("offset");
-            for i in 0..usize::try_from(accessor["count"].as_u64().expect("count")).expect("count")
-            {
-                let at = start + i * 12;
-                let read = |k: usize| {
-                    f64::from(f32::from_le_bytes(
-                        bin[at + 4 * k..at + 4 * k + 4].try_into().expect("f32"),
-                    ))
-                };
-                out.push([read(0), read(1), read(2)]);
-            }
+        for primitive in mesh.primitives() {
+            let accessor = primitive.get(&gltf::Semantic::Positions).expect("pos");
+            let values = crate::replay::glb::dense(&glb, &accessor)
+                .expect("dense")
+                .floats()
+                .expect("f32");
+            out.extend(
+                values
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .map(|xyz| xyz.map(f64::from)),
+            );
         }
         out
     }

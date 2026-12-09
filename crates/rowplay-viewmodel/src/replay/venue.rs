@@ -139,28 +139,20 @@ pub fn validate_venue(glb_bytes: &[u8], contract_json: &str) -> Result<VenuePack
         )));
     }
 
-    let (json, _) =
-        glb::chunks(glb_bytes).map_err(|error| VenueError::Container(error.to_string()))?;
+    let glb = glb::read(glb_bytes).map_err(|error| VenueError::Container(error.to_string()))?;
 
-    if let Some(images) = json.get("images").and_then(Value::as_array) {
-        if !images.is_empty() {
-            return Err(VenueError::EmbeddedImage(images.len()));
-        }
+    let images = glb.document.images().len();
+    if images != 0 {
+        return Err(VenueError::EmbeddedImage(images));
     }
 
     let prefix = format!("environment:{}:", contract.sport);
     let root_name = format!("venue-{}-{}", contract.sport, contract.quality);
 
-    let raw_nodes = json
-        .get("nodes")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let mut nodes = Vec::with_capacity(raw_nodes.len());
-    for (index, node) in raw_nodes.iter().enumerate() {
+    let mut nodes = Vec::with_capacity(glb.document.nodes().len());
+    for (index, node) in glb.document.nodes().enumerate() {
         let name = node
-            .get("name")
-            .and_then(Value::as_str)
+            .name()
             .filter(|name| !name.is_empty())
             .ok_or_else(|| VenueError::Node {
                 node: format!("node {index}"),
@@ -175,16 +167,10 @@ pub fn validate_venue(glb_bytes: &[u8], contract_json: &str) -> Result<VenuePack
         nodes.push(name.to_owned());
     }
 
-    let raw_materials = json
-        .get("materials")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let mut materials = Vec::with_capacity(raw_materials.len());
-    for (index, material) in raw_materials.iter().enumerate() {
+    let mut materials = Vec::with_capacity(glb.document.materials().len());
+    for (index, material) in glb.document.materials().enumerate() {
         let name = material
-            .get("name")
-            .and_then(Value::as_str)
+            .name()
             .filter(|name| !name.is_empty())
             .ok_or_else(|| VenueError::Material {
                 material: format!("material {index}"),
@@ -243,7 +229,7 @@ pub fn validate_venue(glb_bytes: &[u8], contract_json: &str) -> Result<VenuePack
         instance_groups.push(group.clone());
     }
 
-    let bounds = position_bounds(&json, &nodes)?;
+    let bounds = position_bounds(&glb, &nodes)?;
     for axis in 0..3 {
         if bounds.0[axis].abs() > MAX_VENUE_RADIUS || bounds.1[axis].abs() > MAX_VENUE_RADIUS {
             return Err(VenueError::Bounds(format!(
@@ -262,10 +248,7 @@ pub fn validate_venue(glb_bytes: &[u8], contract_json: &str) -> Result<VenuePack
         )));
     }
 
-    let mesh_count = json
-        .get("meshes")
-        .and_then(Value::as_array)
-        .map_or(0, |meshes| meshes.len() as u64);
+    let mesh_count = glb.document.meshes().len() as u64;
 
     if let Some(inventory) = &contract.inventory {
         let actual = ContractInventory {
@@ -318,52 +301,28 @@ pub fn validate_venue(glb_bytes: &[u8], contract_json: &str) -> Result<VenuePack
 }
 
 /// Union of every mesh primitive's POSITION accessor bounds.
-fn position_bounds(json: &Value, nodes: &[String]) -> Result<([f64; 3], [f64; 3]), VenueError> {
+fn position_bounds(glb: &glb::Glb, nodes: &[String]) -> Result<([f64; 3], [f64; 3]), VenueError> {
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];
     let mut found = false;
-    let accessors = json.get("accessors").and_then(Value::as_array);
-    let meshes = json.get("meshes").and_then(Value::as_array);
-    let (Some(accessors), Some(meshes)) = (accessors, meshes) else {
-        return Err(VenueError::Geometry {
-            node: "<scene>".to_owned(),
-            reason: "missing accessors or meshes".to_owned(),
-        });
-    };
-    for (mesh_index, mesh) in meshes.iter().enumerate() {
-        let primitives = mesh
-            .get("primitives")
-            .and_then(Value::as_array)
-            .ok_or_else(|| VenueError::Geometry {
-                node: format!("mesh {mesh_index}"),
-                reason: "no primitives".to_owned(),
-            })?;
-        for primitive in primitives {
-            let Some(accessor_index) = primitive
-                .get("attributes")
-                .and_then(|attributes| attributes.get("POSITION"))
-                .and_then(Value::as_u64)
-            else {
+    for mesh in glb.document.meshes() {
+        let mesh_index = mesh.index();
+        for primitive in mesh.primitives() {
+            let Some(accessor) = primitive.get(&gltf::Semantic::Positions) else {
                 return Err(VenueError::Geometry {
                     node: format!("mesh {mesh_index}"),
                     reason: "primitive has no POSITION".to_owned(),
                 });
             };
-            let Some(accessor) = accessors.get(accessor_index as usize) else {
-                return Err(VenueError::Geometry {
-                    node: format!("mesh {mesh_index}"),
-                    reason: format!("POSITION accessor {accessor_index} out of range"),
-                });
-            };
-            if accessor.get("type").and_then(Value::as_str) != Some("VEC3") {
+            if accessor.dimensions() != gltf::accessor::Dimensions::Vec3 {
                 return Err(VenueError::Geometry {
                     node: format!("mesh {mesh_index}"),
                     reason: "POSITION accessor is not VEC3".to_owned(),
                 });
             }
-            let read = |key: &str| -> Result<[f64; 3], VenueError> {
-                let list = accessor
-                    .get(key)
+            let read = |key: &str, bound: Option<Value>| -> Result<[f64; 3], VenueError> {
+                let list = bound
+                    .as_ref()
                     .and_then(Value::as_array)
                     .filter(|list| list.len() == 3)
                     .ok_or_else(|| VenueError::Geometry {
@@ -383,8 +342,8 @@ fn position_bounds(json: &Value, nodes: &[String]) -> Result<([f64; 3], [f64; 3]
                 }
                 Ok(out)
             };
-            let mesh_min = read("min")?;
-            let mesh_max = read("max")?;
+            let mesh_min = read("min", accessor.min())?;
+            let mesh_max = read("max", accessor.max())?;
             for axis in 0..3 {
                 min[axis] = min[axis].min(mesh_min[axis]);
                 max[axis] = max[axis].max(mesh_max[axis]);
