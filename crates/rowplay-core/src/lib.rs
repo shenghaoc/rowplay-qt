@@ -14,6 +14,7 @@
 //! - user data that is logged goes through [`privacy::redact`].
 
 #![forbid(unsafe_code)]
+#![warn(clippy::shadow_unrelated)]
 
 pub mod analytics;
 pub mod concept2;

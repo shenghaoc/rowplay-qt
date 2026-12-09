@@ -963,8 +963,8 @@ mod tests {
         // Current web law (post #171): decorative only, 0.94..1.06.
         let pose = fallback_stroke_pose(Sport::Rower, 0.0, 40.0); // intensity 1
         assert!((pose.amplitude - 1.06).abs() < 1e-12);
-        let pose = fallback_stroke_pose(Sport::Rower, 0.0, 0.0); // intensity 0
-        assert!((pose.amplitude - 0.94).abs() < 1e-12);
+        let resting = fallback_stroke_pose(Sport::Rower, 0.0, 0.0); // intensity 0
+        assert!((resting.amplitude - 0.94).abs() < 1e-12);
     }
 
     #[test]

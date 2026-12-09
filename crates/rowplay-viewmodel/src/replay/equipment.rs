@@ -484,9 +484,12 @@ mod tests {
             "{tip:?}"
         );
         let [_, swept] = oar_rotations(0.5, 0.0);
-        let tip = rotate(swept, [1.0, 0.0, 0.0]);
+        let swept_tip = rotate(swept, [1.0, 0.0, 0.0]);
         // A positive sweep about +Y carries the +x tip toward −z.
-        assert!((tip[0] - 0.5_f64.cos()).abs() < 1e-9 && (tip[2] + 0.5_f64.sin()).abs() < 1e-9);
+        assert!(
+            (swept_tip[0] - 0.5_f64.cos()).abs() < 1e-9
+                && (swept_tip[2] + 0.5_f64.sin()).abs() < 1e-9
+        );
         let [left_swept, _] = oar_rotations(0.5, 0.0);
         let left_tip = rotate(left_swept, [1.0, 0.0, 0.0]);
         // The left oar mirrors: its outboard tip (now at −x) sweeps toward −z too.
@@ -536,11 +539,11 @@ mod tests {
         // component picks up the mirror's −1.
         let [left, _] = oar_rotations(1.2, 0.28);
         let left_tip = rotate(left, [1.0, 0.0, 0.0]);
-        let (yaw, roll) = (-1.2f64, 0.28f64);
+        let (left_yaw, left_roll) = (-1.2f64, 0.28f64);
         assert!(
-            (left_tip[0] + roll.cos() * yaw.cos()).abs() < 1e-12
-                && (left_tip[1] + roll.sin()).abs() < 1e-12
-                && (left_tip[2] - roll.cos() * yaw.sin()).abs() < 1e-12,
+            (left_tip[0] + left_roll.cos() * left_yaw.cos()).abs() < 1e-12
+                && (left_tip[1] + left_roll.sin()).abs() < 1e-12
+                && (left_tip[2] - left_roll.cos() * left_yaw.sin()).abs() < 1e-12,
             "left oar template +X must follow the mirrored law: {left_tip:?}"
         );
     }
@@ -587,9 +590,10 @@ mod tests {
         assert!((scale[0] - 0.009).abs() < 1e-12 && (scale[1] - 0.3425).abs() < 1e-12);
         assert_eq!(position, [0.0, -0.685, 0.0]);
         let off = ([0.0, 0.0, 0.0], [2.0, 2.0, 2.0]);
-        let (scale, position) = leaf_fit(off, [1.0, 1.0, 1.0], [0.0, 0.0, 0.0]).expect("fit");
-        assert_eq!(scale, [0.5, 0.5, 0.5]);
-        assert_eq!(position, [-0.5, -0.5, -0.5]);
+        let (off_scale, off_position) =
+            leaf_fit(off, [1.0, 1.0, 1.0], [0.0, 0.0, 0.0]).expect("fit");
+        assert_eq!(off_scale, [0.5, 0.5, 0.5]);
+        assert_eq!(off_position, [-0.5, -0.5, -0.5]);
         assert!(leaf_fit(([0.0; 3], [0.0; 3]), [1.0; 3], [0.0; 3]).is_none());
     }
 

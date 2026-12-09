@@ -174,42 +174,42 @@ mod tests {
             ),
             (48, 24, 0, 0, 0, 12, 30)
         );
-        let b = RenderQuality::Medium.budgets();
+        let medium = RenderQuality::Medium.budgets();
         assert_eq!(
             (
-                b.course_ring_segment_count,
-                b.lane_marker_count,
-                b.wake_entry_capacity_per_participant,
-                b.spray_particle_capacity,
-                b.spray_droplets_per_side_per_catch,
-                b.buoys_per_ring,
-                b.target_frame_rate
+                medium.course_ring_segment_count,
+                medium.lane_marker_count,
+                medium.wake_entry_capacity_per_participant,
+                medium.spray_particle_capacity,
+                medium.spray_droplets_per_side_per_catch,
+                medium.buoys_per_ring,
+                medium.target_frame_rate
             ),
             (72, 48, 16, 40, 4, 18, 60)
         );
-        let b = RenderQuality::High.budgets();
+        let high = RenderQuality::High.budgets();
         assert_eq!(
             (
-                b.course_ring_segment_count,
-                b.lane_marker_count,
-                b.wake_entry_capacity_per_participant,
-                b.spray_particle_capacity,
-                b.spray_droplets_per_side_per_catch,
-                b.buoys_per_ring,
-                b.target_frame_rate
+                high.course_ring_segment_count,
+                high.lane_marker_count,
+                high.wake_entry_capacity_per_participant,
+                high.spray_particle_capacity,
+                high.spray_droplets_per_side_per_catch,
+                high.buoys_per_ring,
+                high.target_frame_rate
             ),
             (96, 64, 28, 48, 4, 22, 60)
         );
-        let b = RenderQuality::Ultra.budgets();
+        let ultra = RenderQuality::Ultra.budgets();
         assert_eq!(
             (
-                b.course_ring_segment_count,
-                b.lane_marker_count,
-                b.wake_entry_capacity_per_participant,
-                b.spray_particle_capacity,
-                b.spray_droplets_per_side_per_catch,
-                b.buoys_per_ring,
-                b.target_frame_rate
+                ultra.course_ring_segment_count,
+                ultra.lane_marker_count,
+                ultra.wake_entry_capacity_per_participant,
+                ultra.spray_particle_capacity,
+                ultra.spray_droplets_per_side_per_catch,
+                ultra.buoys_per_ring,
+                ultra.target_frame_rate
             ),
             (144, 96, 44, 72, 6, 28, 60)
         );

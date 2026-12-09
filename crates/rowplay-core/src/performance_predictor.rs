@@ -152,28 +152,38 @@ mod tests {
                 .all(|r| r.status == PredictionStatus::Untried && r.actual_best_seconds.is_none())
         );
 
-        let rows = build_prediction_table(2000.0, 500.0, &[(5000.0, 1000.0)]);
-        let five_k = rows.iter().find(|r| r.distance == 5000).unwrap();
+        let beaten_rows = build_prediction_table(2000.0, 500.0, &[(5000.0, 1000.0)]);
+        let five_k = beaten_rows.iter().find(|r| r.distance == 5000).unwrap();
         assert_eq!(five_k.status, PredictionStatus::Beaten);
         assert_eq!(five_k.actual_best_seconds, Some(1000.0));
         assert!(five_k.predicted_seconds > 1000.0);
 
-        let rows = build_prediction_table(2000.0, 400.0, &[(5000.0, 9999.0)]);
+        let slow_pb_rows = build_prediction_table(2000.0, 400.0, &[(5000.0, 9999.0)]);
         assert_eq!(
-            rows.iter().find(|r| r.distance == 5000).unwrap().status,
+            slow_pb_rows
+                .iter()
+                .find(|r| r.distance == 5000)
+                .unwrap()
+                .status,
             PredictionStatus::Behind
         );
 
         let predicted = predict_times(2000.0, 420.0)[&5000];
-        let rows = build_prediction_table(2000.0, 420.0, &[(5000.0, predicted)]);
+        let on_par_rows = build_prediction_table(2000.0, 420.0, &[(5000.0, predicted)]);
         assert_eq!(
-            rows.iter().find(|r| r.distance == 5000).unwrap().status,
+            on_par_rows
+                .iter()
+                .find(|r| r.distance == 5000)
+                .unwrap()
+                .status,
             PredictionStatus::Behind
         );
 
-        let rows = build_prediction_table(2000.0, 500.0, &[(1000.0, 200.0), (1000.0, 180.0)]);
+        let repeated_pb_rows =
+            build_prediction_table(2000.0, 500.0, &[(1000.0, 200.0), (1000.0, 180.0)]);
         assert_eq!(
-            rows.iter()
+            repeated_pb_rows
+                .iter()
                 .find(|r| r.distance == 1000)
                 .unwrap()
                 .actual_best_seconds,
@@ -201,21 +211,26 @@ mod tests {
             table.iter().find(|r| r.distance == 500).unwrap().status,
             PredictionStatus::Beaten
         );
-        let table = build_prediction_table(2000.0, 420.0, &[(500.0, 110.0)]);
+        let behind_table = build_prediction_table(2000.0, 420.0, &[(500.0, 110.0)]);
         assert_eq!(
-            table.iter().find(|r| r.distance == 500).unwrap().status,
+            behind_table
+                .iter()
+                .find(|r| r.distance == 500)
+                .unwrap()
+                .status,
             PredictionStatus::Behind
         );
-        let table = build_prediction_table(2000.0, 420.0, &[(500.0, 100.0), (500.0, 85.0)]);
+        let repeated_table =
+            build_prediction_table(2000.0, 420.0, &[(500.0, 100.0), (500.0, 85.0)]);
         assert_eq!(
-            table
+            repeated_table
                 .iter()
                 .find(|r| r.distance == 500)
                 .unwrap()
                 .actual_best_seconds,
             Some(85.0)
         );
-        let row_2k = table.iter().find(|r| r.distance == 2000).unwrap();
+        let row_2k = repeated_table.iter().find(|r| r.distance == 2000).unwrap();
         assert!((row_2k.predicted_seconds - 420.0).abs() < 0.01);
         assert!(build_prediction_table(0.0, 420.0, &[(500.0, 85.0)]).is_empty());
         assert!(build_prediction_table(2000.0, 0.0, &[(500.0, 85.0)]).is_empty());

@@ -392,9 +392,9 @@ mod tests {
         assert!((state.position[0] + ROWER_DESKTOP_BACK).abs() < 1e-9);
         let mut narrow = input(true, 0.016, 0.0);
         narrow.aspect = 1.0;
-        let state = chase(Sport::Rower, narrow, CameraState::new(Sport::Rower));
-        assert!((state.position[0] + 4.05 * 2.1).abs() < 1e-9);
-        assert!((state.position[1] - (1.78 + 0.3)).abs() < 1e-9);
+        let narrow_state = chase(Sport::Rower, narrow, CameraState::new(Sport::Rower));
+        assert!((narrow_state.position[0] + 4.05 * 2.1).abs() < 1e-9);
+        assert!((narrow_state.position[1] - (1.78 + 0.3)).abs() < 1e-9);
     }
 
     #[test]

@@ -7,6 +7,8 @@
 //! generator's value ranges) so timings are comparable across runs. The test
 //! prints its measurements for the PR report; run with `--nocapture`.
 
+#![warn(clippy::shadow_unrelated)]
+
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 

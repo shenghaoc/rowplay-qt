@@ -888,14 +888,14 @@ mod tests {
         let mut p = pose(Sport::Rower, 0.0, 0.5);
         p.drive_frac = 0.9;
         p.stroke_seconds = 99.0; // clamps to 12 s
-        let t = timing_for(Sport::Rower, &p);
-        assert!((t.drive_fraction - 0.48).abs() < 1e-12);
-        assert!((t.seconds_per_cycle - 12.0).abs() < 1e-12);
+        let clamped = timing_for(Sport::Rower, &p);
+        assert!((clamped.drive_fraction - 0.48).abs() < 1e-12);
+        assert!((clamped.seconds_per_cycle - 12.0).abs() < 1e-12);
 
-        let mut p = pose(Sport::Bike, 0.0, 0.5);
-        p.drive_frac = 0.3;
-        let t = timing_for(Sport::Bike, &p);
-        assert_eq!(t.drive_fraction, 0.5);
+        let mut bike = pose(Sport::Bike, 0.0, 0.5);
+        bike.drive_frac = 0.3;
+        let bike_timing = timing_for(Sport::Bike, &bike);
+        assert_eq!(bike_timing.drive_fraction, 0.5);
     }
 
     #[test]

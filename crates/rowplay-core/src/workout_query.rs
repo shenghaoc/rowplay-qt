@@ -493,15 +493,18 @@ mod tests {
             Some(Sport::Rower)
         );
         assert_eq!(parse_workout_list_query(&[("sport", "kayak")]).sport, None);
-        let q = parse_workout_list_query(&[("sort", "pace"), ("dir", "asc")]);
-        assert_eq!((q.sort, q.dir), (WorkoutSortField::Pace, SortDir::Asc));
+        let sorted = parse_workout_list_query(&[("sort", "pace"), ("dir", "asc")]);
+        assert_eq!(
+            (sorted.sort, sorted.dir),
+            (WorkoutSortField::Pace, SortDir::Asc)
+        );
         assert_eq!(
             parse_workout_list_query(&[("sort", "invalid")]).sort,
             WorkoutSortField::Date
         );
-        let q = parse_workout_list_query(&[("from", "2026-01-01"), ("to", "2026-06-01")]);
+        let dated = parse_workout_list_query(&[("from", "2026-01-01"), ("to", "2026-06-01")]);
         assert_eq!(
-            (q.date_from.as_deref(), q.date_to.as_deref()),
+            (dated.date_from.as_deref(), dated.date_to.as_deref()),
             (Some("2026-01-01"), Some("2026-06-01"))
         );
         assert_eq!(
@@ -539,9 +542,9 @@ mod tests {
             None
         );
         assert!(parse_workout_list_query(&[("pbs", "1")]).pbs_only);
-        let q = parse_workout_list_query(&[("dmin", "600"), ("dmax", "1200")]);
+        let timed = parse_workout_list_query(&[("dmin", "600"), ("dmax", "1200")]);
         assert_eq!(
-            (q.duration_min, q.duration_max),
+            (timed.duration_min, timed.duration_max),
             (Some(600.0), Some(1200.0))
         );
         assert_eq!(
@@ -568,13 +571,13 @@ mod tests {
     fn serialize_omits_defaults_and_round_trips() {
         let p = serialize_workout_list_query(&base());
         assert!(p.is_empty());
-        let p = serialize_workout_list_query(&WorkoutListQuery {
+        let sorted = serialize_workout_list_query(&WorkoutListQuery {
             sort: WorkoutSortField::Pace,
             dir: SortDir::Asc,
             ..base()
         });
         assert_eq!(
-            p,
+            sorted,
             vec![
                 ("sort".to_owned(), "pace".to_owned()),
                 ("dir".to_owned(), "asc".to_owned())
@@ -851,8 +854,8 @@ mod tests {
             time: 1200.0,
             ..workout(2)
         };
-        let ids = pb_workout_ids(&[workout(1), w5k], None);
-        assert!(ids.contains(&1) && ids.contains(&2));
+        let two_distances = pb_workout_ids(&[workout(1), w5k], None);
+        assert!(two_distances.contains(&1) && two_distances.contains(&2));
 
         assert!(
             pb_workout_ids(
@@ -881,8 +884,8 @@ mod tests {
             time: 460.0,
             ..workout(2)
         };
-        let ids = pb_workout_ids(&[rower.clone(), bike.clone()], Some(Sport::Rower));
-        assert!(ids.contains(&1) && !ids.contains(&2));
+        let rowers_only = pb_workout_ids(&[rower.clone(), bike.clone()], Some(Sport::Rower));
+        assert!(rowers_only.contains(&1) && !rowers_only.contains(&2));
         // Unfiltered, the fastest workout across sports wins (web list semantics).
         assert_eq!(pb_workout_ids(&[rower, bike], None), BTreeSet::from([2]));
         assert!(pb_workout_ids(&[], None).is_empty());
@@ -902,12 +905,12 @@ mod tests {
             ..workout(1)
         };
         assert_eq!(avg_power_watts(&zero), None);
-        let w = Workout {
+        let powered = Workout {
             watt_minutes: Some(200.0),
             time: 400.0,
             ..workout(1)
         };
-        assert!((avg_power_watts(&w).unwrap() - 30.0).abs() < 0.01);
+        assert!((avg_power_watts(&powered).unwrap() - 30.0).abs() < 0.01);
     }
 
     #[test]
@@ -924,16 +927,16 @@ mod tests {
             None
         );
 
-        let on = toggle_duration_chip(&base(), 1800.0);
+        let duration_on = toggle_duration_chip(&base(), 1800.0);
         assert_eq!(
-            (on.duration_min, on.duration_max),
+            (duration_on.duration_min, duration_on.duration_max),
             (Some(1620.0), Some(1980.0))
         );
-        assert_eq!(on.distance_m, None);
-        assert!(duration_chip_active(&on, 1800.0));
-        assert!(!duration_chip_active(&on, 3600.0));
+        assert_eq!(duration_on.distance_m, None);
+        assert!(duration_chip_active(&duration_on, 1800.0));
+        assert!(!duration_chip_active(&duration_on, 3600.0));
         assert!(!duration_chip_active(&base(), 1800.0));
-        let off = toggle_duration_chip(&on, 1800.0);
+        let off = toggle_duration_chip(&duration_on, 1800.0);
         assert_eq!((off.duration_min, off.duration_max), (None, None));
     }
 
@@ -981,9 +984,9 @@ mod tests {
             watt_minutes: Some(200.0),
             ..workout(2)
         };
-        let list = vec![low, high];
-        let desc = filter_and_sort_workouts(
-            &list,
+        let low_high = vec![low, high];
+        let descending = filter_and_sort_workouts(
+            &low_high,
             &WorkoutListQuery {
                 sort: WorkoutSortField::Power,
                 dir: SortDir::Desc,
@@ -991,9 +994,9 @@ mod tests {
             },
             None,
         );
-        assert_eq!(ids(&desc), vec![2, 1]);
-        let asc = filter_and_sort_workouts(
-            &list,
+        assert_eq!(ids(&descending), vec![2, 1]);
+        let ascending = filter_and_sort_workouts(
+            &low_high,
             &WorkoutListQuery {
                 sort: WorkoutSortField::Power,
                 dir: SortDir::Asc,
@@ -1001,7 +1004,7 @@ mod tests {
             },
             None,
         );
-        assert_eq!(ids(&asc), vec![1, 2]);
+        assert_eq!(ids(&ascending), vec![1, 2]);
     }
 
     #[test]
@@ -1033,7 +1036,7 @@ mod tests {
         );
         assert_eq!(ids(&result), vec![2]);
 
-        let list = vec![
+        let timed = vec![
             Workout {
                 time: 400.0,
                 ..workout(1)
@@ -1049,7 +1052,7 @@ mod tests {
             duration_min: Some(500.0),
             ..base()
         };
-        assert!(filter_and_sort_workouts(&list, &q, None).is_empty());
+        assert!(filter_and_sort_workouts(&timed, &q, None).is_empty());
     }
 
     #[test]

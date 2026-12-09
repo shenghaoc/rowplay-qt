@@ -5,6 +5,8 @@
 //! test states its tolerance. No fixture here was produced by executing the
 //! rowplay web app's code (see `docs/decisions/0020-venues-vendored-rowplay-code-is-read-not-run.md`).
 
+#![warn(clippy::shadow_unrelated)]
+
 use std::collections::BTreeMap;
 
 use rowplay_core::analytics::duration_band;
@@ -521,10 +523,10 @@ fn race_gap_parity() {
             );
             let pace = number(&case.player_pace_per_500m).unwrap_or(0.0);
             let seconds = race_gap_seconds(gap, pace);
-            let expected = number(&case.expected_gap_sec).unwrap();
+            let expected_seconds = number(&case.expected_gap_sec).unwrap();
             assert!(
-                (seconds - expected).abs() <= 1e-6,
-                "{}: gap seconds {seconds} != {expected}",
+                (seconds - expected_seconds).abs() <= 1e-6,
+                "{}: gap seconds {seconds} != {expected_seconds}",
                 case.label
             );
         }

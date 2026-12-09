@@ -1052,10 +1052,10 @@ mod tests {
         assert_eq!(response.data.sport_type, None);
 
         let summary = br#"{"data":[],"meta":{"pagination":{"total_pages":3}}}"#;
-        let response = SummaryResponse::from_slice(summary).unwrap();
-        assert!(response.data.is_empty());
+        let summary_response = SummaryResponse::from_slice(summary).unwrap();
+        assert!(summary_response.data.is_empty());
         assert_eq!(
-            response
+            summary_response
                 .meta
                 .and_then(|m| m.pagination)
                 .and_then(|p| p.total_pages),

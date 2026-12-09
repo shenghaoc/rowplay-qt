@@ -5,6 +5,9 @@
 //! closure's axis, the radii, the measured and the drawn axial extents, and
 //! a SkiErg profile and BikeErg section summary. Figures are in mm,
 //! truncated toward zero.
+
+#![warn(clippy::shadow_unrelated)]
+
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::{GripShape, section_basis};
 use rowplay_viewmodel::replay::athlete::{Side, read_athlete};

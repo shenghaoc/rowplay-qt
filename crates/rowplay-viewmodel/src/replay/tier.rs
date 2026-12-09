@@ -167,8 +167,8 @@ mod tests {
     fn shadow_map_sizes() {
         let s = tier_settings(RenderQuality::High, Sport::Rower);
         assert_eq!(s.shadow_map_size, 1024);
-        let s = tier_settings(RenderQuality::Ultra, Sport::Rower);
-        assert_eq!(s.shadow_map_size, 2048);
+        let ultra = tier_settings(RenderQuality::Ultra, Sport::Rower);
+        assert_eq!(ultra.shadow_map_size, 2048);
     }
 
     #[test]

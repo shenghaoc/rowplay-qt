@@ -383,10 +383,10 @@ impl Framed {
             .map(|triangle| triangle.map(|index| root[index as usize]))
             .collect();
         let mut parent: Vec<usize> = (0..positions.len()).collect();
-        let find = |parent: &mut Vec<usize>, mut at: usize| {
-            while parent[at] != at {
-                parent[at] = parent[parent[at]];
-                at = parent[at];
+        let find = |roots: &mut Vec<usize>, mut at: usize| {
+            while roots[at] != at {
+                roots[at] = roots[roots[at]];
+                at = roots[at];
             }
             at
         };
@@ -1272,7 +1272,7 @@ mod tests {
     /// closure's frame (a rigid motion of the equipment's), along a
     /// direction no edge of these meshes lies in.
     fn inside_drawn(framed: &Framed, axial: f64, across: [f64; 2]) -> bool {
-        let lift = |(axial, across): (f64, [f64; 2])| [axial, across[0], across[1]];
+        let lift = |(along, off_axis): (f64, [f64; 2])| [along, off_axis[0], off_axis[1]];
         let point = lift((axial, across));
         let direction = normalize([0.311, 0.547, 0.778]);
         let mut parity: HashMap<usize, bool> = HashMap::new();

@@ -177,9 +177,9 @@ mod tests {
         let player = strokes(&[0.0, 480.0], &[0.0, 2000.0]);
         let ghost = strokes(&[0.0, 495.0], &[0.0, 2000.0]);
         assert!((finish_delta_sec(&player, &ghost) - (-15.0)).abs() < 1e-9);
-        let player = strokes(&[0.0, 500.0], &[0.0, 2000.0]);
-        let ghost = strokes(&[0.0, 490.0], &[0.0, 2000.0]);
-        assert!((finish_delta_sec(&player, &ghost) - 10.0).abs() < 1e-9);
+        let slower_player = strokes(&[0.0, 500.0], &[0.0, 2000.0]);
+        let faster_ghost = strokes(&[0.0, 490.0], &[0.0, 2000.0]);
+        assert!((finish_delta_sec(&slower_player, &faster_ghost) - 10.0).abs() < 1e-9);
         let s = strokes(&[0.0, 480.0], &[0.0, 2000.0]);
         assert_eq!(finish_delta_sec(&s, &s), 0.0);
         assert_eq!(finish_delta_sec(&[], &[]), 0.0);
@@ -190,8 +190,8 @@ mod tests {
     fn ghost_and_player_distance_at_finish() {
         let ghost = strokes(&[0.0, 100.0, 200.0], &[0.0, 500.0, 1000.0]);
         assert!((ghost_dist_at_player_finish(&ghost, 150.0) - 750.0).abs() < 1e-9);
-        let ghost = strokes(&[0.0, 100.0], &[0.0, 1000.0]);
-        assert_eq!(ghost_dist_at_player_finish(&ghost, 200.0), 1000.0);
+        let short_ghost = strokes(&[0.0, 100.0], &[0.0, 1000.0]);
+        assert_eq!(ghost_dist_at_player_finish(&short_ghost, 200.0), 1000.0);
         let player = strokes(&[0.0, 100.0, 200.0], &[0.0, 500.0, 1000.0]);
         assert!((player_dist_at_ghost_finish(&player, 50.0) - 250.0).abs() < 1e-9);
     }

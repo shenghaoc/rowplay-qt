@@ -6,6 +6,9 @@
 //! targets, the residuals, the oar's yaw, the wrist metrics and every skin
 //! joint's local transform. `--dense` prints all 2000 steps. The contact
 //! audit read it (`docs/blender-phase5-contact-audit.md`).
+
+#![warn(clippy::shadow_unrelated)]
+
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
 use rowplay_core::replay::rig_pose::solve_rig_pose;

@@ -332,9 +332,9 @@ mod tests {
         assert!((result.time_margin.unwrap() - 40.0).abs() < 1e-9);
         assert!(!result.rival_did_not_finish);
 
-        let result = race_result(&rival, &player, &workout(2000.0, 520.0, None)).unwrap();
-        assert_eq!(result.outcome, RaceOutcome::RivalWon);
-        assert!((result.time_margin.unwrap() - 40.0).abs() < 1e-9);
+        let rival_won = race_result(&rival, &player, &workout(2000.0, 520.0, None)).unwrap();
+        assert_eq!(rival_won.outcome, RaceOutcome::RivalWon);
+        assert!((rival_won.time_margin.unwrap() - 40.0).abs() < 1e-9);
     }
 
     #[test]
@@ -393,14 +393,13 @@ mod tests {
         assert_eq!(result.time_margin, None);
         assert!((result.distance_margin.unwrap() - 250.0).abs() < 0.5);
 
-        let result =
+        let rival_ahead =
             race_result(&rival, &player, &workout(1250.0, 300.0, Some("JustRow"))).unwrap();
-        assert_eq!(result.outcome, RaceOutcome::RivalWon);
+        assert_eq!(rival_ahead.outcome, RaceOutcome::RivalWon);
 
         let a = strokes(&[(0.0, 0.0), (180.0, 750.2)]);
         let b = strokes(&[(0.0, 0.0), (180.0, 750.0)]);
-        let result =
-            race_result(&a, &b, &workout(750.2, 180.0, Some("FixedTimeIntervals"))).unwrap();
-        assert_eq!(result.outcome, RaceOutcome::Tie);
+        let tie = race_result(&a, &b, &workout(750.2, 180.0, Some("FixedTimeIntervals"))).unwrap();
+        assert_eq!(tie.outcome, RaceOutcome::Tie);
     }
 }

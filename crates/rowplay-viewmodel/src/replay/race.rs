@@ -332,11 +332,11 @@ mod tests {
         race.seek(45.0);
         race.set_rival(&rival).expect("its own sport");
 
-        let check = |race: &Race, what: &str| {
-            let player = race.player().state();
-            let at = player.strokes()[0].t + player.time();
+        let check = |checked: &Race, what: &str| {
+            let state = checked.player().state();
+            let at = state.strokes()[0].t + state.time();
             let expected = sample_at(&rival.strokes, at).d;
-            let d = race.rival().expect("a rival").state().current_frame().d;
+            let d = checked.rival().expect("a rival").state().current_frame().d;
             assert!((d - expected).abs() < 1e-9, "{what}: {d} vs {expected}");
         };
         check(&race, "joining mid-race");

@@ -392,7 +392,7 @@ fn apply_full_fidelity_demo(spec: &Spec, detail: &mut WorkoutDetail) {
                 ..Split::new(index, rep_dist, rep_time, spec.base_pace)
             });
             if i < 3 {
-                let index = detail.splits.len() as u32;
+                let rest_index = detail.splits.len() as u32;
                 detail.splits.push(Split {
                     heart_rate: Some(HeartRateDetail {
                         rest: Some(118.0),
@@ -400,7 +400,7 @@ fn apply_full_fidelity_demo(spec: &Spec, detail: &mut WorkoutDetail) {
                         ..HeartRateDetail::default()
                     }),
                     is_rest: Some(true),
-                    ..Split::new(index, 0.0, rest_time, 0.0)
+                    ..Split::new(rest_index, 0.0, rest_time, 0.0)
                 });
             }
         }

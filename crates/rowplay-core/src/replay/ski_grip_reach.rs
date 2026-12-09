@@ -338,8 +338,8 @@ mod tests {
         assert!((open - 0.1).abs() < CLOSE, "{open}");
         // Inside the folded-chain floor it is the distance to the floor.
         let near = add(origin, scale(ray, 0.01 / reach));
-        let open = solver.residual(shoulder, near, STRUCTURAL_REACH, IDENTITY, 0.0);
-        assert!((open - (MINIMUM_REACH - 0.01)).abs() < CLOSE, "{open}");
+        let folded = solver.residual(shoulder, near, STRUCTURAL_REACH, IDENTITY, 0.0);
+        assert!((folded - (MINIMUM_REACH - 0.01)).abs() < CLOSE, "{folded}");
     }
 
     #[test]

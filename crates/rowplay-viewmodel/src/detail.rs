@@ -413,9 +413,13 @@ mod tests {
             .into_iter()
             .find(|d| d.workout.heart_rate_avg.is_some() && d.workout.calories_total.is_some())
             .expect("demo piece with HR and calories");
-        let strip = metric_strip(&with_extras, DistanceUnit::Metric);
-        assert!(strip.iter().any(|m| m.label_id == "replay.mCalories"));
-        let hr = strip
+        let extras_strip = metric_strip(&with_extras, DistanceUnit::Metric);
+        assert!(
+            extras_strip
+                .iter()
+                .any(|m| m.label_id == "replay.mCalories")
+        );
+        let hr = extras_strip
             .iter()
             .find(|m| m.label_id == "replay.cHeart")
             .expect("hr entry");

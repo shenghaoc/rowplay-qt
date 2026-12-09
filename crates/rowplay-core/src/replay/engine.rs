@@ -438,8 +438,8 @@ mod tests {
         };
         let strokes = vec![mk(0.0, Some(140.0)), mk(10.0, None)];
         assert_eq!(sample_at(&strokes, 5.0).hr, Some(140.0));
-        let strokes = vec![mk(0.0, None), mk(10.0, Some(150.0))];
-        assert_eq!(sample_at(&strokes, 5.0).hr, Some(150.0));
+        let late_hr_strokes = vec![mk(0.0, None), mk(10.0, Some(150.0))];
+        assert_eq!(sample_at(&late_hr_strokes, 5.0).hr, Some(150.0));
     }
 
     #[test]

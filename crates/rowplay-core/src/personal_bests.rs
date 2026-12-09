@@ -160,12 +160,15 @@ mod tests {
             pbs.iter().find(|p| p.distance == 2000.0).map(|p| p.time),
             Some(420.0)
         );
-        let pbs = distance_pbs(&[
+        let near_distance_pbs = distance_pbs(&[
             workout(1, Sport::Rower, 2003.0, 420.0),
             workout(2, Sport::Rower, 1997.0, 430.0),
         ]);
         assert_eq!(
-            pbs.iter().find(|p| p.distance == 2000.0).map(|p| p.time),
+            near_distance_pbs
+                .iter()
+                .find(|p| p.distance == 2000.0)
+                .map(|p| p.time),
             Some(420.0)
         );
         assert!(distance_pbs(&[workout(1, Sport::Rower, 2000.0, 0.0)]).is_empty());
