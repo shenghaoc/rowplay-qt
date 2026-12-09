@@ -7,6 +7,8 @@
 //! disagree, which means the committed skies are stale: regenerate them with
 //! `cargo xtask blender sport-skies` (tools/blender/README.md).
 
+#![warn(clippy::shadow_unrelated)]
+
 use std::path::Path;
 
 use rowplay_core::models::Sport;

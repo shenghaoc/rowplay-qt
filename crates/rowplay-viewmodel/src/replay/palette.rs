@@ -164,9 +164,9 @@ mod tests {
         assert_eq!(dark.zenith, "#071724");
         assert_ne!(light.horizon, dark.horizon);
         assert_eq!(sky_palette(Sport::Bike, false).zenith, "#edf3f4");
-        for dark in [false, true] {
+        for is_dark in [false, true] {
             for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
-                let sky = sky_palette(sport, dark);
+                let sky = sky_palette(sport, is_dark);
                 for colour in [sky.zenith, sky.horizon, sky.ground, sky.sun] {
                     assert!(colour.starts_with('#') && colour.len() == 7, "{colour}");
                 }

@@ -13,6 +13,8 @@
 //! - The SkiErg poles stay rigid and a planted basket stays put; the RowErg
 //!   oar's yaw is solved with the arm and keeps the authored branch.
 
+#![warn(clippy::shadow_unrelated)]
+
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
@@ -327,15 +329,15 @@ fn the_rowerg_thumb_seats_on_the_end_face() {
             "{side:?}: within a quarter turn of the web's opposition"
         );
         let closure = solve_hand_grip_closure_with_frame(&chains, &derived, frame);
-        let thumb = closure
+        let thumb_contact = closure
             .contacts
             .iter()
             .find(|contact| contact.digit == "thumb")
             .expect("the thumb");
         assert!(
-            thumb.surface_distance.abs() < 1e-4,
+            thumb_contact.surface_distance.abs() < 1e-4,
             "{side:?}: the thumb's pad is {:.6} m from the end face",
-            thumb.surface_distance
+            thumb_contact.surface_distance
         );
         // On the web's opposition the same thumb is 16 mm short of it.
         let mut web = derived.clone();
@@ -405,7 +407,7 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
                     .poses
                     .iter()
                     .find(|(name, _)| *name == rest.name)
-                    .map_or(rest.rotation, |(_, rotation)| *rotation);
+                    .map_or(rest.rotation, |(_, posed)| *posed);
                 rotation = quat_mul(rotation, local);
             }
             position
@@ -422,9 +424,9 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
         let chains = athlete_hand_chains(&athlete, side).expect("the hand");
         let mut options = closure_options(Sport::Skierg, side.sign());
         options.surface.radius = surface.radius;
-        let (fingers, thumb) = athlete_closure_flesh(athlete.hands.get(side));
+        let (fingers, thumb_flesh) = athlete_closure_flesh(athlete.hands.get(side));
         options.finger_flesh = Some(fingers);
-        options.thumb_flesh = Some(thumb);
+        options.thumb_flesh = Some(thumb_flesh);
         let oppose = ski_thumb_toward_the_grip_top(&chains, side, frame, &options)
             .expect("an opposition that seats the thumb");
         assert_eq!(

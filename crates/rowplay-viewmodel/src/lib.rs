@@ -13,6 +13,7 @@
 //! `src/lib/i18n.ts`) which stays canonical; see `docs/source-map.md`.
 
 #![forbid(unsafe_code)]
+#![warn(clippy::shadow_unrelated)]
 
 pub mod dashboard;
 pub mod dates;

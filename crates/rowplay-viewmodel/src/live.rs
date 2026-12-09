@@ -599,17 +599,20 @@ mod tests {
         });
         assert!(caught.is_err(), "wrong 401 status must fail");
 
-        let caught = std::panic::catch_unwind(|| {
+        let caught_unauthorised = std::panic::catch_unwind(|| {
             let mut session = LiveSession::default();
             session.enable(0);
             session.on_tick(0);
             let _ = session.on_poll_err(0, LiveFailureKind::Unauthorized);
             assert!(session.state.next_poll_at_ms.is_some()); // deliberately wrong
         });
-        assert!(caught.is_err(), "401 must not schedule backoff");
+        assert!(
+            caught_unauthorised.is_err(),
+            "401 must not schedule backoff"
+        );
 
         // 429 Retry-After.
-        let caught = std::panic::catch_unwind(|| {
+        let caught_retry = std::panic::catch_unwind(|| {
             let mut session = LiveSession::default();
             session.enable(0);
             session.on_tick(0);
@@ -621,12 +624,18 @@ mod tests {
             );
             assert_eq!(session.state.next_poll_at_ms, Some(1)); // deliberately wrong
         });
-        assert!(caught.is_err(), "wrong Retry-After schedule must fail");
+        assert!(
+            caught_retry.is_err(),
+            "wrong Retry-After schedule must fail"
+        );
 
         // Connection backoff first step.
-        let caught = std::panic::catch_unwind(|| {
+        let caught_backoff = std::panic::catch_unwind(|| {
             assert_eq!(next_backoff_ms(1), 1); // deliberately wrong
         });
-        assert!(caught.is_err(), "wrong first backoff step must fail");
+        assert!(
+            caught_backoff.is_err(),
+            "wrong first backoff step must fail"
+        );
     }
 }

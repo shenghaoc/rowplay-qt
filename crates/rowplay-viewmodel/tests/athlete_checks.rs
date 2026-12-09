@@ -17,6 +17,8 @@
 //! `current`, tightly, as a known defect: it cannot grow or move unseen,
 //! and it is not accepted by being recorded.
 
+#![warn(clippy::shadow_unrelated)]
+
 use rowplay_core::models::Sport;
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 

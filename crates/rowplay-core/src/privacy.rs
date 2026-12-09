@@ -397,10 +397,11 @@ mod tests {
         assert!(
             !formatted.contains("abcdef1234567890abcdef1234567890") && formatted.contains(REDACTED)
         );
-        let formatted =
+        let formatted_token =
             format_privacy_safe_log_message("Token value:", &[&"abcdef1234567890abcdef1234567890"]);
         assert!(
-            !formatted.contains("abcdef1234567890abcdef1234567890") && formatted.contains(REDACTED)
+            !formatted_token.contains("abcdef1234567890abcdef1234567890")
+                && formatted_token.contains(REDACTED)
         );
 
         let sink = MemorySink::default();

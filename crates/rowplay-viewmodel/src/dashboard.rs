@@ -398,9 +398,9 @@ mod tests {
         assert!((high - (-117.0)).abs() < 1e-9, "high {high}");
 
         let single = vec![make(120.0)];
-        let (low, high) = recent_pace_domain(&single);
-        assert!((low - (-123.0)).abs() < 1e-9);
-        assert!((high - (-117.0)).abs() < 1e-9);
+        let (single_low, single_high) = recent_pace_domain(&single);
+        assert!((single_low - (-123.0)).abs() < 1e-9);
+        assert!((single_high - (-117.0)).abs() < 1e-9);
 
         // No valid pace: the placeholder domain.
         let none = vec![Workout::new(

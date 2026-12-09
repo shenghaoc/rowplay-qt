@@ -885,8 +885,8 @@ fn digit_points(chain: &HandDigitChain, flexions: &[f64; 3], oppose: f64, points
             parent_position,
         );
         let mut world_quaternion = quat_mul(parent_quaternion, local_quaternion);
-        let stage_rot = axis_angle(local_axis(0), -flexions[stage]);
-        world_quaternion = quat_mul(world_quaternion, stage_rot);
+        let stage_rotation = axis_angle(local_axis(0), -flexions[stage]);
+        world_quaternion = quat_mul(world_quaternion, stage_rotation);
         points[stage] = world_position;
         parent_position = world_position;
         parent_quaternion = world_quaternion;
@@ -1160,11 +1160,11 @@ fn solve_closure(
         // radial surface's flesh).
         let thumb_end = is_thumb && pose_surface.thumb_end_axial.is_some();
         let reported_thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
-        let digit_flesh = |thumb_end: bool| {
+        let digit_flesh = |at_thumb_end: bool| {
             if is_thumb {
                 options
                     .thumb_flesh
-                    .unwrap_or(StationFlesh::uniform(if thumb_end {
+                    .unwrap_or(StationFlesh::uniform(if at_thumb_end {
                         THUMB_END_PAD_ALLOWANCE
                     } else {
                         DEFAULT_DIGIT_FLESH
@@ -1183,8 +1183,8 @@ fn solve_closure(
         // A thumb lies nearly along the shaft it opposes: in radial mode only
         // the pad tip is the opposing contact. Fingers wrap across the shaft
         // and constrain every downstream point.
-        let collision_point = |stage: usize, thumb_end: bool| {
-            if is_thumb && !thumb_end {
+        let collision_point = |stage: usize, at_thumb_end: bool| {
+            if is_thumb && !at_thumb_end {
                 chain.joints.len()
             } else {
                 stage + 1
@@ -1232,10 +1232,10 @@ fn solve_closure(
                             continue;
                         }
                         let mut nearest = f64::INFINITY;
-                        for (index, point) in points.iter().enumerate().take(tip + 1).skip(1) {
+                        for (stage, point) in points.iter().enumerate().take(tip + 1).skip(1) {
                             nearest = nearest.min(
                                 surface_clearance(&options.surface, &channel, *point)
-                                    - flesh.under(index, tip),
+                                    - flesh.under(stage, tip),
                             );
                         }
                         if nearest < -WRAP_MAX_PENETRATION {
@@ -1733,8 +1733,8 @@ mod tests {
         let mut measured = options.clone();
         measured.thumb_flesh = Some(StationFlesh::uniform(DEFAULT_DIGIT_FLESH));
         let measured = solve_hand_grip_closure_with_frame(&chains_with_thumb(), &measured, frame);
-        let tip = |closure: &GripClosure| {
-            closure
+        let tip = |solved: &GripClosure| {
+            solved
                 .contacts
                 .iter()
                 .find(|contact| contact.digit == "thumb")
@@ -2098,9 +2098,9 @@ mod tests {
                     count
                 })
             );
-            let refused = GripShape::sections(vec![square(0.0, 0.01); count]);
+            let refused_sections = GripShape::sections(vec![square(0.0, 0.01); count]);
             assert_eq!(
-                refused,
+                refused_sections,
                 Err(GripShapeError {
                     shape: "Sections",
                     count
@@ -2113,10 +2113,10 @@ mod tests {
             error.contains("Revolution") && error.contains("has 1"),
             "{error}"
         );
-        let error = read(r#"{"Sections":[{"axial":0.0,"edges":[]}]}"#).expect_err("one");
+        let sections_error = read(r#"{"Sections":[{"axial":0.0,"edges":[]}]}"#).expect_err("one");
         assert!(
-            error.contains("Sections") && error.contains("has 1"),
-            "{error}"
+            sections_error.contains("Sections") && sections_error.contains("has 1"),
+            "{sections_error}"
         );
         let two = GripShape::revolution(vec![[0.0, 0.01], [0.01, 0.01]]).expect("two stations");
         let json = serde_json::to_string(&two).expect("written");

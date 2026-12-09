@@ -821,20 +821,21 @@ pub fn node_triangles(bytes: &[u8], name: &str) -> Result<MeshTriangles, AssetEr
             .and_then(|attributes| attributes.get("POSITION"))
             .and_then(Value::as_u64)
             .ok_or_else(|| fail("a primitive has no positions".to_owned()))?;
-        let (bytes, count, width, component) = accessor_bytes(&json, bin, position, &fail)?;
+        let (position_bytes, count, width, component) =
+            accessor_bytes(&json, bin, position, &fail)?;
         if component != 5126 || width != 3 {
             return Err(fail("positions are not float32 triples".to_owned()));
         }
         let base = u32::try_from(out.positions.len())
             .map_err(|_| fail("too many positions".to_owned()))?;
         out.positions
-            .extend(bytes.as_chunks::<12>().0.iter().map(|xyz| {
-                let read = |at: usize| {
+            .extend(position_bytes.as_chunks::<12>().0.iter().map(|xyz| {
+                let read = |offset: usize| {
                     f64::from(f32::from_le_bytes([
-                        xyz[at],
-                        xyz[at + 1],
-                        xyz[at + 2],
-                        xyz[at + 3],
+                        xyz[offset],
+                        xyz[offset + 1],
+                        xyz[offset + 2],
+                        xyz[offset + 3],
                     ]))
                 };
                 [read(0), read(4), read(8)]
@@ -843,19 +844,20 @@ pub fn node_triangles(bytes: &[u8], name: &str) -> Result<MeshTriangles, AssetEr
             None => (0..u32::try_from(count).map_err(|_| fail("too many positions".to_owned()))?)
                 .collect(),
             Some(accessor) => {
-                let (bytes, _, width, component) = accessor_bytes(&json, bin, accessor, &fail)?;
-                if width != 1 {
+                let (index_bytes, _, index_width, index_component) =
+                    accessor_bytes(&json, bin, accessor, &fail)?;
+                if index_width != 1 {
                     return Err(fail("indices are not scalars".to_owned()));
                 }
-                match component {
-                    5121 => bytes.iter().map(|&b| u32::from(b)).collect(),
-                    5123 => bytes
+                match index_component {
+                    5121 => index_bytes.iter().map(|&b| u32::from(b)).collect(),
+                    5123 => index_bytes
                         .as_chunks::<2>()
                         .0
                         .iter()
                         .map(|b| u32::from(u16::from_le_bytes(*b)))
                         .collect(),
-                    5125 => bytes
+                    5125 => index_bytes
                         .as_chunks::<4>()
                         .0
                         .iter()
@@ -1120,64 +1122,88 @@ mod tests {
         );
 
         // Part count mismatch names the template.
-        let bytes = break_pack(|nodes| {
+        let part_count = break_pack(|nodes| {
             nodes[0]["extras"]["replayAssetPartCount"] = serde_json::json!(9);
         });
-        let error = validate_v3(&bytes).expect_err("part count");
+        let part_count_error = validate_v3(&part_count).expect_err("part count");
         assert!(
-            error.to_string().contains("equipment:row:boat-assembly"),
-            "{error}"
+            part_count_error
+                .to_string()
+                .contains("equipment:row:boat-assembly"),
+            "{part_count_error}"
         );
-        assert!(error.to_string().contains("part count"), "{error}");
+        assert!(
+            part_count_error.to_string().contains("part count"),
+            "{part_count_error}"
+        );
 
         // Role mismatch names the template.
-        let bytes = break_pack(|nodes| {
+        let roles = break_pack(|nodes| {
             nodes[0]["extras"]["replayMaterialRoles"] = serde_json::json!(["equipment-rubber"]);
         });
-        let error = validate_v3(&bytes).expect_err("role mismatch");
+        let roles_error = validate_v3(&roles).expect_err("role mismatch");
         assert!(
-            error.to_string().contains("material roles do not match"),
-            "{error}"
+            roles_error
+                .to_string()
+                .contains("material roles do not match"),
+            "{roles_error}"
         );
 
         // Non-identity root names the template.
-        let bytes = break_pack(|nodes| {
+        let moved_root = break_pack(|nodes| {
             nodes[1]["translation"] = serde_json::json!([0.0, 0.5, 0.0]);
         });
-        let error = validate_v3(&bytes).expect_err("identity");
-        assert!(error.to_string().contains("identity transforms"), "{error}");
+        let root_error = validate_v3(&moved_root).expect_err("identity");
+        assert!(
+            root_error.to_string().contains("identity transforms"),
+            "{root_error}"
+        );
 
         // Bad version names the template.
-        let bytes = break_pack(|nodes| {
+        let old_version = break_pack(|nodes| {
             nodes[2]["extras"]["replayAssetVersion"] = serde_json::json!(2);
         });
-        let error = validate_v3(&bytes).expect_err("version");
-        assert!(error.to_string().contains("invalid version"), "{error}");
+        let version_error = validate_v3(&old_version).expect_err("version");
+        assert!(
+            version_error.to_string().contains("invalid version"),
+            "{version_error}"
+        );
 
         // A part assigned to another template names both.
-        let bytes = break_pack(|nodes| {
+        let cross_template = break_pack(|nodes| {
             nodes[8]["extras"]["replayAssetTemplateSlot"] =
                 serde_json::json!("equipment:ski:ski-assembly");
         });
-        let error = validate_v3(&bytes).expect_err("cross template child");
-        assert!(error.to_string().contains("child assigned to"), "{error}");
+        let cross_template_error = validate_v3(&cross_template).expect_err("cross template child");
+        assert!(
+            cross_template_error
+                .to_string()
+                .contains("child assigned to"),
+            "{cross_template_error}"
+        );
 
         // Missing leaf names the slot.
-        let bytes = break_pack(|nodes| {
+        let missing_leaf = break_pack(|nodes| {
             let at = nodes
                 .iter()
                 .position(|node| node["name"] == "leaf-athlete:helmet")
                 .expect("helmet leaf");
             nodes.remove(at);
         });
-        let error = validate_v3(&bytes).expect_err("missing leaf");
-        assert!(error.to_string().contains("athlete:helmet"), "{error}");
+        let missing_leaf_error = validate_v3(&missing_leaf).expect_err("missing leaf");
+        assert!(
+            missing_leaf_error.to_string().contains("athlete:helmet"),
+            "{missing_leaf_error}"
+        );
 
         // Non-finite accessor bounds name the mesh node.
         let mut json = valid_pack();
         json["accessors"][0]["max"] = serde_json::json!([1.0, f64::NAN, 1.0]);
-        let error = validate_v3(&glb(&json)).expect_err("non-finite");
-        assert!(error.to_string().contains("non-finite bounds"), "{error}");
+        let bounds_error = validate_v3(&glb(&json)).expect_err("non-finite");
+        assert!(
+            bounds_error.to_string().contains("non-finite bounds"),
+            "{bounds_error}"
+        );
     }
 
     #[test]
@@ -1272,8 +1298,8 @@ mod tests {
     #[test]
     fn a_node_the_reader_cannot_take_as_stored_is_refused() {
         let (json, bin) = triangle_pack();
-        let refused = |json: &Value, bin: &[u8]| {
-            node_triangles(&glb_with_bin(json, bin), "grip")
+        let refused = |stored_json: &Value, stored_bin: &[u8]| {
+            node_triangles(&glb_with_bin(stored_json, stored_bin), "grip")
                 .expect_err("refused")
                 .to_string()
         };

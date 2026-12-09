@@ -365,11 +365,11 @@ pub fn athlete_hand_chains(
             }
             let mut position = [0.0; 3];
             let mut quaternion = [0.0, 0.0, 0.0, 1.0];
-            for &node in path.iter().rev() {
-                let rest = &athlete.joints[node];
+            for &step in path.iter().rev() {
+                let rest = &athlete.joints[step];
                 position = add_vec(position, rotate_vec(quaternion, rest.translation));
                 quaternion = quat_mul(quaternion, rest.rotation);
-                if cup_node.is_none() && Some(node) == carrier {
+                if cup_node.is_none() && Some(step) == carrier {
                     cup_node = Some(DigitJoint {
                         helper: rest.name.clone(),
                         position,

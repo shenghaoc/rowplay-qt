@@ -6,6 +6,8 @@
 //! like `glb.rs`'s `the_vendored_rig_pack_validates`; the app crate's
 //! `build.rs` runs the same validator over the same bytes at build time.
 
+#![warn(clippy::shadow_unrelated)]
+
 use rowplay_viewmodel::replay::venue::{VenueError, validate_venue};
 
 use std::path::PathBuf;

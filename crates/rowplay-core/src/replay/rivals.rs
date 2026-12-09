@@ -516,7 +516,7 @@ mod csv {
                     return f64::NAN;
                 }
                 match component.parse::<f64>() {
-                    Ok(value) if value.is_finite() && value >= 0.0 => parts.push(value),
+                    Ok(number) if number.is_finite() && number >= 0.0 => parts.push(number),
                     _ => return f64::NAN,
                 }
             }
@@ -536,7 +536,7 @@ mod csv {
             if total.is_finite() { total } else { f64::NAN }
         } else {
             match normalized_number_string(text).parse::<f64>() {
-                Ok(value) if value.is_finite() => value,
+                Ok(number) if number.is_finite() => number,
                 _ => f64::NAN,
             }
         }
@@ -732,18 +732,18 @@ mod tcx {
                                 inside_heart_rate = false;
                             }
                             "trackpoint" => {
-                                let point = pending.take().unwrap_or_default();
+                                let finished = pending.take().unwrap_or_default();
                                 if let (Some(time), Some(distance)) =
-                                    (point.time.as_deref(), point.distance)
+                                    (finished.time.as_deref(), finished.distance)
                                 {
                                     if let Some(seconds) = seconds_since_epoch(time) {
                                         samples.push(RawSample {
                                             t: seconds,
                                             d: distance,
                                             pace: None,
-                                            spm: point.cadence,
-                                            hr: point.heart_rate,
-                                            watts: point.watts,
+                                            spm: finished.cadence,
+                                            hr: finished.heart_rate,
+                                            watts: finished.watts,
                                         });
                                         if samples.len() > sample_limit {
                                             return Err(RivalParseError::TooManySamples);
@@ -1417,18 +1417,18 @@ mod tests {
         assert_eq!(trace.strokes.len(), 3);
         assert!((trace.strokes[1].t - 10.0).abs() < 1e-9);
 
-        let text = "time,distance\n0:00:00,0\n0:00:10,50\n0:01:00,500\n";
-        let trace = parse_rival_file(text.as_bytes(), "long.csv").unwrap();
-        assert!((trace.strokes[1].t - 10.0).abs() < 1e-9);
-        assert!((trace.strokes[2].t - 60.0).abs() < 1e-9);
+        let long_text = "time,distance\n0:00:00,0\n0:00:10,50\n0:01:00,500\n";
+        let long_trace = parse_rival_file(long_text.as_bytes(), "long.csv").unwrap();
+        assert!((long_trace.strokes[1].t - 10.0).abs() < 1e-9);
+        assert!((long_trace.strokes[2].t - 60.0).abs() < 1e-9);
     }
 
     #[test]
     fn csv_rejects_missing_columns_and_header_only() {
         let text = "pace,heart_rate\n2:00,140\n1:58,145\n";
         assert!(parse_rival_file(text.as_bytes(), "incomplete.csv").is_err());
-        let text = "time,distance\n";
-        assert!(parse_rival_file(text.as_bytes(), "empty.csv").is_err());
+        let empty = "time,distance\n";
+        assert!(parse_rival_file(empty.as_bytes(), "empty.csv").is_err());
     }
 
     #[test]
@@ -1436,8 +1436,8 @@ mod tests {
         let text = "time,distance,label\n0,0,\"hello, world\"\n10,50,\"row\"\n";
         let trace = parse_rival_file(text.as_bytes(), "quoted.csv").unwrap();
         assert_eq!(trace.strokes.len(), 2);
-        let text = "time,distance\n0,0,\"unbalanced\n";
-        assert!(parse_rival_file(text.as_bytes(), "bad.csv").is_err());
+        let unbalanced = "time,distance\n0,0,\"unbalanced\n";
+        assert!(parse_rival_file(unbalanced.as_bytes(), "bad.csv").is_err());
     }
 
     #[test]
@@ -1486,10 +1486,10 @@ mod tests {
             parse_rival_file(text.as_bytes(), "xxe.tcx"),
             Err(RivalParseError::Malformed)
         );
-        let text = "<TrainingCenterDatabase><Trackpoint></Wrong></TrainingCenterDatabase>";
-        assert!(parse_rival_file(text.as_bytes(), "bad.tcx").is_err());
-        let text = "<a></a><b></b>";
-        assert!(parse_rival_file(text.as_bytes(), "tworoots.tcx").is_err());
+        let mismatched = "<TrainingCenterDatabase><Trackpoint></Wrong></TrainingCenterDatabase>";
+        assert!(parse_rival_file(mismatched.as_bytes(), "bad.tcx").is_err());
+        let two_roots = "<a></a><b></b>";
+        assert!(parse_rival_file(two_roots.as_bytes(), "tworoots.tcx").is_err());
     }
 
     #[test]

@@ -1032,8 +1032,8 @@ fn read_surfaces(
                 "has over {TRIANGLE_CEILING} triangles, the ceiling"
             )));
         }
-        let (weights, width) = read_floats(json, bin, attribute("WEIGHTS_0")?, "weights")?;
-        if width != 4
+        let (weights, weight_width) = read_floats(json, bin, attribute("WEIGHTS_0")?, "weights")?;
+        if weight_width != 4
             || weights.len() != vertices * 4
             || weights.as_chunks::<4>().0.iter().any(|w| {
                 w.iter().any(|v| !v.is_finite() || *v < 0.0)
@@ -1051,8 +1051,8 @@ fn read_surfaces(
         ) {
             return Err(skin_error("joints are not unsigned bytes or shorts"));
         }
-        let (joints, width) = read_uints(json, bin, joints, "joints")?;
-        if width != 4 || joints.len() != weights.len() {
+        let (joints, joint_width) = read_uints(json, bin, joints, "joints")?;
+        if joint_width != 4 || joints.len() != weights.len() {
             return Err(skin_error("joints are not four indices per weight vector"));
         }
         if let Some(past) = joints.iter().find(|&&j| j as usize >= joint_count) {
@@ -1456,8 +1456,8 @@ mod tests {
         let skin = json_of(&glb)["skins"][0]["inverseBindMatrices"]
             .as_u64()
             .expect("inverse binds") as usize;
-        let glb = with_element(skin, 5, &f32::NAN.to_le_bytes());
-        refused_with(&glb, "is not finite");
+        let broken = with_element(skin, 5, &f32::NAN.to_le_bytes());
+        refused_with(&broken, "is not finite");
     }
 
     #[test]
@@ -1474,8 +1474,8 @@ mod tests {
         let indices = json_of(&glb)["meshes"][0]["primitives"][0]["indices"]
             .as_u64()
             .expect("indices") as usize;
-        let glb = with_element(indices, 0, &u16::MAX.to_le_bytes());
-        refused_with(&glb, "is past its");
+        let broken = with_element(indices, 0, &u16::MAX.to_le_bytes());
+        refused_with(&broken, "is past its");
     }
 
     #[test]
@@ -1487,12 +1487,12 @@ mod tests {
                 .remove("JOINTS_0");
         });
         refused_with(&glb, "primitive has no JOINTS_0");
-        let glb = committed();
-        let joints = json_of(&glb)["meshes"][0]["primitives"][0]["attributes"]["JOINTS_0"]
+        let pack = committed();
+        let joints = json_of(&pack)["meshes"][0]["primitives"][0]["attributes"]["JOINTS_0"]
             .as_u64()
             .expect("joints") as usize;
-        let glb = with_element(joints, 0, &[200]);
-        refused_with(&glb, "is past the skin's 51 joints");
+        let broken = with_element(joints, 0, &[200]);
+        refused_with(&broken, "is past the skin's 51 joints");
     }
 
     #[test]
@@ -1505,13 +1505,13 @@ mod tests {
         let view = json["accessors"][skin]["bufferView"]
             .as_u64()
             .expect("view") as usize;
-        let glb = with_json(|json| {
-            let length = json["bufferViews"][view]["byteLength"]
+        let broken = with_json(|edited| {
+            let length = edited["bufferViews"][view]["byteLength"]
                 .as_u64()
                 .expect("length");
-            json["bufferViews"][view]["byteLength"] = (length - 64).into();
+            edited["bufferViews"][view]["byteLength"] = (length - 64).into();
         });
-        refused_with(&glb, "overruns its buffer view");
+        refused_with(&broken, "overruns its buffer view");
     }
 
     #[test]

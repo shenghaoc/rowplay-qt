@@ -246,10 +246,10 @@ mod tests {
                 ..Split::new(index, rep_dist, (rep_dist / 500.0) * rep_pace, rep_pace)
             });
             if i < reps - 1 {
-                let index = splits.len() as u32;
+                let rest_index = splits.len() as u32;
                 splits.push(Split {
                     is_rest: Some(true),
-                    ..Split::new(index, 0.0, rest_sec, 0.0)
+                    ..Split::new(rest_index, 0.0, rest_sec, 0.0)
                 });
             }
         }
@@ -289,22 +289,25 @@ mod tests {
             WorkoutTag::Interval
         );
 
-        let mut w = base();
-        w.distance = 4000.0;
-        w.time = 1800.0;
-        w.rest_time = Some(240.0);
-        w.is_interval = true;
-        w.workout_type = Some("JustRow".into());
-        assert_eq!(auto_detect_tag(&w, None, None), WorkoutTag::Interval);
+        let mut interval = base();
+        interval.distance = 4000.0;
+        interval.time = 1800.0;
+        interval.rest_time = Some(240.0);
+        interval.is_interval = true;
+        interval.workout_type = Some("JustRow".into());
+        assert_eq!(auto_detect_tag(&interval, None, None), WorkoutTag::Interval);
 
-        let mut w = base();
-        w.distance = 0.0;
-        w.time = 300.0;
+        let mut timed = base();
+        timed.distance = 0.0;
+        timed.time = 300.0;
         let rest = [Split {
             is_rest: Some(true),
             ..Split::new(0, 0.0, 300.0, 0.0)
         }];
-        assert_ne!(auto_detect_tag(&w, Some(&rest), None), WorkoutTag::Interval);
+        assert_ne!(
+            auto_detect_tag(&timed, Some(&rest), None),
+            WorkoutTag::Interval
+        );
     }
 
     #[test]
@@ -322,51 +325,54 @@ mod tests {
         );
         assert_eq!(resolve_tag(&w, None, Some(&ctx)), WorkoutTag::RacePiece);
 
-        let mut w = base();
-        w.distance = 10000.0;
-        w.time = 2400.0;
-        w.pace = 120.0;
+        let mut long_piece = base();
+        long_piece.distance = 10000.0;
+        long_piece.time = 2400.0;
+        long_piece.pace = 120.0;
         let splits = [Split::new(0, 10000.0, 2400.0, 120.0)];
         assert_eq!(
-            auto_detect_tag(&w, Some(&splits), Some(&ctx)),
+            auto_detect_tag(&long_piece, Some(&splits), Some(&ctx)),
             WorkoutTag::SteadyState
         );
 
-        let splits: Vec<Split> = (0..8)
+        let even_splits: Vec<Split> = (0..8)
             .map(|i| Split::new(i, 5000.0, 600.0, 120.0 + f64::from(i % 2) * 0.5))
             .collect();
-        let mut w = base();
-        w.distance = 40000.0;
-        w.time = 4800.0;
+        let mut even = base();
+        even.distance = 40000.0;
+        even.time = 4800.0;
         assert_eq!(
-            auto_detect_tag(&w, Some(&splits), None),
+            auto_detect_tag(&even, Some(&even_splits), None),
             WorkoutTag::SteadyState
         );
 
-        let mut w = base();
-        w.distance = 15000.0;
-        w.time = 3600.0;
-        assert_eq!(auto_detect_tag(&w, None, None), WorkoutTag::SteadyState);
+        let mut fifteen_k = base();
+        fifteen_k.distance = 15000.0;
+        fifteen_k.time = 3600.0;
+        assert_eq!(
+            auto_detect_tag(&fifteen_k, None, None),
+            WorkoutTag::SteadyState
+        );
 
-        let splits = [
+        let steady_splits = [
             Split::new(0, 3000.0, 720.0, 120.0),
             Split::new(1, 3000.0, 720.0, 121.0),
         ];
-        let mut w = base();
-        w.distance = 6000.0;
-        w.time = 1440.0;
-        w.pace = 120.5;
+        let mut steady = base();
+        steady.distance = 6000.0;
+        steady.time = 1440.0;
+        steady.pace = 120.5;
         assert_eq!(
-            auto_detect_tag(&w, Some(&splits), None),
+            auto_detect_tag(&steady, Some(&steady_splits), None),
             WorkoutTag::TimeTrial
         );
 
-        let mut w = base();
-        w.distance = 1000.0;
-        w.time = 420.0;
-        w.pace = 160.0;
+        let mut short = base();
+        short.distance = 1000.0;
+        short.time = 420.0;
+        short.pace = 160.0;
         assert_eq!(
-            auto_detect_tag(&w, Some(&[]), Some(&ctx)),
+            auto_detect_tag(&short, Some(&[]), Some(&ctx)),
             WorkoutTag::WarmupCooldown
         );
     }
@@ -389,23 +395,23 @@ mod tests {
             WorkoutTag::Unknown
         );
 
-        let splits = [
+        let interval_splits = [
             Split::new(0, 2000.0, 440.0, 110.0),
             Split::new(1, 2000.0, 540.0, 135.0),
             Split::new(2, 2000.0, 440.0, 110.0),
         ];
-        let mut w = base();
-        w.distance = 6000.0;
-        w.time = 1420.0;
-        w.pace = 118.0;
+        let mut intervals = base();
+        intervals.distance = 6000.0;
+        intervals.time = 1420.0;
+        intervals.pace = 118.0;
         assert_eq!(
-            auto_detect_tag(&w, Some(&splits), Some(&ctx)),
+            auto_detect_tag(&intervals, Some(&interval_splits), Some(&ctx)),
             WorkoutTag::Unknown
         );
 
-        let mut w = base();
-        w.time = 0.0;
-        assert_eq!(auto_detect_tag(&w, None, None), WorkoutTag::Unknown);
+        let mut empty = base();
+        empty.time = 0.0;
+        assert_eq!(auto_detect_tag(&empty, None, None), WorkoutTag::Unknown);
     }
 
     #[test]

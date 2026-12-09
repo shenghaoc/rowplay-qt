@@ -764,10 +764,10 @@ impl BodySolver {
             let Some(out) = frame.get_mut(at..at + frame::JOINT_STRIDE) else {
                 break;
             };
-            for (value, out) in local.translation.iter().chain(&local.rotation).zip(out) {
+            for (value, target) in local.translation.iter().chain(&local.rotation).zip(out) {
                 #[allow(clippy::cast_possible_truncation)]
                 {
-                    *out = *value as f32;
+                    *target = *value as f32;
                 }
             }
         }
@@ -1157,7 +1157,7 @@ impl BodySolver {
         let extension = ski_post_release_extension_authority(rig.cycle_frac);
         let hang_hold = skierg_hang_hold(rig);
         let allow_tip_correction = rig.pole_contact < 1.0 - 1e-9;
-        let (minimum, maximum) = reach.wrist_reach_interval(structural, extension);
+        let (minimum, reach_maximum) = reach.wrist_reach_interval(structural, extension);
         let mut passes = 0;
         loop {
             let hint = skierg_arm_hint(
@@ -1181,13 +1181,13 @@ impl BodySolver {
             let origin = add(shoulder, rotate_vec(orientation, channel));
             let to_desired = sub(desired, origin);
             let held = length(to_desired);
-            let floor = ski_floor_reach(minimum, maximum, held, extension);
-            let (preferred, interval) = if floor > held && held > 1e-9 {
+            let floor = ski_floor_reach(minimum, reach_maximum, held, extension);
+            let (lifted_preferred, interval) = if floor > held && held > 1e-9 {
                 let lifted = add(origin, scale(to_desired, floor / held));
                 tip = skierg_pole_tip(rig, sign, lifted);
-                (lifted, (minimum.min(floor), maximum))
+                (lifted, (minimum.min(floor), reach_maximum))
             } else {
-                (desired, (minimum, maximum))
+                (desired, (minimum, reach_maximum))
             };
             let closed = passes >= SKI_WEB_PASSES
                 && reach.residual_within(shoulder, solved, orientation, interval)
@@ -1203,7 +1203,7 @@ impl BodySolver {
             solved = reach
                 .solve_within(
                     shoulder,
-                    preferred,
+                    lifted_preferred,
                     &mut tip,
                     orientation,
                     allow_tip_correction,

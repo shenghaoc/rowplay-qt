@@ -190,7 +190,7 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
         for role in &mesh_roles[before..] {
             let mesh_node = nodes
                 .iter()
-                .find(|node| node.name == role.name)
+                .find(|candidate| candidate.name == role.name)
                 .expect("snapshot names come from the node list");
             total += mesh_triangles(&json, mesh_node.mesh.expect("a mesh part"), &role.name)?;
         }

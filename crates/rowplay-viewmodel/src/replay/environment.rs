@@ -124,7 +124,7 @@ pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
     for name in &expected {
         let mesh = names
             .iter()
-            .position(|found| found == name)
+            .position(|candidate| candidate == name)
             .expect("the mesh names were checked");
         if drawn[mesh] != 1 {
             return Err(AssetError::Hierarchy(format!(

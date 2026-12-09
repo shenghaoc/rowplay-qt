@@ -697,30 +697,30 @@ mod tests {
         p.spawn(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
         assert_eq!(p.alive(), 2);
 
-        let mut p = ParticlePool::new(1);
-        p.spawn(0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 1.0, 1.0);
-        p.update(0.5, 0.0, -4.0, 0.0);
-        assert!((p.x[0] - 5.0).abs() < 1e-5);
-        assert!((p.vy[0] - (-2.0)).abs() < 1e-5);
-        assert!((p.y[0] - (-1.0)).abs() < 1e-5);
+        let mut moving = ParticlePool::new(1);
+        moving.spawn(0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 1.0, 1.0);
+        moving.update(0.5, 0.0, -4.0, 0.0);
+        assert!((moving.x[0] - 5.0).abs() < 1e-5);
+        assert!((moving.vy[0] - (-2.0)).abs() < 1e-5);
+        assert!((moving.y[0] - (-1.0)).abs() < 1e-5);
 
-        let mut p = ParticlePool::new(3);
-        p.spawn(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 1.0);
-        p.spawn(2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 1.0);
-        p.spawn(3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 1.0);
-        p.update(0.2, 0.0, 0.0, 0.0);
-        assert_eq!(p.alive(), 2);
-        let mut xs = [p.x[0], p.x[1]];
+        let mut expiring = ParticlePool::new(3);
+        expiring.spawn(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 1.0);
+        expiring.spawn(2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 1.0);
+        expiring.spawn(3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 1.0);
+        expiring.update(0.2, 0.0, 0.0, 0.0);
+        assert_eq!(expiring.alive(), 2);
+        let mut xs = [expiring.x[0], expiring.x[1]];
         xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         assert_eq!(xs, [2.0, 3.0]);
 
-        let mut p = ParticlePool::new(1);
-        p.spawn(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
-        assert_eq!(p.fade(0), 1.0);
-        p.update(0.75, 0.0, 0.0, 0.0);
-        assert!((p.fade(0) - 0.25).abs() < 1e-5);
-        p.clear();
-        assert_eq!(p.alive(), 0);
+        let mut fading = ParticlePool::new(1);
+        fading.spawn(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
+        assert_eq!(fading.fade(0), 1.0);
+        fading.update(0.75, 0.0, 0.0, 0.0);
+        assert!((fading.fade(0) - 0.25).abs() < 1e-5);
+        fading.clear();
+        assert_eq!(fading.alive(), 0);
     }
 
     fn calibrate(g: &mut PerfGovernor, frames: usize, dt: f64) {
@@ -786,12 +786,12 @@ mod tests {
         }
         assert_eq!(g.level(), 0);
 
-        let mut g = PerfGovernor::new(22.0, 5, 0, 2, 30);
-        calibrate(&mut g, 30, 16.0);
+        let mut no_grace = PerfGovernor::new(22.0, 5, 0, 2, 30);
+        calibrate(&mut no_grace, 30, 16.0);
         for _ in 0..100 {
-            g.sample(1000.0);
+            no_grace.sample(1000.0);
         }
-        assert_eq!(g.level(), 0);
+        assert_eq!(no_grace.level(), 0);
     }
 
     #[test]
@@ -806,12 +806,12 @@ mod tests {
         }
         assert_eq!(g.level(), 1);
 
-        let mut g = PerfGovernor::new(22.0, 5, 0, 2, 30);
-        calibrate(&mut g, 30, 16.0);
+        let mut capped = PerfGovernor::new(22.0, 5, 0, 2, 30);
+        calibrate(&mut capped, 30, 16.0);
         for _ in 0..500 {
-            g.sample(40.0);
+            capped.sample(40.0);
         }
-        assert_eq!(g.level(), 2);
+        assert_eq!(capped.level(), 2);
     }
 
     #[test]
