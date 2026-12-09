@@ -1,9 +1,8 @@
 # Phase 3 — Platform: requirements
 
-The web app (`shenghaoc/rowplay`, pinned `011e830`) is canonical; rowplay-studio
-(pinned `3d406a5`) is the second reference and supplied the Concept2 golden
-fixtures. When they disagree the web wins unless Studio's source map documents a
-deviation; every choice the Rust port makes is recorded in `docs/source-map.md`.
+Behaviour is read from the web app (`shenghaoc/rowplay`, at `011e830`) and
+rowplay-studio (at `3d406a5`, which supplied the Concept2 golden fixtures),
+prior art rather than authorities (ADR 0024).
 
 Everything lands behind the traits that Phase 1 already defined in
 `crates/rowplay-platform`: `Concept2Client`, `TokenStore`, `WorkoutCache` and
@@ -34,7 +33,7 @@ Scope of the phase:
   `weight_class`, `privacy`, `source`, `verified`, `rest_time` (tenths →
   seconds), `rest_distance`, `targets`, `metadata`, `has_stroke_data`.
   Absent optional values stay `None` (the web keeps `undefined`; Studio
-  substituted `JustRow` / `verified = true` defaults — web wins).
+  substituted `JustRow` / `verified = true` defaults; the port keeps `None`).
 - **R1.3** `map_strokes` ports the web `mapStrokes`: `t` in tenths → seconds,
   `d` in decimetres → metres, `p` in tenths → seconds per 500 m with the
   BikeErg divisor of 2, interval `t`/`d` resets accumulated into running

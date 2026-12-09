@@ -387,8 +387,8 @@ disagree in both directions (RowErg 8/10 against 10/10, SkiErg 10/10
 against 8/10, BikeErg 10/10 against 6/10).
 
 **Decided: go ahead.** The export measures the flesh at each digit's
-stations on the mesh and writes it to the contract, beside the hand's axes
-it already measures there. The closure takes each station's own value
+stations on the mesh and writes it beside the hand's axes it already
+measures there. The closure takes each station's own value
 (`finger_flesh` and `thumb_flesh` exist as options and are unset), less a
 small, stated compression for skin pressed on a grip. Nothing is fitted:
 the values are the mesh's.
@@ -411,8 +411,8 @@ every skin-contact figure after it is measured against it.
 
 **Status: implemented (2026-12-08).** As decided, with two departures
 from the text above. The owner dropped the compression: the closure seats
-the measured skin exactly on the surface. And the flesh in the contract is
-the export's own measurement, not this section's scratch figures: from the
+the measured skin exactly on the surface. And the flesh in the hand joints' glTF
+`extras` is the export's own measurement, not this section's scratch figures: from the
 bone's axis along its palm side to the skin of the digit's own faces, at
 the head of the intermediate and distal bones, and the fullest of 65
 points along the distal bone for the pad. It runs from 6.97 mm (the right

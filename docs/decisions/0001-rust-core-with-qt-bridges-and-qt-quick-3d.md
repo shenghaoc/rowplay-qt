@@ -4,10 +4,10 @@ Status: accepted (2026-09-11)
 
 ## Context
 
-rowplay-qt is the cross-platform (Linux, macOS, Windows) port of rowplay. The
-web app (SvelteKit + three.js) is the canonical behaviour; rowplay-studio
-(Swift + RealityKit) proved that the domain logic ports cleanly to a strongly
-typed core with golden parity fixtures. We want one native code base for three
+rowplay-qt is the cross-platform (Linux, macOS, Windows) implementation of
+RowPlay, and its lead one (ADR 0024). The earlier web app (SvelteKit +
+three.js) and rowplay-studio (Swift + RealityKit) show that the domain logic
+carries over cleanly to a strongly typed core. We want one native code base for three
 desktop platforms, a real-time 3D replay, and charts, without a second
 hand-written C++ code base to maintain.
 

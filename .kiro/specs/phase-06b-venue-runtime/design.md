@@ -3,53 +3,40 @@
 ## Data flow
 
 ```
-vendored contracts (assets/replay/venues/*.json)
-        │ build.rs (embeds, after validate_venue)
+vendored venue pairs (assets/replay/venues/*.glb + *.json)
+        │ build.rs: validate_venue, then per variant
+        ├─▶ balsam → Rowplay_venue_<sport>_<tier>.qml (meshes, light materials)
+        └─▶ Venue<Sport><Tier>.qml over balsam's component: venueMaterials,
+            venueGroups and one FileInstancing per instanced group
+            (instances/<i>.xml: position, quaternion, scale, color)
         ▼
-replay_venues_meta.json  ── include_str! ──▶ ReplayBackend (venue_meta)
-        │ viewmodel: replay::venue_runtime::InstancePlan      │
-        ▼                                                     ▼
-Replay.venuePlan (JSON: materials, instance buckets,      component URL
-texture bindings per material, hidden)                      per sport+tier
-        │
-        ▼
-ReplayScene.qml: createObject(venue root) → walk → materials + InstanceLists
-                 → textures only when tier ≥ High
+ReplayScene.qml: twelve static variants → walk once → materials re-tinted,
+                 Model.instancing = the group's table, textures by tier
 ```
 
-## Build-time embedding
+## The venue components
 
-`build.rs` already validates every pair; 6b extends the embedded meta from
-`inventory_json()` to the full runtime plan per variant:
+`build.rs` validates every pair (`validate_venue`) and writes, beside
+balsam's component, a component that extends it:
 
-```jsonc
-"rowplay-venue-rower-high": {
-  "component": "Rowplay_venue_rower_high",        // balsam component name
-  "materials": { "<name>": { "type": "standard|basic|physical",
-      "colorLight": "#rrggbb", "colorDark": "#rrggbb", "roughness": …,
-      "metalness": …, "opacity": …, "blend": bool, "doubleSided": bool,
-      "vertexColors": bool, "depthWrite": bool,
-      "normalScale": [u,v],
-      "textures": { "map": {"kind":"set|procedural","path":"…"}, … } } },
-  "instanceGroups": [ { "node": "<node name>", "buckets": [ { "tint":
-      [r,g,b], "transforms": [[px,py,pz,qx,qy,qz,qw,sx,sy,sz], …] }, … ] },
-      … ],                                           // shade buckets
-  "bounds": {"min": […], "max": […]}
-}
-```
+- `venueNodes`: the contract's node count.
+- `venueMaterials`: per material name, its `light` and `dark` colours,
+  `vertexColors` where the contract sets it, the tier's `textures` (slot →
+  qrc URL; `build.rs` checks each file exists) and `normalStrength` where a
+  normal map is bound.
+- `venueGroups`: per instanced archetype, its `FileInstancing` and its
+  instance count.
 
-Bucketing (R2.2) happens in the **view-model** (`replay::venue_runtime`),
-Qt-free and unit-tested: for each group, k-means-free fixed quantisation of
-the tints onto a 2×2 lightness × warmth grid (matching `scatterTint`'s
-`spread`/`warmth` semantics), emitting at most 4 buckets with each instance's
-full transform preserved. The embed step calls the view-model so the JSON in
-the binary is the bucketed plan; a unit test cross-checks the plan against the
-vendored contract (every instance appears in exactly one bucket; tints within
-a bucket differ by less than the quantisation step).
-
-Total embedded size ≈ 0.8 MB of JSON (biggest contract 163 KB); the athlete
-precedent embeds ~100 KB — same pattern, ADR 0008's "balsam drops extras, so
-the runtime needs a sidecar" reasoning.
+Each instanced group is one XML instance table, which `FileInstancing`
+reads as it is: each instance's position, its rotation as the contract's
+quaternion (`x y z w`, normalised), its scale and, in a tinted group, its
+tint as `color`. Qt multiplies an
+instance's colour into the base colour in linear light and cannot exceed 1,
+so a tinted group's materials are scaled in linear light by the group's
+largest tint channel (1.03–1.18 across the contracts), and each tint is
+divided by it; no colour clips. One table and one draw per group. Rust reads
+nothing of the venues at run time but their shadow roles
+(`venue_runtime::venue_shadow_flags`).
 
 ## Balsam packs
 
@@ -65,42 +52,25 @@ PR).
 
 - **All twelve variants instantiate statically** inside
   `Node { id: venueRoot }` beside the Phase 5 ground plane, and exactly the
-  (sport, effective tier) match is `visible`. The design originally planned a
-  dynamic `Qt.createComponent` + `createObject` loader; that was built first
-  and **did not render**: the object tree is complete and walkable, but no
-  dynamically created Quick 3D component ever rasterises (recorded in
-  qt-bridges-notes). Static instantiation is the rigs' own pattern, and a
-  tier swap becomes an instant visibility flip — which matters for governor
-  step-downs (no reload hitch on degradation).
-- Each variant is walked once on first show (`syncVenue`): contract
-  materials, bucketed `InstanceList`s, tier-gated textures. Walk registries
-  (materials, instance lists, texture cache) live for the session — bounded
-  (~350 materials, ~70 lists across all twelve variants; textures shared by
-  source). Errors call `Replay.reportError("venue load failed: …")` (R1.3)
-  and are also a gate failure via the log line.
+  (sport, effective tier) match is `visible`. A dynamically created Quick 3D
+  component never rasterises (qt-bridges-notes); static instantiation is the
+  rigs' own pattern, and a tier swap is an instant visibility flip, which
+  matters for governor step-downs (no reload hitch on degradation).
+- Each variant is walked once on first show (`syncVenue`): materials,
+  instance tables, tier-gated textures. Walk registries (materials, texture
+  cache) live for the session, bounded (~350 materials across all twelve
+  variants; textures shared by source). Errors call
+  `Replay.reportError("venue load failed: …")` (R1.3) and are also a gate
+  failure via the log line.
 - The walk mirrors `applySceneRules`: for each `Model` found by `objectName`:
-  - materials: one dynamically created `PrincipledMaterial` per contract
-    entry (created once per venue load, stored in a `venueMaterials` JS
-    object — the retained reference), `baseColor` from the scheme's colour,
-    `lighting: NoLighting` for `basic`, `blend`/opacity for alpha,
-    `vertexColorsEnabled`, `clearcoatAmount` for physical glass,
-    `cullMode: DisableCulling` for double-sided.
-  - instances: if a group of `instanceGroups` names the node, create the
-    bucketed `InstanceList`s (`InstanceListEntry { position, rotation,
-    scale }` per transform; Qt Quick 3D has no `Instance` type) parented
-    under `venueRoot` (retained), one per bucket. Bucket 0 sets the
-    archetype `Model`'s own `instancing` and tinted material; every further
-    bucket clones the `Model` beside it, with the archetype mesh, its own
-    list and its own tinted material, so the bare archetype is never drawn.
-    The contract material's name is read from the archetype's balsam
-    placeholder before the first bucket replaces it. *Corrected 2026-12-02
-    (#121):* the walk first indexed the list by node name, which never
-    matched, and named `Instance`; nothing was instanced until then.
-    *Corrected 2026-12-06 (T12):* the clones copied the archetype's
-    `source`, a path balsam writes relative to its component, and resolved
-    it in their own context, the scene's, where no mesh lies; only bucket 0
-    drew. A clone now takes the URL resolved in the archetype's context
-    (`Qt.resolvedUrl(node.source, node)`).
+  - materials: balsam declares one `PrincipledMaterial` per glTF material,
+    named after it and shared by its Models. The walk styles each once:
+    `baseColor` from the scheme (the light colour is balsam's, the dark one
+    `venueMaterials`'), `vertexColorsEnabled`, and textures. balsam already
+    sets metalness, alpha and opacity, `lighting: NoLighting` for unlit
+    materials, culling and clearcoat from the GLB.
+  - instances: if `venueGroups` names the node, the `Model`'s `instancing`
+    is the group's `FileInstancing`, so the bare archetype is never drawn.
   - textures: only when `Replay.tierSettings.normalMaps || textureSets.length`
     says the tier binds them; `Texture { source: qrc path }` created per bound
     slot (also retained), assigned to the material. Low/Medium create none.
@@ -115,10 +85,10 @@ A fourth generated resource `rowplay_environments.qrc` (build.rs) bundling
 `assets/replay/environments/**` (39 JPEGs) and
 `assets/replay/venues/procedural/*.png` under `/qt/qml/RowPlay/Environments/`
 (~4.6 MB). The tier resolver's `texture_sets` already names the directories;
-the contract's `textures` entries carry the file suffix, so the QML resolves
-`qrc:/qt/qml/RowPlay/Environments/<set>/<file>` from
-`kind: "set" path: "/replay-assets/environments/<set>/<file>"` by suffix
-substitution (the web's `/replay-assets/` prefix maps to the rcc root).
+the contract's `textures` entries carry the file suffix, so `build.rs`
+writes `qrc:/qt/qml/RowPlay/Environments/<set>/<file>` for
+`kind: "set" path: "/replay-assets/environments/<set>/<file>"` (the web's
+`/replay-assets/` prefix maps to the rcc root).
 
 ## Gate
 
@@ -138,17 +108,16 @@ substitution (the web's `/replay-assets/` prefix maps to the rcc root).
 ## Performance expectations
 
 The venue adds ~25–80k vertices per sport-tier (contracts' inventory) as
-static, non-instanced-until-bucketed geometry. Draw calls rise by
-(meshes − groups + groups×buckets): the bucket scheme keeps tree/berm
-scatters at ≤4 draws per group. Medium (the default) is expected to stay near
+static geometry. Draw calls rise by the meshes: each instanced group is
+one draw, its per-instance tints included. Medium (the default) is expected to stay near
 the 5c profile; Ultra was already at/over budget and is the likely finding —
 R5.2's ladder applies, starting with tier-dependent venue variants that
 already exist (the Low bake is ~6× smaller than Ultra).
 
 ## Test plan
 
-- viewmodel: bucketing unit tests (deterministic, contract-cross-checked).
-- app: `build.rs` gate runs in every build; venue contract tests from 6a keep
+- app: `build.rs` gate runs in every build and checks each group's tints
+  and texture files as it writes the tables; venue contract tests from 6a keep
   covering the vendored bytes.
 - gate: venue inventory lines (exact), FAILED never, venue texture counts,
   existing screenshot/shadow/diversity assertions with re-derived regions if

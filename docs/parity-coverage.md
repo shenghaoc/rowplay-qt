@@ -8,8 +8,7 @@
 > `replay-ski-arm-closure-parity`, `replay-athlete-oar-parity`,
 > `replay-contact-equipment-parity`, `replay-hull-roll-parity`,
 > `replay-venue-shadow-parity`) has **no evidence in the repository**: the
-> figures it quotes are measurements of the web at the pinned reference, and
-> re-covering that surface by reading the web's source is open work.
+> figures it quotes are measurements of the web at the pinned reference.
 >
 > **The athlete (ADR 0022).** The app draws the modelled athlete, posed by
 > `replay::body::BodySolver` with no motion clips. Passages that name
@@ -17,8 +16,10 @@
 > repository does not hold; the rows marked "since the switch" say what
 > stands now.
 
-Which ported surface has been checked against the web, by what evidence, and
-what could still be wrong in it. Rows reflect `origin/main` @ `8732cb5`
+rowplay-qt is the lead implementation (ADR 0024): nothing is required to
+match the web. For code that was read from the web, this map records how
+closely it was checked against that source, by what evidence, and what could
+still be wrong in it. Rows reflect `origin/main` @ `8732cb5`
 (post-Phase 7) and the pinned references at that commit (`reference/rowplay`
 @ `173c6fa`, `reference/rowplay-studio` @ `3d406a5b`), verified directly
 rather than trusted from `docs/source-map.md`.
@@ -119,8 +120,8 @@ the web believes now.
 
 ## What the fixtures sweep now
 
-All fixtures live in `tests/fixtures/` and are plain copies of
-rowplay-studio's data (`tests/fixtures/PROVENANCE.md`): the redacted
+All fixtures live in `tests/fixtures/`, copied from rowplay-studio
+(`tests/fixtures/PROVENANCE.md`): the redacted
 `Concept2/*` payloads with hand-computed expectations, and the
 Studio-semantics files `duration-band-parity`, `performance-predictor-parity`,
 `stroke-pose-parity` (a hand-verified **range** check of Studio's frame-based
@@ -203,7 +204,7 @@ Studio-semantics files `duration-band-parity`, `performance-predictor-parity`,
 | Surface | Rust | Why no fixture is planned |
 | --- | --- | --- |
 | Frame bundle layout | `frame` | Qt-internal pack contract (225 floats); no web counterpart. Layout consistency is enforced structurally; QML indexing is exercised by the pose pack test and the gate. |
-| Venue runtime instancing | `venue_runtime` | Qt-specific `InstanceList` bucketing; the web's `scatterTint` per-instance colours are a documented divergence (2×2 quantisation). Determinism and completeness are unit-pinned; nothing web-comparable to pin. |
+| Venue instancing | `rowplay-app/build.rs` (`wrap_venue`) | One `FileInstancing` table per instanced group with each instance's tint as its colour, read by Qt; the gate checks the draw inventory against the contract and fails on Qt's warning for a table it cannot read. Nothing web-comparable to pin. |
 | Venue contract validation | `venue` (reader) | Covered by-construction (see above); listed here because its tests are contract-shape, not parity. |
 
 ## Risk ranking (drives the remaining stages)

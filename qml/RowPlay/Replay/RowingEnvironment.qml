@@ -2,7 +2,7 @@
 // Blender Phase 3: the rowing environment around the basin. The terrain (near
 // bank to the rim), the far bank and the instanced vegetation come from
 // rowing-environment.blend through build.rs, which generates the declarative
-// EnvironmentScene from the exported meshes and placements; this component
+// EnvironmentScene from the exported meshes and instance tables; this component
 // gives them their Direction C materials. Vertex colours carry the authored
 // albedo, the material colour is the scheme's tint, and each plant's instance
 // colour multiplies in as well (Qt 6.11: qt_vertColor = attr_color *

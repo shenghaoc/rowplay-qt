@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The modelled athlete (Blender Phase 5.4, ADR 0021): its skeleton read out
-//! of `rowplay-athlete.glb` and the meaning `rowplay-athlete.contract.json`
-//! gives it.
+//! The modelled athlete (Blender Phase 5.4, ADR 0021), read out of
+//! `rowplay-athlete.glb`.
 //!
-//! The GLB is the only source of the skeleton: joint names, the hierarchy,
-//! rest transforms and inverse binds, and the material parameters. The
-//! contract adds only what a GLB cannot say: which joint plays which of the
-//! 19 semantic roles the 225-float frame packs ([`BoneRole`]), which hand,
-//! digit and segment each of the 32 hand helpers is ([`Helper`]), the hand
-//! and sole constants measured on the saved source, and the length and
-//! SHA-256 of the GLB it was exported with. Keeping the skeleton out of the
-//! contract means the two can never disagree about it.
+//! The GLB is the only source: joint names, the hierarchy, rest transforms
+//! and inverse binds, the material parameters, and the hand and sole
+//! constants measured on the saved source, which the exporter writes as the
+//! glTF `extras` of each hand and foot joint. A joint's role is its name:
+//! each of the 19 semantic roles the 225-float frame packs ([`BoneRole`]) is
+//! played by the joint named for it (`athleteLeftHand`), and each of the 32
+//! hand helpers ([`Helper`]) by the joint named for its hand, digit and
+//! segment (`athleteLeftIndexDistal`), as `tools/blender/export_athlete.py`
+//! names them.
 //!
 //! The GLB carries no animation: the body is posed in Rust (ADR 0022).
 //! Reading is a gate, like the other asset readers: every disagreement is a
@@ -23,9 +23,8 @@ use thiserror::Error;
 use super::glb::{AssetError, Node, chunks, is_identity, parse_nodes, validate_accessors};
 use super::materials::MaterialRole;
 
-/// The contract schema this reader accepts. It carries no version: the
-/// contract and the reader change together, in one commit.
-pub const SCHEMA: &str = "rowplay.replay.athlete";
+/// The word every joint name starts with, before its part in camel case.
+const JOINT_PREFIX: &str = "athlete";
 
 /// The athlete's eight surface roles, one GLB material and primitive each.
 pub const MATERIAL_ROLES: [MaterialRole; 8] = [
@@ -45,6 +44,16 @@ pub const TRIANGLE_CEILING: u64 = 75_000;
 /// Number of hand helpers: per hand, a finger carrier and three segments for
 /// each of the five digits.
 pub const HELPER_COUNT: usize = 32;
+
+/// The digits in the order the skin lists their helpers, after each hand's
+/// finger carrier (the exporter's `DIGITS`).
+const HELPER_DIGITS: [Digit; 5] = [
+    Digit::Index,
+    Digit::Middle,
+    Digit::Pinky,
+    Digit::Ring,
+    Digit::Thumb,
+];
 
 /// Tolerance for the inverse binds against the rest transforms. Both are
 /// stored as `float32`; composing five levels of the hierarchy in `f64` from
@@ -76,23 +85,6 @@ pub enum AthleteError {
     /// The GLB container or its JSON chunk is unreadable.
     #[error(transparent)]
     Glb(#[from] AssetError),
-    /// The contract is not valid JSON of the expected shape.
-    #[error("athlete contract unreadable: {0}")]
-    Contract(String),
-    /// The contract names another schema.
-    #[error("athlete contract schema is {found:?}, expected {SCHEMA:?}")]
-    Schema {
-        /// The schema the contract names.
-        found: String,
-    },
-    /// The GLB is not the one the contract was exported with.
-    #[error("{file}: {reason}")]
-    ExportPair {
-        /// The GLB file name the contract pins.
-        file: String,
-        /// What differs (length or SHA-256).
-        reason: String,
-    },
     /// The GLB's skin, mesh or materials break the athlete's shape.
     #[error("athlete GLB {0}")]
     Skin(String),
@@ -112,7 +104,7 @@ pub enum AthleteError {
         /// What failed.
         reason: String,
     },
-    /// A measured hand or sole constant is out of range.
+    /// A measured hand or sole constant is missing or out of range.
     #[error("athlete {side:?} {what}: {reason}")]
     Measurement {
         /// The side whose constant failed.
@@ -230,6 +222,13 @@ impl BoneRole {
     #[must_use]
     pub const fn index(self) -> usize {
         self as usize
+    }
+
+    /// The name of the joint that plays this role: `athleteLeftHand` for
+    /// [`Self::LeftHand`].
+    #[must_use]
+    pub fn joint_name(self) -> String {
+        format!("{JOINT_PREFIX}{self:?}")
     }
 
     /// The role of this bone's parent; `None` for the hips, the root.
@@ -366,6 +365,29 @@ pub struct Joint {
     pub inverse_bind: [f64; 16],
 }
 
+/// The name of a hand helper's joint: `athleteLeftFingers` for the left
+/// finger carrier, `athleteLeftIndexDistal` for a segment.
+#[must_use]
+pub fn helper_joint_name(hand: Side, digit: Option<Digit>, segment: Segment) -> String {
+    match digit {
+        None => format!("{JOINT_PREFIX}{hand:?}Fingers"),
+        Some(digit) => format!("{JOINT_PREFIX}{hand:?}{digit:?}{segment:?}"),
+    }
+}
+
+/// Every helper slot in skin order: per hand, the finger carrier, then each
+/// digit's three segments.
+fn helper_slots() -> impl Iterator<Item = (Side, Option<Digit>, Segment)> {
+    Side::BOTH.into_iter().flat_map(|hand| {
+        std::iter::once((hand, None, Segment::Carrier)).chain(HELPER_DIGITS.into_iter().flat_map(
+            move |digit| {
+                [Segment::Proximal, Segment::Intermediate, Segment::Distal]
+                    .map(|segment| (hand, Some(digit), segment))
+            },
+        ))
+    })
+}
+
 /// A hand helper and its meaning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Helper {
@@ -380,7 +402,8 @@ pub struct Helper {
 }
 
 /// A hand's constants, measured on the saved source in the hand bone's own
-/// space (Blender's convention: +Y along the bone).
+/// space (Blender's convention: +Y along the bone), and read from the hand
+/// joint's glTF `extras`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct HandConstants {
@@ -416,7 +439,8 @@ pub struct DigitFlesh {
     pub pad: f64,
 }
 
-/// A foot's constants, measured on the saved source in the foot bone's space.
+/// A foot's constants, measured on the saved source in the foot bone's space,
+/// and read from the foot joint's glTF `extras`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FootConstants {
@@ -435,18 +459,6 @@ pub struct SurfaceMaterial {
     pub roughness: f64,
 }
 
-/// The GLB a contract was exported with.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct GlbPin {
-    /// File name of the GLB, without a directory.
-    pub file: String,
-    /// Its exact length in bytes.
-    pub bytes: u64,
-    /// Its SHA-256, lower-case hexadecimal.
-    pub sha256: String,
-}
-
 /// The loaded and cross-checked athlete.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Athlete {
@@ -455,7 +467,7 @@ pub struct Athlete {
     pub joints: Vec<Joint>,
     /// The joint of each semantic role, indexed by [`BoneRole::index`].
     pub bones: [usize; 19],
-    /// The 32 hand helpers, contract order.
+    /// The 32 hand helpers, skin order.
     pub helpers: Vec<Helper>,
     /// Each hand's measured constants.
     pub hands: PerSide<HandConstants>,
@@ -494,175 +506,83 @@ impl Athlete {
     }
 }
 
-/// Read the GLB pin of a contract.
-///
-/// # Errors
-/// Unreadable contract JSON, or a pin that is missing or not a SHA-256.
-pub fn glb_pin(contract_json: &str) -> Result<GlbPin, AthleteError> {
-    Ok(parse_contract(contract_json)?.glb)
-}
-
-/// Check that a GLB and a contract come from the same export.
-///
-/// The exporter writes the GLB first and records its length and SHA-256 in
-/// the contract: a GLB from one export beside a contract from another could
-/// pass every structural check. This crate has no hasher, so the caller passes
-/// the GLB's SHA-256 (lower-case hexadecimal).
-///
-/// # Errors
-/// A contract problem, or a GLB whose length or SHA-256 differs from the pin.
-pub fn verify_export_pair(
-    glb: &[u8],
-    contract_json: &str,
-    glb_sha256: &str,
-) -> Result<(), AthleteError> {
-    let pin = glb_pin(contract_json)?;
-    check_length(&pin, glb.len())?;
-    if glb_sha256 != pin.sha256 {
-        return Err(AthleteError::ExportPair {
-            file: pin.file,
-            reason: format!(
-                "has SHA-256 {glb_sha256}, but its contract was exported with {}",
-                pin.sha256
-            ),
-        });
-    }
-    Ok(())
-}
-
-/// Read the athlete: the skeleton and materials from the GLB, their meaning
-/// from the contract, each checked against the other.
-///
-/// The GLB's length is checked against the contract's pin here; its SHA-256
-/// is not, since this crate has no hasher: a caller checks it with
-/// [`verify_export_pair`] first. The committed pair's is checked by this
-/// module's tests.
+/// Read the athlete from its GLB: the skeleton, the materials, the joints
+/// that play each role and the measured constants, each checked against the
+/// others.
 ///
 /// # Errors
 /// Any decode failure or disagreement, naming the bone, helper, constant or
 /// GLB part involved.
-pub fn read_athlete(glb: &[u8], contract_json: &str) -> Result<Athlete, AthleteError> {
-    let contract = parse_contract(contract_json)?;
-    check_length(&contract.glb, glb.len())?;
+pub fn read_athlete(glb: &[u8]) -> Result<Athlete, AthleteError> {
     let (json, bin) = chunks(glb)?;
     let nodes = parse_nodes(&json)?;
     validate_accessors(&json, &nodes)?;
     check_mesh_node(&nodes)?;
     let joints = read_skin(&json, bin, &nodes)?;
     let materials = read_surfaces(&json, bin, joints.len())?;
-    let bones = read_bones(&contract.bones, &joints)?;
-    let helpers = read_helpers(&contract.helpers, &joints, &bones)?;
+    let bones = read_bones(&joints)?;
+    let helpers = read_helpers(&joints, &bones)?;
     if bones.len() + helpers.len() != joints.len() {
         return Err(AthleteError::Skin(format!(
-            "has {} joints, but the contract gives roles to {} bones and {} helpers",
+            "has {} joints, but {} bones and {} helpers play roles",
             joints.len(),
             bones.len(),
             helpers.len()
         )));
     }
+    let hands = PerSide {
+        left: measured(&nodes, BoneRole::LeftHand, Side::Left, "hand constants")?,
+        right: measured(&nodes, BoneRole::RightHand, Side::Right, "hand constants")?,
+    };
+    let feet: PerSide<FootConstants> = PerSide {
+        left: measured(&nodes, BoneRole::LeftFoot, Side::Left, "foot constants")?,
+        right: measured(&nodes, BoneRole::RightFoot, Side::Right, "foot constants")?,
+    };
     for side in Side::BOTH {
-        check_hand(side, contract.hands.get(side))?;
-        check_finite(side, "sole contact", contract.feet.get(side).sole_contact)?;
+        check_hand(side, hands.get(side))?;
+        check_finite(side, "sole contact", feet.get(side).sole_contact)?;
     }
     Ok(Athlete {
         joints,
         bones,
         helpers,
-        hands: contract.hands,
-        feet: contract.feet,
+        hands,
+        feet,
         materials,
     })
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Contract {
-    schema: String,
-    glb: GlbPin,
-    bones: Vec<BoneRecord>,
-    helpers: Vec<HelperRecord>,
-    hands: PerSide<HandConstants>,
-    feet: PerSide<FootConstants>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BoneRecord {
+/// The constants measured on the joint that plays `role`, read from its
+/// glTF `extras`.
+fn measured<T: serde::de::DeserializeOwned>(
+    nodes: &[Node],
     role: BoneRole,
-    joint: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct HelperRecord {
-    joint: String,
-    hand: Side,
-    digit: Option<Digit>,
-    segment: Segment,
-}
-
-fn parse_contract(contract_json: &str) -> Result<Contract, AthleteError> {
-    let contract: Contract = serde_json::from_str(contract_json)
-        .map_err(|error| AthleteError::Contract(error.to_string()))?;
-    if contract.schema != SCHEMA {
-        return Err(AthleteError::Schema {
-            found: contract.schema,
-        });
-    }
-    let sha = &contract.glb.sha256;
-    if sha.len() != 64 || !sha.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-        return Err(AthleteError::Contract(format!(
-            "the GLB pin {sha:?} is not a lower-case SHA-256"
-        )));
-    }
-    Ok(contract)
-}
-
-fn check_length(pin: &GlbPin, length: usize) -> Result<(), AthleteError> {
-    if length as u64 == pin.bytes {
-        return Ok(());
-    }
-    Err(AthleteError::ExportPair {
-        file: pin.file.clone(),
-        reason: format!(
-            "is {length} bytes, but its contract was exported with {} bytes",
-            pin.bytes
-        ),
+    side: Side,
+    what: &'static str,
+) -> Result<T, AthleteError> {
+    let name = role.joint_name();
+    let extras = nodes
+        .iter()
+        .find(|node| node.name == name)
+        .map(|node| node.extras.clone())
+        .unwrap_or_default();
+    serde_json::from_value(Value::Object(extras)).map_err(|error| AthleteError::Measurement {
+        side,
+        what,
+        reason: format!("{name}'s extras: {error}"),
     })
 }
 
-/// The bone roles: each joint exists, appears once and has the parent its
-/// role's parent plays.
-fn read_bones(records: &[BoneRecord], joints: &[Joint]) -> Result<[usize; 19], AthleteError> {
-    if records.len() != BoneRole::ALL.len() {
-        return Err(AthleteError::Contract(format!(
-            "{} semantic bones, expected {}",
-            records.len(),
-            BoneRole::ALL.len()
-        )));
-    }
+/// The bone roles: each joint exists/// The bone roles: each role's joint exists and has the parent its role's
+/// parent plays.
+fn read_bones(joints: &[Joint]) -> Result<[usize; 19], AthleteError> {
     let mut bones = [0; 19];
-    for (record, role) in records.iter().zip(BoneRole::ALL) {
-        if record.role != role {
-            return Err(AthleteError::Bone {
-                role,
-                reason: format!("the contract lists {:?} in its place", record.role),
-            });
-        }
-        let joint = joint_named(joints, &record.joint).ok_or_else(|| AthleteError::Bone {
+    for role in BoneRole::ALL {
+        let name = role.joint_name();
+        bones[role.index()] = joint_named(joints, &name).ok_or_else(|| AthleteError::Bone {
             role,
-            reason: format!("joint {} is not in the skin", record.joint),
+            reason: format!("joint {name} is not in the skin"),
         })?;
-        if let Some(earlier) = BoneRole::ALL[..role.index()]
-            .iter()
-            .find(|earlier| bones[earlier.index()] == joint)
-        {
-            return Err(AthleteError::Bone {
-                role,
-                reason: format!("joint {} already plays {earlier:?}", record.joint),
-            });
-        }
-        bones[role.index()] = joint;
     }
     for role in BoneRole::ALL {
         let parent = joints[bones[role.index()]].parent;
@@ -683,44 +603,19 @@ fn read_bones(records: &[BoneRecord], joints: &[Joint]) -> Result<[usize; 19], A
 
 /// The helpers: one carrier and five three-segment digits per hand, each
 /// under the joint its segment hangs from.
-fn read_helpers(
-    records: &[HelperRecord],
-    joints: &[Joint],
-    bones: &[usize; 19],
-) -> Result<Vec<Helper>, AthleteError> {
-    if records.len() != HELPER_COUNT {
-        return Err(AthleteError::Contract(format!(
-            "{} helpers, expected {HELPER_COUNT}",
-            records.len()
-        )));
-    }
-    let mut helpers = Vec::with_capacity(records.len());
-    for record in records {
-        let fail = |reason: String| AthleteError::Helper {
-            joint: record.joint.clone(),
-            reason,
-        };
-        if (record.segment == Segment::Carrier) != record.digit.is_none() {
-            return Err(fail("only the finger carrier has no digit".to_owned()));
-        }
-        let joint =
-            joint_named(joints, &record.joint).ok_or_else(|| fail("not in the skin".to_owned()))?;
-        if bones.contains(&joint) || helpers.iter().any(|h: &Helper| h.joint == joint) {
-            return Err(fail("given two roles".to_owned()));
-        }
-        if helpers.iter().any(|h: &Helper| {
-            h.hand == record.hand && h.digit == record.digit && h.segment == record.segment
-        }) {
-            return Err(fail(format!(
-                "its slot ({:?} {:?} {:?}) is given twice",
-                record.hand, record.digit, record.segment
-            )));
-        }
+fn read_helpers(joints: &[Joint], bones: &[usize; 19]) -> Result<Vec<Helper>, AthleteError> {
+    let mut helpers = Vec::with_capacity(HELPER_COUNT);
+    for (hand, digit, segment) in helper_slots() {
+        let name = helper_joint_name(hand, digit, segment);
+        let joint = joint_named(joints, &name).ok_or_else(|| AthleteError::Helper {
+            joint: name.clone(),
+            reason: "not in the skin".to_owned(),
+        })?;
         helpers.push(Helper {
             joint,
-            hand: record.hand,
-            digit: record.digit,
-            segment: record.segment,
+            hand,
+            digit,
+            segment,
         });
     }
     let find = |hand: Side, digit: Option<Digit>, segment: Segment| {
@@ -1313,26 +1208,17 @@ fn read_uints(
 mod tests {
     use super::*;
 
-    fn committed() -> (Vec<u8>, String) {
-        let dir =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/replay/authored");
-        (
-            std::fs::read(dir.join("rowplay-athlete.glb")).expect("the athlete GLB"),
-            std::fs::read_to_string(dir.join("rowplay-athlete.contract.json"))
-                .expect("the athlete contract"),
+    fn committed() -> Vec<u8> {
+        std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../assets/replay/authored/rowplay-athlete.glb"),
         )
-    }
-
-    fn edited(contract: &str, edit: impl FnOnce(&mut Value)) -> String {
-        let mut value: Value = serde_json::from_str(contract).expect("contract JSON");
-        edit(&mut value);
-        value.to_string()
+        .expect("the athlete GLB")
     }
 
     #[test]
     fn the_committed_athlete_reads() {
-        let (glb, contract) = committed();
-        let athlete = read_athlete(&glb, &contract).expect("the committed athlete");
+        let athlete = read_athlete(&committed()).expect("the committed athlete");
         assert_eq!(athlete.joints.len(), 51);
         assert_eq!(athlete.helpers.len(), HELPER_COUNT);
         assert_eq!(
@@ -1363,11 +1249,9 @@ mod tests {
         assert!(hand.palm_contact[1] > 0.05 && hand.palm_contact[1] < 0.1);
     }
 
-    /// The committed GLB with its JSON chunk edited, and the contract's pin
-    /// moved to the new length: the reader checks the pin's length, and a
-    /// caller its SHA-256.
-    fn with_json(edit: impl FnOnce(&mut Value)) -> (Vec<u8>, String) {
-        let (glb, contract) = committed();
+    /// The committed GLB with its JSON chunk edited.
+    fn with_json(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
+        let glb = committed();
         let length = u32::from_le_bytes(glb[12..16].try_into().expect("chunk length")) as usize;
         let mut json: Value = serde_json::from_slice(&glb[20..20 + length]).expect("JSON chunk");
         edit(&mut json);
@@ -1384,13 +1268,38 @@ mod tests {
         out.extend_from_slice(b"JSON");
         out.extend_from_slice(&text);
         out.extend_from_slice(rest);
-        let contract = edited(&contract, |c| c["glb"]["bytes"] = out.len().into());
-        (out, contract)
+        out
+    }
+
+    /// The committed GLB with the node called `name` edited.
+    fn with_node(name: &str, edit: impl FnOnce(&mut Value)) -> Vec<u8> {
+        with_json(|json| {
+            let node = json["nodes"]
+                .as_array_mut()
+                .expect("nodes")
+                .iter_mut()
+                .find(|n| n["name"] == name)
+                .unwrap_or_else(|| panic!("node {name}"));
+            edit(node);
+        })
+    }
+
+    /// The committed GLB with the nodes called `a` and `b` swapping names.
+    fn swapped(a: &str, b: &str) -> Vec<u8> {
+        with_json(|json| {
+            for node in json["nodes"].as_array_mut().expect("nodes") {
+                if node["name"] == a {
+                    node["name"] = b.into();
+                } else if node["name"] == b {
+                    node["name"] = a.into();
+                }
+            }
+        })
     }
 
     /// The committed GLB with element `element` of accessor `at` overwritten.
-    fn with_element(at: usize, element: usize, bytes: &[u8]) -> (Vec<u8>, String) {
-        let (mut glb, contract) = committed();
+    fn with_element(at: usize, element: usize, bytes: &[u8]) -> Vec<u8> {
+        let mut glb = committed();
         let length = u32::from_le_bytes(glb[12..16].try_into().expect("chunk length")) as usize;
         let json: Value = serde_json::from_slice(&glb[20..20 + length]).expect("JSON chunk");
         let a = &json["accessors"][at];
@@ -1402,7 +1311,7 @@ mod tests {
             + a["byteOffset"].as_u64().unwrap_or(0) as usize
             + element * bytes.len();
         glb[start..start + bytes.len()].copy_from_slice(bytes);
-        (glb, contract)
+        glb
     }
 
     fn json_of(glb: &[u8]) -> Value {
@@ -1410,8 +1319,8 @@ mod tests {
         serde_json::from_slice(&glb[20..20 + length]).expect("JSON chunk")
     }
 
-    fn refused_with(glb: &[u8], contract: &str, needle: &str) {
-        match read_athlete(glb, contract) {
+    fn refused_with(glb: &[u8], needle: &str) {
+        match read_athlete(glb) {
             Err(error) => assert!(
                 error.to_string().contains(needle),
                 "refused, but not for {needle:?}: {error}"
@@ -1421,121 +1330,101 @@ mod tests {
     }
 
     #[test]
-    fn the_export_pair_is_checked_by_length_and_hash() {
-        let (glb, contract) = committed();
-        // The committed pair: the GLB's own SHA-256 against the contract's pin.
-        let sha = rowplay_fixtures::sha256_hex(&glb);
-        verify_export_pair(&glb, &contract, &sha).expect("the committed pair");
-        assert_eq!(glb_pin(&contract).expect("pin").sha256, sha);
-        let other = "0".repeat(64);
-        assert!(matches!(
-            verify_export_pair(&glb, &contract, &other),
-            Err(AthleteError::ExportPair { .. })
-        ));
-        let mut longer = glb.clone();
-        longer.extend_from_slice(&[0; 4]);
-        assert!(matches!(
-            read_athlete(&longer, &contract),
-            Err(AthleteError::ExportPair { .. })
-        ));
+    fn a_role_is_its_joints_name() {
+        assert_eq!(BoneRole::LeftUpperArm.joint_name(), "athleteLeftUpperArm");
+        assert_eq!(
+            helper_joint_name(Side::Left, None, Segment::Carrier),
+            "athleteLeftFingers"
+        );
+        assert_eq!(
+            helper_joint_name(Side::Right, Some(Digit::Index), Segment::Distal),
+            "athleteRightIndexDistal"
+        );
+        let slots: Vec<_> = helper_slots().collect();
+        assert_eq!(slots.len(), HELPER_COUNT);
+        assert_eq!(slots[0], (Side::Left, None, Segment::Carrier));
+        assert_eq!(
+            slots[1],
+            (Side::Left, Some(Digit::Index), Segment::Proximal)
+        );
+        assert_eq!(slots[16], (Side::Right, None, Segment::Carrier));
+        let names: std::collections::HashSet<_> = slots
+            .iter()
+            .map(|&(hand, digit, segment)| helper_joint_name(hand, digit, segment))
+            .collect();
+        assert_eq!(
+            names.len(),
+            HELPER_COUNT,
+            "every helper has a name of its own"
+        );
     }
 
     #[test]
-    fn the_contract_is_refused_when_its_meaning_drifts() {
-        let (glb, contract) = committed();
-        let refused = |edit: &dyn Fn(&mut Value)| read_athlete(&glb, &edited(&contract, edit));
-        assert!(matches!(
-            refused(&|c| c["schema"] = "rowplay.replay.athlete.v4".into()),
-            Err(AthleteError::Schema { .. })
-        ));
-        assert!(matches!(
-            refused(&|c| c["jointCentresMetres"] = Value::Null),
-            Err(AthleteError::Contract(_))
-        ));
+    fn a_role_is_refused_when_its_joint_drifts() {
         // Two roles swapped: each joint's parent is then the wrong role's.
         assert!(matches!(
-            refused(&|c| {
-                c["bones"][1]["joint"] = "athleteChest".into();
-                c["bones"][2]["joint"] = "athleteSpine".into();
-            }),
+            read_athlete(&swapped("athleteSpine", "athleteChest")),
             Err(AthleteError::Bone { .. })
         ));
         assert!(matches!(
-            refused(&|c| c["bones"][3]["joint"] = "athleteNose".into()),
+            read_athlete(&with_node("athleteNeck", |n| n["name"] = "athleteNose".into())),
             Err(AthleteError::Bone { .. })
         ));
-        // A segment that names another digit's chain.
+        // A segment under the wrong joint of its chain.
         assert!(matches!(
-            refused(&|c| c["helpers"][2]["digit"] = "ring".into()),
+            read_athlete(&swapped(
+                "athleteLeftIndexIntermediate",
+                "athleteLeftIndexDistal"
+            )),
             Err(AthleteError::Helper { .. })
         ));
-        assert!(matches!(
-            refused(&|c| c["hands"]["left"]["curlAxis"] = serde_json::json!([1.0, 1.0, 0.0])),
-            Err(AthleteError::Measurement { .. })
-        ));
-        assert!(matches!(
-            refused(&|c| c["hands"]["right"]["tipLengths"]["pinky"] = 0.5.into()),
-            Err(AthleteError::Measurement { .. })
-        ));
+        refused_with(
+            &with_node("athleteRightPinkyProximal", |n| {
+                n["name"] = "athleteRightPinkyKnuckle".into();
+            }),
+            "not in the skin",
+        );
+    }
+
+    #[test]
+    fn the_measured_constants_are_refused_when_they_drift() {
+        let refused = |joint: &str, edit: &dyn Fn(&mut Value)| {
+            read_athlete(&with_node(joint, |n| edit(&mut n["extras"])))
+        };
+        let measurement = |result: Result<Athlete, AthleteError>| {
+            matches!(result, Err(AthleteError::Measurement { .. }))
+        };
+        assert!(measurement(refused("athleteLeftHand", &|e| {
+            e["curlAxis"] = serde_json::json!([1.0, 1.0, 0.0]);
+        })));
+        assert!(measurement(refused("athleteRightHand", &|e| {
+            e["tipLengths"]["pinky"] = 0.5.into();
+        })));
         // Flesh outside the exporter's bounds, either way, or not a number.
         for value in [0.5, 0.001, -0.01] {
-            assert!(matches!(
-                refused(&|c| c["hands"]["left"]["digitFlesh"]["ring"]["pad"] = value.into()),
-                Err(AthleteError::Measurement { .. })
-            ));
+            assert!(measurement(refused("athleteLeftHand", &|e| {
+                e["digitFlesh"]["ring"]["pad"] = value.into();
+            })));
         }
-        assert!(matches!(
-            refused(&|c| c["hands"]["left"]["digitFlesh"]["thumb"]["distal"] = Value::Null),
-            Err(AthleteError::Contract(_))
-        ));
+        assert!(measurement(refused("athleteLeftHand", &|e| {
+            e["digitFlesh"]["thumb"]["distal"] = Value::Null;
+        })));
         // A station the closure does not hold.
-        assert!(matches!(
-            refused(&|c| c["hands"]["right"]["digitFlesh"]["index"]["proximal"] = 0.01.into()),
-            Err(AthleteError::Contract(_))
-        ));
-    }
-
-    #[test]
-    fn a_joint_plays_one_role() {
-        // The right leg's roles on the left leg's joints: every parent
-        // check passes, so only the claim check can refuse it.
-        let (glb, contract) = committed();
-        let contract = edited(&contract, |c| {
-            for record in c["bones"].as_array_mut().expect("bones") {
-                if record["role"].as_str().is_some_and(|r| {
-                    r.starts_with("rightUpperLeg")
-                        || r.starts_with("rightLowerLeg")
-                        || r == "rightFoot"
-                }) {
-                    let joint = record["joint"]
-                        .as_str()
-                        .expect("joint")
-                        .replace("Right", "Left");
-                    record["joint"] = joint.into();
-                }
-            }
-        });
-        refused_with(&glb, &contract, "already plays LeftUpperLeg");
-    }
-
-    #[test]
-    fn a_helper_slot_is_given_once() {
-        let (glb, contract) = committed();
-        let contract = edited(&contract, |c| {
-            let record = c["helpers"]
-                .as_array_mut()
-                .expect("helpers")
-                .iter_mut()
-                .find(|h| h["hand"] == "left" && h["digit"] == "pinky" && h["segment"] == "distal")
-                .expect("the left pinky's distal helper");
-            record["digit"] = "ring".into();
-        });
-        refused_with(&glb, &contract, "is given twice");
+        assert!(measurement(refused("athleteRightHand", &|e| {
+            e["digitFlesh"]["index"]["proximal"] = 0.01.into();
+        })));
+        // A foot without its sole landmark.
+        refused_with(
+            &with_node("athleteRightFoot", |n| {
+                n.as_object_mut().expect("node").remove("extras");
+            }),
+            "athleteRightFoot's extras",
+        );
     }
 
     #[test]
     fn the_mesh_is_skinned_by_the_skin() {
-        let (glb, contract) = with_json(|json| {
+        let glb = with_json(|json| {
             let node = json["nodes"]
                 .as_array_mut()
                 .expect("nodes")
@@ -1544,12 +1433,12 @@ mod tests {
                 .expect("the mesh node");
             node.as_object_mut().expect("node").remove("skin");
         });
-        refused_with(&glb, &contract, "not mesh 0 skinned by skin 0");
+        refused_with(&glb, "not mesh 0 skinned by skin 0");
     }
 
     #[test]
     fn the_armature_root_moves_nothing() {
-        let (glb, contract) = with_json(|json| {
+        let glb = with_json(|json| {
             let root = json["nodes"]
                 .as_array_mut()
                 .expect("nodes")
@@ -1558,57 +1447,57 @@ mod tests {
                 .expect("the armature root");
             root["translation"] = serde_json::json!([0.0, 0.1, 0.0]);
         });
-        refused_with(&glb, &contract, "is not an identity transform");
+        refused_with(&glb, "is not an identity transform");
     }
 
     #[test]
     fn inverse_binds_are_finite() {
-        let (glb, _) = committed();
+        let glb = committed();
         let skin = json_of(&glb)["skins"][0]["inverseBindMatrices"]
             .as_u64()
             .expect("inverse binds") as usize;
-        let (glb, contract) = with_element(skin, 5, &f32::NAN.to_le_bytes());
-        refused_with(&glb, &contract, "is not finite");
+        let glb = with_element(skin, 5, &f32::NAN.to_le_bytes());
+        refused_with(&glb, "is not finite");
     }
 
     #[test]
     fn the_glb_carries_no_animation() {
-        let (glb, contract) = with_json(|json| {
+        let glb = with_json(|json| {
             json["animations"] = serde_json::json!([{"channels": [], "samplers": []}]);
         });
-        refused_with(&glb, &contract, "may not use animations");
+        refused_with(&glb, "may not use animations");
     }
 
     #[test]
     fn indices_name_the_primitives_vertices() {
-        let (glb, _) = committed();
+        let glb = committed();
         let indices = json_of(&glb)["meshes"][0]["primitives"][0]["indices"]
             .as_u64()
             .expect("indices") as usize;
-        let (glb, contract) = with_element(indices, 0, &u16::MAX.to_le_bytes());
-        refused_with(&glb, &contract, "is past its");
+        let glb = with_element(indices, 0, &u16::MAX.to_le_bytes());
+        refused_with(&glb, "is past its");
     }
 
     #[test]
     fn weights_come_with_joints_of_the_skin() {
-        let (glb, contract) = with_json(|json| {
+        let glb = with_json(|json| {
             json["meshes"][0]["primitives"][0]["attributes"]
                 .as_object_mut()
                 .expect("attributes")
                 .remove("JOINTS_0");
         });
-        refused_with(&glb, &contract, "primitive has no JOINTS_0");
-        let (glb, _) = committed();
+        refused_with(&glb, "primitive has no JOINTS_0");
+        let glb = committed();
         let joints = json_of(&glb)["meshes"][0]["primitives"][0]["attributes"]["JOINTS_0"]
             .as_u64()
             .expect("joints") as usize;
-        let (glb, contract) = with_element(joints, 0, &[200]);
-        refused_with(&glb, &contract, "is past the skin's 51 joints");
+        let glb = with_element(joints, 0, &[200]);
+        refused_with(&glb, "is past the skin's 51 joints");
     }
 
     #[test]
     fn an_accessor_stays_inside_its_buffer_view() {
-        let (glb, _) = committed();
+        let glb = committed();
         let json = json_of(&glb);
         let skin = json["skins"][0]["inverseBindMatrices"]
             .as_u64()
@@ -1616,19 +1505,18 @@ mod tests {
         let view = json["accessors"][skin]["bufferView"]
             .as_u64()
             .expect("view") as usize;
-        let (glb, contract) = with_json(|json| {
+        let glb = with_json(|json| {
             let length = json["bufferViews"][view]["byteLength"]
                 .as_u64()
                 .expect("length");
             json["bufferViews"][view]["byteLength"] = (length - 64).into();
         });
-        refused_with(&glb, &contract, "overruns its buffer view");
+        refused_with(&glb, "overruns its buffer view");
     }
 
     #[test]
     fn the_rest_transforms_compose_to_the_inverse_binds() {
-        let (glb, contract) = committed();
-        let athlete = read_athlete(&glb, &contract).expect("athlete");
+        let athlete = read_athlete(&committed()).expect("athlete");
         let mut joints = athlete.joints;
         // Move one joint's rest: its binding no longer matches the GLB's skin.
         let forearm = athlete.bones[BoneRole::LeftForearm.index()];

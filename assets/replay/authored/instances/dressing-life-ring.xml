@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<InstanceTable>
+<Instance tier="1" position="17.3235 0.18 32.5808" eulerRotation="0 28.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
+<Instance tier="2" position="12.7658 0.06 9.9737" eulerRotation="0 142.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
+<Instance tier="2" position="-30.0974 0.0768 27.0998" eulerRotation="0 312.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
+<Instance tier="3" position="-37.9907 0.2131 -3.993" eulerRotation="0 264.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
+</InstanceTable>

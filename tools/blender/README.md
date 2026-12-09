@@ -174,8 +174,9 @@ normals through Blender's image API.
 **Environment** (a modelled asset: `assets/replay/authored/rowing-environment.blend`
 is its source, MIT). `export_environment.py` does not model; it opens the
 file, validates it and writes `rowing-environment.glb` (one mesh per part,
-vertex colours, no materials) and `vegetation.json` (one instance per line,
-sorted by variant and tier). The file's contract:
+vertex colours, no materials) and `instances/vegetation-<variant>.xml`, one
+Qt instance table per variant (one instance per line, sorted by tier). The
+file's contract:
 
 - a collection `rowplay-environment` holding `land` (`environment:row:terrain`,
   `far-bank`, `woodland`), `vegetation-variants` (the six variants) and
@@ -195,9 +196,8 @@ It refuses:
 - a variant with no Low instance;
 - land at or above the water inside 36.2 m, checked on every triangle, not
   only at its vertices (the outer buoy ring is at 33.3 m);
-- anything planted inside a retained web venue structure, or ground at a
-  structure's middle outside its range. The footprints are annular sectors
-  read from the vendored Ultra venue.
+- anything planted inside one of the course dressing's structures. The
+  footprints are annular sectors read from the dressing GLB's node extras.
 
 To edit the environment, open the file in Blender, change it (sculpt the
 bank, move or re-tier a tree, retint an instance), save it, and run
@@ -221,9 +221,10 @@ no materials. Two things trip the exporter:
 is its source, MIT). `export_dressing.py` does not model; it opens the file,
 validates it and writes `rowing-dressing.glb` (one mesh per structure and
 per furniture variant, its primitives split by material class, vertex
-colours, no materials) and `dressing.json` (the structures' classes, shadow
-roles and footprints, the variants' classes, and every furniture instance,
-one per line, sorted by variant and tier). The file's contract:
+colours, no materials; its glTF extras give each mesh's classes and each
+node's kind and, for a structure, its shadow roles and footprint) and
+`instances/dressing-<variant>.xml`, one Qt instance table per furniture
+variant (one instance per line, sorted by tier). The file's contract:
 
 - a collection `rowplay-dressing` holding `structures` (the fourteen in
   `STRUCTURES`: the finish tower, the start jetty, the launch and coaching
@@ -248,15 +249,17 @@ clearance; a land structure whose base does not meet the Phase 3 terrain
 (read from `rowing-environment.blend`) within -0.5 and +0.45 m, or that
 reaches deeper than a driven pile; a water structure whose floats are not
 0.2 to 0.6 m under the water or that is grounded; a bridge that does not
-land on the bank; an island outside 16.5 m; a plant (`vegetation.json`)
-inside a structure's footprint, or on the island's beach. The footprints
-are annular sectors from the structures' vertices, and the environment's
-export reads them back from `dressing.json`, so the two sources agree.
+land on the bank; an island outside 16.5 m; a plant (the vegetation's
+instance tables) inside a structure's footprint, or on the island's beach.
+The footprints are annular sectors from the structures' vertices, and the
+environment's export reads them back from the GLB's extras, so the two
+sources agree.
 
 After export it reads the GLB back and matches every primitive to its
 material slot by the sorted centroids of its triangles, which survive the
 export and the canonicalisation unchanged, and records the classes in
-primitive order: the scene passes one material per primitive in that order.
+primitive order in the mesh's extras: the scene passes one material per
+primitive in that order.
 An unmatched or ambiguous primitive refuses the export.
 
 To edit the dressing, open the file in Blender, change it (move a
@@ -264,20 +267,23 @@ bollard to another tier, re-plank a deck, reshape the tower), save it, and
 run `cargo xtask blender dressing`. The manifest's `dressing` section then records
 the file's SHA-256, the triangle counts, the instances per variant and tier,
 and the budgets; the asset tests check all of them, recount the triangles
-from the GLB against the placements and pin every budget. `build.rs` checks
-the GLB against the placements (`replay::dressing::validate_dressing` in
-rowplay-viewmodel), converts it with balsam for its mesh files alone, and
-generates `DressingScene.qml`: one Model per structure with its shadow
-roles and one material per primitive, one instanced Model per variant
-whose `InstanceList` is sorted by tier so `instanceCountOverride` selects a
-prefix; a variant with no instance at a tier is hidden by a binding.
+from the GLB and pin every budget. `build.rs` checks the GLB and reads its
+extras (`replay::dressing::validate_dressing` in rowplay-viewmodel),
+converts it with balsam for its mesh files alone, and generates
+`DressingScene.qml`: one Model per structure with its shadow roles and one
+material per primitive, one instanced Model per variant whose
+`FileInstancing` table is sorted by tier so `instanceCountOverride` selects
+a prefix; a variant with no instance at a tier is hidden by a binding.
 `RowingDressing.qml` declares the six class materials.
 
 ## Outputs and budgets
 
 Committed build outputs live in `assets/replay/authored/`, with their hashes in
-`MANIFEST.json`; `course.json` holds one buoy per line, `vegetation.json` one
-plant per line and `dressing.json` one furniture instance per line. The
+`MANIFEST.json`. Every placement set is a Qt Quick 3D instance table under
+`instances/` (`common.instance_table`), one instance per line: the buoys
+(`course.xml`), each vegetation variant and each furniture variant.
+`build.rs` checks each with `replay::instance_table` and converts it with
+Qt's `instancer` tool into the binary table `FileInstancing` loads. The
 environment's and the dressing's `.blend` sources are pinned there too. The outputs are MIT
 common assets and these scripts are GPL-3.0-or-later tooling (ADR 0002). Previews and Qt's full-resolution intermediate probes go under
 gitignored `build/`. No downloaded texture or third-party logo is required;
@@ -315,8 +321,7 @@ audit input it replaced. Follow the
 [Phase 5 work order](../../.kiro/specs/blender-05-athlete-contact/tasks.md).
 The final reviewed `.blend` owns anatomy, rig/helpers and all new skin weights.
 The exporter validates/exports it; no Python body generator or region-scaling
-adaptation of the old athlete is authorized. Ordinary builds consume committed GLB/contract data
-through Balsam. Native deformation acceptance must precede final actual-skin
+adaptation of the old athlete is authorized. Ordinary builds consume the committed GLB. Native deformation acceptance must precede final actual-skin
 contact calibration; keep the corrected Phase 5.0 equipment/reference fixed.
 [ADR 0016](../../docs/decisions/0016-authored-overcast-lighting.md) still governs
 Blender source-of-truth rules;
@@ -363,8 +368,9 @@ The generated material explicitly enables back-face culling (Blender defaults
 to double-sided materials). No macOS compatibility claim is made by this run.
 
 Qt's [IBL documentation](https://doc.qt.io/qt-6/quick3d-ibl.html) describes
-offline probe baking. The [instance list documentation](https://doc.qt.io/qt-6/qml-qtquick3d-instancelist.html)
-requires InstanceListEntry, used by the generated course component. Blender's
+offline probe baking. The [file instancing documentation](https://doc.qt.io/qt-6/qml-qtquick3d-fileinstancing.html)
+describes the instance-table XML and binary that the course, vegetation and
+dressing load. Blender's
 documentation endpoint was unavailable during that session; API names were
 checked against runtime RNA and the shipped glTF exporter instead.
 
@@ -389,15 +395,14 @@ remaining visual defects.
 
 Use the reviewed source SHA recorded in the recipe below. MANIFEST.json's
 `athlete` record names
-the Blender release the committed GLB and contract were exported with. The
+the Blender release the committed GLB was exported with. The
 exporter requires Blender 5 (any 5.x release) and refuses anything else;
 within Blender 5 another release may still write other bytes, so compare an
-export with the committed pair (below) before replacing them, and the record
+export with the committed GLB (below) before replacing it, and the record
 notes the release when you do. PyPI's `bpy` wheel of the same release gives
 the same bytes as the Blender application: the repeat export below was
-byte-identical for both files with either (Linux, 2026-12-07). The export
-writes the same bytes on every OS; the contract is UTF-8 with LF line
-endings (Windows, 2026-12-07).
+byte-identical with either (Linux, 2026-12-07). The export writes the same
+bytes on every OS (Windows, 2026-12-09).
 
 The source holds exactly two objects, `rowplayAthlete` and
 `rowplay-athlete-root`, saved in the rest pose with no action. The body is
@@ -407,18 +412,18 @@ none either.
 Pass the source SHA explicitly, rather than hashing arbitrary newly edited
 bytes to bless them. The export goes to a staging directory, keeping the
 basename: the exporter writes the GLB before it validates it, so a failed
-export never leaves the tracked GLB beside a contract from another export.
+export never replaces the tracked GLB.
 `cargo xtask blender athlete` runs the whole procedure — two staged exports,
-a byte-for-byte repeat check, then the copy over the tracked pair:
+a byte-for-byte repeat check, then the copy over the tracked GLB:
 
 ```sh
 cargo xtask blender athlete \
   --source-sha256 5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041
 ```
 
-To check the committed pair instead, export once into a staging directory
+To check the committed GLB instead, export once into a staging directory
 (`--output build/athlete-check/rowplay-athlete.glb`) and `cmp` it with the
-tracked files.
+tracked file.
 
 The exporter validates source identity, metres/axes/root, the 19 semantic
 bones and 32 hand helpers and their hierarchy, inverse binds, closed
@@ -426,22 +431,21 @@ topology, slivers, four normalized influences, eight material primitives,
 UV/albedo and no image dependencies/extensions. It rejects >75,000 triangles
 and reports the 60,000 target separately, with the other source
 measurements, on standard output. Normal builds use the committed GLB and
-contract and need no Blender.
+need no Blender.
 
-The contract, `rowplay-athlete.contract.json` (schema
-`rowplay.replay.athlete`), holds only what the GLB does not say, one record
-per line:
+Everything the app needs is in the GLB (`rowplay_viewmodel::replay::athlete`
+reads it). Joints, rest transforms, inverse binds and material parameters
+are glTF's own. A joint's role is its name: each of the 19 semantic bones
+is `athlete` and its role (`athleteLeftForearm`), each of the 32 hand
+helpers `athlete` and its hand, digit and segment
+(`athleteLeftIndexDistal`, with `athleteLeftFingers` for a hand's finger
+carrier). The constants measured on the source are the glTF `extras` of the
+joints they belong to:
 
-| Key | What it holds |
+| Joint | Its `extras` |
 | --- | --- |
-| `glb` | the exported GLB's file name, byte length and SHA-256 |
-| `bones` | the 19 semantic roles in frame order, each with its joint |
-| `helpers` | the 32 hand helpers: joint, hand, digit and segment |
-| `hands` | per hand, the palm contact, palm normal, long and curl axes and the five fingertip lengths, measured on the source's bones, and `digitFlesh`: each digit's flesh at its intermediate and distal joints and its pad, measured on the mesh (below) |
-| `feet` | per foot, the sole contact measured on the source's foot bone |
-
-Joints, rest transforms, inverse binds and material parameters are read from
-the GLB (`rowplay_viewmodel::replay::athlete`).
+| `athleteLeftHand`, `athleteRightHand` | `palmContact`, `palmNormal`, `longAxis` and `curlAxis` and the five fingertip lengths (`tipLengths`), measured on the source's bones, and `digitFlesh`: each digit's flesh at its intermediate and distal joints and its pad, measured on the mesh (below) |
+| `athleteLeftFoot`, `athleteRightFoot` | `soleContact`, measured on the source's foot bone |
 
 `digitFlesh` is how deep each digit's bone lies under its palm-side skin:
 the offset the grip closure keeps between a digit's bone points and a grip

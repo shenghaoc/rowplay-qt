@@ -79,9 +79,6 @@ pub struct ReplayBackend {
     // Tier settings resolved from (quality, sport) — the scene reads this
     // to apply shadows, MSAA, textures.
     tier_settings: serde_json::Value,
-    // The active venue's runtime plan (component URL, materials, bucketed
-    // instance groups, inventory) for the current (sport, effective tier).
-    venue_plan: serde_json::Value,
     quality_index: i64,
     // Load state: the startup validation result, then the scene's report.
     load_state: String,
@@ -97,7 +94,7 @@ pub struct ReplayBackend {
     sun_offset: Vec<f64>,
     shadow_target_height: f64,
     // Playback (Phase 5b).
-    athlete: Athlete,
+    athlete: &'static Athlete,
     solver: Option<BodySolver>,
     // Capture-walk close-up camera (T8): frames the athlete's torso and
     // hands instead of the chase view while the phase-shot walk takes a
@@ -138,9 +135,12 @@ pub struct ReplayBackend {
     /// `playbackChanged` emissions, counted the same way (the scene's tick
     /// animation runs only while `playing` says so, #93).
     playback_notify_count: u64,
-    // Per-sport finger grip table (Phase 7): helper objectName → final
-    // local rotation, solved once per sport switch and applied QML-side.
-    grip_poses: String,
+    // Per-sport finger grip table (Phase 7): the helpers' objectNames and
+    // their final local rotations, solved once per sport switch and applied
+    // QML-side.
+    grip_helpers: Vec<String>,
+    /// Four floats per helper of `grip_helpers`, the rotation's `x, y, z, w`.
+    grip_poses: Vec<f32>,
     /// Contact count of the current table ("n/m digit contacts").
     grip_contacts: String,
     // Ghost (Phase 5c); its strokes are the rival's, in `race`.
@@ -173,7 +173,6 @@ pub struct ReplayBackend {
 
 impl Default for ReplayBackend {
     fn default() -> Self {
-        let meta = assets::Meta::embedded();
         let dev_dir = assets::dev_assets_dir();
 
         // Development re-validates the on-disk pack at startup so an edited
@@ -196,7 +195,7 @@ impl Default for ReplayBackend {
             },
             None => (
                 "build".to_owned(),
-                meta.mesh_roles(),
+                mesh_roles_json(assets::library()),
                 "loading".to_owned(),
                 String::new(),
             ),
@@ -261,7 +260,7 @@ impl Default for ReplayBackend {
         let mirror_anchors = build_anchors(1);
 
         let (solver, load_state, error_text) =
-            match BodySolver::new(&athlete, assets::embedded_grip_surfaces()) {
+            match BodySolver::new(athlete, assets::embedded_grip_surfaces().clone()) {
                 Ok(solver) => (Some(solver), load_state, error_text),
                 Err(error) if load_state != "error" => {
                     logger("replay").error("replay athlete cannot be posed:", &[&error]);
@@ -269,18 +268,18 @@ impl Default for ReplayBackend {
                 }
                 Err(_) => (None, load_state, error_text),
             };
-        let equipment_layout = equipment_layout_json(&|slot| meta.leaf_bounds(slot));
-        let pole_fits = pole_leaf_fits(&|slot| meta.leaf_bounds(slot));
+        let equipment_layout = equipment_layout_json(&assets::leaf_bounds);
+        let pole_fits = pole_leaf_fits(&assets::leaf_bounds);
 
         let mut backend = ReplayBackend {
-            asset_mode: meta.asset_mode().to_owned(),
+            asset_mode: assets::ASSET_MODE.to_owned(),
             validation_mode,
             material_specs: serde_json::Value::Array(specs),
             mesh_roles,
             bone_names,
             anchors: serde_json::Value::Array(anchors),
             mirror_anchors: serde_json::Value::Array(mirror_anchors),
-            scene_names: meta.scene_names(),
+            scene_names: assets::scene_names(),
             frame_layout: frame::layout_json(),
             equipment_layout,
             speed_labels: SPEEDS
@@ -291,7 +290,6 @@ impl Default for ReplayBackend {
                 quality_from_index(AppState::get().prefs().replay_quality),
                 Sport::Rower,
             ),
-            venue_plan: serde_json::Value::Null,
             quality_index: i64::from(AppState::get().prefs().replay_quality.unwrap_or(1)),
             load_state,
             error_text,
@@ -328,7 +326,8 @@ impl Default for ReplayBackend {
             emit_count: 0,
             replay_notify_count: 0,
             playback_notify_count: 0,
-            grip_poses: String::from("{}"),
+            grip_helpers: Vec::new(),
+            grip_poses: Vec::new(),
             grip_contacts: String::from("0/0"),
             ghost_frame: Vec::new(),
             ghost_camera: CameraState::new(Sport::Rower),
@@ -349,9 +348,6 @@ impl Default for ReplayBackend {
             diag_counter: 0,
         };
         backend.refresh_palette();
-        // The tier also computes the venue plan. Without it the plan stayed
-        // Null until the first sport or tier change, so a rower workout
-        // opened first had no venue (#84).
         backend.refresh_tier();
         backend.refresh_grip();
         backend
@@ -379,14 +375,6 @@ fn quality_from_index(index: Option<u8>) -> RenderQuality {
         2 => RenderQuality::High,
         3 => RenderQuality::Ultra,
         _ => RenderQuality::Medium,
-    }
-}
-
-fn sport_name(sport: Sport) -> &'static str {
-    match sport {
-        Sport::Rower => "rower",
-        Sport::Skierg => "skierg",
-        Sport::Bike => "bike",
     }
 }
 
@@ -522,10 +510,6 @@ impl ReplayBackend {
         Member = tier_settings,
         Notify = replay_changed
     );
-    // The active venue's plan (component URL, materials, bucketed instance
-    // groups, inventory) for the current sport + effective tier; refreshed
-    // whenever either changes.
-    qproperty!("venuePlan", Member = venue_plan, Notify = replay_changed);
     qproperty!(
         "qualityIndex",
         Member = quality_index,
@@ -596,8 +580,14 @@ impl ReplayBackend {
         Member = ghost_distance_text,
         Notify = ghost_labels_changed
     );
-    // Finger grip table for the current sport (helper → final local
-    // rotation, JSON) and its contact count, solved once per sport switch.
+    // Finger grip table for the current sport (the helpers and, four floats
+    // per helper, their final local rotations `x, y, z, w`) and its contact
+    // count, solved once per sport switch.
+    qproperty!(
+        "gripHelpers",
+        Member = grip_helpers,
+        Notify = replay_changed
+    );
     qproperty!("gripPoses", Member = grip_poses, Notify = replay_changed);
     qproperty!(
         "gripContacts",
@@ -1146,7 +1136,6 @@ impl ReplayBackend {
         // than the user's selected quality_index.
         let quality = quality_from_index(Some(self.effective_quality as u8));
         self.tier_settings = tier_settings_json(quality, self.sport());
-        self.refresh_venue_plan();
     }
 
     /// Solve the finger grip table for the current sport: collect both
@@ -1160,12 +1149,13 @@ impl ReplayBackend {
         let Some(solver) = &self.solver else {
             return;
         };
-        let mut poses = serde_json::Map::new();
+        let mut helpers = Vec::new();
+        let mut poses = Vec::new();
         let mut contacts = 0;
         let mut digits = 0;
         for side in Side::BOTH {
             let table = match athlete_grip_table(
-                &self.athlete,
+                self.athlete,
                 sport,
                 side,
                 solver.hand_frame(side),
@@ -1178,28 +1168,17 @@ impl ReplayBackend {
                 }
             };
             for (helper, rotation) in &table.poses {
-                poses.insert(
-                    helper.clone(),
-                    serde_json::json!([rotation[0], rotation[1], rotation[2], rotation[3]]),
-                );
+                helpers.push(helper.clone());
+                poses.extend(rotation.map(|value| value as f32));
             }
             contacts += table.contacts;
             digits += table.digits;
         }
-        if !poses.is_empty() {
-            self.grip_poses = serde_json::Value::Object(poses).to_string();
+        if !helpers.is_empty() {
+            self.grip_helpers = helpers;
+            self.grip_poses = poses;
             self.grip_contacts = format!("{contacts}/{digits}");
         }
-    }
-
-    /// The venue plan for the current (sport, effective tier); the scene
-    /// (re)loads its venue component whenever this changes.
-    fn refresh_venue_plan(&mut self) {
-        const TIERS: [&str; 4] = ["low", "medium", "high", "ultra"];
-        let tier = TIERS[self.effective_quality.clamp(0, 3) as usize];
-        self.venue_plan = crate::replay::assets::VenueMeta::embedded()
-            .plan(sport_name(self.sport()), tier)
-            .unwrap_or(serde_json::Value::Null);
     }
 
     /// The single emission site of the per-frame notify (spec R1.3): counted
@@ -1962,7 +1941,7 @@ mod tests {
             );
         }
         assert!(
-            BodySolver::new(&athlete, assets::embedded_grip_surfaces()).is_ok(),
+            BodySolver::new(athlete, assets::embedded_grip_surfaces().clone()).is_ok(),
             "the body solver must accept the embedded athlete"
         );
     }
@@ -2074,25 +2053,6 @@ mod tests {
         assert!(replay.duration_seconds == 0.0 && replay.progress == 0.0);
         assert_eq!(replay.sport_index, 1, "the scene keeps its sport");
         assert!(!replay.advance(0.1), "no workout, no frame");
-    }
-
-    /// Issue #84: the venue plan was set only by `refresh_tier`, and nothing
-    /// called that before the first sport or tier change. A rower workout
-    /// opened first (the backend starts on the rower, so `load_workout` sees
-    /// no sport change) left the scene without a venue.
-    #[test]
-    fn the_first_rower_replay_has_its_venue_plan() {
-        seed_demo_library();
-        let mut replay = ReplayBackend::default();
-        replay.load_workout(1001);
-        assert_eq!(replay.sport_index, 0, "1001 is the demo RowErg workout");
-        let tier = ["low", "medium", "high", "ultra"][replay.effective_quality as usize];
-        assert_eq!(
-            replay.venue_plan["sport"], "rower",
-            "no rower venue plan on the first entry: {}",
-            replay.venue_plan
-        );
-        assert_eq!(replay.venue_plan["quality"], tier);
     }
 
     /// Issue #85: QML switches sport through `load_workout`, which refreshed

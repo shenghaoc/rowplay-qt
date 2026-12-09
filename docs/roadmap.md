@@ -227,7 +227,7 @@ shell, the Phase 3 environment and the Phase 4 dressing (their `.blend`
 sources, meshes and placements), and the manifest. The exception is ADR
 0021's athlete: the unchanged source snapshot
 `sources/rowplay-human-base-male-v1.4.1.blend` is CC0-1.0, and
-`rowplay-athlete.blend`, `.glb` and `.contract.json` are `MIT AND CC0-1.0`,
+`rowplay-athlete.blend` and `.glb` are `MIT AND CC0-1.0`,
 a CC0 anatomical base with MIT RowPlay modifications. The owner holds the
 copyright of the rest and its provenance is clean; being generated is not
 the reason. The Blender scripts that generate
@@ -239,10 +239,11 @@ shell is fitted to.
 
 ## Original implementation roadmap
 
-rowplay-qt ports rowplay (SvelteKit + three.js, canonical) to a cross-platform
-desktop app: Rust for all logic, Qt Bridges for Rust to QML, Qt Quick 3D for the
-replay, Qt Graphs for charts (see `docs/decisions/`). rowplay-studio (Swift) is
-the second reference for layering and golden parity fixtures.
+rowplay-qt is RowPlay's cross-platform desktop app and its lead
+implementation: Rust for all logic, Qt Bridges for Rust to QML, Qt Quick 3D
+for the replay, Qt Graphs for charts (see `docs/decisions/`). rowplay
+(SvelteKit + three.js) and rowplay-studio (Swift) are prior art read for
+behaviour (ADR 0024).
 
 Each phase lands as its own pull request from its own session. Phases 0 and 1
 were delivered together as the bootstrap PR.
@@ -545,9 +546,9 @@ Status: delivered (this PR).
   every build (ADR 0008), bundles the generated `RowPlay.ReplayAssets` module
   (`Rigs`, `Athlete`, meshes) as a third `rcc --binary` blob, validates the
   exact bytes converted with `validate_v3` (a drift fails the build with the
-  named slot) and embeds the name → role map as JSON. The GLBs are not
-  shipped; debug builds (or `ROWPLAY_REPLAY_ASSETS`) re-validate the on-disk
-  pack at startup.
+  named slot), and the app embeds the same pack and reads the name → role
+  map from it at first use. The scene never loads a GLB; debug builds (or
+  `ROWPLAY_REPLAY_ASSETS`) re-validate the on-disk pack at startup.
 - The `Replay` QML singleton (constant asset / validation mode, material
   specs, mesh roles and anchors; notify load state, sport, colour scheme,
   sky and ground colours, lane paint, sun offset and angles) and
@@ -697,8 +698,8 @@ Wayland (`cargo run -p rowplay-app`).
   splits out (a shared material used by meshes that disagree about vertex
   colours), verify every name/material/UV/colour layer survives, re-export.
   No merge-by-material, no AO baking.
-- Vendored into `assets/replay/venues/` (28 files, 9.66 MiB) with a reviewed
-  `MANIFEST.json`, SHA-256 pins in `tests/asset_hashes.rs`, rows in
+- Vendored into `assets/replay/venues/` (28 files, 9.66 MiB) with SHA-256
+  pins in `tests/asset_hashes.rs`, rows in
   `ASSET_PROVENANCE.md` and a `README.md` naming convention. The whole
   `assets/replay/` tree measures 18.29 MiB, so ADR 0011 keeps plain Git and
   raises the ADR 0009 tripwire to 100 MB on the measured numbers.
@@ -716,14 +717,15 @@ Wayland (`cargo run -p rowplay-app`).
   walkable object tree but never reach the rendered frame — found in 6b,
   recorded in qt-bridges-notes. Static instantiation is the rigs' own pattern
   and makes governor step-downs instant visibility flips.
-- Each variant is walked once on first show: contract materials (light/dark
-  base colour with live scheme re-tint, roughness/metalness, blend, unlit,
-  clearcoat from balsam's placeholder, vertex colours, double-sided), the
-  contract's instance groups as bucketed `InstanceList`s (4-shade quantisation
-  of the web's scatterTint, no custom shaders; bucketing unit-tested against
-  the vendored contracts), and tier-gated textures from a fourth rcc
-  (`Environments`): none at Low, procedural-only at Medium, the sport's sets
-  at High, plus normals at Ultra — exactly the 5c resolver.
+- Each variant is walked once on first show. balsam generates the light
+  materials from the GLB; `build.rs` writes a QML component beside balsam's
+  with each material's dark colour, vertex-colour flag and tier textures as
+  properties, and one `FileInstancing` table per instance group, each
+  instance's tint as its colour (no custom shaders, one draw per group). The
+  walk re-tints live with the scheme, assigns each group's table and binds
+  the tier-gated textures from a fourth rcc (`Environments`): none at Low,
+  procedural-only at Medium, the sport's sets at High, plus normals at
+  Ultra — exactly the 5c resolver.
 - Gate: per-sport `replay venue` inventory lines asserted **exactly** against
   the vendored contracts; `replay venue FAILED` anywhere fails the walk; the
   5c per-tier texture assertion extended with per-tier venue binding counts;
@@ -808,20 +810,6 @@ Wayland (`cargo run -p rowplay-app`).
   the full walk must reach every sport's four tiers (SkiErg's and BikeErg's
   cycle too). A twin capture that hides SkiErg's instanced draws must change
   the frame.
-- **Only the first shade bucket drew until 2026-12-06** (spec T12). Each
-  further bucket cloned its archetype Model and copied its `source`, which
-  balsam writes relative to its component. The clone resolved it against
-  `ReplayScene.qml`'s directory, found no mesh and drew nothing, and Quick
-  3D logged `Failed to find file` and `Failed to load mesh` for it: about
-  1,260 lines over 26 meshes in a full walk, which nothing checked. SkiErg
-  drew 20 / 101 / 186 / 287 of its 32 / 146 / 304 / 461 instances at Low /
-  Medium / High / Ultra. The counts in the bullet above are what the walk
-  built, and the twin's change was bucket 0's alone. A clone now copies the
-  URL resolved in the archetype's context. The draw inventory requires each
-  bucket's mesh to be its archetype's file, and the gate fails on either
-  Quick 3D message. The SkiErg captures gain the missing pines, broadleaves
-  and pine crowns; the rower and
-  BikeErg captures are unchanged.
 
 ### Phase 7 — Motion
 
@@ -867,7 +855,7 @@ layer** the port leaves at clip identity rather than rewiring the athlete.
   residual/usability gates are unchanged and hold (worst 1.6 cm row,
   3.7 cm ski at reach extremes, inside the 9 cm budget). Ghosts ride the
   same path, so their hands match the player's. The backend solves the
-  install-time finger table per sport (`Replay.gripPoses` + `gripContacts`),
+  install-time finger table per sport (`Replay.gripHelpers`, `gripPoses` + `gripContacts`),
   the scene applies it to the finger helper joints on the sport walk
   (player and ghost), and the gate requires `replay grip <sport>: 10/10
   digit contacts` per sport. *(2026-09-24: that held for SkiErg only because

@@ -326,9 +326,9 @@ const WEB_DIGITS: [(Digit, &str); 5] = [
 /// One hand's digit chains on a modelled athlete (web
 /// `collectHandDigitChains`): each helper's rest transform composed down
 /// from the hand bone, the finger carrier taken as the cup node of the
-/// chains that hang from it, and each tip's length the one the contract
+/// chains that hang from it, and each tip's length the one the exporter
 /// measured on the mesh, where the web estimates it from the distal bone.
-/// The helpers are found by the roles the contract gives them, not by name.
+/// The helpers are found by their roles (`Athlete::helper`).
 ///
 /// # Errors
 ///

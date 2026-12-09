@@ -35,8 +35,7 @@ to instant resolution rather than `chrono`'s `LocalResult`.
 ## Tests
 
 Unit tests sit beside each module and re-express the web `*.test.ts` and
-Studio `*Tests.swift` cases (with Studio-only expectations dropped where the
-web wins). Golden fixtures are exercised from `crates/rowplay-core/tests/parity.rs`
+Studio `*Tests.swift` cases, choosing between them where they disagree. Golden fixtures are exercised from `crates/rowplay-core/tests/parity.rs`
 through `rowplay-fixtures`; `crates/rowplay-fixtures/tests/manifest.rs`
 verifies every fixture's SHA-256 against `tests/fixtures/manifest.json`.
 

@@ -6,7 +6,7 @@
 //! `rowing-environment.blend` by `tools/blender/export_environment.py`. The
 //! app's build script converts it with balsam for the mesh files alone and
 //! generates the scene that draws them: the placements come from
-//! `authored/vegetation.json` and the materials from QML. A node transform
+//! the vegetation instance tables and the materials from QML. A node transform
 //! or a material in the GLB would therefore be dropped without a sound.
 //! [`validate_environment`] is the build-time gate: exactly the expected
 //! meshes, each drawn by one top-level node with no transform, every

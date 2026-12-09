@@ -125,25 +125,6 @@ pub struct VenuePackage {
     pub mesh_count: u64,
 }
 
-impl VenuePackage {
-    /// A stable, JSON-friendly inventory for the app's metadata sidecar.
-    #[must_use]
-    pub fn inventory_json(&self) -> Value {
-        serde_json::json!({
-            "sport": self.sport,
-            "quality": self.quality,
-            "seed": self.seed,
-            "nodes": self.nodes.len(),
-            "meshes": self.mesh_count,
-            "instancedMeshes": self.instance_groups.len(),
-            "instances": self.instances,
-            "materials": self.materials.len(),
-            "instanceGroups": self.instance_groups,
-            "hidden": self.hidden,
-        })
-    }
-}
-
 /// Reads and validates one venue `.glb` against its contract JSON.
 ///
 /// # Errors

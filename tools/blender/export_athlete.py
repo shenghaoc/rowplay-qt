@@ -6,8 +6,8 @@ Run with Blender, for example::
     blender -b --python tools/blender/export_athlete.py -- --source-sha256 SHA
 
 The `athlete` record of MANIFEST.json names the Blender release the
-committed GLB and contract were exported with; another release may write
-other bytes, which the asset pins then refuse.
+committed GLB was exported with; another release may write other bytes,
+which the asset pins then refuse.
 
 The saved source owns geometry, UVs, material regions, bone placement and
 weights. The exporter rejects drift before exporting. The GLB carries no
@@ -15,14 +15,14 @@ animation: Rust poses the body every frame (ADR 0022), so the export is the
 rest pose and its skin only. No Blender executable is needed by an
 application build.
 
-Beside the GLB the exporter writes `rowplay-athlete.contract.json`, which
-holds only what the GLB does not say: the role of each of the 19 semantic
-bones, the 32 hand helpers, the measured hand and sole constants and the
-GLB's own length and SHA-256. Each hand's constants include its digit flesh:
-the distance from each digit's bone to its palm-side skin at the stations the
-grip closure holds, measured on the mesh (`digit_flesh`). Joints, rest
-transforms and inverse binds are read from the GLB at build time. The
-contract is written one record per line.
+The roles of the 19 semantic bones and the 32 hand helpers are their names
+(`SEMANTIC`, `helper_rows`), which the viewmodel's `replay::athlete` holds
+too. The measured hand and sole constants are written into the GLB as the
+glTF `extras` of each hand and foot joint (`measured`). Each hand's
+constants include its digit flesh: the distance from each digit's bone to
+its palm-side skin at the stations the grip closure holds, measured on the
+mesh (`digit_flesh`). Joints, rest transforms and inverse binds are read
+from the GLB at build time.
 """
 
 import argparse
@@ -41,7 +41,6 @@ BASE_SHA = '1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457'
 ROLES = tuple('athlete-' + r for r in
               ('skin', 'fabric', 'shorts', 'footwear', 'hair', 'trim', 'eye', 'face-detail'))
 TARGET, CEILING = 60_000, 75_000
-SCHEMA = 'rowplay.replay.athlete'
 SIDES = ('left', 'right')
 
 # Every joint is named `athlete` and then its part, in camel case:
@@ -307,7 +306,7 @@ def regional_triangles(body):
     """Triangles per anatomical region, from the source's face sets.
 
     Printed with the other measurements for the source review record; the
-    contract does not carry them.
+    GLB does not carry them.
     """
     fs = body.data.attributes['.sculpt_face_set']
     hands = {9, 10, *range(64, 104)}
@@ -428,22 +427,24 @@ def validate_flesh(flesh):
                         f'digit flesh: {side} {digit} {station} is {value!r} m, outside {FLESH_RANGE}')
 
 
-def contract(doc, rig, flesh):
-    """The contract: what the GLB does not say, read from the saved source.
+def measured(doc, rig, flesh):
+    """The measured constants, as the `extras` of the joints they belong to.
 
-    Bone roles and helper roles come from the reviewed names (checked by
-    `inspect_source`); the hand and sole constants are the custom properties
-    the source review measured on the hand and foot bones, and each hand's
-    digit flesh is what `digit_flesh` measured on its mesh.
+    The skin must hold exactly the semantic bones and the helpers (checked
+    by name, as `inspect_source` checked the source). The hand and sole
+    constants are the custom properties the source review measured on the
+    hand and foot bones, and each hand's digit flesh is what `digit_flesh`
+    measured on its mesh.
     """
     skin = [doc['nodes'][i]['name'] for i in doc['skins'][0]['joints']]
     semantic = [joint for _, joint, _ in SEMANTIC]
     helpers = [joint for joint, *_ in helper_rows()]
     require(len(skin) == len(set(skin)) and set(skin) == set(semantic + helpers),
             'skin joints differ from the semantic bones and helpers')
-    hands, feet = {}, {}
+    extras = {}
     for side in SIDES:
-        bone = rig.data.bones[joint_name(side + 'Hand')]
+        name = joint_name(side + 'Hand')
+        bone = rig.data.bones[name]
         hand = {key: [float(v) for v in bone['rowplay' + field]] for key, field in [
             ('palmContact', 'PalmContact'), ('palmNormal', 'PalmNormal'),
             ('longAxis', 'LongAxis'), ('curlAxis', 'CurlAxis')]}
@@ -451,48 +452,12 @@ def contract(doc, rig, flesh):
             digit: float(rig.data.bones[helper_joint(side, digit, 'distal')]['rowplayTerminalLength'])
             for digit in DIGITS}
         hand['digitFlesh'] = flesh[side]
-        hands[side] = hand
-        foot = rig.data.bones[joint_name(side + 'Foot')]
+        extras[name] = hand
+        name = joint_name(side + 'Foot')
+        foot = rig.data.bones[name]
         require('rowplaySoleContact' in foot, 'authored sole landmark missing')
-        feet[side] = {'soleContact': [float(v) for v in foot['rowplaySoleContact']]}
-    return {
-        'schema': SCHEMA,
-        'glb': None,
-        'bones': [{'role': role, 'joint': joint} for role, joint, _ in SEMANTIC],
-        'helpers': [{'joint': joint, 'hand': side, 'digit': digit, 'segment': segment}
-                    for joint, _, side, digit, segment in helper_rows()],
-        'hands': hands,
-        'feet': feet,
-    }
-
-
-def compact(value):
-    return json.dumps(value, separators=(',', ':'), allow_nan=False)
-
-
-def write_contract(path, result):
-    """Write one record per line: top-level scalars and records inline,
-    lists and maps of records one entry per line."""
-    lines = ['{']
-    keys = list(result)
-    for k, key in enumerate(keys):
-        value = result[key]
-        tail = ',' if k + 1 < len(keys) else ''
-        if isinstance(value, list):
-            lines.append(compact(key) + ':[')
-            lines += [compact(v) + (',' if i + 1 < len(value) else '') for i, v in enumerate(value)]
-            lines.append(']' + tail)
-        elif isinstance(value, dict) and all(isinstance(v, dict) for v in value.values()):
-            lines.append(compact(key) + ':{')
-            items = list(value.items())
-            lines += [compact(name) + ':' + compact(v) + (',' if i + 1 < len(items) else '')
-                      for i, (name, v) in enumerate(items)]
-            lines.append('}' + tail)
-        else:
-            lines.append(compact(key) + ':' + compact(value) + tail)
-    lines.append('}')
-    # UTF-8 and LF on every OS: the committed contract is pinned byte for byte.
-    path.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
+        extras[name] = {'soleContact': [float(v) for v in foot['rowplaySoleContact']]}
+    return extras
 
 
 def main():
@@ -501,7 +466,7 @@ def main():
             'Blender 5 is required (any 5.x release); this is ' + bpy.app.version_string)
     # Blender's --python does not put the script's folder on sys.path.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from canonical import canonicalize_pack, bound_attributes
+    from canonical import canonicalize_pack, bound_attributes, set_extras
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-sha256', required=True)
     parser.add_argument('--output', type=Path, default=SOURCE.with_suffix('.glb'))
@@ -527,6 +492,9 @@ def main():
         export_meshopt_compression_enable=False, export_use_gltfpack=False)
     canonicalize_pack(out)
     bound_attributes(out)
+    flesh, pads = digit_flesh(body, rig)
+    stats['digitFleshPadAt'] = pads
+    set_extras(out, nodes=measured(read_glb(out)[0], rig, flesh))
     doc, binary = read_glb(out)
     stats.update(validate_output(doc, binary))
     stats['regionalTriangles'] = regional_triangles(body)
@@ -535,11 +503,6 @@ def main():
     stats['heightM'] = float(verts[:, 2].max() - verts[:, 2].min())
     arms = [rig.data.bones[joint_name(s + 'UpperArm')].head_local for s in SIDES]
     stats['shoulderJointBreadthM'] = float((arms[0] - arms[1]).length)
-    flesh, pads = digit_flesh(body, rig)
-    stats['digitFleshPadAt'] = pads
-    result = contract(doc, rig, flesh)
-    result['glb'] = {'file': out.name, 'bytes': out.stat().st_size, 'sha256': sha(out)}
-    write_contract(out.with_suffix('.contract.json'), result)
     require(sha(SOURCE) == args.source_sha256, 'export mutated the source')
     print(json.dumps({'output': str(out), 'sha256': sha(out), 'measurements': stats}, indent=2))
 

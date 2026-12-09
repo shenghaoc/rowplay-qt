@@ -7,8 +7,8 @@ author for the RowPlay family are MIT.
 
 Qt Quick 3D and Qt Graphs are available under GPLv3 only in the open-source
 Qt edition (the rest of Qt is LGPLv3). rowplay (MIT) and rowplay-studio are
-the sources of truth, and rowplay's 3D assets are MIT with a CC0 base mesh and
-CC0 material maps whose provenance is recorded upstream.
+prior art (ADR 0024), and rowplay's 3D assets are MIT with a CC0 base mesh
+and CC0 material maps whose provenance is recorded upstream.
 
 ## Decision
 

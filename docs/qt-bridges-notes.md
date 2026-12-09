@@ -977,9 +977,9 @@ that wants `qt.scenegraph.time.renderloop=true` without its user exporting
   still stands for typed or writeable values).
 - A `[build-dependencies]` entry on the workspace's own `rowplay-viewmodel`
   lets `build.rs` validate the vendored V3 pack with the same `validate_v3`
-  the app uses and embed the derived `replay_assets_meta.json` through
-  `include_str!`; the balsam module is a third `rcc --binary` blob
-  (`rowplay_replay.rcc`) registered next to the other two.
+  the app uses, on the same bytes the app embeds with `include_bytes!`; the
+  balsam module is a third `rcc --binary` blob (`rowplay_replay.rcc`)
+  registered next to the other two.
 
 ## Not qtbridge, but worth knowing
 
@@ -1000,10 +1000,9 @@ HDR in the replay. Generated HDR sources are permitted by ADR 0016; external
 HDRIs remain prohibited. On an Apple M5 under Metal, balsam baked and compacted
 both skies and the probes passed visual acceptance (`docs/blender-audit.md`).
 
-The static generated instance component must use `InstanceListEntry`, not
-`Instance`. The first integration attempt failed QML loading with the latter;
-as in note #16, the process remained alive without a usable window. It was
-stopped and no images from that run were used. An overlay name filter also
+An `InstanceList`'s entries are `InstanceListEntry`, not `Instance`: QML
+that names the latter fails to load, and as in note #16 the process stays
+alive without a usable window. An overlay name filter also
 matched material objects; it now requires a `visible` property before hiding
 the obsolete painted water overlays. Neither fault was silently ignored.
 
@@ -1040,9 +1039,9 @@ Checked in the Qt 6.11.2 sources and then in native Metal captures:
   materials or a runtime walk. `build.rs` checks that every expected file
   exists, so a naming change fails the build.
 - **`instanceCountOverride` selects a tier without re-uploading.** Each
-  variant's `InstanceList` is sorted by tier, so every tier is a prefix.
+  variant's instance table is sorted by tier, so every tier is a prefix.
   Changing the override draws fewer or more instances of the table uploaded
-  once. The export guarantees every list has a Low instance, so no count is
+  once. The export guarantees every table has a Low instance, so no count is
   zero.
 - **Instance colour multiplies the vertex colour.**
   `qssgvertexpipelineimpl.cpp` sets `qt_vertColor = attr_color` for a mesh
@@ -1093,65 +1092,44 @@ Checked in native Metal captures and in the tools' output:
   capture darkened by 8.68 % in light, from Phase 3's 1.05 % / 7.83 %. No
   bound was touched; the 1 % floor and 5 % darkening stand.
 
-### Venue instancing (#121, 2026-12-02)
+### Venue instancing (#121)
 
-Phase 6b's bucketed venue instancing never ran, from its first commit until
-#121. Audited at the issue's reproduction (workout 1001, ghost dismissed,
-seek 0.50091, Medium; Xvfb, llvmpipe, Qt 6.11.3) by dumping the live
-variant's object graph:
+Found while making the baked venues' instance groups draw (Xvfb, llvmpipe,
+Qt 6.11.3):
 
-- **The lookup could never match.** The plan's `instanceGroups` is a JSON
-  list of `{node, buckets}` (`VenuePlan::to_json`), and `walkVenue` indexed
-  it by archetype name, so `instanceGroups["environment:rower:pines"]` was
-  `undefined` for every node. Every archetype kept `instancing: null` and
-  its untinted contract material, and drew once at its own transform. That
-  is the identity, at the venue origin, for every archetype: the baker
-  premultiplies the group transform into the instance records.
-- **The dead branch named a type Qt Quick 3D does not have.**
-  `InstanceList { instances: [Instance { … }] }` fails with `Instance is not
-  a type`, and `Qt.createQmlObject` throws. The entry type is
-  `InstanceListEntry`; the Direction C pipeline note above met the same
-  error in generated QML. Had the lookup matched, the walk would have thrown
-  at its first group.
-- **The inventory logged the plan, not the scene.** `replay venue <sport>:
-  … instanced groups, … instances` counts the plan's records, so it matched
-  the contract exactly while nothing was instanced. The scene now also logs
-  a draw inventory read back from the live objects (`replay venue <sport>
-  draws <tier>`: groups drawn, replaced and broken, and the live entries'
-  transform sums), and the gate holds it against the contract.
-- **A dynamically created `InstanceList`, assigned from JavaScript to a
-  statically declared balsam Model, renders.** With the lookup and the type
-  fixed, every SkiErg and BikeErg variant draws all its groups. Hiding the
-  bucket Models changes 161,707 px of the SkiErg Medium capture by more than
-  delta 8 (the gate's twin check, Xvfb + llvmpipe; the gate asks for 2,000).
-  This is a per-case proof under the consolidated dynamic-content rule above,
-  which stands: the components themselves are static.
-- **Bucket 0 replaces the archetype's material.** The bucket Models after
-  the first must read the contract material's name from the archetype's
-  balsam placeholder before the loop: once bucket 0 is assigned, the
-  archetype carries the tinted copy, whose `objectName` is a registry key.
-  The first run of the fix failed on exactly this, and the new inventory
-  caught it as five broken groups.
-- **Corrected 2026-12-06: only bucket 0 drew.** Every further bucket was a
-  `Qt.createQmlObject("import QtQuick3D; Model {}", …)` clone that copied the
-  archetype's `source`, and balsam writes that path relative to its
-  component (`meshes/mesh_N_mesh.mesh`). Since Qt 6 a url property keeps a
-  relative URL as written and resolves it only where it is used
-  ("Changes to Qt QML", URL resolution), and Quick 3D resolves a Model's
-  `source` in the Model's own QML context. The clone's context is the one
-  `Qt.createQmlObject` ran in, `ReplayScene.qml`'s, so it looked for
-  `:/qt/qml/RowPlay/Replay/meshes/mesh_N_mesh.mesh`, logged `QSSG.warning:
-  Failed to find file` and `Failed to load mesh`, and drew nothing. Its
-  `bounds` stayed empty (minimum +FLT_MAX, maximum −FLT_MAX), while its
-  archetype's were the mesh's. The 161,707 px twin above measured bucket
-  0's draws alone, and "draws all its groups" counted the bucket Models the
-  walk built, not what they loaded. The clone now takes
-  `Qt.resolvedUrl(node.source, node)`: Qt 6.11's two-argument form resolves
-  in the context of the object it is given. The draw inventory compares
-  each bucket Model's `source`, resolved in its own context, with its
-  archetype's, and the gate fails on either Quick 3D message (spec T12). The general rule: a url read from
-  one component's object is relative to that component, so resolve it in
-  that object's context before handing it to an object created elsewhere.
+- **`Instance` is not a Qt Quick 3D type.** `InstanceList { instances:
+  [Instance { … }] }` fails with `Instance is not a type`, and
+  `Qt.createQmlObject` throws. The entry type is `InstanceListEntry`.
+- **An instancing object assigned from JavaScript to a statically declared
+  balsam Model renders.** The venue walk sets each archetype Model's
+  `instancing` to the `FileInstancing` its variant's component declares.
+  This is a per-case proof under the consolidated dynamic-content rule
+  above, which stands: the components themselves are static.
+- **`FileInstancing` reads XML instance tables as they are,** with no
+  `instancer` step: `build.rs` writes each venue group's table beside the
+  component.
+- **`FileInstancing` reads its table at the first scene sync, not when its
+  component loads.** `setSource` only marks the table dirty;
+  `getInstanceBuffer` reads the file, and `updateSpatialNode` calls it
+  during the render sync (`qquick3dinstancing.cpp`, Qt 6.11.2).
+  `instanceCount` is 0 until then, and `instanceCountChanged` announces the
+  read. A check that reads `instanceCount` when the component loads sees 0
+  for every table (it read 0 at 0.37 s and Qt announced every count at
+  0.80 s, native D3D11). On the `offscreen` platform no sync runs, so no
+  table is ever read. A table Qt cannot open draws nothing and logs
+  `QQuick3DFileInstancing::getInstanceBuffer … could not load`, which the
+  gate forbids.
+- **A url read from one component's object is relative to that
+  component.** balsam writes a Model's `source` relative to its component
+  (`meshes/mesh_N_mesh.mesh`). Since Qt 6 a url property keeps a relative
+  URL as written and resolves it only where it is used ("Changes to Qt
+  QML", URL resolution), and Quick 3D resolves a Model's `source` in the
+  Model's own QML context. A Model created elsewhere with that `source`
+  looks in its own directory, logs `QSSG.warning: Failed to find file` and
+  `Failed to load mesh`, draws nothing, and keeps empty `bounds` (minimum
+  +FLT_MAX, maximum −FLT_MAX). Resolve the url in the source object's
+  context first: Qt 6.11's `Qt.resolvedUrl(url, object)` does. The gate
+  fails on either Quick 3D message.
 
 ### Platforms and tooling
 
@@ -1541,13 +1519,11 @@ variant's object graph:
   instanced copies never rendered. The root cause was not conclusively
   isolated — it is one instance of the consolidated dynamic-content rule
   above. The workaround: a second `Rigs` balsam component for the
-  mirror-side copies (see "dual-component pattern" below). An earlier
-  version of this entry said Phase 6b's venue runtime had since applied
-  `instancing` from JavaScript successfully; that path never ran until #121
-  (see "Venue instancing" below). Since #121 it does: a dynamically created
-  `InstanceList` assigned from JavaScript to the statically declared venue
-  components renders, so the property assignment itself is not the failing
-  ingredient. What failed in Phase 5b was never isolated.
+  mirror-side copies (see "dual-component pattern" below). An instancing
+  object assigned from JavaScript to the statically declared venue
+  components renders ("Venue instancing" below), so the property
+  assignment itself is not the failing ingredient. What failed in Phase 5b
+  was never isolated.
 - **Dual-component pattern for multi-instance templates** (Phase 5b). The V3
   pack has three templates with `instances > 1` (oar-rig, ski-assembly,
   wheel-assembly) and four equipment leaves (blade, three pole parts) that

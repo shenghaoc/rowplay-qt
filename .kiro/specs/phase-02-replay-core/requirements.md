@@ -1,10 +1,8 @@
 # Phase 2 — Replay core: requirements
 
-The web app (`shenghaoc/rowplay`, pinned `011e830`) is canonical; rowplay-studio
-(pinned `3d406a5`) is the second reference and supplied the golden fixtures.
-When they disagree the web wins unless Studio's source map documents a
-deviation; every choice the Rust port makes is recorded in
-`docs/source-map.md`.
+Behaviour is read from the web app (`shenghaoc/rowplay`, at `011e830`) and
+rowplay-studio (at `3d406a5`, which supplied the golden fixtures), prior art
+rather than authorities (ADR 0024).
 
 Everything lands in `rowplay-core` as pure, Qt-free, allocation-predictable
 code: no I/O (parsers consume byte slices / strings), inputs bounded before

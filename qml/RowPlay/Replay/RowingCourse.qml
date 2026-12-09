@@ -5,7 +5,11 @@ import RowPlay.ReplayAssets
 
 Node {
     id: course
-    CourseInstances { id: placements }
+    // The buoy rings, from the exported instance table (build.rs).
+    FileInstancing {
+        id: placements
+        source: "qrc:/qt/qml/RowPlay/ReplayAssets/instances/course.bin"
+    }
     PrincipledMaterial { id: buoyMaterial; baseColor: "white"; roughness: 0.48 }
     CourseBuoy { id: buoy }
 

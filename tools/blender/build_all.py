@@ -13,7 +13,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import contact_sheet, export, linear, material, reset
+from common import contact_sheet, export, instance_table, linear, material, reset
 from probes import bake
 import export_dressing
 import export_environment
@@ -166,12 +166,6 @@ def rowing_shell(output, previews):
             "budget": shell.TRIANGLE_BUDGET}
 
 
-def course_json(entries):
-    """One buoy per line, so a moved buoy is a one-line diff."""
-    lines = (json.dumps(entry, separators=(", ", ": ")) for entry in entries)
-    return "[\n" + ",\n".join("  " + line for line in lines) + "\n]\n"
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=ROOT / "assets/replay/authored")
@@ -198,11 +192,13 @@ def main():
             report["sportSkies"], pinned = sport_skies_pack(args.output, args.balsam)
         elif args.only == "dressing":
             report["dressing"] = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
-            pinned = ["rowing-dressing.blend", "rowing-dressing.glb", "dressing.json"]
+            pinned = ["rowing-dressing.blend", "rowing-dressing.glb",
+                      *(f"instances/dressing-{v}.xml" for v in export_dressing.VARIANTS)]
         else:
             report["environment"] = export_environment.build(
                 args.output / "rowing-environment.blend", args.output)
-            pinned = ["rowing-environment.blend", "rowing-environment.glb", "vegetation.json"]
+            pinned = ["rowing-environment.blend", "rowing-environment.glb",
+                      *(f"instances/vegetation-{v}.xml" for v in export_environment.VARIANTS)]
         for name in pinned:
             data = (args.output / name).read_bytes()
             report["files"][name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
@@ -217,7 +213,9 @@ def main():
     sport_skies_report, _ = sport_skies_pack(args.output, args.balsam)
     water_report = water(args.output / "water-normal.png")
     triangles = buoy(args.output / "buoy.glb", args.previews)
-    (args.output / "course.json").write_text(course_json(placements()), encoding="utf-8", newline="\n")
+    (args.output / "instances").mkdir(exist_ok=True)
+    (args.output / "instances/course.xml").write_text(instance_table(placements()), encoding="utf-8",
+                                                      newline="\n")
     shell_report = rowing_shell(args.output / "rowing-shell.glb", args.previews)
     # Last: each opens its source file in place of the scene. The dressing
     # goes first, since the environment's export reads its footprints.

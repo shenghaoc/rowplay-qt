@@ -136,8 +136,7 @@ Windows and Linux give labelled controls an access key: Alt+letter acts,
 and the letter is underlined while Alt is held (ADR 0019). macOS has none.
 
 - A control with an access key takes its text from `Tr.m("key")`, and
-  its `Accessible.name` from `Tr.t("key")`, where the key is a web key or a
-  supplement id. `Tr.m` returns `desktop.mnemonic.key`, the text with its
+  its `Accessible.name` from `Tr.t("key")`. `Tr.m` returns `desktop.mnemonic.key`, the text with its
   `&`, on Windows and Linux, and the plain text on macOS.
 - The letters are marked in the `desktop.mnemonic.<key>` entries of
   `i18n/*.ts` (desktop supplement), one letter per language, edited by hand

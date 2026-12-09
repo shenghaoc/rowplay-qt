@@ -6,7 +6,7 @@
 //! Python exception fails the run. `assets` is the whole pack
 //! (`build_all.py`); the other build parts pass `--only <part>`; `athlete`
 //! runs `export_athlete.py` twice into staging, requires the repeat to be
-//! byte-identical, and only then replaces the tracked pair
+//! byte-identical, and only then replaces the tracked GLB
 //! (`tools/blender/README.md`, "Phase 5.4 modelled athlete"). The reviewed
 //! source's SHA-256 is the exporter's review gate, so the athlete part takes
 //! it as a required argument and never computes it from the file.
@@ -27,8 +27,8 @@ use crate::util::{self, Result};
 const USAGE: &str = "usage: cargo xtask blender \
      <assets|shell|water|environment|dressing|sport-skies|athlete> [--source-sha256 SHA]";
 
-/// The athlete's exported pair, in `build_all.py --output`'s directory.
-const ATHLETE_FILES: [&str; 2] = ["rowplay-athlete.glb", "rowplay-athlete.contract.json"];
+/// The athlete's export, under `assets/replay/authored/`.
+const ATHLETE_GLB: &str = "rowplay-athlete.glb";
 
 pub fn run(args: &[String]) -> Result<ExitCode> {
     let Some((part, rest)) = args.split_first() else {
@@ -68,7 +68,7 @@ pub fn run(args: &[String]) -> Result<ExitCode> {
 }
 
 /// Validate and export the reviewed athlete (ADR 0021): two staged exports
-/// that must repeat byte for byte before the tracked pair under
+/// that must repeat byte for byte before the tracked GLB under
 /// `assets/replay/authored/` is replaced.
 fn athlete(sha: &str) -> Result<ExitCode> {
     let root = util::repo_root();
@@ -86,29 +86,23 @@ fn athlete(sha: &str) -> Result<ExitCode> {
         let mut command = pipeline(&blender, &root, "tools/blender/export_athlete.py");
         command
             .args(["--", "--source-sha256", sha, "--output"])
-            .arg(stage.join(ATHLETE_FILES[0]));
+            .arg(stage.join(ATHLETE_GLB));
         run_to_end(&mut command)?;
     }
     let read =
         |path: &Path| std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
-    for name in ATHLETE_FILES {
-        if read(&stages[0].join(name))? != read(&stages[1].join(name))? {
-            return Err(format!(
-                "{name}: the repeat export differs from the first; the tracked pair \
-                 was not replaced"
-            )
-            .into());
-        }
+    if read(&stages[0].join(ATHLETE_GLB))? != read(&stages[1].join(ATHLETE_GLB))? {
+        return Err(format!(
+            "{ATHLETE_GLB}: the repeat export differs from the first; the tracked GLB              was not replaced"
+        )
+        .into());
     }
-    let authored = root.join("assets/replay/authored");
-    for name in ATHLETE_FILES {
-        std::fs::copy(stages[0].join(name), authored.join(name))
-            .map_err(|error| format!("{name}: {error}"))?;
-    }
-    println!(
-        "repeat export byte-identical; replaced assets/replay/authored/{} and {}",
-        ATHLETE_FILES[0], ATHLETE_FILES[1]
-    );
+    std::fs::copy(
+        stages[0].join(ATHLETE_GLB),
+        root.join("assets/replay/authored").join(ATHLETE_GLB),
+    )
+    .map_err(|error| format!("{ATHLETE_GLB}: {error}"))?;
+    println!("repeat export byte-identical; replaced assets/replay/authored/{ATHLETE_GLB}");
     Ok(ExitCode::SUCCESS)
 }
 

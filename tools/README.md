@@ -14,21 +14,12 @@ task's module docs carry the details.
 No script here executes rowplay's TypeScript: rowplay is read as source,
 never run (ADR 0020). The toolchain is Rust, shell and Blender.
 
-## Refreshing vendored files
+## Replacing vendored files
 
-The committed copies change rarely and are policed by tests, so refreshing
+The committed copies change rarely and are policed by tests, so replacing
 one is a small manual, reviewed act with standard tools: copy the file from
-the pinned `reference/` checkout (the commit in `docs/source-map.md` for
-fixtures; the asset rows of `ASSET_PROVENANCE.md` name their own upstream
-commit), hash it (`sha256sum`), and record the new hash in
+its source, hash it (`sha256sum`), and record the new hash in
 `tests/fixtures/manifest.json` / `ASSET_PROVENANCE.md` /
-`crates/rowplay-app/tests/asset_hashes.rs`, whichever pins it. The fixture
-and asset tests fail on any copy whose bytes or hash rows disagree.
-
-There are deliberately **two** rowplay pins, not one: the *session* pin in
-`docs/source-map.md` (`173c6fac`) covers the source surface read while
-porting, while the *venues/assets* pin (`011e830`, the commit those sources
-last changed at) is carried by the venue and asset rows of
-`ASSET_PROVENANCE.md`. A comment claiming either must equal the session pin
-is wrong — the split is what keeps vendored bytes stable while the session
-pin advances.
+`crates/rowplay-app/tests/asset_hashes.rs`, whichever pins it, with the
+commit it was copied from in its provenance row. The fixture and asset tests
+fail on any copy whose bytes or hash rows disagree.

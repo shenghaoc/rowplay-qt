@@ -71,7 +71,7 @@ by copying an obsolete bound or equate target parity with skin acceptance.
 The owner's decision of 2026-12-08 replaces the web's planted tip with a
 tip derived from the hand (the
 [Layer C design](../../../docs/blender-phase5-layer-c-design.md#1-the-skierg-pull)).
-That is a new law and a recorded divergence, not the old defect returning.
+That is a new law, not the old defect returning.
 
 ### Trace the full chain for all three sports
 
@@ -252,13 +252,12 @@ Phase 5.4 work so far, in the order it landed. None of it is an acceptance
 of the athlete.
 
 - [x] **The athlete's source and export.**
-  `assets/replay/authored/rowplay-athlete.blend`, `.glb` and
-  `.contract.json`; contract schema `rowplay.replay.athlete` (no version);
-  objects `rowplayAthlete` and `rowplay-athlete-root`. Exported with Blender
-  5.3.0 in the rest pose, with no animation; the repeat export is
-  byte-identical. The contract holds bone roles, helper roles, the measured
-  hand and sole constants and the GLB pin, one record per line; joints, rest
-  transforms and inverse binds are read from the GLB.
+  `assets/replay/authored/rowplay-athlete.blend` and `.glb`; objects
+  `rowplayAthlete` and `rowplay-athlete-root`. Exported in the rest pose,
+  with no animation. The GLB is the whole athlete: the bone and helper roles
+  are its joints' names, the measured hand and sole constants are the hand
+  and foot joints' glTF `extras`, and joints, rest transforms and inverse
+  binds are its skin's.
 - [x] **The body solver (ADR 0022).** `replay::body` poses the athlete from
   the step's rig pose with no clips: the trunk from the procedural avatars'
   attitudes over its bone roles, analytic two-bone IK with poles and joint
@@ -284,8 +283,8 @@ of the athlete.
   committed GLB and stop converting/packaging V4 once runtime does not need
   it. No normal-build Blender dependency, RuntimeLoader, runtime download,
   new scene discovery or additional per-frame bridge crossing.
-  - The switch: `build.rs` reads the skeleton from the athlete's GLB,
-    checks the contract's pin and converts the GLB with balsam; the app
+  - The switch: `build.rs` reads the athlete from its GLB (the skeleton,
+    the roles and the measured constants) and converts the GLB with balsam; the app
     poses it with the body solver and packs the same 19 bones into the
     frame. The scene reads the bone names from the backend
     (`Replay.boneNames`, one constant property) and binds the athlete's own
@@ -377,7 +376,7 @@ of the athlete.
     records the owner's decisions, each with its measurements and what it
     depends on. In order:
     - A, built: the digit flesh, measured on the mesh by the export and
-      written to the contract (`digitFlesh`); the closure holds each digit
+      written to the hand joints' glTF extras (`digitFlesh`); the closure holds each digit
       by its own stations, with no compression. One exception: on the
       SkiErg and the BikeErg it holds the thumb by its pad alone, not by
       its middle or end joint. The BikeErg thumb stays so: its seat is an

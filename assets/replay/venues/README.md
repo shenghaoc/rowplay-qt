@@ -16,20 +16,23 @@ procedural maps:
 rowplay-venue-<sport>-<tier>.glb    sport = rower | skierg | bike
 rowplay-venue-<sport>-<tier>.json   tier  = low | medium | high | ultra
 procedural/<map>-<size>.png
-MANIFEST.json                       reviewed size + SHA-256 of every file
 ```
 
-Low/Medium/High/Ultra differ in geometry, so all four exist. Every file is
-SHA-256-pinned in `MANIFEST.json` and in
-`crates/rowplay-app/tests/asset_hashes.rs`; a change to a venue asset is a
-reviewed, hand-made re-pin of both, and of its row in `ASSET_PROVENANCE.md`.
-The `"generator"` and `"generatedBy"` fields recorded inside the contracts and
-the manifest name the removed baker: they are part of the pinned bytes and
+Low/Medium/High/Ultra differ in geometry, so all four exist. Every file's
+size and SHA-256 are pinned in `crates/rowplay-app/tests/asset_hashes.rs`;
+a change to a venue asset is a reviewed, hand-made re-pin there and of its
+row in `ASSET_PROVENANCE.md`. The `"generator"` fields recorded inside the
+contracts name the removed baker: they are part of the pinned bytes and
 describe how the files were made, not something to run.
 
 ## Contract JSON
 
-The sidecar is what the runtime needs beyond geometry:
+The sidecar is what the scene needs beyond geometry. `build.rs` reads it
+at build time: balsam generates the light materials from the GLB, and
+`build.rs` writes, beside balsam's component, a component whose properties
+carry the dark colours, vertex-colour flags and tier textures, and one
+`FileInstancing` table per instanced group (ADR 0020). Nothing reads the
+contract at run time.
 
 - `materials`: every material name → type, light/dark base colour,
   roughness/metalness, opacity, alpha mode, vertex-colour and depth-write
@@ -52,9 +55,9 @@ The sidecar is what the runtime needs beyond geometry:
 
 ## Naming convention
 
-Every node and material is named `environment:<sport>:<thing>`, matching the
-web builder (`renderer3d.ts` / `renderer3dEnvironment.ts`), so
-`docs/source-map.md` stays greppable. The root node is
+Every node and material is named `environment:<sport>:<thing>`, the web
+builder's names (`renderer3d.ts` / `renderer3dEnvironment.ts`), which the
+bake kept. The root node is
 `venue-<sport>-<tier>`. Instance groups keep the archetype node's name, and
 the contract's `instancing` keys are those names.
 

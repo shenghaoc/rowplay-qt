@@ -30,8 +30,6 @@ use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_viewmodel::replay::pose::{geometry, rig_targets};
 
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
-const CONTRACT: &str =
-    include_str!("../../../assets/replay/authored/rowplay-athlete.contract.json");
 const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
 const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
 
@@ -53,7 +51,7 @@ fn grips(athlete: &Athlete) -> GripSurfaces {
 }
 
 fn athlete() -> (Athlete, BodySolver) {
-    let athlete = read_athlete(GLB, CONTRACT).expect("the athlete");
+    let athlete = read_athlete(GLB).expect("the athlete");
     let solver = BodySolver::new(&athlete, grips(&athlete)).expect("the body solver");
     (athlete, solver)
 }
@@ -249,7 +247,7 @@ fn a_step_does_not_depend_on_the_steps_before_it() {
         for (a, b) in forward.iter().zip(backward.iter().rev()) {
             assert_eq!(a, b, "{sport:?}");
         }
-        let fresh = read_athlete(GLB, CONTRACT).expect("the athlete");
+        let fresh = read_athlete(GLB).expect("the athlete");
         let alone = BodySolver::new(&fresh, grips(&fresh)).expect("the body solver");
         assert_eq!(
             pose(&alone, sport, 1234).locals,

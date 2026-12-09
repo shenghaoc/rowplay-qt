@@ -213,10 +213,14 @@ pub struct MeasuredGrip {
 }
 
 /// Every sport's measured grip for both hands of one athlete: what the
-/// body solver and the closure take (`build.rs` measures it and embeds it).
+/// body solver and the closure take (`build.rs` measures it and writes it
+/// as a Rust table).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GripSurfaces {
-    grips: [[MeasuredGrip; 2]; 3],
+    /// By sport (RowErg, SkiErg, BikeErg), then by hand (left, right); read
+    /// through [`GripSurfaces::grip`]. Public so that the app can compile in
+    /// the table `build.rs` writes from its measurement.
+    pub grips: [[MeasuredGrip; 2]; 3],
 }
 
 impl GripSurfaces {
@@ -947,10 +951,7 @@ mod tests {
     }
 
     fn athlete() -> Athlete {
-        let glb = asset("authored/rowplay-athlete.glb");
-        let contract = String::from_utf8(asset("authored/rowplay-athlete.contract.json"))
-            .expect("the contract is text");
-        read_athlete(&glb, &contract).expect("the athlete")
+        read_athlete(&asset("authored/rowplay-athlete.glb")).expect("the athlete")
     }
 
     fn meshes() -> GripMeshes {
@@ -1539,14 +1540,5 @@ mod tests {
                 "{sport:?}"
             );
         }
-    }
-
-    #[test]
-    fn the_measurement_survives_its_embedding() {
-        // `build.rs` embeds the measurement as JSON; it reads back exactly.
-        let surfaces = GripSurfaces::measure(&athlete(), &meshes()).expect("measured");
-        let json = serde_json::to_string(&surfaces).expect("serialised");
-        let back: GripSurfaces = serde_json::from_str(&json).expect("read back");
-        assert_eq!(back, surfaces);
     }
 }

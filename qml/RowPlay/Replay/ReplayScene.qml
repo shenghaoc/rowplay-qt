@@ -351,7 +351,7 @@ Item {
         // 6b; qt-bridges-notes) — and exactly the (sport, effective tier)
         // match is visible. Visibility flips are instant, so governor
         // step-downs swap the venue without a reload. Each variant is walked
-        // (materials, instance buckets, tier textures) once, on first show.
+        // (materials, instance tables, tier textures) once, on first show.
         Node {
             id: venueRoot
 
@@ -1419,11 +1419,11 @@ Item {
     }
 
     // Finger grip table (Phase 7): the backend solves each sport's digit
-    // closure once per sport switch and exposes the helpers' final local
-    // rotations as JSON. The clips never animate the finger helpers and the
-    // per-frame bundle only carries the 19 semantic joints, so one
-    // application per sport walk sticks. Ghost rigs share the helper names
-    // and get the same table.
+    // closure once per sport switch and exposes the helpers' names and their
+    // final local rotations, four floats each (x, y, z, w). Nothing else
+    // animates the finger helpers and the per-frame bundle only carries the
+    // 19 semantic joints, so one application per sport walk sticks. Ghost
+    // rigs share the helper names and get the same table.
     function collectNodesByName(node, map) {
         if (!node) return
         if (node.objectName && node.rotation !== undefined) map[node.objectName] = node
@@ -1432,16 +1432,14 @@ Item {
     }
 
     function walkGripHelpers() {
-        var table = {}
-        try { table = JSON.parse(Replay.gripPoses) } catch (e) { table = {} }
-        var names = Object.keys(table)
+        var names = Replay.gripHelpers
+        var q = Replay.gripPoses
         var playerMap = {}, ghostMap = {}
         collectNodesByName(athlete, playerMap)
         collectNodesByName(ghostAthlete, ghostMap)
         var found = 0, missing = []
         for (var i = 0; i < names.length; ++i) {
-            var q = table[names[i]]
-            var quat = Qt.quaternion(q[3], q[0], q[1], q[2])
+            var quat = Qt.quaternion(q[4 * i + 3], q[4 * i], q[4 * i + 1], q[4 * i + 2])
             var posed = false
             if (playerMap[names[i]] !== undefined) {
                 playerMap[names[i]].rotation = quat; posed = true
@@ -1521,27 +1519,24 @@ Item {
     // ---- Venue (Phase 6b) ----
     // The twelve baked variants are instantiated statically inside the scene
     // (venueRoot); exactly the (sport, effective tier) match is visible. Each
-    // variant is walked once — materials from the contract, bucketed
-    // InstanceLists, tier-gated textures — on first show; the walk registries
-    // live for the whole session (bounded: ~350 materials and ~70 instance
-    // lists across all twelve variants, textures shared by source).
+    // variant is walked once, on first show: balsam's materials take the
+    // scheme's colour, their vertex colours and the tier's textures from the
+    // variant's `venueMaterials`, and each instance-group archetype takes its
+    // `FileInstancing` table from `venueGroups` (build.rs writes both from the
+    // vendored contract). The registries live for the whole session, and
+    // textures are shared by source.
     // The web rower venue's nodes the authored rowing assets replace: the
     // painted water overlays (Phase 1) and the land and vegetation (Phase 3).
     readonly property var replacedVenueNode:
         /:(apron|ripple|reflection|sun-glint|mist-band|shoreline|horizon-far|horizon-mid|valley-ridges|pines|pine-trunks|broadleaves|campus-path|basin-center|finish-tower|launch-dock|regatta-pavilion|boathouse|timing-tower|course-bridge|distance-posts|wetland-boardwalk|wetland-hide)/
+    // The materials the walks styled, by variant and name, which a scheme
+    // change re-colours.
     property var venueMaterials: ({})
     property var venueTextureCache: ({})
     property var venueWalked: ({})
-    // Contract materials whose texture bindings a walk has counted, per
-    // variant: bucket tints clone a material, and the count is the
-    // contract's, one per material.
-    property var venueBindingsCounted: ({})
-    // Per variant, the bucket Models and InstanceLists the walk built, which
-    // its draw inventory reads back.
+    // Per variant, the instanced Models the walk set up, which its draw
+    // inventory reads back.
     property var venueInstanceDraws: ({})
-    // Separates a bucket Model's name from its archetype's; no venue node
-    // name contains it.
-    readonly property string venueBucketMark: "#bucket"
     property bool venueSchemeCached: false
     // The tier's normal-map flag for the walk in progress, read once per walk
     // instead of converting Replay.tierSettings for every texture slot.
@@ -1557,8 +1552,6 @@ Item {
             }
             return
         }
-        var plan = Replay.venuePlan
-        if (!plan || !plan.inventory) return
         venueWalked[key] = true
         venueSchemeCached = Replay.schemeDark
         var tiers = Replay.tierSettings
@@ -1566,12 +1559,12 @@ Item {
         // The twelve variants sit inside venueRoot in (sport asc, tier asc)
         // declaration order.
         var item = venueRoot.children[Replay.sportIndex * 4 + Replay.effectiveQuality]
-        if (!item) {
+        if (!item || item.venueMaterials === undefined) {
             failVenue("no static component for " + key)
             return
         }
         trace("venue.walk.begin", "sport=" + traceSport() + " tier=" + Replay.effectiveQuality)
-        applyVenuePlan(item, plan)
+        applyVenue(item, key)
         trace("venue.walk.end", "sport=" + traceSport() + " tier=" + Replay.effectiveQuality)
     }
 
@@ -1581,165 +1574,61 @@ Item {
         Replay.reportError("venue load failed: " + reason)
     }
 
-    // One-time tinted-hex helper: multiply the sRGB channels of "#rrggbb"
-    // by the bucket's tint (a linear scatterTint multiplier). Runs at walk
-    // time only — never per frame.
-    function tintedHex(hex, tint) {
-        var r = parseInt(hex.substr(1, 2), 16) / 255.0
-        var g = parseInt(hex.substr(3, 2), 16) / 255.0
-        var b = parseInt(hex.substr(5, 2), 16) / 255.0
-        var channel = function (value) {
-            var out = Math.min(1.0, Math.max(0.0, value))
-            return Math.round(out * 255).toString(16).padStart(2, "0")
-        }
-        return "#" + channel(r * tint[0]) + channel(g * tint[1]) + channel(b * tint[2])
+    function venueBaseColor(entry) {
+        return RowingStyle.venueColor(entry.name, Replay.schemeDark ? entry.dark : entry.light)
     }
 
-    function venueBaseColor(spec, tint, name) {
-        var hex = Replay.schemeDark ? spec.colorDark : spec.colorLight
-        hex = RowingStyle.venueColor(name, hex)
-        return tint ? tintedHex(hex, tint) : hex
-    }
-
-    // Build (or reuse) the material for one contract entry. Keys are scoped
-    // per variant: tiers bind different texture sets under the same material
-    // name, and a reused entry would carry one tier's textures into another.
-    // `tint` is set only for instance-bucket materials; `original` is the
-    // placeholder material balsam generated, which carries the authored
-    // clearcoat values the contract does not duplicate.
-    function venueMaterial(plan, variantKey, name, tint, original) {
-        var key = variantKey + "|" + name + (tint ? "#" + tint.join(",") : "")
-        if (venueMaterials[key] !== undefined)
-            return { material: venueMaterials[key].material, bindings: 0 }
-        var spec = plan.materials[name]
+    // Style one of balsam's materials from the variant's data, once per
+    // variant: its Models share balsam's materials, and a material's texture
+    // bindings count once. Returns the bindings applied.
+    function styleVenueMaterial(item, key, material) {
+        var name = material.objectName
+        if (venueMaterials[key + "|" + name] !== undefined) return 0
+        var spec = item.venueMaterials[name]
         if (spec === undefined) {
-            failVenue("plan has no material " + name)
-            return null
+            failVenue("no data for material " + name)
+            return 0
         }
-        var properties = {
-            objectName: key,
-            baseColor: Qt.color(venueBaseColor(spec, tint, name)),
-            metalness: spec.metalness,
-            roughness: spec.roughness
-        }
-        if (spec.alphaMode === "blend") {
-            properties.alphaMode = PrincipledMaterial.Blend
-            properties.opacity = spec.opacity
-        }
-        if (spec.type === "basic") properties.lighting = PrincipledMaterial.NoLighting
-        if (spec.type === "physical" && original !== undefined) {
-            properties.clearcoatAmount = original.clearcoatAmount
-            properties.clearcoatRoughnessAmount = original.clearcoatRoughnessAmount
-        }
-        if (spec.doubleSided) properties.cullMode = PrincipledMaterial.NoCulling
-        if (spec.vertexColors) properties.vertexColorsEnabled = true
-        var material = Qt.createQmlObject(
-            "import QtQuick3D; PrincipledMaterial {}", venueRoot, "venueMaterial")
-        for (var property in properties) material[property] = properties[property]
-        var bindings = bindVenueTextures(material, spec)
-        venueMaterials[key] = { material: material, spec: spec, name: name, tint: tint || null }
-        var counted = variantKey + "|" + name
-        if (venueBindingsCounted[counted] === true) bindings = 0
-        venueBindingsCounted[counted] = true
-        return { material: material, bindings: bindings }
+        var entry = { material: material, name: name, light: spec.light, dark: spec.dark }
+        venueMaterials[key + "|" + name] = entry
+        material.baseColor = Qt.color(venueBaseColor(entry))
+        if (spec.vertexColors) material.vertexColorsEnabled = true
+        return bindVenueTextures(material, spec)
     }
 
-    // Tier-gated texture binding (R3.1): instantiate exactly the bindings the
-    // contract carries for this tier's variant — none at Low (the web builds
-    // those variants with no slots at all), procedural-only at Medium, sets
-    // at High, plus normals at Ultra. Texture objects are shared across
-    // variants by source (the same Poly Haven derivative); the returned count
-    // is the bindings this walk applied. UV repeat is already baked into the
-    // GLB's UVs; textures must repeat for tiles beyond 0–1. The contract
-    // keeps the web's slot names; Qt's diffuse slot is `baseColorMap`.
+    // Tier-gated texture binding (R3.1): the variant's data holds exactly the
+    // bindings its tier makes — none at Low (the web builds those variants
+    // with no slots at all), procedural-only at Medium, sets at High, plus
+    // normals at Ultra. Texture objects are shared across variants by source
+    // (the same Poly Haven derivative). UV repeat is already baked into the
+    // GLB's UVs; textures must repeat for tiles beyond 0–1. The data keeps
+    // the web's slot names; Qt's diffuse slot is `baseColorMap`.
     function bindVenueTextures(material, spec) {
         var textures = spec.textures
         if (!textures) return 0
         var bindings = 0
         for (var slot in textures) {
-            var binding = textures[slot]
             if (slot === "normalMap" && !venueNormalMaps) continue
-            var texture = venueTextureCache[binding.source]
+            var source = textures[slot]
+            var texture = venueTextureCache[source]
             if (texture === undefined) {
                 texture = Qt.createQmlObject(
                     "import QtQuick3D; Texture { tilingModeHorizontal: Texture.Repeat; tilingModeVertical: Texture.Repeat }",
                     venueRoot, "venueTexture")
-                texture.source = binding.source
-                venueTextureCache[binding.source] = texture
+                texture.source = source
+                venueTextureCache[source] = texture
             }
-            var qmlSlot = slot === "map" ? "baseColorMap" : slot
-            material[qmlSlot] = texture
-            // Qt 6.11 renamed PrincipledMaterial.normalScale (vector2d) to
-            // normalStrength (float); the web's authored scales are uniform.
-            if (slot === "normalMap" && spec.normalScale !== undefined)
-                material.normalStrength = spec.normalScale[0]
+            material[slot === "map" ? "baseColorMap" : slot] = texture
+            if (slot === "normalMap" && spec.normalStrength !== undefined)
+                material.normalStrength = spec.normalStrength
             bindings += 1
         }
         return bindings
     }
 
-    // Turn one archetype Model into its bucketed InstanceLists. The bucket
-    // tints ride on cloned materials (no custom shaders). Returns the texture
-    // bindings the walk applied, like the plain-material branch.
-    function applyInstanceGroup(venuePlan, variantKey, node, plan) {
-        var buckets = plan.buckets
-        var bindings = 0
-        var draws = venueInstanceDraws[variantKey]
-        // The archetype's balsam material names the contract entry; bucket 0
-        // replaces it on the archetype, so read it once, before any bucket.
-        var original = node.materials[0]
-        var materialName = original.objectName
-        for (var b = 0; b < buckets.length; ++b) {
-            var bucket = buckets[b]
-            // Qt 6.11's entry type is InstanceListEntry; Qt Quick 3D has no
-            // `Instance`, and naming it fails the whole list (#121).
-            var qml = "import QtQuick3D; InstanceList { instances: ["
-            for (var i = 0; i < bucket.transforms.length; ++i) {
-                var t = bucket.transforms[i]
-                qml += "InstanceListEntry { position: Qt.vector3d(" + t[0] + "," + t[1] + "," + t[2] + ")"
-                qml += "; rotation: Qt.quaternion(" + t[6] + "," + t[3] + "," + t[4] + "," + t[5] + ")"
-                qml += "; scale: Qt.vector3d(" + t[7] + "," + t[8] + "," + t[9] + ") },"
-            }
-            qml += "] }"
-            var list = Qt.createQmlObject(qml, venueRoot, "venueInstances")
-            var built = venueMaterial(venuePlan, variantKey, materialName, bucket.tint, original)
-            if (built === null) return bindings
-            bindings += built.bindings
-            // A Model carries exactly one instancing, so each bucket draws
-            // through its own Model over the shared archetype mesh. The
-            // archetype sits at identity (the baker premultiplied the group
-            // transform into the instance records), so the clones need no
-            // transform of their own.
-            var target = node
-            if (b > 0) {
-                // Named after its archetype and bucket, which also tells the
-                // walk, still iterating this parent's children, to pass it by.
-                target = Qt.createQmlObject("import QtQuick3D; Model {}",
-                                            node.parent, "venueBucketModel")
-                target.objectName = node.objectName + venueBucketMark + b
-                // balsam writes the mesh path relative to its component
-                // (`meshes/mesh_N_mesh.mesh`), and a url property keeps it
-                // as written. Copied as is, the clone resolves it against
-                // its own context, this file's directory, where no mesh
-                // lies, and draws nothing.
-                target.source = Qt.resolvedUrl(node.source, node)
-                target.castsShadows = node.castsShadows
-                target.receivesShadows = node.receivesShadows
-                // A sibling, not a child: a hidden archetype hides its clones.
-                target.visible = node.visible
-            }
-            target.instancing = list
-            target.materials = [built.material]
-            draws.push({ group: plan.node, model: target, list: list,
-                         material: built.material, expected: bucket.transforms.length })
-        }
-        return bindings
-    }
-
-    // Walk one static venue variant: re-material every Model from the plan,
-    // and convert instance-group archetypes into bucketed instanced draws.
-    // `groups` indexes the plan's instance groups (a list) by archetype name.
-    function walkVenue(variantKey, node, plan, groups) {
+    // Walk one static venue variant: style every Model's materials, and give
+    // each instance-group archetype its table.
+    function walkVenue(item, key, node) {
         var children = node.children
         var applied = 0
         for (var i = 0; children && i < children.length; ++i) {
@@ -1750,139 +1639,86 @@ Item {
             // RowingDressing (Blender Phase 4) the structures (tower, pontoons,
             // dock, buildings, bridge, posts, boardwalk, hide) and the island.
             // Every rower venue node is therefore hidden; the walk still
-            // builds its materials, so the venue texture counts hold.
-            if (child.objectName && child.objectName.indexOf(venueBucketMark) > 0)
-                continue
+            // styles its materials, so the venue texture counts hold.
             if (replacedByRowingAssets(child))
                 child.visible = false
             if (child.instancing !== undefined && child.source !== undefined) {
-                // The web's shadow flags, before an instance group copies
-                // them onto its bucket Models (#96).
+                // The web's shadow flags (#96).
                 var shadowFlags = Replay.venueShadowFlags(child.objectName)
                 child.castsShadows = (shadowFlags & 1) !== 0
                 child.receivesShadows = (shadowFlags & 2) !== 0
-                var groupPlan = groups[child.objectName]
-                if (groupPlan !== undefined) {
-                    applied += applyInstanceGroup(plan, variantKey, child, groupPlan)
-                } else if (child.materials.length > 0) {
-                    var built = venueMaterial(plan, variantKey, child.materials[0].objectName,
-                                              null, child.materials[0])
-                    if (built === null) return applied
-                    child.materials = [built.material]
-                    applied += built.bindings
+                var group = item.venueGroups[child.objectName]
+                if (group !== undefined) {
+                    // The archetype sits at identity (the baker premultiplied
+                    // the group transform into the instance records).
+                    child.instancing = group.instancing
+                    venueInstanceDraws[key].push({ name: child.objectName, model: child,
+                                                   group: group })
                 }
+                for (var m = 0; m < child.materials.length; ++m)
+                    applied += styleVenueMaterial(item, key, child.materials[m])
             }
-            applied += walkVenue(variantKey, child, plan, groups)
+            applied += walkVenue(item, key, child)
         }
         return applied
     }
 
-    function applyVenuePlan(item, plan) {
-        var key = Replay.sportIndex + "|" + Replay.effectiveQuality
-        var groups = {}
-        for (var p = 0; p < plan.instanceGroups.length; ++p)
-            groups[plan.instanceGroups[p].node] = plan.instanceGroups[p]
+    function applyVenue(item, key) {
         venueInstanceDraws[key] = []
-        var applied = walkVenue(key, item, plan, groups)
-        var inv = plan.inventory
-        var groupCount = plan.instanceGroups.length
+        var applied = walkVenue(item, key, item)
+        var groupCount = 0
         var instances = 0
-        for (var g = 0; g < plan.instanceGroups.length; ++g) {
-            var buckets = plan.instanceGroups[g].buckets
-            for (var b = 0; b < buckets.length; ++b)
-                instances += buckets[b].transforms.length
+        for (var name in item.venueGroups) {
+            groupCount += 1
+            instances += item.venueGroups[name].instances
         }
         var sportTag = ["row", "ski", "bike"][Replay.sportIndex]
-        console.log("replay venue " + sportTag + ":", inv.nodes, "nodes,",
+        console.log("replay venue " + sportTag + ":", item.venueNodes, "nodes,",
                     groupCount, "instanced groups,", instances, "instances,",
-                    inv.materials, "materials")
+                    Object.keys(item.venueMaterials).length, "materials")
         var tierTag = ["low", "medium", "high", "ultra"][Replay.effectiveQuality] || "medium"
         console.log("replay venue " + sportTag + " textures " + tierTag + ":",
                     applied)
-        logVenueDraws(item, key, plan, sportTag, tierTag)
-    }
-
-    // The file a venue Model's mesh loads from: its source resolved against
-    // the Model's own QML context, as Quick 3D resolves it.
-    function venueMeshUrl(model) {
-        return String(Qt.resolvedUrl(model.source, model))
+        logVenueDraws(item, key, sportTag, tierTag)
     }
 
     // The venue's draw inventory (#121): what the walk left drawable, read
-    // back from the scene rather than from the plan. Each instance group is
-    // drawn (every bucket Model visible up to the variant root, instancing
-    // its own list, the live list holding the bucket's entries, drawn with
-    // the bucket's material, its mesh the archetype's file), replaced
-    // (every bucket Model hidden under a node that the authored rowing
-    // assets replace) or broken (anything else, which fails the venue). The
-    // variant root's own visibility is its selection binding, which may not
-    // have re-evaluated yet inside this notification. The transform sums run
-    // over every live entry, drawn or not, so the gate can hold them against
-    // the contract.
-    function logVenueDraws(item, key, plan, sportTag, tierTag) {
+    // back from the scene. Each of the variant's instance groups is drawn
+    // (the walk gave its Model the group's table, and the Model is visible up
+    // to the variant root), replaced (its Model hidden under a node that the
+    // authored rowing assets replace) or broken (anything else, a group the
+    // walk found no Model for included, which fails the venue). Reading a
+    // table is Qt's: a FileInstancing reads it at the first scene sync, and
+    // warns there if it cannot. The variant root's own visibility is its
+    // selection binding, which may not have re-evaluated yet inside this
+    // notification.
+    function logVenueDraws(item, key, sportTag, tierTag) {
         var draws = venueInstanceDraws[key] || []
-        var byGroup = {}
+        var found = {}
+        var shown = [0, 0], replaced = [0, 0], broken = []
         for (var d = 0; d < draws.length; ++d) {
-            var entry = draws[d]
-            if (byGroup[entry.group] === undefined) byGroup[entry.group] = []
-            byGroup[entry.group].push(entry)
-        }
-        var shown = [0, 0], replaced = [0, 0], broken = [], strayMeshes = []
-        var sums = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        for (var g = 0; g < plan.instanceGroups.length; ++g) {
-            var group = plan.instanceGroups[g]
-            var built = byGroup[group.node] || []
-            var instances = 0
-            for (var b = 0; b < group.buckets.length; ++b)
-                instances += group.buckets[b].transforms.length
-            var visible = 0, intact = built.length === group.buckets.length
-            // Bucket 0 is the archetype itself; every other bucket must load
-            // its mesh from the same file.
-            var mesh = built.length > 0 ? venueMeshUrl(built[0].model) : ""
-            for (var i = 0; i < built.length; ++i) {
-                var draw = built[i]
-                var list = draw.list
-                var drawMesh = venueMeshUrl(draw.model)
-                if (drawMesh !== mesh)
-                    strayMeshes.push(draw.model.objectName + " loads " + drawMesh)
-                intact = intact && draw.model.instancing === list
-                    && list.instanceCount === draw.expected
-                    && draw.model.materials.length === 1
-                    && draw.model.materials[0] === draw.material
-                    && drawMesh === mesh
-                var node = draw.model
-                while (node && node !== item && node.visible) node = node.parent
-                if (node === item) visible += 1
-                for (var e = 0; e < list.instances.length; ++e) {
-                    var entryItem = list.instances[e]
-                    var values = [entryItem.position.x, entryItem.position.y, entryItem.position.z,
-                                  entryItem.rotation.x, entryItem.rotation.y, entryItem.rotation.z,
-                                  entryItem.rotation.scalar,
-                                  entryItem.scale.x, entryItem.scale.y, entryItem.scale.z]
-                    for (var v = 0; v < values.length; ++v) sums[v] += values[v]
-                }
-            }
-            if (intact && visible === built.length) {
+            var draw = draws[d]
+            found[draw.name] = true
+            var node = draw.model
+            while (node && node !== item && node.visible) node = node.parent
+            if (node === item) {
                 shown[0] += 1
-                shown[1] += instances
-            } else if (intact && visible === 0 && built.every(function (draw) {
-                           return hiddenByRowingAssets(draw.model, item) })) {
+                shown[1] += draw.group.instances
+            } else if (hiddenByRowingAssets(draw.model, item)) {
                 replaced[0] += 1
-                replaced[1] += instances
+                replaced[1] += draw.group.instances
             } else {
-                broken.push(group.node)
+                broken.push(draw.name)
             }
         }
-        for (var s = 0; s < sums.length; ++s) sums[s] = sums[s].toFixed(3)
+        for (var name in item.venueGroups)
+            if (found[name] !== true) broken.push(name)
         console.log("replay venue " + sportTag + " draws " + tierTag + ":",
                     shown[0], "instanced groups,", shown[1], "instances drawn;",
                     replaced[0], "groups,", replaced[1], "instances replaced;",
-                    broken.length, "broken; transform sums", sums.join(" "))
+                    broken.length, "broken")
         if (broken.length > 0)
-            failVenue("instance groups not drawn: " + broken.join(", ")
-                      + (strayMeshes.length > 0
-                         ? "; bucket meshes not their archetype's: " + strayMeshes.join(", ")
-                         : ""))
+            failVenue("instance groups not drawn: " + broken.join(", "))
     }
 
     // The rule walkVenue hides a rower venue node by: the authored rowing
@@ -1908,11 +1744,11 @@ Item {
         return hidden && node === item
     }
 
-    // Scheme change: re-tint the retained materials in place — no re-walk.
+    // Scheme change: re-colour the styled materials in place — no re-walk.
     function retintVenue() {
         for (var key in venueMaterials) {
             var entry = venueMaterials[key]
-            entry.material.baseColor = Qt.color(venueBaseColor(entry.spec, entry.tint, entry.name))
+            entry.material.baseColor = Qt.color(venueBaseColor(entry))
         }
     }
 

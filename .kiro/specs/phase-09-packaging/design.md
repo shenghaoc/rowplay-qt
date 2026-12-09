@@ -18,8 +18,8 @@ crates except the launch probe and the Apple rpaths.
 
 `build.rs` already compiles every non-Qt runtime input into the binary:
 `qml/` (rcc), `i18n/` (lrelease + rcc), the balsam-converted rig / athlete /
-venue components and meshes (rcc), the venue textures (rcc), and the
-validated asset metadata (JSON in `OUT_DIR`, `include_str!`). The packaging
+venue components and meshes (rcc), the venue textures (rcc), and the V3
+pack and athlete GLBs Rust reads its metadata from (`include_bytes!`). The packaging
 surface is therefore exactly Qt's frameworks, plugins and QML modules. All
 three deployment tools discover QML modules by scanning import statements,
 and the shell's QML is not on disk in the package, so each tool is pointed

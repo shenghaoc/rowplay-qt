@@ -3,13 +3,13 @@
 // jetty, the pontoons, the course bridge, the campus buildings, the wetland
 // boardwalk and hide, the distance boards and the island come from
 // rowing-dressing.blend through build.rs, which generates the declarative
-// DressingScene from the exported meshes and placements; this component
+// DressingScene from the exported meshes and instance tables; this component
 // gives them their Direction C materials, one per material class. Each
 // mesh's primitives are split by class, and the scene passes the classes'
-// materials in the exporter's order. Vertex colours carry the authored
+// materials in the order the GLB lists. Vertex colours carry the authored
 // albedo, the material colour is the scheme's tint, and each furniture
 // instance's colour multiplies in. The structures cast and receive the
-// key light's shadow as the exporter records (High and Ultra only); the
+// key light's shadow as the GLB records (High and Ultra only); the
 // furniture casts none.
 import QtQuick3D
 import RowPlay.Replay

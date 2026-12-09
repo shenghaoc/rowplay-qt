@@ -39,13 +39,11 @@ rowplay-fixtures.workspace = true
 percent-encoding.workspace = true
 
 [build-dependencies]
-# build.rs validates the vendored V3 rig pack against its contract and embeds
-# the name -> material-role map (Phase 5a).
+# build.rs checks the replay assets, writes the measured grip surfaces as a
+# Rust table and turns each venue contract into QML and instance tables.
+rowplay-core.workspace = true
 rowplay-viewmodel.workspace = true
 serde_json.workspace = true
-# SHA-256 for build.rs's check that the athlete GLB and its contract come
-# from one export. Build time only; nothing of it ships.
-rowplay-fixtures.workspace = true
 # The other half of the CXX ABI pin above: cxx-gen 0.7.N beside cxx 1.0.N,
 # same patch number, bumped together.
 cxx-gen = "=0.7.198"

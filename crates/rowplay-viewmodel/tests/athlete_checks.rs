@@ -8,7 +8,6 @@
 //! goniometer or a photograph would. A change of athlete edits `current`
 //! and leaves the checks alone.
 //!
-//! - The GLB and its contract are one export.
 //! - Each wrist against the normal range of motion, per sport.
 //! - The SkiErg hand's orientation on its pole: thumb toward the top of
 //!   the grip, little finger on the tip side, palm toward the shaft, and
@@ -57,14 +56,6 @@ mod current {
     /// The drawn equipment the grip surfaces are measured on.
     const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
     const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
-    pub const CONTRACT: &str =
-        include_str!("../../../assets/replay/authored/rowplay-athlete.contract.json");
-    /// The contract key that pins the GLB this contract was exported with.
-    pub const ARTIFACT_KEY: &str = "glb";
-    pub const ARTIFACT_FILENAME: &str = "rowplay-athlete.glb";
-    /// The keys, inside that pin, of the GLB's name and length in bytes.
-    pub const ARTIFACT_NAME: &str = "file";
-    pub const ARTIFACT_BYTES: &str = "bytes";
 
     pub type Athlete = Read;
     pub type Local = JointPose;
@@ -85,7 +76,7 @@ mod current {
     }
 
     pub fn rig() -> Rig {
-        let athlete = read_athlete(GLB, CONTRACT).expect("the athlete");
+        let athlete = read_athlete(GLB).expect("the athlete");
         let meshes = GripMeshes::read(SHELL, RIGS).expect("the drawn grips");
         let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
         let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
@@ -136,8 +127,7 @@ mod current {
     }
 
     /// This athlete's joint for `joint`, on the left (`side` −1) or the
-    /// right (+1): its index in the skeleton, found by the role the
-    /// contract gives it.
+    /// right (+1): its index in the skeleton, found by its role.
     pub fn joint(athlete: &Athlete, side: f64, joint: Joint) -> usize {
         let side = if side < 0.0 { Side::Left } else { Side::Right };
         let bone = |limb| athlete.joint(BoneRole::sided(side, limb));
@@ -169,7 +159,7 @@ mod current {
         pub palm_normal: V3,
     }
 
-    /// The axes the contract measured on the mesh.
+    /// The axes measured on the mesh, which the GLB records.
     pub fn hand(athlete: &Athlete, side: f64) -> Hand {
         let side = if side < 0.0 { Side::Left } else { Side::Right };
         let measured = athlete.hands.get(side);
@@ -385,55 +375,6 @@ const WRIST_NORM: [f64; 4] = [80.0, 70.0, 20.0, 30.0];
 const FOREARM_NORM: [f64; 2] = [80.0, 80.0];
 
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
-
-fn artifact_matches(glb: &[u8], contract: &str) -> Result<(), String> {
-    let contract: serde_json::Value = serde_json::from_str(contract).map_err(|e| e.to_string())?;
-    let pin = contract
-        .get(current::ARTIFACT_KEY)
-        .ok_or_else(|| format!("the contract has no {}", current::ARTIFACT_KEY))?;
-    let filename = pin[current::ARTIFACT_NAME].as_str().ok_or("no filename")?;
-    if filename != current::ARTIFACT_FILENAME {
-        return Err(format!("the contract pins {filename}"));
-    }
-    let bytes = pin[current::ARTIFACT_BYTES]
-        .as_u64()
-        .ok_or("the pin has no byte count")?;
-    if bytes != glb.len() as u64 {
-        return Err(format!("{} bytes, the contract pins {bytes}", glb.len()));
-    }
-    let sha = pin["sha256"].as_str().ok_or("no sha256")?;
-    let actual = rowplay_fixtures::sha256_hex(glb);
-    if sha != actual {
-        return Err(format!("SHA-256 {actual}, the contract pins {sha}"));
-    }
-    Ok(())
-}
-
-/// The GLB the app packages and the contract it reads beside it come from
-/// one export: the contract pins the GLB's name, length and SHA-256.
-#[test]
-fn glb_and_contract_are_one_export() {
-    artifact_matches(current::GLB, current::CONTRACT).expect("the committed pair matches");
-
-    // Same length, one byte changed: only the hash can tell.
-    let mut edited = current::GLB.to_vec();
-    let last = edited.len() - 1;
-    edited[last] ^= 1;
-    let error = artifact_matches(&edited, current::CONTRACT).unwrap_err();
-    assert!(error.contains("SHA-256"), "{error}");
-
-    // Another file beside this contract.
-    let error = artifact_matches(&edited[..last], current::CONTRACT).unwrap_err();
-    assert!(error.contains("bytes"), "{error}");
-
-    // A contract without the pin fails closed.
-    let mut contract: serde_json::Value = serde_json::from_str(current::CONTRACT).unwrap();
-    contract
-        .as_object_mut()
-        .unwrap()
-        .remove(current::ARTIFACT_KEY);
-    assert!(artifact_matches(current::GLB, &contract.to_string()).is_err());
-}
 
 /// The largest flexion, extension, radial and ulnar deviation over the
 /// dense sweep, degrees, and the steps with either wrist outside the range.

@@ -1,8 +1,7 @@
 # Phase 1 — Core parity foundation: requirements
 
-The web app (`shenghaoc/rowplay`) is canonical; rowplay-studio is the second
-reference. When they disagree the web wins unless Studio's source map documents
-a deliberate deviation, and every divergence is recorded in `docs/source-map.md`.
+Behaviour is read from the web app (`shenghaoc/rowplay`) and rowplay-studio,
+prior art rather than authorities (ADR 0024).
 
 ## R1: Domain models and Sport mapping
 
