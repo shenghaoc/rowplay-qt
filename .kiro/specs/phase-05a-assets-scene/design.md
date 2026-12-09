@@ -26,14 +26,11 @@ workspace's own `rowplay-viewmodel` so the same validator runs at build time.
 
 ## D1 — Vendoring and hash pin
 
-`tools/vendor-replay-assets.py` (Python, stdlib only, mirroring
-`tools/vendor-fixtures.py`) copies the selected files from
-`reference/rowplay/static/replay-assets/` into `assets/replay/`, computes
-SHA-256 for each, and rewrites the vendored table in `ASSET_PROVENANCE.md`.
-It refuses to run when `reference/` is absent and fails on any hash mismatch
-against its embedded expectation table, so a refresh is an explicit act.
-`--emit-rust` prints the table as Rust literals for the test below, so a hash
-is never transcribed by hand.
+The selected files from `reference/rowplay/static/replay-assets/` are
+byte-for-byte copies under `assets/replay/`, each with its SHA-256 recorded
+in the vendored table of `ASSET_PROVENANCE.md`. A refresh is an explicit,
+reviewed act: copy, hash, re-pin (`tools/README.md`, “Refreshing vendored
+files”).
 
 `crates/rowplay-app/tests/asset_hashes.rs` holds the same expectation table as
 Rust literals and hashes the committed bytes; a walk over `assets/replay/`

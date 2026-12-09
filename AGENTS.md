@@ -8,8 +8,8 @@ SkiErg and BikeErg athletes. Rust implements all logic; Qt Bridges for Rust
 (`qtbridge`) exposes it to QML / Qt Quick; Qt Quick 3D renders the replay and
 Qt Graphs the charts. The only sources of truth are the author's two existing
 repositories: **rowplay** (web, canonical behaviour) and **rowplay-studio**
-(native macOS, layering and golden parity fixtures). The repository is public;
-history, docs and decision records matter as much as the code.
+(native macOS, layering and golden parity fixtures). The repository is public,
+and it describes what exists now: git history is the only archive.
 
 Not affiliated with Concept2. Concept2, RowErg, SkiErg and BikeErg are
 Concept2 trademarks and stay untranslated.
@@ -22,11 +22,12 @@ crates/rowplay-platform/   # services behind traits with mocks: token store, cac
 crates/rowplay-viewmodel/  # Qt-free UI logic: navigation state, locale date display, settings options, screen view models
 crates/rowplay-app/        # the binary: qtbridge backend objects, QML shell, Qt Quick 3D (build.rs runs rcc + lrelease)
 crates/rowplay-fixtures/   # dev-only loader for tests/fixtures
+crates/xtask/              # dev tasks (cargo xtask): launch-check and the Blender pipeline runner
 qml/                       # QML modules (RowPlay/qmldir, Main.qml, Theme/Tr singletons, screens) + rowplay.qrc
 assets/                    # vendored .glb / textures / icon with provenance (ASSET_PROVENANCE.md)
 packaging/                 # Phase 9 manifests: macOS Info.plist, Linux .desktop + AppStream, Windows Inno Setup script
 i18n/                      # ID-based Qt .ts catalogues, maintained directly (see "Internationalisation")
-tools/                     # asset / fixture / packaging scripts (Python, shell, Blender); tools/package/ builds the installers
+tools/                     # packaging and CI scripts (shell) + the Blender asset pipeline; tools/package/ builds the installers
 tests/fixtures/            # plain-data fixtures copied from rowplay-studio + manifest.json + PROVENANCE.md
 docs/                      # roadmap.md, source-map.md, qt-bridges-notes.md, design-system.md, decisions/ (ADRs)
 .kiro/specs/               # per-phase requirements / design / tasks
@@ -49,7 +50,7 @@ need, with provenance (source repo, path, commit, SHA-256).
 ## Build, test and development commands
 
 ```bash
-cargo build                                   # Qt-free default members (core, platform, viewmodel, fixtures)
+cargo build                                   # Qt-free default members (core, platform, viewmodel, fixtures, xtask)
 cargo test                                    # unit + fixture tests without Qt
 cargo test --workspace                        # also the app crate (needs Qt 6.11)
 ROWPLAY_KEYRING_TESTS=1 cargo test -p rowplay-platform   # opt-in OS keychain round trip
@@ -72,7 +73,6 @@ ROWPLAY_GATE_PROFILE=quick QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl \
   ROWPLAY_SMOKE_SCREENSHOT_DIR=$PWD/artifacts \
   xvfb-run -a cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture
 git diff --check
-tools/replay-entry.py --help                  # replay press-to-first-frame per sport, cold/warm caches (#67)
 tools/package/macos.sh                        # Phase 9: dist/rowplay-qt.app + .dmg (macOS)
 tools/package/linux.sh                        # Phase 9: dist/*.AppImage (Linux x86_64; xvfb-run when headless)
 pwsh tools/package/windows.ps1                # Phase 9: dist/*-setup.exe + .zip (Windows; Inno Setup 6)
@@ -178,7 +178,7 @@ each grab from the next `frameSwapped` instead of the gate timer's tick, and
 `window,swap` does both. The walk logs which path and timing ran.
 Two hooks are read in every build. `ROWPLAY_EXIT_AFTER_FRAMES=N` quits the
 shell with status 0 after N rendered frames, which is how the packaged
-release bundles are proven to start (`tools/package/launch-check.py`); it can
+release bundles are proven to start (`cargo xtask launch-check`); it can
 only shorten a run. `ROWPLAY_REPLAY_TRACE=1` adds the replay-entry trace
 (issue #67, `backend::trace`): `rowplay-trace <ms> <event> [key=value …]`
 lines on stderr from one monotonic clock, for the Replay press, the route
@@ -233,9 +233,9 @@ hooks it is compiled out of release builds.
   equipment, grip, blade-roll and venue assertions: its venue must load before the
   first sport switch and match its tier inventory. The shadow check needs
   the tier cycle's High pair, so it runs in `full` only.
-- `entry` is the replay-entry measurement (issue #67), run by
-  `tools/replay-entry.py` and not by the gate test, which refuses it: it
-  asserts nothing. After start-up it selects a demo workout, presses
+- `entry` is the replay-entry measurement (issue #67), driven by hand
+  (`ROWPLAY_REPLAY_TRACE=1`, whose stderr lines carry the timings) and not
+  by the gate test, which refuses it: it asserts nothing. After start-up it selects a demo workout, presses
   Replay, holds until eight frames have been presented and closes the
   route, once per sport named in `ROWPLAY_GATE_ENTRY` (`row`, `ski`,
   `bike`; default `row,ski,bike,row`), then quits.
@@ -369,8 +369,9 @@ Linux only. Rules:
 
   In CI, the gate's visual assertions run on the Linux leg only. Any
   release PR says what was looked at, where.
-- Icons live under `assets/icon/`, pinned like the replay assets; regenerate
-  the `.icns`/`.ico` with `tools/package/gen-icons.py` and re-pin.
+- Icons live under `assets/icon/`, pinned like the replay assets. A new
+  icon is converted with the platform's own tools and re-pinned
+  (`asset_hashes.rs`, `ASSET_PROVENANCE.md`).
 - `linux.sh` on a Fedora 44 host builds an AppImage that crashes before
   `main`: linuxdeploy corrupts the RELR-packed system libraries it deploys.
   It is a local host limitation, not an app defect. Build local comparison
@@ -389,8 +390,7 @@ The app is checked by three worker jobs and one aggregate job, and none of
 them waits for the Qt-free job: everything after `Change scope` starts at
 once.
 
-- `App walk (debug)` builds the app, verifies the CXX generator alignment,
-  and runs the unit tests and the `qml_runtime_gate`, `asset_hashes` and
+- `App walk (debug)` builds the app and runs the unit tests and the `qml_runtime_gate`, `asset_hashes` and
   `viewport_assert_selftest` binaries with the full walk and the phase
   shots off. It uploads `gate-log` and `screenshots`.
 - `App captures` runs `qml_runtime_gate` with the `captures` profile, the
@@ -463,10 +463,10 @@ runs (2026-12-02).
 
 The macOS and Windows App legs run in `.github/workflows/nightly.yml`,
 `Nightly (macOS, Windows)`: every night on `main` (skipped when the commit
-already passed a nightly), and on dispatch for any branch. They left
-per-pull-request CI because macOS arm64 runners queue for minutes and are
-sometimes never acquired (#159), and the Windows leg ran 6 to 13 minutes
-on every push. A failed night is fixed on `main` like any red check.
+already passed a nightly), and on dispatch for any branch. They are not
+per-pull-request checks: macOS arm64 runners queue for minutes and are
+sometimes never acquired (#159), and the Windows leg costs 6 to 13 minutes
+a push. A failed night is fixed on `main` like any red check.
 Dispatch the nightly on a pull request's branch before merging a change
 that is likely to break one platform only: a Qt, qtbridge, CXX or Rust
 toolchain bump, `build.rs`, `qml/+windows/`, or the
@@ -514,16 +514,12 @@ packaging scripts. Rules:
   and uploads their captures as `screenshots-windows`. They are
   informational (`continue-on-error`): the walk that counts is the
   offscreen one before it.
-- `App walk (debug)` verifies the CXX generator alignment before it builds
-  (it ran on the macOS leg until that moved to the nightly; `cargo
-  metadata` resolves every target, so Linux reads the same versions).
-  CXX-Qt generates its C++ with `cxx-gen`, which Cargo resolves apart from
+- CXX-Qt generates its C++ with `cxx-gen`, which Cargo resolves apart from
   CXX, and CXX's macro and generators write their patch number into every
-  bridge symbol. The step reads `cargo metadata --locked`, prints every
-  CXX, CXX-Qt and qtbridge version, and fails on a package resolved twice,
-  a CXX or CXX-Qt family split across versions, or a `cxx-gen` patch that
-  is not `cxx`'s. Fix the lockfile (`cargo update -p cxx-gen --precise
-  0.7.<patch>`), never delete it (bridge notes, entry 21).
+  bridge symbol, so a cxx-gen whose patch is not cxx's cannot link.
+  rowplay-app's Cargo.toml pins `cxx` and `cxx-gen` exactly, so the
+  resolver enforces the match: bump both together, to the same patch
+  number, never one alone (bridge notes, entry 21).
 
 ## Architecture boundaries
 
@@ -584,7 +580,7 @@ USDZ (0003); procedural-sky IBL, no external HDRIs, with script-generated baked
 skies allowed (0004, 0016); authored assets from reviewed generation scripts
 or, for hand-modelled ones, a reviewed `.blend` plus a deterministic export and
 validation script (0016); the web's code is read, never run, and the baked
-venues are vendored assets with no in-repo generator (0020, superseding 0010):
+venues are vendored assets with no in-repo generator (0020):
 a native builder ported from `renderer3dEnvironment.ts` by reading it is future
 work, not started. The rowing venue's land and vegetation (Blender Phase 3)
 and structures, furniture and island (Blender Phase 4) are already authored
@@ -610,8 +606,9 @@ fixture is a recording of the web's output.
   floats with a tolerance and state it in the test.
 - Fixtures under `tests/fixtures/` are plain copies of rowplay-studio's data
   (redacted Concept2 payloads and Studio-semantics helpers), never edited by
-  hand; refresh them with `tools/vendor-fixtures.py` and update
-  `PROVENANCE.md`. A new fixture is hand-authored or copied from Studio with
+  hand; refresh one by copying the file from the pinned rowplay-studio
+  checkout and recording the new SHA-256 in `manifest.json` and
+  `PROVENANCE.md` (the fixture tests verify both). A new fixture is hand-authored or copied from Studio with
   its provenance recorded; never one recorded from running the web.
 - If the web and Swift versions disagree, the web's *source* wins unless
   Studio's source map documents a deliberate deviation (for example the
@@ -638,23 +635,30 @@ fixture is a recording of the web's output.
 
 ## Blender athlete and contact work
 
+The pipeline targets Blender 5: any 5.x release, never a named minor or
+patch release, and never Blender 4 or older. `cargo xtask blender <part>`
+drives it, finding Blender through the `BLENDER` environment variable,
+`blender` on `PATH`, then the OS's standard install locations; it and the
+scripts check the major only. Where no package manager offers a 5.x build,
+use one from blender.org.
+
 Blender Phases 1–4 are complete. ADR 0017 governs the athlete/contact and
 Phase 5–7 sequence; ADR 0016 governs Blender asset sources; ADR 0002 governs
 licensing/provenance. Follow
-`.kiro/specs/blender-05-athlete-contact/tasks.md`: first correct the seat/pelvis
-reference tracked in #130, then audit the full equipment → target → bones/
-helpers → skinned hand → Qt contact chain, then audit V4 and run its
-material/normal-only experiment. Logical target parity and digit-contact
+`.kiro/specs/blender-05-athlete-contact/tasks.md`; the seat/pelvis
+correction (#130) and the equipment → target → bones/
+helpers → skinned hand → Qt contact audits are
+complete. Logical target parity and digit-contact
 counts cannot prove contact of the actual deformed skin. Locate and correct
 the owning layer; do not hide defects with arbitrary QML-node offsets.
 
-The audit/recommendation owner checkpoint is now satisfied: ADR 0021 records
+ADR 0021 satisfies the audit/recommendation owner checkpoint: it records
 the 2026-09-27 acceptance of Route 3A using only the exact reviewed CC0 Human
 Base Meshes v1.4.1 male snapshot, with a 60,000 exported-triangle target and
 75,000 hard ceiling for the whole athlete. Phase 5.4 is authorized, not
 complete; Route 4 still requires a further owner decision. Preserve the
-`gh-stack` ancestry: the decision and the authored athlete/runtime (one
-commit since the owner folded them together on 2026-12-07), then final
+`gh-stack` ancestry: the decision and the authored athlete/runtime in one
+commit, then final
 contact.
 Calibrate helpers, digit chains and contact assumptions against the final
 mesh. Modelled humans use reviewed `.blend` sources with deterministic
@@ -666,7 +670,7 @@ ADR 0022 governs how the athlete is posed: no clips, the trunk mapped
 through bone roles, analytic two-bone IK with poles and joint limits, the
 grip closure, every step a function of the step alone, and targets derived
 from the athlete's measured reach, never fitted. Raw evidence dumps stay out
-of the repository (summaries and small CSVs only), and generated JSON that
+of the repository, and generated JSON that
 stays is written one record per line.
 
 Rust owns meaning and replay truth; Qt/QML owns the runtime presentation object
@@ -913,89 +917,66 @@ push costs a CI round of about five minutes with warm caches.
   links to the CI run or its artifacts. Update a body only when its facts
   change. Pinned reference SHAs (rowplay, rowplay-studio) are the
   exception: they do not move.
-- **Capture noise is defined once, here.** Measured over five pairs of full
-  walks under CI's Linux recipe (270 capture comparisons): 3D captures
-  (`replay-*`, `phase-*`, `step5*`) differed by at most 150 scattered
-  pixels with a channel delta of at most 3, and 2D screens by at most 262
-  pixels with a delta of at most 6. The bounds add margin: **3D ≤ 250 px,
-  delta ≤ 4; 2D ≤ 400 px, delta ≤ 8.** The smoke test's capture (`smoke`)
-  has no bound. Its cube turns every frame, so identical runs differ
-  (20–26 k px on CI), and the tool skips it. `tools/capture-diff.py <before-dir>
-  <after-dir>` applies them, and reports a capture that only one side has
-  as a change. A capture within its bound is unchanged, and a
-  PR says so once, not per capture. A capture beyond it changed, and the PR
-  says why. With the quality governor running, a 3D capture can also land
-  on another tier (4–5 % of pixels, delta ~200): that is content, not
-  noise. The bounds hold for Xvfb + llvmpipe; macOS and Windows have none
-  yet, since their CI legs take no captures. The one macOS reference is a
-  single pair of native walks on the same `main` (cocoa + Metal, spec
-  T10.8): at most 664 px on a 2D screen and 144 px on a 3D capture, every
-  difference at delta 1. That is one pair, not a bound.
+- **Capture noise is measured once, here.** Over five pairs of full walks
+  under CI's Linux recipe (270 capture comparisons): 3D captures
+  (`replay-*`, `phase-*`, `step5*`) differ by at most 150 scattered pixels
+  at a channel delta of at most 3, and 2D screens by at most 262 pixels at
+  a delta of at most 6; with margin, the bounds are **3D ≤ 250 px, delta
+  ≤ 4; 2D ≤ 400 px, delta ≤ 8**. The gate's own capture assertions derive
+  their thresholds from these numbers (`backend/capture_check.rs`, the
+  shadow and tile checks). The smoke capture has no bound: its cube turns
+  every frame, so identical runs differ (20–26 k px on CI). With the
+  quality governor running, a 3D capture can also land on another tier
+  (4–5 % of pixels, delta ~200): that is content, not noise. The bounds
+  hold for Xvfb + llvmpipe; the one macOS reference is a single pair of
+  native walks on the same `main` (cocoa + Metal, spec T10.8): at most
+  664 px on a 2D screen and 144 px on a 3D capture, every difference at
+  delta 1. That is one pair, not a bound.
 - **Captures and screenshots are never committed** — not under `docs/`, not
   as evidence, not in a PR branch. CI uploads every capture on every run;
-  link the run or its artifacts instead. Evidence folders keep text
-  summaries and small CSVs only.
+  link the run or its artifacts instead.
 - **Recapture only the screens a change touches.** A change to one screen
-  needs that screen's captures compared against the base
-  (`tools/capture-diff.py <base> <branch> settings`), not the whole set. CI
-  uploads every PNG capture on every run: the `screenshots` artifact, the
-  phase shots as `screenshots-phase`, and the step-529 strip as
-  `step529-straddle`. Link that run instead of
-  re-attaching captures. The PPMs that `tools/capture-diff.py` reads are
-  not uploaded, so it compares local walks. Shared replay code
-  (`ReplayScene.qml`, the replay backend, materials, assets) touches every
-  3D capture.
+  needs that screen's captures looked at against the base, not the whole
+  set. CI uploads every PNG capture on every run: the `screenshots`
+  artifact, the phase shots as `screenshots-phase`, and the step-529 strip
+  as `step529-straddle`. Link that run instead of re-attaching captures.
+  Shared replay code (`ReplayScene.qml`, the replay backend, materials,
+  assets) touches every 3D capture. Read a pair against the capture-noise
+  bounds above; native hardware adds delta-1 dithering.
 
 ## Operational lessons
 
 Each rule exists because the failure happened.
 
 - **A port that mirrors an architecture must mirror its law, not just its
-  shape.** Issue #40 was filed as "the V4 contact architecture couples a
-  wrist snap into hand position" — and the web *does* use that architecture
-  (bone-chain IK closing a `target − R·offset` contact), so the coupling
-  looked inherited. It was not: the port aimed the chain at the contact
-  point while the web aims it at the terminal *origin* and lets the wrist
-  bone absorb the offset, and the port closed on the contract's authored
-  palm point where the web overrides it per sport. Both differences were
-  found by executing the web's own code at the time (2026-09-21), which
-  turned three weeks of architectural explanation into two arithmetic
-  errors. That route is closed (ADR 0020, the web's code is read, never
-  run), but both laws are stated in the web's source. When a defect is
+  shape.** Issue #40 looked inherited from the shared V4 contact
+  architecture but was two arithmetic errors: the port aimed the chain at
+  the contact point where the web aims it at the terminal *origin*, and
+  closed on the contract's authored palm point where the web overrides it
+  per sport. Both laws are stated in the web's source. When a defect is
   attributed to an architecture the port copies, **read the original's
   source for the law** (what the chain aims at, what it overrides per
   sport) before writing the attribution into a comment or a doc.
 - **A widened tolerance and a skipped window are the same defect wearing
-  different clothes.** The guard's two carved-out cycle windows were the
-  record of issue #40 for two phases; the fix deleted them rather than
-  re-tuning them. If a bound needs an exception, the exception is a TODO
+  different clothes** — issue #40 lived for two phases as two carved-out
+  cycle windows. If a bound needs an exception, the exception is a TODO
   with a date and an issue number, and it is deleted with the fix — never
   quietly widened.
 - **An 11x improvement is not parity, and the residual is the next issue.**
-  The issue #40 fix took the rendered hand's snap from 0.096 m to 0.0405
-  (the web's 0.0379) — close enough to read as "fixed". The oracle's own
-  residual showed it was not: the web holds its contact point exact
-  through its snaps (≤ 9.4e-7) while the port's snap still moved the
-  elbow 6.84x further than the web's at the same step (0.041073 vs
-  0.006004 at step 532), and the surviving 9 mm grip residual was passing
-  under a pre-existing 10 mm budget with ~10 % margin. Both became issues
-  (#44) rather than a claim of parity. (The ratio was first written as
-  2.1x, against the web's sweep-worst elbow step at another step: compare
-  like with like, the same step against the same step.)
-  When a fix moves a number most of the way, compare the *structure* of
-  the remaining error against whatever reference you have (that oracle was a
-  recording of the web, retired by ADR 0020; today it is the source's own
-  tests, constants and invariants), and file it by name instead of letting a
-  green assert imply the mechanism is gone.
+  Issue #40's fix read as "fixed" while the snap still moved the elbow
+  6.84x further than the web's at the same step and a 9 mm grip residual
+  passed under a pre-existing 10 mm budget; both became issues (#44), not
+  a claim of parity. When a fix moves a number most of the way, compare
+  the *structure* of the remaining error against the reference (the
+  source's own tests, constants and invariants), compare like with like
+  (the same step against the same step), and file it by name instead of
+  letting a green assert imply the mechanism is gone.
 - **A closing keyword is a scope wider than the sentence it sits in.**
   GitHub treats `close` / `fix` / `resolve` in **any tense**, followed by
   an issue reference, as closing that issue — in **commit bodies** and PR
-  descriptions alike. A commit body that filed the coupling's residue as
-  its own issue and, in the same paragraph, wrote "claimed fixed" beside
-  its number closed that issue at the merge: the parser read the phrase as
-  a closing keyword, not as prose. (The first attempt to write this lesson
-  *quoted* the offending phrase, and closed the same issue a second time —
-  quotation is not an escape, and neither are backticks.) When an issue
+  descriptions alike, in prose, quotation and backticks included — a
+  commit body and then this lesson's own first draft each closed an issue
+  that way. When an issue
   must stay open, write "tracked in", "see" or "refs" before the number,
   and never a close/fix/resolve word beside it. Check the issue list after
   a merge that names issues, and write this rule with placeholders rather
@@ -1005,85 +986,62 @@ Each rule exists because the failure happened.
   (`rg -n '^(<{7}|={7}|>{7})'`) before continuing the rebase.
 - Inside a fold rebase (`git rebase --onto` + `amend`), stage **explicit
   paths** — never `git add -A` or `git add .`. A fold runs while the working
-  tree still carries untracked build output, and `-A` has committed 30 MB of
-  linuxdeploy caches and 2,276 `dist/` files including a 64 MB AppImage into
-  otherwise-clean histories (2026-09-20, #35 review; the second sweep was
-  caught by GitHub's large-file warning at push time, not by any check of
-  ours). Run `git status --porcelain` before every commit inside a rebase,
+  tree still carries untracked build output, and `-A` has committed 30 MB
+  of packaging caches and a 64 MB AppImage into
+  otherwise-clean histories. Run `git status --porcelain` before every commit inside a rebase,
   and confirm `git branch --show-current` (or the intended detached commit)
   before every commit, amend or push.
 - A vision model's description of a capture is **not evidence**. Compute
   pixel statistics from the bytes first (region luminance and variance,
   tile-wise diffs between expected states); use a vision model only to
   corroborate what those numbers already show, never as the observation
-  that establishes a state. On 2026-09-20 a vision pass produced confident,
-  detailed descriptions of detail views and three 3D venues for captures
-  that pixel-diffing proved were identical dashboard frames whose only
-  variation was a blinking text cursor; every readout was discarded.
+  that establishes a state — one vision pass confidently described three
+  3D venues in captures that were identical dashboard frames.
 - A flat luminance sample does **not** mean an empty region — sparse text
-  on a plain background reads as flat. Confirm with a crop or a glyph-edge
-  count before concluding a pane is empty (2026-09-20: the first-launch
-  main pane, actually the styled "No stroke data" empty state, was recorded
-  as blank and the claim had to be corrected in the spec).
+  on a plain background reads as flat, and a styled empty state was once
+  recorded as a blank pane. Confirm with a crop or a glyph-edge
+  count before concluding a pane is empty.
 - A capture's colours are only as honest as its alpha. A gate grab stores
   pixels that nothing opaque covers as translucent, the PPM beside it keeps
-  their bare colour, and `PIL.Image.convert("RGB")` drops alpha without
-  compositing — so a 10 % grey hairline read back as pure black
-  (2026-09-23, the unmerged HIG pass; an `xwd` capture of the screen
-  showed the grey, and painting the grab root cured it; see #61). Check
+  their bare colour, and an RGB conversion that drops alpha without
+  compositing once read a 10 % grey hairline as pure black (#61). Check
   that a capture's alpha is 255 everywhere before reading its colours, and
   when a colour looks wrong, capture the screen as well before blaming the
   code.
 - Compare a measurement with its threshold **unrounded**. WCAG does not
-  round: 4.496:1 fails 4.5:1. The design system's contrast table printed
-  two decimals, so the PM5 duration colour on the light grouped surface
-  read "4.50" and stood in four stacked PRs before a four-decimal read
-  caught it (2026-09-23; the surface moved one step, to `#F4F5F7`). Two of
-  the table's passing figures had been rounded up as well. Assert on the
+  round: 4.496:1 fails 4.5:1, and a contrast table printed at two decimals
+  let a failing "4.50" stand through four stacked PRs. Assert on the
   raw value, and state measured figures truncated, never rounded up.
-- A fix aimed at one configuration is checked in all the others. The
-  narrow-window fixes of the design-system stack were driven at 150 % text
-  in the minimum window and passed every test, yet they changed the
-  default size three times (2026-09-23): the settings quality control grew
-  16 px, because a `FontMetrics` measure had never depended on its font
-  and a new `Layout` binding read it early; a sync button moved a pixel
-  off the grid, placed by a `Flow`; and the new splits table clipped its
-  last column, because Qt Quick Layouts round fractional widths up. The
-  first two surfaced only in a pixel diff of the default-size captures
-  against the heads before the fixes, the third only once that view was
-  captured at all. After fixing one size, scheme or language, capture the
+- A fix aimed at one configuration is checked in all the others — the
+  design-system stack's 150 %-text fixes passed every test yet changed
+  the default size three times, each visible only in a pixel diff of
+  another configuration's captures. After fixing one size, scheme or
+  language, capture the
   others, diff them against the head before the fix, and look at every
   difference, explained ones included: beyond the known run-to-run glyph
   noise, each is a finding until checked.
 - `pkill -f <pattern>` matches your own shell's command line, because the
-  pattern appears in it — twice this killed the driving script mid-run
-  (same family as `git add -A`: a command whose scope is wider than the
-  mental model of it). Kill by PID: record `$!` or read it from
+  pattern appears in it — twice this killed the driving script mid-run.
+  Kill by PID: record `$!` or read it from
   `pgrep -x <process-name>`, then `kill <pid>`.
 - A capture handed to a third-party vision/describe service leaves this
   machine and may be retained there. Only send captures whose contents you
-  would publish; the 2026-09-20 T9 captures carried demo workout data only,
-  and that is the bar.
+  would publish; demo workout data is the bar.
 - A failure that does not reproduce is recorded as **unexplained**, never
   dismissed as "flake" — not reproducing is what flakiness does, so the word
-  asserts a mechanism nobody demonstrated. Name what was checked, what the
-  suspected interference was, and leave the cause open (2026-09-20: one
-  per-commit-gate execution failed once and passed unchanged on re-run;
-  recorded in the QML gate's docs together with the gate's real hermeticity
-  boundary — it defaults to `offscreen` but keeps a caller-provided
-  `QT_QPA_PLATFORM`, so local runs after visual work are session-dependent
-  where CI's clean Xvfb is not. The same record shows what checking the
-  environment buys: the failing exec had `QT_QPA_PLATFORM` unset (offscreen
-  — the session-dependence path excluded as the cause), and because the
-  gate chain piped `cargo test` through a counting grep, the failing
-  test's name and output were discarded — nothing to compare a recurrence
-  against.
+  asserts a mechanism nobody demonstrated. Name what was checked and the
+  suspected interference, keep the failing command's own output (a
+  counting grep once discarded the failing test's name — nothing to
+  compare a recurrence against), and leave the cause open. The gate's
+  hermeticity boundary matters here: it defaults to `offscreen` but keeps
+  a caller-provided `QT_QPA_PLATFORM`, so local runs after visual work
+  are session-dependent where CI's clean Xvfb is not.
 - Check **exit codes, not output patterns**. A check that greps a command's
   output for failure markers passes whenever the command never got far
   enough to emit them: a `cargo test` compile error produces no
   `test result: FAILED` lines, so a counting grep reports zero and
-  succeeds (2026-09-20: the ad-hoc per-commit rebase gate used exactly
-  that idiom). Verified by grep that it appears nowhere in
+  succeeds — an ad-hoc per-commit gate once passed a compile error that
+  way. The idiom appears nowhere in
   `.github/workflows/` or `tools/`; the one output grep in `tools/`
   (`macos.sh`'s `otool | grep -F`) is the safe orientation — it fails the
   build on the *presence* of a leak signature, not on the absence of a
@@ -1091,7 +1049,7 @@ Each rule exists because the failure happened.
 - **A native walk needs a screen that is awake, an active window and a
   frontmost one.** On Plasma the screen locker engages after five idle minutes
   (nobody touches the machine during a gate), and a locked session stops frame
-  callbacks to every window: random gates ran out every hold (2026-09-30). A
+  callbacks to every window: random gates ran out every hold. A
   window KWin maps behind another starves the same way. Keep the window
   frontmost and the screen awake (`org.freedesktop.ScreenSaver.Inhibit` holds
   Plasma's locker off for the run), and read the "holds that ran out their
@@ -1100,8 +1058,7 @@ Each rule exists because the failure happened.
   text a 1200 px window is the medium width class and the sidebar is a modal
   drawer, so the date-range step (which assumed the sidebar beside the content)
   failed, and a modal drawer keeps every shortcut behind it quiet until its exit
-  animation ends (still visible 205 ms after Escape). The macOS 150 % matrix
-  never met this because it never ran that step there. A native validation of
+  animation ends (still visible 205 ms after Escape). A native validation of
   UI work runs the full gate at 150 % text as well as at the default.
 - **`root.forceActiveFocus()` does not take focus back from a Tab-reached list
   view.** A test that moves focus must restore it and check that it did (the
@@ -1110,15 +1067,14 @@ Each rule exists because the failure happened.
   contract noticed. Shortcuts also fire only in an active window, which a display
   with no window manager (Xvfb) never has: the contract says it was skipped there,
   and a skip anywhere else is a failure.
-- **Native hardware captures carry delta-1 dithering the Xvfb bound was not
-  measured on** (two same-tree runs on Fedora KDE, hardware GL: 2D up to 450 px,
-  3D up to 76 px, never above delta 1). The capture-noise bounds in "Working
-  efficiently" hold for Xvfb + llvmpipe only; allow for that dithering before
-  reading a native pair.
-- **A comparison baseline is a commit, never a branch name.** The retired KDE
-  acceptance harness compared the branch with "the checkout on `main`", which is
-  the baseline only until the first layer of the stack merges; after that `main`
-  contains the change, every comparison is against itself, and forty must-change
-  rules fail at once. Name the baseline commit, prove a checkout by its SHA (a
+- **Native hardware captures carry delta-1 dithering that Xvfb pairs do
+  not** (two same-tree runs on Fedora KDE, hardware GL: 2D up to 450 px,
+  3D up to 76 px, never above delta 1); allow for it before reading a
+  native pair.
+- **A comparison baseline is a commit, never a branch name.** A check that
+  compares with "the checkout on `main`" has its baseline only until the
+  first layer of the stack merges; after that `main` contains the change,
+  every comparison is against itself, and every must-change
+  rule fails at once. Name the baseline commit, prove a checkout by its SHA (a
   detached worktree is the intended one) and record that commit beside the
   evidence, so it is judged by what it was taken at.

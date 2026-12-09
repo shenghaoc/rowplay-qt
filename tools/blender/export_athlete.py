@@ -497,6 +497,8 @@ def write_contract(path, result):
 
 def main():
     import bpy
+    require(bpy.app.version[0] == 5,
+            'Blender 5 is required (any 5.x release); this is ' + bpy.app.version_string)
     # Blender's --python does not put the script's folder on sys.path.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from canonical import canonicalize_pack, bound_attributes

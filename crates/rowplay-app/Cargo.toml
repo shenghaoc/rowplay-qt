@@ -21,6 +21,13 @@ qtbridge = { workspace = true, features = ["serde_json"] }
 # (ADR 0018, qt-bridges-notes #23). Linux only in use; declared for every
 # target because the crate already links it everywhere through qtbridge.
 cxx-qt-lib.workspace = true
+# CXX's macro and generators write their patch number into every bridge
+# symbol (cxxbridge1$198$...), and Cargo resolves cxx-gen apart from CXX
+# (cxx-qt-build asks only for a 0.7 range), so C++ from a cxx-gen whose
+# patch is not cxx's cannot link (docs/qt-bridges-notes.md, entry 21).
+# These exact pins make the resolver enforce the match: bump both together,
+# to the same patch number, 1.0.N beside 0.7.N (cxx-gen below).
+cxx = "=1.0.198"
 serde_json.workspace = true
 chrono.workspace = true
 
@@ -39,6 +46,9 @@ serde_json.workspace = true
 # SHA-256 for build.rs's check that the athlete GLB and its contract come
 # from one export. Build time only; nothing of it ships.
 rowplay-fixtures.workspace = true
+# The other half of the CXX ABI pin above: cxx-gen 0.7.N beside cxx 1.0.N,
+# same patch number, bumped together.
+cxx-gen = "=0.7.198"
 
 [lints]
 workspace = true

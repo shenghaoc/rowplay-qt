@@ -145,7 +145,7 @@ fn gate_profile() -> Profile {
         Ok("captures") => Profile::Captures,
         Ok("entry") => panic!(
             "the entry profile is the replay-entry measurement (issue #67) and asserts \
-             nothing: run it with tools/replay-entry.py"
+             nothing: run the app with it by hand (ROWPLAY_REPLAY_TRACE=1)"
         ),
         Ok(other) => panic!(
             "unknown ROWPLAY_GATE_PROFILE {other:?}: use \"full\", \"quick\" or \"captures\""
@@ -1914,7 +1914,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     let combined = format!("{stdout}\n{stderr}");
     // Keep the whole log and the walk's timing before any assertion can
     // fail: a slow or failing walk is only diagnosable from them (CI
-    // uploads the log; a passing walk used to leave nothing behind).
+    // uploads the log from passing walks too).
     if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_ARTIFACT_DIR") {
         std::fs::create_dir_all(&dir).expect("create artifact directory");
         std::fs::write(Path::new(&dir).join("gate-log.txt"), &combined).expect("save the gate log");
@@ -2304,7 +2304,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
 
     // #79: the finished ghost race's verdict names the rival session by its
     // date and distance, as the web's `fmtDate` / `fmtDistance` (demo 1002:
-    // the 5000 m steady piece of 24 May 2026). It used to read "You beat
+    // the 5000 m steady piece of 24 May 2026); empty labels read "You beat
     // your   by …". The whole English sentence is the web's template: the
     // rival's distance in km and the margin in metres, never a second unit.
     // Only the full walk races a ghost.
@@ -2555,9 +2555,9 @@ fn quat_rotate(quat: [f64; 4], vector: [f64; 3]) -> [f64; 3] {
 /// oar-rig quaternion followed by `sign · roll` about the leaf's x (the
 /// shaft), with the left leaf's sign −1 and z reflection, the right's +1
 /// and no reflection (`equipment::BLADE_ROLL_SIGNS`, `BLADE_LEAF_SCALES`).
-/// Those signs were once pinned against the web's rendered blades by a
-/// run-derived fixture (ADR 0020 retired it); here they
-/// are taken as reported, and the shots' anatomy checks them independently:
+/// Those signs are taken as reported — no run-derived fixture pins them
+/// against the web's rendered blades (ADR 0020) —
+/// and the shots' anatomy checks them independently:
 /// at mid-drive (roll 90°) each blade is squared — its drive face (the
 /// leaf's +y) level and turned to the stern (+z) and its long edge (the
 /// authored +z, reflected on the left) pointing down — and at mid-recovery
@@ -2683,9 +2683,9 @@ fn assert_blade_roll(combined: &str, grabs: &[&str]) {
 /// hull roll alone tilts it: the roll is `asin(Δy / span)`.
 ///
 /// The bound, 0.0145 rad (0.83°), is this port's own limit, set from the
-/// largest damped roll measured over the 54 buried samples of the retired
-/// `replay-hull-roll-parity.json` (0.01446 rad; ADR 0020 removed that
-/// run-derived fixture). Undamped, the same samples rolled up to
+/// largest damped roll measured over 54 buried samples of the driven web
+/// (0.01446 rad; a route ADR 0020 closes — the repository holds no such
+/// fixture). Undamped, the same samples rolled up to
 /// 0.0723 rad, and the port's undamped mid-drive shot rolled 0.037 rad,
 /// sinking the left blade 0.13 m and floating the right. The positions pass
 /// through f32, under 1e-6 rad over the 5 m span.

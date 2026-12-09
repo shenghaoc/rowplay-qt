@@ -464,7 +464,7 @@ blade and lifts the starboard one clear of the water, in the Phase 1 capture
 as in this one. The blades never square, because the port does not apply the
 frame's blade roll (tracked in #129).
 
-Two independent `make blender-shell` builds on this Mac were byte-identical to
+Two independent runs of the shell export on this Mac were byte-identical to
 each other and to the committed file.
 
 ### Validation (Apple M5, macOS 27.0, Qt 6.11.2, Rust 1.98.1)
@@ -643,7 +643,7 @@ trees and shrubs. Bucket clones now inherit their archetype's visibility. The
 island shows only when the comparison camera pulls back with a ghost.
 `RowingStyle` gives grass, lawn, canopy, shrubs and reeds one green, which now
 reaches only the island. Its lawn, trees and shrubs, which have shared that
-green since Phase 1, take the authored lawn tone and no longer read as a
+green since Phase 1, take the authored lawn tone and do not read as a
 bright green disc beside the new banks.
 
 **Shadows.** The High shadow check first dropped from Phase 2's 41,342 px
@@ -664,14 +664,13 @@ twins).
 
 ### Runtime invariants
 
-`compare.py` checks all 18 controlled states per scheme against the Phase 2
+All 18 controlled states per scheme were checked against the Phase 2
 parent: pose frame without its sequence counter, grip table and tier. They
 match exactly in light and in blue hour. The same replay state, grabbed at two
 wall-clock times (`style-medium` and `motion-000`), renders 0 differing pixels
 before and after, in both schemes. Nothing in the water or the environment
 moves on its own clock. The only motion is the replay's own camera, whose
-frames are unchanged. `compare.py` now asserts this on either pixel path:
-Pillow and numpy where they are installed, FFmpeg otherwise.
+frames are unchanged.
 
 Phase 1's "water band" patch at (0, 420) lies across the far bank and the sky
 in the current layout, so it now sits on near water at (0, 1150). Its
@@ -894,7 +893,7 @@ models nothing.
 ### Concept, in Blender and then in Qt
 
 The concept was built in Blender 5.2.2 LTS in the context the replay draws
-(`review_environment.py` now draws the dressing in place of the web
+(a review scene drawing the dressing in place of the web
 structures, with zone views and close-ups), from the approved chase view,
 the zone views and the structure close-ups, then judged in Qt on the Apple
 M5 (Cocoa/Metal). Three rounds:
@@ -952,7 +951,7 @@ so the gate's venue texture counts hold.
 
 ### Runtime invariants
 
-`compare.py` checks all 18 controlled states per scheme against the Phase 3
+All 18 controlled states per scheme were checked against the Phase 3
 parent: pose frame without its sequence counter, grip table and tier. They
 match exactly in light and in blue hour, and so do the 33 lap and zone
 states of the audit probe (51 states per scheme in all) and the 25 states

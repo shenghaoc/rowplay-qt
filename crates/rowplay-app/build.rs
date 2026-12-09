@@ -737,7 +737,7 @@ fn build_environment(
     rowplay_viewmodel::replay::environment::validate_environment(&bytes).unwrap_or_else(|error| {
         panic!(
             "authored/rowing-environment.glb fails its contract: {error}; \
-             re-export it with `make blender-environment`"
+             re-export it with `cargo xtask blender environment`"
         )
     });
     // The validator holds the land parts and variants the GLB must carry;
@@ -932,7 +932,7 @@ fn build_dressing(
         .unwrap_or_else(|error| {
             panic!(
                 "authored/rowing-dressing.glb fails its contract: {error}; \
-                 re-export it with `make blender-dressing`"
+                 re-export it with `cargo xtask blender dressing`"
             )
         });
 

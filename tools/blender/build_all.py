@@ -182,6 +182,8 @@ def main():
                         help="rebuild one part alone and re-pin it in MANIFEST.json: shell (Phase 2), "
                              "water or environment (Phase 3), dressing (Phase 4), sport-skies (issue #67)")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    if bpy.app.version[0] != 5:
+        sys.exit("Blender 5 is required (any 5.x release); this is " + bpy.app.version_string)
     args.output.mkdir(parents=True, exist_ok=True)
     print("Blender", bpy.app.version_string, "seed", SEED)
     if args.only != "all":

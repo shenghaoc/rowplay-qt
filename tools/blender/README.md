@@ -6,23 +6,36 @@ a Low-tier simplification reference. See ADR 0016.
 
 ## Build
 
+The pipeline targets Blender 5: any 5.x release, never a named minor or
+patch, and never Blender 4 or older. The entry points and `cargo xtask
+blender` check the major only and refuse anything else. Where no package
+manager offers a 5.x build, use one from blender.org.
+
 Source `.envrc` for Qt 6.11.2, then:
 
 ```sh
-make blender-assets BLENDER=/path/to/blender
-# macOS: BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
-make blender-shell BLENDER=...   # the shell and oars alone (Phase 2)
-make blender-water BLENDER=...   # the water normal alone (Phase 3)
-make blender-environment BLENDER=...   # export the environment from its .blend (Phase 3)
-make blender-dressing BLENDER=...   # export the course dressing from its .blend (Phase 4)
-make blender-sport-skies BLENDER=...   # the SkiErg and BikeErg skies alone (issue #67)
+cargo xtask blender assets        # the whole authored pack
+cargo xtask blender shell         # the shell and oars alone (Phase 2)
+cargo xtask blender water         # the water normal alone (Phase 3)
+cargo xtask blender environment   # export the environment from its .blend (Phase 3)
+cargo xtask blender dressing      # export the course dressing from its .blend (Phase 4)
+cargo xtask blender sport-skies   # the SkiErg and BikeErg skies alone (issue #67)
+cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend (Phase 5)
 ```
+
+The task finds Blender through the `BLENDER` environment variable, then
+`blender` on `PATH`, then the OS's standard install locations (Windows:
+`Blender Foundation\Blender 5*` under Program Files; macOS:
+`/Applications/Blender.app/Contents/MacOS/Blender`), and accepts any
+Blender 5.
 
 Each `--only` mode rebuilds one part and re-pins just its files in
 `MANIFEST.json`, so the other assets keep the bytes of the machine that made
 them.
 
-The target uses factory startup and `--python-exit-code 1`. `build_all.py`
+Every part runs Blender in the background with factory startup,
+`PYTHONHASHSEED=0` and `--python-exit-code 1`, so a Python exception fails
+the run. `build_all.py`
 rebuilds the entire new authored pack, including the rower's two skies and
 the four SkiErg and BikeErg skies, their Qt-prefiltered probes, the water normal map, buoy mesh, placement records and hash manifest.
 The pre-existing vendored athlete/equipment/venues remain governed by their
@@ -58,9 +71,10 @@ Rectangle is 100 units wide, explicitly accounted for by `RowingWater.qml`.
 
 ## SkiErg and BikeErg skies (issue #67)
 
-`sport_skies.py` computes the four skies the replay used to generate at run
-time with Qt Quick 3D's `ProceduralSkyTextureData`: SkiErg and BikeErg, each
-in the light and the dark scheme. It reimplements the formula of Qt 6.11.3's
+`sport_skies.py` computes the four skies Qt Quick 3D's
+`ProceduralSkyTextureData` would generate at run time: SkiErg and BikeErg,
+each in the light and the dark scheme (the replay loads these committed
+probes instead, issue #67). It reimplements the formula of Qt 6.11.3's
 `proceduralskytexturedata.cpp` (the sRGB conversion, the horizon-to-top and
 ground curves, the one-degree sun disc and its 100-degree glow, the
 generator's defaults) at the replay's Medium size, 1024 by 512, from the
@@ -83,24 +97,24 @@ again. When the palette changes, the test fails until the matching `SKIES`
 entries carry the new values and the skies are regenerated:
 
 ```sh
-make blender-sport-skies BLENDER=/path/to/blender
+cargo xtask blender sport-skies
 ```
 
 balsam needs a display for its OpenGL context. On a headless Linux machine,
 wrap the command in `xvfb-run -a` (with `LIBGL_ALWAYS_SOFTWARE=1`, llvmpipe).
 Without the Blender application, PyPI's `bpy` module runs the same script.
-Install the release in MANIFEST.json's top-level `blender` field, into a
-Python that wheel supports:
+Install a Blender 5 wheel, into a Python it supports:
 
 ```sh
-python3 -m venv /tmp/bpy && /tmp/bpy/bin/pip install "bpy==<release>"
+python3 -m venv /tmp/bpy && /tmp/bpy/bin/pip install "bpy==5.*"
 PYTHONHASHSEED=0 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a /tmp/bpy/bin/python \
   tools/blender/build_all.py -- --only sport-skies --balsam "$(qmake -query QT_HOST_BINS)/balsam"
 ```
 
-The committed skies were made that way on Linux (that `bpy` release, Qt
-6.11.3 balsam, llvmpipe). Two runs gave identical bytes, and that balsam
-reproduces the committed `overcast.ktx` from `overcast.hdr` byte for byte.
+The committed skies were made that way on Linux (the `bpy` release
+MANIFEST.json records, Qt 6.11.3 balsam, llvmpipe). Two runs gave identical
+bytes, and that balsam reproduces the committed `overcast.ktx` from
+`overcast.hdr` byte for byte.
 
 The probes have the rower's 128 px faces, where Quick 3D's run-time
 prefilter made 512 px ones. So the sky box's horizon line is softer than it
@@ -124,9 +138,9 @@ the oarlock pivots, the grip the hands close on, and the blade leaf's origin.
   triangles as drawn: the boat and seat once, the oar rig and blade once per
   side. The app hides the V3 pack's rowing nodes and walks these instead.
   The V3 pack stays vendored and pinned.
-- **Fit.** The seat, rails, floor and stretcher were fitted in Phase 2 to the
-  old athlete (removed; git history is the archive). That athlete was skinned
-  with the replay's own pose frames over one stroke, and the fit is recorded
+- **Fit.** The seat, rails, floor and stretcher were fitted in Phase 2 to
+  the athlete the app drew then, skinned
+  with the replay's own pose frames over one stroke; the fit is recorded
   in `docs/blender-audit.md`, "Phase 2". Phase 6 fits the boat to the athlete.
   The generator refuses a cockpit part that pokes through the hull at any seat
   position, and a fin that shows above the water at the top of the bob.
@@ -139,7 +153,7 @@ the oarlock pivots, the grip the hands close on, and the blade leaf's origin.
 - **Budget.** `build_all.py` refuses more than 60,000 triangles as drawn
   before export, and `build.rs` refuses it again from the GLB.
 
-`make blender-shell` rebuilds only this pack and re-pins it in `MANIFEST.json`
+`cargo xtask blender shell` rebuilds only this pack and re-pins it in `MANIFEST.json`
 (its `shell` section records the Blender version and the triangle counts). The
 other authored assets keep their Linux build. The shell was generated on
 macOS; two independent builds there were byte-identical. The
@@ -186,8 +200,8 @@ It refuses:
   read from the vendored Ultra venue.
 
 To edit the environment, open the file in Blender, change it (sculpt the
-bank, move or re-tier a tree, retint an instance), save it, and run `make
-blender-environment`. The manifest's `environment` section then records the
+bank, move or re-tier a tree, retint an instance), save it, and run
+`cargo xtask blender environment`. The manifest's `environment` section then records the
 file's SHA-256, the triangle counts, the instances per variant and tier, and the
 budgets; the asset tests check all of them, recount the triangles from the
 GLB and pin every budget. `build.rs` checks the GLB itself
@@ -247,7 +261,7 @@ An unmatched or ambiguous primitive refuses the export.
 
 To edit the dressing, open the file in Blender, change it (move a
 bollard to another tier, re-plank a deck, reshape the tower), save it, and
-run `make blender-dressing`. The manifest's `dressing` section then records
+run `cargo xtask blender dressing`. The manifest's `dressing` section then records
 the file's SHA-256, the triangle counts, the instances per variant and tier,
 and the budgets; the asset tests check all of them, recount the triangles
 from the GLB against the placements and pin every budget. `build.rs` checks
@@ -287,18 +301,17 @@ the two `.blend` files are the environment's and the dressing's own sources. Gen
 | Entire authored pack | 13 MiB (4 MiB before Phase 3, 6 MiB before Phase 4, 8 MiB before the SkiErg and BikeErg skies) |
 | Entire replay inventory | 100 MiB (ADR 0011) |
 
-The earlier retained-athlete / dropped-replacement decision is historical:
-[ADR 0017](../../docs/decisions/0017-athlete-contact-truth-and-hero-fit.md)
-supersedes it and restores athlete/contact work as Blender Phase 5.
+Athlete/contact work is Blender Phase 5
+([ADR 0017](../../docs/decisions/0017-athlete-contact-truth-and-hero-fit.md),
+superseding ADR 0016's athlete consequence).
 [ADR 0021](../../docs/decisions/0021-reviewed-cc0-athlete-source.md) records
 the accepted Route 3A source exception and **60,000 exported-triangle target /
 75,000 hard ceiling** for the entire athlete. Reject exports above 75k;
 60,001–75,000 needs measured justification. Regional allocations are guidance,
 not independent hard caps or minimums; the old 40k proposal is inactive.
 Phase 5.4 is authorized, not complete. There is one athlete, the modelled
-one, and the app draws it (ADR 0022). The old athlete was removed; git
-history is the archive and holds it as the Phase 5.1–5.3 audit input. Its
-audit and capture tools are removed too. Follow the
+one, and the app draws it (ADR 0022); git history holds the Phase 5.1–5.3
+audit input it replaced. Follow the
 [Phase 5 work order](../../.kiro/specs/blender-05-athlete-contact/tasks.md).
 The final reviewed `.blend` owns anatomy, rig/helpers and all new skin weights.
 The exporter validates/exports it; no Python body generator or region-scaling
@@ -333,9 +346,9 @@ time of day; subsequent Apple M5/Metal acceptance is recorded in
 
 ## Importer compatibility
 
-A retired conversion probe fed balsam a generated GLB with clearcoat,
-transmission, IOR and a PNG normal map, and failed if their Qt material
-properties disappeared; it passed on Linux balsam 6.11.2. The shipped athlete
+Importer compatibility was measured with a scratch conversion probe:
+Linux balsam 6.11.2 keeps a generated GLB's clearcoat, transmission, IOR
+and PNG normal map as Qt material properties. The shipped athlete
 also converts to a Qt Skin with joints and is exercised by the gate walk's
 replay captures.
 The runtime uses PrincipledMaterial for base colour, roughness, metalness,
@@ -362,18 +375,6 @@ four-view buoy contact sheet, and the shell's contact sheet and close-ups
 ("Shell and oars" above). They are for looking at, never evidence: the app's
 own captures come from the gate walk, as CI uploads them.
 
-## Phase 5.2 athlete audit
-
-Phase 5.2 audited the athlete vendored from the web (the old athlete). The
-capture, skin-analysis, audit and evidence tools that produced its record —
-and the later ones that read the modelled athlete — are all removed; git
-history is the archive.
-
-[The report](../../docs/blender-phase5-athlete-audit.md) and the text
-summaries and small CSVs under `docs/evidence/` are kept as written. They
-name the tools, captures and asset as they were at that time. Do not
-regenerate that evidence.
-
 ## Phase 5.4 modelled athlete
 
 The authoritative source is `assets/replay/authored/rowplay-athlete.blend`,
@@ -386,11 +387,13 @@ waits for the owner's decision on its design.
 `docs/blender-phase5-athlete-rebuild.md` records the open items and the
 remaining visual defects.
 
-Use the reviewed source SHA from MANIFEST.json. Its `athlete` record names
+Use the reviewed source SHA recorded in the recipe below. MANIFEST.json's
+`athlete` record names
 the Blender release the committed GLB and contract were exported with. The
-exporter accepts any release, but another one may write other bytes: compare
-its export with the committed pair (below) before replacing them, and record
-the release there when you do. PyPI's `bpy` wheel of the same release gives
+exporter requires Blender 5 (any 5.x release) and refuses anything else;
+within Blender 5 another release may still write other bytes, so compare an
+export with the committed pair (below) before replacing them, and the record
+notes the release when you do. PyPI's `bpy` wheel of the same release gives
 the same bytes as the Blender application: the repeat export below was
 byte-identical for both files with either (Linux, 2026-12-07). The export
 writes the same bytes on every OS; the contract is UTF-8 with LF line
@@ -402,29 +405,20 @@ posed in Rust (ADR 0022), so the source carries no animation and the export
 none either.
 
 Pass the source SHA explicitly, rather than hashing arbitrary newly edited
-bytes to bless them. Export into a staging directory, keeping the basename:
-the exporter writes the GLB before it validates it, so a failed export never
-leaves the tracked GLB beside a contract from another export. Replace the
-tracked pair only once the export has validated and its repeat is
-byte-identical:
+bytes to bless them. The export goes to a staging directory, keeping the
+basename: the exporter writes the GLB before it validates it, so a failed
+export never leaves the tracked GLB beside a contract from another export.
+`cargo xtask blender athlete` runs the whole procedure — two staged exports,
+a byte-for-byte repeat check, then the copy over the tracked pair:
 
 ```sh
-export_to() {
-  blender --background -noaudio --python-exit-code 1 \
-    --python tools/blender/export_athlete.py -- \
-    --source-sha256 5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041 \
-    --output "$1/rowplay-athlete.glb"
-}
-rm -rf build/athlete-export build/athlete-repeat
-export_to build/athlete-export && export_to build/athlete-repeat &&
-cmp build/athlete-export/rowplay-athlete.glb build/athlete-repeat/rowplay-athlete.glb &&
-cmp build/athlete-export/rowplay-athlete.contract.json build/athlete-repeat/rowplay-athlete.contract.json &&
-cp build/athlete-export/rowplay-athlete.glb build/athlete-export/rowplay-athlete.contract.json \
-  assets/replay/authored/
+cargo xtask blender athlete \
+  --source-sha256 5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041
 ```
 
 To check the committed pair instead, export once into a staging directory
-and `cmp` it with the tracked files.
+(`--output build/athlete-check/rowplay-athlete.glb`) and `cmp` it with the
+tracked files.
 
 The exporter validates source identity, metres/axes/root, the 19 semantic
 bones and 32 hand helpers and their hierarchy, inverse binds, closed
@@ -468,20 +462,5 @@ missing, extra or outside 2 to 30 mm. The two hands
 agree within 0.5 mm; they differ by 0.24 mm at most (the ring finger's
 pad).
 
-The capture, mask, skin-analysis and evidence tools that once read the
-athlete as the app draws it are removed, with their test suites; the gate
-walk's own replay captures and assertions are what exercises the drawn
-athlete now. The committed records they produced under `docs/evidence/`
-(summaries and small CSVs) are kept as written and are not regenerated.
-
-On Windows, run the capture from a shell with Qt's `bin` on `PATH` and
-`QT_QPA_PLATFORM=windows` (Direct3D 11, the default there); the window must
-stay visible, as on macOS.
-
-The capture restores `Main.qml` and `ReplayScene.qml` in `finally`. The
-binary it built still embeds the instrumented QML, so rebuild the app
-afterwards. The capture's own steps start at 400, past the gate walk and the
-entry profile. The gate's capture check (issue #102) still runs on every
-grab: the tool accepts a contact mask or a clay view refused as flat, which
-each is by design, and fails on any other refusal of one (transparent, stale
-or unreadable) and on any refusal of another grab.
+The gate walk's own replay captures and assertions are what exercises the
+drawn athlete.

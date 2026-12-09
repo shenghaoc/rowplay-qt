@@ -227,8 +227,8 @@ binding with zero Rust involvement.
 Caveat found while wiring this up (Qt, not qtbridge): ID-based `.ts` files
 must have an **empty `<source>`** for `lrelease` to emit the id lookup —
 with a non-empty source, `qsTrId` silently misses even though
-`qsTranslate(context, source)` hits. the retired locale generator (ADR 0020) generates
-the canonical shape (`<source></source>`, English kept in `<oldsource>`).
+`qsTranslate(context, source)` hits. The catalogues keep the canonical shape
+(`<source></source>`, English kept in `<oldsource>`; `i18n/README.md`).
 
 Suggestion: still worth exposing the engine (or a `set_ui_language` helper)
 on `QApp` so the startup language can be applied before the first QML
@@ -431,7 +431,7 @@ locally on Linux is a valid path.
 The failure is silent on the affected host because the older
 `assert_rendered` samples the **whole window**: the sidebar and chrome
 supply well over 64 distinct colours and keep the top colour under
-90 %, so an all-black viewport passed. That has been superseded:
+90 %, so an all-black viewport passed. The guard against that:
 `common::assert_viewport_rendered` samples the viewport region under
 a real GL backend so a blank 3D area fails instead of riding on the
 sidebar's colours.
@@ -646,7 +646,7 @@ Validation on macOS/Apple silicon, Rust 1.98.1 and Qt 6.11.2:
   `ROWPLAY_SYNC_MOCK=1` and **no polling fallback**, Live's existing demo
   worker returned `liveMode.notImplemented`, Sync completed, and Library
   reloaded 17 rows. Both completions were observed through signals after
-  queued `pumpEvents`. The probe was removed from the repository; no
+  queued `pumpEvents`. The probe is not in the repository; no
   production QML or worker logic changed. The scratch example needed an
   explicit Qt framework path because the app's existing rpath applies to
   its named binary, not examples.
@@ -935,9 +935,8 @@ inside the process without `unsafe` or C++:
 Minimal repro: any qtbridge application under `#![forbid(unsafe_code)]`
 that wants `qt.scenegraph.time.renderloop=true` without its user exporting
 `QT_LOGGING_RULES`. Workaround: the trace stamps its own lines from Rust
-(`eprintln!` on one monotonic clock), and `tools/replay-entry.py` exports
-`QSG_INFO=1`, `QSG_RENDER_TIMING=1` and `QT_MESSAGE_PATTERN` for the runs it
-launches. Asked for: `QApp::logging_filter_rules(&str)` and
+(`eprintln!` on one monotonic clock), and an entry-measurement run exports
+`QSG_INFO=1`, `QSG_RENDER_TIMING=1` and `QT_MESSAGE_PATTERN` by hand. Asked for: `QApp::logging_filter_rules(&str)` and
 `QApp::message_pattern(&str)`, applied before the engine starts.
 
 ## What worked
@@ -987,8 +986,8 @@ launches. Asked for: `QApp::logging_filter_rules(&str)` and
 ### Blender Direction C pipeline (2026-09-26)
 
 Linux Qt 6.11.2 balsam preserves the generated probe's clearcoat amount and
-roughness, transmission, IOR and PNG normal map. Reproduce with
-`tools/blender/probe_import.py`; the retained athlete still imports as a Qt
+roughness, transmission, IOR and PNG normal map (measured with a scratch
+conversion probe); the retained athlete imports as a Qt
 Skin. No new qtbridge API or C++ island is needed. Optional compression and
 texture-extension paths are not used; see the compatibility matrix in
 `tools/blender/README.md` for what has and has not been revalidated here.
@@ -1052,7 +1051,7 @@ Checked in the Qt 6.11.2 sources and then in native Metal captures:
   (the scheme's tint) multiplies both.
 - **Depth fog** is `pow(smoothstep(near, far, distance), curve) * density`
   towards the fog colour (`fog.glsllib`), applied to materials and not to the
-  sky. The Blender review renders reproduce it (`review_environment.py`).
+  sky. The Blender review renders reproduce it.
 - **`QSG_NO_VSYNC` does not unthrottle Cocoa/Metal.** With it set, the
   replay bench's `renderStats.frameTime` and wall intervals stayed at 8.33 ms
   on a 120 Hz display, so on this Mac the bench shows no headroom. The Metal
@@ -1150,8 +1149,7 @@ variant's object graph:
   `Qt.resolvedUrl(node.source, node)`: Qt 6.11's two-argument form resolves
   in the context of the object it is given. The draw inventory compares
   each bucket Model's `source`, resolved in its own context, with its
-  archetype's, and the gate fails on either Quick 3D message (spec T12,
-  `docs/evidence/venue-bucket-meshes/`). The general rule: a url read from
+  archetype's, and the gate fails on either Quick 3D message (spec T12). The general rule: a url read from
   one component's object is relative to that component, so resolve it in
   that object's context before handing it to an object created elsewhere.
 
@@ -1333,10 +1331,10 @@ variant's object graph:
   `sunLatitude`, then about Y by `sunLongitude`. Phase 5b confirmed the
   azimuth convention with the chase camera in frame: `atan2(-x, -z)` from the
   web's SUN_OFFSETS produces a Qt sun direction matching the web's normalised
-  offset to three decimal places for all three sports. The workaround is
-  retired (2026-12-02, issue #67): the SkiErg and BikeErg skies are
-  committed, balsam-prefiltered probes now (ADR 0016, amended), so the
-  replay creates no `ProceduralSkyTextureData`. The upstream report stands.
+  offset to three decimal places for all three sports. The replay creates no
+  `ProceduralSkyTextureData` (issue #67): the SkiErg and BikeErg skies are
+  committed, balsam-prefiltered probes (ADR 0016). The upstream report
+  stands.
   A regenerated sky also costs a full prefilter of the probe on the next
   frame, about 14 s under llvmpipe (`docs/roadmap.md`).
 - Qt Quick Controls 6.11.2 blocks every `Qt.WindowShortcut` whose item lies
@@ -1588,12 +1586,12 @@ variant's object graph:
   8–12% on llvmpipe): catches shadow-map failures. The centre band (55–75%
   of height, 40–60% of width) is compared against the far right edge, both
   sampling unshaded ground; the sample regions are tied to the chase camera's
-  deterministic framing at t=0 for the demo workouts. **Superseded
-  2026-09-25:** from Phase 5c the captures it read were Medium, which casts
-  no shadows, and from the design system's replay (the sidebar hidden) its
-  centre sampled the athlete and hull, so it compared their albedo with the
-  ground's and failed the dark scheme on Metal at 4.9 %. It now compares the
-  rower at High with its twin grab with the key light's shadow off: the
+  deterministic framing at t=0 for the demo workouts. **Why it reads High
+  with a shadowless twin:** Medium casts no shadows, and with the sidebar
+  hidden the centre band samples the athlete and hull, comparing their
+  albedo with the ground's (a 4.9 % dark-scheme failure on Metal). It
+  compares the rower at High with its twin grab with the key light's
+  shadow off: the
   shadow must darken at least 1 % of the capture by more than the noise
   delta, and take more than 5 % of the luminance where it falls, measured
   against the same pixels unshadowed (Apple M5: 9.24 % of the capture by
@@ -1631,11 +1629,10 @@ variant's object graph:
   `replayChanged` signal (note #18). Re-measure on the UHD 630 before
   attributing whatever remains to the ghost geometry.
 - **Desktop-supplement locale keys** (Phase 5c). The web has no UI toggle
-  for reduce-motion, so there's no locale key for it. The converter
-  (the retired locale generator (ADR 0020)) gained a `DESKTOP_SUPPLEMENT` map that
-  injects desktop-only keys with the English value into all six locales,
-  keeping the pipeline as the single source. The i18n parity test pins at
-  909 = 908 web + 1 supplement.
+  for reduce-motion, so there's no locale key for it. The desktop
+  supplement carries the desktop-only ids in all six catalogues, maintained
+  directly like every other id (ADR 0020; "Desktop supplement" in
+  `docs/source-map.md`).
 - **`balsam` silently drops `EXT_mesh_gpu_instancing`** (Phase 6a). Feeding
   Qt 6.11.2's `balsam` a GLB whose nodes carry three.js's
   `EXT_mesh_gpu_instancing` extension (marked `extensionsRequired`) produces
@@ -1899,9 +1896,8 @@ variant's object graph:
 
     `Theme.resolveAccent` reads either default as "no accent set" and
     uses the highlight when it is not `#308cc6` too, else the brand blue.
-    **Correction (2026-09-28):** this entry used to say Plasma sets the
-    accent because a Plasma session loads plasma-integration's theme. That
-    holds only for a distribution's Qt. The AppImage's Qt never loads the
+    A Plasma session sets the accent only through a distribution's Qt
+    (plasma-integration's theme); the AppImage's Qt never loads the
     host's plugin and gets `QKdeTheme` instead.
   - **Contrast:** `Qt.styleHints.accessibility.contrastPreference` (Qt 6.10)
     is `HighContrast`:
@@ -1995,18 +1991,17 @@ variant's object graph:
     (`qcocoansmenu.mm`).
   - **Empty menus.** A menu left with no visible items after the move is
     hidden (`qcocoamenubar.mm`).
-  - **Read on macOS** by the release workflow's macOS leg
-    (`tools/package/macos-app-menu.py`, #80; macOS 26.7.2): the packaged
+  - **Read on macOS** (#80; macOS 26.7.2): the packaged
     app's menu at start-up in all six languages, beside TextEdit's, and
     across a live switch from English to German made with the settings'
     language picker. Right after the switch only Settings… had changed
     ("Einstellungen …"); About, Services, Hide, Hide Others, Show All and
     Quit were still English. After Finder took focus and the app took it
     back, all seven were German. That is the behaviour read from the
-    source above (`docs/evidence/macos-app-menu/`). #66 lists what a
+    source above. #66 lists what a
     person still checks.
-  - **Driving Qt Quick through macOS accessibility** (what the script
-    met). Qt leaves offscreen items out of the tree
+  - **Driving Qt Quick through macOS accessibility** (met while reading
+    the menus that way). Qt leaves offscreen items out of the tree
     (`QCocoaAccessible::shouldBeIgnored` ignores `offscreen`), so a control
     below a scroll view's edge cannot be found until it is scrolled into
     view. A non-editable `ComboBox` is an `AXMenuButton`, not a pop-up

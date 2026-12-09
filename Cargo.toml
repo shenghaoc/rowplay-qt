@@ -7,6 +7,7 @@ members = [
     "crates/rowplay-viewmodel",
     "crates/rowplay-app",
     "crates/rowplay-fixtures",
+    "crates/xtask",
 ]
 # Building the Qt app requires a Qt 6.11 installation (qmake on PATH or QMAKE set).
 # `cargo build` / `cargo test` at the workspace root therefore default to the
@@ -16,6 +17,7 @@ default-members = [
     "crates/rowplay-platform",
     "crates/rowplay-viewmodel",
     "crates/rowplay-fixtures",
+    "crates/xtask",
 ]
 
 [workspace.package]

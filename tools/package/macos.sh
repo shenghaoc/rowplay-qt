@@ -23,7 +23,7 @@
 #   4. no Mach-O in the bundle may reference the Qt install by absolute
 #      path (otool scan) — the build machine's Qt must not be a hidden input
 #   5. the deployed binary starts from a clean environment, renders 30
-#      frames and exits 0 (tools/package/launch-check.py)
+#      frames and exits 0 (cargo xtask launch-check)
 #   6. hdiutil packs the .dmg and its SHA-256 is written beside it
 set -euo pipefail
 
@@ -40,8 +40,9 @@ QT_PREFIX=$("$QMAKE" -query QT_INSTALL_PREFIX)
 MACDEPLOYQT="$QT_BINS/macdeployqt"
 [ -x "$MACDEPLOYQT" ] || { echo "macdeployqt not found at $MACDEPLOYQT" >&2; exit 1; }
 
-VERSION=$(cargo metadata --no-deps --format-version 1 \
-    | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"]=="rowplay-app"))')
+# cargo pkgid prints `<source>#<version>` (or `#name@version` where the
+# directory name differs); either way the version follows the last # or @.
+VERSION=$(cargo pkgid -p rowplay-app | sed -E 's/.*[#@]//')
 MIN_MACOS=$(sed -n 's/^QMAKE_MACOSX_DEPLOYMENT_TARGET *= *//p' "$QT_PREFIX/mkspecs/qconfig.pri")
 [ -n "$MIN_MACOS" ] || { echo "QMAKE_MACOSX_DEPLOYMENT_TARGET not found in $QT_PREFIX/mkspecs/qconfig.pri" >&2; exit 1; }
 ARCH=$(uname -m)
@@ -98,7 +99,7 @@ echo "== otool scan: no Mach-O references $QT_LIBS"
 # 5. it starts on its own — under cocoa, the only platform plugin the bundle
 # carries (macdeployqt deploys no offscreen plugin), so a window flashes up
 # for a couple of seconds. ROWPLAY_LAUNCH_PLATFORM overrides for experiments.
-python3 tools/package/launch-check.py "$APP/Contents/MacOS/rowplay-qt" \
+cargo xtask launch-check "$APP/Contents/MacOS/rowplay-qt" \
     ${ROWPLAY_LAUNCH_PLATFORM:+--platform "$ROWPLAY_LAUNCH_PLATFORM"}
 
 # 6. disk image + checksum

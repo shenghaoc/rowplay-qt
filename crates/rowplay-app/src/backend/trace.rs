@@ -12,8 +12,8 @@
 //! the Rust and QML log points order and subtract exactly. Qt's own
 //! per-frame timings (`QSG_RENDER_TIMING`, `QT_QUICK3D_DUMP_RENDERTIMES`)
 //! carry Qt's message pattern instead and are read for their durations, not
-//! their stamps. `tools/replay-entry.py` runs the measurement and reads
-//! these lines.
+//! their stamps. The entry gate profile drives the measurement; these lines
+//! are its output.
 //!
 //! Read in every build, unlike the gate hooks: the point is to time the
 //! build users run, and the trace changes nothing but stderr. It logs no

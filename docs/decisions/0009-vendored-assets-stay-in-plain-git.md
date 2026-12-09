@@ -44,6 +44,6 @@ Vendored assets stay as ordinary Git blobs.
 - CI needs no `lfs: true`; contributors need no `git-lfs`.
 - The repository carries the full history of every asset bump; large asset
   updates are commits to be scoped deliberately (one asset-family per
-  commit, provenance table refreshed by `tools/vendor-replay-assets.py`).
+  commit, provenance table refreshed with the new hashes).
 - The 50 MB tripwire is a ceiling on "plain Git", not a target; exceeding it
   reopens this ADR rather than switching automatically.

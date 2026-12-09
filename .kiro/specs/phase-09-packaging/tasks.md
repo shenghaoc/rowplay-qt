@@ -1,7 +1,7 @@
 # Phase 9 — Packaging: tasks
 
-- [x] T1 Vendor the web icon (`assets/icon/`), generate `.icns` / `.ico`
-  with `tools/package/gen-icons.py`, pin all four in `asset_hashes.rs`
+- [x] T1 Vendor the web icon (`assets/icon/`), derive the `.icns` / `.ico`
+  from it, pin all four in `asset_hashes.rs`
   (`ICON_EXPECTED` + inventory walk) and `ASSET_PROVENANCE.md` (R2.1, R2.2).
   Bite proofs: a stray file and a one-byte change both fail the test.
 - [x] T2 Apple rpaths from `build.rs` (`emit_apple_rpaths`); ci.yml's macOS
@@ -10,7 +10,7 @@
   present; release binary and `cargo test -p rowplay-app` run with no
   `DYLD_*` variable.
 - [x] T3 `ROWPLAY_EXIT_AFTER_FRAMES` launch probe (`Settings.exitAfterFrames`
-  + `Main.qml` `FrameAnimation`) and `tools/package/launch-check.py` (R3).
+  + `Main.qml` `FrameAnimation`) and the launch check (`cargo xtask launch-check`, R3).
   Bite proofs on macOS: platform plugin removed → exit −6 with the
   signature; `QtQuick3D.framework` removed → QML load failure with no exit,
   caught by the timeout.
@@ -78,8 +78,8 @@
     enters the Visual Studio developer environment and copies the CRT DLLs
     that `dumpbin /dependents` finds into the one staging tree. It refuses
     to package if one of them, `dxcompiler.dll` or `dxil.dll` is missing.
-  - The installer stays per-user, never elevates, and no longer ships or
-    runs a redistributable.
+  - The installer stays per-user, never elevates, and ships and
+    runs no redistributable.
   - Verified on Windows 11 from an unelevated shell (2026-12-06):
     - `windows.ps1` end to end, then a silent install with no elevation
       (`Administrative install mode: No`, HKCU, the user's Start menu).
@@ -102,10 +102,9 @@
 - [x] T9 Human eyes on the distributed artifact before the first public
   release: open the AppImage on a real Linux machine (X11 and Wayland),
   look at the dashboard, detail and all three replay scenes (R6.1). The
-  launch check cannot see pixels. macOS and Windows are not distributed, so
-  their human checks are closed as **won't-do** with the distribution
-  policy as the reason *(Superseded on 2026-09-24 by ADR 0014: macOS was checked natively,
-  #66; Windows has no person to check it, #81)* — the macOS partial look below stays on record but
+  launch check cannot see pixels. macOS is checked natively by a person
+  (#66); Windows has no person to check it and ships verified by CI
+  (ADR 0014, #81) — the macOS partial look below stays on record but
   blocks nothing.
   Author inspection (2026-09-20, recorded from the author's report): the
   author (Shenghao Chen) opened the packaged AppImage on this machine —
@@ -185,13 +184,12 @@
   was screenshotted on the build Mac — dark scheme, day-sectioned sidebar
   with the demo library, detail chrome and the Replay control all drawn.
   The 3D viewport was **not** exercised (the screenshot tooling could not
-  drive the Qt Quick controls in the background); superseded by the
-  won't-do above.
+  drive the Qt Quick controls in the background); the native check (#66)
+  covers it.
 - [ ] T10 Follow-ups, each its own PR: prune the macdeployqt QML tree
   with a launch check per removed module (R6.3); Flatpak from the same
   AppDir (R6.4); macOS x86_64 / Linux aarch64 (R6.2). Developer ID signing +
-  notarytool submission (R4.3) is closed as **won't-do** with the rest of
-  the macOS distribution scope *(Superseded on 2026-09-24 by ADR 0014: an open decision for the
-  author, with Windows code signing)*. In-app version (R6.5) is done in this PR:
+  notarytool submission (R4.3) is an open decision for the author, with
+  Windows code signing (ADR 0014). In-app version (R6.5) is done in this PR:
   `Settings.appVersion` on the Settings screen through the
   `settings.appVersion` supplement key.

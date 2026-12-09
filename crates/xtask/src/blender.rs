@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Drive the Blender asset pipeline (`tools/blender/`).
+//!
+//! `cargo xtask blender <part>` runs Blender in the background with factory
+//! startup and `PYTHONHASHSEED=0`, and with `--python-exit-code 1` so a
+//! Python exception fails the run. `assets` is the whole pack
+//! (`build_all.py`); the other build parts pass `--only <part>`; `athlete`
+//! runs `export_athlete.py` twice into staging, requires the repeat to be
+//! byte-identical, and only then replaces the tracked pair
+//! (`tools/blender/README.md`, "Phase 5.4 modelled athlete"). The reviewed
+//! source's SHA-256 is the exporter's review gate, so the athlete part takes
+//! it as a required argument and never computes it from the file.
+//!
+//! The pipeline targets Blender 5: any 5.x release, never a named minor or
+//! patch, and never Blender 4 or older. Blender is located through the
+//! `BLENDER` environment variable, then `blender` on `PATH`, then the OS's
+//! standard install locations (Windows: `Blender Foundation\Blender 5*`
+//! under Program Files; macOS:
+//! `/Applications/Blender.app/Contents/MacOS/Blender`); a candidate's
+//! `--version` must report major 5, and nothing finer is checked.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+use crate::util::{self, Result};
+
+const USAGE: &str = "usage: cargo xtask blender \
+     <assets|shell|water|environment|dressing|sport-skies|athlete> [--source-sha256 SHA]";
+
+/// The athlete's exported pair, in `build_all.py --output`'s directory.
+const ATHLETE_FILES: [&str; 2] = ["rowplay-athlete.glb", "rowplay-athlete.contract.json"];
+
+pub fn run(args: &[String]) -> Result<ExitCode> {
+    let Some((part, rest)) = args.split_first() else {
+        eprintln!("{USAGE}");
+        return Ok(ExitCode::from(2));
+    };
+    let only = match part.as_str() {
+        "assets" => None,
+        "shell" | "water" | "environment" | "dressing" | "sport-skies" => Some(part.as_str()),
+        "athlete" => {
+            return match rest {
+                [flag, sha] if flag == "--source-sha256" => athlete(sha),
+                _ => {
+                    eprintln!(
+                        "blender athlete: pass the reviewed source's SHA-256 as \
+                         --source-sha256 SHA (MANIFEST.json's athlete record names it; \
+                         it is a review gate, never computed from the file)\n{USAGE}"
+                    );
+                    Ok(ExitCode::from(2))
+                }
+            };
+        }
+        other => {
+            eprintln!("blender: unknown part {other:?}\n{USAGE}");
+            return Ok(ExitCode::from(2));
+        }
+    };
+    if !rest.is_empty() {
+        eprintln!("blender {part}: unexpected arguments {rest:?}\n{USAGE}");
+        return Ok(ExitCode::from(2));
+    }
+    let mut command = pipeline(&locate()?, &util::repo_root(), "tools/blender/build_all.py");
+    if let Some(only) = only {
+        command.args(["--", "--only", only]);
+    }
+    run_to_end(&mut command)
+}
+
+/// Validate and export the reviewed athlete (ADR 0021): two staged exports
+/// that must repeat byte for byte before the tracked pair under
+/// `assets/replay/authored/` is replaced.
+fn athlete(sha: &str) -> Result<ExitCode> {
+    let root = util::repo_root();
+    let blender = locate()?;
+    let stages = [
+        root.join("build/athlete-export"),
+        root.join("build/athlete-repeat"),
+    ];
+    for stage in &stages {
+        if let Err(error) = std::fs::remove_dir_all(stage) {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                return Err(format!("{}: {error}", stage.display()).into());
+            }
+        }
+        let mut command = pipeline(&blender, &root, "tools/blender/export_athlete.py");
+        command
+            .args(["--", "--source-sha256", sha, "--output"])
+            .arg(stage.join(ATHLETE_FILES[0]));
+        run_to_end(&mut command)?;
+    }
+    let read =
+        |path: &Path| std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
+    for name in ATHLETE_FILES {
+        if read(&stages[0].join(name))? != read(&stages[1].join(name))? {
+            return Err(format!(
+                "{name}: the repeat export differs from the first; the tracked pair \
+                 was not replaced"
+            )
+            .into());
+        }
+    }
+    let authored = root.join("assets/replay/authored");
+    for name in ATHLETE_FILES {
+        std::fs::copy(stages[0].join(name), authored.join(name))
+            .map_err(|error| format!("{name}: {error}"))?;
+    }
+    println!(
+        "repeat export byte-identical; replaced assets/replay/authored/{} and {}",
+        ATHLETE_FILES[0], ATHLETE_FILES[1]
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
+/// The invocation every part shares.
+fn pipeline(blender: &Path, root: &Path, script: &str) -> Command {
+    let mut command = Command::new(blender);
+    command.current_dir(root).env("PYTHONHASHSEED", "0").args([
+        "-b",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "-P",
+        script,
+    ]);
+    command
+}
+
+fn run_to_end(command: &mut Command) -> Result<ExitCode> {
+    let status = command
+        .status()
+        .map_err(|error| format!("could not run {}: {error}", command.get_program().display()))?;
+    if status.success() {
+        Ok(ExitCode::SUCCESS)
+    } else {
+        Err(format!("Blender exited with {}", util::describe(status)).into())
+    }
+}
+
+/// Find a Blender 5 (any 5.x release). A candidate of another major is
+/// rejected, and the error names every place looked.
+fn locate() -> Result<PathBuf> {
+    if let Some(explicit) = std::env::var_os("BLENDER") {
+        let explicit = PathBuf::from(explicit);
+        return match major_of(&explicit) {
+            Ok(5) => Ok(explicit),
+            Ok(major) => Err(format!(
+                "BLENDER points at Blender {major} ({}); Blender 5 is required \
+                 (any 5.x release)",
+                explicit.display()
+            )
+            .into()),
+            Err(error) => Err(format!("BLENDER ({}): {error}", explicit.display()).into()),
+        };
+    }
+    let mut looked = vec!["the BLENDER environment variable (unset)".to_owned()];
+    let on_path = PathBuf::from("blender");
+    match major_of(&on_path) {
+        Ok(5) => return Ok(on_path),
+        Ok(major) => looked.push(format!("`blender` on PATH (Blender {major})")),
+        Err(_) => looked.push("`blender` on PATH (not found)".to_owned()),
+    }
+    for candidate in standard_locations(&mut looked) {
+        match major_of(&candidate) {
+            Ok(5) => return Ok(candidate),
+            Ok(major) => looked.push(format!("{} (Blender {major})", candidate.display())),
+            Err(error) => looked.push(format!("{} ({error})", candidate.display())),
+        }
+    }
+    Err(format!(
+        "no Blender 5 found (any 5.x release; blender.org has builds): looked at {}",
+        looked.join(", ")
+    )
+    .into())
+}
+
+/// The OS's standard install locations, newest install first. A location
+/// with nothing to try is reported through `looked` instead.
+fn standard_locations(looked: &mut Vec<String>) -> Vec<PathBuf> {
+    if cfg!(target_os = "macos") {
+        return vec![PathBuf::from(
+            "/Applications/Blender.app/Contents/MacOS/Blender",
+        )];
+    }
+    if cfg!(target_os = "windows") {
+        let program_files = std::env::var_os("ProgramFiles")
+            .map_or_else(|| PathBuf::from(r"C:\Program Files"), PathBuf::from);
+        let foundation = program_files.join("Blender Foundation");
+        let mut found = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(&foundation) {
+            for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().starts_with("Blender 5") {
+                    let exe = entry.path().join("blender.exe");
+                    if exe.is_file() {
+                        found.push(exe);
+                    }
+                }
+            }
+        }
+        if found.is_empty() {
+            looked.push(format!(
+                "{} (no Blender 5 install)",
+                foundation.join("Blender 5*").display()
+            ));
+        }
+        // Shorter-then-lexical puts "Blender 5.9" before "Blender 5.10";
+        // reversed, the newest same-prefix install comes first.
+        found.sort_by(|a, b| {
+            let key = |path: &PathBuf| (path.as_os_str().len(), path.clone());
+            key(b).cmp(&key(a))
+        });
+        return found;
+    }
+    Vec::new()
+}
+
+/// The major release of the Blender at `path`, read from `--version`.
+fn major_of(path: &Path) -> Result<u32> {
+    let output = Command::new(path)
+        .arg("--version")
+        .output()
+        .map_err(|error| format!("could not run --version: {error}"))?;
+    if !output.status.success() {
+        return Err(format!("--version exited with {}", util::describe(output.status)).into());
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .find_map(|line| line.strip_prefix("Blender "))
+        .and_then(|rest| rest.split('.').next())
+        .and_then(|major| major.trim().parse().ok())
+        .ok_or_else(|| "no `Blender <release>` line in its --version output".into())
+}
