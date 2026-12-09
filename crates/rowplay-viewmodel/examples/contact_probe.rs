@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Print the athlete's logical pose at the native capture's debug-clock
-//! steps as JSON: each sport's grip closure per hand, then per step the hand
+//! steps as JSON: each sport's grip closure per hand (on the grip surfaces
+//! measured on the drawn equipment, with the palm's seat radius), then per
+//! step the hand
 //! targets, the residuals, the oar's yaw, the wrist metrics and every skin
 //! joint's local transform. `--dense` prints all 2000 steps. The contact
 //! audit's skinning tools read it (`docs/blender-phase5-contact-audit.md`).
@@ -13,6 +15,7 @@ use rowplay_viewmodel::replay::body::{BodySolver, skin_locals};
 use rowplay_viewmodel::replay::grip::{
     athlete_closure_options, athlete_grip_table, athlete_hand_chains, warped_cycle,
 };
+use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_viewmodel::replay::pose::rig_targets;
 use serde_json::json;
 
@@ -21,7 +24,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb"),
         include_str!("../../../assets/replay/authored/rowplay-athlete.contract.json"),
     )?;
-    let solver = BodySolver::new(&athlete)?;
+    let meshes = GripMeshes::read(
+        include_bytes!("../../../assets/replay/authored/rowing-shell.glb"),
+        include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb"),
+    )?;
+    let solver = BodySolver::new(&athlete, GripSurfaces::measure(&athlete, &meshes)?)?;
     let dense = std::env::args().any(|arg| arg == "--dense");
     let mut reports = Vec::new();
     for (sport, name, steps) in [
@@ -34,10 +41,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for side in Side::BOTH {
             let frame = solver.hand_frame(side);
             let chains = athlete_hand_chains(&athlete, side)?;
-            let options = athlete_closure_options(&athlete, sport, side, frame, &chains);
+            let surface = solver.grip_surface(sport, side);
+            let options = athlete_closure_options(&athlete, sport, side, frame, &chains, surface);
             let solved = solve_hand_grip_closure_with_frame(&chains, &options, frame);
             closure.push(json!({
                 "side": side.sign(),
+                "seat_radius": surface.radius,
                 "chains": chains.iter().map(|chain| json!({
                     "digit": chain.digit,
                     "tip_length": chain.tip_length,
@@ -56,7 +65,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .map(|pose| json!({"helper": pose.helper, "flex": pose.flex, "oppose": pose.oppose}))
                     .collect::<Vec<_>>(),
             }));
-            grips.push(athlete_grip_table(&athlete, sport, side, frame)?);
+            grips.push(athlete_grip_table(&athlete, sport, side, frame, surface)?);
         }
         let all: Vec<u32>;
         let steps: &[u32] = if dense {

@@ -35,14 +35,11 @@
 //! skeleton it works on is the 19 bones the frame carries.
 
 use rowplay_core::models::Sport;
-use rowplay_core::replay::bike_equipment::HOOD_RADIUS;
-use rowplay_core::replay::hand_grip::HandFrame;
+use rowplay_core::replay::hand_grip::{GripSurface, HandFrame};
 use rowplay_core::replay::rig_pose::{Attitude, BodyPose, SkiErgRigPose, SportRigPose};
 use rowplay_core::replay::row_equipment::{
-    SCULL_GRIP_RADIUS, rower_closest_grip_distance, rower_requested_wrist_reach,
-    solve_rower_oar_yaw,
+    rower_closest_grip_distance, rower_requested_wrist_reach, solve_rower_oar_yaw,
 };
-use rowplay_core::replay::ski_equipment::POLE_GRIP_RADIUS;
 use rowplay_core::replay::ski_grip_reach::{
     SkiGripReachSolver, ski_post_release_extension_authority,
 };
@@ -62,6 +59,7 @@ use super::grip::{
     GripFrame, GripTable, ROWER_PALM_TILT, ROWER_PALM_TILT_COMFORT, SKI_FLAT_MAX_SPIN,
     SKI_PALM_TILT, SKI_PALM_TILT_COMFORT, grip_frames, smoothstep,
 };
+use super::grip_surface::GripSurfaces;
 use super::pose::{
     ContactTargets, PolePlacement, Residuals, RowerOarInputs, geometry, rig_targets,
     skierg_arm_hint, skierg_hang_hold, skierg_pole, skierg_pole_tip, skierg_preferred_hand,
@@ -436,7 +434,8 @@ pub fn athlete_hand_frame(athlete: &Athlete, side: Side) -> HandFrame {
     }
 }
 
-/// The per-athlete solver: rest skeleton, limb chains and hand frames.
+/// The per-athlete solver: rest skeleton, limb chains, hand frames and the
+/// grip surfaces measured on the drawn equipment.
 #[derive(Debug, Clone)]
 pub struct BodySolver {
     rest: [JointPose; BONES],
@@ -446,6 +445,7 @@ pub struct BodySolver {
     hands: [HandFrame; 2],
     wrists: [WristRest; 2],
     soles: [[f64; 3]; 2],
+    grips: GripSurfaces,
 }
 
 const fn slot(side: Side) -> usize {
@@ -458,13 +458,15 @@ const fn slot(side: Side) -> usize {
 impl BodySolver {
     /// Read the plan from the athlete: its rest skeleton through the bone
     /// roles, each elbow's and knee's hinge from its rest bend, and the
-    /// hands' measured frames.
+    /// hands' measured frames; and take the grip surfaces measured for this
+    /// athlete on the drawn equipment ([`GripSurfaces::measure`]), which
+    /// seat each hand's channel and which its closure holds.
     ///
     /// # Errors
     /// A role without a joint, a role whose joint hangs from the wrong
     /// parent, a limb bone without length, or an elbow or knee that is
     /// straight at rest.
-    pub fn new(athlete: &Athlete) -> Result<Self, BodyError> {
+    pub fn new(athlete: &Athlete, grips: GripSurfaces) -> Result<Self, BodyError> {
         let mut rest = [JointPose::REST; BONES];
         for role in BoneRole::ALL {
             let joint = athlete
@@ -529,7 +531,22 @@ impl BodySolver {
                 athlete.feet.left.sole_contact,
                 athlete.feet.right.sole_contact,
             ],
+            grips,
         })
+    }
+
+    /// The surface `side`'s hand holds on `sport`'s equipment, measured on
+    /// the drawn mesh: what its closure takes
+    /// ([`super::grip::athlete_grip_table`]).
+    #[must_use]
+    pub fn grip_surface(&self, sport: Sport, side: Side) -> &GripSurface {
+        &self.grips.grip(sport, side).surface
+    }
+
+    /// Both hands' seat radii on `sport`'s equipment: the measured
+    /// surface's distance from the channel axis under each palm.
+    fn seats(&self, sport: Sport) -> [f64; 2] {
+        Side::BOTH.map(|side| self.grip_surface(sport, side).radius)
     }
 
     /// The hand's measured frame for `side`.
@@ -546,15 +563,11 @@ impl BodySolver {
     }
 
     /// The grip channel's centre for `sport` in `side`'s hand frame: the
-    /// point the hand closes on its equipment.
+    /// point the hand closes on its equipment, the measured surface's seat
+    /// radius out from the palm.
     #[must_use]
     pub fn channel(&self, sport: Sport, side: Side) -> [f64; 3] {
-        let radius = match sport {
-            Sport::Rower => SCULL_GRIP_RADIUS,
-            Sport::Skierg => POLE_GRIP_RADIUS,
-            Sport::Bike => HOOD_RADIUS,
-        };
-        self.hands[slot(side)].channel_centre(radius)
+        self.hands[slot(side)].channel_centre(self.grip_surface(sport, side).radius)
     }
 
     /// Upper arm plus forearm, metres: the structural reach to the wrist.
@@ -597,7 +610,7 @@ impl BodySolver {
         if let Some(angle) = hip_hinge.filter(|angle| *angle > 0.0) {
             self.place_trunk(&mut work, &trunk.hinged(angle), contacts.pelvis);
         }
-        let mut frames = grip_frames(sport, rig, targets.poles, warped_cycle);
+        let mut frames = grip_frames(sport, rig, targets.poles, warped_cycle, self.seats(sport));
 
         let mut flexion = Flexion::default();
         for side in Side::BOTH {

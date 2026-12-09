@@ -260,14 +260,15 @@ impl Default for ReplayBackend {
         let anchors = build_anchors(0);
         let mirror_anchors = build_anchors(1);
 
-        let (solver, load_state, error_text) = match BodySolver::new(&athlete) {
-            Ok(solver) => (Some(solver), load_state, error_text),
-            Err(error) if load_state != "error" => {
-                logger("replay").error("replay athlete cannot be posed:", &[&error]);
-                (None, "error".to_owned(), error.to_string())
-            }
-            Err(_) => (None, load_state, error_text),
-        };
+        let (solver, load_state, error_text) =
+            match BodySolver::new(&athlete, assets::embedded_grip_surfaces()) {
+                Ok(solver) => (Some(solver), load_state, error_text),
+                Err(error) if load_state != "error" => {
+                    logger("replay").error("replay athlete cannot be posed:", &[&error]);
+                    (None, "error".to_owned(), error.to_string())
+                }
+                Err(_) => (None, load_state, error_text),
+            };
         let equipment_layout = equipment_layout_json(&|slot| meta.leaf_bounds(slot));
         let pole_fits = pole_leaf_fits(&|slot| meta.leaf_bounds(slot));
 
@@ -1163,14 +1164,19 @@ impl ReplayBackend {
         let mut contacts = 0;
         let mut digits = 0;
         for side in Side::BOTH {
-            let table =
-                match athlete_grip_table(&self.athlete, sport, side, solver.hand_frame(side)) {
-                    Ok(table) => table,
-                    Err(error) => {
-                        logger("replay").error("replay grip cannot be solved:", &[&error]);
-                        continue;
-                    }
-                };
+            let table = match athlete_grip_table(
+                &self.athlete,
+                sport,
+                side,
+                solver.hand_frame(side),
+                solver.grip_surface(sport, side),
+            ) {
+                Ok(table) => table,
+                Err(error) => {
+                    logger("replay").error("replay grip cannot be solved:", &[&error]);
+                    continue;
+                }
+            };
             for (helper, rotation) in &table.poses {
                 poses.insert(
                     helper.clone(),
@@ -1956,7 +1962,7 @@ mod tests {
             );
         }
         assert!(
-            BodySolver::new(&athlete).is_ok(),
+            BodySolver::new(&athlete, assets::embedded_grip_surfaces()).is_ok(),
             "the body solver must accept the embedded athlete"
         );
     }

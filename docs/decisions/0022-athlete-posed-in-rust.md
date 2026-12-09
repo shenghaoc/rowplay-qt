@@ -14,8 +14,8 @@ land, this text describes the solver as built, and it is amended with them.
 
 This ADR decides how the athlete of ADR 0021 is posed. It does not accept
 the athlete: Phase 5.4 is not complete, Layer C has taken only its first
-step (the digits' measured flesh) and the final contact calibration has not
-started. There are no athlete versions (owner decision,
+two steps (the digits' measured flesh, and the grip surfaces measured on
+the drawn equipment) and the final contact calibration has not started. There are no athlete versions (owner decision,
 2026-12-02): there is one athlete, the modelled one, and it replaces the old
 athlete vendored from the web.
 
@@ -165,11 +165,12 @@ compensate elsewhere. This is that decision.
    follow the athlete, and none is fitted:
    - **The arc.** The rig authors the preferred grip for the hero's arm. A
      shorter arm carries it on the same arc about its own shoulder, scaled
-     by its reach over the reference (0.778 for this athlete). The scale
+     by its reach over the reference (0.777 for this athlete). The scale
      applies only below 1.
    - **The fist channel.** The closure reaches with the channel the arm
      closes on: the athlete's measured offset from the wrist to the grip
-     channel (81.9 mm; the hero's hand has 42.7 mm).
+     channel (81.5 mm, with the channel on the seat radius measured on the
+     drawn grip since Layer C step A2; the hero's hand has 42.7 mm).
    - **The passes.** The web runs four passes of grip, wrist frame, grip. A
      longer channel turns a change of the frame into a larger change of the
      grip, so the closure runs the web's four and carries on only while the

@@ -322,6 +322,23 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     )
     .expect("write replay_athlete.json");
 
+    // Layer C: the grip closure's surfaces, measured on the drawn handle,
+    // SkiErg grip and BikeErg hoods in each hand's closure frame. They
+    // follow the GLBs read above (and their rerun lines): a redrawn grip is
+    // re-measured on the next build, and one the measurement cannot take
+    // fails the build naming the sport and the node.
+    let grip_meshes =
+        rowplay_viewmodel::replay::grip_surface::GripMeshes::read(&shell_bytes, &bytes)
+            .unwrap_or_else(|error| panic!("read the grip meshes: {error}"));
+    let grip_surfaces =
+        rowplay_viewmodel::replay::grip_surface::GripSurfaces::measure(&athlete, &grip_meshes)
+            .unwrap_or_else(|error| panic!("measure the grip surfaces: {error}"));
+    std::fs::write(
+        out_dir.join("replay_grip_surfaces.json"),
+        serde_json::to_string(&grip_surfaces).expect("serialize grip surfaces"),
+    )
+    .expect("write replay_grip_surfaces.json");
+
     // Phase 6a: every vendored venue pair (3 sports x 4 quality tiers) is
     // read back and checked against its contract at build time, so a bad bake
     // fails the build naming the file and rule instead of rendering wrong (the
