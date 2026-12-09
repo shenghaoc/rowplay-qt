@@ -9,6 +9,18 @@
       "bytes": 7404,
       "sha256": "529a4257bed0bf7726c423d3f2c6b6508d24e15a9a7fcfd1dba1045217f9a1a8"
     },
+    "impostor-tree-broadleaf-a.png": {
+      "bytes": 22266,
+      "sha256": "499fc9634e6cfed395f406ab14bacc0895276de43d30d13662f19f898070d928"
+    },
+    "impostor-tree-broadleaf-b.png": {
+      "bytes": 27524,
+      "sha256": "6403b51134d93b0e67935bf1fd75887d8dab9615cf7861b68849013b1022862b"
+    },
+    "impostor-tree-conifer.png": {
+      "bytes": 10761,
+      "sha256": "8419a4b819d8ada882f2ac001ce7541fbec59de62aebc2452773a1f8e79a5774"
+    },
     "instances/course.xml": {
       "bytes": 15703,
       "sha256": "2aae2f67d2c758d00ae333b5128bea9da3e6d1fed6445328a3541c2087175d3d"
@@ -36,6 +48,18 @@
     "instances/dressing-trestle-hull.xml": {
       "bytes": 301,
       "sha256": "cd76ae8fcba167c6c16892c481a879c69475ebdb8f6615536b7933f74b375f40"
+    },
+    "instances/impostor-tree-broadleaf-a.xml": {
+      "bytes": 45334,
+      "sha256": "8bd5d415b7be5a02805b38ce1e54314cafa497889ec8f0398effa29caf445b29"
+    },
+    "instances/impostor-tree-broadleaf-b.xml": {
+      "bytes": 42587,
+      "sha256": "55978aec088606b436908e717a3ab3579eb67d15499a02bfedfcd8f7d92a7a72"
+    },
+    "instances/impostor-tree-conifer.xml": {
+      "bytes": 21967,
+      "sha256": "c384ce7a7a783b977fdbe691cfe7ce79b1d85df460c5ada4fdbbd194b61bda02"
     },
     "instances/vegetation-reeds.xml": {
       "bytes": 8549,
@@ -435,5 +459,92 @@
     },
     "budget": 2000,
     "length": 1.56461072164309
+  },
+  "impostors": {
+    "source": "rowing-environment.blend",
+    "sourceSha256": "92ad146943a49d1d31142671c0a4641b7b82e9c2513ca4fcc2fe0ea9e980bf76",
+    "blender": "5.3.0",
+    "seed": 20261210,
+    "pixelsPerMetre": 16,
+    "ring": [
+      240.0,
+      300.0
+    ],
+    "cards": {
+      "tree-broadleaf-a": {
+        "pixels": [
+          213,
+          164
+        ],
+        "metres": [
+          13.3125,
+          10.25
+        ]
+      },
+      "tree-broadleaf-b": {
+        "pixels": [
+          220,
+          214
+        ],
+        "metres": [
+          13.75,
+          13.375
+        ]
+      },
+      "tree-conifer": {
+        "pixels": [
+          85,
+          234
+        ],
+        "metres": [
+          5.3125,
+          14.625
+        ]
+      }
+    },
+    "instances": {
+      "tree-broadleaf-a": [
+        175,
+        267,
+        366,
+        366
+      ],
+      "tree-broadleaf-b": [
+        174,
+        258,
+        344,
+        344
+      ],
+      "tree-conifer": [
+        89,
+        129,
+        177,
+        177
+      ]
+    },
+    "shown": {
+      "low": 438,
+      "medium": 654,
+      "high": 887,
+      "ultra": 887
+    },
+    "drawnTriangles": {
+      "low": 876,
+      "medium": 1308,
+      "high": 1774,
+      "ultra": 1774
+    },
+    "texels": 101902,
+    "bytes": 170439,
+    "budget": {
+      "cards": {
+        "low": 500,
+        "medium": 750,
+        "high": 1000,
+        "ultra": 1000
+      },
+      "texels": 131072,
+      "bytes": 262144
+    }
   }
 }

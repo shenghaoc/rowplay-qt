@@ -30,7 +30,7 @@ use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 use crate::util::{self, Result};
 
 const USAGE: &str = "usage: cargo xtask blender \
-     <assets|shell|ski-pole|water|environment|dressing|sport-skies|athlete> [--source-sha256 SHA]";
+     <assets|shell|ski-pole|water|environment|impostors|dressing|sport-skies|athlete> [--source-sha256 SHA]";
 
 /// The athlete's export, under `assets/replay/authored/`.
 const ATHLETE_GLB: &str = "rowplay-athlete.glb";
@@ -42,9 +42,8 @@ pub fn run(args: &[String]) -> Result<ExitCode> {
     };
     let only = match part.as_str() {
         "assets" => None,
-        "shell" | "ski-pole" | "water" | "environment" | "dressing" | "sport-skies" => {
-            Some(part.as_str())
-        }
+        "shell" | "ski-pole" | "water" | "environment" | "impostors" | "dressing"
+        | "sport-skies" => Some(part.as_str()),
         "athlete" => {
             return match rest {
                 [flag, sha] if flag == "--source-sha256" => athlete(sha),

@@ -400,6 +400,9 @@ fn assets_dir() -> PathBuf {
 const AUTHORED: &[&str] = &[
     "authored/MANIFEST.json",
     "authored/buoy.glb",
+    "authored/impostor-tree-broadleaf-a.png",
+    "authored/impostor-tree-broadleaf-b.png",
+    "authored/impostor-tree-conifer.png",
     "authored/instances/course.xml",
     "authored/instances/dressing-bench.xml",
     "authored/instances/dressing-bollard.xml",
@@ -407,6 +410,9 @@ const AUTHORED: &[&str] = &[
     "authored/instances/dressing-flagpole.xml",
     "authored/instances/dressing-life-ring.xml",
     "authored/instances/dressing-trestle-hull.xml",
+    "authored/instances/impostor-tree-broadleaf-a.xml",
+    "authored/instances/impostor-tree-broadleaf-b.xml",
+    "authored/instances/impostor-tree-conifer.xml",
     "authored/instances/vegetation-reeds.xml",
     "authored/instances/vegetation-shrub.xml",
     "authored/instances/vegetation-tree-broadleaf-a.xml",
@@ -679,6 +685,139 @@ fn the_environment_matches_its_source_and_budgets() {
         assert!(shown[i] <= budget["instances"][tier].as_u64().unwrap());
         assert!(drawn[i] <= budget["drawn"][tier].as_u64().unwrap());
     }
+}
+
+/// The far bank's tree line (`tools/blender/impostors.py`): one card image
+/// and one instance table per tree variant, made from the committed
+/// environment source. The manifest records that source and the budgets;
+/// the images' sizes, the tables' rows and every budget are checked here.
+#[test]
+fn the_tree_line_cards_match_their_source_and_budgets() {
+    use rowplay_viewmodel::replay::environment::ENVIRONMENT_CARDS as CARDS;
+    let dir = assets_dir().join("authored");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
+    let impostors = &manifest["impostors"];
+    assert_eq!(
+        impostors["source"].as_str(),
+        Some("rowing-environment.blend")
+    );
+    let blend = std::fs::read(dir.join("rowing-environment.blend")).unwrap();
+    assert_eq!(
+        impostors["sourceSha256"].as_str(),
+        Some(sha256_hex(&blend).as_str()),
+        "rowing-environment.blend changed without new cards (cargo xtask blender impostors)"
+    );
+    let budget = &impostors["budget"];
+    let pinned: serde_json::Map<String, serde_json::Value> = ["low", "medium", "high", "ultra"]
+        .into_iter()
+        .zip([500, 750, 1000, 1000])
+        .map(|(tier, limit)| (tier.to_owned(), serde_json::Value::from(limit)))
+        .collect();
+    assert_eq!(budget["cards"].as_object(), Some(&pinned));
+    assert_eq!(budget["texels"].as_u64(), Some(131_072));
+    assert_eq!(budget["bytes"].as_u64(), Some(262_144));
+    let ring: Vec<f64> = impostors["ring"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r.as_f64().unwrap())
+        .collect();
+    assert_eq!(ring, [240.0, 300.0]);
+    assert_eq!(impostors["cards"].as_object().unwrap().len(), CARDS.len());
+
+    let (mut texels, mut bytes) = (0_u64, 0_u64);
+    let mut shown = [0_u64; 4];
+    for variant in CARDS {
+        // The image: an 8-bit RGBA PNG of the size the manifest records.
+        let png = std::fs::read(dir.join(format!("impostor-{variant}.png"))).unwrap();
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n") && &png[12..16] == b"IHDR");
+        let field = |at: usize| u64::from(u32::from_be_bytes(png[at..at + 4].try_into().unwrap()));
+        let (width, height) = (field(16), field(20));
+        assert_eq!((png[24], png[25]), (8, 6), "{variant}: 8-bit RGBA");
+        let card = &impostors["cards"][variant];
+        assert_eq!(card["pixels"][0].as_u64(), Some(width));
+        assert_eq!(card["pixels"][1].as_u64(), Some(height));
+        texels += width * height;
+        bytes += png.len() as u64;
+
+        // The table: every card on the ridge, facing the basin's centre, as
+        // large as its image at one scale.
+        let name = format!("impostor-{variant}");
+        let text = table_text(&name);
+        bytes += text.len() as u64;
+        let rows: Vec<&str> = text
+            .lines()
+            .filter(|line| line.contains("<Instance "))
+            .collect();
+        assert_eq!(
+            text.lines().count(),
+            rows.len() + 3,
+            "{name}: one card per line"
+        );
+        let numbers = |line: &str, key: &str| -> Vec<f64> {
+            let (_, rest) = line.split_once(&format!(" {key}=\"")).expect(key);
+            let (value, _) = rest.split_once('"').unwrap();
+            value.split(' ').map(|n| n.parse().unwrap()).collect()
+        };
+        let metres: Vec<f64> = card["metres"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m.as_f64().unwrap())
+            .collect();
+        for line in rows {
+            let position = numbers(line, "position");
+            let radius = position[0].hypot(position[2]);
+            assert!(
+                (ring[0]..=ring[1]).contains(&radius),
+                "{name}: a card at r {radius:.1} m"
+            );
+            let rotation = numbers(line, "eulerRotation");
+            let facing = (-position[0])
+                .atan2(-position[2])
+                .to_degrees()
+                .rem_euclid(360.0);
+            let off = (rotation[1] - facing + 180.0).rem_euclid(360.0) - 180.0;
+            assert!(
+                rotation[0] == 0.0 && rotation[2] == 0.0 && off.abs() < 0.02,
+                "{name}: a card turned {off:.3} degrees from the basin's centre"
+            );
+            // Qt's Rectangle is 100 units: the scale is the size in metres
+            // over 100, the same factor on both axes (to the table's rounding).
+            let scale = numbers(line, "scale");
+            let size = (scale[0] * 100.0 / metres[0], scale[1] * 100.0 / metres[1]);
+            assert!(
+                scale[2] == 1.0 && (0.8..=1.35).contains(&size.0) && (size.0 - size.1).abs() < 1e-3,
+                "{name}: a card scaled {size:?}"
+            );
+        }
+        let counts = tier_counts(&name);
+        assert!(counts[0] > 0, "{variant} has no Low card");
+        let recorded: Vec<u64> = impostors["instances"][variant]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_u64().unwrap())
+            .collect();
+        assert_eq!(recorded, counts, "{variant} tier counts");
+        for (i, count) in counts.iter().enumerate() {
+            shown[i] += count;
+        }
+    }
+    for (i, tier) in ["low", "medium", "high", "ultra"].iter().enumerate() {
+        assert_eq!(impostors["shown"][tier].as_u64(), Some(shown[i]));
+        // Two triangles a card.
+        assert_eq!(
+            impostors["drawnTriangles"][tier].as_u64(),
+            Some(2 * shown[i])
+        );
+        assert!(shown[i] <= budget["cards"][tier].as_u64().unwrap());
+    }
+    assert_eq!(impostors["texels"].as_u64(), Some(texels));
+    assert!(texels <= budget["texels"].as_u64().unwrap());
+    assert_eq!(impostors["bytes"].as_u64(), Some(bytes));
+    assert!(bytes <= budget["bytes"].as_u64().unwrap());
 }
 
 /// Blender Phase 4: the course dressing is exported from the committed

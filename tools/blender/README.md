@@ -20,6 +20,7 @@ cargo xtask blender shell         # the shell and oars alone (Phase 2)
 cargo xtask blender ski-pole      # the SkiErg pole alone (Phase 6)
 cargo xtask blender water         # the water normal alone (Phase 3)
 cargo xtask blender environment   # export the environment from its .blend (Phase 3)
+cargo xtask blender impostors     # the far bank's tree line, from the environment's .blend
 cargo xtask blender dressing      # export the course dressing from its .blend (Phase 4)
 cargo xtask blender sport-skies   # the SkiErg and BikeErg skies alone (issue #67)
 cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend (Phase 5)
@@ -217,6 +218,21 @@ It refuses:
 - anything planted inside one of the course dressing's structures. The
   footprints are annular sectors read from the dressing GLB's node extras.
 
+**The far bank's tree line** (`impostors.py`, generated from the same
+file). The ridge is 240 to 300 m from the basin's centre, where a tree is a
+silhouette, so it is drawn as cards. The script draws three of the file's
+tree variants from the side into `impostor-<variant>.png` (16 texels a
+metre, vertex colours shaded by how far each surface faces the sky, coverage
+as alpha) with its own rasteriser, so no renderer is involved and a rerun
+gives the same bytes. It then scatters the cards over the ridge from a
+fixed seed, in noise-clustered woods, standing on the far bank's surface and
+facing the basin's centre, and writes one tiered instance table per variant
+(`instances/impostor-<variant>.xml`). A row's scale is the card's size in
+metres over 100, because the scene draws Qt's 100-unit `#Rectangle`. Poplars
+are left out: at that distance they read as spikes above the canopy. Run it
+again after any change to the environment's file: the asset tests compare
+the SHA-256 the manifest's `impostors` section records with the file's.
+
 To edit the environment, open the file in Blender, change it (sculpt the
 bank, move or re-tier a tree, retint an instance), save it, and run
 `cargo xtask blender environment`. The manifest's `environment` section then records the
@@ -315,6 +331,8 @@ the two `.blend` files are the environment's and the dressing's own sources. Gen
 | Each vegetation variant (Phase 3) | 800 triangles; no textures |
 | Vegetation instances, Low / Medium / High / Ultra | 100 / 200 / 300 / 400 |
 | Vegetation triangles drawn, Low / Medium / High / Ultra | 60k / 90k / 120k / 150k |
+| Far-bank cards, Low / Medium / High / Ultra | 500 / 750 / 1,000 / 1,000 cards, two triangles each |
+| Far-bank card images, all three | 131,072 texels; 262,144 bytes with their tables |
 | Each dressing structure / all structures (Phase 4) | 5,000 / 30,000 triangles; no textures |
 | Each furniture variant (Phase 4) | 600 triangles |
 | Furniture instances, Low / Medium / High / Ultra | 10 / 40 / 80 / 120 |
