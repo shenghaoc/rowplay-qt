@@ -26,7 +26,8 @@ use rowplay_core::replay::ski_equipment::{
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{
-    BIKE_MIN_TORSO_ANGLE, BodyPosed, BodySolver, ELBOW_FLEXION, KNEE_FLEXION, skin_locals,
+    BIKE_MIN_TORSO_ANGLE, BodyError, BodyPosed, BodySolver, ELBOW_FLEXION, KNEE_FLEXION,
+    skin_locals,
 };
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 use rowplay_viewmodel::replay::glb::node_triangles;
@@ -134,7 +135,8 @@ fn the_hands_close_on_every_step() {
                     residual * 1e3
                 );
             }
-            assert!(residuals.pelvis < 1e-9, "{sport:?} step {step}: pelvis");
+            let pelvis = residuals.pelvis.expect("the pelvis contact");
+            assert!(pelvis < 1e-9, "{sport:?} step {step}: pelvis");
         }
     }
 }
@@ -652,4 +654,80 @@ fn the_rower_oar_yaw_is_solved_with_the_arm() {
             );
         }
     }
+}
+
+/// A reference stroke whose upper arm is rolled about its own bone, with the
+/// forearm rolled back: every joint centre and the hand stay where they
+/// were, so the arm solver reads the same arm, and only the upper arm's own
+/// turn shows the shoulder past its range.
+#[test]
+fn a_stroke_whose_upper_arm_is_rolled_is_refused() {
+    let (athlete, _) = athlete();
+    let rolled = with_upper_arm_rolled(&athlete, Side::Right, 0, 0..121, 120.0);
+    let refused = BodySolver::new(&rolled, grips(&rolled)).expect_err("rolled");
+    assert!(
+        matches!(&refused, BodyError::StrokeRange(why)
+            if why.contains("ShoulderAxialRotation of the upper arm")),
+        "{refused}"
+    );
+}
+
+/// Under 20 degrees of elevation no shoulder rotation is read, so a half
+/// turn of the upper arm there must show as its elbow hinge pointing the
+/// other way from the arm's: one sample of the 8 m stroke at four places,
+/// each arm.
+#[test]
+fn a_roll_where_the_shoulder_is_not_read_is_refused() {
+    let (athlete, _) = athlete();
+    assert!((athlete.skierg_stroke.clips()[2].meters() - 8.0).abs() < 1e-12);
+    // Both arms are under 20 degrees from sample 29 to sample 47.
+    for (side, k) in Side::BOTH
+        .into_iter()
+        .flat_map(|side| [32, 36, 40, 44].map(|k| (side, k)))
+    {
+        let rolled = with_upper_arm_rolled(&athlete, side, 2, k..k + 1, 180.0);
+        let refused = BodySolver::new(&rolled, grips(&rolled)).expect_err("rolled");
+        let wanted = format!(
+            "the 8 m stroke's {side:?} arm at samples {k}..={k}: the upper arm's elbow hinge \
+             is 180.000 degrees off"
+        );
+        assert!(
+            matches!(&refused, BodyError::StrokeRange(why) if why.contains(&wanted)),
+            "{refused}"
+        );
+    }
+}
+
+/// `athlete` with `side`'s upper arm rolled by `degrees` about its own bone
+/// on `samples` of stroke `clip`, and the forearm rolled back: every joint
+/// centre and the hand stay where they were.
+fn with_upper_arm_rolled(
+    athlete: &Athlete,
+    side: Side,
+    clip: usize,
+    samples: std::ops::Range<usize>,
+    degrees: f64,
+) -> Athlete {
+    let [upper, forearm] = [Limb::UpperArm, Limb::Forearm].map(|limb| BoneRole::sided(side, limb));
+    let along = athlete.joints[athlete.joint(forearm)].translation;
+    let length = along.iter().map(|v| v * v).sum::<f64>().sqrt();
+    let half = degrees.to_radians() / 2.0;
+    let roll = |sign: f64| {
+        let sin = sign * half.sin() / length;
+        [along[0] * sin, along[1] * sin, along[2] * sin, half.cos()]
+    };
+    let mut value = serde_json::to_value(athlete).expect("serialize");
+    let stored = value["skierg_stroke"]["clips"][clip]["rotations"]
+        .as_array_mut()
+        .expect("the clip's samples");
+    for sample in &mut stored[samples] {
+        let read = |rotation: &serde_json::Value| -> [f64; 4] {
+            serde_json::from_value(rotation.clone()).expect("a rotation")
+        };
+        let turned_upper = quat_mul(read(&sample[upper.index()]), roll(1.0));
+        let turned_forearm = quat_mul(roll(-1.0), read(&sample[forearm.index()]));
+        sample[upper.index()] = serde_json::json!(turned_upper);
+        sample[forearm.index()] = serde_json::json!(turned_forearm);
+    }
+    serde_json::from_value(value).expect("deserialize")
 }

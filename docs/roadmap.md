@@ -154,10 +154,19 @@ seats on the handle's end; the BikeErg elbow turns toward the hood until the
 wrist's ulnar deviation is inside its normal range; the BikeErg thumb is
 posed as on `main`, its seat an open item); the SkiErg pole's length
 (built: 83 % of stature to the drawn strap, as FIS measures it); the
-SkiErg pull, where the hand follows its arc and the pole follows the hand in
-place of the web's planted tip; then
-the clavicle's share of the arm's swing. The hand stays closed on the pole:
-no hand opening or strap release is planned. Corrective shapes come last
+SkiErg pull (built: a
+[keyframed reference](blender-phase5-reference-motion.md) authored in
+Blender 5, four clips by glide read from the athlete GLB with gltf-rs and
+blended in Rust, with an IK layer on the pole
+([ADR 0022's amendment](decisions/0022-athlete-posed-in-rust.md#amendment-accepted-2026-12-10-keyframed-reference-strokes-for-the-skierg));
+the app draws the athlete and the ghost from it, and the earlier SkiErg
+closure is gone; the arc law decided on 2026-12-08 is not built); then
+the clavicle's share of the arm's swing. The hand stays closed on the pole
+all cycle: the closed hand's pivot range holds the pole, and the wrist
+takes what the blend asks beyond it, under 1°
+([measured](blender-phase5-reference-motion.md#the-strap-hold-the-hand-stays-closed)).
+No hand opening or strap release is planned, and the frame has no channel
+for one. Corrective shapes come last
 and only if still needed; the frame's growth they need is the draft
 [ADR 0023](decisions/0023-frame-grows-for-pose-driven-channels.md), decided
 after the pull and the clavicle share are built. Phases 6 and 7 have not

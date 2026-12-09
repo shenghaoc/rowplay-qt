@@ -5,11 +5,14 @@ The motion's adaptation to the athlete was accepted by the owner on
 2026-12-02, and the SkiErg closure in item 6 is the owner's direction of
 2026-12-07.
 
-Two amendments were decided by the owner on 2026-12-08 and are not built:
-the SkiErg pull leaves item 6's planted tip for the hand's arc with a
-derived tip, and the clavicle takes about one third of the arm's swing
-(the [Layer C design](../blender-phase5-layer-c-design.md)). Until they
-land, this text describes the solver as built, and it is amended with them.
+Two amendments were decided by the owner on 2026-12-08, for the
+[Layer C design](../blender-phase5-layer-c-design.md): the SkiErg pull
+leaves item 6's planted tip for the hand's arc with a derived tip, and the
+clavicle takes about one third of the arm's swing. The first was not
+built: the SkiErg is posed from
+[keyframed reference strokes](#amendment-accepted-2026-12-10-keyframed-reference-strokes-for-the-skierg)
+instead, which are built and drawn. The second is not built.
+Until an amendment lands, this text describes the solver as built.
 
 This ADR decides how the athlete of ADR 0021 is posed. It does not accept
 the athlete: Phase 5.4 is not complete, Layer C has taken only its first
@@ -252,3 +255,80 @@ the BikeErg hinge, the wrist continuity and the thumb are kept.
   history.
 - Changing the reference, a bound, a pole or the form of a law is a new
   decision.
+
+## Amendment (accepted, 2026-12-10): keyframed reference strokes for the SkiErg
+
+Status: accepted by the owner on 2026-12-10. Built and tested in
+`rowplay-viewmodel`, and the backend draws the SkiErg's athlete and ghost
+from it. The design, with every value and its source, is
+[the reference motion](../blender-phase5-reference-motion.md).
+
+**The SkiErg is posed from a reference clip that Rust samples, with IK for
+the contacts. Qt never plays a clip.**
+
+- **The base motion is a set of clips, keyed by the glide.**
+  `tools/blender/skierg_stroke.py` keys one cycle of double poling for
+  each glide on the athlete's rig when the GLB is exported, from published
+  double-poling kinematics, with every placement off a published mean
+  stated in standard deviations. The source `.blend` carries no animation.
+  The clips are at 5.7, 6.5, 8.0 and 9.4 m a stroke, the range where both
+  of the sources' tip distances are within 2 SD.
+- **Carried in the GLB.** One glTF animation for each clip, named
+  `SkiErgStroke <meters> m`, with the extras `rowplayStrokeMeters` and
+  `rowplayPolePivot`, 121 samples over one cycle. The replay reads them
+  with gltf-rs.
+- **Blended in Rust, statelessly.** A step blends the two clips on either
+  side of its blend key (`SkiErgRigPose::blend_meters`: the stroke's own
+  distance in contact, easing to the next stroke's through the recovery)
+  at its cycle position, so rule 1's statelessness holds. Out of contact
+  the pole is blended by position, from each clip's tip and grip measured
+  when the solver is built.
+- **An IK layer moves that pose by the least the hard constraints need.**
+  The constraints: the hands closed on their grips, the pole rigid, the
+  tip held where it is planted, nothing under the snow, the feet on their
+  platform, the pole's pivot inside the closed hand's range, and every
+  joint inside its typed ISB range (`joint_angles`). The grip is moved
+  onto the pole's sphere about the tip, the pole pivots in the hand, and
+  `arm_ik` solves the arm at the feasible swivel nearest the blended clip
+  arm's (Tolani 2000 with Kallmann 2008's intervals). The legs keep their
+  two-bone IK. Each correction is closed form. An arm the layer cannot
+  place is an explicit `Infeasible`, reported, and not rescued by a rule.
+  Outside the clips' range the planted tip slips by the difference, and
+  the slip is reported.
+- **Each clip is held to the ranges.** At every sample, in contact and out
+  of it, each clip's own arm is inside every range at its own swivel; the
+  solver refuses a GLB whose clip is not (`BodyError::StrokeRange`). Out
+  of contact the elbow is flexed by at least 20° (Holmberg et al. 2005's
+  elbow at pole-off) and the tip is above the snow; the authoring script
+  checks both on the samples as the replay reads them.
+- **The hands stay closed.** The closed hand's pivot range is a hard
+  limit, and the wrist takes what the pole asks beyond it, inside its own
+  range. There is no hand opening and no frame channel for one.
+- **Departures from the sources are reported** per joint in standard
+  deviations. One beyond 2 SD is a warning, not a failure.
+
+Why the motion is authored and not derived: a pull derived from rules
+released the pole long before the finish, and a reference of sourced joint
+angles alone leaves the hand's hold open, which only a per-stroke search
+could close, at 189 s an arm a stroke
+([the design](../blender-phase5-reference-motion.md#why-a-keyframed-reference)).
+
+What it changes, for the SkiErg:
+
+- Item 1's "no clips" does not hold for the SkiErg: its pose comes from the
+  clips and the IK layer, not from the rig's procedural channels. The
+  RowErg and the BikeErg are unchanged.
+- Item 2: the GLB carries the SkiErg's clips as well as the athlete. It is
+  still the only description of the athlete; the clips are motion, not a
+  second skeleton.
+- Item 4: on the SkiErg the fixed elbow pole is not used. The blended clip
+  arm's swivel is the preferred one.
+- Item 6 is gone for the SkiErg: the closure with a planted tip, the
+  passes, the reach floor and the reliefs.
+- Layer C's estimate that the clavicle takes about one third of the arm's
+  swing is, in the SkiErg's clips, the 2:1 scapulohumeral rhythm.
+
+Items 3, 5 and 7 to 9 stand. So do the replay's state and timing, the
+225-float frame and the grip closure. The RowErg and the BikeErg move to
+`arm_ik` later, each by its own change, with sources found when that work
+starts. Until then items 5 and 7 describe them.

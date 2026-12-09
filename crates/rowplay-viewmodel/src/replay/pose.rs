@@ -467,8 +467,9 @@ pub struct Residuals {
     pub left_foot: f64,
     /// Right sole to its target.
     pub right_foot: f64,
-    /// Hip bone to the pelvis target.
-    pub pelvis: f64,
+    /// Hip bone to the pelvis target; `None` where the pose has no pelvis
+    /// contact.
+    pub pelvis: Option<f64>,
 }
 
 fn axis_angle(axis: [f64; 3], angle: f64) -> [f64; 4] {

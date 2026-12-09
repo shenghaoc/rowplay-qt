@@ -37,6 +37,7 @@ pub mod palette;
 pub mod pose;
 pub mod race;
 pub mod rowing_shell;
+pub mod stroke_clip;
 pub mod tier;
 pub mod venue;
 pub mod venue_runtime;

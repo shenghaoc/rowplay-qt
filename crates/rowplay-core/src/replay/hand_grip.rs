@@ -1431,6 +1431,89 @@ fn solve_closure(
     closure
 }
 
+/// A solved closure's clearance from its held surface when the surface is
+/// held along another axis: the channel through `centre` along `axis`
+/// (thumb-ward signed as the solve signs it), the digits kept at their
+/// solved poses. Each digit is measured as the solve reports it: a radial
+/// thumb at its pad tip, the fingers at every point past their root, with
+/// each complete phalanx as well (`segment_surface_distance`). For a hold
+/// that moves on the closed hand, such as a pole pivoting in it.
+#[must_use]
+pub fn closure_clearance(
+    chains: &[HandDigitChain],
+    options: &ClosureOptions,
+    closure: &GripClosure,
+    centre: Vec3,
+    mut axis: Vec3,
+) -> Vec<DigitContact> {
+    let posed: Vec<HandDigitChain> = chains
+        .iter()
+        .map(|chain| cup_chain(chain, options.side))
+        .collect();
+    let index = posed.iter().find(|chain| chain.digit == "index");
+    let pinky = posed.iter().find(|chain| chain.digit == "pinky");
+    if let (Some(index), Some(pinky)) = (index, pinky) {
+        let delta = sub(index.joints[0].position, pinky.joints[0].position);
+        if dot(delta, axis) < 0.0 {
+            axis = scale(axis, -1.0);
+        }
+    }
+    let channel = Channel::new(centre, axis, &options.surface);
+    let mut measured = GripClosure::default();
+    let mut points = [[0.0; 3]; 4];
+    for chain in &posed {
+        let is_thumb = chain.digit == "thumb";
+        let mut flexions = [0.0_f64; 3];
+        let mut oppose = 0.0;
+        for (stage, joint) in chain.joints.iter().enumerate() {
+            if let Some(pose) = closure
+                .poses
+                .iter()
+                .find(|pose| pose.helper == joint.helper)
+            {
+                flexions[stage] = pose.flex;
+                if stage == 0 {
+                    oppose = pose.oppose;
+                }
+            }
+        }
+        let thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
+        let flesh = if is_thumb {
+            options
+                .thumb_flesh
+                .unwrap_or(StationFlesh::uniform(if thumb_end {
+                    THUMB_END_PAD_ALLOWANCE
+                } else {
+                    DEFAULT_DIGIT_FLESH
+                }))
+        } else {
+            options
+                .finger_flesh
+                .and_then(|fingers| fingers.of(chain.digit))
+                .unwrap_or(StationFlesh::uniform(DEFAULT_DIGIT_FLESH))
+        };
+        let first_point = if is_thumb && !thumb_end {
+            chain.joints.len()
+        } else {
+            1
+        };
+        record_digit(
+            chain,
+            &flexions,
+            oppose,
+            thumb_end,
+            first_point,
+            &options.surface,
+            flesh,
+            &channel,
+            !is_thumb,
+            &mut points,
+            &mut measured,
+        );
+    }
+    measured.contacts
+}
+
 #[allow(clippy::too_many_arguments)]
 fn record_digit(
     chain: &HandDigitChain,

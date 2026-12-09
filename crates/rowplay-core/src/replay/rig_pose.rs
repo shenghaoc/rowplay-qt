@@ -347,6 +347,13 @@ pub struct SkiErgRigPose {
     /// Cycle fraction within the current stroke, for the hint's press /
     /// recovery branch (web `solveSkierElbowDirection` keys on `cycle`).
     pub cycle_frac: f64,
+    /// Metres the athlete travels over this stroke, at an even speed: how
+    /// far back a planted tip moves in the rig's frame over one cycle.
+    pub stroke_meters: f64,
+    /// The distance a stroke the reference strokes are blended at
+    /// ([`StrokePose::blend_meters`]): this stroke's in the poling phase,
+    /// easing toward the next stroke's through the recovery.
+    pub blend_meters: f64,
     /// 1 inside the early-release window after pole-off (cyc in
     /// `[SKI_POLE_OFF_CYCLE, SKI_POLE_OFF_CYCLE + 0.05)`) where the dead
     /// plant's attitude influence fades out; 1 elsewhere. Multiplies the
@@ -739,6 +746,8 @@ fn solve_skierg(pose: &StrokePose) -> SkiErgRigPose {
         pole_sweep: finite(pole_sweep, 0.0),
         elbow_load: finite(elbow, 0.0),
         cycle_frac: finite(unit(pose.cycle_frac), 0.0),
+        stroke_meters: finite(pose.stroke_meters, 0.0).max(0.0),
+        blend_meters: finite(pose.blend_meters, 0.0).max(0.0),
         release_fade: finite(release_fade, 1.0),
         plant_course_turn: finite(plant_course_turn, 0.0),
         plant_basket_z: finite(plant_basket_z, 0.24),
@@ -874,6 +883,8 @@ pub fn reduced_pose(sport: Sport) -> SportRigPose {
             pole_sweep: 0.0,
             elbow_load: 0.0,
             cycle_frac: 0.0,
+            stroke_meters: 0.0,
+            blend_meters: 0.0,
             release_fade: 1.0,
             plant_course_turn: 0.0,
             plant_basket_z: ski_proportions::POLE_PLANT_FORWARD_OFFSET,

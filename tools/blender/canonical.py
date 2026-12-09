@@ -165,12 +165,13 @@ def bound_attributes(path):
     _write(path, data, doc, binary_start)
 
 
-def set_extras(path, nodes=None, meshes=None):
-    """Write glTF `extras` onto the named nodes and meshes, which must exist:
+def set_extras(path, nodes=None, meshes=None, animations=None):
+    """Write glTF `extras` onto the named nodes, meshes and animations, which must exist:
     what the scene needs to know about an exported part travels in the GLB
     with it. Rebuilds the JSON chunk in place."""
     data, doc, binary_start, _ = _read(path)
-    for key, extras in (("nodes", nodes or {}), ("meshes", meshes or {})):
+    for key, extras in (("nodes", nodes or {}), ("meshes", meshes or {}),
+                        ("animations", animations or {})):
         named = {item.get("name"): item for item in doc.get(key, [])}
         for name, value in extras.items():
             if name not in named:

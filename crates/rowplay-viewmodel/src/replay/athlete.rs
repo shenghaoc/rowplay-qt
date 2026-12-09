@@ -12,7 +12,9 @@
 //! segment (`athleteLeftIndexDistal`), as `tools/blender/export_athlete.py`
 //! names them.
 //!
-//! The GLB carries no animation: the body is posed in Rust (ADR 0022).
+//! The GLB's animations are the SkiErg's reference strokes, one a distance
+//! a stroke, which [`StrokeClips`] reads; Rust samples them and poses the
+//! body (ADR 0022).
 //! Reading is a gate, like the other asset readers: every disagreement is a
 //! named [`AthleteError`], never a silent default.
 
@@ -26,6 +28,7 @@ use gltf::mesh::Mode;
 
 use super::glb::{AssetError, DenseError, Glb, Node, dense, is_identity, read, validate_accessors};
 use super::materials::MaterialRole;
+use super::stroke_clip::StrokeClips;
 
 /// The word every joint name starts with, before its part in camel case.
 const JOINT_PREFIX: &str = "athlete";
@@ -101,6 +104,9 @@ pub enum AthleteError {
         /// What failed.
         reason: String,
     },
+    /// The SkiErg's reference strokes are missing or malformed.
+    #[error("athlete stroke {0}")]
+    Stroke(String),
     /// A measured hand or sole constant is missing or out of range.
     #[error("athlete {side:?} {what}: {reason}")]
     Measurement {
@@ -472,6 +478,8 @@ pub struct Athlete {
     pub feet: PerSide<FootConstants>,
     /// The eight surfaces, GLB material order.
     pub materials: Vec<SurfaceMaterial>,
+    /// The SkiErg's reference strokes.
+    pub skierg_stroke: StrokeClips,
 }
 
 impl Athlete {
@@ -519,6 +527,7 @@ pub fn read_athlete(glb: &[u8]) -> Result<Athlete, AthleteError> {
     let materials = read_surfaces(&glb, joints.len())?;
     let bones = read_bones(&joints)?;
     let helpers = read_helpers(&joints, &bones)?;
+    let skierg_stroke = StrokeClips::read(&glb).map_err(AthleteError::Stroke)?;
     if bones.len() + helpers.len() != joints.len() {
         return Err(AthleteError::Skin(format!(
             "has {} joints, but {} bones and {} helpers play roles",
@@ -546,6 +555,7 @@ pub fn read_athlete(glb: &[u8]) -> Result<Athlete, AthleteError> {
         hands,
         feet,
         materials,
+        skierg_stroke,
     })
 }
 
@@ -912,7 +922,7 @@ fn mat_mul(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
 /// The eight surfaces: one mesh of one primitive per athlete material role,
 /// ordinary skinned triangles under the ceiling whose indices name its
 /// vertices, and per vertex four normalised weights on joints of the skin's
-/// `joint_count`. No animation: the body is posed in Rust (ADR 0022).
+/// `joint_count`. Its animations are the strokes' ([`StrokeClips`]).
 fn read_surfaces(glb: &Glb, joint_count: usize) -> Result<Vec<SurfaceMaterial>, AthleteError> {
     let document = &glb.document;
     for (key, used) in [
@@ -926,7 +936,6 @@ fn read_surfaces(glb: &Glb, joint_count: usize) -> Result<Vec<SurfaceMaterial>, 
         ),
         ("images", document.images().next().is_some()),
         ("textures", document.textures().next().is_some()),
-        ("animations", document.animations().next().is_some()),
     ] {
         if used {
             return Err(skin_error(format!("may not use {key}")));
@@ -1401,11 +1410,57 @@ mod tests {
     }
 
     #[test]
-    fn the_glb_carries_no_animation() {
+    fn the_glb_carries_the_reference_strokes() {
+        let athlete = read_athlete(&committed()).expect("the committed athlete");
+        let clips = athlete.skierg_stroke.clips();
+        // `tools/blender/skierg_stroke.py`'s `CLIPS`, in rising distance.
+        let meters: Vec<f64> = clips
+            .iter()
+            .map(crate::replay::stroke_clip::StrokeClip::meters)
+            .collect();
+        assert_eq!(meters, [5.7, 6.5, 8.0, 9.4]);
+        // One cycle of 120 frames and the closing one.
+        assert!(clips.iter().all(|clip| clip.len() == 121));
+    }
+
+    #[test]
+    fn an_animation_that_is_not_a_stroke_is_refused() {
         let glb = with_json(|json| {
-            json["animations"] = serde_json::json!([{"channels": [], "samplers": []}]);
+            json["animations"][0]["name"] = serde_json::json!("Wave");
         });
-        refused_with(&glb, "may not use animations");
+        refused_with(&glb, "is not a SkiErgStroke");
+    }
+
+    #[test]
+    fn a_glb_without_a_stroke_is_refused() {
+        let glb = with_json(|json| {
+            json.as_object_mut().expect("the JSON").remove("animations");
+        });
+        refused_with(&glb, "carries no SkiErgStroke animation");
+    }
+
+    #[test]
+    fn a_stroke_channel_aimed_at_nothing_is_refused() {
+        let past = with_json(|json| {
+            json["animations"][0]["channels"][0]["target"]["node"] = serde_json::json!(100_000);
+        });
+        refused_with(&past, "animations[0].channels[0].target.node");
+        let unknown = with_json(|json| {
+            json["animations"][0]["channels"][0]["target"]["path"] = serde_json::json!("wobble");
+        });
+        refused_with(&unknown, "animations[0].channels[0].target.path");
+    }
+
+    #[test]
+    fn a_stroke_needs_its_own_positive_distance() {
+        let glb = with_json(|json| {
+            json["animations"][1]["extras"]["rowplayStrokeMeters"] = serde_json::json!(5.7);
+        });
+        refused_with(&glb, "do not strictly rise");
+        let negative = with_json(|json| {
+            json["animations"][2]["extras"]["rowplayStrokeMeters"] = serde_json::json!(-8.0);
+        });
+        refused_with(&negative, "positive rowplayStrokeMeters");
     }
 
     #[test]

@@ -864,6 +864,7 @@ mod tests {
             recovery_progress: 0.0,
             stroke_seconds: 2.0,
             stroke_meters: 10.0,
+            blend_meters: 10.0,
             rate: 30.0,
             watts: 200.0,
             intensity,

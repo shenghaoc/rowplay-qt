@@ -39,7 +39,7 @@
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::{GripSurface, HandFrame};
-use rowplay_core::replay::joint_angles::{RangeOfMotion, WRIST_DEVIATION};
+use rowplay_core::replay::joint_angles::{RangeOfMotion, WRIST_DEVIATION, hinge};
 use rowplay_core::replay::rig_pose::{Attitude, BodyPose, SkiErgRigPose, SportRigPose};
 use rowplay_core::replay::row_equipment::{
     rower_closest_grip_distance, rower_requested_wrist_reach, solve_rower_oar_yaw,
@@ -63,11 +63,16 @@ use super::grip::{
     GripFrame, GripTable, ROWER_PALM_TILT, ROWER_PALM_TILT_COMFORT, SKI_FLAT_MAX_SPIN,
     SKI_PALM_TILT, SKI_PALM_TILT_COMFORT, grip_frames, smoothstep,
 };
+use super::grip::{PolePivot, ski_pole_pivot};
 use super::grip_surface::GripSurfaces;
+use super::stroke_clip::StrokeClips;
+
+mod stroke;
 use super::pose::{
     ContactTargets, PolePlacement, Residuals, RowerOarInputs, geometry, rig_targets,
     skierg_arm_hint, skierg_hang_hold, skierg_pole, skierg_pole_tip, skierg_preferred_hand,
 };
+pub use stroke::{ArmOutcome, ClipArm, StrokePosed, from_isb, isb};
 
 /// The number of bones the solver poses: the frame's semantic joints.
 const BONES: usize = frame::JOINT_COUNT;
@@ -188,6 +193,14 @@ pub enum BodyError {
     /// unknown.
     #[error("the {0:?} joint is straight at rest, so its hinge is unknown")]
     StraightAtRest(BoneRole),
+    /// The pole's pivot in a hand could not be measured, or the reference
+    /// stroke pivots the pole outside the range the hand allows.
+    #[error("the pole's pivot: {0}")]
+    PolePivot(String),
+    /// A reference stroke's own arm leaves a joint's range at one of its
+    /// samples, as the arm solver measures it.
+    #[error("the reference strokes leave the arms' ranges: {0}")]
+    StrokeRange(String),
 }
 
 /// Every skin joint's transform relative to its parent, skin order, for a
@@ -247,8 +260,10 @@ pub struct BodyPosed {
     pub locals: [JointPose; BONES],
     /// Contact residuals, always against the rig's own targets.
     pub residuals: Residuals,
-    /// Per-hand wrist metrics (left, right) from the budget pass.
-    pub wrist: [WristMetrics; 2],
+    /// Per-hand wrist metrics (left, right) from the budget pass. `None`
+    /// where the pose has no budget pass to measure them: the SkiErg posed
+    /// from its reference strokes.
+    pub wrist: Option<[WristMetrics; 2]>,
     /// Elbow and knee flexion.
     pub flexion: Flexion,
     /// How many times each hand (left, right) alternated orientation and
@@ -409,10 +424,23 @@ pub struct BodySolver {
     rest_world: [[f64; 4]; BONES],
     arms: [Chain; 2],
     legs: [Chain; 2],
+    /// Each elbow's hinge at rest (left, right), in the upper arm's frame
+    /// and signed as the ISB humerus frame takes it: what carries the arm's
+    /// own roll into a reading of the shoulder.
+    rest_hinges: [[f64; 3]; 2],
     hands: [HandFrame; 2],
     wrists: [WristRest; 2],
     soles: [[f64; 3]; 2],
     grips: GripSurfaces,
+    /// The SkiErg's reference strokes.
+    stroke: StrokeClips,
+    /// Where each stroke clip plants each pole (left, right), rig frame.
+    plant_tips: Vec<[[f64; 3]; 2]>,
+    /// Each stroke clip's poles (left, right) at each of its samples, as
+    /// the clip's own arms hold them: what the free phase blends.
+    clip_poles: Vec<Vec<[stroke::ClipPole; 2]>>,
+    /// How the pole pivots in each closed hand (left, right).
+    pivots: [PolePivot; 2],
 }
 
 const fn slot(side: Side) -> usize {
@@ -479,6 +507,18 @@ impl BodySolver {
             chain(Side::Left, leg, KNEE_FLEXION, LEG_POLE)?,
             chain(Side::Right, leg, KNEE_FLEXION, LEG_POLE)?,
         ];
+        let rest_hinge = |side: Side| {
+            let at = |limb: Limb| rest_work.position[BoneRole::sided(side, limb).index()];
+            let [shoulder, elbow, wrist] = arm.map(|limb| stroke::isb(at(limb), side));
+            let bent = hinge(shoulder, elbow, wrist)
+                .ok_or_else(|| BodyError::StraightAtRest(BoneRole::sided(side, Limb::Forearm)))?;
+            let upper = BoneRole::sided(side, Limb::UpperArm).index();
+            Ok::<_, BodyError>(rotate_vec(
+                conjugate(rest_work.rotation[upper]),
+                stroke::from_isb(bent, side),
+            ))
+        };
+        let rest_hinges = [rest_hinge(Side::Left)?, rest_hinge(Side::Right)?];
         let hands = [
             athlete_hand_frame(athlete, Side::Left),
             athlete_hand_frame(athlete, Side::Right),
@@ -487,11 +527,12 @@ impl BodySolver {
             let role = BoneRole::sided(side, Limb::Hand);
             wrist_rest(rest[role.index()], hands[slot(side)])
         };
-        Ok(BodySolver {
+        let mut solver = BodySolver {
             rest,
             rest_world: rest_work.rotation,
             arms,
             legs,
+            rest_hinges,
             hands,
             wrists: [wrist(Side::Left), wrist(Side::Right)],
             soles: [
@@ -499,7 +540,61 @@ impl BodySolver {
                 athlete.feet.right.sole_contact,
             ],
             grips,
-        })
+            stroke: athlete.skierg_stroke.clone(),
+            plant_tips: Vec::new(),
+            clip_poles: Vec::new(),
+            pivots: [PolePivot::default(); 2],
+        };
+        for side in Side::BOTH {
+            let pivot = ski_pole_pivot(
+                athlete,
+                side,
+                solver.hands[slot(side)],
+                solver.grip_surface(Sport::Skierg, side),
+            )
+            .map_err(|error| BodyError::PolePivot(error.to_string()))?;
+            // f32 storage of a value inside the range.
+            let slack = 1e-6;
+            for clip in athlete.skierg_stroke.clips() {
+                if let Some((k, value)) = clip
+                    .pivots()
+                    .iter()
+                    .map(|pivots| pivots[slot(side)])
+                    .enumerate()
+                    .find(|(_, value)| *value < pivot.least - slack || *value > pivot.most + slack)
+                {
+                    return Err(BodyError::PolePivot(format!(
+                        "the {} m stroke's {side:?} pivot at sample {k} is {value} rad, outside {}..{}",
+                        clip.meters(),
+                        pivot.least,
+                        pivot.most
+                    )));
+                }
+            }
+            solver.pivots[slot(side)] = pivot;
+        }
+        solver.plant_tips = athlete
+            .skierg_stroke
+            .clips()
+            .iter()
+            .map(|clip| solver.stroke_plant_tips(clip))
+            .collect();
+        solver.clip_poles = athlete
+            .skierg_stroke
+            .clips()
+            .iter()
+            .map(|clip| solver.stroke_clip_poles(clip))
+            .collect();
+        let outside: Vec<String> = athlete
+            .skierg_stroke
+            .clips()
+            .iter()
+            .flat_map(|clip| solver.stroke_clip_outside(clip))
+            .collect();
+        if !outside.is_empty() {
+            return Err(BodyError::StrokeRange(outside.join("; ")));
+        }
+        Ok(solver)
     }
 
     /// The surface `side`'s hand holds on `sport`'s equipment, measured on
@@ -696,12 +791,15 @@ impl BodySolver {
             ),
             left_foot: contact(BoneRole::LeftFoot, self.soles[0], contacts.left_foot),
             right_foot: contact(BoneRole::RightFoot, self.soles[1], contacts.right_foot),
-            pelvis: length(sub(work.position[BoneRole::Hips.index()], contacts.pelvis)),
+            pelvis: Some(length(sub(
+                work.position[BoneRole::Hips.index()],
+                contacts.pelvis,
+            ))),
         };
         BodyPosed {
             locals: self.locals(&work),
             residuals,
-            wrist,
+            wrist: Some(wrist),
             flexion,
             hand_passes,
             oar_yaw,

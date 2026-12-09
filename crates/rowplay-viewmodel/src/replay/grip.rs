@@ -610,6 +610,179 @@ fn first_on_the_surface(
     None
 }
 
+/// How the pole pivots in a closed SkiErg hand: about the strap's anchor,
+/// in the plane of the palm, from the web between the thumb and the index
+/// finger to the heel of the palm. All in the hand's own frame.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct PolePivot {
+    /// The strap's anchor: the point of the closure's channel axis level
+    /// with the web, midway between the thumb's and the index finger's
+    /// roots along the axis.
+    pub anchor: [f64; 3],
+    /// The channel axis at the closure's hold, thumb-ward (pivot 0).
+    pub thumbward: [f64; 3],
+    /// The hand's long axis made square to [`Self::thumbward`]: a positive
+    /// pivot turns the thumb-ward end of the pole toward the fingers.
+    pub distal: [f64; 3],
+    /// The channel's centre at pivot 0, where the pole's grip is drawn.
+    pub centre: [f64; 3],
+    /// The least pivot the closed digits allow, radians (negative).
+    pub least: f64,
+    /// The most, radians.
+    pub most: f64,
+    /// The digit that bounds [`Self::least`] and the one that bounds
+    /// [`Self::most`].
+    pub binding: [&'static str; 2],
+    /// The clearance the bound holds: the closure's own least clearance at
+    /// pivot 0, or [`WRAP_MAX_PENETRATION`] inside the surface where that is
+    /// less deep, metres.
+    pub bound: f64,
+}
+
+impl PolePivot {
+    /// The pole's thumb-ward axis at `pivot`, in the hand's frame.
+    #[must_use]
+    pub fn axis(&self, pivot: f64) -> [f64; 3] {
+        let (sin, cos) = pivot.sin_cos();
+        std::array::from_fn(|k| cos * self.thumbward[k] + sin * self.distal[k])
+    }
+
+    /// The grip's centre at `pivot`: the channel's centre turned about the
+    /// anchor with the pole.
+    #[must_use]
+    pub fn grip(&self, pivot: f64) -> [f64; 3] {
+        let along: f64 = (0..3)
+            .map(|k| (self.centre[k] - self.anchor[k]) * self.thumbward[k])
+            .sum();
+        let axis = self.axis(pivot);
+        std::array::from_fn(|k| self.anchor[k] + along * axis[k])
+    }
+}
+
+/// The SkiErg's pole pivot for `side`'s hand, measured as the closure
+/// measures its digits: the closure is solved once on `surface` in `frame`,
+/// its digits are held at their solved poses, and the surface is turned
+/// about the strap's anchor in the palm's plane until a digit's clearance
+/// falls below the bound ([`PolePivot::bound`]). The turn is stepped by a
+/// tenth of a degree to 60 degrees each way, and its edge bisected.
+///
+/// # Errors
+///
+/// [`HandChainError`] as [`athlete_hand_chains`].
+pub fn ski_pole_pivot(
+    athlete: &Athlete,
+    side: Side,
+    frame: HandFrame,
+    surface: &GripSurface,
+) -> Result<PolePivot, HandChainError> {
+    use rowplay_core::replay::hand_grip::{WRAP_MAX_PENETRATION, closure_clearance};
+    let chains = athlete_hand_chains(athlete, side)?;
+    let options = athlete_closure_options(athlete, Sport::Skierg, side, frame, &chains, surface);
+    let closure = solve_hand_grip_closure_with_frame(&chains, &options, frame);
+    let unit = |v: [f64; 3]| {
+        let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        v.map(|x| x / n)
+    };
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let root = |digit: &str| {
+        chains
+            .iter()
+            .find(|chain| chain.digit == digit)
+            .map(|chain| chain.joints[0].position)
+    };
+    let centre = frame.channel_centre(surface.radius);
+    // Signed pinky to index, as the closure signs its axis.
+    let mut thumbward = unit(frame.curl_axis);
+    if let (Some(index), Some(pinky)) = (root("index"), root("pinky")) {
+        let delta: [f64; 3] = std::array::from_fn(|k| index[k] - pinky[k]);
+        if dot(delta, thumbward) < 0.0 {
+            thumbward = thumbward.map(|x| -x);
+        }
+    }
+    let long = frame.long_axis;
+    let along_long = dot(long, thumbward);
+    let distal = unit(std::array::from_fn(|k| long[k] - along_long * thumbward[k]));
+    let web = match (root("thumb"), root("index")) {
+        (Some(thumb), Some(index)) => std::array::from_fn(|k| 0.5 * (thumb[k] + index[k])),
+        _ => centre,
+    };
+    let level = dot(std::array::from_fn(|k| web[k] - centre[k]), thumbward);
+    let anchor: [f64; 3] = std::array::from_fn(|k| centre[k] + level * thumbward[k]);
+    let mut pivot = PolePivot {
+        anchor,
+        thumbward,
+        distal,
+        centre,
+        least: 0.0,
+        most: 0.0,
+        binding: ["", ""],
+        bound: 0.0,
+    };
+    let clearance = |candidate: &PolePivot, turn: f64| {
+        closure_clearance(
+            &chains,
+            &options,
+            &closure,
+            candidate.grip(turn),
+            candidate.axis(turn),
+        )
+        .into_iter()
+        .map(|contact| {
+            let least = contact
+                .segment_surface_distance
+                .map_or(contact.surface_distance, |segment| {
+                    segment.min(contact.surface_distance)
+                });
+            (least, contact.digit)
+        })
+        .fold((f64::INFINITY, String::new()), |best, next| {
+            if next.0 < best.0 { next } else { best }
+        })
+    };
+    let bound = clearance(&pivot, 0.0).0.min(-WRAP_MAX_PENETRATION);
+    pivot.bound = bound;
+    let digit_name = |name: &str| -> &'static str {
+        ["index", "middle", "ring", "pinky", "thumb"]
+            .into_iter()
+            .find(|digit| *digit == name)
+            .unwrap_or("none")
+    };
+    for (end, sign) in [(0usize, -1.0), (1usize, 1.0)] {
+        let step = 0.1_f64.to_radians();
+        let mut inside = 0.0;
+        let mut outside = None;
+        for k in 1..=600 {
+            let turn = sign * step * f64::from(k);
+            if clearance(&pivot, turn).0 < bound {
+                outside = Some(turn);
+                break;
+            }
+            inside = turn;
+        }
+        let edge = match outside {
+            None => (inside, "none"),
+            Some(mut out) => {
+                for _ in 0..40 {
+                    let middle = 0.5 * (inside + out);
+                    if clearance(&pivot, middle).0 < bound {
+                        out = middle;
+                    } else {
+                        inside = middle;
+                    }
+                }
+                (inside, digit_name(&clearance(&pivot, out).1))
+            }
+        };
+        if end == 0 {
+            pivot.least = edge.0;
+        } else {
+            pivot.most = edge.0;
+        }
+        pivot.binding[end] = edge.1;
+    }
+    Ok(pivot)
+}
+
 /// A pad this near the surface is on it: the closure's own solve stops
 /// within this of zero, metres.
 const ON_THE_SURFACE: f64 = 1e-5;
