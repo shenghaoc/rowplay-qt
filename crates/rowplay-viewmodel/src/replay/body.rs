@@ -43,12 +43,7 @@ use rowplay_core::replay::rig_pose::{Attitude, BodyPose, SkiErgRigPose, SportRig
 use rowplay_core::replay::row_equipment::{
     rower_closest_grip_distance, rower_requested_wrist_reach, solve_rower_oar_yaw,
 };
-use rowplay_core::replay::ski_grip_reach::{
-    SkiGripReachSolver, ski_post_release_extension_authority,
-};
-use rowplay_core::replay::two_bone::{
-    add, cross, dot, length, scale, solve_rigid_contact3d, solve3d, sub,
-};
+use rowplay_core::replay::two_bone::{add, cross, dot, length, scale, sub};
 use rowplay_core::replay::wrist::{
     WristMetrics, WristRest, constrain_wrist_frame, grip_spin_angle, grip_tilt_angle,
     orient_hand_with_frame, refine_grip_tilt_with_frame, ski_humerus_roll,
@@ -65,7 +60,7 @@ use super::grip::{
 use super::grip_surface::GripSurfaces;
 use super::pose::{
     ContactTargets, PolePlacement, Residuals, RowerOarInputs, geometry, rig_targets,
-    skierg_arm_hint, skierg_hang_hold, skierg_pole, skierg_pole_tip, skierg_preferred_hand,
+    skierg_pole_from_grip,
 };
 
 /// The number of bones the solver poses: the frame's semantic joints.
@@ -142,15 +137,35 @@ const ARM_TOLERANCE: f64 = 1e-10;
 /// A guard, not a schedule: no hand alternates more often than this.
 const ARM_PASS_GUARD: usize = 64;
 
-/// The SkiErg closure's pass count in the web (`placePoleArms`).
-const SKI_WEB_PASSES: usize = 4;
-/// The SkiErg closure has closed when its grip leaves the wrist no further
-/// than this outside its reach interval, metres
-/// ([`SkiGripReachSolver::residual`]): fifty times inside the 0.5 mm the
-/// hands must close to.
-const SKI_CLOSURE_TOLERANCE: f64 = 1e-5;
-/// A guard, not a schedule: the closure never runs more passes than this.
-const SKI_CLOSURE_PASS_GUARD: usize = 64;
+/// SkiErg arc ([`BodySolver::ski_arm`]): the elbow's flexion at the top,
+/// a right angle (the owner's decision: "elbows bent about 90°").
+pub const SKI_TOP_FLEXION: f64 = std::f64::consts::FRAC_PI_2;
+/// SkiErg arc: the elbow's flexion at the finish, 20 degrees: the arm long,
+/// not locked.
+pub const SKI_FINISH_FLEXION: f64 = 20.0 * std::f64::consts::PI / 180.0;
+/// SkiErg arc: the share of the sweep through which the top's flexion is
+/// held, so the arms swing down with the bend held; it eases to the
+/// finish's after that.
+pub const SKI_FLEXION_HELD_TO: f64 = 0.6;
+/// SkiErg arc: how far the grip is above the eyes at the top, metres, in
+/// the chest's frame ("slightly above eye level").
+pub const SKI_TOP_ABOVE_EYES: f64 = 0.02;
+/// SkiErg arc: how far the grip is behind the hip joint at the finish,
+/// metres, in the chest's frame ("just behind the hips").
+pub const SKI_FINISH_BEHIND_HIP: f64 = 0.03;
+/// SkiErg arc: how far the grip is outside the shoulder, metres, in the
+/// chest's frame: the hands pass beside the body.
+pub const SKI_HAND_OUTSIDE_SHOULDER: f64 = 0.03;
+/// SkiErg arc: the closed elbow's flexion is within this of the law's,
+/// radians ([`BodySolver::ski_arm`]).
+const SKI_ARC_FLEXION_TOLERANCE: f64 = 1e-7;
+/// A guard, not a schedule: the arc's secant never runs more passes.
+const SKI_ARC_PASS_GUARD: usize = 32;
+/// SkiErg arc: the elbow's bend hint at the top in the chest's frame
+/// (outward for the side, up, forward): out and up.
+pub const SKI_ELBOW_HINT_TOP: [f64; 3] = [1.0, 1.6, 0.3];
+/// SkiErg arc: the elbow's bend hint at the finish: out, down and back.
+pub const SKI_ELBOW_HINT_FINISH: [f64; 3] = [1.0, -0.3, -1.0];
 
 /// SkiErg: how far past opposite the forearm is still read as past
 /// opposite about the shaft, a quarter turn. Further than that it is read
@@ -208,10 +223,6 @@ const ROW_TANGENCY_EASE: f64 = 4e-3;
 /// fades in ([`tilt_guard`]): none below 0.15 (the forearm within 9° of the
 /// palm's normal), all above 0.45 (27°).
 const TILT_PLANE_SHARE: (f64, f64) = (0.15, 0.45);
-/// Half the width of the SkiErg post-release floor's ease, metres of wrist
-/// reach ([`ski_floor_reach`]).
-const SKI_FLOOR_EASE: f64 = 0.02;
-
 /// Why the athlete's skeleton cannot be posed.
 #[derive(Debug, Error, PartialEq)]
 pub enum BodyError {
@@ -458,6 +469,9 @@ pub struct BodySolver {
     wrists: [WristRest; 2],
     soles: [[f64; 3]; 2],
     grips: GripSurfaces,
+    /// The eyes' rest centre in the head bone's frame
+    /// ([`Athlete::rest_eyes`]): the SkiErg arc's top is measured from it.
+    eyes_in_head: [f64; 3],
 }
 
 const fn slot(side: Side) -> usize {
@@ -532,7 +546,13 @@ impl BodySolver {
             let role = BoneRole::sided(side, Limb::Hand);
             wrist_rest(rest[role.index()], hands[slot(side)])
         };
+        let head = BoneRole::Head.index();
+        let eyes_in_head = rotate_vec(
+            conjugate(rest_work.rotation[head]),
+            sub(athlete.rest_eyes, rest_work.position[head]),
+        );
         Ok(BodySolver {
+            eyes_in_head,
             rest,
             rest_world: rest_work.rotation,
             arms,
@@ -657,10 +677,9 @@ impl BodySolver {
                 for side in Side::BOTH {
                     let s = slot(side);
                     let shoulder = self.shoulder(&work, side);
-                    let arm = self.ski_arm(ski, side, shoulder, &frames[s]);
+                    let arm = self.ski_arm(&work, ski, side, shoulder, &frames[s]);
                     set_hand(&mut contacts, side, arm.hand);
-                    frames[s].shaft_thumbward = scale(arm.pole.direction, -1.0);
-                    frames[s].base = pole_rotation(arm.pole.direction);
+                    frames[s] = ski_pole_frame(&frames[s], &arm.pole);
                     // The closure's elbow says which way the elbow points,
                     // and its forearm is what the wrist refinements read:
                     // the web's arm copies the wrist frame its closure
@@ -1097,119 +1116,193 @@ impl BodySolver {
         }
     }
 
-    /// One SkiErg arm's pole/arm closure from its posed shoulder (web
-    /// `placePoleArms` on the posed skeleton).
+    /// One SkiErg arm on its arc, from its posed shoulder: the hand's arc
+    /// is the law, and the pole follows the hand (Layer C, the owner's
+    /// decision of 2026-12-08; a recorded divergence from the web's planted
+    /// tip, `docs/source-map.md`).
     ///
-    /// 1. The rig authors the preferred grip for the web hero's arm. This
-    ///    athlete's shorter arm carries it on the same arc about its own
-    ///    shoulder, scaled by its reach over the hero's
-    ///    ([`reference_arm_reach`]), and the preference is clamped into the
-    ///    arm's envelope (`clampPreferredContact`). Without the scale the
-    ///    clamp holds the grip on the envelope for much of the cycle, and
-    ///    the grip jumps where it lets go.
-    /// 2. The rigid pole is solved against the shoulder's annulus
-    ///    (`solveRigidContactPoint3D`).
-    /// 3. Each pass solves the closure's two-bone arm onto the grip, places
-    ///    the pole and the wrist frame, and re-solves the grip with the
-    ///    hand's channel oriented by that frame. The web runs four passes;
-    ///    this athlete's longer fist channel turns a change of frame into a
-    ///    larger change of grip, so the passes carry on while the hand is
-    ///    still open ([`SKI_CLOSURE_TOLERANCE`]). Never fewer than the
-    ///    web's four: its comment records a 0.13 m hand jump from switching
-    ///    to fewer on a threshold.
+    /// The grip (the centre of the fist's channel) is carried in the
+    /// chest's frame, about the posed shoulder, on one arc driven by the
+    /// rig's `pole_sweep`, which runs 0 to 1 through the drive and back
+    /// through the recovery, so the recovery retraces the drive's arc and
+    /// the chord never winds:
+    ///
+    /// - the elbow's flexion is [`SKI_TOP_FLEXION`] at the top, held to
+    ///   [`SKI_FLEXION_HELD_TO`] of the sweep, and eases to
+    ///   [`SKI_FINISH_FLEXION`] at the finish. The grip's distance from the
+    ///   shoulder is solved so that the closed arm has that flexion: the
+    ///   fist's channel lies well off the forearm's axis, so no fixed
+    ///   segment length gives it (secant on the distance, against the
+    ///   closure's own elbow, [`SKI_ARC_FLEXION_TOLERANCE`]);
+    /// - the arc's angle in the chest's sagittal plane runs linearly from
+    ///   the top, where the grip is [`SKI_TOP_ABOVE_EYES`] above the eyes,
+    ///   to the finish, where it is [`SKI_FINISH_BEHIND_HIP`] behind the
+    ///   hip joint, both measured in the chest's frame at the grip's
+    ///   distance;
+    /// - the grip is [`SKI_HAND_OUTSIDE_SHOULDER`] outside the shoulder;
+    /// - the elbow points along the two-bone solve's, bent toward a hint
+    ///   that turns from out and up at the top to out, down and back at the
+    ///   finish ([`SKI_ELBOW_HINT_TOP`], [`SKI_ELBOW_HINT_FINISH`]), so the
+    ///   elbow stays beside the body, never behind or above the head.
+    ///
+    /// The pole is then placed from the grip
+    /// ([`super::pose::skierg_pole_from_grip`]): the chain runs one way, from
+    /// the grip to the tip, and has no loop to wind.
     fn ski_arm(
         &self,
+        work: &Work,
         rig: &SkiErgRigPose,
         side: Side,
         shoulder: [f64; 3],
         frame: &GripFrame,
     ) -> SkiArm {
-        use geometry::{SKI_MAX_REACH, SKI_MIN_REACH, SKI_POLE_LENGTH, SKI_UPPER_ARM_SHARE};
-        let sign = side.sign();
-        let channel = self.channel(Sport::Skierg, side);
-        let structural = self.structural_reach(side);
-        let reach = SkiGripReachSolver {
-            pole_length: SKI_POLE_LENGTH,
-            minimum_reach: SKI_MIN_REACH,
-            channel,
+        let sweep = rig.pole_sweep.clamp(0.0, 1.0);
+        let wanted = SKI_TOP_FLEXION
+            + (SKI_FINISH_FLEXION - SKI_TOP_FLEXION) * smoothstep(sweep, SKI_FLEXION_HELD_TO, 1.0);
+        let chain = &self.arms[slot(side)];
+        let upper = chain.upper_length;
+        let forearm = chain.lower_length + length(self.channel(Sport::Skierg, side));
+        let along = |flexion: f64| {
+            (upper * upper + forearm * forearm + 2.0 * upper * forearm * flexion.cos()).sqrt()
         };
-        let active = structural + length(channel);
-        let active_upper = active * SKI_UPPER_ARM_SHARE;
-        let active_forearm = active - active_upper;
-        let authored = skierg_preferred_hand(rig, sign);
-        let arc = active / REFERENCE_REACH_SKIERG;
-        let preferred = if arc < 1.0 {
-            add(shoulder, scale(sub(authored, shoulder), arc))
-        } else {
-            authored
-        };
-        let desired = reach.clamp_preferred_contact(shoulder, preferred, structural);
-        let mut tip = skierg_pole_tip(rig, sign, desired);
-        let maximum = SKI_MAX_REACH.min(0.4f64.max(reach.maximum_contact_reach(structural)));
-        let (mut solved, _) = solve_rigid_contact3d(
-            shoulder,
-            desired,
-            tip,
-            SKI_POLE_LENGTH,
-            SKI_MIN_REACH,
-            maximum,
-        );
-        let extension = ski_post_release_extension_authority(rig.cycle_frac);
-        let hang_hold = skierg_hang_hold(rig);
-        let allow_tip_correction = rig.pole_contact < 1.0 - 1e-9;
-        let (minimum, maximum) = reach.wrist_reach_interval(structural, extension);
-        let mut passes = 0;
-        loop {
-            let hint = skierg_arm_hint(
-                frame.ski_bend_hint,
-                shoulder,
-                solved,
-                sign,
-                hang_hold,
-                rig.joints.torso_lean,
-            );
-            let arm = solve3d(shoulder, solved, active_upper, active_forearm, hint);
-            let pole = skierg_pole(arm.end, tip);
-            let grip = GripFrame {
-                shaft_thumbward: scale(pole.direction, -1.0),
-                base: pole_rotation(pole.direction),
-                ..*frame
-            };
-            let forearm = normalised_or(sub(arm.end, arm.joint), [0.0, -1.0, 0.0]);
-            let orientation = self.grip_orientation(Sport::Skierg, &grip, side, forearm);
-            passes += 1;
-            let origin = add(shoulder, rotate_vec(orientation, channel));
-            let to_desired = sub(desired, origin);
-            let held = length(to_desired);
-            let floor = ski_floor_reach(minimum, maximum, held, extension);
-            let (preferred, interval) = if floor > held && held > 1e-9 {
-                let lifted = add(origin, scale(to_desired, floor / held));
-                tip = skierg_pole_tip(rig, sign, lifted);
-                (lifted, (minimum.min(floor), maximum))
-            } else {
-                (desired, (minimum, maximum))
-            };
-            let closed = passes >= SKI_WEB_PASSES
-                && reach.residual_within(shoulder, solved, orientation, interval)
-                    <= SKI_CLOSURE_TOLERANCE;
-            if closed || passes >= SKI_CLOSURE_PASS_GUARD {
-                return SkiArm {
-                    hand: arm.end,
-                    elbow: arm.joint,
-                    pole,
-                    passes,
-                };
-            }
-            solved = reach
-                .solve_within(
-                    shoulder,
-                    preferred,
-                    &mut tip,
-                    orientation,
-                    allow_tip_correction,
-                    interval,
+        let closed = |radius: f64| {
+            let arm = self.ski_arm_at(work, rig, side, shoulder, radius);
+            let mut trial = *work;
+            let flexion = self
+                .close_arm(
+                    &mut trial,
+                    Sport::Skierg,
+                    side,
+                    arm.hand,
+                    &ski_pole_frame(frame, &arm.pole),
+                    sub(arm.elbow, shoulder),
+                    Some(normalised_or(sub(arm.hand, arm.elbow), [0.0, -1.0, 0.0])),
                 )
-                .0;
+                .flexion;
+            (arm, flexion - wanted)
+        };
+        // The flexion falls as the grip moves out, and is flat where the
+        // grip is out of reach. Bracket it (more bent inside, less bent
+        // outside), then close the bracket by regula falsi with the Illinois
+        // halving, so a flat, unreachable end never stalls it.
+        let longest = upper + forearm;
+        let mut outer = along(wanted).min(longest);
+        let (mut arm, mut miss_outer) = closed(outer);
+        let mut passes = 1;
+        while miss_outer > 0.0 && outer < longest && passes < SKI_ARC_PASS_GUARD {
+            outer = (outer * 1.05).min(longest);
+            (arm, miss_outer) = closed(outer);
+            passes += 1;
+        }
+        if miss_outer.abs() <= SKI_ARC_FLEXION_TOLERANCE || miss_outer > 0.0 {
+            return SkiArm { passes, ..arm };
+        }
+        let arm_outer = arm;
+        let mut inner = outer * 0.9;
+        let (mut arm_inner, mut miss_inner) = closed(inner);
+        passes += 1;
+        while miss_inner < 0.0 && passes < SKI_ARC_PASS_GUARD {
+            inner *= 0.9;
+            (arm_inner, miss_inner) = closed(inner);
+            passes += 1;
+        }
+        let mut best = if miss_inner.abs() < miss_outer.abs() {
+            (arm_inner, miss_inner)
+        } else {
+            (arm_outer, miss_outer)
+        };
+        let mut kept = 0i8;
+        while best.1.abs() > SKI_ARC_FLEXION_TOLERANCE && passes < SKI_ARC_PASS_GUARD {
+            let radius = (inner * miss_outer - outer * miss_inner) / (miss_outer - miss_inner);
+            let (trial, miss) = closed(radius);
+            passes += 1;
+            if miss.abs() < best.1.abs() {
+                best = (trial, miss);
+            }
+            if miss > 0.0 {
+                inner = radius;
+                miss_inner = miss;
+                if kept == -1 {
+                    miss_outer /= 2.0;
+                }
+                kept = -1;
+            } else {
+                outer = radius;
+                miss_outer = miss;
+                if kept == 1 {
+                    miss_inner /= 2.0;
+                }
+                kept = 1;
+            }
+        }
+        arm = best.0;
+        SkiArm { passes, ..arm }
+    }
+
+    /// The SkiErg arm with its grip `radius` from the shoulder on the arc
+    /// [`Self::ski_arm`] describes.
+    fn ski_arm_at(
+        &self,
+        work: &Work,
+        rig: &SkiErgRigPose,
+        side: Side,
+        shoulder: [f64; 3],
+        radius: f64,
+    ) -> SkiArm {
+        let sign = side.sign();
+        let chain = &self.arms[slot(side)];
+        let upper = chain.upper_length;
+        let forearm = chain.lower_length + length(self.channel(Sport::Skierg, side));
+        // The chest's frame: its rotation from rest, so its axes are the
+        // athlete's right, up and forward as the chest carries them.
+        let chest = BoneRole::Chest.index();
+        let frame = normalise(quat_mul(
+            work.rotation[chest],
+            conjugate(self.rest_world[chest]),
+        ));
+        let into = |point: [f64; 3]| rotate_vec(conjugate(frame), sub(point, shoulder));
+        let head = BoneRole::Head.index();
+        let eyes = into(add(
+            work.position[head],
+            rotate_vec(work.rotation[head], self.eyes_in_head),
+        ));
+        let hip = into(work.position[BoneRole::sided(side, Limb::UpperLeg).index()]);
+
+        let outside = SKI_HAND_OUTSIDE_SHOULDER;
+        let sagittal = (radius * radius - outside * outside).max(1e-9).sqrt();
+        let height = eyes[1] + SKI_TOP_ABOVE_EYES;
+        let top = height.atan2((sagittal * sagittal - height * height).max(1e-9).sqrt());
+        let depth = hip[2] - SKI_FINISH_BEHIND_HIP;
+        let finish = (-(sagittal * sagittal - depth * depth).max(1e-9).sqrt()).atan2(depth);
+        let sweep = rig.pole_sweep.clamp(0.0, 1.0);
+        let angle = top + (finish - top) * sweep;
+        let grip = [
+            sign * outside,
+            sagittal * angle.sin(),
+            sagittal * angle.cos(),
+        ];
+
+        let mix = |a: [f64; 3], b: [f64; 3]| [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * sweep);
+        let mut hint = mix(SKI_ELBOW_HINT_TOP, SKI_ELBOW_HINT_FINISH);
+        hint[0] *= sign;
+        let chord = length(grip);
+        let along = scale(grip, 1.0 / chord);
+        let bend = normalised_or(sub(hint, scale(along, dot(hint, along))), [sign, 0.0, 0.0]);
+        let cosine = ((upper * upper + chord * chord - forearm * forearm) / (2.0 * upper * chord))
+            .clamp(-1.0, 1.0);
+        let opening = cosine.acos();
+        let elbow = scale(
+            add(scale(along, opening.cos()), scale(bend, opening.sin())),
+            upper,
+        );
+
+        let out = |point: [f64; 3]| add(shoulder, rotate_vec(frame, point));
+        let hand = out(grip);
+        SkiArm {
+            hand,
+            elbow: out(elbow),
+            pole: skierg_pole_from_grip(rig, hand),
+            passes: 1,
         }
     }
 
@@ -1785,30 +1878,14 @@ fn ease_tangency(requested: f64, nearest: f64) -> f64 {
     (nearest * nearest + soft_ramp(margin, ROW_TANGENCY_EASE)).sqrt()
 }
 
-/// The wrist reach the SkiErg post-release floor holds the arm at (web
-/// `skiPostReleaseExtensionAuthority`), for a preferred grip whose wrist
-/// reach is `held`, within the web's interval `[minimum, maximum]` at this
-/// authority.
-///
-/// The floor keeps the arm from re-bending as the basket leaves the snow.
-/// The web raises it from the folded-arm minimum, so it meets the arm only
-/// once it has nearly reached the extension window and then pulls the
-/// wrist out at its own full speed, and it moves the grip along the sphere
-/// of the pole about its tip. After the release the arm and the pole are
-/// nearly in line, so each millimetre of reach slid the grip about nine
-/// along that sphere: a 37.7 mm grip step on this athlete, and a closure
-/// that could not settle on the frame the floor first bound. Here the floor
-/// is eased onto the arm over [`SKI_FLOOR_EASE`] either side of its reach
-/// ([`soft_ramp`]), so it takes the arm from rest, and the caller extends
-/// the arm along its own chord and carries the pole, which is in flight
-/// through the whole window, with the hand. `held` itself outside the
-/// window, or while the floor is still that far below the arm.
-fn ski_floor_reach(minimum: f64, maximum: f64, held: f64, extension: f64) -> f64 {
-    let lead = minimum - held;
-    if extension <= 0.0 || lead <= -SKI_FLOOR_EASE {
-        return held;
+/// `frame` turned to `pole`: the thumb toward the handle end, up the shaft.
+/// The palm keeps the web's facing (`roll_reference`, `grip_frames`).
+fn ski_pole_frame(frame: &GripFrame, pole: &PolePlacement) -> GripFrame {
+    GripFrame {
+        shaft_thumbward: scale(pole.direction, -1.0),
+        base: pole_rotation(pole.direction),
+        ..*frame
     }
-    (held + soft_ramp(lead, SKI_FLOOR_EASE)).min(maximum)
 }
 
 /// A C¹ `max(value, 0)`: zero below `−half_width`, `value` above

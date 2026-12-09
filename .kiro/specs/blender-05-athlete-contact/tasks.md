@@ -72,6 +72,7 @@ The owner's decision of 2026-12-08 replaces the web's planted tip with a
 tip derived from the hand (the
 [Layer C design](../../../docs/blender-phase5-layer-c-design.md#1-the-skierg-pull)).
 That is a new law and a recorded divergence, not the old defect returning.
+It is built (2026-12-09).
 
 ### Trace the full chain for all three sports
 
@@ -419,10 +420,16 @@ of the athlete.
       1.5646 m from the tip to the channel centre. Pinned by
       `the_skierg_pole_is_83_percent_of_stature`; the SkiErg wrist figures
       it moves are re-pinned.
-    - The SkiErg pull: the hand follows its arc and the pole follows the
-      hand with a derived tip. The planted-tip law goes. It lands with a
-      rotation-continuity test (D) and is a recorded divergence from the
-      web (`docs/source-map.md`).
+    - C, the SkiErg pull, built: the hand follows its arc in the chest's
+      frame and the pole follows the hand with a derived tip; the
+      planted-tip law goes
+      ([design, As built](../../../docs/blender-phase5-layer-c-design.md#as-built)).
+      Pinned by `the_skierg_pull_follows_the_hand` and
+      `the_skierg_poles_follow_the_hand`, with the rotation-continuity test
+      (D, `no_joint_turns_far_between_steps`, 25° a step, all three
+      sports). A recorded divergence from the web (`docs/source-map.md`).
+      The SkiErg forearm's roll as the checks read it is past its range
+      on more steps than before (1,346 against 383): open, for the owner.
     - The clavicle takes about one third of the arm's swing (amends ADR
       0022's solver law when it lands).
     - Corrective shapes, only if still needed. They need the frame to

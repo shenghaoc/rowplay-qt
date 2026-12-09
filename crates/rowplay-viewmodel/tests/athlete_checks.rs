@@ -199,14 +199,14 @@ mod current {
     /// so the ulnar deviation is 30.00 at most, and no step is outside the
     /// range.
     ///
-    /// The SkiErg pole is 83 % of stature (1.5646 m to the channel centre,
-    /// for the web's 1.37 m). With the planted-tip law the longer pole puts
-    /// the hand further from its tip, so the arm reaches further round the
-    /// pole's sphere: flexion 53.67 to 65.62, extension 127.11 to 134.69,
-    /// ulnar 79.78 to 85.70, and 1634 to 1790 steps outside.
+    /// The SkiErg arm follows the hand's arc and the pole follows the hand
+    /// (Layer C): flexion 12.81, no extension, radial 27.72 and ulnar 52.24,
+    /// with 792 steps outside. Under the planted tip with the 83 % pole they
+    /// were 65.62, 134.69, 85.74 and 85.70, with 1790 steps outside (53.67,
+    /// 127.11, 85.74 and 79.78, 1634 steps, with the web's 1.37 m pole).
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
         (Sport::Rower, [51.69, 0.0, 16.76, 24.81], 0),
-        (Sport::Skierg, [65.62, 134.69, 85.74, 85.70], 1790),
+        (Sport::Skierg, [12.81, 0.0, 27.72, 52.24], 792),
         (Sport::Bike, [0.0, 46.40, 0.0, 30.00], 0),
     ];
 
@@ -214,10 +214,18 @@ mod current {
     /// outside the normal range, as inclusive ranges. Recorded, not
     /// accepted, like `WRISTS`; empty for an athlete whose forearm stays
     /// inside the range. This athlete's forearm is past the range through
-    /// the pull. With the pole at 83 % of stature the range starts earlier
-    /// (159 for 192), ends later (534 for 525), and a short one opens in the
-    /// recovery (1351 to 1357).
-    pub const SKI_ROLL_OUTSIDE: &[(u32, u32)] = &[(159, 534), (1351, 1357)];
+    /// the top of the arc. Under the hand's arc (Layer C) the roll is past
+    /// the range from the late recovery through the top into the drive, and
+    /// through the top it is past 180 degrees of supination, so this reading
+    /// crosses its own ±180° seam there and returns; it does not wind. At
+    /// the top the elbow is raised above the forearm, so the forearm meets
+    /// the pole within 135 degrees, and the thumb, up the pole, points away
+    /// from the shoulder, which this check reads as supination. The solver's
+    /// own twist (`WristMetrics::requested_twist`) stays 15.9 degrees short
+    /// of its seam, so no joint flips (`athlete_body.rs`). Under the planted
+    /// tip the roll wound once a cycle, past the range on 159 to 534 and
+    /// 1351 to 1357 (192 to 525 with the web's 1.37 m pole).
+    pub const SKI_ROLL_OUTSIDE: &[(u32, u32)] = &[(0, 418), (1074, 2000)];
 
     /// SkiErg: the hand-steps of 4002 at which the elbow is too straight to
     /// read the forearm's roll. Such a hand is not measured, so the ranges

@@ -138,8 +138,8 @@ against the equipment (the document's Layer B); the figures that are worse
 join that list. Its shoulder weights were then repainted and its
 deformation measured natively before and after (the document's
 "Deformation"): the chest, back and waist are cleaner, the shoulders and
-the flexed hip are still open, and the SkiErg arm's roll between steps is a
-defect of the pose solver found on the way. Layer C is decided, and its
+the flexed hip are still open, and the SkiErg arm's roll between steps was a
+defect of the pose solver found on the way (closed by the SkiErg pull). Layer C is decided, and its
 first steps are built: the [Layer C design](blender-phase5-layer-c-design.md)
 records the owner's decisions of 2026-12-08. In order: the digit flesh
 (built: the closure holds each digit by its flesh measured on the mesh,
@@ -154,8 +154,10 @@ seats on the handle's end; the BikeErg elbow turns toward the hood until the
 wrist's ulnar deviation is inside its normal range; the BikeErg thumb is
 posed as on `main`, its seat an open item); the SkiErg pole's length
 (built: 83 % of stature to the drawn strap, as FIS measures it); the
-SkiErg pull, where the hand follows its arc and the pole follows the hand in
-place of the web's planted tip; then
+SkiErg pull (built: the hand follows its arc and the pole follows the hand
+in place of the web's planted tip, so the arm's roll no longer flips between
+steps; the forearm's roll is past its normal range on more steps, an open
+item); then
 the clavicle's share of the arm's swing. The hand stays closed on the pole:
 no hand opening or strap release is planned. Corrective shapes come last
 and only if still needed; the frame's growth they need is the draft

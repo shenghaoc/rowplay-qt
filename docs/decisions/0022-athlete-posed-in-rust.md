@@ -6,16 +6,18 @@ accepted on 2026-12-02 and which earlier drafts of this stack recorded as a
 separate ADR that never merged. The SkiErg closure in item 6 is the owner's
 direction of 2026-12-07.
 
-Two amendments were decided by the owner on 2026-12-08 and are not built:
-the SkiErg pull leaves item 6's planted tip for the hand's arc with a
-derived tip, and the clavicle takes about one third of the arm's swing
-(the [Layer C design](../blender-phase5-layer-c-design.md)). Until they
-land, this text describes the solver as built, and it is amended with them.
+Two amendments were decided by the owner on 2026-12-08 (the
+[Layer C design](../blender-phase5-layer-c-design.md)). The SkiErg pull is
+built (2026-12-09) and amends item 6: the hand's arc with a derived tip
+replaces the web's planted tip. The clavicle's share of about one third of
+the arm's swing is not built; until it lands, item 3 describes the solver
+as built.
 
 This ADR decides how the athlete of ADR 0021 is posed. It does not accept
 the athlete: Phase 5.4 is not complete, Layer C has taken only its first
-two steps (the digits' measured flesh, and the grip surfaces measured on
-the drawn equipment) and the final contact calibration has not started. There are no athlete versions (owner decision,
+steps (the digits' measured flesh, the grip surfaces measured on the drawn
+equipment, the RowErg thumb, the BikeErg forearm and the SkiErg pull) and
+the final contact calibration has not started. There are no athlete versions (owner decision,
 2026-12-02): there is one athlete, the modelled one, and it replaces the old
 athlete vendored from the web.
 
@@ -116,8 +118,18 @@ compensate elsewhere. This is that decision.
      was found by trial. With Studio's plane the athlete's RowErg wrist
      deviated radially past the 20° normal range on 85 of the dense
      sweep's 2,001 steps (24.45° at worst); with this one it stays inside
-     on every step (16.77° at worst). On the SkiErg each step takes the
-     grip closure's elbow instead.
+     on every step (16.77° at worst). On the SkiErg the arc places the
+     elbow instead (item 6).
+   - The SkiErg arc's values are chosen within the owner's decided top and
+     finish (item 6), and disclosed: the top 0.02 m above the eyes (at
+     0.04 m the forearm met the pole at up to 140.4°, past the decided
+     135°), the finish 0.03 m behind the hip joint with the elbow at 20°,
+     the grip 0.03 m outside the shoulder, the elbow hints `[1.0, 1.6,
+     0.3]` at the top and `[1.0, −0.3, −1.0]` at the finish (out, up,
+     forward in the chest's frame), and the tip's clearance of 0.25 m off
+     the snow. The top's hint was found by trial against the forearm-to-pole
+     window and the head: lower hints put the forearm past 135° from the
+     pole, higher ones the elbow behind the head.
    - Per-step poles derived from the athlete's own geometry (shoulder,
      hand target, handle direction, limb lengths) were measured over the
      same sweep, and none did as well. The rule tried first places the
@@ -162,27 +174,33 @@ compensate elsewhere. This is that decision.
      is the web's, with its own wrap guard.
    - The feet miss the stretcher with the legs straight; they and the oar
      fit are Phase 6's.
-6. **SkiErg.** The closure is the web's (`placePoleArms`). Four things in it
-   follow the athlete, and none is fitted:
-   - **The arc.** The rig authors the preferred grip for the hero's arm. A
-     shorter arm carries it on the same arc about its own shoulder, scaled
-     by its reach over the reference (0.777 for this athlete). The scale
-     applies only below 1.
-   - **The fist channel.** The closure reaches with the channel the arm
-     closes on: the athlete's measured offset from the wrist to the grip
-     channel (81.5 mm, with the channel on the seat radius measured on the
-     drawn grip since Layer C step A2; the hero's hand has 42.7 mm).
-   - **The passes.** The web runs four passes of grip, wrist frame, grip. A
-     longer channel turns a change of the frame into a larger change of the
-     grip, so the closure runs the web's four and carries on only while the
-     hand is more than 0.01 mm outside its reach interval. The count is a
-     function of the step alone.
-   - **After the release.** The web holds the hand out on a floor of reach
-     after the release. The floor eases onto the arm (over 20 mm of reach)
-     instead of switching on, and where it binds, the grip moves out along
-     its line from the shoulder and the pole is carried with the hand: a
-     free tip is placed again from the moved grip. Each pole keeps its
-     length, and a planted tip stays where the web puts it.
+6. **SkiErg.** The pull follows the hand's arc, and the pole follows the
+   hand (amended 2026-12-09, owner decision of 2026-12-08; the
+   [Layer C design](../blender-phase5-layer-c-design.md#as-built)). It
+   replaces the web's closure (`placePoleArms`): its planted tip, the grip
+   solved onto the pole's sphere about it, the reach passes and the floor
+   after the release.
+   - **The arc.** The grip (the fist's channel centre) is carried in the
+     chest's frame about the posed shoulder, on one arc driven by the rig's
+     `pole_sweep`, so the recovery retraces the drive and the chord never
+     winds. The elbow is bent 90° at the top, held to 60 % of the sweep,
+     and eases to 20° at the finish. The grip's distance from the shoulder
+     is solved against the closed elbow, so those are the elbow's own
+     flexions, whatever the channel's offset from the forearm. The top is
+     0.02 m above the eyes and the finish 0.03 m behind the hip joint,
+     both measured on the posed athlete in the chest's frame. The elbow's
+     bend hint turns from out and up to out, down and back.
+   - **The pole.** The tip is derived: the pole hangs from the grip, its
+     tip straight behind the hand in the plane of the arm's swing, on the
+     snow, which the recovery lifts by 0.25 m times the rig's
+     `pole_flight`. The tip is not held in place; its slip is measured, not
+     tuned.
+   - **The fist channel.** The arm closes on the athlete's measured offset
+     from the wrist to the grip channel (81.5 mm, with the channel on the
+     seat radius measured on the drawn grip since Layer C step A2; the
+     hero's hand has 42.7 mm).
+   - Every value is a function of the step alone, and no frame joint turns
+     more than 25° between neighbouring steps (`athlete_body.rs`).
 
    The wrist reliefs read their angles on the hand's own side. The spin
    relief reads the forearm up to a quarter turn past opposite and fades to
@@ -227,8 +245,9 @@ compensate elsewhere. This is that decision.
 The replay state and timing, the 225-float frame, the 19 semantic bones and
 32 helpers, the pelvis targets and the corrected Phase 5.0 seat/pelvis
 reference, every equipment constant, and the meaning of each contact. Of the
-earlier drafts' solver the SkiErg converged closure, the reach adaptation,
-the BikeErg hinge, the wrist continuity and the thumb are kept.
+earlier drafts' solver the reach adaptation, the BikeErg hinge, the wrist
+continuity and the thumb are kept. The SkiErg converged closure was kept
+until Layer C's pull replaced it (item 6).
 
 ## Consequences
 

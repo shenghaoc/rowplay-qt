@@ -463,6 +463,11 @@ pub struct Athlete {
     pub feet: PerSide<FootConstants>,
     /// The eight surfaces, GLB material order.
     pub materials: Vec<SurfaceMaterial>,
+    /// The eyes' centre in the rest pose, metres, in the skin's space (the
+    /// soles at `y = 0`, the athlete facing `+z`): the middle of the eye
+    /// surface's bounds, both eyes together. Its height is the eye line the
+    /// SkiErg pull's top is measured against.
+    pub rest_eyes: [f64; 3],
 }
 
 impl Athlete {
@@ -549,7 +554,7 @@ pub fn read_athlete(glb: &[u8], contract_json: &str) -> Result<Athlete, AthleteE
     validate_accessors(&json, &nodes)?;
     check_mesh_node(&nodes)?;
     let joints = read_skin(&json, bin, &nodes)?;
-    let materials = read_surfaces(&json, bin, joints.len())?;
+    let (materials, rest_eyes) = read_surfaces(&json, bin, joints.len())?;
     let bones = read_bones(&contract.bones, &joints)?;
     let helpers = read_helpers(&contract.helpers, &joints, &bones)?;
     if bones.len() + helpers.len() != joints.len() {
@@ -571,6 +576,7 @@ pub fn read_athlete(glb: &[u8], contract_json: &str) -> Result<Athlete, AthleteE
         hands: contract.hands,
         feet: contract.feet,
         materials,
+        rest_eyes,
     })
 }
 
@@ -1026,11 +1032,13 @@ fn mat_mul(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
 /// ordinary skinned triangles under the ceiling whose indices name its
 /// vertices, and per vertex four normalised weights on joints of the skin's
 /// `joint_count`. No animation: the body is posed in Rust (ADR 0022).
+/// The surfaces in material order, and the eyes' rest centre: the middle of
+/// the bounds of the eye surface's vertices ([`Athlete::rest_eyes`]).
 fn read_surfaces(
     json: &Value,
     bin: &[u8],
     joint_count: usize,
-) -> Result<Vec<SurfaceMaterial>, AthleteError> {
+) -> Result<(Vec<SurfaceMaterial>, [f64; 3]), AthleteError> {
     for key in [
         "extensionsUsed",
         "extensionsRequired",
@@ -1098,6 +1106,7 @@ fn read_surfaces(
         return Err(skin_error("needs one primitive per material role"));
     }
     let mut triangles: u64 = 0;
+    let mut eyes = None;
     for primitive in primitives {
         if primitive.get("mode").and_then(Value::as_u64).unwrap_or(4) != 4
             || primitive.get("targets").is_some()
@@ -1117,6 +1126,28 @@ fn read_surfaces(
             return Err(skin_error("positions are not float32 VEC3"));
         }
         let vertices = positions.count;
+        let role = primitive
+            .get("material")
+            .and_then(Value::as_u64)
+            .and_then(|at| surfaces.get(index(at)))
+            .map(|surface| surface.role);
+        if role == Some(MaterialRole::AthleteEye) {
+            let (points, _) = read_floats(json, bin, attribute("POSITION")?, "positions")?;
+            let mut low = [f64::INFINITY; 3];
+            let mut high = [f64::NEG_INFINITY; 3];
+            for point in points.as_chunks::<3>().0 {
+                for axis in 0..3 {
+                    let value = f64::from(point[axis]);
+                    low[axis] = low[axis].min(value);
+                    high[axis] = high[axis].max(value);
+                }
+            }
+            let centre = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
+            if centre.iter().any(|value| !value.is_finite()) {
+                return Err(skin_error("the eye surface has no finite vertices"));
+            }
+            eyes = Some(centre);
+        }
         let indices = primitive
             .get("indices")
             .and_then(Value::as_u64)
@@ -1166,7 +1197,8 @@ fn read_surfaces(
             )));
         }
     }
-    Ok(surfaces)
+    let eyes = eyes.ok_or_else(|| skin_error("has no eye surface"))?;
+    Ok((surfaces, eyes))
 }
 
 fn index(value: u64) -> usize {

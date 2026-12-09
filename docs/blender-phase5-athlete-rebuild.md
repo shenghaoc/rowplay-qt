@@ -157,15 +157,15 @@ of motion (flexion 80°, extension 70°, radial deviation 20°, ulnar
 deviation 30°). Its `current` module names the athlete; the checks are the
 same ones that measured the old athlete, and its figures were the record
 until the switch. Worst angles in degrees, truncated, and the steps of
-2,001 with either wrist outside the range, since the SkiErg pole became
-83 % of stature (1.5646 m; [Layer C](#layer-c) has the figures with the
-web's 1.37 m and before step A2):
+2,001 with either wrist outside the range, since the SkiErg pull follows
+the hand ([Layer C](#layer-c) has the figures under the planted tip, with
+both poles, and before step A2):
 
 | Sport | | Flexion | Extension | Radial | Ulnar | Steps outside |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | RowErg | the athlete | 51.69 | 0.00 | 16.76 | 24.81 | 0 |
 | | the record | 63.91 | 21.35 | 0.00 | 34.97 | 335 |
-| SkiErg | the athlete | 65.62 | 134.69 | 85.74 | 85.70 | 1,790 |
+| SkiErg | the athlete | 12.81 | 0.00 | 27.72 | 52.24 | 792 |
 | | the record | 27.21 | 128.09 | 73.37 | 87.24 | 1,687 |
 | BikeErg | the athlete | 0.00 | 46.40 | 0.00 | 30.00 | 0 |
 | | the record | 0.00 | 54.73 | 0.00 | 31.70 | 2,001 |
@@ -179,9 +179,10 @@ toward the top of the grip (with the web's opposition this athlete's lay
 toward the tip; see the thumb above), the
 little finger on the tip side of the fist, the palm toward the shaft and
 the shaft leaving the hand on the little finger's side. The forearm's roll
-is past its normal range on 383 steps, 159 to 534 and 1351 to 1357 (334
-steps, 192 to 525, with the 1.37 m pole); the record was 339 steps, 183
-to 521.
+is past its normal range on 1,346 steps, 0 to 418 and 1074 to 2000, since
+the pull follows the hand (383 steps under the planted tip with the 83 %
+pole, 334 with the 1.37 m pole); the record was 339 steps, 183 to 521.
+[Layer C](#layer-c) has the cause.
 
 ## Layer B
 
@@ -420,9 +421,10 @@ Found while measuring, and not a matter of weights:
   cycle, so the asked twist winds a full turn and no division of it is
   continuous. That follows from the planted pole tip, the web's law. The
   owner decided on 2026-12-08 that the pull follows the hand's arc and the
-  pole follows the hand, so the planted tip goes; it is not built. The
-  [Layer C design](blender-phase5-layer-c-design.md#1-the-skierg-pull) has
-  the measurements, the law and its acceptance.
+  pole follows the hand, so the planted tip goes. Built on 2026-12-09
+  ([Layer C](#layer-c), step C): the chord no longer winds, the asked twist
+  stays 15.93° from the seam, and no frame joint turns more than 0.60° in
+  one step (`no_joint_turns_far_between_steps`, all three sports).
 
 ## Layer C
 
@@ -430,8 +432,9 @@ How these are to be closed, with the measurements behind each, is in the
 [Layer C design](blender-phase5-layer-c-design.md), which records the
 owner's decisions of 2026-12-08. Step A, the digit flesh, step A2, the
 grip surfaces measured on the drawn equipment, and of step B the RowErg
-thumb's opposition and the BikeErg forearm, and of step C the pole's
-length, are built (below); nothing else in it is. No SkiErg strap release or hand opening is planned: the hand
+thumb's opposition and the BikeErg forearm, and step C, the SkiErg pole's
+length and the pull with the rotation-continuity test, are built (below);
+nothing else in it is. No SkiErg strap release or hand opening is planned: the hand
 stays closed on the pole.
 
 **Step A, the digit flesh (2026-12-08).** The export measures each digit's
@@ -576,6 +579,51 @@ from its tip, and the arm reaches further round the pole's sphere: the
 wrist figures and the forearm's roll move (re-pinned, the list below has
 them).
 
+**Step C, the SkiErg pull follows the hand (2026-12-09).** The grip
+follows one arc in the chest's frame about the posed shoulder, from 0.02 m
+above the eyes with the elbow at 90° to 0.03 m behind the hip joint with
+the elbow at 20°, and back up the same arc; the pole hangs from the grip
+with its tip straight behind the hand, on the snow
+([design, As built](blender-phase5-layer-c-design.md#as-built)). The
+planted tip, the reach passes and the floor after the release go. The
+RowErg and the BikeErg are bit-identical to the commit before: every joint
+local, the 225-float frame and the residuals over the dense sweep.
+
+| SkiErg, dense sweep | Planted tip, 83 % pole | The pull |
+| --- | ---: | ---: |
+| Chord's net turn a cycle | one turn | 0 |
+| Asked twist, largest | crosses ±180° | 164.06° (15.93° margin) |
+| Largest joint turn in one step | 151.16° | 0.60° |
+| Forearm to pole in contact | from 10.3° | 62.27° to 129.31° |
+| Elbow flexion | — | 20.00° to 90.00° |
+| Elbow ahead of the head's back, below its top | — | 34.6 mm, 160.3 mm |
+| Tip on the snow | planted, steps 0 to 580 | steps 0 to 580, slides 1.133 m back |
+| Wrist steps outside the range | 1,790 | 792 |
+| Forearm roll, steps past the range | 383 | 1,346 |
+
+Causes:
+
+- **The contact window.** The tip is laid on snow lifted by 0.25 m times
+  `pole_flight`, so contact begins where the rig's flight channel returns
+  to zero (step 0, the top) and ends at the finish (step 580, cycle 0.29).
+  The top's grip is below the pole's length above the snow, so the tip is
+  already on the snow when the hand starts down.
+- **The slip.** A tip that follows the hand moves back with it: 1.133 m
+  straight back over each contact, measured, not tuned.
+- **The wrists.** The pole no longer pulls the hand round a fixed point:
+  flexion 12.81° (step 585, just after the finish), no extension, radial
+  27.72° (step 584), ulnar 52.24° (step 1802, the late recovery). The
+  remaining steps outside are the ulnar deviation of the recovery and the
+  radial deviation at the finish.
+- **The forearm roll, worse.** To meet the near-vertical pole within 135°
+  at the top, the elbow is raised above the forearm; the thumb, up the
+  pole, then points away from the shoulder, past 180° of supination as
+  `athlete_checks.rs` reads it. It no longer winds and no joint flips, but
+  it is outside the normal range through the top and the drive. Open, for
+  the owner: the decided top (hand above the eyes, elbow at 90°, thumb up
+  the pole) and the 45° to 135° forearm-to-pole window together put the
+  forearm there.
+
 Each figure here is worse than the old athlete's record. None is accepted
 by being recorded; each is pinned in `athlete_checks.rs` so it cannot grow
 or move unseen, and each is judged from native captures of the plant, the
@@ -583,15 +631,16 @@ release and the worst steps.
 
 - **RowErg radial deviation:** 16.76° against 0.00° (16.76° before step
   A2 as well). It is inside the 20° range.
-- **SkiErg flexion:** 65.62° against 27.21° (53.67° with the 1.37 m pole,
-  53.91° before step A2). It is inside the 80° range.
-- **SkiErg radial deviation:** 85.74° against 73.37° (85.81° before step
-  A2), both far past 20°.
-- **SkiErg forearm roll:** the steps past the range run from 159 to 534,
-  and from 1351 to 1357, against 183 to 521: 383 steps against 339. With
-  the 1.37 m pole they were 192 to 525 (334 steps). The longer pole holds
-  the hand further from the planted tip, so the arm reaches further round
-  the pole's sphere.
+- **SkiErg ulnar deviation:** 52.24° against 87.24°, past 30° (since the
+  pull; 85.70° under the planted tip with the 83 % pole).
+- **SkiErg radial deviation:** 27.72° against 73.37°, past 20° (since the
+  pull; 85.74° under the planted tip, 85.81° before step A2).
+- **SkiErg forearm roll:** the steps past the range run from 0 to 418 and
+  from 1074 to 2000, against 183 to 521: 1,346 steps against 339. Under
+  the planted tip with the 83 % pole they were 159 to 534 and 1351 to 1357
+  (383 steps), and 192 to 525 with the 1.37 m pole. The pull's top raises
+  the elbow above the forearm, so the thumb up the pole reads past 180° of
+  supination (step C above).
 
 From the native captures ([Layer B](#layer-b)), against the clip-posed
 capture and the first candidate:

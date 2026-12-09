@@ -17,14 +17,15 @@
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
-use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
+use rowplay_core::replay::rig_pose::{SkiErgRigPose, SportRigPose, solve_rig_pose};
 use rowplay_core::replay::ski_equipment::{
     ATHLETE_STATURE, POLE_FIS_LENGTH, POLE_STATURE_SHARE, POLE_STRAP_BELOW_GRIP_CENTRE,
 };
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{
-    BIKE_MIN_TORSO_ANGLE, BodyPosed, BodySolver, ELBOW_FLEXION, KNEE_FLEXION, skin_locals,
+    BIKE_MIN_TORSO_ANGLE, BodyPosed, BodySolver, ELBOW_FLEXION, KNEE_FLEXION,
+    SKI_FINISH_BEHIND_HIP, SKI_FINISH_FLEXION, SKI_TOP_ABOVE_EYES, SKI_TOP_FLEXION, skin_locals,
 };
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 use rowplay_viewmodel::replay::glb::node_triangles;
@@ -33,7 +34,7 @@ use rowplay_viewmodel::replay::grip::{
     closure_options, row_thumb_on_the_end_face, ski_thumb_toward_the_grip_top, warped_cycle,
 };
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
-use rowplay_viewmodel::replay::pose::{geometry, rig_targets};
+use rowplay_viewmodel::replay::pose::geometry;
 
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
 const CONTRACT: &str =
@@ -44,12 +45,16 @@ const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb")
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 const STEPS: u32 = 2000;
 
-/// The hands close to well inside the half millimetre the bar allows: the
-/// RowErg and BikeErg solves are exact, and the SkiErg closure stops at
-/// 0.01 mm.
+/// The hands close to well inside the half millimetre the bar allows: every
+/// sport's solve is exact on the grip its arm places.
 const HAND_CLOSURE: f64 = 0.5e-3;
 /// The most a wrist, a grip or a shoulder may move between two steps.
 const STEP_BOUND: f64 = 0.028;
+/// The most any frame joint's world rotation may turn between two steps,
+/// degrees. The largest legitimate turns measured under the planted tip
+/// were 16.5° (the SkiErg forearm) and 7.5° (the hand), and its roll flips
+/// 60.0° to 151.0°; 25° lies between them.
+const TURN_BOUND: f64 = 25.0;
 
 /// The grip surfaces measured for `athlete` on the drawn equipment, as
 /// `build.rs` measures them for the app.
@@ -160,6 +165,31 @@ fn nothing_jumps_between_steps() {
                     moved < STEP_BOUND,
                     "{sport:?} step {step}: the {name} moved {:.2} mm",
                     moved * 1e3
+                );
+            }
+            previous = current;
+        }
+    }
+}
+
+/// The rotation-continuity test (Layer C, D): every frame joint's world
+/// rotation turns by at most [`TURN_BOUND`] between neighbouring steps of
+/// the dense sweep, in all three sports, with no exception.
+/// `nothing_jumps_between_steps` bounds positions; a joint can turn half
+/// round while it moves a few millimetres, as the SkiErg arm's roll flips
+/// did under the planted tip (143.8° to 151.0° in one step).
+#[test]
+fn no_joint_turns_far_between_steps() {
+    let (_, solver) = athlete();
+    for sport in SPORTS {
+        let mut previous = world(&pose(&solver, sport, 0)).1;
+        for step in 1..=STEPS {
+            let current = world(&pose(&solver, sport, step)).1;
+            for role in BoneRole::ALL {
+                let turn = turn_between(previous[role.index()], current[role.index()]);
+                assert!(
+                    turn <= TURN_BOUND,
+                    "{sport:?} step {step}: {role:?} turned {turn:.2}°"
                 );
             }
             previous = current;
@@ -582,29 +612,84 @@ fn the_skierg_pole_is_83_percent_of_stature() {
     );
 }
 
-/// The poles the body solver re-places from the posed shoulders (web
-/// `placePoleArms`) keep the web's hardware contracts: the shaft stays rigid,
-/// the grip is the pole root the arm closes on, and a planted basket never
-/// moves. Only a released one may be carried with the hand.
-#[test]
-fn the_skierg_poles_stay_rigid_and_planted_baskets_stay_put() {
-    let (_, solver) = athlete();
-    let mut planted = 0;
-    for step in 0..=STEPS {
-        let at = f64::from(step);
-        let stroke = fallback_stroke_pose(
-            Sport::Skierg,
-            at / f64::from(STEPS) * std::f64::consts::TAU,
-            30.0,
-        );
-        let rig = solve_rig_pose(Sport::Skierg, &stroke, at * 3.0, false);
-        let SportRigPose::SkiErg(ski) = rig else {
-            panic!("a SkiErg rig")
+/// The SkiErg rig and pose at `step` of the dense sweep.
+fn ski_step(solver: &BodySolver, step: u32) -> (SkiErgRigPose, BodyPosed) {
+    let at = f64::from(step);
+    let stroke = fallback_stroke_pose(
+        Sport::Skierg,
+        at / f64::from(STEPS) * std::f64::consts::TAU,
+        30.0,
+    );
+    let rig = solve_rig_pose(Sport::Skierg, &stroke, at * 3.0, false);
+    let SportRigPose::SkiErg(ski) = rig else {
+        panic!("a SkiErg rig")
+    };
+    (ski, solver.pose(&rig, warped_cycle(stroke.warped_phase)))
+}
+
+/// The rest world rotation and position of every bone.
+fn rest_world(athlete: &Athlete) -> ([[f64; 3]; 19], [[f64; 4]; 19]) {
+    let mut position = [[0.0; 3]; 19];
+    let mut rotation = [[0.0, 0.0, 0.0, 1.0]; 19];
+    for role in BoneRole::ALL {
+        let joint = &athlete.joints[athlete.joint(role)];
+        let (p, r) = match role.parent() {
+            None => (joint.translation, joint.rotation),
+            Some(parent) => {
+                let moved = rotate_vec(rotation[parent.index()], joint.translation);
+                let base = position[parent.index()];
+                (
+                    [base[0] + moved[0], base[1] + moved[1], base[2] + moved[2]],
+                    quat_mul(rotation[parent.index()], joint.rotation),
+                )
+            }
         };
-        let before = rig_targets(&rig).poles.expect("the procedural poles");
-        let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
-        let poles = posed.poles.expect("the SkiErg pose re-places its poles");
-        let is_planted = ski.pole_contact >= 1.0 - 1e-9;
+        position[role.index()] = p;
+        rotation[role.index()] = r;
+    }
+    (position, rotation)
+}
+
+fn conjugate(q: [f64; 4]) -> [f64; 4] {
+    [-q[0], -q[1], -q[2], q[3]]
+}
+
+fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// The angle between two directions, degrees.
+fn degrees_between(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let norm = (dot(a, a) * dot(b, b)).sqrt();
+    (dot(a, b) / norm).clamp(-1.0, 1.0).acos().to_degrees()
+}
+
+/// The angle of the rotation from `a` to `b`, degrees.
+fn turn_between(a: [f64; 4], b: [f64; 4]) -> f64 {
+    let cosine = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]).abs();
+    2.0 * cosine.min(1.0).acos().to_degrees()
+}
+
+/// The SkiErg poles follow the hand (Layer C): each is rigid, hangs from its
+/// grip, trails behind the hand, and its tip is on the snow on every step
+/// where the pole is not in flight and off it on every step where it is
+/// lifted. The tip is not held in place; its slip is a measurement
+/// (`print_the_skierg_pull`), not a bound.
+#[test]
+fn the_skierg_poles_follow_the_hand() {
+    let (_, solver) = athlete();
+    let mut on_snow = 0;
+    for step in 0..=STEPS {
+        let (rig, posed) = ski_step(&solver, step);
+        let poles = posed.poles.expect("the SkiErg pose places its poles");
+        let grips = {
+            let points = tracked(&solver, Sport::Skierg, &posed);
+            [points[1], points[4]]
+        };
         for (side, pole) in poles.iter().enumerate() {
             let shaft = distance(pole.tip, pole.root);
             assert!(
@@ -612,16 +697,280 @@ fn the_skierg_poles_stay_rigid_and_planted_baskets_stay_put() {
                 "step {step} side {side}: the shaft is {shaft} m"
             );
             assert!((distance(pole.direction, [0.0; 3]) - 1.0).abs() < 1e-12);
-            if is_planted {
+            assert!(
+                distance(pole.root, grips[side]) < HAND_CLOSURE,
+                "step {step} side {side}: the pole hangs {:.3} mm off the grip",
+                distance(pole.root, grips[side]) * 1e3
+            );
+            assert!(
+                pole.tip[2] < pole.root[2],
+                "step {step} side {side}: the tip leads"
+            );
+            assert!(pole.basket[1] > pole.tip[1], "the basket sits up-shaft");
+            let snow = (pole.tip[1] - geometry::SKI_CONTACT_Y).abs() < 1e-9;
+            if rig.pole_flight <= 0.0 {
+                assert!(snow, "step {step} side {side}: the tip is off the snow");
+            } else {
                 assert!(
-                    distance(pole.tip, before[side].tip) < 1e-12,
-                    "step {step} side {side}: a planted basket moved"
+                    pole.tip[1] > geometry::SKI_CONTACT_Y,
+                    "step {step} side {side}: a lifted tip is in the snow"
                 );
             }
+            on_snow += u32::from(snow);
         }
-        planted += u32::from(is_planted);
     }
-    assert!(planted > 0, "the sweep covers the planted window");
+    assert!(on_snow > 0, "the sweep covers the contact");
+}
+
+/// What the SkiErg pull measures over the dense sweep, both arms, in the
+/// chest's frame (its rotation from rest, about the posed shoulder).
+#[derive(Debug, Default)]
+struct SkiPull {
+    /// The shoulder-to-wrist chord's net turn about the chest's side axis
+    /// over the cycle, degrees, per arm.
+    chord_turn: [f64; 2],
+    /// The largest twist the hand asks of the forearm, degrees, either sign.
+    asked_twist: f64,
+    /// The forearm-to-pole angle while the tip is on the snow, degrees.
+    contact_angle: (f64, f64),
+    /// The elbow's flexion, degrees.
+    elbow: (f64, f64),
+    /// The grip above the eyes at the top, metres, and the elbow's flexion
+    /// there, degrees, at the steps where the sweep is 0.
+    top: Vec<(f64, f64)>,
+    /// The grip behind the hip joint and above it at the finish, metres, and
+    /// the elbow's flexion, degrees, at the steps where the sweep is 1.
+    finish: Vec<(f64, f64, f64)>,
+    /// The least distance of the elbow ahead of the back of the head and
+    /// below its top, metres.
+    head_margin: (f64, f64),
+    /// The steps with either tip on the snow.
+    contact: Vec<u32>,
+    /// The tip's path on the snow over the contact, metres, per arm.
+    slip: [f64; 2],
+}
+
+fn ski_pull(athlete: &Athlete, solver: &BodySolver) -> SkiPull {
+    let (rest_position, rest_rotation) = rest_world(athlete);
+    let head = BoneRole::Head.index();
+    let chest = BoneRole::Chest.index();
+    // The head above the eye line, measured on the rest mesh: its back
+    // (least z) and its top (greatest y), in the head bone's frame.
+    let mesh = node_triangles(GLB, "rowplayAthlete").expect("the athlete's mesh");
+    let cranium = mesh
+        .positions
+        .iter()
+        .filter(|p| p[1] >= athlete.rest_eyes[1]);
+    let back = cranium.clone().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+    let crown = cranium.map(|p| p[1]).fold(f64::NEG_INFINITY, f64::max);
+    let in_head = |point: [f64; 3]| {
+        rotate_vec(
+            conjugate(rest_rotation[head]),
+            minus(point, rest_position[head]),
+        )
+    };
+    let eyes = in_head(athlete.rest_eyes);
+    let back = in_head([athlete.rest_eyes[0], athlete.rest_eyes[1], back]);
+    let crown = in_head([athlete.rest_eyes[0], crown, athlete.rest_eyes[2]]);
+
+    let mut pull = SkiPull {
+        contact_angle: (f64::INFINITY, f64::NEG_INFINITY),
+        elbow: (f64::INFINITY, f64::NEG_INFINITY),
+        head_margin: (f64::INFINITY, f64::INFINITY),
+        ..SkiPull::default()
+    };
+    let mut chord = [None::<f64>; 2];
+    let mut tips = [None::<[f64; 3]>; 2];
+    for step in 0..=STEPS {
+        let (rig, posed) = ski_step(solver, step);
+        let (position, rotation) = world(&posed);
+        let frame = quat_mul(rotation[chest], conjugate(rest_rotation[chest]));
+        let on_head = |offset: [f64; 3]| {
+            let turned = rotate_vec(rotation[head], offset);
+            [
+                position[head][0] + turned[0],
+                position[head][1] + turned[1],
+                position[head][2] + turned[2],
+            ]
+        };
+        let poles = posed.poles.expect("the SkiErg poles");
+        let points = tracked(solver, Sport::Skierg, &posed);
+        let mut any = false;
+        for (index, side) in Side::BOTH.into_iter().enumerate() {
+            let shoulder = position[BoneRole::sided(side, Limb::UpperArm).index()];
+            let into = |point: [f64; 3]| rotate_vec(conjugate(frame), minus(point, shoulder));
+            let elbow = position[BoneRole::sided(side, Limb::Forearm).index()];
+            let wrist = position[BoneRole::sided(side, Limb::Hand).index()];
+            let hip = into(position[BoneRole::sided(side, Limb::UpperLeg).index()]);
+            let grip = into(points[index * 3 + 1]);
+            let flexion = posed.flexion.elbows[index].degrees();
+            pull.elbow = (pull.elbow.0.min(flexion), pull.elbow.1.max(flexion));
+            pull.asked_twist = pull
+                .asked_twist
+                .max(posed.wrist[index].requested_twist.to_degrees().abs());
+
+            let reach = into(wrist);
+            let angle = reach[1].atan2(reach[2]).to_degrees();
+            if let Some(last) = chord[index] {
+                pull.chord_turn[index] += (angle - last + 540.0).rem_euclid(360.0) - 180.0;
+            }
+            chord[index] = Some(angle);
+
+            let at_elbow = into(elbow);
+            pull.head_margin.0 = pull.head_margin.0.min(at_elbow[2] - into(on_head(back))[2]);
+            pull.head_margin.1 = pull
+                .head_margin
+                .1
+                .min(into(on_head(crown))[1] - at_elbow[1]);
+
+            if rig.pole_sweep <= 1e-9 {
+                pull.top.push((grip[1] - into(on_head(eyes))[1], flexion));
+            }
+            if rig.pole_sweep >= 1.0 - 1e-9 {
+                pull.finish
+                    .push((hip[2] - grip[2], grip[1] - hip[1], flexion));
+            }
+
+            let pole = poles[index];
+            if (pole.tip[1] - geometry::SKI_CONTACT_Y).abs() < 1e-9 {
+                any = true;
+                let angle = degrees_between(minus(wrist, elbow), pole.direction);
+                pull.contact_angle = (
+                    pull.contact_angle.0.min(angle),
+                    pull.contact_angle.1.max(angle),
+                );
+                if let Some(last) = tips[index] {
+                    pull.slip[index] += distance(pole.tip, last);
+                }
+                tips[index] = Some(pole.tip);
+            } else {
+                tips[index] = None;
+            }
+        }
+        if any {
+            pull.contact.push(step);
+        }
+    }
+    pull
+}
+
+/// The SkiErg pull follows the hand's arc (Layer C, the owner's decision of
+/// 2026-12-08), measured over the dense sweep on both arms:
+///
+/// - the shoulder-to-wrist chord does not wind: its net turn about the
+///   chest's side axis over the cycle is zero (under a degree), where the
+///   planted tip wound it once a cycle;
+/// - the twist the hand asks of the forearm never reaches ±180°, so its
+///   division between wrist, forearm and humerus never meets the seam. Its
+///   largest value is pinned, 164.06° (a margin of 15.93°), so a change in
+///   either direction is seen;
+/// - the forearm-to-pole angle is within 45° to 135° while the tip is on the
+///   snow;
+/// - at the top (sweep 0) the grip is [`SKI_TOP_ABOVE_EYES`] above the eyes
+///   and the elbow is bent [`SKI_TOP_FLEXION`]; at the finish (sweep 1) the
+///   grip is [`SKI_FINISH_BEHIND_HIP`] behind the hip joint and below it,
+///   beside the thigh, with the elbow bent [`SKI_FINISH_FLEXION`], all in the
+///   chest's frame and to a micrometre or a thousandth of a degree;
+/// - the elbow is never behind the back of the head or above its top, both
+///   measured on the rest mesh above the eye line and carried by the head
+///   bone.
+#[test]
+fn the_skierg_pull_follows_the_hand() {
+    let (athlete, solver) = athlete();
+    let pull = ski_pull(&athlete, &solver);
+    for turn in pull.chord_turn {
+        assert!(
+            turn.abs() < 1.0,
+            "the chord turned {turn:.3}° over the cycle"
+        );
+    }
+    assert!(
+        pull.asked_twist < 180.0,
+        "the asked twist reached {}",
+        pull.asked_twist
+    );
+    assert!(
+        (pull.asked_twist - 164.07).abs() < 0.1,
+        "the asked twist peaks at {:.2}°, recorded 164.07°",
+        pull.asked_twist
+    );
+    let (low, high) = pull.contact_angle;
+    assert!(
+        low >= 45.0 && high <= 135.0,
+        "the forearm meets the pole at {low:.2}° to {high:.2}° in contact"
+    );
+    assert!(!pull.top.is_empty() && !pull.finish.is_empty());
+    let top = SKI_TOP_FLEXION.to_degrees();
+    for (above, flexion) in &pull.top {
+        assert!(
+            (above - SKI_TOP_ABOVE_EYES).abs() < 1e-6,
+            "top: {above} m above the eyes"
+        );
+        assert!((flexion - top).abs() < 1e-3, "top: the elbow at {flexion}°");
+    }
+    let finish = SKI_FINISH_FLEXION.to_degrees();
+    for (behind, above, flexion) in &pull.finish {
+        assert!(
+            (behind - SKI_FINISH_BEHIND_HIP).abs() < 1e-6,
+            "finish: {behind} m behind the hip"
+        );
+        assert!(
+            *above < 0.0,
+            "finish: the grip is {above} m above the hip joint"
+        );
+        assert!(
+            (flexion - finish).abs() < 1e-3,
+            "finish: the elbow at {flexion}°"
+        );
+    }
+    let (behind, below) = pull.head_margin;
+    assert!(
+        behind > 0.0,
+        "the elbow is {:.1} mm behind the head",
+        -behind * 1e3
+    );
+    assert!(
+        below > 0.0,
+        "the elbow is {:.1} mm above the head",
+        -below * 1e3
+    );
+}
+
+/// Prints the SkiErg pull's figures for the record.
+#[test]
+#[ignore = "prints the measurements; run it for a report"]
+fn print_the_skierg_pull() {
+    let (athlete, solver) = athlete();
+    let pull = ski_pull(&athlete, &solver);
+    println!("chord net turn, degrees: {:?}", pull.chord_turn);
+    println!(
+        "asked twist: {:.4}° at most, {:.4}° from the seam",
+        pull.asked_twist,
+        180.0 - pull.asked_twist
+    );
+    println!("forearm to pole in contact: {:?}", pull.contact_angle);
+    println!("elbow flexion: {:?}", pull.elbow);
+    println!(
+        "top (grip above the eyes m, flexion): {:?}",
+        pull.top.first()
+    );
+    println!(
+        "finish (behind the hip m, above it m, flexion): {:?}",
+        pull.finish.first()
+    );
+    println!(
+        "elbow ahead of the head's back, below its top (m): {:?}",
+        pull.head_margin
+    );
+    let mut runs: Vec<(u32, u32)> = Vec::new();
+    for &step in &pull.contact {
+        match runs.last_mut() {
+            Some(run) if run.1 + 1 == step => run.1 = step,
+            _ => runs.push((step, step)),
+        }
+    }
+    println!("tip on the snow, steps: {runs:?}");
+    println!("tip slip on the snow, m: {:?}", pull.slip);
 }
 
 /// RowErg: the oar's yaw is solved with the arm (web `placeArms` →

@@ -3,11 +3,13 @@
 Status: **decided by the owner on 2026-12-08, as recorded here. Step A,
 the digit flesh, step A2, the grip surfaces measured on the drawn
 equipment, of step B the RowErg thumb's opposition and the BikeErg
-forearm, and of step C the pole's length are implemented
+forearm, and step C, the SkiErg pole's length and the pull with the
+rotation-continuity test (D), are implemented
 ([§ 2](#2-digit-flesh-a), [§ 2b](#2b-grip-surfaces-a2),
 [§ 3](#rowerg-the-thumbs-opposition-from-the-hand),
-[§ 3](#bikeerg-the-hood-and-the-forearm), [§ 1](#the-decided-law));
-nothing else is. The BikeErg
+[§ 3](#bikeerg-the-hood-and-the-forearm), [§ 1](#as-built));
+nothing else is. The SkiErg forearm's roll, as the checks read it, is
+worse after the pull ([§ 1](#as-built)). The BikeErg
 thumb's seat is open ([§ 3](#bikeerg-the-thumb-open)). A2's skin evidence is
 captured, and its acceptance does not hold: the helper counts and the skin
 still disagree on every sport, at the thumbs and at five other pairs of
@@ -247,11 +249,12 @@ web's law for the SkiErg arm and pole, and they are a recorded divergence
 - The shoulder-to-wrist chord swings back and forth and never winds. The
   elbow never goes behind or above the head.
 
-The web's `skiPreferredHand` is the starting point: it is already an arc
-that does not wind. Its ends move to the decision's top and finish, the
-elbow bend is held where the web's arc lets the arm straighten, and the
-recovery retraces the drive, where the web authors a separate return. How
-much of the web's arc survives is settled when it is built.
+The web's `skiPreferredHand` was the starting point: it is already an arc
+that does not wind. As built, none of its path survives on the posed
+athlete: the arc is carried in the chest's frame from the posed shoulder,
+eyes and hip ([As built](#as-built)). The rig's preferred hand only places
+the rig layer's targets (`pose::skierg_targets`), which the body solver
+replaces.
 
 **2. The pole follows the hand.**
 
@@ -270,9 +273,10 @@ much of the web's arc survives is settled when it is built.
   its basket about 2 m a pull.)
 - The planted-tip law goes: `setPlantTipWorld`'s port, the tip fixed in the
   rig's frame while planted, and the hand solved onto the pole's sphere
-  about it. What else of the closure leaves with it (the release ramp, the
-  floor after the release, the reach passes) is settled when built, by what
-  the arc still needs.
+  about it. As built, the rest of the closure leaves with it: the release
+  ramp, the floor after the release (`ski_floor_reach`), the reach passes
+  (`SkiGripReachSolver`), the hang hold and the web's bend hint
+  (`setArmBendHint`, `ski_bend_hint`). The arc needs none of them.
 
 The arc is the grip's: the centre of the fist's channel, as the web's
 preferred hand is. Then the chain runs one way and has no loop: the grip,
@@ -313,8 +317,8 @@ else.
 
 ### Acceptance
 
-Measured over the dense sweep, on both arms. None of it is fitted, and none
-of it has been measured: the law is not built.
+Measured over the dense sweep, on both arms. None of it is fitted. The
+results are in [As built](#as-built).
 
 - The shoulder-to-wrist chord does not wind: its turn about the body's side
   axis over a cycle is zero, as the RowErg's and the BikeErg's is.
@@ -340,23 +344,80 @@ of it has been measured: the law is not built.
 The slip of the tip in the world is reported beside these. It is a
 measurement, not a pass or a fail.
 
-### What the decisions leave to the build
+### As built
 
-- **The pole off the snow.** The decisions place the tip in contact. From
-  the finish back to the next contact the pole is still in the closed hand
-  ([section 4](#4-the-hand-stays-closed)), so its attitude there has to be
-  stated: continuous with the contact's at both ends, in the plane of the
-  arm's swing, with the tip behind the hand. It also sets the step at which
-  the descending tip meets the snow. It is proposed with the built pull,
-  judged by the same forearm-to-pole window, and shown to the owner.
-- **The flight's wrist figures.** The flexion of 53.91° (step 1286), the
-  ulnar deviation of 79.74° (step 1399) and the radial deviation of 85.82°
-  (step 627) are all off the snow today, where the pole is 10° to 176° from
-  the forearm. They follow from the item above and are measured again with
-  it.
-- **ADR 0022.** Its item 6 describes the web's closure with a planted tip.
-  It is amended when the pull lands, not before: until then it describes
-  the solver as built.
+Built on 2026-12-09 (`BodySolver::ski_arm`, `pose::skierg_pole_from_grip`).
+The bounds the acceptance left to the build:
+
+- "Slightly above eye level" is 0.02 m: the grip above the eyes' centre,
+  measured on the mesh (`Athlete::rest_eyes`) and carried by the head bone.
+  At 0.04 m the forearm met the pole at up to 140.4° at the top.
+- "About 90°" is 90° on the closed elbow, to 1e-7 rad. The fist's channel
+  lies well off the forearm's axis, so the grip's distance from the
+  shoulder is solved against the closure's own elbow (regula falsi); a
+  segment estimate left the elbow at 69.9°.
+- "Just behind the hips" is 0.03 m behind the hip joint, with the elbow at
+  20°, long and not locked. The finish's grip is 0.127 m below the hip
+  joint, beside the thigh.
+- "Behind or above the head" is measured against the head above the eye
+  line on the rest mesh: its rearmost point and its top, carried by the
+  head bone.
+- The tip lies straight behind the hand, in the plane of the arm's swing,
+  as decided. An 8° outward splay was tried; it gives 158.96° of asked
+  twist where the plane gives 164.06°, and was not kept.
+
+**The pole off the snow.** The pole stays in the closed hand, its tip
+behind the hand in the swing plane, laid on snow lifted by 0.25 m times the
+rig's `pole_flight` (the web's channel for the pole off the snow). So it is
+continuous with the contact at both ends, the tip leaves the snow at the
+finish, and contact begins where the lift returns to zero. With this trunk
+the top's grip is below the pole's length above the snow (1.62 m), so the
+tip reaches the snow there before the hand starts down: contact is steps 0
+to 580 of 2,000 (cycle 0 to 0.29). The rule 1 of ADR 0022 holds: every
+value is a function of the step alone. Decision 1 and the 83 % pole both
+hold; the tip reaches the snow from every grip of the drive.
+
+**Acceptance, measured** (`athlete_body.rs`: `the_skierg_pull_follows_the_hand`,
+`no_joint_turns_far_between_steps`; `print_the_skierg_pull` prints them):
+
+| Figure | Planted tip (83 % pole) | The pull |
+| --- | ---: | ---: |
+| Chord's net turn over a cycle | one turn | 0 |
+| Asked twist, largest | crosses ±180° | 164.06°, 15.93° from the seam |
+| Forearm to pole in contact | 10.3° and wider | 62.27° to 129.31° |
+| Top: grip above the eyes; elbow | — | 0.020 m; 90.00° |
+| Finish: grip behind the hip joint, below it; elbow | — | 0.030 m, 0.127 m; 20.00° |
+| Elbow ahead of the head's back; below its top | — | 34.6 mm; 160.3 mm |
+| Largest joint turn in one step | 151.16° | 0.60° |
+| Elbow flexion | — | 20.00° to 90.00° |
+| Tip slip on the snow over the contact | 0 (planted) | 1.133 m, straight back |
+
+**Wrist figures** (degrees, truncated, worst over the sweep, steps of 2,001
+outside the range):
+
+| | Flexion | Extension | Radial | Ulnar | Steps outside |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Planted tip, 1.37 m pole | 53.67 | 127.11 | 85.74 | 79.78 | 1,634 |
+| Planted tip, 83 % pole | 65.62 | 134.69 | 85.74 | 85.70 | 1,790 |
+| The pull | 12.81 (step 585) | 0.00 | 27.72 (step 584) | 52.24 (step 1802) | 792 |
+
+**What is worse.** The forearm's roll as `athlete_checks.rs` reads it (the
+palm against the plane of the upper arm and forearm) is past its 80° range
+on 1,346 steps (0 to 418 and 1074 to 2000), against 383 under the planted
+tip with the same pole. It no longer winds, but through the top it is past
+180° of supination. Cause: at the top the forearm can meet the near-vertical
+pole within 135° only with the elbow raised above it, and then the thumb, up
+the pole, points away from the shoulder. Every elbow hint that keeps the
+forearm within 135° of the pole put the roll at 174° or more; hints that
+lower the elbow put the forearm-to-pole angle past 135°. The solver's own
+twist stays 15.93° from its seam, so no joint flips; the twist is shared
+between wrist, forearm and humerus as before. Whether the top's geometry
+(the hand above the eyes, the elbow at 90°, the thumb up the pole) is kept
+with this roll is the owner's call; it is listed in the rebuild record's
+Layer C.
+
+**ADR 0022.** Its item 6 is amended: the SkiErg closure is the hand's arc
+with a derived tip, no longer the web's planted tip.
 
 ### The rotation-continuity test (D)
 
@@ -367,6 +428,10 @@ all three sports. Today's largest legitimate turns are 16.5° (the SkiErg
 forearm) and 7.5° (the hand); the flips are 143.8° to 151.0° and 60.0° to
 69.6°. A bound of 25° separates them. It fails today on the SkiErg, so it
 lands with the pull, not before it with an exception.
+
+Built with the pull (`no_joint_turns_far_between_steps`), with no
+exception: the largest turn in one step is 0.60° on the SkiErg (151.16°
+under the planted tip), 2.97° on the RowErg and 0.09° on the BikeErg.
 
 ## 2. Digit flesh (A)
 
@@ -736,7 +801,7 @@ step.** B cannot seat it either, so it is not in B.
 Its skin distance is 10.9 mm right and 14.5 mm left at the best steps,
 26.3 mm at step 1399, before A. The worst is off the
 snow and is measured again with
-[the pull](#what-the-decisions-leave-to-the-build).
+[the pull](#as-built).
 
 ### RowErg: the thumb's opposition from the hand
 
@@ -947,7 +1012,7 @@ What it measured is kept only where another item reads it:
 - The flight's wrist figures (flexion 53.91° at step 1286, ulnar deviation
   79.74° at step 1399, radial deviation 85.82° at step 627, and 57° past
   square at pole-off, step 580) now belong to
-  [the pull](#what-the-decisions-leave-to-the-build).
+  [the pull](#as-built).
 - The release ramp's loop is part of
   [why the law changes](#what-was-found-the-pull-winds-the-arm).
 - The fingers sink in a closed hand on all three sports, which is
@@ -997,11 +1062,11 @@ The order is the order of work. "Flesh" is [section 2](#2-digit-flesh-a),
 | BikeErg ring finger and pinky off the hood | skin 2.4 to 2.8 mm off after A2 (7.2 and 15.9 mm before); the closure's helpers 1.18 to 1.76 mm | before A2, the closure's hood was an 18 mm cylinder; after it, the posed skin over the flexed end joint is 1.8 to 2.5 mm thinner than the rest flesh ([§ 2b](#acceptance-not-met)) | the drawn hood's section under each finger, given to the closure (A2, built); the candidate later step, the flesh measured on the posed skin, is not decided | flesh |
 | RowErg radial deviation | 16.76°, inside 20° | the forearm is 106.8° from the handle at its widest | no change of its own: the hand does not move with the thumb's opposition | thumbs |
 | BikeErg ulnar deviation | 32.95°, past 30° on every step | the forearm is 57.0° to 60.4° from the hood's axis, 33° from square, all cycle | square the forearm from the hood's contact axis: built, 30.00° at most ([§ 3](#bikeerg-the-hood-and-the-forearm)) | nothing; built with B |
-| SkiErg flexion | 53.91° at step 1286 | a closed fist on a carried pole, off the snow | pull: the pole follows the hand, and its attitude off the snow | pull |
-| SkiErg radial deviation | 85.82° at step 627 | the pole 175.8° from the forearm off the snow; 147° at pole-off | the same | pull |
-| SkiErg extension | 127.17° at step 533 | the release ramp, the pole still planted | pull: the planted tip goes | pull |
-| SkiErg forearm roll | past its range on steps 192 to 525 | the twist winds | pull | pull |
-| SkiErg arm's roll | 151.0° and 69.6° in one step, three steps an arm | the same, at the seam | pull, with the rotation test | pull |
+| SkiErg flexion | 53.91° at step 1286 | a closed fist on a carried pole, off the snow | pull: the pole follows the hand, and its attitude off the snow; built, 12.81° ([As built](#as-built)) | pull |
+| SkiErg radial deviation | 85.82° at step 627 | the pole 175.8° from the forearm off the snow; 147° at pole-off | the same; built, 27.72° | pull |
+| SkiErg extension | 127.17° at step 533 | the release ramp, the pole still planted | pull: the planted tip goes; built, 0.00° | pull |
+| SkiErg forearm roll | past its range on steps 192 to 525 | the twist winds | pull; built, it no longer winds but is past its range on 1,346 steps, past 180° at the top ([As built](#as-built)) | pull |
+| SkiErg arm's roll | 151.0° and 69.6° in one step, three steps an arm | the same, at the seam | pull, with the rotation test; built, 0.60° at most | pull |
 | Shoulders | 16.92 % compressed at worst | a ball joint turned past 100°, and on the SkiErg twisted past 90° | the clavicle share; a corrective shape only if still needed | pull; then ADR 0023 |
 | Hips | 14.73 % at worst | the crease at the front of a hip flexed past 100° | a corrective shape, if the frame's growth is accepted | ADR 0023 |
 
