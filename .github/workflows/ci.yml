@@ -105,6 +105,12 @@ jobs:
       - name: Test
         if: env.RUN_CODE != 'false'
         run: cargo test -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask
+      # The pose solve's budget (1 ms a frame for the athlete and the ghost)
+      # holds for the optimised code only, so it runs in a release build;
+      # the debug test run above skips it.
+      - name: Pose-solve budget (release)
+        if: env.RUN_CODE != 'false'
+        run: cargo test --release -p rowplay-viewmodel --test pose_budget -- --nocapture
       - name: Whitespace and conflict markers (pull request)
         if: github.event_name == 'pull_request'
         run: git diff --check origin/${{ github.base_ref }}...HEAD

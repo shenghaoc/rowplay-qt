@@ -388,6 +388,12 @@ test)`, `MSRV (Qt-free crates)` and `App (ubuntu-24.04)`. The MSRV check's
 name carries no version: raising the minimum (`rust-version` in
 `Cargo.toml` and the job's toolchain, together) renames no required check.
 
+The Qt-free job also runs the pose solve's budget in a release build:
+posing the athlete and the ghost takes under 1 ms a frame on every sport,
+as the mean per frame of the fastest of three sweeps. It is not a cap on
+any one frame (`crates/rowplay-viewmodel/tests/pose_budget.rs`; a debug
+run skips it).
+
 The app is checked by three worker jobs and one aggregate job, and none of
 them waits for the Qt-free job: everything after `Change scope` starts at
 once.
