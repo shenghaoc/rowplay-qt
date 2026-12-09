@@ -140,12 +140,15 @@ ones as the component's `correctives`.
 
 **Eight shapes is the ceiling.** On a probe with nine shapes, a weight on
 the eighth entry of the list moved its shape (2,093 pixels) and a weight
-on the ninth or the tenth moved nothing (0 pixels). Qt 6.11 draws a
-mesh's first eight shapes and no more, so the frame's eight weights use
-all of them. A ninth shape needs another mechanism or a shape given up.
+on the ninth or the tenth moved nothing (0 pixels), on Direct3D 11 with
+Qt 6.11.2. On Metal a weight on the ninth entry did move its shape, with
+Qt 6.11.2 (164 pixels) and with Qt 6.12.1 (158 pixels), and the tenth
+moved nothing. The backends do not agree past eight, so eight is the
+most the app can rely on, and the frame's eight weights use all of them.
+A ninth shape needs another mechanism or a shape given up.
 
-**This rests on how Qt 6.11.2 reads the list, which its documentation
-does not promise.** The gate checks part of it, on a full walk with
+**This rests on how Qt reads the list, which its documentation does not
+promise.** The gate checks part of it, on a full walk with
 `QSG_RHI_BACKEND` and `ROWPLAY_SMOKE_SCREENSHOT_DIR` set: after the
 SkiErg's capture it takes the same frame again with the two shoulder
 shapes' weights forced to 10 (`replay-ski-shapes`), and the pair must
@@ -162,9 +165,17 @@ which is not the first primitive
 (`the_shoulder_shapes_move_the_shirt_and_not_the_skin`), so a pair that
 does not differ means those two entries no longer reach the shirt. The
 check covers nothing else: not the other six shapes, and not that every
-shape moves on every primitive. All of it must be verified again on Qt
-6.12, when this stack is rebased after the surroundings stack: the two
-pixel probes above and the gate's check.
+shape moves on every primitive.
+
+**Verified again on Qt 6.12.1** (Metal, macOS, 2026-12-11), with the
+athlete as balsam 6.12.1 writes it. balsam lists the same 64 targets in
+the same order as 6.11.2. Weights of 10 on the first 8 entries and on all
+64 drew the same pixels (0 differ), and weights on entries 9 to 64 alone
+drew none. The first 8 moved the skin and the shirt, and the shoulder
+entries, the seventh and eighth, moved only the shirt. The gate's
+`replay-ski-shapes` check passed in both schemes: 1,425 pixels in the
+region and none elsewhere in the light scheme, 1,492 and none in the dark
+one.
 
 ### In the app
 

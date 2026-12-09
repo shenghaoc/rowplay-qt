@@ -7,7 +7,7 @@
 #   dist/rowplay-qt-<version>-macos-<arch>.dmg         compressed disk image
 #   dist/rowplay-qt-<version>-macos-<arch>.dmg.sha256
 #
-# Needs a Qt 6.11 framework install with `macdeployqt` (found through
+# Needs a Qt 6.12 framework install with `macdeployqt` (found through
 # `qmake` on PATH, or `QMAKE=/path/to/qmake`), cargo, and Xcode's command
 # line tools (`codesign`, `hdiutil`, `otool`). Signing: ad-hoc unless
 # `ROWPLAY_MAC_SIGN_IDENTITY` names a Developer ID certificate in the

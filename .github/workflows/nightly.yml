@@ -74,9 +74,10 @@ jobs:
       matrix:
         os: [macos-26, windows-2025]
         include:
-          # aqt 3.3.0 cannot parse the Qt 6.11 Windows repository layout
-          # (miurahr/aqtinstall#1007: it looks for qt6_6112/qt6_6112/Updates.xml
-          # but Windows uses qt6_6112/qt6_6112_msvc2022_64/Updates.xml). The fix
+          # aqt 3.3.0 cannot parse the Windows repository layout of Qt 6.11
+          # and later (miurahr/aqtinstall#1007: it looks for
+          # qt6_<version>/qt6_<version>/Updates.xml, but Windows uses
+          # qt6_<version>/qt6_<version>_msvc2022_64/Updates.xml). The fix
           # (miurahr/aqtinstall#1000) is merged to master but unreleased, so
           # install aqt from the pinned merge commit on Windows only.
           - os: windows-2025
@@ -90,13 +91,17 @@ jobs:
       - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
+          # The Qt version is part of the key: a cache built against another
+          # Qt keeps that Qt's library directory on the link line
+          # (docs/ci-and-releases.md, "Caches").
+          prefix-key: v0-rust-qt-6.12.1
           # Only main saves; a pull request, a branch dispatch or a tag run
           # restores main's cache (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Install Qt 6.11
+      - name: Install Qt 6.12
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.11.2'  # pinned; see ci.yml's App job and release.yml
+          version: '6.12.1'  # pinned; see ci.yml's App job and release.yml
           aqtversion: '==3.3.*'
           aqtsource: ${{ matrix.aqt-source }}
           modules: 'qtquick3d qtshadertools qtquicktimeline qtgraphs'

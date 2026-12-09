@@ -21,7 +21,7 @@ hand-written C++ code base to maintain.
   pinned to an exact version) exposes Rust objects to **QML / Qt Quick**. The
   bridge is kept thin: QML drives per-frame work through one `tick(dt)` slot
   and reads back compact properties; per-frame math lives in Rust.
-- **Qt Quick 3D** renders the replay; **Qt Graphs** renders charts; **Qt 6.11**
+- **Qt Quick 3D** renders the replay; **Qt Graphs** renders charts; **Qt 6.12**
   is the baseline.
 - **No hand-written C++ in this repository.** If a feature needs a C++-only Qt
   API (for example subclassing `QQuick3DGeometry` or `QQuick3DTextureData`),

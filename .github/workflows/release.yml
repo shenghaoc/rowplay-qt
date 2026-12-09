@@ -100,13 +100,17 @@ jobs:
       - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
+          # The Qt version is part of the key: a cache built against another
+          # Qt keeps that Qt's library directory on the link line
+          # (docs/ci-and-releases.md, "Caches").
+          prefix-key: v0-rust-qt-6.12.1
           # Only main saves; a pull request, a branch dispatch or a tag run
           # restores main's cache (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Install Qt 6.11
+      - name: Install Qt 6.12
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.11.2'  # the same pin as ci.yml; bump both together
+          version: '6.12.1'  # the same pin as ci.yml; bump both together
           aqtversion: '==3.3.*'
           # Windows only: the same aqt pin as ci.yml (miurahr/aqtinstall#1007).
           aqtsource: ${{ runner.os == 'Windows' && 'git+https://github.com/miurahr/aqtinstall@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b' || '' }}

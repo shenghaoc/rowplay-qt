@@ -5,7 +5,7 @@
 #
 #   dist/rowplay-qt-<version>-linux-x86_64.AppImage (+ .sha256)
 #
-# Needs the Qt 6.11 `linux_gcc_64` install the README describes (qmake on
+# Needs the Qt 6.12 `linux_gcc_64` install the README describes (qmake on
 # PATH or `QMAKE=/path/to/qmake`), cargo, curl, and — when there is no
 # display — `xvfb-run` plus Mesa for the launch check. linuxdeploy and its Qt
 # plugin are fetched into tools/package/.cache/ at the pinned releases below

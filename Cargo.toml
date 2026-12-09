@@ -9,7 +9,7 @@ members = [
     "crates/rowplay-fixtures",
     "crates/xtask",
 ]
-# Building the Qt app requires a Qt 6.11 installation (qmake on PATH or QMAKE set).
+# Building the Qt app requires a Qt 6.12 installation (qmake on PATH or QMAKE set).
 # `cargo build` / `cargo test` at the workspace root therefore default to the
 # Qt-free crates; add `-p rowplay-app` (or `--workspace`) when Qt is available.
 default-members = [

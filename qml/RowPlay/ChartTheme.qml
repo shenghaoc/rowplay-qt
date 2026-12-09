@@ -7,6 +7,10 @@
 // no X gridlines, tick spacing) stay on each chart's ValueAxis.
 import QtQuick
 import QtGraphs
+// Qt Graphs loads this module itself, and nothing tells the deployment tools:
+// the import is here so that they package it (qt-bridges-notes, "Qt Graphs
+// 6.12 loads `QtGraphs2D.impl`").
+import QtGraphs2D.impl
 import RowPlay
 
 GraphsTheme {

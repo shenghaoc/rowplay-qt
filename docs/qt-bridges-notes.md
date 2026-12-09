@@ -1112,10 +1112,16 @@ Qt 6.11.2, Blender 5.3.0):
   the same pixels, and weights on entries 9 to 64 alone drew the same
   pixels as none. The documentation of `Model.morphTargets` does not say
   so. `build.rs` keeps the first eight and removes the rest.
-- Eight is also the most shapes a mesh can have drawn. With nine shapes on
+- Eight is also the most shapes a mesh can rely on. With nine shapes on
   every primitive (72 targets), a weight on the eighth entry moved its
-  shape and a weight on the ninth or tenth moved nothing. The
+  shape and a weight on the ninth or tenth moved nothing, on Direct3D 11.
+  On Metal (macOS, Qt 6.11.2 and 6.12.1) a weight on the ninth entry
+  moved its shape (164 and 158 pixels) and the tenth moved nothing. The
   documentation of `MorphTarget` names no limit.
+- Qt 6.12.1 reads the list as 6.11.2 does (Metal, 2026-12-11). balsam
+  6.12.1 writes the athlete's 64 targets in the same order, the first
+  eight entries draw what all 64 draw, and entries 9 to 64 alone draw
+  nothing.
 - The gate checks only the two shoulder shapes. On a full walk it grabs
   the SkiErg's frame again with the athlete's seventh and eighth shapes
   forced, which move only the second primitive, the shirt, and the pair
@@ -1246,15 +1252,56 @@ changes, then in the replay scene.
   libxcb-shape0 …` installed) or `eglfs` with `QT_QPA_EGLFS_INTEGRATION=eglfs_x11`,
   plus Mesa (`LIBGL_ALWAYS_SOFTWARE=1`, `QSG_RHI_BACKEND=opengl`).
 - Qt warns about the `C` locale; set `LANG=C.UTF-8` in CI.
-- aqtinstall 3.3.0 (latest release) cannot install Qt 6.11.x on Windows: the
-  Windows repository moved to per-arch folders
+- aqtinstall 3.3.0 (latest release) cannot install Qt 6.11 or 6.12 on
+  Windows: the Windows repository moved to per-arch folders
   (`qt6_6112/qt6_6112_msvc2022_64/Updates.xml`) and aqt still looks for
   `qt6_6112/qt6_6112/Updates.xml` (miurahr/aqtinstall#1007, fixed by
-  miurahr/aqtinstall#1000, unreleased). CI installs aqt from the pinned merge
-  commit via `jurplel/install-qt-action`'s `aqtsource` on Windows only; Linux
-  and macOS work with the released 3.3.0.
+  miurahr/aqtinstall#1000, unreleased). For 6.12.1 its
+  `list-qt windows desktop --arch 6.12.1` fails on `Updates.xml` the same
+  way. CI installs aqt from the pinned merge commit via
+  `jurplel/install-qt-action`'s `aqtsource` on Windows only; Linux and macOS
+  work with the released 3.3.0.
+- **balsam chooses the ids in a generated component.** Qt 6.12.1's balsam
+  writes `id: root` and `objectName: "Root"` on the root node; 6.11.2's
+  wrote `id: node` and no name. `build.rs` (`bind_athlete_materials`) reads
+  the ids from the generated file and assumes none: it finds each material
+  by its `objectName`, which balsam copies from the glTF material's name,
+  and puts the athlete's colour properties on the document's root object,
+  balsam's own wrapper around the glTF scene. Nothing else in the build or
+  the scene reads the root's id or name.
+- **Two `View3D`s on one scene (`importScene`): layers hide a model in one
+  view, and each view keeps its own tonemap** (Qt 6.11.2 and 6.12.1, D3D11,
+  the same figures on both). A model on `ContentLayer.Layer1` is absent
+  from the view whose camera has `layers: ContentLayer.Layer0` and drawn in
+  the view whose camera names both layers. A view with
+  `TonemapModeFilmic` and one with `TonemapModeNone` on the same scene each
+  match a single-view reference exactly.
+- **Two `View3D`s on one scene need Qt 6.12 when a model is hidden at
+  runtime.** On Qt 6.11.2 (D3D11) a change of a Model's `visible` reaches
+  only one of the two views, and the other keeps drawing the model: 12 runs
+  of 12, with the second view visible or sampled as a texture, for a plain
+  and an instanced Model. Which view misses it varies between runs. A
+  change of `layers` misses the second view the same way (4 of 4), while
+  `opacity`, `scale` and position changes reach both. Qt 6.12.1 applies all
+  of them in both views (10 of 10 for `visible`). Tier changes and the scene
+  rules hide models through `visible`.
+- **An untonemapped view is not the linear input of a tonemapped one where
+  a light probe is involved** (qtquick3d `v6.12.1`, the same in 6.11.2).
+  `qt_exposure` (`tonemapping.glsllib`) applies `1 - exp(-colour * exposure)`
+  to the sky box and the probe's lighting only when a tonemapper is on, or
+  when the layer's mode is the internal `Custom` that an
+  `ExtendedSceneEnvironment` with a tonemapper sets (`ForceIblExposure`,
+  `qssglayerrenderdata.cpp`). `TonemapModeNone` skips it, in an
+  `ExtendedSceneEnvironment` as well. So a view rendered with
+  `TonemapModeNone`, sampled unconverted by a custom material and
+  tonemapped once by the sampling view, reproduces an unlit colour exactly
+  and a directly lit one within 2 of 255, but not the sky: a procedural sky
+  that the tonemapped view draws as `188, 216, 226` comes back as
+  `200, 235, 249`. Rendering both views with the same tonemapper instead
+  tonemaps the sampled pixels twice (`239, 247, 249` for that sky, and
+  `253, 241, 186` for an unlit `243, 194, 79`).
 - Qt's QML JavaScript engine has no `String.prototype.replaceAll` (ES2021)
-  in 6.11; use `split(…).join(…)`.
+  in 6.11 or 6.12; use `split(…).join(…)`.
 - `ApplicationWindow.contentItem` is C++-created and refuses `grabToImage`
   ("item has no QML engine"); wrap the shell in a QML `Item` and grab that.
 - `grabToImage` callbacks never fire on the `offscreen` QPA platform (no
@@ -1364,6 +1411,20 @@ changes, then in the replay scene.
   NOT be declared as a `GraphsView` child (its default property is
   `seriesList`, so the axis silently lands there and the series renders
   nothing). `GraphsTheme.colorScheme` has `Automatic` following the system.
+- **Qt Graphs 6.12 loads `QtGraphs2D.impl`, and nothing declares it.** A
+  `GraphsView` builds its point marker and zoom area from that QML module,
+  but `QtGraphs`' `qmldir` names neither an import nor a dependency, so
+  `qmlimportscanner` never reports it.
+  - On Windows `Qt6Graphs.dll` does not import `Qt6Graphs2DImpl.dll` either.
+    `windeployqt` staged neither the module nor the DLL, and the packaged
+    app printed `QQmlComponent: Component is not ready` and died with an
+    access violation 1.4 s after it started (Qt 6.12.1).
+  - On Linux `libQt6Graphs.so` needs `libQt6Graphs2DImpl.so`, which registers
+    the module, so the AppImage worked without the module's directory.
+  - `ChartTheme.qml` imports `QtGraphs2D.impl`, so the scanner sees it and
+    every deployment tool packages it. A package that still misses it now
+    fails with QML's "module is not installed", which the launch check
+    reads.
 - Qt Quick 3D's `RuntimeLoader` (6.11.2) exposes only `source`, `status`,
   `errorString`, `bounds`, `instancing`, `supportedExtensions` and
   `supportedMimeTypes` (`qquick3druntimeloader_p.h`); the nodes it imports

@@ -10,7 +10,7 @@ rules in [docs/design-system.md](docs/design-system.md).
 ```bash
 cargo build                                   # Qt-free default members (core, platform, viewmodel, fixtures, xtask)
 cargo test                                    # unit + fixture tests without Qt
-cargo test --workspace                        # also the app crate (needs Qt 6.11)
+cargo test --workspace                        # also the app crate (needs Qt 6.12)
 ROWPLAY_KEYRING_TESTS=1 cargo test -p rowplay-platform   # opt-in OS keychain round trip
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings     # add --workspace where Qt is installed
@@ -41,8 +41,8 @@ Set `LANG=C.UTF-8` when Qt warns about the C locale. `ROWPLAY_RCC`,
 `rcc`, `lrelease`, `balsam` and `instancer` executables found through
 `qmake`, and `ROWPLAY_QT_TRANSLATIONS` the directory of Qt's own
 `qtbase_<lang>.qm` catalogues (`QT_INSTALL_TRANSLATIONS`; #80). The
-repository root has a committed `.envrc` exporting the local Qt 6.11.2
-paths (`~/Qt/6.11.2/gcc_64` on Linux, `~/Qt/6.11.2/macos` on macOS, per the
+repository root has a committed `.envrc` exporting the local Qt 6.12.1
+paths (`~/Qt/6.12.1/gcc_64` on Linux, `~/Qt/6.12.1/macos` on macOS, per the
 README install recipe); source it (or `direnv allow`) before any
 `rowplay-app` command when qmake is not already on `PATH`. macOS needs no
 `DYLD_*` variable: `build.rs` emits the Qt lib dir as an `LC_RPATH`
