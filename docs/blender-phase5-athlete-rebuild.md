@@ -117,6 +117,12 @@ orientation and solve at most 27 times before the two agree.
 - **Stateless:** a step posed after a scrub backwards, or by a fresh
   solver, is bit for bit the step posed in order.
 
+- **The RowErg thumb's** opposition is derived from the athlete's hand
+  (`grip::row_thumb_on_the_end_face`, Layer C step B): the web's 17.18°
+  carries its knuckle inside the handle's flat end, 40 mm thumb-ward of the
+  palm, so the opposition turns from there until the closure's own solve
+  puts its pad on the end face: −3.38° left and −3.32° right. Nothing is
+  fitted. Both thumbs seat (10/10), and nothing else is posed differently.
 - **The SkiErg thumb** (owner decision, 2026-12-03) lies along the pole
   toward the top of the grip. The web opposes it by 1.75 rad, which folds
   it across the fingers toward the tip (on this athlete, cosine −0.914 to
@@ -420,8 +426,8 @@ Found while measuring, and not a matter of weights:
 How these are to be closed, with the measurements behind each, is in the
 [Layer C design](blender-phase5-layer-c-design.md), which records the
 owner's decisions of 2026-12-08. Step A, the digit flesh, and step A2,
-the grip surfaces measured on the drawn equipment, are built (below);
-nothing else in it is. No SkiErg strap release or hand opening is
+the grip surfaces measured on the drawn equipment, are built, and so is
+step B's RowErg thumb opposition (below); nothing else in it is. No SkiErg strap release or hand opening is
 planned: the hand stays closed on the pole.
 
 **Step A, the digit flesh (2026-12-08).** The export measures each digit's
@@ -523,6 +529,24 @@ over the opposition and all three joints finds the nearest seated pose
 less. The grip is not moved: a real pole grip ends a few centimetres above
 the fist. So the thumb is posed as on `main` and reported unseated
 ([design § 3](blender-phase5-layer-c-design.md#skierg-pointing-up-the-pole-past-the-grips-real-top)).
+
+**Step B, the RowErg thumb (2026-12-09).** The athlete's thumb seats on the
+handle's end face by its own opposition, not by moving the hand. The web's
+17.18° carries the thumb's knuckle 16.61 mm (left) and 16.57 mm (right)
+inside the end at the web's 40 mm anchor, which stays. The opposition is
+derived from the hand (`grip::row_thumb_on_the_end_face`): −3.38° and
+−3.32°. Both thumbs seat (the gate's count 8/10 → 10/10) with the middle
+stage at its 71.61° limit. Against `main`, over the dense sweep, only the
+thumbs' six helpers differ, on the RowErg: the hand targets, the oar's yaw,
+the arms, the wrists (radial deviation 16.76°, inside its 20° range) and
+every finger are bit-identical, so the index finger overhangs the end by
+what it did. Its skin is not captured since. Moving the anchor to the
+thumb instead was measured and not taken: it moves the hands up to 66.3 mm
+and the oar's yaw up to 4.8°, and the index finger then overhangs the end by
+17.4 mm
+([design § 3](blender-phase5-layer-c-design.md#rowerg-the-thumbs-opposition-from-the-hand)).
+The BikeErg thumb is posed as on `main`; its seat is open
+([design § 3](blender-phase5-layer-c-design.md#bikeerg-the-thumb-open)).
 
 Each figure here is worse than the old athlete's record. None is accepted
 by being recorded; each is pinned in `athlete_checks.rs` so it cannot grow

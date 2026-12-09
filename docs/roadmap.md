@@ -140,7 +140,7 @@ deformation measured natively before and after (the document's
 "Deformation"): the chest, back and waist are cleaner, the shoulders and
 the flexed hip are still open, and the SkiErg arm's roll between steps is a
 defect of the pose solver found on the way. Layer C is decided, and its
-first two steps are built: the [Layer C design](blender-phase5-layer-c-design.md)
+first steps are built: the [Layer C design](blender-phase5-layer-c-design.md)
 records the owner's decisions of 2026-12-08. In order: the digit flesh
 (built: the closure holds each digit by its flesh measured on the mesh,
 the rebuild document's Layer C); the grip surfaces (built: the closure
@@ -148,7 +148,9 @@ holds each hand on the surface measured on the drawn equipment, with the
 SkiErg grip's real top; its skin capture shows the helper counts and the
 skin still disagree on every sport, beyond the thumbs too; the SkiErg
 thumb stays as on `main`, straight toward the handle end and unseated,
-its seat an open item); the RowErg and BikeErg thumbs; the
+its seat an open item); the RowErg thumb (built: its opposition is
+derived from the athlete's hand, so it seats on the handle's end, and the
+BikeErg thumb is posed as on `main`, its seat an open item); the
 SkiErg pull, where the hand follows its arc, the pole follows the hand in
 place of the web's planted tip, and the pole becomes 83 % of stature; then
 the clavicle's share of the arm's swing. The hand stays closed on the pole:
