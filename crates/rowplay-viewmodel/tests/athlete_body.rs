@@ -12,16 +12,22 @@
 //!   SkiErg thumb lies along the pole toward the top of the grip.
 //! - The SkiErg poles stay rigid and a planted basket stays put; the RowErg
 //!   oar's yaw is solved with the arm and keeps the authored branch.
+//! - The SkiErg pole is 83 % of the athlete's stature, measured on the mesh,
+//!   to the drawn strap's highest point.
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
+use rowplay_core::replay::ski_equipment::{
+    ATHLETE_STATURE, POLE_FIS_LENGTH, POLE_STATURE_SHARE, POLE_STRAP_BELOW_GRIP_CENTRE,
+};
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{
     BIKE_MIN_TORSO_ANGLE, BodyPosed, BodySolver, ELBOW_FLEXION, KNEE_FLEXION, skin_locals,
 };
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
+use rowplay_viewmodel::replay::glb::node_triangles;
 use rowplay_viewmodel::replay::grip::{
     athlete_closure_flesh, athlete_closure_options, athlete_grip_table, athlete_hand_chains,
     closure_options, row_thumb_on_the_end_face, ski_thumb_toward_the_grip_top, warped_cycle,
@@ -493,6 +499,87 @@ fn the_skin_carries_the_body_and_the_grip() {
         assert_eq!(locals[joint].rotation, *rotation);
         assert_eq!(locals[joint].translation, athlete.joints[joint].translation);
     }
+}
+
+/// The pole is sized as FIS sizes a classic pole (article 343.8.1): 83 % of
+/// stature, from the tip to the strap's highest attachment. Both ends are
+/// measured on the drawn assets, so a re-exported athlete or a redrawn grip
+/// fails here until the constants follow.
+///
+/// - The stature is the athlete's rest mesh, top to sole, hair included:
+///   the highest vertex, since the soles stand at `y = 0`.
+/// - The strap is the drawn grip's ring below the hand's channel centre:
+///   the connected part, past the channel centre down the shaft, that goes
+///   round the axis without touching it (the guard ring is above the
+///   channel centre; the grip's body and the cap reach the axis). Its
+///   highest point is its least distance down the shaft, in the pole's
+///   frame, whose origin is the channel centre.
+#[test]
+fn the_skierg_pole_is_83_percent_of_stature() {
+    let athlete = node_triangles(GLB, "rowplayAthlete").expect("the athlete's mesh");
+    let top = athlete
+        .positions
+        .iter()
+        .map(|p| p[1])
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        (top - ATHLETE_STATURE).abs() < 1e-9,
+        "the athlete stands {top} m, the pole is sized for {ATHLETE_STATURE} m"
+    );
+
+    let grip = GripMeshes::read(SHELL, RIGS)
+        .expect("the drawn grips")
+        .skierg;
+    let count = grip.positions.len();
+    let mut parent: Vec<usize> = (0..count).collect();
+    fn root(parent: &mut [usize], mut at: usize) -> usize {
+        while parent[at] != at {
+            parent[at] = parent[parent[at]];
+            at = parent[at];
+        }
+        at
+    }
+    for triangle in &grip.triangles {
+        let first = root(&mut parent, triangle[0] as usize);
+        for &corner in &triangle[1..] {
+            let other = root(&mut parent, corner as usize);
+            parent[other] = first;
+        }
+    }
+    let mut parts = std::collections::BTreeMap::<usize, Vec<[f64; 3]>>::new();
+    for at in 0..count {
+        let part = root(&mut parent, at);
+        parts.entry(part).or_default().push(grip.positions[at]);
+    }
+    let rings: Vec<f64> = parts
+        .values()
+        .filter(|points| {
+            let off_axis = points
+                .iter()
+                .map(|p| p[0].hypot(p[1]))
+                .fold(f64::INFINITY, f64::min);
+            let below = points.iter().all(|p| p[2] > 0.0);
+            off_axis > 0.005 && below
+        })
+        .map(|points| points.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min))
+        .collect();
+    let [strap] = rings[..] else {
+        panic!(
+            "the drawn grip has {} rings below the channel centre",
+            rings.len()
+        )
+    };
+    assert!(
+        (strap - POLE_STRAP_BELOW_GRIP_CENTRE).abs() < 1e-9,
+        "the strap's top is {strap} m below the channel centre"
+    );
+
+    assert!((POLE_FIS_LENGTH - POLE_STATURE_SHARE * top).abs() < 1e-9);
+    assert!(
+        (geometry::SKI_POLE_LENGTH - (POLE_FIS_LENGTH + POLE_STRAP_BELOW_GRIP_CENTRE)).abs()
+            < 1e-12,
+        "the solver holds the pole from the tip to the channel centre"
+    );
 }
 
 /// The poles the body solver re-places from the posed shoulders (web

@@ -198,9 +198,15 @@ mod current {
     /// within 30 degrees of square to its contact axis (`WRIST_ULNAR_RANGE`),
     /// so the ulnar deviation is 30.00 at most, and no step is outside the
     /// range.
+    ///
+    /// The SkiErg pole is 83 % of stature (1.5646 m to the channel centre,
+    /// for the web's 1.37 m). With the planted-tip law the longer pole puts
+    /// the hand further from its tip, so the arm reaches further round the
+    /// pole's sphere: flexion 53.67 to 65.62, extension 127.11 to 134.69,
+    /// ulnar 79.78 to 85.70, and 1634 to 1790 steps outside.
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
         (Sport::Rower, [51.69, 0.0, 16.76, 24.81], 0),
-        (Sport::Skierg, [53.67, 127.11, 85.74, 79.78], 1634),
+        (Sport::Skierg, [65.62, 134.69, 85.74, 85.70], 1790),
         (Sport::Bike, [0.0, 46.40, 0.0, 30.00], 0),
     ];
 
@@ -208,8 +214,10 @@ mod current {
     /// outside the normal range, as inclusive ranges. Recorded, not
     /// accepted, like `WRISTS`; empty for an athlete whose forearm stays
     /// inside the range. This athlete's forearm is past the range through
-    /// the pull.
-    pub const SKI_ROLL_OUTSIDE: &[(u32, u32)] = &[(192, 525)];
+    /// the pull. With the pole at 83 % of stature the range starts earlier
+    /// (159 for 192), ends later (534 for 525), and a short one opens in the
+    /// recovery (1351 to 1357).
+    pub const SKI_ROLL_OUTSIDE: &[(u32, u32)] = &[(159, 534), (1351, 1357)];
 
     /// SkiErg: the hand-steps of 4002 at which the elbow is too straight to
     /// read the forearm's roll. Such a hand is not measured, so the ranges

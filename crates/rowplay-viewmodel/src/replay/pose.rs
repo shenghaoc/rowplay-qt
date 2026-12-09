@@ -32,8 +32,11 @@ pub mod geometry {
     pub const SKI_SHOULDER_HALF_WIDTH: f64 = 0.25;
     /// See [`SKI_SHOULDER_HALF_WIDTH`].
     pub const SKI_HAND_LATERAL_MARGIN: f64 = 0.05;
-    /// SkiErg: pole length.
-    pub const SKI_POLE_LENGTH: f64 = 1.37;
+    /// SkiErg: the pole's length from its tip to the hand's channel centre
+    /// (`rowplay_core::replay::ski_equipment::POLE_LENGTH`: 83 % of the
+    /// athlete's stature to the strap, as FIS measures it). It sizes the
+    /// drawn pole and the arm's solve.
+    pub const SKI_POLE_LENGTH: f64 = rowplay_core::replay::ski_equipment::POLE_LENGTH;
     /// SkiErg: planted basket lateral offset and its height on the course.
     pub const SKI_PLANT_LATERAL: f64 = 0.46;
     /// See [`SKI_PLANT_LATERAL`].
@@ -554,7 +557,7 @@ mod tests {
             let [left, right] = targets.poles.expect("poles");
             for (side, pole) in [(-1.0, left), (1.0, right)] {
                 assert!(
-                    (length(sub(pole.tip, pole.root)) - 1.37).abs() < 1e-9,
+                    (length(sub(pole.tip, pole.root)) - geometry::SKI_POLE_LENGTH).abs() < 1e-9,
                     "rigid pole"
                 );
                 assert!(pole.basket[1] > pole.tip[1], "basket sits up-shaft");

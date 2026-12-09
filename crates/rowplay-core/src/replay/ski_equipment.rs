@@ -29,8 +29,28 @@ pub const SKI_CENTER_OFFSET: f64 = 0.15;
 pub const SKI_LENGTH: f64 = 1.9;
 /// Maximum shovel width (m).
 pub const SKI_WIDTH: f64 = 0.072;
-/// Double-pole length (m, ~83.5% of stature).
-pub const POLE_LENGTH: f64 = 1.37;
+/// The modelled athlete's stature (m): the height of its rest mesh, hair
+/// included (`assets/replay/authored/rowplay-athlete.glb`). The pole is
+/// sized from it, not from the web hero's [`STANDING_HEIGHT`]; the
+/// viewmodel's athlete tests measure it on the mesh and pin it.
+pub const ATHLETE_STATURE: f64 = 1.875_996_112_823;
+/// The classic pole's share of stature: the cap for classical technique in
+/// the FIS rules (*International Ski Competition Rules, Book II:
+/// Cross-Country*, article 343.8.1, October 2026 edition). An owner
+/// decision (2026-12-08), a recorded divergence from the web's 1.37 m.
+pub const POLE_STATURE_SHARE: f64 = 0.83;
+/// How far the drawn strap's highest point lies below the hand's channel
+/// centre, along the shaft (m): the top of the strap ring of
+/// `equipment:ski:pole-grip` as the scene fits it into the pole. The
+/// viewmodel's athlete tests measure it on the drawn grip and pin it.
+pub const POLE_STRAP_BELOW_GRIP_CENTRE: f64 = 0.007_533_948;
+/// The pole's length as FIS measures it (m): from the tip to the strap's
+/// highest attachment, [`POLE_STATURE_SHARE`] of [`ATHLETE_STATURE`].
+pub const POLE_FIS_LENGTH: f64 = POLE_STATURE_SHARE * ATHLETE_STATURE;
+/// The pole's length as the solver holds it (m): from the tip to the
+/// hand's channel centre, which lies [`POLE_STRAP_BELOW_GRIP_CENTRE`] above
+/// the strap's highest point. The web's is 1.37 m.
+pub const POLE_LENGTH: f64 = POLE_FIS_LENGTH + POLE_STRAP_BELOW_GRIP_CENTRE;
 /// Basket plant lateral offset outside the ski pair (m).
 pub const POLE_PLANT_LATERAL_OFFSET: f64 = 0.46;
 /// Basket plant forward offset ahead of the athlete's centre (m).
@@ -119,17 +139,18 @@ mod tests {
 
     #[test]
     fn ski_and_pole_sit_inside_the_classic_bands() {
-        // Skis at ~116% (112–117% band), poles at ~83.5% (83–84% band).
+        // Skis at ~116% of the web hero (112–117% band).
         let ski_ratio = SKI_LENGTH / STANDING_HEIGHT;
         assert!(
             (112.0..=117.0).contains(&(ski_ratio * 100.0)),
             "{ski_ratio}"
         );
-        let pole_ratio = POLE_LENGTH / STANDING_HEIGHT;
-        assert!(
-            (83.0..=84.0).contains(&(pole_ratio * 100.0)),
-            "{pole_ratio}"
-        );
+        // The pole, measured as FIS measures it, is 83 % of the athlete:
+        // 0.83 × 1.875996 = 1.557077 m to the strap, and 7.53 mm more to
+        // the hand's channel centre, 1.564611 m.
+        let fis = POLE_LENGTH - POLE_STRAP_BELOW_GRIP_CENTRE;
+        assert!((fis / ATHLETE_STATURE - 0.83).abs() < 1e-12, "{fis}");
+        assert!((POLE_LENGTH - 1.564_610_722).abs() < 1e-9, "{POLE_LENGTH}");
     }
 
     #[test]

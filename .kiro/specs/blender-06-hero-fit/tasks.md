@@ -46,24 +46,29 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
   - The shell's cockpit (seat, floor, stretcher, heel cups) was measured on
     the old athlete vendored from the web (`ASSET_PROVENANCE.md`), which the
     switch removed. Measure it again on the athlete the app draws.
-- [ ] **SkiErg pole length (visual).** The pole is 1.37 m
-  (`rowplay_viewmodel::replay::pose::geometry::SKI_POLE_LENGTH`, which sizes
-  the drawn pole and the arm solve; `rowplay-core`'s
-  `ski_equipment::POLE_LENGTH` is a separate constant of the same value, so
-  change the two together), 73 % of the athlete's 1.876 m stature
-  (the rest mesh, hair included).
-  - **Decided (owner, 2026-12-08): the pole is 83 % of stature**, 1.557 m,
-    the FIS cap for classical technique (ICR Book II, article 343.8.1,
-    read in the October 2026 edition). This replaces the decision of
-    2026-12-03 that kept 1.37 m through Phase 5.
-  - The length changes in Phase 5, with the SkiErg pull of Layer C, because
-    the pull's arc depends on it
-    ([Layer C design](../../../docs/blender-phase5-layer-c-design.md#1-the-skierg-pull),
-    which links the sources). It is not built yet.
+- [ ] **SkiErg pole length (visual).** The pole is 83 % of the athlete's
+  stature (owner decision, 2026-12-08), the FIS cap for classical
+  technique (ICR Book II, article 343.8.1, read in the October 2026
+  edition). It is built, in Phase 5, because the SkiErg pull's arc
+  depends on it
+  ([Layer C design](../../../docs/blender-phase5-layer-c-design.md#1-the-skierg-pull),
+  which links the sources).
+  - The 83 % is measured as FIS measures it: from the tip to the strap's
+    highest attachment, against the stature of the rest mesh, hair
+    included (1.876 m). That is 1.557 m to the top of the drawn strap
+    ring, which lies 7.53 mm below the hand's channel centre, so the
+    solver holds 1.5646 m from the tip to the channel centre.
+  - One constant, `rowplay_core::replay::ski_equipment::POLE_LENGTH`,
+    sizes the drawn pole and the arm's solve
+    (`rowplay_viewmodel::replay::pose::geometry::SKI_POLE_LENGTH` is the
+    same constant). `athlete_body.rs`
+    (`the_skierg_pole_is_83_percent_of_stature`) measures the stature
+    on the mesh and the strap on the drawn grip and pins both.
+  - The drawn pole is not re-authored: the scene fits its shaft and basket
+    leaves to the length at run time, and the grip is unchanged.
   - Left for this phase: look at the longer pole in the hero views, and fit
-    the drawn pole (grip, strap, basket) to it. Which length the 83 %
-    measures on the drawn pole is stated when the pull is built: FIS
-    measures from the tip to the strap's highest attachment.
+    the drawn pole (grip, strap, basket) to it. A redrawn strap moves the
+    solver's length with it.
 - [ ] Record values, coordinate spaces, reference basis and justified bounds
   over the relevant replay phases. Re-verify the final rendered-skin contact
   acceptance established in Phase 5, including SkiErg and BikeErg controls.

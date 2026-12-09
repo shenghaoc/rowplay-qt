@@ -157,14 +157,15 @@ of motion (flexion 80°, extension 70°, radial deviation 20°, ulnar
 deviation 30°). Its `current` module names the athlete; the checks are the
 same ones that measured the old athlete, and its figures were the record
 until the switch. Worst angles in degrees, truncated, and the steps of
-2,001 with either wrist outside the range, since Layer C step A2 (its
-[list](#layer-c) has the figures before it):
+2,001 with either wrist outside the range, since the SkiErg pole became
+83 % of stature (1.5646 m; [Layer C](#layer-c) has the figures with the
+web's 1.37 m and before step A2):
 
 | Sport | | Flexion | Extension | Radial | Ulnar | Steps outside |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | RowErg | the athlete | 51.69 | 0.00 | 16.76 | 24.81 | 0 |
 | | the record | 63.91 | 21.35 | 0.00 | 34.97 | 335 |
-| SkiErg | the athlete | 53.67 | 127.11 | 85.74 | 79.78 | 1,634 |
+| SkiErg | the athlete | 65.62 | 134.69 | 85.74 | 85.70 | 1,790 |
 | | the record | 27.21 | 128.09 | 73.37 | 87.24 | 1,687 |
 | BikeErg | the athlete | 0.00 | 46.40 | 0.00 | 30.00 | 0 |
 | | the record | 0.00 | 54.73 | 0.00 | 31.70 | 2,001 |
@@ -178,8 +179,9 @@ toward the top of the grip (with the web's opposition this athlete's lay
 toward the tip; see the thumb above), the
 little finger on the tip side of the fist, the palm toward the shaft and
 the shaft leaving the hand on the little finger's side. The forearm's roll
-is past its normal range on 334 steps, 192 to 525; the record was 339
-steps, 183 to 521.
+is past its normal range on 383 steps, 159 to 534 and 1351 to 1357 (334
+steps, 192 to 525, with the 1.37 m pole); the record was 339 steps, 183
+to 521.
 
 ## Layer B
 
@@ -428,8 +430,8 @@ How these are to be closed, with the measurements behind each, is in the
 [Layer C design](blender-phase5-layer-c-design.md), which records the
 owner's decisions of 2026-12-08. Step A, the digit flesh, step A2, the
 grip surfaces measured on the drawn equipment, and of step B the RowErg
-thumb's opposition and the BikeErg forearm are built (below); nothing else
-in it is. No SkiErg strap release or hand opening is planned: the hand
+thumb's opposition and the BikeErg forearm, and of step C the pole's
+length, are built (below); nothing else in it is. No SkiErg strap release or hand opening is planned: the hand
 stays closed on the pole.
 
 **Step A, the digit flesh (2026-12-08).** The export measures each digit's
@@ -562,6 +564,18 @@ hand targets, fingers and trunk are unchanged. Swinging on to the forearm's
 72.8° to 75.0°, where the skin creases, and the rig has no forearm twist
 bone to share that turn.
 
+**Step C, the SkiErg pole's length (2026-12-09).** The pole is 83 % of the
+athlete's stature, measured as FIS measures it, to the drawn strap's
+highest point: 1.557 m, and 1.5646 m from the tip to the hand's channel
+centre, where the solver holds it, against the web's 1.37 m
+([design § 1](blender-phase5-layer-c-design.md#the-decided-law), decision
+3). The scene fits the drawn shaft and basket to it; nothing is
+re-authored. The RowErg and the BikeErg are untouched. On the SkiErg, with
+the planted-tip law still in place, the longer pole holds the hand further
+from its tip, and the arm reaches further round the pole's sphere: the
+wrist figures and the forearm's roll move (re-pinned, the list below has
+them).
+
 Each figure here is worse than the old athlete's record. None is accepted
 by being recorded; each is pinned in `athlete_checks.rs` so it cannot grow
 or move unseen, and each is judged from native captures of the plant, the
@@ -569,13 +583,15 @@ release and the worst steps.
 
 - **RowErg radial deviation:** 16.76° against 0.00° (16.76° before step
   A2 as well). It is inside the 20° range.
-- **SkiErg flexion:** 53.67° against 27.21° (53.91° before step A2). It is
-  inside the 80° range.
+- **SkiErg flexion:** 65.62° against 27.21° (53.67° with the 1.37 m pole,
+  53.91° before step A2). It is inside the 80° range.
 - **SkiErg radial deviation:** 85.74° against 73.37° (85.81° before step
   A2), both far past 20°.
-- **SkiErg forearm roll:** the steps past the range end at 525 against 521
-  and start at 192 against 183. There are fewer of them (334 against 339),
-  so it is a shift, not growth; it is listed so the captures check it.
+- **SkiErg forearm roll:** the steps past the range run from 159 to 534,
+  and from 1351 to 1357, against 183 to 521: 383 steps against 339. With
+  the 1.37 m pole they were 192 to 525 (334 steps). The longer pole holds
+  the hand further from the planted tip, so the arm reaches further round
+  the pole's sphere.
 
 From the native captures ([Layer B](#layer-b)), against the clip-posed
 capture and the first candidate:
