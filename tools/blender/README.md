@@ -11,7 +11,7 @@ patch, and never Blender 4 or older. The entry points and `cargo xtask
 blender` check the major only and refuse anything else. Where no package
 manager offers a 5.x build, use one from blender.org.
 
-Source `.envrc` for Qt 6.11.2, then:
+Source `.envrc` for Qt 6.12.1, then:
 
 ```sh
 cargo xtask blender assets        # the whole authored pack

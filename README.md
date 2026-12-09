@@ -17,7 +17,7 @@ Gatekeeper and Windows SmartScreen warn on first launch.
   `crates/rowplay-platform`).
 - **Qt Bridges for Rust** (`qtbridge`, public beta) exposes Rust objects to
   **QML / Qt Quick**; **Qt Quick 3D** renders the replay and **Qt Graphs** the
-  charts, on **Qt 6.11**. No hand-written C++.
+  charts, on **Qt 6.12**. No hand-written C++.
 - The owner's earlier implementations,
   [rowplay](https://github.com/shenghaoc/rowplay) (web) and
   [rowplay-studio](https://github.com/shenghaoc/rowplay-studio) (native
@@ -107,7 +107,7 @@ latest [CI run's artifacts](https://github.com/shenghaoc/rowplay-qt/actions/work
   at build time: `libdbus-1-dev` and `pkg-config` on Debian/Ubuntu, `dbus-devel`
   and `pkgconf` on RHEL/Fedora. macOS (Keychain) and Windows (Credential
   Manager) use system frameworks and need nothing extra.
-- For the app: Qt 6.11 with the Quick 3D, Shader Tools, Quick Timeline and
+- For the app: Qt 6.12 with the Quick 3D, Shader Tools, Quick Timeline and
   Graphs modules, a C++ toolchain, and `qmake` on `PATH` (or `QMAKE` set).
   `build.rs` also needs Qt's `balsam` tool (part of the Quick 3D module) to
   convert the replay packs; it is found through `qmake` like `rcc`, and
@@ -164,16 +164,16 @@ python3 -m venv ~/.venvs/aqtinstall
 # `pipx install aqtinstall` or `uv tool install aqtinstall`.
 
 # Linux — the desktop architecture is linux_gcc_64
-~/.venvs/aqtinstall/bin/aqt install-qt linux desktop 6.11.2 linux_gcc_64 \
+~/.venvs/aqtinstall/bin/aqt install-qt linux desktop 6.12.1 linux_gcc_64 \
   -m qtquick3d qtshadertools qtquicktimeline qtgraphs --outputdir ~/Qt
 
 # macOS
-~/.venvs/aqtinstall/bin/aqt install-qt mac desktop 6.11.2 clang_64 \
+~/.venvs/aqtinstall/bin/aqt install-qt mac desktop 6.12.1 clang_64 \
   -m qtquick3d qtshadertools qtquicktimeline qtgraphs --outputdir ~/Qt
 ```
 
-On Windows, released aqt 3.3.x cannot parse the Qt 6.11 Windows repository
-layout (miurahr/aqtinstall#1007); install aqt from the commit CI pins
+On Windows, released aqt 3.3.x cannot parse the Windows repository layout
+of Qt 6.11 and later (miurahr/aqtinstall#1007); install aqt from the commit CI pins
 (`nightly.yml`), and the MSVC build. It needs:
 - Visual Studio 2022 (or its Build Tools) with the C++ desktop workload;
 - the Rust MSVC toolchain;
@@ -182,15 +182,15 @@ layout (miurahr/aqtinstall#1007); install aqt from the commit CI pins
 ```powershell
 python -m venv $HOME\.venvs\aqtinstall
 & $HOME\.venvs\aqtinstall\Scripts\pip install "git+https://github.com/miurahr/aqtinstall@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b"
-& $HOME\.venvs\aqtinstall\Scripts\aqt install-qt windows desktop 6.11.2 win64_msvc2022_64 `
+& $HOME\.venvs\aqtinstall\Scripts\aqt install-qt windows desktop 6.12.1 win64_msvc2022_64 `
   -m qtquick3d qtshadertools qtquicktimeline qtgraphs --outputdir $HOME\Qt
 ```
 
 `qmake` must be on `PATH` (or `QMAKE` set) for `build.rs` to find `rcc`:
 
 ```bash
-export PATH="$HOME/Qt/6.11.2/macos/bin:$PATH"        # .../gcc_64/bin on Linux
-export QMAKE="$HOME/Qt/6.11.2/macos/bin/qmake"
+export PATH="$HOME/Qt/6.12.1/macos/bin:$PATH"        # .../gcc_64/bin on Linux
+export QMAKE="$HOME/Qt/6.12.1/macos/bin/qmake"
 cargo build -p rowplay-app
 ```
 
@@ -202,7 +202,7 @@ frameworks without any `DYLD_*` variable (note 10 in
 committed `.envrc` exports the paths above for both the Linux and the macOS
 install locations.
 
-On Windows, put `%USERPROFILE%\Qt\6.11.2\msvc2022_64\bin` on `PATH`. It
+On Windows, put `%USERPROFILE%\Qt\6.12.1\msvc2022_64\bin` on `PATH`. It
 carries `qmake` for the build and the Qt DLLs that `cargo run` and
 `cargo test` load, since Windows has no rpath. The `.envrc` covers Linux and
 macOS only.
@@ -291,7 +291,7 @@ run's artifacts. Check each package's SHA-256 against its `.sha256` file.
 
 | Platform | Artifact | Install |
 | --- | --- | --- |
-| Linux (x86_64, X11 or Wayland) | `rowplay-qt-<version>-linux-x86_64.AppImage` | First time: `chmod +x rowplay-qt-….AppImage`, then run it (`./rowplay-qt-….AppImage`). Without FUSE 2: `APPIMAGE_EXTRACT_AND_RUN=1 ./rowplay-qt-….AppImage`. It bundles its own Qt 6.11 (6.11.2 in the 0.1.0 artifact), so no Qt install is needed. |
+| Linux (x86_64, X11 or Wayland) | `rowplay-qt-<version>-linux-x86_64.AppImage` | First time: `chmod +x rowplay-qt-….AppImage`, then run it (`./rowplay-qt-….AppImage`). Without FUSE 2: `APPIMAGE_EXTRACT_AND_RUN=1 ./rowplay-qt-….AppImage`. It bundles its own Qt (6.11.2 in the 0.1.0 artifact), so no Qt install is needed. |
 | macOS 13+ (Apple silicon) | `rowplay-qt-<version>-macos-arm64.dmg` | Open the image and copy **rowplay-qt** into Applications. It is ad-hoc signed and not notarised, so Gatekeeper blocks the first launch; see **Unsigned builds** above. |
 | Windows 10/11 (x64) | `rowplay-qt-<version>-windows-x86_64-setup.exe` (or the portable `.zip`); **tested by CI**, plus one manual build, install and launch check (2026-12-03; UI not reviewed, #81) | Run the installer: it installs for you alone, into `%LOCALAPPDATA%\Programs\rowplay-qt`, and never asks for administrator rights. Or unzip the portable `.zip` anywhere and run `rowplay-qt.exe`; it holds the same files. Both carry their own copy of the Microsoft VC++ runtime DLLs, so nothing else needs installing. Windows Update does not update that copy: each rowplay-qt release refreshes it, so install new releases to get runtime fixes. Settings, cache and logs stay in your user profile, and uninstalling leaves them. If you installed an earlier build for all users (into Program Files), uninstall that in **Settings → Apps → Installed apps** first: this installer does not look for it and would add a second copy. Both are unsigned, so SmartScreen warns; see **Unsigned builds** above. |
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Qt 6.11 and the Linux build and walk packages for ci.yml's app jobs.
+# Qt 6.12 and the Linux build and walk packages for ci.yml's app jobs.
 #
 # install-qt-action pip-installs aqt and apt-installs its own dependency list
 # on every run, a cache hit included (~35 s of a ~43 s step). Here the Qt
@@ -11,8 +11,8 @@
 # set. The apt list is ours, and its downloaded archives are cached: of the
 # action's own list the build needs only
 # libgl1-mesa-dev (the link wants libGL.so), found by building without it.
-name: Qt 6.11 for Linux
-description: Restore or install Qt 6.11.2 and the apt packages the app build and the gate walk need.
+name: Qt 6.12 for Linux
+description: Restore or install Qt 6.12.1 and the apt packages the app build and the gate walk need.
 runs:
   using: composite
   steps:
@@ -21,20 +21,23 @@ runs:
       with:
         path: ${{ runner.workspace }}/Qt
         # Bump the -vN suffix to discard the cached tree.
-        key: qt-${{ runner.os }}-${{ runner.arch }}-6.11.2-qtquick3d-qtshadertools-qtquicktimeline-qtgraphs-v1
-    - name: Install Qt 6.11 (cache miss)
+        key: qt-${{ runner.os }}-${{ runner.arch }}-6.12.1-qtquick3d-qtshadertools-qtquicktimeline-qtgraphs-v1
+    - name: Install Qt 6.12 (cache miss)
       if: steps.qt-cache.outputs.cache-hit != 'true'
       uses: jurplel/install-qt-action@v4
       with:
         # Pinned to the patch release the repository is built and packaged
         # with; a Qt bump is its own pull request (docs/ci-and-releases.md,
-        # "Packaging and releases"). '6.11.*' moved CI to 6.11.3 the day it appeared, before
+        # "Packaging and releases"). A wildcard such as '6.11.*' moves CI
+        # to a new patch release the day it appears: 6.11.3 arrived before
         # download.qt.io published its checksums, and aqt failed every run
-        # (2026-09-24). release.yml and nightly.yml carry the same pin; bump
-        # them together, and bump the cache key above with them.
-        version: '6.11.2'
-        # aqt 3.3.0 is confirmed to install Qt 6.11.2 with its newer
-        # repository layout on Linux/macOS; older aqt releases may not.
+        # (2026-09-24).
+        # release.yml and nightly.yml carry the same pin; bump them together,
+        # with the cache key above and the Rust cache keys of the jobs that
+        # link Qt (`prefix-key`, in all three workflows).
+        version: '6.12.1'
+        # aqt 3.3.0 reads Qt 6.12.1's repository layout on Linux and macOS;
+        # older aqt releases may not.
         aqtversion: '==3.3.*'
         modules: 'qtquick3d qtshadertools qtquicktimeline qtgraphs'
         dir: ${{ runner.workspace }}
@@ -50,7 +53,7 @@ runs:
     - name: Qt environment
       shell: bash
       run: |
-        qt="${{ runner.workspace }}/Qt/6.11.2/gcc_64"
+        qt="${{ runner.workspace }}/Qt/6.12.1/gcc_64"
         test -x "$qt/bin/qmake" || { echo "::error::no qmake under $qt"; exit 1; }
         echo "$qt/bin" >> "$GITHUB_PATH"
         {

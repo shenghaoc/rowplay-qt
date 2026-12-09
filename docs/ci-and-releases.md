@@ -118,6 +118,13 @@ Rust caches (`Swatinem/rust-cache`) are used by `ci.yml`, `nightly.yml` and
   (`shared-key: app-debug`). Only the walk job saves it: it builds every
   target the captures job does. `App release gate` has its own key, and
   the Qt-free and MSRV jobs keep their job keys.
+- Every job that links Qt names the Qt version in its Rust cache key
+  (`prefix-key: v0-rust-qt-<version>`, in all three workflows). Cargo
+  tracks no Qt version: the Qt crates' build scripts rerun only when
+  `QMAKE` changes, and CI finds qmake on `PATH`. A cache built against Qt
+  6.11.2 kept `-L …/Qt/6.11.2/gcc_64/lib` on the link line, and every app
+  job of the Qt 6.12.1 pull request failed to find `-lQt6Core`
+  (2026-12-09).
 - Every Rust job, on every OS, runs `.github/actions/rust-pin` before
   rust-cache. It uninstalls every rustup toolchain but the pinned one.
   rust-cache keys on the rustc release of every installed toolchain, and
@@ -137,7 +144,8 @@ action's apt list. One step exports the environment the action sets
 (`PATH`, `LD_LIBRARY_PATH`, `PKG_CONFIG_PATH`, `QT_ROOT_DIR`,
 `QT_PLUGIN_PATH`, `QML2_IMPORT_PATH`) on both paths, and one apt step
 installs only the packages the build and walk need. A Qt bump changes
-the version there and in its cache key.
+the version there and in its cache key, in `nightly.yml` and `release.yml`,
+and in the Rust cache keys of the jobs that link Qt.
 
 The same action caches the apt archives (`.deb` files only), keyed on the
 runner image and the package list, plus the archives' names when saved. A

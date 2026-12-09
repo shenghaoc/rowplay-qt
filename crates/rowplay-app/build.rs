@@ -897,13 +897,35 @@ fn bind_corrective_shapes(qml: &mut String) -> String {
 /// is 1).
 const SKIN_SPECULAR: f64 = 0.5;
 
+/// The id of the QML object whose members are the lines of `object` indented
+/// by `indent` spaces. A binding names another object by its id, and balsam
+/// chooses the ids, so they are read from its output and never assumed.
+#[must_use]
+fn qml_object_id(object: &str, indent: usize) -> &str {
+    let prefix = format!("{}id: ", " ".repeat(indent));
+    let mut ids = object.lines().filter_map(|line| line.strip_prefix(&prefix));
+    let id = ids.next().expect("the object has an id");
+    assert!(ids.next().is_none(), "one id per object");
+    id
+}
+
 /// Bind the athlete's eight material roles declaratively. The PBR values
 /// stay the reviewed asset's; the scene supplies the colours from its
 /// palette (so the athlete follows the light and dark schemes) and the
 /// ghost's opacity, through properties on the generated component. No
 /// runtime walk looks the materials up.
+///
+/// A material is found by its `objectName`, which balsam copies from the
+/// glTF material's name. The properties go on the document's root object,
+/// which is balsam's own wrapper around the glTF scene and has no glTF name.
 fn bind_athlete_materials(path: &Path) {
     let mut qml = std::fs::read_to_string(path).expect("read generated athlete");
+    let roots = qml
+        .lines()
+        .filter(|line| line.ends_with('{') && !line.starts_with(' '))
+        .collect::<Vec<_>>();
+    assert_eq!(roots, ["Node {"], "the athlete's root object");
+    let root = qml_object_id(&qml, 4).to_owned();
     let mut properties = String::from("    property bool ghost: false\n");
     use rowplay_viewmodel::replay::{athlete::MATERIAL_ROLES, materials::MaterialRole};
     for role in MATERIAL_ROLES.map(MaterialRole::as_id) {
@@ -913,13 +935,16 @@ fn bind_athlete_materials(path: &Path) {
         } else {
             suffix
         };
-        let material = format!("{}_material", role.replace('-', "_"));
-        let marker = format!("    PrincipledMaterial {{\n        id: {material}\n");
-        assert_eq!(qml.matches(&marker).count(), 1, "material {role}");
-        let start = qml.find(&marker).expect("counted above");
+        let name = format!("        objectName: \"{role}\"\n");
+        assert_eq!(qml.matches(&name).count(), 1, "material {role}");
+        let named = qml.find(&name).expect("counted above");
+        let start = qml[..named]
+            .rfind("    PrincipledMaterial {\n")
+            .expect("a material block");
         let end = start + qml[start..].find("    }\n").expect("material block end") + 6;
+        assert!(named < end, "{role} names a material");
         let original = &qml[start..end];
-        assert!(original.contains(&format!("objectName: \"{role}\"")));
+        let material = qml_object_id(original, 8).to_owned();
         assert!(
             !original.contains("Texture"),
             "the athlete has an unreviewed map"
@@ -928,7 +953,7 @@ fn bind_athlete_materials(path: &Path) {
             .lines()
             .map(|line| {
                 if line.trim_start().starts_with("baseColor:") {
-                    format!("        baseColor: node.{property}Color")
+                    format!("        baseColor: {root}.{property}Color")
                 } else {
                     line.to_owned()
                 }
@@ -952,11 +977,13 @@ fn bind_athlete_materials(path: &Path) {
         if matches!(suffix, "shorts" | "trim") {
             block = block.replace(
                 "alphaMode: PrincipledMaterial.Opaque",
-                "alphaMode: node.ghost ? PrincipledMaterial.Blend : PrincipledMaterial.Opaque",
+                &format!(
+                    "alphaMode: {root}.ghost ? PrincipledMaterial.Blend : PrincipledMaterial.Opaque"
+                ),
             );
             block = block.replace(
                 "        objectName:",
-                "        opacity: node.ghost ? 0.45 : 1.0\n        objectName:",
+                &format!("        opacity: {root}.ghost ? 0.45 : 1.0\n        objectName:"),
             );
         }
         qml.replace_range(start..end, &block);
@@ -968,8 +995,9 @@ fn bind_athlete_materials(path: &Path) {
     }
     assert_eq!(qml.matches("PrincipledMaterial {").count(), 8);
     properties.push_str(&bind_corrective_shapes(&mut qml));
-    assert_eq!(qml.matches("    id: node\n").count(), 1);
-    qml = qml.replacen("    id: node\n", &format!("    id: node\n{properties}"), 1);
+    let id = format!("\n    id: {root}\n");
+    assert_eq!(qml.matches(&id).count(), 1);
+    qml = qml.replacen(&id, &format!("{id}{properties}"), 1);
     std::fs::write(
         path,
         format!("// SPDX-License-Identifier: GPL-3.0-or-later\n{qml}"),

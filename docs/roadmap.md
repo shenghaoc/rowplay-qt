@@ -471,6 +471,21 @@ output. Its inputs from elsewhere are recorded with their licences in
 the web's rig and lane constants) and the CC0 base mesh of the athlete the
 shell is fitted to.
 
+## Qt 6.12, surroundings and water reflection (stack, open)
+
+Four dependent pull requests in one `gh-stack`, based on `main`. None of them
+merges until Blender Phases 5, 6 and 7 are on `main`; the stack is then
+rebased onto `main`, each conflict is resolved in the layer that owns it, and
+the gates run again. Phase 7 owns wake, foam and spray: layer 4 keeps to the
+reflection view, the water's base tone and the bank edge.
+
+| Layer | Scope | Status |
+| --- | --- | --- |
+| 1 | Qt 6.12.1 in CI, the setup docs and the local environment; qtbridge 0.4.1 unchanged | Open (pull request #246) |
+| 2 | Atmosphere and sky: horizon-matched haze, a cloud sky with a re-baked lighting probe, the blue hour's own sky, haze colour and lit windows | Planned |
+| 3 | Far-bank tree-line impostors, built from the environment's own vegetation | Planned |
+| 4 | Water: planar reflection, dark base tone and wet shoreline band | Planned |
+
 ## Original implementation roadmap
 
 rowplay-qt is RowPlay's cross-platform desktop app and its lead
@@ -484,7 +499,8 @@ were delivered together as the bootstrap PR.
 
 ## Bridge maintenance (2026-09-26)
 
-Qt Bridge for Rust is pinned to 0.4.1 (0.3.0 until 2026-12-02, qt-bridges-notes #24); Rust MSRV is 1.88. Manual `RowPlay`
+Qt Bridge for Rust is pinned to 0.4.1 (0.3.0 until 2026-12-02, qt-bridges-notes #24); Rust MSRV is 1.88. It builds and runs
+against Qt 6.12.1 with no source change. Manual `RowPlay`
 1.0 singleton registration and the existing worker/frame paths are retained.
 The MSRV check is now `MSRV (Qt-free crates)`, with no version in its name,
 and the macOS App job verifies the CXX generator alignment before it builds.
