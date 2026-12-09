@@ -98,13 +98,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "hand_targets": hands,
                     "hand_residuals": [posed.residuals.left_hand, posed.residuals.right_hand],
                     "oar_yaw": posed.oar_yaw,
-                    "wrist": posed.wrist.map(|wrist| json!({
-                        "twist": wrist.twist,
-                        "flexion": wrist.flexion,
-                        "deviation": wrist.deviation,
-                        "requested_twist": wrist.requested_twist,
-                        "clamped_swing": wrist.clamped_swing,
-                    })),
+                    "wrist": posed.wrist.map_or_else(
+                        || json!("unavailable"),
+                        |wrists| json!(wrists.map(|wrist| json!({
+                            "twist": wrist.twist,
+                            "flexion": wrist.flexion,
+                            "deviation": wrist.deviation,
+                            "requested_twist": wrist.requested_twist,
+                            "clamped_swing": wrist.clamped_swing,
+                        }))),
+                    ),
                     "locals": athlete.joints.iter().zip(&locals)
                         .map(|(joint, local)| json!({
                             "name": joint.name,

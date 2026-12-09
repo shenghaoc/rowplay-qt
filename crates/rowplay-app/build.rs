@@ -445,10 +445,11 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     for (source, component, subdir, exported) in PACKS {
         let pack_out = module_root.join(subdir);
         std::fs::create_dir_all(&pack_out).expect("create balsam pack dir");
-        // No pack carries an animation today (the athlete is posed from
-        // Rust, ADR 0022), but a GLB that did would become auto-running
-        // `Timeline`s (plus `.qad` keyframe files) that fight the posing, so
-        // the animation component is stripped at conversion time.
+        // The athlete carries the SkiErg's reference strokes as glTF
+        // animations, which Rust samples to pose it (ADR 0022). Converted,
+        // they would become auto-running `Timeline`s (plus `.qad` keyframe
+        // files) that fight the posing, so the animation component is
+        // stripped at conversion time, for every pack.
         //
         // balsam is a QGuiApplication: with no display it dies initialising
         // the default platform plugin (xcb on a headless CI builder) before

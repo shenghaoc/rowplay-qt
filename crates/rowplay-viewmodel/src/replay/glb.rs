@@ -344,6 +344,7 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Glb, AssetError> {
         other => AssetError::Json(other.to_string()),
     })?;
     check_node_graph(document.as_json())?;
+    check_channel_targets(document.as_json())?;
     Ok(Glb {
         document,
         blob: glb
@@ -390,6 +391,28 @@ fn check_node_graph(root: &gltf::json::Root) -> Result<(), AssetError> {
         }
         for index in chain {
             rooted[index] = true;
+        }
+    }
+    Ok(())
+}
+
+/// Refuse an animation channel whose target node is out of range or whose
+/// path is not one of glTF's. The crate's validation looks at a channel's
+/// sampler alone, and its accessors for the target unwrap both (gltf 1.4.1).
+fn check_channel_targets(root: &gltf::json::Root) -> Result<(), AssetError> {
+    for (animation, entry) in root.animations.iter().enumerate() {
+        for (channel, part) in entry.channels.iter().enumerate() {
+            let at = |field: &str, reason: &str| {
+                Err(AssetError::Json(format!(
+                    "animations[{animation}].channels[{channel}].target.{field}: {reason}"
+                )))
+            };
+            if part.target.node.value() >= root.nodes.len() {
+                return at("node", "Index out of bounds");
+            }
+            if matches!(part.target.path, Checked::Invalid) {
+                return at("path", "Invalid value");
+            }
         }
     }
     Ok(())
@@ -1435,6 +1458,33 @@ mod tests {
         });
         let library = validate_v3(&bytes).expect("a deep tree is still a tree");
         assert_eq!(library.manifest.templates.len(), 7);
+    }
+
+    /// A channel aimed past the nodes, or at a path glTF does not have, is an
+    /// error naming it, not a panic in the crate's accessors.
+    #[test]
+    fn a_channel_target_the_crate_would_unwrap_is_refused() {
+        let pack = |node: u64, path: &str| {
+            glb(&serde_json::json!({
+                "nodes": [{"name": "a"}],
+                "accessors": [{"min": [0.0], "max": [1.0]}],
+                "animations": [{
+                    "channels": [{"sampler": 0, "target": {"node": node, "path": path}}],
+                    "samplers": [{"input": 0, "output": 0}],
+                }],
+            }))
+        };
+        for (bytes, field) in [
+            (pack(1, "rotation"), "target.node"),
+            (pack(0, "wobble"), "target.path"),
+        ] {
+            let error = read(&bytes).err().expect("refused");
+            assert!(
+                matches!(&error, AssetError::Json(reason) if reason.contains(field)),
+                "{error}"
+            );
+        }
+        assert!(read(&pack(0, "rotation")).is_ok());
     }
 
     /// A `POSITION` index past the accessors is an error naming its path,

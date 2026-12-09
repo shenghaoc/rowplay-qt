@@ -596,8 +596,10 @@ work, not started; rowplay-qt is the lead implementation, and its data
 formats are Rust's and Qt's (0024). The rowing venue's land and vegetation (Blender Phase 3)
 and structures, furniture and island (Blender Phase 4) are already authored
 (0016); Rust core first (0006); the athlete is posed in Rust from its own
-proportions, with no motion clips, and its GLB says everything about it:
-roles in the joint names, measured constants in their `extras` (0022, 0024); Plasma integration
+proportions, and its GLB says everything about it: roles in the joint
+names, measured constants in their `extras` (0022, 0024), and a reference
+clip that Rust samples, with IK for the contacts, and Qt never plays
+([0022's amendment](docs/decisions/0022-athlete-posed-in-rust.md#amendment-accepted-2026-12-10-keyframed-reference-strokes-for-the-skierg)); Plasma integration
 through Qt and freedesktop only, with Fusion in the portable AppImage and
 no bundled `org.kde.desktop`, KDE Frameworks, or desktop detection in
 product code or tests (0018). Never run host KDE binaries with the app's
@@ -687,7 +689,9 @@ export/validation; Phase 2's procedural shell is no Python-geometry precedent.
 Apply ADR 0002, including the explicit decision needed before importing a new
 human base, and preserve CC0 base + MIT modifications as distinct provenance.
 
-ADR 0022 governs how the athlete is posed: no clips, the trunk mapped
+ADR 0022 governs how the athlete is posed: a reference clip sampled in
+Rust with IK for the contacts, never played by Qt, where
+[its amendment](docs/decisions/0022-athlete-posed-in-rust.md#amendment-accepted-2026-12-10-keyframed-reference-strokes-for-the-skierg) applies; the trunk mapped
 through bone roles, analytic two-bone IK with poles and joint limits, the
 grip closure, every step a function of the step alone, and targets derived
 from the athlete's measured reach, never fitted. Raw evidence dumps stay out

@@ -412,9 +412,12 @@ none either.
 Pass the source SHA explicitly, rather than hashing arbitrary newly edited
 bytes to bless them. The export goes to a staging directory, keeping the
 basename: the exporter writes the GLB before it validates it, so a failed
-export never replaces the tracked GLB.
+export never replaces the tracked GLB. Without `--output` it writes
+`build/athlete-export/rowplay-athlete.glb`.
 `cargo xtask blender athlete` runs the whole procedure — two staged exports,
-a byte-for-byte repeat check, then the copy over the tracked GLB:
+a byte-for-byte repeat check, the replay's own athlete and body-solver
+validation of the staged GLB (the reference strokes' pivots and joint ranges
+included), then the copy over the tracked GLB:
 
 ```sh
 cargo xtask blender athlete \

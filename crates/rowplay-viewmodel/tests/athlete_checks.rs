@@ -17,6 +17,13 @@
 //!   range.
 //! - The SkiErg hand's orientation on its pole: thumb toward the top of
 //!   the grip, little finger on the tip side, palm toward the shaft.
+//! - The SkiErg's reference strokes, blended at every tenth of a metre
+//!   across the clips and at four glides outside them: every arm-step
+//!   feasible and inside its ranges, the tips on or above the snow, the
+//!   planted tip slipping only outside the clips, and no joint turning more
+//!   in a step than today's worst step turns it (test D), also where the
+//!   distance changes between strokes. The clips' arms are reported against the sources in
+//!   standard deviations, with warnings beyond 2 SD.
 //!
 //! Where the athlete is outside a normal range, the figure is recorded in
 //! `current`, tightly, as a known defect: it cannot grow or move unseen,
@@ -24,12 +31,13 @@
 
 #![warn(clippy::shadow_unrelated)]
 
-use rowplay_core::models::Sport;
+use rowplay_core::models::{Sport, Stroke};
 use rowplay_core::replay::joint_angles::{
     ELBOW_FLEXION, ElbowAngles, FOREARM_PRONATION, Radians, RangeOfMotion, SHOULDER_AXIAL_ROTATION,
     SHOULDER_LEAST_ELEVATION, SegmentFrame, ShoulderAngles, WRIST_DEVIATION, WRIST_FLEXION,
     WristAngles, elbow, hinge, humerothoracic, wrist,
 };
+use rowplay_core::replay::stroke_model::build_stroke_timeline;
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 
 type V3 = [f64; 3];
@@ -62,11 +70,13 @@ mod current {
     use super::{Joint, V3};
     use rowplay_core::models::Sport;
     use rowplay_core::replay::rig_pose::solve_rig_pose;
-    use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+    use rowplay_core::replay::stroke_model::{
+        StrokePose, StrokeTimeline, fallback_stroke_pose, stroke_pose_at,
+    };
     use rowplay_viewmodel::replay::athlete::{
         Athlete as Read, BoneRole, Digit, Limb, Segment, Side, read_athlete,
     };
-    use rowplay_viewmodel::replay::body::{BodySolver, JointPose, skin_locals};
+    use rowplay_viewmodel::replay::body::{ArmOutcome, BodySolver, JointPose, skin_locals};
     use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
     use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 
@@ -141,6 +151,87 @@ mod current {
                     )
                 })
             }),
+        }
+    }
+
+    /// SkiErg: the distances a stroke its reference strokes are authored
+    /// at, metres, in rising order.
+    pub fn stroke_glides(rig: &Rig) -> Vec<f64> {
+        rig.athlete
+            .skierg_stroke
+            .clips()
+            .iter()
+            .map(rowplay_viewmodel::replay::stroke_clip::StrokeClip::meters)
+            .collect()
+    }
+
+    /// One arm of the SkiErg posed from the reference strokes.
+    #[derive(Clone, PartialEq, Debug)]
+    pub enum Contact {
+        /// Out of contact, on its pole.
+        Free,
+        /// In contact, on its pole.
+        Planted,
+        /// Not on its pole: why.
+        Infeasible(String),
+    }
+
+    /// One SkiErg step posed from the reference strokes.
+    pub struct StrokeStep {
+        pub locals: Vec<Local>,
+        /// Per arm (left, right).
+        pub contact: [Contact; 2],
+        /// Each pole's snow-contact tip (left, right).
+        pub tips: [V3; 2],
+        /// How far the planted tips slipped on the snow, metres.
+        pub slip: f64,
+    }
+
+    /// Step `at` of the 2000-step cycle, at `meters` a stroke, posed from
+    /// the reference strokes as the app solves it.
+    pub fn stroke_step(rig: &Rig, meters: f64, at: f64) -> StrokeStep {
+        let mut stroke =
+            fallback_stroke_pose(Sport::Skierg, at / 2000.0 * std::f64::consts::TAU, 30.0);
+        stroke.stroke_meters = meters;
+        stroke.blend_meters = meters;
+        posed_stroke(rig, &stroke, at * 3.0)
+    }
+
+    /// The SkiErg at replay time `t` of a workout's stroke rows, posed from
+    /// the reference strokes as the app solves it.
+    pub fn timeline_step(rig: &Rig, timeline: &StrokeTimeline, t: f64) -> StrokeStep {
+        let stroke = stroke_pose_at(timeline, t);
+        let entry = timeline
+            .entries
+            .iter()
+            .find(|entry| t < entry.end_t)
+            .unwrap_or(&timeline.entries[timeline.entries.len() - 1]);
+        let through = ((t - entry.start_t) / (entry.end_t - entry.start_t)).clamp(0.0, 1.0);
+        posed_stroke(
+            rig,
+            &stroke,
+            entry.start_d + (entry.end_d - entry.start_d) * through,
+        )
+    }
+
+    fn posed_stroke(rig: &Rig, stroke: &StrokePose, distance: f64) -> StrokeStep {
+        let pose = solve_rig_pose(Sport::Skierg, stroke, distance, false);
+        let posed = rig.solver.pose_stroke(&pose);
+        StrokeStep {
+            locals: skin_locals(&rig.athlete, &posed.posed, &rig.grips[slot(Sport::Skierg)]),
+            contact: posed.arms.map(|arm| match arm {
+                ArmOutcome::Free { .. } => Contact::Free,
+                ArmOutcome::Planted { .. } => Contact::Planted,
+                ArmOutcome::Infeasible {
+                    reason, planted, ..
+                } => Contact::Infeasible(format!("{reason:?}, in contact: {planted}")),
+            }),
+            tips: posed
+                .posed
+                .poles
+                .expect("the SkiErg's poles")
+                .map(|pole| pole.tip),
+            slip: posed.slip,
         }
     }
 
@@ -1076,5 +1167,492 @@ fn print_the_measurements() {
                 s.palm_to_shaft * 1000.0,
             );
         }
+    }
+}
+
+/// The SkiErg's reference strokes, blended by the stroke's distance
+/// (`stroke_clip::StrokeClips::blend`), swept every 0.1 m over the glides
+/// they cover and at distances outside it, 2,000 steps a stroke.
+///
+/// Outside the covered glides the blend is the nearest clip's, and only
+/// the tip's slip on the snow changes: the distances chosen there are the
+/// SkiErg demo workouts' shortest strokes (2.2 m in workout 1008, 3.9 m in
+/// 1015) and one each side of the covered glides.
+mod skierg_stroke {
+    use super::{
+        Angles, ELBOW_FLEXION, FOREARM_PRONATION, SHOULDER_AXIAL_ROTATION, SIDES, V3,
+        WRIST_DEVIATION, WRIST_FLEXION, angles, current, outside, rest_hinge, world,
+    };
+    use current::Contact;
+    use rowplay_core::replay::joint_angles::ELBOW_CARRYING_ANGLE;
+    use rowplay_viewmodel::replay::pose::geometry;
+    use std::sync::OnceLock;
+
+    pub const STEPS: u32 = 2000;
+    const OUTSIDE: [f64; 4] = [2.2, 3.9, 5.0, 12.0];
+
+    /// One step of one glide's sweep.
+    pub struct Sample {
+        pub angles: [Angles; 2],
+        /// Every joint's world rotation.
+        pub rotations: Vec<[f64; 4]>,
+        pub contact: [Contact; 2],
+        pub tips: [V3; 2],
+        pub slip: f64,
+    }
+
+    pub struct Glide {
+        pub meters: f64,
+        pub samples: Vec<Sample>,
+    }
+
+    /// The reference strokes' glides, least and most.
+    pub fn covered() -> [f64; 2] {
+        let glides = current::stroke_glides(&rig().0);
+        [glides[0], glides[glides.len() - 1]]
+    }
+
+    fn rig() -> &'static (current::Rig, [V3; 2]) {
+        static RIG: OnceLock<(current::Rig, [V3; 2])> = OnceLock::new();
+        RIG.get_or_init(|| {
+            let rig = current::rig();
+            let hinges = SIDES.map(|(side, _)| rest_hinge(&rig.athlete, side));
+            (rig, hinges)
+        })
+    }
+
+    /// One step of the 2000-step cycle at `meters` a stroke.
+    pub fn sample(meters: f64, step: u32) -> Sample {
+        let (rig, hinges) = rig();
+        let posed = current::stroke_step(rig, meters, f64::from(step));
+        let placed = world(&rig.athlete, &posed.locals);
+        Sample {
+            angles: [0, 1].map(|index| {
+                let (side, name) = SIDES[index];
+                let at = format!("SkiErg {meters} m step {step} {name}");
+                angles(&rig.athlete, hinges[index], &placed, side, &at)
+            }),
+            rotations: placed.iter().map(|(_, rotation)| *rotation).collect(),
+            contact: posed.contact,
+            tips: posed.tips,
+            slip: posed.slip,
+        }
+    }
+
+    /// The sweep, once per test binary.
+    pub fn glides() -> &'static [Glide] {
+        static SWEEP: OnceLock<Vec<Glide>> = OnceLock::new();
+        SWEEP.get_or_init(|| {
+            let [least, most] = covered();
+            // Tenths of a metre, as integers: 57..=94 for 5.7 to 9.4 m.
+            let tenths = |metres: f64| (metres * 10.0).round() as i32;
+            let inside = (tenths(least)..=tenths(most)).map(|tenth| f64::from(tenth) / 10.0);
+            inside
+                .chain(OUTSIDE)
+                .map(|meters| Glide {
+                    meters,
+                    samples: (0..STEPS).map(|step| sample(meters, step)).collect(),
+                })
+                .collect()
+        })
+    }
+
+    /// The angle between two unit quaternions' rotations, radians.
+    pub fn turned(a: [f64; 4], b: [f64; 4]) -> f64 {
+        let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
+        2.0 * dot.abs().min(1.0).acos()
+    }
+
+    /// The snow's height, and the 0.1 mm a tip may read below it out of
+    /// contact: the check's numerical tolerance, not an allowance
+    /// (`tools/blender/skierg_stroke.py`'s `SNOW_TOLERANCE`).
+    pub const SNOW: f64 = geometry::SKI_CONTACT_Y;
+    pub const SNOW_TOLERANCE: f64 = 1e-4;
+
+    /// The ranges every arm-step is held to, ISB: the elbow's sideways
+    /// bend within the carrying angle's upper end, as the arm solver
+    /// bounds it.
+    pub fn outside_a_range(angles: &Angles) -> Option<&'static str> {
+        let carrying = ELBOW_CARRYING_ANGLE.most.0;
+        if outside(ELBOW_FLEXION, angles.elbow.flexion) {
+            Some("elbow flexion")
+        } else if angles.elbow.carrying.0.abs() > carrying + 1e-9 {
+            Some("elbow carrying")
+        } else if outside(FOREARM_PRONATION, angles.elbow.pronation) {
+            Some("forearm pronation")
+        } else if outside(WRIST_FLEXION, angles.wrist.flexion) {
+            Some("wrist flexion")
+        } else if outside(WRIST_DEVIATION, angles.wrist.ulnar_deviation) {
+            Some("wrist deviation")
+        } else if angles
+            .shoulder
+            .is_some_and(|shoulder| outside(SHOULDER_AXIAL_ROTATION, shoulder.axial_rotation))
+        {
+            Some("shoulder axial rotation")
+        } else {
+            None
+        }
+    }
+}
+
+/// At every glide, both arms hold their poles through the whole poling
+/// phase and let go of nothing: no step in contact is infeasible, and the
+/// contact phase is the same steps at every glide.
+#[test]
+fn the_skierg_arms_hold_their_poles_at_every_glide() {
+    let glides = skierg_stroke::glides();
+    let contact = |glide: &skierg_stroke::Glide| -> Vec<[bool; 2]> {
+        glide
+            .samples
+            .iter()
+            .map(|sample| {
+                sample
+                    .contact
+                    .clone()
+                    .map(|arm| arm != current::Contact::Free)
+            })
+            .collect()
+    };
+    let phase = contact(&glides[0]);
+    assert!(
+        phase.iter().any(|arms| arms == &[true, true]),
+        "no step in contact"
+    );
+    for glide in glides {
+        for (step, sample) in glide.samples.iter().enumerate() {
+            for (arm, (_, name)) in sample.contact.iter().zip(SIDES) {
+                assert!(
+                    !matches!(arm, current::Contact::Infeasible(_)),
+                    "{} m step {step}: the {name} arm is {arm:?}",
+                    glide.meters
+                );
+            }
+        }
+        assert_eq!(
+            contact(glide),
+            phase,
+            "{} m: the contact phase moved",
+            glide.meters
+        );
+    }
+}
+
+/// Inside the covered glides a planted tip stays where it was planted on
+/// the snow; outside them it slips by the stroke's travel the clips do not
+/// cover. Hand arithmetic for the largest slip, at pole-off (step 532 of
+/// 2000, cycle position 0.266): (5.7 − 2.2) × 0.266 = 0.931 m at 2.2 m a
+/// stroke, (12.0 − 9.4) × 0.266 = 0.6916 m at 12 m. Out of contact no tip
+/// is below the snow beyond the check's 0.1 mm tolerance.
+#[test]
+fn a_planted_tip_slips_only_outside_the_covered_glides() {
+    let [least, most] = skierg_stroke::covered();
+    for glide in skierg_stroke::glides() {
+        let expected = if glide.meters < least {
+            (least - glide.meters) * 0.266
+        } else if glide.meters > most {
+            (glide.meters - most) * 0.266
+        } else {
+            0.0
+        };
+        let largest = glide
+            .samples
+            .iter()
+            .map(|sample| sample.slip.abs())
+            .fold(0.0, f64::max);
+        assert!(
+            (largest - expected).abs() < 1e-9,
+            "{} m: the tip slips {largest:.6} m, expected {expected:.6} m",
+            glide.meters
+        );
+        let mut planted_at: [Option<V3>; 2] = [None; 2];
+        for (step, sample) in glide.samples.iter().enumerate() {
+            for (index, planted) in planted_at.iter_mut().enumerate() {
+                let tip = sample.tips[index];
+                if sample.contact[index] == current::Contact::Free {
+                    assert!(
+                        tip[1] >= skierg_stroke::SNOW - skierg_stroke::SNOW_TOLERANCE,
+                        "{} m step {step}: a free tip is {:.4} mm below the snow",
+                        glide.meters,
+                        (skierg_stroke::SNOW - tip[1]) * 1e3
+                    );
+                    continue;
+                }
+                assert!(
+                    (tip[1] - skierg_stroke::SNOW).abs() < 1e-9,
+                    "{} m step {step}: a planted tip is off the snow",
+                    glide.meters
+                );
+                let plant = *planted.get_or_insert(tip);
+                assert!(
+                    (tip[0] - plant[0]).abs() < 1e-9,
+                    "{} m step {step}: a planted tip moved sideways",
+                    glide.meters
+                );
+                // The rig travels the stroke's distance a cycle toward +Z:
+                // the tip's own move back plus that travel is what it
+                // slides on the snow, nothing inside the covered glides.
+                let position = step as f64 / f64::from(skierg_stroke::STEPS);
+                let travel = glide.meters * position;
+                let slid = tip[2] - plant[2] + travel;
+                let slips = (glide.meters - glide.meters.clamp(least, most)) * position;
+                assert!(
+                    (slid - slips).abs() < 1e-9,
+                    "{} m step {step}: the planted tip slides {slid:.9} m, expected {slips:.9} m",
+                    glide.meters
+                );
+            }
+        }
+    }
+}
+
+/// A timeline of splits has no strokes to measure: its cycles are keyed by
+/// the split's distance over its cycles, so a planted tip does not slip
+/// where that distance is inside the covered glides.
+#[test]
+fn a_split_only_timeline_plants_without_slipping() {
+    use rowplay_core::models::{Sport, Stroke};
+    use rowplay_core::replay::stroke_model::build_stroke_timeline;
+    let split = |t: f64, d: f64| Stroke {
+        t,
+        d,
+        pace: 120.0,
+        spm: 30.0,
+        hr: None,
+        watts: 200.0,
+        raw_t: None,
+        raw_d: None,
+    };
+    // 30 cycles of 2 s a split: 255 m, 8.5 m a cycle, then 195 m, 6.5 m.
+    let timeline = build_stroke_timeline(
+        &[split(60.0, 255.0), split(120.0, 450.0)],
+        Sport::Skierg,
+        false,
+    );
+    let rig = current::rig();
+    // Poling is the first 0.2662 of a cycle, 0.53 s of 2 s; the samples
+    // stay off the cycle's own bounds.
+    for cycle in [0.0, 29.0, 30.0, 59.0] {
+        for tenth in 0..5 {
+            let t = 2.0 * cycle + 0.05 + f64::from(tenth) / 10.0;
+            let posed = current::timeline_step(&rig, &timeline, t);
+            assert!(
+                posed.contact.contains(&current::Contact::Planted),
+                "{t}: {:?}",
+                posed.contact
+            );
+            assert!(posed.slip.abs() < 1e-9, "{t}: the tip slips {}", posed.slip);
+        }
+    }
+}
+
+/// Test D on the blend: no joint turns more than 4.9 degrees between two
+/// steps at any glide, the cycle's wrap included. The bound sits just above
+/// the worst step measured, 4.885 degrees: the right upper arm at pole-off,
+/// where the arm leaves the planted tip for the free pole (7.2 m a stroke).
+/// It holds that jump where it is.
+#[test]
+fn nothing_turns_far_between_steps_at_any_glide() {
+    const BOUND: f64 = 4.9;
+    let glides = skierg_stroke::glides();
+    let largest = |a: &[[f64; 4]], b: &[[f64; 4]]| {
+        a.iter()
+            .zip(b)
+            .map(|(x, y)| skierg_stroke::turned(*x, *y).to_degrees())
+            .enumerate()
+            .fold((0.0, 0), |most, (joint, turned)| {
+                if turned > most.0 {
+                    (turned, joint)
+                } else {
+                    most
+                }
+            })
+    };
+    for glide in glides {
+        let samples = &glide.samples;
+        for step in 0..samples.len() {
+            let next = &samples[(step + 1) % samples.len()];
+            let (turned, joint) = largest(&samples[step].rotations, &next.rotations);
+            assert!(
+                turned <= BOUND,
+                "{} m step {step}: joint {joint} turned {turned:.3} degrees",
+                glide.meters
+            );
+        }
+    }
+}
+
+/// Test D where the distance changes between two strokes: the blend key
+/// eases toward the next stroke's distance through the recovery, so no
+/// joint turns more than 1.23 degrees between two steps across the change,
+/// just above the worst measured, 1.222.
+/// Each pair is two strokes of 2 s, 2,000 steps each, between the covered
+/// glides' ends (9.4 m to 5.7 m is the largest change inside them) and
+/// past them (the demo workouts' shortest stroke, 2.2 m, and 12 m).
+#[test]
+fn nothing_turns_far_where_the_distance_changes_between_strokes() {
+    const BOUND: f64 = 1.23;
+    let [least, most] = skierg_stroke::covered();
+    let rig = current::rig();
+    let ends = [2.2, least, most, 12.0];
+    for from in ends {
+        for to in ends {
+            if from == to {
+                continue;
+            }
+            let timeline = build_stroke_timeline(
+                &[
+                    Stroke {
+                        t: 2.0,
+                        d: from,
+                        pace: 120.0,
+                        spm: 30.0,
+                        hr: None,
+                        watts: 200.0,
+                        raw_t: None,
+                        raw_d: None,
+                    },
+                    Stroke {
+                        t: 4.0,
+                        d: from + to,
+                        pace: 120.0,
+                        spm: 30.0,
+                        hr: None,
+                        watts: 200.0,
+                        raw_t: None,
+                        raw_d: None,
+                    },
+                ],
+                Sport::Skierg,
+                true,
+            );
+            let mut previous: Option<Vec<[f64; 4]>> = None;
+            for step in 0..4000u32 {
+                let t = f64::from(step) / 1000.0;
+                let posed = current::timeline_step(&rig, &timeline, t);
+                for (arm, (_, name)) in posed.contact.iter().zip(SIDES) {
+                    assert!(
+                        !matches!(arm, current::Contact::Infeasible(_)),
+                        "{from} m to {to} m, {t} s: the {name} arm is {arm:?}"
+                    );
+                }
+                let rotations: Vec<[f64; 4]> = world(&rig.athlete, &posed.locals)
+                    .into_iter()
+                    .map(|(_, rotation)| rotation)
+                    .collect();
+                if let Some(before) = previous {
+                    for (joint, (a, b)) in before.iter().zip(&rotations).enumerate() {
+                        let turned = skierg_stroke::turned(*a, *b).to_degrees();
+                        assert!(
+                            turned <= BOUND,
+                            "{from} m to {to} m, {t} s: joint {joint} turned {turned:.3} degrees"
+                        );
+                    }
+                }
+                previous = Some(rotations);
+            }
+        }
+    }
+}
+
+/// Every arm-step of the blend, at every glide, is inside the published
+/// ranges: the elbow, the forearm, the wrist and the shoulder's axial
+/// rotation where it is read.
+#[test]
+fn the_skierg_arms_stay_inside_their_ranges_at_every_glide() {
+    for glide in skierg_stroke::glides() {
+        for (step, sample) in glide.samples.iter().enumerate() {
+            for (angles, (_, name)) in sample.angles.iter().zip(SIDES) {
+                if let Some(range) = skierg_stroke::outside_a_range(angles) {
+                    panic!(
+                        "{} m step {step}: the {name} {range} is outside its range",
+                        glide.meters
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The reference strokes' arms against Stöggl and Holmberg 2016 ([S],
+/// Table 3, flat, 24 km/h), at each clip's own glide: the elbow's included
+/// angle at the plant, at its minimum (30 % of poling, [H]'s timing) and at
+/// pole-off, and the shoulder at the plant. A departure is reported in
+/// standard deviations, and one beyond 2 SD is a warning, not a failure
+/// (`docs/blender-phase5-reference-motion.md`, "Known departures").
+///
+/// [S] names its shoulder angles without their axes. They are read as a
+/// Cardan sequence, flexion about the thorax's lateral axis and then
+/// abduction: [S]'s 47° and 79° are an elevation of 82.5° in a plane of
+/// 8.09°. That reading is ill-conditioned above the horizontal, so the
+/// elevation and its plane are reported beside it.
+#[test]
+fn the_reference_strokes_report_their_departures() {
+    use rowplay_core::replay::stroke_model::SKIERG_POLING_SHARE;
+    let poling = f64::from(skierg_stroke::STEPS) * SKIERG_POLING_SHARE;
+    // Steps of 2,000: the plant, the elbow's minimum, the last in contact.
+    let steps = [0, (0.30 * poling).round() as usize, poling.floor() as usize];
+    let elbow = [
+        (77.0, 8.0, "plant"),
+        (57.0, 8.0, "minimum"),
+        (129.0, 9.0, "pole-off"),
+    ];
+    let clips = current::stroke_glides(&current::rig());
+    let mut warnings = Vec::new();
+    let mut depart = |what: String, value: f64, mean: f64, sd: f64| {
+        assert!(value.is_finite(), "{what} is not a number");
+        let departure = (value - mean) / sd;
+        println!("{what}: {value:.2} against {mean} ± {sd}: {departure:+.2} SD");
+        if departure.abs() > 2.0 {
+            warnings.push(format!("{what}: {departure:+.2} SD"));
+        }
+    };
+    // Every authored distance, whether or not the sweep's tenths hold it.
+    for meters in clips {
+        let samples = steps.map(|step| {
+            skierg_stroke::sample(meters, u32::try_from(step).expect("a step of the cycle"))
+        });
+        for (index, (_, name)) in SIDES.iter().enumerate() {
+            for (sample, (mean, sd, event)) in samples.iter().zip(elbow) {
+                let flexion = sample.angles[index].elbow.flexion.0.to_degrees();
+                depart(
+                    format!("{meters} m {name} elbow, included, {event}"),
+                    180.0 - flexion,
+                    mean,
+                    sd,
+                );
+            }
+            let shoulder = samples[0].angles[index]
+                .shoulder
+                .expect("the shoulder is read at the plant");
+            let (elevation, plane) = (shoulder.elevation.0.abs(), shoulder.plane_of_elevation.0);
+            let toward = [
+                elevation.sin() * plane.sin(),
+                -elevation.cos(),
+                elevation.sin() * plane.cos(),
+            ];
+            let flexion = toward[0].atan2(-toward[1]).to_degrees();
+            let abduction = toward[2].clamp(-1.0, 1.0).asin().to_degrees();
+            depart(
+                format!("{meters} m {name} shoulder flexion, plant"),
+                flexion,
+                47.0,
+                7.0,
+            );
+            depart(
+                format!("{meters} m {name} shoulder abduction, plant"),
+                abduction,
+                79.0,
+                13.0,
+            );
+            println!(
+                "{meters} m {name} shoulder at the plant: elevation {:.2} in a plane of {:.2} \
+                 ([S]: 82.52 in 8.09)",
+                elevation.to_degrees(),
+                plane.to_degrees()
+            );
+        }
+    }
+    for warning in &warnings {
+        println!("warning: beyond 2 SD: {warning}");
     }
 }

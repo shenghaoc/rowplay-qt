@@ -68,10 +68,11 @@ Phase 7.5; its historical 0.977 m delta is not a current measurement.
 Later arm/wrist/contact work is recorded there too. Re-measure the current
 plant, approach and contact behavior; do not reopen an old numerical defect
 by copying an obsolete bound or equate target parity with skin acceptance.
-The owner's decision of 2026-12-08 replaces the web's planted tip with a
-tip derived from the hand (the
-[Layer C design](../../../docs/blender-phase5-layer-c-design.md#1-the-skierg-pull)).
-That is a new law, not the old defect returning.
+The SkiErg's reference strokes keep the tip planted through the contact
+([design](../../../docs/blender-phase5-reference-motion.md#the-ik-layer)).
+The owner's decision of 2026-12-08, a tip derived from the hand (the
+[Layer C design](../../../docs/blender-phase5-layer-c-design.md#1-the-skierg-pull)),
+is not built.
 
 ### Trace the full chain for all three sports
 
@@ -321,8 +322,8 @@ of the athlete.
     (below 20° of elevation or above 160°), and the elbow's sideways bend is
     held within ±15°, the carrying angle's upper end either way, not within
     the 5–15° carrying angle. The elbow stays on its hinge, or the solve
-    returns `Infeasible`. No caller yet. The stack moves
-    onto it in order: the SkiErg pull, then the RowErg and the BikeErg
+    returns `Infeasible`. The SkiErg's reference strokes solve their arms
+    with it; the RowErg and the BikeErg move onto it next
     (`docs/blender-phase5-layer-c-design.md`, "The arm solver the pull is
     built on").
 - [ ] Preserve plausible source anatomy, preferably with mostly global
@@ -445,10 +446,48 @@ of the athlete.
       The hood under the ring finger and pinky is measured in A2.
     - C, the pole's length, built: 83 % of stature, as FIS measures it
       ([design, decision 3](../../../docs/blender-phase5-layer-c-design.md#the-decided-law)).
-    - The SkiErg pull: the hand follows its arc and the pole follows the
-      hand with a derived tip. The planted-tip law goes. It lands with a
-      rotation-continuity test (D) and is a recorded divergence from the
-      web (`docs/source-map.md`).
+    - The SkiErg pull, built: keyframed reference strokes authored in
+      Blender 5, carried in the athlete GLB as glTF animation and blended
+      in Rust, with an IK layer for the contacts
+      ([design](../../../docs/blender-phase5-reference-motion.md),
+      [ADR 0022's amendment](../../../docs/decisions/0022-athlete-posed-in-rust.md#amendment-accepted-2026-12-10-keyframed-reference-strokes-for-the-skierg)).
+      The arc law decided on 2026-12-08 is not built: the push built
+      under its arc released at step 175 of 2,000.
+      - The GLB reader is gltf-rs (built, with every reader's output over
+        the committed assets byte-identical to the hand-written
+        reader's). The SkiErg drive share is the sources' poling share
+        (built).
+      - Four clips, one per glide (5.7, 6.5, 8.0 and 9.4 m a stroke),
+        blended in Rust by a stateless blend key, with the IK layer
+        closing the pole in both phases (built in the view-model and
+        tested). Out of contact the elbow is flexed by at least 20°
+        (Holmberg 2005's pole-off), and every clip is inside every range
+        at every sample.
+      - Tested over every tenth of a metre from 5.7 to 9.4 m and four
+        glides outside: no infeasible arm-step, every joint inside its
+        range, test D at most 4.89° (the jump at pole-off), and no tip under the
+        snow. The demo
+        workouts' sequences and stroke changes pass test D. The clips'
+        arms are reported against Stöggl and Holmberg 2016, with
+        warnings beyond 2 SD
+        ([the checks](../../../docs/blender-phase5-reference-motion.md#the-checks)).
+      - The backend draws the athlete and the ghost from `pose_stroke`
+        (built). What it replaced is gone: the skier body channels of
+        `motion_graph` (its accents stay for the course's cues), the
+        SkiErg part of `rig_pose` and `pose::rig_targets`,
+        `ski_grip_reach`, and the SkiErg closure in `body.rs` with its
+        wrist keep-cap and shoulder share.
+      - The hand stays closed all cycle. The closed hand's pivot range is
+        a hard limit, enforced: the pole as posed never pivots past it,
+        at any glide. The blend asks 0.7745° more of the right hand at
+        most, and the wrist takes it inside its own range. There is no
+        hand opening and no frame channel for one: the frame is 225
+        floats, and ADR 0023 is a proposal for the corrective shapes only
+        ([the strap hold](../../../docs/blender-phase5-reference-motion.md#the-strap-hold-the-hand-stays-closed)).
+    - The pose solve's budget: under 1 ms a frame for the athlete and the
+      ghost in release (`crates/rowplay-viewmodel/tests/pose_budget.rs`),
+      the SkiErg's reference strokes included. The figure is the mean per
+      frame of the fastest of three sweeps, not a cap on any one frame.
     - The clavicle takes about one third of the arm's swing (amends ADR
       0022's solver law when it lands).
     - Corrective shapes, only if still needed. They need the frame to

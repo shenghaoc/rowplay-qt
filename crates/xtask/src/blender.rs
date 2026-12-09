@@ -6,7 +6,8 @@
 //! Python exception fails the run. `assets` is the whole pack
 //! (`build_all.py`); the other build parts pass `--only <part>`; `athlete`
 //! runs `export_athlete.py` twice into staging, requires the repeat to be
-//! byte-identical, and only then replaces the tracked GLB
+//! byte-identical and the replay's athlete and solver validation to accept
+//! the staged GLB, and only then replaces the tracked one
 //! (`tools/blender/README.md`, "Phase 5.4 modelled athlete"). The reviewed
 //! source's SHA-256 is the exporter's review gate, so the athlete part takes
 //! it as a required argument and never computes it from the file.
@@ -21,6 +22,10 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+
+use rowplay_viewmodel::replay::athlete::read_athlete;
+use rowplay_viewmodel::replay::body::BodySolver;
+use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 
 use crate::util::{self, Result};
 
@@ -68,8 +73,8 @@ pub fn run(args: &[String]) -> Result<ExitCode> {
 }
 
 /// Validate and export the reviewed athlete (ADR 0021): two staged exports
-/// that must repeat byte for byte before the tracked GLB under
-/// `assets/replay/authored/` is replaced.
+/// that must repeat byte for byte, and that the replay accepts, before the
+/// tracked GLB under `assets/replay/authored/` is replaced.
 fn athlete(sha: &str) -> Result<ExitCode> {
     let root = util::repo_root();
     let blender = locate()?;
@@ -91,19 +96,40 @@ fn athlete(sha: &str) -> Result<ExitCode> {
     }
     let read =
         |path: &Path| std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
-    if read(&stages[0].join(ATHLETE_GLB))? != read(&stages[1].join(ATHLETE_GLB))? {
+    let staged = read(&stages[0].join(ATHLETE_GLB))?;
+    if staged != read(&stages[1].join(ATHLETE_GLB))? {
         return Err(format!(
             "{ATHLETE_GLB}: the repeat export differs from the first; the tracked GLB              was not replaced"
         )
         .into());
     }
+    // The grips are measured on the equipment the app draws, as `build.rs`
+    // measures them.
+    let shell = read(&root.join("assets/replay/authored/rowing-shell.glb"))?;
+    let rigs = read(&root.join("assets/replay/rowplay-rigs-v3.glb"))?;
+    check_athlete(&staged, &shell, &rigs)
+        .map_err(|error| format!("{ATHLETE_GLB}: {error}; the tracked GLB was not replaced"))?;
     std::fs::copy(
         stages[0].join(ATHLETE_GLB),
         root.join("assets/replay/authored").join(ATHLETE_GLB),
     )
     .map_err(|error| format!("{ATHLETE_GLB}: {error}"))?;
-    println!("repeat export byte-identical; replaced assets/replay/authored/{ATHLETE_GLB}");
+    println!(
+        "repeat export byte-identical and accepted by the replay; replaced \
+         assets/replay/authored/{ATHLETE_GLB}"
+    );
     Ok(ExitCode::SUCCESS)
+}
+
+/// The replay's own validation of an exported athlete: it reads, its grips
+/// measure on the drawn equipment (`shell`, `rigs`), and the body solver
+/// takes it, the reference strokes' pivots and joint ranges included.
+fn check_athlete(athlete: &[u8], shell: &[u8], rigs: &[u8]) -> Result<()> {
+    let read = read_athlete(athlete)?;
+    let meshes = GripMeshes::read(shell, rigs)?;
+    let grips = GripSurfaces::measure(&read, &meshes)?;
+    BodySolver::new(&read, grips)?;
+    Ok(())
 }
 
 /// The invocation every part shares.
@@ -223,4 +249,51 @@ fn major_of(path: &Path) -> Result<u32> {
         .and_then(|rest| rest.split('.').next())
         .and_then(|major| major.trim().parse().ok())
         .ok_or_else(|| "no `Blender <release>` line in its --version output".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tracked(path: &str) -> Vec<u8> {
+        std::fs::read(util::repo_root().join("assets/replay").join(path)).expect("a tracked GLB")
+    }
+
+    /// The tracked athlete with a full turn added to the first reference
+    /// stroke's left pivot at every sample: the same pose, which two exports
+    /// would repeat byte for byte, outside the hand's range.
+    fn turned_pivot() -> Vec<u8> {
+        let glb = tracked("authored/rowplay-athlete.glb");
+        let length = u32::from_le_bytes(glb[12..16].try_into().expect("a chunk length")) as usize;
+        let mut json: serde_json::Value =
+            serde_json::from_slice(&glb[20..20 + length]).expect("the JSON chunk");
+        let pivots = json["animations"][0]["extras"]["rowplayPolePivot"]["left"]
+            .as_array_mut()
+            .expect("the left pivots");
+        for pivot in pivots {
+            let turned = pivot.as_f64().expect("a pivot") + std::f64::consts::TAU;
+            *pivot = serde_json::json!(turned);
+        }
+        let mut text = serde_json::to_vec(&json).expect("JSON");
+        text.resize(text.len().next_multiple_of(4), b' ');
+        let rest = &glb[20 + length..];
+        let size = |bytes: usize| u32::try_from(bytes).expect("a size").to_le_bytes();
+        let mut out = glb[..8].to_vec();
+        out.extend(size(20 + text.len() + rest.len()));
+        out.extend(size(text.len()));
+        out.extend(b"JSON");
+        out.extend(text);
+        out.extend(rest);
+        out
+    }
+
+    #[test]
+    fn the_export_check_is_the_replays_own_validation() {
+        let shell = tracked("authored/rowing-shell.glb");
+        let rigs = tracked("rowplay-rigs-v3.glb");
+        check_athlete(&tracked("authored/rowplay-athlete.glb"), &shell, &rigs)
+            .expect("the tracked athlete");
+        let refused = check_athlete(&turned_pivot(), &shell, &rigs).expect_err("a full turn");
+        assert!(refused.to_string().contains("pivot"), "{refused}");
+    }
 }

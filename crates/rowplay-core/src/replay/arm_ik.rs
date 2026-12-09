@@ -377,6 +377,15 @@ impl ArmIk {
         })
     }
 
+    /// The swivel that places the elbow nearest `elbow`: its direction from
+    /// the circle's centre, measured from the circle's lowest point toward
+    /// its outer side.
+    #[must_use]
+    pub fn swivel_of(&self, elbow: Vec3) -> Radians {
+        let toward = sub(elbow, self.centre);
+        Radians(dot(toward, self.out).atan2(dot(toward, self.down)))
+    }
+
     /// The limit `swivel` exceeds most, and by how much (radians), or
     /// `None` when every joint is inside its range.
     #[must_use]

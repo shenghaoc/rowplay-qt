@@ -90,7 +90,7 @@ the assets are MIT.
 | `assets/replay/authored/instances/dressing-trestle-hull.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 2 `trestle-hull` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend` | CC0-1.0 | approved anatomical source snapshot | exact 2,246,454-byte male extraction from the pinned web reference; Dan Ulrich / Blender Studio, Human Base Meshes v1.4.1; hash and upstream below | none; immutable source copy |
 | `assets/replay/authored/rowplay-athlete.blend` | MIT AND CC0-1.0 | authoritative modelled source (Blender Phase 5.4) | CC0 base above; MIT RowPlay uniform scale, topology edits, generic kit/hair/footwear, anatomical rig, helpers, weights, UV/material regions and original iris albedo | none; saved modelling source, no regeneration script |
-| `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend` in its rest pose: one skinned mesh of eight authored material primitives and its 51-joint skin, no animation; as the glTF `extras` of each hand and foot joint, the hand frames, fingertip lengths and sole contacts measured on the source's bones and each digit's flesh at its intermediate and distal joints and its pad measured on the source's mesh | `export_athlete.py`, `canonical.py` |
+| `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend` in its rest pose: one skinned mesh of eight authored material primitives and its 51-joint skin; four glTF animations, the SkiErg's reference strokes at 5.7, 6.5, 8.0 and 9.4 m a stroke (`SkiErgStroke 5.7 m` …), each with its distance and the pole's pivot in each hand as `extras`; as the glTF `extras` of each hand and foot joint, the hand frames, fingertip lengths and sole contacts measured on the source's bones and each digit's flesh at its intermediate and distal joints and its pad measured on the source's mesh | `export_athlete.py`, `skierg_stroke.py`, `canonical.py` |
 | `assets/replay/authored/MANIFEST.json` | MIT | pack manifest | byte sizes and SHA-256 of the files above | `build_all.py` |
 
 `MANIFEST.json` records the complete output inventory, byte sizes,
@@ -219,6 +219,8 @@ condition on that combination.
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The anatomical base mesh: the male figure of Human Base Meshes v1.4.1 (Dan Ulrich / Blender Studio), scaled uniformly by 1.1064884850315604 and then modelled on | `authored/sources/rowplay-human-base-male-v1.4.1.blend`, SHA-256 `1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457`; the exact bytes of rowplay `static/replay-assets/source/rowplay-human-base-male-v1.4.1.blend` @ `173c6fa`; upstream bundle and licence check under "Approved athlete source identity" | CC0-1.0 (`LICENSES/CC0-1.0.txt`): no attribution required; the credit is kept for provenance |
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The parent hierarchy of the 19 semantic bones and 32 helpers, and the body-part words of their names (the joints were renamed on 2026-12-07 without the source's `v4` prefix). No bone position, helper geometry, weight, motion or mesh of the web's athlete is taken. | rowplay's hero athlete contract, `static/replay-assets/rowplay-athlete-v4.contract.json` @ `011e8303b66b`, SHA-256 `62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3` | MIT (rowplay) |
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The eight material role names | rowplay's athlete role vocabulary, as ported in `crates/rowplay-viewmodel/src/replay/materials.rs` | MIT (rowplay) |
+| `rowplay-athlete.glb` | The SkiErg reference strokes' keys: the published joint angles of double poling (elbow, hip, knee, ankle, thorax), the pole's angle to the ground at the plant and at pole-off, and the tip's distance from the toe at both, as means and standard deviations; the least elbow flexion out of contact, 20° ([H]'s elbow at pole-off, 160 ± 10° included), which Concept2's SkiErg technique page agrees with (the arms do not fully extend); the 2:1 scapulohumeral rhythm the clavicle follows; and the head's counter-tilt against the thorax's inclination, `HEAD_COUNTER_TILT = 0.38` | Stöggl and Holmberg 2016, Holmberg et al. 2005, Zhu et al. 2024 and Concept2's [SkiErg technique](https://www.concept2.com/training/skierg-technique) page, cited in full in `docs/blender-phase5-reference-motion.md` ("Sources", "The keypose table", "The reference strokes"); typed into `tools/blender/skierg_stroke.py`; the rhythm from Inman, Saunders and Abbott 1944, cited in the same document; the counter-tilt is rowplay's `SKI_HEAD_GAZE_COUNTER_TILT` (`src/lib/replay/renderer3dSkiAvatar.ts` @ `173c6fa`) | Published measurements, cited: values only, no text, table or figure is copied. The counter-tilt: MIT (rowplay) |
+| `rowplay-athlete.glb` | The SkiErg pole's length in the reference strokes, which places the grip: 83 % of the athlete's stature, from the tip to the strap's highest attachment | FIS, *International Ski Competition Rules, Book II: Cross-Country*, article 343.8.1, October 2026 edition; typed into `crates/rowplay-core/src/replay/ski_equipment.rs` (`POLE_STATURE_SHARE`) and, as the resulting length, into `tools/blender/skierg_stroke.py` (`POLE`) | A rule's number only: no rulebook text, table or figure is copied |
 | `instances/course.xml` | The lane radii the buoy rings sit just outside of: 30 m (live) and 26 m (comparison) | rowplay `src/lib/replay/renderer3d.ts` (`loopRadius`, `ghostRadius`) @ `173c6fa` | MIT (rowplay) |
 | `rowing-shell.glb` | Node names, material roles and composite rules; the 7.8 m length; where the grip sits on the oar | the vendored V3 rig pack `assets/replay/rowplay-rigs-v3.glb` (rowplay `static/replay-assets/rowplay-rigs-v3.glb`, see "Vendored assets") and its anchor table in rowplay `static/replay-assets/README.md` @ `173c6fa` | MIT (rowplay) |
 | `rowing-shell.glb` | The scull grip (radius 0.023 m, length 0.32 m, palm anchor 0.04 m from the end) and the oarlock pivot (0.88, 0.51, 0.28) | rowplay `src/lib/replay/rowRig.ts` (`ROWER_SCULL_GRIP`, `ROWER_OARLOCK`) @ `173c6fa` | MIT (rowplay) |
@@ -581,3 +583,24 @@ the athlete.
   `d870be45f844d4f02a4dae6a466bd35b3a28a04094d6940e2d18d78d6b5fe36a`), and
   the `extras` hold the values that export measured.
 - The repeat export is byte-identical.
+
+Export record (2026-12-10, the SkiErg reference strokes). The source is
+unchanged (SHA-256
+`5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041`).
+`export_athlete.py` keys the strokes of `skierg_stroke.py`'s `CLIPS` on
+the rig at export time, one action each, and exports each as its own glTF
+animation (`export_animation_mode='ACTIONS'`): 121 samples over one cycle,
+a rotation channel on each of the 19 semantic joints and the hips'
+translation. The source .blend carries no animation and is not changed.
+
+- The GLB is 2,132,784 bytes, SHA-256
+  `5740ce923ea4ec774fececb399b3c0e4b158f7f7002fcc1950931df54122720f`.
+- Its nodes, meshes, skin, materials and their `extras` are identical to
+  the export above's, and so are its first 57 accessors and their buffer
+  views; its binary chunk begins with that export's whole binary chunk.
+  What it adds is the four animations, their accessors and their
+  `extras` (`rowplayStrokeMeters`, `rowplayPolePivot`).
+- The repeat export is byte-identical (`cargo xtask blender athlete
+  --source-sha256 …`: the full command, with the reviewed source's hash, is in
+  [`tools/blender/README.md`](tools/blender/README.md), "Phase 5.4 modelled
+  athlete").

@@ -5,7 +5,10 @@
 //! stays under 1 ms a frame in a release build.
 //!
 //! A frame here is the player's step and the ghost's, a third of a cycle
-//! apart, over one cycle of 2,000 steps per sport. The figure is the mean
+//! apart, over one cycle of 2,000 steps per sport. The SkiErg is timed on
+//! both of its paths: the stroke model's (`BodySolver::pose`) and the
+//! reference strokes' (`BodySolver::pose_stroke`), whose glides lie
+//! between two clips, so that every frame blends. The figure is the mean
 //! per frame of the fastest of three sweeps: the fastest, because a slower
 //! sweep measures the machine's other load, not the solve. The test prints
 //! the mean, the 99th percentile and the slowest frame of that sweep; run
@@ -41,24 +44,51 @@ const GHOST_LAG: u32 = STEPS / 3;
 /// Sweeps per sport; the fastest is judged.
 const SWEEPS: usize = 3;
 
-/// Pose one participant at `step` and pack it, as the backend's tick does.
-fn pose_one(solver: &BodySolver, sport: Sport, step: u32, out: &mut [f32]) {
-    let at = f64::from(step % STEPS);
-    let stroke = fallback_stroke_pose(sport, at / f64::from(STEPS) * std::f64::consts::TAU, 30.0);
-    let rig = solve_rig_pose(sport, &stroke, at * 3.0, false);
-    let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
-    BodySolver::pack(&posed, out);
+/// The glides the reference-stroke path is timed at, metres: the player's
+/// and the ghost's, each between two of the athlete's clips (5.7, 6.5, 8.0
+/// and 9.4 m), so that every frame blends two clips.
+const GLIDES: [f64; 2] = [7.2, 8.7];
+
+/// How a participant is posed.
+#[derive(Debug, Clone, Copy)]
+enum Path {
+    /// The stroke model's pose, as the backend's tick does.
+    Model(Sport),
+    /// The SkiErg's reference strokes, blended at a glide.
+    Reference(f64),
 }
 
-/// One sweep's per-frame times.
-fn sweep(solver: &BodySolver, sport: Sport) -> Vec<Duration> {
+/// Pose one participant at `step` and pack it.
+fn pose_one(solver: &BodySolver, path: Path, step: u32, out: &mut [f32]) {
+    let at = f64::from(step % STEPS);
+    let angle = at / f64::from(STEPS) * std::f64::consts::TAU;
+    match path {
+        Path::Model(sport) => {
+            let stroke = fallback_stroke_pose(sport, angle, 30.0);
+            let rig = solve_rig_pose(sport, &stroke, at * 3.0, false);
+            let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
+            BodySolver::pack(&posed, out);
+        }
+        Path::Reference(glide) => {
+            let mut stroke = fallback_stroke_pose(Sport::Skierg, angle, 30.0);
+            stroke.stroke_meters = glide;
+            stroke.blend_meters = glide;
+            let rig = solve_rig_pose(Sport::Skierg, &stroke, at * 3.0, false);
+            BodySolver::pack(&solver.pose_stroke(&rig).posed, out);
+        }
+    }
+}
+
+/// One sweep's per-frame times: the player on `player`, the ghost on
+/// `ghost`.
+fn sweep(solver: &BodySolver, player_path: Path, ghost_path: Path) -> Vec<Duration> {
     let mut player = frame::empty_frame();
     let mut ghost = frame::empty_frame();
     (0..STEPS)
         .map(|step| {
             let started = Instant::now();
-            pose_one(solver, sport, step, &mut player);
-            pose_one(solver, sport, step + STEPS - GHOST_LAG, &mut ghost);
+            pose_one(solver, player_path, step, &mut player);
+            pose_one(solver, ghost_path, step + STEPS - GHOST_LAG, &mut ghost);
             let spent = started.elapsed();
             std::hint::black_box((&player, &ghost));
             spent
@@ -81,11 +111,36 @@ fn posing_both_participants_takes_under_a_millisecond_a_frame() {
     let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
     let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
     let mut over = Vec::new();
-    for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
+    let paths = [
+        (
+            "Rower".to_owned(),
+            Path::Model(Sport::Rower),
+            Path::Model(Sport::Rower),
+        ),
+        (
+            "Skierg".to_owned(),
+            Path::Model(Sport::Skierg),
+            Path::Model(Sport::Skierg),
+        ),
+        (
+            "Bike".to_owned(),
+            Path::Model(Sport::Bike),
+            Path::Model(Sport::Bike),
+        ),
+        (
+            format!(
+                "Skierg reference strokes at {} and {} m",
+                GLIDES[0], GLIDES[1]
+            ),
+            Path::Reference(GLIDES[0]),
+            Path::Reference(GLIDES[1]),
+        ),
+    ];
+    for (name, player, ghost) in paths {
         // One sweep to warm the caches before any is judged.
-        let _ = sweep(&solver, sport);
+        let _ = sweep(&solver, player, ghost);
         let mut fastest = (0..SWEEPS)
-            .map(|_| sweep(&solver, sport))
+            .map(|_| sweep(&solver, player, ghost))
             .min_by_key(|times| mean(times))
             .expect("a sweep");
         let average = mean(&fastest);
@@ -93,11 +148,11 @@ fn posing_both_participants_takes_under_a_millisecond_a_frame() {
         let percentile = fastest[fastest.len() * 99 / 100];
         let slowest = fastest[fastest.len() - 1];
         println!(
-            "{sport:?}: mean {average:?} a frame (player and ghost), 99th percentile \
+            "{name}: mean {average:?} a frame (player and ghost), 99th percentile \
              {percentile:?}, slowest {slowest:?}; budget {BUDGET:?}"
         );
         if average >= BUDGET {
-            over.push(format!("{sport:?} {average:?}"));
+            over.push(format!("{name} {average:?}"));
         }
     }
     assert!(over.is_empty(), "over the {BUDGET:?} budget: {over:?}");

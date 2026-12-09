@@ -11,8 +11,14 @@ description = "Development tasks for this repository: cargo xtask <task>"
 publish = false
 
 [dependencies]
+# The athlete export is checked as the app reads it before it is kept.
+rowplay-viewmodel = { workspace = true }
 # launch-check's hermetic data directory.
 tempfile = { workspace = true }
+
+[dev-dependencies]
+# Edits the athlete GLB's JSON chunk in the export check's test.
+serde_json = { workspace = true }
 
 [lints]
 workspace = true

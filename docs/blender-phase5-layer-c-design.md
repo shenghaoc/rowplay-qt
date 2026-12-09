@@ -219,6 +219,12 @@ to jump there, and why nothing that keeps the planted tip is tuned further.
 
 ### The decided law
 
+**Not built.** Decisions 1 and 2 below are not built: the push built
+under them released at step 175 of 2,000. The SkiErg is posed from
+[keyframed reference strokes](blender-phase5-reference-motion.md) instead,
+which keep the tip planted through the contact. Decision 3, the pole's
+length, is built and stays.
+
 Three decisions, all the owner's (2026-12-08). Together they replace the
 web's law for the SkiErg arm and pole, and they are a recorded divergence
 ([source map](source-map.md#divergences-recorded-by-the-rust-port)).
@@ -363,8 +369,9 @@ measurement, not a pass or a fail.
 `rowplay_core::replay::arm_ik` solves one arm analytically, after Tolani,
 Goswami and Badler (*Graphical Models* 62(5), 2000, 353–388), with the
 feasible swivel intervals inside the joint limits after Kallmann (*Computer
-Animation and Virtual Worlds* 19(2), 2008, 79–91). It has no caller yet; the
-SkiErg pull moves onto it first, then the RowErg and the BikeErg.
+Animation and Virtual Worlds* 19(2), 2008, 79–91). The SkiErg's
+reference strokes solve their arms with it; the RowErg and the BikeErg
+move onto it next.
 
 - **The closed form.** The elbow's flexion follows from the shoulder–wrist
   distance alone. The elbow lies on a circle about that line, and the swivel
@@ -978,6 +985,10 @@ elbow would ride above the arm and the forearm would pass a half turn.
 
 **Decided: the hand opening and the strap release are dropped.** The hand
 stays closed on the pole on every step.
+
+The SkiErg's reference strokes bear it out: the closed hand's pivot
+range holds the pole through the whole cycle
+([the measurement](blender-phase5-reference-motion.md#the-strap-hold-the-hand-stays-closed)).
 
 The earlier proposal (E) was a value per hand in the frame, from a closed
 grip to an open hand, with the SkiErg pole hung from a strap pivot once it

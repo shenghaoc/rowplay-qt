@@ -10,10 +10,11 @@ committed GLB was exported with; another release may write other bytes,
 which the asset pins then refuse.
 
 The saved source owns geometry, UVs, material regions, bone placement and
-weights. The exporter rejects drift before exporting. The GLB carries no
-animation: Rust poses the body every frame (ADR 0022), so the export is the
-rest pose and its skin only. No Blender executable is needed by an
-application build.
+weights. The exporter rejects drift before exporting. The source carries no
+animation. The GLB carries the rest pose, its skin and the SkiErg's
+reference strokes, which `skierg_stroke.py` keys on the rig at export time,
+one glTF animation per glide (ADR 0022's amendment of 2026-12-10). No
+Blender executable is needed by an application build.
 
 The roles of the 19 semantic bones and the 32 hand helpers are their names
 (`SEMANTIC`, `helper_rows`), which the viewmodel's `replay::athlete` holds
@@ -469,12 +470,17 @@ def main():
     from canonical import canonicalize_pack, bound_attributes, set_extras
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-sha256', required=True)
-    parser.add_argument('--output', type=Path, default=SOURCE.with_suffix('.glb'))
+    # Never the tracked GLB: the export is written before it is validated.
+    parser.add_argument('--output', type=Path,
+                        default=ROOT / 'build/athlete-export' / SOURCE.with_suffix('.glb').name)
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
     require(sha(SOURCE) == args.source_sha256, 'reviewed source .blend SHA differs')
     require(sha(BASE) == BASE_SHA, 'approved CC0 snapshot SHA differs')
     bpy.ops.wm.open_mainfile(filepath=str(SOURCE))
     body, rig, stats = inspect_source()
+    from skierg_stroke import author
+    strokes = author(rig, body)
+    bpy.context.scene.frame_set(0)
     bpy.ops.object.select_all(action='DESELECT')
     body.select_set(True)
     rig.select_set(True)
@@ -485,7 +491,12 @@ def main():
         filepath=str(out), export_format='GLB', use_selection=True, export_yup=True,
         export_materials='EXPORT', export_texcoords=True, export_normals=True, export_tangents=False,
         export_vertex_color='NAME', export_vertex_color_name='Albedo', export_all_vertex_colors=False, export_extras=False,
-        export_apply=False, export_animations=False, export_cameras=False, export_lights=False,
+        export_apply=False, export_cameras=False, export_lights=False,
+        export_animations=True, export_animation_mode='ACTIONS', export_frame_range=True,
+        export_force_sampling=True, export_frame_step=1, export_sampling_interpolation_fallback='LINEAR',
+        export_optimize_animation_size=False, export_optimize_animation_keep_anim_armature=False,
+        export_anim_slide_to_zero=False, export_bake_animation=False, export_reset_pose_bones=True,
+        export_anim_single_armature=True, export_current_frame=False, export_pointer_animation=False,
         export_def_bones=False, export_leaf_bone=False, export_armature_object_remove=False,
         export_skins=True, export_influence_nb=4, export_all_influences=False,
         export_rest_position_armature=True, export_draco_mesh_compression_enable=False,
@@ -494,7 +505,8 @@ def main():
     bound_attributes(out)
     flesh, pads = digit_flesh(body, rig)
     stats['digitFleshPadAt'] = pads
-    set_extras(out, nodes=measured(read_glb(out)[0], rig, flesh))
+    set_extras(out, nodes=measured(read_glb(out)[0], rig, flesh),
+               animations=strokes)
     doc, binary = read_glb(out)
     stats.update(validate_output(doc, binary))
     stats['regionalTriangles'] = regional_triangles(body)
