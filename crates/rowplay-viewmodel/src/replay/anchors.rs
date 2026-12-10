@@ -7,6 +7,8 @@
 //! space the README names per row (row avatar root, moving rower group,
 //! wheel-group local, crank-group local).
 
+use rowplay_core::replay::row_equipment::OARLOCK;
+
 /// One anchor row of the asset README table.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Anchor {
@@ -22,8 +24,10 @@ pub struct Anchor {
     pub space: &'static str,
 }
 
-/// Oarlock pivots in row avatar-root coordinates (README table).
-pub const OARLOCK_PIVOT: [f32; 3] = [0.88, 0.51, 0.28];
+/// Oarlock pivots in row avatar-root coordinates: the real rig's
+/// ([`rowplay_core::replay::row_equipment::OARLOCK`]), which replaces the
+/// README table's (0.88, 0.51, 0.28) (owner decision 2026-12-08).
+pub const OARLOCK_PIVOT: [f32; 3] = [OARLOCK[0] as f32, OARLOCK[1] as f32, OARLOCK[2] as f32];
 
 /// Web `renderer3dRowAvatar.ts` carriage origin inside the moving rower group.
 /// Kept at f64 precision for composition; the static QML table is f32.
@@ -133,11 +137,11 @@ mod tests {
         let boat = anchor("equipment:row:boat-assembly").expect("boat");
         assert_eq!(boat.instances, 1);
         assert_eq!(boat.space, "row avatar root");
-        // Oarlocks meet the animated pivots at (±0.88, 0.51, 0.28).
+        // Oarlocks meet the animated pivots at (±0.80, 0.654, 0.28).
         assert_eq!(clone_position("equipment:row:oar-rig", 0), OARLOCK_PIVOT);
         assert_eq!(
             clone_position("equipment:row:oar-rig", 1),
-            [-0.88, 0.51, 0.28]
+            [-0.80, 0.654, 0.28]
         );
         assert_eq!(clone_yaw("equipment:row:oar-rig", 1), PI);
         assert_eq!(clone_yaw("equipment:row:oar-rig", 0), 0.0);

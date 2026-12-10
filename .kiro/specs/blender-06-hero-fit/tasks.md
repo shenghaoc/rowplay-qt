@@ -97,10 +97,55 @@ divergence from the web, recorded in `docs/source-map.md`.
 | Inboard | 88–90 cm (British Rowing) |
 | Oar length | 288–290 cm (British Rowing) |
 
-- [ ] Set the span, gate height, inboard and oar length inside the bounds,
+- [x] Set the span, gate height, inboard and oar length inside the bounds,
   keeping the 7.8 m hull and the blade's entry into the water plausible.
   The dry run on `main`'s rig is out of bounds: span 1.760 m, oarlocks 6–7
   cm above the seat, no overlap.
+  - Set 2026-12-08 (`row_equipment`; source-map divergence row "Rower rig,
+    real single scull"): span 1.60 m, gate height 0.170 m from the seat's
+    top to the sleeve's sill, inboard 0.88 m, oar 2.89 m, so the handles
+    overlap by 0.16 m. `the_rig_the_shell_draws_follows_real_single_sculls`
+    measures all five from the GLB. The hull stays 7.8 m, and
+    `rower_oar_roll` holds the blade leaf at the web's height, so the blade
+    buries where the web's does.
+  - Measured on `main`'s athlete (2026-12-11, `cargo xtask hero-fit`), the
+    web's rig and then this one. A pair is left / right.
+
+    | Measure (m) | rig | catch | mid-drive | finish | half slide |
+    |---|---|---|---|---|---|
+    | oarlock span | web | 1.760 | 1.760 | 1.760 | 1.760 |
+    | | real | 1.600 | 1.600 | 1.600 | 1.600 |
+    | oarlock height above the seat | web | 0.070 | 0.063 | 0.061 | 0.064 |
+    | | real | 0.214 | 0.207 | 0.205 | 0.208 |
+    | oarlock height above the water | web | 0.473 | 0.473 | 0.473 | 0.473 |
+    | | real | 0.617 | 0.617 | 0.617 | 0.617 |
+    | handle overlap (positive: they cross) | web | -0.633 | -0.153 | -0.592 | -0.110 |
+    | | real | -0.426 | 0.055 | -0.463 | 0.137 |
+    | handle height above the seat | web | 0.296 | 0.290 | 0.319 | 0.061 |
+    | | real | 0.535 | 0.528 | 0.561 | 0.277 |
+    | shoulder to grip over arm length | web | 0.906 | 0.972 | 0.557 | 0.960 |
+    | | real | 0.856 | 0.917 | 0.401 | 0.909 |
+    | leg skin to the oar grips | web | 0.247 | 0.345 | 0.295 | 0.111 |
+    | | real | 0.281 | 0.491 | 0.456 | 0.288 |
+
+  - The hands close on the drawn grips on this rig as on the web's:
+    `rowplay-viewmodel`'s `athlete_body` tests pass unchanged. That is the
+    contact law's own check, not a comparison of the two rigs' contact.
+  - **Open, for the cockpit fit:** on the same rigid oar the grips ride
+    0.22–0.24 m higher than the web's, and the rower's body does not take it:
+    - the wrists leave the normal range on 100 of 2,001 steps, to 63.9°
+      flexion and 84.2° ulnar deviation (`athlete_checks.rs`, `WRISTS`);
+    - the shoulders' skin thins to 16.3 % and folds to 8.8 %, past Phase 5's
+      bounds of 14 % and 3.5 % (`athlete_deformation.rs`, a dated exception).
+
+    The seat's top stands 0.408 m above the waterline and about 0.37 m above
+    the heels, where a real single's is roughly 0.1 m and 0.17–0.2 m;
+    lowering the seat and the athlete toward the water brings the handles
+    down. That is the shell's re-evaluation against the final athlete
+    ("Correction order and shell constraints"), not the rig.
+  - **Open, athlete:** the shoulder's corrective shape was keyed at the
+    finish on the web's rig. On this rig the finish reaches 0.578 of it
+    (`athlete_deformation.rs`, `KEYS`).
 
 ## Numerical acceptance
 

@@ -222,7 +222,10 @@ length and grip semantics; never uniformly widen the hull or lose bow/stern
 slenderness. The rig follows real single sculls (owner decision 2026-12-08,
 ADR 0017 decision 5): span, gate height, inboard and oar length move inside
 the [real-world bounds](blender-phase6-references.md#rig-bounds), an intended
-divergence from the web until rowplay takes it back.
+divergence from the web until rowplay takes it back. It was set the same day
+(span 1.60 m, gate height 0.17 m, inboard 0.88 m, oar 2.89 m; before and
+after in the Phase 6 spec); the handles it raises come down when the cockpit
+fit lowers the seat toward the water.
 
 The RowErg oar prerequisite is met (refs #163). `replay-athlete-oar-parity.json`
 records the RowErg oar solve of the web's authored athlete. The port's

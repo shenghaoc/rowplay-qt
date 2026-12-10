@@ -518,7 +518,7 @@ mod tests {
 
     #[test]
     fn the_grip_is_where_the_hands_close() {
-        // Hand contact 0.78 inboard, 0.04 from the handle end, on a 0.32 m grip.
+        // Hand contact 0.828 inboard, 0.04 from the thumb end, on a 0.32 m grip.
         let start = -(ROW_INBOARD_CONTACT + SCULL_GRIP_ANCHOR_FROM_END);
         let end = start + SCULL_GRIP_LENGTH;
         let grip = positions("equipment:row:oar-rig:grip");
@@ -536,6 +536,56 @@ mod tests {
             (SCULL_GRIP_RADIUS..=SCULL_GRIP_RADIUS + 0.0006).contains(&radius),
             "grip radius {radius}"
         );
+    }
+
+    /// The rig as the GLB draws it sits inside the real single-scull bounds
+    /// (owner decision 2026-12-08; `docs/blender-phase6-references.md`,
+    /// "Rig bounds"), measured from the authored parts rather than the
+    /// constants: the span between the pins' centres, the gate height from
+    /// the seat pad's top (on the carriage's anchor) to the sleeve's bottom
+    /// (on the pivot), the inboard from the handle cap's end to the collar's
+    /// blade side, the oar from the cap's end to the blade's tip (on the
+    /// blade leaf's origin) and the overlap `2 · inboard − span`.
+    #[test]
+    fn the_rig_the_shell_draws_follows_real_single_sculls() {
+        use crate::replay::anchors::ROW_SEAT_CARRIAGE;
+        use crate::replay::equipment::BLADE_OFFSET;
+        let extent = |name: &str, k: usize| {
+            let points = positions(name);
+            let lo = points.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min);
+            let hi = points
+                .iter()
+                .map(|p| p[k])
+                .fold(f64::NEG_INFINITY, f64::max);
+            (lo, hi)
+        };
+        let pins = positions("equipment:row:boat-assembly:oarlocks");
+        let centre = |side: f64| {
+            let mine: Vec<f64> = pins
+                .iter()
+                .filter(|p| p[0] * side > 0.0)
+                .map(|p| p[0])
+                .collect();
+            (mine.iter().copied().fold(f64::INFINITY, f64::min)
+                + mine.iter().copied().fold(f64::NEG_INFINITY, f64::max))
+                / 2.0
+        };
+        let span = centre(1.0) - centre(-1.0);
+        let seat_top = ROW_SEAT_CARRIAGE[1] + extent("equipment:row:seat-carriage:seat-pad", 1).1;
+        let sill = f64::from(OARLOCK_PIVOT[1]) + extent("equipment:row:oar-rig:blade-sleeve", 1).0;
+        let gate = sill - seat_top;
+        let handle_end = extent("equipment:row:oar-rig:handle-cap", 0).0;
+        let inboard = extent("equipment:row:oar-rig:collar", 0).1 - handle_end;
+        let length = BLADE_OFFSET[0] + extent("equipment:row:blade", 0).1 - handle_end;
+        let overlap = 2.0 * inboard - span;
+        let report = format!(
+            "span {span:.4} gate {gate:.4} inboard {inboard:.4} length {length:.4} overlap {overlap:.4}"
+        );
+        assert!((1.59..=1.60 + 1e-4).contains(&span), "{report}");
+        assert!((0.16..=0.18).contains(&gate), "{report}");
+        assert!((0.88 - 1e-4..=0.90).contains(&inboard), "{report}");
+        assert!((2.88..=2.90).contains(&length), "{report}");
+        assert!((0.12..=0.20).contains(&overlap), "{report}");
     }
 
     #[test]

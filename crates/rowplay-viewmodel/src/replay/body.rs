@@ -143,7 +143,7 @@ pub const BIKE_MIN_TORSO_ANGLE: Radians = Radians::from_degrees(40.0);
 /// squared reach margin ([`ease_tangency`]). At the finish the margin
 /// changes by about 1.3e-3 m² a replay step at 2,000 steps a stroke; over
 /// this half width the oar's yaw then moves at most about a hundredth of a
-/// radian a step, a grip step of about 10 mm on the 0.78 m inboard.
+/// radian a step, a grip step of about 10 mm on the 0.83 m inboard.
 const ROW_TANGENCY_EASE: f64 = 4e-3;
 /// The share of the forearm in the palm's plane over which a tilt relief
 /// fades in ([`tilt_guard`]): none below 0.15 (the forearm within 9° of the

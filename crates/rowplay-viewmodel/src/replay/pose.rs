@@ -15,13 +15,19 @@ use rowplay_core::replay::two_bone::{add, cross, dot, scale};
 /// Rig geometry the targets sit on (web `rowRig.ts`, `skiEquipment.ts`,
 /// `bikeRig.js`; Studio's grip contracts carry the same numbers).
 pub mod geometry {
-    /// RowErg: oarlock pivot in row avatar-root coordinates.
-    pub const ROW_OARLOCK: [f64; 3] = [0.88, 0.51, 0.28];
+    use rowplay_core::replay::row_equipment as row;
+
+    /// RowErg: oarlock pivot in row avatar-root coordinates, the real rig's
+    /// (`row_equipment::OARLOCK`; the web's is (0.88, 0.51, 0.28)).
+    pub const ROW_OARLOCK: [f64; 3] = row::OARLOCK;
     /// RowErg: foot contact per side (lateral, y, z).
     pub const ROW_FOOT: [f64; 3] = [0.12, 0.215, 0.75];
-    /// RowErg: inboard distance from the pivot to the hand on the scull grip
-    /// (Studio `scullInboardContact` = 0.66 + grip length / 2 − anchor).
-    pub const ROW_INBOARD_CONTACT: f64 = 0.66 + 0.32 / 2.0 - 0.04;
+    /// RowErg: inboard distance from the pivot to the hand on the scull grip:
+    /// the real rig's 0.88 m inboard less the handle cap and the palm
+    /// anchor's 0.04 from the thumb end, 0.828 (the web's, Studio
+    /// `scullInboardContact` = 0.66 + 0.32 / 2 − 0.04, was 0.78).
+    pub const ROW_INBOARD_CONTACT: f64 =
+        row::SCULL_INBOARD - row::SCULL_HANDLE_CAP - row::SCULL_GRIP_ANCHOR_FROM_END;
     /// RowErg: the grip anchor's drop below the pivot line.
     pub const ROW_GRIP_DROP: f64 = -0.04;
     /// Web hips origin inside the moving rower group (before its vertical cue).
@@ -289,20 +295,23 @@ mod tests {
         assert_eq!(c.left_foot, [-0.12, 0.215, 0.75]);
         // Pelvis values are covered by the composed pose tests below.
         // With no sweep the hands sit inboard of the oarlocks, rolled only by
-        // the neutral feather (−0.06 rad) about the pivot's z axis.
+        // the neutral pitch (the web's −0.06 rad, carried onto the real rig)
+        // about the pivot's z axis. The real rig's handles overlap, so the
+        // right hand may cross the centre line, but not past the handle's
+        // end, half the 0.16 m overlap beyond it.
         let neutral = rig_targets(&rowplay_core::replay::rig_pose::reduced_pose(Sport::Rower))
             .expect("the RowErg's targets");
         let hand = neutral.contacts.right_hand;
-        let pivot = [0.88, 0.51, 0.28];
+        let pivot = geometry::ROW_OARLOCK;
         let arm = (geometry::ROW_INBOARD_CONTACT.powi(2) + geometry::ROW_GRIP_DROP.powi(2)).sqrt();
         assert!((length(sub(hand, pivot)) - arm).abs() < 1e-9);
         assert!((hand[2] - 0.28).abs() < 1e-9, "a z-axis roll keeps z");
         assert!(
-            hand[0] > 0.0 && hand[0] < 0.2,
+            hand[0] > -0.08 && hand[0] < 0.2,
             "inboard of the oarlock: {}",
             hand[0]
         );
-        assert!((hand[1] - (0.51 - 0.04)).abs() < 0.06);
+        assert!((hand[1] - (geometry::ROW_OARLOCK[1] - 0.04)).abs() < 0.06);
     }
 
     #[test]

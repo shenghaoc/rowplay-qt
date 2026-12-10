@@ -25,11 +25,17 @@ from canonical import bound_attributes, canonicalize_pack
 # ---- Contract (rowplay-viewmodel replay::anchors, pose::geometry,
 # replay::equipment; rowplay-core replay::row_equipment) --------------------
 HALF_LENGTH = 3.9                    # the 7.8 m shell
-OARLOCK_PIVOT = (0.88, 0.51, 0.28)   # anchors::OARLOCK_PIVOT, the oar-rig clone origin
-GRIP_START, GRIP_END = -0.82, -0.50  # the V3 grip the hands close on (oar-rig x)
+# The rig follows real single sculls (owner decision 2026-12-08; bounds and
+# sources in docs/blender-phase6-references.md, "Rig bounds"): span 1.60,
+# gate height 0.17 above the seat, inboard 0.88, oar 2.89.
+OARLOCK_PIVOT = (0.80, 0.654, 0.28)  # row_equipment::OARLOCK, the oar-rig clone origin
+SCULL_INBOARD = 0.88                 # row_equipment::SCULL_INBOARD, grip end to the collar's blade side
+HANDLE_CAP = 0.012                   # row_equipment::SCULL_HANDLE_CAP
+GRIP_START = -(SCULL_INBOARD - HANDLE_CAP)   # the grip the hands close on (oar-rig x)
+GRIP_END = GRIP_START + 0.32         # row_equipment::SCULL_GRIP_LENGTH
 GRIP_DROP = -0.04                    # pose::geometry::ROW_GRIP_DROP, the grip axis height
 GRIP_RADIUS = 0.023                  # row_equipment::SCULL_GRIP_RADIUS
-BLADE_OFFSET = (1.82, -0.06, 0.0)    # equipment::BLADE_OFFSET, the blade leaf's origin
+BLADE_OFFSET = (1.765, -0.06, 0.0)   # row_equipment::BLADE_OFFSET, the blade leaf's origin
 TRIANGLE_BUDGET = 60_000             # boat plus both oars, as drawn
 
 # ---- Fit to the athlete (Phase 2) -------------------------------------------
@@ -661,10 +667,13 @@ def stretcher_hardware():
 
 # ---- Rigging ---------------------------------------------------------------------
 
-PIN_BASE_Y, PIN_TOP_Y = 0.388, 0.548
-PLATE_TOP_Y = 0.400
-SEAT_WASHER = (0.400, 0.412, 0.026)
-TOP_CAP = (0.522, 0.532, 0.018)
+# Pin, plate, washer and cap stand where they stood under the web's 0.51 pin,
+# raised with it, so the sleeve keeps its 2.2 cm over the washer.
+_RISE = OARLOCK_PIVOT[1] - 0.51
+PIN_BASE_Y, PIN_TOP_Y = 0.388 + _RISE, 0.548 + _RISE
+PLATE_TOP_Y = 0.400 + _RISE
+SEAT_WASHER = (0.400 + _RISE, 0.412 + _RISE, 0.026)
+TOP_CAP = (0.522 + _RISE, 0.532 + _RISE, 0.018)
 
 
 def riggers():
@@ -764,13 +773,14 @@ def grip():
 
 
 def handle_cap():
-    x0 = GRIP_START - 0.012
+    x0 = GRIP_START - HANDLE_CAP
     return lathe_x([(x0, 0.0), (x0, 0.0170), (x0 + 0.002, 0.0205), (x0 + 0.012, 0.0214), (x0 + 0.012, 0.0)],
                    24, SHAFT_Y, 0.0)
 
 
 def collar():
-    x0, x1 = -0.068, -0.040
+    # Its blade side on the pin's axis, so SCULL_INBOARD is Concept2's inboard.
+    x0, x1 = -0.028, 0.000
     return lathe_x([(x0, 0.0362), (x0 + 0.003, 0.0445), (x0 + 0.006, 0.0470), (x1 - 0.006, 0.0470),
                     (x1 - 0.003, 0.0445), (x1, 0.0362)], 28, SHAFT_Y, 0.0)
 
@@ -1225,9 +1235,9 @@ def contact_sheet(output):
     ])
     render_views(output.parent / (output.stem.replace("contact-sheet", "details") + ".png"), [
         [("cockpit", (0.55, 0.95, 1.55), (0.0, 0.15, 0.10), None, (1200, 760)),
-         ("oarlock", (1.25, 0.80, 0.85), (0.86, 0.46, 0.28), None, (1200, 760))],
-        [("blade", (2.9, 0.75, 0.95), (2.72, 0.45, 0.28), None, (1200, 760)),
-         ("handle", (0.30, 0.75, 0.70), (0.14, 0.47, 0.30), None, (1200, 760))],
+         ("oarlock", (1.17, 0.94, 0.85), (0.78, 0.60, 0.28), None, (1200, 760))],
+        [("blade", (2.77, 0.89, 0.95), (2.59, 0.59, 0.28), None, (1200, 760)),
+         ("handle", (0.22, 0.89, 0.70), (0.06, 0.61, 0.30), None, (1200, 760))],
     ])
     for obj in extra:
         bpy.data.objects.remove(obj, do_unlink=True)

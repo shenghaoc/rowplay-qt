@@ -327,8 +327,14 @@ mod current {
     /// axis (`body::bike_arm_pole`). That bound is on the forearm's lean,
     /// not on the ISB angle: with the wrist extended 37.65 degrees, the
     /// lean reads as 42.14 of ulnar deviation.
+    ///
+    /// The rower's figures are the real rig's on the web-height seat
+    /// (2026-12-11, tracked in #230): it raises the grips about 0.23 m, and
+    /// the wrists flex and deviate toward the ulna past the range to reach
+    /// them. On the web's rig they were [48.89, 0.0, 25.43, 25.22] with no
+    /// step outside. The cockpit fit brings them back.
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
-        (Sport::Rower, [48.89, 0.0, 25.43, 25.22], 0),
+        (Sport::Rower, [63.89, 0.0, 0.0, 84.20], 100),
         (Sport::Skierg, [46.85, 56.06, 27.84, 45.39], 0),
         (Sport::Bike, [0.0, 37.65, 0.0, 42.14], 0),
     ];
@@ -351,7 +357,7 @@ mod current {
     /// outside the published range, as inclusive ranges. Recorded, not
     /// accepted, like `WRISTS`.
     pub const FOREARMS: [(Sport, [f64; 2], Steps); 3] = [
-        (Sport::Rower, [66.95, 156.05], &[]),
+        (Sport::Rower, [11.51, 114.40], &[]),
         (Sport::Skierg, [3.46, 91.37], &[]),
         (Sport::Bike, [49.93, 54.78], &[]),
     ];
@@ -361,7 +367,7 @@ mod current {
     /// published range; and the arm-steps of 4002 raised too little to
     /// read (`LEAST_ELEVATION`). Recorded, not accepted, like `WRISTS`.
     pub const SHOULDERS: [(Sport, [f64; 2], Steps, usize); 3] = [
-        (Sport::Rower, [-32.14, 68.12], &[], 0),
+        (Sport::Rower, [-30.30, 14.63], &[], 0),
         (Sport::Skierg, [-79.67, 16.87], &[], 632),
         (Sport::Bike, [-44.16, -26.24], &[], 0),
     ];
