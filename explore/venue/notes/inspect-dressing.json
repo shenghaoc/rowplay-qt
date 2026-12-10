@@ -1,0 +1,1600 @@
+{
+ "blender": "5.3.0",
+ "file": "assets/replay/authored/rowing-dressing.blend",
+ "collections": {
+  "rowplay-dressing": {
+   "children": [
+    "structures",
+    "furniture-variants",
+    "furniture-low",
+    "furniture-medium",
+    "furniture-high",
+    "furniture-ultra"
+   ],
+   "objects": 0
+  },
+  "structures": {
+   "children": [],
+   "objects": 14
+  },
+  "furniture-variants": {
+   "children": [],
+   "objects": 6
+  },
+  "furniture-low": {
+   "children": [],
+   "objects": 2
+  },
+  "furniture-medium": {
+   "children": [],
+   "objects": 8
+  },
+  "furniture-high": {
+   "children": [],
+   "objects": 8
+  },
+  "furniture-ultra": {
+   "children": [],
+   "objects": 6
+  }
+ },
+ "objects": {
+  "bench.000.2": {
+   "type": "MESH",
+   "data": "dressing:row:bench",
+   "collections": [
+    "furniture-high"
+   ],
+   "location": [
+    17.933,
+    -35.195,
+    0.19
+   ],
+   "rotation_z": 0.4712,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bench.000.3": {
+   "type": "MESH",
+   "data": "dressing:row:bench",
+   "collections": [
+    "furniture-ultra"
+   ],
+   "location": [
+    6.304,
+    -4.925,
+    0.56
+   ],
+   "rotation_z": 2.4784,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bench.001.2": {
+   "type": "MESH",
+   "data": "dressing:row:bench",
+   "collections": [
+    "furniture-high"
+   ],
+   "location": [
+    22.656,
+    -32.357,
+    0.19
+   ],
+   "rotation_z": 0.6109,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bench.001.3": {
+   "type": "MESH",
+   "data": "dressing:row:bench",
+   "collections": [
+    "furniture-ultra"
+   ],
+   "location": [
+    21.782,
+    -71.245,
+    0.256
+   ],
+   "rotation_z": 0.2967,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bench.002.2": {
+   "type": "MESH",
+   "data": "dressing:row:bench",
+   "collections": [
+    "furniture-high"
+   ],
+   "location": [
+    -17.581,
+    -37.702,
+    0.093
+   ],
+   "rotation_z": 8.9884,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bench.002.3": {
+   "type": "MESH",
+   "data": "dressing:row:bench",
+   "collections": [
+    "furniture-ultra"
+   ],
+   "location": [
+    20.535,
+    -71.614,
+    0.256
+   ],
+   "rotation_z": 0.2793,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bollard.000.1": {
+   "type": "MESH",
+   "data": "dressing:row:bollard",
+   "collections": [
+    "furniture-medium"
+   ],
+   "location": [
+    14.927,
+    -33.527,
+    0.18
+   ],
+   "rotation_z": 0.4189,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bollard.001.1": {
+   "type": "MESH",
+   "data": "dressing:row:bollard",
+   "collections": [
+    "furniture-medium"
+   ],
+   "location": [
+    18.902,
+    -31.458,
+    0.18
+   ],
+   "rotation_z": 0.5411,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bollard.002.1": {
+   "type": "MESH",
+   "data": "dressing:row:bollard",
+   "collections": [
+    "furniture-medium"
+   ],
+   "location": [
+    22.595,
+    -28.92,
+    0.18
+   ],
+   "rotation_z": 0.6632,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bollard.003.1": {
+   "type": "MESH",
+   "data": "dressing:row:bollard",
+   "collections": [
+    "furniture-medium"
+   ],
+   "location": [
+    11.82,
+    -9.235,
+    0.06
+   ],
+   "rotation_z": 0.9076,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bollard.003.3": {
+   "type": "MESH",
+   "data": "dressing:row:bollard",
+   "collections": [
+    "furniture-ultra"
+   ],
+   "location": [
+    25.951,
+    -25.951,
+    0.18
+   ],
+   "rotation_z": 0.7854,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bollard.004.3": {
+   "type": "MESH",
+   "data": "dressing:row:bollard",
+   "collections": [
+    "furniture-ultra"
+   ],
+   "location": [
+    10.73,
+    -35.096,
+    0.18
+   ],
+   "rotation_z": 0.2967,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bollard.005.2": {
+   "type": "MESH",
+   "data": "dressing:row:bollard",
+   "collections": [
+    "furniture-high"
+   ],
+   "location": [
+    -37.729,
+    5.302,
+    0.159
+   ],
+   "rotation_z": 4.5728,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "bollard.006.2": {
+   "type": "MESH",
+   "data": "dressing:row:bollard",
+   "collections": [
+    "furniture-high"
+   ],
+   "location": [
+    -38.007,
+    2.658,
+    0.2
+   ],
+   "rotation_z": 4.6426,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "dressing:row:bench": {
+   "type": "MESH",
+   "data": "dressing:row:bench",
+   "collections": [
+    "furniture-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 108,
+   "vertices": 72,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "timber",
+    "metal"
+   ],
+   "dimensions": [
+    1.8,
+    0.52,
+    0.87
+   ]
+  },
+  "dressing:row:boathouse": {
+   "type": "MESH",
+   "data": "dressing:row:boathouse",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 132,
+   "vertices": 88,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint"
+   ],
+   "dimensions": [
+    21.29,
+    20.26,
+    5.57
+   ]
+  },
+  "dressing:row:bollard": {
+   "type": "MESH",
+   "data": "dressing:row:bollard",
+   "collections": [
+    "furniture-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 88,
+   "vertices": 96,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "metal"
+   ],
+   "dimensions": [
+    0.34,
+    0.34,
+    0.5
+   ]
+  },
+  "dressing:row:clubhouse": {
+   "type": "MESH",
+   "data": "dressing:row:clubhouse",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 456,
+   "vertices": 304,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "metal",
+    "glass"
+   ],
+   "dimensions": [
+    15.18,
+    13.85,
+    5.75
+   ]
+  },
+  "dressing:row:coaching-pontoon": {
+   "type": "MESH",
+   "data": "dressing:row:coaching-pontoon",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 828,
+   "vertices": 519,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "timber",
+    "metal",
+    "glass",
+    "float"
+   ],
+   "dimensions": [
+    5.28,
+    11.42,
+    1.65
+   ]
+  },
+  "dressing:row:course-bridge": {
+   "type": "MESH",
+   "data": "dressing:row:course-bridge",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 1236,
+   "vertices": 808,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "timber",
+    "metal"
+   ],
+   "dimensions": [
+    16.11,
+    24.22,
+    6.69
+   ]
+  },
+  "dressing:row:distance-board-250": {
+   "type": "MESH",
+   "data": "dressing:row:distance-board-250",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 240,
+   "vertices": 160,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "timber"
+   ],
+   "dimensions": [
+    0.96,
+    0.66,
+    2.75
+   ]
+  },
+  "dressing:row:distance-board-500": {
+   "type": "MESH",
+   "data": "dressing:row:distance-board-500",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 252,
+   "vertices": 168,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "timber"
+   ],
+   "dimensions": [
+    0.66,
+    0.96,
+    2.75
+   ]
+  },
+  "dressing:row:distance-board-750": {
+   "type": "MESH",
+   "data": "dressing:row:distance-board-750",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 216,
+   "vertices": 144,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "timber"
+   ],
+   "dimensions": [
+    0.96,
+    0.66,
+    2.75
+   ]
+  },
+  "dressing:row:finish-buoy": {
+   "type": "MESH",
+   "data": "dressing:row:finish-buoy",
+   "collections": [
+    "furniture-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 144,
+   "vertices": 152,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "metal",
+    "float"
+   ],
+   "dimensions": [
+    0.73,
+    0.78,
+    1.69
+   ]
+  },
+  "dressing:row:finish-tower": {
+   "type": "MESH",
+   "data": "dressing:row:finish-tower",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 2184,
+   "vertices": 1488,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "timber",
+    "metal",
+    "glass"
+   ],
+   "dimensions": [
+    11.25,
+    8.67,
+    12.82
+   ]
+  },
+  "dressing:row:flagpole": {
+   "type": "MESH",
+   "data": "dressing:row:flagpole",
+   "collections": [
+    "furniture-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 120,
+   "vertices": 128,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "metal"
+   ],
+   "dimensions": [
+    1.72,
+    0.6,
+    8.3
+   ]
+  },
+  "dressing:row:island": {
+   "type": "MESH",
+   "data": "dressing:row:island",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 720,
+   "vertices": 433,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "ground"
+   ],
+   "dimensions": [
+    32.8,
+    32.8,
+    1.51
+   ]
+  },
+  "dressing:row:launch-pontoon": {
+   "type": "MESH",
+   "data": "dressing:row:launch-pontoon",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 252,
+   "vertices": 200,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "timber",
+    "metal",
+    "float"
+   ],
+   "dimensions": [
+    8.04,
+    6.09,
+    1.6
+   ]
+  },
+  "dressing:row:life-ring": {
+   "type": "MESH",
+   "data": "dressing:row:life-ring",
+   "collections": [
+    "furniture-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 168,
+   "vertices": 94,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "timber"
+   ],
+   "dimensions": [
+    0.2,
+    0.69,
+    1.7
+   ]
+  },
+  "dressing:row:regatta-office": {
+   "type": "MESH",
+   "data": "dressing:row:regatta-office",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 192,
+   "vertices": 128,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "metal",
+    "glass"
+   ],
+   "dimensions": [
+    9.78,
+    9.79,
+    7.3
+   ]
+  },
+  "dressing:row:start-jetty": {
+   "type": "MESH",
+   "data": "dressing:row:start-jetty",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 280,
+   "vertices": 232,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "timber",
+    "metal",
+    "float"
+   ],
+   "dimensions": [
+    6.99,
+    5.92,
+    2.76
+   ]
+  },
+  "dressing:row:trestle-hull": {
+   "type": "MESH",
+   "data": "dressing:row:trestle-hull",
+   "collections": [
+    "furniture-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 440,
+   "vertices": 246,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "timber",
+    "metal"
+   ],
+   "dimensions": [
+    7.8,
+    1.08,
+    1.22
+   ]
+  },
+  "dressing:row:wetland-boardwalk": {
+   "type": "MESH",
+   "data": "dressing:row:wetland-boardwalk",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 1708,
+   "vertices": 1108,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "timber"
+   ],
+   "dimensions": [
+    28.26,
+    18.75,
+    1.5
+   ]
+  },
+  "dressing:row:wetland-hide": {
+   "type": "MESH",
+   "data": "dressing:row:wetland-hide",
+   "collections": [
+    "structures"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 120,
+   "vertices": 80,
+   "attributes": [
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ],
+    [
+     "material_index",
+     "FACE",
+     "INT"
+    ],
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ]
+   ],
+   "slots": [
+    "paint",
+    "timber"
+   ],
+   "dimensions": [
+    7.09,
+    5.93,
+    3.35
+   ]
+  },
+  "finish-buoy.000.0": {
+   "type": "MESH",
+   "data": "dressing:row:finish-buoy",
+   "collections": [
+    "furniture-low"
+   ],
+   "location": [
+    17.533,
+    -13.698,
+    0.0
+   ],
+   "rotation_z": 0.9076,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "finish-buoy.001.0": {
+   "type": "MESH",
+   "data": "dressing:row:finish-buoy",
+   "collections": [
+    "furniture-low"
+   ],
+   "location": [
+    26.95,
+    -21.056,
+    0.0
+   ],
+   "rotation_z": 0.9076,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "flagpole.004.1": {
+   "type": "MESH",
+   "data": "dressing:row:flagpole",
+   "collections": [
+    "furniture-medium"
+   ],
+   "location": [
+    14.999,
+    -60.158,
+    0.231
+   ],
+   "rotation_z": 0.2443,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "flagpole.005.1": {
+   "type": "MESH",
+   "data": "dressing:row:flagpole",
+   "collections": [
+    "furniture-medium"
+   ],
+   "location": [
+    21.713,
+    -58.074,
+    0.231
+   ],
+   "rotation_z": 0.3578,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "life-ring.003.2": {
+   "type": "MESH",
+   "data": "dressing:row:life-ring",
+   "collections": [
+    "furniture-high"
+   ],
+   "location": [
+    12.766,
+    -9.974,
+    0.06
+   ],
+   "rotation_z": 2.4784,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "life-ring.004.2": {
+   "type": "MESH",
+   "data": "dressing:row:life-ring",
+   "collections": [
+    "furniture-high"
+   ],
+   "location": [
+    -30.097,
+    -27.1,
+    0.077
+   ],
+   "rotation_z": 5.4454,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "life-ring.005.3": {
+   "type": "MESH",
+   "data": "dressing:row:life-ring",
+   "collections": [
+    "furniture-ultra"
+   ],
+   "location": [
+    -37.991,
+    3.993,
+    0.213
+   ],
+   "rotation_z": 4.6077,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "life-ring.007.1": {
+   "type": "MESH",
+   "data": "dressing:row:life-ring",
+   "collections": [
+    "furniture-medium"
+   ],
+   "location": [
+    17.324,
+    -32.581,
+    0.18
+   ],
+   "rotation_z": 0.4887,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "trestle-hull.006.1": {
+   "type": "MESH",
+   "data": "dressing:row:trestle-hull",
+   "collections": [
+    "furniture-medium"
+   ],
+   "location": [
+    23.518,
+    -32.972,
+    0.19
+   ],
+   "rotation_z": 0.7592,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "trestle-hull.007.2": {
+   "type": "MESH",
+   "data": "dressing:row:trestle-hull",
+   "collections": [
+    "furniture-high"
+   ],
+   "location": [
+    24.506,
+    -34.356,
+    0.19
+   ],
+   "rotation_z": 0.7592,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ "materials": [
+  "float",
+  "glass",
+  "ground",
+  "metal",
+  "paint",
+  "preview-land",
+  "timber"
+ ]
+}

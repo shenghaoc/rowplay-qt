@@ -1,0 +1,254 @@
+{
+ "dressing:row:finish-tower": {
+  "centre": [
+   28.573,
+   -21.825
+  ],
+  "yaw_deg": 52.0,
+  "u_len": 5.835,
+  "v_len": 11.545,
+  "z": [
+   0.18,
+   13.0
+  ],
+  "radius": 35.95,
+  "to_centre_local": [
+   -0.39,
+   35.95
+  ]
+ },
+ "dressing:row:start-jetty": {
+  "centre": [
+   13.921,
+   -11.013
+  ],
+  "yaw_deg": 52.0,
+  "u_len": 2.095,
+  "v_len": 7.7,
+  "z": [
+   -0.3,
+   2.46
+  ],
+  "radius": 17.75,
+  "to_centre_local": [
+   0.11,
+   17.75
+  ]
+ },
+ "dressing:row:launch-pontoon": {
+  "centre": [
+   18.274,
+   -30.412
+  ],
+  "yaw_deg": 31.0,
+  "u_len": 8.0,
+  "v_len": 3.74,
+  "z": [
+   -0.3,
+   1.3
+  ],
+  "radius": 35.48,
+  "to_centre_local": [
+   -0.0,
+   35.48
+  ]
+ },
+ "dressing:row:coaching-pontoon": {
+  "centre": [
+   -36.408,
+   1.162
+  ],
+  "yaw_deg": 84.0,
+  "u_len": 11.3,
+  "v_len": 4.94,
+  "z": [
+   -0.4,
+   1.25
+  ],
+  "radius": 36.43,
+  "to_centre_local": [
+   2.65,
+   -36.33
+  ]
+ },
+ "dressing:row:course-bridge": {
+  "centre": [
+   14.595,
+   23.357
+  ],
+  "yaw_deg": 58.0,
+  "u_len": 27.385,
+  "v_len": 3.218,
+  "z": [
+   -0.614,
+   6.075
+  ],
+  "radius": 27.54,
+  "to_centre_local": [
+   -27.54,
+   0.0
+  ]
+ },
+ "dressing:row:boathouse": {
+  "centre": [
+   33.769,
+   -54.042
+  ],
+  "yaw_deg": 32.0,
+  "u_len": 16.8,
+  "v_len": 13.45,
+  "z": [
+   0.239,
+   5.809
+  ],
+  "radius": 63.73,
+  "to_centre_local": [
+   0.0,
+   63.73
+  ]
+ },
+ "dressing:row:clubhouse": {
+  "centre": [
+   20.053,
+   -65.591
+  ],
+  "yaw_deg": 17.0,
+  "u_len": 12.8,
+  "v_len": 10.625,
+  "z": [
+   0.247,
+   5.997
+  ],
+  "radius": 68.59,
+  "to_centre_local": [
+   0.0,
+   68.59
+  ]
+ },
+ "dressing:row:regatta-office": {
+  "centre": [
+   45.958,
+   -49.284
+  ],
+  "yaw_deg": 43.0,
+  "u_len": 7.1,
+  "v_len": 7.025,
+  "z": [
+   0.243,
+   7.543
+  ],
+  "radius": 67.39,
+  "to_centre_local": [
+   -0.0,
+   67.39
+  ]
+ },
+ "dressing:row:wetland-boardwalk": {
+  "centre": [
+   -20.424,
+   -32.059
+  ],
+  "yaw_deg": 57.5,
+  "u_len": 5.458,
+  "v_len": 33.16,
+  "z": [
+   -0.12,
+   1.375
+  ],
+  "radius": 38.01,
+  "to_centre_local": [
+   38.01,
+   0.0
+  ]
+ },
+ "dressing:row:wetland-hide": {
+  "centre": [
+   -17.898,
+   -38.382
+  ],
+  "yaw_deg": 65.0,
+  "u_len": 3.7,
+  "v_len": 6.1,
+  "z": [
+   0.131,
+   3.481
+  ],
+  "radius": 42.35,
+  "to_centre_local": [
+   42.35,
+   -0.0
+  ]
+ },
+ "dressing:row:distance-board-250": {
+  "centre": [
+   24.088,
+   30.56
+  ],
+  "yaw_deg": 32.0,
+  "u_len": 1.1,
+  "v_len": 0.22,
+  "z": [
+   0.194,
+   2.944
+  ],
+  "radius": 38.91,
+  "to_centre_local": [
+   -36.62,
+   -13.15
+  ]
+ },
+ "dressing:row:distance-board-500": {
+  "centre": [
+   -30.56,
+   24.088
+  ],
+  "yaw_deg": 32.0,
+  "u_len": 0.22,
+  "v_len": 1.1,
+  "z": [
+   0.133,
+   2.883
+  ],
+  "radius": 38.91,
+  "to_centre_local": [
+   13.15,
+   -36.62
+  ]
+ },
+ "dressing:row:distance-board-750": {
+  "centre": [
+   -24.457,
+   -31.033
+  ],
+  "yaw_deg": 32.0,
+  "u_len": 1.1,
+  "v_len": 0.22,
+  "z": [
+   0.031,
+   2.781
+  ],
+  "radius": 39.51,
+  "to_centre_local": [
+   37.19,
+   13.36
+  ]
+ },
+ "dressing:row:island": {
+  "centre": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 3.75,
+  "u_len": 32.73,
+  "v_len": 32.73,
+  "z": [
+   -0.45,
+   1.06
+  ],
+  "radius": 0.0,
+  "to_centre_local": [
+   -0.0,
+   0.0
+  ]
+ }
+}

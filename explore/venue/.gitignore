@@ -1,0 +1,16 @@
+# Images, captures, renders, scratch copies of the sources and build output
+# stay out of git: they are reproduced by the scripts under tools/.
+scratch/
+captures/
+renders/
+build/
+*.png
+*.jpg
+*.jpeg
+*.exr
+*.hdr
+*.blend
+*.blend1
+*.glb
+*.mesh
+*.bin

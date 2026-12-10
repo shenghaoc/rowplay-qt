@@ -1,0 +1,6505 @@
+{
+ "blender": "5.3.0",
+ "file": "assets/replay/authored/rowing-environment.blend",
+ "collections": {
+  "rowplay-environment": {
+   "children": [
+    "land",
+    "vegetation-variants",
+    "vegetation-low",
+    "vegetation-medium",
+    "vegetation-high",
+    "vegetation-ultra"
+   ],
+   "objects": 0
+  },
+  "land": {
+   "children": [],
+   "objects": 3
+  },
+  "vegetation-variants": {
+   "children": [],
+   "objects": 6
+  },
+  "vegetation-low": {
+   "children": [],
+   "objects": 76
+  },
+  "vegetation-medium": {
+   "children": [],
+   "objects": 76
+  },
+  "vegetation-high": {
+   "children": [],
+   "objects": 76
+  },
+  "vegetation-ultra": {
+   "children": [],
+   "objects": 75
+  }
+ },
+ "objects": {
+  "environment:row:far-bank": {
+   "type": "MESH",
+   "data": "environment:row:far-bank",
+   "collections": [
+    "land"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 6480,
+   "vertices": 4320,
+   "attributes": [
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ],
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ]
+   ],
+   "slots": [
+    "preview-land"
+   ],
+   "dimensions": [
+    1360.0,
+    1360.0,
+    147.08
+   ]
+  },
+  "environment:row:reeds": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 16,
+   "vertices": 48,
+   "attributes": [
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ],
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ]
+   ],
+   "slots": [
+    "preview-vegetation"
+   ],
+   "dimensions": [
+    1.08,
+    0.84,
+    2.28
+   ]
+  },
+  "environment:row:shrub": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 300,
+   "vertices": 152,
+   "attributes": [
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ],
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ]
+   ],
+   "slots": [
+    "preview-vegetation"
+   ],
+   "dimensions": [
+    3.95,
+    5.23,
+    3.2
+   ]
+  },
+  "environment:row:shrub.island.0.20": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    3.249,
+    -8.927,
+    0.382
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.2,
+   "color": [
+    0.9,
+    0.95,
+    0.9,
+    1.0
+   ]
+  },
+  "environment:row:shrub.island.2.88": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    10.494,
+    -0.366,
+    0.274
+   ],
+   "rotation_z": 1.0472,
+   "scale": 1.1,
+   "color": [
+    0.93,
+    0.96,
+    0.9,
+    1.0
+   ]
+  },
+  "environment:row:shrub.island.3.275": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -10.161,
+    -0.889,
+    0.306
+   ],
+   "rotation_z": 2.618,
+   "scale": 1.0,
+   "color": [
+    0.92,
+    0.95,
+    0.9,
+    1.0
+   ]
+  },
+  "environment:row:terrain": {
+   "type": "MESH",
+   "data": "environment:row:terrain",
+   "collections": [
+    "land"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 13350,
+   "vertices": 6900,
+   "attributes": [
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ],
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ]
+   ],
+   "slots": [
+    "preview-land"
+   ],
+   "dimensions": [
+    502.53,
+    502.6,
+    14.33
+   ]
+  },
+  "environment:row:tree-broadleaf-a": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 559,
+   "vertices": 285,
+   "attributes": [
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ],
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ]
+   ],
+   "slots": [
+    "preview-vegetation"
+   ],
+   "dimensions": [
+    13.0,
+    10.7,
+    9.97
+   ]
+  },
+  "environment:row:tree-broadleaf-a.island.0.100": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    6.401,
+    1.129,
+    0.684
+   ],
+   "rotation_z": 0.6981,
+   "scale": 1.15,
+   "color": [
+    0.92,
+    0.95,
+    0.9,
+    1.0
+   ]
+  },
+  "environment:row:tree-broadleaf-a.island.1.262": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -4.951,
+    0.696,
+    0.805
+   ],
+   "rotation_z": 5.236,
+   "scale": 0.95,
+   "color": [
+    0.96,
+    0.96,
+    0.92,
+    1.0
+   ]
+  },
+  "environment:row:tree-broadleaf-a.island.2.235": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -8.847,
+    6.195,
+    0.242
+   ],
+   "rotation_z": 0.3491,
+   "scale": 0.9,
+   "color": [
+    0.9,
+    0.94,
+    0.9,
+    1.0
+   ]
+  },
+  "environment:row:tree-broadleaf-b": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 599,
+   "vertices": 305,
+   "attributes": [
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ],
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ]
+   ],
+   "slots": [
+    "preview-vegetation"
+   ],
+   "dimensions": [
+    13.47,
+    11.78,
+    13.08
+   ]
+  },
+  "environment:row:tree-broadleaf-b.island.0.250": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -7.518,
+    2.736,
+    0.54
+   ],
+   "rotation_z": 3.4907,
+   "scale": 1.25,
+   "color": [
+    0.95,
+    0.93,
+    0.88,
+    1.0
+   ]
+  },
+  "environment:row:tree-broadleaf-b.island.1.118": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    7.947,
+    4.225,
+    0.436
+   ],
+   "rotation_z": 2.0944,
+   "scale": 1.0,
+   "color": [
+    0.9,
+    0.92,
+    0.86,
+    1.0
+   ]
+  },
+  "environment:row:tree-broadleaf-b.island.3.8": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    0.765,
+    -5.446,
+    0.767
+   ],
+   "rotation_z": 4.1888,
+   "scale": 0.85,
+   "color": [
+    0.95,
+    0.94,
+    0.9,
+    1.0
+   ]
+  },
+  "environment:row:tree-conifer": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 132,
+   "vertices": 84,
+   "attributes": [
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ],
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ]
+   ],
+   "slots": [
+    "preview-vegetation"
+   ],
+   "dimensions": [
+    5.04,
+    5.19,
+    14.35
+   ]
+  },
+  "environment:row:tree-poplar": {
+   "type": "MESH",
+   "data": "environment:row:tree-poplar",
+   "collections": [
+    "vegetation-variants"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 379,
+   "vertices": 195,
+   "attributes": [
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ],
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ],
+    [
+     "sharp_face",
+     "FACE",
+     "BOOLEAN"
+    ]
+   ],
+   "slots": [
+    "preview-vegetation"
+   ],
+   "dimensions": [
+    3.23,
+    3.16,
+    20.68
+   ]
+  },
+  "environment:row:woodland": {
+   "type": "MESH",
+   "data": "environment:row:woodland",
+   "collections": [
+    "land"
+   ],
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_z": 0.0,
+   "scale": 1.0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "triangles": 2436,
+   "vertices": 1477,
+   "attributes": [
+    [
+     "Col",
+     "POINT",
+     "FLOAT_COLOR"
+    ],
+    [
+     "position",
+     "POINT",
+     "FLOAT_VECTOR"
+    ]
+   ],
+   "slots": [
+    "preview-land"
+   ],
+   "dimensions": [
+    346.51,
+    252.29,
+    17.45
+   ]
+  },
+  "reeds.207": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -17.5,
+    -33.376,
+    -0.086
+   ],
+   "rotation_z": 2.1978,
+   "scale": 0.8205,
+   "color": [
+    0.979,
+    0.97,
+    0.961,
+    1.0
+   ]
+  },
+  "reeds.208": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -22.41,
+    -30.003,
+    -0.07
+   ],
+   "rotation_z": 1.5079,
+   "scale": 0.9702,
+   "color": [
+    0.973,
+    0.92,
+    0.867,
+    1.0
+   ]
+  },
+  "reeds.209": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -23.675,
+    -29.452,
+    -0.016
+   ],
+   "rotation_z": 5.2114,
+   "scale": 0.8373,
+   "color": [
+    0.939,
+    0.926,
+    0.913,
+    1.0
+   ]
+  },
+  "reeds.210": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -24.822,
+    -28.411,
+    -0.005
+   ],
+   "rotation_z": 6.0957,
+   "scale": 0.9488,
+   "color": [
+    0.957,
+    0.956,
+    0.955,
+    1.0
+   ]
+  },
+  "reeds.211": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -23.548,
+    -29.783,
+    -0.003
+   ],
+   "rotation_z": 5.3718,
+   "scale": 1.0002,
+   "color": [
+    0.903,
+    0.963,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.212": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -3.342,
+    -38.751,
+    0.044
+   ],
+   "rotation_z": 5.0955,
+   "scale": 0.9489,
+   "color": [
+    1.0,
+    0.996,
+    0.948,
+    1.0
+   ]
+  },
+  "reeds.213": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -2.172,
+    -38.317,
+    0.023
+   ],
+   "rotation_z": 4.3908,
+   "scale": 0.895,
+   "color": [
+    0.903,
+    0.984,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.214": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -3.094,
+    -39.667,
+    0.159
+   ],
+   "rotation_z": 2.3052,
+   "scale": 0.8767,
+   "color": [
+    1.0,
+    0.938,
+    0.857,
+    1.0
+   ]
+  },
+  "reeds.215": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -10.051,
+    -35.572,
+    -0.118
+   ],
+   "rotation_z": 0.5026,
+   "scale": 1.0793,
+   "color": [
+    0.982,
+    0.934,
+    0.887,
+    1.0
+   ]
+  },
+  "reeds.216": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -21.298,
+    -30.115,
+    -0.14
+   ],
+   "rotation_z": 0.021,
+   "scale": 0.8001,
+   "color": [
+    0.948,
+    0.977,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.217": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -16.591,
+    -33.076,
+    -0.153
+   ],
+   "rotation_z": 1.6857,
+   "scale": 0.8316,
+   "color": [
+    1.0,
+    0.987,
+    0.923,
+    1.0
+   ]
+  },
+  "reeds.218": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -32.76,
+    -20.865,
+    0.033
+   ],
+   "rotation_z": 0.941,
+   "scale": 0.8052,
+   "color": [
+    0.988,
+    0.995,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.219": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -31.462,
+    -19.619,
+    -0.06
+   ],
+   "rotation_z": 2.2288,
+   "scale": 0.9445,
+   "color": [
+    0.909,
+    0.963,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.220": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -32.293,
+    -20.628,
+    0.01
+   ],
+   "rotation_z": 5.3212,
+   "scale": 0.8819,
+   "color": [
+    0.969,
+    0.974,
+    0.978,
+    1.0
+   ]
+  },
+  "reeds.221": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -30.078,
+    -20.395,
+    -0.143
+   ],
+   "rotation_z": 5.7093,
+   "scale": 1.1413,
+   "color": [
+    0.892,
+    0.88,
+    0.869,
+    1.0
+   ]
+  },
+  "reeds.222": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -29.506,
+    -19.587,
+    -0.233
+   ],
+   "rotation_z": 1.6565,
+   "scale": 0.9899,
+   "color": [
+    1.0,
+    0.98,
+    0.895,
+    1.0
+   ]
+  },
+  "reeds.223": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -29.816,
+    -22.194,
+    -0.07
+   ],
+   "rotation_z": 6.067,
+   "scale": 0.9759,
+   "color": [
+    0.898,
+    0.927,
+    0.956,
+    1.0
+   ]
+  },
+  "reeds.224": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -9.961,
+    -36.505,
+    -0.027
+   ],
+   "rotation_z": 3.7529,
+   "scale": 1.0781,
+   "color": [
+    0.871,
+    0.939,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.225": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -28.08,
+    -24.353,
+    -0.066
+   ],
+   "rotation_z": 5.4542,
+   "scale": 1.0764,
+   "color": [
+    0.865,
+    0.881,
+    0.896,
+    1.0
+   ]
+  },
+  "reeds.226": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -4.366,
+    -38.982,
+    0.056
+   ],
+   "rotation_z": 2.3988,
+   "scale": 1.0588,
+   "color": [
+    0.954,
+    0.894,
+    0.833,
+    1.0
+   ]
+  },
+  "reeds.227": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -4.725,
+    -36.866,
+    -0.031
+   ],
+   "rotation_z": 3.1796,
+   "scale": 1.1063,
+   "color": [
+    0.925,
+    0.958,
+    0.991,
+    1.0
+   ]
+  },
+  "reeds.228": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -4.999,
+    -38.893,
+    0.048
+   ],
+   "rotation_z": 3.0109,
+   "scale": 1.1575,
+   "color": [
+    0.955,
+    0.946,
+    0.938,
+    1.0
+   ]
+  },
+  "reeds.229": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -3.719,
+    -39.021,
+    0.064
+   ],
+   "rotation_z": 5.1036,
+   "scale": 1.113,
+   "color": [
+    0.909,
+    0.882,
+    0.855,
+    1.0
+   ]
+  },
+  "reeds.230": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -2.263,
+    -38.612,
+    0.041
+   ],
+   "rotation_z": 1.3444,
+   "scale": 0.971,
+   "color": [
+    1.0,
+    0.986,
+    0.928,
+    1.0
+   ]
+  },
+  "reeds.231": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -31.544,
+    -20.772,
+    0.0
+   ],
+   "rotation_z": 2.6115,
+   "scale": 1.1687,
+   "color": [
+    0.934,
+    0.995,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.232": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -29.179,
+    -22.954,
+    -0.076
+   ],
+   "rotation_z": 5.7999,
+   "scale": 1.1289,
+   "color": [
+    0.841,
+    0.916,
+    0.992,
+    1.0
+   ]
+  },
+  "reeds.233": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -15.216,
+    -34.288,
+    -0.097
+   ],
+   "rotation_z": 6.1483,
+   "scale": 0.9201,
+   "color": [
+    0.986,
+    0.958,
+    0.931,
+    1.0
+   ]
+  },
+  "reeds.234": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -15.462,
+    -34.513,
+    -0.067
+   ],
+   "rotation_z": 2.2597,
+   "scale": 0.8177,
+   "color": [
+    0.956,
+    0.995,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.235": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -4.137,
+    -37.334,
+    0.001
+   ],
+   "rotation_z": 5.1064,
+   "scale": 1.1744,
+   "color": [
+    0.915,
+    0.961,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.236": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -4.938,
+    -37.509,
+    0.002
+   ],
+   "rotation_z": 5.8019,
+   "scale": 1.0552,
+   "color": [
+    0.926,
+    0.944,
+    0.962,
+    1.0
+   ]
+  },
+  "reeds.237": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -7.909,
+    -35.497,
+    -0.15
+   ],
+   "rotation_z": 1.835,
+   "scale": 0.9499,
+   "color": [
+    0.877,
+    0.911,
+    0.945,
+    1.0
+   ]
+  },
+  "reeds.238": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -30.047,
+    -19.532,
+    -0.191
+   ],
+   "rotation_z": 5.6667,
+   "scale": 0.9546,
+   "color": [
+    0.914,
+    0.959,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.239": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -31.637,
+    -20.076,
+    -0.019
+   ],
+   "rotation_z": 2.6606,
+   "scale": 1.193,
+   "color": [
+    0.802,
+    0.81,
+    0.819,
+    1.0
+   ]
+  },
+  "reeds.240": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -26.826,
+    -25.983,
+    -0.037
+   ],
+   "rotation_z": 3.2675,
+   "scale": 0.9906,
+   "color": [
+    0.965,
+    0.937,
+    0.908,
+    1.0
+   ]
+  },
+  "reeds.241": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -35.493,
+    -18.576,
+    0.313
+   ],
+   "rotation_z": 2.532,
+   "scale": 1.1245,
+   "color": [
+    0.958,
+    0.914,
+    0.871,
+    1.0
+   ]
+  },
+  "reeds.242": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -32.731,
+    -16.879,
+    -0.119
+   ],
+   "rotation_z": 5.2857,
+   "scale": 1.1754,
+   "color": [
+    0.978,
+    0.951,
+    0.925,
+    1.0
+   ]
+  },
+  "reeds.243": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -33.114,
+    -18.634,
+    0.021
+   ],
+   "rotation_z": 2.1815,
+   "scale": 0.8986,
+   "color": [
+    0.963,
+    0.952,
+    0.941,
+    1.0
+   ]
+  },
+  "reeds.244": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -3.459,
+    -37.584,
+    0.005
+   ],
+   "rotation_z": 2.2852,
+   "scale": 1.1754,
+   "color": [
+    0.957,
+    0.986,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.245": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -1.941,
+    -37.685,
+    0.014
+   ],
+   "rotation_z": 0.5965,
+   "scale": 1.0629,
+   "color": [
+    0.923,
+    0.898,
+    0.873,
+    1.0
+   ]
+  },
+  "reeds.246": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -7.702,
+    -35.734,
+    -0.128
+   ],
+   "rotation_z": 4.8716,
+   "scale": 1.0185,
+   "color": [
+    0.926,
+    0.888,
+    0.851,
+    1.0
+   ]
+  },
+  "reeds.247": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -7.761,
+    -36.651,
+    -0.035
+   ],
+   "rotation_z": 4.2068,
+   "scale": 0.8272,
+   "color": [
+    1.0,
+    0.939,
+    0.861,
+    1.0
+   ]
+  },
+  "reeds.248": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -6.515,
+    -37.05,
+    -0.002
+   ],
+   "rotation_z": 1.0717,
+   "scale": 1.1703,
+   "color": [
+    0.95,
+    0.963,
+    0.976,
+    1.0
+   ]
+  },
+  "reeds.249": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -11.552,
+    -36.057,
+    -0.041
+   ],
+   "rotation_z": 5.814,
+   "scale": 0.9625,
+   "color": [
+    0.976,
+    0.952,
+    0.928,
+    1.0
+   ]
+  },
+  "reeds.250": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -27.981,
+    -23.354,
+    -0.142
+   ],
+   "rotation_z": 2.2745,
+   "scale": 0.9176,
+   "color": [
+    0.899,
+    0.971,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.251": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -26.932,
+    -23.366,
+    -0.217
+   ],
+   "rotation_z": 0.8705,
+   "scale": 0.8205,
+   "color": [
+    0.914,
+    0.944,
+    0.974,
+    1.0
+   ]
+  },
+  "reeds.252": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -27.103,
+    -24.879,
+    -0.098
+   ],
+   "rotation_z": 5.6838,
+   "scale": 0.8379,
+   "color": [
+    0.975,
+    0.955,
+    0.935,
+    1.0
+   ]
+  },
+  "reeds.253": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -6.098,
+    -36.48,
+    -0.061
+   ],
+   "rotation_z": 1.8025,
+   "scale": 0.9954,
+   "color": [
+    0.983,
+    0.993,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.254": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -5.099,
+    -36.231,
+    -0.092
+   ],
+   "rotation_z": 3.4991,
+   "scale": 0.8328,
+   "color": [
+    0.965,
+    0.96,
+    0.954,
+    1.0
+   ]
+  },
+  "reeds.255": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -5.67,
+    -35.604,
+    -0.152
+   ],
+   "rotation_z": 2.9138,
+   "scale": 0.9735,
+   "color": [
+    0.951,
+    0.983,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.256": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -26.156,
+    -23.79,
+    -0.242
+   ],
+   "rotation_z": 2.7279,
+   "scale": 0.93,
+   "color": [
+    0.806,
+    0.836,
+    0.865,
+    1.0
+   ]
+  },
+  "reeds.257": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -27.056,
+    -24.938,
+    -0.097
+   ],
+   "rotation_z": 2.0302,
+   "scale": 0.8233,
+   "color": [
+    0.946,
+    0.957,
+    0.968,
+    1.0
+   ]
+  },
+  "reeds.258": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -27.531,
+    -24.981,
+    -0.06
+   ],
+   "rotation_z": 1.1132,
+   "scale": 0.9818,
+   "color": [
+    0.931,
+    0.932,
+    0.933,
+    1.0
+   ]
+  },
+  "reeds.259": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -27.599,
+    -25.974,
+    -0.0
+   ],
+   "rotation_z": 2.6749,
+   "scale": 1.0139,
+   "color": [
+    1.0,
+    0.969,
+    0.924,
+    1.0
+   ]
+  },
+  "reeds.281": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -19.837,
+    31.507,
+    -0.041
+   ],
+   "rotation_z": 3.7425,
+   "scale": 0.8186,
+   "color": [
+    0.964,
+    0.973,
+    0.981,
+    1.0
+   ]
+  },
+  "reeds.282": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -17.2,
+    33.284,
+    0.007
+   ],
+   "rotation_z": 6.2543,
+   "scale": 0.8515,
+   "color": [
+    0.951,
+    0.966,
+    0.982,
+    1.0
+   ]
+  },
+  "reeds.283": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -12.212,
+    34.741,
+    -0.13
+   ],
+   "rotation_z": 4.7995,
+   "scale": 0.878,
+   "color": [
+    1.0,
+    0.994,
+    0.954,
+    1.0
+   ]
+  },
+  "reeds.284": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -26.754,
+    25.658,
+    -0.108
+   ],
+   "rotation_z": 3.5931,
+   "scale": 1.0565,
+   "color": [
+    0.924,
+    0.982,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.285": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -33.286,
+    14.888,
+    -0.348
+   ],
+   "rotation_z": 2.1841,
+   "scale": 1.0783,
+   "color": [
+    0.925,
+    0.909,
+    0.893,
+    1.0
+   ]
+  },
+  "reeds.286": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -21.689,
+    29.03,
+    -0.332
+   ],
+   "rotation_z": 3.7689,
+   "scale": 0.908,
+   "color": [
+    0.906,
+    0.969,
+    1.0,
+    1.0
+   ]
+  },
+  "reeds.287": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    36.235,
+    6.008,
+    -0.21
+   ],
+   "rotation_z": 3.8411,
+   "scale": 0.9459,
+   "color": [
+    0.99,
+    0.984,
+    0.978,
+    1.0
+   ]
+  },
+  "reeds.288": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -34.083,
+    -14.045,
+    -0.2
+   ],
+   "rotation_z": 3.5897,
+   "scale": 0.9116,
+   "color": [
+    0.944,
+    0.956,
+    0.968,
+    1.0
+   ]
+  },
+  "reeds.289": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    32.317,
+    18.51,
+    -0.11
+   ],
+   "rotation_z": 5.4663,
+   "scale": 1.0636,
+   "color": [
+    1.0,
+    0.987,
+    0.952,
+    1.0
+   ]
+  },
+  "reeds.290": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -36.096,
+    -6.519,
+    -0.15
+   ],
+   "rotation_z": 0.1975,
+   "scale": 0.9633,
+   "color": [
+    1.0,
+    0.984,
+    0.966,
+    1.0
+   ]
+  },
+  "reeds.291": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    2.172,
+    37.228,
+    0.001
+   ],
+   "rotation_z": 2.6972,
+   "scale": 1.0085,
+   "color": [
+    0.931,
+    0.899,
+    0.867,
+    1.0
+   ]
+  },
+  "reeds.292": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    37.066,
+    4.685,
+    -0.04
+   ],
+   "rotation_z": 2.4942,
+   "scale": 0.8081,
+   "color": [
+    0.844,
+    0.911,
+    0.977,
+    1.0
+   ]
+  },
+  "reeds.293": {
+   "type": "MESH",
+   "data": "environment:row:reeds",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -33.933,
+    13.462,
+    -0.316
+   ],
+   "rotation_z": 5.443,
+   "scale": 0.8681,
+   "color": [
+    1.0,
+    0.997,
+    0.971,
+    1.0
+   ]
+  },
+  "shrub.046": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    117.078,
+    -55.006,
+    3.676
+   ],
+   "rotation_z": 0.8514,
+   "scale": 1.268,
+   "color": [
+    1.0,
+    0.998,
+    0.989,
+    1.0
+   ]
+  },
+  "shrub.047": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    117.716,
+    -47.69,
+    3.884
+   ],
+   "rotation_z": 5.7075,
+   "scale": 1.0872,
+   "color": [
+    0.922,
+    0.949,
+    0.976,
+    1.0
+   ]
+  },
+  "shrub.048": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    116.21,
+    -41.354,
+    3.832
+   ],
+   "rotation_z": 2.5551,
+   "scale": 1.0072,
+   "color": [
+    0.938,
+    0.915,
+    0.893,
+    1.0
+   ]
+  },
+  "shrub.049": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    115.926,
+    -34.854,
+    3.773
+   ],
+   "rotation_z": 3.0954,
+   "scale": 1.0333,
+   "color": [
+    0.888,
+    0.874,
+    0.861,
+    1.0
+   ]
+  },
+  "shrub.050": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    117.761,
+    -30.256,
+    3.892
+   ],
+   "rotation_z": 0.5414,
+   "scale": 1.2808,
+   "color": [
+    0.959,
+    0.936,
+    0.912,
+    1.0
+   ]
+  },
+  "shrub.051": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    116.197,
+    -25.15,
+    3.804
+   ],
+   "rotation_z": 6.1316,
+   "scale": 1.1016,
+   "color": [
+    0.927,
+    0.914,
+    0.901,
+    1.0
+   ]
+  },
+  "shrub.052": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    119.653,
+    -18.803,
+    3.992
+   ],
+   "rotation_z": 1.7138,
+   "scale": 1.2161,
+   "color": [
+    0.957,
+    0.977,
+    0.997,
+    1.0
+   ]
+  },
+  "shrub.053": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    119.633,
+    -12.392,
+    3.954
+   ],
+   "rotation_z": 4.1259,
+   "scale": 1.0489,
+   "color": [
+    0.954,
+    0.963,
+    0.972,
+    1.0
+   ]
+  },
+  "shrub.054": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    122.741,
+    -7.363,
+    4.167
+   ],
+   "rotation_z": 6.0362,
+   "scale": 1.2686,
+   "color": [
+    0.968,
+    0.98,
+    0.992,
+    1.0
+   ]
+  },
+  "shrub.055": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    121.271,
+    -3.242,
+    4.005
+   ],
+   "rotation_z": 4.7954,
+   "scale": 0.998,
+   "color": [
+    0.918,
+    0.908,
+    0.898,
+    1.0
+   ]
+  },
+  "shrub.056": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    137.851,
+    14.385,
+    5.814
+   ],
+   "rotation_z": 0.664,
+   "scale": 1.3837,
+   "color": [
+    0.995,
+    0.946,
+    0.897,
+    1.0
+   ]
+  },
+  "shrub.057": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    140.342,
+    19.345,
+    6.101
+   ],
+   "rotation_z": 2.692,
+   "scale": 1.0887,
+   "color": [
+    0.976,
+    0.96,
+    0.943,
+    1.0
+   ]
+  },
+  "shrub.058": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    140.552,
+    25.343,
+    6.099
+   ],
+   "rotation_z": 1.6585,
+   "scale": 1.3864,
+   "color": [
+    0.878,
+    0.905,
+    0.933,
+    1.0
+   ]
+  },
+  "shrub.059": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    141.541,
+    33.04,
+    6.033
+   ],
+   "rotation_z": 3.5811,
+   "scale": 1.2697,
+   "color": [
+    0.975,
+    0.967,
+    0.959,
+    1.0
+   ]
+  },
+  "shrub.060": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    139.49,
+    39.731,
+    5.662
+   ],
+   "rotation_z": 1.869,
+   "scale": 1.1245,
+   "color": [
+    0.96,
+    0.988,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.061": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    139.08,
+    44.58,
+    5.545
+   ],
+   "rotation_z": 2.2011,
+   "scale": 0.9649,
+   "color": [
+    0.924,
+    0.929,
+    0.934,
+    1.0
+   ]
+  },
+  "shrub.062": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    135.541,
+    50.548,
+    5.144
+   ],
+   "rotation_z": 5.004,
+   "scale": 1.2662,
+   "color": [
+    0.977,
+    0.963,
+    0.95,
+    1.0
+   ]
+  },
+  "shrub.063": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    133.277,
+    57.426,
+    4.978
+   ],
+   "rotation_z": 3.3404,
+   "scale": 0.9825,
+   "color": [
+    0.874,
+    0.834,
+    0.793,
+    1.0
+   ]
+  },
+  "shrub.064": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    130.263,
+    63.105,
+    4.969
+   ],
+   "rotation_z": 2.3325,
+   "scale": 0.98,
+   "color": [
+    0.995,
+    0.983,
+    0.971,
+    1.0
+   ]
+  },
+  "shrub.065": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    126.008,
+    66.933,
+    4.934
+   ],
+   "rotation_z": 5.1399,
+   "scale": 0.9152,
+   "color": [
+    0.919,
+    0.964,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.066": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    123.926,
+    70.585,
+    5.01
+   ],
+   "rotation_z": 0.95,
+   "scale": 1.2014,
+   "color": [
+    0.974,
+    0.981,
+    0.988,
+    1.0
+   ]
+  },
+  "shrub.067": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    92.16,
+    72.403,
+    4.126
+   ],
+   "rotation_z": 2.5123,
+   "scale": 1.2015,
+   "color": [
+    0.906,
+    0.954,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.068": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    86.917,
+    76.325,
+    4.064
+   ],
+   "rotation_z": 6.0036,
+   "scale": 1.1971,
+   "color": [
+    0.886,
+    0.877,
+    0.868,
+    1.0
+   ]
+  },
+  "shrub.069": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    80.383,
+    80.06,
+    3.997
+   ],
+   "rotation_z": 2.244,
+   "scale": 1.1572,
+   "color": [
+    0.889,
+    0.908,
+    0.926,
+    1.0
+   ]
+  },
+  "shrub.070": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    75.49,
+    82.78,
+    3.906
+   ],
+   "rotation_z": 6.2413,
+   "scale": 1.3198,
+   "color": [
+    0.931,
+    0.947,
+    0.964,
+    1.0
+   ]
+  },
+  "shrub.071": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    70.461,
+    88.142,
+    4.031
+   ],
+   "rotation_z": 4.2625,
+   "scale": 0.9658,
+   "color": [
+    0.932,
+    0.999,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.072": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    66.449,
+    93.869,
+    4.275
+   ],
+   "rotation_z": 5.8148,
+   "scale": 0.966,
+   "color": [
+    0.945,
+    0.933,
+    0.92,
+    1.0
+   ]
+  },
+  "shrub.073": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    67.207,
+    132.308,
+    7.521
+   ],
+   "rotation_z": 3.097,
+   "scale": 1.29,
+   "color": [
+    0.967,
+    0.968,
+    0.969,
+    1.0
+   ]
+  },
+  "shrub.074": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    62.423,
+    134.845,
+    7.436
+   ],
+   "rotation_z": 3.2734,
+   "scale": 1.1214,
+   "color": [
+    0.867,
+    0.859,
+    0.852,
+    1.0
+   ]
+  },
+  "shrub.075": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    59.398,
+    140.021,
+    7.788
+   ],
+   "rotation_z": 0.3553,
+   "scale": 1.2832,
+   "color": [
+    1.0,
+    0.953,
+    0.89,
+    1.0
+   ]
+  },
+  "shrub.076": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    53.493,
+    144.128,
+    7.907
+   ],
+   "rotation_z": 6.123,
+   "scale": 1.3106,
+   "color": [
+    0.904,
+    0.868,
+    0.833,
+    1.0
+   ]
+  },
+  "shrub.077": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    47.471,
+    145.623,
+    7.871
+   ],
+   "rotation_z": 6.0993,
+   "scale": 1.3114,
+   "color": [
+    0.9,
+    0.897,
+    0.895,
+    1.0
+   ]
+  },
+  "shrub.078": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    42.195,
+    147.886,
+    7.957
+   ],
+   "rotation_z": 5.748,
+   "scale": 1.2445,
+   "color": [
+    0.871,
+    0.893,
+    0.915,
+    1.0
+   ]
+  },
+  "shrub.079": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    37.457,
+    148.288,
+    7.867
+   ],
+   "rotation_z": 4.4746,
+   "scale": 1.1531,
+   "color": [
+    0.979,
+    0.955,
+    0.932,
+    1.0
+   ]
+  },
+  "shrub.080": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -46.755,
+    118.04,
+    5.174
+   ],
+   "rotation_z": 2.4706,
+   "scale": 1.1253,
+   "color": [
+    0.961,
+    0.964,
+    0.967,
+    1.0
+   ]
+  },
+  "shrub.081": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -52.138,
+    113.865,
+    5.056
+   ],
+   "rotation_z": 5.669,
+   "scale": 1.2311,
+   "color": [
+    0.971,
+    0.97,
+    0.969,
+    1.0
+   ]
+  },
+  "shrub.082": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -56.091,
+    112.359,
+    5.07
+   ],
+   "rotation_z": 6.2302,
+   "scale": 1.1169,
+   "color": [
+    0.923,
+    0.971,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.083": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -59.313,
+    109.549,
+    4.989
+   ],
+   "rotation_z": 0.3977,
+   "scale": 1.0425,
+   "color": [
+    0.999,
+    0.929,
+    0.858,
+    1.0
+   ]
+  },
+  "shrub.084": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -62.969,
+    106.565,
+    5.026
+   ],
+   "rotation_z": 1.0305,
+   "scale": 1.0406,
+   "color": [
+    0.995,
+    0.991,
+    0.987,
+    1.0
+   ]
+  },
+  "shrub.085": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -68.88,
+    104.291,
+    5.148
+   ],
+   "rotation_z": 2.2376,
+   "scale": 1.2805,
+   "color": [
+    0.916,
+    0.884,
+    0.851,
+    1.0
+   ]
+  },
+  "shrub.086": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -73.467,
+    102.093,
+    5.172
+   ],
+   "rotation_z": 4.3946,
+   "scale": 0.9819,
+   "color": [
+    0.977,
+    0.999,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.087": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -77.524,
+    99.518,
+    5.126
+   ],
+   "rotation_z": 5.4018,
+   "scale": 1.2705,
+   "color": [
+    0.92,
+    0.923,
+    0.926,
+    1.0
+   ]
+  },
+  "shrub.088": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -84.916,
+    96.745,
+    5.153
+   ],
+   "rotation_z": 3.662,
+   "scale": 1.2371,
+   "color": [
+    0.971,
+    0.958,
+    0.945,
+    1.0
+   ]
+  },
+  "shrub.089": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -83.646,
+    75.517,
+    3.523
+   ],
+   "rotation_z": 4.5622,
+   "scale": 1.182,
+   "color": [
+    0.948,
+    0.945,
+    0.941,
+    1.0
+   ]
+  },
+  "shrub.090": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -85.693,
+    71.644,
+    3.337
+   ],
+   "rotation_z": 2.9612,
+   "scale": 1.0059,
+   "color": [
+    0.983,
+    0.983,
+    0.983,
+    1.0
+   ]
+  },
+  "shrub.091": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -87.743,
+    67.503,
+    3.1
+   ],
+   "rotation_z": 4.2445,
+   "scale": 1.0863,
+   "color": [
+    1.0,
+    0.987,
+    0.96,
+    1.0
+   ]
+  },
+  "shrub.092": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -90.415,
+    62.459,
+    2.937
+   ],
+   "rotation_z": 2.202,
+   "scale": 1.3528,
+   "color": [
+    0.969,
+    0.967,
+    0.965,
+    1.0
+   ]
+  },
+  "shrub.093": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -94.258,
+    57.414,
+    2.888
+   ],
+   "rotation_z": 5.5798,
+   "scale": 1.1574,
+   "color": [
+    0.974,
+    0.917,
+    0.86,
+    1.0
+   ]
+  },
+  "shrub.094": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -98.451,
+    51.967,
+    2.868
+   ],
+   "rotation_z": 2.4163,
+   "scale": 0.9924,
+   "color": [
+    1.0,
+    0.963,
+    0.897,
+    1.0
+   ]
+  },
+  "shrub.095": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -101.095,
+    46.551,
+    2.994
+   ],
+   "rotation_z": 3.8721,
+   "scale": 1.0025,
+   "color": [
+    0.944,
+    0.944,
+    0.944,
+    1.0
+   ]
+  },
+  "shrub.096": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -107.389,
+    42.939,
+    3.374
+   ],
+   "rotation_z": 3.1082,
+   "scale": 1.1141,
+   "color": [
+    0.811,
+    0.789,
+    0.767,
+    1.0
+   ]
+  },
+  "shrub.097": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -142.209,
+    33.757,
+    7.294
+   ],
+   "rotation_z": 5.855,
+   "scale": 1.3268,
+   "color": [
+    0.997,
+    0.973,
+    0.948,
+    1.0
+   ]
+  },
+  "shrub.098": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -142.344,
+    28.764,
+    7.212
+   ],
+   "rotation_z": 3.7594,
+   "scale": 1.2825,
+   "color": [
+    0.991,
+    0.977,
+    0.963,
+    1.0
+   ]
+  },
+  "shrub.099": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -140.955,
+    23.386,
+    6.926
+   ],
+   "rotation_z": 3.994,
+   "scale": 1.0995,
+   "color": [
+    0.973,
+    0.934,
+    0.895,
+    1.0
+   ]
+  },
+  "shrub.100": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -142.625,
+    18.665,
+    6.952
+   ],
+   "rotation_z": 4.5872,
+   "scale": 0.9039,
+   "color": [
+    0.994,
+    0.973,
+    0.951,
+    1.0
+   ]
+  },
+  "shrub.101": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -139.793,
+    14.015,
+    6.603
+   ],
+   "rotation_z": 0.4632,
+   "scale": 1.1808,
+   "color": [
+    0.987,
+    0.968,
+    0.949,
+    1.0
+   ]
+  },
+  "shrub.102": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -138.877,
+    7.843,
+    6.244
+   ],
+   "rotation_z": 0.054,
+   "scale": 1.1059,
+   "color": [
+    0.899,
+    0.883,
+    0.866,
+    1.0
+   ]
+  },
+  "shrub.103": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -138.409,
+    1.999,
+    5.987
+   ],
+   "rotation_z": 5.7025,
+   "scale": 1.2847,
+   "color": [
+    0.842,
+    0.831,
+    0.819,
+    1.0
+   ]
+  },
+  "shrub.104": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -138.676,
+    -4.272,
+    5.683
+   ],
+   "rotation_z": 5.0201,
+   "scale": 1.3131,
+   "color": [
+    0.888,
+    0.897,
+    0.907,
+    1.0
+   ]
+  },
+  "shrub.105": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -137.112,
+    -10.691,
+    5.296
+   ],
+   "rotation_z": 1.2147,
+   "scale": 1.1044,
+   "color": [
+    1.0,
+    0.981,
+    0.954,
+    1.0
+   ]
+  },
+  "shrub.106": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -118.205,
+    -21.078,
+    4.373
+   ],
+   "rotation_z": 3.5164,
+   "scale": 1.2623,
+   "color": [
+    0.968,
+    0.938,
+    0.909,
+    1.0
+   ]
+  },
+  "shrub.107": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -116.555,
+    -26.142,
+    4.246
+   ],
+   "rotation_z": 4.0516,
+   "scale": 0.9761,
+   "color": [
+    0.948,
+    0.953,
+    0.958,
+    1.0
+   ]
+  },
+  "shrub.108": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -118.11,
+    -32.609,
+    4.193
+   ],
+   "rotation_z": 3.7966,
+   "scale": 1.0668,
+   "color": [
+    0.847,
+    0.882,
+    0.917,
+    1.0
+   ]
+  },
+  "shrub.109": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -116.666,
+    -38.321,
+    4.085
+   ],
+   "rotation_z": 5.8371,
+   "scale": 0.9844,
+   "color": [
+    0.97,
+    0.995,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.110": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -119.026,
+    -44.331,
+    4.073
+   ],
+   "rotation_z": 5.5354,
+   "scale": 1.0607,
+   "color": [
+    0.922,
+    0.946,
+    0.969,
+    1.0
+   ]
+  },
+  "shrub.111": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -117.232,
+    -48.486,
+    3.781
+   ],
+   "rotation_z": 4.6916,
+   "scale": 1.1675,
+   "color": [
+    0.882,
+    0.871,
+    0.859,
+    1.0
+   ]
+  },
+  "shrub.118": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    44.888,
+    -18.475,
+    0.57
+   ],
+   "rotation_z": 5.1467,
+   "scale": 0.5689,
+   "color": [
+    1.0,
+    0.953,
+    0.899,
+    1.0
+   ]
+  },
+  "shrub.119": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    44.741,
+    -21.273,
+    0.495
+   ],
+   "rotation_z": 0.4485,
+   "scale": 0.6137,
+   "color": [
+    0.865,
+    0.868,
+    0.872,
+    1.0
+   ]
+  },
+  "shrub.120": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    43.798,
+    -18.618,
+    0.537
+   ],
+   "rotation_z": 2.8849,
+   "scale": 0.8347,
+   "color": [
+    0.96,
+    0.983,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.121": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    46.868,
+    -10.482,
+    0.8
+   ],
+   "rotation_z": 4.1566,
+   "scale": 0.5817,
+   "color": [
+    0.991,
+    0.947,
+    0.902,
+    1.0
+   ]
+  },
+  "shrub.122": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    45.919,
+    -10.741,
+    0.771
+   ],
+   "rotation_z": 1.3138,
+   "scale": 0.5717,
+   "color": [
+    1.0,
+    0.957,
+    0.893,
+    1.0
+   ]
+  },
+  "shrub.123": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    47.038,
+    -10.534,
+    0.802
+   ],
+   "rotation_z": 3.3309,
+   "scale": 0.5589,
+   "color": [
+    0.853,
+    0.919,
+    0.985,
+    1.0
+   ]
+  },
+  "shrub.124": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    45.338,
+    -10.485,
+    0.783
+   ],
+   "rotation_z": 3.2506,
+   "scale": 0.577,
+   "color": [
+    0.953,
+    0.975,
+    0.997,
+    1.0
+   ]
+  },
+  "shrub.125": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    45.69,
+    -2.232,
+    1.028
+   ],
+   "rotation_z": 2.1142,
+   "scale": 0.6527,
+   "color": [
+    0.976,
+    0.994,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.126": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    47.243,
+    -1.988,
+    1.052
+   ],
+   "rotation_z": 1.2866,
+   "scale": 0.7209,
+   "color": [
+    0.966,
+    0.941,
+    0.916,
+    1.0
+   ]
+  },
+  "shrub.127": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    44.361,
+    -1.081,
+    1.042
+   ],
+   "rotation_z": 3.4231,
+   "scale": 0.833,
+   "color": [
+    1.0,
+    0.994,
+    0.985,
+    1.0
+   ]
+  },
+  "shrub.128": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    46.778,
+    7.675,
+    1.225
+   ],
+   "rotation_z": 4.9255,
+   "scale": 0.8449,
+   "color": [
+    1.0,
+    0.997,
+    0.986,
+    1.0
+   ]
+  },
+  "shrub.129": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    45.22,
+    7.902,
+    1.209
+   ],
+   "rotation_z": 3.6911,
+   "scale": 0.6675,
+   "color": [
+    0.8,
+    0.812,
+    0.824,
+    1.0
+   ]
+  },
+  "shrub.130": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    44.791,
+    6.88,
+    1.193
+   ],
+   "rotation_z": 4.5426,
+   "scale": 0.8245,
+   "color": [
+    0.993,
+    0.978,
+    0.962,
+    1.0
+   ]
+  },
+  "shrub.131": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    47.036,
+    6.869,
+    1.231
+   ],
+   "rotation_z": 5.2846,
+   "scale": 0.7878,
+   "color": [
+    0.873,
+    0.939,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.132": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    44.574,
+    18.121,
+    1.362
+   ],
+   "rotation_z": 2.9354,
+   "scale": 0.8005,
+   "color": [
+    0.938,
+    0.949,
+    0.96,
+    1.0
+   ]
+  },
+  "shrub.133": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    43.455,
+    16.123,
+    1.333
+   ],
+   "rotation_z": 0.5751,
+   "scale": 0.5847,
+   "color": [
+    0.903,
+    0.929,
+    0.955,
+    1.0
+   ]
+  },
+  "shrub.134": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    39.606,
+    24.973,
+    1.335
+   ],
+   "rotation_z": 2.2276,
+   "scale": 0.6959,
+   "color": [
+    0.941,
+    0.95,
+    0.958,
+    1.0
+   ]
+  },
+  "shrub.135": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    39.466,
+    24.177,
+    1.339
+   ],
+   "rotation_z": 5.2159,
+   "scale": 0.6304,
+   "color": [
+    0.936,
+    0.941,
+    0.946,
+    1.0
+   ]
+  },
+  "shrub.136": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    40.857,
+    24.888,
+    1.349
+   ],
+   "rotation_z": 4.1066,
+   "scale": 0.8278,
+   "color": [
+    0.981,
+    0.987,
+    0.993,
+    1.0
+   ]
+  },
+  "shrub.137": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    36.923,
+    32.32,
+    1.177
+   ],
+   "rotation_z": 1.8128,
+   "scale": 0.6503,
+   "color": [
+    0.917,
+    0.952,
+    0.986,
+    1.0
+   ]
+  },
+  "shrub.138": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    35.85,
+    31.937,
+    1.144
+   ],
+   "rotation_z": 1.8653,
+   "scale": 0.8137,
+   "color": [
+    0.768,
+    0.788,
+    0.808,
+    1.0
+   ]
+  },
+  "shrub.139": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    37.933,
+    32.264,
+    1.209
+   ],
+   "rotation_z": 2.0934,
+   "scale": 0.6484,
+   "color": [
+    0.773,
+    0.763,
+    0.754,
+    1.0
+   ]
+  },
+  "shrub.140": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    24.762,
+    37.912,
+    1.123
+   ],
+   "rotation_z": 4.5495,
+   "scale": 0.8381,
+   "color": [
+    0.934,
+    0.969,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.141": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    24.704,
+    38.713,
+    1.143
+   ],
+   "rotation_z": 3.4828,
+   "scale": 0.7587,
+   "color": [
+    0.972,
+    0.955,
+    0.937,
+    1.0
+   ]
+  },
+  "shrub.142": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    23.668,
+    36.811,
+    1.123
+   ],
+   "rotation_z": 4.8469,
+   "scale": 0.5655,
+   "color": [
+    0.843,
+    0.85,
+    0.858,
+    1.0
+   ]
+  },
+  "shrub.143": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    24.782,
+    37.739,
+    1.118
+   ],
+   "rotation_z": 5.3757,
+   "scale": 0.7911,
+   "color": [
+    0.96,
+    0.949,
+    0.939,
+    1.0
+   ]
+  },
+  "shrub.144": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    17.956,
+    40.214,
+    1.313
+   ],
+   "rotation_z": 3.7344,
+   "scale": 0.6069,
+   "color": [
+    0.921,
+    0.957,
+    0.993,
+    1.0
+   ]
+  },
+  "shrub.145": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    19.235,
+    40.355,
+    1.308
+   ],
+   "rotation_z": 5.7472,
+   "scale": 0.8231,
+   "color": [
+    0.98,
+    0.961,
+    0.942,
+    1.0
+   ]
+  },
+  "shrub.146": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    17.958,
+    40.229,
+    1.313
+   ],
+   "rotation_z": 3.4179,
+   "scale": 0.7641,
+   "color": [
+    0.96,
+    0.959,
+    0.958,
+    1.0
+   ]
+  },
+  "shrub.147": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    17.293,
+    41.856,
+    1.316
+   ],
+   "rotation_z": 6.0376,
+   "scale": 0.5795,
+   "color": [
+    0.893,
+    0.936,
+    0.979,
+    1.0
+   ]
+  },
+  "shrub.148": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    10.443,
+    43.52,
+    1.314
+   ],
+   "rotation_z": 2.9276,
+   "scale": 0.6241,
+   "color": [
+    0.985,
+    0.951,
+    0.916,
+    1.0
+   ]
+  },
+  "shrub.149": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    10.006,
+    43.805,
+    1.305
+   ],
+   "rotation_z": 2.789,
+   "scale": 0.8156,
+   "color": [
+    0.945,
+    0.897,
+    0.848,
+    1.0
+   ]
+  },
+  "shrub.150": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    11.593,
+    43.595,
+    1.339
+   ],
+   "rotation_z": 0.163,
+   "scale": 0.8205,
+   "color": [
+    0.929,
+    0.914,
+    0.9,
+    1.0
+   ]
+  },
+  "shrub.151": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    13.316,
+    44.261,
+    1.359
+   ],
+   "rotation_z": 5.1341,
+   "scale": 0.7629,
+   "color": [
+    0.962,
+    0.958,
+    0.955,
+    1.0
+   ]
+  },
+  "shrub.152": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -15.175,
+    42.465,
+    0.93
+   ],
+   "rotation_z": 4.6464,
+   "scale": 0.6601,
+   "color": [
+    0.942,
+    0.95,
+    0.958,
+    1.0
+   ]
+  },
+  "shrub.153": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -17.188,
+    41.631,
+    1.062
+   ],
+   "rotation_z": 4.8517,
+   "scale": 0.7374,
+   "color": [
+    0.884,
+    0.866,
+    0.847,
+    1.0
+   ]
+  },
+  "shrub.154": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -14.018,
+    41.794,
+    0.866
+   ],
+   "rotation_z": 2.9603,
+   "scale": 0.642,
+   "color": [
+    0.79,
+    0.79,
+    0.79,
+    1.0
+   ]
+  },
+  "shrub.155": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -26.619,
+    38.56,
+    1.483
+   ],
+   "rotation_z": 3.9102,
+   "scale": 0.8101,
+   "color": [
+    0.899,
+    0.947,
+    0.995,
+    1.0
+   ]
+  },
+  "shrub.156": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -26.289,
+    37.978,
+    1.473
+   ],
+   "rotation_z": 3.3073,
+   "scale": 0.6182,
+   "color": [
+    0.925,
+    0.939,
+    0.952,
+    1.0
+   ]
+  },
+  "shrub.157": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -27.513,
+    38.624,
+    1.503
+   ],
+   "rotation_z": 6.1644,
+   "scale": 0.6719,
+   "color": [
+    0.95,
+    0.919,
+    0.888,
+    1.0
+   ]
+  },
+  "shrub.158": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -33.995,
+    28.96,
+    1.009
+   ],
+   "rotation_z": 4.1016,
+   "scale": 0.5565,
+   "color": [
+    0.922,
+    0.956,
+    0.99,
+    1.0
+   ]
+  },
+  "shrub.159": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -32.079,
+    31.455,
+    1.161
+   ],
+   "rotation_z": 2.6939,
+   "scale": 0.6787,
+   "color": [
+    0.999,
+    0.936,
+    0.873,
+    1.0
+   ]
+  },
+  "shrub.160": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -32.206,
+    31.006,
+    1.14
+   ],
+   "rotation_z": 1.3514,
+   "scale": 0.7105,
+   "color": [
+    0.994,
+    0.989,
+    0.984,
+    1.0
+   ]
+  },
+  "shrub.161": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -32.525,
+    29.936,
+    1.095
+   ],
+   "rotation_z": 1.9079,
+   "scale": 0.6855,
+   "color": [
+    0.847,
+    0.806,
+    0.766,
+    1.0
+   ]
+  },
+  "shrub.162": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -38.607,
+    26.772,
+    0.834
+   ],
+   "rotation_z": 4.8892,
+   "scale": 0.618,
+   "color": [
+    1.0,
+    0.98,
+    0.936,
+    1.0
+   ]
+  },
+  "shrub.163": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -38.511,
+    25.239,
+    0.766
+   ],
+   "rotation_z": 5.4288,
+   "scale": 0.5958,
+   "color": [
+    0.791,
+    0.862,
+    0.932,
+    1.0
+   ]
+  },
+  "shrub.164": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -38.078,
+    26.298,
+    0.805
+   ],
+   "rotation_z": 5.8989,
+   "scale": 0.5765,
+   "color": [
+    0.953,
+    0.956,
+    0.959,
+    1.0
+   ]
+  },
+  "shrub.165": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -43.052,
+    16.637,
+    0.86
+   ],
+   "rotation_z": 4.2821,
+   "scale": 0.6444,
+   "color": [
+    0.991,
+    0.992,
+    0.993,
+    1.0
+   ]
+  },
+  "shrub.166": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -42.863,
+    15.875,
+    0.861
+   ],
+   "rotation_z": 4.7916,
+   "scale": 0.7809,
+   "color": [
+    0.881,
+    0.897,
+    0.914,
+    1.0
+   ]
+  },
+  "shrub.167": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -42.903,
+    7.345,
+    1.22
+   ],
+   "rotation_z": 3.7122,
+   "scale": 0.658,
+   "color": [
+    0.93,
+    0.969,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.168": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -43.347,
+    8.072,
+    1.197
+   ],
+   "rotation_z": 1.5695,
+   "scale": 0.654,
+   "color": [
+    0.986,
+    0.992,
+    0.999,
+    1.0
+   ]
+  },
+  "shrub.169": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -45.261,
+    7.824,
+    1.251
+   ],
+   "rotation_z": 3.5521,
+   "scale": 0.6306,
+   "color": [
+    0.974,
+    0.932,
+    0.889,
+    1.0
+   ]
+  },
+  "shrub.170": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -44.386,
+    8.675,
+    1.208
+   ],
+   "rotation_z": 2.3386,
+   "scale": 0.6815,
+   "color": [
+    0.964,
+    0.894,
+    0.824,
+    1.0
+   ]
+  },
+  "shrub.171": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -43.889,
+    0.258,
+    1.426
+   ],
+   "rotation_z": 1.1333,
+   "scale": 0.5745,
+   "color": [
+    0.942,
+    0.939,
+    0.936,
+    1.0
+   ]
+  },
+  "shrub.172": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -42.962,
+    1.029,
+    1.408
+   ],
+   "rotation_z": 3.794,
+   "scale": 0.5538,
+   "color": [
+    0.973,
+    0.994,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.173": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -43.95,
+    2.668,
+    1.405
+   ],
+   "rotation_z": 1.6444,
+   "scale": 0.8102,
+   "color": [
+    0.919,
+    0.97,
+    1.0,
+    1.0
+   ]
+  },
+  "shrub.174": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -42.79,
+    0.155,
+    1.401
+   ],
+   "rotation_z": 0.0479,
+   "scale": 0.6328,
+   "color": [
+    0.921,
+    0.939,
+    0.956,
+    1.0
+   ]
+  },
+  "shrub.175": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -46.18,
+    -11.794,
+    1.396
+   ],
+   "rotation_z": 5.5631,
+   "scale": 0.7,
+   "color": [
+    0.987,
+    0.955,
+    0.923,
+    1.0
+   ]
+  },
+  "shrub.176": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -46.016,
+    -11.818,
+    1.394
+   ],
+   "rotation_z": 5.3864,
+   "scale": 0.7548,
+   "color": [
+    1.0,
+    0.989,
+    0.976,
+    1.0
+   ]
+  },
+  "shrub.177": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -45.864,
+    -11.604,
+    1.395
+   ],
+   "rotation_z": 5.7561,
+   "scale": 0.6738,
+   "color": [
+    0.905,
+    0.905,
+    0.905,
+    1.0
+   ]
+  },
+  "shrub.178": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -45.538,
+    -9.35,
+    1.419
+   ],
+   "rotation_z": 4.4163,
+   "scale": 0.6133,
+   "color": [
+    1.0,
+    0.956,
+    0.909,
+    1.0
+   ]
+  },
+  "shrub.179": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -43.327,
+    -21.363,
+    0.715
+   ],
+   "rotation_z": 4.7033,
+   "scale": 0.7668,
+   "color": [
+    0.989,
+    0.988,
+    0.986,
+    1.0
+   ]
+  },
+  "shrub.180": {
+   "type": "MESH",
+   "data": "environment:row:shrub",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -43.021,
+    -19.623,
+    0.957
+   ],
+   "rotation_z": 1.3756,
+   "scale": 0.5756,
+   "color": [
+    0.963,
+    0.995,
+    1.0,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.002": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    120.965,
+    -40.312,
+    4.029
+   ],
+   "rotation_z": 0.6836,
+   "scale": 1.0479,
+   "color": [
+    1.0,
+    0.996,
+    0.983,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.006": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    123.393,
+    -2.587,
+    4.179
+   ],
+   "rotation_z": 4.1181,
+   "scale": 0.9708,
+   "color": [
+    0.936,
+    0.901,
+    0.866,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.007": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    142.072,
+    17.8,
+    6.348
+   ],
+   "rotation_z": 1.2758,
+   "scale": 0.8366,
+   "color": [
+    0.976,
+    0.973,
+    0.971,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.011": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    138.909,
+    55.947,
+    5.254
+   ],
+   "rotation_z": 1.4393,
+   "scale": 0.9743,
+   "color": [
+    0.953,
+    0.935,
+    0.918,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.014": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    94.922,
+    74.034,
+    4.355
+   ],
+   "rotation_z": 4.5639,
+   "scale": 0.8782,
+   "color": [
+    0.89,
+    0.918,
+    0.946,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.016": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    78.028,
+    82.275,
+    4.021
+   ],
+   "rotation_z": 3.2773,
+   "scale": 0.9251,
+   "color": [
+    0.946,
+    0.923,
+    0.9,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.018": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    65.922,
+    94.673,
+    4.319
+   ],
+   "rotation_z": 3.1586,
+   "scale": 0.9222,
+   "color": [
+    1.0,
+    0.978,
+    0.914,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.023": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    33.485,
+    152.697,
+    8.374
+   ],
+   "rotation_z": 1.7944,
+   "scale": 0.8194,
+   "color": [
+    0.872,
+    0.891,
+    0.91,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.025": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -50.959,
+    115.399,
+    5.126
+   ],
+   "rotation_z": 2.3272,
+   "scale": 0.8434,
+   "color": [
+    0.958,
+    0.974,
+    0.989,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.027": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -67.226,
+    106.928,
+    5.299
+   ],
+   "rotation_z": 5.305,
+   "scale": 0.8736,
+   "color": [
+    0.999,
+    0.979,
+    0.96,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.029": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -83.849,
+    95.933,
+    5.07
+   ],
+   "rotation_z": 2.4062,
+   "scale": 1.0299,
+   "color": [
+    0.995,
+    0.979,
+    0.964,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.031": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -90.241,
+    70.356,
+    3.428
+   ],
+   "rotation_z": 4.7821,
+   "scale": 0.8284,
+   "color": [
+    0.873,
+    0.851,
+    0.828,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.033": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -101.854,
+    56.075,
+    3.198
+   ],
+   "rotation_z": 2.268,
+   "scale": 0.8132,
+   "color": [
+    0.873,
+    0.898,
+    0.923,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.034": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -102.685,
+    48.482,
+    3.115
+   ],
+   "rotation_z": 2.0542,
+   "scale": 0.8754,
+   "color": [
+    1.0,
+    0.993,
+    0.971,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.039": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -141.561,
+    6.652,
+    6.376
+   ],
+   "rotation_z": 3.9698,
+   "scale": 0.9249,
+   "color": [
+    0.867,
+    0.9,
+    0.933,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.041": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -139.49,
+    -10.231,
+    5.396
+   ],
+   "rotation_z": 5.2285,
+   "scale": 1.0436,
+   "color": [
+    0.898,
+    0.892,
+    0.885,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.042": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -119.438,
+    -19.133,
+    4.475
+   ],
+   "rotation_z": 1.2815,
+   "scale": 1.0279,
+   "color": [
+    0.967,
+    0.935,
+    0.902,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.112": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    52.227,
+    14.127,
+    1.41
+   ],
+   "rotation_z": 4.5482,
+   "scale": 0.579,
+   "color": [
+    0.935,
+    0.947,
+    0.96,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.113": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    51.964,
+    11.76,
+    1.363
+   ],
+   "rotation_z": 2.1993,
+   "scale": 0.5609,
+   "color": [
+    0.985,
+    0.994,
+    1.0,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.114": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -31.263,
+    44.592,
+    1.618
+   ],
+   "rotation_z": 1.9094,
+   "scale": 0.5775,
+   "color": [
+    0.905,
+    0.909,
+    0.914,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.115": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -31.143,
+    45.536,
+    1.62
+   ],
+   "rotation_z": 4.2432,
+   "scale": 0.5258,
+   "color": [
+    1.0,
+    0.972,
+    0.886,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.116": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -58.865,
+    4.232,
+    1.593
+   ],
+   "rotation_z": 0.287,
+   "scale": 0.511,
+   "color": [
+    0.968,
+    0.952,
+    0.936,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.117": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -58.213,
+    5.966,
+    1.515
+   ],
+   "rotation_z": 1.5843,
+   "scale": 0.5278,
+   "color": [
+    0.962,
+    0.97,
+    0.979,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.181": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    86.057,
+    -32.496,
+    2.075
+   ],
+   "rotation_z": 4.9207,
+   "scale": 0.7714,
+   "color": [
+    0.813,
+    0.856,
+    0.9,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.187": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -65.288,
+    48.686,
+    1.686
+   ],
+   "rotation_z": 1.3144,
+   "scale": 0.8664,
+   "color": [
+    0.901,
+    0.916,
+    0.931,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.189": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -96.678,
+    -8.107,
+    3.194
+   ],
+   "rotation_z": 1.3127,
+   "scale": 0.8377,
+   "color": [
+    0.943,
+    0.998,
+    1.0,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.190": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    15.423,
+    94.753,
+    2.536
+   ],
+   "rotation_z": 5.7972,
+   "scale": 0.9449,
+   "color": [
+    0.897,
+    0.947,
+    0.997,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.192": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -6.969,
+    87.724,
+    1.552
+   ],
+   "rotation_z": 4.0882,
+   "scale": 0.8323,
+   "color": [
+    0.901,
+    0.87,
+    0.84,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.260": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -61.069,
+    -42.578,
+    0.12
+   ],
+   "rotation_z": 5.6175,
+   "scale": 0.6757,
+   "color": [
+    0.936,
+    0.988,
+    1.0,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.261": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -43.191,
+    -49.831,
+    0.066
+   ],
+   "rotation_z": 6.0275,
+   "scale": 0.6149,
+   "color": [
+    0.968,
+    0.97,
+    0.972,
+    1.0
+   ]
+  },
+  "tree-broadleaf-a.262": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-a",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -19.93,
+    -85.057,
+    0.213
+   ],
+   "rotation_z": 5.4264,
+   "scale": 0.6251,
+   "color": [
+    0.956,
+    0.956,
+    0.956,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.000": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    118.145,
+    -55.547,
+    3.716
+   ],
+   "rotation_z": 4.4049,
+   "scale": 0.9002,
+   "color": [
+    0.919,
+    0.889,
+    0.86,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.003": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    119.859,
+    -30.691,
+    4.002
+   ],
+   "rotation_z": 2.8306,
+   "scale": 1.0491,
+   "color": [
+    0.97,
+    0.932,
+    0.893,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.004": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    118.942,
+    -20.83,
+    3.931
+   ],
+   "rotation_z": 0.871,
+   "scale": 0.8333,
+   "color": [
+    0.975,
+    0.941,
+    0.906,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.008": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    142.365,
+    26.137,
+    6.336
+   ],
+   "rotation_z": 1.3789,
+   "scale": 1.0022,
+   "color": [
+    0.915,
+    0.918,
+    0.921,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.009": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    141.637,
+    36.136,
+    5.978
+   ],
+   "rotation_z": 2.6337,
+   "scale": 0.9865,
+   "color": [
+    0.961,
+    0.989,
+    1.0,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.010": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    139.578,
+    45.465,
+    5.559
+   ],
+   "rotation_z": 1.6948,
+   "scale": 0.8294,
+   "color": [
+    0.922,
+    0.9,
+    0.878,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.019": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    66.906,
+    130.111,
+    7.361
+   ],
+   "rotation_z": 0.4759,
+   "scale": 0.8181,
+   "color": [
+    0.886,
+    0.933,
+    0.98,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.021": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    53.954,
+    146.705,
+    8.098
+   ],
+   "rotation_z": 1.818,
+   "scale": 0.946,
+   "color": [
+    0.915,
+    0.92,
+    0.925,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.026": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -59.701,
+    112.289,
+    5.262
+   ],
+   "rotation_z": 3.2545,
+   "scale": 0.9196,
+   "color": [
+    0.961,
+    0.948,
+    0.936,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.030": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -85.193,
+    76.974,
+    3.705
+   ],
+   "rotation_z": 2.5416,
+   "scale": 1.0174,
+   "color": [
+    0.876,
+    0.873,
+    0.87,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.032": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -95.177,
+    61.961,
+    3.099
+   ],
+   "rotation_z": 5.8809,
+   "scale": 0.8287,
+   "color": [
+    0.979,
+    0.961,
+    0.944,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.038": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -144.323,
+    16.188,
+    7.031
+   ],
+   "rotation_z": 6.2699,
+   "scale": 0.8583,
+   "color": [
+    0.999,
+    0.984,
+    0.969,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.182": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    97.707,
+    0.695,
+    2.574
+   ],
+   "rotation_z": 1.4335,
+   "scale": 0.8348,
+   "color": [
+    0.998,
+    0.985,
+    0.971,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.183": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    81.185,
+    23.833,
+    2.084
+   ],
+   "rotation_z": 0.2923,
+   "scale": 0.7231,
+   "color": [
+    0.953,
+    0.995,
+    1.0,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.184": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    79.131,
+    59.385,
+    2.729
+   ],
+   "rotation_z": 0.3609,
+   "scale": 0.7193,
+   "color": [
+    0.771,
+    0.752,
+    0.733,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.185": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    50.74,
+    82.324,
+    2.766
+   ],
+   "rotation_z": 3.2614,
+   "scale": 0.8257,
+   "color": [
+    0.902,
+    0.897,
+    0.893,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.186": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -40.028,
+    63.483,
+    1.968
+   ],
+   "rotation_z": 3.2675,
+   "scale": 0.8618,
+   "color": [
+    0.956,
+    0.967,
+    0.978,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.188": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -86.398,
+    14.672,
+    2.363
+   ],
+   "rotation_z": 1.8201,
+   "scale": 0.8153,
+   "color": [
+    0.934,
+    0.95,
+    0.967,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.191": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    6.465,
+    123.831,
+    4.263
+   ],
+   "rotation_z": 0.8411,
+   "scale": 0.7685,
+   "color": [
+    0.975,
+    0.988,
+    1.0,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.193": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -29.133,
+    134.89,
+    6.488
+   ],
+   "rotation_z": 4.0724,
+   "scale": 0.8137,
+   "color": [
+    0.842,
+    0.844,
+    0.847,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.194": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -5.977,
+    155.885,
+    8.951
+   ],
+   "rotation_z": 2.9434,
+   "scale": 0.8344,
+   "color": [
+    0.967,
+    0.971,
+    0.976,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.195": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    15.981,
+    167.238,
+    10.412
+   ],
+   "rotation_z": 3.1037,
+   "scale": 0.883,
+   "color": [
+    0.987,
+    0.952,
+    0.918,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.204": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    35.793,
+    -80.392,
+    0.033
+   ],
+   "rotation_z": 0.9052,
+   "scale": 0.8,
+   "color": [
+    0.963,
+    0.946,
+    0.929,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.205": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    53.994,
+    -64.348,
+    0.025
+   ],
+   "rotation_z": 1.1184,
+   "scale": 0.75,
+   "color": [
+    0.932,
+    0.942,
+    0.952,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.206": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    5.581,
+    -79.805,
+    1.308
+   ],
+   "rotation_z": 5.339,
+   "scale": 0.72,
+   "color": [
+    0.925,
+    0.932,
+    0.939,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.264": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -120.105,
+    -74.025,
+    1.41
+   ],
+   "rotation_z": 2.9328,
+   "scale": 0.8582,
+   "color": [
+    0.843,
+    0.876,
+    0.91,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.265": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -119.662,
+    -74.792,
+    1.367
+   ],
+   "rotation_z": 4.9976,
+   "scale": 0.8726,
+   "color": [
+    0.93,
+    0.916,
+    0.902,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.267": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -119.799,
+    -92.704,
+    1.702
+   ],
+   "rotation_z": 4.8838,
+   "scale": 1.1184,
+   "color": [
+    0.973,
+    0.969,
+    0.966,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.268": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -126.557,
+    -91.758,
+    1.783
+   ],
+   "rotation_z": 5.4659,
+   "scale": 0.9611,
+   "color": [
+    0.919,
+    0.928,
+    0.938,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.270": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -84.379,
+    -100.639,
+    1.232
+   ],
+   "rotation_z": 1.1392,
+   "scale": 0.9754,
+   "color": [
+    0.921,
+    0.927,
+    0.932,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.271": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -87.25,
+    -94.136,
+    1.143
+   ],
+   "rotation_z": 2.6532,
+   "scale": 1.1026,
+   "color": [
+    0.997,
+    0.972,
+    0.947,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.273": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -73.279,
+    -139.15,
+    1.559
+   ],
+   "rotation_z": 1.7649,
+   "scale": 1.0609,
+   "color": [
+    0.995,
+    0.983,
+    0.97,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.274": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -78.982,
+    -141.761,
+    1.787
+   ],
+   "rotation_z": 0.5878,
+   "scale": 0.9044,
+   "color": [
+    0.936,
+    0.931,
+    0.925,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.276": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -47.53,
+    -129.475,
+    1.168
+   ],
+   "rotation_z": 5.0411,
+   "scale": 1.024,
+   "color": [
+    0.938,
+    0.992,
+    1.0,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.277": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -40.399,
+    -134.44,
+    1.293
+   ],
+   "rotation_z": 3.5562,
+   "scale": 0.9675,
+   "color": [
+    0.947,
+    0.957,
+    0.968,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.279": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -20.489,
+    -148.784,
+    1.648
+   ],
+   "rotation_z": 1.8503,
+   "scale": 1.0031,
+   "color": [
+    0.875,
+    0.92,
+    0.966,
+    1.0
+   ]
+  },
+  "tree-broadleaf-b.280": {
+   "type": "MESH",
+   "data": "environment:row:tree-broadleaf-b",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -9.984,
+    -142.514,
+    2.632
+   ],
+   "rotation_z": 6.1462,
+   "scale": 0.9904,
+   "color": [
+    0.943,
+    0.946,
+    0.949,
+    1.0
+   ]
+  },
+  "tree-conifer.001": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    118.206,
+    -47.313,
+    3.904
+   ],
+   "rotation_z": 4.7885,
+   "scale": 0.9685,
+   "color": [
+    0.907,
+    0.919,
+    0.931,
+    1.0
+   ]
+  },
+  "tree-conifer.005": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    121.642,
+    -12.211,
+    4.074
+   ],
+   "rotation_z": 2.5057,
+   "scale": 0.8948,
+   "color": [
+    0.966,
+    0.953,
+    0.94,
+    1.0
+   ]
+  },
+  "tree-conifer.012": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    131.022,
+    63.508,
+    4.986
+   ],
+   "rotation_z": 3.2838,
+   "scale": 0.8893,
+   "color": [
+    0.945,
+    0.939,
+    0.933,
+    1.0
+   ]
+  },
+  "tree-conifer.013": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    125.214,
+    69.053,
+    4.971
+   ],
+   "rotation_z": 0.3168,
+   "scale": 1.0128,
+   "color": [
+    0.997,
+    0.955,
+    0.912,
+    1.0
+   ]
+  },
+  "tree-conifer.015": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    87.823,
+    77.707,
+    4.212
+   ],
+   "rotation_z": 2.9305,
+   "scale": 0.9073,
+   "color": [
+    0.954,
+    0.961,
+    0.968,
+    1.0
+   ]
+  },
+  "tree-conifer.017": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    71.204,
+    88.919,
+    4.119
+   ],
+   "rotation_z": 0.9712,
+   "scale": 0.8867,
+   "color": [
+    1.0,
+    0.994,
+    0.984,
+    1.0
+   ]
+  },
+  "tree-conifer.020": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    59.926,
+    139.906,
+    7.797
+   ],
+   "rotation_z": 4.3212,
+   "scale": 0.8154,
+   "color": [
+    0.974,
+    0.99,
+    1.0,
+    1.0
+   ]
+  },
+  "tree-conifer.022": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    43.368,
+    149.208,
+    8.154
+   ],
+   "rotation_z": 5.0232,
+   "scale": 0.9485,
+   "color": [
+    1.0,
+    0.996,
+    0.976,
+    1.0
+   ]
+  },
+  "tree-conifer.024": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -43.26,
+    123.247,
+    5.537
+   ],
+   "rotation_z": 1.9672,
+   "scale": 0.9414,
+   "color": [
+    0.991,
+    0.931,
+    0.872,
+    1.0
+   ]
+  },
+  "tree-conifer.028": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -77.038,
+    102.322,
+    5.301
+   ],
+   "rotation_z": 0.8286,
+   "scale": 0.8846,
+   "color": [
+    0.938,
+    0.923,
+    0.908,
+    1.0
+   ]
+  },
+  "tree-conifer.035": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -106.456,
+    42.323,
+    3.298
+   ],
+   "rotation_z": 0.8145,
+   "scale": 0.9355,
+   "color": [
+    0.993,
+    0.981,
+    0.969,
+    1.0
+   ]
+  },
+  "tree-conifer.036": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -142.024,
+    36.49,
+    7.325
+   ],
+   "rotation_z": 4.8002,
+   "scale": 0.9217,
+   "color": [
+    0.966,
+    0.965,
+    0.965,
+    1.0
+   ]
+  },
+  "tree-conifer.037": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -144.49,
+    26.325,
+    7.393
+   ],
+   "rotation_z": 3.9577,
+   "scale": 0.8466,
+   "color": [
+    0.946,
+    0.91,
+    0.874,
+    1.0
+   ]
+  },
+  "tree-conifer.040": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -140.329,
+    -0.898,
+    5.955
+   ],
+   "rotation_z": 5.4431,
+   "scale": 1.0014,
+   "color": [
+    0.949,
+    0.956,
+    0.963,
+    1.0
+   ]
+  },
+  "tree-conifer.043": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    -116.433,
+    -27.772,
+    4.236
+   ],
+   "rotation_z": 1.7038,
+   "scale": 0.9237,
+   "color": [
+    0.914,
+    0.894,
+    0.875,
+    1.0
+   ]
+  },
+  "tree-conifer.044": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    -118.961,
+    -40.095,
+    4.081
+   ],
+   "rotation_z": 0.2915,
+   "scale": 0.9834,
+   "color": [
+    0.961,
+    0.962,
+    0.964,
+    1.0
+   ]
+  },
+  "tree-conifer.045": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    -117.844,
+    -51.286,
+    3.555
+   ],
+   "rotation_z": 0.222,
+   "scale": 0.8433,
+   "color": [
+    0.82,
+    0.862,
+    0.904,
+    1.0
+   ]
+  },
+  "tree-conifer.263": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -119.171,
+    -70.794,
+    1.573
+   ],
+   "rotation_z": 3.6823,
+   "scale": 0.8729,
+   "color": [
+    1.0,
+    0.978,
+    0.955,
+    1.0
+   ]
+  },
+  "tree-conifer.266": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -117.645,
+    -88.427,
+    1.511
+   ],
+   "rotation_z": 4.0556,
+   "scale": 1.1048,
+   "color": [
+    0.915,
+    0.905,
+    0.895,
+    1.0
+   ]
+  },
+  "tree-conifer.269": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -85.802,
+    -99.537,
+    1.207
+   ],
+   "rotation_z": 5.7439,
+   "scale": 1.1266,
+   "color": [
+    0.945,
+    0.938,
+    0.931,
+    1.0
+   ]
+  },
+  "tree-conifer.272": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -76.502,
+    -136.859,
+    1.648
+   ],
+   "rotation_z": 1.3355,
+   "scale": 0.9839,
+   "color": [
+    1.0,
+    0.998,
+    0.994,
+    1.0
+   ]
+  },
+  "tree-conifer.275": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -39.268,
+    -134.261,
+    1.282
+   ],
+   "rotation_z": 3.1758,
+   "scale": 0.9664,
+   "color": [
+    0.922,
+    0.935,
+    0.948,
+    1.0
+   ]
+  },
+  "tree-conifer.278": {
+   "type": "MESH",
+   "data": "environment:row:tree-conifer",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    -11.548,
+    -148.991,
+    2.594
+   ],
+   "rotation_z": 3.7536,
+   "scale": 0.9213,
+   "color": [
+    0.859,
+    0.887,
+    0.915,
+    1.0
+   ]
+  },
+  "tree-poplar.196": {
+   "type": "MESH",
+   "data": "environment:row:tree-poplar",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    24.118,
+    -113.465,
+    0.397
+   ],
+   "rotation_z": 1.4555,
+   "scale": 0.8131,
+   "color": [
+    1.0,
+    0.971,
+    0.922,
+    1.0
+   ]
+  },
+  "tree-poplar.197": {
+   "type": "MESH",
+   "data": "environment:row:tree-poplar",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    35.282,
+    -112.584,
+    0.37
+   ],
+   "rotation_z": 2.2706,
+   "scale": 0.8135,
+   "color": [
+    1.0,
+    0.989,
+    0.947,
+    1.0
+   ]
+  },
+  "tree-poplar.198": {
+   "type": "MESH",
+   "data": "environment:row:tree-poplar",
+   "collections": [
+    "vegetation-low"
+   ],
+   "location": [
+    44.754,
+    -106.465,
+    0.32
+   ],
+   "rotation_z": 5.7073,
+   "scale": 0.8234,
+   "color": [
+    0.885,
+    0.873,
+    0.861,
+    1.0
+   ]
+  },
+  "tree-poplar.199": {
+   "type": "MESH",
+   "data": "environment:row:tree-poplar",
+   "collections": [
+    "vegetation-high"
+   ],
+   "location": [
+    53.941,
+    -100.599,
+    0.293
+   ],
+   "rotation_z": 1.1603,
+   "scale": 0.8978,
+   "color": [
+    0.924,
+    0.941,
+    0.958,
+    1.0
+   ]
+  },
+  "tree-poplar.200": {
+   "type": "MESH",
+   "data": "environment:row:tree-poplar",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    64.74,
+    -97.442,
+    0.331
+   ],
+   "rotation_z": 5.7409,
+   "scale": 0.8056,
+   "color": [
+    0.984,
+    0.99,
+    0.996,
+    1.0
+   ]
+  },
+  "tree-poplar.201": {
+   "type": "MESH",
+   "data": "environment:row:tree-poplar",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    74.006,
+    -91.39,
+    0.32
+   ],
+   "rotation_z": 3.3771,
+   "scale": 0.8181,
+   "color": [
+    0.879,
+    0.925,
+    0.971,
+    1.0
+   ]
+  },
+  "tree-poplar.202": {
+   "type": "MESH",
+   "data": "environment:row:tree-poplar",
+   "collections": [
+    "vegetation-medium"
+   ],
+   "location": [
+    80.182,
+    -81.879,
+    0.258
+   ],
+   "rotation_z": 3.6654,
+   "scale": 0.8242,
+   "color": [
+    0.877,
+    0.892,
+    0.906,
+    1.0
+   ]
+  },
+  "tree-poplar.203": {
+   "type": "MESH",
+   "data": "environment:row:tree-poplar",
+   "collections": [
+    "vegetation-ultra"
+   ],
+   "location": [
+    87.656,
+    -74.075,
+    0.25
+   ],
+   "rotation_z": 4.6412,
+   "scale": 0.8498,
+   "color": [
+    0.917,
+    0.947,
+    0.978,
+    1.0
+   ]
+  }
+ },
+ "materials": [
+  "preview-land",
+  "preview-vegetation"
+ ]
+}
