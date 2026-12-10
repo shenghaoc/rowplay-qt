@@ -494,6 +494,14 @@ of the athlete.
       grow:
       [ADR 0023](../../../docs/decisions/0023-frame-grows-for-pose-driven-channels.md),
       a draft, decided after the pull and the clavicle share are built.
+    - Forearm twist joints: decided by the owner on 2026-12-10, not
+      built ([design](../../../docs/blender-phase5-forearm-twist-joints.md)). Two
+      leaf joints a forearm take half and the whole of the hand's turn
+      about the forearm, so the forearm joint stays a hinge and the wrist
+      carries no turn. The weight split adds no fifth influence. The frame
+      grows by 16 floats, to 241, when the step is built, which the owner
+      has accepted; ADR 0022 is amended with the build. The build comes in
+      a later stack, after the RowErg and the BikeErg move to `ArmIk`.
     - The "intentional release" above is not a hand opening: the hand
       opening and the strap release are dropped, and the hand stays closed
       on the pole.
