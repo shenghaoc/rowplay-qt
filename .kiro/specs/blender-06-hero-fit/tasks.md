@@ -85,7 +85,7 @@ strokes a minute. A pair is left / right.
 separately decided" clause below is decided: Phase 6 may change the span,
 gate height, inboard and oar length without stopping to ask, inside these
 bounds ([sources](../../../docs/blender-phase6-references.md#rig-bounds);
-ADR 0017, decision 5, note of 2026-12-08). rowplay-qt changes first and the
+ADR 0017, decision 5). rowplay-qt changes first and the
 change is ported back to rowplay later; until then it is an intended
 divergence from the web, recorded in `docs/source-map.md`.
 
@@ -97,10 +97,108 @@ divergence from the web, recorded in `docs/source-map.md`.
 | Inboard | 88–90 cm (British Rowing) |
 | Oar length | 288–290 cm (British Rowing) |
 
-- [ ] Set the span, gate height, inboard and oar length inside the bounds,
+- [x] Set the span, gate height, inboard and oar length inside the bounds,
   keeping the 7.8 m hull and the blade's entry into the water plausible.
   The dry run on `main`'s rig is out of bounds: span 1.760 m, oarlocks 6–7
   cm above the seat, no overlap.
+  - Set 2026-12-08 (`row_equipment`; source-map divergence row "Rower rig,
+    real single scull"): span 1.60 m, gate height 0.170 m from the seat's
+    top to the sleeve's sill, inboard 0.88 m, oar 2.89 m, so the handles
+    overlap by 0.16 m. `the_rig_the_shell_draws_follows_real_single_sculls`
+    measures all five from the GLB. The hull stays 7.8 m, and
+    `rower_oar_roll` holds the blade leaf at the web's height, so the blade
+    buries where the web's does.
+- [x] Fit the cockpit to a real single's heights (owner decision
+  2026-12-08; [bounds](../../../docs/blender-phase6-references.md#cockpit-bounds)):
+  the seat's top 0.05 m above the water and 0.155 m above the heel cups,
+  the swivel's sill 0.22 m above the water, the gate 0.17 m.
+  - `row_equipment::{SEAT_TOP, SEAT_ABOVE_HEELS}`; `shell.py` drops the
+    floor, soles and heel cups 0.139 m with the seat and sinks the hull
+    0.174 m (freeboard 0.110 m), keeping the 7.8 m length and the lines. The
+    shell's cross-sections are unchanged. The keel lies 0.204 m under the
+    water, deep for a racing single, and hidden by it. The hull sinks 0.035 m
+    further than the floor so that its gunwales clear the hips and thighs.
+  - The rig and the cockpit move together: with a real gate height on the
+    web's seat, 0.408 m above the waterline, the same rigid oar puts the
+    grips 0.22–0.24 m above the web's, which the athlete cannot take.
+  - The Phase 5.0 seat/pelvis pin moved: the carriage follows the seat, and
+    the hips stand 0.110 m above the pad's top (`ROW_PELVIS_OVER_SEAT`). The
+    old relation put them 0.028 m under it, which sat the web's procedural
+    body and sank this athlete about 0.15 m into the seat. On `main`'s
+    athlete the lowest skin over the pad, the thighs' underside, lies
+    0.112–0.137 m under the hips bone, so it presses up to 27 mm into the pad
+    and never floats over it.
+  - The recovery blade is capped at 0.09 m above the water (Kleshnev's
+    measured clearance), and the water leaves the player's and the rival's
+    cockpits open, with water laid under the rival's translucent hull
+    (`RowingWaterWell.qml`).
+  - Before and after (`cargo xtask hero-fit`, 2026-12-11), on `main`'s
+    athlete: the web's rig and cockpit, then the real ones. A pair is
+    left / right.
+
+    | Measure (m) | rig | catch | mid-drive | finish | half slide |
+    |---|---|---|---|---|---|
+    | seat top above the water | web | 0.403 | 0.410 | 0.413 | 0.409 |
+    | | real | 0.045 | 0.052 | 0.055 | 0.051 |
+    | seat top above the heel cups | web | 0.367 | 0.374 | 0.376 | 0.373 |
+    | | real | 0.148 | 0.155 | 0.157 | 0.154 |
+    | freeboard at the cockpit | web | 0.284 | 0.284 | 0.284 | 0.284 |
+    | | real | 0.110 | 0.110 | 0.110 | 0.110 |
+    | gunwale top above the seat | web | -0.109 | -0.116 | -0.119 | -0.115 |
+    | | real | 0.075 | 0.068 | 0.065 | 0.069 |
+    | oarlock span | web | 1.760 | 1.760 | 1.760 | 1.760 |
+    | | real | 1.600 | 1.600 | 1.600 | 1.600 |
+    | oarlock height above the seat | web | 0.070 | 0.063 | 0.061 | 0.064 |
+    | | real | 0.213 | 0.206 | 0.204 | 0.208 |
+    | oarlock height above the water | web | 0.473 | 0.473 | 0.473 | 0.473 |
+    | | real | 0.259 | 0.259 | 0.259 | 0.259 |
+    | handle overlap (positive: they cross) | web | -0.633 | -0.153 | -0.592 | -0.110 |
+    | | real | -0.283 | 0.138 | -0.263 | 0.147 |
+    | handle height above the seat | web | 0.296 | 0.290 | 0.319 | 0.061 |
+    | | real | 0.353 | 0.346 | 0.378 | 0.277 |
+    | shoulder to grip over arm length | web | 0.906 | 0.972 | 0.557 | 0.960 |
+    | | real | 0.876 | 0.944 | 0.513 | 0.926 |
+    | hip skin to gunwale, left (negative: over the edge) | web | 0.011 | 0.005 | 0.005 | -0.001 |
+    | | real | -0.009 | -0.002 | -0.002 | -0.012 |
+    | knee spread, joints | web | 0.466 | 0.193 | 0.193 | 0.246 |
+    | | real | 0.597 | 0.199 | 0.198 | 0.288 |
+    | leg skin to the nearest boat surface | web | 0.040 | 0.033 | 0.033 | 0.038 |
+    | | real | 0.017 | 0.003 | 0.003 | 0.009 |
+    | leg skin to the oar grips | web | 0.247 | 0.345 | 0.295 | 0.111 |
+    | | real | 0.138 | 0.206 | 0.154 | 0.109 |
+
+  - The wrists stay inside the normal range at every step (63.0° flexion
+    and 45.1° ulnar deviation at most), the skin is inside Phase 5's bounds,
+    and the hands close on the drawn grips (`athlete_body`).
+  - The water is a shaded `CustomMaterial` with the Phase 3
+    PrincipledMaterial's values. Compared on Linux CI (2026-12-08, before the
+    rebase onto Phase 5) with the old material on the same tree, every
+    differing pixel lay over the player's cockpit
+    ([with](https://github.com/shenghaoc/rowplay-qt/actions/runs/47968071249),
+    [without](https://github.com/shenghaoc/rowplay-qt/actions/runs/47969471600)).
+    The rival's opening, 3,706 px of the frame, read mean RGB 154, 165, 166
+    covered, 168, 171, 171 open (grey, the sky under the surface) and 138,
+    147, 148 with water under it (native D3D11, 2026-12-08). A covered
+    opening cut the rival's shoes off flat: the bottom 0.10 m of each foot
+    lies under the water.
+  - The sunk hull's tips, one apex vertex each, stand 0.023 m (bow) and
+    0.027 m (stern) above the water, 3.6 and 7.6 mm above the largest bob
+    (`the_ends_stay_above_the_water`); just inboard they stand 0.032 and
+    0.038 m.
+  - The Phase 7 effects (#215, #217) are not on `main`. Read from their
+    source, none depends on the hull's height or falls inside the cut-out:
+    the wake starts 4.15 m astern of the rower, 0.02 m above the water, and
+    the spray and mist sit 0.1 m above it, 1.765 m outboard of the pins.
+  - **Open:** the shoulders turn past their published internal rotation just
+    after the finish, to 83.6° against 70° on 81 of 2,001 steps (none on
+    `main`; `athlete_checks.rs`, `SHOULDERS`; #259). The knees open wider at the
+    catch (0.597 m between the knee joints, 0.466 before), and the legs pass
+    3–17 mm from the boat (33–40 mm before). These are the arm and leg solves
+    against the new heights.
+  - **Open, athlete:** the shoulder's corrective shape was keyed at the
+    finish on the web's rig and seat. The finish now reaches 0.437 of it
+    (`athlete_deformation.rs`, `KEYS`; #259); re-keying it is a change to
+    the athlete's `.blend`.
 
 ## Numerical acceptance
 

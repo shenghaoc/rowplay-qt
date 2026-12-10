@@ -493,14 +493,22 @@ mod tests {
         out
     }
 
+    /// Each drawn pin stands on its animated pivot (`OARLOCK_PIVOT`):
+    /// centred on it across and along, and running from 0.122 under it to
+    /// 0.038 over it (`shell.py` `PIN_BASE_Y`, `PIN_TOP_Y`), so the pin's
+    /// height follows Rust's pivot wherever the rig puts it.
     #[test]
     fn the_oarlock_pins_stand_on_the_animated_pivots() {
         let pins = positions("equipment:row:boat-assembly:oarlocks");
         for side in [1.0, -1.0] {
             let mine: Vec<_> = pins.iter().filter(|p| p[0] * side > 0.0).collect();
-            let span = |k: usize| {
+            let range = |k: usize| {
                 let lo = mine.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min);
                 let hi = mine.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max);
+                (lo, hi)
+            };
+            let span = |k: usize| {
+                let (lo, hi) = range(k);
                 (lo + hi) / 2.0
             };
             assert!(
@@ -513,12 +521,18 @@ mod tests {
                 "z {}",
                 span(2)
             );
+            let (base, top) = range(1);
+            let pivot = f64::from(OARLOCK_PIVOT[1]);
+            assert!(
+                (pivot - base - 0.122).abs() < 1e-4 && (top - pivot - 0.038).abs() < 1e-4,
+                "pin {base}..{top} about the pivot {pivot}"
+            );
         }
     }
 
     #[test]
     fn the_grip_is_where_the_hands_close() {
-        // Hand contact 0.78 inboard, 0.04 from the handle end, on a 0.32 m grip.
+        // Hand contact 0.828 inboard, 0.04 from the thumb end, on a 0.32 m grip.
         let start = -(ROW_INBOARD_CONTACT + SCULL_GRIP_ANCHOR_FROM_END);
         let end = start + SCULL_GRIP_LENGTH;
         let grip = positions("equipment:row:oar-rig:grip");
@@ -538,11 +552,110 @@ mod tests {
         );
     }
 
+    /// The rig as the GLB draws it sits inside the real single-scull bounds
+    /// (owner decision 2026-12-08; `docs/blender-phase6-references.md`,
+    /// "Rig bounds"), measured from the authored parts rather than the
+    /// constants: the span between the pins' centres, the gate height from
+    /// the seat pad's top (on the carriage's anchor) to the sleeve's bottom
+    /// (on the pivot), the inboard from the handle cap's end to the collar's
+    /// blade side, the oar from the cap's end to the blade's tip (on the
+    /// blade leaf's origin) and the overlap `2 · inboard − span`. The cockpit
+    /// too ("Cockpit bounds"): the seat's top above the heel cups' floor and
+    /// above the water (y = 0), the swivel's sill above the water, and the
+    /// freeboard at the cockpit, judged from the abeam references (no
+    /// published bound).
+    #[test]
+    fn the_rig_the_shell_draws_follows_real_single_sculls() {
+        use crate::replay::anchors::ROW_SEAT_CARRIAGE;
+        use crate::replay::equipment::BLADE_OFFSET;
+        let extent = |name: &str, k: usize| {
+            let points = positions(name);
+            let lo = points.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min);
+            let hi = points
+                .iter()
+                .map(|p| p[k])
+                .fold(f64::NEG_INFINITY, f64::max);
+            (lo, hi)
+        };
+        let pins = positions("equipment:row:boat-assembly:oarlocks");
+        let centre = |side: f64| {
+            let mine: Vec<f64> = pins
+                .iter()
+                .filter(|p| p[0] * side > 0.0)
+                .map(|p| p[0])
+                .collect();
+            (mine.iter().copied().fold(f64::INFINITY, f64::min)
+                + mine.iter().copied().fold(f64::NEG_INFINITY, f64::max))
+                / 2.0
+        };
+        let span = centre(1.0) - centre(-1.0);
+        let seat_top = ROW_SEAT_CARRIAGE[1] + extent("equipment:row:seat-carriage:seat-pad", 1).1;
+        let sill = f64::from(OARLOCK_PIVOT[1]) + extent("equipment:row:oar-rig:blade-sleeve", 1).0;
+        let gate = sill - seat_top;
+        let handle_end = extent("equipment:row:oar-rig:handle-cap", 0).0;
+        let inboard = extent("equipment:row:oar-rig:collar", 0).1 - handle_end;
+        let length = BLADE_OFFSET[0] + extent("equipment:row:blade", 0).1 - handle_end;
+        let overlap = 2.0 * inboard - span;
+        let heels = seat_top - extent("equipment:row:boat-assembly:heel-cups", 1).0;
+        let freeboard = extent("equipment:row:boat-assembly:hull", 1).1;
+        let report = format!(
+            "span {span:.4} gate {gate:.4} inboard {inboard:.4} length {length:.4} \
+             overlap {overlap:.4} seat over heels {heels:.4} seat {seat_top:.4} \
+             sill {sill:.4} freeboard {freeboard:.4}"
+        );
+        assert!((1.59..=1.60 + 1e-4).contains(&span), "{report}");
+        assert!((0.16..=0.18).contains(&gate), "{report}");
+        assert!((0.88 - 1e-4..=0.90).contains(&inboard), "{report}");
+        assert!((2.88..=2.90).contains(&length), "{report}");
+        assert!((0.12..=0.20).contains(&overlap), "{report}");
+        assert!((0.15..=0.18).contains(&heels), "{report}");
+        assert!((0.04..=0.06).contains(&seat_top), "{report}");
+        assert!((0.21..=0.23).contains(&sill), "{report}");
+        assert!((0.10..=0.16).contains(&freeboard), "{report}");
+    }
+
     #[test]
     fn the_hull_is_the_7_8_m_shell() {
         let hull = positions("equipment:row:boat-assembly:hull");
         let lo = hull.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
         let hi = hull.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
         assert!((hi - lo - 7.8).abs() < 0.002, "hull length {}", hi - lo);
+    }
+
+    /// The cockpit fit sank the hull 0.174 into the water (`shell.py`
+    /// `HULL_SINK`). Its tips and deck ends must still clear the water at the
+    /// rower's largest bob (`shell.py` `BOB`, 0.0194, measured over the
+    /// replay's motion). Each tip is the single apex vertex at the hull's
+    /// end, lower than the ring just inboard of it: 0.027 (bow, toward −z)
+    /// and 0.023 (stern), 7.6 and 3.6 mm above the bob. In the abeam references the
+    /// hull's visible height near the frame's edges is about a third of its
+    /// height at the cockpit: 12 px of 30–35 in Ruder-EM 2016 79, 13–19 px of
+    /// 50–60 in Ruder-EM 2016 81 (`docs/blender-phase6-references.md`,
+    /// "Cockpit bounds").
+    #[test]
+    fn the_ends_stay_above_the_water() {
+        const BOB: f64 = 0.0194;
+        let hull = positions("equipment:row:boat-assembly:hull");
+        let lo = hull.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+        let hi = hull.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
+        let top_within = |z: f64, reach: f64| {
+            hull.iter()
+                .filter(|p| (p[2] - z).abs() < reach)
+                .map(|p| p[1])
+                .fold(f64::NEG_INFINITY, f64::max)
+        };
+        // The bow is toward −z: the athlete faces the stern (+z).
+        let (bow_tip, stern_tip) = (top_within(lo, 5e-4), top_within(hi, 5e-4));
+        let (bow_deck, stern_deck) = (top_within(-3.0, 0.05), top_within(3.0, 0.05));
+        let report = format!(
+            "tips: bow {bow_tip:.4} stern {stern_tip:.4}; \
+             deck at 3 m: bow {bow_deck:.4} stern {stern_deck:.4}"
+        );
+        for top in [bow_tip, stern_tip] {
+            assert!(top > BOB, "{report}");
+        }
+        for top in [bow_deck, stern_deck] {
+            assert!(top - BOB > 0.04, "{report}");
+        }
     }
 }

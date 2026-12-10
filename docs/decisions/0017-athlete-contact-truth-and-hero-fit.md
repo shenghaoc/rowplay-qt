@@ -68,13 +68,18 @@ not create an exception for this new athlete-roadmap decision.
    issues, then re-evaluate the Phase 2 shell, then modify it only if a real
    mismatch remains. Preserve 7.8 m length and grip semantics; reshape
    mid-body/cockpit sections rather than uniformly widening the hull or
-   losing bow/stern slenderness. **The rig follows real single sculls**
-   (owner decision, 2026-12-08): Phase 6 may change the span, the gate
-   height, the inboard and the oar length without stopping to ask, to values
-   inside the real-world bounds the
-   [reference set](../blender-phase6-references.md#rig-bounds) records with
-   their sources. rowplay-qt makes the change first; it is an intended
-   divergence from the web, to be ported back to rowplay later.
+   losing bow/stern slenderness. **The rig and the cockpit follow real
+   single sculls** (owner decision, 2026-12-08): Phase 6 may change them
+   without stopping to ask. The span, gate height, inboard and oar length
+   stay inside the
+   [rig bounds](../blender-phase6-references.md#rig-bounds), and the seat's
+   height over the heel cups follows the
+   [cockpit bounds](../blender-phase6-references.md#cockpit-bounds), both
+   recorded with their sources. The Phase 5.0 seat/pelvis reference (#130)
+   moves with the cockpit: its height is measured on the final athlete, and
+   the pelvis law is unchanged. rowplay-qt makes these changes first; they
+   are intended divergences from the web (`docs/source-map.md`), to be
+   ported back to rowplay later.
 6. **Phase 7 follows accepted hero fit.** The
    [water-polish outline](../../.kiro/specs/blender-07-water-polish/tasks.md)
    owns wake, foam, spray and final water interaction polish. It may consume

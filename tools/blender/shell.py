@@ -25,11 +25,22 @@ from canonical import bound_attributes, canonicalize_pack
 # ---- Contract (rowplay-viewmodel replay::anchors, pose::geometry,
 # replay::equipment; rowplay-core replay::row_equipment) --------------------
 HALF_LENGTH = 3.9                    # the 7.8 m shell
-OARLOCK_PIVOT = (0.88, 0.51, 0.28)   # anchors::OARLOCK_PIVOT, the oar-rig clone origin
-GRIP_START, GRIP_END = -0.82, -0.50  # the V3 grip the hands close on (oar-rig x)
+# The rig and the cockpit follow real single sculls (owner decision
+# 2026-12-08; bounds and sources in docs/blender-phase6-references.md, "Rig
+# bounds" and "Cockpit bounds"): span 1.60, gate height 0.17 above the seat,
+# inboard 0.88, oar 2.89; the seat's top 0.05 above the water and 0.155 above
+# the heel cups' floor, the swivel's sill 0.22 above the water. y = 0 is the
+# waterline.
+SEAT_TOP_Y = 0.05                    # row_equipment::SEAT_TOP, the pad's top above the water
+SEAT_ABOVE_HEELS = 0.155             # row_equipment::SEAT_ABOVE_HEELS
+OARLOCK_PIVOT = (0.80, 0.2956, 0.28) # row_equipment::OARLOCK, the oar-rig clone origin
+SCULL_INBOARD = 0.88                 # row_equipment::SCULL_INBOARD, grip end to the collar's blade side
+HANDLE_CAP = 0.012                   # row_equipment::SCULL_HANDLE_CAP
+GRIP_START = -(SCULL_INBOARD - HANDLE_CAP)   # the grip the hands close on (oar-rig x)
+GRIP_END = GRIP_START + 0.32         # row_equipment::SCULL_GRIP_LENGTH
 GRIP_DROP = -0.04                    # pose::geometry::ROW_GRIP_DROP, the grip axis height
 GRIP_RADIUS = 0.023                  # row_equipment::SCULL_GRIP_RADIUS
-BLADE_OFFSET = (1.82, -0.06, 0.0)    # equipment::BLADE_OFFSET, the blade leaf's origin
+BLADE_OFFSET = (1.765, -0.06, 0.0)   # row_equipment::BLADE_OFFSET, the blade leaf's origin
 TRIANGLE_BUDGET = 60_000             # boat plus both oars, as drawn
 
 # ---- Fit to the athlete (Phase 2) -------------------------------------------
@@ -40,13 +51,24 @@ TRIANGLE_BUDGET = 60_000             # boat plus both oars, as drawn
 # aft of the seat origin; the soles lie on a 44-degree plane from the heels
 # (y 0.045, z 0.64) to the ball of the foot (y 0.162, z 0.76); the feet
 # reach |x| 0.218 and the heels |x| 0.121-0.177.
-SEAT_TOP = 0.118
+#
+# Phase 6 (2026-12-08) lowers the cockpit to the bounds above. The floor, the
+# soles and the heel cups drop FLOOR_DROP from where Phase 2 put them, to
+# SEAT_ABOVE_HEELS under the seat's top; the seat, its rails and the pins drop
+# to their heights over the water. The hull sinks HULL_SINK, further than the
+# floor, so the gunwales stand clear of the athlete's hips and thighs: 0.110
+# of freeboard at the cockpit, the gunwales' top 0.07 above the seat's.
+SEAT_TOP = 0.118                     # anchors::ROW_SEAT_PAD_TOP, the pad's top over the seat origin
 SEAT_CHANNEL = 0.097
 SEAT_Z = -0.09                       # pad centre, relative to the moving seat origin
-FLOOR_Y = 0.034                      # cockpit floor on the centre line (bob is +-0.02)
+SEAT_ORIGIN_Y = SEAT_TOP_Y - SEAT_TOP  # anchors::ROW_SEAT_CARRIAGE, the seat origin over the water
+FLOOR_Y = SEAT_TOP_Y - SEAT_ABOVE_HEELS  # the heel cups' floor on the centre line
+FLOOR_DROP = 0.034 - FLOOR_Y         # from Phase 2's floor at 0.034: 0.139
+HULL_SINK = 0.174                    # the hull from where Phase 2 drew it; its floor rises 0.035
 RAIL_X = 0.078
-SOLE_HEEL = (0.040, 0.638)           # (y, z) under the soles, 4 mm clear of them
-SOLE_BALL = (0.157, 0.763)
+RAIL_BASE_Y = SEAT_ORIGIN_Y + 0.035  # the rails' foot, so their 13 mm top meets the wheels
+SOLE_HEEL = (0.040 - FLOOR_DROP, 0.638)  # (y, z) under the soles, 6 mm over the floor
+SOLE_BALL = (0.157 - FLOOR_DROP, 0.763)
 
 COCKPIT_BOW, COCKPIT_STERN = -0.86, 0.99
 SKIN = 0.007
@@ -95,13 +117,16 @@ BEAM = [(-3.90, 0.004), (-3.72, 0.040), (-3.40, 0.082), (-2.90, 0.130),
         (-2.20, 0.175), (-1.40, 0.207), (-0.60, 0.226), (0.30, 0.232),
         (0.95, 0.230), (1.60, 0.212), (2.40, 0.172), (3.10, 0.118),
         (3.60, 0.062), (3.90, 0.004)]
-SHEER = [(-3.90, 0.212), (-3.00, 0.240), (-1.80, 0.270), (-1.00, 0.284),
-         (1.10, 0.284), (2.00, 0.268), (3.10, 0.236), (3.90, 0.206)]
-# The keel sits 3 cm under the waterline: deep enough for the +-2 cm bob and
-# the roll, and the water hides everything below it in the app.
-KEEL = [(-3.90, 0.190), (-3.55, 0.115), (-3.00, 0.030), (-2.20, -0.018),
-        (-1.20, -0.030), (1.40, -0.030), (2.30, -0.025), (3.10, 0.026),
-        (3.60, 0.118), (3.90, 0.188)]
+# Sheer and keel as Phase 2 drew them, sunk HULL_SINK: 0.110 of freeboard at
+# the cockpit and the keel 0.204 under the water. The water hides the hull
+# below it, and the app's water leaves the cockpit open (RowingWater.qml).
+SHEER = [(z, y - HULL_SINK) for z, y in
+         [(-3.90, 0.212), (-3.00, 0.240), (-1.80, 0.270), (-1.00, 0.284),
+          (1.10, 0.284), (2.00, 0.268), (3.10, 0.236), (3.90, 0.206)]]
+KEEL = [(z, y - HULL_SINK) for z, y in
+        [(-3.90, 0.190), (-3.55, 0.115), (-3.00, 0.030), (-2.20, -0.018),
+         (-1.20, -0.030), (1.40, -0.030), (2.30, -0.025), (3.10, 0.026),
+         (3.60, 0.118), (3.90, 0.188)]]
 BOB = 0.0194          # the rower's largest bob (course::profile, measured)
 SECTION_N = 3.2   # superellipse exponent: a full U with near-vertical topsides
 
@@ -513,8 +538,9 @@ def keel_fin():
 # ---- Cockpit -----------------------------------------------------------------
 
 def floor_y(x):
-    """The cockpit floor: a shallow U, clear of the heels at |x| 0.149 and above
-    the water at the largest bob plus roll (4.5 degrees) at its edges."""
+    """The cockpit floor: a shallow U, clear of the heels at |x| 0.149. It lies
+    under the water, as a real single's does; the app's water leaves the
+    cockpit open."""
     return FLOOR_Y + 0.20 * x * x
 
 
@@ -530,7 +556,7 @@ def cockpit_tub():
         floor = [(x, floor_y(x), z) for x in [lerp(wall[-1][0], -wall[-1][0], i / 16) for i in range(1, 16)]]
         rows.append(wall + floor + [(-x, y, z) for x, y, _ in reversed(wall)])
     mesh.grid(rows)
-    orient_open(mesh, lambda c: (-c[0], 0.30 - c[1], 0.0))
+    orient_open(mesh, lambda c: (-c[0], 0.30 - HULL_SINK - c[1], 0.0))
     for z, row in ((COCKPIT_BOW, rows[0]), (COCKPIT_STERN, rows[-1])):
         wall = Mesh()
         lower = [wall.add(p) for p in row]
@@ -576,6 +602,8 @@ def bulkheads():
 
 
 def slide_rails():
+    """The rails under the seat's wheels, on a stand at each end down to the
+    floor (the seat rides higher than the heels)."""
     star = Mesh()
     z0, z1 = -0.455, 0.365
     x = RAIL_X
@@ -583,12 +611,14 @@ def slide_rails():
                (-0.006, 0.013), (0.006, 0.013), (0.006, 0.010), (0.0035, 0.009), (0.0035, 0.005),
                (0.007, 0.004), (0.007, 0.0)]
     rail = Mesh()
-    index = rail.grid([[(x + px, floor_y(x) + py - 0.001, z) for px, py in profile] for z in (z0, z1)], close=True)
+    index = rail.grid([[(x + px, RAIL_BASE_Y + py, z) for px, py in profile] for z in (z0, z1)], close=True)
     rail.cap_start(index[0])
     rail.cap_end(index[1])
     star.merge(orient_closed(rail))
     for z in (z0 - 0.012, z1 + 0.012):
-        star.merge(slab(rounded_rect(0.012, 0.012, 0.004, 3), 0.0, 0.030, 0.003, center=(x, floor_y(x) - 0.001, z)))
+        foot = floor_y(x) - 0.001
+        star.merge(slab(rounded_rect(0.012, 0.012, 0.004, 3), 0.0, RAIL_BASE_Y + 0.017 - foot, 0.003,
+                        center=(x, foot, z)))
     return both_sides(star)
 
 
@@ -650,7 +680,7 @@ def stretcher_hardware():
     top = origin + u * 0.285 + n * 0.030
     out.merge(tube([tuple(top + Vector((-0.19, 0, 0))), tuple(top + Vector((0.19, 0, 0)))], 0.0085, 12))
     star = Mesh()
-    b = Vector((section_at_height(0.975, 0.075, SKIN) - 0.012, 0.075, 0.975))
+    b = Vector((section_at_height(0.975, 0.075 - HULL_SINK, SKIN) - 0.012, 0.075 - HULL_SINK, 0.975))
     for start, radius in ((origin + u * 0.270 + n * 0.030, 0.0075), (origin + u * (BOARD_FROM + 0.02) + n * 0.018, 0.0065)):
         a = start + Vector((0.19, 0, 0))
         star.merge(tube(segment(tuple(a), tuple(b), 4), radius, 10))
@@ -661,10 +691,18 @@ def stretcher_hardware():
 
 # ---- Rigging ---------------------------------------------------------------------
 
-PIN_BASE_Y, PIN_TOP_Y = 0.388, 0.548
-PLATE_TOP_Y = 0.400
-SEAT_WASHER = (0.400, 0.412, 0.026)
-TOP_CAP = (0.522, 0.532, 0.018)
+# Pin, plate, washer and cap stand where they stood under the web's 0.51 pin,
+# moved with it, so the sleeve keeps its 2.2 cm over the washer.
+_RISE = OARLOCK_PIVOT[1] - 0.51
+PIN_BASE_Y, PIN_TOP_Y = 0.388 + _RISE, 0.548 + _RISE
+PLATE_TOP_Y = 0.400 + _RISE
+SEAT_WASHER = (0.400 + _RISE, 0.412 + _RISE, 0.026)
+TOP_CAP = (0.522 + _RISE, 0.532 + _RISE, 0.018)
+# The stays meet the hull side 0.016 under the sheer, as before, and the low
+# stay above the water at the largest bob, not where Phase 2's sat (it would
+# now be under the water).
+RIGGER_MOUNT_Y = 0.268 - HULL_SINK
+RIGGER_LOW_Y = 0.040
 
 
 def riggers():
@@ -676,12 +714,14 @@ def riggers():
     node = Vector((px - 0.040, PLATE_TOP_Y - 0.008, pz))
     for dz in (0.300, -0.300):
         z = pz + dz
-        mount = Vector((beam(z) + 0.012, 0.268, z))
+        mount = Vector((beam(z) + 0.012, RIGGER_MOUNT_Y, z))
         star.merge(tube(segment(tuple(mount), tuple(node), 8), 0.0115, 14))
-        star.merge(slab(rounded_rect(0.008, 0.030, 0.004, 2), -0.022, 0.022, 0.003, center=(beam(z) + 0.004, 0.268, z)))
-    low = Vector((beam(pz) + 0.010, 0.118, pz))
+        star.merge(slab(rounded_rect(0.008, 0.030, 0.004, 2), -0.022, 0.022, 0.003,
+                        center=(beam(z) + 0.004, RIGGER_MOUNT_Y, z)))
+    low = Vector((beam(pz) + 0.010, RIGGER_LOW_Y, pz))
     star.merge(tube(segment(tuple(low), tuple(node - Vector((0, 0.006, 0))), 8), 0.0105, 14))
-    star.merge(slab(rounded_rect(0.008, 0.030, 0.004, 2), -0.020, 0.020, 0.003, center=(beam(pz) + 0.002, 0.118, pz)))
+    star.merge(slab(rounded_rect(0.008, 0.030, 0.004, 2), -0.020, 0.020, 0.003,
+                    center=(beam(pz) + 0.002, RIGGER_LOW_Y, pz)))
     return both_sides(star)
 
 
@@ -764,13 +804,14 @@ def grip():
 
 
 def handle_cap():
-    x0 = GRIP_START - 0.012
+    x0 = GRIP_START - HANDLE_CAP
     return lathe_x([(x0, 0.0), (x0, 0.0170), (x0 + 0.002, 0.0205), (x0 + 0.012, 0.0214), (x0 + 0.012, 0.0)],
                    24, SHAFT_Y, 0.0)
 
 
 def collar():
-    x0, x1 = -0.068, -0.040
+    # Its blade side on the pin's axis, so SCULL_INBOARD is Concept2's inboard.
+    x0, x1 = -0.028, 0.000
     return lathe_x([(x0, 0.0362), (x0 + 0.003, 0.0445), (x0 + 0.006, 0.0470), (x1 - 0.006, 0.0470),
                     (x1 - 0.003, 0.0445), (x1, 0.0362)], 28, SHAFT_Y, 0.0)
 
@@ -1125,7 +1166,7 @@ def pose_preview(seat_z=0.04, yaw=0.0):
             obj.data.materials.clear()
             obj.data.materials.append(preview_material(obj["replayMaterialRole"]))
     seat = bpy.data.objects["equipment:row:seat-carriage"]
-    seat.matrix_world = contract_matrix((0, 0, seat_z))
+    seat.matrix_world = contract_matrix((0, SEAT_ORIGIN_Y, seat_z))
     oar = bpy.data.objects["equipment:row:oar-rig"]
     blade_obj = bpy.data.objects["equipment:row:blade"]
     px, py, pz = OARLOCK_PIVOT
@@ -1219,15 +1260,15 @@ def contact_sheet(output):
     extra = pose_preview()
     render_views(output, [
         [("top", (0.0, 9.0, 0.0), (0.0, 0.0, 0.0), 8.4, (2400, 1760))],
-        [("side", (9.0, 0.40, 0.0), (0.0, 0.40, 0.0), 8.4, (2400, 520))],
-        [("front", (0.0, 0.55, -9.0), (0.0, 0.35, 0.0), 6.4, (1200, 760)),
-         ("three-quarter", (3.3, 2.1, 5.2), (0.0, 0.25, 0.2), None, (1200, 760))],
+        [("side", (9.0, 0.25, 0.0), (0.0, 0.25, 0.0), 8.4, (2400, 520))],
+        [("front", (0.0, 0.40, -9.0), (0.0, 0.20, 0.0), 6.4, (1200, 760)),
+         ("three-quarter", (3.3, 1.95, 5.2), (0.0, 0.10, 0.2), None, (1200, 760))],
     ])
     render_views(output.parent / (output.stem.replace("contact-sheet", "details") + ".png"), [
-        [("cockpit", (0.55, 0.95, 1.55), (0.0, 0.15, 0.10), None, (1200, 760)),
-         ("oarlock", (1.25, 0.80, 0.85), (0.86, 0.46, 0.28), None, (1200, 760))],
-        [("blade", (2.9, 0.75, 0.95), (2.72, 0.45, 0.28), None, (1200, 760)),
-         ("handle", (0.30, 0.75, 0.70), (0.14, 0.47, 0.30), None, (1200, 760))],
+        [("cockpit", (0.55, 0.80, 1.55), (0.0, 0.0, 0.10), None, (1200, 760)),
+         ("oarlock", (1.17, 0.58, 0.85), (0.78, 0.24, 0.28), None, (1200, 760))],
+        [("blade", (2.77, 0.53, 0.95), (2.59, 0.23, 0.28), None, (1200, 760)),
+         ("handle", (0.22, 0.53, 0.70), (0.06, 0.25, 0.30), None, (1200, 760))],
     ])
     for obj in extra:
         bpy.data.objects.remove(obj, do_unlink=True)

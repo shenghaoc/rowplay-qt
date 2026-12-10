@@ -222,7 +222,14 @@ length and grip semantics; never uniformly widen the hull or lose bow/stern
 slenderness. The rig follows real single sculls (owner decision 2026-12-08,
 ADR 0017 decision 5): span, gate height, inboard and oar length move inside
 the [real-world bounds](blender-phase6-references.md#rig-bounds), an intended
-divergence from the web until rowplay takes it back.
+divergence from the web until rowplay takes it back. The rig and the cockpit
+were set together (2026-12-08): span 1.60 m, gate height 0.17 m, inboard
+0.88 m, oar 2.89 m, the seat 0.05 m above the water and 0.155 m above the
+heel cups, the hull sunk to 0.110 m of freeboard, and the Phase 5.0 pelvis
+re-measured on the final athlete
+([cockpit bounds](blender-phase6-references.md#cockpit-bounds); before and
+after in the Phase 6 spec). The rower's wrists stay in range; its shoulders
+turn past their range just after the finish, tracked in #259.
 
 The RowErg oar prerequisite is met (refs #163). `replay-athlete-oar-parity.json`
 records the RowErg oar solve of the web's authored athlete. The port's

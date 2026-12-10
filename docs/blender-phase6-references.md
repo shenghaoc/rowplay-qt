@@ -55,15 +55,15 @@ vertical field of view in degrees, target in rig metres (x, y, z).
 
 | Id | Bearing | Elevation | Distance | Field of view | Target |
 | --- | --- | --- | --- | --- | --- |
-| `catch-henley` | 90 | 3 | 15 | 15 | 0, 0.65, 0.2 |
-| `catch-skifarka` | 150 | 4 | 21 | 8 | 0, 0.65, 0.3 |
-| `catch-ouse` | 180 | 3 | 18 | 8 | 0, 0.65, 0.3 |
-| `finish-griskonis` | 270 | 15 | 28 | 12 | 0, 0.5, 0.0 |
-| `finish-lobnig` | 270 | 15 | 28 | 12 | 0, 0.5, 0.0 |
-| `finish-tiber` | 180 | 5 | 10 | 15 | 0, 0.7, 0.2 |
-| `halfslide-malaren` | 295 | 25 | 11 | 30 | 0, 0.5, 0.0 |
-| `halfslide-lussier` | 285 | 5 | 38 | 3 | 0, 0.65, 0.2 |
-| `halfslide-martin` | 120 | 15 | 32 | 12 | 0, 0.5, 0.0 |
+| `catch-henley` | 90 | 3 | 15 | 15 | 0, 0.43, 0.2 |
+| `catch-skifarka` | 150 | 4 | 21 | 8 | 0, 0.43, 0.3 |
+| `catch-ouse` | 180 | 3 | 18 | 8 | 0, 0.43, 0.3 |
+| `finish-griskonis` | 270 | 15 | 28 | 12 | 0, 0.28, 0.0 |
+| `finish-lobnig` | 270 | 15 | 28 | 12 | 0, 0.28, 0.0 |
+| `finish-tiber` | 180 | 5 | 10 | 15 | 0, 0.48, 0.2 |
+| `halfslide-malaren` | 295 | 25 | 11 | 30 | 0, 0.28, 0.0 |
+| `halfslide-lussier` | 285 | 5 | 38 | 3 | 0, 0.43, 0.2 |
+| `halfslide-martin` | 120 | 15 | 32 | 12 | 0, 0.28, 0.0 |
 
 ## Rig bounds
 
@@ -95,6 +95,47 @@ That rig is the web's (`rowRig.ts`, `renderer3dRowAvatar.ts`). Its oar,
 as `tools/blender/shell.py` builds it, has a 0.792 m inboard to the
 collar's blade side and is 2.897 m overall, so the inboard is out of bounds too and the oar length
 sits at the bound's edge.
+
+## Cockpit bounds
+
+The cockpit follows real single sculls too (owner decision 2026-12-08: rig
+and cockpit changes need no asking). These are the heights Phase 6 holds
+the seat, the heel cups and the swivel to, with y = 0 on the waterline:
+
+| Quantity | Bound | Source | How it is measured |
+| --- | --- | --- | --- |
+| Seat above the heel cups | 15–18 cm | the sculling ergonomics table in [The Ergonomics of Rowing](https://www.scribd.com/document/57576053/The-Ergonomics-of-Rowing) ("height of seat above heel cups"); Angus Rowboats, [Sliding seat rowing geometry](https://angusrowboats.com/pages/rowing-geometry) (heel depth 15–20 cm); Rowing Chat, [Rigging basics](https://soundcloud.com/rowingchat/rigging-basics) (seat to heel 16–18 cm) | the seat pad's top to the heel cups' floor |
+| Swivel above the water | about 22 cm for sculling (24 cm sweep) | World Rowing coaching manual, [rigging chapter](https://d2cx26qpfwuhvu.cloudfront.net/worldrowing/wp-content/uploads/2020/12/04181542/Chapter_1_English-1.pdf); the same ergonomics table | the waterline to the swivel's sill |
+| Gate height above the seat | 16–18 cm men | British Rowing, as in "Rig bounds" | the seat's top to the swivel's sill |
+| Seat above the water | about 5 cm | follows from the two rows above (22 − 17) | the waterline to the seat pad's top |
+| Blade above the water through the recovery | 8–10 cm at mid-recovery | Valery Kleshnev, [Blade work profile during recovery](https://www.row2k.com/features/5655/blade-work-profile-during-recovery-by-dr-valery-kleshnev/) (row2k, 2021; about 2.5° of vertical oar angle) | the blade leaf's height while it is out of the water |
+| Freeboard at the cockpit | about 10–13 cm, judged | no published bound; judged from `halfslide-lussier` and `finish-griskonis`, where the waterline and the hips show | the waterline to the hull's sheer |
+
+How the sources were read: Angus Rowboats' page was read in full. The
+World Rowing chapter is a scanned PDF and the ergonomics table is behind
+Scribd, so their figures are as the search index quotes them; row2k
+refused automated access, and its figures are likewise the indexed text.
+Read them before quoting them anywhere else.
+
+Against the matched views: in both abeam photographs the hull shows about a
+hand's height above the water at the cockpit, and the athlete's hips sit
+level with the deck, below the riggers' stays. On the web's seat, 0.408 m
+above the water, the hips stand well above the deck, and with a real gate
+height the hands come in at the shoulders at the finish. On the fitted
+cockpit the seat stands 0.05 m above the water, the freeboard is 0.110 m,
+the hips sit at the deck and the hands come in at the lower ribs
+([tasks.md](../.kiro/specs/blender-06-hero-fit/tasks.md)).
+
+The ends, measured in the same photographs (the hull's coloured band per
+image column, read from the published files in a browser): in Ruder-EM
+2016 79 the band is 30–35 px tall at the cockpit and 12 px near the
+frame's edges; in Ruder-EM 2016 81 it is 50–60 px at the cockpit and
+13–19 px toward the stern at the frame's edge. Neither frame shows a tip,
+so the hull near its ends stands about a third of its cockpit freeboard
+above the water, or more. The app's sunk hull stands 0.032 m (bow) and
+0.038 m (stern) above the water just inboard of its tips, against 0.110 m
+at the cockpit, and 0.065 m at 3 m from either end; each tip itself is one
+apex vertex at 0.023 and 0.027 m.
 
 ## Considered and not used
 

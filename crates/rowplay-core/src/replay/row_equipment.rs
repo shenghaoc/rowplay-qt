@@ -29,8 +29,76 @@ pub const SCULL_GRIP_ANCHOR_FROM_END: f64 = 0.04;
 /// Scull-handle thumb opposition closing onto the rubber (rad, thumb-root
 /// bone frame; web `gripContractFor` rower branch).
 pub const SCULL_THUMB_OPPOSE: f64 = 0.3;
+/// The seat pad's top above the waterline at rest (m).
+///
+/// The cockpit follows real single sculls too (owner decision 2026-12-08;
+/// bounds and sources in `docs/blender-phase6-references.md`, "Cockpit
+/// bounds"): the swivel's sill stands about 0.22 m above the water and the
+/// gate 0.17 m above the seat, so the seat's top sits about 0.05 m above the
+/// water. The rig's frame keeps its origin on the waterline; the hull sinks
+/// to meet it (`tools/blender/shell.py`, `HULL_SINK`).
+pub const SEAT_TOP: f64 = 0.05;
+/// The seat's top above the heel cups' floor (m), inside the sculling
+/// ergonomics' 15–18 cm: low enough in it that the calves clear the slide
+/// rails at the finish.
+pub const SEAT_ABOVE_HEELS: f64 = 0.155;
+/// Gate height (m): the seat's top to the sill the oar's sleeve rests on,
+/// the middle of British Rowing's 16–18 cm for men.
+pub const GATE_HEIGHT: f64 = 0.17;
+/// How far the oar's shaft runs below the pin line (m,
+/// `pose::geometry::ROW_GRIP_DROP`).
+pub const SCULL_SHAFT_DROP: f64 = 0.04;
 /// Oarlock pin position (m): lateral, height, stern-side.
-pub const OARLOCK: [f64; 3] = [0.88, 0.51, 0.28];
+///
+/// The rig follows real single sculls (owner decision 2026-12-08, ADR 0017
+/// decision 5; bounds and sources in `docs/blender-phase6-references.md`,
+/// "Rig bounds"), an intended divergence from the web's `ROWER_OARLOCK`
+/// (0.88, 0.51, 0.28) until rowplay takes it back:
+///
+/// - **Span 1.60 m** (x = 0.80 per side): inside British Rowing's 159–160 cm
+///   for a man's single and Concept2's 157–161 cm, at the top of the first for
+///   a 1.876 m athlete.
+/// - **Gate height** [`GATE_HEIGHT`] over the seat's top [`SEAT_TOP`]: the
+///   sleeve's bottom sits [`SCULL_SLEEVE_RADIUS`] below the shaft, which runs
+///   [`SCULL_SHAFT_DROP`] below the pin line, so the pin stands at 0.05 +
+///   0.17 + 0.0356 + 0.04 = 0.2956, and the swivel's sill 0.22 above the
+///   water.
+/// - The fore-aft station is the web's.
+pub const OARLOCK: [f64; 3] = [
+    0.80,
+    SEAT_TOP + GATE_HEIGHT + SCULL_SLEEVE_RADIUS + SCULL_SHAFT_DROP,
+    0.28,
+];
+/// Inboard (m): the end of the grip to the blade side of the collar
+/// (Concept2's definition), the middle of British Rowing's 88–90 cm. The
+/// collar's blade side sits on the pin's axis, so the handles overlap by
+/// `2 · 0.88 − 1.60 = 0.16` m with the oars square, the middle of
+/// Concept2's 12–20 cm.
+pub const SCULL_INBOARD: f64 = 0.88;
+/// Overall oar length (m): the end of the grip to the blade's tip
+/// (Concept2's definition), the middle of British Rowing's 288–290 cm. The
+/// tip stands `2.89 − 0.88 = 2.01` m outboard of the pin.
+pub const SCULL_LENGTH: f64 = 2.89;
+/// The handle cap's thickness beyond the grip's thumb end (m,
+/// `tools/blender/shell.py` `handle_cap`).
+pub const SCULL_HANDLE_CAP: f64 = 0.012;
+/// The sleeve's radius where it rests on the swivel's sill (m,
+/// `tools/blender/shell.py` `blade_sleeve`).
+pub const SCULL_SLEEVE_RADIUS: f64 = 0.0356;
+/// The blade's tip beyond the blade leaf's origin along the shaft (m,
+/// `tools/blender/shell.py` `BLADE_TIP`).
+pub const SCULL_BLADE_TIP: f64 = 0.245;
+/// The blade leaf's origin in the oar frame (m): its tip lands at
+/// [`SCULL_LENGTH`] − [`SCULL_INBOARD`] from the pin, 0.06 below the pin
+/// line like the web's `blade.position.set(side * 1.82, -0.06, 0)`.
+pub const BLADE_OFFSET: [f64; 3] = [SCULL_LENGTH - SCULL_INBOARD - SCULL_BLADE_TIP, -0.06, 0.0];
+/// The web's pin height (m, `rowRig.ts` `ROWER_OARLOCK`), which its oar
+/// pitch law was calibrated on; [`rower_oar_roll`] holds the blade at the
+/// height that law gives there.
+pub const WEB_OARLOCK_HEIGHT: f64 = 0.51;
+/// The web's blade leaf origin along and below the shaft (m,
+/// `renderer3dRowAvatar.ts`).
+pub const WEB_BLADE_OFFSET: [f64; 2] = [1.82, -0.06];
 /// Elbow corridor: maximum outboard displacement from the working plane (m).
 pub const ELBOW_CORRIDOR_MAX_OUTBOARD: f64 = 0.11;
 /// Elbow corridor: token inboard excursion toward the spine (m).
@@ -67,6 +135,65 @@ pub const OAR_YAW_DRAW: f64 = -0.8;
 pub const UPPER_ARM_LENGTH: f64 = 0.39;
 /// Forearm length the web's procedural avatar reach is built from (m).
 pub const FOREARM_LENGTH: f64 = 0.38;
+
+/// How high the blade leaf rides above the water through the recovery (m).
+///
+/// Kleshnev's recovery measurements put the mid-recovery vertical oar angle
+/// at about 2.5°, 8–10 cm above the water (row2k, "Blade work profile during
+/// recovery", 2021; `docs/blender-phase6-references.md`, "Cockpit bounds");
+/// this is the middle of that.
+pub const RECOVERY_BLADE_CLEARANCE: f64 = 0.09;
+/// Half the width of the soft knee where [`rower_blade_height`] leaves the
+/// web's height for [`RECOVERY_BLADE_CLEARANCE`] (m).
+pub const RECOVERY_BLADE_KNEE: f64 = 0.03;
+
+/// The blade leaf's height above the water for the web's oar pitch, on the
+/// real rig (m).
+///
+/// The web pitches the oar `bladeWater · 0.28 + armDraw · 0.04` about its
+/// own z, calibrated so the spoon buries just below the water from its pin
+/// at 0.51 with the leaf 1.82 out (`renderer3dRowAvatar.ts` `placeOars`):
+/// its leaf stands at `h_web = 0.51 − 1.82 · sin r + (−0.06) · cos r`. Near
+/// and under the water this keeps that height, so the blade enters, buries
+/// and leaves the water where the web's does. Through the recovery the
+/// web's leaf rides about 0.5 m up, which its high pin allows; on the real
+/// rig that height would drop the handles into the athlete's lap, so it is
+/// capped at [`RECOVERY_BLADE_CLEARANCE`]. The cap is a C¹ quadratic knee
+/// [`RECOVERY_BLADE_KNEE`] either side of the clearance: below `c − w` the
+/// height is the web's, above `c + w` it is `c`, and between it is
+/// `h − (h − c + w)² / 4w`.
+#[must_use]
+pub fn rower_blade_height(web_roll: f64) -> f64 {
+    let web = if web_roll.is_finite() { web_roll } else { 0.0 };
+    let h = WEB_OARLOCK_HEIGHT - WEB_BLADE_OFFSET[0] * web.sin() + WEB_BLADE_OFFSET[1] * web.cos();
+    let (c, w) = (RECOVERY_BLADE_CLEARANCE, RECOVERY_BLADE_KNEE);
+    if h <= c - w {
+        h
+    } else if h >= c + w {
+        c
+    } else {
+        h - (h - c + w).powi(2) / (4.0 * w)
+    }
+}
+
+/// The oar pitch on this rig that puts the blade leaf at
+/// [`rower_blade_height`], radians.
+///
+/// The real rig's pin and leaf differ from the web's ([`OARLOCK`],
+/// [`BLADE_OFFSET`]), so the web's pitch would leave the blade in the air.
+/// The roll is applied first, in the oar's frame, so the leaf's height
+/// `pin_y − x · sin r + y · cos r` does not depend on the yaw (see
+/// `equipment::oar_rotations`); this solves
+/// `pin_y − x · sin r + y · cos r = h` for `r` on the branch near zero: with
+/// `a = x`, `b = −y`, `a · sin r + b · cos r = hypot(a, b) · sin(r +
+/// atan2(b, a))` (`docs/source-map.md`, "Rower rig").
+#[must_use]
+pub fn rower_oar_roll(web_roll: f64) -> f64 {
+    let target = rower_blade_height(web_roll);
+    let (a, b) = (BLADE_OFFSET[0], -BLADE_OFFSET[1]);
+    let lift = OARLOCK[1] - target;
+    clamp(lift / a.hypot(b), -1.0, 1.0).asin() - b.atan2(a)
+}
 
 /// The web's requested shoulder→wrist reach for a given `armDraw`
 /// (`renderer3dRowAvatar.ts` `requestedRowerWristReach`).
@@ -314,6 +441,99 @@ mod tests {
             );
             assert!((distance(yaw) - closest).abs() < 1e-12);
         }
+    }
+
+    /// Hand arithmetic for the web's buried pitch 0.28: sin 0.28 =
+    /// 0.276 356, cos 0.28 = 0.961 055, so the web's leaf sits at 0.51 −
+    /// 1.82 · 0.276 356 − 0.06 · 0.961 055 = −0.050 631. On this rig
+    /// `1.765 · sin r + 0.06 · cos r = 0.2956 + 0.050 631 = 0.346 231`;
+    /// hypot(1.765, 0.06) = 1.766 020 and atan2(0.06, 1.765) = 0.033 981,
+    /// so r = asin(0.346 231 / 1.766 020) − 0.033 981 = asin(0.196 051) −
+    /// 0.033 981 = 0.197 330 − 0.033 981 = 0.163 349 (to 1e-5, the rounding
+    /// of the figures above).
+    #[test]
+    fn the_real_rig_holds_the_webs_blade_height() {
+        assert!((rower_oar_roll(0.28) - 0.163_349).abs() < 1e-5);
+        let height =
+            |pin: f64, leaf: [f64; 2], roll: f64| pin - leaf[0] * roll.sin() + leaf[1] * roll.cos();
+        // Near and under the water (the web's leaf below c − w = 0.06, a
+        // pitch above about 0.217) the height is the web's exactly: the blade
+        // enters (h = 0 near pitch 0.25), buries and leaves where the web's
+        // does.
+        for web in [0.22, 0.24, 0.26, 0.28, 0.32] {
+            let want = height(WEB_OARLOCK_HEIGHT, WEB_BLADE_OFFSET, web);
+            assert!(want <= RECOVERY_BLADE_CLEARANCE - RECOVERY_BLADE_KNEE);
+            let got = height(
+                OARLOCK[1],
+                [BLADE_OFFSET[0], BLADE_OFFSET[1]],
+                rower_oar_roll(web),
+            );
+            assert!((got - want).abs() < 1e-12, "{web}: {got} {want}");
+        }
+        // Through the recovery the web's leaf rides 0.49–0.56 m up (pitch
+        // −0.06 to −0.02); the real rig's clears the water by 0.09 m.
+        for web in [-0.06, -0.04, -0.02, 0.0] {
+            let got = height(
+                OARLOCK[1],
+                [BLADE_OFFSET[0], BLADE_OFFSET[1]],
+                rower_oar_roll(web),
+            );
+            assert!(
+                (got - RECOVERY_BLADE_CLEARANCE).abs() < 1e-12,
+                "{web}: {got}"
+            );
+        }
+    }
+
+    /// The knee is C¹: the height and its slope agree at both ends, and the
+    /// height never decreases as the web's rises (sampled every 1 mm of the
+    /// web's height through the knee and 3 cm beyond).
+    #[test]
+    fn the_recovery_cap_bends_smoothly() {
+        let (c, w) = (RECOVERY_BLADE_CLEARANCE, RECOVERY_BLADE_KNEE);
+        let at = |h: f64| {
+            // The web pitch whose leaf stands at h: invert h_web on the web's rig.
+            let (along, below) = (WEB_BLADE_OFFSET[0], -WEB_BLADE_OFFSET[1]);
+            let pitch = ((WEB_OARLOCK_HEIGHT - h) / along.hypot(below)).asin() - below.atan2(along);
+            rower_blade_height(pitch)
+        };
+        let eps = 1e-6;
+        assert!((at(c - w) - (c - w)).abs() < 1e-9);
+        assert!((at(c + w) - c).abs() < 1e-9);
+        assert!(((at(c - w + eps) - at(c - w - eps)) / (2.0 * eps) - 1.0).abs() < 1e-3);
+        assert!(((at(c + w + eps) - at(c + w - eps)) / (2.0 * eps)).abs() < 1e-3);
+        let mut last = f64::NEG_INFINITY;
+        for i in 0..=120 {
+            let h = c - w - 0.03 + f64::from(i) * 0.001;
+            let got = at(h);
+            assert!(got >= last - 1e-12 && got <= c + 1e-12, "{h}: {got}");
+            last = got;
+        }
+    }
+
+    /// The rig and the cockpit inside the real-world bounds
+    /// (`docs/blender-phase6-references.md`, "Rig bounds" and "Cockpit
+    /// bounds"), from the constants: span, gate height over the seat's top,
+    /// overlap, inboard, length, the swivel's sill and the seat above the
+    /// water, and the seat above the heel cups.
+    #[test]
+    fn the_rig_sits_inside_the_real_single_scull_bounds() {
+        let span = 2.0 * OARLOCK[0];
+        let sill = OARLOCK[1] - SCULL_SHAFT_DROP - SCULL_SLEEVE_RADIUS;
+        let gate = sill - SEAT_TOP;
+        let overlap = 2.0 * SCULL_INBOARD - span;
+        assert!((1.59..=1.60).contains(&span), "span {span}");
+        assert!((0.16..=0.18).contains(&gate), "gate height {gate}");
+        assert!((0.12..=0.20).contains(&overlap), "overlap {overlap}");
+        assert!((0.88..=0.90).contains(&SCULL_INBOARD));
+        assert!((2.88..=2.90).contains(&SCULL_LENGTH));
+        assert!((BLADE_OFFSET[0] - 1.765).abs() < 1e-12);
+        assert!(
+            (0.21..=0.23).contains(&sill),
+            "swivel above the water {sill}"
+        );
+        assert!((0.15..=0.18).contains(&SEAT_ABOVE_HEELS));
+        assert!((0.04..=0.06).contains(&SEAT_TOP), "seat above the water");
     }
 
     #[test]

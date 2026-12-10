@@ -36,9 +36,11 @@ pub fn rower_seat_position(rig: &RowerRigPose) -> [f64; 3] {
 /// A mesh's `(min, max)` POSITION bounds, metres.
 pub type Bounds = ([f64; 3], [f64; 3]);
 
-/// The web row avatar's blade placement along the oar: `blade.position.set(
-/// side * 1.82, -0.06, 0)` in the oar frame whose origin is the oarlock.
-pub const BLADE_OFFSET: [f64; 3] = [1.82, -0.06, 0.0];
+/// The blade leaf's placement along the oar, in the oar frame whose origin
+/// is the oarlock: the real rig's (`row_equipment::BLADE_OFFSET`, 1.765 out
+/// for a 2.89 m oar on a 0.88 m inboard), where the web row avatar's is
+/// `blade.position.set(side * 1.82, -0.06, 0)`.
+pub const BLADE_OFFSET: [f64; 3] = rowplay_core::replay::row_equipment::BLADE_OFFSET;
 
 /// The blade leaves' scales, `[left, right]`: the left leaf is the authored
 /// right blade reflected in its own z, because a hatchet blade has a
@@ -611,7 +613,7 @@ mod tests {
                 .collect();
             got.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-6)
         };
-        assert!(near(&layout["oarInstances"][1], [0.88, 0.51, 0.28]));
+        assert!(near(&layout["oarInstances"][1], [0.80, 0.2956, 0.28]));
         assert!(near(&layout["skiInstances"][0], [-0.15, 0.0, 0.16]));
         let front = layout["wheelInstances"][0][2].as_f64().expect("front z");
         let rear = layout["wheelInstances"][1][2].as_f64().expect("rear z");
@@ -630,6 +632,7 @@ mod tests {
         assert!((shaft - 1.564_610_722).abs() < 1e-9, "{shaft}");
         // An unknown leaf keeps the identity fit rather than failing.
         assert_eq!(layout["poleLeaves"][2]["scale"], json!([1.0, 1.0, 1.0]));
-        assert_eq!(layout["bladeOffset"], json!([1.82, -0.06, 0.0]));
+        let blade = layout["bladeOffset"][0].as_f64().expect("blade x");
+        assert!((blade - 1.765).abs() < 1e-12, "{blade}");
     }
 }

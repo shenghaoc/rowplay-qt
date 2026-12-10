@@ -15,17 +15,39 @@ use rowplay_core::replay::two_bone::{add, cross, dot, scale};
 /// Rig geometry the targets sit on (web `rowRig.ts`, `skiEquipment.ts`,
 /// `bikeRig.js`; Studio's grip contracts carry the same numbers).
 pub mod geometry {
-    /// RowErg: oarlock pivot in row avatar-root coordinates.
-    pub const ROW_OARLOCK: [f64; 3] = [0.88, 0.51, 0.28];
-    /// RowErg: foot contact per side (lateral, y, z).
-    pub const ROW_FOOT: [f64; 3] = [0.12, 0.215, 0.75];
-    /// RowErg: inboard distance from the pivot to the hand on the scull grip
-    /// (Studio `scullInboardContact` = 0.66 + grip length / 2 − anchor).
-    pub const ROW_INBOARD_CONTACT: f64 = 0.66 + 0.32 / 2.0 - 0.04;
+    use rowplay_core::replay::row_equipment as row;
+
+    /// RowErg: oarlock pivot in row avatar-root coordinates, the real rig's
+    /// (`row_equipment::OARLOCK`; the web's is (0.88, 0.51, 0.28)).
+    pub const ROW_OARLOCK: [f64; 3] = row::OARLOCK;
+    /// RowErg: foot contact per side (lateral, y, z). It stands 0.181 above
+    /// the heel cups' floor, as the web's 0.215 stood above the Phase 2
+    /// floor's 0.034; the floor sits [`row::SEAT_ABOVE_HEELS`] under the
+    /// seat's top (owner decision 2026-12-08, the cockpit follows real single
+    /// sculls).
+    pub const ROW_FOOT: [f64; 3] = [0.12, row::SEAT_TOP - row::SEAT_ABOVE_HEELS + 0.181, 0.75];
+    /// RowErg: inboard distance from the pivot to the hand on the scull grip:
+    /// the real rig's 0.88 m inboard less the handle cap and the palm
+    /// anchor's 0.04 from the thumb end, 0.828 (the web's, Studio
+    /// `scullInboardContact` = 0.66 + 0.32 / 2 − 0.04, was 0.78).
+    pub const ROW_INBOARD_CONTACT: f64 =
+        row::SCULL_INBOARD - row::SCULL_HANDLE_CAP - row::SCULL_GRIP_ANCHOR_FROM_END;
     /// RowErg: the grip anchor's drop below the pivot line.
     pub const ROW_GRIP_DROP: f64 = -0.04;
-    /// Web hips origin inside the moving rower group (before its vertical cue).
-    pub const ROW_PELVIS: [f64; 2] = [0.38, -0.14];
+    /// Hips origin inside the moving rower group (before its vertical cue):
+    /// [`ROW_PELVIS_OVER_SEAT`] above the seat's top, [`row::SEAT_TOP`].
+    pub const ROW_PELVIS: [f64; 2] = [row::SEAT_TOP + ROW_PELVIS_OVER_SEAT, -0.14];
+    /// The hips bone above the seat pad's top (m), so the athlete sits on the
+    /// pad (owner decision 2026-12-08: the cockpit follows real single
+    /// sculls). On the final athlete the lowest skin over the pad, the
+    /// thighs' underside at the crease, lies 0.112–0.137 under the hips bone
+    /// through the stroke (`cargo xtask hero-fit`), so the athlete never
+    /// floats over the pad and presses up to 27 mm into it.
+    ///
+    /// This moves the Phase 5.0 reference (#130): its hips stood 0.028 under
+    /// the pad's top, the web's 0.38 under 0.408, which on this athlete put
+    /// the hip joints 0.086 under the pad and the skin about 0.15 into it.
+    pub const ROW_PELVIS_OVER_SEAT: f64 = 0.110;
     /// SkiErg: foot anchor per side (lateral, y, z).
     pub const SKI_FOOT: [f64; 3] = [0.15, 0.055, 0.18];
     /// SkiErg: the pole's length from its tip to the hand's channel centre
@@ -286,23 +308,41 @@ mod tests {
             (c.left_hand[0] + c.right_hand[0]).abs() < 1e-9
                 && (c.left_hand[1] - c.right_hand[1]).abs() < 1e-9
         );
-        assert_eq!(c.left_foot, [-0.12, 0.215, 0.75]);
+        // 0.181 above the heel cups' floor, 0.105 under the water.
+        assert!((c.left_foot[1] - 0.076).abs() < 1e-12);
+        assert_eq!([c.left_foot[0], c.left_foot[2]], [-0.12, 0.75]);
         // Pelvis values are covered by the composed pose tests below.
         // With no sweep the hands sit inboard of the oarlocks, rolled only by
-        // the neutral feather (−0.06 rad) about the pivot's z axis.
+        // the neutral pitch (the web's −0.06 rad, carried onto the real rig)
+        // about the pivot's z axis. The real rig's handles overlap, so the
+        // right hand may cross the centre line, but not past the handle's
+        // end, half the 0.16 m overlap beyond it.
         let neutral = rig_targets(&rowplay_core::replay::rig_pose::reduced_pose(Sport::Rower))
             .expect("the RowErg's targets");
         let hand = neutral.contacts.right_hand;
-        let pivot = [0.88, 0.51, 0.28];
+        let pivot = geometry::ROW_OARLOCK;
         let arm = (geometry::ROW_INBOARD_CONTACT.powi(2) + geometry::ROW_GRIP_DROP.powi(2)).sqrt();
         assert!((length(sub(hand, pivot)) - arm).abs() < 1e-9);
         assert!((hand[2] - 0.28).abs() < 1e-9, "a z-axis roll keeps z");
         assert!(
-            hand[0] > 0.0 && hand[0] < 0.2,
+            hand[0] > -0.08 && hand[0] < 0.2,
             "inboard of the oarlock: {}",
             hand[0]
         );
-        assert!((hand[1] - (0.51 - 0.04)).abs() < 0.06);
+        // The neutral pitch is the recovery's: the blade leaf clears the water
+        // by `RECOVERY_BLADE_CLEARANCE`, and the handle rides that pitch's
+        // lever above the pin line, 0.25 m or more over the seat's top
+        // (`row_equipment::SEAT_TOP`).
+        let roll = rowplay_core::replay::row_equipment::rower_oar_roll(-0.06);
+        let lifted = geometry::ROW_OARLOCK[1]
+            + geometry::ROW_INBOARD_CONTACT * roll.sin()
+            + geometry::ROW_GRIP_DROP * roll.cos();
+        assert!((hand[1] - lifted).abs() < 1e-9, "{} {lifted}", hand[1]);
+        assert!(
+            hand[1] - rowplay_core::replay::row_equipment::SEAT_TOP > 0.25,
+            "{}",
+            hand[1]
+        );
     }
 
     #[test]

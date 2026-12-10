@@ -286,7 +286,13 @@ Item {
             materials: PrincipledMaterial { baseColor: Replay.groundColor; roughness: 0.9 }
         }
 
-        RowingWater { visible: Replay.sportIndex === 0; tier: Replay.effectiveQuality }
+        RowingWater {
+            id: rowingWater
+            visible: Replay.sportIndex === 0
+            tier: Replay.effectiveQuality
+            cockpit: Replay.loadState !== "error" ? rigGroup : null
+            rival: Replay.hasGhost && Replay.loadState !== "error" ? ghostRigGroup : null
+        }
         RowingCourse { visible: Replay.sportIndex === 0 && Replay.loadState !== "error" }
         // Blender Phase 3: the banks, woodland and far bank around the basin.
         // They replace the web venue's land and vegetation (walkVenue hides
@@ -510,6 +516,11 @@ Item {
                     visible: Replay.hasGhost && Replay.loadState !== "error"
                     // The left ghost blade's mirrored winding (see walkRigs).
                     PrincipledMaterial { id: gMatPaintedMirror; baseColor: Replay.ghostPaint; metalness: 0.05; roughness: 0.35; opacity: 0.45; alphaMode: PrincipledMaterial.Blend; cullMode: Material.FrontFaceCulling }
+                }
+                // The water under the rival's open cockpit (RowingWaterWell).
+                RowingWaterWell {
+                    visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
+                    water: rowingWater
                 }
                 // The ghost athlete: its body opaque, its shorts and trim at
                 // 45% (the web's athlete depth rule).
