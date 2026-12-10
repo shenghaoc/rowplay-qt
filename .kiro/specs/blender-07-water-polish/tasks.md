@@ -7,8 +7,10 @@ procedural versus modelled Blender source of truth;
 [ADR 0002](../../../docs/decisions/0002-gpl-3-licence-and-asset-provenance.md)
 governs licensing and provenance.
 
-Status: planned outline; not started. Depends on accepted
-[Phase 6 hero fit](../blender-06-hero-fit/tasks.md). Blender Phases 1–4 remain
+Status: planned outline; not started. Starts after
+[Phase 6 hero fit](../blender-06-hero-fit/tasks.md)'s numerical acceptance
+has merged. It does not wait for Phase 6's real-world visual acceptance,
+which moved to #259's "Final check". Blender Phases 1–4 remain
 complete; this phase finishes water interaction after the athlete/equipment
 relationship is settled.
 

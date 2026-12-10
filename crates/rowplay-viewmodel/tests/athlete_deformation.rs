@@ -45,6 +45,7 @@ type M3 = [V3; 3];
 
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
 const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
+const POLE: &[u8] = include_bytes!("../../../assets/replay/authored/ski-pole.glb");
 const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
 
 /// The eleven phases: a sport and a step of the 2000-step cycle at 30
@@ -228,7 +229,7 @@ const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 
 fn rig(bytes: &[u8]) -> Rig {
     let athlete = read_athlete(bytes).expect("the athlete");
-    let meshes = GripMeshes::read(SHELL, RIGS).expect("the drawn grips");
+    let meshes = GripMeshes::read(SHELL, POLE, RIGS).expect("the drawn grips");
     let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
     let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
     let grips = SPORTS.map(|sport| {
@@ -780,7 +781,7 @@ const KEYS: [(Hinge, Sport, [u32; 2], Option<f64>); 4] = [
     (Hinge::Elbow, Sport::Skierg, [310, 310], None),
     (Hinge::Knee, Sport::Rower, [0, 0], None),
     (Hinge::Wrist, Sport::Bike, [490, 1510], None),
-    (Hinge::Shoulder, Sport::Rower, [760, 760], Some(0.43675)),
+    (Hinge::Shoulder, Sport::Rower, [760, 760], Some(0.42293)),
 ];
 
 #[test]

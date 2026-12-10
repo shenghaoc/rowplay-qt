@@ -17,19 +17,26 @@
 //! out. Hand contact is not measured here: `rowplay-viewmodel`'s
 //! `athlete_body` tests hold it on the grips drawn.
 //!
-//! No bound is set here; the phase's record holds the figures
-//! (`.kiro/specs/blender-06-hero-fit/tasks.md`).
+//! Every row carries a bound and its source: a published rigging or
+//! single-scull range, or a physical limit such as skin not passing into a
+//! solid part. Where no honest source exists the row says why and is left
+//! unbounded. A row outside its bound fails: the command prints the table,
+//! names the row and exits with status 1, and the test
+//! `the_athlete_fits_the_boat_inside_every_bound` fails. The phases' rows
+//! are measured at the four phases; the whole-stroke rows at every
+//! [`SWEEP`]th step.
 
 // Vector arithmetic, written as the formulas read.
 #![allow(clippy::many_single_char_names)]
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::process::ExitCode;
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::rig_pose::{RowerRigPose, SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-use rowplay_viewmodel::replay::anchors::clone_position;
+use rowplay_viewmodel::replay::anchors::{ROW_SEAT_CARRIAGE, clone_position};
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{BodySolver, JointPose, skin_locals};
 use rowplay_viewmodel::replay::equipment::{
@@ -45,6 +52,7 @@ type V3 = [f64; 3];
 
 const ATHLETE: &str = "assets/replay/authored/rowplay-athlete.glb";
 const SHELL: &str = "assets/replay/authored/rowing-shell.glb";
+const POLE: &str = "assets/replay/authored/ski-pole.glb";
 const RIGS: &str = "assets/replay/rowplay-rigs-v3.glb";
 
 /// The RowErg's phases: a name and a step of the 2000-step cycle at 30
@@ -59,8 +67,8 @@ const PHASES: [(&str, u32); 4] = [
 const BOAT: &str = "equipment:row:boat-assembly:";
 const SEAT: &str = "equipment:row:seat-carriage:";
 const OAR: &str = "equipment:row:oar-rig:";
-/// The boat's parts a leg can meet.
-const LEG_OBSTACLES: [&str; 9] = [
+/// The boat's parts a leg or a foot can meet.
+const LEG_OBSTACLES: [&str; 10] = [
     "gunwales",
     "cockpit-tub",
     "riggers",
@@ -69,6 +77,19 @@ const LEG_OBSTACLES: [&str; 9] = [
     "stern-deck",
     "stretcher-hardware",
     "foot-stretcher",
+    "heel-cups",
+    "slide-rails",
+];
+/// The parts of [`LEG_OBSTACLES`] drawn as closed solids, which the sweep
+/// holds the legs and feet out of. The others (the cockpit's open skin, the
+/// gunwales' open ledges, the bulkheads and the decks, open sheets) have no
+/// inside: the sweep names them as skipped, and a part listed here that is
+/// not closed is an error, not a silent skip.
+const CLOSED_OBSTACLES: [&str; 5] = [
+    "riggers",
+    "stretcher-hardware",
+    "foot-stretcher",
+    "heel-cups",
     "slide-rails",
 ];
 
@@ -92,6 +113,14 @@ fn distance(a: V3, b: V3) -> f64 {
     dot(sub(a, b), sub(a, b)).sqrt()
 }
 
+fn cross(a: V3, b: V3) -> V3 {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
 /// The least and the greatest coordinate on `axis`.
 fn range(points: &[V3], axis: usize) -> (f64, f64) {
     points
@@ -104,6 +133,26 @@ fn range(points: &[V3], axis: usize) -> (f64, f64) {
 fn extent(points: &[V3], axis: usize) -> f64 {
     let (lo, hi) = range(points, axis);
     hi - lo
+}
+
+/// The breadth across x where `mesh` meets the plane at height `y`: its
+/// edges that cross the plane, cut there. NaN if none crosses.
+fn breadth_at_height(mesh: &MeshTriangles, y: f64) -> f64 {
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for tri in &mesh.triangles {
+        for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+            let (p, q) = (
+                mesh.positions[tri[a] as usize],
+                mesh.positions[tri[b] as usize],
+            );
+            if (p[1] - y) * (q[1] - y) <= 0.0 && p[1] != q[1] {
+                let x = p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]);
+                lo = lo.min(x);
+                hi = hi.max(x);
+            }
+        }
+    }
+    if lo <= hi { hi - lo } else { f64::NAN }
 }
 
 fn top(points: &[V3]) -> f64 {
@@ -245,6 +294,295 @@ fn nearest_within(points: &[V3], meshes: &[MeshTriangles], margin: f64) -> (f64,
     best
 }
 
+/// Whether `mesh` is closed: with its vertices welded by position, every
+/// edge borders exactly two triangles, so each point is inside it or not.
+fn is_closed(mesh: &MeshTriangles) -> bool {
+    const WELD: f64 = 1e-6;
+    #[allow(clippy::cast_possible_truncation)]
+    let key = |i: u32| mesh.positions[i as usize].map(|c| (c / WELD).round() as i64);
+    let mut edges: HashMap<([i64; 3], [i64; 3]), u32> = HashMap::new();
+    for corners in &mesh.triangles {
+        for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+            let (a, b) = (key(corners[a]), key(corners[b]));
+            *edges
+                .entry(if a < b { (a, b) } else { (b, a) })
+                .or_default() += 1;
+        }
+    }
+    !edges.is_empty() && edges.values().all(|&count| count == 2)
+}
+
+/// Whether `p`'s plan lies on the inner side of the counter-clockwise plan
+/// edge `u` → `v`, or on the edge itself when the edge is a top-left one: it
+/// runs toward +z, or along x toward −x. A shared edge runs the other way in
+/// its neighbour, so exactly one of the two covers it.
+fn covers_side(u: V3, v: V3, p: V3) -> bool {
+    let (dx, dz) = (v[0] - u[0], v[2] - u[2]);
+    let side = dx * (p[2] - u[2]) - dz * (p[0] - u[0]);
+    side > 0.0 || (side == 0.0 && (dz > 0.0 || (dz == 0.0 && dx < 0.0)))
+}
+
+/// A closed part as its connected pieces, each a [`Solid`]: a point is
+/// inside the part when any piece holds it, so pieces that overlap (a rail
+/// and the stand under it) are a union, not an odd/even count across both.
+struct Solids(Vec<Solid>);
+
+impl Solids {
+    /// `None` unless every piece is closed.
+    fn new(mesh: &MeshTriangles) -> Option<Self> {
+        const WELD: f64 = 1e-6;
+        #[allow(clippy::cast_possible_truncation)]
+        let key = |i: u32| mesh.positions[i as usize].map(|c| (c / WELD).round() as i64);
+        // Triangles joined through the welded vertices they share.
+        let mut parent: Vec<usize> = (0..mesh.triangles.len()).collect();
+        fn root(parent: &mut [usize], mut i: usize) -> usize {
+            while parent[i] != i {
+                parent[i] = parent[parent[i]];
+                i = parent[i];
+            }
+            i
+        }
+        let mut first: HashMap<[i64; 3], usize> = HashMap::new();
+        for (index, corners) in mesh.triangles.iter().enumerate() {
+            for &corner in corners {
+                let other = *first.entry(key(corner)).or_insert(index);
+                let (a, b) = (root(&mut parent, index), root(&mut parent, other));
+                parent[a] = b;
+            }
+        }
+        let mut pieces: HashMap<usize, Vec<[u32; 3]>> = HashMap::new();
+        for (index, corners) in mesh.triangles.iter().enumerate() {
+            pieces
+                .entry(root(&mut parent, index))
+                .or_default()
+                .push(*corners);
+        }
+        let mut solids = Vec::new();
+        for triangles in pieces.into_values() {
+            let piece = MeshTriangles {
+                positions: mesh.positions.clone(),
+                triangles,
+            };
+            if !is_closed(&piece) {
+                return None;
+            }
+            solids.push(Solid::new(piece));
+        }
+        (!solids.is_empty()).then_some(Self(solids))
+    }
+
+    fn contains(&self, p: V3) -> bool {
+        self.0.iter().any(|solid| solid.contains(p))
+    }
+}
+
+/// A closed part, its triangles filed by the plan cells (`CELL` square) that
+/// their plan boxes cover, so that a point is tested against the few above
+/// and below it.
+struct Solid {
+    mesh: MeshTriangles,
+    bounds: [(f64, f64); 3],
+    cells: HashMap<(i64, i64), Vec<usize>>,
+}
+
+impl Solid {
+    const CELL: f64 = 0.01;
+
+    #[allow(clippy::cast_possible_truncation)]
+    fn cell(x: f64, z: f64) -> (i64, i64) {
+        (
+            (x / Self::CELL).floor() as i64,
+            (z / Self::CELL).floor() as i64,
+        )
+    }
+
+    fn new(mesh: MeshTriangles) -> Self {
+        let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+        for (index, corners) in mesh.triangles.iter().enumerate() {
+            let triangle = corners.map(|i| mesh.positions[i as usize]);
+            let (x, z) = (range(&triangle, 0), range(&triangle, 2));
+            let (lo, hi) = (Self::cell(x.0, z.0), Self::cell(x.1, z.1));
+            for i in lo.0..=hi.0 {
+                for k in lo.1..=hi.1 {
+                    cells.entry((i, k)).or_default().push(index);
+                }
+            }
+        }
+        let bounds = [0, 1, 2].map(|axis| range(&mesh.positions, axis));
+        Self {
+            mesh,
+            bounds,
+            cells,
+        }
+    }
+
+    /// Whether `p` is inside: the vertical ray up from `p` crosses an odd
+    /// number of triangles. A face along the ray crosses nothing. Each
+    /// triangle's plan is taken counter-clockwise and covers its interior
+    /// and only its top-left edges (half-open), so a ray through an edge
+    /// that two triangles share crosses one of them, not both or neither.
+    fn contains(&self, p: V3) -> bool {
+        if !(0..3).all(|k| (self.bounds[k].0..=self.bounds[k].1).contains(&p[k])) {
+            return false;
+        }
+        let Some(candidates) = self.cells.get(&Self::cell(p[0], p[2])) else {
+            return false;
+        };
+        let crossings = candidates
+            .iter()
+            .filter(|&&index| {
+                let [a, mut b, mut c] =
+                    self.mesh.triangles[index].map(|i| self.mesh.positions[i as usize]);
+                let mut det = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+                if det.abs() < 1e-15 {
+                    return false;
+                }
+                if det < 0.0 {
+                    std::mem::swap(&mut b, &mut c);
+                    det = -det;
+                }
+                if ![(a, b), (b, c), (c, a)]
+                    .iter()
+                    .all(|&(u, v)| covers_side(u, v, p))
+                {
+                    return false;
+                }
+                let (x0, z0) = (b[0] - a[0], b[2] - a[2]);
+                let (x1, z1) = (c[0] - a[0], c[2] - a[2]);
+                let (xp, zp) = (p[0] - a[0], p[2] - a[2]);
+                let s = (xp * z1 - x1 * zp) / det;
+                let t = (x0 * zp - xp * z0) / det;
+                a[1] + s * (b[1] - a[1]) + t * (c[1] - a[1]) > p[1]
+            })
+            .count();
+        crossings % 2 == 1
+    }
+}
+
+/// The height of `mesh`'s highest floor-like face under `p`, at most 5 cm
+/// above it, or `None` where there is none: a face whose normal is within
+/// 60° of vertical, either way up, and whose plan contains `p`'s.
+fn surface_under(p: V3, mesh: &MeshTriangles) -> Option<f64> {
+    let mut best: Option<f64> = None;
+    for corners in &mesh.triangles {
+        let [a, b, c] = corners.map(|i| mesh.positions[i as usize]);
+        let normal = cross(sub(b, a), sub(c, a));
+        let length = dot(normal, normal).sqrt();
+        if length == 0.0 || normal[1].abs() < 0.5 * length {
+            continue;
+        }
+        // Barycentric coordinates in plan (x, z).
+        let (x0, z0) = (b[0] - a[0], b[2] - a[2]);
+        let (x1, z1) = (c[0] - a[0], c[2] - a[2]);
+        let (xp, zp) = (p[0] - a[0], p[2] - a[2]);
+        let det = x0 * z1 - x1 * z0;
+        let s = (xp * z1 - x1 * zp) / det;
+        let t = (x0 * zp - xp * z0) / det;
+        if s < 0.0 || t < 0.0 || s + t > 1.0 {
+            continue;
+        }
+        let y = a[1] + s * (b[1] - a[1]) + t * (c[1] - a[1]);
+        if y <= p[1] + 0.05 && best.is_none_or(|best| y > best) {
+            best = Some(y);
+        }
+    }
+    best
+}
+
+/// A closed slab's broad face toward the feet: its outward unit normal
+/// (pointing up and toward the bow) and its offset, `n · v` on the face.
+/// The face is the outward-facing plane with the greatest area; the bevels
+/// around it are narrow.
+fn face_toward_feet(mesh: &MeshTriangles) -> (V3, f64) {
+    let mut planes: HashMap<[i64; 3], (f64, V3)> = HashMap::new();
+    for corners in &mesh.triangles {
+        let [a, b, c] = corners.map(|i| mesh.positions[i as usize]);
+        let normal = cross(sub(b, a), sub(c, a));
+        let area = dot(normal, normal).sqrt() / 2.0;
+        if area == 0.0 {
+            continue;
+        }
+        let unit = scale(normal, 0.5 / area);
+        if unit[1] <= 0.0 || unit[2] >= 0.0 {
+            continue;
+        }
+        #[allow(clippy::cast_possible_truncation)]
+        let key = unit.map(|c| (c * 1e3).round() as i64);
+        let entry = planes.entry(key).or_insert((0.0, [0.0; 3]));
+        entry.0 += area;
+        entry.1 = add(entry.1, scale(unit, area));
+    }
+    let (_, sum) = planes
+        .into_values()
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .unwrap_or((0.0, [f64::NAN; 3]));
+    let normal = scale(sum, 1.0 / dot(sum, sum).sqrt());
+    let offset = mesh
+        .positions
+        .iter()
+        .map(|&v| dot(normal, v))
+        .fold(f64::NEG_INFINITY, f64::max);
+    (normal, offset)
+}
+
+/// The footboard's face toward the feet and its outline on it.
+struct Board {
+    normal: V3,
+    offset: f64,
+    /// Up the face, across the boat.
+    up: V3,
+    across: (f64, f64),
+    along: (f64, f64),
+}
+
+impl Board {
+    fn new(mesh: &MeshTriangles) -> Self {
+        let (normal, offset) = face_toward_feet(mesh);
+        let up = cross([1.0, 0.0, 0.0], normal);
+        let along =
+            mesh.positions
+                .iter()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| {
+                    let u = dot(up, v);
+                    (lo.min(u), hi.max(u))
+                });
+        Self {
+            normal,
+            offset,
+            up,
+            across: range(&mesh.positions, 0),
+            along,
+        }
+    }
+
+    /// The least distance of `points` over the board's outline from its face
+    /// (negative: into it).
+    fn gap(&self, points: &[V3]) -> f64 {
+        points
+            .iter()
+            .filter(|v| {
+                (self.across.0..=self.across.1).contains(&v[0])
+                    && (self.along.0..=self.along.1).contains(&dot(self.up, **v))
+            })
+            .map(|&v| dot(self.normal, v) - self.offset)
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    /// The face's angle from horizontal, degrees.
+    fn angle(&self) -> f64 {
+        self.normal[1].clamp(-1.0, 1.0).acos().to_degrees()
+    }
+}
+
+/// The least height of `points` over the floor under them (negative: into
+/// it).
+fn floor_gap(points: &[V3], floor: &MeshTriangles) -> f64 {
+    points
+        .iter()
+        .filter_map(|&v| surface_under(v, floor).map(|y| v[1] - y))
+        .fold(f64::INFINITY, f64::min)
+}
+
 /// The skin as the GLB holds it, its primitives one after another.
 struct Skin {
     rest: Vec<V3>,
@@ -356,7 +694,11 @@ impl Rig {
         let bytes = std::fs::read(root.join(ATHLETE))?;
         let shell = std::fs::read(root.join(SHELL))?;
         let athlete = read_athlete(&bytes)?;
-        let meshes = GripMeshes::read(&shell, &std::fs::read(root.join(RIGS))?)?;
+        let meshes = GripMeshes::read(
+            &shell,
+            &std::fs::read(root.join(POLE))?,
+            &std::fs::read(root.join(RIGS))?,
+        )?;
         let surfaces = GripSurfaces::measure(&athlete, &meshes)?;
         let solver = BodySolver::new(&athlete, surfaces)?;
         let grip = |side| {
@@ -467,50 +809,454 @@ fn pose(rig: &Rig, step: u32) -> Result<Pose> {
     })
 }
 
-/// One row of the table: a measure, its unit and a value per phase.
+/// Storage tolerance (m): a GLB holds f32 positions, and a measure sums a few
+/// of them, so a figure set exactly on a published edge (the 1.60 m span)
+/// reads up to a few micrometres past it. It is far under any fit.
+const STORAGE: f64 = 1e-5;
+
+/// Which phases a bound holds at: index into [`PHASES`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Phases {
+    All,
+    Only(usize),
+}
+
+/// What a row is held to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Bound {
+    /// A range, either side open, at some phases, and where it comes from.
+    Range {
+        lo: Option<f64>,
+        hi: Option<f64>,
+        at: Phases,
+        source: &'static str,
+    },
+    /// Skin against a surface: never into it (at least 0 at every phase),
+    /// and resting on it, at most `within` from it, at phase `at`.
+    Contact {
+        at: usize,
+        within: f64,
+        source: &'static str,
+    },
+    /// No honest source exists: the row is reported and held to nothing.
+    Unbounded(&'static str),
+}
+
+use Bound::{Contact, Range, Unbounded};
+
+const fn between(lo: f64, hi: f64, source: &'static str) -> Bound {
+    Range {
+        lo: Some(lo),
+        hi: Some(hi),
+        at: Phases::All,
+        source,
+    }
+}
+
+const fn at_least(lo: f64, source: &'static str) -> Bound {
+    Range {
+        lo: Some(lo),
+        hi: None,
+        at: Phases::All,
+        source,
+    }
+}
+
+const fn at_most(hi: f64, source: &'static str) -> Bound {
+    Range {
+        lo: None,
+        hi: Some(hi),
+        at: Phases::All,
+        source,
+    }
+}
+
+impl Bound {
+    /// Whether `value`, measured at phase `phase`, is outside the bound.
+    fn fails(&self, phase: usize, value: f64) -> bool {
+        match *self {
+            Unbounded(_) => false,
+            Range { lo, hi, at, .. } => {
+                let held = match at {
+                    Phases::All => true,
+                    Phases::Only(only) => only == phase,
+                };
+                held && (!value.is_finite()
+                    || lo.is_some_and(|lo| value < lo - STORAGE)
+                    || hi.is_some_and(|hi| value > hi + STORAGE))
+            }
+            Contact { at, within, .. } => {
+                !value.is_finite() || value < -STORAGE || (phase == at && value > within + STORAGE)
+            }
+        }
+    }
+
+    fn text(&self) -> String {
+        match *self {
+            Unbounded(_) => "none".to_owned(),
+            Contact { at, within, .. } => format!("≥ 0; ≤ {within} at the {}", PHASES[at].0),
+            Range { lo, hi, at, .. } => {
+                let range = match (lo, hi) {
+                    (Some(lo), Some(hi)) => format!("{lo}–{hi}"),
+                    (Some(lo), None) => format!("≥ {lo}"),
+                    (None, Some(hi)) => format!("≤ {hi}"),
+                    (None, None) => "any".to_owned(),
+                };
+                match at {
+                    Phases::All => range,
+                    Phases::Only(phase) => format!("{range} at the {}", PHASES[phase].0),
+                }
+            }
+        }
+    }
+
+    fn source(&self) -> &'static str {
+        match *self {
+            Unbounded(why) => why,
+            Range { source, .. } | Contact { source, .. } => source,
+        }
+    }
+}
+
+/// One row of the table: a measure, its unit, its bound, and a value (or a
+/// left / right pair) per phase.
 struct Row {
     measure: &'static str,
     unit: &'static str,
-    values: Vec<String>,
+    bound: Bound,
+    values: Vec<Vec<f64>>,
+    notes: Vec<String>,
+    /// A whole-stroke row: one value, shown in its own section, not under a
+    /// phase.
+    over_stroke: bool,
+}
+
+impl Row {
+    /// The phases where a value is outside the bound.
+    fn failures(&self) -> Vec<usize> {
+        (0..self.values.len())
+            .filter(|&phase| {
+                self.values[phase]
+                    .iter()
+                    .any(|&value| self.bound.fails(phase, value))
+            })
+            .collect()
+    }
+
+    fn verdict(&self) -> &'static str {
+        match (self.bound, self.failures().is_empty()) {
+            (Unbounded(_), _) => "unbounded",
+            (_, true) => "pass",
+            (_, false) => "FAIL",
+        }
+    }
 }
 
 #[derive(Default)]
 struct Table(Vec<Row>);
 
 impl Table {
-    fn push(&mut self, measure: &'static str, unit: &'static str, value: String) {
-        match self.0.iter_mut().find(|row| row.measure == measure) {
-            Some(row) => row.values.push(value),
-            None => self.0.push(Row {
+    fn push(
+        &mut self,
+        measure: &'static str,
+        unit: &'static str,
+        bound: Bound,
+        values: Vec<f64>,
+        note: String,
+    ) {
+        if let Some(row) = self.0.iter_mut().find(|row| row.measure == measure) {
+            row.values.push(values);
+            row.notes.push(note);
+        } else {
+            self.0.push(Row {
                 measure,
                 unit,
-                values: vec![value],
-            }),
+                bound,
+                values: vec![values],
+                notes: vec![note],
+                over_stroke: false,
+            });
         }
     }
 
-    fn metres(&mut self, measure: &'static str, value: f64) {
-        self.push(measure, "m", format!("{value:.3}"));
+    /// A whole-stroke row: one value and a note saying where it was found.
+    fn stroke(
+        &mut self,
+        measure: &'static str,
+        unit: &'static str,
+        bound: Bound,
+        value: f64,
+        note: String,
+    ) {
+        self.0.push(Row {
+            measure,
+            unit,
+            bound,
+            values: vec![vec![value]],
+            notes: vec![note],
+            over_stroke: true,
+        });
+    }
+
+    fn metres(&mut self, measure: &'static str, bound: Bound, value: f64) {
+        self.push(measure, "m", bound, vec![value], String::new());
     }
 
     /// Left and right.
-    fn pair(&mut self, measure: &'static str, unit: &'static str, [left, right]: [f64; 2]) {
-        self.push(measure, unit, format!("{left:.3} / {right:.3}"));
+    fn pair(&mut self, measure: &'static str, unit: &'static str, bound: Bound, pair: [f64; 2]) {
+        self.push(measure, unit, bound, pair.to_vec(), String::new());
+    }
+
+    /// The rows outside their bounds.
+    fn failing(&self) -> Vec<&Row> {
+        self.0
+            .iter()
+            .filter(|row| !row.failures().is_empty())
+            .collect()
     }
 
     fn markdown(&self, phases: &[&str]) -> String {
-        let mut out = format!("| Measure | {} | Unit |\n", phases.join(" | "));
-        out.push_str(&"|---".repeat(phases.len() + 2));
+        let mut out = format!(
+            "| Measure | {} | Unit | Bound | Verdict |\n",
+            phases.join(" | ")
+        );
+        out.push_str(&"|---".repeat(phases.len() + 4));
         out.push_str("|\n");
+        for row in self.0.iter().filter(|row| !row.over_stroke) {
+            let values: Vec<String> = row
+                .values
+                .iter()
+                .zip(&row.notes)
+                .map(|(values, note)| row.shown(values, note))
+                .chain(std::iter::repeat_n(
+                    String::new(),
+                    phases.len().saturating_sub(row.values.len()),
+                ))
+                .collect();
+            let _ = writeln!(
+                out,
+                "| {} | {} | {} | {} | {} |",
+                row.measure,
+                values.join(" | "),
+                row.unit,
+                row.bound.text(),
+                row.verdict()
+            );
+        }
+        let stroke: Vec<&Row> = self.0.iter().filter(|row| row.over_stroke).collect();
+        if !stroke.is_empty() {
+            out.push_str(
+                "\nOver the whole stroke:\n\n| Measure | Value | Unit | Bound | Verdict |\n\
+                 |---|---|---|---|---|\n",
+            );
+            for row in stroke {
+                let _ = writeln!(
+                    out,
+                    "| {} | {} | {} | {} | {} |",
+                    row.measure,
+                    row.shown(&row.values[0], &row.notes[0]),
+                    row.unit,
+                    row.bound.text(),
+                    row.verdict()
+                );
+            }
+        }
+        out.push_str("\nWhere each bound comes from, or why a row has none:\n\n");
         for row in &self.0 {
-            let values = row.values.join(" | ");
-            let _ = writeln!(out, "| {} | {values} | {} |", row.measure, row.unit);
+            let _ = writeln!(out, "- **{}**: {}", row.measure, row.bound.source());
         }
         out
     }
 }
 
+impl Row {
+    /// One cell: a value or a left / right pair, and its note.
+    fn shown(&self, values: &[f64], note: &str) -> String {
+        let shown: Vec<String> = values
+            .iter()
+            .map(|v| match (self.unit, self.bound) {
+                ("vertices", _) => format!("{v:.0}"),
+                ("°", _) => format!("{v:.2}"),
+                (_, Contact { .. })
+                | (
+                    "m",
+                    Range {
+                        lo: Some(0.0),
+                        hi: None,
+                        ..
+                    },
+                ) => format!("{v:.4}"),
+                _ => format!("{v:.3}"),
+            })
+            .collect();
+        let shown = shown.join(" / ");
+        if note.is_empty() {
+            shown
+        } else {
+            format!("{shown} ({note})")
+        }
+    }
+}
+
+/// The bounds and their sources (`docs/blender-phase6-references.md`,
+/// "Hero-fit bounds", has the links).
+mod bounds {
+    use super::{Bound, Contact, Phases, Range, Unbounded, at_least, at_most, between};
+
+    pub const SHOULDER_BREADTH: Bound = Unbounded(
+        "surveys (ANSUR II's bideltoid breadth) measure it standing with the arms at the sides; \
+         here the arms move the deltoids, and no figure for a rowing posture is published",
+    );
+    pub const HIP_BREADTH: Bound = Unbounded(
+        "surveys measure the seated hip breadth upright with the knees together, not in the \
+         stroke's postures; the hips' clearance to the gunwales is the bound that matters",
+    );
+    pub const OPENING: Bound = Unbounded(
+        "builders publish the waterline beam, not the opening between the gunwales; the hips' \
+         clearance holds it against the athlete",
+    );
+    pub const HIP_CLEARANCE: Bound = at_least(
+        0.0,
+        "physical: below the gunwales' top the skin cannot pass their inner face",
+    );
+    pub const GUNWALE_OVER_SEAT: Bound = Unbounded("no published figure");
+    pub const FREEBOARD: Bound = Unbounded(
+        "no published figure: about 10–13 cm is judged from the reference photographs, not \
+         measured",
+    );
+    pub const BEAM: Bound = Unbounded(
+        "the hull's breadth at its sheer; builders publish the waterline beam, a different \
+         breadth",
+    );
+    pub const HULL_BEAM: Bound = Unbounded(
+        "no builder publishes the greatest breadth: Empacher and Peinert publish the \
+         waterline beam, and Dudley Dix's and Slade's 'hull beam' does not say where it is \
+         measured",
+    );
+    // TODO(Blender Phase 6, the hull reshape stacked after #261,
+    // 2026-12-11): bound it at 0.251–0.28 m once the mid-body is redrawn.
+    pub const WATERLINE_BEAM: Bound = Unbounded(
+        "builders publish 0.251–0.28 m for singles (Empacher 0.26–0.28 m, Peinert 9.9–11 in); \
+         this hull's 0.459 m is out of it, a recorded mismatch: its mid-body sections are wide \
+         to the keel. The bound lands with the hull's reshape, the next pull request of the \
+         stack",
+    );
+    pub const HULL_LENGTH: Bound = between(
+        7.08,
+        8.645,
+        "the single sculls builders publish, 7.08 m (Empacher's shortest) to 8.645 m (Dudley \
+         Dix's Ultra-Heavy Vision single); Empacher's 7.78–7.92 m are for 75–90 kg. This row \
+         checks only that range: the 7.8 m itself is the shell's constraint, which \
+         `the_hull_is_the_7_8_m_shell` (rowing_shell.rs) holds",
+    );
+    pub const SEAT_WIDTH: Bound = Unbounded("no published figure");
+    pub const SEAT_OVER_WATER: Bound = between(
+        0.04,
+        0.06,
+        "World Rowing's swivel about 22 cm above the water, less British Rowing's 16–18 cm gate \
+         height",
+    );
+    pub const PRESSED: Bound = at_least(
+        0.0,
+        "physical: the athlete sits on the pad, so its lowest skin over the pad reaches the \
+         pad's top; how far soft tissue presses in has no accessible published figure",
+    );
+    pub const SEAT_OVER_HEELS: Bound = between(
+        0.15,
+        0.18,
+        "World Rowing coaching manual and the sculling ergonomics table, 15–18 cm (Rowing \
+         Chat: 16–18; Angus Rowboats: 15–20)",
+    );
+    pub const RAILS: Bound = between(
+        0.165,
+        0.280,
+        "the track widths, rail to rail centres, Carl Douglas makes its Lo-Glide seat for, \
+         165–280 mm",
+    );
+    pub const STRETCHER: Bound = Unbounded("no published figure");
+    pub const FEET: Bound = Unbounded("no published figure; the shoes on the board set it");
+    pub const HEEL_IN_CUP: Bound = Range {
+        lo: None,
+        hi: Some(0.033),
+        at: Phases::Only(2),
+        source: "physical: at the finish the heel rests in its cup, its lowest skin inside \
+                 the cup's 0.033 m inner radius as `shell.py` draws it. At the other phases the \
+                 heels may lift",
+    };
+    pub const HEEL_ON_FLOOR: Bound = Contact {
+        at: 2,
+        within: 0.002,
+        source: "physical: no skin passes into the floor, and at the finish, legs flat, the \
+                 heels rest on it; 2 mm is this table's reading of \"rest\", not a published \
+                 tolerance",
+    };
+    pub const SOLE_ON_BOARD: Bound = Contact {
+        at: 2,
+        within: 0.002,
+        source: "physical: no skin passes into the footboard, and at the finish the soles lie \
+                 on it; 2 mm is this table's reading of \"lie on\", not a published tolerance",
+    };
+    pub const BOARD_ANGLE: Bound = between(
+        38.0,
+        42.0,
+        "World Rowing, Basic Rigging (coaching development programme, level 2, \
+         chapter 1): a good angle of the foot stretcher is between 38 and 42 degrees",
+    );
+    pub const INTO_FLOOR: Bound = at_least(0.0, "physical: no skin passes into the floor");
+    pub const INTO_BOARD: Bound = at_least(0.0, "physical: no skin passes into the footboard");
+    pub const INSIDE: Bound = at_most(0.0, "physical: no skin passes into a solid part");
+    pub const ROLLERS: Bound = at_least(
+        0.0,
+        "physical: each roller rides on its rail, its contact under the wheel's centre on the \
+         rail's length and width, at both ends of the seat's travel (seat z 0.26 and −0.18), \
+         which bound every position between",
+    );
+    pub const KNEE_SPREAD: Bound = Unbounded("no published figure");
+    pub const KNEE_TOP: Bound = Unbounded("no published figure");
+    pub const LEG_BOAT: Bound = Unbounded(
+        "an unsigned distance: it cannot tell skin outside a part from skin inside it; the \
+         closed parts' row below holds the legs out of them over the whole stroke",
+    );
+    pub const LEG_GRIPS: Bound = Unbounded(
+        "an unsigned distance: it cannot tell skin outside a grip from skin inside it, and no \
+         published figure sets how near the knees pass the handles",
+    );
+    pub const SPAN: Bound = between(
+        1.59,
+        1.60,
+        "British Rowing, single scull, men (Concept2: 157–161 cm)",
+    );
+    pub const GATE: Bound = between(0.16, 0.18, "British Rowing, men");
+    pub const SILL_OVER_WATER: Bound = between(
+        0.21,
+        0.23,
+        "World Rowing coaching manual, about 22 cm for sculling; ±1 cm is this table's \
+         reading of \"about\", not a published tolerance",
+    );
+    pub const INBOARD: Bound = between(0.88, 0.90, "British Rowing");
+    pub const OAR_LENGTH: Bound = between(2.88, 2.90, "British Rowing");
+    pub const OVERLAP_SQUARE: Bound = between(0.12, 0.20, "Concept2");
+    pub const REACH: Bound = Unbounded("held through its share of the arm's length, below");
+    pub const REACH_SHARE: Bound = at_most(
+        1.0,
+        "physical: the grip is no farther from the shoulder than the arm, shoulder to palm, \
+         reaches",
+    );
+    pub const OVERLAP: Bound = Unbounded(
+        "Concept2's overlap is with the oars square, which the row 'handle overlap, oars \
+         square' holds; at a phase it follows the stroke",
+    );
+    pub const HANDLE_HEIGHT: Bound = Unbounded("no published figure");
+    pub const SKIN_TOP: Bound =
+        Unbounded("surveys' sitting height is upright; the stroke leans the trunk");
+    pub const SCALE: Bound = Unbounded(
+        "both terms are fixed: the athlete by ADR 0021, the hull by the 7.8 m constraint, \
+         which `the_hull_is_the_7_8_m_shell` (rowing_shell.rs) holds",
+    );
+}
+
 /// The rows of one phase.
+#[allow(clippy::too_many_lines)]
 fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     use BoneRole as Bone;
     let p = pose(rig, step)?;
@@ -539,6 +1285,9 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         let pin = clone_position("equipment:row:oar-rig", index).map(f64::from);
         rig.vertices(&format!("{OAR}{name}"), |v| add(pin, rotate_vec(turn, v)))
     };
+    // The oar rig unturned, in its own frame (the pin at the origin).
+    let unturned = |name: &str| rig.vertices(&format!("{OAR}{name}"), |v| v);
+    let blade = rig.part("equipment:row:blade")?.positions;
 
     let hips = joint(Bone::Hips);
     let hip_height = (joint(Bone::LeftUpperLeg)[1] + joint(Bone::RightUpperLeg)[1]) / 2.0;
@@ -553,40 +1302,80 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         Bone::RightUpperArm,
     ]);
     upper.retain(|&v| shoulders.iter().any(|&s| distance(v, s) <= 0.10));
-    table.metres("shoulder breadth, skin", extent(&upper, 0));
+    table.metres(
+        "shoulder breadth, skin",
+        bounds::SHOULDER_BREADTH,
+        extent(&upper, 0),
+    );
     let mut seat_band = skin(&[Bone::Hips, Bone::LeftUpperLeg, Bone::RightUpperLeg]);
     seat_band.retain(|v| (v[1] - hip_height).abs() <= 0.05);
-    table.metres("hip breadth, skin", extent(&seat_band, 0));
+    table.metres(
+        "hip breadth, skin",
+        bounds::HIP_BREADTH,
+        extent(&seat_band, 0),
+    );
 
     let gunwales = boat("gunwales")?;
     let seat_top = top(&seat);
     table.metres(
         "cockpit opening at the hips",
+        bounds::OPENING,
         at_station(&gunwales, hips[2], inner_width),
     );
-    let inner = [
-        at_station(&gunwales, hips[2], |q| range(&halves(q)[0], 0).1),
-        at_station(&gunwales, hips[2], |q| range(&halves(q)[1], 0).0),
-    ];
-    let (leftmost, rightmost) = range(&seat_band, 0);
+    // Each hip-band vertex against the gunwales' inner faces and top at its
+    // own station; one above their top may overhang them.
+    let hip_skin = skin(&[Bone::Hips, Bone::LeftUpperLeg, Bone::RightUpperLeg]);
+    let (cockpit_lo, cockpit_hi) = range(&seat_band, 2);
+    let stations = sections(&gunwales);
+    let mut clearance = [f64::INFINITY; 2];
+    for v in hip_skin
+        .iter()
+        .filter(|v| (cockpit_lo - 0.05..=cockpit_hi + 0.05).contains(&v[2]))
+    {
+        let Some((inner_left, inner_right, gunwale_top)) = section_at(&stations, v[2]) else {
+            continue;
+        };
+        if v[1] > gunwale_top {
+            continue;
+        }
+        if v[0] < 0.0 {
+            clearance[0] = clearance[0].min(v[0] - inner_left);
+        } else {
+            clearance[1] = clearance[1].min(inner_right - v[0]);
+        }
+    }
     table.pair(
-        "hip skin to gunwale, left / right (negative: over the edge)",
+        "hip skin to the gunwales' inner face, below their top, left / right (negative: into them)",
         "m",
-        [leftmost - inner[0], inner[1] - rightmost],
+        bounds::HIP_CLEARANCE,
+        clearance,
     );
     table.metres(
         "gunwale top above the seat",
+        bounds::GUNWALE_OVER_SEAT,
         at_station(&gunwales, hips[2], top) - seat_top,
     );
     let hull = boat("hull")?;
-    table.metres("freeboard at the cockpit", top(&hull));
+    table.metres("freeboard at the cockpit", bounds::FREEBOARD, top(&hull));
     table.metres(
         "cockpit beam at the hips",
+        bounds::BEAM,
         at_station(&hull, hips[2], |q| extent(q, 0)),
     );
-    table.metres("hull length", extent(&hull, 2));
-    table.metres("seat width", extent(&seat, 0));
-    table.metres("seat top above the water", seat_top);
+    table.metres("hull beam, greatest", bounds::HULL_BEAM, extent(&hull, 0));
+    let hull_mesh = rig.part(&format!("{BOAT}hull"))?;
+    table.metres(
+        "hull beam at the waterline",
+        bounds::WATERLINE_BEAM,
+        breadth_at_height(&hull_mesh, 0.0),
+    );
+    table.metres("hull length", bounds::HULL_LENGTH, extent(&hull, 2));
+    table.metres("seat width", bounds::SEAT_WIDTH, extent(&seat, 0));
+    table.metres(
+        "seat top above the water",
+        bounds::SEAT_OVER_WATER,
+        seat_top,
+    );
     let (across, along) = (range(&seat, 0), range(&seat, 2));
     let lowest = p
         .points
@@ -594,29 +1383,73 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         .filter(|v| (across.0..=across.1).contains(&v[0]) && (along.0..=along.1).contains(&v[2]))
         .fold(f64::INFINITY, |least, v| least.min(v[1]));
     table.metres(
-        "hips bone to the lowest skin over the seat pad",
-        hips[1] - lowest,
+        "lowest skin over the seat pad, under the pad's top (positive: pressed in)",
+        bounds::PRESSED,
+        seat_top - lowest,
     );
     let cups = boat("heel-cups")?;
-    table.metres("seat top above the heel cups", seat_top - range(&cups, 1).0);
+    table.metres(
+        "seat top above the heel cups",
+        bounds::SEAT_OVER_HEELS,
+        seat_top - range(&cups, 1).0,
+    );
     let [rail_left, rail_right] = halves(&boat("slide-rails")?);
     table.metres(
         "slide rail spacing, centres",
+        bounds::RAILS,
         centroid(&rail_right)[0] - centroid(&rail_left)[0],
     );
-    table.metres("stretcher width", extent(&boat("foot-stretcher")?, 0));
+    table.metres(
+        "stretcher width",
+        bounds::STRETCHER,
+        extent(&boat("foot-stretcher")?, 0),
+    );
     let feet = [skin(&[Bone::LeftFoot]), skin(&[Bone::RightFoot])];
-    table.metres("feet breadth, skin", extent(&feet.concat(), 0));
+    table.metres(
+        "feet breadth, skin",
+        bounds::FEET,
+        extent(&feet.concat(), 0),
+    );
+    // The heels on the floor and the soles on the footboard, each foot on
+    // its own: both must rest.
+    let tub = rig.part(&format!("{BOAT}cockpit-tub"))?;
+    table.pair(
+        "lowest foot skin above the cockpit floor, left / right (negative: into it)",
+        "m",
+        bounds::HEEL_ON_FLOOR,
+        [floor_gap(&feet[0], &tub), floor_gap(&feet[1], &tub)],
+    );
+    let board = Board::new(&rig.part(&format!("{BOAT}foot-stretcher"))?);
+    table.pair(
+        "sole skin to the footboard's face, left / right (negative: into it)",
+        "m",
+        bounds::SOLE_ON_BOARD,
+        [board.gap(&feet[0]), board.gap(&feet[1])],
+    );
+    table.push(
+        "footboard angle from horizontal",
+        "°",
+        bounds::BOARD_ANGLE,
+        vec![board.angle()],
+        String::new(),
+    );
     let cups = halves(&cups);
     table.pair(
-        "heel cup centre to the nearest foot skin, left / right",
+        "the heel's lowest skin to its cup's centre, in plan, left / right",
         "m",
+        bounds::HEEL_IN_CUP,
         [0, 1].map(|side| {
-            let centre = centroid(&cups[side]);
-            feet[side]
+            // The cup is a ring about a vertical axis; its centre is the
+            // middle of its plan extent across and its front edge along.
+            let (x0, x1) = range(&cups[side], 0);
+            let centre = [f64::midpoint(x0, x1), range(&cups[side], 2).1];
+            // The heel where it rests: the foot's lowest skin.
+            let heel = feet[side]
                 .iter()
-                .map(|&v| distance(v, centre))
-                .fold(f64::INFINITY, f64::min)
+                .min_by(|a, b| a[1].total_cmp(&b[1]))
+                .copied()
+                .unwrap_or([f64::NAN; 3]);
+            (heel[0] - centre[0]).hypot(heel[2] - centre[1])
         }),
     );
 
@@ -626,20 +1459,27 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         Bone::LeftLowerLeg,
         Bone::RightLowerLeg,
     ]);
-    table.metres("knee spread, joints", (knees[0][0] - knees[1][0]).abs());
+    table.metres(
+        "knee spread, joints",
+        bounds::KNEE_SPREAD,
+        (knees[0][0] - knees[1][0]).abs(),
+    );
     table.metres(
         "knee skin top above the gunwale",
+        bounds::KNEE_TOP,
         top(&legs) - top(&gunwales),
     );
     let obstacles: Vec<MeshTriangles> = LEG_OBSTACLES
         .iter()
         .map(|name| rig.part(&format!("{BOAT}{name}")))
         .collect::<Result<_>>()?;
-    let (clearance, part) = nearest(&legs, &obstacles);
+    let (gap, part) = nearest(&legs, &obstacles);
     table.push(
         "leg skin to the nearest boat surface",
         "m",
-        format!("{clearance:.3} ({})", LEG_OBSTACLES[part]),
+        bounds::LEG_BOAT,
+        vec![gap],
+        LEG_OBSTACLES[part].to_owned(),
     );
     let grips: Vec<MeshTriangles> = [0, 1]
         .map(|side| {
@@ -650,13 +1490,48 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         })
         .into_iter()
         .collect::<Result<_>>()?;
-    table.metres("leg skin to the oar grips", nearest(&legs, &grips).0);
+    table.metres(
+        "leg skin to the oar grips",
+        bounds::LEG_GRIPS,
+        nearest(&legs, &grips).0,
+    );
 
-    let locks = halves(&boat("oarlocks")?).map(|half| centroid(&half));
-    let lock_height = f64::midpoint(locks[0][1], locks[1][1]);
-    table.metres("oarlock span", locks[1][0] - locks[0][0]);
-    table.metres("oarlock height above the seat", lock_height - seat_top);
-    table.metres("oarlock height above the water", lock_height);
+    // The rig as British Rowing and Concept2 measure it: pin to pin, the
+    // seat's top and the water to the swivel's sill (the sleeve's lowest
+    // point resting on it), the grip's end to the collar's blade side and to
+    // the blade's tip.
+    let locks = halves(&boat("oarlocks")?).map(|half| {
+        let (x0, x1) = range(&half, 0);
+        f64::midpoint(x0, x1)
+    });
+    let pin = clone_position("equipment:row:oar-rig", 0).map(f64::from);
+    let sill = pin[1] + range(&unturned("blade-sleeve")?, 1).0;
+    let handle_end = range(&unturned("handle-cap")?, 0).0;
+    let inboard = range(&unturned("collar")?, 0).1 - handle_end;
+    let span = locks[1] - locks[0];
+    table.metres("oarlock span, pin to pin", bounds::SPAN, span);
+    table.metres(
+        "gate height: seat top to the swivel's sill",
+        bounds::GATE,
+        sill - seat_top,
+    );
+    table.metres(
+        "swivel's sill above the water",
+        bounds::SILL_OVER_WATER,
+        sill,
+    );
+    table.metres("inboard", bounds::INBOARD, inboard);
+    table.metres(
+        "oar length",
+        bounds::OAR_LENGTH,
+        rowplay_viewmodel::replay::equipment::BLADE_OFFSET[0] + range(&blade, 0).1 - handle_end,
+    );
+    table.metres(
+        "handle overlap, oars square (2 × inboard − span)",
+        bounds::OVERLAP_SQUARE,
+        2.0 * inboard - span,
+    );
+
     let mut reach = [0.0; 2];
     let mut share = [0.0; 2];
     for (side, (hand, upper_arm, forearm, wrist)) in [
@@ -692,40 +1567,269 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         reach[side] = distance(centre, joint(upper_arm));
         share[side] = reach[side] / arm;
     }
-    table.pair("shoulder to grip, left / right", "m", reach);
-    table.pair("shoulder to grip over arm length, left / right", "", share);
+    table.pair("shoulder to grip, left / right", "m", bounds::REACH, reach);
+    table.pair(
+        "shoulder to grip over arm length, left / right",
+        "",
+        bounds::REACH_SHARE,
+        share,
+    );
     let ends = [
         centroid(&oar("handle-cap", 0)?),
         centroid(&oar("handle-cap", 1)?),
     ];
     table.metres(
         "handle overlap (positive: the handles cross)",
+        bounds::OVERLAP,
         ends[0][0] - ends[1][0],
     );
     table.metres(
         "handle height above the seat",
+        bounds::HANDLE_HEIGHT,
         f64::midpoint(ends[0][1], ends[1][1]) - seat_top,
     );
-    table.metres("skin top above the seat", top(&p.points) - seat_top);
+    table.metres(
+        "skin top above the seat",
+        bounds::SKIN_TOP,
+        top(&p.points) - seat_top,
+    );
     table.push(
         "stature over hull length",
         "",
-        format!("{:.3}", extent(&rig.skin.rest, 1) / extent(&hull, 2)),
+        bounds::SCALE,
+        vec![extent(&rig.skin.rest, 1) / extent(&hull, 2)],
+        String::new(),
     );
     Ok(())
+}
+
+/// A lofted part's cross-sections, keyed by z to 2 mm: each section's inner
+/// faces (the left rail's greatest x, the right rail's least) and its top.
+fn sections(points: &[V3]) -> Vec<(f64, f64, f64, f64)> {
+    const STEP: f64 = 0.002;
+    let key = |p: &V3| (p[2] / STEP).round() as i64;
+    let mut sorted = points.to_vec();
+    sorted.sort_by_key(key);
+    sorted
+        .chunk_by(|a, b| key(a) == key(b))
+        .filter_map(|section| {
+            let [left, right] = halves(section);
+            (!left.is_empty() && !right.is_empty()).then(|| {
+                (
+                    key(&section[0]) as f64 * STEP,
+                    range(&left, 0).1,
+                    range(&right, 0).0,
+                    top(section),
+                )
+            })
+        })
+        .collect()
+}
+
+/// [`sections`] interpolated at `z`: the inner faces and the top, or `None`
+/// off the part.
+fn section_at(sections: &[(f64, f64, f64, f64)], z: f64) -> Option<(f64, f64, f64)> {
+    sections
+        .windows(2)
+        .find(|pair| (pair[0].0..=pair[1].0).contains(&z))
+        .map(|pair| {
+            let (a, b) = (pair[0], pair[1]);
+            let t = (z - a.0) / (b.0 - a.0);
+            (
+                a.1 + (b.1 - a.1) * t,
+                a.2 + (b.2 - a.2) * t,
+                a.3 + (b.3 - a.3) * t,
+            )
+        })
+}
+
+/// The whole-stroke rows sample every `SWEEP`th step of the 2000.
+const SWEEP: usize = 20;
+
+/// The rows held over the whole stroke, not only at the four phases: the
+/// legs and feet against the boat's closed parts. A part that is not closed
+/// (the cockpit's open skin, the gunwales' strip) has no inside; the floor,
+/// hip and seat rows hold the athlete against those.
+fn sweep(rig: &Rig, table: &mut Table) -> Result<()> {
+    use BoneRole as Bone;
+    let mut closed = Vec::new();
+    let mut skipped = Vec::new();
+    for name in LEG_OBSTACLES {
+        let mesh = rig.part(&format!("{BOAT}{name}"))?;
+        match Solids::new(&mesh) {
+            Some(solids) => closed.push((name, solids)),
+            None if CLOSED_OBSTACLES.contains(&name) => {
+                return Err(format!("{name} is drawn open; the sweep expects it closed").into());
+            }
+            None => skipped.push(name),
+        }
+    }
+    let roles = [
+        Bone::LeftUpperLeg,
+        Bone::RightUpperLeg,
+        Bone::LeftLowerLeg,
+        Bone::RightLowerLeg,
+        Bone::LeftFoot,
+        Bone::RightFoot,
+    ];
+    let tub = rig.part(&format!("{BOAT}cockpit-tub"))?;
+    let board = Board::new(&rig.part(&format!("{BOAT}foot-stretcher"))?);
+    let feet_roles = [Bone::LeftFoot, Bone::RightFoot];
+    let mut floor = (f64::INFINITY, 0);
+    let mut sole = (f64::INFINITY, 0);
+    let mut worst = (0, 0, "");
+    for step in (0..2000).step_by(SWEEP) {
+        let p = pose(rig, step)?;
+        let legs: Vec<V3> = p
+            .points
+            .iter()
+            .zip(&rig.roles)
+            .filter(|(_, role)| role.is_some_and(|role| roles.contains(&role)))
+            .map(|(point, _)| *point)
+            .collect();
+        let feet: Vec<V3> = p
+            .points
+            .iter()
+            .zip(&rig.roles)
+            .filter(|(_, role)| role.is_some_and(|role| feet_roles.contains(&role)))
+            .map(|(point, _)| *point)
+            .collect();
+        let gap = floor_gap(&feet, &tub);
+        if gap < floor.0 {
+            floor = (gap, step);
+        }
+        let gap = board.gap(&feet);
+        if gap < sole.0 {
+            sole = (gap, step);
+        }
+        for (name, solid) in &closed {
+            let count = legs.iter().filter(|&&v| solid.contains(v)).count();
+            if count > worst.0 {
+                worst = (count, step, *name);
+            }
+        }
+    }
+    table.stroke(
+        "lowest foot skin above the cockpit floor, least over the stroke",
+        "m",
+        bounds::INTO_FLOOR,
+        floor.0,
+        format!("step {}", floor.1),
+    );
+    table.stroke(
+        "sole skin to the footboard's face, least over the stroke",
+        "m",
+        bounds::INTO_BOARD,
+        sole.0,
+        format!("step {}", sole.1),
+    );
+    let parts: Vec<&str> = closed.iter().map(|(name, _)| *name).collect();
+    let note = if worst.0 == 0 {
+        format!(
+            "every {SWEEP}th step; closed: {}; open, skipped: {}",
+            parts.join(", "),
+            skipped.join(", ")
+        )
+    } else {
+        format!("{} at step {}", worst.2, worst.1)
+    };
+    #[allow(clippy::cast_precision_loss)]
+    let count = worst.0 as f64;
+    table.stroke(
+        "leg and foot skin inside the boat's closed parts, over the stroke",
+        "vertices",
+        bounds::INSIDE,
+        count,
+        note,
+    );
+    rollers_on_rails(rig, table)
+}
+
+/// The seat origin's z at the two ends of its travel, the frame's `seatZ`:
+/// 0.26 at the catch and 0.26 − 0.44 at the finish (`rig_pose`'s
+/// `solve_rower`, which its tests hold to −0.18..=0.26). Every position
+/// between lies between them.
+const SEAT_LIMITS: [f64; 2] = [0.26, 0.26 - 0.44];
+
+/// Each of the seat's four rollers rides on its rail at both ends of the
+/// travel: the contact under the wheel's centre lies on the rail's length
+/// and over its width. The least margin, in metres (negative: off the rail).
+fn rollers_on_rails(rig: &Rig, table: &mut Table) -> Result<()> {
+    let rails = halves(&rig.vertices(&format!("{BOAT}slide-rails"), |v| v)?);
+    let rollers = halves(&rig.vertices(&format!("{SEAT}seat-rollers"), |v| v)?);
+    let mut least = (f64::INFINITY, 0.0);
+    for (rail, side) in rails.iter().zip(&rollers) {
+        let middle = centroid(side)[2];
+        let (along, across) = (range(rail, 2), range(rail, 0));
+        for wheel in [-1.0, 1.0] {
+            let points: Vec<V3> = side
+                .iter()
+                .filter(|p| (p[2] - middle) * wheel > 0.0)
+                .copied()
+                .collect();
+            let centre = centroid(&points);
+            for seat_z in SEAT_LIMITS {
+                let z = ROW_SEAT_CARRIAGE[2] + seat_z + centre[2];
+                let margin = (z - along.0)
+                    .min(along.1 - z)
+                    .min(centre[0] - across.0)
+                    .min(across.1 - centre[0]);
+                if margin < least.0 {
+                    least = (margin, seat_z);
+                }
+            }
+        }
+    }
+    table.stroke(
+        "seat rollers' contact on the rails, least margin over the seat's travel",
+        "m",
+        bounds::ROLLERS,
+        least.0,
+        format!("seat z {:.2}", least.1),
+    );
+    Ok(())
+}
+
+/// Measure every phase, then the whole stroke, into one table.
+fn tabulate() -> Result<Table> {
+    let rig = Rig::load()?;
+    let mut table = Table::default();
+    for (_, step) in PHASES {
+        measure(&rig, step, &mut table)?;
+    }
+    sweep(&rig, &mut table)?;
+    Ok(table)
 }
 
 pub fn run(args: &[String]) -> Result<ExitCode> {
     if !args.is_empty() {
         return Err("hero-fit takes no arguments".into());
     }
-    let rig = Rig::load()?;
-    let mut table = Table::default();
-    for (_, step) in PHASES {
-        measure(&rig, step, &mut table)?;
-    }
+    let table = tabulate()?;
     print!("{}", table.markdown(&PHASES.map(|(name, _)| name)));
-    Ok(ExitCode::SUCCESS)
+    let failing = table.failing();
+    if failing.is_empty() {
+        Ok(ExitCode::SUCCESS)
+    } else {
+        for row in failing {
+            let when = if row.values.len() < PHASES.len() {
+                "over the stroke".to_owned()
+            } else {
+                let phases: Vec<&str> = row
+                    .failures()
+                    .iter()
+                    .map(|&phase| PHASES[phase].0)
+                    .collect();
+                format!("at the {}", phases.join(", "))
+            };
+            eprintln!(
+                "hero-fit: {} is outside {} {when}",
+                row.measure,
+                row.bound.text(),
+            );
+        }
+        Ok(ExitCode::FAILURE)
+    }
 }
 
 #[cfg(test)]
@@ -785,12 +1889,205 @@ mod tests {
     #[test]
     fn a_measure_is_one_row_with_a_column_a_phase() {
         let mut table = Table::default();
-        table.metres("seat width", 0.304);
-        table.metres("seat width", 0.305);
+        let bound = between(0.30, 0.31, "a test range");
+        table.metres("seat width", bound, 0.304);
+        table.metres("seat width", bound, 0.312);
+        table.metres("unheld", Unbounded("no source"), 1.0);
         assert_eq!(
             table.markdown(&["catch", "finish"]),
-            "| Measure | catch | finish | Unit |\n|---|---|---|---|\n\
-             | seat width | 0.304 | 0.305 | m |\n"
+            "| Measure | catch | finish | Unit | Bound | Verdict |\n|---|---|---|---|---|---|\n\
+             | seat width | 0.304 | 0.312 | m | 0.3–0.31 | FAIL |\n\
+             | unheld | 1.000 |  | m | none | unbounded |\n\
+             \nWhere each bound comes from, or why a row has none:\n\n\
+             - **seat width**: a test range\n\
+             - **unheld**: no source\n"
+        );
+        let failing = table.failing();
+        assert_eq!(failing.len(), 1);
+        assert_eq!(failing[0].failures(), vec![1]);
+    }
+
+    #[test]
+    fn a_bound_fails_only_outside_its_range_at_its_phases() {
+        let span = between(1.59, 1.60, "test");
+        // Within the storage tolerance of the edge, and past it.
+        assert!(!span.fails(0, 1.60 + 0.5 * STORAGE));
+        assert!(span.fails(0, 1.60 + 2.0 * STORAGE));
+        assert!(span.fails(0, 1.58));
+        assert!(span.fails(0, f64::NAN));
+        // Held at the finish only.
+        let cup = Range {
+            lo: None,
+            hi: Some(0.033),
+            at: Phases::Only(2),
+            source: "test",
+        };
+        assert!(!cup.fails(0, 0.2) && cup.fails(2, 0.2) && !cup.fails(2, 0.03));
+        // Never into the surface; resting on it at the finish.
+        let contact = Contact {
+            at: 2,
+            within: 0.002,
+            source: "test",
+        };
+        assert!(contact.fails(0, -2.0 * STORAGE) && contact.fails(2, -2.0 * STORAGE));
+        assert!(!contact.fails(0, 0.02) && contact.fails(2, 0.0021));
+        assert!(!contact.fails(2, 0.0019));
+        assert!(!Unbounded("test").fails(0, f64::NAN));
+    }
+
+    /// A box from `lo` to `hi`, its faces wound outward.
+    fn cuboid(lo: V3, hi: V3) -> MeshTriangles {
+        let corner = |i: usize| {
+            [0, 1, 2].map(|axis| {
+                if i >> axis & 1 == 1 {
+                    hi[axis]
+                } else {
+                    lo[axis]
+                }
+            })
+        };
+        MeshTriangles {
+            positions: (0..8).map(corner).collect(),
+            triangles: vec![
+                [0, 4, 6],
+                [0, 6, 2],
+                [1, 3, 7],
+                [1, 7, 5],
+                [0, 1, 5],
+                [0, 5, 4],
+                [2, 6, 7],
+                [2, 7, 3],
+                [0, 2, 3],
+                [0, 3, 1],
+                [4, 5, 7],
+                [4, 7, 6],
+            ],
+        }
+    }
+
+    #[test]
+    fn a_closed_part_holds_the_points_inside_it() {
+        let cube = cuboid([0.0; 3], [1.0; 3]);
+        assert!(is_closed(&cube));
+        let solid = Solid::new(cube.clone());
+        assert!(solid.contains([0.3, 0.5, 0.6]));
+        // Beside, above and below it.
+        assert!(!solid.contains([1.3, 0.5, 0.6]));
+        assert!(!solid.contains([0.3, 1.5, 0.6]));
+        assert!(!solid.contains([0.3, -0.5, 0.6]));
+        // The centre: its ray meets the top face's diagonal, which the
+        // face's two triangles share. It crosses one of them, not both.
+        assert!(solid.contains([0.5, 0.5, 0.5]));
+        // A face missing: it has no inside.
+        let mut open = cube;
+        open.triangles.pop();
+        assert!(!is_closed(&open));
+        assert!(Solids::new(&open).is_none());
+    }
+
+    /// Two boxes that overlap, in one mesh: a point in both is inside the
+    /// part. One odd/even count over both would cross two faces above it
+    /// and call it outside.
+    #[test]
+    fn overlapping_pieces_are_a_union() {
+        let mut part = cuboid([0.0; 3], [1.0; 3]);
+        let other = cuboid([0.5, 0.5, 0.25], [1.5, 1.5, 0.75]);
+        let base = u32::try_from(part.positions.len()).unwrap();
+        part.positions.extend(other.positions);
+        part.triangles
+            .extend(other.triangles.iter().map(|t| t.map(|i| i + base)));
+        let solids = Solids::new(&part).expect("both pieces are closed");
+        assert_eq!(solids.0.len(), 2);
+        let both = [0.75, 0.8, 0.5];
+        assert!(!Solid::new(part.clone()).contains(both));
+        assert!(solids.contains(both));
+        assert!(solids.contains([0.25, 0.25, 0.5]) && solids.contains([1.25, 1.25, 0.5]));
+        assert!(!solids.contains([1.25, 0.25, 0.5]));
+    }
+
+    /// The review's point in the stern stand of the right slide rail, where
+    /// the stand and the rail overlap (the point it found on the earlier
+    /// GLB, moved 0.14 m toward the bow with the rails, which now carry the
+    /// seat carriage's offset).
+    #[test]
+    fn a_point_where_a_rail_and_its_stand_overlap_is_inside() {
+        let rig_shell = std::fs::read(util::repo_root().join(SHELL)).expect("the shell");
+        let mesh = node_triangles(&rig_shell, &format!("{BOAT}slide-rails")).expect("the rails");
+        let solids = Solids::new(&mesh).expect("closed");
+        assert!(solids.contains([0.0831, -0.054, 0.1209]));
+        assert!(solids.contains([0.0831, -0.054, 0.1001]));
+    }
+
+    #[test]
+    fn the_floor_under_a_point_is_the_highest_face_not_far_above_it() {
+        let floor = |y: f64| [[-1.0, y, -1.0], [1.0, y, -1.0], [0.0, y, 1.0]];
+        let wall = [[-1.0, 0.0, 0.5], [1.0, 0.0, 0.5], [0.0, 1.0, 0.5]];
+        let mesh = MeshTriangles {
+            positions: [floor(0.0), floor(0.2), wall].concat(),
+            triangles: vec![[0, 1, 2], [3, 4, 5], [6, 7, 8]],
+        };
+        // The face at 0.2 is more than 5 cm above a point at 0.1; at 0.18 it
+        // is the floor, and the point is 2 cm into it.
+        assert_eq!(surface_under([0.0, 0.1, 0.0], &mesh), Some(0.0));
+        assert_eq!(surface_under([0.0, 0.18, 0.0], &mesh), Some(0.2));
+        assert_eq!(surface_under([5.0, 0.1, 0.0], &mesh), None);
+        assert!((floor_gap(&[[0.0, 0.18, 0.0], [0.0, 0.3, 0.0]], &mesh) + 0.02).abs() < 1e-12);
+    }
+
+    #[test]
+    fn the_footboard_face_is_its_broad_side_toward_the_feet() {
+        // A 12 mm board turned 42° about x, its broad face up and toward the
+        // bow: local (x, y, z) goes to (x, y cos θ + z sin θ, z cos θ − y sin θ).
+        let theta = 42f64.to_radians();
+        let turn = |[x, y, z]: V3| {
+            [
+                x,
+                y * theta.cos() + z * theta.sin(),
+                z * theta.cos() - y * theta.sin(),
+            ]
+        };
+        let mut board = cuboid([-0.2, -0.012, 0.0], [0.2, 0.0, 0.3]);
+        board.positions = board.positions.into_iter().map(turn).collect();
+        let face = Board::new(&board);
+        assert!((face.angle() - 42.0).abs() < 1e-9, "{}", face.angle());
+        // 1 cm off the face over its middle, 1 cm into it, and off its outline.
+        assert!((face.gap(&[turn([0.0, 0.01, 0.15])]) - 0.01).abs() < 1e-12);
+        assert!((face.gap(&[turn([0.0, -0.01, 0.15])]) + 0.01).abs() < 1e-12);
+        assert!(face.gap(&[turn([0.0, -0.01, 0.5])]).is_infinite());
+    }
+
+    /// The shell's parts are drawn as the sweep expects: every part of
+    /// [`CLOSED_OBSTACLES`] closed, every other leg obstacle open.
+    #[test]
+    fn the_closed_parts_are_the_ones_expected() {
+        let shell = std::fs::read(util::repo_root().join(SHELL)).expect("the shell");
+        for name in LEG_OBSTACLES {
+            let mesh = node_triangles(&shell, &format!("{BOAT}{name}")).expect(name);
+            assert_eq!(
+                Solids::new(&mesh).is_some(),
+                CLOSED_OBSTACLES.contains(&name),
+                "{name}"
+            );
+        }
+    }
+
+    /// The athlete on main against the authored shell: every row inside its
+    /// bound (the table is printed on failure). Posing and skinning the
+    /// athlete over the stroke takes minutes in a debug build, so the test
+    /// runs only without debug assertions: `cargo test --release -p xtask`.
+    /// CI's Qt-free job runs it so, like the pose budget.
+    #[cfg_attr(
+        debug_assertions,
+        ignore = "a release-build test: cargo test --release -p xtask"
+    )]
+    #[test]
+    fn the_athlete_fits_the_boat_inside_every_bound() {
+        let table = tabulate().expect("the committed GLBs measure");
+        let failing: Vec<&str> = table.failing().iter().map(|row| row.measure).collect();
+        assert!(
+            failing.is_empty(),
+            "outside their bounds: {failing:?}\n{}",
+            table.markdown(&PHASES.map(|(name, _)| name))
         );
     }
 }

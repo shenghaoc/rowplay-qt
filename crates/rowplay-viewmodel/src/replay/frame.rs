@@ -107,8 +107,9 @@ pub const EQ_BLADE_LEFT: usize = EQUIPMENT + 32;
 /// RowErg right blade: position xyz then rotation xyzw (7 floats).
 pub const EQ_BLADE_RIGHT: usize = EQUIPMENT + 39;
 /// SkiErg left pole leaf positions (shaft/grip/basket, 3×xyz = 9 floats).
-/// The rotation is the same as `EQ_POLE_LEFT`; the scale is constant
-/// (stored in `equipmentLayout.poleLeafScales`).
+/// The authored pole draws each leaf in the pole's frame, so each is the
+/// pole's root; the shaft and grip turn by `EQ_POLE_VISUAL_LEFT`, the basket
+/// by `EQ_POLE_LEFT`'s rotation.
 pub const EQ_POLE_LEAVES_LEFT: usize = EQUIPMENT + 46;
 /// SkiErg right pole leaf positions (shaft/grip/basket, 3×xyz = 9 floats).
 pub const EQ_POLE_LEAVES_RIGHT: usize = EQUIPMENT + 55;

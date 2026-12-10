@@ -2,9 +2,8 @@
 //! Equipment motion and placement for the scene (Phase 5b spec R3): the
 //! per-frame rotations of the oar rigs, ski poles, cranks and wheels as
 //! ready-to-assign quaternions, the static instance placements of the
-//! repeated templates, and the bounds fit that seats the V3 leaf shells
-//! (blade, pole parts) in their runtime slots (Studio `attachFittedVisual`,
-//! the web's authored-leaf slots).
+//! repeated templates. The authored pole (`ski_pole`) draws its leaves at
+//! size in the pole's frames, so each sits at the pole's root unscaled.
 //!
 //! Angles come in as the rig pose's radians; everything QML receives is a
 //! quaternion, a position, a scale or degrees. The one rotation QML composes
@@ -15,14 +14,12 @@
 use std::f64::consts::PI;
 
 use rowplay_core::replay::rig_pose::RowerRigPose;
-use rowplay_core::replay::two_bone::{add, cross, dot, length, scale, sub};
+use rowplay_core::replay::two_bone::{add, cross, dot, length, scale};
 use serde_json::{Value, json};
 
 use super::anchors::{OARLOCK_PIVOT, SKI_ANCHOR};
 use super::frame;
-use super::pose::geometry::{
-    BIKE_AXLE_Y, BIKE_BB_Z, BIKE_HEAD_TOP_Y, BIKE_HEAD_TOP_Z, SKI_POLE_LENGTH,
-};
+use super::pose::geometry::{BIKE_AXLE_Y, BIKE_BB_Z, BIKE_HEAD_TOP_Y, BIKE_HEAD_TOP_Z};
 
 /// Compose the web carriage attachment with its moving rower group.
 #[must_use]
@@ -32,9 +29,6 @@ pub fn rower_seat_position(rig: &RowerRigPose) -> [f64; 3] {
         [0.0, rig.seat_y, rig.seat_z],
     )
 }
-
-/// A mesh's `(min, max)` POSITION bounds, metres.
-pub type Bounds = ([f64; 3], [f64; 3]);
 
 /// The blade leaf's placement along the oar, in the oar frame whose origin
 /// is the oarlock: the real rig's (`row_equipment::BLADE_OFFSET`, 1.765 out
@@ -73,11 +67,6 @@ const BIKE_HEAD_ANGLE: f64 = 73.0 * PI / 180.0;
 /// Fork rake and chainstay (web `FORK_RAKE`, `CHAINSTAY`).
 const BIKE_FORK_RAKE: f64 = 0.05;
 const BIKE_CHAINSTAY: f64 = 0.41;
-/// The web's fist grip radius the pole grip leaf is fitted to
-/// (`HAND_FIST_REFERENCE_GRIP_RADIUS`).
-pub const POLE_GRIP_RADIUS: f64 = 0.016;
-/// Pole grip length (web `capsulePart`, along local +Z).
-pub const POLE_GRIP_LENGTH: f64 = 0.15;
 
 /// Front axle z on the bike frame (web `FRONT_AXLE_Z`).
 #[must_use]
@@ -134,16 +123,6 @@ pub fn rotate_vec(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
 #[must_use]
 pub fn blade_position(oarlock: [f64; 3], oar_quat: [f64; 4]) -> [f64; 3] {
     add(oarlock, rotate_vec(oar_quat, BLADE_OFFSET))
-}
-
-/// Compute a pole leaf's final position: `polePos + poleRot × leafFitPos`.
-#[must_use]
-pub fn pole_leaf_position(
-    pole_pos: [f64; 3],
-    pole_rot: [f64; 4],
-    leaf_fit_pos: [f64; 3],
-) -> [f64; 3] {
-    add(pole_pos, rotate_vec(pole_rot, leaf_fit_pos))
 }
 
 /// The oar-rig instance rotations `[left, right]` for a sweep and feather.
@@ -341,89 +320,10 @@ pub fn rotation_between(source: [f64; 3], target: [f64; 3]) -> [f64; 4] {
     normalise([c[0], c[1], c[2], 1.0 + scalar])
 }
 
-/// A leaf shell's fit into a target box (Studio `attachFittedVisual`): the
-/// scale that maps the mesh extents onto `target_size` and the position that
-/// puts the scaled mesh centre at `target_center`. `None` for degenerate
-/// bounds.
-#[must_use]
-pub fn leaf_fit(
-    bounds: Bounds,
-    target_size: [f64; 3],
-    target_center: [f64; 3],
-) -> Option<([f64; 3], [f64; 3])> {
-    let (min, max) = bounds;
-    let extents = sub(max, min);
-    if extents.iter().any(|e| !e.is_finite() || *e <= 1e-6) {
-        return None;
-    }
-    let scale = [
-        target_size[0] / extents[0],
-        target_size[1] / extents[1],
-        target_size[2] / extents[2],
-    ];
-    let center = scale_components(add(min, max), [0.5; 3]);
-    let position = sub(target_center, scale_components(center, scale));
-    Some((scale, position))
-}
-
-fn scale_components(v: [f64; 3], s: [f64; 3]) -> [f64; 3] {
-    [v[0] * s[0], v[1] * s[1], v[2] * s[2]]
-}
-
-/// A pole leaf's fit: scale and position within the pole's local frame.
-#[derive(Debug, Clone, Copy)]
-pub struct PoleLeafFit {
-    /// Scale to apply to the mesh.
-    pub scale: [f64; 3],
-    /// Position offset within the pole's local frame (before pole rotation).
-    pub position: [f64; 3],
-}
-
-/// The three pole leaf fits (shaft, grip, basket) for the current pack.
-/// Returns `None` entries for leaves whose bounds are unavailable.
-#[must_use]
-pub fn pole_leaf_fits(leaf_bounds: &dyn Fn(&str) -> Option<Bounds>) -> [Option<PoleLeafFit>; 3] {
-    let compute = |slot: &str, size: [f64; 3], center: [f64; 3]| -> Option<PoleLeafFit> {
-        let bounds = leaf_bounds(slot)?;
-        let (scale, position) = leaf_fit(bounds, size, center)?;
-        Some(PoleLeafFit { scale, position })
-    };
-    [
-        compute(
-            "equipment:ski:pole-shaft",
-            [0.018, 0.018, SKI_POLE_LENGTH],
-            [0.0, 0.0, SKI_POLE_LENGTH / 2.0],
-        ),
-        compute(
-            "equipment:ski:pole-grip",
-            [
-                POLE_GRIP_RADIUS * 2.0,
-                POLE_GRIP_RADIUS * 2.0,
-                POLE_GRIP_LENGTH,
-            ],
-            [0.0, 0.0, 0.042],
-        ),
-        compute(
-            "equipment:ski:pole-basket",
-            [0.056, 0.014, 0.056],
-            [0.0, -SKI_POLE_LENGTH, 0.0],
-        ),
-    ]
-}
-
 /// The static equipment layout for QML (`Replay.equipmentLayout`): instance
-/// positions for the repeated templates, the blade offset under each oar,
-/// and the pole leaf fits (given the leaf bounds by slot).
+/// positions for the repeated templates and the blade offset under each oar.
 #[must_use]
-pub fn layout_json(leaf_bounds: &dyn Fn(&str) -> Option<Bounds>) -> Value {
-    let fit = |slot: &str, size: [f64; 3], center: [f64; 3]| -> Value {
-        match leaf_bounds(slot).and_then(|bounds| leaf_fit(bounds, size, center)) {
-            Some((scale, position)) => {
-                json!({ "slot": slot, "scale": scale, "position": position })
-            }
-            None => json!({ "slot": slot, "scale": [1.0, 1.0, 1.0], "position": [0.0, 0.0, 0.0] }),
-        }
-    };
+pub fn layout_json() -> Value {
     json!({
         "oarInstances": [
             [-OARLOCK_PIVOT[0], OARLOCK_PIVOT[1], OARLOCK_PIVOT[2]],
@@ -442,27 +342,7 @@ pub fn layout_json(leaf_bounds: &dyn Fn(&str) -> Option<Bounds>) -> Value {
             [0.0, BIKE_AXLE_Y, bike_front_axle_z()],
             [0.0, BIKE_AXLE_Y, bike_rear_axle_z()],
         ],
-        "poleLength": SKI_POLE_LENGTH,
-        "poleLeaves": [
-            fit("equipment:ski:pole-shaft", [0.018, 0.018, SKI_POLE_LENGTH], [0.0, 0.0, SKI_POLE_LENGTH / 2.0]),
-            fit("equipment:ski:pole-grip", [POLE_GRIP_RADIUS * 2.0, POLE_GRIP_RADIUS * 2.0, POLE_GRIP_LENGTH], [0.0, 0.0, 0.042]),
-            fit("equipment:ski:pole-basket", [0.056, 0.014, 0.056], [0.0, -SKI_POLE_LENGTH, 0.0]),
-        ],
-        // Constant scales for the three pole leaves, for QML to set on the
-        // leaf nodes (the per-frame positions come from the frame bundle).
-        "poleLeafScales": pole_leaf_scale_json(leaf_bounds),
     })
-}
-
-fn pole_leaf_scale_json(leaf_bounds: &dyn Fn(&str) -> Option<Bounds>) -> Value {
-    let fits = pole_leaf_fits(leaf_bounds);
-    let s = |i: usize| -> Value {
-        match fits[i] {
-            Some(ref f) => json!(f.scale),
-            None => json!([1.0, 1.0, 1.0]),
-        }
-    };
-    json!([s(0), s(1), s(2)])
 }
 
 #[cfg(test)]
@@ -585,25 +465,8 @@ mod tests {
     }
 
     #[test]
-    fn a_leaf_fit_maps_its_bounds_onto_the_target_box() {
-        let bounds = ([-1.0, -2.0, -0.5], [1.0, 2.0, 0.5]);
-        let (scale, position) =
-            leaf_fit(bounds, [0.018, 1.37, 0.018], [0.0, -0.685, 0.0]).expect("fit");
-        assert!((scale[0] - 0.009).abs() < 1e-12 && (scale[1] - 0.3425).abs() < 1e-12);
-        assert_eq!(position, [0.0, -0.685, 0.0]);
-        let off = ([0.0, 0.0, 0.0], [2.0, 2.0, 2.0]);
-        let (off_scale, off_position) =
-            leaf_fit(off, [1.0, 1.0, 1.0], [0.0, 0.0, 0.0]).expect("fit");
-        assert_eq!(off_scale, [0.5, 0.5, 0.5]);
-        assert_eq!(off_position, [-0.5, -0.5, -0.5]);
-        assert!(leaf_fit(([0.0; 3], [0.0; 3]), [1.0; 3], [0.0; 3]).is_none());
-    }
-
-    #[test]
     fn the_layout_places_the_repeated_templates_from_the_readme_and_bike_rig() {
-        let layout = layout_json(&|slot| {
-            (slot == "equipment:ski:pole-shaft").then_some(([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]))
-        });
+        let layout = layout_json();
         let near = |value: &Value, expected: [f64; 3]| {
             let got: Vec<f64> = value
                 .as_array()
@@ -622,16 +485,6 @@ mod tests {
             "{front} {rear}"
         );
         assert!(near(&layout["wheelInstances"][0], [0.0, 0.335, front]));
-        assert_eq!(
-            layout["poleLeaves"][0]["slot"],
-            json!("equipment:ski:pole-shaft")
-        );
-        // The shaft spans the pole: 83 % of the athlete to the strap, plus
-        // the strap's 7.53 mm below the channel centre.
-        let shaft = layout["poleLeaves"][0]["scale"][2].as_f64().expect("scale");
-        assert!((shaft - 1.564_610_722).abs() < 1e-9, "{shaft}");
-        // An unknown leaf keeps the identity fit rather than failing.
-        assert_eq!(layout["poleLeaves"][2]["scale"], json!([1.0, 1.0, 1.0]));
         let blade = layout["bladeOffset"][0].as_f64().expect("blade x");
         assert!((blade - 1.765).abs() < 1e-12, "{blade}");
     }

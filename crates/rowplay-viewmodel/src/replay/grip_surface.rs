@@ -12,7 +12,7 @@
 //! | Sport | Drawn mesh | Its frame |
 //! | --- | --- | --- |
 //! | RowErg | `equipment:row:oar-rig:grip` (`authored/rowing-shell.glb`) | the oar rig template |
-//! | SkiErg | `equipment:ski:pole-grip` (`rowplay-rigs-v3.glb`), fitted as drawn ([`pole_leaf_fits`]) | the pole |
+//! | SkiErg | `equipment:ski:pole-grip` (`authored/ski-pole.glb`), drawn at size ([`super::ski_pole`]) | the pole |
 //! | BikeErg | `equipment:bike:frame-assembly:brake-hoods` (`rowplay-rigs-v3.glb`), the hand's own hood | the bike |
 //!
 //! **The closure's frame.** The body solver puts the hand's channel centre
@@ -94,8 +94,7 @@ use thiserror::Error;
 
 use super::athlete::{Athlete, Side};
 use super::body::athlete_hand_frame;
-use super::equipment::pole_leaf_fits;
-use super::glb::{AssetError, MeshTriangles, node_triangles, validate_v3};
+use super::glb::{AssetError, MeshTriangles, node_triangles};
 use super::grip::{HandChainError, athlete_hand_chains};
 use super::pose::geometry::{
     BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z, ROW_GRIP_DROP, ROW_INBOARD_CONTACT,
@@ -103,7 +102,7 @@ use super::pose::geometry::{
 
 /// The RowErg grip's mesh node, in `authored/rowing-shell.glb`.
 pub const ROWER_GRIP_NODE: &str = "equipment:row:oar-rig:grip";
-/// The SkiErg grip's leaf slot, in `rowplay-rigs-v3.glb`.
+/// The SkiErg grip's leaf slot, in `authored/ski-pole.glb`.
 pub const SKIERG_GRIP_NODE: &str = "equipment:ski:pole-grip";
 /// The BikeErg hoods' mesh node, in `rowplay-rigs-v3.glb`.
 pub const BIKE_HOOD_NODE: &str = "equipment:bike:frame-assembly:brake-hoods";
@@ -148,43 +147,22 @@ pub enum GripSurfaceError {
 pub struct GripMeshes {
     /// The RowErg grip, in the oar rig template's frame.
     pub rower: MeshTriangles,
-    /// The SkiErg grip as the scene fits it, in the pole's frame.
+    /// The SkiErg grip as the pole draws it, in the pole's frame.
     pub skierg: MeshTriangles,
     /// Both BikeErg hoods, in the bike's frame.
     pub bike: MeshTriangles,
 }
 
 impl GripMeshes {
-    /// Read the three grips from the shell and the rig pack, the SkiErg's
-    /// fitted into the pole as the scene fits it (from the leaf's bounds,
-    /// the same ones the scene's fit reads).
+    /// Read the three grips from the shell, the pole and the rig pack,
+    /// each in its equipment's frame as drawn.
     ///
     /// # Errors
-    /// [`AssetError`] when a file or a node cannot be read, or the pack has
-    /// no SkiErg grip bounds.
-    pub fn read(shell_glb: &[u8], rigs_glb: &[u8]) -> Result<Self, AssetError> {
-        let library = validate_v3(rigs_glb)?;
-        let bounds = |slot: &str| {
-            library
-                .leaves
-                .iter()
-                .find(|leaf| leaf.slot == slot)
-                .map(|leaf| leaf.bounds)
-        };
-        let fit = pole_leaf_fits(&bounds)[1].ok_or_else(|| AssetError::Geometry {
-            node: SKIERG_GRIP_NODE.to_owned(),
-            reason: "the pack has no bounds to fit the grip by".to_owned(),
-        })?;
-        let mut skierg = node_triangles(rigs_glb, SKIERG_GRIP_NODE)?;
-        for point in &mut skierg.positions {
-            for ((coordinate, scale), position) in point.iter_mut().zip(fit.scale).zip(fit.position)
-            {
-                *coordinate = *coordinate * scale + position;
-            }
-        }
+    /// [`AssetError`] when a file or a node cannot be read.
+    pub fn read(shell_glb: &[u8], pole_glb: &[u8], rigs_glb: &[u8]) -> Result<Self, AssetError> {
         Ok(Self {
             rower: node_triangles(shell_glb, ROWER_GRIP_NODE)?,
-            skierg,
+            skierg: node_triangles(pole_glb, SKIERG_GRIP_NODE)?,
             bike: node_triangles(rigs_glb, BIKE_HOOD_NODE)?,
         })
     }
@@ -957,6 +935,7 @@ mod tests {
     fn meshes() -> GripMeshes {
         GripMeshes::read(
             &asset("authored/rowing-shell.glb"),
+            &asset("authored/ski-pole.glb"),
             &asset("rowplay-rigs-v3.glb"),
         )
         .expect("the drawn grips")
@@ -1174,6 +1153,10 @@ mod tests {
                 [-280.00, 39.99],
                 [-280.00, 39.99],
             ),
+            // The drawn length truncates to 116.99 mm: the pole stores the
+            // grip at its fitted size in float32, -0.116 999 998 7 m, 2 nm
+            // short of the scene's former fit in f64. The closure's
+            // fingerprint below is unchanged.
             (
                 Sport::Skierg,
                 SKIERG_GRIP_NODE,
@@ -1183,7 +1166,7 @@ mod tests {
                 Some(1.17),
                 Some([6.75, 17.24]),
                 [-80.63, 32.99],
-                [-117.00, 32.99],
+                [-116.99, 32.99],
             ),
             (
                 Sport::Bike,

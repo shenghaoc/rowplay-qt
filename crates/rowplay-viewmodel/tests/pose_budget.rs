@@ -33,6 +33,7 @@ use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
 const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
+const POLE: &[u8] = include_bytes!("../../../assets/replay/authored/ski-pole.glb");
 const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
 
 /// The whole pose solve for both participants, per frame.
@@ -107,7 +108,7 @@ fn mean(times: &[Duration]) -> Duration {
 )]
 fn posing_both_participants_takes_under_a_millisecond_a_frame() {
     let athlete = read_athlete(GLB).expect("the athlete");
-    let meshes = GripMeshes::read(SHELL, RIGS).expect("the drawn grips");
+    let meshes = GripMeshes::read(SHELL, POLE, RIGS).expect("the drawn grips");
     let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
     let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
     let mut over = Vec::new();

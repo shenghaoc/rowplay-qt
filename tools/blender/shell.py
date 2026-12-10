@@ -43,32 +43,50 @@ GRIP_RADIUS = 0.023                  # row_equipment::SCULL_GRIP_RADIUS
 BLADE_OFFSET = (1.765, -0.06, 0.0)   # row_equipment::BLADE_OFFSET, the blade leaf's origin
 TRIANGLE_BUDGET = 60_000             # boat plus both oars, as drawn
 
-# ---- Fit to the athlete (Phase 2) -------------------------------------------
-# Measured in Phase 2 by skinning the athlete the app drew then with the
-# replay's own pose frames over one stroke of demo 1001
-# (docs/blender-audit.md, "Phase 2"). Phase 6 fits the boat again. The pelvis
-# rests at y 0.121-0.126 under the ischia and 0.099 on the centre line, 0.16
-# aft of the seat origin; the soles lie on a 44-degree plane from the heels
-# (y 0.045, z 0.64) to the ball of the foot (y 0.162, z 0.76); the feet
-# reach |x| 0.218 and the heels |x| 0.121-0.177.
-#
-# Phase 6 (2026-12-08) lowers the cockpit to the bounds above. The floor, the
-# soles and the heel cups drop FLOOR_DROP from where Phase 2 put them, to
-# SEAT_ABOVE_HEELS under the seat's top; the seat, its rails and the pins drop
-# to their heights over the water. The hull sinks HULL_SINK, further than the
-# floor, so the gunwales stand clear of the athlete's hips and thighs: 0.110
-# of freeboard at the cockpit, the gunwales' top 0.07 above the seat's.
+# ---- Fit to the athlete (Phase 6) -------------------------------------------
+# The cockpit is fitted to the final athlete posed as the app poses it
+# (`cargo xtask hero-fit`, which skins it at the catch, mid-drive, finish and
+# half slide and over the whole stroke, and holds every row it can to a
+# published or physical bound). The floor, the heel cups and the soles sit
+# SEAT_ABOVE_HEELS under the seat's top; the seat, its rails and the pins at
+# their heights over the water. The hull sinks HULL_SINK, so the gunwales
+# stand clear of the athlete's hips and thighs: 0.110 of freeboard at the
+# cockpit, the gunwales' top 0.07 above the seat's.
 SEAT_TOP = 0.118                     # anchors::ROW_SEAT_PAD_TOP, the pad's top over the seat origin
 SEAT_CHANNEL = 0.097
 SEAT_Z = -0.09                       # pad centre, relative to the moving seat origin
 SEAT_ORIGIN_Y = SEAT_TOP_Y - SEAT_TOP  # anchors::ROW_SEAT_CARRIAGE, the seat origin over the water
+SEAT_CARRIAGE_Z = -0.14              # anchors::ROW_SEAT_CARRIAGE: the seat origin's z at seatZ 0
 FLOOR_Y = SEAT_TOP_Y - SEAT_ABOVE_HEELS  # the heel cups' floor on the centre line
-FLOOR_DROP = 0.034 - FLOOR_Y         # from Phase 2's floor at 0.034: 0.139
 HULL_SINK = 0.174                    # the hull from where Phase 2 drew it; its floor rises 0.035
-RAIL_X = 0.078
-RAIL_BASE_Y = SEAT_ORIGIN_Y + 0.035  # the rails' foot, so their 13 mm top meets the wheels
-SOLE_HEEL = (0.040 - FLOOR_DROP, 0.638)  # (y, z) under the soles, 6 mm over the floor
-SOLE_BALL = (0.157 - FLOOR_DROP, 0.763)
+# The slide rails, 165 mm apart at their centres: the narrowest track Carl
+# Douglas makes its Lo-Glide seat for. Their top stands RAIL_TOP over the seat
+# origin, 0.103 under the seat's top: at the stern end of the rails, from
+# mid-drive to the finish, the legs lie flat and the calves come down to
+# y -0.046 over the rails (step 410), so the rails stand under them.
+RAIL_X = 0.0825
+RAIL_TOP = 0.015
+RAIL_BASE_Y = SEAT_ORIGIN_Y + RAIL_TOP - 0.013  # the rails' foot, under their 13 mm profile
+# The footboard's face lies at the rig's finish shoe pitch
+# (rig_pose::ROW_SHOE_PITCH_FINISH, 42 degrees, inside World Rowing's 38-42),
+# under the soles' lower envelope over the stroke. At the finish a 42-degree
+# plane meets the sole's lower outline at its heel end, (y -0.0920, z 0.6094).
+# The foot is rigid (the athlete has no toe joint) and pivots about the ball
+# as its pitch eases to the catch's 35 degrees, so its toes swing 1.4 mm under
+# that plane at the catch: the face lies SOLE_CLEAR under it, along its
+# normal (hero-fit, "sole skin to the footboard's face, least over the
+# stroke"), and the finish's soles 1.6 mm over it.
+SOLE_PITCH = math.radians(42.0)
+SOLE_CLEAR = 0.0016
+SOLE_TOUCH = (-0.0920 - SOLE_CLEAR / math.cos(SOLE_PITCH), 0.6094)  # (y, z)
+
+
+def _sole_y(z):
+    return SOLE_TOUCH[0] + math.tan(SOLE_PITCH) * (z - SOLE_TOUCH[1])
+
+
+SOLE_HEEL = (_sole_y(0.605), 0.605)  # (y, z) on the soles' plane
+SOLE_BALL = (_sole_y(0.730), 0.730)
 
 COCKPIT_BOW, COCKPIT_STERN = -0.86, 0.99
 SKIN = 0.007
@@ -538,9 +556,9 @@ def keel_fin():
 # ---- Cockpit -----------------------------------------------------------------
 
 def floor_y(x):
-    """The cockpit floor: a shallow U, clear of the heels at |x| 0.149. It lies
-    under the water, as a real single's does; the app's water leaves the
-    cockpit open."""
+    """The cockpit floor: a shallow U, which the heels rest on at the finish.
+    It lies under the water, as a real single's does; the app's water leaves
+    the cockpit open."""
     return FLOOR_Y + 0.20 * x * x
 
 
@@ -605,7 +623,12 @@ def slide_rails():
     """The rails under the seat's wheels, on a stand at each end down to the
     floor (the seat rides higher than the heels)."""
     star = Mesh()
-    z0, z1 = -0.455, 0.365
+    # From the bow-most wheel's edge to the stern-most one's, 10 mm past each:
+    # the seat's whole travel and no more. The app places the seat origin at
+    # the carriage's z plus the frame's seatZ (equipment::rower_seat_position).
+    reach = WHEEL_DZ + WHEEL_R + 0.010
+    z0 = SEAT_CARRIAGE_Z + SEAT_TRAVEL[0] + SEAT_Z - reach
+    z1 = SEAT_CARRIAGE_Z + SEAT_TRAVEL[-1] + SEAT_Z + reach
     x = RAIL_X
     profile = [(-0.007, 0.0), (-0.007, 0.004), (-0.0035, 0.005), (-0.0035, 0.009), (-0.006, 0.010),
                (-0.006, 0.013), (0.006, 0.013), (0.006, 0.010), (0.0035, 0.009), (0.0035, 0.005),
@@ -615,9 +638,11 @@ def slide_rails():
     rail.cap_start(index[0])
     rail.cap_end(index[1])
     star.merge(orient_closed(rail))
-    for z in (z0 - 0.012, z1 + 0.012):
+    # The stands top out at the rail's running surface, inside its
+    # footprint, so the rollers clear them at both ends of the travel.
+    for z in (z0 + 0.012, z1 - 0.012):
         foot = floor_y(x) - 0.001
-        star.merge(slab(rounded_rect(0.012, 0.012, 0.004, 3), 0.0, RAIL_BASE_Y + 0.017 - foot, 0.003,
+        star.merge(slab(rounded_rect(0.012, 0.012, 0.004, 3), 0.0, RAIL_BASE_Y + 0.013 - foot, 0.003,
                         center=(x, foot, z)))
     return both_sides(star)
 
@@ -642,9 +667,9 @@ BOARD_FROM, BOARD_TO = 0.075, 0.330   # along the sole plane from the heel point
 
 
 def foot_stretcher():
-    """The footboard under the balls of the feet. It starts above the heels:
-    at the finish they sink 2 cm past its plane, onto the heel cups and floor
-    (measured over the stroke, docs/blender-audit.md)."""
+    """The footboard under the balls of the feet. Its face is the soles'
+    plane at the finish; it starts above the heels, which rest on the floor
+    in their cups."""
     origin, basis = board_basis()
     _, u, n = sole_frame()
     out = Mesh()
@@ -654,7 +679,10 @@ def foot_stretcher():
     return out
 
 
-HEEL = (0.146, 0.672)   # (|x|, z) of the heels where they rest at the finish
+# (|x|, z) of the cups' centres: the heels rest there at the finish, their
+# lowest skin at (0.071, 0.579), and the ring's inner wall clears the backs of
+# the heels by 1.8 mm up to its 27 mm top (hero-fit).
+HEEL = (0.074, 0.578)
 
 
 def heel_cups():
@@ -742,7 +770,9 @@ def oarlocks():
 # ---- Seat carriage (relative to the moving seat origin) ------------------------
 
 SEAT_TRAVEL = (-0.180, 0.040, 0.260)   # the seat origin's z over the stroke (frame seatZ)
-WHEEL_Y = 0.064   # a 15.5 mm wheel on the 48 mm rail top, under the 79 mm plate
+WHEEL_R = 0.0155
+WHEEL_DZ = 0.078  # the wheels before and behind the pad's centre
+WHEEL_Y = RAIL_TOP + 0.016   # a 15.5 mm wheel on the rail top, under the 79 mm plate
 
 
 def seat_pad():
@@ -756,16 +786,16 @@ def seat_pad():
 
 def seat_carriage():
     out = slab(rounded_rect(0.118, 0.105, 0.02, 3), 0.079, 0.090, 0.003, center=(0.0, 0.0, SEAT_Z))
-    for dz in (-0.078, 0.078):
+    for dz in (-WHEEL_DZ, WHEEL_DZ):
         out.merge(both_sides(lathe_x([(RAIL_X - 0.014, 0.0035), (RAIL_X + 0.014, 0.0035)], 8, WHEEL_Y, SEAT_Z + dz)))
     return out
 
 
 def seat_rollers():
     out = Mesh()
-    for dz in (-0.078, 0.078):
-        out.merge(both_sides(lathe_x([(RAIL_X - 0.0075, 0.009), (RAIL_X - 0.0075, 0.0140), (RAIL_X - 0.006, 0.0155),
-                                      (RAIL_X + 0.006, 0.0155), (RAIL_X + 0.0075, 0.0140), (RAIL_X + 0.0075, 0.009)],
+    for dz in (-WHEEL_DZ, WHEEL_DZ):
+        out.merge(both_sides(lathe_x([(RAIL_X - 0.0075, 0.009), (RAIL_X - 0.0075, 0.0140), (RAIL_X - 0.006, WHEEL_R),
+                                      (RAIL_X + 0.006, WHEEL_R), (RAIL_X + 0.0075, 0.0140), (RAIL_X + 0.0075, 0.009)],
                                      20, WHEEL_Y, SEAT_Z + dz)))
     return out
 
@@ -773,7 +803,7 @@ def seat_rollers():
 def seat_guides():
     out = Mesh()
     for dx in (-0.0105, 0.0105):
-        out.merge(both_sides(slab(rounded_rect(0.0018, 0.105, 0.012, 2), 0.050, 0.080, 0.001,
+        out.merge(both_sides(slab(rounded_rect(0.0018, 0.105, 0.012, 2), RAIL_TOP + 0.002, 0.080, 0.001,
                                   center=(RAIL_X + dx, 0.0, SEAT_Z))))
     return out
 
@@ -1110,7 +1140,7 @@ def validate(path):
     inside = ["cockpit-tub", "slide-rails", "foot-stretcher", "heel-cups", "stretcher-hardware"]
     seat = ["seat-pad", "seat-carriage", "seat-rollers", "seat-guides"]
     checks = [(f"equipment:row:boat-assembly:{part}", 0.0) for part in inside]
-    checks += [(f"equipment:row:seat-carriage:{part}", dz) for part in seat for dz in SEAT_TRAVEL]
+    checks += [(f"equipment:row:seat-carriage:{part}", SEAT_CARRIAGE_Z + dz) for part in seat for dz in SEAT_TRAVEL]
     for name, dz in checks:
         _, _, pts = bounds(name)
         worst = max((abs(x) - section_at_height(z + dz, y, 0.0) for x, y, z in pts
@@ -1166,7 +1196,7 @@ def pose_preview(seat_z=0.04, yaw=0.0):
             obj.data.materials.clear()
             obj.data.materials.append(preview_material(obj["replayMaterialRole"]))
     seat = bpy.data.objects["equipment:row:seat-carriage"]
-    seat.matrix_world = contract_matrix((0, SEAT_ORIGIN_Y, seat_z))
+    seat.matrix_world = contract_matrix((0, SEAT_ORIGIN_Y, SEAT_CARRIAGE_Z + seat_z))
     oar = bpy.data.objects["equipment:row:oar-rig"]
     blade_obj = bpy.data.objects["equipment:row:blade"]
     px, py, pz = OARLOCK_PIVOT

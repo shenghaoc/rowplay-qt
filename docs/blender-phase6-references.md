@@ -111,10 +111,10 @@ the seat, the heel cups and the swivel to, with y = 0 on the waterline:
 | Blade above the water through the recovery | 8–10 cm at mid-recovery | Valery Kleshnev, [Blade work profile during recovery](https://www.row2k.com/features/5655/blade-work-profile-during-recovery-by-dr-valery-kleshnev/) (row2k, 2021; about 2.5° of vertical oar angle) | the blade leaf's height while it is out of the water |
 | Freeboard at the cockpit | about 10–13 cm, judged | no published bound; judged from `halfslide-lussier` and `finish-griskonis`, where the waterline and the hips show | the waterline to the hull's sheer |
 
-How the sources were read: Angus Rowboats' page was read in full. The
-World Rowing chapter is a scanned PDF and the ergonomics table is behind
-Scribd, so their figures are as the search index quotes them; row2k
-refused automated access, and its figures are likewise the indexed text.
+How the sources were read: Angus Rowboats' page and the World Rowing
+chapter were read in full. The ergonomics table is behind Scribd, so its
+figures are as the search index quotes them; row2k refused automated
+access, and its figures are likewise the indexed text.
 Read them before quoting them anywhere else.
 
 Against the matched views: in both abeam photographs the hull shows about a
@@ -136,6 +136,77 @@ above the water, or more. The app's sunk hull stands 0.032 m (bow) and
 0.038 m (stern) above the water just inboard of its tips, against 0.110 m
 at the cockpit, and 0.065 m at 3 m from either end; each tip itself is one
 apex vertex at 0.023 and 0.027 m.
+
+## Hero-fit bounds
+
+`cargo xtask hero-fit` measures the athlete in the boat at four RowErg
+phases (steps 0, 380, 760 and 1380: catch, mid-drive, finish, half slide)
+and over the whole stroke at every 20th step. Every row has a bound and its
+source, or says why it has none. A row outside its bound fails the command
+(exit status 1) and the test `the_athlete_fits_the_boat_inside_every_bound`
+(a release-build test, like the pose budget: `cargo test --release -p xtask`).
+The figures below are the athlete on the fitted boat (2026-12-11), compared
+unrounded. Lengths and clearances are in metres; the footboard angle is in
+degrees, shoulder to grip over arm length is a ratio, and the closed-parts
+row counts vertices.
+
+| Row | Measured | Bound | Source | Verdict |
+| --- | --- | --- | --- | --- |
+| Hull length | 7.800 | 7.08–8.645 | the single sculls builders publish: [Empacher](https://www.empacher.com/en/products/racing-boats/empacher-racing-single) 7.08–8.37 m (7.78–7.92 m for 75–90 kg), [Dudley Dix's Vision singles](https://dixdesign.com/visionshells.htm) 7.725–8.645 m | pass |
+| Seat top above the water | 0.050 | 0.04–0.06 | the swivel about 22 cm above the water less the 16–18 cm gate ("Cockpit bounds") | pass |
+| Seat top above the heel cups | 0.156 | 0.15–0.18 | "Cockpit bounds"; World Rowing, [Basic Rigging](https://d2cx26qpfwuhvu.cloudfront.net/worldrowing/wp-content/uploads/2020/12/04182714/Level2%EA%9E%89Chapter1%EA%9E%89BasicRigging_English.pdf), seat to heel 15–18 cm | pass |
+| Slide rail spacing, centres | 0.165 | 0.165–0.28 | the track widths [Carl Douglas's Lo-Glide seat](https://www.carldouglasrowing.com/item-lo_glide.html) is made for | pass |
+| Footboard angle from horizontal | 42.00° | 38–42° | World Rowing, Basic Rigging (as above): "between 38 and 42 degrees" | pass |
+| Oarlock span, pin to pin | 1.600 | 1.59–1.60 | "Rig bounds" (British Rowing) | pass |
+| Gate height, seat top to the swivel's sill | 0.170 | 0.16–0.18 | "Rig bounds" (British Rowing, men) | pass |
+| Swivel's sill above the water | 0.220 | 0.21–0.23 | World Rowing, [Intermediate Rigging](https://d2cx26qpfwuhvu.cloudfront.net/worldrowing/wp-content/uploads/2020/12/04181542/Chapter_1_English-1.pdf), about 22 cm for sculling; ±1 cm is this table's reading of "about" | pass |
+| Inboard | 0.880 | 0.88–0.90 | "Rig bounds" (British Rowing) | pass |
+| Oar length | 2.890 | 2.88–2.90 | "Rig bounds" (British Rowing) | pass |
+| Handle overlap, oars square | 0.160 | 0.12–0.20 | "Rig bounds" (Concept2) | pass |
+| Hip skin to the gunwales' inner face | 0.0088 least (mid-drive, left) | ≥ 0 | physical: skin cannot pass a solid face | pass |
+| Lowest skin over the seat pad, pressed in | 0.0055–0.0305 | ≥ 0 | physical: the athlete sits on the pad; how far soft tissue presses in has no accessible published figure | pass |
+| Lowest foot skin above the floor, each foot | 0.0001 least (step 1100); 0.0001 / 0.0001 at the finish | ≥ 0; ≤ 0.002 at the finish | physical: no skin in the floor, and each heel rests on it at the finish; 2 mm is this table's reading of "rest" | pass |
+| Sole skin to the footboard's face, each foot | 0.0002 least (step 0); 0.0019 / 0.0019 at the finish | ≥ 0; ≤ 0.002 at the finish | physical, as the floor | pass |
+| Heel's lowest skin to its cup's centre, in plan | 0.003 at the finish | ≤ 0.033 at the finish | physical: the cup's inner radius as `shell.py` draws it | pass |
+| Shoulder to grip over arm length | 0.944 most (mid-drive) | ≤ 1 | physical: the arm reaches no farther than shoulder to palm | pass |
+| Leg and foot skin inside the boat's closed parts | 0 vertices | ≤ 0 | physical: no skin in a solid part (riggers, stretcher hardware, footboard, heel cups, slide rails); each closed piece of a part is tested on its own | pass |
+| Seat rollers on the rails, least margin over the travel | 0.0120 (seat z 0.26) | ≥ 0 | physical: each roller's contact lies on its rail's length and width at both ends of the seat's travel | pass |
+
+Left unbounded, with the reason the command prints:
+
+- **Shoulder breadth and hip breadth:** surveys (ANSUR II) measure them
+  standing or seated upright, not in the stroke's postures. The hips'
+  clearance to the gunwales is the bound that matters.
+- **Cockpit opening and beam at the hips:** builders publish the waterline
+  beam, a different breadth.
+- **Hull beam, greatest (0.464):** no builder publishes it. Empacher and
+  Peinert publish the waterline beam; Dudley Dix's and Slade's "hull beam"
+  does not say where it is measured.
+- **Hull beam at the waterline (0.459):** builders publish 0.251–0.28 m for
+  singles ([Empacher](https://www.empacher.com/en/products/racing-boats/empacher-racing-single)
+  0.26–0.28 m, "Breadth (waterline)" by model; Peinert 9.9–11 in). This hull
+  is outside that range, a recorded mismatch: its mid-body sections are wide
+  to the keel. The bound lands with the mid-body reshape, the next pull
+  request of the stack.
+- **Freeboard:** about 10–13 cm is judged from the photographs above, not
+  measured. It is 0.110.
+- **Gunwale top above the seat, seat width, stretcher width, feet breadth,
+  knee spread, knee top, handle height:** no published figure.
+- **Leg skin to the nearest boat surface and to the oar grips:** unsigned
+  distances, which cannot tell skin outside a part from skin inside it; the
+  closed parts' row holds the legs out of the boat.
+- **Shoulder to grip in metres:** held through its share of the arm.
+- **Handle overlap at a phase:** Concept2's figure is with the oars square,
+  which its own row holds.
+- **Skin top above the seat:** surveys' sitting height is upright.
+- **Stature over hull length:** both terms are fixed (ADR 0021, the 7.8 m
+  constraint).
+
+How the sources were read: the two World Rowing chapters were read in full
+as PDFs; the Empacher, Dudley Dix and Carl Douglas pages were read in a
+browser fetch. World Rowing's equipment-compliance page lists a 7.20 m
+minimum length without naming the boat class, and Empacher sells a 7.08 m
+single, so the 7.20 m figure is not used.
 
 ## Considered and not used
 

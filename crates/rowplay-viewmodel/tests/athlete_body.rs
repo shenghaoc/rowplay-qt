@@ -37,9 +37,11 @@ use rowplay_viewmodel::replay::grip::{
 };
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_viewmodel::replay::pose::{PolePlacement, geometry};
+use rowplay_viewmodel::replay::ski_pole::{SKI_POLE_AGREEMENT, measure_pole};
 
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
 const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
+const POLE: &[u8] = include_bytes!("../../../assets/replay/authored/ski-pole.glb");
 const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
 
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
@@ -54,7 +56,7 @@ const STEP_BOUND: f64 = 0.028;
 /// The grip surfaces measured for `athlete` on the drawn equipment, as
 /// `build.rs` measures them for the app.
 fn grips(athlete: &Athlete) -> GripSurfaces {
-    let meshes = GripMeshes::read(SHELL, RIGS).expect("the drawn grips");
+    let meshes = GripMeshes::read(SHELL, POLE, RIGS).expect("the drawn grips");
     GripSurfaces::measure(athlete, &meshes).expect("the grip surfaces")
 }
 
@@ -143,6 +145,29 @@ fn the_hands_close_on_every_step() {
                 }
             }
         }
+    }
+}
+
+/// The soles reach their targets on every step: the RowErg's footboard
+/// target (`pose::geometry::ROW_FOOT`) is inside the leg's reach at full
+/// extension, and so are the SkiErg's and the BikeErg's. The tolerance is the
+/// hands' (0.5 mm), so a target set past the straight leg fails here.
+#[test]
+fn the_soles_reach_their_targets_on_every_step() {
+    let (_, solver) = athlete();
+    for sport in SPORTS {
+        let mut most: f64 = 0.0;
+        for step in 0..=STEPS {
+            let residuals = pose(&solver, sport, step).residuals;
+            for residual in [residuals.left_foot, residuals.right_foot] {
+                most = most.max(residual);
+            }
+        }
+        assert!(
+            most < HAND_CLOSURE,
+            "{sport:?}: a sole is {:.4} mm off its target",
+            most * 1e3
+        );
     }
 }
 
@@ -510,21 +535,24 @@ fn the_skin_carries_the_body_and_the_grip() {
 
 /// The pole is sized as FIS sizes a classic pole (article 343.8.1): 83 % of
 /// stature, from the tip to the strap's highest attachment. Both ends are
-/// measured on the drawn assets, so a re-exported athlete or a redrawn grip
-/// fails here until the constants follow.
+/// measured on the drawn assets, so a re-exported athlete or a redrawn pole
+/// fails here until the constants follow, and the solver's pole is the one
+/// drawn.
 ///
 /// - The stature is the athlete's rest mesh, top to sole, hair included:
 ///   the highest vertex, since the soles stand at `y = 0`.
-/// - The strap is the drawn grip's ring below the hand's channel centre:
-///   the connected part, past the channel centre down the shaft, that goes
-///   round the axis without touching it (the guard ring is above the
-///   channel centre; the grip's body and the cap reach the axis). Its
-///   highest point is its least distance down the shaft, in the pole's
-///   frame, whose origin is the channel centre.
+/// - The strap's top and the tip are measured on the drawn pole
+///   (`authored/ski-pole.glb`), down the shaft from the hand's channel
+///   centre (`ski_pole::measure_pole`): the top of the grip's one ring below
+///   the channel centre, and the far end of the shaft.
+/// - The solver's pole is read from its placements over a whole SkiErg
+///   cycle: the root at the channel centre, the tip one pole length down
+///   the shaft and the basket its rise above the tip. Each must match the
+///   drawn pole to a micrometre (`ski_pole::SKI_POLE_AGREEMENT`).
 #[test]
 fn the_skierg_pole_is_83_percent_of_stature() {
-    let athlete = node_triangles(GLB, "rowplayAthlete").expect("the athlete's mesh");
-    let top = athlete
+    let mesh = node_triangles(GLB, "rowplayAthlete").expect("the athlete's mesh");
+    let top = mesh
         .positions
         .iter()
         .map(|p| p[1])
@@ -534,59 +562,45 @@ fn the_skierg_pole_is_83_percent_of_stature() {
         "the athlete stands {top} m, the pole is sized for {ATHLETE_STATURE} m"
     );
 
-    let grip = GripMeshes::read(SHELL, RIGS)
-        .expect("the drawn grips")
-        .skierg;
-    let count = grip.positions.len();
-    let mut parent: Vec<usize> = (0..count).collect();
-    fn root(parent: &mut [usize], mut at: usize) -> usize {
-        while parent[at] != at {
-            parent[at] = parent[parent[at]];
-            at = parent[at];
-        }
-        at
-    }
-    for triangle in &grip.triangles {
-        let first = root(&mut parent, triangle[0] as usize);
-        for &corner in &triangle[1..] {
-            let other = root(&mut parent, corner as usize);
-            parent[other] = first;
-        }
-    }
-    let mut parts = std::collections::BTreeMap::<usize, Vec<[f64; 3]>>::new();
-    for at in 0..count {
-        let part = root(&mut parent, at);
-        parts.entry(part).or_default().push(grip.positions[at]);
-    }
-    let rings: Vec<f64> = parts
-        .values()
-        .filter(|points| {
-            let off_axis = points
-                .iter()
-                .map(|p| p[0].hypot(p[1]))
-                .fold(f64::INFINITY, f64::min);
-            let below = points.iter().all(|p| p[2] > 0.0);
-            off_axis > 0.005 && below
-        })
-        .map(|points| points.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min))
-        .collect();
-    let [strap] = rings[..] else {
-        panic!(
-            "the drawn grip has {} rings below the channel centre",
-            rings.len()
-        )
-    };
+    let drawn = measure_pole(POLE).expect("the drawn pole");
     assert!(
-        (strap - POLE_STRAP_BELOW_GRIP_CENTRE).abs() < 1e-9,
-        "the strap's top is {strap} m below the channel centre"
+        (drawn.strap_top - POLE_STRAP_BELOW_GRIP_CENTRE).abs() < SKI_POLE_AGREEMENT,
+        "the strap's top is {} m below the channel centre",
+        drawn.strap_top
     );
-
+    let fis = drawn.tip - drawn.strap_top;
+    assert!(
+        (fis - POLE_STATURE_SHARE * top).abs() < SKI_POLE_AGREEMENT,
+        "the drawn pole is {fis} m from the tip to the strap, {} of stature",
+        fis / top
+    );
     assert!((POLE_FIS_LENGTH - POLE_STATURE_SHARE * top).abs() < 1e-9);
-    assert!(
-        (geometry::SKI_POLE_LENGTH - (POLE_FIS_LENGTH + POLE_STRAP_BELOW_GRIP_CENTRE)).abs()
-            < 1e-12,
-        "the solver holds the pole from the tip to the channel centre"
-    );
+
+    let (_, solver) = athlete();
+    for step in (0..STEPS).step_by(50) {
+        let at = f64::from(step);
+        let stroke = fallback_stroke_pose(
+            Sport::Skierg,
+            at / f64::from(STEPS) * std::f64::consts::TAU,
+            30.0,
+        );
+        let rig = solve_rig_pose(Sport::Skierg, &stroke, at * 3.0, false);
+        let posed = solver.pose_stroke(&rig);
+        let poles = posed.posed.poles.expect("the SkiErg pose places its poles");
+        for (side, pole) in poles.iter().enumerate() {
+            let tip = distance(pole.tip, pole.root);
+            let basket = distance(pole.basket, pole.root);
+            assert!(
+                (tip - drawn.tip).abs() < SKI_POLE_AGREEMENT
+                    && (basket - drawn.basket_rim).abs() < SKI_POLE_AGREEMENT,
+                "step {step} side {side}: the solver's tip and basket lie {tip} and {basket} m \
+                 down the shaft, the drawn pole's {} and {}",
+                drawn.tip,
+                drawn.basket_rim
+            );
+        }
+    }
+    assert!(drawn.farthest <= drawn.tip + SKI_POLE_AGREEMENT);
 }
 
 /// The SkiErg's poles keep the hardware's contracts: the shaft stays rigid

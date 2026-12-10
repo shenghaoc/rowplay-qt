@@ -111,6 +111,12 @@ jobs:
       - name: Pose-solve budget (release)
         if: env.RUN_CODE != 'false'
         run: cargo test --release -p rowplay-viewmodel --test pose_budget -- --nocapture
+      # hero-fit's whole table poses and skins the athlete over the stroke,
+      # minutes in a debug build, so it too runs in a release build; the
+      # debug test run above skips it.
+      - name: Hero-fit bounds (release)
+        if: env.RUN_CODE != 'false'
+        run: cargo test --release -p xtask -- the_athlete_fits_the_boat_inside_every_bound --nocapture
       - name: Whitespace and conflict markers (pull request)
         if: github.event_name == 'pull_request'
         run: git diff --check origin/${{ github.base_ref }}...HEAD

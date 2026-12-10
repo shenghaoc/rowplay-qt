@@ -464,6 +464,20 @@ Item {
                     visible: Replay.loadState !== "error"
                 }
 
+                // Blender Phase 6: the SkiErg pole at the solver's length,
+                // under the V3 pole leaves' names and roles (ski_pole.rs
+                // checks them at build time). The walk hides the V3 pack's
+                // pole leaves and caches these instead; the mirror copy is
+                // the left pole.
+                SkiPole {
+                    id: skiPole
+                    visible: Replay.loadState !== "error"
+                }
+                SkiPole {
+                    id: skiPoleMirror
+                    visible: Replay.loadState !== "error"
+                }
+
                 // The athlete's materials keep its authored PBR values
                 // (build.rs binds them); the palette gives their colours.
                 Athlete {
@@ -516,6 +530,14 @@ Item {
                     visible: Replay.hasGhost && Replay.loadState !== "error"
                     // The left ghost blade's mirrored winding (see walkRigs).
                     PrincipledMaterial { id: gMatPaintedMirror; baseColor: Replay.ghostPaint; metalness: 0.05; roughness: 0.35; opacity: 0.45; alphaMode: PrincipledMaterial.Blend; cullMode: Material.FrontFaceCulling }
+                }
+                SkiPole {
+                    id: ghostSkiPole
+                    visible: Replay.hasGhost && Replay.loadState !== "error"
+                }
+                SkiPole {
+                    id: ghostSkiPoleMirror
+                    visible: Replay.hasGhost && Replay.loadState !== "error"
                 }
                 // The water under the rival's open cockpit (RowingWaterWell).
                 RowingWaterWell {
@@ -1474,6 +1496,10 @@ Item {
     }
 
     // ---- applySceneRules (materials + visibility + placement) ----
+    // The V3 pack's nodes the authored equipment replaces: the rowing
+    // templates and blade (the shell, Blender Phase 2) and the pole's three
+    // leaves (the pole, Blender Phase 6).
+    readonly property var replacedByAuthored: /^equipment:(row:|ski:pole-)/
     property int materialsApplied: 0
     property int templatesPlaced: 0
     property int leavesHidden: 0
@@ -1488,11 +1514,14 @@ Item {
         oarRigNode = null; oarRigMirror = null
         wheelAssemblyNode = null; wheelMirror = null
         bladeNodes = {}; poleShaftNodes = {}; poleGripNodes = {}; poleBasketNodes = {}
-        // The V3 pack's rowing nodes give way to the authored shell's.
-        walkRigs(rigs, anchorsByTemplate, false, undefined, "equipment:row:")
-        walkRigs(rigsMirror, mirrorByTemplate, true, undefined, "equipment:row:")
+        // The V3 pack's rowing nodes and pole leaves give way to the
+        // authored shell's and pole's.
+        walkRigs(rigs, anchorsByTemplate, false, undefined, replacedByAuthored)
+        walkRigs(rigsMirror, mirrorByTemplate, true, undefined, replacedByAuthored)
         walkRigs(rowingRig, anchorsByTemplate, false)
         walkRigs(rowingRigMirror, mirrorByTemplate, true)
+        walkRigs(skiPole, anchorsByTemplate, false)
+        walkRigs(skiPoleMirror, mirrorByTemplate, true)
         // Ghost rigs: same materials and anchors, separate node caches.
         // Save and restore the player caches around the ghost walk.
         var savedSeat = seatNode, savedBoat = boatNode
@@ -1505,10 +1534,12 @@ Item {
         oarRigNode = null; oarRigMirror = null
         wheelAssemblyNode = null; wheelMirror = null
         bladeNodes = {}; poleShaftNodes = {}; poleGripNodes = {}; poleBasketNodes = {}
-        walkRigs(ghostRigs, anchorsByTemplate, false, ghostByRole, "equipment:row:")
-        walkRigs(ghostRigsMirror, mirrorByTemplate, true, ghostByRole, "equipment:row:")
+        walkRigs(ghostRigs, anchorsByTemplate, false, ghostByRole, replacedByAuthored)
+        walkRigs(ghostRigsMirror, mirrorByTemplate, true, ghostByRole, replacedByAuthored)
         walkRigs(ghostRowingRig, anchorsByTemplate, false, ghostByRole)
         walkRigs(ghostRowingRigMirror, mirrorByTemplate, true, ghostByRole)
+        walkRigs(ghostSkiPole, anchorsByTemplate, false, ghostByRole)
+        walkRigs(ghostSkiPoleMirror, mirrorByTemplate, true, ghostByRole)
         ghostSeatNode = seatNode; ghostOarRigNode = oarRigNode
         ghostOarRigMirror = oarRigMirror; ghostWheelNode = wheelAssemblyNode
         ghostWheelMirror = wheelMirror; ghostDrivetrainNode = drivetrainNode
@@ -1521,7 +1552,6 @@ Item {
         wheelAssemblyNode = savedWheel; wheelMirror = savedWheelM
         bladeNodes = savedBlade; poleShaftNodes = savedShaft
         poleGripNodes = savedGrip; poleBasketNodes = savedBasket
-        initPoleScales()
         console.log("replay scene rules:", materialsApplied, "materials,",
                     templatesPlaced, "templates placed,", leavesHidden, "leaves hidden")
         walkGripHelpers()
@@ -1867,12 +1897,13 @@ Item {
     // Walk one balsam Rigs component: assign materials, show/hide by sport,
     // place templates at anchors, cache nodes for per-frame updates.
     // `isMirror` restricts the mirror copy to multi-instance templates only.
-    // `replaced` hides the nodes under that name prefix without caching them
-    // (the V3 pack's rowing equipment, replaced by the authored shell).
+    // `replaced` hides the nodes whose names it matches without caching them
+    // (the V3 pack's rowing equipment and pole leaves, replaced by the
+    // authored shell and pole).
     function walkRigs(node, anchorMap, isMirror, materialMap, replaced) {
         if (!node) return
         if (replaced && typeof node.objectName === "string"
-                && node.objectName.lastIndexOf(replaced, 0) === 0) {
+                && replaced.test(node.objectName)) {
             node.visible = false
             return
         }
@@ -2001,7 +2032,7 @@ Item {
         if (drivetrainNode) drivetrainNode.rotation = quatFromFrame(f, fl.crank)
 
         // Poles: positions precomputed in Rust, rotation from the pole root,
-        // scale is constant (set once in initPoleScales).
+        // drawn at size by the authored pole.
         applyPoleLeaves(f, fl.poleLeft,  fl.poleLeavesLeft,  "left")
         applyPoleLeaves(f, fl.poleRight, fl.poleLeavesRight, "right")
 
@@ -2059,27 +2090,6 @@ Item {
                         ghostPoleShaftNodes, ghostGripNodes, ghostBasketNodes)
     }
 
-    // Set the constant pole-leaf scales from the equipmentLayout, on the
-    // live athlete's poles and the ghost's (once per sport change, not per
-    // frame). An unscaled leaf draws its mesh at full size around the
-    // athlete (#218).
-    function initPoleScales() {
-        var scales = el.poleLeafScales
-        if (!scales || scales.length < 3) return
-        scalePoleLeaves(scales, poleShaftNodes, poleGripNodes, poleBasketNodes)
-        scalePoleLeaves(scales, ghostPoleShaftNodes, ghostGripNodes, ghostBasketNodes)
-    }
-
-    // One participant's pole leaves, by side, as applyPoleLeaves takes them.
-    function scalePoleLeaves(scales, shaftMap, gripMap, basketMap) {
-        var maps = [shaftMap, gripMap, basketMap]  // the scales' order
-        for (var part = 0; part < maps.length; ++part) {
-            var s = Qt.vector3d(scales[part][0], scales[part][1], scales[part][2])
-            if (maps[part]["left"]) maps[part]["left"].scale = s
-            if (maps[part]["right"]) maps[part]["right"].scale = s
-        }
-    }
-
     // Read a leaf's position (xyz) and rotation (quat xyzw) from the frame.
     // A blade leaf: the frame's position and oar-rig quaternion, then the
     // blade's roll about its own x, the shaft (`oarQuat ⊗ qx(sign · roll)`;
@@ -2095,7 +2105,8 @@ Item {
     }
 
     // Read the pole leaf positions and authored +Z visual rotation. The
-    // basket retains its separate -Y placement frame; scales are constant.
+    // basket retains its separate -Y placement frame. The authored pole draws
+    // each leaf at its size in its frame, so none is scaled.
     function applyPoleLeaves(f, poleAt, leavesAt, side, shaftMap, gripMap, basketMap) {
         var rot = quatFromFrame(f, side === "left" ? fl.poleVisualLeft : fl.poleVisualRight)
         var shaft = (shaftMap || poleShaftNodes)[side]

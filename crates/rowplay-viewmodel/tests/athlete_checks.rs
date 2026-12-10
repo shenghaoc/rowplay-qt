@@ -83,6 +83,7 @@ mod current {
     pub const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
     /// The drawn equipment the grip surfaces are measured on.
     const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
+    const POLE: &[u8] = include_bytes!("../../../assets/replay/authored/ski-pole.glb");
     const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
 
     pub type Athlete = Read;
@@ -105,7 +106,7 @@ mod current {
 
     pub fn rig() -> Rig {
         let athlete = read_athlete(GLB).expect("the athlete");
-        let meshes = GripMeshes::read(SHELL, RIGS).expect("the drawn grips");
+        let meshes = GripMeshes::read(SHELL, POLE, RIGS).expect("the drawn grips");
         let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
         let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
         let grips = [Sport::Rower, Sport::Skierg, Sport::Bike].map(|sport| {
@@ -331,7 +332,7 @@ mod current {
     /// The rower's figures are the real rig's on the fitted cockpit
     /// (2026-12-11).
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
-        (Sport::Rower, [63.02, 0.0, 7.65, 45.10], 0),
+        (Sport::Rower, [63.49, 0.0, 7.54, 47.60], 0),
         (Sport::Skierg, [46.85, 56.06, 27.84, 45.39], 0),
         (Sport::Bike, [0.0, 37.65, 0.0, 42.14], 0),
     ];
@@ -354,7 +355,7 @@ mod current {
     /// outside the published range, as inclusive ranges. Recorded, not
     /// accepted, like `WRISTS`.
     pub const FOREARMS: [(Sport, [f64; 2], Steps); 3] = [
-        (Sport::Rower, [75.42, 160.85], &[]),
+        (Sport::Rower, [75.68, 160.38], &[]),
         (Sport::Skierg, [3.46, 91.37], &[]),
         (Sport::Bike, [49.93, 54.78], &[]),
     ];
@@ -365,10 +366,10 @@ mod current {
     /// read (`LEAST_ELEVATION`). Recorded, not accepted, like `WRISTS`.
     ///
     /// The rower's passes the range just after the finish on the fitted
-    /// cockpit, by 13.6 degrees of internal rotation (2026-12-11, tracked in
+    /// cockpit, by 13.1 degrees of internal rotation (2026-12-11, tracked in
     /// #259).
     pub const SHOULDERS: [(Sport, [f64; 2], Steps, usize); 3] = [
-        (Sport::Rower, [-46.57, 83.61], &[(793, 873)], 70),
+        (Sport::Rower, [-46.09, 83.18], &[(794, 870)], 46),
         (Sport::Skierg, [-79.67, 16.87], &[], 632),
         (Sport::Bike, [-44.16, -26.24], &[], 0),
     ];
