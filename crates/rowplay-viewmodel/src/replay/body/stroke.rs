@@ -676,10 +676,11 @@ impl BodySolver {
             work.position[BoneRole::Neck.index()],
             work.position[BoneRole::Hips.index()],
         );
+        let locals = self.locals(&work);
         StrokePosed {
             posed: BodyPosed {
-                locals: self.locals(&work),
-                deformation: self.rest_deformation(),
+                deformation: self.deformation(&locals),
+                locals,
                 residuals,
                 wrist: None,
                 flexion,

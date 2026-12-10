@@ -61,8 +61,9 @@ use super::grip::{
 };
 use super::grip::{PolePivot, ski_pole_pivot};
 use super::grip_surface::GripSurfaces;
-use super::stroke_clip::StrokeClips;
+use super::stroke_clip::{StrokeClips, slerp};
 
+mod deformation;
 mod stroke;
 use super::pose::{
     ContactTargets, PolePlacement, Residuals, RowerOarInputs, bike_targets, geometry, rower_targets,
@@ -177,11 +178,15 @@ pub enum BodyError {
     /// samples, as the arm solver measures it.
     #[error("the reference strokes leave the arms' ranges: {0}")]
     StrokeRange(String),
+    /// A corrective shape's key cannot drive its weight.
+    #[error("corrective key {0}")]
+    CorrectiveKey(String),
 }
 
 /// Every skin joint's transform relative to its parent, skin order, for a
-/// posed body: the athlete's rest pose, its 19 bones from `posed`, and each
-/// hand helper's rotation from the sport's grip tables (one per hand).
+/// posed body: the athlete's rest pose, its 19 bones from `posed`, each
+/// hand helper's rotation from the sport's grip tables (one per hand), and
+/// each shoulder helper's from the posed body's deformation block.
 /// This is what the renderer's `Skin` draws.
 #[must_use]
 pub fn skin_locals(athlete: &Athlete, posed: &BodyPosed, grips: &[GripTable]) -> Vec<JointPose> {
@@ -199,6 +204,14 @@ pub fn skin_locals(athlete: &Athlete, posed: &BodyPosed, grips: &[GripTable]) ->
     for (helper, rotation) in grips.iter().flat_map(|grip| grip.poses.iter()) {
         if let Some(joint) = athlete.joint_index(helper) {
             locals[joint].rotation = *rotation;
+        }
+    }
+    if let Some(halves) = athlete.shoulder_halves {
+        for (joint, rotation) in [halves.left, halves.right]
+            .into_iter()
+            .zip(posed.deformation.shoulder_halves)
+        {
+            locals[joint].rotation = rotation;
         }
     }
     locals
@@ -417,6 +430,8 @@ pub struct BodySolver {
     clip_poles: Vec<Vec<[stroke::ClipPole; 2]>>,
     /// How the pole pivots in each closed hand (left, right).
     pivots: [PolePivot; 2],
+    /// What weighs the corrective shapes.
+    drivers: deformation::Drivers,
 }
 
 const fn slot(side: Side) -> usize {
@@ -520,6 +535,7 @@ impl BodySolver {
             plant_tips: Vec::new(),
             clip_poles: Vec::new(),
             pivots: [PolePivot::default(); 2],
+            drivers: deformation::Drivers::new(athlete, &rest)?,
         };
         for side in Side::BOTH {
             let pivot = ski_pole_pivot(
@@ -743,9 +759,10 @@ impl BodySolver {
                 contacts.pelvis,
             ))),
         };
+        let locals = self.locals(&work);
         BodyPosed {
-            locals: self.locals(&work),
-            deformation: self.rest_deformation(),
+            deformation: self.deformation(&locals),
+            locals,
             residuals,
             wrist: Some(wrist),
             flexion,
@@ -753,18 +770,6 @@ impl BodySolver {
             oar_yaw,
             poles: None,
             hip_hinge: hip_hinge.map(Radians),
-        }
-    }
-
-    /// The deformation block of the rest pose: every corrective shape at
-    /// weight 0 and each shoulder helper at its rest rotation, which is its
-    /// upper arm's. No driver is built yet, so every posed body carries
-    /// this.
-    fn rest_deformation(&self) -> Deformation {
-        Deformation {
-            correctives: [0.0; frame::CORRECTIVE_COUNT],
-            shoulder_halves: [BoneRole::LeftUpperArm, BoneRole::RightUpperArm]
-                .map(|arm| self.rest[arm.index()].rotation),
         }
     }
 

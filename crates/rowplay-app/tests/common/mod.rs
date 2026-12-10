@@ -171,11 +171,7 @@ pub fn assert_instanced_draws(
         drawn.len() >= n * 3 && hidden.len() >= n * 3,
         "{what}: truncated pixel buffer"
     );
-    let changed = (0..n)
-        .filter(|&i| {
-            (0..3).any(|c| drawn[i * 3 + c].abs_diff(hidden[i * 3 + c]) > INSTANCE_NOISE_DELTA)
-        })
-        .count();
+    let changed = changed_pixels(n, drawn, hidden);
     // Printed on a pass too, like the shadow check's figures.
     eprintln!(
         "{what}: the venue's instanced draws cover {changed} px by more than delta \
@@ -186,6 +182,118 @@ pub fn assert_instanced_draws(
         "{what}: hiding the venue's instanced draws changes only {changed} px by more than \
          delta {INSTANCE_NOISE_DELTA}, need at least {min_px} — the instanced draws did not \
          render"
+    );
+    changed
+}
+
+/// The pixels of two grabs that differ by more than `INSTANCE_NOISE_DELTA`
+/// in a channel.
+#[allow(dead_code)]
+fn changed_pixels(n: usize, a: &[u8], b: &[u8]) -> usize {
+    (0..n)
+        .filter(|&i| (0..3).any(|c| a[i * 3 + c].abs_diff(b[i * 3 + c]) > INSTANCE_NOISE_DELTA))
+        .count()
+}
+
+/// The fewest pixels the forced shoulder shapes must change: about a third
+/// of the 376 px measured on the SkiErg's chase view (Windows, D3D11,
+/// 2026-12-10), at a delta under which identical frames differ in none.
+#[allow(dead_code)]
+pub const CORRECTIVE_SHAPES_MIN_PX: usize = 120;
+
+/// The most pixels the forced shoulder shapes may change away from where
+/// they are on screen.
+#[allow(dead_code)]
+pub const CORRECTIVE_SHAPES_MAX_OUTSIDE_PX: usize = 20;
+
+/// The points of the last "gate shapes region `name`:" line in `log`, as
+/// fractions of the grab's width and height.
+#[allow(dead_code)]
+pub fn shape_region(log: &str, name: &str) -> Vec<(f64, f64)> {
+    let tag = format!("gate shapes region {name}: ");
+    let Some(line) = log.lines().rev().find_map(|line| line.split_once(&tag)) else {
+        return Vec::new();
+    };
+    line.1
+        .split_whitespace()
+        .filter_map(|point| {
+            let (x, y) = point.split_once(',')?;
+            Some((x.parse().ok()?, y.parse().ok()?))
+        })
+        .collect()
+}
+
+/// Asserts that Qt draws the athlete's two shoulder shapes, from two grabs
+/// of the same frame: `rest` as the walk posed
+/// the athlete, and `forced` with the two shoulder shapes' weights forced
+/// (ADR 0025). Those are the model's seventh and eighth shapes and move
+/// only the shirt, a primitive past the first, so twins that do not differ
+/// mean Qt no longer drives the shirt from the list's seventh and eighth
+/// entries. It shows nothing about the other six shapes or primitives.
+///
+/// `region` holds where the shapes' vertices are on screen
+/// (`gateShapeRegion`). The change must be there: weights that reach other
+/// shapes move pixels too, at the elbows or the knees.
+#[allow(dead_code)]
+pub fn assert_corrective_shapes_draw(
+    width: usize,
+    height: usize,
+    rest: &[u8],
+    forced: &[u8],
+    region: &[(f64, f64)],
+    min_px: usize,
+    what: &str,
+) -> usize {
+    let n = width * height;
+    assert!(
+        rest.len() >= n * 3 && forced.len() >= n * 3,
+        "{what}: truncated pixel buffer"
+    );
+    assert!(
+        !region.is_empty(),
+        "{what}: no region was logged for the shapes"
+    );
+    // A disc of the margin about each point: 6 px at a 1200 px width, more
+    // than the points' 4 px spacing.
+    let radius = (width / 200).max(6);
+    let mut near = vec![false; n];
+    for &(x, y) in region {
+        // A point off the grab saturates to its edge.
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            clippy::cast_precision_loss
+        )]
+        let (cx, cy) = ((x * width as f64) as usize, (y * height as f64) as usize);
+        for py in cy.saturating_sub(radius)..(cy + radius + 1).min(height) {
+            for px in cx.saturating_sub(radius)..(cx + radius + 1).min(width) {
+                let (dx, dy) = (px.abs_diff(cx), py.abs_diff(cy));
+                if dx * dx + dy * dy <= radius * radius {
+                    near[py * width + px] = true;
+                }
+            }
+        }
+    }
+    let differs = |i: usize| {
+        (0..3).any(|c| rest[i * 3 + c].abs_diff(forced[i * 3 + c]) > INSTANCE_NOISE_DELTA)
+    };
+    let outside = (0..n).filter(|&i| !near[i] && differs(i)).count();
+    let changed = changed_pixels(n, rest, forced) - outside;
+    eprintln!(
+        "{what}: the forced shoulder shapes change {changed} px by more than delta \
+         {INSTANCE_NOISE_DELTA} where they are on screen (need at least {min_px}) and \
+         {outside} px elsewhere (at most {CORRECTIVE_SHAPES_MAX_OUTSIDE_PX})"
+    );
+    assert!(
+        outside <= CORRECTIVE_SHAPES_MAX_OUTSIDE_PX,
+        "{what}: forcing the shoulder shapes changes {outside} px away from them — the \
+         weights reach other shapes"
+    );
+    assert!(
+        changed >= min_px,
+        "{what}: forcing the shoulder shapes changes only {changed} px by more than delta \
+         {INSTANCE_NOISE_DELTA} where they are, need at least {min_px} — Qt did not draw the \
+         model's last shapes there"
     );
     changed
 }

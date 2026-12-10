@@ -1358,6 +1358,61 @@ Item {
         return nodes
     }
 
+    // Gate hook (ADR 0025): where forcing the shoulder shapes may change the
+    // picture, as "x,y" points in fractions of `target`'s size. Each probed
+    // vertex is skinned with the joint nodes and inverse bind poses Qt skins
+    // it with, at rest and forced, and the line between the two is sampled
+    // every 4 px.
+    function gateShapeRegion(target) {
+        var skin = skinOf(athlete)
+        if (!skin) return ""
+        // The scene's one camera, which Quick 3D finds by itself to draw;
+        // mapFrom3DScene needs it named.
+        scene.camera = camera
+        var matrices = []
+        for (var j = 0; j < skin.joints.length; ++j)
+            matrices.push(skin.joints[j].sceneTransform.times(skin.inverseBindPoses[j]))
+        var v = Replay.correctiveProbeVertices()
+        function projected(i, from) {
+            var p = Qt.vector3d(v[i + from], v[i + from + 1], v[i + from + 2])
+            var sum = Qt.vector3d(0, 0, 0)
+            for (var k = 0; k < 4; ++k) {
+                var weight = v[i + 10 + k]
+                if (weight > 0)
+                    sum = sum.plus(matrices[v[i + 6 + k]].times(p).times(weight))
+            }
+            var at = scene.mapFrom3DScene(sum)
+            return scene.mapToItem(target, at.x, at.y)
+        }
+        var cells = {}
+        for (var i = 0; i < v.length; i += 14) {
+            var a = projected(i, 0)
+            var b = projected(i, 3)
+            var steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4))
+            for (var s = 0; s <= steps; ++s) {
+                var x = a.x + (b.x - a.x) * s / steps
+                var y = a.y + (b.y - a.y) * s / steps
+                cells[Math.round(x / 2) * 2 + " " + Math.round(y / 2) * 2] = true
+            }
+        }
+        return Object.keys(cells).map(function(cell) {
+            var at = cell.split(" ")
+            return (at[0] / target.width).toFixed(5) + "," + (at[1] / target.height).toFixed(5)
+        }).join(" ")
+    }
+
+    // The skin of the first skinned model under `node`.
+    function skinOf(node) {
+        if (!node) return null
+        if (node.skin) return node.skin
+        var ch = node.children
+        for (var i = 0; ch && i < ch.length; ++i) {
+            var skin = skinOf(ch[i])
+            if (skin) return skin
+        }
+        return null
+    }
+
     // The corrective shapes' morph targets of an Athlete, frame order. Qt
     // reads a model's first targets only, as many as its mesh has shapes,
     // and those are the ones the generated component lists (build.rs).

@@ -15,7 +15,8 @@ digits ([§ 2b](#acceptance-not-met)).** One decision left
 open here has since been
 taken: the frame grows for corrective shapes and shoulder helpers
 ([ADR 0025](decisions/0025-deformation-block-in-the-frame.md), accepted). The
-shapes, the helper joints and their drivers are not built.
+shapes, the helper joints and their drivers are built
+([rebuild record](blender-phase5-athlete-rebuild.md#narrowed-weights-shoulder-helpers-and-corrective-shapes)).
 
 Layer C is the contact calibration of the athlete of ADR 0021, posed as ADR
 0022 decides. Its open items are the
@@ -116,7 +117,7 @@ What the owner decided, in the order of work:
 | C | The SkiErg pull follows the hand's arc, the pole follows the hand, and the pole is 83 % of stature | none | decided; a recorded divergence from the web |
 | D | A rotation-continuity test for the arms | none | go ahead; lands with C |
 | F1 | The clavicle takes about one third of the arm's swing | none | accepted; amends ADR 0022's solver law |
-| F2 | Corrective shapes for what compression remains | +16 floats, with the shoulder helpers | the frame's slots decided in ADR 0025, which supersedes the draft ADR 0023; the shapes are not built |
+| F2 | Corrective shapes for what compression remains | +16 floats, with the shoulder helpers | the frame's slots decided in ADR 0025, which supersedes the draft ADR 0023; the shapes are built |
 | E | Hand opening and the SkiErg strap release | none | dropped: the hand stays closed on the pole |
 
 The order is A → A2 → B → C with D → F1 → F2, and F2 only if it is still
@@ -1047,7 +1048,7 @@ parts at the ball joint to one at the shoulder girdle.
 ([ADR 0025](decisions/0025-deformation-block-in-the-frame.md), accepted
 2026-12-10; it supersedes the draft ADR 0023's four floats). The frame has
 eight shape weights (elbows, knees, wrists and shoulders) and two shoulder
-helpers' rotations. The shapes, the helper joints and their drivers are not
+helpers' rotations. The shapes, the helper joints and their drivers are
 built. None of the eight is a hip's, so the crease at the front of the flexed
 hip (14.73 % at worst, at the RowErg catch) has no corrective.
 
@@ -1112,10 +1113,6 @@ Decided by the owner on 2026-12-08:
 
 Still open:
 
-- **The corrective shapes and the shoulder helpers.** The frame has their
-  slots ([ADR 0025](decisions/0025-deformation-block-in-the-frame.md),
-  which supersedes the draft ADR 0023); the shapes, the helper joints and
-  their drivers are not built.
 - **The BikeErg thumb's seat** (step B): posed as on `main`. Holding its
   joints at the web's opposition leaves the pad 35.5 mm off, 131° lies on
   top of the hood pointing back, and 6.6° meets the brake lever; a real

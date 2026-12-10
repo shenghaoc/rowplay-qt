@@ -501,10 +501,17 @@ of the athlete.
       corrective shape weights and two shoulder half-angle helpers'
       rotations. The exporter, the canonicaliser, the reader, `build.rs`
       and the scene accept the shapes (position-only, sparse) and the
-      helper joints. The committed athlete has neither, so Rust writes
-      rest values and nothing is drawn differently.
-    - Corrective shapes for the elbows, knees and wrists, the shoulder
-      helpers, narrowed weights and their drivers in Rust: not built.
+      helper joints.
+    - The deformation itself, built: mildly narrowed weights at the
+      elbows, knees and wrists; a half-angle helper joint at each
+      shoulder; eight corrective shapes with their key poses
+      (`tools/blender/athlete_correctives.py`); and their drivers in Rust
+      (`body/deformation.rs`). Thin skin near the four joints is about
+      halved at the eleven judged phases, measured on the skin as Qt
+      draws it (`tests/athlete_deformation.rs`;
+      `docs/blender-phase5-athlete-rebuild.md`, "Narrowed weights,
+      shoulder helpers and corrective shapes"). The gate forces the
+      shoulder shapes once and requires the capture to change.
     - Forearm twist joints: decided by the owner on 2026-12-10, not
       built ([design](../../../docs/blender-phase5-forearm-twist-joints.md)). Two
       leaf joints a forearm take half and the whole of the hand's turn

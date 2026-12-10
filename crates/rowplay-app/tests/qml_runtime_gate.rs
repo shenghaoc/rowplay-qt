@@ -2311,6 +2311,32 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // sets the light and with its shadow off (the quick profile skips the
     // cycle). Only checked under a real GPU backend — the offscreen QPA
     // does not render View3D content, so its captures are flat.
+    // The venue draw (#121) and corrective shape (ADR 0025) checks below
+    // share these conditions. A run that skips them says so.
+    let unmet: Vec<&str> = [
+        (profile != Profile::Full, "the gate profile is not full"),
+        (
+            std::env::var("QSG_RHI_BACKEND").is_err(),
+            "QSG_RHI_BACKEND is unset",
+        ),
+        (
+            std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR").is_none(),
+            "ROWPLAY_SMOKE_SCREENSHOT_DIR is unset",
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(missing, why)| missing.then_some(why))
+    .collect();
+    if !unmet.is_empty() {
+        // Written to the stream itself: the harness captures `eprintln!`
+        // from a passing test, which is the run to tell apart.
+        use std::io::Write as _;
+        let _ = writeln!(
+            std::io::stderr(),
+            "pixel checks skipped (shadow, venue draw, corrective shapes): {}",
+            unmet.join(", ")
+        );
+    }
     if profile == Profile::Full && std::env::var("QSG_RHI_BACKEND").is_ok() {
         if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR") {
             let read = |name: &str| {
@@ -2366,6 +2392,26 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 combined.contains("replay venue instanced draws hidden: "),
                 "the venue draw check's twin hid nothing\n\napp log:\n{}",
                 common::gate_log_lines(&combined)
+            );
+
+            // ADR 0025: Qt draws the athlete's corrective shapes on every
+            // primitive. The same SkiErg frame again, the shoulder shapes
+            // forced.
+            let forced = read("replay-ski-shapes");
+            let (twin_width, twin_height, shaped) = common::parse_ppm(&forced);
+            assert_eq!(
+                (width, height),
+                (twin_width, twin_height),
+                "the corrective shape check's twins differ in size"
+            );
+            common::assert_corrective_shapes_draw(
+                width,
+                height,
+                with,
+                shaped,
+                &common::shape_region(&combined, "replay-ski-shapes"),
+                common::CORRECTIVE_SHAPES_MIN_PX,
+                "replay-ski",
             );
         }
     }

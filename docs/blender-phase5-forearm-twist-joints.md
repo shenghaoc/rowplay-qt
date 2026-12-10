@@ -98,7 +98,7 @@ the whole turn, and the middle one half of it.
 | `athleteLeftForearmTwist2` (new) | forearm | θ | the wrist's end, and the forearm's share of the heel of the hand |
 | `athleteLeftHand` (as now) | forearm | as now: the swing and θ | as now |
 
-The right arm mirrors it. The skeleton goes from 51 joints to 55.
+The right arm mirrors it. The skeleton goes from 53 joints to 57.
 
 - **θ is the hand's turn about the forearm's axis:** the twist of the
   swing–twist split of the hand against the forearm, from their rest

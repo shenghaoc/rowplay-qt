@@ -221,7 +221,9 @@ hooks it is compiled out of release builds.
 - `full` (the default) is the whole walk. That covers every screen, all six
   languages, the member check, the three mock syncs and a log out that
   cancels a fourth (issue #77), then the replay:
-  all three sports plus the ghost, tier cycling and, with CI's
+  all three sports plus the ghost, the SkiErg's two twin grabs (the venue's
+  instanced draws hidden, and the athlete's shoulder shapes forced: ADR
+  0025), tier cycling and, with CI's
   `ROWPLAY_PHASE_SHOTS=1` / `ROWPLAY_PHASE_CLOSEUPS=1`, the phase shots,
   their close-ups (plus a blade-lens twin of each rower shot,
   `phase-row-*-blades`) and the step-529 strip.

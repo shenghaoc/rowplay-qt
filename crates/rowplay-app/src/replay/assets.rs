@@ -19,7 +19,7 @@
 
 use std::sync::LazyLock;
 
-use rowplay_viewmodel::replay::athlete::{Athlete, read_athlete};
+use rowplay_viewmodel::replay::athlete::{Athlete, ShapeVertex, read_athlete, shape_vertices};
 use rowplay_viewmodel::replay::glb::{self, V3Library};
 use rowplay_viewmodel::replay::grip_surface::GripSurfaces;
 
@@ -30,12 +30,10 @@ static LIBRARY: LazyLock<V3Library> = LazyLock::new(|| {
     .expect("build.rs checked the V3 pack")
 });
 
-static ATHLETE: LazyLock<Athlete> = LazyLock::new(|| {
-    read_athlete(include_bytes!(
-        "../../../../assets/replay/authored/rowplay-athlete.glb"
-    ))
-    .expect("build.rs read the athlete")
-});
+const ATHLETE_GLB: &[u8] = include_bytes!("../../../../assets/replay/authored/rowplay-athlete.glb");
+
+static ATHLETE: LazyLock<Athlete> =
+    LazyLock::new(|| read_athlete(ATHLETE_GLB).expect("build.rs read the athlete"));
 
 #[allow(clippy::unreadable_literal, clippy::approx_constant)]
 static GRIP_SURFACES: LazyLock<GripSurfaces> = LazyLock::new(|| {
@@ -84,6 +82,13 @@ pub fn scene_names() -> Vec<String> {
 #[must_use]
 pub fn embedded_athlete() -> &'static Athlete {
     &ATHLETE
+}
+
+/// The athlete's vertices that the corrective shapes `shapes` move
+/// (`athlete::shape_vertices`), for the capture gate's probe.
+#[must_use]
+pub fn athlete_shape_vertices(shapes: std::ops::Range<usize>) -> Vec<ShapeVertex> {
+    shape_vertices(ATHLETE_GLB, shapes).expect("build.rs read the athlete")
 }
 
 /// The grip closure's surfaces, measured by `build.rs` on the drawn

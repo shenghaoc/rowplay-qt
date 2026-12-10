@@ -1849,7 +1849,7 @@ ApplicationWindow {
 
     // A capture's files are saved: check it, log the rower's blades, then
     // take the twin it asks for (close-up, blade lens, unshadowed,
-    // uninstanced) or release the walk.
+    // uninstanced, forced shapes) or release the walk.
     function grabLanded(name, item) {
         root.gateCheckCapture(name, item)
         // The rower's blades as rendered in this grab (#129; the gate test
@@ -1898,6 +1898,17 @@ ApplicationWindow {
         }
         if (name.indexOf("-uninstanced") >= 0) {
             detailColumn.children[3].venueInstancesSuppressed = false
+            // Same frame, the shoulder shapes forced (ADR 0025): Qt must
+            // draw the model's last shapes on a primitive past the first.
+            Replay.setCorrectiveProbe(true)
+            root.settleTwin(name.replace("-uninstanced", "-shapes"))
+            return
+        }
+        if (name.indexOf("-shapes") >= 0) {
+            // Where those shapes are on screen, for the gate test.
+            console.log("gate shapes region " + name + ": "
+                        + detailColumn.children[3].gateShapeRegion(shellRoot))
+            Replay.setCorrectiveProbe(false)
         }
         root.grabPending = false
     }

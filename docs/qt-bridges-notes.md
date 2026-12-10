@@ -1116,6 +1116,21 @@ Qt 6.11.2, Blender 5.3.0):
   every primitive (72 targets), a weight on the eighth entry moved its
   shape and a weight on the ninth or tenth moved nothing. The
   documentation of `MorphTarget` names no limit.
+- The gate checks only the two shoulder shapes. On a full walk it grabs
+  the SkiErg's frame again with the athlete's seventh and eighth shapes
+  forced, which move only the second primitive, the shirt, and the pair
+  must differ where those shapes are on screen and nowhere else
+  (`replay-ski-shapes`, `assert_corrective_shapes_draw`). A pass shows that
+  the list's seventh and eighth entries move the shoulder shapes on the
+  shirt. It shows nothing about the other six shapes, or about the skin and
+  the other primitives: those points rest on the probes made by hand above.
+  The check runs only with `QSG_RHI_BACKEND` and
+  `ROWPLAY_SMOKE_SCREENSHOT_DIR` set. Without them, or under another
+  profile, the test still passes, and prints `pixel checks skipped` with
+  the reason.
+- `View3D.mapFrom3DScene` needs the view's `camera` set. A scene that
+  leaves Quick 3D to find its one camera draws correctly, and the call then
+  only warns "Cannot resolve view position without a camera assigned!".
 - A position-only target comes out as `attributes: MorphTarget.Position`.
 - balsam reads Blender's sparse morph accessors, including the one-entry
   accessor a primitive gets for a shape that does not touch it.
