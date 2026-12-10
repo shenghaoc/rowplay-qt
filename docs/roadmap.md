@@ -169,7 +169,13 @@ No hand opening or strap release is planned, and the frame has no channel
 for one. Corrective shapes come last
 and only if still needed; the frame's growth they need is the draft
 [ADR 0023](decisions/0023-frame-grows-for-pose-driven-channels.md), decided
-after the pull and the clavicle share are built. Phases 6 and 7 have not
+after the pull and the clavicle share are built. Forearm twist joints are
+decided and not built
+([design](blender-phase5-forearm-twist-joints.md)): two joints a forearm,
+so that the forearm's turn sits neither at the elbow nor at the wrist. The
+frame grows by 16 floats, to 241, when they are built, which the owner has
+accepted. They are built in a later stack, after the RowErg and the
+BikeErg move to `ArmIk`. Phases 6 and 7 have not
 started.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016

@@ -981,6 +981,12 @@ turns 72.8° to 75.0° and the skin creases at the wrist, and the rig has no
 forearm twist bones to share that turn. Swung all the way to the axis, the
 elbow would ride above the arm and the forearm would pass a half turn.
 
+Twist joints are decided and not built
+([forearm twist joints](blender-phase5-forearm-twist-joints.md),
+2026-12-10): two joints a forearm, a weight split that adds no fifth
+influence, and 16 floats in the frame. They are built in a later stack,
+after the RowErg and the BikeErg move to `ArmIk`.
+
 ## 4. The hand stays closed
 
 **Decided: the hand opening and the strap release are dropped.** The hand

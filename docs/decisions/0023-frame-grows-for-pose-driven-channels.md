@@ -16,6 +16,10 @@ when it is decided:
   ([below](#decided-separately-the-clavicle-share)).
 - This ADR is decided after the SkiErg pull and the clavicle share are
   built, on the compression that remains.
+- The forearm twist joints' 16 floats are not this ADR's to decide. The
+  owner accepted that growth on 2026-12-10, to take effect when the twist
+  joints are built
+  ([design](../blender-phase5-forearm-twist-joints.md#the-frames-growth)).
 
 It is the "separate decision" that the repository's rule on the 225-float
 frame asks for.

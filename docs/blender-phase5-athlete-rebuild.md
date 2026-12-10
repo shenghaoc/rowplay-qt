@@ -561,7 +561,9 @@ fixed pole) and no step is outside the range. The shoulders, wrists, hands,
 hand targets, fingers and trunk are unchanged. Swinging on to the forearm's
 80° of supination squares it further and was not taken: the wrist then turns
 72.8° to 75.0°, where the skin creases, and the rig has no forearm twist
-bone to share that turn.
+bone to share that turn
+([decided on 2026-12-10](blender-phase5-forearm-twist-joints.md), not
+built).
 
 Each figure here is worse than the old athlete's record. None is accepted
 by being recorded; each is pinned in `athlete_checks.rs` so it cannot grow
