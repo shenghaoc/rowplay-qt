@@ -5,6 +5,7 @@
 //! the one toolchain every contributor has (`tools/README.md`).
 
 mod blender;
+mod hero_fit;
 mod launch_check;
 mod util;
 
@@ -16,6 +17,7 @@ usage: cargo xtask <task> [args]
 tasks:
   launch-check BINARY [...]     launch a packaged binary from a clean environment
   blender PART [...]            run the Blender asset pipeline (tools/blender/)
+  hero-fit                      measure the athlete against the single scull
 
 each task's --help (or its source under crates/xtask/src/) has the details";
 
@@ -34,6 +36,11 @@ fn task_help(task: &str) -> Option<&'static str> {
              found through BLENDER, `blender` on PATH, then the OS's standard install locations.\n\
              athlete requires --source-sha256: the reviewed source's SHA-256, a review gate\n\
              that is never computed from the file."
+        }
+        "hero-fit" => {
+            "usage: cargo xtask hero-fit
+             Pose the athlete at the RowErg's phases and print Blender Phase 6's table
+             against the authored shell, from the committed GLBs."
         }
         _ => return None,
     })
@@ -54,6 +61,7 @@ fn main() -> ExitCode {
     let result = match task.as_str() {
         "launch-check" => launch_check::run(rest),
         "blender" => blender::run(rest),
+        "hero-fit" => hero_fit::run(rest),
         "--help" | "-h" | "help" => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;

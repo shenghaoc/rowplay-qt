@@ -23,7 +23,7 @@ crates/rowplay-platform/   # services behind traits with mocks: token store, cac
 crates/rowplay-viewmodel/  # Qt-free UI logic: navigation state, locale date display, settings options, screen view models
 crates/rowplay-app/        # the binary: qtbridge backend objects, QML shell, Qt Quick 3D (build.rs runs rcc + lrelease)
 crates/rowplay-fixtures/   # dev-only loader for tests/fixtures
-crates/xtask/              # dev tasks (cargo xtask): launch-check and the Blender pipeline runner
+crates/xtask/              # dev tasks (cargo xtask): launch-check, the Blender pipeline runner, hero-fit
 qml/                       # QML modules (RowPlay/qmldir, Main.qml, Theme/Tr singletons, screens) + rowplay.qrc
 assets/                    # vendored .glb / textures / icon with provenance (ASSET_PROVENANCE.md)
 packaging/                 # Phase 9 manifests: macOS Info.plist, Linux .desktop + AppStream, Windows Inno Setup script

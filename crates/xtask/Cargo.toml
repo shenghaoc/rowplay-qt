@@ -11,8 +11,12 @@ description = "Development tasks for this repository: cargo xtask <task>"
 publish = false
 
 [dependencies]
-# The athlete export is checked as the app reads it before it is kept.
+# The athlete export is checked as the app reads it before it is kept, and
+# hero-fit poses it as the app does.
+rowplay-core = { workspace = true }
 rowplay-viewmodel = { workspace = true }
+# hero-fit skins the athlete: `utils` is the vertex and morph reader.
+gltf = { workspace = true, features = ["utils"] }
 # launch-check's hermetic data directory.
 tempfile = { workspace = true }
 

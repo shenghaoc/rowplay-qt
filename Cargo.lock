@@ -2412,6 +2412,8 @@ dependencies = [
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "gltf",
+ "rowplay-core",
  "rowplay-viewmodel",
  "serde_json",
  "tempfile",
