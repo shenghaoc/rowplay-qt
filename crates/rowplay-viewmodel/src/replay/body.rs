@@ -229,11 +229,25 @@ pub struct Flexion {
     pub knees: [Radians; 2],
 }
 
+/// What the skin takes beyond the 19 bones (ADR 0025): the frame's
+/// deformation block. Each value is a function of the posed bones alone.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Deformation {
+    /// The corrective shapes' weights, 0 to 1, in
+    /// [`frame::CORRECTIVE_NAMES`] order.
+    pub correctives: [f64; frame::CORRECTIVE_COUNT],
+    /// Each shoulder half-angle helper's rotation relative to its clavicle
+    /// (left, right), quaternion `x, y, z, w`.
+    pub shoulder_halves: [[f64; 4]; 2],
+}
+
 /// The posed skeleton for one step.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BodyPosed {
     /// Each bone's transform, in [`BoneRole::ALL`] order (the frame's).
     pub locals: [JointPose; BONES],
+    /// The deformation block that goes with them.
+    pub deformation: Deformation,
     /// Contact residuals, always against the rig's own targets.
     pub residuals: Residuals,
     /// Per-hand wrist metrics (left, right) from the budget pass. `None`
@@ -731,6 +745,7 @@ impl BodySolver {
         };
         BodyPosed {
             locals: self.locals(&work),
+            deformation: self.rest_deformation(),
             residuals,
             wrist: Some(wrist),
             flexion,
@@ -741,9 +756,35 @@ impl BodySolver {
         }
     }
 
+    /// The deformation block of the rest pose: every corrective shape at
+    /// weight 0 and each shoulder helper at its rest rotation, which is its
+    /// upper arm's. No driver is built yet, so every posed body carries
+    /// this.
+    fn rest_deformation(&self) -> Deformation {
+        Deformation {
+            correctives: [0.0; frame::CORRECTIVE_COUNT],
+            shoulder_halves: [BoneRole::LeftUpperArm, BoneRole::RightUpperArm]
+                .map(|arm| self.rest[arm.index()].rotation),
+        }
+    }
+
     /// Write the 19 bones (translation xyz, rotation xyzw) into `frame` at
-    /// the layout's joint block.
+    /// the layout's joint block, and the deformation block after the
+    /// equipment's.
     pub fn pack(posed: &BodyPosed, frame: &mut [f32]) {
+        let deformation = posed
+            .deformation
+            .correctives
+            .iter()
+            .chain(posed.deformation.shoulder_halves.iter().flatten());
+        if let Some(out) = frame.get_mut(frame::CORRECTIVES..frame::LENGTH) {
+            for (value, target) in deformation.zip(out) {
+                #[allow(clippy::cast_possible_truncation)]
+                {
+                    *target = *value as f32;
+                }
+            }
+        }
         for (slot, local) in posed.locals.iter().enumerate() {
             let at = frame::joint_offset(slot);
             let Some(out) = frame.get_mut(at..at + frame::JOINT_STRIDE) else {

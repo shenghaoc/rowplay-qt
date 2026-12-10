@@ -1092,6 +1092,36 @@ Checked in native Metal captures and in the tools' output:
   capture darkened by 8.68 % in light, from Phase 3's 1.05 % / 7.83 %. No
   bound was touched; the 1 % floor and 5 % darkening stand.
 
+### Morph targets on a multi-primitive model (ADR 0025)
+
+Found while giving the athlete's skin corrective shapes (Windows 11, D3D11,
+Qt 6.11.2, Blender 5.3.0):
+
+- The athlete's mesh has eight primitives and eight shapes. glTF puts
+  targets on a primitive, so balsam writes 64 `MorphTarget`s and lists all
+  of them in the one model's `morphTargets`, a primitive after another.
+  Later copies get a numbered id; `objectName` is the shape's name on each.
+- The order the `MorphTarget`s are declared in is not the list's, and
+  differs by platform: balsam writes its resources after a `std::sort`
+  that leaves morph targets equal (v6.11.2, `qssgqmlutilities.cpp`).
+  libc++ keeps them in order; libstdc++ declares a later primitive's
+  shape first, which failed the Linux build (2026-12-10). The ids'
+  numbers follow that order too. Take the order from `morphTargets`.
+- Qt Quick 3D reads the first eight entries only, and entry *i* moves shape
+  *i* on every primitive. Weights of 1 on the first 8 and on all 64 drew
+  the same pixels, and weights on entries 9 to 64 alone drew the same
+  pixels as none. The documentation of `Model.morphTargets` does not say
+  so. `build.rs` keeps the first eight and removes the rest.
+- Eight is also the most shapes a mesh can have drawn. With nine shapes on
+  every primitive (72 targets), a weight on the eighth entry moved its
+  shape and a weight on the ninth or tenth moved nothing. The
+  documentation of `MorphTarget` names no limit.
+- A position-only target comes out as `attributes: MorphTarget.Position`.
+- balsam reads Blender's sparse morph accessors, including the one-entry
+  accessor a primitive gets for a shape that does not touch it.
+- The generated `.mesh` stores every target dense: 2,796,100 bytes without
+  shapes, 6,365,924 with eight position-only ones.
+
 ### Venue instancing (#121)
 
 Found while making the baked venues' instance groups draw (Xvfb, llvmpipe,
@@ -1537,14 +1567,16 @@ Qt 6.11.3):
   positioned per frame from the Rust-computed transforms in the frame bundle.
   The per-frame update caches node references by side ("right"/"left") and
   reads the flat frame data without any composition.
-- **Frame layout contract** (Phase 5b). The per-tick frame bundle is 225
+- **Frame layout contract** (Phase 5b). The per-tick frame bundle is 241
   `f32` values, starting at offset 0 and packed in this order: sequence (1),
   HUD scalars (8: distance, pace, rate, elapsed, speed, ghost gap, finish
   ETA, progress), camera (7: position xyz, aim xyz, fov), course (8: x, z,
   yaw quat, bob, surge, roll quat), 19 semantic joints (133: 7 per joint —
   translation xyz, rotation xyzw), equipment (64: seat z, oar-left/right
   quats, blade-roll degrees, pole-left/right pos+quat, crank quat, wheel
-  quat, blade-left/right pos+quat, pole-leaves-left/right 3×xyz). QML reads
+  quat, blade-left/right pos+quat, pole-leaves-left/right 3×xyz), deformation
+  (16, ADR 0025: eight corrective shape weights, two shoulder helper
+  quats). QML reads
   the layout's named offsets from `Replay.frameLayout` (a JSON object) and
   indexes the flat `Replay.poseFrame` array by those offsets. Every transform
   is computed in Rust (`rowplay_viewmodel::replay::frame`,

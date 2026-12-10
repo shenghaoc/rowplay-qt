@@ -46,7 +46,7 @@ phase numbers are separate from the original implementation roadmap below.
 Phase 5.4 proceeds through governance, authored athlete/runtime integration,
 then actual-skin/native Qt contact acceptance in a `gh-stack`. The `.blend`
 owns anatomy, bone/helper geometry and new weights; Rust retains replay
-truth, the motion graph and 225-float frame. Native deformation acceptance
+truth, the motion graph and the frame (241 floats since ADR 0025). Native deformation acceptance
 precedes final contact calibration. The corrected Phase 5.0 seat/pelvis and
 equipment remain frozen; Phases 6 and 7 have not started. Route 4 needs a
 further owner decision. Historical audit/recommendation evidence below is
@@ -166,14 +166,16 @@ all cycle: the closed hand's pivot range holds the pole, and the wrist
 takes what the blend asks beyond it, under 1°
 ([measured](blender-phase5-reference-motion.md#the-strap-hold-the-hand-stays-closed)).
 No hand opening or strap release is planned, and the frame has no channel
-for one. Corrective shapes come last
-and only if still needed; the frame's growth they need is the draft
-[ADR 0023](decisions/0023-frame-grows-for-pose-driven-channels.md), decided
-after the pull and the clavicle share are built. Forearm twist joints are
+for one. Corrective shapes come last.
+Their contract is accepted and built
+([ADR 0025](decisions/0025-deformation-block-in-the-frame.md), which
+supersedes the draft ADR 0023): the frame is 241 floats, with slots for
+eight shape weights and two shoulder helpers' rotations. The shapes, the
+helper joints and their drivers are not built. Forearm twist joints are
 decided and not built
 ([design](blender-phase5-forearm-twist-joints.md)): two joints a forearm,
 so that the forearm's turn sits neither at the elbow nor at the wrist. The
-frame grows by 16 floats, to 241, when they are built, which the owner has
+frame grows by 16 floats, to 257, when they are built, which the owner has
 accepted. They are built in a later stack, after the RowErg and the
 BikeErg move to `ArmIk`. Phases 6 and 7 have not
 started.
@@ -597,8 +599,8 @@ Wayland (`cargo run -p rowplay-app`).
 
 - Transport (play / pause / seek / speed) over `replay::engine::ReplayState`
   in the `Replay` singleton, driven by one `FrameAnimation` → `tick(dt)` per
-  frame; the whole frame crosses the bridge once as a flat `Vec<f32>` (225
-  floats), with a 600-tick test that asserts exactly one emission per tick.
+  frame; the whole frame crosses the bridge once as a flat `Vec<f32>` (241
+  floats today), with a 600-tick test that asserts exactly one emission per tick.
 - The V4 athlete posed via `PoseSolver`: clip-time warping, translation-only
   pelvis alignment, two-bone IK contact pass on each limb with the V4
   contract's bone offsets, 19 semantic joints packed into the frame bundle.

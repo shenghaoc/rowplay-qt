@@ -11,11 +11,11 @@ nothing else is. The BikeErg
 thumb's seat is open ([§ 3](#bikeerg-the-thumb-open)). A2's skin evidence is
 captured, and its acceptance does not hold: the helper counts and the skin
 still disagree on every sport, at the thumbs and at five other pairs of
-digits ([§ 2b](#acceptance-not-met)).** One decision is
-left open on purpose: whether the frame
-grows for corrective shapes
-([ADR 0023](decisions/0023-frame-grows-for-pose-driven-channels.md), still a
-draft), which is taken after the pull and the clavicle share are built.
+digits ([§ 2b](#acceptance-not-met)).** One decision left
+open here has since been
+taken: the frame grows for corrective shapes and shoulder helpers
+([ADR 0025](decisions/0025-deformation-block-in-the-frame.md), accepted). The
+shapes, the helper joints and their drivers are not built.
 
 Layer C is the contact calibration of the athlete of ADR 0021, posed as ADR
 0022 decides. Its open items are the
@@ -116,7 +116,7 @@ What the owner decided, in the order of work:
 | C | The SkiErg pull follows the hand's arc, the pole follows the hand, and the pole is 83 % of stature | none | decided; a recorded divergence from the web |
 | D | A rotation-continuity test for the arms | none | go ahead; lands with C |
 | F1 | The clavicle takes about one third of the arm's swing | none | accepted; amends ADR 0022's solver law |
-| F2 | Corrective shapes for what compression remains | +4 floats | not decided: ADR 0023, after C and F1 are built |
+| F2 | Corrective shapes for what compression remains | +16 floats, with the shoulder helpers | the frame's slots decided in ADR 0025, which supersedes the draft ADR 0023; the shapes are not built |
 | E | Hand opening and the SkiErg strap release | none | dropped: the hand stays closed on the pole |
 
 The order is A → A2 → B → C with D → F1 → F2, and F2 only if it is still
@@ -1043,14 +1043,13 @@ parts at the ball joint to one at the shoulder girdle.
   pull, and before any shoulder corrective, because it changes the pose a
   corrective would be sculpted on.
 
-**Corrective shapes are not decided.** They need four floats in the frame
-(each shoulder by the arm's swing off rest, each hip by its flexion), which
-is [ADR 0023](decisions/0023-frame-grows-for-pose-driven-channels.md),
-still a draft. The decision is taken after the pull and the clavicle share
-are built and the deformation is captured again, on what compression
-remains. Neither of them touches the hips: the crease at the front of the
-flexed hip (14.73 % at worst, at the RowErg catch) stays as it is until
-that decision.
+**The contract for corrective shapes is decided**
+([ADR 0025](decisions/0025-deformation-block-in-the-frame.md), accepted
+2026-12-10; it supersedes the draft ADR 0023's four floats). The frame has
+eight shape weights (elbows, knees, wrists and shoulders) and two shoulder
+helpers' rotations. The shapes, the helper joints and their drivers are not
+built. None of the eight is a hip's, so the crease at the front of the flexed
+hip (14.73 % at worst, at the RowErg catch) has no corrective.
 
 ## 6. Every remaining item
 
@@ -1075,8 +1074,8 @@ goniometer's.
 | SkiErg wrist | 46.85° of flexion, 56.06° of extension, 27.84° of radial and 45.39° of ulnar deviation; inside its range on every step | the web's carried pole, replaced | built: posed from the [reference strokes](blender-phase5-reference-motion.md) | nothing |
 | SkiErg forearm roll | pronation 3.46° to 91.37°, inside its range on every step | the web's law, replaced | built: posed from the [reference strokes](blender-phase5-reference-motion.md) | nothing |
 | SkiErg arm's roll | no joint turns more than 25° between two steps (`nothing_turns_far_between_steps_at_any_glide`) | the web's law, replaced | built: posed from the [reference strokes](blender-phase5-reference-motion.md) | nothing |
-| Shoulders | 16.92 % compressed at worst | a ball joint turned past 100° | the clavicle share; a corrective shape only if still needed | pull; then ADR 0023 |
-| Hips | 14.73 % at worst | the crease at the front of a hip flexed past 100° | a corrective shape, if the frame's growth is accepted | ADR 0023 |
+| Shoulders | 16.92 % compressed at worst | a ball joint turned past 100° | the clavicle share; a corrective shape only if still needed | pull; then ADR 0025's shoulder shapes and helpers |
+| Hips | 14.73 % at worst | the crease at the front of a hip flexed past 100° | none of ADR 0025's eight shapes is a hip's | a later decision |
 
 After each step the native captures are retaken and the pinned figures
 re-pinned, so each change is judged alone.
@@ -1113,8 +1112,10 @@ Decided by the owner on 2026-12-08:
 
 Still open:
 
-- **ADR 0023**, the frame's growth for corrective shapes (+4), decided on
-  what compression remains after the pull and the clavicle share.
+- **The corrective shapes and the shoulder helpers.** The frame has their
+  slots ([ADR 0025](decisions/0025-deformation-block-in-the-frame.md),
+  which supersedes the draft ADR 0023); the shapes, the helper joints and
+  their drivers are not built.
 - **The BikeErg thumb's seat** (step B): posed as on `main`. Holding its
   joints at the web's opposition leaves the pad 35.5 mm off, 131° lies on
   top of the hood pointing back, and 6.6° meets the brake lever; a real

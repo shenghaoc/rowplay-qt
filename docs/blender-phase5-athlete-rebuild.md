@@ -352,8 +352,9 @@ and do not separate the builds either.
 
 ### What weights cannot do
 
-**Pose-driven corrective shapes are proven end to end, and need the frame
-to grow.** A spike, kept out of the tree, took two shape keys from the
+**Pose-driven corrective shapes are proven end to end, and the frame has
+their slots** ([ADR 0025](decisions/0025-deformation-block-in-the-frame.md)).
+The shapes themselves and their drivers are not built. A spike, kept out of the tree, took two shape keys from the
 `.blend` through glTF and balsam into Qt Quick 3D, with their weights
 computed in Rust from the elbows' flexion and carried in the frame:
 
@@ -372,16 +373,16 @@ computed in Rust from the elbows' flexion and carried in the frame:
   frame time on the same bench was 18.89 and 19.00 ms (RowErg High) against
   18.19 and 18.91 ms without, on a warmer machine than the table above:
   inside the spread.
-- The 225 floats are all spoken for (28 header, 19 joints × 7, 64 of
-  equipment), so the weights need new slots. That is the frame contract
-  growing, which is not this change's to decide. It is proposed in
-  [ADR 0023](decisions/0023-frame-grows-for-pose-driven-channels.md), a
-  draft. The owner decides it after the SkiErg pull and the clavicle share
-  are built, on the compression that remains (2026-12-08).
+- The frame's first 225 floats were all spoken for (28 header, 19 joints
+  × 7, 64 of equipment), so the weights needed new slots.
+  [ADR 0025](decisions/0025-deformation-block-in-the-frame.md) adds them:
+  a block of 16 floats after the equipment, for eight weights and two
+  shoulder helpers' rotations. It also measured the shapes again:
+  position-only and sparse, eight test shapes cost 78 kB, and `build.rs`
+  keeps the model's first eight morph targets.
 
-Until that is decided no corrective is authored. Two would come first: one
-per shoulder, driven by the arm's swing, and one per hip, driven by its
-flexion.
+That decision is accepted, and no corrective is authored yet. Its eight
+shapes are the elbows', knees', wrists' and shoulders'. The hips have none.
 
 **A clavicle that takes a share of the arm's swing** would help without
 growing the frame: the clavicle is already a frame joint, and the solver

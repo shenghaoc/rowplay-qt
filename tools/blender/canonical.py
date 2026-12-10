@@ -19,7 +19,9 @@ def _read(path):
     return data, doc, binary_start, binary_size
 
 
-def _views(doc, binary_size):
+def _views(doc, binary_size, sparse=()):
+    """Each buffer view's byte range. `sparse` holds the accessors that may
+    be sparse: a morph target's, which Blender writes that way."""
     buffers = doc["buffers"]
     if (len(buffers) != 1 or "uri" in buffers[0]
             or not 0 <= binary_size - buffers[0]["byteLength"] <= 3):
@@ -33,8 +35,16 @@ def _views(doc, binary_size):
                 or any(start < hi and lo < end for lo, hi in ranges)):
             raise ValueError("expected disjoint, bounded, tightly packed buffer views")
         ranges.append((start, end))
-    if any("sparse" in a or a.get("extensions") for a in doc["accessors"]):
-        raise ValueError("expected unextended dense accessors")
+    for index, accessor in enumerate(doc["accessors"]):
+        if accessor.get("extensions") or ("sparse" in accessor and index not in sparse):
+            raise ValueError("expected unextended dense accessors")
+        if "sparse" in accessor:
+            rows = accessor["sparse"]
+            views = (rows["indices"]["bufferView"], rows["values"]["bufferView"])
+            if (not 0 < rows["count"] <= accessor["count"]
+                    or any(not 0 <= v < len(ranges) for v in views)
+                    or rows["indices"].get("extensions") or rows["values"].get("extensions")):
+                raise ValueError("invalid sparse morph target")
     return ranges
 
 
@@ -99,9 +109,14 @@ def canonicalize(path):
     path.write_bytes(data)
 
 
-def canonicalize_pack(path):
+def canonicalize_pack(path, morph_targets=False):
     """Every primitive of an opaque, unextended multi-mesh pack (the shell,
-    the environment, the dressing).
+    the environment, the dressing, the athlete).
+
+    `morph_targets` admits them, sparse or dense (the athlete's corrective
+    shapes). A target is per vertex and the sort moves only triangles, so it
+    is untouched; a target's accessor may be no primitive's indices or
+    vertex attribute.
 
     The buoy's layout contract, per primitive: nothing is sparse or extended,
     and every material is opaque, so reordering triangles cannot change what
@@ -120,12 +135,16 @@ def canonicalize_pack(path):
     vertex_counts = {}
     for primitive in primitives:
         if (primitive.get("mode", 4) != 4 or "indices" not in primitive
-                or primitive.get("extensions") or primitive.get("targets")):
+                or primitive.get("extensions")
+                or (primitive.get("targets") and not morph_targets)):
             raise ValueError("canonical export requires unextended opaque triangles")
         count = doc["accessors"][primitive["attributes"]["POSITION"]]["count"]
         if vertex_counts.setdefault(primitive["indices"], count) != count:
             raise ValueError("primitives sharing an index accessor must share a vertex count")
-    ranges = _views(doc, binary_size)
+    targets = {i for p in primitives for t in p.get("targets", []) for i in t.values()}
+    if targets & {i for p in primitives for i in (p["indices"], *p["attributes"].values())}:
+        raise ValueError("a morph target may not alias indices or vertex attributes")
+    ranges = _views(doc, binary_size, targets)
     sorted_accessors = set()
     for primitive in primitives:
         if primitive["indices"] in sorted_accessors:

@@ -131,6 +131,33 @@ def helper_rows():
     return rows
 
 
+# The shoulder half-angle helpers in skin order: (joint, parent joint). Each
+# sits on its side's upper-arm joint, under the clavicle, and Rust turns it
+# by half the upper arm's rotation (ADR 0025).
+SHOULDER_HALVES = tuple((joint_name(side + 'ShoulderHalf'), joint_name(side + 'Clavicle'))
+                        for side in SIDES)
+
+# The corrective shapes: the source's shape keys after `Basis`, the GLB's
+# morph targets and the frame's weights, all in this order (ADR 0025).
+CORRECTIVES = tuple('corrective' + side.title() + joint
+                    for joint in ('Elbow', 'Knee', 'Wrist', 'Shoulder') for side in SIDES)
+
+
+def deformation_helpers(names):
+    """The shoulder helpers among `names`: all of them or none."""
+    present = [joint for joint, _ in SHOULDER_HALVES if joint in names]
+    require(len(present) in (0, len(SHOULDER_HALVES)), 'the shoulder helpers come as a pair')
+    return SHOULDER_HALVES if present else ()
+
+
+# A corrective shape moves positions only, and no vertex by more than this,
+# metres. Its normals are the rest pose's: the shapes restore a few
+# millimetres of volume, and a normal target would cost more bytes than the
+# position target it goes with (Blender finds a rounding-sized normal change
+# on thousands of vertices a shape does not move).
+MORPH_LIMIT = 0.03
+
+
 class ContractError(ValueError):
     """A source or output differs from the reviewed export contract."""
 
@@ -155,15 +182,33 @@ def read_glb(path):
     return json.loads(data[20:20 + size]), bytearray(data[28 + size:])
 
 
-def accessor(doc, binary, index):
+def accessor(doc, binary, index, sparse=False):
+    """An accessor's rows. Only a morph target may be sparse (`sparse`)."""
     a = doc['accessors'][index]
-    v = doc['bufferViews'][a['bufferView']]
-    require('sparse' not in a and 'byteStride' not in v, 'expected dense tightly packed accessors')
     width = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']]
-    code = {5126: 'f', 5125: 'I', 5123: 'H', 5121: 'B'}[a['componentType']]
-    offset = v.get('byteOffset', 0) + a.get('byteOffset', 0)
-    values = struct.unpack_from('<' + code * (a['count'] * width), binary, offset)
-    return [values[i:i + width] for i in range(0, len(values), width)]
+    codes = {5126: 'f', 5125: 'I', 5123: 'H', 5121: 'B'}
+
+    def read(view_index, relative, code, count):
+        v = doc['bufferViews'][view_index]
+        require('byteStride' not in v, 'expected tightly packed accessors')
+        return struct.unpack_from('<' + code * count, binary, v.get('byteOffset', 0) + relative)
+    require(sparse or 'sparse' not in a, 'expected dense accessors')
+    if 'bufferView' in a:
+        values = list(read(a['bufferView'], a.get('byteOffset', 0), codes[a['componentType']], a['count'] * width))
+    else:
+        require('sparse' in a, 'an accessor without a buffer view must be sparse')
+        values = [0.0] * (a['count'] * width)
+    if 'sparse' in a:
+        s = a['sparse']
+        require(0 < s['count'] <= a['count'], 'invalid sparse count')
+        rows = read(s['indices']['bufferView'], s['indices'].get('byteOffset', 0),
+                    codes[s['indices']['componentType']], s['count'])
+        require(all(x < y for x, y in zip(rows, rows[1:])) and rows[-1] < a['count'], 'invalid sparse indices')
+        moved = read(s['values']['bufferView'], s['values'].get('byteOffset', 0),
+                     codes[a['componentType']], s['count'] * width)
+        for k, row in enumerate(rows):
+            values[row * width:(row + 1) * width] = moved[k * width:(k + 1) * width]
+    return [tuple(values[i:i + width]) for i in range(0, len(values), width)]
 
 
 def parents(doc):
@@ -183,7 +228,15 @@ def validate_output(doc, binary):
     require(len(primitives) == 8 and len({p['material'] for p in primitives}) == 8, 'one primitive per role')
     skin = doc['skins'][0]
     joint_ids = set(skin['joints'])
-    require(len(joint_ids) == 51, 'expected 51 skin joints')
+    names = [doc['nodes'][i]['name'] for i in skin['joints']]
+    halves = deformation_helpers(names)
+    joints = 51 + len(halves)
+    require(len(joint_ids) == len(names) == joints, f'expected {joints} skin joints')
+    mesh = doc['meshes'][0]
+    shapes = (mesh.get('extras') or {}).get('targetNames', [])
+    require(shapes in ([], list(CORRECTIVES)), 'the morph targets are the corrective shapes, in order')
+    require(all(w == 0 for w in mesh.get('weights', [])) and len(mesh.get('weights', [])) in (0, len(shapes)),
+            'the corrective shapes rest at zero')
     pmap = parents(doc)
     matrices = {}
     from mathutils import Matrix, Quaternion, Vector
@@ -212,7 +265,8 @@ def validate_output(doc, binary):
     triangles = 0
     counts = {}
     for p in primitives:
-        require(p.get('mode', 4) == 4 and not p.get('targets'), 'only triangles; no hidden deformation')
+        require(p.get('mode', 4) == 4 and len(p.get('targets', [])) == len(shapes),
+                'only triangles; every primitive carries every corrective shape and nothing else')
         require(set(p['attributes']) == {'POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0'},
                 'unexpected/missing vertex attributes')
         a = {k: np.array(accessor(doc, binary, v)) for k, v in p['attributes'].items()}
@@ -221,7 +275,13 @@ def validate_output(doc, binary):
         w, j = a['WEIGHTS_0'], a['JOINTS_0']
         require(w.shape[1] == 4 and w.min() >= 0 and np.max(np.abs(w.sum(axis=1)-1)) < 1e-5,
                 'skin weights must be normalized, nonnegative, at most four influences')
-        require(j.min() >= 0 and j.max() < 51, 'invalid skin joint index')
+        require(j.min() >= 0 and j.max() < joints, 'invalid skin joint index')
+        for target in p.get('targets', []):
+            require(set(target) == {'POSITION'}, 'a corrective shape moves positions only')
+            delta = np.array(accessor(doc, binary, target['POSITION'], sparse=True))
+            require(delta.shape == a['POSITION'].shape and np.isfinite(delta).all()
+                    and np.linalg.norm(delta, axis=1).max() <= MORPH_LIMIT,
+                    'a corrective shape is malformed or moves too far')
         indices = np.array(accessor(doc, binary, p['indices'])).reshape(-1)
         require(len(indices) % 3 == 0 and indices.min() >= 0 and indices.max() < len(w), 'invalid indices')
         count = len(indices) // 3
@@ -229,7 +289,8 @@ def validate_output(doc, binary):
         counts[doc['materials'][p['material']]['name']] = count
     require(triangles <= CEILING, f'{triangles} triangles exceeds the {CEILING} hard ceiling')
     return {'triangles': triangles, 'target': TARGET, 'ceiling': CEILING,
-            'targetAchieved': triangles <= TARGET, 'materialTriangles': counts}
+            'targetAchieved': triangles <= TARGET, 'materialTriangles': counts,
+            'joints': joints, 'correctiveShapes': len(shapes)}
 
 
 def inspect_source():
@@ -256,11 +317,33 @@ def inspect_source():
             'only runtime-compatible linear skinning is allowed')
     # Blender's built-in Render Result is a transient VIEWER, not an image
     # dependency and never exported. File and generated images are forbidden.
-    require(not body.data.shape_keys and not any(i.source != 'VIEWER' for i in bpy.data.images)
+    require(not any(i.source != 'VIEWER' for i in bpy.data.images)
             and not bpy.data.actions and not bpy.data.texts,
-            'unapproved images, actions, corrective shapes or embedded scripts')
+            'unapproved images, actions or embedded scripts')
+    # Corrective shapes: none, or every one of `CORRECTIVES` in order, each
+    # relative to the basis, at rest and undriven. Rust sets their weights.
+    keys = body.data.shape_keys
+    if keys:
+        blocks = list(keys.key_blocks)
+        require(keys.use_relative and keys.animation_data is None
+                and [k.name for k in blocks] == ['Basis', *CORRECTIVES]
+                and all(k.relative_key == blocks[0] and k.value == 0 and not k.mute
+                        and (k.slider_min, k.slider_max) == (0, 1) and not k.vertex_group for k in blocks[1:])
+                and all(a.co == v.co for a, v in zip(blocks[0].data, body.data.vertices)),
+                'the shape keys are the corrective shapes, in order, at rest')
     expected = {joint: parent for _, joint, parent in SEMANTIC}
     expected.update({joint: parent for joint, parent, *_ in helper_rows()})
+    halves = deformation_helpers({b.name for b in rig.data.bones})
+    expected.update(dict(halves))
+    for joint, _ in halves:
+        # A helper rests on its side's upper arm, turned as it is, so half
+        # the upper arm's rotation is a rotation from the same rest.
+        helper = rig.data.bones[joint]
+        arm = rig.data.bones[joint.replace('ShoulderHalf', 'UpperArm')]
+        require((helper.head_local - arm.head_local).length < 1e-7
+                and max(abs(helper.matrix_local[r][c] - arm.matrix_local[r][c])
+                        for r in range(3) for c in range(3)) < 1e-6,
+                'a shoulder helper rests on its upper arm')
     require({b.name: b.parent.name if b.parent else None for b in rig.data.bones} == expected,
             'semantic/helper names or hierarchy changed')
     require([m.name for m in body.data.materials] == list(ROLES), 'source material slots/order changed')
@@ -443,6 +526,7 @@ def measured(doc, rig, flesh):
     skin = [doc['nodes'][i]['name'] for i in doc['skins'][0]['joints']]
     semantic = [joint for _, joint, _ in SEMANTIC]
     helpers = [joint for joint, *_ in helper_rows()]
+    helpers += [joint for joint, _ in deformation_helpers(skin)]
     require(len(skin) == len(set(skin)) and set(skin) == set(semantic + helpers),
             'skin joints differ from the semantic bones and helpers')
     extras = {}
@@ -504,9 +588,11 @@ def main():
         export_anim_single_armature=True, export_current_frame=False, export_pointer_animation=False,
         export_def_bones=False, export_leaf_bone=False, export_armature_object_remove=False,
         export_skins=True, export_influence_nb=4, export_all_influences=False,
+        export_morph=True, export_morph_normal=False, export_morph_tangent=False,
+        export_try_sparse_sk=True, export_try_omit_sparse_sk=False,
         export_rest_position_armature=True, export_draco_mesh_compression_enable=False,
         export_meshopt_compression_enable=False, export_use_gltfpack=False)
-    canonicalize_pack(out)
+    canonicalize_pack(out, morph_targets=True)
     bound_attributes(out)
     flesh, pads = digit_flesh(body, rig)
     stats['digitFleshPadAt'] = pads

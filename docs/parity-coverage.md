@@ -203,7 +203,7 @@ Studio-semantics files `duration-band-parity`, `performance-predictor-parity`,
 
 | Surface | Rust | Why no fixture is planned |
 | --- | --- | --- |
-| Frame bundle layout | `frame` | Qt-internal pack contract (225 floats); no web counterpart. Layout consistency is enforced structurally; QML indexing is exercised by the pose pack test and the gate. |
+| Frame bundle layout | `frame` | Qt-internal pack contract (241 floats); no web counterpart. Layout consistency is enforced structurally; QML indexing is exercised by the pose pack test and the gate. |
 | Venue instancing | `rowplay-app/build.rs` (`wrap_venue`) | One `FileInstancing` table per instanced group with each instance's tint as its colour, read by Qt; the gate checks the draw inventory against the contract and fails on Qt's warning for a table it cannot read. Nothing web-comparable to pin. |
 | Venue contract validation | `venue` (reader) | Covered by-construction (see above); listed here because its tests are contract-shape, not parity. |
 

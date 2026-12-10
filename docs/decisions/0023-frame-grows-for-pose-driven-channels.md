@@ -1,8 +1,10 @@
 # ADR 0023 — The replay frame grows for pose-driven channels (draft)
 
-Status: **proposed (2026-12-08). A draft, not accepted. Nothing it
-describes is implemented**, and no code may rely on it until the status
-changes.
+Status: **superseded by
+[ADR 0025](0025-deformation-block-in-the-frame.md) (2026-12-10). It was a
+draft and was never accepted.** ADR 0025 decides the frame's growth for
+corrective shapes, with other numbers: eight weights and two helper
+rotations. What follows is the draft as it stood.
 
 The owner's decisions of 2026-12-08 on the
 [Layer C design](../blender-phase5-layer-c-design.md) narrowed it and set

@@ -1035,6 +1035,66 @@ pub(crate) fn dense<'a>(
     })
 }
 
+/// A `float32` `VEC3` accessor read whole: its view's elements, or zeros
+/// without a view, with its sparse substitutions applied. Blender writes
+/// morph targets this way. Every offset, count and index is checked against
+/// the binary chunk, and the sparse indices must strictly increase, as glTF
+/// asks. The caller has bounded the accessor's count.
+///
+/// `None` if the accessor is of another type or reaches past what it may.
+pub(crate) fn vec3s(glb: &Glb, accessor: &gltf::Accessor<'_>) -> Option<Vec<[f32; 3]>> {
+    if accessor.data_type() != DataType::F32 || accessor.dimensions() != Dimensions::Vec3 {
+        return None;
+    }
+    // `length` bytes from `offset` of a tightly packed view of the chunk.
+    let bytes = |view: gltf::buffer::View<'_>, offset: usize, length: usize| {
+        let buffer = view.buffer();
+        if buffer.index() != 0
+            || !matches!(buffer.source(), Source::Bin)
+            || view.stride().is_some_and(|stride| stride != 12)
+        {
+            return None;
+        }
+        glb.blob
+            .get(view.offset()..view.offset().checked_add(view.length())?)?
+            .get(offset..offset.checked_add(length)?)
+    };
+    let triples = |elements: &[u8]| {
+        let floats = elements.as_chunks::<4>().0.iter();
+        let floats: Vec<f32> = floats.map(|b| f32::from_le_bytes(*b)).collect();
+        floats.as_chunks::<3>().0.to_vec()
+    };
+    let count = accessor.count();
+    let mut values = match accessor.view() {
+        Some(view) => triples(bytes(view, accessor.offset(), count.checked_mul(12)?)?),
+        None => vec![[0.0; 3]; count],
+    };
+    if let Some(sparse) = accessor.sparse() {
+        let (indices, moved) = (sparse.indices(), sparse.values());
+        let width = indices.index_type().size();
+        let at = bytes(
+            indices.view(),
+            indices.offset(),
+            sparse.count().checked_mul(width)?,
+        )?;
+        let moved = bytes(
+            moved.view(),
+            moved.offset(),
+            sparse.count().checked_mul(12)?,
+        )?;
+        let mut next = 0;
+        for (index, value) in at.chunks_exact(width).zip(triples(moved)) {
+            let index = index.iter().rev().fold(0, |n, &b| n << 8 | usize::from(b));
+            if index < next {
+                return None;
+            }
+            next = index + 1;
+            *values.get_mut(index)? = value;
+        }
+    }
+    Some(values)
+}
+
 /// A test fixture's glTF JSON with what the glTF schema requires and the
 /// fixture leaves out, keeping what it gives: the `asset` version; each
 /// accessor's count (1), component and element types (`float32` triples

@@ -747,3 +747,53 @@ fn with_upper_arm_rolled(
     }
     serde_json::from_value(value).expect("deserialize")
 }
+
+/// ADR 0025's deformation block, before its drivers are built: every
+/// corrective shape rests at weight 0 and each shoulder helper keeps its
+/// rest rotation, which is its upper arm's in the GLB. `pack` writes the
+/// block after the equipment's and nowhere else.
+#[test]
+fn the_deformation_block_is_packed_at_rest() {
+    use rowplay_viewmodel::replay::frame;
+    let (athlete, solver) = athlete();
+    let rest = [Side::Left, Side::Right]
+        .map(|side| athlete.joints[athlete.joint(BoneRole::sided(side, Limb::UpperArm))].rotation);
+    for sport in SPORTS {
+        for step in [0, 500, 1000, 1500] {
+            let posed = pose(&solver, sport, step);
+            assert_eq!(
+                posed.deformation.correctives,
+                [0.0; frame::CORRECTIVE_COUNT]
+            );
+            // The solver normalises the GLB's float32 rest rotations: 1e-6
+            // is over that, and over the frame's own float32 rounding below.
+            for (half, arm) in posed.deformation.shoulder_halves.iter().zip(rest) {
+                for (a, b) in half.iter().zip(arm) {
+                    assert!((a - b).abs() < 1e-6, "{sport:?} step {step}");
+                }
+            }
+            let mut packed = vec![f32::NAN; frame::LENGTH];
+            BodySolver::pack(&posed, &mut packed);
+            // The joint block and the deformation block are written; the
+            // header and the equipment are not `pack`'s.
+            for (at, value) in packed.iter().enumerate() {
+                let written = (frame::JOINTS..frame::EQUIPMENT).contains(&at)
+                    || (frame::CORRECTIVES..frame::LENGTH).contains(&at);
+                assert_eq!(value.is_nan(), !written, "offset {at}");
+            }
+            assert!(
+                packed[frame::CORRECTIVES..frame::SHOULDER_HALF_LEFT]
+                    .iter()
+                    .all(|weight| *weight == 0.0)
+            );
+            for (offset, rotation) in [frame::SHOULDER_HALF_LEFT, frame::SHOULDER_HALF_RIGHT]
+                .into_iter()
+                .zip(rest)
+            {
+                for (k, component) in rotation.iter().enumerate() {
+                    assert!((f64::from(packed[offset + k]) - component).abs() < 1e-6);
+                }
+            }
+        }
+    }
+}
