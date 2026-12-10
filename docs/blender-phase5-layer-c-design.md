@@ -305,14 +305,20 @@ the tip, the pole's direction, the hand's frame, the wrist, the arm.
   boots on; the athlete's stature here is the rest mesh's, sole to hair.
   `the_skierg_pole_is_83_percent_of_stature` (`athlete_body.rs`) measures
   both on the drawn assets and pins them.
-- The drawn pole is not re-authored: the scene fits its shaft and basket
-  leaves to the length at run time (`equipment::pole_leaf_fits`), and the
-  grip is unchanged.
-- Phase 6 owns the pole. The arc's geometry depends on its length (where
-  the tip meets the snow, and so where contact begins), so the length
-  changes with the pull, in Phase 5. Phase 6 still looks at it in the hero
-  views and fits the drawn pole to it;
-  [its spec](../.kiro/specs/blender-06-hero-fit/tasks.md) says so.
+- The drawn pole is authored at that length (Blender Phase 6,
+  `assets/replay/authored/ski-pole.glb` from `tools/blender/ski_pole.py`).
+  It keeps the V3 pack's three leaves, their names and roles, and the grip
+  at the size the scene drew it, strap ring included; the shaft ends at the
+  solver's tip and the basket's plate sits `ski_equipment::POLE_BASKET_RISE`
+  (26 mm) above it, where the solver puts the basket. The scene draws each
+  leaf at the pole's root, unscaled. `ski_pole::validate_ski_pole`
+  (`build.rs`) and `the_skierg_pole_is_83_percent_of_stature` check that
+  the drawn tip, strap top and basket agree with the solver's to 1 µm.
+- **Open:** the strap ring the length is measured to lies inside the grip
+  body, 40.5 mm below the grip's top, where a real strap leaves the grip.
+  Moving it there would shorten the solver's pole by about 40.5 mm and
+  change the pull; it is not done
+  ([Phase 6's spec](../.kiro/specs/blender-06-hero-fit/tasks.md)).
 
 The replay's state, the stroke's timing and the frame are untouched. The
 law changes where the arm and the pole are within the cycle, and nothing

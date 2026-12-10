@@ -20,12 +20,41 @@ pub mod geometry {
     /// RowErg: oarlock pivot in row avatar-root coordinates, the real rig's
     /// (`row_equipment::OARLOCK`; the web's is (0.88, 0.51, 0.28)).
     pub const ROW_OARLOCK: [f64; 3] = row::OARLOCK;
-    /// RowErg: foot contact per side (lateral, y, z). It stands 0.181 above
-    /// the heel cups' floor, as the web's 0.215 stood above the Phase 2
-    /// floor's 0.034; the floor sits [`row::SEAT_ABOVE_HEELS`] under the
-    /// seat's top (owner decision 2026-12-08, the cockpit follows real single
-    /// sculls).
-    pub const ROW_FOOT: [f64; 3] = [0.12, row::SEAT_TOP - row::SEAT_ABOVE_HEELS + 0.181, 0.75];
+    /// RowErg: foot contact per side (lateral, y, z): where the sole
+    /// landmark (`FootConstants::sole_contact`) rests. It stands
+    /// [`ROW_FOOT_OVER_FLOOR`] above the heel cups' floor, which sits
+    /// [`row::SEAT_ABOVE_HEELS`] under the seat's top (owner decision
+    /// 2026-12-08, the cockpit follows real single sculls), and
+    /// [`ROW_FOOT_ALONG`] along the boat.
+    pub const ROW_FOOT: [f64; 3] = [
+        0.12,
+        row::SEAT_TOP - row::SEAT_ABOVE_HEELS + ROW_FOOT_OVER_FLOOR,
+        ROW_FOOT_ALONG,
+    ];
+    /// The sole landmark along the boat (m): the farthest, to the
+    /// millimetre, at which the final athlete's straight leg, less the leg
+    /// solve's 2 mm reach margin, holds the sole on it at every step of the
+    /// stroke. The leg is straight from about mid-drive to the finish, and
+    /// the hip is farthest from the foot at step 410 of 2000; at 0.734 the
+    /// sole falls 0.2 mm short there (`athlete_body.rs`,
+    /// `the_soles_reach_their_targets_on_every_step`).
+    ///
+    /// The web's 0.75 was beyond this athlete's reach: the sole fell up to
+    /// 16 mm short of it from mid-drive to the finish, and up to 7 mm at the
+    /// web's foot height (Blender Phase 6, 2026-12-11).
+    pub const ROW_FOOT_ALONG: f64 = 0.733;
+    /// The sole landmark above the heel cups' floor (m), so that at the
+    /// finish the heel rests on the floor in its cup. On the final athlete,
+    /// held at the finish's shoe pitch, the heel's lowest skin lies 0.1254
+    /// under the landmark, and the floor at the heel (|x| 0.071, on the
+    /// cockpit's shallow U) stands 0.001 over the centre line: 0.1265 holds
+    /// the heel 0.1 mm over the floor (`cargo xtask hero-fit`, "lowest foot
+    /// skin above the cockpit floor").
+    ///
+    /// The web's 0.181, carried over the Phase 2 floor, held this athlete's
+    /// heels 0.055 over the floor and its soles 0.047–0.056 off the
+    /// footboard (Blender Phase 6, 2026-12-11).
+    pub const ROW_FOOT_OVER_FLOOR: f64 = 0.1265;
     /// RowErg: inboard distance from the pivot to the hand on the scull grip:
     /// the real rig's 0.88 m inboard less the handle cap and the palm
     /// anchor's 0.04 from the thumb end, 0.828 (the web's, Studio
@@ -308,9 +337,9 @@ mod tests {
             (c.left_hand[0] + c.right_hand[0]).abs() < 1e-9
                 && (c.left_hand[1] - c.right_hand[1]).abs() < 1e-9
         );
-        // 0.181 above the heel cups' floor, 0.105 under the water.
-        assert!((c.left_foot[1] - 0.076).abs() < 1e-12);
-        assert_eq!([c.left_foot[0], c.left_foot[2]], [-0.12, 0.75]);
+        // 0.1265 above the heel cups' floor, 0.105 under the water.
+        assert!((c.left_foot[1] - 0.0215).abs() < 1e-12);
+        assert_eq!([c.left_foot[0], c.left_foot[2]], [-0.12, 0.733]);
         // Pelvis values are covered by the composed pose tests below.
         // With no sweep the hands sit inboard of the oarlocks, rolled only by
         // the neutral pitch (the web's −0.06 rad, carried onto the real rig)

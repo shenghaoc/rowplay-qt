@@ -51,16 +51,6 @@ pub fn library() -> &'static V3Library {
     &LIBRARY
 }
 
-/// A leaf slot's mesh bounds (`min`, `max`), for the runtime shell fits.
-#[must_use]
-pub fn leaf_bounds(slot: &str) -> Option<([f64; 3], [f64; 3])> {
-    LIBRARY
-        .leaves
-        .iter()
-        .find(|leaf| leaf.slot == slot)
-        .map(|leaf| leaf.bounds)
-}
-
 /// Every node name the loaded scene must contain (roots + leaves).
 #[must_use]
 pub fn scene_names() -> Vec<String> {
@@ -150,6 +140,7 @@ mod tests {
     fn the_written_grip_surfaces_are_the_measurement() {
         let meshes = GripMeshes::read(
             &asset("authored/rowing-shell.glb"),
+            &asset("authored/ski-pole.glb"),
             &asset("rowplay-rigs-v3.glb"),
         )
         .expect("the drawn grips");

@@ -18,6 +18,7 @@ from probes import bake
 import export_dressing
 import export_environment
 import shell
+import ski_pole
 import sport_skies
 from water import normals as water_field
 
@@ -166,14 +167,29 @@ def rowing_shell(output, previews):
             "budget": shell.TRIANGLE_BUDGET}
 
 
+def skierg_pole(output):
+    """The SkiErg pole at its length (Phase 6), budget-checked before export."""
+    reset()
+    counts = ski_pole.build(material("rowplay-neutral", "#8c9399", 0.5))
+    total = sum(counts.values())
+    if total > ski_pole.TRIANGLE_BUDGET:
+        raise ValueError(f"ski pole: {total} triangles exceeds {ski_pole.TRIANGLE_BUDGET}")
+    ski_pole.export(output)
+    ski_pole.validate(output)
+    return {"blender": bpy.app.version_string, "triangles": dict(counts, total=total),
+            "budget": ski_pole.TRIANGLE_BUDGET, "length": ski_pole.POLE_LENGTH}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=ROOT / "assets/replay/authored")
     parser.add_argument("--previews", type=Path, default=ROOT / "build/previews")
     parser.add_argument("--balsam", default=os.environ.get("ROWPLAY_BALSAM", "balsam"))
-    parser.add_argument("--only", choices=("all", "shell", "water", "environment", "dressing", "sport-skies"),
+    parser.add_argument("--only", choices=("all", "shell", "ski-pole", "water", "environment", "dressing",
+                                            "sport-skies"),
                         default="all",
                         help="rebuild one part alone and re-pin it in MANIFEST.json: shell (Phase 2), "
+                             "ski-pole (Phase 6), "
                              "water or environment (Phase 3), dressing (Phase 4), sport-skies (issue #67)")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if bpy.app.version[0] != 5:
@@ -185,6 +201,9 @@ def main():
         if args.only == "shell":
             report["shell"] = rowing_shell(args.output / "rowing-shell.glb", args.previews)
             pinned = ["rowing-shell.glb"]
+        elif args.only == "ski-pole":
+            report["skiPole"] = skierg_pole(args.output / "ski-pole.glb")
+            pinned = ["ski-pole.glb"]
         elif args.only == "water":
             report["water"] = water(args.output / "water-normal.png")
             pinned = ["water-normal.png"]
@@ -217,13 +236,14 @@ def main():
     (args.output / "instances/course.xml").write_text(instance_table(placements()), encoding="utf-8",
                                                       newline="\n")
     shell_report = rowing_shell(args.output / "rowing-shell.glb", args.previews)
+    pole_report = skierg_pole(args.output / "ski-pole.glb")
     # Last: each opens its source file in place of the scene. The dressing
     # goes first, since the environment's export reads its footprints.
     dressing_report = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
     environment_report = export_environment.build(args.output / "rowing-environment.blend", args.output)
     report = {"blender": bpy.app.version_string, "seed": SEED,
               "buoyTriangles": triangles, "buoyInstances": 256,
-              "textureMax": 512, "shell": shell_report, "water": water_report,
+              "textureMax": 512, "shell": shell_report, "skiPole": pole_report, "water": water_report,
               "environment": environment_report, "dressing": dressing_report,
               "sportSkies": sport_skies_report, "files": pin_files(args.output)}
     report.update(carried_records(args.output / "MANIFEST.json"))

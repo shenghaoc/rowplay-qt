@@ -61,10 +61,14 @@ not create an exception for this new athlete-roadmap decision.
 5. **Phase 6 follows the chosen and implemented final athlete.** The
    [hero-fit spec](../../.kiro/specs/blender-06-hero-fit/tasks.md) integrates
    athlete, seat, rails, stretcher, cockpit, riggers, oars/poles and shell/
-   machine. Require numerical fit and real single-scull photographic
-   calibration at catch, finish and half-slide recovery across several body
-   types, with source URLs/provenance. Collision tests alone are insufficient;
-   re-verify Phase 5's rendered-skin contact. Correct athlete/contact/anchor
+   machine. Phase 6's acceptance is numerical: every measured row has a
+   bound and its source, or says why it has none, and Phase 5's
+   rendered-skin contact is re-verified; collision tests alone are
+   insufficient. The real single-scull photographic calibration at catch,
+   finish and half-slide recovery, across several body types and with source
+   URLs/provenance, moved to the final visual inspection after all phases
+   ([#259](https://github.com/shenghaoc/rowplay-qt/issues/259), "Final
+   check"; owner decision 2026-12-11). Correct athlete/contact/anchor
    issues, then re-evaluate the Phase 2 shell, then modify it only if a real
    mismatch remains. Preserve 7.8 m length and grip semantics; reshape
    mid-body/cockpit sections rather than uniformly widening the hull or
@@ -80,7 +84,9 @@ not create an exception for this new athlete-roadmap decision.
    the pelvis law is unchanged. rowplay-qt makes these changes first; they
    are intended divergences from the web (`docs/source-map.md`), to be
    ported back to rowplay later.
-6. **Phase 7 follows accepted hero fit.** The
+6. **Phase 7 follows Phase 6's numerical acceptance, once merged** (owner
+   decision 2026-12-11); it does not wait for the photographic calibration,
+   which is #259's. The
    [water-polish outline](../../.kiro/specs/blender-07-water-polish/tasks.md)
    owns wake, foam, spray and final water interaction polish. It may consume
    authoritative replay motion, but may not invent independent speed/distance

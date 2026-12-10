@@ -223,8 +223,8 @@ fn build_i18n_resources(rcc: &Path, out_dir: &Path) {
 
 /// Checks the replay's assets at build time (Phase 5a spec R2) on the exact
 /// bytes `balsam` converts, so a drift fails the build with the named slot
-/// instead of rendering wrong: the V3 rig pack, the authored shell and the
-/// athlete. The app reads the pack and the athlete itself at start-up, from
+/// instead of rendering wrong: the V3 rig pack, the authored shell and pole,
+/// and the athlete. The app reads the pack and the athlete itself at start-up, from
 /// the same files embedded with `include_bytes!` (`src/replay/assets.rs`).
 ///
 /// The grip surfaces are the one value written here: their measurement takes
@@ -250,6 +250,12 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     let shell = read("authored/rowing-shell.glb");
     rowplay_viewmodel::replay::rowing_shell::validate_rowing_shell(&shell, &library)
         .unwrap_or_else(|error| panic!("authored rowing shell fails the V3 contract: {error}"));
+    // Blender Phase 6: the authored pole stands in for the V3 pack's pole
+    // leaves, drawn at the solver's length. Its names and roles are the
+    // pack's, and its tip, strap and basket agree with the solver's.
+    let pole = read("authored/ski-pole.glb");
+    rowplay_viewmodel::replay::ski_pole::validate_ski_pole(&pole, &library)
+        .unwrap_or_else(|error| panic!("authored ski pole fails its contract: {error}"));
     let athlete =
         rowplay_viewmodel::replay::athlete::read_athlete(&read("authored/rowplay-athlete.glb"))
             .unwrap_or_else(|error| panic!("the athlete GLB is refused: {error}"));
@@ -258,7 +264,7 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     // SkiErg grip and BikeErg hoods in each hand's closure frame. A redrawn
     // grip is re-measured on the next build, and one the measurement cannot
     // take fails the build naming the sport and the node.
-    let meshes = rowplay_viewmodel::replay::grip_surface::GripMeshes::read(&shell, &rigs)
+    let meshes = rowplay_viewmodel::replay::grip_surface::GripMeshes::read(&shell, &pole, &rigs)
         .unwrap_or_else(|error| panic!("read the grip meshes: {error}"));
     let surfaces =
         rowplay_viewmodel::replay::grip_surface::GripSurfaces::measure(&athlete, &meshes)
@@ -344,13 +350,19 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         .join("replay");
 
     // (source GLB, generated component, module subdirectory, exported type)
-    const PACKS: [(&str, &str, &str, &str); 16] = [
+    const PACKS: [(&str, &str, &str, &str); 17] = [
         ("authored/buoy.glb", "Buoy.qml", "buoy", "CourseBuoy"),
         (
             "authored/rowing-shell.glb",
             "Rowing_shell.qml",
             "rowing",
             "RowingRig",
+        ),
+        (
+            "authored/ski-pole.glb",
+            "Ski_pole.qml",
+            "ski-pole",
+            "SkiPole",
         ),
         ("rowplay-rigs-v3.glb", "Rowplay_rigs_v3.qml", "rigs", "Rigs"),
         (

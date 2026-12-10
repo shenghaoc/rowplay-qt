@@ -258,7 +258,13 @@ pub struct RowerRigPose {
     pub joints: AthleteJointPose,
     /// The trunk and feet the athlete is posed from.
     pub body: BodyPose,
-    /// Moving rower group height: web `graph.accents.vertical.value * 0.03`.
+    /// The moving rower group's height over its rest (m): 0. The carriage
+    /// rides the slide rails, so the seat stays at its height over the boat
+    /// and the heel cups through the stroke (Blender Phase 6, 2026-12-11).
+    /// The web lifts the group by `graph.accents.vertical.value * 0.03`,
+    /// which took the wheels up to 4 mm off the rails and the seat 2 mm
+    /// under its published 15 cm over the heels at the catch; the vertical
+    /// accent still bobs the boat and athlete together (`course`).
     pub seat_y: f64,
     /// Moving rower group Z: catch +0.26, travel −0.44 m.
     pub seat_z: f64,
@@ -469,7 +475,7 @@ fn solve_rower(pose: &StrokePose) -> RowerRigPose {
     RowerRigPose {
         joints,
         body,
-        seat_y: finite(graph.accents.vertical.value * 0.03, 0.0),
+        seat_y: 0.0,
         seat_z: finite(seat_z, -0.1),
         handle_y: finite(handle_y, 0.72),
         handle_z: finite(handle_z, 0.58),

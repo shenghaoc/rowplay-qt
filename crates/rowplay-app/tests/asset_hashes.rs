@@ -424,6 +424,7 @@ const AUTHORED: &[&str] = &[
     "authored/rowing-environment.blend",
     "authored/rowing-environment.glb",
     "authored/rowing-shell.glb",
+    "authored/ski-pole.glb",
     "authored/sky-bike-dark.hdr",
     "authored/sky-bike-dark.ktx",
     "authored/sky-bike-light.hdr",
@@ -478,6 +479,11 @@ fn authored_assets_match_manifest_and_budgets() {
     let shell = &manifest["shell"];
     assert_eq!(shell["budget"].as_u64(), Some(60_000));
     assert!(shell["triangles"]["rendered"].as_u64().unwrap() <= 60_000);
+    // Blender Phase 6: one pole's three leaves (build.rs recounts them
+    // through ski_pole::validate_ski_pole).
+    let pole = &manifest["skiPole"];
+    assert_eq!(pole["budget"].as_u64(), Some(2_000));
+    assert!(pole["triangles"]["total"].as_u64().unwrap() <= 2_000);
     // tools/blender/build_all.py writes Qt's instance table, one buoy per
     // line, so a moved buoy is a one-line diff.
     let course = table("course");

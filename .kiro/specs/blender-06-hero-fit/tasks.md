@@ -7,10 +7,11 @@ procedural versus modelled Blender source of truth;
 [ADR 0002](../../../docs/decisions/0002-gpl-3-licence-and-asset-provenance.md)
 governs licensing and provenance.
 
-Status: planned; not started. Begins only after the
-[Phase 5](../blender-05-athlete-contact/tasks.md) athlete is chosen and
-implemented, including the corrected seat/pelvis reference and final hand
-contact calibration. The boat is fitted once, around that final athlete.
+Status: numerical acceptance complete (2026-12-11); the phase ends when it
+merges. Real-world visual acceptance moved to
+[#259](https://github.com/shenghaoc/rowplay-qt/issues/259), "Final check",
+after all phases (below). The boat is fitted once, around the final
+[Phase 5](../blender-05-athlete-contact/tasks.md) athlete.
 
 Make the complete hero system coherent:
 
@@ -40,6 +41,8 @@ athlete merged on 2026-12-07; Phase 5.5's final contact is still open),
 rerun `cargo xtask hero-fit` on it and set bounds from that run, not from
 the dry run. Then, before any fit, compare the replay at each reference's
 phase with its photograph, allowing for the judged camera.
+Done: the bounds and the final run are under "Numerical acceptance"; the
+comparison with the photographs moved to #259 with the other visual items.
 
 ### Dry run (2026-12-10, not acceptance)
 
@@ -133,8 +136,9 @@ divergence from the web, recorded in `docs/source-map.md`.
     cockpits open, with water laid under the rival's translucent hull
     (`RowingWaterWell.qml`).
   - Before and after (`cargo xtask hero-fit`, 2026-12-11), on `main`'s
-    athlete: the web's rig and cockpit, then the real ones. A pair is
-    left / right.
+    athlete: the web's rig and cockpit, then the real ones as #230 set them,
+    before the bounds below. A pair is left / right. The final figures are
+    under "Numerical acceptance".
 
     | Measure (m) | rig | catch | mid-drive | finish | half slide |
     |---|---|---|---|---|---|
@@ -167,8 +171,8 @@ divergence from the web, recorded in `docs/source-map.md`.
     | leg skin to the oar grips | web | 0.247 | 0.345 | 0.295 | 0.111 |
     | | real | 0.138 | 0.206 | 0.154 | 0.109 |
 
-  - The wrists stay inside the normal range at every step (63.0° flexion
-    and 45.1° ulnar deviation at most), the skin is inside Phase 5's bounds,
+  - The wrists stay inside the normal range at every step (63.49° flexion
+    and 47.60° ulnar deviation at most, on the final fit), the skin is inside Phase 5's bounds,
     and the hands close on the drawn grips (`athlete_body`).
   - The water is a shaded `CustomMaterial` with the Phase 3
     PrincipledMaterial's values. Compared on Linux CI (2026-12-08, before the
@@ -190,13 +194,13 @@ divergence from the web, recorded in `docs/source-map.md`.
     the wake starts 4.15 m astern of the rower, 0.02 m above the water, and
     the spray and mist sit 0.1 m above it, 1.765 m outboard of the pins.
   - **Open:** the shoulders turn past their published internal rotation just
-    after the finish, to 83.6° against 70° on 81 of 2,001 steps (none on
-    `main`; `athlete_checks.rs`, `SHOULDERS`; #259). The knees open wider at the
-    catch (0.597 m between the knee joints, 0.466 before), and the legs pass
-    3–17 mm from the boat (33–40 mm before). These are the arm and leg solves
-    against the new heights.
+    after the finish, to 83.18° against 70° on 77 of 2,001 steps, 794–870
+    (none on `main`; `athlete_checks.rs`, `SHOULDERS`; #259). The knees open
+    wider at the catch (0.496 m between the knee joints, 0.466 before), and
+    the legs pass 10–22 mm from the gunwales (33–40 mm from the boat
+    before). These are the arm and leg solves against the new heights.
   - **Open, athlete:** the shoulder's corrective shape was keyed at the
-    finish on the web's rig and seat. The finish now reaches 0.437 of it
+    finish on the web's rig and seat. The finish now reaches 0.423 of it
     (`athlete_deformation.rs`, `KEYS`; #259); re-keying it is a change to
     the athlete's `.blend`.
 
@@ -220,46 +224,130 @@ divergence from the web, recorded in `docs/source-map.md`.
     solved with the athlete's own arm (`the_rower_oar_yaw_is_solved_with_the_arm`);
     the gap above was measured on the old athlete's clip solver. Fit
     against the yaw the app draws.
-- [ ] Measure shoulder/hip width versus cockpit opening; thigh/knee clearance;
+- [x] Measure shoulder/hip width versus cockpit opening; thigh/knee clearance;
   seat width; rail spacing; stretcher width; heel-cup placement; rigger span
   relative to torso and arms; gunwale height; cockpit beam; bow/stern
   transition; hand/grip and hand/pole contact; apparent scale.
-  - The shell's cockpit (seat, floor, stretcher, heel cups) was measured on
-    the old athlete vendored from the web (`ASSET_PROVENANCE.md`), which the
-    switch removed. Measure it again on the athlete the app draws.
-  - `cargo xtask hero-fit` measures these for the rower, except the
-    bow/stern transition, which is the hull's own shape and is judged
-    against the photographs, and hand/grip and hand/pole contact, which
-    `rowplay-viewmodel`'s `athlete_body` tests hold on the drawn grips.
-    Apparent scale is its stature over hull length. The dry run is not
-    acceptance; the item stays open until the final athlete's run has
-    bounds.
-- [ ] **SkiErg pole length (visual).** The pole is 83 % of stature, as FIS
+  - `cargo xtask hero-fit` measures them on the athlete the app draws, at
+    the four phases and over the whole stroke (the final table below).
+    Apparent scale is its stature over hull length. The cockpit is measured
+    on this athlete (`ASSET_PROVENANCE.md`), not the one vendored from the
+    web.
+  - Hand/grip and hand/pole contact are held by the `athlete_body` tests
+    (next item but one). The bow/stern transition is the hull's own shape,
+    judged against the photographs: it moved to #259 with the visual items.
+- [x] **SkiErg pole length.** The pole is 83 % of stature, as FIS
   measures it, built in Phase 5 because the SkiErg pull depends on it
   ([Layer C design, decision 3](../../../docs/blender-phase5-layer-c-design.md#the-decided-law)
   has the figures, the sources and the test). Left for this phase: look at
   the longer pole in the hero views, and fit the drawn pole (grip, strap,
   basket) to it. A redrawn strap moves the solver's length with it.
-- [ ] Record values, coordinate spaces, reference basis and justified bounds
+  - Mismatch recorded first, on the scene's run-time fit of the V3 leaves:
+    the shaft and basket were the web's leaves stretched to the length; the
+    spike ran 7.0 mm past the solver's tip, into the snow; the basket's
+    plate was drawn 2.3–7.0 mm above the tip, where the solver puts the
+    basket 26 mm above it.
+  - Fitted in Blender 5: `authored/ski-pole.glb` (`tools/blender/ski_pole.py`,
+    `cargo xtask blender ski-pole`, 704 triangles, byte-identical over three
+    builds). The V3 grip is carried at the size the scene drew it, so the
+    strap ring is where the solver's length ends (1.557077 m from the tip
+    to its top, 83 % of 1.875996 m); the shaft ends at the solver's tip and
+    the basket's plate stands `POLE_BASKET_RISE` above it. The scene draws
+    each leaf at the pole's root, unscaled, and hides the V3 leaves.
+  - Tested: `ski_pole::validate_ski_pole` (in `build.rs` and its unit
+    tests) and `the_skierg_pole_is_83_percent_of_stature`, which checks the
+    drawn tip, strap top and basket against the solver's placements over a
+    whole cycle, to 1 µm. The SkiErg grip surface's pinned length moved
+    from 117.00 to 116.99 mm (the grip stored in float32, 2 nm, at the
+    0.01 mm truncation); its closure fingerprint is unchanged.
+  - **Open:** the strap ring lies inside the grip body, 40.5 mm below the
+    grip's top, where a real strap leaves the grip. Moving it there would
+    shorten the solver's pole by about 40.5 mm and change the pull; not done.
+  - Looking at the longer pole in the hero views moved to #259.
+- [x] Record values, coordinate spaces, reference basis and justified bounds
   over the relevant replay phases. Re-verify the final rendered-skin contact
   acceptance established in Phase 5, including SkiErg and BikeErg controls.
   Passing collision tests is necessary but not sufficient.
+  - Values, spaces and bounds: the final table below, in the rig's frame
+    (metres, y up from the waterline at rest, z toward the stern); every
+    bound's source is in
+    [Hero-fit bounds](../../../docs/blender-phase6-references.md#hero-fit-bounds).
+    `cargo xtask hero-fit` exits 1 and
+    `the_athlete_fits_the_boat_inside_every_bound` (a release-build test,
+    like the pose budget) fails on a row outside its bound.
+  - Contact, on all three sports, in `athlete_body.rs`:
+    `the_hands_close_on_every_step` (each hand within 0.5 mm of the drawn
+    grip on all 2,001 steps: the shell's sculls, the authored pole's grip,
+    the V3 hood), `the_grip_seats_the_recorded_digits` (5, 4 and 4 digits
+    seated on each hand), `the_skin_carries_the_body_and_the_grip`,
+    `the_skierg_poles_stay_rigid_and_planted_baskets_stay_put`,
+    `the_skierg_pole_is_83_percent_of_stature`, and the new
+    `the_soles_reach_their_targets_on_every_step` (each sole within 0.5 mm
+    of its target). These hold the solve's closure on the drawn surfaces.
+  - The final rendered-skin contact re-verification moved to #259 "Final
+    check", with the posed skin's flesh at the contacts, which is open there
+    (Layer C). The tests above are the numerical part that stays here.
+
+### Final table (2026-12-11)
+
+`cargo xtask hero-fit` on the fitted boat. The bounded rows; the unbounded
+rows and their reasons are in
+[Hero-fit bounds](../../../docs/blender-phase6-references.md#hero-fit-bounds).
+
+| Measure | catch | mid-drive | finish | half slide | Bound | Verdict |
+|---|---|---|---|---|---|---|
+| hip skin to the gunwales' inner face, left / right | 0.0315 / 0.0324 | 0.0088 / 0.0091 | 0.0108 / 0.0129 | 0.0116 / 0.0122 | ≥ 0 | pass |
+| hull length | 7.800 | 7.800 | 7.800 | 7.800 | 7.08–8.645 | pass |
+| seat top above the water | 0.050 | 0.050 | 0.050 | 0.050 | 0.04–0.06 | pass |
+| lowest skin over the seat pad, pressed in | 0.0055 | 0.0301 | 0.0305 | 0.0237 | ≥ 0 | pass |
+| seat top above the heel cups | 0.156 | 0.156 | 0.156 | 0.156 | 0.15–0.18 | pass |
+| slide rail spacing, centres | 0.165 | 0.165 | 0.165 | 0.165 | 0.165–0.28 | pass |
+| lowest foot skin above the floor, left / right | 0.0194 / 0.0192 | 0.0003 / 0.0003 | 0.0001 / 0.0001 | 0.0019 / 0.0019 | ≥ 0; ≤ 0.002 at the finish | pass |
+| sole skin to the footboard's face, left / right | 0.0002 / 0.0002 | 0.0019 / 0.0019 | 0.0019 / 0.0019 | 0.0020 / 0.0020 | ≥ 0; ≤ 0.002 at the finish | pass |
+| footboard angle from horizontal (°) | 42.00 | 42.00 | 42.00 | 42.00 | 38–42 | pass |
+| heel's lowest skin to its cup's centre, in plan | 0.007 | 0.003 | 0.003 | 0.003 | ≤ 0.033 at the finish | pass |
+| oarlock span | 1.600 | 1.600 | 1.600 | 1.600 | 1.59–1.60 | pass |
+| gate height, seat top to the swivel's sill | 0.170 | 0.170 | 0.170 | 0.170 | 0.16–0.18 | pass |
+| swivel's sill above the water | 0.220 | 0.220 | 0.220 | 0.220 | 0.21–0.23 | pass |
+| inboard | 0.880 | 0.880 | 0.880 | 0.880 | 0.88–0.90 | pass |
+| oar length | 2.890 | 2.890 | 2.890 | 2.890 | 2.88–2.90 | pass |
+| handle overlap, oars square | 0.160 | 0.160 | 0.160 | 0.160 | 0.12–0.20 | pass |
+| shoulder to grip over arm length | 0.877 | 0.944 | 0.512 | 0.926 | ≤ 1 | pass |
+
+Over the whole stroke, every 20th step: the feet's least clearance to the
+floor 0.0001 m (step 1100), to the footboard 0.0002 m (step 0), and no leg
+or foot vertex inside the riggers, stretcher hardware, footboard, heel cups
+or slide rails. The seat's four rollers stay on their rails over the whole
+travel, the least margin 0.0120 m (at the catch, seat z 0.26).
+
+The hull's beam is measured and not bounded in this pull request: 0.464 m
+at its greatest (no builder publishes that figure) and 0.459 m at the
+waterline, against the 0.251–0.28 m that builders publish for singles. That
+is a recorded mismatch: the mid-body sections are wide to the keel. The
+reshape, with the 0.251–0.28 m bound, is the next pull request of the stack.
 
 ## Real-world visual acceptance
+
+Moved to [#259](https://github.com/shenghaoc/rowplay-qt/issues/259),
+"Final check" (2026-12-11), with the reference set above. Phase 6 ends on
+its numerical acceptance; these are judged after all phases.
 
 - [ ] Compare the Qt chase camera against real single-scull reference
   photography at catch, finish and recovery at half slide. Use several
   athletes/body types, record source URLs/provenance and account for camera
   perspective rather than tuning anatomy to a single photograph.
-  - The reference set and the matched captures are in place (above); the
-    comparison itself waits for the final athlete.
-- [ ] Treat photographs as calibration evidence only: do not vendor them as
+  - The reference set and the matched captures are in place (above).
+    Moved to #259.
+- [x] Treat photographs as calibration evidence only: do not vendor them as
   runtime assets, trace copyrighted silhouettes, reproduce branding, clone
   one athlete or model one manufacturer's shell exactly.
+  - Held: the repository holds links and judged cameras only, no
+    photograph; the rule goes with the comparison to #259.
 - [ ] Answer with measured and visual evidence: **Does the athlete/equipment
   relationship plausibly read as a real single scull?** Retain ordinary replay
   views alongside close-ups and numerical checks; establish hero-system
   visual acceptance in Qt, not just a Blender render or collision pass.
+  - Moved to #259.
 
 ## Correction order and shell constraints
 
@@ -268,18 +356,67 @@ divergence from the web, recorded in `docs/source-map.md`.
 2. Re-evaluate the Phase 2 shell against the final athlete.
 3. Modify the shell only if a real mismatch remains.
 
-- [ ] If the shell needs adjustment, retain 7.8 m overall length and grip
+- [x] If the shell needs adjustment, retain 7.8 m overall length and grip
   semantics; the rig follows the bounds above (decided 2026-12-08). Do not
   uniformly widen the complete hull: reshape the mid-body/cockpit sections
   while preserving bow/stern slenderness. Record the actual mismatch first.
-- [ ] Recheck the complete athlete/seat/rails/stretcher/cockpit/riggers/
+  - The mismatches, as `cargo xtask hero-fit` found them on #230's fit, and
+    the layer each was fixed in:
+    1. Rig: the moving group rode the web's vertical cue, lifting the
+       wheels up to 4 mm off the rails and the seat to 0.148 m over the
+       heel cups at the catch, under the 0.15 m bound. `seat_y` is 0; the
+       cue still bobs boat and athlete together.
+    2. Rig: the foot target stood 0.181 m over the floor, holding the heels
+       55 mm above it and the soles 47–56 mm off the footboard.
+       `ROW_FOOT_OVER_FLOOR` is 0.1265 m.
+    3. Rig: the foot target, 0.75 m along, lay beyond the straight leg's
+       reach, 16 mm at the new height (7 mm at the web's).
+       `ROW_FOOT_ALONG` is 0.733 m;
+       `the_soles_reach_their_targets_on_every_step` holds it.
+    4. Cockpit: the slide rails were 156 mm apart, under the 165–280 mm
+       bound, and the calves passed into them. They are 165 mm apart and
+       lower (their top 15 mm over the seat's origin, was 48 mm), with the
+       seat's wheels on them, before and behind the pad.
+    5. Cockpit: the footboard stood at 43.11°, over the 38–42° bound, and
+       the heel cups lay away from the heels. The board is at 42.00° and the
+       cups at the heels (0.003 m in plan at the finish).
+    6. Athlete, not fixed: the foot is rigid, so at the catch its toe dips
+       about 1.4 mm under the sole's plane; the board sits 1.6 mm under it
+       to clear. A toe joint, in the athlete, is the real fix.
+  - Shell: the hull's mid-body is unchanged (no row failed against it),
+    the 7.8 m length and the grip semantics too. The cockpit parts above
+    (the rails, the seat's wheels, the footboard and the soles' plane, the
+    heel cups) are the only shell changes. The slide rails run where the app
+    places the seat (the carriage's z offset, −0.14 m, included), and their
+    stands top out at the rail's running surface. The waterline beam is out
+    of the builders' range (above); its reshape is the next pull request.
+- [x] Recheck the complete athlete/seat/rails/stretcher/cockpit/riggers/
   equipment relationship after any change, especially hand/grip and hand/pole
   contact. Preserve replay state, timing and frame truth.
-- [ ] Record numerical tables, real-photo provenance, same-state Qt captures,
+  - The final table above and the contact tests above, on the final tree.
+    The frame stays 241 floats (225, plus ADR 0025's 16-float deformation
+    block); the pole changes only the values of its three leaf slots, which
+    now each carry the pole's root, not the layout. Replay state and timing
+    are untouched.
+- [x] Record numerical tables, real-photo provenance, same-state Qt captures,
   visual acceptance, applicable local/runtime checks and updated project
   records. Carry any unresolved finding explicitly; do not hide it in water
   effects.
+  - Recorded here: the tables, the photographs' provenance (reference set),
+    the bounds' sources, the checks run (the pull request lists them) and
+    the project records (`ASSET_PROVENANCE.md`, `docs/source-map.md`,
+    `docs/roadmap.md`).
+  - Same-state captures and visual acceptance moved to #259.
+  - Carried, unresolved: the shoulders past their range after the finish
+    and their corrective shape's share (#259); the rigid foot's toe dip;
+    the pole's strap ring inside the grip (#259's known departures); the
+    waterline beam, 0.459 m against 0.251–0.28 m, reshaped in the next pull
+    request of the stack.
 
-Exit: the final hero system passes both numerical and real-world visual
-acceptance, with Phase 5 contact acceptance re-verified. Wake, foam, spray and
-final water polish start only afterward in [Phase 7](../blender-07-water-polish/tasks.md).
+Exit: the final hero system passes numerical acceptance, with Phase 5's
+numerical contact tests passing on it, and merges. Real-world visual
+acceptance and the final rendered-skin contact re-verification are #259's
+"Final check", after all phases. Wake, foam, spray and final water
+polish start in [Phase 7](../blender-07-water-polish/tasks.md) once Phase
+6's numerical acceptance has merged; they do not wait for the visual
+acceptance.

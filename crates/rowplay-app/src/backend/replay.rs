@@ -31,9 +31,8 @@ use rowplay_viewmodel::replay::course::{
     AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Placement, accents, advance_anim_phase, place,
 };
 use rowplay_viewmodel::replay::equipment::{
-    PoleLeafFit, crank_rotation, layout_json as equipment_layout_json, pole_leaf_fits,
-    pole_leaf_position, pole_rotation, pole_visual_rotation, roll_rotation, wheel_rotation,
-    write_rower_frame, yaw_rotation,
+    crank_rotation, layout_json as equipment_layout_json, pole_rotation, pole_visual_rotation,
+    roll_rotation, wheel_rotation, write_rower_frame, yaw_rotation,
 };
 use rowplay_viewmodel::replay::frame;
 use rowplay_viewmodel::replay::grip::{athlete_grip_table, warped_cycle};
@@ -116,7 +115,6 @@ pub struct ReplayBackend {
     /// so a frame named `stepN.png` is the same sample as guard step N.
     /// −1 (default) uses the loaded workout's timeline.
     guard_cycle_step: i64,
-    pole_fits: [Option<PoleLeafFit>; 3],
     /// The loaded workout and its rival. The view-model's [`Race`] decides
     /// which rival may join and when it leaves; this object only shows it.
     race: Option<Race>,
@@ -283,8 +281,7 @@ impl Default for ReplayBackend {
                 }
                 Err(_) => (None, load_state, error_text),
             };
-        let equipment_layout = equipment_layout_json(&assets::leaf_bounds);
-        let pole_fits = pole_leaf_fits(&assets::leaf_bounds);
+        let equipment_layout = equipment_layout_json();
 
         let mut backend = ReplayBackend {
             asset_mode: assets::ASSET_MODE.to_owned(),
@@ -319,7 +316,6 @@ impl Default for ReplayBackend {
             shadow_target_height: f64::from(palette::SHADOW_TARGET_HEIGHT),
             athlete,
             solver,
-            pole_fits,
             race: None,
             camera: CameraState::new(Sport::Rower),
             closeup_camera: false,
@@ -1566,15 +1562,10 @@ impl ReplayBackend {
                             f[at + i] = pole_pos[i] as f32;
                         }
                         write_quat(f, at + 3, pole_rot);
-                        // Pack the three pole leaf positions.
-                        for (li, leaf_fit) in self.pole_fits.iter().enumerate() {
-                            let fit_pos = match leaf_fit {
-                                Some(fit) => fit.position,
-                                None => [0.0; 3],
-                            };
-                            let leaf_rot = if li < 2 { visual } else { pole_rot };
-                            let leaf_pos = pole_leaf_position(pole_pos, leaf_rot, fit_pos);
-                            write_vec3(f, leaves_at + li * 3, leaf_pos);
+                        // The three pole leaves: the authored pole draws each
+                        // in the pole's frame, so each stands at its root.
+                        for leaf in 0..3 {
+                            write_vec3(f, leaves_at + leaf * 3, pole_pos);
                         }
                     }
                 }
@@ -1670,14 +1661,8 @@ impl ReplayBackend {
                             };
                             write_quat(gf, visual_at, visual);
                             write_quat(gf, pole_at + 3, pr);
-                            for (leaf_idx, fit) in self.pole_fits.iter().enumerate() {
-                                if let Some(fit) = fit {
-                                    let leaf_rot = if leaf_idx < 2 { visual } else { pr };
-                                    let lp = pole_leaf_position(pole.root, leaf_rot, fit.position);
-                                    for i in 0..3 {
-                                        gf[leaves_at + leaf_idx * 3 + i] = lp[i] as f32;
-                                    }
-                                }
+                            for leaf in 0..3 {
+                                write_vec3(gf, leaves_at + leaf * 3, pole.root);
                             }
                         }
                     }

@@ -41,8 +41,9 @@ pub const ATHLETE_STATURE: f64 = 1.875_996_112_823;
 pub const POLE_STATURE_SHARE: f64 = 0.83;
 /// How far the drawn strap's highest point lies below the hand's channel
 /// centre, along the shaft (m): the top of the strap ring of
-/// `equipment:ski:pole-grip` as the scene fits it into the pole. The
-/// viewmodel's athlete tests measure it on the drawn grip and pin it.
+/// `equipment:ski:pole-grip` in the drawn pole
+/// (`assets/replay/authored/ski-pole.glb`). `build.rs` and the viewmodel's
+/// athlete tests measure it on the drawn grip.
 pub const POLE_STRAP_BELOW_GRIP_CENTRE: f64 = 0.007_533_948;
 /// The pole's length as FIS measures it (m): from the tip to the strap's
 /// highest attachment, [`POLE_STATURE_SHARE`] of [`ATHLETE_STATURE`].
@@ -51,6 +52,10 @@ pub const POLE_FIS_LENGTH: f64 = POLE_STATURE_SHARE * ATHLETE_STATURE;
 /// hand's channel centre, which lies [`POLE_STRAP_BELOW_GRIP_CENTRE`] above
 /// the strap's highest point. The web's is 1.37 m.
 pub const POLE_LENGTH: f64 = POLE_FIS_LENGTH + POLE_STRAP_BELOW_GRIP_CENTRE;
+/// How far up the shaft from the tip the basket sits (m): where the solver
+/// places the basket, and the mid-plane of the drawn basket's rim
+/// (`assets/replay/authored/ski-pole.glb`).
+pub const POLE_BASKET_RISE: f64 = 0.026;
 /// Basket plant lateral offset outside the ski pair (m).
 pub const POLE_PLANT_LATERAL_OFFSET: f64 = 0.46;
 /// Basket plant forward offset ahead of the athlete's centre (m).

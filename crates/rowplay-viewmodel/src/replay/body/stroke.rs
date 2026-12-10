@@ -84,7 +84,7 @@ const POLE: f64 = geometry::SKI_POLE_LENGTH;
 /// The snow's height in the rig's frame.
 const SNOW: f64 = geometry::SKI_CONTACT_Y;
 /// How far up the shaft the basket sits from the tip, metres.
-const BASKET_RISE: f64 = 0.026;
+const BASKET_RISE: f64 = rowplay_core::replay::ski_equipment::POLE_BASKET_RISE;
 
 /// `a` toward `b` by `f`.
 fn lerp(a: [f64; 3], b: [f64; 3], f: f64) -> [f64; 3] {

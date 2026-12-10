@@ -16,6 +16,7 @@ Source `.envrc` for Qt 6.11.2, then:
 ```sh
 cargo xtask blender assets        # the whole authored pack
 cargo xtask blender shell         # the shell and oars alone (Phase 2)
+cargo xtask blender ski-pole      # the SkiErg pole alone (Phase 6)
 cargo xtask blender water         # the water normal alone (Phase 3)
 cargo xtask blender environment   # export the environment from its .blend (Phase 3)
 cargo xtask blender dressing      # export the course dressing from its .blend (Phase 4)
@@ -160,6 +161,21 @@ macOS; two independent builds there were byte-identical. The
 previews are `build/previews/shell-contact-sheet.png` (top, side, front and
 three-quarter views, posed as the app clones the oars) and
 `build/previews/shell-details.png` (close-ups).
+
+## SkiErg pole (Phase 6)
+
+`ski_pole.py` (procedural) draws the SkiErg pole at the solver's length,
+under the V3 pack's three pole leaves' names and roles. The grip is the V3
+pack's grip leaf, read from `rowplay-rigs-v3.glb` and carried at the size
+the scene used to fit it to, strap ring included; the shaft runs from the
+hand's channel centre to the solver's tip, and the basket's plate stands
+`POLE_BASKET_RISE` (26 mm) above the tip. Each leaf's origin is the channel
+centre, so the scene draws it at the pole's root, unscaled. `validate()`
+refuses a pole whose tip, strap top, basket or FIS length (tip to strap
+top, 83 % of the athlete's stature) is off, and `build.rs` checks the GLB
+again through `ski_pole::validate_ski_pole`. Budget: 2,000 triangles (704
+drawn). `cargo xtask blender ski-pole` rebuilds it and re-pins it in
+`MANIFEST.json` (`skiPole`).
 
 ## Environment and water (Phase 3)
 
