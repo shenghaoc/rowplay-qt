@@ -351,9 +351,10 @@ mod tests {
             (c.left_hand[0] + c.right_hand[0]).abs() < 1e-9
                 && (c.left_hand[1] - c.right_hand[1]).abs() < 1e-9
         );
-        // 0.1303 above the heel cups' floor, 0.105 under the water; half
-        // the 0.13 shoe centres less the landmark's 0.0065 inboard.
-        assert!((c.left_foot[1] - 0.0253).abs() < 1e-12);
+        // 0.1303 above the heel cups' floor, 0.1155 − 0.155 = −0.0395 under
+        // the water: 0.0908; half the 0.13 shoe centres less the landmark's
+        // 0.0065 inboard.
+        assert!((c.left_foot[1] - 0.0908).abs() < 1e-12);
         assert!((c.left_foot[0] + 0.0585).abs() < 1e-12);
         assert!((c.left_foot[2] - 0.733).abs() < 1e-12);
         // Pelvis values are covered by the composed pose tests below.

@@ -342,10 +342,16 @@ mod current {
     /// not on the ISB angle: with the wrist extended 37.65 degrees, the
     /// lean reads as 42.14 of ulnar deviation.
     ///
-    /// The rower's figures are the real rig's on the fitted cockpit
-    /// (2026-12-11).
+    /// The rower's figures are the real rig's on the hull floating with
+    /// its load (2026-12-11). Its pins stand 0.0555 m higher over the water
+    /// than on the rigging's seat height, so the oars pitch further to bury
+    /// the blades and the handles ride higher: just after the finish, on 23
+    /// steps, the wrists pass the ulnar range's 51 degrees, to 54.82, and
+    /// reach 3.20 of radial deviation (tracked in #259). They were inside
+    /// the range at every step at the rigging's seat height, and on pins
+    /// 10 mm higher than these they reached 61.90 on 49 steps.
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
-        (Sport::Rower, [63.49, 0.0, 7.54, 47.60], 0),
+        (Sport::Rower, [64.12, 0.0, 3.20, 54.82], 23),
         (Sport::Skierg, [46.85, 56.06, 27.84, 45.39], 0),
         (Sport::Bike, [0.0, 37.65, 0.0, 42.14], 0),
     ];
@@ -368,7 +374,7 @@ mod current {
     /// outside the published range, as inclusive ranges. Recorded, not
     /// accepted, like `WRISTS`.
     pub const FOREARMS: [(Sport, [f64; 2], Steps); 3] = [
-        (Sport::Rower, [75.68, 160.38], &[]),
+        (Sport::Rower, [72.79, 152.24], &[]),
         (Sport::Skierg, [3.46, 91.37], &[]),
         (Sport::Bike, [49.93, 54.78], &[]),
     ];
@@ -378,11 +384,13 @@ mod current {
     /// published range; and the arm-steps of 4002 raised too little to
     /// read (`LEAST_ELEVATION`). Recorded, not accepted, like `WRISTS`.
     ///
-    /// The rower's passes the range just after the finish on the fitted
-    /// cockpit, by 13.1 degrees of internal rotation (2026-12-11, tracked in
-    /// #259).
+    /// The rower's passes the range just after the finish on the floating
+    /// hull, to 79.92 degrees of internal rotation on 56 steps (799-854),
+    /// every arm-step read (2026-12-11, tracked in #259). With the pins at
+    /// the rigging's seat height it reached 83.18, and on pins 10 mm higher
+    /// than these 75.79 on 34 steps.
     pub const SHOULDERS: [(Sport, [f64; 2], Steps, usize); 3] = [
-        (Sport::Rower, [-46.09, 83.18], &[(794, 870)], 46),
+        (Sport::Rower, [-43.78, 79.92], &[(799, 854)], 0),
         (Sport::Skierg, [-79.67, 16.87], &[], 632),
         (Sport::Bike, [-44.16, -26.24], &[], 0),
     ];

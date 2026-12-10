@@ -476,7 +476,7 @@ mod tests {
                 .collect();
             got.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-6)
         };
-        assert!(near(&layout["oarInstances"][1], [0.80, 0.2956, 0.28]));
+        assert!(near(&layout["oarInstances"][1], [0.80, 0.3511, 0.28]));
         assert!(near(&layout["skiInstances"][0], [-0.15, 0.0, 0.16]));
         let front = layout["wheelInstances"][0][2].as_f64().expect("front z");
         let rear = layout["wheelInstances"][1][2].as_f64().expect("rear z");
