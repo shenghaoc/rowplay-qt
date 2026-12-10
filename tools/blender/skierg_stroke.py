@@ -85,8 +85,8 @@ POLE_PIVOT = {'Left': (0.0, 22.21), 'Right': (0.0, 20.69)}
 # The highest point of the hands in the recovery: this far above the eyes,
 # metres (an authoring choice: "at about eye level or slightly above").
 TOP_ABOVE_EYES = 0.03
-# rig_pose::SKI_HEAD_GAZE_COUNTER_TILT, applied to the thorax's inclination
-# (an inference: no source gives the head).
+# The head's counter-tilt against the thorax's inclination, rowplay's
+# SKI_HEAD_GAZE_COUNTER_TILT (an inference: no source gives the head).
 HEAD_COUNTER_TILT = 0.38
 
 DEG = math.pi / 180

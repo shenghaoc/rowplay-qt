@@ -13,10 +13,7 @@
 //! relative (ground at `y = 0`, travel along `+z`).
 
 use crate::models::Sport;
-use crate::replay::motion_graph::{
-    SKI_POLE_APPROACH_START_CYCLE, SKI_POLE_OFF_CYCLE, sample_bike_motion_graph,
-    sample_rower_motion_graph, sample_skier_motion_graph,
-};
+use crate::replay::motion_graph::{sample_bike_motion_graph, sample_rower_motion_graph};
 use crate::replay::stroke_model::StrokePose;
 
 /// Common torso / head / limb joint targets shared by all sports (Studio
@@ -175,11 +172,6 @@ pub const ROW_PELVIS_PITCH_FINISH: f64 = -0.105;
 pub const ROW_SHOE_PITCH_CATCH: f64 = -35.0 * std::f64::consts::PI / 180.0;
 /// See [`ROW_SHOE_PITCH_CATCH`].
 pub const ROW_SHOE_PITCH_FINISH: f64 = -42.0 * std::f64::consts::PI / 180.0;
-/// SkiErg pelvis counter-tilt and head gaze counter-tilt per unit of hip
-/// hinge (web `SKI_PELVIS_COUNTER_TILT`, `SKI_HEAD_GAZE_COUNTER_TILT`).
-pub const SKI_PELVIS_COUNTER_TILT: f64 = 0.14;
-/// See [`SKI_PELVIS_COUNTER_TILT`].
-pub const SKI_HEAD_GAZE_COUNTER_TILT: f64 = 0.38;
 /// BikeErg aero spine lean and the head's gaze compensation (web
 /// `BIKE_AERO_SPINE_LEAN`, `BIKE_HEAD_GAZE_COMPENSATION`).
 pub const BIKE_AERO_SPINE_LEAN: f64 = 0.8;
@@ -209,18 +201,6 @@ fn rower_body(swing: f64, set: f64, bob: f64, legs: f64) -> BodyPose {
         neck: Attitude::pitch(-pitch * 0.08),
         head: Attitude::pitch(-pitch * 0.32 - 0.02 + bob * 0.12),
         feet: [Attitude::pitch(shoe); 2],
-    }
-}
-
-/// The SkiErg trunk (web `animate`): the torso hinges forward with the hip
-/// hinge, the pelvis and the gaze counter-tilt against it. The feet stand
-/// level.
-fn skierg_body(torso_pitch: f64, hinge: f64) -> BodyPose {
-    BodyPose {
-        pelvis: Attitude::pitch(-hinge * SKI_PELVIS_COUNTER_TILT),
-        torso: Attitude::pitch(torso_pitch),
-        head: Attitude::pitch(-hinge * SKI_HEAD_GAZE_COUNTER_TILT),
-        ..BodyPose::default()
     }
 }
 
@@ -303,49 +283,13 @@ pub struct RowerRigPose {
     pub arm_draw: f64,
 }
 
-/// SkiErg rig pose (Studio `ReplaySkiErgRigPose`).
+/// SkiErg rig pose: where the reference strokes are sampled and blended.
+/// The SkiErg's pose itself is the clips' (ADR 0022's amendment of
+/// 2026-12-10).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SkiErgRigPose {
-    /// Common athlete joint angles.
-    pub joints: AthleteJointPose,
-    /// The trunk and feet the athlete is posed from.
-    pub body: BodyPose,
-    /// Hip compression, 0 = tall, 1 = fully compressed.
-    pub hip_compression: f64,
-    /// Pelvis carry height in rig root space (web
-    /// `renderer3dSkiAvatar.animate` `upper.position.y` — the pinned
-    /// `SKI_STANDING_PELVIS_Y - kneeFlex·0.11 + rebound·0.045`).
-    pub pelvis_y: f64,
-    /// Pelvis forward carry (`upper.position.z` = `hipHinge · 0.055`).
-    pub pelvis_z: f64,
-    /// Pelvis local counter-tilt in the upper frame (web `hips.rotation.x`
-    /// = `-hipHinge · SKI_PELVIS_COUNTER_TILT 0.14`). Applied on top of
-    /// the torso hinge, this keeps the pelvis less pitched forward than
-    /// the torso — the same connected-spine cue the web comments name.
-    pub hip_counter_tilt: f64,
-    /// Pole rotation angle.
-    pub pole_rotation: f64,
-    /// The carried pole's free-flight attitude, radians from horizontal
-    /// (web `poleAngle = degToRad(80 − poleSweep·57)`): steep ~80° at the
-    /// plant, ~23° at pole-off. Drives the free-tip vertical/horizontal
-    /// split in `pose::skierg_targets`, replacing the Studio
-    /// `pole_rotation` approximation.
-    pub pole_attitude: f64,
-    /// 0..1 closure of the basket-to-course contact channel.
-    pub pole_contact: f64,
-    /// The pole's free-flight attitude term (web `poleLift`): snow
-    /// clearance above the plant height, fading in after pole-off.
-    pub pole_lift: f64,
-    /// 0..1 release: 1 while the pole is in free flight outside the early
-    /// release fade (web `poleFlight`).
-    pub pole_flight: f64,
-    /// Raw `poleSweep` motion channel (0..1), for the per-phase arm-bend
-    /// hint (web `solveSkierElbowDirection`).
-    pub pole_sweep: f64,
-    /// Raw `elbowLoad` motion channel (0..1), for the hint's lateral floor.
-    pub elbow_load: f64,
-    /// Cycle fraction within the current stroke, for the hint's press /
-    /// recovery branch (web `solveSkierElbowDirection` keys on `cycle`).
+    /// Cycle fraction within the current stroke, 0 at the plant: where the
+    /// reference strokes are sampled.
     pub cycle_frac: f64,
     /// Metres the athlete travels over this stroke, at an even speed: how
     /// far back a planted tip moves in the rig's frame over one cycle.
@@ -354,51 +298,6 @@ pub struct SkiErgRigPose {
     /// ([`StrokePose::blend_meters`]): this stroke's in the poling phase,
     /// easing toward the next stroke's through the recovery.
     pub blend_meters: f64,
-    /// 1 inside the early-release window after pole-off (cyc in
-    /// `[SKI_POLE_OFF_CYCLE, SKI_POLE_OFF_CYCLE + 0.05)`) where the dead
-    /// plant's attitude influence fades out; 1 elsewhere. Multiplies the
-    /// direction blend so the carried shaft releases from the retired
-    /// plant smoothly (web `releaseFade`).
-    pub release_fade: f64,
-    /// Yaw of the plant anchor since the catch, radians (web
-    /// `setPlantTipWorld`'s `courseTurn`): the plant is fixed in course
-    /// space at the catch, so in rig-local its lateral/forward offset
-    /// rotates by this about the rig origin. ~0.013 rad per cycle at 8 m
-    /// strokes on the 1 km loop (a measured 0.240 → 0.235 `z` drift).
-    pub plant_course_turn: f64,
-    /// Forward coordinate of the course-anchored plant model that only
-    /// the Studio contract tests read; the rendered plant takes
-    /// [`Self::plant_course_turn`] instead.
-    pub plant_basket_z: f64,
-    /// Preferred hand height: the web's shoulder-arc hand path evaluated in
-    /// the hinging torso frame (the web's clip keys its hands along it).
-    pub preferred_hand_y: f64,
-    /// Preferred hand forward offset (see `preferred_hand_y`).
-    pub preferred_hand_z: f64,
-    /// Shoulder height in the same hinging torso frame.
-    pub shoulder_y: f64,
-    /// Shoulder forward offset.
-    pub shoulder_z: f64,
-}
-
-impl SkiErgRigPose {
-    /// The plant anchor's forward coordinate in rig-local, accounting for
-    /// the course-turn rotation since plant (web `setPlantTipWorld`:
-    /// `z = localX·sin(−courseTurn) + localZ·cos(−courseTurn)` with
-    /// `localX = side·polePlantLateral`, `localZ = polePlantForwardOffset`).
-    #[must_use]
-    pub fn plant_course_turn_z(&self, side: f64) -> f64 {
-        side * ski_proportions::SKI_PLANT_LATERAL * self.plant_course_turn.sin()
-            + ski_proportions::POLE_PLANT_FORWARD_OFFSET * self.plant_course_turn.cos()
-    }
-
-    /// The plant anchor's lateral coordinate under the same rotation
-    /// (`x = localX·cos(−courseTurn) − localZ·sin(−courseTurn)`).
-    #[must_use]
-    pub fn plant_course_turn_x(&self, side: f64) -> f64 {
-        side * ski_proportions::SKI_PLANT_LATERAL * self.plant_course_turn.cos()
-            - ski_proportions::POLE_PLANT_FORWARD_OFFSET * self.plant_course_turn.sin()
-    }
 }
 
 /// A pedal position relative to the bottom bracket (Studio
@@ -442,29 +341,16 @@ pub enum SportRigPose {
 }
 
 impl SportRigPose {
-    /// The trunk and feet the athlete is posed from.
+    /// The trunk and feet the athlete is posed from; none for the SkiErg,
+    /// whose trunk is its reference strokes'.
     #[must_use]
-    pub const fn body(&self) -> &BodyPose {
+    pub const fn body(&self) -> Option<&BodyPose> {
         match self {
-            SportRigPose::Rower(rig) => &rig.body,
-            SportRigPose::SkiErg(rig) => &rig.body,
-            SportRigPose::Bike(rig) => &rig.body,
+            SportRigPose::Rower(rig) => Some(&rig.body),
+            SportRigPose::SkiErg(_) => None,
+            SportRigPose::Bike(rig) => Some(&rig.body),
         }
     }
-}
-
-/// Studio `ReplaySkiGripContract.AthleteProportions` — the reach the ski
-/// hand path is fitted inside, and where the pole plants ahead of the feet.
-pub mod ski_proportions {
-    /// Upper arm length, metres.
-    pub const UPPER_ARM_LENGTH: f64 = 0.49;
-    /// Forearm length, metres.
-    pub const FOREARM_LENGTH: f64 = 0.47;
-    /// Forward offset of the planted basket from the rig root, metres.
-    pub const POLE_PLANT_FORWARD_OFFSET: f64 = 0.24;
-    /// Lateral offset of the planted basket, just outside the ski (web
-    /// `SKI_ATHLETE_PROPORTIONS.polePlantLateralOffset`).
-    pub const SKI_PLANT_LATERAL: f64 = 0.46;
 }
 
 /// Studio `ReplayBikeGripContract` frame geometry (real road geometry).
@@ -592,169 +478,10 @@ fn solve_rower(pose: &StrokePose) -> RowerRigPose {
 }
 
 fn solve_skierg(pose: &StrokePose) -> SkiErgRigPose {
-    let graph = sample_skier_motion_graph(pose);
-    let press = unit(graph.body.arm_press.value);
-    let hinge = unit(graph.body.pelvis_hinge.value);
-    let knees = unit(graph.body.knee_flex.value);
-    let elbow = unit(graph.body.elbow_load.value);
-    let pole_sweep = unit(graph.body.pole_sweep.value);
-    let arm_extension = unit(graph.body.arm_extension.value);
-    let pole_contact = unit(graph.contacts.pole_plant.value);
-    let hip_compression = unit(graph.body.torso_compression.value);
-    // Web `renderer3dSkiAvatar.animate` (pinned by
-    // `replay-rig-phase-parity.json` for skierg): the torso pitch is
-    // `SKI_NEUTRAL_TORSO_PITCH 0.055 + hipHinge · SKI_TORSO_HINGE_RANGE 0.56`,
-    // and the head counter-tilts locally by `-hipHinge · 0.38` so the gaze
-    // stays down-course while the torso hinges. Studio's `0.18 + 0.55·hinge`
-    // torso base and `torso_lean · 0.2` head derivation are op-for-op with
-    // Studio's `ReplayRigPose` and phase-inverted / off-scale against the web
-    // avatar the SkiErg scene actually mirrors (docs/parity-coverage.md
-    // ranking 2 records how they were caught).
-    let torso_lean = 0.055 + hinge * 0.56;
-    let head_local_pitch = -hinge * 0.38;
-    let hip_counter_tilt = -hinge * 0.14;
-    // `pose::skierg_targets` composes the pole carry as
-    // `carried = normalize([side·0.12, -cos(θ).max(0.18), sin(θ)])` with
-    // axes X=lateral, Y=up, Z=forward. `θ = 0` puts the pole straight down
-    // (`carried.y = -1`); `θ = -π/2` puts it straight back
-    // (`carried.z = -1`). The port's `pole_rotation` is therefore the
-    // pole's angle-from-vertical (with a negative sign so `sin(θ)`'s
-    // negativity carries the "back" direction directly).
-    //
-    // Web `renderer3dSkiAvatar.placePoleArms` (line 971) computes
-    // `poleAngle = degToRad(80 - poleSweep · 57)` — the angle from
-    // horizontal — with `desiredVertical = -sin(poleAngle) · POLE_LENGTH`
-    // and `horizontal = |cos(poleAngle)| · POLE_LENGTH`. Normalising the
-    // resulting `(courseRight·lateral·horizontal + courseForward·forward·horizontal, vertical)`
-    // gives `(0.04, -0.985, -0.17)` at the reach (mostly down) and
-    // `(0.20, -0.39, -0.90)` at the finish (mostly back).
-    //
-    // Studio's `-0.20 - poleSweep · 0.92` produces `(0.12, -0.98, -0.20)`
-    // at the reach and `(0.12, -0.44, -0.90)` at the finish under the
-    // port's composition — same direction, same phase as the web, within
-    // 1–3° of the exact `poleAngle - π/2` reparameterisation (the earlier
-    // "phase-inverted" reading was mine; Studio approximated the web here
-    // in a different frame). Kept as the Studio fallback beside the web law
-    // below (docs/parity-coverage.md).
-    let pole_rotation = -0.20 - pole_sweep * 0.92;
-    // Web `renderer3dSkiAvatar.placePoleArms` authors the carried pole's
-    // attitude directly from the technique phase (its line ~971):
-    // `poleAngle = degToRad(80 - poleSweep · 57)` measured from
-    // horizontal — steep ~80° at the plant, shallowest ~23° at pole-off,
-    // both on-snow measured; the rendered pole takes this web law, not the
-    // Studio approximation above.
-    let pole_attitude = (80.0 - pole_sweep * 57.0).to_radians();
-    let pole_lift = unit(graph.body.pole_lift.value);
-    let pole_flight = unit(graph.body.pole_flight.value);
-    // Web `releaseFade`: 1 − smoothstep(cyc, off, off+0.05) inside the
-    // early-release window only; 1 elsewhere.
-    let release_fade = if pose.cycle_frac > SKI_POLE_OFF_CYCLE
-        && pose.cycle_frac < SKI_POLE_APPROACH_START_CYCLE
-    {
-        let t = (pose.cycle_frac - SKI_POLE_OFF_CYCLE) / 0.05;
-        1.0 - smoothstep01(t)
-    } else {
-        1.0
-    };
-    // Web `setPlantTipWorld`: the plant is fixed at the catch in course
-    // space; in rig-local it rotates with the course turn since plant —
-    // `(distanceSincePlant / COURSE_LOOP_METERS) · τ`, distance measured
-    // from the plant cycle (current, or next when the approach window
-    // has begun). This replaces the retreating
-    // `POLE_PLANT_FORWARD_OFFSET − distanceSincePlant` model whose basket
-    // slid ~2 m rearward through every pull (the Phase 7.5 defect).
-    let index = pose.index as f64;
-    let plant_cycle = index
-        + if pose.cycle_frac >= SKI_POLE_APPROACH_START_CYCLE {
-            1.0
-        } else {
-            0.0
-        };
-    let current_cycle = index + pose.cycle_frac;
-    let distance_since_plant = (current_cycle - plant_cycle) * pose.stroke_meters.max(0.0);
-    let plant_course_turn = distance_since_plant / 1000.0 * std::f64::consts::TAU;
-    let plant_basket_z = ski_proportions::POLE_PLANT_FORWARD_OFFSET - distance_since_plant;
-    let shoulder_flex = 0.26 - press * 0.64;
-    let elbow_flex = elbow * 0.55 + (1.0 - arm_extension) * 0.16;
-    let leg_flex = knees * 0.24;
-
-    // Web-parity preferred hand path (`renderer3dSkiAvatar.skiPreferredHand`):
-    // a polar arc around the shoulder during pole contact and a Bezier return
-    // during recovery, authored in the hinging torso frame.
-    let rebound = unit(graph.accents.rebound.value);
-    let max_arm_reach = ski_proportions::UPPER_ARM_LENGTH + ski_proportions::FOREARM_LENGTH - 0.02;
-    let arm_reach = (0.72 - elbow * 0.28 + arm_extension * 0.08).min(max_arm_reach * 0.96);
-    let arm_angle = 0.56 - pole_sweep * 2.56;
-    let mut hand_local_y = 0.54 + arm_angle.sin() * arm_reach;
-    let mut hand_local_z = 0.05 + arm_angle.cos() * arm_reach;
-    if pose.cycle_frac > SKI_POLE_OFF_CYCLE {
-        // Recovery return: hands come forward close to the body then lift to
-        // the high reach. Endpoints reuse the polar formula at its boundary
-        // sweeps so the hand-off and the cycle seam stay continuous.
-        let t = 1.0 - unit(pole_sweep);
-        let off_y = 0.54 + (0.56_f64 - 2.56).sin() * arm_reach;
-        let off_z = 0.05 + (0.56_f64 - 2.56).cos() * arm_reach;
-        let reach_y = 0.54 + 0.56_f64.sin() * arm_reach;
-        let reach_z = 0.05 + 0.56_f64.cos() * arm_reach;
-        hand_local_y = cubic_bezier(off_y, 0.1, 0.48, reach_y, t);
-        hand_local_z = cubic_bezier(off_z, 0.2, 0.3, reach_z, t);
-    }
-    // Hinging torso frame: pelvis carry plus forward pitch; the shoulder
-    // rides the same frame so the rigid pole contact stays inside the arm's
-    // reach annulus the way the web does. Pelvis carry and torso pitch are
-    // the same authored values the web `animate` writes to `upper.position`
-    // and `upper.rotation.x`; `torso_lean` above is that pitch.
-    let pelvis_carry_y = 0.735 - knees * 0.11 + rebound * 0.045;
-    let pelvis_carry_z = hinge * 0.055;
-    let in_root_frame = |y: f64, z: f64| -> (f64, f64) {
-        (
-            pelvis_carry_y + y * torso_lean.cos() - z * torso_lean.sin(),
-            pelvis_carry_z + y * torso_lean.sin() + z * torso_lean.cos(),
-        )
-    };
-    let preferred_hand = in_root_frame(hand_local_y, hand_local_z);
-    let shoulder = in_root_frame(0.54, 0.05);
-
-    let joints = AthleteJointPose {
-        torso_lean: finite(torso_lean, 0.055),
-        torso_tilt: 0.0,
-        head_pitch: finite(head_local_pitch, 0.0),
-        shoulder_flex_l: finite(shoulder_flex, 0.0),
-        shoulder_flex_r: finite(shoulder_flex, 0.0),
-        elbow_flex_l: finite(elbow_flex, 0.0),
-        elbow_flex_r: finite(elbow_flex, 0.0),
-        hip_flex_l: finite(leg_flex, 0.0),
-        hip_flex_r: finite(leg_flex, 0.0),
-        knee_flex_l: finite(-leg_flex * 0.75, 0.0),
-        knee_flex_r: finite(-leg_flex * 0.75, 0.0),
-        ankle_dorsi_l: 0.0,
-        ankle_dorsi_r: 0.0,
-    };
-
     SkiErgRigPose {
-        joints,
-        body: skierg_body(torso_lean, hinge).finite_or(skierg_body(0.055, 0.0)),
-        hip_compression: finite(hip_compression, 0.0),
-        pelvis_y: finite(pelvis_carry_y, 0.735),
-        pelvis_z: finite(pelvis_carry_z, 0.0),
-        hip_counter_tilt: finite(hip_counter_tilt, 0.0),
-        pole_rotation: finite(pole_rotation, -0.1),
-        pole_attitude: finite(pole_attitude, 1.2),
-        pole_contact: finite(pole_contact, 0.0),
-        pole_lift: finite(pole_lift, 0.0),
-        pole_flight: finite(pole_flight, 0.0),
-        pole_sweep: finite(pole_sweep, 0.0),
-        elbow_load: finite(elbow, 0.0),
         cycle_frac: finite(unit(pose.cycle_frac), 0.0),
         stroke_meters: finite(pose.stroke_meters, 0.0).max(0.0),
         blend_meters: finite(pose.blend_meters, 0.0).max(0.0),
-        release_fade: finite(release_fade, 1.0),
-        plant_course_turn: finite(plant_course_turn, 0.0),
-        plant_basket_z: finite(plant_basket_z, 0.24),
-        preferred_hand_y: finite(preferred_hand.0, 0.66),
-        preferred_hand_z: finite(preferred_hand.1, 0.09),
-        shoulder_y: finite(shoulder.0, 1.27),
-        shoulder_z: finite(shoulder.1, 0.09),
     }
 }
 
@@ -862,36 +589,9 @@ pub fn reduced_pose(sport: Sport) -> SportRigPose {
             arm_draw: 0.0,
         }),
         Sport::Skierg => SportRigPose::SkiErg(SkiErgRigPose {
-            joints: AthleteJointPose {
-                torso_lean: 0.055,
-                hip_flex_l: 0.08,
-                hip_flex_r: 0.08,
-                knee_flex_l: -0.05,
-                knee_flex_r: -0.05,
-                ..AthleteJointPose::NEUTRAL
-            },
-            body: skierg_body(0.055, 0.0),
-            hip_compression: 0.0,
-            pelvis_y: 0.735,
-            pelvis_z: 0.0,
-            hip_counter_tilt: 0.0,
-            pole_rotation: -0.2,
-            pole_attitude: (80.0_f64).to_radians(),
-            pole_contact: 0.0,
-            pole_lift: 0.0,
-            pole_flight: 0.0,
-            pole_sweep: 0.0,
-            elbow_load: 0.0,
             cycle_frac: 0.0,
             stroke_meters: 0.0,
             blend_meters: 0.0,
-            release_fade: 1.0,
-            plant_course_turn: 0.0,
-            plant_basket_z: ski_proportions::POLE_PLANT_FORWARD_OFFSET,
-            preferred_hand_y: 0.663,
-            preferred_hand_z: 0.094,
-            shoulder_y: 1.271,
-            shoulder_z: 0.080,
         }),
         Sport::Bike => SportRigPose::Bike(BikeErgRigPose {
             joints: AthleteJointPose {
@@ -930,25 +630,6 @@ fn unit(value: f64) -> f64 {
 /// `v` when finite, otherwise `fallback`.
 fn finite(v: f64, fallback: f64) -> f64 {
     if v.is_finite() { v } else { fallback }
-}
-
-/// Hermite smoothstep on `[0, 1]` (three.js `MathUtils.smoothstep(x, 0, 1)`),
-/// clamped outside.
-fn smoothstep01(x: f64) -> f64 {
-    let t = x.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-/// Scalar cubic Bezier through `p0` / `p3` with interior controls `p1` /
-/// `p2`, evaluated at `t` in `[0, 1]` (the web ski-recovery curve, whose
-/// value is bounded by its control points).
-fn cubic_bezier(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
-    let clamped = t.clamp(0.0, 1.0);
-    let inverse = 1.0 - clamped;
-    inverse * inverse * inverse * p0
-        + 3.0 * inverse * inverse * clamped * p1
-        + 3.0 * inverse * clamped * clamped * p2
-        + clamped * clamped * clamped * p3
 }
 
 #[cfg(test)]
@@ -1086,70 +767,6 @@ mod tests {
     }
 
     #[test]
-    fn skierg_pose_is_bounded_and_the_hand_stays_in_reach() {
-        let max_reach = ski_proportions::UPPER_ARM_LENGTH + ski_proportions::FOREARM_LENGTH;
-        for pose in poses(Sport::Skierg) {
-            let SportRigPose::SkiErg(rig) = solve_rig_pose(Sport::Skierg, &pose, 0.0, false) else {
-                panic!("sport mismatch");
-            };
-            assert_joints_bounded(&rig.joints);
-            assert!((0.0..=1.0).contains(&rig.hip_compression));
-            assert!((0.0..=1.0).contains(&rig.pole_contact));
-            assert!(
-                (-1.12..=-0.20).contains(&rig.pole_rotation),
-                "{}",
-                rig.pole_rotation
-            );
-            // The basket sits at most the plant offset ahead of the rig, or
-            // one cycle's travel further once the next plant is being approached.
-            let ahead = if pose.cycle_frac >= SKI_POLE_APPROACH_START_CYCLE {
-                (1.0 - pose.cycle_frac) * pose.stroke_meters.max(0.0)
-            } else {
-                0.0
-            };
-            assert!(
-                rig.plant_basket_z <= ski_proportions::POLE_PLANT_FORWARD_OFFSET + ahead + 1e-9,
-                "basket {} ahead {ahead}",
-                rig.plant_basket_z
-            );
-            let dy = rig.preferred_hand_y - rig.shoulder_y;
-            let dz = rig.preferred_hand_z - rig.shoulder_z;
-            let reach = (dy * dy + dz * dz).sqrt();
-            assert!(reach <= max_reach, "hand {reach} m from the shoulder");
-            assert!(
-                rig.shoulder_y > 1.0 && rig.shoulder_y < 1.45,
-                "{}",
-                rig.shoulder_y
-            );
-        }
-    }
-
-    #[test]
-    fn skierg_plant_tracks_the_catch_not_the_frame() {
-        // Within one cycle the basket stays put in course space: its rig-local
-        // z retreats exactly by the travel since the plant.
-        let mut pose = fallback_stroke_pose(Sport::Skierg, 0.1, 30.0);
-        pose.index = 3;
-        pose.cycle_frac = 0.10;
-        pose.stroke_meters = 8.0;
-        let SportRigPose::SkiErg(early) = solve_rig_pose(Sport::Skierg, &pose, 0.0, false) else {
-            panic!("sport mismatch");
-        };
-        pose.cycle_frac = 0.25;
-        let SportRigPose::SkiErg(later) = solve_rig_pose(Sport::Skierg, &pose, 0.0, false) else {
-            panic!("sport mismatch");
-        };
-        assert!((early.plant_basket_z - (0.24 - 0.8)).abs() < 1e-9);
-        assert!((later.plant_basket_z - (0.24 - 2.0)).abs() < 1e-9);
-        // Past the approach start the plant belongs to the next cycle.
-        pose.cycle_frac = 0.95;
-        let SportRigPose::SkiErg(next) = solve_rig_pose(Sport::Skierg, &pose, 0.0, false) else {
-            panic!("sport mismatch");
-        };
-        assert!((next.plant_basket_z - (0.24 + 0.05 * 8.0)).abs() < 1e-9);
-    }
-
-    #[test]
     fn bike_pedals_ride_the_crank_circle_and_the_wheel_rolls_on_distance() {
         for (i, pose) in poses(Sport::Bike).iter().enumerate() {
             let distance = f64::from(i as u32) * 0.5;
@@ -1193,13 +810,8 @@ mod tests {
         }
         match reduced_pose(Sport::Skierg) {
             SportRigPose::SkiErg(rig) => {
-                assert_eq!(rig.joints.torso_lean, 0.055);
-                assert_eq!(rig.joints.knee_flex_l, -0.05);
-                assert_eq!((rig.pelvis_y, rig.pelvis_z), (0.735, 0.0));
-                assert_eq!(rig.hip_counter_tilt, 0.0);
-                assert_eq!(rig.plant_basket_z, 0.24);
-                assert_eq!((rig.preferred_hand_y, rig.preferred_hand_z), (0.663, 0.094));
-                assert_eq!((rig.shoulder_y, rig.shoulder_z), (1.271, 0.080));
+                assert_eq!(rig.cycle_frac, 0.0);
+                assert_eq!((rig.stroke_meters, rig.blend_meters), (0.0, 0.0));
             }
             _ => panic!("sport mismatch"),
         }
@@ -1224,7 +836,6 @@ mod tests {
         assert_eq!(rig.wheel_angle, 0.0);
         assert_eq!(unit(f64::NAN), 0.0);
         assert_eq!(finite(f64::NEG_INFINITY, 7.0), 7.0);
-        assert!((cubic_bezier(0.0, 1.0, 1.0, 1.0, 2.0) - 1.0).abs() < 1e-12);
     }
 
     /// The RowErg trunk laws at their ends, by hand from the web's
@@ -1257,18 +868,6 @@ mod tests {
         close(leading.pelvis.pitch, 0.07 + 0.025);
     }
 
-    /// The SkiErg pelvis and gaze counter-tilt against the hinge (web
-    /// `SKI_PELVIS_COUNTER_TILT` 0.14, `SKI_HEAD_GAZE_COUNTER_TILT` 0.38):
-    /// a 0.5 rad hinge tilts the pelvis back 0.07 and the head 0.19.
-    #[test]
-    fn the_skierg_pelvis_and_gaze_counter_the_hinge() {
-        let body = skierg_body(0.4, 0.5);
-        assert!((body.torso.pitch - 0.4).abs() < 1e-12);
-        assert!((body.pelvis.pitch + 0.07).abs() < 1e-12);
-        assert!((body.head.pitch + 0.19).abs() < 1e-12);
-        assert_eq!(body.feet, [Attitude::LEVEL; 2]);
-    }
-
     /// The BikeErg aero trunk at rest: the spine leans 0.8 rad, the head
     /// looks up the road by −0.47, and each shoe sits at −0.05 on its
     /// pedal; the ankle's pitch stays inside its bounds however far the
@@ -1290,17 +889,28 @@ mod tests {
         }
     }
 
-    /// Every sport's solved rig carries a finite body over a whole stroke,
-    /// and the RowErg trunk spans its catch-to-finish swing.
+    /// The RowErg's and the BikeErg's solved rigs carry a finite body over a
+    /// whole stroke, and the RowErg trunk spans its catch-to-finish swing.
+    /// The SkiErg's carries none: its trunk is its reference strokes'.
     #[test]
     fn every_rig_carries_a_finite_body() {
-        for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
+        assert!(
+            solve_rig_pose(
+                Sport::Skierg,
+                &fallback_stroke_pose(Sport::Skierg, 1.0, 30.0),
+                0.0,
+                false
+            )
+            .body()
+            .is_none()
+        );
+        for sport in [Sport::Rower, Sport::Bike] {
             let mut pitch = (f64::INFINITY, f64::NEG_INFINITY);
             for step in 0..200 {
                 let phase = f64::from(step) / 200.0 * std::f64::consts::TAU;
                 let stroke = fallback_stroke_pose(sport, phase, 30.0);
                 let rig = solve_rig_pose(sport, &stroke, f64::from(step) * 0.03, false);
-                let body = rig.body();
+                let body = rig.body().expect("a body");
                 for attitude in [body.pelvis, body.torso, body.girdle, body.neck, body.head]
                     .into_iter()
                     .chain(body.feet)

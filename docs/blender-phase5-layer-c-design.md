@@ -1066,10 +1066,10 @@ goniometer's.
 | BikeErg ring finger and pinky off the hood | skin 2.4 to 2.8 mm off after A2 (7.2 and 15.9 mm before); the closure's helpers 1.18 to 1.76 mm | before A2, the closure's hood was an 18 mm cylinder; after it, the posed skin over the flexed end joint is 1.8 to 2.5 mm thinner than the rest flesh ([§ 2b](#acceptance-not-met)) | the drawn hood's section under each finger, given to the closure (A2, built); the candidate later step, the flesh measured on the posed skin, is not decided | flesh |
 | RowErg radial deviation | 25.43°, inside its 39° | the forearm is 106.8° from the handle at its widest | no change of its own: the hand does not move with the thumb's opposition | thumbs |
 | BikeErg ulnar deviation | 42.14°, inside its 51° | the forearm is 60.0° to 60.3° from the hood's axis, all cycle | square the forearm from the hood's contact axis: built ([§ 3](#bikeerg-the-hood-and-the-forearm)) | nothing; built with B |
-| SkiErg wrist | 173.53° of extension, 89.95° of radial and 89.97° of ulnar deviation; outside its range on 1,538 of 2,001 steps | a closed fist on a carried pole, off the snow; the release ramp, the pole still planted | pull: the pole follows the hand, and its attitude off the snow; the planted tip goes | pull |
-| SkiErg forearm roll | past its range on steps 193 to 435, 526 to 535 and 541 to 602 | the twist winds | pull | pull |
-| SkiErg arm's roll | 151.0° and 69.6° in one step, three steps an arm | the same, at the seam | pull, with the rotation test | pull |
-| Shoulders | 16.92 % compressed at worst | a ball joint turned past 100°, and on the SkiErg twisted past 90° | the clavicle share; a corrective shape only if still needed | pull; then ADR 0023 |
+| SkiErg wrist | 46.85° of flexion, 56.06° of extension, 27.84° of radial and 45.39° of ulnar deviation; inside its range on every step | the web's carried pole, replaced | built: posed from the [reference strokes](blender-phase5-reference-motion.md) | nothing |
+| SkiErg forearm roll | pronation 3.46° to 91.37°, inside its range on every step | the web's law, replaced | built: posed from the [reference strokes](blender-phase5-reference-motion.md) | nothing |
+| SkiErg arm's roll | no joint turns more than 25° between two steps (`nothing_turns_far_between_steps_at_any_glide`) | the web's law, replaced | built: posed from the [reference strokes](blender-phase5-reference-motion.md) | nothing |
+| Shoulders | 16.92 % compressed at worst | a ball joint turned past 100° | the clavicle share; a corrective shape only if still needed | pull; then ADR 0023 |
 | Hips | 14.73 % at worst | the crease at the front of a hip flexed past 100° | a corrective shape, if the frame's growth is accepted | ADR 0023 |
 
 After each step the native captures are retaken and the pinned figures

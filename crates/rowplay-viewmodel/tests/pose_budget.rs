@@ -5,10 +5,10 @@
 //! stays under 1 ms a frame in a release build.
 //!
 //! A frame here is the player's step and the ghost's, a third of a cycle
-//! apart, over one cycle of 2,000 steps per sport. The SkiErg is timed on
-//! both of its paths: the stroke model's (`BodySolver::pose`) and the
-//! reference strokes' (`BodySolver::pose_stroke`), whose glides lie
-//! between two clips, so that every frame blends. The figure is the mean
+//! apart, over one cycle of 2,000 steps per sport. The SkiErg is posed from
+//! its reference strokes (`BodySolver::pose_stroke`, which `pose` hands it
+//! to): once at the stroke model's own glide, and once at two glides that
+//! lie between two clips, so that every frame blends. The figure is the mean
 //! per frame of the fastest of three sweeps: the fastest, because a slower
 //! sweep measures the machine's other load, not the solve. The test prints
 //! the mean, the 99th percentile and the slowest frame of that sweep; run

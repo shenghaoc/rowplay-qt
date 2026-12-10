@@ -20,22 +20,11 @@ const TAU: f64 = std::f64::consts::TAU;
 /// Snap normalized curve landmarks through harmless phase round-trip noise.
 const CURVE_BOUNDARY_EPSILON: f64 = 1e-12;
 
-// Canonical classic double-pole landmarks as fractions of one complete cycle
-// (web `SKI_*_CYCLE`): elbow flexion peaks early, pole-off lands around 29%,
-// and the late pre-plant window velocity-matches the basket to the next snow
-// anchor.
-/// Elbow-flexion peak (fraction of the cycle).
-pub const SKI_ELBOW_LOAD_CYCLE: f64 = 0.11;
-/// Start of the pole release off the snow.
-pub const SKI_POLE_RELEASE_START_CYCLE: f64 = 0.245;
-/// Pole-off: the pole leaves the snow.
+/// The web's SkiErg pole-off landmark, a fraction of the cycle (web
+/// `SKI_POLE_OFF_CYCLE`): where the skier's surge accent turns from the
+/// push to the return. The SkiErg's pose is its reference strokes', not
+/// this graph's; only the accents remain here (`course::AccentCues`).
 pub const SKI_POLE_OFF_CYCLE: f64 = 0.29;
-/// Apex of the lifted recovery arc.
-pub const SKI_POLE_FLIGHT_APEX_CYCLE: f64 = 0.42;
-/// Start of the approach to the next plant.
-pub const SKI_POLE_APPROACH_START_CYCLE: f64 = 0.88;
-/// Start of the pre-plant velocity-matching window.
-pub const SKI_PREPLANT_START_CYCLE: f64 = 0.94;
 
 /// A scalar choreography channel sampled at one instant in a replay cycle
 /// (web `MotionChannel`). `value` is coordinate-neutral; `velocity` and
@@ -153,52 +142,6 @@ pub struct RowerMotionGraph {
     pub accents: RowerAccents,
 }
 
-/// SkiErg body choreography (web `SkierMotionGraph.body`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SkierBodyChannels {
-    /// 0 = high reach, 1 = completed double-pole press.
-    pub arm_press: MotionChannel,
-    /// Shoulder follow-through sharing the arm press timing.
-    pub shoulder_drop: MotionChannel,
-    /// 0 = upright, 1 = forward hip hinge.
-    pub hip_hinge: MotionChannel,
-    /// Pelvis hinge cue, equal to hip hinge.
-    pub pelvis_hinge: MotionChannel,
-    /// 0 = tall legs, 1 = athletic compression.
-    pub knee_flex: MotionChannel,
-    /// 0 = poles forward/up, 1 = poles swept back/down.
-    pub pole_sweep: MotionChannel,
-    /// 0..1 additional elbow flexion, peaking near 11% of the cycle.
-    pub elbow_load: MotionChannel,
-    /// 0..1 long-arm cue, near maximum from pole-off through early recovery.
-    pub arm_extension: MotionChannel,
-    /// 0 at snow contact, 1 at the apex of the lifted recovery arc.
-    pub pole_lift: MotionChannel,
-    /// 0 at pole-off/plant, 1 while the basket is freely airborne.
-    pub pole_flight: MotionChannel,
-    /// Inverse arm press for an explicit high-reach target.
-    pub reach: MotionChannel,
-    /// Weighted hip/knee compression suitable for a torso root.
-    pub torso_compression: MotionChannel,
-    /// Spine hinge cue derived from the compression truth.
-    pub spine_hinge: MotionChannel,
-    /// Small upright-rebound cue (about 0..0.16).
-    pub head_rise: MotionChannel,
-}
-
-/// SkiErg contact envelopes (web `SkierMotionGraph.contacts`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SkierContactChannels {
-    /// Constant hand-to-grip attachment.
-    pub pole_grip: MotionChannel,
-    /// 0..1 pole-tip plant envelope; world-lock each tip while engaged.
-    pub pole_plant: MotionChannel,
-    /// 0..1 force/load envelope within the planted period.
-    pub pole_load: MotionChannel,
-    /// 0..1 snow/foot pressure through the press.
-    pub foot_pressure: MotionChannel,
-}
-
 /// SkiErg decorative accents (web `SkierMotionGraph.accents`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SkierAccents {
@@ -208,15 +151,13 @@ pub struct SkierAccents {
     pub rebound: MotionChannel,
 }
 
-/// Complete SkiErg motion graph for one sample.
+/// The SkiErg motion graph for one sample: its accents only. The web's
+/// body and contact channels are gone; the SkiErg is posed from its
+/// reference strokes (ADR 0022's amendment of 2026-12-10).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SkierMotionGraph {
     /// Cycle timing for this sample.
     pub timing: MotionTiming,
-    /// Body choreography channels.
-    pub body: SkierBodyChannels,
-    /// Equipment contact envelopes.
-    pub contacts: SkierContactChannels,
     /// Restrained decorative accents.
     pub accents: SkierAccents,
 }
@@ -663,81 +604,16 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
 
 fn sample_skier(timing: &MotionTiming, pose: &StrokePose) -> SkierMotionGraph {
     let cycle = timing.cycle;
-
-    // Classic double-poling is a short planted impulse followed by a long
-    // recovery; the absolute landmarks are intentional (Concept2 stroke data
-    // contains cadence but no measured pole force or joint path).
-    let arms = pulse(cycle, 0.0, SKI_POLE_OFF_CYCLE, 0.305, 0.8);
-    let hips = pulse(cycle, 0.025, 0.31, 0.325, 0.74);
-    let knees = pulse(cycle, 0.06, 0.32, 0.34, 0.69);
+    // The web's pole sweep, which its surge accent rides: forward through
+    // the push to pole-off, back over the recovery.
     let pole_sweep = add2(
         &cruise_ramp(cycle, 0.0, SKI_POLE_OFF_CYCLE),
         &scale(&quintic_ramp(cycle, SKI_POLE_OFF_CYCLE, 1.0), -1.0),
     );
-    let elbow_load = pulse(
-        cycle,
-        0.0,
-        SKI_ELBOW_LOAD_CYCLE,
-        SKI_ELBOW_LOAD_CYCLE,
-        SKI_POLE_OFF_CYCLE,
-    );
-    let arm_extension = add2(
-        &cruise_ramp(cycle, SKI_ELBOW_LOAD_CYCLE, SKI_POLE_OFF_CYCLE),
-        &scale(&quintic_ramp(cycle, 0.72, 1.0), -1.0),
-    );
-    let pole_lift = bump(cycle, SKI_POLE_OFF_CYCLE, 1.0);
-    let pole_flight = pulse(
-        cycle,
-        SKI_POLE_OFF_CYCLE,
-        SKI_POLE_FLIGHT_APEX_CYCLE,
-        SKI_POLE_APPROACH_START_CYCLE,
-        1.0,
-    );
-    // At the cycle seam the basket has already velocity-matched the next snow
-    // point; the late C2 pre-plant ramp plus the early hold keeps contact
-    // position and derivatives continuous.
-    let pole_plant = add2(
-        &invert(&quintic_ramp(
-            cycle,
-            SKI_POLE_RELEASE_START_CYCLE,
-            SKI_POLE_OFF_CYCLE,
-        )),
-        &quintic_ramp(cycle, SKI_PREPLANT_START_CYCLE, 1.0),
-    );
-    let pole_load = pulse(cycle, 0.012, 0.095, 0.17, 0.275);
-    let foot_pressure = pulse(cycle, 0.025, 0.12, 0.19, 0.32);
-    let torso_compression = add2(&scale(&hips, 0.66), &scale(&knees, 0.34));
     let rebound = bump(cycle, 0.32, 0.9);
-    let head_rise = scale(&rebound, 0.16);
     let effort = intensity_scale(pose);
-
-    let arm_press = to_channel(&arms, timing);
-    let hip_hinge = to_channel(&hips, timing);
-    let torso_compression_channel = to_channel(&torso_compression, timing);
     SkierMotionGraph {
         timing: *timing,
-        body: SkierBodyChannels {
-            arm_press,
-            shoulder_drop: arm_press,
-            hip_hinge,
-            pelvis_hinge: hip_hinge,
-            knee_flex: to_channel(&knees, timing),
-            pole_sweep: to_channel(&pole_sweep, timing),
-            elbow_load: to_channel(&elbow_load, timing),
-            arm_extension: to_channel(&arm_extension, timing),
-            pole_lift: to_channel(&pole_lift, timing),
-            pole_flight: to_channel(&pole_flight, timing),
-            reach: to_channel(&invert(&arms), timing),
-            torso_compression: torso_compression_channel,
-            spine_hinge: torso_compression_channel,
-            head_rise: to_channel(&head_rise, timing),
-        },
-        contacts: SkierContactChannels {
-            pole_grip: to_channel(&constant(1.0), timing),
-            pole_plant: to_channel(&pole_plant, timing),
-            pole_load: to_channel(&pole_load, timing),
-            foot_pressure: to_channel(&foot_pressure, timing),
-        },
         accents: SkierAccents {
             surge: to_channel(&scale(&pole_sweep, effort), timing),
             rebound: to_channel(&rebound, timing),
@@ -929,20 +805,18 @@ mod tests {
         assert!(mid_recovery.contacts.blade_water.value < 0.5);
     }
 
+    /// The skier's accents: the surge rises through the push and falls over
+    /// the recovery, scaled by effort; the rebound is the recovery's bump,
+    /// zero through the push (it starts at 0.32 of the cycle).
     #[test]
-    fn skier_plants_early_and_recovers_long() {
-        let graph = sample_skier_motion_graph(&pose(Sport::Skierg, 0.1, 0.5));
-        assert!(graph.contacts.pole_plant.value > 0.5);
-        assert!(graph.contacts.pole_load.value >= 0.0);
+    fn skier_surges_through_the_push_and_rebounds_in_the_recovery() {
+        let push = sample_skier_motion_graph(&pose(Sport::Skierg, 0.2, 0.5));
         let recovery = sample_skier_motion_graph(&pose(Sport::Skierg, 0.7, 0.5));
-        assert!(recovery.contacts.pole_plant.value < 0.2);
-        assert!(
-            recovery.body.pole_lift.value > 0.0
-                || (recovery.body.pole_lift.value - 0.0).abs() < 1e-9
-        );
-        assert_eq!(graph.body.arm_press, graph.body.shoulder_drop);
-        assert_eq!(graph.body.hip_hinge, graph.body.pelvis_hinge);
-        assert_eq!(graph.body.torso_compression, graph.body.spine_hinge);
+        assert!(push.accents.surge.value > recovery.accents.surge.value);
+        assert!(push.accents.rebound.value.abs() < 1e-12);
+        assert!(recovery.accents.rebound.value > 0.0);
+        let hard = sample_skier_motion_graph(&pose(Sport::Skierg, 0.2, 1.0));
+        assert!(hard.accents.surge.value > push.accents.surge.value);
     }
 
     #[test]
@@ -984,7 +858,7 @@ mod tests {
                     (b.body.handle_travel, a.body.handle_travel)
                 }
                 (ReplayMotionGraph::Skierg(b), ReplayMotionGraph::Skierg(a)) => {
-                    (b.body.pole_sweep, a.body.pole_sweep)
+                    (b.accents.surge, a.accents.surge)
                 }
                 (ReplayMotionGraph::Bike(b), ReplayMotionGraph::Bike(a)) => {
                     (b.body.torso_sway, a.body.torso_sway)
@@ -1003,14 +877,7 @@ mod tests {
     }
 
     #[test]
-    fn ski_landmarks_are_stable() {
-        // The published on-snow double-poling landmarks; changing them shifts
-        // every ski channel in the golden corpus.
-        assert_eq!(SKI_ELBOW_LOAD_CYCLE, 0.11);
-        assert_eq!(SKI_POLE_RELEASE_START_CYCLE, 0.245);
+    fn the_ski_accent_landmark_is_stable() {
         assert_eq!(SKI_POLE_OFF_CYCLE, 0.29);
-        assert_eq!(SKI_POLE_FLIGHT_APEX_CYCLE, 0.42);
-        assert_eq!(SKI_POLE_APPROACH_START_CYCLE, 0.88);
-        assert_eq!(SKI_PREPLANT_START_CYCLE, 0.94);
     }
 }

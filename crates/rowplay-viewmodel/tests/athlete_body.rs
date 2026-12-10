@@ -10,7 +10,7 @@
 //! - The pose of a step does not depend on the steps posed before it.
 //! - The grip closure seats the digits the record says it does, and the
 //!   SkiErg thumb lies along the pole toward the top of the grip.
-//! - The SkiErg poles stay rigid and a planted basket stays put; the RowErg
+//! - The SkiErg poles stay rigid and a planted tip stays put; the RowErg
 //!   oar's yaw is solved with the arm and keeps the authored branch.
 //! - The SkiErg pole is 83 % of the athlete's stature, measured on the mesh,
 //!   to the drawn strap's highest point.
@@ -26,8 +26,8 @@ use rowplay_core::replay::ski_equipment::{
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{
-    BIKE_MIN_TORSO_ANGLE, BodyError, BodyPosed, BodySolver, ELBOW_FLEXION, KNEE_FLEXION,
-    skin_locals,
+    ArmOutcome, BIKE_MIN_TORSO_ANGLE, BodyError, BodyPosed, BodySolver, ELBOW_FLEXION,
+    KNEE_FLEXION, skin_locals,
 };
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 use rowplay_viewmodel::replay::glb::node_triangles;
@@ -36,7 +36,7 @@ use rowplay_viewmodel::replay::grip::{
     closure_options, row_thumb_on_the_end_face, ski_thumb_toward_the_grip_top, warped_cycle,
 };
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
-use rowplay_viewmodel::replay::pose::{geometry, rig_targets};
+use rowplay_viewmodel::replay::pose::{PolePlacement, geometry};
 
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
 const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
@@ -45,9 +45,8 @@ const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb")
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 const STEPS: u32 = 2000;
 
-/// The hands close to well inside the half millimetre the bar allows: the
-/// RowErg and BikeErg solves are exact, and the SkiErg closure stops at
-/// 0.01 mm.
+/// The hands close to well inside the half millimetre the bar allows: every
+/// solve is exact (the SkiErg's arm IK closes on the pole's grip).
 const HAND_CLOSURE: f64 = 0.5e-3;
 /// The most a wrist, a grip or a shoulder may move between two steps.
 const STEP_BOUND: f64 = 0.028;
@@ -135,8 +134,14 @@ fn the_hands_close_on_every_step() {
                     residual * 1e3
                 );
             }
-            let pelvis = residuals.pelvis.expect("the pelvis contact");
-            assert!(pelvis < 1e-9, "{sport:?} step {step}: pelvis");
+            // The SkiErg's clip alone places its hips: no pelvis contact.
+            match residuals.pelvis {
+                None => assert_eq!(sport, Sport::Skierg, "step {step}: no pelvis"),
+                Some(pelvis) => {
+                    assert_ne!(sport, Sport::Skierg, "step {step}: a pelvis contact");
+                    assert!(pelvis < 1e-9, "{sport:?} step {step}: pelvis");
+                }
+            }
         }
     }
 }
@@ -584,14 +589,17 @@ fn the_skierg_pole_is_83_percent_of_stature() {
     );
 }
 
-/// The poles the body solver re-places from the posed shoulders (web
-/// `placePoleArms`) keep the web's hardware contracts: the shaft stays rigid,
-/// the grip is the pole root the arm closes on, and a planted basket never
-/// moves. Only a released one may be carried with the hand.
+/// The SkiErg's poles keep the hardware's contracts: the shaft stays rigid
+/// and a planted tip stays put on the snow. In the rig's frame, which
+/// travels with the athlete, a planted tip moves back by the stroke's
+/// travel since the plant and nowhere else: at the 8 m fallback stroke that
+/// is 8 m × (1 / 2000) = 4 mm a step, with x and y unchanged (tolerance
+/// 1e-9 m).
 #[test]
 fn the_skierg_poles_stay_rigid_and_planted_baskets_stay_put() {
     let (_, solver) = athlete();
     let mut planted = 0;
+    let mut previous: Option<(f64, [PolePlacement; 2])> = None;
     for step in 0..=STEPS {
         let at = f64::from(step);
         let stroke = fallback_stroke_pose(
@@ -603,10 +611,9 @@ fn the_skierg_poles_stay_rigid_and_planted_baskets_stay_put() {
         let SportRigPose::SkiErg(ski) = rig else {
             panic!("a SkiErg rig")
         };
-        let before = rig_targets(&rig).poles.expect("the procedural poles");
-        let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
-        let poles = posed.poles.expect("the SkiErg pose re-places its poles");
-        let is_planted = ski.pole_contact >= 1.0 - 1e-9;
+        let posed = solver.pose_stroke(&rig);
+        let poles = posed.posed.poles.expect("the SkiErg pose places its poles");
+        let is_planted = matches!(posed.arms[0], ArmOutcome::Planted { .. });
         for (side, pole) in poles.iter().enumerate() {
             let shaft = distance(pole.tip, pole.root);
             assert!(
@@ -614,13 +621,22 @@ fn the_skierg_poles_stay_rigid_and_planted_baskets_stay_put() {
                 "step {step} side {side}: the shaft is {shaft} m"
             );
             assert!((distance(pole.direction, [0.0; 3]) - 1.0).abs() < 1e-12);
-            if is_planted {
+            if let Some((cycle, before)) = previous.filter(|_| is_planted)
+                && cycle < ski.cycle_frac
+            {
+                let back = ski.stroke_meters * (ski.cycle_frac - cycle);
+                let expected = [
+                    before[side].tip[0],
+                    before[side].tip[1],
+                    before[side].tip[2] - back,
+                ];
                 assert!(
-                    distance(pole.tip, before[side].tip) < 1e-12,
-                    "step {step} side {side}: a planted basket moved"
+                    distance(pole.tip, expected) < 1e-9,
+                    "step {step} side {side}: a planted tip moved off the snow's point"
                 );
             }
         }
+        previous = is_planted.then_some((ski.cycle_frac, poles));
         planted += u32::from(is_planted);
     }
     assert!(planted > 0, "the sweep covers the planted window");

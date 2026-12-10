@@ -20,6 +20,22 @@ when it is decided:
 It is the "separate decision" that the repository's rule on the 225-float
 frame asks for.
 
+**Accepted for the hand opening on 2026-12-09, and returned to proposed on
+2026-12-10.** The owner reinstated the hand opening on 2026-12-09, so that
+the SkiErg hand could open off the snow, and accepted this ADR for it.
+The channel was built on that: two floats after the equipment block (one
+per hand, 0 the closure's grip and 1 the finger helpers' rest pose), an
+open finger-helper table beside the closed one, and a Qt Quick Timeline
+per hand on the finger helpers. It was 0 on every step of every sport.
+Then the SkiErg's reference strokes were measured: the closed hand's
+pivot range holds the pole through the whole cycle, and the wrist takes
+what the blend asks beyond it, under 1°, inside its own range
+([the measurement](../blender-phase5-reference-motion.md#the-strap-hold-the-hand-stays-closed)).
+The hand stays closed on every sport, so no sport uses the channel, and
+it was removed before it merged. The frame is 225 floats. This ADR is a
+proposal again, and what it proposes is the corrective shapes' weights
+only.
+
 ## Context
 
 The replay frame is 225 floats: 28 of header, 19 semantic joints of 7, and
