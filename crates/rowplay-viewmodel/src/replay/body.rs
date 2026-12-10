@@ -687,8 +687,9 @@ impl BodySolver {
                 Side::Left => contacts.left_foot,
                 Side::Right => contacts.right_foot,
             };
+            let shoe = (sport == Sport::Rower).then(|| self.shoe_turn(side));
             flexion.knees[slot(side)] =
-                Radians(self.place_leg(&mut work, side, body.feet[slot(side)], target));
+                Radians(self.place_leg(&mut work, side, body.feet[slot(side)], shoe, target));
         }
 
         let mut oar_yaw = None;
@@ -852,13 +853,35 @@ impl BodySolver {
         )
     }
 
-    /// Close one leg on its sole target with the foot at its attitude.
-    /// Returns the knee's flexion.
-    fn place_leg(&self, work: &mut Work, side: Side, foot: Attitude, target: [f64; 3]) -> f64 {
+    /// The RowErg's shoe: the turn about the vertical that sets the foot's
+    /// axis along the boat. The shoe is screwed to the footboard parallel
+    /// to the boat's axis, so the foot stands in it with its axis, from the
+    /// ankle joint to the sole landmark in plan, along +z, whatever its
+    /// rest pose's splay. Its sole stays as level as it stands at rest,
+    /// and the shoe's pitch then lays it on the board. A function of the
+    /// athlete alone.
+    fn shoe_turn(&self, side: Side) -> [f64; 4] {
+        let terminal = self.legs[slot(side)].terminal.index();
+        let axis = rotate_vec(self.rest_world[terminal], self.soles[slot(side)]);
+        axis_angle([0.0, 1.0, 0.0], -axis[0].atan2(axis[2]))
+    }
+
+    /// Close one leg on its sole target with the foot at its attitude,
+    /// turned first by `shoe` where a shoe holds it. Returns the knee's
+    /// flexion.
+    fn place_leg(
+        &self,
+        work: &mut Work,
+        side: Side,
+        foot: Attitude,
+        shoe: Option<[f64; 4]>,
+        target: [f64; 3],
+    ) -> f64 {
         let chain = &self.legs[slot(side)];
+        let rest = self.rest_world[chain.terminal.index()];
         let held = normalise(quat_mul(
             euler(foot),
-            self.rest_world[chain.terminal.index()],
+            shoe.map_or(rest, |turn| quat_mul(turn, rest)),
         ));
         let ankle = sub(target, rotate_vec(held, self.soles[slot(side)]));
         let parent = work.rotation[BoneRole::Hips.index()];

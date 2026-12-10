@@ -70,15 +70,16 @@ RAIL_BASE_Y = SEAT_ORIGIN_Y + RAIL_TOP - 0.013  # the rails' foot, under their 1
 # The footboard's face lies at the rig's finish shoe pitch
 # (rig_pose::ROW_SHOE_PITCH_FINISH, 42 degrees, inside World Rowing's 38-42),
 # under the soles' lower envelope over the stroke. At the finish a 42-degree
-# plane meets the sole's lower outline at its heel end, (y -0.0920, z 0.6094).
+# plane meets the sole's lower outline at its heel end, (y -0.0882, z 0.6094),
+# with the feet in their shoes along the boat (pose::geometry::ROW_FOOT).
 # The foot is rigid (the athlete has no toe joint) and pivots about the ball
 # as its pitch eases to the catch's 35 degrees, so its toes swing 1.4 mm under
 # that plane at the catch: the face lies SOLE_CLEAR under it, along its
 # normal (hero-fit, "sole skin to the footboard's face, least over the
-# stroke"), and the finish's soles 1.6 mm over it.
+# stroke", 0.6 mm), and the finish's soles 1.9 mm over it.
 SOLE_PITCH = math.radians(42.0)
 SOLE_CLEAR = 0.0016
-SOLE_TOUCH = (-0.0920 - SOLE_CLEAR / math.cos(SOLE_PITCH), 0.6094)  # (y, z)
+SOLE_TOUCH = (-0.0882 - SOLE_CLEAR / math.cos(SOLE_PITCH), 0.6094)  # (y, z)
 
 
 def _sole_y(z):
@@ -679,10 +680,11 @@ def foot_stretcher():
     return out
 
 
-# (|x|, z) of the cups' centres: the heels rest there at the finish, their
-# lowest skin at (0.071, 0.579), and the ring's inner wall clears the backs of
-# the heels by 1.8 mm up to its 27 mm top (hero-fit).
-HEEL = (0.074, 0.578)
+# (|x|, z) of the cups' centres: the shoes' centres, 13 cm apart
+# (pose::geometry::ROW_SHOE_CENTRES), the heels' own centres in plan. At the
+# finish the heels' lowest skin rests 16 mm from them, inside the ring, and
+# no leg or foot skin passes into the ring over the stroke (hero-fit).
+HEEL = (0.065, 0.566)
 
 
 def heel_cups():

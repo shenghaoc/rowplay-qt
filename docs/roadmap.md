@@ -235,10 +235,12 @@ its source, or says why it has none, and a row outside its bound fails the
 command and `the_athlete_fits_the_boat_inside_every_bound`
 ([Hero-fit bounds](blender-phase6-references.md#hero-fit-bounds)). The rows
 that failed were fixed in their owning layer: the rig (the seat no longer
-bobs on the rails; the foot target 0.1265 above the floor and 0.733 along,
-inside the leg's reach) and the cockpit (rails 165 mm apart, the footboard
-at 42°, the heel cups under the heels, the rails under the seat's whole
-travel). The hull's mid-body is unchanged in #261. Its beam at the
+bobs on the rails; the shoes 13 cm apart, each foot flat in its shoe along
+the boat, the foot target 0.1303 above the floor and 0.733 along, inside the
+leg's reach) and the cockpit (rails 165 mm apart, the footboard at 42°, the
+heel cups under the heels, the rails under the seat's whole travel). The
+rower's hips and ankles stay inside Roaas and Andersson's normal ranges at
+every step. The hull's mid-body is unchanged in #261. Its beam at the
 waterline, 0.459 m, is outside the 0.251–0.28 m builders publish for singles;
 the mid-body reshape, with that bound, is the next pull request of the stack.
 The SkiErg's drawn pole is authored at the solver's length

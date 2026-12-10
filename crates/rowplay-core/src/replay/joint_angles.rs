@@ -72,6 +72,32 @@
 //!   carries the rotation. With the forearm frame built under the hand it
 //!   is zero.
 //!
+//! # The leg
+//!
+//! The hip and the ankle follow Part I of the recommendation: Wu et al.,
+//! "ISB recommendation on definitions of joint coordinate systems of
+//! various joints for the reporting of human joint motion. Part I: ankle,
+//! hip, and spine", *Journal of Biomechanics* 35(4), 2002, 543-548. Its
+//! frames are a right leg's, with the same axes: X forward, Y up the
+//! segment, Z to the right (laterally). A left leg is mirrored as a left
+//! arm is. A rig has no landmarks here either:
+//!
+//! - **Pelvis** (Section 3.3.1): Z from the other hip's joint centre to
+//!   this one's, for the line between the anterior superior iliac spines;
+//!   Y the pelvis's own up axis, fixed in it at the rest pose.
+//! - **Femur** (Section 3.3.2): Y from the knee centre to the hip centre;
+//!   Z the knee's hinge, fixed in the thigh at the rest pose, for the line
+//!   between the femoral epicondyles.
+//! - **Tibia** (Section 2.3.2): Y from the ankle centre to the knee
+//!   centre; Z the same hinge, fixed in the shank, for the line between
+//!   the malleoli.
+//! - **Calcaneus** (Section 2.3.3): the tibia's frame at the rest pose,
+//!   fixed in the foot, so the ankle reads zero standing at rest.
+//!
+//! Both joints are Z–X–Y Cardan angles ([`hip`], [`ankle`]): at the hip
+//! flexion, adduction and internal rotation; at the ankle dorsiflexion,
+//! inversion and internal rotation, each positive.
+//!
 //! # Ranges of motion
 //!
 //! Each range is a [`RangeOfMotion`] in the ISB sign convention, with its
@@ -318,6 +344,78 @@ pub const SHOULDER_AXIAL_ROTATION: RangeOfMotion = RangeOfMotion {
     },
 };
 
+/// Roaas and Andersson's passive goniometer values for the hip and the
+/// ankle.
+pub const ROAAS_1982: Source = Source {
+    cited: "Roaas A, Andersson GBJ. Normal range of motion of the hip, knee and \
+         ankle joints in male subjects, 30-40 years of age. Acta Orthopaedica \
+         Scandinavica 53 (1982) 205-208",
+    read_in: "Table 1, the right side: 105 hips and 96 ankles of randomly sampled \
+         healthy men aged 30 to 40, passive, with a goniometer, by AAOS's \
+         techniques; mean (SD)",
+};
+
+/// Hip flexion, flexion positive (the ISB hip's first angle): 20 degrees
+/// of extension to 136.9 of flexion. Roaas and Andersson: extension 9.4
+/// (SD 5.3), so 9.4 + 2 × 5.3 = 20.0; flexion 120.3 (SD 8.3), so
+/// 120.3 + 2 × 8.3 = 136.9, measured supine with the other hip held flexed.
+pub const HIP_FLEXION: RangeOfMotion = RangeOfMotion {
+    least: Radians::from_degrees(-20.0),
+    most: Radians::from_degrees(136.9),
+    least_source: ROAAS_1982,
+    most_source: ROAAS_1982,
+};
+
+/// Hip adduction, adduction positive (the ISB hip's second angle): 52.8
+/// degrees of abduction to 45.1 of adduction. Roaas and Andersson:
+/// abduction 38.8 (SD 7.0), so 38.8 + 2 × 7.0 = 52.8; adduction 30.5
+/// (SD 7.3), so 30.5 + 2 × 7.3 = 45.1, both supine with the knee straight.
+pub const HIP_ADDUCTION: RangeOfMotion = RangeOfMotion {
+    least: Radians::from_degrees(-52.8),
+    most: Radians::from_degrees(45.1),
+    least_source: ROAAS_1982,
+    most_source: ROAAS_1982,
+};
+
+/// Hip rotation, internal positive (the ISB hip's third angle): 47.2
+/// degrees of external rotation to 49.0 of internal. Roaas and Andersson:
+/// external 33.6 (SD 6.8), so 33.6 + 2 × 6.8 = 47.2; internal 32.6
+/// (SD 8.2), so 32.6 + 2 × 8.2 = 49.0. They measured it prone, the hip
+/// extended and the knee flexed. The range is applied at every flexion of
+/// the hip; the rotation a hip allows varies with it.
+pub const HIP_ROTATION: RangeOfMotion = RangeOfMotion {
+    least: Radians::from_degrees(-47.2),
+    most: Radians::from_degrees(49.0),
+    least_source: ROAAS_1982,
+    most_source: ROAAS_1982,
+};
+
+/// Ankle dorsiflexion, dorsiflexion positive (the ISB ankle's first
+/// angle): 54.7 degrees of plantar flexion to 26.9 of dorsiflexion. Roaas
+/// and Andersson: plantar flexion 39.7 (SD 7.5), so 39.7 + 2 × 7.5 = 54.7;
+/// dorsiflexion 15.3 (SD 5.8), so 15.3 + 2 × 5.8 = 26.9, supine with the
+/// knee slightly flexed.
+pub const ANKLE_DORSIFLEXION: RangeOfMotion = RangeOfMotion {
+    least: Radians::from_degrees(-54.7),
+    most: Radians::from_degrees(26.9),
+    least_source: ROAAS_1982,
+    most_source: ROAAS_1982,
+};
+
+/// The foot's inversion, inversion positive (the ISB ankle's second
+/// angle): 36.8 degrees of eversion to 41.5 of inversion. Roaas and
+/// Andersson measured the foot's valgus (eversion) 27.6 (SD 4.6), so
+/// 27.6 + 2 × 4.6 = 36.8, and varus (inversion) 27.7 (SD 6.9), so
+/// 27.7 + 2 × 6.9 = 41.5. Their motions include the subtalar joint's; a
+/// rig's foot is one rigid segment under the ankle, so its whole roll is
+/// held to them.
+pub const FOOT_INVERSION: RangeOfMotion = RangeOfMotion {
+    least: Radians::from_degrees(-36.8),
+    most: Radians::from_degrees(41.5),
+    least_source: ROAAS_1982,
+    most_source: ROAAS_1982,
+};
+
 /// A segment's frame: three orthonormal axes, right-handed, in the
 /// coordinates the joint centres were given in.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -456,6 +554,57 @@ fn zxy(proximal: &SegmentFrame, distal: &SegmentFrame) -> [Radians; 3] {
         Radians(r[2][1].clamp(-1.0, 1.0).asin()),
         Radians((-r[2][0]).atan2(r[2][2])),
     ]
+}
+
+/// The hip's angles (ISB Part I, Section 3.4).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HipAngles {
+    /// Flexion positive, extension negative.
+    pub flexion: Radians,
+    /// Adduction positive, abduction negative.
+    pub adduction: Radians,
+    /// Internal rotation positive, external negative.
+    pub rotation: Radians,
+}
+
+/// The ankle's angles (ISB Part I, Section 2.4).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AnkleAngles {
+    /// Dorsiflexion positive, plantar flexion negative.
+    pub dorsiflexion: Radians,
+    /// Inversion positive, eversion negative.
+    pub inversion: Radians,
+    /// Internal rotation positive, external negative.
+    pub rotation: Radians,
+}
+
+/// The hip: the femur relative to the pelvis, Z–X–Y. About the pelvis's
+/// lateral Z, a positive turn tilts the femur's Y back, so the knee comes
+/// forward: flexion. About the floating X, forward, it tilts Y toward the
+/// lateral side, so the knee goes in: adduction. About the femur's Y it
+/// turns X toward the medial side: internal rotation.
+#[must_use]
+pub fn hip(pelvis: &SegmentFrame, femur: &SegmentFrame) -> HipAngles {
+    let [flexion, adduction, rotation] = zxy(pelvis, femur);
+    HipAngles {
+        flexion,
+        adduction,
+        rotation,
+    }
+}
+
+/// The ankle: the calcaneus relative to the tibia, Z–X–Y. About the
+/// tibia's lateral Z a positive turn takes the foot's X, toward the toes,
+/// up: dorsiflexion. About the floating X it takes the foot's lateral side
+/// down, the sole turning in: inversion.
+#[must_use]
+pub fn ankle(tibia: &SegmentFrame, calcaneus: &SegmentFrame) -> AnkleAngles {
+    let [dorsiflexion, inversion, rotation] = zxy(tibia, calcaneus);
+    AnkleAngles {
+        dorsiflexion,
+        inversion,
+        rotation,
+    }
 }
 
 /// The elbow: the forearm relative to the humerus, Z–X–Y.
@@ -616,6 +765,11 @@ mod tests {
             WRIST_DEVIATION,
             FOREARM_PRONATION,
             SHOULDER_AXIAL_ROTATION,
+            HIP_FLEXION,
+            HIP_ADDUCTION,
+            HIP_ROTATION,
+            ANKLE_DORSIFLEXION,
+            FOOT_INVERSION,
         ] {
             for angle in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
                 assert!(range.excess(Radians(angle)) > 1e-9, "{range:?} {angle}");
@@ -920,5 +1074,79 @@ mod tests {
                 assert!(!source.cited.is_empty() && !source.read_in.is_empty());
             }
         }
+    }
+
+    /// The pelvis of [`THORAX`]'s axes. A thigh raised forward to the
+    /// horizontal: femur Y (knee to hip) points back, (−1, 0, 0); Z stays
+    /// (0, 0, 1); X = Y × Z = (0, 1, 0). Row X of column Y is −1 and row Y
+    /// of column Y 0: flexion atan2(1, 0) = 90. Row Z of column Y is 0: no
+    /// adduction; row Z of column X 0 and of column Z 1: no rotation.
+    #[test]
+    fn a_thigh_raised_forward_is_hip_flexion() {
+        let femur = SegmentFrame::from_y_and_z([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).expect("femur");
+        let angles = hip(&THORAX, &femur);
+        assert!(near(angles.flexion, 90.0), "{angles:?}");
+        assert!(
+            near(angles.adduction, 0.0) && near(angles.rotation, 0.0),
+            "{angles:?}"
+        );
+    }
+
+    /// The knee moved 30 degrees toward the midline, the thigh hanging:
+    /// the knee at (0, −cos 30, −sin 30) under the hip, so femur Y (knee to
+    /// hip) is (0, cos 30, sin 30), tilted toward the lateral Z. Row Z of
+    /// column Y is sin 30: adduction 30.
+    #[test]
+    fn the_knee_toward_the_midline_is_adduction() {
+        let (s, c) = 30f64.to_radians().sin_cos();
+        let femur = SegmentFrame::from_y_and_z([0.0, c, s], [0.0, -s, c]).expect("femur");
+        let angles = hip(&THORAX, &femur);
+        assert!(near(angles.adduction, 30.0), "{angles:?}");
+        assert!(
+            near(angles.flexion, 0.0) && near(angles.rotation, 0.0),
+            "{angles:?}"
+        );
+    }
+
+    /// The hanging thigh turned 20 degrees about its own Y so its front
+    /// faces the midline: X (cos 20, 0, −sin 20), Z (sin 20, 0, cos 20).
+    /// Row Z of column X is −sin 20 and of column Z cos 20: rotation
+    /// atan2(sin 20, cos 20) = 20, internal.
+    #[test]
+    fn the_front_of_the_thigh_turned_in_is_internal_rotation() {
+        let (s, c) = 20f64.to_radians().sin_cos();
+        let femur = SegmentFrame::from_y_and_z([0.0, 1.0, 0.0], [s, 0.0, c]).expect("femur");
+        let angles = hip(&THORAX, &femur);
+        assert!(near(angles.rotation, 20.0), "{angles:?}");
+        assert!(
+            near(angles.flexion, 0.0) && near(angles.adduction, 0.0),
+            "{angles:?}"
+        );
+    }
+
+    /// The foot turned 15 degrees about the lateral axis, toes up: its X
+    /// (cos 15, sin 15, 0), its Y (−sin 15, cos 15, 0). Row X of column Y
+    /// is −sin 15, row Y of column Y cos 15: dorsiflexion 15. Turned 10
+    /// degrees about X instead, the lateral side down: Z (0, −sin 10,
+    /// cos 10), Y (0, cos 10, sin 10), row Z of column Y sin 10: inversion
+    /// 10.
+    #[test]
+    fn toes_up_is_dorsiflexion_and_the_sole_turned_in_is_inversion() {
+        let (s, c) = 15f64.to_radians().sin_cos();
+        let foot = SegmentFrame::from_y_and_z([-s, c, 0.0], [0.0, 0.0, 1.0]).expect("foot");
+        let angles = ankle(&THORAX, &foot);
+        assert!(near(angles.dorsiflexion, 15.0), "{angles:?}");
+        assert!(
+            near(angles.inversion, 0.0) && near(angles.rotation, 0.0),
+            "{angles:?}"
+        );
+        let (s10, c10) = 10f64.to_radians().sin_cos();
+        let rolled = SegmentFrame::from_y_and_z([0.0, c10, s10], [0.0, -s10, c10]).expect("foot");
+        let inverted = ankle(&THORAX, &rolled);
+        assert!(near(inverted.inversion, 10.0), "{inverted:?}");
+        assert!(
+            near(inverted.dorsiflexion, 0.0) && near(inverted.rotation, 0.0),
+            "{inverted:?}"
+        );
     }
 }

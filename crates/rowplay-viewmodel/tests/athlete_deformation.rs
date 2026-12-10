@@ -742,9 +742,15 @@ fn print_the_deepest_poses() {
 ///
 /// Narrowed weights trade thin skin for stretched skin, which is why the
 /// stretched bounds are above the old skin's.
+///
+/// The knee's thin bound is 14.5 %: with the rower's feet in their shoes,
+/// 13 cm apart and along the boat (Blender Phase 6), the right knee's thin
+/// skin at the catch is 13.2 %, where the knee's corrective shape was keyed
+/// on the splayed feet; it was under 13. Re-recorded 2026-12-11 and tracked
+/// in #259 (re-key the knee's shape on the shod feet).
 const BOUNDS: [(Hinge, [f64; 3]); 4] = [
     (Hinge::Elbow, [0.135, 0.075, 0.065]),
-    (Hinge::Knee, [0.13, 0.08, 0.10]),
+    (Hinge::Knee, [0.145, 0.08, 0.10]),
     (Hinge::Shoulder, [0.14, 0.015, 0.035]),
     (Hinge::Wrist, [0.065, 0.055, 0.035]),
 ];

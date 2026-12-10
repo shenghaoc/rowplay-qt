@@ -109,10 +109,11 @@ the seat, the heel cups and the swivel to, with y = 0 on the waterline:
 | Gate height above the seat | 16–18 cm men | British Rowing, as in "Rig bounds" | the seat's top to the swivel's sill |
 | Seat above the water | about 5 cm | follows from the two rows above (22 − 17) | the waterline to the seat pad's top |
 | Blade above the water through the recovery | 8–10 cm at mid-recovery | Valery Kleshnev, [Blade work profile during recovery](https://www.row2k.com/features/5655/blade-work-profile-during-recovery-by-dr-valery-kleshnev/) (row2k, 2021; about 2.5° of vertical oar angle) | the blade leaf's height while it is out of the water |
+| Shoes, centre to centre | 13 cm for a single (12–20 cm by boat) | Postiglione and Draper, [Practical boat rigging](https://worldrowing.com/wp-content/uploads/2020/10/Practical-Boat-Rigging-Gianni-Postilione-Conny-Draper.pdf) (World Rowing, 2020, page 7, after Voordouw 2018: "1x: (13cm)"); Durham Boat's [Dreher stretchers](https://www.durhamboat.com/carbon-parts/dreher-carbon-foot-stretchers/) offer 13, 15 and 17 cm | the heels' centres in plan, which the heel cups are centred on; each shoe along the boat's axis, the foot flat in it |
 | Freeboard at the cockpit | about 10–13 cm, judged | no published bound; judged from `halfslide-lussier` and `finish-griskonis`, where the waterline and the hips show | the waterline to the hull's sheer |
 
-How the sources were read: Angus Rowboats' page and the World Rowing
-chapter were read in full. The ergonomics table is behind Scribd, so its
+How the sources were read: Angus Rowboats' page, the World Rowing
+chapter and Postiglione and Draper's slides were read in full. The ergonomics table is behind Scribd, so its
 figures are as the search index quotes them; row2k refused automated
 access, and its figures are likewise the indexed text.
 Read them before quoting them anywhere else.
@@ -163,11 +164,11 @@ row counts vertices.
 | Inboard | 0.880 | 0.88–0.90 | "Rig bounds" (British Rowing) | pass |
 | Oar length | 2.890 | 2.88–2.90 | "Rig bounds" (British Rowing) | pass |
 | Handle overlap, oars square | 0.160 | 0.12–0.20 | "Rig bounds" (Concept2) | pass |
-| Hip skin to the gunwales' inner face | 0.0088 least (mid-drive, left) | ≥ 0 | physical: skin cannot pass a solid face | pass |
-| Lowest skin over the seat pad, pressed in | 0.0055–0.0305 | ≥ 0 | physical: the athlete sits on the pad; how far soft tissue presses in has no accessible published figure | pass |
-| Lowest foot skin above the floor, each foot | 0.0001 least (step 1100); 0.0001 / 0.0001 at the finish | ≥ 0; ≤ 0.002 at the finish | physical: no skin in the floor, and each heel rests on it at the finish; 2 mm is this table's reading of "rest" | pass |
-| Sole skin to the footboard's face, each foot | 0.0002 least (step 0); 0.0019 / 0.0019 at the finish | ≥ 0; ≤ 0.002 at the finish | physical, as the floor | pass |
-| Heel's lowest skin to its cup's centre, in plan | 0.003 at the finish | ≤ 0.033 at the finish | physical: the cup's inner radius as `shell.py` draws it | pass |
+| Hip skin to the gunwales' inner face | 0.0114 least (half slide) | ≥ 0 | physical: skin cannot pass a solid face | pass |
+| Lowest skin over the seat pad, pressed in | 0.0055–0.0287 | ≥ 0 | physical: the athlete sits on the pad; how far soft tissue presses in has no accessible published figure | pass |
+| Lowest foot skin above the floor, each foot | 0.0004 least (step 440); 0.0004 / 0.0004 at the finish | ≥ 0; ≤ 0.002 at the finish | physical: no skin in the floor, and each heel rests on it at the finish; 2 mm is this table's reading of "rest" | pass |
+| Sole skin to the footboard's face, each foot | 0.0006 least (step 0); 0.0019 / 0.0019 at the finish | ≥ 0; ≤ 0.002 at the finish | physical, as the floor | pass |
+| Heel's lowest skin to its cup's centre, in plan | 0.016 at the finish | ≤ 0.033 at the finish | physical: the cup's inner radius as `shell.py` draws it | pass |
 | Shoulder to grip over arm length | 0.944 most (mid-drive) | ≤ 1 | physical: the arm reaches no farther than shoulder to palm | pass |
 | Leg and foot skin inside the boat's closed parts | 0 vertices | ≤ 0 | physical: no skin in a solid part (riggers, stretcher hardware, footboard, heel cups, slide rails); each closed piece of a part is tested on its own | pass |
 | Seat rollers on the rails, least margin over the travel | 0.0120 (seat z 0.26) | ≥ 0 | physical: each roller's contact lies on its rail's length and width at both ends of the seat's travel | pass |
@@ -207,6 +208,37 @@ as PDFs; the Empacher, Dudley Dix and Carl Douglas pages were read in a
 browser fetch. World Rowing's equipment-compliance page lists a 7.20 m
 minimum length without naming the boat class, and Empacher sells a 7.08 m
 single, so the 7.20 m figure is not used.
+
+## Leg ranges of motion
+
+`athlete_checks.rs`, `the_legs_against_their_normal_ranges`, reads each
+leg's hip and ankle in the ISB convention (Wu et al., "ISB recommendation on
+definitions of joint coordinate systems … Part I: ankle, hip, and spine",
+*J Biomech* 35, 2002, 543–548) at every step of every sport. Its ranges
+are Roaas and Andersson's normal passive ranges for men aged 30–40 (*Acta
+Orthop Scand* 53, 1982, 205–208, Table 1, the right side), each end the mean
+plus two standard deviations (`joint_angles`): hip flexion −20.0 to 136.9°,
+adduction −52.8 to 45.1°, internal rotation −47.2 to 49.0°; ankle
+dorsiflexion −54.7 to 26.9°; foot inversion −36.8 to 41.5°. The knee keeps
+the solver's 0–135° (AAOS).
+
+With the shoes 13 cm apart and along the boat, the rower's legs stay inside
+every range at every step:
+
+| Angle | Least | Most |
+| --- | --- | --- |
+| Hip flexion | 83.46 | 130.00 |
+| Hip adduction | −18.33 | −0.75 |
+| Hip rotation | −27.92 | −21.16 |
+| Ankle dorsiflexion | −28.15 | 26.58 |
+| Foot inversion | −28.80 | −26.71 |
+
+The foot stays everted 27–29° because its shoe holds it flat on the board
+while the knees open; the most dorsiflexion, at the catch, is 0.32° inside
+the range. The BikeErg's ankle is dorsiflexed 20.37–63.17° at every step,
+past 26.9°; that is recorded, and listed in #259 under Known departures.
+Hip rotation was measured prone with the hip extended; the range is
+applied at every hip flexion.
 
 ## Considered and not used
 
