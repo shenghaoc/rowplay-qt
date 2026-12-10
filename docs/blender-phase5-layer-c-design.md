@@ -549,8 +549,8 @@ Rust and not the Blender export, because:
 - The surfaces then follow the drawn equipment without Blender. A
   redrawn mesh is re-measured on the next build, and one the measurement
   cannot take fails the build, naming its sport and node: one that is not
-  round where it must be, or whose seat radius does not settle. Phase 6 (#228,
-  #230, open) may redraw the rowing handle.
+  round where it must be, or whose seat radius does not settle. Phase 6 (#230)
+  keeps the rowing handle's radius and length.
 - `the_measured_grips_are_pinned` fails on any change to a measured
   figure, and on any change of a micrometre or more to a station or an
   outline point the closure reads (a fingerprint of the closure's

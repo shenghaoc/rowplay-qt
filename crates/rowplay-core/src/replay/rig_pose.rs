@@ -14,6 +14,7 @@
 
 use crate::models::Sport;
 use crate::replay::motion_graph::{sample_bike_motion_graph, sample_rower_motion_graph};
+use crate::replay::row_equipment::rower_oar_roll;
 use crate::replay::stroke_model::StrokePose;
 
 /// Common torso / head / limb joint targets shared by all sports (Studio
@@ -269,7 +270,10 @@ pub struct RowerRigPose {
     pub handle_rot_x: f64,
     /// Oar sweep angle (positive = toward the bow).
     pub oar_sweep: f64,
-    /// Oar feather angle (Z rotation for blade bury / feather).
+    /// Oar pitch about its own z (blade bury / lift), radians, on the real rig:
+    /// the web's `bladeWater · 0.28 + armDraw · 0.04` (−0.06 at rest), carried
+    /// onto [`crate::replay::row_equipment::OARLOCK`] by
+    /// [`rower_oar_roll`] so the blade buries where the web's does.
     pub oar_feather: f64,
     /// The motion graph's `blade_feather` contact channel, 0..1 (the web
     /// squares the spoon with `(1 − bladeFeather) · π/2` about the shaft).
@@ -471,7 +475,7 @@ fn solve_rower(pose: &StrokePose) -> RowerRigPose {
         handle_z: finite(handle_z, 0.58),
         handle_rot_x: finite(handle_rot_x, 0.0),
         oar_sweep: finite(oar_sweep, 0.0),
-        oar_feather: finite(oar_feather, -0.06),
+        oar_feather: rower_oar_roll(finite(oar_feather, -0.06)),
         blade_feather: feather,
         arm_draw: draw,
     }
@@ -584,7 +588,7 @@ pub fn reduced_pose(sport: Sport) -> SportRigPose {
             handle_z: 0.58,
             handle_rot_x: 0.0,
             oar_sweep: 0.0,
-            oar_feather: -0.06,
+            oar_feather: rower_oar_roll(-0.06),
             blade_feather: 0.0,
             arm_draw: 0.0,
         }),
@@ -695,14 +699,16 @@ mod tests {
                 "sweep {}",
                 rig.oar_sweep
             );
-            assert!((0.0..=0.32).contains(&rig.oar_feather));
+            assert!((rower_oar_roll(0.0)..=rower_oar_roll(0.32)).contains(&rig.oar_feather));
             assert!((0.0..=1.0).contains(&rig.blade_feather));
             let graph = sample_rower_motion_graph(&pose);
             // The roll's handle-rise term rides armDraw, not handleTravel
             // (web `placeOars(equipmentHandleTravel = armDraw)`) — see the
             // channel note in `solve_rower`.
-            let expected_feather = unit(graph.contacts.blade_water.value) * 0.28
-                + unit(graph.body.arm_draw.value) * 0.04;
+            let expected_feather = rower_oar_roll(
+                unit(graph.contacts.blade_water.value) * 0.28
+                    + unit(graph.body.arm_draw.value) * 0.04,
+            );
             assert!((rig.oar_feather - expected_feather).abs() < 1e-12);
             assert!((-0.28..=0.18).contains(&rig.joints.torso_lean));
             // Knee and hip flexion share the leg-extension cue: 0.82 : 0.48.
@@ -804,7 +810,7 @@ mod tests {
             SportRigPose::Rower(rig) => {
                 assert_eq!(rig.joints, AthleteJointPose::NEUTRAL);
                 assert_eq!((rig.seat_z, rig.handle_y, rig.handle_z), (-0.1, 0.72, 0.58));
-                assert_eq!(rig.oar_feather, -0.06);
+                assert_eq!(rig.oar_feather, rower_oar_roll(-0.06));
             }
             _ => panic!("sport mismatch"),
         }

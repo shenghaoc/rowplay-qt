@@ -94,8 +94,8 @@
       "sha256": "88083f2db270249efee911b4f062316e0c96353cfd450b72daaf52868e379b84"
     },
     "rowing-shell.glb": {
-      "bytes": 912596,
-      "sha256": "d9e884f0f7f253c6f0fbc82178a5b7c8677ced08e1cda9c6eb4697654cd55b0d"
+      "bytes": 912604,
+      "sha256": "de6b3932a803a43d2acd42360d1397ee0ba3c56be1ed366407fd1c140f5ebde4"
     },
     "rowplay-athlete.blend": {
       "bytes": 2333165,
@@ -147,7 +147,7 @@
     }
   },
   "shell": {
-    "blender": "5.2.2 LTS",
+    "blender": "5.3.0",
     "triangles": {
       "equipment:row:boat-assembly": 31248,
       "equipment:row:seat-carriage": 2440,
