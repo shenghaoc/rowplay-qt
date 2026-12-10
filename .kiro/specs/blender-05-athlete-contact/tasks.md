@@ -490,6 +490,12 @@ of the athlete.
       frame of the fastest of three sweeps, not a cap on any one frame.
     - The clavicle takes about one third of the arm's swing (amends ADR
       0022's solver law when it lands).
+    - The athlete's look, built: the export bakes shading, a skin tone,
+      brows, the hairline's shading, lips and irises into the vertex
+      colours (`tools/blender/athlete_look.py`), the source's hair
+      boundary is smoothed, and the skin's specular is 0.5. No triangle,
+      material, image or shader is added, and the frame is unchanged
+      (`tools/blender/README.md`, `ASSET_PROVENANCE.md`).
     - Corrective shapes, only if still needed. They need the frame to
       grow:
       [ADR 0023](../../../docs/decisions/0023-frame-grows-for-pose-driven-channels.md),

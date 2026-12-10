@@ -805,6 +805,10 @@ fn srgb_hex(channels: impl Iterator<Item = f64>) -> String {
     hex
 }
 
+/// `PrincipledMaterial.specularAmount` of the athlete's skin (Qt's default
+/// is 1).
+const SKIN_SPECULAR: f64 = 0.5;
+
 /// Bind the athlete's eight material roles declaratively. The PBR values
 /// stay the reviewed asset's; the scene supplies the colours from its
 /// palette (so the athlete follows the light and dark schemes) and the
@@ -844,6 +848,20 @@ fn bind_athlete_materials(path: &Path) {
             .collect::<Vec<_>>()
             .join("\n");
         block.push('\n');
+        // The skin's specular is halved: at Qt's default the faceted face
+        // shows waxy streaks. glTF's core material has no such factor, and
+        // the athlete may use no extension, so it is set here.
+        if suffix == "skin" {
+            assert!(!block.contains("specularAmount"));
+            block = block.replace(
+                "        objectName:",
+                &format!(
+                    "        specularAmount: {SKIN_SPECULAR}
+        objectName:"
+                ),
+            );
+            assert!(block.contains("specularAmount"));
+        }
         // The ghost draws its shorts and trim translucent (the web's
         // `materialSpecs.ghostOpacity`), its body opaque.
         if matches!(suffix, "shorts" | "trim") {
