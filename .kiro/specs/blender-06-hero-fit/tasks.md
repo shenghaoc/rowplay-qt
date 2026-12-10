@@ -296,16 +296,16 @@ rows and their reasons are in
 
 | Measure | catch | mid-drive | finish | half slide | Bound | Verdict |
 |---|---|---|---|---|---|---|
-| hip skin to the gunwales' inner face, left / right | 0.0315 / 0.0324 | 0.0088 / 0.0091 | 0.0108 / 0.0129 | 0.0116 / 0.0122 | ≥ 0 | pass |
+| hip skin to the gunwales' inner face, left / right | 0.0309 / 0.0318 | 0.0143 / 0.0144 | 0.0135 / 0.0136 | 0.0114 / 0.0114 | ≥ 0 | pass |
 | hull length | 7.800 | 7.800 | 7.800 | 7.800 | 7.08–8.645 | pass |
 | seat top above the water | 0.050 | 0.050 | 0.050 | 0.050 | 0.04–0.06 | pass |
-| lowest skin over the seat pad, pressed in | 0.0055 | 0.0301 | 0.0305 | 0.0237 | ≥ 0 | pass |
+| lowest skin over the seat pad, pressed in | 0.0055 | 0.0282 | 0.0287 | 0.0226 | ≥ 0 | pass |
 | seat top above the heel cups | 0.156 | 0.156 | 0.156 | 0.156 | 0.15–0.18 | pass |
 | slide rail spacing, centres | 0.165 | 0.165 | 0.165 | 0.165 | 0.165–0.28 | pass |
-| lowest foot skin above the floor, left / right | 0.0194 / 0.0192 | 0.0003 / 0.0003 | 0.0001 / 0.0001 | 0.0019 / 0.0019 | ≥ 0; ≤ 0.002 at the finish | pass |
-| sole skin to the footboard's face, left / right | 0.0002 / 0.0002 | 0.0019 / 0.0019 | 0.0019 / 0.0019 | 0.0020 / 0.0020 | ≥ 0; ≤ 0.002 at the finish | pass |
+| lowest foot skin above the floor, left / right | 0.0201 / 0.0199 | 0.0006 / 0.0006 | 0.0004 / 0.0004 | 0.0023 / 0.0022 | ≥ 0; ≤ 0.002 at the finish | pass |
+| sole skin to the footboard's face, left / right | 0.0006 / 0.0006 | 0.0019 / 0.0019 | 0.0019 / 0.0019 | 0.0021 / 0.0021 | ≥ 0; ≤ 0.002 at the finish | pass |
 | footboard angle from horizontal (°) | 42.00 | 42.00 | 42.00 | 42.00 | 38–42 | pass |
-| heel's lowest skin to its cup's centre, in plan | 0.007 | 0.003 | 0.003 | 0.003 | ≤ 0.033 at the finish | pass |
+| heel's lowest skin to its cup's centre, in plan | 0.006 | 0.016 | 0.016 | 0.014 | ≤ 0.033 at the finish | pass |
 | oarlock span | 1.600 | 1.600 | 1.600 | 1.600 | 1.59–1.60 | pass |
 | gate height, seat top to the swivel's sill | 0.170 | 0.170 | 0.170 | 0.170 | 0.16–0.18 | pass |
 | swivel's sill above the water | 0.220 | 0.220 | 0.220 | 0.220 | 0.21–0.23 | pass |
@@ -315,7 +315,7 @@ rows and their reasons are in
 | shoulder to grip over arm length | 0.877 | 0.944 | 0.512 | 0.926 | ≤ 1 | pass |
 
 Over the whole stroke, every 20th step: the feet's least clearance to the
-floor 0.0001 m (step 1100), to the footboard 0.0002 m (step 0), and no leg
+floor 0.0004 m (step 440), to the footboard 0.0006 m (step 0), and no leg
 or foot vertex inside the riggers, stretcher hardware, footboard, heel cups
 or slide rails. The seat's four rollers stay on their rails over the whole
 travel, the least margin 0.0120 m (at the catch, seat z 0.26).
@@ -368,9 +368,11 @@ its numerical acceptance; these are judged after all phases.
        cue still bobs boat and athlete together.
     2. Rig: the foot target stood 0.181 m over the floor, holding the heels
        55 mm above it and the soles 47–56 mm off the footboard.
-       `ROW_FOOT_OVER_FLOOR` is 0.1265 m.
+       `ROW_FOOT_OVER_FLOOR` is 0.1303 m, with the feet in their shoes
+       (item 7).
     3. Rig: the foot target, 0.75 m along, lay beyond the straight leg's
-       reach, 16 mm at the new height (7 mm at the web's).
+       reach: 9.8 mm with the feet in their shoes (item 7; 16 mm with the
+       feet splayed at that height, 7 mm at the web's).
        `ROW_FOOT_ALONG` is 0.733 m;
        `the_soles_reach_their_targets_on_every_step` holds it.
     4. Cockpit: the slide rails were 156 mm apart, under the 165–280 mm
@@ -379,10 +381,24 @@ its numerical acceptance; these are judged after all phases.
        seat's wheels on them, before and behind the pad.
     5. Cockpit: the footboard stood at 43.11°, over the 38–42° bound, and
        the heel cups lay away from the heels. The board is at 42.00° and the
-       cups at the heels (0.003 m in plan at the finish).
+       cups at the heels (0.016 m in plan at the finish, with the shoes of
+       item 7).
     6. Athlete, not fixed: the foot is rigid, so at the catch its toe dips
        about 1.4 mm under the sole's plane; the board sits 1.6 mm under it
        to clear. A toe joint, in the athlete, is the real fix.
+    7. Rig: the feet stood splayed at the rest pose's angle, the sole
+       landmarks 0.24 m apart and the heels 0.148 m, so the toes reached
+       0.177 m from the centre line at the waterline. The shoes are 13 cm
+       apart, centre to centre (Postiglione and Draper 2020, "1x: (13cm)"),
+       and each holds its foot flat and along the boat's axis (`body`'s shoe
+       turn, RowErg only): the toes reach 0.128 m at the waterline and the
+       shins 0.154 m. The knees stay free. The heel cups are at the shoes'
+       centres, |x| 0.065, and the floor height and the footboard follow
+       the turned feet. Every hip and ankle angle stays inside Roaas and
+       Andersson's normal ranges at every step
+       (`the_legs_against_their_normal_ranges`); the right knee's thin skin
+       at the catch rose to 13.2 % (`athlete_deformation.rs`, its bound
+       re-recorded at 14.5 %).
   - Shell: the hull's mid-body is unchanged (no row failed against it),
     the 7.8 m length and the grip semantics too. The cockpit parts above
     (the rails, the seat's wheels, the footboard and the soles' plane, the

@@ -27,7 +27,7 @@ pub mod geometry {
     /// 2026-12-08, the cockpit follows real single sculls), and
     /// [`ROW_FOOT_ALONG`] along the boat.
     pub const ROW_FOOT: [f64; 3] = [
-        0.12,
+        ROW_SHOE_CENTRES / 2.0 - ROW_SOLE_INBOARD,
         row::SEAT_TOP - row::SEAT_ABOVE_HEELS + ROW_FOOT_OVER_FLOOR,
         ROW_FOOT_ALONG,
     ];
@@ -39,22 +39,36 @@ pub mod geometry {
     /// sole falls 0.2 mm short there (`athlete_body.rs`,
     /// `the_soles_reach_their_targets_on_every_step`).
     ///
-    /// The web's 0.75 was beyond this athlete's reach: the sole fell up to
-    /// 16 mm short of it from mid-drive to the finish, and up to 7 mm at the
-    /// web's foot height (Blender Phase 6, 2026-12-11).
+    /// The web's 0.75 was beyond this athlete's reach: with the feet in
+    /// their shoes the sole fell up to 9.8 mm short of it from mid-drive to
+    /// the finish (16 mm with the feet splayed at this height, and up to
+    /// 7 mm at the web's foot height; Blender Phase 6, 2026-12-11).
     pub const ROW_FOOT_ALONG: f64 = 0.733;
-    /// The sole landmark above the heel cups' floor (m), so that at the
-    /// finish the heel rests on the floor in its cup. On the final athlete,
-    /// held at the finish's shoe pitch, the heel's lowest skin lies 0.1254
-    /// under the landmark, and the floor at the heel (|x| 0.071, on the
-    /// cockpit's shallow U) stands 0.001 over the centre line: 0.1265 holds
-    /// the heel 0.1 mm over the floor (`cargo xtask hero-fit`, "lowest foot
-    /// skin above the cockpit floor").
+    /// The shoes' centres apart (m): 13 cm, the shoe width Postiglione
+    /// and Draper give for a single scull ("Practical boat rigging", World
+    /// Rowing, 2020, page 7: 12-20 cm by boat, "1x: (13cm)"). Each shoe is
+    /// screwed to the footboard parallel to the boat's axis (`body`'s shoe
+    /// turn), and its centre is the heel's: the heel cup's centre.
+    pub const ROW_SHOE_CENTRES: f64 = 0.13;
+    /// The sole landmark inboard of the heel's centre (m), with the foot
+    /// in its shoe. On the final athlete, the heel's skin spans |x|
+    /// 0.024-0.106 at mid-drive with the landmark at 0.0585: its centre,
+    /// 0.065, lies 0.0065 outboard of the landmark (`cargo xtask hero-fit`,
+    /// the heel's lowest skin to its cup's centre).
+    pub const ROW_SOLE_INBOARD: f64 = 0.0065;
+    /// The sole landmark above the heel cups' floor (m), so that the heel
+    /// rests on the floor in its cup at the finish and never passes into
+    /// it. With the foot along its shoe, the heel lies farther behind the
+    /// landmark than on the splayed rest foot, so at the shoe's pitch it
+    /// hangs lower. On the final athlete 0.1303 holds the heel's lowest
+    /// skin 0.4 mm over the floor at the finish and at least 0.4 mm over
+    /// it through the stroke (step 440) (`cargo xtask hero-fit`, "lowest
+    /// foot skin above the cockpit floor").
     ///
     /// The web's 0.181, carried over the Phase 2 floor, held this athlete's
     /// heels 0.055 over the floor and its soles 0.047–0.056 off the
     /// footboard (Blender Phase 6, 2026-12-11).
-    pub const ROW_FOOT_OVER_FLOOR: f64 = 0.1265;
+    pub const ROW_FOOT_OVER_FLOOR: f64 = 0.1303;
     /// RowErg: inboard distance from the pivot to the hand on the scull grip:
     /// the real rig's 0.88 m inboard less the handle cap and the palm
     /// anchor's 0.04 from the thumb end, 0.828 (the web's, Studio
@@ -337,9 +351,11 @@ mod tests {
             (c.left_hand[0] + c.right_hand[0]).abs() < 1e-9
                 && (c.left_hand[1] - c.right_hand[1]).abs() < 1e-9
         );
-        // 0.1265 above the heel cups' floor, 0.105 under the water.
-        assert!((c.left_foot[1] - 0.0215).abs() < 1e-12);
-        assert_eq!([c.left_foot[0], c.left_foot[2]], [-0.12, 0.733]);
+        // 0.1303 above the heel cups' floor, 0.105 under the water; half
+        // the 0.13 shoe centres less the landmark's 0.0065 inboard.
+        assert!((c.left_foot[1] - 0.0253).abs() < 1e-12);
+        assert!((c.left_foot[0] + 0.0585).abs() < 1e-12);
+        assert!((c.left_foot[2] - 0.733).abs() < 1e-12);
         // Pelvis values are covered by the composed pose tests below.
         // With no sweep the hands sit inboard of the oarlocks, rolled only by
         // the neutral pitch (the web's −0.06 rad, carried onto the real rig)

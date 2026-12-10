@@ -33,9 +33,10 @@
 
 use rowplay_core::models::{Sport, Stroke};
 use rowplay_core::replay::joint_angles::{
-    ELBOW_FLEXION, ElbowAngles, FOREARM_PRONATION, Radians, RangeOfMotion, SHOULDER_AXIAL_ROTATION,
-    SHOULDER_LEAST_ELEVATION, SegmentFrame, ShoulderAngles, WRIST_DEVIATION, WRIST_FLEXION,
-    WristAngles, elbow, hinge, humerothoracic, wrist,
+    ANKLE_DORSIFLEXION, AnkleAngles, ELBOW_FLEXION, ElbowAngles, FOOT_INVERSION, FOREARM_PRONATION,
+    HIP_ADDUCTION, HIP_FLEXION, HIP_ROTATION, HipAngles, Radians, RangeOfMotion,
+    SHOULDER_AXIAL_ROTATION, SHOULDER_LEAST_ELEVATION, SegmentFrame, ShoulderAngles,
+    WRIST_DEVIATION, WRIST_FLEXION, WristAngles, ankle, elbow, hinge, hip, humerothoracic, wrist,
 };
 use rowplay_core::replay::stroke_model::build_stroke_timeline;
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
@@ -63,6 +64,13 @@ enum Joint {
     PinkyKnuckle,
     IndexTip,
     PinkyTip,
+    /// The pelvis, the hip joints on the leg's side and the other, the
+    /// knee and the ankle.
+    Pelvis,
+    Hip,
+    HipOther,
+    Knee,
+    Ankle,
 }
 
 /// The athlete the app draws. Edit this module when the athlete changes.
@@ -279,6 +287,11 @@ mod current {
             Joint::PinkyKnuckle => helper(Digit::Pinky, Segment::Proximal),
             Joint::IndexTip => helper(Digit::Index, Segment::Distal),
             Joint::PinkyTip => helper(Digit::Pinky, Segment::Distal),
+            Joint::Pelvis => athlete.joint(BoneRole::Hips),
+            Joint::Hip => bone(Limb::UpperLeg),
+            Joint::HipOther => athlete.joint(BoneRole::sided(other, Limb::UpperLeg)),
+            Joint::Knee => bone(Limb::LowerLeg),
+            Joint::Ankle => bone(Limb::Foot),
         }
     }
 
@@ -372,6 +385,51 @@ mod current {
         (Sport::Rower, [-46.09, 83.18], &[(794, 870)], 46),
         (Sport::Skierg, [-79.67, 16.87], &[], 632),
         (Sport::Bike, [-44.16, -26.24], &[], 0),
+    ];
+
+    /// One leg angle's least and most, degrees, and the steps outside.
+    pub type LegRecord = ([f64; 2], Steps);
+
+    /// Each sport's leg angles, ISB, over both legs: the least and the
+    /// most, degrees, and the steps with either leg outside the range, in
+    /// `LEG_RANGES`' order (hip flexion, adduction, rotation; ankle
+    /// dorsiflexion, foot inversion).
+    ///
+    /// The rower's are inside every range, its foot held flat and along
+    /// the boat by its shoe. The BikeErg's ankle stays dorsiflexed past the
+    /// range's 26.9 degrees at every step, to 63.17 (2026-12-11, tracked in
+    /// #259).
+    pub const LEGS: [(Sport, [LegRecord; 5]); 3] = [
+        (
+            Sport::Rower,
+            [
+                ([83.46, 130.00], &[]),
+                ([-18.33, -0.75], &[]),
+                ([-27.92, -21.16], &[]),
+                ([-28.15, 26.58], &[]),
+                ([-28.80, -26.71], &[]),
+            ],
+        ),
+        (
+            Sport::Skierg,
+            [
+                ([9.92, 82.80], &[]),
+                ([-3.07, -0.35], &[]),
+                ([-7.44, -6.85], &[]),
+                ([-19.87, 20.09], &[]),
+                ([-9.40, -6.08], &[]),
+            ],
+        ),
+        (
+            Sport::Bike,
+            [
+                ([45.84, 89.12], &[]),
+                ([-4.18, 6.34], &[]),
+                ([-16.44, -3.00], &[]),
+                ([20.37, 63.17], &[(0, 2000)]),
+                ([-13.41, -9.04], &[]),
+            ],
+        ),
     ];
 }
 
@@ -1847,6 +1905,169 @@ fn a_clips_stored_free_keys_turn_the_pole_inside_the_hands_ranges() {
                     low.to_degrees(),
                     high.to_degrees()
                 );
+            }
+        }
+    }
+}
+
+/// The axes fixed in the leg's bones at the rest pose that its ISB frames
+/// need (`joint_angles`, "The leg"), each in its bone's own frame.
+struct LegAxes {
+    /// The pelvis's up, in the pelvis bone.
+    pelvis_up: V3,
+    /// The knee's hinge, lateral, in the thigh and in the shank.
+    thigh_lateral: V3,
+    shank_lateral: V3,
+    /// The tibia's rest frame (X, Y, Z), in the foot.
+    calcaneus: [V3; 3],
+}
+
+/// The knee's hinge at the rest pose: the normal of the plane of the rest
+/// thigh and shank, toward the leg's side. The rest knee is bent (5.5
+/// degrees on this athlete), so the plane is defined; the solver flexes
+/// the knee about it.
+fn leg_axes(athlete: &current::Athlete, side: f64) -> LegAxes {
+    let placed = world(athlete, &current::rest(athlete));
+    let at = |joint: Joint| placed[current::joint(athlete, side, joint)];
+    let point = |joint: Joint| isb(at(joint).0, side);
+    let bent = hinge(point(Joint::Hip), point(Joint::Knee), point(Joint::Ankle))
+        .expect("the rest knee is bent");
+    // The knee bends the other way to the elbow: `hinge` points medially.
+    let lateral = if bent[2] < 0.0 {
+        scale(bent, -1.0)
+    } else {
+        bent
+    };
+    let tibia = SegmentFrame::from_y_and_z(sub(point(Joint::Knee), point(Joint::Ankle)), lateral)
+        .expect("the rest tibia");
+    let in_bone = |joint: Joint, v: V3| unrotate(at(joint).1, from_isb(v, side));
+    LegAxes {
+        pelvis_up: unrotate(at(Joint::Pelvis).1, [0.0, 1.0, 0.0]),
+        thigh_lateral: in_bone(Joint::Hip, lateral),
+        shank_lateral: in_bone(Joint::Knee, lateral),
+        calcaneus: [tibia.x, tibia.y, tibia.z].map(|axis| in_bone(Joint::Ankle, axis)),
+    }
+}
+
+/// One leg's hip and ankle at one step, ISB convention.
+#[derive(Clone, Copy)]
+struct LegAngles {
+    hip: HipAngles,
+    ankle: AnkleAngles,
+}
+
+/// The ISB angles of the leg on `side`, from the posed joints. Panics,
+/// naming the step, where a frame is undefined.
+fn leg_angles(
+    athlete: &current::Athlete,
+    axes: &LegAxes,
+    placed: &[(V3, [f64; 4])],
+    side: f64,
+    at_step: &str,
+) -> LegAngles {
+    let at = |joint: Joint| placed[current::joint(athlete, side, joint)];
+    let point = |joint: Joint| isb(at(joint).0, side);
+    let carried = |joint: Joint, axis: V3| isb(rotate_vec(at(joint).1, axis), side);
+    let undefined = |segment: &str| -> ! { panic!("{at_step}: the {segment} frame is undefined") };
+    let pelvis = SegmentFrame::from_y_and_z(
+        carried(Joint::Pelvis, axes.pelvis_up),
+        sub(point(Joint::Hip), point(Joint::HipOther)),
+    )
+    .unwrap_or_else(|| undefined("pelvis"));
+    let femur = SegmentFrame::from_y_and_z(
+        sub(point(Joint::Hip), point(Joint::Knee)),
+        carried(Joint::Hip, axes.thigh_lateral),
+    )
+    .unwrap_or_else(|| undefined("femur"));
+    let tibia = SegmentFrame::from_y_and_z(
+        sub(point(Joint::Knee), point(Joint::Ankle)),
+        carried(Joint::Knee, axes.shank_lateral),
+    )
+    .unwrap_or_else(|| undefined("tibia"));
+    let [x, y, z] = axes.calcaneus.map(|axis| carried(Joint::Ankle, axis));
+    LegAngles {
+        hip: hip(&pelvis, &femur),
+        ankle: ankle(&tibia, &SegmentFrame { x, y, z }),
+    }
+}
+
+/// Both legs' angles (left, right) at every step of the dense sweep.
+fn leg_sweep(rig: &current::Rig, sport: Sport) -> Vec<[LegAngles; 2]> {
+    let axes = SIDES.map(|(side, _)| leg_axes(&rig.athlete, side));
+    (0..=2000u32)
+        .map(|step| {
+            let posed = current::step(rig, sport, f64::from(step));
+            let placed = world(&rig.athlete, &posed.locals);
+            [0, 1].map(|index| {
+                let (side, name) = SIDES[index];
+                let at_step = format!("{sport:?} step {step} {name} leg");
+                leg_angles(&rig.athlete, &axes[index], &placed, side, &at_step)
+            })
+        })
+        .collect()
+}
+
+/// The five leg angles the ranges hold, with their ranges.
+/// A leg angle's name, its range and how it is read.
+type LegRange = (&'static str, RangeOfMotion, fn(&LegAngles) -> Radians);
+
+const LEG_RANGES: [LegRange; 5] = [
+    ("hip flexion", HIP_FLEXION, |legs| legs.hip.flexion),
+    ("hip adduction", HIP_ADDUCTION, |legs| legs.hip.adduction),
+    ("hip rotation", HIP_ROTATION, |legs| legs.hip.rotation),
+    ("ankle dorsiflexion", ANKLE_DORSIFLEXION, |legs| {
+        legs.ankle.dorsiflexion
+    }),
+    ("foot inversion", FOOT_INVERSION, |legs| {
+        legs.ankle.inversion
+    }),
+];
+
+/// The least and the most of each leg angle over both legs and the whole
+/// sweep, degrees, and the steps with either leg outside its range.
+/// A leg angle's least and most, degrees, and the steps outside.
+type LegExtent = ([f64; 2], Vec<(u32, u32)>);
+
+fn leg_extents(samples: &[[LegAngles; 2]]) -> [LegExtent; 5] {
+    LEG_RANGES.map(|(_, range, read)| {
+        let found = samples.iter().flatten().fold(
+            [f64::INFINITY, f64::NEG_INFINITY],
+            |[low, high], legs| {
+                let angle = read(legs).degrees();
+                [low.min(angle), high.max(angle)]
+            },
+        );
+        let steps = samples
+            .iter()
+            .zip(0u32..)
+            .filter(|(both, _)| both.iter().any(|legs| outside(range, read(legs))))
+            .map(|(_, step)| step)
+            .collect();
+        (found, step_ranges(steps))
+    })
+}
+
+/// Each leg's hip and ankle, read in the ISB convention (Wu et al. 2002,
+/// `joint_angles`, "The leg"), against Roaas and Andersson's ranges at
+/// every step in every sport. The least, the most and the steps outside
+/// are the athlete's own record (`current::LEGS`). The rower must stay
+/// inside every range: its shoes set where its feet stand.
+#[test]
+fn the_legs_against_their_normal_ranges() {
+    let rig = current::rig();
+    for (sport, recorded) in current::LEGS {
+        let found = leg_extents(&leg_sweep(&rig, sport));
+        for (((name, _, _), (extent, out)), (recorded_extent, recorded_outside)) in
+            LEG_RANGES.iter().zip(&found).zip(recorded)
+        {
+            assert!(
+                as_recorded((*extent, out), (recorded_extent, recorded_outside)),
+                "{sport:?} {name}: {extent:?}, outside at {}; recorded {recorded_extent:?}, {}",
+                listed(out),
+                listed(recorded_outside)
+            );
+            if sport == Sport::Rower {
+                assert!(out.is_empty(), "the rower's {name} leaves its range");
             }
         }
     }

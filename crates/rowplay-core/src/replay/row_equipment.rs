@@ -2,24 +2,15 @@
 //! Rowing-shell equipment contract (Phase 7): the port of the web's
 //! `rowRig.ts` contact landmarks and closed-chain solves.
 //!
-//! The physical landmarks of the authored shell (foot contact, stretcher,
-//! scull grip, oarlock, elbow corridor/plane, draw flexions) plus the rigid
-//! oar yaw solve and the law-of-cosines elbow conversions. Pure geometry,
-//! Qt-free and I/O-free like the rest of `rowplay-core`. Evaluation order
-//! mirrors the web module (ported by reading its source).
+//! The physical landmarks of the authored shell (scull grip, oarlock,
+//! seat, elbow corridor/plane, draw flexions) plus the rigid oar yaw solve
+//! and the law-of-cosines elbow conversions. Pure geometry, Qt-free and
+//! I/O-free like the rest of `rowplay-core`. Evaluation order mirrors the
+//! web module (ported by reading its source). The web's foot-contact and
+//! stretcher constants are not carried: the cockpit's floor, footboard and
+//! shoes are the shell's (`tools/blender/shell.py`) and the foot's target
+//! is `pose::geometry::ROW_FOOT`.
 
-/// Foot contact: lateral offset, height, and stern-side position (m).
-pub const FOOT_CONTACT: [f64; 3] = [0.12, 0.215, 0.75];
-/// Stretcher board centre height/position (m).
-pub const STRETCHER_CENTER_Y: f64 = 0.295;
-/// Stretcher board centre fore-aft position (m).
-pub const STRETCHER_CENTER_Z: f64 = 0.68;
-/// Stretcher board rotation (rad, −48°).
-pub const STRETCHER_BOARD_ROTATION: f64 = -48.0 * std::f64::consts::PI / 180.0;
-/// Shoe pitch at the catch (rad, −35°).
-pub const STRETCHER_SHOE_CATCH_PITCH: f64 = -35.0 * std::f64::consts::PI / 180.0;
-/// Shoe pitch at the finish (rad, −42°).
-pub const STRETCHER_SHOE_FINISH_PITCH: f64 = -42.0 * std::f64::consts::PI / 180.0;
 /// Scull handle rubber radius (m) — the grip closure's equipment surface.
 pub const SCULL_GRIP_RADIUS: f64 = 0.023;
 /// Scull handle length (m).
