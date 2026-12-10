@@ -35,7 +35,7 @@ macOS verification from Linux captures.
 | [3](../.kiro/specs/blender-03-environment-water/tasks.md) | Environment and water | Complete |
 | [4](../.kiro/specs/blender-04-course-dressing/tasks.md) | Course dressing and venue furniture | Complete |
 | [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Seat/pelvis correction + contact-truth audit + athlete audit/refinement/replacement | 5.0–5.3 complete; Route 3A and 60k/75k budget decided by ADR 0021; 5.4 in progress (pull request #141), open |
-| [6](../.kiro/specs/blender-06-hero-fit/tasks.md) | Hero-fit integration | Numerical acceptance in pull request #261; the hull's mid-body reshape stacked after it; visual acceptance in #259 |
+| [6](../.kiro/specs/blender-06-hero-fit/tasks.md) | Hero-fit integration | Numerical acceptance in pull request #261 and the hull's mid-body reshape stacked after it; visual acceptance in #259 |
 | [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish | Planned |
 
 Correct the authoritative seat/pelvis reference and understand hand/equipment
@@ -223,12 +223,17 @@ ADR 0017 decision 5): span, gate height, inboard and oar length move inside
 the [real-world bounds](blender-phase6-references.md#rig-bounds), an intended
 divergence from the web until rowplay takes it back. The rig and the cockpit
 were set together (2026-12-08): span 1.60 m, gate height 0.17 m, inboard
-0.88 m, oar 2.89 m, the seat 0.05 m above the water and 0.155 m above the
-heel cups, the hull sunk to 0.110 m of freeboard, and the Phase 5.0 pelvis
-re-measured on the final athlete
+0.88 m, oar 2.89 m, the seat 0.155 m above the heel cups, and the Phase
+5.0 pelvis re-measured on the final athlete
 ([cockpit bounds](blender-phase6-references.md#cockpit-bounds); before and
-after in the Phase 6 spec). The rower's wrists stay in range; its shoulders
-turn past their range just after the finish, tracked in #259.
+after in the Phase 6 spec). The hull's mid-body has Falcon's 7.8 m
+single-scull sections, and the water lies where the hull floats with 14 kg
+of boat and the athlete's estimated 88.8 kg, on the finest bottom that
+keeps the feet inside the hull's inner skin: the freeboard is 0.076 m, the
+seat's sitting surface stands 0.1055 m above the water against the 5 cm
+World Rowing's Figure 1 draws, and the swivel 0.2755 m against its 22 cm,
+recorded mismatches tracked in #259. On those higher pins the rower's wrists
+and shoulders pass their ranges just after the finish, tracked in #259.
 
 Numerical acceptance: every row of `cargo xtask hero-fit` has a bound and
 its source, or says why it has none, and a row outside its bound fails the
@@ -240,9 +245,11 @@ the boat, the foot target 0.1303 above the floor and 0.733 along, inside the
 leg's reach) and the cockpit (rails 165 mm apart, the footboard at 42°, the
 heel cups under the heels, the rails under the seat's whole travel). The
 rower's hips and ankles stay inside Roaas and Andersson's normal ranges at
-every step. The hull's mid-body is unchanged in #261. Its beam at the
-waterline, 0.459 m, is outside the 0.251–0.28 m builders publish for singles;
-the mid-body reshape, with that bound, is the next pull request of the stack.
+every step. The hull's beams at the waterline, at its greatest and over
+the gunwales sit inside Falcon's and Maas's figures. The waterline beam is
+measured at the equilibrium waterline, and that is the acceptance: the
+displacement equals the load by construction and is reported as a
+residual.
 The SkiErg's drawn pole is authored at the solver's length
 (`authored/ski-pole.glb`), and its tip, strap and basket are checked
 against the solver's. Real-world visual acceptance (the chase camera

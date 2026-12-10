@@ -113,14 +113,19 @@ divergence from the web, recorded in `docs/source-map.md`.
     buries where the web's does.
 - [x] Fit the cockpit to a real single's heights (owner decision
   2026-12-08; [bounds](../../../docs/blender-phase6-references.md#cockpit-bounds)):
-  the seat's top 0.05 m above the water and 0.155 m above the heel cups,
-  the swivel's sill 0.22 m above the water, the gate 0.17 m.
-  - `row_equipment::{SEAT_TOP, SEAT_ABOVE_HEELS}`; `shell.py` drops the
-    floor, soles and heel cups 0.139 m with the seat and sinks the hull
-    0.174 m (freeboard 0.110 m), keeping the 7.8 m length and the lines. The
-    shell's cross-sections are unchanged. The keel lies 0.204 m under the
-    water, deep for a racing single, and hidden by it. The hull sinks 0.035 m
-    further than the floor so that its gunwales clear the hips and thighs.
+  the seat's crest 0.155 m above the heel cups and the gate 0.17 m above
+  the seat's sitting surface (the pad's flat top under the sitting bones,
+  10 mm under the crest: this project's reading of Basic Rigging's "lowest
+  point of the seat"). The seat and the swivel over the water follow the
+  floating hull (item 8 below): the sitting surface 0.1055 m against the
+  5 cm of Intermediate Rigging's Figure 1, the sill 0.2755 m against its
+  22 cm, and the sitting surface 0.145 m over the heel cups against
+  15–18 cm (the floor is at the hull's inner skin): recorded mismatches
+  (#259).
+  - `row_equipment::{SEAT_TOP, SEAT_ABOVE_HEELS}`; `shell.py` sets the
+    floor, soles and heel cups with the seat, and floats the hull with its
+    load: freeboard 0.076 m, the keel 0.147 m under the water, the floor
+    0.04 m under it.
   - The rig and the cockpit move together: with a real gate height on the
     web's seat, 0.408 m above the waterline, the same rigid oar puts the
     grips 0.22–0.24 m above the web's, which the athlete cannot take.
@@ -171,8 +176,10 @@ divergence from the web, recorded in `docs/source-map.md`.
     | leg skin to the oar grips | web | 0.247 | 0.345 | 0.295 | 0.111 |
     | | real | 0.138 | 0.206 | 0.154 | 0.109 |
 
-  - The wrists stay inside the normal range at every step (63.49° flexion
-    and 47.60° ulnar deviation at most, on the final fit), the skin is inside Phase 5's bounds,
+  - On the fit at the rigging's seat height the wrists stayed inside the
+    normal range at every step (63.49° flexion and 47.60° ulnar deviation at
+    most). On the floating hull's higher pins they pass the ulnar range just
+    after the finish (item 8 below). The skin is inside Phase 5's bounds,
     and the hands close on the drawn grips (`athlete_body`).
   - The water is a shaded `CustomMaterial` with the Phase 3
     PrincipledMaterial's values. Compared on Linux CI (2026-12-08, before the
@@ -183,26 +190,20 @@ divergence from the web, recorded in `docs/source-map.md`.
     The rival's opening, 3,706 px of the frame, read mean RGB 154, 165, 166
     covered, 168, 171, 171 open (grey, the sky under the surface) and 138,
     147, 148 with water under it (native D3D11, 2026-12-08). A covered
-    opening cut the rival's shoes off flat: the bottom 0.10 m of each foot
-    lies under the water.
-  - The sunk hull's tips, one apex vertex each, stand 0.023 m (bow) and
-    0.027 m (stern) above the water, 3.6 and 7.6 mm above the largest bob
-    (`the_ends_stay_above_the_water`); just inboard they stand 0.032 and
-    0.038 m.
+    opening cut the rival's shoes off flat when the floor lay under the
+    water. On the floating hull the floor stands above it, and the opening
+    keeps the surface out of the hull's translucent body.
+  - The floating hull's tips, one apex vertex each, stand 0.027 m (bow,
+    toward −z) and 0.023 m (stern) above the water, 7.6 and 3.6 mm above the
+    largest bob (`the_ends_stay_above_the_water`); at the ring just inboard
+    they stand 0.038 and 0.032 m.
   - The Phase 7 effects (#215, #217) are not on `main`. Read from their
     source, none depends on the hull's height or falls inside the cut-out:
     the wake starts 4.15 m astern of the rower, 0.02 m above the water, and
     the spray and mist sit 0.1 m above it, 1.765 m outboard of the pins.
-  - **Open:** the shoulders turn past their published internal rotation just
-    after the finish, to 83.18° against 70° on 77 of 2,001 steps, 794–870
-    (none on `main`; `athlete_checks.rs`, `SHOULDERS`; #259). The knees open
-    wider at the catch (0.496 m between the knee joints, 0.466 before), and
-    the legs pass 10–22 mm from the gunwales (33–40 mm from the boat
-    before). These are the arm and leg solves against the new heights.
-  - **Open, athlete:** the shoulder's corrective shape was keyed at the
-    finish on the web's rig and seat. The finish now reaches 0.423 of it
-    (`athlete_deformation.rs`, `KEYS`; #259); re-keying it is a change to
-    the athlete's `.blend`.
+  - The arm solves against the new heights and the shoulder's corrective
+    shape, keyed at the web's finish, are recorded with their current
+    figures under item 8 of "Design: the shell changes" below and in #259.
 
 ## Numerical acceptance
 
@@ -290,41 +291,60 @@ divergence from the web, recorded in `docs/source-map.md`.
 
 ### Final table (2026-12-11)
 
-`cargo xtask hero-fit` on the fitted boat. The bounded rows; the unbounded
+`cargo xtask hero-fit` on the floating hull. The bounded rows and the
+recorded mismatch; the unbounded
 rows and their reasons are in
 [Hero-fit bounds](../../../docs/blender-phase6-references.md#hero-fit-bounds).
 
 | Measure | catch | mid-drive | finish | half slide | Bound | Verdict |
 |---|---|---|---|---|---|---|
-| hip skin to the gunwales' inner face, left / right | 0.0309 / 0.0318 | 0.0143 / 0.0144 | 0.0135 / 0.0136 | 0.0114 / 0.0114 | ≥ 0 | pass |
+| hip skin to the hull's solid, left / right | 0.0710 / 0.0713 | 0.0587 / 0.0587 | 0.0598 / 0.0597 | 0.0719 / 0.0717 | ≥ 0 | pass |
+| hull beam, greatest | 0.346 | 0.346 | 0.346 | 0.346 | 0.317–0.375 | pass |
+| gunwale breadth, outside | 0.428 | 0.428 | 0.428 | 0.428 | 0.400–0.440 | pass |
+| hull beam at the waterline | 0.275 | 0.275 | 0.275 | 0.275 | 0.251–0.305 | pass |
+| equilibrium residual, not acceptance (kg) | 0.111 | 0.111 | 0.111 | 0.111 | ±15.42 | pass |
 | hull length | 7.800 | 7.800 | 7.800 | 7.800 | 7.08–8.645 | pass |
-| seat top above the water | 0.050 | 0.050 | 0.050 | 0.050 | 0.04–0.06 | pass |
-| lowest skin over the seat pad, pressed in | 0.0055 | 0.0282 | 0.0287 | 0.0226 | ≥ 0 | pass |
-| seat top above the heel cups | 0.156 | 0.156 | 0.156 | 0.156 | 0.15–0.18 | pass |
+| seat's sitting surface above the water (crest 0.1155) | 0.106 | 0.106 | 0.106 | 0.106 | 0.05, recorded | mismatch |
+| deepest skin into the seat pad's surface under it (negative: floating over it) | -0.005 | 0.018 | 0.017 | 0.012 | ≥ 0, recorded | mismatch |
+| seat's sitting surface above the heel cups (crest 0.156) | 0.146 | 0.146 | 0.146 | 0.146 | 0.15–0.18, recorded | mismatch |
 | slide rail spacing, centres | 0.165 | 0.165 | 0.165 | 0.165 | 0.165–0.28 | pass |
-| lowest foot skin above the floor, left / right | 0.0201 / 0.0199 | 0.0006 / 0.0006 | 0.0004 / 0.0004 | 0.0023 / 0.0022 | ≥ 0; ≤ 0.002 at the finish | pass |
+| lowest foot skin above the floor, left / right | 0.0201 / 0.0200 | 0.0005 / 0.0004 | 0.0003 / 0.0002 | 0.0022 / 0.0021 | ≥ 0; ≤ 0.002 at the finish | pass |
 | sole skin to the footboard's face, left / right | 0.0006 / 0.0006 | 0.0019 / 0.0019 | 0.0019 / 0.0019 | 0.0021 / 0.0021 | ≥ 0; ≤ 0.002 at the finish | pass |
 | footboard angle from horizontal (°) | 42.00 | 42.00 | 42.00 | 42.00 | 38–42 | pass |
 | heel's lowest skin to its cup's centre, in plan | 0.006 | 0.016 | 0.016 | 0.014 | ≤ 0.033 at the finish | pass |
 | oarlock span | 1.600 | 1.600 | 1.600 | 1.600 | 1.59–1.60 | pass |
-| gate height, seat top to the swivel's sill | 0.170 | 0.170 | 0.170 | 0.170 | 0.16–0.18 | pass |
-| swivel's sill above the water | 0.220 | 0.220 | 0.220 | 0.220 | 0.21–0.23 | pass |
+| gate height, the seat's sitting surface to the swivel's sill | 0.170 | 0.170 | 0.170 | 0.170 | 0.16–0.18 | pass |
+| swivel's sill above the water | 0.275 | 0.275 | 0.275 | 0.275 | 0.21–0.23, recorded | mismatch |
 | inboard | 0.880 | 0.880 | 0.880 | 0.880 | 0.88–0.90 | pass |
 | oar length | 2.890 | 2.890 | 2.890 | 2.890 | 2.88–2.90 | pass |
 | handle overlap, oars square | 0.160 | 0.160 | 0.160 | 0.160 | 0.12–0.20 | pass |
-| shoulder to grip over arm length | 0.877 | 0.944 | 0.512 | 0.926 | ≤ 1 | pass |
+| shoulder to grip over arm length | 0.877 | 0.944 | 0.508 | 0.926 | ≤ 1 | pass |
 
-Over the whole stroke, every 20th step: the feet's least clearance to the
-floor 0.0004 m (step 440), to the footboard 0.0006 m (step 0), and no leg
-or foot vertex inside the riggers, stretcher hardware, footboard, heel cups
-or slide rails. The seat's four rollers stay on their rails over the whole
+Over the whole stroke (the inner-skin row at every step, the rest at every
+20th): the feet's least clearance to the floor 0.0002 m (step 440), to the
+footboard 0.0006 m (step 0); the legs' and feet's least clearance inside
+the hull's inner skin, the shell's section law inset by its skin,
+0.0012 m (step 974); and no leg or foot vertex inside the
+gunwales, riggers, stretcher hardware, footboard,
+heel cups or slide rails. The seat's four rollers stay on their rails over the whole
 travel, the least margin 0.0120 m (at the catch, seat z 0.26).
 
-The hull's beam is measured and not bounded in this pull request: 0.464 m
-at its greatest (no builder publishes that figure) and 0.459 m at the
-waterline, against the 0.251–0.28 m that builders publish for singles. That
-is a recorded mismatch: the mid-body sections are wide to the keel. The
-reshape, with the 0.251–0.28 m bound, is the next pull request of the stack.
+The hull floats where its volume carries its load, and the water is not
+moved to fit the rigging's heights. The float's acceptance is the waterline
+beam at that equilibrium against the builders' design waterline beam; the
+displacement equals the load by construction and is reported as a
+residual. The swivel's sill stands 0.2755 m above the water, against World
+Rowing's 22 cm (Intermediate Rigging 4.1: "the height of the swivel above
+the water be … 22 cm in sculling boats"), and the seat's sitting surface
+0.1055 m against the 5 cm its Figure 1 draws (the swivel 17 cm above the
+seat, 22 cm above the water): recorded mismatches, tracked in #259. The
+gate is measured from the sitting surface, the pad's flat top under the
+sitting bones (this project's reading of Basic Rigging's "lowest point of
+the seat"), 10 mm under the crest; from it the seat stands 0.145 m over
+the heel cups' floor, under the 15–18 cm range, a third recorded mismatch:
+the floor is at the hull's inner skin. At the catch the skin floats 4.5 mm
+over the pad (the hips bone a fixed 0.110 m over the crest, the pelvis
+pitched forward), a fourth, all in #259.
 
 ## Real-world visual acceptance
 
@@ -391,21 +411,59 @@ its numerical acceptance; these are judged after all phases.
        0.177 m from the centre line at the waterline. The shoes are 13 cm
        apart, centre to centre (Postiglione and Draper 2020, "1x: (13cm)"),
        and each holds its foot flat and along the boat's axis (`body`'s shoe
-       turn, RowErg only): the toes reach 0.128 m at the waterline and the
-       shins 0.154 m. The knees stay free. The heel cups are at the shoes'
+       turn, RowErg only): the toes reach 0.128 m from the centre line and
+       the shins 0.154 m. The knees stay free. The heel cups are at the shoes'
        centres, |x| 0.065, and the floor height and the footboard follow
-       the turned feet. Every hip and ankle angle stays inside Roaas and
+       the turned feet. Every hip and ankle angle on the RowErg stays inside Roaas and
        Andersson's normal ranges at every step
        (`the_legs_against_their_normal_ranges`); the right knee's thin skin
        at the catch rose to 13.2 % (`athlete_deformation.rs`, its bound
        re-recorded at 14.5 %).
-  - Shell: the hull's mid-body is unchanged (no row failed against it),
-    the 7.8 m length and the grip semantics too. The cockpit parts above
-    (the rails, the seat's wheels, the footboard and the soles' plane, the
-    heel cups) are the only shell changes. The slide rails run where the app
-    places the seat (the carriage's z offset, −0.14 m, included), and their
-    stands top out at the rail's running surface. The waterline beam is out
-    of the builders' range (above); its reshape is the next pull request.
+    8. Shell: the mid-body was wide to the keel, 0.459 m at the waterline
+       against the 0.251–0.305 m builders publish. Its sections are now
+       Falcon's 7.8 m moulds (`shell.py`, "Hull"): a bottom 0.2755 m
+       across at the design waterline, the greatest breadth
+       0.346 m, flaring to the sheer, closed gunwale ledges 0.4275 m across
+       outside and 0.2225 m from the keel to the sheer amidships. The ends
+       keep Phase 2's sheer and stems, so the bow and the stern stay as
+       slender as they were; the length stays 7.8 m and the grip semantics
+       are unchanged. The water is placed where the hull floats: its volume
+       under y = 0 carries 14 kg of boat (World Rowing's minimum, unverified
+       against the current bye-law) and 88.8 kg of athlete (Busta et al.
+       2023, scaled to this stature, an estimate); the drawn mesh carries
+       0.111 kg more, the residual of its facets. Falcon does not publish
+       the bottom's fullness, so it is a parameter (`FULLNESS`, a
+       superellipse's exponent) solved for the swivel's 0.21–0.23 m above
+       the water. No fullness meets that, the waterline beam and the feet
+       together: the sill reaches the bound only where the float solve
+       caps the draft (fullness 0.70 and under, sill 0.2223 m), with the
+       feet 83 mm into the skin, and at 0.80 it is 0.2338 m with the feet
+       38 mm in. `FULLNESS` is 0.92, the finest bottom that keeps every
+       leg and foot vertex inside the inner skin at every step (by 1.2 mm,
+       step 974, `leg and foot skin inside the hull's inner skin`, against
+       the section law the hull node carries, inset by the skin). That
+       puts the keel 0.147 m under the water and the floor 0.04 m under
+       it. The seat stands 0.040 m over the sheer, where the knees and
+       calves clear the gunwales: its sitting surface is 0.1055 m above
+       the water against Figure 1's 5 cm and 0.145 m over the heel cups
+       against 15–18 cm, and the swivel's sill, 0.17 m over the sitting
+       surface, 0.2755 m above the water, 0.0455 m over the bound and
+       0.0555 m over Figure 1's 22 cm: recorded mismatches (above). The
+       heel cups' outboard walls follow the narrower inner skin. On the
+       higher pins the oars pitch further to bury the blades and the
+       handles ride higher: just after the finish the rower's wrists pass
+       the ulnar range (54.82° against 51°, 23 steps) and the shoulders
+       their internal rotation (79.92° against 70°, 56 steps), tracked in
+       #259. The water's opening (both boats) is cut in the hull's own
+       frame to the section law the hull node carries, so it follows the
+       hull through its bob, roll and pitch; the rival's well lies under
+       its new keel.
+  - Shell: the cockpit parts (the rails, the seat's wheels, the footboard
+    and the soles' plane, the heel cups, the stretcher hardware, sized to
+    the inner skin) and the mid-body sections (item 8) are the shell's
+    changes. The slide rails run where the app places the seat (the
+    carriage's z offset, −0.14 m, included), and their stands top out at the
+    rail's running surface.
 - [x] Recheck the complete athlete/seat/rails/stretcher/cockpit/riggers/
   equipment relationship after any change, especially hand/grip and hand/pole
   contact. Preserve replay state, timing and frame truth.
@@ -423,11 +481,11 @@ its numerical acceptance; these are judged after all phases.
     the project records (`ASSET_PROVENANCE.md`, `docs/source-map.md`,
     `docs/roadmap.md`).
   - Same-state captures and visual acceptance moved to #259.
-  - Carried, unresolved: the shoulders past their range after the finish
-    and their corrective shape's share (#259); the rigid foot's toe dip;
-    the pole's strap ring inside the grip (#259's known departures); the
-    waterline beam, 0.459 m against 0.251–0.28 m, reshaped in the next pull
-    request of the stack.
+  - Carried, unresolved: the seat's and the swivel's heights over the
+    water, the seat over the heels, the skin floating over the seat at the
+    catch, the rower's wrists past the ulnar range after the finish and the
+    shoulder shape's share (#259); the rigid foot's toe dip; the pole's
+    strap ring inside the grip (#259's known departures).
 
 Exit: the final hero system passes numerical acceptance, with Phase 5's
 numerical contact tests passing on it, and merges. Real-world visual

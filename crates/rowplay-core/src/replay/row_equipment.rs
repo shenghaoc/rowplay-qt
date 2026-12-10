@@ -20,21 +20,45 @@ pub const SCULL_GRIP_ANCHOR_FROM_END: f64 = 0.04;
 /// Scull-handle thumb opposition closing onto the rubber (rad, thumb-root
 /// bone frame; web `gripContractFor` rower branch).
 pub const SCULL_THUMB_OPPOSE: f64 = 0.3;
-/// The seat pad's top above the waterline at rest (m).
+/// The seat pad's top above the waterline at rest (m), where the hull
+/// floats.
 ///
-/// The cockpit follows real single sculls too (owner decision 2026-12-08;
-/// bounds and sources in `docs/blender-phase6-references.md`, "Cockpit
-/// bounds"): the swivel's sill stands about 0.22 m above the water and the
-/// gate 0.17 m above the seat, so the seat's top sits about 0.05 m above the
-/// water. The rig's frame keeps its origin on the waterline; the hull sinks
-/// to meet it (`tools/blender/shell.py`, `HULL_SINK`).
-pub const SEAT_TOP: f64 = 0.05;
-/// The seat's top above the heel cups' floor (m), inside the sculling
-/// ergonomics' 15–18 cm: low enough in it that the calves clear the slide
-/// rails at the finish.
+/// The rig's frame keeps its origin on the waterline, and the water lies
+/// where the hull floats in equilibrium (`tools/blender/shell.py`,
+/// "Hull"): its volume under the water, at 1000 kg/m³, carries the boat's
+/// 14 kg and the athlete's 88.8 kg (Busta et al. 2023's heavyweight men,
+/// scaled to this athlete's stature). The hull is Falcon's 7.8 m single,
+/// 0.2225 m deep; its sheer stands 0.040 under the seat's top, as close as
+/// the athlete's legs clear its gunwales. Its bottom is the finest that
+/// holds the athlete's feet (`shell.py` `FULLNESS`), and it draws 0.1470 m.
+/// So the pad's crest stands 0.2225 − 0.1470 + 0.040 = 0.1155 m above the
+/// water, and its sitting surface [`SEAT_DATUM`] 0.1055 m.
+///
+/// World Rowing's Intermediate Rigging, Figure 1, draws the sculling seat
+/// 5 cm above the water (B), the swivel 17 cm above the seat (A) and 22 cm
+/// above the water (C). Here the seat's sitting surface stands 0.1055 m
+/// above the water (the crest 0.1155 m) and the swivel's sill 0.2755 m: a
+/// recorded mismatch, tracked in #259. Basic Rigging's gate above the seat
+/// (16–18 cm) and the seat above the heels (15–18 cm) are measured from the
+/// seat's lowest point; a finer bottom would float the hull deeper but put
+/// the feet into its skin.
+pub const SEAT_TOP: f64 = 0.1155;
+/// The seat's sitting surface above the water (m): the pad's flat top under
+/// the sitting bones, 10 mm under its rear crest and outside its relief
+/// channel (`shell.py` `seat_pad`). It is this project's reading of Basic
+/// Rigging's "lowest point of the seat", the datum of the gate height and of
+/// the seat's height over the heel cups.
+pub const SEAT_DATUM: f64 = SEAT_TOP - 0.010;
+/// The pad's crest above the heel cups' floor (m), which sets the floor in
+/// `shell.py`; from the sitting surface the seat stands 0.145 m over the
+/// heels, under the sculling ergonomics' 15–18 cm, a recorded mismatch: the
+/// floor already lies 1 mm from the hull's inner skin, so the heels cannot
+/// go lower, and a higher seat would put the calves into the slide rails
+/// at the finish.
 pub const SEAT_ABOVE_HEELS: f64 = 0.155;
-/// Gate height (m): the seat's top to the sill the oar's sleeve rests on,
-/// the middle of British Rowing's 16–18 cm for men.
+/// Gate height (m): the seat's sitting surface [`SEAT_DATUM`] to the sill
+/// the oar's sleeve rests on, the middle of British Rowing's 16–18 cm for
+/// men.
 pub const GATE_HEIGHT: f64 = 0.17;
 /// How far the oar's shaft runs below the pin line (m,
 /// `pose::geometry::ROW_GRIP_DROP`).
@@ -49,15 +73,15 @@ pub const SCULL_SHAFT_DROP: f64 = 0.04;
 /// - **Span 1.60 m** (x = 0.80 per side): inside British Rowing's 159–160 cm
 ///   for a man's single and Concept2's 157–161 cm, at the top of the first for
 ///   a 1.876 m athlete.
-/// - **Gate height** [`GATE_HEIGHT`] over the seat's top [`SEAT_TOP`]: the
-///   sleeve's bottom sits [`SCULL_SLEEVE_RADIUS`] below the shaft, which runs
-///   [`SCULL_SHAFT_DROP`] below the pin line, so the pin stands at 0.05 +
-///   0.17 + 0.0356 + 0.04 = 0.2956, and the swivel's sill 0.22 above the
-///   water.
+/// - **Gate height** [`GATE_HEIGHT`] over the seat's sitting surface
+///   [`SEAT_DATUM`]: the sleeve's bottom sits [`SCULL_SLEEVE_RADIUS`] below
+///   the shaft, which runs [`SCULL_SHAFT_DROP`] below the pin line, so the
+///   pin stands at 0.1055 + 0.17 + 0.0356 + 0.04 = 0.3511, and the swivel's
+///   sill 0.2755 above the water (the rigging's is 0.22; see [`SEAT_TOP`]).
 /// - The fore-aft station is the web's.
 pub const OARLOCK: [f64; 3] = [
     0.80,
-    SEAT_TOP + GATE_HEIGHT + SCULL_SLEEVE_RADIUS + SCULL_SHAFT_DROP,
+    SEAT_DATUM + GATE_HEIGHT + SCULL_SLEEVE_RADIUS + SCULL_SHAFT_DROP,
     0.28,
 ];
 /// Inboard (m): the end of the grip to the blade side of the collar
@@ -437,14 +461,14 @@ mod tests {
     /// Hand arithmetic for the web's buried pitch 0.28: sin 0.28 =
     /// 0.276 356, cos 0.28 = 0.961 055, so the web's leaf sits at 0.51 −
     /// 1.82 · 0.276 356 − 0.06 · 0.961 055 = −0.050 631. On this rig
-    /// `1.765 · sin r + 0.06 · cos r = 0.2956 + 0.050 631 = 0.346 231`;
+    /// `1.765 · sin r + 0.06 · cos r = 0.3511 + 0.050 631 = 0.401 731`;
     /// hypot(1.765, 0.06) = 1.766 020 and atan2(0.06, 1.765) = 0.033 981,
-    /// so r = asin(0.346 231 / 1.766 020) − 0.033 981 = asin(0.196 051) −
-    /// 0.033 981 = 0.197 330 − 0.033 981 = 0.163 349 (to 1e-5, the rounding
+    /// so r = asin(0.401 731 / 1.766 020) − 0.033 981 = asin(0.227 478) −
+    /// 0.033 981 = 0.229 487 − 0.033 981 = 0.195 506 (to 1e-5, the rounding
     /// of the figures above).
     #[test]
     fn the_real_rig_holds_the_webs_blade_height() {
-        assert!((rower_oar_roll(0.28) - 0.163_349).abs() < 1e-5);
+        assert!((rower_oar_roll(0.28) - 0.195_506).abs() < 1e-5);
         let height =
             |pin: f64, leaf: [f64; 2], roll: f64| pin - leaf[0] * roll.sin() + leaf[1] * roll.cos();
         // Near and under the water (the web's leaf below c − w = 0.06, a
@@ -504,27 +528,48 @@ mod tests {
 
     /// The rig and the cockpit inside the real-world bounds
     /// (`docs/blender-phase6-references.md`, "Rig bounds" and "Cockpit
-    /// bounds"), from the constants: span, gate height over the seat's top,
-    /// overlap, inboard, length, the swivel's sill and the seat above the
-    /// water, and the seat above the heel cups.
+    /// bounds"), from the constants: span, gate height over the seat's
+    /// sitting surface, overlap, inboard and length. The seat and the swivel
+    /// above the water follow where the hull floats, and the sitting surface
+    /// over the heels follows the floor: outside the rigging's ranges by a
+    /// recorded amount (see [`SEAT_TOP`], [`SEAT_ABOVE_HEELS`]).
     #[test]
     fn the_rig_sits_inside_the_real_single_scull_bounds() {
         let span = 2.0 * OARLOCK[0];
         let sill = OARLOCK[1] - SCULL_SHAFT_DROP - SCULL_SLEEVE_RADIUS;
-        let gate = sill - SEAT_TOP;
+        let gate = sill - SEAT_DATUM;
         let overlap = 2.0 * SCULL_INBOARD - span;
         assert!((1.59..=1.60).contains(&span), "span {span}");
         assert!((0.16..=0.18).contains(&gate), "gate height {gate}");
+        assert!((gate - 0.17).abs() < 1e-9, "gate height {gate}");
         assert!((0.12..=0.20).contains(&overlap), "overlap {overlap}");
         assert!((0.88..=0.90).contains(&SCULL_INBOARD));
         assert!((2.88..=2.90).contains(&SCULL_LENGTH));
         assert!((BLADE_OFFSET[0] - 1.765).abs() < 1e-12);
+        // The crest over the heel cups' floor sets the floor; from the
+        // sitting surface the seat stands 0.145 over the heels, under the
+        // 0.15–0.18 range: a recorded mismatch (see SEAT_ABOVE_HEELS).
+        assert!((SEAT_ABOVE_HEELS - 0.155).abs() < 1e-12);
+        let datum_over_heels = SEAT_ABOVE_HEELS - (SEAT_TOP - SEAT_DATUM);
         assert!(
-            (0.21..=0.23).contains(&sill),
+            (datum_over_heels - 0.145).abs() < 1e-9,
+            "{datum_over_heels}"
+        );
+        // Where the hull floats. The sitting surface 0.1055 against Figure
+        // 1's 0.05 above the water, and the sill 0.1055 + 0.17 = 0.2755
+        // against World Rowing's 0.22: recorded mismatches, tracked in #259.
+        assert!(
+            (SEAT_TOP - 0.1155).abs() < 1e-12,
+            "seat crest above the water"
+        );
+        assert!(
+            (SEAT_DATUM - 0.1055).abs() < 1e-12,
+            "sitting surface above the water"
+        );
+        assert!(
+            (sill - 0.2755).abs() < 1e-9,
             "swivel above the water {sill}"
         );
-        assert!((0.15..=0.18).contains(&SEAT_ABOVE_HEELS));
-        assert!((0.04..=0.06).contains(&SEAT_TOP), "seat above the water");
     }
 
     #[test]

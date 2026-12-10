@@ -36,7 +36,7 @@ pub const ROW_SEAT_PAD_TOP: f64 = 0.118;
 /// The carriage origin inside the moving rower group: the web's
 /// (`renderer3dRowAvatar.ts`, (0, 0.29, −0.14)) until the cockpit followed
 /// real single sculls (owner decision 2026-12-08), now low enough that the
-/// pad's top stands at [`row_equipment::SEAT_TOP`], 0.05 m above the water.
+/// pad's top stands at [`row_equipment::SEAT_TOP`], 0.1155 m above the water.
 /// Kept at f64 precision for composition; the static QML table is f32.
 ///
 /// [`row_equipment::SEAT_TOP`]: rowplay_core::replay::row_equipment::SEAT_TOP
@@ -146,11 +146,11 @@ mod tests {
         let boat = anchor("equipment:row:boat-assembly").expect("boat");
         assert_eq!(boat.instances, 1);
         assert_eq!(boat.space, "row avatar root");
-        // Oarlocks meet the animated pivots at (±0.80, 0.2956, 0.28).
+        // Oarlocks meet the animated pivots at (±0.80, 0.3511, 0.28).
         assert_eq!(clone_position("equipment:row:oar-rig", 0), OARLOCK_PIVOT);
         assert_eq!(
             clone_position("equipment:row:oar-rig", 1),
-            [-0.80, 0.2956, 0.28]
+            [-0.80, 0.3511, 0.28]
         );
         assert_eq!(clone_yaw("equipment:row:oar-rig", 1), PI);
         assert_eq!(clone_yaw("equipment:row:oar-rig", 0), 0.0);

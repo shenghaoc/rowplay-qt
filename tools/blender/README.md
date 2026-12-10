@@ -156,8 +156,10 @@ the oarlock pivots, the grip the hands close on, and the blade leaf's origin.
 
 `cargo xtask blender shell` rebuilds only this pack and re-pins it in `MANIFEST.json`
 (its `shell` section records the Blender version and the triangle counts). The
-other authored assets keep their Linux build. The shell was generated on
-macOS; two independent builds there were byte-identical. The
+other authored assets keep their Linux build. The committed shell was
+generated on macOS (Blender 5.3.0, 2026-12-11; `ASSET_PROVENANCE.md` names
+the platform); two independent builds on one platform are byte-identical,
+and a build on another platform differs in a few floats' last bytes. The
 previews are `build/previews/shell-contact-sheet.png` (top, side, front and
 three-quarter views, posed as the app clones the oars) and
 `build/previews/shell-details.png` (close-ups).

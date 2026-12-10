@@ -781,13 +781,14 @@ fn the_skin_holds_its_shape_at_every_phase() {
 /// The pose each shape was derived at: the sport and step its key was read
 /// from, left and right. There the shape is whole, except where a share is
 /// recorded: the shoulder's key was read from the rower's finish on the web's
-/// rig and seat, the real ones hold the arm elsewhere at the finish, and
+/// rig and seat, the real ones hold the arm elsewhere at the finish (0.410
+/// of it on the floating hull, either side, whose higher pins lift the handles), and
 /// re-keying the shape is a change to the athlete's `.blend` (#259).
 const KEYS: [(Hinge, Sport, [u32; 2], Option<f64>); 4] = [
     (Hinge::Elbow, Sport::Skierg, [310, 310], None),
     (Hinge::Knee, Sport::Rower, [0, 0], None),
     (Hinge::Wrist, Sport::Bike, [490, 1510], None),
-    (Hinge::Shoulder, Sport::Rower, [760, 760], Some(0.42293)),
+    (Hinge::Shoulder, Sport::Rower, [760, 760], Some(0.40953)),
 ];
 
 #[test]

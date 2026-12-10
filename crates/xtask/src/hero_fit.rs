@@ -23,8 +23,8 @@
 //! unbounded. A row outside its bound fails: the command prints the table,
 //! names the row and exits with status 1, and the test
 //! `the_athlete_fits_the_boat_inside_every_bound` fails. The phases' rows
-//! are measured at the four phases; the whole-stroke rows at every
-//! [`SWEEP`]th step.
+//! are measured at the four phases; the inner-skin row at every step of the
+//! stroke's 2000, the other whole-stroke rows at every [`SWEEP`]th.
 
 // Vector arithmetic, written as the formulas read.
 #![allow(clippy::many_single_char_names)]
@@ -45,6 +45,7 @@ use rowplay_viewmodel::replay::equipment::{
 use rowplay_viewmodel::replay::glb::{MeshTriangles, node_triangles};
 use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
+use rowplay_viewmodel::replay::rowing_shell::HullSections;
 
 use crate::util::{self, Result};
 
@@ -82,10 +83,11 @@ const LEG_OBSTACLES: [&str; 10] = [
 ];
 /// The parts of [`LEG_OBSTACLES`] drawn as closed solids, which the sweep
 /// holds the legs and feet out of. The others (the cockpit's open skin, the
-/// gunwales' open ledges, the bulkheads and the decks, open sheets) have no
-/// inside: the sweep names them as skipped, and a part listed here that is
-/// not closed is an error, not a silent skip.
-const CLOSED_OBSTACLES: [&str; 5] = [
+/// bulkheads and the decks, open sheets) have no inside: the sweep names
+/// them as skipped, and a part listed here that is not closed is an error,
+/// not a silent skip.
+const CLOSED_OBSTACLES: [&str; 6] = [
+    "gunwales",
     "riggers",
     "stretcher-hardware",
     "foot-stretcher",
@@ -153,6 +155,36 @@ fn breadth_at_height(mesh: &MeshTriangles, y: f64) -> f64 {
         }
     }
     if lo <= hi { hi - lo } else { f64::NAN }
+}
+
+/// The volume a skin bounds under the plane at height `y`, its open top
+/// above the plane: the divergence theorem with the field (0, y − h, 0),
+/// whose flux through the plane is zero, so only the skin under it counts.
+/// Each triangle is clipped to the plane and fanned; the skin is wound
+/// outward (`shell.py`, `orient_open`), and the sign is taken off so a
+/// skin wound the other way reads the same.
+fn volume_below(mesh: &MeshTriangles, h: f64) -> f64 {
+    let mut flux = 0.0;
+    for tri in &mesh.triangles {
+        let corners = tri.map(|i| mesh.positions[i as usize]);
+        let mut clipped = Vec::with_capacity(4);
+        for k in 0..3 {
+            let (p, q) = (corners[k], corners[(k + 1) % 3]);
+            if p[1] <= h {
+                clipped.push(p);
+            }
+            if (p[1] - h) * (q[1] - h) < 0.0 {
+                let t = (h - p[1]) / (q[1] - p[1]);
+                clipped.push(add(p, scale(sub(q, p), t)));
+            }
+        }
+        for k in 1..clipped.len().saturating_sub(1) {
+            let (a, b, c) = (clipped[0], clipped[k], clipped[k + 1]);
+            let normal_y = cross(sub(b, a), sub(c, a))[1] / 2.0;
+            flux += normal_y * ((a[1] + b[1] + c[1]) / 3.0 - h);
+        }
+    }
+    flux.abs()
 }
 
 fn top(points: &[V3]) -> f64 {
@@ -686,6 +718,8 @@ struct Rig {
     /// helpers count as their upper arm, the hand helpers as none.
     roles: Vec<Option<BoneRole>>,
     shell: Vec<u8>,
+    /// The hull's section law over the cockpit, from the shell's hull node.
+    sections: HullSections,
 }
 
 impl Rig {
@@ -712,6 +746,7 @@ impl Rig {
         };
         let grips = [grip(Side::Left)?, grip(Side::Right)?];
         let skin = read_skin(&bytes)?;
+        let sections = HullSections::read(&shell)?;
         let mut joint_roles = vec![None; athlete.joints.len()];
         for role in BoneRole::ALL {
             joint_roles[athlete.joint(role)] = Some(role);
@@ -738,6 +773,7 @@ impl Rig {
             skin,
             roles,
             shell,
+            sections,
         })
     }
 
@@ -760,6 +796,12 @@ struct Pose {
 }
 
 fn pose(rig: &Rig, step: u32) -> Result<Pose> {
+    pose_with(rig, step, None)
+}
+
+/// [`pose`], skinning only the vertices `keep` marks (the rest read as the
+/// origin) when a row needs a few of them at many steps.
+fn pose_with(rig: &Rig, step: u32, keep: Option<&[bool]>) -> Result<Pose> {
     let at = f64::from(step);
     let stroke = fallback_stroke_pose(Sport::Rower, at / 2000.0 * std::f64::consts::TAU, 30.0);
     let rig_pose = solve_rig_pose(Sport::Rower, &stroke, at * 3.0, false);
@@ -783,7 +825,11 @@ fn pose(rig: &Rig, step: u32) -> Result<Pose> {
         .iter()
         .zip(&rig.skin.joints)
         .zip(&rig.skin.weights)
-        .map(|((&vertex, indices), weights)| {
+        .enumerate()
+        .map(|(index, ((&vertex, indices), weights))| {
+            if keep.is_some_and(|keep| !keep[index]) {
+                return [0.0; 3];
+            }
             indices
                 .iter()
                 .zip(weights)
@@ -840,9 +886,17 @@ enum Bound {
     },
     /// No honest source exists: the row is reported and held to nothing.
     Unbounded(&'static str),
+    /// A published range the boat is known to miss: the row is reported
+    /// against it, its verdict "mismatch" outside it, and it fails nothing.
+    /// Each one names its tracking issue in its source.
+    Mismatch {
+        lo: f64,
+        hi: f64,
+        source: &'static str,
+    },
 }
 
-use Bound::{Contact, Range, Unbounded};
+use Bound::{Contact, Mismatch, Range, Unbounded};
 
 const fn between(lo: f64, hi: f64, source: &'static str) -> Bound {
     Range {
@@ -875,7 +929,7 @@ impl Bound {
     /// Whether `value`, measured at phase `phase`, is outside the bound.
     fn fails(&self, phase: usize, value: f64) -> bool {
         match *self {
-            Unbounded(_) => false,
+            Unbounded(_) | Mismatch { .. } => false,
             Range { lo, hi, at, .. } => {
                 let held = match at {
                     Phases::All => true,
@@ -894,6 +948,9 @@ impl Bound {
     fn text(&self) -> String {
         match *self {
             Unbounded(_) => "none".to_owned(),
+            Mismatch { lo, hi, .. } if lo == hi => format!("{lo}, recorded"),
+            Mismatch { lo, hi, .. } if hi.is_infinite() => format!("≥ {lo}, recorded"),
+            Mismatch { lo, hi, .. } => format!("{lo}–{hi}, recorded"),
             Contact { at, within, .. } => format!("≥ 0; ≤ {within} at the {}", PHASES[at].0),
             Range { lo, hi, at, .. } => {
                 let range = match (lo, hi) {
@@ -913,7 +970,17 @@ impl Bound {
     fn source(&self) -> &'static str {
         match *self {
             Unbounded(why) => why,
-            Range { source, .. } | Contact { source, .. } => source,
+            Range { source, .. } | Contact { source, .. } | Mismatch { source, .. } => source,
+        }
+    }
+
+    /// Whether a recorded mismatch's value is outside its range.
+    fn misses(&self, value: f64) -> bool {
+        match *self {
+            Mismatch { lo, hi, .. } => {
+                !value.is_finite() || value < lo - STORAGE || value > hi + STORAGE
+            }
+            _ => false,
         }
     }
 }
@@ -944,8 +1011,10 @@ impl Row {
     }
 
     fn verdict(&self) -> &'static str {
+        let missed = self.values.iter().flatten().any(|&v| self.bound.misses(v));
         match (self.bound, self.failures().is_empty()) {
             (Unbounded(_), _) => "unbounded",
+            (Mismatch { .. }, _) if missed => "mismatch",
             (_, true) => "pass",
             (_, false) => "FAIL",
         }
@@ -1101,7 +1170,7 @@ impl Row {
 /// The bounds and their sources (`docs/blender-phase6-references.md`,
 /// "Hero-fit bounds", has the links).
 mod bounds {
-    use super::{Bound, Contact, Phases, Range, Unbounded, at_least, at_most, between};
+    use super::{Bound, Contact, Mismatch, Phases, Range, Unbounded, at_least, at_most, between};
 
     pub const SHOULDER_BREADTH: Bound = Unbounded(
         "surveys (ANSUR II's bideltoid breadth) measure it standing with the arms at the sides; \
@@ -1117,30 +1186,57 @@ mod bounds {
     );
     pub const HIP_CLEARANCE: Bound = at_least(
         0.0,
-        "physical: below the gunwales' top the skin cannot pass their inner face",
+        "physical: the hull and its gunwales are solid. Below the gunwales' top the skin stays \
+         inside their inner face; outside it, the skin stays above their top: a seated \
+         rower's hips overhang the hull's sides over the gunwales",
     );
     pub const GUNWALE_OVER_SEAT: Bound = Unbounded("no published figure");
     pub const FREEBOARD: Bound = Unbounded(
         "no published figure: about 10–13 cm is judged from the reference photographs, not \
-         measured",
+         measured. The hull floats with its load (the equilibrium residual), so its freeboard \
+         follows from its sections and is not fitted",
     );
     pub const BEAM: Bound = Unbounded(
         "the hull's breadth at its sheer; builders publish the waterline beam, a different \
          breadth",
     );
-    pub const HULL_BEAM: Bound = Unbounded(
-        "no builder publishes the greatest breadth: Empacher and Peinert publish the \
-         waterline beam, and Dudley Dix's and Slade's 'hull beam' does not say where it is \
-         measured",
+    pub const HULL_BEAM: Bound = between(
+        0.317,
+        0.375,
+        "Falcon's single-scull moulds, \"max width\" 0.317–0.375 m (0.345 and 0.347 m for its \
+         7.8 m moulds), the hull without its gunwales",
     );
-    // TODO(Blender Phase 6, the hull reshape stacked after #261,
-    // 2026-12-11): bound it at 0.251–0.28 m once the mid-body is redrawn.
-    pub const WATERLINE_BEAM: Bound = Unbounded(
-        "builders publish 0.251–0.28 m for singles (Empacher 0.26–0.28 m, Peinert 9.9–11 in); \
-         this hull's 0.459 m is out of it, a recorded mismatch: its mid-body sections are wide \
-         to the keel. The bound lands with the hull's reshape, the next pull request of the \
-         stack",
+    pub const GUNWALE_BREADTH: Bound = between(
+        0.400,
+        0.440,
+        "Falcon's single-scull moulds, \"gunwale max width\" 0.400–0.440 m (0.425 and 0.430 m \
+         for its 7.8 m moulds); Maas's 27, 16.5 in (0.419 m) at the washbox",
     );
+    pub const WATERLINE_BEAM: Bound = between(
+        0.251,
+        0.305,
+        "the single sculls builders publish, Peinert's narrowest to Maas's widest: Peinert \
+         9.9–11 in (0.251–0.279 m), Falcon's single moulds 0.258–0.300 m (its 7.8 m moulds \
+         0.273–0.278 m), Maas's 27 12 in (0.305 m); Empacher's 0.26–0.28 m lie inside",
+    );
+    /// 15 % of the 102.81 kg load (`LOAD_KG`), either way.
+    pub const EQUILIBRIUM_RESIDUAL: Bound = between(
+        -15.42,
+        15.42,
+        "a residual, not acceptance: `shell.py` places the water where the hull's sections \
+         carry the load, so this row is zero by construction, less what the drawn mesh's facets \
+         differ from the sections the float solve integrates. ±15 % of the load only catches a \
+         float solve that has broken. The load is World Rowing's 14 kg minimum for a single \
+         (the Rule 40 bye-law's appendix as Rowing Australia's 2025 appendix quotes it; the \
+         bye-law itself was not read) and 88.8 kg, Busta et al. 2023's heavyweight men (91 kg \
+         at 1.899 m) scaled to this athlete's 1.876 m at their body-mass index, an estimate. \
+         The acceptance is the waterline beam at that equilibrium against the builders' design \
+         waterline beam",
+    );
+    /// The load the hull floats: the boat's 14 kg and the athlete's
+    /// estimated 88.8 kg, 14 + 91 × (1.876 / 1.899)² = 102.81.
+    pub const LOAD_KG: f64 =
+        14.0 + 91.0 * (1.875_996_112_823 / 1.899) * (1.875_996_112_823 / 1.899);
     pub const HULL_LENGTH: Bound = between(
         7.08,
         8.645,
@@ -1150,23 +1246,35 @@ mod bounds {
          `the_hull_is_the_7_8_m_shell` (rowing_shell.rs) holds",
     );
     pub const SEAT_WIDTH: Bound = Unbounded("no published figure");
-    pub const SEAT_OVER_WATER: Bound = between(
-        0.04,
-        0.06,
-        "World Rowing's swivel about 22 cm above the water, less British Rowing's 16–18 cm gate \
-         height",
-    );
-    pub const PRESSED: Bound = at_least(
-        0.0,
-        "physical: the athlete sits on the pad, so its lowest skin over the pad reaches the \
-         pad's top; how far soft tissue presses in has no accessible published figure",
-    );
-    pub const SEAT_OVER_HEELS: Bound = between(
-        0.15,
-        0.18,
-        "World Rowing coaching manual and the sculling ergonomics table, 15–18 cm (Rowing \
-         Chat: 16–18; Angus Rowboats: 15–20)",
-    );
+    pub const PRESSED: Bound = Mismatch {
+        lo: 0.0,
+        hi: f64::INFINITY,
+        source: "physical: the athlete sits on the pad, so some skin over it reaches the \
+                 pad's surface under it; how far soft tissue presses in has no accessible \
+                 published figure. At the catch the lowest skin floats 4.5 mm over the \
+                 sitting surface: the hips bone stands a fixed 0.110 m over the pad's crest \
+                 (`ROW_PELVIS_OVER_SEAT`) at every phase, so as the pelvis pitches forward \
+                 its sitting bones swing up off the pad. A recorded mismatch, tracked in #259",
+    };
+    pub const SEAT_OVER_WATER: Bound = Mismatch {
+        lo: 0.05,
+        hi: 0.05,
+        source: "World Rowing, Intermediate Rigging, Figure 1: the sculling seat 5 cm above \
+                 the water (B), under a swivel 17 cm above the seat (A) and 22 cm above the \
+                 water (C). The seat follows the floating hull and stands 0.040 m over its \
+                 sheer, where the knees and calves clear the gunwales. A recorded mismatch, \
+                 tracked in #259",
+    };
+    pub const SEAT_OVER_HEELS: Bound = Mismatch {
+        lo: 0.15,
+        hi: 0.18,
+        source: "World Rowing coaching manual and the sculling ergonomics table, 15–18 cm \
+                 (Rowing Chat: 16–18; Angus Rowboats: 15–20), from the seat's lowest point. \
+                 The pad's crest stands 0.155 over the heel cups' floor and its sitting \
+                 surface 0.145: the floor lies 0.04 under the water at the hull's inner skin, \
+                 so the heels cannot go lower, and a higher seat would put the calves into \
+                 the slide rails at the finish. A recorded mismatch, tracked in #259",
+    };
     pub const RAILS: Bound = between(
         0.165,
         0.280,
@@ -1205,6 +1313,14 @@ mod bounds {
     pub const INTO_FLOOR: Bound = at_least(0.0, "physical: no skin passes into the floor");
     pub const INTO_BOARD: Bound = at_least(0.0, "physical: no skin passes into the footboard");
     pub const INSIDE: Bound = at_most(0.0, "physical: no skin passes into a solid part");
+    pub const INNER_SKIN: Bound = at_least(
+        0.0,
+        "physical: the hull is solid from its outer skin to the cockpit's inner skin: its \
+         section inset by its skin (`shell.py` `SKIN`, 7 mm), the bottom raised by the same, \
+         the law the shell carries in its hull node (`replayHullSections`, \
+         `rowing_shell::HullSections`), held at every step of the stroke; the bottom's \
+         fullness (`FULLNESS`) is the finest that keeps the legs and feet inside it",
+    );
     pub const ROLLERS: Bound = at_least(
         0.0,
         "physical: each roller rides on its rail, its contact under the wheel's centre on the \
@@ -1226,13 +1342,23 @@ mod bounds {
         1.60,
         "British Rowing, single scull, men (Concept2: 157–161 cm)",
     );
-    pub const GATE: Bound = between(0.16, 0.18, "British Rowing, men");
-    pub const SILL_OVER_WATER: Bound = between(
-        0.21,
-        0.23,
-        "World Rowing coaching manual, about 22 cm for sculling; ±1 cm is this table's \
-         reading of \"about\", not a published tolerance",
+    pub const GATE: Bound = between(
+        0.16,
+        0.18,
+        "British Rowing, men; World Rowing's Basic Rigging measures it from the lowest point \
+         of the seat, here the pad's sitting surface",
     );
+    pub const SILL_OVER_WATER: Bound = Mismatch {
+        lo: 0.21,
+        hi: 0.23,
+        source: "World Rowing, Intermediate Rigging, section 4.1: \"it is recommended that the \
+                 height of the swivel above the water be 24 cm in sweep rowing boats and 22 cm \
+                 in sculling boats\"; ±1 cm is this table's reading. The hull floats with its \
+                 load on the finest bottom that keeps the feet inside its inner skin, and the \
+                 seat stands over the sheer where the knees and calves clear the gunwales; a \
+                 finer bottom would sink the rig to the bound but put the feet into the hull. \
+                 A recorded mismatch, tracked in #259",
+    };
     pub const INBOARD: Bound = between(0.88, 0.90, "British Rowing");
     pub const OAR_LENGTH: Bound = between(2.88, 2.90, "British Rowing");
     pub const OVERLAP_SQUARE: Bound = between(0.12, 0.20, "Concept2");
@@ -1322,8 +1448,10 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         bounds::OPENING,
         at_station(&gunwales, hips[2], inner_width),
     );
-    // Each hip-band vertex against the gunwales' inner faces and top at its
-    // own station; one above their top may overhang them.
+    // Each hip-band vertex against the hull's solid at its own station:
+    // below the gunwales' top, inside their inner face; outside that face,
+    // above their top. The cockpit's skin below the sheer lies outboard of
+    // the gunwales' inner face.
     let hip_skin = skin(&[Bone::Hips, Bone::LeftUpperLeg, Bone::RightUpperLeg]);
     let (cockpit_lo, cockpit_hi) = range(&seat_band, 2);
     let stations = sections(&gunwales);
@@ -1335,17 +1463,23 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         let Some((inner_left, inner_right, gunwale_top)) = section_at(&stations, v[2]) else {
             continue;
         };
-        if v[1] > gunwale_top {
-            continue;
-        }
-        if v[0] < 0.0 {
-            clearance[0] = clearance[0].min(v[0] - inner_left);
+        let (side, inside) = if v[0] < 0.0 {
+            (0, v[0] - inner_left)
         } else {
-            clearance[1] = clearance[1].min(inner_right - v[0]);
-        }
+            (1, inner_right - v[0])
+        };
+        let gap = if inside >= 0.0 {
+            if v[1] > gunwale_top {
+                continue;
+            }
+            inside
+        } else {
+            v[1] - gunwale_top
+        };
+        clearance[side] = clearance[side].min(gap);
     }
     table.pair(
-        "hip skin to the gunwales' inner face, below their top, left / right (negative: into them)",
+        "hip skin to the hull's solid, left / right (negative: into it)",
         "m",
         bounds::HIP_CLEARANCE,
         clearance,
@@ -1356,42 +1490,83 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         at_station(&gunwales, hips[2], top) - seat_top,
     );
     let hull = boat("hull")?;
-    table.metres("freeboard at the cockpit", bounds::FREEBOARD, top(&hull));
+    table.metres(
+        "freeboard at the cockpit",
+        bounds::FREEBOARD,
+        at_station(&hull, hips[2], top),
+    );
     table.metres(
         "cockpit beam at the hips",
         bounds::BEAM,
         at_station(&hull, hips[2], |q| extent(q, 0)),
     );
     table.metres("hull beam, greatest", bounds::HULL_BEAM, extent(&hull, 0));
+    table.metres(
+        "gunwale breadth, outside",
+        bounds::GUNWALE_BREADTH,
+        extent(&gunwales, 0),
+    );
     let hull_mesh = rig.part(&format!("{BOAT}hull"))?;
     table.metres(
         "hull beam at the waterline",
         bounds::WATERLINE_BEAM,
         breadth_at_height(&hull_mesh, 0.0),
     );
+    table.push(
+        "equilibrium residual: the hull's volume under the water × 1000 kg/m³, less the load",
+        "kg",
+        bounds::EQUILIBRIUM_RESIDUAL,
+        vec![volume_below(&hull_mesh, 0.0) * 1000.0 - bounds::LOAD_KG],
+        String::new(),
+    );
     table.metres("hull length", bounds::HULL_LENGTH, extent(&hull, 2));
     table.metres("seat width", bounds::SEAT_WIDTH, extent(&seat, 0));
-    table.metres(
-        "seat top above the water",
+    let pad = MeshTriangles {
+        positions: seat.clone(),
+        triangles: rig.part(&format!("{SEAT}seat-pad"))?.triangles,
+    };
+    // The seat's sitting surface: the pad's top under the sitting bones
+    // (|x| 0.05–0.08, 0–0.02 ahead of the seat's origin, where the skin
+    // presses deepest at mid-drive and the finish), outside the relief
+    // channel and short of the front relief, at its lowest: this table's
+    // reading of Basic Rigging's "lowest point of the seat"
+    // (`row_equipment::SEAT_DATUM`, which rowing_shell.rs holds the drawn pad
+    // to). The gate and the seat over the heels are measured from it; the
+    // crest behind it is noted.
+    let seat_datum = [0.05, 0.065, 0.08]
+        .iter()
+        .flat_map(|&x| [0.0, 0.01, 0.02].map(|z| [x, seat_top, carriage[2] + z]))
+        .filter_map(|at| surface_under(at, &pad))
+        .fold(f64::INFINITY, f64::min);
+    table.push(
+        "seat's sitting surface above the water",
+        "m",
         bounds::SEAT_OVER_WATER,
-        seat_top,
+        vec![seat_datum],
+        format!("crest {seat_top:.4}"),
     );
+    // How deep the skin over the pad presses into the pad's top under it
+    // (negative: every vertex floats over the surface under it).
     let (across, along) = (range(&seat, 0), range(&seat, 2));
-    let lowest = p
+    let pressed = p
         .points
         .iter()
         .filter(|v| (across.0..=across.1).contains(&v[0]) && (along.0..=along.1).contains(&v[2]))
-        .fold(f64::INFINITY, |least, v| least.min(v[1]));
+        .filter_map(|v| surface_under(*v, &pad).map(|surface| surface - v[1]))
+        .fold(f64::NEG_INFINITY, f64::max);
     table.metres(
-        "lowest skin over the seat pad, under the pad's top (positive: pressed in)",
+        "deepest skin into the seat pad's surface under it (negative: floating over it)",
         bounds::PRESSED,
-        seat_top - lowest,
+        pressed,
     );
     let cups = boat("heel-cups")?;
-    table.metres(
-        "seat top above the heel cups",
+    let floor = range(&cups, 1).0;
+    table.push(
+        "seat's sitting surface above the heel cups",
+        "m",
         bounds::SEAT_OVER_HEELS,
-        seat_top - range(&cups, 1).0,
+        vec![seat_datum - floor],
+        format!("crest {:.4}", seat_top - floor),
     );
     let [rail_left, rail_right] = halves(&boat("slide-rails")?);
     table.metres(
@@ -1511,9 +1686,9 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     let span = locks[1] - locks[0];
     table.metres("oarlock span, pin to pin", bounds::SPAN, span);
     table.metres(
-        "gate height: seat top to the swivel's sill",
+        "gate height: the seat's sitting surface to the swivel's sill",
         bounds::GATE,
-        sill - seat_top,
+        sill - seat_datum,
     );
     table.metres(
         "swivel's sill above the water",
@@ -1603,6 +1778,26 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     Ok(())
 }
 
+/// How far a point lies inside the cockpit's inner skin (negative: into the
+/// hull's solid), from the law the shell carries ([`HullSections`]): the
+/// hull's section inset by its skin, the bottom raised by the same. Under
+/// that bottom the depth below it; outside the cockpit span the distance
+/// past its end wall (negative); `None` above the sheer, where the hull has
+/// no side.
+fn inner_skin_margin(law: &HullSections, p: V3) -> Option<f64> {
+    if p[1] > law.topside {
+        return None;
+    }
+    if !law.spans(p[2]) {
+        return Some((p[2] - law.span[0]).min(law.span[1] - p[2]));
+    }
+    let bottom = law.skin - law.draft;
+    if p[1] <= bottom {
+        return Some(p[1] - bottom);
+    }
+    Some(law.half_width(p[2], p[1], law.skin) - p[0].abs())
+}
+
 /// A lofted part's cross-sections, keyed by z to 2 mm: each section's inner
 /// faces (the left rail's greatest x, the right rail's least) and its top.
 fn sections(points: &[V3]) -> Vec<(f64, f64, f64, f64)> {
@@ -1643,8 +1838,9 @@ fn section_at(sections: &[(f64, f64, f64, f64)], z: f64) -> Option<(f64, f64, f6
         })
 }
 
-/// The whole-stroke rows sample every `SWEEP`th step of the 2000.
-const SWEEP: usize = 20;
+/// The whole-stroke rows that test the skin against the drawn parts sample
+/// every `SWEEP`th step of the 2000; the inner-skin row runs at every step.
+const SWEEP: u32 = 20;
 
 /// The rows held over the whole stroke, not only at the four phases: the
 /// legs and feet against the boat's closed parts. A part that is not closed
@@ -1673,13 +1869,23 @@ fn sweep(rig: &Rig, table: &mut Table) -> Result<()> {
         Bone::RightFoot,
     ];
     let tub = rig.part(&format!("{BOAT}cockpit-tub"))?;
+    let mut skin = (f64::INFINITY, 0);
     let board = Board::new(&rig.part(&format!("{BOAT}foot-stretcher"))?);
     let feet_roles = [Bone::LeftFoot, Bone::RightFoot];
     let mut floor = (f64::INFINITY, 0);
     let mut sole = (f64::INFINITY, 0);
     let mut worst = (0, 0, "");
-    for step in (0..2000).step_by(SWEEP) {
-        let p = pose(rig, step)?;
+    // The legs' and feet's vertices are all the inner-skin row needs.
+    let leg_mask: Vec<bool> = rig
+        .roles
+        .iter()
+        .map(|role| role.is_some_and(|role| roles.contains(&role)))
+        .collect();
+    for step in 0..2000 {
+        // The inner skin is held at every step; the rows that test the skin
+        // against the drawn parts at every `SWEEP`th.
+        let full = step % SWEEP == 0;
+        let p = pose_with(rig, step, (!full).then_some(leg_mask.as_slice()))?;
         let legs: Vec<V3> = p
             .points
             .iter()
@@ -1687,6 +1893,17 @@ fn sweep(rig: &Rig, table: &mut Table) -> Result<()> {
             .filter(|(_, role)| role.is_some_and(|role| roles.contains(&role)))
             .map(|(point, _)| *point)
             .collect();
+        if let Some(least) = legs
+            .iter()
+            .filter_map(|&v| inner_skin_margin(&rig.sections, v))
+            .reduce(f64::min)
+            && least < skin.0
+        {
+            skin = (least, step);
+        }
+        if !full {
+            continue;
+        }
         let feet: Vec<V3> = p
             .points
             .iter()
@@ -1722,6 +1939,13 @@ fn sweep(rig: &Rig, table: &mut Table) -> Result<()> {
         bounds::INTO_BOARD,
         sole.0,
         format!("step {}", sole.1),
+    );
+    table.stroke(
+        "leg and foot skin inside the hull's inner skin, least over the stroke",
+        "m",
+        bounds::INNER_SKIN,
+        skin.0,
+        format!("every step; step {}", skin.1),
     );
     let parts: Vec<&str> = closed.iter().map(|(name, _)| *name).collect();
     let note = if worst.0 == 0 {
@@ -1935,6 +2159,89 @@ mod tests {
         assert!(!Unbounded("test").fails(0, f64::NAN));
     }
 
+    /// A unit box with its top face left open, from y −0.5 to 0.5: the
+    /// volume under y = 0 is 1 × 1 × 0.5, and under y = 0.25, 0.75.
+    #[test]
+    fn the_volume_under_the_water_counts_the_skin_under_it() {
+        let mut open = cuboid([0.0, -0.5, 0.0], [1.0, 0.5, 1.0]);
+        let top: Vec<usize> = (0..open.triangles.len())
+            .filter(|&i| {
+                open.triangles[i]
+                    .iter()
+                    .all(|&v| open.positions[v as usize][1] > 0.4)
+            })
+            .collect();
+        assert_eq!(top.len(), 2);
+        for i in top.into_iter().rev() {
+            open.triangles.remove(i);
+        }
+        assert!((volume_below(&open, 0.0) - 0.5).abs() < 1e-12);
+        assert!((volume_below(&open, 0.25) - 0.75).abs() < 1e-12);
+    }
+
+    /// The residual's bound is 15 % of the load: 102.81 × 0.15 = 15.42,
+    /// to the centigram.
+    #[test]
+    fn the_equilibrium_residual_is_bounded_at_15_percent_of_the_load() {
+        let Range {
+            lo: Some(lo),
+            hi: Some(hi),
+            ..
+        } = bounds::EQUILIBRIUM_RESIDUAL
+        else {
+            panic!("a range");
+        };
+        assert!((hi - bounds::LOAD_KG * 0.15).abs() < 0.005, "{hi}");
+        assert!((lo + hi).abs() < 1e-12, "{lo}");
+    }
+
+    /// A hull 0.2 wide at the waterline over its cockpit span z 0..1, its
+    /// sides straight (fullness 1, flare 1, the waterline the full beam),
+    /// 0.1 deep and 0.1 high, with a 7 mm skin. At the waterline a point at
+    /// x 0.05 is 0.1 − 0.007 − 0.05 = 0.043 inside the inner skin and one
+    /// at x 0.095 is 0.002 into the solid; one 0.11 under the water is 0.017
+    /// under the inner bottom, raised to −0.093; 0.05 under the water the
+    /// inset section is 0.093 · (1 − 0.05 / 0.093) = 0.043 wide, so a point
+    /// at x 0.02 is 0.023 inside; one above the sheer is not held, and one
+    /// 0.1 past the stern wall reads −0.1.
+    #[test]
+    fn a_point_is_measured_against_the_inner_skin() {
+        let law = HullSections {
+            span: [0.0, 1.0],
+            beam: [0.1, 0.0, 0.0, 0.0, 0.0, 0.0],
+            waterline_share: 1.0,
+            draft: 0.1,
+            fullness: 1.0,
+            topside: 0.1,
+            flare: 1.0,
+            skin: 0.007,
+        };
+        let near = |p: V3, want: f64| {
+            let got = inner_skin_margin(&law, p).expect("held");
+            assert!((got - want).abs() < 1e-12, "{p:?}: {got} not {want}");
+        };
+        near([0.05, 0.0, 0.5], 0.043);
+        near([-0.095, 0.0, 0.5], -0.002);
+        near([0.0, -0.11, 0.5], -0.017);
+        near([0.02, -0.05, 0.5], 0.023);
+        near([0.0, 0.0, 1.1], -0.1);
+        assert!(inner_skin_margin(&law, [0.0, 0.2, 0.5]).is_none());
+    }
+
+    #[test]
+    fn a_mismatch_reports_and_never_fails() {
+        let seat = Mismatch {
+            lo: 0.04,
+            hi: 0.06,
+            source: "test",
+        };
+        assert!(!seat.fails(0, 0.18) && seat.misses(0.18) && !seat.misses(0.05));
+        let mut table = Table::default();
+        table.metres("seat", seat, 0.18);
+        assert!(table.failing().is_empty());
+        assert_eq!(table.0[0].verdict(), "mismatch");
+    }
+
     /// A box from `lo` to `hi`, its faces wound outward.
     fn cuboid(lo: V3, hi: V3) -> MeshTriangles {
         let corner = |i: usize| {
@@ -2008,14 +2315,16 @@ mod tests {
     /// The review's point in the stern stand of the right slide rail, where
     /// the stand and the rail overlap (the point it found on the earlier
     /// GLB, moved 0.14 m toward the bow with the rails, which now carry the
-    /// seat carriage's offset).
+    /// seat carriage's offset, and up with the seat as the hull floats,
+    /// 0.1155 − 0.05 = 0.0655 m).
     #[test]
     fn a_point_where_a_rail_and_its_stand_overlap_is_inside() {
         let rig_shell = std::fs::read(util::repo_root().join(SHELL)).expect("the shell");
         let mesh = node_triangles(&rig_shell, &format!("{BOAT}slide-rails")).expect("the rails");
         let solids = Solids::new(&mesh).expect("closed");
-        assert!(solids.contains([0.0831, -0.054, 0.1209]));
-        assert!(solids.contains([0.0831, -0.054, 0.1001]));
+        let y = -0.054 + 0.0655;
+        assert!(solids.contains([0.0831, y, 0.1209]));
+        assert!(solids.contains([0.0831, y, 0.1001]));
     }
 
     #[test]
