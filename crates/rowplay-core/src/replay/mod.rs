@@ -29,7 +29,6 @@ pub mod rig_pose;
 pub mod rivals;
 pub mod row_equipment;
 pub mod ski_equipment;
-pub mod ski_grip_reach;
 pub mod sport_kinematics;
 pub mod stroke_model;
 pub mod theme;
@@ -54,8 +53,7 @@ pub use rivals::{
     ParsedTrace, RivalParseError, constant_pace_ghost, constant_pace_strokes, parse_rival_file,
 };
 pub use sport_kinematics::{
-    BikeKinematics, RowerKinematics, SkierElbowDirection, SkierKinematics, solve_bike_kinematics,
-    solve_rower_kinematics, solve_skier_elbow_direction, solve_skier_kinematics,
+    BikeKinematics, RowerKinematics, solve_bike_kinematics, solve_rower_kinematics,
 };
 pub use stroke_model::{
     PoseContext, StrokePose, StrokeTimeline, StrokeTimelineEntry, build_stroke_timeline,

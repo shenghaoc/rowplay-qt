@@ -24,7 +24,7 @@ use rowplay_core::replay::quality::RenderQuality;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::{fallback_stroke_pose, reduced_motion, stroke_pose_at};
 use rowplay_platform::logging::logger;
-use rowplay_viewmodel::replay::athlete::{Athlete, Side};
+use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase};
 use rowplay_viewmodel::replay::course::{
@@ -38,7 +38,7 @@ use rowplay_viewmodel::replay::equipment::{
 use rowplay_viewmodel::replay::frame;
 use rowplay_viewmodel::replay::grip::{athlete_grip_table, warped_cycle};
 use rowplay_viewmodel::replay::hud::{hud_bundle, hud_numbers, hud_strings, race_finished};
-use rowplay_viewmodel::replay::pose::rig_targets;
+use rowplay_viewmodel::replay::pose::{PolePlacement, rig_targets};
 use rowplay_viewmodel::replay::race::Race;
 use rowplay_viewmodel::replay::tier::tier_settings_json;
 use rowplay_viewmodel::replay::{anchors, glb, materials, palette, venue_runtime};
@@ -412,6 +412,44 @@ fn closeup_offset(placement: &Placement, distance: f64) -> [f64; 3] {
         0.20 * distance,
         0.55 * distance,
     )
+}
+
+/// What the frame's equipment and camera read from one participant's pose.
+#[derive(Debug, Clone, Copy)]
+struct Posed {
+    /// RowErg: the oar yaws solved with the arms.
+    oar_yaw: Option<[f64; 2]>,
+    /// SkiErg: the poles the posed hands hold.
+    poles: Option<[PolePlacement; 2]>,
+    /// The hip bone's position, rig frame.
+    pelvis: [f64; 3],
+    /// SkiErg: the posed trunk's forward lean, radians, which the poles'
+    /// grip leaves roll with; 0 for the other sports.
+    torso_lean: f64,
+}
+
+/// Pose one participant and pack it into `out`: the SkiErg from its
+/// reference strokes (`BodySolver::pose_stroke`), the RowErg and the
+/// BikeErg from their rigs.
+fn pose_participant(
+    solver: &BodySolver,
+    rig: &SportRigPose,
+    warped_phase: f64,
+    out: &mut [f32],
+) -> Posed {
+    let (posed, torso_lean) = if let SportRigPose::SkiErg(_) = rig {
+        let stroke = solver.pose_stroke(rig);
+        (stroke.posed, stroke.torso_lean)
+    } else {
+        (solver.pose(rig, warped_cycle(warped_phase)), 0.0)
+    };
+    BodySolver::pack(&posed, out);
+    Posed {
+        oar_yaw: posed.oar_yaw,
+        poles: posed.poles,
+        pelvis: posed.locals[BoneRole::Hips.index()].translation,
+        torso_lean,
+    }
 }
 
 fn closeup_aim_world(placement: &Placement, aim_local: [f64; 3]) -> [f64; 3] {
@@ -1315,19 +1353,12 @@ impl ReplayBackend {
         // arm-authority yaws solved with the arms, not `oar_sweep`.
         let rig = solve_rig_pose(sport, &stroke, distance, self.reduce_motion);
         let targets = rig_targets(&rig);
-        let mut live_oar_yaw: Option<[f64; 2]> = None;
-        // SkiErg: the poles the body solver re-placed from the posed
-        // shoulders (web `placePoleArms`); the rig targets' authored-shoulder
-        // poles are only the fallback without a solver.
-        let mut live_poles = targets.poles;
-        if let Some(solver) = &self.solver {
-            let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
-            live_oar_yaw = posed.oar_yaw;
-            if posed.poles.is_some() {
-                live_poles = posed.poles;
-            }
-            BodySolver::pack(&posed, &mut self.frame);
-        }
+        let posed = self
+            .solver
+            .as_ref()
+            .map(|solver| pose_participant(solver, &rig, stroke.warped_phase, &mut self.frame));
+        let live_oar_yaw = posed.and_then(|posed| posed.oar_yaw);
+        let live_poles = posed.and_then(|posed| posed.poles);
 
         // Course placement and the profile accents.
         let placement = place(sport, distance, LIVE_LOOP_RADIUS);
@@ -1399,18 +1430,21 @@ impl ReplayBackend {
         // targets. Aim at the surged chest and stand off from that point or
         // the figure sits inside the lens (a flesh sliver on the viewport
         // edge — the 2026-09 step-529 recapture).
-        let contacts = targets.contacts;
-        let closeup_aim = if sport == Sport::Skierg {
-            [
-                contacts.pelvis[0],
-                contacts.pelvis[1] + accent.bob + SKI_CLOSEUP_CHEST,
-                contacts.pelvis[2] + accent.surge,
-            ]
-        } else {
+        // The SkiErg has no rig targets: it aims at its posed hips (the rig
+        // root without a solver).
+        let closeup_aim = if let Some(targets) = targets {
+            let contacts = targets.contacts;
             [
                 (contacts.pelvis[0] + contacts.left_hand[0] + contacts.right_hand[0]) / 3.0,
                 (contacts.pelvis[1] + contacts.left_hand[1] + contacts.right_hand[1]) / 3.0,
                 (contacts.pelvis[2] + contacts.left_hand[2] + contacts.right_hand[2]) / 3.0,
+            ]
+        } else {
+            let pelvis = posed.map_or([0.0; 3], |posed| posed.pelvis);
+            [
+                pelvis[0],
+                pelvis[1] + accent.bob + SKI_CLOSEUP_CHEST,
+                pelvis[2] + accent.surge,
             ]
         };
         let (camera_position, camera_aim, camera_fov) =
@@ -1446,7 +1480,8 @@ impl ReplayBackend {
                 // used when there is no solver/clip (e.g. reduced motion).
                 write_rower_frame(f, &rower, live_oar_yaw);
             }
-            SportRigPose::SkiErg(ski) => {
+            SportRigPose::SkiErg(_) => {
+                let torso_lean = posed.map_or(0.0, |posed| posed.torso_lean);
                 if let Some([left, right]) = live_poles {
                     for (at, leaves_at, pole) in [
                         (frame::EQ_POLE_LEFT, frame::EQ_POLE_LEAVES_LEFT, left),
@@ -1454,7 +1489,7 @@ impl ReplayBackend {
                     ] {
                         let pole_pos = pole.root;
                         let pole_rot = pole_rotation(pole.direction);
-                        let visual = pole_visual_rotation(pole.direction, ski.joints.torso_lean);
+                        let visual = pole_visual_rotation(pole.direction, torso_lean);
                         let visual_at = if at == frame::EQ_POLE_LEFT {
                             frame::EQ_POLE_VISUAL_LEFT
                         } else {
@@ -1505,17 +1540,11 @@ impl ReplayBackend {
             let g_distance = g_sampled.d;
 
             let g_rig = solve_rig_pose(sport, &g_stroke, g_distance, self.reduce_motion);
-            let g_targets = rig_targets(&g_rig);
-            let mut ghost_oar_yaw = None;
-            let mut ghost_poles = g_targets.poles;
-            if let Some(solver) = &self.solver {
-                let posed = solver.pose(&g_rig, warped_cycle(g_stroke.warped_phase));
-                ghost_oar_yaw = posed.oar_yaw;
-                if posed.poles.is_some() {
-                    ghost_poles = posed.poles;
-                }
-                BodySolver::pack(&posed, &mut self.ghost_frame);
-            }
+            let g_posed = self.solver.as_ref().map(|solver| {
+                pose_participant(solver, &g_rig, g_stroke.warped_phase, &mut self.ghost_frame)
+            });
+            let ghost_oar_yaw = g_posed.and_then(|posed| posed.oar_yaw);
+            let ghost_poles = g_posed.and_then(|posed| posed.poles);
 
             // Ghost course placement (the camera computed the same one).
             let g_placement = place(sport, g_distance, GHOST_LOOP_RADIUS);
@@ -1552,7 +1581,8 @@ impl ReplayBackend {
                 SportRigPose::Rower(rower) => {
                     write_rower_frame(gf, &rower, ghost_oar_yaw);
                 }
-                SportRigPose::SkiErg(ski) => {
+                SportRigPose::SkiErg(_) => {
+                    let torso_lean = g_posed.map_or(0.0, |posed| posed.torso_lean);
                     if let Some([left_pole, right_pole]) = ghost_poles {
                         for (pole_at, leaves_at, pole) in [
                             (frame::EQ_POLE_LEFT, frame::EQ_POLE_LEAVES_LEFT, left_pole),
@@ -1566,8 +1596,7 @@ impl ReplayBackend {
                                 gf[pole_at + i] = pole.root[i] as f32;
                             }
                             let pr = pole_rotation(pole.direction);
-                            let visual =
-                                pole_visual_rotation(pole.direction, ski.joints.torso_lean);
+                            let visual = pole_visual_rotation(pole.direction, torso_lean);
                             let visual_at = if pole_at == frame::EQ_POLE_LEFT {
                                 frame::EQ_POLE_VISUAL_LEFT
                             } else {

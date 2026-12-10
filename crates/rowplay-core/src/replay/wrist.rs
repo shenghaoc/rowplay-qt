@@ -15,7 +15,6 @@
 //! re-express the web `handGrip.test.ts` orientation suite.
 //! Evaluation order mirrors the web modules.
 
-use crate::models::Sport;
 use crate::replay::hand_grip::{
     HandFrame, Quat, Vec3, add_scaled, axis_angle, dot, hand_channel_centre,
     hand_curl_axis_thumbward, hand_long_axis, length, normalize, quat_inverse, quat_mul,
@@ -37,12 +36,6 @@ pub const WRIST_TWIST_BUDGET: Radians = Radians::from_degrees(75.0);
 pub const WRIST_FLEXION_BUDGET: Radians = Radians::from_degrees(150.0);
 /// Wrist radial/ulnar deviation budget (150°).
 pub const WRIST_DEVIATION_BUDGET: Radians = Radians::from_degrees(150.0);
-/// SkiErg wrist twist keep-cap (30°): the wrist keeps only this much and
-/// the excess at the elbow moves into shoulder internal rotation.
-pub const SKI_WRIST_TWIST_KEEP: Radians = Radians::from_degrees(30.0);
-/// Share of the residual SkiErg pronation carried as shoulder internal
-/// rotation rather than forearm roll.
-pub const SKI_PRONATION_SHOULDER_SHARE: f64 = 0.5;
 
 fn cross(left: Vec3, right: Vec3) -> Vec3 {
     [
@@ -342,9 +335,6 @@ pub struct WristMetrics {
     /// or a sign flip near the catch is a frame bug the clamp is quietly
     /// rescuing.
     pub requested_twist: f64,
-    /// Axial rotation redistributed into the humerus this frame (SkiErg
-    /// shoulder share of the elbow-seam excess; 0 for the other sports).
-    pub humerus_roll: f64,
 }
 
 /// A constrained wrist solve: the wrist's new local orientation, the forearm
@@ -374,7 +364,7 @@ pub struct WristSolve {
 /// shares it. Swing beyond its budget is clamped outright: anatomy wins over
 /// perfect channel alignment. Returns `None` if the solve goes non-finite.
 #[must_use]
-pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest, sport: Sport) -> Option<WristSolve> {
+pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest) -> Option<WristSolve> {
     // Deviation from rest expressed in the forearm frame: current = D · rest.
     let delta = quat_mul(effector, quat_inverse(rest.hand_rest));
     // Signed twist about the bone axis, and the swing left after it.
@@ -383,10 +373,7 @@ pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest, sport: Sport) -> 
         swing,
     } = swing_twist(delta, rest.bone_axis_local);
 
-    let twist_budget = match sport {
-        Sport::Skierg => SKI_WRIST_TWIST_KEEP.0,
-        Sport::Rower | Sport::Bike => WRIST_TWIST_BUDGET.0,
-    };
+    let twist_budget = WRIST_TWIST_BUDGET.0;
     let kept_twist = twist_angle.clamp(-twist_budget, twist_budget);
     let excess = twist_angle - kept_twist;
     let redistributed = excess.abs() > 1e-5;
@@ -441,22 +428,8 @@ pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest, sport: Sport) -> 
             forearm_twist: excess,
             clamped_swing,
             requested_twist: twist_angle,
-            humerus_roll: 0.0,
         },
     })
-}
-
-/// Post-solve shoulder share of the SkiErg pronation (web
-/// `distributeSkiElbowTwist`): the elbow-seam `excess_twist` rolls into the
-/// humerus about its own long axis — shoulder internal rotation — while the
-/// forearm's world orientation is restored. Returns the humerus roll, or 0
-/// below the web's 1e-6 threshold. The bone re-targeting itself rides the
-/// body solver (`rowplay_viewmodel::replay::body`); this pins the portable
-/// arithmetic.
-#[must_use]
-pub fn ski_humerus_roll(excess_twist: f64) -> f64 {
-    let roll = excess_twist * SKI_PRONATION_SHOULDER_SHARE;
-    if roll.abs() < 1e-6 { 0.0 } else { roll }
 }
 
 #[cfg(test)]
@@ -645,7 +618,7 @@ mod tests {
         // forearm carries 25°.
         let rest = rest_frame();
         let effector = axis_angle([0.0, 1.0, 0.0], 100.0 * std::f64::consts::PI / 180.0);
-        let solved = constrain_wrist_frame(effector, &rest, Sport::Rower).expect("finite");
+        let solved = constrain_wrist_frame(effector, &rest).expect("finite");
         assert!(solved.redistributed);
         assert!((solved.metrics.twist - WRIST_TWIST_BUDGET.0).abs() < 1e-9);
         assert!((solved.metrics.forearm_twist - 25.0 * std::f64::consts::PI / 180.0).abs() < 1e-9);
@@ -653,19 +626,10 @@ mod tests {
     }
 
     #[test]
-    fn ski_keep_is_tighter_than_the_generic_budget() {
-        let rest = rest_frame();
-        let effector = axis_angle([0.0, 1.0, 0.0], 100.0 * std::f64::consts::PI / 180.0);
-        let solved = constrain_wrist_frame(effector, &rest, Sport::Skierg).expect("finite");
-        assert!((solved.metrics.twist - SKI_WRIST_TWIST_KEEP.0).abs() < 1e-9);
-        assert!((solved.metrics.forearm_twist - 70.0 * std::f64::consts::PI / 180.0).abs() < 1e-9);
-    }
-
-    #[test]
     fn in_budget_pose_passes_through_untouched() {
         let rest = rest_frame();
         let effector = axis_angle([0.0, 1.0, 0.0], 0.3);
-        let solved = constrain_wrist_frame(effector, &rest, Sport::Bike).expect("finite");
+        let solved = constrain_wrist_frame(effector, &rest).expect("finite");
         assert!(!solved.redistributed);
         for (axis, expected) in effector.iter().enumerate() {
             assert!((solved.effector[axis] - expected).abs() < 1e-12);
@@ -678,18 +642,11 @@ mod tests {
         // reported, while a healthy 55° grip extension is never touched.
         let rest = rest_frame();
         let over = axis_angle([1.0, 0.0, 0.0], 170.0 * std::f64::consts::PI / 180.0);
-        let solved = constrain_wrist_frame(over, &rest, Sport::Rower).expect("finite");
+        let solved = constrain_wrist_frame(over, &rest).expect("finite");
         assert!((solved.metrics.flexion - WRIST_FLEXION_BUDGET.0).abs() < 1e-9);
         assert!(solved.metrics.clamped_swing > 0.0);
         let healthy = axis_angle([1.0, 0.0, 0.0], 55.0 * std::f64::consts::PI / 180.0);
-        let kept = constrain_wrist_frame(healthy, &rest, Sport::Rower).expect("finite");
+        let kept = constrain_wrist_frame(healthy, &rest).expect("finite");
         assert_eq!(kept.metrics.clamped_swing, 0.0);
-    }
-
-    #[test]
-    fn ski_shoulder_share_is_half_the_seam_excess() {
-        assert_eq!(ski_humerus_roll(0.0), 0.0);
-        assert!((ski_humerus_roll(0.4) - 0.2).abs() < 1e-15);
-        assert_eq!(ski_humerus_roll(1e-7), 0.0);
     }
 }

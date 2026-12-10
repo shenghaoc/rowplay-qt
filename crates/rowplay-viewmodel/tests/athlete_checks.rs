@@ -185,6 +185,19 @@ mod current {
         pub tips: [V3; 2],
         /// How far the planted tips slipped on the snow, metres.
         pub slip: f64,
+        /// The pole's turn across each hand (left, right), radians.
+        pub turns: [f64; 2],
+        /// The pole's pivot in each hand as posed (left, right), radians.
+        pub pivots: [f64; 2],
+    }
+
+    /// The range the closed hand lets the pole pivot in (least, most),
+    /// radians, per hand (left, right).
+    pub fn pole_pivot_ranges(rig: &Rig) -> [[f64; 2]; 2] {
+        [Side::Left, Side::Right].map(|side| {
+            let pivot = rig.solver.pole_pivot(side);
+            [pivot.least, pivot.most]
+        })
     }
 
     /// Step `at` of the 2000-step cycle, at `meters` a stroke, posed from
@@ -232,6 +245,8 @@ mod current {
                 .expect("the SkiErg's poles")
                 .map(|pole| pole.tip),
             slip: posed.slip,
+            turns: posed.turns,
+            pivots: posed.pivots,
         }
     }
 
@@ -314,7 +329,7 @@ mod current {
     /// lean reads as 42.14 of ulnar deviation.
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
         (Sport::Rower, [48.89, 0.0, 25.43, 25.22], 0),
-        (Sport::Skierg, [29.25, 173.53, 89.95, 89.97], 1538),
+        (Sport::Skierg, [46.85, 56.06, 27.84, 45.39], 0),
         (Sport::Bike, [0.0, 37.65, 0.0, 42.14], 0),
     ];
 
@@ -325,13 +340,9 @@ mod current {
     /// over both arms, degrees, and the steps with either elbow's flexion
     /// outside the published range. A hinge reads no carrying angle.
     /// Recorded, not accepted, like `WRISTS`.
-    ///
-    /// The SkiErg's is not 0: the solver moves the wrist's excess twist
-    /// into the forearm, and the forearm's next bend is about its own
-    /// twisted hinge, which leaves the plane of the arm.
     pub const ELBOWS: [(Sport, [f64; 2], Steps); 3] = [
         (Sport::Rower, [0.0, 0.0], &[]),
-        (Sport::Skierg, [-54.41, 54.02], &[]),
+        (Sport::Skierg, [0.0, 0.0], &[]),
         (Sport::Bike, [0.0, 0.0], &[]),
     ];
 
@@ -341,27 +352,17 @@ mod current {
     /// accepted, like `WRISTS`.
     pub const FOREARMS: [(Sport, [f64; 2], Steps); 3] = [
         (Sport::Rower, [66.95, 156.05], &[]),
-        (
-            Sport::Skierg,
-            [-176.82, 176.17],
-            &[(193, 435), (526, 535), (541, 602)],
-        ),
+        (Sport::Skierg, [3.46, 91.37], &[]),
         (Sport::Bike, [49.93, 54.78], &[]),
     ];
 
     /// Each shoulder's axial rotation, ISB, per sport: the least and the
     /// most where it is read, degrees; the steps with either outside the
-    /// published range; and the arm-steps of 4002 raised too little or too
-    /// far to read (`LEAST_ELEVATION`). Recorded, not accepted, like `WRISTS`.
-    /// The SkiErg's reading wraps through 180 degrees.
+    /// published range; and the arm-steps of 4002 raised too little to
+    /// read (`LEAST_ELEVATION`). Recorded, not accepted, like `WRISTS`.
     pub const SHOULDERS: [(Sport, [f64; 2], Steps, usize); 3] = [
         (Sport::Rower, [-32.14, 68.12], &[], 0),
-        (
-            Sport::Skierg,
-            [-173.96, 178.54],
-            &[(358, 387), (526, 532), (535, 633), (638, 965)],
-            313,
-        ),
+        (Sport::Skierg, [-79.67, 16.87], &[], 632),
         (Sport::Bike, [-44.16, -26.24], &[], 0),
     ];
 }
@@ -1199,6 +1200,10 @@ mod skierg_stroke {
         pub contact: [Contact; 2],
         pub tips: [V3; 2],
         pub slip: f64,
+        /// The pole's turn across each hand (left, right), radians.
+        pub turns: [f64; 2],
+        /// The pole's pivot in each hand as posed (left, right), radians.
+        pub pivots: [f64; 2],
     }
 
     pub struct Glide {
@@ -1236,6 +1241,8 @@ mod skierg_stroke {
             contact: posed.contact,
             tips: posed.tips,
             slip: posed.slip,
+            turns: posed.turns,
+            pivots: posed.pivots,
         }
     }
 
@@ -1654,5 +1661,185 @@ fn the_reference_strokes_report_their_departures() {
     }
     for warning in &warnings {
         println!("warning: beyond 2 SD: {warning}");
+    }
+}
+
+/// The closed hand's pivot range is a hard limit
+/// (`docs/blender-phase5-reference-motion.md`, "The strap hold: the hand
+/// stays closed"): at every glide and on
+/// every step, in contact and out of it, the pole's pivot as posed
+/// (`StrokePosed::pivots`) is inside the range that hand's closed digits
+/// allow (`BodySolver::pole_pivot`). So the hand never has to open.
+///
+/// The pivot the pole asks of the hand (`StrokePosed::turns`) can pass the
+/// range. The clips key the pivot inside both hands' ranges, so on a step
+/// that falls on a clip's sample out of contact the turn is inside them.
+/// Between samples and between clips the pole is blended by position and
+/// the hand by rotation, and the turn passes the keyed one; in contact the
+/// planted tip sets it. The hand then turns by the excess about its palm's
+/// normal, and the wrist takes it: on every such arm-step the wrist and the
+/// rest of the arm are inside their ranges.
+///
+/// The excess is reported, not bounded. The largest free-phase turn at
+/// each clip's own glide and over the blend sweep is the athlete's own
+/// record here, in degrees, truncated: the right hand's range ends 1.51°
+/// before the left's, and the turn passes it by 0.7745° at most.
+#[test]
+fn the_closed_hand_holds_the_pole_inside_its_pivot_range() {
+    /// Each clip's glide and its largest free-phase turn, either hand.
+    const CLIPS: [(f64, f64); 4] = [(5.7, 20.78), (6.5, 20.71), (8.0, 20.76), (9.4, 20.74)];
+    /// The largest free-phase turn over the blend sweep, and its glide.
+    const BLEND: (f64, f64) = (7.3, 21.47);
+    /// The hands' turns are mirrored: this far apart at most, degrees.
+    const MIRRORED: f64 = 1e-3;
+    /// A turn of zero as the arithmetic leaves it, radians.
+    const ROUNDING: f64 = 1e-9;
+    let rig = current::rig();
+    let ranges = current::pole_pivot_ranges(&rig);
+    let [least, most] = skierg_stroke::covered();
+    let mut largest = (0.0, f64::NEG_INFINITY);
+    let mut found = Vec::new();
+    // Per hand: the largest excess asked in contact and out of it, radians,
+    // and the arm-steps on which the wrist took one.
+    let mut asked = [[0.0_f64; 2]; 2];
+    let mut taken = [0_u32; 2];
+    for glide in skierg_stroke::glides() {
+        let meters = glide.meters;
+        let covered = meters >= least - 1e-9 && meters <= most + 1e-9;
+        let is_clip = CLIPS.iter().any(|(clip, _)| (clip - meters).abs() < 1e-9);
+        let mut worst = [f64::NEG_INFINITY; 2];
+        let mut past = [0; 2];
+        for (step, sample) in glide.samples.iter().enumerate() {
+            for (side, (_, name)) in SIDES.iter().enumerate() {
+                let at = format!("{meters} m step {step} {name}");
+                let free = match &sample.contact[side] {
+                    current::Contact::Free => true,
+                    current::Contact::Planted => false,
+                    current::Contact::Infeasible(why) => panic!("{at}: {why}"),
+                };
+                let [low, high] = ranges[side];
+                let (pivot, turn) = (sample.pivots[side], sample.turns[side]);
+                // The hard limit: the pole as posed, on every step.
+                assert!(
+                    (low..=high).contains(&pivot),
+                    "{at}: the pole pivots {pivot} rad in a hand that allows {low}..{high}"
+                );
+                let excess = (turn - high).max(low - turn);
+                if excess > ROUNDING {
+                    // The hand turned by the excess: the wrist took it.
+                    assert_eq!(
+                        skierg_stroke::outside_a_range(&sample.angles[side]),
+                        None,
+                        "{at}: the wrist takes {} degrees",
+                        excess.to_degrees()
+                    );
+                    taken[side] += 1;
+                    let phase = usize::from(free);
+                    asked[side][phase] = asked[side][phase].max(excess);
+                } else {
+                    assert!((pivot - turn).abs() <= ROUNDING, "{at}: {pivot} for {turn}");
+                }
+                if !(free && covered) {
+                    continue;
+                }
+                // 2,000 steps over 120 samples: every 50th step is a sample.
+                if is_clip && step % 50 == 0 {
+                    assert!(turn <= high, "{at}: {turn} rad on a sample");
+                }
+                worst[side] = worst[side].max(turn);
+                past[side] += u32::from(turn > high);
+            }
+        }
+        if !covered {
+            continue;
+        }
+        assert_eq!(
+            past[0], 0,
+            "{meters} m: the left hand's range holds the free turn"
+        );
+        let degrees = worst.map(f64::to_degrees);
+        assert!(
+            (degrees[0] - degrees[1]).abs() < MIRRORED,
+            "{meters} m: {degrees:?}"
+        );
+        println!(
+            "{meters} m{}: the largest free-phase turn {:.4} (left) and {:.4} (right): \
+             {:.4} inside the left hand's {:.4}, {:.4} past the right hand's {:.4} on \
+             {} free steps",
+            if is_clip { " (clip)" } else { "" },
+            degrees[0],
+            degrees[1],
+            ranges[0][1].to_degrees() - degrees[0],
+            ranges[0][1].to_degrees(),
+            degrees[1] - ranges[1][1].to_degrees(),
+            ranges[1][1].to_degrees(),
+            past[1],
+        );
+        if is_clip {
+            found.push((meters, degrees[1]));
+        }
+        if degrees[1] > largest.1 {
+            largest = (meters, degrees[1]);
+        }
+    }
+    for (side, (_, name)) in SIDES.iter().enumerate() {
+        println!(
+            "{name}: the largest excess asked of the closed hand {:.4} degrees out of \
+             contact and {:.4} in contact; the wrist took one on {} arm-steps, inside \
+             its range on each",
+            asked[side][1].to_degrees(),
+            asked[side][0].to_degrees(),
+            taken[side],
+        );
+    }
+    assert_eq!(found.len(), CLIPS.len(), "every clip is in the sweep");
+    for ((meters, turn), (_, recorded)) in found.iter().zip(CLIPS) {
+        assert!(
+            (0.0..0.01).contains(&(turn - recorded)),
+            "{meters} m: {turn} against the recorded {recorded}"
+        );
+    }
+    assert!(
+        (largest.0 - BLEND.0).abs() < 1e-9 && (0.0..0.01).contains(&(largest.1 - BLEND.1)),
+        "the blend's largest turn: {largest:?} against the recorded {BLEND:?}"
+    );
+}
+
+/// At each clip's own glide and each of its stored keys out of contact,
+/// where nothing is blended, the turn the pole asks of each hand
+/// (`StrokePosed::turns`) is inside that hand's range: the sweep above steps
+/// between the keys.
+#[test]
+fn a_clips_stored_free_keys_turn_the_pole_inside_the_hands_ranges() {
+    use rowplay_core::replay::stroke_model::SKIERG_POLING_SHARE;
+    /// The clips store their values as f32, radians.
+    const STORED: f64 = 1e-6;
+    let rig = current::rig();
+    let ranges = current::pole_pivot_ranges(&rig);
+    for clip in rig.athlete.skierg_stroke.clips() {
+        // The last sample closes the cycle: it is the first again.
+        let intervals = u32::try_from(clip.len() - 1).expect("a clip's samples");
+        let free =
+            (0..intervals).filter(|&k| f64::from(k) / f64::from(intervals) >= SKIERG_POLING_SHARE);
+        for k in free {
+            let step = f64::from(skierg_stroke::STEPS) * f64::from(k) / f64::from(intervals);
+            let posed = current::stroke_step(&rig, clip.meters(), step);
+            for (side, (_, name)) in SIDES.iter().enumerate() {
+                let at = format!("{} m key {k} {name}", clip.meters());
+                assert!(
+                    matches!(posed.contact[side], current::Contact::Free),
+                    "{at}: {:?}",
+                    posed.contact[side]
+                );
+                let ([low, high], turn) = (ranges[side], posed.turns[side]);
+                assert!(
+                    (low - STORED..=high + STORED).contains(&turn),
+                    "{at}: the pole asks {:.4} degrees of a hand that allows {:.4}..{:.4}",
+                    turn.to_degrees(),
+                    low.to_degrees(),
+                    high.to_degrees()
+                );
+            }
+        }
     }
 }

@@ -33,6 +33,16 @@
 //!   clip arm's. The digits stay closed and the hand does not slide on the
 //!   grip. If no swivel is feasible, the arm is [`Infeasible`]: it keeps the
 //!   blended clip arm, and the outcome says why.
+//! - **The hands stay closed.** The closed hand's pivot range is a hard
+//!   limit: the pole as posed ([`StrokePosed::pivots`]) never pivots past
+//!   it. Where the pole asks more ([`StrokePosed::turns`]: under 1° on the
+//!   right hand, between the clips' samples), the wrist takes it inside its
+//!   own range (`docs/blender-phase5-reference-motion.md`, "The strap
+//!   hold: the hand stays closed").
+//!
+//! The backend poses the athlete and the ghost from here; the feet stand on
+//! [`geometry::SKI_FOOT`], and the poles' grip leaves roll with
+//! [`StrokePosed::torso_lean`].
 //!
 //! When the solver is built, each clip's own arms are checked at every
 //! sample, in contact and out of it: each must be inside every range at
@@ -58,7 +68,7 @@ use super::super::athlete::{BoneRole, Limb, Side};
 use super::super::equipment::{axis_angle, quat_mul, rotate_vec};
 #[cfg(doc)]
 use super::super::grip::PolePivot;
-use super::super::pose::{PolePlacement, Residuals, geometry, rig_targets};
+use super::super::pose::{PolePlacement, Residuals, geometry};
 #[cfg(doc)]
 use super::super::stroke_clip::StrokeClips;
 use super::super::stroke_clip::{Blend, ClipSample, StrokeClip};
@@ -156,6 +166,11 @@ pub struct StrokePosed {
     pub arms: [ArmOutcome; 2],
     /// The pole's pivot in each hand (left, right), radians.
     pub pivots: [f64; 2],
+    /// The pole's turn across each hand (left, right), radians: the pivot
+    /// the pole asks of the hand, before the closed hand's range holds it.
+    /// Where it lies inside the range it is [`Self::pivots`]; the rest
+    /// turns the hand.
+    pub turns: [f64; 2],
     /// The cycle position the clips were sampled at.
     pub position: f64,
     /// The blend key the clips were blended at, metres, clamped to the
@@ -166,6 +181,9 @@ pub struct StrokePosed {
     /// metres, positive forward, the way of travel: the stroke's travel less
     /// the blend's glide. 0 inside the clips' range and out of contact.
     pub slip: f64,
+    /// The trunk's forward lean from the vertical, radians, positive
+    /// forward: the hips-to-neck line in the sagittal plane, as posed.
+    pub torso_lean: f64,
 }
 
 /// An arm the IK layer solved.
@@ -174,6 +192,7 @@ struct Held {
     wrist: [f64; 3],
     hand: [f64; 4],
     pivot: f64,
+    turn: f64,
 }
 
 /// `v` in ISB right-arm coordinates for the arm on `side`: X forward, Y
@@ -500,6 +519,7 @@ impl BodySolver {
             wrist,
             hand,
             pivot,
+            turn: wanted,
         })
     }
 
@@ -542,13 +562,18 @@ impl BodySolver {
         let SportRigPose::SkiErg(ski) = rig else {
             panic!("the reference stroke is the SkiErg's");
         };
-        self.pose_stroke_at(rig, ski)
+        self.pose_stroke_at(ski)
     }
 
-    fn pose_stroke_at(&self, rig: &SportRigPose, ski: &SkiErgRigPose) -> StrokePosed {
+    fn pose_stroke_at(&self, ski: &SkiErgRigPose) -> StrokePosed {
         let position = ski.cycle_frac.rem_euclid(1.0);
-        let targets = rig_targets(rig);
-        let contacts = targets.contacts;
+        let feet = [-1.0, 1.0].map(|side: f64| {
+            [
+                side * geometry::SKI_FOOT[0],
+                geometry::SKI_FOOT[1],
+                geometry::SKI_FOOT[2],
+            ]
+        });
         let blend = self.stroke.blend(ski.blend_meters);
         let sample = self.stroke.sample(position, &blend);
         let mut work = self.stroke_work(&sample);
@@ -556,17 +581,14 @@ impl BodySolver {
         for side in Side::BOTH {
             let s = slot(side);
             let foot = BoneRole::sided(side, Limb::Foot).index();
-            let target = match side {
-                Side::Left => contacts.left_foot,
-                Side::Right => contacts.right_foot,
-            };
             let held = work.rotation[foot];
-            flexion.knees[s] = Radians(self.place_leg_held(&mut work, side, held, target));
+            flexion.knees[s] = Radians(self.place_leg_held(&mut work, side, held, feet[s]));
         }
         let planted = position < SKIERG_POLING_SHARE;
         let mut arms = [ArmOutcome::Free { moved: 0.0 }; 2];
         let mut poles = [PolePlacement::default(); 2];
         let mut pivots = [0.0; 2];
+        let mut turns = [0.0; 2];
         for side in Side::BOTH {
             let s = slot(side);
             let arm = self.clip_arm(&work, side, sample.pivots[s]);
@@ -594,7 +616,7 @@ impl BodySolver {
                     binding: Limit::UndefinedFrame,
                 })
                 .and_then(|thorax| self.stroke_hold(side, &thorax, &arm, target, scale(out, -1.0)));
-            let (grip, direction, pivot) = match outcome {
+            let (grip, direction, pivot, turn) = match outcome {
                 Ok(held) => {
                     flexion.elbows[s] = Radians(self.stroke_place_arm(&mut work, side, &held));
                     arms[s] = if planted {
@@ -602,7 +624,7 @@ impl BodySolver {
                     } else {
                         ArmOutcome::Free { moved }
                     };
-                    (target, scale(out, -1.0), held.pivot)
+                    (target, scale(out, -1.0), held.pivot, held.turn)
                 }
                 Err(reason) => {
                     arms[s] = ArmOutcome::Infeasible {
@@ -614,10 +636,11 @@ impl BodySolver {
                     let lower = sub(arm.wrist, arm.elbow);
                     let cosine = dot(upper, lower) / (length(upper) * length(lower)).max(1e-12);
                     flexion.elbows[s] = Radians(cosine.clamp(-1.0, 1.0).acos());
-                    (arm.grip, arm.direction, arm.pivot)
+                    (arm.grip, arm.direction, arm.pivot, arm.pivot)
                 }
             };
             pivots[s] = pivot;
+            turns[s] = turn;
             let end = add(grip, scale(direction, POLE));
             poles[s] = PolePlacement {
                 root: grip,
@@ -644,14 +667,15 @@ impl BodySolver {
                 self.pivots[1].grip(pivots[1]),
                 poles[1].root,
             ),
-            left_foot: contact(BoneRole::LeftFoot, self.soles[0], contacts.left_foot),
-            right_foot: contact(BoneRole::RightFoot, self.soles[1], contacts.right_foot),
-            // The clip places the hips; this only measures them.
-            pelvis: Some(length(sub(
-                work.position[BoneRole::Hips.index()],
-                contacts.pelvis,
-            ))),
+            left_foot: contact(BoneRole::LeftFoot, self.soles[0], feet[0]),
+            right_foot: contact(BoneRole::RightFoot, self.soles[1], feet[1]),
+            // No pelvis target: the clip alone places the hips.
+            pelvis: None,
         };
+        let trunk = sub(
+            work.position[BoneRole::Neck.index()],
+            work.position[BoneRole::Hips.index()],
+        );
         StrokePosed {
             posed: BodyPosed {
                 locals: self.locals(&work),
@@ -661,11 +685,11 @@ impl BodySolver {
                 hand_passes: [0; 2],
                 oar_yaw: None,
                 poles: Some(poles),
-                ski_closure_passes: None,
                 hip_hinge: None,
             },
             arms,
             pivots,
+            turns,
             position,
             meters: blend.meters,
             slip: if planted {
@@ -673,6 +697,7 @@ impl BodySolver {
             } else {
                 0.0
             },
+            torso_lean: trunk[2].atan2(trunk[1]),
         }
     }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Hand-grip runtime application (Phase 7, slices 3–4): the per-sport grip
-//! frames the body solver orients hands with each frame, the digit chains
+//! Hand-grip runtime application (Phase 7, slices 3–4): the RowErg's and the
+//! BikeErg's grip frames the body solver orients hands with each frame (the
+//! SkiErg's hands are its reference strokes'), the digit chains
 //! feeding the install-time closure, and the per-sport pose table the scene
 //! applies to the finger helper joints.
 //!
@@ -16,25 +17,17 @@ use rowplay_core::replay::hand_grip::{
     ClosureOptions, DigitJoint, FingerFlesh, GripClosure, GripShape, GripSurface, HandDigitChain,
     HandFrame, StationFlesh, solve_hand_grip_closure_with_frame,
 };
-use rowplay_core::replay::motion_graph::SKI_POLE_OFF_CYCLE;
-use rowplay_core::replay::rig_pose::SportRigPose;
+use rowplay_core::replay::rig_pose::RowerRigPose;
 use rowplay_core::replay::row_equipment as row;
 use rowplay_core::replay::ski_equipment as ski;
 
 use super::athlete::{Athlete, BoneRole, Digit, DigitFlesh, HandConstants, Limb, Segment, Side};
-use super::equipment::{oar_rotations, pole_rotation, quat_mul, rotate_vec};
-use super::pose::PolePlacement;
+use super::equipment::{oar_rotations, quat_mul, rotate_vec};
 
 /// Rower palm-tilt relief cap (rad; web `ROWER_PALM_TILT`).
 pub const ROWER_PALM_TILT: f64 = 0.75;
 /// Rower tilt comfort band (rad; web `ROWER_PALM_TILT_COMFORT`).
 pub const ROWER_PALM_TILT_COMFORT: f64 = 0.3;
-/// SkiErg spin relief cap (rad, 48°; web `SKI_FLAT_MAX_SPIN`).
-pub const SKI_FLAT_MAX_SPIN: f64 = 48.0 * std::f64::consts::PI / 180.0;
-/// SkiErg tilt relief cap (rad; web `SKI_PALM_TILT`).
-pub const SKI_PALM_TILT: f64 = 0.65;
-/// SkiErg tilt comfort band (rad; web `SKI_PALM_TILT_COMFORT`).
-pub const SKI_PALM_TILT_COMFORT: f64 = 1.15;
 
 /// One hand's grip frame, all in rig-root space.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -45,20 +38,12 @@ pub struct GripFrame {
     pub roll_reference: [f64; 3],
     /// Starting orientation for the channel alignment.
     pub base: [f64; 4],
-    /// Resolve the remaining spin against the palm's true facing (SkiErg)
-    /// rather than the default channel-centre ray.
-    pub palm_roll: bool,
     /// The seat radius: the held surface's distance from the channel axis
     /// under the palm (m), which places the channel centre.
     pub radius: f64,
-    /// Rower flat-wrist window weight (1 for the other sports; the forearm
+    /// Rower flat-wrist window weight (1 on the BikeErg; the forearm
     /// projection weight is applied by the solver).
     pub flat_window: f64,
-    /// SkiErg per-phase arm-bend hint (web `setArmBendHint` output):
-    /// `(side·lateral, up, aft)` from the technique-phase elbow arc,
-    /// projected perpendicular to the shoulder→hand chord. `[0; 3]` for
-    /// the other sports (their solvers keep the static binding hint).
-    pub ski_bend_hint: [f64; 3],
 }
 
 /// THREE `MathUtils.smoothstep(x, min, max)`: 0 at or below `min`, 1 at or
@@ -99,157 +84,46 @@ pub fn warped_cycle(warped_phase: f64) -> f64 {
     cycles - cycles.floor()
 }
 
-/// Both hands' grip frames for this frame's rig state. Ski pole directions
-/// come from the solved placements; the rower window from the stroke's
-/// warped cycle fraction. `seats` is each hand's (left, right) seat radius
-/// on the equipment: the web's are its hand-set grip radii, a modelled
-/// athlete's are measured on the drawn equipment
-/// ([`super::grip_surface`]).
+/// The RowErg's grip frames (left, right) for this frame's oars, the
+/// flat-wrist window from the stroke's warped cycle fraction. `seats` is
+/// each hand's (left, right) seat radius on the equipment, measured on the
+/// drawn equipment ([`super::grip_surface`]).
 #[must_use]
-pub fn grip_frames(
-    sport: Sport,
-    rig: &SportRigPose,
-    poles: Option<[PolePlacement; 2]>,
+pub fn rower_grip_frames(
+    rower: &RowerRigPose,
     warped_cycle: f64,
     seats: [f64; 2],
 ) -> [GripFrame; 2] {
-    match sport {
-        Sport::Rower => {
-            let (sweep, feather) = match rig {
-                SportRigPose::Rower(rower) => (rower.oar_sweep, rower.oar_feather),
-                _ => (0.0, 0.0),
-            };
-            let rotations = oar_rotations(sweep, feather);
-            let window = row_flat_wrist_window(warped_cycle);
-            [(rotations[0], seats[0]), (rotations[1], seats[1])].map(|(base, radius)| {
-                // Thumb faces the flat handle end at the inboard tip. Both
-                // oar instances share the right-authored template, so the
-                // handle end is local −X on each — the left instance's π
-                // mirror rides inside `base` and must not be applied twice
-                // by signing the vector here.
-                GripFrame {
-                    shaft_thumbward: rotate_vec(base, [-1.0, 0.0, 0.0]),
-                    roll_reference: [0.0, -1.0, 0.0],
-                    base,
-                    palm_roll: false,
-                    radius,
-                    flat_window: window,
-                    ski_bend_hint: [0.0; 3],
-                }
-            })
+    let rotations = oar_rotations(rower.oar_sweep, rower.oar_feather);
+    let window = row_flat_wrist_window(warped_cycle);
+    [(rotations[0], seats[0]), (rotations[1], seats[1])].map(|(base, radius)| {
+        // Thumb faces the flat handle end at the inboard tip. Both oar
+        // instances share the right-authored template, so the handle end is
+        // local −X on each — the left instance's π mirror rides inside
+        // `base` and must not be applied twice by signing the vector here.
+        GripFrame {
+            shaft_thumbward: rotate_vec(base, [-1.0, 0.0, 0.0]),
+            roll_reference: [0.0, -1.0, 0.0],
+            base,
+            radius,
+            flat_window: window,
         }
-        Sport::Skierg => {
-            let directions = poles.map(|pair| [pair[0].direction, pair[1].direction]);
-            // Web `solveSkierElbowDirection` + `setArmBendHint` (with the
-            // raised lateral floor): the bend plane follows the technique
-            // phase — down-forward at the plant, swinging aft through the
-            // press, retracing the arc on recovery — projected perpendicular
-            // to the shoulder→hand chord, with a lateral floor high enough
-            // (0.2 + load/flight/collapse terms, the web's raised 0.24-class
-            // floor) to keep the two-bone plane conditioned in every phase.
-            // A static hint runs near the chord through parts of the cycle
-            // and flips the elbow branch (the web's measured 0.19 m jumps;
-            // this port measured a 1.74 rad wrist-demand snap at cyc 0.2745
-            // under the Phase 7.5 fixed plant before this ported law).
-            let (elbow_hint, lateral_floor, torso_pitch, pole_flight, pole_sweep) = match rig {
-                SportRigPose::SkiErg(ski) => {
-                    let sweep = ski.pole_sweep;
-                    let cycle = ski.cycle_frac;
-                    // Elbow arc: PLANT_ANGLE 2.9 → POLE_OFF_ANGLE π+1.1,
-                    // press eased over the first 45% of sweep, recovery
-                    // retracing the same arc.
-                    let plant_angle = 2.9;
-                    let pole_off_angle = std::f64::consts::PI + 1.1;
-                    let press = (sweep / 0.45).clamp(0.0, 1.0);
-                    let press_ease = press * press * (3.0 - 2.0 * press);
-                    let angle = if cycle <= SKI_POLE_OFF_CYCLE {
-                        plant_angle + press_ease * (pole_off_angle - plant_angle)
-                    } else {
-                        pole_off_angle + (1.0 - sweep) * (plant_angle - pole_off_angle)
-                    };
-                    let vertical = angle.cos();
-                    let fore_aft = angle.sin();
-                    // Web lateral floor: 0.2 + elbowLoad·0.04 +
-                    // poleFlight·0.015 + collapse·poleContact·0.1.
-                    let collapse =
-                        smoothstep(sweep, 0.45, 0.85) * (1.0 - smoothstep(sweep, 0.9, 1.0));
-                    let lateral = 0.2
-                        + ski.elbow_load * 0.04
-                        + ski.pole_flight * 0.015
-                        + collapse * ski.pole_contact * 0.1;
-                    (
-                        [0.0, vertical, fore_aft],
-                        lateral,
-                        ski.joints.torso_lean,
-                        ski.pole_flight,
-                        ski.pole_sweep,
-                    )
-                }
-                _ => ([0.0, -1.0, 0.0], 0.24, 0.0, 0.0, 0.0),
-            };
-            // Web `setArmBendHint` composition (renderer3dSkiAvatar.ts:868):
-            // the up/aft components ride the elbow arc scaled by 0.78, with
-            // a flight aft-bias term; the lateral is the phase floor. The
-            // hint is authored in the avatar's `upper` (torso-pitched) frame
-            // — the same frame the shoulder and hand targets live in — so
-            // it must be rotated into the root frame by the torso pitch
-            // before the solver projects it against the root-frame chord.
-            // Projecting the unrotated hint (the pre-fix port) left the
-            // down-back sagittal hint near-parallel to the down-back
-            // shoulder→hand chord through the loaded press; its projection
-            // collapsed (measured 0.138 with wild swings frame-to-frame)
-            // and the two-bone elbow flipped branches (0.064 m elbow jump
-            // at cyc 0.2770; the web holds ≤0.0005 m through the same
-            // window — its torso pitch de-parallels hint and chord).
-            let bend_up = elbow_hint[1] * 0.78;
-            let bend_aft = elbow_hint[2] * 0.78 - pole_flight * pole_sweep * 0.4;
-            let upper_local_hint = [0.0, bend_up, bend_aft];
-            let pitch = torso_pitch;
-            let root_hint = [
-                upper_local_hint[0],
-                upper_local_hint[1] * pitch.cos() - upper_local_hint[2] * pitch.sin(),
-                upper_local_hint[1] * pitch.sin() + upper_local_hint[2] * pitch.cos(),
-            ];
-            [(-1.0, 0), (1.0, 1)].map(|(side, index)| {
-                let direction = directions.map_or([0.0, -1.0, 0.0], |pair| pair[index]);
-                GripFrame {
-                    shaft_thumbward: [-direction[0], -direction[1], -direction[2]],
-                    roll_reference: if side < 0.0 {
-                        [1.0, 0.0, 0.0]
-                    } else {
-                        [-1.0, 0.0, 0.0]
-                    },
-                    base: pole_rotation(direction),
-                    palm_roll: true,
-                    radius: seats[index],
-                    flat_window: 1.0,
-                    // The hint's up/aft ride the elbow arc (in the torso
-                    // frame, rotated to root); the lateral is the phase
-                    // floor. The chord projection happens in the solver,
-                    // against the solved target (web recomputes it after
-                    // the contact solve).
-                    ski_bend_hint: [
-                        side * lateral_floor + root_hint[0],
-                        root_hint[1],
-                        root_hint[2],
-                    ],
-                }
-            })
-        }
-        Sport::Bike => {
-            let rotation = bike::HOOD_ROTATION_X;
-            let base = super::equipment::axis_angle([1.0, 0.0, 0.0], rotation);
-            seats.map(|radius| GripFrame {
-                shaft_thumbward: [0.0, -rotation.sin(), rotation.cos()],
-                roll_reference: [0.0, -rotation.cos(), -rotation.sin()],
-                base,
-                palm_roll: false,
-                radius,
-                flat_window: 1.0,
-                ski_bend_hint: [0.0; 3],
-            })
-        }
-    }
+    })
+}
+
+/// The BikeErg's grip frames (left, right): the fixed hood frame, the same
+/// both sides. `seats` as in [`rower_grip_frames`].
+#[must_use]
+pub fn bike_grip_frames(seats: [f64; 2]) -> [GripFrame; 2] {
+    let rotation = bike::HOOD_ROTATION_X;
+    let base = super::equipment::axis_angle([1.0, 0.0, 0.0], rotation);
+    seats.map(|radius| GripFrame {
+        shaft_thumbward: [0.0, -rotation.sin(), rotation.cos()],
+        roll_reference: [0.0, -rotation.cos(), -rotation.sin()],
+        base,
+        radius,
+        flat_window: 1.0,
+    })
 }
 
 /// The install-time closure options per sport (web `gripContractFor`).
@@ -881,7 +755,6 @@ fn grip_table(
 
 #[cfg(test)]
 mod tests {
-    use super::super::pose::rig_targets;
     use super::*;
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
@@ -934,55 +807,25 @@ mod tests {
 
     #[test]
     fn shafts_point_where_the_anatomy_needs_them() {
-        for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
-            let stroke = fallback_stroke_pose(sport, 1.0, 30.0);
-            let rig = solve_rig_pose(sport, &stroke, 3.0, false);
-            let targets = rig_targets(&rig);
-            let frames = grip_frames(sport, &rig, targets.poles, 0.25, [0.02; 2]);
-            for (side, frame) in [(-1.0, frames[0]), (1.0, frames[1])] {
-                match sport {
-                    // Thumb toward the inboard handle end: the shaft runs
-                    // toward the midline on both sides.
-                    Sport::Rower => assert!(
-                        side * frame.shaft_thumbward[0] < -0.5,
-                        "{side}: {:?}",
-                        frame.shaft_thumbward
-                    ),
-                    // Thumb toward the grip top: the shaft runs from the
-                    // basket back to the hand.
-                    Sport::Skierg => {
-                        let poles = targets.poles.expect("poles");
-                        let pole = if side < 0.0 { poles[0] } else { poles[1] };
-                        let back = [
-                            pole.root[0] - pole.tip[0],
-                            pole.root[1] - pole.tip[1],
-                            pole.root[2] - pole.tip[2],
-                        ];
-                        let len =
-                            (back[0] * back[0] + back[1] * back[1] + back[2] * back[2]).sqrt();
-                        let dot = frame.shaft_thumbward[0] * back[0] / len
-                            + frame.shaft_thumbward[1] * back[1] / len
-                            + frame.shaft_thumbward[2] * back[2] / len;
-                        assert!(dot > 0.999, "{side}: {dot}");
-                        // Palm toward the midline.
-                        assert_eq!(
-                            frame.roll_reference,
-                            if side < 0.0 {
-                                [1.0, 0.0, 0.0]
-                            } else {
-                                [-1.0, 0.0, 0.0]
-                            }
-                        );
-                        assert!(frame.palm_roll);
-                    }
-                    // The fixed hood frame, identical both sides.
-                    Sport::Bike => {
-                        assert!((frame.shaft_thumbward[1] - 0.237_702_626_427_134_6).abs() < 1e-12);
-                        assert!((frame.shaft_thumbward[2] - 0.971_337_974_852_029_7).abs() < 1e-12);
-                        assert!(!frame.palm_roll);
-                    }
-                }
-            }
+        use rowplay_core::replay::rig_pose::SportRigPose;
+        let stroke = fallback_stroke_pose(Sport::Rower, 1.0, 30.0);
+        let SportRigPose::Rower(rower) = solve_rig_pose(Sport::Rower, &stroke, 3.0, false) else {
+            panic!("the RowErg's rig");
+        };
+        // Thumb toward the inboard handle end: the shaft runs toward the
+        // midline on both sides.
+        let frames = rower_grip_frames(&rower, 0.25, [0.02; 2]);
+        for (side, frame) in [(-1.0, frames[0]), (1.0, frames[1])] {
+            assert!(
+                side * frame.shaft_thumbward[0] < -0.5,
+                "{side}: {:?}",
+                frame.shaft_thumbward
+            );
+        }
+        // The fixed hood frame, identical both sides.
+        for frame in bike_grip_frames([0.02; 2]) {
+            assert!((frame.shaft_thumbward[1] - 0.237_702_626_427_134_6).abs() < 1e-12);
+            assert!((frame.shaft_thumbward[2] - 0.971_337_974_852_029_7).abs() < 1e-12);
         }
     }
 }

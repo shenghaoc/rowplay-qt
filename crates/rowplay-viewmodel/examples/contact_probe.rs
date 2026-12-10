@@ -84,17 +84,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let rig = solve_rig_pose(sport, &stroke, at * 3.0, false);
                 let targets = rig_targets(&rig);
                 let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
-                // The SkiErg grips are re-placed from the posed shoulders.
-                let hands = posed.poles.map_or(
-                    [targets.contacts.left_hand, targets.contacts.right_hand],
-                    |[left, right]| [left.root, right.root],
-                );
+                // The SkiErg has no rig targets: its grips are its poles'.
+                let hands = match (posed.poles, targets) {
+                    (Some([left, right]), _) => [left.root, right.root],
+                    (None, Some(targets)) => {
+                        [targets.contacts.left_hand, targets.contacts.right_hand]
+                    }
+                    (None, None) => [[f64::NAN; 3]; 2],
+                };
+                let pelvis = targets.map_or(posed.locals[0].translation, |targets| {
+                    targets.contacts.pelvis
+                });
                 let locals = skin_locals(&athlete, &posed, &grips);
                 json!({
                     "step": step,
                     "cycle": stroke.cycle_frac,
                     "drive_frac": stroke.drive_frac,
-                    "pelvis": targets.contacts.pelvis,
+                    "pelvis": pelvis,
                     "hand_targets": hands,
                     "hand_residuals": [posed.residuals.left_hand, posed.residuals.right_hand],
                     "oar_yaw": posed.oar_yaw,
