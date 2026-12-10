@@ -98,12 +98,12 @@
       "sha256": "d9e884f0f7f253c6f0fbc82178a5b7c8677ced08e1cda9c6eb4697654cd55b0d"
     },
     "rowplay-athlete.blend": {
-      "bytes": 1743686,
-      "sha256": "5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041"
+      "bytes": 1748551,
+      "sha256": "d9acd0ddf759777721c6eb345358b0ec3ab36cc842ed2ee8b99ef3b4f65ce471"
     },
     "rowplay-athlete.glb": {
       "bytes": 2132784,
-      "sha256": "5740ce923ea4ec774fececb399b3c0e4b158f7f7002fcc1950931df54122720f"
+      "sha256": "093687df1e17870c72d93a5b65782e2fa2724e2d2c0f81aba63cb05a342300bb"
     },
     "sky-bike-dark.hdr": {
       "bytes": 123640,
@@ -428,6 +428,11 @@
       "headNeck": 6984,
       "legs": 11392,
       "torso": 7236
+    },
+    "look": {
+      "skin": "#d99a72",
+      "hair": "#4a372c",
+      "eye": "#f4f7f9"
     },
     "source": "rowplay-athlete.blend",
     "exporter": "tools/blender/export_athlete.py"

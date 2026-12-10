@@ -834,6 +834,43 @@ fn the_water_tile_matches_the_scene() {
     assert_eq!((u64::from(width), u64::from(height)), (size, size));
 }
 
+/// The athlete's baked look (`tools/blender/athlete_look.py`) takes its
+/// brow, hairline and iris ratios against the light scheme's skin, hair and
+/// eye colours. The manifest records the colours the export used; when
+/// `Theme.qml` moves one, the athlete is exported again and looked at.
+#[test]
+fn the_athlete_look_was_baked_against_the_light_palette() {
+    let manifest: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(assets_dir().join("authored/MANIFEST.json")).unwrap(),
+    )
+    .unwrap();
+    let theme = std::fs::read_to_string(assets_dir().join("../../qml/RowPlay/Theme.qml")).unwrap();
+    for (key, property) in [
+        ("skin", "replaySkin"),
+        ("hair", "replayHair"),
+        ("eye", "replayEye"),
+    ] {
+        let baked = manifest["athlete"]["look"][key].as_str().unwrap();
+        // `readonly property color replaySkin: dark ? "#…" : "#…"`: the
+        // light scheme's colour is the second.
+        let line = theme
+            .lines()
+            .find(|line| line.contains(&format!("property color {property}:")))
+            .unwrap_or_else(|| panic!("{property} moved"));
+        let light = line.split('"').nth(3).unwrap();
+        assert_eq!(baked, light, "{property} changed: export the athlete again");
+    }
+    let look =
+        std::fs::read_to_string(assets_dir().join("../../tools/blender/athlete_look.py")).unwrap();
+    for key in ["skin", "hair", "eye"] {
+        let baked = manifest["athlete"]["look"][key].as_str().unwrap();
+        assert!(
+            look.contains(&format!("'{key}': '{baked}'")),
+            "athlete_look.py's PALETTE is not the manifest's {key}"
+        );
+    }
+}
+
 /// ADR 0002: original common assets are MIT. ADR 0021 permits exactly the
 /// reviewed CC0 base and three CC0 + MIT derivatives. Every file needs its
 /// approved row, and no row may name a file the pack does not have.

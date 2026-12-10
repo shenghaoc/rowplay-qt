@@ -409,6 +409,19 @@ The source holds exactly two objects, `rowplayAthlete` and
 posed in Rust (ADR 0022), so the source carries no animation and the export
 none either.
 
+The export multiplies the athlete's look into its vertex colours
+(`athlete_look.py`, called by the exporter; the source keeps its plain
+albedo): short-range ambient occlusion in the rest pose, a skin tone, the
+brows, the hairline's shading, the lips and the irises. It adds no
+triangle, material, image or shader. Qt multiplies a vertex colour into the
+material's base colour, so each feature is a ratio below one, taken against
+the light scheme's skin, hair and eye colours. MANIFEST.json's
+`athlete.look` records those, and an asset test compares it with
+`Theme.qml`: a palette change there means exporting again and looking at
+the face in both schemes. The skin's specular is not in the GLB: glTF's
+core material has no such factor, so `build.rs` sets `specularAmount: 0.5`
+on the skin's material when it binds the athlete's roles.
+
 Pass the source SHA explicitly, rather than hashing arbitrary newly edited
 bytes to bless them. The export goes to a staging directory, keeping the
 basename: the exporter writes the GLB before it validates it, so a failed
@@ -421,7 +434,7 @@ included), then the copy over the tracked GLB:
 
 ```sh
 cargo xtask blender athlete \
-  --source-sha256 5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041
+  --source-sha256 d9acd0ddf759777721c6eb345358b0ec3ab36cc842ed2ee8b99ef3b4f65ce471
 ```
 
 To check the committed GLB instead, export once into a staging directory

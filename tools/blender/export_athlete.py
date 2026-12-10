@@ -13,8 +13,11 @@ The saved source owns geometry, UVs, material regions, bone placement and
 weights. The exporter rejects drift before exporting. The source carries no
 animation. The GLB carries the rest pose, its skin and the SkiErg's
 reference strokes, which `skierg_stroke.py` keys on the rig at export time,
-one glTF animation per glide (ADR 0022's amendment of 2026-12-10). No
-Blender executable is needed by an application build.
+one glTF animation per glide (ADR 0022's amendment of 2026-12-10). Its
+vertex colours are the source's albedo with the baked look multiplied in
+(`athlete_look.py`: shading, skin tone, brows, hairline, lips and irises),
+also at export time. No Blender executable is needed by an application
+build.
 
 The roles of the 19 semantic bones and the 32 hand helpers are their names
 (`SEMANTIC`, `helper_rows`), which the viewmodel's `replay::athlete` holds
@@ -480,6 +483,8 @@ def main():
     body, rig, stats = inspect_source()
     from skierg_stroke import author
     strokes = author(rig, body)
+    from athlete_look import bake
+    stats['look'] = bake(body, rig, joint_name)
     bpy.context.scene.frame_set(0)
     bpy.ops.object.select_all(action='DESELECT')
     body.select_set(True)

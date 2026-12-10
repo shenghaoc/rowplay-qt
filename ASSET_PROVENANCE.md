@@ -90,7 +90,7 @@ the assets are MIT.
 | `assets/replay/authored/instances/dressing-trestle-hull.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 2 `trestle-hull` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend` | CC0-1.0 | approved anatomical source snapshot | exact 2,246,454-byte male extraction from the pinned web reference; Dan Ulrich / Blender Studio, Human Base Meshes v1.4.1; hash and upstream below | none; immutable source copy |
 | `assets/replay/authored/rowplay-athlete.blend` | MIT AND CC0-1.0 | authoritative modelled source (Blender Phase 5.4) | CC0 base above; MIT RowPlay uniform scale, topology edits, generic kit/hair/footwear, anatomical rig, helpers, weights, UV/material regions and original iris albedo | none; saved modelling source, no regeneration script |
-| `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend` in its rest pose: one skinned mesh of eight authored material primitives and its 51-joint skin; four glTF animations, the SkiErg's reference strokes at 5.7, 6.5, 8.0 and 9.4 m a stroke (`SkiErgStroke 5.7 m` …), each with its distance and the pole's pivot in each hand as `extras`; as the glTF `extras` of each hand and foot joint, the hand frames, fingertip lengths and sole contacts measured on the source's bones and each digit's flesh at its intermediate and distal joints and its pad measured on the source's mesh | `export_athlete.py`, `skierg_stroke.py`, `canonical.py` |
+| `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend` in its rest pose: one skinned mesh of eight authored material primitives and its 51-joint skin; four glTF animations, the SkiErg's reference strokes at 5.7, 6.5, 8.0 and 9.4 m a stroke (`SkiErgStroke 5.7 m` …), each with its distance and the pole's pivot in each hand as `extras`; as the glTF `extras` of each hand and foot joint, the hand frames, fingertip lengths and sole contacts measured on the source's bones and each digit's flesh at its intermediate and distal joints and its pad measured on the source's mesh; its vertex colours are the source's albedo with the baked look multiplied in (shading, skin tone, brows, hairline, lips, irises) | `export_athlete.py`, `athlete_look.py`, `skierg_stroke.py`, `canonical.py` |
 | `assets/replay/authored/MANIFEST.json` | MIT | pack manifest | byte sizes and SHA-256 of the files above | `build_all.py` |
 
 `MANIFEST.json` records the complete output inventory, byte sizes,
@@ -219,6 +219,7 @@ condition on that combination.
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The anatomical base mesh: the male figure of Human Base Meshes v1.4.1 (Dan Ulrich / Blender Studio), scaled uniformly by 1.1064884850315604 and then modelled on | `authored/sources/rowplay-human-base-male-v1.4.1.blend`, SHA-256 `1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457`; the exact bytes of rowplay `static/replay-assets/source/rowplay-human-base-male-v1.4.1.blend` @ `173c6fa`; upstream bundle and licence check under "Approved athlete source identity" | CC0-1.0 (`LICENSES/CC0-1.0.txt`): no attribution required; the credit is kept for provenance |
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The parent hierarchy of the 19 semantic bones and 32 helpers, and the body-part words of their names (the joints were renamed on 2026-12-07 without the source's `v4` prefix). No bone position, helper geometry, weight, motion or mesh of the web's athlete is taken. | rowplay's hero athlete contract, `static/replay-assets/rowplay-athlete-v4.contract.json` @ `011e8303b66b`, SHA-256 `62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3` | MIT (rowplay) |
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The eight material role names | rowplay's athlete role vocabulary, as ported in `crates/rowplay-viewmodel/src/replay/materials.rs` | MIT (rowplay) |
+| `rowplay-athlete.glb` | The light scheme's skin, hair and eye colours, which the baked look's brow, hairline and iris ratios are taken against | `qml/RowPlay/Theme.qml` (`replaySkin`, `replayHair`, `replayEye`), this repository's own; recorded in MANIFEST.json's `athlete.look` | GPL-3.0-or-later source values; three colours, no expression is copied |
 | `rowplay-athlete.glb` | The SkiErg reference strokes' keys: the published joint angles of double poling (elbow, hip, knee, ankle, thorax), the pole's angle to the ground at the plant and at pole-off, and the tip's distance from the toe at both, as means and standard deviations; the least elbow flexion out of contact, 20° ([H]'s elbow at pole-off, 160 ± 10° included), which Concept2's SkiErg technique page agrees with (the arms do not fully extend); the 2:1 scapulohumeral rhythm the clavicle follows; and the head's counter-tilt against the thorax's inclination, `HEAD_COUNTER_TILT = 0.38` | Stöggl and Holmberg 2016, Holmberg et al. 2005, Zhu et al. 2024 and Concept2's [SkiErg technique](https://www.concept2.com/training/skierg-technique) page, cited in full in `docs/blender-phase5-reference-motion.md` ("Sources", "The keypose table", "The reference strokes"); typed into `tools/blender/skierg_stroke.py`; the rhythm from Inman, Saunders and Abbott 1944, cited in the same document; the counter-tilt is rowplay's `SKI_HEAD_GAZE_COUNTER_TILT` (`src/lib/replay/renderer3dSkiAvatar.ts` @ `173c6fa`) | Published measurements, cited: values only, no text, table or figure is copied. The counter-tilt: MIT (rowplay) |
 | `rowplay-athlete.glb` | The SkiErg pole's length in the reference strokes, which places the grip: 83 % of the athlete's stature, from the tip to the strap's highest attachment | FIS, *International Ski Competition Rules, Book II: Cross-Country*, article 343.8.1, October 2026 edition; typed into `crates/rowplay-core/src/replay/ski_equipment.rs` (`POLE_STATURE_SHARE`) and, as the resulting length, into `tools/blender/skierg_stroke.py` (`POLE`) | A rule's number only: no rulebook text, table or figure is copied |
 | `instances/course.xml` | The lane radii the buoy rings sit just outside of: 30 m (live) and 26 m (comparison) | rowplay `src/lib/replay/renderer3d.ts` (`loopRadius`, `ghostRadius`) @ `173c6fa` | MIT (rowplay) |
@@ -600,6 +601,64 @@ translation. The source .blend carries no animation and is not changed.
   views; its binary chunk begins with that export's whole binary chunk.
   What it adds is the four animations, their accessors and their
   `extras` (`rowplayStrokeMeters`, `rowplayPolePivot`).
+- The repeat export is byte-identical (`cargo xtask blender athlete
+  --source-sha256 …`: the full command, with the reviewed source's hash, is in
+  [`tools/blender/README.md`](tools/blender/README.md), "Phase 5.4 modelled
+  athlete").
+
+Modelled source review record (2026-12-10, the hairline). The boundary
+between the hair's faces and the skin's zigzagged with the base mesh's
+quads. A one-shot Blender 5.3 script, not kept in the tree, moved the
+boundary's vertices along the head's surface and changed nothing else.
+
+- The boundary is 104 vertices in one loop. Twenty rounds moved each
+  halfway toward the midpoint of its two neighbours along the loop and
+  projected it back onto the original surface. A move was refused where it
+  turned a face over 60° or took over 20 % of its area. Two vertices on the
+  +x side, where that rule left a step, were then placed by hand at their
+  projected neighbour midpoint: 22562 above the ear, from
+  (0.08736, −0.01627, 1.80321) to (0.08714, −0.01984, 1.80046), and 22841
+  at the forehead's corner, from (0.07744, −0.09055, 1.80717) to
+  (0.07820, −0.08806, 1.80562).
+- 103 of the 24,326 vertices moved, by 1.84 mm at the median and 6.85 mm at
+  most. Each boundary vertex's distance from its neighbours' midpoint fell
+  to 0.39 mm at the median, 1.35 mm at the 90th percentile and 2.42 mm at
+  most.
+- Before: 1,743,686 bytes, SHA-256
+  `5cbcf99724675ec847f5b465a5117e33b29580b78f08afd61b9231e5164a3041`.
+- After: 1,748,551 bytes, SHA-256
+  `d9acd0ddf759777721c6eb345358b0ec3ab36cc842ed2ee8b99ef3b4f65ce471`. A
+  second run of the script wrote the same bytes.
+- Checked in Blender, read-only on both files: every face, its material and
+  its smoothing, the UVs, the mesh attributes, the albedo, the face sets,
+  the weights, the vertex group order, the modifiers, every bone's parent,
+  rest matrix, head, tail and custom properties, the objects, their parents
+  and world matrices, the datablock lists, the materials' node values, the
+  custom properties of the scene and mesh and the units are identical
+  before and after. The positions differ on those 103 vertices and on no
+  other.
+- Looked at in Cycles renders of both temples and the forehead, and in the
+  app. The dark pocket at the −x forehead corner is the hair cap's inner
+  faces, not the boundary, and is as it was.
+
+Export record (2026-12-10, the baked look). `export_athlete.py` calls
+`athlete_look.py` on the opened source: it multiplies ambient occlusion, a
+skin tone, the brows, the hairline's shading, the lips and the irises into
+the vertex colours it exports. The source keeps its plain albedo.
+
+- Inputs from outside the athlete: the light scheme's skin, hair and eye
+  colours (`#d99a72`, `#4a372c`, `#f4f7f9`; `qml/RowPlay/Theme.qml`, this
+  repository's own, GPL-3.0-or-later values that the look's ratios are
+  taken against). MANIFEST.json's `athlete.look` records them and
+  `asset_hashes.rs` compares them with `Theme.qml`. The iris's `#6b4a2f` and
+  every other constant are the script's own.
+- The GLB is 2,132,784 bytes, as before, SHA-256
+  `093687df1e17870c72d93a5b65782e2fa2724e2d2c0f81aba63cb05a342300bb`: the
+  triangles, joints, materials and attributes are unchanged in number, and
+  the positions and colours differ.
+- The brows cover 110 vertices, the lips 36, the hairline's shading 61, and
+  the irises 210 face corners. The drawn brow edge strays from the band's
+  own by 0.79 mm at the 90th percentile and 1.01 mm at most.
 - The repeat export is byte-identical (`cargo xtask blender athlete
   --source-sha256 …`: the full command, with the reviewed source's hash, is in
   [`tools/blender/README.md`](tools/blender/README.md), "Phase 5.4 modelled
