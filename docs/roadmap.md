@@ -218,8 +218,11 @@ several body types. Record reference provenance; collision tests alone are
 insufficient. Re-verify Phase 5's rendered-skin contact acceptance. Correct
 athlete/contact/anchor issues first, re-evaluate the Phase 2 shell second,
 and reshape its mid-body/cockpit only if a mismatch remains. Keep its 7.8 m
-length, grip semantics and oarlock/rig contract unless separately decided;
-never uniformly widen the hull or lose bow/stern slenderness.
+length and grip semantics; never uniformly widen the hull or lose bow/stern
+slenderness. The rig follows real single sculls (owner decision 2026-12-08,
+ADR 0017 decision 5): span, gate height, inboard and oar length move inside
+the [real-world bounds](blender-phase6-references.md#rig-bounds), an intended
+divergence from the web until rowplay takes it back.
 
 The RowErg oar prerequisite is met (refs #163). `replay-athlete-oar-parity.json`
 records the RowErg oar solve of the web's authored athlete. The port's
@@ -230,6 +233,12 @@ skeleton's forearm, the web from its procedural forearm (`docs/source-map.md`,
 proceed against the port's yaw, which
 `the_posed_rower_oar_yaw_stays_within_its_measured_gap_of_the_web_athlete`
 pins within that measured gap.
+
+Preparation that does not depend on the final athlete is done: a
+[reference set](blender-phase6-references.md) of nine Commons photographs
+(links and judged cameras only) and `cargo xtask hero-fit` for the numerical
+table, with a dry run on `main`'s athlete that is not acceptance. The phase
+proper starts by rerunning it on the final athlete.
 
 ### Blender Phase 7: wake, foam, spray and final water polish (planned)
 

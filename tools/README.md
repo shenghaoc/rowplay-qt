@@ -2,8 +2,8 @@
 
 Pipeline scripts. Nothing here is linked into the app. The only custom dev
 tasks live in the workspace as `crates/xtask`, run as `cargo xtask <task>`
-(`cargo xtask --help` lists them): `launch-check` and `blender`. Each
-task's module docs carry the details.
+(`cargo xtask --help` lists them): `launch-check`, `blender` and
+`hero-fit`. Each task's module docs carry the details.
 
 | Script | Purpose |
 | --- | --- |

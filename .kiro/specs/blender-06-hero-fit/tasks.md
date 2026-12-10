@@ -19,6 +19,89 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
         ↔ oars / poles ↔ shell / machine
 ```
 
+## Preparation (done before the final athlete)
+
+What does not depend on the final athlete is in place
+([reference set](../../../docs/blender-phase6-references.md)):
+
+- [x] A reference set: nine single-scull photographs on Wikimedia Commons,
+  three each at the catch, the finish and the recovery at half slide, of
+  men and women of several builds, each with its link, licence, judged
+  camera and what it shows. Links, judgements and camera numbers only.
+- [x] A measurement, `cargo xtask hero-fit`: it skins the athlete the app
+  draws, places the shell, rigger and oars as the replay does, and prints
+  the table below over four rower phases, in metres in the rig's space. It
+  reads the committed assets and Rust's pose, so it needs no capture.
+- [x] A dry run on `main`'s athlete and rig, labelled not acceptance
+  (below).
+
+**First step of Phase 6 proper:** once the final athlete has landed (#141's
+athlete merged on 2026-12-07; Phase 5.5's final contact is still open),
+rerun `cargo xtask hero-fit` on it and set bounds from that run, not from
+the dry run. Then, before any fit, compare the replay at each reference's
+phase with its photograph, allowing for the judged camera.
+
+### Dry run (2026-12-10, not acceptance)
+
+`main` at e83933b: Phase 5's athlete, the web's rig. The phases are replay
+steps 0 (catch), 380 (mid-drive), 760 (finish) and 1380 (half slide) at 30
+strokes a minute. A pair is left / right.
+
+| Measure | catch | mid-drive | finish | half slide | Unit |
+|---|---|---|---|---|---|
+| shoulder breadth, skin | 0.623 | 0.586 | 0.640 | 0.563 | m |
+| hip breadth, skin | 0.400 | 0.407 | 0.407 | 0.420 | m |
+| cockpit opening at the hips | 0.422 | 0.417 | 0.417 | 0.418 | m |
+| hip skin to gunwale, left / right (negative: over the edge) | 0.011 / 0.010 | 0.005 / 0.005 | 0.005 / 0.005 | -0.001 / -0.001 | m |
+| gunwale top above the seat | -0.109 | -0.116 | -0.119 | -0.115 | m |
+| freeboard at the cockpit | 0.284 | 0.284 | 0.284 | 0.284 | m |
+| cockpit beam at the hips | 0.464 | 0.459 | 0.459 | 0.460 | m |
+| hull length | 7.800 | 7.800 | 7.800 | 7.800 | m |
+| seat width | 0.304 | 0.304 | 0.304 | 0.304 | m |
+| seat top above the water | 0.403 | 0.410 | 0.413 | 0.409 | m |
+| hips bone to the lowest skin over the seat pad | 0.117 | 0.143 | 0.144 | 0.139 | m |
+| seat top above the heel cups | 0.367 | 0.374 | 0.376 | 0.373 | m |
+| slide rail spacing, centres | 0.156 | 0.156 | 0.156 | 0.156 | m |
+| stretcher width | 0.410 | 0.410 | 0.410 | 0.410 | m |
+| feet breadth, skin | 0.359 | 0.361 | 0.361 | 0.359 | m |
+| heel cup centre to the nearest foot skin, left / right | 0.098 / 0.098 | 0.091 / 0.091 | 0.090 / 0.090 | 0.081 / 0.081 | m |
+| knee spread, joints | 0.466 | 0.193 | 0.193 | 0.246 | m |
+| knee skin top above the gunwale | 0.341 | 0.162 | 0.164 | 0.180 | m |
+| leg skin to the nearest boat surface (the gunwales) | 0.040 | 0.033 | 0.033 | 0.038 | m |
+| leg skin to the oar grips | 0.247 | 0.345 | 0.295 | 0.111 | m |
+| oarlock span | 1.760 | 1.760 | 1.760 | 1.760 | m |
+| oarlock height above the seat | 0.070 | 0.063 | 0.061 | 0.064 | m |
+| oarlock height above the water | 0.473 | 0.473 | 0.473 | 0.473 | m |
+| shoulder to grip, left / right | 0.564 / 0.564 | 0.606 / 0.606 | 0.347 / 0.347 | 0.598 / 0.598 | m |
+| shoulder to grip over arm length, left / right | 0.906 / 0.906 | 0.972 / 0.972 | 0.557 / 0.557 | 0.960 / 0.960 | |
+| handle overlap (positive: the handles cross) | -0.633 | -0.153 | -0.592 | -0.110 | m |
+| handle height above the seat | 0.296 | 0.290 | 0.319 | 0.061 | m |
+| skin top above the seat | 0.738 | 0.792 | 0.816 | 0.749 | m |
+| stature over hull length | 0.241 | 0.241 | 0.241 | 0.241 | |
+
+## Rig decision (owner, 2026-12-08)
+
+**The rig follows real single sculls.** The "oarlock/rig contract unless
+separately decided" clause below is decided: Phase 6 may change the span,
+gate height, inboard and oar length without stopping to ask, inside these
+bounds ([sources](../../../docs/blender-phase6-references.md#rig-bounds);
+ADR 0017, decision 5, note of 2026-12-08). rowplay-qt changes first and the
+change is ported back to rowplay later; until then it is an intended
+divergence from the web, recorded in `docs/source-map.md`.
+
+| Quantity | Bound |
+| --- | --- |
+| Span | 159–160 cm (British Rowing, single scull, men; Concept2: 157–161 cm) |
+| Gate height above the seat | 16–18 cm men, 15–17 cm women (British Rowing) |
+| Handle overlap | 12–20 cm (Concept2) |
+| Inboard | 88–90 cm (British Rowing) |
+| Oar length | 288–290 cm (British Rowing) |
+
+- [ ] Set the span, gate height, inboard and oar length inside the bounds,
+  keeping the 7.8 m hull and the blade's entry into the water plausible.
+  The dry run on `main`'s rig is out of bounds: span 1.760 m, oarlocks 6–7
+  cm above the seat, no overlap.
+
 ## Numerical acceptance
 
 - [x] Before any oar, oarlock or stretcher fit, record what the web's
@@ -46,6 +129,13 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
   - The shell's cockpit (seat, floor, stretcher, heel cups) was measured on
     the old athlete vendored from the web (`ASSET_PROVENANCE.md`), which the
     switch removed. Measure it again on the athlete the app draws.
+  - `cargo xtask hero-fit` measures these for the rower, except the
+    bow/stern transition, which is the hull's own shape and is judged
+    against the photographs, and hand/grip and hand/pole contact, which
+    `rowplay-viewmodel`'s `athlete_body` tests hold on the drawn grips.
+    Apparent scale is its stature over hull length. The dry run is not
+    acceptance; the item stays open until the final athlete's run has
+    bounds.
 - [ ] **SkiErg pole length (visual).** The pole is 83 % of stature, as FIS
   measures it, built in Phase 5 because the SkiErg pull depends on it
   ([Layer C design, decision 3](../../../docs/blender-phase5-layer-c-design.md#the-decided-law)
@@ -63,6 +153,8 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
   photography at catch, finish and recovery at half slide. Use several
   athletes/body types, record source URLs/provenance and account for camera
   perspective rather than tuning anatomy to a single photograph.
+  - The reference set and the matched captures are in place (above); the
+    comparison itself waits for the final athlete.
 - [ ] Treat photographs as calibration evidence only: do not vendor them as
   runtime assets, trace copyrighted silhouettes, reproduce branding, clone
   one athlete or model one manufacturer's shell exactly.
@@ -78,8 +170,8 @@ athlete ↔ seat ↔ rails ↔ stretcher ↔ cockpit ↔ riggers
 2. Re-evaluate the Phase 2 shell against the final athlete.
 3. Modify the shell only if a real mismatch remains.
 
-- [ ] If the shell needs adjustment, retain 7.8 m overall length, the
-  oarlock/rig contract unless separately decided, and grip semantics. Do not
+- [ ] If the shell needs adjustment, retain 7.8 m overall length and grip
+  semantics; the rig follows the bounds above (decided 2026-12-08). Do not
   uniformly widen the complete hull: reshape the mid-body/cockpit sections
   while preserving bow/stern slenderness. Record the actual mismatch first.
 - [ ] Recheck the complete athlete/seat/rails/stretcher/cockpit/riggers/
