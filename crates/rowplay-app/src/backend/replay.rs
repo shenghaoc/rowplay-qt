@@ -70,6 +70,9 @@ pub struct ReplayBackend {
     mesh_roles: serde_json::Value,
     /// The 19 frame bones' joint names, frame order, from the athlete's GLB.
     bone_names: serde_json::Value,
+    /// The shoulder half-angle helpers' joint names, left then right, or
+    /// none when the athlete has no such helpers (ADR 0025).
+    shoulder_half_names: serde_json::Value,
     anchors: serde_json::Value,
     mirror_anchors: serde_json::Value,
     scene_names: Vec<String>,
@@ -235,6 +238,14 @@ impl Default for ReplayBackend {
                 })
                 .collect(),
         );
+        let shoulder_half_names = serde_json::Value::Array(
+            athlete
+                .shoulder_halves
+                .iter()
+                .flat_map(|halves| [halves.left, halves.right])
+                .map(|joint| serde_json::Value::from(athlete.joints[joint].name.as_str()))
+                .collect(),
+        );
 
         // The README anchor table: primary clone (index 0) and mirror clone
         // (index 1) positions and yaws. QML places one `Rigs` at the primary
@@ -277,6 +288,7 @@ impl Default for ReplayBackend {
             material_specs: serde_json::Value::Array(specs),
             mesh_roles,
             bone_names,
+            shoulder_half_names,
             anchors: serde_json::Value::Array(anchors),
             mirror_anchors: serde_json::Value::Array(mirror_anchors),
             scene_names: assets::scene_names(),
@@ -525,6 +537,10 @@ impl ReplayBackend {
     // The frame's 19 bones as joint node names, frame order: the scene poses
     // these nodes from the frame's joint block.
     qproperty!("boneNames", Member = bone_names, Constant);
+    // The shoulder half-angle helpers' joint node names, left then right
+    // (empty when the athlete has none): the scene turns these nodes from
+    // the frame's deformation block.
+    qproperty!("shoulderHalfNames", Member = shoulder_half_names, Constant);
     // [{template, position, yaw, instances, space}] — the asset README's
     // anchor table (primary clone), applied to the loaded template roots.
     qproperty!("anchors", Member = anchors, Constant);

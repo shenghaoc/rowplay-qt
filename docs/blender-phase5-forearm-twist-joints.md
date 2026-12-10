@@ -9,10 +9,13 @@ The owner's decisions (2026-12-10):
 
 - **The step is built with two twist joints on each forearm**
   ([the design](#the-design)).
-- **The frame grows to 241 floats when the step is built**
+- **The frame grows by 16 floats when the step is built**
   ([below](#the-frames-growth)). This is the separate decision the
-  repository's guide asks for on the 225-float frame. Until the step is
-  built, the frame is 225 floats and the guide's rule stands.
+  repository's guide asks for on the frame. It was taken when the frame
+  was 225 floats, for 241. The frame has since become 241 floats for the
+  deformation block
+  ([ADR 0025](decisions/0025-deformation-block-in-the-frame.md)), so the
+  step makes it 257. Until it is built, the guide's rule stands.
 - **The build comes after the RowErg and the BikeErg move to `ArmIk`, in a
   later stack.** That move is a stack of its own.
 
@@ -190,8 +193,10 @@ holds alone, with a margin from each neighbour's reach.
 
 ## The frame's growth
 
-The frame is 225 floats: 28 of header, 19 semantic joints of 7, and 64 of
-equipment. QML assigns each joint's position and rotation from it and
+The frame was 225 floats when this was decided: 28 of header, 19 semantic
+joints of 7, and 64 of equipment. The table's sizes are from then. ADR
+0025 has since added 16 for the deformation block, so each size below is
+16 more today, and the twist block goes after that one. QML assigns each joint's position and rotation from it and
 computes nothing. The twist joints' rotations are derived from the pose,
 so by the same rule they come from Rust. The athlete and the ghost each
 have a frame of the same layout, so each grows.
@@ -208,10 +213,10 @@ have a frame of the same layout, so each grows.
   (A) sends twelve constants. Every rotation in the frame is a quaternion that QML assigns
   as it is (`frame.rs`); B keeps that, and C breaks it to save 12 floats.
 - With three twist joints an arm, B is +24 (249).
-- The corrective shapes of
-  [ADR 0023](decisions/0023-frame-grows-for-pose-driven-channels.md) are a
-  separate decision, and it is open. If they are accepted, their four
-  floats go in the same place, after the equipment block: 245 with both.
+- The corrective shapes were a separate decision, since taken:
+  [ADR 0025](decisions/0025-deformation-block-in-the-frame.md)'s block of
+  16 floats is after the equipment block, and the twist joints' 16 follow
+  it: 257 with both.
 - The cost for each tick is two axis–angle rotations an arm in Rust, on a
   θ that is already computed, and eight more assignments in QML (four for
   the athlete, four for the ghost). The pose solve takes 38.5 µs a frame
@@ -230,7 +235,7 @@ It is two changes, and the first can be checked alone.
    turns the twist joints; the frame grows; QML binds four more nodes for
    the athlete and four for the ghost, and assigns them. ADR 0022 is
    amended with the law and the frame's new size, and the guide's rule on
-   the 225-float frame is updated with it.
+   the frame's size is updated with it.
 
 What does not change: the IK, the hand's world rotation, every existing
 joint's world position, the contacts, the grip closure, the clips, and

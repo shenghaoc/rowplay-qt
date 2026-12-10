@@ -481,8 +481,7 @@ of the athlete.
         a hard limit, enforced: the pole as posed never pivots past it,
         at any glide. The blend asks 0.7745° more of the right hand at
         most, and the wrist takes it inside its own range. There is no
-        hand opening and no frame channel for one: the frame is 225
-        floats, and ADR 0023 is a proposal for the corrective shapes only
+        hand opening and no frame channel for one
         ([the strap hold](../../../docs/blender-phase5-reference-motion.md#the-strap-hold-the-hand-stays-closed)).
     - The pose solve's budget: under 1 ms a frame for the athlete and the
       ghost in release (`crates/rowplay-viewmodel/tests/pose_budget.rs`),
@@ -496,17 +495,23 @@ of the athlete.
       boundary is smoothed, and the skin's specular is 0.5. No triangle,
       material, image or shader is added, and the frame is unchanged
       (`tools/blender/README.md`, `ASSET_PROVENANCE.md`).
-    - Corrective shapes, only if still needed. They need the frame to
-      grow:
-      [ADR 0023](../../../docs/decisions/0023-frame-grows-for-pose-driven-channels.md),
-      a draft, decided after the pull and the clavicle share are built.
+    - The deformation contract, built
+      ([ADR 0025](../../../docs/decisions/0025-deformation-block-in-the-frame.md)):
+      the frame is 241 floats, with a block after the equipment for eight
+      corrective shape weights and two shoulder half-angle helpers'
+      rotations. The exporter, the canonicaliser, the reader, `build.rs`
+      and the scene accept the shapes (position-only, sparse) and the
+      helper joints. The committed athlete has neither, so Rust writes
+      rest values and nothing is drawn differently.
+    - Corrective shapes for the elbows, knees and wrists, the shoulder
+      helpers, narrowed weights and their drivers in Rust: not built.
     - Forearm twist joints: decided by the owner on 2026-12-10, not
       built ([design](../../../docs/blender-phase5-forearm-twist-joints.md)). Two
       leaf joints a forearm take half and the whole of the hand's turn
       about the forearm, so the forearm joint stays a hinge and the wrist
       carries no turn. The weight split adds no fifth influence. The frame
-      grows by 16 floats, to 241, when the step is built, which the owner
-      has accepted; ADR 0022 is amended with the build. The build comes in
+      grows by 16 floats, to 257 after ADR 0025's block, when the step is
+      built, which the owner has accepted; ADR 0022 is amended with the build. The build comes in
       a later stack, after the RowErg and the BikeErg move to `ArmIk`.
     - The "intentional release" above is not a hand opening: the hand
       opening and the strap release are dropped, and the hand stays closed
@@ -517,8 +522,8 @@ of the athlete.
   intermediate stack layers and the full gate on the final layer. Keep Phase
   5.4 open for any unresolved acceptance failure; do not weaken a gate.
 
-Preserve authoritative Rust replay state, stroke timing, the 225-float frame
-contract, replay-driven pose, grip/contact semantics and hand/oar and hand/pole
+Preserve authoritative Rust replay state, stroke timing, the 241-float frame
+contract (ADR 0025), replay-driven pose, grip/contact semantics and hand/oar and hand/pole
 relationships unless separately decided. Phase 5 does not authorize a new
 animation architecture. If the audit proves a skeleton/helper/contact contract
 itself encodes the defect and prevents correct rendered contact, stop and

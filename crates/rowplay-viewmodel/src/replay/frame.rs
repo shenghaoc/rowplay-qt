@@ -8,6 +8,14 @@
 //! seconds, degrees for the camera field of view, radians for rig angles and
 //! joint quaternion components as `x, y, z, w` after the three translation
 //! components.
+//!
+//! After the equipment block comes the deformation block (ADR 0025): what
+//! the skin needs beyond the 19 joints, each value computed in Rust and
+//! assigned by QML as it is. It holds the corrective shapes' weights, 0 to
+//! 1 ([`CORRECTIVES`], in [`CORRECTIVE_NAMES`] order), and the rotation of
+//! each shoulder half-angle helper, `x, y, z, w` ([`SHOULDER_HALF_LEFT`],
+//! [`SHOULDER_HALF_RIGHT`]). A helper's translation is its joint's rest
+//! translation, which the node has from the asset.
 
 use serde_json::{Map, Value, json};
 
@@ -82,7 +90,7 @@ pub const EQ_BLADE_ROLL_DEG: usize = EQUIPMENT + 9;
 /// SkiErg left pole: root position xyz then rotation xyzw.
 pub const EQ_POLE_LEFT: usize = EQUIPMENT + 10;
 /// RowErg carriage position xyz. Reuses the unused left-pole slot for rowing;
-/// the sport-specific equipment superset remains exactly 225 floats. `seatZ`
+/// the sport-specific equipment superset stays 64 floats. `seatZ`
 /// still records the moving group's z, for diagnostics and existing consumers.
 pub const EQ_SEAT_POSITION: usize = EQ_POLE_LEFT;
 /// SkiErg right pole: root position xyz then rotation xyzw.
@@ -108,8 +116,32 @@ pub const EQ_POLE_LEAVES_RIGHT: usize = EQUIPMENT + 55;
 /// Floats in the equipment block.
 pub const EQUIPMENT_COUNT: usize = 64;
 
+/// Deformation block start: the corrective shapes' weights, one float a
+/// shape, in [`CORRECTIVE_NAMES`] order.
+pub const CORRECTIVES: usize = EQUIPMENT + EQUIPMENT_COUNT;
+/// The corrective shapes: the athlete GLB's morph targets, in the order the
+/// GLB lists them and the frame packs their weights.
+pub const CORRECTIVE_NAMES: [&str; 8] = [
+    "correctiveLeftElbow",
+    "correctiveRightElbow",
+    "correctiveLeftKnee",
+    "correctiveRightKnee",
+    "correctiveLeftWrist",
+    "correctiveRightWrist",
+    "correctiveLeftShoulder",
+    "correctiveRightShoulder",
+];
+/// Number of corrective shapes.
+pub const CORRECTIVE_COUNT: usize = CORRECTIVE_NAMES.len();
+/// The left shoulder half-angle helper's rotation, `x, y, z, w`.
+pub const SHOULDER_HALF_LEFT: usize = CORRECTIVES + CORRECTIVE_COUNT;
+/// The right shoulder half-angle helper's rotation, `x, y, z, w`.
+pub const SHOULDER_HALF_RIGHT: usize = SHOULDER_HALF_LEFT + 4;
+/// Floats in the deformation block.
+pub const DEFORMATION_COUNT: usize = CORRECTIVE_COUNT + 8;
+
 /// Total frame length in floats.
-pub const LENGTH: usize = EQUIPMENT + EQUIPMENT_COUNT;
+pub const LENGTH: usize = CORRECTIVES + DEFORMATION_COUNT;
 
 /// Offset of joint `index`'s translation x.
 #[must_use]
@@ -160,6 +192,10 @@ pub fn layout_json() -> Value {
         ("bladeRight", EQ_BLADE_RIGHT),
         ("poleLeavesLeft", EQ_POLE_LEAVES_LEFT),
         ("poleLeavesRight", EQ_POLE_LEAVES_RIGHT),
+        ("correctives", CORRECTIVES),
+        ("correctiveCount", CORRECTIVE_COUNT),
+        ("shoulderHalfLeft", SHOULDER_HALF_LEFT),
+        ("shoulderHalfRight", SHOULDER_HALF_RIGHT),
         ("length", LENGTH),
     ] {
         map.insert(name.to_owned(), json!(value));
@@ -167,10 +203,14 @@ pub fn layout_json() -> Value {
     Value::Object(map)
 }
 
-/// A zero-filled frame of the right length.
+/// A frame of the right length: zeros, and the identity for each shoulder
+/// helper's rotation.
 #[must_use]
 pub fn empty_frame() -> Vec<f32> {
-    vec![0.0; LENGTH]
+    let mut frame = vec![0.0; LENGTH];
+    frame[SHOULDER_HALF_LEFT + 3] = 1.0;
+    frame[SHOULDER_HALF_RIGHT + 3] = 1.0;
+    frame
 }
 
 #[cfg(test)]
@@ -198,7 +238,13 @@ mod tests {
         assert_eq!(EQ_POLE_LEAVES_LEFT, EQ_BLADE_RIGHT + 7);
         assert_eq!(EQ_POLE_LEAVES_RIGHT, EQ_POLE_LEAVES_LEFT + 9);
         assert_eq!(EQ_POLE_LEAVES_RIGHT + 9, EQUIPMENT + EQUIPMENT_COUNT);
-        assert_eq!(LENGTH, 28 + 133 + 64);
+        assert_eq!(CORRECTIVES, 28 + 133 + 64);
+        assert_eq!(SHOULDER_HALF_LEFT, CORRECTIVES + 8);
+        assert_eq!(SHOULDER_HALF_RIGHT + 4, LENGTH);
+        // 28 of header, 19 joints of 7, 64 of equipment, 8 weights and two
+        // quaternions.
+        assert_eq!(LENGTH, 28 + 133 + 64 + 8 + 2 * 4);
+        assert_eq!(LENGTH, 241);
         assert_eq!(joint_offset(18) + JOINT_STRIDE, EQUIPMENT);
         assert_eq!(empty_frame().len(), LENGTH);
     }
@@ -213,7 +259,9 @@ mod tests {
         assert_eq!(object["jointStride"], json!(7));
         assert_eq!(object["cameraFov"], json!(CAMERA_FOV));
         assert_eq!(object["wheel"], json!(EQ_WHEEL));
-        assert_eq!(object.len(), 38);
+        assert_eq!(object["correctives"], json!(EQUIPMENT + EQUIPMENT_COUNT));
+        assert_eq!(object["correctiveCount"], json!(8));
+        assert_eq!(object.len(), 42);
         assert_eq!(object["seatPosition"], object["poleLeft"]);
         assert_eq!(object["poleVisualLeft"], object["oarLeft"]);
         assert_eq!(object["poleVisualRight"], object["oarRight"]);
@@ -226,6 +274,7 @@ mod tests {
                 name.as_str(),
                 "jointCount"
                     | "jointStride"
+                    | "correctiveCount"
                     | "length"
                     | "equipment"
                     | "seatPosition"

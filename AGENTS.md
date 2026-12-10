@@ -599,7 +599,9 @@ and structures, furniture and island (Blender Phase 4) are already authored
 proportions, and its GLB says everything about it: roles in the joint
 names, measured constants in their `extras` (0022, 0024), and a reference
 clip that Rust samples, with IK for the contacts, and Qt never plays
-([0022's amendment](docs/decisions/0022-athlete-posed-in-rust.md#amendment-accepted-2026-12-10-keyframed-reference-strokes-for-the-skierg)); Plasma integration
+([0022's amendment](docs/decisions/0022-athlete-posed-in-rust.md#amendment-accepted-2026-12-10-keyframed-reference-strokes-for-the-skierg)); the
+frame carries the skin's deformation, eight corrective shape weights and two
+shoulder helpers' rotations, computed in Rust (0025); Plasma integration
 through Qt and freedesktop only, with Fusion in the portable AppImage and
 no bundled `org.kde.desktop`, KDE Frameworks, or desktop detection in
 product code or tests (0018). Never run host KDE binaries with the app's
@@ -700,8 +702,8 @@ stays is written one record per line.
 
 Rust owns meaning and replay truth; Qt/QML owns the runtime presentation object
 graph; Blender + Qt tooling owns authored/renderable assets. Preserve replay
-state/timing, the 225-float frame and pose/contact semantics unless separately
-decided. If a contract encodes the defect, stop and record an architectural
+state/timing, the 241-float frame (ADR 0025) and pose/contact semantics unless
+separately decided. If a contract encodes the defect, stop and record an architectural
 decision rather than compensate elsewhere. Phase 6 fits the hero system only
 after the athlete is implemented; Phase 7 owns wake/foam/spray/water polish.
 Do not fit the boat twice.

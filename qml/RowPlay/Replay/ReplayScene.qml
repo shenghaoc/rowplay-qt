@@ -40,6 +40,13 @@ Item {
 
     // ---- node references (built by setupScene) ----
     property var jointNodes: []
+    // The deformation block's targets (ADR 0025): the shoulder half-angle
+    // helpers' nodes, left then right, and the corrective shapes' morph
+    // targets in the frame's order. Each is empty when the athlete has none.
+    property var shoulderHalfNodes: []
+    property var correctiveTargets: []
+    property var ghostShoulderHalfNodes: []
+    property var ghostCorrectiveTargets: []
     property var seatNode: null
     property var boatNode: null          // boat-assembly (single instance)
     property var drivetrainNode: null
@@ -1289,6 +1296,10 @@ Item {
         for (var k = 0; k < semanticBones.length; ++k) gjn.push(null)
         walkForJoints(ghostAthlete, gjn)
         ghostJointNodes = gjn
+        shoulderHalfNodes = deformationNodes(athlete)
+        ghostShoulderHalfNodes = deformationNodes(ghostAthlete)
+        correctiveTargets = correctiveList(athlete)
+        ghostCorrectiveTargets = correctiveList(ghostAthlete)
         trace("materials.validate.begin")
         var materialsValid = validateMaterials()
         trace("materials.validate.end", "valid=" + materialsValid)
@@ -1332,6 +1343,41 @@ Item {
         }
         var ch = node.children
         for (var i = 0; ch && i < ch.length; ++i) walkForJoints(ch[i], list)
+    }
+
+    // The shoulder half-angle helpers' nodes under `root`, left then right.
+    function deformationNodes(root) {
+        var names = Replay.shoulderHalfNames
+        var byName = {}
+        collectNodesByName(root, byName)
+        var nodes = []
+        for (var i = 0; i < names.length; ++i) {
+            if (byName[names[i]] !== undefined) nodes.push(byName[names[i]])
+            else console.warn("replay: unresolved shoulder helper:", names[i])
+        }
+        return nodes
+    }
+
+    // The corrective shapes' morph targets of an Athlete, frame order. Qt
+    // reads a model's first targets only, as many as its mesh has shapes,
+    // and those are the ones the generated component lists (build.rs).
+    function correctiveList(root) {
+        var targets = []
+        for (var i = 0; i < root.correctives.length; ++i) targets.push(root.correctives[i])
+        if (targets.length !== 0 && targets.length !== fl.correctiveCount)
+            console.warn("replay: the athlete has", targets.length, "corrective shapes, the frame",
+                         fl.correctiveCount)
+        return targets
+    }
+
+    // Assign one frame's deformation block: a weight per corrective shape
+    // and a rotation per shoulder helper, as Rust computed them.
+    function applyDeformation(f, targets, halves) {
+        for (var c = 0; c < targets.length; ++c) targets[c].weight = f[fl.correctives + c]
+        if (halves.length === 2) {
+            halves[0].rotation = quatFromFrame(f, fl.shoulderHalfLeft)
+            halves[1].rotation = quatFromFrame(f, fl.shoulderHalfRight)
+        }
     }
 
     // Check that every semantic bone resolves to a real joint node.
@@ -1866,6 +1912,7 @@ Item {
             jn.position = Qt.vector3d(f[at], f[at + 1], f[at + 2])
             jn.rotation = Qt.quaternion(f[at + 6], f[at + 3], f[at + 4], f[at + 5])
         }
+        applyDeformation(f, correctiveTargets, shoulderHalfNodes)
 
         // Equipment: fully composed carriage attachment (rower).
         if (seatNode) seatNode.position = vec3FromFrame(f, fl.seatPosition)
@@ -1924,6 +1971,7 @@ Item {
             jn.position = Qt.vector3d(gf[at], gf[at + 1], gf[at + 2])
             jn.rotation = Qt.quaternion(gf[at + 6], gf[at + 3], gf[at + 4], gf[at + 5])
         }
+        applyDeformation(gf, ghostCorrectiveTargets, ghostShoulderHalfNodes)
 
         // Ghost equipment.
         if (ghostSeatNode) ghostSeatNode.position = vec3FromFrame(gf, fl.seatPosition)

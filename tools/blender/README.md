@@ -441,6 +441,22 @@ To check the committed GLB instead, export once into a staging directory
 (`--output build/athlete-check/rowplay-athlete.glb`) and `cmp` it with the
 tracked file.
 
+The exporter accepts the deformation parts of
+[ADR 0025](../../docs/decisions/0025-deformation-block-in-the-frame.md),
+each optional as a whole; the committed source has neither.
+
+- **Shoulder helpers:** bones `athleteLeftShoulderHalf` and
+  `athleteRightShoulderHalf`, each a child of its clavicle and resting on
+  its upper arm.
+- **Corrective shapes:** shape keys `correctiveLeftElbow`,
+  `correctiveRightElbow`, `correctiveLeftKnee`, `correctiveRightKnee`,
+  `correctiveLeftWrist`, `correctiveRightWrist`, `correctiveLeftShoulder`
+  and `correctiveRightShoulder`, in that order after `Basis`: relative to
+  it, at value 0, with no vertex group. They are exported as position-only
+  sparse morph targets on all eight primitives, named in the mesh's
+  `extras.targetNames`. No vertex may move more than 30 mm.
+  `canonical.py` accepts sparse accessors for morph targets only.
+
 The exporter validates source identity, metres/axes/root, the 19 semantic
 bones and 32 hand helpers and their hierarchy, inverse binds, closed
 topology, slivers, four normalized influences, eight material primitives,

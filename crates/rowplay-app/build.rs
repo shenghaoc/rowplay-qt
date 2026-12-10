@@ -805,6 +805,81 @@ fn srgb_hex(channels: impl Iterator<Item = f64>) -> String {
     hex
 }
 
+/// Expose the athlete's corrective shapes as `correctives`, the list of
+/// morph targets the scene sets a weight on, in the frame's order (ADR
+/// 0025). Returns the property's declaration.
+///
+/// balsam writes one `MorphTarget` per shape per primitive and lists them
+/// all on the model, a primitive after another. Qt Quick 3D reads only the
+/// first of that list, as many as the mesh has shapes, and entry *i* moves
+/// shape *i* on every primitive (measured: weights on the other copies draw
+/// the same pixels as no weight). So the list's first copy of each shape is
+/// kept and the rest are removed. An athlete without shapes gets an empty
+/// list.
+///
+/// The order comes from the model's list, never from the declarations:
+/// balsam sorts its resources with an unstable `std::sort` that leaves morph
+/// targets equal (Qt 6.11.2, `qssgqmlutilities.cpp`), so libstdc++ and
+/// libc++ declare them in different orders.
+fn bind_corrective_shapes(qml: &mut String) -> String {
+    use rowplay_viewmodel::replay::frame::CORRECTIVE_NAMES;
+    const LIST: &str = "morphTargets: [";
+    const NONE: &str = "    readonly property list<MorphTarget> correctives: []\n";
+    let Some(open) = qml.find(LIST) else {
+        assert!(!qml.contains("MorphTarget {"), "morph targets on no model");
+        return NONE.to_owned();
+    };
+    let body = open + LIST.len();
+    let close = body + qml[body..].find(']').expect("morph target list end");
+    let listed: Vec<String> = qml[body..close]
+        .split(',')
+        .map(|id| id.trim().to_owned())
+        .collect();
+    assert_eq!(qml.matches(LIST).count(), 1);
+    assert!(
+        listed.len() >= CORRECTIVE_NAMES.len(),
+        "the athlete lists {} corrective shapes",
+        listed.len()
+    );
+    let (kept, copies) = listed.split_at(CORRECTIVE_NAMES.len());
+    qml.replace_range(
+        body..close,
+        &format!(
+            "\n                {}\n            ",
+            kept.join(",\n                ")
+        ),
+    );
+    let declaration = |qml: &str, id: &str| {
+        let marker = format!("    MorphTarget {{\n        id: {id}\n");
+        assert_eq!(qml.matches(&marker).count(), 1, "morph target {id}");
+        let start = qml.find(&marker).expect("counted above");
+        let end = start
+            + qml[start..]
+                .find("    }\n")
+                .expect("morph target block end")
+            + 6;
+        start..end
+    };
+    for (id, name) in kept.iter().zip(CORRECTIVE_NAMES) {
+        let block = &qml[declaration(qml, id)];
+        assert!(
+            block.contains(&format!("objectName: \"{name}\""))
+                && block.contains("attributes: MorphTarget.Position\n"),
+            "morph target {id} is not the position shape {name}"
+        );
+    }
+    // A later primitive's copy: drop its declaration.
+    for id in copies {
+        let range = declaration(qml, id);
+        qml.replace_range(range, "");
+    }
+    assert_eq!(qml.matches("MorphTarget {").count(), kept.len());
+    format!(
+        "    readonly property list<MorphTarget> correctives: [{}]\n",
+        kept.join(", ")
+    )
+}
+
 /// `PrincipledMaterial.specularAmount` of the athlete's skin (Qt's default
 /// is 1).
 const SKIN_SPECULAR: f64 = 0.5;
@@ -855,10 +930,7 @@ fn bind_athlete_materials(path: &Path) {
             assert!(!block.contains("specularAmount"));
             block = block.replace(
                 "        objectName:",
-                &format!(
-                    "        specularAmount: {SKIN_SPECULAR}
-        objectName:"
-                ),
+                &format!("        specularAmount: {SKIN_SPECULAR}\n        objectName:"),
             );
             assert!(block.contains("specularAmount"));
         }
@@ -882,6 +954,7 @@ fn bind_athlete_materials(path: &Path) {
         .expect("format material property");
     }
     assert_eq!(qml.matches("PrincipledMaterial {").count(), 8);
+    properties.push_str(&bind_corrective_shapes(&mut qml));
     assert_eq!(qml.matches("    id: node\n").count(), 1);
     qml = qml.replacen("    id: node\n", &format!("    id: node\n{properties}"), 1);
     std::fs::write(

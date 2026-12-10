@@ -386,7 +386,7 @@ hand stays closed on the grip, and the pole pivots in it.
   the excess, inside its own range.
 - **So the hand never has to open.** It stays closed all cycle, on every
   sport. There is no hand opening, no strap release and no frame channel
-  for one: the frame is 225 floats.
+  for one.
 
 **What the pole asks.** `StrokePosed::turns` is the pivot the pole asks of
 the hand at a step, before the range holds it, and `StrokePosed::pivots`
@@ -571,7 +571,7 @@ On the SkiErg only. None of this is in the tree any more:
   clamped to 0.28–0.46: a rule with no source, at its cap on every demo
   SkiErg stroke.
 
-It keeps the replay's state and timing, the 225-float frame, the grip
+It keeps the replay's state and timing, the frame's layout, the grip
 closure, `ArmIk`, the legs' IK, the pole's length, stateless posing, and
 the GLB as the athlete.
 

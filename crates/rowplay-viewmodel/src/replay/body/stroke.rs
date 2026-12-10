@@ -679,6 +679,7 @@ impl BodySolver {
         StrokePosed {
             posed: BodyPosed {
                 locals: self.locals(&work),
+                deformation: self.rest_deformation(),
                 residuals,
                 wrist: None,
                 flexion,

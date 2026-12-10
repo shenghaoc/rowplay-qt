@@ -6,11 +6,22 @@
 //! and inverse binds, the material parameters, and the hand and sole
 //! constants measured on the saved source, which the exporter writes as the
 //! glTF `extras` of each hand and foot joint. A joint's role is its name:
-//! each of the 19 semantic roles the 225-float frame packs ([`BoneRole`]) is
+//! each of the 19 semantic roles the frame packs ([`BoneRole`]) is
 //! played by the joint named for it (`athleteLeftHand`), and each of the 32
 //! hand helpers ([`Helper`]) by the joint named for its hand, digit and
 //! segment (`athleteLeftIndexDistal`), as `tools/blender/export_athlete.py`
 //! names them.
+//!
+//! Two things serve the skin's deformation and have no role in the pose
+//! (ADR 0025). Both are optional as a whole, and the committed athlete has
+//! neither yet:
+//!
+//! - the shoulder half-angle helpers, `athleteLeftShoulderHalf` and
+//!   `athleteRightShoulderHalf`, each under its clavicle and resting on its
+//!   upper arm ([`Athlete::shoulder_halves`]);
+//! - the corrective shapes, the mesh's morph targets, named and ordered as
+//!   [`frame::CORRECTIVE_NAMES`] ([`Athlete::corrective_shapes`]). A target
+//!   moves positions only and may be a sparse accessor.
 //!
 //! The GLB's animations are the SkiErg's reference strokes, one a distance
 //! a stroke, which [`StrokeClips`] reads; Rust samples them and poses the
@@ -26,7 +37,10 @@ use gltf::Semantic;
 use gltf::accessor::{DataType, Dimensions};
 use gltf::mesh::Mode;
 
-use super::glb::{AssetError, DenseError, Glb, Node, dense, is_identity, read, validate_accessors};
+use super::frame;
+use super::glb::{
+    AssetError, DenseError, Glb, Node, dense, is_identity, read, validate_accessors, vec3s,
+};
 use super::materials::MaterialRole;
 use super::stroke_clip::StrokeClips;
 
@@ -44,6 +58,10 @@ pub const MATERIAL_ROLES: [MaterialRole; 8] = [
     MaterialRole::AthleteEye,
     MaterialRole::AthleteFaceDetail,
 ];
+
+/// How far a corrective shape may move a vertex, metres (ADR 0025, and the
+/// exporter's `MORPH_LIMIT`, whose `float32` arithmetic the reader repeats).
+const CORRECTIVE_LIMIT: f32 = 0.03;
 
 /// ADR 0021's hard ceiling for the whole athlete, in exported triangles.
 pub const TRIANGLE_CEILING: u64 = 75_000;
@@ -171,7 +189,7 @@ impl<T> PerSide<T> {
     }
 }
 
-/// The 19 semantic bones, in the order the 225-float frame packs them.
+/// The 19 semantic bones, in the order the frame packs them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[allow(missing_docs)]
@@ -472,6 +490,11 @@ pub struct Athlete {
     pub bones: [usize; 19],
     /// The 32 hand helpers, skin order.
     pub helpers: Vec<Helper>,
+    /// The shoulder half-angle helpers' joints, if the athlete has them.
+    pub shoulder_halves: Option<PerSide<usize>>,
+    /// How many corrective shapes the mesh carries: none, or every one of
+    /// [`frame::CORRECTIVE_NAMES`], in that order.
+    pub corrective_shapes: usize,
     /// Each hand's measured constants.
     pub hands: PerSide<HandConstants>,
     /// Each foot's measured constants.
@@ -524,13 +547,15 @@ pub fn read_athlete(glb: &[u8]) -> Result<Athlete, AthleteError> {
     validate_accessors(&glb, &nodes)?;
     check_mesh_node(&nodes)?;
     let joints = read_skin(&glb, &nodes)?;
-    let materials = read_surfaces(&glb, joints.len())?;
+    let (materials, corrective_shapes) = read_surfaces(&glb, joints.len())?;
     let bones = read_bones(&joints)?;
     let helpers = read_helpers(&joints, &bones)?;
+    let shoulder_halves = read_shoulder_halves(&joints, &bones)?;
     let skierg_stroke = StrokeClips::read(&glb).map_err(AthleteError::Stroke)?;
-    if bones.len() + helpers.len() != joints.len() {
+    let halves = if shoulder_halves.is_some() { 2 } else { 0 };
+    if bones.len() + helpers.len() + halves != joints.len() {
         return Err(AthleteError::Skin(format!(
-            "has {} joints, but {} bones and {} helpers play roles",
+            "has {} joints, but {} bones, {} hand helpers and {halves} shoulder helpers play roles",
             joints.len(),
             bones.len(),
             helpers.len()
@@ -552,6 +577,8 @@ pub fn read_athlete(glb: &[u8]) -> Result<Athlete, AthleteError> {
         joints,
         bones,
         helpers,
+        shoulder_halves,
+        corrective_shapes,
         hands,
         feet,
         materials,
@@ -653,6 +680,61 @@ fn read_helpers(joints: &[Joint], bones: &[usize; 19]) -> Result<Vec<Helper>, At
         }
     }
     Ok(helpers)
+}
+
+/// The name of a shoulder half-angle helper's joint,
+/// `athleteLeftShoulderHalf`.
+#[must_use]
+pub fn shoulder_half_joint_name(side: Side) -> String {
+    format!("{JOINT_PREFIX}{side:?}ShoulderHalf")
+}
+
+/// How far a shoulder helper's rest transform may differ from its upper
+/// arm's, per component: metres of translation and quaternion components.
+const SHOULDER_HALF_REST_TOLERANCE: f64 = 1e-5;
+
+/// The shoulder half-angle helpers: both or neither. Each hangs from its
+/// side's clavicle and rests where its upper arm does, turned as it is, so
+/// that half the upper arm's rotation from rest is a rotation from the
+/// helper's own rest.
+fn read_shoulder_halves(
+    joints: &[Joint],
+    bones: &[usize; 19],
+) -> Result<Option<PerSide<usize>>, AthleteError> {
+    let found = Side::BOTH.map(|side| joint_named(joints, &shoulder_half_joint_name(side)));
+    let [Some(left), Some(right)] = found else {
+        return if found.iter().all(Option::is_none) {
+            Ok(None)
+        } else {
+            Err(skin_error("has one shoulder helper without the other"))
+        };
+    };
+    for (side, joint) in Side::BOTH.into_iter().zip([left, right]) {
+        let fail = |reason: String| AthleteError::Helper {
+            joint: joints[joint].name.clone(),
+            reason,
+        };
+        let clavicle = bones[BoneRole::sided(side, Limb::Clavicle).index()];
+        if joints[joint].parent != Some(clavicle) {
+            return Err(fail(format!(
+                "parent is {}, expected {}",
+                joint_label(joints, joints[joint].parent),
+                joint_label(joints, Some(clavicle))
+            )));
+        }
+        let arm = &joints[bones[BoneRole::sided(side, Limb::UpperArm).index()]];
+        let rest = joints[joint]
+            .translation
+            .iter()
+            .chain(&joints[joint].rotation);
+        if rest
+            .zip(arm.translation.iter().chain(&arm.rotation))
+            .any(|(a, b)| (a - b).abs() > SHOULDER_HALF_REST_TOLERANCE)
+        {
+            return Err(fail("does not rest on its upper arm".to_owned()));
+        }
+    }
+    Ok(Some(PerSide { left, right }))
 }
 
 fn joint_named(joints: &[Joint], name: &str) -> Option<usize> {
@@ -923,7 +1005,17 @@ fn mat_mul(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
 /// ordinary skinned triangles under the ceiling whose indices name its
 /// vertices, and per vertex four normalised weights on joints of the skin's
 /// `joint_count`. Its animations are the strokes' ([`StrokeClips`]).
-fn read_surfaces(glb: &Glb, joint_count: usize) -> Result<Vec<SurfaceMaterial>, AthleteError> {
+///
+/// Also returned: how many corrective shapes the mesh carries. The mesh
+/// names its morph targets (`extras.targetNames`, which Blender writes):
+/// none, or [`frame::CORRECTIVE_NAMES`] in order. Every primitive then
+/// carries every shape, each a `float32` position delta per vertex and
+/// nothing else, dense or sparse, inside its data, finite and at most
+/// [`CORRECTIVE_LIMIT`] long, and the shapes rest at weight 0.
+fn read_surfaces(
+    glb: &Glb,
+    joint_count: usize,
+) -> Result<(Vec<SurfaceMaterial>, usize), AthleteError> {
     let document = &glb.document;
     for (key, used) in [
         (
@@ -983,10 +1075,13 @@ fn read_surfaces(glb: &Glb, joint_count: usize) -> Result<Vec<SurfaceMaterial>, 
     if primitives.len() != surfaces.len() || used != (0..surfaces.len()).collect::<Vec<_>>() {
         return Err(skin_error("needs one primitive per material role"));
     }
+    let shapes = corrective_shapes(mesh)?;
     let mut triangles: u64 = 0;
     for primitive in &primitives {
-        if primitive.mode() != Mode::Triangles || primitive.morph_targets().next().is_some() {
-            return Err(skin_error("may hold only ordinary skinned triangles"));
+        if primitive.mode() != Mode::Triangles || primitive.morph_targets().len() != shapes {
+            return Err(skin_error(
+                "may hold only ordinary skinned triangles, each primitive with every corrective shape",
+            ));
         }
         let attribute = |semantic: Semantic, name: &str| {
             primitive
@@ -1002,6 +1097,21 @@ fn read_surfaces(glb: &Glb, joint_count: usize) -> Result<Vec<SurfaceMaterial>, 
             return Err(skin_error("positions are not float32 VEC3"));
         }
         let vertices = positions.count;
+        for target in primitive.morph_targets() {
+            let moved = target.positions().filter(|moved| {
+                target.normals().is_none()
+                    && target.tangents().is_none()
+                    && moved.data_type() == DataType::F32
+                    && moved.dimensions() == Dimensions::Vec3
+                    && moved.count() == vertices
+            });
+            let Some(moved) = moved else {
+                return Err(skin_error(
+                    "a corrective shape is not one float32 position delta per vertex",
+                ));
+            };
+            check_deltas(glb, &moved)?;
+        }
         let indices = primitive
             .indices()
             .ok_or_else(|| skin_error("primitive has no indices"))?;
@@ -1054,7 +1164,59 @@ fn read_surfaces(glb: &Glb, joint_count: usize) -> Result<Vec<SurfaceMaterial>, 
             )));
         }
     }
-    Ok(surfaces)
+    Ok((surfaces, shapes))
+}
+
+/// Read one corrective shape's position deltas, whose count the caller has
+/// matched to the primitive's vertices: every one inside the shape's data,
+/// finite and within [`CORRECTIVE_LIMIT`].
+fn check_deltas(glb: &Glb, moved: &gltf::Accessor<'_>) -> Result<(), AthleteError> {
+    let fail = |reason: String| {
+        skin_error(format!(
+            "a corrective shape (accessor {}) {reason}",
+            moved.index()
+        ))
+    };
+    let deltas = vec3s(glb, moved)
+        .ok_or_else(|| fail("reaches past its data or has sparse indices out of order".into()))?;
+    for [x, y, z] in deltas {
+        let length = (x * x + y * y + z * z).sqrt();
+        if ![x, y, z].iter().all(|v| v.is_finite()) {
+            return Err(fail("has a delta that is not finite".into()));
+        }
+        if length > CORRECTIVE_LIMIT {
+            return Err(fail(format!(
+                "moves a vertex {:.1} mm, over 30 mm",
+                length * 1000.0
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The number of corrective shapes `mesh` names: none, or all of
+/// [`frame::CORRECTIVE_NAMES`] in order, resting at weight 0.
+fn corrective_shapes(mesh: &gltf::Mesh<'_>) -> Result<usize, AthleteError> {
+    let extras: Value = match mesh.extras() {
+        Some(raw) => serde_json::from_str(raw.get())
+            .map_err(|error| skin_error(format!("mesh extras: {error}")))?,
+        None => Value::Null,
+    };
+    let names = serde_json::from_value::<Option<Vec<String>>>(extras["targetNames"].clone())
+        .map_err(|_| skin_error("morph target names are not a list of strings"))?
+        .unwrap_or_default();
+    if !names.is_empty() && names != frame::CORRECTIVE_NAMES {
+        return Err(skin_error(format!(
+            "names morph targets {names:?}, expected the corrective shapes {:?}",
+            frame::CORRECTIVE_NAMES
+        )));
+    }
+    if mesh.weights().is_some_and(|weights| {
+        weights.len() != names.len() || weights.iter().any(|weight| *weight != 0.0)
+    }) {
+        return Err(skin_error("corrective shapes do not rest at weight 0"));
+    }
+    Ok(names.len())
 }
 
 /// Read accessor `accessor`: dense, tightly packed, inside its buffer view,
@@ -1167,23 +1329,34 @@ mod tests {
 
     /// The committed GLB with its JSON chunk edited.
     fn with_json(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
+        with_chunks(|json, _| edit(json))
+    }
+
+    /// The committed GLB with its JSON and binary chunks edited. The one
+    /// buffer's length follows the binary chunk's.
+    fn with_chunks(edit: impl FnOnce(&mut Value, &mut Vec<u8>)) -> Vec<u8> {
         let glb = committed();
         let length = u32::from_le_bytes(glb[12..16].try_into().expect("chunk length")) as usize;
         let mut json: Value = serde_json::from_slice(&glb[20..20 + length]).expect("JSON chunk");
-        edit(&mut json);
+        // After the JSON chunk: the binary chunk's length, type and bytes.
+        let mut bin = glb[28 + length..].to_vec();
+        edit(&mut json, &mut bin);
+        bin.resize(bin.len().next_multiple_of(4), 0);
+        json["buffers"][0]["byteLength"] = bin.len().into();
         let mut text = serde_json::to_vec(&json).expect("JSON");
         while !text.len().is_multiple_of(4) {
             text.push(b' ');
         }
-        let rest = &glb[20 + length..];
-        let total = 20 + text.len() + rest.len();
+        let total = 28 + text.len() + bin.len();
         let mut out = Vec::with_capacity(total);
         out.extend_from_slice(&glb[..8]);
         out.extend_from_slice(&u32::try_from(total).expect("size").to_le_bytes());
         out.extend_from_slice(&u32::try_from(text.len()).expect("size").to_le_bytes());
         out.extend_from_slice(b"JSON");
         out.extend_from_slice(&text);
-        out.extend_from_slice(rest);
+        out.extend_from_slice(&u32::try_from(bin.len()).expect("size").to_le_bytes());
+        out.extend_from_slice(b"BIN\0");
+        out.extend_from_slice(&bin);
         out
     }
 
@@ -1519,6 +1692,354 @@ mod tests {
         assert!(matches!(
             check_inverse_binds(&joints),
             Err(AthleteError::Skin(_))
+        ));
+    }
+
+    /// A new tightly packed buffer view holding `bytes`.
+    fn add_view(json: &mut Value, bin: &mut Vec<u8>, bytes: &[u8]) -> usize {
+        bin.resize(bin.len().next_multiple_of(4), 0);
+        let view = serde_json::json!({
+            "buffer": 0,
+            "byteOffset": bin.len(),
+            "byteLength": bytes.len(),
+        });
+        bin.extend_from_slice(bytes);
+        let views = json["bufferViews"].as_array_mut().expect("views");
+        views.push(view);
+        views.len() - 1
+    }
+
+    fn add_accessor(json: &mut Value, accessor: Value) -> usize {
+        let accessors = json["accessors"].as_array_mut().expect("accessors");
+        accessors.push(accessor);
+        accessors.len() - 1
+    }
+
+    fn le_bytes(values: &[[f32; 3]]) -> Vec<u8> {
+        values
+            .iter()
+            .flatten()
+            .flat_map(|v| v.to_le_bytes())
+            .collect()
+    }
+
+    /// A dense delta of `count` vertices, whose first moves by `first`.
+    fn add_dense(json: &mut Value, bin: &mut Vec<u8>, count: usize, first: [f32; 3]) -> usize {
+        let mut deltas = vec![[0.0; 3]; count];
+        deltas[0] = first;
+        let view = add_view(json, bin, &le_bytes(&deltas));
+        add_accessor(
+            json,
+            serde_json::json!({
+                "bufferView": view, "componentType": 5126, "type": "VEC3", "count": count,
+            }),
+        )
+    }
+
+    /// A sparse delta of `count` vertices, as Blender writes a shape: no
+    /// buffer view of its own, and the `moved` vertices' indices and deltas.
+    fn add_sparse(
+        json: &mut Value,
+        bin: &mut Vec<u8>,
+        count: usize,
+        moved: &[(u16, [f32; 3])],
+    ) -> usize {
+        let indices: Vec<u8> = moved.iter().flat_map(|(i, _)| i.to_le_bytes()).collect();
+        let deltas: Vec<[f32; 3]> = moved.iter().map(|(_, d)| *d).collect();
+        let indices = add_view(json, bin, &indices);
+        let values = add_view(json, bin, &le_bytes(&deltas));
+        add_accessor(
+            json,
+            serde_json::json!({
+                "componentType": 5126, "type": "VEC3", "count": count,
+                "sparse": {
+                    "count": moved.len(),
+                    "indices": { "bufferView": indices, "componentType": 5123 },
+                    "values": { "bufferView": values },
+                },
+            }),
+        )
+    }
+
+    /// The vertex count of primitive `at`.
+    fn vertices_of(json: &Value, at: usize) -> usize {
+        let positions = &json["meshes"][0]["primitives"][at]["attributes"]["POSITION"];
+        let positions = usize::try_from(positions.as_u64().expect("positions")).expect("small");
+        let count = json["accessors"][positions]["count"]
+            .as_u64()
+            .expect("count");
+        usize::try_from(count).expect("small")
+    }
+
+    /// The first primitive's first shape, as [`with_shapes`] made it.
+    fn own(json: &mut Value) -> Value {
+        json["meshes"][0]["primitives"][0]["targets"][0].clone()
+    }
+
+    /// The committed athlete with every corrective shape on every
+    /// primitive, each moving one vertex by 2 mm; `first` replaces the first
+    /// primitive's first shape.
+    fn with_shapes_in(first: impl FnOnce(&mut Value, &mut Vec<u8>) -> Value) -> Vec<u8> {
+        with_chunks(|json, bin| {
+            json["meshes"][0]["extras"] =
+                serde_json::json!({ "targetNames": frame::CORRECTIVE_NAMES });
+            json["meshes"][0]["weights"] = Value::from(vec![0.0; frame::CORRECTIVE_COUNT]);
+            let primitives = json["meshes"][0]["primitives"]
+                .as_array()
+                .expect("primitives")
+                .len();
+            for at in 0..primitives {
+                let count = vertices_of(json, at);
+                let delta = add_sparse(json, bin, count, &[(0, [0.0, 0.002, 0.0])]);
+                json["meshes"][0]["primitives"][at]["targets"] = Value::from(vec![
+                    serde_json::json!({ "POSITION": delta });
+                    frame::CORRECTIVE_COUNT
+                ]);
+            }
+            json["meshes"][0]["primitives"][0]["targets"][0] = first(json, bin);
+        })
+    }
+
+    /// [`with_shapes_in`] for a replacement that adds no data.
+    fn with_shapes(first: impl FnOnce(&mut Value) -> Value) -> Vec<u8> {
+        with_shapes_in(|json, _| first(json))
+    }
+
+    /// Shapes whose first moves a vertex by `delta`, stored dense or sparse.
+    fn with_delta(delta: [f32; 3], sparse: bool) -> Vec<u8> {
+        with_shapes_in(|json, bin| {
+            let count = vertices_of(json, 0);
+            let accessor = if sparse {
+                add_sparse(json, bin, count, &[(7, delta)])
+            } else {
+                add_dense(json, bin, count, delta)
+            };
+            serde_json::json!({ "POSITION": accessor })
+        })
+    }
+
+    /// Shapes whose first is a sparse delta of two vertices, then edited.
+    fn with_sparse_edit(moved: [u16; 2], edit: impl FnOnce(&mut Value)) -> Vec<u8> {
+        with_shapes_in(|json, bin| {
+            let count = vertices_of(json, 0);
+            let moved = moved.map(|at| (at, [0.0, 0.002, 0.0]));
+            let accessor = add_sparse(json, bin, count, &moved);
+            edit(&mut json["accessors"][accessor]);
+            serde_json::json!({ "POSITION": accessor })
+        })
+    }
+
+    /// Shapes whose first is a dense delta, then it and its view edited.
+    fn with_dense_edit(edit: impl FnOnce(&mut Value, usize)) -> Vec<u8> {
+        with_shapes_in(|json, bin| {
+            let count = vertices_of(json, 0);
+            let accessor = add_dense(json, bin, count, [0.0, 0.002, 0.0]);
+            let view = json["accessors"][accessor]["bufferView"]
+                .as_u64()
+                .expect("view");
+            edit(json, usize::try_from(view).expect("small"));
+            serde_json::json!({ "POSITION": accessor })
+        })
+    }
+
+    #[test]
+    fn a_corrective_shape_stays_inside_its_data() {
+        let past = "reaches past its data";
+        read_athlete(&with_dense_edit(|_, _| ())).expect("the dense fixture");
+        // A view shorter than the delta, and one past the binary chunk.
+        refused_with(
+            &with_dense_edit(|json, view| json["bufferViews"][view]["byteLength"] = 12.into()),
+            past,
+        );
+        refused_with(
+            &with_dense_edit(|json, view| {
+                json["bufferViews"][view]["byteOffset"] = 1_000_000_000.into();
+            }),
+            past,
+        );
+        read_athlete(&with_sparse_edit([1, 2], |_| ())).expect("the sparse fixture");
+        // More substitutions than the views hold, offsets past them, an index
+        // past the mesh, and indices that do not increase.
+        for broken in [
+            with_sparse_edit([1, 2], |a| a["sparse"]["count"] = 3.into()),
+            with_sparse_edit([1, 2], |a| a["sparse"]["indices"]["byteOffset"] = 2.into()),
+            with_sparse_edit([1, 2], |a| a["sparse"]["values"]["byteOffset"] = 4.into()),
+            with_sparse_edit([1, u16::MAX], |_| ()),
+            with_sparse_edit([2, 1], |_| ()),
+            with_sparse_edit([2, 2], |_| ()),
+        ] {
+            refused_with(&broken, past);
+        }
+        // `float32` indices are the schema's to refuse, before `gltf` reads
+        // their type.
+        let typed = with_sparse_edit([1, 2], |a| {
+            a["sparse"]["indices"]["componentType"] = 5126.into();
+        });
+        refused_with(&typed, "componentType");
+    }
+
+    #[test]
+    fn a_morph_target_name_that_is_not_a_string_is_refused() {
+        let named = |names: Value| {
+            with_shapes(|json| {
+                json["meshes"][0]["extras"]["targetNames"] = names;
+                own(json)
+            })
+        };
+        // A stray entry beside the eight names is not dropped.
+        for stray in [
+            Value::Null,
+            1.into(),
+            serde_json::json!(["correctiveLeftElbow"]),
+        ] {
+            let mut names = vec![stray];
+            names.extend(frame::CORRECTIVE_NAMES.map(Value::from));
+            refused_with(&named(Value::Array(names)), "not a list of strings");
+        }
+        refused_with(
+            &named("correctiveLeftElbow".into()),
+            "not a list of strings",
+        );
+        let empty = with_json(|json| {
+            json["meshes"][0]["extras"] = serde_json::json!({ "targetNames": [] });
+        });
+        read_athlete(&empty).expect("an empty list names no shapes");
+    }
+
+    #[test]
+    fn a_corrective_shape_moves_no_vertex_over_30_mm() {
+        for sparse in [false, true] {
+            read_athlete(&with_delta([0.0, -0.03, 0.0], sparse)).expect("30 mm");
+            for far in [[0.0301, 0.0, 0.0], [0.02, 0.02, -0.02]] {
+                refused_with(&with_delta(far, sparse), "over 30 mm");
+            }
+            for broken in [f32::NAN, f32::INFINITY] {
+                refused_with(&with_delta([0.0, broken, 0.0], sparse), "not finite");
+            }
+        }
+    }
+
+    #[test]
+    fn the_committed_athlete_has_no_deformation_parts_yet() {
+        let athlete = read_athlete(&committed()).expect("the committed athlete");
+        assert_eq!(athlete.corrective_shapes, 0);
+        assert_eq!(athlete.shoulder_halves, None);
+    }
+
+    #[test]
+    fn the_corrective_shapes_are_read_dense_or_sparse() {
+        for sparse in [false, true] {
+            let athlete = read_athlete(&with_delta([0.0, 0.01, 0.0], sparse))
+                .expect("an athlete with corrective shapes");
+            assert_eq!(athlete.corrective_shapes, frame::CORRECTIVE_COUNT);
+        }
+    }
+
+    #[test]
+    fn the_corrective_shapes_come_whole_named_and_at_rest() {
+        // Another order is another meaning for the frame's weights.
+        let mut swapped = json_of(&with_shapes(own));
+        let names = swapped["meshes"][0]["extras"]["targetNames"]
+            .as_array_mut()
+            .expect("names");
+        names.swap(0, 1);
+        let names = names.clone();
+        let reordered = with_shapes(|json| {
+            let shape = own(json);
+            json["meshes"][0]["extras"]["targetNames"] = Value::Array(names);
+            shape
+        });
+        refused_with(&reordered, "expected the corrective shapes");
+        // A shape that also moves normals.
+        let with_normals = with_shapes(|json| {
+            let attributes = &json["meshes"][0]["primitives"][0]["attributes"];
+            let normals = attributes["NORMAL"].clone();
+            let mut shape = own(json);
+            shape["NORMAL"] = normals;
+            shape
+        });
+        refused_with(&with_normals, "not one float32 position delta per vertex");
+        // A shape of another primitive's vertex count.
+        let miscounted =
+            with_shapes(|json| json["meshes"][0]["primitives"][1]["targets"][0].clone());
+        refused_with(&miscounted, "not one float32 position delta per vertex");
+        // A shape left on.
+        let left_on = with_shapes(|json| {
+            let shape = own(json);
+            json["meshes"][0]["weights"][3] = serde_json::json!(0.5);
+            shape
+        });
+        refused_with(&left_on, "do not rest at weight 0");
+        // Shapes on some primitives only, and shapes nobody named.
+        let partial = with_shapes(|json| {
+            json["meshes"][0]["primitives"][2]
+                .as_object_mut()
+                .expect("primitive")
+                .remove("targets");
+            own(json)
+        });
+        refused_with(&partial, "each primitive with every corrective shape");
+        let unnamed = with_shapes(|json| {
+            let shape = own(json);
+            let mesh = json["meshes"][0].as_object_mut().expect("mesh");
+            mesh.remove("extras");
+            mesh.remove("weights");
+            shape
+        });
+        refused_with(&unnamed, "each primitive with every corrective shape");
+    }
+
+    /// The committed skeleton with a shoulder helper a side, as the exporter
+    /// would write it: under the clavicle, resting on the upper arm.
+    fn with_shoulder_halves(athlete: &Athlete) -> Vec<Joint> {
+        let mut joints = athlete.joints.clone();
+        for side in Side::BOTH {
+            let arm = athlete.joint(BoneRole::sided(side, Limb::UpperArm));
+            let mut helper = joints[arm].clone();
+            helper.name = shoulder_half_joint_name(side);
+            joints.push(helper);
+        }
+        joints
+    }
+
+    #[test]
+    fn the_shoulder_helpers_come_as_a_pair_resting_on_the_upper_arms() {
+        let athlete = read_athlete(&committed()).expect("the committed athlete");
+        assert_eq!(
+            shoulder_half_joint_name(Side::Left),
+            "athleteLeftShoulderHalf"
+        );
+        assert_eq!(
+            read_shoulder_halves(&athlete.joints, &athlete.bones),
+            Ok(None)
+        );
+        let joints = with_shoulder_halves(&athlete);
+        let count = joints.len();
+        assert_eq!(
+            read_shoulder_halves(&joints, &athlete.bones),
+            Ok(Some(PerSide {
+                left: count - 2,
+                right: count - 1
+            }))
+        );
+        // One without the other.
+        assert!(matches!(
+            read_shoulder_halves(&joints[..count - 1], &athlete.bones),
+            Err(AthleteError::Skin(_))
+        ));
+        // Under the upper arm, it would turn with it in full.
+        let mut wrong_parent = joints.clone();
+        wrong_parent[count - 2].parent = Some(athlete.joint(BoneRole::LeftUpperArm));
+        assert!(matches!(
+            read_shoulder_halves(&wrong_parent, &athlete.bones),
+            Err(AthleteError::Helper { reason, .. }) if reason.contains("expected athleteLeftClavicle")
+        ));
+        // Off the upper arm's rest by more than the tolerance (1e-5).
+        let mut moved = joints;
+        moved[count - 1].translation[0] += 1e-4;
+        assert!(matches!(
+            read_shoulder_halves(&moved, &athlete.bones),
+            Err(AthleteError::Helper { reason, .. }) if reason.contains("does not rest on its upper arm")
         ));
     }
 
