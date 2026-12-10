@@ -15,7 +15,7 @@ the switch (ADR 0022); git history is its archive.
 ## Authoritative source
 
 `assets/replay/authored/rowplay-athlete.blend` is the modelled source
-(SHA-256 `d9acd0ddf759777721c6eb345358b0ec3ab36cc842ed2ee8b99ef3b4f65ce471`).
+(SHA-256 `2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e`).
 Its objects are `rowplayAthlete` and `rowplay-athlete-root`, saved in the
 rest pose with no action.
 `ASSET_PROVENANCE.md` holds the record of its identity, with every hash in
@@ -352,9 +352,10 @@ and do not separate the builds either.
 
 ### What weights cannot do
 
-**Pose-driven corrective shapes are proven end to end, and the frame has
-their slots** ([ADR 0025](decisions/0025-deformation-block-in-the-frame.md)).
-The shapes themselves and their drivers are not built. A spike, kept out of the tree, took two shape keys from the
+**Pose-driven corrective shapes and shoulder helpers are built**
+([ADR 0025](decisions/0025-deformation-block-in-the-frame.md);
+[below](#narrowed-weights-shoulder-helpers-and-corrective-shapes)). Before
+them a spike, kept out of the tree, took two shape keys from the
 `.blend` through glTF and balsam into Qt Quick 3D, with their weights
 computed in Rust from the elbows' flexion and carried in the frame:
 
@@ -381,8 +382,8 @@ computed in Rust from the elbows' flexion and carried in the frame:
   position-only and sparse, eight test shapes cost 78 kB, and `build.rs`
   keeps the model's first eight morph targets.
 
-That decision is accepted, and no corrective is authored yet. Its eight
-shapes are the elbows', knees', wrists' and shoulders'. The hips have none.
+The hips have no corrective: the frame's eight weights are the elbows',
+knees', wrists' and shoulders', and eight is all Qt draws (ADR 0025).
 
 **A clavicle that takes a share of the arm's swing** would help without
 growing the frame: the clavicle is already a frame joint, and the solver
@@ -423,6 +424,131 @@ Found while measuring, and not a matter of weights:
   pole follows the hand, so the planted tip goes; it is not built. The
   [Layer C design](blender-phase5-layer-c-design.md#1-the-skierg-pull) has
   the measurements, the law and its acceptance.
+
+### Narrowed weights, shoulder helpers and corrective shapes
+
+Built on 2026-12-10 ([ADR 0025](decisions/0025-deformation-block-in-the-frame.md);
+`ASSET_PROVENANCE.md`, the record of that date). Three things changed in the
+source, and Rust drives two of them (`body/deformation.rs`):
+
+- **The elbows', knees' and wrists' weights are narrowed, mildly:** each
+  vertex's share between the joint's two bones is moved away from a half by
+  a gain of 1.5, fading to nothing 12 cm from the joint. A narrower blend
+  keeps the limb's width through the bend and stretches the skin across it.
+  The exploration's gain of 2.5 stretched an elbow's near skin past 2× over
+  about a tenth of its area; 2.0, measured here, did the same.
+- **Each shoulder has a helper joint** between its clavicle and its upper
+  arm, which Rust turns half of the way with the arm. The skin the two
+  bones shared is weighted across the three.
+- **Eight corrective shapes** push the skin of a bent elbow, knee, wrist or
+  drawn-back shoulder out toward its rest distance from the bone. Rust
+  weighs each by how near its joint is to the pose the shape was derived
+  at. `tools/blender/athlete_correctives.py` derives them from the weights.
+
+**Measured** on the skin as Qt draws it, skinned on the CPU with the frame's
+own weights and helper rotations
+(`crates/rowplay-viewmodel/tests/athlete_deformation.rs`, which asserts
+bounds on every figure below). For the skin within 8 cm of a joint that the
+joint's bones hold: *thin* is the share of vertices under 0.8 of their rest
+distance to their bone, *stretched* the share of rest area stretched past
+2×, and *folded* the share of area turned over. The vertices and triangles
+are the same before and after. Each cell is the worse of the two sides;
+phases where every figure is 0 are left out. "Before" is the athlete at
+the commit "feat: Blender Phase 5 - the athlete's contract carries
+deformation (ADR 0025)".
+
+| Elbow, thin / stretched / folded % | Before | After |
+| --- | ---: | ---: |
+| RowErg finish | 23.9 / 0.0 / 5.2 | 12.4 / 6.2 / 5.2 |
+| SkiErg approach | 20.7 / 0.2 / 3.8 | 8.2 / 4.4 / 5.0 |
+| SkiErg plant | 20.3 / 0.2 / 3.6 | 8.0 / 4.5 / 5.1 |
+| SkiErg pull | 24.3 / 0.1 / 5.2 | 8.8 / 6.0 / 4.8 |
+| SkiErg release | 3.0 / 0.0 / 0.5 | 0.9 / 0.5 / 1.7 |
+| SkiErg recovery | 0.7 / 0.0 / 0.0 | 0.0 / 0.4 / 1.1 |
+
+| Knee, thin / stretched / folded % | Before | After |
+| --- | ---: | ---: |
+| RowErg catch | 28.5 / 0.0 / 8.1 | 11.7 / 7.0 / 8.7 |
+| SkiErg pull | 1.1 / 0.0 / 0.0 | 0.0 / 0.0 / 3.2 |
+| SkiErg release | 1.4 / 0.0 / 0.0 | 0.3 / 0.0 / 3.2 |
+| BikeErg top | 27.9 / 0.0 / 7.8 | 11.0 / 6.8 / 8.7 |
+| BikeErg quarter | 12.8 / 0.0 / 5.3 | 5.4 / 4.3 / 7.0 |
+
+| Shoulder, thin / stretched / folded % | Before | After |
+| --- | ---: | ---: |
+| RowErg catch | 24.0 / 0.0 / 5.0 | 11.2 / 0.0 / 0.3 |
+| RowErg mid-drive | 28.9 / 0.0 / 5.7 | 8.3 / 0.0 / 0.6 |
+| RowErg finish | 14.7 / 0.0 / 0.0 | 12.8 / 0.0 / 0.0 |
+| RowErg half-slide | 21.5 / 0.0 / 3.1 | 6.3 / 0.0 / 0.0 |
+| SkiErg approach | 11.3 / 0.0 / 0.0 | 12.2 / 0.0 / 0.0 |
+| SkiErg plant | 16.6 / 0.0 / 0.0 | 11.7 / 0.0 / 0.0 |
+| SkiErg pull | 11.2 / 0.0 / 0.0 | 0.0 / 0.0 / 0.0 |
+| SkiErg recovery | 3.4 / 0.0 / 0.0 | 3.4 / 0.0 / 0.0 |
+| BikeErg top | 24.5 / 0.0 / 7.1 | 7.3 / 0.4 / 2.4 |
+| BikeErg quarter | 23.6 / 0.0 / 6.5 | 7.3 / 0.0 / 1.0 |
+
+| Wrist, thin / stretched / folded % | Before | After |
+| --- | ---: | ---: |
+| SkiErg approach | 4.1 / 0.7 / 0.1 | 2.4 / 1.0 / 1.6 |
+| SkiErg plant | 4.1 / 0.7 / 0.0 | 2.2 / 0.8 / 1.6 |
+| SkiErg pull | 4.2 / 0.0 / 0.0 | 1.1 / 0.8 / 1.5 |
+| SkiErg release | 1.1 / 0.0 / 0.0 | 0.9 / 0.0 / 0.0 |
+| SkiErg recovery | 0.8 / 0.0 / 0.0 | 0.6 / 0.0 / 0.0 |
+| BikeErg top | 10.7 / 2.6 / 0.1 | 5.4 / 4.2 / 1.7 |
+| BikeErg quarter | 11.9 / 2.6 / 0.2 | 5.4 / 4.2 / 2.1 |
+
+- Thin skin is about halved at every joint, and the folds at the shoulders
+  are nearly gone: the helper does that.
+- The price is stretch at the elbows, knees and wrists, up to 7.0 % of the
+  near skin, and it comes from the narrowed weights, not the shapes.
+- The folds at the elbows and knees are the crease inside the bend. No
+  step here removes it, and the measure counts a crease that belongs there.
+- The shoulder at the RowErg's finish and through the SkiErg's approach and
+  plant is hardly better (12.8 % and 12.2 % thin at worst). The arm is
+  drawn back or raised there, the helper does not reach the skin that
+  thins, and the shoulder shape, keyed at the RowErg's finish, moves it by
+  6 mm at most.
+- **By eye** (Windows, D3D11, lenses aimed at each joint from 0.4 to
+  0.7 m, and the chase view): the elbow's point and the knee are fuller
+  and the shoulder's cap is rounder; at the chase camera's distance the
+  two athletes are hard to tell apart. One thing is worse: at the SkiErg's
+  pull, where the elbow bends 147°, the stretched skin of the forearm
+  beside the crease catches a faceted highlight. The same frame without
+  the shapes shows it too, so it comes from the narrowed weights and a
+  normal target on the shape would not answer it. No shape has normal
+  targets.
+- The SkiErg's overhead poses do not stand out in this measure: its
+  shoulder is at 12.2 % thin at worst, under the RowErg's.
+- **Cost.** The GLB is 2,212,064 bytes, 79,280 more. The pose solve with
+  the drivers takes 95 µs a frame for the athlete and the ghost on the
+  RowErg, 87 µs on the SkiErg and 36 µs on the BikeErg, against its 1 ms
+  budget (`tests/pose_budget.rs`, release). These were measured before the
+  arm solver's second-order roots changed, which adds about 14 µs to the
+  SkiErg's frame on an Apple M5.
+- **Frame time, not separated.** The bench above (600 frames a sport and
+  tier, Direct3D 11, Intel UHD Graphics 630, vertical sync off, median
+  render time in milliseconds), on the release build of the commit
+  "feat: Blender Phase 5 - the athlete's baked look, a smooth hairline and
+  a quieter skin" and on this one:
+
+  | | RowErg High | RowErg Ultra | SkiErg High | SkiErg Ultra | BikeErg High | BikeErg Ultra |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | Before | 19.55, 20.91 | 24.73, 26.00 | 15.73, 18.67 | 21.19, 23.35 | 13.85, 14.82 | 17.77, 20.91 |
+  | After | 20.91 | 26.47 | 18.22 | 23.78 | 17.21 | 20.71 |
+
+  The before build's two runs differ from each other by up to 3.1 ms, and
+  the after build's one run lies inside or beside that spread everywhere
+  but the BikeErg at High (2.3 ms over). Ten more runs were thrown away:
+  another program was drawing on the same GPU during them, and they show
+  hundreds of frames over 50 ms on both builds. So this is three runs, not
+  interleaved, and it shows no cost larger than the machine's own spread.
+  It does not show that there is none.
+- The exploration measured an older athlete, before the SkiErg's reference
+  strokes, with its own posing harness: its baseline had the SkiErg's
+  shoulder at 61.5 % thin at the pull, where this athlete measures 11.2 %
+  before any of this work. Its figures and these do not compare row for
+  row. Its ordering holds: the helper is the largest single gain, narrowed
+  weights trade thin for stretched, and the shapes add less than either.
 
 ## Layer C
 

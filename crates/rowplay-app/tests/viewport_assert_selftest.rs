@@ -111,3 +111,66 @@ fn instanced_draw_twins_fail_without_draws_and_pass_with_them() {
         4000
     );
 }
+
+/// Self-test for `common::assert_corrective_shapes_draw` (ADR 0025):
+/// identical twins (Qt drew no shape), a change under the minimum and a
+/// change away from the shapes (weights on other shapes) must fail; a moved
+/// shoulder passes.
+#[test]
+fn corrective_shape_twins_fail_unless_the_change_is_where_the_shapes_are() {
+    let (w, h) = (400usize, 200usize);
+    let min = common::CORRECTIVE_SHAPES_MIN_PX;
+    let most = common::CORRECTIVE_SHAPES_MAX_OUTSIDE_PX;
+    let rest = vec![200u8; w * h * 3];
+    // The shapes are on the left half's first rows: points every 4 px.
+    let region: Vec<(f64, f64)> = (0..50)
+        .flat_map(|x| (0..5).map(move |y| (f64::from(x) / 100.0, f64::from(y) / 50.0)))
+        .collect();
+    // `px` pixels of the first row changed, and `away` of the last.
+    let moved = |px: usize, away: usize| {
+        let mut frame = rest.clone();
+        for value in &mut frame[..px * 3] {
+            *value = 60;
+        }
+        let end = frame.len();
+        for value in &mut frame[end - away * 3..] {
+            *value = 60;
+        }
+        frame
+    };
+    let fails = |forced: &[u8]| {
+        std::panic::catch_unwind(|| {
+            common::assert_corrective_shapes_draw(w, h, &rest, forced, &region, min, "twins");
+        })
+        .is_err()
+    };
+    assert!(fails(&rest), "identical twins must fail");
+    assert!(
+        fails(&moved(min - 1, 0)),
+        "one pixel under the minimum fails"
+    );
+    assert!(
+        fails(&moved(0, min)),
+        "a change elsewhere is not the shapes'"
+    );
+    assert!(
+        fails(&moved(min, most + 1)),
+        "the shapes and others moving together fail"
+    );
+    assert_eq!(
+        common::assert_corrective_shapes_draw(
+            w,
+            h,
+            &rest,
+            &moved(min, most),
+            &region,
+            min,
+            "moved"
+        ),
+        min
+    );
+    assert_eq!(
+        common::shape_region("x gate shapes region a: 0.50000,0.25000 0.1,0.2", "a"),
+        [(0.5, 0.25), (0.1, 0.2)]
+    );
+}

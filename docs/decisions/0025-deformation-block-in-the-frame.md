@@ -1,7 +1,7 @@
 # ADR 0025 — The athlete's contract carries deformation: corrective shapes and shoulder helpers
 
-Status: accepted (2026-12-10, owner-directed). The contract is built; the
-shapes, the helper joints and their drivers are not. **Supersedes
+Status: accepted (2026-12-10, owner-directed). The contract, the shapes,
+the helper joints and their drivers are built. **Supersedes
 [ADR 0023](0023-frame-grows-for-pose-driven-channels.md)**, the draft that
 proposed the same growth, corrective shape weights, with four floats.
 
@@ -50,9 +50,8 @@ and helpers the next step builds and for nothing else.
    `correctiveLeftWrist`, `correctiveRightWrist`, `correctiveLeftShoulder`,
    `correctiveRightShoulder`. The order is `frame::CORRECTIVE_NAMES`, and
    the exporter, the reader and `build.rs` each check the asset against it.
-   The shoulder pair is there because the shoulder may need a shape on top
-   of its helper. If it does not, the two floats stay 0 and the asset
-   still carries the two shapes, empty; removing them is a later decision.
+   The shoulder pair is there because the shoulder needs a shape on top
+   of its helper where the arm is drawn back.
 3. **Two shoulder helper joints:** `athleteLeftShoulderHalf` and
    `athleteRightShoulderHalf`. Each is a child of its side's clavicle and
    rests exactly on its upper arm: the same rest translation, rotation and
@@ -66,13 +65,22 @@ and helpers the next step builds and for nothing else.
    canonicaliser and the reader accept sparse accessors for morph targets
    and nowhere else.
 5. **The parts are optional as a whole.** An athlete has all eight shapes
-   or none, and both helpers or neither. The committed athlete has none of
-   them. Rust then writes the block's rest values (every weight 0, each
-   helper at its upper arm's rest rotation) and QML assigns nothing.
+   or none, and both helpers or neither. The committed athlete has all of
+   them. For an athlete without shapes Rust writes every weight 0, and QML
+   assigns only what the athlete has.
 6. **Every value is a function of the posed bones alone,** like the pose
-   itself (ADR 0022): a weight from a joint's angle between its rest and
-   its key pose, a helper's rotation from its upper arm's. The drivers are
-   built with the shapes.
+   itself (ADR 0022). The laws are `body/deformation.rs`'s:
+   - A helper's rotation is midway, on the shorter arc, between its upper
+     arm's rest rotation and its posed one.
+   - Each shape has a **key**: the rotation, relative to its parent, of the
+     joint it corrects at the pose the shape was derived at. The keys
+     travel with the shapes, as the mesh's `extras.correctiveKeys`, eight
+     quaternions in the shapes' order; shapes and keys come together.
+   - An elbow's or a knee's weight follows the included angle between its
+     two bones: 0 at the rest pose's angle, 1 at the key's, linear between.
+   - A wrist's or a shoulder's weight follows the angle between where its
+     bone points and where it points at the key: 1 at the key, falling
+     linearly to 0 at the rest pose's angle from the key.
 7. **The skin stays eight primitives, and one weight drives a shape on all
    of them.** `build.rs` keeps the first eight entries of the generated
    model's `morphTargets` and exposes them as `correctives`
@@ -102,8 +110,8 @@ helper joints. The probe is not in the repository.
   that a shape does not move, and each one becomes a sparse entry.
 - A primitive that a shape does not touch still gets a target for it: a
   sparse accessor of one entry.
-- The real shapes' size depends on how many vertices they move. The next
-  step reports it.
+- The committed athlete, with its real shapes, is 2,212,064 bytes: 79,280
+  more than it was without the shapes and helpers.
 
 ### One weight per shape
 
@@ -137,11 +145,26 @@ mesh's first eight shapes and no more, so the frame's eight weights use
 all of them. A ninth shape needs another mechanism or a shape given up.
 
 **This rests on how Qt 6.11.2 reads the list, which its documentation
-does not promise.** The gate checks it once the athlete has shapes: with
-the shoulder shapes forced, a capture must change where the shirt covers
-the shoulder, and the shirt is not the first primitive. It must be
-verified again on Qt 6.12, when this stack is rebased after the
-surroundings stack: the two pixel probes above and the gate's check.
+does not promise.** The gate checks part of it, on a full walk with
+`QSG_RHI_BACKEND` and `ROWPLAY_SMOKE_SCREENSHOT_DIR` set: after the
+SkiErg's capture it takes the same frame again with the two shoulder
+shapes' weights forced to 10 (`replay-ski-shapes`), and the pair must
+differ in at least 120 pixels where those shapes' vertices are on screen,
+with at most 20 anywhere else. (376 pixels differed over the whole frame
+on Windows, D3D11, before the region requirement.) The scene
+skins the vertices with the joint nodes and inverse bind poses Qt skins
+them with, at rest and forced, and projects them with `mapFrom3DScene`.
+On Metal (2026-12-10) 1,425 pixels differed there and none elsewhere.
+With the weights assigned in reverse order 6,017 differed, all of them
+elsewhere: a count alone passed that. The shoulder
+shapes are the seventh and eighth of the list and move only the shirt,
+which is not the first primitive
+(`the_shoulder_shapes_move_the_shirt_and_not_the_skin`), so a pair that
+does not differ means those two entries no longer reach the shirt. The
+check covers nothing else: not the other six shapes, and not that every
+shape moves on every primitive. All of it must be verified again on Qt
+6.12, when this stack is rebased after the surroundings stack: the two
+pixel probes above and the gate's check.
 
 ### In the app
 
@@ -154,7 +177,8 @@ zero weights were restored afterwards.
 
 - `frame::LENGTH` is 241. The layout the scene reads gains `correctives`,
   `correctiveCount`, `shoulderHalfLeft` and `shoulderHalfRight`.
-- The reader accepts 51 joints or 53, and no shapes or the eight. It
+- The reader accepts 51 joints or 53, and no shapes or the eight (the
+  committed athlete has 53 and the eight). It
   refuses a helper without its pair, under another parent or off its upper
   arm's rest, and shapes that are partial, renamed, reordered, not at
   weight 0 or not position-only. It also refuses a name list with an entry
@@ -166,7 +190,8 @@ zero weights were restored afterwards.
   ([design](../blender-phase5-forearm-twist-joints.md#the-frames-growth),
   accepted 2026-12-10, not built) add 16 floats after this block when they
   are built: 257.
-- Until the shapes exist, the pose solve writes 16 constants more a frame.
+- The reader takes the shapes' keys with them and refuses shapes without
+  keys, keys without shapes, and a key that is not a unit quaternion.
 
 ## Alternatives
 

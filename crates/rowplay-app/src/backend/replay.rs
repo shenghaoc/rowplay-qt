@@ -107,6 +107,10 @@ pub struct ReplayBackend {
     // rower phase shots' "-blades" twin, so their roll reads (squared through
     // the drive, feathered in the recovery). Chase state is untouched.
     blade_camera: bool,
+    // Capture-walk corrective probe (ADR 0025): the frame's two shoulder
+    // shape weights are forced far past their range for one twin grab, so
+    // the gate sees whether Qt draws the model's last shapes on the shirt.
+    corrective_probe: bool,
     /// Capture-strip override: when ≥ 0, `advance` poses with the guard's
     /// `fallback_stroke_pose(sport, step/2000·τ, 30)` and `metres = step·3`
     /// so a frame named `stepN.png` is the same sample as guard step N.
@@ -320,6 +324,7 @@ impl Default for ReplayBackend {
             camera: CameraState::new(Sport::Rower),
             closeup_camera: false,
             blade_camera: false,
+            corrective_probe: false,
             guard_cycle_step: -1,
             anim_phase: 0.0,
             last_distance: 0.0,
@@ -439,6 +444,12 @@ struct Posed {
     /// grip leaves roll with; 0 for the other sports.
     torso_lean: f64,
 }
+
+/// The shoulder shapes' places among the frame's corrective weights, and the
+/// weight the capture walk's probe forces on them: a shape that moves the
+/// shirt 6 mm at weight 1 moves it 6 cm, which no noise bound can hide.
+const SHOULDER_SHAPES: std::ops::Range<usize> = 6..8;
+const CORRECTIVE_PROBE_WEIGHT: f32 = 10.0;
 
 /// Pose one participant and pack it into `out`: the SkiErg from its
 /// reference strokes (`BodySolver::pose_stroke`), the RowErg and the
@@ -1059,6 +1070,40 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
+    /// Capture-walk hook: force the two shoulder shapes' weights (ADR 0025's
+    /// gate check). They are the model's seventh and eighth shapes and move
+    /// only the shirt, a primitive past the first, so a grab that changes
+    /// shows Qt driving the shirt from the list's seventh and eighth
+    /// entries, and nothing about the other shapes.
+    #[qslot]
+    fn set_corrective_probe(&mut self, on: bool) {
+        if self.corrective_probe == on {
+            return;
+        }
+        self.corrective_probe = on;
+        self.dirty = true;
+        self.advance(0.0);
+        self.notify_frame();
+    }
+
+    /// The capture walk's probe (ADR 0025): the vertices its forced shapes
+    /// move, 14 numbers each (rest position, position at the probed weight,
+    /// four joints, four weights), from which the scene says where the
+    /// forced twin may differ.
+    #[allow(clippy::unused_self)]
+    #[qslot]
+    fn corrective_probe_vertices(&self) -> Vec<f64> {
+        let weight = f64::from(CORRECTIVE_PROBE_WEIGHT);
+        let mut packed = Vec::new();
+        for vertex in assets::athlete_shape_vertices(SHOULDER_SHAPES) {
+            packed.extend(vertex.position);
+            packed.extend((0..3).map(|k| vertex.position[k] + weight * vertex.delta[k]));
+            packed.extend(vertex.joints.map(f64::from));
+            packed.extend(vertex.weights);
+        }
+        packed
+    }
+
     /// Step the speed preset up or down (the web's `[` and `]`).
     #[qslot]
     fn step_speed(&mut self, direction: i64) {
@@ -1373,6 +1418,11 @@ impl ReplayBackend {
             .solver
             .as_ref()
             .map(|solver| pose_participant(solver, &rig, stroke.warped_phase, &mut self.frame));
+        if self.corrective_probe {
+            self.frame[frame::CORRECTIVES + SHOULDER_SHAPES.start
+                ..frame::CORRECTIVES + SHOULDER_SHAPES.end]
+                .fill(CORRECTIVE_PROBE_WEIGHT);
+        }
         let live_oar_yaw = posed.and_then(|posed| posed.oar_yaw);
         let live_poles = posed.and_then(|posed| posed.poles);
 
@@ -1968,14 +2018,16 @@ mod tests {
         );
     }
 
-    /// The athlete's skin has 51 joints: the 19 bones the body solver packs
-    /// into the frame and the 32 helpers the grip table poses. A bone role
+    /// The athlete's skin has 53 joints: the 19 bones the body solver packs
+    /// into the frame, the 32 helpers the grip table poses and the two
+    /// shoulder helpers of the deformation block (ADR 0025). A bone role
     /// pointing past the skeleton would pose nothing, so assert the counts,
     /// that every role resolves, and that the solver can be built.
     #[test]
     fn the_embedded_athlete_has_the_frame_bones() {
         let athlete = assets::embedded_athlete();
-        assert_eq!(athlete.joints.len(), 51, "19 bones and 32 helpers");
+        assert_eq!(athlete.joints.len(), 53, "19 bones and 34 helpers");
+        assert!(athlete.shoulder_halves.is_some());
         assert_eq!(athlete.bones.len(), frame::JOINT_COUNT);
         assert_eq!(athlete.helpers.len(), 32);
         for (slot, &joint) in athlete.bones.iter().enumerate() {

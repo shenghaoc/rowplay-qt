@@ -568,7 +568,7 @@ fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 /// Spherical linear interpolation from `a` to `b` by `f`, on the shorter
 /// arc, normalised.
-fn slerp(a: [f64; 4], mut b: [f64; 4], f: f64) -> [f64; 4] {
+pub(super) fn slerp(a: [f64; 4], mut b: [f64; 4], f: f64) -> [f64; 4] {
     let mut dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
     if dot < 0.0 {
         b = b.map(|v| -v);

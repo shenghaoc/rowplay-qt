@@ -89,8 +89,8 @@ the assets are MIT.
 | `assets/replay/authored/instances/dressing-life-ring.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 4 `life-ring` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/dressing-trestle-hull.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 2 `trestle-hull` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend` | CC0-1.0 | approved anatomical source snapshot | exact 2,246,454-byte male extraction from the pinned web reference; Dan Ulrich / Blender Studio, Human Base Meshes v1.4.1; hash and upstream below | none; immutable source copy |
-| `assets/replay/authored/rowplay-athlete.blend` | MIT AND CC0-1.0 | authoritative modelled source (Blender Phase 5.4) | CC0 base above; MIT RowPlay uniform scale, topology edits, generic kit/hair/footwear, anatomical rig, helpers, weights, UV/material regions and original iris albedo | none; saved modelling source, no regeneration script |
-| `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend` in its rest pose: one skinned mesh of eight authored material primitives and its 51-joint skin; four glTF animations, the SkiErg's reference strokes at 5.7, 6.5, 8.0 and 9.4 m a stroke (`SkiErgStroke 5.7 m` …), each with its distance and the pole's pivot in each hand as `extras`; as the glTF `extras` of each hand and foot joint, the hand frames, fingertip lengths and sole contacts measured on the source's bones and each digit's flesh at its intermediate and distal joints and its pad measured on the source's mesh; its vertex colours are the source's albedo with the baked look multiplied in (shading, skin tone, brows, hairline, lips, irises) | `export_athlete.py`, `athlete_look.py`, `skierg_stroke.py`, `canonical.py` |
+| `assets/replay/authored/rowplay-athlete.blend` | MIT AND CC0-1.0 | authoritative modelled source (Blender Phase 5.4) | CC0 base above; MIT RowPlay uniform scale, topology edits, generic kit/hair/footwear, anatomical rig, helpers, weights, corrective shapes, UV/material regions and original iris albedo | none for the model: a saved modelling source, no regeneration script; `athlete_correctives.py` derives its eight shape keys from its weights |
+| `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend` in its rest pose: one skinned mesh of eight authored material primitives and its 53-joint skin; eight position-only corrective shapes on every primitive, with their names and keys as the mesh's `extras`; four glTF animations, the SkiErg's reference strokes at 5.7, 6.5, 8.0 and 9.4 m a stroke (`SkiErgStroke 5.7 m` …), each with its distance and the pole's pivot in each hand as `extras`; as the glTF `extras` of each hand and foot joint, the hand frames, fingertip lengths and sole contacts measured on the source's bones and each digit's flesh at its intermediate and distal joints and its pad measured on the source's mesh; its vertex colours are the source's albedo with the baked look multiplied in (shading, skin tone, brows, hairline, lips, irises) | `export_athlete.py`, `athlete_look.py`, `skierg_stroke.py`, `canonical.py` |
 | `assets/replay/authored/MANIFEST.json` | MIT | pack manifest | byte sizes and SHA-256 of the files above | `build_all.py` |
 
 `MANIFEST.json` records the complete output inventory, byte sizes,
@@ -659,6 +659,81 @@ the vertex colours it exports. The source keeps its plain albedo.
 - The brows cover 110 vertices, the lips 36, the hairline's shading 61, and
   the irises 210 face corners. The drawn brow edge strays from the band's
   own by 0.79 mm at the 90th percentile and 1.01 mm at most.
+- The repeat export is byte-identical (`cargo xtask blender athlete
+  --source-sha256 …`: the full command, with the reviewed source's hash, is in
+  [`tools/blender/README.md`](tools/blender/README.md), "Phase 5.4 modelled
+  athlete").
+
+Modelled source review record (2026-12-10, deformation; ADR 0025). Three
+changes, in this order. The first two were made by a one-shot Blender 5.3
+script, not kept in the tree; the third by `tools/blender/athlete_correctives.py`.
+The method and its measures are from this repository's own exploration
+(branch `explore/athlete`, report section D), written again.
+
+1. **Narrowed weights at the elbows, knees and wrists.** At each joint, for
+   the vertices within 0.12 m of the lower bone's head that either bone of
+   the pair holds (upper arm and forearm, upper leg and lower leg, forearm
+   and hand): the lower bone's share `s` of the pair's weight moved toward
+   `clamp(0.5 + 1.5 (s − 0.5))` by `(1 − r²)²`, with `r` the distance over
+   the radius. Vertices at one place took the mean. The pair's total on
+   each vertex is kept, and so is every other bone's weight.
+2. **A shoulder helper each side:** bones `athleteLeftShoulderHalf` and
+   `athleteRightShoulderHalf`, each a child of its clavicle with its upper
+   arm's head, direction and roll, a quarter of its length. A vertex held
+   by both the clavicle and the upper arm had those two weights shared out
+   again among clavicle, helper and upper arm. With `s` the upper arm's
+   share of the pair: clavicle `1 − 2s` and helper `2s` up to a half, then
+   helper `2 − 2s` and upper arm `2s − 1`.
+3. **Eight corrective shape keys** and their keys, the
+   `rowplayCorrectiveKey` property of the bone each corrects, read off the
+   body solver's poses: the elbows at the SkiErg's pull (step 310 of
+   2000), the knees at the RowErg's catch (step 0), the wrists on the
+   BikeErg's bars (step 490, and 1510 on the right) and the shoulders at
+   the RowErg's finish (step 760).
+
+- Before: 1,748,551 bytes, SHA-256
+  `d9acd0ddf759777721c6eb345358b0ec3ab36cc842ed2ee8b99ef3b4f65ce471`.
+- After: 2,333,165 bytes, SHA-256
+  `2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e`.
+  `athlete_correctives.py`, run again on its own output, wrote the same
+  bytes.
+- Weights changed on 4,104 of the 24,326 vertices: about 600 at each elbow,
+  400 at each knee, 495 at each wrist and 550 at each shoulder. Narrowing
+  moved a share by 0.15 at most. No vertex has more than four influences;
+  2,759 have four, as before; each vertex's weights sum to 1 within 1.2e-7.
+- The shapes move 331 to 643 vertices each: by 15.9 mm at most at an elbow,
+  15.7 mm at a knee, 3.0 mm at a wrist and 6.0 mm at a shoulder.
+- Checked in Blender, read-only on both files: the vertex positions, every
+  face, its material and its smoothing, the UVs, the mesh attributes, the
+  albedo, the modifiers, the objects, their parents and world matrices, the
+  materials' node values, the custom properties of the scene and mesh and
+  the units are identical. The vertex groups keep their order, with the
+  two helpers' added at the end. The datablock lists differ by the shape
+  key block. Every bone keeps its parent, head and tail, and eight gain the
+  key property.
+- **Every earlier bone's rest is the earlier source's, bit for bit.** Adding
+  the helper bones took the armature through edit mode, which on this
+  machine (x64) rebuilt five left-hand bones' rest matrices one to four
+  float32 steps (6e-8 at most) from what the earlier file stores: the ring
+  finger's intermediate and distal bones and the thumb's three, plus the
+  stored roll of the right thumb's proximal bone. One step of a bone's roll
+  moves its matrix by about 17 steps, so no edit-mode value reaches the
+  stored one. The stored rest of those six bones (roll, head, tail and bone
+  matrix; armature head, tail, matrix and roll) was therefore copied from
+  the earlier file into the bones' data, outside edit mode, with the
+  fields' places checked against what Blender reports on every bone of
+  both files. Checked after saving and reloading: all 51 earlier bones
+  read the same roll, heads, tails and matrices as the earlier file, and
+  the shape derivation leaves them so.
+
+Export record (2026-12-10, deformation).
+
+- The GLB is 2,212,064 bytes, SHA-256
+  `c446c88fbf0c4ab9db8cf06fa5f53bc86f5dc8d95a5cefa470f5a8e34550b057`:
+  79,280 more than before. It has 53 skin joints and 48,632 triangles, and
+  its mesh's `extras` carry the shapes' names and keys.
+- Each of the 51 earlier joints has the earlier GLB's rest translation,
+  rotation and scale and the same inverse bind matrix, byte for byte.
 - The repeat export is byte-identical (`cargo xtask blender athlete
   --source-sha256 …`: the full command, with the reviewed source's hash, is in
   [`tools/blender/README.md`](tools/blender/README.md), "Phase 5.4 modelled

@@ -495,6 +495,12 @@ pub struct Athlete {
     /// How many corrective shapes the mesh carries: none, or every one of
     /// [`frame::CORRECTIVE_NAMES`], in that order.
     pub corrective_shapes: usize,
+    /// Each corrective shape's key, in [`frame::CORRECTIVE_NAMES`] order, if
+    /// the mesh has the shapes: the rotation, relative to its parent, of
+    /// the joint the shape corrects (the forearm for an elbow, the lower
+    /// leg for a knee, the hand for a wrist, the upper arm for a shoulder)
+    /// at the pose the shape is whole at, quaternion `x, y, z, w`.
+    pub corrective_keys: Option<[[f64; 4]; frame::CORRECTIVE_COUNT]>,
     /// Each hand's measured constants.
     pub hands: PerSide<HandConstants>,
     /// Each foot's measured constants.
@@ -547,7 +553,7 @@ pub fn read_athlete(glb: &[u8]) -> Result<Athlete, AthleteError> {
     validate_accessors(&glb, &nodes)?;
     check_mesh_node(&nodes)?;
     let joints = read_skin(&glb, &nodes)?;
-    let (materials, corrective_shapes) = read_surfaces(&glb, joints.len())?;
+    let (materials, corrective_shapes, corrective_keys) = read_surfaces(&glb, joints.len())?;
     let bones = read_bones(&joints)?;
     let helpers = read_helpers(&joints, &bones)?;
     let shoulder_halves = read_shoulder_halves(&joints, &bones)?;
@@ -579,6 +585,7 @@ pub fn read_athlete(glb: &[u8]) -> Result<Athlete, AthleteError> {
         helpers,
         shoulder_halves,
         corrective_shapes,
+        corrective_keys,
         hands,
         feet,
         materials,
@@ -1015,7 +1022,7 @@ fn mat_mul(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
 fn read_surfaces(
     glb: &Glb,
     joint_count: usize,
-) -> Result<(Vec<SurfaceMaterial>, usize), AthleteError> {
+) -> Result<(Vec<SurfaceMaterial>, usize, Option<CorrectiveKeys>), AthleteError> {
     let document = &glb.document;
     for (key, used) in [
         (
@@ -1075,7 +1082,7 @@ fn read_surfaces(
     if primitives.len() != surfaces.len() || used != (0..surfaces.len()).collect::<Vec<_>>() {
         return Err(skin_error("needs one primitive per material role"));
     }
-    let shapes = corrective_shapes(mesh)?;
+    let (shapes, keys) = corrective_shapes(mesh)?;
     let mut triangles: u64 = 0;
     for primitive in &primitives {
         if primitive.mode() != Mode::Triangles || primitive.morph_targets().len() != shapes {
@@ -1164,7 +1171,7 @@ fn read_surfaces(
             )));
         }
     }
-    Ok((surfaces, shapes))
+    Ok((surfaces, shapes, keys))
 }
 
 /// Read one corrective shape's position deltas, whose count the caller has
@@ -1194,9 +1201,101 @@ fn check_deltas(glb: &Glb, moved: &gltf::Accessor<'_>) -> Result<(), AthleteErro
     Ok(())
 }
 
+type CorrectiveKeys = [[f64; 4]; frame::CORRECTIVE_COUNT];
+
+/// One vertex that some corrective shapes move: where it rests, how far they
+/// move it together at weight 1, and the skin's joints that carry it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShapeVertex {
+    /// Its rest position in the mesh.
+    pub position: [f64; 3],
+    /// The shapes' summed move at weight 1.
+    pub delta: [f64; 3],
+    /// The skin's joints that carry it.
+    pub joints: [u32; 4],
+    /// Their weights, which sum to 1.
+    pub weights: [f64; 4],
+}
+
+/// The vertices that the corrective shapes `shapes` move, in an athlete GLB.
+/// The capture gate projects them to say where forcing those shapes may
+/// change the picture.
+///
+/// # Errors
+/// As [`read_athlete`] refuses the GLB, or if `shapes` reaches past the
+/// athlete's corrective shapes.
+pub fn shape_vertices(
+    glb: &[u8],
+    shapes: std::ops::Range<usize>,
+) -> Result<Vec<ShapeVertex>, AthleteError> {
+    let count = read_athlete(glb)?.corrective_shapes;
+    if shapes.end > count {
+        return Err(skin_error(format!(
+            "has {count} corrective shapes, not shapes {shapes:?}"
+        )));
+    }
+    let glb = read(glb)?;
+    let mesh = glb.mesh(0).ok_or_else(|| skin_error("has no mesh"))?;
+    let mut vertices = Vec::new();
+    // `read_athlete` has checked every accessor read here.
+    for primitive in mesh.primitives() {
+        let floats = |semantic: Semantic| {
+            let at = primitive
+                .get(&semantic)
+                .ok_or_else(|| skin_error("primitive lacks an attribute"))?;
+            read_floats(&glb, &at, "vertices").map(|(values, _)| values)
+        };
+        let positions = floats(Semantic::Positions)?;
+        let weights = floats(Semantic::Weights(0))?;
+        let joints = primitive
+            .get(&Semantic::Joints(0))
+            .ok_or_else(|| skin_error("primitive lacks an attribute"))?;
+        let (joints, _) = read_uints(&glb, &joints, "joints")?;
+        let mut deltas = vec![0.0; positions.len()];
+        for target in primitive
+            .morph_targets()
+            .skip(shapes.start)
+            .take(shapes.len())
+        {
+            let moved = target
+                .positions()
+                .ok_or_else(|| skin_error("a corrective shape has no position delta"))?;
+            let moved = vec3s(&glb, &moved).ok_or_else(|| {
+                skin_error(format!(
+                    "a corrective shape (accessor {}) reaches past its data",
+                    moved.index()
+                ))
+            })?;
+            for (sum, value) in deltas.iter_mut().zip(moved.iter().flatten()) {
+                *sum += f64::from(*value);
+            }
+        }
+        for (i, delta) in deltas.as_chunks::<3>().0.iter().enumerate() {
+            if delta.iter().all(|v| *v == 0.0) {
+                continue;
+            }
+            vertices.push(ShapeVertex {
+                position: std::array::from_fn(|k| f64::from(positions[3 * i + k])),
+                delta: *delta,
+                joints: std::array::from_fn(|k| joints[4 * i + k]),
+                weights: std::array::from_fn(|k| f64::from(weights[4 * i + k])),
+            });
+        }
+    }
+    Ok(vertices)
+}
+
+/// How far a key's quaternion may be from unit length: it is written as
+/// decimal text from `float64`.
+const KEY_UNIT_TOLERANCE: f64 = 1e-9;
+
 /// The number of corrective shapes `mesh` names: none, or all of
-/// [`frame::CORRECTIVE_NAMES`] in order, resting at weight 0.
-fn corrective_shapes(mesh: &gltf::Mesh<'_>) -> Result<usize, AthleteError> {
+/// [`frame::CORRECTIVE_NAMES`] in order, resting at weight 0. With the
+/// shapes come their keys (`extras.correctiveKeys`), one unit quaternion a
+/// shape; without them there are none.
+fn corrective_shapes(
+    mesh: &gltf::Mesh<'_>,
+) -> Result<(usize, Option<CorrectiveKeys>), AthleteError> {
     let extras: Value = match mesh.extras() {
         Some(raw) => serde_json::from_str(raw.get())
             .map_err(|error| skin_error(format!("mesh extras: {error}")))?,
@@ -1216,7 +1315,26 @@ fn corrective_shapes(mesh: &gltf::Mesh<'_>) -> Result<usize, AthleteError> {
     }) {
         return Err(skin_error("corrective shapes do not rest at weight 0"));
     }
-    Ok(names.len())
+    let keys = match &extras["correctiveKeys"] {
+        Value::Null => None,
+        raw => Some(
+            serde_json::from_value::<CorrectiveKeys>(raw.clone())
+                .ok()
+                .filter(|keys| {
+                    keys.iter().all(|key| {
+                        let norm = key.iter().map(|v| v * v).sum::<f64>().sqrt();
+                        (norm - 1.0).abs() <= KEY_UNIT_TOLERANCE
+                    })
+                })
+                .ok_or_else(|| skin_error("corrective keys are not one unit quaternion a shape"))?,
+        ),
+    };
+    if keys.is_some() == names.is_empty() {
+        return Err(skin_error(
+            "corrective shapes and their keys come together or not at all",
+        ));
+    }
+    Ok((names.len(), keys))
 }
 
 /// Read accessor `accessor`: dense, tightly packed, inside its buffer view,
@@ -1294,10 +1412,59 @@ mod tests {
         .expect("the athlete GLB")
     }
 
+    /// The vertices the gate's probe projects: the shoulder shapes (the
+    /// seventh and eighth) move the shirt beside both shoulders, above the
+    /// chest's height on an athlete standing over 1.8 m at rest.
+    #[test]
+    fn the_shoulder_shapes_move_vertices_beside_both_shoulders() {
+        let glb = committed();
+        let vertices = shape_vertices(&glb, 6..8).expect("the shoulder shapes");
+        assert!(vertices.iter().any(|v| v.position[0] > 0.1));
+        assert!(vertices.iter().any(|v| v.position[0] < -0.1));
+        for vertex in &vertices {
+            assert!(vertex.delta.iter().any(|d| *d != 0.0));
+            assert!(vertex.position[1] > 1.2, "{:?}", vertex.position);
+            assert!((vertex.weights.iter().sum::<f64>() - 1.0).abs() < 1e-5);
+        }
+        assert!(shape_vertices(&glb, 7..9).is_err(), "a ninth shape");
+    }
+
+    /// The shapes are sparse accessors. One that claims more substitutions
+    /// than its views hold, or an index past the mesh, is an error: the
+    /// reader checks both before it reads.
+    #[test]
+    fn a_shape_that_reaches_past_its_data_is_refused() {
+        let refused = |glb: Vec<u8>| {
+            let error = shape_vertices(&glb, 6..8).expect_err("refused");
+            assert!(
+                error.to_string().contains("reaches past its data"),
+                "{error}"
+            );
+        };
+        let shoulder = |json: &Value| {
+            let at = &json["meshes"][0]["primitives"][1]["targets"][6]["POSITION"];
+            usize::try_from(at.as_u64().expect("an accessor")).expect("small")
+        };
+        refused(with_json(|json| {
+            let at = shoulder(json);
+            json["accessors"][at]["sparse"]["count"] = serde_json::json!(1_000_000_000);
+        }));
+        // The first index's bytes, taken from the positions: far past the
+        // mesh.
+        refused(with_json(|json| {
+            let at = shoulder(json);
+            let positions = &json["meshes"][0]["primitives"][0]["attributes"]["POSITION"];
+            let positions =
+                usize::try_from(positions.as_u64().expect("an accessor")).expect("small");
+            let view = json["accessors"][positions]["bufferView"].clone();
+            json["accessors"][at]["sparse"]["indices"]["bufferView"] = view;
+        }));
+    }
+
     #[test]
     fn the_committed_athlete_reads() {
         let athlete = read_athlete(&committed()).expect("the committed athlete");
-        assert_eq!(athlete.joints.len(), 51);
+        assert_eq!(athlete.joints.len(), 53);
         assert_eq!(athlete.helpers.len(), HELPER_COUNT);
         assert_eq!(
             athlete.joints[athlete.joint(BoneRole::Hips)].name,
@@ -1660,7 +1827,7 @@ mod tests {
             .as_u64()
             .expect("joints") as usize;
         let broken = with_element(joints, 0, &[200]);
-        refused_with(&broken, "is past the skin's 51 joints");
+        refused_with(&broken, "is past the skin's 53 joints");
     }
 
     #[test]
@@ -1781,8 +1948,10 @@ mod tests {
     /// primitive's first shape.
     fn with_shapes_in(first: impl FnOnce(&mut Value, &mut Vec<u8>) -> Value) -> Vec<u8> {
         with_chunks(|json, bin| {
-            json["meshes"][0]["extras"] =
-                serde_json::json!({ "targetNames": frame::CORRECTIVE_NAMES });
+            json["meshes"][0]["extras"] = serde_json::json!({
+                "targetNames": frame::CORRECTIVE_NAMES,
+                "correctiveKeys": vec![[0.0, 0.0, 0.6, 0.8]; frame::CORRECTIVE_COUNT],
+            });
             json["meshes"][0]["weights"] = Value::from(vec![0.0; frame::CORRECTIVE_COUNT]);
             let primitives = json["meshes"][0]["primitives"]
                 .as_array()
@@ -1901,7 +2070,16 @@ mod tests {
             "not a list of strings",
         );
         let empty = with_json(|json| {
-            json["meshes"][0]["extras"] = serde_json::json!({ "targetNames": [] });
+            // The committed athlete without its shapes.
+            let mesh = &mut json["meshes"][0];
+            mesh["extras"] = serde_json::json!({ "targetNames": [] });
+            mesh.as_object_mut().expect("mesh").remove("weights");
+            for primitive in mesh["primitives"].as_array_mut().expect("primitives") {
+                primitive
+                    .as_object_mut()
+                    .expect("primitive")
+                    .remove("targets");
+            }
         });
         read_athlete(&empty).expect("an empty list names no shapes");
     }
@@ -1920,10 +2098,44 @@ mod tests {
     }
 
     #[test]
-    fn the_committed_athlete_has_no_deformation_parts_yet() {
+    fn the_committed_athlete_has_its_deformation_parts() {
         let athlete = read_athlete(&committed()).expect("the committed athlete");
-        assert_eq!(athlete.corrective_shapes, 0);
-        assert_eq!(athlete.shoulder_halves, None);
+        assert_eq!(athlete.corrective_shapes, frame::CORRECTIVE_COUNT);
+        assert!(athlete.corrective_keys.is_some());
+        let halves = athlete.shoulder_halves.expect("the shoulder helpers");
+        for side in Side::BOTH {
+            assert_eq!(
+                athlete.joints[*halves.get(side)].name,
+                shoulder_half_joint_name(side)
+            );
+        }
+    }
+
+    #[test]
+    fn the_corrective_shapes_come_with_their_keys() {
+        let keyless = with_shapes(|json| {
+            json["meshes"][0]["extras"]
+                .as_object_mut()
+                .expect("extras")
+                .remove("correctiveKeys");
+            own(json)
+        });
+        refused_with(&keyless, "come together or not at all");
+        // 0.6, 0.7 is not a unit quaternion.
+        let long = with_shapes(|json| {
+            json["meshes"][0]["extras"]["correctiveKeys"][5] =
+                serde_json::json!([0.0, 0.0, 0.6, 0.7]);
+            own(json)
+        });
+        refused_with(&long, "not one unit quaternion a shape");
+        let short = with_shapes(|json| {
+            json["meshes"][0]["extras"]["correctiveKeys"]
+                .as_array_mut()
+                .expect("keys")
+                .pop();
+            own(json)
+        });
+        refused_with(&short, "not one unit quaternion a shape");
     }
 
     #[test]
@@ -2004,11 +2216,17 @@ mod tests {
 
     #[test]
     fn the_shoulder_helpers_come_as_a_pair_resting_on_the_upper_arms() {
-        let athlete = read_athlete(&committed()).expect("the committed athlete");
+        let mut athlete = read_athlete(&committed()).expect("the committed athlete");
         assert_eq!(
             shoulder_half_joint_name(Side::Left),
             "athleteLeftShoulderHalf"
         );
+        // The committed skeleton without its helpers: under other names,
+        // they are not looked for.
+        let halves = athlete.shoulder_halves.expect("the shoulder helpers");
+        for side in Side::BOTH {
+            athlete.joints[*halves.get(side)].name = format!("spare{side:?}");
+        }
         assert_eq!(
             read_shoulder_halves(&athlete.joints, &athlete.bones),
             Ok(None)

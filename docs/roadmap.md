@@ -171,7 +171,7 @@ Their contract is accepted and built
 ([ADR 0025](decisions/0025-deformation-block-in-the-frame.md), which
 supersedes the draft ADR 0023): the frame is 241 floats, with slots for
 eight shape weights and two shoulder helpers' rotations. The shapes, the
-helper joints and their drivers are not built. Forearm twist joints are
+helper joints and their drivers are built. Forearm twist joints are
 decided and not built
 ([design](blender-phase5-forearm-twist-joints.md)): two joints a forearm,
 so that the forearm's turn sits neither at the elbow nor at the wrist. The

@@ -434,7 +434,7 @@ included), then the copy over the tracked GLB:
 
 ```sh
 cargo xtask blender athlete \
-  --source-sha256 d9acd0ddf759777721c6eb345358b0ec3ab36cc842ed2ee8b99ef3b4f65ce471
+  --source-sha256 2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e
 ```
 
 To check the committed GLB instead, export once into a staging directory
@@ -443,7 +443,7 @@ tracked file.
 
 The exporter accepts the deformation parts of
 [ADR 0025](../../docs/decisions/0025-deformation-block-in-the-frame.md),
-each optional as a whole; the committed source has neither.
+each optional as a whole; the committed source has both.
 
 - **Shoulder helpers:** bones `athleteLeftShoulderHalf` and
   `athleteRightShoulderHalf`, each a child of its clavicle and resting on
@@ -456,6 +456,29 @@ each optional as a whole; the committed source has neither.
   sparse morph targets on all eight primitives, named in the mesh's
   `extras.targetNames`. No vertex may move more than 30 mm.
   `canonical.py` accepts sparse accessors for morph targets only.
+- **Their keys:** each shape's key is the `rowplayCorrectiveKey` property
+  of the bone it corrects (forearm, lower leg, hand, upper arm): that
+  joint's rotation relative to its parent at the pose the shape is whole
+  at, `x, y, z, w`. The exporter writes the eight beside the shapes' names,
+  as the mesh's `extras.correctiveKeys`, and Rust weighs each shape by its
+  key.
+
+`athlete_correctives.py` derives the eight shapes from the source's weights
+and keys and saves them into the source. The shapes depend on the weights,
+so run it after any weight change, then export with the SHA-256 it prints.
+A second run on its own output writes the same bytes.
+
+```sh
+blender -b --factory-startup --python-exit-code 1   assets/replay/authored/rowplay-athlete.blend   --python tools/blender/athlete_correctives.py
+```
+
+`--keys KEYS.json` sets the keys first (shape name to quaternion), and
+`--output` saves elsewhere. A key is read off the pose the shape should be
+whole at: `cargo test --release -p rowplay-viewmodel --test
+athlete_deformation -- --ignored --nocapture print_the_deepest_poses`
+prints each joint's rotation at its deepest pose and at the eleven judged
+phases. `print_the_deformation_table`, run the same way, prints what the
+skin then measures; `ROWPLAY_ATHLETE_GLB` points it at another export.
 
 The exporter validates source identity, metres/axes/root, the 19 semantic
 bones and 32 hand helpers and their hierarchy, inverse binds, closed

@@ -156,6 +156,26 @@ def deformation_helpers(names):
 # position target it goes with (Blender finds a rounding-sized normal change
 # on thousands of vertices a shape does not move).
 MORPH_LIMIT = 0.03
+# Each shape's key: the rotation, relative to its parent, of the joint the
+# shape corrects at the pose the shape is whole at (x, y, z, w). It is a
+# property of that joint's bone, which `athlete_correctives.py` derives the
+# shape from, and Rust weighs the shape by it.
+CORRECTIVE_KEY = 'rowplayCorrectiveKey'
+CORRECTIVE_JOINTS = {'Elbow': 'Forearm', 'Knee': 'LowerLeg', 'Wrist': 'Hand', 'Shoulder': 'UpperArm'}
+
+
+def corrective_keys(rig):
+    """The corrective shapes' keys in `CORRECTIVES` order, normalised."""
+    keys = []
+    for shape in CORRECTIVES:
+        side = 'Left' if 'Left' in shape else 'Right'
+        bone = rig.data.bones[joint_name(side + CORRECTIVE_JOINTS[shape.split(side)[1]])]
+        require(CORRECTIVE_KEY in bone, f'{bone.name} has no {CORRECTIVE_KEY}')
+        key = [float(v) for v in bone[CORRECTIVE_KEY]]
+        norm = sum(v * v for v in key) ** 0.5
+        require(len(key) == 4 and abs(norm - 1) < 1e-6, f"{bone.name}'s key is not a unit quaternion")
+        keys.append([v / norm for v in key])
+    return keys
 
 
 class ContractError(ValueError):
@@ -235,6 +255,10 @@ def validate_output(doc, binary):
     mesh = doc['meshes'][0]
     shapes = (mesh.get('extras') or {}).get('targetNames', [])
     require(shapes in ([], list(CORRECTIVES)), 'the morph targets are the corrective shapes, in order')
+    keys = (mesh.get('extras') or {}).get('correctiveKeys', [])
+    require(len(keys) == len(shapes)
+            and all(len(k) == 4 and abs(sum(v * v for v in k) - 1) < 1e-9 for k in keys),
+            'each corrective shape has its key, a unit quaternion')
     require(all(w == 0 for w in mesh.get('weights', [])) and len(mesh.get('weights', [])) in (0, len(shapes)),
             'the corrective shapes rest at zero')
     pmap = parents(doc)
@@ -331,6 +355,7 @@ def inspect_source():
                         and (k.slider_min, k.slider_max) == (0, 1) and not k.vertex_group for k in blocks[1:])
                 and all(a.co == v.co for a, v in zip(blocks[0].data, body.data.vertices)),
                 'the shape keys are the corrective shapes, in order, at rest')
+        corrective_keys(rig)
     expected = {joint: parent for _, joint, parent in SEMANTIC}
     expected.update({joint: parent for joint, parent, *_ in helper_rows()})
     halves = deformation_helpers({b.name for b in rig.data.bones})
@@ -596,8 +621,13 @@ def main():
     bound_attributes(out)
     flesh, pads = digit_flesh(body, rig)
     stats['digitFleshPadAt'] = pads
-    set_extras(out, nodes=measured(read_glb(out)[0], rig, flesh),
-               animations=strokes)
+    doc = read_glb(out)[0]
+    meshes = {}
+    if body.data.shape_keys:
+        # Blender names the shapes in the mesh's extras; their keys go beside.
+        meshes[doc['meshes'][0]['name']] = {**doc['meshes'][0]['extras'],
+                                            'correctiveKeys': corrective_keys(rig)}
+    set_extras(out, nodes=measured(doc, rig, flesh), meshes=meshes, animations=strokes)
     doc, binary = read_glb(out)
     stats.update(validate_output(doc, binary))
     stats['regionalTriangles'] = regional_triangles(body)
