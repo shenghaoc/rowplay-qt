@@ -6,8 +6,9 @@
 //!
 //! The web decodes in the browser (`DOMParser`, `DataView`, `File`); here the
 //! parsers consume byte slices with Studio's hardening — bounded file size
-//! and sample count, quoted CSV read by the `csv` crate, a namespace-insensitive TCX
-//! scanner that rejects DTDs, and a structurally validated FIT decoder —
+//! and sample count, quoted CSV read by the `csv` crate, a namespace-insensitive
+//! TCX reader over `quick-xml` that rejects DTDs, and a structurally validated
+//! FIT decoder —
 //! plus Studio's trace normalisation (sort, one sample per timestamp, no
 //! backward distance, zero-based time). No I/O: the platform layer reads the
 //! bytes.
@@ -579,12 +580,15 @@ mod csv {
 
 // ── TCX (Garmin Training Center XML) ────────────────────────────────────────
 
-/// Namespace-insensitive TCX decoder implemented as a hand-rolled element
-/// stack scanner (the core must stay dependency-free). Rejects DOCTYPE /
-/// entity declarations, multiple roots and unbalanced tags; skips comments,
-/// processing instructions and CDATA; treats timezone-less ISO timestamps as
-/// UTC (web behaviour + Studio's structural hardening).
+/// Namespace-insensitive TCX decoder over `quick-xml`'s event reader, which
+/// expands no entities beyond XML's own and never reads a DTD. On top of it,
+/// Studio's structural hardening: a DOCTYPE, a second root or an unclosed
+/// element fails the file. Timezone-less ISO timestamps are UTC (web
+/// behaviour).
 mod tcx {
+    use quick_xml::Reader;
+    use quick_xml::events::Event;
+
     use crate::datetime::parse_instant_millis;
 
     use super::{RawSample, RivalParseError};
@@ -599,10 +603,6 @@ mod tcx {
 
     pub fn parse(data: &[u8], sample_limit: usize) -> Result<Vec<RawSample>, RivalParseError> {
         let text = decode_text(data);
-        if contains_ascii_case_insensitive(&text, "<!doctype") {
-            return Err(RivalParseError::Malformed);
-        }
-
         let mut scanner = Scanner::new(&text);
         let mut samples: Vec<RawSample> = Vec::new();
         let mut root_count = 0_usize;
@@ -614,7 +614,7 @@ mod tcx {
         let mut element_stack: Vec<String> = Vec::new();
 
         loop {
-            match scanner.next_token() {
+            match scanner.next_token()? {
                 Some(Token::Open { name, self_closing }) => {
                     if element_stack.is_empty() {
                         root_count += 1;
@@ -636,6 +636,8 @@ mod tcx {
                         }
                     } else if name == "trackpoint" {
                         pending = None;
+                        current_element = None;
+                        text_buffer.clear();
                     }
                 }
                 Some(Token::Text(chunk)) => {
@@ -650,8 +652,8 @@ mod tcx {
                         }
                         _ => return Err(RivalParseError::Malformed),
                     }
-                    let value = text_buffer.trim().to_string();
                     if let Some(point) = pending.as_mut() {
+                        let value = text_buffer.trim().to_string();
                         match name.as_str() {
                             "time" => point.time = (!value.is_empty()).then_some(value),
                             "distancemeters" => point.distance = finite_double(&value),
@@ -713,19 +715,6 @@ mod tcx {
         String::from_utf8_lossy(data).into_owned()
     }
 
-    /// ASCII-case-insensitive substring search without allocating a lowered
-    /// copy of the whole (possibly 25 MiB) document.
-    fn contains_ascii_case_insensitive(haystack: &str, needle: &str) -> bool {
-        let haystack = haystack.as_bytes();
-        let needle = needle.as_bytes();
-        if needle.is_empty() || haystack.len() < needle.len() {
-            return false;
-        }
-        haystack
-            .windows(needle.len())
-            .any(|window| window.eq_ignore_ascii_case(needle))
-    }
-
     #[derive(Default)]
     struct PendingTrackpoint {
         time: Option<String>,
@@ -785,166 +774,57 @@ mod tcx {
         Ignored,
     }
 
-    /// Minimal XML tokenizer over the decoded text: element names are
-    /// lowercased local names (prefix stripped), attributes skipped with
-    /// quote awareness, comments / PIs / CDATA skipped, and the five
-    /// predefined entities decoded in text.
+    /// The document as the tokens the trackpoint reader needs: element names
+    /// are lowercased local names (prefix stripped), text has XML's
+    /// predefined and character references resolved, and comments,
+    /// processing instructions and the declaration are ignored.
     struct Scanner<'a> {
-        chars: Vec<char>,
-        position: usize,
-        _text: &'a str,
+        reader: Reader<&'a [u8]>,
     }
 
     impl<'a> Scanner<'a> {
         fn new(text: &'a str) -> Self {
-            let trimmed = text.trim_start_matches('\u{feff}');
             Scanner {
-                chars: trimmed.chars().collect(),
-                position: 0,
-                _text: text,
+                reader: Reader::from_str(text.trim_start_matches('\u{feff}')),
             }
         }
 
-        fn next_token(&mut self) -> Option<Token> {
-            if self.position >= self.chars.len() {
-                return None;
-            }
-            if self.chars[self.position] != '<' {
-                // Text run until the next '<'.
-                let mut raw = String::new();
-                while self.position < self.chars.len() && self.chars[self.position] != '<' {
-                    raw.push(self.chars[self.position]);
-                    self.position += 1;
+        fn next_token(&mut self) -> Result<Option<Token>, RivalParseError> {
+            let event = self
+                .reader
+                .read_event()
+                .map_err(|_| RivalParseError::Malformed)?;
+            Ok(Some(match event {
+                // Studio refuses any DTD outright.
+                Event::DocType(_) => return Err(RivalParseError::Malformed),
+                Event::Start(start) => Token::Open {
+                    name: start.local_name().as_ref().to_lowercase(),
+                    self_closing: false,
+                },
+                Event::Empty(start) => Token::Open {
+                    name: start.local_name().as_ref().to_lowercase(),
+                    self_closing: true,
+                },
+                Event::End(end) => Token::Close {
+                    name: end.local_name().as_ref().to_lowercase(),
+                },
+                Event::Text(text) => Token::Text(text.xml10_content().into_owned()),
+                Event::CData(data) => Token::Text(data.xml10_content().into_owned()),
+                Event::GeneralRef(reference) => {
+                    let resolved = match reference.resolve_char_ref() {
+                        Ok(Some(character)) => Some(character.to_string()),
+                        Ok(None) => quick_xml::escape::resolve_predefined_entity(&reference)
+                            .map(str::to_owned),
+                        Err(_) => None,
+                    };
+                    // Any other reference stays as written, so the field it
+                    // sits in reads as text, not a number.
+                    Token::Text(resolved.unwrap_or_else(|| format!("&{};", &*reference)))
                 }
-                return Some(Token::Text(decode_entities(&raw)));
-            }
-            // Markup: skip '<'.
-            self.position += 1;
-            if self.position >= self.chars.len() {
-                return Some(Token::Ignored);
-            }
-            match self.chars[self.position] {
-                '/' => {
-                    self.position += 1;
-                    let name = self.read_name();
-                    self.skip_past('>');
-                    Some(Token::Close { name })
-                }
-                '!' => {
-                    if self.starts_with("!--") {
-                        self.skip_sequence("-->");
-                    } else if self.starts_with("![CDATA[") {
-                        self.skip_sequence("]]>");
-                    } else {
-                        // DOCTYPE and friends were already rejected; any
-                        // other declaration ends at '>'.
-                        self.skip_past('>');
-                    }
-                    Some(Token::Ignored)
-                }
-                '?' => {
-                    self.skip_sequence("?>");
-                    Some(Token::Ignored)
-                }
-                _ => {
-                    let name = self.read_name();
-                    // Scan attributes with quote awareness, detecting '/>'.
-                    let mut self_closing = false;
-                    loop {
-                        // Skip whitespace.
-                        while self.position < self.chars.len()
-                            && self.chars[self.position].is_whitespace()
-                        {
-                            self.position += 1;
-                        }
-                        if self.position >= self.chars.len() {
-                            break;
-                        }
-                        match self.chars[self.position] {
-                            '>' => {
-                                self.position += 1;
-                                break;
-                            }
-                            '/' => {
-                                self.position += 1;
-                                if self.position < self.chars.len()
-                                    && self.chars[self.position] == '>'
-                                {
-                                    self.position += 1;
-                                    self_closing = true;
-                                    break;
-                                }
-                            }
-                            '"' | '\'' => {
-                                let quote = self.chars[self.position];
-                                self.position += 1;
-                                while self.position < self.chars.len()
-                                    && self.chars[self.position] != quote
-                                {
-                                    self.position += 1;
-                                }
-                                self.position += 1;
-                            }
-                            _ => {
-                                self.position += 1;
-                            }
-                        }
-                    }
-                    Some(Token::Open { name, self_closing })
-                }
-            }
+                Event::Eof => return Ok(None),
+                Event::Comment(_) | Event::Decl(_) | Event::PI(_) => Token::Ignored,
+            }))
         }
-
-        fn read_name(&mut self) -> String {
-            let mut name = String::new();
-            while self.position < self.chars.len() {
-                let c = self.chars[self.position];
-                if c.is_whitespace() || c == '>' || c == '/' {
-                    break;
-                }
-                name.push(c);
-                self.position += 1;
-            }
-            local_name(&name).to_lowercase()
-        }
-
-        fn skip_past(&mut self, terminator: char) {
-            while self.position < self.chars.len() && self.chars[self.position] != terminator {
-                self.position += 1;
-            }
-            self.position += 1;
-        }
-
-        fn skip_sequence(&mut self, sequence: &str) {
-            let needle: Vec<char> = sequence.chars().collect();
-            while self.position < self.chars.len() {
-                if self.chars[self.position..].starts_with(&needle) {
-                    self.position += needle.len();
-                    return;
-                }
-                self.position += 1;
-            }
-        }
-
-        fn starts_with(&self, prefix: &str) -> bool {
-            let needle: Vec<char> = prefix.chars().collect();
-            self.chars[self.position..].starts_with(&needle)
-        }
-    }
-
-    fn local_name(qualified: &str) -> &str {
-        qualified.rsplit(':').next().unwrap_or(qualified)
-    }
-
-    fn decode_entities(raw: &str) -> String {
-        if !raw.contains('&') {
-            return raw.to_string();
-        }
-        raw.replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&apos;", "'")
-            .replace("&amp;", "&")
     }
 }
 
@@ -1460,6 +1340,31 @@ mod tests {
         assert!(parse_rival_file(mismatched.as_bytes(), "bad.tcx").is_err());
         let two_roots = "<a></a><b></b>";
         assert!(parse_rival_file(two_roots.as_bytes(), "tworoots.tcx").is_err());
+    }
+
+    #[test]
+    fn tcx_reads_references_and_cdata_in_values() {
+        // A character reference, a predefined entity elsewhere, a CDATA value
+        // and a comment between trackpoints.
+        let text = r#"<?xml version="1.0"?>
+<TrainingCenterDatabase><Notes>A &amp; B</Notes>
+<Trackpoint><Time>2024-01-01T00:00:00Z</Time><DistanceMeters>&#48;</DistanceMeters></Trackpoint>
+<!-- a comment -->
+<Trackpoint><Time>2024-01-01T00:00:10Z</Time><DistanceMeters><![CDATA[50]]></DistanceMeters></Trackpoint>
+</TrainingCenterDatabase>"#;
+        let trace = parse_rival_file(text.as_bytes(), "refs.tcx").unwrap();
+        assert_eq!(trace.strokes.len(), 2);
+        assert!((trace.strokes[1].d - 50.0).abs() < 1e-9);
+        // An unclosed root fails the file.
+        let unclosed = "<TrainingCenterDatabase><Trackpoint></Trackpoint>";
+        assert!(parse_rival_file(unclosed.as_bytes(), "unclosed.tcx").is_err());
+        // So does XML that is not well formed anywhere in the file: a bare
+        // `&` in the notes, which the old scanner read as text.
+        let bare = text.replace("A &amp; B", "A & B");
+        assert_eq!(
+            parse_rival_file(bare.as_bytes(), "bare.tcx").err(),
+            Some(RivalParseError::Malformed)
+        );
     }
 
     #[test]
