@@ -281,6 +281,11 @@ shapes derived again and the hero fit and deformation re-measured
       eight more primitives, each drawn with the material of the role
       `OutfitRegion::role` gives for the sport. Cuts: the armholes, the
       short sleeves' hems and the headband's edges.
+- [x] Hair and collar: a hairline cut along one drawn line, with
+      sideburns and a lower nape, the cap's lip smoothed away and 5 mm of
+      volume at the same height; one collar band on the mesh's own edge
+      rings (2026-12-12). The waist's and legs' hems were clean rows
+      already; the shoes are not changed.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;

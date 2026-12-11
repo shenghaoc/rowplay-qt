@@ -925,3 +925,76 @@ Export record (2026-12-12, an outfit per sport).
   validation accept it (`cargo xtask blender athlete`).
 - `cargo xtask hero-fit` and `print_the_deformation_table` read as they
   did for the rower's build, every row.
+
+Modelled source review record (2026-12-12, hair and collar). Made by hand
+in Blender 5.3.0 through its MCP bridge: edit mode on `rowplayAthlete`
+with the Basis key active, one step at a time with a look at the viewport
+between steps. The steps and the operators' log are on the branch
+`explore/athlete-silhouette` under `explore/athlete-silhouette/author/`
+(`03_hair_hems.py`). The hair and the collar were made on the sleeveless
+suit, after the armholes (`02_unisuit.py`) and before the owner decided
+on an outfit per sport. The outfit regions' step (`02b_outfits.py`) was
+then made again on the result, so this file's sleeve hems, limb regions
+and vertex positions outside the head are those of the outfits above, and
+its headband is cut on the new hair.
+
+- Hair, before: a coarse cap of 383 quads hanging over the head's fine
+  mesh with a lip up to 30 mm deep; its border was that lip's stepped edge.
+- The hairline is one line drawn in the side view and cut through both
+  sides with Knife Project: level over the forehead just under the old
+  border, a sideburn point in front of each ear, over the ear, and a nape
+  line 0.03 m lower than before. Four gaps the knife left (4 to 17 mm) are
+  closed with Connect Vertex Path. The loop is closed, 191 edges when cut.
+- The 178 skin faces between the old cap and the loop are assigned the
+  hair material. The lip is smoothed away (Smooth Vertices on the cap's
+  two lowest rows and the band under them), the hair is fattened 5 mm
+  with a 15 mm falloff from the loop, and the ridge that leaves is
+  smoothed. The loop's vertices and the crown's top do not move: the
+  athlete's height is 1.875996 m as before.
+- Collar, before: the trim was a band at the sides and the back with a
+  torn border, and the fabric met the skin in steps at the front.
+- The collar uses the closed edge rings the mesh has round the base of
+  the neck, 8 mm apart, and no cut. The second ring is the neckline: the
+  232 fabric and trim faces inside it are assigned the skin material. The
+  two face rings outside it (242 faces) are assigned the trim material,
+  one band 16 mm wide all the way round. The 36 old trim faces outside
+  the band are assigned the fabric material.
+- The waist's and the legs' hems are single rows of faces already and
+  are not changed. The shoes are not changed.
+- Clean-up of the cut, each because the tools refused the file without
+  it: three points the knife left on no face are deleted (Delete Loose);
+  the 106 new vertices the knife gave no weights take the mean of their
+  weighted neighbours' (the head's and the neck's); 25 face corners of
+  the white albedo the cut left at 1.0000001 are set to 1; two of the
+  loop's vertices 0.05 mm apart are merged (Merge by Distance, 0.2 mm, on
+  the new vertices only); and the cut's 107 faces of more than four
+  vertices are triangulated (Beauty).
+- The hair and the collar add 187 vertices and 374 triangles. The
+  headband's lower edge is longer on the new hair than on the old cap
+  (142 edges against 84), which adds 112 more: 49,900 against the 60,000
+  target, 486 more than before. Triangles by role, before to after: skin
+  6,765 to 7,258, fabric 5,091 to 4,569, hair 537 to 830, trim 1,202 to
+  1,256, the headband 245 to 102 on the brow and 373 to 684 on the hair;
+  the others are unchanged.
+- Before: 2,380,516 bytes, SHA-256
+  `3f32b166fa367f15834c1365aa8354543a2de86dfa009376eb8739457b53cc40`.
+- After, with the eight shapes derived again by
+  `tools/blender/athlete_correctives.py`: 2,406,051 bytes, SHA-256
+  `81a3380ecb966477e6978745d15131d2f6babfb02ca17467a8178929e975e6b4`.
+- Before the regions' cuts, 270 pairs of faces crossed against the
+  sleeveless suit's 287: the lip's are gone.
+- Only vertices of hair faces moved. The bones, the vertex groups' names,
+  the shape keys' names, the materials, the modifiers, the objects, the
+  body's custom properties, the images and the units are identical.
+
+Export record (2026-12-12, hair and collar).
+
+- The GLB is 2,324,024 bytes, SHA-256
+  `b4c560ecad24c165c81a256c845c25f0ecdbd8deef15f311c1d7f05fff86e6ed`:
+  30,816 bytes more than before, 49,900 triangles, 53 joints, eight shapes.
+- The repeat export is byte-identical and the replay's athlete and solver
+  validation accept it (`cargo xtask blender athlete`).
+- `cargo xtask hero-fit`: every bounded row keeps its value and verdict.
+  The unbounded "skin top above the seat" reads 1 mm lower at three
+  phases: the lip's faces were skin and are hair now.
+- `print_the_deformation_table` reads as it did before, every row.
