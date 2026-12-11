@@ -623,7 +623,9 @@ The earlier entries record 0.2 observations unless updated here.
   structure. The three constant-size chunk calls flagged by pinned Clippy
   use `as_chunks::<N>()`, available in Rust 1.88, retaining the previous
   ignored-remainder behavior. No `chunks_exact_to_as_chunks` allowance is
-  configured because Clippy 1.88 does not recognize that lint.
+  configured because Clippy 1.88 does not recognize that lint. (The MSRV job
+  and its check were removed on 2026-12-12, when the MSRV became the pinned
+  toolchain.)
 
 Validation on macOS/Apple silicon, Rust 1.98.1 and Qt 6.11.2:
 

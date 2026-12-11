@@ -62,8 +62,9 @@ acceptance tests and stating every output it changes.
 
 Kept, with the reason (revisit when the reason goes):
 
-- `rowplay-platform::logging`'s rotating file: `flexi_logger` needs Rust
-  1.91, above the MSRV. `file-rotate` (0.9.0) builds on it but does not keep
+- `rowplay-platform::logging`'s rotating file: `flexi_logger` was left out
+  because it needs Rust 1.91, above the MSRV then. The MSRV is higher now,
+  so it is due a fresh look. `file-rotate` (0.9.0) builds on it but does not keep
   the file's guarantees: it counts its own writes rather than reading the
   file's length, which two app instances sharing the folder need; its byte
   limit splits a line across two files; it asserts, and so panics, when a
@@ -602,11 +603,10 @@ were delivered together as the bootstrap PR.
 
 ## Bridge maintenance (2026-09-26)
 
-Qt Bridge for Rust is pinned to 0.4.1 (0.3.0 until 2026-12-02, qt-bridges-notes #24); Rust MSRV is 1.88. It builds and runs
+Qt Bridge for Rust is pinned to 0.4.1 (0.3.0 until 2026-12-02, qt-bridges-notes #24); Rust MSRV is 1.100.1. It builds and runs
 against Qt 6.12.1 with no source change. Manual `RowPlay`
 1.0 singleton registration and the existing worker/frame paths are retained.
-The MSRV check is now `MSRV (Qt-free crates)`, with no version in its name,
-and the macOS App job verifies the CXX generator alignment before it builds.
+The macOS App job verifies the CXX generator alignment before it builds.
 See [bridge migration notes](qt-bridges-notes.md#21-migration-to-qtbridge-030-2026-09-26)
 for source references, lockfile alignment and validation. The phase records
 below retain their original toolchain history.
@@ -617,7 +617,7 @@ Dependabot checks Cargo dependencies weekly for the complete root workspace
 and shared `Cargo.lock`, and GitHub Actions weekly across `.github/workflows/`.
 There is no separate fuzz workspace or per-crate updater. The Actions updater
 excludes only `dtolnay/rust-toolchain`: its refs select the Rust toolchains,
-including MSRV, and are deliberately synchronized by hand with the local and
+and are deliberately synchronized by hand with the local and
 release pins. Dependency and other action updates remain subject to PR review
 and CI; the exact qtbridge pin is retained until a deliberate upgrade.
 
@@ -692,7 +692,7 @@ Status: delivered (this PR).
   (2026-09-24: a docs-only pull request skips the app build and test steps
   and the step-529 job, while the app jobs still report their required
   checks, and a newer push cancels the run it supersedes; `docs/ci-and-releases.md`. 2026-09-26: a docs-only pull request, now also
-  one that edits a tool README, runs no Rust, Qt, MSRV or visual gate at
+  one that edits a tool README, runs no Rust, Qt or visual gate at
   all; the Qt-free job keeps its `git diff --check` and the other required
   jobs report a notice. `ASSET_PROVENANCE.md`, which the asset tests read,
   is code. The classifier and its cases live in `tools/ci/` 2026-12-02: the app runs in two parallel worker jobs,

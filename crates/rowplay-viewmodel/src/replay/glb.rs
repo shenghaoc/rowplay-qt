@@ -347,10 +347,7 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Glb, AssetError> {
     check_channel_targets(document.as_json())?;
     Ok(Glb {
         document,
-        blob: glb
-            .bin
-            .map(std::borrow::Cow::into_owned)
-            .unwrap_or_default(),
+        blob: glb.bin.map_or_default(std::borrow::Cow::into_owned),
     })
 }
 

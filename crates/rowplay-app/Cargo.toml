@@ -44,8 +44,11 @@ percent-encoding.workspace = true
 rowplay-core.workspace = true
 rowplay-viewmodel.workspace = true
 serde_json.workspace = true
+
 # The other half of the CXX ABI pin above: cxx-gen 0.7.N beside cxx 1.0.N,
-# same patch number, bumped together.
+# same patch number, bumped together. Nothing here uses the crate; `cfg(false)`
+# says it only constrains resolution (Cargo's `unused_dependencies` lint).
+[target.'cfg(false)'.build-dependencies]
 cxx-gen = "=0.7.198"
 
 [lints]

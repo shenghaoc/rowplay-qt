@@ -108,7 +108,8 @@ fn athlete(sha: &str) -> Result<ExitCode> {
         command
             .args(["--", "--source-sha256", sha, "--output"])
             .arg(stage.join(ATHLETE_GLB));
-        run_to_end(&mut command)?;
+        // A failed run is the `Err`; the `Ok` code is always success.
+        let _ = run_to_end(&mut command)?;
     }
     let read =
         |path: &Path| std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()));

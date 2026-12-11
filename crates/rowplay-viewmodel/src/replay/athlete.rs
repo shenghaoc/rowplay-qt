@@ -607,8 +607,7 @@ fn measured<T: serde::de::DeserializeOwned>(
     let extras = nodes
         .iter()
         .find(|node| node.name == name)
-        .map(|node| node.extras.clone())
-        .unwrap_or_default();
+        .map_or_default(|node| node.extras.clone());
     serde_json::from_value(Value::Object(extras)).map_err(|error| AthleteError::Measurement {
         side,
         what,

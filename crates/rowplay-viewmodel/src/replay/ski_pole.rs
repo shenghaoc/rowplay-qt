@@ -97,9 +97,9 @@ pub fn strap_top(grip: &MeshTriangles) -> Result<f64, AssetError> {
         }
     }
     let mut parts = std::collections::BTreeMap::<usize, Vec<[f64; 3]>>::new();
-    for at in 0..count {
+    for (at, &position) in grip.positions.iter().enumerate().take(count) {
         let part = root(&mut parent, at);
-        parts.entry(part).or_default().push(grip.positions[at]);
+        parts.entry(part).or_default().push(position);
     }
     let rings: Vec<f64> = parts
         .values()

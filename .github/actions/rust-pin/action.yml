@@ -18,9 +18,8 @@ runs:
       run: |
         echo "before:"
         rustup toolchain list
-        # The active toolchain is the job's pin: rust-toolchain.toml, or
-        # RUSTUP_TOOLCHAIN in the MSRV job. rustc resolves (and if need be
-        # installs) it first.
+        # The active toolchain is the pin in rust-toolchain.toml. rustc
+        # resolves (and if need be installs) it first.
         rustc --version
         keep="$(rustup show active-toolchain | cut -d' ' -f1)"
         rustup toolchain list | cut -d' ' -f1 | grep -vxF "$keep" | xargs -r -n1 rustup toolchain uninstall

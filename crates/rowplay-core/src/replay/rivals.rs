@@ -129,8 +129,7 @@ pub fn parse_rival_file(data: &[u8], file_name: &str) -> Result<ParsedTrace, Riv
     let last_component = last_path_component(file_name);
     let extension = last_component
         .rsplit_once('.')
-        .map(|(_, ext)| ext.to_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|(_, ext)| ext.to_lowercase());
 
     // A recognized payload is stronger evidence than a filename hint.
     let raw = if fit::has_plausible_signature(data) {
