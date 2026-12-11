@@ -213,7 +213,12 @@ def tints(mesh, rig, joint_name):
     from mathutils import Vector
     from mathutils.kdtree import KDTree
     face_sets = mesh.attributes['.sculpt_face_set']
-    roles = [m.name for m in mesh.materials]
+    # An outfit region (ADR 0026) is tinted as what it is on the body: the
+    # headband's part on the hair as hair, and every other region as skin.
+    roles = [m.name if not m.name.startswith('athlete-region-') else
+             'athlete-hair' if m.name == 'athlete-region-headband-hair' else
+             'athlete-trim' if m.name == 'athlete-region-thigh-hem' else 'athlete-skin'
+             for m in mesh.materials]
     of_role = defaultdict(set)
     sets_of = defaultdict(lambda: defaultdict(int))
     for p in mesh.polygons:

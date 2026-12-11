@@ -594,7 +594,8 @@ Item {
                 }
 
                 // The athlete's materials keep its authored PBR values
-                // (build.rs binds them); the palette gives their colours.
+                // (build.rs binds them); the palette gives their colours,
+                // and the sport its outfit (ADR 0026).
                 Athlete {
                     id: athlete
                     skinColor: Theme.replaySkin
@@ -605,6 +606,7 @@ Item {
                     trimColor: Theme.replayTrim
                     eyeColor: Theme.replayEye
                     faceDetailColor: Theme.replayFaceDetail
+                    sport: Replay.sportIndex
                     visible: Replay.loadState !== "error"
                 }
             }
@@ -671,6 +673,7 @@ Item {
                     trimColor: Theme.replayTrim
                     eyeColor: Theme.replayEye
                     faceDetailColor: Theme.replayFaceDetail
+                    sport: Replay.sportIndex
                     ghost: true
                     visible: Replay.hasGhost && Replay.loadState !== "error"
                 }

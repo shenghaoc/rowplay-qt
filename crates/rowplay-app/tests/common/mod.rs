@@ -233,8 +233,8 @@ pub fn shape_region(log: &str, name: &str) -> Vec<(f64, f64)> {
 /// of the same frame: `rest` as the walk posed
 /// the athlete, and `forced` with the two shoulder shapes' weights forced
 /// (ADR 0025). Those are the model's seventh and eighth shapes and move
-/// only the shirt, a primitive past the first, so twins that do not differ
-/// mean Qt no longer drives the shirt from the list's seventh and eighth
+/// only the upper sleeves, a primitive past the first, so twins that do not
+/// differ mean Qt no longer drives it from the list's seventh and eighth
 /// entries. It shows nothing about the other six shapes or primitives.
 ///
 /// `region` holds where the shapes' vertices are on screen

@@ -917,7 +917,57 @@ fn qml_object_id(object: &str, indent: usize) -> &str {
     id
 }
 
-/// Bind the athlete's eight material roles declaratively. The PBR values
+/// Draw each outfit region with a role's material (ADR 0026). balsam writes
+/// a material for the region's glTF material; it is removed, and the
+/// region's entry in the model's `materials` becomes the material of the
+/// role `OutfitRegion::role` gives for the root's `sport`. So a region has
+/// that role's colour, PBR values and ghost opacity, and the eight role
+/// materials stay the athlete's only materials.
+fn bind_outfit_regions(qml: &mut String, root: &str, material_of: &[(&str, String)]) {
+    use rowplay_core::models::Sport;
+    use rowplay_viewmodel::replay::outfit::OUTFIT_REGIONS;
+    for region in OUTFIT_REGIONS {
+        let name = format!("        objectName: \"{}\"\n", region.as_id());
+        assert_eq!(qml.matches(&name).count(), 1, "region {}", region.as_id());
+        let named = qml.find(&name).expect("counted above");
+        let start = qml[..named]
+            .rfind("    PrincipledMaterial {\n")
+            .expect("a material block");
+        let end = start + qml[start..].find("    }\n").expect("material block end") + 6;
+        assert!(named < end, "{} names a material", region.as_id());
+        let id = qml_object_id(&qml[start..end], 8).to_owned();
+        qml.replace_range(start..end, "");
+        let worn = Sport::ALL.map(|sport| {
+            let role = region.role(sport).as_id();
+            let (_, material) = material_of
+                .iter()
+                .find(|(of, _)| *of == role)
+                .expect("an outfit region takes an athlete role");
+            material.as_str()
+        });
+        // What is left of the id is its entry in the model's materials.
+        let entry = |last: &str| format!("                {id}{last}\n");
+        let last = if qml.contains(&entry(",")) { "," } else { "" };
+        assert_eq!(
+            qml.matches(&id).count(),
+            1,
+            "region {} is used once",
+            region.as_id()
+        );
+        assert!(qml.contains(&entry(last)), "region {}", region.as_id());
+        *qml = qml.replace(
+            &entry(last),
+            &format!(
+                "                [{}][{root}.sport]{last}\n",
+                worn.join(", ")
+            ),
+        );
+    }
+}
+
+/// Bind the athlete's eight material roles declaratively, and draw each
+/// outfit region with the material of the role it has in the sport (ADR
+/// 0026). The PBR values
 /// stay the reviewed asset's; the scene supplies the colours from its
 /// palette (so the athlete follows the light and dark schemes) and the
 /// ghost's opacity, through properties on the generated component. No
@@ -934,8 +984,11 @@ fn bind_athlete_materials(path: &Path) {
         .collect::<Vec<_>>();
     assert_eq!(roots, ["Node {"], "the athlete's root object");
     let root = qml_object_id(&qml, 4).to_owned();
-    let mut properties = String::from("    property bool ghost: false\n");
+    let mut properties = String::from(
+        "    property bool ghost: false\n    // The sport's index in `Sport::ALL`: it chooses the outfit.\n    required property int sport\n",
+    );
     use rowplay_viewmodel::replay::{athlete::MATERIAL_ROLES, materials::MaterialRole};
+    let mut material_of = Vec::with_capacity(MATERIAL_ROLES.len());
     for role in MATERIAL_ROLES.map(MaterialRole::as_id) {
         let suffix = role.strip_prefix("athlete-").expect("an athlete role");
         let property = if suffix == "face-detail" {
@@ -995,12 +1048,14 @@ fn bind_athlete_materials(path: &Path) {
             );
         }
         qml.replace_range(start..end, &block);
+        material_of.push((role, material.clone()));
         writeln!(
             properties,
             "    required property color {property}Color\n    readonly property Material {property}Material: {material}"
         )
         .expect("format material property");
     }
+    bind_outfit_regions(&mut qml, &root, &material_of);
     assert_eq!(qml.matches("PrincipledMaterial {").count(), 8);
     properties.push_str(&bind_corrective_shapes(&mut qml));
     let id = format!("\n    id: {root}\n");

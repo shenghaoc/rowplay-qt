@@ -11,7 +11,8 @@
 //! course is placed from ([`instance_table`]); Blender Phase 5.4 the athlete's loader
 //! ([`athlete`]), which reads its skeleton from the GLB, its clip-free body
 //! solver ([`body`], ADR 0022) and the rig's contact targets it closes on
-//! ([`pose`]). [`race`] holds the race being replayed: the player, an
+//! ([`pose`]) and what it wears in each sport ([`outfit`], ADR 0026).
+//! [`race`] holds the race being replayed: the player, an
 //! optional rival, and the rule that both are of one sport (#218).
 //!
 //! Everything here is Qt-free data and validation: the app crate's `Replay`
@@ -33,6 +34,7 @@ pub mod grip_surface;
 pub mod hud;
 pub mod instance_table;
 pub mod materials;
+pub mod outfit;
 pub mod palette;
 pub mod pose;
 pub mod race;
