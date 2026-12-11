@@ -168,6 +168,9 @@ mapping, not a contrast theme) and
 `ROWPLAY_SMOKE_SCREENSHOT_DIR` saves per-screen PNGs during the gate walk;
 these are plain environment reads, documented overrides that change nothing
 but the look (the screenshot directory is used only by the gate walk).
+`ROWPLAY_WATER_EFFECTS=off` is one more: it turns the replay's wake, catch
+spray and drive mist off (Blender Phase 7), for fit and contact evidence that
+water must not cover. The Low tier and reduce motion draw none either.
 `ROWPLAY_GATE_NO_WINDOW_MANAGER=1` tells the gate test that the xcb display has no window
 manager (Xvfb), so the keyboard contract's "window not active" skip is accepted; without it
 that skip fails the test, on a real X11 desktop too (it is read by the test, not the app).
@@ -223,7 +226,9 @@ hooks it is compiled out of release builds.
   cancels a fourth (issue #77), then the replay:
   all three sports plus the ghost, the SkiErg's two twin grabs (the venue's
   instanced draws hidden, and the athlete's shoulder shapes forced: ADR
-  0025), tier cycling and, with CI's
+  0025), tier cycling, the water walk (the rower and a rival played into the
+  drive and paused for `water-row-middrive`, then the check that the paused
+  replay stops presenting frames, Blender Phase 7) and, with CI's
   `ROWPLAY_PHASE_SHOTS=1` / `ROWPLAY_PHASE_CLOSEUPS=1`, the phase shots,
   their close-ups (plus a blade-lens twin of each rower shot,
   `phase-row-*-blades`) and the step-529 strip.
@@ -950,8 +955,11 @@ push costs a CI round of about five minutes with warm caches.
   shadow and tile checks). The smoke capture has no bound: its cube turns
   every frame, so identical runs differ (20–26 k px on CI). With the
   quality governor running, a 3D capture can also land on another tier
-  (4–5 % of pixels, delta ~200): that is content, not noise. The bounds
-  hold for Xvfb + llvmpipe; the one macOS reference is a single pair of
+  (4–5 % of pixels, delta ~200): that is content, not noise. The `water-*`
+  captures have no bound either: their wake and spray are Qt particles,
+  random and timed by the wall clock, so two runs differ even with the
+  gate's fixed seed; the gate judges each against its effects-off twin
+  instead. The bounds hold for Xvfb + llvmpipe; the one macOS reference is a single pair of
   native walks on the same `main` (cocoa + Metal, spec T10.8): at most
   664 px on a 2D screen and 144 px on a 3D capture, every difference at
   delta 1. That is one pair, not a bound.

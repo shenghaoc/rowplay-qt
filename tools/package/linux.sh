@@ -179,6 +179,10 @@ export LDAI_OUTPUT="$DIST/$OUTPUT_NAME" OUTPUT="$DIST/$OUTPUT_NAME"
     ${DEPLOY_DEPS[@]+"${DEPLOY_DEPS[@]}"} --plugin qt --output appimage)
 [ -f "$APPDIR/usr/plugins/imageformats/libqsvg.so" ] || { echo "AppImage missing Qt Svg image plugin" >&2; exit 1; }
 [ -n "$(find "$APPDIR/usr/lib" -maxdepth 1 -name 'libQt6Svg.so*' -print -quit)" ] || { echo "AppImage missing Qt Svg library" >&2; exit 1; }
+# The replay's wake and spray are Qt Quick 3D Particles (Blender Phase 7):
+# the module's QML plugin and its library must both be in the package.
+[ -n "$(find "$APPDIR/usr/qml/QtQuick3D/Particles3D" -name '*particles3dplugin*' -print -quit 2>/dev/null)" ] || { echo "AppImage missing the QtQuick3D.Particles3D plugin" >&2; exit 1; }
+[ -n "$(find "$APPDIR/usr/lib" -maxdepth 1 -name 'libQt6Quick3DParticles.so*' -print -quit)" ] || { echo "AppImage missing the Qt Quick 3D Particles library" >&2; exit 1; }
 [ -f "$DIST/$OUTPUT_NAME" ] || { echo "linuxdeploy produced no $OUTPUT_NAME in $DIST" >&2; ls -la "$DIST" >&2; exit 1; }
 
 # 4. it starts on its own (xcb; under Xvfb + software Mesa when headless)

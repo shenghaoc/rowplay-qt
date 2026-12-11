@@ -11,11 +11,12 @@ procedural versus modelled Blender source of truth;
 [ADR 0002](../../../docs/decisions/0002-gpl-3-licence-and-asset-provenance.md)
 governs licensing and provenance.
 
-Status: Phase 7.0 (audit and plan) complete; no effect is implemented. The
-audit, the design, the values read from the web's source and the acceptance
-criteria are in [design.md](design.md). Phases 5 and 6 are complete and
-merged, so the phase runs against the accepted hero system (ADR 0017
-decision 6, owner decision 2026-12-11).
+Status: Phase 7.0 (audit and plan) and slice 7.1 (the RowErg's wake, catch
+spray and drive mist) are complete; 7.2 and 7.6 are not started. The audit,
+the design, the values read from the web's source and the acceptance criteria
+are in [design.md](design.md). Phases 5 and 6 are complete and merged, so
+the phase runs against the accepted hero system (ADR 0017 decision 6, owner
+decision 2026-12-11).
 
 Depends on: Blender Phases 1–6 (complete; the accepted hero system of
 [Phase 6](../blender-06-hero-fit/tasks.md) is on `main`) and the replay
@@ -85,7 +86,7 @@ Slice 7.6 re-verifies the rows marked yes against the accepted hero system.
   source, with what drives each, its geometry, material, lifetime and
   per-tier budget.
 - [x] Find where the port's budget numbers came from. Owner decision
-  (2026-12-07): adopt the web's values, as each tier's particle `maxAmount`.
+  (2026-12-07): adopt the web's values.
 - [x] Design the effects as Qt Quick 3D Particles (owner direction), and
   check `reset()`, `startTime`, positioned bursts and `paused` in a scratch
   scene first.
@@ -94,36 +95,54 @@ Slice 7.6 re-verifies the rows marked yes against the accepted hero system.
 
 ## 7.1 RowErg water: wake, catch spray and drive mist
 
-- [ ] Budgets: change `quality.rs` and its ceilings to the web's wake, spray
-  and per-catch values (design.md, section 5, from `renderer3d.ts:65-138`),
-  with the test's expected table written from those lines. Send all three
-  to QML in the tier settings. Update the `docs/parity-coverage.md` row and
-  item 7, and the source map.
-- [ ] Rust signals, with unit tests: a catch count per lane from
-  `catch_transitions`, the side, blade-in-water, the drive window for the
-  mist, the wake's emit rate and life span from the replay speed, and the
-  stamp positions for laying the trail after a seek.
-- [ ] Remove `ParticlePool` from `motion.rs`, with its test and its
-  re-export. Record in the source map that `catch_events` stays ported and
+- [x] Budgets: `quality.rs` and its ceilings hold the web's wake, spray and
+  per-catch values, with the test's expected table written from
+  `renderer3d.ts` lines 74–134. The tier settings send all three to QML.
+  `docs/parity-coverage.md` and the source map are updated.
+- [x] Rust signals, with unit tests (`rowplay_viewmodel::replay::water`): a
+  catch count from `catch_transitions`, the mist's window, each wake's emit
+  rate and life span from the replay speed, the trail to lay after a seek,
+  and whether the effects are on. Which side a blade is on is the scene's:
+  the emitter sits under the blade leaf.
+- [x] `ParticlePool` is removed from `motion.rs`, with its test and its
+  re-export. The source map records that `catch_events` stays ported and
   unused by the 3D scene.
-- [ ] QML: the particle systems of design.md, section 4, on the stern and
-  blade nodes, live and ghost, with `maxAmount` from the tier. Off at Low,
-  for BikeErg, under reduce motion and with `ROWPLAY_WATER_EFFECTS=off`
-  (documented in AGENTS.md beside the other look-only overrides). Paused
-  with the replay. On a seek: `reset()`, then lay the trail.
-- [ ] Colour from the theme's foam through `RowingStyle`.
-- [ ] Gate: the seed fixed; the checks of design.md, section 6; `water-*`
-  added to `tools/capture-diff.py`'s skipped names; the `water-row-*`
-  captures in both themes. The effects-off evidence views stay within the
-  capture bound of the base.
-- [ ] Packaging: each package script checks that the staged package holds
-  the Particles3D plugin and library; dispatch the release workflow on the
-  branch and link the three runs.
-- [ ] Baseline and cost: record the llvmpipe baseline from CI's Linux walk
-  job in design.md, section 6, and measure the frame time on the reference
-  machine, effects on against off. The Apple M5 check is run by whoever has
-  the machine.
-- [ ] Move this slice's rows to the source map's divergence table.
+- [x] QML: `WaterEffects.qml`, the particle system of design.md, section 4.
+  Each particle is allocated once, at the Ultra budget; the tier sets the
+  wake's life span and the burst count. Off at Low, for the other sports,
+  under reduce motion and with `ROWPLAY_WATER_EFFECTS=off` (documented in
+  AGENTS.md). The system exists only while the replay plays and for a
+  second after, because Qt redraws the window on every frame while one
+  exists; a seek drops it, and the next playing frame makes a new one and
+  lays the trail.
+- [x] The spray takes the theme's foam (`Replay.foamColor`), tested against
+  `renderer.ts:92,118`. The wake is white in both themes, as the web's is
+  (`renderer3d.ts:646`).
+- [x] The wake reads at chase distance: a peak opacity of 0.45 on Direction
+  C's lighter water, the web's V from two emitters a lane, stamped from the
+  hull's stern as the scene places it, rising with its bob and not with its
+  surge (design.md, section 5, has the measurements in both themes).
+- [x] Gate: the seed fixed; the water walk (steps 110–112): one capture on
+  the frame the replay pauses on, the paused-idle check and the capture's
+  twin; the checks of design.md, section 6. The `water-*` captures have no
+  run-to-run bound (AGENTS.md's capture-noise paragraph).
+- [x] Packaging: each package script checks that the staged package holds
+  the Particles3D plugin and library.
+- [x] The source map's divergence table has this slice's rows.
+- [ ] Dispatch the release workflow on the branch and link the three runs
+  (in the slice's pull request).
+- [x] Baseline and cost: the llvmpipe baseline from CI's Linux walk job and
+  the frame time on an Intel UHD 630 with the effects on against off are
+  recorded in design.md, section 6.
+- [x] The first runs' llvmpipe regression, 2.8 s at the tier cycle, is
+  explained and removed (design.md, section 6).
+- [x] A paused replay idles (owner decision, 2026-12-07): a second after a
+  pause, once the spray in the air has landed, the particle system is
+  unloaded, and the foam goes with it while paused. The gate checks that
+  the paused replay stops presenting frames.
+- [ ] The frame time on the reference machine itself (five runs) and the
+  Apple M5 check are run by whoever has the machines.
+- [ ] The blue-hour captures, natively (in the slice's pull request).
 
 ## 7.2 SkiErg snow trail and pole spray
 
@@ -146,8 +165,8 @@ decision, 2026-12-07); they could return after 7.6 with their own decision.
   athlete moved.
 - [ ] Decide hull-side foam (bow wave, waterline line) against the accepted
   waterline, as a water-material term, or record that it is not built.
-- [ ] Raise a tier's `maxAmount` only where an effect looks thin, with the
-  frame-time evidence.
+- [ ] Raise the emit rate or burst count only where an effect looks thin,
+  with the frame-time evidence.
 - [ ] Final acceptance in Qt on Linux and natively on macOS, both themes, all
   tiers, with the frame-time evidence. Say what was looked at, and where.
 - [ ] Close out the roadmap, the source map, the parity coverage and this

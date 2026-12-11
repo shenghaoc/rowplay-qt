@@ -82,6 +82,11 @@ fi
 # 9 spec, not done blind here.
 rm -rf "$APP/Contents/PlugIns/sqldrivers"
 
+# The replay's wake and spray are Qt Quick 3D Particles (Blender Phase 7):
+# the module's QML plugin and its framework must both be in the bundle.
+[ -n "$(find "$APP/Contents/Resources/qml/QtQuick3D/Particles3D" -name '*particles3dplugin*' -print -quit 2>/dev/null)" ] || { echo "bundle missing the QtQuick3D.Particles3D plugin" >&2; exit 1; }
+[ -d "$APP/Contents/Frameworks/QtQuick3DParticles.framework" ] || { echo "bundle missing QtQuick3DParticles.framework" >&2; exit 1; }
+
 # 4. nothing in the bundle may still point at the Qt install
 leaks=0
 while IFS= read -r -d '' macho; do

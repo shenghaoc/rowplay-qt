@@ -43,6 +43,13 @@ pub const SCULL_THUMB_OPPOSE: f64 = 0.3;
 /// seat's lowest point; a finer bottom would float the hull deeper but put
 /// the feet into its skin.
 pub const SEAT_TOP: f64 = 0.1155;
+/// The hull's length (m): Falcon's 7.8 m single, which `shell.py` draws
+/// centred on the rig's origin (`rowing_shell.rs`,
+/// `the_hull_is_the_7_8_m_shell`, holds the drawn hull to it).
+pub const HULL_LENGTH: f64 = 7.8;
+/// The hull's stern on the rig's z (m): half its length astern of the rig's
+/// origin, the way the athlete faces. The wake starts there.
+pub const HULL_STERN: f64 = HULL_LENGTH / 2.0;
 /// The seat's sitting surface above the water (m): the pad's flat top under
 /// the sitting bones, 10 mm under its rear crest and outside its relief
 /// channel (`shell.py` `seat_pad`). It is this project's reading of Basic

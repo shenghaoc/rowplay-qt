@@ -39,6 +39,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
+use rowplay_core::replay::row_equipment::HULL_STERN;
 use rowplay_platform::workout_cache::{SqliteWorkoutCache, WorkoutCache};
 
 mod common;
@@ -47,8 +48,12 @@ mod common;
 #[path = "../src/macos_app_menu.rs"]
 mod macos_app_menu;
 
-const FORBIDDEN_PATTERNS: [&str; 9] = [
+const FORBIDDEN_PATTERNS: [&str; 10] = [
     "TypeError",
+    // The rower's wake found no hull Model to start from (Blender Phase 7,
+    // `WaterEffects.qml` `sternOnLane`); the scene never falls back to the
+    // lane offset silently.
+    "replay water: no hull",
     "ReferenceError",
     "Binding loop",
     "Unable to assign",
@@ -75,8 +80,11 @@ const SINGLETONS: [&str; 5] = ["Library", "Detail", "Settings", "Sync", "Replay"
 /// so the walk can be timed from its log alone.
 const MESSAGE_PATTERN: &str = "%{time process} %{if-category}%{category}: %{endif}%{message}";
 
-/// The gate steps that open each phase of the walk (`Main.qml`'s gate timer).
-const PHASES: [(u32, &str); 13] = [
+/// The gate steps that open each phase of the walk (`Main.qml`'s gate timer),
+/// in step order. The walk is not: the water walk (110–114) runs after the
+/// tier cycle (65) and before the phase shots (66), so `walk_timing` gives
+/// each step's time to the phase that opened last before it, in step order.
+const PHASES: [(u32, &str); 14] = [
     (1, "shell, languages, filters"),
     (24, "mock syncs"),
     (44, "sorting, dates, detail captures"),
@@ -87,6 +95,7 @@ const PHASES: [(u32, &str); 13] = [
     (79, "phase shots (bike)"),
     (84, "teardown"),
     (85, "bench (ROWPLAY_REPLAY_BENCH only)"),
+    (110, "water walk"),
     (200, "menus, settings over a replay, dialogs"),
     (213, "width classes"),
     (230, "timezone filter"),
@@ -97,10 +106,11 @@ const PHASES: [(u32, &str); 13] = [
 /// not fail: shared CI runners have produced walks 4x and 30x slower.
 const ENTRY_BUDGET_SECONDS: f64 = 30.0;
 
-/// Deletes the captures the assertions below read (the replay's and the
-/// phase shots' `.ppm` twins) before a walk. A reused directory would
-/// otherwise hand them a previous run's files whenever this run's grab was
-/// skipped, timed out or failed to save, none of which fails the walk.
+/// Deletes the captures the assertions below read (the replay's, the phase
+/// shots' and the water walk's `.ppm` twins) before a walk. A reused
+/// directory would otherwise hand them a previous run's files whenever this
+/// run's grab was skipped, timed out or failed to save, none of which fails
+/// the walk.
 fn remove_stale_captures(dir: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -108,7 +118,11 @@ fn remove_stale_captures(dir: &Path) {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if name.ends_with(".ppm") && (name.starts_with("replay-") || name.starts_with("phase-")) {
+        if name.ends_with(".ppm")
+            && ["replay-", "phase-", "water-"]
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
+        {
             std::fs::remove_file(entry.path())
                 .unwrap_or_else(|error| panic!("remove the stale capture {name}: {error}"));
         }
@@ -770,16 +784,20 @@ fn walk_timing(log: &str, profile: &str) -> (String, Option<f64>) {
         report,
         "gate walk ({profile} profile): {end:.1} s of app log"
     );
-    for (index, (first, name)) in PHASES.iter().enumerate() {
-        let next = PHASES.get(index + 1).map_or(u32::MAX, |(step, _)| *step);
-        let Some(&(start, _)) = steps.iter().find(|(_, n)| (*first..next).contains(n)) else {
-            continue;
-        };
-        let stop = steps
-            .iter()
-            .find(|(_, n)| *n >= next)
-            .map_or(end, |(at, _)| *at);
-        let _ = writeln!(report, "  {name:40} {:7.1} s", stop - start);
+    // Each step runs until the next step's mark (the last until the log's
+    // end), and its time goes to the phase that opened last before it in
+    // step order, whatever order the walk ran them in.
+    let mut durations = vec![0.0_f64; PHASES.len()];
+    for (index, &(at, step)) in steps.iter().enumerate() {
+        let until = steps.get(index + 1).map_or(end, |(next, _)| *next);
+        if let Some(phase) = PHASES.iter().rposition(|(first, _)| *first <= step) {
+            durations[phase] += until - at;
+        }
+    }
+    for ((_, name), seconds) in PHASES.iter().zip(&durations) {
+        if *seconds > 0.0 {
+            let _ = writeln!(report, "  {name:40} {seconds:7.1} s");
+        }
     }
     let entry = latencies
         .iter()
@@ -856,6 +874,34 @@ fn walk_timing_reads_phases_entry_and_stall_signatures() {
             "missing {expected:?} in\n{report}"
         );
     }
+    // The water walk runs between the tier cycle and the phase shots: its
+    // steps' time is its own, and the phases round it keep theirs.
+    let log = "\
+     0.000 qml: gate step 61
+     4.000 qml: gate step 65
+     5.000 qml: gate step 110
+     9.000 qml: gate step 112
+    11.000 qml: gate step 114
+    14.000 qml: gate step 66
+    20.000 qml: gate step 84
+    21.000 qml: gate step 200
+";
+    let (report, _) = walk_timing(log, "full");
+    for expected in [
+        "tier cycling                                 5.0 s",
+        "water walk                                   9.0 s",
+        "phase shots (row, ski)                       6.0 s",
+        "teardown                                     1.0 s",
+    ] {
+        assert!(
+            report.contains(expected),
+            "missing {expected:?} in\n{report}"
+        );
+    }
+    assert!(
+        !report.contains("bench"),
+        "the water walk is not the bench:\n{report}"
+    );
 }
 
 fn repo_root() -> PathBuf {
@@ -1982,10 +2028,12 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // counts are fixed here from the V3 contract's anchor table — the app's
     // own count is the thing under test, so the oracle must be external.
     //
-    //   RowErg:  1 boat + 2 oars + 2 blades + 1 seat = 6
-    //   SkiErg:  2 skis + 2×3 pole-parts             = 8
-    //   BikeErg: 1 frame + 1 drivetrain + 2 wheels    = 4
-    let expected_equipment: [(&str, usize); 3] = [("row", 6), ("ski", 8), ("bike", 4)];
+    //   RowErg:  1 boat + its hull + 2 oars + 2 blades + 1 seat = 7
+    //   SkiErg:  2 skis + 2×3 pole-parts                        = 8
+    //   BikeErg: 1 frame + 1 drivetrain + 2 wheels               = 4
+    //
+    // The hull is the boat's Model the wake starts from (Blender Phase 7).
+    let expected_equipment: [(&str, usize); 3] = [("row", 7), ("ski", 8), ("bike", 4)];
     for (sport, expected) in expected_equipment {
         // "replay equipment row: 5 of 5" — filter to this sport's lines.
         let sport_needle = format!("replay equipment {sport}:");
@@ -2304,6 +2352,186 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             !verdict.contains("  ") && !verdict.contains(" mi") && !verdict.contains(" ft"),
             "the verdict has an empty substitution or a second unit: {verdict:?}"
         );
+    }
+
+    // Blender Phase 7: the water effects are Qt Quick 3D Particles. The
+    // tier cycle logs the tier's budgets, which are the web's
+    // (`renderer3d.ts` `QUALITY`: wake 0/20/32/52, spray pool 0/64/80/112,
+    // per side per catch 0/7/8/10); Low draws none. Qt redraws the window
+    // on every frame while a ParticleSystem3D exists, so there is one only
+    // while the replay plays and for a second after: none through the tier
+    // cycle, whose replay has not played since its load, and none once the
+    // water walk's pause has settled. The water walk's holds both lanes'
+    // wakes and the spray, allocated at the Ultra budget (Qt resets a
+    // particle whose `maxAmount` changes), and the gate fixes its seed.
+    if profile == Profile::Full {
+        let report = |tag: &str| {
+            let marker = format!("gate water {tag}: ");
+            combined
+                .lines()
+                .find_map(|line| {
+                    line.split_once(&marker)
+                        .map(|(_, v)| v.trim_end().to_owned())
+                })
+                .unwrap_or_else(|| {
+                    panic!(
+                        "the walk logged no `{marker}` line\n\napp log:\n{}",
+                        common::gate_log_lines(&combined)
+                    )
+                })
+        };
+        for (tier, wake, spray, per_catch) in [
+            ("low", 0, 0, 0),
+            ("medium", 20, 64, 7),
+            ("high", 32, 80, 8),
+            ("ultra", 52, 112, 10),
+        ] {
+            let line = report(&format!("tier {tier}"));
+            let expected = format!(
+                "on {}, wake {wake}, ghost wake {wake}, spray {spray}, per catch {per_catch},",
+                wake > 0
+            );
+            assert!(
+                line.starts_with(&expected),
+                "the {tier} tier's water budgets: {line:?}, expected {expected:?}"
+            );
+            assert!(
+                line.contains(", system none,"),
+                "a replay that has not played has a particle system at {tier}: {line:?}"
+            );
+        }
+        // The water walk plays the rower and a rival through a catch into
+        // the drive: the scene bursts for the catch Rust reported, lays the
+        // trail after the walk's seek, and runs on the fixed seed.
+        let walk = report("walk");
+        let count = |key: &str| -> u32 {
+            walk.split(", ")
+                .find_map(|part| part.strip_prefix(key))
+                .and_then(|value| value.trim().parse().ok())
+                .unwrap_or_else(|| panic!("no `{key}` count in {walk:?}"))
+        };
+        let (catches, bursts) = (count("catches "), count("bursts "));
+        assert!(
+            catches >= 1 && bursts >= 1 && bursts <= catches,
+            "the water walk plays through a catch and bursts at it: {walk:?}"
+        );
+        assert!(
+            count("trails ") >= 1,
+            "the wake is laid again after the walk's seek: {walk:?}"
+        );
+        assert!(
+            walk.contains("seed fixed 7"),
+            "the gate fixes the particle seed: {walk:?}"
+        );
+        assert!(
+            walk.contains(", system allocated 52/52/112,"),
+            "the particles are allocated at the Ultra budget: {walk:?}"
+        );
+        // Each wake starts at its hull's stern as the scene has placed it
+        // (Blender Phase 7 on Phase 6's hull): on the centre line, 3.9 m
+        // astern of the rig's origin (`row_equipment::HULL_STERN`, which
+        // `the_hull_is_the_7_8_m_shell` holds to the drawn hull), 0.02 m over
+        // the water plus the hull's bob, which stays under 0.02 m
+        // (`the_ends_stay_above_the_water`).
+        let at_in = |line: &str, key: &str| -> [f64; 3] {
+            line.split(", ")
+                .find_map(|part| part.strip_prefix(key))
+                .and_then(|value| {
+                    value
+                        .split(',')
+                        .map(|n| n.trim().parse().ok())
+                        .collect::<Option<Vec<f64>>>()
+                })
+                .and_then(|v| v.try_into().ok())
+                .unwrap_or_else(|| panic!("no `{key}x,y,z` in {line:?}"))
+        };
+        for key in ["wake at ", "ghost wake at "] {
+            let [x, y, z] = at_in(&walk, key);
+            assert!(
+                x.abs() < 0.01 && (z - HULL_STERN).abs() < 0.01 && y > 0.0 && y <= 0.045,
+                "the {key}{x},{y},{z} is not on the hull's stern ({HULL_STERN} m astern, \
+                 on the centre line, 0.02 m over the water plus the bob): {walk:?}"
+            );
+        }
+        // The in-water signal: the walk pauses mid-drive with the mist on,
+        // and both blade leaves are then under the water plane (y < 0; the
+        // drive mist is the web's window of the drive, and the blades bury
+        // where the web's do: `the_real_rig_holds_the_webs_blade_height`).
+        assert!(
+            walk.contains(", mist true,"),
+            "the mist is off at the mid-drive pause: {walk:?}"
+        );
+        let blades = combined
+            .lines()
+            .rev()
+            .find_map(|line| {
+                line.split_once("gate blades water-row-middrive: ")
+                    .map(|(_, rest)| rest.trim().to_owned())
+            })
+            .unwrap_or_else(|| {
+                panic!(
+                    "the water walk logged no `gate blades water-row-middrive:` line\n\napp log:\n{}",
+                    common::gate_log_lines(&combined)
+                )
+            });
+        let leaves: Vec<(String, BladeLeaf)> =
+            blades.split("; ").filter_map(parse_blade_leaf).collect();
+        for side in ["left", "right"] {
+            let (_, leaf) = leaves
+                .iter()
+                .find(|(name, _)| name == side)
+                .unwrap_or_else(|| panic!("no {side} blade in {blades:?}"));
+            assert!(
+                leaf.position[1] < 0.0,
+                "the mist is on with the {side} blade leaf at y {} over the water: {blades:?}",
+                leaf.position[1]
+            );
+        }
+        // A paused replay idles: a second after the pause the particle
+        // system is gone, and no frame is presented in the three ticks the
+        // walk then holds without asking for one.
+        let idle = report("idle");
+        assert!(
+            idle.starts_with("0 frames in three ticks,") && idle.contains(", system none,"),
+            "a paused replay still presents frames, or keeps its particle system: {idle:?}"
+        );
+        // The mid-drive capture against its twin without the particles, the
+        // same paused frame: the effects must have drawn something.
+        // Random particles have no pixel bound of their own, so this is a
+        // floor, not a comparison. Only under a real GPU backend.
+        if let (true, Some(dir)) = (
+            std::env::var("QSG_RHI_BACKEND").is_ok(),
+            std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR"),
+        ) {
+            let read = |name: &str| {
+                let ppm = Path::new(&dir).join(format!("{name}.ppm"));
+                std::fs::read(&ppm).unwrap_or_else(|error| {
+                    panic!(
+                        "read {}: {error} — the water walk must save {name}\n\napp log:\n{}",
+                        ppm.display(),
+                        common::gate_log_lines(&combined)
+                    )
+                })
+            };
+            let (on, off) = (read("water-row-middrive"), read("water-row-middrive-off"));
+            let (width, height, on) = common::parse_ppm(&on);
+            let (off_width, off_height, off) = common::parse_ppm(&off);
+            assert_eq!((width, height), (off_width, off_height), "the twin's size");
+            let changed = (0..on.len() / 3)
+                .filter(|pixel| {
+                    (0..3).any(|channel| {
+                        let at = pixel * 3 + channel;
+                        on[at].abs_diff(off[at]) > 6
+                    })
+                })
+                .count();
+            println!("water-row-middrive: {changed} pixels differ from its twin");
+            assert!(
+                changed >= 40,
+                "the water effects drew almost nothing: {changed} pixels of \
+                 water-row-middrive differ from its twin without the particles"
+            );
+        }
     }
 
     // Phase 5b: the key light's shadow renders. Only High and Ultra cast

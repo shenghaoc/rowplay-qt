@@ -1176,6 +1176,68 @@ Qt 6.11.3):
   context first: Qt 6.11's `Qt.resolvedUrl(url, object)` does. The gate
   fails on either Quick 3D message.
 
+### Qt Quick 3D Particles (Blender Phase 7.1, 2026-12-07)
+
+Qt 6.11.2, checked in scratch scenes by counting the pixels a capture
+changes, then in the replay scene.
+
+- **`VectorDirection3D.direction` defaults to 100 units a second upward.** A
+  velocity that sets only `directionVariation` still launches every particle
+  at 100 m/s. The first wake did that: Qt reported its particles alive, the
+  emitter was in place, and not one pixel differed from the same frame with
+  the particles hidden. Set `direction` whenever a `VectorDirection3D` is
+  used.
+- **`startTime` cannot lay a trail behind a moving emitter.** A system
+  restarted with `startTime: 4000` puts every warm-up particle at the
+  emitter's current position.
+- **`burst(count, duration, position)` takes a position in the emitter's
+  parent's frame**, not the scene's, and adds it to the emitter's own
+  position (`qquick3dparticleemitter.cpp:1005` at v6.11.2). Bursts issued in
+  the same tick as `reset()` are lost with it.
+- **An emitter's velocity turns with its parent node.** An emitter under a
+  node turned 90° about Y sent a +x velocity along the scene's −z.
+- **`loggingData.particlesUsed` is not a live count.** It stayed at 20 after
+  the `reset()` that cleared a 20-particle trail.
+- **`ParticleSystem3D.paused` freezes the picture exactly**: two captures
+  1.5 s apart were identical. Its `visible` hides the particles without
+  stopping them.
+- **A `ParticleSystem3D` keeps the window redrawing for as long as it
+  exists.** A still scratch window presented no frame in 3 s; with a
+  `ParticleSystem3D` in the scene it presented 432 (144 Hz), stopped, paused
+  or running, with no particle alive. Its update animation "runs always"
+  (`qquick3dparticlesystem_p.h:155-157` at v6.11.2). The first water effects
+  kept one in every replay: CI's llvmpipe walk drew frames `main` never
+  draws and took 2.8 s longer at the tier cycle (the spec's design.md,
+  section 6), and an idle replay would have kept a user's GPU busy. Put the
+  system in a `Loader3D` and load it only while it has work: once the
+  loader had unloaded it, the scratch window presented no frame again.
+- **Starting a system resets it and clears `paused`.** `setRunning(true)`
+  calls `setPaused(false)` and `reset()` before it starts the animation
+  (`qquick3dparticlesystem.cpp:284-299`). A `paused` binding whose value has
+  not changed is not applied again, so a system restarted on a paused replay
+  runs.
+- **Changing a particle's `maxAmount` resets it**
+  (`qquick3dparticlespriteparticle.cpp:447-455`; the property's
+  documentation says so). Allocate once, at the largest budget.
+- **A colour table drawn by a Qt Quick item is premultiplied.** A
+  `Texture.sourceItem` gradient from white to transparent, used as a
+  `SpriteParticle3D.colorTable`, turns the particle grey as it fades and
+  ends darker than the background. An image file would be needed for a
+  clean ramp.
+- **Qt's bundled software OpenGL reproduces CI's llvmpipe timings on
+  Windows.** `QT_OPENGL=software QSG_RHI_BACKEND=opengl` loads
+  `opengl32sw.dll` (Mesa). It offers a 3.0 compatibility context, where
+  Qt Quick 3D's pipelines fail to build; with
+  `MESA_GL_VERSION_OVERRIDE=4.5COMPAT MESA_GLSL_VERSION_OVERRIDE=450` the
+  gate walk passes, in about 150 s.
+- **`InstanceListEntry.color` is not a clean data channel.** A size passed
+  through it drew about 15 times less area than the same number in a
+  `QQuick3DInstancing` subclass's raw table. The ratio fits a colour-space
+  conversion; the cause was not confirmed.
+- **qtbridge 0.4.1 has no instancing base.** `Base = …` accepts only
+  `QListModel`, `QTableModel` and `QParserStatus`, so a `QQuick3DInstancing`
+  subclass cannot be provided from Rust.
+
 ### Platforms and tooling
 
 - The `offscreen` QPA platform falls back to the software scene graph, where

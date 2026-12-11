@@ -3,6 +3,13 @@
 //! (web `replay/replayRenderer.ts` types + Studio `ReplayRenderQuality`
 //! portable budgets).
 //!
+//! The wake, spray and per-catch budgets are the web's (`renderer3d.ts`
+//! `QUALITY`, lines 65–138, at the pin `173c6fa`), not Studio's: Studio kept
+//! the web's table from before rowplay#171 (owner decision 2026-12-07,
+//! `docs/parity-coverage.md`). The Qt scene allocates its particles once, at
+//! the Ultra values; each tier's values set its wake's length and its bursts
+//! (Blender Phase 7).
+//!
 //! The web's `renderer3d.ts` `QUALITY` table also carries browser- and
 //! three.js-specific fields (`dprCap`, `antialias`, `shadowMapSize`,
 //! `bodySegments`, …); those are Phase 5 material where Qt Quick 3D maps them,
@@ -88,27 +95,27 @@ impl RenderQuality {
             RenderQuality::Medium => QualityBudgets {
                 course_ring_segment_count: 72,
                 lane_marker_count: 48,
-                wake_entry_capacity_per_participant: 16,
-                spray_particle_capacity: 40,
-                spray_droplets_per_side_per_catch: 4,
+                wake_entry_capacity_per_participant: 20,
+                spray_particle_capacity: 64,
+                spray_droplets_per_side_per_catch: 7,
                 buoys_per_ring: 18,
                 target_frame_rate: 60,
             },
             RenderQuality::High => QualityBudgets {
                 course_ring_segment_count: 96,
                 lane_marker_count: 64,
-                wake_entry_capacity_per_participant: 28,
-                spray_particle_capacity: 48,
-                spray_droplets_per_side_per_catch: 4,
+                wake_entry_capacity_per_participant: 32,
+                spray_particle_capacity: 80,
+                spray_droplets_per_side_per_catch: 8,
                 buoys_per_ring: 22,
                 target_frame_rate: 60,
             },
             RenderQuality::Ultra => QualityBudgets {
                 course_ring_segment_count: 144,
                 lane_marker_count: 96,
-                wake_entry_capacity_per_participant: 44,
-                spray_particle_capacity: 72,
-                spray_droplets_per_side_per_catch: 6,
+                wake_entry_capacity_per_participant: 52,
+                spray_particle_capacity: 112,
+                spray_droplets_per_side_per_catch: 10,
                 buoys_per_ring: 28,
                 target_frame_rate: 60,
             },
@@ -124,9 +131,9 @@ pub struct QualityBudgets {
     pub course_ring_segment_count: u16,
     /// Lane marker count.
     pub lane_marker_count: u16,
-    /// Wake trail entries retained per participant.
+    /// Wake particles alive per participant (the web's trail segments).
     pub wake_entry_capacity_per_participant: u16,
-    /// Spray droplet pool capacity.
+    /// Spray and mist droplets alive at once (the web's pool).
     pub spray_particle_capacity: u16,
     /// Spray droplets spawned per side at each catch.
     pub spray_droplets_per_side_per_catch: u8,
@@ -142,11 +149,11 @@ impl QualityBudgets {
     /// Ceiling for [`Self::lane_marker_count`].
     pub const MAXIMUM_LANE_MARKER_COUNT: u16 = 96;
     /// Ceiling for [`Self::wake_entry_capacity_per_participant`].
-    pub const MAXIMUM_WAKE_ENTRY_CAPACITY_PER_PARTICIPANT: u16 = 44;
+    pub const MAXIMUM_WAKE_ENTRY_CAPACITY_PER_PARTICIPANT: u16 = 52;
     /// Ceiling for [`Self::spray_particle_capacity`].
-    pub const MAXIMUM_SPRAY_PARTICLE_CAPACITY: u16 = 72;
+    pub const MAXIMUM_SPRAY_PARTICLE_CAPACITY: u16 = 112;
     /// Ceiling for [`Self::spray_droplets_per_side_per_catch`].
-    pub const MAXIMUM_SPRAY_DROPLETS_PER_SIDE_PER_CATCH: u8 = 6;
+    pub const MAXIMUM_SPRAY_DROPLETS_PER_SIDE_PER_CATCH: u8 = 10;
     /// Ceiling for [`Self::buoys_per_ring`].
     pub const MAXIMUM_BUOYS_PER_RING: u16 = 28;
 }
@@ -155,10 +162,14 @@ impl QualityBudgets {
 mod tests {
     use super::*;
 
-    /// Studio's exact per-tier budgets (docs/source-map of rowplay-studio):
-    /// course/marker/wake/spray/spray-per-side/buoy-per-ring/timeline frame
-    /// rate = low 48/24/0/0/0/12/30, medium 72/48/16/40/4/18/60,
-    /// high 96/64/28/48/4/22/60, ultra 144/96/44/72/6/28/60.
+    /// Course, marker, buoy-per-ring and frame-rate budgets are Studio's
+    /// (docs/source-map of rowplay-studio): low 48/24/12/30, medium
+    /// 72/48/18/60, high 96/64/22/60, ultra 144/96/28/60.
+    ///
+    /// Wake, spray and spray-per-side are read from the web's `QUALITY`
+    /// table (`renderer3d.ts` at `173c6fa`): `wake` 0 / 20 / 32 / 52 (lines
+    /// 74, 92, 110, 128), `sprayParticles` 0 / 64 / 80 / 112 (79, 97, 115,
+    /// 133) and `sprayPerCatch` 0 / 7 / 8 / 10 (80, 98, 116, 134).
     #[test]
     fn budgets_match_the_documented_tiers() {
         let b = RenderQuality::Low.budgets();
@@ -185,7 +196,7 @@ mod tests {
                 medium.buoys_per_ring,
                 medium.target_frame_rate
             ),
-            (72, 48, 16, 40, 4, 18, 60)
+            (72, 48, 20, 64, 7, 18, 60)
         );
         let high = RenderQuality::High.budgets();
         assert_eq!(
@@ -198,7 +209,7 @@ mod tests {
                 high.buoys_per_ring,
                 high.target_frame_rate
             ),
-            (96, 64, 28, 48, 4, 22, 60)
+            (96, 64, 32, 80, 8, 22, 60)
         );
         let ultra = RenderQuality::Ultra.budgets();
         assert_eq!(
@@ -211,7 +222,24 @@ mod tests {
                 ultra.buoys_per_ring,
                 ultra.target_frame_rate
             ),
-            (144, 96, 44, 72, 6, 28, 60)
+            (144, 96, 52, 112, 10, 28, 60)
+        );
+    }
+
+    #[test]
+    fn the_ceilings_are_the_ultra_tier() {
+        let b = RenderQuality::Ultra.budgets();
+        assert_eq!(
+            b.wake_entry_capacity_per_participant,
+            QualityBudgets::MAXIMUM_WAKE_ENTRY_CAPACITY_PER_PARTICIPANT
+        );
+        assert_eq!(
+            b.spray_particle_capacity,
+            QualityBudgets::MAXIMUM_SPRAY_PARTICLE_CAPACITY
+        );
+        assert_eq!(
+            b.spray_droplets_per_side_per_catch,
+            QualityBudgets::MAXIMUM_SPRAY_DROPLETS_PER_SIDE_PER_CATCH
         );
     }
 

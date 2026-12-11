@@ -451,7 +451,8 @@ mod tests {
     use crate::replay::glb::validate_v3;
     use crate::replay::pose::geometry::{ROW_GRIP_DROP, ROW_INBOARD_CONTACT};
     use rowplay_core::replay::row_equipment::{
-        SCULL_GRIP_ANCHOR_FROM_END, SCULL_GRIP_LENGTH, SCULL_GRIP_RADIUS, SEAT_DATUM, SEAT_TOP,
+        HULL_LENGTH, HULL_STERN, SCULL_GRIP_ANCHOR_FROM_END, SCULL_GRIP_LENGTH, SCULL_GRIP_RADIUS,
+        SEAT_DATUM, SEAT_TOP,
     };
     use serde_json::json;
     use std::path::PathBuf;
@@ -944,12 +945,23 @@ mod tests {
         );
     }
 
+    /// Falcon's 7.8 m (`row_equipment::HULL_LENGTH`), centred on the rig's
+    /// origin, so the stern is `HULL_STERN` astern of it: the wake starts
+    /// there (Blender Phase 7).
     #[test]
     fn the_hull_is_the_7_8_m_shell() {
         let hull = positions("equipment:row:boat-assembly:hull");
         let lo = hull.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
         let hi = hull.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
-        assert!((hi - lo - 7.8).abs() < 0.002, "hull length {}", hi - lo);
+        assert!(
+            (hi - lo - HULL_LENGTH).abs() < 0.002,
+            "hull length {}",
+            hi - lo
+        );
+        assert!(
+            (hi - HULL_STERN).abs() < 0.002 && (lo + HULL_STERN).abs() < 0.002,
+            "hull from {lo} to {hi}, not centred on the rig's origin"
+        );
     }
 
     /// The hull floats where its volume carries its load (`shell.py`,

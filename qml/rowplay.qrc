@@ -36,6 +36,7 @@
         <file>RowPlay/Replay/RowingWater.qml</file>
         <file>RowPlay/Replay/rowing-water.frag</file>
         <file>RowPlay/Replay/RowingWaterWell.qml</file>
+        <file>RowPlay/Replay/WaterEffects.qml</file>
         <file>RowPlay/Replay/RowingCourse.qml</file>
         <file>RowPlay/Replay/RowingEnvironment.qml</file>
         <file>RowPlay/Replay/RowingDressing.qml</file>

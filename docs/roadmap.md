@@ -36,7 +36,7 @@ macOS verification from Linux captures.
 | [4](../.kiro/specs/blender-04-course-dressing/tasks.md) | Course dressing and venue furniture | Complete |
 | [5](../.kiro/specs/blender-05-athlete-contact/tasks.md) | Seat/pelvis correction + contact-truth audit + athlete audit/refinement/replacement | 5.0–5.3 complete; Route 3A and 60k/75k budget decided by ADR 0021; 5.4 in progress (pull request #141), open |
 | [6](../.kiro/specs/blender-06-hero-fit/tasks.md) | Hero-fit integration | Numerical acceptance in pull request #261 and the hull's mid-body reshape stacked after it; visual acceptance in #259 |
-| [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish | 7.0 audit and plan complete; no effect implemented |
+| [7](../.kiro/specs/blender-07-water-polish/tasks.md) | Wake, foam, spray and final water polish | 7.1 complete: the RowErg's wake, catch spray and drive mist; 7.2 and 7.6 not started |
 
 Correct the authoritative seat/pelvis reference and understand hand/equipment
 contact failures before deciding which athlete asset to keep; then fit the
@@ -272,7 +272,7 @@ photographs (links and judged cameras only) is for #259's visual check;
 `cargo xtask hero-fit` on the final athlete is the numerical acceptance
 above.
 
-### Blender Phase 7: wake, foam, spray and final water polish (7.0 audit and plan complete)
+### Blender Phase 7: wake, foam, spray and final water polish (7.1 complete)
 
 [Phase 7](../.kiro/specs/blender-07-water-polish/tasks.md) follows Phase 6's
 numerical acceptance, which has merged (ADR 0017 decision 6, owner decision
@@ -294,7 +294,7 @@ nothing. Its findings:
 - The port's wake and spray budgets are the web's table from before
   rowplay#171, taken through Studio. Owner decision (2026-12-07): adopt the
   web's current values (wake 0/20/32/52, pool 0/64/80/112, 0/7/8/10 per
-  side), as each tier's particle `maxAmount`. The code changes in slice 7.1.
+  side). The code changes in slice 7.1.
 - Owner direction (2026-12-07): the effects are Qt Quick 3D Particles,
   declared in QML, with no instance tables of our own and no C++. They are
   random, like the web's. Determinism is kept only where tests need it: the
@@ -322,6 +322,43 @@ drive mist, with the budgets, the switch, the baseline and the packaging
 check); 7.2 SkiErg; 7.6 final polish and sign-off after Phase 6. Blade
 puddles are not built (owner decision, 2026-12-07); they could return after
 7.6.
+
+**Slice 7.1 (2026-12-07).** The RowErg replay has a wake behind both lanes, a
+burst of spray at each blade at each catch, and a mist through the drive
+(`qml/RowPlay/Replay/WaterEffects.qml`). They are Qt Quick 3D Particles; Rust
+sends one small bundle a frame beside the 241-float frame
+(`rowplay_viewmodel::replay::water`): the catch count, the mist window, each
+wake's rate and life span, and a seek counter.
+
+- The budgets are the web's. The particles are allocated once, at the Ultra
+  budget; the tier sets the wake's length and the burst count.
+  `ParticlePool` is removed from `rowplay-core`.
+- The wake is white, opens in the web's V and starts at an opacity of 0.45,
+  so it reads on Direction C's lighter water as the web's does on its own.
+  It starts at the hull's stern as the scene places it, read off the hull
+  node each frame (3.9 m astern, `row_equipment::HULL_STERN`; the web's
+  point is 4.15 m behind the lane), rising with the hull's bob and not with
+  its surge.
+- Off at Low, for the other sports, under reduce motion and with
+  `ROWPLAY_WATER_EFFECTS=off`. Qt redraws the window on every frame while
+  a particle system exists, so there is one only while the replay plays and
+  for a second after a pause, long enough for the spray to land; a paused
+  replay then shows no foam and idles. A seek drops the particles and the
+  wake is laid again on the next playing frame.
+- The gate's full walk has a water walk: the rower and a rival play into the
+  drive, and the frame the replay pauses on is captured as
+  `water-row-middrive`. The test holds the budgets per tier, the catch
+  against the burst, the fixed seed, that the paused replay stops
+  presenting frames, and the capture against its twin without the
+  particles.
+- Every package script checks that the package holds the Particles3D plugin
+  and library.
+- One thing went wrong on the way and is in the bridge notes: Qt's
+  `VectorDirection3D` starts at 100 units a second upward unless its
+  direction is set, so the first wake left the water at once.
+
+Evidence, measurements and what was looked at are in the slice's pull
+request and in the spec's design file.
 
 ### Licensing of the authored assets (2026-09-26)
 

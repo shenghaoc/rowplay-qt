@@ -49,6 +49,7 @@ Item {
     property var ghostCorrectiveTargets: []
     property var seatNode: null
     property var boatNode: null          // boat-assembly (single instance)
+    property var hullNode: null          // the boat's hull Model: the wake starts at its stern
     property var drivetrainNode: null
     property var frameNode: null         // bike frame-assembly (single instance)
     property var oarRigNode: null        // primary (right) oar
@@ -72,6 +73,9 @@ Item {
     property var ghostWheelMirror: null
     property var ghostDrivetrainNode: null
     property var ghostBladeNodes: ({})
+    property var ghostHullNode: null
+    // The gate reads the water effects' report through the scene.
+    function gateWaterReport() { return waterEffects.gateReport() }
     property var ghostPoleShaftNodes: ({})
     property var ghostGripNodes: ({})
     property var ghostBasketNodes: ({})
@@ -560,6 +564,18 @@ Item {
                     visible: Replay.hasGhost && Replay.loadState !== "error"
                 }
             }
+        }
+
+        // Blender Phase 7: the wake, catch spray and drive mist, as Qt Quick
+        // 3D Particles on the lane nodes. Rust says when; Qt owns the rest.
+        WaterEffects {
+            id: waterEffects
+            liveLane: courseNode
+            ghostLane: ghostCourseNode
+            liveRig: rigGroup
+            ghostRig: ghostRigGroup
+            liveHull: hullNode
+            ghostHull: ghostHullNode
         }
 
         // Drive Replay.tick from the rendering loop, but only while something
@@ -1509,7 +1525,7 @@ Item {
     function applySceneRules() {
         trace("rules.begin", "sport=" + traceSport())
         materialsApplied = 0; templatesPlaced = 0; leavesHidden = 0
-        seatNode = null; boatNode = null
+        seatNode = null; boatNode = null; hullNode = null
         drivetrainNode = null; frameNode = null
         oarRigNode = null; oarRigMirror = null
         wheelAssemblyNode = null; wheelMirror = null
@@ -1524,13 +1540,13 @@ Item {
         walkRigs(skiPoleMirror, mirrorByTemplate, true)
         // Ghost rigs: same materials and anchors, separate node caches.
         // Save and restore the player caches around the ghost walk.
-        var savedSeat = seatNode, savedBoat = boatNode
+        var savedSeat = seatNode, savedBoat = boatNode, savedHull = hullNode
         var savedDrive = drivetrainNode, savedFrame = frameNode
         var savedOar = oarRigNode, savedOarM = oarRigMirror
         var savedWheel = wheelAssemblyNode, savedWheelM = wheelMirror
         var savedBlade = bladeNodes, savedShaft = poleShaftNodes
         var savedGrip = poleGripNodes, savedBasket = poleBasketNodes
-        seatNode = null; boatNode = null; drivetrainNode = null; frameNode = null
+        seatNode = null; boatNode = null; hullNode = null; drivetrainNode = null; frameNode = null
         oarRigNode = null; oarRigMirror = null
         wheelAssemblyNode = null; wheelMirror = null
         bladeNodes = {}; poleShaftNodes = {}; poleGripNodes = {}; poleBasketNodes = {}
@@ -1540,13 +1556,13 @@ Item {
         walkRigs(ghostRowingRigMirror, mirrorByTemplate, true, ghostByRole)
         walkRigs(ghostSkiPole, anchorsByTemplate, false, ghostByRole)
         walkRigs(ghostSkiPoleMirror, mirrorByTemplate, true, ghostByRole)
-        ghostSeatNode = seatNode; ghostOarRigNode = oarRigNode
+        ghostSeatNode = seatNode; ghostOarRigNode = oarRigNode; ghostHullNode = hullNode
         ghostOarRigMirror = oarRigMirror; ghostWheelNode = wheelAssemblyNode
         ghostWheelMirror = wheelMirror; ghostDrivetrainNode = drivetrainNode
         ghostBladeNodes = bladeNodes; ghostPoleShaftNodes = poleShaftNodes
         ghostGripNodes = poleGripNodes; ghostBasketNodes = poleBasketNodes
         // Restore player caches.
-        seatNode = savedSeat; boatNode = savedBoat
+        seatNode = savedSeat; boatNode = savedBoat; hullNode = savedHull
         drivetrainNode = savedDrive; frameNode = savedFrame
         oarRigNode = savedOar; oarRigMirror = savedOarM
         wheelAssemblyNode = savedWheel; wheelMirror = savedWheelM
@@ -1606,13 +1622,14 @@ Item {
     function equipmentCheck() {
         // Fixed inventory per sport, derived from the V3 contract's anchor
         // table (assets/replay/README.md):
-        //   RowErg:  1 boat + 2 oars + 2 blades + 1 seat = 6
-        //   SkiErg:  2 skis + 2×3 pole-parts              = 8
-        //   BikeErg: 1 frame + 1 drivetrain + 2 wheels     = 4
+        //   RowErg:  1 boat + its hull + 2 oars + 2 blades + 1 seat = 7
+        //   SkiErg:  2 skis + 2×3 pole-parts                        = 8
+        //   BikeErg: 1 frame + 1 drivetrain + 2 wheels               = 4
         var inventory = []
         if (sportPrefix === "equipment:row:") {
             inventory = [
                 ["boat",        boatNode !== null],
+                ["hull",        hullNode !== null],
                 ["oar-right",   oarRigNode !== null],
                 ["oar-left",    oarRigMirror !== null],
                 ["blade-right", !!bladeNodes["right"]],
@@ -1910,6 +1927,9 @@ Item {
         var matMap = materialMap || byRole
         var side = isMirror ? "left" : "right"
         var meta = replayRoot.meshRoles[node.objectName]
+        // The hull Model carries a material role, so it takes the first
+        // branch below; it is cached here, as the wake starts at its stern.
+        if (!isMirror && node.objectName === "equipment:row:boat-assembly:hull") hullNode = node
         if (meta !== undefined) {
             if (node.materials !== undefined && matMap[meta.role] !== undefined) {
                 node.materials = [matMap[meta.role]]
@@ -2048,6 +2068,9 @@ Item {
 
         // Ghost frame (same layout, separate data).
         if (Replay.hasGhost) applyGhostFrame()
+
+        // Water effects: one small bundle, read after both lanes are placed.
+        waterEffects.apply(bladeNodes["left"], bladeNodes["right"])
     }
 
     function applyGhostFrame() {
