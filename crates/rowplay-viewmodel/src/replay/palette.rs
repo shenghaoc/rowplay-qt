@@ -66,6 +66,13 @@ pub fn live_paint(dark: bool) -> &'static str {
     canvas(dark).live
 }
 
+/// The foam of the wake and the spray (web `COLORS_*.foam`, `renderer.ts`
+/// lines 92 and 118; Blender Phase 7).
+#[must_use]
+pub fn foam(dark: bool) -> &'static str {
+    canvas(dark).foam
+}
+
 /// Lane paint for a ghost participant.
 #[must_use]
 pub fn ghost_paint(dark: bool) -> &'static str {
@@ -155,6 +162,14 @@ pub fn sun_azimuth_degrees(sport: Sport) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The web's foam (`renderer.ts` lines 92 and 118): white in the light
+    /// theme, `#bcd3dd` in the dark one.
+    #[test]
+    fn the_foam_is_the_webs() {
+        assert_eq!(foam(false), "#ffffff");
+        assert_eq!(foam(true), "#bcd3dd");
+    }
 
     #[test]
     fn sky_palettes_follow_the_sport_and_scheme() {

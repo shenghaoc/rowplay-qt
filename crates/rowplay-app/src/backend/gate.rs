@@ -90,10 +90,24 @@ pub struct GateWalk {
     pub bench: bool,
 }
 
+/// The water walk (Blender Phase 7): the rower and a rival played into the
+/// drive and paused for `water-row-middrive`, the check that the paused
+/// replay then stops presenting frames, and the capture's twin without the
+/// particles. It follows the tier cycle (65) in the full walk, and the walk
+/// rejoins its sequence at 66.
+pub const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=112;
+
 /// The step after `step`, or `None` when the walk quits.
 #[must_use]
 pub fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
-    let next = step + 1;
+    if walk.profile == GateProfile::Full && step == 65 {
+        return Some(*WATER_STEPS.start());
+    }
+    let next = if step == *WATER_STEPS.end() {
+        66
+    } else {
+        step + 1
+    };
     match walk.profile {
         // The quick walk's last step is 231 (the timezone filter's reset).
         GateProfile::Quick if step >= 231 => return None,
@@ -161,7 +175,10 @@ mod tests {
     #[test]
     fn the_two_ci_walks_cover_the_full_walk_with_phase_shots() {
         let whole = steps(GateProfile::Full, true);
-        assert_eq!(whole, &range(1, 84) | &range(200, 246));
+        assert_eq!(
+            whole,
+            &(&range(1, 84) | &range(110, 112)) | &range(200, 246)
+        );
         let split = &steps(GateProfile::Full, false) | &steps(GateProfile::Captures, true);
         assert_eq!(
             split,
@@ -178,6 +195,27 @@ mod tests {
     fn the_captures_walk_is_start_up_the_replay_and_the_shots() {
         let expected = &BTreeSet::from([1, 50, 52, 53]) | &range(65, 84);
         assert_eq!(steps(GateProfile::Captures, true), expected);
+    }
+
+    /// The water walk runs in the full walk only, after the tier cycle and
+    /// before the phase shots or the teardown.
+    #[test]
+    fn the_water_walk_follows_the_tier_cycle_in_the_full_walk() {
+        let walk = GateWalk {
+            profile: GateProfile::Full,
+            phase_shots: false,
+            bench: false,
+        };
+        assert_eq!(next_step(walk, 65), Some(110));
+        assert_eq!(next_step(walk, 111), Some(112));
+        assert_eq!(next_step(walk, 112), Some(84));
+        let shots = GateWalk {
+            phase_shots: true,
+            ..walk
+        };
+        assert_eq!(next_step(shots, 112), Some(66));
+        assert!(!steps(GateProfile::Captures, true).contains(&110));
+        assert!(!steps(GateProfile::Quick, false).contains(&110));
     }
 
     #[test]

@@ -1624,6 +1624,19 @@ ApplicationWindow {
     // scene reports ready (bounded, so a broken pack cannot hang the gate —
     // the error is logged and the pixel assertion fails instead).
     property bool gateAwaitingReplay: false
+    // The water walk (Blender Phase 7): the replay plays until it reaches
+    // this progress, then pauses, and that frame is grabbed at once: the
+    // particles run on for a second after a pause and are then unloaded.
+    property bool gateAwaitingWater: false
+    property real gateWaterTarget: 0
+    property int gateWaterWaits: 0
+    property string gateWaterGrab: ""
+    property string gateWaterTag: ""
+    // The idle check: ticks held without asking for a frame (0 when not
+    // holding), and the frame counts at its start and five ticks in.
+    property int gateIdleTicks: 0
+    property int gateIdleFrom: 0
+    property int gateIdleMark: 0
     property int gateReplayWaits: 0
     // A sport switch (or a finished load) changes materials, template
     // visibility and the rebuilt procedural sky texture, and those land over
@@ -1647,6 +1660,19 @@ ApplicationWindow {
         if (root.gateFrameMarkStep > 0) {
             console.log("gate frame after step", root.gateFrameMarkStep)
             root.gateFrameMarkStep = 0
+        }
+        // The water walk pauses on the frame that reaches its target, not
+        // on the walk's next tick, and grabs it there.
+        if (root.gateAwaitingWater && Replay.playing
+                && Replay.progress >= root.gateWaterTarget) {
+            Replay.pause()
+            console.log("gate water walk" + root.gateWaterTag + ": "
+                        + replayScene.gateWaterReport())
+            // The blade leaves on this frame, for the in-water check: the
+            // mist is on only while the blades are under the water plane.
+            console.log("gate blades " + root.gateWaterGrab + ": "
+                        + replayScene.gateBladeReport())
+            root.grabScreen(root.gateWaterGrab)
         }
         if (root.gateSwapGrab) {
             var grab = root.gateSwapGrab
@@ -1709,6 +1735,7 @@ ApplicationWindow {
     FrameAnimation {
         running: root.gateMode
                  && (root.gateAwaitingReplay || root.gateAwaitingScene
+                     || root.gateAwaitingWater
                      || root.gateAwaitingEntry)
         onTriggered: root.update()
     }
@@ -1738,6 +1765,32 @@ ApplicationWindow {
     function cycleVenueTiers() {
         var tiers = [0, 2, 3, 1]
         for (var i = 0; i < tiers.length; ++i) Replay.setQualityIndex(tiers[i])
+    }
+
+    // The water particles' budgets at the tier just set (the gate test
+    // holds them to the tier table).
+    function logWaterTier(tier) {
+        console.log("gate water tier " + tier + ": " + replayScene.gateWaterReport())
+    }
+
+    // The water walk: play the replay on to `progress`, then pause and
+    // grab that frame as `name` (the walk's timer holds until it is saved).
+    // `tag` names the sport in the report's line.
+    function gatePlayWaterTo(progress, name, tag) {
+        gateWaterTarget = progress
+        gateWaterGrab = name
+        gateWaterTag = tag
+        gateWaterWaits = 0
+        gateAwaitingWater = true
+        Replay.play()
+    }
+
+    // The idle check: hold the walk for eight ticks without asking for a
+    // frame. A second after the pause the particle system is gone, and a
+    // paused replay then presents nothing.
+    function gateHoldIdle() {
+        gateIdleTicks = 1
+        gateIdleFrom = gateRenderedFrames
     }
 
     function grabSettledScene(name) {
@@ -1936,7 +1989,8 @@ ApplicationWindow {
         }
         // One step of the walk. The body is the timer's own handler, unchanged.
         function tick() {
-            if (root.gateAwaitingReplay || root.gateAwaitingScene) {
+            if (root.gateAwaitingReplay || root.gateAwaitingScene
+                    || root.gateAwaitingWater) {
                 root.update()
             }
             if (root.grabPending) {
@@ -1975,6 +2029,34 @@ ApplicationWindow {
                     console.log("gate entry: frames timed out, continuing")
                     root.gateAwaitingEntry = false
                 }
+            }
+            if (root.gateAwaitingWater) {
+                root.gateWaterWaits += 1
+                if (Replay.playing && root.gateWaterWaits < 200) {
+                    return
+                }
+                if (Replay.playing) {
+                    console.log("gate water: the replay never reached its target")
+                    Replay.pause()
+                }
+                root.gateAwaitingWater = false
+                console.log("gate water: played to " + Replay.progress.toFixed(5)
+                            + " in " + root.gateWaterWaits + " ticks")
+            }
+            if (root.gateIdleTicks > 0) {
+                root.gateIdleTicks += 1
+                if (root.gateIdleTicks === 6) {
+                    root.gateIdleMark = root.gateRenderedFrames
+                }
+                if (root.gateIdleTicks < 9) {
+                    return
+                }
+                root.gateIdleTicks = 0
+                console.log("gate water idle: "
+                            + (root.gateRenderedFrames - root.gateIdleMark)
+                            + " frames in three ticks, "
+                            + (root.gateIdleMark - root.gateIdleFrom)
+                            + " in the five before; " + replayScene.gateWaterReport())
             }
             if (root.gateAwaitingReplay) {
                 if (Replay.loadState === "ready") {
@@ -2298,12 +2380,31 @@ ApplicationWindow {
             }
             // Tier cycling: exercise all four quality tiers on the rower scene
             // so the gate can assert texture set counts per tier.
-            case 62: Replay.setQualityIndex(0); break  // Low
+            // Each tier also logs the water particles' budgets (Blender
+            // Phase 7): the tier settings reach the scene with the call.
+            case 62: Replay.setQualityIndex(0); root.logWaterTier("low"); break  // Low
             // High casts shadows: the shadow check's pair (the grab and its
             // twin with the key light's shadow off).
-            case 63: Replay.setQualityIndex(2); root.grabSettledScene("replay-row-high"); break
-            case 64: Replay.setQualityIndex(3); break  // Ultra
-            case 65: Replay.setQualityIndex(1); break  // back to Medium
+            case 63: Replay.setQualityIndex(2); root.logWaterTier("high"); root.grabSettledScene("replay-row-high"); break
+            case 64: Replay.setQualityIndex(3); root.logWaterTier("ultra"); break  // Ultra
+            case 65: Replay.setQualityIndex(1); root.logWaterTier("medium"); break  // back to Medium
+            // The water walk (Blender Phase 7, gate::WATER_STEPS): the rower
+            // and a rival play through a catch into the drive, so both
+            // wakes are laid and the blades burst and mist, and the frame
+            // the replay pauses on is grabbed. The fractions are the phase
+            // shots' (steps 68 and 69). The particles are random on the
+            // wall clock, so this capture is not compared pixel for pixel.
+            case 110:
+                Replay.loadGhost(1002)
+                Replay.seek(0.4990)
+                root.gatePlayWaterTo(0.50091, "water-row-middrive", "")
+                break
+            // A second after the pause the particle system is unloaded, and
+            // the paused replay presents no more frames.
+            case 111: root.gateHoldIdle(); break
+            // The same paused frame without the particles: the twin the gate
+            // test measures the effects against.
+            case 112: root.grabScreen("water-row-middrive-off"); break
             // Phase shots (ROWPLAY_PHASE_SHOTS=1): stroke-phase captures
             // per sport with the ghost loaded — the T8 visual baseline.
             // Fractions below are deterministic mid-workout stroke phases

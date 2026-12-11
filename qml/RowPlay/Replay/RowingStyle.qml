@@ -14,6 +14,9 @@ QtObject {
     readonly property color carbon: "#24282d"
     readonly property color metal: "#a0a5aa"
     readonly property color blade: "#edeee9"
+    // Blender Phase 7: the round sprite the water particles are cut from.
+    // Its colour is a mask; the particles take the theme's foam colour.
+    readonly property color particleMask: "#ffffff"
     // Blender Phase 3: the environment's albedo lives in its vertex colours;
     // blue hour tints it cooler and darker, as the venue colours below do.
     readonly property color landTint: dark ? "#b3bfde" : "#ffffff"

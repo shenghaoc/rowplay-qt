@@ -2,8 +2,8 @@
 //! Shared animation helpers for the 2D and 3D replay (web `replay/motion.ts`).
 //!
 //! Everything is pure and frame-rate independent: phases advance by wall-clock
-//! dt, smoothing uses exponential decay, and the particle / governor state
-//! machines are unit-testable without a renderer.
+//! dt, smoothing uses exponential decay, and the governor state
+//! machine is unit-testable without a renderer.
 
 use crate::models::Sport;
 
@@ -167,132 +167,6 @@ pub fn catch_events_up_to(prev_phase: f64, next_phase: f64, max_cycles: u32) -> 
         return 0;
     }
     crossings as u32
-}
-
-/// Fixed-capacity droplet pool with no allocation after construction (web
-/// `ParticlePool`).
-///
-/// Coordinates are caller-defined: the 2D renderer spawns in CSS pixels with
-/// y down, the 3D renderer in metres with y up — gravity's sign is up to the
-/// caller.
-pub struct ParticlePool {
-    capacity: usize,
-    alive: usize,
-    x: Vec<f64>,
-    y: Vec<f64>,
-    z: Vec<f64>,
-    vx: Vec<f64>,
-    vy: Vec<f64>,
-    vz: Vec<f64>,
-    /// Remaining life (s).
-    life: Vec<f64>,
-    /// Initial life (s), for fade fractions.
-    ttl: Vec<f64>,
-    size: Vec<f64>,
-}
-
-impl ParticlePool {
-    /// Allocate a pool that never allocates again.
-    #[must_use]
-    pub fn new(capacity: usize) -> Self {
-        ParticlePool {
-            capacity,
-            alive: 0,
-            x: vec![0.0; capacity],
-            y: vec![0.0; capacity],
-            z: vec![0.0; capacity],
-            vx: vec![0.0; capacity],
-            vy: vec![0.0; capacity],
-            vz: vec![0.0; capacity],
-            life: vec![0.0; capacity],
-            ttl: vec![0.0; capacity],
-            size: vec![0.0; capacity],
-        }
-    }
-
-    /// Maximum number of live droplets.
-    #[must_use]
-    pub fn capacity(&self) -> usize {
-        self.capacity
-    }
-
-    /// Particles in `[0, alive)` are live; the rest is scratch.
-    #[must_use]
-    pub fn alive(&self) -> usize {
-        self.alive
-    }
-
-    /// Spawn one droplet; silently dropped when the pool is full.
-    pub fn spawn(
-        &mut self,
-        x: f64,
-        y: f64,
-        z: f64,
-        vx: f64,
-        vy: f64,
-        vz: f64,
-        life: f64,
-        size: f64,
-    ) {
-        if self.alive >= self.capacity {
-            return;
-        }
-        let i = self.alive;
-        self.alive += 1;
-        self.x[i] = x;
-        self.y[i] = y;
-        self.z[i] = z;
-        self.vx[i] = vx;
-        self.vy[i] = vy;
-        self.vz[i] = vz;
-        self.life[i] = life;
-        self.ttl[i] = life;
-        self.size[i] = size;
-    }
-
-    /// Integrate gravity + velocity and expire dead droplets
-    /// (swap-remove with the last live particle).
-    pub fn update(&mut self, dt: f64, gx: f64, gy: f64, gz: f64) {
-        let mut i = 0;
-        while i < self.alive {
-            self.life[i] -= dt;
-            if self.life[i] <= 0.0 {
-                let last = self.alive - 1;
-                self.alive = last;
-                if i != last {
-                    self.x[i] = self.x[last];
-                    self.y[i] = self.y[last];
-                    self.z[i] = self.z[last];
-                    self.vx[i] = self.vx[last];
-                    self.vy[i] = self.vy[last];
-                    self.vz[i] = self.vz[last];
-                    self.life[i] = self.life[last];
-                    self.ttl[i] = self.ttl[last];
-                    self.size[i] = self.size[last];
-                }
-                continue;
-            }
-            self.vx[i] += gx * dt;
-            self.vy[i] += gy * dt;
-            self.vz[i] += gz * dt;
-            self.x[i] += self.vx[i] * dt;
-            self.y[i] += self.vy[i] * dt;
-            self.z[i] += self.vz[i] * dt;
-            i += 1;
-        }
-    }
-
-    /// Fraction of life remaining for particle `i`, 1 → 0.
-    #[must_use]
-    pub fn fade(&self, i: usize) -> f64 {
-        let t = self.ttl[i];
-        if t > 0.0 { self.life[i] / t } else { 0.0 }
-    }
-
-    /// Drop every particle without freeing the storage.
-    pub fn clear(&mut self) {
-        self.alive = 0;
-    }
 }
 
 /// Adaptive degradation ladder (web `PerfGovernor`, Studio
@@ -687,40 +561,6 @@ mod tests {
         assert_eq!(catch_events(0.0, 50.0 * TAU), 0);
         assert_eq!(catch_events(2.0 * TAU, TAU), 0);
         assert_eq!(catch_events_up_to(0.5 * TAU, 2.6 * TAU, 3), 2);
-    }
-
-    #[test]
-    fn particle_pool_spawns_integrates_and_expires() {
-        let mut p = ParticlePool::new(2);
-        p.spawn(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
-        p.spawn(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
-        p.spawn(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
-        assert_eq!(p.alive(), 2);
-
-        let mut moving = ParticlePool::new(1);
-        moving.spawn(0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 1.0, 1.0);
-        moving.update(0.5, 0.0, -4.0, 0.0);
-        assert!((moving.x[0] - 5.0).abs() < 1e-5);
-        assert!((moving.vy[0] - (-2.0)).abs() < 1e-5);
-        assert!((moving.y[0] - (-1.0)).abs() < 1e-5);
-
-        let mut expiring = ParticlePool::new(3);
-        expiring.spawn(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 1.0);
-        expiring.spawn(2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 1.0);
-        expiring.spawn(3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 1.0);
-        expiring.update(0.2, 0.0, 0.0, 0.0);
-        assert_eq!(expiring.alive(), 2);
-        let mut xs = [expiring.x[0], expiring.x[1]];
-        xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        assert_eq!(xs, [2.0, 3.0]);
-
-        let mut fading = ParticlePool::new(1);
-        fading.spawn(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
-        assert_eq!(fading.fade(0), 1.0);
-        fading.update(0.75, 0.0, 0.0, 0.0);
-        assert!((fading.fade(0) - 0.25).abs() < 1e-5);
-        fading.clear();
-        assert_eq!(fading.alive(), 0);
     }
 
     fn calibrate(g: &mut PerfGovernor, frames: usize, dt: f64) {

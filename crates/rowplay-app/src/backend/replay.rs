@@ -22,7 +22,9 @@ use rowplay_core::replay::motion::PerfGovernor;
 use rowplay_core::replay::motion_graph::sample_motion_graph;
 use rowplay_core::replay::quality::RenderQuality;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
-use rowplay_core::replay::stroke_model::{fallback_stroke_pose, reduced_motion, stroke_pose_at};
+use rowplay_core::replay::stroke_model::{
+    StrokePose, catch_transitions, fallback_stroke_pose, reduced_motion, stroke_pose_at,
+};
 use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
@@ -40,6 +42,7 @@ use rowplay_viewmodel::replay::hud::{hud_bundle, hud_numbers, hud_strings, race_
 use rowplay_viewmodel::replay::pose::{PolePlacement, rig_targets};
 use rowplay_viewmodel::replay::race::Race;
 use rowplay_viewmodel::replay::tier::tier_settings_json;
+use rowplay_viewmodel::replay::water;
 use rowplay_viewmodel::replay::{anchors, glb, materials, palette, venue_runtime};
 
 use crate::backend::{AppState, trace};
@@ -124,6 +127,22 @@ pub struct ReplayBackend {
     dirty: bool,
     reduce_motion: bool,
     aspect: f64,
+    // Water effects (Blender Phase 7): what the Qt particle systems read.
+    // The bundle is beside the 241-float frame, not in it.
+    water_frame: Vec<f32>,
+    water_layout: serde_json::Value,
+    /// The trail behind each stern, for laying it at once after a seek.
+    wake_trail: Vec<f32>,
+    ghost_wake_trail: Vec<f32>,
+    /// The foam colour for the scheme (`theme.foam`).
+    foam_color: String,
+    /// The last stroke the catch counter saw; `None` after a seek or a
+    /// load, so the jump itself is never counted as a catch.
+    water_last_stroke: Option<StrokePose>,
+    water_catches: u32,
+    water_seek_serial: u32,
+    /// `ROWPLAY_WATER_EFFECTS=off`: a look-only override, read in every build.
+    water_switched_off: bool,
     frame: Vec<f32>,
     frame_seq: i64,
     hud_text: String,
@@ -327,6 +346,15 @@ impl Default for ReplayBackend {
             dirty: false,
             reduce_motion: false,
             aspect: 1.5,
+            water_frame: vec![0.0; water::bundle::LENGTH],
+            water_layout: water::layout_json(),
+            wake_trail: Vec::new(),
+            ghost_wake_trail: Vec::new(),
+            foam_color: String::new(),
+            water_last_stroke: None,
+            water_catches: 0,
+            water_seek_serial: 0,
+            water_switched_off: std::env::var("ROWPLAY_WATER_EFFECTS").is_ok_and(|v| v == "off"),
             frame: frame::empty_frame(),
             frame_seq: 0,
             hud_text: String::new(),
@@ -624,6 +652,18 @@ impl ReplayBackend {
     qproperty!("frameSeq", Member = frame_seq, Notify = frame_changed);
     qproperty!("hudText", Member = hud_text, Notify = frame_changed);
     qproperty!("progress", Member = progress, Notify = frame_changed);
+    // Water effects (Blender Phase 7): one small bundle a frame for the Qt
+    // particle systems, its named offsets, the trail to lay after a seek on
+    // each lane, and the foam colour.
+    qproperty!("waterFrame", Member = water_frame, Notify = frame_changed);
+    qproperty!("waterLayout", Member = water_layout, Constant);
+    qproperty!("wakeTrail", Member = wake_trail, Notify = frame_changed);
+    qproperty!(
+        "ghostWakeTrail",
+        Member = ghost_wake_trail,
+        Notify = frame_changed
+    );
+    qproperty!("foamColor", Member = foam_color, Notify = replay_changed);
     // Ghost frame (same layout as poseFrame, empty when no ghost).
     qproperty!("ghostFrame", Member = ghost_frame, Notify = frame_changed);
     qproperty!("hasGhost", Member = has_ghost, Notify = playback_changed);
@@ -894,6 +934,8 @@ impl ReplayBackend {
                 race.dismiss_rival();
             }
             self.clear_absent_ghost();
+            // The rival's wake goes with it.
+            self.water_jumped();
             self.notify_playback();
             self.dirty = true;
             if self.advance(0.0) {
@@ -916,6 +958,7 @@ impl ReplayBackend {
         self.ghost_camera = CameraState::new(race.sport());
         self.ghost_anim_phase = 0.0;
         self.ghost_last_distance = 0.0;
+        self.water_jumped();
         // The verdict belongs to the rival being raced. A rival swapped in
         // at the finish must re-derive it from the new rival's strokes, not
         // keep showing the departed one's margin (the web's `raceFinished`
@@ -991,6 +1034,7 @@ impl ReplayBackend {
             0.0
         };
         race.seek(fraction * race.player().state().duration());
+        self.water_jumped();
         self.dirty = true;
         self.advance(0.0);
         self.notify_frame();
@@ -1006,6 +1050,7 @@ impl ReplayBackend {
             return;
         }
         race.seek(race.player().state().time() + delta);
+        self.water_jumped();
         self.dirty = true;
         self.advance(0.0);
         self.notify_frame();
@@ -1220,6 +1265,7 @@ impl ReplayBackend {
         palette::ground_color(self.sport(), self.scheme_dark).clone_into(&mut self.ground_color);
         palette::live_paint(self.scheme_dark).clone_into(&mut self.live_paint);
         palette::ghost_paint(self.scheme_dark).clone_into(&mut self.ghost_paint);
+        palette::foam(self.scheme_dark).clone_into(&mut self.foam_color);
         self.sun_offset = palette::sun_offset(self.sport())
             .iter()
             .map(|value| f64::from(*value))
@@ -1278,6 +1324,13 @@ impl ReplayBackend {
 
     /// The single emission site of the per-frame notify (spec R1.3): counted
     /// always, emitted only when a QML engine holds this object.
+    /// A seek or a load moved the replay: the scene resets its particles,
+    /// and the jump is not a catch.
+    fn water_jumped(&mut self) {
+        self.water_seek_serial = self.water_seek_serial.wrapping_add(1);
+        self.water_last_stroke = None;
+    }
+
     fn notify_frame(&mut self) {
         self.emit_count += 1;
         if self.attached() {
@@ -1322,6 +1375,7 @@ impl ReplayBackend {
         self.camera = CameraState::new(sport);
         self.anim_phase = 0.0;
         self.last_distance = 0.0;
+        self.water_jumped();
         let index = SPORTS.iter().position(|s| *s == sport).unwrap_or(0) as i64;
         let tag = trace::sport_tag(sport);
         if index == self.sport_index {
@@ -1401,6 +1455,59 @@ impl ReplayBackend {
         } else {
             (stroke_pose_at(player.timeline(), time), sampled.d)
         };
+        // Water effects (Blender Phase 7): meaning and timing for the Qt
+        // particle systems. A catch is the web's (the stroke index stepping
+        // forward while playing); a seek cleared the last stroke, so the
+        // jump is not one.
+        let budgets = quality_from_index(Some(self.effective_quality as u8)).budgets();
+        let water_on = water::effects_on(
+            sport,
+            budgets.wake_entry_capacity_per_participant,
+            self.reduce_motion,
+            self.water_switched_off,
+        );
+        if moved && playing && self.guard_cycle_step < 0 {
+            self.water_catches = self.water_catches.wrapping_add(catch_transitions(
+                self.water_last_stroke.as_ref(),
+                Some(&stroke),
+            ));
+        }
+        self.water_last_stroke = Some(stroke);
+        let playback_rate = if playing {
+            SPEEDS[self.speed_index.clamp(0, SPEEDS.len() as i64 - 1) as usize].factor()
+        } else {
+            0.0
+        };
+        let wake_budget = if water_on {
+            budgets.wake_entry_capacity_per_participant
+        } else {
+            0
+        };
+        let wake = water::wake_emission(
+            water::scene_speed(
+                water::speed_from_pace(sampled.pace),
+                playback_rate,
+                LIVE_LOOP_RADIUS,
+            ),
+            wake_budget,
+        );
+        self.wake_trail = water::wake_trail(sport, distance, LIVE_LOOP_RADIUS, wake_budget);
+        {
+            use water::bundle as b;
+            let w = &mut self.water_frame;
+            w[b::ENABLED] = f32::from(u8::from(water_on));
+            w[b::CATCH_COUNT] = self.water_catches as f32;
+            w[b::MIST] = f32::from(u8::from(
+                water_on && water::mist_active(sport, &stroke, playing),
+            ));
+            w[b::WAKE_RATE] = wake.rate as f32;
+            w[b::WAKE_LIFE_MS] = wake.life_ms as f32;
+            w[b::GHOST_WAKE_RATE] = 0.0;
+            w[b::GHOST_WAKE_LIFE_MS] = water::WAKE_LIFE_MAX_MS as f32;
+            w[b::SEEK_SERIAL] = self.water_seek_serial as f32;
+            w[b::EMITTER_Z] = water::wake_emitter_z(sport) as f32;
+        }
+        self.ghost_wake_trail.clear();
         if self.reduce_motion {
             stroke = reduced_motion(&stroke);
         }
@@ -1590,6 +1697,23 @@ impl ReplayBackend {
             // At the player's instant, as the camera read it above.
             let g_time = ghost.state().time();
             let g_sampled = ghost.state().current_frame();
+            // The ghost's wake: its own speed on its own loop, and none
+            // once its workout has ended while the player's goes on (its
+            // sampled pace keeps its last value there).
+            let g_moving = g_time < ghost.state().duration();
+            let g_speed = if g_moving {
+                water::speed_from_pace(g_sampled.pace)
+            } else {
+                0.0
+            };
+            let g_wake = water::wake_emission(
+                water::scene_speed(g_speed, playback_rate, GHOST_LOOP_RADIUS),
+                wake_budget,
+            );
+            self.water_frame[water::bundle::GHOST_WAKE_RATE] = g_wake.rate as f32;
+            self.water_frame[water::bundle::GHOST_WAKE_LIFE_MS] = g_wake.life_ms as f32;
+            self.ghost_wake_trail =
+                water::wake_trail(sport, g_sampled.d, GHOST_LOOP_RADIUS, wake_budget);
             let mut g_stroke = stroke_pose_at(ghost.timeline(), g_time);
             if self.reduce_motion {
                 g_stroke = reduced_motion(&g_stroke);

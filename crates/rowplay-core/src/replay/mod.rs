@@ -39,8 +39,8 @@ pub use comparability::{ComparabilityAxis, ComparableContext, are_comparable, cl
 pub use engine::{Frame, ReplaySpeed, ReplayState, sample_at, sample_index_at};
 pub use ghost_pick::{GhostPickContext, pick_default_ghost_candidate};
 pub use motion::{
-    ParticlePool, PerfGovernor, catch_events, clamp_dt, damp_factor, meters_per_cycle,
-    stroke_surge, warp_stroke_phase, warp_stroke_phase_rate,
+    PerfGovernor, catch_events, clamp_dt, damp_factor, meters_per_cycle, stroke_surge,
+    warp_stroke_phase, warp_stroke_phase_rate,
 };
 pub use motion_graph::{ReplayMotionGraph, sample_motion_graph};
 pub use quality::{QualityBudgets, RenderQuality, RendererKind};

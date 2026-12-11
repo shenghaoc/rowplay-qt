@@ -113,6 +113,11 @@ foreach ($dll in 'dxcompiler.dll', 'dxil.dll') {
     Write-Host "== staged $dll $($staged.VersionInfo.FileVersion)"
 }
 if (Get-ChildItem $stage -Filter 'vc_redist*.exe') { throw 'the staging tree holds a VC++ redistributable installer; nothing runs it' }
+# The replay's wake and spray are Qt Quick 3D Particles (Blender Phase 7):
+# the module's QML plugin and its library must both be in the package.
+foreach ($needed in 'qml\QtQuick3D\Particles3D\qtquick3dparticles3dplugin.dll', 'Qt6Quick3DParticles.dll') {
+    if (-not (Test-Path (Join-Path $stage $needed))) { throw "windeployqt staged no $needed" }
+}
 
 # 4. app-local VC++ runtime.
 # Neither package installs the runtime machine-wide, so both carry its DLLs

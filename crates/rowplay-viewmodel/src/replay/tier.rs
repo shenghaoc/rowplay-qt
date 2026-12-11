@@ -105,6 +105,7 @@ pub fn tier_settings_json(quality: RenderQuality, sport: Sport) -> serde_json::V
         "laneMarkerCount": ts.budgets.lane_marker_count,
         "wakeCap": ts.budgets.wake_entry_capacity_per_participant,
         "sprayCap": ts.budgets.spray_particle_capacity,
+        "sprayPerCatch": ts.budgets.spray_droplets_per_side_per_catch,
         "targetFrameRate": ts.budgets.target_frame_rate,
     })
 }
