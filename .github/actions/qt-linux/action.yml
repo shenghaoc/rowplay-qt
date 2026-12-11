@@ -105,6 +105,7 @@ runs:
         apt_opts=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30
                   -o "Dir::Cache::archives=$DEBS")
         echo "restored $(find "$DEBS" -maxdepth 1 -name '*.deb' | wc -l) cached archives"
+        tools/ci/drop-microsoft-apt-source.sh
         sudo apt-get "${apt_opts[@]}" update
         # A slow mirror on a miss fails fast: three minutes, then one retry.
         # apt keeps what it fetched, so the retry resumes, not restarts.
