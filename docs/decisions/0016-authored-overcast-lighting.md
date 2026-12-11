@@ -96,6 +96,57 @@ The rowing environment (Blender Phase 3):
   shadow, as the web's banks do, and nothing in it casts, as the web's trees
   do not.
 
+The plants (Qt 6.12 stack, layer 6):
+
+- **Light is baked into the crowns.** Each crown is smooth-shaded with its
+  normals bent 35 to 60 % toward the crown's ellipsoid, and its point
+  colours carry occlusion within the crown (64 rays), a height gradient,
+  a little noise and a hue per species, warmer where the crown is open and
+  high. The trunks get their own occlusion. No triangle is added. A crown
+  reads as a volume, lighter on top and darker under and inside, at every
+  tier, and the species separate by hue. The plants neither cast nor
+  receive the key light's shadow, so the bake is the only occlusion they
+  have.
+- **The conifer is a spruce.** Nine ragged, drooping tiers on a tapered
+  trunk: 408 triangles (132 before), against 800 a variant.
+- **Reed beds break the shoreline.** The reed clump is 46 bent blades round
+  four stools with a plume on every fifth (158 triangles, 16 before), and
+  60 more clumps stand along the shore where a noise field says a bed
+  grows, outside the open sectors (the campus front and launch, the tower,
+  the bridge's landings, the coaching pontoon's approach) and clear of
+  every structure's footprint: 8, 22, 40 and 60 more at Low, Medium, High
+  and Ultra. Five shrubs stand behind them where the field is low.
+- **The far bank's cards come from the new trees.** `impostors.py` draws
+  them again from the shaded crowns and the spruce, so the tree line beyond
+  240 m shades like the trees in front of it.
+- **What it costs.** 116,390 vegetation triangles drawn at Ultra (89,690
+  before) against 150,000, and 29,419, 58,144 and 87,134 at Low, Medium and
+  High against 60,000, 90,000 and 120,000; 368 instances at Ultra against
+  400; no draw call, as each variant stays one instanced draw. The
+  environment's source and GLB, three instance tables and the cards add
+  200,228 bytes to the pack. The plants were already out of the shadow
+  pass, the reeds included. Measured as for layer 5, against layer 5 on
+  the Apple M5, medians over four rounds, in ms:
+
+  | RowErg tier | GPU, layer 5 | GPU, layer 6 | Render thread, layer 5 | Render thread, layer 6 |
+  | --- | ---: | ---: | ---: | ---: |
+  | Low | 4.93 | 4.16 | 0.89 | 0.92 |
+  | Medium | 4.32 | 4.29 | 1.85 | 1.85 |
+  | High | 4.45 | 4.67 | 2.10 | 2.02 |
+  | Ultra | 4.67 | 4.58 | 2.02 | 2.09 |
+
+  Low's difference comes from one round with stalls in layer 5's run. The
+  unchanged SkiErg and BikeErg move by up to 0.2 ms between the builds, so
+  on this GPU the differences are inside the spread. The Intel UHD 630
+  under Windows 11 is the stricter test and was not measured for this
+  layer; there the exploration measured its vegetation at +0.3 ms at Low
+  to +1.6 ms at Ultra.
+- **Not adopted.** Wind sway (a `CustomMaterial` for the plants) cost the
+  exploration as much as everything else together at High and Ultra.
+  Alpha-tested leaf cards get no alpha-to-coverage in Qt 6.12 and would
+  crawl at these distances. Trim sheets, baked textures and bevels are
+  below a pixel at 40 m and more, and no tier needs mesh levels of detail.
+
 The far bank's tree line:
 
 - **It is cards, made from the environment's own trees.** The far bank's
@@ -113,8 +164,8 @@ The far bank's tree line:
 - **Its budgets** are 500, 750, 1,000 and 1,000 cards from Low to Ultra (two
   triangles each), 131,072 texels for the three images, and 262,144 bytes
   for the images and tables together. The generator and the asset tests
-  enforce them. It uses 438, 654, 887 and 887 cards, 101,902 texels and
-  170,439 bytes.
+  enforce them. It uses 438, 654, 887 and 887 cards, 103,724 texels and
+  179,722 bytes.
 
 The rowing course dressing (Blender Phase 4):
 
@@ -375,7 +426,7 @@ The SkiErg and BikeErg skies (issue #67):
   committed probes by sport and scheme, and `ProceduralSkyTextureData`
   appears only in the smoke scene.
 - **They take 4,605,783 bytes of the authored pack.** That is the four
-  probes and their HDRs (4.39 MiB). The pack is 18,629,857 bytes against
+  probes and their HDRs (4.39 MiB). The pack is 18,830,085 bytes against
   its 20 MiB bound (`asset_hashes.rs`), and the repository-wide ceiling of
   ADR 0011 applies.
 - **`sport_skies.py` is GPL-3.0-only.** It follows Qt's
