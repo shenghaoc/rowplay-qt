@@ -80,6 +80,10 @@ keyring = { version = "3.6.3", default-features = false, features = [
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 directories = "6.0.0"
 tempfile = "3.27.0"
+# RustCrypto's SHA-256: the fixture and asset manifests' hashes (test-only,
+# through rowplay-fixtures). 0.10 is the line keyring's Secret Service backend
+# already locks on Linux, so it builds once.
+sha2 = "0.10.9"
 # Test-only: percent-encodes the `file:` URL of the runtime gate's keyboard
 # helper (rowplay-app tests). Already locked through ureq; no new crate.
 percent-encoding = "2.3.2"
