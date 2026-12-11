@@ -19,7 +19,9 @@ acceptance tests and stating every output it changes.
       fixtures crate's own SHA-256.
 - [x] `tempfile` for the preferences file's atomic replace (now also flushed
       to disk before the rename).
-- [ ] `chrono` for the calendar arithmetic in `rowplay_core::datetime`.
+- [x] `chrono` for the calendar arithmetic in `rowplay_core::datetime`; the
+      strict input shapes and length bounds stay ours, because `chrono`'s
+      parsers are looser.
 - [ ] `url` for `HttpUri` in the Concept2 client; the redirect policy stays ours.
 - [ ] `csv` for the rival CSV reader.
 - [ ] `quick-xml` for the rival TCX reader.

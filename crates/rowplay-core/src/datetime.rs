@@ -4,16 +4,25 @@
 //! Port of the web app's `src/lib/datetime.ts` (canonical) with the input
 //! bounds from rowplay-studio's `RowPlayDateTime.swift`. Logbook timestamps are
 //! wall-clock strings (`YYYY-MM-DD HH:MM:SS`, no offset) interpreted as UTC for
-//! sorting and day keys, exactly like the web app. IANA time-zone projection
-//! uses the `chrono-tz` database compiled into the binary, so there is no
-//! runtime dependency on the host's zoneinfo files.
+//! sorting and day keys, exactly like the web app.
+//!
+//! The calendar arithmetic is `chrono`'s (proleptic Gregorian). This module
+//! keeps the strict input shapes and length bounds of the web and Studio
+//! parsers, which `chrono`'s own parsers are looser than: they accept
+//! one-digit fields, signed and longer years, a space for `T` and a leap
+//! second. IANA time-zone projection uses the `chrono-tz` database compiled
+//! into the binary, so there is no runtime dependency on the host's zoneinfo
+//! files.
 //!
 //! Locale-dependent display formatting (`fmtDate`, `fmtLogbookDateTime`, …)
-//! is deliberately not ported: the QML shell formats dates with `QLocale`.
+//! is in `rowplay_viewmodel::dates`.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use chrono::{Datelike, NaiveDate, NaiveDateTime, TimeZone, Timelike};
+use chrono::{
+    DateTime, Datelike, Months, NaiveDate, NaiveDateTime, NaiveTime, SecondsFormat, TimeDelta,
+    TimeZone, Timelike, Utc,
+};
 use chrono_tz::Tz;
 
 use crate::num::js_round;
@@ -45,88 +54,54 @@ pub struct LogbookDateTime {
     pub second: u32,
 }
 
-/// Calendar date parts of a `YYYY-MM-DD` key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct DayParts {
-    year: i32,
-    month: u32,
-    day: u32,
-}
+impl LogbookDateTime {
+    /// The same wall-clock time as a `chrono` value; `None` for an impossible
+    /// date or time (the parsers never return one).
+    #[must_use]
+    pub fn to_naive(self) -> Option<NaiveDateTime> {
+        NaiveDate::from_ymd_opt(self.year, self.month, self.day)?.and_hms_opt(
+            self.hour,
+            self.minute,
+            self.second,
+        )
+    }
 
-impl DayParts {
-    fn at_midnight(self) -> LogbookDateTime {
+    fn from_naive(value: NaiveDateTime) -> Self {
         LogbookDateTime {
-            year: self.year,
-            month: self.month,
-            day: self.day,
-            hour: 0,
-            minute: 0,
-            second: 0,
+            year: value.year(),
+            month: value.month(),
+            day: value.day(),
+            hour: value.hour(),
+            minute: value.minute(),
+            second: value.second(),
         }
     }
 }
 
-// --- civil calendar arithmetic (proleptic Gregorian, Howard Hinnant) --------
-
-fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = if y >= 0 { y } else { y - 399 } / 400;
-    let yoe = y - era * 400;
-    let m = i64::from(month);
-    let d = i64::from(day);
-    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
-}
-
-fn civil_from_days(days: i64) -> (i64, u32, u32) {
-    let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (if m <= 2 { y + 1 } else { y }, m, d)
-}
-
-/// Epoch milliseconds of wall-clock parts read as UTC (web `utcEpochMillis`).
+/// Epoch milliseconds of wall-clock parts read as UTC (web `utcEpochMillis`);
+/// `None` for an impossible date or time.
 #[must_use]
-pub fn utc_epoch_millis(parts: LogbookDateTime) -> i64 {
-    let days = days_from_civil(i64::from(parts.year), parts.month, parts.day);
-    let seconds = days * 86_400
-        + i64::from(parts.hour) * 3600
-        + i64::from(parts.minute) * 60
-        + i64::from(parts.second);
-    seconds * 1000
+pub fn utc_epoch_millis(parts: LogbookDateTime) -> Option<i64> {
+    Some(parts.to_naive()?.and_utc().timestamp_millis())
 }
 
-fn utc_parts_from_epoch_millis(ms: i64) -> LogbookDateTime {
-    let days = ms.div_euclid(MS_PER_DAY);
-    let rem = ms.rem_euclid(MS_PER_DAY) / 1000;
-    let (year, month, day) = civil_from_days(days);
-    LogbookDateTime {
-        year: year as i32,
-        month,
-        day,
-        hour: (rem / 3600) as u32,
-        minute: ((rem % 3600) / 60) as u32,
-        second: (rem % 60) as u32,
-    }
+/// The UTC instant `ms` milliseconds from the epoch, clamped to the range
+/// `chrono` represents (about ±262,000 years; JavaScript's `Date` stops at
+/// ±275,760 years, so no real input reaches the clamp).
+fn utc_from_epoch_millis(ms: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(ms).unwrap_or(if ms < 0 {
+        DateTime::<Utc>::MIN_UTC
+    } else {
+        DateTime::<Utc>::MAX_UTC
+    })
 }
 
-fn valid_parts(parts: LogbookDateTime) -> bool {
-    if !(1..=12).contains(&parts.month)
-        || !(1..=31).contains(&parts.day)
-        || parts.hour > 23
-        || parts.minute > 59
-        || parts.second > 59
-    {
-        return false;
-    }
-    utc_parts_from_epoch_millis(utc_epoch_millis(parts)) == parts
+fn midnight_epoch_millis(date: NaiveDate) -> i64 {
+    date.and_time(NaiveTime::MIN).and_utc().timestamp_millis()
+}
+
+fn day_key(date: NaiveDate) -> String {
+    date.format("%Y-%m-%d").to_string()
 }
 
 // --- strict parsers ---------------------------------------------------------
@@ -149,7 +124,7 @@ fn expect_byte<'a>(s: &'a str, allowed: &[u8]) -> Option<&'a str> {
 }
 
 /// `YYYY-MM-DD` with the same bounds as Studio: raw ≤ 64, trimmed ≤ 20.
-fn parse_day_key(key: &str) -> Option<DayParts> {
+fn parse_day_key(key: &str) -> Option<NaiveDate> {
     if key.len() > MAX_RAW_LEN {
         return None;
     }
@@ -165,16 +140,7 @@ fn parse_day_key(key: &str) -> Option<DayParts> {
     if !rest.is_empty() {
         return None;
     }
-    let parts = DayParts {
-        year: year as i32,
-        month,
-        day,
-    };
-    if valid_parts(parts.at_midnight()) {
-        Some(parts)
-    } else {
-        None
-    }
+    NaiveDate::from_ymd_opt(year as i32, month, day)
 }
 
 /// Concept2 logbook timestamps: `YYYY-MM-DD HH:MM:SS` (a `T` separator is also
@@ -210,18 +176,16 @@ pub fn parse_logbook_date_time(text: &str) -> Option<LogbookDateTime> {
         minute,
         second,
     };
-    if valid_parts(parts) {
-        Some(parts)
-    } else {
-        None
-    }
+    parts.to_naive().map(|_| parts)
 }
 
 /// Epoch milliseconds for sorting; logbook wall times interpreted as UTC.
 /// `NaN` when the string cannot be parsed (web `logbookEpochMillis`).
 #[must_use]
 pub fn logbook_epoch_millis(text: &str) -> f64 {
-    parse_logbook_date_time(text).map_or(f64::NAN, |parts| utc_epoch_millis(parts) as f64)
+    parse_logbook_date_time(text)
+        .and_then(utc_epoch_millis)
+        .map_or(f64::NAN, |ms| ms as f64)
 }
 
 /// ISO-8601 instant or RFC 3339 string → epoch milliseconds, `NaN` if invalid
@@ -296,10 +260,7 @@ pub fn parse_instant(text: &str) -> Option<i64> {
         minute,
         second,
     };
-    if !valid_parts(parts) {
-        return None;
-    }
-    Some(utc_epoch_millis(parts) + fraction_ms - offset_ms)
+    Some(utc_epoch_millis(parts)? + fraction_ms - offset_ms)
 }
 
 // --- clock --------------------------------------------------------------------
@@ -336,7 +297,7 @@ pub fn today_key_for_tz(tz: Option<&str>) -> String {
 /// Current UTC calendar year (web `currentUtcYear`).
 #[must_use]
 pub fn current_utc_year() -> i32 {
-    utc_parts_from_epoch_millis(now_epoch_millis()).year
+    utc_from_epoch_millis(now_epoch_millis()).year()
 }
 
 // --- day keys ------------------------------------------------------------------
@@ -345,63 +306,52 @@ pub fn current_utc_year() -> i32 {
 /// Studio `dayKeyFromDate`).
 #[must_use]
 pub fn day_key_from_epoch_millis(ms: i64) -> String {
-    let parts = utc_parts_from_epoch_millis(ms);
-    format!("{:04}-{:02}-{:02}", parts.year, parts.month, parts.day)
+    day_key(utc_from_epoch_millis(ms).date_naive())
 }
 
 /// `YYYY-MM-DD` day key → UTC-midnight epoch milliseconds; `NaN` if unparseable (web `dayKeyEpochMillis`).
 #[must_use]
 pub fn day_key_epoch_millis(key: &str) -> f64 {
-    parse_day_key(key).map_or(f64::NAN, |parts| {
-        utc_epoch_millis(parts.at_midnight()) as f64
-    })
+    parse_day_key(key).map_or(f64::NAN, |date| midnight_epoch_millis(date) as f64)
 }
 
-fn add_days_to_parts(parts: DayParts, days: i64) -> String {
-    day_key_from_epoch_millis(utc_epoch_millis(parts.at_midnight()) + days * MS_PER_DAY)
+/// `date` plus `days` calendar days; `None` past the range `chrono`
+/// represents (about ±262,000 years).
+fn add_days(date: NaiveDate, days: i64) -> Option<NaiveDate> {
+    date.checked_add_signed(TimeDelta::try_days(days)?)
 }
 
 /// `YYYY-MM-DD` one calendar day before a logbook date-time (or day key) string;
 /// `None` when the input cannot be parsed (web `overlapDate`).
 #[must_use]
 pub fn overlap_date(date: &str) -> Option<String> {
-    if let Some(parts) = parse_logbook_date_time(date) {
-        return Some(add_days_to_parts(
-            DayParts {
-                year: parts.year,
-                month: parts.month,
-                day: parts.day,
-            },
-            -1,
-        ));
-    }
-    parse_day_key(date).map(|day| add_days_to_parts(day, -1))
+    let day = match parse_logbook_date_time(date) {
+        Some(parts) => parts.to_naive()?.date(),
+        None => parse_day_key(date)?,
+    };
+    day.pred_opt().map(day_key)
 }
 
-/// Add calendar days to a `YYYY-MM-DD` key; the key is returned unchanged when it
-/// cannot be parsed (web `addDaysToKey`, Studio `dayKeyAddingDays`).
+/// Add calendar days to a `YYYY-MM-DD` key; the key is returned unchanged when
+/// it cannot be parsed, or when the result would fall outside the years
+/// `chrono` represents (web `addDaysToKey`, Studio `dayKeyAddingDays`).
 #[must_use]
 pub fn add_days_to_key(key: &str, days: i64) -> String {
-    parse_day_key(key).map_or_else(|| key.to_owned(), |parts| add_days_to_parts(parts, days))
+    parse_day_key(key)
+        .and_then(|date| add_days(date, days))
+        .map_or_else(|| key.to_owned(), day_key)
 }
 
 /// Day of week of a `YYYY-MM-DD` key: 0 = Sunday … 6 = Saturday; 0 when invalid (web `dayOfWeekUtc`).
 #[must_use]
 pub fn day_of_week_utc(key: &str) -> u32 {
-    parse_day_key(key).map_or(0, |parts| {
-        // 1970-01-01 was a Thursday.
-        ((days_from_civil(i64::from(parts.year), parts.month, parts.day) + 4).rem_euclid(7)) as u32
-    })
+    parse_day_key(key).map_or(0, |date| date.weekday().num_days_from_sunday())
 }
 
 /// One-based day of year of a `YYYY-MM-DD` key; 0 when invalid (web `dayOfYearUtc`).
 #[must_use]
 pub fn day_of_year_utc(key: &str) -> u32 {
-    parse_day_key(key).map_or(0, |parts| {
-        let current = days_from_civil(i64::from(parts.year), parts.month, parts.day);
-        let start = days_from_civil(i64::from(parts.year), 1, 1);
-        (current - start + 1) as u32
-    })
+    parse_day_key(key).map_or(0, |date| date.ordinal())
 }
 
 /// Non-negative calendar days between two `YYYY-MM-DD` keys; 0 when either is
@@ -409,48 +359,26 @@ pub fn day_of_year_utc(key: &str) -> u32 {
 #[must_use]
 pub fn days_between_utc(from: &str, to: &str) -> i64 {
     match (parse_day_key(from), parse_day_key(to)) {
-        (Some(from), Some(to)) => {
-            let from_ms = utc_epoch_millis(from.at_midnight());
-            let to_ms = utc_epoch_millis(to.at_midnight());
-            ((to_ms - from_ms) / MS_PER_DAY).max(0)
-        }
+        (Some(from), Some(to)) => to.signed_duration_since(from).num_days().max(0),
         _ => 0,
     }
 }
 
 /// Add calendar months to a `YYYY-MM-DD` key, clamping to the last day of the
-/// target month; unchanged when invalid (web `addMonthsToKey`).
+/// target month (`chrono`'s rule too); unchanged when invalid or when the
+/// result would fall outside the years `chrono` represents (web
+/// `addMonthsToKey`).
 #[must_use]
 pub fn add_months_to_key(key: &str, months: i64) -> String {
-    let Some(parts) = parse_day_key(key) else {
-        return key.to_owned();
-    };
-    let month_index = i64::from(parts.year) * 12 + i64::from(parts.month - 1) + months;
-    let year = month_index.div_euclid(12);
-    let month = (month_index.rem_euclid(12) + 1) as u32;
-    let (next_year, next_month) = if month == 12 {
-        (year + 1, 1)
-    } else {
-        (year, month + 1)
-    };
-    let last_day_ms = utc_epoch_millis(LogbookDateTime {
-        year: next_year as i32,
-        month: next_month,
-        day: 1,
-        hour: 0,
-        minute: 0,
-        second: 0,
-    }) - MS_PER_DAY;
-    let last_day = utc_parts_from_epoch_millis(last_day_ms).day;
-    let day = parts.day.min(last_day);
-    day_key_from_epoch_millis(utc_epoch_millis(LogbookDateTime {
-        year: year as i32,
-        month,
-        day,
-        hour: 0,
-        minute: 0,
-        second: 0,
-    }))
+    let added = parse_day_key(key).and_then(|date| {
+        let count = Months::new(u32::try_from(months.unsigned_abs()).ok()?);
+        if months < 0 {
+            date.checked_sub_months(count)
+        } else {
+            date.checked_add_months(count)
+        }
+    });
+    added.map_or_else(|| key.to_owned(), day_key)
 }
 
 // --- time zones ------------------------------------------------------------------
@@ -459,31 +387,22 @@ fn parse_zone(name: &str) -> Option<Tz> {
     name.parse::<Tz>().ok()
 }
 
-fn naive_utc(ms: i64) -> Option<NaiveDateTime> {
-    let secs = ms.div_euclid(1000);
-    let nanos = (ms.rem_euclid(1000) * 1_000_000) as u32;
-    chrono::DateTime::from_timestamp(secs, nanos).map(|dt| dt.naive_utc())
-}
-
+/// The wall-clock time in `zone` at the instant `ms`, to the whole second (as
+/// the web reads it from `Intl` parts).
 fn local_parts(ms: i64, zone: Tz) -> Option<LogbookDateTime> {
-    let local = zone.from_utc_datetime(&naive_utc(ms)?);
-    Some(LogbookDateTime {
-        year: local.year(),
-        month: local.month(),
-        day: local.day(),
-        hour: local.hour(),
-        minute: local.minute(),
-        second: local.second(),
-    })
+    let utc = DateTime::from_timestamp_millis(ms)?.naive_utc();
+    Some(LogbookDateTime::from_naive(
+        zone.from_utc_datetime(&utc).naive_local(),
+    ))
 }
 
 fn offset_millis_for_zone(ms: i64, zone: Tz) -> Option<i64> {
-    Some(utc_epoch_millis(local_parts(ms, zone)?) - ms)
+    Some(utc_epoch_millis(local_parts(ms, zone)?)? - ms)
 }
 
 /// The web app's iterative wall-time → instant resolution (`zonedWallTimeToEpochMillis`).
 fn zoned_wall_time_to_epoch_millis(parts: LogbookDateTime, zone: Tz) -> Option<i64> {
-    let wall = utc_epoch_millis(parts);
+    let wall = utc_epoch_millis(parts)?;
     let mut epoch = wall;
     for _ in 0..3 {
         let next = wall - offset_millis_for_zone(epoch, zone)?;
@@ -497,10 +416,7 @@ fn zoned_wall_time_to_epoch_millis(parts: LogbookDateTime, zone: Tz) -> Option<i
 
 fn day_key_for_epoch_in_zone(ms: i64, zone_name: &str) -> Option<String> {
     let parts = local_parts(ms, parse_zone(zone_name)?)?;
-    Some(format!(
-        "{:04}-{:02}-{:02}",
-        parts.year, parts.month, parts.day
-    ))
+    Some(day_key(parts.to_naive()?.date()))
 }
 
 /// Calendar day key for a workout using the resolution chain workout tz → home
@@ -547,12 +463,7 @@ pub fn workout_local_day_key(
 /// `new Date(ms).toISOString()`: `YYYY-MM-DDTHH:MM:SS.sssZ` (web `instantIsoFromEpochMillis`).
 #[must_use]
 pub fn instant_iso_from_epoch_millis(ms: i64) -> String {
-    let parts = utc_parts_from_epoch_millis(ms);
-    let millis = ms.rem_euclid(1000);
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
-        parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second, millis
-    )
+    utc_from_epoch_millis(ms).to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
 /// ISO-8601 timestamp from a logbook date plus elapsed seconds; invalid dates
@@ -584,8 +495,7 @@ fn has_trailing_numeric_offset(s: &str) -> bool {
 /// Convenience: a `chrono::NaiveDate` for a valid day key.
 #[must_use]
 pub fn naive_date_from_key(key: &str) -> Option<NaiveDate> {
-    let parts = parse_day_key(key)?;
-    NaiveDate::from_ymd_opt(parts.year, parts.month, parts.day)
+    parse_day_key(key)
 }
 
 #[cfg(test)]
@@ -859,10 +769,24 @@ mod tests {
     }
 
     #[test]
-    fn civil_round_trip() {
-        for days in [-1_000_000, -1, 0, 1, 19_000, 30_000, 2_000_000] {
-            let (y, m, d) = civil_from_days(days);
-            assert_eq!(days_from_civil(y, m, d), days);
-        }
+    fn arithmetic_past_chrono_range_leaves_the_key_unchanged() {
+        assert_eq!(add_days_to_key("2026-05-27", i64::MAX), "2026-05-27");
+        assert_eq!(add_days_to_key("2026-05-27", i64::MIN), "2026-05-27");
+        assert_eq!(add_months_to_key("2026-05-27", i64::MAX), "2026-05-27");
+        assert_eq!(add_months_to_key("2026-05-27", i64::MIN), "2026-05-27");
+        // Far, but inside the range: plain calendar arithmetic.
+        assert_eq!(add_days_to_key("2000-01-01", 146_097), "2400-01-01");
+        assert_eq!(add_months_to_key("2026-05-27", -12_000), "1026-05-27");
+    }
+
+    #[test]
+    fn epoch_millis_past_chrono_range_clamp() {
+        assert!(instant_iso_from_epoch_millis(i64::MAX).starts_with("+262"));
+        assert!(day_key_from_epoch_millis(i64::MIN).starts_with("-262"));
+        assert_eq!(day_key_from_epoch_millis(-1), "1969-12-31");
+        assert_eq!(
+            instant_iso_from_epoch_millis(-1),
+            "1969-12-31T23:59:59.999Z"
+        );
     }
 }

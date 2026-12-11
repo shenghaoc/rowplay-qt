@@ -15,9 +15,7 @@
 //! day keys follow the web's fixed UTC interpretation (`LOGBOOK_ZONE`).
 
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Timelike, Utc};
-use rowplay_core::datetime::{
-    day_key_epoch_millis, parse_instant_millis, parse_logbook_date_time, utc_epoch_millis,
-};
+use rowplay_core::datetime::{day_key_epoch_millis, parse_instant_millis, parse_logbook_date_time};
 
 use crate::settings::Language;
 
@@ -105,7 +103,7 @@ fn display_date(value: &str, home_timezone: Option<&str>) -> Option<NaiveDate> {
         return in_timezone(instant_ms, home_timezone).map(|dt| dt.date());
     }
     if let Some(parts) = parse_logbook_date_time(value) {
-        return naive_date_from_millis(utc_epoch_millis(parts) as f64);
+        return parts.to_naive().map(|wall| wall.date());
     }
     let key_ms = day_key_epoch_millis(value);
     if key_ms.is_finite() {
