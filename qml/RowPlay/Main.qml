@@ -1735,7 +1735,7 @@ ApplicationWindow {
     FrameAnimation {
         running: root.gateMode
                  && (root.gateAwaitingReplay || root.gateAwaitingScene
-                     || root.gateAwaitingWater
+                     || root.gateAwaitingWater || root.gateLodState !== null
                      || root.gateAwaitingEntry)
         onTriggered: root.update()
     }
@@ -1783,6 +1783,41 @@ ApplicationWindow {
         gateWaterWaits = 0
         gateAwaitingWater = true
         Replay.play()
+    }
+
+    // The athlete's levels of detail: on one paused frame, log what each
+    // view draws as the scene sets the athletes up and with one of them at
+    // full detail (the gate test compares the lines). The walk holds until
+    // the states are done.
+    property var gateLodStates: []
+    property var gateLodState: null
+    property int gateLodTarget: 0
+    property int gateLodWaits: 0
+    function gateLodProbe(sport) {
+        if (!replayScene.quick3dFunctional)
+            return
+        var states = []
+        function state(name, athleteFull, ghostFull, closeup) {
+            states.push({ "name": sport + "-" + name, "athleteFull": athleteFull,
+                          "ghostFull": ghostFull, "closeup": closeup })
+        }
+        state("chase", false, false, false)
+        state("chase-athlete-full", true, false, false)
+        if (Replay.hasGhost)
+            state("chase-ghost-full", false, true, false)
+        state("closeup", false, false, true)
+        state("closeup-athlete-full", true, false, true)
+        gateLodStates = states
+        gateLodNext()
+    }
+    // Set up the next state, or restore the scene after the last one.
+    function gateLodNext() {
+        var next = gateLodStates.length > 0 ? gateLodStates.shift() : null
+        gateLodState = next
+        replayScene.gateSetCloseup(next ? next.closeup : false)
+        replayScene.gateLodDraw(next ? next.athleteFull : false, next ? next.ghostFull : false)
+        gateLodTarget = gateRenderedFrames + 3
+        gateLodWaits = 0
     }
 
     // The idle check: hold the walk for eight ticks without asking for a
@@ -1915,12 +1950,12 @@ ApplicationWindow {
         if (root.gateSceneCloseup && name.indexOf("-closeup") < 0) {
             // Same seek, close-up camera.
             root.gateSceneCloseup = false
-            Replay.setCloseupCamera(true)
+            replayScene.gateSetCloseup(true)
             root.settleTwin(name + "-closeup")
             return
         }
         if (name.indexOf("-closeup") >= 0) {
-            Replay.setCloseupCamera(false)
+            replayScene.gateSetCloseup(false)
         }
         if (root.gateSceneBlades && name.indexOf("-blades") < 0) {
             // Same seek, blade lens.
@@ -1963,7 +1998,20 @@ ApplicationWindow {
                         + detailColumn.children[3].gateShapeRegion(shellRoot))
             Replay.setCorrectiveProbe(false)
         }
+        if (name === "replay-ghost") {
+            // The shapes forced again on the rower, which is smaller on
+            // screen than the skier and draws a coarser level.
+            Replay.setCorrectiveProbe(true)
+            root.settleTwin(name + "-shapes")
+            return
+        }
         root.grabPending = false
+        // The athlete's levels of detail, on the frames the shapes were
+        // just forced on: the SkiErg's, and the rower's with its rival.
+        if (name === "replay-ski-shapes")
+            root.gateLodProbe("ski")
+        if (name === "replay-ghost-shapes")
+            root.gateLodProbe("row")
     }
 
     Timer {
@@ -2003,6 +2051,33 @@ ApplicationWindow {
                 console.log("gate screenshot: grab timed out, continuing")
                 root.grabPending = false
                 root.gateSwapGrab = null
+            }
+            if (root.gateLodState !== null) {
+                replayScene.gateRedraw()
+                root.update()
+                root.gateLodWaits += 1
+                if (root.gateRenderedFrames < root.gateLodTarget
+                        && root.gateLodWaits < root.gateSceneMaxTicks)
+                    return
+                if (root.gateRenderedFrames < root.gateLodTarget) {
+                    // No frame of this state was drawn: the counts are an
+                    // earlier frame's. Report it and the states not reached
+                    // as failed (the gate test rejects them) and restore
+                    // the scene.
+                    console.log("gate lod " + root.gateLodState.name
+                                + ": failed, no frame within "
+                                + root.gateSceneMaxTicks + " ticks")
+                    for (var i = 0; i < root.gateLodStates.length; ++i)
+                        console.log("gate lod " + root.gateLodStates[i].name
+                                    + ": failed, not measured after an earlier timeout")
+                    root.gateLodStates = []
+                    root.gateLodNext()
+                    return
+                }
+                console.log("gate lod " + root.gateLodState.name + ": "
+                            + replayScene.gateDrawnVertices())
+                root.gateLodNext()
+                return
             }
             if (root.gateAwaitingSync) {
                 if (Sync.isRunning || Settings.signingOut) {
@@ -2446,13 +2521,13 @@ ApplicationWindow {
             case 77:
                 Replay.loadGhost(-1)
                 Replay.loadWorkout(1003)
-                Replay.setCloseupCamera(true)
+                replayScene.gateSetCloseup(true)
                 root.step529Cursor = 520
                 break
             case 78:
                 if (root.step529Cursor > 540) {
                     Replay.setGuardCycleStep(-1)
-                    Replay.setCloseupCamera(false)
+                    replayScene.gateSetCloseup(false)
                     break
                 }
                 Replay.setGuardCycleStep(root.step529Cursor)

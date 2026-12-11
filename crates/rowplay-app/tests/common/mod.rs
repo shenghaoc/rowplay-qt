@@ -201,6 +201,12 @@ fn changed_pixels(n: usize, a: &[u8], b: &[u8]) -> usize {
 #[allow(dead_code)]
 pub const CORRECTIVE_SHAPES_MIN_PX: usize = 120;
 
+/// The same floor on the rower's chase view, where the athlete is smaller
+/// and draws a coarser level of detail: well under the 98 px measured
+/// (Windows, D3D11, 2026-12-12).
+#[allow(dead_code)]
+pub const CORRECTIVE_SHAPES_ROWER_MIN_PX: usize = 40;
+
 /// The most pixels the forced shoulder shapes may change away from where
 /// they are on screen.
 #[allow(dead_code)]

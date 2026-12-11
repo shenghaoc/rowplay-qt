@@ -590,6 +590,14 @@ reconciled:
 | 5 | Structures: the campus buildings, the finish tower's cabin and the wetland hide rebuilt at the camera's scale in one palette, the pontoons' and the start jetty's decks, floats, piles and ladders, ambient occlusion baked into the point colours of every structure but the island, the new glazing lit at blue hour (ADR 0016, "The campus, the tower's cabin, the hide and the pontoons") | Complete (pull request #265) |
 | 6 | Vegetation: the crowns shaded in their point colours, the conifer rebuilt as a spruce, a dense reed clump and reed beds along the shore, the far bank's cards drawn again from the new trees; no wind sway, leaf cards, trim sheets, baked textures, bevels or mesh levels of detail (ADR 0016, "The plants") | Complete (pull request #266) |
 
+## Athlete levels of detail (complete, 2026-12-12)
+
+- [x] balsam generates the athlete's levels of detail; the scene sets their
+      bias, the close-up lens draws the full mesh, and the gate counts what
+      each view draws and forces the shoulder shapes on the coarser levels.
+      Figures and the choice of bias are in
+      [the notes](qt-bridges-notes.md#levels-of-detail-on-the-athlete).
+
 ## Original implementation roadmap
 
 rowplay-qt is RowPlay's cross-platform desktop app and its lead
