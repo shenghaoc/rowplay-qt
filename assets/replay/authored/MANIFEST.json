@@ -10,16 +10,16 @@
       "sha256": "529a4257bed0bf7726c423d3f2c6b6508d24e15a9a7fcfd1dba1045217f9a1a8"
     },
     "impostor-tree-broadleaf-a.png": {
-      "bytes": 22266,
-      "sha256": "499fc9634e6cfed395f406ab14bacc0895276de43d30d13662f19f898070d928"
+      "bytes": 24219,
+      "sha256": "2bc83ae631cfd424519bfe11ff213944a28c277e2269a95d055ecea31e94847f"
     },
     "impostor-tree-broadleaf-b.png": {
-      "bytes": 27524,
-      "sha256": "6403b51134d93b0e67935bf1fd75887d8dab9615cf7861b68849013b1022862b"
+      "bytes": 29810,
+      "sha256": "9b4e99b564c18fb2e614fc2be18567f8a312c3844798dda5a090ced5fb6c08a2"
     },
     "impostor-tree-conifer.png": {
-      "bytes": 10761,
-      "sha256": "8419a4b819d8ada882f2ac001ce7541fbec59de62aebc2452773a1f8e79a5774"
+      "bytes": 15793,
+      "sha256": "7da269261342bad736a6bbb29a589f81a24bda9f28e8422c4af8c0bc174ad5c1"
     },
     "instances/course.xml": {
       "bytes": 15703,
@@ -58,16 +58,16 @@
       "sha256": "55978aec088606b436908e717a3ab3579eb67d15499a02bfedfcd8f7d92a7a72"
     },
     "instances/impostor-tree-conifer.xml": {
-      "bytes": 21967,
-      "sha256": "c384ce7a7a783b977fdbe691cfe7ce79b1d85df460c5ada4fdbbd194b61bda02"
+      "bytes": 21979,
+      "sha256": "e38f42f53cff0b7da5047f6fe84c05163f0843c5a5cb070e027937a97e11c777"
     },
     "instances/vegetation-reeds.xml": {
-      "bytes": 8549,
-      "sha256": "50c29482a7103ecb2c331a8f4ad6d01d1b60eff789c77c434af19e9d7b476d6a"
+      "bytes": 16253,
+      "sha256": "1b1b8da2e7e26fa56e78431d5f6027e345f590b135a309b7768cc790fa8f599d"
     },
     "instances/vegetation-shrub.xml": {
-      "bytes": 16975,
-      "sha256": "f526853a66a56a4c5a53dcfd22bb1508a0815d0713576eff14476aee7caf81da"
+      "bytes": 17618,
+      "sha256": "5d2b658cd65cc19a8943b3c2d1b26eade590db5c51dd060baf439206b962bfdc"
     },
     "instances/vegetation-tree-broadleaf-a.xml": {
       "bytes": 4403,
@@ -94,12 +94,12 @@
       "sha256": "1db54b88f43929f37794e0e928dd95e62b79cccd6e8529507b4f7a02c16147ca"
     },
     "rowing-environment.blend": {
-      "bytes": 2132431,
-      "sha256": "92ad146943a49d1d31142671c0a4641b7b82e9c2513ca4fcc2fe0ea9e980bf76"
+      "bytes": 2300785,
+      "sha256": "e90cdb5c6ff26d98fdfb4ef30cd753c0c566d6802bac341047cf9e94c7476d1f"
     },
     "rowing-environment.glb": {
-      "bytes": 595504,
-      "sha256": "88083f2db270249efee911b4f062316e0c96353cfd450b72daaf52868e379b84"
+      "bytes": 609748,
+      "sha256": "ea8509f3bed3b96d4ff7078e8cd663552a77882f7a644f528d3aa39229b875c4"
     },
     "rowing-shell.glb": {
       "bytes": 925096,
@@ -194,18 +194,18 @@
   },
   "environment": {
     "source": "rowing-environment.blend",
-    "sourceSha256": "92ad146943a49d1d31142671c0a4641b7b82e9c2513ca4fcc2fe0ea9e980bf76",
-    "blender": "5.2.2 LTS",
+    "sourceSha256": "e90cdb5c6ff26d98fdfb4ef30cd753c0c566d6802bac341047cf9e94c7476d1f",
+    "blender": "5.3.0",
     "triangles": {
       "terrain": 13350,
       "far-bank": 6480,
       "woodland": 2436,
       "tree-broadleaf-a": 559,
       "tree-broadleaf-b": 599,
-      "tree-conifer": 132,
+      "tree-conifer": 408,
       "tree-poplar": 379,
       "shrub": 300,
-      "reeds": 16
+      "reeds": 158
     },
     "instances": {
       "tree-broadleaf-a": [
@@ -233,29 +233,29 @@
         8
       ],
       "shrub": [
-        33,
-        65,
-        99,
-        132
+        38,
+        70,
+        104,
+        137
       ],
       "reeds": [
-        16,
-        33,
-        50,
-        66
+        24,
+        55,
+        90,
+        126
       ]
     },
     "shown": {
-      "low": 76,
-      "medium": 152,
-      "high": 228,
-      "ultra": 303
+      "low": 89,
+      "medium": 179,
+      "high": 273,
+      "ultra": 368
     },
     "drawnTriangles": {
-      "low": 22727,
-      "medium": 45170,
-      "high": 67522,
-      "ultra": 89690
+      "low": 29419,
+      "medium": 58144,
+      "high": 87134,
+      "ultra": 116390
     },
     "budget": {
       "terrain": 16000,
@@ -462,7 +462,7 @@
   },
   "impostors": {
     "source": "rowing-environment.blend",
-    "sourceSha256": "92ad146943a49d1d31142671c0a4641b7b82e9c2513ca4fcc2fe0ea9e980bf76",
+    "sourceSha256": "e90cdb5c6ff26d98fdfb4ef30cd753c0c566d6802bac341047cf9e94c7476d1f",
     "blender": "5.3.0",
     "seed": 20261210,
     "pixelsPerMetre": 16,
@@ -493,12 +493,12 @@
       },
       "tree-conifer": {
         "pixels": [
-          85,
-          234
+          92,
+          236
         ],
         "metres": [
-          5.3125,
-          14.625
+          5.75,
+          14.75
         ]
       }
     },
@@ -534,8 +534,8 @@
       "high": 1774,
       "ultra": 1774
     },
-    "texels": 101902,
-    "bytes": 170439,
+    "texels": 103724,
+    "bytes": 179722,
     "budget": {
       "cards": {
         "low": 500,

@@ -473,9 +473,10 @@ shell is fitted to.
 
 ## Qt 6.12, surroundings, water reflection and venue (stack, complete)
 
-Five dependent pull requests in one `gh-stack`. The first four were rebased
+Six dependent pull requests in one `gh-stack`. The first four were rebased
 onto `main` on 2026-12-11 after Blender Phases 5, 6 and 7 merged, each
-conflict resolved in the layer that owns it, and layer 5 was added on top.
+conflict resolved in the layer that owns it, and layers 5 and 6 were added
+on top.
 They merge as one stack. The gates ran again on the
 rebased stack on macOS (Cocoa, Metal), in both schemes. What the rebase
 reconciled:
@@ -495,8 +496,9 @@ reconciled:
   is in the frame's rig pose, so its reflection follows it. The frame is
   241 floats (ADR 0025), and the mirror camera stays its own property.
 - **Assets.** The tree-line impostors were generated again from Phase 3's
-  unchanged environment. With layer 5's dressing the pack is 38 files,
-  18,629,857 bytes, with 2,341,663 left of the 20 MiB bound (ADR 0016).
+  unchanged environment, and layer 6 generated them again from its new
+  trees. With layers 5 and 6 the pack is 38 files, 18,830,085 bytes, with
+  2,141,435 left of the 20 MiB bound (ADR 0016).
 
 | Layer | Scope | Status |
 | --- | --- | --- |
@@ -505,6 +507,7 @@ reconciled:
 | 3 | Far-bank tree-line impostors: cards drawn from the environment's own tree variants and scattered over the ridge, with their own triangle, texel and byte budgets | Complete (pull request #251) |
 | 4 | Water: a planar reflection from a second view of the scene at Medium and above, with the reflected light tonemapped once; a dark body (`#33464a`); a wet band on the banks at the waterline; Phase 7's particles kept out of the reflection | Complete (pull request #252) |
 | 5 | Structures: the campus buildings, the finish tower's cabin and the wetland hide rebuilt at the camera's scale in one palette, the pontoons' and the start jetty's decks, floats, piles and ladders, ambient occlusion baked into the point colours of every structure but the island, the new glazing lit at blue hour (ADR 0016, "The campus, the tower's cabin, the hide and the pontoons") | Complete (pull request #265) |
+| 6 | Vegetation: the crowns shaded in their point colours, the conifer rebuilt as a spruce, a dense reed clump and reed beds along the shore, the far bank's cards drawn again from the new trees; no wind sway, leaf cards, trim sheets, baked textures, bevels or mesh levels of detail (ADR 0016, "The plants") | Complete (pull request #266) |
 
 ## Original implementation roadmap
 

@@ -33,6 +33,11 @@
 <Instance tier="0" position="59.3975 7.7884 -140.0209" eulerRotation="0 20.355 0" scale="1.2832 1.2832 1.2832" color="#fffaf2"/>
 <Instance tier="0" position="53.4933 7.9065 -144.1276" eulerRotation="0 350.824 0" scale="1.3106 1.3106 1.3106" color="#f4f0eb"/>
 <Instance tier="0" position="47.4706 7.8712 -145.6234" eulerRotation="0 349.464 0" scale="1.3114 1.3114 1.3114" color="#f3f3f3"/>
+<Instance tier="0" position="-36.7778 0.8272 -17.6578" eulerRotation="0 124.784 0" scale="0.7194 0.7194 0.7194" color="#fcf9f5"/>
+<Instance tier="0" position="-24.6781 1.4741 -32.9101" eulerRotation="0 246.71 0" scale="0.5966 0.5966 0.5966" color="#f2f5f3"/>
+<Instance tier="0" position="-37.4987 0.8599 -14.3597" eulerRotation="0 36.944 0" scale="0.799 0.799 0.799" color="#f4f6f6"/>
+<Instance tier="0" position="-38.5089 1.1676 14.8412" eulerRotation="0 335.713 0" scale="0.6343 0.6343 0.6343" color="#fafefd"/>
+<Instance tier="0" position="-39.6599 1.3412 11.4298" eulerRotation="0 244.521 0" scale="0.7801 0.7801 0.7801" color="#fffef8"/>
 <Instance tier="1" position="42.1949 7.9574 -147.8858" eulerRotation="0 329.334 0" scale="1.2445 1.2445 1.2445" color="#f0f3f5"/>
 <Instance tier="1" position="37.4573 7.8674 -148.2879" eulerRotation="0 256.377 0" scale="1.1531 1.1531 1.1531" color="#fdfaf7"/>
 <Instance tier="1" position="-46.7547 5.1745 -118.0404" eulerRotation="0 141.553 0" scale="1.1253 1.1253 1.1253" color="#fbfbfb"/>

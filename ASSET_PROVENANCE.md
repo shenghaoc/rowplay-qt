@@ -71,8 +71,8 @@ the assets are MIT.
 | `assets/replay/authored/ski-pole.glb` | MIT | mesh (Blender Phase 6) | generated in Blender to the V3 pack's three pole leaves, drawn at the solver's pole length (inputs below) | `ski_pole.py`, `shell.py`, `build_all.py`, `canonical.py` |
 | `assets/replay/authored/rowing-environment.blend` | MIT | modelled source (Blender Phase 3) | authored in Blender 5: terrain, far bank, woodland masses, six vegetation variants and their placements by tier (inputs below) | none: it is the source |
 | `assets/replay/authored/rowing-environment.glb` | MIT | mesh (derived) | exported from `rowing-environment.blend`: terrain, far bank, woodland and the six variants, vertex colours, no materials | `export_environment.py`, `canonical.py`, `build_all.py` |
-| `assets/replay/authored/instances/vegetation-reeds.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 66 `reeds` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
-| `assets/replay/authored/instances/vegetation-shrub.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 132 `shrub` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/vegetation-reeds.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 126 `reeds` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/instances/vegetation-shrub.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 137 `shrub` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-tree-broadleaf-a.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 34 `tree-broadleaf-a` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-tree-broadleaf-b.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 40 `tree-broadleaf-b` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-tree-conifer.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 23 `tree-conifer` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
@@ -173,14 +173,21 @@ source rule decides each file's source:
   source, authored in Blender 5 on macOS. It holds the terrain from
   the near bank to the rim, the far bank (a forest belt and distant hills),
   the woodland masses, six generic vegetation variants (two broadleaves, a
-  conifer, a poplar, a shrub and a reed clump) and 294 placements in four tier
+  conifer, a poplar, a shrub and a reed clump) and 359 placements in four tier
   collections. The first version was built in a scripted Blender session
   (seeded noise, a union-of-lumps crown, placement by land use) and then
-  judged and adjusted by eye; the file, not that session, is the source.
+  judged and adjusted by eye; the file, not that session, is the source. In
+  the surroundings stack's layer 6 a second scripted session rebuilt the
+  conifer as a spruce and the reed clump as a dense clump of blades, shaded
+  every crown (normals bent toward the crown's ellipsoid, point colours
+  baked from occlusion within the crown from a fixed ray set, a height
+  gradient and a hue per species) and planted reed beds and shrubs along the
+  shore from seeded noise; its modelling follows the `explore/venue`
+  exploration's prototype, and again the file is the source.
   Nothing in it is imported, scanned or downloaded, and it holds no image.
 - `rowing-environment.glb`, `instances/vegetation-*.xml`: exported from it
   by `export_environment.py`, which checks the budgets, the waterline, the
-  course dressing's footprints and the tiers before it writes: 303 plants,
+  course dressing's footprints and the tiers before it writes: 368 plants,
   one table per variant, sorted by tier. Since Blender Phase 4 the island's
   lawn carries nine of them.
 - `rowing-dressing.blend` (Blender Phase 4): the course dressing's source,
