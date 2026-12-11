@@ -7,6 +7,40 @@
 > with no in-repo generator, and a native builder ported by reading
 > `renderer3dEnvironment.ts` is future work.
 
+## Delegating to established libraries (in progress, 2026-12-11)
+
+ADR 0007's dependency rule (owner, 2026-12-11): prefer a maintained,
+well-established library to code we write ourselves. One pull request per
+replacement, stacked, each keeping the existing tests as the library's
+acceptance tests and stating every output it changes.
+
+- [x] The rule itself (ADR 0007 amendment).
+- [ ] `sha2` for the fixtures crate's own SHA-256 (`sha2_lite`).
+- [ ] `tempfile` for the preferences file's atomic replace.
+- [ ] `chrono` for the calendar arithmetic in `rowplay_core::datetime`.
+- [ ] `url` for `HttpUri` in the Concept2 client; the redirect policy stays ours.
+- [ ] `csv` for the rival CSV reader.
+- [ ] `quick-xml` for the rival TCX reader.
+- [ ] `fitparser` for the rival FIT decoder.
+- [ ] `glam` for the replay's vector and quaternion maths (ADR 0022's pinned
+      figures re-measured).
+- [ ] `clap` for xtask's command line.
+- [ ] NumPy for the Blender shell script's polynomial fit.
+
+Kept, with the reason (revisit when the reason goes):
+
+- `rowplay-platform::logging`'s rotating file: `flexi_logger` needs Rust
+  1.91, above the MSRV.
+- `rowplay-viewmodel::replay::glb`'s hardened accessor readers: gltf-rs's
+  own readers do unchecked arithmetic on counts and offsets that come from
+  the file.
+- `rowplay_core::num` and `formatting`, and `demo`'s generator: their output
+  is the web's, digit for digit, and the fixtures pin it.
+- The i18n `{name}` placeholders and `Tr.t`: the catalogue format is fixed by
+  `i18n/README.md`.
+- `ChartUtils.niceInterval`: Qt Graphs' automatic interval does not give the
+  chart's ticks.
+
 ## Blender Direction C pass (in progress)
 
 The owner-approved art direction adds script-generated overcast lighting,
