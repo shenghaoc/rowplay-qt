@@ -1484,25 +1484,11 @@ mod tests {
         assert_eq!(trace.file_name, "row.fit.csv");
     }
 
-    /// Minimal standard base64 decoder for fixture payloads (test-only).
+    /// Fixture payloads are standard base64.
     fn decode_base64(input: &str) -> Vec<u8> {
-        const TABLE: &[u8; 64] =
-            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        let mut out = Vec::new();
-        let mut buffer = 0u32;
-        let mut bits = 0u32;
-        for c in input
-            .bytes()
-            .filter(|c| *c != b'=' && !c.is_ascii_whitespace())
-        {
-            let value = TABLE.iter().position(|t| *t == c).expect("valid base64") as u32;
-            buffer = (buffer << 6) | value;
-            bits += 6;
-            if bits >= 8 {
-                bits -= 8;
-                out.push(((buffer >> bits) & 0xff) as u8);
-            }
-        }
-        out
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD
+            .decode(input)
+            .expect("valid base64")
     }
 }

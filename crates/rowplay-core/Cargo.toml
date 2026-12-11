@@ -21,6 +21,7 @@ quick-xml.workspace = true
 fitparser.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 rowplay-fixtures.workspace = true
 
 [lints]
