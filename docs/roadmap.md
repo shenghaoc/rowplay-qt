@@ -63,7 +63,20 @@ acceptance tests and stating every output it changes.
 Kept, with the reason (revisit when the reason goes):
 
 - `rowplay-platform::logging`'s rotating file: `flexi_logger` needs Rust
-  1.91, above the MSRV.
+  1.91, above the MSRV. `file-rotate` (0.9.0) builds on it but does not keep
+  the file's guarantees: it counts its own writes rather than reading the
+  file's length, which two app instances sharing the folder need; its byte
+  limit splits a line across two files; it asserts, and so panics, when a
+  rolled file already exists, which a second instance can cause; and it has
+  no fallback when Windows refuses a rename. It would also rename the rolled
+  files (`rowplay-qt.log.1` for the documented `rowplay-qt.1.log`).
+- `rowplay-viewmodel::dates`' month names and date patterns: they reproduce
+  `Intl.DateTimeFormat`'s component-bag output, which the web's goldens pin.
+  ICU4X (`icu` 2.x) formats by its own field sets and gives other strings
+  for the same dates (German `01.03.2026` for `1. März 2026`, Japanese
+  `2026/03/01` for `2026年3月1日`, a two-digit year in the date-time, a
+  narrow no-break space before `AM`), so matching the web would mean writing
+  the patterns ourselves again.
 - `rowplay-viewmodel::replay::glb`'s hardened accessor readers: gltf-rs's
   own readers do unchecked arithmetic on counts and offsets that come from
   the file.
