@@ -106,12 +106,12 @@
       "sha256": "1761d7d9610170fb8e943a3262254dff5f804f81fa986e32e3115c545d467f27"
     },
     "rowplay-athlete.blend": {
-      "bytes": 2380516,
-      "sha256": "3f32b166fa367f15834c1365aa8354543a2de86dfa009376eb8739457b53cc40"
+      "bytes": 2406051,
+      "sha256": "81a3380ecb966477e6978745d15131d2f6babfb02ca17467a8178929e975e6b4"
     },
     "rowplay-athlete.glb": {
-      "bytes": 2293208,
-      "sha256": "31a6ec3e7a0bc9d6d05671f3dcade43044985e76090dc43753dab40193c92ebd"
+      "bytes": 2324024,
+      "sha256": "b4c560ecad24c165c81a256c845c25f0ecdbd8deef15f311c1d7f05fff86e6ed"
     },
     "ski-pole.glb": {
       "bytes": 20400,
@@ -430,14 +430,14 @@
     "blender": "5.3.0",
     "targetTriangles": 60000,
     "ceilingTriangles": 75000,
-    "triangles": 49414,
+    "triangles": 49900,
     "regionalTriangles": {
       "arms": 9852,
       "eyes": 596,
       "feet": 1058,
-      "hair": 910,
+      "hair": 1514,
       "hands": 10992,
-      "headNeck": 7112,
+      "headNeck": 6994,
       "legs": 11392,
       "torso": 7502
     },
