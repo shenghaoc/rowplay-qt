@@ -12,8 +12,9 @@ the [ADRs](decisions/README.md).
 Dependency direction is **app → viewmodel → platform → core** (ADR 0006,
 extended by the view-model crate).
 
-- **rowplay-core**: pure domain logic. It may use `serde`, `serde_json`,
-  `regex`, `chrono` and `chrono-tz`; it must not depend on Qt, perform file or
+- **rowplay-core**: pure domain logic. It uses `serde`, `serde_json`,
+  `regex`, `chrono` and `chrono-tz`, and any other crate that meets ADR 0007's
+  dependency rule and is pure; it must not depend on Qt, perform file or
   network I/O, or read the clock beyond `datetime::now_*`. Its tests take
   their expectations from hand arithmetic, an invariant or a suite read from
   prior art. `serde_json` is there for the Concept2 payload mapper
@@ -23,10 +24,10 @@ extended by the view-model crate).
   `WorkoutCache` (`SqliteWorkoutCache` over rusqlite), `Concept2Client`
   (`Concept2HttpClient` over ureq), `PreferencesStore`
   (`FilePreferencesStore`, JSON), the sync coordinator and state tracker,
-  `load_library`, `paths` and log sinks. No Qt, no tokio. Its only extra crates
-  are the ones ADR 0007 names: `ureq`, `keyring`, `rusqlite`, `directories`
-  and, for tests, `tempfile`. Do not add a dependency that the platform layer
-  does not strictly need (ADR 0007 explains why `url` was left out).
+  `load_library`, `paths` and log sinks. No Qt, no tokio. Its I/O crates are
+  the ones ADR 0007 names: `ureq`, `keyring`, `rusqlite`, `directories`.
+  Prefer a maintained library to hand-written code (ADR 0007's dependency
+  rule).
 - **rowplay-viewmodel**: all UI logic, Qt-free and unit-testable: filtering,
   sorting, summary tiles, PB lists, display strings (via `rowplay-core`
   formatting), locale date display (`dates`, golden-tested against the web's

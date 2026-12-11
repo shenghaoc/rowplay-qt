@@ -1,6 +1,6 @@
-# ADR 0007 — Platform libraries: ureq, keyring, rusqlite, directories
+# ADR 0007 — Platform libraries and the dependency rule
 
-Status: accepted (2026-09-12)
+Status: accepted (2026-09-12); amended 2026-12-11 (the dependency rule)
 
 ## Context
 
@@ -13,8 +13,6 @@ left the external crates open. The constraints were:
   a second reactor inside a Qt process is a liability;
 - the token must never leave the OS credential store, and never reach another
   host over a redirect;
-- `rowplay-core` stays dependency-light (its parsers only need `serde`, which
-  it already has);
 - the MSRV when this decision was made was 1.87 (now 1.88 for qtbridge
   0.3), and CI runs Ubuntu, macOS
   and Windows plus an MSRV job.
@@ -36,15 +34,58 @@ Supporting choices:
   permission tests use throwaway directories).
 - `serde_json` moves from `rowplay-core`'s dev-dependencies to its dependencies,
   because the Concept2 mapper's contract is "byte slices in, core models out".
-  No other crate is added to core.
+  When this ADR was first written no other crate was added to core; the
+  amendment below lets core take pure libraries too.
 - `chrono` also gains a `rowplay-platform` dependency edge (it was already a
   workspace dependency used by core) for the sync timestamps.
-- **`url` is deliberately not used.** It is a real dependency tree today
-  (`idna` → ICU4X) for a job we need only in a restricted form: comparing the
-  origin of a `Location` header against a URL we built ourselves. `HttpUri`
-  covers exactly that, and the redirect policy fails closed on anything it
-  cannot affirmatively classify, so the security boundary does not depend on
-  parsing breadth.
+- **`url`**: this ADR first kept `url` out for the size of its tree (`idna`
+  → ICU4X), with a hand-written `HttpUri` in its place. Under the dependency
+  rule below, size is not a reason, and the replacement is tracked in the
+  roadmap ("Delegating to established libraries"). The redirect policy itself
+  stays ours: it is a policy, not a parser, and it fails closed on anything it
+  cannot affirmatively classify.
+
+## The dependency rule (amendment of 2026-12-11)
+
+The owner's rule, for every crate in the workspace and for the tools: **prefer
+a maintained, well-established, well-tested library to code we write
+ourselves.** Code we maintain alone gets only our own review; a widely used
+library gets everyone's. Dependency weight, compile time and the number of
+crates in `Cargo.lock` are not, by themselves, reasons to hand-write
+something.
+
+1. A library qualifies when it is widely used (its downloads and reverse
+   dependencies show it), maintained (a release in about the last year, or a
+   stable format that needs none), carries a licence compatible with
+   GPL-3.0-or-later, and builds on the workspace MSRV.
+2. `rowplay-core` takes such crates too, on top of `serde`, `serde_json`,
+   `regex`, `chrono` and `chrono-tz`, when the crate is pure: no file or
+   network I/O, no Qt, no clock reads (the clock stays behind
+   `datetime::now_*`), no global state. A crate whose I/O sits behind a
+   feature is used with that feature off. Core's own rules still sit on top:
+   input length is bounded before a crate sees it, and its errors are mapped to
+   core's typed errors.
+3. The tools follow the same rule: Python in `tools/` uses what its
+   environment already ships (NumPy inside Blender), and QML uses Qt's own
+   types and controls before a component of ours.
+4. Hand-written code stays only with a reason recorded beside it (in a
+   comment, its ADR or the roadmap section below):
+   - no qualifying library builds on the MSRV (raise the MSRV in its own pull
+     request rather than hand-write the feature, when the owner agrees);
+   - the output is a contract that a library would change, and the owner has
+     not accepted the change (pinned figures, byte-pinned assets, the i18n
+     placeholder form);
+   - the code is a boundary for untrusted input and the library is looser than
+     the boundary needs, in a way a check around it cannot close;
+   - nothing does the job.
+5. Each replacement lands in its own pull request, keeps the existing tests
+   (they become the library's acceptance tests), and states in its
+   description every output that changed.
+6. When a library replaces hand-written code, the library's behaviour becomes
+   the project's behaviour. Don't hand-write code to reproduce the old
+   implementation's quirks, leniency or strictness for the sake of preserving
+   existing behaviour. Keep old behaviour only where correctness, security or
+   data integrity requires it, and record every output that changes.
 
 ## Consequences
 
@@ -62,5 +103,9 @@ Supporting choices:
   `Concept2Error`, so no error string can carry request detail. That costs some
   diagnostic detail; it is the right trade for a client that holds a bearer
   token.
-- The dependency set stays out of `rowplay-core`, so the parity test oracle
-  keeps building with the minimum toolchain.
+- Platform's I/O crates stay out of `rowplay-core`. Core's pure crates build
+  on the MSRV like everything else, so the parity test oracle keeps building
+  with the minimum toolchain.
+- Every hand-written routine a library could replace is either replaced or
+  listed, with its reason, in the roadmap section "Delegating to established
+  libraries".
