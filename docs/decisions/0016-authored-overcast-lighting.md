@@ -141,6 +141,80 @@ The rowing course dressing (Blender Phase 4):
   receive the key light's shadow at High and Ultra (the web's tower and
   bridge cast); the island receives; the furniture casts none.
 
+The campus, the tower's cabin, the hide and the pontoons (Qt 6.12 stack,
+layer 5):
+
+- **They are modelled at the camera's scale.** The chase camera sees the
+  campus from 40 to 100 m, where a pixel is 3 to 8 cm. The boathouse, the
+  clubhouse, the regatta office, the finish tower's cabin and the wetland
+  hide are rebuilt in `rowing-dressing.blend` from parts of 10 to 50 cm:
+  plinths, piers, reveals, frames and mullions, sills, balconies and
+  railings, canopies, eaves, fascias, gutters and battens. The launch
+  pontoon, the start jetty and the coaching pontoon get decks of boards, a
+  float in three bands at the waterline, steel piles with wet feet and, on
+  two of them, a swimming ladder. Every structure keeps its plan frame,
+  footprint and material classes, so the exporter's contract does not
+  change. There are no bevels, textures or UVs: at these distances they are
+  below a pixel.
+- **One palette for the campus.** Silvered timber boards in three values,
+  off-white render, white trim and one dark zinc for every roof, with a
+  muted green-grey on the doors as the club's one accent. Under the
+  overcast sky the light is soft and nearly shadowless, so a building reads
+  by its values: light walls against dark openings and roofs. The course's
+  orange buoys, the boat and the athlete own the saturated colours, and the
+  plants own the greens. Red brick, brown timber and sage boards on three
+  neighbouring buildings competed with both and read as three owners.
+  Nothing but the glass and the roofs is darker than mid grey, so the
+  clubhouse's glazed ground floor reads as glazing, not as a hole, under a
+  white fascia and between render piers. The hide is the same timber a
+  step darker, with battens lighter than its boards so their lines hold.
+- **Light is baked into the point colours.** Every structure but the
+  island has ambient occlusion in its vertex colours: 40 rays a sample, a
+  4 m reach and a strength of 0.7, against itself, the other structures,
+  the terrain and, for what floats or spans, the water. A sample is taken
+  0.45 m into each face that meets a corner, so a corner under a roof does
+  not darken a whole wall. Glass is left as it is. It costs nothing at run
+  time, and with the plinths it sits the buildings down at Low and
+  Medium, which draw no shadows. The ground is not baked: from the chase
+  camera a terrain bake showed nothing.
+- **Every window is lit at blue hour.** The new glazing is the glass class,
+  which is emissive in the dark scheme, so the boathouse's clubroom, the
+  clubhouse's bays and lounge, the regatta office and the tower's raked
+  glass glow in rows and are reflected by the water.
+- **Small parts stay in the shadow pass.** A build in which no structure
+  casts at all was measured on the Apple M5 (below). Its GPU medians
+  differ from this layer's by +0.10 ms at High and -0.36 ms at Ultra. The
+  sign flips between the two tiers, and the size is about the spread of
+  the unchanged sports between builds (up to 0.3 ms), so the trial shows
+  no saving that can be told from noise. Keeping only the
+  frames, rails and boards out of the pass would save less than taking
+  every structure out, and it would cost the railings' shadows. The
+  exporter's shadow roles stay one per structure.
+- **What it costs.** 15,186 structure triangles as the exporter counts
+  them (8,816 before), against 30,000; the largest structure 2,274,
+  against 5,000 a structure; with one of each furniture variant included,
+  16,254. Five more draw calls (53 primitives, 48 before): the boathouse,
+  the clubhouse and the regatta office now use all four classes. The
+  dressing's source and GLB add 1,099,306 bytes to the pack. Measured on
+  an Apple M5 (macOS 27.2, Metal, 2026-12-11) against layer 4, release
+  builds with the test hooks, 600 frames a tier, four rounds in a balanced
+  order. The frame time stays at the display's 120 Hz interval, so the
+  window's GPU time and the render thread's time are what can differ.
+  Medians over the rounds, in ms:
+
+  | RowErg tier | GPU, layer 4 | GPU, layer 5 | Render thread, layer 4 | Render thread, layer 5 | GPU, no structure casting |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | Low | 4.43 | 4.33 | 0.93 | 0.94 | 4.37 |
+  | Medium | 4.61 | 4.47 | 1.99 | 2.04 | 4.65 |
+  | High | 4.90 | 4.77 | 2.02 | 2.04 | 4.87 |
+  | Ultra | 4.95 | 4.86 | 2.03 | 1.93 | 4.50 |
+
+  The unchanged SkiErg and BikeErg scenes move by up to 0.3 ms between the
+  builds, so on this GPU the rowing differences are inside the spread.
+  The Intel UHD 630 under Windows 11 is the stricter test and was not
+  measured for this layer; there the exploration measured these
+  structures at +0.3 ms at Low to +1.6 ms at Ultra.
+
 The rowing sky (Qt 6.12):
 
 - **Qt draws it from a shader.** `RowingSky.qml` is a `SkyMaterial` running
@@ -301,7 +375,7 @@ The SkiErg and BikeErg skies (issue #67):
   committed probes by sport and scheme, and `ProceduralSkyTextureData`
   appears only in the smoke scene.
 - **They take 4,605,783 bytes of the authored pack.** That is the four
-  probes and their HDRs (4.39 MiB). The pack is 17,530,551 bytes against
+  probes and their HDRs (4.39 MiB). The pack is 18,629,857 bytes against
   its 20 MiB bound (`asset_hashes.rs`), and the repository-wide ceiling of
   ADR 0011 applies.
 - **`sport_skies.py` is GPL-3.0-only.** It follows Qt's

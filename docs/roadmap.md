@@ -471,11 +471,12 @@ output. Its inputs from elsewhere are recorded with their licences in
 the web's rig and lane constants) and the CC0 base mesh of the athlete the
 shell is fitted to.
 
-## Qt 6.12, surroundings and water reflection (stack, complete)
+## Qt 6.12, surroundings, water reflection and venue (stack, complete)
 
-Four dependent pull requests in one `gh-stack`, rebased onto `main` on
-2026-12-11 after Blender Phases 5, 6 and 7 merged, each conflict resolved in
-the layer that owns it. They merge as one stack. The gates ran again on the
+Five dependent pull requests in one `gh-stack`. The first four were rebased
+onto `main` on 2026-12-11 after Blender Phases 5, 6 and 7 merged, each
+conflict resolved in the layer that owns it, and layer 5 was added on top.
+They merge as one stack. The gates ran again on the
 rebased stack on macOS (Cocoa, Metal), in both schemes. What the rebase
 reconciled:
 
@@ -494,8 +495,8 @@ reconciled:
   is in the frame's rig pose, so its reflection follows it. The frame is
   241 floats (ADR 0025), and the mirror camera stays its own property.
 - **Assets.** The tree-line impostors were generated again from Phase 3's
-  unchanged environment, and the pack is 38 files, 17,530,551 bytes, with
-  3,440,969 left of the 20 MiB bound (ADR 0016).
+  unchanged environment. With layer 5's dressing the pack is 38 files,
+  18,629,857 bytes, with 2,341,663 left of the 20 MiB bound (ADR 0016).
 
 | Layer | Scope | Status |
 | --- | --- | --- |
@@ -503,6 +504,7 @@ reconciled:
 | 2 | Atmosphere and sky: a cloud sky that Qt 6.12's `SkyMaterial` draws and lights the scene with, haze in the sky's horizon colour, the blue hour's own dusk sky, haze colour and lit windows | Complete (pull request #249) |
 | 3 | Far-bank tree-line impostors: cards drawn from the environment's own tree variants and scattered over the ridge, with their own triangle, texel and byte budgets | Complete (pull request #251) |
 | 4 | Water: a planar reflection from a second view of the scene at Medium and above, with the reflected light tonemapped once; a dark body (`#33464a`); a wet band on the banks at the waterline; Phase 7's particles kept out of the reflection | Complete (pull request #252) |
+| 5 | Structures: the campus buildings, the finish tower's cabin and the wetland hide rebuilt at the camera's scale in one palette, the pontoons' and the start jetty's decks, floats, piles and ladders, ambient occlusion baked into the point colours of every structure but the island, the new glazing lit at blue hour (ADR 0016, "The campus, the tower's cabin, the hide and the pontoons") | Complete (pull request #265) |
 
 ## Original implementation roadmap
 
