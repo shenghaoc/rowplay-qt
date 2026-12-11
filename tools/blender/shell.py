@@ -19,6 +19,7 @@ import struct
 import bpy
 import bmesh
 from mathutils import Matrix, Vector
+from numpy.polynomial import polynomial
 
 from canonical import bound_attributes, canonicalize_pack
 
@@ -300,24 +301,6 @@ def section_at_height(z, y, inset=0.0):
     return section_point(z, hi, inset)[0]
 
 
-def _polyfit(us, ys, degree):
-    """Least-squares polynomial coefficients, lowest power first, by
-    modified Gram-Schmidt on the Vandermonde columns (us in [-1, 1])."""
-    q, r = [], [[0.0] * (degree + 1) for _ in range(degree + 1)]
-    for k in range(degree + 1):
-        v = [u ** k for u in us]
-        for j, qj in enumerate(q):
-            r[j][k] = sum(a * b for a, b in zip(qj, v))
-            v = [a - r[j][k] * b for a, b in zip(v, qj)]
-        r[k][k] = math.sqrt(sum(a * a for a in v))
-        q.append([a / r[k][k] for a in v])
-    rhs = [sum(a * b for a, b in zip(qk, ys)) for qk in q]
-    out = [0.0] * (degree + 1)
-    for k in reversed(range(degree + 1)):
-        out[k] = (rhs[k] - sum(r[k][j] * out[j] for j in range(k + 1, degree + 1))) / r[k][k]
-    return out
-
-
 def hull_sections():
     """The cockpit span's section law, written into the hull node's extras
     (`replayHullSections`) for the water's opening (rowing-water.frag) and
@@ -336,7 +319,7 @@ def hull_sections():
     lo, hi = COCKPIT_BOW, COCKPIT_STERN
     zs = [lerp(lo, hi, i / 200) for i in range(201)]
     us = [(2 * z - lo - hi) / (hi - lo) for z in zs]
-    coefficients = [float(f"{c:.10g}") for c in _polyfit(us, [beam(z) for z in zs], 5)]
+    coefficients = [float(f"{c:.10g}") for c in polynomial.polyfit(us, [beam(z) for z in zs], 5)]
     worst = max(abs(sum(c * u ** k for k, c in enumerate(coefficients)) - beam(z)) for u, z in zip(us, zs))
     if worst > 1e-4:
         raise ValueError(f"the beam polynomial misses the plan form by {worst * 1000:.3f} mm")

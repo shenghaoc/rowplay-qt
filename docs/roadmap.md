@@ -55,7 +55,10 @@ acceptance tests and stating every output it changes.
       0.0012 m) are near-ties whose step moved (440 to 500, 974 to 766).
 - [x] `clap` for xtask's command line: the same tasks, flags and exit code
       2 on a usage error, with generated help for each task.
-- [ ] NumPy for the Blender shell script's polynomial fit.
+- [x] NumPy for the Blender shell script's polynomial fit
+      (`numpy.polynomial.polynomial.polyfit`); its coefficients, rounded to
+      10 significant digits as before, are the same, so `rowing-shell.glb`'s
+      `replayHullSections` does not change.
 
 Kept, with the reason (revisit when the reason goes):
 
