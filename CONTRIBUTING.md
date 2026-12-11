@@ -272,11 +272,17 @@ with those lines. Every checked grab also logs its statistics
 (`gate capture <name> ok: …`). Under llvmpipe correct captures stay far
 from the thresholds: over the full walk with phase shots, the `captures`
 profile and the `grabWindow` path (2026-12-02), the top colour covered at
-most 33.9 %, and a sport switch changed 83.8–94.1 % of the tiles. On the
-offscreen platform the check is skipped and says so, since that platform
-draws no Quick 3D. Hardware GL captures on Intel iris (#102) are not
-trustworthy until that issue is understood; the recipes above set
-`LIBGL_ALWAYS_SOFTWARE=1`.
+most 33.9 %, and a sport switch changed 83.8–94.1 % of the tiles. Where
+Qt Quick renders without QRhi (the offscreen platform,
+`QT_QUICK_BACKEND=software`), Qt Quick 3D draws nothing and no mesh gets
+bounds. The replay scene reads `GraphicsInfo.api` and says once what it
+found (#263): `replay 3D: functional`, or `replay 3D checks skipped: Qt
+Quick 3D not functional on this platform`, in which case it skips the
+checks that need what Quick 3D drew (this one and the wake's hull stern).
+The gate test classifies the run from that line, not from the
+environment, and requires checked captures wherever Quick 3D draws.
+Hardware GL captures on Intel iris (#102) are not trustworthy until that
+issue is understood; the recipes above set `LIBGL_ALWAYS_SOFTWARE=1`.
 
 ### Native walks
 

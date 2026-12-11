@@ -1895,7 +1895,7 @@ ApplicationWindow {
             return
         var view = scene.mapToItem(shellRoot, 0, 0, scene.width, scene.height)
         console.log("gate capture", Settings.gateCheckCapture(
-                        name, Replay.sportIndex, Qt.platform.pluginName,
+                        name, Replay.sportIndex, scene.quick3dFunctional,
                         view.x / shellRoot.width, view.y / shellRoot.height,
                         view.width / shellRoot.width, view.height / shellRoot.height))
     }

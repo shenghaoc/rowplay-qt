@@ -22,6 +22,35 @@ Item {
     // The race verdict as the HUD words it; the gate walk logs it (#79).
     readonly property alias verdictLine: verdictLabel.text
 
+    // Whether Qt Quick 3D draws here: only when Qt Quick renders through
+    // QRhi (issue #263). On Qt Quick's software path (the offscreen platform,
+    // QT_QUICK_BACKEND=software) the View3D draws nothing and no mesh gets
+    // bounds, so the checks that read what Quick 3D drew (the wake's hull
+    // stern, the gate's capture check) are skipped. What the scene found is
+    // logged once on every platform, and the gate test classifies the run
+    // from that line.
+    readonly property int graphicsApi: GraphicsInfo.api
+    readonly property bool quick3dFunctional: rhiBased(graphicsApi)
+    property bool quick3dReported: false
+    function rhiBased(api) {
+        return [GraphicsInfo.OpenGL, GraphicsInfo.Direct3D11, GraphicsInfo.Direct3D12,
+                GraphicsInfo.Vulkan, GraphicsInfo.Metal, GraphicsInfo.Null].indexOf(api) >= 0
+    }
+    // Unknown until the window's scene graph is up. The handler reads the
+    // API itself: it can run before `quick3dFunctional` is re-evaluated.
+    onGraphicsApiChanged: reportQuick3d()
+    Component.onCompleted: reportQuick3d()
+    function reportQuick3d() {
+        if (graphicsApi === GraphicsInfo.Unknown || quick3dReported)
+            return
+        quick3dReported = true
+        if (rhiBased(graphicsApi))
+            console.log("replay 3D: functional (GraphicsInfo.api " + graphicsApi + ")")
+        else
+            console.log("replay 3D checks skipped: Qt Quick 3D not functional on this platform"
+                        + " (GraphicsInfo.api " + graphicsApi + ")")
+    }
+
     // ---- constants from the Replay singleton ----
     readonly property var fl: Replay.frameLayout
     readonly property var el: Replay.equipmentLayout
@@ -576,6 +605,7 @@ Item {
             ghostRig: ghostRigGroup
             liveHull: hullNode
             ghostHull: ghostHullNode
+            quick3dFunctional: replayRoot.quick3dFunctional
         }
 
         // Drive Replay.tick from the rendering loop, but only while something

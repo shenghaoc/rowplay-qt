@@ -29,6 +29,10 @@ Node {
     required property Node ghostRig
     property var liveHull: null
     property var ghostHull: null
+    // Whether Qt Quick 3D draws (the scene's `quick3dFunctional`). Where it
+    // does not, no mesh gets bounds, so the wake skips its hull lookup and
+    // starts at the lane offset; the scene logs the skip (issue #263).
+    property bool quick3dFunctional: true
 
     readonly property var wl: Replay.waterLayout
     readonly property var ts: Replay.tierSettings
@@ -306,11 +310,12 @@ Node {
     // trail where Rust says, `emitterZ` on the lane: the web's offset. The
     // rower's hull is required: without its node, or before its mesh has
     // bounds, the wake would start off the boat, so that is logged once a
-    // system, and the gate counts the line (FORBIDDEN_PATTERNS).
+    // system, and the gate counts the line (FORBIDDEN_PATTERNS). Bounds come
+    // from what Quick 3D drew, so the lookup runs only where it draws.
     function sternOnLane(lane, rig, hull, emitterZ) {
         // Only the rower has a hull; the scene caches the shell's hull node
         // whatever the sport, so the sport decides, not the node.
-        if (Replay.sportIndex !== 0)
+        if (Replay.sportIndex !== 0 || !quick3dFunctional)
             return Qt.vector3d(0, wl.wakeHeight, emitterZ)
         var b = hull ? hull.bounds : null
         if (!b || b.maximum.z === b.minimum.z) {

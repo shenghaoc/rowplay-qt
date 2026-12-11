@@ -73,6 +73,34 @@ const FORBIDDEN_PATTERNS: [&str; 10] = [
     "QQuick3DFileInstancing::getInstanceBuffer",
 ];
 
+/// What the replay scene logs once, on every platform, about Qt Quick 3D
+/// (`ReplayScene.qml`, issue #263): it draws where Qt Quick renders through
+/// QRhi, and nowhere else (the offscreen platform, `QT_QUICK_BACKEND=software`),
+/// where no mesh gets bounds and the checks that read what it drew are
+/// skipped. The scene reads `GraphicsInfo.api`, so the test takes its word
+/// rather than guessing from the environment.
+const QUICK3D_FUNCTIONAL: &str = "replay 3D: functional";
+const QUICK3D_SKIPPED: &str =
+    "replay 3D checks skipped: Qt Quick 3D not functional on this platform";
+
+/// Whether Qt Quick 3D drew during the walk, from the scene's one line about
+/// it. A walk that logged neither line, or both, fails.
+fn quick3d_functional(log: &str) -> bool {
+    let reports: Vec<&str> = log
+        .lines()
+        .filter(|line| line.contains(QUICK3D_FUNCTIONAL) || line.contains(QUICK3D_SKIPPED))
+        .collect();
+    assert!(
+        reports.len() == 1,
+        "the replay scene must say once whether Qt Quick 3D draws (\"{QUICK3D_FUNCTIONAL}\" \
+         or \"{QUICK3D_SKIPPED}\"); it said so {} times:\n{}\n\napp log:\n{}",
+        reports.len(),
+        reports.join("\n"),
+        common::gate_log_lines(log)
+    );
+    reports[0].contains(QUICK3D_FUNCTIONAL)
+}
+
 /// The Qt-bridge singletons whose members QML must resolve.
 const SINGLETONS: [&str; 5] = ["Library", "Detail", "Settings", "Sync", "Replay"];
 
@@ -1972,14 +2000,11 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         refused.join("\n"),
         common::gate_log_lines(&combined)
     );
-    // Under a platform that draws Quick 3D, the check must have run, on
-    // every replay capture: a broken hook would otherwise pass captures
-    // unseen.
-    let platform = std::env::var("QT_QPA_PLATFORM").unwrap_or_default();
-    if std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR").is_some()
-        && !platform.is_empty()
-        && platform != "offscreen"
-    {
+    // Where Quick 3D draws, the check must have run, on every replay
+    // capture: a broken hook would otherwise pass captures unseen. Where it
+    // does not, every capture says it was not checked.
+    let quick3d = quick3d_functional(&combined);
+    if quick3d && std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR").is_some() {
         assert!(
             combined
                 .lines()
@@ -1997,6 +2022,18 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             unchecked.len(),
             unchecked.join("\n"),
             common::gate_log_lines(&combined)
+        );
+    }
+    if !quick3d {
+        let checked: Vec<&str> = combined
+            .lines()
+            .filter(|line| line.contains("gate capture ") && line.contains(" ok: "))
+            .collect();
+        assert!(
+            checked.is_empty(),
+            "the scene says Qt Quick 3D does not draw, yet {} capture(s) were checked:\n{}",
+            checked.len(),
+            checked.join("\n")
         );
     }
     assert!(
@@ -2303,8 +2340,12 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // equipment, not a blank or single-colour frame. This must live in the
     // same test as the walk: a separate #[test] runs in its own process
     // concurrently and reads the directory before the walk has saved the
-    // captures (CI Linux, fresh checkout, fails deterministically).
-    if let (true, Some(dir)) = (shell, std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR")) {
+    // captures (CI Linux, fresh checkout, fails deterministically). Only
+    // where Qt Quick 3D draws: elsewhere the replay view is the window colour.
+    if let (true, Some(dir)) = (
+        shell && quick3d,
+        std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR"),
+    ) {
         for sport in sports {
             let ppm = Path::new(&dir).join(format!("replay-{sport}.ppm"));
             let bytes = std::fs::read(&ppm).unwrap_or_else(|error| {
@@ -2433,7 +2474,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         // astern of the rig's origin (`row_equipment::HULL_STERN`, which
         // `the_hull_is_the_7_8_m_shell` holds to the drawn hull), 0.02 m over
         // the water plus the hull's bob, which stays under 0.02 m
-        // (`the_ends_stay_above_the_water`).
+        // (`the_ends_stay_above_the_water`). Where Qt Quick 3D draws nothing
+        // the hull has no bounds, and the wake starts at the lane offset
+        // (issue #263).
         let at_in = |line: &str, key: &str| -> [f64; 3] {
             line.split(", ")
                 .find_map(|part| part.strip_prefix(key))
@@ -2446,7 +2489,12 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 .and_then(|v| v.try_into().ok())
                 .unwrap_or_else(|| panic!("no `{key}x,y,z` in {line:?}"))
         };
-        for key in ["wake at ", "ghost wake at "] {
+        let sterns: &[&str] = if quick3d {
+            &["wake at ", "ghost wake at "]
+        } else {
+            &[]
+        };
+        for key in sterns {
             let [x, y, z] = at_in(&walk, key);
             assert!(
                 x.abs() < 0.01 && (z - HULL_STERN).abs() < 0.01 && y > 0.0 && y <= 0.045,
@@ -2530,7 +2578,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         // Random particles have no pixel bound of their own, so this is a
         // floor, not a comparison. Only under a real GPU backend.
         if let (true, Some(dir)) = (
-            std::env::var("QSG_RHI_BACKEND").is_ok(),
+            quick3d && std::env::var("QSG_RHI_BACKEND").is_ok(),
             std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR"),
         ) {
             let read = |name: &str| {
@@ -2576,6 +2624,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // share these conditions. A run that skips them says so.
     let unmet: Vec<&str> = [
         (profile != Profile::Full, "the gate profile is not full"),
+        (!quick3d, "the replay scene says Qt Quick 3D does not draw"),
         (
             std::env::var("QSG_RHI_BACKEND").is_err(),
             "QSG_RHI_BACKEND is unset",
@@ -2598,7 +2647,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             unmet.join(", ")
         );
     }
-    if profile == Profile::Full && std::env::var("QSG_RHI_BACKEND").is_ok() {
+    if profile == Profile::Full && quick3d && std::env::var("QSG_RHI_BACKEND").is_ok() {
         if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR") {
             let read = |name: &str| {
                 let ppm = Path::new(&dir).join(format!("{name}.ppm"));
@@ -2681,8 +2730,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // catch / mid-drive / finish / mid-recovery per sport (ghost loaded),
     // at deterministic mid-workout stroke fractions. Every shot must be a
     // real render — the visual baseline future budget/weight changes
-    // compare against.
-    if !quick && std::env::var("ROWPLAY_PHASE_SHOTS").is_ok() {
+    // compare against. Only where Qt Quick 3D draws.
+    if !quick && quick3d && std::env::var("ROWPLAY_PHASE_SHOTS").is_ok() {
         if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR") {
             for sport in ["row", "ski", "bike"] {
                 for phase in ["catch", "middrive", "finish", "midrecovery"] {
