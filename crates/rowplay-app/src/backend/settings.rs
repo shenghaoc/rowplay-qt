@@ -465,10 +465,11 @@ impl SettingsBackend {
     /// (`backend::capture_check`, issue #102) and returns the line the walk
     /// logs after "gate capture": its measurements, or "REFUSED" and the
     /// likely cause, also for a capture the check cannot measure. A walk
-    /// leaves a capture unchecked only on the offscreen platform, which
-    /// draws no Quick 3D. `sport` is `Replay.sportIndex`, `platform` the QPA
-    /// plugin's name, and `x`, `y`, `width` and `height` the replay view as
-    /// fractions of the capture.
+    /// leaves a capture unchecked only where Qt Quick 3D draws nothing.
+    /// `sport` is `Replay.sportIndex`, `quick3d` the scene's
+    /// `quick3dFunctional` (Qt Quick renders through QRhi, issue #263), and
+    /// `x`, `y`, `width` and `height` the replay view as fractions of the
+    /// capture.
     #[qslot]
     // qtbridge passes QML strings to a slot as owned `String`s (bridge notes
     // #20), and the slot's arguments are QML's call.
@@ -477,7 +478,7 @@ impl SettingsBackend {
         &mut self,
         name: String,
         sport: i32,
-        platform: String,
+        quick3d: bool,
         x: f64,
         y: f64,
         width: f64,
@@ -486,10 +487,11 @@ impl SettingsBackend {
         if !self.gate_mode {
             return format!("{name} not checked: the gate is off");
         }
-        // The offscreen platform draws no Quick 3D (bridge notes #17): every
-        // replay view is the window colour, by design rather than defect.
-        if platform == "offscreen" {
-            return format!("{name} not checked: the offscreen platform draws no Quick 3D");
+        // Qt Quick's software path (the offscreen platform, bridge notes
+        // #17) draws no Quick 3D: every replay view is the window colour, by
+        // design rather than defect.
+        if !quick3d {
+            return format!("{name} not checked: Qt Quick 3D not functional on this platform");
         }
         let base = std::path::Path::new(&self.screenshot_dir).join(&name);
         check_saved_capture(
