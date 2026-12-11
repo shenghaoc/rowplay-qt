@@ -15,7 +15,8 @@ replacement, stacked, each keeping the existing tests as the library's
 acceptance tests and stating every output it changes.
 
 - [x] The rule itself (ADR 0007 amendment).
-- [ ] `sha2` for the fixtures crate's own SHA-256 (`sha2_lite`).
+- [x] `sha2` (RustCrypto, 0.10, the line keyring already locks) for the
+      fixtures crate's own SHA-256.
 - [ ] `tempfile` for the preferences file's atomic replace.
 - [ ] `chrono` for the calendar arithmetic in `rowplay_core::datetime`.
 - [ ] `url` for `HttpUri` in the Concept2 client; the redirect policy stays ours.
