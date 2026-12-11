@@ -79,6 +79,9 @@ keyring = { version = "3.6.3", default-features = false, features = [
 # `bundled` compiles SQLite, so Windows needs no system library.
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 directories = "6.0.0"
+# The WHATWG URL parser for the Concept2 client's URLs and redirect targets;
+# the redirect policy on top of it is ours (ADR 0007).
+url = "2.5.9"
 tempfile = "3.27.0"
 # RustCrypto's SHA-256: the fixture and asset manifests' hashes (test-only,
 # through rowplay-fixtures). 0.10 is the line keyring's Secret Service backend

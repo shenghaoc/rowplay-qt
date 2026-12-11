@@ -22,7 +22,12 @@ acceptance tests and stating every output it changes.
 - [x] `chrono` for the calendar arithmetic in `rowplay_core::datetime`; the
       strict input shapes and length bounds stay ours, because `chrono`'s
       parsers are looser.
-- [ ] `url` for `HttpUri` in the Concept2 client; the redirect policy stays ours.
+- [x] `url` for `HttpUri` in the Concept2 client; the redirect policy stays
+      ours, with its refusals checked before and after `url` resolves.
+      `url`'s repairs stand: a `Location` with extra slashes after the scheme
+      (`https:///host/…`) is the same URL as `https://host/…` and is followed
+      when that is our origin (the old resolver refused it). The origin check
+      is unchanged.
 - [ ] `csv` for the rival CSV reader.
 - [ ] `quick-xml` for the rival TCX reader.
 - [ ] `fitparser` for the rival FIT decoder.
