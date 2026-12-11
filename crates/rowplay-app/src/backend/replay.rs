@@ -111,7 +111,7 @@ pub struct ReplayBackend {
     blade_camera: bool,
     // Capture-walk corrective probe (ADR 0025): the frame's two shoulder
     // shape weights are forced far past their range for one twin grab, so
-    // the gate sees whether Qt draws the model's last shapes on the shirt.
+    // the gate sees whether Qt draws the model's last shapes on the upper sleeves.
     corrective_probe: bool,
     /// Capture-strip override: when ≥ 0, `advance` poses with the guard's
     /// `fallback_stroke_pose(sport, step/2000·τ, 30)` and `metres = step·3`
@@ -475,7 +475,7 @@ struct Posed {
 
 /// The shoulder shapes' places among the frame's corrective weights, and the
 /// weight the capture walk's probe forces on them: a shape that moves the
-/// shirt 6 mm at weight 1 moves it 6 cm, which no noise bound can hide.
+/// sleeve 6 mm at weight 1 moves it 6 cm, which no noise bound can hide.
 const SHOULDER_SHAPES: std::ops::Range<usize> = 6..8;
 const CORRECTIVE_PROBE_WEIGHT: f32 = 10.0;
 
@@ -1124,8 +1124,8 @@ impl ReplayBackend {
 
     /// Capture-walk hook: force the two shoulder shapes' weights (ADR 0025's
     /// gate check). They are the model's seventh and eighth shapes and move
-    /// only the shirt, a primitive past the first, so a grab that changes
-    /// shows Qt driving the shirt from the list's seventh and eighth
+    /// only the upper sleeves, a primitive past the first, so a grab that
+    /// changes shows Qt driving it from the list's seventh and eighth
     /// entries, and nothing about the other shapes.
     #[qslot]
     fn set_corrective_probe(&mut self, on: bool) {

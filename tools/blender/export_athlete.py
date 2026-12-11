@@ -44,6 +44,13 @@ BASE = ROOT / 'assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.ble
 BASE_SHA = '1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457'
 ROLES = tuple('athlete-' + r for r in
               ('skin', 'fabric', 'shorts', 'footwear', 'hair', 'trim', 'eye', 'face-detail'))
+# The outfit regions (ADR 0026): one material slot each after the roles, in
+# the order of `OUTFIT_REGIONS` (`crates/rowplay-viewmodel/src/replay/outfit.rs`),
+# which also holds the role each is drawn with in each sport.
+REGIONS = tuple('athlete-region-' + r for r in
+                ('upper-sleeve', 'lower-sleeve', 'hand', 'thigh-hem', 'thigh', 'lower-leg',
+                 'headband-brow', 'headband-hair'))
+SLOTS = ROLES + REGIONS
 TARGET, CEILING = 60_000, 75_000
 SIDES = ('left', 'right')
 
@@ -242,10 +249,11 @@ def validate_output(doc, binary):
     encoded = json.dumps(doc)
     require(not any(s in encoded for s in ('/home/', '/tmp/', 'file:', ':\\')), 'source path leakage')
     require(len(doc.get('meshes', [])) == len(doc.get('skins', [])) == 1, 'expected one mesh and skin')
-    require(set(m['name'] for m in doc['materials']) == set(ROLES) and len(doc['materials']) == 8,
-            'material role completeness/uniqueness')
+    require(set(m['name'] for m in doc['materials']) == set(SLOTS) and len(doc['materials']) == len(SLOTS),
+            'material role and outfit region completeness/uniqueness')
     primitives = doc['meshes'][0]['primitives']
-    require(len(primitives) == 8 and len({p['material'] for p in primitives}) == 8, 'one primitive per role')
+    require(len(primitives) == len(SLOTS) and len({p['material'] for p in primitives}) == len(SLOTS),
+            'one primitive per role and outfit region')
     skin = doc['skins'][0]
     joint_ids = set(skin['joints'])
     names = [doc['nodes'][i]['name'] for i in skin['joints']]
@@ -371,8 +379,9 @@ def inspect_source():
                 'a shoulder helper rests on its upper arm')
     require({b.name: b.parent.name if b.parent else None for b in rig.data.bones} == expected,
             'semantic/helper names or hierarchy changed')
-    require([m.name for m in body.data.materials] == list(ROLES), 'source material slots/order changed')
-    require(set(p.material_index for p in body.data.polygons) == set(range(8)), 'unused material role')
+    require([m.name for m in body.data.materials] == list(SLOTS), 'source material slots/order changed')
+    require(set(p.material_index for p in body.data.polygons) == set(range(len(SLOTS))),
+            'unused material role or outfit region')
     require(len(body.data.uv_layers) == 1 and all(math.isfinite(x) for v in body.data.uv_layers[0].data for x in v.uv),
             'one finite UV set required')
     require(len(body.data.color_attributes) == 1 and body.data.color_attributes[0].name == 'Albedo',
@@ -431,7 +440,7 @@ def regional_triangles(body):
     for f in body.data.polygons:
         region = fs.data[f.index].value
         role = body.data.materials[f.material_index].name
-        group = ('eyes' if region in {104, 105} else 'hair' if role == 'athlete-hair' else
+        group = ('eyes' if region in {104, 105} else 'hair' if role in ('athlete-hair', 'athlete-region-headband-hair') else
                  next(k for k, ids in regions.items() if region in ids))
         allocation[group] += len(f.vertices) - 2
     return dict(sorted(allocation.items()))

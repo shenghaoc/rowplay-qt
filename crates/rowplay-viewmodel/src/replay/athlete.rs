@@ -44,12 +44,14 @@ use super::glb::{
     AssetError, DenseError, Glb, Node, dense, is_identity, read, validate_accessors, vec3s,
 };
 use super::materials::MaterialRole;
+use super::outfit::{OUTFIT_REGIONS, OutfitRegion};
 use super::stroke_clip::StrokeClips;
 
 /// The word every joint name starts with, before its part in camel case.
 const JOINT_PREFIX: &str = "athlete";
 
 /// The athlete's eight surface roles, one GLB material and primitive each.
+/// The outfit regions ([`OUTFIT_REGIONS`]) are eight more of both.
 pub const MATERIAL_ROLES: [MaterialRole; 8] = [
     MaterialRole::AthleteSkin,
     MaterialRole::AthleteFabric,
@@ -998,8 +1000,9 @@ fn trs(translation: [f64; 3], rotation: [f64; 4]) -> [f64; 16] {
     ]
 }
 
-/// The eight surfaces: one mesh of one primitive per athlete material role,
-/// ordinary skinned triangles under the ceiling whose indices name its
+/// The surfaces: one mesh of one primitive per athlete material role and
+/// one per outfit region ([`OUTFIT_REGIONS`], ADR 0026), which has no PBR
+/// values of its own to return: ordinary skinned triangles under the ceiling whose indices name its
 /// vertices, and per vertex four normalised weights on joints of the skin's
 /// `joint_count`. Its animations are the strokes' ([`StrokeClips`]).
 ///
@@ -1035,11 +1038,23 @@ fn read_surfaces(
         return Err(skin_error("must hold exactly one mesh"));
     };
     let mut surfaces = Vec::with_capacity(document.materials().len());
+    let mut regions: Vec<OutfitRegion> = Vec::with_capacity(OUTFIT_REGIONS.len());
     for material in document.materials() {
         let name = material.name().unwrap_or("");
+        if let Some(region) = OutfitRegion::from_id(name) {
+            if regions.contains(&region) {
+                return Err(skin_error(format!("material {name} appears twice")));
+            }
+            regions.push(region);
+            continue;
+        }
         let role = MaterialRole::from_id(name)
             .filter(|role| MATERIAL_ROLES.contains(role))
-            .ok_or_else(|| skin_error(format!("material {name:?} is not an athlete role")))?;
+            .ok_or_else(|| {
+                skin_error(format!(
+                    "material {name:?} is not an athlete role or outfit region"
+                ))
+            })?;
         if surfaces.iter().any(|s: &SurfaceMaterial| s.role == role) {
             return Err(skin_error(format!("material {name} appears twice")));
         }
@@ -1056,21 +1071,26 @@ fn read_surfaces(
             roughness: factor("roughnessFactor", pbr.roughness_factor())?,
         });
     }
-    if surfaces.len() != MATERIAL_ROLES.len() {
+    if surfaces.len() != MATERIAL_ROLES.len() || regions.len() != OUTFIT_REGIONS.len() {
         return Err(skin_error(format!(
-            "has {} materials, expected the {} athlete roles",
+            "has {} role and {} region materials, expected the {} athlete roles and the {} outfit regions",
             surfaces.len(),
-            MATERIAL_ROLES.len()
+            regions.len(),
+            MATERIAL_ROLES.len(),
+            OUTFIT_REGIONS.len()
         )));
     }
+    let materials = surfaces.len() + regions.len();
     let primitives: Vec<gltf::Primitive<'_>> = mesh.primitives().collect();
     let mut used: Vec<usize> = primitives
         .iter()
         .filter_map(|p| p.material().index())
         .collect();
     used.sort_unstable();
-    if primitives.len() != surfaces.len() || used != (0..surfaces.len()).collect::<Vec<_>>() {
-        return Err(skin_error("needs one primitive per material role"));
+    if primitives.len() != materials || used != (0..materials).collect::<Vec<_>>() {
+        return Err(skin_error(
+            "needs one primitive per material role and outfit region",
+        ));
     }
     let (shapes, keys) = corrective_shapes(mesh)?;
     let mut triangles: u64 = 0;
@@ -1403,7 +1423,7 @@ mod tests {
     }
 
     /// The vertices the gate's probe projects: the shoulder shapes (the
-    /// seventh and eighth) move the shirt beside both shoulders, above the
+    /// seventh and eighth) move the upper sleeves beside both shoulders, above the
     /// chest's height on an athlete standing over 1.8 m at rest.
     #[test]
     fn the_shoulder_shapes_move_vertices_beside_both_shoulders() {
@@ -1431,8 +1451,9 @@ mod tests {
                 "{error}"
             );
         };
+        // The upper sleeves' primitive: the shoulder shapes move no other.
         let shoulder = |json: &Value| {
-            let at = &json["meshes"][0]["primitives"][1]["targets"][6]["POSITION"];
+            let at = &json["meshes"][0]["primitives"][8]["targets"][6]["POSITION"];
             usize::try_from(at.as_u64().expect("an accessor")).expect("small")
         };
         refused(with_json(|json| {

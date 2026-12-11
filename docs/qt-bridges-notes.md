@@ -1099,7 +1099,7 @@ Checked in native Metal captures and in the tools' output:
 Found while giving the athlete's skin corrective shapes (Windows 11, D3D11,
 Qt 6.11.2, Blender 5.3.0):
 
-- The athlete's mesh has eight primitives and eight shapes. glTF puts
+- The athlete's mesh has eight primitives (sixteen since ADR 0026) and eight shapes. glTF puts
   targets on a primitive, so balsam writes 64 `MorphTarget`s and lists all
   of them in the one model's `morphTargets`, a primitive after another.
   Later copies get a numbered id; `objectName` is the shape's name on each.
@@ -1126,11 +1126,12 @@ Qt 6.11.2, Blender 5.3.0):
   nothing.
 - The gate checks only the two shoulder shapes. On a full walk it grabs
   the SkiErg's frame again with the athlete's seventh and eighth shapes
-  forced, which move only the second primitive, the shirt, and the pair
+  forced, which move only the upper sleeves (the ninth primitive since
+  ADR 0026's outfit regions; the shirt, the second, before), and the pair
   must differ where those shapes are on screen and nowhere else
   (`replay-ski-shapes`, `assert_corrective_shapes_draw`). A pass shows that
-  the list's seventh and eighth entries move the shoulder shapes on the
-  shirt. It shows nothing about the other six shapes, or about the skin and
+  the list's seventh and eighth entries move the shoulder shapes on that
+  primitive. It shows nothing about the other six shapes, or about the skin and
   the other primitives: those points rest on the probes made by hand above.
   The check runs only with `QSG_RHI_BACKEND` and
   `ROWPLAY_SMOKE_SCREENSHOT_DIR` set. Without them, or under another

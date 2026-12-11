@@ -872,13 +872,14 @@ fn the_shapes_are_small_and_keep_the_seams_closed() {
     }
 }
 
-/// The shoulder shapes, the last two of the eight, move the shirt and leave
-/// the skin's primitive, the mesh's first, alone. The gate's corrective
+/// The shoulder shapes, the last two of the eight, move the upper sleeves
+/// (an outfit region, ADR 0026) and leave the eight roles' primitives, the
+/// mesh's first eight, alone. The gate's corrective
 /// probe rests on this (ADR 0025): with only those two shapes forced, a
 /// capture that changes shows that Qt drew a shape past the first few on a
 /// primitive past the first.
 #[test]
-fn the_shoulder_shapes_move_the_shirt_and_not_the_skin() {
+fn the_shoulder_shapes_move_the_upper_sleeves_and_no_role() {
     let gltf = gltf::Gltf::from_slice(GLB).expect("the GLB");
     let blob = gltf.blob.as_deref().expect("the binary chunk");
     let mesh = gltf.meshes().next().expect("the mesh");
@@ -901,10 +902,10 @@ fn the_shoulder_shapes_move_the_shirt_and_not_the_skin() {
             })
             .collect();
         for shoulder in &moved[6..] {
-            match material {
-                "athlete-fabric" => assert!(*shoulder > 100, "{moved:?}"),
-                "athlete-skin" => assert_eq!(*shoulder, 0, "{moved:?}"),
-                _ => {}
+            if material == "athlete-region-upper-sleeve" {
+                assert!(at >= 8 && *shoulder > 100, "{moved:?}");
+            } else {
+                assert_eq!(*shoulder, 0, "{material}: {moved:?}");
             }
         }
     }

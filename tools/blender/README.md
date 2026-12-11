@@ -473,7 +473,7 @@ included), then the copy over the tracked GLB:
 
 ```sh
 cargo xtask blender athlete \
-  --source-sha256 0673fb3b3f0948ad2f16e4df700c70904f46563a9bf025fea1a020bdc59baa48
+  --source-sha256 3f32b166fa367f15834c1365aa8354543a2de86dfa009376eb8739457b53cc40
 ```
 
 To check the committed GLB instead, export once into a staging directory
@@ -492,7 +492,7 @@ each optional as a whole; the committed source has both.
   `correctiveLeftWrist`, `correctiveRightWrist`, `correctiveLeftShoulder`
   and `correctiveRightShoulder`, in that order after `Basis`: relative to
   it, at value 0, with no vertex group. They are exported as position-only
-  sparse morph targets on all eight primitives, named in the mesh's
+  sparse morph targets on every primitive, named in the mesh's
   `extras.targetNames`. No vertex may move more than 30 mm.
   `canonical.py` accepts sparse accessors for morph targets only.
 - **Their keys:** each shape's key is the `rowplayCorrectiveKey` property
@@ -521,7 +521,8 @@ skin then measures; `ROWPLAY_ATHLETE_GLB` points it at another export.
 
 The exporter validates source identity, metres/axes/root, the 19 semantic
 bones and 32 hand helpers and their hierarchy, inverse binds, closed
-topology, slivers, four normalized influences, eight material primitives,
+topology, slivers, four normalized influences, sixteen material primitives
+(the eight roles, then the eight outfit regions of ADR 0026, in slot order),
 UV/albedo and no image dependencies/extensions. It rejects >75,000 triangles
 and reports the 60,000 target separately, with the other source
 measurements, on standard output. Normal builds use the committed GLB and

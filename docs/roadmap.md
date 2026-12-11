@@ -274,6 +274,13 @@ shapes derived again and the hero fit and deformation re-measured
 - [x] The rower's build: a wider back, leaner upper arms, flanks, hips and
       front, by vertex moves only (2026-12-12). The seat contact and every
       bounded hero-fit row are unchanged.
+- [x] An outfit per sport on the one mesh (ADR 0026, 2026-12-12): a
+      sleeveless suit on the RowErg, a cross-country race suit with
+      gloves and a headband on the SkiErg, a short-sleeved jersey and bib
+      shorts to above the knee on the BikeErg. Eight outfit regions are
+      eight more primitives, each drawn with the material of the role
+      `OutfitRegion::role` gives for the sport. Cuts: the armholes, the
+      short sleeves' hems and the headband's edges.
 
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;

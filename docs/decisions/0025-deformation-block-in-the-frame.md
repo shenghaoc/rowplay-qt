@@ -82,7 +82,8 @@ and helpers the next step builds and for nothing else.
      bone points and where it points at the key: 1 at the key, falling
      linearly to 0 at the rest pose's angle from the key.
 7. **The skin stays eight primitives, and one weight drives a shape on all
-   of them.** `build.rs` keeps the first eight entries of the generated
+   of them.** (Sixteen since [ADR 0026](0026-an-outfit-per-sport-on-one-mesh.md),
+   2026-12-12: the eight roles and eight outfit regions.) `build.rs` keeps the first eight entries of the generated
    model's `morphTargets` and exposes them as `correctives`
    ([below](#one-weight-per-shape)).
 
@@ -166,6 +167,19 @@ which is not the first primitive
 does not differ means those two entries no longer reach the shirt. The
 check covers nothing else: not the other six shapes, and not that every
 shape moves on every primitive.
+
+**Amended 2026-12-12, the outfit regions (ADR 0026).** The skin is sixteen
+primitives: the eight roles, then eight outfit regions. balsam lists 128
+targets, and `build.rs` keeps the first eight as before. The shoulder
+shapes now move only the upper sleeves' region, the ninth primitive
+(`the_shoulder_shapes_move_the_upper_sleeves_and_no_role`), so the gate's
+check shows what it showed: the list's seventh and eighth entries moving
+their shapes on a primitive past the first. All eight shapes now move
+region primitives only, the ninth to the fourteenth, and none of the first
+eight. The frame, the shapes, their names and order and the ceiling are
+unchanged. With the athlete's levels of detail, on Metal with Qt 6.12.1,
+the check passes with 1,670 pixels in the region and none elsewhere in
+the light scheme, 1,719 and none in the dark one.
 
 **Verified again on Qt 6.12.1** (Metal, macOS, 2026-12-11), with the
 athlete as balsam 6.12.1 writes it. balsam lists the same 64 targets in

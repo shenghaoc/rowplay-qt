@@ -833,3 +833,95 @@ Export record (2026-12-12, the rower's build).
   shoulders are thinner-skinned in fewer places: at the RowErg's finish
   0.9 % of their vertices against 5.4 %, at the SkiErg's approach 10.8 %
   against 12.2 % (the worse side each).
+
+Modelled source review record (2026-12-12, an outfit per sport). Made by
+hand in Blender 5.3.0 through its MCP bridge, on the rower's build above:
+edit mode on `rowplayAthlete` with the Basis key active. The steps and
+their logs are on the branch `explore/athlete-silhouette` under
+`explore/athlete-silhouette/author/` (`02_unisuit.py`, then
+`02b_outfits.py`). The owner decided that day that the athlete wears a
+sleeveless suit on the RowErg, a cross-country race suit with gloves and
+a headband on the SkiErg and a short-sleeved jersey with bib shorts on
+the BikeErg, on one mesh (ADR 0026).
+
+The armhole:
+
+- Each side: Mesh > Bisect on the torso's and the shoulder's faces with one
+  plane, nothing cleared or filled. The plane passes over the shoulder
+  0.150 m from the mid-plane at 1.545 m and leaves the flank at 1.29 m,
+  0.05 m under the armpit's fold. It cuts one closed edge loop, the
+  armhole: 82 edges on the left and 83 on the right.
+- The fabric and trim faces outside the plane (the sleeve, its hem band
+  and the shoulder's cap: 784 and 787 faces) are assigned the skin
+  material. No face is added, removed or moved other than by the cut, and
+  the body stays one continuous surface: the suit has no inside.
+- A first cut through the armpit's fold itself (the plane 12.8° from the
+  vertical, where this one is 8.6°) left a notched border at the SkiErg's
+  catch and was replaced.
+- The cut adds 159 vertices and 318 triangles.
+
+The outfit regions:
+
+- Eight material slots are added after the eight roles, one for each
+  region of ADR 0026, named `athlete-region-<part>`. Each holds a copy of
+  the material of the role the region has on the RowErg, so the file as
+  saved is the rower. The copies are RowPlay's own edits of RowPlay's own
+  materials: no asset comes in.
+- Each arm: Mesh > Bisect on the arm's faces with one plane across the
+  upper arm at 0.55 of its length. It cuts one closed edge loop of 48
+  edges, the short sleeve's hem. The mesh's own rings round the upper arm
+  lean up to 55 mm along it, so none could be the hem.
+- The wrist and the line above the knee need no cut: the mesh has a
+  closed ring of quads at the wrist joint (44 edges) and one 0.16 of the
+  thigh's length above the knee joint (36 edges, within 10 mm of a
+  plane). The lower leg's region ends where the shoe's role begins.
+- The regions are assigned between those loops, on skin faces: the hand
+  (5,496 faces), the lower sleeve (3,456), the upper sleeve from the hem
+  to the armhole (1,829), the lower leg (3,632) and the thigh between the
+  suit's leg hem and the ring above the knee (890). The leg hem's row of
+  trim faces (146) is the thigh hem.
+- The headband: Mesh > Bisect twice on the head's faces, not the ears',
+  with two parallel planes 40 mm apart that fall 1 in 10 to the back, the
+  lower through the brow 1.790 m up. Each cuts closed loops (84 and 52
+  edges). The 127 skin faces and the 185 hair faces between them are the
+  headband's two regions.
+- These cuts add 232 vertices and 464 triangles: 192 for the two sleeve
+  hems and 272 for the headband. The gloves cost none.
+- No vertex the file had moves, and each new one lies on an edge it had.
+  The new vertices' weights are Bisect's interpolation; none carries more
+  than four bones.
+
+Both together:
+
+- 49,414 triangles against the 60,000 target: 782 more than before.
+  Triangles by role, before to after: skin 34,154 to 6,765, fabric 7,572
+  to 5,091, hair 766 to 537, trim 1,828 to 1,202; shorts, footwear, eye
+  and face detail are unchanged. The regions hold 31,507: upper sleeve
+  3,649, lower sleeve 6,912, hand 10,992, thigh hem 292, thigh 1,780,
+  lower leg 7,264, headband 245 on the brow and 373 on the hair.
+- Before: 2,330,812 bytes, SHA-256
+  `0673fb3b3f0948ad2f16e4df700c70904f46563a9bf025fea1a020bdc59baa48`.
+- After, with the eight shapes derived again by
+  `tools/blender/athlete_correctives.py`: 2,380,516 bytes, SHA-256
+  `3f32b166fa367f15834c1365aa8354543a2de86dfa009376eb8739457b53cc40`.
+- Checked in Blender, read-only on both files: the bones, the vertex
+  groups' names, the shape keys' names, the modifiers, the objects, the
+  body's custom properties, the images and the units are identical. The
+  materials differ by the eight region slots.
+- Every shape now moves region primitives only. The two shoulder shapes
+  move the upper sleeve (365 and 364 vertices), a primitive past the
+  first, as ADR 0025's gate check wants.
+
+Export record (2026-12-12, an outfit per sport).
+
+- The exporter requires the sixteen slots in order and writes sixteen
+  primitives (`REGIONS` in `tools/blender/export_athlete.py`).
+- The GLB is 2,293,208 bytes, SHA-256
+  `31a6ec3e7a0bc9d6d05671f3dcade43044985e76090dc43753dab40193c92ebd`:
+  81,144 bytes more than before, 49,414 triangles, 53 joints, eight
+  shapes. Most of the growth is the eight more primitives: each repeats
+  the vertices on its borders and carries the eight shapes' accessors.
+- The repeat export is byte-identical and the replay's athlete and solver
+  validation accept it (`cargo xtask blender athlete`).
+- `cargo xtask hero-fit` and `print_the_deformation_table` read as they
+  did for the rower's build, every row.
