@@ -35,7 +35,10 @@ acceptance tests and stating every output it changes.
       quote after white space is text, so `0, "10"` is skipped as not a number
       (the old reader read 10); and text beside a quoted field joins it, so
       `"5"0` is 50 (the old reader refused the file).
-- [ ] `quick-xml` for the rival TCX reader.
+- [x] `quick-xml` for the rival TCX reader; a DOCTYPE, a second root and an
+      unclosed element still fail the file. So now does XML that is not well
+      formed anywhere in it, such as a bare `&` in a note, which the old
+      scanner read as text.
 - [ ] `fitparser` for the rival FIT decoder.
 - [ ] `glam` for the replay's vector and quaternion maths (ADR 0022's pinned
       figures re-measured).
