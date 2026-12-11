@@ -7,11 +7,10 @@
 //! The web decodes in the browser (`DOMParser`, `DataView`, `File`); here the
 //! parsers consume byte slices with Studio's hardening — bounded file size
 //! and sample count, quoted CSV read by the `csv` crate, a namespace-insensitive
-//! TCX reader over `quick-xml` that rejects DTDs, and a structurally validated
-//! FIT decoder —
-//! plus Studio's trace normalisation (sort, one sample per timestamp, no
-//! backward distance, zero-based time). No I/O: the platform layer reads the
-//! bytes.
+//! TCX reader over `quick-xml` that rejects DTDs, and FIT decoded by
+//! `fitparser`, which also checks the file's CRCs — plus Studio's trace
+//! normalisation (sort, one sample per timestamp, no backward distance,
+//! zero-based time). No I/O: the platform layer reads the bytes.
 
 use crate::formatting::pace_to_watts_for_sport;
 use crate::models::{Sport, Stroke};
@@ -828,36 +827,87 @@ mod tcx {
     }
 }
 
-// ── FIT (binary; minimal record-message decoder) ───────────────────────────
+// ── FIT (binary; decoded by `fitparser`) ────────────────────────────────────
 
-/// Hardened decoder for the FIT record-message subset used by rivals
-/// (web `parseFit` + Studio's structural validation and compressed
-/// timestamps).
+/// FIT record messages for rivals (web `parseFit`). `fitparser` decodes the
+/// file against the FIT profile: headers and both CRCs, definitions in either
+/// byte order, developer fields, invalid-value sentinels, scaling, components
+/// and compressed timestamps. This module sniffs the header, bounds the
+/// sample count and picks the record fields a rival trace uses. It keeps
+/// four rules of its own:
+///
+/// - `fitparser` is given each file's declared data section and no more, so
+///   a message that crosses the declared end fails the file;
+/// - a developer field never stands in for a native one;
+/// - a compressed timestamp needs a full timestamp before it, and field 253
+///   is one only when `fitparser` decodes it as a timestamp;
+/// - a record's native `enhanced_speed` comes before its `speed`.
+///
+/// A file whose data section is complete but whose CRC trailer is absent is
+/// read, as `fitparser::from_bytes` reads it; a trailer that is present must
+/// match.
 mod fit {
+    use fitparser::de::{FitObject, FitStreamProcessor};
+    use fitparser::profile::MesgNum;
+    use fitparser::{FitDataField, FitDataRecord, Value};
+
     use super::{RawSample, RivalParseError};
 
-    const FIT_RECORD: u16 = 20;
+    /// The field number of a full timestamp, on every message that has one.
+    const TIMESTAMP_FIELD: u8 = 253;
+    /// A record's `speed` and `enhanced_speed` field numbers.
+    const SPEED_FIELD: u8 = 6;
+    const ENHANCED_SPEED_FIELD: u8 = 73;
 
-    struct FieldDefinition {
-        number: i32,
-        size: usize,
-        base_type: u8,
-    }
-
-    struct MessageDefinition {
-        global: u16,
-        little_endian: bool,
-        fields: Vec<FieldDefinition>,
-    }
-
+    /// The record fields a rival trace uses, already scaled by the profile.
     #[derive(Default)]
     struct Record {
-        timestamp: Option<u32>,
-        distance: Option<u32>,
-        speed: Option<u32>,
-        power: Option<u16>,
-        cadence: Option<u8>,
-        heart_rate: Option<u8>,
+        timestamp: Option<i64>,
+        distance: Option<f64>,
+        speed: Option<f64>,
+        enhanced_speed: Option<f64>,
+        power: Option<f64>,
+        cadence: Option<f64>,
+        heart_rate: Option<f64>,
+    }
+
+    impl Record {
+        fn from_fields<'a>(decoded: impl Iterator<Item = &'a FitDataField>) -> Self {
+            let mut fields = Self::default();
+            for field in decoded {
+                let value = field.value();
+                match field.name() {
+                    "timestamp" => fields.timestamp = timestamp_seconds(value),
+                    "distance" => fields.distance = number(value),
+                    "speed" => fields.speed = number(value),
+                    "enhanced_speed" => fields.enhanced_speed = number(value),
+                    "power" => fields.power = number(value),
+                    "cadence" => fields.cadence = number(value),
+                    "heart_rate" => fields.heart_rate = number(value),
+                    _ => {}
+                }
+            }
+            fields
+        }
+    }
+
+    /// A decoded message's own fields, and the timestamp `fitparser` works
+    /// out from a compressed header. `fitparser` appends two things after a
+    /// message's own fields: the raw message's developer fields, under
+    /// whatever names their descriptions give, then that timestamp. A
+    /// developer field named `distance` is not the record's distance (its
+    /// unit and scale are its developer's), so the developer fields are left
+    /// out.
+    fn own_fields(
+        decoded: &FitDataRecord,
+        developer_field_count: usize,
+        has_compressed_timestamp: bool,
+    ) -> (&[FitDataField], &[FitDataField]) {
+        let all = decoded.fields();
+        let (rest, compressed_timestamp) =
+            all.split_at(all.len() - usize::from(has_compressed_timestamp && !all.is_empty()));
+        let own = &rest[..rest.len().saturating_sub(developer_field_count)];
+        (own, compressed_timestamp)
     }
 
     /// Content sniffing requires a structurally plausible FIT header, not
@@ -878,155 +928,92 @@ mod fit {
     }
 
     pub fn parse(data: &[u8], sample_limit: usize) -> Result<Vec<RawSample>, RivalParseError> {
-        if data.len() < 14 {
-            return Err(RivalParseError::Malformed);
-        }
-        let header_size = data[0] as usize;
-        if header_size < 12 || header_size > data.len() {
-            return Err(RivalParseError::Malformed);
-        }
         if !has_plausible_signature(data) {
             return Err(RivalParseError::Malformed);
         }
-        let data_size = u32::from_le_bytes([data[4], data[5], data[6], data[7]]) as usize;
-        if data_size > data.len() - header_size {
-            return Err(RivalParseError::Malformed);
-        }
-        let end = header_size + data_size;
-
-        let mut definitions: [Option<MessageDefinition>; 16] = Default::default();
+        let mut processor = FitStreamProcessor::new();
+        let mut remaining = data;
         let mut records: Vec<Record> = Vec::new();
-        let mut last_timestamp: Option<u32> = None;
-        let mut position = header_size;
-
-        while position < end {
-            let header = data[position];
-            position += 1;
-
-            if header & 0x80 != 0 {
-                // Compressed-timestamp data message.
-                let local = ((header >> 5) & 0x3) as usize;
-                let time_offset = u32::from(header & 0x1F);
-                let (Some(definition), Some(previous)) = (
-                    definitions.get(local).and_then(Option::as_ref),
-                    last_timestamp,
-                ) else {
-                    return Err(RivalParseError::Malformed);
-                };
-                let mut record = Record::default();
-                let mut timestamp = (previous & !0x1F) | time_offset;
-                if timestamp < previous {
-                    timestamp = timestamp.wrapping_add(0x20);
-                }
-                record.timestamp = Some(timestamp);
-                for field in &definition.fields {
-                    if position + field.size > end {
-                        return Err(RivalParseError::Malformed);
-                    }
-                    if field.number != 253 && definition.global == FIT_RECORD && field.number >= 0 {
-                        if let Some(value) =
-                            read_base(data, position, field.base_type, definition.little_endian)
-                        {
-                            assign_record_field(&mut record, field.number, value);
-                        }
-                    }
-                    position += field.size;
-                }
-                last_timestamp = Some(timestamp);
-                if definition.global == FIT_RECORD {
-                    records.push(record);
-                    if records.len() > sample_limit {
-                        return Err(RivalParseError::TooManySamples);
-                    }
-                }
-                continue;
+        // One pass per FIT file in the input: chained files follow each other.
+        while !remaining.is_empty() {
+            let (after_header, first) = next_object(&mut processor, remaining)?;
+            let FitObject::Header(header) = first else {
+                return Err(RivalParseError::Malformed);
+            };
+            // `fitparser` gets the declared data section and nothing after
+            // it, so a message that crosses the declared end fails the file.
+            let data_size =
+                usize::try_from(header.data_size()).map_err(|_| RivalParseError::Malformed)?;
+            if data_size > after_header.len() {
+                return Err(RivalParseError::Malformed);
             }
-
-            let local = (header & 0x0f) as usize;
-            if header & 0x40 != 0 {
-                // Definition message.
-                if position + 5 > end {
-                    return Err(RivalParseError::Malformed);
-                }
-                let architecture = data[position + 1];
-                if architecture > 1 {
-                    return Err(RivalParseError::Malformed);
-                }
-                let little_endian = architecture == 0;
-                let global = read_u16(data, position + 2, little_endian);
-                let field_count = data[position + 4] as usize;
-                position += 5;
-                let mut fields: Vec<FieldDefinition> = Vec::with_capacity(field_count);
-                for _ in 0..field_count {
-                    if position + 3 > end {
+            let (mut messages, after_data) = after_header.split_at(data_size);
+            // Whether `fitparser`'s base for compressed timestamps is a real
+            // time. It starts at zero, and a field 253 it cannot read as a
+            // number sets it back to zero.
+            let mut has_timestamp_base = false;
+            while !messages.is_empty() {
+                let (rest, object) = next_object(&mut processor, messages)?;
+                messages = rest;
+                let mut message = match object {
+                    FitObject::DataMessage(message) => message,
+                    FitObject::DefinitionMessage(_) => continue,
+                    FitObject::Header(_) | FitObject::Crc(_) => {
                         return Err(RivalParseError::Malformed);
                     }
-                    fields.push(FieldDefinition {
-                        number: i32::from(data[position]),
-                        size: data[position + 1] as usize,
-                        base_type: data[position + 2],
+                };
+                let has_compressed_timestamp = message.time_offset().is_some();
+                if has_compressed_timestamp && !has_timestamp_base {
+                    return Err(RivalParseError::Malformed);
+                }
+                let has_full_timestamp = message.fields().contains_key(&TIMESTAMP_FIELD);
+                let developer_field_count = message.developer_fields().len();
+                // The native `enhanced_speed` comes first. `fitparser` also
+                // expands a native `speed` into a field of that name, and
+                // with both it gives two, in hash-map order; without the
+                // `speed` it gives the native one alone.
+                if MesgNum::from(message.global_message_number()) == MesgNum::Record
+                    && message.fields().contains_key(&ENHANCED_SPEED_FIELD)
+                {
+                    message.fields_mut().remove(&SPEED_FIELD);
+                }
+                // Every message is decoded, because a timestamp on any of
+                // them is the base for a later compressed timestamp.
+                let decoded = processor
+                    .decode_message(message)
+                    .map_err(|_| RivalParseError::Malformed)?;
+                let (own, compressed_timestamp) =
+                    own_fields(&decoded, developer_field_count, has_compressed_timestamp);
+                if has_full_timestamp {
+                    has_timestamp_base = own.iter().any(|field| {
+                        field.number() == TIMESTAMP_FIELD
+                            && matches!(field.value(), Value::Timestamp(_))
                     });
-                    position += 3;
                 }
-                if header & 0x20 != 0 {
-                    // Developer field definitions: sizes count, values don't.
-                    if position >= end {
-                        return Err(RivalParseError::Malformed);
-                    }
-                    let developer_field_count = data[position] as usize;
-                    position += 1;
-                    for _ in 0..developer_field_count {
-                        if position + 3 > end {
-                            return Err(RivalParseError::Malformed);
-                        }
-                        fields.push(FieldDefinition {
-                            number: -1,
-                            size: data[position + 1] as usize,
-                            base_type: 0x0d,
-                        });
-                        position += 3;
-                    }
+                if decoded.kind() != MesgNum::Record {
+                    continue;
                 }
-                definitions[local] = Some(MessageDefinition {
-                    global,
-                    little_endian,
-                    fields,
-                });
-            } else {
-                // Data message.
-                let Some(definition) = definitions.get(local).and_then(Option::as_ref) else {
-                    return Err(RivalParseError::Malformed);
-                };
-                let mut record = Record::default();
-                for field in &definition.fields {
-                    if position + field.size > end {
-                        return Err(RivalParseError::Malformed);
-                    }
-                    if field.number >= 0 {
-                        if let Some(value) =
-                            read_base(data, position, field.base_type, definition.little_endian)
-                        {
-                            // A timestamp on any global message establishes
-                            // the base for a later compressed-timestamp message.
-                            if field.number == 253 {
-                                assign_record_field(&mut record, 253, value);
-                            } else if definition.global == FIT_RECORD {
-                                assign_record_field(&mut record, field.number, value);
-                            }
-                        }
-                    }
-                    position += field.size;
-                }
-                if let Some(timestamp) = record.timestamp {
-                    last_timestamp = Some(timestamp);
-                }
-                if definition.global == FIT_RECORD && record.timestamp.is_some() {
+                let record = Record::from_fields(own.iter().chain(compressed_timestamp));
+                if record.timestamp.is_some() {
                     records.push(record);
                     if records.len() > sample_limit {
                         return Err(RivalParseError::TooManySamples);
                     }
                 }
             }
+            // The CRC trailer is checked when it is there; a file that ends
+            // with its data section is read (see the module's note).
+            if after_data.is_empty() {
+                break;
+            }
+            let (trailer, next_file) = after_data.split_at(after_data.len().min(2));
+            let (_, last) = next_object(&mut processor, trailer)?;
+            if !matches!(last, FitObject::Crc(_)) {
+                return Err(RivalParseError::Malformed);
+            }
+            // Chained files restart their CRC, definitions and base.
+            processor.reset();
+            remaining = next_file;
         }
 
         let Some(first_timestamp) = records.iter().filter_map(|r| r.timestamp).min() else {
@@ -1035,135 +1022,48 @@ mod fit {
 
         let mut output: Vec<RawSample> = Vec::with_capacity(records.len());
         for record in &records {
-            let Some(timestamp) = record.timestamp else {
+            let (Some(timestamp), Some(distance)) = (record.timestamp, record.distance) else {
                 continue;
             };
-            let speed_mps = record.speed.map(|s| f64::from(s) / 1000.0);
-            let pace = speed_mps.filter(|s| *s > 0.0).map(|s| 500.0 / s);
-            let distance = record.distance.map(|d| f64::from(d) / 100.0);
-            let time = f64::from(timestamp.wrapping_sub(first_timestamp));
-            if let Some(d) = distance {
-                if time.is_finite() && d.is_finite() {
-                    output.push(RawSample {
-                        t: time,
-                        d,
-                        pace,
-                        spm: record.cadence.map(f64::from),
-                        hr: record.heart_rate.map(f64::from),
-                        watts: record.power.map(f64::from),
-                    });
-                }
+            let speed = record.enhanced_speed.or(record.speed);
+            let pace = speed.filter(|s| *s > 0.0).map(|s| 500.0 / s);
+            #[allow(clippy::cast_precision_loss, reason = "FIT timestamps are u32 seconds")]
+            let time = (timestamp - first_timestamp) as f64;
+            if time.is_finite() && distance.is_finite() {
+                output.push(RawSample {
+                    t: time,
+                    d: distance,
+                    pace,
+                    spm: record.cadence,
+                    hr: record.heart_rate,
+                    watts: record.power,
+                });
             }
         }
         Ok(output)
     }
 
-    fn assign_record_field(record: &mut Record, number: i32, value: f64) {
-        let fits_u32 = (0.0..=f64::from(u32::MAX)).contains(&value);
-        match number {
-            253 if fits_u32 => record.timestamp = Some(value as u32),
-            5 if fits_u32 => record.distance = Some(value as u32),
-            // `enhanced_speed` (73) only fills in when `speed` (6) has not.
-            6 | 73 if record.speed.is_none() && fits_u32 => {
-                record.speed = Some(value as u32);
-            }
-            7 if (0.0..=f64::from(u16::MAX)).contains(&value) => record.power = Some(value as u16),
-            4 if (0.0..=f64::from(u8::MAX)).contains(&value) => record.cadence = Some(value as u8),
-            3 if (0.0..=f64::from(u8::MAX)).contains(&value) => {
-                record.heart_rate = Some(value as u8);
-            }
-            _ => {}
+    fn next_object<'a>(
+        processor: &mut FitStreamProcessor,
+        input: &'a [u8],
+    ) -> Result<(&'a [u8], FitObject), RivalParseError> {
+        processor
+            .deserialize_next(input)
+            .map_err(|_| RivalParseError::Malformed)
+    }
+
+    /// Seconds since the Unix epoch. `fitparser` hands timestamps over as
+    /// `chrono` date-times; only the instant is used, never the zone.
+    fn timestamp_seconds(value: &Value) -> Option<i64> {
+        match value {
+            Value::Timestamp(instant) => Some(instant.timestamp()),
+            _ => None,
         }
     }
 
-    fn read_u16(data: &[u8], offset: usize, little_endian: bool) -> u16 {
-        let b0 = data[offset];
-        let b1 = data[offset + 1];
-        if little_endian {
-            u16::from_le_bytes([b0, b1])
-        } else {
-            u16::from_be_bytes([b0, b1])
-        }
-    }
-
-    /// Read the first element of a FIT field; `None` for invalid values.
-    fn read_base(data: &[u8], offset: usize, base_type: u8, little_endian: bool) -> Option<f64> {
-        match base_type & 0x0f {
-            1 => {
-                let value = data[offset] as i8;
-                (value != 0x7f).then(|| f64::from(value))
-            }
-            0 | 2 | 10 | 13 => {
-                let value = data[offset];
-                (value != 0xff).then(|| f64::from(value))
-            }
-            3 => {
-                let raw = [data[offset], data[offset + 1]];
-                let value = if little_endian {
-                    i16::from_le_bytes(raw)
-                } else {
-                    i16::from_be_bytes(raw)
-                };
-                (value != 0x7fff).then(|| f64::from(value))
-            }
-            4 | 11 => {
-                let value = read_u16(data, offset, little_endian);
-                (value != 0xffff).then(|| f64::from(value))
-            }
-            5 => {
-                let raw = [
-                    data[offset],
-                    data[offset + 1],
-                    data[offset + 2],
-                    data[offset + 3],
-                ];
-                let value = if little_endian {
-                    i32::from_le_bytes(raw)
-                } else {
-                    i32::from_be_bytes(raw)
-                };
-                (value != 0x7fff_ffff).then(|| f64::from(value))
-            }
-            6 | 12 => {
-                let raw = [
-                    data[offset],
-                    data[offset + 1],
-                    data[offset + 2],
-                    data[offset + 3],
-                ];
-                let value = if little_endian {
-                    u32::from_le_bytes(raw)
-                } else {
-                    u32::from_be_bytes(raw)
-                };
-                (value != 0xffff_ffff).then(|| f64::from(value))
-            }
-            8 => {
-                let raw = [
-                    data[offset],
-                    data[offset + 1],
-                    data[offset + 2],
-                    data[offset + 3],
-                ];
-                let value = if little_endian {
-                    f32::from_le_bytes(raw)
-                } else {
-                    f32::from_be_bytes(raw)
-                };
-                (!value.is_nan()).then(|| f64::from(value))
-            }
-            9 => {
-                let mut raw = [0u8; 8];
-                raw.copy_from_slice(&data[offset..offset + 8]);
-                let value = if little_endian {
-                    f64::from_le_bytes(raw)
-                } else {
-                    f64::from_be_bytes(raw)
-                };
-                (!value.is_nan()).then_some(value)
-            }
-            _ => None, // strings / 64-bit ints: not needed here
-        }
+    fn number(value: &Value) -> Option<f64> {
+        let number: f64 = value.clone().try_into().ok()?;
+        number.is_finite().then_some(number)
     }
 }
 
@@ -1407,6 +1307,164 @@ mod tests {
         let truncated = decode_base64("DhAACDYAAAAuRklU");
         assert!(parse_rival_file(&truncated, "truncated.fit").is_err());
         assert!(parse_rival_file(&[0u8; 16], "bad.fit").is_err());
+    }
+
+    #[test]
+    fn fit_resolves_compressed_timestamps_across_a_rollover() {
+        // A full timestamp whose low five bits are 30, then two compressed
+        // timestamps with offsets 2 and 4, which roll over into the next
+        // 32-second window: 4 s and 6 s after the first record.
+        let base64 = "DhBUCCgAAAAuRklUAABAAAAUAAL9BIYFBIZBAAAUAAEFBIYAHsqaOwAAAACi6AMAAKTQBwAA";
+        let data = decode_base64(base64);
+        let trace = parse_rival_file(&data, "compressed.fit").unwrap();
+        let times: Vec<f64> = trace.strokes.iter().map(|s| s.t).collect();
+        let distances: Vec<f64> = trace.strokes.iter().map(|s| s.d).collect();
+        assert_eq!(times, vec![0.0, 4.0, 6.0]);
+        assert_eq!(distances, vec![0.0, 10.0, 20.0]);
+    }
+
+    #[test]
+    fn fit_refuses_a_compressed_timestamp_with_no_full_one_before_it() {
+        // A record definition and two compressed-timestamp records (offsets 2
+        // and 4), with no full timestamp anywhere: there is no time to offset.
+        let orphaned = decode_base64("DhBUCBMAAAAuRklUAABBAAAUAAEFBIai6AMAAKTQBwAA");
+        assert_eq!(
+            parse_rival_file(&orphaned, "orphaned.fit").err(),
+            Some(RivalParseError::Malformed)
+        );
+        // The same two records after an event message (global 21) whose full
+        // timestamp ends in 30: the base may come from any message. The
+        // offsets roll over to 4 s and 6 s after it, 2 s apart.
+        let based =
+            decode_base64("DhBUCCEAAAAuRklUAABAAAAVAAH9BIYAHsqaO0EAABQAAQUEhqLoAwAApNAHAAA=");
+        let trace = parse_rival_file(&based, "based.fit").unwrap();
+        let times: Vec<f64> = trace.strokes.iter().map(|s| s.t).collect();
+        let distances: Vec<f64> = trace.strokes.iter().map(|s| s.d).collect();
+        assert_eq!(times, vec![0.0, 2.0]);
+        assert_eq!(distances, vec![10.0, 20.0]);
+    }
+
+    #[test]
+    fn fit_takes_a_timestamp_base_only_from_a_field_that_decodes_as_one() {
+        // A message the profile does not know (global 0xff00) carries field
+        // 253 as the string "abc", then the two compressed records follow.
+        // A string is not a time, so there is still no base.
+        let text_only =
+            decode_base64("DhBUCCEAAAAuRklUAABAAAAA/wH9BAcAYWJjAEEAABQAAQUEhqLoAwAApNAHAAA=");
+        assert_eq!(
+            parse_rival_file(&text_only, "text.fit").err(),
+            Some(RivalParseError::Malformed)
+        );
+        // The same message after an event's full timestamp takes the base
+        // away again: `fitparser` sets its own back to zero on it.
+        let text_after_base = decode_base64(
+            "DhBUCC8AAAAuRklUAABAAAAVAAH9BIYAHsqaO0IAAAD/Af0EBwJhYmMAQQAAFAABBQSGougDAACk0AcAAA==",
+        );
+        assert_eq!(
+            parse_rival_file(&text_after_base, "text-after.fit").err(),
+            Some(RivalParseError::Malformed)
+        );
+    }
+
+    #[test]
+    fn fit_prefers_the_native_enhanced_speed_whatever_the_field_order() {
+        // Three records 10 s and 50 m apart (a derived pace of 100 s/500 m),
+        // each with speed 1 m/s (500 s/500 m) and enhanced_speed 2 m/s
+        // (250 s/500 m): in that order, in the other order, and with
+        // enhanced_speed alone. `fitparser` lists such fields in hash-map
+        // order, which changes from one decode to the next, so each file is
+        // read many times.
+        for (name, base64) in [
+            (
+                "speed-first.fit",
+                "DhBUCD8AAAAuRklUAABAAAAUAAT9BIYFBIYGAoRJBIYAAMqaOwAAAADoA9AHAAAACsqaO4gTAADoA9AHAAAAFMqaOxAnAADoA9AHAAA=",
+            ),
+            (
+                "enhanced-first.fit",
+                "DhBUCD8AAAAuRklUAABAAAAUAAT9BIYFBIZJBIYGAoQAAMqaOwAAAADQBwAA6AMACsqaO4gTAADQBwAA6AMAFMqaOxAnAADQBwAA6AM=",
+            ),
+            (
+                "enhanced-only.fit",
+                "DhBUCDYAAAAuRklUAABAAAAUAAP9BIYFBIZJBIYAAMqaOwAAAADQBwAAAArKmjuIEwAA0AcAAAAUypo7ECcAANAHAAA=",
+            ),
+        ] {
+            let data = decode_base64(base64);
+            for _ in 0..64 {
+                let trace = parse_rival_file(&data, name).unwrap();
+                let paces: Vec<f64> = trace.strokes.iter().map(|s| s.pace).collect();
+                assert_eq!(paces, vec![250.0, 250.0, 250.0], "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn fit_refuses_a_message_that_crosses_the_declared_data_section() {
+        // The minimal fixture with its declared data size one byte short (53
+        // for 54): the last record's last byte lies past the declared end.
+        let mut data = decode_base64(
+            "DhAACDYAAAAuRklUAABAAAAUAAT9BIYFBIYGAoQDAQIAQEIPAAAAAABHEIwASkIPAIgTAABHEJEAVEIPABAnAABHEJY=",
+        );
+        assert_eq!(data[4], 54);
+        data[4] = 53;
+        assert_eq!(
+            parse_rival_file(&data, "short.fit").err(),
+            Some(RivalParseError::Malformed)
+        );
+    }
+
+    #[test]
+    fn fit_keeps_the_native_distance_beside_a_developer_field_of_that_name() {
+        // A field description names developer field 0 `distance` (uint32, no
+        // scale). Three records then carry the native distance 0/50/100 m
+        // (raw 0/5000/10000) and that developer field with 0/5/10.
+        let base64 = "DhBUCFYAAAAuRklUAABAAADOAAQAAQIBAQICAQIDCQcAAACGZGlzdGFuY2UAYQAAFAAC/QSGBQSGAQAEAAEAypo7AAAAAAAAAAABCsqaO4gTAAAFAAAAARTKmjsQJwAACgAAAA==";
+        let trace = parse_rival_file(&decode_base64(base64), "developer.fit").unwrap();
+        let times: Vec<f64> = trace.strokes.iter().map(|s| s.t).collect();
+        let distances: Vec<f64> = trace.strokes.iter().map(|s| s.d).collect();
+        assert_eq!(times, vec![0.0, 10.0, 20.0]);
+        assert_eq!(distances, vec![0.0, 50.0, 100.0]);
+    }
+
+    #[test]
+    fn fit_reads_a_file_with_no_crc_trailer_and_checks_one_that_is_there() {
+        // The minimal fixture ends with its data section. With the trailer
+        // the FIT CRC-16 gives for it (0x39c9, low byte first) it reads the same.
+        let mut data = decode_base64(
+            "DhAACDYAAAAuRklUAABAAAAUAAT9BIYFBIYGAoQDAQIAQEIPAAAAAABHEIwASkIPAIgTAABHEJEAVEIPABAnAABHEJY=",
+        );
+        let bare = parse_rival_file(&data, "bare.fit").unwrap();
+        data.extend_from_slice(&[0xc9, 0x39]);
+        let checked = parse_rival_file(&data, "checked.fit").unwrap();
+        assert_eq!(bare.strokes, checked.strokes);
+    }
+
+    #[test]
+    fn fit_refuses_a_data_crc_that_does_not_match() {
+        let mut data = decode_base64(
+            "DhAACDYAAAAuRklUAABAAAAUAAT9BIYFBIYGAoQDAQIAQEIPAAAAAABHEIwASkIPAIgTAABHEJEAVEIPABAnAABHEJY=",
+        );
+        data.extend_from_slice(&[0x00, 0x00]);
+        assert_eq!(
+            parse_rival_file(&data, "workout.fit").err(),
+            Some(RivalParseError::Malformed)
+        );
+    }
+
+    #[test]
+    fn fit_survives_every_truncation_and_single_byte_corruption() {
+        let data = decode_base64(
+            "DhAACDYAAAAuRklUAABAAAAUAAT9BIYFBIYGAoQDAQIAQEIPAAAAAABHEIwASkIPAIgTAABHEJEAVEIPABAnAABHEJY=",
+        );
+        for end in 0..data.len() {
+            let _ = parse_rival_file(&data[..end], "cut.fit");
+        }
+        for index in 0..data.len() {
+            for replacement in [0x00, 0x01, 0x7f, 0x80, 0xfe, 0xff] {
+                let mut corrupted = data.clone();
+                corrupted[index] = replacement;
+                let _ = parse_rival_file(&corrupted, "corrupt.fit");
+            }
+        }
     }
 
     #[test]

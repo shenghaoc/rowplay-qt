@@ -68,7 +68,11 @@ something.
    `datetime::now_*`), no global state. A crate whose I/O sits behind a
    feature is used with that feature off. Core's own rules still sit on top:
    input length is bounded before a crate sees it, and its errors are mapped to
-   core's typed errors.
+   core's typed errors. One recorded exception: `fitparser` (rival FIT files)
+   turns FIT timestamps into `chrono` local date-times, which reads the
+   host's time-zone setting. Core keeps only the instant, which that setting
+   cannot change; the alternative, decoding raw messages and scaling the
+   fields ourselves, would hand-write part of the FIT profile again.
 3. The tools follow the same rule: Python in `tools/` uses what its
    environment already ships (NumPy inside Blender), and QML uses Qt's own
    types and controls before a component of ours.

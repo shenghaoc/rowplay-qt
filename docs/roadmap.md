@@ -39,7 +39,13 @@ acceptance tests and stating every output it changes.
       unclosed element still fail the file. So now does XML that is not well
       formed anywhere in it, such as a bare `&` in a note, which the old
       scanner read as text.
-- [ ] `fitparser` for the rival FIT decoder.
+- [x] `fitparser` for the rival FIT decoder. It checks the header and data
+      CRCs, which the old decoder skipped, and a corrupted file no longer
+      panics (the old decoder could read past the end of the input). Its
+      timestamps arrive as `chrono` local date-times; only the instant is
+      used. With both in a record, the native `enhanced_speed` is used before
+      `speed` (the old decoder took `speed`), and field 253 is a base for
+      compressed timestamps only where it decodes as a timestamp.
 - [ ] `glam` for the replay's vector and quaternion maths (ADR 0022's pinned
       figures re-measured).
 - [ ] `clap` for xtask's command line.
