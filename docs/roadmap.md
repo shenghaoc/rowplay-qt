@@ -46,6 +46,8 @@ acceptance tests and stating every output it changes.
       used. With both in a record, the native `enhanced_speed` is used before
       `speed` (the old decoder took `speed`), and field 253 is a base for
       compressed timestamps only where it decodes as a timestamp.
+- [x] `base64` (the version ureq already locks) for the test-only fixture
+      decoders in `rowplay-core`.
 - [ ] `glam` for the replay's vector and quaternion maths (ADR 0022's pinned
       figures re-measured).
 - [ ] `clap` for xtask's command line.
