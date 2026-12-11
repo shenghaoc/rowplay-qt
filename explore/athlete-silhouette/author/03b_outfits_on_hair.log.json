@@ -1,0 +1,248 @@
+[
+ {
+  "op": "material_slot_add",
+  "name": "athlete-region-upper-sleeve",
+  "copyOf": "athlete-skin"
+ },
+ {
+  "op": "material_slot_add",
+  "name": "athlete-region-lower-sleeve",
+  "copyOf": "athlete-skin"
+ },
+ {
+  "op": "material_slot_add",
+  "name": "athlete-region-hand",
+  "copyOf": "athlete-skin"
+ },
+ {
+  "op": "material_slot_add",
+  "name": "athlete-region-thigh-hem",
+  "copyOf": "athlete-trim"
+ },
+ {
+  "op": "material_slot_add",
+  "name": "athlete-region-thigh",
+  "copyOf": "athlete-skin"
+ },
+ {
+  "op": "material_slot_add",
+  "name": "athlete-region-lower-leg",
+  "copyOf": "athlete-skin"
+ },
+ {
+  "op": "material_slot_add",
+  "name": "athlete-region-headband-brow",
+  "copyOf": "athlete-skin"
+ },
+ {
+  "op": "material_slot_add",
+  "name": "athlete-region-headband-hair",
+  "copyOf": "athlete-hair"
+ },
+ {
+  "op": "bisect",
+  "name": "shortSleeveLeft",
+  "planeCo": [
+   -0.2780052125453949,
+   0.00746879680082202,
+   1.3338916301727295
+  ],
+  "planeNo": [
+   -0.364807665348053,
+   -0.057601213455200195,
+   -0.9292994141578674
+  ],
+  "newVertices": 48,
+  "newEdges": 96,
+  "newFaces": 48,
+  "cutEdges": 48
+ },
+ {
+  "op": "bisect",
+  "name": "shortSleeveRight",
+  "planeCo": [
+   0.2780052125453949,
+   0.00746879680082202,
+   1.3338916301727295
+  ],
+  "planeNo": [
+   0.364807665348053,
+   -0.057601213455200195,
+   -0.9292994141578674
+  ],
+  "newVertices": 48,
+  "newEdges": 96,
+  "newFaces": 48,
+  "cutEdges": 48
+ },
+ {
+  "op": "select_edge_loop_multi",
+  "name": "wristLeft",
+  "edge": 6836,
+  "edges": 44,
+  "closed": true,
+  "alongMm": [
+   -4.1,
+   10.6
+  ]
+ },
+ {
+  "op": "select_edge_loop_multi",
+  "name": "aboveKneeLeft",
+  "edge": 29458,
+  "edges": 36,
+  "closed": true,
+  "alongMm": [
+   -10.3,
+   9.0
+  ]
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "handLeft",
+  "role": "athlete-region-hand",
+  "faces": 2748
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "lower-sleeveLeft",
+  "role": "athlete-region-lower-sleeve",
+  "faces": 1728
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "upper-sleeveLeft",
+  "role": "athlete-region-upper-sleeve",
+  "faces": 913
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "lower-legLeft",
+  "role": "athlete-region-lower-leg",
+  "faces": 1816
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "thighLeft",
+  "role": "athlete-region-thigh",
+  "faces": 445
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "thigh-hemLeft",
+  "role": "athlete-region-thigh-hem",
+  "faces": 73
+ },
+ {
+  "op": "select_edge_loop_multi",
+  "name": "wristRight",
+  "edge": 20174,
+  "edges": 44,
+  "closed": true,
+  "alongMm": [
+   -4.1,
+   10.6
+  ]
+ },
+ {
+  "op": "select_edge_loop_multi",
+  "name": "aboveKneeRight",
+  "edge": 39627,
+  "edges": 36,
+  "closed": true,
+  "alongMm": [
+   -10.3,
+   5.8
+  ]
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "handRight",
+  "role": "athlete-region-hand",
+  "faces": 2748
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "lower-sleeveRight",
+  "role": "athlete-region-lower-sleeve",
+  "faces": 1728
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "upper-sleeveRight",
+  "role": "athlete-region-upper-sleeve",
+  "faces": 916
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "lower-legRight",
+  "role": "athlete-region-lower-leg",
+  "faces": 1816
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "thighRight",
+  "role": "athlete-region-thigh",
+  "faces": 445
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "thigh-hemRight",
+  "role": "athlete-region-thigh-hem",
+  "faces": 73
+ },
+ {
+  "op": "bisect",
+  "name": "headbandLower",
+  "planeCo": [
+   0.0,
+   -0.15000000596046448,
+   1.7899999618530273
+  ],
+  "planeNo": [
+   0.0,
+   0.09950371831655502,
+   0.9950371384620667
+  ],
+  "newVertices": 140,
+  "newEdges": 282,
+  "newFaces": 142,
+  "cutEdges": 142
+ },
+ {
+  "op": "bisect",
+  "name": "headbandUpper",
+  "planeCo": [
+   0.0,
+   -0.1460198611021042,
+   1.8298014402389526
+  ],
+  "planeNo": [
+   0.0,
+   0.09950371831655502,
+   0.9950371384620667
+  ],
+  "newVertices": 52,
+  "newEdges": 104,
+  "newFaces": 52,
+  "cutEdges": 52
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "headband-brow",
+  "role": "athlete-region-headband-brow",
+  "faces": 73
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "headband-hair",
+  "role": "athlete-region-headband-hair",
+  "faces": 395
+ },
+ {
+  "op": "limit_new_weights",
+  "firstNew": 24672,
+  "newVertices": 288,
+  "changed": 2
+ }
+]

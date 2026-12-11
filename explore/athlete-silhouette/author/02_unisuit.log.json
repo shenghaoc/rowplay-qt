@@ -1,0 +1,56 @@
+[
+ {
+  "op": "bisect",
+  "name": "armholeLeft",
+  "planeCo": [
+   -0.15000000596046448,
+   0.0,
+   1.5449999570846558
+  ],
+  "planeNo": [
+   0.988693118095398,
+   0.0,
+   -0.1499534547328949
+  ],
+  "newVertices": 79,
+  "newEdges": 161,
+  "newFaces": 82,
+  "cutEdges": 82
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "sleeveLeftToSkin",
+  "role": "athlete-skin",
+  "faces": 784
+ },
+ {
+  "op": "bisect",
+  "name": "armholeRight",
+  "planeCo": [
+   0.15000000596046448,
+   0.0,
+   1.5449999570846558
+  ],
+  "planeNo": [
+   -0.988693118095398,
+   0.0,
+   -0.1499534547328949
+  ],
+  "newVertices": 80,
+  "newEdges": 163,
+  "newFaces": 83,
+  "cutEdges": 83
+ },
+ {
+  "op": "material_slot_assign",
+  "name": "sleeveRightToSkin",
+  "role": "athlete-skin",
+  "faces": 787
+ },
+ {
+  "op": "limit_new_weights",
+  "firstNew": 24326,
+  "newVertices": 159,
+  "changed": 0
+ }
+]
