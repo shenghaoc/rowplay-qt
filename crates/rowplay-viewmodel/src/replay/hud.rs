@@ -45,7 +45,7 @@ pub fn hud_strings(frame: &Frame, total_seconds: f64, unit: DistanceUnit) -> Hud
         pace: fmt_pace_bare(frame.pace, false),
         rate: whole(frame.spm),
         watts: whole(frame.watts),
-        heart: frame.hr.map(whole).unwrap_or_default(),
+        heart: frame.hr.map_or_default(whole),
     }
 }
 

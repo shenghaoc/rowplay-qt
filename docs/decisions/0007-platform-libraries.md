@@ -13,9 +13,9 @@ left the external crates open. The constraints were:
   a second reactor inside a Qt process is a liability;
 - the token must never leave the OS credential store, and never reach another
   host over a redirect;
-- the MSRV when this decision was made was 1.87 (now 1.88 for qtbridge
+- the MSRV when this decision was made was 1.87 (1.88 later, for qtbridge
   0.3), and CI runs Ubuntu, macOS
-  and Windows plus an MSRV job.
+  and Windows.
 
 ## Decision
 
@@ -99,7 +99,7 @@ something.
 
 - Linux builds need the Secret Service client library (`libdbus-1-dev` plus
   `pkg-config`, or `dbus-devel`/`pkgconf` on RHEL) for `libdbus-sys`. CI installs
-  it in the Qt-free and MSRV jobs and in the Linux app job; macOS and Windows
+  it in the Qt-free job and in the Linux app job; macOS and Windows
   need nothing extra.
 - Tests that touch the OS keychain are opt-in via `ROWPLAY_KEYRING_TESTS=1`,
   because CI has no Secret Service and macOS prompts. Everything else uses the

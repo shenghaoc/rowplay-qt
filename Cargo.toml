@@ -23,7 +23,7 @@ default-members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.100.1"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/shenghaoc/rowplay-qt"
 authors = ["shenghaoc"]
@@ -127,7 +127,9 @@ cast_possible_wrap = "allow"
 too_many_arguments = "allow"
 # The ports keep the web app's exact arithmetic (`(a + b) / 2`, not `midpoint`).
 manual_midpoint = "allow"
+# `clippy --fix` cannot apply it: its `[] as [T; 0]` rewrite names unresolved types.
+assert_is_empty = "allow"
 
-# Raising MSRV to 1.88 enables let-chain style suggestions.
+# The pinned MSRV enables let-chain style suggestions.
 # Keep the existing port structure during the qtbridge API migration.
 collapsible_if = "allow"

@@ -1418,8 +1418,7 @@ fn venue_draws_require_every_tier_the_profile_visits() {
     let error = result.expect_err("a Medium-only walk passed the full profile's tiers");
     let message = error
         .downcast_ref::<String>()
-        .map(String::as_str)
-        .unwrap_or_default();
+        .map_or_default(String::as_str);
     assert!(
         message.contains(r#"never drew the skierg venue at ["low", "high", "ultra"]"#),
         "the check failed for another reason: {message}"

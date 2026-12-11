@@ -2,5 +2,5 @@
 # Pinned so CI and local builds see the same clippy/rustfmt. Bump deliberately,
 # in its own PR (see docs/ci-and-releases.md).
 [toolchain]
-channel = "1.98.1"
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]

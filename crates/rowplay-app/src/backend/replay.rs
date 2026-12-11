@@ -2631,9 +2631,7 @@ mod tests {
         let mut replay = ReplayBackend::default();
         replay.load_workout(1001);
         replay.load_ghost(1002);
-        let rival = ghost_of(&replay)
-            .map(|ghost| ghost.state().strokes().to_vec())
-            .unwrap_or_default();
+        let rival = ghost_of(&replay).map_or_default(|ghost| ghost.state().strokes().to_vec());
         let player_first = replay
             .race
             .as_ref()

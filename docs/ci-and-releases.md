@@ -7,10 +7,11 @@ local commands and the gate walk they run are in
 ## Continuous integration
 
 `.github/workflows/ci.yml` gates every pull request, on Linux only. The
-ruleset on `main` requires three checks: `Qt-free crates (fmt, clippy,
-test)`, `MSRV (Qt-free crates)` and `App (ubuntu-24.04)`. The MSRV check's
-name carries no version: raising the minimum (`rust-version` in
-`Cargo.toml` and the job's toolchain, together) renames no required check.
+ruleset on `main` requires two checks: `Qt-free crates (fmt, clippy,
+test)` and `App (ubuntu-24.04)`. There is no separate minimum-version job:
+the MSRV is the pinned toolchain, so `rust-toolchain.toml`, `rust-version`
+in `Cargo.toml` and the workflows' `dtolnay/rust-toolchain` refs move
+together.
 
 The Qt-free job also runs two tests in a release build, after the debug
 test run, which skips both: the pose solve's budget (posing the athlete and
@@ -78,8 +79,8 @@ whenever the walk writes one, also when it fails.
 
 ### Docs-only pull requests
 
-A docs-only pull request compiles and tests nothing, yet still reports all
-three required checks. `tools/ci/change-scope.sh` decides, and
+A docs-only pull request compiles and tests nothing, yet still reports
+both required checks. `tools/ci/change-scope.sh` decides, and
 `tools/ci/test-change-scope.sh` pins its cases; the `Change scope` job runs
 both.
 
@@ -88,8 +89,8 @@ both.
   `ASSET_PROVENANCE.md`, or a `README.md` under `tools/`. A rename counts
   both its old and its new path, and an empty change list is code.
 - On such a pull request the Qt-free job checks out the tree and runs only
-  `git diff --check`. The MSRV job and the `App (ubuntu-24.04)` check print
-  a notice and nothing else: no Rust, no Qt, no apt packages, no gate walk,
+  `git diff --check`. The `App (ubuntu-24.04)` check prints a notice and
+  nothing else: no Rust, no Qt, no apt packages, no gate walk,
   no artifacts. The app workers are skipped.
 - Markdown that something reads stays code. `asset_hashes.rs` reads
   `ASSET_PROVENANCE.md`, and the asset and fixture manifest tests police
@@ -99,8 +100,8 @@ both.
   script.
 - Every push to `main` and every dispatch runs the full CI, whatever the
   paths.
-- The Qt-free and MSRV jobs run even when `Change scope` fails, and then
-  fail themselves: a required job skipped because a job it needs failed
+- The Qt-free job runs even when `Change scope` fails, and then fails
+  itself: a required job skipped because a job it needs failed
   would report success.
 
 ### Caches
@@ -117,7 +118,7 @@ Rust caches (`Swatinem/rust-cache`) are used by `ci.yml`, `nightly.yml` and
 - `App walk (debug)` and `App captures` share one dev-profile cache
   (`shared-key: app-debug`). Only the walk job saves it: it builds every
   target the captures job does. `App release gate` has its own key, and
-  the Qt-free and MSRV jobs keep their job keys.
+  the Qt-free job keeps its job key.
 - Every job that links Qt names the Qt version in its Rust cache key
   (`prefix-key: v0-rust-qt-<version>`, in all three workflows). Cargo
   tracks no Qt version: the Qt crates' build scripts rerun only when

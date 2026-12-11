@@ -10,6 +10,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    # These refs select the deliberately synchronized Rust toolchains, including MSRV.
+    # These refs select the deliberately synchronized Rust toolchains.
     ignore:
       - dependency-name: "dtolnay/rust-toolchain"

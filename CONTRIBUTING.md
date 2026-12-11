@@ -378,7 +378,8 @@ QT_QPA_PLATFORM=cocoa QSG_RHI_BACKEND=metal \
 
 ## Code style
 
-- Rust 2024 edition, MSRV 1.88; `cargo fmt`; clippy pedantic with the
+- Rust 2024 edition, MSRV 1.100.1 (the pinned toolchain: the app ships as
+  built packages, so no older compiler is supported); `cargo fmt`; clippy pedantic with the
   workspace allow-list in `Cargo.toml`; `#![forbid(unsafe_code)]`;
   `thiserror` for library errors; `must_use` on pure functions.
 - QML follows the [design system](docs/design-system.md#writing-qml).
