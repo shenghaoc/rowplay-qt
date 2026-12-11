@@ -134,6 +134,10 @@ const PHASES: [(u32, &str); 14] = [
 /// not fail: shared CI runners have produced walks 4x and 30x slower.
 const ENTRY_BUDGET_SECONDS: f64 = 30.0;
 
+/// The fewest vertices an athlete's level of detail must save a view that
+/// draws it at the chase camera (the full athlete is 145,896 indices).
+const LOD_MIN_SAVED: u64 = 10_000;
+
 /// Deletes the captures the assertions below read (the replay's, the phase
 /// shots' and the water walk's `.ppm` twins) before a walk. A reused
 /// directory would otherwise hand them a previous run's files whenever this
@@ -2722,6 +2726,90 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 common::CORRECTIVE_SHAPES_MIN_PX,
                 "replay-ski",
             );
+
+            // The same on the rower with its rival, whose smaller athlete
+            // draws a coarser level still.
+            let (posed, forced) = (read("replay-ghost"), read("replay-ghost-shapes"));
+            let (width, height, with) = common::parse_ppm(&posed);
+            let (twin_width, twin_height, shaped) = common::parse_ppm(&forced);
+            assert_eq!(
+                (width, height),
+                (twin_width, twin_height),
+                "the rower's corrective shape check's twins differ in size"
+            );
+            common::assert_viewport_rendered(width, height, with, "replay-ghost");
+            common::assert_corrective_shapes_draw(
+                width,
+                height,
+                with,
+                shaped,
+                &common::shape_region(&combined, "replay-ghost-shapes"),
+                common::CORRECTIVE_SHAPES_ROWER_MIN_PX,
+                "replay-ghost",
+            );
+
+            // The athlete's levels of detail (build.rs): one paused frame,
+            // drawn as the scene sets it up and again with one athlete at
+            // full detail; the difference is what that athlete's levels
+            // save. At the chase camera the athlete, the ghost and the
+            // water's reflection of both all draw coarser meshes, the SkiErg
+            // frame above (its shapes forced, and drawn) among them. The
+            // close-up lens draws the full meshes.
+            // A state whose frame was never drawn logs `failed`: its counts
+            // would be an earlier frame's, so it fails the gate.
+            let drawn = |name: &str| -> (u64, u64) {
+                let tag = format!("gate lod {name}: ");
+                let rest = combined
+                    .lines()
+                    .rev()
+                    .find_map(|line| line.split_once(&tag).map(|(_, rest)| rest.trim()))
+                    .unwrap_or_else(|| {
+                        panic!(
+                            "the walk logged no `{tag}` line\n\napp log:\n{}",
+                            common::gate_log_lines(&combined)
+                        )
+                    });
+                assert!(
+                    !rest.starts_with("failed"),
+                    "the level-of-detail measurement {name} {rest}\n\napp log:\n{}",
+                    common::gate_log_lines(&combined)
+                );
+                rest.strip_prefix("main=")
+                    .and_then(|rest| rest.split_once(" mirror="))
+                    .and_then(|(main, mirror)| Some((main.parse().ok()?, mirror.parse().ok()?)))
+                    .unwrap_or_else(|| panic!("`{tag}{rest}` is not a draw count"))
+            };
+            for (chase, full) in [
+                ("ski-chase", "ski-chase-athlete-full"),
+                ("row-chase", "row-chase-athlete-full"),
+                ("row-chase", "row-chase-ghost-full"),
+            ] {
+                let (levels, whole) = (drawn(chase), drawn(full));
+                assert!(
+                    whole.0 >= levels.0 + LOD_MIN_SAVED,
+                    "{full}: the main view draws {} vertices against {} with the levels; \
+                     the athlete is not drawing a coarser level at the chase camera",
+                    whole.0,
+                    levels.0
+                );
+                if chase == "row-chase" {
+                    assert!(
+                        whole.1 >= levels.1 + LOD_MIN_SAVED,
+                        "{full}: the reflection draws {} vertices against {} with the levels; \
+                         it is not drawing a coarser level",
+                        whole.1,
+                        levels.1
+                    );
+                }
+            }
+            for sport in ["ski", "row"] {
+                let as_drawn = drawn(&format!("{sport}-closeup"));
+                let full = drawn(&format!("{sport}-closeup-athlete-full"));
+                assert_eq!(
+                    as_drawn.0, full.0,
+                    "the {sport} close-up does not draw the athlete's full mesh"
+                );
+            }
         }
     }
 

@@ -190,7 +190,9 @@ holds every profile's sequence.
   languages, the member check, the three mock syncs and a log out that
   cancels a fourth (issue #77), then the replay: all three sports plus the
   ghost, the SkiErg's two twin grabs (the venue's instanced draws hidden,
-  and the athlete's shoulder shapes forced: ADR 0025), tier cycling, the
+  and the athlete's shoulder shapes forced: ADR 0025), the shapes forced on
+  the ghost frame too, the athlete's levels of detail counted on both
+  (`docs/qt-bridges-notes.md`), tier cycling, the
   water walk (the rower and a rival played into the drive and paused for
   `water-row-middrive`, the check that the paused replay stops presenting
   frames, then the skier paused just after a pole plant for

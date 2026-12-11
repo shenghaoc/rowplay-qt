@@ -1135,7 +1135,9 @@ Qt 6.11.2, Blender 5.3.0):
   The check runs only with `QSG_RHI_BACKEND` and
   `ROWPLAY_SMOKE_SCREENSHOT_DIR` set. Without them, or under another
   profile, the test still passes, and prints `pixel checks skipped` with
-  the reason.
+  the reason. Since the athlete got levels of detail, the walk forces the
+  same shapes on the rower's chase frame too (`replay-ghost-shapes`), which
+  draws a coarser level than the skier's.
 - `View3D.mapFrom3DScene` needs the view's `camera` set. A scene that
   leaves Quick 3D to find its one camera draws correctly, and the call then
   only warns "Cannot resolve view position without a camera assigned!".
@@ -1144,6 +1146,74 @@ Qt 6.11.2, Blender 5.3.0):
   accessor a primitive gets for a shape that does not touch it.
 - The generated `.mesh` stores every target dense: 2,796,100 bytes without
   shapes, 6,365,924 with eight position-only ones.
+
+### Levels of detail on the athlete
+
+balsam's `--generateMeshLevelsOfDetail`, which `build.rs` passes for the
+athlete's GLB alone, writes the levels into its one `.mesh`, and Qt picks
+one per view from the size the model covers on screen. No QML changes are
+needed for that, and on Qt 6.12.1 the levels skin and morph: the athlete is
+drawn three times (itself, the ghost and the rowing water's reflection),
+each skinned and morphed in the vertex shader.
+
+- **`levelOfDetailBias` runs backwards from a quality setting.** 1 trusts
+  balsam's figures, a smaller value keeps more detail for longer, and 0
+  draws the full mesh. `Model` and `Camera` each have one.
+- **The scene sets 0.25 on the athletes' `Model`s** (`athleteLodBias`,
+  `ReplayScene.qml`), found by walking the component, so the scene's camera
+  and the water's mirror camera both use it. No balsam output is patched
+  for it. A camera's bias would have to be repeated on each camera, and
+  would take in whatever else later gets levels.
+- **Chosen from 0.25, 0.35 and 0.5**, keeping the most detail whose cost
+  stays small. All three keep the rower's eyes and brows at the chase
+  camera in a 1200 x 800 window; at 0.35 and 0.5 the nose and mouth turn
+  blotchy. 0.25 costs 0.0 to 0.6 ms of GPU time over 0.5.
+- **The close-up lens turns the levels off** (its camera's bias, 0). From
+  2.4 m, 0.25 alone still drew only 60 % of the SkiErg athlete's indices.
+  Its captures are for judging the mesh; a rower close-up's reflection
+  still uses the levels.
+- **Triangles drawn**, 1200 x 800, of the full 48,632: the skier 24,292 at
+  the chase camera, the rower 12,964, the rival 8,738, and the rower's
+  reflection 2,341. A larger window or a denser screen draws finer levels
+  by itself. The levels are meshoptimizer's inside balsam, so no one has
+  reviewed their shapes as art; they follow the reviewed mesh at build time.
+- **The gate** logs what each view draws as set up and with one athlete at
+  full detail (`gate lod …`), on the SkiErg's and the rower's chase frames
+  and close-ups, and forces the shoulder shapes on both chase frames: they
+  move on the coarser levels (375 px on the skier, 98 px on the rower).
+  A state whose frame is not drawn within the hold's 60 ticks logs
+  `failed`, and so does every state after it; the scene is restored
+  and the test fails, because the counts would be an earlier frame's.
+- **Size.** The athlete's `.mesh` grows from 6,365,924 to 9,069,464 bytes
+  and the release binary, built with the test hooks, by 2,707,456
+  bytes (41.05 to 43.76 MB).
+
+**Frame time** (Windows 11, Direct3D 11, Intel UHD Graphics 630, Qt 6.12.1,
+2026-12-12): the replay bench on release builds with test hooks, ghost
+loaded, 600 frames a tier, no vsync, an otherwise idle machine, `main` and
+the three biases interleaved over three rounds. A scratch patch, not
+committed, logged `renderStats.lastCompletedGpuTime` (`QSG_RHI_PROFILE=1`).
+Render-thread time is `renderStats.frameTime`; `renderTime` alone jumped
+between 0.4 and 18 ms from run to run with vsync off. Means of the three
+runs' medians, in ms:
+
+| Sport, tier | GPU, `main` | GPU, 0.25 | Render thread, `main` | Render thread, 0.25 |
+| --- | ---: | ---: | ---: | ---: |
+| RowErg, Low | 5.86 | 5.29 | 6.42 | 5.96 |
+| RowErg, Medium | 9.67 | 8.41 | 10.37 | 9.01 |
+| RowErg, High | 20.57 | 18.30 | 21.26 | 19.21 |
+| RowErg, Ultra | 25.22 | 22.75 | 26.07 | 23.41 |
+| SkiErg, Low | 2.77 | 2.30 | 5.96 | 5.98 |
+| SkiErg, Medium | 4.70 | 3.94 | 5.93 | 5.85 |
+| SkiErg, High | 13.25 | 11.74 | 13.83 | 12.94 |
+| SkiErg, Ultra | 18.04 | 16.71 | 19.33 | 17.76 |
+| BikeErg, Low | 2.70 | 2.23 | 5.92 | 5.98 |
+| BikeErg, Medium | 3.51 | 2.86 | 5.87 | 5.92 |
+| BikeErg, High | 11.22 | 9.93 | 11.96 | 10.61 |
+| BikeErg, Ultra | 15.21 | 14.07 | 15.50 | 14.32 |
+
+The GPU time fell in every round, tier and sport, by 0.30 to 3.10 ms. The
+render thread sits on a 6.00 ms floor where the scene is light.
 
 ### Venue instancing (#121)
 

@@ -467,7 +467,15 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         // the default platform plugin (xcb on a headless CI builder) before
         // converting anything. Conversion never needs a real window, so pin
         // the offscreen plugin — it ships with every Qt build.
-        let status = Command::new(&balsam)
+        let mut command = Command::new(&balsam);
+        // The athlete's meshes get automatic levels of detail: it is drawn
+        // three times (itself, the ghost and the rowing water's reflection),
+        // each skinned and morphed in the vertex shader, at a few hundred
+        // pixels. The scene sets how soon they apply (ReplayScene.qml).
+        if exported == "Athlete" {
+            command.arg("--generateMeshLevelsOfDetail");
+        }
+        let status = command
             .env("QT_QPA_PLATFORM", "offscreen")
             .arg("--removeComponentAnimations")
             .arg("-o")

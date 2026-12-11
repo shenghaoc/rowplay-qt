@@ -257,6 +257,7 @@ Item {
         // Rust places it with every frame (camera::mirror_view): the
         // scene's camera reflected in the water, with a projection whose
         // near plane is the water, so nothing under the surface is drawn.
+        renderStats.extendedDataCollectionEnabled: replayRoot.gateRenderStats
         readonly property var pose: wanted ? Replay.mirrorCamera : null
         onPoseChanged: {
             var m = mirrorView.pose
@@ -284,6 +285,7 @@ Item {
         // The trace reads the shader generation and pipeline creation
         // totals, which Quick 3D only collects with the extended data on.
         renderStats.extendedDataCollectionEnabled: Settings.replayTrace
+                                                   || replayRoot.gateRenderStats
 
         environment: ExtendedSceneEnvironment {
             backgroundMode: Replay.sportIndex === 0 ? SceneEnvironment.SkyMaterial
@@ -1481,6 +1483,8 @@ Item {
         setShadowRoles(ghostRigsMirror, false, false)
         setShadowRoles(ghostRowingRig, false, false)
         setShadowRoles(ghostRowingRigMirror, false, false)
+        setLodBias(athlete, athleteLodBias)
+        setLodBias(ghostAthlete, athleteLodBias)
         venueSchemeCached = Replay.schemeDark
         syncVenue()
         Replay.reportReady()
@@ -1495,6 +1499,44 @@ Item {
         }
         var ch = node.children
         for (var i = 0; ch && i < ch.length; ++i) setShadowRoles(ch[i], casts, receives)
+    }
+
+    // The athlete's meshes carry automatic levels of detail (build.rs), and
+    // Qt picks one per view from the size it covers on screen. A bias below 1
+    // keeps more detail for longer; 0 draws the full mesh. It is set on the
+    // Models, so the scene's camera and the water's mirror camera both use it.
+    readonly property real athleteLodBias: 0.25
+    function setLodBias(node, bias) {
+        if (!node) return
+        if (node.levelOfDetailBias !== undefined)
+            node.levelOfDetailBias = bias
+        var ch = node.children
+        for (var i = 0; ch && i < ch.length; ++i) setLodBias(ch[i], bias)
+    }
+
+    // The close-up lens the captures judge the athlete through. It draws the
+    // full meshes: from 2.4 m, the bias above still takes a coarser level.
+    function gateSetCloseup(on) {
+        camera.levelOfDetailBias = on ? 0 : 1
+        Replay.setCloseupCamera(on)
+    }
+
+    // Gate hooks: the vertices each view drew in its last frame, with either
+    // athlete held at full detail. The difference from the same frame as the
+    // scene draws it is what that athlete's levels save in that view.
+    property bool gateRenderStats: false
+    function gateLodDraw(athleteFull, ghostFull) {
+        gateRenderStats = true
+        setLodBias(athlete, athleteFull ? 0 : athleteLodBias)
+        setLodBias(ghostAthlete, ghostFull ? 0 : athleteLodBias)
+    }
+    function gateRedraw() {
+        scene.update()
+        mirrorView.update()
+    }
+    function gateDrawnVertices() {
+        return "main=" + scene.renderStats.drawVertexCount
+               + " mirror=" + (mirrorView.wanted ? mirrorView.renderStats.drawVertexCount : 0)
     }
 
     function walkForJoints(node, list) {
