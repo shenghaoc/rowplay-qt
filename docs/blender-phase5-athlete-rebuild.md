@@ -17,7 +17,7 @@ the switch (ADR 0022); git history is its archive.
 ## Authoritative source
 
 `assets/replay/authored/rowplay-athlete.blend` is the modelled source
-(SHA-256 `2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e`).
+(SHA-256 `0673fb3b3f0948ad2f16e4df700c70904f46563a9bf025fea1a020bdc59baa48`).
 Its objects are `rowplayAthlete` and `rowplay-athlete-root`, saved in the
 rest pose with no action.
 `ASSET_PROVENANCE.md` holds the record of its identity, with every hash in

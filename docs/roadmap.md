@@ -265,6 +265,16 @@ BikeErg move to `ArmIk`. Phase 6's numerical acceptance is in pull request
 #261 (below); Phase 7's slices 7.1 and 7.2 are built and re-verified on it
 (2026-12-11); its final acceptance is #259's.
 
+The athlete's silhouette at the chase camera is worked on in a stack of
+three, after the exploration on the branch `explore/athlete-silhouette`
+(its `REPORT.md`); each is a hand edit of the source, with the eight
+shapes derived again and the hero fit and deformation re-measured
+(`ASSET_PROVENANCE.md` holds the records):
+
+- [x] The rower's build: a wider back, leaner upper arms, flanks, hips and
+      front, by vertex moves only (2026-12-12). The seat contact and every
+      bounded hero-fit row are unchanged.
+
 ADR 0017 governs the Phase 5–7 athlete/contact/hero-fit sequence. ADR 0016
 continues to govern procedural versus modelled Blender source of truth;
 ADR 0002 governs common-asset licensing and provenance with ADR 0021's narrow
