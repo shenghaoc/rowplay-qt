@@ -54,6 +54,8 @@ thiserror = "2.0"
 # `names` and `extras` keep the node names and the extras the contracts read.
 gltf = { version = "1.4.1", default-features = false, features = ["names", "extras"] }
 regex = "1.11"
+# Vector, quaternion and matrix algebra (ADR 0007's dependency rule).
+glam = "0.34.3"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"
 # Rival trace readers in rowplay-core (pure, no I/O; ADR 0007's dependency rule).

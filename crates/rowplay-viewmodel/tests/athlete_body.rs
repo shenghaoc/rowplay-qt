@@ -24,6 +24,7 @@ use rowplay_core::replay::ski_equipment::{
     ATHLETE_STATURE, POLE_FIS_LENGTH, POLE_STATURE_SHARE, POLE_STRAP_BELOW_GRIP_CENTRE,
 };
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+use rowplay_core::replay::vector::distance;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{
     ArmOutcome, BIKE_MIN_TORSO_ANGLE, BodyError, BodyPosed, BodySolver, ELBOW_FLEXION,
@@ -94,10 +95,6 @@ fn world(posed: &BodyPosed) -> ([[f64; 3]; 19], [[f64; 4]; 19]) {
         rotation[role.index()] = r;
     }
     (position, rotation)
-}
-
-fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 
 /// The points whose steps are bounded, per side: the wrist, the grip (the

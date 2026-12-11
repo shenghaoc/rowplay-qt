@@ -206,45 +206,7 @@ pub fn finite(value: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-/// `a + b`.
-#[must_use]
-pub fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-/// `a − b`.
-#[must_use]
-pub fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-/// `v · s`.
-#[must_use]
-pub fn scale(v: [f64; 3], s: f64) -> [f64; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
-}
-
-/// Dot product.
-#[must_use]
-pub fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-/// Cross product.
-#[must_use]
-pub fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-/// Euclidean length.
-#[must_use]
-pub fn length(v: [f64; 3]) -> f64 {
-    dot(v, v).sqrt()
-}
+pub use crate::replay::vector::{add, cross, dot, length, scale, sub};
 
 #[cfg(test)]
 mod tests {

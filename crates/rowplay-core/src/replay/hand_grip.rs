@@ -14,10 +14,7 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-/// A point or direction in hand-local space.
-pub type Vec3 = [f64; 3];
-/// A rotation quaternion, `[x, y, z, w]`.
-pub type Quat = [f64; 4];
+pub use crate::replay::vector::{Quat, Vec3};
 
 /// One athlete's hand geometry, in its hand joint's basis. The web hero's
 /// is [`HandFrame::legacy`], from the constants below; the modelled athlete
@@ -202,113 +199,12 @@ pub fn hand_long_axis(side: f64) -> Vec3 {
     ])
 }
 
-// --- minimal vector / quaternion algebra ---------------------------------
+// --- vector / quaternion algebra (glam, through `replay::vector`) ---------
 
-pub(crate) fn sub(left: Vec3, right: Vec3) -> Vec3 {
-    [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
-}
-
-pub(crate) fn add(left: Vec3, right: Vec3) -> Vec3 {
-    [left[0] + right[0], left[1] + right[1], left[2] + right[2]]
-}
-
-pub(crate) fn dot(left: Vec3, right: Vec3) -> f64 {
-    left[0] * right[0] + left[1] * right[1] + left[2] * right[2]
-}
-
-pub(crate) fn cross(left: Vec3, right: Vec3) -> Vec3 {
-    [
-        left[1] * right[2] - left[2] * right[1],
-        left[2] * right[0] - left[0] * right[2],
-        left[0] * right[1] - left[1] * right[0],
-    ]
-}
-
-pub(crate) fn length(vector: Vec3) -> f64 {
-    dot(vector, vector).sqrt()
-}
-
-pub(crate) fn distance(left: Vec3, right: Vec3) -> f64 {
-    length(sub(left, right))
-}
-
-pub(crate) fn scale(vector: Vec3, factor: f64) -> Vec3 {
-    [vector[0] * factor, vector[1] * factor, vector[2] * factor]
-}
-
-pub(crate) fn add_scaled(base: Vec3, direction: Vec3, factor: f64) -> Vec3 {
-    [
-        base[0] + direction[0] * factor,
-        base[1] + direction[1] * factor,
-        base[2] + direction[2] * factor,
-    ]
-}
-
-pub(crate) fn normalize(vector: Vec3) -> Vec3 {
-    let len = length(vector);
-    if len == 0.0 {
-        return vector;
-    }
-    scale(vector, 1.0 / len)
-}
-
-/// Quaternion for a rotation of `angle` about the unit-ish axis `axis`
-/// (three.js `setFromAxisAngle` normalises the axis).
-pub(crate) fn axis_angle(axis: Vec3, angle: f64) -> Quat {
-    let axis = normalize(axis);
-    let half = angle / 2.0;
-    let s = half.sin();
-    [axis[0] * s, axis[1] * s, axis[2] * s, half.cos()]
-}
-
-pub(crate) fn quat_mul(left: Quat, right: Quat) -> Quat {
-    [
-        left[3] * right[0] + left[0] * right[3] + left[1] * right[2] - left[2] * right[1],
-        left[3] * right[1] - left[0] * right[2] + left[1] * right[3] + left[2] * right[0],
-        left[3] * right[2] + left[0] * right[1] - left[1] * right[0] + left[2] * right[3],
-        left[3] * right[3] - left[0] * right[0] - left[1] * right[1] - left[2] * right[2],
-    ]
-}
-
-pub(crate) fn quat_conjugate(quaternion: Quat) -> Quat {
-    [
-        -quaternion[0],
-        -quaternion[1],
-        -quaternion[2],
-        quaternion[3],
-    ]
-}
-
-pub(crate) fn quat_inverse(quaternion: Quat) -> Quat {
-    let norm_sq = quaternion[0] * quaternion[0]
-        + quaternion[1] * quaternion[1]
-        + quaternion[2] * quaternion[2]
-        + quaternion[3] * quaternion[3];
-    scale4(quat_conjugate(quaternion), 1.0 / norm_sq)
-}
-
-pub(crate) fn scale4(quaternion: Quat, factor: f64) -> Quat {
-    [
-        quaternion[0] * factor,
-        quaternion[1] * factor,
-        quaternion[2] * factor,
-        quaternion[3] * factor,
-    ]
-}
-
-pub(crate) fn quat_rotate(quaternion: Quat, vector: Vec3) -> Vec3 {
-    // v' = q * v * q^-1 (expanded; equivalent to three's applyQuaternion).
-    let [qx, qy, qz, qw] = quaternion;
-    let ix = qw * vector[0] + qy * vector[2] - qz * vector[1];
-    let iy = qw * vector[1] + qz * vector[0] - qx * vector[2];
-    let iz = qw * vector[2] + qx * vector[1] - qy * vector[0];
-    let iw = -qx * vector[0] - qy * vector[1] - qz * vector[2];
-    [
-        ix * qw + iw * -qx + iy * -qz - iz * -qy,
-        iy * qw + iw * -qy + iz * -qx - ix * -qz,
-        iz * qw + iw * -qz + ix * -qy - iy * -qx,
-    ]
-}
+pub(crate) use crate::replay::vector::{
+    add, add_scaled, axis_angle, cross, distance, dot, length, normalize, quat_inverse, quat_mul,
+    quat_rotate, scale, sub,
+};
 
 // --- solver data model ----------------------------------------------------
 

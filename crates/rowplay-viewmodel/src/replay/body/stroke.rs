@@ -63,6 +63,7 @@ use rowplay_core::replay::joint_angles::{
 };
 use rowplay_core::replay::rig_pose::SkiErgRigPose;
 use rowplay_core::replay::stroke_model::SKIERG_POLING_SHARE;
+use rowplay_core::replay::vector::{lerp, quat_conjugate};
 
 use super::super::athlete::{BoneRole, Limb, Side};
 use super::super::equipment::{axis_angle, quat_mul, rotate_vec};
@@ -73,8 +74,8 @@ use super::super::pose::{PolePlacement, Residuals, geometry};
 use super::super::stroke_clip::StrokeClips;
 use super::super::stroke_clip::{Blend, ClipSample, StrokeClip};
 use super::{
-    BONES, BodyPosed, BodySolver, Flexion, IDENTITY, Work, add, conjugate, cross, dot, length,
-    normalise, scale, slot, solve_limb, sub, unit_or,
+    BONES, BodyPosed, BodySolver, Flexion, IDENTITY, Work, add, cross, dot, length, normalise,
+    scale, slot, solve_limb, sub, unit_or,
 };
 use rowplay_core::replay::joint_angles::Radians;
 use rowplay_core::replay::rig_pose::SportRigPose;
@@ -85,11 +86,6 @@ const POLE: f64 = geometry::SKI_POLE_LENGTH;
 const SNOW: f64 = geometry::SKI_CONTACT_Y;
 /// How far up the shaft the basket sits from the tip, metres.
 const BASKET_RISE: f64 = rowplay_core::replay::ski_equipment::POLE_BASKET_RISE;
-
-/// `a` toward `b` by `f`.
-fn lerp(a: [f64; 3], b: [f64; 3], f: f64) -> [f64; 3] {
-    std::array::from_fn(|k| a[k] + (b[k] - a[k]) * f)
-}
 
 /// One arm as the clip holds it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -541,8 +537,8 @@ impl BodySolver {
             sub(elbow, shoulder),
         );
         let relative = normalise(quat_mul(
-            quat_mul(conjugate(limb.lower), held.hand),
-            conjugate(self.rest[chain.terminal.index()].rotation),
+            quat_mul(quat_conjugate(limb.lower), held.hand),
+            quat_conjugate(self.rest[chain.terminal.index()].rotation),
         ));
         let twist = axis_angle(
             chain.lower_axis,

@@ -118,7 +118,7 @@
 use std::f64::consts::TAU;
 
 use crate::replay::hand_grip::{
-    Quat, Vec3, axis_angle, cross, dot, length, quat_inverse, quat_mul,
+    Quat, Vec3, axis_angle, cross, dot, length, quat_inverse, quat_mul, scale, sub,
 };
 
 /// An angle in radians.
@@ -706,14 +706,6 @@ pub fn swing_components(swing: Quat, first: Vec3, second: Vec3) -> (f64, f64) {
         along_second = v[0] * second[0] + v[1] * second[1] + v[2] * second[2];
     }
     (along_first, along_second)
-}
-
-fn sub(left: Vec3, right: Vec3) -> Vec3 {
-    [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
-}
-
-fn scale(vector: Vec3, factor: f64) -> Vec3 {
-    [vector[0] * factor, vector[1] * factor, vector[2] * factor]
 }
 
 /// `vector` at unit length; `None` for a vector too short to have a

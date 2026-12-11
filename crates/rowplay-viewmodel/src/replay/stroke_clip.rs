@@ -41,6 +41,8 @@ use serde::{Deserialize, Serialize};
 use gltf::accessor::{DataType, Dimensions};
 use gltf::animation::{Interpolation, Property};
 
+use rowplay_core::replay::vector::{distance, quat_slerp};
+
 use super::athlete::BoneRole;
 use super::glb::{Glb, dense};
 
@@ -355,7 +357,7 @@ impl StrokeClip {
         let (before, after, f) = self.bracket(position);
         let (a, b) = (&self.rotations[before], &self.rotations[after]);
         ClipSample {
-            rotations: std::array::from_fn(|bone| slerp(a[bone], b[bone], f)),
+            rotations: std::array::from_fn(|bone| quat_slerp(a[bone], b[bone], f)),
             hips: std::array::from_fn(|k| {
                 self.hips[before][k] + (self.hips[after][k] - self.hips[before][k]) * f
             }),
@@ -515,7 +517,9 @@ impl StrokeClips {
         let b = self.clips[blend.upper].sample(position);
         let f = blend.weight;
         ClipSample {
-            rotations: std::array::from_fn(|bone| slerp(a.rotations[bone], b.rotations[bone], f)),
+            rotations: std::array::from_fn(|bone| {
+                quat_slerp(a.rotations[bone], b.rotations[bone], f)
+            }),
             hips: std::array::from_fn(|k| a.hips[k] + (b.hips[k] - a.hips[k]) * f),
             pivots: std::array::from_fn(|k| a.pivots[k] + (b.pivots[k] - a.pivots[k]) * f),
         }
@@ -558,34 +562,6 @@ fn angle_between(a: [f64; 4], b: [f64; 4]) -> f64 {
     2.0 * norm(apart).atan2(norm(together))
 }
 
-fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a.iter()
-        .zip(b)
-        .map(|(x, y)| (x - y) * (x - y))
-        .sum::<f64>()
-        .sqrt()
-}
-
-/// Spherical linear interpolation from `a` to `b` by `f`, on the shorter
-/// arc, normalised.
-pub(super) fn slerp(a: [f64; 4], mut b: [f64; 4], f: f64) -> [f64; 4] {
-    let mut dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
-    if dot < 0.0 {
-        b = b.map(|v| -v);
-        dot = -dot;
-    }
-    let (wa, wb) = if dot > 1.0 - 1e-12 {
-        (1.0 - f, f)
-    } else {
-        let theta = dot.min(1.0).acos();
-        let sin = theta.sin();
-        (((1.0 - f) * theta).sin() / sin, (f * theta).sin() / sin)
-    };
-    let q: [f64; 4] = std::array::from_fn(|k| wa * a[k] + wb * b[k]);
-    let norm = q.iter().map(|v| v * v).sum::<f64>().sqrt();
-    q.map(|v| v / norm)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -606,7 +582,7 @@ mod tests {
         let b = turn_z(std::f64::consts::FRAC_PI_2);
         let flipped = b.map(|v| -v);
         for end in [b, flipped] {
-            let q = slerp(a, end, 1.0 / 3.0);
+            let q = quat_slerp(a, end, 1.0 / 3.0);
             let expected = turn_z(std::f64::consts::FRAC_PI_6);
             assert!(angle_between(q, expected) < EXACT, "{q:?}");
         }

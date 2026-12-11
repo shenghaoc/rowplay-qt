@@ -2441,23 +2441,7 @@ mod tests {
     /// course placement.
     #[test]
     fn the_blade_camera_frames_both_blades_through_the_stroke() {
-        fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-            [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-        }
-        fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-            a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-        }
-        fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-            [
-                a[1] * b[2] - a[2] * b[1],
-                a[2] * b[0] - a[0] * b[2],
-                a[0] * b[1] - a[1] * b[0],
-            ]
-        }
-        fn unit(a: [f64; 3]) -> [f64; 3] {
-            let n = dot(a, a).sqrt();
-            [a[0] / n, a[1] / n, a[2] / n]
-        }
+        use rowplay_core::replay::vector::{cross, dot, normalize as unit, sub};
         // The narrowest viewport the captures use (1200 × 752 under the
         // header) is 1.6 wide; 1.5 leaves a margin. The HUD card's top edge
         // sits at NDC y ≈ −0.67 in that viewport.

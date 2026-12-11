@@ -10,17 +10,10 @@
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::{GripShape, section_basis};
+use rowplay_core::replay::vector::{dot, sub};
 use rowplay_viewmodel::replay::athlete::{Side, read_athlete};
 use rowplay_viewmodel::replay::body::athlete_hand_frame;
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
 
 fn mm(metres: f64) -> String {
     if metres.is_finite() {

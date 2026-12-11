@@ -46,6 +46,7 @@ use rowplay_core::replay::row_equipment::{
     rower_closest_grip_distance, rower_requested_wrist_reach, solve_rower_oar_yaw,
 };
 use rowplay_core::replay::two_bone::{add, cross, dot, length, scale, sub};
+use rowplay_core::replay::vector;
 use rowplay_core::replay::wrist::{
     WristMetrics, WristRest, constrain_wrist_frame, grip_tilt_angle, orient_hand_with_frame,
     refine_grip_tilt_with_frame,
@@ -61,7 +62,7 @@ use super::grip::{
 };
 use super::grip::{PolePivot, ski_pole_pivot};
 use super::grip_surface::GripSurfaces;
-use super::stroke_clip::{StrokeClips, slerp};
+use super::stroke_clip::StrokeClips;
 
 mod deformation;
 mod stroke;
@@ -338,7 +339,10 @@ impl Trunk {
         let torso = euler(body.torso);
         // The spine bone takes half of the turn from the pelvis to the
         // torso, so the trunk bends over the spine and the chest joints.
-        let spine = quat_mul(pelvis, half_turn(quat_mul(conjugate(pelvis), torso)));
+        let spine = quat_mul(
+            pelvis,
+            half_turn(quat_mul(vector::quat_conjugate(pelvis), torso)),
+        );
         Trunk {
             pelvis,
             spine,
@@ -505,7 +509,7 @@ impl BodySolver {
                 .ok_or_else(|| BodyError::StraightAtRest(BoneRole::sided(side, Limb::Forearm)))?;
             let upper = BoneRole::sided(side, Limb::UpperArm).index();
             Ok::<_, BodyError>(rotate_vec(
-                conjugate(rest_work.rotation[upper]),
+                vector::quat_conjugate(rest_work.rotation[upper]),
                 stroke::from_isb(bent, side),
             ))
         };
@@ -946,7 +950,7 @@ impl BodySolver {
         desired: [f64; 4],
         side: Side,
     ) -> ([f64; 4], [f64; 4], WristMetrics) {
-        let local = normalise(quat_mul(conjugate(limb.lower), desired));
+        let local = normalise(quat_mul(vector::quat_conjugate(limb.lower), desired));
         match constrain_wrist_frame(local, &self.wrists[slot(side)]) {
             Some(solved) => {
                 let twist = if solved.redistributed {
@@ -1321,7 +1325,7 @@ impl Chain {
             return Err(BodyError::StraightAtRest(lower));
         }
         let hinge = rotate_vec(
-            conjugate(placed.rotation[lower.index()]),
+            vector::quat_conjugate(placed.rotation[lower.index()]),
             scale(normal, 1.0 / length(normal)),
         );
         Ok(Chain {
@@ -1362,7 +1366,10 @@ impl Work {
                     self.position[parent],
                     rotate_vec(self.rotation[parent], rest[index].translation),
                 );
-                self.local[index] = normalise(quat_mul(conjugate(self.rotation[parent]), rotation));
+                self.local[index] = normalise(quat_mul(
+                    vector::quat_conjugate(self.rotation[parent]),
+                    rotation,
+                ));
             }
         }
         self.rotation[index] = rotation;
@@ -1422,7 +1429,7 @@ fn solve_limb(
     let y2 = cross(z2, x2);
     let upper = normalise(quat_mul(
         quat_from_axes(x2, y2, z2),
-        conjugate(quat_from_axes(x1, y1, z1)),
+        vector::quat_conjugate(quat_from_axes(x1, y1, z1)),
     ));
     LimbSolve {
         upper,
@@ -1542,49 +1549,24 @@ fn half_turn(q: [f64; 4]) -> [f64; 4] {
     normalise([q[0], q[1], q[2], q[3] + 1.0])
 }
 
-fn conjugate(q: [f64; 4]) -> [f64; 4] {
-    [-q[0], -q[1], -q[2], q[3]]
-}
-
+/// Unit length, or the identity for a degenerate quaternion.
 fn normalise(q: [f64; 4]) -> [f64; 4] {
-    let magnitude = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
-    if !magnitude.is_finite() || magnitude < 1e-12 {
-        return IDENTITY;
-    }
-    q.map(|value| value / magnitude)
+    vector::quat_normalize_or_identity(q, 1e-12)
 }
 
 /// The angle between two orientations on the shorter arc, radians. It
 /// reads the relative rotation's sine and cosine, since `acos` of a cosine
 /// near 1 cannot resolve angles below about 1e-8.
 fn quat_angle(a: [f64; 4], b: [f64; 4]) -> f64 {
-    let relative = quat_mul(conjugate(a), b);
+    let relative = quat_mul(vector::quat_conjugate(a), b);
     let sine = length([relative[0], relative[1], relative[2]]);
     2.0 * sine.atan2(relative[3].abs())
 }
 
 /// The rotation taking the world axes onto the orthonormal right-handed
-/// axes `x`, `y`, `z` (Shepperd's method).
+/// axes `x`, `y`, `z`.
 fn quat_from_axes(x: [f64; 3], y: [f64; 3], z: [f64; 3]) -> [f64; 4] {
-    // Matrix columns are the axes: m[row][column].
-    let (m00, m01, m02) = (x[0], y[0], z[0]);
-    let (m10, m11, m12) = (x[1], y[1], z[1]);
-    let (m20, m21, m22) = (x[2], y[2], z[2]);
-    let trace = m00 + m11 + m22;
-    let q = if trace > 0.0 {
-        let s = (trace + 1.0).sqrt() * 2.0;
-        [(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25 * s]
-    } else if m00 > m11 && m00 > m22 {
-        let s = (1.0 + m00 - m11 - m22).sqrt() * 2.0;
-        [0.25 * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s]
-    } else if m11 > m22 {
-        let s = (1.0 + m11 - m00 - m22).sqrt() * 2.0;
-        [(m01 + m10) / s, 0.25 * s, (m12 + m21) / s, (m02 - m20) / s]
-    } else {
-        let s = (1.0 + m22 - m00 - m11).sqrt() * 2.0;
-        [(m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s]
-    };
-    normalise(q)
+    normalise(vector::quat_from_axes(x, y, z))
 }
 
 /// The RowErg grip's own lever on its oar, as `(signed length, roll)` in

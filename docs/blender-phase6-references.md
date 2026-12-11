@@ -147,7 +147,7 @@ the draft at 90 % of the hull's depth (0.2002 m). The sill reaches the
 0.80 it misses the bound by 4 mm with the feet still 38 mm in. No fullness
 holds the swivel's bound, the waterline beam and the feet together.
 `FULLNESS` is 0.92, the finest that keeps every leg and foot vertex inside
-the inner skin at every step of the stroke (by 1.2 mm, step 974; 0.90 put
+the inner skin at every step of the stroke (by 1.2 mm, step 766; 0.90 put
 the heels 4.5 mm into it, measured before the inner-skin row read the
 inset bottom). A half-ellipse floated the hull 0.065 m higher.
 
@@ -225,11 +225,11 @@ row counts vertices.
 | Gunwale breadth, outside | 0.428 | 0.400–0.440 | [Falcon](https://falconracingamerica.com/boats/single-scull/)'s single-scull moulds, "gunwale max width"; [Maas 27](https://www.maasboats.com/shells-2/single/), 0.419 m at the washbox | pass |
 | Equilibrium residual: the hull's volume under the water × 1000 kg/m³, less the 102.81 kg load | 0.111 kg | ±15.42 kg | a residual, not acceptance (below) | pass |
 | Deepest skin into the seat pad's surface under it | −0.005 at the catch (floating); 0.018, 0.017 and 0.012 pressed in at the other phases | ≥ 0, recorded | physical: the athlete sits on the pad; how far soft tissue presses in has no accessible published figure. At the catch the lowest skin floats 4.5 mm over the sitting surface: the hips bone stands a fixed 0.110 m over the pad's crest at every phase, so as the pelvis pitches forward the sitting bones swing up off the pad; tracked in #259 | mismatch |
-| Lowest foot skin above the floor, each foot | 0.0002 least (step 440); 0.0003 / 0.0002 at the finish | ≥ 0; ≤ 0.002 at the finish | physical: no skin in the floor, and each heel rests on it at the finish; 2 mm is this table's reading of "rest" | pass |
+| Lowest foot skin above the floor, each foot | 0.0002 least (step 500); 0.0003 / 0.0002 at the finish | ≥ 0; ≤ 0.002 at the finish | physical: no skin in the floor, and each heel rests on it at the finish; 2 mm is this table's reading of "rest" | pass |
 | Sole skin to the footboard's face, each foot | 0.0006 least (step 0); 0.0019 / 0.0019 at the finish | ≥ 0; ≤ 0.002 at the finish | physical, as the floor | pass |
 | Heel's lowest skin to its cup's centre, in plan | 0.016 at the finish | ≤ 0.033 at the finish | physical: the cup's inner radius as `shell.py` draws it | pass |
 | Shoulder to grip over arm length | 0.944 most (mid-drive) | ≤ 1 | physical: the arm reaches no farther than shoulder to palm | pass |
-| Leg and foot skin inside the hull's inner skin | 0.0012 least (step 974; every step) | ≥ 0 | physical: the hull is solid from its outer skin to the cockpit's inner skin: its section inset by its 7 mm skin, the bottom raised by the same, the law the shell carries in its hull node (`replayHullSections`, `rowing_shell::HullSections`); the bottom's fullness is the finest that holds it | pass |
+| Leg and foot skin inside the hull's inner skin | 0.0012 least (step 766; every step) | ≥ 0 | physical: the hull is solid from its outer skin to the cockpit's inner skin: its section inset by its 7 mm skin, the bottom raised by the same, the law the shell carries in its hull node (`replayHullSections`, `rowing_shell::HullSections`); the bottom's fullness is the finest that holds it | pass |
 | Leg and foot skin inside the boat's closed parts | 0 vertices | ≤ 0 | physical: no skin in a solid part (gunwales, riggers, stretcher hardware, footboard, heel cups, slide rails); each closed piece of a part is tested on its own | pass |
 | Seat rollers on the rails, least margin over the travel | 0.0120 (seat z 0.26) | ≥ 0 | physical: each roller's contact lies on its rail's length and width at both ends of the seat's travel | pass |
 

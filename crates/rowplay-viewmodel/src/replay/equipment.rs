@@ -15,6 +15,7 @@ use std::f64::consts::PI;
 
 use rowplay_core::replay::rig_pose::RowerRigPose;
 use rowplay_core::replay::two_bone::{add, cross, dot, length, scale};
+use rowplay_core::replay::vector;
 use serde_json::{Value, json};
 
 use super::anchors::{OARLOCK_PIVOT, SKI_ANCHOR};
@@ -91,31 +92,18 @@ pub fn axis_angle(axis: [f64; 3], angle: f64) -> [f64; 4] {
 /// Quaternion product `a · b` (apply `b`, then `a`).
 #[must_use]
 pub fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
-    let av = [a[0], a[1], a[2]];
-    let bv = [b[0], b[1], b[2]];
-    let v = add(add(scale(bv, a[3]), scale(av, b[3])), cross(av, bv));
-    normalise([v[0], v[1], v[2], a[3] * b[3] - dot(av, bv)])
+    normalise(vector::quat_mul(a, b))
 }
 
+/// Unit length, or the identity for a degenerate quaternion.
 fn normalise(q: [f64; 4]) -> [f64; 4] {
-    let magnitude = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
-    if !magnitude.is_finite() || magnitude < 1e-9 {
-        return [0.0, 0.0, 0.0, 1.0];
-    }
-    [
-        q[0] / magnitude,
-        q[1] / magnitude,
-        q[2] / magnitude,
-        q[3] / magnitude,
-    ]
+    vector::quat_normalize_or_identity(q, 1e-9)
 }
 
-/// Rotate vector `v` by unit quaternion `q` (Hamilton product shortcut).
+/// Rotate vector `v` by unit quaternion `q`.
 #[must_use]
 pub fn rotate_vec(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
-    let u = [q[0], q[1], q[2]];
-    let t = scale(cross(u, v), 2.0);
-    add(add(v, scale(t, q[3])), cross(u, t))
+    vector::quat_rotate(q, v)
 }
 
 /// Compute a blade's position (xyz) from an oarlock position and oar
@@ -349,31 +337,25 @@ pub fn layout_json() -> Value {
 mod tests {
     use super::*;
 
-    fn rotate(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
-        let u = [q[0], q[1], q[2]];
-        let t = scale(cross(u, v), 2.0);
-        add(add(v, scale(t, q[3])), cross(u, t))
-    }
-
     #[test]
     fn the_right_oar_sweeps_and_feathers_and_the_left_mirrors() {
         let [left, right] = oar_rotations(0.0, 0.0);
         assert_eq!(right, [0.0, 0.0, 0.0, 1.0]);
         // The left instance turns the authored (+x outboard) oar to −x.
-        let tip = rotate(left, [1.72, 0.0, 0.0]);
+        let tip = rotate_vec(left, [1.72, 0.0, 0.0]);
         assert!(
             (tip[0] + 1.72).abs() < 1e-9 && tip[2].abs() < 1e-9,
             "{tip:?}"
         );
         let [_, swept] = oar_rotations(0.5, 0.0);
-        let swept_tip = rotate(swept, [1.0, 0.0, 0.0]);
+        let swept_tip = rotate_vec(swept, [1.0, 0.0, 0.0]);
         // A positive sweep about +Y carries the +x tip toward −z.
         assert!(
             (swept_tip[0] - 0.5_f64.cos()).abs() < 1e-9
                 && (swept_tip[2] + 0.5_f64.sin()).abs() < 1e-9
         );
         let [left_swept, _] = oar_rotations(0.5, 0.0);
-        let left_tip = rotate(left_swept, [1.0, 0.0, 0.0]);
+        let left_tip = rotate_vec(left_swept, [1.0, 0.0, 0.0]);
         // The left oar mirrors: its outboard tip (now at −x) sweeps toward −z too.
         assert!(
             (left_tip[0] + 0.5_f64.cos()).abs() < 1e-9
@@ -381,7 +363,7 @@ mod tests {
             "{left_tip:?}"
         );
         let [_, feathered] = oar_rotations(0.0, 0.2);
-        let grip = rotate(feathered, [-0.83, 0.0, 0.0]);
+        let grip = rotate_vec(feathered, [-0.83, 0.0, 0.0]);
         assert!(
             grip[1] > 0.0,
             "a positive feather lifts the inboard grip: {grip:?}"
@@ -399,7 +381,7 @@ mod tests {
     fn a_swept_and_feathered_oar_follows_the_web_euler_xyz_composition() {
         // Catch: mid-stroke yaw and drive-side roll together.
         let [_, right] = oar_rotations(1.2, 0.28);
-        let tip = rotate(right, [1.0, 0.0, 0.0]);
+        let tip = rotate_vec(right, [1.0, 0.0, 0.0]);
         let (yaw, roll) = (1.2f64, -0.28f64);
         assert!(
             (tip[0] - roll.cos() * yaw.cos()).abs() < 1e-12
@@ -420,7 +402,7 @@ mod tests {
         // web law evaluated on the left's side-authored local −X — every
         // component picks up the mirror's −1.
         let [left, _] = oar_rotations(1.2, 0.28);
-        let left_tip = rotate(left, [1.0, 0.0, 0.0]);
+        let left_tip = rotate_vec(left, [1.0, 0.0, 0.0]);
         let (left_yaw, left_roll) = (-1.2f64, 0.28f64);
         assert!(
             (left_tip[0] + left_roll.cos() * left_yaw.cos()).abs() < 1e-12
@@ -443,20 +425,20 @@ mod tests {
         let pole = pole_rotation([0.0, -1.0, 0.0]);
         assert_eq!(pole, [0.0, 0.0, 0.0, 1.0]);
         let tilted = pole_rotation([0.0, -0.8, 0.6]);
-        let down = rotate(tilted, [0.0, -1.0, 0.0]);
+        let down = rotate_vec(tilted, [0.0, -1.0, 0.0]);
         assert!(
             (down[1] + 0.8).abs() < 1e-9 && (down[2] - 0.6).abs() < 1e-9,
             "{down:?}"
         );
         let crank = crank_rotation(std::f64::consts::FRAC_PI_2);
-        let pedal = rotate(crank, [0.0, 0.1725, 0.0]);
+        let pedal = rotate_vec(crank, [0.0, 0.1725, 0.0]);
         assert!(
             pedal[1].abs() < 1e-9 && (pedal[2] - 0.1725).abs() < 1e-9,
             "{pedal:?}"
         );
         assert_eq!(wheel_rotation(0.0), [0.0, 0.0, 0.0, 1.0]);
         let flipped = rotation_between([0.0, 1.0, 0.0], [0.0, -1.0, 0.0]);
-        let v = rotate(flipped, [0.0, 1.0, 0.0]);
+        let v = rotate_vec(flipped, [0.0, 1.0, 0.0]);
         assert!((v[1] + 1.0).abs() < 1e-9);
         assert_eq!(
             rotation_between([0.0; 3], [1.0, 0.0, 0.0]),

@@ -37,6 +37,8 @@ use gltf::Semantic;
 use gltf::accessor::{DataType, Dimensions};
 use gltf::mesh::Mode;
 
+use rowplay_core::replay::vector::mat4_mul;
+
 use super::frame;
 use super::glb::{
     AssetError, DenseError, Glb, Node, dense, is_identity, read, validate_accessors, vec3s,
@@ -941,7 +943,7 @@ fn check_inverse_binds(joints: &[Joint]) -> Result<(), AthleteError> {
             }
             let local = trs(rest.translation, rest.rotation);
             let composed = match rest.parent {
-                Some(parent) => world[parent].map(|p| mat_mul(&p, &local)),
+                Some(parent) => world[parent].map(|p| mat4_mul(&p, &local)),
                 None => Some(local),
             };
             if composed.is_some() {
@@ -955,7 +957,7 @@ fn check_inverse_binds(joints: &[Joint]) -> Result<(), AthleteError> {
     }
     for (joint, matrix) in joints.iter().zip(&world) {
         let matrix = matrix.ok_or_else(|| skin_error("skin hierarchy has a cycle"))?;
-        let product = mat_mul(&matrix, &joint.inverse_bind);
+        let product = mat4_mul(&matrix, &joint.inverse_bind);
         // A NaN entry must fail, so the worst entry is found without
         // `f64::max`, which drops NaN.
         let error = (0..16)
@@ -995,17 +997,6 @@ fn trs(translation: [f64; 3], rotation: [f64; 4]) -> [f64; 16] {
         translation[2],
         1.0,
     ]
-}
-
-/// Column-major `a · b`.
-fn mat_mul(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
-    let mut out = [0.0; 16];
-    for column in 0..4 {
-        for row in 0..4 {
-            out[column * 4 + row] = (0..4).map(|k| a[k * 4 + row] * b[column * 4 + k]).sum();
-        }
-    }
-    out
 }
 
 /// The eight surfaces: one mesh of one primitive per athlete material role,

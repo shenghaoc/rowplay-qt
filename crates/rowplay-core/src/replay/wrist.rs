@@ -16,11 +16,12 @@
 //! Evaluation order mirrors the web modules.
 
 use crate::replay::hand_grip::{
-    HandFrame, Quat, Vec3, add_scaled, axis_angle, dot, hand_channel_centre,
+    HandFrame, Quat, Vec3, add_scaled, axis_angle, cross, dot, hand_channel_centre,
     hand_curl_axis_thumbward, hand_long_axis, length, normalize, quat_inverse, quat_mul,
     quat_rotate, scale,
 };
 use crate::replay::joint_angles::{Radians, SwingTwist, swing_components, swing_twist};
+use crate::replay::vector::quat_normalize;
 
 // The budgets below are what the wrist may carry before the solver moves
 // the excess twist into the forearm or clamps the swing. They are budgets,
@@ -36,18 +37,6 @@ pub const WRIST_TWIST_BUDGET: Radians = Radians::from_degrees(75.0);
 pub const WRIST_FLEXION_BUDGET: Radians = Radians::from_degrees(150.0);
 /// Wrist radial/ulnar deviation budget (150°).
 pub const WRIST_DEVIATION_BUDGET: Radians = Radians::from_degrees(150.0);
-
-fn cross(left: Vec3, right: Vec3) -> Vec3 {
-    [
-        left[1] * right[2] - left[2] * right[1],
-        left[2] * right[0] - left[0] * right[2],
-        left[0] * right[1] - left[1] * right[0],
-    ]
-}
-
-fn quat_dot(left: Quat, right: Quat) -> f64 {
-    left[0] * right[0] + left[1] * right[1] + left[2] * right[2] + left[3] * right[3]
-}
 
 /// Shortest-arc rotation taking one unit vector onto another (three.js
 /// `setFromUnitVectors`, including the exactly-opposite fallback axis).
@@ -69,20 +58,7 @@ fn quat_from_unit_vectors(from: Vec3, to: Vec3) -> Quat {
         };
         return [fallback[0], fallback[1], fallback[2], 0.0];
     }
-    normalize4([axis[0], axis[1], axis[2], r])
-}
-
-fn normalize4(quaternion: Quat) -> Quat {
-    let len = (quat_dot(quaternion, quaternion)).sqrt();
-    if len == 0.0 {
-        return quaternion;
-    }
-    [
-        quaternion[0] / len,
-        quaternion[1] / len,
-        quaternion[2] / len,
-        quaternion[3] / len,
-    ]
+    quat_normalize([axis[0], axis[1], axis[2], r])
 }
 
 /// Orient a hand so its authored grip channel encloses the equipment: the
@@ -438,6 +414,7 @@ mod tests {
     use crate::replay::hand_grip::{
         hand_channel_centre, hand_curl_axis_thumbward, hand_palm_normal_out,
     };
+    use crate::replay::vector::quat_dot;
 
     /// Shortest-arc angle between two orientations (three.js `angleTo`).
     fn quat_angle(left: Quat, right: Quat) -> f64 {

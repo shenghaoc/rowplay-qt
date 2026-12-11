@@ -89,6 +89,7 @@ use rowplay_core::replay::hand_grip::{
     GripSection, GripShape, GripSurface, HandFrame, section_basis,
 };
 use rowplay_core::replay::row_equipment::SCULL_GRIP_ANCHOR_FROM_END;
+use rowplay_core::replay::vector::{add_scaled, cross, dot, normalize, scale, sub};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -876,43 +877,6 @@ fn perpendiculars(along: [f64; 3]) -> [[f64; 3]; 2] {
     };
     let first = normalize(add_scaled(helper, along, -dot(helper, along)));
     [first, cross(along, first)]
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn scale(a: [f64; 3], factor: f64) -> [f64; 3] {
-    [a[0] * factor, a[1] * factor, a[2] * factor]
-}
-
-fn add_scaled(a: [f64; 3], b: [f64; 3], factor: f64) -> [f64; 3] {
-    [
-        a[0] + b[0] * factor,
-        a[1] + b[1] * factor,
-        a[2] + b[2] * factor,
-    ]
-}
-
-fn normalize(a: [f64; 3]) -> [f64; 3] {
-    let length = dot(a, a).sqrt();
-    if length > 0.0 {
-        scale(a, 1.0 / length)
-    } else {
-        a
-    }
 }
 
 #[cfg(test)]

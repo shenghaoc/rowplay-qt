@@ -35,7 +35,8 @@ use rowplay_core::replay::two_bone::{dot, length, scale};
 use super::super::athlete::{Athlete, BoneRole, Limb, Side};
 use super::super::equipment::rotate_vec;
 use super::super::frame;
-use super::{BONES, BodyError, BodySolver, Deformation, JointPose, slerp};
+use super::{BONES, BodyError, BodySolver, Deformation, JointPose};
+use rowplay_core::replay::vector::quat_slerp;
 
 /// What turns a posed bone into one corrective shape's weight.
 #[derive(Debug, Clone, Copy)]
@@ -189,7 +190,7 @@ impl BodySolver {
         Deformation {
             correctives,
             shoulder_halves: [BoneRole::LeftUpperArm, BoneRole::RightUpperArm].map(|arm| {
-                slerp(
+                quat_slerp(
                     self.rest[arm.index()].rotation,
                     locals[arm.index()].rotation,
                     0.5,
