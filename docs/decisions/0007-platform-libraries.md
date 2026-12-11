@@ -23,7 +23,7 @@ Four crates, all in `rowplay-platform` only:
 
 | Crate | Version | Role | Why this one |
 | --- | --- | --- | --- |
-| `ureq` | `3.4.1`, `default-features = false`, `features = ["rustls"]` | blocking Concept2 client | Blocking I/O is what a Qt worker thread wants; `rustls` avoids an OpenSSL build dependency on every platform; `cookies`, `json`, `charset` and the proxy features stay off because the client needs none of them. Its `max_redirects(0)` plus a hand-written policy is what makes the token-leak rules ours. |
+| `ureq` | `3.4.1`, `default-features = false`, `features = ["rustls"]` | blocking Concept2 client | Blocking I/O is what a Qt worker thread wants; `rustls` avoids an OpenSSL build dependency on every platform; `cookies`, `json`, `charset` and the proxy features stay off because the client needs none of them. Its `max_redirects(0)` plus our own redirect policy is what makes the token-leak rules ours. |
 | `keyring` | `3.6.3`, `default-features = false`, features `apple-native`, `windows-native`, `sync-secret-service`, `crypto-rust` | Concept2 token store | keyring 4 requires Rust 1.88, above the MSRV at the time of this decision. The later qtbridge 0.3 MSRV increase does not upgrade keyring. keyring 3's backends are `cfg`-gated dependencies, so naming all three in one declaration is safe on every target. It has **no default features**: without one it silently substitutes an in-memory mock store, which would lose the token on quit, so `the_default_credential_store_is_not_the_mock` fails the build's tests if the features are ever dropped. `crypto-rust` encrypts secrets in transit over the session bus without pulling OpenSSL. |
 | `rusqlite` | `0.40.2`, `features = ["bundled"]` | workout cache | The only mature Rust SQLite binding, and `bundled` compiles SQLite itself so Windows and macOS CI need no system library or `sqlite3` headers. |
 | `directories` | `6.0.0` | data/config paths | Follows each platform's convention (XDG, `Library/Application Support`, `%APPDATA%`) instead of hard-coding one. |
@@ -39,12 +39,15 @@ Supporting choices:
   amendment below lets core take pure libraries too.
 - `chrono` also gains a `rowplay-platform` dependency edge (it was already a
   workspace dependency used by core) for the sync timestamps.
-- **`url`**: this ADR first kept `url` out for the size of its tree (`idna`
-  → ICU4X), with a hand-written `HttpUri` in its place. Under the dependency
-  rule below, size is not a reason, and the replacement is tracked in the
-  roadmap ("Delegating to established libraries"). The redirect policy itself
-  stays ours: it is a policy, not a parser, and it fails closed on anything it
-  cannot affirmatively classify.
+- **`url`** parses the client's URLs and resolves a redirect's `Location`
+  (the WHATWG URL Standard). This ADR first kept it out for the size of its
+  tree (`idna` → ICU4X) and used a hand-written parser; under the dependency
+  rule below size is not a reason. The redirect policy stays ours, because it
+  is a policy, not a parser: before `url` resolves a `Location`, `HttpUri`
+  refuses whitespace, control characters, backslashes, at-signs and `..`
+  segments (plain or percent-encoded), and after it a resolved path with an
+  interior `//`; `redirect_target` then fails closed on anything not
+  same-origin and secure (loopback excepted).
 
 ## The dependency rule (amendment of 2026-12-11)
 

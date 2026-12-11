@@ -20,8 +20,12 @@
 //!   `Authorization` header (never the URL), and no error or log line can
 //!   contain it.
 
+use std::cell::Cell;
 use std::fmt;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::time::{Duration, Instant};
+
+use url::{Host, SyntaxViolation, Url};
 
 use rowplay_core::concept2::{
     DetailResponse, RawStroke, StrokesResponse, SummaryResponse, assemble_detail, map_strokes,
@@ -83,227 +87,191 @@ impl Default for HttpOptions {
     }
 }
 
-/// A small absolute-or-joinable HTTP(S) URI.
+/// An absolute `http`/`https` URL, parsed and resolved by the `url` crate
+/// (the WHATWG URL Standard), with the Concept2 client's own rules on top.
 ///
 /// The Concept2 client only ever talks to URLs it built itself from a base URL;
 /// the one piece of remote input is a `Location` header, which [`HttpUri::resolve`]
-/// joins onto the URL that produced it. That is deliberately less than a full
-/// URL parser, and [`redirect_target`] fails closed on anything it cannot
-/// affirmatively classify, so no `url`/ICU dependency enters the desktop build.
+/// joins onto the URL that produced it. `url` does the parsing and the
+/// resolution; [`HttpUri::resolve`] first refuses the shapes that parsers read
+/// differently, and [`redirect_target`] fails closed on anything it cannot
+/// affirmatively classify.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HttpUri {
-    scheme: String,
-    host: String,
-    port: u16,
-    path_and_query: String,
-}
+pub struct HttpUri(Url);
 
 impl HttpUri {
     /// Parse an absolute `http`/`https` URL with an optional port and path.
     ///
     /// Rejects empty hosts, userinfo (`user:pass@host`), unknown schemes and
-    /// any URL containing whitespace or control characters.
+    /// any URL containing whitespace or control characters (which a WHATWG
+    /// parser would strip rather than refuse). So is anything else `url`
+    /// reports as a syntax violation, which it would repair and accept: an
+    /// empty authority (`https:///host`), an empty userinfo (`https://@host`),
+    /// a backslash. A fragment is dropped.
     pub fn parse(raw: &str) -> Result<Self, Concept2Error> {
         let raw = raw.trim();
-        if raw.is_empty()
-            || raw.chars().any(char::is_whitespace)
-            || raw.chars().any(char::is_control)
+        if has_forbidden_characters(raw) {
+            return Err(Concept2Error::InvalidUrl);
+        }
+        let has_violation = Cell::new(false);
+        let on_violation = |_: SyntaxViolation| has_violation.set(true);
+        let url = Url::options()
+            .syntax_violation_callback(Some(&on_violation))
+            .parse(raw)
+            .map_err(|_| Concept2Error::InvalidUrl)?;
+        if has_violation.get() {
+            return Err(Concept2Error::InvalidUrl);
+        }
+        Self::checked(url)
+    }
+
+    /// The rules every URL the client requests must meet.
+    fn checked(mut url: Url) -> Result<Self, Concept2Error> {
+        if !matches!(url.scheme(), "http" | "https")
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.host().is_none()
+            || url.port_or_known_default().is_none()
         {
             return Err(Concept2Error::InvalidUrl);
         }
-        let (scheme, rest) = raw.split_once("://").ok_or(Concept2Error::InvalidUrl)?;
-        let scheme = scheme.to_ascii_lowercase();
-        let default_port = match scheme.as_str() {
-            "https" => 443,
-            "http" => 80,
-            _ => return Err(Concept2Error::InvalidUrl),
-        };
-
-        let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-        let (authority, tail) = rest.split_at(end);
-        if authority.is_empty() || authority.contains('@') {
-            return Err(Concept2Error::InvalidUrl);
-        }
-        let (host, port) = split_authority(authority, default_port)?;
-
-        let mut path_and_query = tail.to_owned();
-        if let Some(hash) = path_and_query.find('#') {
-            path_and_query.truncate(hash);
-        }
-        if path_and_query.is_empty() {
-            path_and_query.push('/');
-        } else if path_and_query.starts_with('?') {
-            path_and_query.insert(0, '/');
-        }
-
-        Ok(HttpUri {
-            scheme,
-            host,
-            port,
-            path_and_query,
-        })
+        url.set_fragment(None);
+        Ok(HttpUri(url))
     }
 
-    /// The URI as a request-URL string (brackets restored around IPv6 hosts).
+    /// The URI as a request-URL string (default ports omitted).
     #[must_use]
     pub fn as_url(&self) -> String {
-        let host = if self.host.contains(':') {
-            format!("[{}]", self.host)
-        } else {
-            self.host.clone()
-        };
-        let default_port = if self.scheme == "https" { 443 } else { 80 };
-        if self.port == default_port {
-            format!("{}://{host}{}", self.scheme, self.path_and_query)
-        } else {
-            format!(
-                "{}://{host}:{}{}",
-                self.scheme, self.port, self.path_and_query
-            )
-        }
+        self.0.as_str().to_owned()
     }
 
-    /// The lower-cased host.
+    /// The lower-cased host, without brackets around an IPv6 address.
     #[must_use]
-    pub fn host(&self) -> &str {
-        &self.host
+    pub fn host(&self) -> String {
+        match self.0.host() {
+            Some(Host::Domain(domain)) => domain.to_owned(),
+            Some(Host::Ipv4(address)) => address.to_string(),
+            Some(Host::Ipv6(address)) => address.to_string(),
+            None => String::new(),
+        }
     }
 
     /// The effective port (defaults filled in).
     #[must_use]
     pub fn port(&self) -> u16 {
-        self.port
+        // `checked` guarantees an http(s) scheme, which always has a default.
+        self.0.port_or_known_default().unwrap_or_default()
     }
 
     /// Whether this URI is HTTPS.
     #[must_use]
     pub fn is_secure(&self) -> bool {
-        self.scheme == "https"
+        self.0.scheme() == "https"
     }
 
     /// Whether the host is `localhost`, `127.0.0.1` or `::1`.
     #[must_use]
     pub fn is_loopback(&self) -> bool {
-        matches!(self.host.as_str(), "localhost" | "127.0.0.1" | "::1")
+        match self.0.host() {
+            Some(Host::Domain(domain)) => domain == "localhost",
+            Some(Host::Ipv4(address)) => address == Ipv4Addr::LOCALHOST,
+            Some(Host::Ipv6(address)) => address == Ipv6Addr::LOCALHOST,
+            None => false,
+        }
     }
 
     /// Same host and effective port (scheme is checked separately by
     /// [`redirect_target`]).
     #[must_use]
     pub fn origin_matches(&self, other: &HttpUri) -> bool {
-        self.host == other.host && self.port == other.port
+        self.0.host() == other.0.host() && self.port() == other.port()
     }
 
     /// Append a path (and query) to this URI's base path.
     #[must_use]
     pub fn join(&self, path_and_query: &str) -> HttpUri {
-        let mut uri = self.clone();
-        let base_path = self.path_and_query.split(['?', '#']).next().unwrap_or("/");
-        let base_path = base_path.trim_end_matches('/');
-        let suffix = if path_and_query.starts_with('/') {
-            path_and_query.to_owned()
-        } else {
-            format!("/{path_and_query}")
+        let (path, query) = match path_and_query.split_once('?') {
+            Some((path, query)) => (path, Some(query)),
+            None => (path_and_query, None),
         };
-        uri.path_and_query = format!("{base_path}{suffix}");
-        uri
+        let base_path = self.0.path().trim_end_matches('/');
+        let separator = if path.starts_with('/') { "" } else { "/" };
+        let mut url = self.0.clone();
+        // Setters, not `Url::join`: a suffix can never change the authority.
+        url.set_path(&format!("{base_path}{separator}{path}"));
+        url.set_query(query);
+        HttpUri(url)
     }
 
     /// Resolve a `Location` header value against this URI.
     ///
-    /// Handles absolute URLs, protocol-relative (`//host/…`) URLs, absolute
-    /// paths and relative paths.
+    /// `url` resolves absolute URLs, protocol-relative (`//host/…`) URLs,
+    /// absolute paths, relative paths and query-only references, as the URL
+    /// Standard specifies. That includes its repairs: `https:///host/next`
+    /// (extra slashes after the scheme) is `https://host/next`. No rule here
+    /// refuses a repaired URL as such; [`redirect_target`] checks the origin
+    /// `url` arrived at.
     ///
-    /// Fail closed on the shapes other URL parsers read differently, because a
-    /// disagreement here is a token-leak vector:
+    /// Before that, fail closed on the shapes other URL parsers read
+    /// differently, because a disagreement here is a token-leak vector:
     ///
-    /// - whitespace and control characters are rejected;
+    /// - whitespace and control characters are rejected (a WHATWG parser
+    ///   strips them);
     /// - a backslash is rejected — WHATWG parsers fold it to `/`, so
-    ///   `https:\\evil.example` is `https://evil.example` to a browser;
+    ///   `https:\\evil.example` is `https://evil.example` to a browser, and a
+    ///   server may not agree;
     /// - an at-sign is rejected anywhere, since it can be read as userinfo;
-    /// - a resolved path with a `..` segment or an interior `//` is rejected
-    ///   rather than normalised, because a server or proxy may re-read it as an
-    ///   authority.
+    /// - a scheme not followed by `//` is rejected: `url` reads `https:../next`
+    ///   and `https:/next` as references relative to an `https` base;
+    /// - a `..` segment (plain or percent-encoded) is rejected rather than
+    ///   normalised, and so is a resolved path with an interior `//`, because a
+    ///   server or proxy may re-read either as an authority.
     pub fn resolve(&self, location: &str) -> Result<HttpUri, Concept2Error> {
         let location = location.trim();
         if location.is_empty()
-            || location.chars().any(char::is_whitespace)
-            || location.chars().any(char::is_control)
+            || has_forbidden_characters(location)
             || location.contains(['\\', '@'])
         {
             return Err(Concept2Error::InvalidUrl);
         }
-
-        let candidate = if let Some(rest) = location.strip_prefix("//") {
-            HttpUri::parse(&format!("{}://{rest}", self.scheme))?
-        } else if location.contains("://") {
-            HttpUri::parse(location)?
-        } else {
-            let base_path = self.path_and_query.split(['?', '#']).next().unwrap_or("/");
-            let mut path_and_query = if location.starts_with('/') {
-                location.to_owned()
-            } else {
-                let dir = match base_path.rfind('/') {
-                    Some(index) => &base_path[..=index],
-                    None => "/",
-                };
-                format!("{dir}{location}")
-            };
-            if let Some(hash) = path_and_query.find('#') {
-                path_and_query.truncate(hash);
-            }
-
-            let mut uri = self.clone();
-            uri.path_and_query = path_and_query;
-            uri
-        };
-
-        let path = candidate
-            .path_and_query
-            .split(['?', '#'])
-            .next()
-            .unwrap_or("/");
-        if path.contains("//") || path.split('/').any(|segment| segment == "..") {
+        let reference_path = location.split(['?', '#']).next().unwrap_or_default();
+        if reference_path.split('/').any(is_double_dot_segment) {
             return Err(Concept2Error::InvalidUrl);
         }
+        // A colon in a reference's first segment ends a scheme (RFC 3986,
+        // section 4.2).
+        let first_segment = reference_path.split('/').next().unwrap_or_default();
+        if let Some(colon) = first_segment.find(':') {
+            if !location[colon + 1..].starts_with("//") {
+                return Err(Concept2Error::InvalidUrl);
+            }
+        }
 
+        let candidate = Self::checked(
+            self.0
+                .join(location)
+                .map_err(|_| Concept2Error::InvalidUrl)?,
+        )?;
+        if candidate.0.path().contains("//") {
+            return Err(Concept2Error::InvalidUrl);
+        }
         Ok(candidate)
     }
 }
 
-/// Split `host[:port]`, handling bracketed IPv6 literals.
-fn split_authority(authority: &str, default_port: u16) -> Result<(String, u16), Concept2Error> {
-    if let Some(rest) = authority.strip_prefix('[') {
-        let (host, tail) = rest.split_once(']').ok_or(Concept2Error::InvalidUrl)?;
-        let port = match tail {
-            "" => default_port,
-            _ => tail
-                .strip_prefix(':')
-                .ok_or(Concept2Error::InvalidUrl)?
-                .parse::<u16>()
-                .map_err(|_| Concept2Error::InvalidUrl)?,
-        };
-        if host.is_empty() {
-            return Err(Concept2Error::InvalidUrl);
-        }
-        return Ok((host.to_ascii_lowercase(), port));
-    }
+/// Whitespace or a control character anywhere.
+#[must_use]
+fn has_forbidden_characters(text: &str) -> bool {
+    text.chars().any(|c| c.is_whitespace() || c.is_control())
+}
 
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((host, port)) => (
-            host,
-            port.parse::<u16>().map_err(|_| Concept2Error::InvalidUrl)?,
-        ),
-        None => (authority, default_port),
-    };
-    if host.is_empty()
-        || !host
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_'))
-    {
-        return Err(Concept2Error::InvalidUrl);
-    }
-    Ok((host.to_ascii_lowercase(), port))
+/// A path segment the URL Standard treats as `..`.
+#[must_use]
+fn is_double_dot_segment(segment: &str) -> bool {
+    matches!(
+        segment.to_ascii_lowercase().as_str(),
+        ".." | ".%2e" | "%2e." | "%2e%2e"
+    )
 }
 
 /// Decide whether a redirect from `base` to `location` may be followed.
@@ -858,6 +826,11 @@ mod tests {
             "https://log.concept2.com/a b",
             "https://log.concept2.com:notaport/x",
             "https://log.concept2.com:99999/x",
+            // `url` would repair these and accept them.
+            "https:///log.concept2.com/api",
+            "https:/log.concept2.com/api",
+            "https://@log.concept2.com/api",
+            "https:\\\\log.concept2.com/api",
         ] {
             assert_eq!(HttpUri::parse(raw), Err(Concept2Error::InvalidUrl), "{raw}");
         }
@@ -984,6 +957,20 @@ mod tests {
             "https://log.concept2.com/../..//evil.example",
             "/../..//evil.example",
             "//third-party.example/next",
+            // A percent-encoded `..` is `..` to the URL Standard: refused, not
+            // normalised.
+            "/api/%2e%2e/next",
+            "/api/.%2E/next",
+            "https://log.concept2.com/a/%2E%2e/next",
+            // A scheme with no `//` is a relative reference to `url`, so its
+            // `..` is not a first segment and its path is ours.
+            "https:../next",
+            "https:next",
+            "https:/next",
+            "HTTPS:../../next",
+            // Other spellings of an IP address are that address, not our host.
+            "https://0x7f.1/next",
+            "https://2130706433/next",
         ] {
             assert_eq!(
                 redirect_target(&secure, location),
@@ -1020,6 +1007,42 @@ mod tests {
                 "{location} should be allowed"
             );
         }
+    }
+
+    #[test]
+    fn resolve_follows_the_url_standard() {
+        let base = HttpUri::parse("https://log.concept2.com/api/users/me/results?page=1").unwrap();
+        // A query-only reference keeps the whole path (RFC 3986, section 5.2.2).
+        assert_eq!(
+            base.resolve("?page=2").unwrap().as_url(),
+            "https://log.concept2.com/api/users/me/results?page=2"
+        );
+        // A fragment-only reference is the same URL: the path and the query
+        // stay and the fragment is dropped.
+        assert_eq!(base.resolve("#section").unwrap(), base);
+        // A `.` segment is harmless and is removed.
+        assert_eq!(
+            base.resolve("./next").unwrap().as_url(),
+            "https://log.concept2.com/api/users/me/next"
+        );
+        // Extra slashes after the scheme are repaired by `url`: the result is
+        // followed when it is our origin, and blocked when it is not.
+        assert_eq!(
+            redirect_target(&base, "https:///log.concept2.com/next")
+                .unwrap()
+                .as_url(),
+            "https://log.concept2.com/next"
+        );
+        assert_eq!(
+            redirect_target(&base, "https:///evil.example/next"),
+            Err(Concept2Error::InsecureRedirectBlocked)
+        );
+        // A port written out that is the scheme's default is the same origin.
+        assert!(redirect_target(&base, "https://log.concept2.com:443/next").is_ok());
+        // The loopback rule reads the address, however it is spelled.
+        let local = HttpUri::parse("http://127.0.0.1:8080/api").unwrap();
+        assert!(local.is_loopback());
+        assert!(redirect_target(&local, "http://127.1:8080/next").is_ok());
     }
 
     #[test]
