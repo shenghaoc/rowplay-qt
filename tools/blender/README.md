@@ -473,7 +473,7 @@ included), then the copy over the tracked GLB:
 
 ```sh
 cargo xtask blender athlete \
-  --source-sha256 2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e
+  --source-sha256 0673fb3b3f0948ad2f16e4df700c70904f46563a9bf025fea1a020bdc59baa48
 ```
 
 To check the committed GLB instead, export once into a staging directory

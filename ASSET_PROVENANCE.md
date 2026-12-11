@@ -253,6 +253,7 @@ condition on that combination.
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The anatomical base mesh: the male figure of Human Base Meshes v1.4.1 (Dan Ulrich / Blender Studio), scaled uniformly by 1.1064884850315604 and then modelled on | `authored/sources/rowplay-human-base-male-v1.4.1.blend`, SHA-256 `1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457`; the exact bytes of rowplay `static/replay-assets/source/rowplay-human-base-male-v1.4.1.blend` @ `173c6fa`; upstream bundle and licence check under "Approved athlete source identity" | CC0-1.0 (`LICENSES/CC0-1.0.txt`): no attribution required; the credit is kept for provenance |
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The parent hierarchy of the 19 semantic bones and 32 helpers, and the body-part words of their names (the joints were renamed on 2026-12-07 without the source's `v4` prefix). No bone position, helper geometry, weight, motion or mesh of the web's athlete is taken. | rowplay's hero athlete contract, `static/replay-assets/rowplay-athlete-v4.contract.json` @ `011e8303b66b`, SHA-256 `62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3` | MIT (rowplay) |
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The eight material role names | rowplay's athlete role vocabulary, as ported in `crates/rowplay-viewmodel/src/replay/materials.rs` | MIT (rowplay) |
+| `rowplay-athlete.blend`, `rowplay-athlete.glb` | The build the athlete's soft tissue was moved toward: stature, mass and the chest, waist, gluteal, upper-arm, forearm, thigh and calf girths of open-class male Olympic rowers, scaled to the athlete's stature (187.6 / 193.3). Only the figures are taken, as an aim for vertex moves; no vertex position is computed from them | Kerr, Ross, Norton, Hume, Kagawa and Ackland 2007, "Olympic lightweight and open-class rowers possess distinctive physical and proportionality characteristics", *Journal of Sports Sciences* 25(1):43–53, doi:10.1080/02640410600812179 (Tables 1–3), as read and scaled in `explore/athlete-silhouette/REPORT.md` on the branch of that name | Published measurements, cited: values only, no text, table or figure is copied |
 | `rowplay-athlete.glb` | The light scheme's skin, hair and eye colours, which the baked look's brow, hairline and iris ratios are taken against | `qml/RowPlay/Theme.qml` (`replaySkin`, `replayHair`, `replayEye`), this repository's own; recorded in MANIFEST.json's `athlete.look` | GPL-3.0-or-later source values; three colours, no expression is copied |
 | `rowplay-athlete.glb` | The SkiErg reference strokes' keys: the published joint angles of double poling (elbow, hip, knee, ankle, thorax), the pole's angle to the ground at the plant and at pole-off, and the tip's distance from the toe at both, as means and standard deviations; the least elbow flexion out of contact, 20° ([H]'s elbow at pole-off, 160 ± 10° included), which Concept2's SkiErg technique page agrees with (the arms do not fully extend); the 2:1 scapulohumeral rhythm the clavicle follows; and the head's counter-tilt against the thorax's inclination, `HEAD_COUNTER_TILT = 0.38` | Stöggl and Holmberg 2016, Holmberg et al. 2005, Zhu et al. 2024 and Concept2's [SkiErg technique](https://www.concept2.com/training/skierg-technique) page, cited in full in `docs/blender-phase5-reference-motion.md` ("Sources", "The keypose table", "The reference strokes"); typed into `tools/blender/skierg_stroke.py`; the rhythm from Inman, Saunders and Abbott 1944, cited in the same document; the counter-tilt is rowplay's `SKI_HEAD_GAZE_COUNTER_TILT` (`src/lib/replay/renderer3dSkiAvatar.ts` @ `173c6fa`) | Published measurements, cited: values only, no text, table or figure is copied. The counter-tilt: MIT (rowplay) |
 | `rowplay-athlete.glb` | The SkiErg pole's length in the reference strokes, which places the grip: 83 % of the athlete's stature, from the tip to the strap's highest attachment | FIS, *International Ski Competition Rules, Book II: Cross-Country*, article 343.8.1, October 2026 edition; typed into `crates/rowplay-core/src/replay/ski_equipment.rs` (`POLE_STATURE_SHARE`) and, as the resulting length, into `tools/blender/skierg_stroke.py` (`POLE`) | A rule's number only: no rulebook text, table or figure is copied |
@@ -776,3 +777,59 @@ Export record (2026-12-10, deformation).
   --source-sha256 …`: the full command, with the reviewed source's hash, is in
   [`tools/blender/README.md`](tools/blender/README.md), "Phase 5.4 modelled
   athlete").
+
+Modelled source review record (2026-12-12, the rower's build). Vertex moves
+only, made by hand in Blender 5.3.0 through its MCP bridge: edit mode on
+`rowplayAthlete` with the Basis key active and the hands, head, feet and
+eyes hidden. Each move is Shrink/Fatten with connected, smooth
+proportional editing on one vertex; the upper arm is its mid edge loop
+scaled across the bone. The presses, in order, with their points, amounts
+and falloff sizes, are kept on the branch `explore/athlete-silhouette`
+under `explore/athlete-silhouette/author/` (`01_build.py` and its log).
+
+- Added: the latissimus (11 mm, and 6 mm under the armpit), the upper and
+  middle trapezius (8 and 5 mm), the posterior and lateral deltoid (5 mm
+  each) and the erector spinae (4 mm, at two heights), each side.
+- Taken off: the upper arm (its mid loop scaled by 0.92), the flanks
+  (3 mm), the hip's side at its widest (5 mm), the chest's front (5 mm)
+  and the belly (5 mm).
+- Not moved: the legs below the hip, the glutes and the skin under the
+  pelvis, the forearms, and everything hidden. A 3 mm press on the upper
+  glute took 1 mm off the seat contact at the finish and was left out.
+- Girths in the rest pose, by the exploration's plane cuts (cm, before to
+  after; Kerr et al.'s rowers at this stature in brackets): chest 115.3 to
+  115.9 (105.5), waist 88.4 to 88.0 (85.0), gluteal 105.4 to 104.5 (99.4),
+  upper arm 39.1 to 36.1 (32.5), forearm 31.4 (30.1), thigh 58.7 (57.2)
+  and calf 39.6 (38.0) unchanged; the breadth across the deltoids 56.5 to
+  56.7. The chest's cut passes just under the armpit, where the wider
+  latissimus adds what the flatter front takes off.
+- Before: 2,333,165 bytes, SHA-256
+  `2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e`.
+- After, with the eight shapes derived again by
+  `tools/blender/athlete_correctives.py`: 2,330,812 bytes, SHA-256
+  `0673fb3b3f0948ad2f16e4df700c70904f46563a9bf025fea1a020bdc59baa48`.
+- 3,769 of the 24,326 vertices moved, by 12.57 mm at most. No face crosses
+  another that did not before (the 287 pairs it had stay: on the head, at
+  the eyes, and where the shoes meet the legs).
+- Checked in Blender, read-only on both files: every face and its
+  vertices, material, face set and smoothing, the UVs, the albedo, the
+  weights and vertex groups, the bones (parent, head, tail, rest matrix
+  and key), the shape keys' names, the materials, the modifiers, the
+  objects and their world matrices, the body's custom properties and the
+  units are identical. Only the positions differ.
+
+Export record (2026-12-12, the rower's build).
+
+- The GLB is 2,212,064 bytes, SHA-256
+  `1457ab9b18d29f0245c2b5af95c5705c94906e7a23eb5d0f239cbd1760c78fde`: the
+  same length as before, 48,632 triangles, 53 joints, eight shapes.
+- The repeat export is byte-identical and the replay's athlete and solver
+  validation accept it (`cargo xtask blender athlete`).
+- `cargo xtask hero-fit`: every bounded row keeps its value and verdict;
+  the skin's depth into the seat pad is -0.005, 0.018, 0.017 and 0.012 m
+  as before. Only the unbounded shoulder breadth moved (by 4 mm at most).
+- `print_the_deformation_table`: the knees, the wrists and the left elbow
+  read as before, the right elbow differs in one cell by 0.1. The
+  shoulders are thinner-skinned in fewer places: at the RowErg's finish
+  0.9 % of their vertices against 5.4 %, at the SkiErg's approach 10.8 %
+  against 12.2 % (the worse side each).
