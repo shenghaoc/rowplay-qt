@@ -59,6 +59,7 @@ chrono-tz = "0.10"
 # Rival trace readers in rowplay-core (pure, no I/O; ADR 0007's dependency rule).
 csv = "1.4.0"
 quick-xml = "0.42.0"
+fitparser = "0.12.0"
 # Qt Bridges for Rust (Technology Preview). Pinned exactly: the API is still moving.
 qtbridge = "=0.4.1"
 # CXX-Qt's Qt bindings, the same release qtbridge 0.4.1 locks (never a second
