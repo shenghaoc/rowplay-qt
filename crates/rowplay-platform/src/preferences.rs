@@ -5,7 +5,7 @@
 //! configuration directory, written atomically (temporary file + rename) and
 //! read tolerantly (a missing or corrupt file falls back to defaults).
 
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -21,9 +21,6 @@ use crate::paths;
 /// The file holds a handful of scalars; anything larger is treated as corrupt
 /// rather than parsed.
 pub const MAX_PREFERENCES_BYTES: u64 = 64 * 1024;
-
-/// Suffix appended to the target file name for the atomic-write temporary.
-const TEMP_SUFFIX: &str = ".tmp";
 
 /// Preferences persisted between launches.
 ///
@@ -123,8 +120,10 @@ impl PreferencesStore for InMemoryPreferencesStore {
 
 /// JSON-file preferences store.
 ///
-/// Writes go to `<name>.tmp` in the same directory and are then renamed over
-/// the target, so a crash mid-write can never leave a truncated file. Reads
+/// Writes go to a uniquely named temporary file in the same directory
+/// ([`tempfile::NamedTempFile`], mode `0600` on Unix), which is flushed to disk
+/// and then renamed over the target, so a crash mid-write can never leave a
+/// truncated file. Reads
 /// ignore unknown fields and fall back to [`Preferences::default`] for a
 /// missing, oversized or corrupt file — the app always starts.
 pub struct FilePreferencesStore {
@@ -161,15 +160,6 @@ impl FilePreferencesStore {
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
-    }
-
-    /// The temporary file the atomic write goes through.
-    fn temporary_path(&self) -> PathBuf {
-        let name = self.path.file_name().map_or_else(
-            || "preferences.json".into(),
-            |name| name.to_string_lossy().into_owned(),
-        );
-        self.path.with_file_name(format!("{name}{TEMP_SUFFIX}"))
     }
 }
 
@@ -222,19 +212,18 @@ impl PreferencesStore for FilePreferencesStore {
                 .map_err(|error| PreferencesError::Unavailable(redact(&error.to_string())))?;
         }
 
-        let temporary = self.temporary_path();
+        // The temporary file is removed when it is dropped unpersisted, so
+        // a failure at any step leaves nothing behind.
         let write = || -> io::Result<()> {
-            std::fs::write(&temporary, &json)?;
-            paths::restrict_permissions(&temporary)?;
-            std::fs::rename(&temporary, &self.path)
+            let directory = self.path.parent().unwrap_or_else(|| Path::new("."));
+            let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
+            temporary.write_all(&json)?;
+            paths::restrict_permissions(temporary.path())?;
+            temporary.as_file().sync_all()?;
+            temporary.persist(&self.path).map_err(|error| error.error)?;
+            Ok(())
         };
-        match write() {
-            Ok(()) => Ok(()),
-            Err(error) => {
-                let _ = std::fs::remove_file(&temporary);
-                Err(PreferencesError::Unavailable(redact(&error.to_string())))
-            }
-        }
+        write().map_err(|error| PreferencesError::Unavailable(redact(&error.to_string())))
     }
 }
 
@@ -312,7 +301,11 @@ mod tests {
 
         // The temporary file is renamed away, and nothing token-shaped lands in
         // the file.
-        assert!(!store.path().with_file_name("preferences.json.tmp").exists());
+        let entries: Vec<_> = std::fs::read_dir(store.path().parent().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(entries, ["preferences.json"]);
         let text = std::fs::read_to_string(store.path()).unwrap();
         assert!(!text.to_lowercase().contains("token"), "{text}");
 
@@ -380,6 +373,19 @@ mod tests {
                 "{loaded:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_failed_save_leaves_no_temporary_file() {
+        let (dir, store) = file_store();
+        // A directory where the file should be: the rename over it fails.
+        std::fs::create_dir(store.path()).unwrap();
+        assert!(store.save(&Preferences::default()).is_err());
+        let entries: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(entries, ["preferences.json"]);
     }
 
     #[test]

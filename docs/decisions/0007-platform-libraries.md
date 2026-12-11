@@ -30,8 +30,9 @@ Four crates, all in `rowplay-platform` only:
 
 Supporting choices:
 
-- `tempfile` is a **dev-dependency only** (caches, preferences and the
-  permission tests use throwaway directories).
+- `tempfile` writes the preferences file's temporary (a unique name in the
+  same directory, `0600` on Unix, removed if the write fails) before it is
+  renamed over the file; the tests use its throwaway directories.
 - `serde_json` moves from `rowplay-core`'s dev-dependencies to its dependencies,
   because the Concept2 mapper's contract is "byte slices in, core models out".
   When this ADR was first written no other crate was added to core; the
