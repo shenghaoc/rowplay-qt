@@ -16,6 +16,7 @@ thiserror.workspace = true
 regex.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
+csv.workspace = true
 
 [dev-dependencies]
 rowplay-fixtures.workspace = true

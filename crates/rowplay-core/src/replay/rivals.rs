@@ -6,7 +6,7 @@
 //!
 //! The web decodes in the browser (`DOMParser`, `DataView`, `File`); here the
 //! parsers consume byte slices with Studio's hardening — bounded file size
-//! and sample count, streaming quoted CSV, a namespace-insensitive TCX
+//! and sample count, quoted CSV read by the `csv` crate, a namespace-insensitive TCX
 //! scanner that rejects DTDs, and a structurally validated FIT decoder —
 //! plus Studio's trace normalisation (sort, one sample per timestamp, no
 //! backward distance, zero-based time). No I/O: the platform layer reads the
@@ -277,9 +277,13 @@ fn finalize(mut raw: Vec<RawSample>) -> Result<Vec<Stroke>, RivalParseError> {
 
 // ── CSV ─────────────────────────────────────────────────────────────────────
 
-/// RFC 4180-style CSV decoder with flexible column detection (web
-/// `parseCsv` + Studio's streaming quoted rows and strict clock parsing).
+/// CSV traces with flexible column detection (web `parseCsv` + Studio's
+/// strict clock parsing). The rows are read by the `csv` crate (RFC 4180:
+/// quoted commas and line breaks, doubled quotes), which owns the quoting
+/// and the byte order mark: nothing here reads a quote before it does.
 mod csv {
+    use std::borrow::Cow;
+
     use super::{RawSample, RivalParseError};
 
     pub fn parse(data: &[u8], sample_limit: usize) -> Result<Vec<RawSample>, RivalParseError> {
@@ -303,8 +307,19 @@ mod csv {
         let mut wi: isize = -1;
         let mut out: Vec<RawSample> = Vec::new();
 
-        for row in Rows::new(text) {
-            let columns = row.map_err(|()| RivalParseError::Malformed)?;
+        let text = normalise_line_breaks(text);
+        let mut reader = ::csv::ReaderBuilder::new()
+            .has_headers(false)
+            .flexible(true)
+            .trim(::csv::Trim::All)
+            .from_reader(text.as_bytes());
+
+        for row in reader.records() {
+            let columns = row.map_err(|_| RivalParseError::Malformed)?;
+            // Blank rows are skipped (the reader already skips empty lines).
+            if columns.len() <= 1 && columns.iter().all(str::is_empty) {
+                continue;
+            }
             if !did_read_header {
                 let header: Vec<String> = columns.iter().map(|c| c.trim().to_lowercase()).collect();
                 // Prefer exact/token matches so "timestamp" does not steal
@@ -365,13 +380,13 @@ mod csv {
             if ti < 0 || di < 0 {
                 continue;
             }
-            let t = parse_clock(columns.get(ti as usize).map(String::as_str));
-            let d = number_or_nan(columns.get(di as usize).map(String::as_str));
+            let t = parse_clock(columns.get(ti as usize));
+            let d = number_or_nan(columns.get(di as usize));
             if !t.is_finite() || !d.is_finite() {
                 continue;
             }
             let pace = if pi >= 0 {
-                parse_clock(columns.get(pi as usize).map(String::as_str))
+                parse_clock(columns.get(pi as usize))
             } else {
                 f64::NAN
             };
@@ -384,17 +399,17 @@ mod csv {
                     None
                 },
                 spm: if si >= 0 {
-                    optional_number(columns.get(si as usize).map(String::as_str))
+                    optional_number(columns.get(si as usize))
                 } else {
                     None
                 },
                 hr: if hi >= 0 {
-                    optional_positive_int(columns.get(hi as usize).map(String::as_str))
+                    optional_positive_int(columns.get(hi as usize))
                 } else {
                     None
                 },
                 watts: if wi >= 0 {
-                    optional_number(columns.get(wi as usize).map(String::as_str))
+                    optional_number(columns.get(wi as usize))
                 } else {
                     None
                 },
@@ -406,94 +421,15 @@ mod csv {
         Ok(out)
     }
 
-    /// Streaming row iterator: preserves quoted commas / newlines, unescapes
-    /// doubled quotes, rejects unbalanced quotes, and skips blank rows.
-    struct Rows<'a> {
-        chars: Vec<char>,
-        position: usize,
-        _text: &'a str,
-    }
-
-    impl<'a> Rows<'a> {
-        fn new(text: &'a str) -> Self {
-            Rows {
-                chars: text.chars().collect(),
-                position: 0,
-                _text: text,
-            }
+    /// Studio's reader also ends a row on the other Unicode line breaks;
+    /// the `csv` crate ends one on `\n`, `\r` and `\r\n` only.
+    fn normalise_line_breaks(text: &str) -> Cow<'_, str> {
+        const OTHER_BREAKS: [char; 5] = ['\u{0b}', '\u{0c}', '\u{85}', '\u{2028}', '\u{2029}'];
+        if text.contains(OTHER_BREAKS) {
+            Cow::Owned(text.replace(OTHER_BREAKS, "\n"))
+        } else {
+            Cow::Borrowed(text)
         }
-    }
-
-    impl Iterator for Rows<'_> {
-        type Item = Result<Vec<String>, ()>;
-
-        fn next(&mut self) -> Option<Self::Item> {
-            loop {
-                if self.position >= self.chars.len() {
-                    return None;
-                }
-                let mut row: Vec<String> = Vec::new();
-                let mut field = String::new();
-                let mut is_quoted = false;
-                let mut did_close_quote = false;
-
-                while self.position < self.chars.len() {
-                    let c = self.chars[self.position];
-                    self.position += 1;
-                    if is_quoted {
-                        if c == '"' {
-                            let next = self.chars.get(self.position);
-                            if next == Some(&'"') {
-                                field.push('"');
-                                self.position += 1;
-                            } else {
-                                is_quoted = false;
-                                did_close_quote = true;
-                            }
-                        } else {
-                            field.push(c);
-                        }
-                    } else if c == '"' {
-                        if did_close_quote || !field.trim().is_empty() {
-                            return Some(Err(()));
-                        }
-                        field.clear();
-                        is_quoted = true;
-                    } else if c == ',' {
-                        row.push(field.trim().to_string());
-                        field.clear();
-                    } else if c == '\r' {
-                        if self.chars.get(self.position) == Some(&'\n') {
-                            self.position += 1;
-                        }
-                        break;
-                    } else if is_newline(c) {
-                        break;
-                    } else if did_close_quote {
-                        if !c.is_whitespace() {
-                            return Some(Err(()));
-                        }
-                    } else {
-                        field.push(c);
-                    }
-                }
-                if is_quoted {
-                    return Some(Err(()));
-                }
-                row.push(field.trim().to_string());
-                // Blank lines (and a lone trailing comma) are skipped.
-                if row.len() > 1 || row.iter().any(|c| !c.is_empty()) {
-                    return Some(Ok(row));
-                }
-            }
-        }
-    }
-
-    fn is_newline(c: char) -> bool {
-        matches!(
-            c,
-            '\n' | '\u{0b}' | '\u{0c}' | '\u{85}' | '\u{2028}' | '\u{2029}'
-        )
     }
 
     /// Numeric seconds, or an "M:SS(.t)" / "H:MM:SS" clock string (web
@@ -1436,8 +1372,42 @@ mod tests {
         let text = "time,distance,label\n0,0,\"hello, world\"\n10,50,\"row\"\n";
         let trace = parse_rival_file(text.as_bytes(), "quoted.csv").unwrap();
         assert_eq!(trace.strokes.len(), 2);
-        let unbalanced = "time,distance\n0,0,\"unbalanced\n";
-        assert!(parse_rival_file(unbalanced.as_bytes(), "bad.csv").is_err());
+        let rows = |csv: &str| -> Vec<(f64, f64)> {
+            let read = parse_rival_file(csv.as_bytes(), "rows.csv").unwrap();
+            read.strokes.iter().map(|s| (s.t, s.d)).collect()
+        };
+        // The `csv` crate owns the quoting, and these are its readings.
+        // A quote that never closes takes the rest of the input as its field,
+        // so the rows after it are not rows.
+        let open = "time,distance\n0,0\n10,50\n20,60,\"open\n30,70\n40,80\n";
+        assert_eq!(rows(open), vec![(0.0, 0.0), (10.0, 50.0), (20.0, 60.0)]);
+        // A quote opens a field only as its first character. After white
+        // space it is text, and the row is skipped as not a number.
+        let spaced = "time,distance\n0,0\n10, \"50\"\n20,60\n";
+        assert_eq!(rows(spaced), vec![(0.0, 0.0), (20.0, 60.0)]);
+        // Text after a closing quote joins the field.
+        let trailing = "time,distance\n0,0\n10,\"5\"0\n";
+        assert_eq!(rows(trailing), vec![(0.0, 0.0), (10.0, 50.0)]);
+        // A byte order mark is not part of the first field, quoted or not.
+        for marked in [
+            "\u{feff}time,distance\n0,0\n10,50\n",
+            "\u{feff}\"label\n\",time,distance\nx,0,0\nx,10,50\n",
+        ] {
+            assert_eq!(rows(marked), vec![(0.0, 0.0), (10.0, 50.0)]);
+        }
+        // A quoted line break and a doubled quote stay inside their field.
+        let multiline = "time,distance,label\n0,0,\"two\nlines\"\n10,50,\"say \"\"hi\"\"\"\n";
+        let multiline_trace = parse_rival_file(multiline.as_bytes(), "multiline.csv").unwrap();
+        assert_eq!(multiline_trace.strokes.len(), 2);
+        // Windows and old Mac line endings, and Unicode line separators.
+        for (name, line_text) in [
+            ("crlf.csv", "time,distance\r\n0,0\r\n10,50\r\n"),
+            ("cr.csv", "time,distance\r0,0\r10,50\r"),
+            ("ls.csv", "time,distance\u{2028}0,0\u{2028}10,50\u{2028}"),
+        ] {
+            let line_trace = parse_rival_file(line_text.as_bytes(), name).unwrap();
+            assert_eq!(line_trace.strokes.len(), 2, "{name}");
+        }
     }
 
     #[test]

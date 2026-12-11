@@ -28,7 +28,13 @@ acceptance tests and stating every output it changes.
       (`https:///host/…`) is the same URL as `https://host/…` and is followed
       when that is our origin (the old resolver refused it). The origin check
       is unchanged.
-- [ ] `csv` for the rival CSV reader.
+- [x] `csv` for the rival CSV reader. The crate owns the quoting and the byte
+      order mark, with no quote handling of ours before it (ADR 0007, rule 6:
+      the first case). Three readings change: a quote that never closes takes
+      the rest of the input as its field (the old reader refused the file); a
+      quote after white space is text, so `0, "10"` is skipped as not a number
+      (the old reader read 10); and text beside a quoted field joins it, so
+      `"5"0` is 50 (the old reader refused the file).
 - [ ] `quick-xml` for the rival TCX reader.
 - [ ] `fitparser` for the rival FIT decoder.
 - [ ] `glam` for the replay's vector and quaternion maths (ADR 0022's pinned
