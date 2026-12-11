@@ -162,6 +162,17 @@ slow mirror once held that step for 16 to 19 minutes, in three of four runs
 - `apt-get install` runs under a three-minute timeout with one retry, so a
   slow mirror on a miss fails fast instead of hanging.
 
+### The Microsoft apt source
+
+The GitHub runner image configures Microsoft's package index
+(`packages.microsoft.com`). We install nothing from it, but `apt-get update`
+fails as a whole when any configured index answers with an error: on
+2026-12-11 it answered `403 Forbidden` and failed the App release gate on two
+pull requests. Every Linux job that runs `apt-get update` therefore runs
+`tools/ci/drop-microsoft-apt-source.sh` first, which removes any source file
+that names that host. In `release.yml` it runs before `install-qt-action`,
+which runs `apt-get update` itself.
+
 ### Nightly (macOS, Windows)
 
 The macOS and Windows App legs run in `.github/workflows/nightly.yml`,

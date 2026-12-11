@@ -94,6 +94,7 @@ jobs:
         # libdbus-sys. ROWPLAY_KEYRING_TESTS stays unset: CI has no Secret
         # Service, so those tests skip and only the in-memory store is used.
         run: |
+          tools/ci/drop-microsoft-apt-source.sh
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
       - name: Format
@@ -167,6 +168,7 @@ jobs:
         # libdbus-sys. ROWPLAY_KEYRING_TESTS stays unset: CI has no Secret
         # Service, so those tests skip and only the in-memory store is used.
         run: |
+          tools/ci/drop-microsoft-apt-source.sh
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
       - name: MSRV cargo check
@@ -399,7 +401,6 @@ jobs:
       # only: it reproduces without a desktop, and the store was removed by
       # a target-independent LLVM pass.
       - name: Release-profile runtime gate (quick walk, Xvfb + Mesa)
-        if: success() || failure()
         env:
           ROWPLAY_GATE_PROFILE: quick
           ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts-release

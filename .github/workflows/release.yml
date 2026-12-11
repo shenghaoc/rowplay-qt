@@ -107,6 +107,10 @@ jobs:
           # Only main saves; a pull request, a branch dispatch or a tag run
           # restores main's cache (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Before Install Qt: install-qt-action runs `apt-get update` itself.
+      - name: Drop the runner's Microsoft apt source
+        if: runner.os == 'Linux'
+        run: tools/ci/drop-microsoft-apt-source.sh
       - name: Install Qt 6.12
         uses: jurplel/install-qt-action@v4
         with:
