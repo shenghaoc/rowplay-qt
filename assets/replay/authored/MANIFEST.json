@@ -86,12 +86,12 @@
       "sha256": "aff0c9c0b2753189ce088753946d1e4e5eb6082866530080cbc68190da426630"
     },
     "rowing-dressing.blend": {
-      "bytes": 1286672,
-      "sha256": "ec4e56b364b4eaaa12af94899e0514c0f4f07bde0c0ef3727b85d494ce88597c"
+      "bytes": 1858374,
+      "sha256": "0b677949aeec521d86c072e2f1fcb7fef31958127a7e2c8e7105f14c6d466aed"
     },
     "rowing-dressing.glb": {
-      "bytes": 639600,
-      "sha256": "946977af2e78d10875b878d46fed3822b3a141cc2f89f09cf05b14f664f52640"
+      "bytes": 1167204,
+      "sha256": "1db54b88f43929f37794e0e928dd95e62b79cccd6e8529507b4f7a02c16147ca"
     },
     "rowing-environment.blend": {
       "bytes": 2132431,
@@ -278,19 +278,19 @@
   },
   "dressing": {
     "source": "rowing-dressing.blend",
-    "sourceSha256": "ec4e56b364b4eaaa12af94899e0514c0f4f07bde0c0ef3727b85d494ce88597c",
+    "sourceSha256": "0b677949aeec521d86c072e2f1fcb7fef31958127a7e2c8e7105f14c6d466aed",
     "blender": "5.3.0",
     "triangles": {
-      "finish-tower": 2184,
-      "start-jetty": 280,
-      "launch-pontoon": 252,
-      "coaching-pontoon": 828,
+      "finish-tower": 2274,
+      "start-jetty": 688,
+      "launch-pontoon": 868,
+      "coaching-pontoon": 1314,
       "course-bridge": 1236,
-      "boathouse": 132,
-      "clubhouse": 456,
-      "regatta-office": 192,
+      "boathouse": 1750,
+      "clubhouse": 1312,
+      "regatta-office": 1796,
       "wetland-boardwalk": 1708,
-      "wetland-hide": 120,
+      "wetland-hide": 812,
       "distance-board-250": 240,
       "distance-board-500": 252,
       "distance-board-750": 216,
