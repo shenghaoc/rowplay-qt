@@ -1,0 +1,16 @@
+# Images, captures, renders, scratch copies of the athlete and build output
+# stay out of git: the scripts under tools/ make them again.
+scratch/
+captures/
+renders/
+build/
+*.png
+*.jpg
+*.jpeg
+*.exr
+*.blend
+*.blend1
+*.glb
+*.mesh
+*.ppm
+__pycache__/

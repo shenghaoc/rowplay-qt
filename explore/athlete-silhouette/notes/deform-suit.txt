@@ -1,0 +1,97 @@
+joints 53, shapes 8, helpers true
+Left Elbow: angle, thin / stretched / folded %, weight
+| row catch | 159° | 0.0 / 0.0 / 0.0 | 0.06 |
+| row mid-drive | 159° | 0.0 / 0.0 / 0.0 | 0.06 |
+| row finish | 38° | 13.0 / 6.7 / 4.9 | 0.95 |
+| row half-slide | 159° | 0.0 / 0.0 / 0.0 | 0.06 |
+| ski approach | 85° | 8.2 / 4.0 / 5.0 | 0.60 |
+| ski plant | 84° | 8.0 / 4.4 / 5.1 | 0.61 |
+| ski pull | 32° | 8.8 / 6.0 / 4.7 | 0.99 |
+| ski release | 111° | 0.9 / 0.5 / 1.7 | 0.41 |
+| ski recovery | 122° | 0.0 / 0.4 / 1.1 | 0.33 |
+| bike top | 162° | 0.0 / 0.0 / 0.0 | 0.03 |
+| bike quarter | 161° | 0.0 / 0.0 / 0.0 | 0.04 |
+Right Elbow: angle, thin / stretched / folded %, weight
+| row catch | 159° | 0.0 / 0.0 / 0.0 | 0.06 |
+| row mid-drive | 159° | 0.0 / 0.0 / 0.0 | 0.06 |
+| row finish | 38° | 13.0 / 6.3 / 5.1 | 0.95 |
+| row half-slide | 159° | 0.0 / 0.0 / 0.0 | 0.06 |
+| ski approach | 85° | 8.2 / 4.4 / 5.0 | 0.60 |
+| ski plant | 84° | 7.6 / 4.5 / 5.1 | 0.61 |
+| ski pull | 32° | 8.8 / 6.0 / 4.8 | 0.99 |
+| ski release | 111° | 0.9 / 0.3 / 1.7 | 0.41 |
+| ski recovery | 122° | 0.0 / 0.1 / 1.0 | 0.33 |
+| bike top | 162° | 0.0 / 0.0 / 0.0 | 0.03 |
+| bike quarter | 161° | 0.0 / 0.0 / 0.0 | 0.04 |
+Left Knee: angle, thin / stretched / folded %, weight
+| row catch | 60° | 12.8 / 7.0 / 8.5 | 1.00 |
+| row mid-drive | 161° | 0.0 / 0.0 / 0.0 | 0.12 |
+| row finish | 160° | 0.0 / 0.0 / 0.0 | 0.13 |
+| row half-slide | 142° | 0.0 / 0.0 / 0.0 | 0.28 |
+| ski approach | 152° | 0.0 / 0.0 / 0.0 | 0.19 |
+| ski plant | 141° | 0.0 / 0.0 / 0.0 | 0.30 |
+| ski pull | 124° | 0.0 / 0.0 / 3.2 | 0.46 |
+| ski release | 121° | 0.3 / 0.0 / 3.2 | 0.48 |
+| ski recovery | 142° | 0.0 / 0.0 / 0.0 | 0.29 |
+| bike top | 139° | 0.0 / 0.0 / 0.0 | 0.32 |
+| bike quarter | 95° | 5.4 / 4.3 / 7.0 | 0.72 |
+Right Knee: angle, thin / stretched / folded %, weight
+| row catch | 60° | 13.2 / 6.8 / 9.1 | 1.00 |
+| row mid-drive | 161° | 0.0 / 0.0 / 0.0 | 0.12 |
+| row finish | 160° | 0.0 / 0.0 / 0.0 | 0.13 |
+| row half-slide | 142° | 0.0 / 0.0 / 0.0 | 0.28 |
+| ski approach | 152° | 0.0 / 0.0 / 0.0 | 0.19 |
+| ski plant | 141° | 0.0 / 0.0 / 0.0 | 0.30 |
+| ski pull | 124° | 0.0 / 0.0 / 2.9 | 0.46 |
+| ski release | 121° | 0.3 / 0.0 / 3.2 | 0.48 |
+| ski recovery | 142° | 0.0 / 0.0 / 0.0 | 0.29 |
+| bike top | 65° | 11.0 / 6.8 / 8.7 | 0.99 |
+| bike quarter | 103° | 3.3 / 2.3 / 5.6 | 0.64 |
+Left Shoulder: angle, thin / stretched / folded %, weight
+| row catch | 104° | 8.3 / 0.0 / 0.3 | 0.00 |
+| row mid-drive | 101° | 4.7 / 0.0 / 0.3 | 0.00 |
+| row finish | 50° | 2.6 / 0.0 / 0.0 | 0.40 |
+| row half-slide | 104° | 4.7 / 0.0 / 1.1 | 0.00 |
+| ski approach | 75° | 9.9 / 0.0 / 0.0 | 0.36 |
+| ski plant | 85° | 9.9 / 0.0 / 0.0 | 0.41 |
+| ski pull | 72° | 0.0 / 0.0 / 0.0 | 0.18 |
+| ski release | 24° | 0.0 / 0.0 / 0.0 | 0.00 |
+| ski recovery | 42° | 2.6 / 0.0 / 0.0 | 0.00 |
+| bike top | 105° | 6.2 / 0.0 / 0.7 | 0.00 |
+| bike quarter | 107° | 6.2 / 0.0 / 0.7 | 0.00 |
+Right Shoulder: angle, thin / stretched / folded %, weight
+| row catch | 104° | 8.9 / 0.0 / 0.6 | 0.00 |
+| row mid-drive | 101° | 5.2 / 0.0 / 0.7 | 0.00 |
+| row finish | 50° | 3.6 / 0.0 / 0.0 | 0.40 |
+| row half-slide | 104° | 5.2 / 0.0 / 1.1 | 0.00 |
+| ski approach | 75° | 10.4 / 0.0 / 0.0 | 0.36 |
+| ski plant | 85° | 10.4 / 0.0 / 0.0 | 0.41 |
+| ski pull | 72° | 0.0 / 0.0 / 0.0 | 0.18 |
+| ski release | 24° | 0.0 / 0.0 / 0.0 | 0.00 |
+| ski recovery | 42° | 2.6 / 0.0 / 0.0 | 0.00 |
+| bike top | 105° | 6.8 / 0.0 / 1.0 | 0.00 |
+| bike quarter | 101° | 6.8 / 0.0 / 0.3 | 0.00 |
+Left Wrist: angle, thin / stretched / folded %, weight
+| row catch | 28° | 0.0 / 0.0 / 0.0 | 0.42 |
+| row mid-drive | 34° | 0.0 / 0.0 / 0.0 | 0.41 |
+| row finish | 54° | 0.0 / 1.0 / 0.5 | 0.61 |
+| row half-slide | 40° | 0.0 / 0.0 / 0.0 | 0.39 |
+| ski approach | 57° | 2.4 / 1.0 / 1.6 | 0.24 |
+| ski plant | 55° | 2.2 / 0.8 / 1.6 | 0.20 |
+| ski pull | 54° | 1.1 / 0.8 / 1.5 | 0.71 |
+| ski release | 16° | 0.9 / 0.0 / 0.0 | 0.00 |
+| ski recovery | 33° | 0.6 / 0.0 / 0.0 | 0.51 |
+| bike top | 73° | 5.2 / 4.2 / 1.7 | 0.93 |
+| bike quarter | 76° | 5.4 / 4.2 / 2.1 | 0.99 |
+Right Wrist: angle, thin / stretched / folded %, weight
+| row catch | 28° | 0.0 / 0.0 / 0.0 | 0.42 |
+| row mid-drive | 34° | 0.0 / 0.0 / 0.0 | 0.41 |
+| row finish | 54° | 0.0 / 0.9 / 0.3 | 0.61 |
+| row half-slide | 40° | 0.0 / 0.0 / 0.0 | 0.39 |
+| ski approach | 57° | 2.4 / 0.9 / 1.5 | 0.24 |
+| ski plant | 55° | 2.2 / 0.8 / 1.5 | 0.20 |
+| ski pull | 54° | 1.1 / 0.6 / 1.3 | 0.71 |
+| ski release | 16° | 0.9 / 0.0 / 0.0 | 0.00 |
+| ski recovery | 33° | 0.6 / 0.0 / 0.0 | 0.51 |
+| bike top | 73° | 5.4 / 4.1 / 1.4 | 0.93 |
+| bike quarter | 71° | 5.2 / 4.1 / 1.1 | 0.89 |
