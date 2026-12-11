@@ -29,43 +29,58 @@ use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 
 use crate::util::{self, Result};
 
-const USAGE: &str = "usage: cargo xtask blender \
-     <assets|shell|ski-pole|water|environment|impostors|dressing|sport-skies|athlete> [--source-sha256 SHA]";
+/// `cargo xtask blender`'s arguments.
+#[derive(clap::Args)]
+pub struct Args {
+    #[command(subcommand)]
+    part: Part,
+}
+
+/// The part of the pipeline to run.
+#[derive(clap::Subcommand)]
+enum Part {
+    /// The whole asset pack (`build_all.py`).
+    Assets,
+    /// The rowing shell.
+    Shell,
+    /// The ski poles.
+    SkiPole,
+    /// The water.
+    Water,
+    /// The environment.
+    Environment,
+    /// The far bank's tree line.
+    Impostors,
+    /// The dressing.
+    Dressing,
+    /// The sport skies.
+    SportSkies,
+    /// Export the reviewed athlete twice into staging and replace the
+    /// tracked GLB only if the repeat is byte-identical and the replay
+    /// accepts it.
+    Athlete {
+        /// The reviewed source's SHA-256 (`MANIFEST.json`'s athlete record
+        /// names it). It is a review gate, never computed from the file.
+        #[arg(long, value_name = "SHA")]
+        source_sha256: String,
+    },
+}
 
 /// The athlete's export, under `assets/replay/authored/`.
 const ATHLETE_GLB: &str = "rowplay-athlete.glb";
 
-pub fn run(args: &[String]) -> Result<ExitCode> {
-    let Some((part, rest)) = args.split_first() else {
-        eprintln!("{USAGE}");
-        return Ok(ExitCode::from(2));
+pub fn run(args: &Args) -> Result<ExitCode> {
+    let only = match &args.part {
+        Part::Assets => None,
+        Part::Shell => Some("shell"),
+        Part::SkiPole => Some("ski-pole"),
+        Part::Water => Some("water"),
+        Part::Environment => Some("environment"),
+        Part::Impostors => Some("impostors"),
+        Part::Dressing => Some("dressing"),
+        Part::SportSkies => Some("sport-skies"),
+        Part::Athlete { source_sha256 } => return athlete(source_sha256),
     };
-    let only = match part.as_str() {
-        "assets" => None,
-        "shell" | "ski-pole" | "water" | "environment" | "impostors" | "dressing"
-        | "sport-skies" => Some(part.as_str()),
-        "athlete" => {
-            return match rest {
-                [flag, sha] if flag == "--source-sha256" => athlete(sha),
-                _ => {
-                    eprintln!(
-                        "blender athlete: pass the reviewed source's SHA-256 as \
-                         --source-sha256 SHA (MANIFEST.json's athlete record names it; \
-                         it is a review gate, never computed from the file)\n{USAGE}"
-                    );
-                    Ok(ExitCode::from(2))
-                }
-            };
-        }
-        other => {
-            eprintln!("blender: unknown part {other:?}\n{USAGE}");
-            return Ok(ExitCode::from(2));
-        }
-    };
-    if !rest.is_empty() {
-        eprintln!("blender {part}: unexpected arguments {rest:?}\n{USAGE}");
-        return Ok(ExitCode::from(2));
-    }
     let mut command = pipeline(&locate()?, &util::repo_root(), "tools/blender/build_all.py");
     if let Some(only) = only {
         command.args(["--", "--only", only]);

@@ -56,6 +56,8 @@ gltf = { version = "1.4.1", default-features = false, features = ["names", "extr
 regex = "1.11"
 # Vector, quaternion and matrix algebra (ADR 0007's dependency rule).
 glam = "0.34.3"
+# xtask's command line (ADR 0007's dependency rule).
+clap = { version = "4.6.6", features = ["derive"] }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"
 # Rival trace readers in rowplay-core (pure, no I/O; ADR 0007's dependency rule).

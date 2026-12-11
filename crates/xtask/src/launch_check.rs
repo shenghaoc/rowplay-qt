@@ -88,65 +88,38 @@ fn system_path() -> String {
     }
 }
 
-struct Args {
+/// `cargo xtask launch-check`'s arguments.
+#[derive(clap::Args)]
+pub struct Args {
+    /// The packaged binary to launch.
     binary: PathBuf,
+    /// The Qt platform plugin (`QT_QPA_PLATFORM`), such as `offscreen`.
+    #[arg(long, value_name = "NAME")]
     platform: Option<String>,
+    /// Frames the shell renders before it quits.
+    #[arg(long, value_name = "N", default_value_t = 30)]
     frames: u32,
+    /// Seconds to wait for the exit.
+    // A healthy bundle exits in a few seconds even under software GL; a QML
+    // load failure never exits at all (docs/qt-bridges-notes.md #16), so the
+    // timeout is the assertion that catches it: keep it short.
+    #[arg(long, value_name = "SECONDS", default_value_t = 60.0)]
     timeout: f64,
+    /// A variable to pass through to the binary (repeatable).
+    #[arg(long, value_name = "KEY=VALUE", value_parser = key_value)]
     env: Vec<(String, String)>,
+    /// The working directory (default: the throwaway data directory).
+    #[arg(long, value_name = "DIR")]
     cwd: Option<PathBuf>,
 }
 
-fn parse_args(args: &[String]) -> Result<Args> {
-    let mut binary = None;
-    let mut parsed = Args {
-        binary: PathBuf::new(),
-        platform: None,
-        frames: 30,
-        // A healthy bundle exits in a few seconds even under software GL; a
-        // QML load failure never exits at all (docs/qt-bridges-notes.md #16),
-        // so the timeout is the assertion that catches it — keep it short.
-        timeout: 60.0,
-        env: Vec::new(),
-        cwd: None,
-    };
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        let mut value = |name: &str| -> Result<String> {
-            iter.next()
-                .cloned()
-                .ok_or_else(|| format!("{name} expects a value").into())
-        };
-        match arg.as_str() {
-            "--platform" => parsed.platform = Some(value("--platform")?),
-            "--frames" => parsed.frames = value("--frames")?.parse()?,
-            "--timeout" => parsed.timeout = value("--timeout")?.parse()?,
-            "--env" => {
-                let item = value("--env")?;
-                let (key, val) = item
-                    .split_once('=')
-                    .ok_or_else(|| format!("--env expects KEY=VALUE, got {item:?}"))?;
-                parsed.env.push((key.into(), val.into()));
-            }
-            "--cwd" => parsed.cwd = Some(PathBuf::from(value("--cwd")?)),
-            other if binary.is_none() && !other.starts_with("--") => {
-                binary = Some(PathBuf::from(other));
-            }
-            other => return Err(format!("unexpected argument {other:?}").into()),
-        }
-    }
-    parsed.binary = binary.ok_or("usage: cargo xtask launch-check BINARY [options]")?;
-    Ok(parsed)
+fn key_value(item: &str) -> std::result::Result<(String, String), String> {
+    item.split_once('=')
+        .map(|(key, value)| (key.to_owned(), value.to_owned()))
+        .ok_or_else(|| format!("expected KEY=VALUE, got {item:?}"))
 }
 
-pub fn run(args: &[String]) -> Result<ExitCode> {
-    let args = match parse_args(args) {
-        Ok(args) => args,
-        Err(error) => {
-            eprintln!("launch-check: {error}");
-            return Ok(ExitCode::from(2));
-        }
-    };
+pub fn run(args: &Args) -> Result<ExitCode> {
     if !args.binary.exists() {
         eprintln!("launch-check: {} does not exist", args.binary.display());
         return Ok(ExitCode::from(2));

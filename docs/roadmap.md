@@ -53,7 +53,8 @@ acceptance tests and stating every output it changes.
       tests pass unchanged; the athlete reports move only in the last
       digits, and the hero fit's two least clearances (0.0002 m and
       0.0012 m) are near-ties whose step moved (440 to 500, 974 to 766).
-- [ ] `clap` for xtask's command line.
+- [x] `clap` for xtask's command line: the same tasks, flags and exit code
+      2 on a usage error, with generated help for each task.
 - [ ] NumPy for the Blender shell script's polynomial fit.
 
 Kept, with the reason (revisit when the reason goes):

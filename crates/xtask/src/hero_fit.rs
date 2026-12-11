@@ -1998,10 +1998,7 @@ fn tabulate() -> Result<Table> {
     Ok(table)
 }
 
-pub fn run(args: &[String]) -> Result<ExitCode> {
-    if !args.is_empty() {
-        return Err("hero-fit takes no arguments".into());
-    }
+pub fn run() -> Result<ExitCode> {
     let table = tabulate()?;
     print!("{}", table.markdown(&PHASES.map(|(name, _)| name)));
     let failing = table.failing();
