@@ -39,6 +39,7 @@ use rowplay_core::replay::joint_angles::{
     WRIST_DEVIATION, WRIST_FLEXION, WristAngles, ankle, elbow, hinge, hip, humerothoracic, wrist,
 };
 use rowplay_core::replay::stroke_model::build_stroke_timeline;
+use rowplay_core::replay::vector::{add, cross, dot, normalize, scale, sub};
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 
 type V3 = [f64; 3];
@@ -441,31 +442,6 @@ mod current {
     ];
 }
 
-fn sub(a: V3, b: V3) -> V3 {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-fn add(a: V3, b: V3) -> V3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-fn scale(a: V3, k: f64) -> V3 {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-fn dot(a: V3, b: V3) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-fn cross(a: V3, b: V3) -> V3 {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-fn len(a: V3) -> f64 {
-    dot(a, a).sqrt()
-}
-fn unit(a: V3) -> V3 {
-    scale(a, 1.0 / len(a))
-}
 /// Every joint's world position and rotation.
 fn world(athlete: &current::Athlete, locals: &[current::Local]) -> Vec<(V3, [f64; 4])> {
     fn place(
@@ -527,7 +503,7 @@ fn arm(athlete: &current::Athlete, placed: &[(V3, [f64; 4])], side: f64) -> Arm 
     // of the palm; the other hand mirrors. `the_fingers_close_toward_the_
     // palm` holds this convention to the posed fingers.
     let volar = scale(
-        unit(cross(
+        normalize(cross(
             sub(at(Joint::PinkyKnuckle).0, wrist),
             sub(at(Joint::IndexKnuckle).0, wrist),
         )),
@@ -536,9 +512,9 @@ fn arm(athlete: &current::Athlete, placed: &[(V3, [f64; 4])], side: f64) -> Arm 
     Arm {
         volar,
         wrist,
-        long: unit(rotate_vec(rotation, hand.long)),
-        thumbward: unit(rotate_vec(rotation, hand.thumbward)),
-        palm_normal: unit(rotate_vec(rotation, hand.palm_normal)),
+        long: normalize(rotate_vec(rotation, hand.long)),
+        thumbward: normalize(rotate_vec(rotation, hand.thumbward)),
+        palm_normal: normalize(rotate_vec(rotation, hand.palm_normal)),
         thumb: at(Joint::Thumb).0,
         thumb_tip: at(Joint::ThumbTip).0,
         index: at(Joint::IndexKnuckle).0,
@@ -962,7 +938,7 @@ fn ski_sweep(rig: &current::Rig) -> Vec<OnPole> {
         for (index, (side, name)) in SIDES.into_iter().enumerate() {
             let arm = arm(&rig.athlete, &placed, side);
             let (up, on_axis) = poles[index];
-            let up = unit(up);
+            let up = normalize(up);
             let palm_centre = scale(add(add(arm.wrist, arm.index), arm.pinky), 1.0 / 3.0);
             let from_axis = sub(palm_centre, on_axis);
             let nearest = add(on_axis, scale(up, dot(from_axis, up)));
@@ -970,7 +946,7 @@ fn ski_sweep(rig: &current::Rig) -> Vec<OnPole> {
                 step,
                 side: name,
                 thumb_up: (dot(arm.thumbward, up), dot(sub(arm.thumb, arm.pinky), up)),
-                thumb_bone: dot(unit(sub(arm.thumb_tip, arm.thumb)), up),
+                thumb_bone: dot(normalize(sub(arm.thumb_tip, arm.thumb)), up),
                 long_up: dot(arm.long, up),
                 pinky_below: (
                     dot(sub(arm.index, arm.pinky), up),

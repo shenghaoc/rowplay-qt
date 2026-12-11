@@ -10,7 +10,8 @@
 //! athlete's own glTF space.
 
 use rowplay_core::replay::rig_pose::{BikeErgRigPose, RowerRigPose, SportRigPose};
-use rowplay_core::replay::two_bone::{add, cross, dot, scale};
+use rowplay_core::replay::two_bone::add;
+use rowplay_core::replay::vector::{quat_mul, quat_normalize_or_identity, quat_rotate};
 
 /// Rig geometry the targets sit on (web `rowRig.ts`, `skiEquipment.ts`,
 /// `bikeRig.js`; Studio's grip contracts carry the same numbers).
@@ -240,7 +241,7 @@ pub fn rower_targets(rig: &RowerRigPose) -> RigTargets {
         let orientation = quat_mul(yaw, roll);
         let local = [-side * ROW_INBOARD_CONTACT, ROW_GRIP_DROP, 0.0];
         let pivot = [side * ROW_OARLOCK[0], ROW_OARLOCK[1], ROW_OARLOCK[2]];
-        add(pivot, rotate(orientation, local))
+        add(pivot, quat_rotate(orientation, local))
     };
     RigTargets {
         contacts: ContactTargets {
@@ -307,30 +308,9 @@ fn axis_angle(axis: [f64; 3], angle: f64) -> [f64; 4] {
     normalise([axis[0] * s, axis[1] * s, axis[2] * s, half.cos()])
 }
 
-fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
-    let av = [a[0], a[1], a[2]];
-    let bv = [b[0], b[1], b[2]];
-    let v = add(add(scale(bv, a[3]), scale(av, b[3])), cross(av, bv));
-    [v[0], v[1], v[2], a[3] * b[3] - dot(av, bv)]
-}
-
-fn rotate(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
-    let u = [q[0], q[1], q[2]];
-    let t = scale(cross(u, v), 2.0);
-    add(add(v, scale(t, q[3])), cross(u, t))
-}
-
+/// Unit length, or the identity for a degenerate quaternion.
 fn normalise(q: [f64; 4]) -> [f64; 4] {
-    let magnitude = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
-    if !magnitude.is_finite() || magnitude < 1e-6 {
-        return [0.0, 0.0, 0.0, 1.0];
-    }
-    [
-        q[0] / magnitude,
-        q[1] / magnitude,
-        q[2] / magnitude,
-        q[3] / magnitude,
-    ]
+    quat_normalize_or_identity(q, 1e-6)
 }
 
 #[cfg(test)]

@@ -48,8 +48,11 @@ acceptance tests and stating every output it changes.
       compressed timestamps only where it decodes as a timestamp.
 - [x] `base64` (the version ureq already locks) for the test-only fixture
       decoders in `rowplay-core`.
-- [ ] `glam` for the replay's vector and quaternion maths (ADR 0022's pinned
-      figures re-measured).
+- [x] `glam` for the replay's vector, quaternion and matrix maths, through
+      `rowplay_core::replay::vector`; the arrays stay the data model. The
+      tests pass unchanged; the athlete reports move only in the last
+      digits, and the hero fit's two least clearances (0.0002 m and
+      0.0012 m) are near-ties whose step moved (440 to 500, 974 to 766).
 - [ ] `clap` for xtask's command line.
 - [ ] NumPy for the Blender shell script's polynomial fit.
 

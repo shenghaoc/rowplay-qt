@@ -86,7 +86,7 @@
 //! Z to the arm's side). A caller mirrors a left arm across the sagittal
 //! plane first, as `joint_angles` describes.
 
-use crate::replay::hand_grip::{Vec3, add_scaled, cross, dot, length, scale};
+use crate::replay::hand_grip::{Vec3, add_scaled, cross, dot, length, scale, sub};
 use crate::replay::joint_angles::{
     ELBOW_CARRYING_ANGLE, ELBOW_FLEXION, ElbowAngles, FOREARM_PRONATION, Radians, RangeOfMotion,
     SHOULDER_AXIAL_ROTATION, SHOULDER_LEAST_ELEVATION, SegmentFrame, ShoulderAngles,
@@ -990,10 +990,6 @@ fn wrapped(angle: f64) -> f64 {
     (angle + PI).rem_euclid(TAU) - PI
 }
 
-fn sub(left: Vec3, right: Vec3) -> Vec3 {
-    [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
-}
-
 /// The unit part of `vector` across the unit `axis`, if it has one.
 fn across(vector: Vec3, axis: Vec3) -> Option<Vec3> {
     let rest = add_scaled(vector, axis, -dot(vector, axis));
@@ -1137,10 +1133,6 @@ mod tests {
         ranged
     }
 
-    fn sub3(left: Vec3, right: Vec3) -> Vec3 {
-        [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
-    }
-
     /// Lengths .30 and .26 reach 0.56 and fold to 0.04. At D = 0.10 the
     /// elbow's inside angle is acos((0.09 + 0.0676 − 0.01) / 0.156) =
     /// acos(0.94615) = 18.89 degrees, a flexion of 161.11, past 150.
@@ -1173,8 +1165,8 @@ mod tests {
         for step in 0..72 {
             let swivel = Radians::from_degrees(-180.0 + 5.0 * f64::from(step));
             let pose = ik.pose(swivel).expect("a pose");
-            let upper = sub3(pose.elbow, shoulder);
-            let lower = sub3(wrist_at, pose.elbow);
+            let upper = sub(pose.elbow, shoulder);
+            let lower = sub(wrist_at, pose.elbow);
             assert!((length(upper) - 0.30).abs() < 1e-12, "{swivel:?}");
             assert!((length(lower) - 0.26).abs() < 1e-12, "{swivel:?}");
             let carrying = pose.angles.elbow.carrying.0;
@@ -1443,7 +1435,7 @@ mod tests {
         let wrist_at = [0.45, 0.0, 0.0];
         let thumb = ArmIk::new(LENGTHS, goal(wrist_at, thumb_up())).expect("in reach");
         let rest = thumb.pose(Radians(0.0)).expect("pose");
-        let fy = scale(sub3(rest.elbow, wrist_at), 1.0 / 0.26);
+        let fy = scale(sub(rest.elbow, wrist_at), 1.0 / 0.26);
         let fx = scale(rest.humerus.z, -1.0);
         let fz = cross(fx, fy);
         let (sin, cos) = (-91f64).to_radians().sin_cos();

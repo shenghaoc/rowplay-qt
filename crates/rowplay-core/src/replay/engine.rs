@@ -8,6 +8,7 @@
 //! advances with `tick(dt)`.
 
 use crate::models::Stroke;
+use glam::FloatExt as _;
 
 /// A single interpolated frame of workout state (web `Frame`).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -87,14 +88,14 @@ pub fn sample_at(strokes: &[Stroke], t: f64) -> Frame {
 
     Frame {
         t,
-        d: lerp(lower.d, upper.d, fraction),
-        pace: lerp(lower.pace, upper.pace, fraction),
-        spm: lerp(lower.spm, upper.spm, fraction),
+        d: lower.d.lerp_monotonic(upper.d, fraction),
+        pace: lower.pace.lerp_monotonic(upper.pace, fraction),
+        spm: lower.spm.lerp_monotonic(upper.spm, fraction),
         hr: match (lower.hr, upper.hr) {
-            (Some(ha), Some(hb)) => Some(lerp(ha, hb, fraction)),
+            (Some(ha), Some(hb)) => Some(ha.lerp_monotonic(hb, fraction)),
             (ha, hb) => ha.or(hb),
         },
-        watts: lerp(lower.watts, upper.watts, fraction),
+        watts: lower.watts.lerp_monotonic(upper.watts, fraction),
         progress,
     }
 }
@@ -137,10 +138,6 @@ fn frame_from(s: &Stroke, t: f64, progress: f64) -> Frame {
         watts: s.watts,
         progress,
     }
-}
-
-fn lerp(a: f64, b: f64, f: f64) -> f64 {
-    a + (b - a) * f
 }
 
 /// Available playback speed presets (Studio `ReplaySpeed`).

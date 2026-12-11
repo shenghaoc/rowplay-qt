@@ -36,6 +36,7 @@ use std::process::ExitCode;
 use rowplay_core::models::Sport;
 use rowplay_core::replay::rig_pose::{RowerRigPose, SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+use rowplay_core::replay::vector::{add, cross, distance, dot, scale, sub};
 use rowplay_viewmodel::replay::anchors::{ROW_SEAT_CARRIAGE, clone_position};
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{BodySolver, JointPose, skin_locals};
@@ -94,34 +95,6 @@ const CLOSED_OBSTACLES: [&str; 6] = [
     "heel-cups",
     "slide-rails",
 ];
-
-fn add(a: V3, b: V3) -> V3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn sub(a: V3, b: V3) -> V3 {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn scale(a: V3, k: f64) -> V3 {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: V3, b: V3) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn distance(a: V3, b: V3) -> f64 {
-    dot(sub(a, b), sub(a, b)).sqrt()
-}
-
-fn cross(a: V3, b: V3) -> V3 {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
 
 /// The least and the greatest coordinate on `axis`.
 fn range(points: &[V3], axis: usize) -> (f64, f64) {

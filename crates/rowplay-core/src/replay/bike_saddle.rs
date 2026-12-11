@@ -7,6 +7,8 @@
 //! the top surface at the widest station is the pad top. Pure geometry,
 //! Qt-free and I/O-free like the rest of `rowplay-core`.
 
+use glam::FloatExt as _;
+
 /// How sharply the shell climbs from the channel to the wing.
 pub const CHANNEL_FALLOFF: f64 = 0.22;
 /// Shell thickness below the top surface (m).
@@ -139,10 +141,6 @@ pub const LENGTH: f64 = 0.22;
 /// Widest shell half-width (m).
 pub const MAX_HALF_WIDTH: f64 = 0.075;
 
-fn lerp(a: f64, b: f64, t: f64) -> f64 {
-    a + (b - a) * t
-}
-
 /// Station values interpolated at an arbitrary local Z, or `None` beyond the
 /// saddle's own ends (web `bikeSaddleStationAt`).
 #[must_use]
@@ -159,10 +157,10 @@ pub fn station_at(z: f64) -> Option<SaddleStation> {
         let t = if span <= 0.0 { 0.0 } else { (z - a.z) / span };
         return Some(SaddleStation {
             z,
-            half_width: lerp(a.half_width, b.half_width, t),
-            drop_outer: lerp(a.drop_outer, b.drop_outer, t),
-            drop_channel: lerp(a.drop_channel, b.drop_channel, t),
-            cutout: lerp(a.cutout, b.cutout, t),
+            half_width: a.half_width.lerp_monotonic(b.half_width, t),
+            drop_outer: a.drop_outer.lerp_monotonic(b.drop_outer, t),
+            drop_channel: a.drop_channel.lerp_monotonic(b.drop_channel, t),
+            cutout: a.cutout.lerp_monotonic(b.cutout, t),
         });
     }
     None

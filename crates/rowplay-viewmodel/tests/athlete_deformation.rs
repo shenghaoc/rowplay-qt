@@ -32,6 +32,7 @@
 use rowplay_core::models::Sport;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+use rowplay_core::replay::vector::{add, cross, dot, length, quat_conjugate, scale, sub};
 use rowplay_viewmodel::replay::athlete::{
     Athlete, BoneRole, Limb, Segment, Side, helper_joint_name, read_athlete,
 };
@@ -71,28 +72,6 @@ const STRETCHED: f64 = 2.0;
 /// The near skin's radius about the joint at rest, metres.
 const NEAR: f64 = 0.08;
 
-fn sub(a: V3, b: V3) -> V3 {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-fn add(a: V3, b: V3) -> V3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-fn scale(a: V3, k: f64) -> V3 {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-fn dot(a: V3, b: V3) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-fn cross(a: V3, b: V3) -> V3 {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-fn len(a: V3) -> f64 {
-    dot(a, a).sqrt()
-}
 fn apply(m: &M3, v: V3) -> V3 {
     [dot(m[0], v), dot(m[1], v), dot(m[2], v)]
 }
@@ -401,7 +380,7 @@ struct Near {
 fn segment_distance(p: V3, a: V3, b: V3) -> f64 {
     let d = sub(b, a);
     let t = (dot(sub(p, a), d) / dot(d, d)).clamp(0.0, 1.0);
-    len(sub(p, add(a, scale(d, t))))
+    length(sub(p, add(a, scale(d, t))))
 }
 
 fn near(rig: &Rig, hinge: Hinge, side: Side) -> Near {
@@ -450,7 +429,7 @@ fn near(rig: &Rig, hinge: Hinge, side: Side) -> Near {
                 lower += weight / 2.0;
             }
         }
-        if upper + lower > 0.5 && len(sub(*at, b)) < NEAR {
+        if upper + lower > 0.5 && length(sub(*at, b)) < NEAR {
             inside[vertex] = true;
             out.vertices.push(vertex);
             out.upper.push(upper >= lower);
@@ -484,14 +463,14 @@ struct Measure {
 /// the rest triangle's plane onto the posed one's.
 fn principal_stretch(rest: [V3; 3], posed: [V3; 3]) -> Option<f64> {
     let (u, v) = (sub(rest[1], rest[0]), sub(rest[2], rest[0]));
-    let e1 = scale(u, 1.0 / len(u));
+    let e1 = scale(u, 1.0 / length(u));
     let across = sub(v, scale(e1, dot(v, e1)));
-    if len(u) < 1e-9 || len(across) < 1e-9 {
+    if length(u) < 1e-9 || length(across) < 1e-9 {
         return None;
     }
-    let e2 = scale(across, 1.0 / len(across));
+    let e2 = scale(across, 1.0 / length(across));
     // The rest edges in the plane: U = (ux, 0), V = (vx, vy).
-    let (ux, vx, vy) = (len(u), dot(v, e1), dot(v, e2));
+    let (ux, vx, vy) = (length(u), dot(v, e1), dot(v, e2));
     let (a, b) = (sub(posed[1], posed[0]), sub(posed[2], posed[0]));
     // F = [a b] [U V]⁻¹: its columns.
     let f1 = scale(a, 1.0 / ux);
@@ -534,7 +513,7 @@ fn measure(rig: &Rig, near: &Near, drawn: &Drawn) -> Measure {
     for triangle in &near.triangles {
         let rest = triangle.map(|v| rig.skin.rest[v]);
         let posed = triangle.map(|v| drawn.posed[v]);
-        let size = len(cross(sub(rest[1], rest[0]), sub(rest[2], rest[0]))) / 2.0;
+        let size = length(cross(sub(rest[1], rest[0]), sub(rest[2], rest[0]))) / 2.0;
         if let Some(stretch) = principal_stretch(rest, posed) {
             area += size;
             if stretch > STRETCHED {
@@ -555,9 +534,9 @@ fn measure(rig: &Rig, near: &Near, drawn: &Drawn) -> Measure {
         }
         let expected = scale(carry_normal(&mean, normal), determinant(&mean).signum());
         let turned = cross(sub(posed[1], posed[0]), sub(posed[2], posed[0]));
-        fold_area += len(normal);
+        fold_area += length(normal);
         if dot(turned, expected) < 0.0 {
-            folded += len(normal);
+            folded += length(normal);
         }
     }
     #[allow(clippy::cast_precision_loss)]
@@ -571,7 +550,7 @@ fn measure(rig: &Rig, near: &Near, drawn: &Drawn) -> Measure {
 /// The included angle at `b`, degrees: 180 is straight.
 fn included(a: V3, b: V3, c: V3) -> f64 {
     let (u, v) = (sub(a, b), sub(c, b));
-    (dot(u, v) / len(u) / len(v))
+    (dot(u, v) / length(u) / length(v))
         .clamp(-1.0, 1.0)
         .acos()
         .to_degrees()
@@ -823,10 +802,6 @@ fn each_shape_is_whole_at_its_key_and_thickens_the_skin_there() {
 /// The joint each pair of shapes follows, in the frame's order.
 const DRIVEN: [Limb; 4] = [Limb::Forearm, Limb::LowerLeg, Limb::Hand, Limb::UpperArm];
 
-fn conjugate(q: [f64; 4]) -> [f64; 4] {
-    [-q[0], -q[1], -q[2], q[3]]
-}
-
 #[test]
 fn the_weights_and_helpers_follow_the_pose_at_every_step() {
     let rig = rig(GLB);
@@ -859,9 +834,9 @@ fn the_weights_and_helpers_follow_the_pose_at_every_step() {
             // its turn from rest, made twice, is the arm's. Rounding: 1e-9.
             for (arm, half) in arms.iter().zip(posed.deformation.shoulder_halves) {
                 let rest = rig.athlete.joints[rig.athlete.joint(*arm)].rotation;
-                let once = quat_mul(conjugate(rest), half);
+                let once = quat_mul(quat_conjugate(rest), half);
                 let twice = quat_mul(once, once);
-                let whole = quat_mul(conjugate(rest), posed.locals[arm.index()].rotation);
+                let whole = quat_mul(quat_conjugate(rest), posed.locals[arm.index()].rotation);
                 let same: f64 = twice.iter().zip(whole).map(|(a, b)| a * b).sum();
                 assert!(1.0 - same.abs() < 1e-9, "{sport:?} {step}: {arm:?}");
             }
@@ -881,7 +856,7 @@ fn the_shapes_are_small_and_keep_the_seams_closed() {
         .iter()
         .zip(&skin.shapes)
     {
-        let largest = shape.iter().map(|d| len(*d)).fold(0.0, f64::max);
+        let largest = shape.iter().map(|d| length(*d)).fold(0.0, f64::max);
         assert!(largest > 1e-3 && largest <= 0.03, "{name}: {largest}");
         places.clear();
         for (vertex, at) in skin.rest.iter().enumerate() {
@@ -890,7 +865,7 @@ fn the_shapes_are_small_and_keep_the_seams_closed() {
             let first = *places.entry(place).or_insert(vertex);
             // float32 storage of two equal offsets: 1e-6.
             assert!(
-                len(sub(shape[first], shape[vertex])) < 1e-6,
+                length(sub(shape[first], shape[vertex])) < 1e-6,
                 "{name}: vertices {first} and {vertex} part"
             );
         }

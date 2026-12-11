@@ -323,10 +323,10 @@ rows and their reasons are in
 | shoulder to grip over arm length | 0.877 | 0.944 | 0.508 | 0.926 | ≤ 1 | pass |
 
 Over the whole stroke (the inner-skin row at every step, the rest at every
-20th): the feet's least clearance to the floor 0.0002 m (step 440), to the
+20th): the feet's least clearance to the floor 0.0002 m (step 500), to the
 footboard 0.0006 m (step 0); the legs' and feet's least clearance inside
 the hull's inner skin, the shell's section law inset by its skin,
-0.0012 m (step 974); and no leg or foot vertex inside the
+0.0012 m (step 766); and no leg or foot vertex inside the
 gunwales, riggers, stretcher hardware, footboard,
 heel cups or slide rails. The seat's four rollers stay on their rails over the whole
 travel, the least margin 0.0120 m (at the catch, seat z 0.26).
@@ -442,7 +442,7 @@ its numerical acceptance; these are judged after all phases.
        feet 83 mm into the skin, and at 0.80 it is 0.2338 m with the feet
        38 mm in. `FULLNESS` is 0.92, the finest bottom that keeps every
        leg and foot vertex inside the inner skin at every step (by 1.2 mm,
-       step 974, `leg and foot skin inside the hull's inner skin`, against
+       step 766, `leg and foot skin inside the hull's inner skin`, against
        the section law the hull node carries, inset by the skin). That
        puts the keel 0.147 m under the water and the floor 0.04 m under
        it. The seat stands 0.040 m over the sheer, where the knees and

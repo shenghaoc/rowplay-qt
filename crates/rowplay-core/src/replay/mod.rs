@@ -7,7 +7,8 @@
 //! greppable: `engine`, `motion`, `stroke_model`, `motion_graph`,
 //! `sport_kinematics`, `comparability`, `ghost_pick`, `race_gap`,
 //! `race_result`, `rig_pose` and `two_bone` (Studio's rig-pose and two-bone
-//! solvers), `rivals`, `quality` and the 2D `theme` palettes.
+//! solvers), `rivals`, `quality` and the 2D `theme` palettes. `vector` holds
+//! the geometry's vector and quaternion operations, computed by `glam`.
 //! Everything here is Qt-free and side-effect-free: playback is driven by
 //! externally supplied ticks, parsers consume byte slices, and the motion
 //! graph is a deterministic function of a [`stroke_model::StrokePose`].
@@ -33,6 +34,7 @@ pub mod sport_kinematics;
 pub mod stroke_model;
 pub mod theme;
 pub mod two_bone;
+pub mod vector;
 pub mod wrist;
 
 pub use comparability::{ComparabilityAxis, ComparableContext, are_comparable, classify_axis};
