@@ -5,6 +5,14 @@
   "buoyInstances": 256,
   "textureMax": 512,
   "files": {
+    "athlete-skin-normal.png": {
+      "bytes": 212050,
+      "sha256": "8fb08091cb32ba3b885ca5b5df686be76f3bb7329cd9a1c8b8ba7de08b12beda"
+    },
+    "athlete-skin-surface.png": {
+      "bytes": 77411,
+      "sha256": "245a04a5b797c00df679453369d5290d3c128226873f693aefb8302dfa280e5e"
+    },
     "buoy.glb": {
       "bytes": 7404,
       "sha256": "529a4257bed0bf7726c423d3f2c6b6508d24e15a9a7fcfd1dba1045217f9a1a8"
@@ -106,12 +114,12 @@
       "sha256": "1761d7d9610170fb8e943a3262254dff5f804f81fa986e32e3115c545d467f27"
     },
     "rowplay-athlete.blend": {
-      "bytes": 2333165,
-      "sha256": "2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e"
+      "bytes": 2340727,
+      "sha256": "c80759d5c39e34e659cce454c94a218773bc42faf51d00e948f02638db6444c5"
     },
     "rowplay-athlete.glb": {
-      "bytes": 2212064,
-      "sha256": "c446c88fbf0c4ab9db8cf06fa5f53bc86f5dc8d95a5cefa470f5a8e34550b057"
+      "bytes": 2249880,
+      "sha256": "a99c085ee5f4001bda3661199d24a296946f54ce2cb022f6413e79ade3268eb3"
     },
     "ski-pole.glb": {
       "bytes": 20400,
@@ -447,7 +455,16 @@
       "eye": "#f4f7f9"
     },
     "source": "rowplay-athlete.blend",
-    "exporter": "tools/blender/export_athlete.py"
+    "exporter": "tools/blender/export_athlete.py",
+    "skinDetail": {
+      "atlas": "tools/blender/athlete_uv.py",
+      "bake": "tools/blender/athlete_detail.py",
+      "size": 1024,
+      "normal": "athlete-skin-normal.png",
+      "surface": "athlete-skin-surface.png",
+      "regions": ["head", "right hand"],
+      "texelsPerMillimetre": {"face": 1.294, "hand": 1.203, "arm": 0.451, "leg": 0.351, "collar": 0.251, "pocket": 0.502}
+    }
   },
   "skiPole": {
     "blender": "5.3.0",

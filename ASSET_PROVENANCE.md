@@ -92,8 +92,10 @@ the assets are MIT.
 | `assets/replay/authored/instances/dressing-life-ring.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 4 `life-ring` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/dressing-trestle-hull.xml` | MIT | instance table (derived) | exported from `rowing-dressing.blend`: the 2 `trestle-hull` placements by tier, in Qt's instance-table XML | `export_dressing.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.blend` | CC0-1.0 | approved anatomical source snapshot | exact 2,246,454-byte male extraction from the pinned web reference; Dan Ulrich / Blender Studio, Human Base Meshes v1.4.1; hash and upstream below | none; immutable source copy |
-| `assets/replay/authored/rowplay-athlete.blend` | MIT AND CC0-1.0 | authoritative modelled source (Blender Phase 5.4) | CC0 base above; MIT RowPlay uniform scale, topology edits, generic kit/hair/footwear, anatomical rig, helpers, weights, corrective shapes, UV/material regions and original iris albedo | none for the model: a saved modelling source, no regeneration script; `athlete_correctives.py` derives its eight shape keys from its weights |
+| `assets/replay/authored/rowplay-athlete.blend` | MIT AND CC0-1.0 | authoritative modelled source (Blender Phase 5.4) | CC0 base above; MIT RowPlay uniform scale, topology edits, generic kit/hair/footwear, anatomical rig, helpers, weights, corrective shapes, UV/material regions, the skin's UV atlas and original iris albedo | none for the model: a saved modelling source, no regeneration script; `athlete_correctives.py` derives its eight shape keys from its weights, and `athlete_uv.py` lays out its skin's UV atlas |
 | `assets/replay/authored/rowplay-athlete.glb` | MIT AND CC0-1.0 | runtime athlete (derived) | the reviewed `.blend` in its rest pose: one skinned mesh of eight authored material primitives and its 53-joint skin; eight position-only corrective shapes on every primitive, with their names and keys as the mesh's `extras`; four glTF animations, the SkiErg's reference strokes at 5.7, 6.5, 8.0 and 9.4 m a stroke (`SkiErgStroke 5.7 m` …), each with its distance and the pole's pivot in each hand as `extras`; as the glTF `extras` of each hand and foot joint, the hand frames, fingertip lengths and sole contacts measured on the source's bones and each digit's flesh at its intermediate and distal joints and its pad measured on the source's mesh; its vertex colours are the source's albedo with the baked look multiplied in (shading, skin tone, brows, hairline, lips, irises) | `export_athlete.py`, `athlete_look.py`, `skierg_stroke.py`, `canonical.py` |
+| `assets/replay/authored/athlete-skin-normal.png` | MIT | texture (athlete look pilot, derived) | tangent-space normal map of the skin, 1024 px, in the skin's UV atlas: baked from a high-detail head and right hand that `athlete_detail.py` models on the reviewed `.blend` (subdivided skin, features placed from the athlete's own landmarks); flat elsewhere | `athlete_detail.py`, `athlete_uv.py` |
+| `assets/replay/authored/athlete-skin-surface.png` | MIT | texture (athlete look pilot, derived) | the same bake's ambient occlusion (red) and roughness factor (green); no colour | `athlete_detail.py`, `athlete_uv.py` |
 | `assets/replay/authored/MANIFEST.json` | MIT | pack manifest | byte sizes and SHA-256 of the files above | `build_all.py` |
 
 `MANIFEST.json` records the complete output inventory, byte sizes,
@@ -776,3 +778,35 @@ Export record (2026-12-10, deformation).
   --source-sha256 …`: the full command, with the reviewed source's hash, is in
   [`tools/blender/README.md`](tools/blender/README.md), "Phase 5.4 modelled
   athlete").
+
+Skin atlas and detail maps (2026-12-11, athlete look pilot).
+
+`tools/blender/athlete_uv.py` rewrote the UVs of the skin's faces in the
+source, and nothing else: one atlas inside the unit square, in place of the
+base's 9 by 4 tiles. `tools/blender/athlete_detail.py` then baked the two
+skin maps from the source. Both run in Blender 5.3.0 with
+`--factory-startup`, and neither reads anything but the source.
+
+- Source before: 2,333,165 bytes, SHA-256
+  `2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e`.
+- Source after: 2,340,727 bytes, SHA-256
+  `c80759d5c39e34e659cce454c94a218773bc42faf51d00e948f02638db6444c5`.
+  The tool compares every vertex position and every face's vertices before
+  and after, and refuses a difference. It was run on the source before, as
+  it reads the base's islands for the limbs.
+- The GLB is 2,249,880 bytes, SHA-256
+  `a99c085ee5f4001bda3661199d24a296946f54ce2cb022f6413e79ade3268eb3`:
+  37,816 more than before, all of it vertices split along the new atlas's
+  seams. It still has 48,632 triangles, 53 joints, eight shapes, no image
+  and no tangent. The repeat export is byte-identical.
+- `athlete-skin-normal.png` is 212,050 bytes, SHA-256
+  `8fb08091cb32ba3b885ca5b5df686be76f3bb7329cd9a1c8b8ba7de08b12beda`;
+  `athlete-skin-surface.png` is 77,411 bytes, SHA-256
+  `245a04a5b797c00df679453369d5290d3c128226873f693aefb8302dfa280e5e`.
+  A second bake wrote the same bytes.
+- **Provenance of the detail.** The high-detail head and hand are made by
+  `athlete_detail.py` at each run, from the source's own skin (the CC0
+  base's faces, subdivided) and RowPlay's modelled features (MIT), and are
+  not stored. No scan, photograph, model-generated or downloaded data is
+  used. The maps are RowPlay's work on the CC0 base: MIT, as the other
+  derived textures are.

@@ -9,7 +9,9 @@
 | `assets/replay/authored/rowing-dressing.glb` | 637,208 | 9,884 mesh triangles; 0 embedded images |
 | `assets/replay/authored/rowing-environment.glb` | 595,504 | 24,251 mesh triangles; 0 embedded images |
 | `assets/replay/authored/rowing-shell.glb` | 912,596 | 39,926 mesh triangles; 0 embedded images |
-| `assets/replay/authored/rowplay-athlete.glb` | 1,982,036 | 48,632 mesh triangles; 0 embedded images |
+| `assets/replay/authored/rowplay-athlete.glb` | 2,249,880 | 48,632 mesh triangles; 0 embedded images |
+| `assets/replay/authored/athlete-skin-normal.png` | 212,050 | texture |
+| `assets/replay/authored/athlete-skin-surface.png` | 77,411 | texture |
 | `assets/replay/authored/water-normal.png` | 297,417 | texture |
 | `assets/replay/environments/aerial-grass-rock/aerial-grass-rock-diffuse-512.jpg` | 99,466 | texture |
 | `assets/replay/environments/aerial-grass-rock/aerial-grass-rock-normal-gl-512.jpg` | 105,694 | texture |

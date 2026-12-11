@@ -17,7 +17,7 @@ the switch (ADR 0022); git history is its archive.
 ## Authoritative source
 
 `assets/replay/authored/rowplay-athlete.blend` is the modelled source
-(SHA-256 `2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e`).
+(SHA-256 `c80759d5c39e34e659cce454c94a218773bc42faf51d00e948f02638db6444c5`).
 Its objects are `rowplayAthlete` and `rowplay-athlete-root`, saved in the
 rest pose with no action.
 `ASSET_PROVENANCE.md` holds the record of its identity, with every hash in
@@ -60,8 +60,8 @@ the web athlete's names carry. Final palm/flesh/closure calibration is pending.
 eight material primitives in Blender 5.3.0, in the rest pose and with no
 animation: the body is posed in Rust (ADR 0022). It creates no artistic
 geometry. The repeat export is byte-identical. The output is
-`rowplay-athlete.glb` (1,983,560 bytes, SHA-256
-`2621e1d06edf750f5430a36e8b4f250ee773c1322c3e92b30f077020ac4eb25a`).
+`rowplay-athlete.glb` (2,249,880 bytes, SHA-256
+`a99c085ee5f4001bda3661199d24a296946f54ce2cb022f6413e79ade3268eb3`).
 The source SHA is required explicitly, and an incorrect SHA fails before
 the source is opened. Ordinary Cargo builds need only the committed GLB.
 

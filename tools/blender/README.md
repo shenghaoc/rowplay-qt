@@ -473,7 +473,7 @@ included), then the copy over the tracked GLB:
 
 ```sh
 cargo xtask blender athlete \
-  --source-sha256 2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e
+  --source-sha256 c80759d5c39e34e659cce454c94a218773bc42faf51d00e948f02638db6444c5
 ```
 
 To check the committed GLB instead, export once into a staging directory
@@ -562,3 +562,43 @@ pad).
 
 The gate walk's own replay captures and assertions are what exercises the
 drawn athlete.
+
+### Skin atlas and detail maps (athlete look pilot)
+
+The skin's material takes two maps that `crates/rowplay-app/build.rs` binds
+(the GLB stays image-free): `athlete-skin-normal.png` (tangent-space
+normal, +Y) and `athlete-skin-surface.png` (ambient occlusion in red, a
+roughness factor in green). Neither holds colour, so the theme's skin
+colour and the ghost draw as before. They cover the head and the right hand;
+the rest of the atlas is flat.
+
+`athlete_uv.py` lays the skin out in one atlas, in the source. It changes
+UVs only and refuses any other difference. It is not idempotent (the limbs
+keep the base's islands, which it reads), so it runs on the source as it
+was before its last run, `git show <commit>:assets/replay/authored/rowplay-athlete.blend`
+with SHA-256 `2bb7494e2f50a3027d9deeafc7914b558bdb43f169ce99aa6a7967f17e2b966e`:
+
+```sh
+blender -b --factory-startup --python-exit-code 1   assets/replay/authored/rowplay-athlete.blend   --python tools/blender/athlete_uv.py -- --save
+```
+
+Then export the athlete with the SHA-256 of the saved source (above), and
+bake the maps from it:
+
+```sh
+blender -b --factory-startup --python-exit-code 1   assets/replay/authored/rowplay-athlete.blend   --python tools/blender/athlete_detail.py -- --output assets/replay/authored
+```
+
+`athlete_detail.py` makes the high-detail head and hand itself, at each
+run: the skin's faces subdivided three times, then moved along their
+normals by modelled features (brow ridge, lid creases, nasolabial fold,
+philtrum, lips, neck tendons; knuckles, joint wrinkles, nails, dorsal
+tendons, palm creases). It bakes without a renderer, in the tangent frame
+Qt Quick 3D builds for a mesh without tangents, and the same source gives
+the same bytes. Pin the two maps in `MANIFEST.json` by hand (`files` and
+the athlete record's `skinDetail`); the asset tests check both.
+
+Two things the atlas must keep, which the tool checks: every drawn triangle
+of the skin has area in UV (Qt takes the tangent from the UVs'
+derivatives, and a triangle without area draws as noise), and on the head
+and hands no face reaches across its neighbours' texels.

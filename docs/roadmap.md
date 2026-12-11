@@ -509,6 +509,37 @@ reconciled:
 | 5 | Structures: the campus buildings, the finish tower's cabin and the wetland hide rebuilt at the camera's scale in one palette, the pontoons' and the start jetty's decks, floats, piles and ladders, ambient occlusion baked into the point colours of every structure but the island, the new glazing lit at blue hour (ADR 0016, "The campus, the tower's cabin, the hide and the pontoons") | Complete (pull request #265) |
 | 6 | Vegetation: the crowns shaded in their point colours, the conifer rebuilt as a spruce, a dense reed clump and reed beds along the shore, the far bank's cards drawn again from the new trees; no wind sway, leaf cards, trim sheets, baked textures, bevels or mesh levels of detail (ADR 0016, "The plants") | Complete (pull request #266) |
 
+## Athlete look pilot: skin maps on the head and right hand (2026-12-11, draft)
+
+The athlete's colour and detail were per-vertex only. This pilot proves a
+map pipeline on the head and the right hand; the rest of the body, the kit,
+the hair and the eyes wait for its acceptance.
+
+- **Atlas.** `tools/blender/athlete_uv.py` lays the skin's faces out in one
+  UV atlas in the reviewed source (UVs only; 48,632 triangles, the weights,
+  the eight corrective shapes and ADR 0025's frame are untouched). The face
+  and hands get about 1.2 to 1.3 texels a millimetre at 1024 px.
+- **Bake.** `tools/blender/athlete_detail.py` models a high-detail head and
+  right hand on the source at each run (subdivided skin, features placed
+  from the athlete's landmarks) and bakes two 1024 px maps without a
+  renderer, in the tangent frame Qt Quick 3D builds for a mesh without
+  tangents. The same source gives the same bytes.
+- **Maps, not colour.** A normal map, and ambient occlusion with a
+  roughness factor. Neither holds colour, so the theme's skin colour, the
+  vertex-colour look and the ghost are as before. `build.rs` binds them to
+  the skin's `PrincipledMaterial`; the GLB stays image-free.
+- **Budget.** The authored pack is 19,164,924 bytes of ADR 0011's 20 MiB
+  (334,839 more: the maps 289,461, the GLB's seam vertices 37,816, the
+  source 7,562). ADR 0011 is unchanged.
+- **What it gives.** The maps draw correctly, deform with the corrective
+  shapes and cost nothing measurable, but the gain is small: at the chase
+  camera the athlete is unchanged, and in the close-ups the brow, the folds
+  beside the nose, the neck's tendons and the hand's tendons and knuckles
+  read a little more. The scripted sculpt is the weak point: its features
+  are clean and generic, a few millimetres at most, and 1024 px cannot
+  carry pores or fine wrinkles. The pull request records what was tried
+  and the alternatives.
+
 ## Original implementation roadmap
 
 rowplay-qt is RowPlay's cross-platform desktop app and its lead

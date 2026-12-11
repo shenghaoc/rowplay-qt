@@ -399,6 +399,8 @@ fn assets_dir() -> PathBuf {
 
 const AUTHORED: &[&str] = &[
     "authored/MANIFEST.json",
+    "authored/athlete-skin-normal.png",
+    "authored/athlete-skin-surface.png",
     "authored/buoy.glb",
     "authored/impostor-tree-broadleaf-a.png",
     "authored/impostor-tree-broadleaf-b.png",
@@ -973,6 +975,28 @@ fn the_water_tile_matches_the_scene() {
     let width = u32::from_be_bytes(png[16..20].try_into().unwrap());
     let height = u32::from_be_bytes(png[20..24].try_into().unwrap());
     assert_eq!((u64::from(width), u64::from(height)), (size, size));
+}
+
+/// The skin's detail maps (`tools/blender/athlete_detail.py`) are what the
+/// manifest's athlete record says: two square PNGs of its size, 8 bits a
+/// channel and without alpha. The GLB stays image-free (the athlete's
+/// reader refuses images) and `build.rs` binds the maps; `athlete_uv.py`
+/// refuses an atlas that leaves the unit square.
+#[test]
+fn the_athlete_skin_maps_fit_the_atlas() {
+    let dir = assets_dir().join("authored");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
+    let detail = &manifest["athlete"]["skinDetail"];
+    let size = detail["size"].as_u64().unwrap();
+    for key in ["normal", "surface"] {
+        let png = std::fs::read(dir.join(detail[key].as_str().unwrap())).unwrap();
+        let width = u32::from_be_bytes(png[16..20].try_into().unwrap());
+        let height = u32::from_be_bytes(png[20..24].try_into().unwrap());
+        assert_eq!((u64::from(width), u64::from(height)), (size, size), "{key}");
+        // Bit depth 8, colour type 2 (RGB): no alpha, no 16-bit channel.
+        assert_eq!((png[24], png[25]), (8, 2), "{key}");
+    }
 }
 
 /// The athlete's baked look (`tools/blender/athlete_look.py`) takes its

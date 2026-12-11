@@ -897,6 +897,34 @@ fn bind_corrective_shapes(qml: &mut String) -> String {
 /// is 1).
 const SKIN_SPECULAR: f64 = 0.5;
 
+/// The skin's detail maps (`tools/blender/athlete_detail.py`), in the skin's
+/// own UV atlas: a tangent-space normal map, and a surface map with ambient
+/// occlusion in red and a roughness factor in green. They are files of the
+/// authored pack, bound here like the water's normal map, and not images in
+/// the athlete's GLB: its reader refuses images, and its exporter and
+/// canonicaliser stay as they were.
+///
+/// Neither map holds a colour, so the theme's skin colour and the ghost's
+/// opacity work as before. The athlete and its ghost share the textures: Qt
+/// loads a source once.
+#[must_use]
+fn skin_detail_maps() -> String {
+    const DIR: &str = "qrc:/qt/qml/RowPlay/Environments/authored";
+    let texture = |name: &str, id: &str| {
+        format!(
+            "Texture {{\n            {id}source: \"{DIR}/{name}\"\n            generateMipmaps: true\n            mipFilter: Texture.Linear\n        }}\n"
+        )
+    };
+    format!(
+        "        normalMap: {}        occlusionMap: {}        occlusionChannel: Material.R\n        roughnessMap: athleteSkinSurface\n        roughnessChannel: Material.G\n",
+        texture("athlete-skin-normal.png", ""),
+        texture(
+            "athlete-skin-surface.png",
+            "id: athleteSkinSurface\n            "
+        ),
+    )
+}
+
 /// The id of the QML object whose members are the lines of `object` indented
 /// by `indent` spaces. A binding names another object by its id, and balsam
 /// chooses the ids, so they are read from its output and never assumed.
@@ -968,9 +996,12 @@ fn bind_athlete_materials(path: &Path) {
             assert!(!block.contains("specularAmount"));
             block = block.replace(
                 "        objectName:",
-                &format!("        specularAmount: {SKIN_SPECULAR}\n        objectName:"),
+                &format!(
+                    "        specularAmount: {SKIN_SPECULAR}\n{}        objectName:",
+                    skin_detail_maps()
+                ),
             );
-            assert!(block.contains("specularAmount"));
+            assert!(block.contains("specularAmount") && block.contains("normalMap"));
         }
         // The ghost draws its shorts and trim translucent (the web's
         // `materialSpecs.ghostOpacity`), its body opaque.
