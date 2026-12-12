@@ -145,7 +145,7 @@ Node {
                 maxAmount: water.wl.sprayMax
                 sprite: discSprite
                 billboard: true
-                particleScale: 0.05
+                particleScale: 0.04
                 color: Qt.rgba(water.foam.r, water.foam.g, water.foam.b, 0.9)
                 fadeInDuration: 0
                 fadeOutDuration: 120
@@ -154,6 +154,30 @@ Node {
                 particles: [droplet]
                 magnitude: 5.5
                 direction: Qt.vector3d(0, -1, 0)
+            }
+            // The streak of a droplet. Each droplet leaves stationary discs
+            // that shrink and fade in 80 ms, thus the droplet draws a short
+            // line behind it. Do not use `LineParticle3D`: Qt 6.12.1 crashes
+            // when the Loader3D removes and makes again a system that has one
+            // (docs/qt-bridges-notes.md).
+            SpriteParticle3D {
+                id: streak
+                maxAmount: water.wl.sprayMax * 6
+                sprite: discSprite
+                billboard: true
+                particleScale: 0.035
+                color: Qt.rgba(water.foam.r, water.foam.g, water.foam.b, 0.5)
+                fadeInDuration: 0
+                fadeOutDuration: 80
+            }
+            TrailEmitter3D {
+                system: particles
+                follow: droplet
+                particle: streak
+                emitRate: 75
+                lifeSpan: 80
+                particleScale: 1.0
+                particleEndScale: 0.3
             }
 
             // Qt Quick draws the round sprite, thus no image file is
