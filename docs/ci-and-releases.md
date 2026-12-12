@@ -13,6 +13,15 @@ the MSRV is the pinned toolchain, so `rust-toolchain.toml`, `rust-version`
 in `Cargo.toml` and the workflows' `dtolnay/rust-toolchain` refs move
 together.
 
+CI and the nightly legs run the tests with `cargo nextest run --profile
+ci`, which runs each test in its own process, four at a time.
+`taiki-e/install-action` installs nextest; `.config/nextest.toml` sets the
+lowest nextest version, the profiles and the time limits
+([test runner](../CONTRIBUTING.md#test-runner)).
+nextest runs no doctests, and the crates have none: each code block in a
+doc comment is `text` or `sh`. Locally, `cargo test` and `cargo nextest
+run` run the same tests.
+
 The Qt-free job also runs two tests in a release build, after the debug
 test run, which skips both: the pose solve's budget (posing the athlete and
 the ghost takes under 1 ms a frame on every sport, as the mean per frame of
@@ -26,8 +35,8 @@ The app is checked by three worker jobs and one aggregate job, and none of
 them waits for the Qt-free job: everything after `Change scope` starts at
 once.
 
-- `App walk (debug)` builds the app and runs the unit tests and the
-  `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest`
+- `App walk (debug)` builds the app and runs the unit tests (with the QML
+  component tests, on Qt's offscreen platform) and the `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest`
   binaries with the full walk and the phase shots off. It uploads
   `gate-log` and `screenshots`.
 - `App captures` runs `qml_runtime_gate` with the `captures` profile, the
@@ -63,8 +72,8 @@ whenever the walk writes one, also when it fails.
   check names, which blocks merging. Skip its steps instead.
 - Checks test exit codes, not output patterns. A check that greps a
   command's output for failure markers passes whenever the command never got
-  far enough to emit them: a `cargo test` compile error produces no
-  `test result: FAILED` lines. The one output grep in `tools/`
+  far enough to emit them: a compile error produces no failed-test
+  lines. The one output grep in `tools/`
   (`macos.sh`'s `otool | grep -F`) fails the build on the *presence* of a
   leak signature, not on the absence of a success marker.
 - CXX-Qt generates its C++ with `cxx-gen`, which Cargo resolves apart from

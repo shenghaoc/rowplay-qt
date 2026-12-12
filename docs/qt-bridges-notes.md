@@ -40,7 +40,7 @@ qrc path is the include path verbatim, so `include_bytes_qml!("../qml/Main.qml")
 registers `:/../qml/Main.qml`.
 
 Repro: `include_bytes_qml!("../../qml/RowPlay/Main.qml", "qt/qml")` from
-`crates/rowplay-app/src/main.rs`, then `load_qml_from_file("qrc:/qt/qml/RowPlay/Main.qml")`
+`crates/rowplay-app/src/lib.rs`, then `load_qml_from_file("qrc:/qt/qml/RowPlay/Main.qml")`
 fails to find the file.
 
 Workaround used: `build.rs` runs `rcc --binary --no-compress qml/rowplay.qrc`
@@ -940,6 +940,27 @@ that wants `qt.scenegraph.time.renderloop=true` without its user exporting
 (`eprintln!` on one monotonic clock), and an entry-measurement run exports
 `QSG_INFO=1`, `QSG_RENDER_TIMING=1` and `QT_MESSAGE_PATTERN` by hand. Asked for: `QApp::logging_filter_rules(&str)` and
 `QApp::message_pattern(&str)`, applied before the engine starts.
+
+## 27. No Qt Quick Test entry point (0.4.1)
+
+qtbridge 0.4.1 and cxx-qt-lib 0.10.0 do not bind `quick_test_main`, the C++
+function that starts Qt Quick Test. Its `char **argv` argument cannot cross
+CXX. qtbridge-rust has a `quicktest` crate with a host for it, but crates.io
+does not have the crate. A Git dependency on it brings a second
+`qtbridge-type-lib`, which Cargo refuses (`links = "qtbridge-type-lib"`)
+unless a `[patch]` replaces it with the crates.io copy.
+
+Repro: add `quicktest = { git = "https://github.com/qt/qtbridge-rust", rev =
+"cdd681c4efd0ccb9e670c407bf5b9a0e4962ecb3" }` to a crate that uses qtbridge
+0.4.1 from crates.io; `cargo metadata` fails with the `links` conflict.
+
+Workaround: ADR 0027, one test-only C++ function in
+`crates/rowplay-quicktest`. Asked for: `quicktest` on crates.io, or
+`quick_test_main(args: &[String], name: &str) -> i32` in qtbridge.
+
+Also: the `Class` option of `#[run_quick_test]` gives QML one object as a
+context property. It does not register a QML type; a test calls
+`QmlElement::register()` for each type before Qt Quick Test starts.
 
 ## What worked
 

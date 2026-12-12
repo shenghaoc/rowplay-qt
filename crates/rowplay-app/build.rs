@@ -1654,8 +1654,8 @@ fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) 
 /// Two entries cover both lives of the binary: the Qt install's `lib/` for
 /// `cargo run` / `cargo test` from the tree, and `@executable_path/../
 /// Frameworks` for the `.app` bundle, where `macdeployqt` copies the
-/// frameworks (Phase 9, `tools/package/macos.sh`). Bins and the crate's own
-/// test harness get them; the integration tests link no Qt.
+/// frameworks (Phase 9, `tools/package/macos.sh`). Every linked target gets
+/// them: the binary, the library's unit tests and the integration tests.
 fn emit_apple_rpaths() {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if target_os != "macos" {
@@ -1668,7 +1668,6 @@ fn emit_apple_rpaths() {
         qt_libs.display().to_string(),
         "@executable_path/../Frameworks".to_owned(),
     ] {
-        println!("cargo::rustc-link-arg-bins=-Wl,-rpath,{rpath}");
-        println!("cargo::rustc-link-arg-tests=-Wl,-rpath,{rpath}");
+        println!("cargo::rustc-link-arg=-Wl,-rpath,{rpath}");
     }
 }

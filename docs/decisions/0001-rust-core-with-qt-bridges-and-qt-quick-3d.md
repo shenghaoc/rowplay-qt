@@ -26,7 +26,8 @@ hand-written C++ code base to maintain.
 - **No hand-written C++ in this repository.** If a feature needs a C++-only Qt
   API (for example subclassing `QQuick3DGeometry` or `QQuick3DTextureData`),
   stop and write an ADR with options (asset baking, a QML-only alternative, a
-  CXX-Qt island) instead of quietly adding C++.
+  CXX-Qt island) instead of quietly adding C++. The one exception is a
+  test-only function that starts Qt Quick Test (ADR 0027).
 
 ## Consequences
 

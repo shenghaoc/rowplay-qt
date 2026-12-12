@@ -17,7 +17,8 @@ Gatekeeper and Windows SmartScreen warn on first launch.
   `crates/rowplay-platform`).
 - **Qt Bridges for Rust** (`qtbridge`, public beta) exposes Rust objects to
   **QML / Qt Quick**; **Qt Quick 3D** renders the replay and **Qt Graphs** the
-  charts, on **Qt 6.12**. No hand-written C++.
+  charts, on **Qt 6.12**. No hand-written C++ in the app (ADR 0027 has the
+  one test-only exception).
 - The owner's earlier implementations,
   [rowplay](https://github.com/shenghaoc/rowplay) (web) and
   [rowplay-studio](https://github.com/shenghaoc/rowplay-studio) (native
@@ -348,8 +349,9 @@ item of the application menu.
 crates/rowplay-core/       pure domain logic; no Qt, no I/O beyond parsing byte slices
 crates/rowplay-platform/   services behind traits with mocks: token store, cache, Concept2 client, preferences, sync, paths
 crates/rowplay-viewmodel/  Qt-free UI logic: navigation state, locale date display, settings options, screen view models
-crates/rowplay-app/        the binary: qtbridge backend objects, QML shell, Qt Quick 3D (build.rs runs rcc + lrelease)
+crates/rowplay-app/        the app (a library and its binary): qtbridge backend objects, QML shell, Qt Quick 3D (build.rs runs rcc + lrelease)
 crates/rowplay-fixtures/   dev-only loader for tests/fixtures
+crates/rowplay-quicktest/  dev-only: Qt Quick Test (quick_test_main) for the QML component tests
 crates/xtask/              dev tasks (cargo xtask): launch-check, the Blender pipeline runner, hero-fit
 qml/                       QML modules (RowPlay/qmldir, Main.qml, Theme/Tr singletons, screens) + rowplay.qrc
 assets/                    vendored .glb / textures / icon with provenance (ASSET_PROVENANCE.md)

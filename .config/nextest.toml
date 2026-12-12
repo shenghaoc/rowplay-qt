@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# cargo-nextest configuration. CI runs `cargo nextest run --profile ci`;
+# `--profile local` is the same with the machine's CPU count.
+nextest-version = "0.9.151"
+
+[profile.default]
+retries = 0
+fail-fast = false
+test-threads = "num-cpus"
+# Mark a test slow at 60 s and end it at 120 s. The slowest ordinary tests
+# (rowplay-viewmodel's athlete_checks) take up to 57 s on a 12-thread
+# Windows laptop with other builds running, and their whole binary 40 s in
+# CI. nextest ends the test's process
+# group (Unix) or job object (Windows), thus also a QML test's child
+# process. This is the only limit on a hung test.
+slow-timeout = { period = "60s", terminate-after = 2 }
+
+[profile.local]
+inherits = "default"
+
+[profile.ci]
+inherits = "default"
+# GitHub-hosted Linux and Windows runners have four vCPUs.
+test-threads = 4
+
+# The gate walk: 92 s in CI's full walk, 70 s in the captures walk and up
+# to 59 s in the nightly native walks. Slow at 120 s, ended at 360 s.
+[[profile.default.overrides]]
+filter = 'binary(qml_runtime_gate) & test(=shell_walk_produces_no_qml_runtime_errors)'
+slow-timeout = { period = "120s", terminate-after = 3 }
