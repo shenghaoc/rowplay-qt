@@ -1610,7 +1610,6 @@ ApplicationWindow {
         }
     }
 
-    property bool gateAwaitingSync: false
     // The entry profile (ROWPLAY_GATE_PROFILE=entry, issue #67): after each
     // Replay press the walk holds until eight frames have been presented
     // since the press (the trace logs the first eight), bounded at 60 s so a
@@ -2066,12 +2065,6 @@ ApplicationWindow {
                 root.gateLodNext()
                 return
             }
-            if (root.gateAwaitingSync) {
-                if (Sync.isRunning || Settings.signingOut) {
-                    return
-                }
-                root.gateAwaitingSync = false
-            }
             if (root.gateAwaitingBench) {
                 var rs = detailColumn.children[3]
                 if (rs && !rs.benchCollecting) {
@@ -2261,98 +2254,7 @@ ApplicationWindow {
             case 13: root.grabScreen("detail"); break
             case 22: Library.clearSelection(); root.showSettings(); break
             case 23: root.screenIndex = 0; break
-            case 24:
-                if (Settings.syncMockMode) {
-                    // End-to-end worker-thread sync against the deterministic
-                    // mock client: demo mode off, start, wait, verify. The
-                    // mock mode syncs without a token, so the first sync
-                    // leaves cached workouts and no token (issue #188); the
-                    // token comes at step 31.
-                    Settings.setDemoModeEnabled(false)
-                    Sync.refresh()
-                }
-                break
-            case 25:
-                if (Settings.syncMockMode) {
-                    root.gateAwaitingSync = true
-                    Sync.start()          // incremental
-                }
-                break
-            case 26: case 27: case 28: case 29: case 30:
-                break   // unreachable while a sync runs
-            case 31:
-                if (Settings.syncMockMode) {
-                    Library.reload()
-                    console.log("gate sync:", Sync.statusId,
-                                "added", Sync.statusAdded,
-                                "skipped", Sync.statusSkipped,
-                                "total", Sync.statusTotal,
-                                "library", Library.totalCount,
-                                Library.isDemoLibrary ? "demo" : "cache")
-                    // Cached workouts and no token, as after a keychain that
-                    // lost the token (issue #188): Settings still offers to
-                    // delete them.
-                    console.log("gate cached without token:", "token", Settings.hasToken,
-                                "delete offered", settingsScreen.accountDeleteOffered)
-                    // The token is for the log out at step 43 to remove; the
-                    // mock mode keeps it in memory, never in the keychain.
-                    Settings.saveToken("rowplay-gate-token")
-                    console.log("gate token:", Settings.hasToken)
-                    // Second pass over the now-caught-up library: an
-                    // incremental sync must fetch nothing.
-                    root.gateAwaitingSync = true
-                    Sync.start()
-                }
-                break
-            case 32: case 33: case 34: case 35: case 36: case 37:
-                break   // unreachable while a sync runs
-            case 38:
-                if (Settings.syncMockMode) {
-                    Library.reload()
-                    console.log("gate resync:", Sync.statusId,
-                                "added", Sync.statusAdded,
-                                "skipped", Sync.statusSkipped,
-                                "library", Library.totalCount)
-                    // Full mode re-downloads everything.
-                    root.gateAwaitingSync = true
-                    Sync.startFull()
-                }
-                break
-            case 39: case 40: case 41: case 42:
-                break   // unreachable while a sync runs
-            case 43:
-                if (Settings.syncMockMode) {
-                    Library.reload()
-                    console.log("gate full:", Sync.statusId,
-                                "added", Sync.statusAdded,
-                                "skipped", Sync.statusSkipped,
-                                "library", Library.totalCount)
-                    // Log out in the middle of a fourth sync (issue #77): the
-                    // sync is cancelled, then the cache emptied, then the
-                    // token removed; the walk holds until the shell is back
-                    // in the signed-out state.
-                    Sync.startFull()
-                    Settings.setDemoModeEnabled(true)
-                    Settings.logOut()
-                    console.log("gate logout begins:",
-                                "sync", Sync.isRunning ? "running" : "idle",
-                                "canSync", Sync.canSync,
-                                "signingOut", Settings.signingOut)
-                    root.gateAwaitingSync = true
-                }
-                break
-            case 44:
-                if (Settings.syncMockMode) {
-                    console.log("gate logout:", Settings.statusTextId,
-                                "token", Settings.hasToken,
-                                "library", Library.totalCount,
-                                Library.isDemoLibrary ? "demo" : "cache",
-                                "sync", Sync.isRunning ? "running" : "idle",
-                                "status", JSON.stringify(Sync.statusId),
-                                "total", Sync.statusTotal)
-                }
-                Library.toggleSort(3)                    // pace ascending
-                break
+            case 44: Library.toggleSort(3); break        // pace ascending
             // The date range through the sidebar's fields: a range typed
             // and committed with Tab (real key events, issue #143), then
             // cleared at step 47.

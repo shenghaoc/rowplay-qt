@@ -101,7 +101,7 @@ pub const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=114;
 /// Step numbers that have no step in `Main.qml`, as first and last of each
 /// run: the walk passes over them. A check of one screen's logic is a QML
 /// test, not a gate step (CONTRIBUTING.md, "QML component tests").
-pub const NO_STEP: &[(u32, u32)] = &[(14, 21), (46, 46), (230, 231)];
+pub const NO_STEP: &[(u32, u32)] = &[(14, 21), (24, 43), (46, 46), (230, 231)];
 
 /// Whether `Main.qml` has no step numbered `number`.
 fn has_no_step(number: u32) -> bool {

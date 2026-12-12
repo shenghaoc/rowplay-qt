@@ -671,13 +671,16 @@ token. Log out now does what it says, like the web's delete-and-sign-out flow:
 - `Settings.logOut` runs it on a worker thread; on the outcome the shell
   resets `Sync`, `Live`, `Replay` and `Library` to the signed-out state
   without a restart. Preferences, demo mode included, are kept.
-- The gate walk logs out in the middle of a fourth mock sync and checks the
-  signed-out shell and the empty database file.
+- The QML test `tst_sync_and_account.qml` logs out in the middle of a mock
+  sync and checks the signed-out state, the empty cache and that the next
+  sync downloads every workout again. `tests/sqlite_sync.rs` runs a mock
+  sync through the app into a SQLite file and checks that the log out
+  leaves the file with no workout and no sync checkpoint.
 - Cached workouts can outlive the token: an unavailable keychain keeps it in
   memory only, and its entry can be removed outside the app. Log out shows
   only with a token, so Settings then offers the web's delete section
   (`settings.deleteTitle`), which runs the same `Settings.logOut` (issue
-  #188, 2026-12-06). The gate walk's first mock sync runs without a token
+  #188, 2026-12-06). The QML test's first mock sync runs without a token
   and checks that the delete is offered.
 
 Mapping and divergences: [source map, "Sign-out"](source-map.md#sign-out-issue-77).
