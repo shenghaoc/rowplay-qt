@@ -1,35 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Privacy guards: the Concept2 share-link check and log redaction.
+//! The Concept2 share-link check and the log redaction.
 //!
-//! [`is_publicly_shareable`] ports the web app's `src/lib/privacy.ts`.
-//! [`redact`] ports the web app's `src/lib/server/logger.ts` and merges in the
-//! extra patterns rowplay-studio added in `PrivacySafeLogger.swift` (cookie
-//! headers, JSON credential keys, form credentials, large JSON arrays) plus
-//! Studio's 16 KiB input bound. Every code path that logs user data must go
-//! through [`redact`] or [`PrivacySafeLogger`].
+//! All code that logs user data must use [`redact`] or [`PrivacySafeLogger`].
 
 use std::fmt::Display;
 use std::sync::LazyLock;
 
 use regex::Regex;
 
-/// Concept2 logbook privacy level that makes a workout publicly visible.
+/// The Concept2 privacy level that makes a workout public.
 const PUBLIC_PRIVACY: &str = "everyone";
 
-/// Redaction marker substituted for sensitive content.
+/// The text that replaces sensitive content.
 pub const REDACTED: &str = "[REDACTED]";
 
-/// Inputs longer than this (in characters) are truncated before the regex pass
-/// to keep redaction linear on hostile payloads.
+/// The maximum input length, in characters. [`redact`] truncates longer input
+/// before the regex pass, so that hostile input cannot make it slow.
 pub const MAX_REDACT_INPUT_CHARS: usize = 16_384;
 const TRUNCATED_MARKER: &str = " [TRUNCATED]";
 
-/// Whether a workout may be exposed through a public share link.
+/// Returns true if a public share link can show the workout.
 ///
-/// Fail closed: a public link is allowed ONLY when the Concept2 `privacy`
-/// value is exactly `everyone` (trimmed, case-insensitive). Narrower levels
-/// (`logged_in`, `partners`, `private`) and absent or unrecognised values are
-/// non-public, so rowplay never overrides the athlete's stated preference.
+/// A public link is permitted only if the trimmed Concept2 `privacy` value is
+/// `everyone`, in upper or lower case. All other values, and no value, are
+/// not public, thus the athlete's preference always applies.
 #[must_use]
 pub fn is_publicly_shareable(privacy: Option<&str>) -> bool {
     privacy.is_some_and(|value| value.trim().eq_ignore_ascii_case(PUBLIC_PRIVACY))
@@ -42,31 +36,31 @@ struct RedactionRule {
 
 static RULES: LazyLock<Vec<RedactionRule>> = LazyLock::new(|| {
     let specs: [(&str, &str); 11] = [
-        // Concept2 API token: 32+ character hex string.
+        // A Concept2 API token: a hex string of 32 characters or more.
         (r"(?i)\b[a-f0-9]{32,}\b", REDACTED),
-        // Sealed web cookies (web logger.ts).
+        // The sealed session cookies.
         (r"(?i)rp_tok=[^;]+", REDACTED),
         (r"(?i)session=[^;]+", REDACTED),
-        // Authorization: Bearer … header.
+        // An `Authorization: Bearer` header.
         (r"(?i)Authorization:\s*Bearer\s+\S+", REDACTED),
-        // SESSION_SECRET env value (web logger.ts).
         (r"(?i)SESSION_SECRET[=:]\s*\S+", REDACTED),
-        // Cookie headers (Studio).
+        // The cookie headers.
         (r"(?i)(Cookie|Set-Cookie):\s*[^\n]+", "${1}: [REDACTED]"),
-        // Credential values in JSON: keep the key, replace only the value.
+        // A credential in JSON. The key stays and the value goes.
         (
             r#"(?i)("(?:token|access_token|refresh_token|id_token|client_secret|password)"\s*:\s*")(?:\\.|[^"\\])*(")"#,
             "${1}[REDACTED]${2}",
         ),
-        // Query/form credentials: token=…, access_token=… .
+        // A credential in a query or a form, for example `token=`.
         (
             r"(?i)\b(token|access_token|refresh_token|id_token|client_secret|password)\s*=\s*[^\s&]+",
             "${1}=[REDACTED]",
         ),
-        // Full workout payloads: JSON object or array over 100 units, one level of nesting.
+        // A workout payload: a JSON object or array of 100 units or more, with
+        // one level of nesting.
         (r"\{(?:[^{}]|\{[^{}]*\}){100,}\}", REDACTED),
         (r"\[(?:[^\[\]]|\[[^\[\]]*\]){100,}\]", REDACTED),
-        // Multi-line debug dumps of workout detail (web logger.ts).
+        // A debug dump of workout detail on many lines.
         (
             r"(?i)workoutDetail:\s*\{[\s\S]*?\b(?:strokes|splits)\b[\s\S]*?\}",
             REDACTED,
@@ -81,11 +75,10 @@ static RULES: LazyLock<Vec<RedactionRule>> = LazyLock::new(|| {
         .collect()
 });
 
-/// Redact sensitive content from a string.
+/// Replaces the sensitive content of a string with [`REDACTED`].
 ///
-/// Applies every known sensitive pattern, replacing matches with
-/// [`REDACTED`]. Idempotent — safe to call on already-redacted strings. Input
-/// beyond [`MAX_REDACT_INPUT_CHARS`] characters is truncated and marked.
+/// A second call on the result changes nothing. The function truncates and
+/// marks input of more than [`MAX_REDACT_INPUT_CHARS`] characters.
 #[must_use]
 pub fn redact(input: &str) -> String {
     let mut result: String = if input.chars().count() > MAX_REDACT_INPUT_CHARS {
@@ -104,14 +97,13 @@ pub fn redact(input: &str) -> String {
     result
 }
 
-/// Redact any displayable value (errors, numbers, …) via its `Display` form.
+/// Redacts the `Display` text of a value.
 #[must_use]
 pub fn redact_display(value: &dyn Display) -> String {
     redact(&value.to_string())
 }
 
-/// Join a message and arguments after redacting each of them (Studio
-/// `formatPrivacySafeLogMessage`).
+/// Redacts a message and each argument, then joins them with spaces.
 #[must_use]
 pub fn format_privacy_safe_log_message(message: &str, args: &[&dyn Display]) -> String {
     let mut parts = Vec::with_capacity(args.len() + 1);
@@ -120,19 +112,19 @@ pub fn format_privacy_safe_log_message(message: &str, args: &[&dyn Display]) -> 
     parts.join(" ")
 }
 
-/// Severity of a privacy-safe log line.
+/// The severity of a log line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LogLevel {
-    /// Something expected happened that is worth recording once.
+    /// An expected event.
     Info,
-    /// Something is degraded but recoverable.
+    /// A fault from which the app can recover.
     Warn,
-    /// Something failed.
+    /// A failure.
     Error,
 }
 
 impl LogLevel {
-    /// Upper-case label.
+    /// Returns the label in upper case.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -143,26 +135,25 @@ impl LogLevel {
     }
 }
 
-/// Destination for already-redacted log lines. The core crate performs no I/O;
-/// the platform crate supplies the real sink.
+/// The destination of redacted log lines.
 ///
-/// Sinks are shared across threads (a backend object logs from whichever thread
-/// drives it), so implementations must be `Send + Sync`. Both the stderr sink
-/// and the in-memory test sink are.
+/// The core crate does no I/O, thus the platform crate supplies the sink. A
+/// backend object logs from the thread that calls it, thus a sink must be
+/// `Send + Sync`.
 pub trait LogSink: Send + Sync {
-    /// Receive one redacted line.
+    /// Receives one redacted line.
     fn write(&self, level: LogLevel, category: &str, message: &str);
 }
 
-/// Logger that redacts every message and argument before handing the line to
-/// its sink (web `createLogger`, Studio `PrivacySafeLogger`).
+/// A logger that redacts each message and argument before it gives the line
+/// to its sink.
 pub struct PrivacySafeLogger<'a> {
     category: String,
     sink: &'a dyn LogSink,
 }
 
 impl<'a> PrivacySafeLogger<'a> {
-    /// Create a logger for a category (`sync`, `token`, `cache`, …).
+    /// Makes a logger for a category, for example `sync`, `token` or `cache`.
     pub fn new(category: impl Into<String>, sink: &'a dyn LogSink) -> Self {
         PrivacySafeLogger {
             category: category.into(),
@@ -170,7 +161,7 @@ impl<'a> PrivacySafeLogger<'a> {
         }
     }
 
-    /// Log an error with redacted arguments.
+    /// Logs an error with redacted arguments.
     pub fn error(&self, message: &str, args: &[&dyn Display]) {
         self.sink.write(
             LogLevel::Error,
@@ -179,7 +170,7 @@ impl<'a> PrivacySafeLogger<'a> {
         );
     }
 
-    /// Log an informational line with redacted arguments.
+    /// Logs an information line with redacted arguments.
     pub fn info(&self, message: &str, args: &[&dyn Display]) {
         self.sink.write(
             LogLevel::Info,
@@ -188,7 +179,7 @@ impl<'a> PrivacySafeLogger<'a> {
         );
     }
 
-    /// Log a warning with redacted arguments.
+    /// Logs a warning with redacted arguments.
     pub fn warn(&self, message: &str, args: &[&dyn Display]) {
         self.sink.write(
             LogLevel::Warn,
@@ -198,14 +189,14 @@ impl<'a> PrivacySafeLogger<'a> {
     }
 }
 
-/// In-memory sink for tests.
+/// A sink in memory, for tests.
 #[derive(Debug, Default)]
 pub struct MemorySink {
     lines: std::sync::Mutex<Vec<(LogLevel, String, String)>>,
 }
 
 impl MemorySink {
-    /// Lines received so far as `(level, category, message)`.
+    /// Returns the received lines as `(level, category, message)`.
     #[must_use]
     pub fn lines(&self) -> Vec<(LogLevel, String, String)> {
         self.lines.lock().expect("sink lock").clone()
@@ -226,8 +217,6 @@ impl LogSink for MemorySink {
 mod tests {
     use super::*;
 
-    // --- web privacy.test.ts / Studio PrivacyRedactionTests -----------------
-
     #[test]
     fn only_everyone_is_shareable() {
         assert!(is_publicly_shareable(Some("everyone")));
@@ -243,8 +232,6 @@ mod tests {
         assert!(is_publicly_shareable(Some("EVERYONE")));
         assert!(is_publicly_shareable(Some("Everyone")));
     }
-
-    // --- web logger.test.ts -------------------------------------------------
 
     #[test]
     fn returns_value_unchanged_when_nothing_matches() {
@@ -275,8 +262,6 @@ mod tests {
         assert!(!result.contains("strokes"));
         assert_eq!(redact_display(&42), "42");
     }
-
-    // --- Studio PrivacySafeLoggerTests --------------------------------------
 
     #[test]
     fn redacts_hex_tokens() {

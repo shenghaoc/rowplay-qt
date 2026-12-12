@@ -1,35 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Ghost "sources" for replay comparison (web `replay/sources.ts`, Studio
-//! `ReplayRival*`): a constant pace, or an uploaded CSV / TCX / FIT trace.
-//! Each resolves to a `Vec<Stroke>` that the replay renders in the ghost lane
-//! via `sample_at`.
+//! Ghost sources for the replay: a constant pace, or a CSV, TCX or FIT
+//! trace. Each source gives a `Vec<Stroke>`.
 //!
-//! The web decodes in the browser (`DOMParser`, `DataView`, `File`); here the
-//! parsers consume byte slices with Studio's hardening — bounded file size
-//! and sample count, quoted CSV read by the `csv` crate, a namespace-insensitive
-//! TCX reader over `quick-xml` that rejects DTDs, and FIT decoded by
-//! `fitparser`, which also checks the file's CRCs — plus Studio's trace
-//! normalisation (sort, one sample per timestamp, no backward distance,
-//! zero-based time). No I/O: the platform layer reads the bytes.
+//! The parsers read byte slices and do no I/O. They limit the file size and
+//! the sample count. The libraries are:
+//!
+//! - `csv` for CSV.
+//! - `quick-xml` for TCX. The TCX decoder rejects a DTD.
+//! - `fitparser` for FIT. It also does a check of the CRCs of the file.
 
 use crate::formatting::pace_to_watts_for_sport;
 use crate::models::{Sport, Stroke};
 
-/// Rival files are rejected above this size (Studio: 25 MiB).
+/// Maximum size of a rival file.
 pub const MAXIMUM_FILE_SIZE_BYTES: usize = 25 * 1024 * 1024;
-/// Rival traces are rejected above this many usable samples.
+/// Maximum number of usable samples in a rival trace.
 pub const MAXIMUM_ACCEPTED_SAMPLES: usize = 200_000;
 
-/// Errors from rival file import. Messages never include paths or contents.
+/// Import errors. The messages contain no paths and no file contents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum RivalParseError {
     /// Input above [`MAXIMUM_FILE_SIZE_BYTES`].
     #[error("rival file exceeds the 25 MiB size limit")]
     FileTooLarge,
-    /// The bytes could not be decoded as text.
+    /// The bytes are not text.
     #[error("could not read the selected rival file")]
     Unreadable,
-    /// No usable samples survived normalisation.
+    /// No usable samples.
     #[error("no usable samples found in the selected file")]
     UnsupportedOrEmpty,
     /// Fewer than two usable samples.
@@ -38,23 +35,20 @@ pub enum RivalParseError {
     /// More than [`MAXIMUM_ACCEPTED_SAMPLES`] usable samples.
     #[error("rival file exceeds the maximum sample count")]
     TooManySamples,
-    /// Structurally broken payload (unbalanced markup, bad FIT header, …).
+    /// Malformed payload.
     #[error("rival file is malformed or truncated")]
     Malformed,
 }
 
-/// A parsed rival trace plus its display file name (last path component
-/// only — never a full path).
+/// A parsed rival trace and its display file name.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParsedTrace {
-    /// Normalised ghost stroke array.
+    /// Normalised ghost strokes.
     pub strokes: Vec<Stroke>,
-    /// Display file name (last path component only).
+    /// Last path component only.
     pub file_name: String,
 }
 
-/// Intermediate sample shared by the format decoders before common
-/// validation, ordering and pace/power derivation.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct RawSample {
     t: f64,
@@ -67,10 +61,8 @@ struct RawSample {
 
 // ── constant pace ────────────────────────────────────────────────────────────
 
-/// A flat-pace pacer ghost over `total_distance` (web `constantPaceGhost` /
-/// Studio `constantPaceStrokes`). Two points suffice because `sample_at`
-/// interpolates linearly between samples; watts use the sport's PM basis
-/// (BikeErg divisor 8).
+/// Returns a constant-pace ghost across `total_distance`. Two points are
+/// sufficient because `sample_at` interpolates linearly.
 #[must_use]
 pub fn constant_pace_strokes(pace_per_500m: f64, total_distance: f64, sport: Sport) -> Vec<Stroke> {
     if !is_valid_positive_finite(pace_per_500m) || !is_valid_positive_finite(total_distance) {
@@ -108,7 +100,7 @@ pub fn constant_pace_strokes(pace_per_500m: f64, total_distance: f64, sport: Spo
     ]
 }
 
-/// The web's rower-basis name for [`constant_pace_strokes`].
+/// [`constant_pace_strokes`] for the rower.
 #[must_use]
 pub fn constant_pace_ghost(pace_per_500m: f64, total_distance: f64) -> Vec<Stroke> {
     constant_pace_strokes(pace_per_500m, total_distance, Sport::Rower)
@@ -120,8 +112,8 @@ fn is_valid_positive_finite(value: f64) -> bool {
 
 // ── dispatch + normalisation ────────────────────────────────────────────────
 
-/// Parse rival file bytes using content detection first, then extension
-/// hints (Studio `ReplayRivalFileParser.parse`).
+/// Parses a rival file. The content selects the decoder before the
+/// extension does.
 pub fn parse_rival_file(data: &[u8], file_name: &str) -> Result<ParsedTrace, RivalParseError> {
     if data.len() > MAXIMUM_FILE_SIZE_BYTES {
         return Err(RivalParseError::FileTooLarge);
@@ -131,7 +123,6 @@ pub fn parse_rival_file(data: &[u8], file_name: &str) -> Result<ParsedTrace, Riv
         .rsplit_once('.')
         .map_or_default(|(_, ext)| ext.to_lowercase());
 
-    // A recognized payload is stronger evidence than a filename hint.
     let raw = if fit::has_plausible_signature(data) {
         fit::parse(data, MAXIMUM_ACCEPTED_SAMPLES)?
     } else if tcx::looks_like_tcx(data) {
@@ -151,7 +142,7 @@ pub fn parse_rival_file(data: &[u8], file_name: &str) -> Result<ParsedTrace, Riv
     })
 }
 
-/// Last path component only (`/` and `\` separators); never a full path.
+/// Last path component (`/` and `\` separators).
 fn last_path_component(file_name: &str) -> String {
     let trimmed = file_name.trim();
     match trimmed.rsplit(['/', '\\']).next() {
@@ -160,11 +151,9 @@ fn last_path_component(file_name: &str) -> String {
     }
 }
 
-/// Common normalisation (Studio `ReplayRivalFileParser.finalize`): keep
-/// finite, non-negative samples; sort by time (ties: farthest distance, then
-/// input order); keep one deterministic sample per timestamp; drop backward
-/// distance; re-base time to the first sample; resolve pace from deltas when
-/// missing and watts from pace.
+/// Normalises the samples: sorts by time, keeps one sample for each
+/// timestamp, drops a distance that decreases, starts the time at zero, and
+/// calculates a missing pace.
 fn finalize(mut raw: Vec<RawSample>) -> Result<Vec<Stroke>, RivalParseError> {
     let mut points: Vec<(usize, RawSample)> = Vec::with_capacity(raw.len());
     for (offset, sample) in raw.drain(..).enumerate() {
@@ -175,7 +164,7 @@ fn finalize(mut raw: Vec<RawSample>) -> Result<Vec<Stroke>, RivalParseError> {
     points.sort_by(|(offset_a, a), (offset_b, b)| {
         a.t.partial_cmp(&b.t)
             .unwrap_or(std::cmp::Ordering::Equal)
-            // Farthest distance first so the dedupe below keeps it.
+            // Farthest distance first: the dedupe below keeps it.
             .then_with(|| b.d.partial_cmp(&a.d).unwrap_or(std::cmp::Ordering::Equal))
             .then_with(|| offset_a.cmp(offset_b))
     });
@@ -276,10 +265,8 @@ fn finalize(mut raw: Vec<RawSample>) -> Result<Vec<Stroke>, RivalParseError> {
 
 // ── CSV ─────────────────────────────────────────────────────────────────────
 
-/// CSV traces with flexible column detection (web `parseCsv` + Studio's
-/// strict clock parsing). The rows are read by the `csv` crate (RFC 4180:
-/// quoted commas and line breaks, doubled quotes), which owns the quoting
-/// and the byte order mark: nothing here reads a quote before it does.
+/// CSV decoder that finds columns by header name. The `csv` crate reads the
+/// rows (RFC 4180). It alone reads the quotes and the byte order mark.
 mod csv {
     use std::borrow::Cow;
 
@@ -290,8 +277,6 @@ mod csv {
         parse_text(&text, sample_limit)
     }
 
-    /// UTF-8 with a Latin-1 fallback, so any byte stream decodes (web
-    /// `file.text()`; Studio's UTF-8/ISO-Latin-1 ladder).
     fn decode_text(data: &[u8]) -> String {
         String::from_utf8_lossy(data).into_owned()
     }
@@ -315,14 +300,14 @@ mod csv {
 
         for row in reader.records() {
             let columns = row.map_err(|_| RivalParseError::Malformed)?;
-            // Blank rows are skipped (the reader already skips empty lines).
+            // Skip a blank row. The reader skips an empty line itself.
             if columns.len() <= 1 && columns.iter().all(str::is_empty) {
                 continue;
             }
             if !did_read_header {
                 let header: Vec<String> = columns.iter().map(|c| c.trim().to_lowercase()).collect();
-                // Prefer exact/token matches so "timestamp" does not steal
-                // elapsed time and "parameter" does not steal distance.
+                // Exact and token matches first: "timestamp" is not the elapsed
+                // time and "parameter" is not the distance.
                 ti = find_header(
                     &header,
                     &["elapsed", "elapsedtime", "seconds", "timer", "time"],
@@ -420,8 +405,8 @@ mod csv {
         Ok(out)
     }
 
-    /// Studio's reader also ends a row on the other Unicode line breaks;
-    /// the `csv` crate ends one on `\n`, `\r` and `\r\n` only.
+    /// Changes the other Unicode line breaks to `\n`, because the `csv` crate
+    /// ends a row only on `\n`, `\r` and `\r\n`.
     fn normalise_line_breaks(text: &str) -> Cow<'_, str> {
         const OTHER_BREAKS: [char; 5] = ['\u{0b}', '\u{0c}', '\u{85}', '\u{2028}', '\u{2029}'];
         if text.contains(OTHER_BREAKS) {
@@ -431,8 +416,7 @@ mod csv {
         }
     }
 
-    /// Numeric seconds, or an "M:SS(.t)" / "H:MM:SS" clock string (web
-    /// `parseClock` with Studio's strict field validation).
+    /// Parses seconds, or an "M:SS(.t)" or "H:MM:SS" clock string.
     fn parse_clock(value: Option<&str>) -> f64 {
         let Some(value) = value else { return f64::NAN };
         let text = value.trim();
@@ -455,8 +439,8 @@ mod csv {
                     _ => return f64::NAN,
                 }
             }
-            // All components but the last must be integral; seconds < 60;
-            // minutes < 60 in the H:MM:SS form.
+            // Only the last part can have a fraction. Seconds are less than 60.
+            // In H:MM:SS the minutes are less than 60.
             if parts[..parts.len() - 1].iter().any(|p| p.trunc() != *p) {
                 return f64::NAN;
             }
@@ -500,8 +484,7 @@ mod csv {
         }
     }
 
-    /// European decimal commas vs dots, thousand separators
-    /// (Studio `normalizedNumberString`).
+    /// Normalises decimal commas and thousand separators.
     fn normalized_number_string(value: &str) -> String {
         let trimmed = value.trim();
         if trimmed.is_empty() {
@@ -510,7 +493,7 @@ mod csv {
         let has_dot = trimmed.contains('.');
         let has_comma = trimmed.contains(',');
         if has_dot && has_comma {
-            // The later separator is the decimal one.
+            // The last separator is the decimal separator.
             let last_dot = trimmed.rfind('.').expect("has dot");
             let last_comma = trimmed.rfind(',').expect("has comma");
             if last_comma > last_dot {
@@ -534,8 +517,8 @@ mod csv {
         trimmed.to_string()
     }
 
-    /// Exact match first, then token match; rejects columns that also carry
-    /// disambiguating tokens (e.g. `timestamp` when looking for `time`).
+    /// Exact match, then token match. Rejects a column with a rejected token,
+    /// for example `timestamp` for `time`.
     fn find_header(header: &[String], names: &[&str], rejected_tokens: &[&str]) -> isize {
         for name in names {
             if let Some(index) = header.iter().position(|column| column == name) {
@@ -578,11 +561,9 @@ mod csv {
 
 // ── TCX (Garmin Training Center XML) ────────────────────────────────────────
 
-/// Namespace-insensitive TCX decoder over `quick-xml`'s event reader, which
-/// expands no entities beyond XML's own and never reads a DTD. On top of it,
-/// Studio's structural hardening: a DOCTYPE, a second root or an unclosed
-/// element fails the file. Timezone-less ISO timestamps are UTC (web
-/// behaviour).
+/// TCX decoder on the event reader of `quick-xml`. It ignores namespaces.
+/// The reader expands only the XML entities and never reads a DTD. A
+/// DOCTYPE, a second root or an unclosed element fails the file.
 mod tcx {
     use quick_xml::Reader;
     use quick_xml::events::Event;
@@ -594,8 +575,7 @@ mod tcx {
     pub fn looks_like_tcx(data: &[u8]) -> bool {
         let probe: String = data.iter().take(4096).map(|&b| b as char).collect();
         let probe = probe.trim_start_matches('\u{feff}').to_lowercase();
-        // Local-name style matching also catches prefixed roots
-        // (`<t:TrainingCenterDatabase>`).
+        // Also matches a prefixed root (`<t:TrainingCenterDatabase>`).
         probe.contains("trainingcenterdatabase") || probe.contains("trackpoint")
     }
 
@@ -729,8 +709,7 @@ mod tcx {
         }
     }
 
-    /// ISO-8601 with offset / `Z`, plus the naive-as-UTC fallback (web
-    /// `parseTcx`'s regex + `parseInstantMillis`).
+    /// Parses ISO 8601. A timestamp without a timezone is UTC.
     fn seconds_since_epoch(text: &str) -> Option<f64> {
         let trimmed = text.trim();
         if trimmed.is_empty() {
@@ -772,10 +751,11 @@ mod tcx {
         Ignored,
     }
 
-    /// The document as the tokens the trackpoint reader needs: element names
-    /// are lowercased local names (prefix stripped), text has XML's
-    /// predefined and character references resolved, and comments,
-    /// processing instructions and the declaration are ignored.
+    /// Gives the document as the tokens that the trackpoint reader uses:
+    ///
+    /// - An element name is the lowercase local name, without the prefix.
+    /// - Text has the predefined and character references resolved.
+    /// - Comments, processing instructions and the declaration are ignored.
     struct Scanner<'a> {
         reader: Reader<&'a [u8]>,
     }
@@ -793,7 +773,6 @@ mod tcx {
                 .read_event()
                 .map_err(|_| RivalParseError::Malformed)?;
             Ok(Some(match event {
-                // Studio refuses any DTD outright.
                 Event::DocType(_) => return Err(RivalParseError::Malformed),
                 Event::Start(start) => Token::Open {
                     name: start.local_name().as_ref().to_lowercase(),
@@ -815,8 +794,8 @@ mod tcx {
                             .map(str::to_owned),
                         Err(_) => None,
                     };
-                    // Any other reference stays as written, so the field it
-                    // sits in reads as text, not a number.
+                    // Keep a different reference as written. Thus its field
+                    // reads as text, not as a number.
                     Token::Text(resolved.unwrap_or_else(|| format!("&{};", &*reference)))
                 }
                 Event::Eof => return Ok(None),
@@ -826,25 +805,25 @@ mod tcx {
     }
 }
 
-// ── FIT (binary; decoded by `fitparser`) ────────────────────────────────────
+// ── FIT (binary, `fitparser`) ───────────────────────────────────────────────
 
-/// FIT record messages for rivals (web `parseFit`). `fitparser` decodes the
-/// file against the FIT profile: headers and both CRCs, definitions in either
-/// byte order, developer fields, invalid-value sentinels, scaling, components
-/// and compressed timestamps. This module sniffs the header, bounds the
-/// sample count and picks the record fields a rival trace uses. It keeps
-/// four rules of its own:
+/// Decoder for FIT record messages. `fitparser` decodes the file with the FIT
+/// profile: the headers, the CRCs, the definitions in the two byte orders,
+/// the developer fields, the invalid values, the scale, the components and
+/// the compressed timestamps. This module does a check of the header, limits
+/// the sample count and selects the record fields. It has these rules of its
+/// own:
 ///
-/// - `fitparser` is given each file's declared data section and no more, so
-///   a message that crosses the declared end fails the file;
-/// - a developer field never stands in for a native one;
-/// - a compressed timestamp needs a full timestamp before it, and field 253
-///   is one only when `fitparser` decodes it as a timestamp;
-/// - a record's native `enhanced_speed` comes before its `speed`.
+/// - `fitparser` gets only the declared data section of each file. Thus a
+///   message that goes past the declared end fails the file.
+/// - A developer field never replaces a native field.
+/// - A compressed timestamp must have a full timestamp before it. Field 253
+///   is a full timestamp only if `fitparser` decodes it as a timestamp.
+/// - The native `enhanced_speed` of a record has priority over its `speed`.
 ///
-/// A file whose data section is complete but whose CRC trailer is absent is
-/// read, as `fitparser::from_bytes` reads it; a trailer that is present must
-/// match.
+/// If the data section is complete and the CRC trailer is missing, the
+/// decoder reads the file, as `fitparser::from_bytes` does. If the trailer
+/// is present, it must match.
 mod fit {
     use fitparser::de::{FitObject, FitStreamProcessor};
     use fitparser::profile::MesgNum;
@@ -852,13 +831,13 @@ mod fit {
 
     use super::{RawSample, RivalParseError};
 
-    /// The field number of a full timestamp, on every message that has one.
+    /// The field number of a full timestamp, on all messages.
     const TIMESTAMP_FIELD: u8 = 253;
-    /// A record's `speed` and `enhanced_speed` field numbers.
+    /// The field numbers of `speed` and `enhanced_speed` in a record.
     const SPEED_FIELD: u8 = 6;
     const ENHANCED_SPEED_FIELD: u8 = 73;
 
-    /// The record fields a rival trace uses, already scaled by the profile.
+    /// The record fields of a rival trace, scaled by the profile.
     #[derive(Default)]
     struct Record {
         timestamp: Option<i64>,
@@ -890,13 +869,12 @@ mod fit {
         }
     }
 
-    /// A decoded message's own fields, and the timestamp `fitparser` works
-    /// out from a compressed header. `fitparser` appends two things after a
-    /// message's own fields: the raw message's developer fields, under
-    /// whatever names their descriptions give, then that timestamp. A
-    /// developer field named `distance` is not the record's distance (its
-    /// unit and scale are its developer's), so the developer fields are left
-    /// out.
+    /// Returns the own fields of a decoded message, and the timestamp that
+    /// `fitparser` calculates from a compressed header. After the own fields,
+    /// `fitparser` adds the developer fields, with the names from their
+    /// descriptions, and then that timestamp. A developer field `distance`
+    /// has the unit and the scale of its developer, not of the record. Thus
+    /// this function removes the developer fields.
     fn own_fields(
         decoded: &FitDataRecord,
         developer_field_count: usize,
@@ -909,8 +887,8 @@ mod fit {
         (own, compressed_timestamp)
     }
 
-    /// Content sniffing requires a structurally plausible FIT header, not
-    /// merely the four `.FIT` bytes, which can occur in ordinary CSV.
+    /// Returns true for a plausible FIT header. The `.FIT` bytes alone can
+    /// occur in a CSV file.
     pub fn has_plausible_signature(data: &[u8]) -> bool {
         if data.len() < 12 {
             return false;
@@ -933,23 +911,24 @@ mod fit {
         let mut processor = FitStreamProcessor::new();
         let mut remaining = data;
         let mut records: Vec<Record> = Vec::new();
-        // One pass per FIT file in the input: chained files follow each other.
+        // One pass for each FIT file in the input. Chained files are in
+        // sequence.
         while !remaining.is_empty() {
             let (after_header, first) = next_object(&mut processor, remaining)?;
             let FitObject::Header(header) = first else {
                 return Err(RivalParseError::Malformed);
             };
-            // `fitparser` gets the declared data section and nothing after
-            // it, so a message that crosses the declared end fails the file.
+            // Give `fitparser` only the declared data section. Thus a message
+            // that goes past the declared end fails the file.
             let data_size =
                 usize::try_from(header.data_size()).map_err(|_| RivalParseError::Malformed)?;
             if data_size > after_header.len() {
                 return Err(RivalParseError::Malformed);
             }
             let (mut messages, after_data) = after_header.split_at(data_size);
-            // Whether `fitparser`'s base for compressed timestamps is a real
-            // time. It starts at zero, and a field 253 it cannot read as a
-            // number sets it back to zero.
+            // True if the `fitparser` base for compressed timestamps is a real
+            // time. The base starts at zero. A field 253 that `fitparser`
+            // cannot read as a number sets the base to zero again.
             let mut has_timestamp_base = false;
             while !messages.is_empty() {
                 let (rest, object) = next_object(&mut processor, messages)?;
@@ -967,17 +946,17 @@ mod fit {
                 }
                 let has_full_timestamp = message.fields().contains_key(&TIMESTAMP_FIELD);
                 let developer_field_count = message.developer_fields().len();
-                // The native `enhanced_speed` comes first. `fitparser` also
-                // expands a native `speed` into a field of that name, and
-                // with both it gives two, in hash-map order; without the
-                // `speed` it gives the native one alone.
+                // The native `enhanced_speed` has priority. `fitparser` also
+                // expands a native `speed` into a field `enhanced_speed`. With
+                // the two fields, it gives two values in hash-map order.
+                // Without `speed`, it gives only the native value.
                 if MesgNum::from(message.global_message_number()) == MesgNum::Record
                     && message.fields().contains_key(&ENHANCED_SPEED_FIELD)
                 {
                     message.fields_mut().remove(&SPEED_FIELD);
                 }
-                // Every message is decoded, because a timestamp on any of
-                // them is the base for a later compressed timestamp.
+                // Decode all messages. A timestamp on any message is the base
+                // for a later compressed timestamp.
                 let decoded = processor
                     .decode_message(message)
                     .map_err(|_| RivalParseError::Malformed)?;
@@ -1000,8 +979,8 @@ mod fit {
                     }
                 }
             }
-            // The CRC trailer is checked when it is there; a file that ends
-            // with its data section is read (see the module's note).
+            // Do a check of the CRC trailer if it is present. A file that
+            // ends after its data section is valid (see the module doc).
             if after_data.is_empty() {
                 break;
             }
@@ -1010,7 +989,7 @@ mod fit {
             if !matches!(last, FitObject::Crc(_)) {
                 return Err(RivalParseError::Malformed);
             }
-            // Chained files restart their CRC, definitions and base.
+            // Each chained file starts its CRC, definitions and base again.
             processor.reset();
             remaining = next_file;
         }
@@ -1051,8 +1030,9 @@ mod fit {
             .map_err(|_| RivalParseError::Malformed)
     }
 
-    /// Seconds since the Unix epoch. `fitparser` hands timestamps over as
-    /// `chrono` date-times; only the instant is used, never the zone.
+    /// Returns the seconds since the Unix epoch. `fitparser` gives a
+    /// timestamp as a `chrono` date-time. Only the instant is used, not the
+    /// zone.
     fn timestamp_seconds(value: &Value) -> Option<i64> {
         match value {
             Value::Timestamp(instant) => Some(instant.timestamp()),
@@ -1155,16 +1135,16 @@ mod tests {
             let read = parse_rival_file(csv.as_bytes(), "rows.csv").unwrap();
             read.strokes.iter().map(|s| (s.t, s.d)).collect()
         };
-        // The `csv` crate owns the quoting, and these are its readings.
-        // A quote that never closes takes the rest of the input as its field,
-        // so the rows after it are not rows.
+        // The `csv` crate reads the quotes. These are its results.
+        // A quote that does not close makes the remaining input one field.
+        // Thus the rows after it are not rows.
         let open = "time,distance\n0,0\n10,50\n20,60,\"open\n30,70\n40,80\n";
         assert_eq!(rows(open), vec![(0.0, 0.0), (10.0, 50.0), (20.0, 60.0)]);
         // A quote opens a field only as its first character. After white
-        // space it is text, and the row is skipped as not a number.
+        // space it is text. The row is not a number, thus the parser skips it.
         let spaced = "time,distance\n0,0\n10, \"50\"\n20,60\n";
         assert_eq!(rows(spaced), vec![(0.0, 0.0), (20.0, 60.0)]);
-        // Text after a closing quote joins the field.
+        // Text after a closing quote is part of the field.
         let trailing = "time,distance\n0,0\n10,\"5\"0\n";
         assert_eq!(rows(trailing), vec![(0.0, 0.0), (10.0, 50.0)]);
         // A byte order mark is not part of the first field, quoted or not.
@@ -1174,7 +1154,7 @@ mod tests {
         ] {
             assert_eq!(rows(marked), vec![(0.0, 0.0), (10.0, 50.0)]);
         }
-        // A quoted line break and a doubled quote stay inside their field.
+        // A quoted line break and a doubled quote stay in their field.
         let multiline = "time,distance,label\n0,0,\"two\nlines\"\n10,50,\"say \"\"hi\"\"\"\n";
         let multiline_trace = parse_rival_file(multiline.as_bytes(), "multiline.csv").unwrap();
         assert_eq!(multiline_trace.strokes.len(), 2);
@@ -1254,11 +1234,11 @@ mod tests {
         let trace = parse_rival_file(text.as_bytes(), "refs.tcx").unwrap();
         assert_eq!(trace.strokes.len(), 2);
         assert!((trace.strokes[1].d - 50.0).abs() < 1e-9);
-        // An unclosed root fails the file.
+        // A root that does not close fails the file.
         let unclosed = "<TrainingCenterDatabase><Trackpoint></Trackpoint>";
         assert!(parse_rival_file(unclosed.as_bytes(), "unclosed.tcx").is_err());
-        // So does XML that is not well formed anywhere in the file: a bare
-        // `&` in the notes, which the old scanner read as text.
+        // XML that is not well formed at any position also fails the file,
+        // for example a bare `&` in the notes.
         let bare = text.replace("A &amp; B", "A & B");
         assert_eq!(
             parse_rival_file(bare.as_bytes(), "bare.tcx").err(),
@@ -1287,8 +1267,7 @@ mod tests {
 
     #[test]
     fn fit_parses_the_minimal_record_stream() {
-        // From the golden fixture: header + definition + three records with
-        // timestamps 0/10/20 s and distances 0/50/100 m.
+        // Golden fixture: three records at 0, 10, 20 s and 0, 50, 100 m.
         let base64 = "DhAACDYAAAAuRklUAABAAAAUAAT9BIYFBIYGAoQDAQIAQEIPAAAAAABHEIwASkIPAIgTAABHEJEAVEIPABAnAABHEJY=";
         let data = decode_base64(base64);
         let trace = parse_rival_file(&data, "workout.fit").unwrap();
@@ -1310,8 +1289,8 @@ mod tests {
 
     #[test]
     fn fit_resolves_compressed_timestamps_across_a_rollover() {
-        // A full timestamp whose low five bits are 30, then two compressed
-        // timestamps with offsets 2 and 4, which roll over into the next
+        // A full timestamp with the low five bits 30, then two compressed
+        // timestamps with the offsets 2 and 4. They roll over into the next
         // 32-second window: 4 s and 6 s after the first record.
         let base64 = "DhBUCCgAAAAuRklUAABAAAAUAAL9BIYFBIZBAAAUAAEFBIYAHsqaOwAAAACi6AMAAKTQBwAA";
         let data = decode_base64(base64);
@@ -1324,16 +1303,16 @@ mod tests {
 
     #[test]
     fn fit_refuses_a_compressed_timestamp_with_no_full_one_before_it() {
-        // A record definition and two compressed-timestamp records (offsets 2
-        // and 4), with no full timestamp anywhere: there is no time to offset.
+        // A record definition and two records with compressed timestamps
+        // (offsets 2 and 4). There is no full timestamp, thus no base time.
         let orphaned = decode_base64("DhBUCBMAAAAuRklUAABBAAAUAAEFBIai6AMAAKTQBwAA");
         assert_eq!(
             parse_rival_file(&orphaned, "orphaned.fit").err(),
             Some(RivalParseError::Malformed)
         );
-        // The same two records after an event message (global 21) whose full
-        // timestamp ends in 30: the base may come from any message. The
-        // offsets roll over to 4 s and 6 s after it, 2 s apart.
+        // The same two records after an event message (global 21) with a
+        // full timestamp that ends in 30. The base can come from any message.
+        // The offsets roll over to 4 s and 6 s after it, 2 s apart.
         let based =
             decode_base64("DhBUCCEAAAAuRklUAABAAAAVAAH9BIYAHsqaO0EAABQAAQUEhqLoAwAApNAHAAA=");
         let trace = parse_rival_file(&based, "based.fit").unwrap();
@@ -1345,17 +1324,17 @@ mod tests {
 
     #[test]
     fn fit_takes_a_timestamp_base_only_from_a_field_that_decodes_as_one() {
-        // A message the profile does not know (global 0xff00) carries field
-        // 253 as the string "abc", then the two compressed records follow.
-        // A string is not a time, so there is still no base.
+        // A message that is not in the profile (global 0xff00) has field 253
+        // as the string "abc". The two compressed records follow it. A string
+        // is not a time, thus there is no base.
         let text_only =
             decode_base64("DhBUCCEAAAAuRklUAABAAAAA/wH9BAcAYWJjAEEAABQAAQUEhqLoAwAApNAHAAA=");
         assert_eq!(
             parse_rival_file(&text_only, "text.fit").err(),
             Some(RivalParseError::Malformed)
         );
-        // The same message after an event's full timestamp takes the base
-        // away again: `fitparser` sets its own back to zero on it.
+        // The same message after the full timestamp of an event removes the
+        // base: `fitparser` sets its base to zero again.
         let text_after_base = decode_base64(
             "DhBUCC8AAAAuRklUAABAAAAVAAH9BIYAHsqaO0IAAAD/Af0EBwJhYmMAQQAAFAABBQSGougDAACk0AcAAA==",
         );
@@ -1367,12 +1346,11 @@ mod tests {
 
     #[test]
     fn fit_prefers_the_native_enhanced_speed_whatever_the_field_order() {
-        // Three records 10 s and 50 m apart (a derived pace of 100 s/500 m),
-        // each with speed 1 m/s (500 s/500 m) and enhanced_speed 2 m/s
-        // (250 s/500 m): in that order, in the other order, and with
-        // enhanced_speed alone. `fitparser` lists such fields in hash-map
-        // order, which changes from one decode to the next, so each file is
-        // read many times.
+        // Three records, 10 s and 50 m apart (a derived pace of 100 s/500 m).
+        // Each has speed 1 m/s (500 s/500 m) and enhanced_speed 2 m/s
+        // (250 s/500 m). The files have the two orders and enhanced_speed
+        // only. `fitparser` gives these fields in hash-map order, which
+        // changes for each decode. Thus the test reads each file many times.
         for (name, base64) in [
             (
                 "speed-first.fit",
@@ -1398,8 +1376,9 @@ mod tests {
 
     #[test]
     fn fit_refuses_a_message_that_crosses_the_declared_data_section() {
-        // The minimal fixture with its declared data size one byte short (53
-        // for 54): the last record's last byte lies past the declared end.
+        // The minimal fixture with a declared data size one byte too small
+        // (53, not 54). The last byte of the last record is after the
+        // declared end.
         let mut data = decode_base64(
             "DhAACDYAAAAuRklUAABAAAAUAAT9BIYFBIYGAoQDAQIAQEIPAAAAAABHEIwASkIPAIgTAABHEJEAVEIPABAnAABHEJY=",
         );
@@ -1413,9 +1392,9 @@ mod tests {
 
     #[test]
     fn fit_keeps_the_native_distance_beside_a_developer_field_of_that_name() {
-        // A field description names developer field 0 `distance` (uint32, no
-        // scale). Three records then carry the native distance 0/50/100 m
-        // (raw 0/5000/10000) and that developer field with 0/5/10.
+        // A field description gives developer field 0 the name `distance`
+        // (uint32, no scale). Three records then have the native distance
+        // 0/50/100 m (raw 0/5000/10000) and that developer field 0/5/10.
         let base64 = "DhBUCFYAAAAuRklUAABAAADOAAQAAQIBAQICAQIDCQcAAACGZGlzdGFuY2UAYQAAFAAC/QSGBQSGAQAEAAEAypo7AAAAAAAAAAABCsqaO4gTAAAFAAAAARTKmjsQJwAACgAAAA==";
         let trace = parse_rival_file(&decode_base64(base64), "developer.fit").unwrap();
         let times: Vec<f64> = trace.strokes.iter().map(|s| s.t).collect();
@@ -1426,8 +1405,8 @@ mod tests {
 
     #[test]
     fn fit_reads_a_file_with_no_crc_trailer_and_checks_one_that_is_there() {
-        // The minimal fixture ends with its data section. With the trailer
-        // the FIT CRC-16 gives for it (0x39c9, low byte first) it reads the same.
+        // The minimal fixture ends with its data section. With its FIT CRC-16
+        // trailer (0x39c9, low byte first), the result is the same.
         let mut data = decode_base64(
             "DhAACDYAAAAuRklUAABAAAAUAAT9BIYFBIYGAoQDAQIAQEIPAAAAAABHEIwASkIPAIgTAABHEJEAVEIPABAnAABHEJY=",
         );
@@ -1483,7 +1462,7 @@ mod tests {
         assert_eq!(trace.file_name, "row.fit.csv");
     }
 
-    /// Fixture payloads are standard base64.
+    /// Decodes a fixture payload. The payloads are standard base64.
     fn decode_base64(input: &str) -> Vec<u8> {
         use base64::Engine as _;
         base64::engine::general_purpose::STANDARD

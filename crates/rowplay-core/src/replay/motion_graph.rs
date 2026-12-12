@@ -1,241 +1,224 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The shared authored motion graph (web `replay/motionGraph.ts`).
+//! The authored motion graph.
 //!
-//! `sample_motion_graph` is a deterministic function of a
-//! [`StrokePose`]: no random state,
-//! no mutable globals, safe to call for the live and ghost athlete in the same
-//! frame. Every body / contact transition carries its own C2-continuous
-//! envelope; evaluation order mirrors the web module (ported by reading its
-//! source).
-//!
-//! The web also exposes allocation-conscious `*Into` scratch samplers; those
-//! are a JavaScript GC optimisation and are deliberately not ported (Rust
-//! returns the graph by value; revisit when the QML bridge measures it).
+//! `sample_motion_graph` is a pure function of a [`StrokePose`]. Each transition
+//! has a C2-continuous envelope.
 
 use crate::models::Sport;
 use crate::replay::stroke_model::StrokePose;
 
-/// One full turn in radians. Kept local so this module stays dependency-free.
 const TAU: f64 = std::f64::consts::TAU;
-/// Snap normalized curve landmarks through harmless phase round-trip noise.
+/// The tolerance at a curve landmark, for phase round-off.
 const CURVE_BOUNDARY_EPSILON: f64 = 1e-12;
 
-/// The web's SkiErg pole-off landmark, a fraction of the cycle (web
-/// `SKI_POLE_OFF_CYCLE`): where the skier's surge accent turns from the
-/// push to the return. The SkiErg's pose is its reference strokes', not
-/// this graph's; only the accents remain here (`course::AccentCues`).
+/// The pole-off of the SkiErg, as a cycle fraction. The surge accent changes
+/// direction there.
 pub const SKI_POLE_OFF_CYCLE: f64 = 0.29;
 
-/// A scalar choreography channel sampled at one instant in a replay cycle
-/// (web `MotionChannel`). `value` is coordinate-neutral; `velocity` and
-/// `acceleration` are its derivatives per second and per second squared.
+/// One scalar channel at one time in a cycle.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct MotionChannel {
-    /// Coordinate-neutral channel value (most body/contact channels use 0..1).
+    /// The value. Most channels use 0..1.
     pub value: f64,
-    /// First derivative per second.
+    /// The first derivative, per second.
     pub velocity: f64,
-    /// Second derivative per second squared.
+    /// The second derivative, per second squared.
     pub acceleration: f64,
 }
 
-/// Circular state for a crank or other object that must cross 0 / 2π without
-/// a scalar-angle discontinuity (web `CircularMotion`).
+/// A rotation that is continuous through 0 / 2π.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CircularMotion {
-    /// Canonical angle in `[0, 2π)`; positive direction is renderer-defined.
+    /// The angle in `[0, 2π)`.
     pub angle: f64,
-    /// Sine of the unwrapped angle (no wrap discontinuity).
+    /// The sine of the angle.
     pub sin: f64,
-    /// Cosine of the unwrapped angle.
+    /// The cosine of the angle.
     pub cos: f64,
-    /// Radians per second.
+    /// In radians per second.
     pub angular_velocity: f64,
-    /// Radians per second squared; zero for a constant-cadence pose.
+    /// In radians per second squared.
     pub angular_acceleration: f64,
 }
 
-/// Cycle timing reconstructed from a `StrokePose` (web `MotionTiming`). Each
-/// input pose is treated as a constant-cadence sample: a recorded stroke
-/// supplies a duration but not a force curve.
+/// The cycle timing of a `StrokePose`. The rate is constant in a cycle,
+/// because a recorded stroke has no force curve.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MotionTiming {
-    /// Integer cycle that contains this pose.
+    /// The integer cycle of this pose.
     pub cycle_index: i64,
-    /// Normalized phase in `[0, 1)`, catch / pedal reference at 0.
+    /// The phase in `[0, 1)`, with the catch at 0.
     pub cycle: f64,
-    /// Canonical phase in `[0, 2π)`.
+    /// The phase in `[0, 2π)`.
     pub phase: f64,
-    /// Positive, finite cadence-derived duration of one full cycle (s).
+    /// The cycle duration in seconds, positive and finite.
     pub seconds_per_cycle: f64,
-    /// Canonical phase speed (rad/s).
+    /// In rad/s.
     pub phase_velocity: f64,
-    /// Canonical phase acceleration (rad/s²), always zero here.
+    /// In rad/s². Always 0.
     pub phase_acceleration: f64,
-    /// Sanitized share of a row/ski cycle devoted to the drive.
+    /// The clamped drive fraction of a row or ski cycle.
     pub drive_fraction: f64,
-    /// 0..1 during drive, then 1 through recovery.
+    /// 0..1 in the drive, then 1.
     pub drive_progress: f64,
-    /// 0 through drive, then 0..1 through recovery.
+    /// 0 in the drive, then 0..1.
     pub recovery_progress: f64,
 }
 
-/// Rower body choreography (web `RowerMotionGraph.body`).
+/// The body channels of the rower.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowerBodyChannels {
-    /// 0 = seat at the catch, 1 = fully driven back.
+    /// 0 at the catch, 1 at the end of the leg drive.
     pub seat_travel: MotionChannel,
-    /// Pelvis/root translation, equal to seat travel for constraint rigs.
+    /// Equal to the seat travel.
     pub pelvis_travel: MotionChannel,
-    /// Same authored range as seat travel, for rig naming clarity.
+    /// Equal to the seat travel.
     pub leg_extension: MotionChannel,
-    /// 0 = body over at the catch, 1 = open at the finish.
+    /// 0 at the catch (body forward), 1 at the finish (body open).
     pub torso_swing: MotionChannel,
-    /// Spine hinge cue, equal to torso swing.
+    /// Equal to the torso swing.
     pub spine_hinge: MotionChannel,
-    /// Inverse of torso swing: 1 at the forward reach, 0 at finish.
+    /// 1 minus the torso swing.
     pub torso_reach: MotionChannel,
-    /// 0 = long arms, 1 = handle drawn to the body.
+    /// 0 with straight arms, 1 with the handle at the body.
     pub arm_draw: MotionChannel,
-    /// 0..1 shoulder follow-through, lagging legs and leading the arm draw.
+    /// 0..1. Follows the legs and leads the arm draw.
     pub shoulder_set: MotionChannel,
-    /// Coordinated catch-to-finish handle path for contact targets.
+    /// The handle path from the catch to the finish.
     pub handle_travel: MotionChannel,
-    /// Small signed vertical cue (about −0.14..0.14).
+    /// A signed vertical cue, approximately −0.14..0.14.
     pub head_bob: MotionChannel,
 }
 
-/// Rower contact envelopes (web `RowerMotionGraph.contacts`).
+/// The contact envelopes of the rower.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowerContactChannels {
-    /// 0..1 drive pressure through the footplate.
+    /// 0..1. The drive pressure on the footplate.
     pub foot_pressure: MotionChannel,
-    /// Constant hand-to-handle attachment.
+    /// Constant 1.
     pub handle_grip: MotionChannel,
-    /// 0..1 blade immersion; lock blade/water interaction while engaged.
+    /// 0..1. The immersion of the blade.
     pub blade_water: MotionChannel,
-    /// 0..1 feather during recovery, squared before the catch.
+    /// 0..1. The feather in the recovery, 0 (square) at the catch.
     pub blade_feather: MotionChannel,
-    /// 0..1 oarlock load, for small rigger/oar flex.
+    /// 0..1. The load on the oarlock.
     pub oarlock_load: MotionChannel,
 }
 
-/// Rower decorative accents (web `RowerMotionGraph.accents`).
+/// The accents of the rower.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowerAccents {
-    /// Signed catch-to-finish propulsion cue in approximately −1..1.
+    /// A signed propulsion cue, approximately −1..1.
     pub surge: MotionChannel,
-    /// Signed restrained hull/torso rise cue in approximately −0.18..0.18.
+    /// A signed rise cue, approximately −0.18..0.18.
     pub vertical: MotionChannel,
 }
 
-/// Complete RowErg motion graph for one sample.
+/// The RowErg motion graph for one sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowerMotionGraph {
-    /// Cycle timing for this sample.
+    /// The cycle timing.
     pub timing: MotionTiming,
-    /// Body choreography channels.
+    /// The body channels.
     pub body: RowerBodyChannels,
-    /// Equipment contact envelopes.
+    /// The contact envelopes.
     pub contacts: RowerContactChannels,
-    /// Restrained decorative accents.
+    /// The accents.
     pub accents: RowerAccents,
 }
 
-/// SkiErg decorative accents (web `SkierMotionGraph.accents`).
+/// The accents of the SkiErg.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SkierAccents {
-    /// 0..1 forward propulsion travel from plant to pole-off and back.
+    /// 0..1. Forward from the plant to the pole-off, then back.
     pub surge: MotionChannel,
-    /// 0..1 recovery rebound, C2-flat endpoints.
+    /// 0..1. The rebound in the recovery.
     pub rebound: MotionChannel,
 }
 
-/// The SkiErg motion graph for one sample: its accents only. The web's
-/// body and contact channels are gone; the SkiErg is posed from its
-/// reference strokes (ADR 0022's amendment of 2026-12-10).
+/// The SkiErg motion graph for one sample. It has accents only: the
+/// reference strokes give the SkiErg pose (ADR 0022).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SkierMotionGraph {
-    /// Cycle timing for this sample.
+    /// The cycle timing.
     pub timing: MotionTiming,
-    /// Restrained decorative accents.
+    /// The accents.
     pub accents: SkierAccents,
 }
 
-/// One pedal's contact-safe cyclic state (web `PedalMotion`).
+/// The state of one pedal.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PedalMotion {
-    /// Circular pedal angle and derivatives, phase-opposed left/right.
+    /// The pedal angle. Left and right are π apart.
     pub rotation: CircularMotion,
-    /// 0 = flexed knee, 1 = extended leg.
+    /// 0 with a bent knee, 1 with a straight leg.
     pub leg_extension: MotionChannel,
-    /// Inverse leg extension, for knee-target rigs.
+    /// 1 minus the leg extension.
     pub knee_lift: MotionChannel,
-    /// Signed ankle articulation in approximately −0.55..0.55.
+    /// A signed ankle cue, approximately −0.55..0.55.
     pub ankle_flex: MotionChannel,
-    /// Smooth 0..1 downstroke load cue; never a discontinuous half-wave.
+    /// 0..1. The smooth load of the downstroke.
     pub drive: MotionChannel,
-    /// Constant shoe-to-pedal attachment.
+    /// Constant 1.
     pub pedal_lock: MotionChannel,
 }
 
-/// BikeErg body choreography (web `BikeMotionGraph.body`).
+/// The body channels of the BikeErg.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BikeBodyChannels {
-    /// Small signed side-to-side torso cue (about −0.22..0.22).
+    /// A signed lateral cue, approximately −0.22..0.22.
     pub torso_sway: MotionChannel,
-    /// Small signed pelvis rotation cue (about −0.14..0.14).
+    /// A signed pelvis rotation cue, approximately −0.14..0.14.
     pub hip_rock: MotionChannel,
-    /// Alias of hip rock with a rig-friendly pelvis name.
+    /// Equal to the hip rock.
     pub pelvis_rock: MotionChannel,
-    /// Small signed fore/aft spine cue (about −0.065..0.065).
+    /// A signed spine cue, approximately −0.065..0.065.
     pub spine_lean: MotionChannel,
-    /// Counter-rotation for shoulders/handlebar posture.
+    /// The counter-rotation of the shoulders.
     pub shoulder_counter_rotation: MotionChannel,
-    /// Small signed head-stabilization cue countering pelvis and torso.
+    /// A signed cue that opposes the pelvis and the torso.
     pub head_stabilization: MotionChannel,
 }
 
-/// BikeErg contact envelopes (web `BikeMotionGraph.contacts`).
+/// The contact envelopes of the BikeErg.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BikeContactChannels {
-    /// Constant hands-on-bars attachment.
+    /// Constant 1.
     pub handlebar_grip: MotionChannel,
-    /// Constant seated contact.
+    /// Constant 1.
     pub saddle_contact: MotionChannel,
 }
 
-/// Complete BikeErg motion graph for one sample.
+/// The BikeErg motion graph for one sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BikeMotionGraph {
-    /// Cycle timing for this sample.
+    /// The cycle timing.
     pub timing: MotionTiming,
-    /// Crank state shared by both pedals and any visible drivetrain.
+    /// The crank state.
     pub crank: CircularMotion,
-    /// Body choreography channels.
+    /// The body channels.
     pub body: BikeBodyChannels,
-    /// Left pedal state.
+    /// The left pedal.
     pub left_pedal: PedalMotion,
-    /// Right pedal state (π out of phase with the left).
+    /// The right pedal, π from the left.
     pub right_pedal: PedalMotion,
-    /// Equipment contact envelopes.
+    /// The contact envelopes.
     pub contacts: BikeContactChannels,
 }
 
-/// Discriminated output shared by the 2D and 3D replay renderers
-/// (web `ReplayMotionGraph`).
+/// The motion graph of one sport.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ReplayMotionGraph {
-    /// RowErg choreography.
+    /// The RowErg graph.
     Rower(RowerMotionGraph),
-    /// SkiErg choreography.
+    /// The SkiErg graph.
     Skierg(SkierMotionGraph),
-    /// BikeErg choreography.
+    /// The BikeErg graph.
     Bike(BikeMotionGraph),
 }
 
 impl ReplayMotionGraph {
-    /// The timing shared by every channel of this graph.
+    /// Returns the timing of this graph.
     #[must_use]
     pub fn timing(&self) -> MotionTiming {
         match self {
@@ -246,9 +229,9 @@ impl ReplayMotionGraph {
     }
 }
 
-// ── curve algebra (web's private CurveSample combinators) ────────────────────
+// ── curve algebra ─────────────────────────────────────────────────────────────
 
-/// A curve sample with its first two derivatives per normalized cycle.
+/// A curve sample and its first two derivatives by the cycle fraction.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Curve {
     value: f64,
@@ -280,9 +263,7 @@ fn default_drive_fraction(sport: Sport) -> f64 {
     }
 }
 
-/// Quintic smootherstep with its first two analytic derivatives
-/// (web `quinticRamp`): C2-flat at both ends, so chaining ramps creates
-/// stable poses and contacts across drive/recovery and cycle boundaries.
+/// A quintic smootherstep with its derivatives. It is C2-flat at the two ends.
 fn quintic_ramp(cycle: f64, start: f64, end: f64) -> Curve {
     let span = (end - start).max(1e-6);
     if cycle <= start + CURVE_BOUNDARY_EPSILON {
@@ -313,9 +294,8 @@ fn quintic_ramp(cycle: f64, start: f64, end: f64) -> Curve {
     }
 }
 
-/// C2-flat ramp with a near-constant middle velocity (web `cruiseRamp`), used
-/// where a regular smootherstep would create an exaggerated mid-drive peak.
-/// Velocity eases with smootherstep over short symmetric edge windows.
+/// A C2-flat ramp with an almost constant rate in the middle. A smootherstep
+/// has a larger peak there.
 fn cruise_ramp(cycle: f64, start: f64, end: f64) -> Curve {
     let span = (end - start).max(1e-6);
     if cycle <= start + CURVE_BOUNDARY_EPSILON {
@@ -335,7 +315,7 @@ fn cruise_ramp(cycle: f64, start: f64, end: f64) -> Curve {
     let ease_span = span * 0.15;
     let cruise_velocity = 1.0 / (span - ease_span);
     let elapsed = cycle - start;
-    // sampleEdge(u): velocity / acceleration / distance of the eased edge.
+    // The rate, acceleration and distance of the eased end.
     let sample_edge = |u: f64| {
         let u2 = u * u;
         let u3 = u2 * u;
@@ -379,7 +359,6 @@ fn constant(value: f64) -> Curve {
     }
 }
 
-/// Web `add(...samples)` — accumulates in argument order.
 fn add2(a: &Curve, b: &Curve) -> Curve {
     Curve {
         value: a.value + b.value,
@@ -422,7 +401,7 @@ fn multiply(first: &Curve, second: &Curve) -> Curve {
     }
 }
 
-/// A C2 rise, plateau and fall within one normalized cycle (web `pulse`).
+/// A C2 rise, plateau and fall in one cycle.
 #[allow(clippy::too_many_arguments)]
 fn pulse(cycle: f64, rise_start: f64, rise_end: f64, fall_start: f64, fall_end: f64) -> Curve {
     let up = quintic_ramp(cycle, rise_start, rise_end);
@@ -430,8 +409,7 @@ fn pulse(cycle: f64, rise_start: f64, rise_end: f64, fall_start: f64, fall_end: 
     add2(&up, &scale(&down, -1.0))
 }
 
-/// A C2 bell with zero value, velocity and acceleration at both ends
-/// (web `bump`).
+/// A C2 bell that is flat at the two ends.
 fn bump(cycle: f64, start: f64, end: f64) -> Curve {
     let ramp = quintic_ramp(cycle, start, end);
     Curve {
@@ -508,7 +486,6 @@ fn timing_for(sport: Sport, pose: &StrokePose) -> MotionTiming {
     }
 }
 
-/// `2·s − 1` (web `centered`), keeping the accumulate-from-zero order.
 fn centered(sample: &Curve) -> Curve {
     add2(&scale(sample, 2.0), &constant(-1.0))
 }
@@ -522,8 +499,8 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
     let drive = timing.drive_fraction;
     let recovery = 1.0 - drive;
 
-    // Ranges intentionally overlap: the finish is a short shared plateau,
-    // recovery sends hands away before body-over and slide return.
+    // The ranges overlap. In the recovery, the hands go first, then the
+    // body, then the seat.
     let legs = pulse(cycle, 0.0, drive * 0.56, drive + recovery * 0.34, 1.0);
     let torso = pulse(
         cycle,
@@ -532,9 +509,8 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
         drive + recovery * 0.18,
         drive + recovery * 0.58,
     );
-    // Legs → body → arms: the draw window is the single authored velocity
-    // profile for the arm pull (cruiseRamp is C2-flat with a near-constant
-    // middle; no downstream easing may be stacked on it).
+    // The draw window is the one rate profile of the arm pull. Do not add
+    // easing to it.
     let arms = add2(
         &cruise_ramp(cycle, drive * 0.68, drive * 0.995),
         &scale(&quintic_ramp(cycle, drive, drive + recovery * 0.3), -1.0),
@@ -545,9 +521,8 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
         &scale(&arms, 0.26),
     );
     let shoulders = add2(&scale(&torso, 0.45), &scale(&arms, 0.55));
-    // Burial holds through the entire drive (the arm draw is still
-    // propulsive); the spoon extracts in the first stretch of recovery, and
-    // depth is prepared again in late recovery so the contact stays C2.
+    // The blade stays in the water through the full drive and goes in again
+    // late in the recovery. Thus the contact stays C2.
     let drive_blade_water = pulse(cycle, -drive * 0.1, 0.0, drive, drive + recovery * 0.08);
     let pre_catch_blade_water = quintic_ramp(cycle, drive + recovery * 0.82, 1.0);
     let blade_water = add2(&drive_blade_water, &pre_catch_blade_water);
@@ -604,8 +579,7 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
 
 fn sample_skier(timing: &MotionTiming, pose: &StrokePose) -> SkierMotionGraph {
     let cycle = timing.cycle;
-    // The web's pole sweep, which its surge accent rides: forward through
-    // the push to pole-off, back over the recovery.
+    // Forward to the pole-off, then back.
     let pole_sweep = add2(
         &cruise_ramp(cycle, 0.0, SKI_POLE_OFF_CYCLE),
         &scale(&quintic_ramp(cycle, SKI_POLE_OFF_CYCLE, 1.0), -1.0),
@@ -638,8 +612,7 @@ fn pedal_at(timing: &MotionTiming, phase_offset: f64) -> PedalMotion {
     let cosine_wave = cosine(timing.cycle, phase_offset);
     let extension = add2(&constant(0.5), &scale(&cosine_wave, 0.5));
     let downstroke = add2(&constant(0.5), &scale(&sine_wave, 0.5));
-    // Squaring makes peak torque live around the downstroke while remaining
-    // C∞ at the zero-load point; unlike max(0, sin) it has no derivative kink.
+    // The square is smooth at zero load. `max(0, sin)` has a kink.
     let drive = multiply(&downstroke, &downstroke);
     let ankle = add2(&scale(&sine_wave, 0.44), &scale(&cosine_wave, -0.11));
     let leg_extension = to_channel(&extension, timing);
@@ -655,8 +628,8 @@ fn pedal_at(timing: &MotionTiming, phase_offset: f64) -> PedalMotion {
 
 fn sample_bike(timing: &MotionTiming) -> BikeMotionGraph {
     let sine_wave = sine(timing.cycle, 0.0);
-    // Doubling the phase analytically keeps body rotation derivatives clean
-    // at the cycle boundary.
+    // The analytic double angle keeps the derivatives continuous at the
+    // cycle boundary.
     let double_angle = timing.cycle * TAU * 2.0;
     let hip_rock = Curve {
         value: double_angle.sin() * 0.14,
@@ -665,8 +638,6 @@ fn sample_bike(timing: &MotionTiming) -> BikeMotionGraph {
     };
     let torso_sway = scale(&sine_wave, 0.22);
     let spine_lean = scale(&cosine(timing.cycle, 0.0), 0.065);
-    // Authored shoulders counter the pelvis in both orthographic and
-    // perspective views.
     let shoulders = scale(&torso_sway, -0.62);
     let head_stabilization = scale(
         &add2(&scale(&torso_sway, -1.0), &scale(&hip_rock, -0.25)),
@@ -694,8 +665,7 @@ fn sample_bike(timing: &MotionTiming) -> BikeMotionGraph {
     }
 }
 
-/// Sample the shared authored motion graph for a data-derived pose
-/// (web `sampleMotionGraph`).
+/// Samples the motion graph for a pose.
 #[must_use]
 pub fn sample_motion_graph(sport: Sport, pose: &StrokePose) -> ReplayMotionGraph {
     let timing = timing_for(sport, pose);
@@ -706,19 +676,19 @@ pub fn sample_motion_graph(sport: Sport, pose: &StrokePose) -> ReplayMotionGraph
     }
 }
 
-/// Convenience typed sampler for RowErg consumers.
+/// Samples the RowErg graph.
 #[must_use]
 pub fn sample_rower_motion_graph(pose: &StrokePose) -> RowerMotionGraph {
     sample_rower(&timing_for(Sport::Rower, pose), pose)
 }
 
-/// Convenience typed sampler for SkiErg consumers.
+/// Samples the SkiErg graph.
 #[must_use]
 pub fn sample_skier_motion_graph(pose: &StrokePose) -> SkierMotionGraph {
     sample_skier(&timing_for(Sport::Skierg, pose), pose)
 }
 
-/// Convenience typed sampler for BikeErg consumers.
+/// Samples the BikeErg graph.
 #[must_use]
 pub fn sample_bike_motion_graph(pose: &StrokePose) -> BikeMotionGraph {
     sample_bike(&timing_for(Sport::Bike, pose))
@@ -761,7 +731,7 @@ mod tests {
         assert_eq!(t.phase_acceleration, 0.0);
         assert!((t.drive_fraction - 0.38).abs() < 1e-12);
 
-        // Drive fraction clamps into the authored range.
+        // The drive fraction clamps to the authored range.
         let mut p = pose(Sport::Rower, 0.0, 0.5);
         p.drive_frac = 0.9;
         p.stroke_seconds = 99.0; // clamps to 12 s
@@ -777,11 +747,10 @@ mod tests {
 
     #[test]
     fn rower_sequences_legs_body_arms() {
-        // Mid-drive: legs ahead of torso, torso ahead of arms.
+        // In the middle of the drive: legs, then torso, then arms.
         let graph = sample_rower_motion_graph(&pose(Sport::Rower, 0.2, 0.5));
         assert!(graph.body.leg_extension.value > graph.body.torso_swing.value);
         assert!(graph.body.torso_swing.value >= graph.body.arm_draw.value);
-        // Aliases share one truth source.
         assert_eq!(graph.body.seat_travel, graph.body.pelvis_travel);
         assert_eq!(graph.body.seat_travel, graph.body.leg_extension);
         assert_eq!(graph.body.torso_swing, graph.body.spine_hinge);
@@ -789,7 +758,6 @@ mod tests {
             graph.body.torso_reach.value,
             1.0 - graph.body.spine_hinge.value
         );
-        // Constant contacts.
         assert_eq!(graph.contacts.handle_grip.value, 1.0);
         assert_eq!(graph.contacts.handle_grip.velocity, 0.0);
     }
@@ -800,14 +768,11 @@ mod tests {
         assert!((catch.contacts.blade_water.value - 1.0).abs() < 1e-9);
         let mid_drive = sample_rower_motion_graph(&pose(Sport::Rower, 0.25, 0.5));
         assert!((mid_drive.contacts.blade_water.value - 1.0).abs() < 1e-9);
-        // Extracted during recovery.
         let mid_recovery = sample_rower_motion_graph(&pose(Sport::Rower, 0.75, 0.5));
         assert!(mid_recovery.contacts.blade_water.value < 0.5);
     }
 
-    /// The skier's accents: the surge rises through the push and falls over
-    /// the recovery, scaled by effort; the rebound is the recovery's bump,
-    /// zero through the push (it starts at 0.32 of the cycle).
+    /// The rebound starts at 0.32 of the cycle, thus it is 0 in the push.
     #[test]
     fn skier_surges_through_the_push_and_rebounds_in_the_recovery() {
         let push = sample_skier_motion_graph(&pose(Sport::Skierg, 0.2, 0.5));
@@ -830,7 +795,7 @@ mod tests {
         );
         assert!((graph.left_pedal.rotation.sin + graph.right_pedal.rotation.sin).abs() < 1e-9);
         assert_eq!(graph.crank.angle, graph.left_pedal.rotation.angle);
-        // Hip rock runs at twice the cycle frequency.
+        // The hip rock has two times the cycle frequency.
         let a = sample_bike_motion_graph(&pose(Sport::Bike, 0.0, 0.5));
         let half = sample_bike_motion_graph(&pose(Sport::Bike, 0.5, 0.5));
         assert!((a.body.hip_rock.value - half.body.hip_rock.value).abs() < 1e-9);
@@ -848,8 +813,7 @@ mod tests {
 
     #[test]
     fn channels_are_c2_across_the_cycle_seam() {
-        // Sample the rower handle around the catch (cycle 1⁻/0⁺): values,
-        // velocities and accelerations continue smoothly.
+        // Near the catch (cycle 1⁻ and 0⁺).
         for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
             let before = sample_motion_graph(sport, &pose(sport, 0.9999, 0.5));
             let after = sample_motion_graph(sport, &pose(sport, 0.0001, 0.5));

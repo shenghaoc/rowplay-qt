@@ -1,119 +1,78 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Joint angles in the ISB convention, and the published ranges of motion
-//! they are judged by.
+//! that limit them. The solver and the athlete checks read joints through
+//! this module.
 //!
-//! The solver and the athlete checks read joints through this module, so
-//! both use one convention: Wu et al., "ISB recommendation on definitions
-//! of joint coordinate systems of various joints for the reporting of
-//! human joint motion. Part II: shoulder, elbow, wrist and hand", *Journal
-//! of Biomechanics* 38(5), 2005, 981-992.
+//! The arm follows Wu et al., "ISB recommendation on definitions of joint
+//! coordinate systems of various joints for the reporting of human joint
+//! motion. Part II: shoulder, elbow, wrist and hand", *Journal of
+//! Biomechanics* 38(5), 2005, 981-992. The hip and the ankle follow "Part I:
+//! ankle, hip, and spine", *Journal of Biomechanics* 35(4), 2002, 543-548.
 //!
 //! # Segment frames
 //!
-//! Each frame is right-handed and built for a right arm: X forward
-//! (volar at the hand), Y up the segment (proximally), Z to the right
-//! (laterally; radially at the forearm and the hand). A left arm is
-//! mirrored across the sagittal plane before its frames are built, as the
-//! recommendation directs (Section 1), so flexion, pronation and ulnar
-//! deviation are positive in both arms.
+//! Each frame is right-handed, for a right limb: X forward (volar at the
+//! hand), Y up the segment, Z to the right (lateral; radial at the forearm
+//! and the hand). A left limb is mirrored across the sagittal plane first
+//! (Part II, Section 1). Thus the signs are the same on the two sides.
 //!
-//! The recommendation builds its frames from palpated bony landmarks. A
-//! rig has none, so the builders here take joint centres and axes fixed in
-//! a bone at its rest pose. That is a departure, and each builder says what
-//! stands for which landmark:
+//! The recommendation uses bony landmarks. A rig has none, thus each frame
+//! uses joint centres and axes that are fixed in a bone at its rest pose.
+//! The table gives the rig axis that replaces each landmark axis.
 //!
-//! - **Thorax** ([`SegmentFrame::thorax`], Section 2.3.1): Y from a lower
-//!   thoracic joint to the base of the neck, for the line from the PX–T8
-//!   midpoint to the IJ–C7 midpoint. Z along the line between the two
-//!   sternoclavicular joints, for the normal of the plane through IJ, C7
-//!   and the PX–T8 midpoint.
-//! - **Humerus**, the recommendation's second option
-//!   ([`SegmentFrame::humerus`], Section 2.3.5): Y from the elbow centre to
-//!   the shoulder centre (GH); Z the normal of the plane of the upper arm
-//!   and the forearm ([`hinge`]). The recommendation takes that normal at
-//!   one posture of the elbow (its Note 1). A rig's elbow is a hinge, so
-//!   every bent posture gives the same normal, and the rest pose's is
-//!   used: it is the hinge the solver flexes the elbow about.
-//! - **Forearm** ([`SegmentFrame::forearm_under_hand`], Section 2.3.6): Y
-//!   from the wrist centre to the elbow centre, for the ulnar styloid to
-//!   the epicondyles' midpoint. Z, for the line from the ulnar to the
-//!   radial styloid, is the direction across both the forearm's long axis
-//!   and the palm's normal. The styloids are on the radius and the ulna,
-//!   and the hand turns with the radius, so in a real arm the styloid line
-//!   follows the hand. A rig's wrist joint can carry part of that turn,
-//!   and its forearm bone the rest; taking Z from the hand gives the whole
-//!   turn to the forearm, where the recommendation measures it. The
-//!   wrist's third angle is then zero by construction. Past a right angle
-//!   of flexion or extension that direction is taken on the hand's radial
-//!   side too, so the flexion reads past 90° and the third angle stays
-//!   zero.
-//! - **Hand**, the third metacarpal ([`SegmentFrame::hand`], Section
-//!   4.3.4): Y the hand's long axis, pointing proximally, and Z its radial
-//!   axis, both measured on the athlete's hand.
+//! | Segment | Section | Axis | Rig axis | Landmark axis that it replaces |
+//! | --- | --- | --- | --- | --- |
+//! | Thorax, [`SegmentFrame::thorax`] | II 2.3.1 | Y | Lower thoracic joint to the base of the neck | PX–T8 midpoint to IJ–C7 midpoint |
+//! | | | Z | Line between the two sternoclavicular joints | Normal of the plane through IJ, C7 and the PX–T8 midpoint |
+//! | Humerus, second option, [`SegmentFrame::humerus`] | II 2.3.5 | Y | Elbow centre to shoulder centre | Elbow centre to GH |
+//! | | | Z | Elbow hinge at the rest pose ([`hinge`]) | Normal of the plane of the upper arm and the forearm (Note 1) |
+//! | Forearm, [`SegmentFrame::forearm_under_hand`] | II 2.3.6 | Y | Wrist centre to elbow centre | Ulnar styloid to the midpoint of the epicondyles |
+//! | | | Z | Across the long axis of the forearm and the palm normal | Ulnar styloid to radial styloid |
+//! | Hand, third metacarpal, [`SegmentFrame::hand`] | II 4.3.4 | Y, Z | Long axis and radial axis of the athlete's hand | The same axes |
+//! | Pelvis | I 3.3.1 | Z | Other hip centre to this hip centre | Line between the anterior superior iliac spines |
+//! | | | Y | Up axis of the pelvis at the rest pose | — |
+//! | Femur | I 3.3.2 | Y | Knee centre to hip centre | The same line |
+//! | | | Z | Knee hinge, fixed in the thigh at the rest pose | Line between the femoral epicondyles |
+//! | Tibia | I 2.3.2 | Y | Ankle centre to knee centre | The same line |
+//! | | | Z | Knee hinge, fixed in the shank | Line between the malleoli |
+//! | Calcaneus | I 2.3.3 | All | Tibia frame at the rest pose, fixed in the foot | — |
+//!
+//! Notes:
+//!
+//! - The elbow of a rig is a hinge. Thus each bent posture gives the same
+//!   plane normal, and the humerus Z is the hinge of the rest pose.
+//! - The hand turns with the radius, thus the styloid line follows the hand.
+//!   The forearm Z comes from the hand. This gives the full axial turn to
+//!   the forearm, where the recommendation measures it, and makes the third
+//!   wrist angle zero. Past 90° of flexion or extension, the forearm Z is
+//!   also on the radial side of the hand.
+//! - The calcaneus frame makes the ankle read zero at the rest pose.
 //!
 //! # Joint coordinate systems
 //!
-//! - **Humerus relative to the thorax** ([`humerothoracic`], Section
-//!   2.4.7): Y–X–Y. Plane of elevation (0 is abduction, 90° forward
-//!   flexion), elevation (negative, by the recommendation's choice of
-//!   axes) and axial rotation (internal positive). Near zero elevation, and
-//!   near 180°, the first and last angles turn about nearly one axis and
-//!   cannot be told apart.
-//! - **Elbow**, the forearm relative to the humerus ([`elbow`], Section
-//!   3.4.1): Z–X–Y. Flexion positive, the carrying angle, and pronation
-//!   positive. The frames align in the anatomical position, with the palm
-//!   forward, so pronation is 0 in full supination. The clinical neutral,
-//!   the thumb up with the elbow at 90° (Section 4.2.2), is 90° of ISB
-//!   pronation.
-//! - **Wrist**, the third metacarpal relative to the forearm ([`wrist`],
-//!   Section 4.4.1): Z–X–Y. Flexion positive, ulnar deviation positive,
-//!   then the hand's rotation about its own long axis, pronation positive.
-//!   In a real wrist that last angle is nearly zero, because the forearm
-//!   carries the rotation. With the forearm frame built under the hand it
-//!   is zero.
-//!
-//! # The leg
-//!
-//! The hip and the ankle follow Part I of the recommendation: Wu et al.,
-//! "ISB recommendation on definitions of joint coordinate systems of
-//! various joints for the reporting of human joint motion. Part I: ankle,
-//! hip, and spine", *Journal of Biomechanics* 35(4), 2002, 543-548. Its
-//! frames are a right leg's, with the same axes: X forward, Y up the
-//! segment, Z to the right (laterally). A left leg is mirrored as a left
-//! arm is. A rig has no landmarks here either:
-//!
-//! - **Pelvis** (Section 3.3.1): Z from the other hip's joint centre to
-//!   this one's, for the line between the anterior superior iliac spines;
-//!   Y the pelvis's own up axis, fixed in it at the rest pose.
-//! - **Femur** (Section 3.3.2): Y from the knee centre to the hip centre;
-//!   Z the knee's hinge, fixed in the thigh at the rest pose, for the line
-//!   between the femoral epicondyles.
-//! - **Tibia** (Section 2.3.2): Y from the ankle centre to the knee
-//!   centre; Z the same hinge, fixed in the shank, for the line between
-//!   the malleoli.
-//! - **Calcaneus** (Section 2.3.3): the tibia's frame at the rest pose,
-//!   fixed in the foot, so the ankle reads zero standing at rest.
-//!
-//! Both joints are Z–X–Y Cardan angles ([`hip`], [`ankle`]): at the hip
-//! flexion, adduction and internal rotation; at the ankle dorsiflexion,
-//! inversion and internal rotation, each positive.
+//! - [`humerothoracic`] (Section 2.4.7), Y–X–Y: plane of elevation (0 is
+//!   abduction, 90° is forward flexion), elevation (negative), axial
+//!   rotation (internal positive).
+//! - [`elbow`] (Section 3.4.1), Z–X–Y: flexion, carrying angle, pronation.
+//!   Pronation is 0 in full supination. The clinical neutral, thumb up
+//!   (Section 4.2.2), is 90° of ISB pronation.
+//! - [`wrist`] (Section 4.4.1), Z–X–Y: flexion, ulnar deviation, rotation
+//!   about the long axis of the hand.
+//! - [`hip`] and [`ankle`] (Part I), Z–X–Y: flexion, adduction and internal
+//!   rotation; dorsiflexion, inversion and internal rotation.
 //!
 //! # Ranges of motion
 //!
-//! Each range is a [`RangeOfMotion`] in the ISB sign convention, with its
-//! [`Source`]. The published figures are clinical: measured from the
-//! clinical zero, as positive amounts in each direction. Where the ISB
-//! zero differs (the forearm), the range is shifted, and its documentation
-//! shows the arithmetic.
+//! Each [`RangeOfMotion`] is in the ISB sign convention and has a
+//! [`Source`]. The published values are clinical. Where the ISB zero is
+//! different (the forearm), the range is shifted.
 //!
 //! # The swing–twist split
 //!
-//! [`swing_twist`] and [`swing_components`] are not ISB readings. They
-//! split a rotation about one axis, and they are what the solver's wrist
-//! budget ([`crate::replay::wrist::constrain_wrist_frame`]) clamps. The
-//! budget measures the same rotation of the hand relative to the forearm
-//! as [`wrist`] does, but decomposes it another way. Moving the budget to
-//! the ISB angles changes poses, so it is left to a later change.
+//! [`swing_twist`] and [`swing_components`] are not ISB angles. The wrist
+//! budget of the solver ([`crate::replay::wrist::constrain_wrist_frame`])
+//! clamps them. They measure the same rotation as [`wrist`], with a
+//! different decomposition.
 
 use std::f64::consts::TAU;
 
@@ -126,40 +85,38 @@ use crate::replay::hand_grip::{
 pub struct Radians(pub f64);
 
 impl Radians {
-    /// An angle given in degrees.
+    /// Makes an angle from degrees.
     #[must_use]
     pub const fn from_degrees(degrees: f64) -> Self {
         Radians(degrees * std::f64::consts::PI / 180.0)
     }
 
-    /// The angle in degrees.
+    /// Returns the angle in degrees.
     #[must_use]
     pub fn degrees(self) -> f64 {
         self.0.to_degrees()
     }
 }
 
-/// Where a range of motion comes from.
+/// The source of a range of motion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Source {
-    /// The work the figures are from.
+    /// The work that gives the values.
     pub cited: &'static str,
-    /// Where they were read, when that is not the cited work itself.
+    /// Where the values were read, if not in the cited work.
     pub read_in: &'static str,
 }
 
 const AAOS_1965_TITLE: &str = "American Academy of Orthopaedic Surgeons, \
      Joint Motion: Method of Measuring and Recording, 1965";
 
-/// The American Academy of Orthopaedic Surgeons' values, as secondary
-/// tables give them. The 1965 booklet itself was not available to read.
+/// The AAOS values, from secondary tables.
 pub const AAOS_1965: Source = Source {
     cited: AAOS_1965_TITLE,
     read_in: "secondary tables; the 1965 booklet was not read",
 };
 
-/// The same AAOS values for the wrist, as Schoenmarklin and Marras
-/// tabulate them.
+/// The AAOS values for the wrist, from Schoenmarklin and Marras.
 pub const AAOS_1965_WRIST: Source = Source {
     cited: AAOS_1965_TITLE,
     read_in: "Schoenmarklin and Marras, \"Dynamic capabilities of the wrist joint in \
@@ -167,7 +124,7 @@ pub const AAOS_1965_WRIST: Source = Source {
          (1993) 207-224, Table 8",
 };
 
-/// Engstrand et al.'s goniometer values for the wrist and the forearm.
+/// The goniometer values of Engstrand et al. for the wrist and the forearm.
 pub const ENGSTRAND_2021: Source = Source {
     cited: "Engstrand F, Tesselaar E, Gestblom R, Farnebo S. Validation of a \
          smartphone application and wearable sensor for measurements of wrist \
@@ -178,7 +135,7 @@ pub const ENGSTRAND_2021: Source = Source {
          mean (SD)",
 };
 
-/// Inui et al.'s passive goniometer values for the shoulder.
+/// The passive goniometer values of Inui et al. for the shoulder.
 pub const INUI_2009: Source = Source {
     cited: "Inui H, Hashimoto T, Nobuhara K. External rotation during elevation of \
          the arm. Acta Orthopaedica 80(4):451-455, 2009. doi:10.3109/17453670903171867",
@@ -186,38 +143,34 @@ pub const INUI_2009: Source = Source {
          33), a small sample, passive, with a goniometer; mean (SD)",
 };
 
-/// A range of motion for one angle, in the ISB sign convention: the least
-/// and the most the angle may be. A hard limit is the population's
-/// extreme, not its typical value: where a normative study gives a mean
-/// and a standard deviation, each end is the mean plus two standard
-/// deviations of that motion. Where none was found, the end is AAOS's
-/// typical value, and its source says so.
+/// The range of one angle, in the ISB sign convention.
+///
+/// A limit is the extreme of the population. Where a study gives a mean and
+/// a standard deviation (SD), each end is the mean plus two SD. Where there
+/// is no such study, the end is the typical AAOS value.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RangeOfMotion {
-    /// The angle's lower end.
+    /// The lower end.
     pub least: Radians,
-    /// The angle's upper end.
+    /// The upper end.
     pub most: Radians,
-    /// Where the lower end comes from.
+    /// The source of the lower end.
     pub least_source: Source,
-    /// Where the upper end comes from.
+    /// The source of the upper end.
     pub most_source: Source,
 }
 
 impl RangeOfMotion {
-    /// Whether `angle` is inside the range, ends included. A reading is
-    /// an angle on the circle: an end past 180 degrees holds the readings
-    /// just past −180 (the forearm's 182 holds a reading of −179, which is
-    /// 181 degrees of pronation).
+    /// Returns true if `angle` is in the range, ends included. The range is
+    /// on the circle: an upper end of 182 degrees includes −179.
     #[must_use]
     pub fn contains(self, angle: Radians) -> bool {
         self.excess(angle) <= 0.0
     }
 
-    /// How far `angle` is outside the range, in radians along the circle
-    /// to the nearer end; 0 inside it, ends included. A reading that is
-    /// not a finite number is infinitely far outside, so a check that asks
-    /// whether the excess is past its rounding refuses it.
+    /// Returns the distance of `angle` outside the range, in radians along
+    /// the circle to the nearer end, or 0 in the range. Returns infinity for
+    /// an angle that is not finite.
     #[must_use]
     pub fn excess(self, angle: Radians) -> f64 {
         if !angle.0.is_finite() {
@@ -233,8 +186,8 @@ impl RangeOfMotion {
     }
 }
 
-/// Elbow flexion: 0 to 150 degrees (the ISB elbow's first angle). The
-/// solver never bends the elbow further.
+/// Elbow flexion (first ISB elbow angle): 0 to 150 degrees. The solver uses
+/// this limit.
 pub const ELBOW_FLEXION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(0.0),
     most: Radians::from_degrees(150.0),
@@ -242,8 +195,7 @@ pub const ELBOW_FLEXION: RangeOfMotion = RangeOfMotion {
     most_source: AAOS_1965,
 };
 
-/// Knee flexion: 0 to 135 degrees. The solver never bends the knee
-/// further.
+/// Knee flexion: 0 to 135 degrees. The solver uses this limit.
 pub const KNEE_FLEXION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(0.0),
     most: Radians::from_degrees(135.0),
@@ -251,10 +203,9 @@ pub const KNEE_FLEXION: RangeOfMotion = RangeOfMotion {
     most_source: AAOS_1965,
 };
 
-/// Wrist flexion, flexion positive (the ISB wrist's first angle): 92
-/// degrees of extension to 79 of flexion. Engstrand et al.: extension
-/// 76 (SD 8), so 76 + 2 × 8 = 92; flexion 59 (SD 10), so 59 + 2 × 10 = 79.
-/// AAOS's typical values are 70 and 80.
+/// Wrist flexion (first ISB wrist angle), flexion positive: −92 to 79
+/// degrees. Engstrand et al.: extension 76 + 2 × 8 = 92, flexion
+/// 59 + 2 × 10 = 79. Typical AAOS: 70 and 80.
 pub const WRIST_FLEXION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(-92.0),
     most: Radians::from_degrees(79.0),
@@ -262,10 +213,9 @@ pub const WRIST_FLEXION: RangeOfMotion = RangeOfMotion {
     most_source: ENGSTRAND_2021,
 };
 
-/// Wrist deviation, ulnar positive (the ISB wrist's second angle): 39
-/// degrees of radial deviation to 51 of ulnar. Engstrand et al., the
-/// forearm pronated: radial 25 (SD 7), so 25 + 2 × 7 = 39; ulnar 37 (SD 7),
-/// so 37 + 2 × 7 = 51. AAOS's typical values are 20 and 30.
+/// Wrist deviation (second ISB wrist angle), ulnar positive: −39 to 51
+/// degrees. Engstrand et al., forearm pronated: radial 25 + 2 × 7 = 39,
+/// ulnar 37 + 2 × 7 = 51. Typical AAOS: 20 and 30.
 pub const WRIST_DEVIATION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(-39.0),
     most: Radians::from_degrees(51.0),
@@ -273,12 +223,10 @@ pub const WRIST_DEVIATION: RangeOfMotion = RangeOfMotion {
     most_source: ENGSTRAND_2021,
 };
 
-/// Forearm pronation (the ISB elbow's third angle): 2 to 182 degrees.
-/// The clinical neutral, the thumb up, is 90 degrees of ISB pronation.
-/// Engstrand et al.: supination 74 (SD 7), so 74 + 2 × 7 = 88 and
-/// 90 − 88 = 2; pronation 82 (SD 5), so 82 + 2 × 5 = 92 and 90 + 92 = 182.
-/// The reading lies in (−180, 180], so the upper end allows any reading
-/// down from 180. AAOS's typical values are 80 each way: 10 to 170.
+/// Forearm pronation (third ISB elbow angle): 2 to 182 degrees. The
+/// clinical neutral is 90. Engstrand et al.: supination 74 + 2 × 7 = 88,
+/// 90 − 88 = 2; pronation 82 + 2 × 5 = 92, 90 + 92 = 182. Typical AAOS: 80
+/// in each direction.
 pub const FOREARM_PRONATION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(2.0),
     most: Radians::from_degrees(182.0),
@@ -286,18 +234,13 @@ pub const FOREARM_PRONATION: RangeOfMotion = RangeOfMotion {
     most_source: ENGSTRAND_2021,
 };
 
-/// The elbow's carrying angle in adults, at full extension with the
-/// forearm supinated: 5 to 15 degrees of valgus.
+/// The carrying angle of the adult elbow, at full extension with the forearm
+/// supinated: 5 to 15 degrees of valgus. A typical range, with no SD.
 ///
-/// It is the anatomical angle between the upper arm and the forearm, not
-/// an ISB reading of the rig. A rig's humerus frame is its elbow's own
-/// hinge, so the ISB elbow's second angle reads how far the forearm bends
-/// sideways off that hinge, and a hinge reads 0. The arm solver
-/// (`arm_ik`) bounds that sideways bend by this range's upper end, either
-/// way: a real elbow's sideways angle stays within its carrying angle. The
-/// athlete checks do not apply the bound; they hold the drawn elbow to its
-/// recorded figures. The figures are a typical range: no normative source
-/// with a standard deviation was taken.
+/// It is an anatomical angle, not an ISB angle of the rig: the humerus frame
+/// uses the elbow hinge, thus a hinge reads 0. The arm solver (`arm_ik`)
+/// limits the sideways bend of the forearm to the upper end, in each
+/// direction. The athlete checks do not apply it.
 pub const ELBOW_CARRYING_ANGLE: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(5.0),
     most: Radians::from_degrees(15.0),
@@ -305,7 +248,7 @@ pub const ELBOW_CARRYING_ANGLE: RangeOfMotion = RangeOfMotion {
     most_source: ALSUBAEL_2010,
 };
 
-/// Alsubael and Hegazy's carrying angle, as Umur and Surucu cite it.
+/// The carrying angle of Alsubael and Hegazy, as Umur and Surucu cite it.
 pub const ALSUBAEL_2010: Source = Source {
     cited: "Alsubael and Hegazy, \"Radiographic evaluation of the normal elbow \
              carrying angle in adults\", Journal of Medical Sciences 10 (2010) 40-44",
@@ -314,25 +257,18 @@ pub const ALSUBAEL_2010: Source = Source {
              the 2010 paper was not read",
 };
 
-/// The least elevation at which the shoulder is read, from 0 and from 180
-/// degrees. Nearer either one the plane of elevation and the axial rotation
-/// of the humerus relative to the thorax turn about nearly one axis (gimbal
-/// lock), and how the split between them falls is not a measurement.
-/// Chosen, not published: 20 degrees.
+/// The smallest distance of the elevation from 0 and from 180 degrees at
+/// which the shoulder is read: 20 degrees, a project value. Nearer, gimbal
+/// lock makes the plane of elevation and the axial rotation indeterminate.
 pub const SHOULDER_LEAST_ELEVATION: Radians = Radians::from_degrees(20.0);
 
-/// Shoulder axial rotation, internal positive (the third angle of the ISB
-/// humerus relative to the thorax): 130 degrees external to 70 internal.
-/// Inui et al.: external rotation at 90 degrees of abduction, the
-/// position AAOS measures it in, 112 (SD 9), so 112 + 2 × 9 = 130. No
-/// normative source with a standard deviation was found for internal
-/// rotation, so its end is AAOS's typical 70, for which no primary source
-/// was found either. AAOS's external value is 90.
+/// Shoulder axial rotation (third ISB humerothoracic angle), internal
+/// positive: −130 to 70 degrees. Inui et al., external at 90 degrees of
+/// abduction: 112 + 2 × 9 = 130. The internal end is the typical AAOS 70,
+/// which has no primary source. Typical AAOS external: 90.
 ///
-/// Rotation at the shoulder was measured at 90 degrees of abduction, and
-/// the range is applied at every plane of elevation and at every elevation
-/// where the shoulder is read. The rotation a shoulder allows varies with
-/// both.
+/// The range applies at each plane of elevation and each elevation, although
+/// the rotation of a real shoulder changes with them.
 pub const SHOULDER_AXIAL_ROTATION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(-130.0),
     most: Radians::from_degrees(70.0),
@@ -344,7 +280,7 @@ pub const SHOULDER_AXIAL_ROTATION: RangeOfMotion = RangeOfMotion {
     },
 };
 
-/// Roaas and Andersson's passive goniometer values for the hip and the
+/// The passive goniometer values of Roaas and Andersson for the hip and the
 /// ankle.
 pub const ROAAS_1982: Source = Source {
     cited: "Roaas A, Andersson GBJ. Normal range of motion of the hip, knee and \
@@ -355,10 +291,9 @@ pub const ROAAS_1982: Source = Source {
          techniques; mean (SD)",
 };
 
-/// Hip flexion, flexion positive (the ISB hip's first angle): 20 degrees
-/// of extension to 136.9 of flexion. Roaas and Andersson: extension 9.4
-/// (SD 5.3), so 9.4 + 2 × 5.3 = 20.0; flexion 120.3 (SD 8.3), so
-/// 120.3 + 2 × 8.3 = 136.9, measured supine with the other hip held flexed.
+/// Hip flexion (first ISB hip angle), flexion positive: −20 to 136.9
+/// degrees. Roaas and Andersson: extension 9.4 + 2 × 5.3 = 20.0, flexion
+/// 120.3 + 2 × 8.3 = 136.9 (supine, the other hip flexed).
 pub const HIP_FLEXION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(-20.0),
     most: Radians::from_degrees(136.9),
@@ -366,10 +301,9 @@ pub const HIP_FLEXION: RangeOfMotion = RangeOfMotion {
     most_source: ROAAS_1982,
 };
 
-/// Hip adduction, adduction positive (the ISB hip's second angle): 52.8
-/// degrees of abduction to 45.1 of adduction. Roaas and Andersson:
-/// abduction 38.8 (SD 7.0), so 38.8 + 2 × 7.0 = 52.8; adduction 30.5
-/// (SD 7.3), so 30.5 + 2 × 7.3 = 45.1, both supine with the knee straight.
+/// Hip adduction (second ISB hip angle), adduction positive: −52.8 to 45.1
+/// degrees. Roaas and Andersson: abduction 38.8 + 2 × 7.0 = 52.8, adduction
+/// 30.5 + 2 × 7.3 = 45.1 (supine, knee straight).
 pub const HIP_ADDUCTION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(-52.8),
     most: Radians::from_degrees(45.1),
@@ -377,12 +311,10 @@ pub const HIP_ADDUCTION: RangeOfMotion = RangeOfMotion {
     most_source: ROAAS_1982,
 };
 
-/// Hip rotation, internal positive (the ISB hip's third angle): 47.2
-/// degrees of external rotation to 49.0 of internal. Roaas and Andersson:
-/// external 33.6 (SD 6.8), so 33.6 + 2 × 6.8 = 47.2; internal 32.6
-/// (SD 8.2), so 32.6 + 2 × 8.2 = 49.0. They measured it prone, the hip
-/// extended and the knee flexed. The range is applied at every flexion of
-/// the hip; the rotation a hip allows varies with it.
+/// Hip rotation (third ISB hip angle), internal positive: −47.2 to 49.0
+/// degrees. Roaas and Andersson: external 33.6 + 2 × 6.8 = 47.2, internal
+/// 32.6 + 2 × 8.2 = 49.0 (prone, hip extended, knee flexed). The range
+/// applies at each hip flexion.
 pub const HIP_ROTATION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(-47.2),
     most: Radians::from_degrees(49.0),
@@ -390,11 +322,10 @@ pub const HIP_ROTATION: RangeOfMotion = RangeOfMotion {
     most_source: ROAAS_1982,
 };
 
-/// Ankle dorsiflexion, dorsiflexion positive (the ISB ankle's first
-/// angle): 54.7 degrees of plantar flexion to 26.9 of dorsiflexion. Roaas
-/// and Andersson: plantar flexion 39.7 (SD 7.5), so 39.7 + 2 × 7.5 = 54.7;
-/// dorsiflexion 15.3 (SD 5.8), so 15.3 + 2 × 5.8 = 26.9, supine with the
-/// knee slightly flexed.
+/// Ankle dorsiflexion (first ISB ankle angle), dorsiflexion positive: −54.7
+/// to 26.9 degrees. Roaas and Andersson: plantar flexion
+/// 39.7 + 2 × 7.5 = 54.7, dorsiflexion 15.3 + 2 × 5.8 = 26.9 (supine, knee
+/// slightly flexed).
 pub const ANKLE_DORSIFLEXION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(-54.7),
     most: Radians::from_degrees(26.9),
@@ -402,13 +333,11 @@ pub const ANKLE_DORSIFLEXION: RangeOfMotion = RangeOfMotion {
     most_source: ROAAS_1982,
 };
 
-/// The foot's inversion, inversion positive (the ISB ankle's second
-/// angle): 36.8 degrees of eversion to 41.5 of inversion. Roaas and
-/// Andersson measured the foot's valgus (eversion) 27.6 (SD 4.6), so
-/// 27.6 + 2 × 4.6 = 36.8, and varus (inversion) 27.7 (SD 6.9), so
-/// 27.7 + 2 × 6.9 = 41.5. Their motions include the subtalar joint's; a
-/// rig's foot is one rigid segment under the ankle, so its whole roll is
-/// held to them.
+/// Foot inversion (second ISB ankle angle), inversion positive: −36.8 to
+/// 41.5 degrees. Roaas and Andersson: eversion 27.6 + 2 × 4.6 = 36.8,
+/// inversion 27.7 + 2 × 6.9 = 41.5. Their values include the subtalar
+/// joint. The rig foot is one rigid segment, thus the range limits its full
+/// roll.
 pub const FOOT_INVERSION: RangeOfMotion = RangeOfMotion {
     least: Radians::from_degrees(-36.8),
     most: Radians::from_degrees(41.5),
@@ -416,23 +345,21 @@ pub const FOOT_INVERSION: RangeOfMotion = RangeOfMotion {
     most_source: ROAAS_1982,
 };
 
-/// A segment's frame: three orthonormal axes, right-handed, in the
-/// coordinates the joint centres were given in.
+/// The frame of a segment: three orthonormal right-handed axes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SegmentFrame {
     /// Forward (volar at the hand).
     pub x: Vec3,
-    /// Up the segment, proximally.
+    /// Up the segment (proximal).
     pub y: Vec3,
-    /// To the right: lateral; radial at the forearm and the hand.
+    /// To the right: lateral, or radial at the forearm and the hand.
     pub z: Vec3,
 }
 
 impl SegmentFrame {
-    /// The frame whose Y is along `y` and whose Z is the part of `toward_z`
-    /// across it; X completes it (the recommendation's "common line
-    /// perpendicular to" the other two). `None` where either direction
-    /// vanishes or the two are parallel.
+    /// Makes the frame with Y along `y` and Z along the part of `toward_z`
+    /// that is perpendicular to Y. Returns `None` if a direction has no
+    /// length or the two are parallel.
     #[must_use]
     pub fn from_y_and_z(y: Vec3, toward_z: Vec3) -> Option<Self> {
         let y = unit(y)?;
@@ -444,109 +371,100 @@ impl SegmentFrame {
         })
     }
 
-    /// The thorax: Y from `lower`, a thoracic joint, to `neck`, the base of
-    /// the neck; Z from the other side's sternoclavicular joint
-    /// (`clavicle_other`) to this side's (`clavicle`), which is to the
-    /// right for a right arm.
+    /// Makes the thorax frame. Y goes from `lower`, a thoracic joint, to
+    /// `neck`. Z goes from the sternoclavicular joint of the other side to
+    /// that of this side.
     #[must_use]
     pub fn thorax(lower: Vec3, neck: Vec3, clavicle: Vec3, clavicle_other: Vec3) -> Option<Self> {
         Self::from_y_and_z(sub(neck, lower), sub(clavicle, clavicle_other))
     }
 
-    /// The humerus (the second option): Y from `elbow` to `shoulder`, Z
-    /// along `hinge`, the normal of the plane of the upper arm and the
-    /// forearm, to the right ([`hinge`]).
+    /// Makes the humerus frame. Y goes from `elbow` to `shoulder`. Z is
+    /// along `hinge` ([`hinge`]).
     #[must_use]
     pub fn humerus(shoulder: Vec3, elbow: Vec3, hinge: Vec3) -> Option<Self> {
         Self::from_y_and_z(sub(shoulder, elbow), hinge)
     }
 
-    /// The forearm: Y from `wrist` to `elbow`, Z along `radial`, the
-    /// direction from the forearm's ulnar side to its radial side.
+    /// Makes the forearm frame. Y goes from `wrist` to `elbow`. Z is along
+    /// `radial`, from the ulnar side to the radial side.
     #[must_use]
     pub fn forearm(elbow: Vec3, wrist: Vec3, radial: Vec3) -> Option<Self> {
         Self::from_y_and_z(sub(elbow, wrist), radial)
     }
 
-    /// The forearm under `hand`: Y from `wrist` to `elbow`, Z across the
-    /// forearm's long axis and the palm's normal (`hand.x`), so that the
-    /// forearm frame turns with the hand about its long axis. Of the two
-    /// such directions it takes the one on the hand's radial side, so a
-    /// wrist bent past a right angle reads past 90 degrees. `None` when the
-    /// palm faces along the forearm, with the wrist bent a right angle.
+    /// Makes the forearm frame below `hand`. Y goes from `wrist` to `elbow`.
+    /// Z is perpendicular to Y and to the palm normal (`hand.x`), on the
+    /// radial side of the hand. Thus a wrist bent more than 90 degrees reads
+    /// correctly. Returns `None` if the palm normal is along the forearm.
     #[must_use]
     pub fn forearm_under_hand(elbow: Vec3, wrist: Vec3, hand: &SegmentFrame) -> Option<Self> {
-        // X × Y = Z: the palm's normal across the forearm's Y. Past a right
-        // angle that product points to the hand's ulnar side.
+        // Above 90 degrees of flexion, X × Y points to the ulnar side.
         let across = cross(hand.x, sub(elbow, wrist));
         let side = if dot(across, hand.z) < 0.0 { -1.0 } else { 1.0 };
         Self::forearm(elbow, wrist, scale(across, side))
     }
 
-    /// The hand (the third metacarpal): Y against `long`, which runs from
-    /// the wrist toward the fingers; Z along `radial`, from the hand's
-    /// little-finger side to its thumb side.
+    /// Makes the hand frame. Y is opposite to `long`, which goes from the
+    /// wrist to the fingers. Z is along `radial`, from the little-finger
+    /// side to the thumb side.
     #[must_use]
     pub fn hand(long: Vec3, radial: Vec3) -> Option<Self> {
         Self::from_y_and_z(scale(long, -1.0), radial)
     }
 
-    /// `distal`'s axes in this frame: element `[i][j]` is this frame's axis
-    /// `i` dotted with `distal`'s axis `j` (X, Y, Z).
+    /// Returns the rotation matrix of `distal` in this frame: element
+    /// `[i][j]` is axis `i` of this frame · axis `j` of `distal`.
     fn relative(&self, distal: &SegmentFrame) -> [[f64; 3]; 3] {
         let [p, d] = [self, distal].map(|frame| [frame.x, frame.y, frame.z]);
         [0, 1, 2].map(|i| [0, 1, 2].map(|j| dot(p[i], d[j])))
     }
 }
 
-/// The normal of the plane of the upper arm (`shoulder` to `elbow`) and
-/// the forearm (`elbow` to `wrist`), to the right for a right arm bent
-/// forward: the humerus frame's Z. `None` for a straight arm.
+/// Returns the normal of the plane of the upper arm and the forearm: the Z
+/// of the humerus frame. It points to the right for a right arm bent
+/// forward. Returns `None` for a straight arm.
 #[must_use]
 pub fn hinge(shoulder: Vec3, elbow: Vec3, wrist: Vec3) -> Option<Vec3> {
-    // Up the upper arm across back along the forearm: for a right arm bent
-    // forward, Y × (−X) = Z, to the right.
     unit(cross(sub(shoulder, elbow), sub(elbow, wrist)))
 }
 
-/// The elbow's angles (ISB Section 3.4.1).
+/// The elbow angles (ISB Section 3.4.1).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ElbowAngles {
-    /// Flexion positive, hyperextension negative.
+    /// Flexion is positive.
     pub flexion: Radians,
     /// The carrying angle.
     pub carrying: Radians,
-    /// The forearm's pronation, from full supination: 90 degrees is the
-    /// clinical neutral, the thumb up.
+    /// Pronation from full supination. The clinical neutral is 90 degrees.
     pub pronation: Radians,
 }
 
-/// The wrist's angles (ISB Section 4.4.1).
+/// The wrist angles (ISB Section 4.4.1).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WristAngles {
-    /// Flexion positive, extension negative.
+    /// Flexion is positive.
     pub flexion: Radians,
-    /// Ulnar deviation positive, radial negative.
+    /// Ulnar deviation is positive.
     pub ulnar_deviation: Radians,
-    /// The hand's rotation about its own long axis, pronation positive.
+    /// Rotation about the long axis of the hand. Pronation is positive.
     pub pronation: Radians,
 }
 
-/// The humerus's angles relative to the thorax (ISB Section 2.4.7).
+/// The angles of the humerus relative to the thorax (ISB Section 2.4.7).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShoulderAngles {
-    /// 0 is abduction, 90 degrees forward flexion.
+    /// 0 is abduction, 90 degrees is forward flexion.
     pub plane_of_elevation: Radians,
-    /// Negative: the clinical elevation is its magnitude.
+    /// Negative. The clinical elevation is its magnitude.
     pub elevation: Radians,
-    /// Internal rotation positive, external negative.
+    /// Internal rotation is positive.
     pub axial_rotation: Radians,
 }
 
-/// Z–X–Y Cardan angles of `distal` relative to `proximal`: about the
-/// proximal Z, the floating X, then the distal Y. For R = Rz(a) Rx(b) Ry(c),
-/// row Z column Y is sin b, a = atan2(−row X col Y, row Y col Y) and
-/// c = atan2(−row Z col X, row Z col Z).
+/// Returns the Z–X–Y Cardan angles of `distal` relative to `proximal`. For
+/// `R = Rz(a) Rx(b) Ry(c)`: `sin b = R[Z][Y]`,
+/// `a = atan2(−R[X][Y], R[Y][Y])` and `c = atan2(−R[Z][X], R[Z][Z])`.
 fn zxy(proximal: &SegmentFrame, distal: &SegmentFrame) -> [Radians; 3] {
     let r = proximal.relative(distal);
     [
@@ -556,33 +474,29 @@ fn zxy(proximal: &SegmentFrame, distal: &SegmentFrame) -> [Radians; 3] {
     ]
 }
 
-/// The hip's angles (ISB Part I, Section 3.4).
+/// The hip angles (ISB Part I, Section 3.4).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HipAngles {
-    /// Flexion positive, extension negative.
+    /// Flexion is positive.
     pub flexion: Radians,
-    /// Adduction positive, abduction negative.
+    /// Adduction is positive.
     pub adduction: Radians,
-    /// Internal rotation positive, external negative.
+    /// Internal rotation is positive.
     pub rotation: Radians,
 }
 
-/// The ankle's angles (ISB Part I, Section 2.4).
+/// The ankle angles (ISB Part I, Section 2.4).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AnkleAngles {
-    /// Dorsiflexion positive, plantar flexion negative.
+    /// Dorsiflexion is positive.
     pub dorsiflexion: Radians,
-    /// Inversion positive, eversion negative.
+    /// Inversion is positive.
     pub inversion: Radians,
-    /// Internal rotation positive, external negative.
+    /// Internal rotation is positive.
     pub rotation: Radians,
 }
 
-/// The hip: the femur relative to the pelvis, Z–X–Y. About the pelvis's
-/// lateral Z, a positive turn tilts the femur's Y back, so the knee comes
-/// forward: flexion. About the floating X, forward, it tilts Y toward the
-/// lateral side, so the knee goes in: adduction. About the femur's Y it
-/// turns X toward the medial side: internal rotation.
+/// Returns the hip angles: the femur relative to the pelvis, Z–X–Y.
 #[must_use]
 pub fn hip(pelvis: &SegmentFrame, femur: &SegmentFrame) -> HipAngles {
     let [flexion, adduction, rotation] = zxy(pelvis, femur);
@@ -593,10 +507,7 @@ pub fn hip(pelvis: &SegmentFrame, femur: &SegmentFrame) -> HipAngles {
     }
 }
 
-/// The ankle: the calcaneus relative to the tibia, Z–X–Y. About the
-/// tibia's lateral Z a positive turn takes the foot's X, toward the toes,
-/// up: dorsiflexion. About the floating X it takes the foot's lateral side
-/// down, the sole turning in: inversion.
+/// Returns the ankle angles: the calcaneus relative to the tibia, Z–X–Y.
 #[must_use]
 pub fn ankle(tibia: &SegmentFrame, calcaneus: &SegmentFrame) -> AnkleAngles {
     let [dorsiflexion, inversion, rotation] = zxy(tibia, calcaneus);
@@ -607,7 +518,7 @@ pub fn ankle(tibia: &SegmentFrame, calcaneus: &SegmentFrame) -> AnkleAngles {
     }
 }
 
-/// The elbow: the forearm relative to the humerus, Z–X–Y.
+/// Returns the elbow angles: the forearm relative to the humerus, Z–X–Y.
 #[must_use]
 pub fn elbow(humerus: &SegmentFrame, forearm: &SegmentFrame) -> ElbowAngles {
     let [flexion, carrying, pronation] = zxy(humerus, forearm);
@@ -618,9 +529,7 @@ pub fn elbow(humerus: &SegmentFrame, forearm: &SegmentFrame) -> ElbowAngles {
     }
 }
 
-/// The wrist: the hand relative to the forearm, Z–X–Y. A right arm's X
-/// points volarly, and turning the hand about it by a positive angle takes
-/// the fingers toward the ulna: ulnar deviation is positive.
+/// Returns the wrist angles: the hand relative to the forearm, Z–X–Y.
 #[must_use]
 pub fn wrist(forearm: &SegmentFrame, hand: &SegmentFrame) -> WristAngles {
     let [flexion, ulnar_deviation, pronation] = zxy(forearm, hand);
@@ -631,15 +540,12 @@ pub fn wrist(forearm: &SegmentFrame, hand: &SegmentFrame) -> WristAngles {
     }
 }
 
-/// The humerus relative to the thorax: Y–X–Y Euler angles, elevation
-/// negative. `None` while the elevation is within `least_elevation` of 0 or
-/// of 180 degrees, where the plane of elevation and the axial rotation turn
-/// about nearly one axis and the split between them is not defined (gimbal
-/// lock).
+/// Returns the Y–X–Y Euler angles of the humerus relative to the thorax.
+/// Returns `None` if the elevation is nearer than `least_elevation` to 0 or
+/// to 180 degrees (gimbal lock).
 ///
-/// For R = Ry(a) Rx(b) Ry(c), row Y column Y is cos b; with sin b < 0,
-/// a = atan2(−row X col Y, −row Z col Y) and c = atan2(−row Y col X,
-/// row Y col Z).
+/// For `R = Ry(a) Rx(b) Ry(c)`: `cos b = R[Y][Y]`. With `sin b < 0`,
+/// `a = atan2(−R[X][Y], −R[Z][Y])` and `c = atan2(−R[Y][X], R[Y][Z])`.
 #[must_use]
 pub fn humerothoracic(
     thorax: &SegmentFrame,
@@ -658,19 +564,17 @@ pub fn humerothoracic(
     })
 }
 
-/// A rotation split about one axis: the twist about the axis, and the
-/// swing that is left.
+/// A rotation split about one axis.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SwingTwist {
-    /// The signed twist about the axis, radians, on [−π, π].
+    /// The signed twist about the axis, in radians, in [−π, π].
     pub twist: f64,
-    /// The rotation without its twist: `rotation · twist⁻¹`.
+    /// The rotation with no twist: `rotation · twist⁻¹`.
     pub swing: Quat,
 }
 
-/// Split `rotation` into a twist about the unit `axis` and a swing. The
-/// twist is `2·atan2(v·axis, w)`, exact for the normalised projection of
-/// the quaternion onto the axis, wrapped to the shorter turn.
+/// Splits `rotation` into a twist about the unit `axis` and a swing. The
+/// twist is `2·atan2(v·axis, w)`, on the shorter turn.
 #[must_use]
 pub fn swing_twist(rotation: Quat, axis: Vec3) -> SwingTwist {
     let along = rotation[0] * axis[0] + rotation[1] * axis[1] + rotation[2] * axis[2];
@@ -684,10 +588,9 @@ pub fn swing_twist(rotation: Quat, axis: Vec3) -> SwingTwist {
     SwingTwist { twist, swing }
 }
 
-/// A swing's rotation vector (its axis times its angle, on the shorter
-/// turn) projected on `first` and on `second`: the two components a budget
-/// clamps one by one. Both are zero unless the swing's half-angle sine is
-/// over 1e-7 (a sine that is not a number included).
+/// Returns the components along `first` and `second` of the rotation vector
+/// of a swing. The two are 0 if the sine of the half-angle is not more than
+/// 1e-7.
 #[must_use]
 pub fn swing_components(swing: Quat, first: Vec3, second: Vec3) -> (f64, f64) {
     let swing_half = swing[3].abs().clamp(0.0, 1.0).acos();
@@ -708,8 +611,8 @@ pub fn swing_components(swing: Quat, first: Vec3, second: Vec3) -> (f64, f64) {
     (along_first, along_second)
 }
 
-/// `vector` at unit length; `None` for a vector too short to have a
-/// direction, or one that is not finite.
+/// Returns `vector` at unit length, or `None` if it is too short or not
+/// finite.
 fn unit(vector: Vec3) -> Option<Vec3> {
     let len = length(vector);
     (len.is_finite() && len > 1e-12).then(|| scale(vector, 1.0 / len))
@@ -719,8 +622,8 @@ fn unit(vector: Vec3) -> Option<Vec3> {
 mod tests {
     use super::*;
 
-    /// Every expected angle below is worked by hand in a right arm's
-    /// coordinates: X forward, Y up, Z to the right. 1e-12 rad is rounding.
+    /// The rounding tolerance, in radians. The tests use right-arm
+    /// coordinates: X forward, Y up, Z to the right.
     const CLOSE: f64 = 1e-12;
 
     fn degrees(angle: Radians) -> f64 {
@@ -737,17 +640,14 @@ mod tests {
         z: [0.0, 0.0, 1.0],
     };
 
-    /// A humerus with its elbow at `elbow` below or beside a shoulder at
-    /// the origin, and its forearm reaching to `wrist`.
+    /// A humerus with the shoulder at the origin.
     fn humerus(at_elbow: Vec3, at_wrist: Vec3) -> SegmentFrame {
         let shoulder = [0.0; 3];
         let axis = hinge(shoulder, at_elbow, at_wrist).expect("a bent arm");
         SegmentFrame::humerus(shoulder, at_elbow, axis).expect("a humerus")
     }
 
-    /// A reading that is not a number is outside every range: the checks
-    /// ask whether the excess is past their rounding, and a NaN excess
-    /// would answer no.
+    /// A NaN excess passes a comparison with a tolerance.
     #[test]
     fn a_reading_that_is_not_finite_is_outside_every_range() {
         for range in [
@@ -772,18 +672,14 @@ mod tests {
 
     #[test]
     fn the_hinge_of_a_right_arm_bent_forward_points_right() {
-        // Upper arm (0, 0.3, 0) up, forearm (−0.25, 0, 0) back:
-        // (0, 0.3, 0) × (−0.25, 0, 0) = (0, 0, 0.075).
         let axis = hinge([0.0; 3], [0.0, -0.3, 0.0], [0.25, -0.3, 0.0]).expect("bent");
         assert!(axis[2] > 1.0 - CLOSE && axis[0].abs() < CLOSE && axis[1].abs() < CLOSE);
         assert_eq!(hinge([0.0; 3], [0.0, -0.3, 0.0], [0.0, -0.6, 0.0]), None);
     }
 
-    /// The elbow at 90 degrees with the forearm forward and the thumb up
-    /// is the clinical neutral: humerus X (1,0,0), Y (0,1,0), Z (0,0,1);
-    /// forearm Y (−1,0,0), Z (0,1,0), X = Y × Z = (0,0,−1). So row X of
-    /// column Y is −1, row Y of column Y 0, row Z of column X −1 and row Z
-    /// of column Z 0: flexion atan2(1, 0) = 90, pronation atan2(1, 0) = 90.
+    /// The clinical neutral: elbow at 90 degrees, forearm forward, thumb up.
+    /// Forearm Y (−1,0,0), Z (0,1,0), X (0,0,−1). Flexion and pronation are
+    /// atan2(1, 0) = 90.
     #[test]
     fn the_thumb_up_at_a_right_angle_is_ninety_degrees_of_pronation() {
         let (at_elbow, at_wrist) = ([0.0, -0.3, 0.0], [0.25, -0.3, 0.0]);
@@ -799,12 +695,9 @@ mod tests {
         assert!(FOREARM_PRONATION.contains(angles.pronation));
     }
 
-    /// The forearm turned θ from palm up: its radial side
-    /// (0, sin θ, cos θ), so its X = (−1,0,0) × (0, sin θ, cos θ) =
-    /// (0, cos θ, −sin θ). Row Z of column X is −sin θ and row Z of column
-    /// Z cos θ: pronation atan2(sin θ, cos θ) = θ. Palm up (θ = 0) is no
-    /// pronation, under the range's 2; 150 and 175 are inside it (to 182).
-    /// The reading wraps at 180, palm straight down.
+    /// The forearm turned θ from palm up has its radial side at
+    /// (0, sin θ, cos θ) and reads a pronation of θ. Palm up is outside the
+    /// range.
     #[test]
     fn the_forearm_turned_from_palm_up_reads_its_turn() {
         let (at_elbow, at_wrist) = ([0.0, -0.3, 0.0], [0.25, -0.3, 0.0]);
@@ -818,11 +711,8 @@ mod tests {
         }
     }
 
-    /// A hanging forearm in the anatomical position (the forearm's frame
-    /// is the thorax's) with the fingers turned 30 degrees forward: the
-    /// hand's Y = (−sin 30, cos 30, 0), Z (0,0,1), X = (cos 30, sin 30, 0).
-    /// Row X of column Y is −sin 30 and row Y of column Y cos 30: flexion
-    /// atan2(sin 30, cos 30) = 30.
+    /// The forearm frame is the thorax frame. The fingers turn 30 degrees
+    /// forward: hand Y (−sin 30, cos 30, 0).
     #[test]
     fn fingers_turned_toward_the_palm_are_flexion() {
         let (s, c) = 30f64.to_radians().sin_cos();
@@ -834,10 +724,7 @@ mod tests {
         assert!(WRIST_FLEXION.contains(angles.flexion));
     }
 
-    /// The fingers turned 20 degrees toward the midline (−Z, the ulna's
-    /// side of a right arm in the anatomical position): Rx(20) takes Y to
-    /// (0, cos 20, sin 20) and Z to (0, −sin 20, cos 20). Row Z of column Y
-    /// is sin 20: ulnar deviation 20.
+    /// The fingers turn 20 degrees to −Z, the ulnar side: Rx(20).
     #[test]
     fn fingers_turned_toward_the_ulna_are_ulnar_deviation() {
         let (s, c) = 20f64.to_radians().sin_cos();
@@ -852,12 +739,9 @@ mod tests {
         assert!(near(angles.pronation, 0.0));
     }
 
-    /// The arm abducted to the horizontal with the forearm forward: humerus
-    /// Y (0,0,−1), hinge (0,1,0), X = (0,0,−1) × (0,1,0) = (1,0,0). Row Y of
-    /// column Y is 0: elevation 90 (−90 by sign). Row X and row Z of column
-    /// Y are 0 and −1: plane atan2(0, 1) = 0, abduction. Row Y of column X
-    /// is 0 and of column Z 1: axial rotation 0, the clinical neutral at
-    /// 90 degrees of abduction.
+    /// The arm abducted to the horizontal, forearm forward: humerus
+    /// Y (0,0,−1), hinge (0,1,0), X (1,0,0). This is the clinical neutral
+    /// rotation at 90 degrees of abduction.
     #[test]
     fn abduction_with_the_forearm_forward_is_neutral_rotation() {
         let humerus = humerus([0.0, 0.0, 0.3], [0.25, 0.0, 0.3]);
@@ -879,9 +763,7 @@ mod tests {
         );
     }
 
-    /// The same arm with the forearm down: hinge (1,0,0), X = (0,0,−1) ×
-    /// (1,0,0) = (0,−1,0). Row Y of column X is −1 and of column Z 0:
-    /// axial rotation atan2(1, 0) = 90, internal. Forearm up is external.
+    /// The same arm with the forearm down: hinge (1,0,0), X (0,−1,0).
     #[test]
     fn the_forearm_down_from_abduction_is_internal_rotation() {
         let read = |wrist: Vec3| {
@@ -898,8 +780,7 @@ mod tests {
         assert!(SHOULDER_AXIAL_ROTATION.contains(external));
     }
 
-    /// Forward flexion: the elbow in front, humerus Y (−1,0,0). Row X of
-    /// column Y is −1 and row Z 0: plane atan2(1, 0) = 90.
+    /// The elbow in front: humerus Y (−1,0,0).
     #[test]
     fn forward_flexion_is_the_ninety_degree_plane() {
         let humerus = humerus([0.3, 0.0, 0.0], [0.3, 0.25, 0.0]);
@@ -912,16 +793,12 @@ mod tests {
         assert!(near(angles.elevation, -90.0));
     }
 
-    /// A forearm built under the hand turns with it. A hanging forearm's
-    /// hand turned by Rz(30) Rx(20) Ry(40), the last 40 degrees about the
-    /// hand's own long axis, reads no rotation of its own at the wrist.
-    /// What is left is a swing of the long axis: flexion and deviation
-    /// compose to it, cos(swing) = cos(flexion) cos(deviation), the Y–Y
-    /// entry of Rz(a) Rx(b).
+    /// The hand turns by Rz(30) Rx(20) Ry(40). The forearm frame takes the
+    /// 40 degrees about the long axis, thus the wrist reads no pronation and
+    /// cos(swing) = cos(flexion) cos(deviation).
     #[test]
     fn a_forearm_under_the_hand_takes_the_hands_turn() {
         let (at_elbow, at_wrist) = ([0.0, 0.3, 0.0], [0.0; 3]);
-        // The hand: R = Rz(30) Rx(20) Ry(40) applied to the identity frame.
         let rotation = quat_mul(
             quat_mul(
                 axis_angle([0.0, 0.0, 1.0], 30f64.to_radians()),
@@ -944,8 +821,7 @@ mod tests {
         assert!((cos - read).abs() < CLOSE, "{cos} {read}");
     }
 
-    /// A wrist bent past a right angle reads past 90 degrees, with no
-    /// rotation of its own: a hanging forearm's hand turned by Rz(120).
+    /// The hand turns by Rz(120).
     #[test]
     fn flexion_past_a_right_angle_reads_past_ninety() {
         let rotation = axis_angle([0.0, 0.0, 1.0], 120f64.to_radians());
@@ -960,8 +836,7 @@ mod tests {
         assert!(near(angles.pronation, 0.0));
     }
 
-    /// A hanging arm is in gimbal lock, and so is one straight overhead:
-    /// no reading.
+    /// The two arms are in gimbal lock.
     #[test]
     fn a_hanging_or_overhead_arm_has_no_shoulder_reading() {
         for height in [-0.3, 0.3] {
@@ -973,7 +848,6 @@ mod tests {
         }
     }
 
-    /// A frame needs two directions that are not parallel.
     #[test]
     fn a_degenerate_frame_is_refused() {
         assert_eq!(
@@ -987,9 +861,8 @@ mod tests {
         );
     }
 
-    /// A 40-degree turn about the axis is all twist; 25 degrees about the
-    /// first swing axis is all swing, and its rotation vector is 25 degrees
-    /// along that axis and 0 along the second.
+    /// 40 degrees about the axis is all twist. 25 degrees about the first
+    /// swing axis is all swing.
     #[test]
     fn swing_and_twist_separate() {
         let axis = [0.0, 1.0, 0.0];
@@ -1006,10 +879,9 @@ mod tests {
         );
     }
 
-    /// A range is on the circle. By hand, in degrees: the forearm's 2 to
-    /// 182 holds 2, 180 and −179 (181) and −178 (182), its ends; −177 is
-    /// 183, 1 past 182, and 0 is 2 short of 2. The wrist's −39 to 51 puts
-    /// 180 129 past 51 and 141 past −39 (−180 the other way round): 129.
+    /// Forearm range 2 to 182: −179 is 181 and −178 is 182, in the range.
+    /// −177 is 183, 1 outside. 0 is 2 outside. Wrist range −39 to 51: 180 is
+    /// 129 from 51 and 141 from −39.
     #[test]
     fn a_range_is_read_on_the_circle() {
         let excess = |range: RangeOfMotion, degrees: f64| {
@@ -1034,13 +906,7 @@ mod tests {
         assert!((excess(WRIST_DEVIATION, 180.0) - 129.0).abs() < 1e-9);
     }
 
-    /// Each end is its source's mean plus two standard deviations, the
-    /// forearm's moved by the neutral's 90 degrees, and each range's ends
-    /// are in order. By hand, from the sources' tables (1e-9 degrees):
-    /// wrist extension 76 + 2 × 8 = 92 and flexion 59 + 2 × 10 = 79; radial
-    /// deviation 25 + 2 × 7 = 39 and ulnar 37 + 2 × 7 = 51; supination
-    /// 90 − (74 + 2 × 7) = 2 and pronation 90 + 82 + 2 × 5 = 182; external
-    /// rotation 112 + 2 × 9 = 130.
+    /// The expected ends are the values in the documentation of each range.
     #[test]
     fn the_ranges_are_in_the_isb_convention() {
         for (range, least, most) in [
@@ -1068,11 +934,8 @@ mod tests {
         }
     }
 
-    /// The pelvis of [`THORAX`]'s axes. A thigh raised forward to the
-    /// horizontal: femur Y (knee to hip) points back, (−1, 0, 0); Z stays
-    /// (0, 0, 1); X = Y × Z = (0, 1, 0). Row X of column Y is −1 and row Y
-    /// of column Y 0: flexion atan2(1, 0) = 90. Row Z of column Y is 0: no
-    /// adduction; row Z of column X 0 and of column Z 1: no rotation.
+    /// The pelvis has the axes of [`THORAX`]. The thigh is horizontal and
+    /// forward: femur Y (−1, 0, 0), Z (0, 0, 1).
     #[test]
     fn a_thigh_raised_forward_is_hip_flexion() {
         let femur = SegmentFrame::from_y_and_z([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).expect("femur");
@@ -1084,10 +947,7 @@ mod tests {
         );
     }
 
-    /// The knee moved 30 degrees toward the midline, the thigh hanging:
-    /// the knee at (0, −cos 30, −sin 30) under the hip, so femur Y (knee to
-    /// hip) is (0, cos 30, sin 30), tilted toward the lateral Z. Row Z of
-    /// column Y is sin 30: adduction 30.
+    /// The knee is 30 degrees to the midline: femur Y (0, cos 30, sin 30).
     #[test]
     fn the_knee_toward_the_midline_is_adduction() {
         let (s, c) = 30f64.to_radians().sin_cos();
@@ -1100,10 +960,8 @@ mod tests {
         );
     }
 
-    /// The hanging thigh turned 20 degrees about its own Y so its front
-    /// faces the midline: X (cos 20, 0, −sin 20), Z (sin 20, 0, cos 20).
-    /// Row Z of column X is −sin 20 and of column Z cos 20: rotation
-    /// atan2(sin 20, cos 20) = 20, internal.
+    /// The thigh turns 20 degrees about its Y, front to the midline:
+    /// Z (sin 20, 0, cos 20).
     #[test]
     fn the_front_of_the_thigh_turned_in_is_internal_rotation() {
         let (s, c) = 20f64.to_radians().sin_cos();
@@ -1116,12 +974,8 @@ mod tests {
         );
     }
 
-    /// The foot turned 15 degrees about the lateral axis, toes up: its X
-    /// (cos 15, sin 15, 0), its Y (−sin 15, cos 15, 0). Row X of column Y
-    /// is −sin 15, row Y of column Y cos 15: dorsiflexion 15. Turned 10
-    /// degrees about X instead, the lateral side down: Z (0, −sin 10,
-    /// cos 10), Y (0, cos 10, sin 10), row Z of column Y sin 10: inversion
-    /// 10.
+    /// Toes up 15 degrees: foot Y (−sin 15, cos 15, 0). Lateral side down
+    /// 10 degrees: Y (0, cos 10, sin 10), Z (0, −sin 10, cos 10).
     #[test]
     fn toes_up_is_dorsiflexion_and_the_sole_turned_in_is_inversion() {
         let (s, c) = 15f64.to_radians().sin_cos();

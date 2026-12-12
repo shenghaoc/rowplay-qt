@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Deterministic demo data so rowplay-qt is fully explorable without a Concept2
-//! token.
+//! Demo data, to use rowplay-qt with no Concept2 token.
 //!
-//! Port of the web app's `src/lib/mockData.ts`: strokes are synthesised with
-//! realistic pacing (warm-up, steady state, negative split, sprint finish) plus
-//! a little noise from a seeded LCG, one row per stroke cycle. The output is
-//! byte-for-byte deterministic across platforms. Live-mode workout generation
-//! (`generateMockWorkout`) belongs to Phase 8.
+//! Each workout has one stroke row for each stroke cycle, with noise from a
+//! seeded LCG. The output is the same on each platform, byte for byte.
 
 use crate::formatting::pace_to_watts_for_sport;
 use crate::models::{
@@ -15,7 +11,7 @@ use crate::models::{
 };
 use crate::num::{avg, js_round, round1};
 
-/// The workout the app opens on in demo mode (the latest RowErg 2k test).
+/// The workout that demo mode opens first: the latest RowErg 2000 m test.
 pub const DEFAULT_WORKOUT_ID: i64 = 1001;
 
 #[derive(Debug, Clone, Copy)]
@@ -24,7 +20,7 @@ struct Spec {
     date: &'static str,
     sport: Sport,
     distance: f64,
-    /// sec/500m
+    /// In sec/500 m.
     base_pace: f64,
     base_spm: f64,
     base_hr: f64,
@@ -32,13 +28,13 @@ struct Spec {
     comments: Option<&'static str>,
     interval: bool,
     source: Option<&'static str>,
-    /// Demo-only: erg logged without HR — exercises device import.
+    /// The workout has no heart rate, for the device import.
     omit_hr: bool,
-    /// IANA zone for calendar bucketing demos (cross-timezone fixture).
+    /// The IANA zone, for the calendar across time zones.
     timezone: Option<&'static str>,
-    /// Skip stroke synthesis for lightweight calendar fixtures.
+    /// The workout has no stroke rows.
     no_strokes: bool,
-    /// Demo-only: simulate the Concept2 `privacy` level (defaults to `everyone`).
+    /// The Concept2 `privacy` level. The default is `everyone`.
     privacy: Option<&'static str>,
 }
 
@@ -165,7 +161,7 @@ const SPECS: [Spec; 17] = [
         162.0,
         "1000m SkiErg",
     ),
-    // Extra 2k pieces so the like-for-like trend shows a clear progression.
+    // More 2000 m pieces, so that the trend of equal pieces shows progress.
     spec(
         1009,
         "2026-04-29 06:25:00",
@@ -210,7 +206,7 @@ const SPECS: [Spec; 17] = [
             "5000m steady",
         )
     },
-    // Fixed-time piece for comparability-guard demo (ghost/compare block vs 2k distance pieces).
+    // A `JustRow` piece that is not comparable with the 2000 m pieces.
     spec(
         1012,
         "2026-04-08 06:00:00",
@@ -263,7 +259,7 @@ const SPECS: [Spec; 17] = [
     ),
 ];
 
-/// Small deterministic PRNG so demo data is stable across reloads (web `rng`).
+/// A seeded generator, so that the demo data does not change.
 struct Lcg(u32);
 
 impl Lcg {
@@ -273,15 +269,15 @@ impl Lcg {
     }
 }
 
-/// Multiplier on base pace (lower = faster): warm-up slow, steady, sprint finish.
+/// Returns the multiplier on the base pace. A smaller value is faster.
 fn pace_profile(frac: f64) -> f64 {
     if frac < 0.08 {
-        return 1.06 - frac; // ease in
+        return 1.06 - frac; // warm-up
     }
     if frac > 0.9 {
         return 0.9 - (frac - 0.9) * 0.6; // sprint
     }
-    1.0 - frac * 0.06 // gentle negative split
+    1.0 - frac * 0.06 // negative split
 }
 
 fn build_strokes(spec: &Spec) -> (Vec<Stroke>, f64) {
@@ -298,9 +294,8 @@ fn build_strokes(spec: &Spec) -> (Vec<Stroke>, f64) {
             spec.base_spm + if frac > 0.9 { 4.0 } else { 0.0 } + (rand.next() - 0.5) * 2.0,
         )
         .max(1.0);
-        // Concept2 stroke rows represent completed cycles, not evenly spaced
-        // distance samples. This keeps the demo timeline truthful at both rowing
-        // cadence and BikeErg rpm.
+        // A Concept2 stroke row is one completed cycle, not a sample at a
+        // constant distance step.
         let dt = 60.0 / spm;
         t += dt;
         d += speed * dt;
@@ -368,7 +363,7 @@ fn time_for_distance(metres: f64, pace_sec_per_500: f64) -> f64 {
     (metres / 500.0) * pace_sec_per_500
 }
 
-/// Demo-only: exercise full-fidelity fields on selected fixtures.
+/// Fills the optional detail fields of some demo workouts.
 fn apply_full_fidelity_demo(spec: &Spec, detail: &mut WorkoutDetail) {
     if spec.id == 1005 && spec.interval {
         let rep_dist = 1500.0;
@@ -520,8 +515,7 @@ fn detail_for(spec: &Spec) -> WorkoutDetail {
             .collect::<Vec<_>>())));
     }
     workout.source = spec.source.map(str::to_owned);
-    // Demo workouts simulate a public Concept2 privacy level so the share flow
-    // works out of the box; specific specs override to exercise the block path.
+    // The default level is public, so that a demo workout can be shared.
     workout.privacy = Some(spec.privacy.unwrap_or("everyone").to_owned());
     let mut detail = WorkoutDetail {
         workout,
@@ -532,7 +526,7 @@ fn detail_for(spec: &Spec) -> WorkoutDetail {
     detail
 }
 
-/// Every demo workout summary, newest first (web `mockWorkouts`).
+/// Returns the summary of each demo workout, newest first.
 #[must_use]
 pub fn mock_workouts() -> Vec<Workout> {
     let mut list: Vec<Workout> = SPECS
@@ -543,13 +537,13 @@ pub fn mock_workouts() -> Vec<Workout> {
     list
 }
 
-/// Full detail for a demo workout id, or `None` for an unknown id (web `mockWorkoutDetail`).
+/// Returns the detail of a demo workout, or `None` for an unknown id.
 #[must_use]
 pub fn mock_workout_detail(id: i64) -> Option<WorkoutDetail> {
     SPECS.iter().find(|spec| spec.id == id).map(detail_for)
 }
 
-/// Every demo workout detail, newest first (Studio `DemoWorkoutLibrary.details`).
+/// Returns the detail of each demo workout, newest first.
 #[must_use]
 pub fn demo_details() -> Vec<WorkoutDetail> {
     let mut details: Vec<WorkoutDetail> = SPECS.iter().map(detail_for).collect();
@@ -561,8 +555,6 @@ pub fn demo_details() -> Vec<WorkoutDetail> {
 mod tests {
     use super::*;
     use crate::formatting::BIKE_WATTS_FROM_NORMALIZED_PACE_DIVISOR;
-
-    // --- web mockData.test.ts -----------------------------------------------
 
     #[test]
     fn returns_a_stable_non_empty_multi_sport_list() {
@@ -627,8 +619,8 @@ mod tests {
         let mut previous_t = 0.0;
         for stroke in &detail.strokes {
             let dt = stroke.t - previous_t;
-            // Stored timestamps are rounded to tenths, so two adjacent rounding
-            // errors can move the observed interval by at most 0.1 s.
+            // The timestamps have 0.1 s resolution, thus two adjacent
+            // rounding errors change the interval by 0.1 s at most.
             assert!((dt - 60.0 / stroke.spm).abs() <= 0.11);
             previous_t = stroke.t;
         }
@@ -660,8 +652,6 @@ mod tests {
         let steady = mock_workout_detail(1007).unwrap();
         assert_eq!(steady.workout.hr_max, Some(174.0));
     }
-
-    // --- Studio DemoWorkoutLibraryTests -------------------------------------
 
     #[test]
     fn demo_library_matches_web_seed_shape() {
@@ -712,7 +702,8 @@ mod tests {
 
     #[test]
     fn lcg_matches_the_web_generator() {
-        // First three draws of rng(1001) in the web app: (s * 1664525 + 1013904223) >>> 0, divided by 0xffffffff.
+        // The generator: (s * 1664525 + 1013904223) >>> 0, divided by
+        // 0xffffffff.
         let mut rng = Lcg(1001);
         let mut state: u32 = 1001;
         for _ in 0..3 {

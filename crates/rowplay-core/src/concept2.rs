@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Concept2 Logbook raw payloads and their mapper.
 //!
-//! Port of the web app's `src/lib/server/concept2.ts` raw shapes and mapping
-//! helpers (`mapResult`, `mapStrokes`, `mapSplits`, `mapHeartRate`,
-//! `mapTargets`, `mapMetadata`, `synthStrokes` and `getWorkout`), with
-//! rowplay-studio's `Concept2/Concept2Models.swift` and `Concept2Mapper.swift`
-//! as the second reference. The web app is canonical; see
-//! `docs/source-map.md` for the divergences the Rust port records.
+//! All functions are pure: byte slices in, core models out, with no I/O,
+//! network or clock. A parser limits its input before it decodes
+//! ([`MAX_PAYLOAD_BYTES`]), and an error does not contain the payload.
 //!
-//! Everything here is pure: byte slices in, existing core models out. No I/O,
-//! no network, no clock. Parsers bound their input before decoding
-//! ([`MAX_PAYLOAD_BYTES`]) and report failures without echoing the payload.
-//!
-//! Wire units, all of which the mapper normalises:
+//! The mapper normalises these wire units:
 //!
 //! | Field | Wire unit | Core unit |
 //! | --- | --- | --- |
@@ -29,189 +22,188 @@ use crate::models::{
     Workout, WorkoutDetail, WorkoutTargets,
 };
 
-/// Largest Concept2 payload the mapper accepts, in bytes.
+/// The largest Concept2 payload that the mapper accepts, in bytes.
 ///
-/// Mirrors the HTTP client's response cap: nothing parsed here can be larger
-/// than what the transport is willing to read.
+/// It is equal to the response limit of the HTTP client.
 pub const MAX_PAYLOAD_BYTES: usize = 25 * 1024 * 1024;
 
-/// Why a raw Concept2 payload could not be turned into core models.
+/// The reason why a raw Concept2 payload did not map to core models.
 ///
-/// Deliberately opaque: the message never echoes the payload or any part of it.
+/// The message does not contain the payload or a part of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Concept2PayloadError {
-    /// The payload exceeded [`MAX_PAYLOAD_BYTES`].
+    /// The payload is larger than [`MAX_PAYLOAD_BYTES`].
     #[error("Concept2 payload is {size} bytes, over the {limit}-byte limit")]
     TooLarge {
-        /// Actual payload size.
+        /// The payload size.
         size: usize,
-        /// Allowed maximum.
+        /// The permitted maximum.
         limit: usize,
     },
-    /// The payload is not the expected JSON shape.
+    /// The payload does not have the expected JSON shape.
     #[error("Concept2 payload could not be decoded")]
     Decode,
 }
 
-/// Top-level response of `GET /api/users/me/results`.
+/// The top-level response of `GET /api/users/me/results`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct SummaryResponse {
     /// The page of results.
     pub data: Vec<RawResult>,
-    /// Pagination envelope; the API omits it on some responses.
+    /// The pagination envelope. Some responses do not have it.
     #[serde(default)]
     pub meta: Option<Meta>,
 }
 
-/// Pagination envelope.
+/// The pagination envelope.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Meta {
-    /// Page bookkeeping.
+    /// The page data.
     #[serde(default)]
     pub pagination: Option<Pagination>,
 }
 
-/// Page bookkeeping.
+/// The page data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 pub struct Pagination {
-    /// Total number of pages, when the API reports it.
+    /// The total number of pages, if the API gives it.
     #[serde(default, rename = "total_pages")]
     pub total_pages: Option<u32>,
 }
 
-/// Top-level response of `GET /api/users/me/results/{id}?include=metadata`.
+/// The top-level response of `GET /api/users/me/results/{id}?include=metadata`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct DetailResponse {
     /// The workout result.
     pub data: RawResult,
-    /// Logging-device metadata, returned only when `include=metadata` was asked for.
+    /// The logging-device metadata. The API gives it only with `include=metadata`.
     #[serde(default)]
     pub metadata: Option<RawMetadata>,
 }
 
-/// Top-level response of `GET /api/users/me/results/{id}/strokes`.
+/// The top-level response of `GET /api/users/me/results/{id}/strokes`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct StrokesResponse {
     /// The per-stroke samples.
     pub data: Vec<RawStroke>,
 }
 
-/// A single logbook result as the API reports it (snake_case wire names).
+/// One logbook result as the API gives it (snake_case wire names).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct RawResult {
-    /// Concept2 result id.
+    /// The Concept2 result id.
     pub id: i64,
-    /// Logbook wall-clock timestamp, `YYYY-MM-DD HH:MM:SS`.
+    /// The logbook wall-clock time stamp, `YYYY-MM-DD HH:MM:SS`.
     pub date: String,
-    /// Machine family (`rower`, `ski`, `bike`).
+    /// The machine family (`rower`, `ski`, `bike`).
     #[serde(default, rename = "type")]
     pub sport_type: Option<String>,
-    /// Distance in metres.
+    /// The distance in metres.
     pub distance: f64,
-    /// Elapsed time in tenths of a second.
+    /// The elapsed time in tenths of a second.
     pub time: f64,
-    /// Average stroke rate.
+    /// The average stroke rate.
     #[serde(default)]
     pub stroke_rate: Option<f64>,
-    /// Number of strokes.
+    /// The number of strokes.
     #[serde(default)]
     pub stroke_count: Option<f64>,
-    /// Drag factor.
+    /// The drag factor.
     #[serde(default)]
     pub drag_factor: Option<f64>,
-    /// Total calories.
+    /// The total calories.
     #[serde(default)]
     pub calories_total: Option<f64>,
-    /// Total watt-minutes.
+    /// The total watt-minutes.
     #[serde(default, rename = "wattminutes_total")]
     pub watt_minutes: Option<f64>,
-    /// Concept2 workout type label.
+    /// The Concept2 workout type label.
     #[serde(default)]
     pub workout_type: Option<String>,
-    /// Athlete comments.
+    /// The comments of the athlete.
     #[serde(default)]
     pub comments: Option<String>,
-    /// Whether per-stroke data is available.
+    /// True if per-stroke data is available.
     #[serde(default)]
     pub stroke_data: Option<bool>,
-    /// IANA time zone of the monitor.
+    /// The IANA time zone of the monitor.
     #[serde(default)]
     pub timezone: Option<String>,
-    /// True UTC instant of the workout end, when the API provides it.
+    /// The UTC instant of the workout end, if the API gives it.
     #[serde(default)]
     pub date_utc: Option<String>,
-    /// Weight class.
+    /// The weight class.
     #[serde(default)]
     pub weight_class: Option<WeightClass>,
-    /// Concept2 privacy level.
+    /// The Concept2 privacy level.
     #[serde(default)]
     pub privacy: Option<String>,
-    /// Logging app/channel.
+    /// The app or channel that logged the result.
     #[serde(default)]
     pub source: Option<String>,
-    /// Whether Concept2 verified the result.
+    /// True if Concept2 verified the result.
     #[serde(default)]
     pub verified: Option<bool>,
-    /// Total rest time in tenths of a second.
+    /// The total rest time in tenths of a second.
     #[serde(default)]
     pub rest_time: Option<f64>,
-    /// Total rest distance in metres.
+    /// The total rest distance in metres.
     #[serde(default)]
     pub rest_distance: Option<f64>,
-    /// Heart rate: either a single average or a structured object.
+    /// The heart rate: one average or a structured object.
     #[serde(default)]
     pub heart_rate: Option<RawHeartRateValue>,
-    /// Splits, intervals and targets.
+    /// The splits, intervals and targets.
     #[serde(default)]
     pub workout: Option<RawWorkout>,
-    /// Logging-device metadata embedded in the result.
+    /// The logging-device metadata in the result.
     #[serde(default)]
     pub metadata: Option<RawMetadata>,
 }
 
-/// Heart rate as the API reports it: a bare number or a structured object.
+/// The heart rate as the API gives it: a bare number or a structured object.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(untagged)]
 pub enum RawHeartRateValue {
-    /// A single average value.
+    /// One average value.
     Number(f64),
     /// The full object.
     Object(RawHeartRate),
 }
 
-/// Structured heart-rate detail.
+/// The structured heart-rate detail.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Deserialize)]
 pub struct RawHeartRate {
-    /// Average bpm.
+    /// The average bpm.
     #[serde(default)]
     pub average: Option<f64>,
-    /// Minimum bpm.
+    /// The minimum bpm.
     #[serde(default)]
     pub min: Option<f64>,
-    /// Maximum bpm.
+    /// The maximum bpm.
     #[serde(default)]
     pub max: Option<f64>,
-    /// bpm at the end of the effort.
+    /// The bpm at the end of the effort.
     #[serde(default)]
     pub ending: Option<f64>,
-    /// bpm during rest.
+    /// The bpm during rest.
     #[serde(default)]
     pub rest: Option<f64>,
-    /// bpm after the recovery window.
+    /// The bpm after the recovery window.
     #[serde(default)]
     pub recovery: Option<f64>,
 }
 
-/// The `workout` object inside a result.
+/// The `workout` object in a result.
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 pub struct RawWorkout {
-    /// Even splits.
+    /// The even splits.
     #[serde(default)]
     pub splits: Option<Vec<RawSplit>>,
-    /// Work intervals with rest between them.
+    /// The work intervals, with rest between them.
     #[serde(default)]
     pub intervals: Option<Vec<RawSplit>>,
-    /// Monitor targets.
+    /// The monitor targets.
     #[serde(default)]
     pub targets: Option<RawTargets>,
 }
@@ -219,83 +211,83 @@ pub struct RawWorkout {
 /// One split or interval row.
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 pub struct RawSplit {
-    /// Distance in metres.
+    /// The distance in metres.
     #[serde(default)]
     pub distance: Option<f64>,
-    /// Time in tenths of a second.
+    /// The time in tenths of a second.
     #[serde(default)]
     pub time: Option<f64>,
-    /// Average stroke rate.
+    /// The average stroke rate.
     #[serde(default)]
     pub stroke_rate: Option<f64>,
-    /// Calories.
+    /// The calories.
     #[serde(default)]
     pub calories_total: Option<f64>,
-    /// Watt-minutes.
+    /// The watt-minutes.
     #[serde(default, rename = "wattminutes_total")]
     pub watt_minutes: Option<f64>,
-    /// Heart rate for the segment.
+    /// The heart rate for the segment.
     #[serde(default)]
     pub heart_rate: Option<RawHeartRateValue>,
-    /// How the interval was defined (`time`, `distance`, `calorie`, `wattminute`).
+    /// The definition of the interval (`time`, `distance`, `calorie`, `wattminute`).
     #[serde(default, rename = "type")]
     pub interval_type: Option<String>,
-    /// Rest time after the interval, in tenths of a second.
+    /// The rest time after the interval, in tenths of a second.
     #[serde(default)]
     pub rest_time: Option<f64>,
-    /// Rest distance after the interval, in metres.
+    /// The rest distance after the interval, in metres.
     #[serde(default)]
     pub rest_distance: Option<f64>,
-    /// Machine for mixed-machine pieces.
+    /// The machine, for pieces with more than one machine.
     #[serde(default)]
     pub machine: Option<String>,
 }
 
-/// Monitor targets.
+/// The monitor targets.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Deserialize)]
 pub struct RawTargets {
-    /// Target stroke rate.
+    /// The target stroke rate.
     #[serde(default)]
     pub stroke_rate: Option<f64>,
-    /// Heart-rate zone 0–5.
+    /// The heart-rate zone, 0 to 5.
     #[serde(default)]
     pub heart_rate_zone: Option<f64>,
-    /// Target pace in tenths of a second per 500 m (per 1000 m on the BikeErg).
+    /// The target pace in tenths of a second per 500 m (per 1000 m on the BikeErg).
     #[serde(default)]
     pub pace: Option<f64>,
-    /// Target watts.
+    /// The target watts.
     #[serde(default)]
     pub watts: Option<f64>,
-    /// Target calories.
+    /// The target calories.
     #[serde(default)]
     pub calories: Option<f64>,
 }
 
-/// Logging-device metadata.
+/// The logging-device metadata.
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 pub struct RawMetadata {
-    /// Performance Monitor generation.
+    /// The Performance Monitor generation.
     #[serde(default)]
     pub pm_version: Option<f64>,
-    /// Monitor firmware version.
+    /// The firmware version of the monitor.
     #[serde(default)]
     pub firmware_version: Option<String>,
-    /// Hardware-identifying; stripped from anything shared or exported.
+    /// Identifies hardware. Removed from all shared or exported data.
     #[serde(default)]
     pub serial_number: Option<String>,
-    /// Hardware-identifying; stripped from anything shared or exported.
+    /// Identifies hardware. Removed from all shared or exported data.
     #[serde(default)]
     pub device: Option<String>,
-    /// Logging device OS.
+    /// The OS of the logging device.
     #[serde(default)]
     pub device_os: Option<String>,
-    /// Logging device OS version.
+    /// The OS version of the logging device.
     #[serde(default)]
     pub device_os_version: Option<String>,
     /// Concept2 `erg_model_type`.
     #[serde(default)]
     pub erg_model_type: Option<f64>,
-    /// Heart-rate transport (BT, ANT, Apple, …).
+    /// The heart-rate transport (BT, ANT, Apple and others).
     #[serde(default)]
     pub hr_type: Option<String>,
 }
@@ -303,20 +295,20 @@ pub struct RawMetadata {
 /// One per-stroke sample.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 pub struct RawStroke {
-    /// Time in tenths of a second.
+    /// The time in tenths of a second.
     pub t: f64,
-    /// Distance in decimetres.
+    /// The distance in decimetres.
     pub d: f64,
-    /// Pace in tenths of a second per 500 m (per 1000 m on the BikeErg).
+    /// The pace in tenths of a second per 500 m (per 1000 m on the BikeErg).
     pub p: f64,
-    /// Strokes per minute.
+    /// The strokes per minute.
     pub spm: f64,
-    /// Heart rate in bpm.
+    /// The heart rate in bpm.
     #[serde(default)]
     pub hr: Option<f64>,
 }
 
-/// Bound a payload before decoding it.
+/// Limits the size of a payload before the decode.
 fn check_size(bytes: &[u8]) -> Result<(), Concept2PayloadError> {
     if bytes.len() > MAX_PAYLOAD_BYTES {
         return Err(Concept2PayloadError::TooLarge {
@@ -327,48 +319,48 @@ fn check_size(bytes: &[u8]) -> Result<(), Concept2PayloadError> {
     Ok(())
 }
 
-/// Decode a bounded JSON payload into `T`.
+/// Decodes a size-limited JSON payload into `T`.
 fn decode<'de, T: Deserialize<'de>>(bytes: &'de [u8]) -> Result<T, Concept2PayloadError> {
     check_size(bytes)?;
     serde_json::from_slice(bytes).map_err(|_| Concept2PayloadError::Decode)
 }
 
 impl SummaryResponse {
-    /// Decode a `/results` page from raw response bytes.
+    /// Decodes a `/results` page from raw response bytes.
     pub fn from_slice(bytes: &[u8]) -> Result<Self, Concept2PayloadError> {
         decode(bytes)
     }
 }
 
 impl DetailResponse {
-    /// Decode a `/results/{id}` response from raw response bytes.
+    /// Decodes a `/results/{id}` response from raw response bytes.
     pub fn from_slice(bytes: &[u8]) -> Result<Self, Concept2PayloadError> {
         decode(bytes)
     }
 }
 
 impl StrokesResponse {
-    /// Decode a `/results/{id}/strokes` response from raw response bytes.
+    /// Decodes a `/results/{id}/strokes` response from raw response bytes.
     pub fn from_slice(bytes: &[u8]) -> Result<Self, Concept2PayloadError> {
         decode(bytes)
     }
 }
 
 impl RawResult {
-    /// Decode a single result from raw response bytes.
+    /// Decodes one result from raw response bytes.
     pub fn from_slice(bytes: &[u8]) -> Result<Self, Concept2PayloadError> {
         decode(bytes)
     }
 }
 
-/// Map a result to the domain summary (web `mapResult`).
+/// Maps a result to the domain summary.
 #[must_use]
 pub fn map_workout(raw: &RawResult) -> Workout {
     map_workout_with_metadata(raw, None)
 }
 
-/// Map a result to the domain summary, preferring explicit `metadata`
-/// (the detail endpoint's top-level envelope) over the embedded copy.
+/// Maps a result to the domain summary. An explicit `metadata` (the
+/// top-level envelope of the detail endpoint) wins over the embedded copy.
 #[must_use]
 pub fn map_workout_with_metadata(raw: &RawResult, metadata: Option<&RawMetadata>) -> Workout {
     let sport = Sport::from_concept2_type(raw.sport_type.as_deref());
@@ -409,14 +401,13 @@ pub fn map_workout_with_metadata(raw: &RawResult, metadata: Option<&RawMetadata>
         targets: map_targets(raw.workout.as_ref().and_then(|w| w.targets.as_ref()), sport),
         metadata: map_metadata(metadata.or(raw.metadata.as_ref())),
         has_stroke_data: raw.stroke_data.unwrap_or(false),
-        // The summary endpoint never reports intervals; the detail path sets this.
+        // The summary endpoint does not give intervals. The detail path sets this.
         is_interval: false,
     }
 }
 
-/// Map a heart-rate value (number or object) to its detail (web `mapHeartRate`).
-///
-/// An object with no recognised key maps to `None`, like the web helper.
+/// Maps a heart-rate value (number or object) to its detail. An object with
+/// no known key maps to `None`.
 #[must_use]
 pub fn map_heart_rate_value(raw: Option<&RawHeartRateValue>) -> Option<HeartRateDetail> {
     match raw? {
@@ -428,7 +419,7 @@ pub fn map_heart_rate_value(raw: Option<&RawHeartRateValue>) -> Option<HeartRate
     }
 }
 
-/// Map a structured heart-rate object, or `None` when it carries no known key.
+/// Maps a structured heart-rate object. Returns `None` if it has no known key.
 #[must_use]
 pub fn map_heart_rate(raw: &RawHeartRate) -> Option<HeartRateDetail> {
     let detail = HeartRateDetail {
@@ -443,7 +434,7 @@ pub fn map_heart_rate(raw: &RawHeartRate) -> Option<HeartRateDetail> {
     if empty { None } else { Some(detail) }
 }
 
-/// Map monitor targets, normalising the BikeErg target pace to sec/500 m.
+/// Maps monitor targets and normalises the BikeErg target pace to sec/500 m.
 #[must_use]
 pub fn map_targets(raw: Option<&RawTargets>, sport: Sport) -> Option<WorkoutTargets> {
     let raw = raw?;
@@ -459,7 +450,7 @@ pub fn map_targets(raw: Option<&RawTargets>, sport: Sport) -> Option<WorkoutTarg
     if empty { None } else { Some(targets) }
 }
 
-/// Map logging-device metadata, or `None` when it carries no known key.
+/// Maps logging-device metadata. Returns `None` if it has no known key.
 #[must_use]
 pub fn map_metadata(raw: Option<&RawMetadata>) -> Option<LoggingMetadata> {
     let raw = raw?;
@@ -477,7 +468,7 @@ pub fn map_metadata(raw: Option<&RawMetadata>) -> Option<LoggingMetadata> {
     if empty { None } else { Some(metadata) }
 }
 
-/// Map the API's interval `type` onto the domain enum (web `mapSplitType`).
+/// Maps the interval `type` of the API to the domain enum.
 #[must_use]
 pub fn map_split_type(raw: Option<&str>) -> Option<SplitIntervalType> {
     match raw? {
@@ -489,13 +480,13 @@ pub fn map_split_type(raw: Option<&str>) -> Option<SplitIntervalType> {
     }
 }
 
-/// Map raw strokes onto the timeline, normalising units (web `mapStrokes`).
+/// Maps raw strokes to the timeline and normalises units.
 ///
-/// The BikeErg reports stroke pace per 1000 m, so its pace is halved to the
-/// app-wide sec/500 m basis. Interval workouts restart the monitor's `t`/`d`
-/// counters at zero for each rep, so a stroke that goes backwards carries the
-/// previous value into a running offset and the returned timeline stays
-/// monotonic. `raw_t` / `raw_d` keep the as-logged values.
+/// The BikeErg gives stroke pace per 1000 m, thus the mapper halves it to
+/// sec/500 m. In an interval workout the monitor starts `t` and `d` at zero
+/// for each rep. When a stroke goes backwards, the mapper adds the value
+/// before it to a running offset, and the timeline stays monotonic. `raw_t`
+/// and `raw_d` keep the logged values.
 #[must_use]
 pub fn map_strokes(raw: &[RawStroke], sport: Sport) -> Vec<Stroke> {
     let pace_div = if sport == Sport::Bike { 2.0 } else { 1.0 };
@@ -532,7 +523,7 @@ pub fn map_strokes(raw: &[RawStroke], sport: Sport) -> Vec<Stroke> {
         .collect()
 }
 
-/// Map the result's splits (or intervals) onto domain splits (web `mapSplits`).
+/// Maps the splits or intervals of the result to domain splits.
 #[must_use]
 pub fn map_splits(raw: &RawResult) -> Vec<Split> {
     let empty = Vec::new();
@@ -578,9 +569,9 @@ pub fn map_splits(raw: &RawResult) -> Vec<Split> {
         .collect()
 }
 
-/// Build a lower-resolution stroke timeline when the logbook has no per-stroke
-/// rows (web `synthStrokes`): one segment per split, or a 60-step ramp across
-/// the summary when there are no splits either.
+/// Builds a stroke timeline of lower resolution when the logbook has no
+/// per-stroke rows. It makes one segment for each split, or a ramp of 60
+/// steps across the summary if no split exists.
 #[must_use]
 pub fn synth_strokes(workout: &Workout, splits: &[Split]) -> Vec<Stroke> {
     let make = |t: f64, d: f64, pace: f64, spm: f64, hr: Option<f64>| Stroke {
@@ -613,7 +604,6 @@ pub fn synth_strokes(workout: &Workout, splits: &[Split]) -> Vec<Stroke> {
         return out;
     }
 
-    // Single segment from the summary.
     const STEPS: u32 = 60;
     (0..=STEPS)
         .map(|i| {
@@ -629,13 +619,12 @@ pub fn synth_strokes(workout: &Workout, splits: &[Split]) -> Vec<Stroke> {
         .collect()
 }
 
-/// Assemble the replay-ready detail for one result (web `getWorkout`).
+/// Assembles the replay-ready detail for one result.
 ///
-/// `raw_strokes` is the `/strokes` payload when it was fetched successfully;
-/// it is used only when the result advertises `stroke_data`, like the web
-/// client. When no strokes are available the timeline is synthesised from the
-/// splits and `has_stroke_data` is cleared so the pose model treats the
-/// workout as split-derived instead of drawing one cycle per synthesised point.
+/// `raw_strokes` is the `/strokes` payload, if the fetch was successful. The
+/// function uses it only if the result has `stroke_data`. If no strokes are available, the function synthesises the timeline
+/// from the splits and clears `has_stroke_data`. The pose model then treats
+/// the workout as split-derived and does not draw one cycle for each point.
 #[must_use]
 pub fn assemble_detail(
     response: &DetailResponse,
@@ -917,7 +906,7 @@ mod tests {
         assert_eq!(splits[0].machine, Some(Sport::Bike));
         assert_eq!(splits[0].is_rest, Some(false));
 
-        // A zero-distance segment with time is a rest row.
+        // A segment with time and zero distance is a rest row.
         raw.workout = Some(RawWorkout {
             splits: None,
             intervals: Some(vec![RawSplit {

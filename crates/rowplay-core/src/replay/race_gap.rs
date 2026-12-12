@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Live race-gap helpers for ghost-replay workflows
-//! (web `replay/replayGap.ts`, Studio `ReplayRaceGap`).
-//!
-//! Positive gap means the player is ahead; negative means behind.
-//! Approximate seconds use the player's current speed (500 / pace per 500 m).
-//! Non-finite distances collapse to zero before the subtraction (Studio's
-//! guard).
+//! The race gap between the player and the ghost. A positive gap means that
+//! the player is ahead. A distance that is not finite counts as 0.
 
 use crate::models::Stroke;
 use crate::replay::engine::{Frame, sample_at};
 
-/// Gap in metres between player and ghost (web `raceGapMetres`).
+/// Returns the gap in metres.
 #[must_use]
 pub fn race_gap_metres(player_d: f64, ghost_d: f64) -> f64 {
     let player = if player_d.is_finite() { player_d } else { 0.0 };
@@ -18,8 +13,8 @@ pub fn race_gap_metres(player_d: f64, ghost_d: f64) -> f64 {
     player - ghost
 }
 
-/// Approximate time gap in seconds using the player's current pace (web
-/// `raceGapSeconds`); 0 when the pace is non-positive or non-finite.
+/// Returns the approximate gap in seconds at the pace of the player. Returns
+/// 0 for a pace that is not positive and finite.
 #[must_use]
 pub fn race_gap_seconds(gap_m: f64, player_pace_per_500m: f64) -> f64 {
     if !gap_m.is_finite() {
@@ -32,8 +27,7 @@ pub fn race_gap_seconds(gap_m: f64, player_pace_per_500m: f64) -> f64 {
     gap_m / speed_mps
 }
 
-/// Finish-time delta in seconds (player − ghost, web `finishDeltaSec`):
-/// negative = player faster, positive = ghost faster.
+/// Returns the player finish time minus the ghost finish time, in seconds.
 #[must_use]
 pub fn finish_delta_sec(player_strokes: &[Stroke], ghost_strokes: &[Stroke]) -> f64 {
     let (Some(player_last), Some(ghost_last)) = (player_strokes.last(), ghost_strokes.last())
@@ -43,22 +37,19 @@ pub fn finish_delta_sec(player_strokes: &[Stroke], ghost_strokes: &[Stroke]) -> 
     player_last.t - ghost_last.t
 }
 
-/// Distance the ghost has covered at the moment the player crosses the
-/// finish (web `ghostDistAtPlayerFinish`).
+/// Returns the ghost distance when the player finishes.
 #[must_use]
 pub fn ghost_dist_at_player_finish(ghost_strokes: &[Stroke], player_time: f64) -> f64 {
     sample_at(ghost_strokes, player_time).d
 }
 
-/// Distance the player has covered at the moment the ghost crosses the
-/// finish (web `playerDistAtGhostFinish`).
+/// Returns the player distance when the ghost finishes.
 #[must_use]
 pub fn player_dist_at_ghost_finish(player_strokes: &[Stroke], ghost_time: f64) -> f64 {
     sample_at(player_strokes, ghost_time).d
 }
 
-/// Relative duration from the first to the last stroke timestamp
-/// (Studio `ReplayRaceGap.relativeDuration`).
+/// Returns the time from the first stroke to the last.
 #[must_use]
 pub fn relative_duration(strokes: &[Stroke]) -> f64 {
     match (strokes.first(), strokes.last()) {
@@ -69,9 +60,8 @@ pub fn relative_duration(strokes: &[Stroke]) -> f64 {
     }
 }
 
-/// Convert elapsed replay time (relative to the first stroke) to an absolute
-/// stroke timestamp, clamped to `[first.t, last.t]` (Studio
-/// `ReplayRaceGap.absoluteTime`).
+/// Converts a time from the first stroke to a stroke timestamp, clamped to
+/// `[first.t, last.t]`.
 #[must_use]
 pub fn absolute_time(elapsed: f64, strokes: &[Stroke]) -> f64 {
     let (Some(first), Some(last)) = (strokes.first(), strokes.last()) else {
@@ -89,8 +79,7 @@ pub fn absolute_time(elapsed: f64, strokes: &[Stroke]) -> f64 {
     first.t + safe_elapsed.min(duration)
 }
 
-/// Interpolated ghost frame at the player's current elapsed time
-/// (Studio `ReplayRaceGap.ghostFrame`).
+/// Returns the ghost frame at the replay time of the player.
 #[must_use]
 pub fn ghost_frame(elapsed: f64, strokes: &[Stroke]) -> Frame {
     if strokes.is_empty() {
@@ -100,22 +89,18 @@ pub fn ghost_frame(elapsed: f64, strokes: &[Stroke]) -> Frame {
     sample_at(strokes, abs_t)
 }
 
-/// Ghost distance at the player's current elapsed time
-/// (Studio `ReplayRaceGap.ghostDistance`).
+/// Returns the ghost distance at the replay time of the player.
 #[must_use]
 pub fn ghost_distance(elapsed: f64, strokes: &[Stroke]) -> f64 {
     ghost_frame(elapsed, strokes).d
 }
 
-/// The ghost's own elapsed time (from its first stroke) at the web's
-/// sampling instant: the web samples the ghost at the player's absolute
-/// frame time (`sampleAt(ghostStrokes, f.t)`), which is the player's first
-/// stroke plus `player_elapsed`. Studio's [`ghost_frame`] samples at the
-/// ghost's first stroke plus `player_elapsed` instead; the two agree only
-/// when both workouts start at the same stroke time. The result is not
-/// clamped: seeking a [`crate::replay::engine::ReplayState`] to it clamps
-/// to the ghost's span, which holds its first or last stroke like the
-/// web's `sampleAt`.
+/// Returns the ghost replay time at the first stroke time of the player plus
+/// `player_elapsed`.
+///
+/// [`ghost_frame`] uses the first stroke time of the ghost. The two agree only if the two workouts
+/// start at the same stroke time. The result is not clamped: a seek of a
+/// [`crate::replay::engine::ReplayState`] clamps it.
 #[must_use]
 pub fn ghost_elapsed_at(
     player_elapsed: f64,
@@ -200,7 +185,7 @@ mod tests {
     fn relative_helpers_handle_non_zero_origins() {
         let ghost = strokes(&[5.0, 15.0, 25.0], &[50.0, 150.0, 250.0]);
         assert_eq!(relative_duration(&ghost), 20.0);
-        // elapsed 15 clamps to the 5..25 origin window → t = 20 → d = 200.
+        // An elapsed time of 15 gives t = 20, thus d = 200.
         assert!((ghost_distance(15.0, &ghost) - 200.0).abs() < 1e-9);
         assert!((absolute_time(0.0, &ghost) - 5.0).abs() < 1e-9);
         assert!((absolute_time(1e9, &ghost) - 25.0).abs() < 1e-9);
@@ -212,9 +197,8 @@ mod tests {
 
     #[test]
     fn ghost_elapsed_at_follows_the_players_absolute_time() {
-        // The player starts at 2 s and the ghost at 1 s: 4 s into the
-        // player's replay the web samples both at t = 6, which is 5 s into
-        // the ghost's own replay.
+        // The player starts at 2 s and the ghost at 1 s. At 4 s of the player
+        // replay, the web samples at t = 6: 5 s of the ghost replay.
         let player = strokes(&[2.0, 12.0], &[10.0, 110.0]);
         let ghost = strokes(&[1.0, 11.0], &[0.0, 100.0]);
         let elapsed = ghost_elapsed_at(4.0, &player, &ghost);
@@ -222,17 +206,13 @@ mod tests {
         let web = sample_at(&ghost, 2.0 + 4.0).d;
         assert!((absolute_time(elapsed, &ghost) - 6.0).abs() < 1e-12);
         assert!((sample_at(&ghost, absolute_time(elapsed, &ghost)).d - web).abs() < 1e-12);
-        // Studio's elapsed-time sampling reads the ghost a second early:
-        // 10 m short at its 10 m/s.
+        // The Studio sample is 1 s early: 10 m less.
         assert!((web - ghost_distance(4.0, &ghost) - 10.0).abs() < 1e-12);
-        // Same first stroke: the two agree.
         let same = strokes(&[2.0, 12.0], &[0.0, 100.0]);
         assert!((ghost_elapsed_at(4.0, &player, &same) - 4.0).abs() < 1e-12);
-        // A ghost that starts later reads a negative elapsed time, which a
-        // seek clamps to its first stroke, where `sampleAt` holds too.
+        // A ghost that starts later gives a negative time.
         let late = strokes(&[5.0, 15.0], &[0.0, 100.0]);
         assert!((ghost_elapsed_at(1.0, &player, &late) - (-2.0)).abs() < 1e-12);
-        // Non-finite or missing inputs read as zero.
         assert!((ghost_elapsed_at(f64::NAN, &player, &ghost) - 1.0).abs() < 1e-12);
         assert!((ghost_elapsed_at(4.0, &[], &ghost) - 3.0).abs() < 1e-12);
         assert!((ghost_elapsed_at(4.0, &player, &[]) - 6.0).abs() < 1e-12);
