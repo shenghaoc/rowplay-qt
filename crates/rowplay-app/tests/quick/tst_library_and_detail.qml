@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The sidebar and the detail screen against the real `Library`, `Detail`
+// and `Settings` singletons, with the demo library in memory
+// (tests/quick.rs). The connections are the ones `Main.qml` makes.
+import QtQuick
+import QtTest
+import RowPlay
+
+Item {
+    id: root
+    width: 1200
+    height: 900
+
+    SidebarPanel {
+        id: sidebar
+        width: 320
+        height: root.height
+    }
+
+    DetailScreen {
+        id: detail
+        x: 320
+        width: root.width - 320
+        height: root.height
+    }
+
+    Connections {
+        target: Library
+        function onSelectionChanged() { Detail.selectWorkout(Library.selectedWorkoutId) }
+        function onLibraryChanged() { Detail.refresh() }
+    }
+    Connections {
+        target: Settings
+        function onSettingsChanged() { Library.reload() }
+    }
+
+    // Every row of the library, for the checks of one row's day section.
+    Instantiator {
+        id: rows
+        model: Library
+        delegate: QtObject {
+            required property int workout_id
+            required property string section_text
+        }
+
+        function sectionOf(workoutId) {
+            for (let i = 0; i < count; ++i) {
+                if (objectAt(i).workout_id === workoutId)
+                    return objectAt(i).section_text
+            }
+            return ""
+        }
+    }
+
+    SignalSpy {
+        id: detailSpy
+        target: Detail
+        signalName: "detailChanged"
+    }
+
+    TestCase {
+        name: "LibraryAndDetail"
+        when: windowShown
+
+        function initTestCase() {
+            Settings.setDemoModeEnabled(true)
+            verify(Library.isDemoLibrary, "no demo library")
+            verify(Library.totalCount > 0)
+        }
+
+        function init() {
+            // A QML error in the sidebar or the detail screen fails the test.
+            failOnWarning(/Error/)
+            Library.selectWorkout(1001)
+            detailSpy.clear()
+        }
+
+        function cleanup() {
+            Library.setSportFilter(0)
+            Library.setSearchText("")
+            sidebar.enterDateRange("", "")
+            Settings.setDistanceUnitIndex(0)
+            Settings.setHomeTimezoneIndex(0)
+        }
+
+        function test_sport_filter_and_search_narrow_the_list() {
+            const total = Library.filteredCount
+            Library.setSportFilter(1)
+            const rows = Library.filteredCount
+            verify(rows > 0 && rows < total, "rower filter keeps " + rows + " of " + total)
+            Library.setSportFilter(0)
+            // The search matches the comments: one demo workout says "sprint",
+            // and none says "steady".
+            Library.setSearchText("Sprint")
+            compare(Library.filteredCount, 1)
+            Library.setSearchText("steady")
+            compare(Library.filteredCount, 0)
+            Library.setSearchText("")
+            compare(Library.filteredCount, total)
+        }
+
+        // A settings change reloads the demo library, which selects the
+        // default demo workout (1001, 2000 m) again.
+        function test_distance_unit_reaches_the_detail_screen() {
+            Settings.setDistanceUnitIndex(1)
+            verify(detailSpy.count > 0)
+            compare(Library.selectedWorkoutId, 1001)
+            compare(Detail.stripJson[0].valueText, "1.24 mi")
+            Settings.setDistanceUnitIndex(0)
+            compare(Detail.stripJson[0].valueText, "2.00 km")
+        }
+
+        // Demo 9001 starts at 23:30 in New York, on 14 January 2024. With
+        // Tokyo as the home timezone it falls on 15 January there, and the
+        // list files it under that day; the detail header keeps the
+        // logbook's own date and time.
+        function test_home_timezone_moves_a_late_workout_to_the_next_day() {
+            const before = rows.sectionOf(9001)
+            Settings.setHomeTimezoneIndex(40)
+            compare(Settings.timezoneLabels[39], "(UTC+09:00) Tokyo")
+            verify(detailSpy.count > 0)
+            const after = rows.sectionOf(9001)
+            compare(before, "Jan 14, 2024")
+            compare(after, "Jan 15, 2024")
+            Library.selectWorkout(9001)
+            compare(Detail.dateText + " " + Detail.timeText, "Jan 14, 2024 23:30")
+        }
+
+        function test_clear_selection_returns_to_the_dashboard() {
+            Library.clearSelection()
+            compare(Library.selectedWorkoutId, -1)
+            compare(Detail.workoutType, "")
+        }
+
+        // A refused From date marks its own field, not the To field.
+        function test_refused_from_date_marks_its_own_field() {
+            sidebar.enterDateRange("nope", "")
+            compare(sidebar.dateFromInvalid, true)
+            compare(sidebar.dateToInvalid, false)
+            sidebar.enterDateRange("", "")
+            compare(sidebar.dateFromInvalid, false)
+        }
+
+        // Issue #64: a workout without per-stroke data says why Replay is
+        // disabled, as text and as the button's accessible description; a
+        // workout with strokes shows no reason. (A name that ends in "_data"
+        // is a data function to Qt Quick Test, not a test.)
+        function test_replay_hint_only_without_strokes() {
+            Library.selectWorkout(9001)
+            compare(Detail.hasStrokeData, false)
+            compare(detail.replayHint.visible, true)
+            compare(detail.replayButton.enabled, false)
+            compare(detail.replayHint.text, Tr.t("replay.noStrokeDataHint"))
+            compare(detail.replayButton.Accessible.description, detail.replayHint.text)
+            Library.selectWorkout(1005)
+            compare(Detail.hasStrokeData, true)
+            compare(detail.replayHint.visible, false)
+            compare(detail.replayButton.enabled, true)
+            compare(detail.replayButton.Accessible.description, "")
+        }
+    }
+}

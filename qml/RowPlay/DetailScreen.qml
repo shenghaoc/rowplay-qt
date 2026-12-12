@@ -23,7 +23,7 @@ Pane {
     padding: 0
     readonly property real pageMargin: Theme.spacingXxxLarge
 
-    // For the gate walk's Replay checks (Main.qml).
+    // For the QML test of the Replay reason (tests/quick/tst_library_and_detail.qml).
     readonly property alias replayButton: replayButton
     readonly property alias replayHint: replayHint
 

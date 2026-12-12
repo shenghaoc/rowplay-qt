@@ -196,6 +196,7 @@ pub fn set_up_quick_test() {
     <backend::settings::SettingsBackend as QmlElement>::register();
     <backend::sync::SyncBackend as QmlElement>::register();
     <backend::library::LibraryBackend as QmlElement>::register();
+    <backend::detail::DetailBackend as QmlElement>::register();
     <backend::live::LiveBackend as QmlElement>::register();
 }
 
