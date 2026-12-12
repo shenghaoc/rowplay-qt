@@ -98,9 +98,31 @@ pub struct GateWalk {
 /// the walk rejoins its sequence at 66.
 pub const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=114;
 
+/// Step numbers that have no step in `Main.qml`, as first and last of each
+/// run: the walk passes over them. A check of one screen's logic is a QML
+/// test, not a gate step (CONTRIBUTING.md, "QML component tests").
+pub const NO_STEP: &[(u32, u32)] = &[];
+
+/// Whether `Main.qml` has no step numbered `number`.
+fn has_no_step(number: u32) -> bool {
+    NO_STEP
+        .iter()
+        .any(|&(first, last)| (first..=last).contains(&number))
+}
+
 /// The step after `step`, or `None` when the walk quits.
 #[must_use]
 pub fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
+    let mut next = sequence_step(walk, step)?;
+    while has_no_step(next) {
+        next = sequence_step(walk, next)?;
+    }
+    Some(next)
+}
+
+/// The number after `step` in the profile's sequence, a number in
+/// [`NO_STEP`] included.
+fn sequence_step(walk: GateWalk, step: u32) -> Option<u32> {
     if walk.profile == GateProfile::Full && step == 65 {
         return Some(*WATER_STEPS.start());
     }
@@ -148,7 +170,7 @@ pub fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{GateProfile, GateWalk, entry_workouts, next_step};
+    use super::{GateProfile, GateWalk, NO_STEP, entry_workouts, next_step};
 
     fn steps(profile: GateProfile, phase_shots: bool) -> BTreeSet<u32> {
         let walk = GateWalk {
@@ -224,6 +246,22 @@ mod tests {
         let expected = &(&range(1, 54) | &BTreeSet::from([84])) | &range(200, 231);
         assert_eq!(steps(GateProfile::Quick, false), expected);
         assert_eq!(steps(GateProfile::Quick, true), expected);
+    }
+
+    /// No profile visits a number that has no step.
+    #[test]
+    fn no_profile_visits_a_number_without_a_step() {
+        for profile in [GateProfile::Full, GateProfile::Quick, GateProfile::Captures] {
+            for phase_shots in [false, true] {
+                let visited = steps(profile, phase_shots);
+                for &(first, last) in NO_STEP {
+                    assert!(
+                        (first..=last).all(|number| !visited.contains(&number)),
+                        "{profile:?} visits a number of {first}-{last}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
