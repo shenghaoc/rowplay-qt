@@ -16,6 +16,8 @@
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use image::{DynamicImage, ImageFormat, RgbImage};
+
 /// The number of refused captures in this process. If it is not zero,
 /// `main` exits with a failure status.
 static REFUSED: AtomicUsize = AtomicUsize::new(0);
@@ -95,44 +97,32 @@ pub(crate) struct Rgb<'a> {
     pub pixels: &'a [u8],
 }
 
-impl Rgb<'_> {
+impl<'a> Rgb<'a> {
+    /// Returns the view of a decoded capture.
+    #[must_use]
+    pub(crate) fn of(image: &'a RgbImage) -> Self {
+        Rgb {
+            width: image.width() as usize,
+            height: image.height() as usize,
+            pixels: image.as_raw(),
+        }
+    }
+
     fn at(&self, x: usize, y: usize) -> [u8; 3] {
         let i = (y * self.width + x) * 3;
         [self.pixels[i], self.pixels[i + 1], self.pixels[i + 2]]
     }
 }
 
-/// Reads the binary P6 PPM that the gate saves with each PNG. Qt writes
-/// `P6\n<w> <h>\n255\n` without comments. Returns `None` for other data or
-/// a short pixel buffer.
+/// Reads the PPM that the gate saves with each PNG (Qt writes binary P6),
+/// with the PNM decoder of `image`. Returns `None` for other data, a short
+/// pixel buffer or an image that is not 8-bit RGB.
 #[must_use]
-pub(crate) fn parse_ppm(bytes: &[u8]) -> Option<Rgb<'_>> {
-    let mut fields = [0usize; 3];
-    let mut at = 2;
-    if bytes.get(..2) != Some(b"P6") {
-        return None;
+pub(crate) fn parse_ppm(bytes: &[u8]) -> Option<RgbImage> {
+    match image::load_from_memory_with_format(bytes, ImageFormat::Pnm).ok()? {
+        DynamicImage::ImageRgb8(image) => Some(image),
+        _ => None,
     }
-    for field in &mut fields {
-        while bytes.get(at)?.is_ascii_whitespace() {
-            at += 1;
-        }
-        let start = at;
-        while bytes.get(at)?.is_ascii_digit() {
-            at += 1;
-        }
-        *field = std::str::from_utf8(&bytes[start..at]).ok()?.parse().ok()?;
-    }
-    // One whitespace byte is between the header and the pixels.
-    if !bytes.get(at)?.is_ascii_whitespace() {
-        return None;
-    }
-    let [width, height, maxval] = fields;
-    let pixels = bytes.get(at + 1..)?;
-    (maxval == 255 && width > 0 && height > 0 && pixels.len() >= width * height * 3).then(|| Rgb {
-        width,
-        height,
-        pixels: &pixels[..width * height * 3],
-    })
 }
 
 /// Returns the most frequent colour in `rect` and its share of the sampled
@@ -464,14 +454,17 @@ mod tests {
     };
 
     #[test]
-    fn parses_qt_ppm_and_refuses_anything_else() {
+    fn parses_an_8_bit_pixmap_and_refuses_other_images() {
         let mut file = b"P6\n2 1\n255\n".to_vec();
         file.extend_from_slice(&[1, 2, 3, 4, 5, 6]);
-        let image = parse_ppm(&file).expect("a valid PPM");
+        let decoded = parse_ppm(&file).expect("a valid PPM");
+        let image = Rgb::of(&decoded);
         assert_eq!((image.width, image.height), (2, 1));
         assert_eq!(image.pixels, &[1, 2, 3, 4, 5, 6]);
         assert!(parse_ppm(&file[..file.len() - 1]).is_none(), "truncated");
         assert!(parse_ppm(b"P5\n2 1\n255\n\0\0").is_none(), "grey map");
+        let ascii = parse_ppm(b"P3\n1 1\n255\n1 2 3\n").expect("an ASCII pixmap");
+        assert_eq!(ascii.as_raw(), &[1, 2, 3]);
         assert!(
             parse_ppm(b"P6\n1 1\n65535\n\0\0\0\0\0\0").is_none(),
             "16-bit"

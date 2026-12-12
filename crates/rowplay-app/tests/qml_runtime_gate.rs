@@ -2206,7 +2206,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             });
             let (width, height, pixels) = common::parse_ppm(&bytes);
             let label = format!("replay-{sport}");
-            common::assert_rendered(width, height, pixels, &label);
+            common::assert_rendered(width, height, &pixels, &label);
         }
     }
 
@@ -2420,7 +2420,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             };
             let plant = read("water-ski-plant");
             let (width, height, pixels) = common::parse_ppm(&plant);
-            common::assert_rendered(width, height, pixels, "water-ski-plant");
+            common::assert_rendered(width, height, &pixels, "water-ski-plant");
             let (on, off) = (read("water-row-middrive"), read("water-row-middrive-off"));
             let (width, height, on) = common::parse_ppm(&on);
             let (off_width, off_height, off) = common::parse_ppm(&off);
@@ -2493,12 +2493,12 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 (twin_width, twin_height),
                 "the shadow check's twins differ in size"
             );
-            common::assert_rendered(width, height, with, "replay-row-high");
+            common::assert_rendered(width, height, &with, "replay-row-high");
             // A black shadowed viewport looks like a strong shadow. Thus the two
             // viewports must render first.
-            common::assert_viewport_rendered(width, height, with, "replay-row-high");
-            common::assert_viewport_rendered(width, height, without, "replay-row-high-unshadowed");
-            common::assert_shadows(width, height, with, without, "replay-row-high");
+            common::assert_viewport_rendered(width, height, &with, "replay-row-high");
+            common::assert_viewport_rendered(width, height, &without, "replay-row-high-unshadowed");
+            common::assert_shadows(width, height, &with, &without, "replay-row-high");
 
             // The instanced draws of the venue. The SkiErg venue draws its
             // groups. The authored assets replace those of the rower.
@@ -2510,13 +2510,13 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 (twin_width, twin_height),
                 "the venue draw check's twins differ in size"
             );
-            common::assert_viewport_rendered(width, height, with, "replay-ski");
-            common::assert_viewport_rendered(width, height, without, "replay-ski-uninstanced");
+            common::assert_viewport_rendered(width, height, &with, "replay-ski");
+            common::assert_viewport_rendered(width, height, &without, "replay-ski-uninstanced");
             common::assert_instanced_draws(
                 width,
                 height,
-                with,
-                without,
+                &with,
+                &without,
                 common::INSTANCED_DRAW_MIN_PX,
                 "replay-ski",
             );
@@ -2537,8 +2537,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             common::assert_corrective_shapes_draw(
                 width,
                 height,
-                with,
-                shaped,
+                &with,
+                &shaped,
                 &common::shape_region(&combined, "replay-ski-shapes"),
                 common::CORRECTIVE_SHAPES_MIN_PX,
                 "replay-ski",
@@ -2554,12 +2554,12 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 (twin_width, twin_height),
                 "the rower's corrective shape check's twins differ in size"
             );
-            common::assert_viewport_rendered(width, height, with, "replay-ghost");
+            common::assert_viewport_rendered(width, height, &with, "replay-ghost");
             common::assert_corrective_shapes_draw(
                 width,
                 height,
-                with,
-                shaped,
+                &with,
+                &shaped,
                 &common::shape_region(&combined, "replay-ghost-shapes"),
                 common::CORRECTIVE_SHAPES_ROWER_MIN_PX,
                 "replay-ghost",
@@ -2644,12 +2644,12 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                         )
                     });
                     let (width, height, pixels) = common::parse_ppm(&bytes);
-                    common::assert_rendered(width, height, pixels, &name);
+                    common::assert_rendered(width, height, &pixels, &name);
                     // On macOS with Metal, `grabToImage` gives a black viewport
                     // (docs/qt-bridges-notes.md), and the sidebar makes the
                     // whole-window check pass.
                     if std::env::var("QSG_RHI_BACKEND").is_ok() {
-                        common::assert_viewport_rendered(width, height, pixels, &name);
+                        common::assert_viewport_rendered(width, height, &pixels, &name);
                     }
                 }
             }
@@ -2667,9 +2667,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                         )
                     });
                     let (width, height, pixels) = common::parse_ppm(&bytes);
-                    common::assert_rendered(width, height, pixels, &name);
+                    common::assert_rendered(width, height, &pixels, &name);
                     if std::env::var("QSG_RHI_BACKEND").is_ok() {
-                        common::assert_viewport_rendered(width, height, pixels, &name);
+                        common::assert_viewport_rendered(width, height, &pixels, &name);
                     }
                 }
             }

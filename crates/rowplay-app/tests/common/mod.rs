@@ -1,29 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Shared helpers for the integration tests of the app.
 
-/// Parses a binary P6 PPM into `(width, height, rgb bytes)`.
-///
-/// The gate saves a PPM with each PNG, because this format parses without
-/// an image dependency.
-pub(crate) fn parse_ppm(bytes: &[u8]) -> (usize, usize, &[u8]) {
-    // P6\n<w> <h>\n255\n<rgb...>. Whitespace separates the header fields.
-    let mut fields = Vec::new();
-    let mut i = 0;
-    while fields.len() < 4 && i < bytes.len() {
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        let start = i;
-        while i < bytes.len() && !bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        fields.push(std::str::from_utf8(&bytes[start..i]).expect("ascii header"));
-    }
-    assert_eq!(fields[0], "P6", "expected a binary PPM");
-    let width: usize = fields[1].parse().expect("width");
-    let height: usize = fields[2].parse().expect("height");
-    assert_eq!(fields[3], "255");
-    (width, height, &bytes[i + 1..])
+/// Decodes a binary P6 PPM into `(width, height, rgb bytes)` with the PNM
+/// decoder of `image`. The gate saves a PPM with each PNG.
+pub(crate) fn parse_ppm(bytes: &[u8]) -> (usize, usize, Vec<u8>) {
+    let decoded =
+        image::load_from_memory_with_format(bytes, image::ImageFormat::Pnm).expect("a PPM");
+    let image::DynamicImage::ImageRgb8(rgb) = decoded else {
+        panic!("expected an 8-bit RGB PPM");
+    };
+    let (width, height) = (rgb.width() as usize, rgb.height() as usize);
+    (width, height, rgb.into_raw())
 }
 
 /// Returns the number of different RGB colours and the share of the most
