@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! HUD strings for the replay route (Phase 5b spec R5): the web's transport
-//! clock, distance and gauges, formatted in Rust so QML shows text only.
-//!
-//! The web page (`src/routes/replay/[id]/+page.svelte`) shows
-//! `fmtTime(frame.t, true) / fmtTime(detail.time)`, `fmtDistance(frame.d)`
-//! and gauges labelled `replay.gPace` (`fmtPace` without its `/500m`),
-//! `replay.gRate`, `replay.gPower` and `replay.gHeart` (when the workout has
-//! heart rate), and beside a ghost the race gap (`replay.ahead` /
-//! `replay.behind`). Locale ids stay the web's; only the values are built
-//! here.
+//! The HUD strings for the replay route: the clock, the distance and the
+//! gauges. Rust formats the values and QML shows the text.
 
 use rowplay_core::formatting::{fmt_distance_in, fmt_pace_bare, fmt_time};
 use rowplay_core::models::DistanceUnit;
@@ -16,26 +8,26 @@ use rowplay_core::num::{js_round, js_to_fixed};
 use rowplay_core::replay::engine::Frame;
 use rowplay_core::replay::race_gap::{race_gap_metres, race_gap_seconds};
 
-/// The pre-formatted HUD values for one frame.
+/// The formatted HUD values for one frame.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HudStrings {
-    /// Elapsed playback time with tenths (web `fmtTime(frame.t, true)`).
+    /// The elapsed time with tenths.
     pub clock: String,
-    /// The workout's total time (web `fmtTime(detail.time)`).
+    /// The total time of the workout.
     pub total: String,
-    /// Distance covered in the preferred unit (web `fmtDistance(frame.d)`).
+    /// The distance in the preferred unit.
     pub distance: String,
-    /// Pace without the `/500m` suffix (web gauge display).
+    /// The pace without the `/500m` suffix.
     pub pace: String,
-    /// Stroke rate, whole strokes (or rpm) per minute.
+    /// The rate in full strokes or revolutions for each minute.
     pub rate: String,
-    /// Power, whole watts.
+    /// The power in full watts.
     pub watts: String,
-    /// Heart rate, whole bpm; empty when the frame carries none.
+    /// The heart rate in full bpm. Empty if the frame has no heart rate.
     pub heart: String,
 }
 
-/// Build the HUD strings for `frame` of a workout lasting `total_seconds`.
+/// Builds the HUD strings for `frame` of a workout of `total_seconds`.
 #[must_use]
 pub fn hud_strings(frame: &Frame, total_seconds: f64, unit: DistanceUnit) -> HudStrings {
     HudStrings {
@@ -49,9 +41,9 @@ pub fn hud_strings(frame: &Frame, total_seconds: f64, unit: DistanceUnit) -> Hud
     }
 }
 
-/// The five HUD strings joined for the bridge, in a fixed order, so the
-/// per-frame crossing stays one property (spec R5.2): `clock|total|distance|
-/// pace|rate|watts|heart`. QML splits on `|` for placement only.
+/// Joins the seven HUD strings as
+/// `clock|total|distance|pace|rate|watts|heart`. Thus one property crosses
+/// the bridge for each frame.
 #[must_use]
 pub fn hud_bundle(strings: &HudStrings) -> String {
     [
@@ -66,10 +58,9 @@ pub fn hud_bundle(strings: &HudStrings) -> String {
     .join("|")
 }
 
-/// The numeric HUD block of the frame bundle (`frame::HUD_DISTANCE` ..
-/// `frame::HUD_PROGRESS`), in the layout's order and units: distance (m),
-/// pace (s/500 m), rate, elapsed (s), speed (m/s from the pace), ghost gap
-/// (NaN: no ghost in Phase 5b), finish ETA (s) and progress (0..1).
+/// Returns the numeric HUD block of the frame bundle (`frame::HUD_DISTANCE`
+/// to `frame::HUD_PROGRESS`), in the order and units of the layout. The
+/// speed comes from the pace and the ghost gap is NaN.
 #[must_use]
 pub fn hud_numbers(frame: &Frame, total_seconds: f64) -> [f32; 8] {
     let speed = if frame.pace.is_finite() && frame.pace > 0.0 {
@@ -94,17 +85,11 @@ pub fn hud_numbers(frame: &Frame, total_seconds: f64) -> [f32; 8] {
     ]
 }
 
-/// The race gap between the player and the ghost, joined for the bridge as
-/// `ahead|<metres>|<seconds>` or `behind|<metres>|<seconds>`. QML puts the
-/// metres into the web's `replay.ahead` / `replay.behind` ("▲ ahead by
-/// {m}m") and the seconds after them in brackets, so no word is built here.
+/// Returns the race gap between the player and the ghost for the bridge, as
+/// `ahead|<metres>|<seconds>` or `behind|<metres>|<seconds>`.
 ///
-/// The web page takes `gapMeters = raceGapMetres(frame.d, ghostFrame.d)`
-/// and `gapSeconds = raceGapSeconds(gapMeters, frame.pace)`, counts a level
-/// race as ahead (`gapMeters >= 0`), and shows
-/// `Math.abs(Math.round(gapMeters))` and
-/// `({Math.abs(gapSeconds).toFixed(1)}s)`. Both numbers are rounded here as
-/// JavaScript rounds them, and the seconds carry their `s`.
+/// A gap of zero is `ahead`. The function rounds the two numbers as
+/// JavaScript does and adds the `s` to the seconds.
 #[must_use]
 pub fn race_gap_bundle(player: &Frame, ghost: &Frame) -> String {
     let metres = race_gap_metres(player.d, ghost.d);
@@ -117,7 +102,7 @@ pub fn race_gap_bundle(player: &Frame, ghost: &Frame) -> String {
     )
 }
 
-/// A non-negative whole number, `0` for anything non-finite or negative.
+/// Returns `0` if the value is not finite or not positive.
 fn whole(value: f64) -> String {
     if value.is_finite() && value > 0.0 {
         format!("{}", value.round())
@@ -126,16 +111,12 @@ fn whole(value: f64) -> String {
     }
 }
 
-/// How close to the end of the replay the race counts as run (the web's
-/// `replayDuration - 0.05`).
+/// The time before the end of the replay at which the race is complete.
 pub const RACE_FINISH_TOLERANCE_SECONDS: f64 = 0.05;
 
-/// Whether the player's replay has reached its finish line, where the race
-/// verdict shows. The web page's `raceFinished` is
-/// `ghostActive && replayDuration > 0 && frame.t >= replayDuration - 0.05`;
-/// the caller holds the ghost, and both times here are the player's,
-/// relative to its first stroke (the web's are absolute, which moves both
-/// sides of the comparison by the same origin).
+/// Returns true if the replay of the player is at its finish line, where the
+/// race verdict shows. The caller examines the ghost.
+/// The two times are those of the player, from its first stroke.
 #[must_use]
 pub fn race_finished(elapsed_seconds: f64, duration_seconds: f64) -> bool {
     duration_seconds > 0.0 && elapsed_seconds >= duration_seconds - RACE_FINISH_TOLERANCE_SECONDS
@@ -192,32 +173,29 @@ mod tests {
         let numbers = hud_numbers(&frame(), 1200.0);
         assert_eq!(numbers.len(), super::super::frame::HUD_PROGRESS);
         assert!((numbers[4] - 500.0 / frame().pace as f32).abs() < 1e-4);
-        assert!(numbers[5].is_nan(), "no ghost in Phase 5b");
+        assert!(numbers[5].is_nan(), "no ghost");
         assert!((numbers[6] - (1200.0 - frame().t) as f32).abs() < 1e-3);
     }
 
-    /// The web page's gap line, evaluated under Node at the pinned commit
-    /// with its own `raceGapMetres` / `raceGapSeconds` and the page's
-    /// expressions: `gapMeters >= 0` picks `replay.ahead`, then
-    /// `Math.abs(Math.round(gapMeters))` and
-    /// `Math.abs(gapSeconds).toFixed(1)`. Exact strings, no tolerance.
+    /// The expected strings are golden outputs from Node. The comparison has
+    /// no tolerance.
     #[test]
     fn the_race_gap_follows_the_webs_side_and_rounding() {
         let at = |d: f64, pace: f64| Frame { d, pace, ..frame() };
         for (player, ghost, expected) in [
             (at(520.4, 120.0), at(500.0, 120.0), "ahead|20|4.9s"),
             (at(485.0, 120.0), at(500.0, 120.0), "behind|15|3.6s"),
-            // A level race counts as ahead, the start line included.
+            // A gap of zero is `ahead`, also at the start line.
             (at(0.0, 120.0), at(0.0, 120.0), "ahead|0|0.0s"),
-            // Under half a metre the gap keeps its side.
+            // A gap of less than 0.5 m keeps its side.
             (at(499.7, 120.0), at(500.0, 120.0), "behind|0|0.1s"),
-            // `Math.round` takes a half up: -2.5 m is 2 m behind.
+            // `Math.round` rounds a half up: -2.5 m is 2 m behind.
             (at(502.5, 120.0), at(500.0, 120.0), "ahead|3|0.6s"),
             (at(497.5, 120.0), at(500.0, 120.0), "behind|2|0.6s"),
             (at(100.0, 110.0), at(1350.5, 110.0), "behind|1250|275.1s"),
-            // `toFixed` takes an exact tie away from zero: 0.25 s is 0.3.
+            // `toFixed` rounds an exact tie away from zero: 0.25 s is 0.3.
             (at(501.25, 100.0), at(500.0, 100.0), "ahead|1|0.3s"),
-            // The seconds come from the player's pace; none, no seconds.
+            // With no pace, the seconds are zero.
             (at(510.0, 0.0), at(500.0, 120.0), "ahead|10|0.0s"),
             (at(2000.0, 105.2), at(1987.95, 105.2), "ahead|12|2.5s"),
         ] {
@@ -245,9 +223,7 @@ mod tests {
         }
     }
 
-    /// Re-expressed from the web page's `raceFinished`
-    /// (`replayDuration > 0 && frame.t >= replayDuration - 0.05`): exact
-    /// bounds, so the tolerance is the web's 0.05 s with no float margin.
+    /// The limits have no float margin.
     #[test]
     fn the_race_is_finished_within_the_webs_tolerance_of_the_end() {
         assert!(!race_finished(0.0, 420.0), "the start line");

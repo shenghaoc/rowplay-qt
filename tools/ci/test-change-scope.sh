@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Pins the CI change scope (tools/ci/change-scope.sh) case by case. Runs in
-# the CI workflow's Change scope job before the classifier's verdict is
-# used, and locally with no arguments. Needs bash and git only.
+# Tests each case of the CI change scope (tools/ci/change-scope.sh). The
+# Change scope job of the CI workflow runs it before it uses the result.
+# Run it locally with no arguments. It uses only bash and git.
 set -euo pipefail
 
 scope="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/change-scope.sh"
 failures=0
 
-# expect <true|false> <case name> <path>...: the paths, one change list.
+# expect <true|false> <case name> <path>...: the paths are one change list.
 expect() {
   local want=$1 name=$2
   shift 2
@@ -23,9 +23,9 @@ expect() {
   fi
 }
 
-# Docs-only: no Rust, Qt or visual gate.
+# Documentation only: no Rust, Qt or visual gate.
 expect false "docs/, root Markdown, a tool README" \
-  docs/roadmap.md docs/decisions/0017-athlete-contact.md docs/blender-audit.md \
+  docs/roadmap.md docs/decisions/0017-athlete-contact.md docs/assets.md \
   AGENTS.md CONTRIBUTING.md tools/blender/README.md
 expect false "tools/README.md" tools/README.md
 expect false "root README" README.md
@@ -70,7 +70,7 @@ expect true "mixed: docs plus one code path" \
 expect true "mixed: docs plus ASSET_PROVENANCE.md" docs/roadmap.md ASSET_PROVENANCE.md
 expect true "quoted (non-ASCII) path" '"docs/\303\244.md"'
 
-# Renames, through git itself: --diff must list a rename's old path too.
+# Renames through git: --diff must list the old path of a rename also.
 repo=$(mktemp -d)
 trap 'rm -rf "$repo"' EXIT
 (
@@ -85,7 +85,7 @@ trap 'rm -rf "$repo"' EXIT
   git add -A && git commit -qm base
 ) >/dev/null
 
-# rename_case <true|false> <name> <commands run on a branch off main>
+# rename_case <true|false> <name> <commands to run on a branch from main>
 rename_case() {
   local want=$1 name=$2 commands=$3 got
   got=$(

@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Compiles `qml/rowplay.qrc` into a binary Qt resource with `rcc --binary`,
-//! and (Phase 4) compiles the `i18n/rowplay_<lang>.ts` catalogues with
-//! `lrelease` into a second binary resource that places `qml_<lang>.qm` at
-//! `:/qt/qml/RowPlay/i18n/`, where `QQmlApplicationEngine` picks translations
-//! up automatically when `Qt.uiLanguage` changes. Each `qml_<lang>.qm` also
-//! carries the macOS application menu's titles and depends on Qt's own
-//! `qtbase_<lang>.qm`, embedded beside it (#80, `src/macos_app_menu.rs`).
-//!
-//! qtbridge's `include_bytes_qml!` embeds one file per call as a byte-literal
-//! token stream, which does not scale to `.glb` assets; `rcc --binary` plus
-//! `qtbridge::qresource::register_bytes` keeps the standard Qt resource
-//! pipeline (and `qmllint`/`qmlls` working on plain directories). No C++ is
-//! generated or compiled here. See docs/qt-bridges-notes.md.
+//! Builds the binary Qt resources with `rcc --binary`: the QML files
+//! (`qml/rowplay.qrc`), the translations, the replay assets and the venue
+//! textures. `qtbridge::qresource::register_bytes` registers them. The
+//! script generates no C++. Refer to docs/qt-bridges-notes.md.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -37,7 +28,7 @@ fn qmake_query(key: &str) -> Option<PathBuf> {
     }
 }
 
-/// Finds a Qt tool (`rcc`, `lrelease`) through the qmake install directories.
+/// Finds a Qt tool in the qmake install directories.
 fn find_tool(env_override: &str, tool: &str) -> PathBuf {
     if let Some(path) = std::env::var_os(env_override) {
         return PathBuf::from(path);
@@ -66,10 +57,8 @@ fn find_tool(env_override: &str, tool: &str) -> PathBuf {
     );
 }
 
-/// Reruns this script when a Qt tool's binary, or a file Qt ships that the
-/// build embeds (`qtbase_<lang>.qm`), changes (a Qt upgrade or reinstall at
-/// the same path), not only when a listed input does. Only an absolute path
-/// that exists: a missing path would rerun it on every build.
+/// Starts this script again when a Qt tool or an embedded Qt file changes.
+/// A path that does not exist starts the script on each build.
 fn watch_tool(tool: &Path) {
     if tool.is_absolute() && tool.is_file() {
         println!("cargo::rerun-if-changed={}", tool.display());
@@ -100,8 +89,8 @@ fn rcc_binary(rcc: &Path, qrc: &Path, out: &Path) {
     );
 }
 
-/// Qt's own catalogues (`qtbase_<lang>.qm`): `ROWPLAY_QT_TRANSLATIONS`, or
-/// `QT_INSTALL_TRANSLATIONS` through qmake.
+/// Returns the directory of `qtbase_<lang>.qm`: `ROWPLAY_QT_TRANSLATIONS`,
+/// or `QT_INSTALL_TRANSLATIONS` from qmake.
 fn find_qt_translations() -> PathBuf {
     println!("cargo::rerun-if-env-changed=ROWPLAY_QT_TRANSLATIONS");
     if let Some(path) = std::env::var_os("ROWPLAY_QT_TRANSLATIONS") {
@@ -116,17 +105,14 @@ fn find_qt_translations() -> PathBuf {
     })
 }
 
-/// Compiles every `i18n/rowplay_<lang>.ts` with `lrelease` into
-/// `OUT_DIR/i18n/qml_<lang>.qm`, then bundles them with `rcc` under the
-/// prefix `QQmlApplicationEngine` searches when `Qt.uiLanguage` is set.
+/// Compiles each `i18n/rowplay_<lang>.ts` into `qml_<lang>.qm` at
+/// `:/qt/qml/RowPlay/i18n/`, where `QQmlApplicationEngine` finds it.
 ///
-/// Each catalogue is compiled together with its row of
-/// `macos_app_menu::APP_MENU` (the application menu's titles and a
-/// dependency on `qtbase_<lang>.qm`), and Qt's `qtbase_<lang>.qm` is copied
-/// into the same resource directory, where `QTranslator` resolves the
-/// dependency. A dependency that does not load fails the whole catalogue
-/// (qtbase v6.11.2 `QTranslatorPrivate::do_load`), so a missing Qt
-/// catalogue stops the build here rather than leaving the app untranslated.
+/// Each catalogue includes its row of `macos_app_menu::APP_MENU` and
+/// depends on Qt's `qtbase_<lang>.qm` in the same directory. A catalogue
+/// does not load without its dependency (qtbase v6.11.2
+/// `QTranslatorPrivate::do_load`), thus a missing Qt catalogue stops the
+/// build.
 fn build_i18n_resources(rcc: &Path, out_dir: &Path) {
     println!("cargo::rerun-if-env-changed=ROWPLAY_LRELEASE");
     let i18n_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"))
@@ -134,8 +120,7 @@ fn build_i18n_resources(rcc: &Path, out_dir: &Path) {
         .join("..")
         .join("i18n");
     let i18n_dir = i18n_dir.canonicalize().unwrap_or(i18n_dir);
-    // The directory too: a catalogue that another branch adds must rerun
-    // this script, not only a change to one listed below.
+    // Watch the directory also, for a new catalogue.
     println!("cargo::rerun-if-changed={}", i18n_dir.display());
 
     let mut languages = Vec::new();
@@ -207,8 +192,7 @@ fn build_i18n_resources(rcc: &Path, out_dir: &Path) {
         qrc_entries.push(format!("        <file>i18n/{qtbase}</file>"));
     }
 
-    // rcc resolves <file> paths relative to the .qrc location, so the
-    // generated catalogue lives next to the compiled qm files in OUT_DIR.
+    // rcc resolves <file> paths from the directory of the .qrc file.
     let qrc = out_dir.join("rowplay_i18n.qrc");
     std::fs::write(
         &qrc,
@@ -221,15 +205,12 @@ fn build_i18n_resources(rcc: &Path, out_dir: &Path) {
     rcc_binary(rcc, &qrc, &out_dir.join("rowplay_i18n.rcc"));
 }
 
-/// Checks the replay's assets at build time (Phase 5a spec R2) on the exact
-/// bytes `balsam` converts, so a drift fails the build with the named slot
-/// instead of rendering wrong: the V3 rig pack, the authored shell and pole,
-/// and the athlete. The app reads the pack and the athlete itself at start-up, from
-/// the same files embedded with `include_bytes!` (`src/replay/assets.rs`).
+/// Examines the replay assets on the bytes that `balsam` converts: the V3
+/// rig pack, the shell, the pole and the athlete. A defect stops the build.
 ///
-/// The grip surfaces are the one value written here: their measurement takes
-/// about 110 ms in a release build, too long for start-up, so `build.rs`
-/// writes it as a Rust table (`replay_grip_surfaces.rs`).
+/// The build writes the grip surfaces as a Rust table
+/// (`replay_grip_surfaces.rs`), because their measurement is too slow for
+/// start-up (approximately 110 ms).
 fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     let assets = manifest_dir
         .join("..")
@@ -244,15 +225,13 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     let rigs = read("rowplay-rigs-v3.glb");
     let library = rowplay_viewmodel::replay::glb::validate_v3(&rigs)
         .unwrap_or_else(|error| panic!("vendored V3 rig pack fails its contract: {error}"));
-    // Blender Phase 2: the authored shell and sculls stand in for the V3
-    // pack's rowing geometry in the scene. They must carry exactly its rowing
-    // names, roles and composite rules, within the triangle budget as drawn.
+    // The shell and sculls replace the rowing geometry of the V3 pack. They
+    // must have its names, roles and composite rules.
     let shell = read("authored/rowing-shell.glb");
     rowplay_viewmodel::replay::rowing_shell::validate_rowing_shell(&shell, &library)
         .unwrap_or_else(|error| panic!("authored rowing shell fails the V3 contract: {error}"));
-    // Blender Phase 6: the authored pole stands in for the V3 pack's pole
-    // leaves, drawn at the solver's length. Its names and roles are the
-    // pack's, and its tip, strap and basket agree with the solver's.
+    // The pole replaces the pole leaves of the V3 pack. Its tip, strap and
+    // basket must agree with the solver.
     let pole = read("authored/ski-pole.glb");
     rowplay_viewmodel::replay::ski_pole::validate_ski_pole(&pole, &library)
         .unwrap_or_else(|error| panic!("authored ski pole fails its contract: {error}"));
@@ -260,10 +239,8 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
         rowplay_viewmodel::replay::athlete::read_athlete(&read("authored/rowplay-athlete.glb"))
             .unwrap_or_else(|error| panic!("the athlete GLB is refused: {error}"));
 
-    // Layer C: the grip closure's surfaces, measured on the drawn handle,
-    // SkiErg grip and BikeErg hoods in each hand's closure frame. A redrawn
-    // grip is re-measured on the next build, and one the measurement cannot
-    // take fails the build naming the sport and the node.
+    // The grip surfaces, measured on the handle, the SkiErg grip and the
+    // BikeErg hoods in the closure frame of each hand.
     let meshes = rowplay_viewmodel::replay::grip_surface::GripMeshes::read(&shell, &pole, &rigs)
         .unwrap_or_else(|error| panic!("read the grip meshes: {error}"));
     let surfaces =
@@ -272,9 +249,8 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     write_grip_surfaces(out_dir, &surfaces);
 }
 
-/// Writes the measured grip surfaces as the Rust expression that builds
-/// them. `{:?}` writes each float in the shortest form that reads back
-/// exactly.
+/// Writes the grip surfaces as a Rust expression. `{:?}` writes each float
+/// in the shortest form that reads back exactly.
 fn write_grip_surfaces(
     out_dir: &Path,
     surfaces: &rowplay_viewmodel::replay::grip_surface::GripSurfaces,
@@ -325,17 +301,13 @@ fn write_grip_surfaces(
         .expect("write replay_grip_surfaces.rs");
 }
 
-/// Converts the vendored packs with Qt's `balsam` into QML components and
-/// bundles them (plus their meshes) as a generated module
-/// `RowPlay.ReplayAssets` inside a third binary resource.
+/// Converts the asset packs with `balsam` into the QML module
+/// `RowPlay.ReplayAssets` in a binary resource.
 ///
-/// `balsam`'s components name every node (`objectName`) and every Joint of
-/// the athlete's skin with its glTF bone names, which is what makes
-/// both the runtime material walk (role by node name) and Phase 5b posing
-/// possible at all; a `RuntimeLoader` scene exposes none of that to QML.
-/// Balsam also collapses each pack into its neutral placeholder material and
-/// drops the `replayAsset*` extras — harmless, because roles are re-applied
-/// from the validated JSON map at runtime (docs/qt-bridges-notes.md).
+/// The `balsam` components keep the node names and the bone names, which
+/// the material roles and the pose use. `balsam` removes the materials and
+/// the `replayAsset*` extras. The scene applies the roles from the JSON map
+/// (docs/qt-bridges-notes.md).
 fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     println!("cargo::rerun-if-env-changed=ROWPLAY_BALSAM");
     let balsam = find_tool("ROWPLAY_BALSAM", "balsam");
@@ -449,29 +421,23 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     let _ = std::fs::remove_dir_all(&module_root);
     std::fs::create_dir_all(&module_root).expect("create replay-balsam dir");
 
-    // Files land in OUT_DIR/replay-balsam/… but the module must sit at
-    // /qt/qml/RowPlay/ReplayAssets/… for the import URI to resolve, so every
-    // entry carries an alias with the module-relative resource path.
+    // The import URI resolves only at /qt/qml/RowPlay/ReplayAssets/, thus
+    // each entry has an alias with that path.
     let mut qmldir = String::from("module RowPlay.ReplayAssets\n");
     let mut qrc_entries = Vec::new();
     for (source, component, subdir, exported) in PACKS {
         let pack_out = module_root.join(subdir);
         std::fs::create_dir_all(&pack_out).expect("create balsam pack dir");
-        // The athlete carries the SkiErg's reference strokes as glTF
-        // animations, which Rust samples to pose it (ADR 0022). Converted,
-        // they would become auto-running `Timeline`s (plus `.qad` keyframe
-        // files) that fight the posing, so the animation component is
-        // stripped at conversion time, for every pack.
+        // Remove the animations. Rust samples the reference strokes of the
+        // athlete (ADR 0022), and a converted `Timeline` opposes the pose.
         //
-        // balsam is a QGuiApplication: with no display it dies initialising
-        // the default platform plugin (xcb on a headless CI builder) before
-        // converting anything. Conversion never needs a real window, so pin
-        // the offscreen plugin — it ships with every Qt build.
+        // balsam is a QGuiApplication and stops without a display, thus
+        // use the offscreen plugin.
         let mut command = Command::new(&balsam);
-        // The athlete's meshes get automatic levels of detail: it is drawn
-        // three times (itself, the ghost and the rowing water's reflection),
-        // each skinned and morphed in the vertex shader, at a few hundred
-        // pixels. The scene sets how soon they apply (ReplayScene.qml).
+        // The meshes of the athlete get automatic levels of detail. The scene
+        // draws the athlete three times (the athlete, the ghost and the
+        // reflection), each skinned and morphed in the vertex shader, at a few
+        // hundred pixels. ReplayScene.qml sets the distance where they apply.
         if exported == "Athlete" {
             command.arg("--generateMeshLevelsOfDetail");
         }
@@ -524,7 +490,6 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
             }
         }
     }
-    // The course buoys: one instanced Model, `RowingCourse.qml`.
     let tables = Tables {
         instancer: &instancer,
         source: assets.join("authored").join("instances"),
@@ -558,8 +523,6 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
             .to_owned(),
     );
 
-    // rcc resolves <file> paths relative to the .qrc location, so the
-    // generated resource lives next to the balsam output in OUT_DIR.
     let qrc = out_dir.join("rowplay_replay.qrc");
     std::fs::write(
         &qrc,
@@ -572,21 +535,16 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     rcc_binary(rcc, &qrc, &out_dir.join("rowplay_replay.rcc"));
 }
 
-/// Phase 6b: a venue variant's walk data, as a QML component that extends
-/// the balsam component of its GLB (`<exported>.qml`, beside it), which the
-/// module registers in its place.
+/// Writes the QML component of a venue variant, which extends the balsam
+/// component of its GLB, and returns its file name.
 ///
-/// The vendored contract is checked against the GLB first
-/// (`rowplay_viewmodel::replay::venue::validate_venue`). balsam's materials
-/// carry each light colour, metalness, roughness, alpha, lighting and
-/// culling; the component adds what balsam cannot, per material: the light
-/// and dark colours the scene switches between, the vertex colours and the
-/// tier's texture bindings. Each instance group becomes a Qt instance table
-/// (`instances/<n>.xml`), read by a `FileInstancing` of the component. Its
-/// tints are the instances' colours; a table's colour cannot exceed 1, so a
-/// tinted group's tints are divided by its largest channel and its own
-/// material's colours multiplied by it, in linear light. Nothing of the venue
-/// passes through Rust at runtime.
+/// For each material, the component adds the light and dark colours, the
+/// vertex colours and the texture bindings of the tier. Each instance
+/// group becomes a Qt instance table for a `FileInstancing`.
+///
+/// A table colour cannot be more than 1. Thus the build divides the tints
+/// of a group by its largest channel and multiplies the colours of its
+/// material by that channel, in linear light.
 fn wrap_venue(
     assets: &Path,
     glb: &str,
@@ -610,7 +568,6 @@ fn wrap_venue(
     let package = rowplay_viewmodel::replay::venue::validate_venue(&glb_bytes, &contract_text)
         .unwrap_or_else(|error| panic!("vendored venue {stem} fails its contract: {error}"));
     let contract: Value = serde_json::from_str(&contract_text).expect("validated above");
-    // The GLB's JSON chunk, for the materials of each node's mesh.
     let length = u32::from_le_bytes(glb_bytes[12..16].try_into().expect("four bytes")) as usize;
     let gltf: Value = serde_json::from_slice(&glb_bytes[20..20 + length]).expect("validated above");
     let nodes = gltf["nodes"].as_array().expect("nodes");
@@ -666,8 +623,8 @@ fn wrap_venue(
                 numbers(&instance["q"]),
                 numbers(&instance["s"]),
             );
-            // The contract writes each component to five decimals, and Qt's
-            // rotation matrix scales by the quaternion's length.
+            // Qt's rotation matrix scales by the length of the quaternion, and
+            // the contract rounds each component to five decimals.
             let length = rotation.iter().map(|v| v * v).sum::<f64>().sqrt();
             let [x, y, z, w] = [0, 1, 2, 3].map(|i| rotation[i] / length);
             write!(
@@ -736,8 +693,6 @@ fn wrap_venue(
         }
         let textures = spec["textures"].as_object().cloned().unwrap_or_default();
         if !textures.is_empty() {
-            // The environments resource holds `environments/<family>/<file>`
-            // and `procedural/<file>` (build_environments_resource).
             let sources = textures.iter().map(|(slot, texture)| {
                 let (source, file) = match texture["kind"].as_str() {
                     Some("set") => {
@@ -797,7 +752,7 @@ fn wrap_venue(
     file
 }
 
-/// An sRGB colour's channel in linear light.
+/// Converts an sRGB channel to linear light.
 fn linear(channel: f64) -> f64 {
     if channel <= 0.04045 {
         channel / 12.92
@@ -806,7 +761,7 @@ fn linear(channel: f64) -> f64 {
     }
 }
 
-/// `#rrggbb` for three channels in linear light, none above 1.
+/// Returns `#rrggbb` for three linear channels of 1 or less.
 fn srgb_hex(channels: impl Iterator<Item = f64>) -> String {
     let mut hex = String::from("#");
     for channel in channels {
@@ -826,22 +781,17 @@ fn srgb_hex(channels: impl Iterator<Item = f64>) -> String {
     hex
 }
 
-/// Expose the athlete's corrective shapes as `correctives`, the list of
-/// morph targets the scene sets a weight on, in the frame's order (ADR
-/// 0025). Returns the property's declaration.
+/// Exposes the corrective shapes of the athlete as `correctives`, in the
+/// order of the frame (ADR 0025), and returns the property declaration.
 ///
-/// balsam writes one `MorphTarget` per shape per primitive and lists them
-/// all on the model, a primitive after another. Qt Quick 3D reads only the
-/// first of that list, as many as the mesh has shapes, and entry *i* moves
-/// shape *i* on every primitive (measured: weights on the other copies draw
-/// the same pixels as no weight). So the list's first copy of each shape is
-/// kept and the rest are removed. An athlete without shapes gets an empty
-/// list.
+/// balsam lists one `MorphTarget` for each shape of each primitive. Qt
+/// Quick 3D reads only the first entry for each shape, and that entry moves
+/// the shape on all primitives. Thus the function keeps the first copies
+/// and removes the others.
 ///
-/// The order comes from the model's list, never from the declarations:
-/// balsam sorts its resources with an unstable `std::sort` that leaves morph
-/// targets equal (Qt 6.11.2, `qssgqmlutilities.cpp`), so libstdc++ and
-/// libc++ declare them in different orders.
+/// The order comes from the list of the model. balsam declares morph
+/// targets in an order that changes with the C++ standard library (Qt
+/// 6.11.2, `qssgqmlutilities.cpp`).
 fn bind_corrective_shapes(qml: &mut String) -> String {
     use rowplay_viewmodel::replay::frame::CORRECTIVE_NAMES;
     const LIST: &str = "morphTargets: [";
@@ -889,7 +839,6 @@ fn bind_corrective_shapes(qml: &mut String) -> String {
             "morph target {id} is not the position shape {name}"
         );
     }
-    // A later primitive's copy: drop its declaration.
     for id in copies {
         let range = declaration(qml, id);
         qml.replace_range(range, "");
@@ -901,13 +850,12 @@ fn bind_corrective_shapes(qml: &mut String) -> String {
     )
 }
 
-/// `PrincipledMaterial.specularAmount` of the athlete's skin (Qt's default
-/// is 1).
+/// `PrincipledMaterial.specularAmount` of the skin. The Qt default of 1
+/// shows streaks on the faceted face.
 const SKIN_SPECULAR: f64 = 0.5;
 
-/// The id of the QML object whose members are the lines of `object` indented
-/// by `indent` spaces. A binding names another object by its id, and balsam
-/// chooses the ids, so they are read from its output and never assumed.
+/// Returns the id of the QML object whose member lines have an indent of
+/// `indent` spaces. balsam selects the ids.
 #[must_use]
 fn qml_object_id(object: &str, indent: usize) -> &str {
     let prefix = format!("{}id: ", " ".repeat(indent));
@@ -917,12 +865,10 @@ fn qml_object_id(object: &str, indent: usize) -> &str {
     id
 }
 
-/// Draw each outfit region with a role's material (ADR 0026). balsam writes
-/// a material for the region's glTF material; it is removed, and the
-/// region's entry in the model's `materials` becomes the material of the
-/// role `OutfitRegion::role` gives for the root's `sport`. So a region has
-/// that role's colour, PBR values and ghost opacity, and the eight role
-/// materials stay the athlete's only materials.
+/// Draws each outfit region with a role material (ADR 0026). This removes
+/// the material that balsam writes for the region. The entry of the region
+/// in the `materials` of the model becomes the material of the role that
+/// `OutfitRegion::role` gives for the `sport` of the root.
 fn bind_outfit_regions(qml: &mut String, root: &str, material_of: &[(&str, String)]) {
     use rowplay_core::models::Sport;
     use rowplay_viewmodel::replay::outfit::OUTFIT_REGIONS;
@@ -945,7 +891,7 @@ fn bind_outfit_regions(qml: &mut String, root: &str, material_of: &[(&str, Strin
                 .expect("an outfit region takes an athlete role");
             material.as_str()
         });
-        // What is left of the id is its entry in the model's materials.
+        // The remaining use of the id is its entry in the materials of the model.
         let entry = |last: &str| format!("                {id}{last}\n");
         let last = if qml.contains(&entry(",")) { "," } else { "" };
         assert_eq!(
@@ -965,17 +911,13 @@ fn bind_outfit_regions(qml: &mut String, root: &str, material_of: &[(&str, Strin
     }
 }
 
-/// Bind the athlete's eight material roles declaratively, and draw each
-/// outfit region with the material of the role it has in the sport (ADR
-/// 0026). The PBR values
-/// stay the reviewed asset's; the scene supplies the colours from its
-/// palette (so the athlete follows the light and dark schemes) and the
-/// ghost's opacity, through properties on the generated component. No
-/// runtime walk looks the materials up.
+/// Binds the eight material roles of the athlete to properties of the
+/// generated component, and draws each outfit region with the material of
+/// its role in the sport (ADR 0026). The scene supplies the palette colours
+/// and the opacity of the ghost. The PBR values stay those of the asset.
 ///
-/// A material is found by its `objectName`, which balsam copies from the
-/// glTF material's name. The properties go on the document's root object,
-/// which is balsam's own wrapper around the glTF scene and has no glTF name.
+/// balsam copies the name of a glTF material to its `objectName`. The
+/// properties go on the root object, which has no glTF name.
 fn bind_athlete_materials(path: &Path) {
     let mut qml = std::fs::read_to_string(path).expect("read generated athlete");
     let roots = qml
@@ -1022,9 +964,8 @@ fn bind_athlete_materials(path: &Path) {
             .collect::<Vec<_>>()
             .join("\n");
         block.push('\n');
-        // The skin's specular is halved: at Qt's default the faceted face
-        // shows waxy streaks. glTF's core material has no such factor, and
-        // the athlete may use no extension, so it is set here.
+        // The core glTF material has no specular factor, and the athlete
+        // can use no extension.
         if suffix == "skin" {
             assert!(!block.contains("specularAmount"));
             block = block.replace(
@@ -1033,8 +974,7 @@ fn bind_athlete_materials(path: &Path) {
             );
             assert!(block.contains("specularAmount"));
         }
-        // The ghost draws its shorts and trim translucent (the web's
-        // `materialSpecs.ghostOpacity`), its body opaque.
+        // The ghost draws its shorts and trim translucent.
         if matches!(suffix, "shorts" | "trim") {
             block = block.replace(
                 "alphaMode: PrincipledMaterial.Opaque",
@@ -1068,10 +1008,9 @@ fn bind_athlete_materials(path: &Path) {
     .expect("write athlete material bindings");
 }
 
-/// The authored instance tables (`assets/replay/authored/instances/`), which
-/// the Blender exporters write in Qt's XML format: each is converted with
-/// Qt's `instancer` tool into the binary table `FileInstancing` reads, and
-/// bundled at `RowPlay/ReplayAssets/instances/<name>.bin`.
+/// The authored instance tables (`assets/replay/authored/instances/`), in
+/// the XML format of Qt. Qt's `instancer` converts each into the binary
+/// table that `FileInstancing` reads.
 struct Tables<'a> {
     instancer: &'a Path,
     source: PathBuf,
@@ -1103,8 +1042,8 @@ impl Tables<'_> {
             "instancer failed on authored/instances/{name}.xml: {}",
             String::from_utf8_lossy(&output.stdout)
         );
-        // The binary's header (`QtIR`, version, stride, offset, count):
-        // instancer reports an unreadable table only on its output.
+        // instancer does not report a table that it cannot read, thus
+        // examine the header (`QtIR`, version, stride, offset, count).
         let bytes = std::fs::read(&binary).expect("read converted instance table");
         let count = bytes
             .get(16..20)
@@ -1120,7 +1059,7 @@ impl Tables<'_> {
         text
     }
 
-    /// Every table in the directory is one the scene draws.
+    /// Makes sure that the scene draws each table.
     fn check_all_converted(&self) {
         println!("cargo::rerun-if-changed={}", self.source.display());
         let mut found: Vec<String> = std::fs::read_dir(&self.source)
@@ -1142,7 +1081,7 @@ impl Tables<'_> {
         );
     }
 
-    /// Converts a tiered table and returns the instances each tier draws.
+    /// Converts a tiered table and returns the instance count of each tier.
     fn convert_tiered(&self, name: &str, qrc_entries: &mut Vec<String>) -> [usize; 4] {
         let text = self.convert(name, qrc_entries);
         rowplay_viewmodel::replay::instance_table::tier_counts(&text)
@@ -1150,25 +1089,17 @@ impl Tables<'_> {
     }
 }
 
-/// Blender Phase 3: the rowing environment, exported from its reviewed source
-/// file (`authored/rowing-environment.blend`) by
-/// `tools/blender/export_environment.py`.
+/// Builds `EnvironmentScene.qml` from `authored/rowing-environment.glb`
+/// (`tools/blender/export_environment.py`).
 ///
-/// balsam converts `authored/rowing-environment.glb` for its meshes only: the
-/// component it writes carries placeholder materials and is not registered.
-/// `rowplay_viewmodel::replay::environment::validate_environment` checks the
-/// GLB first, since only its meshes reach the scene. A generated
-/// `EnvironmentScene.qml` declares the Models: the terrain, the far bank, the
-/// woodland, and one instanced Model per vegetation variant whose
-/// `FileInstancing` reads `instances/vegetation-<variant>.bin`. Each table is
-/// sorted by tier, so each tier's instances are a prefix of it and
-/// `instanceCountOverride` selects the prefix: a tier change uploads nothing.
-/// The far bank's tree line is drawn the same way from
-/// `instances/impostor-<variant>.bin` (`tools/blender/impostors.py`): one
-/// instanced Model per card, each Qt's unit `#Rectangle` with that card's
-/// material, whose rows carry the card's size as their scale.
-/// The scene passes the materials in; no runtime walk touches the
-/// environment.
+/// balsam converts the GLB only for its meshes. The scene declares the
+/// terrain, the far bank, the woodland, one instanced Model for each
+/// vegetation variant and one for each card of the far tree line
+/// (`tools/blender/impostors.py`). A card is the `#Rectangle` of Qt, with
+/// the card size as the instance scale.
+///
+/// Each instance table is in tier order, thus `instanceCountOverride`
+/// selects the instances of a tier and a tier change uploads no data.
 fn build_environment(
     balsam: &Path,
     tables: &Tables,
@@ -1177,11 +1108,9 @@ fn build_environment(
     qmldir: &mut String,
     qrc_entries: &mut Vec<String>,
 ) {
-    // (mesh, material property, receives the key light's shadow): the land
-    // parts, then the vegetation variants. The terrain takes over the web
-    // venue's banks, which the web flags as receivers (venue_shadow_flags),
-    // so the retained finish tower still shadows the quay at High and Ultra;
-    // nothing here casts, as the web's trees and horizon do not.
+    // (mesh, material property, receives the shadow of the key light). The
+    // terrain receives the shadow of the finish tower at High and Ultra.
+    // Nothing here casts a shadow.
     const LAND: [(&str, &str, bool); 3] = [
         ("terrain", "land", true),
         ("far-bank", "far", false),
@@ -1208,8 +1137,6 @@ fn build_environment(
              re-export it with `cargo xtask blender environment`"
         )
     });
-    // The validator holds the land parts and variants the GLB must carry;
-    // the lists above add each one's material and shadow flag.
     assert_eq!(
         LAND.map(|(name, _, _)| name),
         rowplay_viewmodel::replay::environment::ENVIRONMENT_LAND
@@ -1251,7 +1178,7 @@ fn build_environment(
     let mut qml = String::from(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n\
          // Generated by build.rs from authored/rowing-environment.glb and\n\
-         // its instance tables (Blender Phase 3). Do not edit.\n\
+         // its instance tables. Do not edit.\n\
          import QtQuick3D\n\n\
          Node {\n    id: environment\n    required property int tier\n\
          \x20   required property Material land\n    required property Material far\n\
@@ -1324,12 +1251,10 @@ fn build_environment(
     );
 }
 
-/// The hull's section law as a QML singleton, `RowingHullSections`, read
-/// from the shell's hull node (`rowing_shell::HullSections`, written by
-/// `shell.py`): the water's opening (`RowingWater.qml`, `rowing-water.frag`)
-/// cuts the surface to the hull's width in the hull's own frame, so its
-/// constants are the GLB's, never copied by hand. `{:?}` writes each float
-/// in the shortest form that reads back exactly.
+/// Writes the section law of the hull as the QML singleton
+/// `RowingHullSections`, from the hull node of the shell GLB
+/// (`rowing_shell::HullSections`). The water (`RowingWater.qml`,
+/// `rowing-water.frag`) uses it to cut its surface to the width of the hull.
 fn build_hull_sections(
     assets: &Path,
     module_root: &Path,
@@ -1381,9 +1306,8 @@ import QtQuick
     );
 }
 
-/// balsam's mesh file name for a glTF mesh: lower case, every other
-/// character an underscore, then `_mesh.mesh` (the buoy's `Sphere` became
-/// `sphere_mesh.mesh`). Checked on the files balsam wrote.
+/// Returns the mesh file name that balsam writes for a glTF mesh: lower
+/// case, an underscore for each other character, then `_mesh.mesh`.
 fn balsam_mesh_file(name: &str) -> String {
     let stem: String = name
         .chars()
@@ -1398,20 +1322,13 @@ fn balsam_mesh_file(name: &str) -> String {
     format!("{stem}_mesh.mesh")
 }
 
-/// Blender Phase 4: the rowing course dressing, exported from its reviewed
-/// source file (`authored/rowing-dressing.blend`) by
-/// `tools/blender/export_dressing.py`.
+/// Builds `DressingScene.qml` from `authored/rowing-dressing.glb`
+/// (`tools/blender/export_dressing.py`).
 ///
-/// balsam converts `authored/rowing-dressing.glb` for its meshes only, as
-/// for the environment. `rowplay_viewmodel::replay::dressing::validate_dressing`
-/// checks the GLB and reads its extras first: each mesh's primitives are
-/// split by material class, in the order its extras list, and the generated
-/// `DressingScene.qml` passes one material per primitive. Every structure is
-/// one Model, modelled where it stands, with the shadow roles its node's
-/// extras give; every furniture variant is one instanced Model whose
-/// `FileInstancing` reads `instances/dressing-<variant>.bin`, sorted by tier
-/// so `instanceCountOverride` selects a prefix, as the vegetation does. No
-/// runtime walk touches the dressing.
+/// balsam converts the GLB only for its meshes. `validate_dressing` reads
+/// the material classes of each mesh, one for each primitive. A structure
+/// is one Model with the shadow roles of its node. A furniture variant is
+/// one instanced Model with a table in tier order.
 fn build_dressing(
     balsam: &Path,
     tables: &Tables,
@@ -1459,7 +1376,6 @@ fn build_dressing(
             "        <file alias=\"RowPlay/ReplayAssets/dressing/meshes/{file}\">replay-balsam/dressing/meshes/{file}</file>"
         ));
     }
-    // One material per primitive, in the exporter's class order.
     let materials = |classes: &[String]| -> String {
         classes
             .iter()
@@ -1471,7 +1387,7 @@ fn build_dressing(
     let mut qml = String::from(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n\
          // Generated by build.rs from authored/rowing-dressing.glb and\n\
-         // its instance tables (Blender Phase 4). Do not edit.\n\
+         // its instance tables. Do not edit.\n\
          import QtQuick3D\n\n\
          Node {\n    id: dressing\n    required property int tier\n",
     );
@@ -1495,9 +1411,8 @@ fn build_dressing(
     for (index, variant) in dressing.variants.iter().enumerate() {
         let table = format!("dressing-{}", variant.name);
         let counts = tables.convert_tiered(&table, qrc_entries);
-        // Furniture may be absent at a tier (Low keeps the finish buoys and
-        // little else): a variant with no instance at the tier is hidden by
-        // a binding rather than drawn with no instances.
+        // A variant with no instance at a tier is not visible, because
+        // Qt does not draw an empty instance table.
         writeln!(
             qml,
             "    Model {{\n        id: furniture{index}\n        objectName: \"{PREFIX}{}\"\n\
@@ -1566,11 +1481,9 @@ fn main() {
     build_environments_resource(&manifest_dir, &rcc, &out_dir);
 }
 
-/// Bundles the venue surface textures — the Poly Haven set derivatives and
-/// the bake's procedural maps — as a fourth binary resource under
-/// `/qt/qml/RowPlay/Environments/…`, mirroring the `assets/replay` layout
-/// the venue components' texture URLs point at (Phase 6b). Not a QML
-/// module: plain resources the scene's `Texture { source }` bindings load.
+/// Bundles the venue textures as a binary resource at
+/// `/qt/qml/RowPlay/Environments/`, with the layout of `assets/replay`.
+/// The resource is not a QML module.
 fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) {
     let replay = manifest_dir
         .join("..")
@@ -1578,15 +1491,12 @@ fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) 
         .join("assets")
         .join("replay");
     let mut entries = Vec::new();
-    // Two layouts: `environments/<family>/<file>` and `procedural/<file>`.
     for (dir, alias_prefix) in [
         (replay.join("environments"), "environments"),
         (replay.join("venues").join("procedural"), "procedural"),
         (replay.join("authored"), "authored"),
     ] {
-        // The directory too, for files another branch adds (see i18n).
-        // Cargo compares the newest mtime found anywhere under a directory,
-        // so this also covers the files inside each `<family>/`.
+        // Watch the directory. Cargo uses the newest mtime below it.
         println!("cargo::rerun-if-changed={}", dir.display());
         let mut paths: Vec<PathBuf> = std::fs::read_dir(&dir)
             .unwrap_or_else(|error| panic!("read {}: {error}", dir.display()))
@@ -1633,7 +1543,6 @@ fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) 
         "expected the 39 environment maps plus the procedural PNGs, found {}",
         entries.len()
     );
-    // Absolute <file> paths need no qrc-relative resolution; rcc accepts them.
     let qrc = out_dir.join("rowplay_environments.qrc");
     std::fs::write(
         &qrc,
@@ -1646,16 +1555,13 @@ fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) 
     rcc_binary(rcc, &qrc, &out_dir.join("rowplay_environments.rcc"));
 }
 
-/// Apple targets: link the Qt frameworks with run-path search entries.
+/// Emits run-path entries for the Qt frameworks on macOS.
 ///
 /// `qtbridge-runtime` links the frameworks by `@rpath` but emits no
-/// `LC_RPATH` (docs/qt-bridges-notes.md #10), so every binary aborted before
-/// `main` unless `DYLD_FALLBACK_FRAMEWORK_PATH` pointed at the Qt install.
-/// Two entries cover both lives of the binary: the Qt install's `lib/` for
-/// `cargo run` / `cargo test` from the tree, and `@executable_path/../
-/// Frameworks` for the `.app` bundle, where `macdeployqt` copies the
-/// frameworks (Phase 9, `tools/package/macos.sh`). Bins and the crate's own
-/// test harness get them; the integration tests link no Qt.
+/// `LC_RPATH` (docs/qt-bridges-notes.md). The entries are `lib/` of the Qt
+/// installation, for runs from the tree, and
+/// `@executable_path/../Frameworks`, for the `.app` bundle
+/// (`tools/package/macos.sh`). The integration tests link no Qt.
 fn emit_apple_rpaths() {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if target_os != "macos" {
