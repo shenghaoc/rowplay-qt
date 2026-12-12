@@ -30,7 +30,10 @@ const ATHLETE_GLB: &[u8] = include_bytes!("../../../../assets/replay/authored/ro
 static ATHLETE: LazyLock<Athlete> =
     LazyLock::new(|| read_athlete(ATHLETE_GLB).expect("build.rs read the athlete"));
 
-#[allow(clippy::unreadable_literal, clippy::approx_constant)]
+#[expect(
+    clippy::unreadable_literal,
+    reason = "build.rs writes the measured values in full"
+)]
 static GRIP_SURFACES: LazyLock<GripSurfaces> = LazyLock::new(|| {
     use rowplay_core::replay::hand_grip::{GripSection, GripShape, GripSurface};
     use rowplay_viewmodel::replay::grip_surface::MeasuredGrip;

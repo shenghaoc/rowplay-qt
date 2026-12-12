@@ -396,7 +396,7 @@ mod tests {
         assert!(rows.len() >= 2);
         let rower = rows.iter().find(|r| r.sport == Sport::Rower).unwrap();
         assert!(rower.sessions > 0 && rower.distance > 0.0 && rower.avg_pace > 0.0);
-        assert!(rows.windows(2).all(|w| w[0].distance >= w[1].distance));
+        assert!(rows.array_windows().all(|[a, b]| a.distance >= b.distance));
     }
 
     #[test]

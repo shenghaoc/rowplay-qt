@@ -89,8 +89,8 @@ fn count_work_and_rest(workout: &Workout, splits: Option<&[Split]>) -> (usize, u
             .iter()
             .filter(|s| !is_rest_split(s) && s.pace > 0.0)
             .collect();
-        for pair in work_splits.windows(2) {
-            if (pair[1].pace - pair[0].pace).abs() > 30.0 {
+        for [a, b] in work_splits.array_windows() {
+            if (b.pace - a.pace).abs() > 30.0 {
                 rest += 1;
                 break;
             }

@@ -113,7 +113,7 @@ impl StrokeClip {
             || times.iter().any(|time| !time.is_finite())
             || times.first() != Some(&0.0)
             || times.last() != Some(&1.0)
-            || times.windows(2).any(|pair| pair[1] <= pair[0])
+            || times.array_windows().any(|[a, b]| b <= a)
         {
             return Err("needs two samples or more, at times that rise from 0 to 1".to_owned());
         }
@@ -421,8 +421,8 @@ impl StrokeClips {
         }
         if self
             .clips
-            .windows(2)
-            .any(|pair| pair[1].meters <= pair[0].meters)
+            .array_windows()
+            .any(|[a, b]| b.meters <= a.meters)
         {
             return Err("its clips' distances a stroke do not strictly rise".to_owned());
         }

@@ -30,7 +30,10 @@ use rowplay_platform::paths;
 /// The freedesktop application ID (ADR 0018): the name of the desktop entry,
 /// the AppStream component ID and the macOS bundle identifier
 /// (`packaging/`). Only Linux reads it at run time.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(
+    not(target_os = "linux"),
+    allow(dead_code, reason = "the tests read it on every system")
+)]
 const APP_ID: &str = "io.github.shenghaoc.rowplay";
 
 /// The `qml/` tree. `build.rs` compiles it to a binary Qt resource.

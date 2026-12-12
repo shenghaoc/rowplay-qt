@@ -679,7 +679,6 @@ impl BodySolver {
         );
         if let Some(out) = frame.get_mut(frame::CORRECTIVES..frame::LENGTH) {
             for (value, target) in deformation.zip(out) {
-                #[allow(clippy::cast_possible_truncation)]
                 {
                     *target = value as f32;
                 }
@@ -696,7 +695,6 @@ impl BodySolver {
                 .into_iter()
                 .chain(local.rotation.to_array());
             for (value, target) in values.zip(out) {
-                #[allow(clippy::cast_possible_truncation)]
                 {
                     *target = value as f32;
                 }

@@ -4,8 +4,10 @@
 //! `docs/hero-fit.md` gives the frame, the phases, the bounds and the exit
 //! status.
 
-// The vector arithmetic uses the names of the formulas.
-#![allow(clippy::many_single_char_names)]
+#![expect(
+    clippy::many_single_char_names,
+    reason = "the vector arithmetic uses the names of the formulas"
+)]
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -181,10 +183,9 @@ fn at_station(points: &[V3], z: f64, value: impl Fn(&[V3]) -> f64) -> f64 {
         })
         .collect();
     sections
-        .windows(2)
-        .find(|pair| (pair[0].0..=pair[1].0).contains(&z))
-        .map_or(f64::NAN, |pair| {
-            let [(z0, v0), (z1, v1)] = [pair[0], pair[1]];
+        .array_windows()
+        .find(|[a, b]| (a.0..=b.0).contains(&z))
+        .map_or(f64::NAN, |&[(z0, v0), (z1, v1)]| {
             v0 + (v1 - v0) * (z - z0) / (z1 - z0)
         })
 }
@@ -275,7 +276,6 @@ fn nearest_within(points: &[V3], meshes: &[MeshTriangles], margin: f64) -> (f64,
 /// vertices welded by position.
 fn is_closed(mesh: &MeshTriangles) -> bool {
     const WELD: f64 = 1e-6;
-    #[allow(clippy::cast_possible_truncation)]
     let key = |i: u32| {
         mesh.positions[i as usize]
             .to_array()
@@ -312,7 +312,6 @@ impl Solids {
     /// Returns `None` if a piece is not closed.
     fn new(mesh: &MeshTriangles) -> Option<Self> {
         const WELD: f64 = 1e-6;
-        #[allow(clippy::cast_possible_truncation)]
         let key = |i: u32| {
             mesh.positions[i as usize]
                 .to_array()
@@ -372,7 +371,6 @@ struct Solid {
 impl Solid {
     const CELL: f64 = 0.01;
 
-    #[allow(clippy::cast_possible_truncation)]
     fn cell(x: f64, z: f64) -> (i64, i64) {
         (
             (x / Self::CELL).floor() as i64,
@@ -486,7 +484,6 @@ fn face_toward_feet(mesh: &MeshTriangles) -> (V3, f64) {
         if unit[1] <= 0.0 || unit[2] >= 0.0 {
             continue;
         }
-        #[allow(clippy::cast_possible_truncation)]
         let key = unit.to_array().map(|c| (c * 1e3).round() as i64);
         let entry = planes.entry(key).or_insert((0.0, DVec3::ZERO));
         entry.0 += area;
@@ -1307,7 +1304,6 @@ mod bounds {
     );
 }
 
-#[allow(clippy::too_many_lines)]
 fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     use BoneRole as Bone;
     let p = pose(rig, step)?;
@@ -1745,10 +1741,9 @@ fn sections(points: &[V3]) -> Vec<(f64, f64, f64, f64)> {
 /// `None` if `z` is not on the part.
 fn section_at(sections: &[(f64, f64, f64, f64)], z: f64) -> Option<(f64, f64, f64)> {
     sections
-        .windows(2)
-        .find(|pair| (pair[0].0..=pair[1].0).contains(&z))
-        .map(|pair| {
-            let (a, b) = (pair[0], pair[1]);
+        .array_windows()
+        .find(|[a, b]| (a.0..=b.0).contains(&z))
+        .map(|&[a, b]| {
             let t = (z - a.0) / (b.0 - a.0);
             (
                 a.1 + (b.1 - a.1) * t,
@@ -1874,7 +1869,6 @@ fn sweep(rig: &Rig, table: &mut Table) -> Result<()> {
     } else {
         format!("{} at step {}", worst.2, worst.1)
     };
-    #[allow(clippy::cast_precision_loss)]
     let count = worst.0 as f64;
     table.stroke(
         "leg and foot skin inside the boat's closed parts, over the stroke",

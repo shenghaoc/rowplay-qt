@@ -18,7 +18,10 @@
 //! A different division of that weight does not change the set.
 
 #![warn(clippy::shadow_unrelated)]
-#![allow(clippy::many_single_char_names, clippy::needless_range_loop)]
+#![expect(
+    clippy::many_single_char_names,
+    reason = "the geometry uses the names of the formulas"
+)]
 
 use glam::{DAffine3, DMat3, DQuat, DVec3};
 use rowplay_core::models::Sport;
@@ -457,7 +460,6 @@ fn measure(rig: &Rig, near: &Near, drawn: &Drawn) -> Measure {
             folded += normal.length();
         }
     }
-    #[allow(clippy::cast_precision_loss)]
     Measure {
         thin: thin as f64 / near.vertices.len() as f64,
         stretched: stretched / area,
@@ -759,7 +761,6 @@ fn the_shapes_are_small_and_keep_the_seams_closed() {
         assert!(largest > 1e-3 && largest <= 0.03, "{name}: {largest}");
         places.clear();
         for (vertex, at) in skin.rest.iter().enumerate() {
-            #[allow(clippy::cast_possible_truncation)]
             let place = at.to_array().map(|v| (v as f32).to_bits());
             let first = *places.entry(place).or_insert(vertex);
             // `float32` storage.

@@ -26,7 +26,7 @@ use url::Url;
 
 mod common;
 // The titles of the macOS application menu, as `build.rs` compiles them.
-#[allow(dead_code)]
+#[allow(dead_code, reason = "the gate uses only the menu titles")]
 #[path = "../src/macos_app_menu.rs"]
 mod macos_app_menu;
 
@@ -725,26 +725,26 @@ fn walk_timing(log: &str, profile: &str) -> (String, Option<f64>) {
     let mut silence = (0.0_f64, 0_u32);
     let mut previous: Option<f64> = None;
     for &(at, text) in &lines {
-        if let Some(before) = previous {
-            if at - before > silence.0 {
-                silence = (at - before, step_now);
-            }
+        if let Some(before) = previous
+            && at - before > silence.0
+        {
+            silence = (at - before, step_now);
         }
         previous = Some(at);
         if BOUND_HITS.iter().any(|needle| text.contains(needle)) {
             bound_hits.push(step_now);
         }
         if let Some(rest) = text.split("gate frame after step ").nth(1) {
-            if let Ok(step) = rest.trim().parse::<u32>() {
-                if let Some(&(started, _)) = steps.iter().rev().find(|(_, n)| *n == step) {
-                    latencies.push((step, at - started));
-                }
+            if let Ok(step) = rest.trim().parse::<u32>()
+                && let Some(&(started, _)) = steps.iter().rev().find(|(_, n)| *n == step)
+            {
+                latencies.push((step, at - started));
             }
-        } else if let Some(rest) = text.split("gate step ").nth(1) {
-            if let Ok(step) = rest.trim().parse::<u32>() {
-                steps.push((at, step));
-                step_now = step;
-            }
+        } else if let Some(rest) = text.split("gate step ").nth(1)
+            && let Ok(step) = rest.trim().parse::<u32>()
+        {
+            steps.push((at, step));
+            step_now = step;
         }
     }
     let Some(&(end, _)) = lines.last() else {
@@ -1856,14 +1856,14 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     }
     let (timing, entry) = walk_timing(&combined, profile.name());
     eprintln!("{timing}");
-    if let Some(entry) = entry {
-        if entry > ENTRY_BUDGET_SECONDS {
-            eprintln!(
-                "::warning title=Replay entry over budget::the first replay entry took \
+    if let Some(entry) = entry
+        && entry > ENTRY_BUDGET_SECONDS
+    {
+        eprintln!(
+            "::warning title=Replay entry over budget::the first replay entry took \
                  {entry:.1} s, over the {ENTRY_BUDGET_SECONDS:.0} s llvmpipe budget \
                  (docs/roadmap.md); informational, not a failure"
-            );
-        }
+        );
     }
     for pattern in FORBIDDEN_PATTERNS {
         for line in combined.lines() {
@@ -2471,206 +2471,209 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             unmet.join(", ")
         );
     }
-    if profile == Profile::Full && quick3d && std::env::var("QSG_RHI_BACKEND").is_ok() {
-        if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR") {
-            let read = |name: &str| {
-                let ppm = Path::new(&dir).join(format!("{name}.ppm"));
-                std::fs::read(&ppm).unwrap_or_else(|error| {
-                    panic!(
-                        "read {}: {error} — the walk must save the shadow check's and \
+    if profile == Profile::Full
+        && quick3d
+        && std::env::var("QSG_RHI_BACKEND").is_ok()
+        && let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR")
+    {
+        let read = |name: &str| {
+            let ppm = Path::new(&dir).join(format!("{name}.ppm"));
+            std::fs::read(&ppm).unwrap_or_else(|error| {
+                panic!(
+                    "read {}: {error} — the walk must save the shadow check's and \
                          the venue draw check's twins\n\napp log:\n{}",
-                        ppm.display(),
+                    ppm.display(),
+                    common::gate_log_lines(&combined)
+                )
+            })
+        };
+        let (shadowed, unshadowed) = (read("replay-row-high"), read("replay-row-high-unshadowed"));
+        let (width, height, with) = common::parse_ppm(&shadowed);
+        let (twin_width, twin_height, without) = common::parse_ppm(&unshadowed);
+        assert_eq!(
+            (width, height),
+            (twin_width, twin_height),
+            "the shadow check's twins differ in size"
+        );
+        common::assert_rendered(width, height, &with, "replay-row-high");
+        // A black shadowed viewport looks like a strong shadow. Thus the two
+        // viewports must render first.
+        common::assert_viewport_rendered(width, height, &with, "replay-row-high");
+        common::assert_viewport_rendered(width, height, &without, "replay-row-high-unshadowed");
+        common::assert_shadows(width, height, &with, &without, "replay-row-high");
+
+        // The instanced draws of the venue. The SkiErg venue draws its
+        // groups. The authored assets replace those of the rower.
+        let (drawn, hidden) = (read("replay-ski"), read("replay-ski-uninstanced"));
+        let (width, height, with) = common::parse_ppm(&drawn);
+        let (twin_width, twin_height, without) = common::parse_ppm(&hidden);
+        assert_eq!(
+            (width, height),
+            (twin_width, twin_height),
+            "the venue draw check's twins differ in size"
+        );
+        common::assert_viewport_rendered(width, height, &with, "replay-ski");
+        common::assert_viewport_rendered(width, height, &without, "replay-ski-uninstanced");
+        common::assert_instanced_draws(
+            width,
+            height,
+            &with,
+            &without,
+            common::INSTANCED_DRAW_MIN_PX,
+            "replay-ski",
+        );
+        assert!(
+            combined.contains("replay venue instanced draws hidden: "),
+            "the venue draw check's twin hid nothing\n\napp log:\n{}",
+            common::gate_log_lines(&combined)
+        );
+
+        // ADR 0025: the same SkiErg frame with the shoulder shapes forced.
+        let forced = read("replay-ski-shapes");
+        let (twin_width, twin_height, shaped) = common::parse_ppm(&forced);
+        assert_eq!(
+            (width, height),
+            (twin_width, twin_height),
+            "the corrective shape check's twins differ in size"
+        );
+        common::assert_corrective_shapes_draw(
+            width,
+            height,
+            &with,
+            &shaped,
+            &common::shape_region(&combined, "replay-ski-shapes"),
+            common::CORRECTIVE_SHAPES_MIN_PX,
+            "replay-ski",
+        );
+
+        // The same on the rower with its rival, whose smaller athlete
+        // draws a coarser level still.
+        let (posed, forced) = (read("replay-ghost"), read("replay-ghost-shapes"));
+        let (width, height, with) = common::parse_ppm(&posed);
+        let (twin_width, twin_height, shaped) = common::parse_ppm(&forced);
+        assert_eq!(
+            (width, height),
+            (twin_width, twin_height),
+            "the rower's corrective shape check's twins differ in size"
+        );
+        common::assert_viewport_rendered(width, height, &with, "replay-ghost");
+        common::assert_corrective_shapes_draw(
+            width,
+            height,
+            &with,
+            &shaped,
+            &common::shape_region(&combined, "replay-ghost-shapes"),
+            common::CORRECTIVE_SHAPES_ROWER_MIN_PX,
+            "replay-ghost",
+        );
+
+        // The levels of detail of the athlete (build.rs). The walk draws
+        // one paused frame as the scene sets it up, and again with one
+        // athlete at full detail. The difference is what the levels of
+        // that athlete save. At the chase camera the athlete, the ghost
+        // and their reflection draw coarser meshes. The close-up lens
+        // draws the full meshes. A state with no drawn frame logs
+        // `failed` and fails the gate.
+        let drawn = |name: &str| -> (u64, u64) {
+            let tag = format!("gate lod {name}: ");
+            let rest = combined
+                .lines()
+                .rev()
+                .find_map(|line| line.split_once(&tag).map(|(_, rest)| rest.trim()))
+                .unwrap_or_else(|| {
+                    panic!(
+                        "the walk logged no `{tag}` line\n\napp log:\n{}",
                         common::gate_log_lines(&combined)
                     )
-                })
-            };
-            let (shadowed, unshadowed) =
-                (read("replay-row-high"), read("replay-row-high-unshadowed"));
-            let (width, height, with) = common::parse_ppm(&shadowed);
-            let (twin_width, twin_height, without) = common::parse_ppm(&unshadowed);
-            assert_eq!(
-                (width, height),
-                (twin_width, twin_height),
-                "the shadow check's twins differ in size"
-            );
-            common::assert_rendered(width, height, &with, "replay-row-high");
-            // A black shadowed viewport looks like a strong shadow. Thus the two
-            // viewports must render first.
-            common::assert_viewport_rendered(width, height, &with, "replay-row-high");
-            common::assert_viewport_rendered(width, height, &without, "replay-row-high-unshadowed");
-            common::assert_shadows(width, height, &with, &without, "replay-row-high");
-
-            // The instanced draws of the venue. The SkiErg venue draws its
-            // groups. The authored assets replace those of the rower.
-            let (drawn, hidden) = (read("replay-ski"), read("replay-ski-uninstanced"));
-            let (width, height, with) = common::parse_ppm(&drawn);
-            let (twin_width, twin_height, without) = common::parse_ppm(&hidden);
-            assert_eq!(
-                (width, height),
-                (twin_width, twin_height),
-                "the venue draw check's twins differ in size"
-            );
-            common::assert_viewport_rendered(width, height, &with, "replay-ski");
-            common::assert_viewport_rendered(width, height, &without, "replay-ski-uninstanced");
-            common::assert_instanced_draws(
-                width,
-                height,
-                &with,
-                &without,
-                common::INSTANCED_DRAW_MIN_PX,
-                "replay-ski",
-            );
+                });
             assert!(
-                combined.contains("replay venue instanced draws hidden: "),
-                "the venue draw check's twin hid nothing\n\napp log:\n{}",
+                !rest.starts_with("failed"),
+                "the level-of-detail measurement {name} {rest}\n\napp log:\n{}",
                 common::gate_log_lines(&combined)
             );
-
-            // ADR 0025: the same SkiErg frame with the shoulder shapes forced.
-            let forced = read("replay-ski-shapes");
-            let (twin_width, twin_height, shaped) = common::parse_ppm(&forced);
-            assert_eq!(
-                (width, height),
-                (twin_width, twin_height),
-                "the corrective shape check's twins differ in size"
-            );
-            common::assert_corrective_shapes_draw(
-                width,
-                height,
-                &with,
-                &shaped,
-                &common::shape_region(&combined, "replay-ski-shapes"),
-                common::CORRECTIVE_SHAPES_MIN_PX,
-                "replay-ski",
-            );
-
-            // The same on the rower with its rival, whose smaller athlete
-            // draws a coarser level still.
-            let (posed, forced) = (read("replay-ghost"), read("replay-ghost-shapes"));
-            let (width, height, with) = common::parse_ppm(&posed);
-            let (twin_width, twin_height, shaped) = common::parse_ppm(&forced);
-            assert_eq!(
-                (width, height),
-                (twin_width, twin_height),
-                "the rower's corrective shape check's twins differ in size"
-            );
-            common::assert_viewport_rendered(width, height, &with, "replay-ghost");
-            common::assert_corrective_shapes_draw(
-                width,
-                height,
-                &with,
-                &shaped,
-                &common::shape_region(&combined, "replay-ghost-shapes"),
-                common::CORRECTIVE_SHAPES_ROWER_MIN_PX,
-                "replay-ghost",
-            );
-
-            // The levels of detail of the athlete (build.rs). The walk draws
-            // one paused frame as the scene sets it up, and again with one
-            // athlete at full detail. The difference is what the levels of
-            // that athlete save. At the chase camera the athlete, the ghost
-            // and their reflection draw coarser meshes. The close-up lens
-            // draws the full meshes. A state with no drawn frame logs
-            // `failed` and fails the gate.
-            let drawn = |name: &str| -> (u64, u64) {
-                let tag = format!("gate lod {name}: ");
-                let rest = combined
-                    .lines()
-                    .rev()
-                    .find_map(|line| line.split_once(&tag).map(|(_, rest)| rest.trim()))
-                    .unwrap_or_else(|| {
-                        panic!(
-                            "the walk logged no `{tag}` line\n\napp log:\n{}",
-                            common::gate_log_lines(&combined)
-                        )
-                    });
-                assert!(
-                    !rest.starts_with("failed"),
-                    "the level-of-detail measurement {name} {rest}\n\napp log:\n{}",
-                    common::gate_log_lines(&combined)
-                );
-                rest.strip_prefix("main=")
-                    .and_then(|rest| rest.split_once(" mirror="))
-                    .and_then(|(main, mirror)| Some((main.parse().ok()?, mirror.parse().ok()?)))
-                    .unwrap_or_else(|| panic!("`{tag}{rest}` is not a draw count"))
-            };
-            for (chase, full) in [
-                ("ski-chase", "ski-chase-athlete-full"),
-                ("row-chase", "row-chase-athlete-full"),
-                ("row-chase", "row-chase-ghost-full"),
-            ] {
-                let (levels, whole) = (drawn(chase), drawn(full));
-                assert!(
-                    whole.0 >= levels.0 + LOD_MIN_SAVED,
-                    "{full}: the main view draws {} vertices against {} with the levels; \
+            rest.strip_prefix("main=")
+                .and_then(|rest| rest.split_once(" mirror="))
+                .and_then(|(main, mirror)| Some((main.parse().ok()?, mirror.parse().ok()?)))
+                .unwrap_or_else(|| panic!("`{tag}{rest}` is not a draw count"))
+        };
+        for (chase, full) in [
+            ("ski-chase", "ski-chase-athlete-full"),
+            ("row-chase", "row-chase-athlete-full"),
+            ("row-chase", "row-chase-ghost-full"),
+        ] {
+            let (levels, whole) = (drawn(chase), drawn(full));
+            assert!(
+                whole.0 >= levels.0 + LOD_MIN_SAVED,
+                "{full}: the main view draws {} vertices against {} with the levels; \
                      the athlete is not drawing a coarser level at the chase camera",
-                    whole.0,
-                    levels.0
-                );
-                if chase == "row-chase" {
-                    assert!(
-                        whole.1 >= levels.1 + LOD_MIN_SAVED,
-                        "{full}: the reflection draws {} vertices against {} with the levels; \
+                whole.0,
+                levels.0
+            );
+            if chase == "row-chase" {
+                assert!(
+                    whole.1 >= levels.1 + LOD_MIN_SAVED,
+                    "{full}: the reflection draws {} vertices against {} with the levels; \
                          it is not drawing a coarser level",
-                        whole.1,
-                        levels.1
-                    );
-                }
-            }
-            for sport in ["ski", "row"] {
-                let as_drawn = drawn(&format!("{sport}-closeup"));
-                let full = drawn(&format!("{sport}-closeup-athlete-full"));
-                assert_eq!(
-                    as_drawn.0, full.0,
-                    "the {sport} close-up does not draw the athlete's full mesh"
+                    whole.1,
+                    levels.1
                 );
             }
+        }
+        for sport in ["ski", "row"] {
+            let as_drawn = drawn(&format!("{sport}-closeup"));
+            let full = drawn(&format!("{sport}-closeup-athlete-full"));
+            assert_eq!(
+                as_drawn.0, full.0,
+                "the {sport} close-up does not draw the athlete's full mesh"
+            );
         }
     }
 
     // With `ROWPLAY_PHASE_SHOTS=1` the walk captures catch, mid-drive,
     // finish and mid-recovery for each sport at fixed stroke fractions.
-    if !quick && quick3d && std::env::var("ROWPLAY_PHASE_SHOTS").is_ok() {
-        if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR") {
-            for sport in ["row", "ski", "bike"] {
-                for phase in ["catch", "middrive", "finish", "midrecovery"] {
-                    let name = format!("phase-{sport}-{phase}");
-                    let ppm = Path::new(&dir).join(format!("{name}.ppm"));
-                    let bytes = std::fs::read(&ppm).unwrap_or_else(|error| {
-                        panic!(
-                            "read {}: {error} — the phase-shot walk must save {name}\n\napp log:\n{}",
-                            ppm.display(),
-                            common::gate_log_lines(&combined)
-                        )
-                    });
-                    let (width, height, pixels) = common::parse_ppm(&bytes);
-                    common::assert_rendered(width, height, &pixels, &name);
-                    // On macOS with Metal, `grabToImage` gives a black viewport
-                    // (docs/qt-bridges-notes.md), and the sidebar makes the
-                    // whole-window check pass.
-                    if std::env::var("QSG_RHI_BACKEND").is_ok() {
-                        common::assert_viewport_rendered(width, height, &pixels, &name);
-                    }
+    if !quick
+        && quick3d
+        && std::env::var("ROWPLAY_PHASE_SHOTS").is_ok()
+        && let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR")
+    {
+        for sport in ["row", "ski", "bike"] {
+            for phase in ["catch", "middrive", "finish", "midrecovery"] {
+                let name = format!("phase-{sport}-{phase}");
+                let ppm = Path::new(&dir).join(format!("{name}.ppm"));
+                let bytes = std::fs::read(&ppm).unwrap_or_else(|error| {
+                    panic!(
+                        "read {}: {error} — the phase-shot walk must save {name}\n\napp log:\n{}",
+                        ppm.display(),
+                        common::gate_log_lines(&combined)
+                    )
+                });
+                let (width, height, pixels) = common::parse_ppm(&bytes);
+                common::assert_rendered(width, height, &pixels, &name);
+                // On macOS with Metal, `grabToImage` gives a black viewport
+                // (docs/qt-bridges-notes.md), and the sidebar makes the
+                // whole-window check pass.
+                if std::env::var("QSG_RHI_BACKEND").is_ok() {
+                    common::assert_viewport_rendered(width, height, &pixels, &name);
                 }
             }
-            // With the close-ups on, each rower shot has a twin that shows
-            // the two blades.
-            if std::env::var("ROWPLAY_PHASE_CLOSEUPS").is_ok() {
-                for phase in ["catch", "middrive", "finish", "midrecovery"] {
-                    let name = format!("phase-row-{phase}-blades");
-                    let ppm = Path::new(&dir).join(format!("{name}.ppm"));
-                    let bytes = std::fs::read(&ppm).unwrap_or_else(|error| {
-                        panic!(
-                            "read {}: {error} — the close-up walk must save {name}\n\napp log:\n{}",
-                            ppm.display(),
-                            common::gate_log_lines(&combined)
-                        )
-                    });
-                    let (width, height, pixels) = common::parse_ppm(&bytes);
-                    common::assert_rendered(width, height, &pixels, &name);
-                    if std::env::var("QSG_RHI_BACKEND").is_ok() {
-                        common::assert_viewport_rendered(width, height, &pixels, &name);
-                    }
+        }
+        // With the close-ups on, each rower shot has a twin that shows
+        // the two blades.
+        if std::env::var("ROWPLAY_PHASE_CLOSEUPS").is_ok() {
+            for phase in ["catch", "middrive", "finish", "midrecovery"] {
+                let name = format!("phase-row-{phase}-blades");
+                let ppm = Path::new(&dir).join(format!("{name}.ppm"));
+                let bytes = std::fs::read(&ppm).unwrap_or_else(|error| {
+                    panic!(
+                        "read {}: {error} — the close-up walk must save {name}\n\napp log:\n{}",
+                        ppm.display(),
+                        common::gate_log_lines(&combined)
+                    )
+                });
+                let (width, height, pixels) = common::parse_ppm(&bytes);
+                common::assert_rendered(width, height, &pixels, &name);
+                if std::env::var("QSG_RHI_BACKEND").is_ok() {
+                    common::assert_viewport_rendered(width, height, &pixels, &name);
                 }
             }
         }
