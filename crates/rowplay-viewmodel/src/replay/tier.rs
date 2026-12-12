@@ -14,6 +14,8 @@ pub struct TierSettings {
     pub shadow_map_size: u16,
     /// The MSAA sample count.
     pub msaa_samples: u8,
+    /// `true` if the scene uses specular anti-aliasing (the rower only).
+    pub specular_aa: bool,
     /// The directories of the environment texture sets to load.
     pub texture_sets: Vec<&'static str>,
     /// `true` if the scene binds OpenGL normal maps (Ultra only).
@@ -33,11 +35,13 @@ pub fn tier_settings(quality: RenderQuality, sport: Sport) -> TierSettings {
         RenderQuality::Ultra => (true, 2048, 4),
     };
     let normal_maps = quality == RenderQuality::Ultra;
+    let specular_aa = sport == Sport::Rower;
     let texture_sets = texture_sets_for(quality, sport);
     TierSettings {
         shadows,
         shadow_map_size,
         msaa_samples,
+        specular_aa,
         texture_sets,
         normal_maps,
         budgets,
@@ -92,6 +96,7 @@ pub fn tier_settings_json(quality: RenderQuality, sport: Sport) -> serde_json::V
         "shadows": ts.shadows,
         "shadowMapSize": ts.shadow_map_size,
         "msaaSamples": ts.msaa_samples,
+        "specularAa": ts.specular_aa,
         "textureSets": ts.texture_sets,
         "normalMaps": ts.normal_maps,
         "buoysPerRing": ts.budgets.buoys_per_ring,
@@ -181,6 +186,20 @@ mod tests {
     }
 
     #[test]
+    fn specular_aa_only_for_the_rower_at_every_tier() {
+        for quality in [
+            RenderQuality::Low,
+            RenderQuality::Medium,
+            RenderQuality::High,
+            RenderQuality::Ultra,
+        ] {
+            assert!(tier_settings(quality, Sport::Rower).specular_aa);
+            assert!(!tier_settings(quality, Sport::Skierg).specular_aa);
+            assert!(!tier_settings(quality, Sport::Bike).specular_aa);
+        }
+    }
+
+    #[test]
     fn every_texture_set_directory_exists() {
         // The test does nothing if the working directory has no assets.
         let assets_dir = std::path::Path::new("assets/replay/environments");
@@ -206,6 +225,7 @@ mod tests {
         assert_eq!(j["shadows"], true);
         assert_eq!(j["shadowMapSize"], 1024);
         assert_eq!(j["msaaSamples"], 4);
+        assert_eq!(j["specularAa"], true);
         assert_eq!(j["textureSets"].as_array().unwrap().len(), 8);
         assert_eq!(j["normalMaps"], false);
         assert_eq!(j["buoysPerRing"], 22);

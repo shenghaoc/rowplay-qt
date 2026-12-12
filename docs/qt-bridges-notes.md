@@ -425,6 +425,25 @@ three times: the athlete, the ghost and the reflection in the water.
   refers to the attached `Material` of Controls. Use
   `PrincipledMaterial.NoCulling`.
 
+### Specular anti-aliasing
+
+`SceneEnvironment.specularAAEnabled` makes the lit materials of Qt rougher
+where the normal changes fast across a pixel. Thus a thin highlight does
+not sparkle. The scene turns it on for the rower at all four tiers
+(`specularAa` in the tier settings) and off for the SkiErg and the BikeErg.
+The mirror view does not use it.
+It is off for the SkiErg and the BikeErg because on those scenes it changes
+nothing visible, and the spokes of the BikeErg flicker slightly more.
+
+- On the rower, it changes the riggers, the oar looms and the deck. Without
+  it, the rigger stays show as bright dots that move from frame to frame,
+  most at Low, which has no MSAA.
+- On the SkiErg, the frames do not change. On the BikeErg, only the spokes
+  of the wheel change, and they flicker slightly more.
+- In the replay bench (Windows 11, Direct3D 11, Intel UHD Graphics 630,
+  Qt 6.12.1, release builds, 600 frames for each tier), it costs the rower
+  0.0 to 0.2 ms of GPU time.
+
 ### Scale defaults
 
 - Problem: the defaults are for a scene approximately 100 times larger than
