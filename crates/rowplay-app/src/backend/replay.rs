@@ -746,8 +746,11 @@ impl ReplayBackend {
 
     /// Returns the shadow mask of a baked venue mesh for the key light: 1
     /// (casts) and 2 (receives). The scene calls it one time for each mesh.
-    // qtbridge gives a slot an owned `String`, and a slot is a method.
-    #[allow(clippy::unused_self, clippy::needless_pass_by_value)]
+    #[expect(
+        clippy::unused_self,
+        clippy::needless_pass_by_value,
+        reason = "qtbridge gives a slot an owned `String`, and a slot is a method"
+    )]
     #[qslot]
     fn venue_shadow_flags(&self, name: String) -> i64 {
         i64::from(venue_runtime::venue_shadow_flags(&name))
@@ -983,7 +986,7 @@ impl ReplayBackend {
 
     /// Returns the vertices that the probe shapes move, 14 numbers for each:
     /// rest position, position at the probe weight, four joints, four weights.
-    #[allow(clippy::unused_self)]
+    #[expect(clippy::unused_self, reason = "a slot is a method")]
     #[qslot]
     fn corrective_probe_vertices(&self) -> Vec<f64> {
         let weight = f64::from(CORRECTIVE_PROBE_WEIGHT);

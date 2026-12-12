@@ -524,10 +524,10 @@ pub(crate) fn ski_pole_pivot(
     let centre = frame.channel_centre(surface.radius);
     // The axis points from the pinky to the index finger, as in the closure.
     let mut thumbward = frame.curl_axis.normalize();
-    if let (Some(index), Some(pinky)) = (root("index"), root("pinky")) {
-        if (index - pinky).dot(thumbward) < 0.0 {
-            thumbward = -thumbward;
-        }
+    if let (Some(index), Some(pinky)) = (root("index"), root("pinky"))
+        && (index - pinky).dot(thumbward) < 0.0
+    {
+        thumbward = -thumbward;
     }
     let long = frame.long_axis;
     let distal = (long - long.dot(thumbward) * thumbward).normalize();

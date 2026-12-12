@@ -565,14 +565,12 @@ impl ArmIk {
         if intervals
             .iter()
             .any(|interval| interval.contains(preferred))
-        {
-            if let Some(swivel) = [0.0, 1e-9, -1e-9]
+            && let Some(swivel) = [0.0, 1e-9, -1e-9]
                 .map(|step| preferred.0 + step)
                 .into_iter()
                 .find(|swivel| self.feasible_at(*swivel))
-            {
-                return Radians(swivel);
-            }
+        {
+            return Radians(swivel);
         }
         let apart = |swivel: f64| {
             let turn = (swivel - preferred.0).rem_euclid(TAU);
@@ -1627,7 +1625,7 @@ mod tests {
     /// t = tan(φ/2) is large and a monic quartic in t is ill-conditioned: it
     /// gives no interval.
     #[test]
-    #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
+    #[expect(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn a_feasible_goal_is_not_reported_empty() {
         matches_the_sweep(
             DVec3::new(
@@ -1642,7 +1640,7 @@ mod tests {
 
     /// For this goal, the quartic gives only one of two feasible intervals.
     #[test]
-    #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
+    #[expect(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn no_feasible_interval_is_lost() {
         matches_the_sweep(
             DVec3::new(
@@ -1658,7 +1656,7 @@ mod tests {
     /// For this goal, the quartic gives swivels with the wrist out of its
     /// deviation range.
     #[test]
-    #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
+    #[expect(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn no_infeasible_swivel_is_reported() {
         matches_the_sweep(
             DVec3::new(
@@ -1678,7 +1676,7 @@ mod tests {
     /// A goal in general position. Ferrari's method for the quartic does not
     /// give the interval that goes through ±π.
     #[test]
-    #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
+    #[expect(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn a_stretch_across_the_half_turn_is_not_lost() {
         matches_the_sweep(
             DVec3::new(0.22350133045565407, 0.2090151629226067, 0.2684385133410365),
@@ -1694,7 +1692,7 @@ mod tests {
     /// A goal in general position. Ferrari's method gives swivels with the
     /// shoulder out of its axial range.
     #[test]
-    #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
+    #[expect(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn no_swivel_past_the_shoulders_axial_range_is_reported() {
         matches_the_sweep(
             DVec3::new(0.0364947336594334, 0.3632984160571699, 0.34750456744875097),
@@ -1710,7 +1708,7 @@ mod tests {
     /// A goal in general position with the arm up. Ferrari's method does not
     /// give 0.5 rad of the feasible set.
     #[test]
-    #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
+    #[expect(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn a_raised_arm_does_not_lose_a_stretch() {
         matches_the_sweep(
             DVec3::new(

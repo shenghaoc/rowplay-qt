@@ -334,8 +334,8 @@ mod csv {
                     &["stroke_rate", "strokerate", "stroke rate", "spm", "cadence"],
                     &[],
                 );
-                if si < 0 {
-                    if let Some(rate_index) = header
+                if si < 0
+                    && let Some(rate_index) = header
                         .iter()
                         .enumerate()
                         .find(|(index, column)| {
@@ -344,9 +344,8 @@ mod csv {
                                 && !header_tokens(column).contains(&"heart".to_string())
                         })
                         .map(|(index, _)| index)
-                    {
-                        si = rate_index as isize;
-                    }
+                {
+                    si = rate_index as isize;
                 }
                 wi = find_header(
                     &header,
@@ -637,10 +636,10 @@ mod tcx {
                             "cadence" => point.cadence = finite_double(&value),
                             "watts" => point.watts = finite_double(&value),
                             "value" if inside_heart_rate => {
-                                if let Some(hr) = finite_double(&value) {
-                                    if hr > 0.0 {
-                                        point.heart_rate = Some(hr.round());
-                                    }
+                                if let Some(hr) = finite_double(&value)
+                                    && hr > 0.0
+                                {
+                                    point.heart_rate = Some(hr.round());
                                 }
                             }
                             "heartratebpm" => {
@@ -650,19 +649,18 @@ mod tcx {
                                 let finished = pending.take().unwrap_or_default();
                                 if let (Some(time), Some(distance)) =
                                     (finished.time.as_deref(), finished.distance)
+                                    && let Some(seconds) = seconds_since_epoch(time)
                                 {
-                                    if let Some(seconds) = seconds_since_epoch(time) {
-                                        samples.push(RawSample {
-                                            t: seconds,
-                                            d: distance,
-                                            pace: None,
-                                            spm: finished.cadence,
-                                            hr: finished.heart_rate,
-                                            watts: finished.watts,
-                                        });
-                                        if samples.len() > sample_limit {
-                                            return Err(RivalParseError::TooManySamples);
-                                        }
+                                    samples.push(RawSample {
+                                        t: seconds,
+                                        d: distance,
+                                        pace: None,
+                                        spm: finished.cadence,
+                                        hr: finished.heart_rate,
+                                        watts: finished.watts,
+                                    });
+                                    if samples.len() > sample_limit {
+                                        return Err(RivalParseError::TooManySamples);
                                     }
                                 }
                                 current_element = None;
@@ -1007,7 +1005,6 @@ mod fit {
             };
             let speed = record.enhanced_speed.or(record.speed);
             let pace = speed.filter(|s| *s > 0.0).map(|s| 500.0 / s);
-            #[allow(clippy::cast_precision_loss, reason = "FIT timestamps are u32 seconds")]
             let time = (timestamp - first_timestamp) as f64;
             if time.is_finite() && distance.is_finite() {
                 output.push(RawSample {

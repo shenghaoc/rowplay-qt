@@ -183,10 +183,10 @@ impl AppSink {
         }
         if let Some(file) = self.file.get() {
             let line = format_line(&Utc::now(), level, category, &message);
-            if let Err(error) = file.append_line(&line) {
-                if !self.write_failed.swap(true, Ordering::Relaxed) {
-                    eprintln!("[WARN] [logging] could not write the log file: {error}");
-                }
+            if let Err(error) = file.append_line(&line)
+                && !self.write_failed.swap(true, Ordering::Relaxed)
+            {
+                eprintln!("[WARN] [logging] could not write the log file: {error}");
             }
         }
     }

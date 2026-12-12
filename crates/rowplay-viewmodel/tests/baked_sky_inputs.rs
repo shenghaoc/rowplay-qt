@@ -52,9 +52,7 @@ fn the_baked_sport_skies_match_the_palette() {
         assert_eq!(sky["sun"].as_str(), Some(colors.sun), "{name} sun");
         // The manifest records the shortest decimal of each f32, which reads
         // back as the same f32.
-        #[allow(clippy::cast_possible_truncation)]
         let latitude = sky["sunLatitude"].as_f64().expect("sunLatitude") as f32;
-        #[allow(clippy::cast_possible_truncation)]
         let longitude = sky["sunLongitude"].as_f64().expect("sunLongitude") as f32;
         assert_eq!(
             latitude.to_bits(),

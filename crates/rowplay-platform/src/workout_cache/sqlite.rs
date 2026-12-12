@@ -391,7 +391,7 @@ mod tests {
 
         let listed = cache.list_workouts().unwrap();
         assert_eq!(listed.len(), details.len());
-        assert!(listed.windows(2).all(|pair| pair[0].date >= pair[1].date));
+        assert!(listed.array_windows().all(|[a, b]| a.date >= b.date));
         // All fields agree, also the fields that have no column.
         let mut expected: Vec<Workout> = details.iter().map(WorkoutDetail::summary).collect();
         expected.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.id.cmp(&a.id)));

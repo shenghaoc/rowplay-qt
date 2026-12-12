@@ -211,10 +211,10 @@ impl HttpUri {
         // A colon in a reference's first segment ends a scheme (RFC 3986,
         // section 4.2).
         let first_segment = reference_path.split('/').next().unwrap_or_default();
-        if let Some(colon) = first_segment.find(':') {
-            if !location[colon + 1..].starts_with("//") {
-                return Err(Concept2Error::InvalidUrl);
-            }
+        if let Some(colon) = first_segment.find(':')
+            && !location[colon + 1..].starts_with("//")
+        {
+            return Err(Concept2Error::InvalidUrl);
         }
 
         let candidate = Self::checked(

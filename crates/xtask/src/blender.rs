@@ -82,10 +82,10 @@ fn athlete(sha: &str) -> Result<ExitCode> {
         root.join("build/athlete-repeat"),
     ];
     for stage in &stages {
-        if let Err(error) = std::fs::remove_dir_all(stage) {
-            if error.kind() != std::io::ErrorKind::NotFound {
-                return Err(format!("{}: {error}", stage.display()).into());
-            }
+        if let Err(error) = std::fs::remove_dir_all(stage)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(format!("{}: {error}", stage.display()).into());
         }
         let mut command = pipeline(&blender, &root, "tools/blender/export_athlete.py");
         command

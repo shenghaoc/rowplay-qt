@@ -162,7 +162,6 @@ fn clamp(value: f64, min: f64, max: f64) -> f64 {
 /// the root with the grip nearer to the stretcher, on the branch of
 /// `preferred_yaw`.
 #[must_use]
-#[allow(clippy::too_many_arguments)]
 pub fn solve_rower_oar_yaw(
     shoulder: DVec3,
     pin_x: f64,

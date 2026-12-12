@@ -15,7 +15,6 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use qtbridge::qobject;
 use qtbridge::{QmlElement, QmlObject};
-use rowplay_core::models::DistanceUnit;
 use rowplay_platform::account::{SignOut, SignOutError, SignedOut};
 use rowplay_platform::logging::logger;
 use rowplay_platform::token_store::{SecretToken, TokenStore, TokenStoreError};
@@ -386,8 +385,11 @@ impl SettingsBackend {
     /// Returns the picker positions that the typed filter `query` keeps, in
     /// order. Position 0 is the "UTC (default)" entry, and QML gives its
     /// translated label.
-    // qtbridge gives a slot owned arguments, and a slot is a method.
-    #[allow(clippy::unused_self, clippy::needless_pass_by_value)]
+    #[expect(
+        clippy::unused_self,
+        clippy::needless_pass_by_value,
+        reason = "qtbridge gives a slot owned arguments, and a slot is a method"
+    )]
     #[qslot]
     fn timezone_matches(&self, query: String, default_label: String) -> Vec<i32> {
         timezone_matches(&query, &default_label)
@@ -415,8 +417,10 @@ impl SettingsBackend {
     /// the scene. `x`, `y`, `width` and `height` give the replay view as
     /// fractions of the capture.
     #[qslot]
-    // qtbridge gives a slot owned `String`s, and QML sets the arguments.
-    #[allow(clippy::too_many_arguments, clippy::needless_pass_by_value)]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "qtbridge gives a slot owned `String`s, and QML sets the arguments"
+    )]
     fn gate_check_capture(
         &mut self,
         name: String,
@@ -447,8 +451,11 @@ impl SettingsBackend {
 
     /// Writes one trace line from QML (`backend::trace`). The slot is not on
     /// `Replay`, because the log points of the scene run in `Replay` slots.
-    // qtbridge gives a slot owned arguments, and a slot is a method.
-    #[allow(clippy::unused_self, clippy::needless_pass_by_value)]
+    #[expect(
+        clippy::unused_self,
+        clippy::needless_pass_by_value,
+        reason = "qtbridge gives a slot owned arguments, and a slot is a method"
+    )]
     #[qslot]
     fn trace(&self, event: String, detail: String) {
         trace::mark(&event, &detail);
@@ -611,14 +618,6 @@ impl SettingsBackend {
 }
 
 impl SettingsBackend {
-    #[allow(dead_code)]
-    #[must_use]
-    pub(crate) fn unit(&self) -> DistanceUnit {
-        unit_options()
-            .get(self.distance_unit_index as usize)
-            .map_or(DistanceUnit::Metric, |(unit, _)| *unit)
-    }
-
     fn apply(&mut self, update: impl FnOnce(&mut rowplay_platform::preferences::Preferences)) {
         if let Err(message) = AppState::get().update_prefs(update) {
             logger("settings").warn("could not persist preferences:", &[&message]);

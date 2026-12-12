@@ -230,7 +230,7 @@ mod tests {
         assert_eq!(cache.save_details(&details).unwrap(), details.len());
         let listed = cache.list_workouts().unwrap();
         assert_eq!(listed.len(), details.len());
-        assert!(listed.windows(2).all(|pair| pair[0].date >= pair[1].date));
+        assert!(listed.array_windows().all(|[a, b]| a.date >= b.date));
         let fetched = cache.details(&[1001, 424_242]).unwrap();
         assert_eq!(fetched.len(), 1);
         assert_eq!(

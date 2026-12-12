@@ -461,13 +461,13 @@ impl Framed {
                     }
                 }
                 breaks.sort_by(f64::total_cmp);
-                for pair in breaks.windows(2) {
-                    let middle = 0.5 * (pair[0] + pair[1]);
+                for &[a, b] in breaks.array_windows() {
+                    let middle = 0.5 * (a + b);
                     let point = [start[0] + middle * run[0], start[1] + middle * run[1]];
-                    if pair[1] > pair[0] && !others().any(|(_, other)| encloses(other, point)) {
+                    if b > a && !others().any(|(_, other)| encloses(other, point)) {
                         outline.push([
-                            [start[0] + pair[0] * run[0], start[1] + pair[0] * run[1]],
-                            [start[0] + pair[1] * run[0], start[1] + pair[1] * run[1]],
+                            [start[0] + a * run[0], start[1] + a * run[1]],
+                            [start[0] + b * run[0], start[1] + b * run[1]],
                         ]);
                     }
                 }
@@ -951,7 +951,6 @@ mod tests {
                 hash = hash.wrapping_mul(0x0100_0000_01b3);
             }
         };
-        #[allow(clippy::cast_possible_truncation)]
         let length = |metres: f64| (metres / FINGERPRINT_QUANTUM).round() as i64;
         take(length(surface.radius));
         take(surface.thumb_end_axial.map_or(i64::MIN, length));
@@ -1159,8 +1158,8 @@ mod tests {
                     let mut ends = vec![0.0];
                     ends.extend(&crossings);
                     ends.push(0.08);
-                    for pair in ends.windows(2) {
-                        let reach = 0.5 * (pair[0] + pair[1]);
+                    for &[a, b] in ends.array_windows() {
+                        let reach = 0.5 * (a + b);
                         let across = [ray[0] * reach, ray[1] * reach];
                         let clearance = surface.clearance_at(axial, across);
                         if clearance.abs() < 0.001 {

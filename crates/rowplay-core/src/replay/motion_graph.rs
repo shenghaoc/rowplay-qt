@@ -397,7 +397,6 @@ fn multiply(first: &Curve, second: &Curve) -> Curve {
 }
 
 /// A C2 rise, plateau and fall in one cycle.
-#[allow(clippy::too_many_arguments)]
 fn pulse(cycle: f64, rise_start: f64, rise_end: f64, fall_start: f64, fall_end: f64) -> Curve {
     let up = quintic_ramp(cycle, rise_start, rise_end);
     let down = quintic_ramp(cycle, fall_start, fall_end);

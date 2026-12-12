@@ -574,7 +574,7 @@ mod tests {
         let sports: std::collections::BTreeSet<Sport> = workouts.iter().map(|w| w.sport).collect();
         assert!(sports.len() > 1);
         assert!(workouts.iter().any(|w| w.has_stroke_data));
-        assert!(workouts.windows(2).all(|pair| pair[0].date >= pair[1].date));
+        assert!(workouts.array_windows().all(|[a, b]| a.date >= b.date));
     }
 
     #[test]
