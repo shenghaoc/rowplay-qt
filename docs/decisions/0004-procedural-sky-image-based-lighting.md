@@ -1,33 +1,26 @@
 # ADR 0004 — Procedural sky radiance for image-based lighting
 
-Status: accepted (2026-09-11)
+Status: accepted
 
 ## Context
 
-The web app's replay environments are procedural: sky, horizon, ground and sun
-are generated from a zenith / horizon / nadir / sun palette per sport and
-theme, and its provenance policy forbids downloaded, imported or scanned HDRI
-images. Qt Quick 3D's `ExtendedSceneEnvironment` takes a `lightProbe` texture
-for image-based lighting, and `QtQuick3D.Helpers` ships
-`ProceduralSkyTextureData`, a `QQuick3DTextureData` that generates an
-equirectangular sky from colours and sun parameters.
+The replay must have a sky and image-based lighting for each sport and each
+colour scheme. The provenance policy of rowplay does not permit HDRI images
+that are downloaded, imported or scanned. Qt Quick 3D can generate a sky
+from colours and sun parameters.
 
 ## Decision
 
-- The replay's `lightProbe` is a `Texture` whose `textureData` is
-  `ProceduralSkyTextureData`, fed by the same zenith / horizon / nadir / sun
-  palette the web app uses per sport and theme (verified against the Qt 6.11
-  `QtQuick3D.Helpers` module: `skyTopColor`, `skyHorizonColor`,
-  `groundHorizonColor`, `groundBottomColor`, `sunColor`, `sunLatitude`,
-  `sunLongitude`, `sunAngleMax`, `sunCurve`, `sunEnergy`, `skyCurve`,
-  `skyEnergy`, `groundCurve`, `groundEnergy`, `textureQuality`).
-- The same texture doubles as the sky box background, and a shadow-casting
-  `DirectionalLight` uses the sun colour.
-- **No HDRI file** — downloaded, imported or scanned — is ever added to the
-  repository or loaded at runtime.
+- The sky radiance of the replay is procedural. A palette of zenith,
+  horizon, nadir and sun colours for each sport and scheme is its input.
+- The palette is Rust data (`rowplay_viewmodel::replay::palette`).
+- No HDRI file that is downloaded, imported or scanned goes into the
+  repository, and the runtime loads none.
+- ADR 0016 gives the skies of the replay and permits sky files that a
+  reviewed script generates from the palette.
+- The smoke scene (`qml/RowPlay/SmokeScene.qml`) uses
+  `ProceduralSkyTextureData` from `QtQuick3D.Helpers` as its `lightProbe`.
 
 ## Consequences
 
-- The Phase 0 smoke scene already exercises this path (`qml/RowPlay/SmokeScene.qml`).
-- Palette values are data in Rust (per sport / theme), so parity with the web
-  app's `renderer3dEnvironment.ts` colours is testable without rendering.
+- Tests examine the palette values and do not render.

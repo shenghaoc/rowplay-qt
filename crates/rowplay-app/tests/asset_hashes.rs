@@ -1117,12 +1117,8 @@ fn no_unpinned_file_under_assets_replay() {
         EXPECTED.len() + UNPINNED_DOCS.len() + AUTHORED.len(),
         "asset inventory drift"
     );
-    // ADR 0009 set a 50 MB tripwire when the next asset family's size was
-    // unknown. Phase 6a measured the baked venues (ADR 0011): the whole
-    // `assets/replay/` tree is ~18.3 MiB, two orders of magnitude below
-    // GitHub's per-file limits, so assets stay in plain Git (no LFS) and the
-    // total ceiling is raised to 100 MB. The next doubling is again a
-    // decision point.
+    // The ceiling for assets in plain Git, without LFS (ADR 0011). If the
+    // tree reaches it, make a new decision.
     const LFS_TRIPWIRE_BYTES: u64 = 100 * 1024 * 1024;
     let mut total = 0;
     for rel in AUTHORED {
@@ -1132,8 +1128,8 @@ fn no_unpinned_file_under_assets_replay() {
         total += size;
         assert!(
             *size <= LFS_TRIPWIRE_BYTES,
-            "{rel} is over the per-file tripwire ({size} B); ADR 0011 (which \
-             raised ADR 0009's ceiling) must be revisited before vendoring a \
+            "{rel} is over the per-file tripwire ({size} B); ADR 0011 must be \
+             revisited before vendoring a \
              file this large"
         );
     }

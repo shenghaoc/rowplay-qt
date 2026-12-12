@@ -1,112 +1,116 @@
 # Blender asset pipeline
 
-Direction C (overcast championship morning) is canonical. Blue-hour overcast is
-the dark companion. Direction A is only a restrained depth reference; B is only
-a Low-tier simplification reference. See ADR 0016. The rowing sky is not in
-this pipeline: Qt draws it from `qml/RowPlay/Replay/rowing-sky.frag`.
+The pipeline makes the authored pack in `assets/replay/authored/`. The
+outputs are MIT common assets, except the athlete: `rowplay-athlete.blend`
+and `rowplay-athlete.glb` are MIT AND CC0-1.0, and their input
+`sources/rowplay-human-base-male-v1.4.1.blend` is CC0-1.0 (ADR 0021). The
+scripts are GPL-3.0-or-later tooling, except `sport_skies.py`, which is
+GPL-3.0-only because it follows the sky formula of Qt Quick 3D (ADR 0016)
+([ADR 0002](../../docs/decisions/0002-gpl-3-licence-and-asset-provenance.md)).
+`ASSET_PROVENANCE.md` records each file.
+[ADR 0016](../../docs/decisions/0016-authored-overcast-lighting.md) gives each
+asset one source:
+
+| Kind | Source | Assets |
+| --- | --- | --- |
+| Procedural | The script. No `.blend` file is in the tree. | The SkiErg and BikeErg skies and probes, the water normal, the buoy and its placements, the shell and oars, the SkiErg pole, the far-bank cards |
+| Modelled | A reviewed `.blend` file. The script only validates and exports it. | The environment, the course dressing, the athlete |
+
+Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag`. The
+pipeline does not make it.
 
 ## Build
 
-The pipeline targets Blender 5: any 5.x release, never a named minor or
-patch, and never Blender 4 or older. The entry points and `cargo xtask
-blender` check the major only and refuse anything else. Where no package
-manager offers a 5.x build, use one from blender.org.
-
-Source `.envrc` for Qt 6.12.1, then:
+Blender 5 is necessary, in any 5.x release. The scripts and
+`cargo xtask blender` refuse a different major version. Source `.envrc` for
+Qt 6.12.1. Then run one of these commands:
 
 ```sh
-cargo xtask blender assets        # the whole authored pack
-cargo xtask blender shell         # the shell and oars alone (Phase 2)
-cargo xtask blender ski-pole      # the SkiErg pole alone (Phase 6)
-cargo xtask blender water         # the water normal alone (Phase 3)
-cargo xtask blender environment   # export the environment from its .blend (Phase 3)
-cargo xtask blender impostors     # the far bank's tree line, from the environment's .blend
-cargo xtask blender dressing      # export the course dressing from its .blend (Phase 4)
-cargo xtask blender sport-skies   # the SkiErg and BikeErg skies alone (issue #67)
-cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend (Phase 5)
+cargo xtask blender assets        # the full authored pack
+cargo xtask blender shell         # the shell and oars
+cargo xtask blender ski-pole      # the SkiErg pole
+cargo xtask blender water         # the water normal
+cargo xtask blender environment   # export the environment from its .blend
+cargo xtask blender impostors     # the far-bank cards, from the environment's .blend
+cargo xtask blender dressing      # export the course dressing from its .blend
+cargo xtask blender sport-skies   # the SkiErg and BikeErg skies
+cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend
 ```
 
-The task finds Blender through the `BLENDER` environment variable, then
-`blender` on `PATH`, then the OS's standard install locations (Windows:
-`Blender Foundation\Blender 5*` under Program Files; macOS:
-`/Applications/Blender.app/Contents/MacOS/Blender`), and accepts any
-Blender 5.
+The task looks for Blender in this sequence:
 
-Each `--only` mode rebuilds one part and re-pins just its files in
-`MANIFEST.json`, so the other assets keep the bytes of the machine that made
+1. The `BLENDER` environment variable.
+2. `blender` on `PATH`.
+3. On Windows, `Blender Foundation\Blender 5*` in Program Files. On macOS,
+   `/Applications/Blender.app/Contents/MacOS/Blender`.
+
+Each command runs Blender in the background with factory startup,
+`PYTHONHASHSEED=0` and `--python-exit-code 1`. Thus a Python exception fails
+the run.
+
+`assets` runs `build_all.py`, which builds all parts but the athlete and
+writes `MANIFEST.json`. Each other command builds one part and pins only the
+files of that part. The other files keep the bytes of the machine that made
 them.
 
-Every part runs Blender in the background with factory startup,
-`PYTHONHASHSEED=0` and `--python-exit-code 1`, so a Python exception fails
-the run. `build_all.py`
-rebuilds the entire new authored pack, including the rower's two skies and
-the four SkiErg and BikeErg skies, their Qt-prefiltered probes, the water normal map, buoy mesh, placement records and hash manifest.
-The pre-existing vendored athlete/equipment/venues remain governed by their
-existing vendor scripts; this target does not silently replace them.
+`MANIFEST.json` records the Blender release of each part. The seed is
+20260926. Two builds on one platform give the same bytes. A shell build on a
+different platform differs in the last bytes of some floats, by
+approximately 1e-19 in value. After a change of the Blender release, the Qt
+version or the probe baker, build the part again and review the result.
 
-MANIFEST.json records the Blender release each part was built with (its
-`blender` fields). Qt/balsam: 6.11.2. The original generation run was Linux; subsequent native Mac runtime acceptance
-is recorded in `docs/blender-audit.md` (no Blender regeneration on the Mac). Randomness uses seed 20260926; CPU Cycles
-and one render thread bound preview variability. Cross-version byte identity
-is not assumed: changing Blender, Qt or the probe baker's GPU/backend requires
-regeneration and review. The reproducibility check here uses llvmpipe for both
-independent builds.
+## Shared modules
 
-Blender can emit the same opaque mesh with different triangle ordering.
-`canonical.py` normalises triangle order and cyclic vertex order without
-reversing winding or changing any vertex attribute. It refuses non-opaque
-primitives, where draw order could matter. Its supported input is deliberately
-one unextended opaque mesh primitive/material with an embedded buffer and
-disjoint, tightly packed views. Mixed primitives, transmission/extensions,
-index/attribute aliasing and out-of-view indices fail before writing.
-The shell pack uses `canonicalize_pack`, the same contract applied to every
-primitive of a multi-mesh pack, then `bound_attributes`. Blender writes one
-index accessor for primitives of identical topology (the dressing's boxes and
-posts, whatever their vertices), so `canonicalize_pack` sorts a shared index
-accessor once and requires every primitive sharing it to hold the vertex
-count it addresses. That writes min/max
-on every vertex attribute: Blender's exporter bounds only POSITION, and the
-V3 rules the app enforces require finite bounds on every attribute.
+`common.py` owns the metre units and the conversion from Blender Z-up to
+glTF Y-up. One glTF unit is 1 m in the Qt scene. There is no import scale of
+100.
 
-`common.py` owns metre units and the Blender Z-up to glTF Y-up conversion.
-One glTF unit is one Qt scene metre; there is no 100x import scale. Qt built-in
-Rectangle is 100 units wide, explicitly accounted for by `RowingWater.qml`.
+`canonical.py` gives each GLB one triangle sequence, because Blender can
+write the same mesh with different sequences. It does not change the winding
+or a vertex attribute. It accepts only opaque primitives with no extensions,
+an embedded buffer and separate, tightly packed views. It accepts sparse
+accessors for morph targets only.
 
-## SkiErg and BikeErg skies (issue #67)
+`canonicalize_pack` applies the same rules to a pack with many meshes.
+Blender writes one index accessor for primitives with the same topology.
+Each primitive that shares an accessor must have the vertex count that the
+accessor addresses. `bound_attributes` writes the minimum and the maximum of
+each vertex attribute, because the application refuses an attribute without
+finite bounds.
 
-`sport_skies.py` computes the four skies Qt Quick 3D's
-`ProceduralSkyTextureData` would generate at run time: SkiErg and BikeErg,
-each in the light and the dark scheme (the replay loads these committed
-probes instead, issue #67). It reimplements the formula of Qt 6.11.3's
-`proceduralskytexturedata.cpp` (the sRGB conversion, the horizon-to-top and
-ground curves, the one-degree sun disc and its 100-degree glow, the
-generator's defaults) at the replay's Medium size, 1024 by 512, from the
-inputs the replay passed: the web venue palette's sky colours and the sun's
-elevation and azimuth from the key light's offset. The look is Qt's, not a
-redesign.
+## SkiErg and BikeErg skies
 
-`build_all.py --only sport-skies` writes each sky through Blender's image API
-as a linear Radiance HDR (`sky-<sport>-<scheme>.hdr`), with the image set to
-Non-Color: Blender sRGB-encodes a float image saved with its default
-"Linear Rec.709" setting. It reads every HDR back and refuses one that
-differs from the computed radiance by more than RGBE's 8-bit precision. Then
-`probes.py` bakes each with balsam and compacts it into
-`sky-<sport>-<scheme>.ktx`, as for the rower, and the run re-pins the eight
-files and records the inputs under `sportSkies` in `MANIFEST.json`.
+`sport_skies.py` computes four skies: SkiErg and BikeErg, each in the light
+and the dark scheme. It follows the formula and the defaults of
+`proceduralskytexturedata.cpp` in Qt 6.11.3, at 1024 by 512. The inputs are
+the sky colours of the web venue palette and the elevation and azimuth of
+the sun. The replay loads the committed probes and does not generate a sky
+at run time.
+
+For each sky, `build_all.py --only sport-skies` does these steps:
+
+1. It writes `sky-<sport>-<scheme>.hdr` as linear Radiance HDR. The image
+   colour space is Non-Color, because the default setting applies the sRGB
+   curve.
+2. It reads the HDR again and refuses a difference larger than the 8-bit
+   precision of RGBE.
+3. `probes.py` bakes the HDR with balsam and reduces the result into
+   `sky-<sport>-<scheme>.ktx`.
+4. It pins the files and records the inputs in the `sportSkies` section of
+   `MANIFEST.json`.
+
 `crates/rowplay-viewmodel/tests/baked_sky_inputs.rs` compares those inputs
-with `rowplay_viewmodel::replay::palette`. `sport_skies.py` keeps its own
-copy of those inputs in `SKIES`, so regenerating alone records the old values
-again. When the palette changes, the test fails until the matching `SKIES`
-entries carry the new values and the skies are regenerated:
+with `rowplay_viewmodel::replay::palette`. `sport_skies.py` has its own copy
+of the inputs in `SKIES`. If the palette changes, the test fails. Then put
+the new values in `SKIES` and run:
 
 ```sh
 cargo xtask blender sport-skies
 ```
 
-balsam needs a display for its OpenGL context. On a headless Linux machine,
-wrap the command in `xvfb-run -a` (with `LIBGL_ALWAYS_SOFTWARE=1`, llvmpipe).
-Without the Blender application, PyPI's `bpy` module runs the same script.
-Install a Blender 5 wheel, into a Python it supports:
+balsam must have a display for its OpenGL context. On a Linux machine with
+no display, run the command in `xvfb-run -a` with `LIBGL_ALWAYS_SOFTWARE=1`.
+If the Blender application is not available, use the `bpy` module from PyPI:
 
 ```sh
 python3 -m venv /tmp/bpy && /tmp/bpy/bin/pip install "bpy==5.*"
@@ -114,452 +118,278 @@ PYTHONHASHSEED=0 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a /tmp/bpy/bin/python \
   tools/blender/build_all.py -- --only sport-skies --balsam "$(qmake -query QT_HOST_BINS)/balsam"
 ```
 
-The committed skies were made that way on Linux (the `bpy` release
-MANIFEST.json records, Qt 6.11.3 balsam, llvmpipe). Two runs gave identical
-bytes.
+The committed probes (`sky-*.ktx`) come from this procedure on Linux with
+balsam of Qt 6.11.3 and llvmpipe. `.envrc` puts Qt 6.12.1 on `PATH`, thus a
+rebuild uses balsam of 6.12.1. If you commit probes from a different Qt
+version, record that version in `ASSET_PROVENANCE.md`.
 
-The probes have 128 px faces, where Quick 3D's run-time prefilter makes
-512 px ones. So the sky box's horizon line is softer than a run-time sky's,
-and the rest of the sky matches within delta 3 (ADR 0016, "The SkiErg and
-BikeErg skies").
+`probes.py` pins the KTX layout of the Qt baker: little-endian RGBA16F,
+512 px square, six faces, six levels, baker metadata version 1 and the full
+payload length. A different baker output must have a review. The script
+reduces each level to a 128 px base with a box filter. Do not remove the
+large levels, because the level index gives the roughness.
 
-## Shell and oars (Phase 2)
+The run-time filter of Quick 3D makes faces of 512 px. Thus the horizon line
+of a committed sky is softer than that of a run-time sky. The remaining sky
+agrees in a delta of 3 (ADR 0016).
 
-`shell.py` generates `rowing-shell.glb`, the single scull and its sculls: the
-hull, canvases, cockpit, gunwales, riggers, oarlocks, sliding seat and tracks,
-foot stretcher, fin, and the oar with its shaft, grip, button, sleeve and
-hatchet blade. It is a procedural asset under ADR 0016's source rule, so the
-script is its source and no `.blend` is committed. Every dimension that binds
-to the rig is named after the Rust constant it must match: the 7.8 m shell,
-the oarlock pivots, the grip the hands close on, and the blade leaf's origin.
+## Shell and oars
 
-- **Contract.** The pack carries the V3 pack's three rowing template roots and
-  the blade leaf. They use the same node names, material roles and composite
-  rules. `build.rs` checks this against the vendored pack on the exact bytes
-  balsam converts (`rowing_shell::validate_rowing_shell`), and recounts the
-  triangles as drawn: the boat and seat once, the oar rig and blade once per
-  side. The app hides the V3 pack's rowing nodes and walks these instead.
-  The V3 pack stays vendored and pinned.
-- **Fit.** The seat, rails, floor and stretcher were fitted in Phase 2 to
-  the athlete the app drew then, skinned
-  with the replay's own pose frames over one stroke; the fit is recorded
-  in `docs/blender-audit.md`, "Phase 2". Phase 6 fits the boat to the athlete.
-  The generator refuses a cockpit part that pokes through the hull at any seat
-  position, and a fin that shows above the water at the top of the bob.
-- **Left blade.** The blade has a handedness. The app reflects the left leaf
-  in its own z and gives it a front-face-culled copy of the paint material.
-  `docs/qt-bridges-notes.md` explains why double-sided would be wrong.
-- **Wet band.** The hull's vertex colours scale the carbon material's roughness
-  (red) and clearcoat roughness (green) toward the waterline. There is no
-  texture and no UV set; parts without the colour attribute are unaffected.
-- **Budget.** `build_all.py` refuses more than 60,000 triangles as drawn
-  before export, and `build.rs` refuses it again from the GLB.
+`shell.py` generates `rowing-shell.glb`, the single scull and its two oars.
+Each dimension that binds to the rig has the name of the Rust constant that
+it must agree with.
 
-`cargo xtask blender shell` rebuilds only this pack and re-pins it in `MANIFEST.json`
-(its `shell` section records the Blender version and the triangle counts). The
-other authored assets keep their Linux build. The committed shell was
-generated on macOS (Blender 5.3.0, 2026-12-11; `ASSET_PROVENANCE.md` names
-the platform); two independent builds on one platform are byte-identical,
-and a build on another platform differs in a few floats' last bytes. The
-previews are `build/previews/shell-contact-sheet.png` (top, side, front and
-three-quarter views, posed as the app clones the oars) and
-`build/previews/shell-details.png` (close-ups).
+- **Contract.** The pack has the three rowing template roots and the blade
+  leaf of the V3 rig pack, with the same node names, material roles and
+  composite rules. `build.rs` compares them through
+  `rowing_shell::validate_rowing_shell`. The application hides the rowing
+  nodes of the V3 pack and draws these nodes.
+- **Fit.** The cockpit fits the athlete. `cargo xtask hero-fit` measures the
+  fit, and `docs/hero-fit.md` records it. The generator refuses a cockpit
+  part that goes through the hull at a seat position. It also refuses a fin
+  that shows above the water at the top of the bob.
+- **Left blade.** The blade is not symmetrical. The application reflects the
+  left leaf in its z axis and gives it a paint material with front-face
+  culling. `docs/qt-bridges-notes.md` gives the reason.
+- **Wet band.** The vertex colours of the hull scale the roughness (red) and
+  the clearcoat roughness (green) of the carbon material near the waterline.
+  There is no texture and no UV set.
+- **Budget.** The budget counts the triangles as drawn: the boat and the
+  seat one time, the oar rig and the blade one time for each side.
+  `build_all.py` and `build.rs` each refuse more
+  ([docs/assets.md](../../docs/assets.md)).
 
-## SkiErg pole (Phase 6)
+## SkiErg pole
 
-`ski_pole.py` (procedural) draws the SkiErg pole at the solver's length,
-under the V3 pack's three pole leaves' names and roles. The grip is the V3
-pack's grip leaf, read from `rowplay-rigs-v3.glb` and carried at the size
-the scene used to fit it to, strap ring included; the shaft runs from the
-hand's channel centre to the solver's tip, and the basket's plate stands
-`POLE_BASKET_RISE` (26 mm) above the tip. Each leaf's origin is the channel
-centre, so the scene draws it at the pole's root, unscaled. `validate()`
-refuses a pole whose tip, strap top, basket or FIS length (tip to strap
-top, 83 % of the athlete's stature) is off, and `build.rs` checks the GLB
-again through `ski_pole::validate_ski_pole`. Budget: 2,000 triangles (704
-drawn). `cargo xtask blender ski-pole` rebuilds it and re-pins it in
-`MANIFEST.json` (`skiPole`).
+`ski_pole.py` generates `ski-pole.glb` at the pole length of the solver,
+with the names and roles of the three pole leaves of the V3 rig pack.
 
-## Environment and water (Phase 3)
+- The grip is the grip leaf of `rowplay-rigs-v3.glb`, with its strap ring.
+- The shaft goes from the channel centre of the hand to the tip.
+- The basket plate is `POLE_BASKET_RISE` (26 mm) above the tip.
+- The origin of each leaf is the channel centre. Thus the scene draws each
+  leaf at the pole root with no scale.
 
-**Water** (`water.py`, procedural). A periodic height field on an 8 m tile:
-360 integer wave vectors from a wind-sea spectrum, 6 cm to 2.8 m, spread about
-a 28-degree wind with a second direction 74 degrees away, and an 18 % seeded
-amplitude variation. The slopes are scaled to an RMS of 0.11, chosen in Qt
-(`docs/blender-audit.md`, "Phase 3"). `RowingWater.qml` repeats the tile every
-8 m: it is fixed in the world and never scrolls. `build_all.py` writes the
-normals through Blender's image API.
+`validate()` refuses an incorrect tip, strap top, basket or length. The
+length from the tip to the strap top is 83 % of the stature of the athlete,
+the FIS rule. `build.rs` examines the GLB again through
+`ski_pole::validate_ski_pole`.
 
-**Environment** (a modelled asset: `assets/replay/authored/rowing-environment.blend`
-is its source, MIT). `export_environment.py` does not model; it opens the
-file, validates it and writes `rowing-environment.glb` (one mesh per part,
-vertex colours, no materials) and `instances/vegetation-<variant>.xml`, one
-Qt instance table per variant (one instance per line, sorted by tier). The
-file's contract:
+## Water
 
-- a collection `rowplay-environment` holding `land` (`environment:row:terrain`,
-  `far-bank`, `woodland`), `vegetation-variants` (the six variants) and
-  `vegetation-low` to `vegetation-ultra`;
-- every mesh named like its object, unparented, with an identity world
-  transform (delta transforms and constraints count) and no modifier, and
-  carrying a point colour attribute `Col` (the albedo, linear);
-- every instance a linked duplicate of a variant, turned about +Z only, scaled
-  uniformly, tinted by its object colour, and in exactly one tier collection.
-  An instance shown at Medium sits in `vegetation-medium` and also shows at
-  High and Ultra. The placements are read from its location, Z rotation and
-  scale, so its world transform must agree with them to 1 mm.
+`water.py` computes a periodic height field on a tile of 8 m:
 
-It refuses:
+- 360 integer wave vectors from a wind-sea spectrum, 6 cm to 2.8 m
+- a wind direction of 28 degrees and a second direction 74 degrees from it
+- a seeded amplitude variation of 18 %
+- slopes with an RMS of 0.11
 
-- a part over its budget, or a tier over its instance or triangle count;
-- a variant with no Low instance;
-- land at or above the water inside 36.2 m, checked on every triangle, not
-  only at its vertices (the outer buoy ring is at 33.3 m);
-- anything planted inside one of the course dressing's structures. The
-  footprints are annular sectors read from the dressing GLB's node extras.
+`build_all.py` writes the normals to `water-normal.png`. `RowingWater.qml`
+repeats the tile each 8 m. The tile has a fixed position in the world and
+does not scroll.
 
-**The far bank's tree line** (`impostors.py`, generated from the same
-file). The ridge is 240 to 300 m from the basin's centre, where a tree is a
-silhouette, so it is drawn as cards. The script draws three of the file's
-tree variants from the side into `impostor-<variant>.png` (16 texels a
-metre, vertex colours shaded by how far each surface faces the sky, coverage
-as alpha) with its own rasteriser, so no renderer is involved and a rerun
-gives the same bytes. It then scatters the cards over the ridge from a
-fixed seed, in noise-clustered woods, standing on the far bank's surface and
-facing the basin's centre, and writes one tiered instance table per variant
-(`instances/impostor-<variant>.xml`). A row's scale is the card's size in
-metres over 100, because the scene draws Qt's 100-unit `#Rectangle`. Poplars
-are left out: at that distance they read as spikes above the canopy. Run it
-again after any change to the environment's file: the asset tests compare
-the SHA-256 the manifest's `impostors` section records with the file's.
+## Environment
 
-To edit the environment, open the file in Blender, change it (sculpt the
-bank, move or re-tier a tree, retint an instance), save it, and run
-`cargo xtask blender environment`. The manifest's `environment` section then records the
-file's SHA-256, the triangle counts, the instances per variant and tier, and the
-budgets; the asset tests check all of them, recount the triangles from the
-GLB and pin every budget. `build.rs` checks the GLB itself
-(`replay::environment::validate_environment` in rowplay-viewmodel): the nine
-meshes on flat, untransformed nodes, triangle lists with vertex colours, and
-no materials. Two things trip the exporter:
+`assets/replay/authored/rowing-environment.blend` is the source.
+`export_environment.py` validates it and writes `rowing-environment.glb` and
+one instance table for each vegetation variant,
+`instances/vegetation-<variant>.xml`. The docstring of the script gives the
+contract of the file. An instance in `vegetation-medium` shows at Medium,
+High and Ultra.
 
-- **Shared topology.** Blender's exporter shares identical index buffers
-  between meshes, which `canonical.py` refuses, so each variant needs its own
-  topology.
-- **Icosphere subdivisions.** `bmesh.ops.create_icosphere` counts them from
-  one: 3 is 320 faces.
+The exporter refuses these conditions:
 
-## Course dressing (Phase 4)
+- a part above its budget, or a tier above its instance count or triangle
+  count
+- a variant with no Low instance
+- land at or above the water nearer than 36.2 m, on each full triangle (the
+  outer buoy ring is at 33.3 m)
+- a plant in the footprint of a dressing structure, which the exporter reads
+  from the node extras of the dressing GLB
 
-**Dressing** (a modelled asset: `assets/replay/authored/rowing-dressing.blend`
-is its source, MIT). `export_dressing.py` does not model; it opens the file,
-validates it and writes `rowing-dressing.glb` (one mesh per structure and
-per furniture variant, its primitives split by material class, vertex
-colours, no materials; its glTF extras give each mesh's classes and each
-node's kind and, for a structure, its shadow roles and footprint) and
-`instances/dressing-<variant>.xml`, one Qt instance table per furniture
-variant (one instance per line, sorted by tier). The file's contract:
+To change the environment:
 
-- a collection `rowplay-dressing` holding `structures` (the fourteen in
-  `STRUCTURES`: the finish tower, the start jetty, the launch and coaching
-  pontoons, the course bridge, the clubhouse, boathouse and regatta office,
-  the wetland boardwalk and hide, the three distance boards, the island),
-  `furniture-variants` (the six in `VARIANTS`: bollard, bench, life-ring,
-  flagpole, trestle-hull, finish-buoy) and `furniture-low` to
-  `furniture-ultra`;
-- every structure a mesh named like its object, modelled where it stands,
-  unparented at the identity world transform, without modifiers, with a
-  point colour attribute `Col` and material slots named `paint`, `timber`,
-  `metal`, `glass`, `float` or `ground` (each used by a face); every variant
-  the same, modelled at the origin;
-- every furniture instance a linked duplicate of a variant, turned about +Z
-  only, scaled uniformly (0.5 to 2), tinted by its object colour, in exactly
-  one tier collection, and where its own transform channels put it.
+1. Open the file in Blender, change it and save it.
+2. Run `cargo xtask blender environment`.
+3. Run `cargo xtask blender impostors`.
 
-It refuses: a structure or variant over its budget, or a tier over its
-instance or triangle count; anything solid inside the lane band (r 22.8 to
-33.6 m, the buoy rings and the blades' reach) below the bridge's 4.2 m
-clearance; a land structure whose base does not meet the Phase 3 terrain
-(read from `rowing-environment.blend`) within -0.5 and +0.45 m, or that
-reaches deeper than a driven pile; a water structure whose floats are not
-0.2 to 0.6 m under the water or that is grounded; a bridge that does not
-land on the bank; an island outside 16.5 m; a plant (the vegetation's
-instance tables) inside a structure's footprint, or on the island's beach.
-The footprints are annular sectors from the structures' vertices, and the
-environment's export reads them back from the GLB's extras, so the two
+The `environment` section of the manifest records the SHA-256 of the file,
+the triangle counts, the instance counts and the budgets. The asset tests
+examine these values. `build.rs` examines the GLB through
+`replay::environment::validate_environment`.
+
+Two traps:
+
+- **Shared topology.** The exporter of Blender shares index buffers between
+  meshes with the same topology, and `canonical.py` refuses that. Thus each
+  variant must have its own topology.
+- **Icosphere subdivisions.** `bmesh.ops.create_icosphere` counts
+  subdivisions from 1. A value of 3 gives 320 faces.
+
+### Far-bank tree line
+
+`impostors.py` reads the environment file and draws three of its tree
+variants as cards, because a tree on the far ridge is a silhouette. It
+writes `impostor-<variant>.png` and `instances/impostor-<variant>.xml`. The
+script has its own rasteriser and a fixed seed. Thus a second run gives the
+same bytes. The docstring of the script gives the details.
+
+The asset tests compare the SHA-256 in the `impostors` section of the
+manifest with the environment file. Thus run the script after each change
+to that file.
+
+## Course dressing
+
+`assets/replay/authored/rowing-dressing.blend` is the source.
+`export_dressing.py` validates it and writes `rowing-dressing.glb` and one
+instance table for each furniture variant,
+`instances/dressing-<variant>.xml`. The docstring of the script gives the
+contract of the file and the limits of the venue: the lane band, the terrain
+contact, the float depth, the bridge, the island and the plants.
+
+The glTF extras give the material classes of each mesh and the kind of each
+node. For a structure, they also give its shadow roles and its footprint.
+The environment export reads the footprints from the GLB. Thus the two
 sources agree.
 
-After export it reads the GLB back and matches every primitive to its
-material slot by the sorted centroids of its triangles, which survive the
-export and the canonicalisation unchanged, and records the classes in
-primitive order in the mesh's extras: the scene passes one material per
-primitive in that order.
-An unmatched or ambiguous primitive refuses the export.
+After the export, the script reads the GLB again. It identifies the material
+slot of each primitive by the sorted centroids of the triangles and records
+the classes in primitive sequence. The scene gives one material to each
+primitive in that sequence. The script refuses a primitive that it cannot
+identify.
 
-To edit the dressing, open the file in Blender, change it (move a
-bollard to another tier, re-plank a deck, reshape the tower), save it, and
-run `cargo xtask blender dressing`. The manifest's `dressing` section then records
-the file's SHA-256, the triangle counts, the instances per variant and tier,
-and the budgets; the asset tests check all of them, recount the triangles
-from the GLB and pin every budget. `build.rs` checks the GLB and reads its
-extras (`replay::dressing::validate_dressing` in rowplay-viewmodel),
-converts it with balsam for its mesh files alone, and generates
-`DressingScene.qml`: one Model per structure with its shadow roles and one
-material per primitive, one instanced Model per variant whose
-`FileInstancing` table is sorted by tier so `instanceCountOverride` selects
-a prefix; a variant with no instance at a tier is hidden by a binding.
-`RowingDressing.qml` declares the six class materials.
+To change the dressing:
 
-## Outputs and budgets
+1. Open the file in Blender, change it and save it.
+2. Run `cargo xtask blender dressing`.
 
-Committed build outputs live in `assets/replay/authored/`, with their hashes in
-`MANIFEST.json`. Every placement set is a Qt Quick 3D instance table under
-`instances/` (`common.instance_table`), one instance per line: the buoys
-(`course.xml`), each vegetation variant and each furniture variant.
-`build.rs` checks each with `replay::instance_table` and converts it with
-Qt's `instancer` tool into the binary table `FileInstancing` loads. The
-environment's and the dressing's `.blend` sources are pinned there too. The outputs are MIT
-common assets and these scripts are GPL-3.0-or-later tooling (ADR 0002). Previews and Qt's full-resolution intermediate probes go under
-gitignored `build/`. No downloaded texture or third-party logo is required;
-the two `.blend` files are the environment's and the dressing's own sources. Generated source provenance is in `ASSET_PROVENANCE.md`.
+The `dressing` section of the manifest records the SHA-256 of the file, the
+triangle counts, the instance counts and the budgets. The asset tests
+examine these values. `build.rs` examines the GLB through
+`replay::dressing::validate_dressing`, converts it with balsam for the mesh
+files only and generates `DressingScene.qml`:
 
-| Asset | Limit |
-| --- | --- |
-| Shell plus oars | 60,000 triangles as drawn; 1K PNG textures (none used) |
-| Each new environment prop | 5,000 triangles, 1K textures |
-| Environment terrain / far bank / woodland (Phase 3) | 16,000 / 8,000 / 6,000 triangles |
-| Each vegetation variant (Phase 3) | 800 triangles; no textures |
-| Vegetation instances, Low / Medium / High / Ultra | 100 / 200 / 300 / 400 |
-| Vegetation triangles drawn, Low / Medium / High / Ultra | 60k / 90k / 120k / 150k |
-| Far-bank cards, Low / Medium / High / Ultra | 500 / 750 / 1,000 / 1,000 cards, two triangles each |
-| Far-bank card images, all three | 131,072 texels; 262,144 bytes with their tables |
-| Each dressing structure / all structures (Phase 4) | 5,000 / 30,000 triangles; no textures |
-| Each furniture variant (Phase 4) | 600 triangles |
-| Furniture instances, Low / Medium / High / Ultra | 10 / 40 / 80 / 120 |
-| Furniture triangles drawn, Low / Medium / High / Ultra | 4k / 10k / 20k / 30k |
-| Water detail | 512 square, periodic tangent-space normal PNG |
-| Sky source | 512 x 256 linear HDR (the rower's); 1024 x 512 (SkiErg and BikeErg, Qt's Medium procedural sky) |
-| Runtime IBL | 128 square per face, six Qt-prefiltered levels |
-| Entire authored pack | 13 MiB (4 MiB before Phase 3, 6 MiB before Phase 4, 8 MiB before the SkiErg and BikeErg skies) |
-| Entire replay inventory | 100 MiB (ADR 0011) |
+- one `Model` for each structure, with its shadow roles and one material for
+  each primitive
+- one `Model` with instancing for each variant
 
-Athlete/contact work is Blender Phase 5
-([ADR 0017](../../docs/decisions/0017-athlete-contact-truth-and-hero-fit.md),
-superseding ADR 0016's athlete consequence).
-[ADR 0021](../../docs/decisions/0021-reviewed-cc0-athlete-source.md) records
-the accepted Route 3A source exception and **60,000 exported-triangle target /
-75,000 hard ceiling** for the entire athlete. Reject exports above 75k;
-60,001–75,000 needs measured justification. Regional allocations are guidance,
-not independent hard caps or minimums; the old 40k proposal is inactive.
-Phase 5 is merged; what remains of it is tracked in
-[#259](https://github.com/shenghaoc/rowplay-qt/issues/259). There is one athlete, the modelled
-one, and the app draws it (ADR 0022); git history holds the Phase 5.1–5.3
-audit input it replaced. Follow the
-[Phase 5 rules](../../docs/blender-phase5-athlete-rebuild.md#rules-and-what-remains).
-The final reviewed `.blend` owns anatomy, rig/helpers and all new skin weights.
-The exporter validates/exports it; no Python body generator or region-scaling
-adaptation of the old athlete is authorized. Ordinary builds consume the committed GLB. Native deformation acceptance must precede final actual-skin
-contact calibration; keep the corrected Phase 5.0 equipment/reference fixed.
-[ADR 0016](../../docs/decisions/0016-authored-overcast-lighting.md) still governs
-Blender source-of-truth rules;
-[ADR 0002](../../docs/decisions/0002-gpl-3-licence-and-asset-provenance.md)
-governs asset licensing and provenance.
+Each instance table is in tier sequence. Thus `instanceCountOverride`
+selects a prefix. `RowingDressing.qml` declares the six class materials.
 
-Export checks mesh triangles; generation enforces the
-pack size; Rust tests verify hashes, inventory, placement radii and budgets.
-The course buoys are 256 instances of one shared mesh, not a combined mesh,
-and the furniture 24 instances of six.
+## Athlete
 
-`probes.py` validates Qt's exact KTX layout before independently box-reducing
-every mip. The little-endian RGBA16F 512-square, six-face/six-level layout,
-version-1 Qt baker metadata and complete payload length are pinned explicitly;
-new baker output requires review. All supported face sizes are four-byte aligned,
-so KTX1 face/mip padding is zero. Simply dropping large mips would relabel
-roughness and is wrong. See the source-first closeout in `docs/blender-audit.md`.
-Runtime loads the prefiltered KTX directly. PNG normal maps are uncompressed
-glTF-compatible inputs; Draco, meshopt and KTX2 are not used.
+`assets/replay/authored/rowplay-athlete.blend` is the source.
+[docs/athlete.md](../../docs/athlete.md) gives the source, the contents of
+the GLB, the measurements and the rules.
 
-Low/Medium use key strengths 0.85 (light) / 0.5 (blue hour) with no shadows.
-High/Ultra use 1.2 / 1.4 so the shadow signal remains readable above the
-unchanged gate floor under the brighter IBL. Exposure and sky assets do not
-change across tiers. This is an intentional tier approximation, not a different
-time of day; subsequent Apple M5/Metal acceptance is recorded in
-`docs/blender-audit.md`.
+- The `.blend` file owns the geometry, UVs, materials, rig and weights.
+  There is no script that generates a human.
+- The source contains two objects only, `rowplayAthlete` and
+  `rowplay-athlete-root`, in the rest pose with no action.
+- The one animation is the set of SkiErg reference strokes.
+  `skierg_stroke.py` holds their keys, and the exporter writes them into
+  the GLB.
 
-## Importer compatibility
-
-Importer compatibility was measured with a scratch conversion probe:
-Linux balsam 6.11.2 keeps a generated GLB's clearcoat, transmission, IOR
-and PNG normal map as Qt material properties. The shipped athlete
-also converts to a Qt Skin with joints and is exercised by the gate walk's
-replay captures.
-The runtime uses PrincipledMaterial for base colour, roughness, metalness,
-normal strength and clearcoat; no transmission is needed by this pack.
-
-The previous-machine report says morph targets survive; emissive strength,
-sheen, KHR_materials_specular and WebP are dropped; Draco and meshopt fail.
-Those optional paths have not been revalidated here and are not permitted
-inputs to this pipeline. KTX1 is used only as Qt's own prefiltered light probe,
-not as a glTF texture extension; KTX2 is not used or claimed supported.
-The generated material explicitly enables back-face culling (Blender defaults
-to double-sided materials). No macOS compatibility claim is made by this run.
-
-Qt's [IBL documentation](https://doc.qt.io/qt-6/quick3d-ibl.html) describes
-offline probe baking. The [file instancing documentation](https://doc.qt.io/qt-6/qml-qtquick3d-fileinstancing.html)
-describes the instance-table XML and binary that the course, vegetation and
-dressing load. Blender's
-documentation endpoint was unavailable during that session; API names were
-checked against runtime RNA and the shipped glTF exporter instead.
-
-## Previews
-
-The build renders preview sheets into gitignored `build/previews/`: a
-four-view buoy contact sheet, and the shell's contact sheet and close-ups
-("Shell and oars" above). They are for looking at, never evidence: the app's
-own captures come from the gate walk, as CI uploads them.
-
-## Phase 5.4 modelled athlete
-
-The authoritative source is `assets/replay/authored/rowplay-athlete.blend`,
-with the exact approved CC0 base under `authored/sources/`. See ADR 0021 and
-ASSET_PROVENANCE.md for the narrow CC0 + MIT exception. The saved .blend owns
-geometry, UVs, materials, rig and weights; **there is no human generator**.
-Phase 5 is merged; the final acceptance of its look, the Layer C items
-still open and the other remaining defects are tracked in
-[#259](https://github.com/shenghaoc/rowplay-qt/issues/259).
-`docs/blender-phase5-athlete-rebuild.md` records the measurements and the
-rules.
-
-Use the reviewed source SHA recorded in the recipe below. MANIFEST.json's
-`athlete` record names
-the Blender release the committed GLB was exported with. The
-exporter requires Blender 5 (any 5.x release) and refuses anything else;
-within Blender 5 another release may still write other bytes, so compare an
-export with the committed GLB (below) before replacing it, and the record
-notes the release when you do. PyPI's `bpy` wheel of the same release gives
-the same bytes as the Blender application: the repeat export below was
-byte-identical with either (Linux, 2026-12-07). The export writes the same
-bytes on every OS (Windows, 2026-12-09).
-
-The source holds exactly two objects, `rowplayAthlete` and
-`rowplay-athlete-root`, saved in the rest pose with no action. The body is
-posed in Rust (ADR 0022), so the source carries no animation of its own;
-the one exception is the SkiErg's reference strokes, keyframed here and
-carried in the GLB as glTF animation that Rust samples and Qt never plays
-(ADR 0022's amendment).
-
-The export multiplies the athlete's look into its vertex colours
-(`athlete_look.py`, called by the exporter; the source keeps its plain
-albedo): short-range ambient occlusion in the rest pose, a skin tone, the
-brows, the hairline's shading, the lips and the irises. It adds no
-triangle, material, image or shader. Qt multiplies a vertex colour into the
-material's base colour, so each feature is a ratio below one, taken against
-the light scheme's skin, hair and eye colours. MANIFEST.json's
-`athlete.look` records those, and an asset test compares it with
-`Theme.qml`: a palette change there means exporting again and looking at
-the face in both schemes. The skin's specular is not in the GLB: glTF's
-core material has no such factor, so `build.rs` sets `specularAmount: 0.5`
-on the skin's material when it binds the athlete's roles.
-
-Pass the source SHA explicitly, rather than hashing arbitrary newly edited
-bytes to bless them. The export goes to a staging directory, keeping the
-basename: the exporter writes the GLB before it validates it, so a failed
-export never replaces the tracked GLB. Without `--output` it writes
-`build/athlete-export/rowplay-athlete.glb`.
-`cargo xtask blender athlete` runs the whole procedure — two staged exports,
-a byte-for-byte repeat check, the replay's own athlete and body-solver
-validation of the staged GLB (the reference strokes' pivots and joint ranges
-included), then the copy over the tracked GLB:
+### Export
 
 ```sh
 cargo xtask blender athlete \
   --source-sha256 81a3380ecb966477e6978745d15131d2f6babfb02ca17467a8178929e975e6b4
 ```
 
-To check the committed GLB instead, export once into a staging directory
-(`--output build/athlete-check/rowplay-athlete.glb`) and `cmp` it with the
-tracked file.
+The command does these steps:
 
-The exporter accepts the deformation parts of
-[ADR 0025](../../docs/decisions/0025-deformation-block-in-the-frame.md),
-each optional as a whole; the committed source has both.
+1. It exports two times, into `build/athlete-export` and
+   `build/athlete-repeat`.
+2. It makes sure that the two GLB files have the same bytes.
+3. It validates the GLB with the athlete reader and the body solver of the
+   replay.
+4. It copies the GLB to the tracked path.
 
-- **Shoulder helpers:** bones `athleteLeftShoulderHalf` and
-  `athleteRightShoulderHalf`, each a child of its clavicle and resting on
-  its upper arm.
-- **Corrective shapes:** shape keys `correctiveLeftElbow`,
-  `correctiveRightElbow`, `correctiveLeftKnee`, `correctiveRightKnee`,
-  `correctiveLeftWrist`, `correctiveRightWrist`, `correctiveLeftShoulder`
-  and `correctiveRightShoulder`, in that order after `Basis`: relative to
-  it, at value 0, with no vertex group. They are exported as position-only
-  sparse morph targets on every primitive, named in the mesh's
-  `extras.targetNames`. No vertex may move more than 30 mm.
-  `canonical.py` accepts sparse accessors for morph targets only.
-- **Their keys:** each shape's key is the `rowplayCorrectiveKey` property
-  of the bone it corrects (forearm, lower leg, hand, upper arm): that
-  joint's rotation relative to its parent at the pose the shape is whole
-  at, `x, y, z, w`. The exporter writes the eight beside the shapes' names,
-  as the mesh's `extras.correctiveKeys`, and Rust weighs each shape by its
-  key.
+Give the SHA-256 of the reviewed source. Do not compute it from a file that
+you did not review. To examine the committed GLB, run `export_athlete.py`
+with `--output build/athlete-check/rowplay-athlete.glb` and compare the
+result with the tracked file with `cmp`.
 
-`athlete_correctives.py` derives the eight shapes from the source's weights
-and keys and saves them into the source. The shapes depend on the weights,
-so run it after any weight change, then export with the SHA-256 it prints.
-A second run on its own output writes the same bytes.
+The `athlete` record of `MANIFEST.json` gives the Blender release of the
+committed GLB. A different 5.x release can write different bytes. The export
+gives the same bytes on each operating system, and with the `bpy` wheel of
+the same release.
+
+The exporter validates the source identity, the units and axes, the joints,
+the inverse binds, the topology, the four normalized influences, the
+material primitives in slot order and the absence of images and
+extensions. It refuses a count above the triangle ceiling of ADR 0021.
+
+### Baked look
+
+`athlete_look.py` multiplies the look into the vertex colours of the export:
+ambient occlusion, a skin tone, the brows, the shade of the hairline, the
+lips and the irises. The source keeps its plain albedo. Qt multiplies a
+vertex colour into the base colour of the material. Thus each feature is a
+ratio below 1 against the skin, hair and eye colours of the light scheme.
+
+The `athlete.look` record of `MANIFEST.json` holds those colours, and an
+asset test compares them with `Theme.qml`. If the palette changes there,
+export the athlete again and look at the face in the two schemes.
+
+The core glTF material has no specular factor. Thus `build.rs` sets
+`specularAmount: 0.5` on the skin material.
+
+### Deformation
+
+The committed source has the shoulder helpers and the corrective shapes of
+[ADR 0025](../../docs/decisions/0025-deformation-block-in-the-frame.md).
+The eight shape keys come after `Basis`, in the order of ADR 0025.
+
+The key of a shape is the `rowplayCorrectiveKey` property of the bone that
+the shape corrects, as `x, y, z, w`.
+
+`athlete_correctives.py` derives the shapes from the weights and the keys
+and saves them into the source. After each weight change, run the script.
+Then export with the SHA-256 that the script prints.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1   assets/replay/authored/rowplay-athlete.blend   --python tools/blender/athlete_correctives.py
 ```
 
-`--keys KEYS.json` sets the keys first (shape name to quaternion), and
-`--output` saves elsewhere. A key is read off the pose the shape should be
-whole at: `cargo test --release -p rowplay-viewmodel --test
-athlete_deformation -- --ignored --nocapture print_the_deepest_poses`
-prints each joint's rotation at its deepest pose and at the eleven judged
-phases. `print_the_deformation_table`, run the same way, prints what the
-skin then measures; `ROWPLAY_ATHLETE_GLB` points it at another export.
+`--keys KEYS.json` sets the keys first, as a map from shape name to
+quaternion. `--output` saves to a different path. This command prints the
+rotation of each joint at its deepest pose:
 
-The exporter validates source identity, metres/axes/root, the 19 semantic
-bones and 32 hand helpers and their hierarchy, inverse binds, closed
-topology, slivers, four normalized influences, sixteen material primitives
-(the eight roles, then the eight outfit regions of ADR 0026, in slot order),
-UV/albedo and no image dependencies/extensions. It rejects >75,000 triangles
-and reports the 60,000 target separately, with the other source
-measurements, on standard output. Normal builds use the committed GLB and
-need no Blender.
+```sh
+cargo test --release -p rowplay-viewmodel --test athlete_deformation -- --ignored --nocapture print_the_deepest_poses
+```
 
-Everything the app needs is in the GLB (`rowplay_viewmodel::replay::athlete`
-reads it). Joints, rest transforms, inverse binds and material parameters
-are glTF's own. A joint's role is its name: each of the 19 semantic bones
-is `athlete` and its role (`athleteLeftForearm`), each of the 32 hand
-helpers `athlete` and its hand, digit and segment
-(`athleteLeftIndexDistal`, with `athleteLeftFingers` for a hand's finger
-carrier). The constants measured on the source are the glTF `extras` of the
-joints they belong to:
+Run `print_the_deformation_table` in the same way to print the measurements
+of the skin. `ROWPLAY_ATHLETE_GLB` gives it a different export.
 
-| Joint | Its `extras` |
-| --- | --- |
-| `athleteLeftHand`, `athleteRightHand` | `palmContact`, `palmNormal`, `longAxis` and `curlAxis` and the five fingertip lengths (`tipLengths`), measured on the source's bones, and `digitFlesh`: each digit's flesh at its intermediate and distal joints and its pad, measured on the mesh (below) |
-| `athleteLeftFoot`, `athleteRightFoot` | `soleContact`, measured on the source's foot bone |
+The exporter measures the hand and foot constants of
+[docs/athlete.md](../../docs/athlete.md) on the source. `digitFlesh`
+gives three values in metres for each digit: `intermediate`, `distal` and
+`pad`. The validator refuses a value that is absent, extra or not in the
+range 2 mm to 30 mm.
 
-`digitFlesh` is how deep each digit's bone lies under its palm-side skin:
-the offset the grip closure keeps between a digit's bone points and a grip
-(Layer C step A). Per hand and digit it gives three stations, in metres,
-truncated to the micrometre:
+## Budgets
 
-- `intermediate` and `distal`: at the head of the digit's intermediate and
-  distal helper bones, the distance from the bone's axis to the skin along
-  the bone's palm side, its local −Z, the side the helpers flex toward.
-- `pad`: the deepest of 65 such distances spaced evenly along the distal
-  bone, from its joint to the tip (the fingertip length). The export prints
-  where along the bone each pad was found (`digitFleshPadAt`).
+The Rust tests examine the hashes, the inventory, the placement radii and
+the budgets. [docs/assets.md](../../docs/assets.md) gives the budgets.
+`build.rs` examines each instance table in `instances/` with
+`replay::instance_table`.
 
-Each distance is a ray cast in the rest pose against the triangles of the
-digit's own face set, and the first crossing must
-leave the flesh, or the export fails. The validator refuses a station
-missing, extra or outside 2 to 30 mm. The two hands
-agree within 0.5 mm; they differ by 0.24 mm at most (the ring finger's
-pad).
+## Limits of the Qt importer
 
-The gate walk's own replay captures and assertions are what exercises the
-drawn athlete.
+- The run time uses `PrincipledMaterial` for base colour, roughness,
+  metalness, normal strength and clearcoat.
+- balsam drops emissive strength, sheen, `KHR_materials_specular` and WebP.
+  Draco and meshopt fail. Do not use them in this pipeline.
+- The pack uses no transmission and no KTX2.
+- KTX1 is only the light probe format of Qt.
+- The generated material sets back-face culling, because a Blender material
+  is double-sided by default.
+
+## Previews
+
+The build renders `buoy-contact-sheet.png`, `shell-contact-sheet.png` and
+`shell-details.png` into `build/previews/`, which Git ignores. The previews
+are not evidence. The captures of the application come from the gate walk.

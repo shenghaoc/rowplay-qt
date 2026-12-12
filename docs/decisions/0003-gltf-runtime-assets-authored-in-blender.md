@@ -1,31 +1,29 @@
 # ADR 0003 — glTF 2.0 (`.glb`) is the only runtime 3D format; Blender is the authoring tool
 
-Status: accepted (2026-09-11)
+Status: accepted
 
 ## Context
 
-rowplay ships `rowplay-rigs-v3.glb` (equipment templates) and
-`rowplay-athlete-v4.glb` (skinned athlete with three sport clips) built from
-reviewed Blender and three.js sources, with a machine-readable contract and
-hashes. rowplay-studio converted them to USDZ for RealityKit. Qt Quick 3D loads
-glTF 2.0 directly (`RuntimeLoader` at development time, `balsam` output for
-release builds).
+The replay uses 3D models of the equipment, the athlete and the venues. Qt
+Quick 3D can use glTF 2.0 files. rowplay-studio uses USDZ files that it
+converted from the glTF files of rowplay.
 
 ## Decision
 
-- **glTF 2.0 binary (`.glb`)** is the only runtime 3D format in this repository.
-- **Blender** is the authoring and clean-up tool for anything we polish
-  ourselves (venues, later athlete tweaks); `tools/` scripts drive it.
-- **No USDZ** in this repository; Studio's USDZ derivatives are not reused.
-- Vendored `.glb` files carry provenance (source repo, path, commit, SHA-256)
-  in `ASSET_PROVENANCE.md`, and the rigs' material-role metadata
-  (`replayMaterialRole` glTF extras) is mapped to `PrincipledMaterial` at
-  runtime following `renderer3dAssets.ts`.
+- glTF 2.0 binary (`.glb`) is the only runtime 3D format in the repository.
+- Blender is the authoring tool for the assets that the project makes. The
+  scripts in `tools/` operate it.
+- The repository contains no USDZ files.
+- [ASSET_PROVENANCE.md](../../ASSET_PROVENANCE.md) gives the source
+  repository, the path, the commit and the SHA-256 of each vendored `.glb`
+  file.
+- The rig pack gives a material role to each mesh in the glTF extra
+  `replayMaterialRole`. The runtime gives each role a `PrincipledMaterial`.
 
 ## Consequences
 
-- Development builds load `.glb` with `QtQuick3D.AssetUtils` `RuntimeLoader`;
-  release builds pre-process them with `balsam` for load time.
-- Any `.glb` that needs geometry generated at runtime is a C++-only path
-  (`QQuick3DGeometry`); ADR 0001 requires an ADR before that door is opened,
-  which is why venues are baked (ADR 0005).
+- `balsam` converts each `.glb` file to a QML component in each build
+  (ADR 0008).
+- Geometry that the runtime generates must have a C++ subclass of
+  `QQuick3DGeometry`. ADR 0001 makes an ADR necessary before that. Thus the
+  venues are baked (ADR 0005).

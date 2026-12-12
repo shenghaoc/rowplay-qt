@@ -1,27 +1,28 @@
 ## Scope
 
-<!-- Which phase or fix; link the roadmap entry or issue. -->
+<!-- The roadmap item or the correction. Link the roadmap entry or the issue. -->
 
 ## Validation
 
 - [ ] `cargo fmt --all -- --check`
 - [ ] `cargo clippy --all-targets -- -D warnings` (add `--workspace` where Qt is installed)
-- [ ] `cargo test --workspace` (or the Qt-free default members, stating which)
+- [ ] `cargo test --workspace` (or the Qt-free default members; tell which crates ran)
 - [ ] `git diff --check`
-- [ ] App builds where Qt is available (`cargo build -p rowplay-app`); smoke screenshot attached for QML/3D changes
+- [ ] The application builds where Qt is available (`cargo build -p rowplay-app`)
+- [ ] For a QML or 3D change: a link to the CI run whose artifacts contain the captures
 
 ## Toolchain
 
 <!-- rustc, cargo, Qt (`qmake -query QT_VERSION`), OS. -->
 
-## Documentation (P1 review item)
+## Documentation (a reviewer must reject a pull request without it)
 
-- [ ] `docs/roadmap.md` status and open steps updated
-- [ ] `docs/qt-bridges-notes.md` updated with any Qt Bridges friction, bug or missing feature (with a minimal repro)
-- [ ] ADR added under `docs/decisions/` for any architectural decision, in particular anything that would need C++
-- [ ] `ASSET_PROVENANCE.md` / `tests/fixtures/PROVENANCE.md` updated for vendored assets or fixtures
-- [ ] Every new source file carries the SPDX header
+- [ ] `docs/roadmap.md` shows the open work
+- [ ] `docs/qt-bridges-notes.md` records each Qt Bridges problem, defect or missing function, with a minimal example
+- [ ] An ADR in `docs/decisions/` records each architectural decision, and each task for which C++ is necessary
+- [ ] `ASSET_PROVENANCE.md` and `tests/fixtures/PROVENANCE.md` record each vendored asset or fixture
+- [ ] Each new source file has the SPDX header
 
-## Deferred, known gaps, Qt Bridges issues
+## Deferred work, known gaps, Qt Bridges problems
 
-<!-- What was left out and why; every qtbridge problem hit. -->
+<!-- The work that you did not do, and the reason. Each qtbridge problem. -->

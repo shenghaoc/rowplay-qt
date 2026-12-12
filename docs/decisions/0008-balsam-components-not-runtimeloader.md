@@ -1,80 +1,60 @@
 # ADR 0008 — Replay packs load as `balsam` components in every build; `RuntimeLoader` is not used
 
-Status: accepted (2026-09-12).
+Status: accepted
 
 ## Context
 
-[ADR 0003](0003-gltf-runtime-assets-authored-in-blender.md) expected the
-vendored `.glb` packs to load through `QtQuick3D.AssetUtils` `RuntimeLoader`
-in development, with `balsam` output reserved for release builds. The replay
-has to do two things to the loaded packs from QML, with no C++
-([ADR 0001](0001-rust-core-with-qt-bridges-and-qt-quick-3d.md)): in Phase 5a,
-replace every rig mesh's material with the `PrincipledMaterial` for its
-`replayMaterialRole` (following `renderer3dAssets.ts`); in Phase 5b, pose
-the V4 athlete's joints from Rust.
+QML must do two tasks on the replay packs without C++ (ADR 0001). It must
+give each rig mesh the material for its `replayMaterialRole` (ADR 0003). It
+must set the joints of the athlete from Rust (ADR 0022).
 
-`RuntimeLoader` cannot serve either. In Qt 6.11.2 it exposes only `source`,
-`status`, `errorString`, `bounds`, `instancing` and the two supported-format
-lists (`qquick3druntimeloader_p.h`); the nodes it imports carry no
-`objectName` and are not reachable through `children` from QML. Walking a
-`RuntimeLoader { source: ".../rowplay-rigs-v3.glb" }` recursively for
-`objectName === "equipment:row:boat-assembly"` never finds it, so neither a
-material-role walk nor joint posing can address the scene.
+`RuntimeLoader` of `QtQuick3D.AssetUtils` cannot do these tasks. Its
+imported nodes have no `objectName`, and QML cannot get them through
+`children` (examined in Qt 6.11.2).
 
-`balsam`, by contrast, generates one QML component per pack in which every
-node carries its glTF name as `objectName` and the V4 skin becomes a `Skin`
-whose 51 joints are `Node`s named after the contract's bones (56 named
-`v4*` nodes in all, the four contact helpers included). It also collapses
-each pack to its single
-placeholder material, drops the glTF `extras` (`replayAsset*`,
-`replayMaterialRole`) and, unless told otherwise, turns the athlete's three
-authored clips into auto-running `Timeline`s whose `.qad` keyframe files are
-not part of the bundle.
+`balsam` generates one QML component for each pack. Each node has its glTF
+name as its `objectName`, and a skin becomes a `Skin` with named joint
+nodes. But `balsam` gives each pack one placeholder material and removes the
+glTF `extras`.
 
 ## Decision
 
-- `build.rs` runs `balsam --removeComponentAnimations` on every replay
-  pack (the V3 rigs, the athlete, the authored rowing assets and the
-  venues) in **every** build. `balsam` is found through `qmake -query` like
-  `rcc` (override `ROWPLAY_BALSAM`). The generated `RowPlay.ReplayAssets`
-  module (`Rigs`, `Athlete`, the venues and their meshes) is bundled as its
-  own `rcc --binary` blob and registered next to the QML and i18n bundles.
-- The V3 contract (`rowplay_viewmodel::replay::glb::validate_v3`) is
-  enforced at build time on the exact bytes `balsam` converts; a drift fails
-  the build with the named slot, template or node path.
-- Material roles are re-applied at runtime from the map `validate_v3`
-  produces: the V3 pack is embedded with `include_bytes!` and read once at
-  first use (ADR 0024), and the scene walks the `Rigs` component by
-  `objectName` and assigns each mesh the material for its role. The athlete
-  is embedded the same way, for the skeleton and constants Rust poses it
-  with (ADR 0022).
-- Development builds (`ROWPLAY_REPLAY_ASSETS`, or the repository's
-  `assets/replay/` in debug builds) re-validate the on-disk pack at startup,
-  so an edited asset fails loudly with the slot name.
-- The scene draws only the balsam components. The two embedded `.glb`
-  files are read by Rust and never loaded as scenes; `RuntimeLoader` is used
-  nowhere; no C++ is written.
-
-This supersedes only the "`RuntimeLoader` at development time" consequence of
-ADR 0003. The rest of ADR 0003 — `.glb` as the only runtime format, Blender
-authoring, no USDZ, provenance for every vendored file — stands.
+- `build.rs` runs `balsam --removeComponentAnimations` on each replay pack
+  in each build. The packs are the rigs, the athlete, the authored assets
+  and the venues.
+- `build.rs` finds `balsam` through `qmake -query`. `ROWPLAY_BALSAM`
+  overrides the path.
+- The generated module `RowPlay.ReplayAssets` is a separate `rcc --binary`
+  bundle.
+- At build time, `rowplay_viewmodel::replay::glb::validate_v3` examines the
+  same rig pack bytes that `balsam` converts. If the pack does not agree
+  with its contract, the build fails and names the slot, template or node
+  path.
+- The binary embeds the rig pack with `include_bytes!` and reads it one time
+  (ADR 0024). The scene finds each mesh of the `Rigs` component by its
+  `objectName` and gives it the material for its role from `validate_v3`.
+- The binary embeds the athlete `.glb` file in the same way. Rust reads the
+  skeleton and the constants from it (ADR 0022).
+- With `ROWPLAY_REPLAY_ASSETS`, or in a debug build with the repository's
+  `assets/replay/`, the application examines the pack on disk at start-up
+  and names the slot that fails.
+- The scene draws only the `balsam` components. It does not load the
+  embedded `.glb` files as scenes. No code uses `RuntimeLoader`.
 
 ## Consequences
 
-- `balsam` (part of the Qt Quick 3D module) becomes a build dependency of
-  `rowplay-app` on every platform, next to `rcc` and `lrelease`.
-- Because `balsam` collapses the rig pack's materials and drops the glTF
-  extras, the role map from `validate_v3` is the source of material roles at
-  runtime; the pack's placeholder material is never a product colour
-  source.
-- Animations are stripped from the components: the athlete is posed in
-  Rust (ADR 0022) and Qt's animation system never drives the joints. The
-  `Skin` and every named joint are kept.
-- Editing an asset needs a rebuild (`cargo build -p rowplay-app`) rather than
-  a restart; the startup re-validation only reports contract drift, it does
-  not reload geometry.
-- The scene is in metres, as the web's is, so Qt Quick 3D's unit defaults
-  (`clipNear` 10, `shadowBias` 10, `pcfFactor` 2.0, `shadowMapFar` 5000)
-  assume a scene roughly a hundred times larger and must be set explicitly
-  (`clipNear: 0.1`, `shadowBias: 0.02`, `pcfFactor: 0.03`, `shadowMapFar:
-  60`, two cascades).
+- `balsam` is a build dependency of `rowplay-app` on each platform, as `rcc`
+  and `lrelease` are.
+- The role map from `validate_v3` is the source of the material roles of
+  the rigs at runtime. `validate_dressing` gives the roles of the dressing,
+  and `build.rs` writes them into `DressingScene.qml`. `build.rs` binds the
+  materials of the athlete (ADR 0026). The placeholder material of a pack
+  is not a colour source.
+- The components have no animations. Rust poses the athlete, and the Qt
+  animation system does not move the joints.
+- A change to an asset makes a rebuild necessary
+  (`cargo build -p rowplay-app`). The examination at start-up reports
+  contract errors but does not load geometry again.
+- The scene uses metres. The Qt Quick 3D defaults for `clipNear`,
+  `shadowBias`, `pcfFactor` and `shadowMapFar` are for a scene approximately
+  100 times larger. Set them explicitly.

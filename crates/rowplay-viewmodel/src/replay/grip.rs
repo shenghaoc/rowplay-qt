@@ -508,7 +508,7 @@ pub struct PolePivot {
     /// [`Self::most`].
     pub binding: [&'static str; 2],
     /// The clearance the bound holds: the closure's own least clearance at
-    /// pivot 0, or [`WRAP_MAX_PENETRATION`] inside the surface where that is
+    /// pivot 0, or `WRAP_MAX_PENETRATION` inside the surface where that is
     /// less deep, metres.
     pub bound: f64,
 }

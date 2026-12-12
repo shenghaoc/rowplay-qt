@@ -1,16 +1,14 @@
 # Baked venues
 
-The RowErg regatta basin, SkiErg alpine stadium and BikeErg velodrome as
-static glTF. They were baked from the pinned rowplay checkout (rowplay
-`011e830`, ADR 0005): **these are vendored assets with no in-repo
-generator** (ADR 0020). A native venue
-builder ported by reading `renderer3dEnvironment.ts` / `renderer3dVenueKit.ts`
-is future work (ADR 0020), not started.
+This directory contains the RowErg regatta basin, the SkiErg alpine stadium
+and the BikeErg velodrome as static glTF. The files come from one bake of
+the MIT venue builders of rowplay at `011e830` (ADR 0005). They are vendored
+assets, and this repository has no generator for them (ADR 0020).
 
 ## Files
 
-One `.glb` and one `.json` contract per sport per quality tier, plus the
-procedural maps:
+Each sport has one `.glb` file and one `.json` contract for each quality
+tier. The four tiers have different geometry.
 
 ```
 rowplay-venue-<sport>-<tier>.glb    sport = rower | skierg | bike
@@ -18,51 +16,44 @@ rowplay-venue-<sport>-<tier>.json   tier  = low | medium | high | ultra
 procedural/<map>-<size>.png
 ```
 
-Low/Medium/High/Ultra differ in geometry, so all four exist. Every file's
-size and SHA-256 are pinned in `crates/rowplay-app/tests/asset_hashes.rs`;
-a change to a venue asset is a reviewed, hand-made re-pin there and of its
-row in `ASSET_PROVENANCE.md`. The `"generator"` fields recorded inside the
-contracts name the removed baker: they are part of the pinned bytes and
-describe how the files were made, not something to run.
+`crates/rowplay-app/tests/asset_hashes.rs` pins the size and the SHA-256 of
+each file, and `ASSET_PROVENANCE.md` has a row for each file. To change a
+venue asset, review the change and update the pin and the row manually.
+
+The `source.generator` field of a contract is the name of the web baker. It
+is part of the pinned bytes. Do not try to run that baker.
 
 ## Contract JSON
 
-The sidecar is what the scene needs beyond geometry. `build.rs` reads it
-at build time: balsam generates the light materials from the GLB, and
-`build.rs` writes, beside balsam's component, a component whose properties
-carry the dark colours, vertex-colour flags and tier textures, and one
-`FileInstancing` table per instanced group (ADR 0020). Nothing reads the
-contract at run time.
+The contract holds the data that the scene must have in addition to the
+geometry. `build.rs` reads it at build time (ADR 0020). balsam generates the
+light materials from the GLB. `build.rs` writes a second component with the
+dark colours, the vertex-colour flags and the tier textures. It also writes
+one `FileInstancing` table for each instance group. The application does not
+read the contract at run time.
 
-- `materials`: every material name → type, light/dark base colour,
-  roughness/metalness, opacity, alpha mode, vertex-colour and depth-write
-  flags, and the texture bindings per slot. Set bindings name the vendored
-  Poly Haven derivative under `assets/replay/environments/`; procedural
-  bindings name a map under `procedural/`. Texture `repeat` is already
-  multiplied into the GLB's UVs (Qt Quick 3D textures carry no UV transform),
-  and the value stays recorded here for reference.
-- `instancing`: instance transforms (position, quaternion, scale) and optional
-  per-instance colour tints, keyed by the archetype node name. three.js would
-  write `EXT_mesh_gpu_instancing`, but balsam drops that extension silently
-  and Blender expands it, so instances travel here and the GLB holds one
-  archetype mesh per group.
-- `hidden`: names of meshes the web builds but hides (the generic infield
-  underlay the RowErg/SkiErg centre replaces); they are not in the GLB.
-- `environmentDetail`, `innerR` (22) and `outerR` (34): the web's tier detail
-  level and the course radii the venue is placed around.
-- `inventory` and `bounds`: structural facts asserted by the build-time drift
-  gate and the gate tests.
+| Key | Content |
+| --- | --- |
+| `materials` | For each material name: type, light and dark base colour, roughness, metalness, opacity, alpha mode, vertex-colour flag, depth-write flag and the texture binding of each slot |
+| `instancing` | For each archetype node name: instance transforms (position, quaternion, scale) and optional colour tints |
+| `hidden` | Names of meshes that the web builds but hides. They are not in the GLB. |
+| `environmentDetail` | The tier detail level of the web |
+| `innerR` (22), `outerR` (34) | The course radii that the venue surrounds |
+| `inventory`, `bounds` | Structure data that the build-time drift gate and the gate tests examine |
 
-## Naming convention
+- A `set` texture binding gives a Poly Haven derivative in
+  `assets/replay/environments/`. A `procedural` binding gives a map in
+  `procedural/`.
+- The UVs of the GLB already include the texture `repeat` value. The
+  contract keeps the value as a record.
+- balsam drops the `EXT_mesh_gpu_instancing` extension with no message, and
+  Blender expands it. Thus the contract holds the instances, and the GLB
+  holds one archetype mesh for each group.
 
-Every node and material is named `environment:<sport>:<thing>`, the web
-builder's names (`renderer3d.ts` / `renderer3dEnvironment.ts`), which the
-bake kept. The root node is
-`venue-<sport>-<tier>`. Instance groups keep the archetype node's name, and
-the contract's `instancing` keys are those names.
+## Names
 
-## Licence and provenance
-
-Baked from rowplay's MIT-licensed venue builders; rows are in
-`ASSET_PROVENANCE.md` and the byte pins in
-`crates/rowplay-app/tests/asset_hashes.rs`.
+- Each node and each material has the name `environment:<sport>:<thing>`,
+  from the web builder (`renderer3d.ts`, `renderer3dEnvironment.ts`).
+- The root node is `venue-<sport>-<tier>`.
+- An instance group has the name of its archetype node. The keys of
+  `instancing` are those names.

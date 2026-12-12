@@ -1,33 +1,22 @@
 # ADR 0021 — Use the reviewed CC0 Human Base Meshes snapshot for the replacement athlete
 
-Status: accepted (2026-09-27, explicit owner decision for Blender Phase 5.4).
+Status: accepted.
 
 ## Context
 
-The owner accepts Route 3A, the Phase 5.3 recommendation:
-replace the V4 adaptation by rebuilding from its already reviewed Blender
-Human Base Meshes v1.4.1 anatomical source. The Phase 5.2 athlete audit
-attributed the major
-proportion distortions to the adaptation; it did not establish that the
-CC0 base is inadequate. Phase 5.0–5.3 measurements remain the
-before-state.
-
-[ADR 0002](0002-gpl-3-licence-and-asset-provenance.md) says:
-
-> No downloaded human model, third-party character, scan, likeness, avatar
-> generator output or user image ever enters the repository.
-
-[ADR 0017](0017-athlete-contact-truth-and-hero-fit.md) requires an explicit
-provenance decision before incorporating a human source. This decision
-provides that authorization for one exact reviewed snapshot. Accepted ADRs
-0002, 0016 and 0017 retain their original bytes.
+[ADR 0002](0002-gpl-3-licence-and-asset-provenance.md) prohibits each
+downloaded human model, third-party character, scan, likeness,
+avatar-generator output and user image.
+[ADR 0017](0017-athlete-contact-truth-and-hero-fit.md) makes a provenance
+decision necessary before a human source enters the repository. The athlete
+is built from the anatomy of Blender Human Base Meshes v1.4.1, which is CC0.
 
 ## Decision
 
 ### One source exception
 
-Supersede the quoted prohibition **only for the snapshot identified below**,
-as the modelled source input of the replacement RowPlay-family athlete.
+This ADR supersedes the prohibition of ADR 0002 only for this snapshot, as
+the modelled source of the athlete.
 
 | Identity | Pin |
 | --- | --- |
@@ -42,88 +31,70 @@ as the modelled source input of the replacement RowPlay-family athlete.
 | Extraction source at that commit | `scripts/extract-replay-athlete-base-blender.py` |
 | Extraction script SHA-256 | `f7dc3af883f0a340ec2a9a6ac7cfd79cfc8e411dfd39056cf74a1e35e52f8764` |
 
-The snapshot retains the realistic male body and two eyes, applies one
-Multires level and removes the library layout. Verify its bytes against
-the Git object at the pinned commit before copying.
-Use those available bytes; do not download a different copy of the human.
-The pinned records identify the official upstream archive but record no
-verifiable archive SHA-256. No archive hash or new archive verification is
-claimed; the authorized input is the exact reviewed `.blend` above.
-The official Blender demo listing was rechecked on 2026-09-27 and still labels
-Human Base Meshes v1.4.1 CC0; this is licence-source verification, not a new
-anatomical input.
-
-This exception authorizes neither other members of the bundle nor another
-version or extraction. Arbitrary downloaded humans, MakeHuman/MPFB output,
-community morphs, clothing/hair packs, third-party textures, scans, likenesses,
-user images and future replacement humans still need a separate decision.
-New hair, clothing, footwear and detail work must be original and generic,
-with every input recorded separately. No new third-party texture is approved.
+- The snapshot keeps the realistic male body and two eyes, applies one
+  Multires level and removes the library layout.
+- The permitted input is this exact `.blend`. Do not download a different
+  copy of the human. No SHA-256 of the upstream archive is recorded.
+- The exception does not include other members of the bundle, a different
+  version or a different extraction.
+- These inputs must have a separate decision: other downloaded humans,
+  MakeHuman or MPFB output, community morphs, clothing and hair packs,
+  third-party textures, scans, likenesses, user images and a future
+  replacement human.
+- New hair, clothing, footwear and detail work must be original and
+  generic. Record each input separately. No new third-party texture is
+  approved.
 
 ### Licence and source ownership
 
-Record **CC0 anatomical base + MIT RowPlay modifications**, following the
-existing V4 provenance expression `MIT (rowplay) + CC0-1.0` (machine-readable
-`MIT AND CC0-1.0`). The unmodified anatomical source remains CC0; the owner
-does not acquire exclusive MIT ownership of it. New RowPlay modifications
-carry [the RowPlay MIT notice](../../LICENSES/MIT-rowplay.txt). Application,
-export and validation tooling remains GPL-3.0-or-later. Record each source,
-output and input in `ASSET_PROVENANCE.md` with its own path and hash.
+- The licence is a CC0 anatomical base with MIT RowPlay modifications:
+  `MIT (rowplay) + CC0-1.0`, and `MIT AND CC0-1.0` in machine-readable
+  form.
+- The anatomical source stays CC0 where it is not changed. The owner has
+  no exclusive MIT ownership of it.
+- The RowPlay modifications have
+  [the RowPlay MIT notice](../../LICENSES/MIT-rowplay.txt).
+- The application, export and validation tooling is GPL-3.0-or-later.
+- `ASSET_PROVENANCE.md` records each source, output and input with its own
+  path and hash.
 
-Use [ADR 0016](0016-authored-overcast-lighting.md)'s modelled route: the
-reviewed, committed `.blend` stores the final anatomy, bone/helper placement
-and weights. A deterministic exporter validates and exports it; a Python
-human-body generator or V4's segment retargeting is not its sculpt authority.
-Ordinary app builds consume committed outputs through Qt Balsam and do not
-require Blender. Give the replacement a distinct identity and preserve the
-immutable V4 audit inputs; stop converting/packaging V4 when the replacement
-becomes runtime-active, unless an explicit runtime dependency remains.
+The athlete is a modelled asset
+([ADR 0016](0016-authored-overcast-lighting.md)). The committed `.blend`
+holds the final anatomy, the bone and helper positions and the skin
+weights. A deterministic exporter validates and exports it. A Python body
+generator is not the sculpt authority. An application build uses the
+committed outputs through balsam and does not run Blender.
 
-### Approved scope and budget
+### Budget and scope
 
-Phase 5.4 is authorized. The owner approves a **60,000 exported-triangle
-target and 75,000 hard ceiling** for the complete runtime athlete GLB:
-body, head, hands, eyes, hair, clothing, footwear and every detail part.
-Attribute-seam duplicates do not add triangles. The exporter must reject
-more than 75,000; 60,001–75,000 requires a measured justification in the PR.
-The recommendation's regional allocation is guidance, not independent hard
-caps or minimums. Report the actual allocation and inspect deformation loops.
-
-Reuse authoritative Rust replay semantics, stroke timing, the motion graph,
-the 225-float frame, sport phases, equipment truth, contact-target ownership,
-the 19 semantic bone names/hierarchy/roles, the 32 helper roles/hierarchy,
-the three-joint digit-chain concept, the contact solver structure and the
-Phase 5.1/5.2 instruments. Re-derive bone transforms, helper pivots/geometry,
-digit lengths, closure calibration/limits where needed, all skin weights and
-palm/contact calibration against the actual final anatomy. Final weights
-belong in the `.blend`; the recommendation's reference to deterministic
-scripted weight generation does not authorize carrying over V4's method.
-
-Accept native Qt deformation and material presentation before final contact
-calibration, then require actual-skin acceptance for RowErg, SkiErg and
-BikeErg. Helper counts alone cannot accept contact. A measured need to change
-the protected semantic skeleton, frame or runtime deformation/contact
-ownership requires a separate architectural decision, not compensation.
-
-Keep the corrected Phase 5.0 seat/pelvis baseline and equipment fixed. This
-decision authorizes no shell reshape, cockpit widening, seat/rail/stretcher
-movement, rigger fit, change to the 7.8 m shell, Phase 6 hero fit or Phase 7
-water work. Record fit mismatches for Phase 6 after the athlete is frozen.
-Route 4 remains available only on a further owner choice; do not invoke it
-automatically if an authoring iteration is insufficient.
+- The full athlete GLB has a target of 60,000 exported triangles and a
+  hard limit of 75,000. The count includes the body, head, hands, eyes,
+  hair, clothing, footwear and each detail part.
+- Duplicates at attribute seams do not add triangles.
+- The exporter rejects more than 75,000 triangles. A count from 60,001 to
+  75,000 must have a measured justification in the pull request.
+- The athlete keeps these contracts:
+  - the replay semantics and the stroke timing in Rust
+  - the frame ([ADR 0025](0025-deformation-block-in-the-frame.md))
+  - the sport phases, the equipment truth and the owner of each contact
+    target
+  - the names, hierarchy and roles of the 19 semantic bones
+  - the roles and hierarchy of the 32 helpers
+  - the digit chains of three joints
+- These values are derived again on the final anatomy: the bone
+  transforms, the helper pivots and geometry, the digit lengths, the
+  closure limits, all skin weights and the palm and contact calibration.
+- Contact acceptance is on the skin, for the RowErg, the SkiErg and the
+  BikeErg. Helper counts do not accept contact.
+- A change to the semantic skeleton, the frame or the owner of deformation
+  or contact must have a separate architectural decision.
+- This ADR permits no change to the shell, the cockpit, the seat, the
+  rails, the stretcher or the riggers. Those belong to
+  [the hero fit](../hero-fit.md).
 
 ## Consequences
 
-The Phase 5.3 owner checkpoint is satisfied. Phase 5.4 is authorized, not
-accepted or complete. Implement it as a `gh-stack`: this decision with the
-authored athlete and its runtime integration first, final contact acceptance
-after. No commit may incorporate the CC0 source without this decision: it
-lands in the commit that first brings the source in. (The stack first
-carried the decision alone, as a documentation-only layer; on 2026-12-07 the
-owner folded it into the athlete's commit, so that fewer commits land on
-`main`.) The owner retains the decision to merge the stack.
-
-All other source prohibitions and the Phase 5–7 sequence remain in force.
-V4 and the old evidence remain reproducible. New measurements must identify
-the final asset, source, exact instrument and Cargo artifacts, and renderer
-state; neither historical audit success nor this decision accepts a new skin.
+- No commit can bring in the CC0 source without this decision.
+- All other source prohibitions of ADR 0002 stay in force.
+- A new measurement must identify the asset, the source, the instrument
+  and the renderer state. This ADR does not accept a skin.

@@ -5,7 +5,7 @@
 //! contacts (`stroke`, ADR 0022's amendment of 2026-12-10). The RowErg and
 //! the BikeErg sample no clip: the step's rig pose
 //! ([`rowplay_core::replay::rig_pose`]) says where the pelvis, hands and
-//! feet go ([`rig_targets`]) and how the trunk and feet are held
+//! feet go ([`rig_targets`](crate::replay::pose::rig_targets)) and how the trunk and feet are held
 //! ([`BodyPose`]), and this module poses the athlete's own skeleton from
 //! that through its bone roles:
 //!
@@ -18,7 +18,7 @@
 //!    On the BikeErg the trunk then hinges forward at the hips when the
 //!    athlete's arms are too short for the bar ([`BIKE_REFERENCE_EXTENSION`]).
 //! 2. **The legs and the arms.** Each closes on its contact with an
-//!    analytic two-bone solve ([`solve_limb`]). The elbow or knee flexes
+//!    analytic two-bone solve (`solve_limb`). The elbow or knee flexes
 //!    about its own hinge, read from the rest skeleton, inside its normal
 //!    range ([`ELBOW_FLEXION`], [`KNEE_FLEXION`]); a pole says which way
 //!    the joint points; the hand or foot keeps the world orientation its

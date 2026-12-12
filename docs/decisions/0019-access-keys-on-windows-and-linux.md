@@ -1,187 +1,146 @@
 # ADR 0019 — Access keys on Windows and Linux: per-language letters, the style's own handling
 
-Status: accepted (2026-12-02), phase 1 of #104: the infrastructure, the
-menus and the dialogs. The screens' push buttons and the settings rows are
-phase 2. Refines ADR 0015 decision 2: one property of the style's own label
-is set, and nothing the style draws is replaced. The catalogues are
-maintained directly (ADR 0020), and the per-language letters and the
-contexts below are the rules a reviewer applies.
+## Status
+
+Accepted. The menus and the dialogs have access keys. Access keys for the
+push buttons of the screens and for the settings rows are tracked in #104.
 
 ## Context
 
-Issue #104 holds the design. Windows and KDE expect access keys (mnemonics)
-on labelled controls and in menus: Alt+letter acts, and the letter is
-underlined while Alt is held. macOS has none. The web runs in a browser and
-has no access keys. Studio is macOS only, so neither reference carries a
-letter, and every string here is a web locale key with no `&`. The letters
-differ per language, because each letter has to occur in its own word and be
-unique where it acts.
+Windows and KDE give an access key to a labelled control and to a menu
+item. Alt+letter operates the control, and the letter has an underline
+while Alt is down. macOS has no access keys. The letters are different in
+each language, because a letter must occur in its word and must be unique
+where it operates.
 
-#104 was written against the shared controls of ADR 0013 (`PushButton`,
-`AppMenuItem`), which drew their own `Label`. ADR 0015 deleted them, and the
-controls are now the style's. What Qt does with a `&` in a stock control was
-read from the sources (qtdeclarative and qtbase). Nine qtdeclarative files
-are byte-identical at v6.11.2, which CI pins, and v6.11.3, the local install:
-`qquickabstractbutton.cpp`, `qquickmnemoniclabel.cpp`, `qquickiconlabel.cpp`,
-`qquickmenu.cpp`, `qquickmenuitem.cpp`, `qquickpopup.cpp`, `qquickoverlay.cpp`,
-`qquickshortcutcontext.cpp` and `qquickdialogbuttonbox.cpp`.
+These facts come from the Qt sources (qtdeclarative and qtbase):
 
-- **The binding.** `QQuickAbstractButton::setText` takes
-  `QKeySequence::mnemonic(text)` as the button's shortcut. While the button
-  is visible and enabled it is grabbed as a window shortcut, so Alt+letter
-  clicks it. `QQuickShortcutContext` passes a shortcut only in the active
-  window, and not to an item behind a modal popup or one that closes on
-  Escape. The popup's own items still get it.
+- **Binding.** `QQuickAbstractButton::setText` uses
+  `QKeySequence::mnemonic(text)` as the shortcut of the button. While the
+  button is visible and enabled, Alt+letter clicks it.
+- **Scope.** `QQuickShortcutContext` passes a shortcut only in the active
+  window. It does not pass a shortcut to an item behind a modal popup. The
+  items of the popup get the shortcut.
 - **macOS.** `QKeySequence::mnemonic` returns an empty sequence on Apple
-  platforms (`qt_sequence_no_mnemonics` starts true there; qtbase 6.11.2),
-  so nothing is bound. The label would still drop the `&`.
-- **The underline.** Every style used here (Fusion, FluentWinUI3, the
-  Windows style, Basic) draws a button's and a menu item's text through
-  `IconLabel`, whose label is a `MnemonicLabel`. It hides the `&`, and
-  underlines the next letter while its `mnemonicVisible` is true. That
-  property starts true, and nothing in Qt sets it, so the underline is
-  always on. With it false, a `(&X)` suffix is dropped entirely, the
-  bracket included, and an inline `&` is only hidden.
-- **Menus.** An open `Menu` clicks the item whose letter is pressed with
-  no modifier (`QQuickMenu::keyPressEvent`). The Alt key closes it when
-  mnemonics are on, to hand Alt to a menu bar.
-- **Dialogs.** A `Dialog` is a popup: it takes every key while open and
-  focuses its button box, and its standard buttons are the style's
-  `Button`s.
+  platforms. Thus Qt binds nothing there.
+- **Underline.** Fusion, FluentWinUI3 and Basic draw the text of a button
+  through `IconLabel`, and the text of a menu item through
+  `MenuItemIconLabel`, a subclass of `IconLabel`. In the two types the
+  label is a `MnemonicLabel`. `MenuItemIconLabel` also shows the shortcut
+  of the action of the item. The label hides the `&` and underlines the next letter
+  while `mnemonicVisible` is true.
+  - `mnemonicVisible` starts true, and Qt never changes it. Thus the
+    underline always shows.
+  - With `mnemonicVisible` false, the label removes a `(&X)` suffix fully.
+    It only hides an inline `&`.
+- **Menus.** An open `Menu` clicks the item whose letter the user presses
+  with no modifier (`QQuickMenu::keyPressEvent`). The Alt key closes the
+  menu.
+- **Dialogs.** A `Dialog` is a popup. It gets each key while it is open,
+  and its standard buttons are `Button` controls of the style.
 
-So the style already strips, underlines and binds. What it does not do is
-wait for Alt.
+Thus the style hides the `&`, underlines the letter and binds Alt+letter.
+It does not make the underline conditional on Alt.
 
 ## Decision
 
-1. **The letters are data in the catalogues.** Each access key (a message
-   id) has one letter per language, for all six, carried as
-   a parallel id per key, `desktop.mnemonic.<key>`, in every
-   catalogue:
+1. **The letters are data in the catalogues.** Each access key has one
+   `desktop.mnemonic.<key>` id in each of the six catalogues, with one
+   letter for each language.
    - en, de, es and fr put `&` before the first occurrence of the letter,
-     in either case (`&Replay`, `Ab&melden`).
-   - zh and ja append the Windows suffix with the uppercase Latin letter
-     (`重放(&R)`).
-   - A `&` already in the text is doubled (`&Account && data`).
-   - A `{name}` placeholder is skipped: the letter is marked at its first
-     occurrence outside the placeholders (`A&bout {app}`), so the marker
-     never lands in text the app substitutes.
-   - The letter must be ASCII alphanumeric, the key a message id in the
-     catalogues, the language one of the six, and the letter must occur
-     in its string outside its placeholders; a violation is a defect the
-     review catches (`i18n/README.md`).
-   - The ids they mark stay as they are; the access ids are ids of their
-     own.
-2. **QML asks with `Tr.m(id)`.** It returns the access text on Windows and
-   Linux, and the plain text on macOS (`Tr.accessKeys`), so macOS never sees
-   a `&`. `Accessible.name` keeps `Tr.t(id)`, so a screen reader hears the
-   word, not the marker.
-3. **The style does the rest.** Access texts go on stock controls only: the
-   application menu's `MenuItem`s, the sort menu's, and the dialogs'
-   standard buttons, renamed as each dialog opens. Nothing draws its own
-   underline or binds its own Alt+letter.
-4. **Dialog buttons underline only while Alt is held.** `AccessKeyCues`, a
-   `QtObject` beside each dialog, follows Alt on the dialog's popup item and
-   binds each footer button's `MnemonicLabel.mnemonicVisible` to it.
-   - This is the bounded touch that refines ADR 0015 decision 2. One
-     property of the style's own label is set, the label is found by that
-     property, and in a style with no such label nothing happens.
-   - Alt is read with `Keys` attached to the popup item, which every key
-     the focused button leaves reaches. An unhandled `ShortcutOverride`
-     stays unaccepted there, so the Alt+letter shortcut still fires.
-   - The cue is reset when the dialog opens or closes and when the
-     application loses the keyboard (Alt+Tab).
-5. **Two exceptions keep Qt's always-on underline.**
-   - **Menus.** An open menu takes its letters without Alt, and Alt closes
-     it, so the letter is what you press there, not a hint. Windows shows a
-     menu's letters when the menu was opened from the keyboard; telling a
-     keyboard open from a mouse open is not worth the code.
-   - **zh and ja.** With the underline off, the label drops the whole
-     `(R)`, so a button would change width each time Alt is pressed. On
-     Windows that bracket is always shown.
-6. **The contexts.** An access key acts within a
-   window, a dialog or an open menu, so a letter has to be unique there.
-   The contexts:
-   - the application menu: Dashboard, Search, Reload, Account & data,
-     About;
-   - the sort menu: date, distance, time, pace, power, read from
-     `rowplay_viewmodel::library::sort_fields`;
-   - the logout dialog: Log out, Cancel;
-   - the About dialog: Dismiss. Its Open log folder button is content,
-     not a standard button, and gets its letter with the screens' buttons
-     in phase 2.
-   Its tests fail on any of these:
-   - a letter that is not in its string, in any language;
-   - two keys of one context with one letter;
-   - a key with letters in some languages only;
-   - a `Tr.m` id that is not listed;
-   - a `Shortcut` that takes Alt+letter or names `AltModifier`.
-7. **Existing bindings stay.**
-   - Back is Alt+Left (`StandardKey.Back`), not a letter.
-   - The replay's keys carry no Alt: Space, Left and Right with or
-     without Shift, `[`, `]`, Home and `0`. They act only while the replay
-     is shown, where no access key exists yet. The shell's own chords are
-     Ctrl+1, F9 and Escape.
-   - The `StandardKey`s used (Find, Refresh, Preferences, Quit, Close) have
-     no Alt+letter binding on Windows or KDE.
-   - The test in decision 6 keeps it so.
+     in upper or lower case (`&Replay`, `Ab&melden`).
+   - zh and ja add the uppercase Latin letter in brackets at the end
+     (`重放(&R)`), as Windows does.
+   - A `&` that is part of the text becomes `&&` (`&Account && data`).
+   - The letter is at its first occurrence that is not in a `{name}`
+     placeholder (`A&bout {app}`). Thus the marker is never in text that
+     the application replaces.
+   - The letter must be an ASCII letter or digit, and it must occur in
+     its string.
+   - Each key must have a letter in each of the six languages.
+   - The plain id of the key does not change.
+2. **QML uses `Tr.m(id)`.** `Tr.m` returns the access text on Windows and
+   Linux, and the plain text on macOS (`Tr.accessKeys`). Thus macOS never
+   gets a `&`. `Accessible.name` uses `Tr.t(id)`, thus a screen reader
+   says the word and not the marker.
+3. **The style does the other work.** Only stock controls get an
+   access text. No component draws its own underline or binds its own
+   Alt+letter.
+4. **A dialog button shows the underline only while Alt is down.** Each
+   dialog has an `AccessKeyCues` object. This is the behaviour of Windows
+   and KDE.
+   - `AccessKeyCues` binds `mnemonicVisible` of the label of each footer
+     button to the state of Alt. It finds the label by that property. If a
+     style has no such label, nothing occurs.
+   - It reads Alt with `Keys` on the popup item of the dialog. An
+     unhandled `ShortcutOverride` stays not accepted there, thus the
+     Alt+letter shortcut continues to operate.
+   - It sets the Alt state to off when the dialog opens or closes, and
+     when the application becomes inactive (Alt+Tab).
+   - This is the only change to a control of the style (ADR 0015). The
+     application replaces nothing.
+5. **Two cases keep the underline that always shows.**
+   - **Menus.** An open menu accepts its letters without Alt, and Alt
+     closes it. Thus the letter is the key that the user presses there.
+   - **zh and ja.** With the underline off, the label removes the full
+     `(R)`. The width of the button then changes each time the user
+     presses Alt. Windows always shows that bracket.
+6. **A letter is unique in its context.** An access key operates in a
+   window, a dialog or an open menu. These contexts have access keys:
+
+   | Context | Keys |
+   |---|---|
+   | Application menu | Dashboard, Search, Reload, Account & data, About |
+   | Sort menu | date, distance, time, pace, power, from `rowplay_viewmodel::library::sort_fields` |
+   | Logout dialog | Log out or Delete my cached data (the dialog shows one of them), Cancel |
+   | About dialog | Dismiss |
+
+   The Open log folder button of the About dialog is content and has no
+   access key.
+7. **No shortcut uses Alt+letter.**
+   - Back is Alt+Left (`StandardKey.Back`), which is not a letter.
+   - The replay keys have no Alt: Space, Left and Right with or without
+     Shift, `[`, `]`, Home and `0`.
+   - The other shortcuts of the window are Ctrl+1, F9 and Escape.
+   - The `StandardKey` values in use (Find, Refresh, Preferences, Quit,
+     Close) have no Alt+letter binding on Windows or KDE.
+8. **The reviewer applies rules 1, 6 and 7.** Maintainers edit the
+   catalogues by hand (ADR 0020), and no automatic test examines the
+   letters. These are defects:
+   - a letter that is not in its string
+   - two keys with the same letter in one context
+   - a key with letters in some languages only
+   - a `Tr.m` id that has no `desktop.mnemonic` entry
+   - a `Shortcut` that uses Alt+letter
 
 ## Consequences
 
-- Windows and Linux get Alt+letter on both menus and both dialogs, with the
-  letter shown the way each desktop shows it. macOS is unchanged: `Tr.m` is
-  `Tr.t` there.
-- About is an item of the Windows and Linux application menu too ("About
-  {app}", a supplement id), so it has a letter there: B in en, zh, ja and
-  de, because Account & data has A.
-- Every key in the table needs a letter checked by a speaker of the
-  language. en, zh and ja reuse the English letter. de, es and fr were
-  chosen for this change and are listed in its pull request for review.
-- When the web renames a key, the `desktop.mnemonic.<key>` id is renamed
-  with it.
-- Phase 2 adds the screens' push buttons and the settings rows. A row's
-  letter sits in its label and acts on its control, KDE's buddy pattern;
-  Qt Quick has no buddy, so each row binds its letter with a `Shortcut`.
-  Phase 2 also has to handle Alt while a menu is open: the Alt press closes
-  the menu, and the letter then reaches the window's shortcuts.
-- The gate walk's keyboard contract checks all of it in a real window
-  (20 lines, `ACCESS_KEY_CONTRACT` in `qml_runtime_gate.rs`): each menu
-  letter acts, each dialog's underline is hidden at rest, shown with Alt
-  and hidden again on release, and each dialog letter acts. The logout
-  dialog's Cancel is pressed, never Log out, which deletes the cached
-  workouts, the replay data and the stored token.
-  On macOS the test requires the contract to report access keys off. The
-  contract needs an active window, so it runs offscreen and on a display
-  with a window manager, not on CI's bare Xvfb.
-
-## What was checked where (2026-12-02, and after the rebase on 2026-12-05)
-
-- **Linux, Xvfb with a window manager (openbox), and offscreen:** the gate
-  walk with the access-key contract, all 19 lines ok, and all 20 after the
-  rebase onto `main` added About to the application menu. On Xvfb without a
-  window manager the window is never active, so shortcuts cannot fire and
-  the contract reports itself skipped, as the rest of the keyboard contract
-  does. CI's Linux jobs run that way, so on a pull request the contract is
-  skipped there.
-- **CI's nightly:** the macOS and Windows App legs run the gate offscreen,
-  where the window is active. On Windows the contract runs; on macOS the
-  test requires it to report access keys off.
-  - The first nightly on this change passed on macOS and failed the sort
-    menu's letters on Windows.
-  - The cause was the gate's timing, not the access keys: it opened the
-    sort menu while About was still in FluentWinUI3's exit transition,
-    which takes focus back from the menu when it ends (bridge notes,
-    "Platforms and tooling").
-  - Reproduced on Linux with `QT_QUICK_CONTROLS_STYLE=FluentWinUI3`. The
-    gate now reopens each menu before pressing its letter, and counts the
-    item's `triggered`, so the active field's line cannot pass
-    without a trigger. Reverting that failed the sort menu's lines in
-    FluentWinUI3 again; after the rebase a quick walk in FluentWinUI3
-    passed all 20 lines.
-- **KDE Plasma, natively:** not done in this change. The Fedora 44 Plasma
-  host was not reachable from the session that wrote it. The pull request
-  gives the steps.
-- **Windows:** in #81, with the rest of the Windows checks.
-- **Mutation:** removing one `Tr.m`, or the cue's binding, failed the
-  contract by name. Each of the i18n checks was driven to fail by a
-  deliberately wrong row.
+- Windows and Linux have Alt+letter on the two menus and the two dialogs.
+  On macOS, `Tr.m` is the same as `Tr.t`.
+- The application menu of Windows and Linux contains About. Its letter is
+  B in en, zh, ja and de, because Account & data has A.
+- A speaker of the language must examine each letter. en, zh and ja use
+  the English letter.
+- If an id gets a new name, its `desktop.mnemonic.<key>` id gets the same
+  new name.
+- The gate walk examines the keys in a real window
+  (`ACCESS_KEY_CONTRACT` in `crates/rowplay-app/tests/qml_runtime_gate.rs`).
+  - Each menu letter must operate its item.
+  - The underline of each dialog must show with Alt down only. A zh or
+    ja text keeps its `(X)` underlined (`AccessKeyCues.qml`). The
+    contract runs in each language.
+  - Each dialog letter must operate its button. The walk presses Cancel
+    in the logout dialog and never Log out, which deletes the cached
+    workouts, the replay data and the stored token.
+  - On macOS, the walk must report that access keys are off.
+  - The contract must have an active window. It runs offscreen and on a
+    display with a window manager. On Xvfb with no window manager, the
+    walk reports that it skipped the contract. The Linux jobs of CI run
+    that way.
+  - The walk opens each menu again before it presses a letter. In
+    FluentWinUI3, a popup that closes gets focus back from the menu at the
+    end of its exit transition.
+- For a settings row, the letter is in the label and must operate the
+  control. Qt Quick has no buddy, thus each row needs a `Shortcut`.
+- While a menu is open, Alt closes the menu and the letter then goes to
+  the shortcuts of the window. The work in #104 must include this case.

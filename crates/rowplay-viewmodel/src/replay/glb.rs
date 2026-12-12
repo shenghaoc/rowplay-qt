@@ -2,12 +2,12 @@
 //! The replay assets' glTF reader and the V3 contract (web
 //! `renderer3dAssets.ts`).
 //!
-//! Every `.glb` is read with gltf-rs ([`read`]): the container, the JSON and
+//! Every `.glb` is read with gltf-rs (`read`): the container, the JSON and
 //! the glTF 2.0 schema checks are the crate's, so an index out of range or a
 //! missing required property is refused before any contract looks at the
-//! file. The contracts read the typed document; [`Node`] is the node view
-//! they share, and [`dense`] the one bounds-checked read of an accessor's
-//! bytes from the embedded binary chunk. [`read`] also refuses a node graph
+//! file. The contracts read the typed document; `Node` is the node view
+//! they share, and `dense` the one bounds-checked read of an accessor's
+//! bytes from the embedded binary chunk. `read` also refuses a node graph
 //! that is not a forest, so every contract walks the one validated graph.
 //!
 //! [`validate_v3`] validates exactly what `collectReplayAssetTemplateLibrary`
