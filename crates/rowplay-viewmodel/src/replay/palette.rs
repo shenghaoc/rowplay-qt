@@ -6,7 +6,9 @@
 //! binds these strings and contains no palette hex literal.
 
 use rowplay_core::models::Sport;
-use rowplay_core::replay::theme::{COLORS_DARK, COLORS_LIGHT, venues_dark, venues_light};
+use rowplay_core::replay::theme::{
+    COLORS_DARK, COLORS_LIGHT, track_dark, track_light, venues_dark, venues_light,
+};
 
 fn canvas(dark: bool) -> &'static rowplay_core::replay::theme::CanvasColors {
     if dark { &COLORS_DARK } else { &COLORS_LIGHT }
@@ -97,6 +99,20 @@ pub fn safety(sport: Sport, dark: bool) -> &'static str {
     venue.safety
 }
 
+/// Returns the paint of the BikeErg track as JSON for `BikeCourse.qml`.
+#[must_use]
+pub fn track_colors(dark: bool) -> serde_json::Value {
+    let track = if dark { track_dark() } else { track_light() };
+    serde_json::json!({
+        "timber": track.timber,
+        "blueBand": track.blue_band,
+        "black": track.black,
+        "red": track.red,
+        "blue": track.blue,
+        "white": track.white,
+    })
+}
+
 /// Returns the position of the key light from its target, in metres. The
 /// scene points a `DirectionalLight` from this offset at the shadow target.
 #[must_use]
@@ -147,6 +163,23 @@ pub fn sun_azimuth_degrees(sport: Sport) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_track_paint_is_the_webs() {
+        let light = track_colors(false);
+        let dark = track_colors(true);
+        for (key, light_value, dark_value) in [
+            ("timber", "#dbc09a", "#e6cfa8"),
+            ("blueBand", "#7db6cc", "#2c5a6e"),
+            ("black", "#1d1d1f", "#2a2a2c"),
+            ("red", "#c63f38", "#e9685e"),
+            ("blue", "#2f7298", "#5fa4c4"),
+            ("white", "#f4f2eb", "#dfe7e8"),
+        ] {
+            assert_eq!(light[key], light_value, "{key}");
+            assert_eq!(dark[key], dark_value, "{key}");
+        }
+    }
 
     #[test]
     fn the_foam_is_the_webs() {

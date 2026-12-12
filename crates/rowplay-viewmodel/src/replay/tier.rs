@@ -74,7 +74,6 @@ fn high_sets(sport: Sport) -> Vec<&'static str> {
             "brushed-concrete-2",
             "concrete-floor-painted",
             "brown-planks-03",
-            "wood-floor",
         ],
     }
 }
@@ -119,8 +118,8 @@ mod tests {
         assert_eq!(ultra_sets(Sport::Rower).len(), 8);
         assert_eq!(high_sets(Sport::Skierg).len(), 4);
         assert_eq!(ultra_sets(Sport::Skierg).len(), 5);
-        assert_eq!(high_sets(Sport::Bike).len(), 4);
-        assert_eq!(ultra_sets(Sport::Bike).len(), 4);
+        assert_eq!(high_sets(Sport::Bike).len(), 3);
+        assert_eq!(ultra_sets(Sport::Bike).len(), 3);
     }
 
     #[test]

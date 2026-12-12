@@ -42,6 +42,7 @@ pub mod rowing_shell;
 pub mod ski_pole;
 pub mod stroke_clip;
 pub mod tier;
+pub mod velodrome;
 pub mod venue;
 pub mod venue_runtime;
 pub mod water;

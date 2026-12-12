@@ -198,21 +198,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "507717de6130d18c2c057ffbc4ae1575a32a5ea26e338deff6827032c4d5399f",
     ),
     (
-        "environments/wood-floor/wood-floor-diffuse-512.jpg",
-        74574,
-        "763103fd5fb60cc18b1f3764bff98fbb666ab0c74512ec90f8f12626f59cb50e",
-    ),
-    (
-        "environments/wood-floor/wood-floor-normal-gl-512.jpg",
-        26004,
-        "0096fb6be668196d968459efd93cd482e16a6f62fd8b86807346930fb6a58613",
-    ),
-    (
-        "environments/wood-floor/wood-floor-roughness-512.jpg",
-        66641,
-        "6a639e0d23c6133df3a7906a8aa0ebdadfe9dba0472221dc21d7dc16fe2bcdc4",
-    ),
-    (
         "rowplay-rigs-v3.glb",
         733864,
         "31418f4808b30fa786830129b0b637fc025b6e5ddbb539d848fc8cab74806925",

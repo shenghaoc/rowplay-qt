@@ -292,6 +292,54 @@ const VENUES_DARK_BIKE: VenuePalette = VenuePalette {
     safety_light: "#e8e3d8",
 };
 
+/// Paint of the BikeErg track. The values are the web's course palette
+/// (`renderer3d.ts`, `SPORT_PROFILES`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TrackPalette {
+    /// Timber tint. The plank map makes it darker.
+    pub timber: &'static str,
+    /// Blue band.
+    pub blue_band: &'static str,
+    /// Measuring line and finish line.
+    pub black: &'static str,
+    /// Sprinters' line and pursuit lines.
+    pub red: &'static str,
+    /// Stayers' line and lane dashes.
+    pub blue: &'static str,
+    /// Finish band, 200 m line and outside trim.
+    pub white: &'static str,
+}
+
+const TRACK_LIGHT: TrackPalette = TrackPalette {
+    timber: "#dbc09a",
+    blue_band: "#7db6cc",
+    black: "#1d1d1f",
+    red: "#c63f38",
+    blue: "#2f7298",
+    white: "#f4f2eb",
+};
+
+const TRACK_DARK: TrackPalette = TrackPalette {
+    timber: "#e6cfa8",
+    blue_band: "#2c5a6e",
+    black: "#2a2a2c",
+    red: "#e9685e",
+    blue: "#5fa4c4",
+    white: "#dfe7e8",
+};
+
+/// Light paint of the BikeErg track.
+#[must_use]
+pub fn track_light() -> &'static TrackPalette {
+    &TRACK_LIGHT
+}
+
+/// Dark paint of the BikeErg track.
+#[must_use]
+pub fn track_dark() -> &'static TrackPalette {
+    &TRACK_DARK
+}
+
 /// Light venue palette for a sport.
 #[must_use]
 pub fn venues_light(sport: Sport) -> &'static VenuePalette {
