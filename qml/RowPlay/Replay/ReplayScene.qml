@@ -269,6 +269,9 @@ Item {
                                                  : SceneEnvironment.Medium
             tonemapMode: SceneEnvironment.TonemapModeFilmic
             exposure: 1.0
+            // Specular anti-aliasing stops the sparkle on the riggers of
+            // the rower. `tier.rs` sets it.
+            specularAAEnabled: scene.ts ? scene.ts.specularAa : false
             // A light probe with a `SkyMaterial` prevents the draw of the
             // background, also with no image in it (Qt 6.12.1).
             lightProbe: Replay.sportIndex === 0 ? null : skyProbe
@@ -1664,6 +1667,7 @@ Item {
         console.log("replay tier " + tierTag + ": msaa="
                     + scene.environment.antialiasingMode
                     + " aaQuality=" + scene.environment.antialiasingQuality
+                    + " specularAA=" + scene.environment.specularAAEnabled
                     + " shadow=" + keyLight.castsShadow)
         console.log("replay textures " + sportTag + " " + tierTag + ":", sets.length, "sets",
                     sets.length > 0 ? sets.join(",") : "(none)")
