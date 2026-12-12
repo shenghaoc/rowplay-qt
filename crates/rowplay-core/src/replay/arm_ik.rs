@@ -315,8 +315,10 @@ impl ArmIk {
         // Swivel 0 is the thorax down direction across the axis. It is the
         // thorax back direction if the arm points straight down or up.
         let thorax = goal.thorax;
-        let down = across(thorax.y * -1.0, axis)
-            .or_else(|| across(thorax.x * -1.0, axis))
+        let down = (-thorax.y)
+            .reject_from_normalized(axis)
+            .try_normalize()
+            .or_else(|| (-thorax.x).reject_from_normalized(axis).try_normalize())
             .expect("the thorax's down and back are not both along one line");
         let out = down.cross(axis);
         Ok(ArmIk {
@@ -954,13 +956,6 @@ impl Harmonic2 {
 /// Returns `angle` wrapped into [−π, π).
 fn wrapped(angle: f64) -> f64 {
     (angle + PI).rem_euclid(TAU) - PI
-}
-
-/// Returns the unit part of `vector` across the unit `axis`, if there is one.
-fn across(vector: DVec3, axis: DVec3) -> Option<DVec3> {
-    let rest = vector + axis * (-vector.dot(axis));
-    let len = rest.length();
-    (len > 1e-9).then(|| rest * (1.0 / len))
 }
 
 #[cfg(test)]

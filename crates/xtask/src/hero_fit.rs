@@ -18,7 +18,7 @@ use rowplay_viewmodel::replay::anchors::{ROW_SEAT_CARRIAGE, clone_position};
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{BodySolver, JointPose, skin_locals};
 use rowplay_viewmodel::replay::equipment::{
-    oar_rotations, oar_rotations_from_yaws, quat_mul, rotate_vec, rower_seat_position,
+    oar_rotations, oar_rotations_from_yaws, quat_mul, rower_seat_position,
 };
 use rowplay_viewmodel::replay::glb::{MeshTriangles, node_triangles};
 use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
@@ -495,7 +495,7 @@ fn face_toward_feet(mesh: &MeshTriangles) -> (V3, f64) {
         .into_values()
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .unwrap_or((0.0, DVec3::splat(f64::NAN)));
-    let normal = sum * (1.0 / sum.dot(sum).sqrt());
+    let normal = sum.normalize();
     let offset = mesh
         .positions
         .iter()
@@ -639,10 +639,7 @@ fn world(athlete: &Athlete, locals: &[JointPose]) -> Vec<(DQuat, V3)> {
             None => (rotation, translation),
             Some(parent) => {
                 let (turn, origin) = place(parent, athlete, locals, placed);
-                (
-                    quat_mul(turn, rotation),
-                    (origin + rotate_vec(turn, translation)),
-                )
+                (quat_mul(turn, rotation), (origin + (turn * translation)))
             }
         };
         placed[at] = Some(value);
@@ -779,7 +776,7 @@ fn pose_with(rig: &Rig, step: u32, keep: Option<&[bool]>) -> Result<Pose> {
                 .fold(DVec3::ZERO, |sum, (&joint, &weight)| {
                     let bound = binds[joint].transform_point3(vertex);
                     let (turn, origin) = joints[joint];
-                    sum + (rotate_vec(turn, bound) + origin) * weight
+                    sum + ((turn * bound) + origin) * weight
                 })
         })
         .collect();
@@ -1336,7 +1333,7 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     let oar = |name: &str, side: usize| {
         let (turn, index) = [(left_oar, 1), (right_oar, 0)][side];
         let pin = DVec3::from_array(clone_position("equipment:row:oar-rig", index).map(f64::from));
-        rig.vertices(&format!("{OAR}{name}"), |v| pin + rotate_vec(turn, v))
+        rig.vertices(&format!("{OAR}{name}"), |v| pin + (turn * v))
     };
     // The oar rig in its own frame, with the pin at the origin.
     let unturned = |name: &str| rig.vertices(&format!("{OAR}{name}"), |v| v);
@@ -1657,7 +1654,7 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
             f64::midpoint(lo, hi)
         }));
         let (turn, at) = p.joints[rig.athlete.joint(wrist)];
-        let palm = at + rotate_vec(turn, rig.athlete.hands.get(hand).palm_contact);
+        let palm = at + (turn * (rig.athlete.hands.get(hand).palm_contact));
         let arm = joint(forearm).distance(joint(upper_arm))
             + at.distance(joint(forearm))
             + palm.distance(at);

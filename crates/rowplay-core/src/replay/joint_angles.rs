@@ -354,8 +354,8 @@ impl SegmentFrame {
     /// length or the two are parallel.
     #[must_use]
     pub fn from_y_and_z(y: DVec3, toward_z: DVec3) -> Option<Self> {
-        let y = unit(y)?;
-        let z = unit(toward_z - (y * toward_z.dot(y)))?;
+        let y = y.try_normalize()?;
+        let z = (toward_z - (y * toward_z.dot(y))).try_normalize()?;
         Some(SegmentFrame {
             x: y.cross(z),
             y,
@@ -423,7 +423,7 @@ impl SegmentFrame {
 /// forward. Returns `None` for a straight arm.
 #[must_use]
 pub fn hinge(shoulder: DVec3, elbow: DVec3, wrist: DVec3) -> Option<DVec3> {
-    unit((shoulder - elbow).cross(elbow - wrist))
+    ((shoulder - elbow).cross(elbow - wrist)).try_normalize()
 }
 
 /// The elbow angles (ISB Section 3.4.1).
@@ -606,13 +606,6 @@ pub(crate) fn swing_components(swing: DQuat, first: DVec3, second: DVec3) -> (f6
         along_second = v[0] * second[0] + v[1] * second[1] + v[2] * second[2];
     }
     (along_first, along_second)
-}
-
-/// Returns `vector` at unit length, or `None` if it is too short or not
-/// finite.
-fn unit(vector: DVec3) -> Option<DVec3> {
-    let len = vector.length();
-    (len.is_finite() && len > 1e-12).then(|| vector * (1.0 / len))
 }
 
 #[cfg(test)]
