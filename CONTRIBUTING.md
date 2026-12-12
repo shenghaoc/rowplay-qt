@@ -164,6 +164,20 @@ every push costs a CI round of about five minutes with warm caches.
   be timed by hand; add `QSG_INFO=1 QSG_RENDER_TIMING=1` for Qt's own split
   of each frame.
 
+### Test runner
+
+`cargo test` and `cargo nextest run` run the same tests. nextest runs each
+test in its own process. `.config/nextest.toml` has two profiles:
+
+- `local` (`cargo nextest run --profile local`) runs as many tests at a
+  time as the machine has CPUs;
+- `ci` (`cargo nextest run --profile ci`), which CI and the nightly legs
+  use, runs four at a time.
+
+Both mark a test slow at 60 s and end it at 120 s; the gate walk is slow
+at 120 s and ended at 360 s. The config file gives the measured times
+behind these limits. A test that ends this way fails.
+
 ### QML component tests
 
 Qt Quick Test runs each `crates/rowplay-app/tests/quick/tst_*.qml` file
@@ -489,7 +503,8 @@ asset.
    where Qt is installed).
 3. `cargo test --workspace` passes, or `cargo test && cargo test -p
    rowplay-app`, which runs the same tests (state which crates ran if Qt
-   was unavailable).
+   was unavailable). CI runs them with `cargo nextest run`, which also
+   works locally.
 4. `git diff --check` passes.
 5. The app builds wherever Qt is available; for QML / 3D changes link the
    CI run whose artifacts hold the captures.

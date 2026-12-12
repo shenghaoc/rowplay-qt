@@ -88,6 +88,11 @@ jobs:
           # Only main saves; a pull request restores main's cache and rebuilds
           # what changed (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The test runner: each test runs in its own process.
+      - uses: taiki-e/install-action@v2
+        if: env.RUN_CODE != 'false'
+        with:
+          tool: cargo-nextest
       - name: Secret Service build dependency for keyring (Linux)
         if: env.RUN_CODE != 'false'
         # keyring's sync-secret-service backend links libdbus-1 through
@@ -105,19 +110,19 @@ jobs:
         run: cargo clippy -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask --all-targets -- -D warnings
       - name: Test
         if: env.RUN_CODE != 'false'
-        run: cargo test -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask
+        run: cargo nextest run --profile ci -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask
       # The pose solve's budget (1 ms a frame for the athlete and the ghost)
       # holds for the optimised code only, so it runs in a release build;
       # the debug test run above skips it.
       - name: Pose-solve budget (release)
         if: env.RUN_CODE != 'false'
-        run: cargo test --release -p rowplay-viewmodel --test pose_budget -- --nocapture
+        run: cargo nextest run --profile ci --release -p rowplay-viewmodel --test pose_budget --no-capture
       # hero-fit's whole table poses and skins the athlete over the stroke,
       # minutes in a debug build, so it too runs in a release build; the
       # debug test run above skips it.
       - name: Hero-fit bounds (release)
         if: env.RUN_CODE != 'false'
-        run: cargo test --release -p xtask -- the_athlete_fits_the_boat_inside_every_bound --nocapture
+        run: cargo nextest run --profile ci --release -p xtask the_athlete_fits_the_boat_inside_every_bound --no-capture
       - name: Whitespace and conflict markers (pull request)
         if: github.event_name == 'pull_request'
         run: git diff --check origin/${{ github.base_ref }}...HEAD
@@ -162,6 +167,9 @@ jobs:
           # what changed (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
       # The CXX / cxx-gen ABI alignment (docs/qt-bridges-notes.md, entry 21)
       # is enforced by the resolver: rowplay-app's Cargo.toml pins both
       # exactly, so a lockfile where their patch numbers differ cannot exist.
@@ -186,9 +194,9 @@ jobs:
           QUICK_TEST_ARGS: -platform offscreen
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          cargo test -p rowplay-app --lib --test quick
+          cargo nextest run --profile ci -p rowplay-app --lib --test quick
           --test qml_runtime_gate --test asset_hashes --test viewport_assert_selftest
-          -- --nocapture
+          --no-capture
       # The gate's timestamped app log (gate-log.txt), kept on failure too:
       # a slow or failing walk is only diagnosable from it.
       - name: Upload the gate log
@@ -243,6 +251,9 @@ jobs:
           shared-key: app-debug
           save-if: false
       - uses: ./.github/actions/qt-linux
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
       - name: Build app
         run: cargo build -p rowplay-app
       - name: Phase shots, close-ups and step-529 strip (captures profile, Xvfb + Mesa)
@@ -270,7 +281,7 @@ jobs:
           LANG: C.UTF-8
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture
+          cargo nextest run --profile ci -p rowplay-app --test qml_runtime_gate --no-capture
       - name: Upload the gate log
         if: always()
         uses: actions/upload-artifact@v7
@@ -324,6 +335,9 @@ jobs:
           # what changed (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
       - name: Clippy app
         run: cargo clippy -p rowplay-app --all-targets -- -D warnings
       - name: Headless smoke screenshot (Xvfb + Mesa)
@@ -337,7 +351,7 @@ jobs:
           QSG_RHI_BACKEND: opengl
           LIBGL_ALWAYS_SOFTWARE: '1'
           LANG: C.UTF-8
-        run: xvfb-run -a -s "-screen 0 1280x800x24" cargo test -p rowplay-app --test smoke_screenshot -- --nocapture
+        run: xvfb-run -a -s "-screen 0 1280x800x24" cargo nextest run --profile ci -p rowplay-app --test smoke_screenshot --no-capture
       - name: Upload the smoke screenshot
         uses: actions/upload-artifact@v7
         with:
@@ -366,8 +380,8 @@ jobs:
           LANG: C.UTF-8
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          cargo test --release --config profile.release.debug-assertions=true
-          -p rowplay-app --test qml_runtime_gate -- --nocapture
+          cargo nextest run --profile ci --release --config profile.release.debug-assertions=true
+          -p rowplay-app --test qml_runtime_gate --no-capture
       - name: Upload the release-profile gate log
         if: always()
         uses: actions/upload-artifact@v7
