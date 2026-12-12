@@ -107,6 +107,29 @@ jobs:
         if: github.event_name == 'push'
         run: git diff --check HEAD~1 HEAD
 
+  # Clippy of the Qt-free crates on Windows, for the code that only Windows
+  # compiles (`cfg(windows)`, `cfg(not(unix))`). These crates do not depend
+  # on Qt (`cargo tree`), thus the job installs no Qt. It is not a required
+  # check, thus GitHub can skip it on a docs-only pull request.
+  core-windows:
+    name: Qt-free crates (Windows clippy)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          components: clippy
+      - uses: ./.github/actions/rust-pin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # Only main saves the cache (docs/ci-and-releases.md#caches).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Clippy
+        run: cargo clippy -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask --all-targets -- -D warnings
+
   # Three worker jobs do the app checks in parallel with the Qt-free job.
   # One aggregate job has the required check name. Each test of rowplay-app
   # runs at the debug profile in the walk job (the unit tests,
