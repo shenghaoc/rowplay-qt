@@ -1,28 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The water normal's height field (Blender Phase 3), without Blender.
+"""The height field of the water normal map. It does not use Blender.
 
-A periodic height field on an 8 m tile, made of integer wave vectors on the
-tile's torus so the texture tiles, drawn from a wind-sea spectrum:
+The field is periodic on an 8 m tile: its components have integer wave
+vectors on the torus of the tile. `WATER` gives the wind-sea spectrum:
+log-uniform wavelengths, a cos^6 spread about the wind with a second
+direction, a slope that decreases with the wavelength, and a seeded gust
+variation.
 
-- wavelengths log-uniform from 6 cm to 2.8 m, so fine chop, medium ripples
-  and a long, low swell are all present and no one frequency dominates;
-- directions spread about a 28 degree wind as cos^6 of half the angle, with
-  28 % of the components about a second direction 74 degrees away, at 0.55
-  of the slope;
-- slope amplitude falling as (wavelength / 2.8 m)^0.45, so the short chop
-  stays finer than the swell;
-- an 18 % seeded amplitude variation across the tile (gusts).
-
-The slopes are scaled to an RMS of 0.11. The Phase 1 map's RMS was 0.0757,
-nearly all of it along one tile axis (0.070 against 0.029 across). Spread
-over every direction, that same RMS read flat near the boat in Qt, where the
-passing texture is the water's motion cue; 0.08, 0.11 and 0.14 were compared
-at the approved frame, and 0.11 keeps visible ripples near the boat while the
-far water stays subdued (docs/blender-audit.md, "Phase 3"). The scene's normal
-strengths are unchanged. `RowingWater.qml` repeats
-the tile every 8 m (6000 m / 750): the boat moves over it, it never scrolls.
-`build_all.py` writes the normals through Blender's image API; the tests in
-`test_water.py` check the field.
+The slopes are scaled to an RMS of 0.11, which keeps the ripples visible near
+the boat and the far water quiet (docs/assets.md). `RowingWater.qml` repeats
+the tile each 8 m (6000 m / 750). The boat moves across the tile, and the
+tile does not scroll. The tests in `test_water.py` examine the field.
 """
 
 import math
@@ -36,7 +24,7 @@ WATER = {"tile": 8.0, "size": 512, "components": 360, "wavelength": [0.06, 2.8],
 
 
 def components(spec=WATER, seed=SEED):
-    """(m, q) -> (slope, phase): integer wave vectors drawn from the spectrum."""
+    """Returns (m, q) -> (slope, phase): integer wave vectors from the spectrum."""
     rng = np.random.default_rng(seed)
     tile = spec["tile"]
     lam_min, lam_max = spec["wavelength"]
@@ -67,7 +55,7 @@ def components(spec=WATER, seed=SEED):
 
 
 def gusts(spec=WATER, seed=SEED):
-    """Up to six low wave vectors of the seeded amplitude variation."""
+    """Returns a maximum of six low wave vectors for the amplitude variation."""
     rng = np.random.default_rng(seed + 1)
     terms = []
     for _ in range(6):
@@ -79,7 +67,7 @@ def gusts(spec=WATER, seed=SEED):
 
 
 def slopes(u, v, comps, terms, spec=WATER):
-    """The unscaled slope field (d/du, d/dv) at tile angles u, v in [0, 2 pi)."""
+    """Returns the unscaled slope field (d/du, d/dv) at tile angles u, v in [0, 2 pi)."""
     dx, dy = np.zeros_like(u), np.zeros_like(v)
     for (m, q), (slope, phase) in comps.items():
         k = math.hypot(m, q)
@@ -93,9 +81,10 @@ def slopes(u, v, comps, terms, spec=WATER):
 
 
 def normals(spec=WATER, seed=SEED):
-    """Unit tangent-space normals (+Z up), rows bottom-up as Blender stores them.
+    """Returns unit tangent-space normals (+Z up), with the rows bottom-up as
+    Blender stores them, and the manifest record of the spectrum.
 
-    Returns (normals (size, size, 3), the manifest's record of the spectrum)."""
+    The normals have the shape (size, size, 3)."""
     size = spec["size"]
     comps = components(spec, seed)
     terms = gusts(spec, seed)

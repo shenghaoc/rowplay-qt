@@ -1,41 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Derive the athlete's corrective shapes from its skin weights (ADR 0025).
+"""Calculates the corrective shapes of the athlete from its skin weights (ADR 0025).
 
     blender -b --factory-startup --python-exit-code 1 SOURCE.blend \
         --python tools/blender/athlete_correctives.py -- [--keys KEYS.json] [--output OUT.blend]
 
-Linear blend skinning thins a bent joint: a vertex between two bones ends up
-nearer its bone than it rests. Each shape holds, for one joint, the offsets
-that put the skin back at its rest distance when the joint is at the shape's
-key pose. Rust weighs the shape by how near the joint is to that pose
-(`crates/rowplay-viewmodel/src/replay/body/deformation.rs`).
+Linear blend skinning makes a bent joint thin. Each shape contains the
+offsets that put the skin of one joint back at its rest distance at the key
+pose of the shape. Rust weighs the shape by the distance of the joint from
+that pose (`crates/rowplay-viewmodel/src/replay/body/deformation.rs`).
 
-A key is the rotation, relative to its parent, of the joint a shape corrects
-(the forearm for an elbow, the lower leg for a knee, the hand for a wrist,
-the upper arm for a shoulder), quaternion x, y, z, w. It is the bone's
-`rowplayCorrectiveKey` property; `--keys` sets the properties first, from a
-JSON object of shape name to quaternion. The exporter writes the keys beside
-the shapes.
+A key is the rotation, relative to its parent, of the joint that a shape
+corrects, as a quaternion x, y, z, w. It is the `rowplayCorrectiveKey`
+property of the bone. `--keys` sets the properties from a JSON object of
+shape name to quaternion.
 
-The shapes depend on the weights, so run this again after the weights
-change. It replaces the eight shape keys, saves the source (or `--output`),
-and prints the new file's SHA-256. The same source gives the same shapes.
-
-For each shape, with only its joint turned to the key (and a shoulder's
-helper half of the way, as Rust turns it):
-
-1. Each vertex's own bone is the upper one when it holds at least half of
-   the pair's weight, else the lower one. Its target keeps its direction
-   from the bone's axis and moves out toward its rest distance: by at most
-   1.6 times, and by the whole of that only on the outside of the bend,
-   falling to a quarter on the inside, where the skin has to fold.
-2. The offset is scaled by the pair's share of the vertex's weight (0 at a
-   half, 1 at nine tenths) and by distance from the joint (0 at 13 cm),
-   then smoothed over the mesh's edges (4 rounds at 0.5).
-3. It is carried back through the vertex's blended skin matrix, so that
-   skinning the shaped rest mesh lands on the target.
-
-The method is the exploration's (`explore/athlete`, D4), written again.
+Run this script again after the weights change. It replaces the eight shape
+keys, saves the source (or `--output`) and prints the SHA-256 of the new
+file.
 """
 
 import argparse
@@ -52,8 +33,8 @@ BODY = 'rowplayAthlete'
 RIG = 'rowplay-athlete-root'
 KEY_PROPERTY = 'rowplayCorrectiveKey'
 
-# The frame's order (`frame::CORRECTIVE_NAMES`): the shape's joint, then the
-# bone above it and the one below, and the shoulder's helper between.
+# The order of the frame (`frame::CORRECTIVE_NAMES`): the joint of the shape,
+# the bone above it, the bone below it, and the helper of the shoulder.
 JOINTS = (('Elbow', 'UpperArm', 'Forearm'), ('Knee', 'UpperLeg', 'LowerLeg'),
           ('Wrist', 'Forearm', 'Hand'), ('Shoulder', 'Clavicle', 'UpperArm'))
 SHAPES = tuple((f'corrective{side}{joint}', f'athlete{side}{upper}', f'athlete{side}{lower}',
@@ -65,7 +46,7 @@ INSIDE_SHARE = 0.25
 RADIUS = 0.13
 SMOOTH_ROUNDS = 4
 SMOOTH_STEP = 0.5
-# The exporter's bound on a shape's offsets, metres.
+# The limit of the exporter on the offsets of a shape, in metres.
 MORPH_LIMIT = 0.03
 
 
@@ -75,7 +56,7 @@ def require(condition, message):
 
 
 def segment_closest(points, a, b):
-    """The closest point of segment `a`–`b` to each point."""
+    """Returns the closest point of segment `a`–`b` to each point."""
     along = b - a
     t = np.clip((points - a) @ along / (along @ along), 0.0, 1.0)
     return a + t[:, None] * along
@@ -110,7 +91,7 @@ def main():
     count = len(mesh.vertices)
     rest = np.empty(count * 3)
     mesh.vertices.foreach_get('co', rest)
-    # Work in the rig's space, where the bones are.
+    # The calculation is in the space of the rig, where the bones are.
     to_rig = np.array(rig.matrix_world.inverted() @ body.matrix_world)
     rest = rest.reshape(-1, 3) @ to_rig[:3, :3].T + to_rig[:3, 3]
 
@@ -126,7 +107,7 @@ def main():
     edges = edges.reshape(-1, 2)
     degree = np.bincount(edges.ravel(), minlength=count).astype(float)
 
-    # Vertices at one place (a seam between two surfaces) move as one.
+    # Vertices at one position (a seam between two surfaces) move together.
     places = {}
     for index, at in enumerate(np.round(rest, 6)):
         places.setdefault(tuple(at), []).append(index)
@@ -155,7 +136,8 @@ def main():
         blend = np.einsum('vg,gij->vij', weights, skin)
         posed = np.einsum('vij,vj->vi', blend[:, :3, :3], rest) + blend[:, :3, 3]
 
-        # The pair's weights; a shoulder's helper counts half for each bone.
+        # The weights of the pair. The helper of a shoulder counts half for
+        # each bone.
         between = weights[:, groups.index(helper)] / 2 if helper else 0.0
         above = weights[:, groups.index(upper)] + between
         below = weights[:, groups.index(lower)] + between

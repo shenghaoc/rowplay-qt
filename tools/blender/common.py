@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Shared metre-scale Blender authoring, export and preview helpers."""
+"""Shared helpers to build, export and preview Blender scenes in metres."""
 
 import json
 
@@ -56,13 +56,14 @@ def export(path, triangle_limit=5000):
 
 
 def instance_table(entries):
-    """Qt Quick 3D's instance table XML (`FileInstancing`, Qt's `instancer`
-    tool), one instance per line, so a moved instance is a one-line diff.
+    """Returns the instance table XML of Qt Quick 3D (`FileInstancing`).
 
-    Each entry has a position and a colour, and may have a yaw about +Y, a
-    scale (one number for all three axes, or one per axis) and a quality tier. Qt ignores the `tier` attribute; a
-    tiered table lists its instances from Low to Ultra, so each tier draws a
-    prefix of it (`instanceCountOverride`)."""
+    Each line is one instance, thus a moved instance is a one-line diff.
+    Each entry has a position and a colour. It can have a yaw about +Y, a
+    scale (one number, or one number for each axis) and a quality tier. Qt
+    ignores the `tier` attribute. A tiered table lists its instances from
+    Low to Ultra, thus each tier draws a prefix of the table
+    (`instanceCountOverride`)."""
     def numbers(*values):
         return " ".join(json.dumps(v) for v in values)
 
@@ -94,7 +95,7 @@ def camera(location, target, ortho=1.0):
 
 
 def contact_sheet(output):
-    """Four views combined through Blender's image API; no image dependency."""
+    """Renders four views and joins them with the image API of Blender."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 16

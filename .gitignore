@@ -3,10 +3,10 @@
 **/target/
 Cargo.lock.bak
 
-# Reference checkouts of rowplay and rowplay-studio (never committed; see docs/source-map.md)
+# Reference checkouts of rowplay and rowplay-studio (docs/source-map.md)
 /reference/
 
-# Screenshots and scratch output from the smoke test
+# Screenshots and temporary output of the smoke test
 /artifacts/
 *.ppm
 
@@ -22,12 +22,12 @@ aqtinstall.log
 *.qmlc
 *.jsc
 
-# Local build scratch output
+# Local build output
 /build/
 /tools/blender/__pycache__/
 **/__pycache__/
 
-# Packaging output (tools/package/*.sh / .ps1 write here; release.yml uploads it)
+# Packaging output of tools/package (release.yml uploads it)
 /dist/
 /tools/package/.cache/
 artifacts-release/

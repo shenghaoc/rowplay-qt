@@ -1,14 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generate the single scull and its sculling oars (Blender Phase 2).
+"""Generates the single scull and its sculling oars.
 
-A procedural asset under ADR 0016's source rule: this script is its source.
-Every part keeps the V3 rig pack's node name and material role, so the app's
-material walker and anchors apply unchanged; build.rs checks the names and
-roles against the vendored pack. Geometry is authored in the rig's own
-coordinates (metres; x to starboard, y up, z toward the stern; the boat root
-on the waterline) and converted to Blender's Z-up axes only when a mesh is
-created. The numbers that bind to the rig are named after the Rust constants
-they must match; everything else is shape.
+This script is the source of the asset (ADR 0016). Each part keeps the node
+name and material role of the V3 rig pack, which build.rs examines. The
+geometry is in rig coordinates: metres, x to starboard, y up, z to the stern,
+with the boat root on the waterline. A number with the name of a Rust
+constant must match that constant.
 """
 
 import json
@@ -26,15 +23,9 @@ from canonical import bound_attributes, canonicalize_pack
 # ---- Contract (rowplay-viewmodel replay::anchors, pose::geometry,
 # replay::equipment; rowplay-core replay::row_equipment) --------------------
 HALF_LENGTH = 3.9                    # the 7.8 m shell
-# The rig and the cockpit follow real single sculls (owner decision
-# 2026-12-08; bounds and sources in docs/blender-phase6-references.md, "Rig
-# bounds" and "Cockpit bounds"): span 1.60, gate height 0.17 above the seat's
-# sitting surface, inboard 0.88, oar 2.89; the seat's crest 0.155 above the
-# heel cups' floor. y = 0 is the waterline, where the hull floats ("Hull"
-# below): the pad's crest stands SEAT_TOP_Y above it and its sitting surface
-# under the sitting bones 0.010 lower (row_equipment::SEAT_DATUM, the "lowest
-# point of the seat" the gate is measured from; seat_pad's front relief), with
-# the swivel's sill 0.17 above that.
+# The rig and the cockpit follow real single sculls (docs/hero-fit.md).
+# y = 0 is the waterline. The sitting surface is 0.010 below the pad crest
+# (row_equipment::SEAT_DATUM), and the swivel sill is 0.17 above that surface.
 SEAT_TOP_Y = 0.1155                  # row_equipment::SEAT_TOP, the pad's crest above the water
 SEAT_ABOVE_HEELS = 0.155             # row_equipment::SEAT_ABOVE_HEELS, the crest over the floor
 OARLOCK_PIVOT = (0.80, 0.3511, 0.28) # row_equipment::OARLOCK, the oar-rig clone origin
@@ -47,14 +38,10 @@ GRIP_RADIUS = 0.023                  # row_equipment::SCULL_GRIP_RADIUS
 BLADE_OFFSET = (1.765, -0.06, 0.0)   # row_equipment::BLADE_OFFSET, the blade leaf's origin
 TRIANGLE_BUDGET = 60_000             # boat plus both oars, as drawn
 
-# ---- Fit to the athlete (Phase 6) -------------------------------------------
-# The cockpit is fitted to the final athlete posed as the app poses it
-# (`cargo xtask hero-fit`, which skins it at the catch, mid-drive, finish and
-# half slide and over the whole stroke, and holds every row it can to a
-# published or physical bound). The floor, the heel cups and the soles sit
-# SEAT_ABOVE_HEELS under the seat's top; the seat, its rails and the pins at
-# their heights over it. The hull's sheer stands SEAT_OVER_SHEER under the
-# seat's top, as close as the knees and calves clear its gunwales.
+# ---- Fit to the athlete -----------------------------------------------------
+# `cargo xtask hero-fit` holds the cockpit to its bounds with the athlete as
+# the app poses it. The hull sheer is SEAT_OVER_SHEER below the seat top, the
+# minimum at which the knees and calves are clear of the gunwales.
 SEAT_TOP = 0.118                     # anchors::ROW_SEAT_PAD_TOP, the pad's top over the seat origin
 SEAT_CHANNEL = 0.097
 SEAT_Z = -0.09                       # pad centre, relative to the moving seat origin
@@ -62,25 +49,18 @@ SEAT_ORIGIN_Y = SEAT_TOP_Y - SEAT_TOP  # anchors::ROW_SEAT_CARRIAGE, the seat or
 SEAT_CARRIAGE_Z = -0.14              # anchors::ROW_SEAT_CARRIAGE: the seat origin's z at seatZ 0
 FLOOR_Y = SEAT_TOP_Y - SEAT_ABOVE_HEELS  # the heel cups' floor on the centre line
 SEAT_OVER_SHEER = 0.040              # the seat's top over the hull's sheer at the cockpit
-# The slide rails, 165 mm apart at their centres: the narrowest track Carl
-# Douglas makes its Lo-Glide seat for. Their top stands RAIL_TOP over the seat
-# origin, 0.103 under the seat's top: at the stern end of the rails, from
-# mid-drive to the finish, the legs lie flat and the calves come down to
-# y -0.046 over the rails (step 410), so the rails stand under them.
+# The slide rails, with 165 mm between their centres (the narrowest track of
+# the Carl Douglas Lo-Glide seat). Their top is below the calves, which come
+# down to y -0.046 from mid-drive to the finish.
 RAIL_X = 0.0825
 RAIL_TOP = 0.015
 RAIL_BASE_Y = SEAT_ORIGIN_Y + RAIL_TOP - 0.013  # the rails' foot, under their 13 mm profile
-# The footboard's face lies at the rig's finish shoe pitch
-# (rig_pose::ROW_SHOE_PITCH_FINISH, 42 degrees, inside World Rowing's 38-42),
-# under the soles' lower envelope over the stroke. At the finish a 42-degree
-# plane meets the sole's lower outline at its heel end, 0.0168 over the floor
-# at z 0.6094,
-# with the feet in their shoes along the boat (pose::geometry::ROW_FOOT).
-# The foot is rigid (the athlete has no toe joint) and pivots about the ball
-# as its pitch eases to the catch's 35 degrees, so its toes swing 1.4 mm under
-# that plane at the catch: the face lies SOLE_CLEAR under it, along its
-# normal (hero-fit, "sole skin to the footboard's face, least over the
-# stroke", 0.6 mm), and the finish's soles 1.9 mm over it.
+# The face of the footboard is at the finish shoe pitch of the rig
+# (rig_pose::ROW_SHOE_PITCH_FINISH, 42 degrees, in the 38-42 of World
+# Rowing). A 42-degree plane touches the sole at the finish 0.0168 above the
+# floor at z 0.6094. The rigid foot pivots about the ball to 35 degrees at
+# the catch, where the toes go 1.4 mm below that plane. Thus the face is
+# SOLE_CLEAR below the plane, along its normal.
 SOLE_PITCH = math.radians(42.0)
 SOLE_CLEAR = 0.0016
 SOLE_TOUCH = (FLOOR_Y + 0.0168 - SOLE_CLEAR / math.cos(SOLE_PITCH), 0.6094)  # (y, z)
@@ -107,7 +87,7 @@ def smooth(t):
 
 
 def interp(points, x):
-    """Monotone cubic (Fritsch-Carlson) through sorted (x, y) points."""
+    """Monotone cubic interpolation (Fritsch-Carlson) through sorted (x, y) points."""
     xs = [p[0] for p in points]
     ys = [p[1] for p in points]
     if x <= xs[0]:
@@ -135,52 +115,40 @@ def interp(points, x):
 
 
 # ---- Hull ---------------------------------------------------------------------
-# The mid-body follows Falcon's 7.8 m single-scull moulds (falconracingamerica
-# .com, "Single scull": moulds 212 and 116, waterline width 0.278 / 0.273,
-# max width 0.345 / 0.347, depth 0.230 / 0.215, gunwale max width 0.430 /
-# 0.425), with Maas's 27 as a second source (waterline 12 in, 0.305; at the
-# washbox 16.5 in, 0.419): the middle of Falcon's two, 0.2755 at the
-# waterline, 0.346 at the sheer, 0.2225 deep and 0.4275 across the gunwales.
-# Each section is a superellipse under the waterline (FULLNESS), then flares to the
-# sheer (section_point). The ends keep Phase 2's: the plan form, the sheer
-# and the stems from |z| 2.9 out, and the keel's rocker scaled to the draft.
+# The mid-body is the mean of the two 7.8 m single-scull moulds of Falcon
+# (falconracingamerica.com, moulds 212 and 116): 0.2755 at the waterline,
+# 0.346 at the sheer, 0.2225 deep and 0.4275 across the gunwales. The Maas
+# 27 is a second source. Each section is a superellipse below the waterline
+# (FULLNESS), then flares to the sheer. From |z| 2.9 out, the ends have
+# their own plan form, sheer and stems.
 FALCON_WATERLINE = 0.2755
 FALCON_MAX_WIDTH = 0.346
 FALCON_DEPTH = 0.2225
 FALCON_GUNWALE = 0.4275
 WATERLINE_SHARE = FALCON_WATERLINE / FALCON_MAX_WIDTH
-FLARE = 1.6       # the topsides' flare: their half-width grows as height**FLARE
-# The bottom's fullness between the keel and the waterline, which Falcon
-# does not publish: the bottom is a superellipse |x/a|**n + |y/h|**n = 1 of
-# exponent FULLNESS, 2 a half-ellipse, under 2 finer, under 1 hollow. A finer
-# bottom floats deeper. 0.92 is the finest at which the athlete's feet and
-# legs stay inside the cockpit's inner skin over the whole stroke, by 1.2 mm
-# at every step (hero-fit's inner-skin row, against the inset section this
-# file writes into the hull node; at 0.90 the heels passed 4.5 mm into it,
-# measured before that row read the inset bottom); a half-ellipse floats the
-# hull 0.065 m higher. Even
-# the finest bottom the float allows leaves the swivel above World Rowing's
-# 22 cm: a recorded mismatch (docs/blender-phase6-references.md).
+FLARE = 1.6       # the flare of the topsides: their half-width increases as height**FLARE
+# The exponent of the bottom superellipse |x/a|**n + |y/h|**n = 1, which
+# Falcon does not publish. A smaller value is finer and floats deeper. 0.92
+# is the finest value that keeps the feet and legs 1.2 mm inside the inner
+# skin through the stroke (hero-fit). The swivel stays above the 22 cm of
+# World Rowing: a recorded mismatch (docs/hero-fit.md).
 FULLNESS = 0.92
-# Plan form (half-beam at the sheer): Falcon's max width along the cockpit,
-# long fine entries at both ends.
+# Plan form (half-beam at the sheer): the max width of Falcon along the
+# cockpit, with long fine entries at the two ends.
 BEAM = [(-3.90, 0.004), (-3.72, 0.040), (-3.40, 0.082), (-2.90, 0.118),
         (-2.20, 0.146), (-1.40, 0.163), (-0.60, 0.171), (0.30, FALCON_MAX_WIDTH / 2),
         (0.95, 0.172), (1.60, 0.164), (2.40, 0.145), (3.10, 0.118),
         (3.60, 0.062), (3.90, 0.004)]
-# The load the hull floats: World Rowing's 14 kg minimum for a single (the
-# Rule 40 bye-law's appendix, as World Rowing's 2023 proposal and Rowing
-# Australia's 2025 appendix quote it; the bye-law itself was not read), and
-# the athlete. Busta et al. 2023 measured the heavyweight men of the 2022
-# World Rowing Championships at 91 kg and 1.899 m (Table 1); at their mean
-# body-mass index this athlete's 1.876 m (ADR 0021) is 91 x (1.876 / 1.899)**2
-# = 88.8 kg, an estimate. Fresh water, 1000 kg/m3.
+# The load: the 14 kg minimum hull of World Rowing (Rule 40 bye-law) and the
+# athlete. Busta et al. 2023 give 91 kg at 1.899 m for heavyweight men. At
+# the same body-mass index, 1.876 m (ADR 0021) gives 88.8 kg. Fresh water,
+# 1000 kg/m3.
 BOAT_KG = 14.0
 ATHLETE_KG = 91.0 * (1.875996112823 / 1.899) ** 2
 DISPLACEMENT = (BOAT_KG + ATHLETE_KG) / 1000.0
-BOB = 0.0194          # the rower's largest bob (course::profile, measured)
-# Phase 2's sheer and keel, on the water as it drew them; the mid-body's are
-# set by the draft (float_draft).
+BOB = 0.0194          # the largest bob of the rower (course::profile, measured)
+# The base sheer and keel, relative to the water at a draft of 0.204. The
+# draft sets the sheer and keel of the mid-body (float_draft).
 _PHASE2_SHEER = [(-3.90, 0.038), (-3.00, 0.066), (3.10, 0.062), (3.90, 0.032)]
 _PHASE2_KEEL = [(-3.90, 0.016), (-3.55, -0.059), (-3.00, -0.144), (-2.20, -0.192),
                 (-1.20, -0.204), (1.40, -0.204), (2.30, -0.199), (3.10, -0.148),
@@ -188,9 +156,7 @@ _PHASE2_KEEL = [(-3.90, 0.016), (-3.55, -0.059), (-3.00, -0.144), (-2.20, -0.192
 
 
 def hull_tables(draft):
-    """Sheer and keel for a draft at the cockpit: the keel's rocker scaled
-    from Phase 2's 0.204, the stems above the water kept; the sheer
-    FALCON_DEPTH over the keel along the cockpit, eased to Phase 2's ends."""
+    """Returns the sheer and the keel for a draft at the cockpit."""
     keel = [(z, y if y > 0 else y * draft / 0.204) for z, y in _PHASE2_KEEL]
     top = FALCON_DEPTH - draft
     (z0, y0), (z1, y1), (z2, y2), (z3, y3) = _PHASE2_SHEER
@@ -204,9 +170,7 @@ def beam(z):
 
 
 def _section(b, top, bottom, s, inset):
-    """Starboard half-section, s in [0, 1] from the keel to the sheer: a
-    superellipse of exponent FULLNESS to the design waterline, then the
-    flare to the sheer."""
+    """Returns the starboard half-section, s in [0, 1] from the keel to the sheer."""
     depth = max(top - bottom, 1e-4)
     wl = depth * WATERLINE_RATIO
     a = b * WATERLINE_SHARE
@@ -221,7 +185,6 @@ def _section(b, top, bottom, s, inset):
 
 
 def _area(b, top, bottom, water, steps=120):
-    """The section's area under the water."""
     if water <= bottom:
         return 0.0
     area, last = 0.0, _section(b, top, bottom, 0.0, 0.0)
@@ -245,7 +208,7 @@ def _volume(draft, stations=240):
 
 
 def float_draft():
-    """The draft at which the hull's volume under the water carries
+    """Returns the draft at which the hull volume below the water carries
     DISPLACEMENT: the waterline at equilibrium."""
     lo, hi = 0.02, FALCON_DEPTH * 0.9
     for _ in range(48):
@@ -254,9 +217,8 @@ def float_draft():
     return (lo + hi) / 2
 
 
-# The design waterline is the floating one: the half-ellipse meets the flare
-# where the hull floats, so it is FALCON_WATERLINE wide there at the cockpit.
-WATERLINE_RATIO = 0.147 / FALCON_DEPTH   # replaced by the solve just below
+# The design waterline is the floating waterline.
+WATERLINE_RATIO = 0.147 / FALCON_DEPTH   # the solve below replaces this value
 for _ in range(40):
     DRAFT = float_draft()
     if abs(DRAFT / FALCON_DEPTH - WATERLINE_RATIO) < 1e-10:
@@ -274,7 +236,6 @@ def keel(z):
 
 
 def crown(z):
-    """Deck camber on the centre line above the sheer."""
     if z < 0:
         return 0.040 * smooth((z + HALF_LENGTH) / 1.6)
     return 0.036 * smooth((HALF_LENGTH - z) / 1.6)
@@ -286,7 +247,6 @@ def deck_y(x, z):
 
 
 def section_point(z, s, inset=0.0):
-    """Hull section, s in [0, 1] from the keel to the sheer (starboard half)."""
     return _section(beam(z), sheer(z), keel(z), s, inset)
 
 
@@ -302,20 +262,14 @@ def section_at_height(z, y, inset=0.0):
 
 
 def hull_sections():
-    """The cockpit span's section law, written into the hull node's extras
-    (`replayHullSections`) for the water's opening (rowing-water.frag) and
-    hero-fit (rowing_shell::HullSections). Along the cockpit the sheer and
-    the keel are flat, so each section is `_section`'s closed form: at
-    station z the half-beam at the sheer is beam(z), the design waterline's
-    half-width beam(z) * waterlineShare; under the water the section is a
-    superellipse of exponent `fullness` to the keel `draft` below, over it
-    the flare to the sheer `topside` above, as height ** flare; an inset i
-    narrows the section by i and raises its bottom by i (the hull is solid
-    to the cockpit's inner skin, `skin` inside its outer). beam(z) over the
-    span travels as a degree-5 polynomial in u = (2 z - bow - stern) /
-    (stern - bow), fitted to the plan form within 0.1 mm. Values are
-    rounded (10 and 12 significant digits) so a rebuild on another platform
-    writes the same bytes."""
+    """Returns the section law of the cockpit span (`replayHullSections`).
+
+    rowing-water.frag and rowing_shell::HullSections evaluate the same closed
+    form. The half-beam at the sheer is a degree-5 polynomial in
+    u = (2 z - bow - stern) / (stern - bow), fitted in 0.1 mm. Below the
+    water the section is a superellipse to the keel. Above the water it
+    flares to the sheer. An inset makes the section narrower and lifts its
+    bottom. The values are rounded, thus each platform writes the same bytes."""
     lo, hi = COCKPIT_BOW, COCKPIT_STERN
     zs = [lerp(lo, hi, i / 200) for i in range(201)]
     us = [(2 * z - lo - hi) / (hi - lo) for z in zs]
@@ -330,9 +284,7 @@ def hull_sections():
 
 
 def sections_half_width(law, z, y, inset=0.0):
-    """The half-width `replayHullSections` gives at station z and height y,
-    inset `inset`: the closed form rowing_shell.rs and rowing-water.frag
-    evaluate, checked here against `section_at_height`."""
+    """Returns the half-width that `replayHullSections` gives at station z and height y."""
     lo, hi = law["span"]
     u = (2 * z - lo - hi) / (hi - lo)
     b = sum(c * u ** k for k, c in enumerate(law["beam"]))
@@ -358,8 +310,8 @@ def stations(z0, z1, count, ends=True):
 
 
 # ---- Mesh building ---------------------------------------------------------
-# Rings from ring() turn counter-clockwise seen from +axis_u x axis_v. Every
-# builder's winding is then checked, not assumed: closed pieces by signed
+# Rings from ring() turn counter-clockwise when seen from +axis_u x axis_v.
+# The script examines the winding of each builder: closed pieces by signed
 # volume, open skins against a known outward direction (orient_* below).
 
 class Mesh:
@@ -373,8 +325,8 @@ class Mesh:
         return len(self.verts) - 1
 
     def grid(self, rows, close=False, loop=False):
-        """Quads (r,c)->(r,c+1)->(r+1,c+1)->(r+1,c); close wraps columns,
-        loop joins the last row back to the first."""
+        """Adds quads (r,c)->(r,c+1)->(r+1,c+1)->(r+1,c). `close` wraps the
+        columns. `loop` joins the last row to the first."""
         index = [[self.add(p) for p in row] for row in rows]
         width = len(index[0])
         span = width if close else width - 1
@@ -394,11 +346,9 @@ class Mesh:
             self.faces.append((ids[j], ids[i], a) if reverse else (ids[i], ids[j], a))
 
     def cap_start(self, ids, apex=None):
-        """Close a grid's first (closed) row, consistently with the grid."""
         self.fan(ids, apex or self.centroid(ids), reverse=True)
 
     def cap_end(self, ids, apex=None):
-        """Close a grid's last (closed) row, consistently with the grid."""
         self.fan(ids, apex or self.centroid(ids))
 
     def centroid(self, ids):
@@ -450,7 +400,7 @@ def orient_closed(mesh):
 
 
 def orient_open(mesh, outward):
-    """Flip an open skin so its area-weighted normals agree with outward(p)."""
+    """Flips an open skin if its area-weighted normals do not agree with outward(p)."""
     score = sum(n.dot(Vector(outward(c))) for c, n in mesh.face_normals())
     if score < 0:
         mesh.flip()
@@ -464,8 +414,8 @@ def ring(center, axis_u, axis_v, radius_u, radius_v, count):
 
 
 def revolve(profile, segments, axis_point, axis_u, axis_v, along):
-    """Solid of revolution; a zero radius at either end of the profile is a
-    cone tip rather than a ring."""
+    """Returns a solid of revolution. A zero radius at an end of the profile
+    makes a cone tip, not a ring."""
     mesh = Mesh()
     first = 1 if profile[0][1] <= 1e-9 else 0
     last = len(profile) - 1 if profile[-1][1] <= 1e-9 else len(profile)
@@ -477,17 +427,15 @@ def revolve(profile, segments, axis_point, axis_u, axis_v, along):
 
 
 def lathe_x(profile, segments, y0=0.0, z0=0.0):
-    """Solid of revolution about an axis parallel to x through (y0, z0)."""
     return revolve(profile, segments, lambda x: (x, y0, z0), (0, 1, 0), (0, 0, 1), "x")
 
 
 def lathe_y(profile, segments, x0=0.0, z0=0.0):
-    """Solid of revolution about a vertical axis through (x0, z0)."""
     return revolve(profile, segments, lambda y: (x0, y, z0), (0, 0, 1), (1, 0, 0), "y")
 
 
 def tube(points, radius, segments):
-    """Round tube along a polyline (parallel-transported rings), capped."""
+    """Returns a capped round tube along a polyline (parallel-transported rings)."""
     mesh = Mesh()
     rows = []
     n = len(points)
@@ -529,8 +477,8 @@ def rounded_rect(half_x, half_z, radius, per_corner):
 
 
 def slab(outline, y_bottom, y_top, bevel, center=(0.0, 0.0, 0.0), top_fn=None, rings=2):
-    """An outline (x, z) extruded from y_bottom to y_top with rounded edges;
-    top_fn(x, z) shapes the top surface."""
+    """Extrudes an outline (x, z) from y_bottom to y_top with rounded edges.
+    top_fn(x, z) gives the shape of the top surface."""
     mesh = Mesh()
     cx, cy, cz = center
     mid_x = sum(p[0] for p in outline) / len(outline)
@@ -560,7 +508,7 @@ def slab(outline, y_bottom, y_top, bevel, center=(0.0, 0.0, 0.0), top_fn=None, r
 
 
 def place(mesh, origin, basis):
-    """p -> origin + basis . p for a right-handed basis (u_x, u_y, u_z)."""
+    """Maps p -> origin + basis . p for a right-handed basis (u_x, u_y, u_z)."""
     ux, uy, uz = (Vector(b) for b in basis)
     if ux.dot(uy.cross(uz)) <= 0:
         raise ValueError("left-handed placement would turn the mesh inside out")
@@ -581,9 +529,9 @@ def both_sides(mesh):
 
 
 def strip(rows, inside):
-    """An open profile swept along rows and capped at both ends: rails, caps
-    and stripes that sit on another surface. The sweep faces away from
-    inside(p); each end cap faces away from the next row in."""
+    """Sweeps an open profile along rows and caps the two ends: rails, caps
+    and stripes on a different surface. The sweep faces away from inside(p).
+    Each end cap faces away from the adjacent row."""
     mesh = Mesh()
     mesh.grid(rows)
     orient_open(mesh, lambda c: Vector(c) - Vector(inside(c)))
@@ -602,7 +550,6 @@ def strip(rows, inside):
 # ---- Hull, decks and trim ------------------------------------------------------
 
 def hull():
-    """Outer skin from the keel to the sheer, closed at both stems."""
     mesh = Mesh()
     zs = stations(-HALF_LENGTH, HALF_LENGTH, 132)[1:-1]
     ss = [i / 22 for i in range(23)]
@@ -622,9 +569,8 @@ def hull():
 
 
 def wet_band(mesh):
-    """Per-vertex masks for the hull material: R scales roughness and G the
-    clearcoat roughness, so the band at the waterline reads as a wet sheen.
-    Meshes without the attribute keep a mask of 1 (Qt 6.11 vertex pipeline)."""
+    """Writes the hull masks: R multiplies the roughness and G the clearcoat
+    roughness, for a wet band at the waterline."""
     mesh.colors = []
     for x, y, z in mesh.verts:
         wet = 1 - smooth((y - 0.012) / 0.040)
@@ -652,7 +598,7 @@ def stern_deck():
 
 
 def accent_strakes():
-    """White sheer stripes, deck spines, a breakwater and the bow ball."""
+    """Returns the white sheer stripes, the deck spines, a breakwater and the bow ball."""
     out = Mesh()
     rows = []
     for z in stations(-HALF_LENGTH + 0.05, HALF_LENGTH - 0.05, 110):
@@ -689,7 +635,7 @@ def accent_strakes():
 
 
 def keel_fin():
-    """A thin swept fin under the stern, below the water at the top of the bob."""
+    """Returns a thin swept fin below the stern. It stays below the water at the top of the bob."""
     root_y, tip_y = keel(2.05) + 0.015, keel(2.05) - 0.105
     rows = []
     for y, za, zb in ((root_y, 1.93, 2.19), (tip_y, 2.03, 2.21)):
@@ -710,13 +656,12 @@ def keel_fin():
 # ---- Cockpit -----------------------------------------------------------------
 
 def floor_y(x):
-    """The cockpit floor: a shallow U, which the heels rest on at the finish.
-    It lies 0.04 m under the water, as a real single's does."""
+    """Returns the height of the cockpit floor: a shallow U, where the heels
+    rest at the finish. It is 0.04 m below the water, as in a real single."""
     return FLOOR_Y + 0.20 * x * x
 
 
 def cockpit_tub():
-    """Inner skin of the open cockpit, its U-shaped floor and the end walls."""
     mesh = Mesh()
     rows = []
     for z in stations(COCKPIT_BOW, COCKPIT_STERN, 36, ends=False):
@@ -747,13 +692,14 @@ def cockpit_tub():
     return mesh
 
 
-GUNWALE_TOP = 0.010    # the ledge's top over the sheer
-GUNWALE_OUT = (FALCON_GUNWALE - FALCON_MAX_WIDTH) / 2   # past the hull's side
+GUNWALE_TOP = 0.010    # the top of the ledge above the sheer
+GUNWALE_OUT = (FALCON_GUNWALE - FALCON_MAX_WIDTH) / 2   # out from the hull side
 
 
 def gunwales():
-    """Saxboards along both cockpit sides: flat ledges from the skin's inner
-    face out past the hull to Falcon's gunwale width, each one closed."""
+    """Returns the saxboards along the two cockpit sides. Each is a closed,
+    flat ledge from the inner face of the skin out to the gunwale width of
+    Falcon."""
     rows = []
     for z in stations(COCKPIT_BOW - 0.02, COCKPIT_STERN + 0.02, 40, ends=False):
         b, top = beam(z), sheer(z)
@@ -769,7 +715,7 @@ def gunwales():
 
 
 def bulkheads():
-    """Low coamings across the two cockpit ends (the V3 trim accents)."""
+    """Returns low coamings across the two cockpit ends (the trim accents of the V3 pack)."""
     out = Mesh()
     for z, lean in ((COCKPIT_BOW - 0.006, -1), (COCKPIT_STERN + 0.006, 1)):
         rows = []
@@ -784,12 +730,10 @@ def bulkheads():
 
 
 def slide_rails():
-    """The rails under the seat's wheels, on a stand at each end down to the
-    floor (the seat rides higher than the heels)."""
+    """Returns the rails below the seat wheels, with a stand at each end down
+    to the floor (the seat is higher than the heels)."""
     star = Mesh()
-    # From the bow-most wheel's edge to the stern-most one's, 10 mm past each:
-    # the seat's whole travel and no more. The app places the seat origin at
-    # the carriage's z plus the frame's seatZ (equipment::rower_seat_position).
+    # The rails are the full travel of the seat wheels plus 10 mm at each end.
     reach = WHEEL_DZ + WHEEL_R + 0.010
     z0 = SEAT_CARRIAGE_Z + SEAT_TRAVEL[0] + SEAT_Z - reach
     z1 = SEAT_CARRIAGE_Z + SEAT_TRAVEL[-1] + SEAT_Z + reach
@@ -802,8 +746,7 @@ def slide_rails():
     rail.cap_start(index[0])
     rail.cap_end(index[1])
     star.merge(orient_closed(rail))
-    # The stands top out at the rail's running surface, inside its
-    # footprint, so the rollers clear them at both ends of the travel.
+    # The stands stay in the rail footprint, clear of the rollers.
     for z in (z0 + 0.012, z1 - 0.012):
         foot = floor_y(x) - 0.001
         star.merge(slab(rounded_rect(0.012, 0.012, 0.004, 3), 0.0, RAIL_BASE_Y + 0.013 - foot, 0.003,
@@ -814,7 +757,7 @@ def slide_rails():
 # ---- Stretcher -----------------------------------------------------------------
 
 def sole_frame():
-    """Heel point, u up the board toward the toes, n into the board."""
+    """Returns the heel point, u up the board to the toes, and n into the board."""
     (y0, z0), (y1, z1) = SOLE_HEEL, SOLE_BALL
     u = Vector((0.0, y1 - y0, z1 - z0)).normalized()
     n = Vector((0.0, -u.z, u.y))
@@ -823,7 +766,7 @@ def sole_frame():
 
 def board_basis():
     origin, u, n = sole_frame()
-    # local x across, local y out of the board (toward the feet), local z up it
+    # local x across, local y out of the board (to the feet), local z up the board
     return origin, (Vector((1, 0, 0)), -n, u)
 
 
@@ -831,9 +774,9 @@ BOARD_FROM, BOARD_TO = 0.075, 0.330   # along the sole plane from the heel point
 
 
 def foot_stretcher():
-    """The footboard under the balls of the feet. Its face is the soles'
-    plane at the finish; it starts above the heels, which rest on the floor
-    in their cups."""
+    """Returns the footboard below the balls of the feet. Its face is the
+    plane of the soles at the finish. It starts above the heels, which rest
+    on the floor in their cups."""
     origin, basis = board_basis()
     _, u, n = sole_frame()
     out = Mesh()
@@ -844,30 +787,27 @@ def foot_stretcher():
 
 
 def inner_width_along(points, margin):
-    """The least half-width inside the skin at these points, less a margin."""
+    """Returns the minimum half-width in the skin at these points, minus a margin."""
     return min(section_at_height(p.z, p.y, SKIN) for p in points) - margin
 
 
 def board_half_width():
-    """As wide as the skin allows at the board's lower and upper edges and
-    its back face, 4 mm inside it."""
+    """Returns the maximum half-width that the skin permits at the lower and
+    upper edges and the back face of the board, 4 mm inside the skin."""
     origin, u, n = sole_frame()
     edges = [origin + u * along + n * depth for along in (BOARD_FROM, BOARD_TO) for depth in (0.0, 0.012)]
     return inner_width_along(edges, 0.004)
 
 
-# (|x|, z) of the cups' centres: the shoes' centres, 13 cm apart
-# (pose::geometry::ROW_SHOE_CENTRES), the heels' own centres in plan. At the
-# finish the heels' lowest skin rests 16 mm from them, inside the ring, and
-# no leg or foot skin passes into the ring over the stroke (hero-fit).
+# (|x|, z) of the cup centres: the shoe centres, 13 cm apart
+# (pose::geometry::ROW_SHOE_CENTRES). No leg or foot skin goes into the ring
+# through the stroke (hero-fit).
 HEEL = (0.065, 0.566)
 
 
 def heel_cups():
-    """Rubber cups on the floor around the back of each heel, open toward the
-    board. Where the bottom is narrower than the round cup, their outboard
-    wall follows the hull's inner skin, 1 mm inside it and 3.5 mm thick, so
-    the heels still clear it."""
+    """Returns rubber cups on the floor around the back of each heel. Their
+    outboard wall follows the inner skin of the hull where the bottom is narrow."""
     hx, hz = HEEL
     rows = []
     for h, r in ((-0.002, 0.040), (0.022, 0.040), (0.027, 0.037), (0.027, 0.033), (-0.002, 0.033)):
@@ -906,21 +846,20 @@ def stretcher_hardware():
 
 # ---- Rigging ---------------------------------------------------------------------
 
-# Pin, plate, washer and cap stand where they stood under the web's 0.51 pin,
-# moved with it, so the sleeve keeps its 2.2 cm over the washer.
+# The plate, the washer and the cap move with the pin. Thus the sleeve stays
+# 2.2 cm above the washer.
 _RISE = OARLOCK_PIVOT[1] - 0.51
 PIN_BASE_Y, PIN_TOP_Y = 0.388 + _RISE, 0.548 + _RISE
 PLATE_TOP_Y = 0.400 + _RISE
 SEAT_WASHER = (0.400 + _RISE, 0.412 + _RISE, 0.026)
 TOP_CAP = (0.522 + _RISE, 0.532 + _RISE, 0.018)
-# The stays meet the hull side 0.016 under the sheer, under the saxboard, as
-# before, and the low stay above the water at the largest bob.
+# The stays touch the hull side 0.016 below the sheer, below the saxboard.
+# The low stay is above the water at the largest bob.
 RIGGER_MOUNT_Y = sheer(OARLOCK_PIVOT[2]) - 0.016
 RIGGER_LOW_Y = 0.040
 
 
 def riggers():
-    """Three-stay riggers to the pin plates, mounted outside the hull."""
     px, py, pz = OARLOCK_PIVOT
     star = Mesh()
     star.merge(slab(rounded_rect(0.034, 0.032, 0.012, 3), -0.005, 0.005, 0.002,
@@ -942,8 +881,9 @@ def riggers():
 
 
 def oarlocks():
-    """Pin, seat washer and top cap on each pivot. Round, so the static swivel
-    clears the sleeve through the whole sweep and roll."""
+    """Returns the pin, the seat washer and the top cap on each pivot. They
+    are round, thus the static swivel is clear of the sleeve through the
+    full sweep and roll."""
     px, py, pz = OARLOCK_PIVOT
     star = Mesh()
     star.merge(lathe_y([(PIN_BASE_Y, 0.0065), (PIN_TOP_Y, 0.0065)], 12, px, pz))
@@ -1003,8 +943,8 @@ NECK_X = BLADE_OFFSET[0] - 0.285
 
 
 def shaft():
-    """Tapered carbon shaft from the grip into the blade's neck collar, which
-    hides its end (NECK_COLLAR is 1 mm wider)."""
+    """Returns the tapered carbon shaft from the grip into the neck collar of
+    the blade. The collar hides the shaft end (NECK_COLLAR is 1 mm wider)."""
     end = NECK_X + 0.025
     profile = [(GRIP_END - 0.006, 0.0160), (-0.30, 0.0172), (-0.10, 0.0184), (0.20, 0.0184),
                (0.70, 0.0176), (1.20, 0.0163), (end, 0.0140)]
@@ -1028,7 +968,7 @@ def handle_cap():
 
 
 def collar():
-    # Its blade side on the pin's axis, so SCULL_INBOARD is Concept2's inboard.
+    # Its blade side is on the pin axis, thus SCULL_INBOARD is the inboard of Concept2.
     x0, x1 = -0.028, 0.000
     return lathe_x([(x0, 0.0362), (x0 + 0.003, 0.0445), (x0 + 0.006, 0.0470), (x1 - 0.006, 0.0470),
                     (x1 - 0.003, 0.0445), (x1, 0.0362)], 28, SHAFT_Y, 0.0)
@@ -1040,8 +980,8 @@ def blade_sleeve():
                     (x1 - 0.008, 0.0300), (x1, 0.0192)], 24, SHAFT_Y, 0.0)
 
 
-# ---- Blade (the leaf, authored flat with the concave face up; the web's roll
-# squares it with that face toward the stern) ----------------------------------
+# ---- Blade (the leaf, flat with the concave face up; the replay's blade roll
+# squares it with that face to the stern) -------------------------------------
 
 BLADE_ROOT, BLADE_TIP = -0.200, 0.245
 NECK_COLLAR = 0.0150      # the neck's sleeve over the shaft end
@@ -1072,8 +1012,8 @@ def blade():
         for j in range(columns + 1):
             v = j / columns
             z = lerp(top, bottom, v)
-            # A spoon: cupped across (2 cm at the edges) and curled toward
-            # the tip (4.5 cm), so a flat blade still catches the light.
+            # A spoon: cupped across (2 cm at the edges) and curled to the
+            # tip (4.5 cm), thus a flat blade also reflects the light.
             y = axis_y - 0.004 + 0.020 * ((z - zc) / max(half, 1e-3)) ** 2 + 0.045 * t * t
             edge = min(v, 1 - v) * 2
             spine = max(0.0, 1 - abs(z) / 0.030) * max(0.0, 1 - (x - BLADE_ROOT) / 0.28)
@@ -1094,8 +1034,8 @@ def blade():
     stitch([r[0] for r in up_i], [r[0] for r in down_i])       # -z edge
     stitch([r[-1] for r in down_i], [r[-1] for r in up_i])     # +z edge
     stitch(up_i[-1], down_i[-1])                               # tip
-    # Neck: loft the shaft circle into the root outline (upper edge over the
-    # top from -z to +z, then back along the lower face).
+    # Neck: loft the shaft circle into the root outline (the upper edge from
+    # -z to +z, then back along the lower face).
     loop = [mesh.verts[i] for i in up_i[0]] + [mesh.verts[i] for i in reversed(down_i[0])]
     collar_end = neck_start + 0.030
     rows = []
@@ -1176,7 +1116,6 @@ def blender_object(name, mesh, parent=None, sharp_angle=38.0):
         attribute = data.color_attributes.new("wet", "FLOAT_COLOR", "POINT")
         for i, color in enumerate(mesh.colors):
             attribute.data[i].color = color
-    # Weld the seams between a part's pieces (coincident by construction).
     work = bmesh.new()
     work.from_mesh(data)
     bmesh.ops.remove_doubles(work, verts=work.verts, dist=1e-6)
@@ -1192,7 +1131,7 @@ def blender_object(name, mesh, parent=None, sharp_angle=38.0):
 
 
 def build(material):
-    """Create the three templates and the blade leaf; triangles per slot."""
+    """Creates the three templates and the blade leaf. Returns the triangles for each slot."""
     counts = {}
     for template, parts in TEMPLATES:
         root = bpy.data.objects.new(template, None)
@@ -1229,7 +1168,7 @@ def build(material):
 
 
 def rendered_triangles(counts):
-    """Boat and seat once, the oar rig and blade once per side."""
+    """Counts the boat and the seat one time, and the oar rig and the blade one time for each side."""
     return (counts["equipment:row:boat-assembly"] + counts["equipment:row:seat-carriage"]
             + 2 * (counts["equipment:row:oar-rig"] + counts["equipment:row:blade"]))
 
@@ -1275,7 +1214,6 @@ def positions(doc, binary, mesh_index):
 
 
 def validate(path):
-    """The contract the app relies on, checked on the exported file."""
     doc, binary = read_pack(path)
     nodes = {node.get("name"): node for node in doc["nodes"]}
     problems = []
@@ -1308,7 +1246,6 @@ def validate(path):
     extras = nodes.get(slot, {}).get("extras", {})
     if extras.get("replayAssetSlot") != slot or extras.get("replayMaterialRole") != role:
         problems.append("blade leaf extras")
-    # Geometry the rig binds to.
     def bounds(name):
         pts = positions(doc, binary, nodes[name]["mesh"])
         return [min(p[k] for p in pts) for k in range(3)], [max(p[k] for p in pts) for k in range(3)], pts
@@ -1326,7 +1263,7 @@ def validate(path):
     radius = max(math.hypot(p[1] - GRIP_DROP, p[2]) for p in pts)
     if abs(lo[0] - GRIP_START) > 1e-4 or abs(hi[0] - GRIP_END) > 1e-4 or not GRIP_RADIUS <= radius <= GRIP_RADIUS + 0.0006:
         problems.append(f"grip {lo[0]:.4f}..{hi[0]:.4f} r {radius:.5f} moved off the hands")
-    # Everything in the cockpit stays inside the skin, at every seat position.
+    # Each part in the cockpit stays in the skin, at each seat position.
     inside = ["cockpit-tub", "slide-rails", "foot-stretcher", "heel-cups", "stretcher-hardware"]
     seat = ["seat-pad", "seat-carriage", "seat-rollers", "seat-guides"]
     checks = [(f"equipment:row:boat-assembly:{part}", 0.0) for part in inside]
@@ -1342,8 +1279,8 @@ def validate(path):
                         f"not row_equipment::SEAT_TOP's {SEAT_TOP_Y}")
     if abs(2 * section_at_height(0.3, 0.0) - FALCON_WATERLINE) > 0.0005:
         problems.append(f"waterline {2 * section_at_height(0.3, 0.0):.4f} wide, not Falcon's")
-    # The section law the hull carries reproduces its sections over the
-    # cockpit span, at the heights the bob and roll reach and inside the skin.
+    # The section law of the hull gives its sections on the cockpit span, at
+    # the heights that the bob and roll reach and inside the skin.
     law = nodes["equipment:row:boat-assembly:hull"].get("extras", {}).get("replayHullSections")
     if not isinstance(law, dict) or not isinstance(law.get("beam"), list):
         problems.append("the hull carries no replayHullSections")
@@ -1386,7 +1323,6 @@ def preview_material(role):
 
 
 def contract_matrix(position=(0, 0, 0), yaw=0.0, scale=(1, 1, 1)):
-    """A rig-space placement (translation, yaw about +y, local scale) in Blender axes."""
     x, y, z = position
     sx, sy, sz = scale
     return (Matrix.Translation(Vector(to_blender((x, y, z)))) @ Matrix.Rotation(yaw, 4, "Z")
@@ -1394,8 +1330,8 @@ def contract_matrix(position=(0, 0, 0), yaw=0.0, scale=(1, 1, 1)):
 
 
 def pose_preview(seat_z=0.04, yaw=0.0):
-    """Clone the oar rig and blade to both pivots like the app does, and
-    colour every part by role. Returns the objects to delete afterwards."""
+    """Clones the oar rig and the blade to the two pivots as the app does,
+    and colours each part by role. Returns the objects to delete."""
     extra = []
     for obj in list(bpy.context.scene.objects):
         if obj.type == "MESH":
@@ -1421,7 +1357,7 @@ def pose_preview(seat_z=0.04, yaw=0.0):
     mirror = blade_obj.copy()
     bpy.context.scene.collection.objects.link(mirror)
     offset_left = Matrix.Rotation(math.pi - yaw, 3, "Y") @ Vector(BLADE_OFFSET)
-    # The app's left blade: the leaf turned pi and scaled -1 in its own z.
+    # The left blade of the app: the leaf turned pi and scaled -1 in its own z.
     mirror.matrix_world = contract_matrix((-px + offset_left.x, py + offset_left.y, pz + offset_left.z),
                                           math.pi - yaw, (1, 1, -1))
     extra.append(mirror)
@@ -1429,8 +1365,8 @@ def pose_preview(seat_z=0.04, yaw=0.0):
 
 
 def render_views(output, rows, samples=48):
-    """Render views into one sheet. rows: lists of (name, eye, target, ortho,
-    (width, height)); every row of a sheet has the same total width."""
+    """Renders views into one sheet. rows: lists of (name, eye, target, ortho,
+    (width, height)). Each row of a sheet has the same total width."""
     from common import linear
     import numpy as np
     scene = bpy.context.scene
@@ -1491,8 +1427,8 @@ def render_views(output, rows, samples=48):
 
 
 def contact_sheet(output):
-    """Top, side, front and three-quarter views of the shell and both oars,
-    posed as the app clones them; a second sheet has close-ups."""
+    """Renders top, side, front and three-quarter views of the shell and the
+    two oars, posed as the app clones them. A second sheet has close-ups."""
     extra = pose_preview()
     render_views(output, [
         [("top", (0.0, 9.0, 0.0), (0.0, 0.0, 0.0), 8.4, (2400, 1760))],

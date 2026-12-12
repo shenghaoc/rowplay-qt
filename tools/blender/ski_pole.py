@@ -1,23 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generate the SkiErg pole at its length (Blender Phase 6).
+"""Generates the SkiErg pole at its length.
 
-A procedural asset under ADR 0016's source rule: this script is its source.
-The pole carries the V3 rig pack's three pole leaves (shaft, grip, basket)
-under their node names and material roles, so the app's material walker
-applies unchanged; build.rs checks the names and roles against the vendored
-pack. Each leaf is drawn at its size in the frame the replay places it in, so
-the scene fits nothing at run time:
+This script is the source of the asset (ADR 0016). The pole has the three
+pole leaves of the V3 rig pack (shaft, grip, basket) with their node names
+and material roles, which build.rs examines. Each leaf has its final size in
+the frame where the replay puts it. The shaft and the grip are in the pole
+frame: the origin is at the centre of the hand channel, and +z is down the
+shaft. The basket is in the pole placement frame: the same origin, and -y is
+down the shaft.
 
-- the shaft and the grip in the pole's frame: the origin at the centre of the
-  hand's channel, where the solver holds the pole, and +z down the shaft;
-- the basket in the pole's placement frame: the same origin, and -y down the
-  shaft.
-
-The numbers that bind to the solver are named after the Rust constants they
-must match. The pole is the solver's length from the channel centre to the
-tip. The grip, with the strap ring the length is measured to, is the one the
-hand closes on: the V3 pack's grip leaf as the scene fitted it until now,
-carried point for point, so the hand's contact measured on it is unchanged.
+A number with the name of a Rust constant must match that constant. The grip
+is the grip leaf of the V3 pack, copied point for point with its strap ring,
+thus the measured hand contact applies to it.
 """
 
 import math
@@ -41,14 +35,14 @@ POLE_FIS_LENGTH = POLE_STATURE_SHARE * ATHLETE_STATURE
 POLE_LENGTH = POLE_FIS_LENGTH + POLE_STRAP_BELOW_GRIP_CENTRE  # tip to the channel centre
 POLE_BASKET_RISE = 0.026                    # ski_equipment::POLE_BASKET_RISE
 
-# The scene's former fit of the V3 grip leaf (equipment::pole_leaf_fits):
-# a box 2 * 0.016 m across and 0.15 m long, centred 0.042 m down the shaft.
+# The fit of the V3 grip leaf: a box 2 * 0.016 m wide and 0.15 m long, with
+# its centre 0.042 m down the shaft.
 GRIP_FIT_SIZE = (0.032, 0.032, 0.15)
 GRIP_FIT_CENTRE = (0.0, 0.0, 0.042)
 
-SHAFT_RADIUS = 0.009     # the scene's 18 mm shaft (the web's leaf fit)
-FERRULE = 0.035          # the ferrule's length above the tip
-BASKET_RADIUS = 0.028    # the scene's 56 mm basket (the web's leaf fit)
+SHAFT_RADIUS = 0.009     # an 18 mm shaft
+FERRULE = 0.035          # the length of the ferrule above the tip
+BASKET_RADIUS = 0.028    # a 56 mm basket
 SEGMENTS = 16
 
 LEAVES = (
@@ -56,12 +50,12 @@ LEAVES = (
     ("equipment:ski:pole-grip", "equipment-grip"),
     ("equipment:ski:pole-basket", "equipment-painted"),
 )
-TRIANGLE_BUDGET = 2_000  # the three leaves, one pole (the scene draws four)
+TRIANGLE_BUDGET = 2_000  # the three leaves of one pole (the scene draws four poles)
 
 
 def shaft():
-    """The shaft from inside the grip to the tip, along +z: a straight tube,
-    a ferrule tapering over its last 35 mm, and a point at the tip."""
+    """Returns the shaft from inside the grip to the tip, along +z: a straight
+    tube, a ferrule with a taper on its last 35 mm, and a point at the tip."""
     profile = [(0.0, 0.0), (0.0, SHAFT_RADIUS), (POLE_LENGTH - FERRULE, SHAFT_RADIUS),
                (POLE_LENGTH - FERRULE + 0.004, 0.0065), (POLE_LENGTH - 0.006, 0.0045),
                (POLE_LENGTH, 0.0)]
@@ -69,8 +63,8 @@ def shaft():
 
 
 def basket():
-    """A round basket whose rim's mid-plane is the solver's basket point,
-    `POLE_BASKET_RISE` up the shaft from the tip, along -y."""
+    """Returns a round basket along -y. The mid-plane of its rim is the basket
+    point of the solver, `POLE_BASKET_RISE` up the shaft from the tip."""
     at = POLE_LENGTH - POLE_BASKET_RISE
     profile = [(at - 0.012, 0.0), (at - 0.012, 0.0105), (at - 0.004, 0.012),
                (at - 0.002, BASKET_RADIUS), (at + 0.002, BASKET_RADIUS),
@@ -79,8 +73,8 @@ def basket():
 
 
 def v3_grip():
-    """The V3 pack's grip leaf, fitted as the scene fitted it (each axis
-    scaled to the box, then centred on it), triangles as stored."""
+    """Returns the grip leaf of the V3 pack, with each axis scaled to the fit
+    box and centred on it, and the triangles as stored."""
     doc, binary = read_pack(V3_PACK)
     node = next(n for n in doc["nodes"] if n.get("name") == "equipment:ski:pole-grip")
     mesh = Mesh()
@@ -109,10 +103,9 @@ def leaf(slot, role, mesh, material, weld=True):
     if weld:
         obj = blender_object(slot, mesh, sharp_angle=50.0)
     else:
-        # The grip's triangles as stored: no weld, so no part of it joins
-        # another (the strap ring is found as its own connected part).
-        # Smooth, so the export keeps the stored vertices shared and the
-        # ring connected (a flat face is written with vertices of its own).
+        # The grip keeps its stored triangles with no weld, and smooth
+        # shading keeps its vertices shared in the export. Thus the strap
+        # ring stays a connected part of its own.
         data = bpy.data.meshes.new(slot)
         data.from_pydata([to_blender(v) for v in mesh.verts], [], mesh.faces)
         data.update(calc_edges=True)
@@ -129,7 +122,7 @@ def leaf(slot, role, mesh, material, weld=True):
 
 
 def build(material):
-    """Create the three leaves; triangles per slot."""
+    """Creates the three leaves. Returns the triangles for each slot."""
     makers = {"equipment:ski:pole-shaft": (shaft, True),
               "equipment:ski:pole-grip": (v3_grip, False),
               "equipment:ski:pole-basket": (basket, True)}
@@ -157,7 +150,7 @@ def export(path):
 # ---- Validation (reads the exported bytes, not the Blender scene) --------------
 
 def validate(path):
-    """The contract the solver relies on, checked on the exported file."""
+    """Examines the contract of the solver on the exported file."""
     doc, binary = read_pack(path)
     nodes = {node.get("name"): node for node in doc["nodes"]}
     problems = []

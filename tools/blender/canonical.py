@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Canonicalise opaque GLB triangle order without changing winding or vertices,
-and write the bounds and extras the app reads into a GLB's JSON chunk."""
+"""Makes the triangle order of an opaque GLB canonical, with no change to the
+winding or the vertices. Writes the bounds and the extras that the app reads
+into the JSON chunk of a GLB."""
 
 import json
 import struct
@@ -20,8 +21,8 @@ def _read(path):
 
 
 def _views(doc, binary_size, sparse=()):
-    """Each buffer view's byte range. `sparse` holds the accessors that may
-    be sparse: a morph target's, which Blender writes that way."""
+    """Returns the byte range of each buffer view. `sparse` contains the
+    accessors that can be sparse: Blender writes morph targets as sparse."""
     buffers = doc["buffers"]
     if (len(buffers) != 1 or "uri" in buffers[0]
             or not 0 <= binary_size - buffers[0]["byteLength"] <= 3):
@@ -91,8 +92,8 @@ def _sort(data, doc, binary_start, ranges, primitive):
 
 def canonicalize(path):
     data, doc, binary_start, binary_size = _read(path)
-    # This pipeline only canonicalises the single, opaque generated buoy.
-    # Refuse richer layouts rather than guessing their ordering/aliasing rules.
+    # This function is for the single, opaque buoy only. It refuses other
+    # layouts, because their order and alias rules are not known.
     if (len(doc["meshes"]) != 1 or len(doc["meshes"][0]["primitives"]) != 1
             or len(doc.get("materials", [])) != 1 or doc.get("extensionsUsed")
             or doc.get("extensionsRequired")):
@@ -110,20 +111,17 @@ def canonicalize(path):
 
 
 def canonicalize_pack(path, morph_targets=False):
-    """Every primitive of an opaque, unextended multi-mesh pack (the shell,
-    the environment, the dressing, the athlete).
+    """Sorts each primitive of an opaque, unextended multi-mesh pack.
 
-    `morph_targets` admits them, sparse or dense (the athlete's corrective
-    shapes). A target is per vertex and the sort moves only triangles, so it
-    is untouched; a target's accessor may be no primitive's indices or
-    vertex attribute.
+    `morph_targets` permits morph targets. The sort moves only triangles,
+    thus a target does not change. The accessor of a target must not be the
+    indices or a vertex attribute of a primitive.
 
-    The buoy's layout contract, per primitive: nothing is sparse or extended,
-    and every material is opaque, so reordering triangles cannot change what
-    is drawn. Blender's exporter writes one index accessor for primitives of
-    identical topology (the dressing's boxes and posts, whatever their
-    vertices), so a shared index accessor is sorted once, and every
-    primitive sharing it must hold the vertex count it addresses.
+    Each primitive must have no sparse accessor, no extension and only opaque
+    materials, thus a new triangle order cannot change the image. Blender
+    writes one index accessor for primitives with the same topology. The
+    sort does a shared index accessor one time, and each primitive that
+    shares it must have the same vertex count.
     """
     data, doc, binary_start, binary_size = _read(path)
     if doc.get("extensionsUsed") or doc.get("extensionsRequired"):
@@ -155,10 +153,8 @@ def canonicalize_pack(path, morph_targets=False):
 
 
 def bound_attributes(path):
-    """Write min/max on every vertex attribute accessor, failing on any
-    non-finite value. glTF requires bounds only for POSITION; the V3 asset
-    rules check them on every attribute (a NaN normal or colour fails the
-    build), so the pack carries them all. Rebuilds the JSON chunk in place."""
+    """Writes min and max on each vertex attribute accessor. Fails on a
+    non-finite value. The asset rules examine the bounds of each attribute."""
     import math
     data, doc, binary_start, binary_size = _read(path)
     formats = {5126: ("f", 4), 5121: ("B", 1), 5123: ("H", 2)}
@@ -185,9 +181,8 @@ def bound_attributes(path):
 
 
 def set_extras(path, nodes=None, meshes=None, animations=None):
-    """Write glTF `extras` onto the named nodes, meshes and animations, which must exist:
-    what the scene needs to know about an exported part travels in the GLB
-    with it. Rebuilds the JSON chunk in place."""
+    """Writes glTF `extras` on the named nodes, meshes and animations, which
+    must exist."""
     data, doc, binary_start, _ = _read(path)
     for key, extras in (("nodes", nodes or {}), ("meshes", meshes or {}),
                         ("animations", animations or {})):

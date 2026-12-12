@@ -1,52 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Export and validate the rowing course dressing (Blender Phase 4).
+"""Exports and examines the rowing course dressing.
 
-The course dressing is a modelled asset under ADR 0016's source rule: the
-reviewed `assets/replay/authored/rowing-dressing.blend` is its source of
-truth. This script models nothing. It opens that file, checks it against the
-contract below, and writes two runtime outputs:
+The source is `assets/replay/authored/rowing-dressing.blend` (ADR 0016). This
+script models nothing. `validate` compares the source with its contract and
+with the venue (`rowing-environment.blend` and the vegetation tables). Then
+the script writes two runtime outputs:
 
-- `rowing-dressing.glb`: every structure and every furniture variant, one
-  mesh each, its primitives split by material class (the scene's materials
-  are declared in `RowingDressing.qml`), with vertex colours and no
-  materials. Each mesh's `extras` lists its primitives' classes; each
-  node's `extras` gives its kind (`furniture` for a variant) and, for a
-  structure, its shadow roles and footprint;
-- `instances/dressing-<variant>.xml`: one Qt instance table per furniture
-  variant (`FileInstancing`'s XML), one instance per line, sorted by tier,
-  so each tier is a prefix of its variant's table.
+- `rowing-dressing.glb`: one mesh for each structure and each furniture
+  variant, with vertex colours and no materials. The material class divides
+  each mesh into primitives (`RowingDressing.qml` declares the materials).
+  The `extras` give the classes of each mesh, the kind of each node and the
+  shadow roles and footprint of each structure.
+- `instances/dressing-<variant>.xml`: one Qt instance table for each
+  furniture variant, sorted by tier, thus each tier is a prefix of it.
 
-The contract of the source file:
-
-- a collection `rowplay-dressing` holding `structures`, `furniture-variants`
-  and one collection per quality tier, `furniture-low` to `furniture-ultra`;
-- `structures`: exactly the names in STRUCTURES, each a mesh named like its
-  object, unparented, at the identity world transform (it is modelled where
-  it stands: the exporter writes its transform onto the node, and balsam's
-  mesh files, all the scene reads, drop it), without modifiers, with a point
-  colour attribute `Col` (the albedo, linear) and material slots named from
-  CLASSES only;
-- `furniture-variants`: exactly the names in VARIANTS, modelled at the
-  origin with the same rules;
-- every furniture instance a linked duplicate of one variant, turned about
-  +Z only, scaled uniformly, tinted by its object colour, in exactly one
-  tier, and where its own transform channels put it.
-
-And of the venue it stands in (`rowing-environment.blend` is read for its
-terrain, the vegetation's instance tables for its plants):
-
-- nothing solid inside the lane band, r 22.8 to 33.6 m, below the bridge's
-  clearance: the buoy rings are at 23.1 and 33.3 m and the blades reach
-  about 33 m on the live lane;
-- a land structure stands on the terrain (its base within -0.5 and +0.45 m
-  of the ground under it, nothing deeper than a pile driven 0.15 m); a
-  water structure floats (its floats 0.2 to 0.6 m under the water, over
-  open water); the island lies inside the basin; the bridge clears the
-  lanes and lands on the bank;
-- no plant inside a structure's footprint, but for the island's lawn.
-
-Blender axes are converted to glTF / Qt axes: (x, y, z) -> (x, z, -y), and a
-turn about Blender +Z is the same turn about Qt +Y.
+A structure is modelled at its position with an identity transform, because
+the balsam mesh files do not keep a node transform. The export converts
+Blender axes to glTF / Qt axes: (x, y, z) -> (x, z, -y).
 """
 
 import hashlib
@@ -67,10 +37,8 @@ PREFIX = "dressing:row:"
 CLASSES = ("paint", "timber", "metal", "glass", "float", "ground")
 TIERS = ("low", "medium", "high", "ultra")
 
-# The structures, their kind (how they meet the world) and their shadow
-# roles at High and Ultra, the tiers that cast a shadow at all. Buildings,
-# the tower and the bridge cast as the web's tower and bridge do; the
-# island receives as the web's island lawn does.
+# The structures, their kind (how they touch the world) and their shadow
+# roles at High and Ultra, the only tiers with shadows.
 STRUCTURES = {
     "finish-tower": ("land", True, True),
     "start-jetty": ("water", True, True),
@@ -88,10 +56,10 @@ STRUCTURES = {
     "island": ("island", False, True),
 }
 VARIANTS = ("bollard", "bench", "life-ring", "flagpole", "trestle-hull", "finish-buoy")
-# Variants that float: their instances stand on the water, not the ground.
+# Variants that float: their instances stand on the water, not on the ground.
 WATER_VARIANTS = ("finish-buoy",)
 
-# Budgets (docs/blender-audit.md, "Phase 4"). Triangles are counted as drawn.
+# Budgets (docs/assets.md). Triangles are counted as drawn.
 BUDGET = {
     "structure": 5_000,
     "structures": 30_000,
@@ -101,8 +69,8 @@ BUDGET = {
 }
 LANE_BAND = (22.8, 33.6)
 CLEARANCE = 4.2
-ISLAND_LAWN = 12.4       # plants on the island stay inside the lawn
-ISLAND_RADIUS = 16.5     # the island's submerged skirt ends here
+ISLAND_LAWN = 12.4       # plants on the island stay in the lawn
+ISLAND_RADIUS = 16.5     # the submerged skirt of the island ends here
 GROUND_BELOW, GROUND_ABOVE = -0.5, 0.45
 
 
@@ -111,21 +79,21 @@ class ContractError(ValueError):
 
 
 def _srgb(linear):
-    """Blender's object colour is scene-linear; QML colour strings are sRGB."""
+    """Converts an object colour of Blender (scene-linear) to sRGB for a QML colour string."""
     if linear <= 0.0031308:
         return 12.92 * linear
     return 1.055 * linear ** (1 / 2.4) - 0.055
 
 
 def _polar(x, y):
-    """Radius and loop angle (degrees, atan2(x, z) as the course places the
-    boat) of a Blender point; z is -y."""
+    """Returns the radius and the loop angle of a Blender point. The angle is
+    in degrees, atan2(x, z) as the course places the boat. z is -y."""
     return math.hypot(x, y), math.degrees(math.atan2(x, -y)) % 360.0
 
 
 def _sector(points):
-    """The annular sector [r0, r1, a0, a1] round the basin that holds the
-    points; a ring round the whole basin when they straddle 0 degrees by
+    """Returns the annular sector [r0, r1, a0, a1] about the basin that
+    contains the points, or a full ring if the points go across 0 degrees by
     more than half a turn."""
     polar = [_polar(x, y) for x, y, _ in points]
     r0, r1 = min(r for r, _ in polar), max(r for r, _ in polar)
@@ -142,7 +110,6 @@ def _sector(points):
 
 
 def inside_sector(footprint, x, z, margin):
-    """Whether the Qt point (x, z) lies within `margin` metres of the sector."""
     r0, r1, a0, a1 = footprint
     r, a = math.hypot(x, z), math.degrees(math.atan2(x, z)) % 360.0
     if not r0 - margin <= r <= r1 + margin:
@@ -157,8 +124,8 @@ def inside_sector(footprint, x, z, margin):
 
 
 def in_lane_band(radius, extent=0.0):
-    """Whether something of horizontal `extent` centred at `radius` reaches
-    into the lane band."""
+    """Returns true if an object of horizontal `extent` centred at `radius`
+    extends into the lane band."""
     return radius + extent >= LANE_BAND[0] and radius - extent <= LANE_BAND[1]
 
 
@@ -191,14 +158,14 @@ def _check_mesh(obj, problems):
 
 
 def _centroids(triangles):
-    """A primitive's triangles as a sorted tuple of rounded centroids: the
-    signature that survives export and canonicalisation unchanged."""
+    """Returns the triangles of a primitive as a sorted tuple of rounded
+    centroids. The export and the canonical sort do not change this signature."""
     return tuple(sorted(tuple(round(sum(p[k] for p in tri) / 3, 3) for k in range(3)) for tri in triangles))
 
 
 def _slot_signatures(obj):
-    """Per material slot, in slot order: (class, centroid signature). The
-    GLB's primitives are matched back to the slots by the signature."""
+    """Returns (class, centroid signature) for each material slot, in slot
+    order. The signature matches the GLB primitives to the slots."""
     obj.data.calc_loop_triangles()
     result = []
     for index, slot in enumerate(obj.material_slots):
@@ -219,7 +186,7 @@ def _base_vertices(coords):
 
 
 def _check_placement(name, kind, coords, terrain, problems):
-    """How a structure meets the water, the lanes and the terrain."""
+    """Examines how a structure touches the water, the lanes and the terrain."""
     lowest = min(z for _, _, z in coords)
     highest = max(z for _, _, z in coords)
     for x, y, z in coords:
@@ -234,7 +201,7 @@ def _check_placement(name, kind, coords, terrain, problems):
     if kind == "water":
         if not -0.6 <= lowest <= -0.2:
             problems.append(f"{name}: a water structure's floats reach {lowest:.2f} m; expected -0.6 to -0.2")
-        # Its floats and piles end above the bed: the water is deep enough.
+        # Its floats and piles end above the bed: the water is sufficiently deep.
         for x, y, z in coords:
             if z > -0.2:
                 continue
@@ -246,7 +213,7 @@ def _check_placement(name, kind, coords, terrain, problems):
     if lowest < -0.15 and kind != "span":
         problems.append(f"{name} reaches {lowest:.2f} m, below the water")
     if kind == "land":
-        # A land structure stands on the terrain: every base vertex meets it.
+        # A land structure stands on the terrain: each base vertex touches it.
         for x, y, z in _base_vertices(coords):
             ground = _terrain_height(terrain, x, y)
             if ground is None:
@@ -256,7 +223,7 @@ def _check_placement(name, kind, coords, terrain, problems):
                 problems.append(f"{name}: its base at {z:.2f} m does not meet the ground at {ground:.2f} m")
                 break
         return
-    # A span lands on the bank: its lowest point past the shore meets the ground.
+    # A span ends on the bank: its lowest point after the shore touches the ground.
     landing = [(x, y, z) for x, y, z in coords if _polar(x, y)[0] > 39.5]
     if landing:
         x, y, z = min(landing, key=lambda p: p[2])
@@ -266,7 +233,6 @@ def _check_placement(name, kind, coords, terrain, problems):
 
 
 def validate(assets):
-    """Check the open file against the contract; return the export plan."""
     bpy.context.view_layer.update()
     problems = []
     root = bpy.data.collections.get("rowplay-dressing")
@@ -300,7 +266,7 @@ def validate(assets):
     if total > BUDGET["structures"]:
         problems.append(f"the structures draw {total} triangles, over {BUDGET['structures']}")
 
-    # The terrain the structures stand on, from the environment's source.
+    # The terrain below the structures, from the environment source.
     with bpy.data.libraries.load(str(assets / "authored/rowing-environment.blend"), link=False) as (src, dst):
         dst.objects = ["environment:row:terrain"]
     terrain_obj = dst.objects[0]
@@ -386,7 +352,7 @@ def validate(assets):
         if drawn[t] > BUDGET["drawn"][t]:
             problems.append(f"{t}: {drawn[t]} furniture triangles drawn over {BUDGET['drawn'][t]}")
 
-    # The plants keep out of the structures; the island's lawn keeps its trees.
+    # No plant is in a structure. The island lawn keeps its trees.
     plants = []
     for table in sorted((assets / "authored/instances").glob("vegetation-*.xml")):
         for row in ElementTree.parse(table).getroot().iter("Instance"):
@@ -413,8 +379,8 @@ def validate(assets):
 
 
 def export(glb, plan):
-    """One mesh per structure and variant, its primitives split by material
-    slot (placeholder materials keep the split without writing any)."""
+    """Writes one mesh for each structure and variant, with its primitives
+    divided by material slot."""
     scene = bpy.context.scene
     staging = bpy.data.collections.new("export")
     scene.collection.children.link(staging)
@@ -438,8 +404,8 @@ def export(glb, plan):
 
 
 def primitive_signatures(glb):
-    """Per mesh name, in primitive order: the centroid signature of each
-    primitive's triangles, read back from the written file."""
+    """Reads the written file. Returns, for each mesh name and in primitive
+    order, the centroid signature of the triangles of each primitive."""
     data = glb.read_bytes()
     size = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20:20 + size])
@@ -465,7 +431,7 @@ def primitive_signatures(glb):
         entries = []
         for primitive in mesh["primitives"]:
             xyz = floats(primitive["attributes"]["POSITION"], 3)
-            # glTF is y-up: (x, y, z) came from Blender's (x, z, -y).
+            # glTF is y-up: (x, y, z) comes from the (x, z, -y) of Blender.
             points = [(xyz[3 * i], -xyz[3 * i + 2], xyz[3 * i + 1]) for i in range(len(xyz) // 3)]
             idx = indices(primitive["indices"])
             entries.append(_centroids([(points[idx[i]], points[idx[i + 1]], points[idx[i + 2]])
@@ -475,9 +441,8 @@ def primitive_signatures(glb):
 
 
 def match_classes(slots, primitives):
-    """The class of each primitive, in primitive order, from the slots'
-    (class, signature) against the primitives' signatures. Refuses an
-    unmatched or ambiguous primitive."""
+    """Returns the class of each primitive, in primitive order, from the
+    signatures. Refuses a primitive with no match or more than one match."""
     if len(slots) != len(primitives):
         raise ContractError(f"{len(primitives)} primitives for {len(slots)} material slots")
     classes = []
@@ -493,9 +458,6 @@ def match_classes(slots, primitives):
 
 
 def write_extras(glb, plan, classes):
-    """The scene's records, on the meshes and nodes they describe: each
-    mesh's primitive classes, each structure's kind, shadow roles and
-    footprint, and `furniture` as each variant's kind."""
     nodes = {}
     for name, (kind, casts, receives) in STRUCTURES.items():
         nodes[PREFIX + name] = {"kind": kind, "casts": casts, "receives": receives,
@@ -506,7 +468,6 @@ def write_extras(glb, plan, classes):
 
 
 def write_tables(output, instances):
-    """One instance table per furniture variant, its instances sorted by tier."""
     tables = output / "instances"
     tables.mkdir(exist_ok=True)
     for variant in VARIANTS:
@@ -515,9 +476,9 @@ def write_tables(output, instances):
 
 
 def build(source, output):
-    """Open the source, validate it, write the GLB and the instance tables.
+    """Opens the source, examines it, and writes the GLB and the instance tables.
 
-    Returns the manifest's `dressing` section."""
+    Returns the `dressing` section of the manifest."""
     assets = Path(source).resolve().parents[1]
     bpy.ops.wm.open_mainfile(filepath=str(source))
     plan = validate(assets)

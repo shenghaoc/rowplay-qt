@@ -1,62 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The SkiErg reference strokes: one cycle of double poling per glide,
-keyed on the athlete's rig and exported in its GLB as one glTF animation
-each, named `SkiErgStroke <meters> m`, with the extras
-`rowplayStrokeMeters` and `rowplayPolePivot`. The replay blends the two
-clips either side of a stroke's distance.
+"""The SkiErg reference strokes: one cycle of double poling for each glide.
 
-`export_athlete.py` calls `author(rig, body)` after it has checked the
-source .blend, which carries no animation. The source stays unchanged: the
-stroke is built at export time from the key table below, which is the
-reviewed input (ADR 0016's reviewed-script route).
+`export_athlete.py` calls `author(rig, body)` on the source .blend, which has
+no animation and does not change. The GLB gets one glTF animation for each
+stroke, `SkiErgStroke <meters> m`, with the extras `rowplayStrokeMeters` and
+`rowplayPolePivot`. The key table below is the reviewed input (ADR 0016).
 
-# How it is built
+The controls are cyclic F-curves on an object that the export does not
+include. A control has a key only where a source or a stated authoring choice
+gives a value. At each frame the script reads the controls, sets the 19
+semantic bones in closed form and keys them. The cycle is one second: frame k
+of `SAMPLES` is cycle position k / `SAMPLES`, with the plant at 0 and
+pole-off at `SHARE`.
 
-It is a control rig in the usual sense. The animator's controls are
-F-curves on an unexported controls object, keyed only where a source
-gives a value (or where an authoring choice is stated), with Blender's
-automatic clamped Bézier handles on a cyclic curve: C¹, and no overshoot
-past a key at an extreme. The rig is this script: at every frame it reads
-the controls and sets the 19 semantic bones in closed form, then keys them.
-glTF's exporter samples those keys once a frame.
-
-- The legs, pelvis and thorax come from the sources' joint angles
-  (`docs/blender-phase5-reference-motion.md`, "The keypose table"): each
-  foot on its sole target, the shank leaning by the dorsiflexion, the thigh
-  by the knee's flexion, the pelvis by the hip's (the thigh on the pelvis),
-  the thorax by its inclination. The pelvis is placed from the feet up.
-- In contact the pole's tip is on the snow, gliding back at an even speed
-  from [S]'s 36.5 cm ahead of the toe at the plant to 165 cm behind it at
-  pole-off, and the pole stands at its sourced angle to the ground: [Z]'s
-  85.72° at the plant, [S]'s 25° at pole-off. The grip is the pole's
-  length up the pole from the tip.
-- Out of contact the grip follows keyed curves from pole-off back to the
-  plant, and so does the pole's angle. The elbow stays flexed by at least
-  `FREE_ELBOW_FLEXION` and the tip stays above the snow: both are checked
-  on every sample, read back from the keyed rotations as the replay reads
-  them.
-- Each arm is closed on its grip analytically: the hand holds the pole
-  along its thumb (the pole leaves the fist on the little-finger side),
-  turned about the shaft by the `turn` control; the elbow sits on its
-  circle at the `swivel` control; the forearm takes the hand's twist about
-  its own axis. The clavicle rises by a third of the arm's elevation (the
-  2:1 scapulohumeral rhythm).
-
-Replay values the script repeats (the replay's own geometry): the sole
-targets, the snow, the pole's length and the poling share. The Rust checks
-read the clip back against the replay's values, and the IK layer closes
-what is left.
-
-# Time
-
-The cycle lasts one second: frame k of `SAMPLES` is cycle position
-k / `SAMPLES`, the plant at 0 and pole-off at `SHARE`. The last frame
-repeats the first.
-
-# Sources
-
-[S] Stöggl and Holmberg 2016, flat at 24 km/h; [H] Holmberg et al. 2005;
-[Z] Zhu et al. 2024. Full citations in the reference-motion document.
+Sources: [S] Stöggl and Holmberg 2016, flat at 24 km/h. [H] Holmberg et al.
+2005. [Z] Zhu et al. 2024. `docs/athlete-motion.md` has the full citations.
 """
 
 import math
@@ -64,29 +22,28 @@ import math
 NAME = 'SkiErgStroke'
 CONTROLS = 'rowplay-skierg-controls'
 SAMPLES = 120
-# stroke_model::SKIERG_POLING_SHARE: [H]'s and [Z]'s shares weighted by
+# stroke_model::SKIERG_POLING_SHARE: the shares of [H] and [Z], weighted by
 # their participants.
 SHARE = (11 * 0.269 + 5 * 0.26) / 16
-# ski_equipment::POLE_LENGTH, grip centre to tip, metres.
+# ski_equipment::POLE_LENGTH, grip centre to tip, in metres.
 POLE = 1.564610722
-# pose::geometry::SKI_CONTACT_Y and SKI_FOOT, the rig frame (x to the side,
-# y up, z forward).
+# pose::geometry::SKI_CONTACT_Y and SKI_FOOT, in the rig frame (x to the
+# side, y up, z forward).
 SNOW = 0.055
 FOOT = (0.15, 0.055, 0.18)
-# The closed fist's channel radius about the pole's handle, metres
-# (hand_grip::HAND_FIST_REFERENCE_GRIP_RADIUS): where the grip centre sits
-# from the palm's contact point, along the palm's normal.
+# The channel radius of the closed fist about the pole handle, in metres
+# (hand_grip::HAND_FIST_REFERENCE_GRIP_RADIUS). It is the distance of the
+# grip centre from the contact point of the palm, along the palm normal.
 GRIP_RADIUS = 0.016
-# The pole's pivot in each closed hand, degrees: the range the closed
-# digits allow (grip::ski_pole_pivot, measured on the closure; truncated
-# inward). 0 holds the pole square across the hand; positive turns its top
-# toward the fingers, so it runs from the thumb's web to the palm's heel.
+# The pivot range of the pole in each closed hand, in degrees
+# (grip::ski_pole_pivot). At 0 the pole is square across the hand. A positive
+# value turns the top of the pole to the fingers.
 POLE_PIVOT = {'Left': (0.0, 22.21), 'Right': (0.0, 20.69)}
-# The highest point of the hands in the recovery: this far above the eyes,
-# metres (an authoring choice: "at about eye level or slightly above").
+# The highest point of the hands in the recovery, in metres above the eyes.
+# This is an authoring choice: "at about eye level or slightly above".
 TOP_ABOVE_EYES = 0.03
-# The head's counter-tilt against the thorax's inclination, rowplay's
-# SKI_HEAD_GAZE_COUNTER_TILT (an inference: no source gives the head).
+# The counter-tilt of the head against the inclination of the thorax. This is
+# an inference: no source gives the head.
 HEAD_COUNTER_TILT = 0.38
 
 DEG = math.pi / 180
@@ -104,8 +61,8 @@ def frame_of(phase, fraction):
     return position * SAMPLES
 
 
-# The sourced keys: (phase, fraction of it, mean in degrees in the
-# published convention, SD). The SD is the Rust checks' unit of departure.
+# The sourced keys: (phase, fraction of the phase, mean in degrees in the
+# published convention, SD). The Rust checks measure a departure in SD.
 ELBOW = [(POLING, 0.0, 77, 8), (POLING, 0.30, 57, 8), (POLING, 1.0, 129, 9)]
 HIP = [(POLING, 0.0, 126, 13), (POLING, 0.13 / 0.30, 97, 8), (POLING, 1.0, 98, 7),
        (RECOVERY, 0.626, 170, 8)]
@@ -115,71 +72,52 @@ ANKLE = [(POLING, 0.0, 70, 4), (POLING, 0.11 / 0.30, 65, 3), (POLING, 1.0, 76, 5
          (RECOVERY, 0.807, 105, 8)]
 THORAX = [(POLING, 0.0, 42, 5), (POLING, 1.0, 71, 5)]
 POLE_ANGLE = [(POLING, 0.0, 85.72, 2.08), (POLING, 1.0, 25, 1)]
-# The tip ahead of the toe at the plant and behind it at pole-off, metres:
+# The tip ahead of the toe at the plant and behind it at pole-off, in metres:
 # mean and SD ([S]: 36.5 ± 12.7 cm and 165 ± 13 cm).
 TIP_AHEAD = (0.365, 0.127)
 TIP_BEHIND = (1.65, 0.13)
 SOURCED = {'hip': HIP, 'knee': KNEE, 'ankle': ANKLE, 'thorax': THORAX, 'pole': POLE_ANGLE}
 
-# Authoring defaults, no source, used by every clip unless it sets its own.
-# The grip out of contact, rig frame, metres, and the pole's angle to the
-# ground, degrees. The ends are pole-off's and the plant's, filled in from
-# the contact phase (`Stroke.recovery_ends`).
+# Authoring defaults with no source, for the grip (rig frame, metres) and the
+# pole angle (degrees) out of contact. The contact phase supplies the ends
+# (`Stroke.recovery_ends`).
 RECOVERY_GRIP_HEIGHT = [(RECOVERY, 0.35, 1.10)]
-# The forward keys hold the hands near enough to the shoulders that the
-# elbow keeps `FREE_ELBOW_FLEXION`: the trunk is upright in mid-recovery
-# and comes forward only late, so the hands come forward late too (the key
-# at 0.92).
+# The forward keys hold the hands near the shoulders, thus the elbow keeps
+# `FREE_ELBOW_FLEXION`. The trunk is upright in mid-recovery and comes
+# forward late, thus the hands come forward late also (the key at 0.92).
 RECOVERY_GRIP_FORWARD = [(RECOVERY, 0.35, 0.22), (RECOVERY, 0.80, 0.40), (RECOVERY, 0.92, 0.48)]
-# Where the hands are highest (`TOP_ABOVE_EYES`), as a fraction of the
-# recovery.
+# The position of the highest point of the hands (`TOP_ABOVE_EYES`), as a
+# fraction of the recovery.
 RECOVERY_TOP = 0.80
-# The pole's angle to the ground out of contact, degrees. It rises from
-# pole-off's to the plant's; the tip stays above the snow (checked on every
-# sample, within `SNOW_TOLERANCE`).
+# The pole angle to the ground out of contact, in degrees.
 RECOVERY_POLE_ANGLE = [(RECOVERY, 0.35, 35), (RECOVERY, RECOVERY_TOP, 68)]
-# How far under the snow the tip may be out of contact, metres: the
-# numerical tolerance of the check (0.1 mm), not an allowance.
+# The maximum depth of the tip below the snow out of contact, in metres.
+# This is the numerical tolerance of the check (0.1 mm), not an allowance.
 SNOW_TOLERANCE = 1e-4
-# The least elbow flexion out of contact, degrees: [H] Table 3's elbow at
-# pole-off, 160 ± 10 included, the straightest arm in the sources.
-# Concept2's SkiErg technique page agrees: the arms do not fully extend.
-# Checked on every sample out of contact.
+# The minimum elbow flexion out of contact, in degrees: the elbow at pole-off
+# in Table 3 of [H], 160 ± 10 with the SD included.
 FREE_ELBOW_FLEXION = 20.0
 
-# The clips, one per glide: the replay's distance a stroke (`meters`)
-# glides the tip by `meters · SHARE` in contact, and the replay blends the
-# two clips either side of a stroke's distance. Each clip sets:
-# - `tip_ahead`, metres: the tip ahead of the toe at the plant. The tip
-#   behind at pole-off is the glide less it. Both must lie within 2 SD of
-#   [S]'s means.
-# - `placed`: sourced keys placed off their mean, (phase, fraction, value),
-#   each within 2 SD of its mean (the owner's rule), where the arms need
-#   it. Every placement and its departure in SD are in the reference
-#   motion's document; the arms' departures are in the Rust checks' report
-#   (`the_reference_strokes_report_their_departures`).
-# - `tip_lateral`, metres: the tip's distance from the body's midline.
-# - `pole_middle`: the pole's angle between the plant and pole-off,
-#   degrees, (phase, fraction, value). It has no source. The pole's angle
-#   falls along straight lines through it.
-# - `arm`: the arm's three free values, (phase, fraction, turn, pivot,
-#   swivel), degrees, keyed where the arms are inside every range of
-#   `joint_angles` with the most margin (`arm_ik::strain`, the least over
-#   the cycle), on a path that changes by at most 10 degrees between keys
-#   8 steps of 2,000 apart; the keys are that path's values every 32 steps
-#   in contact and every 64 out of it. At every sample, in contact and out
-#   of it, each arm is inside every range at its own swivel: the replay
-#   refuses a clip that is not (`BodySolver::new`, `StrokeRange`).
-#   - `turn`, the hand's roll about the pole from knuckles forward;
-#   - `pivot`, the pole's pivot in the closed hand, inside `POLE_PIVOT`;
-#   - `swivel`, where the elbow sits on its circle about the
-#     shoulder–wrist line, as `arm_ik::ArmIk` measures it: 0 at the
-#     thorax's down, 90 out to the side.
+# The clips, one for each glide. A stroke of replay distance `meters` moves
+# the tip by `meters × SHARE` in contact. Each clip sets:
+# - `tip_ahead`, in metres: the tip ahead of the toe at the plant. This value
+#   and the tip behind the toe at pole-off must be in 2 SD of the means of [S].
+# - `placed`: sourced keys that are not at their mean, (phase, fraction,
+#   value). Each must be in 2 SD of its mean (`docs/athlete-motion.md`).
+# - `tip_lateral`, in metres: the distance of the tip from the midline.
+# - `pole_middle`: the pole angle between the plant and pole-off, in degrees,
+#   (phase, fraction, value). It has no source.
+# - `arm`: (phase, fraction, turn, pivot, swivel), in degrees. At each sample
+#   each arm must be in each range of `joint_angles`. The replay refuses a
+#   clip that is not (`BodySolver::new`, `StrokeRange`).
+#   - `turn`: the roll of the hand about the pole, from knuckles forward.
+#   - `pivot`: the pivot of the pole in the closed hand, in `POLE_PIVOT`.
+#   - `swivel`: the position of the elbow on its circle, as `arm_ik::ArmIk`
+#     measures it. 0 is down from the thorax, and 90 is out to the side.
 CLIPS = [
     {
-        # The shortest glide the sources allow: both tips near 2 SD short. The
-        # trunk more upright and the pole lower at the plant, and the pole lower
-        # at pole-off, straighten arms the short glide bends.
+        # The shortest glide that the sources permit: the two tips are near
+        # 2 SD short.
         'meters': 5.7,
         'tip_ahead': 0.12,
         'placed': {
@@ -213,7 +151,7 @@ CLIPS = [
         ],
     },
     {
-        # As 5.7 m's placements.
+        # The same placements as the 5.7 m clip.
         'meters': 6.5,
         'tip_ahead': 0.2,
         'placed': {
@@ -247,9 +185,7 @@ CLIPS = [
         ],
     },
     {
-        # The replay's distance a stroke when a stroke has no data
-        # (`stroke_model`). The shoulder lower at pole-off (knee, thorax) and
-        # the grip higher (the pole) keep the grip within the arm's reach.
+        # The replay distance of a stroke that has no data (`stroke_model`).
         'meters': 8.0,
         'tip_ahead': 0.415,
         'placed': {
@@ -283,11 +219,7 @@ CLIPS = [
         ],
     },
     {
-        # The longest glide inside 2 SD of both tips, with a hair of margin.
-        # The hip and ankle more open at pole-off bring the shoulder back over
-        # the grip, which the long glide puts far behind; the trunk more
-        # inclined and the pole steeper at the plant bend the arm toward [S]'s
-        # elbow.
+        # The longest glide in 2 SD of the two tips, with a small margin.
         'meters': 9.4,
         'tip_ahead': 0.6,
         'placed': {
@@ -326,8 +258,8 @@ CLIPS = [
 
 
 def placed(table, places, what):
-    """`table`'s keys as (phase, fraction, value): each at its mean, or at
-    its placed value, which must lie within 2 SD of the mean."""
+    """Returns the keys of `table` as (phase, fraction, value). Each key is at
+    its mean or at its placed value, which must be in 2 SD of the mean."""
     keys = []
     used = 0
     for phase, fraction, mean, sd in table:
@@ -349,7 +281,7 @@ def placed(table, places, what):
 
 
 class Clip:
-    """One clip's settings, checked: what `author` keys."""
+    """The examined settings of one clip, which `author` keys."""
 
     def __init__(self, settings):
         self.meters = float(settings['meters'])
@@ -380,7 +312,6 @@ class Clip:
 
 
 def to_rig(v):
-    """A Blender armature-space vector in the rig frame."""
     from mathutils import Vector
     return Vector((v[0], v[2], -v[1]))
 
@@ -396,8 +327,8 @@ def axes_to_rig():
 
 
 class Rest:
-    """The rig's rest pose in the rig frame: each bone's world rotation
-    (its local axes as columns) and head."""
+    """The rest pose of the rig in the rig frame: the world rotation of each
+    bone (its local axes as columns) and its head."""
 
     def __init__(self, rig, body):
         c = axes_to_rig()
@@ -412,8 +343,8 @@ class Rest:
         self.toe = {}
         groups = {g.name: g.index for g in body.vertex_groups}
         from mathutils import Vector
-        # The eyes: the centre of the eye meshes (the source's face sets
-        # 104 and 105), in the head bone's frame.
+        # The eyes: the centre of the eye meshes (the face sets 104 and 105
+        # of the source), in the frame of the head bone.
         sets = body.data.attributes['.sculpt_face_set']
         eye = [c @ body.data.vertices[v].co for f in body.data.polygons
                if sets.data[f.index].value in {104, 105} for v in f.vertices]
@@ -427,9 +358,9 @@ class Rest:
             channel = Vector(p + n * GRIP_RADIUS for p, n in zip(palm, normal))
             thumb = Vector(sign * v for v in curl).normalized()
             long = Vector(float(v) for v in hand['rowplayLongAxis'])
-            # The strap's anchor, as grip::ski_pole_pivot places it: on
-            # the channel's axis, level with the web between the thumb's
-            # and the index finger's roots.
+            # The strap anchor, as grip::ski_pole_pivot places it: on the
+            # channel axis, level with the web between the roots of the
+            # thumb and the index finger.
             frame = self.rotation[hand.name].transposed()
             web = sum((frame @ (self.head[f'athlete{side}{digit}Proximal'] - self.head[hand.name])
                        for digit in ('Thumb', 'Index')), Vector()) / 2
@@ -443,8 +374,8 @@ class Rest:
             }
             foot = f'athlete{side}Foot'
             self.sole[side] = tuple(float(v) for v in rig.data.bones[foot]['rowplaySoleContact'])
-            # The toe: the foot's foremost vertex weighted mostly to it, in
-            # the foot bone's frame.
+            # The toe: the vertex most to the front that has most of its
+            # weight on the foot, in the frame of the foot bone.
             index = groups[foot]
             toe = min((v for v in body.data.vertices
                        if sum(g.weight for g in v.groups if g.group == index) > 0.5),
@@ -453,7 +384,6 @@ class Rest:
                                    @ (c @ toe.co - self.head[foot]))
 
     def offset(self, name):
-        """`name`'s head in its parent's frame."""
         parent = self.parent[name]
         return self.rotation[parent].transposed() @ (self.head[name] - self.head[parent])
 
@@ -469,8 +399,8 @@ def rotation_about(axis, angle):
 
 
 def frame(primary, secondary):
-    """The orthonormal frame with columns primary, secondary made
-    perpendicular to it, and their cross product."""
+    """Returns the orthonormal frame with these columns: primary, secondary
+    made perpendicular to it, and their cross product."""
     from mathutils import Matrix
     x = primary.normalized()
     y = (secondary - x * secondary.dot(x)).normalized()
@@ -478,9 +408,9 @@ def frame(primary, secondary):
 
 
 def two_bone(root, target, upper, lower, bend):
-    """The middle joint of a two-bone chain from `root` toward `target`,
-    bent toward `bend` (a unit vector across the chain). Returns the joint
-    and how far the target lay beyond the chain's reach (0 if inside)."""
+    """Returns the middle joint of a two-bone chain from `root` to `target`,
+    bent to `bend` (a unit vector across the chain), and the distance of the
+    target out of the reach of the chain (0 if in reach)."""
     along = target - root
     distance = along.length
     short = max(0.0, distance - (upper + lower) + 1e-6)
@@ -493,8 +423,6 @@ def two_bone(root, target, upper, lower, bend):
 
 
 class Controls:
-    """The keyed controls, evaluated by frame."""
-
     def __init__(self, curves):
         self.curves = curves
 
@@ -503,15 +431,15 @@ class Controls:
 
 
 def key_controls(holder, tables, linear=()):
-    """Key every table on `holder` as cyclic F-curves with automatic
-    clamped handles, or straight lines for the tables named in `linear`.
-    Returns the F-curves by name."""
+    """Keys each table on `holder` as cyclic F-curves with automatic clamped
+    handles, or as straight lines for the tables in `linear`. Returns the
+    F-curves by name."""
     import bpy
     from bpy_extras import anim_utils
     for name, keys in tables.items():
         holder[name] = 0.0
         times = sorted((frame_of(phase, fraction), value) for phase, fraction, value in keys)
-        # The cycle's first key again one period on, so the curve closes.
+        # The first key of the cycle again one period later, to close the curve.
         times.append((times[0][0] + SAMPLES, times[0][1]))
         for time, value in times:
             holder[name] = float(value)
@@ -541,9 +469,9 @@ class Stroke:
         self.tip_lateral = clip.tip_lateral
 
     def legs(self, at):
-        """The sagittal chain from the sources at `at`: the shank, thigh,
-        pelvis and thorax from the vertical (forward positive, radians),
-        and the heel's rise."""
+        """Returns the sagittal chain from the sources at `at`: the shank,
+        thigh, pelvis and thorax from the vertical (forward positive,
+        radians), and the rise of the heel."""
         ankle = 90 - at('ankle')
         shank = max(ankle, 0.0) * DEG
         heel = max(-ankle, 0.0) * DEG
@@ -552,8 +480,8 @@ class Stroke:
         return shank, thigh, pelvis, heel
 
     def pose(self, at, frame_number):
-        """Every semantic bone's world rotation (rig frame), the hips'
-        head, and what the authoring reports."""
+        """Returns the world rotation of each semantic bone (rig frame), the
+        head of the hips, and the authoring report."""
         position = frame_number / SAMPLES % 1.0
         poling = position < SHARE
         world, head, report, thorax = self.trunk(at, position)
@@ -562,8 +490,8 @@ class Stroke:
         return world, head, report
 
     def trunk(self, at, position):
-        """The legs, pelvis, spine, neck and head: everything but the
-        arms, which hang from it."""
+        """Poses the legs, pelvis, spine, neck and head. The arms hang from
+        these."""
         from mathutils import Vector
         rest = self.rest
         poling = position < SHARE
@@ -582,7 +510,7 @@ class Stroke:
         }
         for name, r in turn.items():
             world[name] = r @ rest.rotation[name]
-        # The pelvis from the feet up.
+        # The pelvis position comes from the feet.
         ankles = {}
         lift = Vector((0.0, 0.0, 0.0))
         for side, sign in (('Left', -1.0), ('Right', 1.0)):
@@ -627,8 +555,8 @@ class Stroke:
         return world, head, report, thorax
 
     def aim(self, world, upper, lower, terminal, root, middle, end):
-        """Turn a two-bone chain from its rest onto root–middle–end, the
-        bend's plane carried over."""
+        """Turns a two-bone chain from its rest onto root–middle–end and
+        keeps the plane of the bend."""
         rest = self.rest
         r0, m0, e0 = rest.head[upper], rest.head[lower], rest.head[terminal]
         normal0 = (m0 - r0).cross(e0 - m0)
@@ -639,8 +567,8 @@ class Stroke:
         world[lower] = frame(end - middle, normal) @ frame(e0 - m0, normal0).transposed() @ rest.rotation[lower]
 
     def grip_at(self, at, position, sign):
-        """The grip and the pole's direction from the grip toward its tip,
-        rig frame, at `position`."""
+        """Returns the grip, and the pole direction from the grip to the tip,
+        in the rig frame at `position`."""
         from mathutils import Vector
         rest = self.rest
         side = 'Right' if sign > 0 else 'Left'
@@ -658,7 +586,6 @@ class Stroke:
         return tip + up * POLE, -up, angle
 
     def plant_toe(self, side):
-        """The toe at the plant: the foot flat on its sole target."""
         from mathutils import Vector
         rest = self.rest
         sign = 1.0 if side == 'Right' else -1.0
@@ -675,11 +602,8 @@ class Stroke:
         grip, pole, angle = self.grip_at(at, position, sign)
         report[f'{side} pole angle'] = angle / DEG
         report[f'{side} grip'] = tuple(grip)
-        # The hand from its controls. `turn` rolls it about the pole from
-        # its knuckles forward (the forward direction across the pole);
-        # `pivot` turns the pole in the closed hand, about the strap's
-        # anchor in the palm's plane. The pole's grip point is its length
-        # from the tip, the anchor `level` above it.
+        # `turn` rolls the hand about the pole. `pivot` turns the pole in the
+        # closed hand, about the strap anchor in the plane of the palm.
         held = rest.hand[side]
         up = -pole
         forward = Vector((0.0, 0.0, 1.0))
@@ -690,9 +614,8 @@ class Stroke:
         world[hand] = frame(thumb, distal) @ frame(held['thumb'], held['long']).transposed()
         wrist = grip + up * held['level'] - world[hand] @ held['anchor']
         report[f'{side} pivot'] = pivot
-        # The clavicle by the rhythm: a third of the humerothoracic
-        # elevation the arm takes with the clavicle at rest (turned with
-        # the chest), from the rest pose's.
+        # The clavicle rises by a third of the humerothoracic elevation of
+        # the arm.
         world[clavicle] = rotation_x(thorax) @ rest.rotation[clavicle]
         head[clavicle] = head['athleteChest'] + world['athleteChest'] @ rest.offset(clavicle)
         down = rotation_x(thorax) @ Vector((0.0, -1.0, 0.0))
@@ -706,11 +629,10 @@ class Stroke:
                            @ rest.rotation[clavicle])
         shoulder = head[clavicle] + world[clavicle] @ rest.offset(upper)
         head[upper] = shoulder
-        # The elbow on its circle.
         elbow, short = self.elbow(at, head, shoulder, wrist, side, sign)
         report[f'{side} arm short'] = short
         self.aim(world, upper, lower, hand, shoulder, elbow, wrist)
-        # The forearm takes the hand's twist about its own axis.
+        # The forearm takes the twist of the hand about its own axis.
         hinged = world[lower]
         rest_local = rest.rotation[lower].transposed() @ rest.rotation[hand]
         relative = (hinged.transposed() @ world[hand] @ rest_local.transposed()).to_quaternion()
@@ -720,10 +642,8 @@ class Stroke:
         head[hand] = wrist
         report[f'{side} elbow'] = (shoulder - elbow).angle(wrist - elbow) / DEG
         report[f'{side} hand height'] = (wrist + world[hand] @ held['anchor']).y
-        # The arm and the pole as the sample reads back: by forward
-        # kinematics from the keyed rotations, as the replay reads the
-        # clip. Where the grip is out of reach the chain ends short of it,
-        # and the pole is held where the hand ends up.
+        # Read the arm and the pole back by forward kinematics from the keyed
+        # rotations, as the replay reads the clip.
         reached_elbow = shoulder + world[upper] @ rest.offset(lower)
         reached_wrist = reached_elbow + world[lower] @ rest.offset(hand)
         report[f'{side} flexion'] = 180 - (shoulder - reached_elbow).angle(reached_wrist - reached_elbow) / DEG
@@ -732,25 +652,23 @@ class Stroke:
         report[f'{side} tip height'] = (grip + (reached_wrist - wrist) + pole * POLE).y
 
     def elbow(self, at, head, shoulder, wrist, side, sign):
-        """The elbow on its circle about the shoulder–wrist line at the
-        `swivel` control, measured as the IK layer measures it
-        (`arm_ik::ArmIk`): 0 at the circle's lowest point, the thorax's
-        down (chest to neck) across the line, and 90 at its outer side."""
+        """Returns the elbow on its circle about the shoulder–wrist line at
+        the `swivel` control, measured as `arm_ik::ArmIk` measures it."""
         rest = self.rest
         upper, lower, hand = (f'athlete{side}{part}' for part in ('UpperArm', 'Forearm', 'Hand'))
         axis = (wrist - shoulder).normalized()
         thorax_down = -(head['athleteNeck'] - head['athleteChest']).normalized()
         u = (thorax_down - axis * thorax_down.dot(axis)).normalized()
-        # ISB's out, cross(down, axis) in the arm's ISB coordinates: the
-        # map to them is a reflection for a right arm.
+        # The out direction of ISB, cross(down, axis) in the ISB coordinates
+        # of the arm. The map to them is a reflection for a right arm.
         v = -sign * u.cross(axis)
         s = at('swivel') * DEG
         return two_bone(shoulder, wrist, rest.offset(lower).length, rest.offset(hand).length,
                         u * math.cos(s) + v * math.sin(s))
 
     def recovery_ends(self, at):
-        """The grip's height and forward place and the pole's angle at
-        pole-off and at the plant, from the contact phase."""
+        """Returns the height and forward position of the grip and the pole
+        angle at pole-off and at the plant, from the contact phase."""
         ends = {}
         for name, position in (('off', SHARE - 1e-9), ('plant', 0.0)):
             grip, _, angle = self.grip_at(at, position, 1.0)
@@ -759,10 +677,9 @@ class Stroke:
 
 
 def author(rig, body):
-    """Build one action per clip of `CLIPS` on `rig`, each on its own NLA
-    track named for the clip, and leave the scene set to export them: one
-    cycle over frames 0 to `SAMPLES`, one second. Returns each clip's name
-    with its extras."""
+    """Builds one action for each clip of `CLIPS` on `rig`, each on its own
+    NLA track, for a cycle on frames 0 to `SAMPLES`. Returns the name of each
+    clip with its extras."""
     import bpy
     scene = bpy.context.scene
     scene.render.fps = SAMPLES
@@ -786,15 +703,15 @@ def author(rig, body):
 
 
 def author_clip(rig, stroke, clip):
-    """Key `clip` on `rig` as an action on its own NLA track. Returns the
-    authoring's reports, one a frame."""
+    """Keys `clip` on `rig` as an action on its own NLA track. Returns the
+    authoring reports, one for each frame."""
     import bpy
     from mathutils import Matrix
     holder = bpy.data.objects.new(CONTROLS, None)
     bpy.context.scene.collection.objects.link(holder)
     at = Controls(key_controls(holder, clip.tables, linear=('pole',)))
-    # The recovery's curves end where the contact phase leaves them, and
-    # the spine's flexion runs from its value at pole-off to the plant's.
+    # The recovery curves end where the contact phase ends. The spine
+    # flexion goes from its value at pole-off to its value at the plant.
     point = lambda f: (lambda name: at(name, f))
     ends = stroke.recovery_ends(lambda name: at(name, SHARE * SAMPLES))
     starts = stroke.recovery_ends(lambda name: at(name, 0.0))
@@ -805,7 +722,7 @@ def author_clip(rig, stroke, clip):
     curves.update(key_controls(holder, {
         'spine': [(POLING, 1.0, spine(SHARE * SAMPLES)), (POLING, 0.0, spine(0.0))]}))
     at = Controls(curves)
-    # The hands' top: the eyes' height there, from the trunk alone.
+    # The top of the hands: the eye height there, from the trunk only.
     top = frame_of(RECOVERY, clip.recovery_top)
     _, _, trunk, _ = stroke.trunk(point(top), top / SAMPLES)
     tables = {
@@ -817,7 +734,6 @@ def author_clip(rig, stroke, clip):
     curves = dict(at.curves)
     curves.update(key_controls(holder, tables))
     at = Controls(curves)
-    # The rig, keyed every frame.
     action = bpy.data.actions.new(clip.name)
     rig.animation_data.action = action
     c = axes_to_rig()
@@ -843,8 +759,8 @@ def author_clip(rig, stroke, clip):
                 basis = local.inverted() @ parent.inverted() @ posed[name]
             pose_bone.rotation_mode = 'QUATERNION'
             q = basis.to_quaternion()
-            # One hemisphere frame to frame, so the samples interpolate
-            # along the shorter arc.
+            # Keep one hemisphere from frame to frame, thus the samples
+            # interpolate along the shorter arc.
             if name in previous and q.dot(previous[name]) < 0:
                 q.negate()
             previous[name] = q
@@ -867,9 +783,9 @@ def author_clip(rig, stroke, clip):
 
 
 def free_phase_failures(clip, reports):
-    """What the samples out of contact break, as the replay reads them:
-    an elbow flexed less than `FREE_ELBOW_FLEXION`, or a tip under the snow
-    beyond `SNOW_TOLERANCE`."""
+    """Returns the failures of the samples out of contact, as the replay reads
+    them: an elbow with less flexion than `FREE_ELBOW_FLEXION`, or a tip
+    below the snow by more than `SNOW_TOLERANCE`."""
     failures = []
     for k, report in enumerate(reports):
         if (k / SAMPLES) % 1.0 < SHARE:
@@ -886,7 +802,7 @@ def free_phase_failures(clip, reports):
 
 
 def pivots(reports):
-    """The pole's pivot in each hand at every sample, radians: what the
-    GLB carries beside the animation (`rowplayPolePivot` in its extras)."""
+    """Returns the pivot of the pole in each hand at each sample, in radians.
+    The GLB has it with the animation (`rowplayPolePivot` in its extras)."""
     return {side.lower(): [report[f'{side} pivot'] for report in reports]
             for side in ('Left', 'Right')}

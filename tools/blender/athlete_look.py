@@ -1,43 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The athlete's baked look: shading and face features in its vertex colours.
+"""The baked look of the athlete: shading and face features in its vertex colours.
 
-`export_athlete.py` calls `bake` on the opened source before it exports, so
-the reviewed .blend keeps its plain albedo and the GLB carries the look in
-the one colour attribute it already had (`COLOR_0`). Nothing here adds a
-triangle, a material, an image or a shader.
+`export_athlete.py` calls `bake` on the open source before the export. The
+.blend keeps its plain albedo, and the GLB has the look in `COLOR_0`. The
+bake adds no triangle, material, image or shader, and uses no random number.
 
-Qt multiplies a vertex colour into the material's base colour, in linear
-light, so a bake can only darken a role. Each feature is therefore a ratio
-below one:
+Qt multiplies a vertex colour into the base colour of the material, in linear
+light. Thus each feature is a ratio below 1: ambient occlusion, skin tone,
+brows, hairline, lips and irises. The brow edge is `BROW_SOFT` wide, wider
+than the face edges, because Qt interpolates a vertex colour linearly across
+a triangle.
 
-- **Shading.** Short-range ambient occlusion in the rest pose: a fixed
-  cosine-weighted Fibonacci hemisphere of `AO_RAYS` rays, each cast
-  `AO_DISTANCE` far against the athlete's own faces, turned about the normal
-  by an angle that follows from the vertex's index. It has no random number,
-  so two exports give the same bytes.
-- **Skin tone.** A little less green and blue around the nose, cheeks,
-  ears, knees, elbows and knuckles, and 3 % off the rest of the skin so the
-  palms read lighter.
-- **Brows.** A band along an arc over each eye, the hair's colour over the
-  skin's at `BROW_STRENGTH`. Its edge is `BROW_SOFT` wide, which is wider
-  than the face's edges are long: Qt interpolates a vertex colour linearly
-  across a triangle, so a narrower edge would step along the mesh. `bake`
-  measures how far the drawn edge strays from the band's own
-  (`brow_edge_error`) and refuses more than `BROW_EDGE_P90_MM` at the 90th
-  percentile.
-- **Hairline.** The skin within `HAIRLINE_REACH` of the hair darkens toward
-  it, so the hair's edge is not a cut line.
-- **Lips.** An ellipse about the mouth, tinted by `LIP_RATIO`.
-- **Irises.** The dark disc of each eye becomes a brown iris with a pupil
-  and a darker rim.
-
-The brow, hairline and iris ratios are taken against the light scheme's
-skin, hair and eye colours (`PALETTE`, `Theme.qml`'s `replaySkin`,
-`replayHair` and `replayEye`), which the scene supplies as the materials'
-base colours. MANIFEST.json's `athlete.look` records them, and an asset test
-compares that record with `Theme.qml`: when it fails, set `PALETTE`, export
-the athlete again and look at the face in both schemes. The dark scheme
-multiplies the same ratios into its own colours.
+The brow, hairline and iris ratios are relative to the colours of the light
+scheme (`PALETTE`, from `Theme.qml`). `athlete.look` in MANIFEST.json records
+them, and an asset test compares that record with `Theme.qml`. If the test
+fails, set `PALETTE`, export the athlete again and examine the face in the
+two schemes.
 """
 
 from collections import defaultdict
@@ -45,9 +23,7 @@ import math
 
 GOLDEN = math.pi * (3 - math.sqrt(5))
 
-# The light scheme's athlete colours (qml/RowPlay/Theme.qml).
 PALETTE = {'skin': '#d99a72', 'hair': '#4a372c', 'eye': '#f4f7f9'}
-# The iris's own colour, a hazel brown.
 IRIS_COLOUR = '#6b4a2f'
 
 AO_RAYS = 96
@@ -66,23 +42,22 @@ BROW_EDGE_P90_MM = 1.0
 HAIRLINE_REACH = 0.014
 HAIRLINE_STRENGTH = 0.6
 
-# Linear-light ratios of the lips to the skin: less green than blue, so the
-# tint reads rose and not orange.
+# Linear-light ratios of the lips to the skin. Less green than blue gives a
+# rose tint, not an orange tint.
 LIP_RATIO = (0.78, 0.62, 0.71)
 LIP_HEIGHT = 0.0095
 LIP_WIDTH = 0.96
 LIP_SOFT = 0.65
 
-# The reviewed source's face sets (`.sculpt_face_set`): the two eyeballs,
-# the two ears and the two palms. Which eye is which only pairs an eye with
-# the brow over it.
+# The face sets of the source (`.sculpt_face_set`): the two eyeballs, the two
+# ears and the two palms. The order of the eyes only pairs an eye with the
+# brow above it.
 EYE_SETS = (104, 105)
 EAR_SETS = (4, 5)
 PALM_SETS = (9, 10)
 
 
 def linear(hex_colour):
-    """An sRGB `#rrggbb` in linear light."""
     channels = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
 
@@ -106,7 +81,6 @@ def bell(distance, radius):
 
 
 def hemisphere(count):
-    """`count` cosine-weighted directions about +Z."""
     rows = []
     for i in range(count):
         u = (i + 0.5) / count
@@ -116,7 +90,7 @@ def hemisphere(count):
 
 
 def occlusion(mesh):
-    """Each vertex's open share of its hemisphere, 1 unoccluded."""
+    """Returns the open share of the hemisphere of each vertex. 1 is open."""
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
     tree = BVHTree.FromPolygons([v.co.copy() for v in mesh.vertices],
@@ -128,8 +102,8 @@ def occlusion(mesh):
         helper = Vector((0, 0, 1)) if abs(n.z) < 0.9 else Vector((1, 0, 0))
         t = n.cross(helper).normalized()
         b = n.cross(t)
-        # Turning the pattern by the vertex's index breaks up banding
-        # between neighbours without a random number.
+        # The vertex index turns the pattern. This prevents bands between
+        # adjacent vertices without a random number.
         turn = (v.index * 0.618034) % 1.0 * 2 * math.pi
         cos, sin = math.cos(turn), math.sin(turn)
         origin = v.co + n * 2e-4
@@ -137,7 +111,7 @@ def occlusion(mesh):
         for x, y, z in pattern:
             direction = (t * (cos * x - sin * y) + b * (sin * x + cos * y) + n * z).normalized()
             hit = tree.ray_cast(origin, direction, AO_DISTANCE)
-            # A near hit occludes fully; a far one fades out.
+            # A near hit occludes fully. A far hit fades out.
             total += 1.0 if hit[0] is None else min(1.0, hit[3] / AO_DISTANCE) ** 2
         values.append(total / AO_RAYS)
     neighbours = defaultdict(set)
@@ -152,7 +126,7 @@ def occlusion(mesh):
 
 
 def brow_arc(eye, sign):
-    """The brow's centre line over an eye, inner end first: (x, z, along)."""
+    """Returns the centre line of the brow above an eye, inner end first: (x, z, along)."""
     points = []
     for k in range(25):
         u = k / 24
@@ -162,7 +136,7 @@ def brow_arc(eye, sign):
 
 
 def brow_distance(p, arc):
-    """A point's distance to the arc in the face's plane, and where along it."""
+    """Returns the distance of a point to the arc in the face plane, and its position along the arc."""
     best = (math.inf, 0.0)
     for (x0, z0, u0), (x1, z1, u1) in zip(arc, arc[1:]):
         dx, dz = x1 - x0, z1 - z0
@@ -182,11 +156,9 @@ def brow_opacity(along):
 
 
 def brow_edge_error(mesh, brow, arcs):
-    """How far the drawn brow edge strays from the band's own, millimetres.
+    """Returns the distance of the drawn brow edge from the band edge, in millimetres.
 
-    The drawn edge is the 0.5 iso-line of the per-vertex edge profile,
-    piecewise linear on the mesh. Its distance from the band's edge is taken
-    where the brow has over a fifth of its strength.
+    The drawn edge is the 0.5 iso-line of the edge profile of each vertex.
     """
     mesh.calc_loop_triangles()
     errors = []
@@ -209,12 +181,13 @@ def brow_edge_error(mesh, brow, arcs):
 
 
 def tints(mesh, rig, joint_name):
-    """The face and skin-tone ratio of every vertex, and what was measured."""
+    """Returns the face and skin-tone ratio of each vertex, and the measurements."""
     from mathutils import Vector
     from mathutils.kdtree import KDTree
     face_sets = mesh.attributes['.sculpt_face_set']
-    # An outfit region (ADR 0026) is tinted as what it is on the body: the
-    # headband's part on the hair as hair, and every other region as skin.
+    # The bake tints an outfit region (ADR 0026) as the body below it: the
+    # headband part on the hair as hair, the thigh hem as trim, each other
+    # region as skin.
     roles = [m.name if not m.name.startswith('athlete-region-') else
              'athlete-hair' if m.name == 'athlete-region-headband-hair' else
              'athlete-trim' if m.name == 'athlete-region-thigh-hem' else 'athlete-skin'
@@ -242,7 +215,7 @@ def tints(mesh, rig, joint_name):
     mouth = sum(rim, Vector()) / len(rim)
     half_width = (max(v.x for v in rim) - min(v.x for v in rim)) / 2
     eye_z = (eyes[0].z + eyes[1].z) / 2
-    # The nose tip: the front-most skin between the mouth and the eyes.
+    # The nose tip is the skin most to the front between the mouth and the eyes.
     nose = min((co[i] for i in sorted(skin) if abs(co[i].x) < 0.02 and mouth.z + 0.018 < co[i].z < eye_z - 0.01),
                key=lambda v: v.y)
     bones = rig.data.bones
@@ -304,7 +277,7 @@ def tints(mesh, rig, joint_name):
 
 
 def irises(mesh, colours):
-    """Recolour each eye's dark disc as an iris; returns the loops changed."""
+    """Changes the dark disc of each eye to an iris. Returns the changed loops."""
     from mathutils import Vector
     iris = ratio(IRIS_COLOUR, PALETTE['eye'])
     roles = [m.name for m in mesh.materials]
@@ -328,9 +301,9 @@ def irises(mesh, colours):
 
 
 def bake(body, rig, joint_name):
-    """Multiply the look into `body`'s `Albedo`, in memory; returns its record.
+    """Multiplies the look into the `Albedo` of `body`, in memory. Returns its record.
 
-    `joint_name` names a joint from its part (`export_athlete.joint_name`).
+    `joint_name` gives the name of a joint from its part (`export_athlete.joint_name`).
     """
     mesh = body.data
     attribute = mesh.color_attributes['Albedo']

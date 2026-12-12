@@ -1,41 +1,26 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 <#
 .SYNOPSIS
-Build the Windows x64 installer and portable zip (Phase 9, ADR 0012).
+Builds the Windows x64 installer and the portable zip (ADR 0012).
 
   dist\rowplay-qt-<version>-windows-x86_64-setup.exe   per-user Inno Setup installer
   dist\rowplay-qt-<version>-windows-x86_64.zip         portable tree
   (+ a .sha256 beside each)
 
-Both are made from one staging tree, so they hold the same files, the
-app-local VC++ runtime DLLs among them.
+The two packages come from one staged tree, thus they contain the same
+files, which include the app-local VC++ runtime DLLs.
 
-Needs the Qt 6.12 MSVC install (qmake on PATH or $env:QMAKE), cargo with the
-MSVC toolchain, Visual Studio or its Build Tools with the C++ x64 tools
-(found with vswhere), and Inno Setup 6 (ISCC.exe under Program
-Files (x86) or, for winget's per-user install, %LOCALAPPDATA%\Programs; or
-$env:ISCC). GitHub's windows-2025 image has all of them. No developer
-prompt is needed: the script enters the Visual Studio developer environment
-itself (step 3) unless VCToolsRedistDir, WindowsSdkDir and dumpbin are all
-already there.
-
-What "done" means here, in order:
-  1. cargo build --release
-  2. a staging directory with rowplay-qt.exe, the icon and the licence texts
-  3. windeployqt copies the Qt DLLs, plugins, QML modules the shell imports
-     (scanned from qml\, the QML being compiled into the binary) and
-     Direct3D 12's dxcompiler.dll and dxil.dll; the script fails if either is
-     missing
-  4. every VC++ runtime DLL a binary in the tree imports (dumpbin
-     /dependents), copied from Visual Studio's Microsoft.VC*.CRT redist
-     folder (never from System32) next to rowplay-qt.exe; the script fails
-     if one is missing there
-  5. the staged exe starts from a clean environment, renders 30 frames and
-     exits 0 (cargo xtask launch-check)
-  6. ISCC compiles the installer (given the list of step 4's DLLs, which it
-     checks against the tree) and Compress-Archive packs the zip, both from
-     the staged tree
-  7. SHA-256 sidecars
+Necessary tools:
+  - the Qt 6.12 MSVC install (qmake on PATH or $env:QMAKE)
+  - cargo with the MSVC toolchain
+  - Visual Studio or its Build Tools with the C++ x64 tools (found with
+    vswhere)
+  - Inno Setup 6 (ISCC.exe in Program Files (x86), in
+    %LOCALAPPDATA%\Programs for the per-user install of winget, or
+    $env:ISCC)
+The windows-2025 image of GitHub has all of them. A developer prompt is not
+necessary: step 3 enters the Visual Studio developer environment if
+VCToolsRedistDir, WindowsSdkDir or dumpbin is not there.
 #>
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -48,7 +33,7 @@ $qtBins = (& $qmake -query QT_INSTALL_BINS).Trim()
 $windeployqt = Join-Path $qtBins 'windeployqt.exe'
 if (-not (Test-Path $windeployqt)) { throw "windeployqt not found at $windeployqt" }
 $iscc = if ($env:ISCC) { $env:ISCC } else {
-    # The machine-wide install, then winget's default per-user one.
+    # The machine-wide install, then the default per-user install of winget.
     @((Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
       (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')) |
         Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -64,11 +49,11 @@ $zip = Join-Path $dist "rowplay-qt-$version-windows-x86_64.zip"
 
 Write-Host "== rowplay-qt $version, Windows x64, Qt $((& $qmake -query QT_VERSION).Trim())"
 
-# 1. release build
+# 1. Release build
 cargo build --release -p rowplay-app
 if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
 
-# 2. staging directory
+# 2. Staging directory
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'licenses') | Out-Null
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
@@ -78,12 +63,11 @@ Copy-Item 'LICENSE' $stage
 Copy-Item 'LICENSE', 'ASSET_PROVENANCE.md' (Join-Path $stage 'licenses')
 Copy-Item 'LICENSES\*.txt' (Join-Path $stage 'licenses')
 
-# 3. deploy Qt next to the exe.
+# 3. Deploy Qt to the directory of the exe.
 # The Visual Studio developer environment gives windeployqt the Windows SDK,
-# where it finds dxcompiler.dll and dxil.dll (Direct3D 12's shader
-# compiler), and step 4 dumpbin and VCToolsRedistDir. Outside it windeployqt
-# warns and leaves the two DLLs out, yet exits 0: CI's packages lacked them
-# until #175. So enter the environment here, and check the result below.
+# which contains dxcompiler.dll and dxil.dll. It gives step 4 dumpbin and
+# VCToolsRedistDir. Without the environment, windeployqt does not copy the
+# two DLLs and exits 0, thus the script examines the result below.
 if (-not $env:VCToolsRedistDir -or -not $env:WindowsSdkDir -or
     -not (Get-Command dumpbin.exe -ErrorAction SilentlyContinue)) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -95,7 +79,7 @@ if (-not $env:VCToolsRedistDir -or -not $env:WindowsSdkDir -or
     $devShell = Join-Path $vsPath 'Common7\Tools\Launch-VsDevShell.ps1'
     if (-not (Test-Path $devShell)) { throw "Launch-VsDevShell.ps1 not found at $devShell" }
     Write-Host "== Visual Studio developer environment from $vsPath"
-    # The developer environment's own batch hooks call vswhere by name.
+    # The batch hooks of the developer environment call vswhere by name.
     $env:PATH = "$(Split-Path $vswhere);$env:PATH"
     & $devShell -VsInstallationPath $vsPath -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
     if (-not $env:VCToolsRedistDir -or -not $env:WindowsSdkDir) {
@@ -103,8 +87,8 @@ if (-not $env:VCToolsRedistDir -or -not $env:WindowsSdkDir -or
     }
 }
 Write-Host "== VCToolsRedistDir $env:VCToolsRedistDir"
-# --no-compiler-runtime: the runtime is app-local (step 4), so the
-# redistributable installer windeployqt would add has no use.
+# --no-compiler-runtime: the runtime is app-local (step 4), thus the
+# redistributable installer from windeployqt has no use.
 & $windeployqt --release --no-compiler-runtime --qmldir (Join-Path $root 'qml') --verbose 1 (Join-Path $stage 'rowplay-qt.exe')
 if ($LASTEXITCODE -ne 0) { throw 'windeployqt failed' }
 foreach ($dll in 'dxcompiler.dll', 'dxil.dll') {
@@ -113,21 +97,19 @@ foreach ($dll in 'dxcompiler.dll', 'dxil.dll') {
     Write-Host "== staged $dll $($staged.VersionInfo.FileVersion)"
 }
 if (Get-ChildItem $stage -Filter 'vc_redist*.exe') { throw 'the staging tree holds a VC++ redistributable installer; nothing runs it' }
-# The replay's wake and spray are Qt Quick 3D Particles (Blender Phase 7):
-# the module's QML plugin and its library must both be in the package.
+# The wake and the spray of the replay use Qt Quick 3D Particles. The
+# package must contain the QML plugin and the library of the module.
 foreach ($needed in 'qml\QtQuick3D\Particles3D\qtquick3dparticles3dplugin.dll', 'Qt6Quick3DParticles.dll') {
     if (-not (Test-Path (Join-Path $stage $needed))) { throw "windeployqt staged no $needed" }
 }
 
-# 4. app-local VC++ runtime.
-# Neither package installs the runtime machine-wide, so both carry its DLLs
-# next to rowplay-qt.exe, where the loader looks first. Which ones: every
-# name in the runtime's DLL families that any exe or DLL in the tree imports
-# (delay-loaded ones included), closed over the runtime DLLs' own imports.
-# They come from Visual Studio's redist folder, the copies Microsoft licenses
-# for redistribution, never from System32. The Universal CRT (ucrtbase.dll,
-# api-ms-win-crt-*) is part of Windows 10 and 11 and is not copied. Windows
-# Update does not service these copies; each release refreshes them.
+# 4. App-local VC++ runtime.
+# The packages do not install the runtime machine-wide. Thus the script
+# copies each runtime DLL that a binary in the tree imports, and the imports
+# of those DLLs, to the directory of rowplay-qt.exe. The source is the
+# redist folder of Visual Studio, which Microsoft licenses for
+# redistribution, not System32. The Universal CRT is a part of Windows and
+# is not copied. Each release updates these copies: Windows Update does not.
 $crtDir = @(Get-ChildItem (Join-Path $env:VCToolsRedistDir 'x64') -Directory -Filter 'Microsoft.VC*.CRT')
 if ($crtDir.Count -ne 1) { throw "expected one Microsoft.VC*.CRT folder under $env:VCToolsRedistDir\x64, found $($crtDir.Count)" }
 $crtDir = $crtDir[0].FullName
@@ -164,22 +146,22 @@ foreach ($name in ($crtNeeded.Keys | Sort-Object)) {
     Write-Host "== app-local $name $($copied.VersionInfo.FileVersion)"
 }
 
-# 5. it starts on its own (the `windows` platform plugin is the only one
-# windeployqt stages; a window flashes up for a couple of seconds)
+# 5. Launch check. windeployqt stages only the `windows` platform plugin. A
+# window shows for approximately 2 seconds.
 cargo xtask launch-check (Join-Path $stage 'rowplay-qt.exe')
 if ($LASTEXITCODE -ne 0) { throw 'launch check failed' }
 
-# 6. installer and portable zip, both from the staged tree
+# 6. Installer and portable zip from the staged tree
 foreach ($old in @($setup, $zip)) { if (Test-Path $old) { Remove-Item $old } }
-# /DCrtDlls: the installer script checks that every DLL step 4 copied is in
-# the tree it packs.
+# /DCrtDlls: the installer script makes sure that each DLL from step 4 is in
+# the tree that it packs.
 $crtList = ($crtNeeded.Keys | Sort-Object) -join ';'
 & $iscc "/DAppVersion=$version" "/DStageDir=$stage" "/DOutDir=$dist" "/DCrtDlls=$crtList" (Join-Path $root 'packaging\windows\rowplay-qt.iss')
 if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
 if (-not (Test-Path $setup)) { throw "ISCC produced no $setup" }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
 
-# 7. checksums
+# 7. Checksums
 foreach ($artifact in @($setup, $zip)) {
     $hash = (Get-FileHash -Algorithm SHA256 $artifact).Hash.ToLower()
     $name = Split-Path -Leaf $artifact

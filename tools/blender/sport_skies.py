@@ -8,30 +8,23 @@
 # it is GPL-3.0-only, where the repository's other tooling is
 # GPL-3.0-or-later (ADR 0016). The skies it computes hold no Qt code and are
 # MIT (ASSET_PROVENANCE.md).
-"""The SkiErg and BikeErg skies: Qt's procedural sky, baked (issue #67).
+"""The SkiErg and BikeErg skies: the procedural sky of Qt, baked.
 
-Until 2026-12 the replay built these two sports' skies at run time with Qt
-Quick 3D's `ProceduralSkyTextureData`, and Quick 3D prefiltered each into the
-light probe on the first frame after every sport change: about 14 s under
-llvmpipe. Their inputs never vary at run time. They are constants of the
-sport and the colour scheme (the web venue palette and the key light's
-offset). So the same four skies are generated here, once, and baked through
-the rower's pipeline (ADR 0016): an equirectangular HDR written through
-Blender's image API, prefiltered by Qt's balsam, compacted by
-`probes.compact_ktx`.
+The inputs of these skies are constants of the sport and the colour scheme,
+and a prefilter at run time takes approximately 14 s with llvmpipe. Thus this
+script generates the four skies one time (ADR 0016): an equirectangular HDR
+written through the image API of Blender, prefiltered by the balsam of Qt and
+compacted by `probes.compact_ktx`.
 
 `radiance` is a port of `ProceduralSkyTextureData::generateSkyTexture` in Qt
 Quick 3D 6.11.3 (`src/helpers/proceduralskytexturedata.cpp`, SHA-256 in
-`QT_SOURCE`): the same per-texel formula, colour conversion, curves, sun disc
-and glow, at the size the replay used (Medium quality, 1024 x 512). It ports
-the formula, not Qt's float rounding: it computes in double precision, and
-the HDR's 8-bit mantissas are far coarser than the difference.
+`QT_SOURCE`), at Medium quality (1024 x 512). It ports the formula in double
+precision, not the float rounding of Qt.
 
-The inputs below are the values of `rowplay_viewmodel::replay::palette`
-(`sky_palette`, `sun_elevation_degrees`, `sun_azimuth_degrees`) that the
-replay passed to the generator. `build_all.py` records them in
-`MANIFEST.json`, and `crates/rowplay-viewmodel/tests/baked_sky_inputs.rs`
-fails when the Rust palette and the recorded inputs disagree.
+The inputs below are the values of `rowplay_viewmodel::replay::palette`.
+`build_all.py` records them in `MANIFEST.json`, and
+`crates/rowplay-viewmodel/tests/baked_sky_inputs.rs` compares the record with
+the Rust palette.
 """
 
 import math
@@ -45,9 +38,9 @@ QT_SOURCE = {
     "sha256": "da96b6d0dbec9eb68f25e2892f08bf03141115f31ac03e609f0ddfbf9d63bc5d",
 }
 
-# ProceduralSkyTextureData's defaults (proceduralskytexturedata_p.h, Qt
-# 6.11.3). The replay set only the colours, the sun's position and the three
-# energies (1.0, the defaults), so every other parameter is the default.
+# The defaults of ProceduralSkyTextureData (proceduralskytexturedata_p.h, Qt
+# 6.11.3). The inputs set only the colours, the sun position and the three
+# energies (1.0, the defaults). Each other parameter is the default.
 SKY_CURVE = 0.09
 GROUND_CURVE = 0.02
 SUN_ANGLE_MIN = 1.0
@@ -55,12 +48,12 @@ SUN_ANGLE_MAX = 100.0
 SUN_CURVE = 0.05
 ENERGY = 1.0
 
-# Medium quality, the replay's: 1024 x 512, so Quick 3D's probe has 512 px
-# faces (max(512, height / 2)), as balsam's does.
+# Medium quality: 1024 x 512. Thus the Quick 3D probe has 512 px faces
+# (max(512, height / 2)), as the balsam probe has.
 WIDTH, HEIGHT = 1024, 512
 
-# The replay's inputs per sport and scheme. groundHorizonColor and
-# groundBottomColor were both the palette's ground.
+# The inputs for each sport and scheme. groundHorizonColor and
+# groundBottomColor are the ground of the palette.
 SKIES = (
     {"name": "sky-ski-light", "sport": "ski", "scheme": "light",
      "skyTop": "#357db3", "skyHorizon": "#dcecf5", "ground": "#d5e4ee", "sun": "#fff5cf",
@@ -78,15 +71,15 @@ SKIES = (
 
 
 def linear_color(hex_color):
-    """`LinearColor(const QColor &)`: QColor's channel floats through the sRGB
-    transfer function, with Qt's 0.04045 threshold."""
+    """`LinearColor(const QColor &)`: applies the sRGB transfer function to
+    the channel floats of QColor, with the 0.04045 threshold of Qt."""
     channels = [int(hex_color[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
     return np.array([c / 12.92 if c < 0.04045 else ((c + 0.055) / 1.055) ** 2.4
                      for c in channels])
 
 
 def ease(x, c):
-    """The generator's `ease` for 0 < c < 1, the only case its defaults use."""
+    """The `ease` of the generator for 0 < c < 1, the only case that its defaults use."""
     if not 0.0 < c < 1.0:
         raise ValueError("ease is ported for 0 < c < 1 only")
     x = np.clip(x, 0.0, 1.0)
@@ -94,15 +87,17 @@ def ease(x, c):
 
 
 def sun_direction(latitude, longitude):
-    """(0, 0, -1) turned by the latitude about X, then the longitude about Y."""
+    """Returns (0, 0, -1) turned by the latitude about X, then by the longitude about Y."""
     a, b = math.radians(latitude), math.radians(longitude)
     return np.array([-math.cos(a) * math.sin(b), math.sin(a), -math.cos(a) * math.cos(b)])
 
 
 def radiance(sky, width=WIDTH, height=HEIGHT):
-    """Linear RGB radiance, float32, shape (height, width, 3). Row 0 is the
-    zenith (the generator's j = 0, which it writes to the texture's last
-    row: the top of the image), column 0 is the generator's phi = 0."""
+    """Returns linear RGB radiance, float32, shape (height, width, 3).
+
+    Row 0 is the zenith: the j = 0 of the generator, which it writes to the
+    last row of the texture, the top of the image. Column 0 is the phi = 0
+    of the generator."""
     phi = (np.arange(width) / (width - 1)) * 2.0 * math.pi
     theta = (np.arange(height) / (height - 1)) * math.pi
     phi, theta = np.meshgrid(phi, theta)
@@ -115,20 +110,20 @@ def radiance(sky, width=WIDTH, height=HEIGHT):
     ground = linear_color(sky["ground"])
     sun = linear_color(sky["sun"]) * ENERGY
 
-    # Ground: groundHorizonColor towards groundBottomColor; the replay set
-    # both to the palette's ground, so the curve leaves it uniform.
+    # Ground: groundHorizonColor to groundBottomColor. The two are the ground
+    # of the palette, thus the curve keeps it uniform.
     c_ground = (v_angle - math.pi * 0.5) / (math.pi * 0.5)
     ground_color = ground + ease(c_ground, GROUND_CURVE)[..., None] * (ground - ground)
     ground_color = ground_color * ENERGY
 
-    # Sky: skyHorizonColor towards skyTopColor, then the sun disc and glow.
+    # Sky: skyHorizonColor to skyTopColor, then the sun disc and the glow.
     c_sky = v_angle / (math.pi * 0.5)
     sky_color = horizon + ease(1.0 - c_sky, SKY_CURVE)[..., None] * (top - horizon)
     sky_color = sky_color * ENERGY
     direction = sun_direction(float(np.float32(sky["sunLatitude"])),
                               float(np.float32(sky["sunLongitude"])))
     sun_angle = np.degrees(np.arccos(np.clip(normal @ direction, -1.0, 1.0)))
-    # The sun is opaque, so `color.blend(sun)` is the sun itself.
+    # The sun is opaque, thus `color.blend(sun)` is the sun.
     glow = ease((sun_angle - SUN_ANGLE_MIN) / (SUN_ANGLE_MAX - SUN_ANGLE_MIN), SUN_CURVE)
     glowing = sun + glow[..., None] * (sky_color - sun)
     sky_color = np.where((sun_angle < SUN_ANGLE_MIN)[..., None], sun,
@@ -139,9 +134,10 @@ def radiance(sky, width=WIDTH, height=HEIGHT):
 
 
 def read_hdr(path):
-    """A Radiance RGBE file (as Blender writes it: `-Y H +X W`, flat or
-    new-style run-length scanlines), decoded to float32 (H, W, 3), row 0 at
-    the top. Bounded: it refuses anything else rather than guess."""
+    """Decodes a Radiance RGBE file to float32 (H, W, 3), row 0 at the top.
+
+    It accepts only the layout that Blender writes: `-Y H +X W`, with flat or
+    new-style run-length scanlines. It refuses each other layout."""
     data = path.read_bytes()
     end = data.find(b"\n\n")
     if not data.startswith(b"#?") or end < 0 or end > 4096:
@@ -192,10 +188,9 @@ def read_hdr(path):
 
 
 def check_written(path, expected):
-    """The HDR Blender wrote decodes to the generated radiance within RGBE's
-    precision: each texel's largest channel within 2^-7 of its own value (an
-    8-bit mantissa, truncated or rounded), the others within that much of
-    the largest. Returns the largest relative error found."""
+    """Makes sure that the HDR from Blender decodes to the generated radiance
+    in the precision of RGBE (2^-7 of the largest channel of each texel).
+    Returns the largest relative error."""
     decoded = read_hdr(path)
     if decoded.shape != expected.shape:
         raise ValueError(f"HDR is {decoded.shape}, expected {expected.shape}")

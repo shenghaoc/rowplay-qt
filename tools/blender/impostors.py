@@ -1,26 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The far bank's tree line: cards drawn from the environment's own trees.
+"""The tree line of the far bank: cards made from the trees of the environment.
 
-The far bank's ridge is 240 to 300 m from the basin's centre, where a tree is
-a silhouette a few dozen pixels tall. This script reads the reviewed
-`rowing-environment.blend` and writes, for each tree variant in CARDS:
+This script reads `rowing-environment.blend` and writes two files for each
+tree variant in CARDS:
 
-- `impostor-<variant>.png`: the variant seen from the side, its vertex
-  colours shaded by how far each surface faces the sky, with the coverage in
-  the alpha channel. It is rasterised here, in numpy, from the mesh: no
-  renderer is involved, so the same source gives the same bytes;
-- `instances/impostor-<variant>.xml`: a seeded scatter of that card over the
-  ridge in noise-clustered woods, standing on the far bank's surface, sorted
-  by tier like the vegetation's tables.
+- `impostor-<variant>.png`: the side view of the variant, with the coverage
+  in the alpha channel. numpy rasterises it from the mesh without a
+  renderer, thus the same source gives the same bytes.
+- `instances/impostor-<variant>.xml`: a seeded scatter of that card on the
+  ridge of the far bank, sorted by tier.
 
-Each card faces the basin's centre. The camera stays over the course, within
-about 40 m of it, so it never sees a card more than about 10 degrees off its
-normal. The
-scene draws Qt's unit `#Rectangle` (100 by 100) once per card: a row's scale
-is the card's size in metres over 100, and its position is the card's centre.
-
-Poplars are left out: at this distance their columns read as spikes above the
-canopy.
+Each card faces the centre of the basin. The scene draws the unit
+`#Rectangle` of Qt (100 by 100) for each card, thus the scale of a row is the
+card size in metres divided by 100. Poplars are not included: at this
+distance their columns look like spikes.
 """
 
 import hashlib
@@ -37,21 +30,21 @@ from common import instance_table
 from export_environment import PREFIX, TIERS, _srgb
 
 SEED = 20261210
-# The variants drawn as cards, with their share of the tree line.
+# The variants that become cards, with their share of the tree line.
 CARDS = (("tree-broadleaf-a", 0.39), ("tree-broadleaf-b", 0.39), ("tree-conifer", 0.22))
 FAR_BANK = PREFIX + "far-bank"
-# A tree 12 m tall at 270 m is about 40 px tall in a 800 px view and 110 px
-# in a 2160 px one; 16 px/m gives it 190 texels.
+# A 12 m tree at 270 m is approximately 40 px tall in an 800 px view and
+# 110 px in a 2160 px view. 16 px/m gives it 190 texels.
 PX_PER_M = 16
 SUPERSAMPLE = 4
-MARGIN = 2  # transparent texels round each card, so its edge never clamps
-# How a surface's shade runs from one facing the ground to one facing the sky.
+MARGIN = 2  # transparent texels around each card, to keep the edge off the clamp
+# The shade of a surface, from one that faces the ground to one that faces the sky.
 SHADE = (0.55, 1.15)
-# The ridge, in metres from the basin's centre.
+# The ridge, in metres from the centre of the basin.
 RING = (240.0, 300.0)
 WOODS = {"tries": 2600, "scale": 70.0, "threshold": 0.5, "size": (0.8, 1.35),
          "tint": (0.82, 1.08), "warm": 0.04, "slope": 0.82}
-# The share of the cards each tier adds, Low to Ultra.
+# The share of the cards that each tier adds, Low to Ultra.
 TIER_SHARE = (0.5, 0.25, 0.25, 0.0)
 BUDGET = {
     "cards": {"low": 500, "medium": 750, "high": 1000, "ultra": 1000},
@@ -61,9 +54,9 @@ BUDGET = {
 
 
 def card(obj):
-    """The variant from the side: (rgba rows from the top, sRGB with straight
-    alpha, in 0..1; width and height in metres; the height of its centre
-    above the ground)."""
+    """Returns the side view of the variant: (rgba rows from the top, sRGB
+    with straight alpha, in 0..1; width and height in metres; the height of
+    its centre above the ground)."""
     mesh = obj.data
     mesh.calc_loop_triangles()
     count = len(mesh.vertices)
@@ -83,13 +76,13 @@ def card(obj):
     z0, z1 = co[:, 2].min(), co[:, 2].max()
     width = math.ceil((x1 - x0) * PX_PER_M) + 2 * MARGIN
     height = math.ceil((z1 - z0) * PX_PER_M) + 2 * MARGIN
-    # The card's size is its image's, so a texel is 1 / PX_PER_M metres.
+    # The card has the size of its image, thus a texel is 1 / PX_PER_M metres.
     metres = (width / PX_PER_M, height / PX_PER_M)
     scale = PX_PER_M * SUPERSAMPLE
-    # Sample space: x to the right, y down, centred on the mesh's bounds.
+    # Sample space: x to the right, y down, centred on the mesh bounds.
     sx = (co[:, 0] - (x0 + x1) / 2) * scale + width * SUPERSAMPLE / 2
     sy = ((z0 + z1) / 2 - co[:, 2]) * scale + height * SUPERSAMPLE / 2
-    depth = co[:, 1]  # seen from -Y: the smaller, the nearer
+    depth = co[:, 1]  # the view is from -Y: a smaller value is nearer
 
     w, h = width * SUPERSAMPLE, height * SUPERSAMPLE
     nearest = np.full((h, w), np.inf)
@@ -118,15 +111,15 @@ def card(obj):
         image[top:bottom, left:right][hit] = tone[hit]
         covered[top:bottom, left:right] |= hit
 
-    # Down to texels: the colour is the mean of the covered samples, the
-    # alpha the share of them.
+    # Reduce to texels: the colour is the mean of the covered samples, and
+    # the alpha is their share.
     blocks = covered.reshape(height, SUPERSAMPLE, width, SUPERSAMPLE)
     samples = blocks.sum(axis=(1, 3))
     total = (image * covered[..., None]).reshape(height, SUPERSAMPLE, width, SUPERSAMPLE, 3).sum(axis=(1, 3))
     rgb = total / np.maximum(samples, 1)[..., None]
     alpha = samples / SUPERSAMPLE ** 2
-    # Carry the colour out into the empty texels, so a filtered or mipmapped
-    # edge blends with foliage, never with black.
+    # Extend the colour into the empty texels. Then a filtered or mipmapped
+    # edge blends with foliage, not with black.
     filled = samples > 0
     for _ in range(max(width, height)):
         if filled.all():
@@ -135,7 +128,7 @@ def card(obj):
         near = np.zeros(filled.shape)
         for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
             mask = np.roll(filled, step, axis=axis)
-            # np.roll wraps: a texel on one edge is no neighbour of the other.
+            # np.roll wraps: a texel on one edge is not adjacent to the opposite edge.
             edge = [slice(None), slice(None)]
             edge[axis] = 0 if step == 1 else -1
             mask[tuple(edge)] = False
@@ -146,16 +139,16 @@ def card(obj):
         filled |= grow
     encoded = np.where(rgb <= 0.0031308, 12.92 * rgb, 1.055 * np.maximum(rgb, 1e-12) ** (1 / 2.4) - 0.055)
     rgba = np.concatenate((encoded, alpha[..., None]), axis=-1)
-    # Whole 8-bit steps, so what Blender writes is what was computed.
+    # Full 8-bit steps, thus Blender writes the computed values.
     return np.round(rgba * 255.0) / 255.0, metres, (z0 + z1) / 2
 
 
 def write_png(path, rgba):
-    """Straight-alpha 8-bit RGBA through Blender's image API."""
+    """Writes straight-alpha 8-bit RGBA through the image API of Blender."""
     height, width, _ = rgba.shape
     img = bpy.data.images.new(path.stem, width, height, alpha=True)
     img.alpha_mode = "STRAIGHT"
-    img.pixels.foreach_set(rgba[::-1].astype(np.float32).ravel())  # Blender's rows run bottom to top
+    img.pixels.foreach_set(rgba[::-1].astype(np.float32).ravel())  # the rows of Blender go from bottom to top
     img.filepath_raw = str(path)
     img.file_format = "PNG"
     img.save()
@@ -163,7 +156,7 @@ def write_png(path, rgba):
 
 
 def scatter(far_bank, sizes):
-    """The cards on the ridge: instance-table entries, Qt axes."""
+    """Returns the cards on the ridge as instance-table entries, in Qt axes."""
     surface = BVHTree.FromObject(far_bank, bpy.context.evaluated_depsgraph_get())
     rng = random.Random(SEED)
     entries = []
@@ -177,8 +170,8 @@ def scatter(far_bank, sizes):
         if wood < WOODS["threshold"]:
             continue
         hit, normal, _, _ = surface.ray_cast(Vector((x, y, 500.0)), Vector((0.0, 0.0, -1.0)))
-        # Steep ground stays open. The far bank's faces are wound for Qt, so
-        # in Blender its normals point down.
+        # Steep ground gets no card. The faces of the far bank are wound for
+        # Qt, thus in Blender their normals point down.
         if hit is None or hit.z < 0.3 or abs(normal.z) < WOODS["slope"]:
             continue
         share = 0.0
@@ -195,7 +188,7 @@ def scatter(far_bank, sizes):
             "variant": variant,
             "tier": level,
             "position": [round(qx, 3), round(hit.z + centre * size, 3), round(qz, 3)],
-            # Qt's Rectangle faces +Z; turned about +Y to face the centre.
+            # The Rectangle of Qt faces +Z. A turn about +Y points it at the centre.
             "yaw": round(math.degrees(math.atan2(-qx, -qz)) % 360.0, 2),
             "scale": [round(width * size / 100.0, 5), round(height * size / 100.0, 5), 1],
             "color": "#" + "".join(f"{round(min(1.0, _srgb(c)) * 255):02x}"
@@ -206,9 +199,9 @@ def scatter(far_bank, sizes):
 
 
 def build(source, output):
-    """Open the source, write the cards and their tables.
+    """Opens the source and writes the cards and their tables.
 
-    Returns (the manifest's `impostors` section, the files written)."""
+    Returns (the `impostors` section of the manifest, the written files)."""
     bpy.ops.wm.open_mainfile(filepath=str(source))
     bpy.context.view_layer.update()
     sizes, cards, names, texels = {}, {}, [], 0

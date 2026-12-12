@@ -1,32 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Validate and export the reviewed athlete .blend; this tool models nothing.
+"""Examines and exports the athlete .blend. This tool models nothing.
 
 Run with Blender, for example::
 
     blender -b --python tools/blender/export_athlete.py -- --source-sha256 SHA
 
-The `athlete` record of MANIFEST.json names the Blender release the
-committed GLB was exported with; another release may write other bytes,
-which the asset pins then refuse.
+The `athlete` record of MANIFEST.json names the Blender release that exported
+the committed GLB. A different release can write different bytes, which the
+asset pins refuse.
 
-The saved source owns geometry, UVs, material regions, bone placement and
-weights. The exporter rejects drift before exporting. The source carries no
-animation. The GLB carries the rest pose, its skin and the SkiErg's
-reference strokes, which `skierg_stroke.py` keys on the rig at export time,
-one glTF animation per glide (ADR 0022's amendment of 2026-12-10). Its
-vertex colours are the source's albedo with the baked look multiplied in
-(`athlete_look.py`: shading, skin tone, brows, hairline, lips and irises),
-also at export time. No Blender executable is needed by an application
-build.
-
-The roles of the 19 semantic bones and the 32 hand helpers are their names
-(`SEMANTIC`, `helper_rows`), which the viewmodel's `replay::athlete` holds
-too. The measured hand and sole constants are written into the GLB as the
-glTF `extras` of each hand and foot joint (`measured`). Each hand's
-constants include its digit flesh: the distance from each digit's bone to
-its palm-side skin at the stations the grip closure holds, measured on the
-mesh (`digit_flesh`). Joints, rest transforms and inverse binds are read
-from the GLB at build time.
+The exporter rejects a source that does not agree with the contract. During
+the export, `skierg_stroke.py` keys the SkiErg reference strokes (ADR 0022)
+and `athlete_look.py` multiplies the baked look into the vertex colours. The
+measured hand and sole constants and the digit flesh are the glTF `extras` of
+the hand and foot joints (`measured`).
 """
 
 import argparse
@@ -44,9 +31,9 @@ BASE = ROOT / 'assets/replay/authored/sources/rowplay-human-base-male-v1.4.1.ble
 BASE_SHA = '1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457'
 ROLES = tuple('athlete-' + r for r in
               ('skin', 'fabric', 'shorts', 'footwear', 'hair', 'trim', 'eye', 'face-detail'))
-# The outfit regions (ADR 0026): one material slot each after the roles, in
-# the order of `OUTFIT_REGIONS` (`crates/rowplay-viewmodel/src/replay/outfit.rs`),
-# which also holds the role each is drawn with in each sport.
+# The outfit regions (ADR 0026): one material slot for each, after the roles,
+# in the order of `OUTFIT_REGIONS` (`crates/rowplay-viewmodel/src/replay/outfit.rs`).
+# That table also gives the role of each region in each sport.
 REGIONS = tuple('athlete-region-' + r for r in
                 ('upper-sleeve', 'lower-sleeve', 'hand', 'thigh-hem', 'thigh', 'lower-leg',
                  'headband-brow', 'headband-hair'))
@@ -54,19 +41,18 @@ SLOTS = ROLES + REGIONS
 TARGET, CEILING = 60_000, 75_000
 SIDES = ('left', 'right')
 
-# Every joint is named `athlete` and then its part, in camel case:
+# The name of each joint is `athlete` and then its part, in camel case:
 # `athleteHips`, `athleteLeftHand`, `athleteLeftThumbProximal`.
 PREFIX = 'athlete'
 
 
 def joint_name(part):
-    """Joint name of a part: `joint_name('leftHand')` is `athleteLeftHand`."""
+    """Returns the joint name of a part: `joint_name('leftHand')` is `athleteLeftHand`."""
     return PREFIX + part[0].upper() + part[1:]
 
 
-# The 19 semantic bones in frame order: (role, joint, parent joint). The
-# 225-float frame packs them in this order; `BoneRole` in the viewmodel's
-# `replay::athlete` holds the same order. Each joint is named after its role.
+# The 19 semantic bones in frame order: (role, joint, parent joint).
+# `BoneRole` in `replay::athlete` of the viewmodel has the same order.
 SEMANTIC = tuple((role, joint_name(role), parent and joint_name(parent)) for role, parent in (
     ('hips', None),
     ('spine', 'hips'),
@@ -91,8 +77,8 @@ SEMANTIC = tuple((role, joint_name(role), parent and joint_name(parent)) for rol
 DIGITS = ('index', 'middle', 'pinky', 'ring', 'thumb')
 SEGMENTS = ('proximal', 'intermediate', 'distal')
 
-# The reviewed source's face sets of each hand region: each hand's palm and
-# five digits. The digit flesh below is measured on each digit's own.
+# The face sets of each hand region in the source: the palm and the five
+# digits. `digit_flesh` measures each digit on its own faces.
 HAND_REGIONS = {'LeftPalm': [10], 'RightPalm': [9],
                 'LeftIndex': list(range(88, 92)), 'RightIndex': list(range(76, 80)),
                 'LeftMiddle': list(range(92, 96)), 'RightMiddle': list(range(72, 76)),
@@ -100,30 +86,24 @@ HAND_REGIONS = {'LeftPalm': [10], 'RightPalm': [9],
                 'LeftPinky': list(range(100, 104)), 'RightPinky': list(range(64, 68)),
                 'LeftThumb': list(range(84, 88)), 'RightThumb': list(range(80, 84))}
 
-# The stations at which the grip closure holds a digit off the held surface:
-# the joints at the heads of its intermediate and distal bones, and its pad
-# (the closure holds the fingertip there). The proximal bone's head is the
-# chain's pivot and never moves onto a grip, so it is not a station.
+# The stations where the grip closure holds a digit off the held surface:
+# the joints at the heads of its intermediate and distal bones, and its pad.
+# The head of the proximal bone is the pivot of the chain, not a station.
 FLESH_STATIONS = ('intermediate', 'distal', 'pad')
-# Intervals along the distal bone, from its joint to the fingertip, over
-# which the pad's fullest point is found: under 0.4 mm each on this hand.
+# Intervals along the distal bone to find the fullest point of the pad.
 PAD_INTERVALS = 64
-# The flesh between a digit's bone and its palm-side skin, metres, that a
-# measurement may report: outside it a ray has missed the digit.
+# The permitted range of the digit flesh, in metres. A value out of this
+# range shows that a ray did not hit the digit.
 FLESH_RANGE = (0.002, 0.03)
 
 
 def helper_joint(side, digit, segment):
-    """Joint name of a hand helper, such as `athleteLeftIndexDistal`."""
+    """Returns the joint name of a hand helper, such as `athleteLeftIndexDistal`."""
     return joint_name(side + digit.title() + segment.title())
 
 
 def helper_rows():
-    """The 32 helpers in skin order: (joint, parent, side, digit, segment).
-
-    Each hand has a finger carrier under the hand, three segments per finger
-    under the carrier and three thumb segments under the hand.
-    """
+    """Returns the 32 helpers in skin order: (joint, parent, side, digit, segment)."""
     rows = []
     for side in SIDES:
         hand = joint_name(side + 'Hand')
@@ -139,40 +119,37 @@ def helper_rows():
 
 
 # The shoulder half-angle helpers in skin order: (joint, parent joint). Each
-# sits on its side's upper-arm joint, under the clavicle, and Rust turns it
-# by half the upper arm's rotation (ADR 0025).
+# helper is on the upper-arm joint of its side, below the clavicle. Rust
+# turns it by half the rotation of the upper arm (ADR 0025).
 SHOULDER_HALVES = tuple((joint_name(side + 'ShoulderHalf'), joint_name(side + 'Clavicle'))
                         for side in SIDES)
 
-# The corrective shapes: the source's shape keys after `Basis`, the GLB's
-# morph targets and the frame's weights, all in this order (ADR 0025).
+# The corrective shapes: the shape keys of the source after `Basis`, the
+# morph targets of the GLB and the weights of the frame, all in this order
+# (ADR 0025).
 CORRECTIVES = tuple('corrective' + side.title() + joint
                     for joint in ('Elbow', 'Knee', 'Wrist', 'Shoulder') for side in SIDES)
 
 
 def deformation_helpers(names):
-    """The shoulder helpers among `names`: all of them or none."""
+    """Returns the shoulder helpers in `names`: all of them or none."""
     present = [joint for joint, _ in SHOULDER_HALVES if joint in names]
     require(len(present) in (0, len(SHOULDER_HALVES)), 'the shoulder helpers come as a pair')
     return SHOULDER_HALVES if present else ()
 
 
-# A corrective shape moves positions only, and no vertex by more than this,
-# metres. Its normals are the rest pose's: the shapes restore a few
-# millimetres of volume, and a normal target would cost more bytes than the
-# position target it goes with (Blender finds a rounding-sized normal change
-# on thousands of vertices a shape does not move).
+# A corrective shape moves positions only, and each vertex by this limit at
+# most, in metres. A normal target has more bytes than its position target.
 MORPH_LIMIT = 0.03
-# Each shape's key: the rotation, relative to its parent, of the joint the
-# shape corrects at the pose the shape is whole at (x, y, z, w). It is a
-# property of that joint's bone, which `athlete_correctives.py` derives the
-# shape from, and Rust weighs the shape by it.
+# The key of each shape: the rotation, relative to its parent, of the joint
+# that the shape corrects, at the pose where the shape is full (x, y, z, w).
+# It is a property of the bone of that joint.
 CORRECTIVE_KEY = 'rowplayCorrectiveKey'
 CORRECTIVE_JOINTS = {'Elbow': 'Forearm', 'Knee': 'LowerLeg', 'Wrist': 'Hand', 'Shoulder': 'UpperArm'}
 
 
 def corrective_keys(rig):
-    """The corrective shapes' keys in `CORRECTIVES` order, normalised."""
+    """Returns the keys of the corrective shapes in `CORRECTIVES` order, normalised."""
     keys = []
     for shape in CORRECTIVES:
         side = 'Left' if 'Left' in shape else 'Right'
@@ -186,7 +163,7 @@ def corrective_keys(rig):
 
 
 class ContractError(ValueError):
-    """A source or output differs from the reviewed export contract."""
+    """A source or an output does not agree with the export contract."""
 
 
 def require(condition, message):
@@ -210,7 +187,7 @@ def read_glb(path):
 
 
 def accessor(doc, binary, index, sparse=False):
-    """An accessor's rows. Only a morph target may be sparse (`sparse`)."""
+    """Returns the rows of an accessor. Only a morph target can be sparse (`sparse`)."""
     a = doc['accessors'][index]
     width = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']]
     codes = {5126: 'f', 5125: 'I', 5123: 'H', 5121: 'B'}
@@ -347,13 +324,13 @@ def inspect_source():
     require(len(body.modifiers) == 1 and body.modifiers[0].type == 'ARMATURE'
             and body.modifiers[0].object == rig and not body.modifiers[0].use_deform_preserve_volume,
             'only runtime-compatible linear skinning is allowed')
-    # Blender's built-in Render Result is a transient VIEWER, not an image
-    # dependency and never exported. File and generated images are forbidden.
+    # The built-in Render Result of Blender is a temporary VIEWER, not an
+    # image dependency. File images and generated images are not permitted.
     require(not any(i.source != 'VIEWER' for i in bpy.data.images)
             and not bpy.data.actions and not bpy.data.texts,
             'unapproved images, actions or embedded scripts')
-    # Corrective shapes: none, or every one of `CORRECTIVES` in order, each
-    # relative to the basis, at rest and undriven. Rust sets their weights.
+    # Corrective shapes: none, or each of `CORRECTIVES` in order, relative to
+    # the basis, at rest and with no driver. Rust sets their weights.
     keys = body.data.shape_keys
     if keys:
         blocks = list(keys.key_blocks)
@@ -369,8 +346,8 @@ def inspect_source():
     halves = deformation_helpers({b.name for b in rig.data.bones})
     expected.update(dict(halves))
     for joint, _ in halves:
-        # A helper rests on its side's upper arm, turned as it is, so half
-        # the upper arm's rotation is a rotation from the same rest.
+        # A helper rests on the upper arm of its side, with the same turn.
+        # Thus half the rotation of the upper arm starts from the same rest.
         helper = rig.data.bones[joint]
         arm = rig.data.bones[joint.replace('ShoulderHalf', 'UpperArm')]
         require((helper.head_local - arm.head_local).length < 1e-7
@@ -424,16 +401,12 @@ def inspect_source():
 
 
 def regional_triangles(body):
-    """Triangles per anatomical region, from the source's face sets.
-
-    Printed with the other measurements for the source review record; the
-    GLB does not carry them.
-    """
+    """Returns the triangles for each anatomical region, from the face sets of the source."""
     fs = body.data.attributes['.sculpt_face_set']
     hands = {9, 10, *range(64, 104)}
     regions = {'hands': hands, 'arms': {11, 12, 20, 21}, 'legs': {15, 16, 18, 23, 24},
-               # Blender preserves distinct face sets when joining objects:
-               # 104/105 are the eyes; 119/121 the authored shoe envelopes.
+               # A join of objects in Blender keeps their face sets: 104 and
+               # 105 are the eyes, 119 and 121 are the shoe envelopes.
                'feet': {13, 14, 119, 121, *range(25, 64)}, 'headNeck': {2, 3, 4, 5, 7, 8, 17, 22},
                'torso': {1, 19}}
     allocation = Counter()
@@ -447,12 +420,9 @@ def regional_triangles(body):
 
 
 def first_exit(origin, direction, points, triangles):
-    """Distance along a ray to the first of `triangles` it crosses, or None.
-
-    The crossing must leave the surface (the triangle's outward normal along
-    the ray), so the origin is inside the closed skin; a ray that enters
-    first started outside it. Möller–Trumbore, in float64.
-    """
+    """Returns the distance along a ray to the first of `triangles` that it
+    crosses outward, or None. The origin must be inside the closed skin.
+    Möller–Trumbore, in float64."""
     import numpy as np
     a, b, c = (points[triangles[:, k]] for k in range(3))
     e1, e2 = b - a, c - a
@@ -478,20 +448,15 @@ def truncate_to_micrometres(metres):
 
 
 def digit_flesh(body, rig):
-    """Each digit's flesh at its stations (`FLESH_STATIONS`), per hand.
+    """Measures the flesh of each digit at its stations (`FLESH_STATIONS`), for each hand.
 
-    Measured on the saved mesh in the rest pose, on the digit's own faces
-    (`HAND_REGIONS`), along the bone's palm side: its local -Z, the side the
-    grip closure flexes it toward (a stage turns the bone about its local X,
-    carrying its tip toward -Z). The flesh at a joint is the distance from
-    the joint, on the bone's axis, to the skin. The pad's is the fullest
-    point of the distal bone's palm side, sampled from its joint to the
-    fingertip the closure holds (`rowplayTerminalLength`): where a surface
-    that the last phalanx lies along meets it. Values are in metres,
-    truncated to the micrometre.
+    The measurement uses the rest pose and the faces of the digit
+    (`HAND_REGIONS`). It goes along the palm side of the bone, its local -Z.
+    The flesh of the pad is the fullest point of the distal bone, from its
+    joint to the fingertip (`rowplayTerminalLength`).
 
-    Returns the flesh, `{side: {digit: {station: metres}}}`, and where along
-    the distal bone each pad was found, as a fraction of the tip's length.
+    Returns the flesh in metres, `{side: {digit: {station: metres}}}`, and
+    the position of each pad as a fraction of the tip length.
     """
     import numpy as np
     mesh = body.data
@@ -533,8 +498,8 @@ def digit_flesh(body, rig):
 
 
 def validate_flesh(flesh):
-    """Refuse digit flesh that is not one finite value in `FLESH_RANGE` per
-    hand, digit and station."""
+    """Refuses digit flesh that is not one finite value in `FLESH_RANGE` for
+    each hand, digit and station."""
     require(isinstance(flesh, dict) and tuple(flesh) == SIDES, 'digit flesh: expected both hands')
     low, high = FLESH_RANGE
     for side, digits in flesh.items():
@@ -549,13 +514,10 @@ def validate_flesh(flesh):
 
 
 def measured(doc, rig, flesh):
-    """The measured constants, as the `extras` of the joints they belong to.
+    """Returns the measured constants, as the `extras` of their joints.
 
-    The skin must hold exactly the semantic bones and the helpers (checked
-    by name, as `inspect_source` checked the source). The hand and sole
-    constants are the custom properties the source review measured on the
-    hand and foot bones, and each hand's digit flesh is what `digit_flesh`
-    measured on its mesh.
+    The skin must contain only the semantic bones and the helpers. The hand
+    and sole constants are custom properties on the bones of the source.
     """
     skin = [doc['nodes'][i]['name'] for i in doc['skins'][0]['joints']]
     semantic = [joint for _, joint, _ in SEMANTIC]
@@ -586,12 +548,12 @@ def main():
     import bpy
     require(bpy.app.version[0] == 5,
             'Blender 5 is required (any 5.x release); this is ' + bpy.app.version_string)
-    # Blender's --python does not put the script's folder on sys.path.
+    # The --python option of Blender does not put the script folder on sys.path.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from canonical import canonicalize_pack, bound_attributes, set_extras
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-sha256', required=True)
-    # Never the tracked GLB: the export is written before it is validated.
+    # Do not write to the tracked GLB: the export occurs before the validation.
     parser.add_argument('--output', type=Path,
                         default=ROOT / 'build/athlete-export' / SOURCE.with_suffix('.glb').name)
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
@@ -633,7 +595,7 @@ def main():
     doc = read_glb(out)[0]
     meshes = {}
     if body.data.shape_keys:
-        # Blender names the shapes in the mesh's extras; their keys go beside.
+        # Blender names the shapes in the extras of the mesh. Add the keys there.
         meshes[doc['meshes'][0]['name']] = {**doc['meshes'][0]['extras'],
                                             'correctiveKeys': corrective_keys(rig)}
     set_extras(out, nodes=measured(doc, rig, flesh), meshes=meshes, animations=strokes)

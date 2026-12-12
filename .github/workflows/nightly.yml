@@ -1,19 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The macOS and Windows App legs, moved out of ci.yml. Pull requests run
-# the Linux leg only: macOS arm64 runners queue for minutes under GitHub's
-# capacity limits and sometimes are never acquired (#159's macOS package
-# job waited 15 minutes and was cancelled without starting), and the
-# Windows leg took 6 to 13 minutes on every push. Both now run once a night
-# on main, and on dispatch for any branch: run this workflow by hand on a
-# pull request's branch before merging a change that is likely to break on
-# one platform only (a Qt, qtbridge, CXX or toolchain bump, build.rs,
-# platform-specific QML under qml/+windows/).
+# The macOS and Windows App legs. Pull requests run the Linux leg only
+# (ci.yml), because macOS arm64 runners can wait a long time in the queue
+# and the Windows leg is slow. These legs run one time each night on main,
+# and on dispatch for a branch. Before you merge a change that can break on
+# one platform only, run this workflow by hand on the branch. Examples of
+# such changes are a new version of Qt, qtbridge, CXX or the toolchain, a
+# change to build.rs, and QML in qml/+windows/.
 #
-# The steps are the ones ci.yml ran on these runners. The Linux-only steps
-# (Xvfb gate walk, captures, release-profile walk) stay in ci.yml, and so
-# does the CXX generator alignment check: cargo metadata resolves every
-# target, so the Linux leg reads the same lockfile versions.
+# The Linux-only steps (the gate walk on Xvfb, the captures and the
+# release-profile walk) are in ci.yml.
 name: Nightly (macOS, Windows)
 
 on:
@@ -22,7 +18,7 @@ on:
     - cron: "17 19 * * *"
   workflow_dispatch:
 
-# One run per ref at a time; a nightly is never cancelled by a dispatch.
+# One run for each ref at a time. A dispatch does not cancel a nightly run.
 concurrency:
   group: nightly-${{ github.ref }}
   cancel-in-progress: false
@@ -36,9 +32,8 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
-  # A scheduled run on a commit that already passed a scheduled run has
-  # nothing new to check, so it builds nothing. A failed or cancelled night
-  # does not count: the next night runs again. Dispatches always run.
+  # A scheduled run builds nothing if a scheduled run passed on the same
+  # commit. A failed or cancelled run does not count. Dispatches always run.
   gate:
     name: New commits since the last green nightly?
     runs-on: ubuntu-24.04
@@ -75,11 +70,11 @@ jobs:
         os: [macos-26, windows-2025]
         include:
           # aqt 3.3.0 cannot parse the Windows repository layout of Qt 6.11
-          # and later (miurahr/aqtinstall#1007: it looks for
+          # and later (miurahr/aqtinstall#1007). It looks for
           # qt6_<version>/qt6_<version>/Updates.xml, but Windows uses
-          # qt6_<version>/qt6_<version>_msvc2022_64/Updates.xml). The fix
-          # (miurahr/aqtinstall#1000) is merged to master but unreleased, so
-          # install aqt from the pinned merge commit on Windows only.
+          # qt6_<version>/qt6_<version>_msvc2022_64/Updates.xml. No aqt
+          # release has the correction (miurahr/aqtinstall#1000). Thus
+          # Windows installs aqt from the pinned merge commit.
           - os: windows-2025
             aqt-source: git+https://github.com/miurahr/aqtinstall@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b
     runs-on: ${{ matrix.os }}
@@ -91,17 +86,14 @@ jobs:
       - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
-          # The Qt version is part of the key: a cache built against another
-          # Qt keeps that Qt's library directory on the link line
-          # (docs/ci-and-releases.md, "Caches").
+          # The key includes the Qt version, and only main saves the cache
+          # (docs/ci-and-releases.md#caches).
           prefix-key: v0-rust-qt-6.12.1
-          # Only main saves; a pull request, a branch dispatch or a tag run
-          # restores main's cache (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install Qt 6.12
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.12.1'  # pinned; see ci.yml's App job and release.yml
+          version: '6.12.1'  # the same pin as qt-linux/action.yml and release.yml
           aqtversion: '==3.3.*'
           aqtsource: ${{ matrix.aqt-source }}
           modules: 'qtquick3d qtshadertools qtquicktimeline qtgraphs'
@@ -118,19 +110,19 @@ jobs:
       - name: Clippy app
         run: cargo clippy -p rowplay-app --all-targets -- -D warnings
       - name: Smoke test binary starts (no display)
-        # No DYLD_FALLBACK_FRAMEWORK_PATH any more: build.rs emits the Qt
-        # lib dir as an LC_RPATH on macOS (docs/qt-bridges-notes.md note 10,
-        # Phase 9). Running the tests without the variable is what keeps
-        # that fix honest.
+        # DYLD_FALLBACK_FRAMEWORK_PATH is not set: build.rs emits the Qt lib
+        # directory as an LC_RPATH on macOS (docs/qt-bridges-notes.md). The
+        # tests make sure that the rpath is sufficient.
         run: cargo test -p rowplay-app
-      # How the native Windows style looks (ADR 0015): nobody on the project
-      # runs Windows (#81), so CI takes the captures. The walk above runs
-      # offscreen, which draws no Quick 3D; these quick walks run in a real
-      # window on the runner's desktop, the replay on D3D11, for the Windows
-      # style and for FluentWinUI3 (the one the app selects on Windows,
-      # through qml/+windows/qtquickcontrols2.conf; the variable below
-      # overrides that file), light and dark. They are informational: a
-      # walk the runner cannot show is a finding, not a failed night.
+      # Captures of the native Windows styles (ADR 0015). The verification on
+      # Windows is tracked in #81, thus CI takes the captures. The test run above
+      # is offscreen and draws no Quick 3D. These quick walks run in a real
+      # window on the desktop of the runner, with the replay on D3D11. They
+      # run for the Windows style and for FluentWinUI3, light and dark. The
+      # app selects FluentWinUI3 on Windows through
+      # qml/+windows/qtquickcontrols2.conf, and the variable below overrides
+      # that file. The walks are for information only: a failed walk does
+      # not fail the run.
       - name: Windows captures in a real window (informational)
         if: runner.os == 'Windows'
         continue-on-error: true
