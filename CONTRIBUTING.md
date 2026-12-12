@@ -170,7 +170,7 @@ reads `ROWPLAY_GATE_NO_WINDOW_MANAGER`, and the application does not.
 | Variable | Effect |
 | --- | --- |
 | `ROWPLAY_SMOKE_GATE=1` | The application does the gate walk through all screens, then stops. |
-| `ROWPLAY_SYNC_MOCK=1` | Sync uses the mock client. A token is not necessary. A saved token stays in memory and does not go to the OS keychain. |
+| `ROWPLAY_SYNC_MOCK=1` | Sync uses the mock client. A token is not necessary. A saved token stays in memory and does not go to the OS keychain. The gate walk and the QML component tests set it. |
 | `ROWPLAY_GATE_NO_WINDOW_MANAGER=1` | Tells the gate test that the xcb display has no window manager (Xvfb). The test then accepts the "window not active" skip of the keyboard contract. |
 | `ROWPLAY_GATE_GRAB=window` | Saves the shell with `QQuickWindow::grabWindow`, not `grabToImage`. The helper `ROWPLAY_GATE_KEYS_QML` is necessary, and the gate test sets it. |
 | `ROWPLAY_GATE_GRAB=swap` | Does each grab from the subsequent `frameSwapped` signal. `window,swap` does the two. |
@@ -216,8 +216,8 @@ All builds read these variables:
 
 | Profile | Content |
 | --- | --- |
-| `full` (default) | All screens, all six languages, the member check, the mock syncs and the log out. Then the replay: all three sports, the ghost, the SkiErg twin grabs, the shoulder shapes forced on the two chase frames, the counts of the athlete's levels of detail, the tier cycle and the water walk. |
-| `quick` | The shell, the languages, the member check, the syncs and one replay load (the rower). Then the teardown and the last steps of the shell. |
+| `full` (default) | All screens, all six languages and the member check. Then the replay: all three sports, the ghost, the SkiErg twin grabs, the shoulder shapes forced on the two chase frames, the counts of the athlete's levels of detail, the tier cycle and the water walk. |
+| `quick` | The shell, the languages, the member check and one replay load (the rower). Then the teardown and the last steps of the shell. |
 | `captures` | Only the steps that the phase shots and their close-ups use. `ROWPLAY_PHASE_SHOTS=1` is necessary. |
 | `entry` | The replay-entry measurement. It makes no assertions, and the gate test refuses it. |
 

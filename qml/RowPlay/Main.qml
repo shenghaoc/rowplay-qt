@@ -1436,9 +1436,6 @@ ApplicationWindow {
         }
     }
 
-    // True after a gate step starts a sync. The walk waits until the worker is
-    // idle, thus the next step reports final counts.
-    property bool gateAwaitingSync: false
     // The entry profile (`ROWPLAY_GATE_PROFILE=entry`): after each Replay
     // press, the walk waits for 8 presented frames, 60 s at most.
     property bool gateAwaitingEntry: false
@@ -1849,12 +1846,6 @@ ApplicationWindow {
                 root.gateLodNext()
                 return
             }
-            if (root.gateAwaitingSync) {
-                if (Sync.isRunning || Settings.signingOut) {
-                    return
-                }
-                root.gateAwaitingSync = false
-            }
             if (root.gateAwaitingBench) {
                 var rs = detailColumn.children[3]
                 if (rs && !rs.benchCollecting) {
@@ -2037,93 +2028,7 @@ ApplicationWindow {
             case 13: root.grabScreen("detail"); break
             case 22: Library.clearSelection(); root.showSettings(); break
             case 23: root.screenIndex = 0; break
-            case 24:
-                if (Settings.syncMockMode) {
-                    // A sync on the worker thread with the mock client. The
-                    // mock mode syncs without a token, thus cached workouts
-                    // exist with no token until step 31.
-                    Settings.setDemoModeEnabled(false)
-                    Sync.refresh()
-                }
-                break
-            case 25:
-                if (Settings.syncMockMode) {
-                    root.gateAwaitingSync = true
-                    Sync.start()          // incremental
-                }
-                break
-            case 26: case 27: case 28: case 29: case 30:
-                break   // unreachable while a sync runs
-            case 31:
-                if (Settings.syncMockMode) {
-                    Library.reload()
-                    console.log("gate sync:", Sync.statusId,
-                                "added", Sync.statusAdded,
-                                "skipped", Sync.statusSkipped,
-                                "total", Sync.statusTotal,
-                                "library", Library.totalCount,
-                                Library.isDemoLibrary ? "demo" : "cache")
-                    // With cached workouts and no token, `Settings` must still
-                    // offer to delete them.
-                    console.log("gate cached without token:", "token", Settings.hasToken,
-                                "delete offered", settingsScreen.accountDeleteOffered)
-                    // The mock mode keeps the token in memory, not in the
-                    // keychain.
-                    Settings.saveToken("rowplay-gate-token")
-                    console.log("gate token:", Settings.hasToken)
-                    // A second incremental sync of the up-to-date library must
-                    // fetch nothing.
-                    root.gateAwaitingSync = true
-                    Sync.start()
-                }
-                break
-            case 32: case 33: case 34: case 35: case 36: case 37:
-                break   // unreachable while a sync runs
-            case 38:
-                if (Settings.syncMockMode) {
-                    Library.reload()
-                    console.log("gate resync:", Sync.statusId,
-                                "added", Sync.statusAdded,
-                                "skipped", Sync.statusSkipped,
-                                "library", Library.totalCount)
-                    // Full mode downloads all workouts again.
-                    root.gateAwaitingSync = true
-                    Sync.startFull()
-                }
-                break
-            case 39: case 40: case 41: case 42:
-                break   // unreachable while a sync runs
-            case 43:
-                if (Settings.syncMockMode) {
-                    Library.reload()
-                    console.log("gate full:", Sync.statusId,
-                                "added", Sync.statusAdded,
-                                "skipped", Sync.statusSkipped,
-                                "library", Library.totalCount)
-                    // Log out during a fourth sync. The walk waits until the
-                    // shell is in the signed-out state.
-                    Sync.startFull()
-                    Settings.setDemoModeEnabled(true)
-                    Settings.logOut()
-                    console.log("gate logout begins:",
-                                "sync", Sync.isRunning ? "running" : "idle",
-                                "canSync", Sync.canSync,
-                                "signingOut", Settings.signingOut)
-                    root.gateAwaitingSync = true
-                }
-                break
-            case 44:
-                if (Settings.syncMockMode) {
-                    console.log("gate logout:", Settings.statusTextId,
-                                "token", Settings.hasToken,
-                                "library", Library.totalCount,
-                                Library.isDemoLibrary ? "demo" : "cache",
-                                "sync", Sync.isRunning ? "running" : "idle",
-                                "status", JSON.stringify(Sync.statusId),
-                                "total", Sync.statusTotal)
-                }
-                Library.toggleSort(3)                    // pace ascending
-                break
+            case 44: Library.toggleSort(3); break        // pace ascending
             // The date range: typed and committed with Tab, then cleared at
             // step 47.
             case 45:
