@@ -78,7 +78,10 @@ use std::f64::consts::TAU;
 
 use glam::{DQuat, DVec3};
 
-use crate::replay::vector::quat_inverse;
+use crate::replay::vector::{quat_inverse, unit_above};
+
+/// A direction at most this long has no length: it is rounding residue.
+const UNIT_LEAST: f64 = 1e-12;
 
 /// An angle in radians.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
@@ -354,8 +357,8 @@ impl SegmentFrame {
     /// length or the two are parallel.
     #[must_use]
     pub fn from_y_and_z(y: DVec3, toward_z: DVec3) -> Option<Self> {
-        let y = unit(y)?;
-        let z = unit(toward_z - (y * toward_z.dot(y)))?;
+        let y = unit_above(y, UNIT_LEAST)?;
+        let z = unit_above(toward_z.reject_from_normalized(y), UNIT_LEAST)?;
         Some(SegmentFrame {
             x: y.cross(z),
             y,
@@ -423,7 +426,7 @@ impl SegmentFrame {
 /// forward. Returns `None` for a straight arm.
 #[must_use]
 pub fn hinge(shoulder: DVec3, elbow: DVec3, wrist: DVec3) -> Option<DVec3> {
-    unit((shoulder - elbow).cross(elbow - wrist))
+    unit_above((shoulder - elbow).cross(elbow - wrist), UNIT_LEAST)
 }
 
 /// The elbow angles (ISB Section 3.4.1).
@@ -606,13 +609,6 @@ pub(crate) fn swing_components(swing: DQuat, first: DVec3, second: DVec3) -> (f6
         along_second = v[0] * second[0] + v[1] * second[1] + v[2] * second[2];
     }
     (along_first, along_second)
-}
-
-/// Returns `vector` at unit length, or `None` if it is too short or not
-/// finite.
-fn unit(vector: DVec3) -> Option<DVec3> {
-    let len = vector.length();
-    (len.is_finite() && len > 1e-12).then(|| vector * (1.0 / len))
 }
 
 #[cfg(test)]
@@ -1003,5 +999,13 @@ mod tests {
             near(inverted.dorsiflexion, 0.0) && near(inverted.rotation, 0.0),
             "{inverted:?}"
         );
+    }
+
+    /// Rounding leaves a residue when `toward_z` is along `y`. The frame
+    /// refuses it and does not give a Z from the residue.
+    #[test]
+    fn parallel_directions_give_no_frame() {
+        assert_eq!(SegmentFrame::from_y_and_z(DVec3::ONE, DVec3::ONE), None);
+        assert!(SegmentFrame::from_y_and_z(DVec3::ONE, DVec3::new(1.0, -1.0, 0.0)).is_some());
     }
 }

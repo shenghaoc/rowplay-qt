@@ -17,18 +17,17 @@ use rowplay_core::replay::joint_angles::{
 };
 use rowplay_core::replay::rig_pose::SkiErgRigPose;
 use rowplay_core::replay::stroke_model::SKIERG_POLING_SHARE;
+use rowplay_core::replay::vector::quat_normalize_or_identity;
 
 use super::super::athlete::{BoneRole, Limb, Side};
-use super::super::equipment::{axis_angle, quat_mul, rotate_vec};
+use super::super::equipment::{axis_angle, quat_mul};
 #[cfg(doc)]
 use super::super::grip::PolePivot;
 use super::super::pose::{PolePlacement, Residuals, geometry};
 #[cfg(doc)]
 use super::super::stroke_clip::StrokeClips;
 use super::super::stroke_clip::{Blend, ClipSample, StrokeClip};
-use super::{
-    BONES, BodyPosed, BodySolver, Flexion, IDENTITY, Work, normalise, slot, solve_limb, unit_or,
-};
+use super::{BONES, BodyPosed, BodySolver, Flexion, IDENTITY, Work, slot, solve_limb};
 use rowplay_core::replay::joint_angles::Radians;
 use rowplay_core::replay::rig_pose::SportRigPose;
 
@@ -222,8 +221,8 @@ impl BodySolver {
             return Some("the thorax frame is undefined".to_owned());
         };
         let Some(hand) = SegmentFrame::hand(
-            isb(rotate_vec(arm.hand, measured.long_axis), side),
-            isb(rotate_vec(arm.hand, measured.thumbward(side.sign())), side),
+            isb(arm.hand * measured.long_axis, side),
+            isb(arm.hand * measured.thumbward(side.sign()), side),
         ) else {
             return Some("the hand frame is undefined".to_owned());
         };
@@ -260,7 +259,7 @@ impl BodySolver {
         arm: &ClipArm,
     ) -> Option<String> {
         let upper = BoneRole::sided(side, Limb::UpperArm).index();
-        let across = rotate_vec(work.rotation[upper], self.rest_hinges[slot(side)]);
+        let across = work.rotation[upper] * (self.rest_hinges[slot(side)]);
         let Some(humerus) = SegmentFrame::humerus(
             isb(arm.shoulder, side),
             isb(arm.elbow, side),
@@ -322,7 +321,7 @@ impl BodySolver {
         };
         for role in BoneRole::ALL {
             let i = role.index();
-            let local = normalise(sample.rotations[i]);
+            let local = quat_normalize_or_identity(sample.rotations[i]);
             work.local[i] = local;
             match role.parent() {
                 None => {
@@ -332,8 +331,9 @@ impl BodySolver {
                 Some(parent) => {
                     let p = parent.index();
                     work.position[i] =
-                        work.position[p] + rotate_vec(work.rotation[p], self.rest[i].translation);
-                    work.rotation[i] = normalise(quat_mul(work.rotation[p], local));
+                        work.position[p] + (work.rotation[p] * self.rest[i].translation);
+                    work.rotation[i] =
+                        quat_normalize_or_identity(quat_mul(work.rotation[p], local));
                 }
             }
         }
@@ -351,8 +351,8 @@ impl BodySolver {
             elbow: work.position[at(Limb::Forearm)],
             wrist,
             hand,
-            grip: (wrist + rotate_vec(hand, held.grip(pivot))),
-            direction: unit_or(rotate_vec(hand, held.axis(pivot)) * -1.0, DVec3::NEG_Y),
+            grip: (wrist + (hand * held.grip(pivot))),
+            direction: ((hand * held.axis(pivot)) * -1.0).normalize_or(DVec3::NEG_Y),
             pivot,
         }
     }
@@ -394,28 +394,24 @@ impl BodySolver {
         let undefined = Infeasible::NoSwivel {
             binding: Limit::UndefinedFrame,
         };
-        let across = rotate_vec(arm.hand, normal).cross(up);
+        let across = (arm.hand * normal).cross(up);
         if across.length() < 1e-9 {
             return Err(undefined);
         }
-        let tilt = rotate_vec(arm.hand, normal).dot(up).clamp(-1.0, 1.0).acos()
-            - std::f64::consts::FRAC_PI_2;
-        let hand = normalise(quat_mul(
-            axis_angle(across * (1.0 / across.length()), tilt),
-            arm.hand,
-        ));
+        let tilt =
+            (arm.hand * normal).dot(up).clamp(-1.0, 1.0).acos() - std::f64::consts::FRAC_PI_2;
+        let hand =
+            quat_normalize_or_identity(quat_mul(axis_angle(across.normalize(), tilt), arm.hand));
         let wanted = up
-            .dot(rotate_vec(hand, held.distal))
-            .atan2(up.dot(rotate_vec(hand, held.thumbward)));
+            .dot(hand * held.distal)
+            .atan2(up.dot(hand * held.thumbward));
         let pivot = wanted.clamp(held.least, held.most);
-        let hand = normalise(quat_mul(
-            axis_angle(rotate_vec(hand, normal), wanted - pivot),
-            hand,
-        ));
-        let wrist = grip - rotate_vec(hand, held.grip(pivot));
+        let hand =
+            quat_normalize_or_identity(quat_mul(axis_angle(hand * normal, wanted - pivot), hand));
+        let wrist = grip - (hand * held.grip(pivot));
         let frame = SegmentFrame::hand(
-            isb(rotate_vec(hand, measured.long_axis), side),
-            isb(rotate_vec(hand, measured.thumbward(side.sign())), side),
+            isb(hand * measured.long_axis, side),
+            isb(hand * measured.thumbward(side.sign()), side),
         )
         .ok_or(Infeasible::NoSwivel {
             binding: Limit::UndefinedFrame,
@@ -459,7 +455,7 @@ impl BodySolver {
             held.wrist,
             elbow - shoulder,
         );
-        let relative = normalise(quat_mul(
+        let relative = quat_normalize_or_identity(quat_mul(
             quat_mul(limb.lower.conjugate(), held.hand),
             self.rest[chain.terminal.index()].rotation.conjugate(),
         ));
@@ -521,7 +517,7 @@ impl BodySolver {
                 let free = self.free_pole(&blend, position, side);
                 (free.tip, free.grip)
             };
-            let out = unit_or(toward - tip, DVec3::Y);
+            let out = (toward - tip).normalize_or(DVec3::Y);
             let target = tip + (out * POLE);
             let moved = (target - arm.grip).length();
             let outcome = Self::stroke_thorax(&work, side)
@@ -563,7 +559,7 @@ impl BodySolver {
             };
         }
         let contact = |role: BoneRole, offset: DVec3, target: DVec3| {
-            let at = work.position[role.index()] + rotate_vec(work.rotation[role.index()], offset);
+            let at = work.position[role.index()] + ((work.rotation[role.index()]) * offset);
             (at - target).length()
         };
         let residuals = Residuals {
@@ -620,7 +616,7 @@ impl BodySolver {
         target: DVec3,
     ) -> f64 {
         let chain = &self.legs[slot(side)];
-        let ankle = target - rotate_vec(held, self.soles[slot(side)]);
+        let ankle = target - (held * (self.soles[slot(side)]));
         let parent = work.rotation[BoneRole::Hips.index()];
         let hip = self.child_position(work, chain.upper);
         let limb = solve_limb(chain, &self.rest, parent, hip, ankle, chain.pole);

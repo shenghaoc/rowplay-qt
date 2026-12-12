@@ -2184,13 +2184,13 @@ mod tests {
                 ("left", frame::EQ_BLADE_LEFT),
                 ("right", frame::EQ_BLADE_RIGHT),
             ] {
-                let rolled = rowplay_viewmodel::replay::equipment::rotate_vec(hull_roll, vec3(at));
+                let rolled = hull_roll * vec3(at);
                 let accented = DVec3::new(
                     rolled.x,
                     rolled.y + f64::from(pack[frame::ACCENT_BOB]),
                     rolled.z + f64::from(pack[frame::ACCENT_SURGE]),
                 );
-                let turned = rowplay_viewmodel::replay::equipment::rotate_vec(course_yaw, accented);
+                let turned = course_yaw * accented;
                 let world = DVec3::new(
                     f64::from(pack[frame::COURSE_X]) + turned.x,
                     turned.y,

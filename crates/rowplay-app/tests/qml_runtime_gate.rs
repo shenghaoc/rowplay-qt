@@ -18,6 +18,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use glam::{DQuat, DVec3};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use rowplay_core::replay::row_equipment::HULL_STERN;
 use rowplay_platform::workout_cache::{SqliteWorkoutCache, WorkoutCache};
@@ -2707,34 +2708,6 @@ fn parse_blade_leaf(text: &str) -> Option<(String, BladeLeaf)> {
     ))
 }
 
-/// Returns the Hamilton product `a ⊗ b` (`b` applies first).
-fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
-    let [ax, ay, az, aw] = a;
-    let [bx, by, bz, bw] = b;
-    [
-        aw * bx + ax * bw + ay * bz - az * by,
-        aw * by - ax * bz + ay * bw + az * bx,
-        aw * bz + ax * by - ay * bx + az * bw,
-        aw * bw - ax * bx - ay * by - az * bz,
-    ]
-}
-
-/// Returns `vector` rotated by the unit quaternion `quat` (x, y, z, w).
-fn quat_rotate(quat: [f64; 4], vector: [f64; 3]) -> [f64; 3] {
-    let [qx, qy, qz, qw] = quat;
-    let cross = |a: [f64; 3], b: [f64; 3]| {
-        [
-            a[1] * b[2] - a[2] * b[1],
-            a[2] * b[0] - a[0] * b[2],
-            a[0] * b[1] - a[1] * b[0],
-        ]
-    };
-    let axis = [qx, qy, qz];
-    let twice = cross(axis, vector).map(|c| 2.0 * c);
-    let again = cross(axis, twice);
-    [0, 1, 2].map(|i| vector[i] + qw * twice[i] + again[i])
-}
-
 /// Examines the blade roll in each `gate blades <grab>:` line of `grabs`.
 ///
 /// The rotation of each leaf is the oar-rig quaternion of the frame, then
@@ -2796,7 +2769,9 @@ fn assert_blade_roll(combined: &str, grabs: &[&str]) {
                 leaf.scale
             );
             let half = (leaf.sign * leaf.roll_degrees).to_radians() / 2.0;
-            let expected = quat_mul(leaf.frame, [half.sin(), 0.0, 0.0, half.cos()]);
+            let expected = (DQuat::from_array(leaf.frame)
+                * DQuat::from_xyzw(half.sin(), 0.0, 0.0, half.cos()))
+            .to_array();
             let same = if leaf
                 .rendered
                 .iter()
@@ -2836,8 +2811,9 @@ fn assert_blade_roll(combined: &str, grabs: &[&str]) {
                 "{grab} {side}: blade roll {}°, expected {roll}°",
                 leaf.roll_degrees
             );
-            let face = quat_rotate(leaf.rendered, [0.0, leaf.scale[1], 0.0]);
-            let edge = quat_rotate(leaf.rendered, [0.0, 0.0, leaf.scale[2]]);
+            let rendered = DQuat::from_array(leaf.rendered);
+            let face = rendered * DVec3::new(0.0, leaf.scale[1], 0.0);
+            let edge = rendered * DVec3::new(0.0, 0.0, leaf.scale[2]);
             if roll > 45.0 {
                 assert!(
                     face[1].abs() < ANATOMY_TOLERANCE && face[2] > 0.1 && edge[1] < -0.9,

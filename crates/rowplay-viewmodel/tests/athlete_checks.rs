@@ -27,7 +27,7 @@ use rowplay_core::replay::joint_angles::{
     WRIST_DEVIATION, WRIST_FLEXION, WristAngles, ankle, elbow, hinge, hip, humerothoracic, wrist,
 };
 use rowplay_core::replay::stroke_model::build_stroke_timeline;
-use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
+use rowplay_viewmodel::replay::equipment::quat_mul;
 
 type V3 = DVec3;
 
@@ -402,7 +402,7 @@ fn world(athlete: &current::Athlete, locals: &[current::Local]) -> Vec<(V3, DQua
             Some(parent) => {
                 let (position, rotation) = place(parent, athlete, locals, out);
                 (
-                    (position + rotate_vec(rotation, locals[index].translation)),
+                    (position + (rotation * locals[index].translation)),
                     quat_mul(rotation, locals[index].rotation),
                 )
             }
@@ -447,9 +447,9 @@ fn arm(athlete: &current::Athlete, placed: &[(V3, DQuat)], side: f64) -> Arm {
     Arm {
         volar,
         wrist,
-        long: rotate_vec(rotation, hand.long).normalize_or_zero(),
-        thumbward: rotate_vec(rotation, hand.thumbward).normalize_or_zero(),
-        palm_normal: rotate_vec(rotation, hand.palm_normal).normalize_or_zero(),
+        long: (rotation * hand.long).normalize_or_zero(),
+        thumbward: (rotation * hand.thumbward).normalize_or_zero(),
+        palm_normal: (rotation * hand.palm_normal).normalize_or_zero(),
         thumb: at(Joint::Thumb).0,
         thumb_tip: at(Joint::ThumbTip).0,
         index: at(Joint::IndexKnuckle).0,
@@ -472,7 +472,7 @@ fn from_isb(v: V3, side: f64) -> V3 {
 }
 
 fn unrotate(rotation: DQuat, vector: V3) -> V3 {
-    rotate_vec(rotation.conjugate(), vector)
+    rotation.conjugate() * vector
 }
 
 /// Returns the Z of the humerus frame in the upper arm: the normal of the
@@ -512,7 +512,7 @@ fn angles(
 ) -> Angles {
     let at = |joint: Joint| placed[current::joint(athlete, side, joint)];
     let point = |joint: Joint| isb(at(joint).0, side);
-    let carried = |joint: Joint, axis: V3| isb(rotate_vec(at(joint).1, axis), side);
+    let carried = |joint: Joint, axis: V3| isb((at(joint).1) * axis, side);
     let undefined = |segment: &str| -> ! { panic!("{at_step}: the {segment} frame is undefined") };
     let thorax = SegmentFrame::thorax(
         point(Joint::Chest),
@@ -1774,7 +1774,7 @@ fn leg_angles(
 ) -> LegAngles {
     let at = |joint: Joint| placed[current::joint(athlete, side, joint)];
     let point = |joint: Joint| isb(at(joint).0, side);
-    let carried = |joint: Joint, axis: V3| isb(rotate_vec(at(joint).1, axis), side);
+    let carried = |joint: Joint, axis: V3| isb((at(joint).1) * axis, side);
     let undefined = |segment: &str| -> ! { panic!("{at_step}: the {segment} frame is undefined") };
     let pelvis = SegmentFrame::from_y_and_z(
         carried(Joint::Pelvis, axes.pelvis_up),

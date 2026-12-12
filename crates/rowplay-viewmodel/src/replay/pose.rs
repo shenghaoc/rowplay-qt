@@ -12,9 +12,9 @@
 //! All values are in rig-root space: the ground is at `y = 0` and the
 //! athlete looks along `+z`. This is the glTF space of the athlete.
 
-use glam::{DQuat, DVec3};
+use super::equipment::axis_angle;
+use glam::DVec3;
 use rowplay_core::replay::rig_pose::{BikeErgRigPose, RowerRigPose, SportRigPose};
-use rowplay_core::replay::vector::quat_normalize_or_identity;
 
 /// The rig geometry for the targets.
 pub mod geometry {
@@ -255,22 +255,6 @@ pub struct Residuals {
     pub right_foot: f64,
     /// The hip bone. `None` if the pose has no pelvis contact.
     pub pelvis: Option<f64>,
-}
-
-fn axis_angle(axis: DVec3, angle: f64) -> DQuat {
-    let half = angle * 0.5;
-    let s = half.sin();
-    normalise(DQuat::from_xyzw(
-        axis[0] * s,
-        axis[1] * s,
-        axis[2] * s,
-        half.cos(),
-    ))
-}
-
-/// Returns the unit quaternion, or the identity for a degenerate quaternion.
-fn normalise(q: DQuat) -> DQuat {
-    quat_normalize_or_identity(q, 1e-6)
 }
 
 #[cfg(test)]

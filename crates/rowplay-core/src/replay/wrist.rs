@@ -10,7 +10,7 @@ use glam::{DQuat, DVec3};
 
 use crate::replay::hand_grip::HandFrame;
 use crate::replay::joint_angles::{Radians, SwingTwist, swing_components, swing_twist};
-use crate::replay::vector::{quat_inverse, quat_normalize};
+use crate::replay::vector::quat_inverse;
 
 // A budget is the limit before the solver moves twist into the forearm or
 // clamps the swing. It is wider than the published range of motion
@@ -23,26 +23,6 @@ pub(crate) const WRIST_TWIST_BUDGET: Radians = Radians::from_degrees(75.0);
 pub(crate) const WRIST_FLEXION_BUDGET: Radians = Radians::from_degrees(150.0);
 /// Wrist radial and ulnar deviation budget (150°).
 pub(crate) const WRIST_DEVIATION_BUDGET: Radians = Radians::from_degrees(150.0);
-
-/// Returns the shortest-arc rotation from one unit vector to another (three.js
-/// `setFromUnitVectors`, with its fallback axis for opposite vectors).
-fn quat_from_unit_vectors(from: DVec3, to: DVec3) -> DQuat {
-    let r = from.dot(to) + 1.0;
-    let axis = from.cross(to);
-    // three.js examines only `r < EPSILON`. But two opposite vectors can
-    // give `r` = one ULP of 1 with a zero cross product, which normalises
-    // to the identity. Thus a cross product at the rounding level with `r`
-    // near zero is also opposite.
-    if r < f64::EPSILON || (r < 1e-6 && axis.dot(axis) < 1e-24) {
-        let fallback = if from[0].abs() > from[2].abs() {
-            DVec3::new(-from[1], from[0], 0.0).normalize_or_zero()
-        } else {
-            DVec3::new(0.0, -from[2], from[1]).normalize_or_zero()
-        };
-        return DQuat::from_xyzw(fallback[0], fallback[1], fallback[2], 0.0);
-    }
-    quat_normalize(DQuat::from_xyzw(axis[0], axis[1], axis[2], r))
-}
 
 /// Orients a hand so that its grip channel goes around the equipment. The
 /// curl axis aligns with the shaft. The spin about the shaft puts the
@@ -86,7 +66,7 @@ fn orient_to_channel(
     let mut hand = base;
     let axis = hand * thumbward;
     let target = shaft_thumbward.normalize_or_zero();
-    hand = quat_from_unit_vectors(axis, target) * hand;
+    hand = DQuat::from_rotation_arc(axis, target) * hand;
 
     let mut local = match roll_vector_local {
         Some(vector) => vector.normalize_or_zero(),
@@ -276,13 +256,14 @@ mod tests {
 
     /// The right scull hand requests a half turn on each RowErg frame, and
     /// `dot + 1` can be one ULP of 1 with a zero cross product (arm64).
-    /// Without the cross-product condition this sweep fails.
+    /// `DQuat::from_rotation_arc` compares `dot` with `−(1 − 2ε)`, thus it
+    /// gives a half turn for each of these pairs.
     #[test]
     fn opposite_unit_vectors_take_a_half_turn_whatever_their_rounding() {
         let opposite = |base: DQuat| {
             let from = base * DVec3::X;
             let to = (base * DVec3::NEG_X).normalize_or_zero();
-            let turned = quat_from_unit_vectors(from, to) * from;
+            let turned = DQuat::from_rotation_arc(from, to) * from;
             turned.dot(to)
         };
         for step in 0..=200_000 {
@@ -353,7 +334,7 @@ mod tests {
 
     #[test]
     fn opposite_roll_keeps_shaft_alignment() {
-        let aligned = quat_from_unit_vectors(test_frame(1.0).thumbward(1.0), shaft());
+        let aligned = DQuat::from_rotation_arc(test_frame(1.0).thumbward(1.0), shaft());
         let mut channel = aligned * test_frame(1.0).channel_centre(SCULL_RADIUS);
         let shaft_dir = shaft();
         channel = (channel + shaft_dir * (-channel.dot(shaft_dir))).normalize_or_zero();

@@ -10,7 +10,7 @@ use std::f64::consts::PI;
 
 use glam::{DQuat, DVec3};
 use rowplay_core::replay::rig_pose::RowerRigPose;
-use rowplay_core::replay::vector;
+use rowplay_core::replay::vector::quat_normalize_or_identity;
 use serde_json::{Value, json};
 
 use super::anchors::{OARLOCK_PIVOT, SKI_ANCHOR};
@@ -59,40 +59,27 @@ pub(crate) fn bike_rear_axle_z() -> f64 {
     BIKE_BB_Z - BIKE_CHAINSTAY
 }
 
-/// Returns the quaternion `x, y, z, w` for a rotation about a unit axis.
+/// Returns the rotation about a unit axis (`DQuat::from_axis_angle`), or the
+/// identity for an angle that is not finite.
 #[must_use]
 pub fn axis_angle(axis: DVec3, angle: f64) -> DQuat {
-    let half = if angle.is_finite() { angle * 0.5 } else { 0.0 };
-    let s = half.sin();
-    normalise(DQuat::from_xyzw(
-        axis[0] * s,
-        axis[1] * s,
-        axis[2] * s,
-        half.cos(),
-    ))
+    if angle.is_finite() {
+        DQuat::from_axis_angle(axis, angle)
+    } else {
+        DQuat::IDENTITY
+    }
 }
 
 /// Returns the quaternion product `a · b`, which applies `b` and then `a`.
 #[must_use]
 pub fn quat_mul(a: DQuat, b: DQuat) -> DQuat {
-    normalise(a * b)
-}
-
-/// Returns the unit quaternion, or the identity for a degenerate quaternion.
-fn normalise(q: DQuat) -> DQuat {
-    vector::quat_normalize_or_identity(q, 1e-9)
-}
-
-/// Rotates the vector `v` by the unit quaternion `q`.
-#[must_use]
-pub fn rotate_vec(q: DQuat, v: DVec3) -> DVec3 {
-    q * v
+    quat_normalize_or_identity(a * b)
 }
 
 /// Returns the blade position: `oarlock + oarQuat × BLADE_OFFSET`.
 #[must_use]
 pub(crate) fn blade_position(oarlock: DVec3, oar_quat: DQuat) -> DVec3 {
-    oarlock + rotate_vec(oar_quat, BLADE_OFFSET)
+    oarlock + (oar_quat * BLADE_OFFSET)
 }
 
 /// Returns the oar-rig instance rotations `[left, right]` for a sweep and a
@@ -180,7 +167,7 @@ fn write_frame_vec3(f: &mut [f32], at: usize, v: DVec3) {
 /// to the solved shaft direction.
 #[must_use]
 pub fn pole_rotation(direction: DVec3) -> DQuat {
-    rotation_between(DVec3::NEG_Y, direction)
+    DQuat::from_rotation_arc(DVec3::NEG_Y, direction.normalize_or(DVec3::NEG_Y))
 }
 
 /// Returns the orientation of the shaft and the grip in rig space. The -Y
@@ -188,8 +175,11 @@ pub fn pole_rotation(direction: DVec3) -> DQuat {
 #[must_use]
 pub fn pole_visual_rotation(direction: DVec3, torso_lean: f64) -> DQuat {
     let upper = axis_angle(DVec3::X, torso_lean);
-    let local = rotate_vec(axis_angle(DVec3::X, -torso_lean), direction);
-    quat_mul(upper, rotation_between(DVec3::Z, local))
+    let local = axis_angle(DVec3::X, -torso_lean) * direction;
+    quat_mul(
+        upper,
+        DQuat::from_rotation_arc(DVec3::Z, local.normalize_or(DVec3::Z)),
+    )
 }
 
 /// Returns the crank rotation about local X.
@@ -214,36 +204,6 @@ pub fn yaw_rotation(yaw: f64) -> DQuat {
 #[must_use]
 pub fn roll_rotation(roll: f64) -> DQuat {
     axis_angle(DVec3::Z, roll)
-}
-
-/// Returns the shortest-arc rotation from `source` to `target`. Returns the
-/// identity if one of the vectors is degenerate.
-#[must_use]
-pub(crate) fn rotation_between(source: DVec3, target: DVec3) -> DQuat {
-    let ls = source.length();
-    let lt = target.length();
-    if !ls.is_finite() || !lt.is_finite() || ls < 1e-9 || lt < 1e-9 {
-        return DQuat::IDENTITY;
-    }
-    let from = source * (1.0 / ls);
-    let to = target * (1.0 / lt);
-    let scalar = from.dot(to).clamp(-1.0, 1.0);
-    if scalar > 0.999_99 {
-        return DQuat::IDENTITY;
-    }
-    if scalar < -0.999_99 {
-        let basis = if from[0].abs() < from[1].abs() && from[0].abs() < from[2].abs() {
-            DVec3::X
-        } else if from[1].abs() < from[2].abs() {
-            DVec3::Y
-        } else {
-            DVec3::Z
-        };
-        let axis = from.cross(basis);
-        return axis_angle(axis * (1.0 / axis.length()), PI);
-    }
-    let c = from.cross(to);
-    normalise(DQuat::from_xyzw(c[0], c[1], c[2], 1.0 + scalar))
 }
 
 /// Returns the static equipment layout for QML (`Replay.equipmentLayout`).
@@ -277,20 +237,20 @@ mod tests {
         let [left, right] = oar_rotations(0.0, 0.0);
         assert_eq!(right, DQuat::IDENTITY);
         // The left instance turns the oar from +x outboard to −x.
-        let tip = rotate_vec(left, DVec3::new(1.72, 0.0, 0.0));
+        let tip = left * DVec3::new(1.72, 0.0, 0.0);
         assert!(
             (tip[0] + 1.72).abs() < 1e-9 && tip[2].abs() < 1e-9,
             "{tip:?}"
         );
         let [_, swept] = oar_rotations(0.5, 0.0);
-        let swept_tip = rotate_vec(swept, DVec3::X);
+        let swept_tip = swept * DVec3::X;
         // A positive sweep about +Y moves the +x tip to −z.
         assert!(
             (swept_tip[0] - 0.5_f64.cos()).abs() < 1e-9
                 && (swept_tip[2] + 0.5_f64.sin()).abs() < 1e-9
         );
         let [left_swept, _] = oar_rotations(0.5, 0.0);
-        let left_tip = rotate_vec(left_swept, DVec3::X);
+        let left_tip = left_swept * DVec3::X;
         // The outboard tip of the left oar, at −x, also moves to −z.
         assert!(
             (left_tip[0] + 0.5_f64.cos()).abs() < 1e-9
@@ -298,7 +258,7 @@ mod tests {
             "{left_tip:?}"
         );
         let [_, feathered] = oar_rotations(0.0, 0.2);
-        let grip = rotate_vec(feathered, DVec3::new(-0.83, 0.0, 0.0));
+        let grip = feathered * DVec3::new(-0.83, 0.0, 0.0);
         assert!(
             grip[1] > 0.0,
             "a positive feather lifts the inboard grip: {grip:?}"
@@ -311,7 +271,7 @@ mod tests {
     #[test]
     fn a_swept_and_feathered_oar_follows_the_web_euler_xyz_composition() {
         let [_, right] = oar_rotations(1.2, 0.28);
-        let tip = rotate_vec(right, DVec3::X);
+        let tip = right * DVec3::X;
         let (yaw, roll) = (1.2f64, -0.28f64);
         assert!(
             (tip[0] - roll.cos() * yaw.cos()).abs() < 1e-12
@@ -328,7 +288,7 @@ mod tests {
         // The left instance has the π mirror: each component gets the factor
         // −1.
         let [left, _] = oar_rotations(1.2, 0.28);
-        let left_tip = rotate_vec(left, DVec3::X);
+        let left_tip = left * DVec3::X;
         let (left_yaw, left_roll) = (-1.2f64, 0.28f64);
         assert!(
             (left_tip[0] + left_roll.cos() * left_yaw.cos()).abs() < 1e-12
@@ -351,22 +311,22 @@ mod tests {
         let pole = pole_rotation(DVec3::NEG_Y);
         assert_eq!(pole, DQuat::IDENTITY);
         let tilted = pole_rotation(DVec3::new(0.0, -0.8, 0.6));
-        let down = rotate_vec(tilted, DVec3::NEG_Y);
+        let down = tilted * DVec3::NEG_Y;
         assert!(
             (down[1] + 0.8).abs() < 1e-9 && (down[2] - 0.6).abs() < 1e-9,
             "{down:?}"
         );
         let crank = crank_rotation(std::f64::consts::FRAC_PI_2);
-        let pedal = rotate_vec(crank, DVec3::new(0.0, 0.1725, 0.0));
+        let pedal = crank * DVec3::new(0.0, 0.1725, 0.0);
         assert!(
             pedal[1].abs() < 1e-9 && (pedal[2] - 0.1725).abs() < 1e-9,
             "{pedal:?}"
         );
         assert_eq!(wheel_rotation(0.0), DQuat::IDENTITY);
-        let flipped = rotation_between(DVec3::Y, DVec3::NEG_Y);
-        let v = rotate_vec(flipped, DVec3::Y);
-        assert!((v[1] + 1.0).abs() < 1e-9);
-        assert_eq!(rotation_between(DVec3::ZERO, DVec3::X), DQuat::IDENTITY);
+        let flipped = pole_rotation(DVec3::Y);
+        let v = flipped * DVec3::NEG_Y;
+        assert!((v[1] - 1.0).abs() < 1e-9);
+        assert_eq!(pole_rotation(DVec3::ZERO), DQuat::IDENTITY);
     }
 
     #[test]

@@ -28,7 +28,7 @@ use rowplay_viewmodel::replay::athlete::{
     Athlete, BoneRole, Limb, Segment, Side, helper_joint_name, read_athlete,
 };
 use rowplay_viewmodel::replay::body::{BodyPosed, BodySolver, JointPose, skin_locals};
-use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
+use rowplay_viewmodel::replay::equipment::quat_mul;
 use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 
@@ -203,7 +203,7 @@ fn world(athlete: &Athlete, locals: &[JointPose]) -> Vec<DAffine3> {
                 let (rotation, position) = place(parent, athlete, locals, placed);
                 (
                     quat_mul(rotation, locals[at].rotation),
-                    (position + rotate_vec(rotation, locals[at].translation)),
+                    (position + (rotation * locals[at].translation)),
                 )
             }
         };
@@ -391,12 +391,12 @@ struct Measure {
 /// the posed plane.
 fn principal_stretch(rest: [V3; 3], posed: [V3; 3]) -> Option<f64> {
     let (u, v) = (rest[1] - rest[0], rest[2] - rest[0]);
-    let e1 = u * (1.0 / u.length());
+    let e1 = u.normalize();
     let across = v - (e1 * v.dot(e1));
     if u.length() < 1e-9 || across.length() < 1e-9 {
         return None;
     }
-    let e2 = across * (1.0 / across.length());
+    let e2 = across.normalize();
     // The rest edges in the plane: U = (ux, 0), V = (vx, vy).
     let (ux, vx, vy) = (u.length(), v.dot(e1), v.dot(e2));
     let (a, b) = (posed[1] - posed[0], posed[2] - posed[0]);

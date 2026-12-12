@@ -26,7 +26,7 @@ use rowplay_viewmodel::replay::body::{
     ArmOutcome, BIKE_MIN_TORSO_ANGLE, BodyError, BodyPosed, BodySolver, ELBOW_FLEXION,
     KNEE_FLEXION, skin_locals,
 };
-use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
+use rowplay_viewmodel::replay::equipment::quat_mul;
 use rowplay_viewmodel::replay::glb::node_triangles;
 use rowplay_viewmodel::replay::grip::{
     athlete_closure_flesh, athlete_closure_options, athlete_grip_table, athlete_hand_chains,
@@ -76,7 +76,7 @@ fn world(posed: &BodyPosed) -> ([DVec3; 19], [DQuat; 19]) {
         let (p, r) = match role.parent() {
             None => (local.translation, local.rotation),
             Some(parent) => {
-                let moved = rotate_vec(rotation[parent.index()], local.translation);
+                let moved = (rotation[parent.index()]) * local.translation;
                 (
                     position[parent.index()] + moved,
                     quat_mul(rotation[parent.index()], local.rotation),
@@ -96,7 +96,7 @@ fn tracked(solver: &BodySolver, sport: Sport, posed: &BodyPosed) -> [DVec3; 6] {
     let mut out = [DVec3::ZERO; 6];
     for (index, side) in Side::BOTH.into_iter().enumerate() {
         let hand = BoneRole::sided(side, Limb::Hand).index();
-        let channel = rotate_vec(rotation[hand], solver.channel(sport, side));
+        let channel = rotation[hand] * solver.channel(sport, side);
         let wrist = position[hand];
         out[index * 3] = wrist;
         out[index * 3 + 1] = wrist + channel;
@@ -389,7 +389,7 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
             let mut rotation = DQuat::IDENTITY;
             for &node in path.iter().rev() {
                 let rest = &athlete.joints[node];
-                position += rotate_vec(rotation, rest.translation);
+                position += rotation * rest.translation;
                 let local = table
                     .poses
                     .iter()

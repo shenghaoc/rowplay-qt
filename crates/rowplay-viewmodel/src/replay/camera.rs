@@ -287,13 +287,13 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
             next.position[i] = prev.position[i] + (chase[i] - prev.position[i]) * fp;
             next.aim[i] = prev.aim[i] + (look_at[i] - prev.aim[i]) * fa;
         }
-    } else if advanced != 0.0 || layout_changed || distance_squared(prev.position, chase) > 9.0 {
+    } else if advanced != 0.0 || layout_changed || prev.position.distance_squared(chase) > 9.0 {
         // A paused scene renders on demand. Snap only when the target jumps
         // (seek, workout change). The small lag from the pause stays, which
         // prevents a visible jump.
         next.position = chase;
         next.aim = look_at;
-    } else if distance_squared(prev.aim, look_at) > 1.0 {
+    } else if prev.aim.distance_squared(look_at) > 1.0 {
         next.aim = look_at;
     }
     for value in [&mut next.position, &mut next.aim] {
@@ -303,10 +303,6 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
         next.fov = base;
     }
     next
-}
-
-fn distance_squared(a: DVec3, b: DVec3) -> f64 {
-    (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)
 }
 
 /// Near clip plane of the scene camera in metres (`ReplayScene.qml`).

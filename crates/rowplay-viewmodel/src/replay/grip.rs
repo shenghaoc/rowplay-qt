@@ -18,7 +18,7 @@ use rowplay_core::replay::row_equipment as row;
 use rowplay_core::replay::ski_equipment as ski;
 
 use super::athlete::{Athlete, BoneRole, Digit, DigitFlesh, HandConstants, Limb, Segment, Side};
-use super::equipment::{oar_rotations, quat_mul, rotate_vec};
+use super::equipment::{oar_rotations, quat_mul};
 
 /// The maximum palm-tilt relief of the rower (rad).
 pub(crate) const ROWER_PALM_TILT: f64 = 0.75;
@@ -93,7 +93,7 @@ pub(crate) fn rower_grip_frames(
         // local −X on each. Do not put a side sign on the vector: `base`
         // contains the π mirror of the left instance.
         GripFrame {
-            shaft_thumbward: rotate_vec(base, DVec3::NEG_X),
+            shaft_thumbward: (base * DVec3::NEG_X),
             roll_reference: DVec3::NEG_Y,
             base,
             radius,
@@ -229,7 +229,7 @@ pub fn athlete_hand_chains(
             let mut quaternion = DQuat::IDENTITY;
             for &step in path.iter().rev() {
                 let rest = &athlete.joints[step];
-                position = add_vec(position, rotate_vec(quaternion, rest.translation));
+                position += quaternion * rest.translation;
                 quaternion = quat_mul(quaternion, rest.rotation);
                 if cup_node.is_none() && Some(step) == carrier {
                     cup_node = Some(DigitJoint {
@@ -372,8 +372,8 @@ pub fn ski_thumb_toward_the_grip_top(
         .joints
         .first()?
         .quaternion;
-    let x = rotate_vec(root, DVec3::X);
-    let y = rotate_vec(root, DVec3::Y);
+    let x = root * DVec3::X;
+    let y = root * DVec3::Y;
     let shaft = frame.thumbward(side.sign());
     let dot = |a: DVec3, b: DVec3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let (along_x, along_y) = (dot(shaft, x), dot(shaft, y));
@@ -515,7 +515,6 @@ pub(crate) fn ski_pole_pivot(
     let chains = athlete_hand_chains(athlete, side)?;
     let options = athlete_closure_options(athlete, Sport::Skierg, side, frame, &chains, surface);
     let closure = solve_hand_grip_closure_with_frame(&chains, &options, frame);
-    let unit = |v: DVec3| v / v.length();
     let root = |digit: &str| {
         chains
             .iter()
@@ -524,14 +523,14 @@ pub(crate) fn ski_pole_pivot(
     };
     let centre = frame.channel_centre(surface.radius);
     // The axis points from the pinky to the index finger, as in the closure.
-    let mut thumbward = unit(frame.curl_axis);
+    let mut thumbward = frame.curl_axis.normalize();
     if let (Some(index), Some(pinky)) = (root("index"), root("pinky")) {
         if (index - pinky).dot(thumbward) < 0.0 {
             thumbward = -thumbward;
         }
     }
     let long = frame.long_axis;
-    let distal = unit(long - long.dot(thumbward) * thumbward);
+    let distal = (long - long.dot(thumbward) * thumbward).normalize();
     let web = match (root("thumb"), root("index")) {
         (Some(thumb), Some(index)) => 0.5 * (thumb + index),
         _ => centre,
@@ -614,10 +613,6 @@ pub(crate) fn ski_pole_pivot(
 
 /// The maximum distance at which a pad is on the surface (m).
 const ON_THE_SURFACE: f64 = 1e-5;
-
-fn add_vec(left: DVec3, right: DVec3) -> DVec3 {
-    DVec3::new(left[0] + right[0], left[1] + right[1], left[2] + right[2])
-}
 
 /// The solved grip table of one sport.
 #[derive(Debug, Clone, PartialEq)]
