@@ -98,6 +98,9 @@ jobs:
           aqtsource: ${{ matrix.aqt-source }}
           modules: 'qtquick3d qtshadertools qtquicktimeline qtgraphs'
           cache: true
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
       - name: Toolchain report
         shell: bash
         run: |
@@ -113,7 +116,7 @@ jobs:
         # DYLD_FALLBACK_FRAMEWORK_PATH is not set: build.rs emits the Qt lib
         # directory as an LC_RPATH on macOS (docs/qt-bridges-notes.md). The
         # tests make sure that the rpath is sufficient.
-        run: cargo test -p rowplay-app
+        run: cargo nextest run --profile ci -p rowplay-app
       # Captures of the native Windows styles (ADR 0015). The verification on
       # Windows is tracked in #81, thus CI takes the captures. The test run above
       # is offscreen and draws no Quick 3D. These quick walks run in a real
@@ -139,7 +142,7 @@ jobs:
               echo "::group::$style, $scheme"
               QT_QUICK_CONTROLS_STYLE=$style ROWPLAY_FORCE_COLOR_SCHEME=$scheme \
                 ROWPLAY_SMOKE_ARTIFACT_DIR="$dir" ROWPLAY_SMOKE_SCREENSHOT_DIR="$dir" \
-                cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture \
+                cargo nextest run --profile ci -p rowplay-app --test qml_runtime_gate --no-capture \
                 || { echo "::warning title=Windows capture walk::$style, $scheme failed"; status=1; }
               echo "::endgroup::"
             done

@@ -81,6 +81,11 @@ jobs:
         with:
           # Only main saves the cache (docs/ci-and-releases.md#caches).
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The test runner: each test runs in its own process.
+      - uses: taiki-e/install-action@v2
+        if: env.RUN_CODE != 'false'
+        with:
+          tool: cargo-nextest
       - name: Format
         if: env.RUN_CODE != 'false'
         run: cargo fmt --all -- --check
@@ -89,17 +94,17 @@ jobs:
         run: cargo clippy -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask --all-targets -- -D warnings
       - name: Test
         if: env.RUN_CODE != 'false'
-        run: cargo test -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask
+        run: cargo nextest run --profile ci -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask
       # The budget of the pose solve (1 ms for each frame) applies to
       # optimised code only, thus this test runs in a release build.
       - name: Pose-solve budget (release)
         if: env.RUN_CODE != 'false'
-        run: cargo test --release -p rowplay-viewmodel --test pose_budget -- --nocapture
+        run: cargo nextest run --profile ci --release -p rowplay-viewmodel --test pose_budget --no-capture
       # The hero-fit table takes minutes in a debug build, thus this test
       # runs in a release build.
       - name: Hero-fit bounds (release)
         if: env.RUN_CODE != 'false'
-        run: cargo test --release -p xtask -- the_athlete_fits_the_boat_inside_every_bound --nocapture
+        run: cargo nextest run --profile ci --release -p xtask the_athlete_fits_the_boat_inside_every_bound --no-capture
       - name: Whitespace and conflict markers (pull request)
         if: github.event_name == 'pull_request'
         run: git diff --check origin/${{ github.base_ref }}...HEAD
@@ -159,6 +164,9 @@ jobs:
           shared-key: app-debug
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
       # The resolver keeps the ABI of CXX and cxx-gen aligned
       # (docs/qt-bridges-notes.md): the Cargo.toml of rowplay-app pins the
       # two exactly.
@@ -183,9 +191,9 @@ jobs:
           QUICK_TEST_ARGS: -platform offscreen
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          cargo test -p rowplay-app --lib --test quick
+          cargo nextest run --profile ci -p rowplay-app --lib --test quick
           --test qml_runtime_gate --test asset_hashes --test viewport_assert_selftest
-          -- --nocapture
+          --no-capture
       # The upload also occurs on a failure: the log shows the cause.
       - name: Upload the gate log
         if: always()
@@ -238,6 +246,9 @@ jobs:
           shared-key: app-debug
           save-if: false
       - uses: ./.github/actions/qt-linux
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
       - name: Build app
         run: cargo build -p rowplay-app
       - name: Phase shots and close-ups (captures profile, Xvfb + Mesa)
@@ -259,7 +270,7 @@ jobs:
           LANG: C.UTF-8
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture
+          cargo nextest run --profile ci -p rowplay-app --test qml_runtime_gate --no-capture
       - name: Upload the gate log
         if: always()
         uses: actions/upload-artifact@v7
@@ -295,6 +306,9 @@ jobs:
           key: app-release
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
       - name: Clippy app
         run: cargo clippy -p rowplay-app --all-targets -- -D warnings
       - name: Headless smoke screenshot (Xvfb + Mesa)
@@ -307,7 +321,7 @@ jobs:
           QSG_RHI_BACKEND: opengl
           LIBGL_ALWAYS_SOFTWARE: '1'
           LANG: C.UTF-8
-        run: xvfb-run -a -s "-screen 0 1280x800x24" cargo test -p rowplay-app --test smoke_screenshot -- --nocapture
+        run: xvfb-run -a -s "-screen 0 1280x800x24" cargo nextest run --profile ci -p rowplay-app --test smoke_screenshot --no-capture
       - name: Upload the smoke screenshot
         uses: actions/upload-artifact@v7
         with:
@@ -330,8 +344,8 @@ jobs:
           LANG: C.UTF-8
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          cargo test --release --config profile.release.debug-assertions=true
-          -p rowplay-app --test qml_runtime_gate -- --nocapture
+          cargo nextest run --profile ci --release --config profile.release.debug-assertions=true
+          -p rowplay-app --test qml_runtime_gate --no-capture
       - name: Upload the release-profile gate log
         if: always()
         uses: actions/upload-artifact@v7
