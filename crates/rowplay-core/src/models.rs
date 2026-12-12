@@ -7,9 +7,27 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The Concept2 machine families.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+/// The Concept2 machine families. The wire spelling (`rower`, `skierg`,
+/// `bike`) is the same for serde and strum: `<&str>::from`, `Display` and
+/// `FromStr`.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    strum::Display,
+    strum::EnumString,
+    strum::IntoStaticStr,
+    strum::VariantArray,
+)]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum Sport {
     /// The Concept2 RowErg.
     Rower,
@@ -20,9 +38,6 @@ pub enum Sport {
 }
 
 impl Sport {
-    /// All sports.
-    pub const ALL: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
-
     /// Returns the sport of a Concept2 result `type`.
     ///
     /// The match is exact and case-sensitive. All other values, and `None`,
@@ -33,28 +48,6 @@ impl Sport {
             Some("ski" | "skierg") => Sport::Skierg,
             Some("bike" | "bikeerg") => Sport::Bike,
             _ => Sport::Rower,
-        }
-    }
-
-    /// Parses the wire spelling (`rower`, `skierg`, `bike`). Returns `None`
-    /// for an unknown value.
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Sport> {
-        match value {
-            "rower" => Some(Sport::Rower),
-            "skierg" => Some(Sport::Skierg),
-            "bike" => Some(Sport::Bike),
-            _ => None,
-        }
-    }
-
-    /// Returns the wire spelling.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Sport::Rower => "rower",
-            Sport::Skierg => "skierg",
-            Sport::Bike => "bike",
         }
     }
 
@@ -78,42 +71,29 @@ impl Sport {
     }
 }
 
-impl std::fmt::Display for Sport {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
-/// The unit that distances show in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+/// The unit that distances show in. The preference spelling is `metric` or
+/// `imperial` (`<&str>::from`, `FromStr`).
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Default,
+    Serialize,
+    Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum DistanceUnit {
     /// Metres and kilometres.
     #[default]
     Metric,
     /// Feet and miles.
     Imperial,
-}
-
-impl DistanceUnit {
-    /// Parses the preference spelling (`metric` or `imperial`).
-    #[must_use]
-    pub fn parse(value: &str) -> Option<DistanceUnit> {
-        match value {
-            "metric" => Some(DistanceUnit::Metric),
-            "imperial" => Some(DistanceUnit::Imperial),
-            _ => None,
-        }
-    }
-
-    /// Returns the preference spelling.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            DistanceUnit::Metric => "metric",
-            DistanceUnit::Imperial => "imperial",
-        }
-    }
 }
 
 /// The heart-rate summary of a workout or a split.
@@ -503,6 +483,7 @@ impl WorkoutDetail {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use strum::VariantArray as _;
 
     #[test]
     fn from_concept2_type_is_exact_like_the_web_app() {
@@ -525,25 +506,28 @@ mod tests {
         assert_eq!(Sport::Rower.cadence_unit(), "spm");
         assert_eq!(Sport::Skierg.cadence_unit(), "spm");
         assert_eq!(Sport::Bike.cadence_unit(), "rpm");
-        assert_eq!(Sport::ALL.len(), 3);
+        assert_eq!(Sport::VARIANTS.len(), 3);
     }
 
     #[test]
     fn sport_wire_round_trip() {
-        for sport in Sport::ALL {
-            assert_eq!(Sport::parse(sport.as_str()), Some(sport));
+        for &sport in Sport::VARIANTS {
+            assert_eq!(<&str>::from(sport).parse::<Sport>().ok(), Some(sport));
             let json = serde_json::to_string(&sport).unwrap();
-            assert_eq!(json, format!("\"{}\"", sport.as_str()));
+            assert_eq!(json, format!("\"{}\"", <&str>::from(sport)));
             assert_eq!(serde_json::from_str::<Sport>(&json).unwrap(), sport);
         }
-        assert_eq!(Sport::parse("kayak"), None);
-        assert_eq!(DistanceUnit::parse("metric"), Some(DistanceUnit::Metric));
+        assert_eq!(("kayak").parse::<Sport>().ok(), None);
         assert_eq!(
-            DistanceUnit::parse("imperial"),
+            ("metric").parse::<DistanceUnit>().ok(),
+            Some(DistanceUnit::Metric)
+        );
+        assert_eq!(
+            ("imperial").parse::<DistanceUnit>().ok(),
             Some(DistanceUnit::Imperial)
         );
-        assert_eq!(DistanceUnit::parse("unknown"), None);
-        assert_eq!(DistanceUnit::parse(""), None);
+        assert_eq!(("unknown").parse::<DistanceUnit>().ok(), None);
+        assert_eq!(("").parse::<DistanceUnit>().ok(), None);
     }
 
     #[test]

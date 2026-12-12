@@ -152,6 +152,7 @@ pub(crate) fn challenge_distance_metres(sport: Sport, distance: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use strum::VariantArray as _;
 
     #[test]
     fn fmt_time_web_cases() {
@@ -292,7 +293,7 @@ mod tests {
             pace_to_watts_for_sport(Sport::Bike, 120.0),
             pace_to_watts(120.0) / BIKE_WATTS_FROM_NORMALIZED_PACE_DIVISOR
         );
-        for sport in Sport::ALL {
+        for &sport in Sport::VARIANTS {
             assert_eq!(pace_to_watts_for_sport(sport, -1.0), 0.0);
         }
         assert_eq!(BIKE_WATTS_FROM_NORMALIZED_PACE_DIVISOR, 8.0);

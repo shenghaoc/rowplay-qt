@@ -6,18 +6,24 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Split, Workout};
 
-pub(crate) const WORKOUT_TAGS: [WorkoutTag; 6] = [
-    WorkoutTag::SteadyState,
-    WorkoutTag::Interval,
-    WorkoutTag::RacePiece,
-    WorkoutTag::TimeTrial,
-    WorkoutTag::WarmupCooldown,
-    WorkoutTag::Unknown,
-];
-
-/// Workout type from the automatic classification.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// Workout type from the automatic classification. The wire name is the same
+/// for serde and strum.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::Display,
+    strum::EnumString,
+    strum::IntoStaticStr,
+    strum::VariantArray,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case")]
 pub enum WorkoutTag {
     /// Long piece, small pace variance.
     SteadyState,
@@ -31,33 +37,6 @@ pub enum WorkoutTag {
     WarmupCooldown,
     /// No rule applies.
     Unknown,
-}
-
-impl WorkoutTag {
-    /// Wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            WorkoutTag::SteadyState => "steady-state",
-            WorkoutTag::Interval => "interval",
-            WorkoutTag::RacePiece => "race-piece",
-            WorkoutTag::TimeTrial => "time-trial",
-            WorkoutTag::WarmupCooldown => "warmup-cooldown",
-            WorkoutTag::Unknown => "unknown",
-        }
-    }
-
-    /// Parses the wire name.
-    #[must_use]
-    pub fn parse(value: &str) -> Option<WorkoutTag> {
-        WORKOUT_TAGS.into_iter().find(|tag| tag.as_str() == value)
-    }
-}
-
-impl std::fmt::Display for WorkoutTag {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.as_str())
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -211,6 +190,7 @@ pub(crate) fn resolve_tag(
 mod tests {
     use super::*;
     use crate::models::Sport;
+    use strum::VariantArray as _;
 
     fn base() -> Workout {
         Workout::new(1, "2026-01-01 06:00:00", Sport::Rower, 2000.0, 480.0, 120.0)
@@ -238,7 +218,10 @@ mod tests {
     #[test]
     fn lists_six_tag_values() {
         assert_eq!(
-            WORKOUT_TAGS.iter().map(|t| t.as_str()).collect::<Vec<_>>(),
+            WorkoutTag::VARIANTS
+                .iter()
+                .map(<&str>::from)
+                .collect::<Vec<_>>(),
             vec![
                 "steady-state",
                 "interval",

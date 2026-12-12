@@ -9,11 +9,23 @@ use crate::models::{Sport, Workout};
 use crate::personal_bests::{STANDARD_DISTANCES, matches_standard_distance};
 use crate::workout_tag::{TagContext, WorkoutTag, athlete_median_pace, resolve_tag};
 
-/// Sort fields of the list.
+/// Sort fields of the list. The wire name is the same for serde and strum.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+    strum::VariantArray,
 )]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum WorkoutSortField {
     /// Logbook date.
     #[default]
@@ -28,59 +40,28 @@ pub enum WorkoutSortField {
     Power,
 }
 
-impl WorkoutSortField {
-    /// All fields.
-    pub const ALL: [WorkoutSortField; 5] = [
-        WorkoutSortField::Date,
-        WorkoutSortField::Distance,
-        WorkoutSortField::Time,
-        WorkoutSortField::Pace,
-        WorkoutSortField::Power,
-    ];
-
-    /// Wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            WorkoutSortField::Date => "date",
-            WorkoutSortField::Distance => "distance",
-            WorkoutSortField::Time => "time",
-            WorkoutSortField::Pace => "pace",
-            WorkoutSortField::Power => "power",
-        }
-    }
-
-    /// Parses the wire name.
-    #[must_use]
-    pub fn parse(value: &str) -> Option<WorkoutSortField> {
-        WorkoutSortField::ALL
-            .into_iter()
-            .find(|field| field.as_str() == value)
-    }
-}
-
-/// Sort direction.
+/// Sort direction. The wire name is the same for serde and strum.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
 )]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum SortDir {
     /// Ascending.
     Asc,
     /// Descending.
     #[default]
     Desc,
-}
-
-impl SortDir {
-    /// Wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            SortDir::Asc => "asc",
-            SortDir::Desc => "desc",
-        }
-    }
 }
 
 /// Parsed list query: one field for each URL search parameter.

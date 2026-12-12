@@ -27,6 +27,7 @@ use rowplay_viewmodel::replay::rowing_shell::HullSections;
 
 use crate::util::{self, Result};
 use glam::{DMat4, DQuat, DVec3};
+use strum::VariantArray as _;
 
 type V3 = DVec3;
 
@@ -690,7 +691,7 @@ impl Rig {
         let skin = read_skin(&bytes)?;
         let sections = HullSections::read(&shell)?;
         let mut joint_roles = vec![None; athlete.joints.len()];
-        for role in BoneRole::ALL {
+        for &role in BoneRole::VARIANTS {
             joint_roles[athlete.joint(role)] = Some(role);
         }
         if let Some(helpers) = athlete.shoulder_halves {

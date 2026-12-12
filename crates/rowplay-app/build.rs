@@ -7,6 +7,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use strum::VariantArray as _;
 
 #[path = "src/macos_app_menu.rs"]
 mod macos_app_menu;
@@ -885,19 +886,22 @@ fn material_block(qml: &str, name: &str) -> (usize, usize) {
 /// `OutfitRegion::role` gives for the `sport` of the root.
 fn bind_outfit_regions(qml: &mut String, root: &str, material_of: &[(&str, String)]) {
     use rowplay_core::models::Sport;
-    use rowplay_viewmodel::replay::outfit::OUTFIT_REGIONS;
-    for region in OUTFIT_REGIONS {
-        let (start, end) = material_block(qml, region.as_id());
+    use rowplay_viewmodel::replay::outfit::OutfitRegion;
+    for &region in OutfitRegion::VARIANTS {
+        let (start, end) = material_block(qml, <&str>::from(region));
         let id = qml_object_id(&qml[start..end], 8).to_owned();
         qml.replace_range(start..end, "");
-        let worn = Sport::ALL.map(|sport| {
-            let role = region.role(sport).as_id();
-            let (_, material) = material_of
-                .iter()
-                .find(|(of, _)| *of == role)
-                .expect("an outfit region takes an athlete role");
-            material.as_str()
-        });
+        let worn: Vec<&str> = Sport::VARIANTS
+            .iter()
+            .map(|&sport| {
+                let role = <&str>::from(region.role(sport));
+                let (_, material) = material_of
+                    .iter()
+                    .find(|(of, _)| *of == role)
+                    .expect("an outfit region takes an athlete role");
+                material.as_str()
+            })
+            .collect();
         // The remaining use of the id is its entry in the materials of the model.
         let entry = |last: &str| format!("                {id}{last}\n");
         let last = if qml.contains(&entry(",")) { "," } else { "" };
@@ -905,9 +909,13 @@ fn bind_outfit_regions(qml: &mut String, root: &str, material_of: &[(&str, Strin
             qml.matches(&id).count(),
             1,
             "region {} is used once",
-            region.as_id()
+            <&str>::from(region)
         );
-        assert!(qml.contains(&entry(last)), "region {}", region.as_id());
+        assert!(
+            qml.contains(&entry(last)),
+            "region {}",
+            <&str>::from(region)
+        );
         *qml = qml.replace(
             &entry(last),
             &format!(
@@ -934,11 +942,11 @@ fn bind_athlete_materials(path: &Path) {
     assert_eq!(roots, ["Node {"], "the athlete's root object");
     let root = qml_object_id(&qml, 4).to_owned();
     let mut properties = String::from(
-        "    property bool ghost: false\n    // The sport's index in `Sport::ALL`: it chooses the outfit.\n    required property int sport\n",
+        "    property bool ghost: false\n    // The sport's index in `Sport::VARIANTS`: it chooses the outfit.\n    required property int sport\n",
     );
-    use rowplay_viewmodel::replay::{athlete::MATERIAL_ROLES, materials::MaterialRole};
+    use rowplay_viewmodel::replay::athlete::MATERIAL_ROLES;
     let mut material_of = Vec::with_capacity(MATERIAL_ROLES.len());
-    for role in MATERIAL_ROLES.map(MaterialRole::as_id) {
+    for role in MATERIAL_ROLES.map(<&str>::from) {
         let suffix = role.strip_prefix("athlete-").expect("an athlete role");
         let property = if suffix == "face-detail" {
             "faceDetail"

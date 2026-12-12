@@ -7,8 +7,21 @@
 
 use rowplay_core::models::DistanceUnit;
 
-/// One of the six UI languages.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+/// One of the six UI languages, in the picker order (`VARIANTS`).
+/// `<&str>::from` gives the two-letter locale code and `FromStr` parses it.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Default,
+    strum::EnumString,
+    strum::IntoStaticStr,
+    strum::VariantArray,
+)]
+#[strum(serialize_all = "lowercase")]
 pub enum Language {
     /// English.
     #[default]
@@ -26,46 +39,6 @@ pub enum Language {
 }
 
 impl Language {
-    /// Returns the languages in the picker order.
-    #[must_use]
-    pub const fn all() -> [Language; 6] {
-        [
-            Language::En,
-            Language::Zh,
-            Language::De,
-            Language::Es,
-            Language::Fr,
-            Language::Ja,
-        ]
-    }
-
-    /// Parses a locale code and rejects an unknown code.
-    #[must_use]
-    pub fn parse(code: &str) -> Option<Language> {
-        match code {
-            "en" => Some(Language::En),
-            "zh" => Some(Language::Zh),
-            "de" => Some(Language::De),
-            "es" => Some(Language::Es),
-            "fr" => Some(Language::Fr),
-            "ja" => Some(Language::Ja),
-            _ => None,
-        }
-    }
-
-    /// Returns the two-letter locale code.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Language::En => "en",
-            Language::Zh => "zh",
-            Language::De => "de",
-            Language::Es => "es",
-            Language::Fr => "fr",
-            Language::Ja => "ja",
-        }
-    }
-
     /// Returns the endonym for the picker.
     #[must_use]
     pub const fn endonym(self) -> &'static str {
@@ -83,7 +56,9 @@ impl Language {
     /// valid.
     #[must_use]
     pub fn from_preference(stored: Option<&str>) -> Language {
-        stored.and_then(Language::parse).unwrap_or(Language::En)
+        stored
+            .and_then(|code| code.parse().ok())
+            .unwrap_or(Language::En)
     }
 }
 
@@ -237,16 +212,20 @@ pub const fn unit_options() -> [(DistanceUnit, &'static str); 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use strum::VariantArray as _;
 
     #[test]
     fn language_codes_round_trip_in_web_order() {
-        let codes: Vec<&str> = Language::all().iter().map(|l| l.as_str()).collect();
+        let codes: Vec<&str> = Language::VARIANTS.iter().map(<&str>::from).collect();
         assert_eq!(codes, ["en", "zh", "de", "es", "fr", "ja"]);
-        for language in Language::all() {
-            assert_eq!(Language::parse(language.as_str()), Some(language));
+        for &language in Language::VARIANTS {
+            assert_eq!(
+                <&str>::from(language).parse::<Language>().ok(),
+                Some(language)
+            );
         }
-        assert_eq!(Language::parse("pt"), None);
-        assert_eq!(Language::parse("en-US"), None);
+        assert_eq!(("pt").parse::<Language>().ok(), None);
+        assert_eq!(("en-US").parse::<Language>().ok(), None);
     }
 
     #[test]
@@ -258,7 +237,7 @@ mod tests {
 
     #[test]
     fn endonyms_match_the_web_picker() {
-        let endonyms: Vec<&str> = Language::all().iter().map(|l| l.endonym()).collect();
+        let endonyms: Vec<&str> = Language::VARIANTS.iter().map(|l| l.endonym()).collect();
         assert_eq!(
             endonyms,
             [

@@ -225,7 +225,7 @@ impl super::WorkoutCache for SqliteWorkoutCache {
                 statement
                     .execute(rusqlite::params![
                         workout.id,
-                        workout.sport.as_str(),
+                        <&str>::from(workout.sport),
                         workout.date,
                         workout.date_utc,
                         workout.workout_type,
@@ -345,6 +345,7 @@ mod tests {
     use crate::workout_cache::{InMemoryWorkoutCache, WorkoutCache};
     use rowplay_core::demo::demo_details;
     use rowplay_core::models::{Sport, Workout};
+    use strum::VariantArray as _;
 
     fn cache() -> (tempfile::TempDir, SqliteWorkoutCache) {
         let dir = tempfile::tempdir().expect("temp dir");
@@ -524,7 +525,7 @@ mod tests {
                 )
                 .unwrap_or_else(|error| panic!("row {}: {error}", workout.id));
 
-            assert_eq!(row.0, workout.sport.as_str(), "sport {}", workout.id);
+            assert_eq!(row.0, <&str>::from(workout.sport), "sport {}", workout.id);
             assert_eq!(row.1, workout.date, "date {}", workout.id);
             assert_eq!(row.2, workout.distance);
             assert_eq!(row.3, workout.time);
@@ -672,7 +673,7 @@ mod tests {
         let (_dir, cache) = cache();
         cache.create_schema().unwrap();
         let mut details = Vec::new();
-        for (index, sport) in Sport::ALL.iter().enumerate() {
+        for (index, sport) in Sport::VARIANTS.iter().enumerate() {
             details.push(WorkoutDetail {
                 workout: Workout::new(
                     index as i64 + 1,

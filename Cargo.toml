@@ -90,6 +90,8 @@ sha2 = "0.10.9"
 # The PNM decoder only (no default features): the gate walk reads the P6 PPM
 # that it saves with each capture.
 image = { version = "0.25.10", default-features = false, features = ["pnm"] }
+# Derives the variant tables and string ids of the enums.
+strum = { version = "0.28.0", features = ["derive"] }
 # For tests only. It percent-encodes the `file:` URL of the keyboard helper
 # of the runtime gate. ureq locks it already.
 percent-encoding = "2.3.2"

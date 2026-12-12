@@ -31,7 +31,8 @@ navigation state.
 
 - No Qt and no I/O.
 - It can use `serde`, `serde_json`, `chrono`, `chrono-tz`, `thiserror`,
-  `glam` and `gltf`. `glam` gives the vector and quaternion types of the
+  `strum`, `glam` and `gltf`. `strum` derives the variant tables and string
+  ids of the enums. `glam` gives the vector and quaternion types of the
   replay maths. `gltf` reads the replay assets from byte slices, with no file
   import, no URI import and no image decode.
 - Format all numbers and dates that the user sees in this crate or in

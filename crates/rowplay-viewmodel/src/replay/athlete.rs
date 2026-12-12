@@ -35,13 +35,14 @@ use super::glb::{
     AssetError, DenseError, Glb, Node, dense, is_identity, read, validate_accessors, vec3s,
 };
 use super::materials::MaterialRole;
-use super::outfit::{OUTFIT_REGIONS, OutfitRegion};
+use super::outfit::OutfitRegion;
 use super::stroke_clip::StrokeClips;
+use strum::VariantArray as _;
 
 const JOINT_PREFIX: &str = "athlete";
 
 /// The eight surface roles, each with one GLB material and one primitive.
-/// The outfit regions ([`OUTFIT_REGIONS`]) are eight more.
+/// The outfit regions ([`OutfitRegion::VARIANTS`]) are eight more.
 pub const MATERIAL_ROLES: [MaterialRole; 8] = [
     MaterialRole::AthleteSkin,
     MaterialRole::AthleteFabric,
@@ -172,8 +173,19 @@ impl<T> PerSide<T> {
     }
 }
 
-/// The 19 semantic bones in frame order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// The 19 semantic bones in frame order (`VARIANTS`).
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::EnumCount,
+    strum::VariantArray,
+)]
 #[serde(rename_all = "camelCase")]
 #[allow(missing_docs)]
 pub enum BoneRole {
@@ -199,29 +211,6 @@ pub enum BoneRole {
 }
 
 impl BoneRole {
-    /// All roles in frame order.
-    pub const ALL: [BoneRole; 19] = [
-        Self::Hips,
-        Self::Spine,
-        Self::Chest,
-        Self::Neck,
-        Self::Head,
-        Self::LeftClavicle,
-        Self::LeftUpperArm,
-        Self::LeftForearm,
-        Self::LeftHand,
-        Self::RightClavicle,
-        Self::RightUpperArm,
-        Self::RightForearm,
-        Self::RightHand,
-        Self::LeftUpperLeg,
-        Self::LeftLowerLeg,
-        Self::LeftFoot,
-        Self::RightUpperLeg,
-        Self::RightLowerLeg,
-        Self::RightFoot,
-    ];
-
     /// Returns the index of the role in the frame.
     #[must_use]
     pub const fn index(self) -> usize {
@@ -292,8 +281,8 @@ pub enum Limb {
     Foot,
 }
 
-/// A digit of the hand.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// A digit of the hand, thumb first (`VARIANTS`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, strum::VariantArray)]
 #[serde(rename_all = "lowercase")]
 #[allow(missing_docs)]
 pub enum Digit {
@@ -302,17 +291,6 @@ pub enum Digit {
     Middle,
     Ring,
     Pinky,
-}
-
-impl Digit {
-    /// The five digits, thumb first.
-    pub const ALL: [Digit; 5] = [
-        Self::Thumb,
-        Self::Index,
-        Self::Middle,
-        Self::Ring,
-        Self::Pinky,
-    ];
 }
 
 /// The segment of a hand helper: the carrier of the four fingers, or one of
@@ -587,14 +565,14 @@ fn measured<T: serde::de::DeserializeOwned>(
 /// Reads the bone roles. The parent of each joint must have the parent role.
 fn read_bones(joints: &[Joint]) -> Result<[usize; 19], AthleteError> {
     let mut bones = [0; 19];
-    for role in BoneRole::ALL {
+    for &role in BoneRole::VARIANTS {
         let name = role.joint_name();
         bones[role.index()] = joint_named(joints, &name).ok_or_else(|| AthleteError::Bone {
             role,
             reason: format!("joint {name} is not in the skin"),
         })?;
     }
-    for role in BoneRole::ALL {
+    for &role in BoneRole::VARIANTS {
         let parent = joints[bones[role.index()]].parent;
         let expected = role.parent().map(|p| bones[p.index()]);
         if parent != expected {
@@ -742,7 +720,7 @@ fn check_hand(side: Side, hand: &HandConstants) -> Result<(), AthleteError> {
             });
         }
     }
-    for digit in Digit::ALL {
+    for &digit in Digit::VARIANTS {
         let tip = *hand.tip_lengths.get(digit);
         if !tip.is_finite() || tip <= 0.0 || tip > MAX_TIP_LENGTH {
             return Err(AthleteError::Measurement {
@@ -947,7 +925,7 @@ fn check_inverse_binds(joints: &[Joint]) -> Result<(), AthleteError> {
 }
 
 /// Reads the surfaces: one mesh with one primitive of skinned triangles for
-/// each material role and each outfit region ([`OUTFIT_REGIONS`],
+/// each material role and each outfit region ([`OutfitRegion::VARIANTS`],
 /// ADR 0026), with valid indices and four normalised weights for each
 /// vertex. A region has no PBR values. The animations are the strokes
 /// ([`StrokeClips`]).
@@ -982,7 +960,7 @@ fn read_surfaces(
         return Err(skin_error("must hold exactly one mesh"));
     };
     let mut surfaces = Vec::with_capacity(document.materials().len());
-    let mut regions: Vec<OutfitRegion> = Vec::with_capacity(OUTFIT_REGIONS.len());
+    let mut regions: Vec<OutfitRegion> = Vec::with_capacity(OutfitRegion::VARIANTS.len());
     for material in document.materials() {
         let name = material.name().unwrap_or("");
         if let Some(region) = OutfitRegion::from_id(name) {
@@ -992,7 +970,9 @@ fn read_surfaces(
             regions.push(region);
             continue;
         }
-        let role = MaterialRole::from_id(name)
+        let role = name
+            .parse::<MaterialRole>()
+            .ok()
             .filter(|role| MATERIAL_ROLES.contains(role))
             .ok_or_else(|| {
                 skin_error(format!(
@@ -1015,13 +995,13 @@ fn read_surfaces(
             roughness: factor("roughnessFactor", pbr.roughness_factor())?,
         });
     }
-    if surfaces.len() != MATERIAL_ROLES.len() || regions.len() != OUTFIT_REGIONS.len() {
+    if surfaces.len() != MATERIAL_ROLES.len() || regions.len() != OutfitRegion::VARIANTS.len() {
         return Err(skin_error(format!(
             "has {} role and {} region materials, expected the {} athlete roles and the {} outfit regions",
             surfaces.len(),
             regions.len(),
             MATERIAL_ROLES.len(),
-            OUTFIT_REGIONS.len()
+            OutfitRegion::VARIANTS.len()
         )));
     }
     let materials = surfaces.len() + regions.len();
@@ -2200,7 +2180,7 @@ mod tests {
 
     #[test]
     fn the_bone_hierarchy_is_a_tree_rooted_at_the_hips() {
-        for role in BoneRole::ALL {
+        for &role in BoneRole::VARIANTS {
             let mut steps = 0;
             let mut at = role;
             while let Some(parent) = at.parent() {

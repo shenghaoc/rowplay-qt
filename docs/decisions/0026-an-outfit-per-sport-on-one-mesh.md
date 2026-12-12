@@ -25,8 +25,9 @@ sports.
    There are eight: the upper sleeve (armhole to mid-biceps), the lower
    sleeve (to the wrist), the hand, the thigh (the leg hem of the rowing
    suit to above the knee), the band of that hem, the lower leg (to the
-   shoe), and the headband on the brow and on the hair. `OUTFIT_REGIONS`
-   (`crates/rowplay-viewmodel/src/replay/outfit.rs`) names them.
+   shoe), and the headband on the brow and on the hair. The variants of
+   `OutfitRegion` (`crates/rowplay-viewmodel/src/replay/outfit.rs`) name
+   them.
 2. **A region is one more GLB material and primitive of the mesh.** Its
    material is `athlete-region-<part>`. It comes after the eight roles in
    the slots of the source. The source, the exporter and the reader each
@@ -85,8 +86,8 @@ sports.
 - A sport shows translucent regions on the ghost only where its garment
   is shorts or trim.
 - A sport's outfit is one column of the table. A new outfit region is a
-  slot in the source, an entry in `OUTFIT_REGIONS` and in `REGIONS` of the
-  exporter, and an edge loop if the mesh has no ring there.
+  slot in the source, a variant of `OutfitRegion` and an entry in `REGIONS`
+  of the exporter, and an edge loop if the mesh has no ring there.
 - The gate check of ADR 0025 is correct: the shoulder shapes move the
   upper sleeve, a primitive after the first.
 
