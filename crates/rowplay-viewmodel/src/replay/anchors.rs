@@ -5,6 +5,7 @@
 //! each composite template. The scene uses the table when it clones the
 //! templates onto the rig. Coordinates are metres in the space of each row.
 
+use glam::DVec3;
 use rowplay_core::replay::row_equipment::{OARLOCK, SEAT_TOP};
 
 /// One anchor row of the asset README table.
@@ -25,8 +26,7 @@ pub struct Anchor {
 /// Oarlock pivots in row avatar-root coordinates. The value is the real
 /// rig's [`rowplay_core::replay::row_equipment::OARLOCK`], not the README's
 /// (0.88, 0.51, 0.28).
-pub(crate) const OARLOCK_PIVOT: [f32; 3] =
-    [OARLOCK[0] as f32, OARLOCK[1] as f32, OARLOCK[2] as f32];
+pub(crate) const OARLOCK_PIVOT: [f32; 3] = [OARLOCK.x as f32, OARLOCK.y as f32, OARLOCK.z as f32];
 
 /// Height of the seat pad's top above the carriage origin (m,
 /// `tools/blender/shell.py` `SEAT_TOP`).
@@ -37,7 +37,7 @@ pub(crate) const ROW_SEAT_PAD_TOP: f64 = 0.118;
 /// value is f64 for composition. The static QML table is f32.
 ///
 /// [`row_equipment::SEAT_TOP`]: rowplay_core::replay::row_equipment::SEAT_TOP
-pub const ROW_SEAT_CARRIAGE: [f64; 3] = [0.0, SEAT_TOP - ROW_SEAT_PAD_TOP, -0.14];
+pub const ROW_SEAT_CARRIAGE: DVec3 = DVec3::new(0.0, SEAT_TOP - ROW_SEAT_PAD_TOP, -0.14);
 
 /// Ski anchor. Each side uses `(side × 0.15, 0, 0.16)`.
 pub(crate) const SKI_ANCHOR: [f32; 3] = [0.15, 0.0, 0.16];
@@ -62,11 +62,7 @@ pub const ANCHORS: [Anchor; 7] = [
     },
     Anchor {
         template: "equipment:row:seat-carriage",
-        position: [
-            0.0,
-            ROW_SEAT_CARRIAGE[1] as f32,
-            ROW_SEAT_CARRIAGE[2] as f32,
-        ],
+        position: [0.0, ROW_SEAT_CARRIAGE.y as f32, ROW_SEAT_CARRIAGE.z as f32],
         yaw: 0.0,
         instances: 1,
         space: "moving rower group",

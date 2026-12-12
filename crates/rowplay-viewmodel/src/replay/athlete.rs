@@ -28,7 +28,7 @@ use gltf::Semantic;
 use gltf::accessor::{DataType, Dimensions};
 use gltf::mesh::Mode;
 
-use rowplay_core::replay::vector::mat4_mul;
+use glam::{DMat4, DQuat, DVec3};
 
 use super::frame;
 use super::glb::{
@@ -362,11 +362,11 @@ pub struct Joint {
     /// Parent joint in skin order, or `None` for the root.
     pub parent: Option<usize>,
     /// Rest translation in the parent's space in metres.
-    pub translation: [f64; 3],
+    pub translation: DVec3,
     /// Rest rotation in the parent's space, quaternion `x, y, z, w`.
-    pub rotation: [f64; 4],
+    pub rotation: DQuat,
     /// Inverse bind matrix, column-major.
-    pub inverse_bind: [f64; 16],
+    pub inverse_bind: DMat4,
 }
 
 /// Returns the joint name of a hand helper: `athleteLeftFingers` for a
@@ -410,13 +410,13 @@ pub struct Helper {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct HandConstants {
     /// The palm landmark that closes on the equipment.
-    pub palm_contact: [f64; 3],
+    pub palm_contact: DVec3,
     /// Unit outward normal of the palm.
-    pub palm_normal: [f64; 3],
+    pub palm_normal: DVec3,
     /// Unit vector from the wrist to the middle knuckle.
-    pub long_axis: [f64; 3],
+    pub long_axis: DVec3,
     /// Unit axis of the finger curl, without a sign.
-    pub curl_axis: [f64; 3],
+    pub curl_axis: DVec3,
     /// Length of each fingertip after its last joint in metres.
     pub tip_lengths: PerDigit<f64>,
     /// The flesh of each digit.
@@ -443,7 +443,7 @@ pub struct DigitFlesh {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FootConstants {
     /// The sole landmark that rests on the footplate or the pedal.
-    pub sole_contact: [f64; 3],
+    pub sole_contact: DVec3,
 }
 
 /// The PBR parameters of one surface.
@@ -475,7 +475,7 @@ pub struct Athlete {
     /// corrected joint relative to its parent at full weight, quaternion
     /// `x, y, z, w`. The joint is the forearm (elbow), the lower leg (knee),
     /// the hand (wrist) or the upper arm (shoulder).
-    pub corrective_keys: Option<[[f64; 4]; frame::CORRECTIVE_COUNT]>,
+    pub corrective_keys: Option<[DQuat; frame::CORRECTIVE_COUNT]>,
     /// Hand constants.
     pub hands: PerSide<HandConstants>,
     /// Foot constants.
@@ -699,10 +699,16 @@ fn read_shoulder_halves(
         let arm = &joints[bones[BoneRole::sided(side, Limb::UpperArm).index()]];
         let rest = joints[joint]
             .translation
-            .iter()
-            .chain(&joints[joint].rotation);
+            .to_array()
+            .into_iter()
+            .chain(joints[joint].rotation.to_array());
         if rest
-            .zip(arm.translation.iter().chain(&arm.rotation))
+            .zip(
+                arm.translation
+                    .to_array()
+                    .into_iter()
+                    .chain(arm.rotation.to_array()),
+            )
             .any(|(a, b)| (a - b).abs() > SHOULDER_HALF_REST_TOLERANCE)
         {
             return Err(fail("does not rest on its upper arm".to_owned()));
@@ -727,7 +733,7 @@ fn check_hand(side: Side, hand: &HandConstants) -> Result<(), AthleteError> {
         ("curl axis", hand.curl_axis),
     ] {
         check_finite(side, what, axis)?;
-        let length = axis.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let length = axis.length();
         if (length - 1.0).abs() > UNIT_TOLERANCE {
             return Err(AthleteError::Measurement {
                 side,
@@ -766,14 +772,14 @@ fn check_hand(side: Side, hand: &HandConstants) -> Result<(), AthleteError> {
     Ok(())
 }
 
-fn check_finite(side: Side, what: &'static str, v: [f64; 3]) -> Result<(), AthleteError> {
-    if v.iter().all(|c| c.is_finite()) {
+fn check_finite(side: Side, what: &'static str, v: DVec3) -> Result<(), AthleteError> {
+    if v.is_finite() {
         return Ok(());
     }
     Err(AthleteError::Measurement {
         side,
         what,
-        reason: format!("{v:?} is not finite"),
+        reason: format!("{:?} is not finite", v.to_array()),
     })
 }
 
@@ -855,9 +861,9 @@ fn read_skin(glb: &Glb, nodes: &[Node]) -> Result<Vec<Joint>, AthleteError> {
             name: node.name.clone(),
             // A parent out of the skin (the armature root) gives a root joint.
             parent: node.parent.and_then(|parent| node_to_joint[parent]),
-            translation: node.translation.unwrap_or([0.0; 3]),
-            rotation,
-            inverse_bind,
+            translation: DVec3::from_array(node.translation.unwrap_or([0.0; 3])),
+            rotation: DQuat::from_array(rotation),
+            inverse_bind: DMat4::from_cols_array(&inverse_bind),
         });
     }
     let roots = joints.iter().filter(|joint| joint.parent.is_none()).count();
@@ -896,16 +902,16 @@ fn read_skin(glb: &Glb, nodes: &[Node]) -> Result<Vec<Joint>, AthleteError> {
 /// joint is the identity.
 fn check_inverse_binds(joints: &[Joint]) -> Result<(), AthleteError> {
     // Each pass resolves the joints with a resolved parent.
-    let mut world: Vec<Option<[f64; 16]>> = vec![None; joints.len()];
+    let mut world: Vec<Option<DMat4>> = vec![None; joints.len()];
     loop {
         let mut progressed = false;
         for (joint, rest) in joints.iter().enumerate() {
             if world[joint].is_some() {
                 continue;
             }
-            let local = trs(rest.translation, rest.rotation);
+            let local = DMat4::from_rotation_translation(rest.rotation, rest.translation);
             let composed = match rest.parent {
-                Some(parent) => world[parent].map(|p| mat4_mul(&p, &local)),
+                Some(parent) => world[parent].map(|p| p * local),
                 None => Some(local),
             };
             if composed.is_some() {
@@ -919,14 +925,17 @@ fn check_inverse_binds(joints: &[Joint]) -> Result<(), AthleteError> {
     }
     for (joint, matrix) in joints.iter().zip(&world) {
         let matrix = matrix.ok_or_else(|| skin_error("skin hierarchy has a cycle"))?;
-        let product = mat4_mul(&matrix, &joint.inverse_bind);
+        let difference = matrix * joint.inverse_bind - DMat4::IDENTITY;
         // `f64::max` drops NaN, and a NaN entry must fail.
-        let error = (0..16)
-            .map(|i| (product[i] - if i % 5 == 0 { 1.0 } else { 0.0 }).abs())
-            .fold(
-                0.0,
-                |worst: f64, e| if e > worst || e.is_nan() { e } else { worst },
-            );
+        let error =
+            difference
+                .to_cols_array()
+                .into_iter()
+                .map(f64::abs)
+                .fold(
+                    0.0,
+                    |worst: f64, e| if e > worst || e.is_nan() { e } else { worst },
+                );
         if error.is_nan() || error > INVERSE_BIND_TOLERANCE {
             return Err(skin_error(format!(
                 "inverse bind of {} differs from its rest transform by {error:.2e}",
@@ -935,29 +944,6 @@ fn check_inverse_binds(joints: &[Joint]) -> Result<(), AthleteError> {
         }
     }
     Ok(())
-}
-
-/// Returns a column-major matrix from a translation and a unit quaternion.
-fn trs(translation: [f64; 3], rotation: [f64; 4]) -> [f64; 16] {
-    let [qx, qy, qz, qw] = rotation;
-    [
-        1.0 - 2.0 * (qy * qy + qz * qz),
-        2.0 * (qx * qy + qz * qw),
-        2.0 * (qx * qz - qy * qw),
-        0.0,
-        2.0 * (qx * qy - qz * qw),
-        1.0 - 2.0 * (qx * qx + qz * qz),
-        2.0 * (qy * qz + qx * qw),
-        0.0,
-        2.0 * (qx * qz + qy * qw),
-        2.0 * (qy * qz - qx * qw),
-        1.0 - 2.0 * (qx * qx + qy * qy),
-        0.0,
-        translation[0],
-        translation[1],
-        translation[2],
-        1.0,
-    ]
 }
 
 /// Reads the surfaces: one mesh with one primitive of skinned triangles for
@@ -1168,15 +1154,15 @@ fn check_deltas(glb: &Glb, moved: &gltf::Accessor<'_>) -> Result<(), AthleteErro
     Ok(())
 }
 
-type CorrectiveKeys = [[f64; 4]; frame::CORRECTIVE_COUNT];
+type CorrectiveKeys = [DQuat; frame::CORRECTIVE_COUNT];
 
 /// One vertex that corrective shapes move.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShapeVertex {
     /// Rest position in the mesh.
-    pub position: [f64; 3],
+    pub position: DVec3,
     /// Sum of the moves of the shapes at weight 1.
-    pub delta: [f64; 3],
+    pub delta: DVec3,
     /// Skin joints.
     pub joints: [u32; 4],
     /// Joint weights. Their sum is 1.
@@ -1240,8 +1226,10 @@ pub fn shape_vertices(
                 continue;
             }
             vertices.push(ShapeVertex {
-                position: std::array::from_fn(|k| f64::from(positions[3 * i + k])),
-                delta: *delta,
+                position: DVec3::from_array(std::array::from_fn(|k| {
+                    f64::from(positions[3 * i + k])
+                })),
+                delta: DVec3::from_array(*delta),
                 joints: std::array::from_fn(|k| joints[4 * i + k]),
                 weights: std::array::from_fn(|k| f64::from(weights[4 * i + k])),
             });
@@ -1285,10 +1273,8 @@ fn corrective_shapes(
             serde_json::from_value::<CorrectiveKeys>(raw.clone())
                 .ok()
                 .filter(|keys| {
-                    keys.iter().all(|key| {
-                        let norm = key.iter().map(|v| v * v).sum::<f64>().sqrt();
-                        (norm - 1.0).abs() <= KEY_UNIT_TOLERANCE
-                    })
+                    keys.iter()
+                        .all(|key| (key.length() - 1.0).abs() <= KEY_UNIT_TOLERANCE)
                 })
                 .ok_or_else(|| skin_error("corrective keys are not one unit quaternion a shape"))?,
         ),
@@ -1385,7 +1371,7 @@ mod tests {
         assert!(vertices.iter().any(|v| v.position[0] > 0.1));
         assert!(vertices.iter().any(|v| v.position[0] < -0.1));
         for vertex in &vertices {
-            assert!(vertex.delta.iter().any(|d| *d != 0.0));
+            assert!(vertex.delta != DVec3::ZERO);
             assert!(vertex.position[1] > 1.2, "{:?}", vertex.position);
             assert!((vertex.weights.iter().sum::<f64>() - 1.0).abs() < 1e-5);
         }
@@ -1452,8 +1438,8 @@ mod tests {
         }
         // The right hand: +Y along the bone, the palm faces -Z.
         let hand = athlete.hands.get(Side::Right);
-        assert_eq!(hand.long_axis, [0.0, 1.0, 0.0]);
-        assert_eq!(hand.palm_normal, [0.0, 0.0, -1.0]);
+        assert_eq!(hand.long_axis, DVec3::Y);
+        assert_eq!(hand.palm_normal, DVec3::NEG_Z);
         assert!(hand.palm_contact[1] > 0.05 && hand.palm_contact[1] < 0.1);
     }
 

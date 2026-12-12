@@ -9,6 +9,7 @@
 //! The pose is a function of the rig pose of the step only. The solve does
 //! not allocate.
 
+use glam::{DQuat, DVec3};
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::{GripSurface, HandFrame};
 use rowplay_core::replay::joint_angles::{RangeOfMotion, WRIST_DEVIATION, hinge};
@@ -17,7 +18,6 @@ use rowplay_core::replay::row_equipment::{
     rower_closest_grip_distance, rower_requested_wrist_reach, solve_rower_oar_yaw,
 };
 use rowplay_core::replay::vector;
-use rowplay_core::replay::vector::{add, cross, dot, length, scale, sub};
 use rowplay_core::replay::wrist::{
     WristMetrics, WristRest, constrain_wrist_frame, grip_tilt_angle, orient_hand_with_frame,
     refine_grip_tilt_with_frame,
@@ -44,7 +44,7 @@ pub use stroke::{ArmOutcome, ClipArm, StrokePosed, from_isb, isb};
 
 /// The number of bones that the solver poses.
 const BONES: usize = frame::JOINT_COUNT;
-const IDENTITY: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
+const IDENTITY: DQuat = DQuat::IDENTITY;
 
 pub use rowplay_core::replay::joint_angles::{ELBOW_FLEXION, KNEE_FLEXION, Radians};
 
@@ -52,9 +52,9 @@ pub use rowplay_core::replay::joint_angles::{ELBOW_FLEXION, KNEE_FLEXION, Radian
 /// ADR 0022: the bend plane `[0.65, −0.22, −0.70]` turned by 12.4°. It keeps
 /// the radial deviation of the RowErg wrist in the 20° normal range (16.77°
 /// maximum).
-const ARM_POLE: [f64; 3] = [0.80, -0.10, -0.60];
+const ARM_POLE: DVec3 = DVec3::new(0.80, -0.10, -0.60);
 /// The direction of each knee.
-const LEG_POLE: [f64; 3] = [0.12, 0.18, 0.90];
+const LEG_POLE: DVec3 = DVec3::new(0.12, 0.18, 0.90);
 
 /// The margin in metres between a limb and its full reach. A straight joint
 /// has no bend plane.
@@ -153,14 +153,14 @@ pub fn skin_locals(athlete: &Athlete, posed: &BodyPosed, grips: &[GripTable]) ->
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JointPose {
     /// Translation from the parent joint in metres.
-    pub translation: [f64; 3],
+    pub translation: DVec3,
     /// Rotation, quaternion `x, y, z, w`.
-    pub rotation: [f64; 4],
+    pub rotation: DQuat,
 }
 
 impl JointPose {
     const REST: JointPose = JointPose {
-        translation: [0.0; 3],
+        translation: DVec3::ZERO,
         rotation: IDENTITY,
     };
 }
@@ -182,7 +182,7 @@ pub struct Deformation {
     pub correctives: [f64; frame::CORRECTIVE_COUNT],
     /// Rotation of each shoulder helper relative to its clavicle (left,
     /// right), quaternion `x, y, z, w`.
-    pub shoulder_halves: [[f64; 4]; 2],
+    pub shoulder_halves: [DQuat; 2],
 }
 
 /// The posed skeleton of one step.
@@ -220,40 +220,40 @@ struct Chain {
     lower_length: f64,
     /// The hinge in the frame of the lower bone. A positive turn flexes the
     /// joint.
-    hinge: [f64; 3],
+    hinge: DVec3,
     /// The axis of the lower bone in its frame.
-    lower_axis: [f64; 3],
+    lower_axis: DVec3,
     /// Rest flexion in radians.
     rest_flexion: f64,
     range: RangeOfMotion,
     /// The direction of the joint in the rig frame.
-    pole: [f64; 3],
+    pole: DVec3,
 }
 
 #[derive(Debug, Clone, Copy)]
 struct LimbSolve {
-    upper: [f64; 4],
-    lower: [f64; 4],
+    upper: DQuat,
+    lower: DQuat,
     flexion: f64,
 }
 
 /// The skeleton during the solve, parent first.
 #[derive(Debug, Clone, Copy)]
 struct Work {
-    position: [[f64; 3]; BONES],
-    rotation: [[f64; 4]; BONES],
-    local: [[f64; 4]; BONES],
+    position: [DVec3; BONES],
+    rotation: [DQuat; BONES],
+    local: [DQuat; BONES],
 }
 
 /// The world turns of the trunk bones from their rest orientations.
 #[derive(Debug, Clone, Copy)]
 struct Trunk {
-    pelvis: [f64; 4],
-    spine: [f64; 4],
-    chest: [f64; 4],
-    neck: [f64; 4],
-    head: [f64; 4],
-    clavicles: [f64; 4],
+    pelvis: DQuat,
+    spine: DQuat,
+    chest: DQuat,
+    neck: DQuat,
+    head: DQuat,
+    clavicles: DQuat,
 }
 
 impl Trunk {
@@ -262,10 +262,7 @@ impl Trunk {
         let torso = euler(body.torso);
         // The spine takes half of the turn, thus the trunk bends at two
         // joints.
-        let spine = quat_mul(
-            pelvis,
-            half_turn(quat_mul(vector::quat_conjugate(pelvis), torso)),
-        );
+        let spine = quat_mul(pelvis, half_turn(quat_mul(pelvis.conjugate(), torso)));
         Trunk {
             pelvis,
             spine,
@@ -278,8 +275,8 @@ impl Trunk {
 
     /// Returns the trunk turned forward about the hips by `angle`.
     fn hinged(self, angle: f64) -> Self {
-        let turn = axis_angle([1.0, 0.0, 0.0], angle);
-        let on = |q: [f64; 4]| normalise(quat_mul(turn, q));
+        let turn = axis_angle(DVec3::X, angle);
+        let on = |q: DQuat| normalise(quat_mul(turn, q));
         Trunk {
             pelvis: on(self.pelvis),
             spine: on(self.spine),
@@ -301,14 +298,14 @@ struct ClosedArm {
 #[derive(Debug, Clone, Copy)]
 struct RowerArm {
     yaw: f64,
-    grip: [f64; 3],
+    grip: DVec3,
     closed: ClosedArm,
 }
 
 #[derive(Debug, Clone, Copy)]
 struct RowerArms {
     yaws: [f64; 2],
-    grips: [[f64; 3]; 2],
+    grips: [DVec3; 2],
     closed: [ClosedArm; 2],
 }
 
@@ -331,19 +328,19 @@ pub fn athlete_hand_frame(athlete: &Athlete, side: Side) -> HandFrame {
 #[derive(Debug, Clone)]
 pub struct BodySolver {
     rest: [JointPose; BONES],
-    rest_world: [[f64; 4]; BONES],
+    rest_world: [DQuat; BONES],
     arms: [Chain; 2],
     legs: [Chain; 2],
     /// The rest hinge of each elbow (left, right) in the frame of the upper
     /// arm, with the sign of the ISB humerus frame.
-    rest_hinges: [[f64; 3]; 2],
+    rest_hinges: [DVec3; 2],
     hands: [HandFrame; 2],
     wrists: [WristRest; 2],
-    soles: [[f64; 3]; 2],
+    soles: [DVec3; 2],
     grips: GripSurfaces,
     stroke: StrokeClips,
     /// The plant point of each pole (left, right) for each clip.
-    plant_tips: Vec<[[f64; 3]; 2]>,
+    plant_tips: Vec<[DVec3; 2]>,
     /// The poles (left, right) of each clip at each sample.
     clip_poles: Vec<Vec<[stroke::ClipPole; 2]>>,
     pivots: [PolePivot; 2],
@@ -382,7 +379,7 @@ impl BodySolver {
             };
         }
         let mut rest_work = Work {
-            position: [[0.0; 3]; BONES],
+            position: [DVec3::ZERO; BONES],
             rotation: [IDENTITY; BONES],
             local: [IDENTITY; BONES],
         };
@@ -395,10 +392,10 @@ impl BodySolver {
             });
             rest_work.place(&rest, role, rest[0].translation, normalise(world));
         }
-        let chain = |side: Side, limbs: [Limb; 3], range: RangeOfMotion, pole: [f64; 3]| {
+        let chain = |side: Side, limbs: [Limb; 3], range: RangeOfMotion, pole: DVec3| {
             let [upper, lower, terminal] = limbs.map(|limb| BoneRole::sided(side, limb));
             Chain::measure(&rest, &rest_work, [upper, lower, terminal], range, {
-                [side.sign() * pole[0], pole[1], pole[2]]
+                DVec3::new(side.sign() * pole[0], pole[1], pole[2])
             })
         };
         let arm = [Limb::UpperArm, Limb::Forearm, Limb::Hand];
@@ -418,7 +415,7 @@ impl BodySolver {
                 .ok_or_else(|| BodyError::StraightAtRest(BoneRole::sided(side, Limb::Forearm)))?;
             let upper = BoneRole::sided(side, Limb::UpperArm).index();
             Ok::<_, BodyError>(rotate_vec(
-                vector::quat_conjugate(rest_work.rotation[upper]),
+                rest_work.rotation[upper].conjugate(),
                 stroke::from_isb(bent, side),
             ))
         };
@@ -528,7 +525,7 @@ impl BodySolver {
     /// Returns the centre of the grip channel of `sport` in the hand frame
     /// of `side`.
     #[must_use]
-    pub fn channel(&self, sport: Sport, side: Side) -> [f64; 3] {
+    pub fn channel(&self, sport: Sport, side: Side) -> DVec3 {
         self.hands[slot(side)].channel_centre(self.grip_surface(sport, side).radius)
     }
 
@@ -543,7 +540,7 @@ impl BodySolver {
     /// grip channel centre, in metres.
     #[must_use]
     pub(crate) fn arm_reach(&self, sport: Sport, side: Side) -> f64 {
-        self.structural_reach(side) + length(self.channel(sport, side))
+        self.structural_reach(side) + self.channel(sport, side).length()
     }
 
     /// Poses the athlete for one step. `warped_cycle`
@@ -568,7 +565,7 @@ impl BodySolver {
         };
         let mut contacts = targets.contacts;
         let mut work = Work {
-            position: [[0.0; 3]; BONES],
+            position: [DVec3::ZERO; BONES],
             rotation: [IDENTITY; BONES],
             local: [IDENTITY; BONES],
         };
@@ -629,12 +626,9 @@ impl BodySolver {
             flexion.elbows[s] = Radians(closed.flexion);
         }
 
-        let contact = |role: BoneRole, offset: [f64; 3], target: [f64; 3]| {
-            let at = add(
-                work.position[role.index()],
-                rotate_vec(work.rotation[role.index()], offset),
-            );
-            let value = length(sub(at, target));
+        let contact = |role: BoneRole, offset: DVec3, target: DVec3| {
+            let at = work.position[role.index()] + rotate_vec(work.rotation[role.index()], offset);
+            let value = (at - target).length();
             if value.is_finite() {
                 value
             } else {
@@ -654,10 +648,7 @@ impl BodySolver {
             ),
             left_foot: contact(BoneRole::LeftFoot, self.soles[0], contacts.left_foot),
             right_foot: contact(BoneRole::RightFoot, self.soles[1], contacts.right_foot),
-            pelvis: Some(length(sub(
-                work.position[BoneRole::Hips.index()],
-                contacts.pelvis,
-            ))),
+            pelvis: Some((work.position[BoneRole::Hips.index()] - contacts.pelvis).length()),
         };
         let locals = self.locals(&work);
         BodyPosed {
@@ -676,16 +667,18 @@ impl BodySolver {
     /// Writes the 19 bones (translation xyz, rotation xyzw) and the
     /// deformation block into `frame`.
     pub fn pack(posed: &BodyPosed, frame: &mut [f32]) {
-        let deformation = posed
-            .deformation
-            .correctives
-            .iter()
-            .chain(posed.deformation.shoulder_halves.iter().flatten());
+        let deformation = posed.deformation.correctives.iter().copied().chain(
+            posed
+                .deformation
+                .shoulder_halves
+                .iter()
+                .flat_map(glam::DQuat::to_array),
+        );
         if let Some(out) = frame.get_mut(frame::CORRECTIVES..frame::LENGTH) {
             for (value, target) in deformation.zip(out) {
                 #[allow(clippy::cast_possible_truncation)]
                 {
-                    *target = *value as f32;
+                    *target = value as f32;
                 }
             }
         }
@@ -694,10 +687,15 @@ impl BodySolver {
             let Some(out) = frame.get_mut(at..at + frame::JOINT_STRIDE) else {
                 break;
             };
-            for (value, target) in local.translation.iter().chain(&local.rotation).zip(out) {
+            let values = local
+                .translation
+                .to_array()
+                .into_iter()
+                .chain(local.rotation.to_array());
+            for (value, target) in values.zip(out) {
                 #[allow(clippy::cast_possible_truncation)]
                 {
-                    *target = *value as f32;
+                    *target = value as f32;
                 }
             }
         }
@@ -711,19 +709,18 @@ impl BodySolver {
             if role == BoneRole::Hips {
                 local.translation = work.position[role.index()];
             }
-            for value in &mut local.translation {
-                if !value.is_finite() {
-                    *value = 0.0;
-                }
-            }
+            local.translation = DVec3::select(
+                local.translation.is_finite_mask(),
+                local.translation,
+                DVec3::ZERO,
+            );
         }
         locals
     }
 
-    fn place_trunk(&self, work: &mut Work, trunk: &Trunk, pelvis: [f64; 3]) {
-        let world = |role: BoneRole, turn: [f64; 4]| {
-            normalise(quat_mul(turn, self.rest_world[role.index()]))
-        };
+    fn place_trunk(&self, work: &mut Work, trunk: &Trunk, pelvis: DVec3) {
+        let world =
+            |role: BoneRole, turn: DQuat| normalise(quat_mul(turn, self.rest_world[role.index()]));
         for (role, turn) in [
             (BoneRole::Hips, trunk.pelvis),
             (BoneRole::Spine, trunk.spine),
@@ -737,26 +734,24 @@ impl BodySolver {
         }
     }
 
-    fn shoulder(&self, work: &Work, side: Side) -> [f64; 3] {
+    fn shoulder(&self, work: &Work, side: Side) -> DVec3 {
         self.child_position(work, BoneRole::sided(side, Limb::UpperArm))
     }
 
     /// Returns the position of the joint of `role` from its placed parent.
-    fn child_position(&self, work: &Work, role: BoneRole) -> [f64; 3] {
+    fn child_position(&self, work: &Work, role: BoneRole) -> DVec3 {
         let parent = role.parent().map_or(0, BoneRole::index);
-        add(
-            work.position[parent],
-            rotate_vec(work.rotation[parent], self.rest[role.index()].translation),
-        )
+        work.position[parent]
+            + rotate_vec(work.rotation[parent], self.rest[role.index()].translation)
     }
 
     /// Returns the turn of the RowErg shoe about the vertical. The shoe is
     /// parallel to the axis of the boat, thus the axis of the foot (ankle to
     /// sole landmark, in plan) is along +z for all rest splays.
-    fn shoe_turn(&self, side: Side) -> [f64; 4] {
+    fn shoe_turn(&self, side: Side) -> DQuat {
         let terminal = self.legs[slot(side)].terminal.index();
         let axis = rotate_vec(self.rest_world[terminal], self.soles[slot(side)]);
-        axis_angle([0.0, 1.0, 0.0], -axis[0].atan2(axis[2]))
+        axis_angle(DVec3::Y, -axis[0].atan2(axis[2]))
     }
 
     /// Closes one leg on its sole target and returns the flexion of the
@@ -766,8 +761,8 @@ impl BodySolver {
         work: &mut Work,
         side: Side,
         foot: Attitude,
-        shoe: Option<[f64; 4]>,
-        target: [f64; 3],
+        shoe: Option<DQuat>,
+        target: DVec3,
     ) -> f64 {
         let rest = self.rest_world[self.legs[slot(side)].terminal.index()];
         let held = normalise(quat_mul(
@@ -784,9 +779,9 @@ impl BodySolver {
         work: &mut Work,
         sport: Sport,
         side: Side,
-        target: [f64; 3],
+        target: DVec3,
         frame: &GripFrame,
-        pole: [f64; 3],
+        pole: DVec3,
     ) -> ClosedArm {
         let s = slot(side);
         let chain = &self.arms[s];
@@ -800,9 +795,9 @@ impl BodySolver {
         let mut passes = 0;
         loop {
             passes += 1;
-            let wrist = sub(target, rotate_vec(held, channel));
+            let wrist = target - rotate_vec(held, channel);
             let limb = solve_limb(chain, &self.rest, parent, shoulder, wrist, pole);
-            let forearm = unit_or(rotate_vec(limb.lower, chain.lower_axis), [0.0, -1.0, 0.0]);
+            let forearm = unit_or(rotate_vec(limb.lower, chain.lower_axis), DVec3::NEG_Y);
             let desired = self.grip_orientation(sport, frame, side, forearm);
             let (twist, next, metrics) = self.wrist_budget(&limb, desired, side);
             if quat_angle(held, next) <= ARM_TOLERANCE || passes >= ARM_PASS_GUARD {
@@ -823,10 +818,10 @@ impl BodySolver {
     fn wrist_budget(
         &self,
         limb: &LimbSolve,
-        desired: [f64; 4],
+        desired: DQuat,
         side: Side,
-    ) -> ([f64; 4], [f64; 4], WristMetrics) {
-        let local = normalise(quat_mul(vector::quat_conjugate(limb.lower), desired));
+    ) -> (DQuat, DQuat, WristMetrics) {
+        let local = normalise(quat_mul(limb.lower.conjugate(), desired));
         match constrain_wrist_frame(local, &self.wrists[slot(side)]) {
             Some(solved) => {
                 let twist = if solved.redistributed {
@@ -848,8 +843,8 @@ impl BodySolver {
         work: &mut Work,
         chain: &Chain,
         limb: &LimbSolve,
-        twist: [f64; 4],
-        hand: [f64; 4],
+        twist: DQuat,
+        hand: DQuat,
     ) {
         let origin = work.position[0];
         work.place(&self.rest, chain.upper, origin, limb.upper);
@@ -872,7 +867,7 @@ impl BodySolver {
     ) -> RowerArms {
         let mut arms = RowerArms {
             yaws: [0.0; 2],
-            grips: [[0.0; 3]; 2],
+            grips: [DVec3::ZERO; 2],
             closed: [ClosedArm::default(); 2],
         };
         for side in Side::BOTH {
@@ -912,7 +907,7 @@ impl BodySolver {
         let clavicle = BoneRole::sided(side, Limb::Clavicle).index();
         let parent = work.rotation[clavicle];
         let shoulder = self.shoulder(work, side);
-        let pivot = [sign * ROW_OARLOCK[0], ROW_OARLOCK[1], ROW_OARLOCK[2]];
+        let pivot = DVec3::new(sign * ROW_OARLOCK[0], ROW_OARLOCK[1], ROW_OARLOCK[2]);
         let inboard = -sign * ROW_INBOARD_CONTACT;
         let roll = -sign * oar.roll;
         let (lever, lever_roll) = grip_lever(inboard, ROW_GRIP_DROP, roll);
@@ -920,13 +915,13 @@ impl BodySolver {
             rower_requested_wrist_reach(oar.draw, chain.upper_length, chain.lower_length);
         // The first pass uses the preferred yaw of the oar.
         frame.base = oar_rotations_from_yaws([sign * oar.preferred_yaw; 2], oar.roll)[s];
-        frame.shaft_thumbward = rotate_vec(frame.base, [-1.0, 0.0, 0.0]);
+        frame.shaft_thumbward = rotate_vec(frame.base, DVec3::NEG_X);
         let mut aim = self.channel_orientation(side, frame);
         let mut passes = 0;
         loop {
             passes += 1;
             let offset = rotate_vec(aim, channel);
-            let origin = add(shoulder, offset);
+            let origin = shoulder + offset;
             let nearest = rower_closest_grip_distance(origin, pivot, lever, lever_roll);
             let radius = ease_tangency(wrist_reach, nearest);
             let yaw = solve_rower_oar_yaw(
@@ -941,19 +936,13 @@ impl BodySolver {
                 true,
             );
             // The grip at that yaw, yaw then roll, as the yaw solve assumes.
-            let orientation = quat_mul(
-                axis_angle([0.0, 1.0, 0.0], yaw),
-                axis_angle([0.0, 0.0, 1.0], roll),
-            );
-            let grip = add(
-                pivot,
-                rotate_vec(orientation, [inboard, ROW_GRIP_DROP, 0.0]),
-            );
+            let orientation = quat_mul(axis_angle(DVec3::Y, yaw), axis_angle(DVec3::Z, roll));
+            let grip = pivot + rotate_vec(orientation, DVec3::new(inboard, ROW_GRIP_DROP, 0.0));
             frame.base = oar_rotations_from_yaws([yaw; 2], oar.roll)[s];
-            frame.shaft_thumbward = rotate_vec(frame.base, [-1.0, 0.0, 0.0]);
-            let wrist = sub(grip, offset);
+            frame.shaft_thumbward = rotate_vec(frame.base, DVec3::NEG_X);
+            let wrist = grip - offset;
             let limb = solve_limb(chain, &self.rest, parent, shoulder, wrist, chain.pole);
-            let forearm = unit_or(rotate_vec(limb.lower, chain.lower_axis), [0.0, -1.0, 0.0]);
+            let forearm = unit_or(rotate_vec(limb.lower, chain.lower_axis), DVec3::NEG_Y);
             let desired = self.grip_orientation(Sport::Rower, frame, side, forearm);
             let (twist, next, metrics) = self.wrist_budget(&limb, desired, side);
             if quat_angle(aim, next) <= ARM_TOLERANCE || passes >= ARM_PASS_GUARD {
@@ -977,11 +966,8 @@ impl BodySolver {
     /// bar, limited by [`BIKE_MIN_TORSO_ANGLE`].
     fn bike_hip_hinge(&self, work: &Work, contacts: &ContactTargets) -> f64 {
         let pivot = work.position[BoneRole::Hips.index()];
-        let turned = |point: [f64; 3], angle: f64| {
-            add(
-                pivot,
-                rotate_vec(axis_angle([1.0, 0.0, 0.0], angle), sub(point, pivot)),
-            )
+        let turned = |point: DVec3, angle: f64| {
+            pivot + rotate_vec(axis_angle(DVec3::X, angle), point - pivot)
         };
         let shoulders = [
             self.shoulder(work, Side::Left),
@@ -997,15 +983,12 @@ impl BodySolver {
             self.arm_reach(Sport::Bike, Side::Right) * BIKE_REFERENCE_EXTENSION,
         ];
         let reaches = |angle: f64| {
-            (0..2).all(|i| length(sub(hands[i], turned(shoulders[i], angle))) <= limits[i])
+            (0..2).all(|i| (hands[i] - turned(shoulders[i], angle)).length() <= limits[i])
         };
         let torso_angle = |angle: f64| {
-            let hip = scale(add(turned(hips[0], angle), turned(hips[1], angle)), 0.5);
-            let shoulder = scale(
-                add(turned(shoulders[0], angle), turned(shoulders[1], angle)),
-                0.5,
-            );
-            let rise = sub(shoulder, hip);
+            let hip = (turned(hips[0], angle) + turned(hips[1], angle)) * 0.5;
+            let shoulder = (turned(shoulders[0], angle) + turned(shoulders[1], angle)) * 0.5;
+            let rise = shoulder - hip;
             rise[1].atan2(rise[2].abs())
         };
         if reaches(0.0) {
@@ -1047,30 +1030,24 @@ impl BodySolver {
     /// axis, the ulnar limit of [`WRIST_DEVIATION`]. The limit is on the
     /// lean of the forearm, not on the ISB wrist angle. The hand and the
     /// trunk do not move with the pole.
-    fn bike_arm_pole(
-        &self,
-        work: &Work,
-        side: Side,
-        target: [f64; 3],
-        frame: &GripFrame,
-    ) -> [f64; 3] {
+    fn bike_arm_pole(&self, work: &Work, side: Side, target: DVec3, frame: &GripFrame) -> DVec3 {
         let chain = &self.arms[slot(side)];
         let parent = work.rotation[BoneRole::sided(side, Limb::Clavicle).index()];
         let shoulder = self.shoulder(work, side);
         let hand = self.channel_orientation(side, frame);
-        let wrist = sub(target, rotate_vec(hand, self.channel(Sport::Bike, side)));
+        let wrist = target - rotate_vec(hand, self.channel(Sport::Bike, side));
         let axis = frame.shaft_thumbward;
-        let line = unit_or(sub(wrist, shoulder), [0.0, -1.0, 0.0]);
-        let around = |v: [f64; 3]| unit_or(sub(v, scale(line, dot(v, line))), any_normal(line));
+        let line = unit_or(wrist - shoulder, DVec3::NEG_Y);
+        let around = |v: DVec3| unit_or(v - (line * v.dot(line)), any_normal(line));
         let from = around(chain.pole);
         let to = around(axis);
-        let swing = dot(cross(from, to), line).atan2(dot(from, to));
+        let swing = from.cross(to).dot(line).atan2(from.dot(to));
         let pole = |share: f64| rotate_vec(axis_angle(line, share * swing), from);
         let within = |share: f64| {
             let limb = solve_limb(chain, &self.rest, parent, shoulder, wrist, pole(share));
             let along_upper = self.rest[chain.lower.index()].translation;
-            let elbow = add(shoulder, rotate_vec(limb.upper, along_upper));
-            dot(unit_or(sub(wrist, elbow), line), axis) <= WRIST_DEVIATION.most.0.sin()
+            let elbow = shoulder + rotate_vec(limb.upper, along_upper);
+            unit_or(wrist - elbow, line).dot(axis) <= WRIST_DEVIATION.most.0.sin()
         };
         if within(0.0) {
             return chain.pole;
@@ -1090,7 +1067,7 @@ impl BodySolver {
 
     /// Returns the grip-channel orientation of one hand without wrist
     /// refinements.
-    fn channel_orientation(&self, side: Side, frame: &GripFrame) -> [f64; 4] {
+    fn channel_orientation(&self, side: Side, frame: &GripFrame) -> DQuat {
         let hand = self.hands[slot(side)];
         orient_hand_with_frame(
             frame.base,
@@ -1111,14 +1088,14 @@ impl BodySolver {
         sport: Sport,
         frame: &GripFrame,
         side: Side,
-        forearm: [f64; 3],
-    ) -> [f64; 4] {
+        forearm: DVec3,
+    ) -> DQuat {
         let hand = self.hands[slot(side)];
         let mut desired = self.channel_orientation(side, frame);
         let shaft = frame.shaft_thumbward;
         let across = {
-            let along = dot(forearm, shaft);
-            length(sub(forearm, scale(shaft, along)))
+            let along = forearm.dot(shaft);
+            (forearm - (shaft * along)).length()
         };
         match sport {
             Sport::Rower => {
@@ -1151,31 +1128,25 @@ impl Chain {
         placed: &Work,
         [upper, lower, terminal]: [BoneRole; 3],
         range: RangeOfMotion,
-        pole: [f64; 3],
+        pole: DVec3,
     ) -> Result<Self, BodyError> {
-        let upper_length = length(rest[lower.index()].translation);
+        let upper_length = rest[lower.index()].translation.length();
         if upper_length <= 1e-6 {
             return Err(BodyError::ZeroLength(upper));
         }
-        let lower_length = length(rest[terminal.index()].translation);
+        let lower_length = rest[terminal.index()].translation.length();
         if lower_length <= 1e-6 {
             return Err(BodyError::ZeroLength(lower));
         }
-        let first = sub(
-            placed.position[lower.index()],
-            placed.position[upper.index()],
-        );
-        let second = sub(
-            placed.position[terminal.index()],
-            placed.position[lower.index()],
-        );
-        let normal = cross(first, second);
-        if length(normal) < MIN_REST_BEND_SINE * length(first) * length(second) {
+        let first = placed.position[lower.index()] - placed.position[upper.index()];
+        let second = placed.position[terminal.index()] - placed.position[lower.index()];
+        let normal = first.cross(second);
+        if normal.length() < MIN_REST_BEND_SINE * first.length() * second.length() {
             return Err(BodyError::StraightAtRest(lower));
         }
         let hinge = rotate_vec(
-            vector::quat_conjugate(placed.rotation[lower.index()]),
-            scale(normal, 1.0 / length(normal)),
+            placed.rotation[lower.index()].conjugate(),
+            normal * (1.0 / normal.length()),
         );
         Ok(Chain {
             upper,
@@ -1184,8 +1155,8 @@ impl Chain {
             upper_length,
             lower_length,
             hinge,
-            lower_axis: scale(rest[terminal.index()].translation, 1.0 / lower_length),
-            rest_flexion: length(normal).atan2(dot(first, second)),
+            lower_axis: (rest[terminal.index()].translation * (1.0 / lower_length)),
+            rest_flexion: normal.length().atan2(first.dot(second)),
             range,
             pole,
         })
@@ -1194,13 +1165,7 @@ impl Chain {
 
 impl Work {
     /// Puts `role` at its world rotation. The hips go to `pelvis`.
-    fn place(
-        &mut self,
-        rest: &[JointPose; BONES],
-        role: BoneRole,
-        pelvis: [f64; 3],
-        rotation: [f64; 4],
-    ) {
+    fn place(&mut self, rest: &[JointPose; BONES], role: BoneRole, pelvis: DVec3, rotation: DQuat) {
         let index = role.index();
         match role.parent() {
             None => {
@@ -1209,14 +1174,10 @@ impl Work {
             }
             Some(parent) => {
                 let parent = parent.index();
-                self.position[index] = add(
-                    self.position[parent],
-                    rotate_vec(self.rotation[parent], rest[index].translation),
-                );
-                self.local[index] = normalise(quat_mul(
-                    vector::quat_conjugate(self.rotation[parent]),
-                    rotation,
-                ));
+                self.position[index] = self.position[parent]
+                    + rotate_vec(self.rotation[parent], rest[index].translation);
+                self.local[index] =
+                    normalise(quat_mul(self.rotation[parent].conjugate(), rotation));
             }
         }
         self.rotation[index] = rotation;
@@ -1231,10 +1192,10 @@ impl Work {
 fn solve_limb(
     chain: &Chain,
     rest: &[JointPose; BONES],
-    parent: [f64; 4],
-    root: [f64; 3],
-    target: [f64; 3],
-    pole: [f64; 3],
+    parent: DQuat,
+    root: DVec3,
+    target: DVec3,
+    pole: DVec3,
 ) -> LimbSolve {
     let (a, b) = (chain.upper_length, chain.lower_length);
     // The minimum root-to-terminal distance of the flexed limb.
@@ -1243,8 +1204,8 @@ fn solve_limb(
         .sqrt()
         .max((a - b).abs() + REACH_MARGIN);
     let longest = a + b - REACH_MARGIN;
-    let to_target = sub(target, root);
-    let distance = length(to_target).clamp(folded, longest);
+    let to_target = target - root;
+    let distance = to_target.length().clamp(folded, longest);
     let cosine = ((distance * distance - a * a - b * b) / (2.0 * a * b)).clamp(-1.0, 1.0);
     let flexion = cosine.acos().min(chain.range.most.0);
     let lower_local = quat_mul(
@@ -1253,28 +1214,22 @@ fn solve_limb(
     );
     // The chain in the frame of the upper bone.
     let elbow = rest[chain.lower.index()].translation;
-    let reach = add(
-        elbow,
-        rotate_vec(lower_local, rest[chain.terminal.index()].translation),
-    );
-    let x1 = unit_or(reach, [0.0, -1.0, 0.0]);
+    let reach = elbow + rotate_vec(lower_local, rest[chain.terminal.index()].translation);
+    let x1 = unit_or(reach, DVec3::NEG_Y);
     let hinge = rotate_vec(lower_local, chain.hinge);
-    let y1 = unit_or(sub(hinge, scale(x1, dot(hinge, x1))), any_normal(x1));
-    let z1 = cross(x1, y1);
-    let side = if dot(elbow, z1) < 0.0 { -1.0 } else { 1.0 };
+    let y1 = unit_or(hinge - (x1 * hinge.dot(x1)), any_normal(x1));
+    let z1 = x1.cross(y1);
+    let side = if elbow.dot(z1) < 0.0 { -1.0 } else { 1.0 };
     // The same frame in the world.
     let rest_upper = quat_mul(parent, rest[chain.upper.index()].rotation);
     let x2 = unit_or(to_target, rotate_vec(rest_upper, x1));
-    let across = sub(pole, scale(x2, dot(pole, x2)));
-    let z2 = scale(
-        unit_or(across, unit_or(rotate_vec(rest_upper, z1), any_normal(x2))),
-        side,
-    );
-    let z2 = unit_or(sub(z2, scale(x2, dot(z2, x2))), any_normal(x2));
-    let y2 = cross(z2, x2);
+    let across = pole - (x2 * pole.dot(x2));
+    let z2 = (unit_or(across, unit_or(rotate_vec(rest_upper, z1), any_normal(x2)))) * side;
+    let z2 = unit_or(z2 - (x2 * z2.dot(x2)), any_normal(x2));
+    let y2 = z2.cross(x2);
     let upper = normalise(quat_mul(
         quat_from_axes(x2, y2, z2),
-        vector::quat_conjugate(quat_from_axes(x1, y1, z1)),
+        quat_from_axes(x1, y1, z1).conjugate(),
     ));
     LimbSolve {
         upper,
@@ -1289,33 +1244,36 @@ fn solve_limb(
 /// With the wrist flexed almost square, the projection is short and the
 /// angle moves through the ±π wrap in a few steps. The fade removes the
 /// relief before that.
-fn tilt_guard(desired: [f64; 4], hand: HandFrame, forearm: [f64; 3]) -> f64 {
+fn tilt_guard(desired: DQuat, hand: HandFrame, forearm: DVec3) -> f64 {
     let Some(angle) = grip_tilt_angle(desired, hand, forearm) else {
         return 0.0;
     };
-    let normal = unit_or(rotate_vec(desired, hand.palm_normal), [0.0, 1.0, 0.0]);
-    let in_plane = length(sub(forearm, scale(normal, dot(forearm, normal))));
+    let normal = unit_or(rotate_vec(desired, hand.palm_normal), DVec3::Y);
+    let in_plane = (forearm - (normal * forearm.dot(normal))).length();
     wrap_guard(angle) * smoothstep(in_plane, TILT_PLANE_SHARE.0, TILT_PLANE_SHARE.1)
 }
 
 /// Returns the hand with the RowErg flat-wrist roll: a rotation about the shaft that puts the long axis of the hand on the
 /// forearm. The roll decreases to zero near its ±π wrap.
 fn flat_wrist_roll(
-    hand: [f64; 4],
-    long_axis: [f64; 3],
-    shaft: [f64; 3],
-    forearm: [f64; 3],
+    hand: DQuat,
+    long_axis: DVec3,
+    shaft: DVec3,
+    forearm: DVec3,
     weight: f64,
-) -> [f64; 4] {
-    let project = |direction: [f64; 3]| sub(direction, scale(shaft, dot(direction, shaft)));
+) -> DQuat {
+    let project = |direction: DVec3| direction - (shaft * direction.dot(shaft));
     let long = project(rotate_vec(hand, long_axis));
     let fore = project(forearm);
-    if dot(long, long) <= 1e-8 || dot(fore, fore) <= 1e-8 {
+    if long.dot(long) <= 1e-8 || fore.dot(fore) <= 1e-8 {
         return hand;
     }
-    let long = scale(long, 1.0 / length(long));
-    let fore = scale(fore, 1.0 / length(fore));
-    let angle = dot(cross(long, fore), shaft).atan2(dot(long, fore).clamp(-1.0, 1.0));
+    let long = long * (1.0 / long.length());
+    let fore = fore * (1.0 / fore.length());
+    let angle = long
+        .cross(fore)
+        .dot(shaft)
+        .atan2(long.dot(fore).clamp(-1.0, 1.0));
     let applied = angle * weight * wrap_guard(angle);
     if applied.abs() < 1e-9 {
         return hand;
@@ -1336,14 +1294,14 @@ fn wrap_guard_window(to_wrap: f64) -> f64 {
 /// Returns the wrist rest frame of one hand. The twist axis is the offset of
 /// the hand joint in the forearm.
 fn wrist_rest(hand: JointPose, frame: HandFrame) -> WristRest {
-    let bone_axis_local = unit_or(hand.translation, [0.0, 1.0, 0.0]);
+    let bone_axis_local = unit_or(hand.translation, DVec3::Y);
     let long_in_forearm = rotate_vec(hand.rotation, frame.long_axis);
     let align = rotation_between(long_in_forearm, bone_axis_local);
     let hand_rest = normalise(quat_mul(align, hand.rotation));
     let flex = rotate_vec(hand_rest, frame.curl_axis);
-    let flex = sub(flex, scale(bone_axis_local, dot(flex, bone_axis_local)));
-    let flex_axis_local = unit_or(flex, [1.0, 0.0, 0.0]);
-    let deviation_axis_local = unit_or(cross(bone_axis_local, flex_axis_local), [0.0, 0.0, 1.0]);
+    let flex = flex - (bone_axis_local * flex.dot(bone_axis_local));
+    let flex_axis_local = unit_or(flex, DVec3::X);
+    let deviation_axis_local = unit_or(bone_axis_local.cross(flex_axis_local), DVec3::Z);
     WristRest {
         hand_rest,
         bone_axis_local,
@@ -1353,7 +1311,7 @@ fn wrist_rest(hand: JointPose, frame: HandFrame) -> WristRest {
     }
 }
 
-fn set_hand(contacts: &mut ContactTargets, side: Side, at: [f64; 3]) {
+fn set_hand(contacts: &mut ContactTargets, side: Side, at: DVec3) {
     match side {
         Side::Left => contacts.left_hand = at,
         Side::Right => contacts.right_hand = at,
@@ -1361,43 +1319,39 @@ fn set_hand(contacts: &mut ContactTargets, side: Side, at: [f64; 3]) {
 }
 
 /// Returns an attitude as a quaternion in the Euler XYZ order of three.js.
-fn euler(attitude: Attitude) -> [f64; 4] {
+fn euler(attitude: Attitude) -> DQuat {
     normalise(quat_mul(
         quat_mul(
-            axis_angle([1.0, 0.0, 0.0], attitude.pitch),
-            axis_angle([0.0, 1.0, 0.0], attitude.yaw),
+            axis_angle(DVec3::X, attitude.pitch),
+            axis_angle(DVec3::Y, attitude.yaw),
         ),
-        axis_angle([0.0, 0.0, 1.0], attitude.roll),
+        axis_angle(DVec3::Z, attitude.roll),
     ))
 }
 
 /// Returns half of a rotation on its shorter arc.
-fn half_turn(q: [f64; 4]) -> [f64; 4] {
-    let q = if q[3] < 0.0 {
-        [-q[0], -q[1], -q[2], -q[3]]
-    } else {
-        q
-    };
-    normalise([q[0], q[1], q[2], q[3] + 1.0])
+fn half_turn(q: DQuat) -> DQuat {
+    let q = if q.w < 0.0 { -q } else { q };
+    normalise(DQuat::from_xyzw(q.x, q.y, q.z, q.w + 1.0))
 }
 
 /// Returns the unit quaternion, or the identity for a degenerate quaternion.
-fn normalise(q: [f64; 4]) -> [f64; 4] {
+fn normalise(q: DQuat) -> DQuat {
     vector::quat_normalize_or_identity(q, 1e-12)
 }
 
 /// Returns the angle between two orientations in radians. `acos` cannot
 /// resolve angles below approximately 1e-8, thus this uses `atan2`.
-fn quat_angle(a: [f64; 4], b: [f64; 4]) -> f64 {
-    let relative = quat_mul(vector::quat_conjugate(a), b);
-    let sine = length([relative[0], relative[1], relative[2]]);
-    2.0 * sine.atan2(relative[3].abs())
+fn quat_angle(a: DQuat, b: DQuat) -> f64 {
+    let relative = quat_mul(a.conjugate(), b);
+    let sine = relative.xyz().length();
+    2.0 * sine.atan2(relative.w.abs())
 }
 
 /// Returns the rotation from the world axes to the orthonormal right-handed
 /// axes `x`, `y`, `z`.
-fn quat_from_axes(x: [f64; 3], y: [f64; 3], z: [f64; 3]) -> [f64; 4] {
-    normalise(vector::quat_from_axes(x, y, z))
+fn quat_from_axes(x: DVec3, y: DVec3, z: DVec3) -> DQuat {
+    normalise(DQuat::from_rotation_axes(x, y, z))
 }
 
 /// Returns the lever of the RowErg grip on its oar as `(signed length,
@@ -1440,30 +1394,26 @@ fn soft_ramp(value: f64, half_width: f64) -> f64 {
     }
 }
 
-fn rotation_between(from: [f64; 3], to: [f64; 3]) -> [f64; 4] {
-    let from = unit_or(from, [0.0, 1.0, 0.0]);
-    let to = unit_or(to, [0.0, 1.0, 0.0]);
-    let cosine = dot(from, to).clamp(-1.0, 1.0);
+fn rotation_between(from: DVec3, to: DVec3) -> DQuat {
+    let from = unit_or(from, DVec3::Y);
+    let to = unit_or(to, DVec3::Y);
+    let cosine = from.dot(to).clamp(-1.0, 1.0);
     if cosine < -0.999_999 {
         return axis_angle(any_normal(from), std::f64::consts::PI);
     }
-    let c = cross(from, to);
-    normalise([c[0], c[1], c[2], 1.0 + cosine])
+    let c = from.cross(to);
+    normalise(DQuat::from_xyzw(c[0], c[1], c[2], 1.0 + cosine))
 }
 
-fn any_normal(v: [f64; 3]) -> [f64; 3] {
-    let basis = if v[0].abs() < 0.9 {
-        [1.0, 0.0, 0.0]
-    } else {
-        [0.0, 1.0, 0.0]
-    };
-    unit_or(cross(v, basis), [0.0, 0.0, 1.0])
+fn any_normal(v: DVec3) -> DVec3 {
+    let basis = if v.x.abs() < 0.9 { DVec3::X } else { DVec3::Y };
+    unit_or(v.cross(basis), DVec3::Z)
 }
 
-fn unit_or(v: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
-    let len = length(v);
+fn unit_or(v: DVec3, fallback: DVec3) -> DVec3 {
+    let len = v.length();
     if len.is_finite() && len > 1e-9 {
-        scale(v, 1.0 / len)
+        v * (1.0 / len)
     } else {
         fallback
     }
@@ -1477,12 +1427,12 @@ mod tests {
     /// 0.2 degrees off.
     #[test]
     fn rotation_between_has_no_dead_zone() {
-        let source = [0.3, -0.5, 0.81];
-        let axis = normalise_vec(cross(source, [0.0, 1.0, 0.0]));
+        let source = DVec3::new(0.3, -0.5, 0.81);
+        let axis = normalise_vec(source.cross(DVec3::Y));
         for degrees in [1e-6, 0.01, 0.2, 0.25, 0.3, 5.0] {
             let target = rotate_vec(axis_angle(axis, f64::to_radians(degrees)), source);
             let turned = rotate_vec(rotation_between(source, target), source);
-            let off = length(sub(turned, target)) / length(source);
+            let off = (turned - target).length() / source.length();
             assert!(off < 1e-12, "{degrees} degrees apart: {off} off");
         }
     }
@@ -1493,30 +1443,30 @@ mod tests {
     /// asin(0.22 / 0.980255) − asin(0.10 / 1.004988) = 7.259°.
     #[test]
     fn the_elbow_pole_is_studios_plane_turned_by_twelve_degrees() {
-        let studio = normalise_vec([0.65, -0.22, -0.70]);
+        let studio = normalise_vec(DVec3::new(0.65, -0.22, -0.70));
         let pole = normalise_vec(ARM_POLE);
-        let turned = dot(studio, pole).acos().to_degrees();
+        let turned = studio.dot(pole).acos().to_degrees();
         assert!((turned - 12.444).abs() < 1e-3, "{turned}");
-        let out = |v: [f64; 3]| v[0].atan2(-v[2]).to_degrees();
-        let down = |v: [f64; 3]| (-v[1]).asin().to_degrees();
+        let out = |v: DVec3| v[0].atan2(-v[2]).to_degrees();
+        let down = |v: DVec3| (-v[1]).asin().to_degrees();
         assert!((out(pole) - out(studio) - 10.251).abs() < 0.01);
         assert!((down(studio) - down(pole) - 7.259).abs() < 0.01);
     }
 
     #[test]
     fn axes_round_trip_through_a_quaternion() {
-        let q = normalise([0.3, -0.2, 0.5, 0.78]);
+        let q = normalise(DQuat::from_xyzw(0.3, -0.2, 0.5, 0.78));
         let (x, y, z) = (
-            rotate_vec(q, [1.0, 0.0, 0.0]),
-            rotate_vec(q, [0.0, 1.0, 0.0]),
-            rotate_vec(q, [0.0, 0.0, 1.0]),
+            rotate_vec(q, DVec3::X),
+            rotate_vec(q, DVec3::Y),
+            rotate_vec(q, DVec3::Z),
         );
         assert!(quat_angle(quat_from_axes(x, y, z), q) < 1e-12);
     }
 
     #[test]
     fn half_turn_is_half_the_angle() {
-        let q = axis_angle(normalise_vec([0.2, 0.9, -0.1]), 1.7);
+        let q = axis_angle(normalise_vec(DVec3::new(0.2, 0.9, -0.1)), 1.7);
         let half = half_turn(q);
         assert!(quat_angle(quat_mul(half, half), q) < 1e-12);
         assert!((quat_angle(half, IDENTITY) - 0.85).abs() < 1e-12);
@@ -1530,25 +1480,25 @@ mod tests {
             yaw: -0.3,
             roll: 0.2,
         };
-        let v = [0.1, 0.7, -0.2];
+        let v = DVec3::new(0.1, 0.7, -0.2);
         let expected = rotate_vec(
-            axis_angle([1.0, 0.0, 0.0], 0.4),
+            axis_angle(DVec3::X, 0.4),
             rotate_vec(
-                axis_angle([0.0, 1.0, 0.0], -0.3),
-                rotate_vec(axis_angle([0.0, 0.0, 1.0], 0.2), v),
+                axis_angle(DVec3::Y, -0.3),
+                rotate_vec(axis_angle(DVec3::Z, 0.2), v),
             ),
         );
         let got = rotate_vec(euler(attitude), v);
-        assert!(length(sub(got, expected)) < 1e-12);
+        assert!((got - expected).length() < 1e-12);
     }
 
     #[test]
     fn a_positive_pitch_tips_up_toward_the_athletes_front() {
-        let up = rotate_vec(euler(Attitude::pitch(0.3)), [0.0, 1.0, 0.0]);
+        let up = rotate_vec(euler(Attitude::pitch(0.3)), DVec3::Y);
         assert!(up[2] > 0.0 && up[1] > 0.0);
     }
 
-    fn normalise_vec(v: [f64; 3]) -> [f64; 3] {
-        unit_or(v, [0.0, 1.0, 0.0])
+    fn normalise_vec(v: DVec3) -> DVec3 {
+        unit_or(v, DVec3::Y)
     }
 }

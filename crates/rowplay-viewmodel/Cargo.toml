@@ -14,6 +14,7 @@ rowplay-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 gltf.workspace = true
+glam.workspace = true
 thiserror.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true

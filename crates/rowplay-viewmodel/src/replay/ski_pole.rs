@@ -14,6 +14,7 @@
 //! [`POLE_FIS_LENGTH`] from the tip) and the basket rim
 //! [`POLE_BASKET_RISE`] above the tip.
 
+use glam::DVec3;
 use rowplay_core::replay::ski_equipment::{
     POLE_BASKET_RISE, POLE_FIS_LENGTH, POLE_LENGTH, POLE_STRAP_BELOW_GRIP_CENTRE,
 };
@@ -86,7 +87,7 @@ pub fn strap_top(grip: &MeshTriangles) -> Result<f64, AssetError> {
             parent[other] = first;
         }
     }
-    let mut parts = std::collections::BTreeMap::<usize, Vec<[f64; 3]>>::new();
+    let mut parts = std::collections::BTreeMap::<usize, Vec<DVec3>>::new();
     for (at, &position) in grip.positions.iter().enumerate().take(count) {
         let part = root(&mut parent, at);
         parts.entry(part).or_default().push(position);
@@ -121,11 +122,11 @@ pub fn strap_top(grip: &MeshTriangles) -> Result<f64, AssetError> {
 pub fn measure_pole(bytes: &[u8]) -> Result<PoleMeasure, AssetError> {
     let [shaft, grip, basket] = SKI_POLE_LEAVES.map(|slot| node_triangles(bytes, slot));
     let (shaft, grip, basket) = (shaft?, grip?, basket?);
-    let down = |points: &[[f64; 3]], along: fn(&[f64; 3]) -> f64| {
+    let down = |points: &[DVec3], along: fn(&DVec3) -> f64| {
         points.iter().map(along).fold(f64::NEG_INFINITY, f64::max)
     };
     let tip = down(&shaft.positions, |p| p[2]);
-    let off = |p: &[f64; 3]| p[0].hypot(p[2]);
+    let off = |p: &DVec3| p.x.hypot(p.z);
     let widest = basket
         .positions
         .iter()

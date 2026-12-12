@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use gltf::accessor::{DataType, Dimensions};
 use gltf::animation::{Interpolation, Property};
 
-use rowplay_core::replay::vector::{distance, quat_slerp};
+use glam::{DQuat, DVec3};
 
 use super::athlete::BoneRole;
 use super::glb::{Glb, dense};
@@ -48,8 +48,8 @@ const UNIT: f64 = 1e-5;
 pub struct StrokeClip {
     meters: f64,
     times: Vec<f64>,
-    rotations: Vec<[[f64; 4]; BONES]>,
-    hips: Vec<[f64; 3]>,
+    rotations: Vec<[DQuat; BONES]>,
+    hips: Vec<DVec3>,
     pivots: Vec<[f64; 2]>,
 }
 
@@ -58,8 +58,8 @@ pub struct StrokeClip {
 struct UncheckedClip {
     meters: f64,
     times: Vec<f64>,
-    rotations: Vec<[[f64; 4]; BONES]>,
-    hips: Vec<[f64; 3]>,
+    rotations: Vec<[DQuat; BONES]>,
+    hips: Vec<DVec3>,
     pivots: Vec<[f64; 2]>,
 }
 
@@ -87,9 +87,9 @@ const POLE_PIVOT: &str = "rowplayPolePivot";
 pub struct ClipSample {
     /// The rotation of each bone as a quaternion `x, y, z, w`, in the order
     /// of [`BoneRole::ALL`].
-    pub rotations: [[f64; 4]; BONES],
+    pub rotations: [DQuat; BONES],
     /// The translation of the hips in the rig frame (m).
-    pub hips: [f64; 3],
+    pub hips: DVec3,
     /// The pole pivot in each hand (left, right), in radians.
     pub pivots: [f64; 2],
 }
@@ -121,7 +121,7 @@ impl StrokeClip {
         }
         for rotations in &self.rotations {
             for (role, q) in BoneRole::ALL.into_iter().zip(rotations) {
-                let norm = q.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let norm = q.length();
                 if !norm.is_finite() || (norm - 1.0).abs() > UNIT {
                     return Err(format!(
                         "{} has a rotation of norm {norm}, not 1",
@@ -130,12 +130,8 @@ impl StrokeClip {
                 }
             }
         }
-        if self
-            .hips
-            .iter()
-            .flatten()
-            .chain(self.pivots.iter().flatten())
-            .any(|value| !value.is_finite())
+        if !self.hips.iter().all(|hips| hips.is_finite())
+            || self.pivots.iter().flatten().any(|value| !value.is_finite())
         {
             return Err("holds a value that is not finite".to_owned());
         }
@@ -152,7 +148,7 @@ impl StrokeClip {
                 ));
             }
         }
-        if distance(self.hips[first], self.hips[last]) > PERIODIC {
+        if self.hips[first].distance(self.hips[last]) > PERIODIC {
             return Err(
                 "does not close: the hips' last translation differs from the first".to_owned(),
             );
@@ -174,7 +170,7 @@ impl StrokeClip {
     /// [`Self::validate`] refuses.
     fn read(glb: &Glb, animation: &gltf::Animation<'_>) -> Result<Self, String> {
         let mut input = None;
-        let mut channels: [Option<Vec<[f64; 4]>>; BONES] = [const { None }; BONES];
+        let mut channels: [Option<Vec<DQuat>>; BONES] = [const { None }; BONES];
         let mut hips = None;
         for channel in animation.channels() {
             let node = channel.target().node();
@@ -195,14 +191,31 @@ impl StrokeClip {
             match (property, role) {
                 (Property::Rotation, _) => {
                     let values = floats(glb, &sampler.output(), Dimensions::Vec4, name)?;
-                    let values: Vec<[f64; 4]> = values.as_chunks::<4>().0.to_vec();
+                    let values: Vec<DQuat> = values
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .copied()
+                        .map(DQuat::from_array)
+                        .collect();
                     if channels[role.index()].replace(values).is_some() {
                         return Err(format!("{name}'s rotation is animated twice"));
                     }
                 }
                 (Property::Translation, BoneRole::Hips) => {
                     let values = floats(glb, &sampler.output(), Dimensions::Vec3, name)?;
-                    if hips.replace(values.as_chunks::<3>().0.to_vec()).is_some() {
+                    if hips
+                        .replace(
+                            values
+                                .as_chunks::<3>()
+                                .0
+                                .iter()
+                                .copied()
+                                .map(DVec3::from_array)
+                                .collect::<Vec<_>>(),
+                        )
+                        .is_some()
+                    {
                         return Err(format!("{name}'s translation is animated twice"));
                     }
                 }
@@ -231,7 +244,7 @@ impl StrokeClip {
         if hips.len() != times.len() || per_role.iter().any(|values| values.len() != times.len()) {
             return Err("its outputs and its times differ in count".to_owned());
         }
-        let rotations: Vec<[[f64; 4]; BONES]> = (0..times.len())
+        let rotations: Vec<[DQuat; BONES]> = (0..times.len())
             .map(|k| std::array::from_fn(|bone| per_role[bone][k]))
             .collect();
         let extras = super::glb::extras(animation.extras())
@@ -276,8 +289,7 @@ impl StrokeClip {
         })?;
         // Normalise the `float32` rotations to `f64` precision.
         for q in clip.rotations.iter_mut().flatten() {
-            let norm = q.iter().map(|v| v * v).sum::<f64>().sqrt();
-            *q = q.map(|v| v / norm);
+            *q /= q.length();
         }
         Ok(clip)
     }
@@ -334,10 +346,8 @@ impl StrokeClip {
         let (before, after, f) = self.bracket(position);
         let (a, b) = (&self.rotations[before], &self.rotations[after]);
         ClipSample {
-            rotations: std::array::from_fn(|bone| quat_slerp(a[bone], b[bone], f)),
-            hips: std::array::from_fn(|k| {
-                self.hips[before][k] + (self.hips[after][k] - self.hips[before][k]) * f
-            }),
+            rotations: std::array::from_fn(|bone| a[bone].slerp(b[bone], f).normalize()),
+            hips: self.hips[before] + (self.hips[after] - self.hips[before]) * f,
             pivots: std::array::from_fn(|k| {
                 self.pivots[before][k] + (self.pivots[after][k] - self.pivots[before][k]) * f
             }),
@@ -487,9 +497,9 @@ impl StrokeClips {
         let f = blend.weight;
         ClipSample {
             rotations: std::array::from_fn(|bone| {
-                quat_slerp(a.rotations[bone], b.rotations[bone], f)
+                a.rotations[bone].slerp(b.rotations[bone], f).normalize()
             }),
-            hips: std::array::from_fn(|k| a.hips[k] + (b.hips[k] - a.hips[k]) * f),
+            hips: a.hips + (b.hips - a.hips) * f,
             pivots: std::array::from_fn(|k| a.pivots[k] + (b.pivots[k] - a.pivots[k]) * f),
         }
     }
@@ -521,13 +531,9 @@ fn floats(
 /// Returns the angle between two unit rotations on the shorter arc, in
 /// radians. `atan2` stays accurate where `acos` of the dot product loses
 /// half its digits.
-fn angle_between(a: [f64; 4], b: [f64; 4]) -> f64 {
-    let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
-    let b = if dot < 0.0 { b.map(|v| -v) } else { b };
-    let norm = |v: [f64; 4]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
-    let apart: [f64; 4] = std::array::from_fn(|k| a[k] - b[k]);
-    let together: [f64; 4] = std::array::from_fn(|k| a[k] + b[k]);
-    2.0 * norm(apart).atan2(norm(together))
+fn angle_between(a: DQuat, b: DQuat) -> f64 {
+    let b = if a.dot(b) < 0.0 { -b } else { b };
+    2.0 * (a - b).length().atan2((a + b).length())
 }
 
 #[cfg(test)]
@@ -537,9 +543,9 @@ mod tests {
     /// The rounding tolerance.
     const EXACT: f64 = 1e-12;
 
-    fn turn_z(angle: f64) -> [f64; 4] {
+    fn turn_z(angle: f64) -> DQuat {
         let half = angle / 2.0;
-        [0.0, 0.0, half.sin(), half.cos()]
+        DQuat::from_xyzw(0.0, 0.0, half.sin(), half.cos())
     }
 
     #[test]
@@ -547,9 +553,9 @@ mod tests {
         // The result is 30 degrees for each sign of the stored end.
         let a = turn_z(0.0);
         let b = turn_z(std::f64::consts::FRAC_PI_2);
-        let flipped = b.map(|v| -v);
+        let flipped = -b;
         for end in [b, flipped] {
-            let q = quat_slerp(a, end, 1.0 / 3.0);
+            let q = a.slerp(end, 1.0 / 3.0).normalize();
             let expected = turn_z(std::f64::consts::FRAC_PI_6);
             assert!(angle_between(q, expected) < EXACT, "{q:?}");
         }
@@ -560,8 +566,8 @@ mod tests {
         let mut clip = StrokeClip {
             meters: 8.0,
             times: vec![0.0, 0.5, 1.0],
-            rotations: vec![[[0.0, 0.0, 0.0, 1.0]; BONES]; 3],
-            hips: vec![[0.0, 1.0, 0.0], [0.0, 1.0, 0.2], [0.0, 1.0, 0.0]],
+            rotations: vec![[DQuat::IDENTITY; BONES]; 3],
+            hips: vec![DVec3::Y, DVec3::new(0.0, 1.0, 0.2), DVec3::Y],
             pivots: vec![[0.0; 2]; 3],
         };
         clip.rotations[1][0] = turn_z(0.4);
@@ -680,7 +686,7 @@ mod tests {
             meters,
             times: vec![0.0, 1.0],
             rotations: vec![[turn_z(angle); BONES]; 2],
-            hips: vec![[0.0, height, 0.0]; 2],
+            hips: vec![DVec3::new(0.0, height, 0.0); 2],
             pivots: vec![[pivot; 2]; 2],
         }
     }

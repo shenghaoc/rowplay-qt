@@ -7,6 +7,7 @@
 //! `constants_match_the_web_source_when_the_reference_checkout_exists` pins
 //! the constants.
 
+use glam::DVec3;
 use rowplay_core::models::Sport;
 use rowplay_core::replay::motion::damp_factor;
 
@@ -117,9 +118,9 @@ pub struct CameraInput {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CameraState {
     /// Camera position in metres.
-    pub position: [f64; 3],
+    pub position: DVec3,
     /// Aim point in metres (QML calls `lookAt` with it).
-    pub aim: [f64; 3],
+    pub aim: DVec3,
     /// Vertical field of view in degrees.
     pub fov: f64,
     /// Smoothed live speed in m/s.
@@ -135,8 +136,8 @@ impl CameraState {
     #[must_use]
     pub fn new(sport: Sport) -> Self {
         CameraState {
-            position: [0.0; 3],
-            aim: [0.0; 3],
+            position: DVec3::ZERO,
+            aim: DVec3::ZERO,
             fov: base_fov(sport),
             smoothed_speed: 0.0,
             initialised: false,
@@ -251,12 +252,12 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     let (tx, tz) = (input.tangent_x / tangent_len, input.tangent_z / tangent_len);
     let focus_radius = focus_x.hypot(focus_z).max(1e-6);
     let (rx, rz) = (focus_x / focus_radius, focus_z / focus_radius);
-    let chase = [
+    let chase = DVec3::new(
         focus_x - tx * back + rx * lateral,
         height,
         focus_z - tz * back + rz * lateral,
-    ];
-    let look_at = [focus_x + tx * ahead, rig.aim_y, focus_z + tz * ahead];
+    );
+    let look_at = DVec3::new(focus_x + tx * ahead, rig.aim_y, focus_z + tz * ahead);
 
     let layout_mode =
         u8::from(narrow) | (u8::from(input.reduce_motion) << 1) | (u8::from(ghost.is_some()) << 2);
@@ -295,10 +296,8 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     } else if distance_squared(prev.aim, look_at) > 1.0 {
         next.aim = look_at;
     }
-    for value in next.position.iter_mut().chain(next.aim.iter_mut()) {
-        if !value.is_finite() {
-            *value = 0.0;
-        }
+    for value in [&mut next.position, &mut next.aim] {
+        *value = DVec3::select(value.is_finite_mask(), *value, DVec3::ZERO);
     }
     if !next.fov.is_finite() {
         next.fov = base;
@@ -306,7 +305,7 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     next
 }
 
-fn distance_squared(a: [f64; 3], b: [f64; 3]) -> f64 {
+fn distance_squared(a: DVec3, b: DVec3) -> f64 {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)
 }
 
@@ -331,8 +330,8 @@ pub const MIRROR_VIEW_LEN: usize = 22;
 /// ordinary projection.
 #[must_use]
 pub fn mirror_view(
-    position: [f64; 3],
-    aim: [f64; 3],
+    position: DVec3,
+    aim: DVec3,
     fov_degrees: f64,
     aspect: f64,
 ) -> [f64; MIRROR_VIEW_LEN] {
@@ -405,6 +404,7 @@ pub fn mirror_view(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::{DMat4, DVec4};
 
     fn input(playing: bool, dt: f64, advanced: f64) -> CameraInput {
         CameraInput {
@@ -699,39 +699,19 @@ mod tests {
     /// Returns the clip-space coordinates of a world point through a
     /// [`mirror_view`]. The camera axes come from the full cross products,
     /// not from the shorter forms in `mirror_view`.
-    fn through_mirror(view: &[f64; MIRROR_VIEW_LEN], point: [f64; 3]) -> [f64; 4] {
-        let cross = |a: [f64; 3], b: [f64; 3]| {
-            [
-                a[1] * b[2] - a[2] * b[1],
-                a[2] * b[0] - a[0] * b[2],
-                a[0] * b[1] - a[1] * b[0],
-            ]
-        };
-        let unit = |v: [f64; 3]| {
-            let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-            [v[0] / n, v[1] / n, v[2] / n]
-        };
-        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-        let eye = [view[0], view[1], view[2]];
-        let forward = unit([view[3] - eye[0], view[4] - eye[1], view[5] - eye[2]]);
-        let right = unit(cross(forward, [0.0, 1.0, 0.0]));
-        let up = cross(right, forward);
-        let offset = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
-        let local = [
-            dot(offset, right),
-            dot(offset, up),
-            -dot(offset, forward),
-            1.0,
-        ];
-        let mut clip = [0.0; 4];
-        for (row, value) in clip.iter_mut().enumerate() {
-            *value = (0..4).map(|col| view[6 + row * 4 + col] * local[col]).sum();
-        }
-        clip
+    fn through_mirror(view: &[f64; MIRROR_VIEW_LEN], point: DVec3) -> DVec4 {
+        let eye = DVec3::from_slice(&view[0..3]);
+        let forward = (DVec3::from_slice(&view[3..6]) - eye).normalize();
+        let right = forward.cross(DVec3::Y).normalize();
+        let up = right.cross(forward);
+        let offset = point - eye;
+        let local = DVec4::new(offset.dot(right), offset.dot(up), -offset.dot(forward), 1.0);
+        // The projection is row-major in the view.
+        DMat4::from_cols_slice(&view[6..22]).transpose() * local
     }
 
-    const CHASE_POSITION: [f64; 3] = [3.0, 2.4, 31.0];
-    const CHASE_AIM: [f64; 3] = [-1.0, 0.6, 26.0];
+    const CHASE_POSITION: DVec3 = DVec3::new(3.0, 2.4, 31.0);
+    const CHASE_AIM: DVec3 = DVec3::new(-1.0, 0.6, 26.0);
 
     /// The mirror pose is the camera pose with a negative height.
     #[test]
@@ -747,19 +727,19 @@ mod tests {
     fn the_mirror_view_clips_at_the_water() {
         let view = mirror_view(CHASE_POSITION, CHASE_AIM, 42.0, 1.5);
         for (x, z) in [(-1.0, 26.0), (-8.0, 12.0), (5.0, 20.0), (-40.0, -90.0)] {
-            let on = through_mirror(&view, [x, 0.0, z]);
+            let on = through_mirror(&view, DVec3::new(x, 0.0, z));
             assert!(on[3] > 0.0, "the point is in front of the camera");
             assert!(
                 (on[2] / on[3] + 1.0).abs() < 1e-9,
                 "water at ({x}, {z}): {on:?}"
             );
-            let above = through_mirror(&view, [x, 0.4, z]);
+            let above = through_mirror(&view, DVec3::new(x, 0.4, z));
             assert!(above[2] / above[3] > -1.0, "above the water at ({x}, {z})");
             assert!(
                 above[2] / above[3] < 1.0,
                 "inside the far plane at ({x}, {z})"
             );
-            let under = through_mirror(&view, [x, -0.2, z]);
+            let under = through_mirror(&view, DVec3::new(x, -0.2, z));
             assert!(under[2] / under[3] < -1.0, "under the water at ({x}, {z})");
         }
     }
@@ -785,9 +765,14 @@ mod tests {
     fn the_mirror_view_falls_back_to_the_ordinary_projection() {
         let ordinary = [0.0, 0.0, -1000.1 / 999.9, -200.0 / 999.9];
         let cases = [
-            mirror_view([3.0, 0.0, 31.0], CHASE_AIM, 42.0, 1.5),
-            mirror_view([3.0, -1.0, 31.0], CHASE_AIM, 42.0, 1.5),
-            mirror_view([3.0, 2.4, 31.0], [3.0, 0.0, 31.0], 42.0, 1.5),
+            mirror_view(DVec3::new(3.0, 0.0, 31.0), CHASE_AIM, 42.0, 1.5),
+            mirror_view(DVec3::new(3.0, -1.0, 31.0), CHASE_AIM, 42.0, 1.5),
+            mirror_view(
+                DVec3::new(3.0, 2.4, 31.0),
+                DVec3::new(3.0, 0.0, 31.0),
+                42.0,
+                1.5,
+            ),
         ];
         for view in cases {
             for col in 0..4 {

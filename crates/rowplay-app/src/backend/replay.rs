@@ -7,6 +7,7 @@
 //! `FrameAnimation` and reads `poseFrame` in one `onFrameChanged` handler.
 //! Thus each frame crosses the bridge one time.
 
+use glam::{DQuat, DVec3};
 use qtbridge::QmlElement;
 use qtbridge::qobject;
 use rowplay_core::demo::DEFAULT_WORKOUT_ID;
@@ -387,12 +388,12 @@ const CLOSEUP_DISTANCE: f64 = 2.4;
 /// The height of the close-up aim above the SkiErg pelvis.
 const SKI_CLOSEUP_CHEST: f64 = 0.45;
 
-fn yaw_to_world(yaw: f64, x: f64, y: f64, z: f64) -> [f64; 3] {
+fn yaw_to_world(yaw: f64, x: f64, y: f64, z: f64) -> DVec3 {
     let (sin, cos) = yaw.sin_cos();
-    [x * cos + z * sin, y, -x * sin + z * cos]
+    DVec3::new(x * cos + z * sin, y, -x * sin + z * cos)
 }
 
-fn closeup_offset(placement: &Placement, distance: f64) -> [f64; 3] {
+fn closeup_offset(placement: &Placement, distance: f64) -> DVec3 {
     // Inboard of the athlete, above, and ahead of the aim along rig +z.
     yaw_to_world(
         placement.yaw,
@@ -410,7 +411,7 @@ struct Posed {
     /// SkiErg: the poles.
     poles: Option<[PolePlacement; 2]>,
     /// The hip position in the rig frame.
-    pelvis: [f64; 3],
+    pelvis: DVec3,
     /// SkiErg: the forward lean of the trunk in radians.
     torso_lean: f64,
 }
@@ -444,23 +445,19 @@ fn pose_participant(
     }
 }
 
-fn closeup_aim_world(placement: &Placement, aim_local: [f64; 3]) -> [f64; 3] {
-    let aim = yaw_to_world(placement.yaw, aim_local[0], aim_local[1], aim_local[2]);
-    [placement.x + aim[0], aim_local[1], placement.z + aim[2]]
+fn closeup_aim_world(placement: &Placement, aim_local: DVec3) -> DVec3 {
+    let aim = yaw_to_world(placement.yaw, aim_local.x, aim_local.y, aim_local.z);
+    DVec3::new(placement.x + aim.x, aim_local.y, placement.z + aim.z)
 }
 
 fn closeup_camera_view(
     placement: &Placement,
-    aim_local: [f64; 3],
+    aim_local: DVec3,
     distance: f64,
-) -> ([f64; 3], [f64; 3], f64) {
+) -> (DVec3, DVec3, f64) {
     let offset = closeup_offset(placement, distance);
     let aim_world = closeup_aim_world(placement, aim_local);
-    let position = [
-        placement.x + offset[0],
-        aim_local[1] + offset[1],
-        placement.z + offset[2],
-    ];
+    let position = DVec3::new(placement.x, aim_local.y, placement.z) + offset;
     (position, aim_world, 45.0)
 }
 
@@ -469,31 +466,26 @@ fn closeup_camera_view(
 /// camera in the athlete.
 fn closeup_camera_view_from_aim(
     placement: &Placement,
-    aim_local: [f64; 3],
+    aim_local: DVec3,
     distance: f64,
-) -> ([f64; 3], [f64; 3], f64) {
+) -> (DVec3, DVec3, f64) {
     let offset = closeup_offset(placement, distance);
     let aim_world = closeup_aim_world(placement, aim_local);
-    let position = [
-        aim_world[0] + offset[0],
-        aim_world[1] + offset[1],
-        aim_world[2] + offset[2],
-    ];
-    (position, aim_world, 45.0)
+    (aim_world + offset, aim_world, 45.0)
 }
 
 /// The eye of the blade camera in the rig frame: 6 m toward the stern and
 /// 2 m up.
-const BLADE_LENS_EYE: [f64; 3] = [0.0, 2.0, 6.0];
+const BLADE_LENS_EYE: DVec3 = DVec3::new(0.0, 2.0, 6.0);
 /// The aim of the blade camera: aft of the seat, near the water.
-const BLADE_LENS_AIM: [f64; 3] = [0.0, 0.3, -0.2];
+const BLADE_LENS_AIM: DVec3 = DVec3::new(0.0, 0.3, -0.2);
 
 /// Returns the blade camera, a fixed view in the rig frame that looks back
 /// along the boat and shows the roll of the two blades.
-fn blade_camera_view(placement: &Placement) -> ([f64; 3], [f64; 3], f64) {
-    let world = |local: [f64; 3]| {
-        let v = yaw_to_world(placement.yaw, local[0], local[1], local[2]);
-        [placement.x + v[0], v[1], placement.z + v[2]]
+fn blade_camera_view(placement: &Placement) -> (DVec3, DVec3, f64) {
+    let world = |local: DVec3| {
+        let v = yaw_to_world(placement.yaw, local.x, local.y, local.z);
+        DVec3::new(placement.x + v.x, v.y, placement.z + v.z)
     };
     (world(BLADE_LENS_EYE), world(BLADE_LENS_AIM), 45.0)
 }
@@ -995,8 +987,8 @@ impl ReplayBackend {
         let weight = f64::from(CORRECTIVE_PROBE_WEIGHT);
         let mut packed = Vec::new();
         for vertex in assets::athlete_shape_vertices(SHOULDER_SHAPES) {
-            packed.extend(vertex.position);
-            packed.extend((0..3).map(|k| vertex.position[k] + weight * vertex.delta[k]));
+            packed.extend(vertex.position.to_array());
+            packed.extend((vertex.position + weight * vertex.delta).to_array());
             packed.extend(vertex.joints.map(f64::from));
             packed.extend(vertex.weights);
         }
@@ -1152,7 +1144,7 @@ impl ReplayBackend {
             };
             for (helper, rotation) in &table.poses {
                 helpers.push(helper.clone());
-                poses.extend(rotation.map(|value| value as f32));
+                poses.extend(rotation.as_quat().to_array());
             }
             contacts += table.contacts;
             digits += table.digits;
@@ -1410,18 +1402,14 @@ impl ReplayBackend {
         // rig group, thus its close-up aims at the surged chest.
         let closeup_aim = if let Some(targets) = targets {
             let contacts = targets.contacts;
-            [
-                (contacts.pelvis[0] + contacts.left_hand[0] + contacts.right_hand[0]) / 3.0,
-                (contacts.pelvis[1] + contacts.left_hand[1] + contacts.right_hand[1]) / 3.0,
-                (contacts.pelvis[2] + contacts.left_hand[2] + contacts.right_hand[2]) / 3.0,
-            ]
+            (contacts.pelvis + contacts.left_hand + contacts.right_hand) / 3.0
         } else {
-            let pelvis = posed.map_or([0.0; 3], |posed| posed.pelvis);
-            [
-                pelvis[0],
-                pelvis[1] + accent.bob + SKI_CLOSEUP_CHEST,
-                pelvis[2] + accent.surge,
-            ]
+            let pelvis = posed.map_or(DVec3::ZERO, |posed| posed.pelvis);
+            DVec3::new(
+                pelvis.x,
+                pelvis.y + accent.bob + SKI_CLOSEUP_CHEST,
+                pelvis.z + accent.surge,
+            )
         };
         let (camera_position, camera_aim, camera_fov) =
             if self.blade_camera && sport == Sport::Rower {
@@ -1435,10 +1423,8 @@ impl ReplayBackend {
             } else {
                 (self.camera.position, self.camera.aim, self.camera.fov)
             };
-        for i in 0..3 {
-            f[frame::CAMERA_POSITION + i] = camera_position[i] as f32;
-            f[frame::CAMERA_AIM + i] = camera_aim[i] as f32;
-        }
+        write_vec3(f, frame::CAMERA_POSITION, camera_position);
+        write_vec3(f, frame::CAMERA_AIM, camera_aim);
         f[frame::CAMERA_FOV] = camera_fov as f32;
         self.mirror_camera = if sport == Sport::Rower {
             mirror_view(camera_position, camera_aim, camera_fov, self.aspect).to_vec()
@@ -1639,16 +1625,12 @@ impl ReplayBackend {
     }
 }
 
-fn write_quat(frame: &mut [f32], at: usize, q: [f64; 4]) {
-    for i in 0..4 {
-        frame[at + i] = q[i] as f32;
-    }
+fn write_quat(frame: &mut [f32], at: usize, q: DQuat) {
+    frame[at..at + 4].copy_from_slice(&q.as_quat().to_array());
 }
 
-fn write_vec3(frame: &mut [f32], at: usize, v: [f64; 3]) {
-    for i in 0..3 {
-        frame[at + i] = v[i] as f32;
-    }
+fn write_vec3(frame: &mut [f32], at: usize, v: DVec3) {
+    frame[at..at + 3].copy_from_slice(&v.as_vec3().to_array());
 }
 
 // Manual registration keeps the `RowPlay` URI (docs/qt-bridges-notes.md).
@@ -1885,7 +1867,9 @@ mod tests {
         fresh.load_workout(1001);
         fresh.set_viewport(1300.0, 1000.0);
         fresh.load_ghost(1002);
-        for (axis, (placed, resized)) in fresh.camera.position.iter().zip(at_1_3).enumerate() {
+        let placed_axes = fresh.camera.position.to_array();
+        for (axis, (placed, resized)) in placed_axes.into_iter().zip(at_1_3.to_array()).enumerate()
+        {
             assert!(
                 (placed - resized).abs() < 1e-9,
                 "axis {axis}: {placed} vs {resized}"
@@ -2168,7 +2152,7 @@ mod tests {
     /// surge, course placement.
     #[test]
     fn the_blade_camera_frames_both_blades_through_the_stroke() {
-        use rowplay_core::replay::vector::{cross, dot, normalize as unit, sub};
+        use glam::{DVec3, Quat, Vec3};
         // The narrowest capture viewport (1200 × 752) has an aspect of 1.6.
         // The top edge of the HUD card is at NDC y = −0.67 there.
         const ASPECT: f64 = 1.5;
@@ -2184,45 +2168,38 @@ mod tests {
             replay.seek(fraction);
             replay.set_blade_camera(true);
             let pack = replay.frame.clone();
-            let vec3 = |at: usize| {
-                [
-                    f64::from(pack[at]),
-                    f64::from(pack[at + 1]),
-                    f64::from(pack[at + 2]),
-                ]
-            };
+            let vec3 = |at: usize| Vec3::from_slice(&pack[at..at + 3]).as_dvec3();
+            let quat = |at: usize| Quat::from_slice(&pack[at..at + 4]).as_dquat();
             let eye = vec3(frame::CAMERA_POSITION);
             let aim = vec3(frame::CAMERA_AIM);
             let half = (f64::from(pack[frame::CAMERA_FOV]) / 2.0)
                 .to_radians()
                 .tan();
-            let course_yaw: [f64; 4] =
-                std::array::from_fn(|i| f64::from(pack[frame::COURSE_YAW + i]));
-            let hull_roll: [f64; 4] =
-                std::array::from_fn(|i| f64::from(pack[frame::ACCENT_ROLL + i]));
-            let forward = unit(sub(aim, eye));
-            let right = unit(cross(forward, [0.0, 1.0, 0.0]));
-            let up = cross(right, forward);
+            let course_yaw = quat(frame::COURSE_YAW);
+            let hull_roll = quat(frame::ACCENT_ROLL);
+            let forward = (aim - eye).normalize_or_zero();
+            let right = forward.cross(DVec3::Y).normalize_or_zero();
+            let up = right.cross(forward);
             for (side, at) in [
                 ("left", frame::EQ_BLADE_LEFT),
                 ("right", frame::EQ_BLADE_RIGHT),
             ] {
                 let rolled = rowplay_viewmodel::replay::equipment::rotate_vec(hull_roll, vec3(at));
-                let accented = [
-                    rolled[0],
-                    rolled[1] + f64::from(pack[frame::ACCENT_BOB]),
-                    rolled[2] + f64::from(pack[frame::ACCENT_SURGE]),
-                ];
+                let accented = DVec3::new(
+                    rolled.x,
+                    rolled.y + f64::from(pack[frame::ACCENT_BOB]),
+                    rolled.z + f64::from(pack[frame::ACCENT_SURGE]),
+                );
                 let turned = rowplay_viewmodel::replay::equipment::rotate_vec(course_yaw, accented);
-                let world = [
-                    f64::from(pack[frame::COURSE_X]) + turned[0],
-                    turned[1],
-                    f64::from(pack[frame::COURSE_Z]) + turned[2],
-                ];
-                let offset = sub(world, eye);
-                let depth = dot(offset, forward);
-                let screen_x = dot(offset, right) / (depth * half * ASPECT);
-                let screen_y = dot(offset, up) / (depth * half);
+                let world = DVec3::new(
+                    f64::from(pack[frame::COURSE_X]) + turned.x,
+                    turned.y,
+                    f64::from(pack[frame::COURSE_Z]) + turned.z,
+                );
+                let offset = world - eye;
+                let depth = offset.dot(forward);
+                let screen_x = offset.dot(right) / (depth * half * ASPECT);
+                let screen_y = offset.dot(up) / (depth * half);
                 assert!(
                     depth > 1.0 && screen_x.abs() < 0.9 && screen_y > -0.6 && screen_y < 0.9,
                     "{phase}: the {side} blade projects to ({screen_x:.2}, {screen_y:.2}) at depth {depth:.2} m \
@@ -2394,14 +2371,9 @@ mod tests {
             replay.camera.initialised = false;
             replay.dirty = true;
             replay.advance(0.0);
-            for (axis, (placed, sought)) in replay
-                .camera
-                .position
-                .iter()
-                .chain(&replay.camera.aim)
-                .zip(after_seek.position.iter().chain(&after_seek.aim))
-                .enumerate()
-            {
+            let [placed, sought] = [replay.camera, after_seek]
+                .map(|camera| [camera.position.to_array(), camera.aim.to_array()].concat());
+            for (axis, (placed, sought)) in placed.iter().zip(&sought).enumerate() {
                 assert!(
                     (placed - sought).abs() < 1e-9,
                     "seek to {fraction}, camera component {axis}: {sought} after the seek, \

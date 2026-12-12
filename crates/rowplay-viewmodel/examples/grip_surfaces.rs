@@ -8,7 +8,6 @@
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::{GripShape, section_basis};
-use rowplay_core::replay::vector::{dot, sub};
 use rowplay_viewmodel::replay::athlete::{Side, read_athlete};
 use rowplay_viewmodel::replay::body::athlete_hand_frame;
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
@@ -152,11 +151,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let thumbward = frame.thumbward(side.sign());
                 let centre = frame.channel_centre(grip.surface.radius);
                 let [first, second] = section_basis(centre, thumbward);
-                let palm = sub(frame.palm_contact, centre);
-                let axial = dot(palm, thumbward);
-                let across = sub(palm, thumbward.map(|value| value * axial));
-                let length = dot(across, across).sqrt();
-                let direction = [dot(across, first) / length, dot(across, second) / length];
+                let palm = frame.palm_contact - centre;
+                let axial = palm.dot(thumbward);
+                let across = palm - thumbward * axial;
+                let length = across.length();
+                let direction = [across.dot(first) / length, across.dot(second) / length];
                 println!(
                     "    the palm's station {} mm, its direction across the axis [{:.4}, {:.4}]",
                     mm(axial),

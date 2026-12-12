@@ -6,6 +6,8 @@
 //! the floor, footboard and shoes. The foot target is
 //! `pose::geometry::ROW_FOOT`.
 
+use glam::DVec3;
+
 /// Rubber radius of the scull handle (m). The grip closes on it.
 pub const SCULL_GRIP_RADIUS: f64 = 0.023;
 /// Scull handle length (m).
@@ -56,11 +58,11 @@ pub(crate) const SCULL_SHAFT_DROP: f64 = 0.04;
 /// - Height: [`SEAT_DATUM`] + `GATE_HEIGHT` + `SCULL_SLEEVE_RADIUS` +
 ///   `SCULL_SHAFT_DROP` = 0.3511.
 /// - Fore-aft position: that of the web.
-pub const OARLOCK: [f64; 3] = [
+pub const OARLOCK: DVec3 = DVec3::new(
     0.80,
     SEAT_DATUM + GATE_HEIGHT + SCULL_SLEEVE_RADIUS + SCULL_SHAFT_DROP,
     0.28,
-];
+);
 /// Inboard (m): grip end to the blade side of the collar, which is on the
 /// pin axis. British Rowing: 88–90 cm. The handles overlap by
 /// `2 · 0.88 − 1.60 = 0.16` m (Concept2: 12–20 cm).
@@ -77,7 +79,8 @@ pub(crate) const SCULL_SLEEVE_RADIUS: f64 = 0.0356;
 pub(crate) const SCULL_BLADE_TIP: f64 = 0.245;
 /// Blade leaf origin in the oar frame (m): 0.06 below the pin line, as in
 /// the web. The tip is `SCULL_LENGTH` − [`SCULL_INBOARD`] from the pin.
-pub const BLADE_OFFSET: [f64; 3] = [SCULL_LENGTH - SCULL_INBOARD - SCULL_BLADE_TIP, -0.06, 0.0];
+pub const BLADE_OFFSET: DVec3 =
+    DVec3::new(SCULL_LENGTH - SCULL_INBOARD - SCULL_BLADE_TIP, -0.06, 0.0);
 /// Web pin height (m), the calibration height
 /// of the web oar pitch law. See [`rower_oar_roll`].
 pub(crate) const WEB_OARLOCK_HEIGHT: f64 = 0.51;
@@ -126,8 +129,8 @@ pub(crate) fn rower_blade_height(web_roll: f64) -> f64 {
 #[must_use]
 pub fn rower_oar_roll(web_roll: f64) -> f64 {
     let target = rower_blade_height(web_roll);
-    let (a, b) = (BLADE_OFFSET[0], -BLADE_OFFSET[1]);
-    let lift = OARLOCK[1] - target;
+    let (a, b) = (BLADE_OFFSET.x, -BLADE_OFFSET.y);
+    let lift = OARLOCK.y - target;
     clamp(lift / a.hypot(b), -1.0, 1.0).asin() - b.atan2(a)
 }
 
@@ -161,7 +164,7 @@ fn clamp(value: f64, min: f64, max: f64) -> f64 {
 #[must_use]
 #[allow(clippy::too_many_arguments)]
 pub fn solve_rower_oar_yaw(
-    shoulder: [f64; 3],
+    shoulder: DVec3,
     pin_x: f64,
     pin_y: f64,
     pin_z: f64,
@@ -171,31 +174,24 @@ pub fn solve_rower_oar_yaw(
     preferred_yaw: f64,
     force_reach_boundary: bool,
 ) -> f64 {
-    let pin_delta = [
-        pin_x - shoulder[0],
-        pin_y - shoulder[1],
-        pin_z - shoulder[2],
-    ];
+    let pin_delta = DVec3::new(pin_x, pin_y, pin_z) - shoulder;
     // The Three.js XYZ Euler order sends the oar-local X vector to
     // (cos(roll)cos(yaw), sin(roll), −cos(roll)sin(yaw)).
     let roll_cos = blade_roll.cos();
     let roll_sin = blade_roll.sin();
-    let projected_x = pin_delta[0] * roll_cos;
-    let projected_z = -pin_delta[2] * roll_cos;
+    let projected_x = pin_delta.x * roll_cos;
+    let projected_z = -pin_delta.z * roll_cos;
     let amplitude = projected_x.hypot(projected_z);
     if amplitude < 1e-8 || signed_inboard.abs() < 1e-8 {
         return preferred_yaw;
     }
-    let base_distance_squared = pin_delta[0] * pin_delta[0]
-        + pin_delta[1] * pin_delta[1]
-        + pin_delta[2] * pin_delta[2]
-        + signed_inboard * signed_inboard;
+    let base_distance_squared = pin_delta.length_squared() + signed_inboard * signed_inboard;
     let preferred_distance_squared = base_distance_squared
         + 2.0
             * signed_inboard
             * (projected_x * preferred_yaw.cos()
                 + projected_z * preferred_yaw.sin()
-                + pin_delta[1] * roll_sin);
+                + pin_delta.y * roll_sin);
     if !force_reach_boundary
         && preferred_distance_squared <= requested_reach * requested_reach + 1e-5
     {
@@ -204,7 +200,7 @@ pub fn solve_rower_oar_yaw(
     let cosine = clamp(
         (requested_reach * requested_reach
             - base_distance_squared
-            - 2.0 * signed_inboard * pin_delta[1] * roll_sin)
+            - 2.0 * signed_inboard * pin_delta.y * roll_sin)
             / (2.0 * signed_inboard * amplitude),
         -1.0,
         1.0,
@@ -235,22 +231,15 @@ pub fn solve_rower_oar_yaw(
 /// `B + 2·L·dy·sin r − 2·|L|·hypot(px, pz)`.
 #[must_use]
 pub fn rower_closest_grip_distance(
-    shoulder: [f64; 3],
-    pin: [f64; 3],
+    shoulder: DVec3,
+    pin: DVec3,
     signed_inboard: f64,
     blade_roll: f64,
 ) -> f64 {
-    let delta = [
-        pin[0] - shoulder[0],
-        pin[1] - shoulder[1],
-        pin[2] - shoulder[2],
-    ];
-    let amplitude = (delta[0] * blade_roll.cos()).hypot(delta[2] * blade_roll.cos());
-    let base = delta[0] * delta[0]
-        + delta[1] * delta[1]
-        + delta[2] * delta[2]
-        + signed_inboard * signed_inboard;
-    (base + 2.0 * signed_inboard * delta[1] * blade_roll.sin()
+    let delta = pin - shoulder;
+    let amplitude = (delta.x * blade_roll.cos()).hypot(delta.z * blade_roll.cos());
+    let base = delta.length_squared() + signed_inboard * signed_inboard;
+    (base + 2.0 * signed_inboard * delta.y * blade_roll.sin()
         - 2.0 * signed_inboard.abs() * amplitude)
         .max(0.0)
         .sqrt()
@@ -278,15 +267,15 @@ mod tests {
     #[test]
     fn degenerate_oar_falls_back_to_staged_yaw() {
         assert_eq!(
-            solve_rower_oar_yaw([0.0, 0.0, 0.0], 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, -1.1, false),
+            solve_rower_oar_yaw(DVec3::ZERO, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, -1.1, false),
             -1.1
         );
     }
 
     #[test]
     fn the_closest_grip_distance_is_the_circles_nearest_point() {
-        let shoulder = [0.22, 0.83, -0.40];
-        let pin = [0.88, 0.51, 0.28];
+        let shoulder = DVec3::new(0.22, 0.83, -0.40);
+        let pin = DVec3::new(0.88, 0.51, 0.28);
         for (inboard, roll) in [(-0.82f64, 0.0f64), (-0.82, -0.12), (0.82, 0.07)] {
             let grip = |yaw: f64| {
                 [
@@ -334,8 +323,8 @@ mod tests {
             let want = height(WEB_OARLOCK_HEIGHT, WEB_BLADE_OFFSET, web);
             assert!(want <= RECOVERY_BLADE_CLEARANCE - RECOVERY_BLADE_KNEE);
             let got = height(
-                OARLOCK[1],
-                [BLADE_OFFSET[0], BLADE_OFFSET[1]],
+                OARLOCK.y,
+                [BLADE_OFFSET.x, BLADE_OFFSET.y],
                 rower_oar_roll(web),
             );
             assert!((got - want).abs() < 1e-12, "{web}: {got} {want}");
@@ -343,8 +332,8 @@ mod tests {
         // In the recovery the web leaf is 0.49–0.56 m up. Here: 0.09 m.
         for web in [-0.06, -0.04, -0.02, 0.0] {
             let got = height(
-                OARLOCK[1],
-                [BLADE_OFFSET[0], BLADE_OFFSET[1]],
+                OARLOCK.y,
+                [BLADE_OFFSET.x, BLADE_OFFSET.y],
                 rower_oar_roll(web),
             );
             assert!(
@@ -420,7 +409,7 @@ mod tests {
     fn reachable_staged_yaw_passes_through() {
         // The shoulder is at the pin with a large reach: the staged yaw stays.
         let yaw = solve_rower_oar_yaw(
-            [0.88, 0.51, 0.28],
+            DVec3::new(0.88, 0.51, 0.28),
             0.88,
             0.51,
             0.28,

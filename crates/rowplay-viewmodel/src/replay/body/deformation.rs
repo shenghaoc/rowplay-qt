@@ -16,13 +16,12 @@
 //!
 //! A turn of the bone about its length does not change a weight.
 
-use rowplay_core::replay::vector::{dot, length, scale};
+use glam::{DQuat, DVec3};
 
 use super::super::athlete::{Athlete, BoneRole, Limb, Side};
 use super::super::equipment::rotate_vec;
 use super::super::frame;
 use super::{BONES, BodyError, BodySolver, Deformation, JointPose};
-use rowplay_core::replay::vector::quat_slerp;
 
 /// The input that gives the weight of one corrective shape.
 #[derive(Debug, Clone, Copy)]
@@ -31,9 +30,9 @@ enum Driver {
     Hinge {
         bone: BoneRole,
         /// Unit vector from the joint to its parent, in the parent's space.
-        upper: [f64; 3],
+        upper: DVec3,
         /// Unit vector from the joint to its child, in the joint's space.
-        lower: [f64; 3],
+        lower: DVec3,
         /// The included angle at rest and at the key in radians.
         rest: f64,
         key: f64,
@@ -42,9 +41,9 @@ enum Driver {
     Ball {
         bone: BoneRole,
         /// Unit vector along the bone, in the joint's space.
-        along: [f64; 3],
+        along: DVec3,
         /// Unit direction of the bone at the key, in the parent's space.
-        key: [f64; 3],
+        key: DVec3,
         /// Angle of the rest pose from the key in radians.
         rest: f64,
     },
@@ -52,12 +51,12 @@ enum Driver {
 
 /// Returns the included angle of a hinge in radians for the joint rotation
 /// `rotation`. π is straight.
-fn included(upper: [f64; 3], lower: [f64; 3], rotation: [f64; 4]) -> f64 {
+fn included(upper: DVec3, lower: DVec3, rotation: DQuat) -> f64 {
     between(upper, rotate_vec(rotation, lower))
 }
 
-fn between(a: [f64; 3], b: [f64; 3]) -> f64 {
-    dot(a, b).clamp(-1.0, 1.0).acos()
+fn between(a: DVec3, b: DVec3) -> f64 {
+    a.dot(b).clamp(-1.0, 1.0).acos()
 }
 
 impl Driver {
@@ -103,7 +102,7 @@ impl Drivers {
         let Some(keys) = athlete.corrective_keys else {
             return Ok(Self(None));
         };
-        let unit = |v: [f64; 3]| scale(v, 1.0 / length(v));
+        let unit = |v: DVec3| v * (1.0 / v.length());
         let mut drivers = Vec::with_capacity(frame::CORRECTIVE_COUNT);
         // Frame order: elbows, knees, wrists, shoulders, left first.
         let shapes = [
@@ -121,7 +120,7 @@ impl Drivers {
                     BodyError::CorrectiveKey(format!("{}: {reason}", frame::CORRECTIVE_NAMES[at]))
                 };
                 let driver = if let Some(child) = child {
-                    let upper = unit(scale(rest[bone.index()].translation, -1.0));
+                    let upper = unit(rest[bone.index()].translation * -1.0);
                     let lower = unit(rest[BoneRole::sided(side, child).index()].translation);
                     let angle = |rotation| included(upper, lower, rotation);
                     let (rest, key) = (angle(rest[bone.index()].rotation), angle(key));
@@ -173,11 +172,10 @@ impl BodySolver {
         Deformation {
             correctives,
             shoulder_halves: [BoneRole::LeftUpperArm, BoneRole::RightUpperArm].map(|arm| {
-                quat_slerp(
-                    self.rest[arm.index()].rotation,
-                    locals[arm.index()].rotation,
-                    0.5,
-                )
+                self.rest[arm.index()]
+                    .rotation
+                    .slerp(locals[arm.index()].rotation, 0.5)
+                    .normalize()
             }),
         }
     }
@@ -190,7 +188,7 @@ mod tests {
 
     const EXACT: f64 = 1e-12;
 
-    fn turned(bone: BoneRole, rotation: [f64; 4]) -> [JointPose; BONES] {
+    fn turned(bone: BoneRole, rotation: DQuat) -> [JointPose; BONES] {
         let mut locals = [JointPose::REST; BONES];
         locals[bone.index()].rotation = rotation;
         locals
@@ -203,12 +201,12 @@ mod tests {
         let bone = BoneRole::LeftForearm;
         let driver = Driver::Hinge {
             bone,
-            upper: [0.0, -1.0, 0.0],
-            lower: [0.0, 1.0, 0.0],
+            upper: DVec3::NEG_Y,
+            lower: DVec3::Y,
             rest: std::f64::consts::PI - 0.2,
             key: std::f64::consts::PI - 1.2,
         };
-        let weight = |bend| driver.weight(&turned(bone, axis_angle([1.0, 0.0, 0.0], bend)));
+        let weight = |bend| driver.weight(&turned(bone, axis_angle(DVec3::X, bend)));
         // (0.7 − 0.2) / (1.2 − 0.2) = 0.5.
         assert!((weight(0.7) - 0.5).abs() < EXACT);
         assert!(weight(0.2).abs() < EXACT);
@@ -216,10 +214,7 @@ mod tests {
         assert!(weight(0.0).abs() < EXACT);
         assert!((weight(2.0) - 1.0).abs() < EXACT);
         // A turn about the length of the bone does not change the angle.
-        let twisted = super::super::quat_mul(
-            axis_angle([1.0, 0.0, 0.0], 0.7),
-            axis_angle([0.0, 1.0, 0.0], 1.0),
-        );
+        let twisted = super::super::quat_mul(axis_angle(DVec3::X, 0.7), axis_angle(DVec3::Y, 1.0));
         assert!((driver.weight(&turned(bone, twisted)) - 0.5).abs() < EXACT);
     }
 
@@ -230,25 +225,22 @@ mod tests {
         let bone = BoneRole::LeftHand;
         let driver = Driver::Ball {
             bone,
-            along: [0.0, 1.0, 0.0],
-            key: [-1.0_f64.sin(), 1.0_f64.cos(), 0.0],
+            along: DVec3::Y,
+            key: DVec3::new(-1.0_f64.sin(), 1.0_f64.cos(), 0.0),
             rest: 1.0,
         };
         let weight = |axis, angle| driver.weight(&turned(bone, axis_angle(axis, angle)));
-        assert!((weight([0.0, 0.0, 1.0], 0.25) - 0.25).abs() < EXACT);
-        assert!(weight([0.0, 0.0, 1.0], 0.0).abs() < EXACT);
-        assert!((weight([0.0, 0.0, 1.0], 1.0) - 1.0).abs() < EXACT);
+        assert!((weight(DVec3::Z, 0.25) - 0.25).abs() < EXACT);
+        assert!(weight(DVec3::Z, 0.0).abs() < EXACT);
+        assert!((weight(DVec3::Z, 1.0) - 1.0).abs() < EXACT);
         // The same distance after the key gives the same weight.
-        assert!((weight([0.0, 0.0, 1.0], 1.75) - 0.25).abs() < EXACT);
+        assert!((weight(DVec3::Z, 1.75) - 0.25).abs() < EXACT);
         // The opposite direction, or a different axis (1.27 from the key),
         // is farther from the key than the rest pose.
-        assert!(weight([0.0, 0.0, 1.0], -0.5).abs() < EXACT);
-        assert!(weight([1.0, 0.0, 0.0], 1.0).abs() < EXACT);
+        assert!(weight(DVec3::Z, -0.5).abs() < EXACT);
+        assert!(weight(DVec3::X, 1.0).abs() < EXACT);
         // A turn about the length of the bone changes nothing.
-        let twisted = super::super::quat_mul(
-            axis_angle([0.0, 0.0, 1.0], 0.25),
-            axis_angle([0.0, 1.0, 0.0], 2.0),
-        );
+        let twisted = super::super::quat_mul(axis_angle(DVec3::Z, 0.25), axis_angle(DVec3::Y, 2.0));
         assert!((driver.weight(&turned(bone, twisted)) - 0.25).abs() < EXACT);
     }
 }

@@ -6,12 +6,11 @@
 //! twist above the limit into the forearm. The view-model supplies the
 //! rest-frame axes of the athlete.
 
-use crate::replay::hand_grip::{
-    HandFrame, Quat, Vec3, add_scaled, axis_angle, cross, dot, length, normalize, quat_inverse,
-    quat_mul, quat_rotate, scale,
-};
+use glam::{DQuat, DVec3};
+
+use crate::replay::hand_grip::HandFrame;
 use crate::replay::joint_angles::{Radians, SwingTwist, swing_components, swing_twist};
-use crate::replay::vector::quat_normalize;
+use crate::replay::vector::{quat_inverse, quat_normalize};
 
 // A budget is the limit before the solver moves twist into the forearm or
 // clamps the swing. It is wider than the published range of motion
@@ -27,22 +26,22 @@ pub(crate) const WRIST_DEVIATION_BUDGET: Radians = Radians::from_degrees(150.0);
 
 /// Returns the shortest-arc rotation from one unit vector to another (three.js
 /// `setFromUnitVectors`, with its fallback axis for opposite vectors).
-fn quat_from_unit_vectors(from: Vec3, to: Vec3) -> Quat {
-    let r = dot(from, to) + 1.0;
-    let axis = cross(from, to);
+fn quat_from_unit_vectors(from: DVec3, to: DVec3) -> DQuat {
+    let r = from.dot(to) + 1.0;
+    let axis = from.cross(to);
     // three.js examines only `r < EPSILON`. But two opposite vectors can
     // give `r` = one ULP of 1 with a zero cross product, which normalises
     // to the identity. Thus a cross product at the rounding level with `r`
     // near zero is also opposite.
-    if r < f64::EPSILON || (r < 1e-6 && dot(axis, axis) < 1e-24) {
+    if r < f64::EPSILON || (r < 1e-6 && axis.dot(axis) < 1e-24) {
         let fallback = if from[0].abs() > from[2].abs() {
-            normalize([-from[1], from[0], 0.0])
+            DVec3::new(-from[1], from[0], 0.0).normalize_or_zero()
         } else {
-            normalize([0.0, -from[2], from[1]])
+            DVec3::new(0.0, -from[2], from[1]).normalize_or_zero()
         };
-        return [fallback[0], fallback[1], fallback[2], 0.0];
+        return DQuat::from_xyzw(fallback[0], fallback[1], fallback[2], 0.0);
     }
-    quat_normalize([axis[0], axis[1], axis[2], r])
+    quat_normalize(DQuat::from_xyzw(axis[0], axis[1], axis[2], r))
 }
 
 /// Orients a hand so that its grip channel goes around the equipment. The
@@ -58,14 +57,14 @@ fn quat_from_unit_vectors(from: Vec3, to: Vec3) -> Quat {
 /// An equipment roll about its axis has no effect.
 #[must_use]
 pub fn orient_hand_with_frame(
-    base: Quat,
+    base: DQuat,
     side: f64,
     radius: f64,
-    shaft_thumbward: Vec3,
-    roll_reference: Vec3,
-    roll_vector_local: Option<Vec3>,
+    shaft_thumbward: DVec3,
+    roll_reference: DVec3,
+    roll_vector_local: Option<DVec3>,
     frame: HandFrame,
-) -> Quat {
+) -> DQuat {
     orient_to_channel(
         base,
         frame.thumbward(side),
@@ -77,35 +76,35 @@ pub fn orient_hand_with_frame(
 }
 
 fn orient_to_channel(
-    base: Quat,
-    thumbward: Vec3,
-    channel: Vec3,
-    shaft_thumbward: Vec3,
-    roll_reference: Vec3,
-    roll_vector_local: Option<Vec3>,
-) -> Quat {
+    base: DQuat,
+    thumbward: DVec3,
+    channel: DVec3,
+    shaft_thumbward: DVec3,
+    roll_reference: DVec3,
+    roll_vector_local: Option<DVec3>,
+) -> DQuat {
     let mut hand = base;
-    let axis = quat_rotate(hand, thumbward);
-    let target = normalize(shaft_thumbward);
-    hand = quat_mul(quat_from_unit_vectors(axis, target), hand);
+    let axis = hand * thumbward;
+    let target = shaft_thumbward.normalize_or_zero();
+    hand = quat_from_unit_vectors(axis, target) * hand;
 
     let mut local = match roll_vector_local {
-        Some(vector) => normalize(vector),
-        None => normalize(channel),
+        Some(vector) => vector.normalize_or_zero(),
+        None => channel.normalize_or_zero(),
     };
-    local = quat_rotate(hand, local);
-    let mut reference = normalize(roll_reference);
-    local = add_scaled(local, target, -dot(local, target));
-    reference = add_scaled(reference, target, -dot(reference, target));
-    if dot(local, local) > 1e-8 && dot(reference, reference) > 1e-8 {
-        local = normalize(local);
-        reference = normalize(reference);
-        let cosine = dot(local, reference).clamp(-1.0, 1.0);
+    local = hand * local;
+    let mut reference = roll_reference.normalize_or_zero();
+    local = local + target * (-local.dot(target));
+    reference = reference + target * (-reference.dot(target));
+    if local.dot(local) > 1e-8 && reference.dot(reference) > 1e-8 {
+        local = local.normalize_or_zero();
+        reference = reference.normalize_or_zero();
+        let cosine = local.dot(reference).clamp(-1.0, 1.0);
         // The two vectors are perpendicular to the shaft, thus their signed
         // angle is an axial roll. `atan2` keeps the 180° case on the shaft
         // axis, where a unit-vector swing has no unique axis.
-        let sine = dot(cross(local, reference), target);
-        hand = quat_mul(axis_angle(target, sine.atan2(cosine)), hand);
+        let sine = local.cross(reference).dot(target);
+        hand = DQuat::from_axis_angle(target.normalize_or_zero(), sine.atan2(cosine)) * hand;
     }
     hand
 }
@@ -114,54 +113,54 @@ fn orient_to_channel(
 /// The rotation is about the palm normal.
 #[must_use]
 pub fn refine_grip_tilt_with_frame(
-    hand: Quat,
+    hand: DQuat,
     frame: HandFrame,
-    forearm_dir: Vec3,
+    forearm_dir: DVec3,
     comfort: f64,
     max_tilt: f64,
     strength: f64,
-) -> Quat {
+) -> DQuat {
     let Some(angle) = grip_tilt_angle(hand, frame, forearm_dir) else {
         return hand;
     };
-    let normal = normalize(quat_rotate(hand, frame.palm_normal));
+    let normal = (hand * frame.palm_normal).normalize_or_zero();
     let excess = (angle.abs() - comfort).max(0.0);
     let clamped = angle.signum() * excess.min(max_tilt) * strength.clamp(0.0, 1.0);
     if clamped.abs() < 1e-6 {
         return hand;
     }
-    quat_mul(axis_angle(normal, clamped), hand)
+    DQuat::from_axis_angle(normal.normalize_or_zero(), clamped) * hand
 }
 
 /// Returns the signed angle in the palm plane from the hand long axis to
 /// the forearm. `None` if a projection is zero. Wraps at ±π.
 #[must_use]
-pub fn grip_tilt_angle(hand: Quat, frame: HandFrame, forearm_dir: Vec3) -> Option<f64> {
-    let normal = normalize(quat_rotate(hand, frame.palm_normal));
-    let mut long = quat_rotate(hand, frame.long_axis);
-    long = add_scaled(long, normal, -dot(long, normal));
-    let mut forearm = add_scaled(forearm_dir, normal, -dot(forearm_dir, normal));
-    if dot(long, long) < 1e-8 || dot(forearm, forearm) < 1e-6 {
+pub fn grip_tilt_angle(hand: DQuat, frame: HandFrame, forearm_dir: DVec3) -> Option<f64> {
+    let normal = (hand * frame.palm_normal).normalize_or_zero();
+    let mut long = hand * frame.long_axis;
+    long = long + normal * (-long.dot(normal));
+    let mut forearm = forearm_dir + normal * (-forearm_dir.dot(normal));
+    if long.dot(long) < 1e-8 || forearm.dot(forearm) < 1e-6 {
         return None;
     }
-    long = normalize(long);
-    forearm = normalize(forearm);
-    Some(dot(cross(long, forearm), normal).atan2(dot(long, forearm)))
+    long = long.normalize_or_zero();
+    forearm = forearm.normalize_or_zero();
+    Some(long.cross(forearm).dot(normal).atan2(long.dot(forearm)))
 }
 
 /// Rest frame of a wrist-budget solve, in the forearm-local frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WristRest {
     /// Rest orientation of the hand.
-    pub hand_rest: Quat,
+    pub hand_rest: DQuat,
     /// Bone axis: the twist axis.
-    pub bone_axis_local: Vec3,
+    pub bone_axis_local: DVec3,
     /// Forearm long axis.
-    pub forearm_axis_local: Vec3,
+    pub forearm_axis_local: DVec3,
     /// Curl axis: the flexion axis.
-    pub flex_axis_local: Vec3,
+    pub flex_axis_local: DVec3,
     /// Deviation axis.
-    pub deviation_axis_local: Vec3,
+    pub deviation_axis_local: DVec3,
 }
 
 /// Wrist metrics after a constrained solve (rad).
@@ -187,9 +186,9 @@ pub struct WristMetrics {
 pub struct WristSolve {
     /// Constrained local orientation of the hand, with the inverse forearm
     /// rotation applied.
-    pub effector: Quat,
+    pub effector: DQuat,
     /// Axial rotation for the forearm (`middle * twist`).
-    pub forearm_twist: Quat,
+    pub forearm_twist: DQuat,
     /// True if the forearm takes a rotation.
     pub redistributed: bool,
     /// Metrics.
@@ -203,9 +202,9 @@ pub struct WristSolve {
 /// budget is clamped: anatomy has priority over the channel alignment.
 /// Returns `None` if the result is not finite.
 #[must_use]
-pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest) -> Option<WristSolve> {
+pub fn constrain_wrist_frame(effector: DQuat, rest: &WristRest) -> Option<WristSolve> {
     // Deviation from rest in the forearm frame: current = D · rest.
-    let delta = quat_mul(effector, quat_inverse(rest.hand_rest));
+    let delta = effector * quat_inverse(rest.hand_rest);
     let SwingTwist {
         twist: twist_angle,
         swing,
@@ -215,12 +214,12 @@ pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest) -> Option<WristSo
     let kept_twist = twist_angle.clamp(-twist_budget, twist_budget);
     let excess = twist_angle - kept_twist;
     let redistributed = excess.abs() > 1e-5;
-    let forearm_twist = axis_angle(rest.forearm_axis_local, excess);
+    let forearm_twist = DQuat::from_axis_angle(rest.forearm_axis_local.normalize_or_zero(), excess);
     // The forearm long axis goes through the elbow and the wrist. Thus this
     // rotation pair keeps the world grip frame bit-exact.
     let mut constrained = effector;
     if redistributed {
-        constrained = quat_mul(quat_inverse(forearm_twist), effector);
+        constrained = quat_inverse(forearm_twist) * effector;
     }
 
     let (flexion, deviation) =
@@ -231,25 +230,23 @@ pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest) -> Option<WristSo
     if clamped_swing > 1e-5 {
         // This replaces the opposite rotation above, thus apply the forearm
         // rotation again.
-        let axis = add_scaled(
-            scale(rest.flex_axis_local, kept_flexion),
-            rest.deviation_axis_local,
-            kept_deviation,
-        );
-        let kept_angle = length(axis);
+        let axis =
+            (rest.flex_axis_local * kept_flexion) + rest.deviation_axis_local * kept_deviation;
+        let kept_angle = axis.length();
         let kept_swing = if kept_angle > 1e-7 {
-            axis_angle(scale(axis, 1.0 / kept_angle), kept_angle)
+            DQuat::from_axis_angle((axis * (1.0 / kept_angle)).normalize_or_zero(), kept_angle)
         } else {
-            [0.0, 0.0, 0.0, 1.0]
+            DQuat::IDENTITY
         };
-        let kept_twist_quat = axis_angle(rest.bone_axis_local, kept_twist);
-        constrained = quat_mul(quat_mul(kept_swing, kept_twist_quat), rest.hand_rest);
+        let kept_twist_quat =
+            DQuat::from_axis_angle(rest.bone_axis_local.normalize_or_zero(), kept_twist);
+        constrained = (kept_swing * kept_twist_quat) * rest.hand_rest;
         if redistributed {
-            constrained = quat_mul(quat_inverse(forearm_twist), constrained);
+            constrained = quat_inverse(forearm_twist) * constrained;
         }
     }
 
-    if !constrained.iter().all(|c| c.is_finite()) || !forearm_twist.iter().all(|c| c.is_finite()) {
+    if !constrained.is_finite() || !forearm_twist.is_finite() {
         return None;
     }
     Some(WristSolve {
@@ -271,11 +268,10 @@ pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest) -> Option<WristSo
 mod tests {
     use super::*;
     use crate::replay::hand_grip::test_frame;
-    use crate::replay::vector::quat_dot;
 
     /// Shortest-arc angle between two orientations.
-    fn quat_angle(left: Quat, right: Quat) -> f64 {
-        2.0 * quat_dot(left, right).abs().clamp(-1.0, 1.0).acos()
+    fn quat_angle(left: DQuat, right: DQuat) -> f64 {
+        2.0 * left.dot(right).abs().clamp(-1.0, 1.0).acos()
     }
 
     /// The right scull hand requests a half turn on each RowErg frame, and
@@ -283,32 +279,32 @@ mod tests {
     /// Without the cross-product condition this sweep fails.
     #[test]
     fn opposite_unit_vectors_take_a_half_turn_whatever_their_rounding() {
-        let opposite = |base: Quat| {
-            let from = quat_rotate(base, [1.0, 0.0, 0.0]);
-            let to = normalize(quat_rotate(base, [-1.0, 0.0, 0.0]));
-            let turned = quat_rotate(quat_from_unit_vectors(from, to), from);
-            dot(turned, to)
+        let opposite = |base: DQuat| {
+            let from = base * DVec3::X;
+            let to = (base * DVec3::NEG_X).normalize_or_zero();
+            let turned = quat_from_unit_vectors(from, to) * from;
+            turned.dot(to)
         };
         for step in 0..=200_000 {
             let yaw = -0.6 + 1.2 * f64::from(step) / 200_000.0;
-            let aligned = opposite(axis_angle([0.0, 1.0, 0.0], yaw));
+            let aligned = opposite(DQuat::from_axis_angle(DVec3::Y, yaw));
             assert!(aligned > 1.0 - 1e-12, "yaw {yaw}: {aligned}");
         }
     }
 
     const SCULL_RADIUS: f64 = 0.023;
 
-    fn shaft() -> Vec3 {
-        normalize([0.2, 0.05, 0.97])
+    fn shaft() -> DVec3 {
+        DVec3::new(0.2, 0.05, 0.97).normalize_or_zero()
     }
 
-    fn roll() -> Vec3 {
-        normalize([0.1, -1.0, 0.05])
+    fn roll() -> DVec3 {
+        DVec3::new(0.1, -1.0, 0.05).normalize_or_zero()
     }
 
-    fn orient() -> Quat {
+    fn orient() -> DQuat {
         orient_hand_with_frame(
-            [0.0, 0.0, 0.0, 1.0],
+            DQuat::IDENTITY,
             1.0,
             SCULL_RADIUS,
             shaft(),
@@ -320,25 +316,25 @@ mod tests {
 
     #[test]
     fn curl_axis_lands_on_the_shaft() {
-        let applied = quat_rotate(orient(), test_frame(1.0).thumbward(1.0));
-        assert!(dot(applied, shaft()) > 0.9999);
+        let applied = orient() * test_frame(1.0).thumbward(1.0);
+        assert!(applied.dot(shaft()) > 0.9999);
     }
 
     #[test]
     fn channel_sits_on_the_requested_side() {
-        let mut channel = quat_rotate(orient(), test_frame(1.0).channel_centre(SCULL_RADIUS));
+        let mut channel = orient() * test_frame(1.0).channel_centre(SCULL_RADIUS);
         let shaft_dir = shaft();
-        channel = normalize(add_scaled(channel, shaft_dir, -dot(channel, shaft_dir)));
+        channel = (channel + shaft_dir * (-channel.dot(shaft_dir))).normalize_or_zero();
         let mut reference = roll();
-        reference = normalize(add_scaled(reference, shaft_dir, -dot(reference, shaft_dir)));
-        assert!(dot(channel, reference) > 0.9999);
+        reference = (reference + shaft_dir * (-reference.dot(shaft_dir))).normalize_or_zero();
+        assert!(channel.dot(reference) > 0.9999);
     }
 
     #[test]
     fn equipment_roll_cancels_about_the_shaft() {
         let squared = orient();
         let feathered = orient_hand_with_frame(
-            axis_angle(shaft(), 0.72),
+            DQuat::from_axis_angle(shaft().normalize_or_zero(), 0.72),
             1.0,
             SCULL_RADIUS,
             shaft(),
@@ -346,24 +342,24 @@ mod tests {
             None,
             test_frame(1.0),
         );
-        assert!(quat_dot(squared, feathered).abs() > 1.0 - 1e-9);
+        assert!(squared.dot(feathered).abs() > 1.0 - 1e-9);
     }
 
     #[test]
     fn orientation_is_deterministic() {
         let (first, second) = (orient(), orient());
-        assert!(quat_dot(first, second).abs() > 1.0 - 1e-12);
+        assert!(first.dot(second).abs() > 1.0 - 1e-12);
     }
 
     #[test]
     fn opposite_roll_keeps_shaft_alignment() {
         let aligned = quat_from_unit_vectors(test_frame(1.0).thumbward(1.0), shaft());
-        let mut channel = quat_rotate(aligned, test_frame(1.0).channel_centre(SCULL_RADIUS));
+        let mut channel = aligned * test_frame(1.0).channel_centre(SCULL_RADIUS);
         let shaft_dir = shaft();
-        channel = normalize(add_scaled(channel, shaft_dir, -dot(channel, shaft_dir)));
-        let opposite = scale(channel, -1.0);
+        channel = (channel + shaft_dir * (-channel.dot(shaft_dir))).normalize_or_zero();
+        let opposite = channel * -1.0;
         let solved = orient_hand_with_frame(
-            [0.0, 0.0, 0.0, 1.0],
+            DQuat::IDENTITY,
             1.0,
             SCULL_RADIUS,
             shaft_dir,
@@ -371,42 +367,33 @@ mod tests {
             None,
             test_frame(1.0),
         );
-        let applied_axis = quat_rotate(solved, test_frame(1.0).thumbward(1.0));
-        let mut applied_channel = quat_rotate(solved, test_frame(1.0).channel_centre(SCULL_RADIUS));
-        applied_channel = normalize(add_scaled(
-            applied_channel,
-            shaft_dir,
-            -dot(applied_channel, shaft_dir),
-        ));
-        assert!(dot(applied_axis, shaft_dir) > 0.9999);
-        assert!(dot(applied_channel, opposite) > 0.9999);
+        let applied_axis = solved * test_frame(1.0).thumbward(1.0);
+        let mut applied_channel = solved * test_frame(1.0).channel_centre(SCULL_RADIUS);
+        applied_channel =
+            (applied_channel + shaft_dir * (-applied_channel.dot(shaft_dir))).normalize_or_zero();
+        assert!(applied_axis.dot(shaft_dir) > 0.9999);
+        assert!(applied_channel.dot(opposite) > 0.9999);
     }
 
     #[test]
     fn tilt_relief_preserves_palm_facing() {
         let before = test_frame(1.0).palm_normal;
-        let solved = refine_grip_tilt_with_frame(
-            [0.0, 0.0, 0.0, 1.0],
-            test_frame(1.0),
-            [0.0, 1.0, 0.0],
-            0.0,
-            0.3,
-            1.0,
-        );
-        assert!(quat_angle(solved, [0.0, 0.0, 0.0, 1.0]) > 0.0);
-        let after = quat_rotate(solved, test_frame(1.0).palm_normal);
+        let solved =
+            refine_grip_tilt_with_frame(DQuat::IDENTITY, test_frame(1.0), DVec3::Y, 0.0, 0.3, 1.0);
+        assert!(quat_angle(solved, DQuat::IDENTITY) > 0.0);
+        let after = solved * test_frame(1.0).palm_normal;
         // Limit the cosine, not the `acos` angle: near 1, `acos` makes 1-ULP
         // noise into approximately 1e-8 rad.
-        assert!(dot(before, after) > 1.0 - 1e-12);
+        assert!(before.dot(after) > 1.0 - 1e-12);
     }
 
     fn rest_frame() -> WristRest {
         WristRest {
-            hand_rest: [0.0, 0.0, 0.0, 1.0],
-            bone_axis_local: [0.0, 1.0, 0.0],
-            forearm_axis_local: [0.0, 1.0, 0.0],
-            flex_axis_local: [1.0, 0.0, 0.0],
-            deviation_axis_local: [0.0, 0.0, 1.0],
+            hand_rest: DQuat::IDENTITY,
+            bone_axis_local: DVec3::Y,
+            forearm_axis_local: DVec3::Y,
+            flex_axis_local: DVec3::X,
+            deviation_axis_local: DVec3::Z,
         }
     }
 
@@ -414,7 +401,7 @@ mod tests {
     fn twist_beyond_budget_moves_into_the_forearm() {
         // 100° of twist: the wrist keeps 75°, the forearm takes 25°.
         let rest = rest_frame();
-        let effector = axis_angle([0.0, 1.0, 0.0], 100.0 * std::f64::consts::PI / 180.0);
+        let effector = DQuat::from_axis_angle(DVec3::Y, 100.0 * std::f64::consts::PI / 180.0);
         let solved = constrain_wrist_frame(effector, &rest).expect("finite");
         assert!(solved.redistributed);
         assert!((solved.metrics.twist - WRIST_TWIST_BUDGET.0).abs() < 1e-9);
@@ -425,11 +412,16 @@ mod tests {
     #[test]
     fn in_budget_pose_passes_through_untouched() {
         let rest = rest_frame();
-        let effector = axis_angle([0.0, 1.0, 0.0], 0.3);
+        let effector = DQuat::from_axis_angle(DVec3::Y, 0.3);
         let solved = constrain_wrist_frame(effector, &rest).expect("finite");
         assert!(!solved.redistributed);
-        for (axis, expected) in effector.iter().enumerate() {
-            assert!((solved.effector[axis] - expected).abs() < 1e-12);
+        for (got, want) in solved
+            .effector
+            .to_array()
+            .into_iter()
+            .zip(effector.to_array())
+        {
+            assert!((got - want).abs() < 1e-12);
         }
     }
 
@@ -438,11 +430,11 @@ mod tests {
         // 170° of flexion clamps to the 150° budget. A 55° grip extension does
         // not change.
         let rest = rest_frame();
-        let over = axis_angle([1.0, 0.0, 0.0], 170.0 * std::f64::consts::PI / 180.0);
+        let over = DQuat::from_axis_angle(DVec3::X, 170.0 * std::f64::consts::PI / 180.0);
         let solved = constrain_wrist_frame(over, &rest).expect("finite");
         assert!((solved.metrics.flexion - WRIST_FLEXION_BUDGET.0).abs() < 1e-9);
         assert!(solved.metrics.clamped_swing > 0.0);
-        let healthy = axis_angle([1.0, 0.0, 0.0], 55.0 * std::f64::consts::PI / 180.0);
+        let healthy = DQuat::from_axis_angle(DVec3::X, 55.0 * std::f64::consts::PI / 180.0);
         let kept = constrain_wrist_frame(healthy, &rest).expect("finite");
         assert_eq!(kept.metrics.clamped_swing, 0.0);
     }

@@ -6,6 +6,7 @@
 
 #![warn(clippy::shadow_unrelated)]
 
+use glam::DVec3;
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
 use rowplay_core::replay::rig_pose::solve_rig_pose;
@@ -88,7 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     (None, Some(targets)) => {
                         [targets.contacts.left_hand, targets.contacts.right_hand]
                     }
-                    (None, None) => [[f64::NAN; 3]; 2],
+                    (None, None) => [DVec3::NAN; 2],
                 };
                 let pelvis = targets.map_or(posed.locals[0].translation, |targets| {
                     targets.contacts.pelvis

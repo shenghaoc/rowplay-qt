@@ -8,6 +8,7 @@
 //!
 //! A failure of [`validate_v3`] is an error, not a warning.
 
+use glam::DVec3;
 use gltf::accessor::{DataType, Dimensions};
 use gltf::buffer::Source;
 use gltf::json::validation::Checked;
@@ -784,7 +785,7 @@ fn validate_leaves(
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MeshTriangles {
     /// The vertex positions (m).
-    pub positions: Vec<[f64; 3]>,
+    pub positions: Vec<DVec3>,
     /// The triangles as indices into [`MeshTriangles::positions`].
     pub triangles: Vec<[u32; 3]>,
 }
@@ -851,7 +852,7 @@ pub fn node_triangles(bytes: &[u8], name: &str) -> Result<MeshTriangles, AssetEr
                         xyz[offset + 3],
                     ]))
                 };
-                [read(0), read(4), read(8)]
+                DVec3::new(read(0), read(4), read(8))
             }));
         let count = positions.count;
         let indices: Vec<u32> = match primitive.indices() {
@@ -1570,8 +1571,8 @@ mod tests {
         let (json, bin) = triangle_pack();
         let mesh = node_triangles(&glb_with_bin(&json, &bin), "grip").expect("triangles");
         assert_eq!(mesh.positions.len(), 7);
-        assert_eq!(mesh.positions[3], [1.0, 1.0, 0.0]);
-        assert_eq!(mesh.positions[6], [0.0, 1.0, 2.0]);
+        assert_eq!(mesh.positions[3], DVec3::new(1.0, 1.0, 0.0));
+        assert_eq!(mesh.positions[6], DVec3::new(0.0, 1.0, 2.0));
         // The indices of the second primitive start after the positions of
         // the first.
         assert_eq!(mesh.triangles, vec![[0, 1, 2], [2, 1, 3], [4, 5, 6]]);
