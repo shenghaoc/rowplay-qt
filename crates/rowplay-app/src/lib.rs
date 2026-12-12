@@ -168,6 +168,7 @@ pub fn run() -> ExitCode {
 ///
 /// When a resource bundle does not register, or the services are already
 /// open.
+#[cfg(feature = "quick-test")]
 pub fn set_up_quick_test() {
     use qtbridge::QmlElement;
 
