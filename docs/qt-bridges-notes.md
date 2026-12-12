@@ -430,6 +430,21 @@ three times: the athlete, the ghost and the reflection in the water.
 - Depth fog is `pow(smoothstep(near, far, distance), curve) * density`. Qt
   applies it to materials and not to the sky.
 
+### Scene environment
+
+- `ExtendedSceneEnvironment.ditheringEnabled` removes the bands of the sky
+  gradient in the 8-bit output. On a UHD 630, its GPU time is in the
+  noise of the measurement (from −0.95 ms to +0.23 ms on each sport and
+  tier).
+- `aoEnabled` uses `aoDistance` and `aoSoftness` in scene units, and the
+  defaults are for a scene approximately 100 times larger. The replay keeps
+  ambient occlusion off. With `aoStrength: 60`, `aoDistance: 0.25`,
+  `aoSoftness: 30` and `aoSampleRate: 2`, it adds 4.2 ms to 6.5 ms of GPU
+  time on each sport and tier on a UHD 630. Paused grabs at the chase
+  camera show no contact shadow that a user can see.
+- Measure the GPU time with `View3D.renderStats.lastCompletedGpuTime` and
+  `QSG_RHI_PROFILE=1`. `QSG_INFO=1` logs the adapter.
+
 ### Two views of one scene
 
 The rowing water samples a second `View3D` that imports the same scene.

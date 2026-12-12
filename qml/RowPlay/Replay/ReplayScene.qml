@@ -269,6 +269,9 @@ Item {
                                                  : SceneEnvironment.Medium
             tonemapMode: SceneEnvironment.TonemapModeFilmic
             exposure: 1.0
+            // Dithering removes the bands of the sky gradient in the 8-bit
+            // output.
+            ditheringEnabled: true
             // A light probe with a `SkyMaterial` prevents the draw of the
             // background, also with no image in it (Qt 6.12.1).
             lightProbe: Replay.sportIndex === 0 ? null : skyProbe
@@ -1664,6 +1667,7 @@ Item {
         console.log("replay tier " + tierTag + ": msaa="
                     + scene.environment.antialiasingMode
                     + " aaQuality=" + scene.environment.antialiasingQuality
+                    + " dither=" + scene.environment.ditheringEnabled
                     + " shadow=" + keyLight.castsShadow)
         console.log("replay textures " + sportTag + " " + tierTag + ":", sets.length, "sets",
                     sets.length > 0 ? sets.join(",") : "(none)")
