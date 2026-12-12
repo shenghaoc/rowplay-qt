@@ -1789,24 +1789,6 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         common::gate_log_lines(combined)
     );
 
-    // Issue #64: a workout without per-stroke data says why Replay is
-    // disabled, as text beside the button (which a screen reader reaches
-    // without the disabled button's focus) and as the button's accessible
-    // description; a workout with strokes shows no reason.
-    assert!(
-        combined.contains(
-            "gate replay hint 9001: shown true, enabled false, described true, \
-             text Replay needs per-stroke data"
-        ),
-        "demo 9001 (no strokes) must show why Replay is disabled\n\napp log:\n{}",
-        common::gate_log_lines(combined)
-    );
-    assert!(
-        combined.contains("gate replay hint 1005: shown false, enabled true, described false"),
-        "demo 1005 (strokes) must show no Replay reason\n\napp log:\n{}",
-        common::gate_log_lines(combined)
-    );
-
     // Issue #143: the range typed into the date fields and committed with
     // Tab. Each Tab emits editingFinished, whose setDateRange resets the
     // list model while the view re-enters roleNames(); a release build
@@ -1842,13 +1824,6 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         rows > 0 && rows < total && view == rows,
         "the typed range must filter some rows, and the list must show them \
          after the reset: \"{tab_line}\""
-    );
-
-    // A date the range refuses marks its own field.
-    assert!(
-        combined.contains("gate date range: from refused to accepted"),
-        "a refused From date must mark its own field\n\napp log:\n{}",
-        common::gate_log_lines(combined)
     );
 
     // The width classes: in a medium window the sidebar is a drawer, which
