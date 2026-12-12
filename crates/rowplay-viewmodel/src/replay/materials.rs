@@ -11,9 +11,24 @@
 //! material colour in `qml/`.
 
 /// A material role of the replay renderer. A role serializes as its id, for
-/// example `athlete-skin`, which is the GLB material name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+/// example `athlete-skin`, which is the GLB material name. `<&str>::from` gives
+/// the id and `FromStr` parses it. `VARIANTS` has the V3 roles in pack
+/// order, then the athlete surfaces.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+    strum::VariantArray,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case")]
 pub enum MaterialRole {
     /// V3 `athlete-skin`.
     AthleteSkin,
@@ -47,25 +62,6 @@ pub enum MaterialRole {
     AthleteFaceDetail,
 }
 
-/// All the roles: the V3 roles in pack order, then the athlete surfaces.
-pub const ALL_ROLES: [MaterialRole; 15] = [
-    MaterialRole::AthleteSkin,
-    MaterialRole::AthleteFabric,
-    MaterialRole::AthleteHair,
-    MaterialRole::AthleteFootwear,
-    MaterialRole::EquipmentPainted,
-    MaterialRole::EquipmentDark,
-    MaterialRole::EquipmentLight,
-    MaterialRole::EquipmentMetal,
-    MaterialRole::EquipmentRubber,
-    MaterialRole::EquipmentGrip,
-    MaterialRole::EquipmentTrim,
-    MaterialRole::AthleteShorts,
-    MaterialRole::AthleteTrim,
-    MaterialRole::AthleteEye,
-    MaterialRole::AthleteFaceDetail,
-];
-
 /// The 11 roles that a mesh of the V3 pack can declare.
 #[cfg(test)]
 const V3_ROLES: [MaterialRole; 11] = [
@@ -87,34 +83,6 @@ const V3_ROLES: [MaterialRole; 11] = [
 pub(crate) const GHOST_EQUIPMENT_OPACITY: f32 = 0.45;
 
 impl MaterialRole {
-    /// Parses a `replayMaterialRole` id from a glTF extras string.
-    #[must_use]
-    pub(crate) fn from_id(id: &str) -> Option<Self> {
-        ALL_ROLES.into_iter().find(|role| role.as_id() == id)
-    }
-
-    /// Returns the id, as the packs write it.
-    #[must_use]
-    pub const fn as_id(self) -> &'static str {
-        match self {
-            Self::AthleteSkin => "athlete-skin",
-            Self::AthleteFabric => "athlete-fabric",
-            Self::AthleteHair => "athlete-hair",
-            Self::AthleteFootwear => "athlete-footwear",
-            Self::EquipmentPainted => "equipment-painted",
-            Self::EquipmentDark => "equipment-dark",
-            Self::EquipmentLight => "equipment-light",
-            Self::EquipmentMetal => "equipment-metal",
-            Self::EquipmentRubber => "equipment-rubber",
-            Self::EquipmentGrip => "equipment-grip",
-            Self::EquipmentTrim => "equipment-trim",
-            Self::AthleteShorts => "athlete-shorts",
-            Self::AthleteTrim => "athlete-trim",
-            Self::AthleteEye => "athlete-eye",
-            Self::AthleteFaceDetail => "athlete-face-detail",
-        }
-    }
-
     /// Returns true if a mesh of the V3 rig pack can declare this role.
     #[must_use]
     pub(crate) const fn is_v3(self) -> bool {
@@ -270,21 +238,22 @@ impl RoleSpec {
 mod tests {
     use super::*;
     use crate::replay::glb;
+    use strum::VariantArray as _;
 
     #[test]
     fn ids_round_trip_and_match_the_v3_pack_order() {
         for (role, id) in V3_ROLES.iter().zip(glb::V3_MATERIAL_ROLES) {
-            assert_eq!(role.as_id(), id);
-            assert_eq!(MaterialRole::from_id(id), Some(*role));
+            assert_eq!(<&str>::from(role), id);
+            assert_eq!(id.parse::<MaterialRole>().ok(), Some(*role));
         }
-        assert_eq!(ALL_ROLES.len(), 15);
-        assert!(MaterialRole::from_id("athlete-shorts").is_some());
-        assert!(MaterialRole::from_id("nope").is_none());
+        assert_eq!(MaterialRole::VARIANTS.len(), 15);
+        assert!(("athlete-shorts").parse::<MaterialRole>().ok().is_some());
+        assert!(("nope").parse::<MaterialRole>().ok().is_none());
     }
 
     #[test]
     fn every_role_resolves_to_a_theme_key_or_the_venue_palette() {
-        for role in ALL_ROLES {
+        for &role in MaterialRole::VARIANTS {
             let spec = role.spec();
             assert!(
                 spec.theme_key.is_some() ^ spec.venue,
@@ -304,7 +273,7 @@ mod tests {
             .join("RowPlay")
             .join("Theme.qml");
         let theme = std::fs::read_to_string(&path).expect("Theme.qml");
-        for role in ALL_ROLES {
+        for &role in MaterialRole::VARIANTS {
             let Some(key) = role.spec().theme_key else {
                 continue;
             };
@@ -317,7 +286,7 @@ mod tests {
 
     #[test]
     fn ghosts_keep_the_athlete_opaque() {
-        for role in ALL_ROLES {
+        for &role in MaterialRole::VARIANTS {
             let opacity = role.spec().ghost_opacity(role);
             if matches!(
                 role,
@@ -339,9 +308,9 @@ mod tests {
 
     #[test]
     fn a_role_serialises_as_its_id() {
-        for role in ALL_ROLES {
+        for &role in MaterialRole::VARIANTS {
             let json = serde_json::to_string(&role).expect("serialise");
-            assert_eq!(json, format!("\"{}\"", role.as_id()));
+            assert_eq!(json, format!("\"{}\"", <&str>::from(role)));
             assert_eq!(serde_json::from_str::<MaterialRole>(&json).ok(), Some(role));
         }
     }

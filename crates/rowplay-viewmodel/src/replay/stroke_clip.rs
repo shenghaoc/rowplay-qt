@@ -25,6 +25,7 @@ use glam::{DQuat, DVec3};
 
 use super::athlete::BoneRole;
 use super::glb::{Glb, dense};
+use strum::{EnumCount as _, VariantArray as _};
 
 /// The name prefix of each stroke animation in the athlete GLB.
 pub(crate) const SKIERG_STROKE: &str = "SkiErgStroke";
@@ -32,7 +33,7 @@ pub(crate) const SKIERG_STROKE: &str = "SkiErgStroke";
 /// The extras key of the stroke distance (m).
 const STROKE_METERS: &str = "rowplayStrokeMeters";
 
-const BONES: usize = BoneRole::ALL.len();
+const BONES: usize = BoneRole::COUNT;
 
 /// The `f32` rounding tolerance between the last sample and the first, as
 /// a rotation (radians) or a translation (m).
@@ -86,7 +87,7 @@ const POLE_PIVOT: &str = "rowplayPolePivot";
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ClipSample {
     /// The rotation of each bone as a quaternion `x, y, z, w`, in the order
-    /// of [`BoneRole::ALL`].
+    /// of [`BoneRole::VARIANTS`].
     pub rotations: [DQuat; BONES],
     /// The translation of the hips in the rig frame (m).
     pub hips: DVec3,
@@ -120,7 +121,7 @@ impl StrokeClip {
             return Err("its outputs and its times differ in count".to_owned());
         }
         for rotations in &self.rotations {
-            for (role, q) in BoneRole::ALL.into_iter().zip(rotations) {
+            for (role, q) in BoneRole::VARIANTS.iter().copied().zip(rotations) {
                 let norm = q.length();
                 if !norm.is_finite() || (norm - 1.0).abs() > UNIT {
                     return Err(format!(
@@ -136,7 +137,7 @@ impl StrokeClip {
             return Err("holds a value that is not finite".to_owned());
         }
         let (first, last) = (0, times.len() - 1);
-        for role in BoneRole::ALL {
+        for &role in BoneRole::VARIANTS {
             let angle = angle_between(
                 self.rotations[first][role.index()],
                 self.rotations[last][role.index()],
@@ -175,8 +176,9 @@ impl StrokeClip {
         for channel in animation.channels() {
             let node = channel.target().node();
             let name = node.name().unwrap_or("");
-            let role = BoneRole::ALL
-                .into_iter()
+            let role = BoneRole::VARIANTS
+                .iter()
+                .copied()
                 .find(|role| role.joint_name() == name)
                 .ok_or_else(|| format!("animates {name:?}, which plays no bone role"))?;
             let sampler = channel.sampler();
@@ -235,7 +237,7 @@ impl StrokeClip {
         let times = floats(glb, &accessor, Dimensions::Scalar, "the input")?;
         let hips = hips.ok_or("does not animate the hips' translation")?;
         let mut per_role = Vec::with_capacity(BONES);
-        for role in BoneRole::ALL {
+        for &role in BoneRole::VARIANTS {
             let values = channels[role.index()]
                 .take()
                 .ok_or_else(|| format!("does not animate {}'s rotation", role.joint_name()))?;

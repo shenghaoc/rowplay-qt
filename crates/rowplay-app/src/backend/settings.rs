@@ -22,9 +22,10 @@ use rowplay_platform::token_store::{SecretToken, TokenStore, TokenStoreError};
 use rowplay_platform::workout_cache::WorkoutCache;
 use rowplay_viewmodel::settings::{Language, timezone_matches, timezone_options, unit_options};
 
-use crate::backend::capture_check::{self, CaptureCheck, Rect, Refusal, parse_ppm};
+use crate::backend::capture_check::{self, CaptureCheck, Rect, Refusal, Rgb, parse_ppm};
 use crate::backend::gate::{self, GateProfile, GateWalk};
 use crate::backend::{AppState, trace};
+use strum::VariantArray as _;
 
 /// The ids of the replay quality tiers, in the order of the stored index
 /// `replay_quality` (0 Low, 1 Medium, 2 High, 3 Ultra). `SettingsScreen.qml`
@@ -107,7 +108,7 @@ impl Default for SettingsBackend {
         let state = AppState::get();
         let prefs = state.prefs();
 
-        let languages = Language::all();
+        let languages = Language::VARIANTS;
         let language = Language::from_preference(prefs.language.as_deref());
         let language_index = languages
             .iter()
@@ -167,8 +168,11 @@ impl Default for SettingsBackend {
             reduce_replay_motion: prefs.reduce_replay_motion,
             distance_unit_index: unit_index,
             language_index,
-            language_code: language.as_str().to_owned(),
-            language_codes: languages.iter().map(|l| l.as_str().to_owned()).collect(),
+            language_code: <&str>::from(language).to_owned(),
+            language_codes: languages
+                .iter()
+                .map(|l| <&str>::from(l).to_owned())
+                .collect(),
             language_names: languages.iter().map(|l| l.endonym().to_owned()).collect(),
             unit_labels: unit_options()
                 .iter()
@@ -368,11 +372,11 @@ impl SettingsBackend {
 
     #[qslot]
     fn set_language_index(&mut self, index: i32) {
-        let languages = Language::all();
+        let languages = Language::VARIANTS;
         let Some(language) = languages.get(index as usize) else {
             return;
         };
-        let code = language.as_str();
+        let code = <&str>::from(language);
         self.apply(|prefs| prefs.language = Some(code.to_owned()));
         self.language_index = index;
         code.clone_into(&mut self.language_code);
@@ -703,9 +707,10 @@ fn check_saved_capture(
     let Ok(bytes) = std::fs::read(base.with_extension("ppm")) else {
         return unreadable("its PPM could not be read");
     };
-    let Some(image) = parse_ppm(&bytes) else {
-        return unreadable("its PPM is not an 8-bit P6 image");
+    let Some(decoded) = parse_ppm(&bytes) else {
+        return unreadable("its PPM is not an 8-bit RGB image");
     };
+    let image = Rgb::of(&decoded);
     let [x, y, width, height] = view;
     let Some(rect) = Rect::from_fractions(image.width, image.height, x, y, width, height) else {
         return unreadable("the replay view is outside the capture");
@@ -875,12 +880,12 @@ mod tests {
                 .starts_with("REFUSED replay-row: could not be checked: its PPM could not be read"),
             "a missing PPM"
         );
-        std::fs::write(dir.join("replay-ski.ppm"), b"P3\n1 1\n255\n0 0 0\n").expect("write");
+        std::fs::write(dir.join("replay-ski.ppm"), b"P5\n1 1\n255\n\0").expect("write");
         assert!(
             line("replay-ski", whole).starts_with(
-                "REFUSED replay-ski: could not be checked: its PPM is not an 8-bit P6 image"
+                "REFUSED replay-ski: could not be checked: its PPM is not an 8-bit RGB image"
             ),
-            "a PPM that is not P6"
+            "a grey map"
         );
         std::fs::write(dir.join("replay-bike.ppm"), b"P6\n1 1\n255\n\x10\x20\x30").expect("write");
         assert!(

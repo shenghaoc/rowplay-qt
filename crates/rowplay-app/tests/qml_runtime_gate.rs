@@ -22,6 +22,7 @@ use glam::{DQuat, DVec3};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use rowplay_core::replay::row_equipment::HULL_STERN;
 use rowplay_platform::workout_cache::{SqliteWorkoutCache, WorkoutCache};
+use url::Url;
 
 mod common;
 // The titles of the macOS application menu, as `build.rs` compiles them.
@@ -889,10 +890,13 @@ fn gate_keys_url() -> String {
     file_url(&path, cfg!(windows))
 }
 
-/// The bytes that a path segment of a `file:` URL percent-encodes: all but
+/// The bytes that the path of a `file:` URL percent-encodes: all but `/` and
 /// the `pchar` of RFC 3986. Thus `#`, `?`, `%`, spaces and backslashes of a
-/// checkout path stay path data.
-const FILE_URL_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
+/// checkout path stay path data. The WHATWG path set of `url` is not strict
+/// enough: it leaves `%`, `[`, `]` and `|` as they are, so a `%` in a path
+/// reads back as an escape, and it makes a `\` a separator.
+const FILE_URL_PATH: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'/')
     .remove(b'-')
     .remove(b'.')
     .remove(b'_')
@@ -919,49 +923,14 @@ fn file_url(path: &str, windows: bool) -> String {
     } else {
         path.to_owned()
     };
-    let mut url = String::from("file://");
-    for segment in path.strip_prefix('/').unwrap_or(&path).split('/') {
-        url.push('/');
-        url.extend(utf8_percent_encode(segment, FILE_URL_SEGMENT));
-    }
-    url
+    let path = path.strip_prefix('/').unwrap_or(&path);
+    format!("file:///{}", utf8_percent_encode(path, FILE_URL_PATH))
 }
 
-/// The five URI components of the RFC 3986 Appendix B parser:
-/// `^(([^:/?#]+):)?(//([^/?#]*))?([^?#]*)(\?([^#]*))?(#(.*))?`.
-struct UriParts<'a> {
-    scheme: Option<&'a str>,
-    authority: Option<&'a str>,
-    path: &'a str,
-    query: Option<&'a str>,
-    fragment: Option<&'a str>,
-}
-
-fn uri_parts(uri: &str) -> UriParts<'_> {
-    let (rest, fragment) = uri
-        .split_once('#')
-        .map_or((uri, None), |(r, f)| (r, Some(f)));
-    let (rest, query) = rest
-        .split_once('?')
-        .map_or((rest, None), |(r, q)| (r, Some(q)));
-    let (scheme, rest) = match rest.split_once(':') {
-        Some((scheme, rest)) if !scheme.is_empty() && !scheme.contains('/') => (Some(scheme), rest),
-        _ => (None, rest),
-    };
-    let (authority, path) = match rest.strip_prefix("//") {
-        Some(rest) => {
-            let end = rest.find('/').unwrap_or(rest.len());
-            (Some(&rest[..end]), &rest[end..])
-        }
-        None => (None, rest),
-    };
-    UriParts {
-        scheme,
-        authority,
-        path,
-        query,
-        fragment,
-    }
+/// Parses `uri` with the WHATWG URL parser of `url`, which splits the scheme,
+/// host, path, query and fragment.
+fn parse_url(uri: &str) -> Url {
+    Url::parse(uri).unwrap_or_else(|error| panic!("{uri:?} is not a URL: {error}"))
 }
 
 /// Returns true if `uri` is RFC 3986 text.
@@ -975,16 +944,67 @@ fn is_uri_text(uri: &str) -> bool {
     })
 }
 
+/// `file_url` escapes spaces, URL syntax, `%`, `\`, the other bytes that are
+/// not RFC 3986 `pchar`, and non-ASCII (as UTF-8). It keeps the `pchar` and
+/// the separators.
+#[test]
+fn file_url_escapes_all_but_the_path_characters() {
+    for (native, windows, expected) in [
+        (
+            "/home/runner/work/rowplay-qt/tests/qml/GateKeys.qml",
+            false,
+            "file:///home/runner/work/rowplay-qt/tests/qml/GateKeys.qml",
+        ),
+        (
+            "/tmp/issue #143/why?/GateKeys.qml",
+            false,
+            "file:///tmp/issue%20%23143/why%3F/GateKeys.qml",
+        ),
+        (
+            "/tmp/100% done/a%20b/back\\slash",
+            false,
+            "file:///tmp/100%25%20done/a%2520b/back%5Cslash",
+        ),
+        (
+            "/tmp/a[b]|c^d`e{f}\"g<h>",
+            false,
+            "file:///tmp/a%5Bb%5D%7Cc%5Ed%60e%7Bf%7D%22g%3Ch%3E",
+        ),
+        (
+            "/tmp/!$&'()*+,;=:@-._~",
+            false,
+            "file:///tmp/!$&'()*+,;=:@-._~",
+        ),
+        (
+            "/Users/José/日本語 🚣",
+            false,
+            "file:///Users/Jos%C3%A9/%E6%97%A5%E6%9C%AC%E8%AA%9E%20%F0%9F%9A%A3",
+        ),
+        (
+            r"D:\a\rowplay-qt\crates\rowplay-app/tests/qml/GateKeys.qml",
+            true,
+            "file:///D:/a/rowplay-qt/crates/rowplay-app/tests/qml/GateKeys.qml",
+        ),
+        (
+            r"C:\Users\Jane Doe\#143\GateKeys.qml",
+            true,
+            "file:///C:/Users/Jane%20Doe/%23143/GateKeys.qml",
+        ),
+    ] {
+        assert_eq!(file_url(native, windows), expected, "{native:?}");
+    }
+}
+
 /// The URL-syntax characters of a checkout path must stay path data.
 #[test]
 fn gate_keys_url_keeps_path_characters_out_of_url_syntax() {
     // The oracle must find URL syntax, or the checks below prove nothing.
     assert_eq!(
-        uri_parts("file:///tmp/issue #143/GateKeys.qml").fragment,
+        parse_url("file:///tmp/issue #143/GateKeys.qml").fragment(),
         Some("143/GateKeys.qml")
     );
     assert_eq!(
-        uri_parts("file:///tmp/why?/GateKeys.qml").query,
+        parse_url("file:///tmp/why?/GateKeys.qml").query(),
         Some("/GateKeys.qml")
     );
 
@@ -1007,13 +1027,18 @@ fn gate_keys_url_keeps_path_characters_out_of_url_syntax() {
     ] {
         let url = file_url(native, windows);
         assert!(is_uri_text(&url), "{native:?} gave {url:?}, not URI text");
-        let parts = uri_parts(&url);
+        let parts = parse_url(&url);
         assert_eq!(
-            (parts.scheme, parts.authority, parts.query, parts.fragment),
-            (Some("file"), Some(""), None, None),
+            (
+                parts.scheme(),
+                parts.has_host(),
+                parts.query(),
+                parts.fragment()
+            ),
+            ("file", false, None, None),
             "{native:?} gave {url:?}"
         );
-        let decoded = percent_decode_str(parts.path)
+        let decoded = percent_decode_str(parts.path())
             .decode_utf8()
             .expect("UTF-8 path");
         let expected = if windows {
@@ -1025,14 +1050,14 @@ fn gate_keys_url_keeps_path_characters_out_of_url_syntax() {
         if windows {
             // `QUrl::toLocalFile` removes the slash before a literal drive.
             assert!(
-                parts.path.starts_with(&format!("/{}/", &native[..2])),
+                parts.path().starts_with(&format!("/{}/", &native[..2])),
                 "{native:?} gave {url:?}"
             );
         }
     }
 
     let url = gate_keys_url();
-    let decoded = percent_decode_str(uri_parts(&url).path)
+    let decoded = percent_decode_str(parse_url(&url).path())
         .decode_utf8()
         .expect("UTF-8 path")
         .into_owned();
@@ -1226,13 +1251,17 @@ fn assert_file_url_names(url: &str, dir: &Path) {
     } else {
         native.into_owned()
     };
-    let parts = uri_parts(url);
-    let decoded = percent_decode_str(parts.path).decode_utf8_lossy();
+    let names = Url::parse(url).is_ok_and(|parts| {
+        (
+            parts.scheme(),
+            parts.has_host(),
+            parts.query(),
+            parts.fragment(),
+        ) == ("file", false, None, None)
+            && percent_decode_str(parts.path()).decode_utf8_lossy() == expected
+    });
     assert!(
-        is_uri_text(url)
-            && (parts.scheme, parts.authority, parts.query, parts.fragment)
-                == (Some("file"), Some(""), None, None)
-            && decoded == expected,
+        is_uri_text(url) && names,
         "the About dialog's log folder is not ROWPLAY_DATA_DIR/logs ({expected}): {url}"
     );
 }
@@ -2177,7 +2206,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             });
             let (width, height, pixels) = common::parse_ppm(&bytes);
             let label = format!("replay-{sport}");
-            common::assert_rendered(width, height, pixels, &label);
+            common::assert_rendered(width, height, &pixels, &label);
         }
     }
 
@@ -2391,7 +2420,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             };
             let plant = read("water-ski-plant");
             let (width, height, pixels) = common::parse_ppm(&plant);
-            common::assert_rendered(width, height, pixels, "water-ski-plant");
+            common::assert_rendered(width, height, &pixels, "water-ski-plant");
             let (on, off) = (read("water-row-middrive"), read("water-row-middrive-off"));
             let (width, height, on) = common::parse_ppm(&on);
             let (off_width, off_height, off) = common::parse_ppm(&off);
@@ -2464,12 +2493,12 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 (twin_width, twin_height),
                 "the shadow check's twins differ in size"
             );
-            common::assert_rendered(width, height, with, "replay-row-high");
+            common::assert_rendered(width, height, &with, "replay-row-high");
             // A black shadowed viewport looks like a strong shadow. Thus the two
             // viewports must render first.
-            common::assert_viewport_rendered(width, height, with, "replay-row-high");
-            common::assert_viewport_rendered(width, height, without, "replay-row-high-unshadowed");
-            common::assert_shadows(width, height, with, without, "replay-row-high");
+            common::assert_viewport_rendered(width, height, &with, "replay-row-high");
+            common::assert_viewport_rendered(width, height, &without, "replay-row-high-unshadowed");
+            common::assert_shadows(width, height, &with, &without, "replay-row-high");
 
             // The instanced draws of the venue. The SkiErg venue draws its
             // groups. The authored assets replace those of the rower.
@@ -2481,13 +2510,13 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 (twin_width, twin_height),
                 "the venue draw check's twins differ in size"
             );
-            common::assert_viewport_rendered(width, height, with, "replay-ski");
-            common::assert_viewport_rendered(width, height, without, "replay-ski-uninstanced");
+            common::assert_viewport_rendered(width, height, &with, "replay-ski");
+            common::assert_viewport_rendered(width, height, &without, "replay-ski-uninstanced");
             common::assert_instanced_draws(
                 width,
                 height,
-                with,
-                without,
+                &with,
+                &without,
                 common::INSTANCED_DRAW_MIN_PX,
                 "replay-ski",
             );
@@ -2508,8 +2537,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             common::assert_corrective_shapes_draw(
                 width,
                 height,
-                with,
-                shaped,
+                &with,
+                &shaped,
                 &common::shape_region(&combined, "replay-ski-shapes"),
                 common::CORRECTIVE_SHAPES_MIN_PX,
                 "replay-ski",
@@ -2525,12 +2554,12 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 (twin_width, twin_height),
                 "the rower's corrective shape check's twins differ in size"
             );
-            common::assert_viewport_rendered(width, height, with, "replay-ghost");
+            common::assert_viewport_rendered(width, height, &with, "replay-ghost");
             common::assert_corrective_shapes_draw(
                 width,
                 height,
-                with,
-                shaped,
+                &with,
+                &shaped,
                 &common::shape_region(&combined, "replay-ghost-shapes"),
                 common::CORRECTIVE_SHAPES_ROWER_MIN_PX,
                 "replay-ghost",
@@ -2615,12 +2644,12 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                         )
                     });
                     let (width, height, pixels) = common::parse_ppm(&bytes);
-                    common::assert_rendered(width, height, pixels, &name);
+                    common::assert_rendered(width, height, &pixels, &name);
                     // On macOS with Metal, `grabToImage` gives a black viewport
                     // (docs/qt-bridges-notes.md), and the sidebar makes the
                     // whole-window check pass.
                     if std::env::var("QSG_RHI_BACKEND").is_ok() {
-                        common::assert_viewport_rendered(width, height, pixels, &name);
+                        common::assert_viewport_rendered(width, height, &pixels, &name);
                     }
                 }
             }
@@ -2638,9 +2667,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                         )
                     });
                     let (width, height, pixels) = common::parse_ppm(&bytes);
-                    common::assert_rendered(width, height, pixels, &name);
+                    common::assert_rendered(width, height, &pixels, &name);
                     if std::env::var("QSG_RHI_BACKEND").is_ok() {
-                        common::assert_viewport_rendered(width, height, pixels, &name);
+                        common::assert_viewport_rendered(width, height, &pixels, &name);
                     }
                 }
             }

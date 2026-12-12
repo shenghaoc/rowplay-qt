@@ -31,6 +31,7 @@ use rowplay_viewmodel::replay::body::{BodyPosed, BodySolver, JointPose, skin_loc
 use rowplay_viewmodel::replay::equipment::quat_mul;
 use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
+use strum::VariantArray as _;
 
 type V3 = DVec3;
 
@@ -504,8 +505,9 @@ fn table(rig: &Rig) -> Vec<[[(f64, Measure); 2]; 4]> {
                         Hinge::Elbow | Hinge::Knee => included(a, b, c),
                         Hinge::Shoulder | Hinge::Wrist => {
                             let lower = near.bones[1];
-                            let role = BoneRole::ALL
-                                .into_iter()
+                            let role = BoneRole::VARIANTS
+                                .iter()
+                                .copied()
                                 .find(|role| rig.athlete.joint(*role) == lower)
                                 .expect("a semantic bone");
                             turn(
@@ -581,8 +583,9 @@ fn print_the_deepest_poses() {
         for side in Side::BOTH {
             let near = near(&rig, hinge, side);
             let lower = near.bones[1];
-            let role = BoneRole::ALL
-                .into_iter()
+            let role = BoneRole::VARIANTS
+                .iter()
+                .copied()
                 .find(|role| rig.athlete.joint(*role) == lower)
                 .expect("a semantic bone");
             for sport in SPORTS {

@@ -30,6 +30,7 @@ use super::super::stroke_clip::{Blend, ClipSample, StrokeClip};
 use super::{BONES, BodyPosed, BodySolver, Flexion, IDENTITY, Work, slot, solve_limb};
 use rowplay_core::replay::joint_angles::Radians;
 use rowplay_core::replay::rig_pose::SportRigPose;
+use strum::VariantArray as _;
 
 /// Pole length from the grip centre to the tip in metres.
 const POLE: f64 = geometry::SKI_POLE_LENGTH;
@@ -319,7 +320,7 @@ impl BodySolver {
             rotation: [IDENTITY; BONES],
             local: [IDENTITY; BONES],
         };
-        for role in BoneRole::ALL {
+        for &role in BoneRole::VARIANTS {
             let i = role.index();
             let local = quat_normalize_or_identity(sample.rotations[i]);
             work.local[i] = local;
