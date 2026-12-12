@@ -29,6 +29,8 @@ cxx-qt-lib.workspace = true
 cxx = "=1.0.198"
 serde_json.workspace = true
 chrono.workspace = true
+# Decodes the PPM of each gate capture (`capture_check`, tests/common).
+image.workspace = true
 
 [dev-dependencies]
 # SHA-256 for the hash pins of the vendored assets (tests/asset_hashes.rs).

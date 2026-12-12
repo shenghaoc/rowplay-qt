@@ -22,7 +22,7 @@ use rowplay_platform::token_store::{SecretToken, TokenStore, TokenStoreError};
 use rowplay_platform::workout_cache::WorkoutCache;
 use rowplay_viewmodel::settings::{Language, timezone_matches, timezone_options, unit_options};
 
-use crate::backend::capture_check::{self, CaptureCheck, Rect, Refusal, parse_ppm};
+use crate::backend::capture_check::{self, CaptureCheck, Rect, Refusal, Rgb, parse_ppm};
 use crate::backend::gate::{self, GateProfile, GateWalk};
 use crate::backend::{AppState, trace};
 
@@ -703,9 +703,10 @@ fn check_saved_capture(
     let Ok(bytes) = std::fs::read(base.with_extension("ppm")) else {
         return unreadable("its PPM could not be read");
     };
-    let Some(image) = parse_ppm(&bytes) else {
-        return unreadable("its PPM is not an 8-bit P6 image");
+    let Some(decoded) = parse_ppm(&bytes) else {
+        return unreadable("its PPM is not an 8-bit RGB image");
     };
+    let image = Rgb::of(&decoded);
     let [x, y, width, height] = view;
     let Some(rect) = Rect::from_fractions(image.width, image.height, x, y, width, height) else {
         return unreadable("the replay view is outside the capture");
@@ -875,12 +876,12 @@ mod tests {
                 .starts_with("REFUSED replay-row: could not be checked: its PPM could not be read"),
             "a missing PPM"
         );
-        std::fs::write(dir.join("replay-ski.ppm"), b"P3\n1 1\n255\n0 0 0\n").expect("write");
+        std::fs::write(dir.join("replay-ski.ppm"), b"P5\n1 1\n255\n\0").expect("write");
         assert!(
             line("replay-ski", whole).starts_with(
-                "REFUSED replay-ski: could not be checked: its PPM is not an 8-bit P6 image"
+                "REFUSED replay-ski: could not be checked: its PPM is not an 8-bit RGB image"
             ),
-            "a PPM that is not P6"
+            "a grey map"
         );
         std::fs::write(dir.join("replay-bike.ppm"), b"P6\n1 1\n255\n\x10\x20\x30").expect("write");
         assert!(

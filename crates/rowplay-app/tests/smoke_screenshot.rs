@@ -60,7 +60,7 @@ fn renders_the_smoke_scene_headlessly() {
 
     let ppm_bytes = std::fs::read(&ppm).expect("screenshot PPM written");
     let (width, height, pixels) = parse_ppm(&ppm_bytes);
-    common::assert_rendered(width, height, pixels, "smoke");
+    common::assert_rendered(width, height, &pixels, "smoke");
     assert!(
         width >= 320 && height >= 200,
         "unexpected size {width}x{height}"
