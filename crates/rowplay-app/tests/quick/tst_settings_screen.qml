@@ -42,19 +42,6 @@ Item {
             changedSpy.clear()
         }
 
-        // The first Switch under `item` with the accessible name `name`.
-        function findSwitch(item, name) {
-            for (let i = 0; i < item.children.length; ++i) {
-                const child = item.children[i]
-                if (child instanceof Switch && child.Accessible.name === name)
-                    return child
-                const found = findSwitch(child, name)
-                if (found)
-                    return found
-            }
-            return null
-        }
-
         function test_quality_picker_shows_the_four_tiers() {
             compare(screen.qualityOptions.length, 4)
             compare(screen.qualityOptions[0], Tr.t("replay.qualityLow"))
@@ -71,7 +58,7 @@ Item {
         }
 
         function test_demo_switch_click_reaches_rust() {
-            const demoSwitch = findSwitch(screen, Tr.t("settings.demoMode"))
+            const demoSwitch = findNamed(screen, Switch, Tr.t("settings.demoMode"))
             verify(demoSwitch, "no demo-mode switch")
             const before = Settings.demoModeEnabled
             mouseClick(demoSwitch)
@@ -82,6 +69,51 @@ Item {
                 compare(screen.syncStatusText, Tr.t("settings.syncDemo"))
             mouseClick(demoSwitch)
             compare(Settings.demoModeEnabled, before)
+        }
+
+        // The first item under `item` of `type` with the accessible name
+        // `name`.
+        function findNamed(item, type, name) {
+            for (let i = 0; i < item.children.length; ++i) {
+                const child = item.children[i]
+                if (child instanceof type && child.Accessible.name === name)
+                    return child
+                const found = findNamed(child, type, name)
+                if (found)
+                    return found
+            }
+            return null
+        }
+
+        function test_distance_unit_follows_the_backend() {
+            const unitCombo = findNamed(screen, ComboBox, Tr.t("workoutList.sortDistance"))
+            verify(unitCombo, "no distance unit picker")
+            const stored = Settings.distanceUnitIndex
+            Settings.setDistanceUnitIndex(1)
+            compare(changedSpy.count, 1)
+            compare(unitCombo.currentIndex, 1)
+            Settings.setDistanceUnitIndex(stored)
+            compare(unitCombo.currentIndex, stored)
+        }
+
+        function test_home_timezone_follows_the_backend() {
+            const timezoneCombo = findNamed(screen, ComboBox, Tr.t("settings.timezoneLabel"))
+            verify(timezoneCombo, "no timezone picker")
+            const stored = Settings.homeTimezoneIndex
+            Settings.setHomeTimezoneIndex(9)
+            compare(changedSpy.count, 1)
+            compare(timezoneCombo.homeIndex, 9)
+            compare(timezoneCombo.displayText, Settings.timezoneLabels[8])
+            Settings.setHomeTimezoneIndex(stored)
+            compare(timezoneCombo.homeIndex, stored)
+        }
+
+        // The filter keeps New York alone for "york", of the UTC default and
+        // every zone; clearing it keeps nothing filtered.
+        function test_timezone_filter_keeps_new_york_for_york() {
+            compare(Settings.timezoneLabels.length + 1, 48)
+            compare(screen.filterTimezones("york"), 1)
+            compare(screen.filterTimezones(""), 0)
         }
 
         function test_no_account_actions_without_a_token() {
