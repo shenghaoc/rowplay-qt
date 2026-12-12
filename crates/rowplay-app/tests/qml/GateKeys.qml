@@ -1,19 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The runtime-error gate's keyboard (issue #143). QtTest's TestEvent sends
-// real QKeyEvents to the window, which delivers them to the focused item as
-// it does a person's keystrokes: Tab reaches Qt Quick's focus chain, and the
-// field that loses focus emits editingFinished itself. Nothing is called on
-// the fields directly.
+// The keyboard of the runtime-error gate. QtTest's `TestEvent` sends real key events to the window,
+// thus Tab uses the focus chain and a field emits `editingFinished`.
 //
-// This file stays outside the RowPlay QML module on purpose: the gate loads
-// it by URL (ROWPLAY_GATE_KEYS_QML, set by tests/qml_runtime_gate.rs), so
-// `import QtTest` never reaches the app's own QML and the packaging tools
-// never deploy the test module.
+// Keep this file out of the RowPlay QML module. The gate loads it by URL (`ROWPLAY_GATE_KEYS_QML`),
+// thus the packaging tools do not deploy QtTest.
 //
-// It also holds the gate's second grab path (ROWPLAY_GATE_GRAB=window,
-// issue #102): QtTest's grabImage is QQuickWindow::grabWindow, which no QML
-// type of the app's own modules exposes.
+// The file also has the gate's window grab (`ROWPLAY_GATE_GRAB=window`, tracked in #102).
 
 import QtQuick
 import QtTest
@@ -27,10 +20,8 @@ Item {
         id: results
     }
 
-    /// Saves `item`'s part of the window as `<base>.png` and `<base>.ppm`
-    /// through QQuickWindow::grabWindow: a frame rendered into the window's
-    /// own buffer and read back, not grabToImage's offscreen pass. Returns
-    /// false when the window gave no image or a file could not be written.
+    /// Saves `item`'s part of the window as `<base>.png` and `<base>.ppm` with
+    /// `QQuickWindow::grabWindow`. Returns false on failure.
     function grabWindow(item, base) {
         const image = results.grabImage(item)
         if (!image)
@@ -51,24 +42,18 @@ Item {
             events.keyClickChar(text[i], Qt.NoModifier, -1)
     }
 
-    /// Presses and releases Tab.
     function tab() {
         events.keyClick(Qt.Key_Tab, Qt.NoModifier, -1)
     }
 
-    /// Presses and releases Shift+Tab (Qt Quick's backwards focus chain
-    /// listens for Key_Backtab).
+    /// Qt Quick's backward focus chain uses `Key_Backtab`.
     function shiftTab() {
         events.keyClick(Qt.Key_Backtab, Qt.ShiftModifier, -1)
     }
 
-    /// A shortcut's text as the key and modifiers that send it: "Ctrl+Shift+,", "Alt+Left", "F5",
-    /// "Meta+Ctrl+S" (on macOS Qt's Ctrl is ⌘ and its Meta is ⌃), and macOS's glyphs ("⌘,", "⌃⌘S",
-    /// "⌘["). The shell's chords differ by platform (Preferences is Ctrl+Shift+, under KDE and ⌘,
-    /// on a Mac; Refresh is F5 or ⌘R; the sidebar's is F9 or ⌃⌘S), so the gate reads them from the
-    /// shortcuts and never assumes one. Pass a shortcut's `portableText`: Qt translates
-    /// `nativeText` into the UI language ("Alt+Gauche", "Strg+R"; #80). Returns {text, key,
-    /// modifiers}; key is 0 for a name it does not know.
+    /// Converts a shortcut's text to {text, key, modifiers}: "Ctrl+Shift+,", "F5", or the macOS
+    /// glyphs "⌃⌘S". `key` is 0 for an unknown name. On macOS, Qt's Ctrl is ⌘ and its Meta is ⌃.
+    /// Pass `portableText`, because Qt translates `nativeText` into the UI language.
     function chord(text) {
         const glyphs = { "\u2318": Qt.ControlModifier, "\u2303": Qt.MetaModifier, "\u2325": Qt.AltModifier, "\u21e7": Qt.ShiftModifier }
         const words = { "Ctrl": Qt.ControlModifier, "Shift": Qt.ShiftModifier, "Alt": Qt.AltModifier, "Meta": Qt.MetaModifier }
@@ -97,7 +82,7 @@ Item {
                         "Backspace": Qt.Key_Backspace, "Del": Qt.Key_Delete, "Delete": Qt.Key_Delete,
                         "Return": Qt.Key_Return, "Enter": Qt.Key_Enter, "Home": Qt.Key_Home, "End": Qt.Key_End,
                         "PgUp": Qt.Key_PageUp, "PgDown": Qt.Key_PageDown,
-                        // macOS prints these keys as symbols: the arrows, Escape, Delete, Tab, Return...
+                        // macOS shows these keys as symbols.
                         "\u2190": Qt.Key_Left, "\u2192": Qt.Key_Right, "\u2191": Qt.Key_Up, "\u2193": Qt.Key_Down,
                         "\u238b": Qt.Key_Escape, "\u232b": Qt.Key_Backspace, "\u2326": Qt.Key_Delete,
                         "\u21a9": Qt.Key_Return, "\u2324": Qt.Key_Enter, "\u21e5": Qt.Key_Tab,
@@ -110,28 +95,23 @@ Item {
         return name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0
     }
 
-    /// Presses and releases any key with modifiers, as a person's chord.
-    /// Shortcuts see it the way they see a keystroke: QtTest hands the
-    /// event to the window's own key path, ShortcutOverride included.
+    /// Sends a key with modifiers through the window's key path, `ShortcutOverride` included.
     function press(key, modifiers) {
         events.keyClick(key, modifiers === undefined ? Qt.NoModifier : modifiers, -1)
     }
 
-    // The access keys (ADR 0019). The app's QML names no Alt modifier:
-    // Alt+letter is kept for the access keys (ADR 0019), so the gate's Alt
-    // chords are sent from here.
+    // The access keys (ADR 0019). The app's QML names no Alt modifier, thus the gate sends its Alt
+    // chords from here.
 
-    /// Presses Alt and keeps it down, as a person does to see the access keys.
+    /// Holds Alt down, which shows the access keys.
     function holdAlt() {
         events.keyPress(Qt.Key_Alt, Qt.AltModifier, -1)
     }
 
-    /// Releases the Alt that holdAlt() pressed.
     function releaseAlt() {
         events.keyRelease(Qt.Key_Alt, Qt.NoModifier, -1)
     }
 
-    /// Presses and releases Alt+`key`: an access key.
     function pressAlt(key) {
         events.keyClick(key, Qt.AltModifier, -1)
     }

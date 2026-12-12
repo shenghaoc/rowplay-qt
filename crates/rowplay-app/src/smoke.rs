@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Phase 0 stack smoke-test backend.
+//! The backend of the stack smoke test.
 //!
-//! QML drives one `tick(dt)` slot per frame from a `FrameAnimation` and reads
-//! the results back as plain properties (one crossing per frame each way).
+//! A QML `FrameAnimation` calls the `tick(dt)` slot one time for each frame
+//! and reads the results as plain properties.
 
 use qtbridge::QmlElement;
 use qtbridge::qobject;
 use rowplay_core::demo::mock_workouts;
 use rowplay_core::formatting::fmt_pace;
 
-/// Singleton exposed to QML as `Smoke` in the `RowPlay` module.
+/// The singleton that QML sees as `Smoke` in the `RowPlay` module.
 pub struct SmokeBackend {
     elapsed: f64,
     frames: u64,
@@ -58,11 +58,11 @@ impl SmokeBackend {
     qproperty!("screenshotPath", Member = screenshot_path, Constant);
     qproperty!("exitAfterFrames", Member = exit_after_frames, Constant);
 
-    /// Emitted once per tick after every per-frame property changed.
+    /// Emitted one time for each tick, after all frame properties change.
     #[qsignal(qml_name = "frameChanged")]
     fn frame_changed(&mut self);
 
-    /// Advance the scene by `dt` seconds (called from QML's `FrameAnimation`).
+    /// Moves the scene forward by `dt` seconds.
     #[qslot]
     fn tick(&mut self, dt: f64) {
         let dt = if dt.is_finite() {
@@ -78,8 +78,8 @@ impl SmokeBackend {
     }
 }
 
-// qtbridge derives the module URI from the Cargo package name (`rowplay_app`);
-// implementing `QmlElement` by hand keeps the QML-facing name `RowPlay`.
+// qtbridge makes the module URI from the Cargo package name (`rowplay_app`).
+// This manual `QmlElement` keeps the QML name `RowPlay`.
 impl QmlElement for SmokeBackend {
     const URI: &str = "RowPlay";
     const ELEMENT_NAME: &str = "Smoke";

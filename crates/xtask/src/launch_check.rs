@@ -1,30 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Launch a packaged rowplay-qt binary from a clean environment; require a
-//! clean exit.
+//! Starts a packaged rowplay-qt binary in a clean environment and makes sure
+//! that it exits without an error.
 //!
-//! The release bundles carry none of the debug-only gate hooks, so this is
-//! the one check every package script runs on its output: start the
-//! *deployed* binary with `ROWPLAY_EXIT_AFTER_FRAMES` (the shell renders that
-//! many frames and quits — by then every Qt framework, platform plugin and
-//! QML module the bundle must carry has been loaded), from an environment
-//! stripped of every loader and Qt variable, and fail on a non-zero exit, a
-//! timeout, or a loader / QML failure signature on stderr.
+//! Each package script runs this check on its output. With
+//! `ROWPLAY_EXIT_AFTER_FRAMES`, the deployed binary renders that number of
+//! frames and quits. The check fails on a non-zero exit, a timeout, or a
+//! failure signature in the output.
 //!
-//! It is deliberately blunt about the environment: `PATH` is cut to the
-//! system directories, and `DYLD_*`, `LD_LIBRARY_PATH`, `QT_*`, `QML*` and
-//! `QSG_*` are dropped, so a bundle that only works because the build
-//! machine's Qt install is reachable fails here. (A macOS binary whose
-//! `LC_RPATH` still points into the Qt install is caught separately by
-//! `macos.sh`'s otool scan — dyld does not consult the environment for that.)
+//! The environment has only the system directories in `PATH` and no
+//! `DYLD_*`, `LD_LIBRARY_PATH`, `QT_*`, `QML*` or `QSG_*` variables. Thus a
+//! bundle that uses the Qt install of the build machine fails.
 //!
 //! ```text
 //! cargo xtask launch-check BINARY [--platform NAME] [--frames N]
 //!                          [--timeout SECONDS] [--env KEY=VALUE ...] [--cwd DIR]
 //! ```
 //!
-//! `--env` passes through the few variables a platform needs to draw at all
-//! (`DISPLAY` under Xvfb, `QSG_RHI_BACKEND` / `LIBGL_ALWAYS_SOFTWARE` for
-//! Mesa, `APPIMAGE_EXTRACT_AND_RUN` for AppImages on FUSE-less runners).
+//! `--env` adds the variables that a platform must have to draw, for example
+//! `DISPLAY` for Xvfb or `APPIMAGE_EXTRACT_AND_RUN` on a runner without FUSE.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -34,8 +27,7 @@ use std::time::{Duration, Instant};
 
 use crate::util::{self, Result};
 
-/// Any of these on stderr means the bundle is incomplete or the shell failed
-/// to load, whatever the exit status says.
+/// Output text that shows an incomplete bundle or a shell that did not load.
 const FAILURE_SIGNATURES: &[&str] = &[
     "Library not loaded",                   // macOS dyld: a framework is missing
     "error while loading shared libraries", // glibc ld.so
@@ -49,8 +41,8 @@ const FAILURE_SIGNATURES: &[&str] = &[
     "TypeError",
 ];
 
-/// Kept from the caller's environment: enough to find the home directory and
-/// a window system, nothing that could point the loader at a Qt install.
+/// The variables that stay from the environment of the caller. None of them
+/// can point the loader to a Qt install.
 const KEEP: &[&str] = &[
     "HOME",
     "USER",
@@ -88,7 +80,7 @@ fn system_path() -> String {
     }
 }
 
-/// `cargo xtask launch-check`'s arguments.
+/// The arguments of `cargo xtask launch-check`.
 #[derive(clap::Args)]
 pub struct Args {
     /// The packaged binary to launch.
@@ -96,19 +88,18 @@ pub struct Args {
     /// The Qt platform plugin (`QT_QPA_PLATFORM`), such as `offscreen`.
     #[arg(long, value_name = "NAME")]
     platform: Option<String>,
-    /// Frames the shell renders before it quits.
+    /// The number of frames that the shell renders before it quits.
     #[arg(long, value_name = "N", default_value_t = 30)]
     frames: u32,
     /// Seconds to wait for the exit.
-    // A healthy bundle exits in a few seconds even under software GL; a QML
-    // load failure never exits at all (docs/qt-bridges-notes.md #16), so the
-    // timeout is the assertion that catches it: keep it short.
+    // Keep the timeout short. After a QML load failure the binary does not
+    // exit (docs/qt-bridges-notes.md), and only the timeout finds it.
     #[arg(long, value_name = "SECONDS", default_value_t = 60.0)]
     timeout: f64,
     /// A variable to pass through to the binary (repeatable).
     #[arg(long, value_name = "KEY=VALUE", value_parser = key_value)]
     env: Vec<(String, String)>,
-    /// The working directory (default: the throwaway data directory).
+    /// The working directory (default: the temporary data directory).
     #[arg(long, value_name = "DIR")]
     cwd: Option<PathBuf>,
 }
@@ -131,8 +122,8 @@ pub fn run(args: &Args) -> Result<ExitCode> {
         .collect();
     env.insert("PATH".into(), system_path());
     env.insert("ROWPLAY_EXIT_AFTER_FRAMES".into(), args.frames.to_string());
-    // Qt on Windows routes qDebug/qWarning to OutputDebugString when stderr
-    // is a pipe; the signature scan needs them on stderr everywhere.
+    // On Windows, Qt sends qDebug and qWarning to OutputDebugString when
+    // stderr is a pipe. The signature scan must have them on stderr.
     env.insert("QT_FORCE_STDERR_LOGGING".into(), "1".into());
     if let Some(platform) = &args.platform {
         env.insert("QT_QPA_PLATFORM".into(), platform.clone());
@@ -141,7 +132,7 @@ pub fn run(args: &Args) -> Result<ExitCode> {
         env.insert(key.clone(), value.clone());
     }
 
-    // Hermetic: the probe must never touch a real logbook cache.
+    // The check must not touch a real logbook cache.
     let temp = tempfile::Builder::new()
         .prefix("rowplay-launch-")
         .tempdir()?;
@@ -155,7 +146,7 @@ pub fn run(args: &Args) -> Result<ExitCode> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    // Drain both pipes on their own threads so a chatty child never blocks.
+    // One thread reads each pipe, thus a full pipe cannot block the child.
     fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> std::thread::JoinHandle<String> {
         let mut pipe = pipe.expect("the pipes were requested above");
         std::thread::spawn(move || {
@@ -204,9 +195,7 @@ pub fn run(args: &Args) -> Result<ExitCode> {
         "launch-check: ok — {name} rendered {} frames and exited 0 in {elapsed:.1} s (platform {platform})",
         args.frames
     );
-    // The stderr tail is worth having in a CI log even on success: a font
-    // alias warning is noise, a "Quick 3D is not functional" line under an
-    // offscreen platform is expected, anything else is a lead.
+    // A "Quick 3D is not functional" line is usual on an offscreen platform.
     let lines: Vec<&str> = stderr.trim().lines().collect();
     for line in lines.iter().rev().take(6).rev() {
         println!("  | {line}");

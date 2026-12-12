@@ -1,21 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Replay asset metadata (Phase 5a spec R2).
+//! Replay asset metadata.
 //!
-//! The scene instantiates `balsam`-generated QML components from the
-//! generated `RowPlay.ReplayAssets` module (bundled by `build.rs`), because a
-//! `RuntimeLoader` scene is not addressable from QML — no `objectName` on the
-//! imported nodes and no traversable `children` list — so neither the
-//! material-role walk nor Phase 5b joint posing could reach it
-//! (docs/qt-bridges-notes.md). `balsam`'s components name every node and
-//! every `Joint` of the athlete's skin with its glTF bone names.
+//! The scene uses the QML components that `balsam` generates in the
+//! `RowPlay.ReplayAssets` module. QML cannot address a `RuntimeLoader`
+//! scene: its nodes have no `objectName` and no `children` list
+//! (docs/qt-bridges-notes.md).
 //!
-//! The V3 pack and the athlete are embedded with `include_bytes!`, the same
-//! bytes `build.rs` checks, and read once at first use by the readers in
-//! `rowplay_viewmodel::replay`. The grip surfaces are the table `build.rs`
-//! writes, since their measurement takes too long for start-up. Development
-//! (`ROWPLAY_REPLAY_ASSETS`, or the repository assets in debug builds)
-//! re-validates the on-disk pack at startup so an edited asset fails loudly
-//! with its slot name instead of rendering wrong.
+//! `include_bytes!` embeds the V3 pack and the athlete, the same bytes that
+//! `build.rs` examines. `build.rs` writes the table of grip surfaces,
+//! because their measurement is too slow for start-up. In development
+//! (`ROWPLAY_REPLAY_ASSETS`, or a debug build) the app validates the on-disk
+//! pack at start-up.
 
 use std::sync::LazyLock;
 
@@ -42,16 +37,16 @@ static GRIP_SURFACES: LazyLock<GripSurfaces> = LazyLock::new(|| {
     include!(concat!(env!("OUT_DIR"), "/replay_grip_surfaces.rs"))
 });
 
-/// `balsam`: the generated-component path (the only shipped mode).
+/// The asset mode: QML components that `balsam` generates.
 pub const ASSET_MODE: &str = "balsam";
 
-/// The bundled V3 pack's metadata: its templates, mesh roles and leaves.
+/// Returns the metadata of the bundled V3 pack.
 #[must_use]
 pub fn library() -> &'static V3Library {
     &LIBRARY
 }
 
-/// Every node name the loaded scene must contain (roots + leaves).
+/// Returns each node name that the loaded scene must contain.
 #[must_use]
 pub fn scene_names() -> Vec<String> {
     let mut names: Vec<String> = LIBRARY
@@ -67,30 +62,27 @@ pub fn scene_names() -> Vec<String> {
     names
 }
 
-/// The athlete: its skin joints, rest hierarchy, roles and measured
-/// constants, read from its GLB.
+/// Returns the athlete, read from its GLB.
 #[must_use]
 pub fn embedded_athlete() -> &'static Athlete {
     &ATHLETE
 }
 
-/// The athlete's vertices that the corrective shapes `shapes` move
-/// (`athlete::shape_vertices`), for the capture gate's probe.
+/// Returns the athlete's vertices that the corrective shapes `shapes` move,
+/// for the probe of the capture gate.
 #[must_use]
 pub fn athlete_shape_vertices(shapes: std::ops::Range<usize>) -> Vec<ShapeVertex> {
     shape_vertices(ATHLETE_GLB, shapes).expect("build.rs read the athlete")
 }
 
-/// The grip closure's surfaces, measured by `build.rs` on the drawn
-/// equipment in the athlete's closure frames
+/// Returns the surfaces for the grip closure, which `build.rs` measures
 /// (`grip_surface::GripSurfaces::measure`).
 #[must_use]
 pub fn embedded_grip_surfaces() -> &'static GripSurfaces {
     &GRIP_SURFACES
 }
 
-/// The development asset directory, when an on-disk pack should be
-/// re-validated at startup (the scene itself always loads the balsam bundle).
+/// Returns the development asset directory, if one has the V3 pack.
 #[must_use]
 pub fn dev_assets_dir() -> Option<std::path::PathBuf> {
     let configured = std::env::var("ROWPLAY_REPLAY_ASSETS").ok();
@@ -109,10 +101,10 @@ pub fn dev_assets_dir() -> Option<std::path::PathBuf> {
         .filter(|dir| dir.join("rowplay-rigs-v3.glb").is_file())
 }
 
-/// Re-validates an on-disk pack (development path, spec R2.4).
+/// Validates an on-disk pack again (development only).
 ///
 /// # Errors
-/// The named contract violation from [`glb::validate_v3`].
+/// Returns the contract violation that [`glb::validate_v3`] names.
 pub fn validate_on_disk(
     dev_dir: &std::path::Path,
     file: &str,
@@ -134,8 +126,8 @@ mod tests {
         std::fs::read(&full).unwrap_or_else(|error| panic!("read {}: {error}", full.display()))
     }
 
-    /// The table `build.rs` wrote compiles back to the measurement, floats
-    /// included (`{:?}` writes the shortest form that reads back exactly).
+    /// The table that `build.rs` wrote is equal to the measurement. `{:?}`
+    /// writes a float in a form that reads back exactly.
     #[test]
     fn the_written_grip_surfaces_are_the_measurement() {
         let meshes = GripMeshes::read(

@@ -1,21 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `Sync` QML singleton: runs `rowplay_platform::sync` on a worker
-//! thread and marshals progress back to the Qt thread.
+//! The `Sync` QML singleton. It runs `rowplay_platform::sync` on a worker
+//! thread and sends the progress to the Qt thread.
 //!
-//! Threading (Phase 4 ground rule 3): the coordinator never runs on the Qt
-//! thread. `start()` spawns a `std::thread`; progress and completion events
-//! travel over an `mpsc` channel; the worker pokes the Qt event loop through
-//! a qtbridge `QThreadHandle<SyncBackend>` (a closure posted to the Qt event
-//! loop, see docs/qt-bridges-notes.md entry 24), which calls `pump_events`
-//! here. A QML
-//! `Timer` polls `pumpEvents` while a sync runs as a safety net for dropped
-//! pokes. Cancel flips the coordinator's `AtomicBool`.
+//! The coordinator runs on a `std::thread`, and events go through an `mpsc`
+//! channel. The worker posts a closure to the Qt event loop through a
+//! `QThreadHandle<SyncBackend>` (docs/qt-bridges-notes.md), and the closure
+//! calls `pump_events`. A QML `Timer` also calls `pumpEvents` while a sync
+//! runs, because a post can fail.
 //!
-//! A sync holds a `rowplay_platform::account::WriteLease` from start to
-//! finish, and its cancel flag is the lease's: a log out sets it, waits for
-//! the worker to drop the lease after its last write and its `Finished`
-//! event, and only then deletes. `resetForSignOut` drops whatever the run
-//! left here afterwards.
+//! A sync holds a `rowplay_platform::account::WriteLease`, and the cancel
+//! flag of the sync is the flag of the lease.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -33,16 +27,14 @@ use rowplay_viewmodel::dates::fmt_date;
 
 use crate::backend::AppState;
 
-/// What the worker thread hands back to the Qt thread.
+/// An event that the worker thread sends to the Qt thread.
 enum SyncEvent {
     Progress {
         completed: usize,
         total: usize,
-        /// Pre-rendered "completed/total · remaining" line (formatting stays
-        /// in Rust; the worker builds it off the Qt thread).
+        /// The "completed/total · remaining" line.
         text: String,
-        /// True on the periodic ticks where the UI should re-read the
-        /// library so rows appear as they land.
+        /// True when the UI must read the library again.
         refresh_library: bool,
     },
     Finished {
@@ -50,14 +42,14 @@ enum SyncEvent {
     },
 }
 
-/// A finished (or cancelled) sync, already reduced to display data.
+/// A finished or cancelled sync, as display data.
 struct FinishedSync {
     added: i64,
     skipped: i64,
     cancelled: bool,
 }
 
-/// Backend for the settings-screen sync section.
+/// The backend of the sync section on the settings screen.
 pub struct SyncBackend {
     is_running: bool,
     can_sync: bool,
@@ -65,23 +57,22 @@ pub struct SyncBackend {
     progress_fraction: f64,
     progress_text: String,
 
-    /// Locale message id of the status line ("" = none yet).
+    /// The locale message id of the status line, or empty.
     status_id: String,
     /// `{added}` for `sync.done`.
     status_added: i64,
-    /// `{total}` for `sync.done` / `settings.lastSync`.
+    /// `{total}` for `sync.done` and `settings.lastSync`.
     status_total: i64,
-    /// `{date}` for `settings.lastSync`, formatted by the view-model.
+    /// `{date}` for `settings.lastSync`.
     status_date: String,
-    /// `{message}` for `sync.errorHint` — always redacted.
+    /// `{message}` for `sync.errorHint`, always redacted.
     status_message: String,
     /// `{skipped}` for the incremental summary line.
     status_skipped: i64,
-    /// True while a full re-sync is running or was the last result.
+    /// True while a full sync runs or was the last result.
     full_mode: bool,
     cancel_flag: Option<Arc<AtomicBool>>,
     events: Option<Receiver<SyncEvent>>,
-    /// Last completion, for `lastSyncText` after a restart-free reload.
     last_finished: Option<chrono::DateTime<chrono::Utc>>,
     last_counts: Arc<Mutex<(i64, Option<String>)>>,
 }
@@ -117,28 +108,20 @@ impl Default for SyncBackend {
 #[qobject(NoQmlElement, ConvertToCamelCase)]
 impl SyncBackend {
     qproperty!("isRunning", Member = is_running, Notify = sync_changed);
-    // True with a stored token, demo mode off, no sync running and no log
-    // out under way.
+    // True with a stored token, demo mode off, no sync and no log out.
     qproperty!("canSync", Member = can_sync, Notify = sync_changed);
-    // The ProgressBar reads `progressFraction` (indeterminate at -1); the
-    // label reads `progressTotal`/`progressText`. `progressCompleted` was
-    // registered but never read, so it is gone rather than left as dead
-    // bridge surface.
     qproperty!(
         "progressTotal",
         Member = progress_total,
         Notify = sync_changed
     );
-    // 0.0–1.0, or -1 while the summary pass has not sized the detail pass.
+    // 0.0 to 1.0, or -1 while the size of the detail pass is not known.
     qproperty!(
         "progressFraction",
         Member = progress_fraction,
         Notify = sync_changed
     );
-    // Pre-rendered "saved/skipped/total" line from the worker (QML must not
-    // format numbers — ground rule 2). Until this is registered, reading
-    // `Sync.progressText` yields `undefined` with no QML warning, which is
-    // exactly what the gate's property check now catches.
+    // The worker builds this line, because QML must not format numbers.
     qproperty!(
         "progressText",
         Member = progress_text,
@@ -148,14 +131,14 @@ impl SyncBackend {
     qproperty!("statusAdded", Member = status_added, Notify = sync_changed);
     qproperty!("statusTotal", Member = status_total, Notify = sync_changed);
     qproperty!("statusDate", Member = status_date, Notify = sync_changed);
-    // How many details the last run skipped because the cache was current
-    // (incremental mode); read by the gate.
+    // The number of details that the last incremental run skipped. The gate
+    // reads it.
     qproperty!(
         "statusSkipped",
         Member = status_skipped,
         Notify = sync_changed
     );
-    // Redacted error detail for `sync.errorHint`; never token material.
+    // The redacted error detail for `sync.errorHint`.
     qproperty!(
         "statusMessage",
         Member = status_message,
@@ -165,25 +148,24 @@ impl SyncBackend {
     #[qsignal]
     fn sync_changed(&mut self);
 
-    /// Emitted periodically while a sync writes details, and once when it
-    /// finishes: the shell re-reads the library so rows appear as they land.
+    /// Tells the shell to read the library again, at intervals while a sync
+    /// writes details and one time at the end.
     #[qsignal(qml_name = "libraryRefreshRequested")]
     fn library_refresh_requested(&mut self);
 
-    /// Starts an **incremental** sync (the default) on the worker thread.
+    /// Starts an incremental sync.
     #[qslot]
     fn start(&mut self) {
         self.start_internal(false);
     }
 
-    /// Starts a **full** re-sync, re-downloading every detail.
+    /// Starts a full sync, which downloads each detail again.
     #[qslot]
     fn start_full(&mut self) {
         self.start_internal(true);
     }
 
-    /// Runs the last sync again, in the mode it was started in: the
-    /// settings page's "Retry sync" on a failure.
+    /// Starts the last sync again in the same mode.
     #[qslot]
     fn retry(&mut self) {
         let full = self.full_mode;
@@ -218,8 +200,7 @@ impl SyncBackend {
             }
         };
 
-        // Refused only while a log out runs, which `can_sync` already
-        // excludes: both are decided on this thread.
+        // `lease()` refuses only while a log out runs, which `can_sync` excludes.
         let Some(lease) = state.writers.lease() else {
             return;
         };
@@ -235,10 +216,8 @@ impl SyncBackend {
         self.refresh_can_sync();
         self.sync_changed();
 
-        // The handle is created on the Qt thread; its posted closure lands
-        // back here in `pump_events`. The Rc keeps nothing alive across
-        // threads: only the handle (Send, a weak QPointer) and the channel
-        // sender move.
+        // Only the handle (`Send`, a weak `QPointer`) and the channel sender
+        // move to the worker.
         let invoker = self.get_thread_handle();
         let cache = Arc::clone(&state.cache);
         let counts = Arc::clone(&self.last_counts);
@@ -246,14 +225,14 @@ impl SyncBackend {
             .name("rowplay-sync".to_owned())
             .spawn(move || {
                 run_sync(token, &cache, &cancel, full, &sender, &invoker, &counts);
-                // After the last write and the `Finished` event: a log out
-                // waiting on the lease then finds the worker done.
+                // Drop the lease after the last write and the `Finished` event,
+                // because a log out waits for it.
                 drop(lease);
             })
             .expect("spawn the sync worker");
     }
 
-    /// Asks the worker to stop at the next detail boundary.
+    /// Tells the worker to stop at the next detail boundary.
     #[qslot]
     fn cancel(&mut self) {
         if let Some(flag) = &self.cancel_flag {
@@ -261,12 +240,10 @@ impl SyncBackend {
         }
     }
 
-    /// Drains the worker's event channel. Called through the invoker's queued
-    /// connection and, as a safety net, by a QML timer while `isRunning`.
+    /// Drains the event channel of the worker.
     #[qslot]
     fn pump_events(&mut self) {
-        // Drain first, then process: the receiver lives in `self`, so it is
-        // taken out for the non-borrowing drain and put back afterwards.
+        // `self` owns the receiver: take it out, drain it and put it back.
         let Some(receiver) = self.events.take() else {
             return;
         };
@@ -317,8 +294,7 @@ impl SyncBackend {
                             let prefs = state.prefs();
                             let language = state.language();
                             self.last_finished = Some(chrono::Utc::now());
-                            // Incremental runs that only caught up use the
-                            // web's "caught up" string.
+                            // An incremental run that added no workout shows "caught up".
                             let status = if !self.full_mode && finished.added == 0 {
                                 "sync.incrementalDone"
                             } else {
@@ -328,8 +304,6 @@ impl SyncBackend {
                             self.status_added = finished.added;
                             self.status_skipped = finished.skipped;
                             self.status_total = self.last_counts.lock().expect("sync counts").0;
-                            // Display dates come from the view-model (ground
-                            // rule 2): the instant is formatted in Rust.
                             self.status_date = fmt_date(
                                 &rowplay_core::datetime::instant_iso_from_epoch_millis(
                                     self.last_finished.map_or(0, |at| at.timestamp_millis()),
@@ -338,9 +312,7 @@ impl SyncBackend {
                                 prefs.home_timezone.as_deref(),
                             );
                             if finished.cancelled {
-                                // A cancelled sync reports its partial counts
-                                // like Studio does; the web has no
-                                // cancelled-sync string.
+                                // A cancelled sync shows its partial counts.
                                 self.status_message.clear();
                             }
                         }
@@ -351,14 +323,13 @@ impl SyncBackend {
                     }
                     self.refresh_can_sync();
                     self.sync_changed();
-                    // Rows written by the sync must show up immediately.
                     self.library_refresh_requested();
                 }
             }
         }
 
         if disconnected && self.is_running {
-            // The worker died without a Finished event: surface it.
+            // The worker stopped and sent no `Finished` event.
             self.is_running = false;
             self.cancel_flag = None;
             self.events = None;
@@ -369,20 +340,16 @@ impl SyncBackend {
         }
     }
 
-    /// Recomputes `canSync` from the shared state. QML calls this when
-    /// `Settings.settingsChanged` fires (token/demo-mode changes).
+    /// Calculates `canSync` again. QML calls it on `Settings.settingsChanged`.
     #[qslot]
     fn refresh(&mut self) {
         self.refresh_can_sync();
         self.sync_changed();
     }
 
-    /// After a log out emptied the cache (`Settings.accountDataCleared`):
-    /// forget the last run, its counts and any event it left unread, as a
-    /// fresh launch would show. The worker is gone by then: the log out
-    /// waited for its lease. The total is re-read, as at launch, for the
-    /// one case where the outcome never arrived and the cache may not be
-    /// empty.
+    /// Clears the state of the last run after a log out
+    /// (`Settings.accountDataCleared`). The slot reads the total again, because
+    /// the cache is possibly not empty if no outcome arrived.
     #[qslot]
     fn reset_for_sign_out(&mut self) {
         let total = AppState::get()
@@ -421,25 +388,17 @@ impl SyncBackend {
     }
 }
 
-/// Asks the Qt thread to drain the event channel.
+/// Tells the Qt thread to drain the event channel.
 ///
-/// `invoke_mut` borrows the backend's `Rc<RefCell<_>>` mutably when the
-/// closure runs, and qtbridge aborts the application if the backend is
-/// already borrowed at that point. That would need a nested event loop to
-/// run while a `SyncBackend` slot holds `&mut self`. None does: no slot here
-/// calls `processEvents`, `exec` or anything else that spins the loop, and
-/// the signals they emit (`syncChanged`, `libraryRefreshRequested`) reach
-/// QML handlers that only read properties or call other singletons' slots,
-/// none of which spins the loop either (grep for `processEvents`, `exec(`
-/// and `QEventLoop` over `crates/rowplay-app/src` and `qml/` finds nothing,
-/// 2026-12-02). The closure therefore always runs from the top-level loop,
-/// where nothing borrows the backend. `pump_events` mutates the backend, so
-/// shared access via `invoke` is not enough.
+/// `invoke_mut` borrows the backend's `Rc<RefCell<_>>` mutably, and qtbridge
+/// aborts the application if a borrow is active then. Thus no slot here, and
+/// no QML handler of `syncChanged` or `libraryRefreshRequested`, can run a
+/// nested event loop (`processEvents`, `exec`, `QEventLoop`).
 fn poke(invoker: &QThreadHandle<SyncBackend>) {
     invoker.invoke_mut(SyncBackend::pump_events);
 }
 
-/// The worker body: blocking Concept2 sync off the Qt thread.
+/// The worker body: the blocking Concept2 sync.
 fn run_sync(
     token: Option<SecretToken>,
     cache: &Arc<dyn WorkoutCache>,
@@ -466,8 +425,7 @@ fn run_sync(
             &client, cache, cancel, full, sender, invoker, counts, finish,
         );
     } else {
-        // ROWPLAY_SYNC_MOCK: the deterministic mock serving the demo
-        // library; exercises the full worker path without a token.
+        // `ROWPLAY_SYNC_MOCK`: the mock client supplies the demo library.
         let client = MockConcept2Client::new(rowplay_core::demo::demo_details());
         run_coordinator(
             &client, cache, cancel, full, sender, invoker, counts, finish,
@@ -489,8 +447,7 @@ fn run_coordinator(
     let started = std::time::Instant::now();
     let result = coordinator.sync_with(cancel, full, &mut |progress| {
         let text = progress_text(progress, started.elapsed().as_secs_f64());
-        // Rows appear as they land: every 25 details (and on the last one)
-        // the UI re-reads the library.
+        // The UI reads the library again after each 25 details.
         let refresh_library = progress.saved > 0
             && (progress.saved % 25 == 0 || progress.completed == progress.total);
         if sender
@@ -522,10 +479,8 @@ fn run_coordinator(
     }
 }
 
-/// "completed/total · remaining" with the remaining time estimated from the
-/// elapsed rate (core `fmt_time`; QML never formats numbers). Skipped details
-/// are counted as progress — an incremental run over a caught-up library
-/// finishes immediately.
+/// Returns "completed/total · remaining". A skipped detail counts as
+/// progress.
 fn progress_text(progress: SyncProgress, elapsed_secs: f64) -> String {
     let counts = format!("{}/{}", progress.completed, progress.total);
     if progress.completed == 0 || progress.total <= progress.completed {
@@ -539,7 +494,7 @@ fn progress_text(progress: SyncProgress, elapsed_secs: f64) -> String {
     )
 }
 
-// Manual registration keeps the `RowPlay` URI (qt-bridges-notes #1).
+// Manual registration keeps the `RowPlay` URI (docs/qt-bridges-notes.md).
 impl QmlElement for SyncBackend {
     const URI: &str = "RowPlay";
     const ELEMENT_NAME: &str = "Sync";

@@ -1,24 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Blocking HTTPS client for the Concept2 Logbook API.
+//! The blocking HTTPS client for the Concept2 Logbook API, on `ureq`
+//! (rustls).
 //!
-//! Port of rowplay-studio's `Concept2/URLSessionConcept2Client.swift`,
-//! `HTTPTransport.swift`, `Concept2Endpoint.swift` and `Concept2Error.swift`,
-//! built on `ureq` (rustls) instead of `URLSession`. The web app's
-//! `src/lib/server/concept2.ts` stays canonical for the request shapes.
-//!
-//! Security rules, all enforced here:
-//!
-//! - HTTPS only; plain `http` is accepted solely for `localhost`, `127.0.0.1`
-//!   and `::1` so tests can point the client at a local server;
-//! - automatic redirects are off — at most [`MAX_REDIRECTS`] are followed by
-//!   hand, and only same-origin (`https`) ones; cross-host redirects and
-//!   HTTPS→HTTP downgrades fail with [`Concept2Error::InsecureRedirectBlocked`]
-//!   so the bearer token can never reach another host;
-//! - bounded timeouts ([`REQUEST_TIMEOUT`] per request, [`OVERALL_TIMEOUT`] for
-//!   the redirect chain) and a bounded response body ([`MAX_BODY_BYTES`]);
-//! - the token lives in a [`SecretToken`], is only ever written into the
-//!   `Authorization` header (never the URL), and no error or log line can
-//!   contain it.
+//! The security rules: `docs/architecture.md`, "Privacy and security
+//! invariants". The client writes the token only into the `Authorization`
+//! header. No URL, error or log line contains it.
 
 use std::cell::Cell;
 use std::fmt;
@@ -38,41 +24,37 @@ use super::{Concept2Client, Concept2Error, ResultsPage};
 use crate::logging::logger;
 use crate::token_store::SecretToken;
 
-/// Production Concept2 Logbook base URL.
+/// The production base URL.
 pub const DEFAULT_BASE_URL: &str = "https://log.concept2.com";
 
-/// Explicit API version pin, as the Concept2 documentation recommends.
+/// The explicit API version, as the Concept2 documentation recommends.
 pub const ACCEPT: &str = "application/vnd.c2logbook.v1+json";
 
-/// Largest response body the client will read, in bytes (25 MiB).
+/// The largest response body, in bytes (25 MiB).
 pub const MAX_BODY_BYTES: u64 = 25 * 1024 * 1024;
 
-/// Redirects followed by hand before the response is treated as an error.
+/// The maximum number of redirects.
 pub const MAX_REDIRECTS: u32 = 3;
 
-/// Timeout for a single request/response exchange.
+/// The timeout for one request and its response.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Budget for one logical fetch including its redirect chain.
+/// The time limit for one fetch with its redirect chain.
 pub const OVERALL_TIMEOUT: Duration = Duration::from_secs(300);
 
-/// Largest response header block accepted (defence in depth; ureq's default is
-/// 128 KiB).
+/// The largest response header block. The ureq default is 128 KiB.
 const MAX_HEADER_BYTES: usize = 64 * 1024;
 
-/// Client tunables.
-///
-/// [`HttpOptions::default`] is the production contract; tests narrow the
-/// budgets so they never wait 30 seconds or move 25 MiB.
+/// The client limits. [`HttpOptions::default`] gives the production values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HttpOptions {
-    /// Timeout for one request/response exchange.
+    /// Timeout for one request and its response.
     pub request_timeout: Duration,
-    /// Budget for one logical fetch, redirect chain included.
+    /// Time limit for one fetch with its redirect chain.
     pub overall_timeout: Duration,
-    /// Redirects followed before giving up.
+    /// Maximum number of redirects.
     pub max_redirects: u32,
-    /// Largest response body accepted.
+    /// Largest response body, in bytes.
     pub max_body_bytes: u64,
 }
 
@@ -87,27 +69,23 @@ impl Default for HttpOptions {
     }
 }
 
-/// An absolute `http`/`https` URL, parsed and resolved by the `url` crate
-/// (the WHATWG URL Standard), with the Concept2 client's own rules on top.
+/// An absolute `http` or `https` URL. The `url` crate (the WHATWG URL
+/// Standard) parses and resolves it. The client adds its own rules.
 ///
-/// The Concept2 client only ever talks to URLs it built itself from a base URL;
-/// the one piece of remote input is a `Location` header, which [`HttpUri::resolve`]
-/// joins onto the URL that produced it. `url` does the parsing and the
-/// resolution; [`HttpUri::resolve`] first refuses the shapes that parsers read
-/// differently, and [`redirect_target`] fails closed on anything it cannot
-/// affirmatively classify.
+/// The client requests only URLs that it makes from a base URL. The only
+/// remote input is a `Location` header. [`HttpUri::resolve`] refuses the
+/// shapes that parsers read differently, and [`redirect_target`] rejects all
+/// input that it cannot classify.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpUri(Url);
 
 impl HttpUri {
-    /// Parse an absolute `http`/`https` URL with an optional port and path.
+    /// Parses an absolute `http` or `https` URL. Removes a fragment.
     ///
-    /// Rejects empty hosts, userinfo (`user:pass@host`), unknown schemes and
-    /// any URL containing whitespace or control characters (which a WHATWG
-    /// parser would strip rather than refuse). So is anything else `url`
-    /// reports as a syntax violation, which it would repair and accept: an
-    /// empty authority (`https:///host`), an empty userinfo (`https://@host`),
-    /// a backslash. A fragment is dropped.
+    /// Rejects an empty host, userinfo, an unknown scheme, whitespace and
+    /// control characters. Also rejects each input that `url` reports as a
+    /// syntax violation and repairs, for example `https:///host`,
+    /// `https://@host` or a backslash.
     pub fn parse(raw: &str) -> Result<Self, Concept2Error> {
         let raw = raw.trim();
         if has_forbidden_characters(raw) {
@@ -139,13 +117,13 @@ impl HttpUri {
         Ok(HttpUri(url))
     }
 
-    /// The URI as a request-URL string (default ports omitted).
+    /// Returns the URI as a request URL, without default ports.
     #[must_use]
     pub fn as_url(&self) -> String {
         self.0.as_str().to_owned()
     }
 
-    /// The lower-cased host, without brackets around an IPv6 address.
+    /// Returns the lower-case host, without brackets around an IPv6 address.
     #[must_use]
     pub fn host(&self) -> String {
         match self.0.host() {
@@ -156,20 +134,20 @@ impl HttpUri {
         }
     }
 
-    /// The effective port (defaults filled in).
+    /// Returns the effective port.
     #[must_use]
     pub fn port(&self) -> u16 {
         // `checked` guarantees an http(s) scheme, which always has a default.
         self.0.port_or_known_default().unwrap_or_default()
     }
 
-    /// Whether this URI is HTTPS.
+    /// Returns `true` if this URI is HTTPS.
     #[must_use]
     pub fn is_secure(&self) -> bool {
         self.0.scheme() == "https"
     }
 
-    /// Whether the host is `localhost`, `127.0.0.1` or `::1`.
+    /// Returns `true` if the host is `localhost`, `127.0.0.1` or `::1`.
     #[must_use]
     pub fn is_loopback(&self) -> bool {
         match self.0.host() {
@@ -180,14 +158,14 @@ impl HttpUri {
         }
     }
 
-    /// Same host and effective port (scheme is checked separately by
-    /// [`redirect_target`]).
+    /// Returns `true` for the same host and effective port. The scheme is not
+    /// compared.
     #[must_use]
     pub fn origin_matches(&self, other: &HttpUri) -> bool {
         self.0.host() == other.0.host() && self.port() == other.port()
     }
 
-    /// Append a path (and query) to this URI's base path.
+    /// Appends a path and query to the base path of this URI.
     #[must_use]
     pub fn join(&self, path_and_query: &str) -> HttpUri {
         let (path, query) = match path_and_query.split_once('?') {
@@ -203,29 +181,22 @@ impl HttpUri {
         HttpUri(url)
     }
 
-    /// Resolve a `Location` header value against this URI.
+    /// Resolves a `Location` header value against this URI.
     ///
-    /// `url` resolves absolute URLs, protocol-relative (`//host/…`) URLs,
-    /// absolute paths, relative paths and query-only references, as the URL
-    /// Standard specifies. That includes its repairs: `https:///host/next`
-    /// (extra slashes after the scheme) is `https://host/next`. No rule here
-    /// refuses a repaired URL as such; [`redirect_target`] checks the origin
-    /// `url` arrived at.
+    /// `url` resolves the reference as the URL Standard specifies, with its
+    /// repairs: `https:///host/next` becomes `https://host/next`.
+    /// [`redirect_target`] then examines the origin of the result.
     ///
-    /// Before that, fail closed on the shapes other URL parsers read
-    /// differently, because a disagreement here is a token-leak vector:
+    /// Before the resolution, this function rejects the shapes that other URL
+    /// parsers read differently, because such a difference can leak the token:
     ///
-    /// - whitespace and control characters are rejected (a WHATWG parser
-    ///   strips them);
-    /// - a backslash is rejected — WHATWG parsers fold it to `/`, so
-    ///   `https:\\evil.example` is `https://evil.example` to a browser, and a
-    ///   server may not agree;
-    /// - an at-sign is rejected anywhere, since it can be read as userinfo;
-    /// - a scheme not followed by `//` is rejected: `url` reads `https:../next`
-    ///   and `https:/next` as references relative to an `https` base;
-    /// - a `..` segment (plain or percent-encoded) is rejected rather than
-    ///   normalised, and so is a resolved path with an interior `//`, because a
-    ///   server or proxy may re-read either as an authority.
+    /// - whitespace and control characters
+    /// - a backslash, which WHATWG parsers change to `/`
+    /// - an at-sign, which a parser can read as userinfo
+    /// - a scheme without `//` after it, because `url` reads `https:/next` as
+    ///   a relative reference
+    /// - a `..` segment (plain or percent-encoded) or a resolved path with an
+    ///   interior `//`, which a proxy can read as an authority
     pub fn resolve(&self, location: &str) -> Result<HttpUri, Concept2Error> {
         let location = location.trim();
         if location.is_empty()
@@ -259,13 +230,13 @@ impl HttpUri {
     }
 }
 
-/// Whitespace or a control character anywhere.
+/// Returns `true` if the text has whitespace or a control character.
 #[must_use]
 fn has_forbidden_characters(text: &str) -> bool {
     text.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
-/// A path segment the URL Standard treats as `..`.
+/// Returns `true` for a path segment that the URL Standard reads as `..`.
 #[must_use]
 fn is_double_dot_segment(segment: &str) -> bool {
     matches!(
@@ -274,13 +245,11 @@ fn is_double_dot_segment(segment: &str) -> bool {
     )
 }
 
-/// Decide whether a redirect from `base` to `location` may be followed.
+/// Returns the target of a redirect from `base` to `location`.
 ///
-/// Fail closed: the target must be resolvable, must not downgrade an HTTPS
-/// origin to plain `http`, must be HTTPS unless it is a loopback host (the same
-/// exemption the initial request uses) and must share the origin (host plus
-/// effective port, compared case-insensitively). Anything else is
-/// [`Concept2Error::InsecureRedirectBlocked`].
+/// The target must resolve, must be HTTPS (or loopback, without a change from
+/// HTTPS to `http`) and must have the same host and port. All other targets
+/// give [`Concept2Error::InsecureRedirectBlocked`].
 pub fn redirect_target(base: &HttpUri, location: &str) -> Result<HttpUri, Concept2Error> {
     let target = base
         .resolve(location)
@@ -297,7 +266,7 @@ pub fn redirect_target(base: &HttpUri, location: &str) -> Result<HttpUri, Concep
     Ok(target)
 }
 
-/// The `Authorization` header value, zeroed when it goes out of scope.
+/// The `Authorization` header value. The drop zeroes it.
 struct BearerHeader(Vec<u8>);
 
 impl BearerHeader {
@@ -318,7 +287,7 @@ impl Drop for BearerHeader {
     }
 }
 
-/// Blocking Concept2 Logbook client.
+/// The blocking Concept2 Logbook client.
 pub struct Concept2HttpClient {
     base: HttpUri,
     token: SecretToken,
@@ -338,17 +307,17 @@ impl fmt::Debug for Concept2HttpClient {
 }
 
 impl Concept2HttpClient {
-    /// A client for the production logbook with the default budgets.
+    /// Makes a client for the production logbook with the default limits.
     pub fn new(token: SecretToken) -> Result<Self, Concept2Error> {
         Self::with_base_url(DEFAULT_BASE_URL, token)
     }
 
-    /// A client for `base_url` with the default budgets.
+    /// Makes a client for `base_url` with the default limits.
     pub fn with_base_url(base_url: &str, token: SecretToken) -> Result<Self, Concept2Error> {
         Self::with_options(base_url, token, HttpOptions::default())
     }
 
-    /// A client for `base_url` with explicit budgets.
+    /// Makes a client for `base_url` with the given limits.
     pub fn with_options(
         base_url: &str,
         token: SecretToken,
@@ -360,9 +329,9 @@ impl Concept2HttpClient {
         }
 
         let config = ureq::Agent::config_builder()
-            // Statuses are classified here, not by the transport.
+            // The client classifies the statuses.
             .http_status_as_error(false)
-            // Redirects are followed by hand so the origin rules are ours.
+            // The client follows redirects itself, to apply its origin rules.
             .max_redirects(0)
             .timeout_per_call(Some(options.request_timeout))
             .timeout_global(Some(options.overall_timeout))
@@ -379,13 +348,12 @@ impl Concept2HttpClient {
         })
     }
 
-    /// The API base URL this client was built for.
+    /// Returns the API base URL of this client.
     #[must_use]
     pub fn base_url(&self) -> String {
         self.base.as_url()
     }
 
-    /// Fetch one path, following at most `max_redirects` same-origin redirects.
     fn send(&self, path_and_query: &str) -> Result<Vec<u8>, Concept2Error> {
         let started = Instant::now();
         let mut current = self.base.join(path_and_query);
@@ -413,7 +381,6 @@ impl Concept2HttpClient {
                     .get("location")
                     .and_then(|value| value.to_str().ok());
                 let Some(location) = location else {
-                    // A redirect without a target is just a failing response.
                     return Err(Concept2Error::Http { status });
                 };
                 if followed >= self.options.max_redirects {
@@ -432,7 +399,6 @@ impl Concept2HttpClient {
         }
     }
 
-    /// Fetch and decode one JSON path through the core payload parsers.
     fn send_json<T>(
         &self,
         path_and_query: &str,
@@ -464,8 +430,7 @@ impl Concept2Client for Concept2HttpClient {
         }
         let path = format!("/api/users/me/results?page={page}&number={per_page}");
         let response = self.send_json(&path, |bytes| SummaryResponse::from_slice(bytes).ok())?;
-        // The web app defaults the page count to the page it just fetched, so a
-        // response without `meta.pagination` ends the paging loop.
+        // A response without `meta.pagination` stops the page loop.
         let total_pages = response
             .meta
             .and_then(|meta| meta.pagination)
@@ -483,14 +448,14 @@ impl Concept2Client for Concept2HttpClient {
         let path = format!("/api/users/me/results/{id}?include=metadata");
         let response = self.send_json(&path, |bytes| DetailResponse::from_slice(bytes).ok())?;
 
-        // Studio fetches strokes only when the result advertises them, and a
-        // stroke failure is not fatal: the timeline is synthesised from splits.
+        // A stroke failure is not fatal: the core synthesises
+        // the timeline from the splits.
         let raw_strokes = if response.data.stroke_data.unwrap_or(false) {
             if let Ok(strokes) = self.fetch_raw_strokes(id) {
                 Some(strokes)
             } else {
-                // No result id: it names one of the athlete's logbook
-                // entries (issue #172's audit).
+                // Do not log the result id. It names a logbook entry of the
+                // athlete.
                 self.logger.warn(
                     "Concept2 stroke fetch failed; falling back to synthesised strokes",
                     &[],
@@ -510,7 +475,6 @@ impl Concept2Client for Concept2HttpClient {
     }
 }
 
-/// Read a bounded response body.
 fn read_body(
     mut response: ureq::http::Response<ureq::Body>,
     limit: u64,
@@ -526,7 +490,6 @@ fn read_body(
         })
 }
 
-/// Map an HTTP status onto a typed error.
 fn map_status(status: u16, retry_after: Option<&ureq::http::HeaderValue>) -> Concept2Error {
     match status {
         401 => Concept2Error::Unauthorized,
@@ -538,15 +501,13 @@ fn map_status(status: u16, retry_after: Option<&ureq::http::HeaderValue>) -> Con
     }
 }
 
-/// `Retry-After` is seconds in the Concept2 responses; HTTP-dates are ignored.
+/// Concept2 sends `Retry-After` in seconds. An HTTP date gives `None`.
 fn parse_retry_after(value: &ureq::http::HeaderValue) -> Option<u64> {
     value.to_str().ok()?.trim().parse::<u64>().ok()
 }
 
-/// Coarse, privacy-safe classification of a transport failure.
-///
-/// The underlying error is deliberately not rendered: it can carry URL or
-/// request detail, and a hostile peer could try to make it echo a credential.
+/// Returns a coarse class of a transport failure. Do not format the error
+/// itself, because it can contain URL or request data.
 fn map_transport_error(error: &ureq::Error) -> Concept2Error {
     if matches!(error, ureq::Error::Timeout(_)) {
         return Concept2Error::Timeout;
@@ -554,7 +515,6 @@ fn map_transport_error(error: &ureq::Error) -> Concept2Error {
     Concept2Error::Transport(transport_class(error).to_owned())
 }
 
-/// A short static label for a transport failure class.
 fn transport_class(error: &ureq::Error) -> &'static str {
     match error {
         ureq::Error::StatusCode(_) => "unexpected status",
@@ -582,7 +542,6 @@ mod tests {
     use std::sync::mpsc::{self, Receiver};
     use std::thread;
 
-    /// A token distinctive enough that any leak is unmistakable.
     const TOKEN: &str = "test-token-abc123";
     const BEARER: &str = "Bearer test-token-abc123";
 
@@ -691,12 +650,8 @@ mod tests {
         stream.flush()
     }
 
-    /// Serves `responses` in order, one per connection, then shuts down.
-    ///
-    /// `Connection: close` plus a shutdown after each response keeps `ureq` from
-    /// reusing a socket, so one accepted connection is one client request. The
-    /// accept loop is non-blocking with a deadline so a short-circuited client
-    /// can never hang the test.
+    /// Serves `responses` in sequence, one for each connection.
+    /// `Connection: close` and a shutdown prevent socket reuse by `ureq`.
     struct TestServer {
         base_url: String,
         requests: Receiver<String>,
@@ -710,9 +665,8 @@ mod tests {
                 .expect("non-blocking listener");
             let addr = listener.local_addr().expect("local addr");
             let (sender, requests) = mpsc::channel();
-            // Detached on purpose: a client that short-circuits (a blocked
-            // redirect, an exhausted budget) leaves responses unserved, and the
-            // test must not wait for them. The idle deadline ends the thread.
+            // The thread is detached, because a client that stops early leaves
+            // responses unserved. The idle deadline stops the thread.
             thread::spawn(move || {
                 for canned in responses {
                     let deadline = Instant::now() + Duration::from_secs(2);
@@ -729,8 +683,8 @@ mod tests {
                         }
                     };
                     let Some(mut stream) = stream else { return };
-                    // A non-blocking listener hands out non-blocking sockets on
-                    // macOS; the request reader wants blocking reads.
+                    // On macOS, a non-blocking listener gives non-blocking
+                    // sockets. The request reader needs blocking reads.
                     let _ = stream.set_nonblocking(false);
                     let _ = sender.send(read_request(&mut stream));
                     if !canned.delay.is_zero() {
@@ -849,8 +803,7 @@ mod tests {
             base.resolve("results?page=3").unwrap().as_url(),
             "https://log.concept2.com/api/users/me/results?page=3"
         );
-        // Fragments are dropped; a protocol-relative URL adopts our scheme but
-        // keeps its own host (which the origin check then rejects).
+        // A protocol-relative URL keeps its host, which the origin check rejects.
         assert_eq!(
             base.resolve("https://log.concept2.com/other#frag")
                 .unwrap()
@@ -895,8 +848,7 @@ mod tests {
             );
         }
 
-        // The loopback exemption mirrors the initial-request rule, so a local
-        // test server can exercise the allowed path without TLS.
+        // The loopback exemption lets a local test server redirect without TLS.
         let local = HttpUri::parse("http://127.0.0.1:8080/api").unwrap();
         assert!(
             redirect_target(&local, "http://127.0.0.1:8080/next").is_ok(),
@@ -939,21 +891,17 @@ mod tests {
     fn redirect_policy_rejects_locations_other_parsers_read_differently() {
         let secure = HttpUri::parse("https://log.concept2.com/api").unwrap();
 
-        // Each of these stays on our host as far as `HttpUri` is concerned, so
-        // only the "reject what we cannot classify" rule keeps them out. A
-        // WHATWG parser folds `\` to `/` and reads `https:\\evil.example` and
-        // `\/\/evil.example` as *that* host.
+        // `HttpUri` reads each of these as the host of the base. A WHATWG
+        // parser changes `\` to `/` and reads a different host.
         for location in [
-            // Backslash folding: a browser sees another host entirely.
             "https:\\\\evil.example",
             "https:\\/evil.example",
             "\\/\\/evil.example/next",
             "/next\\..\\..\\evil.example",
-            // An at-sign anywhere is a userinfo question, so it is refused.
+            // An at-sign in any position can be userinfo.
             "https://log.concept2.com#@evil.example",
             "/next#@evil.example",
-            // Path confusion: `..` and an interior `//` are what a proxy may
-            // re-read as an authority.
+            // A proxy can read `..` and an interior `//` as an authority.
             "https://log.concept2.com/../..//evil.example",
             "/../..//evil.example",
             "//third-party.example/next",
@@ -979,8 +927,8 @@ mod tests {
             );
         }
 
-        // A trailing dot and a percent-encoded host are different names to the
-        // origin comparison even before any character rule applies.
+        // A trailing dot and a percent-encoded host are different names for
+        // the origin comparison.
         for location in [
             "https://log.concept2.com./next",
             "https://log.concept2.com%2e.evil.com/next",
@@ -994,8 +942,6 @@ mod tests {
             );
         }
 
-        // The plain forms keep working, including a protocol-relative URL that
-        // names our own host and a path-only redirect.
         for location in [
             "/api/users/me/results?page=2",
             "results?page=2",
@@ -1048,7 +994,6 @@ mod tests {
     #[test]
     fn resolve_keeps_the_authority_it_started_with() {
         let base = HttpUri::parse("https://log.concept2.com/api/users/me/results?page=1").unwrap();
-        // Whatever the shape of the Location, the host and port are ours.
         for location in [
             "/next",
             "next",
@@ -1062,8 +1007,6 @@ mod tests {
             assert_eq!(resolved.host(), "log.concept2.com", "{location}");
             assert_eq!(resolved.port(), 443, "{location}");
             assert!(resolved.is_secure(), "{location}");
-            // The resolved URL never carries the original host in a position a
-            // peer could re-parse as an authority.
             assert!(!resolved.as_url().contains('@'), "{location}");
             assert!(!resolved.as_url().contains('\\'), "{location}");
         }
@@ -1222,7 +1165,6 @@ mod tests {
             client.list_results(1, 10).unwrap_err(),
             Concept2Error::InsecureRedirectBlocked
         );
-        // Only the original request happened: the token never left this host.
         assert_eq!(server.requests().len(), 1);
     }
 
@@ -1302,9 +1244,8 @@ mod tests {
 
     #[test]
     fn enforces_the_overall_budget_across_a_redirect_chain() {
-        // Each hop is comfortably inside the per-request timeout but the chain
-        // as a whole must stop at the overall budget: ureq's global timeout is
-        // per call, so only the client's own deadline bounds the chain.
+        // The ureq global timeout is per call. Thus only the deadline of the
+        // client limits the chain.
         let hop = Duration::from_millis(120);
         let overall = Duration::from_millis(250);
         let server = TestServer::start(vec![
@@ -1459,12 +1400,9 @@ mod tests {
         assert!(!debug.contains(TOKEN), "{debug}");
         assert!(debug.contains("REDACTED"), "{debug}");
 
-        // A real failure raised while the client is holding the token: a
-        // refused connection. Windows retries the SYN after a loopback RST and
-        // reports the refusal only after about 2 s (measured 2.0-2.1 s on
-        // Windows 11, 2026-12-03), Linux and macOS at once. `test_client`'s
-        // 500 ms per-call budget ran out first there and read as `Timeout`,
-        // so this client's budget leaves room for the refusal on every OS.
+        // A refused connection. Windows reports it after approximately 2 s
+        // (SYN retry after a loopback RST), thus this client has longer limits
+        // than `test_client`.
         let client = Concept2HttpClient::with_options(
             "http://127.0.0.1:1",
             SecretToken::new(TOKEN).expect("token"),

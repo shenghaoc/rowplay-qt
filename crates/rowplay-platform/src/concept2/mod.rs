@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Concept2 Logbook API client boundary.
+//! The Concept2 Logbook API client boundary.
 //!
-//! [`http::Concept2HttpClient`] is the production implementation (Phase 3):
-//! blocking `ureq` over rustls, bearer-token only (no OAuth flow), HTTPS-only,
-//! same-origin redirects only, strict timeouts and a 25 MiB response cap.
-//! [`MockConcept2Client`] stays for tests and demo mode.
-//!
-//! Payload decoding and mapping belong to `rowplay_core::concept2`; this module
-//! only moves bytes and classifies failures.
+//! [`http::Concept2HttpClient`] is the production implementation.
+//! [`MockConcept2Client`] is for tests and demo mode. `rowplay_core::concept2`
+//! decodes the payloads.
 
 pub mod http;
 
@@ -25,29 +21,29 @@ pub struct ResultsPage {
     pub workouts: Vec<Workout>,
     /// One-based page number.
     pub page: u32,
-    /// Total number of pages, as the API reports it.
+    /// Total pages that the API reports.
     pub total_pages: u32,
 }
 
-/// Client failures. Descriptions are privacy-safe: no tokens, headers or payloads.
+/// Client failures. The messages contain no tokens, headers or payloads.
 #[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
 pub enum Concept2Error {
-    /// The token was rejected (HTTP 401).
+    /// HTTP 401.
     #[error("Concept2 rejected the token")]
     Unauthorized,
-    /// The token is valid but not allowed (HTTP 403).
+    /// HTTP 403.
     #[error("Concept2 rejected the request")]
     Forbidden,
-    /// Too many requests (HTTP 429).
+    /// HTTP 429.
     #[error("Concept2 rate limit reached")]
     RateLimited {
-        /// Seconds to wait before retrying, when the API said so.
+        /// Seconds from `Retry-After`, if present.
         retry_after_secs: Option<u64>,
     },
-    /// Any other non-2xx response.
+    /// A different non-2xx status.
     #[error("Concept2 returned HTTP {status}")]
     Http {
-        /// The status code.
+        /// Status code.
         status: u16,
     },
     /// Unknown result id.
@@ -56,34 +52,32 @@ pub enum Concept2Error {
     /// The base URL is not an absolute HTTP(S) URL.
     #[error("Concept2 base URL is invalid")]
     InvalidUrl,
-    /// A plain `http` connection was attempted to a non-loopback host.
+    /// Plain `http` to a host that is not loopback.
     #[error("Concept2 connections must use HTTPS")]
     InsecureConnection,
-    /// A redirect would have sent the token to another host or over plain `http`.
+    /// A redirect to a different origin or to plain `http`.
     #[error("Concept2 redirect was blocked (cross-origin or insecure)")]
     InsecureRedirectBlocked,
-    /// The request exceeded its timeout.
+    /// Timeout.
     #[error("Concept2 request timed out")]
     Timeout,
-    /// The response body was larger than the client is willing to read.
+    /// The response body is larger than the limit.
     #[error("Concept2 response body exceeds the {limit}-byte limit")]
     BodyTooLarge {
-        /// The configured cap.
+        /// The limit in bytes.
         limit: u64,
     },
-    /// Transport failure, reported as a coarse redacted class.
+    /// A transport failure, as a coarse class.
     #[error("Concept2 request failed: {0}")]
     Transport(String),
-    /// Malformed response payload. The message carries no payload bytes.
+    /// A malformed payload.
     #[error("Concept2 response could not be decoded: {0}")]
     Decode(String),
 }
 
 impl Concept2Error {
-    /// Whether a sync should stop rather than repeat the failing request.
-    ///
-    /// Authentication, authorization and rate limiting are the conditions the
-    /// sync coordinator aborts on; anything else is counted and skipped.
+    /// Returns `true` if a sync must stop: authentication, authorization and
+    /// rate-limit failures.
     #[must_use]
     pub fn should_abort_sync(&self) -> bool {
         match self {
@@ -96,22 +90,19 @@ impl Concept2Error {
     }
 }
 
-/// Read-only access to the athlete's logbook. rowplay never writes back.
+/// Read-only access to the logbook of the athlete.
 pub trait Concept2Client: Send + Sync {
-    /// Fetch one page of result summaries (newest first).
-    ///
-    /// `per_page` is the Concept2 `number` parameter (the API maximum is 250).
+    /// Fetches one page of summaries, newest first. The API maximum for
+    /// `per_page` is 250.
     fn list_results(&self, page: u32, per_page: u32) -> Result<ResultsPage, Concept2Error>;
-    /// Fetch the full detail (strokes and splits) of one result.
+    /// Fetches the detail (strokes and splits) of one result.
     fn result_detail(&self, id: i64) -> Result<WorkoutDetail, Concept2Error>;
-    /// Fetch just the per-stroke samples of one result.
-    ///
-    /// `sport` is needed because the BikeErg reports stroke pace per 1000 m.
+    /// Fetches the strokes of one result. `sport` is necessary because the
+    /// BikeErg gives pace per 1000 m.
     fn strokes(&self, id: i64, sport: Sport) -> Result<Vec<Stroke>, Concept2Error>;
 }
 
-/// Deterministic client for tests: serves pages built from a detail list and
-/// records every call.
+/// A deterministic client for tests. It records each call.
 #[derive(Debug, Default)]
 pub struct MockConcept2Client {
     details: BTreeMap<i64, WorkoutDetail>,
@@ -120,7 +111,7 @@ pub struct MockConcept2Client {
 }
 
 impl MockConcept2Client {
-    /// A client serving `details` (newest first).
+    /// Makes a client that serves `details`.
     #[must_use]
     pub fn new(details: Vec<WorkoutDetail>) -> Self {
         MockConcept2Client {
@@ -130,14 +121,14 @@ impl MockConcept2Client {
         }
     }
 
-    /// Make every call fail with `error`.
+    /// Makes each call fail with `error`.
     #[must_use]
     pub fn failing_with(mut self, error: Concept2Error) -> Self {
         self.failure = Some(error);
         self
     }
 
-    /// Calls made so far, as `list:<page>` / `detail:<id>` / `strokes:<id>` strings.
+    /// Returns the calls (`list:<page>`, `detail:<id>`, `strokes:<id>`).
     #[must_use]
     pub fn calls(&self) -> Vec<String> {
         self.calls.lock().expect("calls lock").clone()

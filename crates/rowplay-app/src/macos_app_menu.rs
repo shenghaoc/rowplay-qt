@@ -1,47 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The macOS application menu's titles in each UI language (#80, ADR 0013).
+//! The titles of the macOS application menu in each UI language (ADR 0013).
 //!
-//! The About, Preferences and Quit items carry `Qt.labs.platform` menu-item
-//! roles, so Qt's Cocoa plugin moves them into the application menu and
-//! titles them itself: `qt_mac_applicationmenu_string` (qtbase v6.11.2,
-//! `qcocoamenuitem.mm`) looks up "About %1", "Preferences..." and "Quit %1"
-//! through `QCoreApplication::translate` in the `MAC_APPLICATION_MENU`
-//! context (after a `QMenuBar` lookup that no Qt catalogue fills), and the
-//! item's own `text:` is discarded.
+//! The Cocoa plugin of Qt translates the role items in the
+//! `MAC_APPLICATION_MENU` context (`qt_mac_applicationmenu_string`, qtbase
+//! v6.11.2, `qcocoamenuitem.mm`). `build.rs` compiles this table into each
+//! `qml_<lang>.qm`.
 //!
-//! `build.rs` compiles this table into every `qml_<lang>.qm`, the catalogue
-//! `QQmlApplicationEngine` loads (and reloads on every `Qt.uiLanguage`
-//! change) from `:/qt/qml/RowPlay/i18n/`:
-//! - the catalogue declares a dependency on Qt's own `qtbase_<qt>.qm`,
-//!   which `build.rs` embeds beside it, so Qt's strings (the application
-//!   menu's included) follow the UI language;
-//! - it carries an app-owned `MAC_APPLICATION_MENU` translation of
-//!   "Preferences..." in the platform's macOS 13+ wording. `QTranslator`
-//!   searches a catalogue's own messages before its dependencies', so this
-//!   one wins over qtbase's "Einstellungen...", "Preferencias…" and so on.
-//!
-//! It is not a `Tr.t` id and not a web key: it lives outside `i18n/`, which
-//! holds only the generated web catalogues.
-//!
-//! Shared by `build.rs`, which compiles it, the app's unit tests and the
-//! QML runtime gate, which checks it at run time (all through `#[path]`).
+//! The title is not a `Tr.t` id: `i18n/` holds only the generated web
+//! catalogues. `build.rs`, the unit tests and the QML runtime gate use this
+//! file through `#[path]`.
 
-/// One UI language's Qt catalogue and Settings title.
+/// The Qt catalogue and the Settings title of one UI language.
 pub struct AppMenuCatalogue {
-    /// The app's language code: `i18n/rowplay_<language>.ts` and the value
-    /// `Main.qml` assigns to `Qt.uiLanguage`.
+    /// The language code of the app: `i18n/rowplay_<language>.ts` and
+    /// `Qt.uiLanguage`.
     pub language: &'static str,
-    /// Qt's catalogue for that language: `qtbase_<qtbase>.qm` in
-    /// `QT_INSTALL_TRANSLATIONS`. Qt names Simplified Chinese `zh_CN`.
+    /// The Qt catalogue: `qtbase_<qtbase>.qm`. Qt names Simplified Chinese
+    /// `zh_CN`.
     pub qtbase: &'static str,
-    /// The Preferences item's title: what macOS 13+ apps call the item in
-    /// that language (checked against macOS's own apps — TextEdit's
-    /// application menu, read over the accessibility API on a packaged
-    /// build, 2026-12-05; see `docs/source-map.md`).
+    /// The title of the Preferences item, as macOS 13 and later apps give it
+    /// (`docs/source-map.md`).
     pub settings: &'static str,
 }
 
-/// Every UI language, in the order of `i18n/` (alphabetical).
+/// All UI languages, in the alphabetical order of `i18n/`.
 pub const APP_MENU: [AppMenuCatalogue; 6] = [
     AppMenuCatalogue {
         language: "de",
@@ -75,24 +57,19 @@ pub const APP_MENU: [AppMenuCatalogue; 6] = [
     },
 ];
 
-/// The `MAC_APPLICATION_MENU` context Qt's Cocoa plugin translates in.
+/// The Qt translation context of the application menu.
 pub const QT_CONTEXT: &str = "MAC_APPLICATION_MENU";
 
-/// Qt's source string for the Preferences item's title.
+/// The Qt source string for the title of the Preferences item.
 pub const QT_PREFERENCES: &str = "Preferences...";
 
-/// Every `MAC_APPLICATION_MENU` source string (qtbase v6.11.2,
-/// `qcocoamenuitem.mm`'s `application_menu_strings`): About, Preferences
-/// and Quit, and the items Qt adds itself (Services, Hide, Hide Others,
-/// Show All).
+/// All `MAC_APPLICATION_MENU` source strings (qtbase v6.11.2,
+/// `application_menu_strings` in `qcocoamenuitem.mm`).
 ///
-/// `qtbase_en.qm` holds no messages, so the English catalogue states these
-/// titles itself, identical to the source. Without them, Qt's English menu
-/// would take a translation from whichever other catalogue is installed:
-/// `QQmlApplicationEngine` also installs `qt_<system locale>.qm` from Qt's
-/// own translations directory at start-up (found in a development build,
-/// absent from the macOS bundle), and an English UI on a German Mac would
-/// read "Über rowplay-qt".
+/// `qtbase_en.qm` holds no messages, thus the English catalogue gives each
+/// title. Without them, the English menu gets a translation from the
+/// `qt_<system locale>.qm` that `QQmlApplicationEngine` installs at start-up
+/// if Qt has it.
 pub const QT_SOURCES: [&str; 7] = [
     "About %1",
     QT_PREFERENCES,
@@ -103,9 +80,9 @@ pub const QT_SOURCES: [&str; 7] = [
     "Quit %1",
 ];
 
-/// The `.ts` source `build.rs` compiles into `qml_<language>.qm` together
-/// with `i18n/rowplay_<language>.ts`: the dependency on Qt's catalogue and
-/// the app-owned `MAC_APPLICATION_MENU` titles.
+/// Returns the `.ts` source that `build.rs` compiles into
+/// `qml_<language>.qm`: the dependency on the Qt catalogue and the
+/// `MAC_APPLICATION_MENU` titles.
 #[must_use]
 pub fn catalogue_ts(entry: &AppMenuCatalogue) -> String {
     let messages: String = QT_SOURCES
