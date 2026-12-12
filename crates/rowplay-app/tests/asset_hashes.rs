@@ -1094,27 +1094,31 @@ fn no_unpinned_file_under_assets_replay() {
         EXPECTED.len() + UNPINNED_DOCS.len() + AUTHORED.len(),
         "asset inventory drift"
     );
-    // The ceiling for assets in plain Git, without LFS (ADR 0011). If the
-    // tree reaches it, make a new decision.
-    const LFS_TRIPWIRE_BYTES: u64 = 100 * 1024 * 1024;
+    // The ceilings for assets in plain Git, without LFS (ADR 0011). If the
+    // tree reaches one of them, make a new decision.
+    const TOTAL_CEILING_BYTES: u64 = 100 * 1024 * 1024;
+    const FILE_CEILING_BYTES: u64 = 50 * 1024 * 1024;
+    let sizes = AUTHORED
+        .iter()
+        .map(|rel| {
+            let size = std::fs::metadata(assets_dir().join(rel)).unwrap().len();
+            (*rel, size)
+        })
+        .chain(EXPECTED.iter().map(|(rel, size, _)| (*rel, *size)));
     let mut total = 0;
-    for rel in AUTHORED {
-        total += std::fs::metadata(assets_dir().join(rel)).unwrap().len();
-    }
-    for (rel, size, _) in EXPECTED {
+    for (rel, size) in sizes {
         total += size;
         assert!(
-            *size <= LFS_TRIPWIRE_BYTES,
-            "{rel} is over the per-file tripwire ({size} B); ADR 0011 must be \
-             revisited before vendoring a \
-             file this large"
+            size <= FILE_CEILING_BYTES,
+            "{rel} has {size} B, more than the file ceiling of ADR 0011 \
+             ({FILE_CEILING_BYTES} B); write a new ADR before you add it"
         );
     }
     assert!(
-        total <= LFS_TRIPWIRE_BYTES,
-        "assets/replay totals {total} B, over the ADR 0011 plain-Git \
-         tripwire ({LFS_TRIPWIRE_BYTES} B); write a follow-up ADR (Git LFS \
-         or split packs) before vendoring more"
+        total <= TOTAL_CEILING_BYTES,
+        "assets/replay has {total} B, more than the total ceiling of ADR 0011 \
+         ({TOTAL_CEILING_BYTES} B); write a new ADR (Git LFS or separate \
+         packs) before you add more"
     );
 }
 
