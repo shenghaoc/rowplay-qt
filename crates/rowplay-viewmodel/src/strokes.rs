@@ -1,30 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Stroke-analysis view model: the downsampled chart series behind the
-//! detail screen's "Split Focus" panel.
+//! The view model of the stroke analysis: the chart series of the
+//! "Split Focus" panel on the detail screen.
 //!
-//! A port of Studio's `WorkoutStrokeAnalysisView` statics:
-//! `downsampleStrokes` (bounded 500-point sample keeping both endpoints),
-//! `computePaceChartDomain` (negated pace, 12% padding with a 3 s floor and
-//! the `-180…-60` placeholder) and `computeSplitBoundaryDistances`
-//! (cumulative split distances excluding the last). Missing strokes are
-//! Studio's empty state; synthesised strokes (mapper fallback that clears
-//! `has_stroke_data`) are charted exactly like recorded ones — the web
-//! replay does the same.
+//! The charts show synthesised strokes (`has_stroke_data` clear) the same as
+//! recorded strokes.
 //!
-//! Series are flat `[x0, y0, x1, y1, …]` vectors so the bridge carries one
-//! `Vec<f64>` per line and Qt Graphs loads it with a single `replace`.
+//! Each series is a flat `[x0, y0, x1, y1, …]` vector that Qt Graphs
+//! loads with one `replace`.
 
 use rowplay_core::analytics::{StrokeSummary, stroke_summary};
 use rowplay_core::formatting::fmt_pace;
 use rowplay_core::models::{DistanceUnit, Split, Stroke};
 
-/// Studio's chart sample bound.
+/// The maximum number of chart samples.
 pub const STROKE_CHART_LIMIT: usize = 500;
 
-/// Metres per mile, shared with the dashboard charts.
+/// Metres for each mile.
 pub use crate::dashboard::{METRES_PER_MILE, distance_axis_label};
 
-/// Studio's `chartDistance`: kilometres or miles.
+/// Returns the chart distance in kilometres or miles.
 #[must_use]
 pub fn chart_distance(metres: f64, unit: DistanceUnit) -> f64 {
     match unit {
@@ -33,8 +27,7 @@ pub fn chart_distance(metres: f64, unit: DistanceUnit) -> f64 {
     }
 }
 
-/// Studio's `downsampleStrokes`: an even index sweep that retains both
-/// endpoints, returning the sampled strokes.
+/// Returns an even sample of the strokes that keeps the two endpoints.
 #[must_use]
 pub fn downsample_strokes(strokes: &[Stroke], limit: usize) -> Vec<Stroke> {
     if limit == 0 {
@@ -55,8 +48,8 @@ pub fn downsample_strokes(strokes: &[Stroke], limit: usize) -> Vec<Stroke> {
         .collect()
 }
 
-/// Studio's `computePaceChartDomain`: negated pace bounds with 12% padding
-/// (minimum 3 s); `(-180, -60)` when no stroke has a usable pace.
+/// Returns the negated pace bounds with 12% padding and a 3 s minimum.
+/// The result is `(-180, -60)` when no stroke has a valid pace.
 #[must_use]
 pub fn pace_chart_domain(strokes: &[Stroke]) -> (f64, f64) {
     let mut fastest = f64::INFINITY;
@@ -78,8 +71,8 @@ pub fn pace_chart_domain(strokes: &[Stroke]) -> (f64, f64) {
     (-(slowest + padding), -(fastest - padding))
 }
 
-/// Studio's `computeSplitBoundaryDistances`: cumulative distances of every
-/// split except the last, in chart units; empty for a single split.
+/// Returns the cumulative distances of all splits but the last, in chart
+/// units.
 #[must_use]
 pub fn split_boundary_distances(splits: &[Split], unit: DistanceUnit) -> Vec<f64> {
     if splits.len() <= 1 {
@@ -95,8 +88,8 @@ pub fn split_boundary_distances(splits: &[Split], unit: DistanceUnit) -> Vec<f64
         .collect()
 }
 
-/// Flat `[x, y, …]` pairs of negated pace over chart distance (the line is
-/// drawn fast-up, like Studio).
+/// Returns flat pairs of negated pace against chart distance. The
+/// negation puts a fast pace at the top.
 #[must_use]
 pub fn pace_series(strokes: &[Stroke], unit: DistanceUnit) -> Vec<f64> {
     let mut series = Vec::with_capacity(strokes.len() * 2);
@@ -107,7 +100,7 @@ pub fn pace_series(strokes: &[Stroke], unit: DistanceUnit) -> Vec<f64> {
     series
 }
 
-/// Flat `[x, y, …]` pairs of watts over chart distance.
+/// Returns flat pairs of watts against chart distance.
 #[must_use]
 pub fn power_series(strokes: &[Stroke], unit: DistanceUnit) -> Vec<f64> {
     let mut series = Vec::with_capacity(strokes.len() * 2);
@@ -118,7 +111,7 @@ pub fn power_series(strokes: &[Stroke], unit: DistanceUnit) -> Vec<f64> {
     series
 }
 
-/// Flat `[x, y, …]` pairs of stroke rate over chart distance.
+/// Returns flat pairs of stroke rate against chart distance.
 #[must_use]
 pub fn rate_series(strokes: &[Stroke], unit: DistanceUnit) -> Vec<f64> {
     let mut series = Vec::with_capacity(strokes.len() * 2);
@@ -129,9 +122,9 @@ pub fn rate_series(strokes: &[Stroke], unit: DistanceUnit) -> Vec<f64> {
     series
 }
 
-/// Flat `[x, y, …]` pairs of heart rate over chart distance; strokes without
-/// HR break the line into segments (callers get one series per contiguous
-/// run, so Qt Graphs never plots a fake 0 bpm dip).
+/// Returns flat pairs of heart rate against chart distance, one series
+/// for each contiguous run. A stroke without heart rate breaks the line,
+/// thus Qt Graphs does not plot a false 0 bpm value.
 #[must_use]
 pub fn hr_series_segments(strokes: &[Stroke], unit: DistanceUnit) -> Vec<Vec<f64>> {
     let mut segments: Vec<Vec<f64>> = Vec::new();
@@ -157,8 +150,7 @@ pub fn hr_series_segments(strokes: &[Stroke], unit: DistanceUnit) -> Vec<Vec<f64
     segments
 }
 
-/// Largest finite y in a flat `[x, y, …]` series (0 when empty); used to
-/// size the single-scale stroke charts.
+/// Returns the largest finite y in a flat series, or 0 if it is empty.
 #[must_use]
 pub fn series_max(series: &[f64]) -> f64 {
     let mut max = 0.0_f64;
@@ -170,31 +162,31 @@ pub fn series_max(series: &[f64]) -> f64 {
     max
 }
 
-/// The rendered "Split Focus" summary values (QML composes the labels from
-/// locale ids; numbers and unit symbols come from here).
+/// The summary values of the "Split Focus" panel. QML supplies only the
+/// labels.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StrokeOverview {
-    /// True when the workout has chartable strokes at all.
+    /// `true` if the workout has strokes.
     pub has_strokes: bool,
-    /// Raw stroke count (Studio's accessibility value).
+    /// The stroke count.
     pub count: i64,
-    /// Split count for the subtitle ("{n} splits and finishing effort").
+    /// The split count.
     pub split_count: i64,
-    /// Mean pace, seconds/500 m (numeric, for the rule line).
+    /// The mean pace in seconds per 500 m.
     pub average_pace: f64,
-    /// Mean pace over the strokes (`fmt_pace`).
+    /// The mean pace as text (`fmt_pace`).
     pub average_pace_text: String,
-    /// Peak watts (numeric, for chart scaling).
+    /// The peak watts.
     pub peak_watts: f64,
-    /// Mean watts (Studio's average-watts rule line).
+    /// The mean watts.
     pub average_watts: f64,
-    /// Mean watts, rounded.
+    /// The mean watts as rounded text.
     pub average_watts_text: String,
-    /// Peak watts, rounded.
+    /// The peak watts as rounded text.
     pub peak_watts_text: String,
 }
 
-/// Summary numbers for the panel header and screen readers.
+/// Returns the summary for the panel header and screen readers.
 #[must_use]
 pub fn overview(detail_strokes: &[Stroke], splits: &[Split]) -> StrokeOverview {
     let summary: StrokeSummary = stroke_summary(detail_strokes);
@@ -221,7 +213,6 @@ mod tests {
         Stroke::new(t, d, pace, 24.0, 200.0)
     }
 
-    /// Studio's downsampling contract: bounded, endpoints retained.
     #[test]
     fn downsample_keeps_endpoints_and_bound() {
         let strokes: Vec<Stroke> = (0..2000)
@@ -232,18 +223,14 @@ mod tests {
         assert_eq!(sampled.first().unwrap().t, 0.0);
         assert_eq!(sampled.last().unwrap().t, 1999.0);
 
-        // Below the limit: untouched.
         let short: Vec<Stroke> = (0..10)
             .map(|i| stroke(f64::from(i), f64::from(i), 120.0))
             .collect();
         assert_eq!(downsample_strokes(&short, STROKE_CHART_LIMIT).len(), 10);
-        // Degenerate limits match Studio.
         assert!(downsample_strokes(&short, 0).is_empty());
         assert_eq!(downsample_strokes(&short, 1).len(), 1);
     }
 
-    /// Studio's domain statics, re-expressed (12% padding, 3 s floor,
-    /// placeholder domain).
     #[test]
     fn pace_domain_pads_and_falls_back() {
         let strokes = vec![stroke(0.0, 0.0, 120.0), stroke(10.0, 50.0, 130.0)];
@@ -251,15 +238,12 @@ mod tests {
         assert!((low - (-133.0)).abs() < 1e-9);
         assert!((high - (-117.0)).abs() < 1e-9);
         assert_eq!(pace_chart_domain(&[]), (-180.0, -60.0));
-        // Zero/negative/non-finite paces are skipped.
         let junk = vec![stroke(0.0, 0.0, 0.0), stroke(1.0, 1.0, f64::NAN)];
         assert_eq!(pace_chart_domain(&junk), (-180.0, -60.0));
     }
 
-    /// The detail pace chart's ticks (`Detail.paceAxisValues/Labels`): the
-    /// negated, fast-up stroke domain maps onto formatted paces spanning it
-    /// end to end — never the raw negative axis numbers the chart printed
-    /// before — with the slowest pace on the bottom tick.
+    /// The ticks of the detail pace chart show formatted paces, with the
+    /// slowest pace on the bottom tick.
     #[test]
     fn pace_axis_ticks_over_the_stroke_domain_read_as_paces() {
         let strokes = vec![
@@ -278,7 +262,7 @@ mod tests {
             assert!(!label.starts_with('-'), "{label} reads as a pace");
         }
         assert!(-ticks[0].0 > -ticks[3].0, "the bottom tick is the slowest");
-        // The stroke-less placeholder domain still yields pace labels.
+        // The placeholder domain also gives pace labels.
         let empty = crate::dashboard::pace_axis_labels(pace_chart_domain(&[]), 4);
         assert_eq!(
             empty.first().map(|(_, label)| label.as_str()),
@@ -299,7 +283,6 @@ mod tests {
         assert!((metric[1] - 1.0).abs() < 1e-9);
         let imperial = split_boundary_distances(&splits, DistanceUnit::Imperial);
         assert!((imperial[0] - 500.0 / METRES_PER_MILE).abs() < 1e-9);
-        // A single split has no interior boundaries.
         assert!(split_boundary_distances(&splits[..1], DistanceUnit::Metric).is_empty());
     }
 
@@ -338,7 +321,6 @@ mod tests {
         assert_eq!(segments.len(), 2);
         assert_eq!(segments[0], vec![0.0, 140.0, 0.025, 145.0, 0.05, 150.0]);
         assert_eq!(segments[1], vec![0.1, 152.0, 0.125, 154.0]);
-        // Without any HR: nothing to draw.
         assert!(hr_series_segments(&[stroke(0.0, 0.0, 120.0)], DistanceUnit::Metric).is_empty());
     }
 
@@ -351,7 +333,6 @@ mod tests {
 
     #[test]
     fn overview_handles_stroke_less_and_synthesised_workouts() {
-        // Stroke-less demo piece: Studio's "No Stroke Detail" empty state.
         let strokeless = demo_details()
             .into_iter()
             .find(|d| d.strokes.is_empty())
@@ -360,7 +341,6 @@ mod tests {
         assert!(!empty.has_strokes);
         assert_eq!(empty.count, 0);
 
-        // A normal piece: summary numbers rendered, never formatted in QML.
         let detail = mock_workout_detail(1001).expect("demo 1001");
         let summary = overview(&detail.strokes, &detail.splits);
         assert!(summary.has_strokes);

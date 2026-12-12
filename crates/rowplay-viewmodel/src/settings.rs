@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Settings-screen view model: the language picker, the home-timezone picker
-//! and unit mapping/validation.
+//! The view model of the Settings screen: the language picker, the
+//! home-timezone picker and the unit mapping.
 //!
-//! The language list mirrors the web's `SUPPORTED_LANGUAGES` / `LANGUAGES`
-//! (`src/lib/i18n.ts`); the timezone groups are a verbatim port of the web's
-//! curated `src/lib/timezoneOptions.ts` (group headers are locale message
-//! ids resolved through `Tr.t` in QML, option labels are untranslated
-//! `(UTC±HH:MM) City` strings exactly like the web).
+//! QML resolves the group headers through `Tr.t`. The option labels have no
+//! translation.
 
 use rowplay_core::models::DistanceUnit;
 
-/// One of the six supported UI languages (web `SUPPORTED_LANGUAGES`).
+/// One of the six UI languages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Language {
     /// English.
@@ -29,8 +26,7 @@ pub enum Language {
 }
 
 impl Language {
-    /// The supported languages in the web's picker order
-    /// (`en, zh, de, es, fr, ja`).
+    /// Returns the languages in the picker order.
     #[must_use]
     pub const fn all() -> [Language; 6] {
         [
@@ -43,8 +39,7 @@ impl Language {
         ]
     }
 
-    /// Parses a locale code; unknown codes are rejected (the web validates
-    /// with `isLanguage` and falls back to `en` at the call site).
+    /// Parses a locale code and rejects an unknown code.
     #[must_use]
     pub fn parse(code: &str) -> Option<Language> {
         match code {
@@ -58,7 +53,7 @@ impl Language {
         }
     }
 
-    /// The two-letter locale code (no region suffix, like the web).
+    /// Returns the two-letter locale code.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -71,7 +66,7 @@ impl Language {
         }
     }
 
-    /// The picker endonym (web `LANGUAGES` labels).
+    /// Returns the endonym for the picker.
     #[must_use]
     pub const fn endonym(self) -> &'static str {
         match self {
@@ -84,36 +79,33 @@ impl Language {
         }
     }
 
-    /// The stored language preference, validated with an English fallback
-    /// (web `getStoredLanguage`).
+    /// Returns the stored language preference, or English if it is not
+    /// valid.
     #[must_use]
     pub fn from_preference(stored: Option<&str>) -> Language {
         stored.and_then(Language::parse).unwrap_or(Language::En)
     }
 }
 
-/// A timezone picker group: a locale-message id for the header plus its
-/// options (web `TIMEZONE_OPTIONS`).
+/// A group of the timezone picker.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimezoneGroup {
-    /// Locale message id for the group header
-    /// (`settings.timezoneGroupAmericas` …).
+    /// The locale message id of the group header.
     pub group_id: &'static str,
-    /// The group's options, in web order.
+    /// The options of the group, in the picker order.
     pub options: Vec<TimezoneOption>,
 }
 
-/// One curated timezone option (web `{ value, label }`).
+/// One timezone option.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimezoneOption {
-    /// IANA zone name (the persisted preference value).
+    /// The IANA zone name, which is the stored value.
     pub value: &'static str,
-    /// Untranslated display label, `(UTC±HH:MM) City`.
+    /// The display label, `(UTC±HH:MM) City`.
     pub label: &'static str,
 }
 
-/// The curated home-timezone picker (verbatim port of the web's
-/// `timezoneOptions.ts`; labels keep the web's Unicode minus sign).
+/// Returns the home-timezone picker. The labels use the Unicode minus sign.
 #[must_use]
 pub fn timezone_options() -> [TimezoneGroup; 3] {
     [
@@ -186,8 +178,7 @@ const fn tz(value: &'static str, label: &'static str) -> TimezoneOption {
     TimezoneOption { value, label }
 }
 
-/// True when `zone` is one of the curated picker values (web
-/// `TIMEZONE_VALUES`).
+/// Returns `true` if `zone` is one of the picker values.
 #[must_use]
 pub fn is_curated_timezone(zone: &str) -> bool {
     timezone_options()
@@ -196,24 +187,21 @@ pub fn is_curated_timezone(zone: &str) -> bool {
         .any(|option| option.value == zone)
 }
 
-/// The longest filter text [`timezone_matches`] reads. Longer than any
-/// label or zone name, so a longer query can match nothing (the text comes
-/// from a field, so it is bounded before any scan).
+/// The maximum filter length in characters. It is longer than each label
+/// and zone name, thus a longer query matches nothing.
 pub const TIMEZONE_QUERY_MAX_CHARS: usize = 64;
 
-/// The longest raw filter text read at all, in bytes: the character cap in
-/// four-byte UTF-8 plus room for spaces around it. A longer text (a large
-/// paste) is refused before anything scans it; the byte length is known
-/// without a scan.
+/// The maximum raw filter length in bytes. [`timezone_matches`] refuses a
+/// longer text, for example a large paste, before a scan.
 pub const TIMEZONE_QUERY_MAX_BYTES: usize = 4 * TIMEZONE_QUERY_MAX_CHARS + 64;
 
-/// The home-timezone picker entries a typed filter keeps, as positions in
-/// the picker: 0 is its "UTC (default)" entry, whose translated label the
-/// caller passes, and the curated zones follow at 1… in
-/// [`timezone_options`] order. A query matches an entry's label or its IANA
-/// zone name, ignoring case and the spaces around it, with `_` matching a
-/// space and `-` the labels' `−`, so "new york", "-05" and "america" all
-/// find their zones. An empty query keeps every entry.
+/// Returns the picker positions that match a typed filter.
+///
+/// Position 0 is the "UTC (default)" entry with the translated label
+/// `default_label`. The zones follow in the order of [`timezone_options`].
+/// A query matches the label or the IANA zone name. The match ignores
+/// case and outer spaces. `_` matches a space and `-` matches `−`. An
+/// empty query keeps all entries.
 #[must_use]
 pub fn timezone_matches(query: &str, default_label: &str) -> Vec<usize> {
     if query.len() > TIMEZONE_QUERY_MAX_BYTES {
@@ -240,23 +228,22 @@ pub fn timezone_matches(query: &str, default_label: &str) -> Vec<usize> {
     matches
 }
 
-/// Lower case, the Unicode minus as `-` and `_` as a space.
+/// Folds the text: lower case, the Unicode minus to `-` and `_` to a
+/// space.
 fn fold_for_matching(text: &str) -> String {
     text.to_lowercase()
         .replace('\u{2212}', "-")
         .replace('_', " ")
 }
 
-/// The unit picker entries: index in the segmented control → preference.
-/// The QML labels are the unit symbols `km` / `mi` (untranslated by design,
-/// like the web's chart axis labels — see `docs/source-map.md`).
+/// Returns the unit picker entries in the order of the segmented control.
+/// The labels `km` and `mi` have no translation.
 #[must_use]
 pub const fn unit_options() -> [(DistanceUnit, &'static str); 2] {
     [(DistanceUnit::Metric, "km"), (DistanceUnit::Imperial, "mi")]
 }
 
-/// Validates a stored unit string, falling back to metric (the preference
-/// default) when it is unknown.
+/// Validates a stored unit string. An unknown string gives metric.
 #[must_use]
 pub fn unit_from_preference(stored: Option<&str>) -> DistanceUnit {
     stored
@@ -302,7 +289,6 @@ mod tests {
         );
     }
 
-    /// The port must stay verbatim against the web's curated list.
     #[test]
     fn timezone_groups_match_the_web_list() {
         let groups = timezone_options();
@@ -340,7 +326,6 @@ mod tests {
         }
     }
 
-    /// The picker position of a curated zone (1-based: 0 is the default).
     fn picker_position(zone: &str) -> usize {
         timezone_options()
             .into_iter()
@@ -362,7 +347,6 @@ mod tests {
         let new_york = picker_position("America/New_York");
         assert_eq!(timezone_matches("york", "UTC (default)"), [new_york]);
         assert_eq!(timezone_matches("NEW YORK", "UTC (default)"), [new_york]);
-        // The zone name, with `_` read as a space either way.
         assert_eq!(timezone_matches("new_york", "UTC (default)"), [new_york]);
         let americas: Vec<usize> = timezone_matches("america/", "UTC (default)");
         assert!(americas.contains(&new_york));
@@ -381,7 +365,7 @@ mod tests {
 
     #[test]
     fn the_translated_default_entry_matches_its_own_label() {
-        // Every curated label reads "(UTC…)", so "utc" keeps them all.
+        // Each label contains "(UTC…)".
         assert_eq!(timezone_matches("utc", "UTC (default)").len(), 48);
         assert_eq!(timezone_matches("既定", "UTC（既定）"), [0]);
         assert!(timezone_matches("既定", "UTC (default)").is_empty());
@@ -389,10 +373,8 @@ mod tests {
 
     #[test]
     fn an_oversized_paste_is_refused_before_any_scan() {
-        // Over the byte bound: refused whatever it holds.
         let paste = format!("york{}", " ".repeat(TIMEZONE_QUERY_MAX_BYTES));
         assert!(timezone_matches(&paste, "UTC (default)").is_empty());
-        // Spaces around a query stay allowed within the bound.
         let padded = format!("{}york{}", " ".repeat(20), " ".repeat(20));
         assert_eq!(
             timezone_matches(&padded, "UTC (default)"),

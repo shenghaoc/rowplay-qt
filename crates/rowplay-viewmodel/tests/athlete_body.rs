@@ -1,19 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The body solver on the authored athlete, over the dense sweep the
-//! athlete checks use (2001 replay steps of a 30 spm stroke, per sport).
+//! Tests of the body solver on the authored athlete, across the dense
+//! sweep: 2001 replay steps of a 30 spm stroke for each sport.
 //!
-//! - Both hands close on their grips, and both feet on their contacts
-//!   where the leg reaches, on every step.
-//! - Nothing jumps between steps: the wrists, the grips and the shoulders
-//!   each move less than 28 mm a step.
-//! - Elbows and knees stay inside their normal range.
-//! - The pose of a step does not depend on the steps posed before it.
-//! - The grip closure seats the digits the record says it does, and the
-//!   SkiErg thumb lies along the pole toward the top of the grip.
-//! - The SkiErg poles stay rigid and a planted tip stays put; the RowErg
-//!   oar's yaw is solved with the arm and keeps the authored branch.
-//! - The SkiErg pole is 83 % of the athlete's stature, measured on the mesh,
-//!   to the drawn strap's highest point.
+//! - The hands close on their grips, and the feet on their contacts.
+//! - The wrists, grips and shoulders move less than 28 mm in one step.
+//! - The elbows and the knees stay in their normal range.
+//! - The pose of a step does not depend on the steps before it.
+//! - The grip closure seats the recorded digits.
+//! - The SkiErg poles stay rigid and a planted tip does not move. The
+//!   RowErg oar yaw keeps the authored branch.
+//! - The SkiErg pole is 83 % of the stature of the athlete.
 
 #![warn(clippy::shadow_unrelated)]
 
@@ -48,14 +44,12 @@ const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb")
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 const STEPS: u32 = 2000;
 
-/// The hands close to well inside the half millimetre the bar allows: every
-/// solve is exact (the SkiErg's arm IK closes on the pole's grip).
+/// The hand closure tolerance (m).
 const HAND_CLOSURE: f64 = 0.5e-3;
-/// The most a wrist, a grip or a shoulder may move between two steps.
+/// The maximum movement of a wrist, a grip or a shoulder in one step (m).
 const STEP_BOUND: f64 = 0.028;
 
-/// The grip surfaces measured for `athlete` on the drawn equipment, as
-/// `build.rs` measures them for the app.
+/// Returns the grip surfaces of `athlete`, measured as `build.rs` does.
 fn grips(athlete: &Athlete) -> GripSurfaces {
     let meshes = GripMeshes::read(SHELL, POLE, RIGS).expect("the drawn grips");
     GripSurfaces::measure(athlete, &meshes).expect("the grip surfaces")
@@ -74,7 +68,6 @@ fn pose(solver: &BodySolver, sport: Sport, step: u32) -> BodyPosed {
     solver.pose(&rig, warped_cycle(stroke.warped_phase))
 }
 
-/// The world position and rotation of every bone.
 fn world(posed: &BodyPosed) -> ([[f64; 3]; 19], [[f64; 4]; 19]) {
     let mut position = [[0.0; 3]; 19];
     let mut rotation = [[0.0, 0.0, 0.0, 1.0]; 19];
@@ -97,8 +90,8 @@ fn world(posed: &BodyPosed) -> ([[f64; 3]; 19], [[f64; 4]; 19]) {
     (position, rotation)
 }
 
-/// The points whose steps are bounded, per side: the wrist, the grip (the
-/// hand's channel centre) and the shoulder.
+/// Returns the points with a step limit for each side: wrist, grip
+/// (channel centre of the hand) and shoulder.
 fn tracked(solver: &BodySolver, sport: Sport, posed: &BodyPosed) -> [[f64; 3]; 6] {
     let (position, rotation) = world(posed);
     let mut out = [[0.0; 3]; 6];
@@ -133,7 +126,7 @@ fn the_hands_close_on_every_step() {
                     residual * 1e3
                 );
             }
-            // The SkiErg's clip alone places its hips: no pelvis contact.
+            // Only the clip positions the SkiErg hips.
             match residuals.pelvis {
                 None => assert_eq!(sport, Sport::Skierg, "step {step}: no pelvis"),
                 Some(pelvis) => {
@@ -145,10 +138,7 @@ fn the_hands_close_on_every_step() {
     }
 }
 
-/// The soles reach their targets on every step: the RowErg's footboard
-/// target (`pose::geometry::ROW_FOOT`) is inside the leg's reach at full
-/// extension, and so are the SkiErg's and the BikeErg's. The tolerance is the
-/// hands' (0.5 mm), so a target set past the straight leg fails here.
+/// The soles are at their targets on each step, to 0.5 mm.
 #[test]
 fn the_soles_reach_their_targets_on_every_step() {
     let (_, solver) = athlete();
@@ -220,10 +210,8 @@ fn elbows_and_knees_stay_inside_their_range() {
     }
 }
 
-/// BikeErg: the hip hinge leans the trunk forward until the arms reach the
-/// bar, and never past the cited torso bound. The torso is measured on the
-/// posed skeleton, from the midpoint of the hip joints to the midpoint of
-/// the shoulder joints, against the horizontal.
+/// BikeErg: the hip hinge leans the trunk until the arms reach the bar,
+/// but not more than the cited torso limit.
 #[test]
 fn the_bike_hinge_keeps_the_torso_inside_its_bound() {
     let (_, solver) = athlete();
@@ -265,8 +253,8 @@ fn the_bike_hinge_keeps_the_torso_inside_its_bound() {
     );
 }
 
-/// The solver keeps no state between frames: a step posed after a scrub
-/// backwards, or on its own, is the step posed in order, bit for bit.
+/// The solver keeps no state between frames. A step alone is
+/// bit-identical to the step in sequence.
 #[test]
 fn a_step_does_not_depend_on_the_steps_before_it() {
     let (_, solver) = athlete();
@@ -293,22 +281,10 @@ fn a_step_does_not_depend_on_the_steps_before_it() {
     }
 }
 
-/// The closure seats the four fingers of each hand on every sport, on the
-/// surfaces measured on the drawn equipment, and the thumb on the RowErg:
-///
-/// - RowErg: the thumb's opposition is derived
-///   (`grip::row_thumb_on_the_end_face`), so its pad rests on the handle's
-///   flat end, 40 mm thumb-ward of the palm as the web holds it.
-/// - SkiErg: laid along the pole toward the top of the grip, the thumb's pad
-///   lies beyond the drawn grip's top, which ends the measured surface (it
-///   seated on the web's pole, which has no end). It is posed on the shaft
-///   under the palm and stays unseated: an open Layer C item.
-/// - BikeErg: the web's opposition leaves the thumb's pad off the drawn
-///   hood, which lies away from where the web's 18 mm cylinder put it: an
-///   open Layer C item.
-///
-/// The digits are held by the athlete's measured flesh (step A), so a seated
-/// digit's modelled skin, not its bone, is on the surface.
+/// The closure seats the four fingers of each hand in each sport, with
+/// the skin of the digit on the surface. The RowErg thumb seats on the
+/// flat end of the handle. The SkiErg and BikeErg thumbs do not seat,
+/// which is open work ("Thumbs" and "Open work" in `docs/athlete.md`).
 #[test]
 fn the_grip_seats_the_recorded_digits() {
     let (athlete, solver) = athlete();
@@ -328,12 +304,8 @@ fn the_grip_seats_the_recorded_digits() {
     }
 }
 
-/// RowErg: the thumb's opposition is derived from this athlete's hand, with
-/// the hand held where the web holds it (the handle's end 40 mm thumb-ward of
-/// the channel centre, `SCULL_GRIP_ANCHOR_FROM_END`). The web's 0.3 rad
-/// carries the thumb's knuckle inside that end. The derived opposition seats
-/// the thumb's pad on the end face, within a quarter turn of the web's, and
-/// the table uses it.
+/// RowErg: the derived thumb opposition seats the pad on the end face of
+/// the handle, less than a quarter turn from `SCULL_THUMB_OPPOSE` (0.3 rad).
 #[test]
 fn the_rowerg_thumb_seats_on_the_end_face() {
     use rowplay_core::replay::row_equipment::{SCULL_GRIP_ANCHOR_FROM_END, SCULL_THUMB_OPPOSE};
@@ -343,7 +315,6 @@ fn the_rowerg_thumb_seats_on_the_end_face() {
         let surface = solver.grip_surface(Sport::Rower, side);
         assert_eq!(surface.thumb_end_axial, Some(SCULL_GRIP_ANCHOR_FROM_END));
         let chains = athlete_hand_chains(&athlete, side).expect("the hand");
-        // Derived with the athlete's own flesh, as the grip table derives it.
         let mut options = closure_options(Sport::Rower, side.sign());
         options.surface = surface.clone();
         let (fingers, thumb) = athlete_closure_flesh(athlete.hands.get(side));
@@ -374,7 +345,7 @@ fn the_rowerg_thumb_seats_on_the_end_face() {
             "{side:?}: the thumb's pad is {:.6} m from the end face",
             thumb_contact.surface_distance
         );
-        // On the web's opposition the same thumb is 16 mm short of it.
+        // With `SCULL_THUMB_OPPOSE`, the thumb is 16 mm short of the end.
         let mut web = derived.clone();
         web.thumb_oppose = SCULL_THUMB_OPPOSE;
         let web = solve_hand_grip_closure_with_frame(&chains, &web, frame);
@@ -391,17 +362,10 @@ fn the_rowerg_thumb_seats_on_the_end_face() {
     }
 }
 
-/// SkiErg: the thumb lies along the pole toward the top of the grip, never
-/// toward the tip. The web's opposition (1.75 rad) folds it the other way,
-/// across the fingers; the athlete's is derived
-/// (`grip::ski_thumb_toward_the_grip_top`) on the shaft under the palm, a
-/// cylinder of the measured seat radius. Measured in the hand's frame, on
-/// the posed chain from the thumb's root to its last joint, against the
-/// pole's direction toward the top of the grip. Its pad lies beyond the
-/// drawn grip's top, so the closure does not seat it on the measured grip.
-/// It does not flex the thumb looking for that grip either: the thumb is
-/// posed on the shaft, where it lies straight, its two end joints at rest.
-/// Seating it is an open Layer C item.
+/// SkiErg: the thumb points along the pole to the top of the grip.
+/// `POLE_THUMB_OPPOSE` (1.75 rad) folds it across the fingers, thus
+/// `grip::ski_thumb_toward_the_grip_top` derives the opposition. The
+/// closure does not seat the pad and does not flex the thumb.
 #[test]
 fn the_skierg_thumb_lies_toward_the_grip_top() {
     use rowplay_core::replay::ski_equipment::POLE_THUMB_OPPOSE;
@@ -418,8 +382,6 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
                 .helper(side, Some(Digit::Thumb), segment)
                 .expect("the thumb")
         };
-        // Each joint's position in the hand's frame, with the grip's
-        // rotations on the helpers it poses.
         let in_hand = |joint: usize| {
             let mut path = vec![joint];
             while let Some(parent) = athlete.joints[*path.last().expect("a joint")].parent {
@@ -455,7 +417,6 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
         let top = frame.thumbward(side.sign());
         let cosine =
             (along[0] * top[0] + along[1] * top[1] + along[2] * top[2]) / distance(along, [0.0; 3]);
-        // Derived with the athlete's own flesh, as the grip table derives it.
         let chains = athlete_hand_chains(&athlete, side).expect("the hand");
         let mut options = closure_options(Sport::Skierg, side.sign());
         options.surface.radius = surface.radius;
@@ -502,8 +463,8 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
     }
 }
 
-/// The skin's locals carry the solved bones and the grip's helpers, and the
-/// rest of the skeleton at rest.
+/// The skin locals contain the solved bones and the grip helpers. The
+/// other bones are at rest.
 #[test]
 fn the_skin_carries_the_body_and_the_grip() {
     let (athlete, solver) = athlete();
@@ -530,22 +491,10 @@ fn the_skin_carries_the_body_and_the_grip() {
     }
 }
 
-/// The pole is sized as FIS sizes a classic pole (article 343.8.1): 83 % of
-/// stature, from the tip to the strap's highest attachment. Both ends are
-/// measured on the drawn assets, so a re-exported athlete or a redrawn pole
-/// fails here until the constants follow, and the solver's pole is the one
-/// drawn.
-///
-/// - The stature is the athlete's rest mesh, top to sole, hair included:
-///   the highest vertex, since the soles stand at `y = 0`.
-/// - The strap's top and the tip are measured on the drawn pole
-///   (`authored/ski-pole.glb`), down the shaft from the hand's channel
-///   centre (`ski_pole::measure_pole`): the top of the grip's one ring below
-///   the channel centre, and the far end of the shaft.
-/// - The solver's pole is read from its placements over a whole SkiErg
-///   cycle: the root at the channel centre, the tip one pole length down
-///   the shaft and the basket its rise above the tip. Each must match the
-///   drawn pole to a micrometre (`ski_pole::SKI_POLE_AGREEMENT`).
+/// The pole has the FIS size of a classic pole (article 343.8.1): 83 % of
+/// stature, from the tip to the highest attachment of the strap. The test
+/// measures the assets, and the solver placements must agree with them to
+/// `ski_pole::SKI_POLE_AGREEMENT`.
 #[test]
 fn the_skierg_pole_is_83_percent_of_stature() {
     let mesh = node_triangles(GLB, "rowplayAthlete").expect("the athlete's mesh");
@@ -600,12 +549,8 @@ fn the_skierg_pole_is_83_percent_of_stature() {
     assert!(drawn.farthest <= drawn.tip + SKI_POLE_AGREEMENT);
 }
 
-/// The SkiErg's poles keep the hardware's contracts: the shaft stays rigid
-/// and a planted tip stays put on the snow. In the rig's frame, which
-/// travels with the athlete, a planted tip moves back by the stroke's
-/// travel since the plant and nowhere else: at the 8 m fallback stroke that
-/// is 8 m × (1 / 2000) = 4 mm a step, with x and y unchanged (tolerance
-/// 1e-9 m).
+/// The SkiErg shaft stays rigid. In the rig frame, a planted tip moves
+/// back only by the stroke travel: 4 mm for each step of the 8 m stroke.
 #[test]
 fn the_skierg_poles_stay_rigid_and_planted_baskets_stay_put() {
     let (_, solver) = athlete();
@@ -653,9 +598,8 @@ fn the_skierg_poles_stay_rigid_and_planted_baskets_stay_put() {
     assert!(planted > 0, "the sweep covers the planted window");
 }
 
-/// RowErg: the oar's yaw is solved with the arm (web `placeArms` →
-/// `solveRowerOarYaw`), finite on every step, and on the branch of the
-/// authored sweep: it never jumps to the far side of the oar's circle.
+/// RowErg: the oar yaw is finite on each step and stays on the branch of
+/// the authored sweep.
 #[test]
 fn the_rower_oar_yaw_is_solved_with_the_arm() {
     let (_, solver) = athlete();
@@ -683,10 +627,9 @@ fn the_rower_oar_yaw_is_solved_with_the_arm() {
     }
 }
 
-/// A reference stroke whose upper arm is rolled about its own bone, with the
-/// forearm rolled back: every joint centre and the hand stay where they
-/// were, so the arm solver reads the same arm, and only the upper arm's own
-/// turn shows the shoulder past its range.
+/// A stroke with the upper arm rolled about its bone and the forearm
+/// rolled back keeps each joint centre. Only the turn of the upper arm
+/// shows that the shoulder is out of its range.
 #[test]
 fn a_stroke_whose_upper_arm_is_rolled_is_refused() {
     let (athlete, _) = athlete();
@@ -699,15 +642,14 @@ fn a_stroke_whose_upper_arm_is_rolled_is_refused() {
     );
 }
 
-/// Under 20 degrees of elevation no shoulder rotation is read, so a half
-/// turn of the upper arm there must show as its elbow hinge pointing the
-/// other way from the arm's: one sample of the 8 m stroke at four places,
-/// each arm.
+/// Below 20 degrees of elevation, the check reads no shoulder rotation.
+/// There, a half turn of the upper arm must show as an elbow hinge that
+/// points opposite to that of the arm.
 #[test]
 fn a_roll_where_the_shoulder_is_not_read_is_refused() {
     let (athlete, _) = athlete();
     assert!((athlete.skierg_stroke.clips()[2].meters() - 8.0).abs() < 1e-12);
-    // Both arms are under 20 degrees from sample 29 to sample 47.
+    // The two arms are below 20 degrees from sample 29 to sample 47.
     for (side, k) in Side::BOTH
         .into_iter()
         .flat_map(|side| [32, 36, 40, 44].map(|k| (side, k)))
@@ -725,9 +667,8 @@ fn a_roll_where_the_shoulder_is_not_read_is_refused() {
     }
 }
 
-/// `athlete` with `side`'s upper arm rolled by `degrees` about its own bone
-/// on `samples` of stroke `clip`, and the forearm rolled back: every joint
-/// centre and the hand stay where they were.
+/// Returns `athlete` with the upper arm of `side` rolled by `degrees`
+/// on `samples` of stroke `clip`, and the forearm rolled back.
 fn with_upper_arm_rolled(
     athlete: &Athlete,
     side: Side,
@@ -759,9 +700,8 @@ fn with_upper_arm_rolled(
     serde_json::from_value(value).expect("deserialize")
 }
 
-/// `pack` writes the posed body's deformation block after the equipment's,
-/// and the joint block, and nowhere else. What the block holds is
-/// `athlete_deformation.rs`'s.
+/// `pack` writes only the deformation block and the joint block.
+/// `athlete_deformation.rs` tests the contents.
 #[test]
 fn the_deformation_block_is_packed() {
     use rowplay_viewmodel::replay::frame;
@@ -771,7 +711,6 @@ fn the_deformation_block_is_packed() {
             let posed = pose(&solver, sport, step);
             let mut packed = vec![f32::NAN; frame::LENGTH];
             BodySolver::pack(&posed, &mut packed);
-            // The header and the equipment are not `pack`'s.
             for (at, value) in packed.iter().enumerate() {
                 let written = (frame::JOINTS..frame::EQUIPMENT).contains(&at)
                     || (frame::CORRECTIVES..frame::LENGTH).contains(&at);
@@ -782,7 +721,7 @@ fn the_deformation_block_is_packed() {
                 .correctives
                 .iter()
                 .chain(posed.deformation.shoulder_halves.iter().flatten());
-            // float32 rounding of a value no larger than 1: 1e-7.
+            // `float32` rounding.
             for (value, block) in packed[frame::CORRECTIVES..].iter().zip(expected) {
                 assert!((f64::from(*value) - block).abs() < 1e-7, "{sport:?} {step}");
             }

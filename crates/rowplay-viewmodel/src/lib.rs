@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `rowplay-viewmodel` — the Qt-free UI logic layer of rowplay-qt.
+//! `rowplay-viewmodel`: the UI logic layer of rowplay-qt, without Qt.
 //!
-//! Sits between the Qt shell (`rowplay-app`) and the domain layers: every
-//! filtering, sorting, tiling, chart-series and display-string decision lives
-//! here so it is testable with plain `cargo test`, and the qtbridge objects in
-//! the app crate stay thin adapters (Phase 4 ground rule). All user-visible
-//! numbers and dates are formatted in Rust through `rowplay-core::formatting`
-//! and [`dates`]; QML never formats metrics.
-//!
-//! Sources: rowplay-studio `Views/*` (the views being ported) and the rowplay
-//! web app (`src/lib/datetime.ts`, `src/lib/timezoneOptions.ts`,
-//! `src/lib/i18n.ts`) which stays canonical; see `docs/source-map.md`.
+//! This crate is between the Qt shell (`rowplay-app`) and the domain layers.
+//! It filters, sorts, tiles, builds chart series and formats display strings,
+//! thus plain `cargo test` covers that logic. The qtbridge objects in the app
+//! crate are thin adapters. Rust formats all numbers and dates through
+//! `rowplay-core::formatting` and [`dates`]. QML does not format metrics.
 
 #![forbid(unsafe_code)]
 #![warn(clippy::shadow_unrelated)]

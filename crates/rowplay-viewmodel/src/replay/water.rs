@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What Rust tells the Qt particle systems (Blender Phase 7): the RowErg's
-//! wake, catch spray and drive mist, and the SkiErg's snow trail and pole
-//! spray.
+//! The data that Rust gives to the Qt particle systems: the RowErg wake,
+//! catch spray and drive mist, and the SkiErg snow trail and pole spray.
 //!
-//! The effects themselves are Qt Quick 3D Particles declared in QML; Qt owns
-//! when a particle is emitted, where it flies and how it fades. Rust keeps
-//! meaning and timing, all of it from the replay: how fast the lane is
-//! travelling in the scene, when the blade is in the water, and where the
-//! trail lies behind the stern. There is no speed model here: the speed is
-//! the replay's, through the course mapping of [`super::course`].
+//! Qt Quick 3D Particles in QML control the emission, the flight and the
+//! fade. Rust supplies the timing from the replay. The speed is that of
+//! the replay through [`super::course`]. This module has no speed model.
 //!
-//! Values are read from the web's `renderer3d.ts` at the pin `173c6fa`
-//! (`docs/blender-phase7-water-effects.md`, section 5).
+//! `docs/water-effects.md` gives the source of each value.
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::quality::QualityBudgets;
@@ -20,62 +15,58 @@ use rowplay_core::replay::stroke_model::StrokePose;
 
 use super::course::{COURSE_LOOP_METERS, place};
 
-/// Scene travel between two wake stamps, metres (web `WakeTrail.update`,
-/// line 763: a stamp each 0.18 m).
+/// The scene travel between two wake stamps (m).
 pub const WAKE_STAMP_SPACING: f64 = 0.18;
 
-/// How far behind the lane placement the RowErg's wake starts, metres: the
-/// hull's stern ([`HULL_STERN`], half the 7.8 m hull, which the scene reads
-/// off the hull node). The web starts its wake 4.15 m behind the placement
-/// (line 2813: `liveWakeOffset = sport === "rower" ? 4.15 : 1.6`), a quarter
-/// of a metre astern of its stern: a recorded divergence (the source map).
+/// The distance from the lane placement back to the start of the RowErg
+/// wake (m): the stern of the hull (`docs/water-effects.md`).
 pub const WAKE_OFFSET_ROWER: f64 = HULL_STERN;
 
-/// The same offset for the other sports (web line 2813).
+/// The wake offset for the other sports (m).
 pub const WAKE_OFFSET_OTHER: f64 = 1.6;
 
-/// Height of the wake above the water plane, metres (web line 750).
+/// The height of the wake above the water plane (m).
 pub const WAKE_HEIGHT: f64 = 0.02;
 
-/// The web's drive-mist window: drive progress strictly between these (web
-/// lines 2854–2855).
+/// The mist is on while the drive progress is strictly between these
+/// values.
 pub const MIST_DRIVE_WINDOW: (f64, f64) = (0.08, 0.78);
 
-/// Mist droplets a second from each blade: the web's 35 % chance per frame
-/// and side (line 2864) at 60 frames a second, `0.35 · 60`.
+/// The mist droplets for each second and blade: a 35 % chance for each frame
+/// at 60 frames for each second.
 pub const MIST_RATE_PER_SIDE: f64 = 21.0;
 
-/// The longest a wake particle lives, milliseconds. A boat that barely moves
-/// would otherwise keep each particle for minutes.
+/// The maximum life of a wake particle (ms), for a very slow boat.
 pub const WAKE_LIFE_MAX_MS: u32 = 20_000;
 
-/// The water bundle QML reads once a frame (`Replay.waterFrame`), beside the
-/// 241-float frame and not in it. Offsets are exported by [`layout_json`].
+/// The offsets of the water bundle that QML reads for each frame
+/// (`Replay.waterFrame`). [`layout_json`] exports them.
 pub mod bundle {
-    /// 1 when the effects are on, 0 when they are not drawn.
+    /// 1 when the effects are on.
     pub const ENABLED: usize = 0;
-    /// Catches so far on the live lane; the scene bursts when it rises.
+    /// The catch count of the live lane. An increase starts a burst.
     pub const CATCH_COUNT: usize = 1;
     /// 1 while the drive mist is on.
     pub const MIST: usize = 2;
-    /// The live wake's particles a second.
+    /// The rate of the live wake (particles for each second).
     pub const WAKE_RATE: usize = 3;
-    /// The live wake's life span, milliseconds.
+    /// The particle life of the live wake (ms).
     pub const WAKE_LIFE_MS: usize = 4;
-    /// The ghost wake's particles a second.
+    /// The rate of the ghost wake (particles for each second).
     pub const GHOST_WAKE_RATE: usize = 5;
-    /// The ghost wake's life span, milliseconds.
+    /// The particle life of the ghost wake (ms).
     pub const GHOST_WAKE_LIFE_MS: usize = 6;
-    /// Rises on every seek and load; the scene drops its particles.
+    /// A counter of seeks and loads. On a change, the scene removes its
+    /// particles.
     pub const SEEK_SERIAL: usize = 7;
-    /// Where the wake emitter sits on the rig, along its z, metres.
+    /// The z of the wake emitter on the rig (m).
     pub const EMITTER_Z: usize = 8;
-    /// Floats in the bundle.
+    /// The number of floats in the bundle.
     pub const LENGTH: usize = 9;
 }
 
-/// The bundle's named offsets for QML (`Replay.waterLayout`), with the two
-/// constants the scene needs beside them.
+/// Returns the bundle offsets and two scene constants for QML
+/// (`Replay.waterLayout`).
 #[must_use]
 pub fn layout_json() -> serde_json::Value {
     serde_json::json!({
@@ -92,35 +83,29 @@ pub fn layout_json() -> serde_json::Value {
         "wakeHeight": WAKE_HEIGHT,
         "stampSpacing": WAKE_STAMP_SPACING,
         "mistRate": MIST_RATE_PER_SIDE,
-        // Each particle is allocated once, at the Ultra budget; the tier
-        // sets the rates and the burst count, never the allocation.
+        // The allocation is always the Ultra budget. The tier sets the rates.
         "wakeMax": QualityBudgets::MAXIMUM_WAKE_ENTRY_CAPACITY_PER_PARTICIPANT,
         "sprayMax": QualityBudgets::MAXIMUM_SPRAY_PARTICLE_CAPACITY,
     })
 }
 
-/// Whether the water effects are drawn at all.
+/// Returns `true` if the scene draws the water effects.
 ///
-/// The RowErg has its wake, spray and mist, and the SkiErg its snow trail
-/// and pole spray; the BikeErg has none (web `trailColor` and `sprayOffset`,
-/// lines 644–646, 672–674 and 699–701). A tier with no wake budget (Low),
-/// reduce motion and the `ROWPLAY_WATER_EFFECTS=off` switch all turn them
-/// off.
+/// The BikeErg has none. A tier without a wake budget, reduced motion and
+/// `ROWPLAY_WATER_EFFECTS=off` turn the effects off.
 #[must_use]
 pub fn effects_on(sport: Sport, wake_budget: u16, reduce_motion: bool, switched_off: bool) -> bool {
     has_wake(sport) && wake_budget > 0 && !reduce_motion && !switched_off
 }
 
-/// Whether the sport leaves a wake (web `trailColor`, lines 646, 674, 701:
-/// RowErg and SkiErg do, BikeErg does not).
+/// Returns `true` if the sport has a wake.
 #[must_use]
 pub fn has_wake(sport: Sport) -> bool {
     sport != Sport::Bike
 }
 
-/// How fast a lane travels in the scene, metres a second: the replay's speed
-/// along the course, times the playback rate, mapped onto the loop of
-/// `radius` (one lap is [`COURSE_LOOP_METERS`]).
+/// Returns the scene speed of a lane (m/s) on the loop of `radius`. One
+/// lap is [`COURSE_LOOP_METERS`].
 #[must_use]
 pub fn scene_speed(speed: f64, playback_rate: f64, radius: f64) -> f64 {
     if !speed.is_finite() || !playback_rate.is_finite() || !radius.is_finite() {
@@ -130,7 +115,7 @@ pub fn scene_speed(speed: f64, playback_rate: f64, radius: f64) -> f64 {
     (speed * playback_rate * scale).max(0.0)
 }
 
-/// The replay's speed along the course from a pace in seconds per 500 m.
+/// Returns the course speed (m/s) for a pace in seconds per 500 m.
 #[must_use]
 pub fn speed_from_pace(pace: f64) -> f64 {
     if pace.is_finite() && pace > 0.0 {
@@ -140,23 +125,20 @@ pub fn speed_from_pace(pace: f64) -> f64 {
     }
 }
 
-/// What a wake emitter needs: how many particles a second, and how long each
-/// lives.
+/// The emission of a wake emitter.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WakeEmission {
-    /// Particles a second.
+    /// Particles for each second.
     pub rate: f64,
-    /// Life span of each particle, milliseconds.
+    /// The life of each particle (ms).
     pub life_ms: u32,
 }
 
-/// The wake's emit rate and life span for a lane travelling at `scene_speed`
-/// with a tier budget of `count` particles.
+/// Returns the wake emission for a lane at `scene_speed` and a budget of
+/// `count` particles.
 ///
-/// One particle each [`WAKE_STAMP_SPACING`] of scene travel is `scene_speed /
-/// 0.18` a second, and `count` of them are alive when each lives `count /
-/// rate` seconds. A lane that is not moving, or a tier with no wake, emits
-/// nothing.
+/// The rate is one particle for each [`WAKE_STAMP_SPACING`] of travel. A
+/// life of `count / rate` seconds keeps `count` particles alive.
 #[must_use]
 pub fn wake_emission(scene_speed: f64, count: u16) -> WakeEmission {
     if count == 0 || !scene_speed.is_finite() || scene_speed <= 1e-6 {
@@ -173,9 +155,8 @@ pub fn wake_emission(scene_speed: f64, count: u16) -> WakeEmission {
     }
 }
 
-/// Whether the drive mist is on: the RowErg's blades are in the water in the
-/// middle of the drive (web lines 2850–2856: playing, rower, drive, drive
-/// progress inside [`MIST_DRIVE_WINDOW`]).
+/// Returns `true` if the drive mist is on: the replay plays and the RowErg
+/// drive progress is in [`MIST_DRIVE_WINDOW`].
 #[must_use]
 pub fn mist_active(sport: Sport, stroke: &StrokePose, playing: bool) -> bool {
     playing
@@ -185,10 +166,9 @@ pub fn mist_active(sport: Sport, stroke: &StrokePose, playing: bool) -> bool {
         && stroke.drive_progress < MIST_DRIVE_WINDOW.1
 }
 
-/// Where the wake emitter sits on the rig, along the rig's own z, metres.
-///
-/// The row rig is turned a further π (`course::place`), so its +z points
-/// astern; the other rigs' −z does.
+/// Returns the z of the wake emitter on the rig (m). `course::place` turns
+/// the row rig by π, thus its +z points astern. For the other rigs, −z
+/// points astern.
 #[must_use]
 pub fn wake_emitter_z(sport: Sport) -> f64 {
     if sport == Sport::Rower {
@@ -198,14 +178,11 @@ pub fn wake_emitter_z(sport: Sport) -> f64 {
     }
 }
 
-/// The trail behind the stern, for laying it at once after a seek: `count`
-/// stamp positions as `[x, z]` pairs in the rig's own frame, nearest the
-/// stern first.
+/// Returns the trail behind the stern for a seek: `count` stamp positions
+/// as `[x, z]` pairs in the rig frame, nearest first.
 ///
-/// Stamp `i` is where the web's stamp point (the lane placement moved back
-/// along its tangent by the sport's offset) was `i · 0.18` m of scene travel
-/// ago. The rig's frame is the placement at `metres`: world offsets are
-/// turned back by its yaw, so the emitter itself is at `(0, wake_emitter_z)`.
+/// Stamp `i` is the point `i · 0.18` m of scene travel before.
+/// The rig frame is the placement at `metres`.
 #[must_use]
 pub fn wake_trail(sport: Sport, metres: f64, radius: f64, count: u16) -> Vec<f32> {
     let mut out = Vec::with_capacity(usize::from(count) * 2);
@@ -217,7 +194,7 @@ pub fn wake_trail(sport: Sport, metres: f64, radius: f64, count: u16) -> Vec<f32
     } else {
         WAKE_OFFSET_OTHER
     };
-    // Course metres per stamp: 0.18 m of scene is this much of the lap.
+    // The course metres for each stamp.
     let step = WAKE_STAMP_SPACING / (std::f64::consts::TAU * radius / COURSE_LOOP_METERS);
     let here = place(sport, metres, radius);
     let (sin, cos) = here.yaw.sin_cos();
@@ -225,7 +202,7 @@ pub fn wake_trail(sport: Sport, metres: f64, radius: f64, count: u16) -> Vec<f32
         let then = place(sport, metres - f64::from(i) * step, radius);
         let wx = then.x - then.tx * offset - here.x;
         let wz = then.z - then.tz * offset - here.z;
-        // Inverse of a yaw about +Y: world = (x·cos + z·sin, −x·sin + z·cos).
+        // The inverse of a yaw about +Y.
         out.push((wx * cos - wz * sin) as f32);
         out.push((wx * sin + wz * cos) as f32);
     }
@@ -242,8 +219,8 @@ mod tests {
         (a - b).abs() <= tol
     }
 
-    /// 2π · 30 / 1000 = 0.188496 m of scene per metre of course on the live
-    /// loop, 2π · 26 / 1000 = 0.163363 on the ghost's.
+    /// One metre of course is 2π · 30 / 1000 m of scene on the live loop and
+    /// 2π · 26 / 1000 m on the ghost loop.
     #[test]
     fn scene_speed_is_the_replay_speed_on_the_loop() {
         assert!(close(
@@ -256,7 +233,6 @@ mod tests {
             0.735_133,
             1e-6
         ));
-        // Twice the playback rate is twice the travel.
         assert!(close(
             scene_speed(4.5, 2.0, LIVE_LOOP_RADIUS),
             1.696_460,
@@ -266,7 +242,6 @@ mod tests {
         assert_eq!(scene_speed(-1.0, 1.0, LIVE_LOOP_RADIUS), 0.0);
     }
 
-    /// A 1:51.1 pace is 500 / 111.1 = 4.5005 m/s.
     #[test]
     fn speed_comes_from_the_pace() {
         assert!(close(speed_from_pace(111.1), 4.500_45, 1e-5));
@@ -274,9 +249,8 @@ mod tests {
         assert_eq!(speed_from_pace(f64::INFINITY), 0.0);
     }
 
-    /// At 0.848230 m/s of scene travel, one particle each 0.18 m is
-    /// 0.848230 / 0.18 = 4.712389 a second; 20 are alive when each lives
-    /// 20 / 4.712389 = 4.244 s, 52 when each lives 11.035 s.
+    /// At 0.848230 m/s, the rate is 0.848230 / 0.18 = 4.712389 particles for
+    /// each second. A life of 4.244 s keeps 20 alive, and 11.035 s keeps 52.
     #[test]
     fn the_wake_emits_one_particle_each_stamp_spacing() {
         let medium = wake_emission(0.848_230, 20);
@@ -285,7 +259,6 @@ mod tests {
         let ultra = wake_emission(0.848_230, 52);
         assert!(close(ultra.rate, 4.712_389, 1e-5));
         assert_eq!(ultra.life_ms, 11_035);
-        // Steady state: rate · life is the budget.
         assert!(close(
             medium.rate * f64::from(medium.life_ms) / 1000.0,
             20.0,
@@ -298,12 +271,10 @@ mod tests {
         assert_eq!(wake_emission(0.0, 20).rate, 0.0);
         assert_eq!(wake_emission(0.848, 0).rate, 0.0);
         assert_eq!(wake_emission(f64::NAN, 20).rate, 0.0);
-        // A crawl is clamped: 0.01 m/s would keep each particle 360 s.
+        // A speed of 0.01 m/s gives a life of 360 s without the clamp.
         assert_eq!(wake_emission(0.01, 20).life_ms, WAKE_LIFE_MAX_MS);
     }
 
-    /// The web's window: rower, playing, in the drive, progress strictly
-    /// inside (0.08, 0.78).
     #[test]
     fn the_mist_runs_in_the_middle_of_the_rower_drive() {
         let mut stroke = fallback_stroke_pose(Sport::Rower, 0.0, 24.0);
@@ -331,11 +302,8 @@ mod tests {
         assert!(!effects_on(Sport::Bike, 20, false, false));
     }
 
-    /// The web's SkiErg profile: a trail (`trailColor`, `renderer3d.ts:674`)
-    /// that starts 1.6 m behind the skier (`:2813`),
-    /// a burst at each pole plant (`sprayOffset`, `:672`; the burst is the
-    /// catch's, `:2829`), and no mist, which is the rower's alone (`:2852`).
-    /// The BikeErg has neither trail nor spray (`:699-701`).
+    /// The SkiErg trail starts 1.6 m behind the skier. The BikeErg has no
+    /// effects.
     #[test]
     fn the_skierg_has_a_trail_and_bursts_and_no_mist() {
         for (budget, on) in [(0, false), (20, true), (32, true), (52, true)] {
@@ -345,10 +313,8 @@ mod tests {
         assert!(!effects_on(Sport::Skierg, 20, true, false));
         assert!(!effects_on(Sport::Skierg, 20, false, true));
         assert_eq!(wake_emitter_z(Sport::Skierg), -1.6);
-        // The trail is stamped as the rower's is: one each 0.18 m.
         let trail = wake_emission(0.848_230, 20);
         assert!(close(trail.rate, 4.712_389, 1e-5));
-        // No mist anywhere in the pull.
         let mut stroke = fallback_stroke_pose(Sport::Skierg, 0.0, 42.0);
         stroke.drive = true;
         for progress in [0.0, 0.08, 0.3, 0.5, 0.78, 1.0] {
@@ -375,10 +341,8 @@ mod tests {
             assert!(at < bundle::LENGTH, "{key}");
         }
         assert_eq!(layout["length"], 9);
-        // The web stamps the wake each 0.18 m (`renderer3d.ts:763`).
         assert_eq!(layout["stampSpacing"], 0.18);
-        // The allocation is the Ultra budget (web `QUALITY.ultra`: wake 52,
-        // sprayParticles 112).
+        // The Ultra budget.
         assert_eq!(layout["wakeMax"], 52);
         assert_eq!(layout["sprayMax"], 112);
     }
@@ -390,18 +354,16 @@ mod tests {
         assert!(!has_wake(Sport::Bike));
     }
 
-    /// The row rig's +z points astern, the others' −z. The rower's wake
-    /// starts at the stern of the 7.8 m hull, 3.9 m astern.
+    /// The rower wake starts at the stern of the 7.8 m hull, 3.9 m astern.
     #[test]
     fn the_emitter_sits_astern() {
         assert_eq!(wake_emitter_z(Sport::Rower), 3.9);
         assert_eq!(wake_emitter_z(Sport::Skierg), -1.6);
     }
 
-    /// At the start line the rower's placement is (0, 30) with tangent
-    /// (1, 0), so astern is −x in the world and +z on the rig. Stamp i is
-    /// 0.18 m of arc further back, so about `3.9 + 0.18 · i` astern, and it
-    /// curls toward the loop's centre by about `s² / 2r`.
+    /// At the start line, the rower placement is (0, 30) with tangent (1, 0).
+    /// Thus astern is −x in the world and +z on the rig. Stamp `i` is
+    /// approximately `3.9 + 0.18 · i` astern.
     #[test]
     fn the_trail_runs_astern_of_the_rower() {
         let trail = wake_trail(Sport::Rower, 0.0, LIVE_LOOP_RADIUS, 20);
@@ -411,11 +373,10 @@ mod tests {
         assert!(x1.abs() < 0.05, "first stamp x {x1}");
         let (x20, z20) = (f64::from(trail[38]), f64::from(trail[39]));
         assert!(close(z20, 3.9 + 3.6, 0.05), "last stamp z {z20}");
-        // Each stamp is further astern than the one before it.
         for i in 1..20 {
             assert!(trail[2 * i + 1] > trail[2 * i - 1], "stamp {i}");
         }
-        // The stamp points all lie on one circle: √(30² + 3.9²).
+        // The stamp points are on one circle of radius √(30² + 3.9²).
         let here = place(Sport::Rower, 0.0, LIVE_LOOP_RADIUS);
         let (sin, cos) = here.yaw.sin_cos();
         let wx = here.x + x20 * cos + z20 * sin;
@@ -427,8 +388,6 @@ mod tests {
         );
     }
 
-    /// The same trail wherever the lane is on the loop: the rig's frame
-    /// turns with it.
     #[test]
     fn the_trail_is_the_same_all_round_the_loop() {
         let start = wake_trail(Sport::Rower, 0.0, LIVE_LOOP_RADIUS, 20);
@@ -438,7 +397,7 @@ mod tests {
         }
     }
 
-    /// The skier's rig is not turned, so its trail runs along −z.
+    /// The skier rig has no turn, thus its trail goes along −z.
     #[test]
     fn the_trail_runs_astern_of_the_skier() {
         let trail = wake_trail(Sport::Skierg, 250.0, LIVE_LOOP_RADIUS, 20);

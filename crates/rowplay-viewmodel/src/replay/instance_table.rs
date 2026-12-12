@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The tier prefixes of the rowing course's instance tables.
+//! The tier prefixes of the instance tables of the rowing course.
 //!
-//! The Blender exporters write each placed set (the course buoys, every
-//! vegetation and furniture variant) as the XML instance table that
-//! `FileInstancing` reads, under `assets/replay/authored/instances/`, one
-//! `<Instance …/>` element per line, and the app's build script converts it
-//! with Qt's `instancer`. A tiered table gives every instance a `tier`
-//! attribute, which Qt ignores, and lists its instances from Low to Ultra, so
-//! each tier draws a prefix of the table through `instanceCountOverride`.
-//! That prefix is the one thing the scene needs that Qt cannot read from
-//! the table.
+//! The Blender exporters write each placed set as an XML instance table for
+//! `FileInstancing`, in `assets/replay/authored/instances/`, with one
+//! instance on each line. The app build converts it with the Qt `instancer`
+//! tool.
+//!
+//! In a table with tiers, each instance has a `tier` attribute, which Qt
+//! ignores, and the instances are in order from Low to Ultra. Each tier
+//! draws a prefix of the table with `instanceCountOverride`. This module
+//! supplies the prefix length, which Qt cannot read from the table.
 
-/// The instances each tier draws, Low to Ultra: the length of the table's
-/// prefix that holds that tier's instances and every lower one's.
+/// Returns the number of instances that each tier draws, Low to Ultra.
 ///
 /// # Errors
-/// The line of an instance with no tier, an unknown one, or one listed
-/// after a higher tier's.
+/// Returns the line number of an instance that has no tier, an unknown tier
+/// or a tier lower than that of the instance before it.
 pub fn tier_counts(text: &str) -> Result<[usize; 4], String> {
     let mut counts = [0; 4];
     let mut last = 0;

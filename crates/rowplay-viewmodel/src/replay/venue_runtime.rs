@@ -1,18 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The baked venues' shadow roles (Phase 6b, #96), which the vendored GLBs
-//! do not carry: the scene asks for each mesh's flags through
-//! `Replay.venueShadowFlags`. Everything else the venue walk needs, `build.rs`
-//! writes into each variant's QML component from the vendored contract.
+//! The shadow roles of the baked venues. The vendored GLBs do not contain
+//! them, thus the scene reads them through `Replay.venueShadowFlags`.
 
-/// [`venue_shadow_flags`]: the mesh casts the key light's shadow.
+/// The mesh casts the shadow of the key light.
 pub const SHADOW_CASTS: u8 = 1;
-/// [`venue_shadow_flags`]: the mesh receives the key light's shadow.
+/// The mesh receives the shadow of the key light.
 pub const SHADOW_RECEIVES: u8 = 2;
 
-/// The venue meshes the web lets cast the key light's shadow, by name, `#`
-/// standing for an index. `renderer3dEnvironment.ts`: `addOverheadSpan`
-/// flags the legs and the deck, `addTrackEdgePosts` the posts (not their
-/// boards), `addRowerFinishTower` every part of the tower.
+/// The venue meshes that cast a shadow. `#` replaces an index.
 const SHADOW_CASTERS: &[&str] = &[
     "environment:bike:finish-gantry-deck",
     "environment:bike:finish-gantry-leg-#",
@@ -31,12 +26,7 @@ const SHADOW_CASTERS: &[&str] = &[
     "environment:skierg:timing-arch-leg-#",
 ];
 
-/// The venue meshes the web lets receive the key light's shadow, by name,
-/// `#` standing for an index: every arc the builder makes
-/// (`makeHorizontalArc` in `renderer3dEnvironment.ts`, `makeVerticalArc` in
-/// `renderer3d.ts`), the renderer's infield and apron, and the few surfaces
-/// the builder flags itself (the island, the ski stadium field, start pad
-/// and snowbank, the bike's infield floor).
+/// The venue meshes that receive a shadow. `#` replaces an index.
 const SHADOW_RECEIVERS: &[&str] = &[
     "environment:bike:ad-band",
     "environment:bike:apron",
@@ -70,14 +60,12 @@ const SHADOW_RECEIVERS: &[&str] = &[
     "environment:skierg:valley-shadow-#",
     "environment:skierg:valley-sun-#",
     "environment:skierg:wind-lip-#",
-    // The generic infields of the RowErg and SkiErg are hidden, so only the
-    // bike's reaches a GLB; the rule still names what the renderer flags.
+    // Only the bike infield is in a GLB. The other infields are hidden.
     "environment:rower:infield",
     "environment:skierg:infield",
 ];
 
-/// The name with every index replaced by `#`: a run of digits after a `-`
-/// that ends the name or another `-`.
+/// Returns the name with each index (digits after a `-`) replaced by `#`.
 fn venue_mesh_family(name: &str) -> String {
     let mut family = String::with_capacity(name.len());
     for (i, part) in name.split('-').enumerate() {
@@ -93,13 +81,11 @@ fn venue_mesh_family(name: &str) -> String {
     family
 }
 
-/// Whether a baked venue mesh casts and receives the key light's shadow, as
-/// a mask of [`SHADOW_CASTS`] and [`SHADOW_RECEIVES`]: the web's flags,
-/// which the vendored GLBs do not carry (the web's `renderer3d.ts` sets them
-/// on its own objects). three.js meshes cast and
-/// receive nothing unless flagged, a Qt Quick 3D `Model` both by default:
-/// unflagged, the BikeErg roof shell shadowed the whole track and the snow
-/// field shadowed itself (#96). Only High and Ultra cast a shadow at all.
+/// Returns the shadow flags of a venue mesh as a mask of [`SHADOW_CASTS`]
+/// and [`SHADOW_RECEIVES`].
+///
+/// A three.js mesh casts and receives no shadow unless flagged. A Qt Quick
+/// 3D `Model` does the two by default, thus the scene must set the flags.
 #[must_use]
 pub fn venue_shadow_flags(name: &str) -> u8 {
     let family = venue_mesh_family(name);

@@ -1,59 +1,54 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Live-mode cadence and state machine (Phase 8).
-//!
-//! Ports the web's `liveMode.ts` / `LiveMode` class and Studio's
-//! `LivePollingCadence` / `LiveModeState`. The timer is injectable: production
-//! fills [`InstantSource`] with wall time; tests fill it with a fake clock so
-//! the suite never sleeps.
+//! Live-mode cadence and state machine. [`InstantSource`] supplies the time.
 
 use std::sync::atomic::{AtomicI64, Ordering};
 
-/// Polling interval presets in seconds. Minimum 30 per Concept2 rate guidance
-/// (web `LIVE_INTERVALS`, Studio `liveIntervals`).
+/// Polling interval presets in seconds. Concept2's rate guidance gives the
+/// minimum of 30.
 pub const LIVE_INTERVALS: [u32; 4] = [30, 60, 120, 300];
 
-/// Default polling interval (seconds).
+/// Default polling interval in seconds.
 pub const DEFAULT_LIVE_INTERVAL_SEC: u32 = 60;
 
-/// Page size the live poll asks for (web `listRecentWorkouts(25)`).
+/// Page size of the live poll.
 pub const LIVE_PAGE_SIZE: u32 = 25;
 
-/// Hidden-tab floor (seconds); matches the web's `HIDDEN_MIN_INTERVAL_SEC`.
+/// Minimum interval of a hidden tab in seconds.
 const HIDDEN_MIN_INTERVAL_SEC: u32 = 300;
 
-/// Failure backoff steps in milliseconds: 30s → 60s → 120s → 300s cap.
+/// Failure backoff steps in milliseconds.
 const BACKOFF_MS: [i64; 4] = [30_000, 60_000, 120_000, 300_000];
 
-/// Live-mode status (web `LiveModeStatus`, Studio `LiveModeStatus`).
+/// Live-mode status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LiveModeStatus {
-    /// Enabled and waiting for the next tick.
+    /// On, before the next tick.
     Idle,
-    /// A poll is in flight.
+    /// A poll is in progress.
     Polling,
-    /// The last poll failed; backoff is active.
+    /// The last poll failed. The backoff is active.
     Error,
-    /// Token rejected (401/403): timer stopped, no backoff.
+    /// The server rejected the token (401 or 403): no timer, no backoff.
     SignedOut,
-    /// Disabled.
+    /// Off.
     #[default]
     Stopped,
 }
 
-/// Pure live-mode state machine (Studio `LiveModeState`).
+/// Live-mode state machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveModeState {
-    /// Whether live mode is enabled.
+    /// `true` when live mode is on.
     pub enabled: bool,
-    /// Current lifecycle status.
+    /// Lifecycle status.
     pub status: LiveModeStatus,
-    /// Configured interval in seconds (one of [`LIVE_INTERVALS`]).
+    /// Interval in seconds (one of [`LIVE_INTERVALS`]).
     pub interval_sec: u32,
     /// Consecutive failed polls.
     pub consecutive_failures: u32,
-    /// Epoch millis of the last completed poll (success or failure).
+    /// Epoch milliseconds of the last completed poll.
     pub last_poll_at_ms: Option<i64>,
-    /// Epoch millis when the next poll is due.
+    /// Epoch milliseconds of the next poll.
     pub next_poll_at_ms: Option<i64>,
 }
 
@@ -71,13 +66,13 @@ impl Default for LiveModeState {
 }
 
 impl LiveModeState {
-    /// Whether three or more consecutive failures have accumulated.
+    /// Returns `true` after three or more consecutive failures.
     #[must_use]
     pub fn has_warning(&self) -> bool {
         self.consecutive_failures >= 3
     }
 
-    /// Enable and transition to idle, clearing failure state.
+    /// Starts live mode and clears the failure state.
     pub fn start(&mut self) {
         self.enabled = true;
         self.status = LiveModeStatus::Idle;
@@ -85,21 +80,21 @@ impl LiveModeState {
         self.next_poll_at_ms = None;
     }
 
-    /// Disable and transition to stopped.
+    /// Stops live mode.
     pub fn stop(&mut self) {
         self.enabled = false;
         self.status = LiveModeStatus::Stopped;
         self.next_poll_at_ms = None;
     }
 
-    /// Begin a poll. Valid from idle or error (retry).
+    /// Starts a poll, from idle or from error (retry).
     pub fn poll_started(&mut self) {
         if self.enabled && matches!(self.status, LiveModeStatus::Idle | LiveModeStatus::Error) {
             self.status = LiveModeStatus::Polling;
         }
     }
 
-    /// Poll succeeded: reset backoff and record the time.
+    /// Records a successful poll and resets the backoff.
     pub fn poll_succeeded(&mut self, now_ms: i64) {
         if self.enabled && self.status == LiveModeStatus::Polling {
             self.status = LiveModeStatus::Idle;
@@ -108,7 +103,7 @@ impl LiveModeState {
         }
     }
 
-    /// Poll failed: increment failures and enter error.
+    /// Records a failed poll.
     pub fn poll_failed(&mut self, now_ms: i64) {
         if self.enabled && self.status == LiveModeStatus::Polling {
             self.status = LiveModeStatus::Error;
@@ -117,21 +112,21 @@ impl LiveModeState {
         }
     }
 
-    /// Schedule the next poll.
+    /// Sets the time of the next poll.
     pub fn tick_scheduled(&mut self, at_ms: i64) {
         if self.enabled {
             self.next_poll_at_ms = Some(at_ms);
         }
     }
 
-    /// Change the interval; unknown values are ignored.
+    /// Changes the interval. Ignores a value that is not a preset.
     pub fn interval_changed(&mut self, new_interval: u32) {
         if LIVE_INTERVALS.contains(&new_interval) {
             self.interval_sec = new_interval;
         }
     }
 
-    /// Auth expiry (401/403): disable live mode, stop the timer, no backoff.
+    /// Stops live mode after a rejected token (401 or 403), without backoff.
     pub fn signed_out(&mut self) {
         self.enabled = false;
         self.status = LiveModeStatus::SignedOut;
@@ -139,14 +134,14 @@ impl LiveModeState {
     }
 }
 
-/// Instant source for the live timer. Production uses wall time; tests use
-/// [`FakeClock`] so the suite never sleeps.
+/// Source of the time for the live timer: wall time in production,
+/// [`FakeClock`] in tests.
 pub trait InstantSource: Send + Sync {
-    /// Current epoch milliseconds.
+    /// Returns the epoch time in milliseconds.
     fn now_ms(&self) -> i64;
 }
 
-/// Wall-clock instant source.
+/// Wall-clock time source.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemClock;
 
@@ -159,14 +154,14 @@ impl InstantSource for SystemClock {
     }
 }
 
-/// Deterministic clock for tests.
+/// Clock that a test sets.
 #[derive(Debug, Default)]
 pub struct FakeClock {
     now_ms: AtomicI64,
 }
 
 impl FakeClock {
-    /// A clock starting at `now_ms`.
+    /// Makes a clock at `now_ms`.
     #[must_use]
     pub fn new(now_ms: i64) -> Self {
         FakeClock {
@@ -174,12 +169,12 @@ impl FakeClock {
         }
     }
 
-    /// Advance (or set) the clock.
+    /// Sets the clock.
     pub fn set(&self, now_ms: i64) {
         self.now_ms.store(now_ms, Ordering::SeqCst);
     }
 
-    /// Advance by `delta_ms`.
+    /// Moves the clock forward by `delta_ms`.
     pub fn advance(&self, delta_ms: i64) {
         self.now_ms.fetch_add(delta_ms, Ordering::SeqCst);
     }
@@ -191,7 +186,7 @@ impl InstantSource for FakeClock {
     }
 }
 
-/// Active tab uses the configured interval; hidden tab slows to ≥ 5 minutes.
+/// Returns the poll interval. A hidden tab uses 5 minutes minimum.
 #[must_use]
 pub fn effective_interval_sec(base_sec: u32, tab_visible: bool) -> u32 {
     if tab_visible {
@@ -201,7 +196,7 @@ pub fn effective_interval_sec(base_sec: u32, tab_visible: bool) -> u32 {
     }
 }
 
-/// Exponential backoff after failures: 30s → 60s → 120s → 300s cap.
+/// Returns the backoff after failures, 300 s maximum.
 #[must_use]
 pub fn next_backoff_ms(consecutive_failures: u32) -> i64 {
     if consecutive_failures == 0 {
@@ -211,13 +206,13 @@ pub fn next_backoff_ms(consecutive_failures: u32) -> i64 {
     BACKOFF_MS[index]
 }
 
-/// Staleness threshold: 2× the configured interval, in milliseconds.
+/// Returns the stale threshold in milliseconds: 2 times the interval.
 #[must_use]
 pub fn staleness_threshold_ms(interval_sec: u32) -> i64 {
     i64::from(interval_sec) * 2 * 1000
 }
 
-/// Clamp an interval preference to a known preset (default 60).
+/// Clamps an interval preference to a preset (default 60).
 #[must_use]
 pub fn parse_interval(value: u32) -> u32 {
     if LIVE_INTERVALS.contains(&value) {
@@ -227,19 +222,19 @@ pub fn parse_interval(value: u32) -> u32 {
     }
 }
 
-/// Schedule delay after a successful poll (non-demo).
+/// Returns the delay after a successful poll (not demo mode).
 #[must_use]
 pub fn success_delay_ms(interval_sec: u32, tab_visible: bool) -> i64 {
     i64::from(effective_interval_sec(interval_sec, tab_visible)) * 1000
 }
 
-/// Schedule delay after a failed poll (interval + backoff).
+/// Returns the delay after a failed poll (interval plus backoff).
 #[must_use]
 pub fn failure_delay_ms(interval_sec: u32, tab_visible: bool, consecutive_failures: u32) -> i64 {
     success_delay_ms(interval_sec, tab_visible) + next_backoff_ms(consecutive_failures)
 }
 
-/// Whether the scheduled poll is due.
+/// Returns `true` when the scheduled poll is due.
 #[must_use]
 pub fn poll_is_due(state: &LiveModeState, now_ms: i64) -> bool {
     state.enabled
@@ -247,44 +242,42 @@ pub fn poll_is_due(state: &LiveModeState, now_ms: i64) -> bool {
         && state.next_poll_at_ms.is_some_and(|at| now_ms >= at)
 }
 
-/// What the Qt/timer layer should do after a session transition.
+/// The action for the timer layer after a session transition.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LiveAction {
-    /// Do nothing.
+    /// No action.
     None,
     /// Start a poll on the worker thread.
     StartPoll,
-    /// Disable live mode and show the reauth string.
+    /// Stop live mode and show the reauth string.
     SignedOut,
 }
 
-/// Failure class the session understands (maps from platform `LivePollError`).
+/// Failure class of a poll (from the platform's `LivePollError`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LiveFailureKind {
-    /// 401 / 403 — stop and surface signed-out (no backoff, no refresh).
+    /// 401 or 403: stop, without backoff or refresh.
     Unauthorized,
-    /// 429 — backoff, optionally honouring `Retry-After`.
+    /// 429: backoff, with `Retry-After` if present.
     RateLimited {
-        /// Seconds from the `Retry-After` header, when present.
+        /// Seconds from the `Retry-After` header.
         retry_after_secs: Option<u64>,
     },
-    /// Network / 5xx / other — standard backoff.
+    /// Network error, 5xx or other failure: standard backoff.
     Transient,
 }
 
-/// Qt-free live-mode session: state + known ids + schedule decisions.
-///
-/// The app layer owns the timer and the worker; this struct decides *when*
-/// to poll and *how* to react, driven by an injectable clock.
+/// Live-mode session without Qt. The app layer owns the timer and the
+/// worker. This struct decides when to poll and how to react.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveSession {
     /// Lifecycle state.
     pub state: LiveModeState,
-    /// Result ids already seen this session (web `knownIds`).
+    /// Result ids that this session knows.
     pub known_ids: std::collections::BTreeSet<i64>,
-    /// Whether the window is frontmost (desktop always-true unless minimized).
+    /// `false` only when the window is minimized.
     pub tab_visible: bool,
-    /// Demo mode uses a random delay instead of the interval (web).
+    /// Demo mode uses a random delay, not the interval.
     pub demo: bool,
 }
 
@@ -300,18 +293,18 @@ impl Default for LiveSession {
 }
 
 impl LiveSession {
-    /// Enable and schedule an immediate poll.
+    /// Starts live mode with an immediate poll.
     pub fn enable(&mut self, now_ms: i64) {
         self.state.start();
         self.state.tick_scheduled(now_ms);
     }
 
-    /// Disable.
+    /// Stops live mode.
     pub fn disable(&mut self) {
         self.state.stop();
     }
 
-    /// Timer tick: start a poll if due. Does not sleep.
+    /// Starts a poll if one is due.
     pub fn on_tick(&mut self, now_ms: i64) -> LiveAction {
         if !poll_is_due(&self.state, now_ms) {
             return LiveAction::None;
@@ -324,7 +317,7 @@ impl LiveSession {
         }
     }
 
-    /// Manual refresh: poll now without moving `next_poll_at_ms`.
+    /// Starts a poll and keeps `next_poll_at_ms`.
     pub fn manual_refresh(&mut self) -> LiveAction {
         if !self.state.enabled {
             return LiveAction::None;
@@ -342,9 +335,8 @@ impl LiveSession {
         }
     }
 
-    /// A poll succeeded. `new_ids` are added to the known set.
-    /// Reschedules from `now_ms` unless this was a manual refresh that left
-    /// a future `next_poll_at_ms` intact and still in the future.
+    /// Records a successful poll and adds `new_ids` to the known set. A
+    /// manual refresh keeps a `next_poll_at_ms` that is in the future.
     pub fn on_poll_ok(&mut self, now_ms: i64, new_ids: &[i64], reschedule: bool) {
         for id in new_ids {
             self.known_ids.insert(*id);
@@ -356,7 +348,7 @@ impl LiveSession {
         }
     }
 
-    /// A poll failed.
+    /// Records a failed poll.
     pub fn on_poll_err(&mut self, now_ms: i64, kind: LiveFailureKind) -> LiveAction {
         if matches!(kind, LiveFailureKind::Unauthorized) {
             self.state.signed_out();
@@ -400,7 +392,7 @@ mod tests {
 
         state.poll_started();
         assert_eq!(state.status, LiveModeStatus::Polling);
-        // Second start while polling is ignored.
+        // A second start during a poll has no effect.
         state.poll_started();
         assert_eq!(state.status, LiveModeStatus::Polling);
 
@@ -476,8 +468,6 @@ mod tests {
 
     #[test]
     fn saturation_assert_bites_on_bad_backoff() {
-        // Prove the backoff step table is what the assert claims: a wrong
-        // first-step value must fail.
         let caught = std::panic::catch_unwind(|| {
             assert_eq!(next_backoff_ms(1), 1); // deliberately wrong
         });
@@ -499,13 +489,12 @@ mod tests {
         let clock = FakeClock::new(10_000);
         let mut session = LiveSession::default();
         session.enable(clock.now_ms());
-        // Consume the immediate enable poll.
         assert_eq!(session.on_tick(clock.now_ms()), LiveAction::StartPoll);
         session.on_poll_ok(clock.now_ms(), &[], true);
         let scheduled = session.state.next_poll_at_ms;
         assert_eq!(scheduled, Some(10_000 + 60_000));
 
-        // Manual refresh while waiting: starts a poll, keeps next_poll_at.
+        // Manual refresh while idle: starts a poll, keeps next_poll_at.
         clock.advance(5_000);
         assert_eq!(session.manual_refresh(), LiveAction::StartPoll);
         assert_eq!(session.state.next_poll_at_ms, scheduled);
@@ -550,7 +539,6 @@ mod tests {
         let clock = FakeClock::new(0);
         let mut session = LiveSession::default();
         session.enable(clock.now_ms());
-        // Consume enable poll, then fail four times.
         assert_eq!(session.on_tick(clock.now_ms()), LiveAction::StartPoll);
         session.on_poll_err(clock.now_ms(), LiveFailureKind::Transient);
         // interval 60s + 30s backoff
@@ -581,15 +569,15 @@ mod tests {
         clock.set(750_000);
         assert_eq!(session.on_tick(clock.now_ms()), LiveAction::StartPoll);
         session.on_poll_err(clock.now_ms(), LiveFailureKind::Transient);
-        // still capped at 300s backoff
+        // The backoff stays at 300 s.
         assert_eq!(session.state.next_poll_at_ms, Some(750_000 + 360_000));
         assert_eq!(next_backoff_ms(5), 300_000);
     }
 
-    /// Prove each Task-4 assertion bites when the covered behaviour is broken.
+    /// Each assertion must fail when its behaviour is broken.
     #[test]
     fn task4_assertions_bite_when_broken() {
-        // 401: SignedOut + no backoff schedule.
+        // 401: SignedOut and no backoff schedule.
         let caught = std::panic::catch_unwind(|| {
             let mut session = LiveSession::default();
             session.enable(0);

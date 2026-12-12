@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The venue palette bridge for the 3D scene (Phase 5a spec R4.1).
+//! The venue palette for the 3D scene.
 //!
-//! `rowplay_core::replay::theme` owns the web's per-sport venue palettes
-//! (transcribed from the web); this module selects the handful of
-//! entries the Qt Quick 3D scene needs — the inputs of the baked SkiErg and
-//! BikeErg skies, the key light's colour, the ground plane tint and the
-//! lane-paint colours — so QML binds exported strings instead of palette hex
-//! literals. The palettes are *data* (the web
-//! stylesheet mirrored), which is why they bypass `Theme.qml` (recorded
-//! divergence, Phase 5a).
+//! `rowplay_core::replay::theme` contains the venue palettes of each sport.
+//! This module selects the entries that the Qt Quick 3D scene uses. QML
+//! binds these strings and contains no palette hex literal.
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::theme::{COLORS_DARK, COLORS_LIGHT, venues_dark, venues_light};
@@ -17,23 +12,24 @@ fn canvas(dark: bool) -> &'static rowplay_core::replay::theme::CanvasColors {
     if dark { &COLORS_DARK } else { &COLORS_LIGHT }
 }
 
-/// The four sky inputs (ADR 0004: no external HDRI). The SkiErg and BikeErg
-/// skies are Qt's procedural sky baked from them (issue #67, ADR 0016):
-/// `tools/blender/sport_skies.py` holds a copy, and
-/// `tests/baked_sky_inputs.rs` fails when the two disagree.
+/// The four sky inputs. The scene uses no external HDRI (ADR 0004).
+///
+/// The SkiErg and BikeErg skies are bakes of the Qt procedural sky from
+/// these inputs (ADR 0016). `tests/baked_sky_inputs.rs` compares them with
+/// the copy in `tools/blender/sport_skies.py`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SkyPalette {
-    /// The generator's `skyTopColor`.
+    /// The `skyTopColor` of the generator.
     pub zenith: &'static str,
-    /// The generator's `skyHorizonColor`.
+    /// The `skyHorizonColor` of the generator.
     pub horizon: &'static str,
-    /// The generator's `groundHorizonColor` and `groundBottomColor`.
+    /// The `groundHorizonColor` and `groundBottomColor` of the generator.
     pub ground: &'static str,
-    /// The art-directed sun colour of the directional key.
+    /// The sun colour of the directional key light.
     pub sun: &'static str,
 }
 
-/// Maps a sport palette onto the procedural sky (web `VENUES_*` sky family).
+/// Returns the sky inputs for a sport palette.
 #[must_use]
 pub fn sky_palette(sport: Sport, dark: bool) -> SkyPalette {
     let venue = if dark {
@@ -49,7 +45,7 @@ pub fn sky_palette(sport: Sport, dark: bool) -> SkyPalette {
     }
 }
 
-/// The ground plane tint: the venue's mid ground band.
+/// Returns the tint of the ground plane (`ground_top` of the venue).
 #[must_use]
 pub fn ground_color(sport: Sport, dark: bool) -> &'static str {
     let venue = if dark {
@@ -60,26 +56,26 @@ pub fn ground_color(sport: Sport, dark: bool) -> &'static str {
     venue.ground_top
 }
 
-/// Lane paint for the live participant (`equipment-painted` role).
+/// Returns the lane paint of the live participant (the `equipment-painted`
+/// role).
 #[must_use]
 pub fn live_paint(dark: bool) -> &'static str {
     canvas(dark).live
 }
 
-/// The foam of the wake and the spray (web `COLORS_*.foam`, `renderer.ts`
-/// lines 92 and 118; Blender Phase 7).
+/// Returns the foam colour of the wake and the spray.
 #[must_use]
 pub fn foam(dark: bool) -> &'static str {
     canvas(dark).foam
 }
 
-/// Lane paint for a ghost participant.
+/// Returns the lane paint of a ghost participant.
 #[must_use]
 pub fn ghost_paint(dark: bool) -> &'static str {
     canvas(dark).ghost
 }
 
-/// The venue accent (distance markers, lane furniture).
+/// Returns the venue accent for the distance markers and the lane furniture.
 #[must_use]
 pub fn marker(sport: Sport, dark: bool) -> &'static str {
     let venue = if dark {
@@ -90,7 +86,7 @@ pub fn marker(sport: Sport, dark: bool) -> &'static str {
     venue.marker
 }
 
-/// Buoy / safety base colour (5c instance caps draw these).
+/// Returns the safety colour, which is the base colour of the buoys.
 #[must_use]
 pub fn safety(sport: Sport, dark: bool) -> &'static str {
     let venue = if dark {
@@ -101,11 +97,8 @@ pub fn safety(sport: Sport, dark: bool) -> &'static str {
     venue.safety
 }
 
-/// The key light's position relative to its target, in metres (web
-/// `SUN_OFFSETS` in `renderer3d.ts`): a low golden-hour key for RowErg, a
-/// higher alpine key for SkiErg and a dusk side-key for the BikeErg
-/// velodrome. The scene aims a `DirectionalLight` from this offset at the
-/// shadow target, exactly like the web's `sunLight` / `sunLight.target`.
+/// Returns the position of the key light from its target, in metres. The
+/// scene points a `DirectionalLight` from this offset at the shadow target.
 #[must_use]
 pub fn sun_offset(sport: Sport) -> [f32; 3] {
     match sport {
@@ -115,24 +108,17 @@ pub fn sun_offset(sport: Sport) -> [f32; 3] {
     }
 }
 
-/// Height of the key light's target above the ground plane, in metres (web
-/// `SHADOW_TARGET_HEIGHT`).
+/// The height of the key-light target above the ground plane, in metres.
 pub const SHADOW_TARGET_HEIGHT: f32 = 0.55;
 
-/// The sun's elevation above the horizon in degrees, derived from
-/// [`sun_offset`] as `asin(y / |offset|)`: the baked SkiErg and BikeErg
-/// skies' `sunLatitude` (the web draws its sun disc along the same offset,
-/// `renderer3d.ts` `sun.position`).
+/// Returns the elevation of the sun above the horizon in degrees:
+/// `asin(y / |offset|)` of [`sun_offset`]. It is the `sunLatitude` of the
+/// baked SkiErg and BikeErg skies.
 ///
-/// The angles are pinned f32 constants, not computed at run time: the skies
-/// were baked from the f32 results of the platform's `asinf`/`atan2f`, which
-/// are not correctly rounded everywhere, so the same expression gave a value
-/// one ULP apart on Windows (MSVC) and on Linux (glibc). The constants are
-/// the f32 values the skies were baked with (`assets/replay/authored/
-/// MANIFEST.json`, checked by `tests/baked_sky_inputs.rs`); a unit test
-/// recomputes each from [`sun_offset`] in f64 and holds it within one f32
-/// ULP. The rower's sky is not baked, so its angles are the correctly
-/// rounded ones.
+/// The angles are f32 constants. Do not calculate them at runtime: `asinf`
+/// and `atan2f` give results 1 ULP apart on Windows (MSVC) and Linux
+/// (glibc). `tests/baked_sky_inputs.rs` compares them with the sky bake
+/// (`assets/replay/authored/MANIFEST.json`).
 #[must_use]
 pub fn sun_elevation_degrees(sport: Sport) -> f32 {
     match sport {
@@ -142,14 +128,13 @@ pub fn sun_elevation_degrees(sport: Sport) -> f32 {
     }
 }
 
-/// The sun's azimuth in degrees, the baked SkiErg and BikeErg skies'
-/// `sunLongitude`, derived from [`sun_offset`]. Qt's generator (`proceduralskytexturedata.cpp`,
-/// Qt 6.11) starts the sun at `(0, 0, -1)`, tilts it by the latitude about
-/// X and then turns it by the longitude about Y, so a longitude `b` puts the
-/// sun along `(-sin b, ·, -cos b)`; solving for the web offset gives
-/// `atan2(-x, -z)`. Pinned like [`sun_elevation_degrees`]: the SkiErg and
-/// BikeErg values are each one f32 ULP from the correctly rounded angle,
-/// as Linux's `atan2f` returned them when the skies were baked.
+/// Returns the azimuth of the sun in degrees: `atan2(-x, -z)` of
+/// [`sun_offset`]. It is the `sunLongitude` of the baked SkiErg and BikeErg
+/// skies, and a constant, as in [`sun_elevation_degrees`].
+///
+/// The Qt generator (`proceduralskytexturedata.cpp`) starts the sun at
+/// `(0, 0, -1)`, tilts it by the latitude about X and then turns it by the
+/// longitude about Y.
 #[must_use]
 pub fn sun_azimuth_degrees(sport: Sport) -> f32 {
     match sport {
@@ -163,8 +148,6 @@ pub fn sun_azimuth_degrees(sport: Sport) -> f32 {
 mod tests {
     use super::*;
 
-    /// The web's foam (`renderer.ts` lines 92 and 118): white in the light
-    /// theme, `#bcd3dd` in the dark one.
     #[test]
     fn the_foam_is_the_webs() {
         assert_eq!(foam(false), "#ffffff");
@@ -195,7 +178,6 @@ mod tests {
         assert_eq!(sun_offset(Sport::Skierg), [16.0, 28.0, 10.0]);
         assert_eq!(sun_offset(Sport::Bike), [12.0, 20.0, -10.0]);
         assert_eq!(SHADOW_TARGET_HEIGHT, 0.55);
-        // asin(18 / sqrt(1004)), asin(28 / sqrt(1140)), asin(20 / sqrt(644)).
         for (sport, expected) in [
             (Sport::Rower, 34.6),
             (Sport::Skierg, 56.0),
@@ -207,7 +189,6 @@ mod tests {
                 "{sport:?}: {elevation} vs {expected}"
             );
         }
-        // atan2(22, -14), atan2(-16, -10), atan2(-12, 10).
         for (sport, expected) in [
             (Sport::Rower, 122.5),
             (Sport::Skierg, -122.0),
@@ -221,7 +202,7 @@ mod tests {
         }
     }
 
-    /// One f32 ULP at `value` (the gap to the next float away from zero).
+    /// Returns 1 f32 ULP at `value`.
     fn f32_ulp(value: f32) -> f64 {
         let next = f32::from_bits(value.to_bits() + 1);
         (f64::from(next) - f64::from(value)).abs()
@@ -229,12 +210,8 @@ mod tests {
 
     #[test]
     fn the_pinned_sun_angles_follow_the_offsets() {
-        // Each pinned angle lies within one f32 ULP of the angle derived
-        // from the web offset in f64 (whose own error, about 1e-16 relative,
-        // is far below an f32 ULP). One ULP rather than half: the SkiErg and
-        // BikeErg values are faithfully, not correctly, rounded (0.59 and
-        // 0.63 ULP from the exact azimuth), because the skies were baked
-        // from Linux's `atan2f`.
+        // The limit is 1 ULP and not 0.5 ULP, because the sky bake used the
+        // Linux `atan2f`.
         for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
             let [x, y, z] = sun_offset(sport).map(f64::from);
             let elevation = (y / (x * x + y * y + z * z).sqrt()).asin().to_degrees();

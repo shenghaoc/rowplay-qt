@@ -1,46 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What the athlete wears in each sport (ADR 0026).
+//! The outfit of the athlete in each sport (ADR 0026).
 //!
-//! The athlete is one mesh. Its eight material roles ([`super::athlete::MATERIAL_ROLES`])
-//! are drawn the same in every sport. The parts a garment covers in one
-//! sport and leaves bare in another are its outfit regions: each is one more
-//! GLB material and primitive, named by [`OutfitRegion::as_id`], and has no
-//! material of its own at run time. It is drawn with the material of the
-//! role [`OutfitRegion::role`] gives for the sport, so it takes that role's
-//! colour, its authored PBR values and its ghost opacity.
-//!
-//! - RowErg: a sleeveless suit that ends at mid-thigh.
-//! - SkiErg: a cross-country race suit with long sleeves and full-length
-//!   legs, thin gloves and a headband.
-//! - BikeErg: a short-sleeved jersey and bib shorts that end above the knee.
+//! An outfit region is a GLB material and primitive of the athlete mesh,
+//! with the name [`OutfitRegion::as_id`]. It has no material at run time.
+//! The scene draws it with the material of the role that
+//! [`OutfitRegion::role`] gives for the sport.
 
 use rowplay_core::models::Sport;
 
 use super::materials::MaterialRole;
 
-/// A part of the athlete's surface whose material role depends on the sport.
+/// A part of the athlete surface whose material role changes with the sport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OutfitRegion {
-    /// From the armhole to the short sleeve's hem at mid-biceps.
+    /// From the armhole to the hem of the short sleeve at mid-biceps.
     UpperSleeve,
-    /// From the short sleeve's hem to the wrist.
+    /// From the hem of the short sleeve to the wrist.
     LowerSleeve,
     /// The hand, from the wrist.
     Hand,
-    /// The rowing suit's leg hem band at mid-thigh.
+    /// The band of the leg hem of the rowing suit, at mid-thigh.
     ThighHem,
-    /// From the rowing suit's leg hem to the bib shorts' hem above the knee.
+    /// From the leg hem of the rowing suit to above the knee.
     Thigh,
     /// From above the knee to the shoe.
     LowerLeg,
-    /// The headband's part on the brow and temples.
+    /// The part of the headband on the brow and the temples.
     HeadbandBrow,
-    /// The headband's part on the hair.
+    /// The part of the headband on the hair.
     HeadbandHair,
 }
 
-/// Every outfit region, in the order of the athlete's material slots after
-/// its eight roles.
+/// The outfit regions, in the order of the athlete material slots after
+/// the eight roles.
 pub const OUTFIT_REGIONS: [OutfitRegion; 8] = [
     OutfitRegion::UpperSleeve,
     OutfitRegion::LowerSleeve,
@@ -53,7 +45,7 @@ pub const OUTFIT_REGIONS: [OutfitRegion; 8] = [
 ];
 
 impl OutfitRegion {
-    /// The region's GLB material name.
+    /// Returns the GLB material name of the region.
     #[must_use]
     pub const fn as_id(self) -> &'static str {
         match self {
@@ -68,7 +60,7 @@ impl OutfitRegion {
         }
     }
 
-    /// The region a GLB material name gives, if it names one.
+    /// Returns the region that a GLB material name names, if any.
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
         OUTFIT_REGIONS
@@ -76,7 +68,7 @@ impl OutfitRegion {
             .find(|region| region.as_id() == id)
     }
 
-    /// The material role the region is drawn with in `sport`.
+    /// Returns the material role that draws the region in `sport`.
     #[must_use]
     pub const fn role(self, sport: Sport) -> MaterialRole {
         use MaterialRole::{AthleteFabric, AthleteHair, AthleteShorts, AthleteSkin, AthleteTrim};
@@ -118,7 +110,6 @@ mod tests {
     fn the_three_outfits() {
         use MaterialRole::{AthleteFabric, AthleteHair, AthleteShorts, AthleteSkin, AthleteTrim};
         let worn = |sport| OUTFIT_REGIONS.map(|region| region.role(sport));
-        // Sleeveless, to mid-thigh.
         assert_eq!(
             worn(Sport::Rower),
             [
@@ -132,7 +123,6 @@ mod tests {
                 AthleteHair
             ]
         );
-        // Long sleeves, full-length legs, gloves and a headband.
         assert_eq!(
             worn(Sport::Skierg),
             [
@@ -146,7 +136,6 @@ mod tests {
                 AthleteTrim
             ]
         );
-        // Short sleeves, to above the knee.
         assert_eq!(
             worn(Sport::Bike),
             [

@@ -1,39 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The web's course loop and sport motion profiles (Phase 5b spec R3.4;
-//! `renderer3d.ts` `placeAvatar`, `SPORT_PROFILES`; `renderer3dAvatarKit.ts`
-//! `COURSE_LOOP_METERS`).
+//! The course loop and the sport motion profiles.
 //!
-//! The live athlete rides a circle whose circumference is one kilometre:
-//! `a = metres / 1000 · 2π`, position `(r·sin a, 0, r·cos a)`, unit tangent
-//! `(cos a, −sin a)`. The rig yaws to the tangent — rowing shells travel
-//! bow-first while the rower faces the stern, so the row rig turns a further
-//! π. The profile accents (bob, surge, roll) come straight from the motion
-//! graph's accent channels scaled by the sport's amplitudes; the shell's roll
-//! is steadied while its blades are buried. Venue geometry is Phase 6; this is
-//! pure motion.
+//! The live athlete moves on a circle of 1 km: `a = metres / 1000 · 2π`,
+//! position `(r·sin a, 0, r·cos a)`, unit tangent `(cos a, −sin a)`. The rig
+//! yaws to the tangent. The row rig turns π more, because the rower faces
+//! the stern.
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::motion_graph::ReplayMotionGraph;
 
-/// One lap of the visual loop, metres (web `COURSE_LOOP_METERS`).
+/// Length of one lap in metres.
 pub const COURSE_LOOP_METERS: f64 = 1000.0;
-/// Radius of the live lane, metres (web `CourseRenderer3D.loopRadius`).
+/// Radius of the live lane in metres.
 pub const LIVE_LOOP_RADIUS: f64 = 30.0;
-/// Radius of the comparison lane, metres (web `ghostRadius`; Phase 5c).
+/// Radius of the comparison lane in metres.
 pub const GHOST_LOOP_RADIUS: f64 = 26.0;
 
-/// The per-sport accent amplitudes of the web's `SPORT_PROFILES`.
+/// The accent amplitudes of one sport.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SportProfile {
-    /// Vertical bob amplitude, metres, applied to the accent channel.
+    /// Bob amplitude in metres.
     pub bob_amp: f64,
-    /// Longitudinal surge amplitude, metres.
+    /// Surge amplitude in metres.
     pub surge_amp: f64,
-    /// Whether the rig rolls (the shell rocks; skis and bikes do not).
+    /// `true` if the rig rolls (only the shell).
     pub roll: bool,
 }
 
-/// The web's `SPORT_PROFILES` accents per sport.
+/// Returns the accent amplitudes of a sport.
 #[must_use]
 pub fn profile(sport: Sport) -> SportProfile {
     match sport {
@@ -55,24 +49,23 @@ pub fn profile(sport: Sport) -> SportProfile {
     }
 }
 
-/// Where the rig root sits on the loop and which way it faces.
+/// The position and the direction of the rig root on the loop.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
-    /// World x, metres.
+    /// World x in metres.
     pub x: f64,
-    /// World z, metres.
+    /// World z in metres.
     pub z: f64,
     /// Unit tangent x (direction of increasing distance).
     pub tx: f64,
     /// Unit tangent z.
     pub tz: f64,
-    /// Rig yaw about +Y, radians (`atan2(tx, tz)`, plus π for the row shell).
+    /// Rig yaw about +Y in radians (`atan2(tx, tz)`, plus π for the shell).
     pub yaw: f64,
 }
 
-/// Place the rig root `metres` along the loop of `radius` (web `placeAvatar`).
-///
-/// Non-finite distances place the rig at the start line.
+/// Puts the rig root `metres` along the loop of `radius`.
+/// A non-finite distance gives the start line.
 #[must_use]
 pub fn place(sport: Sport, metres: f64, radius: f64) -> Placement {
     let metres = if metres.is_finite() { metres } else { 0.0 };
@@ -93,42 +86,36 @@ pub fn place(sport: Sport, metres: f64, radius: f64) -> Placement {
     }
 }
 
-/// The rig's per-frame accents (web `placeAvatar`: bob, surge, roll).
+/// The accents of the rig for one frame.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Accents {
-    /// Vertical offset of the rig group, metres.
+    /// Vertical offset in metres.
     pub bob: f64,
-    /// Longitudinal offset of the rig group, metres (the shell checks at the
-    /// catch and runs out through the drive; negative along the rower's
-    /// local z, positive for the other sports).
+    /// Longitudinal offset in metres, negative along the rower's local z.
     pub surge: f64,
-    /// Roll about the rig's local z, radians.
+    /// Roll about the rig's local z in radians.
     pub roll: f64,
 }
 
-/// How much of the hull roll the buried blades take out (web
-/// `renderer3dRowAvatar.ts`: `rollDamp = 1 − 0.8 · bladeWater`). Two spoons
-/// locked in the water steady a scull like outriggers; left undamped, the
-/// roll swings the long oars far enough to sink one blade and lift the other
-/// through the drive (issue #186).
+/// The part of the hull roll that buried blades remove
+/// (`rollDamp = 1 − 0.8 · bladeWater`). Without it,
+/// the roll sinks one blade and lifts the other during the drive.
 pub const BURIED_BLADE_ROLL_DAMPING: f64 = 0.8;
 
-/// The motion-graph channel values the accents are built from.
+/// The motion-graph channel values that make the accents.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct AccentCues {
-    /// Vertical cue: the rower's `accents.vertical`, the skier's
-    /// `accents.rebound`, zero for the bike.
+    /// The rower's `accents.vertical`, the skier's `accents.rebound`, zero
+    /// for the bike.
     pub vertical: f64,
     /// The `accents.surge` channel (zero for the bike).
     pub surge: f64,
-    /// How deep the blades are in the water, 0 (clear) to 1 (buried): the
-    /// rower's `contacts.bladeWater`, zero for the sports without blades.
+    /// The rower's `contacts.bladeWater`, from 0 (clear) to 1 (buried).
     pub blade_water: f64,
 }
 
 impl AccentCues {
-    /// The cues one sampled motion graph supplies (what each web avatar's
-    /// `animate` returns to `placeAvatar`).
+    /// Returns the cues of one sampled motion graph.
     #[must_use]
     pub fn from_graph(graph: &ReplayMotionGraph) -> Self {
         match graph {
@@ -147,13 +134,9 @@ impl AccentCues {
     }
 }
 
-/// Compose the accents (web `placeAvatar` lines 2574–2588).
-///
-/// `anim_phase` is the renderer's free-running clock (advanced by
-/// [`advance_anim_phase`]) and `cadence` the current stroke rate; reduce
-/// motion zeroes everything. The roll, a slow ambient rock plus a check with
-/// the surge, loses [`BURIED_BLADE_ROLL_DAMPING`] of itself in proportion to
-/// how deep the blades are.
+/// Returns the accents. `anim_phase` is the renderer's
+/// free clock ([`advance_anim_phase`]) and `cadence` is the stroke rate.
+/// Reduced motion gives zero.
 #[must_use]
 pub fn accents(
     sport: Sport,
@@ -192,8 +175,8 @@ pub fn accents(
     }
 }
 
-/// Advance the renderer's free-running phase (web `renderer3d.ts` line
-/// 2731: `animPhase += (2.4 + spm / 13) · dt` while playing and not reduced).
+/// Moves the renderer's free phase forward
+/// (`animPhase += (2.4 + spm / 13) · dt`).
 #[must_use]
 pub fn advance_anim_phase(
     anim_phase: f64,
@@ -292,7 +275,6 @@ mod tests {
         assert!((steadied.roll - free.roll * 0.2).abs() < 1e-15);
         let partly = accents(Sport::Rower, half, 0.4, 28.0, false);
         assert!((partly.roll - free.roll * 0.6).abs() < 1e-15);
-        // Only the roll: bob and surge are the same in and out of the water.
         assert_eq!((steadied.bob, steadied.surge), (free.bob, free.surge));
     }
 

@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Equipment motion and placement for the scene (Phase 5b spec R3): the
-//! per-frame rotations of the oar rigs, ski poles, cranks and wheels as
-//! ready-to-assign quaternions, the static instance placements of the
-//! repeated templates. The authored pole (`ski_pole`) draws its leaves at
-//! size in the pole's frames, so each sits at the pole's root unscaled.
+//! The equipment motion and placement for the scene.
 //!
-//! Angles come in as the rig pose's radians; everything QML receives is a
-//! quaternion, a position, a scale or degrees. The one rotation QML composes
-//! is the blade's roll about its shaft, applied in the blade leaf's own frame
-//! after the oar-rig quaternion ([`blade_leaf_rotation`] states the product
-//! `ReplayScene.qml` forms; issue #129).
+//! This module gives the rotations of the oar rigs, ski poles, cranks and
+//! wheels for each frame as quaternions, and the static instance placements
+//! of the repeated templates. The input angles are in radians. QML composes
+//! one rotation only: the roll of the blade about its shaft
+//! ([`blade_leaf_rotation`]).
 
 use std::f64::consts::PI;
 
@@ -22,7 +18,8 @@ use super::anchors::{OARLOCK_PIVOT, SKI_ANCHOR};
 use super::frame;
 use super::pose::geometry::{BIKE_AXLE_Y, BIKE_BB_Z, BIKE_HEAD_TOP_Y, BIKE_HEAD_TOP_Z};
 
-/// Compose the web carriage attachment with its moving rower group.
+/// Returns the seat position: the carriage attachment plus the offset of the
+/// moving rower group.
 #[must_use]
 pub fn rower_seat_position(rig: &RowerRigPose) -> [f64; 3] {
     add(
@@ -31,57 +28,41 @@ pub fn rower_seat_position(rig: &RowerRigPose) -> [f64; 3] {
     )
 }
 
-/// The blade leaf's placement along the oar, in the oar frame whose origin
-/// is the oarlock: the real rig's (`row_equipment::BLADE_OFFSET`, 1.765 out
-/// for a 2.89 m oar on a 0.88 m inboard), where the web row avatar's is
-/// `blade.position.set(side * 1.82, -0.06, 0)`.
+/// The position of the blade leaf in the oar frame, whose origin is the
+/// oarlock (m). The value is that of a real rig.
 pub const BLADE_OFFSET: [f64; 3] = rowplay_core::replay::row_equipment::BLADE_OFFSET;
 
-/// The blade leaves' scales, `[left, right]`: the left leaf is the authored
-/// right blade reflected in its own z, because a hatchet blade has a
-/// handedness that the left oar rig's π turn cannot give (`docs/source-map.md`,
-/// "Left blade"). `ReplayScene.qml` sets these from `equipmentLayout`.
+/// The scales of the blade leaves, `[left, right]`. The left leaf is the
+/// authored right blade with a reflection in its own z, because a hatchet
+/// blade has a handedness.
 pub const BLADE_LEAF_SCALES: [[f64; 3]; 2] = [[1.0, 1.0, -1.0], [1.0, 1.0, 1.0]];
 
-/// The sign of the blade roll on each leaf, `[left, right]` (issue #129).
+/// The sign of the blade roll on each leaf, `[left, right]`.
 ///
-/// The web rolls both blades by the same `+(1 − bladeFeather) · π/2` about
-/// their own x, inside oar groups that are pure rotations on both sides: it
-/// mirrors only the oar's visual child, never the blade. The authored blade
-/// lies flat with its concave drive face on +y and the hatchet's long edge
-/// on +z (`tools/blender/shell.py`), so a positive roll turns the drive face
-/// toward the stern and the long edge down.
-///
-/// The port's left leaf is carried by the left oar-rig quaternion, which
-/// ends in the π turn about y ([`oar_rotations`]), and is reflected in its
-/// own z ([`BLADE_LEAF_SCALES`]). A π turn about y followed by a roll `φ`
-/// about x equals a roll `−φ` followed by the π turn, so the left leaf takes
-/// the opposite sign. With it both drive faces square toward the stern and
-/// both long edges point down, matching the web's rendered blades sample by
-/// sample (`replay-rig-phase-parity.json`, `blade{Left,Right}Quaternion`).
-/// With `+1` on the left, its drive face squares toward the bow and its long
-/// edge points at the sky.
+/// The authored blade is flat, with its concave drive face on +y and its
+/// long edge on +z (`tools/blender/shell.py`). The left oar rig ends in a π
+/// turn about y ([`oar_rotations`]), which reverses a roll about x. Thus the
+/// left leaf has the opposite sign. `replay-rig-phase-parity.json` pins this.
 pub const BLADE_ROLL_SIGNS: [f64; 2] = [-1.0, 1.0];
 
-/// Head-tube angle of the bike frame (web `HEAD_ANGLE`, 73°).
 const BIKE_HEAD_ANGLE: f64 = 73.0 * PI / 180.0;
-/// Fork rake and chainstay (web `FORK_RAKE`, `CHAINSTAY`).
+/// Fork rake and chainstay (m).
 const BIKE_FORK_RAKE: f64 = 0.05;
 const BIKE_CHAINSTAY: f64 = 0.41;
 
-/// Front axle z on the bike frame (web `FRONT_AXLE_Z`).
+/// Returns the z of the front axle on the bike frame.
 #[must_use]
 pub fn bike_front_axle_z() -> f64 {
     BIKE_HEAD_TOP_Z + (BIKE_HEAD_TOP_Y - BIKE_AXLE_Y) / BIKE_HEAD_ANGLE.tan() + BIKE_FORK_RAKE
 }
 
-/// Rear axle z on the bike frame (web `REAR_AXLE_Z`).
+/// Returns the z of the rear axle on the bike frame.
 #[must_use]
 pub fn bike_rear_axle_z() -> f64 {
     BIKE_BB_Z - BIKE_CHAINSTAY
 }
 
-/// A quaternion `x, y, z, w` for a rotation about a unit axis.
+/// Returns the quaternion `x, y, z, w` for a rotation about a unit axis.
 #[must_use]
 pub fn axis_angle(axis: [f64; 3], angle: f64) -> [f64; 4] {
     let half = if angle.is_finite() { angle * 0.5 } else { 0.0 };
@@ -89,48 +70,38 @@ pub fn axis_angle(axis: [f64; 3], angle: f64) -> [f64; 4] {
     normalise([axis[0] * s, axis[1] * s, axis[2] * s, half.cos()])
 }
 
-/// Quaternion product `a · b` (apply `b`, then `a`).
+/// Returns the quaternion product `a · b`, which applies `b` and then `a`.
 #[must_use]
 pub fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     normalise(vector::quat_mul(a, b))
 }
 
-/// Unit length, or the identity for a degenerate quaternion.
+/// Returns the unit quaternion, or the identity for a degenerate quaternion.
 fn normalise(q: [f64; 4]) -> [f64; 4] {
     vector::quat_normalize_or_identity(q, 1e-9)
 }
 
-/// Rotate vector `v` by unit quaternion `q`.
+/// Rotates the vector `v` by the unit quaternion `q`.
 #[must_use]
 pub fn rotate_vec(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
     vector::quat_rotate(q, v)
 }
 
-/// Compute a blade's position (xyz) from an oarlock position and oar
-/// quaternion: `oarlock + oarQuat × BLADE_OFFSET`.
+/// Returns the blade position: `oarlock + oarQuat × BLADE_OFFSET`.
 #[must_use]
 pub fn blade_position(oarlock: [f64; 3], oar_quat: [f64; 4]) -> [f64; 3] {
     add(oarlock, rotate_vec(oar_quat, BLADE_OFFSET))
 }
 
-/// The oar-rig instance rotations `[left, right]` for a sweep and feather.
+/// Returns the oar-rig instance rotations `[left, right]` for a sweep and a
+/// feather.
 ///
-/// The web drives `oar.group.rotation` as three.js Euler(0, yaw, roll) in
-/// the default XYZ order (renderer3dRowAvatar `placeOars`), i.e. the group
-/// quaternion is `qy(yaw) ⊗ qz(roll)` — the roll is applied **first**, in
-/// the oar's local frame, so its vertical lift (`inboard · sin(roll)`) is
-/// yaw-independent. `ROWER_OARLOCK`'s comment names the coupling this buys:
-/// "the drive-side roll that buries the spoon just below the water then
-/// puts the handles at the drive height". Composing `qz ⊗ qy` instead
-/// scales the lift by `cos(yaw)` — up to 6× short at the finish — and was
-/// measured 0.18 m off the web's rendered grip at the catch
-/// (`replay-rig-phase-parity.json` `handTargets`, rowplay#199).
+/// The quaternion is `qy(yaw) ⊗ qz(roll)`, as a three.js XYZ Euler. Do not
+/// compose `qz ⊗ qy`: that order multiplies the lift of the grip by
+/// `cos(yaw)`.
 ///
-/// The authored template is the right oar; the left instance carries the
-/// README's π mirror first (the web mirrors only the visual child
-/// `oarVisual`, leaving the group quaternion pure — folding the mirror
-/// into the instance after the yaw·roll pair is the same transform for
-/// the port's single-template composition).
+/// The authored template is the right oar. The left instance applies a π
+/// mirror first.
 #[must_use]
 pub fn oar_rotations(sweep: f64, feather: f64) -> [[f64; 4]; 2] {
     let side = |sign: f64| -> [f64; 4] {
@@ -146,12 +117,9 @@ pub fn oar_rotations(sweep: f64, feather: f64) -> [[f64; 4]; 2] {
     [side(-1.0), side(1.0)]
 }
 
-/// The oar-rig instance rotations `[left, right]` for a per-side solved yaw
-/// pair (the arm-authority solve's output) and a shared feather.
-///
-/// Same rigid-circle construction as [`oar_rotations`], but each side takes
-/// its own solved yaw (the web solves per side from that side's shoulder).
-/// `yaws` is `[left, right]`, already signed.
+/// Returns the oar-rig instance rotations for a solved yaw on each side and
+/// a common feather, as [`oar_rotations`]. `yaws` is `[left, right]` with
+/// the signs applied.
 #[must_use]
 pub fn oar_rotations_from_yaws(yaws: [f64; 2], feather: f64) -> [[f64; 4]; 2] {
     let side = |sign: f64, yaw_angle: f64| -> [f64; 4] {
@@ -167,8 +135,8 @@ pub fn oar_rotations_from_yaws(yaws: [f64; 2], feather: f64) -> [[f64; 4]; 2] {
     [side(-1.0, yaws[0]), side(1.0, yaws[1])]
 }
 
-/// The blade's roll about the shaft in degrees (web `oar.blade.rotation.x =
-/// (1 − bladeFeather) · π/2`): squared through the drive, flat in recovery.
+/// Returns the roll of the blade about the shaft in degrees. The blade is
+/// square in the drive and flat in the recovery.
 #[must_use]
 pub fn blade_roll_degrees(blade_feather: f64) -> f64 {
     let feather = if blade_feather.is_finite() {
@@ -179,11 +147,9 @@ pub fn blade_roll_degrees(blade_feather: f64) -> f64 {
     (1.0 - feather) * 90.0
 }
 
-/// The rotation `ReplayScene.qml`'s `placeLeaf7` gives a blade leaf: the
-/// frame's oar-rig quaternion, then the roll about the leaf's own x (the
-/// shaft), `oar_quat ⊗ qx(sign · roll_degrees)` — QML's
-/// `oarQuat.times(Quaternion.fromAxisAndAngle(1, 0, 0, sign * roll))`.
-/// `sign` is the leaf's entry in [`BLADE_ROLL_SIGNS`].
+/// Returns the rotation that `placeLeaf7` in `ReplayScene.qml` gives a blade
+/// leaf: `oar_quat ⊗ qx(sign · roll_degrees)`. `sign` is the entry of the
+/// leaf in [`BLADE_ROLL_SIGNS`].
 #[must_use]
 pub fn blade_leaf_rotation(oar_quat: [f64; 4], roll_degrees: f64, sign: f64) -> [f64; 4] {
     quat_mul(
@@ -192,15 +158,12 @@ pub fn blade_leaf_rotation(oar_quat: [f64; 4], roll_degrees: f64, sign: f64) -> 
     )
 }
 
-/// Write the RowErg equipment block of a frame (the live and the ghost
-/// frame alike): the seat, both oar-rig quaternions, the blade roll and the
-/// two blade leaves' positions and rotations.
+/// Writes the RowErg equipment block of a live frame or a ghost frame.
 ///
-/// `oar_yaw` is the pose pass's solved `[left, right]` yaw, which the web
-/// renders; without it (reduced motion, no clip) the rig's sweep is the
-/// fallback. The blade leaves carry the oar-rig quaternion; QML adds the
-/// roll ([`blade_leaf_rotation`]). Values outside the rower's slots are left
-/// as they are.
+/// `oar_yaw` is the solved `[left, right]` yaw from the pose pass. If it is
+/// `None` (reduced motion or no clip), the function uses the sweep of the
+/// rig. The blade leaves get the oar-rig quaternion, and QML adds the roll
+/// ([`blade_leaf_rotation`]).
 pub fn write_rower_frame(f: &mut [f32], rower: &RowerRigPose, oar_yaw: Option<[f64; 2]>) {
     f[frame::EQ_SEAT_Z] = rower.seat_z as f32;
     write_frame_vec3(f, frame::EQ_SEAT_POSITION, rower_seat_position(rower));
@@ -211,7 +174,6 @@ pub fn write_rower_frame(f: &mut [f32], rower: &RowerRigPose, oar_yaw: Option<[f
     write_frame_quat(f, frame::EQ_OAR_LEFT, left);
     write_frame_quat(f, frame::EQ_OAR_RIGHT, right);
     f[frame::EQ_BLADE_ROLL_DEG] = blade_roll_degrees(rower.blade_feather) as f32;
-    // Blade leaf transforms: oarlock + oarQuat × BLADE_OFFSET, rotation = oarQuat.
     for (at, side, oar) in [
         (frame::EQ_BLADE_LEFT, -1.0, left),
         (frame::EQ_BLADE_RIGHT, 1.0, right),
@@ -238,15 +200,15 @@ fn write_frame_vec3(f: &mut [f32], at: usize, v: [f64; 3]) {
     }
 }
 
-/// A pole's rotation from its authored down-the-shaft axis `(0, −1, 0)` to
-/// the solved shaft direction (Studio `pole.root.orientation`).
+/// Returns the rotation of a pole from its authored shaft axis `(0, −1, 0)`
+/// to the solved shaft direction.
 #[must_use]
 pub fn pole_rotation(direction: [f64; 3]) -> [f64; 4] {
     rotation_between([0.0, -1.0, 0.0], direction)
 }
 
-/// Web shaft/grip orientation: solve in the hinged upper frame, then compose
-/// back into rig space. The legacy -Y frame remains the logical wrist frame.
+/// Returns the orientation of the shaft and the grip in rig space. The -Y
+/// frame of [`pole_rotation`] is the logical wrist frame.
 #[must_use]
 pub fn pole_visual_rotation(direction: [f64; 3], torso_lean: f64) -> [f64; 4] {
     let upper = axis_angle([1.0, 0.0, 0.0], torso_lean);
@@ -254,32 +216,32 @@ pub fn pole_visual_rotation(direction: [f64; 3], torso_lean: f64) -> [f64; 4] {
     quat_mul(upper, rotation_between([0.0, 0.0, 1.0], local))
 }
 
-/// Crank rotation about local X (web `cranks.orientation`).
+/// Returns the crank rotation about local X.
 #[must_use]
 pub fn crank_rotation(angle: f64) -> [f64; 4] {
     axis_angle([1.0, 0.0, 0.0], angle)
 }
 
-/// Wheel rotation about local X (web `for (const w of wheels) w.rotation.x`).
+/// Returns the wheel rotation about local X.
 #[must_use]
 pub fn wheel_rotation(angle: f64) -> [f64; 4] {
     axis_angle([1.0, 0.0, 0.0], angle)
 }
 
-/// The rig root's yaw about Y as a quaternion.
+/// Returns the yaw of the rig root about Y as a quaternion.
 #[must_use]
 pub fn yaw_rotation(yaw: f64) -> [f64; 4] {
     axis_angle([0.0, 1.0, 0.0], yaw)
 }
 
-/// The rig group's roll about its local Z as a quaternion.
+/// Returns the roll of the rig group about its local Z as a quaternion.
 #[must_use]
 pub fn roll_rotation(roll: f64) -> [f64; 4] {
     axis_angle([0.0, 0.0, 1.0], roll)
 }
 
-/// The rotation taking `source` onto `target` (shortest arc), identity when
-/// either is degenerate.
+/// Returns the shortest-arc rotation from `source` to `target`. Returns the
+/// identity if one of the vectors is degenerate.
 #[must_use]
 pub fn rotation_between(source: [f64; 3], target: [f64; 3]) -> [f64; 4] {
     let ls = length(source);
@@ -308,8 +270,7 @@ pub fn rotation_between(source: [f64; 3], target: [f64; 3]) -> [f64; 4] {
     normalise([c[0], c[1], c[2], 1.0 + scalar])
 }
 
-/// The static equipment layout for QML (`Replay.equipmentLayout`): instance
-/// positions for the repeated templates and the blade offset under each oar.
+/// Returns the static equipment layout for QML (`Replay.equipmentLayout`).
 #[must_use]
 pub fn layout_json() -> Value {
     json!({
@@ -318,8 +279,6 @@ pub fn layout_json() -> Value {
             [OARLOCK_PIVOT[0], OARLOCK_PIVOT[1], OARLOCK_PIVOT[2]],
         ],
         "bladeOffset": BLADE_OFFSET,
-        // `[left, right]`: the leaf scales (the left blade is reflected) and
-        // the roll sign that reflection and the oar's π turn need.
         "bladeLeafScales": BLADE_LEAF_SCALES,
         "bladeRollSigns": BLADE_ROLL_SIGNS,
         "skiInstances": [
@@ -341,7 +300,7 @@ mod tests {
     fn the_right_oar_sweeps_and_feathers_and_the_left_mirrors() {
         let [left, right] = oar_rotations(0.0, 0.0);
         assert_eq!(right, [0.0, 0.0, 0.0, 1.0]);
-        // The left instance turns the authored (+x outboard) oar to −x.
+        // The left instance turns the oar from +x outboard to −x.
         let tip = rotate_vec(left, [1.72, 0.0, 0.0]);
         assert!(
             (tip[0] + 1.72).abs() < 1e-9 && tip[2].abs() < 1e-9,
@@ -349,14 +308,14 @@ mod tests {
         );
         let [_, swept] = oar_rotations(0.5, 0.0);
         let swept_tip = rotate_vec(swept, [1.0, 0.0, 0.0]);
-        // A positive sweep about +Y carries the +x tip toward −z.
+        // A positive sweep about +Y moves the +x tip to −z.
         assert!(
             (swept_tip[0] - 0.5_f64.cos()).abs() < 1e-9
                 && (swept_tip[2] + 0.5_f64.sin()).abs() < 1e-9
         );
         let [left_swept, _] = oar_rotations(0.5, 0.0);
         let left_tip = rotate_vec(left_swept, [1.0, 0.0, 0.0]);
-        // The left oar mirrors: its outboard tip (now at −x) sweeps toward −z too.
+        // The outboard tip of the left oar, at −x, also moves to −z.
         assert!(
             (left_tip[0] + 0.5_f64.cos()).abs() < 1e-9
                 && (left_tip[2] + 0.5_f64.sin()).abs() < 1e-9,
@@ -370,16 +329,11 @@ mod tests {
         );
     }
 
-    /// The yaw and roll composed **together** follow the web's three.js
-    /// Euler-XYZ law: an oar-local X vector lands at
-    /// `(cos(roll)·cos(yaw), sin(roll), −cos(roll)·sin(yaw))` — the roll's
-    /// vertical lift is yaw-independent. The tests above pin yaw and roll
-    /// in isolation (which is how the wrong order survived); this one pins
-    /// their product, the case in which 0.181 m of error was once found
-    /// (rowplay#199).
+    /// A local X vector of the oar goes to
+    /// `(cos(roll)·cos(yaw), sin(roll), −cos(roll)·sin(yaw))`, the three.js
+    /// Euler-XYZ law. Only a test of the product finds the wrong order.
     #[test]
     fn a_swept_and_feathered_oar_follows_the_web_euler_xyz_composition() {
-        // Catch: mid-stroke yaw and drive-side roll together.
         let [_, right] = oar_rotations(1.2, 0.28);
         let tip = rotate_vec(right, [1.0, 0.0, 0.0]);
         let (yaw, roll) = (1.2f64, -0.28f64);
@@ -389,18 +343,14 @@ mod tests {
                 && (tip[2] + roll.cos() * yaw.sin()).abs() < 1e-12,
             "right oar local +X must land at (cos·cos, sin, −cos·sin): {tip:?}"
         );
-        // Under the old order (`qz ⊗ qy`) the lift is `cos(yaw)·sin(roll)`
-        // — 0.24 m short at this yaw; the identity above distinguishes
-        // the orders whenever both angles are non-zero.
+        // The wrong order (`qz ⊗ qy`) gives a lift of `cos(yaw)·sin(roll)`.
         let wrong_lift = yaw.cos() * roll.sin();
         assert!(
             (tip[1] - wrong_lift).abs() > 1e-3,
             "the assertion must distinguish the composition orders"
         );
-        // The left instance mirrors: template +X (outboard for the right
-        // oar) carries the π mirror, so the rotated template +X equals the
-        // web law evaluated on the left's side-authored local −X — every
-        // component picks up the mirror's −1.
+        // The left instance has the π mirror: each component gets the factor
+        // −1.
         let [left, _] = oar_rotations(1.2, 0.28);
         let left_tip = rotate_vec(left, [1.0, 0.0, 0.0]);
         let (left_yaw, left_roll) = (-1.2f64, 0.28f64);

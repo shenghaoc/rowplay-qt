@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Performance budget for the sidebar (Phase 4 ground rule 4): with a
-//! synthetic 5,000-workout library, re-filtering stays under 50 ms and the
-//! full display-string rebuild stays well inside a dropped-frame-free budget.
+//! The performance budget for the sidebar. With a library of 5,000
+//! workouts, a filter change must take less than 50 ms and the rebuild of
+//! the display strings must not drop a frame.
 //!
-//! The library is generated deterministically (an LCG over the demo
-//! generator's value ranges) so timings are comparable across runs. The test
-//! prints its measurements for the PR report; run with `--nocapture`.
+//! The library is deterministic, thus the times are comparable between
+//! runs. Run the test with `--nocapture` to print the measurements.
 
 #![warn(clippy::shadow_unrelated)]
 
@@ -23,12 +22,12 @@ const LIBRARY_SIZE: usize = 5_000;
 const FILTER_BUDGET: Duration = Duration::from_millis(50);
 const RENDER_BUDGET: Duration = Duration::from_millis(250);
 
-/// Deterministic xorshift-ish generator (no rand dependency).
+/// A deterministic generator, without a `rand` dependency.
 struct Lcg(u64);
 
 impl Lcg {
     fn next(&mut self) -> u64 {
-        // Numerical Recipes LCG constants.
+        // The LCG constants of Numerical Recipes.
         self.0 = self
             .0
             .wrapping_mul(6_364_136_223_846_793_005)
@@ -46,7 +45,7 @@ fn synthetic_library() -> Vec<Workout> {
     let sports = [Sport::Rower, Sport::Skierg, Sport::Bike];
     let types = ["Steady", "Intervals", "Test", "Race", "Warmup", "Long row"];
     let mut workouts = Vec::with_capacity(LIBRARY_SIZE);
-    // Ten years back from a fixed date, newest first (like the logbook).
+    // Ten years back from a fixed date, newest first.
     let base_day = 9_200; // days since epoch ~2026-03
     for index in 0..LIBRARY_SIZE {
         let day = base_day - (index as i64 * 740) / LIBRARY_SIZE as i64;
@@ -89,7 +88,7 @@ fn synthetic_library() -> Vec<Workout> {
 }
 
 fn day_key(days_since_epoch: i64) -> String {
-    // Civil-from-days algorithm (Howard Hinnant), good enough for fixtures.
+    // The civil-from-days algorithm of Howard Hinnant.
     let z = days_since_epoch + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;
@@ -113,7 +112,7 @@ fn filtering_a_5000_workout_library_stays_under_50ms() {
     assert_eq!(workouts.len(), LIBRARY_SIZE);
     let pb_ids = pb_workout_ids(&workouts, None);
 
-    // Representative re-filter operations: the query engine plus the PB set.
+    // The query engine and the PB set.
     let queries: Vec<(&str, WorkoutListQuery)> = vec![
         ("default (date desc)", WorkoutListQuery::default()),
         (

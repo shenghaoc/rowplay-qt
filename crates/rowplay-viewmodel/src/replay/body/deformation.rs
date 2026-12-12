@@ -1,34 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The frame's deformation block (ADR 0025): the corrective shapes'
-//! weights and the shoulder helpers' rotations. Each is a function of the
-//! posed bones alone.
+//! The deformation block of the frame (ADR 0025): the weights of the
+//! corrective shapes and the rotations of the shoulder helpers. Each is a
+//! function of the posed bones only.
 //!
-//! **A shoulder helper** turns half of the way with its upper arm: its
-//! rotation relative to the clavicle is midway, on the shorter arc, between
-//! the upper arm's rest rotation and its posed one. The skin between the
-//! clavicle and the arm is weighted to it, so that skin turns in two steps
-//! and keeps its width.
+//! A shoulder helper has the rotation halfway, on the shorter arc, between
+//! the rest rotation and the posed rotation of its upper arm.
 //!
-//! **A corrective shape** is whole at its key, the rotation of the joint it
-//! corrects at the pose the shape was derived at, and absent at rest.
+//! A corrective shape has the weight 1 at its key and 0 at rest:
 //!
-//! - An elbow's or a knee's weight follows the included angle between its
-//!   two bones: 0 at the rest pose's angle, 1 at the key's, and linear
-//!   between.
-//! - A wrist's or a shoulder's weight follows the angle between the bone's
-//!   direction and its direction at the key: 1 at the key and falling
-//!   linearly to 0 at the rest pose's angle from the key. The included
-//!   angle cannot drive a ball joint: it is the same for every direction
-//!   the bone leaves the rest pose in.
+//! - Elbow and knee: linear in the included angle between the two bones,
+//!   from 0 at the angle of the rest pose to 1 at the key.
+//! - Wrist and shoulder: linear in the angle between the direction of the
+//!   bone and its direction at the key. The included angle is the same for
+//!   all directions from the rest pose, thus it cannot drive a ball joint.
 //!
-//! Both read only where the bone points. A shape puts back the width the
-//! bend took, and the bend is the same whatever the bone's turn about its
-//! own length, which the SkiErg puts on the forearm joint.
-//!
-//! The hinge law is the exploration's (`explore/athlete`, D4), with the rest
-//! pose's own angle where it used 175°. Its ball law measured the whole
-//! rotation's distance from the key, the turn about the bone's length
-//! included.
+//! A turn of the bone about its length does not change a weight.
 
 use rowplay_core::replay::two_bone::{dot, length, scale};
 
@@ -38,40 +24,38 @@ use super::super::frame;
 use super::{BONES, BodyError, BodySolver, Deformation, JointPose};
 use rowplay_core::replay::vector::quat_slerp;
 
-/// What turns a posed bone into one corrective shape's weight.
+/// The input that gives the weight of one corrective shape.
 #[derive(Debug, Clone, Copy)]
 enum Driver {
-    /// An elbow or a knee: the included angle between its bones.
+    /// An elbow or a knee.
     Hinge {
-        /// The joint whose rotation bends the hinge.
         bone: BoneRole,
-        /// From the joint to its parent, in the parent's space, unit.
+        /// Unit vector from the joint to its parent, in the parent's space.
         upper: [f64; 3],
-        /// From the joint to its child, in the joint's space, unit.
+        /// Unit vector from the joint to its child, in the joint's space.
         lower: [f64; 3],
-        /// The included angle at rest and at the key, radians.
+        /// The included angle at rest and at the key in radians.
         rest: f64,
         key: f64,
     },
-    /// A wrist or a shoulder: where its bone points, against the key.
+    /// A wrist or a shoulder.
     Ball {
         bone: BoneRole,
-        /// The bone's length, in the joint's space, unit.
+        /// Unit vector along the bone, in the joint's space.
         along: [f64; 3],
-        /// The bone's direction at the key, in the parent's space, unit.
+        /// Unit direction of the bone at the key, in the parent's space.
         key: [f64; 3],
-        /// The rest pose's angle from the key, radians.
+        /// Angle of the rest pose from the key in radians.
         rest: f64,
     },
 }
 
-/// The included angle between a hinge's bones when the joint's rotation
-/// relative to its parent is `rotation`, radians: π is straight.
+/// Returns the included angle of a hinge in radians for the joint rotation
+/// `rotation`. π is straight.
 fn included(upper: [f64; 3], lower: [f64; 3], rotation: [f64; 4]) -> f64 {
     between(upper, rotate_vec(rotation, lower))
 }
 
-/// The angle between two unit vectors, radians.
 fn between(a: [f64; 3], b: [f64; 3]) -> f64 {
     dot(a, b).clamp(-1.0, 1.0).acos()
 }
@@ -102,26 +86,26 @@ impl Driver {
     }
 }
 
-/// The least a key must differ from the rest pose, radians (about 6°): a
-/// nearer key would switch its shape on over a few degrees.
+/// The minimum angle between a key and the rest pose in radians. A nearer
+/// key gives the shape its full weight in a few degrees.
 const LEAST_KEY_TURN: f64 = 0.1;
 
-/// The drivers of the athlete's corrective shapes, in the frame's order;
-/// none for an athlete without shapes.
+/// The drivers of the corrective shapes in frame order, if the athlete has
+/// shapes.
 #[derive(Debug, Clone)]
 pub(super) struct Drivers(Option<[Driver; frame::CORRECTIVE_COUNT]>);
 
 impl Drivers {
     /// # Errors
-    /// A key within [`LEAST_KEY_TURN`] of the rest pose, or a hinge whose
-    /// key is straighter than its rest pose.
+    /// Returns an error for a key nearer than [`LEAST_KEY_TURN`] to the rest
+    /// pose, or for a hinge key that is straighter than the rest pose.
     pub(super) fn new(athlete: &Athlete, rest: &[JointPose; BONES]) -> Result<Self, BodyError> {
         let Some(keys) = athlete.corrective_keys else {
             return Ok(Self(None));
         };
         let unit = |v: [f64; 3]| scale(v, 1.0 / length(v));
         let mut drivers = Vec::with_capacity(frame::CORRECTIVE_COUNT);
-        // The frame's order: elbows, knees, wrists, shoulders, left first.
+        // Frame order: elbows, knees, wrists, shoulders, left first.
         let shapes = [
             (Limb::Forearm, Some(Limb::Hand)),
             (Limb::LowerLeg, Some(Limb::Foot)),
@@ -152,8 +136,8 @@ impl Drivers {
                         key,
                     }
                 } else {
-                    // A hand's length is measured on it; an upper arm's
-                    // runs to its elbow.
+                    // The hand has its own long axis. The upper arm points
+                    // to its elbow.
                     let along = if limb == Limb::Hand {
                         unit(athlete.hands.get(side).long_axis)
                     } else {
@@ -179,7 +163,6 @@ impl Drivers {
 }
 
 impl BodySolver {
-    /// The deformation block that goes with the posed bones `locals`.
     pub(super) fn deformation(&self, locals: &[JointPose; BONES]) -> Deformation {
         let mut correctives = [0.0; frame::CORRECTIVE_COUNT];
         if let Some(drivers) = &self.drivers.0 {
@@ -205,7 +188,6 @@ mod tests {
     use super::super::super::equipment::axis_angle;
     use super::*;
 
-    /// Rounding only.
     const EXACT: f64 = 1e-12;
 
     fn turned(bone: BoneRole, rotation: [f64; 4]) -> [JointPose; BONES] {
@@ -216,8 +198,8 @@ mod tests {
 
     #[test]
     fn a_hinge_weighs_by_its_included_angle() {
-        // A bone along +Y under a parent along +Y: turned by θ about X,
-        // the included angle is π − θ. Rest is bent 0.2, the key 1.2.
+        // A turn of θ about X gives the included angle π − θ. The rest bend
+        // is 0.2 and the key is 1.2.
         let bone = BoneRole::LeftForearm;
         let driver = Driver::Hinge {
             bone,
@@ -231,10 +213,9 @@ mod tests {
         assert!((weight(0.7) - 0.5).abs() < EXACT);
         assert!(weight(0.2).abs() < EXACT);
         assert!((weight(1.2) - 1.0).abs() < EXACT);
-        // Straighter than rest and deeper than the key: clamped.
         assert!(weight(0.0).abs() < EXACT);
         assert!((weight(2.0) - 1.0).abs() < EXACT);
-        // A turn about the bone's own length leaves the angle alone.
+        // A turn about the length of the bone does not change the angle.
         let twisted = super::super::quat_mul(
             axis_angle([1.0, 0.0, 0.0], 0.7),
             axis_angle([0.0, 1.0, 0.0], 1.0),
@@ -244,8 +225,8 @@ mod tests {
 
     #[test]
     fn a_ball_weighs_by_where_its_bone_points() {
-        // A bone along +Y; at the key it is turned 1.0 about Z, to
-        // (−sin 1, cos 1, 0), and it rests unturned.
+        // At the key the bone has a turn of 1.0 about Z. At rest it has no
+        // turn.
         let bone = BoneRole::LeftHand;
         let driver = Driver::Ball {
             bone,
@@ -254,18 +235,16 @@ mod tests {
             rest: 1.0,
         };
         let weight = |axis, angle| driver.weight(&turned(bone, axis_angle(axis, angle)));
-        // 0.25 of the way: 0.75 from the key, 1 − 0.75 / 1.0.
         assert!((weight([0.0, 0.0, 1.0], 0.25) - 0.25).abs() < EXACT);
         assert!(weight([0.0, 0.0, 1.0], 0.0).abs() < EXACT);
         assert!((weight([0.0, 0.0, 1.0], 1.0) - 1.0).abs() < EXACT);
-        // As far past the key as short of it weighs the same.
+        // The same distance after the key gives the same weight.
         assert!((weight([0.0, 0.0, 1.0], 1.75) - 0.25).abs() < EXACT);
-        // Turned the other way, or as far about another axis (to
-        // (0, cos 1, sin 1), acos(cos² 1) = 1.27 from the key): further
-        // from the key than rest is.
+        // The opposite direction, or a different axis (1.27 from the key),
+        // is farther from the key than the rest pose.
         assert!(weight([0.0, 0.0, 1.0], -0.5).abs() < EXACT);
         assert!(weight([1.0, 0.0, 0.0], 1.0).abs() < EXACT);
-        // A turn about the bone's own length changes nothing.
+        // A turn about the length of the bone changes nothing.
         let twisted = super::super::quat_mul(
             axis_angle([0.0, 0.0, 1.0], 0.25),
             axis_angle([0.0, 1.0, 0.0], 2.0),

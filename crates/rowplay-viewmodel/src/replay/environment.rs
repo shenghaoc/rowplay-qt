@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The authored rowing environment (Blender Phase 3).
+//! The authored rowing environment.
 //!
-//! `assets/replay/authored/rowing-environment.glb` carries the rowing land
-//! and the vegetation variants, one mesh each, exported from the reviewed
-//! `rowing-environment.blend` by `tools/blender/export_environment.py`. The
-//! app's build script converts it with balsam for the mesh files alone and
-//! generates the scene that draws them: the placements come from
-//! the vegetation instance tables and the materials from QML. A node transform
-//! or a material in the GLB would therefore be dropped without a sound.
-//! [`validate_environment`] is the build-time gate: exactly the expected
-//! meshes, each drawn by one top-level node with no transform, every
-//! primitive a triangle list with positions, normals and vertex colours, no
-//! materials, and each mesh's triangles recounted from its accessors, so the
-//! manifest's counts are checked rather than trusted.
+//! `tools/blender/export_environment.py` exports
+//! `assets/replay/authored/rowing-environment.glb`, with one mesh for each
+//! land part and each vegetation variant. The vegetation instance tables
+//! give the placements and QML gives the materials.
+//!
+//! The app build keeps only the mesh files that balsam makes. Thus a node
+//! transform or a material in the GLB has no effect.
+//! [`validate_environment`] is the build-time gate for the mesh list, the
+//! node rules and the primitive rules.
 
 use super::glb::{AssetError, is_identity, read, validate_accessors};
 use super::rowing_shell::mesh_triangles;
@@ -20,16 +17,16 @@ use super::rowing_shell::mesh_triangles;
 /// The prefix of every environment mesh name.
 pub const ENVIRONMENT_PREFIX: &str = "environment:row:";
 
-/// The land parts: the terrain, the far-bank silhouette and the woodland
-/// canopy behind the woodland edges.
+/// The land parts.
 pub const ENVIRONMENT_LAND: [&str; 3] = ["terrain", "far-bank", "woodland"];
 
-/// The tree variants the far bank's tree line draws as cards
-/// (`tools/blender/impostors.py`): `authored/impostor-<variant>.png` and
+/// The tree variants that the tree line of the far bank draws as cards
+/// (`tools/blender/impostors.py`). The files are
+/// `authored/impostor-<variant>.png` and
 /// `authored/instances/impostor-<variant>.xml`.
 pub const ENVIRONMENT_CARDS: [&str; 3] = ["tree-broadleaf-a", "tree-broadleaf-b", "tree-conifer"];
 
-/// The vegetation variants, each drawn instanced.
+/// The vegetation variants. The scene draws each one with instancing.
 pub const ENVIRONMENT_VARIANTS: [&str; 6] = [
     "tree-broadleaf-a",
     "tree-broadleaf-b",
@@ -39,7 +36,7 @@ pub const ENVIRONMENT_VARIANTS: [&str; 6] = [
     "reeds",
 ];
 
-/// The attributes the scene's materials read: vertex colours carry the albedo.
+/// The vertex colours are the albedo.
 const ATTRIBUTES: [&str; 3] = ["POSITION", "NORMAL", "COLOR_0"];
 
 /// The validated environment pack.
@@ -47,15 +44,15 @@ const ATTRIBUTES: [&str; 3] = ["POSITION", "NORMAL", "COLOR_0"];
 pub struct Environment {
     /// Byte length of the container.
     pub byte_length: usize,
-    /// Triangles per land part and variant, named without the prefix, in the
-    /// order of [`ENVIRONMENT_LAND`] and then [`ENVIRONMENT_VARIANTS`].
+    /// The triangles of each mesh, with no prefix: [`ENVIRONMENT_LAND`], then
+    /// [`ENVIRONMENT_VARIANTS`].
     pub triangles: Vec<(String, u64)>,
 }
 
-/// Validates the authored environment pack and recounts its triangles.
+/// Validates the authored environment pack and counts its triangles.
 ///
 /// # Errors
-/// Any contract violation, naming the mesh or node involved.
+/// Returns an error that names the mesh or the node that breaks a rule.
 pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
     let glb = read(bytes)?;
     let nodes = glb.nodes()?;
@@ -164,7 +161,7 @@ mod tests {
         out
     }
 
-    /// Nine flat nodes, one mesh each; mesh `i` has `i + 1` triangles.
+    /// Mesh `i` has `i + 1` triangles.
     fn synthetic() -> Value {
         let names: Vec<String> = ENVIRONMENT_LAND
             .iter()

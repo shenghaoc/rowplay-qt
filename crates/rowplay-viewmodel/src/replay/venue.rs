@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Venue pack reader and contract validator (Phase 6a, spec R4.2).
+//! Reads a venue pack and validates it against its contract (ADR 0020).
 //!
-//! The vendored venues (baked in Phase 6a, ADR 0020) are one `.glb` and one contract
-//! JSON per sport per quality tier. This module reads the pair back and
-//! asserts the structure the runtime depends on: every node and material
-//! named, names carrying the `environment:<sport>:` prefix, no embedded
-//! images (textures are rebound from the vendored sets at runtime), finite
-//! POSITION accessor bounds, a plausible world extent, and a name → contract
-//! inventory match. `build.rs` runs it over every vendored pair and panics on
-//! drift, the same gate `validate_v3` provides for the rig pack.
+//! Each sport and quality tier has one vendored `.glb` and one contract
+//! JSON. The runtime depends on these rules:
 //!
-//! Same lesson as the Phase 5a equipment inventory: a file that loads is not
-//! a file that contains what it should. The reader is Qt-free and bounded.
+//! - Each node and material name has the `environment:<sport>:` prefix.
+//! - The GLB embeds no images. The runtime binds the vendored textures.
+//! - The POSITION bounds are finite and the world extent is plausible.
+//! - The names agree with the inventory of the contract.
+//!
+//! `build.rs` runs the validator on each vendored pair. The reader does
+//! not use Qt.
 
 use std::collections::BTreeSet;
 
@@ -21,53 +20,50 @@ use thiserror::Error;
 
 use super::glb;
 
-/// World extent cap, metres. The web venue's furthest authoring is the
-/// far horizon ring at radius 116 plus a horizon height; the bike roof reaches
-/// ~72. 200 m allows generous headroom while catching a unit or axis mistake
-/// (the earlier spike found the SkiErg massif at radius ~158, so this is not a
-/// tight fit but still rejects a runaway transform).
+/// The maximum world extent (m), to catch a unit error or an axis error.
+/// The largest venue radius is approximately 158 m (the SkiErg massif).
 const MAX_VENUE_RADIUS: f64 = 200.0;
 
-/// A venue contract violation, naming the offending file, node or material.
+/// A violation of the venue contract.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum VenueError {
-    /// The GLB container or JSON chunk is unreadable.
+    /// The GLB container or the JSON chunk is not readable.
     #[error("venue container invalid: {0}")]
     Container(String),
-    /// The contract JSON is missing, malformed or an unexpected format.
+    /// The contract JSON is missing or malformed.
     #[error("venue contract invalid: {0}")]
     Contract(String),
-    /// A node is unnamed, wrongly prefixed or otherwise malformed.
+    /// A node has no name or an incorrect prefix or structure.
     #[error("venue node {node} invalid: {reason}")]
     Node {
-        /// The node (or its index, when unnamed).
+        /// The node name or index.
         node: String,
-        /// What failed.
+        /// The cause of the failure.
         reason: String,
     },
-    /// A material is unnamed, duplicated or absent from the contract.
+    /// A material has no name, a duplicate name or no contract entry.
     #[error("venue material {material} invalid: {reason}")]
     Material {
-        /// The material name (or its index, when unnamed).
+        /// The material name or index.
         material: String,
-        /// What failed.
+        /// The cause of the failure.
         reason: String,
     },
-    /// A geometry accessor lacks finite bounds.
+    /// A geometry accessor has no finite bounds.
     #[error("venue geometry {node} invalid: {reason}")]
     Geometry {
         /// The mesh node.
         node: String,
-        /// What failed.
+        /// The cause of the failure.
         reason: String,
     },
-    /// The declared inventory does not match the GLB.
+    /// The contract inventory does not agree with the GLB.
     #[error("venue inventory mismatch: {0}")]
     Inventory(String),
-    /// A computed bound is outside the plausible venue extent.
+    /// A bound is larger than the plausible venue extent.
     #[error("venue bounds implausible: {0}")]
     Bounds(String),
-    /// The GLB embeds an image (textures must live in the vendored sets).
+    /// The GLB embeds an image.
     #[error("venue embeds {0} image(s); textures must be rebound at runtime")]
     EmbeddedImage(usize),
 }
@@ -100,35 +96,35 @@ struct ContractInventory {
     materials: u64,
 }
 
-/// The validated facts about one venue GLB.
+/// The validated data of one venue GLB.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VenuePackage {
-    /// Sport the venue is authored for (`rower` | `skierg` | `bike`).
+    /// The sport (`rower` | `skierg` | `bike`).
     pub sport: String,
-    /// Quality tier (`low` | `medium` | `high` | `ultra`).
+    /// The quality tier (`low` | `medium` | `high` | `ultra`).
     pub quality: String,
-    /// The bake seed (recorded for provenance; must match `SEED`).
+    /// The bake seed, which must equal `SEED`.
     pub seed: u64,
     /// glTF node names, in document order.
     pub nodes: Vec<String>,
     /// Material names, in document order.
     pub materials: Vec<String>,
-    /// Instance-group node names (contract `instancing` keys).
+    /// The instance group nodes (contract `instancing` keys).
     pub instance_groups: Vec<String>,
-    /// Total instance transforms across all groups.
+    /// The number of instance transforms in all groups.
     pub instances: u64,
-    /// Meshes the web builds but hides (not present in the GLB).
+    /// The hidden meshes. They are not in the GLB.
     pub hidden: Vec<String>,
-    /// World-space `(min, max)` over all POSITION accessors.
+    /// The world-space `(min, max)` of all POSITION accessors.
     pub bounds: ([f64; 3], [f64; 3]),
-    /// Meshes in the document.
+    /// The number of meshes in the document.
     pub mesh_count: u64,
 }
 
 /// Reads and validates one venue `.glb` against its contract JSON.
 ///
 /// # Errors
-/// Any structural violation, naming the file, node or material involved.
+/// Returns the violation, with the name of the file, node or material.
 pub fn validate_venue(glb_bytes: &[u8], contract_json: &str) -> Result<VenuePackage, VenueError> {
     let contract: ContractFile = serde_json::from_str(contract_json)
         .map_err(|error| VenueError::Contract(error.to_string()))?;
@@ -198,9 +194,7 @@ pub fn validate_venue(glb_bytes: &[u8], contract_json: &str) -> Result<VenuePack
         });
     }
 
-    // Every named node must be a mesh or a group; and every material the
-    // contract names must actually appear (no orphan contract entries that
-    // would silently never bind).
+    // A contract material that is not in the GLB can never bind.
     for name in contract.materials.keys() {
         if !materials.contains(name) {
             return Err(VenueError::Material {
@@ -210,7 +204,6 @@ pub fn validate_venue(glb_bytes: &[u8], contract_json: &str) -> Result<VenuePack
         }
     }
 
-    // Instance groups must name real archetype nodes.
     let node_set: BTreeSet<&String> = nodes.iter().collect();
     let mut instance_groups = Vec::with_capacity(contract.instancing.len());
     for (group, list) in &contract.instancing {
@@ -300,7 +293,7 @@ pub fn validate_venue(glb_bytes: &[u8], contract_json: &str) -> Result<VenuePack
     })
 }
 
-/// Union of every mesh primitive's POSITION accessor bounds.
+/// Returns the union of the POSITION bounds of all mesh primitives.
 fn position_bounds(glb: &glb::Glb, nodes: &[String]) -> Result<([f64; 3], [f64; 3]), VenueError> {
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];

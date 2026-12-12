@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Workout-detail view model: header, metric strip, splits/intervals table
-//! and the targets read-out.
+//! Workout-detail view model: the header, the metric strip, the table of
+//! splits or intervals and the targets read-out.
 //!
-//! Sources: Studio's `WorkoutDetailView` (strip order, `powerText` static,
-//! table shape) with web-canonical values; the table header and section ids
-//! are the web's (`replay.th*`, `replay.splitBreakdown`). Unit suffixes
-//! (W, Cal, bpm, spm/rpm) are untranslated symbols, like the web's axes.
+//! The unit suffixes (W, Cal, bpm, spm, rpm) have no translation.
 
 use rowplay_core::formatting::{fmt_distance_in, fmt_pace, fmt_time, pace_to_watts_for_sport};
 use rowplay_core::models::{DistanceUnit, Split, Sport, WorkoutDetail};
@@ -14,81 +11,77 @@ use crate::dates::{fmt_date, fmt_time_of_day};
 use crate::role::ColorRole;
 use crate::settings::Language;
 
-/// The detail header block.
+/// The header of the detail view.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DetailHeader {
-    /// Logbook workout type, else the sport name.
+    /// Logbook workout type, or the sport name.
     pub title: String,
-    /// Untranslated sport display name.
+    /// Sport display name, not translated.
     pub sport_name: &'static str,
-    /// Locale short date (web `fmtDate`).
+    /// Locale short date.
     pub date_text: String,
     /// Monitor-local `HH:MM`.
     pub time_text: String,
     /// Concept2 `source` when present.
     pub source_text: String,
-    /// Interval piece (the table title changes).
+    /// `true` for an interval piece.
     pub is_interval: bool,
     /// Athlete comments ("" when absent).
     pub comments: String,
-    /// Screen-reader line: date, time, source (Studio's header
-    /// accessibility label). An interval piece's tag is translated, so QML
-    /// adds it (`workout.tag.interval`); this line said "intervals" in
-    /// English in every language.
+    /// Screen-reader line: date, time and source. QML adds the interval tag
+    /// (`workout.tag.interval`).
     pub accessible_text: String,
 }
 
-/// One metric-strip entry (Studio's `performanceMetric`).
+/// One entry of the metric strip.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StripMetric {
-    /// Locale message id for the (upper-cased) label.
+    /// Message id of the label.
     pub label_id: &'static str,
-    /// Rendered value including its unit symbol.
+    /// Value with its unit symbol.
     pub value_text: String,
-    /// Semantic colour for the value.
+    /// Semantic colour of the value.
     pub role: ColorRole,
-    /// Override for the accessible label (Studio: "Average Pace").
+    /// Accessible label, if different.
     pub accessible_label_id: Option<&'static str>,
-    /// Override for the accessible value (Studio: `fmt_pace` instead of the
-    /// tenths-formatted strip value).
+    /// Accessible value, if different (`fmt_pace`, without tenths).
     pub accessible_value: Option<String>,
 }
 
-/// One splits/intervals table row.
+/// One row of the table of splits or intervals.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SplitRow {
-    /// Web `Split.index` is 0-based.
+    /// 0-based index.
     pub index: u32,
-    /// The row number as displayed: the web's `sp.index + 1` (Studio shows
-    /// the 0-based index verbatim; the web wins, docs/source-map.md).
+    /// Row number: `index + 1`.
     pub number_text: String,
-    /// Distance in the preferred unit; `—` on a rest row (web).
+    /// Distance in the preferred unit, `—` on a rest row.
     pub distance_text: String,
     /// Elapsed time with tenths.
     pub time_text: String,
-    /// Split pace; `—` on a rest row or without a pace (web).
+    /// Split pace, `—` on a rest row or without a pace.
     pub pace_text: String,
-    /// Cadence rounded to an integer, "-" when absent (Studio).
+    /// Integer cadence, "-" when absent.
     pub cadence_text: String,
-    /// `power_text` for the split pace, "-" when not derivable.
+    /// `power_text` for the split pace.
     pub power_text: String,
-    /// Average HR as an integer string, "-" when absent (Studio).
+    /// Integer average heart rate, "-" when absent.
     pub hr_text: String,
-    /// Rest segment of an interval piece.
+    /// `true` for a rest segment.
     pub is_rest: bool,
 }
 
-/// One targets read-out row.
+/// One row of the targets read-out.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TargetRow {
-    /// Locale message id (`replay.mTarget*`).
+    /// Message id (`replay.mTarget*`).
     pub label_id: &'static str,
-    /// Rendered target value with unit symbol.
+    /// Target value with its unit symbol.
     pub value_text: String,
 }
 
-/// Studio's `powerText(for:pace:)`: watts from pace, bounded and rounded,
-/// "-" for anything unusable.
+/// Returns the watts for a pace as text, or "-" for an input that is not
+/// usable.
 #[must_use]
 pub fn power_text(sport: Sport, pace: f64) -> String {
     if !pace.is_finite() || pace <= 0.0 {
@@ -101,7 +94,7 @@ pub fn power_text(sport: Sport, pace: f64) -> String {
     watts.round().to_string()
 }
 
-/// The detail header for a workout.
+/// Returns the detail header of a workout.
 #[must_use]
 pub fn header(
     detail: &WorkoutDetail,
@@ -134,8 +127,8 @@ pub fn header(
     }
 }
 
-/// The metric strip in Studio's order: distance, time, pace, cadence, power,
-/// then the optional calories and heart rate.
+/// Returns the metric strip: distance, time, pace, cadence and power, then
+/// the optional calories and heart rate.
 #[must_use]
 pub fn metric_strip(detail: &WorkoutDetail, unit: DistanceUnit) -> Vec<StripMetric> {
     let workout = &detail.workout;
@@ -159,8 +152,7 @@ pub fn metric_strip(detail: &WorkoutDetail, unit: DistanceUnit) -> Vec<StripMetr
             label_id: "replay.pacePer500m",
             value_text: fmt_time(workout.pace, true),
             role: ColorRole::Pace,
-            // Studio reads the pace out as "Average Pace: 1:58" rather than
-            // the tenths-style strip value.
+            // The screen reader reads "Average Pace: 1:58", without tenths.
             accessible_label_id: Some("dashboard.avgPace"),
             accessible_value: Some(fmt_pace(workout.pace)),
         },
@@ -208,7 +200,7 @@ pub fn metric_strip(detail: &WorkoutDetail, unit: DistanceUnit) -> Vec<StripMetr
     strip
 }
 
-/// Splits/intervals rows in log order.
+/// Returns the rows of splits or intervals in log order.
 #[must_use]
 pub fn split_rows(detail: &WorkoutDetail, unit: DistanceUnit) -> Vec<SplitRow> {
     let sport = detail.workout.sport;
@@ -220,15 +212,12 @@ pub fn split_rows(detail: &WorkoutDetail, unit: DistanceUnit) -> Vec<SplitRow> {
 }
 
 fn split_row(split: &Split, sport: Sport, unit: DistanceUnit) -> SplitRow {
-    // Studio reads `heartRate?.average`; the web mapper also keeps the legacy
-    // scalar `hr`, which the desktop falls back to (source-map divergence).
+    // The scalar `hr` is the fallback for `heart_rate.average`.
     let hr = split
         .heart_rate
         .as_ref()
         .and_then(|detail| detail.average)
         .or(split.hr);
-    // Web table: `{sp.index + 1}`, `sp.isRest ? '—' : fmtDistance(…)`,
-    // `sp.pace > 0 ? fmtPace(sp.pace) : '—'`.
     let is_rest = split.is_rest.unwrap_or(false);
     SplitRow {
         index: split.index,
@@ -239,7 +228,7 @@ fn split_row(split: &Split, sport: Sport, unit: DistanceUnit) -> SplitRow {
             fmt_distance_in(split.distance, unit)
         },
         time_text: fmt_time(split.time, true),
-        // `pace > 0` is false for NaN too, like the web's comparison.
+        // `pace > 0` is false for NaN.
         pace_text: if !is_rest && split.pace > 0.0 {
             fmt_pace(split.pace)
         } else {
@@ -258,11 +247,10 @@ fn split_row(split: &Split, sport: Sport, unit: DistanceUnit) -> SplitRow {
     }
 }
 
-/// The web's placeholder for a rest row's distance and pace (an em dash).
+/// The placeholder (an em dash) on a rest row.
 const REST_PLACEHOLDER: &str = "\u{2014}";
 
-/// The splits section title id (web `replay.splitBreakdown` /
-/// `replay.intervalBreakdown`).
+/// Returns the title id of the splits section.
 #[must_use]
 pub const fn splits_section_id(is_interval: bool) -> &'static str {
     if is_interval {
@@ -272,9 +260,8 @@ pub const fn splits_section_id(is_interval: bool) -> &'static str {
     }
 }
 
-/// Column header ids for the splits table (web `replay.th*`; the power
-/// column reuses `replay.cPower` — the web table's `thWattMin` is
-/// watt-minutes, which the strip already covers).
+/// Returns the column header ids of the splits table. The power column uses
+/// `replay.cPower`, because `replay.thWattMin` is watt-minutes.
 #[must_use]
 pub const fn split_column_ids() -> [&'static str; 7] {
     [
@@ -288,8 +275,7 @@ pub const fn split_column_ids() -> [&'static str; 7] {
     ]
 }
 
-/// The targets read-out (web replay gauge set); empty when the logbook entry
-/// carried no targets.
+/// Returns the targets read-out, or no rows without targets.
 #[must_use]
 pub fn target_rows(detail: &WorkoutDetail) -> Vec<TargetRow> {
     let Some(targets) = &detail.workout.targets else {
@@ -350,13 +336,12 @@ mod tests {
         mock_workout_detail(1001).expect("demo 1001")
     }
 
-    /// Studio's `powerText`: rounded core watts, with bounds and non-finite
-    /// inputs falling back to "-".
+    /// Rounded core watts, or "-" for an input out of bounds.
     #[test]
     fn power_text_matches_studio() {
         let rower = pace_to_watts_for_sport(Sport::Rower, 120.0);
         assert_eq!(power_text(Sport::Rower, 120.0), rower.round().to_string());
-        // BikeErg uses the 8.0 divisor: same nominal pace, different watts.
+        // BikeErg uses the divisor 8.0.
         let bike = pace_to_watts_for_sport(Sport::Bike, 120.0);
         assert_eq!(power_text(Sport::Bike, 120.0), bike.round().to_string());
         assert_ne!(
@@ -408,7 +393,6 @@ mod tests {
         );
         assert!(strip[4].value_text.ends_with('W') || strip[4].value_text == "-");
 
-        // A demo piece with heart rate and calories gets the extra entries.
         let with_extras = demo_details()
             .into_iter()
             .find(|d| d.workout.heart_rate_avg.is_some() && d.workout.calories_total.is_some())
@@ -453,10 +437,6 @@ mod tests {
         assert!(rows.iter().any(|r| r.is_rest));
     }
 
-    /// Re-expressed from the web's splits table (`src/routes/replay/[id]/
-    /// +page.svelte` at the pinned reference): rows are numbered
-    /// `sp.index + 1`, and a rest row shows `—` for distance and pace while
-    /// keeping its time.
     #[test]
     fn split_rows_number_from_one_and_blank_rest_rows_like_the_web() {
         let interval = demo_details()
@@ -491,7 +471,6 @@ mod tests {
             assert!(row.label_id.starts_with("replay.mTarget"));
             assert!(!row.value_text.is_empty());
         }
-        // Without targets: no rows, no crash.
         let without = demo_details()
             .into_iter()
             .find(|d| d.workout.targets.is_none())

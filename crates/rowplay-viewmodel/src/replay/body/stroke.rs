@@ -1,58 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The SkiErg posed from its reference strokes ([`StrokeClips`]) and the
-//! stateless IK layer that closes its contacts
-//! (`docs/blender-phase5-reference-motion.md`, "The IK layer").
+//! The SkiErg pose from its reference strokes ([`StrokeClips`]) and the
+//! stateless IK layer that closes its contacts. `docs/athlete-motion.md`
+//! gives the blend and the steps of the IK layer. Only a pivot out of the
+//! range of the hand ([`PolePivot`]) turns the hand.
 //!
-//! Each step blends the two clips either side of the stroke's blend key
-//! (`SkiErgRigPose::blend_meters`: the stroke's own distance while poling,
-//! easing toward the next stroke's through the recovery) at its cycle
-//! position ([`StrokeClips::blend`]) and poses the trunk and legs by forward
-//! kinematics. Then:
-//!
-//! - **The legs** close on their sole targets with the two-bone solve, each
-//!   foot at the clip's attitude.
-//! - **The pole's tip.** In contact (the poling phase) the tip is planted
-//!   where the blend plants it (the clips' planted tips, interpolated by the
-//!   same weight) and moves back by the blend's glide: the stroke's travel
-//!   inside the clips' range. Outside it the glide is the nearest clip's,
-//!   and the tip slips on the snow by the difference
-//!   ([`StrokePosed::slip`]). Out of contact the tip and the grip are
-//!   blended by position, not by joint rotation: each clip's own pole at
-//!   each sample is measured once when the solver is built, and a step takes
-//!   the weighted mean of the four samples around it (two samples of each
-//!   clip). A mean of tips that are all clear of the snow is clear of it,
-//!   which a blend of joint rotations is not: the tip is at the end of a
-//!   1.56 m lever.
-//! - **The arm on the pole**, in both phases. The grip is moved to the
-//!   nearest point of the pole's sphere about the tip (the radial
-//!   projection). The pole then pivots first: the hand turns by the least
-//!   angle that lays the new pole in its palm's plane, the pole takes the
-//!   pivot that lies along it, and only a pivot beyond the hand's range
-//!   ([`PolePivot`]) turns the hand further, about the palm's normal.
-//!   [`ArmIk`] solves the arm at the feasible swivel nearest the blended
-//!   clip arm's. The digits stay closed and the hand does not slide on the
-//!   grip. If no swivel is feasible, the arm is [`Infeasible`]: it keeps the
-//!   blended clip arm, and the outcome says why.
-//! - **The hands stay closed.** The closed hand's pivot range is a hard
-//!   limit: the pole as posed ([`StrokePosed::pivots`]) never pivots past
-//!   it. Where the pole asks more ([`StrokePosed::turns`]: under 1° on the
-//!   right hand, between the clips' samples), the wrist takes it inside its
-//!   own range (`docs/blender-phase5-reference-motion.md`, "The strap
-//!   hold: the hand stays closed").
-//!
-//! The backend poses the athlete and the ghost from here; the feet stand on
-//! [`geometry::SKI_FOOT`], and the poles' grip leaves roll with
-//! [`StrokePosed::torso_lean`].
-//!
-//! When the solver is built, each clip's own arms are checked at every
-//! sample, in contact and out of it: each must be inside every range at
-//! its own swivel, as [`ArmIk`] measures it, or the solver is refused
-//! (`BodyError::StrokeRange`). Below the elevation the shoulder is read
-//! from, no rotation can be ranged, and the upper arm's own elbow hinge
-//! must be the arm's instead, within the sideways bend the solver allows. The blend between clips is not checked
-//! there: the tests sweep it.
-//!
-//! Nothing carries over from one step to the next.
+//! At construction, the solver examines the arms of each clip at each
+//! sample against the joint ranges (`BodyError::StrokeRange`).
 
 use rowplay_core::replay::arm_ik::{
     ArmGoal, ArmIk, ArmLengths, ArmPose, Infeasible, Limit, Metres, SwivelChoice,
@@ -80,69 +33,65 @@ use super::{
 use rowplay_core::replay::joint_angles::Radians;
 use rowplay_core::replay::rig_pose::SportRigPose;
 
-/// The pole, grip centre to tip, metres.
+/// Pole length from the grip centre to the tip in metres.
 const POLE: f64 = geometry::SKI_POLE_LENGTH;
-/// The snow's height in the rig's frame.
+/// Height of the snow in the rig frame.
 const SNOW: f64 = geometry::SKI_CONTACT_Y;
-/// How far up the shaft the basket sits from the tip, metres.
+/// Distance of the basket from the tip in metres.
 const BASKET_RISE: f64 = rowplay_core::replay::ski_equipment::POLE_BASKET_RISE;
 
-/// One arm as the clip holds it.
+/// One arm as the clip holds it, in the rig frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ClipArm {
-    /// The shoulder centre, rig frame.
+    /// Shoulder centre.
     pub shoulder: [f64; 3],
-    /// The elbow centre.
+    /// Elbow centre.
     pub elbow: [f64; 3],
-    /// The wrist centre.
+    /// Wrist centre.
     pub wrist: [f64; 3],
-    /// The hand's world rotation.
+    /// World rotation of the hand.
     pub hand: [f64; 4],
-    /// The pole's grip point: its length from the tip.
+    /// Grip point of the pole, one pole length from the tip.
     pub grip: [f64; 3],
-    /// The pole's direction from the grip toward its tip.
+    /// Direction of the pole from the grip to the tip.
     pub direction: [f64; 3],
-    /// The pole's pivot in the hand, radians.
+    /// Pivot of the pole in the hand in radians.
     pub pivot: f64,
 }
 
-/// A pole as a clip's own arm holds it at one sample, rig frame.
+/// A pole as the arm of a clip holds it at one sample, in the rig frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct ClipPole {
-    /// The grip point.
     grip: [f64; 3],
-    /// The snow-contact tip.
     tip: [f64; 3],
 }
 
-/// What the IK layer did with one arm at one step.
+/// The result of the IK layer for one arm.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ArmOutcome {
-    /// Out of contact and solved on the blended pole, the grip moved by
-    /// `moved` (metres) from the blended clip arm's.
+    /// Out of contact and solved.
     Free {
-        /// How far the grip moved from the blended clip arm's.
+        /// Distance of the grip from the blended clip arm in metres.
         moved: f64,
     },
-    /// In contact and solved, the grip moved by `moved` (metres) from the
-    /// clip's.
+    /// In contact and solved.
     Planted {
-        /// How far the grip moved from the clip's.
+        /// Distance of the grip from the clip arm in metres.
         moved: f64,
     },
-    /// No swivel is feasible: the blended clip arm, and why.
+    /// No swivel is feasible. The arm is the blended clip arm.
     Infeasible {
-        /// Why.
+        /// The reason.
         reason: Infeasible,
-        /// How far the grip would have moved.
+        /// Distance that the solve asked of the grip in metres.
         moved: f64,
-        /// Whether the pole was in contact.
+        /// `true` if the pole was in contact.
         planted: bool,
     },
 }
 
 impl ArmOutcome {
-    /// Whether the arm was in contact.
+    /// Returns `true` if the arm was in contact.
     #[must_use]
     pub fn planted(self) -> bool {
         match self {
@@ -153,36 +102,30 @@ impl ArmOutcome {
     }
 }
 
-/// The pose and what the IK layer did.
+/// The SkiErg pose and the results of the IK layer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StrokePosed {
     /// The posed body.
     pub posed: BodyPosed,
-    /// Each arm's outcome (left, right).
+    /// Arm outcomes (left, right).
     pub arms: [ArmOutcome; 2],
-    /// The pole's pivot in each hand (left, right), radians.
+    /// Pivot of the pole in each hand (left, right) in radians.
     pub pivots: [f64; 2],
-    /// The pole's turn across each hand (left, right), radians: the pivot
-    /// the pole asks of the hand, before the closed hand's range holds it.
-    /// Where it lies inside the range it is [`Self::pivots`]; the rest
-    /// turns the hand.
+    /// Pivot that the pole asks of each hand (left, right) in radians,
+    /// before the range of the closed hand applies. The part out of the
+    /// range turns the hand.
     pub turns: [f64; 2],
-    /// The cycle position the clips were sampled at.
+    /// Cycle position of the clip samples.
     pub position: f64,
-    /// The blend key the clips were blended at, metres, clamped to the
-    /// clips' range: the stroke's own distance in contact, so the distance
-    /// the blend glides the tip by.
+    /// Blend key in metres, clamped to the range of the clips.
     pub meters: f64,
-    /// How far the planted tip has slipped on the snow since the plant,
-    /// metres, positive forward, the way of travel: the stroke's travel less
-    /// the blend's glide. 0 inside the clips' range and out of contact.
+    /// Forward slip of the planted tip on the snow in metres: the travel of
+    /// the stroke minus the glide of the blend.
     pub slip: f64,
-    /// The trunk's forward lean from the vertical, radians, positive
-    /// forward: the hips-to-neck line in the sagittal plane, as posed.
+    /// Forward lean of the hips-to-neck line from the vertical in radians.
     pub torso_lean: f64,
 }
 
-/// An arm the IK layer solved.
 struct Held {
     pose: ArmPose,
     wrist: [f64; 3],
@@ -191,8 +134,8 @@ struct Held {
     turn: f64,
 }
 
-/// `v` in ISB right-arm coordinates for the arm on `side`: X forward, Y
-/// up, Z to that arm's side.
+/// Returns `v` in ISB right-arm coordinates for the arm on `side`: X
+/// forward, Y up, Z to the side of that arm.
 #[must_use]
 pub fn isb(v: [f64; 3], side: Side) -> [f64; 3] {
     [v[2], v[1], side.sign() * v[0]]
@@ -205,8 +148,8 @@ pub fn from_isb(v: [f64; 3], side: Side) -> [f64; 3] {
 }
 
 impl BodySolver {
-    /// The planted tips (left, right): where the clip's poles meet the
-    /// snow at the plant, under its grips.
+    /// Returns the points (left, right) where the poles of the clip touch
+    /// the snow at the plant.
     pub(super) fn stroke_plant_tips(&self, clip: &StrokeClip) -> [[f64; 3]; 2] {
         let sample = clip.sample(0.0);
         let work = self.stroke_work(&sample);
@@ -217,8 +160,7 @@ impl BodySolver {
         })
     }
 
-    /// Each pole (left, right) as `clip`'s own arms hold it at each of its
-    /// samples.
+    /// Returns the poles (left, right) of `clip` at each sample.
     pub(super) fn stroke_clip_poles(&self, clip: &StrokeClip) -> Vec<[ClipPole; 2]> {
         clip.times()
             .iter()
@@ -236,10 +178,8 @@ impl BodySolver {
             .collect()
     }
 
-    /// Where `clip`'s own arms leave a joint's range, as [`ArmIk`] measures
-    /// the arm it would solve: at every sample, both arms, in contact and
-    /// out of it. One line per arm and run of samples, naming the limit
-    /// at the run's first sample; empty when the clip stays inside.
+    /// Returns one line for each arm and run of samples where `clip` is out
+    /// of a joint range, as [`ArmIk`] measures it.
     pub(super) fn stroke_clip_outside(&self, clip: &StrokeClip) -> Vec<String> {
         let mut lines = Vec::new();
         for side in Side::BOTH {
@@ -272,10 +212,9 @@ impl BodySolver {
         lines
     }
 
-    /// The limit `arm` exceeds at its own swivel, or why it has none; then
-    /// the shoulder's axial rotation as the clip's upper arm is itself
-    /// turned, which the solver's swivel, read from the joint centres, does
-    /// not see.
+    /// Returns the limit that `arm` exceeds at its own swivel. Also examines
+    /// the axial rotation of the shoulder from the turn of the upper arm,
+    /// which the swivel does not show.
     fn clip_arm_outside(&self, work: &Work, side: Side, arm: &ClipArm) -> Option<String> {
         let s = slot(side);
         let chain = &self.arms[s];
@@ -310,11 +249,10 @@ impl BodySolver {
         }
     }
 
-    /// How far the shoulder's axial rotation is past its range with the
-    /// humerus frame carried by the upper arm's own world rotation, as the
-    /// athlete checks read a posed arm. Where the shoulder is not read, how
-    /// far the hinge that rotation carries is off the one the joint centres
-    /// make.
+    /// Returns the excess of the shoulder's axial rotation, with the humerus
+    /// frame from the world rotation of the upper arm. Below the minimum
+    /// elevation, returns the angle between the hinge of that rotation and
+    /// the hinge of the joint centres.
     fn upper_arm_outside(
         &self,
         work: &Work,
@@ -332,7 +270,7 @@ impl BodySolver {
             return Some("the humerus frame is undefined".to_owned());
         };
         let Some(shoulder) = humerothoracic(thorax, &humerus, SHOULDER_LEAST_ELEVATION) else {
-            // A straight arm has no hinge to compare with.
+            // A straight arm has no hinge.
             let made = hinge(
                 isb(arm.shoulder, side),
                 isb(arm.elbow, side),
@@ -356,11 +294,8 @@ impl BodySolver {
         })
     }
 
-    /// `side`'s pole out of contact: each clip's grip and tip at
-    /// `position`, interpolated between its samples, then between the two
-    /// clips by the blend's weight. Every step of that is a weighted mean,
-    /// so the tip is no lower than the lowest of the four samples it is
-    /// taken from.
+    /// Returns the pole of `side` out of contact: a weighted mean of four
+    /// clip samples, thus the tip is not lower than the lowest sample.
     fn free_pole(&self, blend: &Blend, position: f64, side: Side) -> ClipPole {
         let s = slot(side);
         let at = |index: usize| {
@@ -379,7 +314,7 @@ impl BodySolver {
         }
     }
 
-    /// The clip's pose by forward kinematics.
+    /// Returns the pose of the clip sample from forward kinematics.
     fn stroke_work(&self, sample: &ClipSample) -> Work {
         let mut work = Work {
             position: [[0.0; 3]; BONES],
@@ -408,7 +343,6 @@ impl BodySolver {
         work
     }
 
-    /// `side`'s arm as `work` holds it, the pole at `pivot` in the hand.
     #[must_use]
     fn clip_arm(&self, work: &Work, side: Side, pivot: f64) -> ClipArm {
         let at = |limb: Limb| BoneRole::sided(side, limb).index();
@@ -429,7 +363,6 @@ impl BodySolver {
         }
     }
 
-    /// The thorax for `side`'s arm, ISB.
     fn stroke_thorax(work: &Work, side: Side) -> Option<SegmentFrame> {
         let point = |role: BoneRole| isb(work.position[role.index()], side);
         let other = match side {
@@ -444,12 +377,10 @@ impl BodySolver {
         )
     }
 
-    /// The hand holding the pole along `direction` from `grip`, the arm
-    /// solved at the feasible swivel nearest the clip's. The pole pivots
-    /// first: the hand turns by the least angle that lays the pole in its
-    /// palm's plane, the pivot takes the pole's angle across the hand, and
-    /// only what lies beyond the pivot's range turns the hand about its
-    /// palm's normal.
+    /// Solves the hand that holds the pole along `direction` from `grip`.
+    /// The hand turns by the minimum angle that puts the pole in the palm
+    /// plane. The pivot takes the angle of the pole across the hand. Only
+    /// the part out of the pivot range turns the hand about the palm normal.
     fn stroke_hold(
         &self,
         side: Side,
@@ -463,8 +394,8 @@ impl BodySolver {
         let measured = self.hands[s];
         let held = &self.pivots[s];
         let up = scale(direction, -1.0);
-        // The palm's normal, signed so that a turn about it takes the
-        // thumb-ward axis toward the fingers: a positive pivot.
+        // The sign makes a positive pivot turn the thumb-ward axis to the
+        // fingers.
         let normal = cross(held.thumbward, held.distal);
         let undefined = Infeasible::NoSwivel {
             binding: Limit::UndefinedFrame,
@@ -519,9 +450,8 @@ impl BodySolver {
         })
     }
 
-    /// Place a solved arm: the upper arm and forearm to the solved elbow,
-    /// the forearm carrying the hand's twist about its own axis from its
-    /// rest relation to the hand, and the hand at its rotation.
+    /// Puts a solved arm into `work` and returns the elbow flexion. The
+    /// forearm takes the twist of the hand about its axis.
     fn stroke_place_arm(&self, work: &mut Work, side: Side, held: &Held) -> f64 {
         let chain = &self.arms[slot(side)];
         let clavicle = BoneRole::sided(side, Limb::Clavicle).index();
@@ -548,11 +478,11 @@ impl BodySolver {
         limb.flexion
     }
 
-    /// Pose the SkiErg from its reference stroke at the rig's cycle
-    /// position, the planted tips moving back with the rig's travel.
+    /// Poses the SkiErg from its reference strokes at the cycle position of
+    /// the rig.
     ///
     /// # Panics
-    /// If `rig` is not the SkiErg's.
+    /// Panics if `rig` is not the SkiErg's.
     #[must_use]
     pub fn pose_stroke(&self, rig: &SportRigPose) -> StrokePosed {
         let SportRigPose::SkiErg(ski) = rig else {
@@ -588,8 +518,8 @@ impl BodySolver {
         for side in Side::BOTH {
             let s = slot(side);
             let arm = self.clip_arm(&work, side, sample.pivots[s]);
-            // The tip, and the point the grip is projected from onto the
-            // pole's sphere about it.
+            // The tip, and the point from which the grip is projected onto
+            // the pole's sphere.
             let (tip, toward) = if planted {
                 let (lower, upper) = (
                     self.plant_tips[blend.lower][s],
@@ -665,7 +595,7 @@ impl BodySolver {
             ),
             left_foot: contact(BoneRole::LeftFoot, self.soles[0], feet[0]),
             right_foot: contact(BoneRole::RightFoot, self.soles[1], feet[1]),
-            // No pelvis target: the clip alone places the hips.
+            // The clip sets the position of the hips.
             pelvis: None,
         };
         let trunk = sub(
@@ -699,8 +629,8 @@ impl BodySolver {
         }
     }
 
-    /// Close one leg on its sole target with the foot held at `held`, its
-    /// world rotation. Returns the knee's flexion.
+    /// Closes one leg on its sole target with the foot at the world rotation
+    /// `held`. Returns the knee flexion.
     fn place_leg_held(&self, work: &mut Work, side: Side, held: [f64; 4], target: [f64; 3]) -> f64 {
         let chain = &self.legs[slot(side)];
         let ankle = sub(target, rotate_vec(held, self.soles[slot(side)]));

@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Replay presentation logic (Phase 5): the V3 asset contract reader
-//! ([`glb`]), the material-role → theme-key palette resolver ([`materials`]),
-//! the venue palette bridge for sky, ground and lanes ([`palette`]) and the
-//! equipment anchor table from the asset README ([`anchors`]). Phase 6a adds
-//! the baked-venue reader and contract validator ([`venue`]); Blender Phase 2
-//! the authored rowing shell's gate against the V3 contract
-//! ([`rowing_shell`]); Blender Phase 3 the authored rowing environment's
-//! gate ([`environment`]); Blender Phase 4 the authored course dressing's
-//! gate ([`dressing`]) and the tier prefixes of the instance tables the
-//! course is placed from ([`instance_table`]); Blender Phase 5.4 the athlete's loader
-//! ([`athlete`]), which reads its skeleton from the GLB, its clip-free body
-//! solver ([`body`], ADR 0022) and the rig's contact targets it closes on
-//! ([`pose`]) and what it wears in each sport ([`outfit`], ADR 0026).
-//! [`race`] holds the race being replayed: the player, an
-//! optional rival, and the rule that both are of one sport (#218).
+//! The replay presentation logic.
 //!
-//! Everything here is Qt-free data and validation: the app crate's `Replay`
-//! singleton adapts it to QML, and no hex colour or anchor coordinate is
-//! written in QML (Phase 5a spec R3/R4/R5).
+//! - [`glb`]: the glTF reader and the V3 asset contract.
+//! - [`materials`]: the material roles and their theme keys.
+//! - [`palette`]: the venue palette for the sky, the ground and the lanes.
+//! - [`anchors`]: the equipment anchor table from the asset README.
+//! - [`venue`]: the reader and the contract of the baked venue.
+//! - [`rowing_shell`]: the gate for the authored rowing shell.
+//! - [`environment`]: the gate for the authored rowing environment.
+//! - [`dressing`]: the gate for the authored course dressing.
+//! - [`instance_table`]: the tier prefixes of the course instance tables.
+//! - [`athlete`]: the athlete loader, which reads the skeleton from the GLB.
+//! - [`body`]: the athlete body solver, which uses no clip (ADR 0022).
+//! - [`pose`]: the contact targets of the rig for the body solver.
+//! - [`race`]: the player, an optional rival and the same-sport rule.
+//!
+//! This module has data and validation only, with no Qt. The `Replay`
+//! singleton of the app crate adapts it to QML. Do not write a hex colour or
+//! an anchor coordinate in QML.
 
 pub mod anchors;
 pub mod athlete;

@@ -1,24 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The authored SkiErg pole (Blender Phase 6).
+//! The authored SkiErg pole, `assets/replay/authored/ski-pole.glb`.
 //!
-//! `assets/replay/authored/ski-pole.glb` replaces the vendored V3 pack's
-//! three pole leaves in the scene, under their node names and material
-//! roles. Each leaf is drawn at its size in the frame the replay places it
-//! in, so the scene fits nothing at run time:
+//! The file replaces the three pole leaves of the V3 pack. Each leaf has
+//! its final size in the frame of its placement:
 //!
-//! - the shaft and the grip in the pole's frame: the origin at the centre of
-//!   the hand's channel, where the solver holds the pole, and +z down the
-//!   shaft (`equipment::pole_visual_rotation` turns +z onto the shaft);
-//! - the basket in the pole's placement frame: the same origin, and -y down
-//!   the shaft (`equipment::pole_rotation`).
+//! - Shaft and grip: origin at the centre of the hand channel, +z down the
+//!   shaft (`equipment::pole_visual_rotation`).
+//! - Basket: the same origin, -y down the shaft (`equipment::pole_rotation`).
 //!
-//! [`validate_ski_pole`] is the build-time gate. Every mesh node's name,
-//! role and slot must equal the vendored pack's pole leaves, and the drawn
-//! pole must agree with the solver: its tip at [`POLE_LENGTH`] down the
-//! shaft, the top of its strap ring at [`POLE_STRAP_BELOW_GRIP_CENTRE`], so
-//! that the tip lies [`POLE_FIS_LENGTH`] from the strap as FIS measures a
-//! pole, and the mid-plane of its basket's rim at [`POLE_BASKET_RISE`] above
-//! the tip. A drift fails the build naming what moved.
+//! [`validate_ski_pole`] is the build-time gate. The leaves must equal the
+//! V3 leaves in name, role and slot. The tip must be at [`POLE_LENGTH`],
+//! the strap top at [`POLE_STRAP_BELOW_GRIP_CENTRE`] (thus
+//! [`POLE_FIS_LENGTH`] from the tip) and the basket rim
+//! [`POLE_BASKET_RISE`] above the tip.
 
 use rowplay_core::replay::ski_equipment::{
     POLE_BASKET_RISE, POLE_FIS_LENGTH, POLE_LENGTH, POLE_STRAP_BELOW_GRIP_CENTRE,
@@ -30,52 +24,48 @@ use super::glb::{
 };
 use super::rowing_shell::mesh_triangles;
 
-/// The pole's leaf slots: shaft, grip and basket, in the frame's order.
+/// The leaf slots of the pole: shaft, grip, basket.
 pub const SKI_POLE_LEAVES: [&str; 3] = [
     "equipment:ski:pole-shaft",
     "equipment:ski:pole-grip",
     "equipment:ski:pole-basket",
 ];
 
-/// Triangle budget for one pole (the scene draws four: two a participant).
+/// The triangle budget for one pole.
 pub const SKI_POLE_TRIANGLE_BUDGET: u64 = 2_000;
 
-/// How closely the drawn pole must agree with the solver's constants (m):
-/// a micrometre, far under what the eye or the hand's 2 mm contact
-/// acceptance can see, and far over the file's `float32` storage.
+/// The tolerance between the pole and the solver constants (m). It is much
+/// larger than the `float32` precision of the file.
 pub const SKI_POLE_AGREEMENT: f64 = 1e-6;
 
-/// The validated, measured authored pole.
+/// The validated pole and its measurements.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SkiPole {
     /// Byte length of the container.
     pub byte_length: usize,
-    /// Triangles per leaf, in [`SKI_POLE_LEAVES`]' order.
+    /// Triangles for each leaf, in the order of [`SKI_POLE_LEAVES`].
     pub triangles: [u64; 3],
-    /// The measured pole, down the shaft from the channel centre (m).
+    /// The measurements of the pole (m).
     pub measured: PoleMeasure,
 }
 
-/// Where the drawn pole's parts lie down the shaft from the hand's channel
-/// centre (m).
+/// Positions down the shaft from the centre of the hand channel (m).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PoleMeasure {
-    /// The shaft's far end: the tip.
+    /// The tip of the shaft.
     pub tip: f64,
-    /// The top of the strap ring: the grip's one ring below the channel
-    /// centre ([`strap_top`]).
+    /// The top of the strap ring ([`strap_top`]).
     pub strap_top: f64,
-    /// The mid-plane of the basket's rim, its widest ring.
+    /// The mid-plane of the basket rim.
     pub basket_rim: f64,
     /// The farthest point of any leaf.
     pub farthest: f64,
 }
 
-/// The top of the strap ring of a grip drawn in the pole's frame (m down
-/// the shaft): the one connected part past the channel centre that goes
-/// round the axis without reaching it (the grip's body and cap reach the
-/// axis; its guard ring lies above the channel centre). Its highest point
-/// is its least distance down the shaft.
+/// Returns the top of the strap ring of a grip (m down the shaft).
+///
+/// The strap ring is the one connected part below the channel centre that
+/// goes around the axis and does not touch it.
 ///
 /// # Errors
 /// [`AssetError::Geometry`] unless the grip has exactly one such ring.
@@ -124,7 +114,7 @@ pub fn strap_top(grip: &MeshTriangles) -> Result<f64, AssetError> {
     }
 }
 
-/// Measures the drawn pole: each leaf in its own frame (module docs).
+/// Measures the pole, each leaf in its own frame.
 ///
 /// # Errors
 /// [`AssetError`] when a leaf cannot be read or the grip has no strap ring.
@@ -135,7 +125,6 @@ pub fn measure_pole(bytes: &[u8]) -> Result<PoleMeasure, AssetError> {
         points.iter().map(along).fold(f64::NEG_INFINITY, f64::max)
     };
     let tip = down(&shaft.positions, |p| p[2]);
-    // The basket's rim: its points at its greatest distance off the shaft.
     let off = |p: &[f64; 3]| p[0].hypot(p[2]);
     let widest = basket
         .positions
@@ -162,11 +151,11 @@ pub fn measure_pole(bytes: &[u8]) -> Result<PoleMeasure, AssetError> {
     })
 }
 
-/// Validates the authored pole against the vendored V3 library's pole
-/// leaves, its triangle budget and the solver's constants.
+/// Validates the pole against the V3 pole leaves, the triangle budget and
+/// the solver constants.
 ///
 /// # Errors
-/// Any contract violation, naming the slot or node involved.
+/// Returns the violation, with the name of the slot or the node.
 pub fn validate_ski_pole(bytes: &[u8], base: &V3Library) -> Result<SkiPole, AssetError> {
     let glb = read(bytes)?;
     let nodes = glb.nodes()?;
@@ -236,10 +225,9 @@ pub fn validate_ski_pole(bytes: &[u8], base: &V3Library) -> Result<SkiPole, Asse
     })
 }
 
-/// The drawn pole's tip, strap top, basket and farthest point against the
-/// solver's, each within [`SKI_POLE_AGREEMENT`]. A measurement that is not
-/// finite (a NaN read from the buffer) is refused before any comparison: a
-/// NaN fails no `>` test, so it would otherwise pass unseen.
+/// Compares the measurements with the solver to [`SKI_POLE_AGREEMENT`].
+/// A measurement that is not finite fails first, because a NaN fails no
+/// `>` test.
 fn agree_with_solver(measured: &PoleMeasure) -> Result<(), AssetError> {
     let checks = [
         ("the tip", measured.tip, POLE_LENGTH),
@@ -292,16 +280,13 @@ mod tests {
         std::fs::read(&full).unwrap_or_else(|error| panic!("read {}: {error}", full.display()))
     }
 
-    /// The drawn pole and the solver agree to a micrometre: the tip at the
-    /// solver's length from the channel centre, the strap ring's top where
-    /// FIS's length ends, and the basket where the solver puts it.
     #[test]
     fn the_drawn_pole_is_the_solvers_pole() {
         let base = validate_v3(&asset("rowplay-rigs-v3.glb")).expect("V3 pack");
         let pole = validate_ski_pole(&asset("authored/ski-pole.glb"), &base).expect("the pole");
         let m = pole.measured;
-        // 1.557 m from the tip to the strap (83 % of 1.876 m), and the
-        // strap 7.53 mm under the channel centre: 1.5646 m in all.
+        // 1.557 m from tip to strap (83 % of 1.876 m) plus 7.53 mm from the
+        // strap to the channel centre.
         assert!((m.tip - 1.564_610_722).abs() < 1e-6, "{m:?}");
         assert!((m.tip - m.strap_top - 0.83 * 1.875_996_112_823).abs() < 1e-6);
         assert!((m.tip - m.basket_rim - 0.026).abs() < 1e-6, "{m:?}");
@@ -309,8 +294,6 @@ mod tests {
         assert!(pole.triangles.iter().sum::<u64>() <= SKI_POLE_TRIANGLE_BUDGET);
     }
 
-    /// A NaN or an infinite measurement is refused by name, before any
-    /// comparison with the solver.
     #[test]
     fn a_measurement_that_is_not_finite_is_refused() {
         let base = validate_v3(&asset("rowplay-rigs-v3.glb")).expect("V3 pack");
@@ -324,9 +307,6 @@ mod tests {
         }
     }
 
-    /// A drawn pole 2 µm off the solver's, either way, is refused: the
-    /// agreement is a micrometre, and the refusal names the part and both
-    /// figures.
     #[test]
     fn a_pole_two_micrometres_off_the_solvers_is_refused() {
         let base = validate_v3(&asset("rowplay-rigs-v3.glb")).expect("V3 pack");
@@ -343,7 +323,7 @@ mod tests {
         }
     }
 
-    /// The V3 pack is not a pole: it carries every leaf of every sport.
+    /// The V3 pack contains the leaves of all sports, thus it is not a pole.
     #[test]
     fn a_pack_with_other_leaves_is_refused() {
         let pack = asset("rowplay-rigs-v3.glb");

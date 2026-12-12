@@ -1,33 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Checks on the athlete the app draws, whichever athlete that is.
+//! Checks on the athlete that the app draws.
 //!
-//! [`current`] is the only part that names the athlete: its files, how a
-//! replay step is posed, what it calls each joint, its hand's axes and the
-//! figures recorded for it.
-//! Everything else reads posed joints and nothing else, the way a
-//! goniometer or a photograph would. A change of athlete edits `current`
-//! and leaves the checks alone.
+//! Only [`current`] knows the athlete: its files, its poses, its joints,
+//! its hand axes and its recorded values. The checks read only posed
+//! joints. To change the athlete, edit `current`.
 //!
-//! - Each wrist, forearm and shoulder against its published range of
-//!   motion, per sport, in the ISB convention (`rowplay_core::replay::
-//!   joint_angles`, the module the solver reads its ranges from). The
-//!   segment frames are built from the posed joint centres and from axes
-//!   fixed in a bone at the rest pose; [`RestAxes`] says which.
-//! - The elbow is a hinge: no carrying angle, and its flexion inside the
-//!   range.
-//! - The SkiErg hand's orientation on its pole: thumb toward the top of
-//!   the grip, little finger on the tip side, palm toward the shaft.
-//! - The SkiErg's reference strokes, blended at every tenth of a metre
-//!   across the clips and at four glides outside them: every arm-step
-//!   feasible and inside its ranges, the tips on or above the snow, the
-//!   planted tip slipping only outside the clips, and no joint turning more
-//!   in a step than today's worst step turns it (test D), also where the
-//!   distance changes between strokes. The clips' arms are reported against the sources in
-//!   standard deviations, with warnings beyond 2 SD.
+//! - Each wrist, forearm, elbow and shoulder against its published range
+//!   of motion in the ISB convention (`rowplay_core::replay::joint_angles`).
+//! - The orientation of the SkiErg hand on its pole.
+//! - The SkiErg reference strokes, blended at each 0.1 m across the clips
+//!   and at four glides out of them: feasible arm-steps, joint ranges, tip
+//!   contact, slip and the turn of each joint in one step.
 //!
-//! Where the athlete is outside a normal range, the figure is recorded in
-//! `current`, tightly, as a known defect: it cannot grow or move unseen,
-//! and it is not accepted by being recorded.
+//! Where the athlete is out of a normal range, `current` records the exact
+//! value as a known defect. The record does not accept the defect. It
+//! makes sure that the defect cannot change without a test failure.
 
 #![warn(clippy::shadow_unrelated)]
 
@@ -44,29 +31,25 @@ use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 
 type V3 = [f64; 3];
 
-/// The joints the checks read, by what each is on any athlete.
-/// [`current::joint`] says which of this athlete's joints it is.
+/// The joints that the checks read ([`current::joint`]).
 #[derive(Clone, Copy)]
 enum Joint {
-    /// The trunk: a thoracic joint, and the base of the neck.
+    /// A thoracic joint and the base of the neck.
     Chest,
     Neck,
-    /// The sternoclavicular joint on the arm's side, and on the other.
+    /// The sternoclavicular joints: the side of the arm and the other side.
     Clavicle,
     ClavicleOther,
     Shoulder,
     Elbow,
     Wrist,
-    /// The thumb's base and its last joint.
     Thumb,
     ThumbTip,
-    /// The index and little fingers' knuckles and last joints.
     IndexKnuckle,
     PinkyKnuckle,
     IndexTip,
     PinkyTip,
-    /// The pelvis, the hip joints on the leg's side and the other, the
-    /// knee and the ankle.
+    /// The hip joints are for the side of the leg and the other side.
     Pelvis,
     Hip,
     HipOther,
@@ -74,7 +57,7 @@ enum Joint {
     Ankle,
 }
 
-/// The athlete the app draws. Edit this module when the athlete changes.
+/// The athlete that the app draws.
 mod current {
     use super::{Joint, V3};
     use rowplay_core::models::Sport;
@@ -90,7 +73,7 @@ mod current {
     use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 
     pub const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
-    /// The drawn equipment the grip surfaces are measured on.
+    /// The equipment for the measurement of the grip surfaces.
     const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
     const POLE: &[u8] = include_bytes!("../../../assets/replay/authored/ski-pole.glb");
     const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
@@ -101,7 +84,7 @@ mod current {
     pub struct Rig {
         pub athlete: Athlete,
         solver: BodySolver,
-        /// Each sport's grip, per hand: solved once, as the app does.
+        /// The grip of each sport for each hand.
         grips: [[GripTable; 2]; 3],
     }
 
@@ -137,16 +120,14 @@ mod current {
         }
     }
 
-    /// One posed replay step.
     pub struct Step {
         pub locals: Vec<Local>,
-        /// SkiErg, per hand (left, right): the unit direction up the pole,
-        /// from the tip toward the top of the grip, and a point on its axis.
+        /// SkiErg, for each hand (left, right): the unit direction up the
+        /// pole and a point on its axis.
         pub poles: Option<[(V3, V3); 2]>,
     }
 
-    /// The pose at replay step `at` of the 2000-step cycle, as the app
-    /// solves it for this athlete.
+    /// Returns the pose at step `at` of the 2000-step cycle.
     pub fn step(rig: &Rig, sport: Sport, at: f64) -> Step {
         let stroke = fallback_stroke_pose(sport, at / 2000.0 * std::f64::consts::TAU, 30.0);
         let pose = solve_rig_pose(sport, &stroke, at * 3.0, false);
@@ -164,8 +145,7 @@ mod current {
         }
     }
 
-    /// SkiErg: the distances a stroke its reference strokes are authored
-    /// at, metres, in rising order.
+    /// Returns the stroke distances of the SkiErg reference strokes (m).
     pub fn stroke_glides(rig: &Rig) -> Vec<f64> {
         rig.athlete
             .skierg_stroke
@@ -175,34 +155,30 @@ mod current {
             .collect()
     }
 
-    /// One arm of the SkiErg posed from the reference strokes.
     #[derive(Clone, PartialEq, Debug)]
     pub enum Contact {
-        /// Out of contact, on its pole.
+        /// On its pole, out of contact.
         Free,
-        /// In contact, on its pole.
+        /// On its pole, in contact.
         Planted,
-        /// Not on its pole: why.
+        /// Not on its pole, with the cause.
         Infeasible(String),
     }
 
-    /// One SkiErg step posed from the reference strokes.
     pub struct StrokeStep {
         pub locals: Vec<Local>,
-        /// Per arm (left, right).
         pub contact: [Contact; 2],
-        /// Each pole's snow-contact tip (left, right).
+        /// The snow-contact tip of each pole.
         pub tips: [V3; 2],
-        /// How far the planted tips slipped on the snow, metres.
+        /// The slip of the planted tips on the snow (m).
         pub slip: f64,
-        /// The pole's turn across each hand (left, right), radians.
+        /// The turn of the pole across each hand (radians).
         pub turns: [f64; 2],
-        /// The pole's pivot in each hand as posed (left, right), radians.
+        /// The posed pivot of the pole in each hand (radians).
         pub pivots: [f64; 2],
     }
 
-    /// The range the closed hand lets the pole pivot in (least, most),
-    /// radians, per hand (left, right).
+    /// Returns the pivot range of the pole in each closed hand (radians).
     pub fn pole_pivot_ranges(rig: &Rig) -> [[f64; 2]; 2] {
         [Side::Left, Side::Right].map(|side| {
             let pivot = rig.solver.pole_pivot(side);
@@ -210,8 +186,8 @@ mod current {
         })
     }
 
-    /// Step `at` of the 2000-step cycle, at `meters` a stroke, posed from
-    /// the reference strokes as the app solves it.
+    /// Returns step `at` of the 2000-step cycle at `meters` for each
+    /// stroke.
     pub fn stroke_step(rig: &Rig, meters: f64, at: f64) -> StrokeStep {
         let mut stroke =
             fallback_stroke_pose(Sport::Skierg, at / 2000.0 * std::f64::consts::TAU, 30.0);
@@ -220,8 +196,7 @@ mod current {
         posed_stroke(rig, &stroke, at * 3.0)
     }
 
-    /// The SkiErg at replay time `t` of a workout's stroke rows, posed from
-    /// the reference strokes as the app solves it.
+    /// Returns the SkiErg pose at replay time `t` of `timeline`.
     pub fn timeline_step(rig: &Rig, timeline: &StrokeTimeline, t: f64) -> StrokeStep {
         let stroke = stroke_pose_at(timeline, t);
         let entry = timeline
@@ -260,8 +235,8 @@ mod current {
         }
     }
 
-    /// This athlete's joint for `joint`, on the left (`side` −1) or the
-    /// right (+1): its index in the skeleton, found by its role.
+    /// Returns the skeleton index of `joint` on the left (`side` −1) or the
+    /// right (+1).
     pub fn joint(athlete: &Athlete, side: f64, joint: Joint) -> usize {
         let (side, other) = if side < 0.0 {
             (Side::Left, Side::Right)
@@ -296,7 +271,6 @@ mod current {
         }
     }
 
-    /// The rest pose, as joint locals.
     pub fn rest(athlete: &Athlete) -> Vec<Local> {
         athlete
             .joints
@@ -308,17 +282,16 @@ mod current {
             .collect()
     }
 
-    /// The hand's own axes, in the hand joint's frame.
+    /// The axes of the hand, in the frame of the hand joint.
     pub struct Hand {
-        /// Wrist toward the middle finger's root.
+        /// From the wrist to the root of the middle finger.
         pub long: V3,
-        /// Little-finger side toward the thumb side.
+        /// From the little-finger side to the thumb side.
         pub thumbward: V3,
-        /// Out of the palm's surface.
+        /// Out of the palm.
         pub palm_normal: V3,
     }
 
-    /// The axes measured on the mesh, which the GLB records.
     pub fn hand(athlete: &Athlete, side: f64) -> Hand {
         let side = if side < 0.0 { Side::Left } else { Side::Right };
         let measured = athlete.hands.get(side);
@@ -330,84 +303,59 @@ mod current {
         }
     }
 
-    /// What the wrists measure for this athlete over the dense sweep, per
-    /// sport, in the ISB convention: the largest flexion, extension,
-    /// radial and ulnar deviation in degrees, and the steps of 2001 with
-    /// either wrist outside the published range. Recorded, not accepted: a
-    /// figure past the range is a defect that is known and pinned, so that
-    /// it cannot grow or move unseen. Truncated to two decimals.
+    /// The wrist record for each sport: the largest flexion, extension,
+    /// radial deviation and ulnar deviation (degrees, truncated) and the
+    /// number of steps of 2001 with a wrist out of range.
     ///
-    /// The BikeErg's elbow is swung toward the hood until the forearm is
-    /// within the ulnar range's 51 degrees of square to the hood's contact
-    /// axis (`body::bike_arm_pole`). That bound is on the forearm's lean,
-    /// not on the ISB angle: with the wrist extended 37.65 degrees, the
-    /// lean reads as 42.14 of ulnar deviation.
+    /// BikeErg: `body::bike_arm_pole` limits the lean of the forearm, not
+    /// the ISB angle.
     ///
-    /// The rower's figures are the real rig's on the hull floating with
-    /// its load (2026-12-11). Its pins stand 0.0555 m higher over the water
-    /// than on the rigging's seat height, so the oars pitch further to bury
-    /// the blades and the handles ride higher: just after the finish, on 23
-    /// steps, the wrists pass the ulnar range's 51 degrees, to 54.82, and
-    /// reach 3.20 of radial deviation (tracked in #259). They were inside
-    /// the range at every step at the rigging's seat height, and on pins
-    /// 10 mm higher than these they reached 61.90 on 49 steps.
+    /// RowErg: on the floating hull, the pins are 0.0555 m higher than at
+    /// the seat height of the rigging. On 23 steps after the finish, the
+    /// wrists exceed the 51 degrees of the ulnar range (tracked in #259).
     pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
         (Sport::Rower, [64.12, 0.0, 3.20, 54.82], 23),
         (Sport::Skierg, [46.85, 56.06, 27.84, 45.39], 0),
         (Sport::Bike, [0.0, 37.65, 0.0, 42.14], 0),
     ];
 
-    /// Inclusive ranges of steps.
     pub type Steps = &'static [(u32, u32)];
 
-    /// Each elbow's carrying angle, ISB, per sport: the least and the most
-    /// over both arms, degrees, and the steps with either elbow's flexion
-    /// outside the published range. A hinge reads no carrying angle.
-    /// Recorded, not accepted, like `WRISTS`.
+    /// The elbow record for each sport: the minimum and the maximum
+    /// carrying angle (degrees) and the steps with the flexion out of
+    /// range.
     pub const ELBOWS: [(Sport, [f64; 2], Steps); 3] = [
         (Sport::Rower, [0.0, 0.0], &[]),
         (Sport::Skierg, [0.0, 0.0], &[]),
         (Sport::Bike, [0.0, 0.0], &[]),
     ];
 
-    /// Each forearm's pronation, ISB, per sport: the least and the most
-    /// over both arms, degrees, and the steps of the sweep with either
-    /// outside the published range, as inclusive ranges. Recorded, not
-    /// accepted, like `WRISTS`.
+    /// The forearm record for each sport: the minimum and the maximum
+    /// pronation (degrees) and the steps out of range.
     pub const FOREARMS: [(Sport, [f64; 2], Steps); 3] = [
         (Sport::Rower, [72.79, 152.24], &[]),
         (Sport::Skierg, [3.46, 91.37], &[]),
         (Sport::Bike, [49.93, 54.78], &[]),
     ];
 
-    /// Each shoulder's axial rotation, ISB, per sport: the least and the
-    /// most where it is read, degrees; the steps with either outside the
-    /// published range; and the arm-steps of 4002 raised too little to
-    /// read (`LEAST_ELEVATION`). Recorded, not accepted, like `WRISTS`.
+    /// The shoulder record for each sport: the minimum and the maximum
+    /// axial rotation (degrees), the steps out of range and the number of
+    /// arm-steps of 4002 below `LEAST_ELEVATION`.
     ///
-    /// The rower's passes the range just after the finish on the floating
-    /// hull, to 79.92 degrees of internal rotation on 56 steps (799-854),
-    /// every arm-step read (2026-12-11, tracked in #259). With the pins at
-    /// the rigging's seat height it reached 83.18, and on pins 10 mm higher
-    /// than these 75.79 on 34 steps.
+    /// RowErg: on the floating hull, the shoulder exceeds the range after
+    /// the finish on 56 steps (tracked in #259).
     pub const SHOULDERS: [(Sport, [f64; 2], Steps, usize); 3] = [
         (Sport::Rower, [-43.78, 79.92], &[(799, 854)], 0),
         (Sport::Skierg, [-79.67, 16.87], &[], 632),
         (Sport::Bike, [-44.16, -26.24], &[], 0),
     ];
 
-    /// One leg angle's least and most, degrees, and the steps outside.
     pub type LegRecord = ([f64; 2], Steps);
 
-    /// Each sport's leg angles, ISB, over both legs: the least and the
-    /// most, degrees, and the steps with either leg outside the range, in
-    /// `LEG_RANGES`' order (hip flexion, adduction, rotation; ankle
-    /// dorsiflexion, foot inversion).
+    /// The leg record for each sport, in the order of `LEG_RANGES`.
     ///
-    /// The rower's are inside every range, its foot held flat and along
-    /// the boat by its shoe. The BikeErg's ankle stays dorsiflexed past the
-    /// range's 26.9 degrees at every step, to 63.17 (2026-12-11, tracked in
-    /// #259).
+    /// BikeErg: the ankle dorsiflexion exceeds the range at each step
+    /// (tracked in #259).
     pub const LEGS: [(Sport, [LegRecord; 5]); 3] = [
         (
             Sport::Rower,
@@ -442,7 +390,7 @@ mod current {
     ];
 }
 
-/// Every joint's world position and rotation.
+/// Returns the world position and rotation of each joint.
 fn world(athlete: &current::Athlete, locals: &[current::Local]) -> Vec<(V3, [f64; 4])> {
     fn place(
         index: usize,
@@ -474,16 +422,13 @@ fn world(athlete: &current::Athlete, locals: &[current::Local]) -> Vec<(V3, [f64
 
 const SIDES: [(f64, &str); 2] = [(-1.0, "Left"), (1.0, "Right")];
 
-/// One arm and hand, read from the posed joints.
 struct Arm {
     wrist: V3,
-    /// World directions of the hand's axes.
     long: V3,
     thumbward: V3,
     palm_normal: V3,
-    /// Out of the palm, from the joints alone: the normal of the plane
-    /// through the wrist and the index and little-finger knuckles, on the
-    /// side the fingers close toward.
+    /// The direction out of the palm: the normal of the plane through the
+    /// wrist and the knuckles of the index and little fingers.
     volar: V3,
     thumb: V3,
     thumb_tip: V3,
@@ -497,11 +442,9 @@ fn arm(athlete: &current::Athlete, placed: &[(V3, [f64; 4])], side: f64) -> Arm 
     let at = |joint: Joint| placed[current::joint(athlete, side, joint)];
     let (wrist, rotation) = at(Joint::Wrist);
     let hand = current::hand(athlete, side);
-    // The rig's `Right` joints are at +X while it faces +Z with +Y up, so
-    // in these right-handed coordinates its right hand has a left hand's
-    // geometry. For that hand `pinky x index` (from the wrist) points out
-    // of the palm; the other hand mirrors. `the_fingers_close_toward_the_
-    // palm` holds this convention to the posed fingers.
+    // The `Right` joints of the rig are at +X while the rig faces +Z. Thus
+    // its right hand has the geometry of a left hand
+    // (`the_fingers_close_toward_the_palm`).
     let volar = scale(
         normalize(cross(
             sub(at(Joint::PinkyKnuckle).0, wrist),
@@ -524,11 +467,9 @@ fn arm(athlete: &current::Athlete, placed: &[(V3, [f64; 4])], side: f64) -> Arm 
     }
 }
 
-/// `v`, in the rig's coordinates, in ISB right-arm coordinates for the arm
-/// on `side`: X forward, Y up, Z to that arm's side. The rig faces +Z with
-/// +Y up, so its `Left` joints (side −1) are at −X, on the body's right:
-/// for that arm this is a turn about Y. The other arm is mirrored across
-/// the sagittal plane, as the recommendation directs for a left arm.
+/// Converts `v` from rig coordinates to ISB right-arm coordinates for the
+/// arm on `side`: X forward, Y up, Z to the side of that arm. The other
+/// arm mirrors across the sagittal plane, as ISB specifies.
 fn isb(v: V3, side: f64) -> V3 {
     [v[2], v[1], side * v[0]]
 }
@@ -538,18 +479,13 @@ fn from_isb(v: V3, side: f64) -> V3 {
     [side * v[2], v[1], v[0]]
 }
 
-/// `v` turned by the inverse of the unit quaternion `rotation`.
 fn unrotate(rotation: [f64; 4], vector: V3) -> V3 {
     let [x, y, z, w] = rotation;
     rotate_vec([-x, -y, -z, w], vector)
 }
 
-/// The humerus frame's Z, in the upper arm's frame: the normal of the
-/// plane of the rest arm, which is the hinge the elbow bends about. The
-/// recommendation takes this normal at one posture too (its Note 1). The
-/// forearm's and the hand's frames need no rest axis: the hand's comes
-/// from its measured axes and the forearm's is built under the hand
-/// (`SegmentFrame::forearm_under_hand`).
+/// Returns the Z of the humerus frame in the upper arm: the normal of the
+/// plane of the rest arm, which is the elbow hinge (ISB Note 1).
 fn rest_hinge(athlete: &current::Athlete, side: f64) -> V3 {
     let placed = world(athlete, &current::rest(athlete));
     let at = |joint: Joint| placed[current::joint(athlete, side, joint)];
@@ -562,22 +498,20 @@ fn rest_hinge(athlete: &current::Athlete, side: f64) -> V3 {
     unrotate(at(Joint::Shoulder).1, from_isb(bent, side))
 }
 
-/// The shoulder is read only between this elevation and 180 degrees less
-/// it (`joint_angles::SHOULDER_LEAST_ELEVATION`, 20 degrees, chosen).
+/// The check reads the shoulder only between this elevation and 180
+/// degrees minus it.
 const LEAST_ELEVATION: Radians = SHOULDER_LEAST_ELEVATION;
 
-/// One arm's joint angles at one step, ISB convention.
 #[derive(Clone, Copy)]
 struct Angles {
     wrist: WristAngles,
     elbow: ElbowAngles,
-    /// `None` within [`LEAST_ELEVATION`] of 0 or of 180 degrees.
+    /// `None` near 0 and 180 degrees of elevation ([`LEAST_ELEVATION`]).
     shoulder: Option<ShoulderAngles>,
 }
 
-/// The ISB angles of the arm on `side`, from the posed joints. Panics,
-/// naming the step, where a frame is undefined: a comparison with NaN is
-/// false, so an undefined angle would read as inside every range.
+/// Returns the ISB angles of the arm on `side`. Panics where a frame is
+/// undefined, because a NaN angle reads as in range.
 fn angles(
     athlete: &current::Athlete,
     rest_hinge: V3,
@@ -617,8 +551,8 @@ fn angles(
     }
 }
 
-/// 1e-9 rad (6e-8 degrees) is rounding, not a tolerance: an angle the
-/// solver holds at a range's end may read a rounding past it.
+/// Returns `true` if `angle` is out of `range`, with a 1e-9 rad margin
+/// for rounding.
 fn outside(range: RangeOfMotion, angle: Radians) -> bool {
     const ROUNDING: f64 = 1e-9;
     range.excess(angle) > ROUNDING
@@ -626,7 +560,6 @@ fn outside(range: RangeOfMotion, angle: Radians) -> bool {
 
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 
-/// Both arms' angles (left, right) at every step of the dense sweep.
 fn sweep(rig: &current::Rig, sport: Sport) -> Vec<[Angles; 2]> {
     let hinges = SIDES.map(|(side, _)| rest_hinge(&rig.athlete, side));
     (0..=2000u32)
@@ -642,7 +575,7 @@ fn sweep(rig: &current::Rig, sport: Sport) -> Vec<[Angles; 2]> {
         .collect()
 }
 
-/// The steps, as inclusive ranges, at which `failed` holds for either arm.
+/// Returns the steps, as inclusive ranges, where `failed` is true.
 fn steps_where(samples: &[[Angles; 2]], failed: impl Fn(&Angles) -> bool) -> Vec<(u32, u32)> {
     let steps = samples
         .iter()
@@ -653,8 +586,6 @@ fn steps_where(samples: &[[Angles; 2]], failed: impl Fn(&Angles) -> bool) -> Vec
     step_ranges(steps)
 }
 
-/// The least and the most of `value` over both arms and every step where
-/// it is read, degrees.
 fn extent(samples: &[[Angles; 2]], value: impl Fn(&Angles) -> Option<Radians>) -> [f64; 2] {
     samples
         .iter()
@@ -665,11 +596,10 @@ fn extent(samples: &[[Angles; 2]], value: impl Fn(&Angles) -> Option<Radians>) -
         })
 }
 
-/// The largest flexion, extension, radial and ulnar deviation over the
-/// dense sweep, degrees, and the steps with either wrist outside the range.
+/// The largest wrist angles in the dense sweep (degrees) and the steps
+/// with a wrist out of range.
 struct WristSweep {
     worst: [f64; 4],
-    /// The step of each worst angle.
     at: [u32; 4],
     outside: usize,
 }
@@ -705,8 +635,8 @@ fn wrist_sweep(samples: &[[Angles; 2]]) -> WristSweep {
     }
 }
 
-/// The published wrist range as the four amounts of [`WristSweep::worst`]:
-/// flexion, extension, radial and ulnar deviation, degrees.
+/// Returns the published wrist range in the order of
+/// [`WristSweep::worst`], in degrees.
 fn wrist_norm() -> [f64; 4] {
     [
         WRIST_FLEXION.most.degrees(),
@@ -716,14 +646,8 @@ fn wrist_norm() -> [f64; 4] {
     ]
 }
 
-/// The wrist guard: each wrist against its published range of motion
-/// (`joint_angles::WRIST_FLEXION`, `WRIST_DEVIATION`) at every step of the
-/// dense sweep, in every sport, in the ISB convention.
-///
-/// The figures in `current::WRISTS` are the athlete's own, recorded to a
-/// tenth of a degree and four steps. A figure past the range is a known
-/// defect, not an accepted one. Each is tight, so a change in either
-/// direction fails here and has to be looked at.
+/// Each wrist against `joint_angles::WRIST_FLEXION` and `WRIST_DEVIATION`
+/// at each step. The values must agree with `current::WRISTS`.
 #[test]
 fn wrists_against_the_normal_range_over_the_dense_sweep() {
     let rig = current::rig();
@@ -740,7 +664,6 @@ fn wrists_against_the_normal_range_over_the_dense_sweep() {
             outside.abs_diff(expected_outside) <= 4,
             "{sport:?}: {outside} steps outside, recorded {expected_outside}"
         );
-        // A sport recorded inside the range is inside it on every step.
         assert!(expected_outside > 0 || outside == 0, "{sport:?}: {outside}");
         let within = (0..4).all(|index| expected[index] <= norm[index]);
         assert_eq!(
@@ -751,9 +674,8 @@ fn wrists_against_the_normal_range_over_the_dense_sweep() {
     }
 }
 
-/// Whether the recorded `extent` and `outside` ranges match the measured
-/// ones: each extreme to a tenth of a degree, each range's ends to four
-/// steps, so a range cannot move while its length stays.
+/// Returns `true` if the record agrees with the measurement: each extreme
+/// to 0.1 degree and each range end to four steps.
 fn as_recorded(found: ([f64; 2], &[(u32, u32)]), recorded: ([f64; 2], &[(u32, u32)])) -> bool {
     let (extent, ranges) = found;
     let (recorded_extent, recorded_ranges) = recorded;
@@ -764,11 +686,8 @@ fn as_recorded(found: ([f64; 2], &[(u32, u32)]), recorded: ([f64; 2], &[(u32, u3
         })
 }
 
-/// Each forearm's pronation (the ISB elbow's third angle) against the
-/// range (`joint_angles::FOREARM_PRONATION`, 2 to 182 degrees
-/// from full supination), at every step in every sport. The least and the
-/// most, and the steps outside, are the athlete's own record
-/// (`current::FOREARMS`); a step outside is a known defect.
+/// The pronation of each forearm against
+/// `joint_angles::FOREARM_PRONATION`, with the record `current::FOREARMS`.
 #[test]
 fn forearm_pronation_against_the_normal_range() {
     let rig = current::rig();
@@ -787,12 +706,9 @@ fn forearm_pronation_against_the_normal_range() {
     }
 }
 
-/// Each shoulder's axial rotation (the third angle of the ISB humerus
-/// relative to the thorax, internal positive) against the published range
-/// (`joint_angles::SHOULDER_AXIAL_ROTATION`), at every step in every sport
-/// where the arm's elevation lets it be read ([`LEAST_ELEVATION`]). The
-/// least, the most, the steps outside and the count of arm-steps not read
-/// are the athlete's own record (`current::SHOULDERS`), the count exactly.
+/// The axial rotation of each shoulder against
+/// `joint_angles::SHOULDER_AXIAL_ROTATION`, with the record
+/// `current::SHOULDERS`.
 #[test]
 fn shoulder_axial_rotation_against_the_normal_range() {
     let rig = current::rig();
@@ -821,13 +737,10 @@ fn shoulder_axial_rotation_against_the_normal_range() {
     }
 }
 
-/// The elbow is a hinge: read in the ISB convention it has no carrying
-/// angle, and its flexion stays inside the published range
-/// (`joint_angles::ELBOW_FLEXION`), at every step in every sport. The
-/// carrying angle's least and most and the steps with the flexion outside
-/// are the athlete's own record (`current::ELBOWS`). A sport recorded at
-/// no carrying angle is held to 1e-6 rad, rounding through the joint
-/// chain; any other figure is a known defect.
+/// The elbow is a hinge: it has no ISB carrying angle, and its flexion
+/// stays in `joint_angles::ELBOW_FLEXION`. The record is
+/// `current::ELBOWS`. A record of no carrying angle must hold to
+/// 1e-6 rad, the rounding through the joint chain.
 #[test]
 fn the_elbow_bends_as_a_hinge_inside_its_range() {
     let rig = current::rig();
@@ -854,11 +767,8 @@ fn the_elbow_bends_as_a_hinge_inside_its_range() {
     }
 }
 
-/// The palm's side, as the checks read it from the knuckles (`Arm::volar`),
-/// is the side the fingers close toward: in a closed grip each finger's
-/// last joint is in front of the palm's plane, and the hand's own palm
-/// normal agrees. This holds the left/right convention the orientation
-/// checks rest on.
+/// The palm side from the knuckles (`Arm::volar`) is the side to which
+/// the fingers close. The orientation checks depend on this convention.
 #[test]
 fn the_fingers_close_toward_the_palm() {
     let rig = current::rig();
@@ -877,7 +787,7 @@ fn the_fingers_close_toward_the_palm() {
             }
             let agree = dot(arm.volar, arm.palm_normal);
             assert!(agree > 0.9, "{sport:?} {name}: {agree}");
-            // The ISB hand frame's X is volar too, after the mirror.
+            // After the mirror, the X of the ISB hand frame is also volar.
             let hand = SegmentFrame::hand(isb(arm.long, side), isb(arm.thumbward, side))
                 .expect("the hand frame");
             let volar = dot(hand.x, isb(arm.volar, side));
@@ -886,33 +796,28 @@ fn the_fingers_close_toward_the_palm() {
     }
 }
 
-/// One SkiErg hand at one step, measured against its pole.
 struct OnPole {
     step: u32,
     side: &'static str,
-    /// Cosine between the hand's thumbward axis and the pole's upward
-    /// direction, and how far the thumb's base is above the little
-    /// finger's knuckle along the pole, metres.
+    /// The cosine between the thumbward axis and the up direction of the
+    /// pole, and the height of the thumb base above the knuckle of the
+    /// little finger (m).
     thumb_up: (f64, f64),
-    /// Cosine between the thumb itself, from its base to its last joint,
-    /// and the pole's upward direction.
+    /// The cosine between the thumb and the up direction of the pole.
     thumb_bone: f64,
-    /// Cosine between the hand's long axis (wrist toward the fingers) and
-    /// the pole's upward direction: 0 with the pole square across the palm.
+    /// The cosine between the long axis of the hand and the up direction
+    /// of the pole.
     long_up: f64,
-    /// How far the little finger is below the index finger along the pole,
-    /// metres: at the knuckles and at the last joints.
+    /// The distance of the little finger below the index finger along the
+    /// pole (m), at the knuckles and the last joints.
     pinky_below: (f64, f64),
-    /// How far the pole's axis is in front of the palm, metres: its
-    /// distance from the plane through the wrist and the index and
-    /// little-finger knuckles, on the palm's side, at the palm's centre.
+    /// The distance of the pole axis in front of the palm (m).
     palm_to_shaft: f64,
 }
 
 impl OnPole {
-    /// The first measurement that is not a number, by name. A comparison
-    /// with NaN is false, so such a measurement (a zero-length bone gives
-    /// one) would pass every check below; [`ski_sweep`] refuses it.
+    /// Returns the name of the first NaN measurement. A NaN passes each
+    /// comparison below, thus [`ski_sweep`] refuses it.
     fn undefined(&self) -> Option<&'static str> {
         [
             ("thumbward . up", self.thumb_up.0),
@@ -963,7 +868,7 @@ fn ski_sweep(rig: &current::Rig) -> Vec<OnPole> {
     out
 }
 
-/// The steps, as inclusive ranges, at which `failed` holds for either hand.
+/// Returns the steps, as inclusive ranges, where `failed` is true.
 fn failing_ranges(samples: &[OnPole], failed: impl Fn(&OnPole) -> bool) -> Vec<(u32, u32)> {
     let steps = samples
         .iter()
@@ -973,7 +878,6 @@ fn failing_ranges(samples: &[OnPole], failed: impl Fn(&OnPole) -> bool) -> Vec<(
     step_ranges(steps)
 }
 
-/// Ascending steps, repeats allowed, as inclusive ranges.
 fn step_ranges(mut steps: Vec<u32>) -> Vec<(u32, u32)> {
     steps.dedup();
     let mut ranges: Vec<(u32, u32)> = Vec::new();
@@ -986,7 +890,6 @@ fn step_ranges(mut steps: Vec<u32>) -> Vec<(u32, u32)> {
     ranges
 }
 
-/// Those ranges as text: how many steps, and which.
 fn listed(ranges: &[(u32, u32)]) -> String {
     let total: u32 = ranges.iter().map(|(a, b)| b - a + 1).sum();
     let list: Vec<String> = ranges
@@ -1006,9 +909,7 @@ fn failing(samples: &[OnPole], failed: impl Fn(&OnPole) -> bool) -> String {
     listed(&failing_ranges(samples, failed))
 }
 
-/// A comparison with NaN is false, so a measurement that is not a number
-/// would pass a check that asks whether it is at or below zero. The sweep
-/// refuses such a sample by the measurement's name.
+/// The sweep refuses a NaN measurement with its name.
 #[test]
 fn an_undefined_measurement_is_refused_not_passed() {
     let measured = OnPole {
@@ -1021,7 +922,6 @@ fn an_undefined_measurement_is_refused_not_passed() {
         palm_to_shaft: 0.004,
     };
     assert_eq!(measured.undefined(), None);
-    // A thumb whose base and last joint coincide has no direction.
     let no_thumb = OnPole {
         thumb_bone: f64::NAN,
         ..measured
@@ -1033,18 +933,13 @@ fn an_undefined_measurement_is_refused_not_passed() {
         ..measured
     };
     assert_eq!(no_palm.undefined(), Some("pole in front of the palm"));
-    // The hole it closes: the check's own comparison does not see it.
     assert!(no_palm.palm_to_shaft.partial_cmp(&0.0).is_none());
-    // The ranges' own check does see it: a reading that is not a number is
-    // outside every range. `angles` refuses an undefined frame before that.
     let nan = Radians(f64::NAN);
     assert!(outside(WRIST_FLEXION, nan));
 }
 
-/// On a ski pole the thumb is toward the top of the grip. The hand's
-/// thumbward axis points up the pole, the thumb's base is above the little
-/// finger's knuckle along it, and the thumb itself points up it, at every
-/// step and in both hands.
+/// The thumbward axis and the thumb point up the pole, at each step and
+/// in the two hands.
 #[test]
 fn the_skierg_thumb_is_toward_the_top_of_the_pole() {
     let samples = ski_sweep(&current::rig());
@@ -1055,9 +950,8 @@ fn the_skierg_thumb_is_toward_the_top_of_the_pole() {
     );
 }
 
-/// The shaft leaves the fist on the little-finger side: the little finger
-/// is below the index finger along the pole, at the knuckles and at the
-/// last joints, at every step and in both hands.
+/// The little finger is below the index finger along the pole, at each
+/// step and in the two hands.
 #[test]
 fn the_skierg_little_finger_is_on_the_tip_side_of_the_fist() {
     let samples = ski_sweep(&current::rig());
@@ -1070,8 +964,7 @@ fn the_skierg_little_finger_is_on_the_tip_side_of_the_fist() {
     );
 }
 
-/// The palm faces the shaft: the pole's axis is in front of the palm, on
-/// the side the fingers close toward, at every step and in both hands.
+/// The palm faces the shaft, at each step and in the two hands.
 #[test]
 fn the_skierg_palm_faces_the_shaft() {
     let samples = ski_sweep(&current::rig());
@@ -1086,16 +979,13 @@ fn thumb_down(sample: &OnPole) -> bool {
     sample.thumb_up.0 <= 0.0 || sample.thumb_up.1 <= 0.0 || sample.thumb_bone <= 0.0
 }
 
-/// The shaft runs along the fingers or the wrist: it is nearer the hand's
-/// long axis than the line across the palm, so it does not leave the hand
-/// on the little-finger side.
+/// Returns `true` if the shaft is nearer to the long axis of the hand
+/// than to the line across the palm.
 fn shaft_along_the_hand(sample: &OnPole) -> bool {
     sample.thumb_up.0 <= sample.long_up.abs()
 }
 
-/// The shaft leaves the hand on the little-finger side, not along the
-/// fingers and not along the wrist: the pole is nearer the line across the
-/// palm than the hand's long axis, at every step and in both hands.
+/// The shaft goes across the palm, not along the fingers or the wrist.
 #[test]
 fn the_skierg_shaft_leaves_the_hand_on_the_little_finger_side() {
     let samples = ski_sweep(&current::rig());
@@ -1106,7 +996,7 @@ fn the_skierg_shaft_leaves_the_hand_on_the_little_finger_side() {
     );
 }
 
-/// The measurements behind the checks above, for a report:
+/// Prints the measurements of the checks above:
 /// `cargo test -p rowplay-viewmodel --test athlete_checks print_ -- --ignored --nocapture`.
 #[test]
 #[ignore = "prints the measurements; run it for a report"]
@@ -1221,14 +1111,9 @@ fn print_the_measurements() {
     }
 }
 
-/// The SkiErg's reference strokes, blended by the stroke's distance
-/// (`stroke_clip::StrokeClips::blend`), swept every 0.1 m over the glides
-/// they cover and at distances outside it, 2,000 steps a stroke.
-///
-/// Outside the covered glides the blend is the nearest clip's, and only
-/// the tip's slip on the snow changes: the distances chosen there are the
-/// SkiErg demo workouts' shortest strokes (2.2 m in workout 1008, 3.9 m in
-/// 1015) and one each side of the covered glides.
+/// The SkiErg reference strokes, blended by stroke distance. The sweep
+/// uses each 0.1 m of the covered glides, with 2,000 steps for each
+/// stroke, and the shortest strokes of the demo workouts out of them.
 mod skierg_stroke {
     use super::{
         Angles, ELBOW_FLEXION, FOREARM_PRONATION, SHOULDER_AXIAL_ROTATION, SIDES, V3,
@@ -1242,17 +1127,15 @@ mod skierg_stroke {
     pub const STEPS: u32 = 2000;
     const OUTSIDE: [f64; 4] = [2.2, 3.9, 5.0, 12.0];
 
-    /// One step of one glide's sweep.
     pub struct Sample {
         pub angles: [Angles; 2],
-        /// Every joint's world rotation.
         pub rotations: Vec<[f64; 4]>,
         pub contact: [Contact; 2],
         pub tips: [V3; 2],
         pub slip: f64,
-        /// The pole's turn across each hand (left, right), radians.
+        /// The turn of the pole across each hand (radians).
         pub turns: [f64; 2],
-        /// The pole's pivot in each hand as posed (left, right), radians.
+        /// The posed pivot of the pole in each hand (radians).
         pub pivots: [f64; 2],
     }
 
@@ -1261,7 +1144,7 @@ mod skierg_stroke {
         pub samples: Vec<Sample>,
     }
 
-    /// The reference strokes' glides, least and most.
+    /// Returns the smallest and the largest glide of the reference strokes.
     pub fn covered() -> [f64; 2] {
         let glides = current::stroke_glides(&rig().0);
         [glides[0], glides[glides.len() - 1]]
@@ -1276,7 +1159,6 @@ mod skierg_stroke {
         })
     }
 
-    /// One step of the 2000-step cycle at `meters` a stroke.
     pub fn sample(meters: f64, step: u32) -> Sample {
         let (rig, hinges) = rig();
         let posed = current::stroke_step(rig, meters, f64::from(step));
@@ -1296,12 +1178,11 @@ mod skierg_stroke {
         }
     }
 
-    /// The sweep, once per test binary.
+    /// Returns the sweep. Each test binary computes it one time.
     pub fn glides() -> &'static [Glide] {
         static SWEEP: OnceLock<Vec<Glide>> = OnceLock::new();
         SWEEP.get_or_init(|| {
             let [least, most] = covered();
-            // Tenths of a metre, as integers: 57..=94 for 5.7 to 9.4 m.
             let tenths = |metres: f64| (metres * 10.0).round() as i32;
             let inside = (tenths(least)..=tenths(most)).map(|tenth| f64::from(tenth) / 10.0);
             inside
@@ -1314,21 +1195,17 @@ mod skierg_stroke {
         })
     }
 
-    /// The angle between two unit quaternions' rotations, radians.
     pub fn turned(a: [f64; 4], b: [f64; 4]) -> f64 {
         let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
         2.0 * dot.abs().min(1.0).acos()
     }
 
-    /// The snow's height, and the 0.1 mm a tip may read below it out of
-    /// contact: the check's numerical tolerance, not an allowance
-    /// (`tools/blender/skierg_stroke.py`'s `SNOW_TOLERANCE`).
+    /// The height of the snow, and the numerical tolerance for a tip out
+    /// of contact (`SNOW_TOLERANCE` in `tools/blender/skierg_stroke.py`).
     pub const SNOW: f64 = geometry::SKI_CONTACT_Y;
     pub const SNOW_TOLERANCE: f64 = 1e-4;
 
-    /// The ranges every arm-step is held to, ISB: the elbow's sideways
-    /// bend within the carrying angle's upper end, as the arm solver
-    /// bounds it.
+    /// Returns the name of the first ISB range that an arm-step is out of.
     pub fn outside_a_range(angles: &Angles) -> Option<&'static str> {
         let carrying = ELBOW_CARRYING_ANGLE.most.0;
         if outside(ELBOW_FLEXION, angles.elbow.flexion) {
@@ -1352,9 +1229,8 @@ mod skierg_stroke {
     }
 }
 
-/// At every glide, both arms hold their poles through the whole poling
-/// phase and let go of nothing: no step in contact is infeasible, and the
-/// contact phase is the same steps at every glide.
+/// At each glide, no step in contact is infeasible, and the contact phase
+/// has the same steps.
 #[test]
 fn the_skierg_arms_hold_their_poles_at_every_glide() {
     let glides = skierg_stroke::glides();
@@ -1394,12 +1270,10 @@ fn the_skierg_arms_hold_their_poles_at_every_glide() {
     }
 }
 
-/// Inside the covered glides a planted tip stays where it was planted on
-/// the snow; outside them it slips by the stroke's travel the clips do not
-/// cover. Hand arithmetic for the largest slip, at pole-off (step 532 of
-/// 2000, cycle position 0.266): (5.7 − 2.2) × 0.266 = 0.931 m at 2.2 m a
-/// stroke, (12.0 − 9.4) × 0.266 = 0.6916 m at 12 m. Out of contact no tip
-/// is below the snow beyond the check's 0.1 mm tolerance.
+/// In the covered glides, a planted tip does not move on the snow. Out of
+/// them, it slips by the travel that the clips do not cover. The largest
+/// slip is at pole-off (cycle position 0.266): (5.7 − 2.2) × 0.266 =
+/// 0.931 m at 2.2 m, and (12.0 − 9.4) × 0.266 = 0.6916 m at 12 m.
 #[test]
 fn a_planted_tip_slips_only_outside_the_covered_glides() {
     let [least, most] = skierg_stroke::covered();
@@ -1445,9 +1319,6 @@ fn a_planted_tip_slips_only_outside_the_covered_glides() {
                     "{} m step {step}: a planted tip moved sideways",
                     glide.meters
                 );
-                // The rig travels the stroke's distance a cycle toward +Z:
-                // the tip's own move back plus that travel is what it
-                // slides on the snow, nothing inside the covered glides.
                 let position = step as f64 / f64::from(skierg_stroke::STEPS);
                 let travel = glide.meters * position;
                 let slid = tip[2] - plant[2] + travel;
@@ -1462,9 +1333,8 @@ fn a_planted_tip_slips_only_outside_the_covered_glides() {
     }
 }
 
-/// A timeline of splits has no strokes to measure: its cycles are keyed by
-/// the split's distance over its cycles, so a planted tip does not slip
-/// where that distance is inside the covered glides.
+/// A timeline of splits keys each cycle by the split distance divided by
+/// its cycles. A planted tip does not slip in the covered glides.
 #[test]
 fn a_split_only_timeline_plants_without_slipping() {
     use rowplay_core::models::{Sport, Stroke};
@@ -1479,15 +1349,13 @@ fn a_split_only_timeline_plants_without_slipping() {
         raw_t: None,
         raw_d: None,
     };
-    // 30 cycles of 2 s a split: 255 m, 8.5 m a cycle, then 195 m, 6.5 m.
     let timeline = build_stroke_timeline(
         &[split(60.0, 255.0), split(120.0, 450.0)],
         Sport::Skierg,
         false,
     );
     let rig = current::rig();
-    // Poling is the first 0.2662 of a cycle, 0.53 s of 2 s; the samples
-    // stay off the cycle's own bounds.
+    // The poling phase is the first 0.2662 of a cycle.
     for cycle in [0.0, 29.0, 30.0, 59.0] {
         for tenth in 0..5 {
             let t = 2.0 * cycle + 0.05 + f64::from(tenth) / 10.0;
@@ -1502,11 +1370,9 @@ fn a_split_only_timeline_plants_without_slipping() {
     }
 }
 
-/// Test D on the blend: no joint turns more than 4.9 degrees between two
-/// steps at any glide, the cycle's wrap included. The bound sits just above
-/// the worst step measured, 4.885 degrees: the right upper arm at pole-off,
-/// where the arm leaves the planted tip for the free pole (7.2 m a stroke).
-/// It holds that jump where it is.
+/// No joint turns more than 4.9 degrees between two steps, with the wrap
+/// of the cycle included. The worst measured step is 4.885 degrees: the
+/// right upper arm at pole-off, at 7.2 m for each stroke.
 #[test]
 fn nothing_turns_far_between_steps_at_any_glide() {
     const BOUND: f64 = 4.9;
@@ -1538,13 +1404,9 @@ fn nothing_turns_far_between_steps_at_any_glide() {
     }
 }
 
-/// Test D where the distance changes between two strokes: the blend key
-/// eases toward the next stroke's distance through the recovery, so no
-/// joint turns more than 1.23 degrees between two steps across the change,
-/// just above the worst measured, 1.222.
-/// Each pair is two strokes of 2 s, 2,000 steps each, between the covered
-/// glides' ends (9.4 m to 5.7 m is the largest change inside them) and
-/// past them (the demo workouts' shortest stroke, 2.2 m, and 12 m).
+/// Where the distance changes between two strokes, the blend key eases to
+/// the next distance through the recovery. No joint turns more than 1.23
+/// degrees between two steps (worst measured: 1.222).
 #[test]
 fn nothing_turns_far_where_the_distance_changes_between_strokes() {
     const BOUND: f64 = 1.23;
@@ -1611,9 +1473,7 @@ fn nothing_turns_far_where_the_distance_changes_between_strokes() {
     }
 }
 
-/// Every arm-step of the blend, at every glide, is inside the published
-/// ranges: the elbow, the forearm, the wrist and the shoulder's axial
-/// rotation where it is read.
+/// Each arm-step of the blend, at each glide, is in the published ranges.
 #[test]
 fn the_skierg_arms_stay_inside_their_ranges_at_every_glide() {
     for glide in skierg_stroke::glides() {
@@ -1630,23 +1490,21 @@ fn the_skierg_arms_stay_inside_their_ranges_at_every_glide() {
     }
 }
 
-/// The reference strokes' arms against Stöggl and Holmberg 2016 ([S],
-/// Table 3, flat, 24 km/h), at each clip's own glide: the elbow's included
-/// angle at the plant, at its minimum (30 % of poling, [H]'s timing) and at
-/// pole-off, and the shoulder at the plant. A departure is reported in
-/// standard deviations, and one beyond 2 SD is a warning, not a failure
-/// (`docs/blender-phase5-reference-motion.md`, "Known departures").
+/// The arms of the reference strokes against Stöggl and Holmberg 2016
+/// ([S], Table 3, flat, 24 km/h): the elbow angle at the plant, at its
+/// minimum (30 % of the poling phase, [H]) and at pole-off, and the
+/// shoulder at the plant. A difference of more than 2 SD is a warning
+/// (`docs/athlete-motion.md`).
 ///
-/// [S] names its shoulder angles without their axes. They are read as a
-/// Cardan sequence, flexion about the thorax's lateral axis and then
-/// abduction: [S]'s 47° and 79° are an elevation of 82.5° in a plane of
-/// 8.09°. That reading is ill-conditioned above the horizontal, so the
-/// elevation and its plane are reported beside it.
+/// [S] gives its shoulder angles without their axes. The test reads them
+/// as flexion about the lateral axis of the thorax, then abduction. That
+/// sequence is ill-conditioned above the horizontal, thus the test also
+/// reports the elevation and its plane.
 #[test]
 fn the_reference_strokes_report_their_departures() {
     use rowplay_core::replay::stroke_model::SKIERG_POLING_SHARE;
     let poling = f64::from(skierg_stroke::STEPS) * SKIERG_POLING_SHARE;
-    // Steps of 2,000: the plant, the elbow's minimum, the last in contact.
+    // The plant, the elbow minimum and the last step in contact.
     let steps = [0, (0.30 * poling).round() as usize, poling.floor() as usize];
     let elbow = [
         (77.0, 8.0, "plant"),
@@ -1663,7 +1521,6 @@ fn the_reference_strokes_report_their_departures() {
             warnings.push(format!("{what}: {departure:+.2} SD"));
         }
     };
-    // Every authored distance, whether or not the sweep's tenths hold it.
     for meters in clips {
         let samples = steps.map(|step| {
             skierg_stroke::sample(meters, u32::try_from(step).expect("a step of the cycle"))
@@ -1714,43 +1571,31 @@ fn the_reference_strokes_report_their_departures() {
     }
 }
 
-/// The closed hand's pivot range is a hard limit
-/// (`docs/blender-phase5-reference-motion.md`, "The strap hold: the hand
-/// stays closed"): at every glide and on
-/// every step, in contact and out of it, the pole's pivot as posed
-/// (`StrokePosed::pivots`) is inside the range that hand's closed digits
-/// allow (`BodySolver::pole_pivot`). So the hand never has to open.
+/// The pivot range of the closed hand is a hard limit
+/// (`docs/athlete-motion.md`): the posed pivot (`StrokePosed::pivots`) is
+/// always in the range of `BodySolver::pole_pivot`.
 ///
-/// The pivot the pole asks of the hand (`StrokePosed::turns`) can pass the
-/// range. The clips key the pivot inside both hands' ranges, so on a step
-/// that falls on a clip's sample out of contact the turn is inside them.
-/// Between samples and between clips the pole is blended by position and
-/// the hand by rotation, and the turn passes the keyed one; in contact the
-/// planted tip sets it. The hand then turns by the excess about its palm's
-/// normal, and the wrist takes it: on every such arm-step the wrist and the
-/// rest of the arm are inside their ranges.
-///
-/// The excess is reported, not bounded. The largest free-phase turn at
-/// each clip's own glide and over the blend sweep is the athlete's own
-/// record here, in degrees, truncated: the right hand's range ends 1.51°
-/// before the left's, and the turn passes it by 0.7745° at most.
+/// The turn that the pole asks of the hand (`StrokePosed::turns`) can
+/// exceed the range. The hand then turns by the excess about the normal
+/// of its palm, and the wrist stays in range. The test reports the excess
+/// and records the largest free-phase turns in truncated degrees.
 #[test]
 fn the_closed_hand_holds_the_pole_inside_its_pivot_range() {
-    /// Each clip's glide and its largest free-phase turn, either hand.
+    /// The glide of each clip and its largest free-phase turn.
     const CLIPS: [(f64, f64); 4] = [(5.7, 20.78), (6.5, 20.71), (8.0, 20.76), (9.4, 20.74)];
-    /// The largest free-phase turn over the blend sweep, and its glide.
+    /// The largest free-phase turn across the blend sweep, and its glide.
     const BLEND: (f64, f64) = (7.3, 21.47);
-    /// The hands' turns are mirrored: this far apart at most, degrees.
+    /// The tolerance between the mirrored turns of the hands (degrees).
     const MIRRORED: f64 = 1e-3;
-    /// A turn of zero as the arithmetic leaves it, radians.
+    /// The rounding tolerance of a zero turn (radians).
     const ROUNDING: f64 = 1e-9;
     let rig = current::rig();
     let ranges = current::pole_pivot_ranges(&rig);
     let [least, most] = skierg_stroke::covered();
     let mut largest = (0.0, f64::NEG_INFINITY);
     let mut found = Vec::new();
-    // Per hand: the largest excess asked in contact and out of it, radians,
-    // and the arm-steps on which the wrist took one.
+    // For each hand: the largest excess in and out of contact (radians) and
+    // the arm-steps with an excess.
     let mut asked = [[0.0_f64; 2]; 2];
     let mut taken = [0_u32; 2];
     for glide in skierg_stroke::glides() {
@@ -1769,14 +1614,12 @@ fn the_closed_hand_holds_the_pole_inside_its_pivot_range() {
                 };
                 let [low, high] = ranges[side];
                 let (pivot, turn) = (sample.pivots[side], sample.turns[side]);
-                // The hard limit: the pole as posed, on every step.
                 assert!(
                     (low..=high).contains(&pivot),
                     "{at}: the pole pivots {pivot} rad in a hand that allows {low}..{high}"
                 );
                 let excess = (turn - high).max(low - turn);
                 if excess > ROUNDING {
-                    // The hand turned by the excess: the wrist took it.
                     assert_eq!(
                         skierg_stroke::outside_a_range(&sample.angles[side]),
                         None,
@@ -1792,7 +1635,7 @@ fn the_closed_hand_holds_the_pole_inside_its_pivot_range() {
                 if !(free && covered) {
                     continue;
                 }
-                // 2,000 steps over 120 samples: every 50th step is a sample.
+                // Each 50th step is a clip sample.
                 if is_clip && step % 50 == 0 {
                     assert!(turn <= high, "{at}: {turn} rad on a sample");
                 }
@@ -1855,19 +1698,16 @@ fn the_closed_hand_holds_the_pole_inside_its_pivot_range() {
     );
 }
 
-/// At each clip's own glide and each of its stored keys out of contact,
-/// where nothing is blended, the turn the pole asks of each hand
-/// (`StrokePosed::turns`) is inside that hand's range: the sweep above steps
-/// between the keys.
+/// At each stored key of each clip out of contact, the turn that the pole
+/// asks of each hand is in the range of that hand.
 #[test]
 fn a_clips_stored_free_keys_turn_the_pole_inside_the_hands_ranges() {
     use rowplay_core::replay::stroke_model::SKIERG_POLING_SHARE;
-    /// The clips store their values as f32, radians.
+    /// The precision of the f32 clip values (radians).
     const STORED: f64 = 1e-6;
     let rig = current::rig();
     let ranges = current::pole_pivot_ranges(&rig);
     for clip in rig.athlete.skierg_stroke.clips() {
-        // The last sample closes the cycle: it is the first again.
         let intervals = u32::try_from(clip.len() - 1).expect("a clip's samples");
         let free =
             (0..intervals).filter(|&k| f64::from(k) / f64::from(intervals) >= SKIERG_POLING_SHARE);
@@ -1894,29 +1734,26 @@ fn a_clips_stored_free_keys_turn_the_pole_inside_the_hands_ranges() {
     }
 }
 
-/// The axes fixed in the leg's bones at the rest pose that its ISB frames
-/// need (`joint_angles`, "The leg"), each in its bone's own frame.
+/// The rest axes for the ISB frames of the leg (`joint_angles`), each in
+/// the frame of its bone.
 struct LegAxes {
-    /// The pelvis's up, in the pelvis bone.
     pelvis_up: V3,
-    /// The knee's hinge, lateral, in the thigh and in the shank.
+    /// The lateral hinge of the knee, in the thigh and in the shank.
     thigh_lateral: V3,
     shank_lateral: V3,
-    /// The tibia's rest frame (X, Y, Z), in the foot.
+    /// The rest frame of the tibia (X, Y, Z), in the foot.
     calcaneus: [V3; 3],
 }
 
-/// The knee's hinge at the rest pose: the normal of the plane of the rest
-/// thigh and shank, toward the leg's side. The rest knee is bent (5.5
-/// degrees on this athlete), so the plane is defined; the solver flexes
-/// the knee about it.
+/// Returns the leg axes. The knee hinge is the normal of the plane of the
+/// rest thigh and shank. The rest knee has a bend, thus the plane exists.
 fn leg_axes(athlete: &current::Athlete, side: f64) -> LegAxes {
     let placed = world(athlete, &current::rest(athlete));
     let at = |joint: Joint| placed[current::joint(athlete, side, joint)];
     let point = |joint: Joint| isb(at(joint).0, side);
     let bent = hinge(point(Joint::Hip), point(Joint::Knee), point(Joint::Ankle))
         .expect("the rest knee is bent");
-    // The knee bends the other way to the elbow: `hinge` points medially.
+    // The knee bends opposite to the elbow, thus `hinge` points medially.
     let lateral = if bent[2] < 0.0 {
         scale(bent, -1.0)
     } else {
@@ -1933,15 +1770,14 @@ fn leg_axes(athlete: &current::Athlete, side: f64) -> LegAxes {
     }
 }
 
-/// One leg's hip and ankle at one step, ISB convention.
 #[derive(Clone, Copy)]
 struct LegAngles {
     hip: HipAngles,
     ankle: AnkleAngles,
 }
 
-/// The ISB angles of the leg on `side`, from the posed joints. Panics,
-/// naming the step, where a frame is undefined.
+/// Returns the ISB angles of the leg on `side`. Panics where a frame is
+/// undefined.
 fn leg_angles(
     athlete: &current::Athlete,
     axes: &LegAxes,
@@ -1975,7 +1811,6 @@ fn leg_angles(
     }
 }
 
-/// Both legs' angles (left, right) at every step of the dense sweep.
 fn leg_sweep(rig: &current::Rig, sport: Sport) -> Vec<[LegAngles; 2]> {
     let axes = SIDES.map(|(side, _)| leg_axes(&rig.athlete, side));
     (0..=2000u32)
@@ -1991,8 +1826,6 @@ fn leg_sweep(rig: &current::Rig, sport: Sport) -> Vec<[LegAngles; 2]> {
         .collect()
 }
 
-/// The five leg angles the ranges hold, with their ranges.
-/// A leg angle's name, its range and how it is read.
 type LegRange = (&'static str, RangeOfMotion, fn(&LegAngles) -> Radians);
 
 const LEG_RANGES: [LegRange; 5] = [
@@ -2007,9 +1840,8 @@ const LEG_RANGES: [LegRange; 5] = [
     }),
 ];
 
-/// The least and the most of each leg angle over both legs and the whole
-/// sweep, degrees, and the steps with either leg outside its range.
-/// A leg angle's least and most, degrees, and the steps outside.
+/// The minimum and the maximum of a leg angle (degrees) and the steps
+/// out of range.
 type LegExtent = ([f64; 2], Vec<(u32, u32)>);
 
 fn leg_extents(samples: &[[LegAngles; 2]]) -> [LegExtent; 5] {
@@ -2031,11 +1863,8 @@ fn leg_extents(samples: &[[LegAngles; 2]]) -> [LegExtent; 5] {
     })
 }
 
-/// Each leg's hip and ankle, read in the ISB convention (Wu et al. 2002,
-/// `joint_angles`, "The leg"), against Roaas and Andersson's ranges at
-/// every step in every sport. The least, the most and the steps outside
-/// are the athlete's own record (`current::LEGS`). The rower must stay
-/// inside every range: its shoes set where its feet stand.
+/// The ISB hip and ankle angles of each leg (Wu et al. 2002) against the
+/// ranges of Roaas and Andersson, with the record `current::LEGS`.
 #[test]
 fn the_legs_against_their_normal_ranges() {
     let rig = current::rig();
