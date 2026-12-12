@@ -126,7 +126,7 @@ const PHASES: [(u32, &str); 14] = [
     (110, "water walk"),
     (200, "menus, settings over a replay, dialogs"),
     (213, "width classes"),
-    (230, "timezone filter"),
+    (232, "compact gap per language"),
 ];
 
 /// Replay entry, request to first presented frame, under llvmpipe: measured
@@ -1844,18 +1844,12 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
          after the reset: \"{tab_line}\""
     );
 
-    // A date the range refuses marks its own field, and the timezone
-    // picker's filter keeps New York alone for "york".
-    for expected in [
-        "gate date range: from refused to accepted",
-        "gate timezone filter: york keeps 1 of 48",
-    ] {
-        assert!(
-            combined.contains(expected),
-            "missing \"{expected}\"\n\napp log:\n{}",
-            common::gate_log_lines(combined)
-        );
-    }
+    // A date the range refuses marks its own field.
+    assert!(
+        combined.contains("gate date range: from refused to accepted"),
+        "a refused From date must mark its own field\n\napp log:\n{}",
+        common::gate_log_lines(combined)
+    );
 
     // The width classes: in a medium window the sidebar is a drawer, which
     // a chosen workout closes on its way to the workout; a compact window

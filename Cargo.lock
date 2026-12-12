@@ -1802,6 +1802,7 @@ dependencies = [
  "cxx-qt-lib",
  "percent-encoding",
  "qtbridge",
+ "rowplay-app",
  "rowplay-core",
  "rowplay-fixtures",
  "rowplay-platform",
