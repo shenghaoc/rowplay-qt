@@ -218,9 +218,15 @@ To add a test, add `tests/quick/tst_<name>.qml`. Register in
 test function's name with `_data`: Qt Quick Test treats a function named
 `*_data` as data for another test and does not run it.
 
+`tests/sqlite_sync.rs` runs `tests/sqlite/tst_*.qml` the same way, but the
+workout cache is a SQLite file in a new temporary directory, not the
+real profile: a mock sync writes the file and a log out empties it. Its
+`SqliteFile` singleton reads the file through its own connection.
+
 ```bash
 cargo test -p rowplay-app --test quick                   # all QML component tests
 cargo nextest run -p rowplay-app --test quick            # the same, with nextest
+cargo test -p rowplay-app --test sqlite_sync             # the sync into a SQLite file
 QT_QPA_PLATFORM=offscreen cargo test -p rowplay-app --test quick tst_settings_screen   # one file, no window
 QUICK_TEST_ARGS=-functions cargo test -p rowplay-app --test quick tst_settings_screen
 QUICK_TEST_ARGS=SettingsScreen::test_demo_switch_click_reaches_rust \

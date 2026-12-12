@@ -188,9 +188,27 @@ pub fn run() -> ExitCode {
 /// open.
 #[cfg(feature = "quick-test")]
 pub fn set_up_quick_test() {
+    backend::AppState::open_in_memory();
+    register_for_quick_test();
+}
+
+/// As [`set_up_quick_test`], but the workout cache is the SQLite file
+/// `cache_file`, as in the app. The preferences and the token stay in
+/// memory.
+///
+/// # Panics
+///
+/// As [`set_up_quick_test`], and when the file cannot be opened.
+#[cfg(feature = "quick-test")]
+pub fn set_up_quick_test_with_cache_file(cache_file: &std::path::Path) {
+    backend::AppState::open_with_cache_file(cache_file);
+    register_for_quick_test();
+}
+
+#[cfg(feature = "quick-test")]
+fn register_for_quick_test() {
     use qtbridge::QmlElement;
 
-    backend::AppState::open_in_memory();
     assert!(qtbridge::qresource::register_bytes(RESOURCES));
     assert!(qtbridge::qresource::register_bytes(I18N_RESOURCES));
     <backend::settings::SettingsBackend as QmlElement>::register();

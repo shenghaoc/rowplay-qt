@@ -67,5 +67,11 @@ cxx-gen = "=0.7.198"
 name = "quick"
 harness = false
 
+# A mock sync into a SQLite file and a log out (tests/sqlite_sync.rs), in
+# Qt Quick Test as tests/quick.rs.
+[[test]]
+name = "sqlite_sync"
+harness = false
+
 [lints]
 workspace = true
