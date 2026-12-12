@@ -1,65 +1,51 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The runtime-error gate's check of its own 3D captures (issue #102).
+//! The check that the gate walk does on its own 3D captures (tracked in
+//! #102).
 //!
-//! On Intel iris (Mesa 25.2.7, GNOME Wayland, hardware GL) the gate walk's
-//! replay grabs came back blank, fully transparent, or showing the previous
-//! sport's frame, while every grab logged "saved" and the walk passed. The
-//! same walk under llvmpipe captures correctly. Until the cause is known, the
-//! walk checks every replay grab right after saving it and refuses one that
+//! With hardware GL on Intel iris, a replay grab can be blank, transparent
+//! or a frame of the previous sport, while the walk passes. Thus the walk
+//! examines each replay grab and refuses a capture that:
 //!
-//! - is **fully transparent**: the grab's PNG has alpha 0 everywhere, so
-//!   nothing was drawn into the grab, not even the shell's opaque background;
-//! - is **flat**: one colour covers most of the replay view, so the 3D scene
-//!   is missing from it;
-//! - shows the **previous sport**: the replay view barely changed since the
-//!   last capture taken at another sport, so the scene was not re-rendered
-//!   after the switch (the issue's `replay-bike` showed the SkiErg venue and
-//!   differed from `replay-ski` by a few bytes, so byte identity alone would
-//!   not catch it).
+//! - is fully transparent (alpha 0 in each pixel of the PNG);
+//! - is flat (one colour covers most of the replay view);
+//! - shows the previous sport (the replay view changed little from the last
+//!   capture at a different sport).
 //!
-//! The thresholds sit far from what correct captures measure under CI's
-//! recipe (Xvfb + llvmpipe; the figures are beside each constant).
-//! Everything here is pure: the walk reads the files, this module judges
-//! their pixels.
+//! The functions here are pure. The walk reads the files.
 
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Captures refused in this process: a walk that refused one exits non-zero
-/// although it ran to the end (`main`).
+/// The number of refused captures in this process. If it is not zero,
+/// `main` exits with a failure status.
 static REFUSED: AtomicUsize = AtomicUsize::new(0);
 
-/// How many 3D captures this process refused.
+/// Returns the number of 3D captures that this process refused.
 #[must_use]
 pub fn refused_in_process() -> usize {
     REFUSED.load(Ordering::Relaxed)
 }
 
-/// A capture is flat when one colour covers at least this share of the
-/// replay view. Correct llvmpipe captures peak at 36 % (the BikeErg's
-/// terrace), the issue's blank `replay-row` measured over 99 %, and a scene
-/// missing behind the HUD still leaves the window colour on most of the view.
+/// The minimum share of the replay view that one colour covers in a flat
+/// capture. Correct llvmpipe captures have a maximum of 36 %.
 pub const FLAT_SHARE: f64 = 0.6;
 
-/// A capture shows the previous sport when fewer than this share of the
-/// replay view's tiles changed since that sport's capture. A real sport
-/// switch changed 79–87 % of the tiles under llvmpipe; the HUD's text alone
-/// (one language to the next at the compact width, the scene unchanged)
-/// changed at most 5 %, and the key light's shadow 1.5 %.
+/// The maximum share of changed tiles for which a capture shows the
+/// previous sport. Under llvmpipe a sport change moves 79 % to 87 % of the
+/// tiles, and a change of HUD text moves 5 % at most.
 pub const STALE_TILE_SHARE: f64 = 0.2;
 
-/// Tile edge in pixels for the previous-sport comparison.
+/// The tile edge in pixels.
 const TILE: usize = 16;
 
-/// A tile changed when one of its mean channels moved by more than this: twice
-/// the 3D capture noise bound's channel delta (CONTRIBUTING.md,
-/// "Reading captures"), and a mean over 256 pixels moves far less with noise.
+/// The minimum change of a mean channel for a changed tile. It is two times
+/// the channel delta of the capture noise limit (CONTRIBUTING.md).
 const TILE_DELTA: f32 = 8.0;
 
-/// Every third pixel in each direction is enough to find a dominant colour.
+/// The sample step in pixels for the dominant colour.
 const COLOUR_STEP: usize = 3;
 
-/// A rectangle in pixels, `x1` and `y1` exclusive.
+/// A rectangle in pixels. `x1` and `y1` are exclusive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rect {
     pub x0: usize,
@@ -69,8 +55,8 @@ pub struct Rect {
 }
 
 impl Rect {
-    /// The pixels that fractions of a `width` × `height` capture name, clamped
-    /// to it; `None` when nothing of it is left.
+    /// Returns the pixels that fractions of a `width` × `height` capture
+    /// give, clamped to the capture. Returns `None` for an empty rectangle.
     #[must_use]
     pub fn from_fractions(
         width: usize,
@@ -82,8 +68,8 @@ impl Rect {
     ) -> Option<Self> {
         let clamp = |value: f64, size: usize| -> usize {
             if value.is_finite() {
-                // Both bounds are within 0..=size after the clamp, so the
-                // conversion cannot truncate.
+                // The clamp keeps the value in 0..=size, thus the conversion
+                // cannot truncate.
                 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
                 let pixels = (value.clamp(0.0, 1.0) * size as f64).round() as usize;
                 pixels
@@ -101,7 +87,7 @@ impl Rect {
     }
 }
 
-/// An RGB capture, three bytes per pixel, rows top to bottom.
+/// An RGB capture with three bytes for each pixel, rows from top to bottom.
 #[derive(Clone, Copy, Debug)]
 pub struct Rgb<'a> {
     pub width: usize,
@@ -116,9 +102,9 @@ impl Rgb<'_> {
     }
 }
 
-/// Reads the binary P6 PPM that the gate saves beside each PNG (Qt writes
-/// `P6\n<w> <h>\n255\n` and no comments); `None` for anything else or a
-/// truncated pixel buffer.
+/// Reads the binary P6 PPM that the gate saves with each PNG. Qt writes
+/// `P6\n<w> <h>\n255\n` without comments. Returns `None` for other data or
+/// a short pixel buffer.
 #[must_use]
 pub fn parse_ppm(bytes: &[u8]) -> Option<Rgb<'_>> {
     let mut fields = [0usize; 3];
@@ -136,7 +122,7 @@ pub fn parse_ppm(bytes: &[u8]) -> Option<Rgb<'_>> {
         }
         *field = std::str::from_utf8(&bytes[start..at]).ok()?.parse().ok()?;
     }
-    // Exactly one whitespace byte separates the header from the pixels.
+    // One whitespace byte is between the header and the pixels.
     if !bytes.get(at)?.is_ascii_whitespace() {
         return None;
     }
@@ -149,8 +135,8 @@ pub fn parse_ppm(bytes: &[u8]) -> Option<Rgb<'_>> {
     })
 }
 
-/// The most common colour in `rect` and the share of the sampled pixels it
-/// covers.
+/// Returns the most frequent colour in `rect` and its share of the sampled
+/// pixels.
 #[must_use]
 pub fn dominant_colour(image: &Rgb<'_>, rect: Rect) -> ([u8; 3], f64) {
     let mut counts: std::collections::HashMap<[u8; 3], usize> = std::collections::HashMap::new();
@@ -168,7 +154,8 @@ pub fn dominant_colour(image: &Rgb<'_>, rect: Rect) -> ([u8; 3], f64) {
     (colour, count as f64 / total.max(1) as f64)
 }
 
-/// The mean colour of every whole `TILE` × `TILE` tile in `rect`, row by row.
+/// Returns the mean colour of each full `TILE` × `TILE` tile in `rect`, by
+/// row.
 #[must_use]
 pub fn tile_means(image: &Rgb<'_>, rect: Rect) -> Vec<[f32; 3]> {
     let columns = (rect.x1 - rect.x0) / TILE;
@@ -185,7 +172,7 @@ pub fn tile_means(image: &Rgb<'_>, rect: Rect) -> Vec<[f32; 3]> {
                     }
                 }
             }
-            // At most 256 × 255 per channel: exact in an f32.
+            // A sum of 256 × 255 at most is exact in an f32.
             #[allow(clippy::cast_precision_loss)]
             means.push(sum.map(|channel| channel as f32 / (TILE * TILE) as f32));
         }
@@ -193,8 +180,8 @@ pub fn tile_means(image: &Rgb<'_>, rect: Rect) -> Vec<[f32; 3]> {
     means
 }
 
-/// The share of tiles whose mean moved by more than `TILE_DELTA` in a
-/// channel; `None` when the two grids differ in size.
+/// Returns the share of tiles in which a mean channel moved by more than
+/// `TILE_DELTA`. Returns `None` if the two grids have different sizes.
 #[must_use]
 pub fn changed_tile_share(before: &[[f32; 3]], after: &[[f32; 3]]) -> Option<f64> {
     if before.len() != after.len() || before.is_empty() {
@@ -208,15 +195,15 @@ pub fn changed_tile_share(before: &[[f32; 3]], after: &[[f32; 3]]) -> Option<f64
     Some(changed as f64 / before.len() as f64)
 }
 
-/// Issue #102's statistics of a whole capture, which the walk logs for every
-/// replay grab so that a run on any machine records them.
+/// The statistics of a full capture. The walk logs them for each replay
+/// grab (tracked in #102).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stats {
-    /// Share of the pixels whose luminance is over 250.
+    /// The share of pixels with a luminance of more than 250.
     pub bright: f64,
-    /// Luminance at the 5th, 50th and 95th percentiles.
+    /// The luminance at the 5th, 50th and 95th percentiles.
     pub luminance: [u8; 3],
-    /// Distinct RGB colours.
+    /// The number of different RGB colours.
     pub colours: usize,
 }
 
@@ -232,16 +219,15 @@ impl std::fmt::Display for Stats {
     }
 }
 
-/// The statistics of a whole capture: Rec. 601 luminance
-/// (0.299 R + 0.587 G + 0.114 B), its percentiles from a 256-bin histogram,
-/// and every distinct colour counted in a 2^24-bit set.
+/// Calculates the statistics of a full capture, with Rec. 601 luminance
+/// (0.299 R + 0.587 G + 0.114 B).
 #[must_use]
 pub fn stats(image: &Rgb<'_>) -> Stats {
     let mut histogram = [0usize; 256];
     let mut seen = vec![0u64; (1 << 24) / 64];
     for pixel in image.pixels.as_chunks::<3>().0 {
         let [r, g, b] = pixel.map(u32::from);
-        // At most 255 after the division: the weights sum to 1000.
+        // The weights sum to 1000, thus the result is 255 at most.
         histogram[((299 * r + 587 * g + 114 * b + 500) / 1000) as usize] += 1;
         let colour = (r << 16 | g << 8 | b) as usize;
         seen[colour / 64] |= 1 << (colour % 64);
@@ -264,28 +250,28 @@ pub fn stats(image: &Rgb<'_>) -> Stats {
     }
 }
 
-/// Why the gate refuses a 3D capture, with the measurement that decided it.
+/// The reason why the gate refuses a 3D capture, with the measurement.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Refusal {
-    /// Every sampled pixel of the PNG has alpha 0.
+    /// Each sampled pixel of the PNG has alpha 0.
     Transparent,
     /// One colour covers `share` of the replay view.
     Flat { colour: [u8; 3], share: f64 },
-    /// The replay view changed in only `changed` of its tiles since
-    /// `previous`, the last capture at another sport; `identical` when the
-    /// two captures are the same bytes.
+    /// Only the share `changed` of the tiles changed from `previous`, the
+    /// last capture at a different sport. `identical` is true if the two
+    /// captures have the same bytes.
     PreviousSport {
         previous: String,
         identical: bool,
         changed: f64,
     },
-    /// The check could not measure the capture; `why` names the file or
-    /// the measure that failed.
+    /// The check did not measure the capture. `why` gives the file or the
+    /// measurement that failed.
     Unreadable { why: &'static str },
 }
 
 impl Refusal {
-    /// The refusal and its likely cause, for the walk's log.
+    /// Returns the refusal and its probable cause for the log of the walk.
     #[must_use]
     pub fn message(&self) -> String {
         match self {
@@ -301,7 +287,7 @@ impl Refusal {
                  scene is missing from the grab: the View3D's texture was empty or not yet drawn \
                  when the grab composited it (issue #102 on hardware GL), or nothing draws Quick 3D \
                  here (the offscreen platform or QT_QUICK_BACKEND=software; \
-                 docs/qt-bridges-notes.md #17)",
+                 docs/qt-bridges-notes.md)",
                 colour[0],
                 colour[1],
                 colour[2],
@@ -335,16 +321,15 @@ impl Refusal {
     }
 }
 
-/// Logs `refusal` of the capture `name` and counts it, so the walk exits
-/// with status 3 at its end.
+/// Counts the refusal of the capture `name` and returns its log line. The
+/// count makes the walk exit with status 3.
 #[must_use]
 pub fn refuse(name: &str, refusal: &Refusal) -> String {
     REFUSED.fetch_add(1, Ordering::Relaxed);
     format!("REFUSED {name}: {}", refusal.message())
 }
 
-/// The last 3D capture, which the next capture at another sport is compared
-/// with.
+/// The last 3D capture, for the comparison with the next sport.
 struct Seen {
     name: String,
     sport: i32,
@@ -355,17 +340,16 @@ struct Seen {
     tiles: Vec<[f32; 3]>,
 }
 
-/// One walk's 3D capture checks, which remember the previous capture.
+/// The 3D capture checks of one walk. It keeps the previous capture.
 #[derive(Default)]
 pub struct CaptureCheck {
     previous: Option<Seen>,
 }
 
 impl CaptureCheck {
-    /// Judges the capture `name` taken at `sport`, whose replay view is
-    /// `rect`; `transparent` says whether its PNG has alpha 0 everywhere.
-    /// Returns the log line: the measurements on a pass, the refusal and its
-    /// likely cause otherwise.
+    /// Examines the capture `name` at `sport`, with the replay view `rect`.
+    /// `transparent` is true if each pixel of the PNG has alpha 0. Returns
+    /// the log line: the measurements, or the refusal and its probable cause.
     pub fn assess(
         &mut self,
         name: &str,
@@ -442,7 +426,7 @@ mod tests {
     const W: usize = 64;
     const H: usize = 48;
 
-    /// A W × H capture: `paint(x, y)` gives each pixel.
+    /// A W × H capture. `paint(x, y)` gives each pixel.
     fn capture(paint: impl Fn(usize, usize) -> [u8; 3]) -> Vec<u8> {
         let mut pixels = Vec::with_capacity(W * H * 3);
         for y in 0..H {
@@ -453,7 +437,7 @@ mod tests {
         pixels
     }
 
-    /// A scene: a smooth gradient that differs per `sport`.
+    /// A smooth gradient that is different for each `sport`.
     fn scene(sport: u8) -> Vec<u8> {
         capture(|x, y| {
             [
@@ -506,13 +490,13 @@ mod tests {
             })
         );
         assert_eq!(Rect::from_fractions(100, 50, 0.5, 0.5, 0.0, 0.5), None);
-        // A view whose geometry QML could not give is not checked.
+        // QML gave no geometry for the view.
         assert_eq!(Rect::from_fractions(100, 50, f64::NAN, 0.0, 1.0, 1.0), None);
     }
 
     #[test]
     fn the_issue_statistics_of_a_capture() {
-        // Three quarters white, one quarter in 16 greys from black.
+        // Three quarters are white. One quarter has 16 greys from black.
         let pixels = capture(|x, y| {
             if x < W / 4 {
                 [((y % 16) * 16) as u8; 3]
@@ -523,7 +507,7 @@ mod tests {
         let measured = stats(&rgb(&pixels));
         assert!((measured.bright - 0.75).abs() < 1e-9, "{measured:?}");
         assert_eq!(measured.colours, 17);
-        // 48 px per grey of 3072: the 5th percentile (154 px) is the fourth grey.
+        // Each grey has 48 px of 3072. The 5th percentile is the fourth grey.
         assert_eq!(measured.luminance, [48, 255, 255]);
         assert_eq!(
             measured.to_string(),
@@ -533,7 +517,7 @@ mod tests {
 
     #[test]
     fn the_dominant_colour_and_its_share() {
-        // The left quarter is red, the rest white.
+        // The left quarter is red and the remainder is white.
         let pixels = capture(|x, _| if x < W / 4 { [255, 0, 0] } else { [255; 3] });
         let (colour, share) = dominant_colour(&rgb(&pixels), VIEW);
         assert_eq!(colour, [255; 3]);
@@ -543,7 +527,7 @@ mod tests {
     #[test]
     fn tile_changes_ignore_noise_and_count_real_changes() {
         let before = scene(0);
-        // The capture noise bound's delta on every pixel moves no tile.
+        // The delta of the capture noise limit on each pixel moves no tile.
         let noisy: Vec<u8> = before.iter().map(|value| value.saturating_add(4)).collect();
         let a = tile_means(&rgb(&before), VIEW);
         assert_eq!(a.len(), (W / 16) * (H / 16));
@@ -569,7 +553,7 @@ mod tests {
             second.contains("100.0 % of its tiles changed since replay-row"),
             "{second}"
         );
-        // The same sport twice is not compared: a seek may barely move the scene.
+        // No comparison for the same sport: a seek can move the scene little.
         assert!(
             check
                 .assess("phase-ski-catch", 1, &rgb(&ski), VIEW, false)
@@ -591,7 +575,7 @@ mod tests {
     #[test]
     fn refuses_a_flat_view_even_under_a_hud() {
         let mut check = CaptureCheck::default();
-        // The window colour, and a HUD strip across the bottom third.
+        // The window colour, with a HUD strip across the bottom third.
         let blank = capture(|x, y| {
             if y > H * 2 / 3 {
                 [(x * 3) as u8, 40, 40]
@@ -616,7 +600,7 @@ mod tests {
             identical.contains("byte-identical to replay-ski"),
             "{identical}"
         );
-        // The previous sport's scene under new HUD text: one tile of twelve.
+        // The previous scene with new HUD text changes 1 tile of 12.
         let mut relabelled = ski.clone();
         for y in 0..8 {
             for x in 0..8 {
@@ -635,7 +619,7 @@ mod tests {
         let mut check = CaptureCheck::default();
         let row = scene(0);
         check.assess("replay-row", 0, &rgb(&row), VIEW, false);
-        // The compact window: the left half of the same scene.
+        // The compact window shows the left half of the same scene.
         let narrow: Vec<u8> = row
             .chunks(W * 3)
             .flat_map(|line| line[..W / 2 * 3].iter().copied())

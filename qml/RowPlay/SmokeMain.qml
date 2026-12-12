@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Phase 0 bootstrap window. Later phases replace this with the dashboard shell.
+// The window of the smoke test.
 import QtQuick
 import RowPlay
 
@@ -8,7 +8,7 @@ Window {
     visible: true
     width: 960
     height: 600
-    title: "rowplay-qt — Phase 0 smoke test"
+    title: "rowplay-qt smoke test"
     color: "#101418"
 
     property bool grabRequested: false
@@ -18,9 +18,8 @@ Window {
         anchors.fill: parent
     }
 
-    // One bridge crossing per frame: QML hands the frame delta to Rust and
-    // reads back the compact result through properties (ground rule: keep the
-    // bridge thin, do per-frame work in Rust).
+    // One bridge call for each frame: QML gives the frame delta to Rust and
+    // reads the result.
     FrameAnimation {
         id: frames
         running: true
@@ -42,7 +41,7 @@ Window {
             var path = Smoke.screenshotPath
             var saved = result.saveToFile(path)
             if (path.endsWith(".png")) {
-                // A PPM sibling lets the Rust test inspect pixels without an image decoder.
+                // The Rust test reads the PPM file without an image decoder.
                 saved = result.saveToFile(path.slice(0, -4) + ".ppm") && saved
             }
             console.log("smoke screenshot", saved ? "saved" : "FAILED", path)

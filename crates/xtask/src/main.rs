@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Development tasks (`cargo xtask <task>`).
 //!
-//! Only tasks that no standard tool covers live here, built and checked by
-//! the one toolchain every contributor has (`tools/README.md`). `clap` reads
-//! the command line: `cargo xtask --help` lists the tasks and each task's
-//! `--help` its arguments; a usage error exits 2.
+//! This crate has only the tasks that no standard tool does. See
+//! `tools/README.md`. `clap` reads the command line: `cargo xtask --help`
+//! lists the tasks, and the `--help` of each task gives its arguments. A
+//! usage error exits with code 2.
 
 mod blender;
 mod hero_fit;
@@ -33,9 +33,9 @@ enum Task {
     LaunchCheck(launch_check::Args),
     /// Run the Blender asset pipeline (tools/blender/).
     Blender(blender::Args),
-    /// Measure the athlete against the single scull: pose it at the RowErg's
-    /// phases and print Blender Phase 6's table against the authored shell,
-    /// from the committed GLBs.
+    /// Measure the athlete against the single scull. Pose it at the phases of
+    /// the RowErg and print the hero-fit table (docs/hero-fit.md) from the
+    /// committed GLB files.
     HeroFit,
 }
 

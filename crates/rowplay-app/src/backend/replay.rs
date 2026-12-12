@@ -53,7 +53,6 @@ const SPEEDS: [ReplaySpeed; 5] = [
     ReplaySpeed::Four,
 ];
 
-/// The maximum frame delta, as on the web (`clampDt`).
 const MAX_DT_SECONDS: f64 = 0.1;
 
 /// The backend for the 3D replay route.
@@ -340,8 +339,8 @@ impl Default for ReplayBackend {
             ghost_id: -1,
             ghost_date_text: String::new(),
             ghost_distance_text: String::new(),
-            // The web defaults: 22 ms budget, 30-frame window, 60-frame grace,
-            // 3 levels maximum, 120-frame calibration.
+            // 22 ms budget, 30-frame window, 60-frame grace, 3 levels maximum,
+            // 120-frame calibration.
             governor: PerfGovernor::new(22.0, 30, 60, 3, 120),
             governor_auto: true,
             effective_quality: i64::from(AppState::get().prefs().replay_quality.unwrap_or(1)),
@@ -1284,7 +1283,7 @@ impl ReplayBackend {
         let mut stroke = stroke_pose_at(player.timeline(), time);
         let distance = sampled.d;
         // Water effects. A catch is a forward step of the stroke index during
-        // playback, as on the web.
+        // playback.
         let budgets = quality_from_index(Some(self.effective_quality as u8)).budgets();
         let water_on = water::effects_on(
             sport,
@@ -1602,7 +1601,7 @@ impl ReplayBackend {
             }
 
             // "ahead|<metres>|<seconds>" or "behind|<metres>|<seconds>". QML
-            // makes the text. A level race is ahead, as on the web.
+            // makes the text. A level race is ahead.
             use rowplay_viewmodel::replay::hud::race_gap_bundle;
             self.gap_text = race_gap_bundle(&sampled, &g_sampled);
 
@@ -2038,7 +2037,7 @@ mod tests {
         assert_eq!(replay.ghost_id, -1, "no rival id outlives the account");
         assert!(
             replay.ghost_date_text.is_empty() && replay.ghost_distance_text.is_empty(),
-            "the rival's date and distance leave with the account (#79)"
+            "the rival's date and distance leave with the account"
         );
         replay.refresh_strings();
         assert!(
@@ -2306,10 +2305,9 @@ mod tests {
         assert!(replay.ghost_frame.is_empty());
     }
 
-    /// The ghost uses the clock of the player, as the web does
-    /// (`sampleAt(ghostStrokes, f.t)`). Studio samples from the first stroke
-    /// of the ghost. The first strokes of the demo pair are at different
-    /// times, thus the test finds the difference.
+    /// The ghost uses the clock of the player, not a clock from the first
+    /// stroke of the ghost. The first strokes of the demo pair are at
+    /// different times, thus the test finds the difference.
     #[test]
     fn the_ghost_runs_on_the_players_clock() {
         use rowplay_core::replay::engine::sample_at;
@@ -2501,7 +2499,7 @@ mod tests {
         assert_eq!(replay.ghost_distance_text, "");
     }
 
-    /// The distance of the rival has the `fmtDistance` format of the web for
+    /// The distance of the rival is `X.XX km` from 1 km and metres below, for
     /// each preferred unit. The date uses the language.
     #[test]
     fn ghost_labels_format_like_the_web() {

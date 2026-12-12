@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generate the Direction C assets. Run with Blender, arguments after --."""
+"""Generates the replay assets. Run with Blender, with the arguments after --."""
 
 import argparse
 import hashlib
@@ -28,16 +28,16 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def sport_sky(output, sky):
-    """One SkiErg or BikeErg sky (sport_skies.py), written through Blender's
-    image API as linear Radiance HDR and checked by reading it back."""
+    """Writes one SkiErg or BikeErg sky (sport_skies.py) as linear Radiance
+    HDR through the image API of Blender, then reads it back as a check."""
     reset()
     pixels = sport_skies.radiance(sky)
     height, width, _ = pixels.shape
     rgba = np.ones((height, width, 4), dtype=np.float32)
-    rgba[:, :, :3] = pixels[::-1]  # Blender's pixel rows run bottom to top
+    rgba[:, :, :3] = pixels[::-1]  # the pixel rows of Blender go from bottom to top
     img = bpy.data.images.new(sky["name"], width, height, alpha=False, float_buffer=True)
-    # Non-Color writes the floats as they are. With "Linear Rec.709", the
-    # float image's default, Blender sRGB-encoded them on save.
+    # Non-Color writes the floats as they are. "Linear Rec.709", the default
+    # of a float image, makes Blender sRGB-encode them on save.
     img.colorspace_settings.name = "Non-Color"
     img.pixels.foreach_set(rgba.ravel())
     img.filepath_raw = str(output)
@@ -47,8 +47,8 @@ def sport_sky(output, sky):
 
 
 def sport_skies_pack(output, balsam):
-    """The four sport skies and their Qt-prefiltered probes (issue #67),
-    with the inputs crates/rowplay-viewmodel/tests/baked_sky_inputs.rs pins."""
+    """Writes the four sport skies and their Qt-prefiltered probes. Returns
+    the inputs that crates/rowplay-viewmodel/tests/baked_sky_inputs.rs pins."""
     record = {"generator": sport_skies.QT_SOURCE, "width": sport_skies.WIDTH,
               "height": sport_skies.HEIGHT, "skies": {}}
     names = []
@@ -65,7 +65,7 @@ def sport_skies_pack(output, balsam):
 
 
 def water(output):
-    """The Phase 3 water normal (water.py), written through Blender's image API."""
+    """Writes the water normal map (water.py) through the image API of Blender."""
     normals, record = water_field()
     size = record["size"]
     pixels = np.ones((size, size, 4), dtype=np.float32)
@@ -98,7 +98,7 @@ def buoy(output, previews):
 
 
 def placements():
-    # Fixed world-space lane edges outside the oar sweep; preserve 26/30 m lanes.
+    # Fixed world-space lane edges outside the oar sweep. Keep the 26/30 m lanes.
     result = []
     for radius in (23.1, 33.3):
         for i in range(128):
@@ -110,7 +110,7 @@ def placements():
 
 
 def rowing_shell(output, previews):
-    """The single scull and its sculls (Phase 2), budget-checked before export."""
+    """Builds the single scull and its sculls. Examines the budget before the export."""
     reset()
     counts = shell.build(material("rowplay-neutral", "#8c9399", 0.5))
     total = shell.rendered_triangles(counts)
@@ -126,7 +126,7 @@ def rowing_shell(output, previews):
 
 
 def skierg_pole(output):
-    """The SkiErg pole at its length (Phase 6), budget-checked before export."""
+    """Builds the SkiErg pole at its length. Examines the budget before the export."""
     reset()
     counts = ski_pole.build(material("rowplay-neutral", "#8c9399", 0.5))
     total = sum(counts.values())
@@ -146,10 +146,10 @@ def main():
     parser.add_argument("--only", choices=("all", "shell", "ski-pole", "water", "environment", "impostors",
                                             "dressing", "sport-skies"),
                         default="all",
-                        help="rebuild one part alone and re-pin it in MANIFEST.json: shell (Phase 2), "
-                             "ski-pole (Phase 6), "
-                             "water or environment (Phase 3), impostors (the far bank's tree line), "
-                             "dressing (Phase 4), sport-skies (issue #67)")
+                        help="rebuild one part alone and re-pin it in MANIFEST.json: shell, "
+                             "ski-pole, "
+                             "water or environment, impostors (the far bank's tree line), "
+                             "dressing, sport-skies")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if bpy.app.version[0] != 5:
         sys.exit("Blender 5 is required (any 5.x release); this is " + bpy.app.version_string)
@@ -193,8 +193,8 @@ def main():
                                                       newline="\n")
     shell_report = rowing_shell(args.output / "rowing-shell.glb", args.previews)
     pole_report = skierg_pole(args.output / "ski-pole.glb")
-    # Last: each opens its source file in place of the scene. The dressing
-    # goes first, since the environment's export reads its footprints.
+    # These run last: each opens its source file and replaces the scene. The
+    # dressing is first, because the environment export reads its footprints.
     dressing_report = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
     environment_report = export_environment.build(args.output / "rowing-environment.blend", args.output)
     impostors_report, _ = impostors.build(args.output / "rowing-environment.blend", args.output)
@@ -207,16 +207,16 @@ def main():
     write_manifest(args.output, report)
 
 
-# Records of the pack this script does not build, kept from the manifest it
-# replaces: the athlete's, written by its own export
-# (`export_athlete.py`, ADR 0021). Its files are pinned with the rest.
+# Records of the pack that this script does not build. It copies them from
+# the manifest that it replaces. The athlete record comes from
+# `export_athlete.py` (ADR 0021). The pins include the athlete files.
 CARRIED = ("athlete",)
 
 
 def pin_files(output):
-    """Every file of the pack, in its folders too, by its path from `output`.
+    """Returns each file of the pack, subfolders included, by its path from `output`.
 
-    The athlete's approved source snapshot lives in `sources/`.
+    The approved source snapshot of the athlete is in `sources/`.
     """
     files = {}
     for path in sorted(p for p in output.rglob("*") if p.is_file()):
@@ -229,19 +229,17 @@ def pin_files(output):
 
 
 def carried_records(manifest):
-    """The `CARRIED` records of the manifest being replaced, if any."""
+    """Returns the `CARRIED` records of the replaced manifest, if it has them."""
     if not manifest.is_file():
         return {}
     previous = json.loads(manifest.read_text(encoding="utf-8"))
     return {key: previous[key] for key in CARRIED if key in previous}
 
 
-# The authored pack's plain-Git budget (ADR 0011). Blender Phase 3 raised it
-# from 4 to 6 MiB for the environment's source file and its outputs,
-# Phase 4 to 8 MiB for the dressing's, and the baked SkiErg and BikeErg
-# skies (issue #67, ADR 0016) to 13 MiB for their four probes and HDRs, and
-# Phase 5.4's athlete (ADR 0021: the CC0 snapshot, the modelled source and
-# its export, about 6.0 MB) to 20 MiB, the bound `asset_hashes.rs` checks.
+# The plain-Git budget of the authored pack (ADR 0011, ADR 0016, ADR 0021):
+# 20 MiB, the same limit as in `asset_hashes.rs`. The pack contains the
+# environment and dressing sources and outputs, the four sport sky probes
+# and HDRs, and the athlete (approximately 6.0 MB).
 PACK_BUDGET = 20 * 1024 * 1024
 
 
