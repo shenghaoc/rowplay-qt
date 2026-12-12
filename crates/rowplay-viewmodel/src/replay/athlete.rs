@@ -187,7 +187,7 @@ impl<T> PerSide<T> {
     strum::VariantArray,
 )]
 #[serde(rename_all = "camelCase")]
-#[allow(missing_docs)]
+#[expect(missing_docs, reason = "the variant names are the bones")]
 pub enum BoneRole {
     Hips,
     Spine,
@@ -270,7 +270,7 @@ impl BoneRole {
 
 /// A limb segment, for [`BoneRole::sided`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[allow(missing_docs)]
+#[expect(missing_docs, reason = "the variant names are the segments")]
 pub enum Limb {
     Clavicle,
     UpperArm,
@@ -284,7 +284,7 @@ pub enum Limb {
 /// A digit of the hand, thumb first (`VARIANTS`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, strum::VariantArray)]
 #[serde(rename_all = "lowercase")]
-#[allow(missing_docs)]
+#[expect(missing_docs, reason = "the variant names are the digits")]
 pub enum Digit {
     Thumb,
     Index,
@@ -298,7 +298,7 @@ pub enum Digit {
 /// metacarpal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-#[allow(missing_docs)]
+#[expect(missing_docs, reason = "the variant names are the segments")]
 pub enum Segment {
     Carrier,
     Proximal,
@@ -309,7 +309,7 @@ pub enum Segment {
 /// One value for each digit.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-#[allow(missing_docs)]
+#[expect(missing_docs, reason = "the field names are the digits")]
 pub struct PerDigit<T> {
     pub thumb: T,
     pub index: T,
@@ -869,7 +869,7 @@ fn read_skin(glb: &Glb, nodes: &[Node]) -> Result<Vec<Joint>, AthleteError> {
     }
     let mut names: Vec<&str> = joints.iter().map(|joint| joint.name.as_str()).collect();
     names.sort_unstable();
-    if names.windows(2).any(|pair| pair[0] == pair[1]) {
+    if names.array_windows().any(|[a, b]| a == b) {
         return Err(skin_error("has duplicate joint names"));
     }
     check_inverse_binds(&joints)?;

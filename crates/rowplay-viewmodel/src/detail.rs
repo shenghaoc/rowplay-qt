@@ -283,45 +283,50 @@ pub fn target_rows(detail: &WorkoutDetail) -> Vec<TargetRow> {
     };
     let sport = detail.workout.sport;
     let mut rows = Vec::new();
-    if let Some(pace) = targets.pace {
-        if pace.is_finite() && pace > 0.0 {
-            rows.push(TargetRow {
-                label_id: "replay.mTargetPace",
-                value_text: fmt_pace(pace),
-            });
-        }
+    if let Some(pace) = targets.pace
+        && pace.is_finite()
+        && pace > 0.0
+    {
+        rows.push(TargetRow {
+            label_id: "replay.mTargetPace",
+            value_text: fmt_pace(pace),
+        });
     }
-    if let Some(watts) = targets.watts {
-        if watts.is_finite() && watts > 0.0 {
-            rows.push(TargetRow {
-                label_id: "replay.mTargetWatts",
-                value_text: format!("{} W", watts.round()),
-            });
-        }
+    if let Some(watts) = targets.watts
+        && watts.is_finite()
+        && watts > 0.0
+    {
+        rows.push(TargetRow {
+            label_id: "replay.mTargetWatts",
+            value_text: format!("{} W", watts.round()),
+        });
     }
-    if let Some(rate) = targets.stroke_rate {
-        if rate.is_finite() && rate > 0.0 {
-            rows.push(TargetRow {
-                label_id: "replay.mTargetRate",
-                value_text: format!("{} {}", rate.round(), sport.cadence_unit()),
-            });
-        }
+    if let Some(rate) = targets.stroke_rate
+        && rate.is_finite()
+        && rate > 0.0
+    {
+        rows.push(TargetRow {
+            label_id: "replay.mTargetRate",
+            value_text: format!("{} {}", rate.round(), sport.cadence_unit()),
+        });
     }
-    if let Some(zone) = targets.heart_rate_zone {
-        if zone.is_finite() && zone > 0.0 {
-            rows.push(TargetRow {
-                label_id: "replay.mTargetHrZone",
-                value_text: zone.round().to_string(),
-            });
-        }
+    if let Some(zone) = targets.heart_rate_zone
+        && zone.is_finite()
+        && zone > 0.0
+    {
+        rows.push(TargetRow {
+            label_id: "replay.mTargetHrZone",
+            value_text: zone.round().to_string(),
+        });
     }
-    if let Some(calories) = targets.calories {
-        if calories.is_finite() && calories > 0.0 {
-            rows.push(TargetRow {
-                label_id: "replay.mTargetCalories",
-                value_text: format!("{} Cal", calories.round()),
-            });
-        }
+    if let Some(calories) = targets.calories
+        && calories.is_finite()
+        && calories > 0.0
+    {
+        rows.push(TargetRow {
+            label_id: "replay.mTargetCalories",
+            value_text: format!("{} Cal", calories.round()),
+        });
     }
     rows
 }

@@ -6,8 +6,8 @@ walk.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` examines each pull request, on Linux only. The
-ruleset on `main` requires two checks:
+`.github/workflows/ci.yml` examines each pull request on Linux, and lints
+the Qt-free crates on Windows. The ruleset on `main` requires two checks:
 
 - `Qt-free crates (fmt, clippy, test)`
 - `App (ubuntu-24.04)`
@@ -27,6 +27,15 @@ skips them.
   sweeps, not a limit for one frame.
 - The hero-fit bounds (`the_athlete_fits_the_boat_inside_every_bound` in
   `crates/xtask`). Each row of `cargo xtask hero-fit` must be in its bound.
+
+`Qt-free crates (Windows clippy)` runs `cargo clippy --all-targets` with
+`-D warnings` on `windows-latest` for the crates that do not depend on Qt:
+`rowplay-core`, `rowplay-platform`, `rowplay-viewmodel`,
+`rowplay-fixtures` and `xtask`. It lints the code that only Windows
+compiles, for example the `cfg_select!` arms in
+`rowplay-platform/src/paths.rs`. It installs no Qt, and it does not build
+or test the application. It is not a required check, and it runs only on a
+code change. If a crate gets a Qt dependency, remove it from the job.
 
 Three worker jobs and one aggregate job examine the application. They
 start immediately after `Change scope` and do not wait for the Qt-free
@@ -80,7 +89,7 @@ A rename counts as its old path and its new path. An empty change list is
 code.
 
 - On a docs-only pull request, the Qt-free job checks out the tree and
-  runs only `git diff --check`. `App (ubuntu-24.04)` prints a notice. The workflow skips the application workers.
+  runs only `git diff --check`. `App (ubuntu-24.04)` prints a notice. The workflow skips the application workers and the Windows clippy job.
 - Markdown that a test reads is code. `asset_hashes.rs` reads
   `ASSET_PROVENANCE.md`. The asset tests and the fixture manifest tests
   read the Markdown in `assets/`, `tests/fixtures/` and `i18n/`.
@@ -103,7 +112,8 @@ code.
 - `App walk (debug)` and `App captures` share one dev-profile cache
   (`shared-key: app-debug`). Only the walk job saves it, because it builds
   each target that the captures job builds.
-- `App release gate` has its own key. The Qt-free job keeps its job key.
+- `App release gate` has its own key. The Qt-free job and the Windows
+  clippy job keep their job keys.
 - Each job that links Qt puts the Qt version in its Rust cache key
   (`prefix-key: v0-rust-qt-<version>`). Cargo does not track the Qt
   version, thus a cache from a different Qt version keeps the old library

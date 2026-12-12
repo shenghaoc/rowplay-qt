@@ -12,7 +12,10 @@ use rowplay_fixtures::sha256_hex;
 
 /// (path relative to `assets/replay/`, byte count, SHA-256).
 // On a refresh, write the measured size and hash of the new file to its row.
-#[allow(clippy::unreadable_literal)]
+#[expect(
+    clippy::unreadable_literal,
+    reason = "measured byte counts, as a refresh writes them"
+)]
 const EXPECTED: &[(&str, u64, &str)] = &[
     (
         "environments/aerial-grass-rock/aerial-grass-rock-diffuse-512.jpg",
@@ -361,7 +364,10 @@ const UNPINNED_DOCS: &[&str] = &["environments/README.md", "venues/README.md"];
 
 /// The application icon set under `assets/icon/`: the source icon and the
 /// two platform icon files made from it (ASSET_PROVENANCE.md).
-#[allow(clippy::unreadable_literal)]
+#[expect(
+    clippy::unreadable_literal,
+    reason = "measured byte counts, as a refresh writes them"
+)]
 const ICON_EXPECTED: &[(&str, u64, &str)] = &[
     (
         "rowplay-icon-512.png",

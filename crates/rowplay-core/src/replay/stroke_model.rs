@@ -306,12 +306,12 @@ pub fn build_stroke_timeline(strokes: &[Stroke], sport: Sport, real: bool) -> St
         if d > 0.0 {
             dps.push(d);
         }
-        if let Some(h) = e.hr {
-            if h > 0.0 {
-                hrs.push(h);
-                if h > max_hr {
-                    max_hr = h;
-                }
+        if let Some(h) = e.hr
+            && h > 0.0
+        {
+            hrs.push(h);
+            if h > max_hr {
+                max_hr = h;
             }
         }
     }
@@ -373,7 +373,6 @@ fn amplitude(intensity: f64) -> f64 {
     clamp(0.94 + intensity * 0.12, 0.94, 1.06)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn make_pose(
     index: usize,
     cycle_frac: f64,
@@ -420,7 +419,6 @@ fn make_pose(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn intensity_and_fatigue(
     watts: f64,
     meters: f64,

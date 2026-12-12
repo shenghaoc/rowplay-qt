@@ -72,9 +72,7 @@ impl Rect {
             if value.is_finite() {
                 // The clamp keeps the value in 0..=size, thus the conversion
                 // cannot truncate.
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                let pixels = (value.clamp(0.0, 1.0) * size as f64).round() as usize;
-                pixels
+                (value.clamp(0.0, 1.0) * size as f64).round() as usize
             } else {
                 0
             }
@@ -163,7 +161,6 @@ pub(crate) fn tile_means(image: &Rgb<'_>, rect: Rect) -> Vec<[f32; 3]> {
                 }
             }
             // A sum of 256 × 255 at most is exact in an f32.
-            #[allow(clippy::cast_precision_loss)]
             means.push(sum.map(|channel| channel as f32 / (TILE * TILE) as f32));
         }
     }
