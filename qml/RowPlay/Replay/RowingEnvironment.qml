@@ -11,6 +11,8 @@ import RowPlay.ReplayAssets
 Node {
     id: environment
     required property int tier
+    // The playback clock of the reed sway, in seconds.
+    property real windTime: 0
 
     RowingLandMaterial { id: landMaterial }
     PrincipledMaterial {
@@ -27,14 +29,9 @@ Node {
         roughness: 0.85
         specularAmount: 0.25
     }
-    // A reed blade is one triangle, thus it has no culling.
-    PrincipledMaterial {
+    RowingReedMaterial {
         id: reedMaterial
-        baseColor: RowingStyle.foliageTint
-        vertexColorsEnabled: true
-        roughness: 0.8
-        specularAmount: 0.25
-        cullMode: Material.NoCulling
+        windTime: environment.windTime
     }
 
     // The tree line of the far bank is a set of cards. Each card shows the

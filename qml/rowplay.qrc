@@ -40,7 +40,10 @@
         <file>RowPlay/Replay/RowingWaterWell.qml</file>
         <file>RowPlay/Replay/WaterEffects.qml</file>
         <file>RowPlay/Replay/RowingLandMaterial.qml</file>
+        <file>RowPlay/Replay/RowingReedMaterial.qml</file>
         <file>RowPlay/Replay/rowing-land.frag</file>
+        <file>RowPlay/Replay/rowing-reed.vert</file>
+        <file>RowPlay/Replay/rowing-reed.frag</file>
         <file>RowPlay/Replay/RowingCourse.qml</file>
         <file>RowPlay/Replay/RowingEnvironment.qml</file>
         <file>RowPlay/Replay/RowingDressing.qml</file>

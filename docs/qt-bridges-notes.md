@@ -396,6 +396,10 @@ three times: the athlete, the ghost and the reflection in the water.
 - A shaded `CustomMaterial` gets the vertex colours only if its shader
   names `VAR_COLOR`. Qt then multiplies them into `BASE_COLOR`. Name
   `VAR_COLOR` one time only (`rowing-land.frag`).
+- A `CustomMaterial` vertex shader that changes `VERTEX` also moves the
+  shadow of the model: Qt uses the shader in the shadow pass.
+  `INSTANCE_MODEL_MATRIX` gives the instance transform, but only on an
+  instanced model (`rowing-reed.vert`).
 - `PrincipledMaterial` names: `baseColorMap`, `normalStrength` (a float),
   `Model.receivesShadows`. A `Texture` must set `tilingModeHorizontal` and
   `tilingModeVertical` to repeat. No UV transform exists.
