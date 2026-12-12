@@ -19,7 +19,6 @@
 use glam::{DQuat, DVec3};
 
 use super::super::athlete::{Athlete, BoneRole, Limb, Side};
-use super::super::equipment::rotate_vec;
 use super::super::frame;
 use super::{BONES, BodyError, BodySolver, Deformation, JointPose};
 
@@ -52,7 +51,7 @@ enum Driver {
 /// Returns the included angle of a hinge in radians for the joint rotation
 /// `rotation`. π is straight.
 fn included(upper: DVec3, lower: DVec3, rotation: DQuat) -> f64 {
-    between(upper, rotate_vec(rotation, lower))
+    between(upper, rotation * lower)
 }
 
 fn between(a: DVec3, b: DVec3) -> f64 {
@@ -78,7 +77,7 @@ impl Driver {
                 key,
                 rest,
             } => {
-                let angle = between(rotate_vec(locals[bone.index()].rotation, along), key);
+                let angle = between((locals[bone.index()].rotation) * along, key);
                 (1.0 - angle / rest).clamp(0.0, 1.0)
             }
         }
@@ -102,7 +101,6 @@ impl Drivers {
         let Some(keys) = athlete.corrective_keys else {
             return Ok(Self(None));
         };
-        let unit = |v: DVec3| v * (1.0 / v.length());
         let mut drivers = Vec::with_capacity(frame::CORRECTIVE_COUNT);
         // Frame order: elbows, knees, wrists, shoulders, left first.
         let shapes = [
@@ -120,8 +118,9 @@ impl Drivers {
                     BodyError::CorrectiveKey(format!("{}: {reason}", frame::CORRECTIVE_NAMES[at]))
                 };
                 let driver = if let Some(child) = child {
-                    let upper = unit(rest[bone.index()].translation * -1.0);
-                    let lower = unit(rest[BoneRole::sided(side, child).index()].translation);
+                    let upper = (rest[bone.index()].translation * -1.0).normalize();
+                    let lower =
+                        (rest[BoneRole::sided(side, child).index()].translation).normalize();
                     let angle = |rotation| included(upper, lower, rotation);
                     let (rest, key) = (angle(rest[bone.index()].rotation), angle(key));
                     if rest - key < LEAST_KEY_TURN {
@@ -138,12 +137,12 @@ impl Drivers {
                     // The hand has its own long axis. The upper arm points
                     // to its elbow.
                     let along = if limb == Limb::Hand {
-                        unit(athlete.hands.get(side).long_axis)
+                        (athlete.hands.get(side).long_axis).normalize()
                     } else {
-                        unit(rest[BoneRole::sided(side, Limb::Forearm).index()].translation)
+                        (rest[BoneRole::sided(side, Limb::Forearm).index()].translation).normalize()
                     };
-                    let key = rotate_vec(key, along);
-                    let rest = between(rotate_vec(rest[bone.index()].rotation, along), key);
+                    let key = key * along;
+                    let rest = between((rest[bone.index()].rotation) * along, key);
                     if rest < LEAST_KEY_TURN {
                         return Err(refuse("the key points where the rest pose does"));
                     }

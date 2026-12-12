@@ -275,8 +275,8 @@ in the Rust column shows that the port follows Studio.
 | BikeErg phase | Pedals `−(r·cos, r·sin)`, wheel radius 0.31 | Pedals π away, 0.335 | Web | |
 | Oar rotation order | `qy(yaw) ⊗ qz(roll)` | `qz(roll) ⊗ qy(yaw)` | Web | The order of Studio scales the handle lift by `cos(yaw)`. |
 | Hull roll, buried blades | `rollDamp = 1 − 0.8·bladeWater` | None | Web (`course::BURIED_BLADE_ROLL_DAMPING`) | |
-| Opposite unit vectors | Half turn if `dot + 1 < EPSILON` | — | Also if `dot + 1 < 1e-6` with a zero cross product (`wrist.rs`) | Some opposite pairs gave the identity for one frame. |
-| Pole rotation dead zone | None | None | `equipment::rotation_between` gives identity in 0.256° | Only the pole's rotation from its rest axis uses it. |
+| Opposite unit vectors | Half turn if `dot + 1 < EPSILON` | — | `glam`'s `DQuat::from_rotation_arc`: half turn if `dot < −(1 − 2ε)` (`wrist.rs`) | The web check gave the identity for some opposite pairs, where `dot + 1` is one ULP of 1. |
+| Shortest-arc dead zone | None | None | `glam`'s `DQuat::from_rotation_arc` gives the identity if `dot > 1 − 2ε` (below 3e-8 rad) | The rounding level of `f64`. The pole, the wrist rest and the hand channel all use it. |
 
 ### Athlete and equipment
 
