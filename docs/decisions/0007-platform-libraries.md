@@ -21,7 +21,7 @@ file. ADR 0006 sets the crate layers. These constraints apply:
 | Crate | Version and features | Function | Reason |
 | --- | --- | --- | --- |
 | `ureq` | `3.4.1`, no default features, `rustls` | Concept2 client | A Qt worker thread uses blocking I/O. `rustls` makes an OpenSSL build unnecessary. The client needs no `cookies`, `json`, `charset` or proxy feature. `max_redirects(0)` with the redirect policy of the project prevents a token leak. |
-| `keyring` | `3.6.3`, no default features, `apple-native`, `windows-native`, `sync-secret-service`, `crypto-rust` | token store | The three store features select the native store of each platform: Keychain Services, the Credential Manager and the Secret Service. Without them, keyring uses a store in memory that loses the token at exit. `the_default_credential_store_is_not_the_mock` fails if the features are missing. `crypto-rust` encrypts the secrets on the session bus without OpenSSL. |
+| `keyring` | `4.2.0`, default features (`v1`) | token store | `v1` selects the native store of each platform: Keychain Services, the Credential Manager and the Secret Service. The Secret Service store uses `zbus` and `crypto-rust`, thus it needs no C library and no OpenSSL. |
 | `rusqlite` | `0.40.2`, `bundled` | workout cache | `bundled` compiles SQLite, thus no platform must have a system library or headers. |
 | `directories` | `6.0.0` | data and configuration paths | It obeys the convention of each platform: XDG, `Library/Application Support` and `%APPDATA%`. |
 
@@ -114,16 +114,22 @@ are not reasons to write the code.
 
 ## Consequences
 
-- On Linux, the build needs the Secret Service client library for
-  `libdbus-sys`: `libdbus-1-dev` and `pkg-config` (`dbus-devel` and
-  `pkgconf` on RHEL). CI installs it in the Qt-free job and in the Linux
-  application job. macOS and Windows need no system library.
+- A build needs no system library for `keyring`. At run time, Linux needs a
+  session bus and a Secret Service.
+- `keyring` has no store in memory. With `v1` it selects the platform store
+  at the first `Entry::new`. If that store is not available (for example,
+  no session bus on Linux), `Entry::new` fails, and the token store reports
+  `Unavailable`. The application then keeps the token in memory
+  (`FallbackTokenStore`). A log out removes the token in memory, then opens
+  the keychain again to remove the token of an earlier run. If the keychain
+  still does not open, the user is signed out on this device, and the
+  application tells the user that the keychain can still hold a token.
 - Tests that use the keychain run only with `ROWPLAY_KEYRING_TESTS=1`. CI
   has no Secret Service, and macOS shows a prompt.
 - No default test opens a socket to a different host. The tests of the HTTP
   rules use a local `TcpListener`.
-- Before you change the `keyring` version, examine the store features and
-  the guard against the store in memory.
+- Before you change the `keyring` major version, examine the store that
+  `v1` selects on each platform.
 - The client changes each `ureq` transport error to a static class before
   it makes a `Concept2Error`. Thus no error text can contain request data.
   The cost is less diagnostic data.

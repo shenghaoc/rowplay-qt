@@ -191,6 +191,7 @@ translations.
 | `about.openLogFolder`, `about.logFolderFailed` | About dialog | The web has no local log. |
 | `nav.about` | Application menu, Windows and Linux | The web has no About. |
 | `token.keychainUnavailable` | `SettingsScreen.qml` | The web has no keychain. |
+| `settings.deleteKeychainFailed` | `backend/settings.rs` | The web has no keychain. |
 | `desktop.mnemonic.<key>` | `Tr.m` | Access keys (ADR 0019). |
 
 ## Divergences
@@ -251,7 +252,7 @@ in the Rust column shows that the port follows Studio.
 | Demo mode after log out | Signed out is demo mode | Demo mode off | The preference stays | The preference is not account data. |
 | Delete without a token | Delete section on each settings page | — | "Clear cached data" group, only with cached workouts and no token | Log out is not available then. |
 | Log file | Server log | `os_log` | `rowplay-qt.log` in `paths::log_dir`, 1 MiB, five files | A launcher shows no stderr. Qt and QML messages are not in the file (tracked in #193). |
-| Keychain failure | — | Token-save failure | `Settings.keychainAvailable`, `token.keychainUnavailable` | The user must act. `token.rejected` blames the token. |
+| Keychain failure | — | Token-save failure | `Settings.keychainAvailable`, `token.keychainUnavailable`; `settings.deleteKeychainFailed` after a log out | The user must act. `token.rejected` blames the token. |
 | Live poll visibility | 300 s floor for a hidden tab, poll on show | — | The window does not drive `tab_visible` | Not connected. |
 
 ### Replay model

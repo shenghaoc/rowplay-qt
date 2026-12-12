@@ -1,42 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bring-your-own-token storage boundary.
+//! The token storage boundary.
 //!
-//! The personal Concept2 API token is the only credential the app ever holds.
-//! It lives in OS keychain-backed storage ([`KeyringTokenStore`], the `keyring`
-//! crate) and never in preferences, plain files, logs, fixtures or analytics.
+//! The Concept2 API token is the only credential of the app. Only the OS
+//! keychain holds it ([`KeyringTokenStore`]).
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use rowplay_core::privacy::PrivacySafeLogger;
 
 use crate::logging::logger;
 
-/// Service name recorded in the OS credential store (macOS Keychain, Windows
-/// Credential Manager, Linux Secret Service).
+/// The service name in the OS credential store.
 pub const KEYCHAIN_SERVICE: &str = "com.rowplay-qt.concept2-token";
 
-/// Account name recorded in the OS credential store.
+/// The account name in the OS credential store.
 pub const KEYCHAIN_ACCOUNT: &str = "default";
 
-/// Environment variable that opts the real-keychain tests in.
-///
-/// CI has no Secret Service and macOS would prompt, so the tests that touch a
-/// live credential store run only when this is set to `1`.
+/// The environment variable that turns on the tests of the real keychain
+/// (value `1`). CI has no Secret Service, and macOS shows a prompt.
 pub const KEYRING_TEST_ENV: &str = "ROWPLAY_KEYRING_TESTS";
 
-/// Upper bound on token length; anything longer is rejected before storage.
+/// The maximum token length.
 pub const MAX_TOKEN_LEN: usize = 512;
 
 /// A Concept2 personal API token.
 ///
-/// The value is only reachable through [`SecretToken::expose`]. `Debug` prints
-/// a placeholder, there is no `Display`, and the type is deliberately not
-/// serialisable. The bytes are overwritten when the value is dropped.
+/// Only [`SecretToken::expose`] gives the value. The type has no `Display`, is
+/// not serializable, and its `Debug` prints a placeholder. The drop overwrites
+/// the bytes.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SecretToken(Vec<u8>);
 
 impl SecretToken {
-    /// Validate and wrap a token: trimmed, non-empty, printable ASCII, bounded length.
+    /// Validates and wraps a token: trimmed, not empty, printable ASCII, limited length.
     pub fn new(raw: &str) -> Result<Self, TokenStoreError> {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
@@ -53,19 +49,19 @@ impl SecretToken {
         Ok(SecretToken(trimmed.as_bytes().to_vec()))
     }
 
-    /// The raw token, for the HTTP `Authorization` header only.
+    /// Returns the raw token. Use it only for the HTTP `Authorization` header.
     #[must_use]
     pub fn expose(&self) -> &str {
         std::str::from_utf8(&self.0).expect("validated ASCII")
     }
 
-    /// Length in bytes (safe to log).
+    /// Returns the length in bytes, which is safe to log.
     #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
 
-    /// Always false for a constructed token.
+    /// Returns `false` for each constructed token.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -84,28 +80,28 @@ impl Drop for SecretToken {
     }
 }
 
-/// Token store failures. Messages never include the token.
+/// Token store failures. A message does not contain the token.
 #[derive(Debug, Clone, thiserror::Error, PartialEq, Eq)]
 pub enum TokenStoreError {
-    /// The token failed validation.
+    /// The token is not valid.
     #[error("invalid Concept2 token: {0}")]
     Invalid(&'static str),
-    /// The backing store is unavailable (keychain locked, denied, …).
+    /// The store is not available, for example a locked keychain.
     #[error("token store unavailable: {0}")]
     Unavailable(String),
 }
 
-/// Keychain-style storage for the Concept2 token.
+/// Keychain storage for the Concept2 token.
 pub trait TokenStore: Send + Sync {
-    /// The stored token, if any.
+    /// Returns the stored token, if there is one.
     fn load(&self) -> Result<Option<SecretToken>, TokenStoreError>;
-    /// Store (replace) the token.
+    /// Stores the token.
     fn save(&self, token: &SecretToken) -> Result<(), TokenStoreError>;
-    /// Remove the token; succeeds when none is stored.
+    /// Removes the token. Succeeds if no token is stored.
     fn clear(&self) -> Result<(), TokenStoreError>;
 }
 
-/// Process-local token store for tests and demo mode.
+/// An in-memory token store for tests and demo mode.
 #[derive(Debug, Default)]
 pub struct InMemoryTokenStore {
     token: Mutex<Option<SecretToken>>,
@@ -127,19 +123,67 @@ impl TokenStore for InMemoryTokenStore {
     }
 }
 
-/// OS keychain-backed token store (Studio `KeychainTokenStore`).
+type OpenKeychain = dyn Fn() -> Result<Arc<dyn TokenStore>, TokenStoreError> + Send + Sync;
+
+/// An in-memory token store that replaces a keychain that did not open.
 ///
-/// Uses `keyring`, whose platform backends are selected by Cargo features:
-/// macOS Keychain (`apple-native`), Windows Credential Manager
-/// (`windows-native`) and the Linux/BSD Secret Service
-/// (`sync-secret-service`). Every target names its backend explicitly, because
-/// keyring has no default features and would otherwise substitute an in-memory
-/// mock store — `the_default_credential_store_is_not_the_mock` guards that.
+/// The keychain can hold the token of an earlier run. Thus
+/// [`TokenStore::clear`] removes the token in memory, then opens the
+/// keychain again and removes the token there. If the keychain does not
+/// open or the removal fails, the clear returns that error, but the token
+/// in memory is already removed.
+pub struct FallbackTokenStore {
+    memory: InMemoryTokenStore,
+    open_keychain: Box<OpenKeychain>,
+}
+
+impl FallbackTokenStore {
+    /// Makes an empty store. `open_keychain` opens the keychain that it
+    /// replaces.
+    #[must_use]
+    pub fn new(
+        open_keychain: impl Fn() -> Result<Arc<dyn TokenStore>, TokenStoreError> + Send + Sync + 'static,
+    ) -> Self {
+        FallbackTokenStore {
+            memory: InMemoryTokenStore::default(),
+            open_keychain: Box::new(open_keychain),
+        }
+    }
+}
+
+impl std::fmt::Debug for FallbackTokenStore {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FallbackTokenStore")
+            .field("memory", &self.memory)
+            .finish_non_exhaustive()
+    }
+}
+
+impl TokenStore for FallbackTokenStore {
+    fn load(&self) -> Result<Option<SecretToken>, TokenStoreError> {
+        self.memory.load()
+    }
+
+    fn save(&self, token: &SecretToken) -> Result<(), TokenStoreError> {
+        self.memory.save(token)
+    }
+
+    fn clear(&self) -> Result<(), TokenStoreError> {
+        self.memory.clear()?;
+        (self.open_keychain)()?.clear()
+    }
+}
+
+/// The token store in the OS keychain.
 ///
-/// Note: `keyring::Entry::get_password` hands back an ordinary `String`, so the
-/// stored token exists in a non-zeroed buffer for the duration of the load
-/// call; [`SecretToken`] copies it into memory it wipes on drop. Compiling
-/// keyring's `zeroize` usage into our wrapper is not possible through that API.
+/// keyring selects the native store of the platform: Keychain Services on
+/// macOS, the Credential Manager on Windows and the Secret Service on Linux.
+/// It has no fallback store in memory. If the platform store is not
+/// available, [`KeyringTokenStore::new`] fails.
+///
+/// `keyring::Entry::get_password` returns a `String`, which is not zeroed.
+/// [`SecretToken`] copies it into memory that the drop wipes.
 pub struct KeyringTokenStore {
     entry: keyring::Entry,
     logger: PrivacySafeLogger<'static>,
@@ -152,12 +196,12 @@ impl std::fmt::Debug for KeyringTokenStore {
 }
 
 impl KeyringTokenStore {
-    /// A store for the app's Concept2 entry.
+    /// Makes a store for the Concept2 entry of the app.
     pub fn new() -> Result<Self, TokenStoreError> {
         Self::with_service(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
     }
 
-    /// A store for an explicit service/account pair (used by the opt-in tests).
+    /// Makes a store for a service and account pair, for the opt-in tests.
     pub fn with_service(service: &str, account: &str) -> Result<Self, TokenStoreError> {
         let entry = keyring::Entry::new(service, account)
             .map_err(|error| TokenStoreError::Unavailable(backend_class(&error).to_owned()))?;
@@ -167,7 +211,6 @@ impl KeyringTokenStore {
         })
     }
 
-    /// Log a redacted line and convert a backend failure.
     fn fail(&self, action: &str, error: &keyring::Error) -> TokenStoreError {
         let class = backend_class(error);
         self.logger.warn(
@@ -204,11 +247,8 @@ impl TokenStore for KeyringTokenStore {
     }
 }
 
-/// Coarse, privacy-safe classification of a keyring failure.
-///
-/// The underlying error is never rendered: `keyring::Error::Ambiguous` formats
-/// its credentials with `Debug`, and a peer-controlled store could put anything
-/// there. The class says enough to act on.
+/// Returns a coarse class of a keyring failure. Do not format the error
+/// itself: `keyring::Error::Ambiguous` formats its credentials with `Debug`.
 fn backend_class(error: &keyring::Error) -> &'static str {
     match error {
         keyring::Error::PlatformFailure(_) => "platform credential store failure",
@@ -218,6 +258,7 @@ fn backend_class(error: &keyring::Error) -> &'static str {
         keyring::Error::TooLong(_, _) => "credential attribute is too long",
         keyring::Error::Invalid(_, _) => "credential attribute is invalid",
         keyring::Error::Ambiguous(_) => "stored credential is ambiguous",
+        keyring::Error::NoDefaultStore => "no credential store on this platform",
         _ => "unknown credential store failure",
     }
 }
@@ -225,6 +266,25 @@ fn backend_class(error: &keyring::Error) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A keychain that opens at sign-out gets the removal.
+    #[test]
+    fn a_fallback_clears_the_keychain_that_opens_again() {
+        let keychain = Arc::new(InMemoryTokenStore::default());
+        keychain
+            .save(&SecretToken::new("earlier-run").unwrap())
+            .unwrap();
+        let reopened = Arc::clone(&keychain);
+        let store =
+            FallbackTokenStore::new(move || Ok(Arc::clone(&reopened) as Arc<dyn TokenStore>));
+        store.save(&SecretToken::new("this-run").unwrap()).unwrap();
+        store.clear().expect("the keychain opened");
+        assert!(
+            keychain.load().unwrap().is_none(),
+            "removed from the keychain"
+        );
+        assert!(store.load().unwrap().is_none(), "removed from memory");
+    }
 
     #[test]
     fn validates_tokens() {
@@ -268,31 +328,17 @@ mod tests {
         assert_eq!(err.to_string(), "token store unavailable: keychain locked");
     }
 
-    /// The regression guard for keyring's silent mock fallback: keyring 3 has
-    /// no default features, and without a backend feature the crate swaps in an
-    /// in-memory store that forgets the token when the process exits. Every
-    /// native store reports `UntilDelete`; only the mock reports `EntryOnly`.
-    #[test]
-    fn the_default_credential_store_is_not_the_mock() {
-        use keyring::credential::CredentialPersistence;
-
-        let builder = keyring::default::default_credential_builder();
-        assert!(
-            !matches!(builder.persistence(), CredentialPersistence::EntryOnly),
-            "keyring fell back to its in-memory mock store: the native backend \
-             feature for this target is missing from Cargo.toml"
-        );
-        assert!(
-            matches!(builder.persistence(), CredentialPersistence::UntilDelete),
-            "expected a persistent credential store"
-        );
-    }
-
-    /// Building an entry performs no store access, so this runs everywhere.
+    /// A host with no session bus (a CI runner on Linux) has no Secret
+    /// Service. There the constructor must give a privacy-safe class.
     #[test]
     fn the_keyring_store_constructs_with_the_app_identifier() {
-        let store = KeyringTokenStore::new().expect("keyring entry");
-        assert_eq!(format!("{store:?}"), "KeyringTokenStore");
+        match KeyringTokenStore::new() {
+            Ok(store) => assert_eq!(format!("{store:?}"), "KeyringTokenStore"),
+            Err(error) => assert!(
+                error.to_string().starts_with("token store unavailable: "),
+                "{error}"
+            ),
+        }
     }
 
     #[test]
@@ -314,9 +360,8 @@ mod tests {
         std::env::var(KEYRING_TEST_ENV).is_ok_and(|value| value == "1")
     }
 
-    /// Opt-in round trip against the real OS keychain (`ROWPLAY_KEYRING_TESTS=1`).
-    ///
-    /// The account is per-process so the test can never clobber a real token.
+    /// The account name contains the process id, so that the test cannot
+    /// overwrite a real token.
     #[test]
     fn keychain_round_trip_is_opt_in() {
         if !keyring_tests_enabled() {
@@ -334,9 +379,8 @@ mod tests {
             Some("test-token-abc123")
         );
 
-        // A second store instance proves the value really reached the OS
-        // credential store: keyring's mock builds a fresh, empty credential per
-        // entry, so this assertion fails if a backend feature is missing.
+        // The keyring mock makes a new, empty credential for each entry. Thus
+        // a second store shows that the value is in the OS store.
         let reopened = KeyringTokenStore::with_service(KEYCHAIN_SERVICE, &account).unwrap();
         assert_eq!(
             reopened.load().unwrap().as_ref().map(SecretToken::expose),

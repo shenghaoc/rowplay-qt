@@ -247,7 +247,9 @@ mod tests {
     use super::{AccountWriters, SignOutError, SignedOut};
     use crate::concept2::{Concept2Client, Concept2Error, MockConcept2Client, ResultsPage};
     use crate::sync::WorkoutSyncCoordinator;
-    use crate::token_store::{InMemoryTokenStore, SecretToken, TokenStore, TokenStoreError};
+    use crate::token_store::{
+        FallbackTokenStore, InMemoryTokenStore, SecretToken, TokenStore, TokenStoreError,
+    };
     use crate::workout_cache::{
         CacheError, FailingWorkoutCache, FallbackWorkoutCache, InMemoryWorkoutCache,
         SqliteWorkoutCache, WorkoutCache,
@@ -412,6 +414,32 @@ mod tests {
         drop(sign_out);
         assert!(!writers.is_signing_out());
         assert!(writers.lease().is_some());
+    }
+
+    /// The keychain did not open at start-up and does not open at sign-out.
+    /// The sign-out removes the local data, but reports the error, because
+    /// the token of an earlier run can stay in the keychain.
+    #[test]
+    fn a_keychain_that_stays_unavailable_signs_out_locally_and_reports_the_error() {
+        let cache = InMemoryWorkoutCache::with_details(&demo_details()[..2]);
+        let tokens = FallbackTokenStore::new(|| {
+            Err(TokenStoreError::Unavailable("no session bus".to_owned()))
+        });
+        tokens
+            .save(&SecretToken::new("account-test-token").unwrap())
+            .unwrap();
+        let error = AccountWriters::new()
+            .begin_sign_out()
+            .unwrap()
+            .run(&cache, &tokens)
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            SignOutError::Token(TokenStoreError::Unavailable(_))
+        ));
+        assert!(error.cache_cleared());
+        assert!(cache.list_workouts().unwrap().is_empty());
+        assert!(tokens.load().unwrap().is_none(), "signed out locally");
     }
 
     #[test]

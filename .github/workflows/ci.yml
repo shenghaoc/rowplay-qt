@@ -81,15 +81,6 @@ jobs:
         with:
           # Only main saves the cache (docs/ci-and-releases.md#caches).
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Secret Service build dependency for keyring (Linux)
-        if: env.RUN_CODE != 'false'
-        # keyring's sync-secret-service backend links libdbus-1 through
-        # libdbus-sys. ROWPLAY_KEYRING_TESTS stays unset: CI has no Secret
-        # Service, so those tests skip and only the in-memory store is used.
-        run: |
-          tools/ci/drop-microsoft-apt-source.sh
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
       - name: Format
         if: env.RUN_CODE != 'false'
         run: cargo fmt --all -- --check

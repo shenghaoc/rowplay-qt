@@ -71,14 +71,9 @@ cxx-qt-lib = { version = "=0.10.0", features = ["qt_gui"] }
 # ureq does blocking HTTP with rustls. The Concept2 client does not use the
 # `cookies`, `json`, `charset` and proxy features.
 ureq = { version = "3.4.1", default-features = false, features = ["rustls"] }
-# keyring 3 has NO default features: without a backend feature it silently uses
-# an in-memory mock store, so all three native backends are named explicitly.
-keyring = { version = "3.6.3", default-features = false, features = [
-    "apple-native",
-    "windows-native",
-    "sync-secret-service",
-    "crypto-rust",
-] }
+# keyring with its default `v1` feature selects the native store of each
+# platform. It has no store in memory.
+keyring = "4.2.0"
 # `bundled` compiles SQLite, thus Windows does not use a system library.
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 directories = "6.0.0"

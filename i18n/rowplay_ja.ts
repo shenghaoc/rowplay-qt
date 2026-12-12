@@ -4641,6 +4641,12 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <oldsource>Could not clear cached data</oldsource>
         <translation>キャッシュを削除できませんでした</translation>
     </message>
+    <message id="settings.deleteKeychainFailed">
+        <source></source>
+        <oldsource>Signed out on this device, but the system keychain could not be reached. A token saved earlier may still be stored there.</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>このデバイスではログアウトしましたが、システムのキーチェーンにアクセスできませんでした。以前に保存したトークンがまだ残っている可能性があります。</translation>
+    </message>
     <message id="settings.timezoneTitle">
         <source></source>
         <oldsource>Home timezone</oldsource>
