@@ -1,36 +1,38 @@
 # i18n/
 
-ID-based Qt Linguist (`.ts`) catalogues for the app's six languages (en, zh,
-de, es, fr, ja). **They are the strings' source and are maintained
-directly**: there is no generator and no regeneration step (ADR 0020).
+This directory contains the Qt Linguist (`.ts`) catalogues for the six
+languages of the application (en, zh, de, es, fr, ja). The catalogues are
+the source of the strings. Edit them directly. There is no generator
+(ADR 0020).
 
-Each message id is a dotted key (`dashboard.title`); the `<source>` stays
-empty (id-based lookup needs it so — a non-empty source silently breaks
-`qsTrId`, `docs/qt-bridges-notes.md` #12), `<oldsource>` holds the English
-text and an id with no translation in a language carries the English value.
-Most ids came from the web app's locale files, and the rest are the
-desktop's own, marked by an `<extracomment>`. QML resolves ids through
-`Tr.t(id, vars)` (`qsTrId` + `{name}` interpolation); there are no plural
-rules, so there are no numerus forms.
+Format:
 
-Rules when editing a catalogue by hand:
+- Each message id is a dotted key, for example `dashboard.title`.
+- `<source>` must stay empty. A `<source>` with text breaks `qsTrId` with
+  no error message (see `docs/qt-bridges-notes.md`).
+- `<oldsource>` contains the English text.
+- An id with no translation in a language has the English value.
+- An `<extracomment>` identifies an id that only the desktop application
+  uses.
+- QML gets a string with `Tr.t(id, vars)`, which uses `qsTrId` and replaces
+  each `{name}` placeholder.
+- There are no plural rules, thus there are no numerus forms.
 
-- A new string reuses an existing id whose wording fits, or gets a new id
-  named for what it says, with a translation per language where it is known
-  and the English value otherwise.
-- Keep the six files in step: the same ids, in the same order, with the same
-  `{name}` placeholders in every language (a translation may drop a
-  placeholder, but never add one).
-- An id has one placeholder set across its languages, and a PR that adds
-  or changes a translation lists it for a native speaker to check.
-- The ids under `desktop.mnemonic.` are the desktop's access keys (#104,
-  ADR 0019): a key's text with one letter marked, `&Dashboard` or, in zh and
-  ja, `仪表板(&D)`. The letter occurs in the string itself, outside any
-  `{name}` placeholder, and is unique within the context (menu or dialog) that
-  shows it. QML asks for them with `Tr.m(key)`, which returns the plain id on
-  macOS.
+Rules:
 
-`crates/rowplay-app/build.rs` runs `lrelease` over these files and bundles
-`qml_<lang>.qm` into the app's Qt resources at
-`:/qt/qml/RowPlay/i18n/qml_<lang>.qm`, where `QQmlApplicationEngine` picks
-them up automatically when `Qt.uiLanguage` changes.
+- For a new string, use an id that exists if its text is applicable. If
+  not, make a new id whose name tells its text.
+- Give a new id a translation in each language where you know it, and the
+  English value in the others.
+- Keep the six files in step: the same ids, in the same sequence, with the
+  same `{name}` placeholders. A translation can omit a placeholder but must
+  not add one.
+- A pull request that adds or changes a translation must list it, thus a
+  native speaker can examine it.
+- The ids below `desktop.mnemonic.` are the access keys. ADR 0019 gives
+  the rules for their letters.
+
+`crates/rowplay-app/build.rs` runs `lrelease` on these files. It puts each
+`qml_<lang>.qm` into the Qt resources at
+`:/qt/qml/RowPlay/i18n/qml_<lang>.qm`. `QQmlApplicationEngine` loads the
+file when `Qt.uiLanguage` changes.

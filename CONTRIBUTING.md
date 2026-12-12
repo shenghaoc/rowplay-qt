@@ -1,9 +1,13 @@
 # Contributing
 
-How to build, test and submit changes to rowplay-qt. The code's layers and
-invariants are in [docs/architecture.md](docs/architecture.md), CI and
-packaging in [docs/ci-and-releases.md](docs/ci-and-releases.md), and the UI
-rules in [docs/design-system.md](docs/design-system.md).
+This document gives the rules to build, test and submit a change. Related
+documents:
+
+- [docs/architecture.md](docs/architecture.md): the layers and the
+  invariants of the code.
+- [docs/ci-and-releases.md](docs/ci-and-releases.md): CI and the packages.
+- [docs/design-system.md](docs/design-system.md): the rules for the user
+  interface.
 
 ## Build and test
 
@@ -31,75 +35,48 @@ ROWPLAY_GATE_PROFILE=quick QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl \
   ROWPLAY_SMOKE_SCREENSHOT_DIR=$PWD/artifacts \
   xvfb-run -a cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture
 git diff --check
-tools/package/macos.sh                        # dist/rowplay-qt.app + .dmg (macOS)
-tools/package/linux.sh                        # dist/*.AppImage (Linux x86_64; xvfb-run when headless)
-pwsh tools/package/windows.ps1                # dist/*-setup.exe + .zip (Windows; Inno Setup 6)
 ```
 
-Set `LANG=C.UTF-8` when Qt warns about the C locale. `ROWPLAY_RCC`,
-`ROWPLAY_LRELEASE`, `ROWPLAY_BALSAM` and `ROWPLAY_INSTANCER` override the
-`rcc`, `lrelease`, `balsam` and `instancer` executables found through
-`qmake`, and `ROWPLAY_QT_TRANSLATIONS` the directory of Qt's own
-`qtbase_<lang>.qm` catalogues (`QT_INSTALL_TRANSLATIONS`; #80). The
-repository root has a committed `.envrc` exporting the local Qt 6.12.1
-paths (`~/Qt/6.12.1/gcc_64` on Linux, `~/Qt/6.12.1/macos` on macOS, per the
-README install recipe); source it (or `direnv allow`) before any
-`rowplay-app` command when qmake is not already on `PATH`. macOS needs no
-`DYLD_*` variable: `build.rs` emits the Qt lib dir as an `LC_RPATH`
-(qt-bridges-notes #10). Windows has no rpath, so the Qt `bin` directory must
-be on `PATH` for `cargo run` and `cargo test`.
+The [README](README.md) gives the Qt installation, the `PATH` and
+`.envrc`, and the package commands.
 
-Replay work (the 3D scene, materials and athlete) needs a local Qt: run it
-and look at it by hand (`cargo run -p rowplay-app`, plus the headless
-screenshot tests above), never infer it from a green CI job alone. Fix the
-environment before 3D work while `cargo build -p rowplay-app` fails locally.
+Environment:
 
-Times below are from a 4-core Linux VM (Xvfb + llvmpipe, 2026-09-24). With
-a warm build, the gate walk is minutes and everything else is seconds, and
-every push costs a CI round of about five minutes with warm caches.
+- If Qt gives a warning about the C locale, set `LANG=C.UTF-8`.
+- `ROWPLAY_RCC`, `ROWPLAY_LRELEASE`, `ROWPLAY_BALSAM` and
+  `ROWPLAY_INSTANCER` override the `rcc`, `lrelease`, `balsam` and
+  `instancer` executables that `build.rs` finds through `qmake`.
+- `ROWPLAY_QT_TRANSLATIONS` overrides the directory of the Qt
+  `qtbase_<lang>.qm` catalogues (`QT_INSTALL_TRANSLATIONS`).
 
-- **Check that the build is warm before a long run.** A no-op `cargo build
-  -p rowplay-app` takes 0.1 s, a cold one about 85 s, most of it
-  qtbridge's C++ glue. A new worktree is always cold.
-- **Run the Qt-free tests first: `cargo test && cargo test -p
-  rowplay-app`.** Those are the same tests as `cargo test --workspace`,
-  which runs `rowplay-app`'s first, so a failing Qt-free test only shows up
-  after the whole gate walk. Run first, the Qt-free tests report 5 s after
-  an edit to `rowplay-core`. The cost: the Qt-free crates build with their
-  own feature set (qtbridge's build tooling turns on `proc-macro2`'s
-  `span-locations` through the shared dependency graph), so an edit
-  compiles twice: 2.0 s + 3.6 s, against 4.4 s for the workspace. The first
-  split run also builds that variant once (16.5 s).
-- **`.cargo/config.toml` keeps dependencies at line-tables-only debug
-  info.** That makes the target directory ~17 % smaller and the app
-  binary 30 % smaller. Dev-profile tweaks go there, not in `Cargo.toml`,
-  which is a release-workflow trigger.
+Rules:
+
+- For work on the replay (the 3D scene, the materials, the athlete), run
+  the application locally and look at the result. A CI pass is not
+  sufficient.
+- If `cargo build -p rowplay-app` fails locally, repair the environment
+  before you start 3D work.
+- Run `cargo test && cargo test -p rowplay-app` for a fast result. These
+  are the same tests as `cargo test --workspace`, but the Qt-free tests
+  run first.
+- Put changes to the dev profile in `.cargo/config.toml`, not in
+  `Cargo.toml`. A change to `Cargo.toml` starts the release workflow.
+
+A cold build of `rowplay-app` takes approximately 85 s on a 4-core Linux
+VM. A new worktree always starts with a cold build.
 
 ### Target directories and worktrees
 
-- **Give every worktree its own target directory. Never share
-  `CARGO_TARGET_DIR` between worktrees.** Cargo names a workspace crate's
-  artifacts after its path relative to the workspace root, so every
-  worktree of this repository maps to the same artifacts, and it judges
-  freshness by file mtimes. Measured: worktree A, built after worktree B in
-  one shared target directory, linked B's `rowplay-core` while Cargo
-  reported it fresh. `-Z checksum-freshness` would make sharing safe, but it
-  is nightly-only.
-- **Validate a stack in one extra worktree and switch it between the
-  branches.** A switch rewrites the changed files with fresh mtimes, so
-  Cargo rebuilds exactly what changed. That includes files a switch adds:
-  `build.rs` also watches the directories it scans (`i18n/`,
-  `assets/replay/environments/`, `assets/replay/venues/procedural/`) and
-  the Qt tools it runs (#92). Plain `git switch` refuses a branch that
-  another worktree has checked out, so switch the validation worktree with
-  `git switch --detach <branch>`.
-- **To share compiled dependencies between worktrees, use sccache with
-  base directories (opt-in).** sccache caches by content, so it cannot
-  hand one worktree another's stale artifact. Base directories strip each
-  worktree's root from the compiler's paths, so a second worktree hits the
-  first one's cache. Measured with sccache 0.18.0: a new worktree's cold
-  build took 20.1 s instead of 83.4 s (95 % hits, a 206 MB cache); without
-  base directories the hit rate was 0 %.
+- Give each worktree its own target directory. Do not share
+  `CARGO_TARGET_DIR` between worktrees. Cargo gives the same artifact names
+  to all worktrees and uses file times to find changes. Thus one worktree
+  can link the stale crate of a different worktree.
+- To validate a stack, use one more worktree and switch it between the
+  branches with `git switch --detach <branch>`. Cargo then builds only the
+  changed files.
+- To share compiled dependencies between worktrees, use sccache with base
+  directories (optional). Without base directories, a second worktree gets
+  no cache hits.
 
   ```sh
   export RUSTC_WRAPPER=sccache
@@ -107,140 +84,96 @@ every push costs a CI round of about five minutes with warm caches.
   sccache --stop-server   # the server reads the list when it starts
   ```
 
-  Run it again after adding a worktree. It assumes each worktree keeps its
-  default `target/` inside it.
-- **What a worktree costs.** A fresh one is a cold build: about 85 s on a
-  4-core VM (about 20 s with sccache), and 29 s on an Apple M5. It takes
-  ~2.5 GB for debug plus tests, and ~0.6 GB more for a release build. Remove
-  a finished one with `git worktree remove <path>`, which deletes its
-  `target/` too. Measure what a removal frees with `df`, not `du`: `du`
-  counts blocks that APFS clones share in full.
+  Run these commands again after you add a worktree. Each worktree must
+  keep its default `target/` directory.
+- A worktree uses approximately 2.5 GB for the debug and test builds, and
+  0.6 GB more for a release build. `git worktree remove <path>` also
+  deletes its `target/` directory.
 
-### Test and QA hooks
+### Test hooks
 
-- `ROWPLAY_SMOKE_GATE=1` walks every screen and exits, and
-  `ROWPLAY_SYNC_MOCK=1` runs syncs against the deterministic mock client (no
-  token needed) and keeps a saved token in memory, never in the OS keychain
-  (whose notice shows what start-up found). Both are compiled out of release
-  builds (`backend::test_env`).
-- `ROWPLAY_FORCE_COLOR_SCHEME=dark|light` pins the scheme and asks Qt for
-  it (the macOS and Windows system palettes follow; under Xvfb the palette
-  stays light and so does the walk, so add
-  `QT_QPA_PLATFORMTHEME=gtk3 GTK_THEME=Adwaita:dark` there, which needs
-  GTK 3). `ROWPLAY_FORCE_CONTRAST=high|normal` pins the contrast preference
-  (high draws in the system palette's colours, so on a normal system it
-  shows the mapping, not a contrast theme). `ROWPLAY_SMOKE_SCREENSHOT_DIR`
-  saves per-screen PNGs during the gate walk. These change nothing but the
-  look.
-- `ROWPLAY_WATER_EFFECTS=off` is one more: it turns the replay's wake, catch
-  spray and drive mist off (Blender Phase 7), for fit and contact evidence
-  that water must not cover. The Low tier and reduce motion draw none
-  either.
-- `ROWPLAY_GATE_NO_WINDOW_MANAGER=1` tells the gate test that the xcb
-  display has no window manager (Xvfb), so the keyboard contract's "window
-  not active" skip is accepted; without it that skip fails the test, on a
-  real X11 desktop too (it is read by the test, not the app). An Xvfb
-  display with a window manager (for example `openbox`) activates the
-  window, so leave the variable unset there and the whole contract runs,
-  ending with the Quit chord.
-- `ROWPLAY_GATE_GRAB=window` saves the shell through
-  `QQuickWindow::grabWindow` instead of `grabToImage` (issue #102). It needs
-  the gate's QtTest helper (`ROWPLAY_GATE_KEYS_QML`, which the gate test
-  sets). `ROWPLAY_GATE_GRAB=swap` issues each grab from the next
-  `frameSwapped` instead of the gate timer's tick, and `window,swap` does
-  both. The walk logs which path and timing ran.
-- Two hooks are read in every build. `ROWPLAY_EXIT_AFTER_FRAMES=N` quits
-  the app with status 0 after N rendered frames, which is how the packaged
-  release bundles are proven to start (`cargo xtask launch-check`); it can
-  only shorten a run. `ROWPLAY_REPLAY_TRACE=1` adds the replay-entry trace
-  (issue #67, `backend::trace`): `rowplay-trace <ms> <event> [key=value …]`
-  lines on stderr from one monotonic clock, for the Replay press, the route
-  switch, the load, the scene's setup, material validation, rule and venue
-  walks, the sky rebuild, the first eight frames after the route opens (with
-  the View3D's sync, prepare and render times and its shader-generation and
-  pipeline-creation totals) and any window or scene-graph re-creation. It
-  changes nothing but stderr and logs no user data, so a release build can
-  be timed by hand; add `QSG_INFO=1 QSG_RENDER_TIMING=1` for Qt's own split
-  of each frame.
+Release builds do not contain the hooks in this table. The gate test
+reads `ROWPLAY_GATE_NO_WINDOW_MANAGER`, and the application does not.
 
-### Windows builds
+| Variable | Effect |
+| --- | --- |
+| `ROWPLAY_SMOKE_GATE=1` | The application does the gate walk through all screens, then stops. |
+| `ROWPLAY_SYNC_MOCK=1` | Sync uses the mock client. A token is not necessary. A saved token stays in memory and does not go to the OS keychain. |
+| `ROWPLAY_GATE_NO_WINDOW_MANAGER=1` | Tells the gate test that the xcb display has no window manager (Xvfb). The test then accepts the "window not active" skip of the keyboard contract. |
+| `ROWPLAY_GATE_GRAB=window` | Saves the shell with `QQuickWindow::grabWindow`, not `grabToImage`. The helper `ROWPLAY_GATE_KEYS_QML` is necessary, and the gate test sets it. |
+| `ROWPLAY_GATE_GRAB=swap` | Does each grab from the subsequent `frameSwapped` signal. `window,swap` does the two. |
+| `ROWPLAY_GATE_PROFILE` | Selects the gate profile. See [Gate profiles](#gate-profiles). |
 
-A build without debug assertions is a GUI-subsystem program (#83,
-`windows_subsystem` in `main.rs`), so started from a terminal it prints
-nothing. That covers `cargo build --release` and the packages.
+Notes:
 
-- Debug builds stay console programs, and so does a release build with
-  `--config profile.release.debug-assertions=true` (CI's release gate).
-  Redirected output reaches the gate from either subsystem.
-- Redirected handles still work: `cmd /c "… 2> file"` and, from PowerShell,
-  `Start-Process -Wait -NoNewWindow -PassThru -RedirectStandardError file`,
-  whose `.ExitCode` is the app's. PowerShell's `& exe 2>&1` doesn't wait
-  for a GUI program and captures nothing.
-- `QT_FORCE_STDERR_LOGGING=1` adds Qt's messages.
+- With Xvfb, the palette stays light when you set
+  `ROWPLAY_FORCE_COLOR_SCHEME=dark`. Add
+  `QT_QPA_PLATFORMTHEME=gtk3 GTK_THEME=Adwaita:dark`, for which GTK 3 is
+  necessary.
+- An Xvfb display with a window manager (for example `openbox`) makes the
+  window active. Do not set `ROWPLAY_GATE_NO_WINDOW_MANAGER` there. The
+  full keyboard contract then runs.
+- Without `ROWPLAY_GATE_NO_WINDOW_MANAGER`, the "window not active" skip is
+  a test failure on all displays.
+
+All builds read these variables:
+
+- `ROWPLAY_FORCE_COLOR_SCHEME=dark|light` sets the colour scheme.
+- `ROWPLAY_FORCE_CONTRAST=high|normal` sets the contrast preference.
+  `high` draws with the colours of the system palette.
+- `ROWPLAY_WATER_EFFECTS=off` stops the water effects
+  ([water-effects.md](docs/water-effects.md)).
+- `ROWPLAY_SMOKE_SCREENSHOT_DIR`: the gate walk saves a PNG of each screen
+  in this directory.
+
+- `ROWPLAY_EXIT_AFTER_FRAMES=N` stops the application with status 0 after N
+  rendered frames. `cargo xtask launch-check` uses it to make sure that a
+  package starts.
+- `ROWPLAY_REPLAY_TRACE=1` writes `rowplay-trace <ms> <event> [key=value …]`
+  lines to stderr (`backend::trace`). The lines give the times of the
+  replay entry: the Replay press, the route switch, the load, the scene
+  setup and the first eight frames. The lines contain no user data. Add
+  `QSG_INFO=1 QSG_RENDER_TIMING=1` for the Qt frame times.
 
 ## The gate walk
 
 ### Gate profiles
 
-`ROWPLAY_GATE_PROFILE` picks the runtime-error gate's walk; like the other
-test hooks it is compiled out of release builds. `backend::gate::next_step`
-holds every profile's sequence.
+`ROWPLAY_GATE_PROFILE` selects the walk of the runtime-error gate.
+`backend::gate::next_step` contains the sequence of each profile.
 
-- `full` (the default) is the whole walk. That covers every screen, all six
-  languages, the member check, the three mock syncs and a log out that
-  cancels a fourth (issue #77), then the replay: all three sports plus the
-  ghost, the SkiErg's two twin grabs (the venue's instanced draws hidden,
-  and the athlete's shoulder shapes forced: ADR 0025), the shapes forced on
-  the ghost frame too, the athlete's levels of detail counted on both
-  (`docs/qt-bridges-notes.md`), tier cycling, the
-  water walk (the rower and a rival played into the drive and paused for
-  `water-row-middrive`, the check that the paused replay stops presenting
-  frames, then the skier paused just after a pole plant for
-  `water-ski-plant`, Blender Phase 7) and, with `ROWPLAY_PHASE_SHOTS=1` /
-  `ROWPLAY_PHASE_CLOSEUPS=1`, the phase shots, their close-ups (plus a
-  blade-lens twin of each rower shot, `phase-row-*-blades`) and the
-  step-529 strip.
-- `quick` skips the rest of the replay walk after the first replay capture
-  (the rower): the other sports, the ghost, tier cycling, the phase shots
-  and the strip. It runs the shell, the languages, the member check, the
-  syncs and one replay load, then the teardown and the shell's closing
-  steps: the application menu, the sidebar toggle, the About dialog, the
-  sort menu, settings opened over a replay, and the logout dialog. The same
-  forbidden-pattern scan applies, and so do the rower's equipment, grip,
-  blade-roll and venue assertions: its venue must load before the first
-  sport switch and match its tier inventory. The shadow check needs the tier
-  cycle's High pair, so it runs in `full` only.
-- `entry` is the replay-entry measurement (issue #67), driven by hand
-  (`ROWPLAY_REPLAY_TRACE=1`, whose stderr lines carry the timings) and not
-  by the gate test, which refuses it: it asserts nothing. After start-up it
-  selects a demo workout, presses Replay, holds until eight frames have
-  been presented and closes the route, once per sport named in
+| Profile | Content |
+| --- | --- |
+| `full` (default) | All screens, all six languages, the member check, the mock syncs and the log out. Then the replay: all three sports, the ghost, the SkiErg twin grabs, the shoulder shapes forced on the two chase frames, the counts of the athlete's levels of detail, the tier cycle and the water walk. |
+| `quick` | The shell, the languages, the member check, the syncs and one replay load (the rower). Then the teardown and the last steps of the shell. |
+| `captures` | Only the steps that the phase shots and their close-ups use. `ROWPLAY_PHASE_SHOTS=1` is necessary. |
+| `entry` | The replay-entry measurement. It makes no assertions, and the gate test refuses it. |
+
+- `full` adds the phase shots with `ROWPLAY_PHASE_SHOTS=1` and their
+  close-ups with `ROWPLAY_PHASE_CLOSEUPS=1`.
+- `quick` and `captures` do the forbidden-pattern scan and the equipment,
+  grip and venue checks on the content that they load.
+- The shadow check runs in `full` only, because it uses the High tier pair
+  of the tier cycle.
+- `full` without phase shots and `captures` together run each step of
+  `full` with phase shots. A unit test makes sure of this.
+- Run `entry` manually with `ROWPLAY_REPLAY_TRACE=1`. For each sport in
   `ROWPLAY_GATE_ENTRY` (`row`, `ski`, `bike`; default `row,ski,bike,row`),
-  then quits.
-- `captures` runs only what the phase shots, their close-ups and the
-  step-529 strip need: start-up (step 1), the workout the replay opens on
-  (50), the route push (52), the rower (53), the tier the shots are taken
-  at (65), the shots and the strip (66–83) and the teardown (84). It needs
-  `ROWPLAY_PHASE_SHOTS=1`. It runs the forbidden-pattern scan, the
-  equipment, grip, texture and venue checks on what it loads, and the phase
-  shots' assertions. A unit test pins that `full` without phase shots and
-  `captures` together run every step of `full` with phase shots.
+  it opens the replay, waits for eight frames and closes the route.
 
-Which one to run:
+Which profile to run:
 
-- **CI runs the full walk on every pull request**, split across `App walk
-  (debug)` and `App captures` ([CI](docs/ci-and-releases.md)). Locally,
-  `full` with `ROWPLAY_PHASE_SHOTS=1 ROWPLAY_PHASE_CLOSEUPS=1` is the
-  pre-merge walk: it is both in one run.
-- **A single branch:** run `full` before pushing.
-- **A stacked series:** run `quick` on the intermediate branches and `full`
-  on the top branch, which contains every change below it.
-- **A change to bridge or model code, or a qtbridge, CXX or Rust toolchain
-  bump, also runs `quick` in release** before pushing. Optimisation changes
-  what qtbridge's re-entrant calls see: issue #143 aborted every release
-  build while every debug walk passed (bridge notes, entry 22). Debug
-  assertions only keep the gate's hooks; the rest is the shipped release
-  profile.
+- CI runs the full walk on each pull request, divided between
+  `App walk (debug)` and `App captures`.
+- Before a merge, run `full` locally with
+  `ROWPLAY_PHASE_SHOTS=1 ROWPLAY_PHASE_CLOSEUPS=1`.
+- For one branch, run `full` before you push.
+- For a stack, run `quick` on the intermediate branches and `full` on the
+  top branch.
+- For a change to bridge code or model code, or a new version of qtbridge,
+  CXX or the Rust toolchain, also run `quick` in a release build.
+  Optimisation changes what the re-entrant calls of qtbridge see (see
+  [docs/qt-bridges-notes.md](docs/qt-bridges-notes.md)).
 
   ```bash
   ROWPLAY_GATE_PROFILE=quick QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl \
@@ -249,72 +182,67 @@ Which one to run:
     -p rowplay-app --test qml_runtime_gate -- --nocapture
   ```
 
-Every gate run prints a timing summary, visible with `-- --nocapture`. It
-lists phase durations, the replay entry (step 52 to its first presented
-frame, budget 30 s under llvmpipe, warned about but never failed) and any
-step whose first frame took over a second. With `ROWPLAY_SMOKE_ARTIFACT_DIR`
-set, the whole timestamped app log is kept as `gate-log.txt`. Read those
-before guessing why a walk was slow.
+Each gate run prints a timing summary. Use `-- --nocapture` to see it. The
+summary gives the phase durations, the replay entry time and each step
+whose first frame took more than 1 s. The budget for the replay entry is
+30 s with llvmpipe. A longer time causes a warning, not a failure. With
+`ROWPLAY_SMOKE_ARTIFACT_DIR` set, the run keeps the application log as
+`gate-log.txt`. If a walk is slow, read the summary and the log first.
 
 ### The capture check
 
-Every replay grab is checked once it is saved (issue #102,
-`backend/capture_check.rs`). The walk refuses a grab in four cases:
+`backend/capture_check.rs` examines each replay grab after the save. The
+walk refuses a grab in these cases:
 
-- it is fully transparent;
-- one colour covers 60 % of the replay view;
-- under 20 % of the view's tiles changed since the last capture at another
-  sport;
-- the check cannot measure it (its PPM is missing or malformed, or the
-  replay view lies outside it).
+- The grab is fully transparent.
+- One colour covers 60 % of the replay view.
+- Less than 20 % of the tiles of the view changed since the last capture of
+  a different sport.
+- The check cannot measure the grab. Its PPM is missing or malformed, or
+  the replay view is not in it.
 
-A refusal is logged as `gate capture REFUSED <name>: <cause>`. The walk
-still runs to its end, then exits with status 3, and the gate test fails
-with those lines. Every checked grab also logs its statistics
-(`gate capture <name> ok: …`). Under llvmpipe correct captures stay far
-from the thresholds: over the full walk with phase shots, the `captures`
-profile and the `grabWindow` path (2026-12-02), the top colour covered at
-most 33.9 %, and a sport switch changed 83.8–94.1 % of the tiles. Where
-Qt Quick renders without QRhi (the offscreen platform,
-`QT_QUICK_BACKEND=software`), Qt Quick 3D draws nothing and no mesh gets
-bounds. The replay scene reads `GraphicsInfo.api` and says once what it
-found (#263): `replay 3D: functional`, or `replay 3D checks skipped: Qt
-Quick 3D not functional on this platform`, in which case it skips the
-checks that need what Quick 3D drew (this one and the wake's hull stern).
-The gate test classifies the run from that line, not from the
-environment, and requires checked captures wherever Quick 3D draws.
-Hardware GL captures on Intel iris (#102) are not trustworthy until that
-issue is understood; the recipes above set `LIBGL_ALWAYS_SOFTWARE=1`.
+The log shows a refusal as `gate capture REFUSED <name>: <cause>`. The walk
+continues to its end, then exits with status 3, and the gate test fails.
+The log shows an accepted grab as `gate capture <name> ok: …` with its
+statistics.
+
+Without QRhi, Qt Quick 3D draws nothing. This occurs on the offscreen
+platform and with `QT_QUICK_BACKEND=software`. The replay scene reads
+`GraphicsInfo.api` and logs one of these lines:
+
+- `replay 3D: functional`
+- `replay 3D checks skipped: Qt Quick 3D not functional on this platform`
+
+With the second line, the scene skips the capture check and the hull-stern
+check of the wake. The gate test uses this line to classify the run. Where
+Quick 3D draws, the test requires checked captures.
+
+Do not trust hardware GL captures on Intel iris (tracked in #102). Use
+`LIBGL_ALWAYS_SOFTWARE=1`.
 
 ### Native walks
 
-- **The window must be visible, active and frontmost, and the screen
-  awake.** A hidden window renders no frames, so every hold runs out its
-  bound. Measured on an Apple M5 (Metal, 2026-09-24) with the full walk,
-  phase shots and close-ups: frontmost, the walk takes about 100 s and no
-  hold runs out its bound; hidden, each 3D capture costs its whole settle
-  and grab bounds (18 s + 12 s) and the walk reached step 71 of 213 in
-  255 s. App Nap does not throttle the gate timer. On Plasma the screen
-  locker engages after five idle minutes and stops frame callbacks to every
-  window, and a window KWin maps behind another starves the same way:
-  `org.freedesktop.ScreenSaver.Inhibit` holds the locker off for the run.
-  Read the "holds that ran out their tick bound" line.
-- **Run the walk at 150 % text as well as at the default.** At 150 % text a
-  1200 px window is the medium width class and the sidebar is a modal
-  drawer, and a modal drawer keeps every shortcut behind it quiet until its
-  exit animation ends.
-- **A test that moves focus restores it and checks that it did** (the
-  keyboard contract's `leaves keyboard focus where it found it`).
-  `root.forceActiveFocus()` does not take focus back from a Tab-reached
-  list view. Shortcuts fire only in an active window, which a display with
-  no window manager (Xvfb) never has: the contract says it was skipped
-  there, and a skip anywhere else is a failure.
-- The gate defaults to `offscreen` but keeps a caller-provided
-  `QT_QPA_PLATFORM`, so local runs depend on the session where CI's clean
-  Xvfb does not.
+- Keep the window visible, active and at the front, and keep the screen
+  on. A hidden window renders no frames, thus each hold continues to its
+  time limit.
+- On Plasma, the screen locker starts after 5 minutes without input and
+  stops the frame callbacks. Use `org.freedesktop.ScreenSaver.Inhibit`
+  during the run.
+- On native Wayland, close each other application that renders during a
+  capture walk or a bench walk. If the `gateRenderedFrames` counter stops,
+  the walk is contaminated. This is not a scene defect.
+- Read the "holds that ran out their tick bound" line of the summary.
+- Run the walk at 150 % text and at the default size. At 150 % text, a
+  1200 px window has the medium width class, and the sidebar is a modal
+  drawer.
+- A test that moves the focus must restore the focus and make sure that
+  the focus is back. `root.forceActiveFocus()` does not take the focus from
+  a list view that Tab reached.
+- The gate uses `offscreen` by default, but it keeps a `QT_QPA_PLATFORM`
+  that the caller sets. Thus a local run depends on the session.
 
-The visual assertions run natively on macOS in either scheme
-(`ROWPLAY_FORCE_COLOR_SCHEME=light|dark` picks one):
+On macOS, the visual assertions run in a real window.
+`ROWPLAY_FORCE_COLOR_SCHEME=light|dark` selects the scheme.
 
 ```bash
 QT_QPA_PLATFORM=cocoa QSG_RHI_BACKEND=metal \
@@ -326,164 +254,144 @@ QT_QPA_PLATFORM=cocoa QSG_RHI_BACKEND=metal \
 
 ### Reading captures
 
-- **Capture noise.** Over five pairs of full walks under CI's Linux recipe
-  (270 capture comparisons), 3D captures (`replay-*`, `phase-*`, `step5*`)
-  differ by at most 150 scattered pixels at a channel delta of at most 3,
-  and 2D screens by at most 262 pixels at a delta of at most 6. With
-  margin, the bounds are **3D ≤ 250 px, delta ≤ 4; 2D ≤ 400 px, delta ≤
-  8**. The gate's own capture assertions derive their thresholds from these
-  numbers (`backend/capture_check.rs`, the shadow and tile checks). The
-  smoke capture has no bound: its cube turns every frame (20–26 k px on
-  CI). With the quality governor running, a 3D capture can also land on
-  another tier (4–5 % of pixels, delta ~200): that is content, not noise.
-  The `water-*` captures have no bound either: their wake and spray are Qt
-  particles, random and timed by the wall clock, so two runs differ even
-  with the gate's fixed seed; the gate judges each against its effects-off
-  twin instead.
-  The bounds hold for Xvfb + llvmpipe. Native hardware captures carry
-  delta-1 dithering that Xvfb pairs do not (Fedora KDE, hardware GL: 2D up
-  to 450 px, 3D up to 76 px; one macOS pair: 664 px on a 2D screen and
-  144 px on a 3D capture), so allow for it before reading a native pair.
-- **Measure pixels from the bytes.** State a capture's content from pixel
-  statistics (region luminance and variance, tile-wise diffs between
-  expected states), not from a description of the image. A flat luminance
-  sample does not mean an empty region: sparse text on a plain background
-  reads as flat, so confirm with a crop or a glyph-edge count.
-- **Check alpha first.** A gate grab stores pixels that nothing opaque
-  covers as translucent, and the PPM beside it keeps their bare colour; an
-  RGB conversion that drops alpha without compositing once read a 10 % grey
-  hairline as pure black (#61). Check that a capture's alpha is 255
-  everywhere before reading its colours, and when a colour looks wrong,
-  capture the screen as well before blaming the code.
-- **Compare a measurement with its threshold unrounded.** WCAG does not
-  round: 4.496:1 fails 4.5:1. Assert on the raw value, and state measured
-  figures truncated, never rounded up.
-- **Check a fix in every configuration.** After fixing one size, scheme or
-  language, capture the others, diff them against the head before the fix,
-  and look at every difference beyond the run-to-run noise: each is a
-  finding until checked.
-- **A comparison baseline is a commit, never a branch name.** A check that
-  compares with `main` has its baseline only until the first layer of a
-  stack merges. Name the baseline commit, prove a checkout by its SHA, and
-  record that commit beside the evidence.
-- **Recapture only the screens a change touches**, against the base. Shared
-  replay code (`ReplayScene.qml`, the replay backend, materials, assets)
-  touches every 3D capture. CI uploads every PNG capture on every run (the
-  `screenshots`, `screenshots-phase` and `step529-straddle` artifacts):
-  link that run instead of re-attaching captures.
-- **Captures and screenshots are never committed**, not under `docs/`, not
-  as evidence, not in a pull request branch.
-- **A failure that does not reproduce is recorded as unexplained**, never
-  dismissed as a flake. Name what was checked and the suspected
-  interference, keep the failing command's own output, and leave the cause
-  open.
+Two runs of the same commit give captures with small differences. These
+are the noise limits for Xvfb with llvmpipe:
+
+| Capture | Changed pixels | Channel delta |
+| --- | --- | --- |
+| 3D (`replay-*`, `phase-*`, `step5*`) | ≤ 250 px | ≤ 4 |
+| 2D screens | ≤ 400 px | ≤ 8 |
+
+- The capture assertions of the gate get their thresholds from these
+  limits (`backend/capture_check.rs`).
+- The smoke capture has no limit, because its cube turns in each frame.
+- The `water-*` captures have no limit, because the Qt particles are
+  random. The gate compares each with its capture without effects.
+- With the quality governor on, a 3D capture can use a different tier.
+  This difference is content, not noise.
+- Native hardware captures also have dither of delta 1. On hardware, 2D
+  screens differ by a maximum of 664 px and 3D captures by a maximum of
+  144 px.
+
+Rules:
+
+- Get the content of a capture from pixel statistics, not from a
+  description of the image. A flat luminance sample does not show that a
+  region is empty. Use a crop or an edge count to make sure.
+- Make sure that the alpha of a capture is 255 in all pixels before you
+  read its colours. A gate grab stores a pixel without opaque content as
+  translucent.
+- Compare a measurement with its threshold without rounding. 4.496:1 fails
+  4.5:1. Truncate a measured value when you write it. Do not round it up.
+- After you correct one size, scheme or language, capture the others and
+  compare them with the commit before the correction. Examine each
+  difference that is larger than the noise.
+- Use a commit as the baseline of a comparison, not a branch name. Record
+  the commit with the result.
+- Capture again only the screens that a change touches. A change to the
+  shared replay code (`ReplayScene.qml`, the replay backend, the materials,
+  the assets) touches all 3D captures.
+- CI uploads all PNG captures in each run (the `screenshots`
+  and `screenshots-phase` artifacts). Link the run.
+- Do not commit captures or screenshots.
+- If a failure does not occur again, record it as not explained. Give what
+  you examined, the possible cause and the output of the command.
 
 ## Code style
 
-- Rust 2024 edition, MSRV 1.100.1 (the pinned toolchain: the app ships as
-  built packages, so no older compiler is supported); `cargo fmt`; clippy pedantic with the
-  workspace allow-list in `Cargo.toml`; `#![forbid(unsafe_code)]`;
-  `thiserror` for library errors; `must_use` on pure functions.
-- QML follows the [design system](docs/design-system.md#writing-qml).
-- Every source file (Rust, QML, scripts, workflows, qrc) starts with
-  `SPDX-License-Identifier: GPL-3.0-or-later`. The one exception is
-  `tools/blender/sport_skies.py`: it follows Qt's GPL-3.0-only sky
-  generator, so it is GPL-3.0-only and carries Qt's copyright notice
-  (ADR 0016). Binary assets and JSON carry no SPDX header.
+- Rust 2024 edition. The MSRV is the pinned toolchain
+  ([CI and releases](docs/ci-and-releases.md)). `cargo fmt`, and clippy
+  pedantic with the allow-list in `Cargo.toml`.
+- `#![forbid(unsafe_code)]`, `thiserror` for library errors, and `must_use`
+  on pure functions.
+- QML obeys the [design system](docs/design-system.md#writing-qml).
+- Each source file (Rust, QML, scripts, workflows, qrc) starts with
+  `SPDX-License-Identifier: GPL-3.0-or-later` (ADR 0002).
+- The one exception is `tools/blender/sport_skies.py`. It is GPL-3.0-only
+  and has the Qt copyright notice (ADR 0016).
 
 ### Asset licensing
 
-- The common assets under `assets/replay/authored/` are MIT (ADR 0002)
-  because the owner holds their copyright and their provenance is clean, not
-  because a script generated them. The scripts that make them stay GPL.
-- The one exception is ADR 0021's athlete. Its two modelled files
-  (`rowplay-athlete.blend` and `.glb`) are `MIT AND CC0-1.0`: a CC0
-  anatomical base with MIT RowPlay modifications. The unchanged approved
-  source snapshot under `authored/sources/` is `CC0-1.0`. No other source
-  is authorized.
-- Each asset gets a row in `ASSET_PROVENANCE.md` with its licence, which
-  the asset tests check: MIT, except those three files, whose rows carry
-  the licences above.
-- Record there every input taken from elsewhere, with its source and
-  licence, and keep any attribution it requires. An input is anything the
-  asset takes from outside: a web constant, a vendored pack's names or
-  dimensions, a mesh it is measured against.
+ADR 0002 and ADR 0021 give the licences of the assets.
+
+- Give each asset a row in `ASSET_PROVENANCE.md` with its licence. The
+  asset tests examine the rows.
+- Record there each input from a different source, with its source and
+  licence, and keep the attribution that it requires. An input is, for
+  example, a constant from the web, a name or dimension from a vendored
+  pack, or a reference mesh.
 
 ## Internationalisation
 
-The catalogues and their editing rules are in
-[i18n/README.md](i18n/README.md); access keys are in the
-[design system](docs/design-system.md#access-keys). Also:
+[i18n/README.md](i18n/README.md) gives the catalogues and their rules. The
+[design system](docs/design-system.md#access-keys) gives the access keys.
 
-- Every `Tr.t("…")` id in `qml/` exists in the catalogues.
-- Concept2, RowErg, SkiErg and BikeErg are Concept2 trademarks and stay
-  untranslated in every language.
-- The language preference drives `Qt.uiLanguage`, and
-  `QQmlApplicationEngine` reloads the catalogues live.
-- Qt's own strings follow the same switch (#80, ADR 0013): `build.rs`
-  compiles each `qml_<lang>.qm` with a dependency on Qt's
-  `qtbase_<lang>.qm`, embedded beside it, plus the macOS application menu's
-  Settings title from `crates/rowplay-app/src/macos_app_menu.rs`. That
-  title is Qt's `MAC_APPLICATION_MENU` context, not a `Tr.t` id, so it
-  lives outside `i18n/`; the QML gate checks it.
+- Each `Tr.t("…")` id in `qml/` must be in the catalogues.
+- Do not translate Concept2, RowErg, SkiErg and BikeErg. They are Concept2
+  trademarks.
+- The Qt strings follow the same language (ADR 0013).
+- The Settings title of the macOS application menu is in
+  `crates/rowplay-app/src/macos_app_menu.rs`, not in `i18n/`. It is in the
+  Qt `MAC_APPLICATION_MENU` context and is not a `Tr.t` id. The QML gate
+  examines it.
 
 ## Documentation
 
-A pull request is not ready while its documentation is missing or out of
-date. These are must-fix review findings:
+A pull request is not ready if its documentation is missing or not
+correct. A reviewer must reject it. Update these documents:
 
-- `docs/roadmap.md` for the status of the work, including its open steps;
-- `docs/qt-bridges-notes.md` for any bridge friction;
-- an ADR under `docs/decisions/` for any architectural decision;
-- the provenance files for any vendored asset or fixture.
+- `docs/roadmap.md`, for the open work.
+- `docs/qt-bridges-notes.md`, for each problem with the bridge.
+- An ADR in `docs/decisions/`, for each architectural decision.
+- The provenance files, for each vendored asset or fixture.
 
-Also must-fix: a weakened [privacy invariant](docs/architecture.md#privacy-and-security-invariants),
-new C++, or a runtime-downloaded asset.
+A reviewer must also reject:
+
+- A weaker
+  [privacy invariant](docs/architecture.md#privacy-and-security-invariants).
+- New C++.
+- An asset that the application downloads at run time.
 
 ## Pull requests
 
 ### Checklist
 
-1. `cargo fmt --all -- --check` passes.
-2. `cargo clippy --all-targets -- -D warnings` passes (with `--workspace`
-   where Qt is installed).
-3. `cargo test --workspace` passes, or `cargo test && cargo test -p
-   rowplay-app`, which runs the same tests (state which crates ran if Qt
-   was unavailable).
-4. `git diff --check` passes.
-5. The app builds wherever Qt is available; for QML / 3D changes link the
-   CI run whose artifacts hold the captures.
-6. The pull request lists scope, validation commands with results,
-   toolchain versions, what was deferred, known gaps and every Qt Bridges
-   issue hit.
+Fill in the
+[pull request template](.github/pull_request_template.md). Its checklist
+must pass, and each of its sections must have the results.
 
 ### Commits and descriptions
 
-- One pull request per phase; commits scoped per logical step with subjects
-  in the form `feat: Phase 1 - Core parity foundation`.
-- Descriptions link; they don't quote commit SHAs. A restack rewrites every
-  SHA in a stack. Link to branches or compare views, name commits by
-  subject, and give evidence as links to the CI run or its artifacts.
-  Update a description only when its facts change.
-- GitHub treats `close` / `fix` / `resolve` in any tense, followed by an
-  issue reference, as closing that issue, in commit bodies and descriptions
-  alike, in prose, quotation and backticks included. When an issue must
+- Make each commit one logical step. Write the subject in the form
+  `<type>: <topic> - <summary>`, for example
+  `feat: surroundings - a tree line on the far bank`.
+- Do not write commit SHAs in a description, because a restack changes
+  them. Link to branches or compare views, and give the subject of a
+  commit. Link to the CI run or its artifacts as evidence.
+- Change a description only when its facts change.
+- GitHub closes an issue when `close`, `fix` or `resolve` (in all tenses)
+  comes before the issue number. This applies to commit bodies and
+  descriptions, and also to quoted text and code spans. If the issue must
   stay open, write "tracked in", "see" or "refs" before the number.
-- Batch review fixes per round: fix every finding of the round in every
-  layer it touches, then restack, validate and push once. Each push re-runs
-  CI, and in a stack it restacks every branch above.
+- Correct all the findings of one review together, in each layer that they
+  touch. Then restack, validate and push one time. Each push starts CI
+  again.
 
 ### Dependent pull request stacks
 
-Work split across several dependent pull requests uses
-[GitHub's `gh-stack` workflow](https://github.com/github/gh-stack): `gh stack
-init` / `gh stack add`, then `gh stack submit`; maintain it with `gh stack
-sync` or `gh stack rebase`, and land it with `gh stack merge`.
+Use the [`gh-stack` workflow](https://github.com/github/gh-stack) for work
+in dependent pull requests:
 
-`gh stack push` is not itself atomic. `gh stack merge` uses GitHub's atomic
-stack merge: all selected pull requests merge or none do (see the
+1. Make the stack with `gh stack init` and `gh stack add`.
+2. Submit it with `gh stack submit`.
+3. Maintain it with `gh stack sync` or `gh stack rebase`.
+4. Merge it with `gh stack merge`.
+
+`gh stack merge` is atomic: GitHub merges all the selected pull requests or
+none (see the
 [GitHub stack reference](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests)).
-Branch protections, required reviews and required checks still apply to
-each selected pull request against the stack base. Do not land a stack by
-hand (merge the parent, rebase the child, wait for CI, merge the child).
-Ordinary changes with two commits need not become a stack.
+`gh stack push` is not atomic. The branch protections, the required reviews
+and the required checks apply to each selected pull request.
+
+Do not merge a stack manually, one pull request after the other. A change
+with two commits does not have to be a stack.

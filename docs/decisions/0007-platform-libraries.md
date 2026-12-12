@@ -1,119 +1,131 @@
 # ADR 0007 — Platform libraries and the dependency rule
 
-Status: accepted (2026-09-12); amended 2026-12-11 (the dependency rule)
+Status: accepted
 
 ## Context
 
-Phase 3 gives `rowplay-platform` its production implementations: an HTTP client
-for the Concept2 Logbook, an OS-keychain token store, a local workout cache and
-a preferences file. ADR 0006 fixed the layering (`app → platform → core`) but
-left the external crates open. The constraints were:
+`rowplay-platform` has the production services: the Concept2 Logbook client,
+the token store in the OS keychain, the workout cache and the preferences
+file. ADR 0006 sets the crate layers. These constraints apply:
 
-- no Qt, and **no tokio**: the app is a Qt event loop, not an async runtime, and
-  a second reactor inside a Qt process is a liability;
-- the token must never leave the OS credential store, and never reach another
-  host over a redirect;
-- the MSRV when this decision was made was 1.87 (1.88 later, for qtbridge
-  0.3), and CI runs Ubuntu, macOS
-  and Windows.
+- No Qt and no tokio. The application runs a Qt event loop. A second
+  reactor in a Qt process is a risk.
+- The token stays in the OS credential store. A redirect must not send it
+  to a different host.
+- CI builds on Linux, macOS and Windows.
 
 ## Decision
 
-Four crates, all in `rowplay-platform` only:
+`rowplay-platform` uses these I/O crates. No other crate uses them.
 
-| Crate | Version | Role | Why this one |
+| Crate | Version and features | Function | Reason |
 | --- | --- | --- | --- |
-| `ureq` | `3.4.1`, `default-features = false`, `features = ["rustls"]` | blocking Concept2 client | Blocking I/O is what a Qt worker thread wants; `rustls` avoids an OpenSSL build dependency on every platform; `cookies`, `json`, `charset` and the proxy features stay off because the client needs none of them. Its `max_redirects(0)` plus our own redirect policy is what makes the token-leak rules ours. |
-| `keyring` | `3.6.3`, `default-features = false`, features `apple-native`, `windows-native`, `sync-secret-service`, `crypto-rust` | Concept2 token store | keyring 4 requires Rust 1.88, above the MSRV at the time of this decision. The later qtbridge 0.3 MSRV increase does not upgrade keyring. keyring 3's backends are `cfg`-gated dependencies, so naming all three in one declaration is safe on every target. It has **no default features**: without one it silently substitutes an in-memory mock store, which would lose the token on quit, so `the_default_credential_store_is_not_the_mock` fails the build's tests if the features are ever dropped. `crypto-rust` encrypts secrets in transit over the session bus without pulling OpenSSL. |
-| `rusqlite` | `0.40.2`, `features = ["bundled"]` | workout cache | The only mature Rust SQLite binding, and `bundled` compiles SQLite itself so Windows and macOS CI need no system library or `sqlite3` headers. |
-| `directories` | `6.0.0` | data/config paths | Follows each platform's convention (XDG, `Library/Application Support`, `%APPDATA%`) instead of hard-coding one. |
+| `ureq` | `3.4.1`, no default features, `rustls` | Concept2 client | A Qt worker thread uses blocking I/O. `rustls` makes an OpenSSL build unnecessary. The client needs no `cookies`, `json`, `charset` or proxy feature. `max_redirects(0)` with the redirect policy of the project prevents a token leak. |
+| `keyring` | `3.6.3`, no default features, `apple-native`, `windows-native`, `sync-secret-service`, `crypto-rust` | token store | The three store features select the native store of each platform: Keychain Services, the Credential Manager and the Secret Service. Without them, keyring uses a store in memory that loses the token at exit. `the_default_credential_store_is_not_the_mock` fails if the features are missing. `crypto-rust` encrypts the secrets on the session bus without OpenSSL. |
+| `rusqlite` | `0.40.2`, `bundled` | workout cache | `bundled` compiles SQLite, thus no platform must have a system library or headers. |
+| `directories` | `6.0.0` | data and configuration paths | It obeys the convention of each platform: XDG, `Library/Application Support` and `%APPDATA%`. |
 
-Supporting choices:
+Other choices:
 
-- `tempfile` writes the preferences file's temporary (a unique name in the
-  same directory, `0600` on Unix, removed if the write fails) before it is
-  renamed over the file; the tests use its throwaway directories.
-- `serde_json` moves from `rowplay-core`'s dev-dependencies to its dependencies,
-  because the Concept2 mapper's contract is "byte slices in, core models out".
-  When this ADR was first written no other crate was added to core; the
-  amendment below lets core take pure libraries too.
-- `chrono` also gains a `rowplay-platform` dependency edge (it was already a
-  workspace dependency used by core) for the sync timestamps.
-- **`url`** parses the client's URLs and resolves a redirect's `Location`
-  (the WHATWG URL Standard). This ADR first kept it out for the size of its
-  tree (`idna` → ICU4X) and used a hand-written parser; under the dependency
-  rule below size is not a reason. The redirect policy stays ours, because it
-  is a policy, not a parser: before `url` resolves a `Location`, `HttpUri`
-  refuses whitespace, control characters, backslashes, at-signs and `..`
-  segments (plain or percent-encoded), and after it a resolved path with an
-  interior `//`; `redirect_target` then fails closed on anything not
-  same-origin and secure (loopback excepted).
+- `tempfile` writes the preferences to a temporary file in the same folder
+  (a unique name, `0600` on Unix), then renames it over the file. The tests
+  use its temporary folders.
+- `serde_json` is a dependency of `rowplay-core`, because the Concept2
+  mapper gets byte slices and gives core models.
+- `rowplay-platform` uses `chrono` for the sync timestamps.
+- `url` parses the URLs of the client and resolves the `Location` of a
+  redirect (the WHATWG URL Standard). The redirect policy stays ours,
+  because it is a policy and not a parser:
+  - Before `url` resolves a `Location`, `HttpUri` refuses white space,
+    control characters, backslashes, at signs, a scheme with no `//` and
+    `..` segments (plain or percent-encoded).
+  - After the resolve, it refuses a path with an interior `//`.
+  - `redirect_target` then refuses each target that is not same-origin and
+    secure. Loopback is the exception.
 
-## The dependency rule (amendment of 2026-12-11)
+## The dependency rule
 
-The owner's rule, for every crate in the workspace and for the tools: **prefer
-a maintained, well-established, well-tested library to code we write
-ourselves.** Code we maintain alone gets only our own review; a widely used
-library gets everyone's. Dependency weight, compile time and the number of
-crates in `Cargo.lock` are not, by themselves, reasons to hand-write
-something.
+This rule applies to each crate of the workspace and to the tools: use a
+maintained, established and tested library before you write the code. Code
+that only this project maintains gets only this project's review. The size
+of a dependency, the compile time and the number of crates in `Cargo.lock`
+are not reasons to write the code.
 
-1. A library qualifies when it is widely used (its downloads and reverse
-   dependencies show it), maintained (a release in about the last year, or a
-   stable format that needs none), carries a licence compatible with
-   GPL-3.0-or-later, and builds on the workspace MSRV.
-2. `rowplay-core` takes such crates too, on top of `serde`, `serde_json`,
-   `regex`, `chrono` and `chrono-tz`, when the crate is pure: no file or
-   network I/O, no Qt, no clock reads (the clock stays behind
-   `datetime::now_*`), no global state. A crate whose I/O sits behind a
-   feature is used with that feature off. Core's own rules still sit on top:
-   input length is bounded before a crate sees it, and its errors are mapped to
-   core's typed errors. One recorded exception: `fitparser` (rival FIT files)
-   turns FIT timestamps into `chrono` local date-times, which reads the
-   host's time-zone setting. Core keeps only the instant, which that setting
-   cannot change; the alternative, decoding raw messages and scaling the
-   fields ourselves, would hand-write part of the FIT profile again.
-3. The tools follow the same rule: Python in `tools/` uses what its
-   environment already ships (NumPy inside Blender), and QML uses Qt's own
-   types and controls before a component of ours.
-4. Hand-written code stays only with a reason recorded beside it (in a
-   comment, its ADR or the roadmap section below):
-   - no qualifying library builds on the MSRV (raise the MSRV in its own pull
-     request rather than hand-write the feature, when the owner agrees);
-   - the output is a contract that a library would change, and the owner has
-     not accepted the change (pinned figures, byte-pinned assets, the i18n
-     placeholder form);
-   - the code is a boundary for untrusted input and the library is looser than
-     the boundary needs, in a way a check around it cannot close;
-   - nothing does the job.
-5. Each replacement lands in its own pull request, keeps the existing tests
-   (they become the library's acceptance tests), and states in its
-   description every output that changed.
-6. When a library replaces hand-written code, the library's behaviour becomes
-   the project's behaviour. Don't hand-write code to reproduce the old
-   implementation's quirks, leniency or strictness for the sake of preserving
-   existing behaviour. Keep old behaviour only where correctness, security or
-   data integrity requires it, and record every output that changes.
+1. A library is acceptable if:
+   - many projects use it (its downloads and reverse dependencies show
+     this);
+   - it is maintained (a release in approximately the last year, or a
+     stable format that needs no release);
+   - its licence is compatible with GPL-3.0-or-later;
+   - it builds on the MSRV of the workspace.
+2. `rowplay-core` can use such a crate, in addition to `serde`,
+   `serde_json`, `regex`, `chrono` and `chrono-tz`, if the crate has no
+   file or network I/O, no Qt, no clock read and no global state. The clock
+   stays behind `datetime::now_*`. If the I/O of a crate is behind a
+   feature, core uses the crate with that feature off.
+   - Core bounds the input length before a crate gets the input, and it
+     maps the errors of the crate to its own typed errors.
+   - Exception: `fitparser` changes FIT timestamps into `chrono` local
+     date-times, which read the time zone of the host. Core keeps only the
+     instant, which the time zone does not change. The alternative is to
+     write part of the FIT profile again.
+3. The tools obey the same rule. Python in `tools/` uses what its
+   environment supplies (NumPy in Blender). QML uses the types and controls
+   of Qt before a component of the project.
+4. Code that the project writes stays only with a reason. Record the reason
+   in a comment, in its ADR or in the list
+   [below](#hand-written-code-that-stays). These are the permitted reasons:
+   - No acceptable library builds on the MSRV. If the owner agrees, raise
+     the MSRV in a separate pull request.
+   - The output is a contract that a library changes, and the owner did not
+     accept the change. Examples: pinned values, byte-pinned assets and the
+     placeholder form of the catalogues.
+   - The code is a boundary for input that is not trusted, and the library
+     accepts more than the boundary permits. A check around the library
+     cannot close the gap.
+   - No library does the work.
+5. Put each replacement in a separate pull request. Keep the tests, which
+   then become the acceptance tests of the library. In the description,
+   give each output that changes.
+6. When a library replaces code of the project, the behaviour of the
+   library becomes the behaviour of the project. Do not write code that
+   copies the old behaviour. Keep old behaviour only if correctness,
+   security or data integrity makes it necessary, and record each output
+   that changes.
+
+### Hand-written code that stays
+
+- **Log rotation** (`rowplay-platform::logging`). `file-rotate` counts its
+  own writes and not the file length, splits a line between two files,
+  panics when a rolled file exists and has no fallback when Windows refuses
+  a rename. `flexi_logger` builds on the MSRV and is not examined yet.
+- **Date names and patterns** (`rowplay-viewmodel::dates`). They give the
+  `Intl.DateTimeFormat` output that the web goldens pin. ICU4X gives
+  different strings for the same dates.
+- **Accessor readers** (`rowplay-viewmodel::replay::glb`). The gltf-rs
+  readers do unchecked arithmetic on counts and offsets from the file.
+- **`rowplay_core::num`, `formatting` and the `demo` generator.** Their
+  output is the web output. Their unit tests pin selected web values. No
+  fixture pins all of their output.
+- **The i18n placeholders and `Tr.t`.** `i18n/README.md` fixes the
+  catalogue format.
+- **`ChartUtils.niceInterval`.** The automatic interval of Qt Graphs does not
+  give the ticks of the chart.
 
 ## Consequences
 
-- Linux builds need the Secret Service client library (`libdbus-1-dev` plus
-  `pkg-config`, or `dbus-devel`/`pkgconf` on RHEL) for `libdbus-sys`. CI installs
-  it in the Qt-free job and in the Linux app job; macOS and Windows
-  need nothing extra.
-- Tests that touch the OS keychain are opt-in via `ROWPLAY_KEYRING_TESTS=1`,
-  because CI has no Secret Service and macOS prompts. Everything else uses the
-  in-memory mock, and no default-run test opens a socket: the HTTP rules are
-  tested against a local `TcpListener`.
-- keyring's version, like `qtbridge`'s, is a deliberate pin: bumping it means
-  re-checking the backend features and the mock-store guard.
-- `ureq`'s transport errors are reduced to a static class before they reach a
-  `Concept2Error`, so no error string can carry request detail. That costs some
-  diagnostic detail; it is the right trade for a client that holds a bearer
-  token.
-- Platform's I/O crates stay out of `rowplay-core`. Core's pure crates build
-  on the MSRV like everything else, so the parity test oracle keeps building
-  with the minimum toolchain.
-- Every hand-written routine a library could replace is either replaced or
-  listed, with its reason, in the roadmap section "Delegating to established
-  libraries".
+- On Linux, the build needs the Secret Service client library for
+  `libdbus-sys`: `libdbus-1-dev` and `pkg-config` (`dbus-devel` and
+  `pkgconf` on RHEL). CI installs it in the Qt-free job and in the Linux
+  application job. macOS and Windows need no system library.
+- Tests that use the keychain run only with `ROWPLAY_KEYRING_TESTS=1`. CI
+  has no Secret Service, and macOS shows a prompt.
+- No default test opens a socket to a different host. The tests of the HTTP
+  rules use a local `TcpListener`.
+- Before you change the `keyring` version, examine the store features and
+  the guard against the store in memory.
+- The client changes each `ureq` transport error to a static class before
+  it makes a `Concept2Error`. Thus no error text can contain request data.
+  The cost is less diagnostic data.
+- The I/O crates of `rowplay-platform` stay out of `rowplay-core`. The pure
+  crates of core build on the MSRV, as all other code does.

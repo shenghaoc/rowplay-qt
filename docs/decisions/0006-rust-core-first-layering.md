@@ -1,39 +1,34 @@
 # ADR 0006 — Rust core first: app → platform → core
 
-Status: accepted (2026-09-11)
+Status: accepted
 
 ## Context
 
-rowplay-studio's Core / Platform / Studio split kept its domain logic
-cross-platform and testable on Linux while the UI stayed macOS-only. rowplay-qt
-needs the same discipline: Qt Bridges is a beta, Qt is heavy to install in CI,
-and parity fixtures are the test oracle.
+Qt Bridges is a beta, and a Qt installation makes CI slow. The fixtures in
+`tests/fixtures/` are the test oracle. Thus the domain logic must build and
+run its tests without Qt. rowplay-studio has the same layers for the same
+reason.
 
 ## Decision
 
-Cargo workspace with dependency direction **app → platform → core**:
+The repository is a Cargo workspace. A crate depends only on the crates
+below it in this table.
 
-| Crate | Depends on Qt? | Contents |
+| Crate | Uses Qt | Contents |
 | --- | --- | --- |
-| `rowplay-core` | no | pure domain: models, formatting, datetime, pace input, privacy, analytics, PBs, predictor, workout query, tags, demo library; later the replay engine, motion, motion graph, ghost pick, race gap/result, rival parsers, stroke pose, quality budgets, perf governor. No I/O beyond parsing byte slices. |
-| `rowplay-platform` | no | services behind traits with mock implementations: `TokenStore` (keyring), `WorkoutCache` (rusqlite), `Concept2Client`, `PreferencesStore`, library loading, log sinks. |
-| `rowplay-app` | yes | the binary: qtbridge backend objects, QML shell, Qt Quick 3D replay, Qt Graphs charts. |
-| `rowplay-fixtures` | no (dev only) | loader for the golden parity fixtures under `tests/fixtures/`. |
+| `rowplay-app` | yes | The binary: `qtbridge` objects, the QML shell, the Qt Quick 3D replay and the Qt Graphs charts. |
+| `rowplay-viewmodel` | no | The logic of the user interface: filters, sort orders, chart series, display text and the replay data. |
+| `rowplay-platform` | no | Services behind traits, each with a mock: `TokenStore`, `WorkoutCache`, `Concept2Client`, `PreferencesStore`, the library load and the log sinks. |
+| `rowplay-core` | no | The domain: models, formats, analytics, the replay engine and the demo library. Its only input and output is the parse of byte slices. |
+| `rowplay-fixtures` | no | The loader for the fixtures in `tests/fixtures/`. For development only. |
 
-- Everything testable without Qt lives in `core` or `platform` and runs on
-  every CI push; the app builds on a three-OS matrix.
-- Privacy invariants from Studio carry over: tokens only in the OS keychain
-  via `keyring` (never in files, logs, fixtures or preferences); all logging of
-  user data goes through `rowplay_core::privacy::redact`; parsers bound input
-  length; share/export strips hardware-identifying metadata.
-- Demo mode is first-class: `rowplay_core::demo` reproduces the web app's
-  deterministic seeded workouts so the app is fully explorable without a
-  Concept2 token.
+- All code that tests can examine without Qt is in a crate that does not
+  use Qt.
+- [docs/architecture.md](../architecture.md) gives the rules of each layer,
+  the privacy invariants and demo mode.
 
 ## Consequences
 
-- Every helper has tests with a stated tolerance, whose expectations come
-  from hand arithmetic, an invariant, a fixture under `tests/fixtures/` or a
-  suite read from prior art (ADR 0024).
-- `cargo build` / `cargo test` at the workspace root default to the Qt-free
-  crates (`default-members`); `--workspace` or `-p rowplay-app` needs Qt.
+- `cargo build` and `cargo test` at the workspace root use the crates
+  without Qt (`default-members`). `--workspace` and `-p rowplay-app` must
+  have Qt.

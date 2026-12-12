@@ -17,7 +17,7 @@
 //!
 //! **The closure's frame.** The body solver puts the hand's channel centre
 //! on the hand target and its thumb-ward curl axis along the equipment's
-//! thumb-ward shaft ([`super::grip::grip_frames`]), so in the equipment's
+//! thumb-ward shaft (`super::grip::grip_frames`), so in the equipment's
 //! frame the closure's axis is the line through the hand target along that
 //! shaft: the RowErg's handle line `ROW_INBOARD_CONTACT` in from the pivot
 //! and `ROW_GRIP_DROP` below it, toward the handle's end; the SkiErg pole's

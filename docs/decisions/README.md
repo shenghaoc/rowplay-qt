@@ -1,33 +1,43 @@
 # Architecture decision records
 
-Numbered. ADRs are kept current: when a decision changes, its ADR is edited
-to state it, and git history is the record of what it said before. Format:
-context, decision, consequences.
+An architecture decision record (ADR) gives one decision of the project.
+
+## Rules
+
+- An ADR describes the decision that is in force.
+- When a decision changes, change its ADR in place. An ADR contains no
+  amendment history. Git history is the record of the earlier text.
+- An ADR has these sections: Status, Context, Decision, Consequences. Add
+  Alternatives if they explain the decision.
+- An ADR keeps its number and its file name. Code comments refer to an ADR
+  by its number.
+- If a later ADR replaces all of an ADR, delete the ADR and its row in the
+  index. Do not use its number again.
+
+## Index
 
 | ADR | Decision |
 | --- | --- |
-| [0001](0001-rust-core-with-qt-bridges-and-qt-quick-3d.md) | Rust for all logic; Qt Bridges for Rust to QML; Qt Quick 3D and Qt Graphs; Qt 6.12; no C++ |
-| [0002](0002-gpl-3-licence-and-asset-provenance.md) | GPL-3.0-or-later, SPDX headers, asset provenance; common RowPlay-family assets we author are MIT, their tooling GPL |
-| [0003](0003-gltf-runtime-assets-authored-in-blender.md) | glTF 2.0 `.glb` is the only runtime 3D format; Blender authors; no USDZ |
-| [0004](0004-procedural-sky-image-based-lighting.md) | Procedural sky radiance for IBL; no downloaded, imported or scanned HDRI |
-| [0005](0005-bake-venues-do-not-port-the-environment-builder.md) | Venues are baked `.glb` assets; the runtime generates no venue geometry |
-| [0006](0006-rust-core-first-layering.md) | Rust core first: app → platform → core, nothing testable depends on Qt |
-| [0007](0007-platform-libraries.md) | Platform libraries: `ureq` (rustls, blocking), `keyring` 3 with explicit native backends, `rusqlite` (bundled), `directories`, `url` under our own redirect policy; no tokio. The dependency rule (amendment of 2026-12-11): prefer a maintained, well-established library to hand-written code in every crate, core included when the crate is pure; hand-written code stays only with a recorded reason |
-| [0008](0008-balsam-components-not-runtimeloader.md) | Replay packs converted by `balsam` into QML components in every build; `RuntimeLoader` is not used (supersedes the development-time loader consequence of 0003); the V3 pack and the athlete embedded for the metadata Rust reads at start-up |
-| [0009](0009-vendored-assets-stay-in-plain-git.md) | Vendored assets stay as plain Git blobs; a 50 MB tripwire under `assets/replay/` forces a deliberate revisit before Phase 6 venues |
-| [0011](0011-venue-assets-stay-in-plain-git.md) | Venues stay in plain Git; the ADR 0009 ceiling is raised to 100 MB on measured sizes |
-| [0012](0012-packaging-route.md) | Packaging: `macdeployqt` bundle + DMG, `windeployqt` + Inno Setup (per-user; installer and zip carry an app-local VC++ runtime), `linuxdeploy` AppImage; launch-checked release bundles; ad-hoc signing by default; draft releases on `v*` tags; Flatpak deferred |
-| [0013](0013-cross-platform-design-system.md) | One design system of our own on every OS, on Qt Quick Controls Basic and `Theme.qml` tokens (neutral AA ramps, system-font scale, system accent, high-contrast variant), plus a thin platform-behaviour layer (StandardKey shortcuts, native macOS menu bar, platform dialog order) |
-| [0014](0014-distribution-on-linux-macos-and-windows.md) | Distribution on Linux, macOS and Windows (supersedes the Linux-only policy recorded after 0012); Windows ships CI-verified only; signing and notarisation are open decisions |
-| [0015](0015-native-qt-styles.md) | Native Qt styles for standard controls (macOS, Windows, Fusion; no forced style), our identity in the content (charts, metric colours, tiles, replay and HUD); surfaces and text from the system palette, fitted to the contrast floors (supersedes 0013's control layer) |
-| [0016](0016-authored-overcast-lighting.md) | Script-generated, prefiltered skies permitted; Direction C rowing and blue-hour companion; stationary course cues, unchanged replay mechanics; procedural assets from reviewed scripts, modelled assets from a reviewed `.blend` plus a deterministic export and validation script; outputs and `.blend` sources MIT, tooling GPL; the authored rowing environment replaces the baked venue's rowing land and vegetation round the basin, and the authored course dressing its structures and island; the rowing sky is drawn by Qt's `SkyMaterial` from a shader; the SkiErg and BikeErg skies are Qt's procedural sky, baked; placements are Qt instance tables |
-| [0017](0017-athlete-contact-truth-and-hero-fit.md) | Athlete restored to Blender Phase 5: #130 first, contact-truth audit, owner decision before refinement/replacement; Phase 6 hero fit, Phase 7 water polish (supersedes only ADR 0016’s dropped-rower and budget-exemption consequence) |
-| [0018](0018-plasma-integration-through-qt-and-freedesktop.md) | Plasma integration through Qt and freedesktop: the portable AppImage keeps Fusion (bundled `org.kde.desktop` rejected), the accent by Qt's palette rules (an unset accent is the highlight), contrast as Qt reports it, standard action icons from the theme with our SVGs as fallback, the desktop entry named at start-up; Kirigami, KConfig, KI18n, KIO, tray and MPRIS not adopted (refines 0015's Linux decisions 5 and 6) |
-| [0019](0019-access-keys-on-windows-and-linux.md) | Access keys on Windows and Linux: per-language letters in `desktop.mnemonic.*` ids, `Tr.m` (plain text on macOS), the style's own strip, underline and Alt+letter binding; dialog buttons underline only while Alt is held, menus and zh / ja keep Qt's underline; one letter per context per language (refines 0015's decision 2) |
-| [0020](0020-venues-vendored-rowplay-code-is-read-not-run.md) | rowplay's code is read, never run: no Node tooling, no fixtures recorded from running the web, `i18n/*.ts` maintained directly; venues are vendored assets with no in-repo generator, pinned by the asset tests' hashes and drawn through the QML components and instance tables `build.rs` writes from their contracts; a native builder is future work |
-| [0021](0021-reviewed-cc0-athlete-source.md) | Owner accepts Route 3A and a 60k target / 75k ceiling; permit only the exact reviewed Human Base Meshes v1.4.1 male snapshot as the replacement athlete's modelled-source input (narrow exception to ADR 0002); CC0 base + MIT RowPlay modifications, GPL tooling |
-| [0022](0022-athlete-posed-in-rust.md) | The athlete is posed in Rust from its own proportions: no motion clips, except the SkiErg's reference strokes, which Rust samples and Qt never plays (amendment of 2026-12-10); trunk mapped through bone roles, analytic two-bone IK with poles and joint limits, the grip closure; stateless; the GLB is the athlete, with the roles in its joint names and the measured constants in its `extras`; the motion adapts to the athlete's measured reach (derived from the web hero's, not fitted): RowErg arm authority on its own bones, BikeErg hip hinge bounded at a 40° torso |
-| [0023](0023-frame-grows-for-pose-driven-channels.md) | **Superseded by 0025; a draft, never accepted:** the replay frame gains a channel block after the equipment block for pose-driven scalars computed in Rust and applied by Qt; its one use is corrective shape weights (up to +4, morph targets). Decided after the SkiErg pull and the clavicle share are built, on the compression that remains. The hand opening it first carried was dropped, and the clavicle share was accepted separately (owner, 2026-12-08; the [Layer C design](../blender-phase5-layer-c-design.md)) |
-| [0024](0024-rust-and-qt-native-data-formats.md) | rowplay-qt is the lead implementation: rowplay and rowplay-studio are prior art read when useful, not authorities. Formats are Rust's and Qt's: Rust computes what it consumes from the embedded assets at start-up (a table from `build.rs` past ~20 ms), what only QML consumes lives in the asset or in QML properties, numbers cross the bridge as numeric lists |
-| [0025](0025-deformation-block-in-the-frame.md) | The athlete's contract carries deformation: the frame gains a 16-float block after the equipment block (241 floats) for eight corrective shape weights and two shoulder half-angle helpers' rotations, computed in Rust and assigned by QML; shapes are position-only sparse morph targets on all eight skin primitives, and Qt drives each from one weight (the model's first eight targets); a shape's weight follows its joint toward the key pose stored with it, and a helper turns half of the way with its upper arm; eight shapes is all Qt 6.11 draws (supersedes the draft 0023) |
-| [0026](0026-an-outfit-per-sport-on-one-mesh.md) | An outfit per sport on one mesh: a sleeveless suit (RowErg), a cross-country race suit with gloves and a headband (SkiErg), a short-sleeved jersey and bib shorts (BikeErg); eight outfit regions are eight more GLB materials and primitives with no material at run time, each drawn with the role material `OutfitRegion::role` gives for the sport, bound by `build.rs` to the component's `sport`; the eight roles and their palette colours are unchanged, and the ghost's rule stays by role in every sport; the sixteen primitives cost under 0.1 ms of GPU time on the Mac (amends 0025's decision 7: sixteen primitives) |
+| [0001](0001-rust-core-with-qt-bridges-and-qt-quick-3d.md) | Rust implements all logic. Qt Bridges for Rust exposes it to QML. Qt Quick 3D and Qt Graphs render. No C++. |
+| [0002](0002-gpl-3-licence-and-asset-provenance.md) | GPL-3.0-or-later, SPDX headers and recorded asset provenance. Common assets of the RowPlay projects are MIT. |
+| [0003](0003-gltf-runtime-assets-authored-in-blender.md) | glTF 2.0 `.glb` is the only runtime 3D format. Blender is the authoring tool. No USDZ. |
+| [0004](0004-procedural-sky-image-based-lighting.md) | The sky radiance is procedural. No HDRI that is downloaded, imported or scanned. |
+| [0005](0005-bake-venues-do-not-port-the-environment-builder.md) | The venues are baked `.glb` assets. The runtime generates no venue geometry. |
+| [0006](0006-rust-core-first-layering.md) | The crate layers are app, platform and core. No code that tests can examine depends on Qt. |
+| [0007](0007-platform-libraries.md) | The platform libraries are `ureq` (rustls, blocking), `keyring`, `rusqlite` (bundled), `directories` and `url` under our redirect policy. No tokio. The dependency rule: use a maintained library before you write the code. |
+| [0008](0008-balsam-components-not-runtimeloader.md) | `balsam` converts the replay packs to QML components in each build. No code uses `RuntimeLoader`. |
+| [0011](0011-venue-assets-stay-in-plain-git.md) | Vendored assets stay in plain Git, without Git LFS. The ceiling for `assets/replay/` is 100 MiB. |
+| [0012](0012-packaging-route.md) | Packaging with `macdeployqt`, `windeployqt` and Inno Setup, and `linuxdeploy`. Each package has a launch check. Releases are drafts. |
+| [0013](0013-cross-platform-design-system.md) | One design system on `Theme.qml` tokens, with a thin layer for platform behaviour. ADR 0015 replaces its control layer. |
+| [0014](0014-distribution-on-linux-macos-and-windows.md) | Distribution on Linux, macOS and Windows. Windows builds are verified by CI only. Signing and notarisation are not decided. |
+| [0015](0015-native-qt-styles.md) | Native Qt styles for the standard controls. The identity of the application is in the content. Surfaces and text come from the system palette. |
+| [0016](0016-authored-overcast-lighting.md) | The authored rowing environment, course dressing, lighting and skies. Skies that reviewed scripts generate are permitted. Outputs are MIT, and tooling is GPL. |
+| [0017](0017-athlete-contact-truth-and-hero-fit.md) | Athlete contact truth and hero fit: the contacts of the athlete with the equipment, and the fit of the athlete to the boat. |
+| [0018](0018-plasma-integration-through-qt-and-freedesktop.md) | Plasma integration through Qt and freedesktop. The AppImage keeps Fusion. Kirigami and the KDE frameworks are not used. |
+| [0019](0019-access-keys-on-windows-and-linux.md) | Access keys on Windows and Linux: one letter for each context and language, in `desktop.mnemonic.*` ids through `Tr.m`. |
+| [0020](0020-venues-vendored-rowplay-code-is-read-not-run.md) | The code of rowplay is read, not run. The venues are vendored assets with no generator in the repository. |
+| [0021](0021-reviewed-cc0-athlete-source.md) | The one permitted modelled source of the athlete is the reviewed Human Base Meshes v1.4.1 male snapshot (CC0). |
+| [0022](0022-athlete-posed-in-rust.md) | Rust poses the athlete from its own proportions. No motion clips, except the SkiErg reference strokes, which Rust samples. |
+| [0024](0024-rust-and-qt-native-data-formats.md) | rowplay-qt is the lead implementation, and rowplay and rowplay-studio are prior art. The data formats are those of Rust and Qt. Numbers cross the bridge as numeric lists. |
+| [0025](0025-deformation-block-in-the-frame.md) | The replay frame has a block of 16 floats for deformation. Rust computes it and QML assigns it. |
+| [0026](0026-an-outfit-per-sport-on-one-mesh.md) | An outfit for each sport on one mesh. Eight outfit regions are eight more primitives, each drawn with the role material that Rust gives for the sport. |

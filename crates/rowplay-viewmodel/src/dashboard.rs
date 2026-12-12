@@ -34,7 +34,7 @@ pub struct MetricTile {
     pub value_text: String,
     /// Semantic colour.
     pub role: ColorRole,
-    /// Screen-reader text: "<value> <label-source>" is composed in QML from
+    /// Screen-reader text: `"<value> <label-source>"` is composed in QML from
     /// the translated label; this is the value half plus context.
     pub accessible_value: String,
 }

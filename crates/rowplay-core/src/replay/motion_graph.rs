@@ -2,7 +2,7 @@
 //! The shared authored motion graph (web `replay/motionGraph.ts`).
 //!
 //! `sample_motion_graph` is a deterministic function of a
-//! [`StrokePose`](crate::replay::stroke_model::StrokePose): no random state,
+//! [`StrokePose`]: no random state,
 //! no mutable globals, safe to call for the live and ghost athlete in the same
 //! frame. Every body / contact transition carries its own C2-continuous
 //! envelope; evaluation order mirrors the web module (ported by reading its
