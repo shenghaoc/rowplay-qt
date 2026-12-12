@@ -22,7 +22,7 @@ pub fn js_round(x: f64) -> f64 {
 
 /// Returns `Math.round(x * 10) / 10`.
 #[must_use]
-pub fn round1(x: f64) -> f64 {
+pub(crate) fn round1(x: f64) -> f64 {
     js_round(x * 10.0) / 10.0
 }
 
@@ -87,7 +87,7 @@ pub fn js_to_fixed(x: f64, digits: usize) -> String {
 /// Returns `String(Math.floor(x)).padStart(width, "0")` for a finite `x` that
 /// is not negative.
 #[must_use]
-pub fn pad_int(x: f64, width: usize) -> String {
+pub(crate) fn pad_int(x: f64, width: usize) -> String {
     let value = x.floor();
     if !value.is_finite() || value.abs() >= 1e15 {
         return format!("{value}");
@@ -97,7 +97,7 @@ pub fn pad_int(x: f64, width: usize) -> String {
 
 /// Returns the mean of a slice, or `0.0` if it is empty.
 #[must_use]
-pub fn avg(values: &[f64]) -> f64 {
+pub(crate) fn avg(values: &[f64]) -> f64 {
     if values.is_empty() {
         0.0
     } else {

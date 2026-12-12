@@ -18,7 +18,7 @@ static ORIGIN: OnceLock<Instant> = OnceLock::new();
 static ENABLED: OnceLock<bool> = OnceLock::new();
 
 /// Sets the clock origin of the trace. The first call wins.
-pub fn start() {
+pub(crate) fn start() {
     ORIGIN.get_or_init(Instant::now);
     if enabled() {
         let profile = if cfg!(debug_assertions) {
@@ -38,7 +38,7 @@ pub fn start() {
 }
 
 /// Returns true if `ROWPLAY_REPLAY_TRACE` is set and is not empty or `0`.
-pub fn enabled() -> bool {
+pub(crate) fn enabled() -> bool {
     *ENABLED.get_or_init(|| {
         std::env::var_os("ROWPLAY_REPLAY_TRACE")
             .is_some_and(|value| !value.is_empty() && value != "0")
@@ -52,7 +52,7 @@ fn now_ms() -> f64 {
 
 /// Writes one trace line when the trace is on. `detail` holds `key=value`
 /// pairs, or is empty.
-pub fn mark(event: &str, detail: &str) {
+pub(crate) fn mark(event: &str, detail: &str) {
     if !enabled() {
         return;
     }
@@ -66,7 +66,7 @@ pub fn mark(event: &str, detail: &str) {
 
 /// Returns the short name of the sport for a trace line.
 #[must_use]
-pub fn sport_tag(sport: Sport) -> &'static str {
+pub(crate) fn sport_tag(sport: Sport) -> &'static str {
     match sport {
         Sport::Rower => "row",
         Sport::Skierg => "ski",

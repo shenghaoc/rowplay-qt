@@ -4,8 +4,8 @@
 //! PB labels are the `distance_band` labels, which are not translated.
 
 use rowplay_core::analytics::{
-    DashboardPersonalBest, DashboardSummary, dashboard_personal_bests, dashboard_summary,
-    distance_band, recent_pace_workouts,
+    DashboardPersonalBest, DashboardSummary, dashboard_personal_bests, distance_band,
+    recent_pace_workouts,
 };
 use rowplay_core::formatting::{fmt_distance, fmt_distance_in, fmt_pace, fmt_time};
 use rowplay_core::models::{DistanceUnit, Sport, Workout};
@@ -246,52 +246,9 @@ pub fn pace_chart_sport(workouts: &[Workout], filter: Option<Sport>) -> Sport {
     best
 }
 
-/// The derived state of the dashboard.
-#[derive(Debug, Clone, PartialEq)]
-pub struct DashboardView {
-    /// Metric tiles.
-    pub tiles: Vec<MetricTile>,
-    /// Personal-best cards.
-    pub pb_cards: Vec<PbCard>,
-    /// Distance-by-sport bars.
-    pub sport_bars: Vec<SportBar>,
-    /// Recent-pace points for the selected sport.
-    pub pace_points: Vec<PacePoint>,
-    /// Pace axis domain.
-    pub pace_domain: (f64, f64),
-    /// Axis ticks as `(value, label)`.
-    pub pace_axis: Vec<(f64, String)>,
-}
-
-/// Returns the dashboard state for `workouts`, which the caller filters by
-/// sport first.
-#[must_use]
-pub fn dashboard_view(
-    workouts: &[Workout],
-    sport: Sport,
-    unit: DistanceUnit,
-    language: Language,
-    home_timezone: Option<&str>,
-) -> DashboardView {
-    let summary = dashboard_summary(workouts);
-    let pace_source = recent_pace_workouts(workouts, sport, 10)
-        .into_iter()
-        .cloned()
-        .collect::<Vec<_>>();
-    let pace_points = recent_pace_series(workouts, sport, language, home_timezone);
-    let pace_domain = recent_pace_domain(&pace_source);
-    DashboardView {
-        tiles: tiles(&summary, unit),
-        pb_cards: pb_cards(workouts, None, unit, language, home_timezone),
-        sport_bars: by_sport_series(&summary, unit),
-        pace_points,
-        pace_domain,
-        pace_axis: pace_axis_labels(pace_domain, 4),
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use rowplay_core::analytics::dashboard_summary;
     use rowplay_core::demo::mock_workouts;
     use rowplay_core::models::Workout;
 
@@ -447,22 +404,5 @@ mod tests {
         };
         assert_eq!(majority, expected);
         assert_eq!(pace_chart_sport(&[], None), Sport::Rower);
-    }
-
-    #[test]
-    fn dashboard_view_bundles_everything() {
-        let workouts = mock_workouts();
-        let view = dashboard_view(
-            &workouts,
-            Sport::Rower,
-            DistanceUnit::Metric,
-            Language::En,
-            None,
-        );
-        assert_eq!(view.tiles.len(), 4);
-        assert!(!view.pb_cards.is_empty());
-        assert!(!view.sport_bars.is_empty());
-        assert!(!view.pace_points.is_empty());
-        assert_eq!(view.pace_axis.len(), 4);
     }
 }

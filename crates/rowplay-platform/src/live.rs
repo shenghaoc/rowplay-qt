@@ -60,8 +60,7 @@ pub enum LivePollError {
     Client(String),
 }
 
-/// The page size of the live poll.
-pub const LIVE_PER_PAGE: u32 = 25;
+pub(crate) const LIVE_PER_PAGE: u32 = 25;
 
 /// Fetches the newest results page and imports the unknown ids. Does not
 /// change the full-history checkpoint.
@@ -148,12 +147,6 @@ fn map_client_error(
         }
         other => LivePollError::Client(redact(&other.to_string())),
     }
-}
-
-/// Returns `true` if the checkpoint did not change.
-#[must_use]
-pub fn checkpoint_untouched(before: bool, after: bool) -> bool {
-    before == after
 }
 
 #[cfg(test)]
@@ -259,7 +252,6 @@ mod tests {
         let result = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap();
         let after = cache.is_fully_synced().unwrap();
 
-        assert!(checkpoint_untouched(before, after));
         assert!(before && after, "true must stay true");
         assert_eq!(result.saved_count, 0);
         assert_eq!(result.skipped_count, 1);
@@ -277,23 +269,9 @@ mod tests {
         let result = poll_recent(&client, &cache, &BTreeSet::new(), &not_cancelled()).unwrap();
         let after = cache.is_fully_synced().unwrap();
 
-        assert!(checkpoint_untouched(before, after));
         assert!(!before && !after, "false must stay false");
         assert_eq!(result.new_ids, vec![42]);
         assert_eq!(result.saved_count, 1);
-    }
-
-    #[test]
-    fn checkpoint_invariant_assert_bites_on_corruption() {
-        let caught = std::panic::catch_unwind(|| {
-            assert!(
-                checkpoint_untouched(true, false),
-                "checkpoint must not flip"
-            );
-        });
-        assert!(caught.is_err(), "a flipped checkpoint must fail the assert");
-        assert!(checkpoint_untouched(true, true));
-        assert!(checkpoint_untouched(false, false));
     }
 
     #[test]
@@ -573,15 +551,6 @@ mod tests {
     /// Each poll assertion fails when the behaviour that it covers is wrong.
     #[test]
     fn poll_assertions_fail_when_the_poll_is_broken() {
-        // No new id: `fully_synced` must not change.
-        let caught = std::panic::catch_unwind(|| {
-            assert!(
-                checkpoint_untouched(true, false),
-                "checkpoint must not flip"
-            );
-        });
-        assert!(caught.is_err(), "flipped fully_synced must fail");
-
         // One new id: the second poll must not import it again.
         let cache = InMemoryWorkoutCache::default();
         let old = detail(1, "2026-01-01 10:00:00");

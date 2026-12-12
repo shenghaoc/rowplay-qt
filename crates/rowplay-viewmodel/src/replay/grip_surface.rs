@@ -15,14 +15,14 @@
 //!
 //! The body solver puts the channel centre of the hand on the hand target
 //! and the thumb-ward curl axis along the thumb-ward shaft of the equipment
-//! ([`super::grip::rower_grip_frames`], [`super::grip::bike_grip_frames`]).
+//! (`super::grip::rower_grip_frames`, `super::grip::bike_grip_frames`).
 //! Thus the closure axis is the line through the hand target along that
 //! shaft. Each drawn point has an axial coordinate, thumb-ward from the
 //! target, and two coordinates across the axis.
 //!
 //! # The surface
 //!
-//! Planes across the axis cut the mesh at stations, and [`RAYS`] rays from
+//! Planes across the axis cut the mesh at stations, and `RAYS` rays from
 //! the axis sample each outline. The held part is the set of connected mesh
 //! parts whose cut at the hand target encloses the axis.
 //!
@@ -66,19 +66,19 @@ use super::pose::geometry::{
 };
 
 /// The mesh node of the RowErg grip, in `authored/rowing-shell.glb`.
-pub const ROWER_GRIP_NODE: &str = "equipment:row:oar-rig:grip";
+pub(crate) const ROWER_GRIP_NODE: &str = "equipment:row:oar-rig:grip";
 /// The leaf slot of the SkiErg grip, in `authored/ski-pole.glb`.
-pub const SKIERG_GRIP_NODE: &str = "equipment:ski:pole-grip";
+pub(crate) const SKIERG_GRIP_NODE: &str = "equipment:ski:pole-grip";
 /// The mesh node of the BikeErg hoods, in `rowplay-rigs-v3.glb`.
-pub const BIKE_HOOD_NODE: &str = "equipment:bike:frame-assembly:brake-hoods";
+pub(crate) const BIKE_HOOD_NODE: &str = "equipment:bike:frame-assembly:brake-hoods";
 
 /// The tolerance for a round section (m): the maximum distance of its
 /// outline from a circle about the axis.
-pub const ROUND_WITHIN: f64 = 0.002;
+pub(crate) const ROUND_WITHIN: f64 = 0.002;
 /// The maximum axial spacing of the stations (m).
-pub const STATION_SPACING: f64 = 0.001;
+pub(crate) const STATION_SPACING: f64 = 0.001;
 /// The number of rays from the axis that sample each outline.
-pub const RAYS: u32 = 360;
+pub(crate) const RAYS: u32 = 360;
 
 /// The reason why a grip surface cannot be measured.
 #[derive(Debug, Error, PartialEq)]

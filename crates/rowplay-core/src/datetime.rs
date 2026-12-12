@@ -16,17 +16,9 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chrono::{
-    DateTime, Datelike, Months, NaiveDate, NaiveDateTime, NaiveTime, SecondsFormat, TimeDelta,
-    TimeZone, Timelike, Utc,
+    DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, SecondsFormat, TimeZone, Timelike, Utc,
 };
 use chrono_tz::Tz;
-
-use crate::num::js_round;
-
-/// Milliseconds per second.
-pub const MS_PER_SECOND: f64 = 1000.0;
-/// Milliseconds per day.
-pub const MS_PER_DAY: i64 = 86_400_000;
 
 const MAX_RAW_LEN: usize = 64;
 const MAX_TRIMMED_LOGBOOK_LEN: usize = 30;
@@ -77,7 +69,7 @@ impl LogbookDateTime {
 /// Returns the epoch milliseconds of wall-clock parts read as UTC, or `None`
 /// for a date or time that does not exist.
 #[must_use]
-pub fn utc_epoch_millis(parts: LogbookDateTime) -> Option<i64> {
+pub(crate) fn utc_epoch_millis(parts: LogbookDateTime) -> Option<i64> {
     Some(parts.to_naive()?.and_utc().timestamp_millis())
 }
 
@@ -173,16 +165,7 @@ pub fn parse_logbook_date_time(text: &str) -> Option<LogbookDateTime> {
     parts.to_naive().map(|_| parts)
 }
 
-/// Returns the epoch milliseconds of a logbook timestamp read as UTC, or `NaN`
-/// if the parse fails.
-#[must_use]
-pub fn logbook_epoch_millis(text: &str) -> f64 {
-    parse_logbook_date_time(text)
-        .and_then(utc_epoch_millis)
-        .map_or(f64::NAN, |ms| ms as f64)
-}
-
-/// Returns the result of [`parse_instant`], or `NaN` if the parse fails.
+/// Returns the result of `parse_instant`, or `NaN` if the parse fails.
 #[must_use]
 pub fn parse_instant_millis(text: &str) -> f64 {
     parse_instant(text).map_or(f64::NAN, |ms| ms as f64)
@@ -193,7 +176,7 @@ pub fn parse_instant_millis(text: &str) -> f64 {
 /// The format is `YYYY-MM-DDTHH:MM:SS[.fff](Z|±HH:MM|±HHMM)`. The offset is
 /// necessary. As in `Date.parse`, digits after the milliseconds are ignored.
 #[must_use]
-pub fn parse_instant(text: &str) -> Option<i64> {
+pub(crate) fn parse_instant(text: &str) -> Option<i64> {
     if text.len() > MAX_RAW_LEN {
         return None;
     }
@@ -255,23 +238,16 @@ pub fn parse_instant(text: &str) -> Option<i64> {
     Some(utc_epoch_millis(parts)? + fraction_ms - offset_ms)
 }
 
-/// Returns the epoch milliseconds of the clock.
 #[must_use]
-pub fn now_epoch_millis() -> i64 {
+pub(crate) fn now_epoch_millis() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64)
 }
 
-/// Returns the instant of the clock as an ISO-8601 string.
-#[must_use]
-pub fn now_iso_string() -> String {
-    instant_iso_from_epoch_millis(now_epoch_millis())
-}
-
 /// Returns the `YYYY-MM-DD` key of today in UTC.
 #[must_use]
-pub fn today_key_utc() -> String {
+pub(crate) fn today_key_utc() -> String {
     day_key_from_epoch_millis(now_epoch_millis())
 }
 
@@ -285,15 +261,9 @@ pub fn today_key_for_tz(tz: Option<&str>) -> String {
     day_key_for_epoch_in_zone(now_epoch_millis(), zone).unwrap_or_else(today_key_utc)
 }
 
-/// Returns the calendar year of the clock in UTC.
-#[must_use]
-pub fn current_utc_year() -> i32 {
-    utc_from_epoch_millis(now_epoch_millis()).year()
-}
-
 /// Returns the `YYYY-MM-DD` key of an epoch-millisecond instant in UTC.
 #[must_use]
-pub fn day_key_from_epoch_millis(ms: i64) -> String {
+pub(crate) fn day_key_from_epoch_millis(ms: i64) -> String {
     day_key(utc_from_epoch_millis(ms).date_naive())
 }
 
@@ -302,72 +272,6 @@ pub fn day_key_from_epoch_millis(ms: i64) -> String {
 #[must_use]
 pub fn day_key_epoch_millis(key: &str) -> f64 {
     parse_day_key(key).map_or(f64::NAN, |date| midnight_epoch_millis(date) as f64)
-}
-
-/// Returns `date` plus `days` calendar days, or `None` out of the range of
-/// `chrono` (approximately ±262,000 years).
-fn add_days(date: NaiveDate, days: i64) -> Option<NaiveDate> {
-    date.checked_add_signed(TimeDelta::try_days(days)?)
-}
-
-/// Returns the key of the day before a logbook timestamp or a day key, or
-/// `None` if the parse fails.
-#[must_use]
-pub fn overlap_date(date: &str) -> Option<String> {
-    let day = match parse_logbook_date_time(date) {
-        Some(parts) => parts.to_naive()?.date(),
-        None => parse_day_key(date)?,
-    };
-    day.pred_opt().map(day_key)
-}
-
-/// Adds calendar days to a day key. Returns the key with no change if the
-/// parse fails or the result is out of the year range of `chrono`.
-#[must_use]
-pub fn add_days_to_key(key: &str, days: i64) -> String {
-    parse_day_key(key)
-        .and_then(|date| add_days(date, days))
-        .map_or_else(|| key.to_owned(), day_key)
-}
-
-/// Returns the day of the week of a day key, from 0 for Sunday to 6 for
-/// Saturday, or 0 if the key is not valid.
-#[must_use]
-pub fn day_of_week_utc(key: &str) -> u32 {
-    parse_day_key(key).map_or(0, |date| date.weekday().num_days_from_sunday())
-}
-
-/// Returns the day of the year of a day key, from 1, or 0 if the key is not
-/// valid.
-#[must_use]
-pub fn day_of_year_utc(key: &str) -> u32 {
-    parse_day_key(key).map_or(0, |date| date.ordinal())
-}
-
-/// Returns the calendar days from `from` to `to`, or 0 if a key is not valid
-/// or `from` is after `to`.
-#[must_use]
-pub fn days_between_utc(from: &str, to: &str) -> i64 {
-    match (parse_day_key(from), parse_day_key(to)) {
-        (Some(from), Some(to)) => to.signed_duration_since(from).num_days().max(0),
-        _ => 0,
-    }
-}
-
-/// Adds calendar months to a day key and clamps the day to the end of the
-/// month, as `chrono` does. Returns the key with no change if it is not valid
-/// or the result is out of the year range of `chrono`.
-#[must_use]
-pub fn add_months_to_key(key: &str, months: i64) -> String {
-    let added = parse_day_key(key).and_then(|date| {
-        let count = Months::new(u32::try_from(months.unsigned_abs()).ok()?);
-        if months < 0 {
-            date.checked_sub_months(count)
-        } else {
-            date.checked_add_months(count)
-        }
-    });
-    added.map_or_else(|| key.to_owned(), day_key)
 }
 
 fn parse_zone(name: &str) -> Option<Tz> {
@@ -447,32 +351,6 @@ pub fn workout_local_day_key(
 #[must_use]
 pub fn instant_iso_from_epoch_millis(ms: i64) -> String {
     utc_from_epoch_millis(ms).to_rfc3339_opts(SecondsFormat::Millis, true)
-}
-
-/// Returns the ISO-8601 timestamp of a logbook date plus `elapsed_sec`. Uses
-/// the clock if the date is not valid.
-#[must_use]
-pub fn logbook_date_plus_seconds_iso(date: &str, elapsed_sec: f64) -> String {
-    let base = date.trim().replacen(' ', "T", 1);
-    let has_offset = base.contains('Z') || has_trailing_numeric_offset(&base);
-    let with_tz = if has_offset { base } else { format!("{base}Z") };
-    let base_ms = parse_instant(&with_tz).unwrap_or_else(now_epoch_millis);
-    instant_iso_from_epoch_millis(base_ms + js_round(elapsed_sec * MS_PER_SECOND) as i64)
-}
-
-/// Matches `/[+-]\d{2}:\d{2}$/`.
-fn has_trailing_numeric_offset(s: &str) -> bool {
-    let bytes = s.as_bytes();
-    if bytes.len() < 6 {
-        return false;
-    }
-    let tail = &bytes[bytes.len() - 6..];
-    matches!(tail[0], b'+' | b'-')
-        && tail[1].is_ascii_digit()
-        && tail[2].is_ascii_digit()
-        && tail[3] == b':'
-        && tail[4].is_ascii_digit()
-        && tail[5].is_ascii_digit()
 }
 
 /// Returns the `chrono::NaiveDate` of a valid day key.
@@ -603,20 +481,6 @@ mod tests {
     }
 
     #[test]
-    fn logbook_epoch_millis_cases() {
-        assert_eq!(
-            logbook_epoch_millis("2000-01-01 00:00:00"),
-            946_684_800_000.0
-        );
-        assert_eq!(
-            logbook_epoch_millis("2026-05-27 06:12:00"),
-            1_779_862_320_000.0
-        );
-        assert!(logbook_epoch_millis("bad").is_nan());
-        assert!(logbook_epoch_millis("garbage").is_nan());
-    }
-
-    #[test]
     fn parse_instant_millis_cases() {
         assert_eq!(
             parse_instant_millis("2000-01-01T00:00:00Z"),
@@ -648,25 +512,6 @@ mod tests {
     }
 
     #[test]
-    fn overlap_date_cases() {
-        assert_eq!(
-            overlap_date("2026-06-03 10:00:00").as_deref(),
-            Some("2026-06-02")
-        );
-        assert_eq!(
-            overlap_date("2026-03-01 00:00:00").as_deref(),
-            Some("2026-02-28")
-        );
-        assert_eq!(
-            overlap_date("2027-01-01 00:00:00").as_deref(),
-            Some("2026-12-31")
-        );
-        assert_eq!(overlap_date("2026-06-03").as_deref(), Some("2026-06-02"));
-        assert_eq!(overlap_date("invalid"), None);
-        assert_eq!(overlap_date(""), None);
-    }
-
-    #[test]
     fn today_key_utc_is_a_day_key() {
         let key = today_key_utc();
         assert_eq!(key.len(), 10);
@@ -687,35 +532,8 @@ mod tests {
     }
 
     #[test]
-    fn day_key_arithmetic() {
+    fn day_key_from_epoch_millis_cases() {
         assert_eq!(day_key_from_epoch_millis(1_779_840_000_000), "2026-05-27");
-        assert_eq!(add_days_to_key("2026-05-27", 1), "2026-05-28");
-        assert_eq!(add_days_to_key("2026-05-01", -1), "2026-04-30");
-        assert_eq!(add_days_to_key("2026-01-31", 1), "2026-02-01");
-        assert_eq!(add_days_to_key("not-a-date", 1), "not-a-date");
-        assert_eq!(days_between_utc("2026-05-27", "2026-05-27"), 0);
-        assert_eq!(days_between_utc("2026-05-27", "2026-05-28"), 1);
-        assert_eq!(days_between_utc("2026-05-28", "2026-05-27"), 0);
-        assert_eq!(days_between_utc("2026-05-30", "2026-06-02"), 3);
-        assert_eq!(days_between_utc("bad", "2026-05-27"), 0);
-        assert_eq!(day_of_week_utc("2026-05-27"), 3);
-        assert_eq!(day_of_week_utc("2026-05-24"), 0);
-        assert_eq!(day_of_week_utc("2026-05-23"), 6);
-        assert_eq!(day_of_week_utc("not-a-date"), 0);
-        assert_eq!(day_of_week_utc("1970-01-01"), 4);
-        assert_eq!(day_of_year_utc("2026-01-01"), 1);
-        assert_eq!(day_of_year_utc("2026-05-27"), 147);
-        assert_eq!(day_of_year_utc("2024-12-31"), 366);
-        assert_eq!(day_of_year_utc("bad"), 0);
-    }
-
-    #[test]
-    fn add_months_clamps_to_month_end() {
-        assert_eq!(add_months_to_key("2026-01-31", 1), "2026-02-28");
-        assert_eq!(add_months_to_key("2024-01-31", 1), "2024-02-29");
-        assert_eq!(add_months_to_key("2026-03-15", -3), "2025-12-15");
-        assert_eq!(add_months_to_key("2026-12-01", 1), "2027-01-01");
-        assert_eq!(add_months_to_key("bad", 1), "bad");
     }
 
     #[test]
@@ -728,33 +546,7 @@ mod tests {
             instant_iso_from_epoch_millis(946_684_800_123),
             "2000-01-01T00:00:00.123Z"
         );
-        let iso = now_iso_string();
-        assert_eq!(iso.len(), 24);
-        assert!(iso.ends_with('Z'));
-        assert!(parse_instant(&iso).is_some());
-        assert_eq!(
-            logbook_date_plus_seconds_iso("2000-01-01 00:00:00", 90.4),
-            "2000-01-01T00:01:30.400Z"
-        );
-        assert_eq!(
-            logbook_date_plus_seconds_iso("2000-01-01T01:00:00+01:00", 0.0),
-            "2000-01-01T00:00:00.000Z"
-        );
-        // A date that is not valid gives the clock time.
-        assert!(parse_instant(&logbook_date_plus_seconds_iso("garbage", 1.0)).is_some());
-        assert!(current_utc_year() >= 2026);
         assert_eq!(naive_date_from_key("2026-05-27").map(|d| d.day()), Some(27));
-    }
-
-    #[test]
-    fn arithmetic_past_chrono_range_leaves_the_key_unchanged() {
-        assert_eq!(add_days_to_key("2026-05-27", i64::MAX), "2026-05-27");
-        assert_eq!(add_days_to_key("2026-05-27", i64::MIN), "2026-05-27");
-        assert_eq!(add_months_to_key("2026-05-27", i64::MAX), "2026-05-27");
-        assert_eq!(add_months_to_key("2026-05-27", i64::MIN), "2026-05-27");
-        // Far from the limits, but in the range: normal calendar arithmetic.
-        assert_eq!(add_days_to_key("2000-01-01", 146_097), "2400-01-01");
-        assert_eq!(add_months_to_key("2026-05-27", -12_000), "1026-05-27");
     }
 
     #[test]

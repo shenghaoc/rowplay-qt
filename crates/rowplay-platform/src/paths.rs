@@ -19,7 +19,7 @@ const PREFERENCES_FILE: &str = "preferences.json";
 /// Returns the platform directories, or `None` if the platform supplies none
 /// (for example no `HOME`).
 #[must_use]
-pub fn project_dirs() -> Option<directories::ProjectDirs> {
+pub(crate) fn project_dirs() -> Option<directories::ProjectDirs> {
     directories::ProjectDirs::from(QUALIFIER, ORGANISATION, APPLICATION)
 }
 
@@ -28,7 +28,7 @@ const LOG_DIR_NAME: &str = APPLICATION;
 /// The environment variable that overrides [`data_dir`], [`config_dir`] and
 /// [`log_dir`]. Automated runs set it, so that they do not change the real
 /// cache of the developer.
-pub const DATA_DIR_ENV: &str = "ROWPLAY_DATA_DIR";
+pub(crate) const DATA_DIR_ENV: &str = "ROWPLAY_DATA_DIR";
 
 fn override_dir() -> Option<PathBuf> {
     std::env::var_os(DATA_DIR_ENV)
@@ -50,7 +50,7 @@ pub fn data_dir() -> io::Result<PathBuf> {
 }
 
 /// Returns the configuration directory. Creates it if it is absent.
-pub fn config_dir() -> io::Result<PathBuf> {
+pub(crate) fn config_dir() -> io::Result<PathBuf> {
     let dir = match override_dir() {
         Some(base) => base.join("config"),
         None => project_dirs()
@@ -109,18 +109,16 @@ fn log_dir_in(base: &directories::BaseDirs) -> Option<PathBuf> {
     base.state_dir().map(|dir| dir.join(LOG_DIR_NAME))
 }
 
-/// Returns the default cache path.
-pub fn default_workout_cache_path() -> io::Result<PathBuf> {
+pub(crate) fn default_workout_cache_path() -> io::Result<PathBuf> {
     Ok(data_dir()?.join(WORKOUT_CACHE_FILE))
 }
 
-/// Returns the default preferences path.
-pub fn default_preferences_path() -> io::Result<PathBuf> {
+pub(crate) fn default_preferences_path() -> io::Result<PathBuf> {
     Ok(config_dir()?.join(PREFERENCES_FILE))
 }
 
 /// Creates `path` and its absent parents, with mode `0700` on Unix.
-pub fn create_private_dir(path: &Path) -> io::Result<()> {
+pub(crate) fn create_private_dir(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::DirBuilderExt;
@@ -136,7 +134,8 @@ pub fn create_private_dir(path: &Path) -> io::Result<()> {
 }
 
 /// Sets mode `0600` on `path` on Unix.
-pub fn restrict_permissions(path: &Path) -> io::Result<()> {
+#[cfg_attr(not(unix), allow(clippy::unnecessary_wraps))]
+pub(crate) fn restrict_permissions(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -153,7 +152,7 @@ pub fn restrict_permissions(path: &Path) -> io::Result<()> {
 /// Creates `path` with mode `0600` on Unix, or restricts a file that exists.
 /// Call it before a library (SQLite) creates the file with default
 /// permissions.
-pub fn ensure_private_file(path: &Path) -> io::Result<()> {
+pub(crate) fn ensure_private_file(path: &Path) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         create_private_dir(parent)?;
     }

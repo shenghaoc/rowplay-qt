@@ -60,7 +60,7 @@
 //!
 //! [`SwivelChoice::Nearest`] takes the feasible swivel nearest to a
 //! preferred one, as Kallmann does. [`SwivelChoice::LeastStrain`] takes the
-//! swivel with the least [`strain`]: [`STRAIN_SAMPLES`] samples for each
+//! swivel with the least `strain`: `STRAIN_SAMPLES` samples for each
 //! turn, then a golden-section search about the best sample.
 //!
 //! # Coordinates
@@ -197,7 +197,7 @@ pub struct ArmPose {
 /// The swivel increases clockwise about the line from the shoulder to the
 /// wrist. `to` can be more than π, and `to − from` is 2π at most.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SwivelInterval {
+pub(crate) struct SwivelInterval {
     /// The first feasible swivel.
     pub from: Radians,
     /// The last feasible swivel.
@@ -212,7 +212,7 @@ impl SwivelInterval {
     /// Returns true if `swivel`, on any turn, is in the interval. The ends
     /// are included.
     #[must_use]
-    pub fn contains(&self, swivel: Radians) -> bool {
+    pub(crate) fn contains(&self, swivel: Radians) -> bool {
         let offset = (swivel.0 - self.from.0).rem_euclid(TAU);
         offset <= self.to.0 - self.from.0
     }
@@ -229,7 +229,7 @@ pub enum SwivelChoice {
 
 /// The samples for each turn in the [`SwivelChoice::LeastStrain`] search:
 /// 72, at 5-degree steps.
-pub const STRAIN_SAMPLES: usize = 72;
+pub(crate) const STRAIN_SAMPLES: usize = 72;
 
 /// The rounding allowance for a reach or a range. It is not a tolerance.
 const ROUNDING: f64 = 1e-12;
@@ -464,7 +464,7 @@ impl ArmIk {
 
     /// Returns the feasible intervals of the swivel, by ascending `from`.
     #[must_use]
-    pub fn feasible(&self) -> Vec<SwivelInterval> {
+    pub(crate) fn feasible(&self) -> Vec<SwivelInterval> {
         let roots = self.crossings();
         if roots.is_empty() {
             return if self.feasible_at(0.0) {
@@ -643,7 +643,7 @@ impl ArmIk {
 /// search, to 1e-9 of the argument. If the float resolution is coarser, it
 /// returns the best point that it found.
 #[must_use]
-pub fn golden_minimum(value: impl Fn(f64) -> f64, mut low: f64, mut high: f64) -> f64 {
+pub(crate) fn golden_minimum(value: impl Fn(f64) -> f64, mut low: f64, mut high: f64) -> f64 {
     const TOLERANCE: f64 = 1e-9;
     let ratio = (5f64.sqrt() - 1.0) / 2.0;
     let mut left = high - ratio * (high - low);
@@ -731,7 +731,7 @@ fn worst_excess(angles: &ArmAngles) -> Option<(Limit, f64)> {
 /// Returns the largest strain of the ranged angles. The strain of an angle
 /// is 0 at the middle of its range and 1 at an end.
 #[must_use]
-pub fn strain(angles: &ArmAngles) -> f64 {
+pub(crate) fn strain(angles: &ArmAngles) -> f64 {
     ranged(angles)
         .map(|(_, angle, range)| {
             let middle = 0.5 * (range.least.0 + range.most.0);

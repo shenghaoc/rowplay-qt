@@ -22,10 +22,10 @@ pub const DRESSING_PREFIX: &str = "dressing:row:";
 pub const DRESSING_CLASSES: [&str; 6] = ["paint", "timber", "metal", "glass", "float", "ground"];
 
 /// The kinds of structure (`tools/blender/export_dressing.py`).
-pub const STRUCTURE_KINDS: [&str; 4] = ["land", "water", "span", "island"];
+pub(crate) const STRUCTURE_KINDS: [&str; 4] = ["land", "water", "span", "island"];
 
 /// The kind of a furniture-variant node.
-pub const FURNITURE_KIND: &str = "furniture";
+pub(crate) const FURNITURE_KIND: &str = "furniture";
 
 /// The triangle limit for one structure.
 pub const STRUCTURE_BUDGET: u64 = 5_000;

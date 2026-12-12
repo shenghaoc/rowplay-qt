@@ -19,11 +19,11 @@ use crate::replay::vector::quat_normalize;
 // checks use.
 
 /// Wrist twist budget (75°). The forearm takes the rotation above it.
-pub const WRIST_TWIST_BUDGET: Radians = Radians::from_degrees(75.0);
+pub(crate) const WRIST_TWIST_BUDGET: Radians = Radians::from_degrees(75.0);
 /// Wrist flexion and extension budget (150°).
-pub const WRIST_FLEXION_BUDGET: Radians = Radians::from_degrees(150.0);
+pub(crate) const WRIST_FLEXION_BUDGET: Radians = Radians::from_degrees(150.0);
 /// Wrist radial and ulnar deviation budget (150°).
-pub const WRIST_DEVIATION_BUDGET: Radians = Radians::from_degrees(150.0);
+pub(crate) const WRIST_DEVIATION_BUDGET: Radians = Radians::from_degrees(150.0);
 
 /// Returns the shortest-arc rotation from one unit vector to another (three.js
 /// `setFromUnitVectors`, with its fallback axis for opposite vectors).

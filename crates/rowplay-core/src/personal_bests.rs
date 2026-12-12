@@ -11,14 +11,16 @@ use std::collections::BTreeSet;
 use crate::models::{Sport, Workout};
 
 /// The standard distances that have a personal best (m).
-pub const STANDARD_DISTANCES: [f64; 7] = [500.0, 1000.0, 2000.0, 5000.0, 6000.0, 10000.0, 21097.0];
+pub(crate) const STANDARD_DISTANCES: [f64; 7] =
+    [500.0, 1000.0, 2000.0, 5000.0, 6000.0, 10000.0, 21097.0];
 
 /// The tolerance of a distance match (±2 %).
-pub const DISTANCE_TOLERANCE: f64 = 0.02;
+pub(crate) const DISTANCE_TOLERANCE: f64 = 0.02;
 
 /// The fastest workout of one sport at one standard distance.
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq)]
-pub struct PersonalBest {
+struct PersonalBest {
     /// The standard distance (m).
     pub distance: f64,
     /// The elapsed time (s).
@@ -33,13 +35,13 @@ pub struct PersonalBest {
 
 /// Returns true if `distance` is in ±2 % of the standard `target`.
 #[must_use]
-pub fn matches_standard_distance(distance: f64, target: f64) -> bool {
+pub(crate) fn matches_standard_distance(distance: f64, target: f64) -> bool {
     (distance - target).abs() <= target * DISTANCE_TOLERANCE
 }
 
 /// Returns the standard distance that `distance` matches, if there is one.
 #[must_use]
-pub fn standard_distance_matching(distance: f64) -> Option<f64> {
+pub(crate) fn standard_distance_matching(distance: f64) -> Option<f64> {
     STANDARD_DISTANCES
         .into_iter()
         .find(|target| matches_standard_distance(distance, *target))
@@ -84,8 +86,8 @@ fn best_per_sport_and_distance(workouts: &[Workout]) -> Vec<(f64, &Workout)> {
 
 /// Returns the personal best of each sport at each standard distance that has
 /// a workout.
-#[must_use]
-pub fn distance_pbs(workouts: &[Workout]) -> Vec<PersonalBest> {
+#[cfg(test)]
+fn distance_pbs(workouts: &[Workout]) -> Vec<PersonalBest> {
     best_per_sport_and_distance(workouts)
         .into_iter()
         .map(|(distance, best)| PersonalBest {
@@ -104,22 +106,6 @@ pub fn pb_workout_ids(workouts: &[Workout]) -> BTreeSet<i64> {
     best_per_sport_and_distance(workouts)
         .into_iter()
         .map(|(_, best)| best.id)
-        .collect()
-}
-
-/// Returns the personal bests in `after` that are new or faster than in
-/// `before`.
-#[must_use]
-pub fn detect_new_pbs(before: &[PersonalBest], after: &[PersonalBest]) -> Vec<PersonalBest> {
-    after
-        .iter()
-        .filter(|pb| {
-            let previous = before
-                .iter()
-                .find(|prev| prev.sport == pb.sport && prev.distance == pb.distance);
-            previous.is_none_or(|prev| pb.time < prev.time - 0.001)
-        })
-        .cloned()
         .collect()
 }
 
@@ -230,22 +216,5 @@ mod tests {
         assert_eq!(standard_distance_matching(42195.0), None);
         assert!(matches_standard_distance(2020.0, 2000.0));
         assert!(!matches_standard_distance(2100.0, 2000.0));
-    }
-
-    #[test]
-    fn detect_new_pbs_reports_improvements_only() {
-        let before = distance_pbs(&[workout(1, Sport::Rower, 2000.0, 420.0)]);
-        let after = distance_pbs(&[
-            workout(1, Sport::Rower, 2000.0, 420.0),
-            workout(2, Sport::Rower, 2000.0, 415.0),
-            workout(3, Sport::Rower, 5000.0, 1200.0),
-        ]);
-        let new_pbs = detect_new_pbs(&before, &after);
-        assert_eq!(
-            new_pbs.iter().map(|p| p.distance).collect::<Vec<_>>(),
-            vec![2000.0, 5000.0]
-        );
-        let unchanged = detect_new_pbs(&before, &before);
-        assert!(unchanged.is_empty());
     }
 }

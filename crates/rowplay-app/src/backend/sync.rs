@@ -50,7 +50,7 @@ struct FinishedSync {
 }
 
 /// The backend of the sync section on the settings screen.
-pub struct SyncBackend {
+pub(crate) struct SyncBackend {
     is_running: bool,
     can_sync: bool,
     progress_total: i64,

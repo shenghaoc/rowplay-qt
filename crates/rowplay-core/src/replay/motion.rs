@@ -5,18 +5,6 @@
 
 const TAU: f64 = std::f64::consts::TAU;
 
-/// The longest frame delta that the animation integrates, in seconds.
-const MAX_DT: f64 = 0.1;
-
-/// Converts a frame delta in milliseconds to clamped seconds.
-#[must_use]
-pub fn clamp_dt(ms: f64) -> f64 {
-    if !ms.is_finite() || ms <= 0.0 {
-        return 0.0;
-    }
-    (ms / 1000.0).min(MAX_DT)
-}
-
 /// Returns the factor `f` for `current += (target - current) * f`.
 #[must_use]
 pub fn damp_factor(rate: f64, dt: f64) -> f64 {
@@ -31,6 +19,7 @@ fn hermite(t: f64, k: f64) -> f64 {
 }
 
 /// The derivative of [`hermite`]: `6t(1 − t) + k(1 − 6t + 6t²)`.
+#[cfg(test)]
 fn hermite_derivative(t: f64, k: f64) -> f64 {
     6.0 * t * (1.0 - t) + k * (1.0 - 6.0 * t + 6.0 * t * t)
 }
@@ -61,7 +50,7 @@ fn sanitized_drive_frac(drive_frac: f64) -> f64 {
 /// periodic. It is monotonic for `f` in `[0.01, 0.99]`, because the end
 /// slopes are less than 3. At `f = 0.5` it is the identity.
 #[must_use]
-pub fn warp_stroke_phase(phase: f64, drive_frac: f64) -> f64 {
+pub(crate) fn warp_stroke_phase(phase: f64, drive_frac: f64) -> f64 {
     if !phase.is_finite() {
         return 0.0;
     }
@@ -78,8 +67,8 @@ pub fn warp_stroke_phase(phase: f64, drive_frac: f64) -> f64 {
 
 /// Returns the derivative `dw/du` of [`warp_stroke_phase`] by the input
 /// phase.
-#[must_use]
-pub fn warp_stroke_phase_rate(phase: f64, drive_frac: f64) -> f64 {
+#[cfg(test)]
+fn warp_stroke_phase_rate(phase: f64, drive_frac: f64) -> f64 {
     if !phase.is_finite() {
         return 0.0;
     }
@@ -93,41 +82,6 @@ pub fn warp_stroke_phase_rate(phase: f64, drive_frac: f64) -> f64 {
     } else {
         hermite_derivative((u - f) / (1.0 - f), 2.0 * (1.0 - f)) / (2.0 * (1.0 - f))
     }
-}
-
-/// Returns the surge offset of the hull, in −1..1: −1 at the catch, +1 at
-/// the finish.
-#[must_use]
-pub fn stroke_surge(warped_phase: f64) -> f64 {
-    -warped_phase.cos()
-}
-
-/// Returns the number of catches between two stroke phases, for a jump of
-/// two cycles at most.
-#[must_use]
-pub fn catch_events(prev_phase: f64, next_phase: f64) -> u32 {
-    catch_events_up_to(prev_phase, next_phase, 2)
-}
-
-/// As [`catch_events`], with the limit `max_cycles`. Returns 0 for a larger
-/// jump, thus a seek does not start a burst of splashes.
-#[must_use]
-pub fn catch_events_up_to(prev_phase: f64, next_phase: f64, max_cycles: u32) -> u32 {
-    if !prev_phase.is_finite()
-        || !next_phase.is_finite()
-        || max_cycles == 0
-        || next_phase <= prev_phase
-    {
-        return 0;
-    }
-    if next_phase - prev_phase > f64::from(max_cycles) * TAU {
-        return 0;
-    }
-    let crossings = (next_phase / TAU).floor() - (prev_phase / TAU).floor();
-    if crossings <= 0.0 || crossings > f64::from(max_cycles) {
-        return 0;
-    }
-    crossings as u32
 }
 
 /// The adaptive degradation ladder.
@@ -197,12 +151,6 @@ impl PerfGovernor {
     #[must_use]
     pub fn active_budget_ms(&self) -> f64 {
         self.budget.unwrap_or(self.floor_budget_ms)
-    }
-
-    /// Returns true when the calibration is complete.
-    #[must_use]
-    pub fn is_calibrated(&self) -> bool {
-        self.cal_count == self.calibration.len()
     }
 
     /// Takes one frame delta in milliseconds and returns the new level if it
@@ -291,16 +239,6 @@ impl PerfGovernor {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn clamp_dt_converts_and_clamps() {
-        assert!((clamp_dt(16.7) - 0.0167).abs() < 1e-4);
-        assert!((clamp_dt(5000.0) - 0.1).abs() < 1e-9);
-        assert_eq!(clamp_dt(0.0), 0.0);
-        assert_eq!(clamp_dt(-5.0), 0.0);
-        assert_eq!(clamp_dt(f64::NAN), 0.0);
-        assert_eq!(clamp_dt(f64::INFINITY), 0.0);
-    }
 
     #[test]
     fn damp_factor_is_frame_rate_independent() {
@@ -471,27 +409,6 @@ mod tests {
         // The rate has a maximum of approximately 1.7. A kink gives a jump
         // of that size.
         assert!(max_jump < 1e-3, "max derivative jump {max_jump}");
-    }
-
-    #[test]
-    fn stroke_surge_checks_at_the_catch_and_peaks_at_the_finish() {
-        assert_eq!(stroke_surge(0.0), -1.0);
-        assert_eq!(stroke_surge(std::f64::consts::PI), 1.0);
-        let mut p = 0.0;
-        while p < TAU {
-            let s = stroke_surge(p);
-            assert!((-1.0..=1.0).contains(&s));
-            p += 0.1;
-        }
-    }
-
-    #[test]
-    fn catch_events_reports_and_suppresses_correctly() {
-        assert_eq!(catch_events(0.9 * TAU, 1.1 * TAU), 1);
-        assert_eq!(catch_events(0.2 * TAU, 0.8 * TAU), 0);
-        assert_eq!(catch_events(0.0, 50.0 * TAU), 0);
-        assert_eq!(catch_events(2.0 * TAU, TAU), 0);
-        assert_eq!(catch_events_up_to(0.5 * TAU, 2.6 * TAU, 3), 2);
     }
 
     fn calibrate(g: &mut PerfGovernor, frames: usize, dt: f64) {

@@ -2063,10 +2063,9 @@ Item {
     }
 
     // Places a blade leaf: the frame's position and oar-rig quaternion, then
-    // the blade roll about the shaft (`oarQuat ⊗ qx(sign · roll)`, as
-    // `equipment::blade_leaf_rotation` in Rust). `sign` is the leaf's entry in
-    // `equipmentLayout.bladeRollSigns`: the π turn and z reflection of the left
-    // leaf reverse the roll.
+    // the blade roll about the shaft (`oarQuat ⊗ qx(sign · roll)`). `sign` is
+    // the leaf's entry in `equipmentLayout.bladeRollSigns`: the π turn and z
+    // reflection of the left leaf reverse the roll.
     function placeLeaf7(node, f, at, sign) {
         if (!node) return
         node.position = vec3FromFrame(f, at)

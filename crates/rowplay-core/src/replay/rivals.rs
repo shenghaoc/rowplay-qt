@@ -12,15 +12,14 @@
 use crate::formatting::pace_to_watts_for_sport;
 use crate::models::{Sport, Stroke};
 
-/// Maximum size of a rival file.
-pub const MAXIMUM_FILE_SIZE_BYTES: usize = 25 * 1024 * 1024;
+pub(crate) const MAXIMUM_FILE_SIZE_BYTES: usize = 25 * 1024 * 1024;
 /// Maximum number of usable samples in a rival trace.
-pub const MAXIMUM_ACCEPTED_SAMPLES: usize = 200_000;
+pub(crate) const MAXIMUM_ACCEPTED_SAMPLES: usize = 200_000;
 
 /// Import errors. The messages contain no paths and no file contents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum RivalParseError {
-    /// Input above [`MAXIMUM_FILE_SIZE_BYTES`].
+    /// Input above `MAXIMUM_FILE_SIZE_BYTES`.
     #[error("rival file exceeds the 25 MiB size limit")]
     FileTooLarge,
     /// The bytes are not text.
@@ -32,7 +31,7 @@ pub enum RivalParseError {
     /// Fewer than two usable samples.
     #[error("rival file needs at least two usable samples")]
     TooFewSamples,
-    /// More than [`MAXIMUM_ACCEPTED_SAMPLES`] usable samples.
+    /// More than `MAXIMUM_ACCEPTED_SAMPLES` usable samples.
     #[error("rival file exceeds the maximum sample count")]
     TooManySamples,
     /// Malformed payload.
@@ -98,12 +97,6 @@ pub fn constant_pace_strokes(pace_per_500m: f64, total_distance: f64, sport: Spo
             raw_d: None,
         },
     ]
-}
-
-/// [`constant_pace_strokes`] for the rower.
-#[must_use]
-pub fn constant_pace_ghost(pace_per_500m: f64, total_distance: f64) -> Vec<Stroke> {
-    constant_pace_strokes(pace_per_500m, total_distance, Sport::Rower)
 }
 
 fn is_valid_positive_finite(value: f64) -> bool {
@@ -272,7 +265,10 @@ mod csv {
 
     use super::{RawSample, RivalParseError};
 
-    pub fn parse(data: &[u8], sample_limit: usize) -> Result<Vec<RawSample>, RivalParseError> {
+    pub(super) fn parse(
+        data: &[u8],
+        sample_limit: usize,
+    ) -> Result<Vec<RawSample>, RivalParseError> {
         let text = decode_text(data);
         parse_text(&text, sample_limit)
     }
@@ -572,14 +568,17 @@ mod tcx {
 
     use super::{RawSample, RivalParseError};
 
-    pub fn looks_like_tcx(data: &[u8]) -> bool {
+    pub(super) fn looks_like_tcx(data: &[u8]) -> bool {
         let probe: String = data.iter().take(4096).map(|&b| b as char).collect();
         let probe = probe.trim_start_matches('\u{feff}').to_lowercase();
         // Also matches a prefixed root (`<t:TrainingCenterDatabase>`).
         probe.contains("trainingcenterdatabase") || probe.contains("trackpoint")
     }
 
-    pub fn parse(data: &[u8], sample_limit: usize) -> Result<Vec<RawSample>, RivalParseError> {
+    pub(super) fn parse(
+        data: &[u8],
+        sample_limit: usize,
+    ) -> Result<Vec<RawSample>, RivalParseError> {
         let text = decode_text(data);
         let mut scanner = Scanner::new(&text);
         let mut samples: Vec<RawSample> = Vec::new();
@@ -889,7 +888,7 @@ mod fit {
 
     /// Returns true for a plausible FIT header. The `.FIT` bytes alone can
     /// occur in a CSV file.
-    pub fn has_plausible_signature(data: &[u8]) -> bool {
+    pub(super) fn has_plausible_signature(data: &[u8]) -> bool {
         if data.len() < 12 {
             return false;
         }
@@ -904,7 +903,10 @@ mod fit {
         data_size <= data.len() - header_size
     }
 
-    pub fn parse(data: &[u8], sample_limit: usize) -> Result<Vec<RawSample>, RivalParseError> {
+    pub(super) fn parse(
+        data: &[u8],
+        sample_limit: usize,
+    ) -> Result<Vec<RawSample>, RivalParseError> {
         if !has_plausible_signature(data) {
             return Err(RivalParseError::Malformed);
         }

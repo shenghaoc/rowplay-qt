@@ -4,7 +4,7 @@
 //!
 //! `tools/blender/skierg_stroke.py` authors one double-poling cycle for
 //! each stroke distance. Each cycle is a glTF animation with the name
-//! [`SKIERG_STROKE`] and its distance (`SkiErgStroke 8.0 m`). It has a
+//! `SKIERG_STROKE` and its distance (`SkiErgStroke 8.0 m`). It has a
 //! rotation channel for each of the 19 semantic joints and a translation
 //! channel for the hips, on one `LINEAR` sampler input. The input times
 //! are the cycle position, and the last sample repeats the first. The
@@ -27,7 +27,7 @@ use super::athlete::BoneRole;
 use super::glb::{Glb, dense};
 
 /// The name prefix of each stroke animation in the athlete GLB.
-pub const SKIERG_STROKE: &str = "SkiErgStroke";
+pub(crate) const SKIERG_STROKE: &str = "SkiErgStroke";
 
 /// The extras key of the stroke distance (m).
 const STROKE_METERS: &str = "rowplayStrokeMeters";
@@ -309,7 +309,7 @@ impl StrokeClip {
     /// Returns the two samples adjacent to `position` and the fraction
     /// between them. `position` wraps into 0..1 and a NaN reads as 0.
     #[must_use]
-    pub fn bracket(&self, position: f64) -> (usize, usize, f64) {
+    pub(crate) fn bracket(&self, position: f64) -> (usize, usize, f64) {
         let position = if position.is_finite() {
             position.rem_euclid(1.0)
         } else {

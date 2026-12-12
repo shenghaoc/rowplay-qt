@@ -82,7 +82,7 @@ fn system_path() -> String {
 
 /// The arguments of `cargo xtask launch-check`.
 #[derive(clap::Args)]
-pub struct Args {
+pub(crate) struct Args {
     /// The packaged binary to launch.
     binary: PathBuf,
     /// The Qt platform plugin (`QT_QPA_PLATFORM`), such as `offscreen`.
@@ -110,7 +110,7 @@ fn key_value(item: &str) -> std::result::Result<(String, String), String> {
         .ok_or_else(|| format!("expected KEY=VALUE, got {item:?}"))
 }
 
-pub fn run(args: &Args) -> Result<ExitCode> {
+pub(crate) fn run(args: &Args) -> Result<ExitCode> {
     if !args.binary.exists() {
         eprintln!("launch-check: {} does not exist", args.binary.display());
         return Ok(ExitCode::from(2));

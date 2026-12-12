@@ -13,7 +13,7 @@ const CURVE_BOUNDARY_EPSILON: f64 = 1e-12;
 
 /// The pole-off of the SkiErg, as a cycle fraction. The surge accent changes
 /// direction there.
-pub const SKI_POLE_OFF_CYCLE: f64 = 0.29;
+pub(crate) const SKI_POLE_OFF_CYCLE: f64 = 0.29;
 
 /// One scalar channel at one time in a cycle.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -676,21 +676,19 @@ pub fn sample_motion_graph(sport: Sport, pose: &StrokePose) -> ReplayMotionGraph
     }
 }
 
-/// Samples the RowErg graph.
 #[must_use]
-pub fn sample_rower_motion_graph(pose: &StrokePose) -> RowerMotionGraph {
+pub(crate) fn sample_rower_motion_graph(pose: &StrokePose) -> RowerMotionGraph {
     sample_rower(&timing_for(Sport::Rower, pose), pose)
 }
 
 /// Samples the SkiErg graph.
-#[must_use]
-pub fn sample_skier_motion_graph(pose: &StrokePose) -> SkierMotionGraph {
+#[cfg(test)]
+fn sample_skier_motion_graph(pose: &StrokePose) -> SkierMotionGraph {
     sample_skier(&timing_for(Sport::Skierg, pose), pose)
 }
 
-/// Samples the BikeErg graph.
 #[must_use]
-pub fn sample_bike_motion_graph(pose: &StrokePose) -> BikeMotionGraph {
+pub(crate) fn sample_bike_motion_graph(pose: &StrokePose) -> BikeMotionGraph {
     sample_bike(&timing_for(Sport::Bike, pose))
 }
 

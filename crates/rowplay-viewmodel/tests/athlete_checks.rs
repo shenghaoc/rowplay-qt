@@ -72,16 +72,17 @@ mod current {
     use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
     use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 
-    pub const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
+    pub(crate) const GLB: &[u8] =
+        include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
     /// The equipment for the measurement of the grip surfaces.
     const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
     const POLE: &[u8] = include_bytes!("../../../assets/replay/authored/ski-pole.glb");
     const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
 
-    pub type Athlete = Read;
-    pub type Local = JointPose;
+    pub(crate) type Athlete = Read;
+    pub(crate) type Local = JointPose;
 
-    pub struct Rig {
+    pub(crate) struct Rig {
         pub athlete: Athlete,
         solver: BodySolver,
         /// The grip of each sport for each hand.
@@ -96,7 +97,7 @@ mod current {
         }
     }
 
-    pub fn rig() -> Rig {
+    pub(crate) fn rig() -> Rig {
         let athlete = read_athlete(GLB).expect("the athlete");
         let meshes = GripMeshes::read(SHELL, POLE, RIGS).expect("the drawn grips");
         let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
@@ -120,7 +121,7 @@ mod current {
         }
     }
 
-    pub struct Step {
+    pub(crate) struct Step {
         pub locals: Vec<Local>,
         /// SkiErg, for each hand (left, right): the unit direction up the
         /// pole and a point on its axis.
@@ -128,7 +129,7 @@ mod current {
     }
 
     /// Returns the pose at step `at` of the 2000-step cycle.
-    pub fn step(rig: &Rig, sport: Sport, at: f64) -> Step {
+    pub(crate) fn step(rig: &Rig, sport: Sport, at: f64) -> Step {
         let stroke = fallback_stroke_pose(sport, at / 2000.0 * std::f64::consts::TAU, 30.0);
         let pose = solve_rig_pose(sport, &stroke, at * 3.0, false);
         let posed = rig.solver.pose(&pose, warped_cycle(stroke.warped_phase));
@@ -146,7 +147,7 @@ mod current {
     }
 
     /// Returns the stroke distances of the SkiErg reference strokes (m).
-    pub fn stroke_glides(rig: &Rig) -> Vec<f64> {
+    pub(crate) fn stroke_glides(rig: &Rig) -> Vec<f64> {
         rig.athlete
             .skierg_stroke
             .clips()
@@ -156,7 +157,7 @@ mod current {
     }
 
     #[derive(Clone, PartialEq, Debug)]
-    pub enum Contact {
+    pub(crate) enum Contact {
         /// On its pole, out of contact.
         Free,
         /// On its pole, in contact.
@@ -165,7 +166,7 @@ mod current {
         Infeasible(String),
     }
 
-    pub struct StrokeStep {
+    pub(crate) struct StrokeStep {
         pub locals: Vec<Local>,
         pub contact: [Contact; 2],
         /// The snow-contact tip of each pole.
@@ -179,7 +180,7 @@ mod current {
     }
 
     /// Returns the pivot range of the pole in each closed hand (radians).
-    pub fn pole_pivot_ranges(rig: &Rig) -> [[f64; 2]; 2] {
+    pub(crate) fn pole_pivot_ranges(rig: &Rig) -> [[f64; 2]; 2] {
         [Side::Left, Side::Right].map(|side| {
             let pivot = rig.solver.pole_pivot(side);
             [pivot.least, pivot.most]
@@ -188,7 +189,7 @@ mod current {
 
     /// Returns step `at` of the 2000-step cycle at `meters` for each
     /// stroke.
-    pub fn stroke_step(rig: &Rig, meters: f64, at: f64) -> StrokeStep {
+    pub(crate) fn stroke_step(rig: &Rig, meters: f64, at: f64) -> StrokeStep {
         let mut stroke =
             fallback_stroke_pose(Sport::Skierg, at / 2000.0 * std::f64::consts::TAU, 30.0);
         stroke.stroke_meters = meters;
@@ -197,7 +198,7 @@ mod current {
     }
 
     /// Returns the SkiErg pose at replay time `t` of `timeline`.
-    pub fn timeline_step(rig: &Rig, timeline: &StrokeTimeline, t: f64) -> StrokeStep {
+    pub(crate) fn timeline_step(rig: &Rig, timeline: &StrokeTimeline, t: f64) -> StrokeStep {
         let stroke = stroke_pose_at(timeline, t);
         let entry = timeline
             .entries
@@ -237,7 +238,7 @@ mod current {
 
     /// Returns the skeleton index of `joint` on the left (`side` −1) or the
     /// right (+1).
-    pub fn joint(athlete: &Athlete, side: f64, joint: Joint) -> usize {
+    pub(crate) fn joint(athlete: &Athlete, side: f64, joint: Joint) -> usize {
         let (side, other) = if side < 0.0 {
             (Side::Left, Side::Right)
         } else {
@@ -271,7 +272,7 @@ mod current {
         }
     }
 
-    pub fn rest(athlete: &Athlete) -> Vec<Local> {
+    pub(crate) fn rest(athlete: &Athlete) -> Vec<Local> {
         athlete
             .joints
             .iter()
@@ -283,7 +284,7 @@ mod current {
     }
 
     /// The axes of the hand, in the frame of the hand joint.
-    pub struct Hand {
+    pub(crate) struct Hand {
         /// From the wrist to the root of the middle finger.
         pub long: V3,
         /// From the little-finger side to the thumb side.
@@ -292,7 +293,7 @@ mod current {
         pub palm_normal: V3,
     }
 
-    pub fn hand(athlete: &Athlete, side: f64) -> Hand {
+    pub(crate) fn hand(athlete: &Athlete, side: f64) -> Hand {
         let side = if side < 0.0 { Side::Left } else { Side::Right };
         let measured = athlete.hands.get(side);
         let thumbward = measured.curl_axis.map(|value| value * side.sign());
@@ -313,18 +314,18 @@ mod current {
     /// RowErg: on the floating hull, the pins are 0.0555 m higher than at
     /// the seat height of the rigging. On 23 steps after the finish, the
     /// wrists exceed the 51 degrees of the ulnar range (tracked in #259).
-    pub const WRISTS: [(Sport, [f64; 4], usize); 3] = [
+    pub(crate) const WRISTS: [(Sport, [f64; 4], usize); 3] = [
         (Sport::Rower, [64.12, 0.0, 3.20, 54.82], 23),
         (Sport::Skierg, [46.85, 56.06, 27.84, 45.39], 0),
         (Sport::Bike, [0.0, 37.65, 0.0, 42.14], 0),
     ];
 
-    pub type Steps = &'static [(u32, u32)];
+    pub(crate) type Steps = &'static [(u32, u32)];
 
     /// The elbow record for each sport: the minimum and the maximum
     /// carrying angle (degrees) and the steps with the flexion out of
     /// range.
-    pub const ELBOWS: [(Sport, [f64; 2], Steps); 3] = [
+    pub(crate) const ELBOWS: [(Sport, [f64; 2], Steps); 3] = [
         (Sport::Rower, [0.0, 0.0], &[]),
         (Sport::Skierg, [0.0, 0.0], &[]),
         (Sport::Bike, [0.0, 0.0], &[]),
@@ -332,7 +333,7 @@ mod current {
 
     /// The forearm record for each sport: the minimum and the maximum
     /// pronation (degrees) and the steps out of range.
-    pub const FOREARMS: [(Sport, [f64; 2], Steps); 3] = [
+    pub(crate) const FOREARMS: [(Sport, [f64; 2], Steps); 3] = [
         (Sport::Rower, [72.79, 152.24], &[]),
         (Sport::Skierg, [3.46, 91.37], &[]),
         (Sport::Bike, [49.93, 54.78], &[]),
@@ -344,19 +345,19 @@ mod current {
     ///
     /// RowErg: on the floating hull, the shoulder exceeds the range after
     /// the finish on 56 steps (tracked in #259).
-    pub const SHOULDERS: [(Sport, [f64; 2], Steps, usize); 3] = [
+    pub(crate) const SHOULDERS: [(Sport, [f64; 2], Steps, usize); 3] = [
         (Sport::Rower, [-43.78, 79.92], &[(799, 854)], 0),
         (Sport::Skierg, [-79.67, 16.87], &[], 632),
         (Sport::Bike, [-44.16, -26.24], &[], 0),
     ];
 
-    pub type LegRecord = ([f64; 2], Steps);
+    pub(crate) type LegRecord = ([f64; 2], Steps);
 
     /// The leg record for each sport, in the order of `LEG_RANGES`.
     ///
     /// BikeErg: the ankle dorsiflexion exceeds the range at each step
     /// (tracked in #259).
-    pub const LEGS: [(Sport, [LegRecord; 5]); 3] = [
+    pub(crate) const LEGS: [(Sport, [LegRecord; 5]); 3] = [
         (
             Sport::Rower,
             [
@@ -1124,10 +1125,10 @@ mod skierg_stroke {
     use rowplay_viewmodel::replay::pose::geometry;
     use std::sync::OnceLock;
 
-    pub const STEPS: u32 = 2000;
+    pub(crate) const STEPS: u32 = 2000;
     const OUTSIDE: [f64; 4] = [2.2, 3.9, 5.0, 12.0];
 
-    pub struct Sample {
+    pub(crate) struct Sample {
         pub angles: [Angles; 2],
         pub rotations: Vec<[f64; 4]>,
         pub contact: [Contact; 2],
@@ -1139,13 +1140,13 @@ mod skierg_stroke {
         pub pivots: [f64; 2],
     }
 
-    pub struct Glide {
+    pub(crate) struct Glide {
         pub meters: f64,
         pub samples: Vec<Sample>,
     }
 
     /// Returns the smallest and the largest glide of the reference strokes.
-    pub fn covered() -> [f64; 2] {
+    pub(crate) fn covered() -> [f64; 2] {
         let glides = current::stroke_glides(&rig().0);
         [glides[0], glides[glides.len() - 1]]
     }
@@ -1159,7 +1160,7 @@ mod skierg_stroke {
         })
     }
 
-    pub fn sample(meters: f64, step: u32) -> Sample {
+    pub(crate) fn sample(meters: f64, step: u32) -> Sample {
         let (rig, hinges) = rig();
         let posed = current::stroke_step(rig, meters, f64::from(step));
         let placed = world(&rig.athlete, &posed.locals);
@@ -1179,7 +1180,7 @@ mod skierg_stroke {
     }
 
     /// Returns the sweep. Each test binary computes it one time.
-    pub fn glides() -> &'static [Glide] {
+    pub(crate) fn glides() -> &'static [Glide] {
         static SWEEP: OnceLock<Vec<Glide>> = OnceLock::new();
         SWEEP.get_or_init(|| {
             let [least, most] = covered();
@@ -1195,18 +1196,18 @@ mod skierg_stroke {
         })
     }
 
-    pub fn turned(a: [f64; 4], b: [f64; 4]) -> f64 {
+    pub(crate) fn turned(a: [f64; 4], b: [f64; 4]) -> f64 {
         let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
         2.0 * dot.abs().min(1.0).acos()
     }
 
     /// The height of the snow, and the numerical tolerance for a tip out
     /// of contact (`SNOW_TOLERANCE` in `tools/blender/skierg_stroke.py`).
-    pub const SNOW: f64 = geometry::SKI_CONTACT_Y;
-    pub const SNOW_TOLERANCE: f64 = 1e-4;
+    pub(crate) const SNOW: f64 = geometry::SKI_CONTACT_Y;
+    pub(crate) const SNOW_TOLERANCE: f64 = 1e-4;
 
     /// Returns the name of the first ISB range that an arm-step is out of.
-    pub fn outside_a_range(angles: &Angles) -> Option<&'static str> {
+    pub(crate) fn outside_a_range(angles: &Angles) -> Option<&'static str> {
         let carrying = ELBOW_CARRYING_ANGLE.most.0;
         if outside(ELBOW_FLEXION, angles.elbow.flexion) {
             Some("elbow flexion")

@@ -22,18 +22,18 @@ static REFUSED: AtomicUsize = AtomicUsize::new(0);
 
 /// Returns the number of 3D captures that this process refused.
 #[must_use]
-pub fn refused_in_process() -> usize {
+pub(crate) fn refused_in_process() -> usize {
     REFUSED.load(Ordering::Relaxed)
 }
 
 /// The minimum share of the replay view that one colour covers in a flat
 /// capture. Correct llvmpipe captures have a maximum of 36 %.
-pub const FLAT_SHARE: f64 = 0.6;
+pub(crate) const FLAT_SHARE: f64 = 0.6;
 
 /// The maximum share of changed tiles for which a capture shows the
 /// previous sport. Under llvmpipe a sport change moves 79 % to 87 % of the
 /// tiles, and a change of HUD text moves 5 % at most.
-pub const STALE_TILE_SHARE: f64 = 0.2;
+pub(crate) const STALE_TILE_SHARE: f64 = 0.2;
 
 /// The tile edge in pixels.
 const TILE: usize = 16;
@@ -47,7 +47,7 @@ const COLOUR_STEP: usize = 3;
 
 /// A rectangle in pixels. `x1` and `y1` are exclusive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rect {
+pub(crate) struct Rect {
     pub x0: usize,
     pub y0: usize,
     pub x1: usize,
@@ -58,7 +58,7 @@ impl Rect {
     /// Returns the pixels that fractions of a `width` × `height` capture
     /// give, clamped to the capture. Returns `None` for an empty rectangle.
     #[must_use]
-    pub fn from_fractions(
+    pub(crate) fn from_fractions(
         width: usize,
         height: usize,
         x: f64,
@@ -89,7 +89,7 @@ impl Rect {
 
 /// An RGB capture with three bytes for each pixel, rows from top to bottom.
 #[derive(Clone, Copy, Debug)]
-pub struct Rgb<'a> {
+pub(crate) struct Rgb<'a> {
     pub width: usize,
     pub height: usize,
     pub pixels: &'a [u8],
@@ -106,7 +106,7 @@ impl Rgb<'_> {
 /// `P6\n<w> <h>\n255\n` without comments. Returns `None` for other data or
 /// a short pixel buffer.
 #[must_use]
-pub fn parse_ppm(bytes: &[u8]) -> Option<Rgb<'_>> {
+pub(crate) fn parse_ppm(bytes: &[u8]) -> Option<Rgb<'_>> {
     let mut fields = [0usize; 3];
     let mut at = 2;
     if bytes.get(..2) != Some(b"P6") {
@@ -138,7 +138,7 @@ pub fn parse_ppm(bytes: &[u8]) -> Option<Rgb<'_>> {
 /// Returns the most frequent colour in `rect` and its share of the sampled
 /// pixels.
 #[must_use]
-pub fn dominant_colour(image: &Rgb<'_>, rect: Rect) -> ([u8; 3], f64) {
+pub(crate) fn dominant_colour(image: &Rgb<'_>, rect: Rect) -> ([u8; 3], f64) {
     let mut counts: std::collections::HashMap<[u8; 3], usize> = std::collections::HashMap::new();
     let mut total = 0usize;
     for y in (rect.y0..rect.y1).step_by(COLOUR_STEP) {
@@ -157,7 +157,7 @@ pub fn dominant_colour(image: &Rgb<'_>, rect: Rect) -> ([u8; 3], f64) {
 /// Returns the mean colour of each full `TILE` × `TILE` tile in `rect`, by
 /// row.
 #[must_use]
-pub fn tile_means(image: &Rgb<'_>, rect: Rect) -> Vec<[f32; 3]> {
+pub(crate) fn tile_means(image: &Rgb<'_>, rect: Rect) -> Vec<[f32; 3]> {
     let columns = (rect.x1 - rect.x0) / TILE;
     let rows = (rect.y1 - rect.y0) / TILE;
     let mut means = Vec::with_capacity(columns * rows);
@@ -183,7 +183,7 @@ pub fn tile_means(image: &Rgb<'_>, rect: Rect) -> Vec<[f32; 3]> {
 /// Returns the share of tiles in which a mean channel moved by more than
 /// `TILE_DELTA`. Returns `None` if the two grids have different sizes.
 #[must_use]
-pub fn changed_tile_share(before: &[[f32; 3]], after: &[[f32; 3]]) -> Option<f64> {
+pub(crate) fn changed_tile_share(before: &[[f32; 3]], after: &[[f32; 3]]) -> Option<f64> {
     if before.len() != after.len() || before.is_empty() {
         return None;
     }
@@ -198,7 +198,7 @@ pub fn changed_tile_share(before: &[[f32; 3]], after: &[[f32; 3]]) -> Option<f64
 /// The statistics of a full capture. The walk logs them for each replay
 /// grab (tracked in #102).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Stats {
+pub(crate) struct Stats {
     /// The share of pixels with a luminance of more than 250.
     pub bright: f64,
     /// The luminance at the 5th, 50th and 95th percentiles.
@@ -222,7 +222,7 @@ impl std::fmt::Display for Stats {
 /// Calculates the statistics of a full capture, with Rec. 601 luminance
 /// (0.299 R + 0.587 G + 0.114 B).
 #[must_use]
-pub fn stats(image: &Rgb<'_>) -> Stats {
+pub(crate) fn stats(image: &Rgb<'_>) -> Stats {
     let mut histogram = [0usize; 256];
     let mut seen = vec![0u64; (1 << 24) / 64];
     for pixel in image.pixels.as_chunks::<3>().0 {
@@ -252,7 +252,7 @@ pub fn stats(image: &Rgb<'_>) -> Stats {
 
 /// The reason why the gate refuses a 3D capture, with the measurement.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Refusal {
+pub(crate) enum Refusal {
     /// Each sampled pixel of the PNG has alpha 0.
     Transparent,
     /// One colour covers `share` of the replay view.
@@ -273,7 +273,7 @@ pub enum Refusal {
 impl Refusal {
     /// Returns the refusal and its probable cause for the log of the walk.
     #[must_use]
-    pub fn message(&self) -> String {
+    pub(crate) fn message(&self) -> String {
         match self {
             Self::Transparent => {
                 "fully transparent (alpha 0 in every sampled pixel): nothing was drawn \
@@ -324,7 +324,7 @@ impl Refusal {
 /// Counts the refusal of the capture `name` and returns its log line. The
 /// count makes the walk exit with status 3.
 #[must_use]
-pub fn refuse(name: &str, refusal: &Refusal) -> String {
+pub(crate) fn refuse(name: &str, refusal: &Refusal) -> String {
     REFUSED.fetch_add(1, Ordering::Relaxed);
     format!("REFUSED {name}: {}", refusal.message())
 }
@@ -342,7 +342,7 @@ struct Seen {
 
 /// The 3D capture checks of one walk. It keeps the previous capture.
 #[derive(Default)]
-pub struct CaptureCheck {
+pub(crate) struct CaptureCheck {
     previous: Option<Seen>,
 }
 
@@ -350,7 +350,7 @@ impl CaptureCheck {
     /// Examines the capture `name` at `sport`, with the replay view `rect`.
     /// `transparent` is true if each pixel of the PNG has alpha 0. Returns
     /// the log line: the measurements, or the refusal and its probable cause.
-    pub fn assess(
+    pub(crate) fn assess(
         &mut self,
         name: &str,
         sport: i32,

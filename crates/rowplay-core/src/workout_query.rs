@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Workout list query: parse, serialise, filter and sort. A query uses the
-//! URL search parameters of the web app. The filter and the sort run in
-//! memory.
+//! Workout list query: filter and sort. A query uses the URL search
+//! parameters of the web app. The filter and the sort run in memory.
 
 use std::collections::BTreeSet;
 
@@ -117,159 +116,13 @@ pub struct WorkoutListQuery {
     pub dir: SortDir,
 }
 
-/// Distance chips: metres, URL key, label (±2 %).
-pub const DISTANCE_CHIPS: [(f64, &str, &str); 5] = [
-    (500.0, "500", "500m"),
-    (2000.0, "2000", "2k"),
-    (5000.0, "5000", "5k"),
-    (10000.0, "10000", "10k"),
-    (42195.0, "42195", "Marathon"),
-];
-
-/// Duration chips: seconds, URL key, label (±10 %).
-pub const DURATION_CHIPS: [(f64, &str, &str); 3] = [
-    (1200.0, "20", "20 min"),
-    (1800.0, "30", "30 min"),
-    (3600.0, "60", "60 min"),
-];
-
 fn non_empty(value: Option<&str>) -> Option<&str> {
     value.filter(|v| !v.is_empty())
 }
 
-fn parse_bool(value: Option<&str>) -> Option<bool> {
-    match value {
-        Some("1" | "true") => Some(true),
-        Some("0" | "false") => Some(false),
-        _ => None,
-    }
-}
-
-fn parse_num(value: Option<&str>) -> Option<f64> {
-    let value = value?.trim();
-    if value.is_empty() {
-        return None;
-    }
-    value.parse::<f64>().ok().filter(|n| n.is_finite())
-}
-
-fn first<'a>(params: &'a [(&str, &str)], key: &str) -> Option<&'a str> {
-    params.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
-}
-
-/// Reads the list filters from search parameters. The first value of a key
-/// applies.
-#[must_use]
-pub fn parse_workout_list_query(params: &[(&str, &str)]) -> WorkoutListQuery {
-    let mut q = WorkoutListQuery {
-        sort: first(params, "sort")
-            .and_then(WorkoutSortField::parse)
-            .unwrap_or_default(),
-        dir: if first(params, "dir") == Some("asc") {
-            SortDir::Asc
-        } else {
-            SortDir::Desc
-        },
-        ..WorkoutListQuery::default()
-    };
-    q.sport = first(params, "sport").and_then(Sport::parse);
-    q.tag = first(params, "tag").and_then(WorkoutTag::parse);
-    q.workout_type = non_empty(first(params, "type")).map(str::to_owned);
-    q.date_from = non_empty(first(params, "from")).map(str::to_owned);
-    q.date_to = non_empty(first(params, "to")).map(str::to_owned);
-    q.distance_m = parse_num(first(params, "dist"));
-    q.distance_band_key = non_empty(first(params, "band")).map(str::to_owned);
-    q.has_stroke = parse_bool(first(params, "stroke"));
-    q.q = first(params, "q")
-        .map(str::trim)
-        .filter(|t| !t.is_empty())
-        .map(str::to_owned);
-    q.pbs_only = first(params, "pbs") == Some("1");
-    q.duration_min = parse_num(first(params, "dmin"));
-    q.duration_max = parse_num(first(params, "dmax"));
-    q
-}
-
-fn fmt_num(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 1e15 {
-        format!("{}", n as i64)
-    } else {
-        format!("{n}")
-    }
-}
-
-/// Serialises the query, without default values.
-#[must_use]
-pub fn serialize_workout_list_query(q: &WorkoutListQuery) -> Vec<(String, String)> {
-    let mut p: Vec<(String, String)> = Vec::new();
-    let mut set = |key: &str, value: String| p.push((key.to_owned(), value));
-    if let Some(sport) = q.sport {
-        set("sport", sport.as_str().to_owned());
-    }
-    if let Some(tag) = q.tag {
-        set("tag", tag.as_str().to_owned());
-    }
-    if let Some(wt) = non_empty(q.workout_type.as_deref()) {
-        set("type", wt.to_owned());
-    }
-    if let Some(from) = non_empty(q.date_from.as_deref()) {
-        set("from", from.to_owned());
-    }
-    if let Some(to) = non_empty(q.date_to.as_deref()) {
-        set("to", to.to_owned());
-    }
-    if let Some(dist) = q.distance_m {
-        set("dist", fmt_num(dist));
-    }
-    if let Some(band) = non_empty(q.distance_band_key.as_deref()) {
-        set("band", band.to_owned());
-    }
-    match q.has_stroke {
-        Some(true) => set("stroke", "1".to_owned()),
-        Some(false) => set("stroke", "0".to_owned()),
-        None => {}
-    }
-    if let Some(text) = non_empty(q.q.as_deref()) {
-        set("q", text.to_owned());
-    }
-    if q.pbs_only {
-        set("pbs", "1".to_owned());
-    }
-    if let Some(dmin) = q.duration_min {
-        set("dmin", fmt_num(dmin));
-    }
-    if let Some(dmax) = q.duration_max {
-        set("dmax", fmt_num(dmax));
-    }
-    if q.sort != WorkoutSortField::Date {
-        set("sort", q.sort.as_str().to_owned());
-    }
-    if q.dir != SortDir::Desc {
-        set("dir", q.dir.as_str().to_owned());
-    }
-    p
-}
-
-/// Returns true if a filter other than the sort is active. The sport is a
-/// tab, not a filter.
-#[must_use]
-pub fn list_query_is_filtered(q: &WorkoutListQuery) -> bool {
-    q.tag.is_some()
-        || non_empty(q.workout_type.as_deref()).is_some()
-        || non_empty(q.date_from.as_deref()).is_some()
-        || non_empty(q.date_to.as_deref()).is_some()
-        || q.distance_m.is_some()
-        || non_empty(q.distance_band_key.as_deref()).is_some()
-        || q.has_stroke.is_some()
-        || non_empty(q.q.as_deref()).is_some()
-        || q.pbs_only
-        || q.duration_min.is_some()
-        || q.duration_max.is_some()
-}
-
 /// Average watts from watt-minutes and time.
 #[must_use]
-pub fn avg_power_watts(w: &Workout) -> Option<f64> {
+pub(crate) fn avg_power_watts(w: &Workout) -> Option<f64> {
     match w.watt_minutes {
         Some(watt_minutes) if w.time > 0.0 => Some((watt_minutes * 60.0) / w.time),
         _ => None,
@@ -407,50 +260,6 @@ pub fn filter_and_sort_workouts<'a>(
     out
 }
 
-/// Toggles a distance chip. Clears the band and duration chips.
-#[must_use]
-pub fn toggle_distance_chip(q: &WorkoutListQuery, metres: f64) -> WorkoutListQuery {
-    let on = q.distance_m == Some(metres);
-    WorkoutListQuery {
-        distance_m: if on { None } else { Some(metres) },
-        distance_band_key: None,
-        duration_min: None,
-        duration_max: None,
-        ..q.clone()
-    }
-}
-
-/// Toggles a duration chip. Clears the distance chips.
-#[must_use]
-pub fn toggle_duration_chip(q: &WorkoutListQuery, seconds: f64) -> WorkoutListQuery {
-    let tol = seconds * 0.1;
-    let on = duration_chip_active(q, seconds);
-    WorkoutListQuery {
-        duration_min: if on { None } else { Some(seconds - tol) },
-        duration_max: if on { None } else { Some(seconds + tol) },
-        distance_m: None,
-        distance_band_key: None,
-        ..q.clone()
-    }
-}
-
-/// Returns true if a duration chip is active.
-#[must_use]
-pub fn duration_chip_active(q: &WorkoutListQuery, seconds: f64) -> bool {
-    let tol = seconds * 0.1;
-    q.duration_min == Some(seconds - tol) && q.duration_max == Some(seconds + tol)
-}
-
-/// Clears all filters and keeps the sort.
-#[must_use]
-pub fn clear_filters(q: &WorkoutListQuery) -> WorkoutListQuery {
-    WorkoutListQuery {
-        sort: q.sort,
-        dir: q.dir,
-        ..WorkoutListQuery::default()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -474,157 +283,6 @@ mod tests {
         list.iter().map(|w| w.id).collect()
     }
 
-    #[test]
-    fn parse_defaults_and_fields() {
-        let q = parse_workout_list_query(&[]);
-        assert_eq!(q.sort, WorkoutSortField::Date);
-        assert_eq!(q.dir, SortDir::Desc);
-        assert_eq!(q.sport, None);
-        assert_eq!(
-            parse_workout_list_query(&[("sport", "rower")]).sport,
-            Some(Sport::Rower)
-        );
-        assert_eq!(parse_workout_list_query(&[("sport", "kayak")]).sport, None);
-        let sorted = parse_workout_list_query(&[("sort", "pace"), ("dir", "asc")]);
-        assert_eq!(
-            (sorted.sort, sorted.dir),
-            (WorkoutSortField::Pace, SortDir::Asc)
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("sort", "invalid")]).sort,
-            WorkoutSortField::Date
-        );
-        let dated = parse_workout_list_query(&[("from", "2026-01-01"), ("to", "2026-06-01")]);
-        assert_eq!(
-            (dated.date_from.as_deref(), dated.date_to.as_deref()),
-            (Some("2026-01-01"), Some("2026-06-01"))
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("dist", "2000")]).distance_m,
-            Some(2000.0)
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("dist", "abc")]).distance_m,
-            None
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("band", "r2000")])
-                .distance_band_key
-                .as_deref(),
-            Some("r2000")
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("stroke", "1")]).has_stroke,
-            Some(true)
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("stroke", "0")]).has_stroke,
-            Some(false)
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("stroke", "true")]).has_stroke,
-            Some(true)
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("stroke", "false")]).has_stroke,
-            Some(false)
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("stroke", "maybe")]).has_stroke,
-            None
-        );
-        assert!(parse_workout_list_query(&[("pbs", "1")]).pbs_only);
-        let timed = parse_workout_list_query(&[("dmin", "600"), ("dmax", "1200")]);
-        assert_eq!(
-            (timed.duration_min, timed.duration_max),
-            (Some(600.0), Some(1200.0))
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("q", "morning row")])
-                .q
-                .as_deref(),
-            Some("morning row")
-        );
-        assert_eq!(parse_workout_list_query(&[("q", "   ")]).q, None);
-        assert_eq!(
-            parse_workout_list_query(&[("type", "JustRow")])
-                .workout_type
-                .as_deref(),
-            Some("JustRow")
-        );
-        assert_eq!(
-            parse_workout_list_query(&[("tag", "race-piece")]).tag,
-            Some(WorkoutTag::RacePiece)
-        );
-        assert_eq!(parse_workout_list_query(&[("tag", "sprint")]).tag, None);
-    }
-
-    #[test]
-    fn serialize_omits_defaults_and_round_trips() {
-        let p = serialize_workout_list_query(&base());
-        assert!(p.is_empty());
-        let sorted = serialize_workout_list_query(&WorkoutListQuery {
-            sort: WorkoutSortField::Pace,
-            dir: SortDir::Asc,
-            ..base()
-        });
-        assert_eq!(
-            sorted,
-            vec![
-                ("sort".to_owned(), "pace".to_owned()),
-                ("dir".to_owned(), "asc".to_owned())
-            ]
-        );
-
-        let original = parse_workout_list_query(&[
-            ("sport", "bike"),
-            ("tag", "interval"),
-            ("type", "JustRow"),
-            ("sort", "pace"),
-            ("dir", "asc"),
-            ("from", "2026-01-01"),
-            ("dist", "2000"),
-            ("pbs", "1"),
-        ]);
-        let serialized = serialize_workout_list_query(&original);
-        let borrowed: Vec<(&str, &str)> = serialized
-            .iter()
-            .map(|(k, v)| (k.as_str(), v.as_str()))
-            .collect();
-        let parsed = parse_workout_list_query(&borrowed);
-        assert_eq!(parsed, original);
-        assert!(serialized.iter().any(|(k, v)| k == "dist" && v == "2000"));
-    }
-
-    #[test]
-    fn list_query_is_filtered_cases() {
-        assert!(!list_query_is_filtered(&base()));
-        assert!(!list_query_is_filtered(&WorkoutListQuery {
-            sport: Some(Sport::Rower),
-            ..base()
-        }));
-        assert!(list_query_is_filtered(&WorkoutListQuery {
-            date_from: Some("2026-01-01".into()),
-            ..base()
-        }));
-        assert!(list_query_is_filtered(&WorkoutListQuery {
-            distance_m: Some(2000.0),
-            ..base()
-        }));
-        assert!(list_query_is_filtered(&WorkoutListQuery {
-            pbs_only: true,
-            ..base()
-        }));
-        assert!(list_query_is_filtered(&WorkoutListQuery {
-            tag: Some(WorkoutTag::TimeTrial),
-            ..base()
-        }));
-        assert!(!list_query_is_filtered(&WorkoutListQuery {
-            q: Some(String::new()),
-            ..base()
-        }));
-    }
-
     fn sample() -> Vec<Workout> {
         let w2k = Workout {
             comments: None,
@@ -646,6 +304,7 @@ mod tests {
     fn filter_and_sort_cases() {
         let all = sample();
         assert_eq!(filter_and_sort_workouts(&all, &base(), None).len(), 3);
+        assert!(filter_and_sort_workouts(&[], &base(), None).is_empty());
 
         let rower = filter_and_sort_workouts(
             &all,
@@ -905,33 +564,6 @@ mod tests {
     }
 
     #[test]
-    fn chip_toggles() {
-        let on = toggle_distance_chip(&base(), 2000.0);
-        assert_eq!(on.distance_m, Some(2000.0));
-        assert_eq!(toggle_distance_chip(&on, 2000.0).distance_m, None);
-        let banded = WorkoutListQuery {
-            distance_band_key: Some("r2000".into()),
-            ..base()
-        };
-        assert_eq!(
-            toggle_distance_chip(&banded, 2000.0).distance_band_key,
-            None
-        );
-
-        let duration_on = toggle_duration_chip(&base(), 1800.0);
-        assert_eq!(
-            (duration_on.duration_min, duration_on.duration_max),
-            (Some(1620.0), Some(1980.0))
-        );
-        assert_eq!(duration_on.distance_m, None);
-        assert!(duration_chip_active(&duration_on, 1800.0));
-        assert!(!duration_chip_active(&duration_on, 3600.0));
-        assert!(!duration_chip_active(&base(), 1800.0));
-        let off = toggle_duration_chip(&duration_on, 1800.0);
-        assert_eq!((off.duration_min, off.duration_max), (None, None));
-    }
-
-    #[test]
     fn sorts_by_pace_and_power() {
         let a = Workout {
             pace: 130.0,
@@ -1042,24 +674,5 @@ mod tests {
             ..base()
         };
         assert!(filter_and_sort_workouts(&timed, &q, None).is_empty());
-    }
-
-    #[test]
-    fn clear_filters_preserves_sort() {
-        let q = WorkoutListQuery {
-            sport: Some(Sport::Rower),
-            pbs_only: true,
-            sort: WorkoutSortField::Pace,
-            dir: SortDir::Asc,
-            ..base()
-        };
-        let cleared = clear_filters(&q);
-        assert_eq!(cleared.sport, None);
-        assert!(!cleared.pbs_only);
-        assert_eq!(
-            (cleared.sort, cleared.dir),
-            (WorkoutSortField::Pace, SortDir::Asc)
-        );
-        assert!(filter_and_sort_workouts(&[], &base(), None).is_empty());
     }
 }

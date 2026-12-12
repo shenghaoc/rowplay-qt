@@ -9,8 +9,7 @@
 use rowplay_core::models::Sport;
 use rowplay_core::replay::motion_graph::ReplayMotionGraph;
 
-/// Length of one lap in metres.
-pub const COURSE_LOOP_METERS: f64 = 1000.0;
+pub(crate) const COURSE_LOOP_METERS: f64 = 1000.0;
 /// Radius of the live lane in metres.
 pub const LIVE_LOOP_RADIUS: f64 = 30.0;
 /// Radius of the comparison lane in metres.
@@ -100,7 +99,7 @@ pub struct Accents {
 /// The part of the hull roll that buried blades remove
 /// (`rollDamp = 1 − 0.8 · bladeWater`). Without it,
 /// the roll sinks one blade and lifts the other during the drive.
-pub const BURIED_BLADE_ROLL_DAMPING: f64 = 0.8;
+pub(crate) const BURIED_BLADE_ROLL_DAMPING: f64 = 0.8;
 
 /// The motion-graph channel values that make the accents.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]

@@ -16,15 +16,15 @@
 //! `Live`, `Replay` and `Library`, and the `Library` reload refreshes
 //! `Detail`.
 
-pub mod capture_check;
-pub mod detail;
-pub mod gate;
-pub mod library;
-pub mod live;
-pub mod replay;
-pub mod settings;
-pub mod sync;
-pub mod trace;
+pub(crate) mod capture_check;
+pub(crate) mod detail;
+pub(crate) mod gate;
+pub(crate) mod library;
+pub(crate) mod live;
+pub(crate) mod replay;
+pub(crate) mod settings;
+pub(crate) mod sync;
+pub(crate) mod trace;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -56,17 +56,17 @@ static APP_STATE: OnceLock<AppState> = OnceLock::new();
 /// and `ROWPLAY_EXIT_AFTER_FRAMES` are user overrides and do not use this
 /// function. The package scripts in `tools/package/` use the last one.
 #[cfg(debug_assertions)]
-pub fn test_env(name: &str) -> Option<String> {
+pub(crate) fn test_env(name: &str) -> Option<String> {
     std::env::var(name).ok()
 }
 
 #[cfg(not(debug_assertions))]
-pub fn test_env(_name: &str) -> Option<String> {
+pub(crate) fn test_env(_name: &str) -> Option<String> {
     None
 }
 
 /// The services that all QML backend singletons share.
-pub struct AppState {
+pub(crate) struct AppState {
     /// The preferences: a JSON file, or memory if the file is not writable.
     pub prefs_store: Arc<dyn PreferencesStore>,
     /// The token store: the OS keychain, or memory if the keyring fails.
@@ -98,7 +98,7 @@ pub struct AppState {
 
 impl AppState {
     /// Returns the state of the process. The first call opens each service.
-    pub fn get() -> &'static AppState {
+    pub(crate) fn get() -> &'static AppState {
         APP_STATE.get_or_init(AppState::open)
     }
 
@@ -187,12 +187,12 @@ impl AppState {
 
     /// Returns a copy of the current preferences.
     #[must_use]
-    pub fn prefs(&self) -> Preferences {
+    pub(crate) fn prefs(&self) -> Preferences {
         self.prefs.lock().expect("preferences lock").clone()
     }
 
     /// Applies `update` to the preferences and saves them.
-    pub fn update_prefs(&self, update: impl FnOnce(&mut Preferences)) -> Result<(), String> {
+    pub(crate) fn update_prefs(&self, update: impl FnOnce(&mut Preferences)) -> Result<(), String> {
         let next = {
             let mut prefs = self.prefs.lock().expect("preferences lock");
             update(&mut prefs);
@@ -205,14 +205,14 @@ impl AppState {
 
     /// Returns true if the store holds a Concept2 token.
     #[must_use]
-    pub fn has_token(&self) -> bool {
+    pub(crate) fn has_token(&self) -> bool {
         self.has_token.load(Ordering::Relaxed)
     }
 
     /// Reads the keyring again and returns the new flag. If the keychain is
     /// not readable, the flag keeps its last value, thus Log out stays
     /// available.
-    pub fn refresh_has_token(&self) -> bool {
+    pub(crate) fn refresh_has_token(&self) -> bool {
         let loaded = self.token_store.load();
         self.note_keychain(&loaded);
         let has = token_flag(self.has_token(), &loaded);
@@ -222,13 +222,13 @@ impl AppState {
 
     /// Returns true if the OS keychain answered its last call.
     #[must_use]
-    pub fn keychain_available(&self) -> bool {
+    pub(crate) fn keychain_available(&self) -> bool {
         self.keychain_available.load(Ordering::Relaxed)
     }
 
     /// Records if the keychain answered a token-store call. The store in
     /// memory is not the keychain.
-    pub fn note_keychain<T>(&self, result: &Result<T, TokenStoreError>) {
+    pub(crate) fn note_keychain<T>(&self, result: &Result<T, TokenStoreError>) {
         if self.tokens_in_memory {
             return;
         }
@@ -238,18 +238,18 @@ impl AppState {
 
     /// Returns the UI language, with English as the fallback.
     #[must_use]
-    pub fn language(&self) -> Language {
+    pub(crate) fn language(&self) -> Language {
         Language::from_preference(self.prefs().language.as_deref())
     }
 
     /// Returns the current library snapshot.
     #[must_use]
-    pub fn details(&self) -> Arc<Vec<WorkoutDetail>> {
+    pub(crate) fn details(&self) -> Arc<Vec<WorkoutDetail>> {
         Arc::clone(&self.details.lock().expect("details lock"))
     }
 
     /// Publishes a new library snapshot.
-    pub fn set_details(&self, details: Vec<WorkoutDetail>) {
+    pub(crate) fn set_details(&self, details: Vec<WorkoutDetail>) {
         *self.details.lock().expect("details lock") = Arc::new(details);
     }
 }

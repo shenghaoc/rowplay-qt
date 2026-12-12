@@ -3,17 +3,17 @@
 //!
 //! The output strings use the `toFixed` rounding.
 
-use crate::models::{DistanceUnit, Sport, Workout};
+use crate::models::{DistanceUnit, Sport};
 use crate::num::{js_round, js_to_fixed, pad_int};
 
 /// The text for a time or a pace that is not valid.
-pub const TIME_PLACEHOLDER: &str = "--:--";
+pub(crate) const TIME_PLACEHOLDER: &str = "--:--";
 /// The text for a distance that is not valid.
-pub const DISTANCE_PLACEHOLDER: &str = "--";
+pub(crate) const DISTANCE_PLACEHOLDER: &str = "--";
 
 /// The divisor for BikeErg watts. The PM applies the cubic formula to the
 /// pace per 1000 m, and the app stores sec/500 m: 2³ = 8.
-pub const BIKE_WATTS_FROM_NORMALIZED_PACE_DIVISOR: f64 = 8.0;
+pub(crate) const BIKE_WATTS_FROM_NORMALIZED_PACE_DIVISOR: f64 = 8.0;
 
 /// 1000 ft in metres. From this distance, the imperial unit is miles.
 const FEET_THRESHOLD_METRES: f64 = 304.8;
@@ -116,34 +116,10 @@ pub fn fmt_distance_in(metres: f64, unit: DistanceUnit) -> String {
     }
 }
 
-/// Formats the distance of a race margin.
-///
-/// A positive margin of less than one unit has one decimal, so that only a
-/// tie shows as zero.
-#[must_use]
-pub fn fmt_distance_margin(metres: f64, unit: DistanceUnit) -> String {
-    if !metres.is_finite() || metres < 0.0 {
-        return DISTANCE_PLACEHOLDER.to_owned();
-    }
-    match unit {
-        DistanceUnit::Metric if metres > 0.0 && metres < 1.0 => {
-            format!("{} m", js_to_fixed(metres.max(0.1), 1))
-        }
-        DistanceUnit::Imperial => {
-            let feet = metres * FEET_PER_METRE;
-            if metres > 0.0 && feet < 1.0 {
-                return format!("{} ft", js_to_fixed(feet.max(0.1), 1));
-            }
-            fmt_distance_in(metres, unit)
-        }
-        DistanceUnit::Metric => fmt_distance_in(metres, unit),
-    }
-}
-
 /// Returns the watts of the RowErg and SkiErg power model: 2.8 / pace³, with
 /// the pace in sec/m. Returns 0 for a pace that is not valid.
 #[must_use]
-pub fn pace_to_watts(pace_per_500: f64) -> f64 {
+pub(crate) fn pace_to_watts(pace_per_500: f64) -> f64 {
     if !pace_per_500.is_finite() || pace_per_500 <= 0.0 {
         return 0.0;
     }
@@ -162,35 +138,10 @@ pub fn pace_to_watts_for_sport(sport: Sport, pace_per_500: f64) -> f64 {
     }
 }
 
-/// Returns the sec/500 m pace of RowErg or SkiErg watts. The inverse of
-/// [`pace_to_watts`].
-#[must_use]
-pub fn watts_to_pace(watts: f64) -> f64 {
-    if !watts.is_finite() || watts <= 0.0 {
-        return 0.0;
-    }
-    let per_metre = (2.8 / watts).powf(1.0 / 3.0);
-    per_metre * 500.0
-}
-
-/// Returns the stored sec/500 m pace of watts. The inverse of
-/// [`pace_to_watts_for_sport`].
-#[must_use]
-pub fn watts_to_pace_for_sport(sport: Sport, watts: f64) -> f64 {
-    if !watts.is_finite() || watts <= 0.0 {
-        return 0.0;
-    }
-    if sport == Sport::Bike {
-        watts_to_pace(watts * BIKE_WATTS_FROM_NORMALIZED_PACE_DIVISOR)
-    } else {
-        watts_to_pace(watts)
-    }
-}
-
 /// Returns the metres that count for a Concept2 logbook challenge. BikeErg
 /// metres count as half.
 #[must_use]
-pub fn challenge_distance_metres(sport: Sport, distance: f64) -> f64 {
+pub(crate) fn challenge_distance_metres(sport: Sport, distance: f64) -> f64 {
     if sport == Sport::Bike {
         distance / 2.0
     } else {
@@ -198,32 +149,9 @@ pub fn challenge_distance_metres(sport: Sport, distance: f64) -> f64 {
     }
 }
 
-/// Returns the average watts from the watt-minutes or, with none, from the
-/// pace model.
-#[must_use]
-pub fn avg_watts(workout: &Workout) -> f64 {
-    match workout.watt_minutes {
-        Some(watt_minutes) if watt_minutes != 0.0 && workout.time > 0.0 => {
-            js_round(watt_minutes / (workout.time / 60.0))
-        }
-        _ => js_round(pace_to_watts_for_sport(workout.sport, workout.pace)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn workout(id: i64) -> Workout {
-        Workout::new(
-            id,
-            "2026-05-01 06:00:00",
-            Sport::Rower,
-            2000.0,
-            480.0,
-            120.0,
-        )
-    }
 
     #[test]
     fn fmt_time_web_cases() {
@@ -251,13 +179,6 @@ mod tests {
     fn pace_to_watts_web_cases() {
         assert!((pace_to_watts(120.0) - 202.55).abs() < 0.05);
         assert_eq!(pace_to_watts(0.0), 0.0);
-        let mut w = workout(1);
-        w.watt_minutes = Some(600.0);
-        w.time = 600.0;
-        w.pace = 130.0;
-        assert_eq!(avg_watts(&w), 60.0);
-        let w2 = workout(2);
-        assert_eq!(avg_watts(&w2), js_round(pace_to_watts(120.0)));
     }
 
     #[test]
@@ -269,19 +190,6 @@ mod tests {
             (pace_to_watts_for_sport(Sport::Bike, normalized) - pace_to_watts(95.0) / 8.0).abs()
                 < 0.05
         );
-    }
-
-    #[test]
-    fn watts_to_pace_round_trips() {
-        for sport in [Sport::Rower, Sport::Skierg] {
-            let watts = pace_to_watts_for_sport(sport, 120.0);
-            assert!((watts_to_pace_for_sport(sport, watts) - 120.0).abs() < 1e-5);
-        }
-        assert!((watts_to_pace_for_sport(Sport::Bike, 51.03) - 95.0).abs() < 0.5);
-        let watts = pace_to_watts_for_sport(Sport::Bike, 95.0);
-        assert!((watts_to_pace_for_sport(Sport::Bike, watts) - 95.0).abs() < 1e-5);
-        assert_eq!(watts_to_pace(0.0), 0.0);
-        assert_eq!(watts_to_pace_for_sport(Sport::Bike, -3.0), 0.0);
     }
 
     #[test]
@@ -366,17 +274,6 @@ mod tests {
     }
 
     #[test]
-    fn fmt_distance_margin_keeps_sub_unit_values() {
-        assert_eq!(fmt_distance_margin(0.3, DistanceUnit::Metric), "0.3 m");
-        assert_eq!(fmt_distance_margin(0.01, DistanceUnit::Metric), "0.1 m");
-        assert_eq!(fmt_distance_margin(0.1, DistanceUnit::Imperial), "0.3 ft");
-        assert_eq!(fmt_distance_margin(0.001, DistanceUnit::Imperial), "0.1 ft");
-        assert_eq!(fmt_distance_margin(12.0, DistanceUnit::Metric), "12 m");
-        assert_eq!(fmt_distance_margin(-1.0, DistanceUnit::Metric), "--");
-        assert_eq!(fmt_distance_margin(f64::NAN, DistanceUnit::Imperial), "--");
-    }
-
-    #[test]
     fn pace_to_watts_edge_cases() {
         assert!(pace_to_watts(90.0) > pace_to_watts(120.0));
         assert_eq!(pace_to_watts(-1.0), 0.0);
@@ -399,15 +296,5 @@ mod tests {
             assert_eq!(pace_to_watts_for_sport(sport, -1.0), 0.0);
         }
         assert_eq!(BIKE_WATTS_FROM_NORMALIZED_PACE_DIVISOR, 8.0);
-    }
-
-    #[test]
-    fn avg_watts_falls_back_when_watt_minutes_are_zero() {
-        let mut w = workout(1);
-        w.watt_minutes = Some(0.0);
-        assert_eq!(avg_watts(&w), js_round(pace_to_watts(120.0)));
-        w.watt_minutes = Some(100.0);
-        w.time = 0.0;
-        assert_eq!(avg_watts(&w), js_round(pace_to_watts(120.0)));
     }
 }

@@ -3,7 +3,7 @@
 //!
 //! All functions are pure: byte slices in, core models out, with no I/O,
 //! network or clock. A parser limits its input before it decodes
-//! ([`MAX_PAYLOAD_BYTES`]), and an error does not contain the payload.
+//! (`MAX_PAYLOAD_BYTES`), and an error does not contain the payload.
 //!
 //! The mapper normalises these wire units:
 //!
@@ -25,14 +25,14 @@ use crate::models::{
 /// The largest Concept2 payload that the mapper accepts, in bytes.
 ///
 /// It is equal to the response limit of the HTTP client.
-pub const MAX_PAYLOAD_BYTES: usize = 25 * 1024 * 1024;
+pub(crate) const MAX_PAYLOAD_BYTES: usize = 25 * 1024 * 1024;
 
 /// The reason why a raw Concept2 payload did not map to core models.
 ///
 /// The message does not contain the payload or a part of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Concept2PayloadError {
-    /// The payload is larger than [`MAX_PAYLOAD_BYTES`].
+    /// The payload is larger than `MAX_PAYLOAD_BYTES`.
     #[error("Concept2 payload is {size} bytes, over the {limit}-byte limit")]
     TooLarge {
         /// The payload size.
@@ -362,7 +362,10 @@ pub fn map_workout(raw: &RawResult) -> Workout {
 /// Maps a result to the domain summary. An explicit `metadata` (the
 /// top-level envelope of the detail endpoint) wins over the embedded copy.
 #[must_use]
-pub fn map_workout_with_metadata(raw: &RawResult, metadata: Option<&RawMetadata>) -> Workout {
+pub(crate) fn map_workout_with_metadata(
+    raw: &RawResult,
+    metadata: Option<&RawMetadata>,
+) -> Workout {
     let sport = Sport::from_concept2_type(raw.sport_type.as_deref());
     let time = raw.time / 10.0;
     let pace = if raw.distance > 0.0 {
@@ -409,7 +412,7 @@ pub fn map_workout_with_metadata(raw: &RawResult, metadata: Option<&RawMetadata>
 /// Maps a heart-rate value (number or object) to its detail. An object with
 /// no known key maps to `None`.
 #[must_use]
-pub fn map_heart_rate_value(raw: Option<&RawHeartRateValue>) -> Option<HeartRateDetail> {
+pub(crate) fn map_heart_rate_value(raw: Option<&RawHeartRateValue>) -> Option<HeartRateDetail> {
     match raw? {
         RawHeartRateValue::Number(average) => Some(HeartRateDetail {
             average: Some(*average),
@@ -421,7 +424,7 @@ pub fn map_heart_rate_value(raw: Option<&RawHeartRateValue>) -> Option<HeartRate
 
 /// Maps a structured heart-rate object. Returns `None` if it has no known key.
 #[must_use]
-pub fn map_heart_rate(raw: &RawHeartRate) -> Option<HeartRateDetail> {
+pub(crate) fn map_heart_rate(raw: &RawHeartRate) -> Option<HeartRateDetail> {
     let detail = HeartRateDetail {
         average: raw.average,
         min: raw.min,
@@ -436,7 +439,7 @@ pub fn map_heart_rate(raw: &RawHeartRate) -> Option<HeartRateDetail> {
 
 /// Maps monitor targets and normalises the BikeErg target pace to sec/500 m.
 #[must_use]
-pub fn map_targets(raw: Option<&RawTargets>, sport: Sport) -> Option<WorkoutTargets> {
+pub(crate) fn map_targets(raw: Option<&RawTargets>, sport: Sport) -> Option<WorkoutTargets> {
     let raw = raw?;
     let pace_div = if sport == Sport::Bike { 2.0 } else { 1.0 };
     let targets = WorkoutTargets {
@@ -452,7 +455,7 @@ pub fn map_targets(raw: Option<&RawTargets>, sport: Sport) -> Option<WorkoutTarg
 
 /// Maps logging-device metadata. Returns `None` if it has no known key.
 #[must_use]
-pub fn map_metadata(raw: Option<&RawMetadata>) -> Option<LoggingMetadata> {
+pub(crate) fn map_metadata(raw: Option<&RawMetadata>) -> Option<LoggingMetadata> {
     let raw = raw?;
     let metadata = LoggingMetadata {
         pm_version: raw.pm_version,
@@ -470,7 +473,7 @@ pub fn map_metadata(raw: Option<&RawMetadata>) -> Option<LoggingMetadata> {
 
 /// Maps the interval `type` of the API to the domain enum.
 #[must_use]
-pub fn map_split_type(raw: Option<&str>) -> Option<SplitIntervalType> {
+pub(crate) fn map_split_type(raw: Option<&str>) -> Option<SplitIntervalType> {
     match raw? {
         "time" => Some(SplitIntervalType::Time),
         "distance" => Some(SplitIntervalType::Distance),
@@ -525,7 +528,7 @@ pub fn map_strokes(raw: &[RawStroke], sport: Sport) -> Vec<Stroke> {
 
 /// Maps the splits or intervals of the result to domain splits.
 #[must_use]
-pub fn map_splits(raw: &RawResult) -> Vec<Split> {
+pub(crate) fn map_splits(raw: &RawResult) -> Vec<Split> {
     let empty = Vec::new();
     let raw_splits = raw
         .workout
@@ -573,7 +576,7 @@ pub fn map_splits(raw: &RawResult) -> Vec<Split> {
 /// per-stroke rows. It makes one segment for each split, or a ramp of 60
 /// steps across the summary if no split exists.
 #[must_use]
-pub fn synth_strokes(workout: &Workout, splits: &[Split]) -> Vec<Stroke> {
+pub(crate) fn synth_strokes(workout: &Workout, splits: &[Split]) -> Vec<Stroke> {
     let make = |t: f64, d: f64, pace: f64, spm: f64, hr: Option<f64>| Stroke {
         t,
         d,

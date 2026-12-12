@@ -55,7 +55,7 @@ pub fn rig(sport: Sport) -> ChaseRig {
 
 /// Returns the base vertical field of view of a sport in degrees.
 #[must_use]
-pub fn base_fov(sport: Sport) -> f64 {
+pub(crate) fn base_fov(sport: Sport) -> f64 {
     match sport {
         Sport::Rower => 40.0,
         Sport::Skierg | Sport::Bike => 42.0,
@@ -63,27 +63,27 @@ pub fn base_fov(sport: Sport) -> f64 {
 }
 
 /// Added field of view at full speed in degrees.
-pub const SPEED_CAMERA_FOV_GAIN: f64 = 2.0;
+pub(crate) const SPEED_CAMERA_FOV_GAIN: f64 = 2.0;
 /// The desktop RowErg back distance for the 7.8 m shell.
-pub const ROWER_DESKTOP_BACK: f64 = 5.4;
+pub(crate) const ROWER_DESKTOP_BACK: f64 = 5.4;
 /// A viewport with a smaller aspect is narrow.
-pub const NARROW_ASPECT: f64 = 1.25;
+pub(crate) const NARROW_ASPECT: f64 = 1.25;
 /// Added back distance with a ghost.
-pub const GHOST_PULLBACK: f64 = 1.05;
+pub(crate) const GHOST_PULLBACK: f64 = 1.05;
 /// Narrow back multiplier for the rower with a ghost (2.1 without).
-pub const ROWER_NARROW_GHOST_SCALE: f64 = 2.12;
+pub(crate) const ROWER_NARROW_GHOST_SCALE: f64 = 2.12;
 /// Narrow back multiplier for the other sports with a ghost (1.2 without).
-pub const NARROW_GHOST_SCALE: f64 = 1.38;
+pub(crate) const NARROW_GHOST_SCALE: f64 = 1.38;
 /// Margin in metres of the pair in the horizontal FOV, RowErg value.
-pub const COMPARISON_MARGIN_ROWER: f64 = 1.6;
+pub(crate) const COMPARISON_MARGIN_ROWER: f64 = 1.6;
 /// The margin for the SkiErg and the BikeErg.
-pub const COMPARISON_MARGIN_SPRINT: f64 = 1.1;
+pub(crate) const COMPARISON_MARGIN_SPRINT: f64 = 1.1;
 /// Fraction of the horizontal half-tangent that the pair can fill.
-pub const COMPARISON_FILL: f64 = 0.9;
+pub(crate) const COMPARISON_FILL: f64 = 0.9;
 /// Added height for each metre of comparison span.
-pub const COMPARISON_HEIGHT_RATE: f64 = 0.16;
+pub(crate) const COMPARISON_HEIGHT_RATE: f64 = 0.16;
 /// Maximum added height from [`COMPARISON_HEIGHT_RATE`].
-pub const COMPARISON_HEIGHT_CAP: f64 = 2.5;
+pub(crate) const COMPARISON_HEIGHT_CAP: f64 = 2.5;
 
 /// The camera inputs of one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -311,9 +311,9 @@ fn distance_squared(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 /// Near clip plane of the scene camera in metres (`ReplayScene.qml`).
-pub const CLIP_NEAR: f64 = 0.1;
+pub(crate) const CLIP_NEAR: f64 = 0.1;
 /// Far clip plane of the scene camera in metres (`ReplayScene.qml`).
-pub const CLIP_FAR: f64 = 1000.0;
+pub(crate) const CLIP_FAR: f64 = 1000.0;
 /// Number of floats in a [`mirror_view`]: position, aim, projection.
 pub const MIRROR_VIEW_LEN: usize = 22;
 

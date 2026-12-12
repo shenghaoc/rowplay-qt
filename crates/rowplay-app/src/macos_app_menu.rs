@@ -11,7 +11,7 @@
 //! file through `#[path]`.
 
 /// The Qt catalogue and the Settings title of one UI language.
-pub struct AppMenuCatalogue {
+pub(crate) struct AppMenuCatalogue {
     /// The language code of the app: `i18n/rowplay_<language>.ts` and
     /// `Qt.uiLanguage`.
     pub language: &'static str,
@@ -24,7 +24,7 @@ pub struct AppMenuCatalogue {
 }
 
 /// All UI languages, in the alphabetical order of `i18n/`.
-pub const APP_MENU: [AppMenuCatalogue; 6] = [
+pub(crate) const APP_MENU: [AppMenuCatalogue; 6] = [
     AppMenuCatalogue {
         language: "de",
         qtbase: "de",
@@ -58,10 +58,10 @@ pub const APP_MENU: [AppMenuCatalogue; 6] = [
 ];
 
 /// The Qt translation context of the application menu.
-pub const QT_CONTEXT: &str = "MAC_APPLICATION_MENU";
+pub(crate) const QT_CONTEXT: &str = "MAC_APPLICATION_MENU";
 
 /// The Qt source string for the title of the Preferences item.
-pub const QT_PREFERENCES: &str = "Preferences...";
+pub(crate) const QT_PREFERENCES: &str = "Preferences...";
 
 /// All `MAC_APPLICATION_MENU` source strings (qtbase v6.11.2,
 /// `application_menu_strings` in `qcocoamenuitem.mm`).
@@ -70,7 +70,7 @@ pub const QT_PREFERENCES: &str = "Preferences...";
 /// title. Without them, the English menu gets a translation from the
 /// `qt_<system locale>.qm` that `QQmlApplicationEngine` installs at start-up
 /// if Qt has it.
-pub const QT_SOURCES: [&str; 7] = [
+pub(crate) const QT_SOURCES: [&str; 7] = [
     "About %1",
     QT_PREFERENCES,
     "Services",
@@ -84,7 +84,7 @@ pub const QT_SOURCES: [&str; 7] = [
 /// `qml_<language>.qm`: the dependency on the Qt catalogue and the
 /// `MAC_APPLICATION_MENU` titles.
 #[must_use]
-pub fn catalogue_ts(entry: &AppMenuCatalogue) -> String {
+pub(crate) fn catalogue_ts(entry: &AppMenuCatalogue) -> String {
     let messages: String = QT_SOURCES
         .iter()
         .filter_map(|&source| {

@@ -17,7 +17,7 @@ use serde_json::{Map, Value};
 use thiserror::Error;
 
 /// The `replayMaterialRole` values of the V3 pack.
-pub const V3_MATERIAL_ROLES: [&str; 11] = [
+pub(crate) const V3_MATERIAL_ROLES: [&str; 11] = [
     "athlete-skin",
     "athlete-fabric",
     "athlete-hair",
@@ -31,8 +31,7 @@ pub const V3_MATERIAL_ROLES: [&str; 11] = [
     "equipment-trim",
 ];
 
-/// The V3 leaf slots.
-pub const V3_LEAF_SLOTS: [&str; 18] = [
+pub(crate) const V3_LEAF_SLOTS: [&str; 18] = [
     "athlete:torso",
     "athlete:pelvis",
     "athlete:head",
@@ -54,7 +53,7 @@ pub const V3_LEAF_SLOTS: [&str; 18] = [
 ];
 
 /// The composite template roots.
-pub const V3_TEMPLATE_ROOTS: [&str; 7] = [
+pub(crate) const V3_TEMPLATE_ROOTS: [&str; 7] = [
     "equipment:row:boat-assembly",
     "equipment:row:oar-rig",
     "equipment:row:seat-carriage",
@@ -162,7 +161,7 @@ pub struct V3Library {
     pub byte_length: usize,
     /// The composite manifest.
     pub manifest: TemplateManifest,
-    /// The leaf slots with their roles, in the order of [`V3_LEAF_SLOTS`].
+    /// The leaf slots with their roles, in the order of `V3_LEAF_SLOTS`.
     pub leaves: Vec<LeafSlot>,
     /// Each mesh node with its role, template and slot.
     pub mesh_roles: Vec<MeshNodeRole>,

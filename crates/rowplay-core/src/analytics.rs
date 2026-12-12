@@ -1,83 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Pure analysis helpers: trend fits, like-for-like bands and sport summaries.
+//! Pure analysis helpers: like-for-like bands and sport summaries.
 
 use std::collections::BTreeSet;
 
 use crate::formatting::challenge_distance_metres;
 use crate::models::{Sport, Stroke, Workout};
 use crate::personal_bests::standard_distance_matching;
-
-/// Milliseconds in one day, to give a trend slope for each day.
-const MS_PER_DAY: f64 = 86_400_000.0;
-
-/// An ordinary least-squares fit of a metric against time.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TrendFit {
-    /// The slope in y-units for each day.
-    pub slope_per_day: f64,
-    /// The fitted y at the first x.
-    pub y0: f64,
-    /// The fitted y at the last x.
-    pub y1: f64,
-    /// The total change of the fit across the full span.
-    pub delta: f64,
-    /// The number of points.
-    pub n: usize,
-}
-
-/// Returns the ordinary least-squares fit of `points` (x = epoch ms, y =
-/// metric).
-///
-/// Returns `None` for fewer than two points, or if all points are on the
-/// same day (zero variance in x).
-#[must_use]
-pub fn linear_trend(points: &[(f64, f64)]) -> Option<TrendFit> {
-    let n = points.len();
-    if n < 2 {
-        return None;
-    }
-    let mut x_min = points[0].0;
-    for point in &points[1..] {
-        if point.0 < x_min {
-            x_min = point.0;
-        }
-    }
-    let mut sum_x = 0.0;
-    let mut sum_y = 0.0;
-    let mut x_last = f64::NEG_INFINITY;
-    for point in points {
-        let x_days = (point.0 - x_min) / MS_PER_DAY;
-        sum_x += x_days;
-        sum_y += point.1;
-        if x_days > x_last {
-            x_last = x_days;
-        }
-    }
-    let count = n as f64;
-    let mean_x = sum_x / count;
-    let mean_y = sum_y / count;
-    let mut numerator = 0.0;
-    let mut denominator = 0.0;
-    for point in points {
-        let x_days = (point.0 - x_min) / MS_PER_DAY;
-        numerator += (x_days - mean_x) * (point.1 - mean_y);
-        denominator += (x_days - mean_x) * (x_days - mean_x);
-    }
-    if denominator == 0.0 {
-        return None;
-    }
-    let slope = numerator / denominator;
-    let intercept = mean_y - slope * mean_x;
-    let y0 = intercept;
-    let y1 = intercept + slope * x_last;
-    Some(TrendFit {
-        slope_per_day: slope,
-        y0,
-        y1,
-        delta: y1 - y0,
-        n,
-    })
-}
 
 /// A like-for-like distance bucket.
 #[derive(Debug, Clone, PartialEq)]
@@ -226,7 +154,7 @@ pub struct SportSummary {
 /// Summarises workouts by sport, with the largest total distance first.
 /// Sports with equal distances stay in first-seen order.
 #[must_use]
-pub fn summarise_by_sport(workouts: &[Workout]) -> Vec<SportSummary> {
+pub(crate) fn summarise_by_sport(workouts: &[Workout]) -> Vec<SportSummary> {
     let mut groups: Vec<(Sport, Vec<&Workout>)> = Vec::new();
     for workout in workouts {
         match groups.iter_mut().find(|(sport, _)| *sport == workout.sport) {
@@ -423,7 +351,6 @@ pub fn recent_pace_workouts(workouts: &[Workout], sport: Sport, limit: usize) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::datetime::logbook_epoch_millis;
     use crate::demo::mock_workouts;
 
     fn workout(id: i64, sport: Sport, distance: f64, time: f64) -> Workout {
@@ -433,54 +360,6 @@ mod tests {
             0.0
         };
         Workout::new(id, "2023-11-14 22:13:20", sport, distance, time, pace)
-    }
-
-    #[test]
-    fn linear_trend_needs_two_points_and_a_span() {
-        assert!(linear_trend(&[]).is_none());
-        assert!(linear_trend(&[(0.0, 1.0)]).is_none());
-        assert!(linear_trend(&[(5.0, 1.0), (5.0, 2.0)]).is_none());
-    }
-
-    #[test]
-    fn linear_trend_fits_improving_2k_pieces_from_demo_data() {
-        let mut two_ks: Vec<Workout> = mock_workouts()
-            .into_iter()
-            .filter(|w| w.sport == Sport::Rower && (w.distance - 2000.0).abs() < 50.0)
-            .collect();
-        two_ks.sort_by(|a, b| a.date.cmp(&b.date));
-        let points: Vec<(f64, f64)> = two_ks
-            .iter()
-            .map(|w| (logbook_epoch_millis(&w.date), w.pace))
-            .collect();
-        let fit = linear_trend(&points).expect("fit");
-        assert!(fit.n >= 2);
-        assert!(fit.delta < 0.0);
-    }
-
-    #[test]
-    fn linear_trend_uses_the_largest_x_for_the_endpoint() {
-        let day = 86_400_000.0;
-        let fit = linear_trend(&[(2.0 * day, 140.0), (0.0, 120.0), (day, 130.0)]).unwrap();
-        assert!((fit.y0 - 120.0).abs() < 1e-9);
-        assert!((fit.y1 - 140.0).abs() < 1e-9);
-        assert!((fit.delta - 20.0).abs() < 1e-9);
-        assert!((fit.slope_per_day - 10.0).abs() < 1e-9);
-    }
-
-    #[test]
-    fn linear_trend_reports_a_daily_slope() {
-        let start = 0.0;
-        let day = 86_400_000.0;
-        let fit = linear_trend(&[
-            (start, 120.0),
-            (start + day, 118.0),
-            (start + 2.0 * day, 116.0),
-        ])
-        .unwrap();
-        assert!((fit.slope_per_day + 2.0).abs() < 1e-9);
-        assert!((fit.delta + 4.0).abs() < 1e-9);
-        assert_eq!(fit.n, 3);
     }
 
     #[test]

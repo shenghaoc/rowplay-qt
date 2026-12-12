@@ -43,7 +43,7 @@ enum LiveEvent {
 }
 
 /// The backend for the live-mode panel of the settings screen.
-pub struct LiveBackend {
+pub(crate) struct LiveBackend {
     enabled: bool,
     polling: bool,
     /// The locale message id of the status line, or "".

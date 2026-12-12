@@ -20,17 +20,17 @@ pub const SEQUENCE: usize = 0;
 /// progress (0 to 1).
 pub const HUD_DISTANCE: usize = 1;
 /// See [`HUD_DISTANCE`].
-pub const HUD_PACE: usize = 2;
+pub(crate) const HUD_PACE: usize = 2;
 /// See [`HUD_DISTANCE`].
-pub const HUD_RATE: usize = 3;
+pub(crate) const HUD_RATE: usize = 3;
 /// See [`HUD_DISTANCE`].
 pub const HUD_ELAPSED: usize = 4;
 /// See [`HUD_DISTANCE`].
-pub const HUD_SPEED: usize = 5;
+pub(crate) const HUD_SPEED: usize = 5;
 /// See [`HUD_DISTANCE`].
-pub const HUD_GHOST_GAP: usize = 6;
+pub(crate) const HUD_GHOST_GAP: usize = 6;
 /// See [`HUD_DISTANCE`].
-pub const HUD_FINISH_ETA: usize = 7;
+pub(crate) const HUD_FINISH_ETA: usize = 7;
 /// See [`HUD_DISTANCE`].
 pub const HUD_PROGRESS: usize = 8;
 
@@ -60,7 +60,7 @@ pub const ACCENT_ROLL: usize = 24;
 /// The number of semantic athlete joints in a frame, in contract order.
 pub const JOINT_COUNT: usize = 19;
 /// The floats of one joint: translation xyz, then rotation xyzw.
-pub const JOINT_STRIDE: usize = 7;
+pub(crate) const JOINT_STRIDE: usize = 7;
 /// The start of the joint block (`JOINT_COUNT × JOINT_STRIDE` floats).
 pub const JOINTS: usize = 28;
 
@@ -69,24 +69,24 @@ pub const JOINTS: usize = 28;
 /// quaternion `x, y, z, w`.
 pub const EQUIPMENT: usize = JOINTS + JOINT_COUNT * JOINT_STRIDE;
 /// The z offset of the RowErg seat carriage (m).
-pub const EQ_SEAT_Z: usize = EQUIPMENT;
+pub(crate) const EQ_SEAT_Z: usize = EQUIPMENT;
 /// The rotation of the RowErg left oar-rig instance, with the mirror, the
 /// sweep and the feather.
-pub const EQ_OAR_LEFT: usize = EQUIPMENT + 1;
+pub(crate) const EQ_OAR_LEFT: usize = EQUIPMENT + 1;
 /// The rotation of the RowErg right oar-rig instance.
-pub const EQ_OAR_RIGHT: usize = EQUIPMENT + 5;
+pub(crate) const EQ_OAR_RIGHT: usize = EQUIPMENT + 5;
 /// The orientation of the SkiErg left shaft and grip, with +Z along the
 /// shaft. It uses the oar slot, which the SkiErg does not use.
 pub const EQ_POLE_VISUAL_LEFT: usize = EQ_OAR_LEFT;
 /// The right equivalent of [`EQ_POLE_VISUAL_LEFT`].
 pub const EQ_POLE_VISUAL_RIGHT: usize = EQ_OAR_RIGHT;
 /// The roll of the RowErg blade about the shaft (degrees).
-pub const EQ_BLADE_ROLL_DEG: usize = EQUIPMENT + 9;
+pub(crate) const EQ_BLADE_ROLL_DEG: usize = EQUIPMENT + 9;
 /// The SkiErg left pole: root position xyz, then rotation xyzw.
 pub const EQ_POLE_LEFT: usize = EQUIPMENT + 10;
 /// The position xyz of the RowErg carriage, in the left-pole slot, which the
 /// RowErg does not use.
-pub const EQ_SEAT_POSITION: usize = EQ_POLE_LEFT;
+pub(crate) const EQ_SEAT_POSITION: usize = EQ_POLE_LEFT;
 /// The SkiErg right pole: root position xyz, then rotation xyzw.
 pub const EQ_POLE_RIGHT: usize = EQUIPMENT + 17;
 /// The BikeErg crank rotation about local X.
@@ -126,18 +126,18 @@ pub const CORRECTIVE_NAMES: [&str; 8] = [
 /// The number of corrective shapes.
 pub const CORRECTIVE_COUNT: usize = CORRECTIVE_NAMES.len();
 /// The rotation of the left shoulder half-angle helper, `x, y, z, w`.
-pub const SHOULDER_HALF_LEFT: usize = CORRECTIVES + CORRECTIVE_COUNT;
+pub(crate) const SHOULDER_HALF_LEFT: usize = CORRECTIVES + CORRECTIVE_COUNT;
 /// The rotation of the right shoulder half-angle helper, `x, y, z, w`.
-pub const SHOULDER_HALF_RIGHT: usize = SHOULDER_HALF_LEFT + 4;
+pub(crate) const SHOULDER_HALF_RIGHT: usize = SHOULDER_HALF_LEFT + 4;
 /// The number of floats in the deformation block.
-pub const DEFORMATION_COUNT: usize = CORRECTIVE_COUNT + 8;
+pub(crate) const DEFORMATION_COUNT: usize = CORRECTIVE_COUNT + 8;
 
 /// The frame length in floats.
 pub const LENGTH: usize = CORRECTIVES + DEFORMATION_COUNT;
 
 /// Returns the offset of the translation x of joint `index`.
 #[must_use]
-pub const fn joint_offset(index: usize) -> usize {
+pub(crate) const fn joint_offset(index: usize) -> usize {
     JOINTS + index * JOINT_STRIDE
 }
 

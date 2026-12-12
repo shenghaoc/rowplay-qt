@@ -51,9 +51,9 @@ fn sanitized_non_negative(value: Option<f64>) -> Option<f64> {
 }
 
 /// The tie tolerance on the distance axis, in seconds.
-pub const DISTANCE_TIME_TIE_TOLERANCE: f64 = 0.05;
+pub(crate) const DISTANCE_TIME_TIE_TOLERANCE: f64 = 0.05;
 /// The tie tolerance on the time axis, in metres.
-pub const TIME_DISTANCE_TIE_TOLERANCE: f64 = 0.5;
+pub(crate) const TIME_DISTANCE_TIE_TOLERANCE: f64 = 0.5;
 
 /// Returns the race result, or `None` if a trace has fewer than two strokes
 /// or the player does not finish.
@@ -78,7 +78,7 @@ pub fn race_result(
 /// `target_distance`, by linear interpolation. Returns `None` if the trace
 /// does not get to the target.
 #[must_use]
-pub fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> Option<f64> {
+pub(crate) fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> Option<f64> {
     if !target_distance.is_finite() || target_distance <= 0.0 || strokes.len() < 2 {
         return None;
     }
@@ -124,7 +124,7 @@ pub fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> Option<
 
 /// Returns the distance at a time from the first stroke.
 #[must_use]
-pub fn distance_at_relative_time(strokes: &[Stroke], relative_time: f64) -> f64 {
+pub(crate) fn distance_at_relative_time(strokes: &[Stroke], relative_time: f64) -> f64 {
     if strokes.is_empty() {
         return 0.0;
     }

@@ -58,11 +58,11 @@ pub const MATERIAL_ROLES: [MaterialRole; 8] = [
 const CORRECTIVE_LIMIT: f32 = 0.03;
 
 /// The maximum number of triangles of the athlete (ADR 0021).
-pub const TRIANGLE_CEILING: u64 = 75_000;
+pub(crate) const TRIANGLE_CEILING: u64 = 75_000;
 
 /// Number of hand helpers: for each hand, a finger carrier and three
 /// segments for each of the five digits.
-pub const HELPER_COUNT: usize = 32;
+pub(crate) const HELPER_COUNT: usize = 32;
 
 /// The digits in the helper order of the skin (the exporter's `DIGITS`).
 const HELPER_DIGITS: [Digit; 5] = [
@@ -149,12 +149,6 @@ impl Side {
             Self::Right => 1.0,
         }
     }
-
-    /// Returns the side of a signed value. Zero and NaN give right.
-    #[must_use]
-    pub fn from_sign(sign: f64) -> Self {
-        if sign < 0.0 { Self::Left } else { Self::Right }
-    }
 }
 
 /// One value for each side.
@@ -237,7 +231,7 @@ impl BoneRole {
     /// Returns the joint name of this role: `athleteLeftHand` for
     /// [`Self::LeftHand`].
     #[must_use]
-    pub fn joint_name(self) -> String {
+    pub(crate) fn joint_name(self) -> String {
         format!("{JOINT_PREFIX}{self:?}")
     }
 
@@ -666,7 +660,7 @@ fn read_helpers(joints: &[Joint], bones: &[usize; 19]) -> Result<Vec<Helper>, At
 /// Returns the joint name of a shoulder half-angle helper
 /// (`athleteLeftShoulderHalf`).
 #[must_use]
-pub fn shoulder_half_joint_name(side: Side) -> String {
+pub(crate) fn shoulder_half_joint_name(side: Side) -> String {
     format!("{JOINT_PREFIX}{side:?}ShoulderHalf")
 }
 

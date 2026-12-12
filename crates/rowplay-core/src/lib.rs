@@ -19,7 +19,6 @@ pub mod demo;
 pub mod formatting;
 pub mod models;
 pub mod num;
-pub mod pace_input;
 pub mod performance_predictor;
 pub mod personal_bests;
 pub mod privacy;
@@ -27,7 +26,4 @@ pub mod replay;
 pub mod workout_query;
 pub mod workout_tag;
 
-pub use models::{
-    DistanceUnit, HeartRateDetail, LoggingMetadata, Split, SplitIntervalType, Sport, Stroke,
-    WeightClass, Workout, WorkoutDetail, WorkoutTargets,
-};
+pub use models::{DistanceUnit, Split, Sport, Stroke, Workout, WorkoutDetail};

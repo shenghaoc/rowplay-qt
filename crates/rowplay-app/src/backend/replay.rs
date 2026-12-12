@@ -56,7 +56,7 @@ const SPEEDS: [ReplaySpeed; 5] = [
 const MAX_DT_SECONDS: f64 = 0.1;
 
 /// The backend for the 3D replay route.
-pub struct ReplayBackend {
+pub(crate) struct ReplayBackend {
     asset_mode: String,
     validation_mode: String,
     material_specs: serde_json::Value,

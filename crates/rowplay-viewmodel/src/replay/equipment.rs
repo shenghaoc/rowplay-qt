@@ -4,14 +4,13 @@
 //! This module gives the rotations of the oar rigs, ski poles, cranks and
 //! wheels for each frame as quaternions, and the static instance placements
 //! of the repeated templates. The input angles are in radians. QML composes
-//! one rotation only: the roll of the blade about its shaft
-//! ([`blade_leaf_rotation`]).
+//! one rotation only: the roll of the blade about its shaft.
 
 use std::f64::consts::PI;
 
 use rowplay_core::replay::rig_pose::RowerRigPose;
-use rowplay_core::replay::two_bone::{add, cross, dot, length, scale};
 use rowplay_core::replay::vector;
+use rowplay_core::replay::vector::{add, cross, dot, length, scale};
 use serde_json::{Value, json};
 
 use super::anchors::{OARLOCK_PIVOT, SKI_ANCHOR};
@@ -35,7 +34,7 @@ pub const BLADE_OFFSET: [f64; 3] = rowplay_core::replay::row_equipment::BLADE_OF
 /// The scales of the blade leaves, `[left, right]`. The left leaf is the
 /// authored right blade with a reflection in its own z, because a hatchet
 /// blade has a handedness.
-pub const BLADE_LEAF_SCALES: [[f64; 3]; 2] = [[1.0, 1.0, -1.0], [1.0, 1.0, 1.0]];
+pub(crate) const BLADE_LEAF_SCALES: [[f64; 3]; 2] = [[1.0, 1.0, -1.0], [1.0, 1.0, 1.0]];
 
 /// The sign of the blade roll on each leaf, `[left, right]`.
 ///
@@ -43,7 +42,7 @@ pub const BLADE_LEAF_SCALES: [[f64; 3]; 2] = [[1.0, 1.0, -1.0], [1.0, 1.0, 1.0]]
 /// long edge on +z (`tools/blender/shell.py`). The left oar rig ends in a π
 /// turn about y ([`oar_rotations`]), which reverses a roll about x. Thus the
 /// left leaf has the opposite sign. `replay-rig-phase-parity.json` pins this.
-pub const BLADE_ROLL_SIGNS: [f64; 2] = [-1.0, 1.0];
+pub(crate) const BLADE_ROLL_SIGNS: [f64; 2] = [-1.0, 1.0];
 
 const BIKE_HEAD_ANGLE: f64 = 73.0 * PI / 180.0;
 /// Fork rake and chainstay (m).
@@ -52,13 +51,13 @@ const BIKE_CHAINSTAY: f64 = 0.41;
 
 /// Returns the z of the front axle on the bike frame.
 #[must_use]
-pub fn bike_front_axle_z() -> f64 {
+pub(crate) fn bike_front_axle_z() -> f64 {
     BIKE_HEAD_TOP_Z + (BIKE_HEAD_TOP_Y - BIKE_AXLE_Y) / BIKE_HEAD_ANGLE.tan() + BIKE_FORK_RAKE
 }
 
 /// Returns the z of the rear axle on the bike frame.
 #[must_use]
-pub fn bike_rear_axle_z() -> f64 {
+pub(crate) fn bike_rear_axle_z() -> f64 {
     BIKE_BB_Z - BIKE_CHAINSTAY
 }
 
@@ -89,7 +88,7 @@ pub fn rotate_vec(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
 
 /// Returns the blade position: `oarlock + oarQuat × BLADE_OFFSET`.
 #[must_use]
-pub fn blade_position(oarlock: [f64; 3], oar_quat: [f64; 4]) -> [f64; 3] {
+pub(crate) fn blade_position(oarlock: [f64; 3], oar_quat: [f64; 4]) -> [f64; 3] {
     add(oarlock, rotate_vec(oar_quat, BLADE_OFFSET))
 }
 
@@ -138,7 +137,7 @@ pub fn oar_rotations_from_yaws(yaws: [f64; 2], feather: f64) -> [[f64; 4]; 2] {
 /// Returns the roll of the blade about the shaft in degrees. The blade is
 /// square in the drive and flat in the recovery.
 #[must_use]
-pub fn blade_roll_degrees(blade_feather: f64) -> f64 {
+pub(crate) fn blade_roll_degrees(blade_feather: f64) -> f64 {
     let feather = if blade_feather.is_finite() {
         blade_feather.clamp(0.0, 1.0)
     } else {
@@ -147,23 +146,11 @@ pub fn blade_roll_degrees(blade_feather: f64) -> f64 {
     (1.0 - feather) * 90.0
 }
 
-/// Returns the rotation that `placeLeaf7` in `ReplayScene.qml` gives a blade
-/// leaf: `oar_quat ⊗ qx(sign · roll_degrees)`. `sign` is the entry of the
-/// leaf in [`BLADE_ROLL_SIGNS`].
-#[must_use]
-pub fn blade_leaf_rotation(oar_quat: [f64; 4], roll_degrees: f64, sign: f64) -> [f64; 4] {
-    quat_mul(
-        oar_quat,
-        axis_angle([1.0, 0.0, 0.0], (sign * roll_degrees).to_radians()),
-    )
-}
-
 /// Writes the RowErg equipment block of a live frame or a ghost frame.
 ///
 /// `oar_yaw` is the solved `[left, right]` yaw from the pose pass. If it is
 /// `None` (reduced motion or no clip), the function uses the sweep of the
-/// rig. The blade leaves get the oar-rig quaternion, and QML adds the roll
-/// ([`blade_leaf_rotation`]).
+/// rig. The blade leaves get the oar-rig quaternion, and QML adds the roll.
 pub fn write_rower_frame(f: &mut [f32], rower: &RowerRigPose, oar_yaw: Option<[f64; 2]>) {
     f[frame::EQ_SEAT_Z] = rower.seat_z as f32;
     write_frame_vec3(f, frame::EQ_SEAT_POSITION, rower_seat_position(rower));
@@ -243,7 +230,7 @@ pub fn roll_rotation(roll: f64) -> [f64; 4] {
 /// Returns the shortest-arc rotation from `source` to `target`. Returns the
 /// identity if one of the vectors is degenerate.
 #[must_use]
-pub fn rotation_between(source: [f64; 3], target: [f64; 3]) -> [f64; 4] {
+pub(crate) fn rotation_between(source: [f64; 3], target: [f64; 3]) -> [f64; 4] {
     let ls = length(source);
     let lt = length(target);
     if !ls.is_finite() || !lt.is_finite() || ls < 1e-9 || lt < 1e-9 {

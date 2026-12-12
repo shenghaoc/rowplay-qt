@@ -25,14 +25,14 @@ use super::glb::{
 use super::rowing_shell::mesh_triangles;
 
 /// The leaf slots of the pole: shaft, grip, basket.
-pub const SKI_POLE_LEAVES: [&str; 3] = [
+pub(crate) const SKI_POLE_LEAVES: [&str; 3] = [
     "equipment:ski:pole-shaft",
     "equipment:ski:pole-grip",
     "equipment:ski:pole-basket",
 ];
 
 /// The triangle budget for one pole.
-pub const SKI_POLE_TRIANGLE_BUDGET: u64 = 2_000;
+pub(crate) const SKI_POLE_TRIANGLE_BUDGET: u64 = 2_000;
 
 /// The tolerance between the pole and the solver constants (m). It is much
 /// larger than the `float32` precision of the file.
@@ -43,7 +43,7 @@ pub const SKI_POLE_AGREEMENT: f64 = 1e-6;
 pub struct SkiPole {
     /// Byte length of the container.
     pub byte_length: usize,
-    /// Triangles for each leaf, in the order of [`SKI_POLE_LEAVES`].
+    /// Triangles for each leaf, in the order of `SKI_POLE_LEAVES`.
     pub triangles: [u64; 3],
     /// The measurements of the pole (m).
     pub measured: PoleMeasure,

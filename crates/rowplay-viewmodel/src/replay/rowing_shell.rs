@@ -20,18 +20,17 @@ use super::glb::{
 };
 
 /// The rowing template roots of the authored pack.
-pub const ROWING_TEMPLATES: [&str; 3] = [
+pub(crate) const ROWING_TEMPLATES: [&str; 3] = [
     "equipment:row:boat-assembly",
     "equipment:row:oar-rig",
     "equipment:row:seat-carriage",
 ];
 
-/// The rowing blade leaf slot.
-pub const ROWING_BLADE_SLOT: &str = "equipment:row:blade";
+pub(crate) const ROWING_BLADE_SLOT: &str = "equipment:row:blade";
 
 /// The triangle budget for the drawn shell and oars: the boat and the seat
 /// one time, the oar rig and the blade one time for each side.
-pub const ROWING_TRIANGLE_BUDGET: u64 = 60_000;
+pub(crate) const ROWING_TRIANGLE_BUDGET: u64 = 60_000;
 
 /// The validated authored rowing pack.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,7 +40,7 @@ pub struct RowingShell {
     /// The triangles of each template root and of the blade leaf, sorted by
     /// slot.
     pub triangles: Vec<(String, u64)>,
-    /// The drawn triangles, as [`ROWING_TRIANGLE_BUDGET`] counts them.
+    /// The drawn triangles, as `ROWING_TRIANGLE_BUDGET` counts them.
     pub rendered_triangles: u64,
 }
 
@@ -80,8 +79,7 @@ pub struct HullSections {
 impl HullSections {
     /// The key in the extras of the hull node.
     pub const KEY: &'static str = "replayHullSections";
-    /// The name of the hull node.
-    pub const HULL: &'static str = "equipment:row:boat-assembly:hull";
+    pub(crate) const HULL: &'static str = "equipment:row:boat-assembly:hull";
 
     /// Reads the law from the bytes of the shell.
     pub fn read(bytes: &[u8]) -> Result<Self, AssetError> {

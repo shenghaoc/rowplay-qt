@@ -11,7 +11,6 @@
 //!   But 401, 403 and 429 stop the sync.
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{DateTime, Utc};
@@ -23,7 +22,7 @@ use crate::logging::logger;
 use crate::workout_cache::WorkoutCache;
 
 /// The results for each API page: the Concept2 maximum.
-pub const DEFAULT_PER_PAGE: u32 = 250;
+pub(crate) const DEFAULT_PER_PAGE: u32 = 250;
 
 /// The result of a completed sync.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,7 +95,7 @@ impl std::fmt::Debug for WorkoutSyncCoordinator<'_> {
 }
 
 impl<'a> WorkoutSyncCoordinator<'a> {
-    /// Makes a coordinator that uses [`DEFAULT_PER_PAGE`].
+    /// Makes a coordinator that uses `DEFAULT_PER_PAGE`.
     #[must_use]
     pub fn new(client: &'a dyn Concept2Client, cache: &'a dyn WorkoutCache) -> Self {
         Self::with_per_page(client, cache, DEFAULT_PER_PAGE)
@@ -104,7 +103,7 @@ impl<'a> WorkoutSyncCoordinator<'a> {
 
     /// Makes a coordinator that requests `per_page` results for each page.
     #[must_use]
-    pub fn with_per_page(
+    pub(crate) fn with_per_page(
         client: &'a dyn Concept2Client,
         cache: &'a dyn WorkoutCache,
         per_page: u32,
@@ -118,12 +117,14 @@ impl<'a> WorkoutSyncCoordinator<'a> {
     }
 
     /// Does an incremental sync without cancellation or progress.
-    pub fn sync_all(&self) -> Result<WorkoutSyncResult, WorkoutSyncError> {
+    #[cfg(test)]
+    pub(crate) fn sync_all(&self) -> Result<WorkoutSyncResult, WorkoutSyncError> {
         self.sync_all_mode(false)
     }
 
     /// Does a sync in the given mode, without cancellation or progress.
-    pub fn sync_all_mode(&self, full: bool) -> Result<WorkoutSyncResult, WorkoutSyncError> {
+    #[cfg(test)]
+    fn sync_all_mode(&self, full: bool) -> Result<WorkoutSyncResult, WorkoutSyncError> {
         let cancel = AtomicBool::new(false);
         self.sync_with(&cancel, full, &mut |_| {})
             .map(|outcome| outcome.result)
@@ -349,116 +350,6 @@ fn outcome(
     }
 }
 
-/// A snapshot of the sync lifecycle.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct SyncState {
-    /// End time of the last successful sync.
-    pub last_sync_date: Option<DateTime<Utc>>,
-    /// Workouts in the cache.
-    pub total_workouts: usize,
-    /// `true` while a sync runs.
-    pub in_progress: bool,
-    /// Redacted message of the last failed sync.
-    pub last_error: Option<String>,
-    /// Time of that failure.
-    pub last_error_date: Option<DateTime<Utc>>,
-    /// `true` if the last run was clean. The early page stop needs this.
-    pub fully_synced: bool,
-}
-
-/// Tracks the sync lifecycle for the UI: `sync_started`, then
-/// `sync_completed` or `sync_failed`. A retry calls `sync_started`, which
-/// clears the error.
-pub struct SyncStateTracker<'a> {
-    cache: &'a dyn WorkoutCache,
-    state: Mutex<SyncState>,
-    logger: PrivacySafeLogger<'static>,
-}
-
-impl std::fmt::Debug for SyncStateTracker<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SyncStateTracker")
-            .field("state", &self.state())
-            .finish_non_exhaustive()
-    }
-}
-
-impl<'a> SyncStateTracker<'a> {
-    /// Makes a tracker that reads its workout count from `cache`.
-    #[must_use]
-    pub fn new(cache: &'a dyn WorkoutCache) -> Self {
-        SyncStateTracker {
-            cache,
-            state: Mutex::new(SyncState::default()),
-            logger: logger("sync"),
-        }
-    }
-
-    /// Returns the current state.
-    #[must_use]
-    pub fn state(&self) -> SyncState {
-        self.state.lock().expect("sync state lock").clone()
-    }
-
-    /// Reads the workout count and the sync checkpoint again. On a cache
-    /// failure, it logs and keeps the old values.
-    pub fn refresh_workout_count(&self) {
-        match self.cache.list_workouts() {
-            Ok(workouts) => {
-                self.state.lock().expect("sync state lock").total_workouts = workouts.len();
-            }
-            Err(error) => {
-                let message = redact(&error.to_string());
-                self.logger
-                    .warn("could not count cached workouts", &[&message]);
-            }
-        }
-        match self.cache.is_fully_synced() {
-            Ok(fully_synced) => {
-                self.state.lock().expect("sync state lock").fully_synced = fully_synced;
-            }
-            Err(error) => {
-                let message = redact(&error.to_string());
-                self.logger
-                    .warn("could not read the sync checkpoint", &[&message]);
-            }
-        }
-    }
-
-    /// Marks a sync as started and clears the last error.
-    pub fn sync_started(&self) {
-        let mut state = self.state.lock().expect("sync state lock");
-        state.in_progress = true;
-        state.last_error = None;
-        state.last_error_date = None;
-    }
-
-    /// Marks a sync as successful and reads the count again.
-    pub fn sync_completed(&self) {
-        {
-            let mut state = self.state.lock().expect("sync state lock");
-            state.in_progress = false;
-            state.last_sync_date = Some(Utc::now());
-            state.last_error = None;
-            state.last_error_date = None;
-        }
-        self.refresh_workout_count();
-    }
-
-    /// Records a failure and reads the count again.
-    pub fn sync_failed(&self, error: &WorkoutSyncError) {
-        let message = redact(&error.to_string());
-        {
-            let mut state = self.state.lock().expect("sync state lock");
-            state.in_progress = false;
-            state.last_error = Some(message.clone());
-            state.last_error_date = Some(Utc::now());
-        }
-        self.logger.error("sync failed", &[&message]);
-        self.refresh_workout_count();
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -468,6 +359,7 @@ mod tests {
     use rowplay_core::demo::demo_details;
     use rowplay_core::models::{Sport, WorkoutDetail};
     use std::collections::BTreeMap;
+    use std::sync::Mutex;
 
     struct TestClient {
         summaries: Vec<Workout>,
@@ -1297,57 +1189,6 @@ mod tests {
             assert_eq!(outcome.fetched_count, 5, "early stop restored");
             assert_eq!(outcome.skipped_count, 5);
         }
-    }
-
-    #[test]
-    fn the_state_tracker_follows_the_lifecycle() {
-        let cache = InMemoryWorkoutCache::default();
-        cache.create_schema().unwrap();
-        cache.save_details(&demo_details()).unwrap();
-        let tracker = SyncStateTracker::new(&cache);
-
-        assert_eq!(tracker.state(), SyncState::default());
-
-        tracker.refresh_workout_count();
-        assert_eq!(tracker.state().total_workouts, 17);
-
-        tracker.sync_started();
-        let started = tracker.state();
-        assert!(started.in_progress);
-        assert_eq!(started.last_error, None);
-
-        tracker.sync_completed();
-        let completed = tracker.state();
-        assert!(!completed.in_progress);
-        assert!(completed.last_sync_date.is_some());
-        assert_eq!(completed.last_error, None);
-        assert_eq!(completed.total_workouts, 17);
-
-        tracker.sync_started();
-        tracker.sync_failed(&WorkoutSyncError::ClientFailed("rate limited".to_owned()));
-        let failed = tracker.state();
-        assert!(!failed.in_progress);
-        assert_eq!(
-            failed.last_error.as_deref(),
-            Some("Sync client failed: rate limited")
-        );
-        assert!(failed.last_error_date.is_some());
-        assert_eq!(failed.total_workouts, 17);
-
-        tracker.sync_completed();
-        let retried = tracker.state();
-        assert_eq!(retried.last_error, None);
-        assert_eq!(retried.last_error_date, None);
-    }
-
-    #[test]
-    fn the_tracker_survives_a_cache_that_cannot_be_read() {
-        let cache = UnwritableCache {
-            inner: InMemoryWorkoutCache::default(),
-        };
-        let tracker = SyncStateTracker::new(&cache);
-        tracker.refresh_workout_count();
-        assert_eq!(tracker.state().total_workouts, 0);
     }
 
     #[test]

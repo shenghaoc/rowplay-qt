@@ -20,29 +20,19 @@ use chrono::{SecondsFormat, Utc};
 use rowplay_core::privacy::{LogLevel, LogSink, PrivacySafeLogger};
 
 /// The name of the current log file. Older files are `rowplay-qt.<n>.log`.
-pub const LOG_FILE_NAME: &str = "rowplay-qt.log";
+pub(crate) const LOG_FILE_NAME: &str = "rowplay-qt.log";
 /// The size at which the current file rotates (1 MiB).
-pub const MAX_LOG_FILE_BYTES: u64 = 1024 * 1024;
+pub(crate) const MAX_LOG_FILE_BYTES: u64 = 1024 * 1024;
 /// The number of log files that the folder keeps, with the current file.
-pub const KEPT_LOG_FILES: usize = 5;
+pub(crate) const KEPT_LOG_FILES: usize = 5;
 
 const LOG_STEM: &str = "rowplay-qt";
 const LOG_EXTENSION: &str = "log";
 
-/// Writes redacted lines to standard error.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct StderrSink;
-
-impl LogSink for StderrSink {
-    fn write(&self, level: LogLevel, category: &str, message: &str) {
-        eprintln!("[{}] [{category}] {message}", level.as_str());
-    }
-}
-
 /// A log file that rotates at a size limit and keeps a fixed number of files.
 /// Each line is one write, so that two processes interleave lines, not bytes.
 #[derive(Debug)]
-pub struct RotatingFile {
+pub(crate) struct RotatingFile {
     dir: PathBuf,
     max_bytes: u64,
     keep: usize,
@@ -52,7 +42,7 @@ pub struct RotatingFile {
 impl RotatingFile {
     /// Opens or creates [`LOG_FILE_NAME`] in `dir` for append. `keep` counts
     /// all files and is 1 at minimum.
-    pub fn open(dir: &Path, max_bytes: u64, keep: usize) -> io::Result<Self> {
+    pub(crate) fn open(dir: &Path, max_bytes: u64, keep: usize) -> io::Result<Self> {
         crate::paths::create_private_dir(dir)?;
         let rotating = RotatingFile {
             dir: dir.to_path_buf(),
@@ -66,13 +56,13 @@ impl RotatingFile {
 
     /// Returns the path of the current file.
     #[must_use]
-    pub fn path(&self) -> PathBuf {
+    pub(crate) fn path(&self) -> PathBuf {
         self.dir.join(LOG_FILE_NAME)
     }
 
     /// Returns the path of older file `index`. Index `0` is the current file.
     #[must_use]
-    pub fn rotated_path(&self, index: usize) -> PathBuf {
+    pub(crate) fn rotated_path(&self, index: usize) -> PathBuf {
         if index == 0 {
             self.path()
         } else {
@@ -82,7 +72,7 @@ impl RotatingFile {
 
     /// Appends `line` and a newline. Rotates first if the line makes the file
     /// larger than the limit.
-    pub fn append_line(&self, line: &str) -> io::Result<()> {
+    pub(crate) fn append_line(&self, line: &str) -> io::Result<()> {
         // The log must not panic on a poisoned lock: the panic hook uses it.
         let mut guard = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         let bytes = line.len() as u64 + 1;

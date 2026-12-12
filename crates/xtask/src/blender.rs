@@ -16,7 +16,7 @@ use crate::util::{self, Result};
 
 /// The arguments of `cargo xtask blender`.
 #[derive(clap::Args)]
-pub struct Args {
+pub(crate) struct Args {
     #[command(subcommand)]
     part: Part,
 }
@@ -54,7 +54,7 @@ enum Part {
 /// The file name of the athlete export in `assets/replay/authored/`.
 const ATHLETE_GLB: &str = "rowplay-athlete.glb";
 
-pub fn run(args: &Args) -> Result<ExitCode> {
+pub(crate) fn run(args: &Args) -> Result<ExitCode> {
     let only = match &args.part {
         Part::Assets => None,
         Part::Shell => Some("shell"),

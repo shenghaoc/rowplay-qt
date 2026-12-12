@@ -1100,47 +1100,47 @@ impl Row {
 mod bounds {
     use super::{Bound, Contact, Mismatch, Phases, Range, Unbounded, at_least, at_most, between};
 
-    pub const SHOULDER_BREADTH: Bound = Unbounded(
+    pub(super) const SHOULDER_BREADTH: Bound = Unbounded(
         "surveys (ANSUR II's bideltoid breadth) measure it standing with the arms at the sides; \
          here the arms move the deltoids, and no figure for a rowing posture is published",
     );
-    pub const HIP_BREADTH: Bound = Unbounded(
+    pub(super) const HIP_BREADTH: Bound = Unbounded(
         "surveys measure the seated hip breadth upright with the knees together, not in the \
          stroke's postures; the hips' clearance to the gunwales is the bound that matters",
     );
-    pub const OPENING: Bound = Unbounded(
+    pub(super) const OPENING: Bound = Unbounded(
         "builders publish the waterline beam, not the opening between the gunwales; the hips' \
          clearance holds it against the athlete",
     );
-    pub const HIP_CLEARANCE: Bound = at_least(
+    pub(super) const HIP_CLEARANCE: Bound = at_least(
         0.0,
         "physical: the hull and its gunwales are solid. Below the gunwales' top the skin stays \
          inside their inner face; outside it, the skin stays above their top: a seated \
          rower's hips overhang the hull's sides over the gunwales",
     );
-    pub const GUNWALE_OVER_SEAT: Bound = Unbounded("no published figure");
-    pub const FREEBOARD: Bound = Unbounded(
+    pub(super) const GUNWALE_OVER_SEAT: Bound = Unbounded("no published figure");
+    pub(super) const FREEBOARD: Bound = Unbounded(
         "no published figure: about 10–13 cm is judged from the reference photographs, not \
          measured. The hull floats with its load (the equilibrium residual), so its freeboard \
          follows from its sections and is not fitted",
     );
-    pub const BEAM: Bound = Unbounded(
+    pub(super) const BEAM: Bound = Unbounded(
         "the hull's breadth at its sheer; builders publish the waterline beam, a different \
          breadth",
     );
-    pub const HULL_BEAM: Bound = between(
+    pub(super) const HULL_BEAM: Bound = between(
         0.317,
         0.375,
         "Falcon's single-scull moulds, \"max width\" 0.317–0.375 m (0.345 and 0.347 m for its \
          7.8 m moulds), the hull without its gunwales",
     );
-    pub const GUNWALE_BREADTH: Bound = between(
+    pub(super) const GUNWALE_BREADTH: Bound = between(
         0.400,
         0.440,
         "Falcon's single-scull moulds, \"gunwale max width\" 0.400–0.440 m (0.425 and 0.430 m \
          for its 7.8 m moulds); Maas's 27, 16.5 in (0.419 m) at the washbox",
     );
-    pub const WATERLINE_BEAM: Bound = between(
+    pub(super) const WATERLINE_BEAM: Bound = between(
         0.251,
         0.305,
         "the single sculls builders publish, Peinert's narrowest to Maas's widest: Peinert \
@@ -1148,7 +1148,7 @@ mod bounds {
          0.273–0.278 m), Maas's 27 12 in (0.305 m); Empacher's 0.26–0.28 m lie inside",
     );
     /// 15 % of the 102.81 kg load (`LOAD_KG`), in each direction.
-    pub const EQUILIBRIUM_RESIDUAL: Bound = between(
+    pub(super) const EQUILIBRIUM_RESIDUAL: Bound = between(
         -15.42,
         15.42,
         "a residual, not acceptance: `shell.py` places the water where the hull's sections \
@@ -1163,9 +1163,9 @@ mod bounds {
     );
     /// The load on the hull in kg: 14 for the boat and an estimated 88.8 for
     /// the athlete. 14 + 91 × (1.876 / 1.899)² = 102.81.
-    pub const LOAD_KG: f64 =
+    pub(super) const LOAD_KG: f64 =
         14.0 + 91.0 * (1.875_996_112_823 / 1.899) * (1.875_996_112_823 / 1.899);
-    pub const HULL_LENGTH: Bound = between(
+    pub(super) const HULL_LENGTH: Bound = between(
         7.08,
         8.645,
         "the single sculls builders publish, 7.08 m (Empacher's shortest) to 8.645 m (Dudley \
@@ -1173,8 +1173,8 @@ mod bounds {
          checks only that range: the 7.8 m itself is the shell's constraint, which \
          `the_hull_is_the_7_8_m_shell` (rowing_shell.rs) holds",
     );
-    pub const SEAT_WIDTH: Bound = Unbounded("no published figure");
-    pub const PRESSED: Bound = Mismatch {
+    pub(super) const SEAT_WIDTH: Bound = Unbounded("no published figure");
+    pub(super) const PRESSED: Bound = Mismatch {
         lo: 0.0,
         hi: f64::INFINITY,
         source: "physical: the athlete sits on the pad, so some skin over it reaches the \
@@ -1184,7 +1184,7 @@ mod bounds {
                  (`ROW_PELVIS_OVER_SEAT`) at every phase, so as the pelvis pitches forward \
                  its sitting bones swing up off the pad. A recorded mismatch, tracked in #259",
     };
-    pub const SEAT_OVER_WATER: Bound = Mismatch {
+    pub(super) const SEAT_OVER_WATER: Bound = Mismatch {
         lo: 0.05,
         hi: 0.05,
         source: "World Rowing, Intermediate Rigging, Figure 1: the sculling seat 5 cm above \
@@ -1193,7 +1193,7 @@ mod bounds {
                  sheer, where the knees and calves clear the gunwales. A recorded mismatch, \
                  tracked in #259",
     };
-    pub const SEAT_OVER_HEELS: Bound = Mismatch {
+    pub(super) const SEAT_OVER_HEELS: Bound = Mismatch {
         lo: 0.15,
         hi: 0.18,
         source: "World Rowing coaching manual and the sculling ergonomics table, 15–18 cm \
@@ -1203,15 +1203,15 @@ mod bounds {
                  so the heels cannot go lower, and a higher seat would put the calves into \
                  the slide rails at the finish. A recorded mismatch, tracked in #259",
     };
-    pub const RAILS: Bound = between(
+    pub(super) const RAILS: Bound = between(
         0.165,
         0.280,
         "the track widths, rail to rail centres, Carl Douglas makes its Lo-Glide seat for, \
          165–280 mm",
     );
-    pub const STRETCHER: Bound = Unbounded("no published figure");
-    pub const FEET: Bound = Unbounded("no published figure; the shoes on the board set it");
-    pub const HEEL_IN_CUP: Bound = Range {
+    pub(super) const STRETCHER: Bound = Unbounded("no published figure");
+    pub(super) const FEET: Bound = Unbounded("no published figure; the shoes on the board set it");
+    pub(super) const HEEL_IN_CUP: Bound = Range {
         lo: None,
         hi: Some(0.033),
         at: Phases::Only(2),
@@ -1219,29 +1219,30 @@ mod bounds {
                  the cup's 0.033 m inner radius as `shell.py` draws it. At the other phases the \
                  heels may lift",
     };
-    pub const HEEL_ON_FLOOR: Bound = Contact {
+    pub(super) const HEEL_ON_FLOOR: Bound = Contact {
         at: 2,
         within: 0.002,
         source: "physical: no skin passes into the floor, and at the finish, legs flat, the \
                  heels rest on it; 2 mm is this table's reading of \"rest\", not a published \
                  tolerance",
     };
-    pub const SOLE_ON_BOARD: Bound = Contact {
+    pub(super) const SOLE_ON_BOARD: Bound = Contact {
         at: 2,
         within: 0.002,
         source: "physical: no skin passes into the footboard, and at the finish the soles lie \
                  on it; 2 mm is this table's reading of \"lie on\", not a published tolerance",
     };
-    pub const BOARD_ANGLE: Bound = between(
+    pub(super) const BOARD_ANGLE: Bound = between(
         38.0,
         42.0,
         "World Rowing, Basic Rigging (coaching development programme, level 2, \
          chapter 1): a good angle of the foot stretcher is between 38 and 42 degrees",
     );
-    pub const INTO_FLOOR: Bound = at_least(0.0, "physical: no skin passes into the floor");
-    pub const INTO_BOARD: Bound = at_least(0.0, "physical: no skin passes into the footboard");
-    pub const INSIDE: Bound = at_most(0.0, "physical: no skin passes into a solid part");
-    pub const INNER_SKIN: Bound = at_least(
+    pub(super) const INTO_FLOOR: Bound = at_least(0.0, "physical: no skin passes into the floor");
+    pub(super) const INTO_BOARD: Bound =
+        at_least(0.0, "physical: no skin passes into the footboard");
+    pub(super) const INSIDE: Bound = at_most(0.0, "physical: no skin passes into a solid part");
+    pub(super) const INNER_SKIN: Bound = at_least(
         0.0,
         "physical: the hull is solid from its outer skin to the cockpit's inner skin: its \
          section inset by its skin (`shell.py` `SKIN`, 7 mm), the bottom raised by the same, \
@@ -1249,34 +1250,34 @@ mod bounds {
          `rowing_shell::HullSections`), held at every step of the stroke; the bottom's \
          fullness (`FULLNESS`) is the finest that keeps the legs and feet inside it",
     );
-    pub const ROLLERS: Bound = at_least(
+    pub(super) const ROLLERS: Bound = at_least(
         0.0,
         "physical: each roller rides on its rail, its contact under the wheel's centre on the \
          rail's length and width, at both ends of the seat's travel (seat z 0.26 and −0.18), \
          which bound every position between",
     );
-    pub const KNEE_SPREAD: Bound = Unbounded("no published figure");
-    pub const KNEE_TOP: Bound = Unbounded("no published figure");
-    pub const LEG_BOAT: Bound = Unbounded(
+    pub(super) const KNEE_SPREAD: Bound = Unbounded("no published figure");
+    pub(super) const KNEE_TOP: Bound = Unbounded("no published figure");
+    pub(super) const LEG_BOAT: Bound = Unbounded(
         "an unsigned distance: it cannot tell skin outside a part from skin inside it; the \
          closed parts' row below holds the legs out of them over the whole stroke",
     );
-    pub const LEG_GRIPS: Bound = Unbounded(
+    pub(super) const LEG_GRIPS: Bound = Unbounded(
         "an unsigned distance: it cannot tell skin outside a grip from skin inside it, and no \
          published figure sets how near the knees pass the handles",
     );
-    pub const SPAN: Bound = between(
+    pub(super) const SPAN: Bound = between(
         1.59,
         1.60,
         "British Rowing, single scull, men (Concept2: 157–161 cm)",
     );
-    pub const GATE: Bound = between(
+    pub(super) const GATE: Bound = between(
         0.16,
         0.18,
         "British Rowing, men; World Rowing's Basic Rigging measures it from the lowest point \
          of the seat, here the pad's sitting surface",
     );
-    pub const SILL_OVER_WATER: Bound = Mismatch {
+    pub(super) const SILL_OVER_WATER: Bound = Mismatch {
         lo: 0.21,
         hi: 0.23,
         source: "World Rowing, Intermediate Rigging, section 4.1: \"it is recommended that the \
@@ -1287,23 +1288,23 @@ mod bounds {
                  finer bottom would sink the rig to the bound but put the feet into the hull. \
                  A recorded mismatch, tracked in #259",
     };
-    pub const INBOARD: Bound = between(0.88, 0.90, "British Rowing");
-    pub const OAR_LENGTH: Bound = between(2.88, 2.90, "British Rowing");
-    pub const OVERLAP_SQUARE: Bound = between(0.12, 0.20, "Concept2");
-    pub const REACH: Bound = Unbounded("held through its share of the arm's length, below");
-    pub const REACH_SHARE: Bound = at_most(
+    pub(super) const INBOARD: Bound = between(0.88, 0.90, "British Rowing");
+    pub(super) const OAR_LENGTH: Bound = between(2.88, 2.90, "British Rowing");
+    pub(super) const OVERLAP_SQUARE: Bound = between(0.12, 0.20, "Concept2");
+    pub(super) const REACH: Bound = Unbounded("held through its share of the arm's length, below");
+    pub(super) const REACH_SHARE: Bound = at_most(
         1.0,
         "physical: the grip is no farther from the shoulder than the arm, shoulder to palm, \
          reaches",
     );
-    pub const OVERLAP: Bound = Unbounded(
+    pub(super) const OVERLAP: Bound = Unbounded(
         "Concept2's overlap is with the oars square, which the row 'handle overlap, oars \
          square' holds; at a phase it follows the stroke",
     );
-    pub const HANDLE_HEIGHT: Bound = Unbounded("no published figure");
-    pub const SKIN_TOP: Bound =
+    pub(super) const HANDLE_HEIGHT: Bound = Unbounded("no published figure");
+    pub(super) const SKIN_TOP: Bound =
         Unbounded("surveys' sitting height is upright; the stroke leans the trunk");
-    pub const SCALE: Bound = Unbounded(
+    pub(super) const SCALE: Bound = Unbounded(
         "both terms are fixed: the athlete by ADR 0021, the hull by the 7.8 m constraint, \
          which `the_hull_is_the_7_8_m_shell` (rowing_shell.rs) holds",
     );
@@ -1945,7 +1946,7 @@ fn tabulate() -> Result<Table> {
     Ok(table)
 }
 
-pub fn run() -> Result<ExitCode> {
+pub(crate) fn run() -> Result<ExitCode> {
     let table = tabulate()?;
     print!("{}", table.markdown(&PHASES.map(|(name, _)| name)));
     let failing = table.failing();

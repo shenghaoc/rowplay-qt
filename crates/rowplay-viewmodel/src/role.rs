@@ -32,8 +32,8 @@ impl ColorRole {
     }
 
     /// Returns the role for an index. An unknown value gives `Neutral`.
-    #[must_use]
-    pub const fn from_index(index: i32) -> ColorRole {
+    #[cfg(test)]
+    const fn from_index(index: i32) -> ColorRole {
         match index {
             1 => ColorRole::Distance,
             2 => ColorRole::Duration,

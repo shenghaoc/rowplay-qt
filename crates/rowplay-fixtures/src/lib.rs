@@ -52,7 +52,7 @@ pub fn fixtures_dir() -> PathBuf {
 /// Returns the path of a fixture from its relative path, for example
 /// `"Concept2/rower-steady.fixture.json"`.
 #[must_use]
-pub fn fixture_path(relative: &str) -> PathBuf {
+pub(crate) fn fixture_path(relative: &str) -> PathBuf {
     fixtures_dir().join(relative)
 }
 
