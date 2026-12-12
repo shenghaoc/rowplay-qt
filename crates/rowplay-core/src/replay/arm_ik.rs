@@ -68,12 +68,12 @@
 //! The coordinates are ISB right-arm: X forward, Y up, Z to the side of the
 //! arm. The caller first mirrors a left arm across the sagittal plane.
 
-use crate::replay::hand_grip::{Vec3, add_scaled, cross, dot, length, scale, sub};
 use crate::replay::joint_angles::{
     ELBOW_CARRYING_ANGLE, ELBOW_FLEXION, ElbowAngles, FOREARM_PRONATION, Radians, RangeOfMotion,
     SHOULDER_AXIAL_ROTATION, SHOULDER_LEAST_ELEVATION, SegmentFrame, ShoulderAngles,
     WRIST_DEVIATION, WRIST_FLEXION, WristAngles, elbow, humerothoracic, wrist,
 };
+use glam::DVec3;
 use std::f64::consts::{PI, TAU};
 
 /// A length in metres.
@@ -95,9 +95,9 @@ pub struct ArmGoal {
     /// The thorax frame, the reference for the shoulder angles.
     pub thorax: SegmentFrame,
     /// The shoulder centre (GH).
-    pub shoulder: Vec3,
+    pub shoulder: DVec3,
     /// The wrist centre.
-    pub wrist: Vec3,
+    pub wrist: DVec3,
     /// The orientation of the hand.
     pub hand: SegmentFrame,
 }
@@ -183,7 +183,7 @@ pub struct ArmPose {
     /// The swivel of the pose.
     pub swivel: Radians,
     /// The elbow centre.
-    pub elbow: Vec3,
+    pub elbow: DVec3,
     /// The humerus frame: Y up the upper arm, Z along the elbow hinge.
     pub humerus: SegmentFrame,
     /// The forearm frame, which the hand frame defines.
@@ -244,11 +244,11 @@ const NARROWEST: f64 = 1e-7;
 pub struct ArmIk {
     goal: ArmGoal,
     /// The unit vector from the shoulder toward the wrist.
-    axis: Vec3,
+    axis: DVec3,
     /// The swivel basis across `axis`: `down` at swivel 0, `out` at π/2.
-    down: Vec3,
-    out: Vec3,
-    centre: Vec3,
+    down: DVec3,
+    out: DVec3,
+    centre: DVec3,
     radius: f64,
     /// The angle at the shoulder between the axis and the upper arm.
     cos_shoulder: f64,
@@ -276,16 +276,14 @@ impl ArmIk {
             goal.shoulder,
             goal.wrist,
         ];
-        if !vectors
-            .iter()
-            .flatten()
-            .chain([&upper, &forearm])
-            .all(|value| value.is_finite())
+        if !(vectors.iter().all(|value| value.is_finite())
+            && upper.is_finite()
+            && forearm.is_finite())
         {
             return Err(Infeasible::NotFinite);
         }
-        let to_wrist = sub(goal.wrist, goal.shoulder);
-        let distance = length(to_wrist);
+        let to_wrist = goal.wrist - goal.shoulder;
+        let distance = to_wrist.length();
         let reach = upper + forearm;
         if distance > reach + ROUNDING {
             return Err(Infeasible::BeyondReach {
@@ -309,7 +307,7 @@ impl ArmIk {
         if needed.0 > ELBOW_FLEXION.most.0 + ROUNDING {
             return Err(Infeasible::ElbowFlexion { needed });
         }
-        let axis = scale(to_wrist, 1.0 / distance);
+        let axis = to_wrist * (1.0 / distance);
         let cos_shoulder = ((upper * upper + distance * distance - forearm * forearm)
             / (2.0 * upper * distance))
             .clamp(-1.0, 1.0);
@@ -317,16 +315,16 @@ impl ArmIk {
         // Swivel 0 is the thorax down direction across the axis. It is the
         // thorax back direction if the arm points straight down or up.
         let thorax = goal.thorax;
-        let down = across(scale(thorax.y, -1.0), axis)
-            .or_else(|| across(scale(thorax.x, -1.0), axis))
+        let down = across(thorax.y * -1.0, axis)
+            .or_else(|| across(thorax.x * -1.0, axis))
             .expect("the thorax's down and back are not both along one line");
-        let out = cross(down, axis);
+        let out = down.cross(axis);
         Ok(ArmIk {
             goal,
             axis,
             down,
             out,
-            centre: add_scaled(goal.shoulder, axis, upper * cos_shoulder),
+            centre: (goal.shoulder + axis * (upper * cos_shoulder)),
             radius: upper * sin_shoulder,
             cos_shoulder,
             sin_shoulder,
@@ -339,10 +337,9 @@ impl ArmIk {
     #[must_use]
     pub fn pose(&self, swivel: Radians) -> Option<ArmPose> {
         let (sin, cos) = swivel.0.sin_cos();
-        let toward = add_scaled(scale(self.down, cos), self.out, sin);
-        let elbow_at = add_scaled(self.centre, toward, self.radius);
-        let humerus =
-            SegmentFrame::humerus(self.goal.shoulder, elbow_at, cross(toward, self.axis))?;
+        let toward = (self.down * cos) + self.out * sin;
+        let elbow_at = self.centre + toward * self.radius;
+        let humerus = SegmentFrame::humerus(self.goal.shoulder, elbow_at, toward.cross(self.axis))?;
         let forearm = SegmentFrame::forearm_under_hand(elbow_at, self.goal.wrist, &self.goal.hand)?;
         Some(ArmPose {
             swivel,
@@ -359,9 +356,9 @@ impl ArmIk {
 
     /// Returns the swivel that puts the elbow nearest to `elbow`.
     #[must_use]
-    pub fn swivel_of(&self, elbow: Vec3) -> Radians {
-        let toward = sub(elbow, self.centre);
-        Radians(dot(toward, self.out).atan2(dot(toward, self.down)))
+    pub fn swivel_of(&self, elbow: DVec3) -> Radians {
+        let toward = elbow - self.centre;
+        Radians(toward.dot(self.out).atan2(toward.dot(self.down)))
     }
 
     /// Returns the limit that `swivel` exceeds most and the excess in
@@ -387,26 +384,26 @@ impl ArmIk {
         let lower = self.forearm;
         // d = a cos φ + b sin φ, v = E − W and the hinge h = d × u.
         let toward = Affine {
-            k: [0.0; 3],
+            k: DVec3::ZERO,
             c: a,
             s: b,
         };
         let v = Affine {
-            k: sub(self.centre, self.goal.wrist),
-            c: scale(a, self.radius),
-            s: scale(b, self.radius),
+            k: (self.centre - self.goal.wrist),
+            c: (a * self.radius),
+            s: (b * self.radius),
         };
         let hinge = toward.cross(u);
         // The X and Y axes of the humerus. Its Z axis is the hinge.
         let humerus_x = Affine {
-            k: scale(u, self.sin_shoulder),
-            c: scale(a, -self.cos_shoulder),
-            s: scale(b, -self.cos_shoulder),
+            k: (u * self.sin_shoulder),
+            c: (a * (-self.cos_shoulder)),
+            s: (b * (-self.cos_shoulder)),
         };
         let humerus_y = Affine {
-            k: scale(u, -self.cos_shoulder),
-            c: scale(a, -self.sin_shoulder),
-            s: scale(b, -self.sin_shoulder),
+            k: (u * (-self.cos_shoulder)),
+            c: (a * (-self.sin_shoulder)),
+            s: (b * (-self.sin_shoulder)),
         };
         let up = self.goal.thorax.y;
         let mut first_order: Vec<Harmonic1> = Vec::with_capacity(7);
@@ -746,26 +743,26 @@ pub(crate) fn strain(angles: &ArmAngles) -> f64 {
 /// A vector affine in (cos φ, sin φ): k + c cos φ + s sin φ.
 #[derive(Debug, Clone, Copy)]
 struct Affine {
-    k: Vec3,
-    c: Vec3,
-    s: Vec3,
+    k: DVec3,
+    c: DVec3,
+    s: DVec3,
 }
 
 impl Affine {
-    fn dot_const(&self, other: Vec3) -> Harmonic1 {
+    fn dot_const(&self, other: DVec3) -> Harmonic1 {
         Harmonic1 {
-            k: dot(self.k, other),
-            c: dot(self.c, other),
-            s: dot(self.s, other),
+            k: self.k.dot(other),
+            c: self.c.dot(other),
+            s: self.s.dot(other),
         }
     }
 
     /// `self × other`, for a constant `other`.
-    fn cross(&self, other: Vec3) -> Affine {
+    fn cross(&self, other: DVec3) -> Affine {
         Affine {
-            k: cross(self.k, other),
-            c: cross(self.c, other),
-            s: cross(self.s, other),
+            k: self.k.cross(other),
+            c: self.c.cross(other),
+            s: self.s.cross(other),
         }
     }
 
@@ -773,11 +770,11 @@ impl Affine {
         let (k, c, s) = (self.k, self.c, self.s);
         let (ok, oc, os) = (other.k, other.c, other.s);
         // cos² = (1 + cos 2φ)/2, sin² = (1 − cos 2φ)/2, cos sin = sin 2φ / 2.
-        let (cc, ss, cs) = (dot(c, oc), dot(s, os), dot(c, os) + dot(s, oc));
+        let (cc, ss, cs) = (c.dot(oc), s.dot(os), c.dot(os) + s.dot(oc));
         Harmonic2([
-            dot(k, ok) + 0.5 * (cc + ss),
-            dot(k, oc) + dot(c, ok),
-            dot(k, os) + dot(s, ok),
+            k.dot(ok) + 0.5 * (cc + ss),
+            k.dot(oc) + c.dot(ok),
+            k.dot(os) + s.dot(ok),
             0.5 * (cc - ss),
             0.5 * cs,
         ])
@@ -960,10 +957,10 @@ fn wrapped(angle: f64) -> f64 {
 }
 
 /// Returns the unit part of `vector` across the unit `axis`, if there is one.
-fn across(vector: Vec3, axis: Vec3) -> Option<Vec3> {
-    let rest = add_scaled(vector, axis, -dot(vector, axis));
-    let len = length(rest);
-    (len > 1e-9).then(|| scale(rest, 1.0 / len))
+fn across(vector: DVec3, axis: DVec3) -> Option<DVec3> {
+    let rest = vector + axis * (-vector.dot(axis));
+    let len = rest.length();
+    (len > 1e-9).then(|| rest * (1.0 / len))
 }
 
 #[cfg(test)]
@@ -973,9 +970,9 @@ mod tests {
 
     /// ISB right-arm coordinates: X forward, Y up, Z to the right.
     const THORAX: SegmentFrame = SegmentFrame {
-        x: [1.0, 0.0, 0.0],
-        y: [0.0, 1.0, 0.0],
-        z: [0.0, 0.0, 1.0],
+        x: DVec3::X,
+        y: DVec3::Y,
+        z: DVec3::Z,
     };
 
     const LENGTHS: ArmLengths = ArmLengths {
@@ -986,13 +983,13 @@ mod tests {
     /// The thumb up, the fingers forward and the palm toward the midline:
     /// Y (proximal) back, Z (radial) up, thus X (volar) = Y × Z = −Z.
     fn thumb_up() -> SegmentFrame {
-        SegmentFrame::from_y_and_z([-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]).expect("hand")
+        SegmentFrame::from_y_and_z(DVec3::NEG_X, DVec3::Y).expect("hand")
     }
 
-    fn goal(wrist_at: Vec3, hand: SegmentFrame) -> ArmGoal {
+    fn goal(wrist_at: DVec3, hand: SegmentFrame) -> ArmGoal {
         ArmGoal {
             thorax: THORAX,
-            shoulder: [0.0; 3],
+            shoulder: DVec3::ZERO,
             wrist: wrist_at,
             hand,
         }
@@ -1000,13 +997,13 @@ mod tests {
 
     /// Forward, down and out: D² = 0.35² + 0.20² + 0.05² = 0.165.
     fn reaching() -> ArmIk {
-        ArmIk::new(LENGTHS, goal([0.35, -0.20, 0.05], thumb_up())).expect("in reach")
+        ArmIk::new(LENGTHS, goal(DVec3::new(0.35, -0.20, 0.05), thumb_up())).expect("in reach")
     }
 
     /// Computes the ISB angles from the points of the pose. The hinge comes
     /// from the three joint centres (`joint_angles::hinge`), not from the
     /// swivel basis.
-    fn reread(goal: &ArmGoal, elbow_at: Vec3) -> ArmAngles {
+    fn reread(goal: &ArmGoal, elbow_at: DVec3) -> ArmAngles {
         let axis = hinge(goal.shoulder, elbow_at, goal.wrist).expect("a bent arm");
         let humerus = SegmentFrame::humerus(goal.shoulder, elbow_at, axis).expect("humerus");
         let forearm =
@@ -1044,17 +1041,17 @@ mod tests {
     fn goals() -> Vec<ArmGoal> {
         let hands = [
             thumb_up(),
-            SegmentFrame::from_y_and_z([-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]).expect("palm down"),
-            SegmentFrame::from_y_and_z([0.0, -1.0, 0.0], [1.0, 0.0, 0.0]).expect("palm in, up"),
-            SegmentFrame::from_y_and_z([-0.6, 0.8, 0.0], [0.0, 0.0, 1.0]).expect("oblique"),
+            SegmentFrame::from_y_and_z(DVec3::NEG_X, DVec3::NEG_Z).expect("palm down"),
+            SegmentFrame::from_y_and_z(DVec3::NEG_Y, DVec3::X).expect("palm in, up"),
+            SegmentFrame::from_y_and_z(DVec3::new(-0.6, 0.8, 0.0), DVec3::Z).expect("oblique"),
         ];
         let wrists = [
-            [0.35, -0.20, 0.05],
-            [0.40, 0.0, 0.15],
-            [0.20, -0.35, 0.10],
-            [0.30, 0.25, 0.15],
-            [0.0, 0.30, 0.35],
-            [0.10, -0.20, 0.40],
+            DVec3::new(0.35, -0.20, 0.05),
+            DVec3::new(0.40, 0.0, 0.15),
+            DVec3::new(0.20, -0.35, 0.10),
+            DVec3::new(0.30, 0.25, 0.15),
+            DVec3::new(0.0, 0.30, 0.35),
+            DVec3::new(0.10, -0.20, 0.40),
         ];
         hands
             .iter()
@@ -1103,7 +1100,8 @@ mod tests {
     /// degrees, more than the limit of 150.
     #[test]
     fn a_goal_out_of_reach_or_past_the_elbow_is_infeasible() {
-        let at = |distance: f64| ArmIk::new(LENGTHS, goal([distance, 0.0, 0.0], thumb_up()));
+        let at =
+            |distance: f64| ArmIk::new(LENGTHS, goal(DVec3::new(distance, 0.0, 0.0), thumb_up()));
         assert!(matches!(at(0.60), Err(Infeasible::BeyondReach { .. })));
         assert!(matches!(at(0.02), Err(Infeasible::InsideReach { .. })));
         let Err(Infeasible::ElbowFlexion { needed }) = at(0.10) else {
@@ -1122,19 +1120,19 @@ mod tests {
     #[test]
     fn every_swivel_keeps_the_segments_and_the_hinge() {
         let ik = reaching();
-        let shoulder = [0.0; 3];
-        let wrist_at = [0.35, -0.20, 0.05];
+        let shoulder = DVec3::ZERO;
+        let wrist_at = DVec3::new(0.35, -0.20, 0.05);
         for step in 0..72 {
             let swivel = Radians::from_degrees(-180.0 + 5.0 * f64::from(step));
             let pose = ik.pose(swivel).expect("a pose");
-            let upper = sub(pose.elbow, shoulder);
-            let lower = sub(wrist_at, pose.elbow);
-            assert!((length(upper) - 0.30).abs() < 1e-12, "{swivel:?}");
-            assert!((length(lower) - 0.26).abs() < 1e-12, "{swivel:?}");
+            let upper = pose.elbow - shoulder;
+            let lower = wrist_at - pose.elbow;
+            assert!((upper.length() - 0.30).abs() < 1e-12, "{swivel:?}");
+            assert!((lower.length() - 0.26).abs() < 1e-12, "{swivel:?}");
             let carrying = pose.angles.elbow.carrying.0;
             assert!(carrying.abs() < 1e-9, "{swivel:?}: {carrying}");
             assert!(carrying.abs() <= ELBOW_CARRYING_ANGLE.most.0);
-            let bend = (dot(upper, lower) / (0.30 * 0.26)).acos();
+            let bend = (upper.dot(lower) / (0.30 * 0.26)).acos();
             assert!(
                 (pose.angles.elbow.flexion.0 - bend).abs() < 1e-9,
                 "{swivel:?}"
@@ -1146,7 +1144,8 @@ mod tests {
     /// The arm points forward. Out is +Z, the side of the arm.
     #[test]
     fn swivel_zero_is_the_elbow_lowest_and_positive_turns_it_out() {
-        let ik = ArmIk::new(LENGTHS, goal([0.45, 0.0, 0.0], thumb_up())).expect("in reach");
+        let ik =
+            ArmIk::new(LENGTHS, goal(DVec3::new(0.45, 0.0, 0.0), thumb_up())).expect("in reach");
         let low = ik.pose(Radians(0.0)).expect("pose").elbow;
         for step in 1..36 {
             let other = ik
@@ -1162,7 +1161,11 @@ mod tests {
     /// Immediately after each end, the limit that the end names is exceeded.
     #[test]
     fn feasible_intervals_hold_every_joint_inside_its_range() {
-        for wrist_at in [[0.35, -0.20, 0.05], [0.40, 0.0, 0.15], [0.20, -0.35, 0.10]] {
+        for wrist_at in [
+            DVec3::new(0.35, -0.20, 0.05),
+            DVec3::new(0.40, 0.0, 0.15),
+            DVec3::new(0.20, -0.35, 0.10),
+        ] {
             let goal = goal(wrist_at, thumb_up());
             let ik = ArmIk::new(LENGTHS, goal).expect("in reach");
             let intervals = ik.feasible();
@@ -1197,24 +1200,23 @@ mod tests {
     /// must be one of these roots.
     #[test]
     fn the_shoulder_limits_match_tolanis_closed_form() {
-        let palm_down =
-            SegmentFrame::from_y_and_z([-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]).expect("hand");
+        let palm_down = SegmentFrame::from_y_and_z(DVec3::NEG_X, DVec3::NEG_Z).expect("hand");
         for (wrist_at, hand) in [
-            ([0.35, -0.20, 0.05], thumb_up()),
-            ([0.40, 0.0, 0.15], palm_down),
+            (DVec3::new(0.35, -0.20, 0.05), thumb_up()),
+            (DVec3::new(0.40, 0.0, 0.15), palm_down),
         ] {
             shoulder_limits_match_tolani(wrist_at, hand);
         }
     }
 
-    fn shoulder_limits_match_tolani(wrist_at: Vec3, hand: SegmentFrame) {
+    fn shoulder_limits_match_tolani(wrist_at: DVec3, hand: SegmentFrame) {
         let ik = ArmIk::new(LENGTHS, goal(wrist_at, hand)).expect("in reach");
-        let distance = length(wrist_at);
-        let along = scale(wrist_at, 1.0 / distance);
+        let distance = wrist_at.length();
+        let along = wrist_at * (1.0 / distance);
         let cos_alpha = (0.09 + distance * distance - 0.0676) / (2.0 * 0.30 * distance);
         let sin_alpha = (1.0 - cos_alpha * cos_alpha).sqrt();
         let down = ik.down;
-        let out = cross(down, along);
+        let out = down.cross(along);
         let yt = THORAX.y;
         let mut roots = Vec::new();
         for limit in [
@@ -1223,9 +1225,9 @@ mod tests {
         ] {
             let (sin_l, cos_l) = limit.sin_cos();
             // The terms of −(Yt·Xh) cos L − (Yt·Zh) sin L.
-            let cos_term = cos_alpha * dot(yt, down) * cos_l - dot(yt, cross(down, along)) * sin_l;
-            let sin_term = cos_alpha * dot(yt, out) * cos_l - dot(yt, cross(out, along)) * sin_l;
-            let constant = -sin_alpha * dot(yt, along) * cos_l;
+            let cos_term = cos_alpha * yt.dot(down) * cos_l - yt.dot(down.cross(along)) * sin_l;
+            let sin_term = cos_alpha * yt.dot(out) * cos_l - yt.dot(out.cross(along)) * sin_l;
+            let constant = -sin_alpha * yt.dot(along) * cos_l;
             let size = cos_term.hypot(sin_term);
             if constant.abs() > size {
                 continue;
@@ -1383,16 +1385,16 @@ mod tests {
     /// frame is the forearm frame at swivel 0, turned 91 degrees.
     #[test]
     fn a_wrist_extended_past_a_right_angle_is_feasible() {
-        let wrist_at = [0.45, 0.0, 0.0];
+        let wrist_at = DVec3::new(0.45, 0.0, 0.0);
         let thumb = ArmIk::new(LENGTHS, goal(wrist_at, thumb_up())).expect("in reach");
         let rest = thumb.pose(Radians(0.0)).expect("pose");
-        let fy = scale(sub(rest.elbow, wrist_at), 1.0 / 0.26);
-        let fx = scale(rest.humerus.z, -1.0);
-        let fz = cross(fx, fy);
+        let fy = (rest.elbow - wrist_at) * (1.0 / 0.26);
+        let fx = rest.humerus.z * -1.0;
+        let fz = fx.cross(fy);
         let (sin, cos) = (-91f64).to_radians().sin_cos();
         let hand = SegmentFrame {
-            x: add_scaled(scale(fx, cos), fy, sin),
-            y: add_scaled(scale(fx, -sin), fy, cos),
+            x: fx * cos + fy * sin,
+            y: fx * -sin + fy * cos,
             z: fz,
         };
         let ik = ArmIk::new(LENGTHS, goal(wrist_at, hand)).expect("in reach");
@@ -1423,7 +1425,7 @@ mod tests {
                 .filter(|root| {
                     ik.pose(Radians(*root)).is_some_and(|pose| {
                         let read = pose.angles.shoulder.is_some();
-                        let height = dot(pose.humerus.y, goal.thorax.y).clamp(-1.0, 1.0);
+                        let height = pose.humerus.y.dot(goal.thorax.y).clamp(-1.0, 1.0);
                         let at_gate = (height.abs() - SHOULDER_LEAST_ELEVATION.0.cos()).abs();
                         read && at_gate < 1e-9 && ik.exceeded(Radians(*root)).is_some()
                     })
@@ -1459,7 +1461,8 @@ mod tests {
         for forward in 0..=8 {
             for side in -4..=4 {
                 for height in [-0.50, -0.45, -0.40, 0.40, 0.45, 0.50] {
-                    let wrist_at = [0.05 * f64::from(forward), height, 0.05 * f64::from(side)];
+                    let wrist_at =
+                        DVec3::new(0.05 * f64::from(forward), height, 0.05 * f64::from(side));
                     found.extend(hands.iter().map(|hand| goal(wrist_at, *hand)));
                 }
             }
@@ -1481,11 +1484,11 @@ mod tests {
         }
 
         /// Returns a unit vector, uniform on the sphere.
-        fn direction(&mut self) -> Vec3 {
+        fn direction(&mut self) -> DVec3 {
             let height = 2.0 * self.next() - 1.0;
             let (sin, cos) = (TAU * self.next()).sin_cos();
             let across = (1.0 - height * height).sqrt();
-            [across * cos, height, across * sin]
+            DVec3::new(across * cos, height, across * sin)
         }
 
         /// Returns a goal in reach, with a hand in any attitude.
@@ -1497,7 +1500,7 @@ mod tests {
                 }
             };
             let distance = 0.15 + 0.41 * self.next();
-            goal(scale(self.direction(), distance), hand)
+            goal(self.direction() * distance, hand)
         }
     }
 
@@ -1505,11 +1508,11 @@ mod tests {
     /// axes along or halfway between the thorax axes, and wrists on or near a
     /// lattice.
     fn near_degenerate_goals(random: &mut Random, count: usize) -> Vec<ArmGoal> {
-        let mut axes: Vec<Vec3> = Vec::new();
+        let mut axes: Vec<DVec3> = Vec::new();
         for x in [-1.0, 0.0, 1.0] {
             for y in [-1.0, 0.0, 1.0] {
                 for z in [-1.0, 0.0, 1.0] {
-                    axes.push([x, y, z]);
+                    axes.push(DVec3::new(x, y, z));
                 }
             }
         }
@@ -1522,9 +1525,10 @@ mod tests {
             if SegmentFrame::from_y_and_z(y, z).is_none() {
                 continue;
             }
-            let wrist_at = [0; 3].map(|_| ((random.next() * 21.0).floor() - 10.0) * 0.05);
+            let wrist_at =
+                DVec3::from_array([0; 3].map(|_| ((random.next() * 21.0).floor() - 10.0) * 0.05));
             let off = [0.0, 1e-12, 1e-8, 1e-6, 1e-4][(random.next() * 5.0) as usize];
-            let mut nudged = |at: Vec3| add_scaled(at, random.direction(), off);
+            let mut nudged = |at: DVec3| at + random.direction() * off;
             let wrist_at = nudged(wrist_at);
             let hand = SegmentFrame::from_y_and_z(nudged(y), nudged(z)).expect("still a hand");
             found.push(goal(wrist_at, hand));
@@ -1618,7 +1622,7 @@ mod tests {
 
     /// Asserts that the intervals agree with the sweep for a hand with the
     /// axes `y` and `z`.
-    fn matches_the_sweep(wrist_at: Vec3, y: Vec3, z: Vec3) {
+    fn matches_the_sweep(wrist_at: DVec3, y: DVec3, z: DVec3) {
         let hand = SegmentFrame::from_y_and_z(y, z).expect("hand");
         let ik = ArmIk::new(LENGTHS, goal(wrist_at, hand)).expect("in reach");
         assert_eq!(disagreement(&ik), None);
@@ -1631,13 +1635,13 @@ mod tests {
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn a_feasible_goal_is_not_reported_empty() {
         matches_the_sweep(
-            [
+            DVec3::new(
                 -0.29999999999993754,
                 0.1499999999999891,
                 7.731995799996845e-14,
-            ],
-            [1.0, 7.53522044201317e-14, -1.262721988937131e-14],
-            [-7.53522044201323e-14, 1.0, -4.6733120616409544e-14],
+            ),
+            DVec3::new(1.0, 7.53522044201317e-14, -1.262721988937131e-14),
+            DVec3::new(-7.53522044201323e-14, 1.0, -4.6733120616409544e-14),
         );
     }
 
@@ -1646,13 +1650,13 @@ mod tests {
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn no_feasible_interval_is_lost() {
         matches_the_sweep(
-            [
+            DVec3::new(
                 9.891980759903684e-14,
                 -0.29999999999998567,
                 -0.29999999999999694,
-            ],
-            [1.0, 3.289302811493045e-14, -8.149758799087024e-14],
-            [-3.289302811493099e-14, 1.0, -6.6279021848854454e-15],
+            ),
+            DVec3::new(1.0, 3.289302811493045e-14, -8.149758799087024e-14),
+            DVec3::new(-3.289302811493099e-14, 1.0, -6.6279021848854454e-15),
         );
     }
 
@@ -1662,17 +1666,17 @@ mod tests {
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn no_infeasible_swivel_is_reported() {
         matches_the_sweep(
-            [
+            DVec3::new(
                 -0.4999999968670228,
                 -0.15000000803923685,
                 5.055207685192739e-9,
-            ],
-            [0.7071067808388151, 0.7071067815342799, -9.54371806408916e-9],
-            [
+            ),
+            DVec3::new(0.7071067808388151, 0.7071067815342799, -9.54371806408916e-9),
+            DVec3::new(
                 -0.7071067815342801,
                 0.7071067808388153,
                 4.866182734232726e-9,
-            ],
+            ),
         );
     }
 
@@ -1682,13 +1686,13 @@ mod tests {
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn a_stretch_across_the_half_turn_is_not_lost() {
         matches_the_sweep(
-            [0.22350133045565407, 0.2090151629226067, 0.2684385133410365],
-            [-0.2872038387104658, 0.7443986838257799, -0.6028138639318271],
-            [
+            DVec3::new(0.22350133045565407, 0.2090151629226067, 0.2684385133410365),
+            DVec3::new(-0.2872038387104658, 0.7443986838257799, -0.6028138639318271),
+            DVec3::new(
                 -0.6870095753932949,
                 -0.5986239715749994,
                 -0.41190676611789095,
-            ],
+            ),
         );
     }
 
@@ -1698,13 +1702,13 @@ mod tests {
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn no_swivel_past_the_shoulders_axial_range_is_reported() {
         matches_the_sweep(
-            [0.0364947336594334, 0.3632984160571699, 0.34750456744875097],
-            [-0.550774172769488, -0.545909844730015, -0.6313717225509369],
-            [
+            DVec3::new(0.0364947336594334, 0.3632984160571699, 0.34750456744875097),
+            DVec3::new(-0.550774172769488, -0.545909844730015, -0.6313717225509369),
+            DVec3::new(
                 -0.7513240684724444,
                 -0.005203183434038936,
                 0.6599129268442662,
-            ],
+            ),
         );
     }
 
@@ -1714,13 +1718,13 @@ mod tests {
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn a_raised_arm_does_not_lose_a_stretch() {
         matches_the_sweep(
-            [
+            DVec3::new(
                 0.23024915080127004,
                 0.2066789365309668,
                 -0.07665803359731924,
-            ],
-            [-0.611192395724169, -0.5467145587123325, -0.5723172605303203],
-            [-0.7914698218128873, 0.42619487058099415, 0.4381021039094951],
+            ),
+            DVec3::new(-0.611192395724169, -0.5467145587123325, -0.5723172605303203),
+            DVec3::new(-0.7914698218128873, 0.42619487058099415, 0.4381021039094951),
         );
     }
 
@@ -1759,7 +1763,7 @@ mod tests {
 
     #[test]
     fn a_goal_that_is_not_finite_is_refused() {
-        let good = goal([0.35, -0.20, 0.05], thumb_up());
+        let good = goal(DVec3::new(0.35, -0.20, 0.05), thumb_up());
         for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             let mut goals = vec![good; 5];
             goals[0].wrist[1] = bad;
@@ -1818,7 +1822,7 @@ mod tests {
 
     #[test]
     fn least_strain_is_the_least_on_a_finer_grid() {
-        for wrist_at in [[0.35, -0.20, 0.05], [0.40, 0.0, 0.15]] {
+        for wrist_at in [DVec3::new(0.35, -0.20, 0.05), DVec3::new(0.40, 0.0, 0.15)] {
             let ik = ArmIk::new(LENGTHS, goal(wrist_at, thumb_up())).expect("in reach");
             let chosen = ik.solve(SwivelChoice::LeastStrain).expect("feasible");
             let best = strain(&chosen.angles);
@@ -1842,8 +1846,8 @@ mod tests {
     /// approximately 180 degrees.
     #[test]
     fn an_impossible_hand_is_infeasible() {
-        let back = SegmentFrame::from_y_and_z([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]).expect("hand");
-        let ik = ArmIk::new(LENGTHS, goal([0.40, -0.10, 0.10], back)).expect("in reach");
+        let back = SegmentFrame::from_y_and_z(DVec3::X, DVec3::Y).expect("hand");
+        let ik = ArmIk::new(LENGTHS, goal(DVec3::new(0.40, -0.10, 0.10), back)).expect("in reach");
         assert!(ik.feasible().is_empty());
         let Err(Infeasible::NoSwivel { binding }) = ik.solve(SwivelChoice::LeastStrain) else {
             panic!("a pose was returned");
@@ -1866,7 +1870,7 @@ mod tests {
         let first = reaching()
             .solve(SwivelChoice::LeastStrain)
             .expect("feasible");
-        let _ = ArmIk::new(LENGTHS, goal([0.20, -0.35, 0.10], thumb_up()))
+        let _ = ArmIk::new(LENGTHS, goal(DVec3::new(0.20, -0.35, 0.10), thumb_up()))
             .expect("in reach")
             .solve(SwivelChoice::LeastStrain);
         let again = reaching()

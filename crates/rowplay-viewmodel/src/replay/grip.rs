@@ -6,6 +6,7 @@
 //! table of each sport for the finger helper joints. The SkiErg hands come
 //! from its reference strokes. All frame values are in rig-root space.
 
+use glam::{DQuat, DVec3};
 use rowplay_core::models::Sport;
 use rowplay_core::replay::bike_equipment as bike;
 use rowplay_core::replay::hand_grip::{
@@ -28,11 +29,11 @@ pub(crate) const ROWER_PALM_TILT_COMFORT: f64 = 0.3;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct GripFrame {
     /// The channel axis of the equipment, from the pinky to the thumb.
-    pub shaft_thumbward: [f64; 3],
+    pub shaft_thumbward: DVec3,
     /// The target direction from the wrist to the channel centre.
-    pub roll_reference: [f64; 3],
+    pub roll_reference: DVec3,
     /// The start orientation for the channel alignment.
-    pub base: [f64; 4],
+    pub base: DQuat,
     /// The seat radius (m): the distance of the held surface from the
     /// channel axis below the palm.
     pub radius: f64,
@@ -92,8 +93,8 @@ pub(crate) fn rower_grip_frames(
         // local −X on each. Do not put a side sign on the vector: `base`
         // contains the π mirror of the left instance.
         GripFrame {
-            shaft_thumbward: rotate_vec(base, [-1.0, 0.0, 0.0]),
-            roll_reference: [0.0, -1.0, 0.0],
+            shaft_thumbward: rotate_vec(base, DVec3::NEG_X),
+            roll_reference: DVec3::NEG_Y,
             base,
             radius,
             flat_window: window,
@@ -106,10 +107,10 @@ pub(crate) fn rower_grip_frames(
 #[must_use]
 pub(crate) fn bike_grip_frames(seats: [f64; 2]) -> [GripFrame; 2] {
     let rotation = bike::HOOD_ROTATION_X;
-    let base = super::equipment::axis_angle([1.0, 0.0, 0.0], rotation);
+    let base = super::equipment::axis_angle(DVec3::X, rotation);
     seats.map(|radius| GripFrame {
-        shaft_thumbward: [0.0, -rotation.sin(), rotation.cos()],
-        roll_reference: [0.0, -rotation.cos(), -rotation.sin()],
+        shaft_thumbward: DVec3::new(0.0, -rotation.sin(), rotation.cos()),
+        roll_reference: DVec3::new(0.0, -rotation.cos(), -rotation.sin()),
         base,
         radius,
         flat_window: 1.0,
@@ -224,8 +225,8 @@ pub fn athlete_hand_chains(
                     .parent
                     .ok_or(HandChainError::NotUnderHand(joint))?;
             }
-            let mut position = [0.0; 3];
-            let mut quaternion = [0.0, 0.0, 0.0, 1.0];
+            let mut position = DVec3::ZERO;
+            let mut quaternion = DQuat::IDENTITY;
             for &step in path.iter().rev() {
                 let rest = &athlete.joints[step];
                 position = add_vec(position, rotate_vec(quaternion, rest.translation));
@@ -371,10 +372,10 @@ pub fn ski_thumb_toward_the_grip_top(
         .joints
         .first()?
         .quaternion;
-    let x = rotate_vec(root, [1.0, 0.0, 0.0]);
-    let y = rotate_vec(root, [0.0, 1.0, 0.0]);
+    let x = rotate_vec(root, DVec3::X);
+    let y = rotate_vec(root, DVec3::Y);
     let shaft = frame.thumbward(side.sign());
-    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let dot = |a: DVec3, b: DVec3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let (along_x, along_y) = (dot(shaft, x), dot(shaft, y));
     if along_x.hypot(along_y) < 1e-6 {
         return None;
@@ -456,15 +457,15 @@ fn first_on_the_surface(
 pub struct PolePivot {
     /// The strap anchor: the point of the channel axis that is level with
     /// the skin between the thumb and the index finger.
-    pub anchor: [f64; 3],
+    pub anchor: DVec3,
     /// The thumb-ward channel axis at pivot 0.
-    pub thumbward: [f64; 3],
+    pub thumbward: DVec3,
     /// The long axis of the hand, made perpendicular to
     /// [`Self::thumbward`]. A positive pivot turns the thumb-ward end of the
     /// pole to the fingers.
-    pub distal: [f64; 3],
+    pub distal: DVec3,
     /// The channel centre at pivot 0.
-    pub centre: [f64; 3],
+    pub centre: DVec3,
     /// The minimum pivot that the closed digits permit (rad, negative).
     pub least: f64,
     /// The maximum pivot (rad).
@@ -480,20 +481,17 @@ pub struct PolePivot {
 impl PolePivot {
     /// Returns the thumb-ward axis of the pole at `pivot`.
     #[must_use]
-    pub fn axis(&self, pivot: f64) -> [f64; 3] {
+    pub fn axis(&self, pivot: f64) -> DVec3 {
         let (sin, cos) = pivot.sin_cos();
-        std::array::from_fn(|k| cos * self.thumbward[k] + sin * self.distal[k])
+        cos * self.thumbward + sin * self.distal
     }
 
     /// Returns the grip centre at `pivot`: the channel centre, turned about
     /// the anchor with the pole.
     #[must_use]
-    pub fn grip(&self, pivot: f64) -> [f64; 3] {
-        let along: f64 = (0..3)
-            .map(|k| (self.centre[k] - self.anchor[k]) * self.thumbward[k])
-            .sum();
-        let axis = self.axis(pivot);
-        std::array::from_fn(|k| self.anchor[k] + along * axis[k])
+    pub fn grip(&self, pivot: f64) -> DVec3 {
+        let along = (self.centre - self.anchor).dot(self.thumbward);
+        self.anchor + along * self.axis(pivot)
     }
 }
 
@@ -517,11 +515,7 @@ pub(crate) fn ski_pole_pivot(
     let chains = athlete_hand_chains(athlete, side)?;
     let options = athlete_closure_options(athlete, Sport::Skierg, side, frame, &chains, surface);
     let closure = solve_hand_grip_closure_with_frame(&chains, &options, frame);
-    let unit = |v: [f64; 3]| {
-        let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-        v.map(|x| x / n)
-    };
-    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let unit = |v: DVec3| v / v.length();
     let root = |digit: &str| {
         chains
             .iter()
@@ -532,20 +526,17 @@ pub(crate) fn ski_pole_pivot(
     // The axis points from the pinky to the index finger, as in the closure.
     let mut thumbward = unit(frame.curl_axis);
     if let (Some(index), Some(pinky)) = (root("index"), root("pinky")) {
-        let delta: [f64; 3] = std::array::from_fn(|k| index[k] - pinky[k]);
-        if dot(delta, thumbward) < 0.0 {
-            thumbward = thumbward.map(|x| -x);
+        if (index - pinky).dot(thumbward) < 0.0 {
+            thumbward = -thumbward;
         }
     }
     let long = frame.long_axis;
-    let along_long = dot(long, thumbward);
-    let distal = unit(std::array::from_fn(|k| long[k] - along_long * thumbward[k]));
+    let distal = unit(long - long.dot(thumbward) * thumbward);
     let web = match (root("thumb"), root("index")) {
-        (Some(thumb), Some(index)) => std::array::from_fn(|k| 0.5 * (thumb[k] + index[k])),
+        (Some(thumb), Some(index)) => 0.5 * (thumb + index),
         _ => centre,
     };
-    let level = dot(std::array::from_fn(|k| web[k] - centre[k]), thumbward);
-    let anchor: [f64; 3] = std::array::from_fn(|k| centre[k] + level * thumbward[k]);
+    let anchor = centre + (web - centre).dot(thumbward) * thumbward;
     let mut pivot = PolePivot {
         anchor,
         thumbward,
@@ -624,15 +615,15 @@ pub(crate) fn ski_pole_pivot(
 /// The maximum distance at which a pad is on the surface (m).
 const ON_THE_SURFACE: f64 = 1e-5;
 
-fn add_vec(left: [f64; 3], right: [f64; 3]) -> [f64; 3] {
-    [left[0] + right[0], left[1] + right[1], left[2] + right[2]]
+fn add_vec(left: DVec3, right: DVec3) -> DVec3 {
+    DVec3::new(left[0] + right[0], left[1] + right[1], left[2] + right[2])
 }
 
 /// The solved grip table of one sport.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GripTable {
     /// `(helper objectName, local rotation xyzw)`, in closure order.
-    pub poses: Vec<(String, [f64; 4])>,
+    pub poses: Vec<(String, DQuat)>,
     /// The number of digits that report contact.
     pub contacts: usize,
     /// The number of digits in the closure.
@@ -648,7 +639,7 @@ pub struct GripTable {
 pub(crate) fn solve_grip_table_with_frame(
     chains: &[HandDigitChain],
     options: &ClosureOptions,
-    rest_rotation_of: &dyn Fn(&str) -> Option<[f64; 4]>,
+    rest_rotation_of: &dyn Fn(&str) -> Option<DQuat>,
     frame: HandFrame,
 ) -> GripTable {
     grip_table(
@@ -662,7 +653,7 @@ pub(crate) fn solve_grip_table_with_frame(
 fn grip_table(
     chains: &[HandDigitChain],
     options: &ClosureOptions,
-    rest_rotation_of: &dyn Fn(&str) -> Option<[f64; 4]>,
+    rest_rotation_of: &dyn Fn(&str) -> Option<DQuat>,
     solved: &GripClosure,
 ) -> GripTable {
     let by_helper: std::collections::HashMap<

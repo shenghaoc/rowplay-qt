@@ -18,6 +18,7 @@
 
 #![warn(clippy::shadow_unrelated)]
 
+use glam::{DQuat, DVec3};
 use rowplay_core::models::{Sport, Stroke};
 use rowplay_core::replay::joint_angles::{
     ANKLE_DORSIFLEXION, AnkleAngles, ELBOW_FLEXION, ElbowAngles, FOOT_INVERSION, FOREARM_PRONATION,
@@ -26,10 +27,9 @@ use rowplay_core::replay::joint_angles::{
     WRIST_DEVIATION, WRIST_FLEXION, WristAngles, ankle, elbow, hinge, hip, humerothoracic, wrist,
 };
 use rowplay_core::replay::stroke_model::build_stroke_timeline;
-use rowplay_core::replay::vector::{add, cross, dot, normalize, scale, sub};
 use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 
-type V3 = [f64; 3];
+type V3 = DVec3;
 
 /// The joints that the checks read ([`current::joint`]).
 #[derive(Clone, Copy)]
@@ -135,14 +135,9 @@ mod current {
         let posed = rig.solver.pose(&pose, warped_cycle(stroke.warped_phase));
         Step {
             locals: skin_locals(&rig.athlete, &posed, &rig.grips[slot(sport)]),
-            poles: posed.poles.map(|poles| {
-                poles.map(|pole| {
-                    (
-                        [-pole.direction[0], -pole.direction[1], -pole.direction[2]],
-                        pole.root,
-                    )
-                })
-            }),
+            poles: posed
+                .poles
+                .map(|poles| poles.map(|pole| (-pole.direction, pole.root))),
         }
     }
 
@@ -392,13 +387,13 @@ mod current {
 }
 
 /// Returns the world position and rotation of each joint.
-fn world(athlete: &current::Athlete, locals: &[current::Local]) -> Vec<(V3, [f64; 4])> {
+fn world(athlete: &current::Athlete, locals: &[current::Local]) -> Vec<(V3, DQuat)> {
     fn place(
         index: usize,
         athlete: &current::Athlete,
         locals: &[current::Local],
-        out: &mut Vec<Option<(V3, [f64; 4])>>,
-    ) -> (V3, [f64; 4]) {
+        out: &mut Vec<Option<(V3, DQuat)>>,
+    ) -> (V3, DQuat) {
         if let Some(done) = out[index] {
             return done;
         }
@@ -407,7 +402,7 @@ fn world(athlete: &current::Athlete, locals: &[current::Local]) -> Vec<(V3, [f64
             Some(parent) => {
                 let (position, rotation) = place(parent, athlete, locals, out);
                 (
-                    add(position, rotate_vec(rotation, locals[index].translation)),
+                    (position + rotate_vec(rotation, locals[index].translation)),
                     quat_mul(rotation, locals[index].rotation),
                 )
             }
@@ -439,26 +434,22 @@ struct Arm {
     pinky_tip: V3,
 }
 
-fn arm(athlete: &current::Athlete, placed: &[(V3, [f64; 4])], side: f64) -> Arm {
+fn arm(athlete: &current::Athlete, placed: &[(V3, DQuat)], side: f64) -> Arm {
     let at = |joint: Joint| placed[current::joint(athlete, side, joint)];
     let (wrist, rotation) = at(Joint::Wrist);
     let hand = current::hand(athlete, side);
     // The `Right` joints of the rig are at +X while the rig faces +Z. Thus
     // its right hand has the geometry of a left hand
     // (`the_fingers_close_toward_the_palm`).
-    let volar = scale(
-        normalize(cross(
-            sub(at(Joint::PinkyKnuckle).0, wrist),
-            sub(at(Joint::IndexKnuckle).0, wrist),
-        )),
-        side,
-    );
+    let volar = (((at(Joint::PinkyKnuckle).0 - wrist).cross(at(Joint::IndexKnuckle).0 - wrist))
+        .normalize_or_zero())
+        * side;
     Arm {
         volar,
         wrist,
-        long: normalize(rotate_vec(rotation, hand.long)),
-        thumbward: normalize(rotate_vec(rotation, hand.thumbward)),
-        palm_normal: normalize(rotate_vec(rotation, hand.palm_normal)),
+        long: rotate_vec(rotation, hand.long).normalize_or_zero(),
+        thumbward: rotate_vec(rotation, hand.thumbward).normalize_or_zero(),
+        palm_normal: rotate_vec(rotation, hand.palm_normal).normalize_or_zero(),
         thumb: at(Joint::Thumb).0,
         thumb_tip: at(Joint::ThumbTip).0,
         index: at(Joint::IndexKnuckle).0,
@@ -472,17 +463,16 @@ fn arm(athlete: &current::Athlete, placed: &[(V3, [f64; 4])], side: f64) -> Arm 
 /// arm on `side`: X forward, Y up, Z to the side of that arm. The other
 /// arm mirrors across the sagittal plane, as ISB specifies.
 fn isb(v: V3, side: f64) -> V3 {
-    [v[2], v[1], side * v[0]]
+    DVec3::new(v[2], v[1], side * v[0])
 }
 
 /// The inverse of [`isb`].
 fn from_isb(v: V3, side: f64) -> V3 {
-    [side * v[2], v[1], v[0]]
+    DVec3::new(side * v[2], v[1], v[0])
 }
 
-fn unrotate(rotation: [f64; 4], vector: V3) -> V3 {
-    let [x, y, z, w] = rotation;
-    rotate_vec([-x, -y, -z, w], vector)
+fn unrotate(rotation: DQuat, vector: V3) -> V3 {
+    rotate_vec(rotation.conjugate(), vector)
 }
 
 /// Returns the Z of the humerus frame in the upper arm: the normal of the
@@ -516,7 +506,7 @@ struct Angles {
 fn angles(
     athlete: &current::Athlete,
     rest_hinge: V3,
-    placed: &[(V3, [f64; 4])],
+    placed: &[(V3, DQuat)],
     side: f64,
     at_step: &str,
 ) -> Angles {
@@ -783,15 +773,15 @@ fn the_fingers_close_toward_the_palm() {
         for (side, name) in SIDES {
             let arm = arm(&rig.athlete, &placed, side);
             for (tip, knuckle) in [(arm.index_tip, arm.index), (arm.pinky_tip, arm.pinky)] {
-                let curl = dot(sub(tip, knuckle), arm.volar);
+                let curl = (tip - knuckle).dot(arm.volar);
                 assert!(curl > 0.002, "{sport:?} {name}: {curl}");
             }
-            let agree = dot(arm.volar, arm.palm_normal);
+            let agree = arm.volar.dot(arm.palm_normal);
             assert!(agree > 0.9, "{sport:?} {name}: {agree}");
             // After the mirror, the X of the ISB hand frame is also volar.
             let hand = SegmentFrame::hand(isb(arm.long, side), isb(arm.thumbward, side))
                 .expect("the hand frame");
-            let volar = dot(hand.x, isb(arm.volar, side));
+            let volar = hand.x.dot(isb(arm.volar, side));
             assert!(volar > 0.9, "{sport:?} {name}: ISB X . volar {volar}");
         }
     }
@@ -844,21 +834,21 @@ fn ski_sweep(rig: &current::Rig) -> Vec<OnPole> {
         for (index, (side, name)) in SIDES.into_iter().enumerate() {
             let arm = arm(&rig.athlete, &placed, side);
             let (up, on_axis) = poles[index];
-            let up = normalize(up);
-            let palm_centre = scale(add(add(arm.wrist, arm.index), arm.pinky), 1.0 / 3.0);
-            let from_axis = sub(palm_centre, on_axis);
-            let nearest = add(on_axis, scale(up, dot(from_axis, up)));
+            let up = up.normalize_or_zero();
+            let palm_centre = (arm.wrist + arm.index + arm.pinky) * (1.0 / 3.0);
+            let from_axis = palm_centre - on_axis;
+            let nearest = on_axis + (up * from_axis.dot(up));
             let sample = OnPole {
                 step,
                 side: name,
-                thumb_up: (dot(arm.thumbward, up), dot(sub(arm.thumb, arm.pinky), up)),
-                thumb_bone: dot(normalize(sub(arm.thumb_tip, arm.thumb)), up),
-                long_up: dot(arm.long, up),
+                thumb_up: (arm.thumbward.dot(up), (arm.thumb - arm.pinky).dot(up)),
+                thumb_bone: (arm.thumb_tip - arm.thumb).normalize_or_zero().dot(up),
+                long_up: arm.long.dot(up),
                 pinky_below: (
-                    dot(sub(arm.index, arm.pinky), up),
-                    dot(sub(arm.index_tip, arm.pinky_tip), up),
+                    (arm.index - arm.pinky).dot(up),
+                    (arm.index_tip - arm.pinky_tip).dot(up),
                 ),
-                palm_to_shaft: dot(arm.volar, sub(nearest, palm_centre)),
+                palm_to_shaft: arm.volar.dot(nearest - palm_centre),
             };
             if let Some(measurement) = sample.undefined() {
                 panic!("step {step} {name}: {measurement} is undefined");
@@ -1121,6 +1111,7 @@ mod skierg_stroke {
         WRIST_DEVIATION, WRIST_FLEXION, angles, current, outside, rest_hinge, world,
     };
     use current::Contact;
+    use glam::DQuat;
     use rowplay_core::replay::joint_angles::ELBOW_CARRYING_ANGLE;
     use rowplay_viewmodel::replay::pose::geometry;
     use std::sync::OnceLock;
@@ -1130,7 +1121,7 @@ mod skierg_stroke {
 
     pub(crate) struct Sample {
         pub angles: [Angles; 2],
-        pub rotations: Vec<[f64; 4]>,
+        pub rotations: Vec<DQuat>,
         pub contact: [Contact; 2],
         pub tips: [V3; 2],
         pub slip: f64,
@@ -1196,9 +1187,8 @@ mod skierg_stroke {
         })
     }
 
-    pub(crate) fn turned(a: [f64; 4], b: [f64; 4]) -> f64 {
-        let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
-        2.0 * dot.abs().min(1.0).acos()
+    pub(crate) fn turned(a: DQuat, b: DQuat) -> f64 {
+        2.0 * a.dot(b).abs().min(1.0).acos()
     }
 
     /// The height of the snow, and the numerical tolerance for a tip out
@@ -1378,7 +1368,7 @@ fn a_split_only_timeline_plants_without_slipping() {
 fn nothing_turns_far_between_steps_at_any_glide() {
     const BOUND: f64 = 4.9;
     let glides = skierg_stroke::glides();
-    let largest = |a: &[[f64; 4]], b: &[[f64; 4]]| {
+    let largest = |a: &[DQuat], b: &[DQuat]| {
         a.iter()
             .zip(b)
             .map(|(x, y)| skierg_stroke::turned(*x, *y).to_degrees())
@@ -1445,7 +1435,7 @@ fn nothing_turns_far_where_the_distance_changes_between_strokes() {
                 Sport::Skierg,
                 true,
             );
-            let mut previous: Option<Vec<[f64; 4]>> = None;
+            let mut previous: Option<Vec<DQuat>> = None;
             for step in 0..4000u32 {
                 let t = f64::from(step) / 1000.0;
                 let posed = current::timeline_step(&rig, &timeline, t);
@@ -1455,7 +1445,7 @@ fn nothing_turns_far_where_the_distance_changes_between_strokes() {
                         "{from} m to {to} m, {t} s: the {name} arm is {arm:?}"
                     );
                 }
-                let rotations: Vec<[f64; 4]> = world(&rig.athlete, &posed.locals)
+                let rotations: Vec<DQuat> = world(&rig.athlete, &posed.locals)
                     .into_iter()
                     .map(|(_, rotation)| rotation)
                     .collect();
@@ -1755,16 +1745,12 @@ fn leg_axes(athlete: &current::Athlete, side: f64) -> LegAxes {
     let bent = hinge(point(Joint::Hip), point(Joint::Knee), point(Joint::Ankle))
         .expect("the rest knee is bent");
     // The knee bends opposite to the elbow, thus `hinge` points medially.
-    let lateral = if bent[2] < 0.0 {
-        scale(bent, -1.0)
-    } else {
-        bent
-    };
-    let tibia = SegmentFrame::from_y_and_z(sub(point(Joint::Knee), point(Joint::Ankle)), lateral)
+    let lateral = if bent[2] < 0.0 { bent * -1.0 } else { bent };
+    let tibia = SegmentFrame::from_y_and_z(point(Joint::Knee) - point(Joint::Ankle), lateral)
         .expect("the rest tibia");
     let in_bone = |joint: Joint, v: V3| unrotate(at(joint).1, from_isb(v, side));
     LegAxes {
-        pelvis_up: unrotate(at(Joint::Pelvis).1, [0.0, 1.0, 0.0]),
+        pelvis_up: unrotate(at(Joint::Pelvis).1, DVec3::Y),
         thigh_lateral: in_bone(Joint::Hip, lateral),
         shank_lateral: in_bone(Joint::Knee, lateral),
         calcaneus: [tibia.x, tibia.y, tibia.z].map(|axis| in_bone(Joint::Ankle, axis)),
@@ -1782,7 +1768,7 @@ struct LegAngles {
 fn leg_angles(
     athlete: &current::Athlete,
     axes: &LegAxes,
-    placed: &[(V3, [f64; 4])],
+    placed: &[(V3, DQuat)],
     side: f64,
     at_step: &str,
 ) -> LegAngles {
@@ -1792,16 +1778,16 @@ fn leg_angles(
     let undefined = |segment: &str| -> ! { panic!("{at_step}: the {segment} frame is undefined") };
     let pelvis = SegmentFrame::from_y_and_z(
         carried(Joint::Pelvis, axes.pelvis_up),
-        sub(point(Joint::Hip), point(Joint::HipOther)),
+        point(Joint::Hip) - point(Joint::HipOther),
     )
     .unwrap_or_else(|| undefined("pelvis"));
     let femur = SegmentFrame::from_y_and_z(
-        sub(point(Joint::Hip), point(Joint::Knee)),
+        point(Joint::Hip) - point(Joint::Knee),
         carried(Joint::Hip, axes.thigh_lateral),
     )
     .unwrap_or_else(|| undefined("femur"));
     let tibia = SegmentFrame::from_y_and_z(
-        sub(point(Joint::Knee), point(Joint::Ankle)),
+        point(Joint::Knee) - point(Joint::Ankle),
         carried(Joint::Knee, axes.shank_lateral),
     )
     .unwrap_or_else(|| undefined("tibia"));

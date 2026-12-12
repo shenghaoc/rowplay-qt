@@ -8,9 +8,9 @@
 
 use std::f64::consts::PI;
 
+use glam::{DQuat, DVec3};
 use rowplay_core::replay::rig_pose::RowerRigPose;
 use rowplay_core::replay::vector;
-use rowplay_core::replay::vector::{add, cross, dot, length, scale};
 use serde_json::{Value, json};
 
 use super::anchors::{OARLOCK_PIVOT, SKI_ANCHOR};
@@ -20,21 +20,19 @@ use super::pose::geometry::{BIKE_AXLE_Y, BIKE_BB_Z, BIKE_HEAD_TOP_Y, BIKE_HEAD_T
 /// Returns the seat position: the carriage attachment plus the offset of the
 /// moving rower group.
 #[must_use]
-pub fn rower_seat_position(rig: &RowerRigPose) -> [f64; 3] {
-    add(
-        super::anchors::ROW_SEAT_CARRIAGE,
-        [0.0, rig.seat_y, rig.seat_z],
-    )
+pub fn rower_seat_position(rig: &RowerRigPose) -> DVec3 {
+    super::anchors::ROW_SEAT_CARRIAGE + DVec3::new(0.0, rig.seat_y, rig.seat_z)
 }
 
 /// The position of the blade leaf in the oar frame, whose origin is the
 /// oarlock (m). The value is that of a real rig.
-pub const BLADE_OFFSET: [f64; 3] = rowplay_core::replay::row_equipment::BLADE_OFFSET;
+pub const BLADE_OFFSET: DVec3 = rowplay_core::replay::row_equipment::BLADE_OFFSET;
 
 /// The scales of the blade leaves, `[left, right]`. The left leaf is the
 /// authored right blade with a reflection in its own z, because a hatchet
 /// blade has a handedness.
-pub(crate) const BLADE_LEAF_SCALES: [[f64; 3]; 2] = [[1.0, 1.0, -1.0], [1.0, 1.0, 1.0]];
+pub(crate) const BLADE_LEAF_SCALES: [DVec3; 2] =
+    [DVec3::new(1.0, 1.0, -1.0), DVec3::new(1.0, 1.0, 1.0)];
 
 /// The sign of the blade roll on each leaf, `[left, right]`.
 ///
@@ -63,33 +61,38 @@ pub(crate) fn bike_rear_axle_z() -> f64 {
 
 /// Returns the quaternion `x, y, z, w` for a rotation about a unit axis.
 #[must_use]
-pub fn axis_angle(axis: [f64; 3], angle: f64) -> [f64; 4] {
+pub fn axis_angle(axis: DVec3, angle: f64) -> DQuat {
     let half = if angle.is_finite() { angle * 0.5 } else { 0.0 };
     let s = half.sin();
-    normalise([axis[0] * s, axis[1] * s, axis[2] * s, half.cos()])
+    normalise(DQuat::from_xyzw(
+        axis[0] * s,
+        axis[1] * s,
+        axis[2] * s,
+        half.cos(),
+    ))
 }
 
 /// Returns the quaternion product `a · b`, which applies `b` and then `a`.
 #[must_use]
-pub fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
-    normalise(vector::quat_mul(a, b))
+pub fn quat_mul(a: DQuat, b: DQuat) -> DQuat {
+    normalise(a * b)
 }
 
 /// Returns the unit quaternion, or the identity for a degenerate quaternion.
-fn normalise(q: [f64; 4]) -> [f64; 4] {
+fn normalise(q: DQuat) -> DQuat {
     vector::quat_normalize_or_identity(q, 1e-9)
 }
 
 /// Rotates the vector `v` by the unit quaternion `q`.
 #[must_use]
-pub fn rotate_vec(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
-    vector::quat_rotate(q, v)
+pub fn rotate_vec(q: DQuat, v: DVec3) -> DVec3 {
+    q * v
 }
 
 /// Returns the blade position: `oarlock + oarQuat × BLADE_OFFSET`.
 #[must_use]
-pub(crate) fn blade_position(oarlock: [f64; 3], oar_quat: [f64; 4]) -> [f64; 3] {
-    add(oarlock, rotate_vec(oar_quat, BLADE_OFFSET))
+pub(crate) fn blade_position(oarlock: DVec3, oar_quat: DQuat) -> DVec3 {
+    oarlock + rotate_vec(oar_quat, BLADE_OFFSET)
 }
 
 /// Returns the oar-rig instance rotations `[left, right]` for a sweep and a
@@ -102,7 +105,7 @@ pub(crate) fn blade_position(oarlock: [f64; 3], oar_quat: [f64; 4]) -> [f64; 3] 
 /// The authored template is the right oar. The left instance applies a π
 /// mirror first.
 #[must_use]
-pub fn oar_rotations(sweep: f64, feather: f64) -> [[f64; 4]; 2] {
+pub fn oar_rotations(sweep: f64, feather: f64) -> [DQuat; 2] {
     oar_rotations_from_yaws([-sweep, sweep], feather)
 }
 
@@ -110,14 +113,14 @@ pub fn oar_rotations(sweep: f64, feather: f64) -> [[f64; 4]; 2] {
 /// a common feather, as [`oar_rotations`]. `yaws` is `[left, right]` with
 /// the signs applied.
 #[must_use]
-pub fn oar_rotations_from_yaws(yaws: [f64; 2], feather: f64) -> [[f64; 4]; 2] {
-    let side = |sign: f64, yaw_angle: f64| -> [f64; 4] {
-        let yaw = axis_angle([0.0, 1.0, 0.0], yaw_angle);
-        let roll = axis_angle([0.0, 0.0, 1.0], -feather * sign);
+pub fn oar_rotations_from_yaws(yaws: [f64; 2], feather: f64) -> [DQuat; 2] {
+    let side = |sign: f64, yaw_angle: f64| -> DQuat {
+        let yaw = axis_angle(DVec3::Y, yaw_angle);
+        let roll = axis_angle(DVec3::Z, -feather * sign);
         let mirror = if sign < 0.0 {
-            axis_angle([0.0, 1.0, 0.0], PI)
+            axis_angle(DVec3::Y, PI)
         } else {
-            [0.0, 0.0, 0.0, 1.0]
+            DQuat::IDENTITY
         };
         quat_mul(quat_mul(yaw, roll), mirror)
     };
@@ -155,96 +158,92 @@ pub fn write_rower_frame(f: &mut [f32], rower: &RowerRigPose, oar_yaw: Option<[f
         (frame::EQ_BLADE_LEFT, -1.0, left),
         (frame::EQ_BLADE_RIGHT, 1.0, right),
     ] {
-        let oarlock = [
+        let oarlock = DVec3::new(
             side * f64::from(OARLOCK_PIVOT[0]),
             f64::from(OARLOCK_PIVOT[1]),
             f64::from(OARLOCK_PIVOT[2]),
-        ];
+        );
         write_frame_vec3(f, at, blade_position(oarlock, oar));
         write_frame_quat(f, at + 3, oar);
     }
 }
 
-fn write_frame_quat(f: &mut [f32], at: usize, q: [f64; 4]) {
-    for i in 0..4 {
-        f[at + i] = q[i] as f32;
-    }
+fn write_frame_quat(f: &mut [f32], at: usize, q: DQuat) {
+    f[at..at + 4].copy_from_slice(&q.as_quat().to_array());
 }
 
-fn write_frame_vec3(f: &mut [f32], at: usize, v: [f64; 3]) {
-    for i in 0..3 {
-        f[at + i] = v[i] as f32;
-    }
+fn write_frame_vec3(f: &mut [f32], at: usize, v: DVec3) {
+    f[at..at + 3].copy_from_slice(&v.as_vec3().to_array());
 }
 
 /// Returns the rotation of a pole from its authored shaft axis `(0, −1, 0)`
 /// to the solved shaft direction.
 #[must_use]
-pub fn pole_rotation(direction: [f64; 3]) -> [f64; 4] {
-    rotation_between([0.0, -1.0, 0.0], direction)
+pub fn pole_rotation(direction: DVec3) -> DQuat {
+    rotation_between(DVec3::NEG_Y, direction)
 }
 
 /// Returns the orientation of the shaft and the grip in rig space. The -Y
 /// frame of [`pole_rotation`] is the logical wrist frame.
 #[must_use]
-pub fn pole_visual_rotation(direction: [f64; 3], torso_lean: f64) -> [f64; 4] {
-    let upper = axis_angle([1.0, 0.0, 0.0], torso_lean);
-    let local = rotate_vec(axis_angle([1.0, 0.0, 0.0], -torso_lean), direction);
-    quat_mul(upper, rotation_between([0.0, 0.0, 1.0], local))
+pub fn pole_visual_rotation(direction: DVec3, torso_lean: f64) -> DQuat {
+    let upper = axis_angle(DVec3::X, torso_lean);
+    let local = rotate_vec(axis_angle(DVec3::X, -torso_lean), direction);
+    quat_mul(upper, rotation_between(DVec3::Z, local))
 }
 
 /// Returns the crank rotation about local X.
 #[must_use]
-pub fn crank_rotation(angle: f64) -> [f64; 4] {
-    axis_angle([1.0, 0.0, 0.0], angle)
+pub fn crank_rotation(angle: f64) -> DQuat {
+    axis_angle(DVec3::X, angle)
 }
 
 /// Returns the wheel rotation about local X.
 #[must_use]
-pub fn wheel_rotation(angle: f64) -> [f64; 4] {
-    axis_angle([1.0, 0.0, 0.0], angle)
+pub fn wheel_rotation(angle: f64) -> DQuat {
+    axis_angle(DVec3::X, angle)
 }
 
 /// Returns the yaw of the rig root about Y as a quaternion.
 #[must_use]
-pub fn yaw_rotation(yaw: f64) -> [f64; 4] {
-    axis_angle([0.0, 1.0, 0.0], yaw)
+pub fn yaw_rotation(yaw: f64) -> DQuat {
+    axis_angle(DVec3::Y, yaw)
 }
 
 /// Returns the roll of the rig group about its local Z as a quaternion.
 #[must_use]
-pub fn roll_rotation(roll: f64) -> [f64; 4] {
-    axis_angle([0.0, 0.0, 1.0], roll)
+pub fn roll_rotation(roll: f64) -> DQuat {
+    axis_angle(DVec3::Z, roll)
 }
 
 /// Returns the shortest-arc rotation from `source` to `target`. Returns the
 /// identity if one of the vectors is degenerate.
 #[must_use]
-pub(crate) fn rotation_between(source: [f64; 3], target: [f64; 3]) -> [f64; 4] {
-    let ls = length(source);
-    let lt = length(target);
+pub(crate) fn rotation_between(source: DVec3, target: DVec3) -> DQuat {
+    let ls = source.length();
+    let lt = target.length();
     if !ls.is_finite() || !lt.is_finite() || ls < 1e-9 || lt < 1e-9 {
-        return [0.0, 0.0, 0.0, 1.0];
+        return DQuat::IDENTITY;
     }
-    let from = scale(source, 1.0 / ls);
-    let to = scale(target, 1.0 / lt);
-    let scalar = dot(from, to).clamp(-1.0, 1.0);
+    let from = source * (1.0 / ls);
+    let to = target * (1.0 / lt);
+    let scalar = from.dot(to).clamp(-1.0, 1.0);
     if scalar > 0.999_99 {
-        return [0.0, 0.0, 0.0, 1.0];
+        return DQuat::IDENTITY;
     }
     if scalar < -0.999_99 {
         let basis = if from[0].abs() < from[1].abs() && from[0].abs() < from[2].abs() {
-            [1.0, 0.0, 0.0]
+            DVec3::X
         } else if from[1].abs() < from[2].abs() {
-            [0.0, 1.0, 0.0]
+            DVec3::Y
         } else {
-            [0.0, 0.0, 1.0]
+            DVec3::Z
         };
-        let axis = cross(from, basis);
-        return axis_angle(scale(axis, 1.0 / length(axis)), PI);
+        let axis = from.cross(basis);
+        return axis_angle(axis * (1.0 / axis.length()), PI);
     }
-    let c = cross(from, to);
-    normalise([c[0], c[1], c[2], 1.0 + scalar])
+    let c = from.cross(to);
+    normalise(DQuat::from_xyzw(c[0], c[1], c[2], 1.0 + scalar))
 }
 
 /// Returns the static equipment layout for QML (`Replay.equipmentLayout`).
@@ -276,22 +275,22 @@ mod tests {
     #[test]
     fn the_right_oar_sweeps_and_feathers_and_the_left_mirrors() {
         let [left, right] = oar_rotations(0.0, 0.0);
-        assert_eq!(right, [0.0, 0.0, 0.0, 1.0]);
+        assert_eq!(right, DQuat::IDENTITY);
         // The left instance turns the oar from +x outboard to −x.
-        let tip = rotate_vec(left, [1.72, 0.0, 0.0]);
+        let tip = rotate_vec(left, DVec3::new(1.72, 0.0, 0.0));
         assert!(
             (tip[0] + 1.72).abs() < 1e-9 && tip[2].abs() < 1e-9,
             "{tip:?}"
         );
         let [_, swept] = oar_rotations(0.5, 0.0);
-        let swept_tip = rotate_vec(swept, [1.0, 0.0, 0.0]);
+        let swept_tip = rotate_vec(swept, DVec3::X);
         // A positive sweep about +Y moves the +x tip to −z.
         assert!(
             (swept_tip[0] - 0.5_f64.cos()).abs() < 1e-9
                 && (swept_tip[2] + 0.5_f64.sin()).abs() < 1e-9
         );
         let [left_swept, _] = oar_rotations(0.5, 0.0);
-        let left_tip = rotate_vec(left_swept, [1.0, 0.0, 0.0]);
+        let left_tip = rotate_vec(left_swept, DVec3::X);
         // The outboard tip of the left oar, at −x, also moves to −z.
         assert!(
             (left_tip[0] + 0.5_f64.cos()).abs() < 1e-9
@@ -299,7 +298,7 @@ mod tests {
             "{left_tip:?}"
         );
         let [_, feathered] = oar_rotations(0.0, 0.2);
-        let grip = rotate_vec(feathered, [-0.83, 0.0, 0.0]);
+        let grip = rotate_vec(feathered, DVec3::new(-0.83, 0.0, 0.0));
         assert!(
             grip[1] > 0.0,
             "a positive feather lifts the inboard grip: {grip:?}"
@@ -312,7 +311,7 @@ mod tests {
     #[test]
     fn a_swept_and_feathered_oar_follows_the_web_euler_xyz_composition() {
         let [_, right] = oar_rotations(1.2, 0.28);
-        let tip = rotate_vec(right, [1.0, 0.0, 0.0]);
+        let tip = rotate_vec(right, DVec3::X);
         let (yaw, roll) = (1.2f64, -0.28f64);
         assert!(
             (tip[0] - roll.cos() * yaw.cos()).abs() < 1e-12
@@ -329,7 +328,7 @@ mod tests {
         // The left instance has the π mirror: each component gets the factor
         // −1.
         let [left, _] = oar_rotations(1.2, 0.28);
-        let left_tip = rotate_vec(left, [1.0, 0.0, 0.0]);
+        let left_tip = rotate_vec(left, DVec3::X);
         let (left_yaw, left_roll) = (-1.2f64, 0.28f64);
         assert!(
             (left_tip[0] + left_roll.cos() * left_yaw.cos()).abs() < 1e-12
@@ -349,28 +348,25 @@ mod tests {
 
     #[test]
     fn poles_cranks_and_wheels_turn_about_their_axes() {
-        let pole = pole_rotation([0.0, -1.0, 0.0]);
-        assert_eq!(pole, [0.0, 0.0, 0.0, 1.0]);
-        let tilted = pole_rotation([0.0, -0.8, 0.6]);
-        let down = rotate_vec(tilted, [0.0, -1.0, 0.0]);
+        let pole = pole_rotation(DVec3::NEG_Y);
+        assert_eq!(pole, DQuat::IDENTITY);
+        let tilted = pole_rotation(DVec3::new(0.0, -0.8, 0.6));
+        let down = rotate_vec(tilted, DVec3::NEG_Y);
         assert!(
             (down[1] + 0.8).abs() < 1e-9 && (down[2] - 0.6).abs() < 1e-9,
             "{down:?}"
         );
         let crank = crank_rotation(std::f64::consts::FRAC_PI_2);
-        let pedal = rotate_vec(crank, [0.0, 0.1725, 0.0]);
+        let pedal = rotate_vec(crank, DVec3::new(0.0, 0.1725, 0.0));
         assert!(
             pedal[1].abs() < 1e-9 && (pedal[2] - 0.1725).abs() < 1e-9,
             "{pedal:?}"
         );
-        assert_eq!(wheel_rotation(0.0), [0.0, 0.0, 0.0, 1.0]);
-        let flipped = rotation_between([0.0, 1.0, 0.0], [0.0, -1.0, 0.0]);
-        let v = rotate_vec(flipped, [0.0, 1.0, 0.0]);
+        assert_eq!(wheel_rotation(0.0), DQuat::IDENTITY);
+        let flipped = rotation_between(DVec3::Y, DVec3::NEG_Y);
+        let v = rotate_vec(flipped, DVec3::Y);
         assert!((v[1] + 1.0).abs() < 1e-9);
-        assert_eq!(
-            rotation_between([0.0; 3], [1.0, 0.0, 0.0]),
-            [0.0, 0.0, 0.0, 1.0]
-        );
+        assert_eq!(rotation_between(DVec3::ZERO, DVec3::X), DQuat::IDENTITY);
     }
 
     #[test]

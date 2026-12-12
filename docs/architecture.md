@@ -30,8 +30,9 @@ display strings, date display, chart series, settings validation and
 navigation state.
 
 - No Qt and no I/O.
-- It can use `serde`, `serde_json`, `chrono`, `chrono-tz`, `thiserror` and
-  `gltf`. `gltf` reads the replay assets from byte slices, with no file
+- It can use `serde`, `serde_json`, `chrono`, `chrono-tz`, `thiserror`,
+  `glam` and `gltf`. `glam` gives the vector and quaternion types of the
+  replay maths. `gltf` reads the replay assets from byte slices, with no file
   import, no URI import and no image decode.
 - Format all numbers and dates that the user sees in this crate or in
   `rowplay-core`. Do not format data values in QML: no `toFixed`, no

@@ -14,7 +14,6 @@ use std::process::ExitCode;
 use rowplay_core::models::Sport;
 use rowplay_core::replay::rig_pose::{RowerRigPose, SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-use rowplay_core::replay::vector::{add, cross, distance, dot, scale, sub};
 use rowplay_viewmodel::replay::anchors::{ROW_SEAT_CARRIAGE, clone_position};
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{BodySolver, JointPose, skin_locals};
@@ -27,8 +26,9 @@ use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_viewmodel::replay::rowing_shell::HullSections;
 
 use crate::util::{self, Result};
+use glam::{DMat4, DQuat, DVec3};
 
-type V3 = [f64; 3];
+type V3 = DVec3;
 
 const ATHLETE: &str = "assets/replay/authored/rowplay-athlete.glb";
 const SHELL: &str = "assets/replay/authored/rowing-shell.glb";
@@ -122,12 +122,12 @@ fn volume_below(mesh: &MeshTriangles, h: f64) -> f64 {
             }
             if (p[1] - h) * (q[1] - h) < 0.0 {
                 let t = (h - p[1]) / (q[1] - p[1]);
-                clipped.push(add(p, scale(sub(q, p), t)));
+                clipped.push(p + (q - p) * t);
             }
         }
         for k in 1..clipped.len().saturating_sub(1) {
             let (a, b, c) = (clipped[0], clipped[k], clipped[k + 1]);
-            let normal_y = cross(sub(b, a), sub(c, a))[1] / 2.0;
+            let normal_y = (b - a).cross(c - a)[1] / 2.0;
             flux += normal_y * ((a[1] + b[1] + c[1]) / 3.0 - h);
         }
     }
@@ -139,8 +139,8 @@ fn top(points: &[V3]) -> f64 {
 }
 
 fn centroid(points: &[V3]) -> V3 {
-    let sum = points.iter().fold([0.0; 3], |sum, p| add(sum, *p));
-    scale(sum, 1.0 / points.len() as f64)
+    let sum = points.iter().fold(DVec3::ZERO, |sum, p| sum + *p);
+    sum * (1.0 / points.len() as f64)
 }
 
 /// Returns the left (−x) and right (+x) halves of a symmetric part.
@@ -191,40 +191,37 @@ fn at_station(points: &[V3], z: f64, value: impl Fn(&[V3]) -> f64) -> f64 {
 /// Returns the distance from `p` to the nearest point of the triangle `abc`
 /// (Ericson, Real-Time Collision Detection, 5.1.5).
 fn triangle_distance(p: V3, [a, b, c]: [V3; 3]) -> f64 {
-    let (ab, ac, ap) = (sub(b, a), sub(c, a), sub(p, a));
-    let (d1, d2) = (dot(ab, ap), dot(ac, ap));
+    let (ab, ac, ap) = (b - a, c - a, p - a);
+    let (d1, d2) = (ab.dot(ap), ac.dot(ap));
     if d1 <= 0.0 && d2 <= 0.0 {
-        return distance(p, a);
+        return p.distance(a);
     }
-    let bp = sub(p, b);
-    let (d3, d4) = (dot(ab, bp), dot(ac, bp));
+    let bp = p - b;
+    let (d3, d4) = (ab.dot(bp), ac.dot(bp));
     if d3 >= 0.0 && d4 <= d3 {
-        return distance(p, b);
+        return p.distance(b);
     }
-    let cp = sub(p, c);
-    let (d5, d6) = (dot(ab, cp), dot(ac, cp));
+    let cp = p - c;
+    let (d5, d6) = (ab.dot(cp), ac.dot(cp));
     if d6 >= 0.0 && d5 <= d6 {
-        return distance(p, c);
+        return p.distance(c);
     }
     let vc = d1 * d4 - d3 * d2;
     if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
-        return distance(p, add(a, scale(ab, d1 / (d1 - d3))));
+        return p.distance(a + (ab * (d1 / (d1 - d3))));
     }
     let vb = d5 * d2 - d1 * d6;
     if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
-        return distance(p, add(a, scale(ac, d2 / (d2 - d6))));
+        return p.distance(a + (ac * (d2 / (d2 - d6))));
     }
     let va = d3 * d6 - d5 * d4;
     if va <= 0.0 && d4 >= d3 && d5 >= d6 {
         let along = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-        return distance(p, add(b, scale(sub(c, b), along)));
+        return p.distance(b + (c - b) * along);
     }
     let denominator = va + vb + vc;
-    let face = add(
-        add(a, scale(ab, vb / denominator)),
-        scale(ac, vc / denominator),
-    );
-    distance(p, face)
+    let face = (a + (ab * (vb / denominator))) + (ac * (vc / denominator));
+    p.distance(face)
 }
 
 /// Returns the least distance from `points` to the triangles of `meshes`,
@@ -258,9 +255,10 @@ fn nearest_within(points: &[V3], meshes: &[MeshTriangles], margin: f64) -> (f64,
             }
             for &p in points {
                 // The triangle is not nearer than its box.
-                let outside =
-                    [0, 1, 2].map(|k| (bounds[k].0 - p[k]).max(p[k] - bounds[k].1).max(0.0));
-                if dot(outside, outside) < best.0 * best.0 {
+                let outside = DVec3::from_array(
+                    [0, 1, 2].map(|k| (bounds[k].0 - p[k]).max(p[k] - bounds[k].1).max(0.0)),
+                );
+                if outside.dot(outside) < best.0 * best.0 {
                     let d = triangle_distance(p, triangle);
                     if d < best.0 {
                         best = (d, index);
@@ -277,7 +275,11 @@ fn nearest_within(points: &[V3], meshes: &[MeshTriangles], margin: f64) -> (f64,
 fn is_closed(mesh: &MeshTriangles) -> bool {
     const WELD: f64 = 1e-6;
     #[allow(clippy::cast_possible_truncation)]
-    let key = |i: u32| mesh.positions[i as usize].map(|c| (c / WELD).round() as i64);
+    let key = |i: u32| {
+        mesh.positions[i as usize]
+            .to_array()
+            .map(|c| (c / WELD).round() as i64)
+    };
     let mut edges: HashMap<([i64; 3], [i64; 3]), u32> = HashMap::new();
     for corners in &mesh.triangles {
         for (a, b) in [(0, 1), (1, 2), (2, 0)] {
@@ -310,7 +312,11 @@ impl Solids {
     fn new(mesh: &MeshTriangles) -> Option<Self> {
         const WELD: f64 = 1e-6;
         #[allow(clippy::cast_possible_truncation)]
-        let key = |i: u32| mesh.positions[i as usize].map(|c| (c / WELD).round() as i64);
+        let key = |i: u32| {
+            mesh.positions[i as usize]
+                .to_array()
+                .map(|c| (c / WELD).round() as i64)
+        };
         // Triangles that share a welded vertex are in the same piece.
         let mut parent: Vec<usize> = (0..mesh.triangles.len()).collect();
         fn root(parent: &mut [usize], mut i: usize) -> usize {
@@ -440,8 +446,8 @@ fn surface_under(p: V3, mesh: &MeshTriangles) -> Option<f64> {
     let mut best: Option<f64> = None;
     for corners in &mesh.triangles {
         let [a, b, c] = corners.map(|i| mesh.positions[i as usize]);
-        let normal = cross(sub(b, a), sub(c, a));
-        let length = dot(normal, normal).sqrt();
+        let normal = (b - a).cross(c - a);
+        let length = normal.dot(normal).sqrt();
         if length == 0.0 || normal[1].abs() < 0.5 * length {
             continue;
         }
@@ -470,30 +476,30 @@ fn face_toward_feet(mesh: &MeshTriangles) -> (V3, f64) {
     let mut planes: HashMap<[i64; 3], (f64, V3)> = HashMap::new();
     for corners in &mesh.triangles {
         let [a, b, c] = corners.map(|i| mesh.positions[i as usize]);
-        let normal = cross(sub(b, a), sub(c, a));
-        let area = dot(normal, normal).sqrt() / 2.0;
+        let normal = (b - a).cross(c - a);
+        let area = normal.dot(normal).sqrt() / 2.0;
         if area == 0.0 {
             continue;
         }
-        let unit = scale(normal, 0.5 / area);
+        let unit = normal * (0.5 / area);
         if unit[1] <= 0.0 || unit[2] >= 0.0 {
             continue;
         }
         #[allow(clippy::cast_possible_truncation)]
-        let key = unit.map(|c| (c * 1e3).round() as i64);
-        let entry = planes.entry(key).or_insert((0.0, [0.0; 3]));
+        let key = unit.to_array().map(|c| (c * 1e3).round() as i64);
+        let entry = planes.entry(key).or_insert((0.0, DVec3::ZERO));
         entry.0 += area;
-        entry.1 = add(entry.1, scale(unit, area));
+        entry.1 += unit * area;
     }
     let (_, sum) = planes
         .into_values()
         .max_by(|a, b| a.0.total_cmp(&b.0))
-        .unwrap_or((0.0, [f64::NAN; 3]));
-    let normal = scale(sum, 1.0 / dot(sum, sum).sqrt());
+        .unwrap_or((0.0, DVec3::splat(f64::NAN)));
+    let normal = sum * (1.0 / sum.dot(sum).sqrt());
     let offset = mesh
         .positions
         .iter()
-        .map(|&v| dot(normal, v))
+        .map(|&v| normal.dot(v))
         .fold(f64::NEG_INFINITY, f64::max);
     (normal, offset)
 }
@@ -510,12 +516,12 @@ struct Board {
 impl Board {
     fn new(mesh: &MeshTriangles) -> Self {
         let (normal, offset) = face_toward_feet(mesh);
-        let up = cross([1.0, 0.0, 0.0], normal);
+        let up = DVec3::X.cross(normal);
         let along =
             mesh.positions
                 .iter()
                 .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| {
-                    let u = dot(up, v);
+                    let u = up.dot(v);
                     (lo.min(u), hi.max(u))
                 });
         Self {
@@ -534,9 +540,9 @@ impl Board {
             .iter()
             .filter(|v| {
                 (self.across.0..=self.across.1).contains(&v[0])
-                    && (self.along.0..=self.along.1).contains(&dot(self.up, **v))
+                    && (self.along.0..=self.along.1).contains(&self.up.dot(**v))
             })
-            .map(|&v| dot(self.normal, v) - self.offset)
+            .map(|&v| self.normal.dot(v) - self.offset)
             .fold(f64::INFINITY, f64::min)
     }
 
@@ -584,7 +590,7 @@ fn read_skin(bytes: &[u8]) -> Result<Skin> {
             reader
                 .read_positions()
                 .ok_or("a primitive has no positions")?
-                .map(|p| p.map(f64::from)),
+                .map(|p| DVec3::from_array(p.map(f64::from))),
         );
         skin.joints.extend(
             reader
@@ -602,12 +608,12 @@ fn read_skin(bytes: &[u8]) -> Result<Skin> {
         );
         for (shape, (deltas, _, _)) in reader.read_morph_targets().enumerate() {
             if skin.shapes.len() <= shape {
-                skin.shapes.push(vec![[0.0; 3]; offset]);
+                skin.shapes.push(vec![DVec3::ZERO; offset]);
             }
             skin.shapes[shape].extend(
                 deltas
                     .ok_or("a shape has no positions")?
-                    .map(|d| d.map(f64::from)),
+                    .map(|d| DVec3::from_array(d.map(f64::from))),
             );
         }
     }
@@ -615,13 +621,13 @@ fn read_skin(bytes: &[u8]) -> Result<Skin> {
 }
 
 /// Returns the rotation and the position of each joint in the rig frame.
-fn world(athlete: &Athlete, locals: &[JointPose]) -> Vec<([f64; 4], V3)> {
+fn world(athlete: &Athlete, locals: &[JointPose]) -> Vec<(DQuat, V3)> {
     fn place(
         at: usize,
         athlete: &Athlete,
         locals: &[JointPose],
-        placed: &mut [Option<([f64; 4], V3)>],
-    ) -> ([f64; 4], V3) {
+        placed: &mut [Option<(DQuat, V3)>],
+    ) -> (DQuat, V3) {
         if let Some(done) = placed[at] {
             return done;
         }
@@ -635,7 +641,7 @@ fn world(athlete: &Athlete, locals: &[JointPose]) -> Vec<([f64; 4], V3)> {
                 let (turn, origin) = place(parent, athlete, locals, placed);
                 (
                     quat_mul(turn, rotation),
-                    add(origin, rotate_vec(turn, translation)),
+                    (origin + rotate_vec(turn, translation)),
                 )
             }
         };
@@ -728,7 +734,7 @@ impl Rig {
 struct Pose {
     rower: RowerRigPose,
     oar_yaw: Option<[f64; 2]>,
-    joints: Vec<([f64; 4], V3)>,
+    joints: Vec<(DQuat, V3)>,
     points: Vec<V3>,
 }
 
@@ -754,10 +760,10 @@ fn pose_with(rig: &Rig, step: u32, keep: Option<&[bool]>) -> Result<Pose> {
     let mut shaped = rig.skin.rest.clone();
     for (shape, weight) in rig.skin.shapes.iter().zip(posed.deformation.correctives) {
         for (vertex, delta) in shaped.iter_mut().zip(shape) {
-            *vertex = add(*vertex, scale(*delta, weight));
+            *vertex += *delta * weight;
         }
     }
-    let binds: Vec<&[f64; 16]> = rig.athlete.joints.iter().map(|j| &j.inverse_bind).collect();
+    let binds: Vec<DMat4> = rig.athlete.joints.iter().map(|j| j.inverse_bind).collect();
     let points = shaped
         .iter()
         .zip(&rig.skin.joints)
@@ -765,22 +771,15 @@ fn pose_with(rig: &Rig, step: u32, keep: Option<&[bool]>) -> Result<Pose> {
         .enumerate()
         .map(|(index, ((&vertex, indices), weights))| {
             if keep.is_some_and(|keep| !keep[index]) {
-                return [0.0; 3];
+                return DVec3::ZERO;
             }
             indices
                 .iter()
                 .zip(weights)
-                .fold([0.0; 3], |sum, (&joint, &weight)| {
-                    // The glTF matrix is column-major.
-                    let m = binds[joint];
-                    let bound = [0, 1, 2].map(|row| {
-                        m[row] * vertex[0]
-                            + m[row + 4] * vertex[1]
-                            + m[row + 8] * vertex[2]
-                            + m[row + 12]
-                    });
+                .fold(DVec3::ZERO, |sum, (&joint, &weight)| {
+                    let bound = binds[joint].transform_point3(vertex);
                     let (turn, origin) = joints[joint];
-                    add(sum, scale(add(rotate_vec(turn, bound), origin), weight))
+                    sum + (rotate_vec(turn, bound) + origin) * weight
                 })
         })
         .collect();
@@ -1328,7 +1327,7 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     // position of the frame. Each oar rig is on its pin.
     let boat = |name: &str| rig.vertices(&format!("{BOAT}{name}"), |v| v);
     let carriage = rower_seat_position(&p.rower);
-    let seat = rig.vertices(&format!("{SEAT}seat-pad"), |v| add(carriage, v))?;
+    let seat = rig.vertices(&format!("{SEAT}seat-pad"), |v| carriage + v)?;
     let [left_oar, right_oar] = match p.oar_yaw {
         Some(yaws) => oar_rotations_from_yaws(yaws, p.rower.oar_feather),
         None => oar_rotations(p.rower.oar_sweep, p.rower.oar_feather),
@@ -1336,8 +1335,8 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     // `clone_position` index 0 is the right pin and index 1 the left pin.
     let oar = |name: &str, side: usize| {
         let (turn, index) = [(left_oar, 1), (right_oar, 0)][side];
-        let pin = clone_position("equipment:row:oar-rig", index).map(f64::from);
-        rig.vertices(&format!("{OAR}{name}"), |v| add(pin, rotate_vec(turn, v)))
+        let pin = DVec3::from_array(clone_position("equipment:row:oar-rig", index).map(f64::from));
+        rig.vertices(&format!("{OAR}{name}"), |v| pin + rotate_vec(turn, v))
     };
     // The oar rig in its own frame, with the pin at the origin.
     let unturned = |name: &str| rig.vertices(&format!("{OAR}{name}"), |v| v);
@@ -1355,7 +1354,7 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         Bone::LeftUpperArm,
         Bone::RightUpperArm,
     ]);
-    upper.retain(|&v| shoulders.iter().any(|&s| distance(v, s) <= 0.10));
+    upper.retain(|&v| shoulders.iter().any(|&s| v.distance(s) <= 0.10));
     table.metres(
         "shoulder breadth, skin",
         bounds::SHOULDER_BREADTH,
@@ -1461,7 +1460,7 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     // above the heels start from it.
     let seat_datum = [0.05, 0.065, 0.08]
         .iter()
-        .flat_map(|&x| [0.0, 0.01, 0.02].map(|z| [x, seat_top, carriage[2] + z]))
+        .flat_map(|&x| [0.0, 0.01, 0.02].map(|z| DVec3::new(x, seat_top, carriage[2] + z)))
         .filter_map(|at| surface_under(at, &pad))
         .fold(f64::INFINITY, f64::min);
     table.push(
@@ -1549,7 +1548,7 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
                 .iter()
                 .min_by(|a, b| a[1].total_cmp(&b[1]))
                 .copied()
-                .unwrap_or([f64::NAN; 3]);
+                .unwrap_or(DVec3::splat(f64::NAN));
             (heel[0] - centre[0]).hypot(heel[2] - centre[1])
         }),
     );
@@ -1653,19 +1652,16 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     .enumerate()
     {
         let grip = oar("grip", side)?;
-        let centre = [0, 1, 2].map(|axis| {
+        let centre = DVec3::from_array([0, 1, 2].map(|axis| {
             let (lo, hi) = range(&grip, axis);
             f64::midpoint(lo, hi)
-        });
+        }));
         let (turn, at) = p.joints[rig.athlete.joint(wrist)];
-        let palm = add(
-            at,
-            rotate_vec(turn, rig.athlete.hands.get(hand).palm_contact),
-        );
-        let arm = distance(joint(forearm), joint(upper_arm))
-            + distance(at, joint(forearm))
-            + distance(palm, at);
-        reach[side] = distance(centre, joint(upper_arm));
+        let palm = at + rotate_vec(turn, rig.athlete.hands.get(hand).palm_contact);
+        let arm = joint(forearm).distance(joint(upper_arm))
+            + at.distance(joint(forearm))
+            + palm.distance(at);
+        reach[side] = centre.distance(joint(upper_arm));
         share[side] = reach[side] / arm;
     }
     table.pair("shoulder to grip, left / right", "m", bounds::REACH, reach);
@@ -1981,14 +1977,14 @@ mod tests {
     // 2 sections of a symmetric rail pair, with inner widths of 0.40 m and
     // 0.44 m, at z = 0 and z = 0.1.
     const RAILS: [V3; 8] = [
-        [-0.20, 0.0, 0.0],
-        [-0.25, 0.0, 0.0],
-        [0.20, 0.0, 0.0],
-        [0.25, 0.0, 0.0],
-        [-0.22, 0.0, 0.1],
-        [-0.27, 0.0, 0.1],
-        [0.22, 0.0, 0.1],
-        [0.27, 0.0, 0.1],
+        DVec3::new(-0.20, 0.0, 0.0),
+        DVec3::new(-0.25, 0.0, 0.0),
+        DVec3::new(0.20, 0.0, 0.0),
+        DVec3::new(0.25, 0.0, 0.0),
+        DVec3::new(-0.22, 0.0, 0.1),
+        DVec3::new(-0.27, 0.0, 0.1),
+        DVec3::new(0.22, 0.0, 0.1),
+        DVec3::new(0.27, 0.0, 0.1),
     ];
 
     #[test]
@@ -1998,30 +1994,36 @@ mod tests {
         assert!(at_station(&RAILS, 0.2, inner_width).is_nan());
         // A section with one side has no width. The function ignores it.
         let mut points = RAILS.to_vec();
-        points.push([0.3, 0.0, 0.05]);
+        points.push(DVec3::new(0.3, 0.0, 0.05));
         assert!((at_station(&points, 0.05, inner_width) - 0.42).abs() < 1e-12);
     }
 
     #[test]
     fn a_distance_is_to_the_nearest_face_edge_or_corner() {
-        let triangle = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
-        assert!((triangle_distance([0.25, 0.25, 0.5], triangle) - 0.5).abs() < 1e-12);
+        let triangle = [DVec3::ZERO, DVec3::X, DVec3::Y];
+        assert!((triangle_distance(DVec3::new(0.25, 0.25, 0.5), triangle) - 0.5).abs() < 1e-12);
         // Adjacent to the edge on y = 0, and past the corner at the origin
         // (a 3-4-5 triangle).
-        assert!((triangle_distance([0.5, -2.0, 0.0], triangle) - 2.0).abs() < 1e-12);
-        assert!((triangle_distance([-3.0, -4.0, 0.0], triangle) - 5.0).abs() < 1e-12);
+        assert!((triangle_distance(DVec3::new(0.5, -2.0, 0.0), triangle) - 2.0).abs() < 1e-12);
+        assert!((triangle_distance(DVec3::new(-3.0, -4.0, 0.0), triangle) - 5.0).abs() < 1e-12);
         // Past the long edge from (1, 0) to (0, 1): (1, 1) is √2/2 from it.
         let half_root_two = std::f64::consts::SQRT_2 / 2.0;
-        assert!((triangle_distance([1.0, 1.0, 0.0], triangle) - half_root_two).abs() < 1e-12);
+        assert!(
+            (triangle_distance(DVec3::new(1.0, 1.0, 0.0), triangle) - half_root_two).abs() < 1e-12
+        );
     }
 
     #[test]
     fn the_nearest_triangle_is_found_however_far_it_is() {
         let mesh = MeshTriangles {
-            positions: vec![[-1.0, -1.0, 2.0], [1.0, -1.0, 2.0], [0.0, 1.0, 2.0]],
+            positions: vec![
+                DVec3::new(-1.0, -1.0, 2.0),
+                DVec3::new(1.0, -1.0, 2.0),
+                DVec3::new(0.0, 1.0, 2.0),
+            ],
             triangles: vec![[0, 1, 2]],
         };
-        let (found, part) = nearest(&[[0.0, 0.0, 0.0]], std::slice::from_ref(&mesh));
+        let (found, part) = nearest(&[DVec3::ZERO], std::slice::from_ref(&mesh));
         assert!((found - 2.0).abs() < 1e-12 && part == 0, "{found}");
     }
 
@@ -2076,7 +2078,7 @@ mod tests {
     /// y = 0 is 1 × 1 × 0.5. The volume below y = 0.25 is 0.75.
     #[test]
     fn the_volume_under_the_water_counts_the_skin_under_it() {
-        let mut open = cuboid([0.0, -0.5, 0.0], [1.0, 0.5, 1.0]);
+        let mut open = cuboid(DVec3::new(0.0, -0.5, 0.0), DVec3::new(1.0, 0.5, 1.0));
         let top: Vec<usize> = (0..open.triangles.len())
             .filter(|&i| {
                 open.triangles[i]
@@ -2128,12 +2130,12 @@ mod tests {
             let got = inner_skin_margin(&law, p).expect("held");
             assert!((got - want).abs() < 1e-12, "{p:?}: {got} not {want}");
         };
-        near([0.05, 0.0, 0.5], 0.043);
-        near([-0.095, 0.0, 0.5], -0.002);
-        near([0.0, -0.11, 0.5], -0.017);
-        near([0.02, -0.05, 0.5], 0.023);
-        near([0.0, 0.0, 1.1], -0.1);
-        assert!(inner_skin_margin(&law, [0.0, 0.2, 0.5]).is_none());
+        near(DVec3::new(0.05, 0.0, 0.5), 0.043);
+        near(DVec3::new(-0.095, 0.0, 0.5), -0.002);
+        near(DVec3::new(0.0, -0.11, 0.5), -0.017);
+        near(DVec3::new(0.02, -0.05, 0.5), 0.023);
+        near(DVec3::new(0.0, 0.0, 1.1), -0.1);
+        assert!(inner_skin_margin(&law, DVec3::new(0.0, 0.2, 0.5)).is_none());
     }
 
     #[test]
@@ -2153,13 +2155,13 @@ mod tests {
     /// Returns a box from `lo` to `hi` with outward faces.
     fn cuboid(lo: V3, hi: V3) -> MeshTriangles {
         let corner = |i: usize| {
-            [0, 1, 2].map(|axis| {
+            DVec3::from_array([0, 1, 2].map(|axis| {
                 if i >> axis & 1 == 1 {
                     hi[axis]
                 } else {
                     lo[axis]
                 }
-            })
+            }))
         };
         MeshTriangles {
             positions: (0..8).map(corner).collect(),
@@ -2182,16 +2184,16 @@ mod tests {
 
     #[test]
     fn a_closed_part_holds_the_points_inside_it() {
-        let cube = cuboid([0.0; 3], [1.0; 3]);
+        let cube = cuboid(DVec3::ZERO, DVec3::splat(1.0));
         assert!(is_closed(&cube));
         let solid = Solid::new(cube.clone());
-        assert!(solid.contains([0.3, 0.5, 0.6]));
-        assert!(!solid.contains([1.3, 0.5, 0.6]));
-        assert!(!solid.contains([0.3, 1.5, 0.6]));
-        assert!(!solid.contains([0.3, -0.5, 0.6]));
+        assert!(solid.contains(DVec3::new(0.3, 0.5, 0.6)));
+        assert!(!solid.contains(DVec3::new(1.3, 0.5, 0.6)));
+        assert!(!solid.contains(DVec3::new(0.3, 1.5, 0.6)));
+        assert!(!solid.contains(DVec3::new(0.3, -0.5, 0.6)));
         // The ray from the centre goes through the diagonal of the top face,
         // which 2 triangles share. It crosses exactly one of them.
-        assert!(solid.contains([0.5, 0.5, 0.5]));
+        assert!(solid.contains(DVec3::new(0.5, 0.5, 0.5)));
         let mut open = cube;
         open.triangles.pop();
         assert!(!is_closed(&open));
@@ -2202,19 +2204,22 @@ mod tests {
     /// odd/even count for the full mesh gives "outside".
     #[test]
     fn overlapping_pieces_are_a_union() {
-        let mut part = cuboid([0.0; 3], [1.0; 3]);
-        let other = cuboid([0.5, 0.5, 0.25], [1.5, 1.5, 0.75]);
+        let mut part = cuboid(DVec3::ZERO, DVec3::splat(1.0));
+        let other = cuboid(DVec3::new(0.5, 0.5, 0.25), DVec3::new(1.5, 1.5, 0.75));
         let base = u32::try_from(part.positions.len()).unwrap();
         part.positions.extend(other.positions);
         part.triangles
             .extend(other.triangles.iter().map(|t| t.map(|i| i + base)));
         let solids = Solids::new(&part).expect("both pieces are closed");
         assert_eq!(solids.0.len(), 2);
-        let both = [0.75, 0.8, 0.5];
+        let both = DVec3::new(0.75, 0.8, 0.5);
         assert!(!Solid::new(part.clone()).contains(both));
         assert!(solids.contains(both));
-        assert!(solids.contains([0.25, 0.25, 0.5]) && solids.contains([1.25, 1.25, 0.5]));
-        assert!(!solids.contains([1.25, 0.25, 0.5]));
+        assert!(
+            solids.contains(DVec3::new(0.25, 0.25, 0.5))
+                && solids.contains(DVec3::new(1.25, 1.25, 0.5))
+        );
+        assert!(!solids.contains(DVec3::new(1.25, 0.25, 0.5)));
     }
 
     /// A point in the stern stand of the right slide rail, where the stand
@@ -2227,24 +2232,41 @@ mod tests {
         // The seat is 0.1155 m above the water, not the 0.05 m of the first
         // rail position: 0.1155 - 0.05 = 0.0655.
         let y = -0.054 + 0.0655;
-        assert!(solids.contains([0.0831, y, 0.1209]));
-        assert!(solids.contains([0.0831, y, 0.1001]));
+        assert!(solids.contains(DVec3::new(0.0831, y, 0.1209)));
+        assert!(solids.contains(DVec3::new(0.0831, y, 0.1001)));
     }
 
     #[test]
     fn the_floor_under_a_point_is_the_highest_face_not_far_above_it() {
-        let floor = |y: f64| [[-1.0, y, -1.0], [1.0, y, -1.0], [0.0, y, 1.0]];
-        let wall = [[-1.0, 0.0, 0.5], [1.0, 0.0, 0.5], [0.0, 1.0, 0.5]];
+        let floor = |y: f64| {
+            [
+                DVec3::new(-1.0, y, -1.0),
+                DVec3::new(1.0, y, -1.0),
+                DVec3::new(0.0, y, 1.0),
+            ]
+        };
+        let wall = [
+            DVec3::new(-1.0, 0.0, 0.5),
+            DVec3::new(1.0, 0.0, 0.5),
+            DVec3::new(0.0, 1.0, 0.5),
+        ];
         let mesh = MeshTriangles {
             positions: [floor(0.0), floor(0.2), wall].concat(),
             triangles: vec![[0, 1, 2], [3, 4, 5], [6, 7, 8]],
         };
         // The face at 0.2 is more than 5 cm above a point at 0.1. For a point
         // at 0.18 it is the floor, and the point is 2 cm in it.
-        assert_eq!(surface_under([0.0, 0.1, 0.0], &mesh), Some(0.0));
-        assert_eq!(surface_under([0.0, 0.18, 0.0], &mesh), Some(0.2));
-        assert_eq!(surface_under([5.0, 0.1, 0.0], &mesh), None);
-        assert!((floor_gap(&[[0.0, 0.18, 0.0], [0.0, 0.3, 0.0]], &mesh) + 0.02).abs() < 1e-12);
+        assert_eq!(surface_under(DVec3::new(0.0, 0.1, 0.0), &mesh), Some(0.0));
+        assert_eq!(surface_under(DVec3::new(0.0, 0.18, 0.0), &mesh), Some(0.2));
+        assert_eq!(surface_under(DVec3::new(5.0, 0.1, 0.0), &mesh), None);
+        assert!(
+            (floor_gap(
+                &[DVec3::new(0.0, 0.18, 0.0), DVec3::new(0.0, 0.3, 0.0)],
+                &mesh
+            ) + 0.02)
+                .abs()
+                < 1e-12
+        );
     }
 
     #[test]
@@ -2253,21 +2275,21 @@ mod tests {
         // and toward the bow. Local (x, y, z) goes to
         // (x, y cos θ + z sin θ, z cos θ − y sin θ).
         let theta = 42f64.to_radians();
-        let turn = |[x, y, z]: V3| {
-            [
+        let turn = |DVec3 { x, y, z }: V3| {
+            DVec3::new(
                 x,
                 y * theta.cos() + z * theta.sin(),
                 z * theta.cos() - y * theta.sin(),
-            ]
+            )
         };
-        let mut board = cuboid([-0.2, -0.012, 0.0], [0.2, 0.0, 0.3]);
+        let mut board = cuboid(DVec3::new(-0.2, -0.012, 0.0), DVec3::new(0.2, 0.0, 0.3));
         board.positions = board.positions.into_iter().map(turn).collect();
         let face = Board::new(&board);
         assert!((face.angle() - 42.0).abs() < 1e-9, "{}", face.angle());
         // 1 cm above the face, 1 cm in it, and outside its outline.
-        assert!((face.gap(&[turn([0.0, 0.01, 0.15])]) - 0.01).abs() < 1e-12);
-        assert!((face.gap(&[turn([0.0, -0.01, 0.15])]) + 0.01).abs() < 1e-12);
-        assert!(face.gap(&[turn([0.0, -0.01, 0.5])]).is_infinite());
+        assert!((face.gap(&[turn(DVec3::new(0.0, 0.01, 0.15))]) - 0.01).abs() < 1e-12);
+        assert!((face.gap(&[turn(DVec3::new(0.0, -0.01, 0.15))]) + 0.01).abs() < 1e-12);
+        assert!(face.gap(&[turn(DVec3::new(0.0, -0.01, 0.5))]).is_infinite());
     }
 
     /// The parts of the shell agree with the sweep: each part of
