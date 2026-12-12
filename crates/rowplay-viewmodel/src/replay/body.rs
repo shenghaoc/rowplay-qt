@@ -769,21 +769,12 @@ impl BodySolver {
         shoe: Option<[f64; 4]>,
         target: [f64; 3],
     ) -> f64 {
-        let chain = &self.legs[slot(side)];
-        let rest = self.rest_world[chain.terminal.index()];
+        let rest = self.rest_world[self.legs[slot(side)].terminal.index()];
         let held = normalise(quat_mul(
             euler(foot),
             shoe.map_or(rest, |turn| quat_mul(turn, rest)),
         ));
-        let ankle = sub(target, rotate_vec(held, self.soles[slot(side)]));
-        let parent = work.rotation[BoneRole::Hips.index()];
-        let hip = self.child_position(work, chain.upper);
-        let limb = solve_limb(chain, &self.rest, parent, hip, ankle, chain.pole);
-        let pelvis = work.position[0];
-        work.place(&self.rest, chain.upper, pelvis, limb.upper);
-        work.place(&self.rest, chain.lower, pelvis, limb.lower);
-        work.place(&self.rest, chain.terminal, pelvis, held);
-        limb.flexion
+        self.place_leg_held(work, side, held, target)
     }
 
     /// Closes one arm on its grip. The grip orientation and the arm solve

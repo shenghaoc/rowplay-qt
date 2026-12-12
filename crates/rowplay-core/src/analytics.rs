@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use crate::formatting::challenge_distance_metres;
 use crate::models::{Sport, Stroke, Workout};
-use crate::personal_bests::standard_distance_matching;
+use crate::personal_bests::{by_sport, standard_distance_matching};
 
 /// A like-for-like distance bucket.
 #[derive(Debug, Clone, PartialEq)]
@@ -155,14 +155,7 @@ pub struct SportSummary {
 /// Sports with equal distances stay in first-seen order.
 #[must_use]
 pub(crate) fn summarise_by_sport(workouts: &[Workout]) -> Vec<SportSummary> {
-    let mut groups: Vec<(Sport, Vec<&Workout>)> = Vec::new();
-    for workout in workouts {
-        match groups.iter_mut().find(|(sport, _)| *sport == workout.sport) {
-            Some((_, list)) => list.push(workout),
-            None => groups.push((workout.sport, vec![workout])),
-        }
-    }
-    let mut out: Vec<SportSummary> = groups
+    let mut out: Vec<SportSummary> = by_sport(workouts)
         .into_iter()
         .map(|(sport, list)| {
             let mut distance = 0.0;

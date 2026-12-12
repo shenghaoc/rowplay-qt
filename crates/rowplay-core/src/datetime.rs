@@ -109,13 +109,15 @@ fn expect_byte<'a>(s: &'a str, allowed: &[u8]) -> Option<&'a str> {
     }
 }
 
-/// Parses `YYYY-MM-DD`. Bounds: 64 bytes raw, 20 bytes trimmed.
-fn parse_day_key(key: &str) -> Option<NaiveDate> {
-    if key.len() > MAX_RAW_LEN {
+/// Reads `YYYY-MM-DD` at the start of the trimmed `text`. Returns `None` if
+/// `text` has more than `MAX_RAW_LEN` bytes or the trimmed text has more
+/// than `max_trimmed` bytes.
+fn take_date(text: &str, max_trimmed: usize) -> Option<([u32; 3], &str)> {
+    if text.len() > MAX_RAW_LEN {
         return None;
     }
-    let value = key.trim();
-    if value.len() > MAX_TRIMMED_DAY_KEY_LEN {
+    let value = text.trim();
+    if value.len() > max_trimmed {
         return None;
     }
     let (year, rest) = take_digits(value, 4)?;
@@ -123,6 +125,22 @@ fn parse_day_key(key: &str) -> Option<NaiveDate> {
     let (month, rest) = take_digits(rest, 2)?;
     let rest = expect_byte(rest, b"-")?;
     let (day, rest) = take_digits(rest, 2)?;
+    Some(([year, month, day], rest))
+}
+
+/// Reads `HH:MM:SS` at the start of `s`.
+fn take_time(s: &str) -> Option<([u32; 3], &str)> {
+    let (hour, rest) = take_digits(s, 2)?;
+    let rest = expect_byte(rest, b":")?;
+    let (minute, rest) = take_digits(rest, 2)?;
+    let rest = expect_byte(rest, b":")?;
+    let (second, rest) = take_digits(rest, 2)?;
+    Some(([hour, minute, second], rest))
+}
+
+/// Parses `YYYY-MM-DD`. Bounds: 64 bytes raw, 20 bytes trimmed.
+fn parse_day_key(key: &str) -> Option<NaiveDate> {
+    let ([year, month, day], rest) = take_date(key, MAX_TRIMMED_DAY_KEY_LEN)?;
     if !rest.is_empty() {
         return None;
     }
@@ -133,24 +151,8 @@ fn parse_day_key(key: &str) -> Option<NaiveDate> {
 /// `None` for input that is malformed or too long.
 #[must_use]
 pub fn parse_logbook_date_time(text: &str) -> Option<LogbookDateTime> {
-    if text.len() > MAX_RAW_LEN {
-        return None;
-    }
-    let value = text.trim();
-    if value.len() > MAX_TRIMMED_LOGBOOK_LEN {
-        return None;
-    }
-    let (year, rest) = take_digits(value, 4)?;
-    let rest = expect_byte(rest, b"-")?;
-    let (month, rest) = take_digits(rest, 2)?;
-    let rest = expect_byte(rest, b"-")?;
-    let (day, rest) = take_digits(rest, 2)?;
-    let rest = expect_byte(rest, b" T")?;
-    let (hour, rest) = take_digits(rest, 2)?;
-    let rest = expect_byte(rest, b":")?;
-    let (minute, rest) = take_digits(rest, 2)?;
-    let rest = expect_byte(rest, b":")?;
-    let (second, rest) = take_digits(rest, 2)?;
+    let ([year, month, day], rest) = take_date(text, MAX_TRIMMED_LOGBOOK_LEN)?;
+    let ([hour, minute, second], rest) = take_time(expect_byte(rest, b" T")?)?;
     if !rest.is_empty() {
         return None;
     }
@@ -177,24 +179,8 @@ pub fn parse_instant_millis(text: &str) -> f64 {
 /// necessary. As in `Date.parse`, digits after the milliseconds are ignored.
 #[must_use]
 pub(crate) fn parse_instant(text: &str) -> Option<i64> {
-    if text.len() > MAX_RAW_LEN {
-        return None;
-    }
-    let value = text.trim();
-    if value.len() > MAX_TRIMMED_INSTANT_LEN {
-        return None;
-    }
-    let (year, rest) = take_digits(value, 4)?;
-    let rest = expect_byte(rest, b"-")?;
-    let (month, rest) = take_digits(rest, 2)?;
-    let rest = expect_byte(rest, b"-")?;
-    let (day, rest) = take_digits(rest, 2)?;
-    let rest = expect_byte(rest, b"Tt")?;
-    let (hour, rest) = take_digits(rest, 2)?;
-    let rest = expect_byte(rest, b":")?;
-    let (minute, rest) = take_digits(rest, 2)?;
-    let rest = expect_byte(rest, b":")?;
-    let (second, mut rest) = take_digits(rest, 2)?;
+    let ([year, month, day], rest) = take_date(text, MAX_TRIMMED_INSTANT_LEN)?;
+    let ([hour, minute, second], mut rest) = take_time(expect_byte(rest, b"Tt")?)?;
 
     let mut fraction_ms: i64 = 0;
     if let Some(after_dot) = rest.strip_prefix('.') {

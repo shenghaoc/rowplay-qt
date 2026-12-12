@@ -185,23 +185,7 @@ pub fn recent_pace_series(
 /// minimum), negative. Without a valid pace, the domain is `-180…-60`.
 #[must_use]
 pub fn recent_pace_domain(workouts: &[Workout]) -> (f64, f64) {
-    let mut fastest = f64::INFINITY;
-    let mut slowest = f64::NEG_INFINITY;
-    let mut has_valid_pace = false;
-    for workout in workouts {
-        let pace = workout.pace;
-        if !pace.is_finite() || pace <= 0.0 {
-            continue;
-        }
-        has_valid_pace = true;
-        fastest = fastest.min(pace);
-        slowest = slowest.max(pace);
-    }
-    if !has_valid_pace {
-        return (-180.0, -60.0);
-    }
-    let padding = ((slowest - fastest) * 0.12).max(3.0);
-    (-(slowest + padding), -(fastest - padding))
+    crate::strokes::pace_domain(workouts.iter().map(|workout| workout.pace))
 }
 
 /// Returns `tick_count` tick labels with equal spacing for the pace axis.

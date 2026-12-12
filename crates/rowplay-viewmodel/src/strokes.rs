@@ -48,15 +48,13 @@ pub fn downsample_strokes(strokes: &[Stroke], limit: usize) -> Vec<Stroke> {
         .collect()
 }
 
-/// Returns the negated pace bounds with 12% padding and a 3 s minimum.
-/// The result is `(-180, -60)` when no stroke has a valid pace.
-#[must_use]
-pub fn pace_chart_domain(strokes: &[Stroke]) -> (f64, f64) {
+/// Returns the negated bounds of the valid paces with 12 % padding and a
+/// 3 s minimum. The result is `(-180, -60)` without a valid pace.
+pub(crate) fn pace_domain(paces: impl IntoIterator<Item = f64>) -> (f64, f64) {
     let mut fastest = f64::INFINITY;
     let mut slowest = f64::NEG_INFINITY;
     let mut has_valid_pace = false;
-    for stroke in strokes {
-        let pace = stroke.pace;
+    for pace in paces {
         if !pace.is_finite() || pace <= 0.0 {
             continue;
         }
@@ -69,6 +67,13 @@ pub fn pace_chart_domain(strokes: &[Stroke]) -> (f64, f64) {
     }
     let padding = ((slowest - fastest) * 0.12).max(3.0);
     (-(slowest + padding), -(fastest - padding))
+}
+
+/// Returns the negated pace bounds with 12% padding and a 3 s minimum.
+/// The result is `(-180, -60)` when no stroke has a valid pace.
+#[must_use]
+pub fn pace_chart_domain(strokes: &[Stroke]) -> (f64, f64) {
+    pace_domain(strokes.iter().map(|stroke| stroke.pace))
 }
 
 /// Returns the cumulative distances of all splits but the last, in chart

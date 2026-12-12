@@ -256,19 +256,7 @@ mod tests {
     use serde_json::json;
     use std::path::PathBuf;
 
-    fn glb(json: &Value) -> Vec<u8> {
-        let mut body =
-            serde_json::to_vec(&crate::replay::glb::schema_complete(json)).expect("json");
-        body.resize(body.len().div_ceil(4) * 4, b' ');
-        let mut out = Vec::new();
-        out.extend_from_slice(b"glTF");
-        out.extend_from_slice(&2u32.to_le_bytes());
-        out.extend_from_slice(&u32::try_from(20 + body.len()).expect("len").to_le_bytes());
-        out.extend_from_slice(&u32::try_from(body.len()).expect("len").to_le_bytes());
-        out.extend_from_slice(b"JSON");
-        out.extend_from_slice(&body);
-        out
-    }
+    use crate::replay::glb::json_glb as glb;
 
     /// Two structures and one variant. Mesh `i` has `i + 1` triangles for
     /// each primitive. The tower has two primitives.

@@ -103,17 +103,7 @@ pub(crate) fn blade_position(oarlock: [f64; 3], oar_quat: [f64; 4]) -> [f64; 3] 
 /// mirror first.
 #[must_use]
 pub fn oar_rotations(sweep: f64, feather: f64) -> [[f64; 4]; 2] {
-    let side = |sign: f64| -> [f64; 4] {
-        let yaw = axis_angle([0.0, 1.0, 0.0], sweep * sign);
-        let roll = axis_angle([0.0, 0.0, 1.0], -feather * sign);
-        let mirror = if sign < 0.0 {
-            axis_angle([0.0, 1.0, 0.0], PI)
-        } else {
-            [0.0, 0.0, 0.0, 1.0]
-        };
-        quat_mul(quat_mul(yaw, roll), mirror)
-    };
-    [side(-1.0), side(1.0)]
+    oar_rotations_from_yaws([-sweep, sweep], feather)
 }
 
 /// Returns the oar-rig instance rotations for a solved yaw on each side and

@@ -1058,6 +1058,22 @@ pub(crate) fn vec3s(glb: &Glb, accessor: &gltf::Accessor<'_>) -> Option<Vec<[f32
 
 /// Adds to the glTF JSON of a test fixture the properties that the glTF
 /// schema makes necessary. No test reads the bytes of the added views.
+/// Returns a GLB with only a JSON chunk: the schema-complete `json`, padded
+/// with spaces to four bytes.
+#[cfg(test)]
+pub(crate) fn json_glb(json: &Value) -> Vec<u8> {
+    let mut body = serde_json::to_vec(&schema_complete(json)).expect("json");
+    body.resize(body.len().div_ceil(4) * 4, b' ');
+    let mut out = Vec::new();
+    out.extend_from_slice(b"glTF");
+    out.extend_from_slice(&2u32.to_le_bytes());
+    out.extend_from_slice(&u32::try_from(20 + body.len()).expect("len").to_le_bytes());
+    out.extend_from_slice(&u32::try_from(body.len()).expect("len").to_le_bytes());
+    out.extend_from_slice(b"JSON");
+    out.extend_from_slice(&body);
+    out
+}
+
 #[cfg(test)]
 pub(crate) fn schema_complete(json: &Value) -> Value {
     let mut json = json.clone();
@@ -1127,19 +1143,7 @@ pub(crate) fn schema_complete(json: &Value) -> Value {
 mod tests {
     use super::*;
 
-    fn glb(json: &Value) -> Vec<u8> {
-        let json_bytes = serde_json::to_vec(&schema_complete(json)).expect("json");
-        let mut chunk = Vec::new();
-        chunk.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
-        chunk.extend_from_slice(b"JSON");
-        chunk.extend_from_slice(&json_bytes);
-        let mut out = Vec::new();
-        out.extend_from_slice(b"glTF");
-        out.extend_from_slice(&2u32.to_le_bytes());
-        out.extend_from_slice(&((12 + chunk.len()) as u32).to_le_bytes());
-        out.extend_from_slice(&chunk);
-        out
-    }
+    use super::json_glb as glb;
 
     fn mesh_node(name: &str, slot: Option<&str>, role: Option<&str>) -> Value {
         let mut extras = Map::new();
