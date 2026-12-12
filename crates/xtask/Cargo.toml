@@ -17,6 +17,8 @@ rowplay-core = { workspace = true }
 rowplay-viewmodel = { workspace = true }
 # hero-fit measures the posed athlete with the replay maths' types.
 glam = { workspace = true }
+# hero-fit walks the bones in frame order (`BoneRole::VARIANTS`).
+strum = { workspace = true }
 # hero-fit skins the athlete. `utils` is the vertex and morph reader.
 gltf = { workspace = true, features = ["utils"] }
 # The command line: tasks, flags, help and usage errors.

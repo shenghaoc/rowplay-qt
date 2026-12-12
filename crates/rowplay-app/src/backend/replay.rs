@@ -34,14 +34,16 @@ use rowplay_viewmodel::replay::equipment::{
 use rowplay_viewmodel::replay::frame;
 use rowplay_viewmodel::replay::grip::{athlete_grip_table, warped_cycle};
 use rowplay_viewmodel::replay::hud::{hud_bundle, hud_numbers, hud_strings, race_finished};
+use rowplay_viewmodel::replay::materials::MaterialRole;
 use rowplay_viewmodel::replay::pose::{PolePlacement, rig_targets};
 use rowplay_viewmodel::replay::race::Race;
 use rowplay_viewmodel::replay::tier::tier_settings_json;
 use rowplay_viewmodel::replay::water;
-use rowplay_viewmodel::replay::{anchors, glb, materials, palette, venue_runtime};
+use rowplay_viewmodel::replay::{anchors, glb, palette, venue_runtime};
 
 use crate::backend::{AppState, trace};
 use crate::replay::assets;
+use strum::VariantArray as _;
 
 /// The sports, in the order of the sidebar filter.
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
@@ -193,7 +195,7 @@ impl Default for ReplayBackend {
 
         let athlete = assets::embedded_athlete();
         let mut specs = Vec::new();
-        for role in materials::ALL_ROLES {
+        for &role in MaterialRole::VARIANTS {
             let spec = role.spec();
             // The athlete surfaces keep their authored PBR values.
             let (metalness, roughness) = athlete.material(role).map_or(
@@ -201,7 +203,7 @@ impl Default for ReplayBackend {
                 |authored| (authored.metalness, authored.roughness),
             );
             specs.push(serde_json::json!({
-                "id": role.as_id(),
+                "id": <&str>::from(role),
                 "themeKey": spec.theme_key,
                 "venue": spec.venue,
                 "metalness": metalness,

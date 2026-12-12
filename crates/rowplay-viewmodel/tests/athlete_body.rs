@@ -35,6 +35,7 @@ use rowplay_viewmodel::replay::grip::{
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_viewmodel::replay::pose::{PolePlacement, geometry};
 use rowplay_viewmodel::replay::ski_pole::{SKI_POLE_AGREEMENT, measure_pole};
+use strum::VariantArray as _;
 
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
 const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
@@ -71,7 +72,7 @@ fn pose(solver: &BodySolver, sport: Sport, step: u32) -> BodyPosed {
 fn world(posed: &BodyPosed) -> ([DVec3; 19], [DQuat; 19]) {
     let mut position = [DVec3::ZERO; 19];
     let mut rotation = [DQuat::IDENTITY; 19];
-    for role in BoneRole::ALL {
+    for &role in BoneRole::VARIANTS {
         let local = posed.locals[role.index()];
         let (p, r) = match role.parent() {
             None => (local.translation, local.rotation),
@@ -469,7 +470,7 @@ fn the_skin_carries_the_body_and_the_grip() {
     });
     let locals = skin_locals(&athlete, &posed, &grips);
     assert_eq!(locals.len(), athlete.joints.len());
-    for role in BoneRole::ALL {
+    for &role in BoneRole::VARIANTS {
         assert_eq!(locals[athlete.joint(role)], posed.locals[role.index()]);
     }
     for (helper, rotation) in grips.iter().flat_map(|grip| grip.poses.iter()) {
