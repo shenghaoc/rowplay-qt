@@ -187,8 +187,13 @@ RowErg, +z points astern.
 - The start velocity is 0.7 m/s outward, 2.125 m/s upward and 0.8 m/s
   astern. The variation is 0.35, 0.775 and 0.35 m/s.
 - A `Gravity3D` affector of 5.5 m/s² pulls the droplets down.
-- A droplet lives 0.45 s to 0.83 s. Its radius is 0.05 m times a scale of
+- A droplet lives 0.45 s to 0.83 s. Its radius is 0.04 m times a scale of
   0.55 to 1.65, and it shrinks to a scale of 0.44.
+- A `TrailEmitter3D` follows each droplet. It puts 75 discs for each
+  second at the position of the droplet. A disc does not move. Its radius
+  is 0.035 m and its opacity is 50 %. In 80 ms it shrinks to 0.3 times its
+  radius and fades out. Thus each droplet draws a short streak behind it.
+  The trail has 6 discs for each droplet at most (`sprayMax` × 6).
 - The droplets use the foam colour of the theme (`Replay.foamColor`).
 
 ## Play, pause and seek

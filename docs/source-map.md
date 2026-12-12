@@ -341,6 +341,7 @@ in the Rust column shows that the port follows Studio.
 | Wake start | Lane point, 4.15 m back | The same | The hull's stern (`HULL_STERN`, `sternOnLane`) | The hull bobs. |
 | Spray start | Fixed side offset | The same | Below each blade leaf or pole basket | The blade can meet the water elsewhere. |
 | Drive mist | Own droplets, 35 % chance, 55 % pool rule | — | The catch emitter at 21 a second (`mist_active`) | One emitter. Owner decision. |
+| Spray shape | — | — | Streaks: a `TrailEmitter3D` puts discs behind each droplet | A droplet in flight reads as a line. Not `LineParticle3D` (docs/qt-bridges-notes.md). |
 | Spray effort | Scales with intensity | Seeded | Not scaled. Qt random draws. | Less data from Rust. |
 | Effects on pause | Stay | — | Run 1 s, then the particle system unloads | A paused replay must be idle. |
 

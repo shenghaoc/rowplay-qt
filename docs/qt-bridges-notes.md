@@ -483,6 +483,15 @@ The rowing water samples a second `View3D` that imports the same scene.
   largest quantity.
 - A colour table from a Qt Quick item is premultiplied. A fade to
   transparent becomes grey.
+- `LineParticle3D` crashes Qt 6.12.1 (access violation) when a `Loader3D`
+  removes and makes again a system that has one. A seek or a tier change
+  does this. In a walk of 480 seeks and tier changes, 9 of 10 runs
+  crashed. With the same walk, the `SpriteParticle3D` spray and the
+  `TrailEmitter3D` spray completed 2 of 2 runs each.
+- `TrailEmitter3D` puts its particles at the position of the particle that
+  it follows. In each frame, it emits `emitRate` × frame time particles for
+  each followed particle. Without a `velocity`, the trail particles do not
+  move.
 - Code: `qml/RowPlay/Replay/WaterEffects.qml`.
 
 ### Frames and captures
