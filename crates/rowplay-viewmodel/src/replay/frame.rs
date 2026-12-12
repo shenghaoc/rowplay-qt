@@ -1,29 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The per-frame bridge bundle layout (Phase 5b spec R1.3, design "Frame
-//! bundle").
+//! The layout of the frame bundle that crosses the bridge.
 //!
-//! One `tick` produces one flat `Vec<f32>` that crosses the bridge once;
-//! QML indexes it by the named offsets below (exported as JSON so no magic
-//! number lives in QML). Every quantity is in the replay's units: metres,
-//! seconds, degrees for the camera field of view, radians for rig angles and
-//! joint quaternion components as `x, y, z, w` after the three translation
-//! components.
+//! One `tick` makes one flat `Vec<f32>`. QML reads it with the named offsets
+//! in this module, which [`layout_json`] exports. The units are metres and
+//! seconds, degrees for the camera field of view and radians for rig angles.
+//! A joint is three translation components and then a quaternion
+//! `x, y, z, w`.
 //!
-//! After the equipment block comes the deformation block (ADR 0025): what
-//! the skin needs beyond the 19 joints, each value computed in Rust and
-//! assigned by QML as it is. It holds the corrective shapes' weights, 0 to
-//! 1 ([`CORRECTIVES`], in [`CORRECTIVE_NAMES`] order), and the rotation of
-//! each shoulder half-angle helper, `x, y, z, w` ([`SHOULDER_HALF_LEFT`],
-//! [`SHOULDER_HALF_RIGHT`]). A helper's translation is its joint's rest
-//! translation, which the node has from the asset.
+//! The deformation block follows the equipment block (ADR 0025). QML assigns
+//! each value with no change.
 
 use serde_json::{Map, Value, json};
 
-/// Index of the frame sequence number (`u32` stored as `f32` bits).
+/// The index of the frame sequence number (a `u32` kept as `f32` bits).
 pub const SEQUENCE: usize = 0;
 
-/// HUD block: distance (m), pace (s/500 m), rate (spm), elapsed (s), speed
-/// (m/s), ghost gap (m, NaN when no ghost), finish ETA (s), progress (0..1).
+/// The HUD block: distance (m), pace (s/500 m), rate (spm), elapsed time (s),
+/// speed (m/s), ghost gap (m, NaN if there is no ghost), finish ETA (s) and
+/// progress (0 to 1).
 pub const HUD_DISTANCE: usize = 1;
 /// See [`HUD_DISTANCE`].
 pub const HUD_PACE: usize = 2;
@@ -40,15 +34,16 @@ pub const HUD_FINISH_ETA: usize = 7;
 /// See [`HUD_DISTANCE`].
 pub const HUD_PROGRESS: usize = 8;
 
-/// Camera block: position xyz, aim xyz, vertical field of view (degrees).
+/// The camera block: position xyz, aim xyz and vertical field of view
+/// (degrees).
 pub const CAMERA_POSITION: usize = 9;
 /// See [`CAMERA_POSITION`].
 pub const CAMERA_AIM: usize = 12;
 /// See [`CAMERA_POSITION`].
 pub const CAMERA_FOV: usize = 15;
 
-/// Course block: the rig root's x and z on the loop, its yaw as a
-/// quaternion `x, y, z, w`, then the profile accents bob (m) and surge (m)
+/// The course block: the x and z of the rig root on the loop and its yaw as
+/// a quaternion `x, y, z, w`. Then the profile accents: bob (m), surge (m)
 /// and the roll as a quaternion.
 pub const COURSE_X: usize = 16;
 /// See [`COURSE_X`].
@@ -62,66 +57,62 @@ pub const ACCENT_SURGE: usize = 23;
 /// See [`COURSE_X`].
 pub const ACCENT_ROLL: usize = 24;
 
-/// Number of semantic athlete joints carried per frame (contract order).
+/// The number of semantic athlete joints in a frame, in contract order.
 pub const JOINT_COUNT: usize = 19;
-/// Floats per joint: translation xyz then rotation quaternion xyzw.
+/// The floats of one joint: translation xyz, then rotation xyzw.
 pub const JOINT_STRIDE: usize = 7;
-/// Start of the joint block (`JOINT_COUNT × JOINT_STRIDE` floats).
+/// The start of the joint block (`JOINT_COUNT × JOINT_STRIDE` floats).
 pub const JOINTS: usize = 28;
 
-/// Equipment block, a fixed superset across sports (unused entries are the
-/// identity / zero): every rotation is a quaternion `x, y, z, w` QML assigns
-/// as-is. The one product QML composes is each RowErg blade's roll about its
-/// shaft, from `EQ_BLADE_ROLL_DEG` and the layout's per-side signs
-/// (`equipment::blade_leaf_rotation` states it; issue #129).
+/// The equipment block, which has the same layout for all sports. An entry
+/// that a sport does not use is zero or the identity. Each rotation is a
+/// quaternion `x, y, z, w`.
 pub const EQUIPMENT: usize = JOINTS + JOINT_COUNT * JOINT_STRIDE;
-/// RowErg seat carriage z offset (m).
+/// The z offset of the RowErg seat carriage (m).
 pub const EQ_SEAT_Z: usize = EQUIPMENT;
-/// RowErg left oar-rig instance rotation (mirror, sweep and feather folded in).
+/// The rotation of the RowErg left oar-rig instance, with the mirror, the
+/// sweep and the feather.
 pub const EQ_OAR_LEFT: usize = EQUIPMENT + 1;
-/// RowErg right oar-rig instance rotation.
+/// The rotation of the RowErg right oar-rig instance.
 pub const EQ_OAR_RIGHT: usize = EQUIPMENT + 5;
-/// SkiErg visual +Z shaft/grip orientation; aliases the unused oar slots.
+/// The orientation of the SkiErg left shaft and grip, with +Z along the
+/// shaft. It uses the oar slot, which the SkiErg does not use.
 pub const EQ_POLE_VISUAL_LEFT: usize = EQ_OAR_LEFT;
-/// Right counterpart of [`EQ_POLE_VISUAL_LEFT`].
+/// The right equivalent of [`EQ_POLE_VISUAL_LEFT`].
 pub const EQ_POLE_VISUAL_RIGHT: usize = EQ_OAR_RIGHT;
-/// RowErg blade roll about the shaft, degrees (web `(1 − bladeFeather) · 90`).
+/// The roll of the RowErg blade about the shaft (degrees).
 pub const EQ_BLADE_ROLL_DEG: usize = EQUIPMENT + 9;
-/// SkiErg left pole: root position xyz then rotation xyzw.
+/// The SkiErg left pole: root position xyz, then rotation xyzw.
 pub const EQ_POLE_LEFT: usize = EQUIPMENT + 10;
-/// RowErg carriage position xyz. Reuses the unused left-pole slot for rowing;
-/// the sport-specific equipment superset stays 64 floats. `seatZ`
-/// still records the moving group's z, for diagnostics and existing consumers.
+/// The position xyz of the RowErg carriage, in the left-pole slot, which the
+/// RowErg does not use.
 pub const EQ_SEAT_POSITION: usize = EQ_POLE_LEFT;
-/// SkiErg right pole: root position xyz then rotation xyzw.
+/// The SkiErg right pole: root position xyz, then rotation xyzw.
 pub const EQ_POLE_RIGHT: usize = EQUIPMENT + 17;
-/// BikeErg crank rotation about local X.
+/// The BikeErg crank rotation about local X.
 pub const EQ_CRANK: usize = EQUIPMENT + 24;
-/// BikeErg wheel rotation about local X (both wheels).
+/// The rotation of the two BikeErg wheels about local X.
 pub const EQ_WHEEL: usize = EQUIPMENT + 28;
 
-// ---- Leaf transforms (computed in Rust, assigned in QML) ----
-
-/// RowErg left blade: position xyz then rotation xyzw (7 floats).
+/// The RowErg left blade leaf: position xyz, then rotation xyzw.
 pub const EQ_BLADE_LEFT: usize = EQUIPMENT + 32;
-/// RowErg right blade: position xyz then rotation xyzw (7 floats).
+/// The RowErg right blade leaf: position xyz, then rotation xyzw.
 pub const EQ_BLADE_RIGHT: usize = EQUIPMENT + 39;
-/// SkiErg left pole leaf positions (shaft/grip/basket, 3×xyz = 9 floats).
-/// The authored pole draws each leaf in the pole's frame, so each is the
-/// pole's root; the shaft and grip turn by `EQ_POLE_VISUAL_LEFT`, the basket
-/// by `EQ_POLE_LEFT`'s rotation.
+/// The positions of the SkiErg left pole leaves: shaft, grip and basket.
+/// Each leaf is at the pole root. The shaft and the grip turn by
+/// `EQ_POLE_VISUAL_LEFT`, and the basket by the rotation of `EQ_POLE_LEFT`.
 pub const EQ_POLE_LEAVES_LEFT: usize = EQUIPMENT + 46;
-/// SkiErg right pole leaf positions (shaft/grip/basket, 3×xyz = 9 floats).
+/// The positions of the SkiErg right pole leaves.
 pub const EQ_POLE_LEAVES_RIGHT: usize = EQUIPMENT + 55;
 
-/// Floats in the equipment block.
+/// The number of floats in the equipment block.
 pub const EQUIPMENT_COUNT: usize = 64;
 
-/// Deformation block start: the corrective shapes' weights, one float a
-/// shape, in [`CORRECTIVE_NAMES`] order.
+/// The start of the deformation block: one weight for each corrective shape,
+/// in the order of [`CORRECTIVE_NAMES`].
 pub const CORRECTIVES: usize = EQUIPMENT + EQUIPMENT_COUNT;
-/// The corrective shapes: the athlete GLB's morph targets, in the order the
-/// GLB lists them and the frame packs their weights.
+/// The corrective shapes: the morph targets of the athlete GLB, in GLB
+/// order.
 pub const CORRECTIVE_NAMES: [&str; 8] = [
     "correctiveLeftElbow",
     "correctiveRightElbow",
@@ -132,26 +123,25 @@ pub const CORRECTIVE_NAMES: [&str; 8] = [
     "correctiveLeftShoulder",
     "correctiveRightShoulder",
 ];
-/// Number of corrective shapes.
+/// The number of corrective shapes.
 pub const CORRECTIVE_COUNT: usize = CORRECTIVE_NAMES.len();
-/// The left shoulder half-angle helper's rotation, `x, y, z, w`.
+/// The rotation of the left shoulder half-angle helper, `x, y, z, w`.
 pub const SHOULDER_HALF_LEFT: usize = CORRECTIVES + CORRECTIVE_COUNT;
-/// The right shoulder half-angle helper's rotation, `x, y, z, w`.
+/// The rotation of the right shoulder half-angle helper, `x, y, z, w`.
 pub const SHOULDER_HALF_RIGHT: usize = SHOULDER_HALF_LEFT + 4;
-/// Floats in the deformation block.
+/// The number of floats in the deformation block.
 pub const DEFORMATION_COUNT: usize = CORRECTIVE_COUNT + 8;
 
-/// Total frame length in floats.
+/// The frame length in floats.
 pub const LENGTH: usize = CORRECTIVES + DEFORMATION_COUNT;
 
-/// Offset of joint `index`'s translation x.
+/// Returns the offset of the translation x of joint `index`.
 #[must_use]
 pub const fn joint_offset(index: usize) -> usize {
     JOINTS + index * JOINT_STRIDE
 }
 
-/// The layout as a JSON object for QML (`Replay.frameLayout`): every named
-/// offset plus `jointCount`, `jointStride` and `length`.
+/// Returns the layout as a JSON object for QML (`Replay.frameLayout`).
 #[must_use]
 pub fn layout_json() -> Value {
     let mut map = Map::new();
@@ -204,8 +194,8 @@ pub fn layout_json() -> Value {
     Value::Object(map)
 }
 
-/// A frame of the right length: zeros, and the identity for each shoulder
-/// helper's rotation.
+/// Returns a frame of [`LENGTH`] zeros, with the identity rotation for each
+/// shoulder helper.
 #[must_use]
 pub fn empty_frame() -> Vec<f32> {
     let mut frame = vec![0.0; LENGTH];
@@ -242,8 +232,6 @@ mod tests {
         assert_eq!(CORRECTIVES, 28 + 133 + 64);
         assert_eq!(SHOULDER_HALF_LEFT, CORRECTIVES + 8);
         assert_eq!(SHOULDER_HALF_RIGHT + 4, LENGTH);
-        // 28 of header, 19 joints of 7, 64 of equipment, 8 weights and two
-        // quaternions.
         assert_eq!(LENGTH, 28 + 133 + 64 + 8 + 2 * 4);
         assert_eq!(LENGTH, 241);
         assert_eq!(joint_offset(18) + JOINT_STRIDE, EQUIPMENT);
@@ -266,11 +254,10 @@ mod tests {
         assert_eq!(object["seatPosition"], object["poleLeft"]);
         assert_eq!(object["poleVisualLeft"], object["oarLeft"]);
         assert_eq!(object["poleVisualRight"], object["oarRight"]);
-        // Offsets are unique and inside the frame.
         let mut seen = std::collections::BTreeSet::new();
         for (name, value) in object {
             let value = value.as_u64().expect("integer") as usize;
-            // Counts, and the equipment block start (which is also seatZ).
+            // Skip the counts and the names that share an offset.
             if matches!(
                 name.as_str(),
                 "jointCount"

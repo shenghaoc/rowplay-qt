@@ -1,33 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The modelled athlete (Blender Phase 5.4, ADR 0021), read out of
-//! `rowplay-athlete.glb`.
+//! The modelled athlete (ADR 0021), read from `rowplay-athlete.glb`.
 //!
-//! The GLB is the only source: joint names, the hierarchy, rest transforms
-//! and inverse binds, the material parameters, and the hand and sole
-//! constants measured on the saved source, which the exporter writes as the
-//! glTF `extras` of each hand and foot joint. A joint's role is its name:
-//! each of the 19 semantic roles the frame packs ([`BoneRole`]) is
-//! played by the joint named for it (`athleteLeftHand`), and each of the 32
-//! hand helpers ([`Helper`]) by the joint named for its hand, digit and
-//! segment (`athleteLeftIndexDistal`), as `tools/blender/export_athlete.py`
-//! names them.
+//! The GLB is the only source. The name of a joint is its role
+//! (`tools/blender/export_athlete.py`): one of the 19 semantic roles
+//! ([`BoneRole`], `athleteLeftHand`) or one of the 32 hand helpers
+//! ([`Helper`], `athleteLeftIndexDistal`). The glTF `extras` of the hand and
+//! foot joints hold the hand and sole constants.
 //!
-//! Two things serve the skin's deformation and have no role in the pose
-//! (ADR 0025). Both are optional as a whole, and the committed athlete has
-//! neither yet:
+//! Two parts are for the deformation of the skin only (ADR 0025). Each is
+//! optional as a whole:
 //!
-//! - the shoulder half-angle helpers, `athleteLeftShoulderHalf` and
-//!   `athleteRightShoulderHalf`, each under its clavicle and resting on its
-//!   upper arm ([`Athlete::shoulder_halves`]);
-//! - the corrective shapes, the mesh's morph targets, named and ordered as
-//!   [`frame::CORRECTIVE_NAMES`] ([`Athlete::corrective_shapes`]). A target
-//!   moves positions only and may be a sparse accessor.
+//! - the shoulder half-angle helpers ([`Athlete::shoulder_halves`]);
+//! - the corrective shapes, which are the morph targets of the mesh
+//!   ([`Athlete::corrective_shapes`]).
 //!
-//! The GLB's animations are the SkiErg's reference strokes, one a distance
-//! a stroke, which [`StrokeClips`] reads; Rust samples them and poses the
-//! body (ADR 0022).
-//! Reading is a gate, like the other asset readers: every disagreement is a
-//! named [`AthleteError`], never a silent default.
+//! The animations of the GLB are the SkiErg's reference strokes
+//! ([`StrokeClips`], ADR 0022).
+//!
+//! The reader is a gate: each disagreement is a named [`AthleteError`], not
+//! a default value.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -47,11 +38,10 @@ use super::materials::MaterialRole;
 use super::outfit::{OUTFIT_REGIONS, OutfitRegion};
 use super::stroke_clip::StrokeClips;
 
-/// The word every joint name starts with, before its part in camel case.
 const JOINT_PREFIX: &str = "athlete";
 
-/// The athlete's eight surface roles, one GLB material and primitive each.
-/// The outfit regions ([`OUTFIT_REGIONS`]) are eight more of both.
+/// The eight surface roles, each with one GLB material and one primitive.
+/// The outfit regions ([`OUTFIT_REGIONS`]) are eight more.
 pub const MATERIAL_ROLES: [MaterialRole; 8] = [
     MaterialRole::AthleteSkin,
     MaterialRole::AthleteFabric,
@@ -63,19 +53,18 @@ pub const MATERIAL_ROLES: [MaterialRole; 8] = [
     MaterialRole::AthleteFaceDetail,
 ];
 
-/// How far a corrective shape may move a vertex, metres (ADR 0025, and the
-/// exporter's `MORPH_LIMIT`, whose `float32` arithmetic the reader repeats).
+/// The maximum move of a vertex by a corrective shape in metres (ADR 0025,
+/// the exporter's `MORPH_LIMIT`).
 const CORRECTIVE_LIMIT: f32 = 0.03;
 
-/// ADR 0021's hard ceiling for the whole athlete, in exported triangles.
+/// The maximum number of triangles of the athlete (ADR 0021).
 pub const TRIANGLE_CEILING: u64 = 75_000;
 
-/// Number of hand helpers: per hand, a finger carrier and three segments for
-/// each of the five digits.
+/// Number of hand helpers: for each hand, a finger carrier and three
+/// segments for each of the five digits.
 pub const HELPER_COUNT: usize = 32;
 
-/// The digits in the order the skin lists their helpers, after each hand's
-/// finger carrier (the exporter's `DIGITS`).
+/// The digits in the helper order of the skin (the exporter's `DIGITS`).
 const HELPER_DIGITS: [Digit; 5] = [
     Digit::Index,
     Digit::Middle,
@@ -84,78 +73,75 @@ const HELPER_DIGITS: [Digit; 5] = [
     Digit::Thumb,
 ];
 
-/// Tolerance for the inverse binds against the rest transforms. Both are
-/// stored as `float32`; composing five levels of the hierarchy in `f64` from
-/// those values leaves errors near 1e-6, and the exporter's own check allows
-/// 2e-5.
+/// Tolerance of the inverse binds against the rest transforms. The
+/// `float32` values give errors near 1e-6 after five levels of hierarchy.
 const INVERSE_BIND_TOLERANCE: f64 = 1e-4;
 
-/// Tolerance for a unit vector or quaternion read from either file.
+/// Tolerance of a unit vector or a unit quaternion.
 const UNIT_TOLERANCE: f64 = 1e-5;
 
-/// The longest plausible fingertip beyond its last joint, metres.
+/// The maximum length of a fingertip after its last joint in metres.
 const MAX_TIP_LENGTH: f64 = 0.1;
 
-/// The flesh between a digit's bone and its palm-side skin that a
-/// measurement may report, metres: the exporter's own bounds
-/// (`FLESH_RANGE` in `tools/blender/export_athlete.py`).
+/// The range of the digit flesh in metres (`FLESH_RANGE` in
+/// `tools/blender/export_athlete.py`).
 const DIGIT_FLESH_RANGE: (f64, f64) = (0.002, 0.03);
 
-/// Why an athlete pack was refused.
+/// The reason why the reader rejects an athlete GLB.
 #[derive(Debug, Error, PartialEq)]
 pub enum AthleteError {
-    /// The GLB container or its JSON chunk is unreadable.
+    /// The GLB container or its JSON chunk is not readable.
     #[error(transparent)]
     Glb(#[from] AssetError),
-    /// The GLB's skin, mesh or materials break the athlete's shape.
+    /// The skin, the mesh or the materials are not correct.
     #[error("athlete GLB {0}")]
     Skin(String),
-    /// A semantic bone's role or place in the hierarchy is wrong.
+    /// The role or the parent of a semantic bone is wrong.
     #[error("athlete bone {role:?}: {reason}")]
     Bone {
-        /// The role that failed.
+        /// The role.
         role: BoneRole,
-        /// What failed.
+        /// The failure.
         reason: String,
     },
-    /// A hand helper's role or place in the hierarchy is wrong.
+    /// The role or the parent of a hand helper is wrong.
     #[error("athlete helper {joint}: {reason}")]
     Helper {
-        /// The helper's joint name.
+        /// The joint name.
         joint: String,
-        /// What failed.
+        /// The failure.
         reason: String,
     },
-    /// The SkiErg's reference strokes are missing or malformed.
+    /// The SkiErg's reference strokes are absent or malformed.
     #[error("athlete stroke {0}")]
     Stroke(String),
-    /// A measured hand or sole constant is missing or out of range.
+    /// A hand or sole constant is absent or out of range.
     #[error("athlete {side:?} {what}: {reason}")]
     Measurement {
-        /// The side whose constant failed.
+        /// The side.
         side: Side,
-        /// Which constant.
+        /// The name of the constant.
         what: &'static str,
-        /// What failed.
+        /// The failure.
         reason: String,
     },
 }
 
-/// The athlete's left or right side.
+/// A side of the athlete.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
-    /// The athlete's left (negative x in rig space).
+    /// Left (negative x in rig space).
     Left,
-    /// The athlete's right (positive x in rig space).
+    /// Right (positive x in rig space).
     Right,
 }
 
 impl Side {
-    /// Both sides, left first.
+    /// The two sides, left first.
     pub const BOTH: [Side; 2] = [Side::Left, Side::Right];
 
-    /// The side's sign as the replay code writes it: `-1` left, `+1` right.
+    /// Returns the sign of the side: `-1` left, `+1` right.
     #[must_use]
     pub const fn sign(self) -> f64 {
         match self {
@@ -164,26 +150,25 @@ impl Side {
         }
     }
 
-    /// The side a signed value names; zero and NaN read as right, as the
-    /// existing `side < 0.0` tests in the solver do.
+    /// Returns the side of a signed value. Zero and NaN give right.
     #[must_use]
     pub fn from_sign(sign: f64) -> Self {
         if sign < 0.0 { Self::Left } else { Self::Right }
     }
 }
 
-/// A pair of values, one per side.
+/// One value for each side.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PerSide<T> {
-    /// The left side's value.
+    /// Left value.
     pub left: T,
-    /// The right side's value.
+    /// Right value.
     pub right: T,
 }
 
 impl<T> PerSide<T> {
-    /// The value for `side`.
+    /// Returns the value for `side`.
     #[must_use]
     pub const fn get(&self, side: Side) -> &T {
         match side {
@@ -193,7 +178,7 @@ impl<T> PerSide<T> {
     }
 }
 
-/// The 19 semantic bones, in the order the frame packs them.
+/// The 19 semantic bones in frame order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[allow(missing_docs)]
@@ -220,7 +205,7 @@ pub enum BoneRole {
 }
 
 impl BoneRole {
-    /// Every role, in frame order.
+    /// All roles in frame order.
     pub const ALL: [BoneRole; 19] = [
         Self::Hips,
         Self::Spine,
@@ -243,20 +228,20 @@ impl BoneRole {
         Self::RightFoot,
     ];
 
-    /// The role's place in the frame.
+    /// Returns the index of the role in the frame.
     #[must_use]
     pub const fn index(self) -> usize {
         self as usize
     }
 
-    /// The name of the joint that plays this role: `athleteLeftHand` for
+    /// Returns the joint name of this role: `athleteLeftHand` for
     /// [`Self::LeftHand`].
     #[must_use]
     pub fn joint_name(self) -> String {
         format!("{JOINT_PREFIX}{self:?}")
     }
 
-    /// The role of this bone's parent; `None` for the hips, the root.
+    /// Returns the parent role, or `None` for the hips.
     #[must_use]
     pub const fn parent(self) -> Option<BoneRole> {
         Some(match self {
@@ -278,8 +263,7 @@ impl BoneRole {
         })
     }
 
-    /// A limb role for `side`: the hand, forearm or upper arm of that side,
-    /// for instance.
+    /// Returns the role of a limb segment on `side`.
     #[must_use]
     pub const fn sided(side: Side, limb: Limb) -> BoneRole {
         match (side, limb) {
@@ -301,7 +285,7 @@ impl BoneRole {
     }
 }
 
-/// A sided limb segment, for [`BoneRole::sided`].
+/// A limb segment, for [`BoneRole::sided`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[allow(missing_docs)]
 pub enum Limb {
@@ -337,8 +321,9 @@ impl Digit {
     ];
 }
 
-/// A hand helper's segment: the carrier the four fingers hang from, or one of
-/// a digit's three bones (the thumb's proximal bone is its metacarpal).
+/// The segment of a hand helper: the carrier of the four fingers, or one of
+/// the three bones of a digit. The proximal bone of the thumb is its
+/// metacarpal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[allow(missing_docs)]
@@ -349,7 +334,7 @@ pub enum Segment {
     Distal,
 }
 
-/// One value per digit.
+/// One value for each digit.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[allow(missing_docs)]
@@ -362,7 +347,7 @@ pub struct PerDigit<T> {
 }
 
 impl<T> PerDigit<T> {
-    /// The value for `digit`.
+    /// Returns the value for `digit`.
     #[must_use]
     pub const fn get(&self, digit: Digit) -> &T {
         match digit {
@@ -375,23 +360,23 @@ impl<T> PerDigit<T> {
     }
 }
 
-/// One joint of the skin, read from the GLB.
+/// One joint of the skin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Joint {
     /// The glTF node name (the balsam `Joint.objectName`).
     pub name: String,
-    /// Parent joint, skin order; `None` for the root.
+    /// Parent joint in skin order, or `None` for the root.
     pub parent: Option<usize>,
-    /// Rest translation in the parent's space, metres.
+    /// Rest translation in the parent's space in metres.
     pub translation: [f64; 3],
     /// Rest rotation in the parent's space, quaternion `x, y, z, w`.
     pub rotation: [f64; 4],
-    /// Inverse bind matrix, column-major as glTF stores it.
+    /// Inverse bind matrix, column-major.
     pub inverse_bind: [f64; 16],
 }
 
-/// The name of a hand helper's joint: `athleteLeftFingers` for the left
-/// finger carrier, `athleteLeftIndexDistal` for a segment.
+/// Returns the joint name of a hand helper: `athleteLeftFingers` for a
+/// carrier, `athleteLeftIndexDistal` for a segment.
 #[must_use]
 pub fn helper_joint_name(hand: Side, digit: Option<Digit>, segment: Segment) -> String {
     match digit {
@@ -400,8 +385,7 @@ pub fn helper_joint_name(hand: Side, digit: Option<Digit>, segment: Segment) -> 
     }
 }
 
-/// Every helper slot in skin order: per hand, the finger carrier, then each
-/// digit's three segments.
+/// Returns all helper slots in skin order.
 fn helper_slots() -> impl Iterator<Item = (Side, Option<Digit>, Segment)> {
     Side::BOTH.into_iter().flat_map(|hand| {
         std::iter::once((hand, None, Segment::Carrier)).chain(HELPER_DIGITS.into_iter().flat_map(
@@ -413,116 +397,109 @@ fn helper_slots() -> impl Iterator<Item = (Side, Option<Digit>, Segment)> {
     })
 }
 
-/// A hand helper and its meaning.
+/// A hand helper.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Helper {
-    /// The helper's joint, skin order.
+    /// The joint in skin order.
     pub joint: usize,
-    /// Its hand.
+    /// The hand.
     pub hand: Side,
-    /// Its digit; `None` for the finger carrier.
+    /// The digit, or `None` for the finger carrier.
     pub digit: Option<Digit>,
-    /// Its segment.
+    /// The segment.
     pub segment: Segment,
 }
 
-/// A hand's constants, measured on the saved source in the hand bone's own
-/// space (Blender's convention: +Y along the bone), and read from the hand
-/// joint's glTF `extras`.
+/// The constants of a hand in the space of the hand bone (+Y along the
+/// bone), from the glTF `extras` of the hand joint.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct HandConstants {
-    /// The palm surface landmark that closes on the held equipment.
+    /// The palm landmark that closes on the equipment.
     pub palm_contact: [f64; 3],
-    /// The palm surface's outward normal, unit.
+    /// Unit outward normal of the palm.
     pub palm_normal: [f64; 3],
-    /// Wrist toward the middle knuckle, unit.
+    /// Unit vector from the wrist to the middle knuckle.
     pub long_axis: [f64; 3],
-    /// The axis the fingers curl about, unit and unsigned.
+    /// Unit axis of the finger curl, without a sign.
     pub curl_axis: [f64; 3],
-    /// How far each fingertip reaches past its last joint, metres.
+    /// Length of each fingertip after its last joint in metres.
     pub tip_lengths: PerDigit<f64>,
-    /// Each digit's flesh at the stations the grip closure holds it by.
+    /// The flesh of each digit.
     pub digit_flesh: PerDigit<DigitFlesh>,
 }
 
-/// A digit's flesh, measured on the saved source in the rest pose: metres
-/// from the bone's axis to the skin on the palm side (the bone's local −Z,
-/// toward which the grip closure flexes it), at each station the closure
-/// holds off the held surface.
+/// The flesh of a digit at rest: metres from the bone axis to the palm-side
+/// skin (the bone's local −Z), at each station of the grip closure.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DigitFlesh {
-    /// At the joint at the head of the intermediate bone: a finger's middle
-    /// joint, the thumb's first knuckle.
+    /// At the head of the intermediate bone.
     pub intermediate: f64,
-    /// At the joint at the head of the distal bone: a finger's end joint,
-    /// the thumb's last knuckle.
+    /// At the head of the distal bone.
     pub distal: f64,
-    /// Under the pad, at the fullest point of the distal bone's palm side;
-    /// the closure holds the fingertip there.
+    /// Below the pad, at the fullest point of the distal bone. The closure
+    /// holds the fingertip there.
     pub pad: f64,
 }
 
-/// A foot's constants, measured on the saved source in the foot bone's space,
-/// and read from the foot joint's glTF `extras`.
+/// The constants of a foot in the space of the foot bone, from the glTF
+/// `extras` of the foot joint.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FootConstants {
-    /// The sole landmark that rests on the footplate or pedal.
+    /// The sole landmark that rests on the footplate or the pedal.
     pub sole_contact: [f64; 3],
 }
 
-/// One surface's authored PBR parameters, read from its GLB material.
+/// The PBR parameters of one surface.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SurfaceMaterial {
-    /// The surface role (the material's name).
+    /// The surface role (the material name).
     pub role: MaterialRole,
-    /// Dielectric/metallic blend, 0..1.
+    /// Metalness, 0 to 1.
     pub metalness: f64,
-    /// Microfacet roughness, 0..1.
+    /// Roughness, 0 to 1.
     pub roughness: f64,
 }
 
-/// The loaded and cross-checked athlete.
+/// The athlete after the load and the cross-checks.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Athlete {
-    /// Every skin joint, in the GLB skin's order (the order balsam's `Skin`
-    /// lists them in).
+    /// All skin joints in GLB skin order (the order of balsam's `Skin`).
     pub joints: Vec<Joint>,
-    /// The joint of each semantic role, indexed by [`BoneRole::index`].
+    /// The joint of each role, indexed by [`BoneRole::index`].
     pub bones: [usize; 19],
-    /// The 32 hand helpers, skin order.
+    /// The 32 hand helpers in skin order.
     pub helpers: Vec<Helper>,
-    /// The shoulder half-angle helpers' joints, if the athlete has them.
+    /// The joints of the shoulder half-angle helpers, if present.
     pub shoulder_halves: Option<PerSide<usize>>,
-    /// How many corrective shapes the mesh carries: none, or every one of
-    /// [`frame::CORRECTIVE_NAMES`], in that order.
+    /// The number of corrective shapes: zero, or all of
+    /// [`frame::CORRECTIVE_NAMES`].
     pub corrective_shapes: usize,
-    /// Each corrective shape's key, in [`frame::CORRECTIVE_NAMES`] order, if
-    /// the mesh has the shapes: the rotation, relative to its parent, of
-    /// the joint the shape corrects (the forearm for an elbow, the lower
-    /// leg for a knee, the hand for a wrist, the upper arm for a shoulder)
-    /// at the pose the shape is whole at, quaternion `x, y, z, w`.
+    /// The key of each corrective shape, if present: the rotation of the
+    /// corrected joint relative to its parent at full weight, quaternion
+    /// `x, y, z, w`. The joint is the forearm (elbow), the lower leg (knee),
+    /// the hand (wrist) or the upper arm (shoulder).
     pub corrective_keys: Option<[[f64; 4]; frame::CORRECTIVE_COUNT]>,
-    /// Each hand's measured constants.
+    /// Hand constants.
     pub hands: PerSide<HandConstants>,
-    /// Each foot's measured constants.
+    /// Foot constants.
     pub feet: PerSide<FootConstants>,
-    /// The eight surfaces, GLB material order.
+    /// The eight surfaces in GLB material order.
     pub materials: Vec<SurfaceMaterial>,
     /// The SkiErg's reference strokes.
     pub skierg_stroke: StrokeClips,
 }
 
 impl Athlete {
-    /// The joint that plays `role`.
+    /// Returns the joint of `role`.
     #[must_use]
     pub const fn joint(&self, role: BoneRole) -> usize {
         self.bones[role.index()]
     }
 
-    /// The joint of a hand helper, if the athlete has it.
+    /// Returns the joint of a hand helper.
     #[must_use]
     pub fn helper(&self, hand: Side, digit: Option<Digit>, segment: Segment) -> Option<usize> {
         self.helpers
@@ -531,26 +508,24 @@ impl Athlete {
             .map(|h| h.joint)
     }
 
-    /// A joint by its GLB name.
+    /// Returns the joint with a GLB name.
     #[must_use]
     pub fn joint_index(&self, name: &str) -> Option<usize> {
         self.joints.iter().position(|joint| joint.name == name)
     }
 
-    /// The material parameters of `role`.
+    /// Returns the material parameters of `role`.
     #[must_use]
     pub fn material(&self, role: MaterialRole) -> Option<&SurfaceMaterial> {
         self.materials.iter().find(|m| m.role == role)
     }
 }
 
-/// Read the athlete from its GLB: the skeleton, the materials, the joints
-/// that play each role and the measured constants, each checked against the
-/// others.
+/// Reads the athlete from its GLB and examines each part against the others.
 ///
 /// # Errors
-/// Any decode failure or disagreement, naming the bone, helper, constant or
-/// GLB part involved.
+/// Returns an error for a decode failure or a disagreement. The error names
+/// the bone, the helper, the constant or the GLB part.
 pub fn read_athlete(glb: &[u8]) -> Result<Athlete, AthleteError> {
     let glb = read(glb)?;
     let nodes = glb.nodes()?;
@@ -597,8 +572,6 @@ pub fn read_athlete(glb: &[u8]) -> Result<Athlete, AthleteError> {
     })
 }
 
-/// The constants measured on the joint that plays `role`, read from its
-/// glTF `extras`.
 fn measured<T: serde::de::DeserializeOwned>(
     nodes: &[Node],
     role: BoneRole,
@@ -617,8 +590,7 @@ fn measured<T: serde::de::DeserializeOwned>(
     })
 }
 
-/// The bone roles: each joint exists/// The bone roles: each role's joint exists and has the parent its role's
-/// parent plays.
+/// Reads the bone roles. The parent of each joint must have the parent role.
 fn read_bones(joints: &[Joint]) -> Result<[usize; 19], AthleteError> {
     let mut bones = [0; 19];
     for role in BoneRole::ALL {
@@ -645,8 +617,7 @@ fn read_bones(joints: &[Joint]) -> Result<[usize; 19], AthleteError> {
     Ok(bones)
 }
 
-/// The helpers: one carrier and five three-segment digits per hand, each
-/// under the joint its segment hangs from.
+/// Reads the helpers. Each must be below the joint that holds its segment.
 fn read_helpers(joints: &[Joint], bones: &[usize; 19]) -> Result<Vec<Helper>, AthleteError> {
     let mut helpers = Vec::with_capacity(HELPER_COUNT);
     for (hand, digit, segment) in helper_slots() {
@@ -692,21 +663,20 @@ fn read_helpers(joints: &[Joint], bones: &[usize; 19]) -> Result<Vec<Helper>, At
     Ok(helpers)
 }
 
-/// The name of a shoulder half-angle helper's joint,
-/// `athleteLeftShoulderHalf`.
+/// Returns the joint name of a shoulder half-angle helper
+/// (`athleteLeftShoulderHalf`).
 #[must_use]
 pub fn shoulder_half_joint_name(side: Side) -> String {
     format!("{JOINT_PREFIX}{side:?}ShoulderHalf")
 }
 
-/// How far a shoulder helper's rest transform may differ from its upper
-/// arm's, per component: metres of translation and quaternion components.
+/// Tolerance of the rest transform of a shoulder helper against its upper
+/// arm, for each component.
 const SHOULDER_HALF_REST_TOLERANCE: f64 = 1e-5;
 
-/// The shoulder half-angle helpers: both or neither. Each hangs from its
-/// side's clavicle and rests where its upper arm does, turned as it is, so
-/// that half the upper arm's rotation from rest is a rotation from the
-/// helper's own rest.
+/// Reads the shoulder half-angle helpers: the two or none. Each is below its
+/// clavicle and has the rest transform of its upper arm, thus half of the
+/// arm's rotation from rest is a rotation from the helper's rest.
 fn read_shoulder_halves(
     joints: &[Joint],
     bones: &[usize; 19],
@@ -817,8 +787,7 @@ fn skin_error(message: impl Into<String>) -> AthleteError {
     AthleteError::Skin(message.into())
 }
 
-/// The one mesh sits on one node, which skin 0 deforms: the skin and
-/// surfaces read below are those of a skinned mesh, never an unskinned one.
+/// Makes sure that one node holds the mesh and that skin 0 deforms it.
 fn check_mesh_node(nodes: &[Node]) -> Result<(), AthleteError> {
     let mut meshed = nodes.iter().filter(|node| node.mesh.is_some());
     match (meshed.next(), meshed.next()) {
@@ -831,8 +800,8 @@ fn check_mesh_node(nodes: &[Node]) -> Result<(), AthleteError> {
     }
 }
 
-/// Skin 0's joints in order, with parents remapped into joint indices, rigid
-/// rest transforms, and inverse binds that invert the rest world transforms.
+/// Reads the joints of skin 0. The rest transforms must be rigid, and the
+/// inverse binds must invert the rest world transforms.
 fn read_skin(glb: &Glb, nodes: &[Node]) -> Result<Vec<Joint>, AthleteError> {
     let skins: Vec<gltf::Skin<'_>> = glb.document.skins().collect();
     let [skin] = skins.as_slice() else {
@@ -890,7 +859,7 @@ fn read_skin(glb: &Glb, nodes: &[Node]) -> Result<Vec<Joint>, AthleteError> {
         }
         joints.push(Joint {
             name: node.name.clone(),
-            // A parent outside the skin (the armature root) makes a root joint.
+            // A parent out of the skin (the armature root) gives a root joint.
             parent: node.parent.and_then(|parent| node_to_joint[parent]),
             translation: node.translation.unwrap_or([0.0; 3]),
             rotation,
@@ -903,9 +872,8 @@ fn read_skin(glb: &Glb, nodes: &[Node]) -> Result<Vec<Joint>, AthleteError> {
             "skin has {roots} root joints, expected 1"
         )));
     }
-    // The nodes above the root joint (the armature root) are dropped from
-    // the hierarchy, so they must move nothing: an offset there would move
-    // every rest transform the inverse binds are checked against.
+    // The nodes above the root joint must be identity transforms. An offset
+    // there moves all rest transforms of the inverse-bind check.
     for (joint, &node) in joint_nodes.iter().enumerate() {
         if joints[joint].parent.is_some() {
             continue;
@@ -930,11 +898,10 @@ fn read_skin(glb: &Glb, nodes: &[Node]) -> Result<Vec<Joint>, AthleteError> {
     Ok(joints)
 }
 
-/// Each inverse bind times its joint's rest world matrix must be the identity:
-/// the skin was bound in the rest pose the GLB stores.
+/// Makes sure that each inverse bind times the rest world matrix of its
+/// joint is the identity.
 fn check_inverse_binds(joints: &[Joint]) -> Result<(), AthleteError> {
-    // Compose parent before child: each pass settles every joint whose
-    // parent is settled, so a tree takes at most its depth in passes.
+    // Each pass resolves the joints with a resolved parent.
     let mut world: Vec<Option<[f64; 16]>> = vec![None; joints.len()];
     loop {
         let mut progressed = false;
@@ -959,8 +926,7 @@ fn check_inverse_binds(joints: &[Joint]) -> Result<(), AthleteError> {
     for (joint, matrix) in joints.iter().zip(&world) {
         let matrix = matrix.ok_or_else(|| skin_error("skin hierarchy has a cycle"))?;
         let product = mat4_mul(&matrix, &joint.inverse_bind);
-        // A NaN entry must fail, so the worst entry is found without
-        // `f64::max`, which drops NaN.
+        // `f64::max` drops NaN, and a NaN entry must fail.
         let error = (0..16)
             .map(|i| (product[i] - if i % 5 == 0 { 1.0 } else { 0.0 }).abs())
             .fold(
@@ -977,7 +943,7 @@ fn check_inverse_binds(joints: &[Joint]) -> Result<(), AthleteError> {
     Ok(())
 }
 
-/// A column-major 4×4 matrix from a translation and a unit quaternion.
+/// Returns a column-major matrix from a translation and a unit quaternion.
 fn trs(translation: [f64; 3], rotation: [f64; 4]) -> [f64; 16] {
     let [qx, qy, qz, qw] = rotation;
     [
@@ -1000,18 +966,16 @@ fn trs(translation: [f64; 3], rotation: [f64; 4]) -> [f64; 16] {
     ]
 }
 
-/// The surfaces: one mesh of one primitive per athlete material role and
-/// one per outfit region ([`OUTFIT_REGIONS`], ADR 0026), which has no PBR
-/// values of its own to return: ordinary skinned triangles under the ceiling whose indices name its
-/// vertices, and per vertex four normalised weights on joints of the skin's
-/// `joint_count`. Its animations are the strokes' ([`StrokeClips`]).
+/// Reads the surfaces: one mesh with one primitive of skinned triangles for
+/// each material role and each outfit region ([`OUTFIT_REGIONS`],
+/// ADR 0026), with valid indices and four normalised weights for each
+/// vertex. A region has no PBR values. The animations are the strokes
+/// ([`StrokeClips`]).
 ///
-/// Also returned: how many corrective shapes the mesh carries. The mesh
-/// names its morph targets (`extras.targetNames`, which Blender writes):
-/// none, or [`frame::CORRECTIVE_NAMES`] in order. Every primitive then
-/// carries every shape, each a `float32` position delta per vertex and
-/// nothing else, dense or sparse, inside its data, finite and at most
-/// [`CORRECTIVE_LIMIT`] long, and the shapes rest at weight 0.
+/// Also returns the number of corrective shapes and their keys. The mesh
+/// names its morph targets in `extras.targetNames`: none, or
+/// [`frame::CORRECTIVE_NAMES`]. Each shape is one `float32` position delta
+/// for each vertex, not longer than [`CORRECTIVE_LIMIT`], at rest weight 0.
 fn read_surfaces(
     glb: &Glb,
     joint_count: usize,
@@ -1059,7 +1023,7 @@ fn read_surfaces(
             return Err(skin_error(format!("material {name} appears twice")));
         }
         let pbr = material.pbr_metallic_roughness();
-        // glTF's default for an absent factor, 1.0, is the crate's.
+        // The crate supplies the glTF default, 1.0, for an absent factor.
         let factor = |key: &str, value: f32| {
             Some(f64::from(value))
                 .filter(|v| (0.0..=1.0).contains(v))
@@ -1141,7 +1105,7 @@ fn read_surfaces(
                 "primitive's index {past} is past its {vertices} vertices"
             )));
         }
-        // Counted as each primitive is read, so the sum stays bounded.
+        // The count has a limit while the loop reads the primitives.
         triangles += indices.len() as u64 / 3;
         if triangles > TRIANGLE_CEILING {
             return Err(skin_error(format!(
@@ -1184,9 +1148,8 @@ fn read_surfaces(
     Ok((surfaces, shapes, keys))
 }
 
-/// Read one corrective shape's position deltas, whose count the caller has
-/// matched to the primitive's vertices: every one inside the shape's data,
-/// finite and within [`CORRECTIVE_LIMIT`].
+/// Examines the position deltas of one corrective shape. Each must be in
+/// the data of the shape, finite and in [`CORRECTIVE_LIMIT`].
 fn check_deltas(glb: &Glb, moved: &gltf::Accessor<'_>) -> Result<(), AthleteError> {
     let fail = |reason: String| {
         skin_error(format!(
@@ -1213,27 +1176,25 @@ fn check_deltas(glb: &Glb, moved: &gltf::Accessor<'_>) -> Result<(), AthleteErro
 
 type CorrectiveKeys = [[f64; 4]; frame::CORRECTIVE_COUNT];
 
-/// One vertex that some corrective shapes move: where it rests, how far they
-/// move it together at weight 1, and the skin's joints that carry it.
+/// One vertex that corrective shapes move.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShapeVertex {
-    /// Its rest position in the mesh.
+    /// Rest position in the mesh.
     pub position: [f64; 3],
-    /// The shapes' summed move at weight 1.
+    /// Sum of the moves of the shapes at weight 1.
     pub delta: [f64; 3],
-    /// The skin's joints that carry it.
+    /// Skin joints.
     pub joints: [u32; 4],
-    /// Their weights, which sum to 1.
+    /// Joint weights. Their sum is 1.
     pub weights: [f64; 4],
 }
 
-/// The vertices that the corrective shapes `shapes` move, in an athlete GLB.
-/// The capture gate projects them to say where forcing those shapes may
-/// change the picture.
+/// Returns the vertices that the corrective shapes `shapes` move. The
+/// capture gate projects them.
 ///
 /// # Errors
-/// As [`read_athlete`] refuses the GLB, or if `shapes` reaches past the
-/// athlete's corrective shapes.
+/// Returns the errors of [`read_athlete`], or an error if `shapes` is out of
+/// range.
 pub fn shape_vertices(
     glb: &[u8],
     shapes: std::ops::Range<usize>,
@@ -1247,7 +1208,7 @@ pub fn shape_vertices(
     let glb = read(glb)?;
     let mesh = glb.mesh(0).ok_or_else(|| skin_error("has no mesh"))?;
     let mut vertices = Vec::new();
-    // `read_athlete` has checked every accessor read here.
+    // `read_athlete` examined each accessor that this loop reads.
     for primitive in mesh.primitives() {
         let floats = |semantic: Semantic| {
             let at = primitive
@@ -1295,14 +1256,13 @@ pub fn shape_vertices(
     Ok(vertices)
 }
 
-/// How far a key's quaternion may be from unit length: it is written as
-/// decimal text from `float64`.
+/// Tolerance of the unit length of a key quaternion. The exporter writes a
+/// key as decimal text from `float64`.
 const KEY_UNIT_TOLERANCE: f64 = 1e-9;
 
-/// The number of corrective shapes `mesh` names: none, or all of
-/// [`frame::CORRECTIVE_NAMES`] in order, resting at weight 0. With the
-/// shapes come their keys (`extras.correctiveKeys`), one unit quaternion a
-/// shape; without them there are none.
+/// Returns the number of corrective shapes that `mesh` names, and their
+/// keys (`extras.correctiveKeys`, one unit quaternion for each shape). The
+/// shapes and the keys are present together or absent together.
 fn corrective_shapes(
     mesh: &gltf::Mesh<'_>,
 ) -> Result<(usize, Option<CorrectiveKeys>), AthleteError> {
@@ -1347,8 +1307,8 @@ fn corrective_shapes(
     Ok((names.len(), keys))
 }
 
-/// Read accessor `accessor`: dense, tightly packed, inside its buffer view,
-/// the view inside the binary chunk, of a type the athlete uses.
+/// Reads an accessor. It must be dense and tightly packed, in its buffer
+/// view and in the binary chunk, with a type that the athlete uses.
 fn accessor<'a>(
     glb: &'a Glb,
     accessor: &gltf::Accessor<'_>,
@@ -1377,7 +1337,7 @@ fn accessor<'a>(
     })
 }
 
-/// A dense `float32` accessor: its values and components per element.
+/// Reads a dense `float32` accessor: the values and the element width.
 fn read_floats(
     glb: &Glb,
     at: &gltf::Accessor<'_>,
@@ -1393,8 +1353,8 @@ fn read_floats(
     Ok((values, read.width()))
 }
 
-/// A dense unsigned integer accessor (indices, joints): its values and
-/// components per element.
+/// Reads a dense unsigned integer accessor: the values and the element
+/// width.
 fn read_uints(
     glb: &Glb,
     at: &gltf::Accessor<'_>,
@@ -1422,9 +1382,8 @@ mod tests {
         .expect("the athlete GLB")
     }
 
-    /// The vertices the gate's probe projects: the shoulder shapes (the
-    /// seventh and eighth) move the upper sleeves beside both shoulders, above the
-    /// chest's height on an athlete standing over 1.8 m at rest.
+    /// The shoulder shapes (the seventh and the eighth) move the upper
+    /// sleeves adjacent to the two shoulders, above chest height.
     #[test]
     fn the_shoulder_shapes_move_vertices_beside_both_shoulders() {
         let glb = committed();
@@ -1439,9 +1398,9 @@ mod tests {
         assert!(shape_vertices(&glb, 7..9).is_err(), "a ninth shape");
     }
 
-    /// The shapes are sparse accessors. One that claims more substitutions
-    /// than its views hold, or an index past the mesh, is an error: the
-    /// reader checks both before it reads.
+    /// The reader rejects a sparse shape with more substitutions than its
+    /// views hold, or with an index out of the mesh, before it reads the
+    /// data.
     #[test]
     fn a_shape_that_reaches_past_its_data_is_refused() {
         let refused = |glb: Vec<u8>| {
@@ -1460,8 +1419,7 @@ mod tests {
             let at = shoulder(json);
             json["accessors"][at]["sparse"]["count"] = serde_json::json!(1_000_000_000);
         }));
-        // The first index's bytes, taken from the positions: far past the
-        // mesh.
+        // The bytes of the first index come from the positions.
         refused(with_json(|json| {
             let at = shoulder(json);
             let positions = &json["meshes"][0]["primitives"][0]["attributes"]["POSITION"];
@@ -1498,25 +1456,24 @@ mod tests {
         for role in MATERIAL_ROLES {
             assert!(athlete.material(role).is_some(), "{role:?}");
         }
-        // The measured right hand: +Y along the bone, palm facing -Z.
+        // The right hand: +Y along the bone, the palm faces -Z.
         let hand = athlete.hands.get(Side::Right);
         assert_eq!(hand.long_axis, [0.0, 1.0, 0.0]);
         assert_eq!(hand.palm_normal, [0.0, 0.0, -1.0]);
         assert!(hand.palm_contact[1] > 0.05 && hand.palm_contact[1] < 0.1);
     }
 
-    /// The committed GLB with its JSON chunk edited.
     fn with_json(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
         with_chunks(|json, _| edit(json))
     }
 
-    /// The committed GLB with its JSON and binary chunks edited. The one
-    /// buffer's length follows the binary chunk's.
+    /// The length of the one buffer follows the binary chunk.
     fn with_chunks(edit: impl FnOnce(&mut Value, &mut Vec<u8>)) -> Vec<u8> {
         let glb = committed();
         let length = u32::from_le_bytes(glb[12..16].try_into().expect("chunk length")) as usize;
         let mut json: Value = serde_json::from_slice(&glb[20..20 + length]).expect("JSON chunk");
-        // After the JSON chunk: the binary chunk's length, type and bytes.
+        // After the JSON chunk: the length, type and bytes of the binary
+        // chunk.
         let mut bin = glb[28 + length..].to_vec();
         edit(&mut json, &mut bin);
         bin.resize(bin.len().next_multiple_of(4), 0);
@@ -1538,7 +1495,6 @@ mod tests {
         out
     }
 
-    /// The committed GLB with the node called `name` edited.
     fn with_node(name: &str, edit: impl FnOnce(&mut Value)) -> Vec<u8> {
         with_json(|json| {
             let node = json["nodes"]
@@ -1551,7 +1507,6 @@ mod tests {
         })
     }
 
-    /// The committed GLB with the nodes called `a` and `b` swapping names.
     fn swapped(a: &str, b: &str) -> Vec<u8> {
         with_json(|json| {
             for node in json["nodes"].as_array_mut().expect("nodes") {
@@ -1564,7 +1519,6 @@ mod tests {
         })
     }
 
-    /// The committed GLB with element `element` of accessor `at` overwritten.
     fn with_element(at: usize, element: usize, bytes: &[u8]) -> Vec<u8> {
         let mut glb = committed();
         let length = u32::from_le_bytes(glb[12..16].try_into().expect("chunk length")) as usize;
@@ -1596,8 +1550,8 @@ mod tests {
         }
     }
 
-    /// A hand that takes the hips as its child gives them two parents, and
-    /// one that takes the armature root closes a cycle.
+    /// A hand with the hips as its child gives the hips two parents. A hand
+    /// with the armature root as its child makes a cycle.
     #[test]
     fn a_node_graph_that_is_not_a_forest_is_refused() {
         let json = json_of(&committed());
@@ -1661,7 +1615,7 @@ mod tests {
 
     #[test]
     fn a_role_is_refused_when_its_joint_drifts() {
-        // Two roles swapped: each joint's parent is then the wrong role's.
+        // Two roles swapped.
         assert!(matches!(
             read_athlete(&swapped("athleteSpine", "athleteChest")),
             Err(AthleteError::Bone { .. })
@@ -1670,7 +1624,7 @@ mod tests {
             read_athlete(&with_node("athleteNeck", |n| n["name"] = "athleteNose".into())),
             Err(AthleteError::Bone { .. })
         ));
-        // A segment under the wrong joint of its chain.
+        // A segment below the wrong joint of its chain.
         assert!(matches!(
             read_athlete(&swapped(
                 "athleteLeftIndexIntermediate",
@@ -1700,7 +1654,7 @@ mod tests {
         assert!(measurement(refused("athleteRightHand", &|e| {
             e["tipLengths"]["pinky"] = 0.5.into();
         })));
-        // Flesh outside the exporter's bounds, either way, or not a number.
+        // Flesh out of the exporter's range, or not a number.
         for value in [0.5, 0.001, -0.01] {
             assert!(measurement(refused("athleteLeftHand", &|e| {
                 e["digitFlesh"]["ring"]["pad"] = value.into();
@@ -1709,7 +1663,7 @@ mod tests {
         assert!(measurement(refused("athleteLeftHand", &|e| {
             e["digitFlesh"]["thumb"]["distal"] = Value::Null;
         })));
-        // A station the closure does not hold.
+        // A station that the closure does not hold.
         assert!(measurement(refused("athleteRightHand", &|e| {
             e["digitFlesh"]["index"]["proximal"] = 0.01.into();
         })));
@@ -1764,13 +1718,13 @@ mod tests {
     fn the_glb_carries_the_reference_strokes() {
         let athlete = read_athlete(&committed()).expect("the committed athlete");
         let clips = athlete.skierg_stroke.clips();
-        // `tools/blender/skierg_stroke.py`'s `CLIPS`, in rising distance.
+        // The `CLIPS` of `tools/blender/skierg_stroke.py`.
         let meters: Vec<f64> = clips
             .iter()
             .map(crate::replay::stroke_clip::StrokeClip::meters)
             .collect();
         assert_eq!(meters, [5.7, 6.5, 8.0, 9.4]);
-        // One cycle of 120 frames and the closing one.
+        // One cycle of 120 frames, and the frame that closes it.
         assert!(clips.iter().all(|clip| clip.len() == 121));
     }
 
@@ -1864,7 +1818,6 @@ mod tests {
     fn the_rest_transforms_compose_to_the_inverse_binds() {
         let athlete = read_athlete(&committed()).expect("athlete");
         let mut joints = athlete.joints;
-        // Move one joint's rest: its binding no longer matches the GLB's skin.
         let forearm = athlete.bones[BoneRole::LeftForearm.index()];
         joints[forearm].translation[1] += 0.01;
         assert!(matches!(
@@ -1873,7 +1826,6 @@ mod tests {
         ));
     }
 
-    /// A new tightly packed buffer view holding `bytes`.
     fn add_view(json: &mut Value, bin: &mut Vec<u8>, bytes: &[u8]) -> usize {
         bin.resize(bin.len().next_multiple_of(4), 0);
         let view = serde_json::json!({
@@ -1901,7 +1853,7 @@ mod tests {
             .collect()
     }
 
-    /// A dense delta of `count` vertices, whose first moves by `first`.
+    /// A dense delta of `count` vertices. The first vertex moves by `first`.
     fn add_dense(json: &mut Value, bin: &mut Vec<u8>, count: usize, first: [f32; 3]) -> usize {
         let mut deltas = vec![[0.0; 3]; count];
         deltas[0] = first;
@@ -1914,8 +1866,8 @@ mod tests {
         )
     }
 
-    /// A sparse delta of `count` vertices, as Blender writes a shape: no
-    /// buffer view of its own, and the `moved` vertices' indices and deltas.
+    /// A sparse delta of `count` vertices, as Blender writes a shape,
+    /// without a buffer view of its own.
     fn add_sparse(
         json: &mut Value,
         bin: &mut Vec<u8>,
@@ -1939,7 +1891,6 @@ mod tests {
         )
     }
 
-    /// The vertex count of primitive `at`.
     fn vertices_of(json: &Value, at: usize) -> usize {
         let positions = &json["meshes"][0]["primitives"][at]["attributes"]["POSITION"];
         let positions = usize::try_from(positions.as_u64().expect("positions")).expect("small");
@@ -1949,14 +1900,14 @@ mod tests {
         usize::try_from(count).expect("small")
     }
 
-    /// The first primitive's first shape, as [`with_shapes`] made it.
+    /// The first shape of the first primitive from [`with_shapes`].
     fn own(json: &mut Value) -> Value {
         json["meshes"][0]["primitives"][0]["targets"][0].clone()
     }
 
-    /// The committed athlete with every corrective shape on every
-    /// primitive, each moving one vertex by 2 mm; `first` replaces the first
-    /// primitive's first shape.
+    /// The committed athlete with all corrective shapes on all primitives.
+    /// Each shape moves one vertex by 2 mm. `first` replaces the first shape
+    /// of the first primitive.
     fn with_shapes_in(first: impl FnOnce(&mut Value, &mut Vec<u8>) -> Value) -> Vec<u8> {
         with_chunks(|json, bin| {
             json["meshes"][0]["extras"] = serde_json::json!({
@@ -1985,7 +1936,6 @@ mod tests {
         with_shapes_in(|json, _| first(json))
     }
 
-    /// Shapes whose first moves a vertex by `delta`, stored dense or sparse.
     fn with_delta(delta: [f32; 3], sparse: bool) -> Vec<u8> {
         with_shapes_in(|json, bin| {
             let count = vertices_of(json, 0);
@@ -1998,7 +1948,6 @@ mod tests {
         })
     }
 
-    /// Shapes whose first is a sparse delta of two vertices, then edited.
     fn with_sparse_edit(moved: [u16; 2], edit: impl FnOnce(&mut Value)) -> Vec<u8> {
         with_shapes_in(|json, bin| {
             let count = vertices_of(json, 0);
@@ -2009,7 +1958,6 @@ mod tests {
         })
     }
 
-    /// Shapes whose first is a dense delta, then it and its view edited.
     fn with_dense_edit(edit: impl FnOnce(&mut Value, usize)) -> Vec<u8> {
         with_shapes_in(|json, bin| {
             let count = vertices_of(json, 0);
@@ -2026,7 +1974,7 @@ mod tests {
     fn a_corrective_shape_stays_inside_its_data() {
         let past = "reaches past its data";
         read_athlete(&with_dense_edit(|_, _| ())).expect("the dense fixture");
-        // A view shorter than the delta, and one past the binary chunk.
+        // A view shorter than the delta, and a view out of the binary chunk.
         refused_with(
             &with_dense_edit(|json, view| json["bufferViews"][view]["byteLength"] = 12.into()),
             past,
@@ -2038,8 +1986,8 @@ mod tests {
             past,
         );
         read_athlete(&with_sparse_edit([1, 2], |_| ())).expect("the sparse fixture");
-        // More substitutions than the views hold, offsets past them, an index
-        // past the mesh, and indices that do not increase.
+        // More substitutions than the views hold, offsets out of the views,
+        // an index out of the mesh, and indices that do not increase.
         for broken in [
             with_sparse_edit([1, 2], |a| a["sparse"]["count"] = 3.into()),
             with_sparse_edit([1, 2], |a| a["sparse"]["indices"]["byteOffset"] = 2.into()),
@@ -2050,8 +1998,7 @@ mod tests {
         ] {
             refused_with(&broken, past);
         }
-        // `float32` indices are the schema's to refuse, before `gltf` reads
-        // their type.
+        // The schema rejects `float32` indices before `gltf` reads the type.
         let typed = with_sparse_edit([1, 2], |a| {
             a["sparse"]["indices"]["componentType"] = 5126.into();
         });
@@ -2066,7 +2013,7 @@ mod tests {
                 own(json)
             })
         };
-        // A stray entry beside the eight names is not dropped.
+        // An unwanted entry after the eight names.
         for stray in [
             Value::Null,
             1.into(),
@@ -2160,7 +2107,7 @@ mod tests {
 
     #[test]
     fn the_corrective_shapes_come_whole_named_and_at_rest() {
-        // Another order is another meaning for the frame's weights.
+        // A different order changes the meaning of the frame's weights.
         let mut swapped = json_of(&with_shapes(own));
         let names = swapped["meshes"][0]["extras"]["targetNames"]
             .as_array_mut()
@@ -2182,18 +2129,18 @@ mod tests {
             shape
         });
         refused_with(&with_normals, "not one float32 position delta per vertex");
-        // A shape of another primitive's vertex count.
+        // A shape with the vertex count of a different primitive.
         let miscounted =
             with_shapes(|json| json["meshes"][0]["primitives"][1]["targets"][0].clone());
         refused_with(&miscounted, "not one float32 position delta per vertex");
-        // A shape left on.
+        // A shape with a rest weight that is not 0.
         let left_on = with_shapes(|json| {
             let shape = own(json);
             json["meshes"][0]["weights"][3] = serde_json::json!(0.5);
             shape
         });
         refused_with(&left_on, "do not rest at weight 0");
-        // Shapes on some primitives only, and shapes nobody named.
+        // Shapes on only some primitives, and shapes without names.
         let partial = with_shapes(|json| {
             json["meshes"][0]["primitives"][2]
                 .as_object_mut()
@@ -2212,8 +2159,8 @@ mod tests {
         refused_with(&unnamed, "each primitive with every corrective shape");
     }
 
-    /// The committed skeleton with a shoulder helper a side, as the exporter
-    /// would write it: under the clavicle, resting on the upper arm.
+    /// The committed skeleton with a shoulder helper on each side, as the
+    /// exporter writes it.
     fn with_shoulder_halves(athlete: &Athlete) -> Vec<Joint> {
         let mut joints = athlete.joints.clone();
         for side in Side::BOTH {
@@ -2232,8 +2179,7 @@ mod tests {
             shoulder_half_joint_name(Side::Left),
             "athleteLeftShoulderHalf"
         );
-        // The committed skeleton without its helpers: under other names,
-        // they are not looked for.
+        // The reader does not look for helpers with different names.
         let halves = athlete.shoulder_halves.expect("the shoulder helpers");
         for side in Side::BOTH {
             athlete.joints[*halves.get(side)].name = format!("spare{side:?}");
@@ -2251,19 +2197,19 @@ mod tests {
                 right: count - 1
             }))
         );
-        // One without the other.
+        // One helper without the other.
         assert!(matches!(
             read_shoulder_halves(&joints[..count - 1], &athlete.bones),
             Err(AthleteError::Skin(_))
         ));
-        // Under the upper arm, it would turn with it in full.
+        // Below the upper arm, the helper turns the full angle with it.
         let mut wrong_parent = joints.clone();
         wrong_parent[count - 2].parent = Some(athlete.joint(BoneRole::LeftUpperArm));
         assert!(matches!(
             read_shoulder_halves(&wrong_parent, &athlete.bones),
             Err(AthleteError::Helper { reason, .. }) if reason.contains("expected athleteLeftClavicle")
         ));
-        // Off the upper arm's rest by more than the tolerance (1e-5).
+        // The rest is more than the tolerance (1e-5) from the upper arm.
         let mut moved = joints;
         moved[count - 1].translation[0] += 1e-4;
         assert!(matches!(

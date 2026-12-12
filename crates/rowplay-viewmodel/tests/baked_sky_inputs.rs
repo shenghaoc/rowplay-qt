@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The baked SkiErg and BikeErg skies (issue #67, ADR 0016) were generated
-//! from this crate's palette: `tools/blender/sport_skies.py` holds the
-//! inputs Qt's `ProceduralSkyTextureData` would take at run time, and
-//! `tools/blender/build_all.py` records them in the authored pack's
-//! `MANIFEST.json`. This test fails when the palette and the recorded inputs
-//! disagree, which means the committed skies are stale: regenerate them with
-//! `cargo xtask blender sport-skies` (tools/blender/README.md).
+//! The baked SkiErg and BikeErg skies must agree with the palette of this
+//! crate (ADR 0016). `tools/blender/build_all.py` records the sky inputs
+//! in the `MANIFEST.json` of the authored pack. If this test fails,
+//! generate the skies again with `cargo xtask blender sport-skies`
+//! (`tools/blender/README.md`).
 
 #![warn(clippy::shadow_unrelated)]
 
@@ -52,8 +50,8 @@ fn the_baked_sport_skies_match_the_palette() {
         );
         assert_eq!(sky["ground"].as_str(), Some(colors.ground), "{name} ground");
         assert_eq!(sky["sun"].as_str(), Some(colors.sun), "{name} sun");
-        // The replay handed Qt these as f32; the manifest records each
-        // f32's shortest decimal, which reads back to the same f32.
+        // The manifest records the shortest decimal of each f32, which reads
+        // back as the same f32.
         #[allow(clippy::cast_possible_truncation)]
         let latitude = sky["sunLatitude"].as_f64().expect("sunLatitude") as f32;
         #[allow(clippy::cast_possible_truncation)]

@@ -1,42 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Posing the modelled athlete (ADR 0022).
+//! The pose of the modelled athlete (ADR 0022).
 //!
-//! The SkiErg is posed from its reference strokes, with IK for its
-//! contacts (`stroke`, ADR 0022's amendment of 2026-12-10). The RowErg and
-//! the BikeErg sample no clip: the step's rig pose
-//! ([`rowplay_core::replay::rig_pose`]) says where the pelvis, hands and
-//! feet go ([`rig_targets`](crate::replay::pose::rig_targets)) and how the trunk and feet are held
-//! ([`BodyPose`]), and this module poses the athlete's own skeleton from
-//! that through its bone roles:
+//! The SkiErg pose comes from its reference strokes, with IK for its
+//! contacts (`stroke`). For the RowErg and the BikeErg, the rig pose of the
+//! step gives the contact targets and the attitudes ([`BodyPose`]).
+//! `docs/athlete.md`, "RowErg and BikeErg", gives the steps of the solve.
 //!
-//! 1. **The trunk.** Each trunk bone keeps its rest orientation, turned by
-//!    its segment's attitude: the hips by the pelvis, the chest by the
-//!    torso and the spine half-way between the two, so the trunk bends
-//!    over both spine joints instead of folding at one; the clavicles by
-//!    the torso and the shoulder girdle, the neck and the head by the
-//!    torso and their own attitudes. The hips land on the pelvis target.
-//!    On the BikeErg the trunk then hinges forward at the hips when the
-//!    athlete's arms are too short for the bar ([`BIKE_REFERENCE_EXTENSION`]).
-//! 2. **The legs and the arms.** Each closes on its contact with an
-//!    analytic two-bone solve (`solve_limb`). The elbow or knee flexes
-//!    about its own hinge, read from the rest skeleton, inside its normal
-//!    range ([`ELBOW_FLEXION`], [`KNEE_FLEXION`]); a pole says which way
-//!    the joint points; the hand or foot keeps the world orientation its
-//!    contact asks for, so the solve aims the terminal joint's origin and
-//!    the contact closes exactly whenever it is in reach. On the BikeErg the
-//!    elbow's pole turns toward the hood's contact axis until the forearm is
-//!    within 51 degrees of square to it, the figure of the wrist's ulnar
-//!    deviation range ([`WRIST_DEVIATION`]).
-//! 3. **The hands.** Each takes its grip channel's frame and the sport's
-//!    wrist refinements under the wrist budgets, alternating with its arm's
-//!    solve until the two agree. The last step is a solve, so the contact
-//!    closes. The RowErg oar yaw is solved with the arm, so the wrist lands
-//!    on the reach the `armDraw` channel schedules for this athlete's bones
-//!    (the web's arm authority).
-//!
-//! Everything comes from the step's rig pose: the same step gives the same
-//! pose however the replay got there. The solve allocates nothing: the
-//! skeleton it works on is the 19 bones the frame carries.
+//! The pose is a function of the rig pose of the step only. The solve does
+//! not allocate.
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::{GripSurface, HandFrame};
@@ -71,50 +42,37 @@ use super::pose::{
 };
 pub use stroke::{ArmOutcome, ClipArm, StrokePosed, from_isb, isb};
 
-/// The number of bones the solver poses: the frame's semantic joints.
+/// The number of bones that the solver poses.
 const BONES: usize = frame::JOINT_COUNT;
 const IDENTITY: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
 
 pub use rowplay_core::replay::joint_angles::{ELBOW_FLEXION, KNEE_FLEXION, Radians};
 
-/// Which way each elbow points, before the side's sign is applied to `x`:
-/// out, back and a little down. This one value is chosen, not derived (ADR
-/// 0022, item 4). It is Studio's anatomical bend plane `[0.65, −0.22,
-/// −0.70]` (the hint the old clip solver gave its arms) turned by 12.4°:
-/// 10.3° further out and 7.3° less far down. It was found by trial. With Studio's
-/// plane this athlete's RowErg wrist deviated radially past the 20° normal
-/// range on 85 steps of the dense sweep (24.45° at worst); with this one it
-/// stays inside the range on every step (16.77° at worst). The per-step
-/// poles derived from the shoulder, the hand target, the handle and the limb
-/// lengths that were measured either jumped between neighbouring steps or
-/// rolled the forearm past its range; the ADR has their figures.
+/// The direction of each elbow before the sign of the side applies to `x`.
+/// ADR 0022: the bend plane `[0.65, −0.22, −0.70]` turned by 12.4°. It keeps
+/// the radial deviation of the RowErg wrist in the 20° normal range (16.77°
+/// maximum).
 const ARM_POLE: [f64; 3] = [0.80, -0.10, -0.60];
-/// Which way each knee points: out, forward and a little up (Studio's).
+/// The direction of each knee.
 const LEG_POLE: [f64; 3] = [0.12, 0.18, 0.90];
 
-/// How far inside its full reach a limb stays, metres: the web's margin
-/// (`solvePositionTowardTarget`), which keeps the elbow and knee from
-/// locking straight, where the solve would lose its bend plane.
+/// The margin in metres between a limb and its full reach. A straight joint
+/// has no bend plane.
 const REACH_MARGIN: f64 = 0.002;
 
-/// The smallest rest bend a hinge can be read from (half a degree, as its
-/// sine). The athlete's elbows rest at 12.5 degrees and its knees at 5.5.
+/// The sine of the minimum rest bend that gives a hinge (0.5 degrees).
 const MIN_REST_BEND_SINE: f64 = 0.008_726_535_498_373_935;
 
-/// A hand's alternation of orientation and solve has settled when its held
-/// orientation changes by less than this, radians: the contact then moves
-/// by less than a nanometre.
+/// The alternation of a hand stops when its orientation changes by less
+/// than this value in radians.
 const ARM_TOLERANCE: f64 = 1e-10;
-/// A guard, not a schedule: no hand alternates more often than this.
+/// The maximum number of alternations of a hand.
 const ARM_PASS_GUARD: usize = 64;
 
-/// The web hero's arm reach per sport, metres: upper arm plus forearm plus
-/// the distance from the wrist to the sport's grip channel centre, at rest.
-/// The web sizes its motion for that arm. Measured on the hero's skeleton
-/// while it was vendored (the old athlete, removed since; ADR 0022 item 4
-/// and the history of `tests/athlete_body.rs` hold the derivation). None
-/// for the SkiErg: its motion is its reference strokes', authored for this
-/// athlete.
+/// Returns the arm reach of the reference athlete in metres: the upper arm,
+/// the forearm and the distance from the wrist to the grip channel centre.
+/// The reference motion has the size of that arm (ADR 0022). The SkiErg has
+/// none.
 #[must_use]
 pub const fn reference_arm_reach(sport: Sport) -> Option<f64> {
     match sport {
@@ -127,68 +85,57 @@ pub const fn reference_arm_reach(sport: Sport) -> Option<f64> {
 pub const REFERENCE_REACH_ROWER: f64 = 0.801_855_477_285_968_5;
 /// See [`reference_arm_reach`].
 pub const REFERENCE_REACH_BIKE: f64 = 0.806_711_490_900_320_5;
-/// The largest fraction of its reach the web hero uses on the BikeErg bar
-/// over the cycle (shoulder-to-grip distance over reach). The hip hinge
-/// gives the athlete the same arm extension.
+/// The maximum fraction of its reach that the reference athlete uses on the
+/// BikeErg bar. The hip hinge gives the athlete the same arm extension.
 pub const BIKE_REFERENCE_EXTENSION: f64 = 0.978_530_576_426_840_5;
-/// The BikeErg hip hinge's plausibility bound: the torso, hip joint centre
-/// to shoulder joint centre, stays at least this far above the horizontal.
-/// 40 degrees is the lower edge of the "fitness cyclists" range (40 to 50
-/// degrees, hands on the hoods) in Holliday and Swart, "Anthropometrics,
-/// flexibility and training history as determinants for bicycle
-/// configuration", *Sports Medicine and Health Science* 3(2), 2021,
-/// Table 2 (after Pruitt and Matheny 2006), which measures the angle
-/// between those two joint centres.
+/// The minimum angle of the torso (hip centre to shoulder centre) above the
+/// horizontal for the BikeErg hip hinge. Source: Holliday and Swart,
+/// "Anthropometrics, flexibility and training history as determinants for
+/// bicycle configuration", *Sports Medicine and Health Science* 3(2), 2021,
+/// Table 2.
 pub const BIKE_MIN_TORSO_ANGLE: Radians = Radians::from_degrees(40.0);
-/// Half the width of the RowErg tangency ease, square metres of the
-/// squared reach margin ([`ease_tangency`]). At the finish the margin
-/// changes by about 1.3e-3 m² a replay step at 2,000 steps a stroke; over
-/// this half width the oar's yaw then moves at most about a hundredth of a
-/// radian a step, a grip step of about 10 mm on the 0.83 m inboard.
+/// Half of the width of the RowErg tangency ease, in square metres of the
+/// squared reach margin ([`ease_tangency`]). It limits the oar yaw to
+/// approximately 0.01 rad for each replay step at the finish.
 const ROW_TANGENCY_EASE: f64 = 4e-3;
-/// The share of the forearm in the palm's plane over which a tilt relief
-/// fades in ([`tilt_guard`]): none below 0.15 (the forearm within 9° of the
-/// palm's normal), all above 0.45 (27°).
+/// The range of the forearm's share in the palm plane where a tilt relief
+/// fades in ([`tilt_guard`]).
 const TILT_PLANE_SHARE: (f64, f64) = (0.15, 0.45);
-/// Why the athlete's skeleton cannot be posed.
+/// The reason why the solver cannot pose the skeleton.
 #[derive(Debug, Error, PartialEq)]
 pub enum BodyError {
-    /// A bone role names no joint of the skeleton.
+    /// A bone role has no joint.
     #[error("bone {0:?} names no joint of the skeleton")]
     MissingJoint(BoneRole),
-    /// A bone's joint is not the child of its parent role's joint.
+    /// The joint of a bone has the wrong parent.
     #[error("bone {role:?} is not a child of {parent:?} in the skeleton")]
     Hierarchy {
         /// The bone.
         role: BoneRole,
-        /// The role its joint should hang from.
+        /// The role of the correct parent.
         parent: Option<BoneRole>,
     },
     /// A limb bone has no length.
     #[error("bone {0:?} has no length")]
     ZeroLength(BoneRole),
-    /// An elbow or knee is straight at rest, so which way it bends is
-    /// unknown.
+    /// An elbow or a knee is straight at rest, thus it has no hinge.
     #[error("the {0:?} joint is straight at rest, so its hinge is unknown")]
     StraightAtRest(BoneRole),
-    /// The pole's pivot in a hand could not be measured, or the reference
-    /// stroke pivots the pole outside the range the hand allows.
+    /// The pole pivot has no measurement, or a reference stroke is out of
+    /// its range.
     #[error("the pole's pivot: {0}")]
     PolePivot(String),
-    /// A reference stroke's own arm leaves a joint's range at one of its
-    /// samples, as the arm solver measures it.
+    /// The arm of a reference stroke is out of a joint range.
     #[error("the reference strokes leave the arms' ranges: {0}")]
     StrokeRange(String),
-    /// A corrective shape's key cannot drive its weight.
+    /// The key of a corrective shape cannot drive its weight.
     #[error("corrective key {0}")]
     CorrectiveKey(String),
 }
 
-/// Every skin joint's transform relative to its parent, skin order, for a
-/// posed body: the athlete's rest pose, its 19 bones from `posed`, each
-/// hand helper's rotation from the sport's grip tables (one per hand), and
-/// each shoulder helper's from the posed body's deformation block.
-/// This is what the renderer's `Skin` draws.
+/// Returns the transform of each skin joint relative to its parent, in skin
+/// order: the data that the renderer's `Skin` draws. `grips` has one table
+/// for each hand.
 #[must_use]
 pub fn skin_locals(athlete: &Athlete, posed: &BodyPosed, grips: &[GripTable]) -> Vec<JointPose> {
     let mut locals: Vec<JointPose> = athlete
@@ -218,10 +165,10 @@ pub fn skin_locals(athlete: &Athlete, posed: &BodyPosed, grips: &[GripTable]) ->
     locals
 }
 
-/// One bone's transform relative to its parent.
+/// The transform of one bone relative to its parent.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JointPose {
-    /// Translation from the parent joint, metres.
+    /// Translation from the parent joint in metres.
     pub translation: [f64; 3],
     /// Rotation, quaternion `x, y, z, w`.
     pub rotation: [f64; 4],
@@ -234,7 +181,7 @@ impl JointPose {
     };
 }
 
-/// How far each elbow and knee is flexed, from straight.
+/// The flexion of each elbow and knee from straight.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Flexion {
     /// Left and right elbows.
@@ -243,69 +190,62 @@ pub struct Flexion {
     pub knees: [Radians; 2],
 }
 
-/// What the skin takes beyond the 19 bones (ADR 0025): the frame's
-/// deformation block. Each value is a function of the posed bones alone.
+/// The deformation block of the frame (ADR 0025).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Deformation {
-    /// The corrective shapes' weights, 0 to 1, in
+    /// Weights of the corrective shapes, 0 to 1, in
     /// [`frame::CORRECTIVE_NAMES`] order.
     pub correctives: [f64; frame::CORRECTIVE_COUNT],
-    /// Each shoulder half-angle helper's rotation relative to its clavicle
-    /// (left, right), quaternion `x, y, z, w`.
+    /// Rotation of each shoulder helper relative to its clavicle (left,
+    /// right), quaternion `x, y, z, w`.
     pub shoulder_halves: [[f64; 4]; 2],
 }
 
-/// The posed skeleton for one step.
+/// The posed skeleton of one step.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BodyPosed {
-    /// Each bone's transform, in [`BoneRole::ALL`] order (the frame's).
+    /// Bone transforms in [`BoneRole::ALL`] order.
     pub locals: [JointPose; BONES],
-    /// The deformation block that goes with them.
+    /// The deformation block.
     pub deformation: Deformation,
-    /// Contact residuals, always against the rig's own targets.
+    /// Contact residuals against the rig targets.
     pub residuals: Residuals,
-    /// Per-hand wrist metrics (left, right) from the budget pass. `None`
-    /// where the pose has no budget pass to measure them: the SkiErg posed
-    /// from its reference strokes.
+    /// Wrist metrics (left, right). `None` for the SkiErg.
     pub wrist: Option<[WristMetrics; 2]>,
     /// Elbow and knee flexion.
     pub flexion: Flexion,
-    /// How many times each hand (left, right) alternated orientation and
-    /// solve before the two agreed.
+    /// Number of alternations of each hand (left, right).
     pub hand_passes: [usize; 2],
-    /// RowErg only: the oar yaws (left, right) solved from the arms' reach.
-    /// The renderer draws the oars at these.
+    /// RowErg only: the solved oar yaws (left, right).
     pub oar_yaw: Option<[f64; 2]>,
-    /// SkiErg only: the poles (left, right) the posed hands hold. The
-    /// renderer draws these.
+    /// SkiErg only: the poles (left, right).
     pub poles: Option<[PolePlacement; 2]>,
-    /// BikeErg only: the forward hip hinge solved from the arms' reach.
+    /// BikeErg only: the forward hip hinge.
     pub hip_hinge: Option<Radians>,
 }
 
-/// A limb's two-bone chain and its hinge.
+/// The two-bone chain of a limb and its hinge.
 #[derive(Debug, Clone, Copy)]
 struct Chain {
     upper: BoneRole,
     lower: BoneRole,
     terminal: BoneRole,
-    /// Shoulder to elbow (hip to knee), metres.
+    /// Shoulder to elbow (hip to knee) in metres.
     upper_length: f64,
-    /// Elbow to wrist (knee to ankle), metres.
+    /// Elbow to wrist (knee to ankle) in metres.
     lower_length: f64,
-    /// The hinge in the lower bone's frame: turning the lower bone about it
-    /// by a positive angle flexes the joint.
+    /// The hinge in the frame of the lower bone. A positive turn flexes the
+    /// joint.
     hinge: [f64; 3],
-    /// The lower bone's own axis, toward the terminal joint, in its frame.
+    /// The axis of the lower bone in its frame.
     lower_axis: [f64; 3],
-    /// The joint's flexion at rest, radians.
+    /// Rest flexion in radians.
     rest_flexion: f64,
     range: RangeOfMotion,
-    /// Which way the joint points, in the rig frame.
+    /// The direction of the joint in the rig frame.
     pole: [f64; 3],
 }
 
-/// A two-bone solve's world rotations.
 #[derive(Debug, Clone, Copy)]
 struct LimbSolve {
     upper: [f64; 4],
@@ -313,8 +253,7 @@ struct LimbSolve {
     flexion: f64,
 }
 
-/// The skeleton under construction: world placements and local rotations,
-/// filled parent first.
+/// The skeleton during the solve, parent first.
 #[derive(Debug, Clone, Copy)]
 struct Work {
     position: [[f64; 3]; BONES],
@@ -322,7 +261,7 @@ struct Work {
     local: [[f64; 4]; BONES],
 }
 
-/// The trunk's world turns, applied to each bone's rest orientation.
+/// The world turns of the trunk bones from their rest orientations.
 #[derive(Debug, Clone, Copy)]
 struct Trunk {
     pelvis: [f64; 4],
@@ -337,8 +276,8 @@ impl Trunk {
     fn new(body: &BodyPose) -> Self {
         let pelvis = euler(body.pelvis);
         let torso = euler(body.torso);
-        // The spine bone takes half of the turn from the pelvis to the
-        // torso, so the trunk bends over the spine and the chest joints.
+        // The spine takes half of the turn, thus the trunk bends at two
+        // joints.
         let spine = quat_mul(
             pelvis,
             half_turn(quat_mul(vector::quat_conjugate(pelvis), torso)),
@@ -353,7 +292,7 @@ impl Trunk {
         }
     }
 
-    /// The same trunk turned forward about the hips by `angle`.
+    /// Returns the trunk turned forward about the hips by `angle`.
     fn hinged(self, angle: f64) -> Self {
         let turn = axis_angle([1.0, 0.0, 0.0], angle);
         let on = |q: [f64; 4]| normalise(quat_mul(turn, q));
@@ -368,7 +307,6 @@ impl Trunk {
     }
 }
 
-/// One hand's closed arm.
 #[derive(Debug, Clone, Copy, Default)]
 struct ClosedArm {
     metrics: WristMetrics,
@@ -376,7 +314,6 @@ struct ClosedArm {
     flexion: f64,
 }
 
-/// One RowErg arm on its oar.
 #[derive(Debug, Clone, Copy)]
 struct RowerArm {
     yaw: f64,
@@ -384,7 +321,6 @@ struct RowerArm {
     closed: ClosedArm,
 }
 
-/// Both RowErg arms on their oars.
 #[derive(Debug, Clone, Copy)]
 struct RowerArms {
     yaws: [f64; 2],
@@ -392,9 +328,8 @@ struct RowerArms {
     closed: [ClosedArm; 2],
 }
 
-/// A modelled athlete's hand frame for `side`: its contract's measured
-/// palm and axes, with the held channel straight out of the palm's surface
-/// and no seat flesh beyond the palm contact, which is on the skin.
+/// Returns the hand frame of the athlete for `side`. The seat flesh is 0,
+/// because the palm contact is on the skin.
 #[must_use]
 pub fn athlete_hand_frame(athlete: &Athlete, side: Side) -> HandFrame {
     let measured = athlete.hands.get(side);
@@ -403,38 +338,31 @@ pub fn athlete_hand_frame(athlete: &Athlete, side: Side) -> HandFrame {
         palm_contact: measured.palm_contact,
         palm_normal: measured.palm_normal,
         long_axis: measured.long_axis,
-        // The held channel lies straight out of the palm's surface.
         channel_direction: measured.palm_normal,
         seat_flesh: 0.0,
     }
 }
 
-/// The per-athlete solver: rest skeleton, limb chains, hand frames and the
-/// grip surfaces measured on the drawn equipment.
+/// The solver for one athlete.
 #[derive(Debug, Clone)]
 pub struct BodySolver {
     rest: [JointPose; BONES],
     rest_world: [[f64; 4]; BONES],
     arms: [Chain; 2],
     legs: [Chain; 2],
-    /// Each elbow's hinge at rest (left, right), in the upper arm's frame
-    /// and signed as the ISB humerus frame takes it: what carries the arm's
-    /// own roll into a reading of the shoulder.
+    /// The rest hinge of each elbow (left, right) in the frame of the upper
+    /// arm, with the sign of the ISB humerus frame.
     rest_hinges: [[f64; 3]; 2],
     hands: [HandFrame; 2],
     wrists: [WristRest; 2],
     soles: [[f64; 3]; 2],
     grips: GripSurfaces,
-    /// The SkiErg's reference strokes.
     stroke: StrokeClips,
-    /// Where each stroke clip plants each pole (left, right), rig frame.
+    /// The plant point of each pole (left, right) for each clip.
     plant_tips: Vec<[[f64; 3]; 2]>,
-    /// Each stroke clip's poles (left, right) at each of its samples, as
-    /// the clip's own arms hold them: what the free phase blends.
+    /// The poles (left, right) of each clip at each sample.
     clip_poles: Vec<Vec<[stroke::ClipPole; 2]>>,
-    /// How the pole pivots in each closed hand (left, right).
     pivots: [PolePivot; 2],
-    /// What weighs the corrective shapes.
     drivers: deformation::Drivers,
 }
 
@@ -446,16 +374,13 @@ const fn slot(side: Side) -> usize {
 }
 
 impl BodySolver {
-    /// Read the plan from the athlete: its rest skeleton through the bone
-    /// roles, each elbow's and knee's hinge from its rest bend, and the
-    /// hands' measured frames; and take the grip surfaces measured for this
-    /// athlete on the drawn equipment ([`GripSurfaces::measure`]), which
-    /// seat each hand's channel and which its closure holds.
+    /// Makes the solver from the athlete and the grip surfaces of the drawn
+    /// equipment ([`GripSurfaces::measure`]).
     ///
     /// # Errors
-    /// A role without a joint, a role whose joint hangs from the wrong
-    /// parent, a limb bone without length, or an elbow or knee that is
-    /// straight at rest.
+    /// Returns an error for a role without a joint, a joint with the wrong
+    /// parent, a limb bone without length, a joint that is straight at rest,
+    /// or a reference stroke out of range.
     pub fn new(athlete: &Athlete, grips: GripSurfaces) -> Result<Self, BodyError> {
         let mut rest = [JointPose::REST; BONES];
         for role in BoneRole::ALL {
@@ -549,7 +474,7 @@ impl BodySolver {
                 solver.grip_surface(Sport::Skierg, side),
             )
             .map_err(|error| BodyError::PolePivot(error.to_string()))?;
-            // f32 storage of a value inside the range.
+            // Tolerance for the f32 storage.
             let slack = 1e-6;
             for clip in athlete.skierg_stroke.clips() {
                 if let Some((k, value)) = clip
@@ -593,67 +518,59 @@ impl BodySolver {
         Ok(solver)
     }
 
-    /// The surface `side`'s hand holds on `sport`'s equipment, measured on
-    /// the drawn mesh: what its closure takes
-    /// ([`super::grip::athlete_grip_table`]).
+    /// Returns the measured surface that the hand of `side` holds on the
+    /// equipment of `sport`.
     #[must_use]
     pub fn grip_surface(&self, sport: Sport, side: Side) -> &GripSurface {
         &self.grips.grip(sport, side).surface
     }
 
-    /// How the SkiErg's pole pivots in `side`'s closed hand, with the
-    /// range its closed digits allow ([`ski_pole_pivot`]).
+    /// Returns the pivot of the SkiErg pole in the closed hand of `side`.
     #[must_use]
     pub fn pole_pivot(&self, side: Side) -> &PolePivot {
         &self.pivots[slot(side)]
     }
 
-    /// Both hands' seat radii on `sport`'s equipment: the measured
-    /// surface's distance from the channel axis under each palm.
     fn seats(&self, sport: Sport) -> [f64; 2] {
         Side::BOTH.map(|side| self.grip_surface(sport, side).radius)
     }
 
-    /// The hand's measured frame for `side`.
+    /// Returns the hand frame for `side`.
     #[must_use]
     pub const fn hand_frame(&self, side: Side) -> HandFrame {
         self.hands[slot(side)]
     }
 
-    /// The wrist rest frame for `side`, which the wrist budget measures
-    /// against.
+    /// Returns the wrist rest frame for `side`.
     #[must_use]
     pub const fn wrist_rest(&self, side: Side) -> WristRest {
         self.wrists[slot(side)]
     }
 
-    /// The grip channel's centre for `sport` in `side`'s hand frame: the
-    /// point the hand closes on its equipment, the measured surface's seat
-    /// radius out from the palm.
+    /// Returns the centre of the grip channel of `sport` in the hand frame
+    /// of `side`.
     #[must_use]
     pub fn channel(&self, sport: Sport, side: Side) -> [f64; 3] {
         self.hands[slot(side)].channel_centre(self.grip_surface(sport, side).radius)
     }
 
-    /// Upper arm plus forearm, metres: the structural reach to the wrist.
+    /// Returns the upper arm plus the forearm in metres.
     #[must_use]
     pub fn structural_reach(&self, side: Side) -> f64 {
         let arm = &self.arms[slot(side)];
         arm.upper_length + arm.lower_length
     }
 
-    /// The arm's reach for `sport`, metres: upper arm plus forearm plus the
-    /// distance from the wrist to the sport's grip channel centre, the
-    /// measure [`reference_arm_reach`] gives for the web hero.
+    /// Returns the structural reach plus the distance from the wrist to the
+    /// grip channel centre, in metres.
     #[must_use]
     pub fn arm_reach(&self, sport: Sport, side: Side) -> f64 {
         self.structural_reach(side) + length(self.channel(sport, side))
     }
 
-    /// Pose the athlete for one step. `warped_cycle` is the stroke's warped
-    /// cycle fraction ([`super::grip::warped_cycle`]), the clock of the
-    /// RowErg's flat-wrist window. The SkiErg is posed from its reference
-    /// strokes ([`Self::pose_stroke`]).
+    /// Poses the athlete for one step. `warped_cycle`
+    /// ([`super::grip::warped_cycle`]) is the clock of the RowErg's
+    /// flat-wrist window. The SkiErg uses [`Self::pose_stroke`].
     #[must_use]
     pub fn pose(&self, rig: &SportRigPose, warped_cycle: f64) -> BodyPosed {
         let (sport, body, targets, mut frames) = match rig {
@@ -778,9 +695,8 @@ impl BodySolver {
         }
     }
 
-    /// Write the 19 bones (translation xyz, rotation xyzw) into `frame` at
-    /// the layout's joint block, and the deformation block after the
-    /// equipment's.
+    /// Writes the 19 bones (translation xyz, rotation xyzw) and the
+    /// deformation block into `frame`.
     pub fn pack(posed: &BodyPosed, frame: &mut [f32]) {
         let deformation = posed
             .deformation
@@ -843,12 +759,11 @@ impl BodySolver {
         }
     }
 
-    /// Where `side`'s shoulder joint is, from its posed clavicle.
     fn shoulder(&self, work: &Work, side: Side) -> [f64; 3] {
         self.child_position(work, BoneRole::sided(side, Limb::UpperArm))
     }
 
-    /// Where `role`'s joint is, from its placed parent.
+    /// Returns the position of the joint of `role` from its placed parent.
     fn child_position(&self, work: &Work, role: BoneRole) -> [f64; 3] {
         let parent = role.parent().map_or(0, BoneRole::index);
         add(
@@ -857,22 +772,17 @@ impl BodySolver {
         )
     }
 
-    /// The RowErg's shoe: the turn about the vertical that sets the foot's
-    /// axis along the boat. The shoe is screwed to the footboard parallel
-    /// to the boat's axis, so the foot stands in it with its axis, from the
-    /// ankle joint to the sole landmark in plan, along +z, whatever its
-    /// rest pose's splay. Its sole stays as level as it stands at rest,
-    /// and the shoe's pitch then lays it on the board. A function of the
-    /// athlete alone.
+    /// Returns the turn of the RowErg shoe about the vertical. The shoe is
+    /// parallel to the axis of the boat, thus the axis of the foot (ankle to
+    /// sole landmark, in plan) is along +z for all rest splays.
     fn shoe_turn(&self, side: Side) -> [f64; 4] {
         let terminal = self.legs[slot(side)].terminal.index();
         let axis = rotate_vec(self.rest_world[terminal], self.soles[slot(side)]);
         axis_angle([0.0, 1.0, 0.0], -axis[0].atan2(axis[2]))
     }
 
-    /// Close one leg on its sole target with the foot at its attitude,
-    /// turned first by `shoe` where a shoe holds it. Returns the knee's
-    /// flexion.
+    /// Closes one leg on its sole target and returns the flexion of the
+    /// knee. `shoe` turns the foot first.
     fn place_leg(
         &self,
         work: &mut Work,
@@ -898,10 +808,8 @@ impl BodySolver {
         limb.flexion
     }
 
-    /// Close one arm on its grip: alternate the hand's grip orientation
-    /// (which reads the forearm) and the arm's solve (which places the
-    /// forearm for that orientation) until they agree, under the wrist
-    /// budget.
+    /// Closes one arm on its grip. The grip orientation and the arm solve
+    /// alternate until they agree, in the wrist budget.
     fn close_arm(
         &self,
         work: &mut Work,
@@ -917,8 +825,8 @@ impl BodySolver {
         let clavicle = BoneRole::sided(side, Limb::Clavicle).index();
         let parent = work.rotation[clavicle];
         let shoulder = self.shoulder(work, side);
-        // Start from the bare channel orientation: the same start every
-        // step, so the step alone decides where the alternation lands.
+        // Each step starts from the plain channel orientation, thus the
+        // result depends on the step only.
         let mut held = self.channel_orientation(side, frame);
         let mut passes = 0;
         loop {
@@ -940,10 +848,9 @@ impl BodySolver {
         }
     }
 
-    /// The wrist budget (web `constrainWristFrame`) on a solved arm for a
-    /// desired hand orientation: the forearm roll it hands to the forearm,
-    /// the hand orientation it allows, and its metrics. Without a finite
-    /// solve the hand keeps the desired orientation.
+    /// Applies the wrist budget to a solved arm.
+    /// Returns the forearm roll, the permitted hand orientation and the
+    /// metrics. Without a finite solve, the hand keeps `desired`.
     fn wrist_budget(
         &self,
         limb: &LimbSolve,
@@ -965,10 +872,8 @@ impl BodySolver {
         }
     }
 
-    /// Place a solved arm: the forearm takes its roll, and the hand keeps
-    /// the orientation the solve aimed with, so the contact closes exactly.
-    /// Once the alternation has settled that orientation differs from the
-    /// budget's by less than [`ARM_TOLERANCE`].
+    /// Puts a solved arm into `work`. The hand keeps the orientation that
+    /// the solve used, thus the contact closes exactly.
     fn place_arm(
         &self,
         work: &mut Work,
@@ -988,8 +893,8 @@ impl BodySolver {
         work.place(&self.rest, chain.terminal, origin, hand);
     }
 
-    /// Both RowErg arms closed on their oars (web `placeArms`), placed in
-    /// `work`, with the frames turned to the solved oars.
+    /// Closes the two RowErg arms on their oars and turns the frames to the
+    /// solved oars.
     fn rower_arms(
         &self,
         work: &mut Work,
@@ -1011,28 +916,18 @@ impl BodySolver {
         arms
     }
 
-    /// One RowErg arm on its oar (web `placeArms` → `solveRowerOarYaw`).
+    /// Closes one RowErg arm on its oar.
     ///
-    /// The `armDraw` channel schedules the elbow's flexion, from the soft
-    /// unlock held through the drive to the finish fold, and the law of
-    /// cosines turns it into a shoulder-to-wrist reach
-    /// ([`rower_requested_wrist_reach`]), here on this athlete's own upper
-    /// arm and forearm. The rigid oar's yaw then puts the grip where the
-    /// wrist lands on that reach: the hand holds the grip at its channel,
-    /// so the yaw is solved on the sphere of that radius about the shoulder
-    /// moved by the channel's offset in the hand's orientation (the web's
-    /// `reachOrigins`). The orientation depends on the oar the yaw turns, so
-    /// one loop finds both: the yaw for the held hand, the hand's
-    /// orientation for that oar and forearm, the arm's solve and its wrist
-    /// budget, until the hand settles.
+    /// The `armDraw` channel schedules the elbow flexion, which gives a
+    /// shoulder-to-wrist reach ([`rower_requested_wrist_reach`]). The oar
+    /// yaw puts the grip at that reach. The yaw solve uses a sphere about
+    /// the shoulder, moved by the channel offset in the hand orientation.
+    /// The hand orientation depends on the yaw, thus
+    /// one loop finds the two.
     ///
-    /// The finish fold was measured on the web's hero, whose longer arm
-    /// keeps the grip outside the oar's nearest approach. On a shorter arm
-    /// the schedule can ask for a grip nearer than any yaw brings it; there
-    /// the oar settles on the circle's nearest point and the elbow folds
-    /// less. Near that tangency the yaw moves as the square root of the
-    /// reach's margin, so the margin is eased ([`ease_tangency`]) to keep
-    /// the oar's speed bounded.
+    /// On a short arm, the schedule can ask for a grip nearer than the oar
+    /// can come. Then the oar stops at the nearest point and the elbow folds
+    /// less. [`ease_tangency`] limits the speed of the oar near that point.
     fn close_rower_arm(
         &self,
         work: &mut Work,
@@ -1054,7 +949,7 @@ impl BodySolver {
         let (lever, lever_roll) = grip_lever(inboard, ROW_GRIP_DROP, roll);
         let wrist_reach =
             rower_requested_wrist_reach(oar.draw, chain.upper_length, chain.lower_length);
-        // The first pass holds the hand as the oar's preferred yaw would.
+        // The first pass uses the preferred yaw of the oar.
         frame.base = oar_rotations_from_yaws([sign * oar.preferred_yaw; 2], oar.roll)[s];
         frame.shaft_thumbward = rotate_vec(frame.base, [-1.0, 0.0, 0.0]);
         let mut aim = self.channel_orientation(side, frame);
@@ -1076,9 +971,7 @@ impl BodySolver {
                 sign * oar.preferred_yaw,
                 true,
             );
-            // The grip on the rigid circle at that yaw, in the web's
-            // Euler-XYZ order (yaw, then roll), which the yaw solve
-            // assumes; the hand takes the oar the renderer draws.
+            // The grip at that yaw, yaw then roll, as the yaw solve assumes.
             let orientation = quat_mul(
                 axis_angle([0.0, 1.0, 0.0], yaw),
                 axis_angle([0.0, 0.0, 1.0], roll),
@@ -1110,11 +1003,9 @@ impl BodySolver {
         }
     }
 
-    /// The smallest forward hip hinge, radians, that brings both shoulders
-    /// within [`BIKE_REFERENCE_EXTENSION`] of their reach from the bar,
-    /// bounded by [`BIKE_MIN_TORSO_ANGLE`]. The web's trunk lean is sized
-    /// for the hero's arm; this athlete's shorter arm hinges further until
-    /// it has the extension the hero's has on the same bar.
+    /// Returns the minimum forward hip hinge in radians that brings the two
+    /// shoulders to [`BIKE_REFERENCE_EXTENSION`] of their reach from the
+    /// bar, limited by [`BIKE_MIN_TORSO_ANGLE`].
     fn bike_hip_hinge(&self, work: &Work, contacts: &ContactTargets) -> f64 {
         let pivot = work.position[BoneRole::Hips.index()];
         let turned = |point: [f64; 3], angle: f64| {
@@ -1151,8 +1042,7 @@ impl BodySolver {
         if reaches(0.0) {
             return 0.0;
         }
-        // The plausibility bound first: the largest hinge that keeps the
-        // torso at or above the minimum angle.
+        // The maximum hinge that keeps the torso above the minimum angle.
         let minimum = BIKE_MIN_TORSO_ANGLE.0;
         let mut bound = 0.0;
         if torso_angle(0.0) > minimum {
@@ -1182,20 +1072,12 @@ impl BodySolver {
         high
     }
 
-    /// The BikeErg elbow's pole: the arm pole, turned about the line from
-    /// the shoulder to the wrist toward the hood's contact axis only as far
-    /// as the forearm needs to come within 51 degrees of square to that
-    /// axis, the figure of the wrist's ulnar deviation range
-    /// ([`WRIST_DEVIATION`]). A step already within it keeps the arm pole.
-    /// The bound is on the forearm's lean, not on the ISB wrist angle: with
-    /// the wrist extended, the same lean reads as more ulnar deviation (the
-    /// athlete checks read the ISB angle).
-    ///
-    /// The shoulder and the wrist stay where they are, so this swing is all
-    /// the elbow has. The hand and the trunk do not move with it either: the
-    /// BikeErg hand takes its grip channel's orientation whatever the arm
-    /// does (no wrist refinements, and the wrist budget never clamps its
-    /// swing).
+    /// Returns the pole of the BikeErg elbow: the arm pole, turned about the
+    /// shoulder-to-wrist line to the contact axis of the hood. The turn is
+    /// the minimum that brings the forearm to 51 degrees from square to that
+    /// axis, the ulnar limit of [`WRIST_DEVIATION`]. The limit is on the
+    /// lean of the forearm, not on the ISB wrist angle. The hand and the
+    /// trunk do not move with the pole.
     fn bike_arm_pole(
         &self,
         work: &Work,
@@ -1219,13 +1101,12 @@ impl BodySolver {
             let limb = solve_limb(chain, &self.rest, parent, shoulder, wrist, pole(share));
             let along_upper = self.rest[chain.lower.index()].translation;
             let elbow = add(shoulder, rotate_vec(limb.upper, along_upper));
-            // The forearm's lean off square toward the axis.
             dot(unit_or(sub(wrist, elbow), line), axis) <= WRIST_DEVIATION.most.0.sin()
         };
         if within(0.0) {
             return chain.pole;
         }
-        // Bisect to the smallest swing that is within; all of it if none is.
+        // Bisect to the minimum swing in the limit, or use the full swing.
         let (mut outside, mut inside) = (0.0, 1.0);
         for _ in 0..40 {
             let share = 0.5 * (outside + inside);
@@ -1238,8 +1119,8 @@ impl BodySolver {
         pole(inside)
     }
 
-    /// The bare grip-channel orientation of one hand (web
-    /// `orientHandToGripChannel`), before the sport's wrist refinements.
+    /// Returns the grip-channel orientation of one hand without wrist
+    /// refinements.
     fn channel_orientation(&self, side: Side, frame: &GripFrame) -> [f64; 4] {
         let hand = self.hands[slot(side)];
         orient_hand_with_frame(
@@ -1253,9 +1134,9 @@ impl BodySolver {
         )
     }
 
-    /// The hand's desired world frame on its grip (web
-    /// `orientHandToGripChannel` plus the sport's wrist refinements), for a
-    /// forearm along `forearm` (unit, elbow to wrist).
+    /// Returns the desired world frame of the hand on its grip, with the
+    /// wrist refinements of the sport. `forearm` is the unit vector from the
+    /// elbow to the wrist.
     fn grip_orientation(
         &self,
         sport: Sport,
@@ -1286,7 +1167,7 @@ impl BodySolver {
                     weight * guard,
                 );
             }
-            // The SkiErg's hands are its reference strokes' (`pose_stroke`).
+            // The SkiErg hands come from `pose_stroke`.
             Sport::Bike | Sport::Skierg => {}
         }
         desired
@@ -1294,9 +1175,8 @@ impl BodySolver {
 }
 
 impl Chain {
-    /// Read a limb's chain from the rest skeleton: its bone lengths, and
-    /// the hinge as the normal of the plane its rest bend spans, so the
-    /// solve flexes the joint the way the modelled limb already bends.
+    /// Reads the chain of a limb from the rest skeleton. The hinge is the
+    /// normal of the plane of the rest bend.
     fn measure(
         rest: &[JointPose; BONES],
         placed: &Work,
@@ -1344,9 +1224,7 @@ impl Chain {
 }
 
 impl Work {
-    /// Place `role` at its world rotation: its joint follows from its
-    /// parent's placement (the hips go to `pelvis`), and its local rotation
-    /// from its parent's world rotation.
+    /// Puts `role` at its world rotation. The hips go to `pelvis`.
     fn place(
         &mut self,
         rest: &[JointPose; BONES],
@@ -1376,12 +1254,11 @@ impl Work {
     }
 }
 
-/// The analytic two-bone solve. The lower bone flexes about its hinge by
-/// the angle the law of cosines gives for the root-to-`target` distance,
-/// clamped into the joint's range and inside the limb's reach; the upper
-/// bone then turns so the chain points at `target` with the joint on the
-/// `pole` side of the root-to-target line. `parent` is the upper bone's
-/// parent's world rotation and `root` the upper joint.
+/// The analytic two-bone solve. The law of cosines gives the flexion of the
+/// lower bone for the distance from `root` to `target`, clamped to the range
+/// of the joint and the reach of the limb. The upper bone points the chain
+/// at `target` with the joint on the `pole` side. `parent` is the world
+/// rotation of the parent of the upper bone.
 fn solve_limb(
     chain: &Chain,
     rest: &[JointPose; BONES],
@@ -1391,7 +1268,7 @@ fn solve_limb(
     pole: [f64; 3],
 ) -> LimbSolve {
     let (a, b) = (chain.upper_length, chain.lower_length);
-    // The flexed limb's shortest root-to-terminal distance.
+    // The minimum root-to-terminal distance of the flexed limb.
     let folded = (a * a + b * b + 2.0 * a * b * chain.range.most.0.cos())
         .max(0.0)
         .sqrt()
@@ -1405,7 +1282,7 @@ fn solve_limb(
         rest[chain.lower.index()].rotation,
         axis_angle(chain.hinge, flexion - chain.rest_flexion),
     );
-    // The chain in the upper bone's frame.
+    // The chain in the frame of the upper bone.
     let elbow = rest[chain.lower.index()].translation;
     let reach = add(
         elbow,
@@ -1416,8 +1293,7 @@ fn solve_limb(
     let y1 = unit_or(sub(hinge, scale(x1, dot(hinge, x1))), any_normal(x1));
     let z1 = cross(x1, y1);
     let side = if dot(elbow, z1) < 0.0 { -1.0 } else { 1.0 };
-    // The same frame in the world: the chain along the target direction,
-    // the joint toward the pole.
+    // The same frame in the world.
     let rest_upper = quat_mul(parent, rest[chain.upper.index()].rotation);
     let x2 = unit_or(to_target, rotate_vec(rest_upper, x1));
     let across = sub(pole, scale(x2, dot(pole, x2)));
@@ -1438,19 +1314,12 @@ fn solve_limb(
     }
 }
 
-/// How much of a tilt relief (web `refineGripTiltForWrist`) to apply: the
-/// web's guard toward the measured angle's ±π wrap, times a fade as the
-/// angle loses its meaning.
+/// Returns the weight of a tilt relief: the wrap guard multiplied by a fade over [`TILT_PLANE_SHARE`].
 ///
-/// The tilt is measured between the hand's long axis and the forearm, both
-/// projected into the palm's plane. With the wrist flexed nearly square the
-/// forearm lies close to the palm's normal and its projection shrinks; the
-/// angle then sweeps round the circle in a few frames (16° a step through
-/// the recovery of the SkiErg closure this replaced, where the projection
-/// fell to 0.18 of the forearm), the wrap guard switches the relief off and on again with the
-/// opposite sign, and the hand turns 75° in five steps. Faded by the
-/// projection's length over [`TILT_PLANE_SHARE`], the relief is already
-/// gone before the angle sweeps.
+/// The tilt angle uses the projection of the forearm into the palm plane.
+/// With the wrist flexed almost square, the projection is short and the
+/// angle moves through the ±π wrap in a few steps. The fade removes the
+/// relief before that.
 fn tilt_guard(desired: [f64; 4], hand: HandFrame, forearm: [f64; 3]) -> f64 {
     let Some(angle) = grip_tilt_angle(desired, hand, forearm) else {
         return 0.0;
@@ -1460,11 +1329,8 @@ fn tilt_guard(desired: [f64; 4], hand: HandFrame, forearm: [f64; 3]) -> f64 {
     wrap_guard(angle) * smoothstep(in_plane, TILT_PLANE_SHARE.0, TILT_PLANE_SHARE.1)
 }
 
-/// RowErg flat-wrist roll (web `placeArms`): an extra rotation about the
-/// shaft that lays the hand's long axis onto the forearm, Concept2's
-/// "wrists should be flat" made literal. The weight fades through the
-/// feather window (the caller folds it in) and the roll fades out toward
-/// its ±π wrap, so it goes smoothly to zero on both sides of it.
+/// Returns the hand with the RowErg flat-wrist roll: a rotation about the shaft that puts the long axis of the hand on the
+/// forearm. The roll decreases to zero near its ±π wrap.
 fn flat_wrist_roll(
     hand: [f64; 4],
     long_axis: [f64; 3],
@@ -1488,21 +1354,18 @@ fn flat_wrist_roll(
     normalise(quat_mul(axis_angle(shaft, applied), hand))
 }
 
-/// The web's guard for a signed angle that wraps at ±π (`placeArms`): 1
-/// away from the wrap, fading to 0 within 0.6 rad of it, 0 inside 0.15.
+/// The guard for a signed angle that wraps at ±π: 1 at more than 0.6 rad
+/// from the wrap, 0 at less than 0.15 rad.
 fn wrap_guard(angle: f64) -> f64 {
     wrap_guard_window(std::f64::consts::PI - angle.abs())
 }
 
-/// [`wrap_guard`] by the distance to the wrap, radians.
 fn wrap_guard_window(to_wrap: f64) -> f64 {
     smoothstep(to_wrap, 0.15, 0.6)
 }
 
-/// One hand's wrist rest frame (web `wristRest`): the twist axis is the
-/// hand joint's own offset in the forearm, the rest orientation is turned
-/// so the hand's long axis continues that axis, and flexion and deviation
-/// complete the triad off the curl axis.
+/// Returns the wrist rest frame of one hand. The twist axis is the offset of
+/// the hand joint in the forearm.
 fn wrist_rest(hand: JointPose, frame: HandFrame) -> WristRest {
     let bone_axis_local = unit_or(hand.translation, [0.0, 1.0, 0.0]);
     let long_in_forearm = rotate_vec(hand.rotation, frame.long_axis);
@@ -1528,7 +1391,7 @@ fn set_hand(contacts: &mut ContactTargets, side: Side, at: [f64; 3]) {
     }
 }
 
-/// An attitude as a quaternion, in three.js's Euler XYZ order.
+/// Returns an attitude as a quaternion in the Euler XYZ order of three.js.
 fn euler(attitude: Attitude) -> [f64; 4] {
     normalise(quat_mul(
         quat_mul(
@@ -1539,7 +1402,7 @@ fn euler(attitude: Attitude) -> [f64; 4] {
     ))
 }
 
-/// Half of a rotation, on its shorter arc.
+/// Returns half of a rotation on its shorter arc.
 fn half_turn(q: [f64; 4]) -> [f64; 4] {
     let q = if q[3] < 0.0 {
         [-q[0], -q[1], -q[2], -q[3]]
@@ -1549,35 +1412,31 @@ fn half_turn(q: [f64; 4]) -> [f64; 4] {
     normalise([q[0], q[1], q[2], q[3] + 1.0])
 }
 
-/// Unit length, or the identity for a degenerate quaternion.
+/// Returns the unit quaternion, or the identity for a degenerate quaternion.
 fn normalise(q: [f64; 4]) -> [f64; 4] {
     vector::quat_normalize_or_identity(q, 1e-12)
 }
 
-/// The angle between two orientations on the shorter arc, radians. It
-/// reads the relative rotation's sine and cosine, since `acos` of a cosine
-/// near 1 cannot resolve angles below about 1e-8.
+/// Returns the angle between two orientations in radians. `acos` cannot
+/// resolve angles below approximately 1e-8, thus this uses `atan2`.
 fn quat_angle(a: [f64; 4], b: [f64; 4]) -> f64 {
     let relative = quat_mul(vector::quat_conjugate(a), b);
     let sine = length([relative[0], relative[1], relative[2]]);
     2.0 * sine.atan2(relative[3].abs())
 }
 
-/// The rotation taking the world axes onto the orthonormal right-handed
+/// Returns the rotation from the world axes to the orthonormal right-handed
 /// axes `x`, `y`, `z`.
 fn quat_from_axes(x: [f64; 3], y: [f64; 3], z: [f64; 3]) -> [f64; 4] {
     normalise(vector::quat_from_axes(x, y, z))
 }
 
-/// The RowErg grip's own lever on its oar, as `(signed length, roll)` in
-/// the form [`solve_rower_oar_yaw`] takes a shaft lever.
+/// Returns the lever of the RowErg grip on its oar as `(signed length,
+/// roll)`, the form that [`solve_rower_oar_yaw`] takes.
 ///
-/// The grip hangs `drop` below the shaft (web `handleAnchor.position.y`),
-/// and the web's yaw solve takes the shaft's lever alone, so its grip
-/// misses the requested sphere by up to 2 cm. In the oar's frame the grip
-/// sits at `Rz(roll)·[inboard, drop, 0]`, which the yaw turns like a shaft
-/// lever of the same length rolled by the drop's angle as well, so passing
-/// that lever lands the grip on the sphere exactly.
+/// The grip is `drop` below the shaft. The lever includes the drop, thus the
+/// grip is exactly on the requested sphere. Without the drop, the grip is up
+/// to 2 cm off.
 fn grip_lever(inboard: f64, drop: f64, roll: f64) -> (f64, f64) {
     let (sine, cosine) = roll.sin_cos();
     let along = inboard * cosine - drop * sine;
@@ -1586,27 +1445,22 @@ fn grip_lever(inboard: f64, drop: f64, roll: f64) -> (f64, f64) {
     (length, (lift / length).atan2(along / length))
 }
 
-/// The sphere radius the RowErg yaw is solved on, metres, for the requested
-/// wrist reach `requested` when the oar's grip comes no nearer than
-/// `nearest` (both from the reach origin).
+/// Returns the radius in metres of the sphere for the RowErg yaw solve.
+/// `requested` is the wrist reach and `nearest` is the minimum distance of
+/// the oar's grip, from the reach origin.
 ///
-/// The yaw's offset from the nearest point goes as the square root of the
-/// squared margin `u = requested² − nearest²`, so its rate is unbounded at
-/// the tangency. The margin is eased onto zero with a quadratic over
-/// `[−δ, δ]` ([`ROW_TANGENCY_EASE`]): the square root of the eased margin
-/// is then linear in `u` there, so the yaw moves at a bounded rate, and
-/// the eased margin ([`soft_ramp`]) is never below `max(u, 0)`, so the grip
-/// is never nearer than requested and the elbow folds less, never more,
-/// than scheduled.
+/// The yaw offset is the square root of the margin
+/// `requested² − nearest²`, thus its rate has no limit at the tangency.
+/// [`soft_ramp`] eases the margin over [`ROW_TANGENCY_EASE`], which limits
+/// the rate. The grip is not nearer than requested.
 fn ease_tangency(requested: f64, nearest: f64) -> f64 {
     let margin = requested * requested - nearest * nearest;
     (nearest * nearest + soft_ramp(margin, ROW_TANGENCY_EASE)).sqrt()
 }
 
 /// A C¹ `max(value, 0)`: zero below `−half_width`, `value` above
-/// `half_width`, and the quadratic `(value + half_width)² / (4·half_width)`
-/// between, which meets both with matching slope. It is never below
-/// `max(value, 0)`.
+/// `half_width`, and `(value + half_width)² / (4·half_width)` between them.
+/// It is not below `max(value, 0)`.
 fn soft_ramp(value: f64, half_width: f64) -> f64 {
     if value >= half_width {
         value
@@ -1617,7 +1471,6 @@ fn soft_ramp(value: f64, half_width: f64) -> f64 {
     }
 }
 
-/// The rotation taking unit `from` onto unit `to`.
 fn rotation_between(from: [f64; 3], to: [f64; 3]) -> [f64; 4] {
     let from = unit_or(from, [0.0, 1.0, 0.0]);
     let to = unit_or(to, [0.0, 1.0, 0.0]);
@@ -1629,7 +1482,6 @@ fn rotation_between(from: [f64; 3], to: [f64; 3]) -> [f64; 4] {
     normalise([c[0], c[1], c[2], 1.0 + cosine])
 }
 
-/// Any unit vector perpendicular to unit `v`.
 fn any_normal(v: [f64; 3]) -> [f64; 3] {
     let basis = if v[0].abs() < 0.9 {
         [1.0, 0.0, 0.0]
@@ -1652,9 +1504,8 @@ fn unit_or(v: [f64; 3], fallback: [f64; 3]) -> [f64; 3] {
 mod tests {
     use super::*;
 
-    /// `rotation_between` turns the source onto the target however close
-    /// they are. A dead zone (an identity under 0.256 degrees, which an
-    /// earlier solver had) would leave the 0.2 degree case 0.2 degrees off.
+    /// A dead zone (identity for small angles) leaves the 0.2 degree case
+    /// 0.2 degrees off.
     #[test]
     fn rotation_between_has_no_dead_zone() {
         let source = [0.3, -0.5, 0.81];
@@ -1667,13 +1518,10 @@ mod tests {
         }
     }
 
-    /// The elbow pole is Studio's bend plane turned by the angle ADR 0022
-    /// discloses. By hand: the dot product of the two unit vectors is
-    /// (0.65·0.80 + 0.22·0.10 + 0.70·0.60) / (√0.9609 · √1.01) = 0.962 /
-    /// 0.985140 = 0.976511, so the turn is 12.444°. Out of straight back,
-    /// atan2(0.80, 0.60) − atan2(0.65, 0.70) = 53.130° − 42.879° = 10.251°;
-    /// below the horizontal, asin(0.22 / 0.980255) − asin(0.10 / 1.004988)
-    /// = 12.969° − 5.711° = 7.259°. Tolerance 0.001° and 0.01°.
+    /// The elbow pole is the reference bend plane turned by the angle in ADR
+    /// 0022. Dot product: 0.962 / 0.985140 = 0.976511, thus 12.444°. Out:
+    /// atan2(0.80, 0.60) − atan2(0.65, 0.70) = 10.251°. Down:
+    /// asin(0.22 / 0.980255) − asin(0.10 / 1.004988) = 7.259°.
     #[test]
     fn the_elbow_pole_is_studios_plane_turned_by_twelve_degrees() {
         let studio = normalise_vec([0.65, -0.22, -0.70]);
@@ -1707,7 +1555,7 @@ mod tests {
 
     #[test]
     fn euler_order_is_x_then_y_then_z() {
-        // three.js XYZ: R = Rx · Ry · Rz, so Z turns the vector first.
+        // three.js XYZ: R = Rx · Ry · Rz, thus Z turns the vector first.
         let attitude = Attitude {
             pitch: 0.4,
             yaw: -0.3,

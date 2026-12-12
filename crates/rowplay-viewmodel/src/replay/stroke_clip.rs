@@ -1,40 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The SkiErg's reference strokes, read from the athlete's GLB and sampled
-//! by the stroke's cycle position and its distance (ADR 0022, the
-//! reference clips).
+//! The SkiErg reference strokes, read from the athlete GLB and sampled by
+//! cycle position and stroke distance (ADR 0022).
 //!
-//! `tools/blender/skierg_stroke.py` authors one cycle of double poling on
-//! the athlete's rig for each of a few distances a stroke, and the exporter
-//! writes each as its own glTF animation, named [`SKIERG_STROKE`] and its
-//! distance (`SkiErgStroke 8.0 m`): a rotation channel on each of the 19
-//! semantic joints and a translation channel on the hips, all on one
-//! `LINEAR` sampler input. The input's times are the cycle position, 0
-//! (the plant) to 1 (the next plant), and the last sample repeats the
-//! first.
+//! `tools/blender/skierg_stroke.py` authors one double-poling cycle for
+//! each stroke distance. Each cycle is a glTF animation with the name
+//! [`SKIERG_STROKE`] and its distance (`SkiErgStroke 8.0 m`). It has a
+//! rotation channel for each of the 19 semantic joints and a translation
+//! channel for the hips, on one `LINEAR` sampler input. The input times
+//! are the cycle position, and the last sample repeats the first. The
+//! `extras` hold the stroke distance and the pole pivot in each hand at
+//! each sample.
 //!
-//! Each animation's `extras` carry what no channel can:
-//! - `rowplayStrokeMeters`: the distance a stroke the clip is authored for.
-//!   Its tip glides that distance times the poling share in contact, as the
-//!   replay's tip does.
-//! - `rowplayPolePivot`: the pole's pivot in each closed hand at every
-//!   sample (radians, `left` and `right`, one value per input time), which
-//!   the IK layer reads with the hands' pivot ranges
-//!   (`grip::ski_pole_pivot`).
-//!
-//! Rust samples them; Qt never plays them (`build.rs` strips animations
-//! from the balsam components). A clip's sample is a pure function of the
-//! position: the two samples either side are interpolated as glTF's
-//! `LINEAR` asks, a spherical linear interpolation for a rotation and a
-//! linear one for the translation (glTF 2.0, "Animations",
-//! "Interpolation"). [`StrokeClips`] is the blend space over the distance:
-//! a stroke's distance picks the two clips either side of it, and their
-//! samples are interpolated the same way, by where the distance lies
-//! between theirs ([`Blend`]). Outside the clips' range the nearest clip
-//! is used alone, and the tip slips on the snow by the difference
-//! (`body::stroke`).
-//!
-//! A clip and a blend space keep their rules however they are made: the
-//! GLB reader and deserialization build them through the same checks.
+//! Qt does not play the clips: `build.rs` removes animations from the
+//! balsam components. [`StrokeClips`] blends the two clips adjacent to the
+//! stroke distance. Out of the clip range, the nearest clip applies alone
+//! and the tip slips on the snow (`body::stroke`).
 
 use serde::{Deserialize, Serialize};
 
@@ -46,26 +26,23 @@ use rowplay_core::replay::vector::{distance, quat_slerp};
 use super::athlete::BoneRole;
 use super::glb::{Glb, dense};
 
-/// The start of every stroke animation's name in the athlete's GLB.
+/// The name prefix of each stroke animation in the athlete GLB.
 pub const SKIERG_STROKE: &str = "SkiErgStroke";
 
-/// The extras key of a clip's distance a stroke, metres.
+/// The extras key of the stroke distance (m).
 const STROKE_METERS: &str = "rowplayStrokeMeters";
 
-/// The bones the clip poses.
 const BONES: usize = BoneRole::ALL.len();
 
-/// How far the last sample may lie from the first, as a rotation (radians)
-/// or a translation (metres): `f32` rounding of the same pose, written
-/// twice.
+/// The `f32` rounding tolerance between the last sample and the first, as
+/// a rotation (radians) or a translation (m).
 const PERIODIC: f64 = 1e-5;
 
-/// How far a stored rotation's norm may lie from 1: `f32` rounding.
+/// The tolerance on the norm of a stored rotation.
 const UNIT: f64 = 1e-5;
 
-/// One cycle of the stroke: the rotations of the 19 semantic bones and the
-/// hips' translation, each relative to its parent as glTF stores them, at
-/// increasing cycle positions from 0 to 1.
+/// One stroke cycle: the bone rotations and the hips translation at cycle
+/// positions from 0 to 1, each relative to its parent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "UncheckedClip")]
 pub struct StrokeClip {
@@ -76,7 +53,7 @@ pub struct StrokeClip {
     pivots: Vec<[f64; 2]>,
 }
 
-/// A [`StrokeClip`] as it is stored, before its rules are checked.
+/// A stored [`StrokeClip`] before validation.
 #[derive(Deserialize)]
 struct UncheckedClip {
     meters: f64,
@@ -102,26 +79,27 @@ impl TryFrom<UncheckedClip> for StrokeClip {
     }
 }
 
-/// The extras key of the pole's pivot in each hand.
+/// The extras key of the pivot of the pole in each hand.
 const POLE_PIVOT: &str = "rowplayPolePivot";
 
 /// The clip at one cycle position.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ClipSample {
-    /// Each bone's rotation relative to its parent, quaternion `x, y, z,
-    /// w`, in [`BoneRole::ALL`] order.
+    /// The rotation of each bone as a quaternion `x, y, z, w`, in the order
+    /// of [`BoneRole::ALL`].
     pub rotations: [[f64; 4]; BONES],
-    /// The hips' translation, the rig's frame, metres.
+    /// The translation of the hips in the rig frame (m).
     pub hips: [f64; 3],
-    /// The pole's pivot in each hand (left, right), radians.
+    /// The pole pivot in each hand (left, right), in radians.
     pub pivots: [f64; 2],
 }
 
 impl StrokeClip {
-    /// The rules every clip keeps: a positive distance; two samples or more,
-    /// at times that rise from 0 to 1; one rotation set, hips translation
-    /// and pivot pair a sample, all finite and the rotations unit; and a
-    /// last sample that closes the cycle on the first.
+    /// Validates the clip:
+    /// - The distance is positive.
+    /// - Two or more samples have times that increase from 0 to 1.
+    /// - All values are finite and the rotations are unit.
+    /// - The last sample equals the first.
     fn validate(&self) -> Result<(), String> {
         if !(self.meters.is_finite() && self.meters > 0.0) {
             return Err(format!(
@@ -188,12 +166,12 @@ impl StrokeClip {
         Ok(())
     }
 
-    /// Read one stroke animation.
+    /// Reads one stroke animation.
     ///
     /// # Errors
-    /// A missing or extra channel, a sampler that is not `LINEAR` or does
-    /// not share the one input, extras without a positive distance and a
-    /// pivot per sample, or a clip [`Self::validate`] refuses.
+    /// Returns an error for an incorrect channel set, a sampler that is
+    /// not `LINEAR` on the shared input, incorrect extras or a clip that
+    /// [`Self::validate`] refuses.
     fn read(glb: &Glb, animation: &gltf::Animation<'_>) -> Result<Self, String> {
         let mut input = None;
         let mut channels: [Option<Vec<[f64; 4]>>; BONES] = [const { None }; BONES];
@@ -296,7 +274,7 @@ impl StrokeClip {
             hips,
             pivots,
         })?;
-        // The checked rotations are unit to `float32`; make them so to `f64`.
+        // Normalise the `float32` rotations to `f64` precision.
         for q in clip.rotations.iter_mut().flatten() {
             let norm = q.iter().map(|v| v * v).sum::<f64>().sqrt();
             *q = q.map(|v| v / norm);
@@ -304,33 +282,32 @@ impl StrokeClip {
         Ok(clip)
     }
 
-    /// The distance a stroke the clip is authored for, metres.
+    /// Returns the stroke distance of the clip (m).
     #[must_use]
     pub fn meters(&self) -> f64 {
         self.meters
     }
 
-    /// The number of samples, the closing one included.
+    /// Returns the number of samples.
     #[must_use]
     pub fn len(&self) -> usize {
         self.times.len()
     }
 
-    /// Whether the clip has no samples (never, once read).
+    /// Returns `true` if the clip has no samples.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.times.is_empty()
     }
 
-    /// The sample times, rising from 0 to 1.
+    /// Returns the sample times.
     #[must_use]
     pub fn times(&self) -> &[f64] {
         &self.times
     }
 
-    /// The samples either side of the cycle position `position` (wrapped
-    /// into 0..1; not a number reads as 0) and how far it lies from the
-    /// first toward the second.
+    /// Returns the two samples adjacent to `position` and the fraction
+    /// between them. `position` wraps into 0..1 and a NaN reads as 0.
     #[must_use]
     pub fn bracket(&self, position: f64) -> (usize, usize, f64) {
         let position = if position.is_finite() {
@@ -351,7 +328,7 @@ impl StrokeClip {
         )
     }
 
-    /// The clip at `position`, the cycle position (wrapped into 0..1).
+    /// Returns the clip at `position` (wrapped into 0..1).
     #[must_use]
     pub fn sample(&self, position: f64) -> ClipSample {
         let (before, after, f) = self.bracket(position);
@@ -367,11 +344,10 @@ impl StrokeClip {
         }
     }
 
-    /// The stored sample `k`, as it is: the closing one too, which
-    /// [`Self::sample`] at its time 1 wraps to the first.
+    /// Returns the stored sample `k`, without a wrap.
     ///
     /// # Panics
-    /// If `k` is not below [`Self::len`].
+    /// Panics if `k` is not less than [`Self::len`].
     #[must_use]
     pub fn key(&self, k: usize) -> ClipSample {
         ClipSample {
@@ -381,22 +357,21 @@ impl StrokeClip {
         }
     }
 
-    /// Every sample's pivots (left, right), radians.
+    /// Returns the pivots (left, right) of each sample, in radians.
     #[must_use]
     pub fn pivots(&self) -> &[[f64; 2]] {
         &self.pivots
     }
 }
 
-/// The SkiErg's reference strokes, one a distance a stroke, in rising
-/// order: the blend space [`StrokeClips::blend`] samples.
+/// The SkiErg reference strokes in the order of increasing distance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "UncheckedClips")]
 pub struct StrokeClips {
     clips: Vec<StrokeClip>,
 }
 
-/// A [`StrokeClips`] as it is stored, before its rules are checked.
+/// A stored [`StrokeClips`] before validation.
 #[derive(Deserialize)]
 struct UncheckedClips {
     clips: Vec<StrokeClip>,
@@ -412,24 +387,22 @@ impl TryFrom<UncheckedClips> for StrokeClips {
     }
 }
 
-/// Where a stroke's distance lies among the clips: the two either side
-/// and the upper one's weight, and the distance the blend is authored for.
+/// The position of a stroke distance in the clips.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Blend {
-    /// The clip below (or at) the distance.
+    /// The clip at or below the distance.
     pub lower: usize,
-    /// The clip above (or at) the distance.
+    /// The clip at or above the distance.
     pub upper: usize,
-    /// The upper clip's weight, 0 to 1.
+    /// The weight of the upper clip, 0 to 1.
     pub weight: f64,
-    /// The distance a stroke the blend glides the tip by: the stroke's own,
-    /// clamped to the clips' range, metres.
+    /// The stroke distance clamped to the clip range (m).
     pub meters: f64,
 }
 
 impl StrokeClips {
-    /// The rules every blend space keeps: one clip or more, in strictly
-    /// rising distance, which [`Self::blend`] searches.
+    /// Validates that there is a clip and that the distances strictly
+    /// increase.
     fn validate(&self) -> Result<(), String> {
         if self.clips.is_empty() {
             return Err(format!("carries no {SKIERG_STROKE} animation"));
@@ -444,12 +417,11 @@ impl StrokeClips {
         Ok(())
     }
 
-    /// Read every animation of the GLB as a stroke clip.
+    /// Reads each animation of the GLB as a stroke clip.
     ///
     /// # Errors
-    /// No animation, an animation whose name does not start with
-    /// [`SKIERG_STROKE`], a clip [`StrokeClip::read`] refuses, or two clips
-    /// at the same distance.
+    /// Returns an error if there is no animation, a name without the
+    /// [`SKIERG_STROKE`] prefix, a duplicate distance or an invalid clip.
     pub(crate) fn read(glb: &Glb) -> Result<Self, String> {
         let mut clips = Vec::new();
         for animation in glb.document.animations() {
@@ -465,15 +437,14 @@ impl StrokeClips {
         StrokeClips::try_from(UncheckedClips { clips })
     }
 
-    /// The clips, in rising distance.
+    /// Returns the clips.
     #[must_use]
     pub fn clips(&self) -> &[StrokeClip] {
         &self.clips
     }
 
-    /// Where `stroke_meters` lies among the clips. A distance outside
-    /// their range, or one that is not finite, takes the nearest end's
-    /// clip alone.
+    /// Returns the position of `stroke_meters` in the clips. A distance
+    /// that is out of range or not finite uses the nearest clip alone.
     #[must_use]
     pub fn blend(&self, stroke_meters: f64) -> Blend {
         let last = self.clips.len() - 1;
@@ -505,9 +476,7 @@ impl StrokeClips {
         }
     }
 
-    /// The blend at `position`, the cycle position: the two clips' samples
-    /// interpolated by the blend's weight, rotations by spherical linear
-    /// interpolation.
+    /// Returns the blend of the two clips at `position`.
     #[must_use]
     pub fn sample(&self, position: f64, blend: &Blend) -> ClipSample {
         let a = self.clips[blend.lower].sample(position);
@@ -526,8 +495,7 @@ impl StrokeClips {
     }
 }
 
-/// A dense `float32` accessor of `dimensions`, widened to `f64`, every value
-/// finite.
+/// Reads a dense `float32` accessor as finite `f64` values.
 fn floats(
     glb: &Glb,
     accessor: &gltf::Accessor<'_>,
@@ -550,9 +518,9 @@ fn floats(
     Ok(values.into_iter().map(f64::from).collect())
 }
 
-/// The angle between two unit rotations, radians, on the shorter arc:
-/// `2·atan2(|a − b|, |a + b|)` with `b` on `a`'s side, which stays exact
-/// where `acos` of their dot product loses half its digits.
+/// Returns the angle between two unit rotations on the shorter arc, in
+/// radians. `atan2` stays accurate where `acos` of the dot product loses
+/// half its digits.
 fn angle_between(a: [f64; 4], b: [f64; 4]) -> f64 {
     let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
     let b = if dot < 0.0 { b.map(|v| -v) } else { b };
@@ -566,7 +534,7 @@ fn angle_between(a: [f64; 4], b: [f64; 4]) -> f64 {
 mod tests {
     use super::*;
 
-    /// Rounding only: 1e-12.
+    /// The rounding tolerance.
     const EXACT: f64 = 1e-12;
 
     fn turn_z(angle: f64) -> [f64; 4] {
@@ -576,8 +544,7 @@ mod tests {
 
     #[test]
     fn slerp_turns_at_an_even_rate_along_the_shorter_arc() {
-        // A quarter turn about Z, sampled at a third: a twelfth of a turn
-        // (30 degrees), whatever the sign the end is stored with.
+        // The result is 30 degrees for each sign of the stored end.
         let a = turn_z(0.0);
         let b = turn_z(std::f64::consts::FRAC_PI_2);
         let flipped = b.map(|v| -v);
@@ -598,16 +565,15 @@ mod tests {
             pivots: vec![[0.0; 2]; 3],
         };
         clip.rotations[1][0] = turn_z(0.4);
-        // A quarter of the way from 0 to 0.5: half of 0.5's values.
         let at = clip.sample(0.25);
         assert!(angle_between(at.rotations[0], turn_z(0.2)) < EXACT);
         assert!((at.hips[2] - 0.1).abs() < EXACT);
-        // The position wraps: 1.25 is 0.25.
         assert_eq!(clip.sample(1.25), at);
         assert_eq!(clip.sample(-0.75), at);
     }
 
-    /// Whether `value` is refused as a `T`, for a reason holding `needle`.
+    /// Returns `true` if `T` refuses `value` with a reason that contains
+    /// `needle`.
     fn refused<T: serde::de::DeserializeOwned>(value: &serde_json::Value, needle: &str) {
         match serde_json::from_value::<T>(value.clone()) {
             Err(error) => assert!(error.to_string().contains(needle), "{needle}: {error}"),
@@ -640,7 +606,6 @@ mod tests {
         let one_sample = |field: &str| broken(field, serde_json::json!([good[field][0]]));
         let rise = "rise from 0 to 1";
         let count = "differ in count";
-        // No sample and one sample.
         for kept in [0, 1] {
             let mut short = good.clone();
             for field in ["times", "rotations", "hips", "pivots"] {
@@ -649,7 +614,7 @@ mod tests {
             }
             refused::<StrokeClip>(&short, rise);
         }
-        // A late start, an early end, a repeated time and two swapped.
+        // A late start, an early end, a repeated time and two swapped times.
         for times in [
             [0.1, 0.5, 1.0],
             [0.0, 0.5, 0.9],
@@ -667,7 +632,6 @@ mod tests {
         let mut turned = good["rotations"][2].clone();
         turned[0] = serde_json::json!(turn_z(0.1));
         refused::<StrokeClip>(&sample("rotations", 2, turned), "does not close");
-        // The closing key 0.3 m off the first.
         let mut off = good["hips"][0].clone();
         off[1] = serde_json::json!(off[1].as_f64().expect("a height") + 0.3);
         refused::<StrokeClip>(&sample("hips", 2, off), "does not close");
@@ -705,14 +669,12 @@ mod tests {
     fn a_key_is_the_stored_sample_the_closing_one_included() {
         let mut clip = constant(8.0, 0.0, 1.0, 0.0);
         clip.pivots[1] = [0.1; 2];
-        // Time 1 is position 0 to a sample, and the second key to `key`.
+        // Time 1 is position 0 for `sample` and the second key for `key`.
         assert_eq!(clip.sample(1.0).pivots, [0.0; 2]);
         assert_eq!(clip.key(1).pivots, [0.1; 2]);
         assert_eq!(clip.key(0), clip.sample(0.0));
     }
 
-    /// A constant clip at `meters`: every bone turned by `angle` about z,
-    /// the hips at height `height`, both pivots at `pivot`.
     fn constant(meters: f64, angle: f64, height: f64, pivot: f64) -> StrokeClip {
         StrokeClip {
             meters,
@@ -728,8 +690,6 @@ mod tests {
         let clips = StrokeClips {
             clips: vec![constant(6.0, 0.0, 1.0, 0.0), constant(8.0, 0.4, 1.2, 0.2)],
         };
-        // 7 m is halfway from 6 to 8: weight 1/2, so a turn of 0.2 rad,
-        // a height of 1.1 m and a pivot of 0.1 rad.
         let blend = clips.blend(7.0);
         assert_eq!((blend.lower, blend.upper), (0, 1));
         assert!((blend.weight - 0.5).abs() < EXACT && (blend.meters - 7.0).abs() < EXACT);
@@ -737,9 +697,8 @@ mod tests {
         assert!(angle_between(at.rotations[3], turn_z(0.2)) < EXACT);
         assert!((at.hips[1] - 1.1).abs() < EXACT);
         assert!((at.pivots[1] - 0.1).abs() < EXACT);
-        // 7.5 m is three quarters of the way.
         assert!((clips.blend(7.5).weight - 0.75).abs() < EXACT);
-        // Outside the range: the nearest clip alone, at its own distance.
+        // Out of the range, the nearest clip applies alone.
         for (meters, clip, at_meters) in [
             (5.0, 0, 6.0),
             (2.2, 0, 6.0),

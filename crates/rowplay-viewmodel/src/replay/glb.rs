@@ -1,23 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The replay assets' glTF reader and the V3 contract (web
-//! `renderer3dAssets.ts`).
+//! The glTF reader for the replay assets and the V3 contract.
 //!
-//! Every `.glb` is read with gltf-rs (`read`): the container, the JSON and
-//! the glTF 2.0 schema checks are the crate's, so an index out of range or a
-//! missing required property is refused before any contract looks at the
-//! file. The contracts read the typed document; `Node` is the node view
-//! they share, and `dense` the one bounds-checked read of an accessor's
-//! bytes from the embedded binary chunk. `read` also refuses a node graph
-//! that is not a forest, so every contract walks the one validated graph.
+//! `read` reads each `.glb` with gltf-rs, which examines the container, the
+//! JSON and the glTF 2.0 schema. `read` also refuses a node graph that is
+//! not a forest. `dense` reads the bytes of an accessor from the
+//! embedded binary chunk, with bounds checks.
 //!
-//! [`validate_v3`] validates exactly what `collectReplayAssetTemplateLibrary`
-//! validates before the web renderer may hide a fallback: the seven
-//! composite template roots with version 3, identity transforms, an exact
-//! part count and a role list that matches its meshes; the eighteen V3 leaf
-//! slots with known material roles; no nested roots; no skinned meshes inside
-//! a template; finite accessor bounds. Every failure names the slot, template
-//! or node path that failed (Phase 5a spec R2.3–R2.5): validation is a hard
-//! gate, never a warning.
+//! A failure of [`validate_v3`] is an error, not a warning.
 
 use gltf::accessor::{DataType, Dimensions};
 use gltf::buffer::Source;
@@ -27,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
-/// The eleven `replayMaterialRole` values of the V3 pack, web order.
+/// The `replayMaterialRole` values of the V3 pack.
 pub const V3_MATERIAL_ROLES: [&str; 11] = [
     "athlete-skin",
     "athlete-fabric",
@@ -42,7 +31,7 @@ pub const V3_MATERIAL_ROLES: [&str; 11] = [
     "equipment-trim",
 ];
 
-/// The eighteen V3 leaf slots (web `REQUIRED_REPLAY_ASSET_V3_LEAF_SLOTS`).
+/// The V3 leaf slots.
 pub const V3_LEAF_SLOTS: [&str; 18] = [
     "athlete:torso",
     "athlete:pelvis",
@@ -64,7 +53,7 @@ pub const V3_LEAF_SLOTS: [&str; 18] = [
     "equipment:ski:pole-basket",
 ];
 
-/// The seven composite template roots (web manifest-derived, build-verified).
+/// The composite template roots.
 pub const V3_TEMPLATE_ROOTS: [&str; 7] = [
     "equipment:row:boat-assembly",
     "equipment:row:oar-rig",
@@ -75,129 +64,125 @@ pub const V3_TEMPLATE_ROOTS: [&str; 7] = [
     "equipment:bike:drivetrain-assembly",
 ];
 
-/// glTF binary cap. The athlete pack is 4.6 MiB; the bound keeps a hostile or
-/// truncated file from allocating ahead of parsing (bounded-scan style).
+/// The maximum size of a glTF binary, which limits the allocation for a
+/// hostile file.
 const MAX_GLB_BYTES: usize = 64 * 1024 * 1024;
 
-/// Transform comparison epsilon (web `isIdentityTemplateRoot`).
+/// The tolerance for a transform comparison.
 const EPSILON: f64 = 1e-6;
 
-/// V3 contract violations, each naming the offending slot or node path.
+/// An asset contract error, which names the slot or the node path.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum AssetError {
-    /// The file is not a glTF 2.0 binary, or is truncated / oversized.
+    /// The file is not a glTF 2.0 binary, is truncated or is too large.
     #[error("not a glTF 2.0 binary container: {0}")]
     Container(String),
-    /// The JSON chunk is absent or not valid JSON.
+    /// The JSON chunk is absent or is not valid.
     #[error("glTF JSON chunk unreadable: {0}")]
     Json(String),
-    /// A composite root is missing, duplicated or nested.
+    /// A composite root is absent, occurs two times or is in another root.
     #[error("replay asset V3 template hierarchy invalid: {0}")]
     Hierarchy(String),
-    /// A root's declared metadata contradicts its subtree.
+    /// The declared metadata of a root does not agree with its subtree.
     #[error("replay asset V3 template {template} invalid: {reason}")]
     Template {
-        /// The composite template slot that failed.
+        /// The composite template slot.
         template: String,
-        /// What failed (version, part count, role mismatch, …).
+        /// The failure.
         reason: String,
     },
-    /// A leaf slot is missing, duplicated or carries an unknown role.
+    /// A leaf slot is absent, occurs two times or has an unknown role.
     #[error("replay asset V3 leaf slot {slot} invalid: {reason}")]
     Leaf {
-        /// The leaf slot id that failed.
+        /// The leaf slot id.
         slot: String,
-        /// What failed.
+        /// The failure.
         reason: String,
     },
-    /// A mesh attribute accessor declares non-finite bounds.
+    /// The geometry of a mesh node is not valid.
     #[error("replay asset geometry {node} invalid: {reason}")]
     Geometry {
-        /// The mesh node whose geometry failed.
+        /// The mesh node.
         node: String,
-        /// What failed.
+        /// The failure.
         reason: String,
     },
 }
 
-/// One validated composite template (web `ReplayAssetTemplateManifestEntry`).
+/// One validated composite template.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateManifestEntry {
-    /// The template slot, e.g. `equipment:row:boat-assembly`.
+    /// The template slot, for example `equipment:row:boat-assembly`.
     pub template: String,
-    /// Mesh nodes in the subtree; equals the declared part count.
+    /// The number of mesh nodes in the subtree.
     pub part_count: u32,
-    /// Sorted, duplicate-free material roles of those meshes.
+    /// The material roles of those meshes, sorted, each one time.
     pub material_roles: Vec<String>,
 }
 
-/// The validated V3 manifest (web `ReplayAssetTemplateManifest`).
+/// The validated V3 manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateManifest {
-    /// Always 3 for this reader.
+    /// The version, which is 3 for this reader.
     pub version: u32,
-    /// One entry per composite root, sorted by slot name.
+    /// One entry for each composite root, sorted by slot name.
     pub templates: Vec<TemplateManifestEntry>,
 }
 
 /// A validated leaf slot and its material role.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LeafSlot {
-    /// The slot id, e.g. `athlete:torso`.
+    /// The slot id, for example `athlete:torso`.
     pub slot: String,
-    /// Its `replayMaterialRole`.
+    /// The `replayMaterialRole` of the slot.
     pub material_role: String,
-    /// The mesh's POSITION accessor bounds (`min`, `max`), metres, in the
-    /// leaf's own space — leaf shells are fitted into a target box at
-    /// runtime (Studio `attachFittedVisual`), so the scene needs them.
+    /// The bounds (`min`, `max`) of the POSITION accessor in metres, in the
+    /// space of the leaf.
     pub bounds: ([f64; 3], [f64; 3]),
 }
 
-/// One mesh node and its resolved role, for the runtime material walker.
-///
-/// Node names are unique across the pack (the validator's error paths rely on
-/// them), so a loaded scene graph can be re-materialled by `objectName`.
+/// One mesh node and its role, for the runtime material walker. Node names
+/// are unique in the pack, thus the scene finds a node by `objectName`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MeshNodeRole {
-    /// The glTF node name (unique in the pack).
+    /// The glTF node name.
     pub name: String,
-    /// Its `replayMaterialRole`.
+    /// The `replayMaterialRole` of the node.
     pub role: String,
-    /// The composite template the mesh belongs to, if any.
+    /// The composite template of the mesh, if it has one.
     pub template: Option<String>,
-    /// The leaf slot, if this mesh is a leaf.
+    /// The leaf slot, if the mesh is a leaf.
     pub slot: Option<String>,
 }
 
-/// The full validated V3 library (web `ReplayAssetTemplateLibrary`).
+/// The validated V3 library.
 #[derive(Debug, Clone, PartialEq)]
 pub struct V3Library {
-    /// Byte length of the container the manifest was read from.
+    /// The byte length of the container.
     pub byte_length: usize,
     /// The composite manifest.
     pub manifest: TemplateManifest,
-    /// The eighteen leaf slots with their roles, in web order.
+    /// The leaf slots with their roles, in the order of [`V3_LEAF_SLOTS`].
     pub leaves: Vec<LeafSlot>,
-    /// Every mesh node with its role, template and slot (pack order).
+    /// Each mesh node with its role, template and slot.
     pub mesh_roles: Vec<MeshNodeRole>,
 }
 
-/// A `.glb` read by gltf-rs: the validated document and its binary chunk.
+/// A `.glb` from gltf-rs: the validated document and its binary chunk.
 pub(crate) struct Glb {
     pub(crate) document: gltf::Document,
     pub(crate) blob: Vec<u8>,
 }
 
 impl Glb {
-    /// Mesh `index`, if the document holds it.
     pub(crate) fn mesh(&self, index: usize) -> Option<gltf::Mesh<'_>> {
         self.document.meshes().nth(index)
     }
 
-    /// Every node, in file order, with its parent.
+    /// Returns each node in file order, with its parent.
     ///
     /// # Errors
-    /// [`AssetError::Json`] if a node's extras are not JSON.
+    /// Returns [`AssetError::Json`] if the extras of a node are not JSON.
     pub(crate) fn nodes(&self) -> Result<Vec<Node>, AssetError> {
         let json = self.document.as_json();
         let mut nodes = Vec::with_capacity(json.nodes.len());
@@ -226,10 +211,11 @@ impl Glb {
     }
 }
 
-/// An object's `extras` as a JSON map: empty when absent or not an object.
+/// Returns the `extras` of an object as a JSON map, which is empty if the
+/// extras are absent or are not an object.
 ///
 /// # Errors
-/// [`AssetError::Json`] if the extras are not JSON.
+/// Returns [`AssetError::Json`] if the extras are not JSON.
 pub(crate) fn extras(raw: &gltf::json::Extras) -> Result<Map<String, Value>, AssetError> {
     let Some(raw) = raw else {
         return Ok(Map::new());
@@ -242,8 +228,8 @@ pub(crate) fn extras(raw: &gltf::json::Extras) -> Result<Map<String, Value>, Ass
     })
 }
 
-/// The glTF node fields the contracts read. Transforms widen the file's
-/// `float32` values.
+/// The glTF node fields that the contracts read. The transforms are the
+/// `float32` values of the file as `f64`.
 #[derive(Debug, Clone)]
 pub(crate) struct Node {
     pub(crate) index: usize,
@@ -256,7 +242,6 @@ pub(crate) struct Node {
     pub(crate) translation: Option<[f64; 3]>,
     pub(crate) rotation: Option<[f64; 4]>,
     pub(crate) scale: Option<[f64; 3]>,
-    /// The node gives its transform as a matrix.
     pub(crate) matrix: bool,
 }
 
@@ -278,10 +263,11 @@ pub(crate) fn template_of(node: &Node) -> Option<&str> {
     extra_str(node, "replayAssetTemplateSlot")
 }
 
-/// Reads and validates the V3 contract from `.glb` bytes.
+/// Reads `.glb` bytes and validates the V3 contract.
 ///
 /// # Errors
-/// Any contract violation, naming the slot, template or node path involved.
+/// Returns an error that names the slot, the template or the node path that
+/// breaks a rule.
 pub fn validate_v3(bytes: &[u8]) -> Result<V3Library, AssetError> {
     let glb = read(bytes)?;
     let nodes = glb.nodes()?;
@@ -302,12 +288,12 @@ pub fn validate_v3(bytes: &[u8]) -> Result<V3Library, AssetError> {
 }
 
 /// Reads a glTF 2.0 binary with gltf-rs and validates it against the glTF
-/// schema. The size is bounded before anything is parsed.
+/// schema. The size check comes before the parse.
 ///
 /// # Errors
-/// [`AssetError::Container`] for an oversized or malformed container,
-/// including a header whose declared length is not the file's,
-/// [`AssetError::Json`] for JSON the glTF schema refuses, naming its path.
+/// Returns [`AssetError::Container`] for a container that is too large,
+/// malformed or of the wrong length. Returns [`AssetError::Json`], with the
+/// path, if the JSON does not obey the glTF schema.
 pub(crate) fn read(bytes: &[u8]) -> Result<Glb, AssetError> {
     if bytes.len() > MAX_GLB_BYTES {
         return Err(AssetError::Container(format!(
@@ -315,8 +301,7 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Glb, AssetError> {
             bytes.len()
         )));
     }
-    // The crate takes the header on trust and slices by the length it
-    // declares.
+    // The crate does not examine the header length before it uses it.
     let declared = bytes
         .get(8..12)
         .and_then(|word| <[u8; 4]>::try_from(word).ok())
@@ -351,18 +336,17 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Glb, AssetError> {
     })
 }
 
-/// The node graph is a forest, which the schema checks do not look at: no
-/// node has two parents, and no chain of parents comes back on itself. The
-/// contracts walk it without guards of their own.
+/// Makes sure that the node graph is a forest: no node has two parents and
+/// no parent chain is a cycle. The schema checks do not examine this.
 ///
 /// # Errors
-/// [`AssetError::Hierarchy`] naming a node that breaks it.
+/// Returns [`AssetError::Hierarchy`], which names a node that breaks the
+/// rule.
 fn check_node_graph(root: &gltf::json::Root) -> Result<(), AssetError> {
     let count = root.nodes.len();
     let mut parents: Vec<Option<usize>> = vec![None; count];
     for (parent, node) in root.nodes.iter().enumerate() {
         for child in node.children.iter().flatten() {
-            // The schema checks have bounded every index.
             if parents[child.value()].replace(parent).is_some() {
                 return Err(AssetError::Hierarchy(format!(
                     "node {} has two parents",
@@ -371,8 +355,8 @@ fn check_node_graph(root: &gltf::json::Root) -> Result<(), AssetError> {
             }
         }
     }
-    // Walk up from each node as far as one already known to reach a root. A
-    // chain longer than there are nodes has come back on itself.
+    // Go up from each node to a node that is known to reach a root. A chain
+    // longer than the node count is a cycle.
     let mut rooted = vec![false; count];
     for start in 0..count {
         let mut chain = Vec::new();
@@ -393,9 +377,9 @@ fn check_node_graph(root: &gltf::json::Root) -> Result<(), AssetError> {
     Ok(())
 }
 
-/// Refuse an animation channel whose target node is out of range or whose
-/// path is not one of glTF's. The crate's validation looks at a channel's
-/// sampler alone, and its accessors for the target unwrap both (gltf 1.4.1).
+/// Refuses an animation channel that has a target node out of range or a
+/// path that glTF does not define. The crate (gltf 1.4.1) validates only the
+/// sampler of a channel, and its accessors unwrap the target node and path.
 fn check_channel_targets(root: &gltf::json::Root) -> Result<(), AssetError> {
     for (animation, entry) in root.animations.iter().enumerate() {
         for (channel, part) in entry.channels.iter().enumerate() {
@@ -415,10 +399,9 @@ fn check_channel_targets(root: &gltf::json::Root) -> Result<(), AssetError> {
     Ok(())
 }
 
-/// Refuse a primitive whose `POSITION` names no accessor. The crate's
-/// validation of a primitive indexes the accessors with it before anything
-/// has checked it (gltf-json 1.4.1, the latest release,
-/// `mesh::primitive_validate_hook`), and panics.
+/// Refuses a primitive that has a `POSITION` index out of range. The crate
+/// (gltf-json 1.4.1, `mesh::primitive_validate_hook`) uses the index before
+/// a range check and panics.
 fn check_position_indices(root: &gltf::json::Root) -> Result<(), AssetError> {
     let position = Checked::Valid(Semantic::Positions);
     for (mesh, entry) in root.meshes.iter().enumerate() {
@@ -444,8 +427,7 @@ fn vec3(value: Option<&Value>) -> Option<[f64; 3]> {
     Some([list[0].as_f64()?, list[1].as_f64()?, list[2].as_f64()?])
 }
 
-/// Finite-bounds check over every mesh attribute accessor (web
-/// `cloneFiniteGeometry`); the exporter writes min/max for each attribute.
+/// Makes sure that each mesh attribute accessor has finite bounds.
 pub(crate) fn validate_accessors(glb: &Glb, nodes: &[Node]) -> Result<(), AssetError> {
     for mesh in glb.document.meshes() {
         let owner = nodes
@@ -476,8 +458,6 @@ pub(crate) fn validate_accessors(glb: &Glb, nodes: &[Node]) -> Result<(), AssetE
     Ok(())
 }
 
-/// The POSITION bounds of a node's mesh (first primitive), already checked
-/// finite by [`validate_accessors`].
 fn mesh_bounds(glb: &Glb, node: &Node) -> Result<([f64; 3], [f64; 3]), AssetError> {
     let position = node
         .mesh
@@ -494,7 +474,8 @@ fn mesh_bounds(glb: &Glb, node: &Node) -> Result<([f64; 3], [f64; 3]), AssetErro
     }
 }
 
-/// The composite roots: exactly the seven known slots, once each, un-nested.
+/// Returns the composite roots. Each known slot must occur one time, and no
+/// root can be in another root.
 fn composite_roots(nodes: &[Node]) -> Result<Vec<usize>, AssetError> {
     let mut roots: Vec<usize> = Vec::new();
     for node in nodes {
@@ -548,8 +529,8 @@ fn composite_roots(nodes: &[Node]) -> Result<Vec<usize>, AssetError> {
     Ok(roots)
 }
 
-/// The web's `isIdentityTemplateRoot`: absent or unit translation, rotation
-/// and scale on every composite root.
+/// Returns true if the translation, the rotation and the scale of the node
+/// are each absent or the identity.
 pub(crate) fn is_identity(node: &Node) -> bool {
     let translation_ok = node
         .translation
@@ -570,7 +551,7 @@ pub(crate) fn template_error(template: &str, reason: impl Into<String>) -> Asset
     }
 }
 
-/// Declared role list of a root (web `readDeclaredRoles`).
+/// Returns the declared roles of a root, sorted.
 pub(crate) fn declared_roles(node: &Node, template: &str) -> Result<Vec<String>, AssetError> {
     let Some(list) = node
         .extras
@@ -612,10 +593,10 @@ pub(crate) fn declared_roles(node: &Node, template: &str) -> Result<Vec<String>,
     Ok(sorted)
 }
 
-/// Walks one composite subtree (web `snapshotTemplateNode`), collecting mesh
-/// roles and enforcing the per-node contract. Parents come before their
-/// children, and siblings in their file order. The walk keeps its own stack,
-/// so a deep chain of nodes cannot overflow the thread's.
+/// Walks one composite subtree, collects the mesh roles and validates each
+/// node. A parent comes before its children, and siblings come in file
+/// order. The walk uses its own stack, thus a deep node chain cannot
+/// overflow the thread stack.
 pub(crate) fn snapshot(
     nodes: &[Node],
     root: usize,
@@ -730,8 +711,7 @@ fn validate_templates(
     Ok((entries, mesh_roles))
 }
 
-/// The eighteen leaf slots, once each, each with a known role (web
-/// `collectLegacyGeometries` over `REQUIRED_REPLAY_ASSET_V3_LEAF_SLOTS`).
+/// Returns the leaf slots. Each slot must occur one time with a known role.
 fn validate_leaves(
     glb: &Glb,
     nodes: &[Node],
@@ -800,26 +780,26 @@ fn validate_leaves(
     Ok((found, mesh_roles))
 }
 
-/// One mesh node's triangles as the file stores them, in the node's own
-/// coordinates: its positions and its triangle list, every primitive's
-/// joined.
+/// The triangles of one mesh node in the coordinates of the node, with all
+/// the primitives in one list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MeshTriangles {
-    /// Vertex positions (m).
+    /// The vertex positions (m).
     pub positions: Vec<[f64; 3]>,
-    /// Triangles as indices into [`MeshTriangles::positions`].
+    /// The triangles as indices into [`MeshTriangles::positions`].
     pub triangles: Vec<[u32; 3]>,
 }
 
-/// The triangles of the mesh node named `name` (glTF triangle-list
-/// primitives, `float32` positions, unsigned indices, dense and tightly
-/// packed). The node and every ancestor must carry no transform: the
-/// positions are returned as stored, so a transform the reader does not
-/// apply is refused rather than ignored.
+/// Returns the triangles of the mesh node `name`, with no transform applied.
+///
+/// The primitives must be triangle lists with `float32` positions and
+/// unsigned indices, dense and tightly packed. The node and each ancestor
+/// must have no transform.
 ///
 /// # Errors
-/// [`AssetError::Container`] / [`AssetError::Json`] for an unreadable file,
-/// [`AssetError::Geometry`] naming the node for anything else.
+/// Returns [`AssetError::Container`] or [`AssetError::Json`] if the file
+/// cannot be read. Returns [`AssetError::Geometry`], which names the node,
+/// for all other failures.
 pub fn node_triangles(bytes: &[u8], name: &str) -> Result<MeshTriangles, AssetError> {
     let glb = read(bytes)?;
     let nodes = glb.nodes()?;
@@ -909,26 +889,19 @@ pub fn node_triangles(bytes: &[u8], name: &str) -> Result<MeshTriangles, AssetEr
     Ok(out)
 }
 
-/// A dense accessor's bytes, as [`dense`] reads them.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Dense<'a> {
-    /// The elements' bytes, tightly packed.
     pub(crate) bytes: &'a [u8],
-    /// The number of elements.
     pub(crate) count: usize,
-    /// The component type.
     pub(crate) data_type: DataType,
-    /// The element type.
     pub(crate) dimensions: Dimensions,
 }
 
 impl Dense<'_> {
-    /// Components per element.
     pub(crate) fn width(&self) -> usize {
         self.dimensions.multiplicity()
     }
 
-    /// The components as `float32`, if that is their type.
     pub(crate) fn floats(&self) -> Option<Vec<f32>> {
         (self.data_type == DataType::F32).then(|| {
             self.bytes
@@ -940,7 +913,6 @@ impl Dense<'_> {
         })
     }
 
-    /// The components as unsigned integers, if that is their type.
     pub(crate) fn unsigned(&self) -> Option<Vec<u32>> {
         match self.data_type {
             DataType::U8 => Some(self.bytes.iter().map(|&b| u32::from(b)).collect()),
@@ -965,37 +937,31 @@ impl Dense<'_> {
     }
 }
 
-/// Why an accessor's bytes cannot be read as stored.
+/// The reason why [`dense`] cannot read the bytes of an accessor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub(crate) enum DenseError {
-    /// The accessor is sparse.
     #[error("accessor {0} is sparse")]
     Sparse(usize),
-    /// The accessor has no buffer view.
     #[error("accessor {0} has no buffer view")]
     NoView(usize),
-    /// The view reads a buffer other than the embedded binary chunk.
     #[error("accessor {0} reads a buffer other than the embedded binary chunk")]
     External(usize),
-    /// The view interleaves or pads its elements.
     #[error("accessor {0} is not tightly packed")]
     Strided(usize),
-    /// The view runs past the end of the binary chunk.
     #[error("accessor {0}'s view overruns the binary chunk")]
     ViewOverrun(usize),
-    /// The elements run past the end of the view.
     #[error("accessor {0} overruns its view")]
     Overrun(usize),
 }
 
-/// A dense accessor's bytes: no sparse substitution, from the embedded
-/// binary chunk (buffer 0, the one buffer with no URI), tightly packed, the
-/// elements inside the view and the view inside the chunk. The schema
-/// checks do not compare a view with the chunk's real length, so this
-/// read does.
+/// Returns the bytes of a dense accessor.
+///
+/// The accessor must not be sparse, must read the embedded binary chunk
+/// (buffer 0, which has no URI) and must be tightly packed. The schema
+/// checks do not compare a view with the chunk length.
 ///
 /// # Errors
-/// The [`DenseError`] that names what cannot be read.
+/// Returns the [`DenseError`] that names the failure.
 pub(crate) fn dense<'a>(
     glb: &'a Glb,
     accessor: &gltf::Accessor<'_>,
@@ -1032,18 +998,17 @@ pub(crate) fn dense<'a>(
     })
 }
 
-/// A `float32` `VEC3` accessor read whole: its view's elements, or zeros
-/// without a view, with its sparse substitutions applied. Blender writes
-/// morph targets this way. Every offset, count and index is checked against
-/// the binary chunk, and the sparse indices must strictly increase, as glTF
-/// asks. The caller has bounded the accessor's count.
+/// Returns the values of a `float32` `VEC3` accessor with its sparse
+/// substitutions applied. Blender writes morph targets as sparse accessors.
 ///
-/// `None` if the accessor is of another type or reaches past what it may.
+/// An accessor with no view starts as zeros. The caller must limit the
+/// accessor count.
+///
+/// Returns `None` if the accessor has a different type or reads out of range.
 pub(crate) fn vec3s(glb: &Glb, accessor: &gltf::Accessor<'_>) -> Option<Vec<[f32; 3]>> {
     if accessor.data_type() != DataType::F32 || accessor.dimensions() != Dimensions::Vec3 {
         return None;
     }
-    // `length` bytes from `offset` of a tightly packed view of the chunk.
     let bytes = |view: gltf::buffer::View<'_>, offset: usize, length: usize| {
         let buffer = view.buffer();
         if buffer.index() != 0
@@ -1092,13 +1057,8 @@ pub(crate) fn vec3s(glb: &Glb, accessor: &gltf::Accessor<'_>) -> Option<Vec<[f32
     Some(values)
 }
 
-/// A test fixture's glTF JSON with what the glTF schema requires and the
-/// fixture leaves out, keeping what it gives: the `asset` version; each
-/// accessor's count (1), component and element types (`float32` triples
-/// where it gives three-number bounds, unsigned 32-bit scalars otherwise);
-/// and, for an accessor with no buffer view, a view of its own size in one
-/// added buffer. The fixtures' readers count elements and read bounds; none
-/// reads these views' bytes.
+/// Adds to the glTF JSON of a test fixture the properties that the glTF
+/// schema makes necessary. No test reads the bytes of the added views.
 #[cfg(test)]
 pub(crate) fn schema_complete(json: &Value) -> Value {
     let mut json = json.clone();
@@ -1168,7 +1128,6 @@ pub(crate) fn schema_complete(json: &Value) -> Value {
 mod tests {
     use super::*;
 
-    /// Builds a minimal glTF 2.0 binary around one JSON object.
     fn glb(json: &Value) -> Vec<u8> {
         let json_bytes = serde_json::to_vec(&schema_complete(json)).expect("json");
         let mut chunk = Vec::new();
@@ -1213,7 +1172,6 @@ mod tests {
         })
     }
 
-    /// A pack with all seven roots (one mesh part each) and all leaves.
     fn valid_pack() -> Value {
         let mut nodes = Vec::new();
         for template in V3_TEMPLATE_ROOTS {
@@ -1303,7 +1261,6 @@ mod tests {
 
     #[test]
     fn failures_name_the_offending_slot() {
-        // Missing root: drop the ski assembly composite.
         let bytes = break_pack(|nodes| {
             let at = nodes
                 .iter()
@@ -1317,7 +1274,6 @@ mod tests {
             "{error}"
         );
 
-        // Part count mismatch names the template.
         let part_count = break_pack(|nodes| {
             nodes[0]["extras"]["replayAssetPartCount"] = serde_json::json!(9);
         });
@@ -1333,7 +1289,6 @@ mod tests {
             "{part_count_error}"
         );
 
-        // Role mismatch names the template.
         let roles = break_pack(|nodes| {
             nodes[0]["extras"]["replayMaterialRoles"] = serde_json::json!(["equipment-rubber"]);
         });
@@ -1345,7 +1300,6 @@ mod tests {
             "{roles_error}"
         );
 
-        // Non-identity root names the template.
         let moved_root = break_pack(|nodes| {
             nodes[1]["translation"] = serde_json::json!([0.0, 0.5, 0.0]);
         });
@@ -1355,7 +1309,6 @@ mod tests {
             "{root_error}"
         );
 
-        // Bad version names the template.
         let old_version = break_pack(|nodes| {
             nodes[2]["extras"]["replayAssetVersion"] = serde_json::json!(2);
         });
@@ -1365,7 +1318,6 @@ mod tests {
             "{version_error}"
         );
 
-        // A part assigned to another template names both.
         let cross_template = break_pack(|nodes| {
             nodes[8]["extras"]["replayAssetTemplateSlot"] =
                 serde_json::json!("equipment:ski:ski-assembly");
@@ -1378,7 +1330,6 @@ mod tests {
             "{cross_template_error}"
         );
 
-        // Missing leaf names the slot.
         let missing_leaf = break_pack(|nodes| {
             let at = nodes
                 .iter()
@@ -1392,8 +1343,8 @@ mod tests {
             "{missing_leaf_error}"
         );
 
-        // Non-finite POSITION bounds are refused by the glTF schema, which
-        // requires three numbers, naming the path.
+        // The glTF schema refuses POSITION bounds that are not finite and
+        // names the path.
         let mut json = valid_pack();
         json["accessors"][0]["max"] = serde_json::json!([1.0, f64::NAN, 1.0]);
         let bounds_error = validate_v3(&glb(&json)).expect_err("non-finite");
@@ -1402,7 +1353,8 @@ mod tests {
                 if reason.contains("attributes[\"POSITION\"].max")),
             "{bounds_error}"
         );
-        // Another attribute's non-finite bounds name the mesh node.
+        // Bounds of a different attribute that are not finite name the mesh
+        // node.
         let mut normal = valid_pack();
         normal["meshes"][0]["primitives"][0]["attributes"]["NORMAL"] = serde_json::json!(1);
         normal["accessors"]
@@ -1428,8 +1380,6 @@ mod tests {
         assert!(matches!(error, AssetError::Hierarchy(_)), "{error}");
     }
 
-    /// A header cut short, or one declaring another length than the
-    /// file's, is refused before the crate slices by it.
     #[test]
     fn a_header_that_does_not_fit_the_file_is_refused() {
         let whole = glb(&valid_pack());
@@ -1448,8 +1398,6 @@ mod tests {
         assert!(read(&whole).is_ok());
     }
 
-    /// Two parents, a node its own child, and two nodes each the other's
-    /// are all refused by the one read every contract starts from.
     #[test]
     fn a_node_graph_that_is_not_a_forest_is_refused() {
         let two_parents = break_pack(|nodes| nodes[0]["children"] = serde_json::json!([7, 8]));
@@ -1460,15 +1408,11 @@ mod tests {
             nodes[0]["children"] = serde_json::json!([]);
             nodes[1]["children"] = serde_json::json!([]);
         });
-        // Under the first composite root, its part and a new node take each
-        // other: a walk down from the root would never end.
         let below = break_pack(|nodes| {
             let new = nodes.len();
             nodes.push(serde_json::json!({"children": [7]}));
             nodes[7]["children"] = serde_json::json!([new]);
         });
-        // Two new nodes take each other, and one takes the first composite
-        // root: a walk up from the root would never end.
         let above = break_pack(|nodes| {
             let new = nodes.len();
             nodes.push(serde_json::json!({"children": [new + 1, 0]}));
@@ -1494,14 +1438,11 @@ mod tests {
             refused(super::super::rowing_shell::validate_rowing_shell(&bytes, &base).err());
             refused(node_triangles(&bytes, "leaf-athlete:torso").err());
         }
-        // A node that is only its own child, under no other parent.
         let alone = glb(&serde_json::json!({"nodes": [{"name": "a", "children": [0]}]}));
         let error = read(&alone).err().expect("refused");
         assert!(error.to_string().contains("cycles"), "{error}");
     }
 
-    /// A hundred thousand nodes in a line under a template root are walked
-    /// without recursion.
     #[test]
     fn a_deep_chain_of_nodes_does_not_overflow_the_stack() {
         let bytes = break_pack(|nodes| {
@@ -1517,8 +1458,6 @@ mod tests {
         assert_eq!(library.manifest.templates.len(), 7);
     }
 
-    /// A channel aimed past the nodes, or at a path glTF does not have, is an
-    /// error naming it, not a panic in the crate's accessors.
     #[test]
     fn a_channel_target_the_crate_would_unwrap_is_refused() {
         let pack = |node: u64, path: &str| {
@@ -1544,8 +1483,6 @@ mod tests {
         assert!(read(&pack(0, "rotation")).is_ok());
     }
 
-    /// A `POSITION` index past the accessors is an error naming its path,
-    /// not a panic in the crate's validation.
     #[test]
     fn a_position_index_past_the_accessors_is_refused() {
         let (mut json, bin) = triangle_pack();
@@ -1558,7 +1495,6 @@ mod tests {
         );
     }
 
-    /// A glTF binary with a JSON chunk and a binary chunk.
     fn glb_with_bin(json: &Value, bin: &[u8]) -> Vec<u8> {
         let mut json_bytes = serde_json::to_vec(&schema_complete(json)).expect("json");
         while !json_bytes.len().is_multiple_of(4) {
@@ -1581,8 +1517,8 @@ mod tests {
         out
     }
 
-    /// Two triangles of one primitive (`u16` indices) and one of another
-    /// (`u8` indices), under a parent node.
+    /// One primitive with two triangles (`u16` indices) and one primitive
+    /// with one triangle (`u8` indices), below a parent node.
     fn triangle_pack() -> (Value, Vec<u8>) {
         let mut bin = Vec::new();
         for value in [
@@ -1633,7 +1569,8 @@ mod tests {
         assert_eq!(mesh.positions.len(), 7);
         assert_eq!(mesh.positions[3], [1.0, 1.0, 0.0]);
         assert_eq!(mesh.positions[6], [0.0, 1.0, 2.0]);
-        // The second primitive's indices follow the first's positions.
+        // The indices of the second primitive start after the positions of
+        // the first.
         assert_eq!(mesh.triangles, vec![[0, 1, 2], [2, 1, 3], [4, 5, 6]]);
     }
 
@@ -1669,7 +1606,6 @@ mod tests {
             "{}",
             refused(&short, &bin)
         );
-        // A parent chain that cycles is refused, not walked for ever.
         let mut cycle = json.clone();
         cycle["nodes"][1]["children"] = serde_json::json!([0]);
         let error = node_triangles(&glb_with_bin(&cycle, &bin), "grip").expect_err("cycle");
@@ -1677,8 +1613,6 @@ mod tests {
             matches!(&error, AssetError::Hierarchy(reason) if reason.contains("cycles")),
             "{error}"
         );
-        // Only the embedded binary chunk is read: a view of another buffer,
-        // or a buffer 0 that names a file, is refused before it is sliced.
         let mut other = json.clone();
         other["buffers"]
             .as_array_mut()
@@ -1693,7 +1627,7 @@ mod tests {
         let mut external = json.clone();
         external["buffers"][0]["uri"] = serde_json::json!("grip.bin");
         assert!(refused(&external, &bin).contains("other than the embedded"));
-        // A view that names no buffer is refused by the glTF schema.
+        // The glTF schema refuses a view that names no buffer.
         let mut unnamed = json.clone();
         unnamed["bufferViews"][2]
             .as_object_mut()

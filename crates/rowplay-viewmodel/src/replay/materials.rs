@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The replay material roles and their palette resolution (Phase 5a spec R3).
+//! The replay material roles and their colour sources.
 //!
-//! The V3 pack ships one neutral placeholder material on purpose: product
-//! colour lives outside the GLB. The eleven `replayMaterialRole` values of
-//! `renderer3dAssets.ts` plus the athlete's four extra surface roles (the web's
-//! hero athlete introduced them) form one enum
-//! here; each role resolves to a `Theme.qml` token key (the single colour
-//! source for shell chrome) or, for lane paint, to the venue palette data in
-//! [`super::palette`]. QML binds `Theme[spec.theme_key]` and only the PBR
-//! scalars and the ghost opacity come from Rust — no hex literal for a
-//! material colour appears in `qml/`.
+//! The V3 pack has one neutral placeholder material, without the product
+//! colours. [`MaterialRole`] has the 11 `replayMaterialRole` values of the
+//! pack and four more surface roles of the athlete.
+//! Each role gives a `Theme.qml` token key or, for lane paint, the venue
+//! palette in [`super::palette`].
+//!
+//! QML binds `Theme[spec.theme_key]`. Do not write a hex literal for a
+//! material colour in `qml/`.
 
-/// Every material role the replay renderer resolves, V3 pack order first.
-/// Serialised as its id (`athlete-skin`, ...), the GLB material name.
+/// A material role of the replay renderer. A role serializes as its id, for
+/// example `athlete-skin`, which is the GLB material name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum MaterialRole {
@@ -24,7 +23,7 @@ pub enum MaterialRole {
     AthleteHair,
     /// V3 `athlete-footwear`.
     AthleteFootwear,
-    /// V3 `equipment-painted` — lane paint, resolved per sport at runtime.
+    /// V3 `equipment-painted`, the lane paint of the sport.
     EquipmentPainted,
     /// V3 `equipment-dark`.
     EquipmentDark,
@@ -38,17 +37,17 @@ pub enum MaterialRole {
     EquipmentGrip,
     /// V3 `equipment-trim`.
     EquipmentTrim,
-    /// Athlete-only surface role `athlete-shorts`.
+    /// Athlete surface `athlete-shorts`.
     AthleteShorts,
-    /// Athlete-only surface role `athlete-trim`.
+    /// Athlete surface `athlete-trim`.
     AthleteTrim,
-    /// Athlete-only surface role `athlete-eye`.
+    /// Athlete surface `athlete-eye`.
     AthleteEye,
-    /// Athlete-only surface role `athlete-face-detail`.
+    /// Athlete surface `athlete-face-detail`.
     AthleteFaceDetail,
 }
 
-/// All roles, V3 pack order then the athlete-only ones.
+/// All the roles: the V3 roles in pack order, then the athlete surfaces.
 pub const ALL_ROLES: [MaterialRole; 15] = [
     MaterialRole::AthleteSkin,
     MaterialRole::AthleteFabric,
@@ -67,7 +66,7 @@ pub const ALL_ROLES: [MaterialRole; 15] = [
     MaterialRole::AthleteFaceDetail,
 ];
 
-/// The eleven roles the V3 pack may declare on its meshes.
+/// The 11 roles that a mesh of the V3 pack can declare.
 pub const V3_ROLES: [MaterialRole; 11] = [
     MaterialRole::AthleteSkin,
     MaterialRole::AthleteFabric,
@@ -82,9 +81,8 @@ pub const V3_ROLES: [MaterialRole; 11] = [
     MaterialRole::EquipmentTrim,
 ];
 
-/// Ghost equipment transparency (Phase 5a spec R3.2). The athlete's body
-/// stays opaque even as a ghost (the web's athlete depth rule), so only
-/// equipment and effects use this.
+/// The opacity of the ghost equipment and effects. The body of a ghost
+/// athlete stays opaque.
 pub const GHOST_EQUIPMENT_OPACITY: f32 = 0.45;
 
 impl MaterialRole {
@@ -94,7 +92,7 @@ impl MaterialRole {
         ALL_ROLES.into_iter().find(|role| role.as_id() == id)
     }
 
-    /// The wire id exactly as the packs spell it.
+    /// Returns the id, as the packs write it.
     #[must_use]
     pub const fn as_id(self) -> &'static str {
         match self {
@@ -116,7 +114,7 @@ impl MaterialRole {
         }
     }
 
-    /// Whether the V3 rig pack may declare this role on a mesh.
+    /// Returns true if a mesh of the V3 rig pack can declare this role.
     #[must_use]
     pub const fn is_v3(self) -> bool {
         matches!(
@@ -135,7 +133,7 @@ impl MaterialRole {
         )
     }
 
-    /// The resolved material parameters for this role.
+    /// Returns the material parameters of this role.
     #[must_use]
     pub const fn spec(self) -> RoleSpec {
         match self {
@@ -233,26 +231,24 @@ impl MaterialRole {
     }
 }
 
-/// Resolved material parameters for one role.
+/// The material parameters of one role.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoleSpec {
-    /// The `Theme.qml` colour property, or `None` when the colour is venue
-    /// data (lane paint) resolved through [`super::palette`].
+    /// The `Theme.qml` colour property. `None` if the colour is the lane
+    /// paint from [`super::palette`].
     pub theme_key: Option<&'static str>,
-    /// Lane paint: take the sport's venue `marker`/live colour instead.
+    /// True for the lane paint, which uses the venue colour of the sport.
     pub venue: bool,
-    /// Principled metalness 0..1.
+    /// The metalness, 0 to 1.
     pub metalness: f32,
-    /// Principled roughness 0..1.
+    /// The roughness, 0 to 1.
     pub roughness: f32,
 }
 
 impl RoleSpec {
-    /// Opacity for this role when rendering a ghost.
+    /// Returns the opacity of this role on a ghost.
     #[must_use]
     pub fn ghost_opacity(self, role: MaterialRole) -> f32 {
-        // The web's athlete depth rule keeps deforming skins opaque; equipment and
-        // effects go translucent.
         if role.is_v3()
             && !matches!(
                 role,

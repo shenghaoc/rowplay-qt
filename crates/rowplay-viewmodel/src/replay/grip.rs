@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Hand-grip runtime application (Phase 7, slices 3–4): the RowErg's and the
-//! BikeErg's grip frames the body solver orients hands with each frame (the
-//! SkiErg's hands are its reference strokes'), the digit chains
-//! feeding the install-time closure, and the per-sport pose table the scene
-//! applies to the finger helper joints.
+//! The hand grip at runtime.
 //!
-//! The frames mirror the web sport avatar layers (`renderer3dRowAvatar.ts`,
-//! `renderer3dSkiAvatar.ts`, `renderer3dBikeAvatar.ts`): each names the
-//! equipment shaft signed thumb-ward, the roll reference, and the base
-//! orientation the channel alignment starts from, all in rig-root space.
-//! The closure surfaces mirror `gripContractFor` (`renderer3d.ts`).
+//! This module gives the grip frames of the RowErg and the BikeErg for the
+//! body solver, the digit chains for the install-time closure and the pose
+//! table of each sport for the finger helper joints. The SkiErg hands come
+//! from its reference strokes. All frame values are in rig-root space.
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::bike_equipment as bike;
@@ -24,30 +19,29 @@ use rowplay_core::replay::ski_equipment as ski;
 use super::athlete::{Athlete, BoneRole, Digit, DigitFlesh, HandConstants, Limb, Segment, Side};
 use super::equipment::{oar_rotations, quat_mul, rotate_vec};
 
-/// Rower palm-tilt relief cap (rad; web `ROWER_PALM_TILT`).
+/// The maximum palm-tilt relief of the rower (rad).
 pub const ROWER_PALM_TILT: f64 = 0.75;
-/// Rower tilt comfort band (rad; web `ROWER_PALM_TILT_COMFORT`).
+/// The tilt comfort band of the rower (rad).
 pub const ROWER_PALM_TILT_COMFORT: f64 = 0.3;
 
-/// One hand's grip frame, all in rig-root space.
+/// The grip frame of one hand, in rig-root space.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GripFrame {
-    /// Equipment channel axis, signed pinky → thumb.
+    /// The channel axis of the equipment, from the pinky to the thumb.
     pub shaft_thumbward: [f64; 3],
-    /// Desired direction of (channel centre − wrist).
+    /// The target direction from the wrist to the channel centre.
     pub roll_reference: [f64; 3],
-    /// Starting orientation for the channel alignment.
+    /// The start orientation for the channel alignment.
     pub base: [f64; 4],
-    /// The seat radius: the held surface's distance from the channel axis
-    /// under the palm (m), which places the channel centre.
+    /// The seat radius (m): the distance of the held surface from the
+    /// channel axis below the palm.
     pub radius: f64,
-    /// Rower flat-wrist window weight (1 on the BikeErg; the forearm
-    /// projection weight is applied by the solver).
+    /// The weight of the flat-wrist window of the rower. It is 1 on the
+    /// BikeErg.
     pub flat_window: f64,
 }
 
-/// THREE `MathUtils.smoothstep(x, min, max)`: 0 at or below `min`, 1 at or
-/// above `max`, a C1 blend between. Note the argument order — `x` first.
+/// Returns the three.js `MathUtils.smoothstep(x, min, max)`.
 #[must_use]
 pub fn smoothstep(x: f64, min: f64, max: f64) -> f64 {
     if x <= min {
@@ -60,11 +54,10 @@ pub fn smoothstep(x: f64, min: f64, max: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// Rower flat-wrist window from the stroke's warped phase (web
-/// `pendingFlatWristWindow`): open through the drive, shut through the
-/// feather window where the forearm crosses the handle line, dipped at the
-/// deepest catch reach where a flat hand costs 4 mm more reach than the arm
-/// has. `warped_cycle` is the warped phase wrapped to 0..1.
+/// Returns the flat-wrist window of the rower.
+///
+/// The window is open in the drive, shut in the feather window and decreases
+/// at the longest catch reach. `warped_cycle` is the warped phase, 0 to 1.
 #[must_use]
 pub fn row_flat_wrist_window(warped_cycle: f64) -> f64 {
     let feather_shut =
@@ -73,8 +66,7 @@ pub fn row_flat_wrist_window(warped_cycle: f64) -> f64 {
     (1.0 - feather_shut) * (1.0 - 0.35 * catch_dip)
 }
 
-/// The stroke's warped cycle fraction in 0..1 (web `euclideanModulo` of the
-/// warped phase): the flat-wrist window's clock.
+/// Returns the warped cycle fraction of the stroke, 0 to 1.
 #[must_use]
 pub fn warped_cycle(warped_phase: f64) -> f64 {
     if !warped_phase.is_finite() {
@@ -84,9 +76,8 @@ pub fn warped_cycle(warped_phase: f64) -> f64 {
     cycles - cycles.floor()
 }
 
-/// The RowErg's grip frames (left, right) for this frame's oars, the
-/// flat-wrist window from the stroke's warped cycle fraction. `seats` is
-/// each hand's (left, right) seat radius on the equipment, measured on the
+/// Returns the RowErg grip frames (left, right) for the oars of this frame.
+/// `seats` is the seat radius of each hand (left, right), measured on the
 /// drawn equipment ([`super::grip_surface`]).
 #[must_use]
 pub fn rower_grip_frames(
@@ -97,10 +88,9 @@ pub fn rower_grip_frames(
     let rotations = oar_rotations(rower.oar_sweep, rower.oar_feather);
     let window = row_flat_wrist_window(warped_cycle);
     [(rotations[0], seats[0]), (rotations[1], seats[1])].map(|(base, radius)| {
-        // Thumb faces the flat handle end at the inboard tip. Both oar
-        // instances share the right-authored template, so the handle end is
-        // local −X on each — the left instance's π mirror rides inside
-        // `base` and must not be applied twice by signing the vector here.
+        // The two oar instances use the right template, thus the handle end is
+        // local −X on each. Do not put a side sign on the vector: `base`
+        // contains the π mirror of the left instance.
         GripFrame {
             shaft_thumbward: rotate_vec(base, [-1.0, 0.0, 0.0]),
             roll_reference: [0.0, -1.0, 0.0],
@@ -111,8 +101,8 @@ pub fn rower_grip_frames(
     })
 }
 
-/// The BikeErg's grip frames (left, right): the fixed hood frame, the same
-/// both sides. `seats` as in [`rower_grip_frames`].
+/// Returns the BikeErg grip frames (left, right), which are the same on the
+/// two sides. `seats` is as in [`rower_grip_frames`].
 #[must_use]
 pub fn bike_grip_frames(seats: [f64; 2]) -> [GripFrame; 2] {
     let rotation = bike::HOOD_ROTATION_X;
@@ -126,7 +116,7 @@ pub fn bike_grip_frames(seats: [f64; 2]) -> [GripFrame; 2] {
     })
 }
 
-/// The install-time closure options per sport (web `gripContractFor`).
+/// Returns the install-time closure options of a sport.
 #[must_use]
 pub fn closure_options(sport: Sport, side: f64) -> ClosureOptions {
     let (surface, thumb_oppose, wrap_finger_stages) = match sport {
@@ -169,10 +159,10 @@ pub fn closure_options(sport: Sport, side: f64) -> ClosureOptions {
     }
 }
 
-/// Why a modelled athlete's hand has no digit chains.
+/// The reason why a hand of the athlete has no digit chains.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum HandChainError {
-    /// The contract names no helper for this digit's segment.
+    /// The contract names no helper for this segment of the digit.
     #[error("the {hand:?} hand has no {segment:?} helper for the {digit:?}")]
     MissingHelper {
         /// The hand.
@@ -182,13 +172,12 @@ pub enum HandChainError {
         /// The segment.
         segment: Segment,
     },
-    /// A helper's joint does not hang from its hand's bone.
+    /// The joint of a helper is not a descendant of the hand bone.
     #[error("helper joint {0} does not hang from its hand")]
     NotUnderHand(usize),
 }
 
-/// The digits in the web's closure order (`collectHandDigitChains`), with
-/// the names the closure reads.
+/// The digits in closure order.
 const WEB_DIGITS: [(Digit, &str); 5] = [
     (Digit::Index, "index"),
     (Digit::Middle, "middle"),
@@ -197,17 +186,15 @@ const WEB_DIGITS: [(Digit, &str); 5] = [
     (Digit::Thumb, "thumb"),
 ];
 
-/// One hand's digit chains on a modelled athlete (web
-/// `collectHandDigitChains`): each helper's rest transform composed down
-/// from the hand bone, the finger carrier taken as the cup node of the
-/// chains that hang from it, and each tip's length the one the exporter
-/// measured on the mesh, where the web estimates it from the distal bone.
-/// The helpers are found by their roles (`Athlete::helper`).
+/// Returns the digit chains of one hand of the athlete.
+///
+/// The tip length of each digit is the value that the exporter measures on
+/// the mesh.
 ///
 /// # Errors
 ///
-/// [`HandChainError`] when a digit's helper is missing or does not hang
-/// from the hand.
+/// Returns [`HandChainError`] if a helper of a digit is absent or is not a
+/// descendant of the hand.
 pub fn athlete_hand_chains(
     athlete: &Athlete,
     side: Side,
@@ -267,10 +254,8 @@ pub fn athlete_hand_chains(
     Ok(chains)
 }
 
-/// A modelled athlete's digit flesh as the closure takes it: each digit's
-/// stations from its contract (Layer C step A), replacing the web's
-/// allowances ([`closure_options`]). Nothing is added for skin pressed on a
-/// grip: the closure seats the measured skin on the surface.
+/// Returns the digit flesh of the athlete for the closure, from the stations
+/// of the athlete contract.
 #[must_use]
 pub fn athlete_closure_flesh(hand: &HandConstants) -> (FingerFlesh, StationFlesh) {
     let station = |flesh: &DigitFlesh| StationFlesh {
@@ -290,15 +275,19 @@ pub fn athlete_closure_flesh(hand: &HandConstants) -> (FingerFlesh, StationFlesh
     )
 }
 
-/// A modelled athlete's closure options for one sport and hand: the web's
-/// ([`closure_options`]) with the surface measured on the drawn equipment
-/// (`surface`, [`super::grip_surface`]) in place of the web's hand-set
-/// cylinder, the athlete's own digit flesh ([`athlete_closure_flesh`]) and,
-/// on the SkiErg, the thumb's opposition toward the top of the grip
-/// ([`ski_thumb_toward_the_grip_top`], derived with that flesh on the shaft
-/// under the palm: a cylinder of the measured seat radius), and, on the
-/// RowErg, the thumb's opposition that seats it on the handle's end face
-/// ([`row_thumb_on_the_end_face`]), or the web's when none seats it.
+/// Returns the closure options of the athlete for one sport and one hand.
+///
+/// The options are those of [`closure_options`] with these changes:
+///
+/// - `surface` is the drawn equipment ([`super::grip_surface`]).
+/// - The digit flesh is that of the athlete ([`athlete_closure_flesh`]).
+/// - On the RowErg, the thumb opposition seats the thumb on the end face of
+///   the handle ([`row_thumb_on_the_end_face`]), or keeps its value.
+/// - On the SkiErg, the thumb opposition points the thumb to the top of the
+///   grip ([`ski_thumb_toward_the_grip_top`]).
+///
+/// The SkiErg and BikeErg thumb pads do not touch the drawn grip. See
+/// "Thumbs" and "Open work" in `docs/athlete.md`.
 #[must_use]
 pub fn athlete_closure_options(
     athlete: &Athlete,
@@ -319,13 +308,10 @@ pub fn athlete_closure_options(
         options.thumb_oppose = oppose;
     }
     if sport == Sport::Skierg {
-        // The SkiErg thumb lies along the pole toward its handle end (the
-        // owner's rule), and the drawn grip ends below it: the straight
-        // thumb reaches past the grip's top. So its direction is derived,
-        // and its joints are posed, on the shaft under the palm: a cylinder
-        // of the measured seat radius with no end, as on `main`. The contact
-        // is still reported against the drawn grip, where the pad is not
-        // seated. Seating it is an open Layer C item.
+        // The straight SkiErg thumb goes past the top of the drawn grip. Thus
+        // the thumb direction and its joint poses use the shaft below the palm:
+        // a cylinder of the measured seat radius with no end. The contact
+        // report uses the drawn grip.
         let pole = GripSurface {
             radius: surface.radius,
             shape: GripShape::Cylinder,
@@ -341,13 +327,12 @@ pub fn athlete_closure_options(
     options
 }
 
-/// One sport's grip table for a modelled athlete's hand: its closure options
-/// ([`athlete_closure_options`]) on [`athlete_hand_chains`], solved in the
-/// hand's measured frame on the measured `surface`.
+/// Returns the grip table of one sport for one hand of the athlete, in the
+/// measured frame of the hand, on the measured `surface`.
 ///
 /// # Errors
 ///
-/// [`HandChainError`] as [`athlete_hand_chains`].
+/// Returns [`HandChainError`] as [`athlete_hand_chains`] does.
 pub fn athlete_grip_table(
     athlete: &Athlete,
     sport: Sport,
@@ -365,24 +350,14 @@ pub fn athlete_grip_table(
     Ok(solve_grip_table_with_frame(&chains, &options, &rest, frame))
 }
 
-/// SkiErg: the thumb's opposition that lays the thumb along the pole toward
-/// the top of the grip.
+/// Returns the SkiErg thumb opposition that puts the thumb along the pole
+/// with its tip to the top of the grip.
 ///
-/// The closure touches a continuous shaft with the thumb's pad only, so the
-/// thumb meets a pole only while it lies nearly along it. That holds in two
-/// ranges of the opposition: one with the thumb toward the top of the grip,
-/// and one with it toward the tip, folded across the fingers. The web's
-/// 1.75 rad (`gripContractFor`) is in the second range, on the web's hand and
-/// on this athlete's. On a ski pole the thumb is toward the top of the grip.
-///
-/// No angle is fitted. The opposition turns the thumb about its root's local
-/// Z (the closure applies `side · opposition`). The turn that lays the thumb
-/// exactly along the pole, toward the top, leaves its pad beside the pole.
-/// From there the thumb turns toward the web's value a degree at a time, and
-/// the first opposition at which the closure's own solve puts the pad on the
-/// surface is taken, its edge found by bisection. `None` when the pad never
-/// reaches the pole inside a quarter turn; the caller then keeps the web's
-/// value.
+/// Two opposition ranges put the thumb pad on the pole. The value of
+/// [`closure_options`] is in the range that points the thumb to the pole
+/// tip. The search starts at the opposition that makes the thumb parallel to
+/// the pole and turns to that value. Returns `None` if the pad does not
+/// touch the pole in a quarter turn.
 #[must_use]
 pub fn ski_thumb_toward_the_grip_top(
     chains: &[HandDigitChain],
@@ -404,27 +379,19 @@ pub fn ski_thumb_toward_the_grip_top(
     if along_x.hypot(along_y) < 1e-6 {
         return None;
     }
-    // The thumb points along its root's local Y.
+    // The thumb points along the local Y of its root.
     let parallel = side.sign() * (along_y.atan2(along_x) - std::f64::consts::FRAC_PI_2);
     let step = (options.thumb_oppose - parallel).signum().to_radians();
     first_on_the_surface(chains, frame, options, parallel, step)
 }
 
-/// RowErg: the thumb's opposition that seats it on the handle's end face,
-/// with the hand held where the web holds it (the end 40 mm thumb-ward of
-/// the channel centre, [`GripSurface::thumb_end_axial`]).
+/// Returns the RowErg thumb opposition that seats the thumb on the end face
+/// of the handle.
 ///
-/// The web's 0.3 rad (`SCULL_THUMB_OPPOSE`) was set on the web's hand. On
-/// this athlete's longer first thumb segment it carries the thumb's knuckle
-/// inside that end, where no flexion brings it back, so the pad cannot rest
-/// on the face. The closure presses the end with the thumb's pad, so the
-/// thumb seats once its knuckle, with its flesh, no longer lies inside the
-/// end. No angle is fitted. From the web's value the opposition turns a
-/// degree at a time, both ways, and the first opposition at which the
-/// closure's own solve seats the thumb is taken, its edge found by
-/// bisection, as [`ski_thumb_toward_the_grip_top`] finds the SkiErg's. The
-/// nearer of the two directions wins. `None` when the thumb never seats
-/// inside a quarter turn either way; the caller then keeps the web's value.
+/// With `SCULL_THUMB_OPPOSE`, the longer thumb of the athlete cannot touch
+/// the face. The search starts at that value and returns the nearest result
+/// in the two directions. Returns `None` if the thumb does not seat in a
+/// quarter turn.
 #[must_use]
 pub fn row_thumb_on_the_end_face(
     chains: &[HandDigitChain],
@@ -445,9 +412,8 @@ pub fn row_thumb_on_the_end_face(
     }
 }
 
-/// The first opposition from `from`, turning by `step` a time (at most a
-/// quarter turn), at which the closure's own solve puts the thumb's pad on
-/// the surface, its edge found by bisection. `None` when it never does.
+/// Returns the first opposition from `from`, in steps of `step`, at which
+/// the closure solve puts the thumb pad on the surface.
 fn first_on_the_surface(
     chains: &[HandDigitChain],
     frame: HandFrame,
@@ -484,45 +450,43 @@ fn first_on_the_surface(
     None
 }
 
-/// How the pole pivots in a closed SkiErg hand: about the strap's anchor,
-/// in the plane of the palm, from the web between the thumb and the index
-/// finger to the heel of the palm. All in the hand's own frame.
+/// The pivot of the pole in a closed SkiErg hand. The pole turns about the
+/// strap anchor in the palm plane. All values are in the frame of the hand.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct PolePivot {
-    /// The strap's anchor: the point of the closure's channel axis level
-    /// with the web, midway between the thumb's and the index finger's
-    /// roots along the axis.
+    /// The strap anchor: the point of the channel axis that is level with
+    /// the skin between the thumb and the index finger.
     pub anchor: [f64; 3],
-    /// The channel axis at the closure's hold, thumb-ward (pivot 0).
+    /// The thumb-ward channel axis at pivot 0.
     pub thumbward: [f64; 3],
-    /// The hand's long axis made square to [`Self::thumbward`]: a positive
-    /// pivot turns the thumb-ward end of the pole toward the fingers.
+    /// The long axis of the hand, made perpendicular to
+    /// [`Self::thumbward`]. A positive pivot turns the thumb-ward end of the
+    /// pole to the fingers.
     pub distal: [f64; 3],
-    /// The channel's centre at pivot 0, where the pole's grip is drawn.
+    /// The channel centre at pivot 0.
     pub centre: [f64; 3],
-    /// The least pivot the closed digits allow, radians (negative).
+    /// The minimum pivot that the closed digits permit (rad, negative).
     pub least: f64,
-    /// The most, radians.
+    /// The maximum pivot (rad).
     pub most: f64,
-    /// The digit that bounds [`Self::least`] and the one that bounds
+    /// The digit that limits [`Self::least`] and the digit that limits
     /// [`Self::most`].
     pub binding: [&'static str; 2],
-    /// The clearance the bound holds: the closure's own least clearance at
-    /// pivot 0, or `WRAP_MAX_PENETRATION` inside the surface where that is
-    /// less deep, metres.
+    /// The clearance limit in metres: the smaller of the minimum clearance
+    /// of the closure at pivot 0 and `−WRAP_MAX_PENETRATION`.
     pub bound: f64,
 }
 
 impl PolePivot {
-    /// The pole's thumb-ward axis at `pivot`, in the hand's frame.
+    /// Returns the thumb-ward axis of the pole at `pivot`.
     #[must_use]
     pub fn axis(&self, pivot: f64) -> [f64; 3] {
         let (sin, cos) = pivot.sin_cos();
         std::array::from_fn(|k| cos * self.thumbward[k] + sin * self.distal[k])
     }
 
-    /// The grip's centre at `pivot`: the channel's centre turned about the
-    /// anchor with the pole.
+    /// Returns the grip centre at `pivot`: the channel centre, turned about
+    /// the anchor with the pole.
     #[must_use]
     pub fn grip(&self, pivot: f64) -> [f64; 3] {
         let along: f64 = (0..3)
@@ -533,16 +497,16 @@ impl PolePivot {
     }
 }
 
-/// The SkiErg's pole pivot for `side`'s hand, measured as the closure
-/// measures its digits: the closure is solved once on `surface` in `frame`,
-/// its digits are held at their solved poses, and the surface is turned
-/// about the strap's anchor in the palm's plane until a digit's clearance
-/// falls below the bound ([`PolePivot::bound`]). The turn is stepped by a
-/// tenth of a degree to 60 degrees each way, and its edge bisected.
+/// Returns the SkiErg pole pivot for the hand of `side`.
+///
+/// The function solves the closure one time on `surface` in `frame` and
+/// keeps the digits at their solved poses. Then it turns the surface about
+/// the strap anchor in the palm plane until the clearance of a digit is
+/// below [`PolePivot::bound`].
 ///
 /// # Errors
 ///
-/// [`HandChainError`] as [`athlete_hand_chains`].
+/// Returns [`HandChainError`] as [`athlete_hand_chains`] does.
 pub fn ski_pole_pivot(
     athlete: &Athlete,
     side: Side,
@@ -565,7 +529,7 @@ pub fn ski_pole_pivot(
             .map(|chain| chain.joints[0].position)
     };
     let centre = frame.channel_centre(surface.radius);
-    // Signed pinky to index, as the closure signs its axis.
+    // The axis points from the pinky to the index finger, as in the closure.
     let mut thumbward = unit(frame.curl_axis);
     if let (Some(index), Some(pinky)) = (root("index"), root("pinky")) {
         let delta: [f64; 3] = std::array::from_fn(|k| index[k] - pinky[k]);
@@ -657,31 +621,29 @@ pub fn ski_pole_pivot(
     Ok(pivot)
 }
 
-/// A pad this near the surface is on it: the closure's own solve stops
-/// within this of zero, metres.
+/// The maximum distance at which a pad is on the surface (m).
 const ON_THE_SURFACE: f64 = 1e-5;
 
 fn add_vec(left: [f64; 3], right: [f64; 3]) -> [f64; 3] {
     [left[0] + right[0], left[1] + right[1], left[2] + right[2]]
 }
 
-/// One sport's solved grip table: every helper's final local rotation plus
-/// the contact count the gate asserts.
+/// The solved grip table of one sport.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GripTable {
-    /// `(helper objectName, final local rotation xyzw)`, closure order.
+    /// `(helper objectName, local rotation xyzw)`, in closure order.
     pub poses: Vec<(String, [f64; 4])>,
-    /// Digits reporting contact.
+    /// The number of digits that report contact.
     pub contacts: usize,
-    /// Digits in the closure.
+    /// The number of digits in the closure.
     pub digits: usize,
 }
 
-/// Solve the install-time closure for one sport in a hand's measured frame
-/// and bake the helpers' final local rotations (web `applyGripHelpers`
-/// composition over the solved poses): the cup helper holds the carrying
-/// posture, every other helper composes rest × oppose × flex. Solved once
-/// per sport switch, not per frame.
+/// Solves the install-time closure of one sport in the measured frame of a
+/// hand and bakes the local rotations of the helpers.
+///
+/// The cup helper holds the carrier posture. Each other helper composes
+/// rest × oppose × flex. The solve runs one time for each sport change.
 #[must_use]
 pub fn solve_grip_table_with_frame(
     chains: &[HandDigitChain],
@@ -777,8 +739,6 @@ mod tests {
 
     #[test]
     fn flat_window_opens_through_the_drive_only() {
-        // Mid-drive the wrist stays flat; the feather window shuts it; the
-        // deepest catch reach dips it without closing it.
         assert!((row_flat_wrist_window(0.2) - 1.0).abs() < 1e-12);
         assert_eq!(row_flat_wrist_window(0.54), 0.0);
         assert!((row_flat_wrist_window(0.9) - 0.65).abs() < 1e-12);
@@ -787,7 +747,6 @@ mod tests {
 
     #[test]
     fn closure_surfaces_use_the_per_sport_grip_contract_options() {
-        // The per-sport closure options of the web's `gripContractFor` (`renderer3d.ts`).
         let rower = closure_options(Sport::Rower, -1.0);
         assert!((rower.surface.radius - 0.023).abs() < 1e-15);
         assert_eq!(rower.surface.thumb_end_axial, Some(0.04));
@@ -812,8 +771,8 @@ mod tests {
         let SportRigPose::Rower(rower) = solve_rig_pose(Sport::Rower, &stroke, 3.0, false) else {
             panic!("the RowErg's rig");
         };
-        // Thumb toward the inboard handle end: the shaft runs toward the
-        // midline on both sides.
+        // The thumb points to the inboard handle end. Thus the shaft points
+        // to the midline on the two sides.
         let frames = rower_grip_frames(&rower, 0.25, [0.02; 2]);
         for (side, frame) in [(-1.0, frames[0]), (1.0, frames[1])] {
             assert!(
@@ -822,7 +781,6 @@ mod tests {
                 frame.shaft_thumbward
             );
         }
-        // The fixed hood frame, identical both sides.
         for frame in bike_grip_frames([0.02; 2]) {
             assert!((frame.shaft_thumbward[1] - 0.237_702_626_427_134_6).abs() < 1e-12);
             assert!((frame.shaft_thumbward[2] - 0.971_337_974_852_029_7).abs() < 1e-12);

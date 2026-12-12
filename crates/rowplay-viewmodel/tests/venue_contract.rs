@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Phase 6a venue contract tests: the vendored pairs validate, and every
-//! class of defect fails with a message naming the file, node or material.
+//! Tests of the venue contract. The vendored pairs must validate, and each
+//! class of defect must fail with the name of the file, node or material.
 //!
-//! The vendored test is gated on the repository layout (`CARGO_MANIFEST_DIR`)
-//! like `glb.rs`'s `the_vendored_rig_pack_validates`; the app crate's
-//! `build.rs` runs the same validator over the same bytes at build time.
+//! The vendored test depends on the repository layout
+//! (`CARGO_MANIFEST_DIR`). The `build.rs` of the app crate runs the same
+//! validator at build time.
 
 #![warn(clippy::shadow_unrelated)]
 
@@ -49,7 +49,6 @@ fn every_vendored_venue_validates_against_its_contract() {
                 !package.instance_groups.is_empty(),
                 "{stem}: venue has no instance groups (trees/berms should instance)"
             );
-            // The root plus at least one named mesh.
             assert!(
                 package
                     .nodes
@@ -57,8 +56,7 @@ fn every_vendored_venue_validates_against_its_contract() {
                     .any(|name| name == &format!("venue-{sport}-{tier}")),
                 "{stem}: root node missing"
             );
-            // Bounds are within the plausible extent (checked in the validator)
-            // and the venue actually has vertical relief.
+            // The venue must have vertical relief.
             let height = package.bounds.1[1] - package.bounds.0[1];
             assert!(
                 height > 1.0,
@@ -68,7 +66,7 @@ fn every_vendored_venue_validates_against_its_contract() {
     }
 }
 
-/// The hidden infield underlay is recorded in the contract, never in the GLB.
+/// The hidden infield underlay is in the contract and not in the GLB.
 #[test]
 fn hidden_meshes_are_recorded_not_shipped() {
     let dir = venue_dir();
@@ -116,9 +114,8 @@ fn minimal_contract(sport: &str, quality: &str) -> String {
     )
 }
 
-/// Wraps a glTF JSON string in a minimal, correctly-sized GLB container. The
-/// fixtures' JSON is schema-valid glTF: one float32 triple in a 12-byte
-/// buffer that nothing reads.
+/// Puts a glTF JSON string in a minimal GLB container. The fixture JSON
+/// is schema-valid glTF with a 12-byte buffer that nothing reads.
 fn glb_from_json(json: &str) -> Vec<u8> {
     let json_bytes = json.as_bytes();
     let padded = (json_bytes.len() + 3) & !3;

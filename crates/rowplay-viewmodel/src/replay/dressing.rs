@@ -1,24 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The authored rowing course dressing (Blender Phase 4).
+//! The authored dressing of the rowing course.
 //!
-//! `assets/replay/authored/rowing-dressing.glb` carries the course
-//! structures (the finish tower, the pontoons, the bridge, the campus
-//! buildings, the boardwalk and hide, the distance boards, the island) and
-//! the furniture variants, one mesh each, exported from the reviewed
-//! `rowing-dressing.blend` by `tools/blender/export_dressing.py`. Each
-//! mesh's primitives are split by material class, in the order its glTF
-//! `extras` list (`classes`), and the scene passes one material per
-//! primitive. Each node's `extras` give its `kind` (`furniture` for a
-//! variant) and, for a structure, whether it casts and receives the key
-//! light's shadow and its footprint. The furniture is placed from Qt
-//! instance tables ([`super::instance_table`]). The app's build script
-//! converts the GLB with balsam for the mesh files alone and generates the
-//! scene that draws them, so a node transform or a material in the GLB would
-//! be dropped without a sound. [`validate_dressing`] is the build-time gate:
-//! every node a structure or a variant drawing its own mesh, flat and with
-//! no transform, one triangle-list primitive per listed class with
-//! positions, normals and vertex colours, no materials, and each mesh's
-//! triangles recounted from its accessors against the budgets.
+//! `tools/blender/export_dressing.py` exports
+//! `assets/replay/authored/rowing-dressing.glb`, with one mesh for each
+//! course structure and each furniture variant. Qt instance tables
+//! ([`super::instance_table`]) place the furniture.
+//!
+//! The app build keeps only the mesh files that balsam makes. Thus a node
+//! transform or a material in the GLB has no effect. [`validate_dressing`]
+//! is the build-time gate for the node, primitive and budget rules.
 
 use serde_json::{Map, Value};
 
@@ -28,38 +18,37 @@ use super::rowing_shell::mesh_triangles;
 /// The prefix of every dressing mesh name.
 pub const DRESSING_PREFIX: &str = "dressing:row:";
 
-/// The material classes a primitive may carry, as the scene names them.
+/// The material classes of a primitive, by scene name.
 pub const DRESSING_CLASSES: [&str; 6] = ["paint", "timber", "metal", "glass", "float", "ground"];
 
-/// The kinds of structure: how each meets the world
-/// (`tools/blender/export_dressing.py`).
+/// The kinds of structure (`tools/blender/export_dressing.py`).
 pub const STRUCTURE_KINDS: [&str; 4] = ["land", "water", "span", "island"];
 
-/// The kind a furniture variant's node gives.
+/// The kind of a furniture-variant node.
 pub const FURNITURE_KIND: &str = "furniture";
 
-/// Triangles one structure may draw (`tools/blender/export_dressing.py`).
+/// The triangle limit for one structure.
 pub const STRUCTURE_BUDGET: u64 = 5_000;
-/// Triangles all the structures may draw together.
+/// The triangle limit for all the structures together.
 pub const STRUCTURES_BUDGET: u64 = 30_000;
-/// Triangles one furniture variant may draw.
+/// The triangle limit for one furniture variant.
 pub const VARIANT_BUDGET: u64 = 600;
 
-/// The attributes the scene's materials read: vertex colours carry the albedo.
+/// The vertex colours are the albedo.
 const ATTRIBUTES: [&str; 3] = ["POSITION", "NORMAL", "COLOR_0"];
 
-/// One mesh of the pack, as its node and mesh `extras` describe it.
+/// One mesh of the pack.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DressingMesh {
     /// The name without the prefix.
     pub name: String,
     /// The material class of each primitive, in primitive order.
     pub classes: Vec<String>,
-    /// Whether it casts the key light's shadow (structures only).
+    /// True if the structure casts the key-light shadow.
     pub casts: bool,
-    /// Whether it receives the key light's shadow (structures only).
+    /// True if the structure receives the key-light shadow.
     pub receives: bool,
-    /// Its triangles, recounted from the GLB.
+    /// The triangles, counted from the GLB.
     pub triangles: u64,
 }
 
@@ -78,7 +67,6 @@ fn hierarchy(reason: String) -> AssetError {
     AssetError::Hierarchy(reason)
 }
 
-/// The classes a mesh's `extras` list, each one the scene has a material for.
 fn classes(name: &str, extras: &Map<String, Value>) -> Result<Vec<String>, AssetError> {
     let listed = extras
         .get("classes")
@@ -101,8 +89,7 @@ fn classes(name: &str, extras: &Map<String, Value>) -> Result<Vec<String>, Asset
         .collect()
 }
 
-/// Whether a node's `extras` describe a structure (its shadow roles, and a
-/// footprint of four finite numbers) or a furniture variant.
+/// Returns `None` for a furniture variant.
 fn described(name: &str, extras: &Map<String, Value>) -> Result<Option<(bool, bool)>, AssetError> {
     match extras.get("kind").and_then(Value::as_str) {
         Some(FURNITURE_KIND) => Ok(None),
@@ -135,10 +122,10 @@ fn described(name: &str, extras: &Map<String, Value>) -> Result<Option<(bool, bo
     }
 }
 
-/// Validates the authored dressing pack and recounts its triangles.
+/// Validates the authored dressing pack and counts its triangles.
 ///
 /// # Errors
-/// Any contract violation, naming the mesh or node involved.
+/// Returns an error that names the mesh or the node that breaks a rule.
 pub fn validate_dressing(bytes: &[u8]) -> Result<Dressing, AssetError> {
     let glb = read(bytes)?;
     let nodes = glb.nodes()?;
@@ -283,8 +270,8 @@ mod tests {
         out
     }
 
-    /// Two structures and one variant; mesh `i` has `i + 1` triangles per
-    /// primitive, the tower two primitives.
+    /// Two structures and one variant. Mesh `i` has `i + 1` triangles for
+    /// each primitive. The tower has two primitives.
     fn synthetic() -> Value {
         let bounds = json!({"count": 3, "min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]});
         let mut accessors = vec![bounds.clone(), bounds.clone(), bounds];

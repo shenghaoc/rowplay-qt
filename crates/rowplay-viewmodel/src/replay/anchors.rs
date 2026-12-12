@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The V3 equipment anchor contract (Phase 5a spec R5.1).
+//! The equipment anchor table.
 //!
-//! `reference/rowplay/static/replay-assets/README.md` tables where each
-//! composite template attaches; 5a stores and unit-tests the table, 5b applies
-//! it when cloning templates onto the rig. Coordinates are metres in the
-//! space the README names per row (row avatar root, moving rower group,
-//! wheel-group local, crank-group local).
+//! `reference/rowplay/static/replay-assets/README.md` gives the position of
+//! each composite template. The scene uses the table when it clones the
+//! templates onto the rig. Coordinates are metres in the space of each row.
 
 use rowplay_core::replay::row_equipment::{OARLOCK, SEAT_TOP};
 
@@ -14,40 +12,38 @@ use rowplay_core::replay::row_equipment::{OARLOCK, SEAT_TOP};
 pub struct Anchor {
     /// The composite template slot.
     pub template: &'static str,
-    /// Translation applied when the template is cloned onto the rig.
+    /// Translation of the clone on the rig.
     pub position: [f32; 3],
-    /// Yaw in radians applied at clone time (π mirrors the left oar rig).
+    /// Yaw of the clone in radians (π mirrors the left oar rig).
     pub yaw: f32,
-    /// Clone count (skis and wheels appear per side).
+    /// Number of clones (skis and wheels have one for each side).
     pub instances: u8,
-    /// The coordinate space the README names for this row.
+    /// The coordinate space that the README gives for this row.
     pub space: &'static str,
 }
 
-/// Oarlock pivots in row avatar-root coordinates: the real rig's
-/// ([`rowplay_core::replay::row_equipment::OARLOCK`]), which replaces the
-/// README table's (0.88, 0.51, 0.28) (owner decision 2026-12-08).
+/// Oarlock pivots in row avatar-root coordinates. The value is the real
+/// rig's [`rowplay_core::replay::row_equipment::OARLOCK`], not the README's
+/// (0.88, 0.51, 0.28).
 pub const OARLOCK_PIVOT: [f32; 3] = [OARLOCK[0] as f32, OARLOCK[1] as f32, OARLOCK[2] as f32];
 
-/// The seat pad's top above the carriage origin (m, `tools/blender/shell.py`
-/// `SEAT_TOP`).
+/// Height of the seat pad's top above the carriage origin (m,
+/// `tools/blender/shell.py` `SEAT_TOP`).
 pub const ROW_SEAT_PAD_TOP: f64 = 0.118;
 
-/// The carriage origin inside the moving rower group: the web's
-/// (`renderer3dRowAvatar.ts`, (0, 0.29, −0.14)) until the cockpit followed
-/// real single sculls (owner decision 2026-12-08), now low enough that the
-/// pad's top stands at [`row_equipment::SEAT_TOP`], 0.1155 m above the water.
-/// Kept at f64 precision for composition; the static QML table is f32.
+/// The carriage origin in the moving rower group. Its height puts the top of
+/// the pad at [`row_equipment::SEAT_TOP`], 0.1155 m above the water. The
+/// value is f64 for composition. The static QML table is f32.
 ///
 /// [`row_equipment::SEAT_TOP`]: rowplay_core::replay::row_equipment::SEAT_TOP
 pub const ROW_SEAT_CARRIAGE: [f64; 3] = [0.0, SEAT_TOP - ROW_SEAT_PAD_TOP, -0.14];
 
-/// Per-side ski anchor x factor: `(side × 0.15, 0, 0.16)`.
+/// Ski anchor. Each side uses `(side × 0.15, 0, 0.16)`.
 pub const SKI_ANCHOR: [f32; 3] = [0.15, 0.0, 0.16];
 
 const PI: f32 = std::f32::consts::PI;
 
-/// The seven rows, README order.
+/// The seven rows in README order.
 pub const ANCHORS: [Anchor; 7] = [
     Anchor {
         template: "equipment:row:boat-assembly",
@@ -104,14 +100,14 @@ pub const ANCHORS: [Anchor; 7] = [
     },
 ];
 
-/// The anchor row for one template slot.
+/// Returns the anchor row of one template slot.
 #[must_use]
 pub fn anchor(template: &str) -> Option<&'static Anchor> {
     ANCHORS.iter().find(|row| row.template == template)
 }
 
-/// The yaw of clone `index` (0-based) for a template: the left oar rig and
-/// the second ski keep identity except the oar's π mirror.
+/// Returns the yaw of clone `index` (0-based) of a template. Only the second
+/// oar rig has a yaw (π).
 #[must_use]
 pub fn clone_yaw(template: &str, index: u8) -> f32 {
     if template == "equipment:row:oar-rig" && index == 1 {
@@ -121,7 +117,7 @@ pub fn clone_yaw(template: &str, index: u8) -> f32 {
     }
 }
 
-/// The position of clone `index`: skis mirror on x, oar locks on x.
+/// Returns the position of clone `index`. Skis and oarlocks mirror on x.
 #[must_use]
 pub fn clone_position(template: &str, index: u8) -> [f32; 3] {
     let base = match anchor(template) {
@@ -146,7 +142,7 @@ mod tests {
         let boat = anchor("equipment:row:boat-assembly").expect("boat");
         assert_eq!(boat.instances, 1);
         assert_eq!(boat.space, "row avatar root");
-        // Oarlocks meet the animated pivots at (±0.80, 0.3511, 0.28).
+        // The oarlocks are at the animated pivots, (±0.80, 0.3511, 0.28).
         assert_eq!(clone_position("equipment:row:oar-rig", 0), OARLOCK_PIVOT);
         assert_eq!(
             clone_position("equipment:row:oar-rig", 1),
@@ -154,7 +150,7 @@ mod tests {
         );
         assert_eq!(clone_yaw("equipment:row:oar-rig", 1), PI);
         assert_eq!(clone_yaw("equipment:row:oar-rig", 0), 0.0);
-        // One measured ski per side at (side × 0.15, 0, 0.16).
+        // One ski for each side at (side × 0.15, 0, 0.16).
         assert_eq!(clone_position("equipment:ski:ski-assembly", 0), SKI_ANCHOR);
         assert_eq!(
             clone_position("equipment:ski:ski-assembly", 1),

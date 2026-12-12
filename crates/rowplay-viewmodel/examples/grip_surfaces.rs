@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Print the grip closure's surfaces as measured on the drawn equipment
-//! (`replay::grip_surface`): per sport and hand, the shape the measurement
-//! chose, its seat radius, how round the drawn sections are about the
-//! closure's axis, the radii, the measured and the drawn axial extents, and
-//! a SkiErg profile and BikeErg section summary. Figures are in mm,
+//! Prints the grip surfaces as measured on the drawn equipment
+//! (`replay::grip_surface`): for each sport and hand, the shape, the seat
+//! radius, the roundness, the radii and the axial extents. Values are in mm,
 //! truncated toward zero.
 
 #![warn(clippy::shadow_unrelated)]
@@ -23,7 +21,7 @@ fn mm(metres: f64) -> String {
     }
 }
 
-/// The distance from the axis to the nearest point of an edge (m).
+/// Distance from the axis to the nearest point of an edge (m).
 fn edge_distance([a, b]: [[f64; 2]; 2]) -> f64 {
     let along = [b[0] - a[0], b[1] - a[1]];
     let squared = along[0] * along[0] + along[1] * along[1];
@@ -35,8 +33,8 @@ fn edge_distance([a, b]: [[f64; 2]; 2]) -> f64 {
     (a[0] + t * along[0]).hypot(a[1] + t * along[1])
 }
 
-/// Where the ray from the axis along `direction` last crosses the outline
-/// (m), if it does.
+/// Distance at which the ray from the axis along `direction` last crosses the
+/// outline (m).
 fn exit(edges: &[[[f64; 2]; 2]], direction: [f64; 2]) -> Option<f64> {
     let mut far = None;
     for &[a, b] in edges {
@@ -54,17 +52,14 @@ fn exit(edges: &[[[f64; 2]; 2]], direction: [f64; 2]) -> Option<f64> {
     far
 }
 
-/// A summary of sections: per station (every tenth) whether the axis lies
-/// inside the drawn outline, the outline's nearest and farthest points from
-/// the axis, and where the ray toward the palm leaves it; then over every
-/// station, how many leave the axis outside and the largest half-spread of
-/// an outline about the axis where it encloses it (its departure from
-/// round).
+/// Prints a summary of sections: for each tenth station, if the axis is
+/// inside the outline, the nearest and farthest outline points, and the exit
+/// of the ray toward the palm.
 fn print_sections(sections: &[rowplay_core::replay::hand_grip::GripSection], palm: [f64; 2]) {
     let mut outside = 0;
     let mut departs = 0.0_f64;
     for (index, section) in sections.iter().enumerate() {
-        // Crossings of the ray along +x from the axis: odd is inside.
+        // An odd number of crossings of the +x ray means that the axis is inside.
         let crossings = section
             .edges
             .iter()
@@ -151,8 +146,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if side == Side::Right
                 && let GripShape::Sections(sections) = &grip.surface.shape
             {
-                // The palm's station and direction across the axis, as the
-                // seat is solved (`grip_surface`'s `seat_on`).
+                // The station of the palm and its direction across the axis,
+                // as in `seat_on` of `grip_surface`.
                 let frame = athlete_hand_frame(&athlete, side);
                 let thumbward = frame.thumbward(side.sign());
                 let centre = frame.channel_centre(grip.surface.radius);

@@ -19,8 +19,8 @@ chrono.workspace = true
 chrono-tz.workspace = true
 
 [dev-dependencies]
-# `utils`, for the primitive reader: only the deformation tests read vertex
-# data through it; the readers use `glb::dense`.
+# `utils` gives the primitive reader. Only the deformation tests read vertex
+# data through it. The readers use `glb::dense`.
 gltf = { workspace = true, features = ["utils"] }
 regex.workspace = true
 

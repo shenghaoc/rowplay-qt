@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Print the athlete's logical pose at the native capture's debug-clock
-//! steps as JSON: each sport's grip closure per hand (on the grip surfaces
-//! measured on the drawn equipment, with the palm's seat radius), then per
-//! step the hand
-//! targets, the residuals, the oar's yaw, the wrist metrics and every skin
-//! joint's local transform. `--dense` prints all 2000 steps. The contact
-//! audit read it (`docs/blender-phase5-contact-audit.md`).
+//! Prints the logical pose of the athlete as JSON, at the debug-clock steps of
+//! the native capture: the grip closure of each hand, then for each step the
+//! hand targets, the residuals, the oar yaw, the wrist metrics and the joint
+//! transforms. `--dense` prints all 2000 steps. See `docs/athlete.md`.
 
 #![warn(clippy::shadow_unrelated)]
 
@@ -85,7 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let rig = solve_rig_pose(sport, &stroke, at * 3.0, false);
                 let targets = rig_targets(&rig);
                 let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
-                // The SkiErg has no rig targets: its grips are its poles'.
+                // The SkiErg has no rig targets. Its poles give the grips.
                 let hands = match (posed.poles, targets) {
                     (Some([left, right]), _) => [left.root, right.root],
                     (None, Some(targets)) => {

@@ -1,85 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The grip closure's surfaces, measured on the drawn equipment (Blender
-//! Phase 5, Layer C).
+//! The surfaces of the grip closure, measured on the drawn equipment.
 //!
-//! The web closes each hand on a hand-set radius ([`super::grip::closure_options`]:
-//! 23 mm for the RowErg rubber, 16 mm for the SkiErg pole, 18 mm for the
-//! BikeErg hood) and the SkiErg's pole has no end. A modelled athlete's
-//! closure takes each surface from the equipment the scene draws instead,
-//! measured here from the meshes themselves, so a changed mesh changes the
-//! surface with it:
+//! [`super::grip::closure_options`] gives a fixed radius. The closure of the
+//! athlete uses the meshes that the scene draws, with no constant radius and
+//! no allowance for flesh.
 //!
-//! | Sport | Drawn mesh | Its frame |
+//! | Sport | Drawn mesh | Frame |
 //! | --- | --- | --- |
 //! | RowErg | `equipment:row:oar-rig:grip` (`authored/rowing-shell.glb`) | the oar rig template |
-//! | SkiErg | `equipment:ski:pole-grip` (`authored/ski-pole.glb`), drawn at size ([`super::ski_pole`]) | the pole |
-//! | BikeErg | `equipment:bike:frame-assembly:brake-hoods` (`rowplay-rigs-v3.glb`), the hand's own hood | the bike |
+//! | SkiErg | `equipment:ski:pole-grip` (`authored/ski-pole.glb`, [`super::ski_pole`]) | the pole |
+//! | BikeErg | `equipment:bike:frame-assembly:brake-hoods` (`rowplay-rigs-v3.glb`), the hood of the hand | the bike |
 //!
-//! **The closure's frame.** The body solver puts the hand's channel centre
-//! on the hand target and its thumb-ward curl axis along the equipment's
-//! thumb-ward shaft (`super::grip::grip_frames`), so in the equipment's
-//! frame the closure's axis is the line through the hand target along that
-//! shaft: the RowErg's handle line `ROW_INBOARD_CONTACT` in from the pivot
-//! and `ROW_GRIP_DROP` below it, toward the handle's end; the SkiErg pole's
-//! axis from its root, toward the grip's top; the BikeErg's hood line
-//! through its hand target, `HOOD_ROTATION_X` up from level. Every drawn
-//! point is taken in that frame: its axial coordinate thumb-ward from the
-//! target, and its distance and direction across the axis.
+//! # The closure frame
 //!
-//! **Which surface.** The mesh is cut by planes across the axis at
-//! stations no further apart than [`STATION_SPACING`], and each cut's
-//! outline is looked at from the axis along [`RAYS`] directions:
+//! The body solver puts the channel centre of the hand on the hand target
+//! and the thumb-ward curl axis along the thumb-ward shaft of the equipment
+//! ([`super::grip::rower_grip_frames`], [`super::grip::bike_grip_frames`]).
+//! Thus the closure axis is the line through the hand target along that
+//! shaft. Each drawn point has an axial coordinate, thumb-ward from the
+//! target, and two coordinates across the axis.
 //!
-//! - The *held part* is what goes round the hand's channel: the mesh's
-//!   connected parts whose cut at the hand target encloses the axis. Its
-//!   axial extent is the surface's: the SkiErg grip's real top end is where
-//!   its body ends.
-//! - Over the held part, every outline (every drawn part's, so nothing
-//!   that stands outside the held part is missed) is *round* when it lies
-//!   within [`ROUND_WITHIN`] (the 2 mm of the layer's acceptance) of a
-//!   circle about the axis at its own station.
-//! - Round is a [`GripShape::Revolution`] of each station's midrange over
-//!   the held part, capped at its ends, whatever its radius does. The one
-//!   exception is a grip whose thumb has the web's end stop
-//!   ([`GripSurface::thumb_end_axial`], the RowErg handle's): round with one
-//!   radius along the whole held part, to within the same 2 mm, it is a
-//!   [`GripShape::Cylinder`] of the radii's midrange, without ends, as the
-//!   web's, and its end is that stop. Anything else is
-//!   [`GripShape::Sections`], the drawn outlines themselves over the whole
-//!   mesh.
-//! - The drawn parts are taken as solids. A part drawn open (the hood's
-//!   lever is a tube with open ends, and three SkiErg grip parts are open
-//!   shells) is closed across each open rim by a fan to the rim's centroid,
-//!   and a section's outline is the union of the parts' cuts: the hood is
-//!   drawn as overlapping parts (its body, a part inside it, the lever), and
-//!   a point inside the body is inside the hood whatever part it is
-//!   nearest.
+//! # The surface
 //!
-//! The test `a_digit_seated_on_the_model_touches_the_drawn_grip` checks the
-//! result against the drawn triangles themselves: wherever the closure's
-//! model of a surface lies, the drawn surface is within [`ROUND_WITHIN`].
-//! Off the surface the model's clearance is a distance within the station's
-//! plane, which is not the distance in space where the drawn surface runs
-//! obliquely to the axis (the SkiErg grip's top, the hood's flanks); what
-//! the closure seats on is the surface itself.
+//! Planes across the axis cut the mesh at stations, and [`RAYS`] rays from
+//! the axis sample each outline. The held part is the set of connected mesh
+//! parts whose cut at the hand target encloses the axis.
 //!
-//! The RowErg's and the SkiErg's wrist refinements turn the hand about its
-//! equipment from step to step, so only a round surface means the same
-//! thing to their closure at every step: a section there is refused, and
-//! the measurement fails naming the mesh. The BikeErg's hand keeps one roll
-//! about the hood, its frame's roll reference, which is what the sections
-//! are measured against ([`section_basis`]).
+//! A round grip is a [`GripShape::Revolution`] of the midrange radius of
+//! each station, with caps at its ends. A round grip with one radius and a
+//! thumb end stop ([`GripSurface::thumb_end_axial`], the RowErg handle) is a
+//! [`GripShape::Cylinder`] with no ends. All other grips are
+//! [`GripShape::Sections`]: the drawn outlines of the full mesh.
 //!
-//! **The seat.** The palm seats on the surface: the channel centre lies the
-//! surface's distance from the axis under the palm, plus the palm's seat
-//! flesh, from the palm contact ([`HandFrame::channel_centre`]). A
-//! cylinder's is its radius; a profile's is its radius at the palm's
-//! station; a section's is where the ray from the axis toward the palm
-//! leaves the drawn outline, solved to a fixed point because the hand's roll
-//! itself follows the channel centre.
+//! The wrist refinements of the RowErg and the SkiErg turn the hand about
+//! the equipment. Thus only a round surface is correct for their closure,
+//! and the measurement refuses sections for these sports.
 //!
-//! No radius is set by hand, and nothing is added for flesh pressed on a
-//! grip: the closure holds each digit by its measured flesh (step A).
+//! Away from the surface, the model clearance is a distance in the station
+//! plane, not the distance in space.
+//!
+//! # The seat
+//!
+//! The palm seats on the surface. The distance from the palm contact to the
+//! channel centre is the seat radius plus the seat flesh of the palm
+//! ([`HandFrame::channel_centre`]).
 
 use std::collections::HashMap;
 
@@ -101,65 +65,59 @@ use super::pose::geometry::{
     BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z, ROW_GRIP_DROP, ROW_INBOARD_CONTACT,
 };
 
-/// The RowErg grip's mesh node, in `authored/rowing-shell.glb`.
+/// The mesh node of the RowErg grip, in `authored/rowing-shell.glb`.
 pub const ROWER_GRIP_NODE: &str = "equipment:row:oar-rig:grip";
-/// The SkiErg grip's leaf slot, in `authored/ski-pole.glb`.
+/// The leaf slot of the SkiErg grip, in `authored/ski-pole.glb`.
 pub const SKIERG_GRIP_NODE: &str = "equipment:ski:pole-grip";
-/// The BikeErg hoods' mesh node, in `rowplay-rigs-v3.glb`.
+/// The mesh node of the BikeErg hoods, in `rowplay-rigs-v3.glb`.
 pub const BIKE_HOOD_NODE: &str = "equipment:bike:frame-assembly:brake-hoods";
 
-/// A drawn section is round when it lies within this of a circle about the
-/// axis (m): the layer's 2 mm acceptance, so a digit the closure seats on
-/// the model is within it of the drawn surface wherever it touches.
+/// The tolerance for a round section (m): the maximum distance of its
+/// outline from a circle about the axis.
 pub const ROUND_WITHIN: f64 = 0.002;
-/// The largest axial spacing of the stations (m). A resolution, not a fit:
-/// the closure's clearance between two stations is interpolated, and the
-/// test `a_digit_seated_on_the_model_touches_the_drawn_grip` measures what
-/// that costs against the drawn triangles.
+/// The maximum axial spacing of the stations (m).
 pub const STATION_SPACING: f64 = 0.001;
-/// Directions each station's outline is looked at from the axis: a degree
-/// apart.
+/// The number of rays from the axis that sample each outline.
 pub const RAYS: u32 = 360;
 
-/// Why a grip surface cannot be measured.
+/// The reason why a grip surface cannot be measured.
 #[derive(Debug, Error, PartialEq)]
 pub enum GripSurfaceError {
-    /// An equipment file or mesh could not be read.
+    /// An equipment file or a mesh cannot be read.
     #[error(transparent)]
     Asset(#[from] AssetError),
-    /// The athlete's hand has no digit chains.
+    /// The hand of the athlete has no digit chains.
     #[error(transparent)]
     Chains(#[from] HandChainError),
-    /// A frame or a seat the measurement needs is missing from the mesh.
+    /// The mesh does not give a valid surface or seat.
     #[error("the {sport:?} grip ({node}) cannot be measured: {reason}")]
     Unmeasurable {
         /// The sport.
         sport: Sport,
         /// The drawn mesh.
         node: &'static str,
-        /// What failed.
+        /// The failure.
         reason: String,
     },
 }
 
-/// The three drawn grips, each in its equipment's frame (module docs): what
-/// `build.rs` embeds and the tests read from the asset files.
+/// The three drawn grips, each in the frame of its equipment. `build.rs`
+/// embeds them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GripMeshes {
-    /// The RowErg grip, in the oar rig template's frame.
+    /// The RowErg grip, in the frame of the oar rig template.
     pub rower: MeshTriangles,
-    /// The SkiErg grip as the pole draws it, in the pole's frame.
+    /// The SkiErg grip, in the frame of the pole.
     pub skierg: MeshTriangles,
-    /// Both BikeErg hoods, in the bike's frame.
+    /// The two BikeErg hoods, in the frame of the bike.
     pub bike: MeshTriangles,
 }
 
 impl GripMeshes {
-    /// Read the three grips from the shell, the pole and the rig pack,
-    /// each in its equipment's frame as drawn.
+    /// Reads the three grips from the shell, the pole and the rig pack.
     ///
     /// # Errors
-    /// [`AssetError`] when a file or a node cannot be read.
+    /// Returns [`AssetError`] if a file or a node cannot be read.
     pub fn read(shell_glb: &[u8], pole_glb: &[u8], rigs_glb: &[u8]) -> Result<Self, AssetError> {
         Ok(Self {
             rower: node_triangles(shell_glb, ROWER_GRIP_NODE)?,
@@ -169,46 +127,41 @@ impl GripMeshes {
     }
 }
 
-/// What the measurement found for one hand's grip.
+/// The measured grip of one hand.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MeasuredGrip {
-    /// The surface the closure takes: its seat radius, its shape and the
-    /// web's thumb end (the thumbs are step B's).
+    /// The surface that the closure uses.
     pub surface: GripSurface,
-    /// Over the held part, the largest departure of a station's drawn
-    /// outline from the best circle about the axis at that station (m);
-    /// `None` where an outline does not go round the axis.
+    /// The maximum distance (m), in the held part, between the drawn outline
+    /// of a station and the best circle about the axis. `None` if an outline
+    /// does not enclose the axis.
     pub roundness: Option<f64>,
-    /// The least and the greatest distance of the drawn outline from the
-    /// axis over the held part (m), when it is round; a cylinder departs
-    /// half their difference from its own.
+    /// The minimum and the maximum distance (m) of the drawn outline from
+    /// the axis in the held part, if the grip is round.
     pub radii: Option<[f64; 2]>,
-    /// The axial extent of the measured surface, thumb-ward from the
-    /// channel centre (m).
+    /// The axial extent of the measured surface (m), thumb-ward from the
+    /// channel centre.
     pub extent: [f64; 2],
-    /// The axial extent of the whole drawn mesh, which the held part may
-    /// leave some of (m).
+    /// The axial extent of the full drawn mesh (m).
     pub drawn: [f64; 2],
 }
 
-/// Every sport's measured grip for both hands of one athlete: what the
-/// body solver and the closure take (`build.rs` measures it and writes it
-/// as a Rust table).
+/// The measured grips of all sports for the two hands of one athlete.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GripSurfaces {
-    /// By sport (RowErg, SkiErg, BikeErg), then by hand (left, right); read
-    /// through [`GripSurfaces::grip`]. Public so that the app can compile in
-    /// the table `build.rs` writes from its measurement.
+    /// The grips by sport (RowErg, SkiErg, BikeErg), then by hand (left,
+    /// right). The field is public because the app compiles the table that
+    /// `build.rs` writes.
     pub grips: [[MeasuredGrip; 2]; 3],
 }
 
 impl GripSurfaces {
-    /// Measure the closure's surface for every sport and hand of `athlete`
-    /// on the drawn grips (module docs).
+    /// Measures the closure surface of each sport and each hand of `athlete`
+    /// on the drawn grips.
     ///
     /// # Errors
-    /// [`GripSurfaceError`] naming the sport and mesh when a surface cannot
-    /// be measured, or a RowErg or SkiErg grip is not round.
+    /// Returns [`GripSurfaceError`], which names the sport and the mesh, if
+    /// a surface cannot be measured or a RowErg or SkiErg grip is not round.
     pub fn measure(athlete: &Athlete, meshes: &GripMeshes) -> Result<Self, GripSurfaceError> {
         let measure = |sport: Sport| -> Result<[MeasuredGrip; 2], GripSurfaceError> {
             let left = measure_grip(athlete, meshes, sport, Side::Left)?;
@@ -224,7 +177,7 @@ impl GripSurfaces {
         })
     }
 
-    /// The measured grip for `sport` and `side`.
+    /// Returns the measured grip for `sport` and `side`.
     #[must_use]
     pub fn grip(&self, sport: Sport, side: Side) -> &MeasuredGrip {
         let sport = match sport {
@@ -240,21 +193,17 @@ impl GripSurfaces {
     }
 }
 
-/// The closure's axis in an equipment's frame.
 struct Axis {
-    /// The hand target the channel centre lands on.
+    /// The hand target, which is the position of the channel centre.
     origin: [f64; 3],
     /// The thumb-ward shaft.
     along: [f64; 3],
-    /// The equipment's roll reference across the shaft, where the hand's
-    /// roll about it is fixed (the first section coordinate), and the shaft
-    /// crossed with it.
+    /// The roll reference across the shaft, and the shaft crossed with it.
+    /// `None` for a round grip, where the roll of the hand is not fixed.
     across: Option<[[f64; 3]; 2]>,
 }
 
 impl Axis {
-    /// A point's axial coordinate and its coordinates across the axis
-    /// (along the roll reference, or any fixed pair for a round grip).
     fn coordinates(&self, point: [f64; 3]) -> (f64, [f64; 2]) {
         let delta = sub(point, self.origin);
         let [first, second] = self.across.unwrap_or_else(|| perpendiculars(self.along));
@@ -265,13 +214,11 @@ impl Axis {
     }
 }
 
-/// The closure's axis for `sport` and `side`, the drawn mesh it closes on
-/// (only that hand's hood on the BikeErg) and the mesh's node.
+/// On the BikeErg, the mesh is only the hood of that hand.
 fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriangles, &'static str) {
     match sport {
-        // Both oars draw the right-authored template, the left one turned
-        // half a turn about the vertical, so each hand's target is the same
-        // template point: the handle line, toward its end (local −X).
+        // The two oars draw the right template. Thus the target of each
+        // hand is the same template point, and the handle end is local −X.
         Sport::Rower => (
             Axis {
                 origin: [-ROW_INBOARD_CONTACT, ROW_GRIP_DROP, 0.0],
@@ -281,8 +228,8 @@ fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriang
             meshes.rower.clone(),
             ROWER_GRIP_NODE,
         ),
-        // The pole's local +Z runs from its root, where the hand holds it,
-        // to its tip; the thumb is toward the grip's top.
+        // The local +Z of the pole goes from its root, which the hand
+        // holds, to its tip. The thumb points to the grip top.
         Sport::Skierg => (
             Axis {
                 origin: [0.0, 0.0, 0.0],
@@ -292,8 +239,8 @@ fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriang
             meshes.skierg.clone(),
             SKIERG_GRIP_NODE,
         ),
-        // The grip frame's shaft and roll reference (`grip_frames`), through
-        // the hand target (`rig_targets`).
+        // The shaft and the roll reference of `bike_grip_frames`, through
+        // the hand target of `rig_targets`.
         Sport::Bike => {
             let along = [0.0, -HOOD_ROTATION_X.sin(), HOOD_ROTATION_X.cos()];
             let reference = [0.0, -HOOD_ROTATION_X.cos(), -HOOD_ROTATION_X.sin()];
@@ -325,15 +272,11 @@ fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriang
     }
 }
 
-/// One mesh in the closure's frame: each vertex's axial coordinate and its
-/// coordinates across, its triangles wound outward, and each triangle's
-/// connected part.
+/// One mesh in the closure frame: the coordinates of each vertex, the
+/// triangles with outward winding and the connected part of each triangle.
 ///
-/// A part drawn open (the hood's lever is a tube with open ends, and some
-/// SkiErg grip parts are open shells) is closed across each open rim by a
-/// fan to the rim's centroid, so every part encloses a volume: a plane that
-/// cuts an open part along its length would cut open curves, which have no
-/// inside.
+/// Some parts are open. A fan to the rim centroid closes each open rim, thus
+/// each part encloses a volume and each cut is a closed curve.
 struct Framed {
     points: Vec<(f64, [f64; 2])>,
     triangles: Vec<[usize; 3]>,
@@ -342,8 +285,8 @@ struct Framed {
 
 impl Framed {
     fn new(mesh: &MeshTriangles, axis: &Axis) -> Self {
-        // Weld vertices that share a position (the exporter splits them by
-        // normal and texture), then join each triangle's corners.
+        // Weld the vertices that have the same position, because the
+        // exporter splits them by normal and texture.
         let mut welded = HashMap::new();
         let mut positions = Vec::new();
         let root: Vec<usize> = mesh
@@ -382,9 +325,8 @@ impl Framed {
             .map(|triangle| find(&mut parent, triangle[0]))
             .collect();
 
-        // Close each open rim: an edge only one triangle uses, joined into
-        // rims by their shared corners, each rim fanned to its centroid
-        // against its triangles' winding.
+        // An open edge has one triangle only. The fan has the winding
+        // opposite to the open edge.
         let mut uses: HashMap<(usize, usize), (u32, [usize; 2], usize)> = HashMap::new();
         for (triangle, &part) in triangles.iter().zip(&parts) {
             for side in 0..3 {
@@ -431,8 +373,8 @@ impl Framed {
             parts.push(part);
         }
 
-        // Wind every part outward: a part whose triangles enclose a negative
-        // volume is wound inward, as one SkiErg grip part is drawn.
+        // Give each part an outward winding. A part with a negative volume
+        // has an inward winding.
         let mut volume: HashMap<usize, f64> = HashMap::new();
         for (triangle, part) in triangles.iter().zip(&parts) {
             let [a, b, c] = triangle.map(|index| positions[index]);
@@ -454,9 +396,7 @@ impl Framed {
         }
     }
 
-    /// The outline where the plane `axial` cuts the triangles `keep` lets
-    /// through: each edge from its first point to its second with the
-    /// mesh's outside on its right.
+    /// The outside of the mesh is on the right of each edge.
     fn cut(&self, axial: f64, keep: &dyn Fn(usize) -> bool) -> Vec<[[f64; 2]; 2]> {
         let mut edges = Vec::new();
         for (index, triangle) in self.triangles.iter().enumerate() {
@@ -480,8 +420,6 @@ impl Framed {
                 [start, end] => [*start, *end],
                 _ => continue,
             };
-            // The triangle's outward normal, by its winding, across the
-            // axis: the edge's right side must face it.
             let [a, b, c] = corners;
             let first = [b.0 - a.0, b.1[0] - a.1[0], b.1[1] - a.1[1]];
             let second = [c.0 - a.0, c.1[0] - a.1[0], c.1[1] - a.1[1]];
@@ -496,12 +434,8 @@ impl Framed {
         edges
     }
 
-    /// The outline of the union of the drawn parts where the plane `axial`
-    /// cuts them: each part's cut with the stretches that lie inside
-    /// another part taken out. The hoods are drawn as overlapping closed
-    /// parts (the hood's body, a part inside it, the lever), and a point
-    /// inside the body near the hidden part's surface is inside the drawn
-    /// equipment, not just outside that part.
+    /// Returns the outline of the union of the drawn parts: the cut of each
+    /// part without the segments that are in another part.
     fn outline(&self, axial: f64) -> Vec<[[f64; 2]; 2]> {
         let mut parts = self.parts.clone();
         parts.sort_unstable();
@@ -544,8 +478,8 @@ impl Framed {
     }
 }
 
-/// Where the edge from `start` along `run` crosses the edge `from`→`to`
-/// strictly inside itself, as a fraction of `run`.
+/// Returns the fraction of `run` at which the edge from `start` crosses the
+/// edge `from`→`to`. The fraction must be between 0 and 1, not at the ends.
 fn crossing(start: [f64; 2], run: [f64; 2], from: [f64; 2], to: [f64; 2]) -> Option<f64> {
     let other = [to[0] - from[0], to[1] - from[1]];
     let denominator = run[0] * other[1] - run[1] * other[0];
@@ -558,8 +492,6 @@ fn crossing(start: [f64; 2], run: [f64; 2], from: [f64; 2], to: [f64; 2]) -> Opt
     ((0.0..=1.0).contains(&on_other) && along > 0.0 && along < 1.0).then_some(along)
 }
 
-/// Whether a closed outline encloses `point`: a ray from it crosses the
-/// outline an odd number of times.
 fn encloses(edges: &[[[f64; 2]; 2]], point: [f64; 2]) -> bool {
     let moved: Vec<[[f64; 2]; 2]> = edges
         .iter()
@@ -573,9 +505,9 @@ fn encloses(edges: &[[[f64; 2]; 2]], point: [f64; 2]) -> bool {
     encloses_axis(&moved)
 }
 
-/// The outline's distance from the axis along each of [`RAYS`] directions:
-/// where the ray leaves it last. `None` when a ray meets no edge: the
-/// outline does not go round the axis.
+/// Returns the distance of the last crossing of the outline along each of
+/// [`RAYS`] rays from the axis, or `None` if the outline does not enclose
+/// the axis.
 fn silhouette(edges: &[[[f64; 2]; 2]]) -> Option<Vec<f64>> {
     (0..RAYS)
         .map(|ray| {
@@ -585,7 +517,6 @@ fn silhouette(edges: &[[[f64; 2]; 2]]) -> Option<Vec<f64>> {
         .collect()
 }
 
-/// Where the ray from the axis along `direction` leaves the outline last.
 fn ray_exit(direction: [f64; 2], edges: &[[[f64; 2]; 2]]) -> Option<f64> {
     let mut exit: Option<f64> = None;
     for [start, end] in edges {
@@ -596,8 +527,8 @@ fn ray_exit(direction: [f64; 2], edges: &[[[f64; 2]; 2]]) -> Option<f64> {
         }
         let distance = (start[0] * run[1] - start[1] * run[0]) / denominator;
         let along = (start[0] * direction[1] - start[1] * direction[0]) / denominator;
-        // A ray through the vertex two edges share meets both a rounding
-        // error from their ends: the nanometre's tolerance keeps it.
+        // A ray through a common vertex of two edges can miss the two edges
+        // by a rounding error. The tolerance prevents this.
         if distance >= 0.0 && (-VERTEX_TOLERANCE..=1.0 + VERTEX_TOLERANCE).contains(&along) {
             exit = Some(exit.map_or(distance, |far: f64| far.max(distance)));
         }
@@ -605,11 +536,8 @@ fn ray_exit(direction: [f64; 2], edges: &[[[f64; 2]; 2]]) -> Option<f64> {
     exit
 }
 
-/// How far past an edge's ends, as a fraction of it, a ray still meets it.
 const VERTEX_TOLERANCE: f64 = 1e-9;
 
-/// Whether the outline encloses the axis: a ray from it crosses the
-/// outline an odd number of times.
 fn encloses_axis(edges: &[[[f64; 2]; 2]]) -> bool {
     edges
         .iter()
@@ -622,9 +550,8 @@ fn encloses_axis(edges: &[[[f64; 2]; 2]]) -> bool {
         == 1
 }
 
-/// Stations over `[low, high]` no further apart than [`STATION_SPACING`],
-/// the ends a nanometre inside it: a plane through a mesh's last vertices
-/// cuts no triangle, one a nanometre in cuts its end.
+/// The end stations are [`END_INSET`] in from the ends, because a plane
+/// through the last vertices of a mesh cuts no triangle.
 fn stations(low: f64, high: f64) -> Vec<f64> {
     let (low, high) = (low + END_INSET, high - END_INSET);
     let count = ((high - low) / STATION_SPACING).ceil().max(1.0);
@@ -637,7 +564,6 @@ fn stations(low: f64, high: f64) -> Vec<f64> {
     out
 }
 
-/// How far inside a mesh's axial extent its end stations lie (m).
 const END_INSET: f64 = 1e-9;
 
 fn measure_grip(
@@ -670,14 +596,11 @@ fn measure_grip(
     };
     let drawn = extent_of(&|_| true);
 
-    // The held part: the parts whose cut at the hand target goes round the
-    // axis.
     let mut held: Vec<usize> = framed.parts.clone();
     held.sort_unstable();
     held.dedup();
     held.retain(|&part| encloses_axis(&framed.cut(0.0, &|index| framed.parts[index] == part)));
 
-    // Round over the held part's length, every drawn part's outline seen.
     let mut round = None;
     if !held.is_empty() {
         let extent = extent_of(&|index| held.contains(&framed.parts[index]));
@@ -717,9 +640,8 @@ fn measure_grip(
 
     match round {
         Some((roundness, [low, high], profile, extent)) if roundness <= ROUND_WITHIN => {
-            // A grip with no end stop keeps its measured length and top,
-            // whatever its radius does: the SkiErg grip's top is where its
-            // body ends.
+            // A grip with no end stop keeps its measured ends, also if it
+            // has one radius: the SkiErg grip top is the end of its body.
             let (radius, shape) = if 0.5 * (high - low) <= ROUND_WITHIN && thumb_end_axial.is_some()
             {
                 (0.5 * (low + high), GripShape::Cylinder)
@@ -806,12 +728,11 @@ fn measure_grip(
     }
 }
 
-/// The seat radius: the surface's distance from the axis toward the palm
-/// at the palm's station, `distance(axial, palm direction across)`, solved
-/// with the channel centre it sets (the palm's station and its direction
-/// across the axis follow the centre). A radius that has not settled within
-/// [`SEAT_ITERATIONS`] is refused through `fail`, which names the sport and
-/// the mesh.
+/// Returns the seat radius: the distance of the surface from the axis in
+/// the palm direction at the palm station.
+///
+/// The solve is a fixed-point iteration, because the radius sets the channel
+/// centre, and the centre sets the palm station and the palm direction.
 fn seat_on(
     frame: &HandFrame,
     thumbward: [f64; 3],
@@ -846,13 +767,10 @@ fn seat_on(
     )))
 }
 
-/// The most steps [`seat_on`] takes to settle the seat radius.
 const SEAT_ITERATIONS: u32 = 64;
-/// How little a step of [`seat_on`] moves the seat radius when it has
-/// settled (m).
+/// The maximum change of the seat radius in one stable step (m).
 const SEAT_TOLERANCE: f64 = 1e-12;
 
-/// A profile's radius at `axial`, linear between stations.
 fn interpolate(profile: &[[f64; 2]], axial: f64) -> Option<f64> {
     let after = profile.partition_point(|station| station[0] <= axial);
     match (
@@ -868,7 +786,6 @@ fn interpolate(profile: &[[f64; 2]], axial: f64) -> Option<f64> {
     }
 }
 
-/// Two fixed directions across a shaft.
 fn perpendiculars(along: [f64; 3]) -> [[f64; 3]; 2] {
     let helper = if along[0].abs() < 0.9 {
         [1.0, 0.0, 0.0]
@@ -905,8 +822,8 @@ mod tests {
         .expect("the drawn grips")
     }
 
-    /// Distance from `point` to the triangle `[a, b, c]` (Ericson,
-    /// *Real-Time Collision Detection* 5.1.5).
+    /// Returns the distance from `point` to the triangle `[a, b, c]`
+    /// (Ericson, *Real-Time Collision Detection* 5.1.5).
     fn triangle_distance(point: [f64; 3], [a, b, c]: [[f64; 3]; 3]) -> f64 {
         let (ab, ac, ap) = (sub(b, a), sub(c, a), sub(point, a));
         let (d1, d2) = (dot(ab, ap), dot(ac, ap));
@@ -937,9 +854,6 @@ mod tests {
         dot(off, off).sqrt()
     }
 
-    /// Every place the modelled surface crosses the ray from the axis at
-    /// `axial` along `ray` within 80 mm (m out): scanned every 0.25 mm,
-    /// each change of sign then bisected.
     fn modelled_crossings(surface: &GripSurface, axial: f64, ray: [f64; 2]) -> Vec<f64> {
         let at = |reach: f64| surface.clearance_at(axial, [ray[0] * reach, ray[1] * reach]);
         let mut out = Vec::new();
@@ -964,19 +878,16 @@ mod tests {
         out
     }
 
-    /// The truncated millimetres the pins below are written in.
+    /// Returns the value in millimetres, truncated to 0.01 mm, as the pins
+    /// use it.
     fn mm(metres: f64) -> f64 {
         (metres * 100_000.0).trunc() / 100.0
     }
 
     #[test]
     fn a_digit_seated_on_the_model_touches_the_drawn_grip() {
-        // Every 2.5 mm along each measured surface and every 10 degrees
-        // round it, where the closure's model of the surface lies, the drawn
-        // triangles lie within the layer's 2 mm: a digit the closure seats
-        // on the model is seated on the drawn grip. A cylinder departs from
-        // the drawn by its radii's half-spread, a profile by its stations'
-        // roundness, and sections by what the stations' spacing costs.
+        // At each sample point of the model surface, the drawn triangles must
+        // be in `ROUND_WITHIN`.
         let athlete = athlete();
         let meshes = meshes();
         let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("measured");
@@ -1034,16 +945,14 @@ mod tests {
         }
     }
 
-    /// The precision [`closure_fingerprint`] reads lengths at (m): a
-    /// micrometre, far below anything a redraw means and far above the
-    /// rounding the measurement's own arithmetic can differ by.
+    /// The length quantum of [`closure_fingerprint`] (m), which is much
+    /// larger than a rounding difference between platforms.
     const FINGERPRINT_QUANTUM: f64 = 1e-6;
 
-    /// A fingerprint of everything in a surface the closure reads: its seat
-    /// radius, its thumb end, its shape, and every station's axial
-    /// coordinate with its radius or its outline's edge points, each in
-    /// order and quantised to [`FINGERPRINT_QUANTUM`]. FNV-1a over the
-    /// quantised integers, so it is the same on every platform.
+    /// Returns an FNV-1a fingerprint of all the values of a surface that the
+    /// closure reads. Each length is an integer number of
+    /// [`FINGERPRINT_QUANTUM`], thus the fingerprint is the same on all
+    /// platforms.
     fn closure_fingerprint(surface: &GripSurface) -> u64 {
         let mut hash = 0xcbf2_9ce4_8422_2325_u64;
         let mut take = |value: i64| {
@@ -1084,16 +993,12 @@ mod tests {
 
     #[test]
     fn the_measured_grips_are_pinned() {
-        // The closure follows the drawn equipment by itself: it is measured
-        // whenever the app starts. This pin fails when a drawn grip changes,
-        // so that the hands, arms and wrists the change moves are looked at
-        // and re-pinned with it (`athlete_checks.rs`, the gate's helper
-        // counts) and the skin evidence is taken again.
+        // This pin fails when a drawn grip changes, because the change moves
+        // the hands, the arms and the wrists. Then examine them and pin them
+        // again (`athlete_checks.rs` and the helper counts of the gate).
         let surfaces = GripSurfaces::measure(&athlete(), &meshes()).expect("measured");
-        // Sport, node, shape and stations, seat, roundness, radii, extent
-        // and drawn extent (mm). The summary is for reading; the
-        // fingerprints below hold every station and outline point the
-        // closure reads, so a redraw the summary does not show still fails.
+        // Sport, node, shape, station count, seat, roundness, radii, extent
+        // and drawn extent (mm).
         type Pin = (
             Sport,
             &'static str,
@@ -1117,10 +1022,8 @@ mod tests {
                 [-280.00, 39.99],
                 [-280.00, 39.99],
             ),
-            // The drawn length truncates to 116.99 mm: the pole stores the
-            // grip at its fitted size in float32, -0.116 999 998 7 m, 2 nm
-            // short of the scene's former fit in f64. The closure's
-            // fingerprint below is unchanged.
+            // The drawn length truncates to 116.99 mm, because the pole
+            // stores the grip in float32.
             (
                 Sport::Skierg,
                 SKIERG_GRIP_NODE,
@@ -1172,8 +1075,7 @@ mod tests {
                 );
             }
         }
-        // Each hand's closure geometry, quantised to a micrometre
-        // (`closure_fingerprint`): left, then right.
+        // The `closure_fingerprint` of each hand: left, then right.
         let fingerprints: [(Sport, &str, [u64; 2]); 3] = [
             (
                 Sport::Rower,
@@ -1213,11 +1115,9 @@ mod tests {
         }
     }
 
-    /// Whether a point at `axial` and `across` lies inside the drawn mesh:
-    /// inside any of its closed parts, each by the parity of a ray's
-    /// crossings with its triangles (Möller and Trumbore), taken in the
-    /// closure's frame (a rigid motion of the equipment's), along a
-    /// direction no edge of these meshes lies in.
+    /// Returns true if the point is in a closed part of the drawn mesh, by ray
+    /// parity (Möller and Trumbore). No edge of these meshes is parallel to the
+    /// ray direction.
     fn inside_drawn(framed: &Framed, axial: f64, across: [f64; 2]) -> bool {
         let lift = |(along, off_axis): (f64, [f64; 2])| [along, off_axis[0], off_axis[1]];
         let point = lift((axial, across));
@@ -1249,12 +1149,9 @@ mod tests {
 
     #[test]
     fn the_hood_is_signed_from_its_outside() {
-        // The hood is drawn as overlapping parts, closed where drawn open.
-        // Along rays across
-        // its sections near the hand, every stretch between two places the
-        // model's surface crosses lies inside the model exactly where it
-        // lies inside the drawn hood (in 3D, by the triangles' parity),
-        // wherever it stands a millimetre clear of the drawn surface.
+        // Each segment between two crossings of the model surface must be in
+        // the model only if it is in the drawn hood. The test ignores points
+        // less than 1 mm from the surface.
         let athlete = athlete();
         let meshes = meshes();
         let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("measured");
@@ -1294,8 +1191,6 @@ mod tests {
         }
     }
 
-    /// A closed `sides`-gon frustum about `axis`: `radii[0]` at `axial[0]`,
-    /// `radii[1]` at `axial[1]`, capped at both ends.
     fn frustum(axis: &Axis, axial: [f64; 2], radii: [f64; 2], sides: u32) -> MeshTriangles {
         let [first, second] = perpendiculars(axis.along);
         let mut positions = Vec::new();
@@ -1332,8 +1227,7 @@ mod tests {
         meshes.rower = frustum(&axis, [-0.2, 0.05], [0.02, 0.02], 64);
         let grip = measure_grip(&athlete, &meshes, Sport::Rower, Side::Right).expect("round");
         assert_eq!(grip.surface.shape, GripShape::Cylinder);
-        // A 64-gon of corner radius 20 mm: its sides lie 20·cos(π/64)
-        // ≈ 19.976 mm out, so its midrange is 19.988 mm.
+        // The sides of a polygon are at `cos(π / sides)` of its corner radius.
         let midrange = 0.01 * (1.0 + (std::f64::consts::PI / 64.0).cos());
         assert!(
             (grip.surface.radius - midrange).abs() < 1e-6,
@@ -1342,9 +1236,7 @@ mod tests {
         );
         assert!((grip.extent[0] + 0.2).abs() < 1e-6 && (grip.extent[1] - 0.05).abs() < 1e-6);
 
-        // A square of corner radius 30 mm lies 30/√2 ≈ 21.2 mm out across
-        // its sides: it departs 4.3 mm from round, which a hand the wrist
-        // turns about its handle cannot take.
+        // The roundness of a square is more than `ROUND_WITHIN`.
         meshes.rower = frustum(&axis, [-0.2, 0.05], [0.03, 0.03], 4);
         let refused = measure_grip(&athlete, &meshes, Sport::Rower, Side::Right);
         assert!(
@@ -1362,8 +1254,8 @@ mod tests {
 
     #[test]
     fn a_skierg_grip_of_one_radius_keeps_its_top() {
-        // A grip with no end stop is capped where it is drawn, even when its
-        // radius does not change: a thumb past its top is off it.
+        // A grip with no end stop has caps at its drawn ends. A thumb past
+        // its top is not on it.
         let athlete = athlete();
         let mut meshes = meshes();
         let (axis, ..) = equipment(&meshes, Sport::Skierg, Side::Right);
@@ -1377,17 +1269,13 @@ mod tests {
         assert!((grip.extent[0] + 0.08).abs() < 1e-6 && (grip.extent[1] - 0.03).abs() < 1e-6);
         let midrange = 0.008 * (1.0 + (std::f64::consts::PI / 64.0).cos());
         assert!((grip.surface.radius - midrange).abs() < 1e-6);
-        // On the axis 5 mm above the top, 5 mm off it; on an endless
-        // cylinder that point would be 16 mm inside.
         let above = grip.surface.clearance_at(0.035, [0.0, 0.0]);
         assert!((above - 0.005).abs() < 1e-6, "{above}");
     }
 
     #[test]
     fn a_seat_that_does_not_settle_is_refused() {
-        // A distance that swings between two radii never settles: the seat
-        // is refused, naming the sport and the mesh, not taken at its last
-        // step.
+        // A distance that alternates between two radii is not stable.
         let frame = athlete_hand_frame(&athlete(), Side::Right);
         let thumbward = frame.thumbward(Side::Right.sign());
         let fail = |reason: String| GripSurfaceError::Unmeasurable {
@@ -1425,8 +1313,8 @@ mod tests {
 
     #[test]
     fn a_tapering_grip_is_a_surface_of_revolution() {
-        // 16 mm at the bottom to 10 mm at the top: 3 mm off one cylinder
-        // at each end, so the measurement keeps each station's radius.
+        // Each end of the cone is 3 mm from one cylinder, thus the result
+        // keeps the radius of each station.
         let athlete = athlete();
         let mut meshes = meshes();
         let (axis, ..) = equipment(&meshes, Sport::Skierg, Side::Right);
@@ -1439,8 +1327,6 @@ mod tests {
         let half_spread = 0.016 * (1.0 - (std::f64::consts::PI / 64.0).cos()) / 2.0;
         for &[axial, radius] in profile {
             let cone = 0.016 + (axial + 0.08) / 0.11 * (0.010 - 0.016);
-            // The 64-gon's midrange lies inside the cone's corners by at
-            // most half its spread.
             assert!(
                 (radius - cone).abs() <= half_spread + 1e-9,
                 "{axial}: {radius} vs {cone}"
@@ -1451,10 +1337,8 @@ mod tests {
 
     #[test]
     fn framing_closes_every_drawn_part() {
-        // After framing, every edge of every part is shared by exactly two
-        // of its triangles, run opposite ways: each part encloses a volume
-        // and is wound one way. The RowErg grip is drawn closed and gets no
-        // cap; the hood's lever and three SkiErg parts are drawn open.
+        // The RowErg grip is closed and gets no cap. The hood lever and some
+        // SkiErg parts are open.
         let meshes = meshes();
         for (sport, mesh, caps) in [
             (Sport::Rower, &meshes.rower, false),

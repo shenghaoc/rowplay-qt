@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Dashboard view model: metric tiles, personal-best cards and the two trend
+//! The dashboard view model: metric tiles, personal-best cards and two trend
 //! chart series.
-//!
-//! Sources: Studio's `DashboardView` (tile set, PB card, chart shapes and the
-//! `recentPaceChartDomain` statics) over the web-canonical `analytics`
-//! derivations (`dashboard_summary`, `dashboard_personal_bests`,
-//! `recent_pace_workouts`). The "Challenge" tile from Studio is dropped: the
-//! web dashboard has no challenge tile and no locale key for one
-//! (`docs/source-map.md`). PB labels reuse the web's `distance_band` labels
-//! ("2k", "Half", "Full" …), which are untranslated in the web too.
+//! PB labels are the `distance_band` labels, which are not translated.
 
 use rowplay_core::analytics::{
     DashboardPersonalBest, DashboardSummary, dashboard_personal_bests, dashboard_summary,
@@ -22,24 +15,23 @@ use crate::dates::fmt_date;
 use crate::role::ColorRole;
 use crate::settings::Language;
 
-/// Metres per mile (the web chart divisor for imperial).
+/// Metres per mile.
 pub const METRES_PER_MILE: f64 = 1_609.344;
 
-/// One dashboard metric tile (Studio `MetricTile`).
+/// One dashboard metric tile.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MetricTile {
-    /// Locale message id for the label.
+    /// Locale message id of the label.
     pub label_id: &'static str,
-    /// Rendered value (core formatting).
+    /// Value text.
     pub value_text: String,
     /// Semantic colour.
     pub role: ColorRole,
-    /// Screen-reader text: `"<value> <label-source>"` is composed in QML from
-    /// the translated label; this is the value half plus context.
+    /// Value part of the screen-reader text. QML adds the translated label.
     pub accessible_value: String,
 }
 
-/// The tile row: sessions, total distance, total time, average pace.
+/// Returns the tile row: sessions, total distance, total time, average pace.
 #[must_use]
 pub fn tiles(summary: &DashboardSummary, unit: DistanceUnit) -> Vec<MetricTile> {
     vec![
@@ -73,24 +65,23 @@ pub fn tiles(summary: &DashboardSummary, unit: DistanceUnit) -> Vec<MetricTile> 
 /// One personal-best card.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PbCard {
-    /// Workout id (tap target for 4b+ navigation).
+    /// Workout id.
     pub id: i64,
-    /// Web `distanceBand` label ("500m", "2k", "Half", "Full", …).
+    /// `distance_band` label ("500m", "2k", "Half", "Full").
     pub label: String,
-    /// Untranslated sport display name.
+    /// Sport display name, not translated.
     pub sport_name: &'static str,
-    /// Machine key for badge styling.
+    /// Machine key for the badge style.
     pub sport_key: &'static str,
-    /// `fmt_time(tenths)` — Studio shows tenths on PB cards.
-    /// `fmt_time(tenths)` value text.
+    /// Time text with tenths.
     pub time_text: String,
-    /// `fmt_pace` value text.
+    /// Pace text.
     pub pace_text: String,
-    /// Locale short date.
+    /// Short locale date.
     pub date_text: String,
 }
 
-/// PB cards for the dashboard grid.
+/// Returns the PB cards.
 #[must_use]
 pub fn pb_cards(
     workouts: &[Workout],
@@ -99,7 +90,7 @@ pub fn pb_cards(
     language: Language,
     home_timezone: Option<&str>,
 ) -> Vec<PbCard> {
-    let _ = unit; // PB distances are shown via the band label, not the unit.
+    let _ = unit; // The band label shows the PB distance, not the unit.
     let pb_ids = pb_workout_ids(workouts, sport_filter);
     let bests: Vec<DashboardPersonalBest> = dashboard_personal_bests(workouts, &pb_ids);
     bests
@@ -119,18 +110,17 @@ pub fn pb_cards(
 /// One bar of the distance-by-sport chart.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SportBar {
-    /// Untranslated sport display name (axis category label).
+    /// Sport display name, not translated.
     pub sport_name: &'static str,
-    /// Machine key for colour styling.
+    /// Machine key for the colour style.
     pub sport_key: &'static str,
-    /// Kilometres or miles (the web chart divisor).
+    /// Kilometres or miles.
     pub value: f64,
-    /// Semantic colour for the bar.
+    /// Semantic colour.
     pub role: ColorRole,
 }
 
-/// Distance-by-sport bars; the axis label is `km` or `mi` (unit symbols,
-/// untranslated like the web chart axes).
+/// Returns the distance-by-sport bars.
 #[must_use]
 pub fn by_sport_series(summary: &DashboardSummary, unit: DistanceUnit) -> Vec<SportBar> {
     summary
@@ -148,7 +138,7 @@ pub fn by_sport_series(summary: &DashboardSummary, unit: DistanceUnit) -> Vec<Sp
         .collect()
 }
 
-/// Axis unit symbol for the distance charts.
+/// Returns the axis unit symbol (`km` or `mi`, not translated).
 #[must_use]
 pub const fn distance_axis_label(unit: DistanceUnit) -> &'static str {
     match unit {
@@ -157,22 +147,21 @@ pub const fn distance_axis_label(unit: DistanceUnit) -> &'static str {
     }
 }
 
-/// One point of the recent-pace line chart. Studio plots `-pace` so faster
-/// is up; `x` is the chronological index (the web plots by date order, and
-/// Qt Graphs gets pre-rendered tick labels instead of a JS date axis).
+/// One point of the recent-pace line chart. `y` is `-pace`, thus faster is
+/// up. Qt Graphs gets tick labels from Rust, not a date axis.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PacePoint {
-    /// Chronological index (0-based).
+    /// Chronological index, from 0.
     pub x: f64,
-    /// Negative pace (seconds per 500 m), Studio's orientation.
+    /// Negative pace (seconds per 500 m).
     pub y: f64,
-    /// Tooltip/accessibility date (locale short date).
+    /// Short locale date.
     pub date_text: String,
-    /// `fmt_pace` of the point's pace.
+    /// Pace text.
     pub pace_text: String,
 }
 
-/// The recent-pace series for one sport (web `recentPaceWorkouts`, limit 10).
+/// Returns the recent-pace series for one sport: the last 10 workouts.
 #[must_use]
 pub fn recent_pace_series(
     workouts: &[Workout],
@@ -192,8 +181,8 @@ pub fn recent_pace_series(
         .collect()
 }
 
-/// Studio's `recentPaceChartDomain`: ±12% padding (≥ 3 s) around the valid
-/// paces, negated; the `-180…-60` placeholder when nothing is plottable.
+/// Returns the pace axis domain: the valid paces with 12 % padding (3 s
+/// minimum), negative. Without a valid pace, the domain is `-180…-60`.
 #[must_use]
 pub fn recent_pace_domain(workouts: &[Workout]) -> (f64, f64) {
     let mut fastest = f64::INFINITY;
@@ -215,8 +204,7 @@ pub fn recent_pace_domain(workouts: &[Workout]) -> (f64, f64) {
     (-(slowest + padding), -(fastest - padding))
 }
 
-/// Y-axis tick labels for the negated pace axis: `fmt_pace(|value|)` at
-/// evenly spaced ticks (Studio formats ticks through the same helper).
+/// Returns `tick_count` tick labels with equal spacing for the pace axis.
 #[must_use]
 pub fn pace_axis_labels(domain: (f64, f64), tick_count: usize) -> Vec<(f64, String)> {
     let (low, high) = domain;
@@ -231,8 +219,8 @@ pub fn pace_axis_labels(domain: (f64, f64), tick_count: usize) -> Vec<(f64, Stri
         .collect()
 }
 
-/// Studio's pace-chart sport pick: the active sport filter, else the sport
-/// with the most (filtered) workouts, else rower.
+/// Returns the sport of the pace chart: the sport filter, else the sport with
+/// the most workouts, else rower.
 #[must_use]
 pub fn pace_chart_sport(workouts: &[Workout], filter: Option<Sport>) -> Sport {
     if let Some(sport) = filter {
@@ -246,9 +234,7 @@ pub fn pace_chart_sport(workouts: &[Workout], filter: Option<Sport>) -> Sport {
             }
         }
     }
-    // Swift's `max(by: count)` keeps the FIRST maximum in grouping order;
-    // the enum order here matches Studio's iteration in practice (rower,
-    // skierg, bike) and ties fall back to rower.
+    // Keep the first maximum. A tie gives rower.
     let mut best = Sport::Rower;
     let mut best_count = 0;
     for (sport, count) in counts {
@@ -260,26 +246,25 @@ pub fn pace_chart_sport(workouts: &[Workout], filter: Option<Sport>) -> Sport {
     best
 }
 
-/// The dashboard's derived state in one call (the app layer recomputes on
-/// library / filter / preference changes).
+/// The derived state of the dashboard.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DashboardView {
-    /// Metric tile row.
+    /// Metric tiles.
     pub tiles: Vec<MetricTile>,
     /// Personal-best cards.
     pub pb_cards: Vec<PbCard>,
     /// Distance-by-sport bars.
     pub sport_bars: Vec<SportBar>,
-    /// Recent-pace line points (selected sport).
+    /// Recent-pace points for the selected sport.
     pub pace_points: Vec<PacePoint>,
-    /// Negated-pace axis domain.
+    /// Pace axis domain.
     pub pace_domain: (f64, f64),
-    /// Pre-rendered axis ticks `(value, label)`.
+    /// Axis ticks as `(value, label)`.
     pub pace_axis: Vec<(f64, String)>,
 }
 
-/// Full dashboard derivation for `workouts` (already filtered by the shell's
-/// sport filter, like Studio's `library.filtered*` properties).
+/// Returns the dashboard state for `workouts`, which the caller filters by
+/// sport first.
 #[must_use]
 pub fn dashboard_view(
     workouts: &[Workout],
@@ -343,7 +328,7 @@ mod tests {
             assert!(card.time_text.contains(':'));
             assert!(!card.date_text.is_empty());
         }
-        // Sorted by distance ascending (Studio's dashboardPersonalBests).
+        // Sorted by distance, ascending.
         let distances: Vec<f64> = cards
             .iter()
             .map(|c| match c.label.as_str() {
@@ -378,7 +363,6 @@ mod tests {
         assert_eq!(distance_axis_label(DistanceUnit::Imperial), "mi");
     }
 
-    /// Studio's domain statics, re-expressed.
     #[test]
     fn pace_domain_pads_twelve_percent_with_a_three_second_floor() {
         let make = |pace: f64| {
@@ -402,7 +386,6 @@ mod tests {
         assert!((single_low - (-123.0)).abs() < 1e-9);
         assert!((single_high - (-117.0)).abs() < 1e-9);
 
-        // No valid pace: the placeholder domain.
         let none = vec![Workout::new(
             1,
             "2024-01-01 00:00:00",
@@ -440,7 +423,6 @@ mod tests {
         assert!(pace_axis_labels((0.0, 0.0), 4).is_empty());
     }
 
-    /// Studio: filter sport wins, else the most-workout sport, else rower.
     #[test]
     fn pace_chart_sport_prefers_the_filter_then_the_majority() {
         let workouts = mock_workouts();

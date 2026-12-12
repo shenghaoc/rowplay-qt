@@ -1,39 +1,37 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Semantic colour roles for metric display.
-//!
-//! The palette itself lives in `Theme.qml` (DESIGN.md's Metric Mapping Rule);
-//! the view-model only tags values with their role so QML never decides which
-//! metric gets which colour. Bridged as the `index` integer.
+//! Semantic colour roles for metrics. `Theme.qml` holds the palette
+//! (`docs/design-system.md`). The view model gives each value its role as
+//! the `index` integer, thus QML does not select the colour.
 
-/// Which semantic colour a displayed value wears.
+/// The semantic colour of a displayed value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(i32)]
 pub enum ColorRole {
-    /// Primary text colour (no semantic mapping).
+    /// The primary text colour.
     #[default]
     Neutral = 0,
-    /// Monitor Blue — distance and primary emphasis.
+    /// Monitor Blue: distance and primary emphasis.
     Distance = 1,
-    /// Duration Teal — time values.
+    /// Duration Teal: time values.
     Duration = 2,
-    /// Pace blue — pace values.
+    /// Pace blue: pace values.
     Pace = 3,
-    /// Split Orange — watts, speed, splits.
+    /// Split Orange: watts, speed and splits.
     Watts = 4,
-    /// Red Zone Red — heart rate.
+    /// Red Zone Red: heart rate.
     HeartRate = 5,
-    /// Cadence Violet — stroke rate / cadence.
+    /// Cadence Violet: stroke rate and cadence.
     Cadence = 6,
 }
 
 impl ColorRole {
-    /// The integer that crosses the bridge (`Theme.metricColor(role)`).
+    /// Returns the integer for `Theme.metricColor(role)`.
     #[must_use]
     pub const fn index(self) -> i32 {
         self as i32
     }
 
-    /// Inverse of [`index`](Self::index); unknown values map to `Neutral`.
+    /// Returns the role for an index. An unknown value gives `Neutral`.
     #[must_use]
     pub const fn from_index(index: i32) -> ColorRole {
         match index {

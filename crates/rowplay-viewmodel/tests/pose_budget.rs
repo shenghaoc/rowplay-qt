@@ -1,22 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Performance budget for the replay's pose solve: everything the backend
-//! does per frame to pose the athlete and the ghost (the stroke's rig pose,
-//! the body solve and the pack into the frame), for both participants,
-//! stays under 1 ms a frame in a release build.
+//! The performance budget for the pose solve of the replay: the rig pose,
+//! the body solve and the pack into the frame, for the two participants,
+//! in less than 1 ms for each frame in a release build.
 //!
-//! A frame here is the player's step and the ghost's, a third of a cycle
-//! apart, over one cycle of 2,000 steps per sport. The SkiErg is posed from
-//! its reference strokes (`BodySolver::pose_stroke`, which `pose` hands it
-//! to): once at the stroke model's own glide, and once at two glides that
-//! lie between two clips, so that every frame blends. The figure is the mean
-//! per frame of the fastest of three sweeps: the fastest, because a slower
-//! sweep measures the machine's other load, not the solve. The test prints
-//! the mean, the 99th percentile and the slowest frame of that sweep; run
-//! it with `--nocapture`.
+//! A frame is the step of the player and the step of the ghost, one third
+//! of a cycle apart, across one cycle of 2,000 steps for each sport. The
+//! SkiErg also runs at two glides between clips, where each frame blends.
+//! The result is the mean frame time of the fastest of three sweeps,
+//! because a slower sweep measures other load on the machine.
 //!
-//! The budget means nothing in a debug build, so the test runs only
-//! without debug assertions: `cargo test --release -p rowplay-viewmodel
-//! --test pose_budget -- --nocapture`. CI's Qt-free job runs it so.
+//! The test runs only without debug assertions: `cargo test --release -p
+//! rowplay-viewmodel --test pose_budget -- --nocapture`.
 
 #![warn(clippy::shadow_unrelated)]
 
@@ -36,30 +30,29 @@ const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shel
 const POLE: &[u8] = include_bytes!("../../../assets/replay/authored/ski-pole.glb");
 const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
 
-/// The whole pose solve for both participants, per frame.
+/// The budget of the pose solve for the two participants in one frame.
 const BUDGET: Duration = Duration::from_millis(1);
-/// Steps in one cycle, as the dense sweep and the gate's guard step have it.
+/// The steps in one cycle.
 const STEPS: u32 = 2000;
-/// The ghost runs this many steps behind the player.
+/// The number of steps that the ghost is behind the player.
 const GHOST_LAG: u32 = STEPS / 3;
-/// Sweeps per sport; the fastest is judged.
+/// The number of sweeps for each sport. The test uses the fastest.
 const SWEEPS: usize = 3;
 
-/// The glides the reference-stroke path is timed at, metres: the player's
-/// and the ghost's, each between two of the athlete's clips (5.7, 6.5, 8.0
-/// and 9.4 m), so that every frame blends two clips.
+/// The glides (m) of the player and the ghost on the reference-stroke
+/// path. Each is between two clips, thus each frame blends.
 const GLIDES: [f64; 2] = [7.2, 8.7];
 
-/// How a participant is posed.
+/// The pose source of a participant.
 #[derive(Debug, Clone, Copy)]
 enum Path {
-    /// The stroke model's pose, as the backend's tick does.
+    /// The pose of the stroke model.
     Model(Sport),
-    /// The SkiErg's reference strokes, blended at a glide.
+    /// The SkiErg reference strokes, blended at a glide.
     Reference(f64),
 }
 
-/// Pose one participant at `step` and pack it.
+/// Poses one participant at `step` and packs the result.
 fn pose_one(solver: &BodySolver, path: Path, step: u32, out: &mut [f32]) {
     let at = f64::from(step % STEPS);
     let angle = at / f64::from(STEPS) * std::f64::consts::TAU;
@@ -80,8 +73,7 @@ fn pose_one(solver: &BodySolver, path: Path, step: u32, out: &mut [f32]) {
     }
 }
 
-/// One sweep's per-frame times: the player on `player`, the ghost on
-/// `ghost`.
+/// Returns the frame times of one sweep.
 fn sweep(solver: &BodySolver, player_path: Path, ghost_path: Path) -> Vec<Duration> {
     let mut player = frame::empty_frame();
     let mut ghost = frame::empty_frame();
@@ -138,7 +130,7 @@ fn posing_both_participants_takes_under_a_millisecond_a_frame() {
         ),
     ];
     for (name, player, ghost) in paths {
-        // One sweep to warm the caches before any is judged.
+        // One sweep warms the caches.
         let _ = sweep(&solver, player, ghost);
         let mut fastest = (0..SWEEPS)
             .map(|_| sweep(&solver, player, ghost))

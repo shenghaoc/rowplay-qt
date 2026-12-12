@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The authored single scull and sculls (Blender Phase 2).
+//! The authored single scull and its two sculls.
 //!
-//! `assets/replay/authored/rowing-shell.glb` replaces the vendored V3 pack's
-//! rowing geometry in the scene, inside the V3 contract: the same three
-//! rowing template roots and the blade leaf, under the same node names, the
-//! same material roles and the same composite rules. [`validate_rowing_shell`]
-//! is the build-time gate: every mesh node's name, role, template and slot
-//! must equal the vendored pack's rowing entries, so the material walker, the
-//! anchors and the frame bundle apply unchanged, and the pack must stay within
-//! its triangle budget as drawn. A drift fails the build naming what moved.
+//! `assets/replay/authored/rowing-shell.glb` replaces the rowing geometry of
+//! the vendored V3 pack in the scene and obeys the V3 contract.
+//!
+//! [`validate_rowing_shell`] is the build-time gate. The name, the role, the
+//! template and the slot of each mesh node must be equal to the rowing
+//! entries of the vendored pack, and the drawn pack must be in its triangle
+//! budget. Thus the material walker, the anchors and the frame bundle apply
+//! with no change.
 
 use serde_json::Value;
 
@@ -19,7 +19,7 @@ use super::glb::{
     snapshot, template_error, template_of, validate_accessors,
 };
 
-/// The rowing template roots the authored pack carries.
+/// The rowing template roots of the authored pack.
 pub const ROWING_TEMPLATES: [&str; 3] = [
     "equipment:row:boat-assembly",
     "equipment:row:oar-rig",
@@ -29,65 +29,61 @@ pub const ROWING_TEMPLATES: [&str; 3] = [
 /// The rowing blade leaf slot.
 pub const ROWING_BLADE_SLOT: &str = "equipment:row:blade";
 
-/// Triangle budget for the shell and both oars as drawn: the boat and seat
-/// once, the oar rig and blade once per side.
+/// The triangle budget for the drawn shell and oars: the boat and the seat
+/// one time, the oar rig and the blade one time for each side.
 pub const ROWING_TRIANGLE_BUDGET: u64 = 60_000;
 
 /// The validated authored rowing pack.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RowingShell {
-    /// Byte length of the container.
+    /// The byte length of the container.
     pub byte_length: usize,
-    /// Triangles per template root and for the blade leaf, sorted by slot.
+    /// The triangles of each template root and of the blade leaf, sorted by
+    /// slot.
     pub triangles: Vec<(String, u64)>,
-    /// Triangles as drawn: boat and seat once, oar rig and blade twice.
+    /// The drawn triangles, as [`ROWING_TRIANGLE_BUDGET`] counts them.
     pub rendered_triangles: u64,
 }
 
-/// The hull's section law over the cockpit span, as `shell.py`
-/// (`hull_sections`) writes it into the hull node's extras
-/// (`replayHullSections`): what the water's opening (`rowing-water.frag`)
-/// and `cargo xtask hero-fit` need to know of the hull's shape without its
-/// mesh. Along the cockpit the sheer and the keel are flat, so every
-/// section is one closed form of the shell's `_section`: the half-beam at
-/// the sheer is [`Self::beam`]; under the water the section is a
-/// superellipse of exponent `fullness`, `beam × waterline_share` wide at the
-/// waterline and `draft` deep; over it the topsides flare as
-/// `height ^ flare` to the sheer, `topside` above the water. An inset
-/// narrows the section and raises its bottom by the same: the hull is solid
-/// from its outer skin to the cockpit's inner skin, `skin` inside it.
+/// The section law of the hull in the cockpit span.
 ///
-/// `validate_rowing_shell` refuses a shell without the law, and the tests
-/// hold it to the drawn hull.
+/// `shell.py` (`hull_sections`) writes the law into the extras of the hull
+/// node. The water opening (`rowing-water.frag`) and `cargo xtask hero-fit`
+/// use it to get the hull shape without the mesh.
+///
+/// The section is a superellipse below the water and flares as
+/// `height ^ flare` above it. An inset makes the section narrower and lifts
+/// its bottom by the same distance.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HullSections {
-    /// The cockpit's end walls along the hull (m, z toward the stern).
+    /// The end walls of the cockpit along the hull (m, with z to the stern).
     pub span: [f64; 2],
-    /// The half-beam at the sheer: a polynomial, lowest power first, in the
-    /// normalised station `u = (2 z − span₀ − span₁) / (span₁ − span₀)`.
+    /// The half-beam at the sheer: the coefficients of a polynomial, lowest
+    /// power first, in the station
+    /// `u = (2 z − span₀ − span₁) / (span₁ − span₀)`.
     pub beam: [f64; 6],
-    /// The design waterline's half-width as a share of the half-beam.
+    /// The half-width of the design waterline as a share of the half-beam.
     pub waterline_share: f64,
-    /// The keel's depth under the water (m).
+    /// The depth of the keel below the water (m).
     pub draft: f64,
-    /// The bottom's superellipse exponent (2 a half-ellipse, under 1 hollow).
+    /// The superellipse exponent of the bottom. A value of 2 gives a
+    /// half-ellipse.
     pub fullness: f64,
-    /// The sheer's height over the water (m).
+    /// The height of the sheer above the water (m).
     pub topside: f64,
-    /// The topsides' flare exponent.
+    /// The flare exponent of the topsides.
     pub flare: f64,
-    /// The hull's skin (m): the cockpit's inner skin lies this far inside
-    /// the outer.
+    /// The thickness of the hull skin (m).
     pub skin: f64,
 }
 
 impl HullSections {
-    /// The hull node's extras key.
+    /// The key in the extras of the hull node.
     pub const KEY: &'static str = "replayHullSections";
-    /// The hull's node.
+    /// The name of the hull node.
     pub const HULL: &'static str = "equipment:row:boat-assembly:hull";
 
-    /// Reads the law from the shell's bytes.
+    /// Reads the law from the bytes of the shell.
     pub fn read(bytes: &[u8]) -> Result<Self, AssetError> {
         let glb = read(bytes)?;
         let nodes = glb.nodes()?;
@@ -159,22 +155,22 @@ impl HullSections {
         Ok(law)
     }
 
-    /// Whether station `z` lies in the cockpit span.
+    /// Returns true if the station `z` is in the cockpit span.
     #[must_use]
     pub fn spans(&self, z: f64) -> bool {
         (self.span[0]..=self.span[1]).contains(&z)
     }
 
-    /// The half-beam at the sheer at station `z` (m).
+    /// Returns the half-beam at the sheer at the station `z` (m).
     #[must_use]
     pub fn beam(&self, z: f64) -> f64 {
         let u = (2.0 * z - self.span[0] - self.span[1]) / (self.span[1] - self.span[0]);
         self.beam.iter().rev().fold(0.0, |sum, c| sum * u + c)
     }
 
-    /// The hull's half-width at station `z` and height `y` over the water,
-    /// `inset` inside its outer skin (m): 0 at and under the inset bottom,
-    /// the sheer's width above the sheer.
+    /// Returns the half-width of the hull (m) at the station `z` and the
+    /// height `y` above the water, `inset` in from the outer skin. Above the
+    /// sheer, it is the width at the sheer.
     #[must_use]
     pub fn half_width(&self, z: f64, y: f64, inset: f64) -> f64 {
         let beam = self.beam(z);
@@ -201,10 +197,12 @@ fn is_rowing(role: &MeshNodeRole) -> bool {
         || role.slot.as_deref() == Some(ROWING_BLADE_SLOT)
 }
 
-/// An accessor's count is the file's word, so every sum of counts is checked.
+/// The file gives each accessor count, thus each sum of counts has an
+/// overflow check.
 const TOO_MANY: &str = "more triangles than can be counted";
 
-/// Triangles in one mesh (every primitive must be a triangle list).
+/// Returns the number of triangles in one mesh. Each primitive must be a
+/// triangle list.
 pub(crate) fn mesh_triangles(glb: &Glb, mesh: usize, owner: &str) -> Result<u64, AssetError> {
     let geometry = |reason: String| AssetError::Geometry {
         node: owner.to_owned(),
@@ -231,11 +229,12 @@ pub(crate) fn mesh_triangles(glb: &Glb, mesh: usize, owner: &str) -> Result<u64,
     Ok(total)
 }
 
-/// Validates the authored rowing pack against the vendored V3 library's
-/// rowing entries and the triangle budget.
+/// Validates the authored rowing pack against the rowing entries of the
+/// vendored V3 library and the triangle budget.
 ///
 /// # Errors
-/// Any contract violation, naming the template, slot or node involved.
+/// Returns an error that names the template, the slot or the node that
+/// breaks a rule.
 pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShell, AssetError> {
     let glb = read(bytes)?;
     let nodes = glb.nodes()?;
@@ -379,8 +378,7 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
         )));
     }
 
-    // The contract the scene maps materials and anchors onto: exactly the
-    // vendored pack's rowing names, roles, templates and slots.
+    // The scene applies materials and anchors by these values.
     let mut expected: Vec<_> = base
         .mesh_roles
         .iter()
@@ -431,7 +429,6 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
             ),
         });
     }
-    // The hull carries its section law for the water's opening and hero-fit.
     let hull = nodes
         .iter()
         .find(|node| node.name == HullSections::HULL)
@@ -488,7 +485,6 @@ mod tests {
         out
     }
 
-    /// A synthetic pack with the V3 pack's own rowing names and roles.
     fn synthetic(base: &V3Library, triangles: u64) -> Value {
         let mut nodes = Vec::new();
         for template in ROWING_TEMPLATES {
@@ -512,7 +508,6 @@ mod tests {
                 let mut extras = json!({
                     "replayAssetTemplateSlot": template, "replayMaterialRole": part.role});
                 if part.name == HullSections::HULL {
-                    // The section law the hull carries (any sane one).
                     extras[HullSections::KEY] = json!({
                         "span": [-0.86, 0.99], "beam": [0.173, 0.0, 0.0, 0.0, 0.0, 0.0],
                         "waterlineShare": 0.8, "draft": 0.147, "fullness": 0.92,
@@ -536,7 +531,8 @@ mod tests {
     fn a_pack_with_the_v3_rowing_names_and_roles_validates() {
         let base = base();
         let shell = validate_rowing_shell(&glb(&synthetic(&base, 1)), &base).expect("valid");
-        // 18 boat and seat parts once, 5 oar parts and the blade twice.
+        // 18 boat and seat parts one time, 5 oar parts and the blade two
+        // times.
         assert_eq!(shell.rendered_triangles, 18 + 2 * 6);
     }
 
@@ -583,8 +579,6 @@ mod tests {
         );
     }
 
-    /// Index counts of 2⁶⁴ − 1 are refused where they would overflow a mesh's
-    /// sum, and where two oars' would overflow the total as drawn.
     #[test]
     fn triangle_counts_past_the_integer_are_refused() {
         let base = base();
@@ -593,14 +587,14 @@ mod tests {
             assert!(error.to_string().contains(TOO_MANY), "{error}");
         };
         let huge = json!({"count": u64::MAX, "bufferView": 0});
-        // Four primitives of one mesh: 4 × (2⁶⁴ − 1) / 3 is past 2⁶⁴.
+        // Four primitives of one mesh: 4 × (2⁶⁴ − 1) / 3 is more than 2⁶⁴.
         let mut mesh = synthetic(&base, 1);
         mesh["accessors"][1] = huge.clone();
         let primitive = mesh["meshes"][0]["primitives"][0].clone();
         mesh["meshes"][0]["primitives"] = json!(vec![primitive; 4]);
         refused(&mesh);
-        // One oar part and the blade, each (2⁶⁴ − 1) / 3: each sums, and two
-        // of each oar do not.
+        // One oar part and the blade have (2⁶⁴ − 1) / 3 triangles each. One
+        // oar does not overflow, but two oars do.
         let mut drawn = synthetic(&base, 1);
         drawn["accessors"]
             .as_array_mut()
@@ -629,8 +623,6 @@ mod tests {
         assert_eq!(shell.triangles.len(), 4);
     }
 
-    /// POSITION values of one named mesh node (the pipeline's canonical
-    /// layout: one embedded buffer, tightly packed float views).
     fn positions(name: &str) -> Vec<[f64; 3]> {
         let bytes = shell_bytes();
         let glb = crate::replay::glb::read(&bytes).expect("container");
@@ -658,10 +650,8 @@ mod tests {
         out
     }
 
-    /// Each drawn pin stands on its animated pivot (`OARLOCK_PIVOT`):
-    /// centred on it across and along, and running from 0.122 under it to
-    /// 0.038 over it (`shell.py` `PIN_BASE_Y`, `PIN_TOP_Y`), so the pin's
-    /// height follows Rust's pivot wherever the rig puts it.
+    /// Each drawn pin is on its animated pivot (`OARLOCK_PIVOT`) in x and z
+    /// (`shell.py` `PIN_BASE_Y`, `PIN_TOP_Y`).
     #[test]
     fn the_oarlock_pins_stand_on_the_animated_pivots() {
         let pins = positions("equipment:row:boat-assembly:oarlocks");
@@ -697,7 +687,6 @@ mod tests {
 
     #[test]
     fn the_grip_is_where_the_hands_close() {
-        // Hand contact 0.828 inboard, 0.04 from the thumb end, on a 0.32 m grip.
         let start = -(ROW_INBOARD_CONTACT + SCULL_GRIP_ANCHOR_FROM_END);
         let end = start + SCULL_GRIP_LENGTH;
         let grip = positions("equipment:row:oar-rig:grip");
@@ -717,18 +706,9 @@ mod tests {
         );
     }
 
-    /// The rig as the GLB draws it sits inside the real single-scull bounds
-    /// (owner decision 2026-12-08; `docs/blender-phase6-references.md`,
-    /// "Rig bounds"), measured from the authored parts rather than the
-    /// constants: the span between the pins' centres, the gate height from
-    /// the seat pad's top (on the carriage's anchor) to the sleeve's bottom
-    /// (on the pivot), the inboard from the handle cap's end to the collar's
-    /// blade side, the oar from the cap's end to the blade's tip (on the
-    /// blade leaf's origin) and the overlap `2 · inboard − span`. The cockpit
-    /// too ("Cockpit bounds"): the seat's top above the heel cups' floor and
-    /// above the water (y = 0), the swivel's sill above the water, and the
-    /// freeboard at the cockpit, judged from the abeam references (no
-    /// published bound).
+    /// The rig that the GLB draws is in the limits of a real single scull
+    /// (`docs/hero-fit.md`). The test measures the authored parts, not the
+    /// constants.
     #[test]
     fn the_rig_the_shell_draws_follows_real_single_sculls() {
         use crate::replay::anchors::ROW_SEAT_CARRIAGE;
@@ -757,9 +737,9 @@ mod tests {
         let pad = positions("equipment:row:seat-carriage:seat-pad");
         let crest =
             ROW_SEAT_CARRIAGE[1] + pad.iter().map(|p| p[1]).fold(f64::NEG_INFINITY, f64::max);
-        // The sitting surface: the pad's flat top under the sitting bones,
-        // ahead of the seat's origin and outside the relief channel (|x| over
-        // 0.028), 10 mm under the crest behind them (row_equipment::SEAT_DATUM).
+        // The sit surface is the flat top of the pad below the sit bones,
+        // forward of the seat origin and out of the relief channel
+        // (`row_equipment::SEAT_DATUM`).
         let datum = ROW_SEAT_CARRIAGE[1]
             + pad
                 .iter()
@@ -772,9 +752,8 @@ mod tests {
         let inboard = extent("equipment:row:oar-rig:collar", 0).1 - handle_end;
         let length = BLADE_OFFSET[0] + extent("equipment:row:blade", 0).1 - handle_end;
         let overlap = 2.0 * inboard - span;
-        // The heel cups' lowest vertex: their base is sunk 1.2 mm into the
-        // floor the heels rest on (`shell.py` `heel_cups`), which lies 0.155
-        // under the crest (row_equipment::SEAT_ABOVE_HEELS).
+        // The lowest vertex of the heel cups, whose base is in the floor
+        // (`shell.py` `heel_cups`).
         let floor = extent("equipment:row:boat-assembly:heel-cups", 1).0;
         let heels = datum - floor;
         let freeboard = extent("equipment:row:boat-assembly:hull", 1).1;
@@ -790,28 +769,25 @@ mod tests {
         assert!((0.88 - 1e-4..=0.90).contains(&inboard), "{report}");
         assert!((2.88..=2.90).contains(&length), "{report}");
         assert!((0.12..=0.20).contains(&overlap), "{report}");
-        // The sitting surface stands 0.145 over the heel cups' floor and
-        // 0.146 over the cups' lowest vertex, under the sculling ergonomics'
-        // 0.15–0.18 (the crest 0.155 and 0.156): a recorded mismatch, the
-        // floor already at the hull's inner skin (row_equipment::
-        // SEAT_ABOVE_HEELS).
+        // The ergonomic range for sculling is 0.15 to 0.18. The sit surface is
+        // below that range, because the floor is at the inner skin of the hull
+        // (`row_equipment::SEAT_ABOVE_HEELS`).
         assert!((heels - 0.1462).abs() < 1e-4, "{report}");
         assert!((crest - floor - 0.1562).abs() < 1e-4, "{report}");
-        // Where the hull floats (row_equipment::SEAT_TOP, SEAT_DATUM); the
-        // sitting surface is over Intermediate Rigging's 5 cm above the water
-        // and the sill over its 22 cm: recorded mismatches, tracked in #259.
+        // These heights come from the flotation of the hull
+        // (`row_equipment::SEAT_TOP`, `SEAT_DATUM`). They are more than the
+        // values that Intermediate Rigging gives, which is tracked in #259.
         assert!((crest - SEAT_TOP).abs() < 1e-4, "{report}");
         assert!((datum - SEAT_DATUM).abs() < 1e-4, "{report}");
         assert!((sill - 0.2755).abs() < 1e-4, "{report}");
-        // The hull's top: the sheer's crest toward the bow, where it eases
-        // from the cockpit's 0.0755 (where the hull floats) to Phase 2's
-        // ends. It follows from the float and is not fitted.
+        // The top of the hull is the crest of the sheer, forward of the
+        // cockpit.
         assert!((freeboard - 0.0828).abs() < 1e-3, "{report}");
     }
 
-    /// The law the hull carries (`HullSections`): Falcon's half-beam
-    /// 0.173 and waterline 0.2755 at the cockpit's widest, the 7 mm skin,
-    /// and the cockpit span the water opens over.
+    /// The law has the half-beam and the waterline of the Falcon at the widest
+    /// station of the cockpit, the skin and the cockpit span of the water
+    /// opening.
     #[test]
     fn the_hull_carries_its_section_law() {
         let law = HullSections::read(&shell_bytes()).expect("the law");
@@ -824,19 +800,17 @@ mod tests {
         );
         assert!((law.skin - 0.007).abs() < 1e-12);
         assert!((law.draft - 0.147).abs() < 1e-3 && (law.topside - 0.0755).abs() < 1e-3);
-        // Inset: narrower by the inset, the bottom raised by it.
         assert!(
             (law.half_width(0.3, 0.0, 0.007) - (law.half_width(0.3, 0.0, 0.0) - 0.007)).abs()
                 < 1e-12
         );
         assert_eq!(law.half_width(0.3, -(law.draft - 0.007), 0.007), 0.0);
         assert!(law.half_width(0.3, -(law.draft - 0.007) + 1e-3, 0.0) > 0.0);
-        // Above the sheer the width stays the sheer's.
         assert_eq!(
             law.half_width(0.3, 0.2, 0.0),
             law.half_width(0.3, law.topside, 0.0)
         );
-        // A hull without the law is refused, by name.
+        // The reader refuses a hull without the law.
         let bare = json!({
             "asset": {"version": "2.0"},
             "scene": 0,
@@ -855,17 +829,13 @@ mod tests {
         assert!(insane.contains("is not a hull"), "{insane}");
     }
 
-    /// The hull the GLB draws, measured at stations along the cockpit and at
-    /// heights the bob and roll reach (±45 mm; the bob is ±19.4 mm, the roll
-    /// adds about 14 mm at the gunwales), is the law's hull within 0.5 mm,
-    /// and within 0.25 mm at the waterline. The mesh's own chords (131
-    /// stations, 23 points a half-section) are the difference. A law 1 mm
-    /// off the drawn beam fails it.
+    /// The drawn hull agrees with the law in 0.5 mm, and in 0.25 mm at the
+    /// waterline. The samples are at heights of ±45 mm, the range of the bob
+    /// and the roll. The difference is from the chords of the mesh.
     #[test]
     fn the_section_law_is_the_drawn_hull() {
         let law = HullSections::read(&shell_bytes()).expect("the law");
         let hull = positions(HullSections::HULL);
-        // The starboard half of each station, its points sorted by height.
         let mut stations: Vec<(f64, Vec<(f64, f64)>)> = Vec::new();
         let mut sorted: Vec<[f64; 3]> = hull.iter().filter(|p| p[0] >= -1e-9).copied().collect();
         sorted.sort_by(|a, b| a[2].total_cmp(&b[2]));
@@ -919,9 +889,8 @@ mod tests {
         assert!(check(&drifted).0 > 5e-4, "a 1 mm drift must fail");
     }
 
-    /// The cockpit tub's walls lie `skin` inside the hull's outer skin, as the
-    /// law says: every tub vertex near the hull is on the law's inset section
-    /// within 0.3 mm, over the cockpit span above the floor.
+    /// Each tub vertex near the hull, in the cockpit span and above the floor,
+    /// is in 0.3 mm of the inset section of the law.
     #[test]
     fn the_cockpit_tub_lies_the_skin_inside_the_hull() {
         let law = HullSections::read(&shell_bytes()).expect("the law");
@@ -945,9 +914,8 @@ mod tests {
         );
     }
 
-    /// Falcon's 7.8 m (`row_equipment::HULL_LENGTH`), centred on the rig's
-    /// origin, so the stern is `HULL_STERN` astern of it: the wake starts
-    /// there (Blender Phase 7).
+    /// The hull centre is on the rig origin. Thus the stern is `HULL_STERN` aft
+    /// of the origin, where the wake starts.
     #[test]
     fn the_hull_is_the_7_8_m_shell() {
         let hull = positions("equipment:row:boat-assembly:hull");
@@ -964,16 +932,8 @@ mod tests {
         );
     }
 
-    /// The hull floats where its volume carries its load (`shell.py`,
-    /// "Hull"); its ends keep Phase 2's sheer and stems on that water. Its
-    /// tips and deck ends must clear the water at the rower's largest bob (`shell.py` `BOB`, 0.0194, measured over the
-    /// replay's motion). Each tip is the single apex vertex at the hull's
-    /// end, lower than the ring just inboard of it: 0.027 (bow, toward −z)
-    /// and 0.023 (stern), 7.6 and 3.6 mm above the bob. In the abeam references the
-    /// hull's visible height near the frame's edges is about a third of its
-    /// height at the cockpit: 12 px of 30–35 in Ruder-EM 2016 79, 13–19 px of
-    /// 50–60 in Ruder-EM 2016 81 (`docs/blender-phase6-references.md`,
-    /// "Cockpit bounds").
+    /// The tips and the deck ends of the hull stay above the water at the
+    /// maximum bob of the rower (`shell.py` `BOB`).
     #[test]
     fn the_ends_stay_above_the_water() {
         const BOB: f64 = 0.0194;
@@ -986,7 +946,7 @@ mod tests {
                 .map(|p| p[1])
                 .fold(f64::NEG_INFINITY, f64::max)
         };
-        // The bow is toward −z: the athlete faces the stern (+z).
+        // The bow is at −z, because the athlete looks at the stern (+z).
         let (bow_tip, stern_tip) = (top_within(lo, 5e-4), top_within(hi, 5e-4));
         let (bow_deck, stern_deck) = (top_within(-3.0, 0.05), top_within(3.0, 0.05));
         let report = format!(

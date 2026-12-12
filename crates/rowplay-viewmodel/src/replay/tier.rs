@@ -1,33 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Quality-tier settings resolver (Phase 5c).
-//!
-//! Maps `RenderQuality` + sport to a plain-data struct the QML scene binds:
-//! shadow on/off, shadow map size, MSAA samples, the list of environment
-//! texture sets to load, whether to bind normal maps, and the entity budgets.
-//! The texture-set lists derive from the environments README table and are
-//! tested against it.
+//! Resolves `RenderQuality` and a sport to plain scene settings for QML.
+//! The texture sets agree with `assets/replay/environments/README.md`.
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::quality::{QualityBudgets, RenderQuality};
 
-/// The resolved scene settings for one tier + sport combination.
+/// The scene settings for one tier and one sport.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TierSettings {
-    /// Whether directional-light shadows are enabled.
+    /// `true` if the directional light casts shadows.
     pub shadows: bool,
-    /// Shadow map size (0 when shadows are off; 1024 High, 2048 Ultra).
+    /// The shadow map size, or 0 without shadows.
     pub shadow_map_size: u16,
-    /// MSAA sample count (0 = None for Low, 2 = Medium, 4 = High/Ultra).
+    /// The MSAA sample count.
     pub msaa_samples: u8,
-    /// Environment texture set directory names to load (empty for Low/Medium).
+    /// The directories of the environment texture sets to load.
     pub texture_sets: Vec<&'static str>,
-    /// Whether to bind OpenGL normal maps (Ultra only).
+    /// `true` if the scene binds OpenGL normal maps (Ultra only).
     pub normal_maps: bool,
-    /// The portable entity budgets from `RenderQuality::budgets()`.
+    /// The entity budgets from `RenderQuality::budgets()`.
     pub budgets: QualityBudgets,
 }
 
-/// Resolve the scene settings for a quality tier and sport.
+/// Returns the scene settings for a quality tier and a sport.
 #[must_use]
 pub fn tier_settings(quality: RenderQuality, sport: Sport) -> TierSettings {
     let budgets = quality.budgets();
@@ -49,8 +44,6 @@ pub fn tier_settings(quality: RenderQuality, sport: Sport) -> TierSettings {
     }
 }
 
-/// The environment texture set directories to load for this tier + sport,
-/// derived from the environments README table. Low and Medium load nothing.
 fn texture_sets_for(quality: RenderQuality, sport: Sport) -> Vec<&'static str> {
     match quality {
         RenderQuality::Low | RenderQuality::Medium => Vec::new(),
@@ -59,7 +52,7 @@ fn texture_sets_for(quality: RenderQuality, sport: Sport) -> Vec<&'static str> {
     }
 }
 
-/// High-tier sets: diffuse + roughness per set.
+/// Returns the High sets (diffuse and roughness maps).
 fn high_sets(sport: Sport) -> Vec<&'static str> {
     match sport {
         Sport::Rower => vec![
@@ -82,7 +75,7 @@ fn high_sets(sport: Sport) -> Vec<&'static str> {
     }
 }
 
-/// Ultra-tier sets: High sets + normal maps, SkiErg adds the timber terrace.
+/// Returns the Ultra sets: the High sets with normal maps.
 fn ultra_sets(sport: Sport) -> Vec<&'static str> {
     let mut sets = high_sets(sport);
     if sport == Sport::Skierg {
@@ -91,7 +84,7 @@ fn ultra_sets(sport: Sport) -> Vec<&'static str> {
     sets
 }
 
-/// JSON representation of the tier settings for the QML scene.
+/// Returns the tier settings as JSON for the QML scene.
 #[must_use]
 pub fn tier_settings_json(quality: RenderQuality, sport: Sport) -> serde_json::Value {
     let ts = tier_settings(quality, sport);
@@ -114,18 +107,13 @@ pub fn tier_settings_json(quality: RenderQuality, sport: Sport) -> serde_json::V
 mod tests {
     use super::*;
 
-    /// The environments README documents the per-sport High/Ultra set counts:
-    /// RowErg 8/8, SkiErg 4/5, BikeErg 4/4. These are the numbers the gate
-    /// test's tier inventory assertion will check against.
+    /// The counts agree with the README.
     #[test]
     fn texture_set_counts_match_the_readme() {
-        // RowErg: 8 at High, 8 at Ultra (same sets, Ultra adds normals)
         assert_eq!(high_sets(Sport::Rower).len(), 8);
         assert_eq!(ultra_sets(Sport::Rower).len(), 8);
-        // SkiErg: 4 at High, 5 at Ultra (adds brown-planks-03 terrace)
         assert_eq!(high_sets(Sport::Skierg).len(), 4);
         assert_eq!(ultra_sets(Sport::Skierg).len(), 5);
-        // BikeErg: 4 at High, 4 at Ultra
         assert_eq!(high_sets(Sport::Bike).len(), 4);
         assert_eq!(ultra_sets(Sport::Bike).len(), 4);
     }
@@ -194,10 +182,9 @@ mod tests {
 
     #[test]
     fn every_texture_set_directory_exists() {
-        // This test only runs when the assets directory is present (development).
+        // The test does nothing if the working directory has no assets.
         let assets_dir = std::path::Path::new("assets/replay/environments");
         if !assets_dir.exists() {
-            // Running from a different working directory or CI without assets.
             return;
         }
         for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {

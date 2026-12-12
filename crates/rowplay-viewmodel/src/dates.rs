@@ -1,28 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Locale date display for the six supported languages.
 //!
-//! Ports the display half of the web's `src/lib/datetime.ts` (`fmtDate`,
-//! `fmtLogbookDateTime`, `fmtTimeFromEpochMillis`, `monthShortName`), which
-//! delegates to `Intl.DateTimeFormat`. `Intl` is unavailable here, so the
-//! per-language patterns and month-name tables below were generated from the
-//! web app itself (pinned `011e830`) with Node's `Intl` and are asserted
-//! against those golden outputs in the tests.
+//! The patterns and month tables follow `Intl.DateTimeFormat` on Node. The
+//! tests compare with golden outputs of `Intl`.
 //!
-//! Divergence (recorded in `docs/source-map.md`): the web formats ISO
-//! instants in the *browser's* time zone when no zone is given; this port uses
-//! the caller-supplied home time zone (the desktop equivalent of the
-//! `settings.timezone*` preference) and UTC when unset. Logbook strings and
-//! day keys follow the web's fixed UTC interpretation (`LOGBOOK_ZONE`).
+//! ISO instants use the home time zone of the caller, or UTC. Logbook strings
+//! and day keys use fixed UTC.
 
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Timelike, Utc};
 use rowplay_core::datetime::{day_key_epoch_millis, parse_instant_millis, parse_logbook_date_time};
 
 use crate::settings::Language;
 
-/// Short month name for a 1-based month, standalone (web `monthShortName`).
-///
-/// Note the German standalone forms differ from the in-date forms
-/// (`Mär` vs `März`), exactly like `Intl`.
+/// Returns the standalone short month name for a 1-based month.
 #[must_use]
 pub fn month_short_name(month: u32, language: Language) -> &'static str {
     let idx = month_index(month);
@@ -35,9 +25,8 @@ pub fn month_short_name(month: u32, language: Language) -> &'static str {
     }
 }
 
-/// Short locale date from a logbook string, ISO instant or day key (web
-/// `fmtDate` without an explicit zone: `{year numeric, month short, day
-/// numeric}`). Falls back to the input verbatim, like the web.
+/// Returns the short locale date of a logbook string, an ISO instant or a day
+/// key. Returns the input if it does not parse.
 #[must_use]
 pub fn fmt_date(value: &str, language: Language, home_timezone: Option<&str>) -> String {
     let Some(date) = display_date(value, home_timezone) else {
@@ -46,9 +35,8 @@ pub fn fmt_date(value: &str, language: Language, home_timezone: Option<&str>) ->
     fmt_short_date(date.year(), date.month(), date.day(), language)
 }
 
-/// Locale date-time from a logbook `YYYY-MM-DD HH:MM:SS` string (web
-/// `fmtLogbookDateTime`: numeric year/month/day, numeric hour, 2-digit
-/// minute/second). Falls back to the input verbatim, like the web.
+/// Returns the locale date-time of a logbook `YYYY-MM-DD HH:MM:SS` string.
+/// Returns the input if it does not parse.
 #[must_use]
 pub fn fmt_logbook_date_time(value: &str, language: Language) -> String {
     let Some(parts) = parse_logbook_date_time(value) else {
@@ -69,9 +57,8 @@ pub fn fmt_logbook_date_time(value: &str, language: Language) -> String {
     }
 }
 
-/// Locale time-of-day from epoch milliseconds (web `fmtTimeFromEpochMillis`
-/// with `TIME_FMT`: 2-digit hour/minute/second). `timezone` is an IANA name;
-/// an unknown zone falls back to UTC like the web's candidate list.
+/// Returns the locale time of day for epoch milliseconds. An unknown IANA
+/// `timezone` gives UTC.
 #[must_use]
 pub fn fmt_time_from_epoch_millis(
     epoch_ms: f64,
@@ -84,9 +71,8 @@ pub fn fmt_time_from_epoch_millis(
     clock_text(language, dt.hour(), dt.minute(), dt.second(), true)
 }
 
-/// Wall-clock `HH:MM` of a logbook timestamp, exactly as the monitor logged
-/// it (no zone conversion — the athlete saw this clock). Empty for inputs
-/// without a time part.
+/// Returns the wall-clock `HH:MM` of a logbook timestamp, without a zone
+/// conversion. Returns an empty string for an input without a time.
 #[must_use]
 pub fn fmt_time_of_day(value: &str) -> String {
     match parse_logbook_date_time(value) {
@@ -95,8 +81,6 @@ pub fn fmt_time_of_day(value: &str) -> String {
     }
 }
 
-/// The calendar date used for display, resolving the same three input shapes
-/// as the web's `fmtDate`: ISO instant → logbook string → day key.
 fn display_date(value: &str, home_timezone: Option<&str>) -> Option<NaiveDate> {
     let instant_ms = parse_instant_millis(value);
     if instant_ms.is_finite() {
@@ -116,7 +100,7 @@ fn naive_date_from_millis(ms: f64) -> Option<NaiveDate> {
     DateTime::<Utc>::from_timestamp_millis(ms as i64).map(|dt| dt.date_naive())
 }
 
-/// Wall-clock date-time in `timezone` (IANA), UTC when unset or unknown.
+/// An unset or unknown `timezone` gives UTC.
 fn in_timezone(epoch_ms: f64, timezone: Option<&str>) -> Option<NaiveDateTime> {
     let naive_utc = DateTime::<Utc>::from_timestamp_millis(epoch_ms as i64)?.naive_utc();
     match timezone.and_then(|name| name.parse::<chrono_tz::Tz>().ok()) {
@@ -128,14 +112,12 @@ fn in_timezone(epoch_ms: f64, timezone: Option<&str>) -> Option<NaiveDateTime> {
     }
 }
 
-/// Short locale date from already-parsed parts — the hot path for list rows
-/// (avoids re-parsing the same logbook string per field).
+/// Returns the short locale date from parsed parts.
 #[must_use]
 pub fn fmt_short_date(year: i32, month: u32, day: u32, language: Language) -> String {
     fmt_short_date_patterns(year, month, day, language)
 }
 
-/// `Intl` `{year numeric, month short, day numeric}` patterns, golden-tested.
 fn fmt_short_date_patterns(year: i32, month: u32, day: u32, language: Language) -> String {
     let idx = month_index(month);
     match language {
@@ -147,9 +129,7 @@ fn fmt_short_date_patterns(year: i32, month: u32, day: u32, language: Language) 
     }
 }
 
-/// `Intl` clock patterns: en is 12-hour with AM/PM, everything else 24-hour.
-/// `pad_hour` selects the 2-digit hour (`TIME_FMT`) over the numeric hour
-/// (`fmtLogbookDateTime`).
+/// `pad_hour` selects the 2-digit hour, not the numeric hour.
 fn clock_text(language: Language, hour24: u32, minute: u32, second: u32, pad_hour: bool) -> String {
     if language == Language::En {
         let suffix = if hour24 < 12 { "AM" } else { "PM" };
@@ -176,8 +156,8 @@ fn month_index(month: u32) -> usize {
 const EN_MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
-/// German in-date short months carry dots except `März`; standalone `Mär`
-/// does not — both straight from `Intl`.
+/// The standalone forms (`Mär`) are different from the in-date forms
+/// (`März`), as in `Intl`.
 const DE_MONTHS_STANDALONE: [&str; 12] = [
     "Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez",
 ];
@@ -199,9 +179,6 @@ const CJK_MONTHS: [&str; 12] = [
 mod tests {
     use super::*;
 
-    /// Golden outputs generated from the web app (`src/lib/datetime.ts`,
-    /// pinned 011e830) running on Node's `Intl`:
-    /// `fmtDate("2026-MM-01", lang)` for every month.
     #[test]
     fn fmt_date_matches_intl_goldens() {
         let en = [
@@ -286,7 +263,6 @@ mod tests {
         }
     }
 
-    /// Web `monthShortName(m, lang)` goldens (standalone forms).
     #[test]
     fn month_short_name_matches_intl_goldens() {
         for month in 1..=12u32 {
@@ -303,7 +279,6 @@ mod tests {
         }
     }
 
-    /// Web `fmtDate` on a logbook timestamp: every language, golden-checked.
     #[test]
     fn fmt_date_handles_logbook_strings() {
         let value = "2026-03-05 06:07:08";
@@ -315,14 +290,12 @@ mod tests {
         assert_eq!(fmt_date(value, Language::Fr, None), "5 mars 2026");
     }
 
-    /// Unparseable input comes back verbatim (web fallback).
     #[test]
     fn fmt_date_falls_back_to_the_input() {
         assert_eq!(fmt_date("not a date", Language::En, None), "not a date");
         assert_eq!(fmt_logbook_date_time("garbage", Language::En), "garbage");
     }
 
-    /// Web `fmtLogbookDateTime` goldens, including the midnight and PM edges.
     #[test]
     fn fmt_logbook_date_time_matches_intl_goldens() {
         assert_eq!(
@@ -367,7 +340,6 @@ mod tests {
         );
     }
 
-    /// Web `fmtTimeFromEpochMillis(1741154820000, lang, "UTC")` goldens.
     #[test]
     fn fmt_time_from_epoch_millis_matches_intl_goldens() {
         let ms = 1_741_154_820_000.0; // 2025-03-05T06:07:00Z
@@ -387,7 +359,6 @@ mod tests {
                 "06:07:00"
             );
         }
-        // Home time zone shifts the wall clock (Asia/Tokyo = UTC+9).
         assert_eq!(
             fmt_time_from_epoch_millis(ms, Language::Ja, Some("Asia/Tokyo")),
             "15:07:00"
@@ -402,8 +373,6 @@ mod tests {
         assert_eq!(fmt_time_of_day("garbage"), "");
     }
 
-    /// ISO instants resolve through the home time zone when one is set
-    /// (documented divergence: the web uses the browser's zone).
     #[test]
     fn fmt_date_uses_the_home_timezone_for_instants() {
         let instant = "2026-03-05T23:30:00.000Z";
