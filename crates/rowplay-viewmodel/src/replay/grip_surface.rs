@@ -47,13 +47,13 @@
 
 use std::collections::HashMap;
 
+use glam::DVec3;
 use rowplay_core::models::Sport;
 use rowplay_core::replay::bike_equipment::HOOD_ROTATION_X;
 use rowplay_core::replay::hand_grip::{
     GripSection, GripShape, GripSurface, HandFrame, section_basis,
 };
 use rowplay_core::replay::row_equipment::SCULL_GRIP_ANCHOR_FROM_END;
-use rowplay_core::replay::vector::{add_scaled, cross, dot, normalize, scale, sub};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -195,22 +195,19 @@ impl GripSurfaces {
 
 struct Axis {
     /// The hand target, which is the position of the channel centre.
-    origin: [f64; 3],
+    origin: DVec3,
     /// The thumb-ward shaft.
-    along: [f64; 3],
+    along: DVec3,
     /// The roll reference across the shaft, and the shaft crossed with it.
     /// `None` for a round grip, where the roll of the hand is not fixed.
-    across: Option<[[f64; 3]; 2]>,
+    across: Option<[DVec3; 2]>,
 }
 
 impl Axis {
-    fn coordinates(&self, point: [f64; 3]) -> (f64, [f64; 2]) {
-        let delta = sub(point, self.origin);
+    fn coordinates(&self, point: DVec3) -> (f64, [f64; 2]) {
+        let delta = point - self.origin;
         let [first, second] = self.across.unwrap_or_else(|| perpendiculars(self.along));
-        (
-            dot(delta, self.along),
-            [dot(delta, first), dot(delta, second)],
-        )
+        (delta.dot(self.along), [delta.dot(first), delta.dot(second)])
     }
 }
 
@@ -221,8 +218,8 @@ fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriang
         // hand is the same template point, and the handle end is local −X.
         Sport::Rower => (
             Axis {
-                origin: [-ROW_INBOARD_CONTACT, ROW_GRIP_DROP, 0.0],
-                along: [-1.0, 0.0, 0.0],
+                origin: DVec3::new(-ROW_INBOARD_CONTACT, ROW_GRIP_DROP, 0.0),
+                along: DVec3::NEG_X,
                 across: None,
             },
             meshes.rower.clone(),
@@ -232,8 +229,8 @@ fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriang
         // holds, to its tip. The thumb points to the grip top.
         Sport::Skierg => (
             Axis {
-                origin: [0.0, 0.0, 0.0],
-                along: [0.0, 0.0, -1.0],
+                origin: DVec3::ZERO,
+                along: DVec3::NEG_Z,
                 across: None,
             },
             meshes.skierg.clone(),
@@ -242,9 +239,9 @@ fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriang
         // The shaft and the roll reference of `bike_grip_frames`, through
         // the hand target of `rig_targets`.
         Sport::Bike => {
-            let along = [0.0, -HOOD_ROTATION_X.sin(), HOOD_ROTATION_X.cos()];
-            let reference = [0.0, -HOOD_ROTATION_X.cos(), -HOOD_ROTATION_X.sin()];
-            let first = normalize(add_scaled(reference, along, -dot(reference, along)));
+            let along = DVec3::new(0.0, -HOOD_ROTATION_X.sin(), HOOD_ROTATION_X.cos());
+            let reference = DVec3::new(0.0, -HOOD_ROTATION_X.cos(), -HOOD_ROTATION_X.sin());
+            let first = (reference + along * (-reference.dot(along))).normalize_or_zero();
             let hood = &meshes.bike;
             let triangles = hood
                 .triangles
@@ -258,9 +255,9 @@ fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriang
                 .collect();
             (
                 Axis {
-                    origin: [side.sign() * BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z],
+                    origin: DVec3::new(side.sign() * BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z),
                     along,
-                    across: Some([first, cross(along, first)]),
+                    across: Some([first, along.cross(first)]),
                 },
                 MeshTriangles {
                     positions: hood.positions.clone(),
@@ -293,10 +290,12 @@ impl Framed {
             .positions
             .iter()
             .map(|&point| {
-                *welded.entry(point.map(f64::to_bits)).or_insert_with(|| {
-                    positions.push(point);
-                    positions.len() - 1
-                })
+                *welded
+                    .entry(point.to_array().map(f64::to_bits))
+                    .or_insert_with(|| {
+                        positions.push(point);
+                        positions.len() - 1
+                    })
             })
             .collect();
         let mut triangles: Vec<[usize; 3]> = mesh
@@ -350,15 +349,15 @@ impl Framed {
                 rim[x] = y;
             }
         }
-        let mut centres: HashMap<usize, ([f64; 3], f64)> = HashMap::new();
+        let mut centres: HashMap<usize, (DVec3, f64)> = HashMap::new();
         let mut corners: Vec<usize> = open.iter().flat_map(|(edge, _)| *edge).collect();
         corners.sort_unstable();
         corners.dedup();
         for corner in corners {
             let entry = centres
                 .entry(find(&mut rim, corner))
-                .or_insert(([0.0; 3], 0.0));
-            entry.0 = add_scaled(entry.0, positions[corner], 1.0);
+                .or_insert((DVec3::ZERO, 0.0));
+            entry.0 += positions[corner] * 1.0;
             entry.1 += 1.0;
         }
         let mut centre_index = HashMap::new();
@@ -366,7 +365,7 @@ impl Framed {
             let key = find(&mut rim, from);
             let centre = *centre_index.entry(key).or_insert_with(|| {
                 let (sum, count) = centres[&key];
-                positions.push(scale(sum, 1.0 / count));
+                positions.push(sum * (1.0 / count));
                 positions.len() - 1
             });
             triangles.push([to, from, centre]);
@@ -378,7 +377,7 @@ impl Framed {
         let mut volume: HashMap<usize, f64> = HashMap::new();
         for (triangle, part) in triangles.iter().zip(&parts) {
             let [a, b, c] = triangle.map(|index| positions[index]);
-            *volume.entry(*part).or_default() += dot(a, cross(b, c)) / 6.0;
+            *volume.entry(*part).or_default() += a.dot(b.cross(c)) / 6.0;
         }
         for (triangle, part) in triangles.iter_mut().zip(&parts) {
             if volume[part] < 0.0 {
@@ -421,9 +420,9 @@ impl Framed {
                 _ => continue,
             };
             let [a, b, c] = corners;
-            let first = [b.0 - a.0, b.1[0] - a.1[0], b.1[1] - a.1[1]];
-            let second = [c.0 - a.0, c.1[0] - a.1[0], c.1[1] - a.1[1]];
-            let normal = cross(first, second);
+            let first = DVec3::new(b.0 - a.0, b.1[0] - a.1[0], b.1[1] - a.1[1]);
+            let second = DVec3::new(c.0 - a.0, c.1[0] - a.1[0], c.1[1] - a.1[1]);
+            let normal = first.cross(second);
             let run = [end[0] - start[0], end[1] - start[1]];
             if run[1] * normal[1] - run[0] * normal[2] < 0.0 {
                 edges.push([end, start]);
@@ -627,10 +626,7 @@ fn measure_grip(
     let index = chains.iter().find(|chain| chain.digit == "index");
     let pinky = chains.iter().find(|chain| chain.digit == "pinky");
     if let (Some(index), Some(pinky)) = (index, pinky)
-        && dot(
-            sub(index.joints[0].position, pinky.joints[0].position),
-            thumbward,
-        ) <= 0.0
+        && (index.joints[0].position - pinky.joints[0].position).dot(thumbward) <= 0.0
     {
         return Err(fail(
             "the hand's thumb-ward axis does not run from its pinky to its index".to_owned(),
@@ -735,7 +731,7 @@ fn measure_grip(
 /// centre, and the centre sets the palm station and the palm direction.
 fn seat_on(
     frame: &HandFrame,
-    thumbward: [f64; 3],
+    thumbward: DVec3,
     mut distance: impl FnMut(f64, [f64; 2]) -> Result<f64, GripSurfaceError>,
     fail: &dyn Fn(String) -> GripSurfaceError,
 ) -> Result<f64, GripSurfaceError> {
@@ -744,15 +740,15 @@ fn seat_on(
     for _ in 0..SEAT_ITERATIONS {
         let centre = frame.channel_centre(radius);
         let [first, second] = section_basis(centre, thumbward);
-        let palm = sub(frame.palm_contact, centre);
-        let axial = dot(palm, thumbward);
-        let across = add_scaled(palm, thumbward, -axial);
-        let length = dot(across, across).sqrt();
+        let palm = frame.palm_contact - centre;
+        let axial = palm.dot(thumbward);
+        let across = palm + thumbward * (-axial);
+        let length = across.dot(across).sqrt();
         let direction = if length > 0.0 {
-            [dot(across, first) / length, dot(across, second) / length]
+            [across.dot(first) / length, across.dot(second) / length]
         } else {
-            let away = scale(frame.channel_direction, -1.0);
-            [dot(away, first), dot(away, second)]
+            let away = frame.channel_direction * -1.0;
+            [away.dot(first), away.dot(second)]
         };
         let next = distance(axial, direction)?;
         step = (next - radius).abs();
@@ -786,14 +782,14 @@ fn interpolate(profile: &[[f64; 2]], axial: f64) -> Option<f64> {
     }
 }
 
-fn perpendiculars(along: [f64; 3]) -> [[f64; 3]; 2] {
-    let helper = if along[0].abs() < 0.9 {
-        [1.0, 0.0, 0.0]
+fn perpendiculars(along: DVec3) -> [DVec3; 2] {
+    let helper = if along.x.abs() < 0.9 {
+        DVec3::X
     } else {
-        [0.0, 1.0, 0.0]
+        DVec3::Y
     };
-    let first = normalize(add_scaled(helper, along, -dot(helper, along)));
-    [first, cross(along, first)]
+    let first = (helper + along * (-helper.dot(along))).normalize_or_zero();
+    [first, along.cross(first)]
 }
 
 #[cfg(test)]
@@ -824,34 +820,34 @@ mod tests {
 
     /// Returns the distance from `point` to the triangle `[a, b, c]`
     /// (Ericson, *Real-Time Collision Detection* 5.1.5).
-    fn triangle_distance(point: [f64; 3], [a, b, c]: [[f64; 3]; 3]) -> f64 {
-        let (ab, ac, ap) = (sub(b, a), sub(c, a), sub(point, a));
-        let (d1, d2) = (dot(ab, ap), dot(ac, ap));
+    fn triangle_distance(point: DVec3, [a, b, c]: [DVec3; 3]) -> f64 {
+        let (ab, ac, ap) = (b - a, c - a, point - a);
+        let (d1, d2) = (ab.dot(ap), ac.dot(ap));
         let closest = if d1 <= 0.0 && d2 <= 0.0 {
             a
         } else {
-            let bp = sub(point, b);
-            let (d3, d4) = (dot(ab, bp), dot(ac, bp));
-            let cp = sub(point, c);
-            let (d5, d6) = (dot(ab, cp), dot(ac, cp));
+            let bp = point - b;
+            let (d3, d4) = (ab.dot(bp), ac.dot(bp));
+            let cp = point - c;
+            let (d5, d6) = (ab.dot(cp), ac.dot(cp));
             let (vc, vb, va) = (d1 * d4 - d3 * d2, d5 * d2 - d1 * d6, d3 * d6 - d5 * d4);
             if d3 >= 0.0 && d4 <= d3 {
                 b
             } else if d6 >= 0.0 && d5 <= d6 {
                 c
             } else if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
-                add_scaled(a, ab, d1 / (d1 - d3))
+                a + ab * (d1 / (d1 - d3))
             } else if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
-                add_scaled(a, ac, d2 / (d2 - d6))
+                a + ac * (d2 / (d2 - d6))
             } else if va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0 {
-                add_scaled(b, sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6)))
+                b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)))
             } else {
                 let total = 1.0 / (va + vb + vc);
-                add_scaled(add_scaled(a, ab, vb * total), ac, vc * total)
+                (a + ab * (vb * total)) + ac * (vc * total)
             }
         };
-        let off = sub(point, closest);
-        dot(off, off).sqrt()
+        let off = point - closest;
+        off.dot(off).sqrt()
     }
 
     fn modelled_crossings(surface: &GripSurface, axial: f64, ray: [f64; 2]) -> Vec<f64> {
@@ -896,7 +892,7 @@ mod tests {
                 let grip = surfaces.grip(sport, side);
                 let (axis, mesh, node) = equipment(&meshes, sport, side);
                 let [first, second] = axis.across.unwrap_or_else(|| perpendiculars(axis.along));
-                let triangles: Vec<[[f64; 3]; 3]> = mesh
+                let triangles: Vec<[DVec3; 3]> = mesh
                     .triangles
                     .iter()
                     .map(|triangle| triangle.map(|index| mesh.positions[index as usize]))
@@ -908,15 +904,9 @@ mod tests {
                         let angle = f64::from(degree).to_radians();
                         let ray = [angle.cos(), angle.sin()];
                         for reach in modelled_crossings(&grip.surface, axial, ray) {
-                            let point = add_scaled(
-                                add_scaled(
-                                    add_scaled(axis.origin, axis.along, axial),
-                                    first,
-                                    ray[0] * reach,
-                                ),
-                                second,
-                                ray[1] * reach,
-                            );
+                            let point = ((axis.origin + axis.along * axial)
+                                + first * (ray[0] * reach))
+                                + second * (ray[1] * reach);
                             let drawn = triangles
                                 .iter()
                                 .map(|triangle| triangle_distance(point, *triangle))
@@ -1119,23 +1109,23 @@ mod tests {
     /// parity (Möller and Trumbore). No edge of these meshes is parallel to the
     /// ray direction.
     fn inside_drawn(framed: &Framed, axial: f64, across: [f64; 2]) -> bool {
-        let lift = |(along, off_axis): (f64, [f64; 2])| [along, off_axis[0], off_axis[1]];
+        let lift = |(along, off_axis): (f64, [f64; 2])| DVec3::new(along, off_axis[0], off_axis[1]);
         let point = lift((axial, across));
-        let direction = normalize([0.311, 0.547, 0.778]);
+        let direction = DVec3::new(0.311, 0.547, 0.778).normalize_or_zero();
         let mut parity: HashMap<usize, bool> = HashMap::new();
         for (triangle, part) in framed.triangles.iter().zip(&framed.parts) {
             let [first, second, third] = triangle.map(|index| lift(framed.points[index]));
-            let (along_first, along_second) = (sub(second, first), sub(third, first));
-            let normal = cross(direction, along_second);
-            let determinant = dot(along_first, normal);
+            let (along_first, along_second) = (second - first, third - first);
+            let normal = direction.cross(along_second);
+            let determinant = along_first.dot(normal);
             if determinant.abs() < 1e-18 {
                 continue;
             }
-            let offset = sub(point, first);
-            let toward_second = dot(offset, normal) / determinant;
-            let turned = cross(offset, along_first);
-            let toward_third = dot(direction, turned) / determinant;
-            let reach = dot(along_second, turned) / determinant;
+            let offset = point - first;
+            let toward_second = offset.dot(normal) / determinant;
+            let turned = offset.cross(along_first);
+            let toward_third = direction.dot(turned) / determinant;
+            let reach = along_second.dot(turned) / determinant;
             if toward_second >= 0.0
                 && toward_third >= 0.0
                 && toward_second + toward_third <= 1.0
@@ -1197,13 +1187,13 @@ mod tests {
         for (end, radius) in axial.iter().zip(radii) {
             for side in 0..sides {
                 let angle = std::f64::consts::TAU * f64::from(side) / f64::from(sides);
-                let point = add_scaled(axis.origin, axis.along, *end);
-                let point = add_scaled(point, first, radius * angle.cos());
-                positions.push(add_scaled(point, second, radius * angle.sin()));
+                let point = axis.origin + axis.along * (*end);
+                let point = point + first * (radius * angle.cos());
+                positions.push(point + second * (radius * angle.sin()));
             }
         }
-        positions.push(add_scaled(axis.origin, axis.along, axial[0]));
-        positions.push(add_scaled(axis.origin, axis.along, axial[1]));
+        positions.push(axis.origin + axis.along * axial[0]);
+        positions.push(axis.origin + axis.along * axial[1]);
         let (low_centre, high_centre) = (2 * sides, 2 * sides + 1);
         let mut triangles = Vec::new();
         for side in 0..sides {

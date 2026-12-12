@@ -12,24 +12,25 @@
 //! All values are in rig-root space: the ground is at `y = 0` and the
 //! athlete looks along `+z`. This is the glTF space of the athlete.
 
+use glam::{DQuat, DVec3};
 use rowplay_core::replay::rig_pose::{BikeErgRigPose, RowerRigPose, SportRigPose};
-use rowplay_core::replay::vector::add;
-use rowplay_core::replay::vector::{quat_mul, quat_normalize_or_identity, quat_rotate};
+use rowplay_core::replay::vector::quat_normalize_or_identity;
 
 /// The rig geometry for the targets.
 pub mod geometry {
+    use glam::DVec3;
     use rowplay_core::replay::row_equipment as row;
 
     /// RowErg: the oarlock pivot in the coordinates of the row avatar root,
     /// as on a real rig.
-    pub(crate) const ROW_OARLOCK: [f64; 3] = row::OARLOCK;
+    pub(crate) const ROW_OARLOCK: DVec3 = row::OARLOCK;
     /// RowErg: the foot contact of one side (lateral, y, z), which is the
     /// position of the sole landmark (`FootConstants::sole_contact`).
-    pub(crate) const ROW_FOOT: [f64; 3] = [
+    pub(crate) const ROW_FOOT: DVec3 = DVec3::new(
         ROW_SHOE_CENTRES / 2.0 - ROW_SOLE_INBOARD,
         row::SEAT_TOP - row::SEAT_ABOVE_HEELS + ROW_FOOT_OVER_FLOOR,
         ROW_FOOT_ALONG,
-    ];
+    );
     /// The position of the sole landmark along the boat (m).
     ///
     /// This is the maximum value, to 1 mm, at which the straight leg of the
@@ -64,7 +65,7 @@ pub mod geometry {
     /// (`cargo xtask hero-fit`).
     pub const ROW_PELVIS_OVER_SEAT: f64 = 0.110;
     /// SkiErg: the foot anchor of one side (lateral, y, z).
-    pub(crate) const SKI_FOOT: [f64; 3] = [0.15, 0.055, 0.18];
+    pub(crate) const SKI_FOOT: DVec3 = DVec3::new(0.15, 0.055, 0.18);
     /// SkiErg: the length of the pole from its tip to the channel centre of
     /// the hand.
     pub const SKI_POLE_LENGTH: f64 = rowplay_core::replay::ski_equipment::POLE_LENGTH;
@@ -124,28 +125,28 @@ pub mod geometry {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ContactTargets {
     /// The position of the pelvis (the hip bone).
-    pub pelvis: [f64; 3],
+    pub pelvis: DVec3,
     /// The left palm contact.
-    pub left_hand: [f64; 3],
+    pub left_hand: DVec3,
     /// The right palm contact.
-    pub right_hand: [f64; 3],
+    pub right_hand: DVec3,
     /// The left sole contact.
-    pub left_foot: [f64; 3],
+    pub left_foot: DVec3,
     /// The right sole contact.
-    pub right_foot: [f64; 3],
+    pub right_foot: DVec3,
 }
 
 /// The placement of a ski pole in one frame.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct PolePlacement {
     /// The pole root, which is the solved hand.
-    pub root: [f64; 3],
+    pub root: DVec3,
     /// The unit direction from the grip along the shaft to the basket.
-    pub direction: [f64; 3],
+    pub direction: DVec3,
     /// The basket point: 0.026 m up from the tip on the snow.
-    pub basket: [f64; 3],
+    pub basket: DVec3,
     /// The tip on the snow. `|tip − root|` is `SKI_POLE_LENGTH`.
-    pub tip: [f64; 3],
+    pub tip: DVec3,
 }
 
 /// The RowErg inputs for the oar solve.
@@ -188,22 +189,22 @@ pub fn rig_targets(pose: &SportRigPose) -> Option<RigTargets> {
 #[must_use]
 pub(crate) fn rower_targets(rig: &RowerRigPose) -> RigTargets {
     use geometry::{ROW_FOOT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT, ROW_OARLOCK, ROW_PELVIS};
-    let hand = |side: f64| -> [f64; 3] {
+    let hand = |side: f64| -> DVec3 {
         // The composition order is `qy(yaw) ⊗ qz(roll)`, as in `oar_rotations`.
-        let yaw = axis_angle([0.0, 1.0, 0.0], rig.oar_sweep * side);
-        let roll = axis_angle([0.0, 0.0, 1.0], -rig.oar_feather * side);
-        let orientation = quat_mul(yaw, roll);
-        let local = [-side * ROW_INBOARD_CONTACT, ROW_GRIP_DROP, 0.0];
-        let pivot = [side * ROW_OARLOCK[0], ROW_OARLOCK[1], ROW_OARLOCK[2]];
-        add(pivot, quat_rotate(orientation, local))
+        let yaw = axis_angle(DVec3::Y, rig.oar_sweep * side);
+        let roll = axis_angle(DVec3::Z, -rig.oar_feather * side);
+        let orientation = yaw * roll;
+        let local = DVec3::new(-side * ROW_INBOARD_CONTACT, ROW_GRIP_DROP, 0.0);
+        let pivot = DVec3::new(side * ROW_OARLOCK.x, ROW_OARLOCK.y, ROW_OARLOCK.z);
+        pivot + (orientation * local)
     };
     RigTargets {
         contacts: ContactTargets {
-            pelvis: [0.0, ROW_PELVIS[0] + rig.seat_y, ROW_PELVIS[1] + rig.seat_z],
+            pelvis: DVec3::new(0.0, ROW_PELVIS[0] + rig.seat_y, ROW_PELVIS[1] + rig.seat_z),
             left_hand: hand(-1.0),
             right_hand: hand(1.0),
-            left_foot: [-ROW_FOOT[0], ROW_FOOT[1], ROW_FOOT[2]],
-            right_foot: [ROW_FOOT[0], ROW_FOOT[1], ROW_FOOT[2]],
+            left_foot: DVec3::new(-ROW_FOOT[0], ROW_FOOT[1], ROW_FOOT[2]),
+            right_foot: DVec3::new(ROW_FOOT[0], ROW_FOOT[1], ROW_FOOT[2]),
         },
         oar: Some(RowerOarInputs {
             draw: rig.arm_draw,
@@ -223,19 +224,19 @@ pub(crate) fn bike_targets(rig: &BikeErgRigPose) -> RigTargets {
     };
     RigTargets {
         contacts: ContactTargets {
-            pelvis: [0.0, bike_rider_hip_y(), BIKE_PELVIS_Z],
-            left_hand: [-BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z],
-            right_hand: [BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z],
-            left_foot: [
+            pelvis: DVec3::new(0.0, bike_rider_hip_y(), BIKE_PELVIS_Z),
+            left_hand: DVec3::new(-BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z),
+            right_hand: DVec3::new(BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z),
+            left_foot: DVec3::new(
                 -BIKE_CRANK_LATERAL,
                 BIKE_BB_Y + rig.pedal_pos_l.y,
                 BIKE_BB_Z + rig.pedal_pos_l.z,
-            ],
-            right_foot: [
+            ),
+            right_foot: DVec3::new(
                 BIKE_CRANK_LATERAL,
                 BIKE_BB_Y + rig.pedal_pos_r.y,
                 BIKE_BB_Z + rig.pedal_pos_r.z,
-            ],
+            ),
         },
         oar: None,
     }
@@ -256,14 +257,19 @@ pub struct Residuals {
     pub pelvis: Option<f64>,
 }
 
-fn axis_angle(axis: [f64; 3], angle: f64) -> [f64; 4] {
+fn axis_angle(axis: DVec3, angle: f64) -> DQuat {
     let half = angle * 0.5;
     let s = half.sin();
-    normalise([axis[0] * s, axis[1] * s, axis[2] * s, half.cos()])
+    normalise(DQuat::from_xyzw(
+        axis[0] * s,
+        axis[1] * s,
+        axis[2] * s,
+        half.cos(),
+    ))
 }
 
 /// Returns the unit quaternion, or the identity for a degenerate quaternion.
-fn normalise(q: [f64; 4]) -> [f64; 4] {
+fn normalise(q: DQuat) -> DQuat {
     quat_normalize_or_identity(q, 1e-6)
 }
 
@@ -273,7 +279,6 @@ mod tests {
     use rowplay_core::models::Sport;
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-    use rowplay_core::replay::vector::{length, sub};
 
     #[test]
     fn rower_targets_mirror_and_feet_stay_on_the_stretcher() {
@@ -295,7 +300,7 @@ mod tests {
         let hand = neutral.contacts.right_hand;
         let pivot = geometry::ROW_OARLOCK;
         let arm = (geometry::ROW_INBOARD_CONTACT.powi(2) + geometry::ROW_GRIP_DROP.powi(2)).sqrt();
-        assert!((length(sub(hand, pivot)) - arm).abs() < 1e-9);
+        assert!(((hand - pivot).length() - arm).abs() < 1e-9);
         assert!((hand[2] - 0.28).abs() < 1e-9, "a z-axis roll keeps z");
         assert!(
             hand[0] > -0.08 && hand[0] < 0.2,
@@ -338,7 +343,7 @@ mod tests {
         assert!(c.pelvis[1] > 1.0 && c.pelvis[1] < 1.1, "{}", c.pelvis[1]);
         assert_eq!(
             c.left_hand,
-            [-0.2, geometry::BIKE_GRIP_Y, geometry::BIKE_GRIP_Z]
+            DVec3::new(-0.2, geometry::BIKE_GRIP_Y, geometry::BIKE_GRIP_Z)
         );
         assert!(
             (geometry::BIKE_GRIP_Y - 0.84).abs() < 1e-12

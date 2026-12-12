@@ -76,9 +76,9 @@
 
 use std::f64::consts::TAU;
 
-use crate::replay::hand_grip::{
-    Quat, Vec3, axis_angle, cross, dot, length, quat_inverse, quat_mul, scale, sub,
-};
+use glam::{DQuat, DVec3};
+
+use crate::replay::vector::quat_inverse;
 
 /// An angle in radians.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
@@ -341,11 +341,11 @@ pub const FOOT_INVERSION: RangeOfMotion = RangeOfMotion {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SegmentFrame {
     /// Forward (volar at the hand).
-    pub x: Vec3,
+    pub x: DVec3,
     /// Up the segment (proximal).
-    pub y: Vec3,
+    pub y: DVec3,
     /// To the right: lateral, or radial at the forearm and the hand.
-    pub z: Vec3,
+    pub z: DVec3,
 }
 
 impl SegmentFrame {
@@ -353,11 +353,11 @@ impl SegmentFrame {
     /// that is perpendicular to Y. Returns `None` if a direction has no
     /// length or the two are parallel.
     #[must_use]
-    pub fn from_y_and_z(y: Vec3, toward_z: Vec3) -> Option<Self> {
+    pub fn from_y_and_z(y: DVec3, toward_z: DVec3) -> Option<Self> {
         let y = unit(y)?;
-        let z = unit(sub(toward_z, scale(y, dot(toward_z, y))))?;
+        let z = unit(toward_z - (y * toward_z.dot(y)))?;
         Some(SegmentFrame {
-            x: cross(y, z),
+            x: y.cross(z),
             y,
             z,
         })
@@ -367,22 +367,27 @@ impl SegmentFrame {
     /// `neck`. Z goes from the sternoclavicular joint of the other side to
     /// that of this side.
     #[must_use]
-    pub fn thorax(lower: Vec3, neck: Vec3, clavicle: Vec3, clavicle_other: Vec3) -> Option<Self> {
-        Self::from_y_and_z(sub(neck, lower), sub(clavicle, clavicle_other))
+    pub fn thorax(
+        lower: DVec3,
+        neck: DVec3,
+        clavicle: DVec3,
+        clavicle_other: DVec3,
+    ) -> Option<Self> {
+        Self::from_y_and_z(neck - lower, clavicle - clavicle_other)
     }
 
     /// Makes the humerus frame. Y goes from `elbow` to `shoulder`. Z is
     /// along `hinge` ([`hinge`]).
     #[must_use]
-    pub fn humerus(shoulder: Vec3, elbow: Vec3, hinge: Vec3) -> Option<Self> {
-        Self::from_y_and_z(sub(shoulder, elbow), hinge)
+    pub fn humerus(shoulder: DVec3, elbow: DVec3, hinge: DVec3) -> Option<Self> {
+        Self::from_y_and_z(shoulder - elbow, hinge)
     }
 
     /// Makes the forearm frame. Y goes from `wrist` to `elbow`. Z is along
     /// `radial`, from the ulnar side to the radial side.
     #[must_use]
-    pub fn forearm(elbow: Vec3, wrist: Vec3, radial: Vec3) -> Option<Self> {
-        Self::from_y_and_z(sub(elbow, wrist), radial)
+    pub fn forearm(elbow: DVec3, wrist: DVec3, radial: DVec3) -> Option<Self> {
+        Self::from_y_and_z(elbow - wrist, radial)
     }
 
     /// Makes the forearm frame below `hand`. Y goes from `wrist` to `elbow`.
@@ -390,26 +395,26 @@ impl SegmentFrame {
     /// radial side of the hand. Thus a wrist bent more than 90 degrees reads
     /// correctly. Returns `None` if the palm normal is along the forearm.
     #[must_use]
-    pub fn forearm_under_hand(elbow: Vec3, wrist: Vec3, hand: &SegmentFrame) -> Option<Self> {
+    pub fn forearm_under_hand(elbow: DVec3, wrist: DVec3, hand: &SegmentFrame) -> Option<Self> {
         // Above 90 degrees of flexion, X × Y points to the ulnar side.
-        let across = cross(hand.x, sub(elbow, wrist));
-        let side = if dot(across, hand.z) < 0.0 { -1.0 } else { 1.0 };
-        Self::forearm(elbow, wrist, scale(across, side))
+        let across = hand.x.cross(elbow - wrist);
+        let side = if across.dot(hand.z) < 0.0 { -1.0 } else { 1.0 };
+        Self::forearm(elbow, wrist, across * side)
     }
 
     /// Makes the hand frame. Y is opposite to `long`, which goes from the
     /// wrist to the fingers. Z is along `radial`, from the little-finger
     /// side to the thumb side.
     #[must_use]
-    pub fn hand(long: Vec3, radial: Vec3) -> Option<Self> {
-        Self::from_y_and_z(scale(long, -1.0), radial)
+    pub fn hand(long: DVec3, radial: DVec3) -> Option<Self> {
+        Self::from_y_and_z(long * -1.0, radial)
     }
 
     /// Returns the rotation matrix of `distal` in this frame: element
     /// `[i][j]` is axis `i` of this frame · axis `j` of `distal`.
     fn relative(&self, distal: &SegmentFrame) -> [[f64; 3]; 3] {
         let [p, d] = [self, distal].map(|frame| [frame.x, frame.y, frame.z]);
-        [0, 1, 2].map(|i| [0, 1, 2].map(|j| dot(p[i], d[j])))
+        [0, 1, 2].map(|i| [0, 1, 2].map(|j| p[i].dot(d[j])))
     }
 }
 
@@ -417,8 +422,8 @@ impl SegmentFrame {
 /// of the humerus frame. It points to the right for a right arm bent
 /// forward. Returns `None` for a straight arm.
 #[must_use]
-pub fn hinge(shoulder: Vec3, elbow: Vec3, wrist: Vec3) -> Option<Vec3> {
-    unit(cross(sub(shoulder, elbow), sub(elbow, wrist)))
+pub fn hinge(shoulder: DVec3, elbow: DVec3, wrist: DVec3) -> Option<DVec3> {
+    unit((shoulder - elbow).cross(elbow - wrist))
 }
 
 /// The elbow angles (ISB Section 3.4.1).
@@ -562,21 +567,21 @@ pub struct SwingTwist {
     /// The signed twist about the axis, in radians, in [−π, π].
     pub twist: f64,
     /// The rotation with no twist: `rotation · twist⁻¹`.
-    pub swing: Quat,
+    pub swing: DQuat,
 }
 
 /// Splits `rotation` into a twist about the unit `axis` and a swing. The
 /// twist is `2·atan2(v·axis, w)`, on the shorter turn.
 #[must_use]
-pub fn swing_twist(rotation: Quat, axis: Vec3) -> SwingTwist {
-    let along = rotation[0] * axis[0] + rotation[1] * axis[1] + rotation[2] * axis[2];
-    let mut twist = 2.0 * along.atan2(rotation[3]);
+pub fn swing_twist(rotation: DQuat, axis: DVec3) -> SwingTwist {
+    let along = rotation.x * axis[0] + rotation.y * axis[1] + rotation.z * axis[2];
+    let mut twist = 2.0 * along.atan2(rotation.w);
     if twist > std::f64::consts::PI {
         twist -= 2.0 * std::f64::consts::PI;
     } else if twist < -std::f64::consts::PI {
         twist += 2.0 * std::f64::consts::PI;
     }
-    let swing = quat_mul(rotation, quat_inverse(axis_angle(axis, twist)));
+    let swing = rotation * (quat_inverse(DQuat::from_axis_angle(axis.normalize_or_zero(), twist)));
     SwingTwist { twist, swing }
 }
 
@@ -584,18 +589,18 @@ pub fn swing_twist(rotation: Quat, axis: Vec3) -> SwingTwist {
 /// of a swing. The two are 0 if the sine of the half-angle is not more than
 /// 1e-7.
 #[must_use]
-pub(crate) fn swing_components(swing: Quat, first: Vec3, second: Vec3) -> (f64, f64) {
-    let swing_half = swing[3].abs().clamp(0.0, 1.0).acos();
+pub(crate) fn swing_components(swing: DQuat, first: DVec3, second: DVec3) -> (f64, f64) {
+    let swing_half = swing.w.abs().clamp(0.0, 1.0).acos();
     let swing_full = 2.0 * swing_half;
-    let swing_sin = (1.0 - swing[3] * swing[3]).max(0.0).sqrt();
+    let swing_sin = (1.0 - swing.w * swing.w).max(0.0).sqrt();
     let (mut along_first, mut along_second) = (0.0, 0.0);
     if swing_sin > 1e-7 {
-        let flip = if swing[3] >= 0.0 { 1.0 } else { -1.0 };
+        let flip = if swing.w >= 0.0 { 1.0 } else { -1.0 };
         let scale_factor = swing_full / swing_sin * flip;
         let v = [
-            swing[0] * scale_factor,
-            swing[1] * scale_factor,
-            swing[2] * scale_factor,
+            swing.x * scale_factor,
+            swing.y * scale_factor,
+            swing.z * scale_factor,
         ];
         along_first = v[0] * first[0] + v[1] * first[1] + v[2] * first[2];
         along_second = v[0] * second[0] + v[1] * second[1] + v[2] * second[2];
@@ -605,9 +610,9 @@ pub(crate) fn swing_components(swing: Quat, first: Vec3, second: Vec3) -> (f64, 
 
 /// Returns `vector` at unit length, or `None` if it is too short or not
 /// finite.
-fn unit(vector: Vec3) -> Option<Vec3> {
-    let len = length(vector);
-    (len.is_finite() && len > 1e-12).then(|| scale(vector, 1.0 / len))
+fn unit(vector: DVec3) -> Option<DVec3> {
+    let len = vector.length();
+    (len.is_finite() && len > 1e-12).then(|| vector * (1.0 / len))
 }
 
 #[cfg(test)]
@@ -627,14 +632,14 @@ mod tests {
     }
 
     const THORAX: SegmentFrame = SegmentFrame {
-        x: [1.0, 0.0, 0.0],
-        y: [0.0, 1.0, 0.0],
-        z: [0.0, 0.0, 1.0],
+        x: DVec3::X,
+        y: DVec3::Y,
+        z: DVec3::Z,
     };
 
     /// A humerus with the shoulder at the origin.
-    fn humerus(at_elbow: Vec3, at_wrist: Vec3) -> SegmentFrame {
-        let shoulder = [0.0; 3];
+    fn humerus(at_elbow: DVec3, at_wrist: DVec3) -> SegmentFrame {
+        let shoulder = DVec3::ZERO;
         let axis = hinge(shoulder, at_elbow, at_wrist).expect("a bent arm");
         SegmentFrame::humerus(shoulder, at_elbow, axis).expect("a humerus")
     }
@@ -664,9 +669,21 @@ mod tests {
 
     #[test]
     fn the_hinge_of_a_right_arm_bent_forward_points_right() {
-        let axis = hinge([0.0; 3], [0.0, -0.3, 0.0], [0.25, -0.3, 0.0]).expect("bent");
+        let axis = hinge(
+            DVec3::ZERO,
+            DVec3::new(0.0, -0.3, 0.0),
+            DVec3::new(0.25, -0.3, 0.0),
+        )
+        .expect("bent");
         assert!(axis[2] > 1.0 - CLOSE && axis[0].abs() < CLOSE && axis[1].abs() < CLOSE);
-        assert_eq!(hinge([0.0; 3], [0.0, -0.3, 0.0], [0.0, -0.6, 0.0]), None);
+        assert_eq!(
+            hinge(
+                DVec3::ZERO,
+                DVec3::new(0.0, -0.3, 0.0),
+                DVec3::new(0.0, -0.6, 0.0)
+            ),
+            None
+        );
     }
 
     /// The clinical neutral: elbow at 90 degrees, forearm forward, thumb up.
@@ -674,8 +691,8 @@ mod tests {
     /// atan2(1, 0) = 90.
     #[test]
     fn the_thumb_up_at_a_right_angle_is_ninety_degrees_of_pronation() {
-        let (at_elbow, at_wrist) = ([0.0, -0.3, 0.0], [0.25, -0.3, 0.0]);
-        let forearm = SegmentFrame::forearm(at_elbow, at_wrist, [0.0, 1.0, 0.0]).expect("forearm");
+        let (at_elbow, at_wrist) = (DVec3::new(0.0, -0.3, 0.0), DVec3::new(0.25, -0.3, 0.0));
+        let forearm = SegmentFrame::forearm(at_elbow, at_wrist, DVec3::Y).expect("forearm");
         let angles = elbow(&humerus(at_elbow, at_wrist), &forearm);
         assert!(near(angles.flexion, 90.0), "{}", degrees(angles.flexion));
         assert!(near(angles.carrying, 0.0), "{}", degrees(angles.carrying));
@@ -692,11 +709,12 @@ mod tests {
     /// range.
     #[test]
     fn the_forearm_turned_from_palm_up_reads_its_turn() {
-        let (at_elbow, at_wrist) = ([0.0, -0.3, 0.0], [0.25, -0.3, 0.0]);
+        let (at_elbow, at_wrist) = (DVec3::new(0.0, -0.3, 0.0), DVec3::new(0.25, -0.3, 0.0));
         let humerus = humerus(at_elbow, at_wrist);
         for (turn, inside) in [(0.0, false), (150.0, true), (175.0, true)] {
             let (s, c) = f64::to_radians(turn).sin_cos();
-            let forearm = SegmentFrame::forearm(at_elbow, at_wrist, [0.0, s, c]).expect("forearm");
+            let forearm =
+                SegmentFrame::forearm(at_elbow, at_wrist, DVec3::new(0.0, s, c)).expect("forearm");
             let pronation = elbow(&humerus, &forearm).pronation;
             assert!(near(pronation, turn), "{turn}: {}", degrees(pronation));
             assert_eq!(FOREARM_PRONATION.contains(pronation), inside, "{turn}");
@@ -708,7 +726,7 @@ mod tests {
     #[test]
     fn fingers_turned_toward_the_palm_are_flexion() {
         let (s, c) = 30f64.to_radians().sin_cos();
-        let hand = SegmentFrame::hand([s, -c, 0.0], [0.0, 0.0, 1.0]).expect("hand");
+        let hand = SegmentFrame::hand(DVec3::new(s, -c, 0.0), DVec3::Z).expect("hand");
         let angles = wrist(&THORAX, &hand);
         assert!(near(angles.flexion, 30.0), "{}", degrees(angles.flexion));
         assert!(near(angles.ulnar_deviation, 0.0));
@@ -720,7 +738,8 @@ mod tests {
     #[test]
     fn fingers_turned_toward_the_ulna_are_ulnar_deviation() {
         let (s, c) = 20f64.to_radians().sin_cos();
-        let hand = SegmentFrame::hand([0.0, -c, -s], [0.0, -s, c]).expect("hand");
+        let hand =
+            SegmentFrame::hand(DVec3::new(0.0, -c, -s), DVec3::new(0.0, -s, c)).expect("hand");
         let angles = wrist(&THORAX, &hand);
         assert!(
             near(angles.ulnar_deviation, 20.0),
@@ -736,7 +755,7 @@ mod tests {
     /// rotation at 90 degrees of abduction.
     #[test]
     fn abduction_with_the_forearm_forward_is_neutral_rotation() {
-        let humerus = humerus([0.0, 0.0, 0.3], [0.25, 0.0, 0.3]);
+        let humerus = humerus(DVec3::new(0.0, 0.0, 0.3), DVec3::new(0.25, 0.0, 0.3));
         let angles = humerothoracic(&THORAX, &humerus, Radians::from_degrees(5.0)).expect("read");
         assert!(
             near(angles.elevation, -90.0),
@@ -758,16 +777,16 @@ mod tests {
     /// The same arm with the forearm down: hinge (1,0,0), X (0,−1,0).
     #[test]
     fn the_forearm_down_from_abduction_is_internal_rotation() {
-        let read = |wrist: Vec3| {
-            let frame = humerus([0.0, 0.0, 0.3], wrist);
+        let read = |wrist: DVec3| {
+            let frame = humerus(DVec3::new(0.0, 0.0, 0.3), wrist);
             humerothoracic(&THORAX, &frame, Radians::from_degrees(5.0))
                 .expect("read")
                 .axial_rotation
         };
-        let internal = read([0.0, -0.25, 0.3]);
+        let internal = read(DVec3::new(0.0, -0.25, 0.3));
         assert!(near(internal, 90.0), "{}", degrees(internal));
         assert!(!SHOULDER_AXIAL_ROTATION.contains(internal));
-        let external = read([0.0, 0.25, 0.3]);
+        let external = read(DVec3::new(0.0, 0.25, 0.3));
         assert!(near(external, -90.0), "{}", degrees(external));
         assert!(SHOULDER_AXIAL_ROTATION.contains(external));
     }
@@ -775,7 +794,7 @@ mod tests {
     /// The elbow in front: humerus Y (−1,0,0).
     #[test]
     fn forward_flexion_is_the_ninety_degree_plane() {
-        let humerus = humerus([0.3, 0.0, 0.0], [0.3, 0.25, 0.0]);
+        let humerus = humerus(DVec3::new(0.3, 0.0, 0.0), DVec3::new(0.3, 0.25, 0.0));
         let angles = humerothoracic(&THORAX, &humerus, Radians::from_degrees(5.0)).expect("read");
         assert!(
             near(angles.plane_of_elevation, 90.0),
@@ -790,17 +809,12 @@ mod tests {
     /// cos(swing) = cos(flexion) cos(deviation).
     #[test]
     fn a_forearm_under_the_hand_takes_the_hands_turn() {
-        let (at_elbow, at_wrist) = ([0.0, 0.3, 0.0], [0.0; 3]);
-        let rotation = quat_mul(
-            quat_mul(
-                axis_angle([0.0, 0.0, 1.0], 30f64.to_radians()),
-                axis_angle([1.0, 0.0, 0.0], 20f64.to_radians()),
-            ),
-            axis_angle([0.0, 1.0, 0.0], 40f64.to_radians()),
-        );
-        let turned = |axis: Vec3| crate::replay::hand_grip::quat_rotate(rotation, axis);
-        let hand = SegmentFrame::from_y_and_z(turned([0.0, 1.0, 0.0]), turned([0.0, 0.0, 1.0]))
-            .expect("hand");
+        let (at_elbow, at_wrist) = (DVec3::new(0.0, 0.3, 0.0), DVec3::ZERO);
+        let rotation = (DQuat::from_axis_angle(DVec3::Z, 30f64.to_radians())
+            * DQuat::from_axis_angle(DVec3::X, 20f64.to_radians()))
+            * DQuat::from_axis_angle(DVec3::Y, 40f64.to_radians());
+        let turned = |axis: DVec3| rotation * axis;
+        let hand = SegmentFrame::from_y_and_z(turned(DVec3::Y), turned(DVec3::Z)).expect("hand");
         let forearm = SegmentFrame::forearm_under_hand(at_elbow, at_wrist, &hand).expect("forearm");
         let angles = wrist(&forearm, &hand);
         assert!(
@@ -808,7 +822,7 @@ mod tests {
             "{}",
             degrees(angles.pronation)
         );
-        let cos = dot(forearm.y, hand.y);
+        let cos = forearm.y.dot(hand.y);
         let read = angles.flexion.0.cos() * angles.ulnar_deviation.0.cos();
         assert!((cos - read).abs() < CLOSE, "{cos} {read}");
     }
@@ -816,12 +830,12 @@ mod tests {
     /// The hand turns by Rz(120).
     #[test]
     fn flexion_past_a_right_angle_reads_past_ninety() {
-        let rotation = axis_angle([0.0, 0.0, 1.0], 120f64.to_radians());
-        let turned = |axis: Vec3| crate::replay::hand_grip::quat_rotate(rotation, axis);
-        let hand = SegmentFrame::from_y_and_z(turned([0.0, 1.0, 0.0]), turned([0.0, 0.0, 1.0]))
-            .expect("hand");
+        let rotation = DQuat::from_axis_angle(DVec3::Z, 120f64.to_radians());
+        let turned = |axis: DVec3| rotation * axis;
+        let hand = SegmentFrame::from_y_and_z(turned(DVec3::Y), turned(DVec3::Z)).expect("hand");
         let forearm =
-            SegmentFrame::forearm_under_hand([0.0, 0.3, 0.0], [0.0; 3], &hand).expect("forearm");
+            SegmentFrame::forearm_under_hand(DVec3::new(0.0, 0.3, 0.0), DVec3::ZERO, &hand)
+                .expect("forearm");
         let angles = wrist(&forearm, &hand);
         assert!(near(angles.flexion, 120.0), "{}", degrees(angles.flexion));
         assert!(near(angles.ulnar_deviation, 0.0));
@@ -832,7 +846,7 @@ mod tests {
     #[test]
     fn a_hanging_or_overhead_arm_has_no_shoulder_reading() {
         for height in [-0.3, 0.3] {
-            let humerus = humerus([0.0, height, 0.0], [0.25, height, 0.0]);
+            let humerus = humerus(DVec3::new(0.0, height, 0.0), DVec3::new(0.25, height, 0.0));
             assert_eq!(
                 humerothoracic(&THORAX, &humerus, Radians::from_degrees(5.0)),
                 None
@@ -843,12 +857,12 @@ mod tests {
     #[test]
     fn a_degenerate_frame_is_refused() {
         assert_eq!(
-            SegmentFrame::from_y_and_z([0.0, 1.0, 0.0], [0.0, 2.0, 0.0]),
+            SegmentFrame::from_y_and_z(DVec3::Y, DVec3::new(0.0, 2.0, 0.0)),
             None
         );
-        assert_eq!(SegmentFrame::from_y_and_z([0.0; 3], [0.0, 0.0, 1.0]), None);
+        assert_eq!(SegmentFrame::from_y_and_z(DVec3::ZERO, DVec3::Z), None);
         assert_eq!(
-            SegmentFrame::from_y_and_z([f64::NAN, 1.0, 0.0], [0.0, 0.0, 1.0]),
+            SegmentFrame::from_y_and_z(DVec3::new(f64::NAN, 1.0, 0.0), DVec3::Z),
             None
         );
     }
@@ -857,18 +871,18 @@ mod tests {
     /// swing axis is all swing.
     #[test]
     fn swing_and_twist_separate() {
-        let axis = [0.0, 1.0, 0.0];
-        let twist = swing_twist(axis_angle(axis, 40f64.to_radians()), axis);
-        assert!((twist.twist - 40f64.to_radians()).abs() < CLOSE);
-        assert!((twist.swing[3] - 1.0).abs() < CLOSE);
-        let swung = swing_twist(axis_angle([1.0, 0.0, 0.0], 25f64.to_radians()), axis);
-        assert!(swung.twist.abs() < CLOSE);
-        let (first, second) = swing_components(swung.swing, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]);
-        assert!((first - 25f64.to_radians()).abs() < CLOSE && second.abs() < CLOSE);
-        assert_eq!(
-            swing_components([0.0, 0.0, 0.0, 1.0], axis, axis),
-            (0.0, 0.0)
+        let axis = DVec3::Y;
+        let twist = swing_twist(
+            DQuat::from_axis_angle(axis.normalize_or_zero(), 40f64.to_radians()),
+            axis,
         );
+        assert!((twist.twist - 40f64.to_radians()).abs() < CLOSE);
+        assert!((twist.swing.w - 1.0).abs() < CLOSE);
+        let swung = swing_twist(DQuat::from_axis_angle(DVec3::X, 25f64.to_radians()), axis);
+        assert!(swung.twist.abs() < CLOSE);
+        let (first, second) = swing_components(swung.swing, DVec3::X, DVec3::Z);
+        assert!((first - 25f64.to_radians()).abs() < CLOSE && second.abs() < CLOSE);
+        assert_eq!(swing_components(DQuat::IDENTITY, axis, axis), (0.0, 0.0));
     }
 
     /// Forearm range 2 to 182: −179 is 181 and −178 is 182, in the range.
@@ -930,7 +944,7 @@ mod tests {
     /// forward: femur Y (−1, 0, 0), Z (0, 0, 1).
     #[test]
     fn a_thigh_raised_forward_is_hip_flexion() {
-        let femur = SegmentFrame::from_y_and_z([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).expect("femur");
+        let femur = SegmentFrame::from_y_and_z(DVec3::NEG_X, DVec3::Z).expect("femur");
         let angles = hip(&THORAX, &femur);
         assert!(near(angles.flexion, 90.0), "{angles:?}");
         assert!(
@@ -943,7 +957,8 @@ mod tests {
     #[test]
     fn the_knee_toward_the_midline_is_adduction() {
         let (s, c) = 30f64.to_radians().sin_cos();
-        let femur = SegmentFrame::from_y_and_z([0.0, c, s], [0.0, -s, c]).expect("femur");
+        let femur = SegmentFrame::from_y_and_z(DVec3::new(0.0, c, s), DVec3::new(0.0, -s, c))
+            .expect("femur");
         let angles = hip(&THORAX, &femur);
         assert!(near(angles.adduction, 30.0), "{angles:?}");
         assert!(
@@ -957,7 +972,7 @@ mod tests {
     #[test]
     fn the_front_of_the_thigh_turned_in_is_internal_rotation() {
         let (s, c) = 20f64.to_radians().sin_cos();
-        let femur = SegmentFrame::from_y_and_z([0.0, 1.0, 0.0], [s, 0.0, c]).expect("femur");
+        let femur = SegmentFrame::from_y_and_z(DVec3::Y, DVec3::new(s, 0.0, c)).expect("femur");
         let angles = hip(&THORAX, &femur);
         assert!(near(angles.rotation, 20.0), "{angles:?}");
         assert!(
@@ -971,7 +986,7 @@ mod tests {
     #[test]
     fn toes_up_is_dorsiflexion_and_the_sole_turned_in_is_inversion() {
         let (s, c) = 15f64.to_radians().sin_cos();
-        let foot = SegmentFrame::from_y_and_z([-s, c, 0.0], [0.0, 0.0, 1.0]).expect("foot");
+        let foot = SegmentFrame::from_y_and_z(DVec3::new(-s, c, 0.0), DVec3::Z).expect("foot");
         let angles = ankle(&THORAX, &foot);
         assert!(near(angles.dorsiflexion, 15.0), "{angles:?}");
         assert!(
@@ -979,7 +994,9 @@ mod tests {
             "{angles:?}"
         );
         let (s10, c10) = 10f64.to_radians().sin_cos();
-        let rolled = SegmentFrame::from_y_and_z([0.0, c10, s10], [0.0, -s10, c10]).expect("foot");
+        let rolled =
+            SegmentFrame::from_y_and_z(DVec3::new(0.0, c10, s10), DVec3::new(0.0, -s10, c10))
+                .expect("foot");
         let inverted = ankle(&THORAX, &rolled);
         assert!(near(inverted.inversion, 10.0), "{inverted:?}");
         assert!(
