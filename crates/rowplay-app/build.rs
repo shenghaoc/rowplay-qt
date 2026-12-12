@@ -1569,7 +1569,8 @@ fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) 
 /// `LC_RPATH` (docs/qt-bridges-notes.md). The entries are `lib/` of the Qt
 /// installation, for runs from the tree, and
 /// `@executable_path/../Frameworks`, for the `.app` bundle
-/// (`tools/package/macos.sh`). The integration tests link no Qt.
+/// (`tools/package/macos.sh`). Each linked target gets them: the binary,
+/// the unit tests of the library and the integration tests.
 fn emit_apple_rpaths() {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if target_os != "macos" {
@@ -1582,7 +1583,6 @@ fn emit_apple_rpaths() {
         qt_libs.display().to_string(),
         "@executable_path/../Frameworks".to_owned(),
     ] {
-        println!("cargo::rustc-link-arg-bins=-Wl,-rpath,{rpath}");
-        println!("cargo::rustc-link-arg-tests=-Wl,-rpath,{rpath}");
+        println!("cargo::rustc-link-arg=-Wl,-rpath,{rpath}");
     }
 }

@@ -74,7 +74,7 @@ These records contain the decisions:
 | Icons | `icon.name` gives SF Symbols on macOS and Segoe glyphs on Windows. On Linux, `icon.name` is a freedesktop standard action name and `icon.source` is the SVG of the glyph. Qt uses the theme icon first. | `Glyphs.qml`, `CommandButton` |
 | Dialog buttons and their sequence | `Dialog.standardButtons`. The dialog gives the buttons their catalogue text when it opens. | The About dialog, the logout dialog |
 | macOS menu bar | `Qt.labs.platform` `MenuBar` with `AboutRole`, `PreferencesRole` and `QuitRole`. Windows and Linux have a `ToolButton` with a `Menu`. | `Main.qml` |
-| Desktop entry of a window (Linux) | `QGuiApplication::setDesktopFileName` with the application ID. | `crates/rowplay-app/src/main.rs` |
+| Desktop entry of a window (Linux) | `QGuiApplication::setDesktopFileName` with the application ID. | `crates/rowplay-app/src/lib.rs` |
 | System palette | `SystemPalette` (active and disabled groups), composited to opaque colours. | `Theme.qml` |
 | Light or dark | The window colour of the palette (`Theme.dark`). `Qt.styleHints.colorScheme` is set only for `ROWPLAY_FORCE_COLOR_SCHEME`. | `Theme.qml`, `Main.qml` |
 | Accent | `Theme.resolveAccent` (see ADR 0018). Under high contrast, the system highlight. | `Theme.accentColor` |

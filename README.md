@@ -10,7 +10,8 @@ RowPlay.
   QML and Qt Quick.
 - Qt Quick 3D renders the replay and Qt Graphs renders the charts, on
   Qt 6.12.
-- The repository contains no C++ that a person wrote.
+- The application contains no C++ that a person wrote. ADR 0001 has the
+  one test-only exception.
 
 The reasons for these decisions are in the ADRs in
 [docs/decisions/](docs/decisions/README.md). The open work is in
@@ -241,8 +242,9 @@ application menu.
 crates/rowplay-core/       domain logic: no Qt, no I/O
 crates/rowplay-platform/   services with mocks: token store, cache, Concept2 client, preferences, sync, paths
 crates/rowplay-viewmodel/  UI logic without Qt: navigation, date display, settings options, screen view models
-crates/rowplay-app/        the binary: qtbridge backend objects, QML shell, Qt Quick 3D
+crates/rowplay-app/        the app (a library and its binary): qtbridge backend objects, QML shell, Qt Quick 3D
 crates/rowplay-fixtures/   loader for tests/fixtures (development only)
+crates/rowplay-quicktest/  Qt Quick Test for the QML component tests (development only)
 crates/xtask/              cargo xtask: launch-check, blender, hero-fit
 qml/                       QML modules and rowplay.qrc
 assets/                    vendored .glb files, textures and icons (ASSET_PROVENANCE.md)

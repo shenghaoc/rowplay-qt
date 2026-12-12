@@ -42,6 +42,8 @@ rowplay-fixtures.workspace = true
 percent-encoding.workspace = true
 # The WHATWG URL parser splits the `file:` URLs that the runtime gate checks.
 url.workspace = true
+# Qt Quick Test for the QML component tests (tests/quick.rs).
+rowplay-quicktest.workspace = true
 
 [build-dependencies]
 # build.rs does a check of the replay assets. It writes the measured grip
@@ -58,6 +60,12 @@ strum.workspace = true
 # `unused_dependencies` lint).
 [target.'cfg(false)'.build-dependencies]
 cxx-gen = "=0.7.198"
+
+# The QML component tests: `main` is rowplay-quicktest's, which runs each
+# tests/quick/tst_*.qml file on the main thread of its own process.
+[[test]]
+name = "quick"
+harness = false
 
 [lints]
 workspace = true

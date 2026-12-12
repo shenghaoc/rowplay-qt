@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "rowplay-quicktest"
+description = "Test-only: runs Qt Quick Test (quick_test_main) in a Rust test. Never linked into the app."
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+# The exact pin of rowplay-app: one CXX in the build (docs/qt-bridges-notes.md).
+cxx = "=1.0.198"
+# libtest's command line for a `harness = false` test: filters, `--list`,
+# `--exact`, thus `cargo test` and `cargo nextest run`.
+libtest-mimic = "0.8.2"
+
+[build-dependencies]
+# The CXX-Qt build of qtbridge 0.4.1: it generates the bridge, finds Qt
+# through qmake and links the QuickTest module.
+cxx-qt-build = "=0.10.0"
+
+# The workspace's lints without `unsafe_code = "forbid"`: the CXX bridge
+# declares the C++ function in an `unsafe extern` block.
+[lints.rust]
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }

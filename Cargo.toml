@@ -7,11 +7,12 @@ members = [
     "crates/rowplay-viewmodel",
     "crates/rowplay-app",
     "crates/rowplay-fixtures",
+    "crates/rowplay-quicktest",
     "crates/xtask",
 ]
 # rowplay-app must have Qt 6.12 (`qmake` on PATH, or QMAKE set). Thus the
 # default members are the crates without Qt. Add `-p rowplay-app` or
-# `--workspace` to build the app.
+# `--workspace` to build the app. rowplay-quicktest needs Qt too.
 default-members = [
     "crates/rowplay-core",
     "crates/rowplay-platform",
@@ -33,6 +34,7 @@ rowplay-core = { path = "crates/rowplay-core", version = "0.1.0" }
 rowplay-platform = { path = "crates/rowplay-platform", version = "0.1.0" }
 rowplay-viewmodel = { path = "crates/rowplay-viewmodel", version = "0.1.0" }
 rowplay-fixtures = { path = "crates/rowplay-fixtures", version = "0.1.0" }
+rowplay-quicktest = { path = "crates/rowplay-quicktest" }
 serde = { version = "1.0", features = ["derive"] }
 # `float_roundtrip` makes the float parser exact. The default parser returns
 # the adjacent double for some literals of 16 or more significant digits. The
