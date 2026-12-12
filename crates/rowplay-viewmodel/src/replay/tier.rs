@@ -2,8 +2,9 @@
 //! Quality-tier settings resolver (Phase 5c).
 //!
 //! Maps `RenderQuality` + sport to a plain-data struct the QML scene binds:
-//! shadow on/off, shadow map size, MSAA samples, the list of environment
-//! texture sets to load, whether to bind normal maps, and the entity budgets.
+//! shadow on/off, shadow map size, MSAA samples, specular anti-aliasing, the
+//! list of environment texture sets to load, whether to bind normal maps, and
+//! the entity budgets.
 //! The texture-set lists derive from the environments README table and are
 //! tested against it.
 
@@ -19,6 +20,9 @@ pub struct TierSettings {
     pub shadow_map_size: u16,
     /// MSAA sample count (0 = None for Low, 2 = Medium, 4 = High/Ultra).
     pub msaa_samples: u8,
+    /// Whether the scene's specular anti-aliasing is on (the rower only:
+    /// its riggers sparkle without it, and the other venues do not change).
+    pub specular_aa: bool,
     /// Environment texture set directory names to load (empty for Low/Medium).
     pub texture_sets: Vec<&'static str>,
     /// Whether to bind OpenGL normal maps (Ultra only).
@@ -38,11 +42,13 @@ pub fn tier_settings(quality: RenderQuality, sport: Sport) -> TierSettings {
         RenderQuality::Ultra => (true, 2048, 4),
     };
     let normal_maps = quality == RenderQuality::Ultra;
+    let specular_aa = sport == Sport::Rower;
     let texture_sets = texture_sets_for(quality, sport);
     TierSettings {
         shadows,
         shadow_map_size,
         msaa_samples,
+        specular_aa,
         texture_sets,
         normal_maps,
         budgets,
@@ -99,6 +105,7 @@ pub fn tier_settings_json(quality: RenderQuality, sport: Sport) -> serde_json::V
         "shadows": ts.shadows,
         "shadowMapSize": ts.shadow_map_size,
         "msaaSamples": ts.msaa_samples,
+        "specularAa": ts.specular_aa,
         "textureSets": ts.texture_sets,
         "normalMaps": ts.normal_maps,
         "buoysPerRing": ts.budgets.buoys_per_ring,
@@ -193,6 +200,20 @@ mod tests {
     }
 
     #[test]
+    fn specular_aa_only_for_the_rower_at_every_tier() {
+        for quality in [
+            RenderQuality::Low,
+            RenderQuality::Medium,
+            RenderQuality::High,
+            RenderQuality::Ultra,
+        ] {
+            assert!(tier_settings(quality, Sport::Rower).specular_aa);
+            assert!(!tier_settings(quality, Sport::Skierg).specular_aa);
+            assert!(!tier_settings(quality, Sport::Bike).specular_aa);
+        }
+    }
+
+    #[test]
     fn every_texture_set_directory_exists() {
         // This test only runs when the assets directory is present (development).
         let assets_dir = std::path::Path::new("assets/replay/environments");
@@ -219,6 +240,7 @@ mod tests {
         assert_eq!(j["shadows"], true);
         assert_eq!(j["shadowMapSize"], 1024);
         assert_eq!(j["msaaSamples"], 4);
+        assert_eq!(j["specularAa"], true);
         assert_eq!(j["textureSets"].as_array().unwrap().len(), 8);
         assert_eq!(j["normalMaps"], false);
         assert_eq!(j["buoysPerRing"], 22);
