@@ -3,18 +3,14 @@ import QtQuick
 import QtQuick3D
 import RowPlay.Replay
 
-// Water under the rival's hull, for its open cockpit. RowingWater leaves the
-// rival's cockpit open so its feet and calves show above the floor that lies
-// under the waterline, but the rival's hull is translucent: without this,
-// the view through its opening would run on under the surface into the sky.
-// It lies under the keel (0.147 under the water), in the rival's hull frame,
-// so it rides the rival's bob and roll; the surface hides it everywhere but
-// through that opening. It takes the surface's own values and normal tile.
+// The water below the hull of the rival. The hull is translucent and
+// RowingWater opens the surface above its cockpit, thus this plane closes the
+// view through the opening. It is below the keel (0.147 below the water) in
+// the hull frame of the rival.
 Model {
     id: well
     required property RowingWater water
-    // Wide and long enough for any ray through the opening to land on it
-    // (the opening spans 1.85 m of the hull, 0.27 m across).
+    // Each ray through the opening (1.85 m long, 0.27 m wide) hits this plane.
     property vector2d extent: Qt.vector2d(4, 7)
     source: "#Rectangle"
     position: Qt.vector3d(0, -0.25, 0.06)

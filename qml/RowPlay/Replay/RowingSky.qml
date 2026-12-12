@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The rowing venue's sky (ADR 0016): Qt 6.12's SkyMaterial runs
-// rowing-sky.frag into a cube once per scheme, shows it as the background
-// and filters it into the scene's image-based lighting. The palette is
-// RowingStyle's, and the glow sits at the key light's bearing.
+// The sky of the rowing venue (ADR 0016). SkyMaterial renders rowing-sky.frag
+// into a cube, which is the background and the source of the image-based
+// lighting.
 import QtQuick
 import QtQuick3D
 import RowPlay
@@ -10,13 +9,11 @@ import RowPlay.Replay
 
 SkyMaterial {
     fragmentShader: "rowing-sky.frag"
-    // Qt's default, stated because the background's sharpness and the
-    // cube's cost both follow it: 512 px faces show the cloud deck as
-    // sharply as it is drawn, and 1024 px ones cost four times the memory
-    // and the bake.
+    // The Qt default. Faces of 1024 px use four times the memory and the bake
+    // time.
     radianceMapSize: 512
 
-    // rowing-sky.frag's uniforms, by name.
+    // The uniforms of rowing-sky.frag, by name.
     property color zenith: RowingStyle.skyZenith
     property color horizon: RowingStyle.skyHorizon
     property color ground: RowingStyle.skyGround

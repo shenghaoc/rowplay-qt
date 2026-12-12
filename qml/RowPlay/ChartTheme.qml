@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The shared Qt Graphs theme (ADR 0013): quiet axes and gridlines so the data
-// stands out — transparent backgrounds, a 1 px main grid in Theme.chartGrid
-// with no sub-grid, a hairline axis in Theme.chartAxis, secondary-colour
-// labels at the chart label size (scaled with the system font; stronger
-// lines under high contrast). Axis-level switches (the hidden Y axis line,
-// no X gridlines, tick spacing) stay on each chart's ValueAxis.
+// The Qt Graphs theme of all charts (ADR 0013): transparent backgrounds, a 1 px
+// main grid, no sub-grid, a hairline axis and secondary-colour labels. Each
+// chart sets the axis switches on its own `ValueAxis`.
 import QtQuick
 import QtGraphs
-// Qt Graphs loads this module itself, and nothing tells the deployment tools:
-// the import is here so that they package it (qt-bridges-notes, "Qt Graphs
-// 6.12 loads `QtGraphs2D.impl`").
+// Qt Graphs loads this module itself, and the deployment tools do not find it.
+// This import makes them package it (docs/qt-bridges-notes.md).
 import QtGraphs2D.impl
 import RowPlay
 

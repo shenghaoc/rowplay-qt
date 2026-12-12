@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The replay scene (Phase 5a assets + Phase 5b playback): procedural-sky IBL,
-// filmic tonemapping, the web's per-sport key light, a ground plane tinted
-// from the venue palette, and the V3 equipment and the athlete as balsam
-// components (ADR 0008). Phase 5b adds the chase camera, athlete joint
-// posing, equipment motion (oars, poles, crank, wheels on the course loop)
-// and the transport, a floating HUD since the design system (ADR 0013). One
-// FrameAnimation drives Replay.tick; one onFrameChanged applies the flat
-// frame bundle — one bridge crossing per rendered frame (spec R1.3).
+// The replay scene: the sky, the key light, the venue, the equipment and the
+// athlete as balsam components (ADR 0008), the chase camera and the HUD (ADR
+// 0013). One `onFrameChanged` applies the flat frame bundle, thus each rendered
+// frame crosses the bridge one time.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -19,16 +15,13 @@ import RowPlay.ReplayAssets
 Item {
     id: replayRoot
 
-    // The race verdict as the HUD words it; the gate walk logs it (#79).
+    // The race verdict of the HUD, for the gate walk's log.
     readonly property alias verdictLine: verdictLabel.text
 
-    // Whether Qt Quick 3D draws here: only when Qt Quick renders through
-    // QRhi (issue #263). On Qt Quick's software path (the offscreen platform,
-    // QT_QUICK_BACKEND=software) the View3D draws nothing and no mesh gets
-    // bounds, so the checks that read what Quick 3D drew (the wake's hull
-    // stern, the gate's capture check) are skipped. What the scene found is
-    // logged once on every platform, and the gate test classifies the run
-    // from that line.
+    // True when Qt Quick renders through QRhi. On the software path (the
+    // offscreen platform, `QT_QUICK_BACKEND=software`) the View3D draws
+    // nothing, thus the checks of the drawn scene are skipped. The gate test
+    // classifies the run from the log line.
     readonly property int graphicsApi: GraphicsInfo.api
     readonly property bool quick3dFunctional: rhiBased(graphicsApi)
     property bool quick3dReported: false
@@ -36,8 +29,8 @@ Item {
         return [GraphicsInfo.OpenGL, GraphicsInfo.Direct3D11, GraphicsInfo.Direct3D12,
                 GraphicsInfo.Vulkan, GraphicsInfo.Metal, GraphicsInfo.Null].indexOf(api) >= 0
     }
-    // Unknown until the window's scene graph is up. The handler reads the
-    // API itself: it can run before `quick3dFunctional` is re-evaluated.
+    // The handler reads the API itself, because it can run before
+    // `quick3dFunctional` updates.
     onGraphicsApiChanged: reportQuick3d()
     Component.onCompleted: reportQuick3d()
     function reportQuick3d() {
@@ -51,27 +44,24 @@ Item {
                         + " (GraphicsInfo.api " + graphicsApi + ")")
     }
 
-    // ---- constants from the Replay singleton ----
     readonly property var fl: Replay.frameLayout
     readonly property var el: Replay.equipmentLayout
-    // Read once: every `Replay.meshRoles` access converts the whole JSON map
-    // across the bridge, and walkRigs looks a role up for every node of four
-    // Rigs components (~115 ms per scene walk in a debug build when read per
-    // node, ~1 ms from this copy). The map is Constant.
+    // Read one time: each `Replay.meshRoles` access converts the full JSON map
+    // through the bridge (approximately 115 ms for each scene walk in a debug
+    // build).
     readonly property var meshRoles: Replay.meshRoles
     readonly property string sportPrefix: [
         "equipment:row:", "equipment:ski:", "equipment:bike:",
     ][Replay.sportIndex]
 
-    // The frame's 19 bones as the athlete's joint names, frame order (index
-    // 0 = Hips), read once from the GLB through the backend.
+    // The 19 bones of the frame as joint names, in frame order (index 0 =
+    // Hips).
     readonly property var semanticBones: Replay.boneNames
 
-    // ---- node references (built by setupScene) ----
     property var jointNodes: []
-    // The deformation block's targets (ADR 0025): the shoulder half-angle
-    // helpers' nodes, left then right, and the corrective shapes' morph
-    // targets in the frame's order. Each is empty when the athlete has none.
+    // The deformation targets (ADR 0025): the shoulder half-angle helpers, left
+    // then right, and the morph targets of the corrective shapes in frame
+    // order.
     property var shoulderHalfNodes: []
     property var correctiveTargets: []
     property var ghostShoulderHalfNodes: []
@@ -85,15 +75,13 @@ Item {
     property var oarRigMirror: null      // mirror (left) oar
     property var wheelAssemblyNode: null
     property var wheelMirror: null       // second wheel
-    // Equipment leaves: blade and pole parts, one per side.
-    // Keyed "right"/"left" → Node reference.
+    // The blade and pole leaves, keyed "right" and "left".
     property var bladeNodes: ({})
     property var poleShaftNodes: ({})
     property var poleGripNodes: ({})
     property var poleBasketNodes: ({})
     property var anchorsByTemplate: ({})
     property var mirrorByTemplate: ({})
-    // Ghost node caches (same structure as player, separate references).
     property var ghostJointNodes: []
     property var ghostSeatNode: null
     property var ghostOarRigNode: null
@@ -103,17 +91,14 @@ Item {
     property var ghostDrivetrainNode: null
     property var ghostBladeNodes: ({})
     property var ghostHullNode: null
-    // The gate reads the water effects' report through the scene.
     function gateWaterReport() { return waterEffects.gateReport() }
     property var ghostPoleShaftNodes: ({})
     property var ghostGripNodes: ({})
     property var ghostBasketNodes: ({})
-    // Gate hook: the shadow check's twin capture renders the same frame with
-    // the key light's shadow off (Main.qml, the tier cycle's High step).
+    // Gate hook: the key light's shadow off (Main.qml).
     property bool shadowsSuppressed: false
-    // Gate hook: the venue draw check's twin capture renders the same frame
-    // with the shown variant's instanced draws hidden (Main.qml, the SkiErg
-    // capture, #121). Restores exactly the Models it hid.
+    // Gate hook: the instanced draws of the shown venue variant hidden
+    // (Main.qml).
     property bool venueInstancesSuppressed: false
     property var venueSuppressedModels: []
     onVenueInstancesSuppressedChanged: {
@@ -134,7 +119,6 @@ Item {
             venueSuppressedModels = []
         }
     }
-    // ---- HUD text parts (updated by applyFrame) ----
     property string clockText: ""
     property string totalText: ""
     property string distanceText: ""
@@ -143,8 +127,7 @@ Item {
     property string wattsText: ""
     property string heartText: ""
 
-    // Runtime-gate probe: inspect rendered bounds, independent of which
-    // layout arranges the labels. Called only by Main's gate walk.
+    // Gate probe: the rendered bounds of the gap label and the chips.
     function gateGapLayoutFits() {
         function inside(item) {
             var at = item.mapToItem(hud, 0, 0)
@@ -163,7 +146,7 @@ Item {
                         "allocated", gap.width, gap.height)
             return false
         }
-        // This demo has all four gauges: missing a chip cannot make it pass.
+        // This demo has the four gauges, thus a missing chip cannot pass.
         for (var i = 0; i < metricChips.count; ++i) {
             var chip = metricChips.itemAt(i)
             if (!chip || !chip.visible || !inside(chip)
@@ -181,12 +164,9 @@ Item {
         return metricChips.count === 4
     }
 
-    // Gate hook (#129): each blade leaf as rendered (rotation and scale,
-    // quaternions as x, y, z, w) beside the frame values placeLeaf7 composed
-    // it from, so the runtime gate can check that QML applies the blade roll
-    // and that the blades square in the drive and feather in the recovery.
-    // `p` is the leaf's position in the scene, hull roll included, so the
-    // gate can check how far the hull rolls with both blades buried (#186).
+    // Gate hook: each blade leaf as rendered (quaternions as x, y, z, w) and
+    // the frame values that `placeLeaf7` used, for the blade-roll check. `p` is
+    // the leaf's scene position with the hull roll.
     function gateBladeReport() {
         var parts = []
         function report(tag, node, f, at, sign) {
@@ -226,14 +206,11 @@ Item {
         return followsShortcut && oldChoice.activeFocus && oldChoice.checked
     }
 
-    // ---- 3D scene ----
-    // The water's mirror image (ADR 0016): the rowing scene again, from the
-    // camera mirrored in the water plane, at half the size, from the Medium
-    // tier up. It is never seen itself: the water samples it
-    // (RowingWater.qml). Content layers keep the two views apart. Layer 1 is
-    // the scene's alone (the water, which is not in its own reflection, the
-    // water's particles, and the key light that casts the shadow), and
-    // layer 2 is this view's (the key light again, without a shadow pass).
+    // The mirror image for the water (ADR 0016): the rowing scene from the
+    // camera mirrored in the water plane, at half size, from the Medium tier
+    // up. Only the water samples it (RowingWater.qml). Layer 1 is only in the
+    // scene's view: the water, its particles and the shadow key light. Layer 2
+    // is only in this view: the key light without a shadow.
     View3D {
         id: mirrorView
         readonly property bool wanted: Replay.sportIndex === 0 && Replay.effectiveQuality > 0
@@ -244,19 +221,17 @@ Item {
         camera: mirrorCamera
         environment: SceneEnvironment {
             backgroundMode: SceneEnvironment.SkyMaterial
-            // Its own sky: on OpenGL, a SkyMaterial that two views share
-            // is drawn wrongly in one of them (qt-bridges-notes). A quarter
-            // of the scene's cube is enough at this view's size.
+            // Its own sky: on OpenGL, a `SkyMaterial` shared by two views is
+            // drawn incorrectly in one of them (docs/qt-bridges-notes.md).
             skyMaterial: RowingSky { radianceMapSize: 256 }
             fog: rowingHaze
-            // Linear writes the light this view gathers with no tonemap
-            // curve, so the scene's view tonemaps it once, with the water.
+            // Linear, thus the scene's view tonemaps this light one time, with
+            // the water.
             tonemapMode: SceneEnvironment.TonemapModeLinear
             antialiasingMode: SceneEnvironment.NoAA
         }
-        // Rust places it with every frame (camera::mirror_view): the
-        // scene's camera reflected in the water, with a projection whose
-        // near plane is the water, so nothing under the surface is drawn.
+        // Rust gives the pose (`camera::mirror_view`). The near plane of the
+        // projection is the water, thus nothing below the surface is drawn.
         renderStats.extendedDataCollectionEnabled: replayRoot.gateRenderStats
         readonly property var pose: wanted ? Replay.mirrorCamera : null
         onPoseChanged: {
@@ -274,16 +249,13 @@ Item {
     }
     View3D {
         id: scene
-        // The scene fills the route; the transport floats over it.
         anchors.fill: parent
 
-        // The tier settings resolve MSAA and shadow parameters from the
-        // current quality index + sport (Replay.tierSettings JSON).
         readonly property var ts: Replay.tierSettings
         readonly property int msaa: ts ? ts.msaaSamples : 4
 
-        // The trace reads the shader generation and pipeline creation
-        // totals, which Quick 3D only collects with the extended data on.
+        // Quick 3D collects the shader and pipeline totals of the trace, and
+        // the vertex counts of the gate, only with the extended data on.
         renderStats.extendedDataCollectionEnabled: Settings.replayTrace
                                                    || replayRoot.gateRenderStats
 
@@ -297,16 +269,15 @@ Item {
                                                  : SceneEnvironment.Medium
             tonemapMode: SceneEnvironment.TonemapModeFilmic
             exposure: 1.0
-            // A light probe beside a SkyMaterial leaves the background
-            // undrawn, even with no image in it (Qt 6.12.1).
+            // A light probe with a `SkyMaterial` prevents the draw of the
+            // background, also with no image in it (Qt 6.12.1).
             lightProbe: Replay.sportIndex === 0 ? null : skyProbe
             fog: Fog {
                 id: rowingHaze
                 enabled: Replay.sportIndex === 0
                 depthEnabled: true
-                // Haze over the whole basin: it starts at the boat and
-                // thickens early, so the near bank keeps its colour and the
-                // far bank, 240 to 300 m out, sits in the sky's horizon.
+                // The haze starts at the boat. The far bank, 240 m to 300 m
+                // away, merges into the horizon.
                 depthNear: 10
                 depthFar: 700
                 depthCurve: 0.6
@@ -315,11 +286,8 @@ Item {
             }
         }
 
-        // The sky and the light it gives (ADR 0016). The rowing venue's is
-        // RowingSky, which Qt renders and filters when the scheme changes.
-        // The SkiErg and BikeErg skies are Qt's procedural sky baked from
-        // the venue palette into one committed, prefiltered probe per scheme
-        // (issue #67), which Quick 3D only uploads.
+        // The sky (ADR 0016). The rowing venue uses `RowingSky`. The SkiErg and
+        // BikeErg skies are one committed, prefiltered probe for each scheme.
         RowingSky { id: rowingSky }
         Texture { id: skyProbe }
         property string builtSkyKey: ""
@@ -341,23 +309,21 @@ Item {
 
         PerspectiveCamera {
             id: camera
-            // camera::CLIP_NEAR and CLIP_FAR, which the mirror view repeats.
+            // `camera::CLIP_NEAR` and `CLIP_FAR`, which the mirror view also
+            // uses.
             clipNear: 0.1
             clipFar: 1000
-            // Layer 1 is this view's alone: the rowing water and the key
-            // light that casts the shadow (see mirrorView).
+            // Layer 1 is only in this view (see `mirrorView`).
             layers: ContentLayer.Layer0 | ContentLayer.Layer1
         }
 
-        // Key light (web SUN_OFFSETS, LookAtNode → DirectionalLight).
         Node { id: sunTarget; y: Replay.shadowTargetHeight }
         LookAtNode {
             position: Qt.vector3d(Replay.sunOffset[0], Replay.sunOffset[1],
                                   Replay.sunOffset[2])
             target: sunTarget
-            // The mirror view's key light: the same light without the
-            // shadow, which would cost that view a second shadow pass. A
-            // camera's layers choose its lights as well as its models.
+            // The same light without the shadow, which saves a shadow pass. The
+            // layers of a camera also select its lights.
             DirectionalLight {
                 visible: mirrorView.wanted
                 layers: ContentLayer.Layer2
@@ -371,25 +337,20 @@ Item {
                 brightness: Replay.sportIndex === 0 ? RowingStyle.keyBrightness : 1.2
                 castsShadow: !replayRoot.shadowsSuppressed
                              && (scene.ts ? scene.ts.shadows : true)
-                // The tier's map size (TierSettings.shadow_map_size, the
-                // web's shadow.mapSize): 1024 at High, 2048 at Ultra (#96).
+                // 1024 at High, 2048 at Ultra (`TierSettings.shadow_map_size`).
                 shadowMapQuality: scene.ts && scene.ts.shadowMapSize >= 2048
                                   ? Light.ShadowMapQualityVeryHigh
                                   : Light.ShadowMapQualityHigh
                 shadowFactor: 80
-                // With the venue flagged as the web flags it, only the live
-                // athlete both casts and receives, and the acne left was a
-                // speckle on the body at 0.02 m of bias and 4-sample PCF.
-                // 0.05 m with a 32-bit depth map and 16 samples over 5 cm
-                // clears it; 0.1 m cleared it too, but thinned the rower's
-                // own shadow in the gate's check capture to 0.96 % (#96).
+                // A bias of 0.05 m with a 32-bit depth map and 16 PCF samples
+                // removes the acne on the athlete. A bias of 0.1 m makes the
+                // rower's shadow too thin for the gate's shadow check.
                 shadowBias: 0.05; use32BitShadowmap: true
                 softShadowQuality: Light.PCF16; pcfFactor: 0.05
                 shadowMapFar: 60; csmNumSplits: 2
             }
         }
 
-        // Ground plane (venue palette tint, ADR 0005).
         Model {
             visible: Replay.sportIndex !== 0
             source: "#Rectangle"; y: 0; scale: Qt.vector3d(60, 60, 1)
@@ -409,17 +370,14 @@ Item {
                                   scene.height * Screen.devicePixelRatio)
         }
         RowingCourse { visible: Replay.sportIndex === 0 && Replay.loadState !== "error" }
-        // Blender Phase 3: the banks, woodland and far bank around the basin.
-        // They replace the web venue's land and vegetation (walkVenue hides
-        // those).
+        // The banks, the woodland and the far bank. They replace the land and
+        // vegetation of the baked venue (`walkVenue`).
         RowingEnvironment {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
             tier: Replay.effectiveQuality
         }
-        // Blender Phase 4: the course dressing. The finish tower, the start
-        // jetty, the pontoons, the bridge, the campus, the boardwalk and
-        // hide, the distance boards and the island replace the web venue's
-        // structures and its island (walkVenue hides those too).
+        // The course dressing. It replaces the structures and the island of the
+        // baked venue (`walkVenue`).
         RowingDressing {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
             tier: Replay.effectiveQuality
@@ -437,10 +395,9 @@ Item {
             roughness: 0.4
             clearcoatAmount: 0.35
             clearcoatRoughnessAmount: 0.25
-            // The hull's wet band: its vertex colours scale the roughness
-            // (red) and the clearcoat roughness (green) toward the waterline.
-            // Parts without colours keep a mask of 1: Qt 6.11 enables masks
-            // only for meshes that carry the attribute.
+            // The wet band of the hull: vertex colours scale the roughness
+            // (red) and the clearcoat roughness (green). Qt 6.11 enables masks
+            // only for meshes with the attribute.
             vertexColorsMaskEnabled: true
             vertexColorRedMask: PrincipledMaterial.RoughnessMask
             vertexColorGreenMask: PrincipledMaterial.ClearcoatRoughnessAmountMask
@@ -457,10 +414,10 @@ Item {
             roughness: 0.34
             clearcoatAmount: 0.4
         }
-        // The left blade is the right one reflected in its own z (a hatchet
-        // blade has a handedness a pi turn cannot give). Reflection reverses
-        // the winding, so this copy culls front faces instead of back faces;
-        // it is not double-sided, which would flip its normals.
+        // The left blade is the right blade reflected in its own z, because a
+        // hatchet blade has a handedness. The reflection reverses the winding,
+        // thus this copy culls front faces. Do not make it double-sided, which
+        // flips its normals.
         PrincipledMaterial {
             id: rowingPaintMirror
             baseColor: rowingPaint.baseColor
@@ -470,16 +427,11 @@ Item {
             cullMode: Material.FrontFaceCulling
         }
 
-        // ---- Venue (Phase 6b): the twelve baked venue variants ----
-        // The GLBs are authored in the web's course space (innerR 22 /
-        // outerR 34, y-up, metres), so the components sit at the origin with
-        // no offset. All twelve are instantiated statically — the balsam
-        // components are engine-owned, which a dynamically created 3D
-        // component is not reliably part of the renderable scene (found in
-        // 6b; qt-bridges-notes) — and exactly the (sport, effective tier)
-        // match is visible. Visibility flips are instant, so governor
-        // step-downs swap the venue without a reload. Each variant is walked
-        // (materials, instance tables, tier textures) once, on first show.
+        // The 12 baked venue variants, in course space (y-up, metres). All are static instances, because a dynamically created
+        // balsam component is not reliably in the renderable scene
+        // (docs/qt-bridges-notes.md). Only the variant of the sport and
+        // effective tier is visible, thus a governor step changes the venue
+        // without a reload.
         Node {
             id: venueRoot
 
@@ -533,20 +485,17 @@ Item {
             }
         }
 
-        // ---- Course / rig hierarchy ----
         Node {
             id: courseNode
             Node {
                 id: rigGroup
 
-                // Primary (right-side) equipment + athlete leaves.
                 Rigs {
                     id: rigs
                     visible: Replay.loadState !== "error"
 
-                    // Static materials — values transcribe MaterialRole::spec()
-                    // and are cross-checked at startup (validateMaterials).
-                    // The athlete's are its own (see the Athlete below).
+                    // The values copy `MaterialRole::spec()`
+                    // (`validateMaterials`).
                     PrincipledMaterial { id: matEquipmentPainted; baseColor: Replay.livePaint; metalness: 0.05; roughness: 0.35 }
                     PrincipledMaterial { id: matEquipmentDark; baseColor: Theme.replayEquipmentDark; metalness: 0.2; roughness: 0.5 }
                     PrincipledMaterial { id: matEquipmentLight; baseColor: Theme.replayEquipmentLight; metalness: 0.1; roughness: 0.4 }
@@ -556,20 +505,16 @@ Item {
                     PrincipledMaterial { id: matEquipmentTrim; baseColor: Theme.replayEquipmentTrim; metalness: 0.3; roughness: 0.4 }
                 }
 
-                // Mirror-side copy: only multi-instance templates (left oar,
-                // left ski, second wheel) are shown; everything else is hidden.
-                // The material declarations live on the primary copy; this one
-                // references them by id in the walkRigs material assignment.
+                // The mirror-side copy shows only the multi-instance templates
+                // (left oar, left ski, second wheel).
                 Rigs {
                     id: rigsMirror
                     visible: Replay.loadState !== "error"
                 }
 
-                // Blender Phase 2: the authored shell and sculls under the
-                // V3 rowing names and roles (rowing_shell.rs checks them at
-                // build time). The walk hides the V3 pack's own rowing nodes
-                // and places these instead; the mirror copy gives the left
-                // oar and blade.
+                // The authored shell and sculls, with the names and roles of
+                // the V3 rowing nodes (rowing_shell.rs). The walk hides the V3
+                // nodes. The mirror copy gives the left oar and blade.
                 RowingRig {
                     id: rowingRig
                     visible: Replay.loadState !== "error"
@@ -579,11 +524,8 @@ Item {
                     visible: Replay.loadState !== "error"
                 }
 
-                // Blender Phase 6: the SkiErg pole at the solver's length,
-                // under the V3 pole leaves' names and roles (ski_pole.rs
-                // checks them at build time). The walk hides the V3 pack's
-                // pole leaves and caches these instead; the mirror copy is
-                // the left pole.
+                // The authored SkiErg pole, with the names and roles of the V3
+                // pole leaves (ski_pole.rs). The mirror copy is the left pole.
                 SkiPole {
                     id: skiPole
                     visible: Replay.loadState !== "error"
@@ -593,9 +535,9 @@ Item {
                     visible: Replay.loadState !== "error"
                 }
 
-                // The athlete's materials keep its authored PBR values
-                // (build.rs binds them); the palette gives their colours,
-                // and the sport its outfit (ADR 0026).
+                // The athlete's materials keep their authored PBR values
+                // (build.rs binds them). The palette gives their colours,
+                // and the sport gives the outfit (ADR 0026).
                 Athlete {
                     id: athlete
                     skinColor: Theme.replaySkin
@@ -612,7 +554,6 @@ Item {
             }
         }
 
-        // ---- Ghost group (on the ghost loop, inside the same View3D) ----
         Node {
             id: ghostCourseNode
             visible: Replay.hasGhost
@@ -622,10 +563,8 @@ Item {
                     id: ghostRigs
                     visible: Replay.hasGhost && Replay.loadState !== "error"
 
-                    // Ghost material variants: equipment goes 45% opacity
-                    // (materialSpecs.ghostOpacity), and the ghost painted
-                    // equipment uses the ghost paint colour. The ghost
-                    // athlete's are its own (see the Athlete below).
+                    // The ghost equipment has 45 % opacity
+                    // (`materialSpecs.ghostOpacity`).
                     PrincipledMaterial { id: gMatPainted; baseColor: Replay.ghostPaint; metalness: 0.05; roughness: 0.35; opacity: 0.45; alphaMode: PrincipledMaterial.Blend }
                     PrincipledMaterial { id: gMatDark; baseColor: Theme.replayEquipmentDark; metalness: 0.2; roughness: 0.5; opacity: 0.45; alphaMode: PrincipledMaterial.Blend }
                     PrincipledMaterial { id: gMatLight; baseColor: Theme.replayEquipmentLight; metalness: 0.1; roughness: 0.4; opacity: 0.45; alphaMode: PrincipledMaterial.Blend }
@@ -645,7 +584,8 @@ Item {
                 RowingRig {
                     id: ghostRowingRigMirror
                     visible: Replay.hasGhost && Replay.loadState !== "error"
-                    // The left ghost blade's mirrored winding (see walkRigs).
+                    // The mirrored winding of the left ghost blade (see
+                    // `walkRigs`).
                     PrincipledMaterial { id: gMatPaintedMirror; baseColor: Replay.ghostPaint; metalness: 0.05; roughness: 0.35; opacity: 0.45; alphaMode: PrincipledMaterial.Blend; cullMode: Material.FrontFaceCulling }
                 }
                 SkiPole {
@@ -656,13 +596,13 @@ Item {
                     id: ghostSkiPoleMirror
                     visible: Replay.hasGhost && Replay.loadState !== "error"
                 }
-                // The water under the rival's open cockpit (RowingWaterWell).
+                // The water below the rival's open cockpit.
                 RowingWaterWell {
                     visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
                     water: rowingWater
                 }
-                // The ghost athlete: its body opaque, its shorts and trim at
-                // 45% (the web's athlete depth rule).
+                // The ghost athlete: an opaque body, with the shorts and trim
+                // at 45 %.
                 Athlete {
                     id: ghostAthlete
                     skinColor: Theme.replaySkin
@@ -680,11 +620,11 @@ Item {
             }
         }
 
-        // Blender Phase 7: the wake, catch spray and drive mist, as Qt Quick
-        // 3D Particles on the lane nodes. Rust says when; Qt owns the rest.
+        // The wake, the catch spray and the drive mist: Qt Quick 3D Particles
+        // on the lane nodes.
         WaterEffects {
             id: waterEffects
-            // Not in the water's mirror image (ADR 0016).
+            // Not in the mirror image for the water (ADR 0016).
             layers: ContentLayer.Layer1
             liveLane: courseNode
             ghostLane: ghostCourseNode
@@ -695,14 +635,10 @@ Item {
             quick3dFunctional: replayRoot.quick3dFunctional
         }
 
-        // Drive Replay.tick from the rendering loop, but only while something
-        // moves: playback, or a short settle after a change made while
-        // paused (#93). A still scene renders on demand. On macOS (cocoa,
-        // Metal) a running FrameAnimation keeps the window rendering at the
-        // display rate, 120 frames/s for a paused replay; under Xvfb +
-        // llvmpipe it fires only on frames something else caused, so the
-        // settle asks the View3D for each of its frames itself (a window
-        // update alone does not re-render a View3D that is not dirty).
+        // Calls `Replay.tick` only during playback or a settle. On macOS a
+        // running `FrameAnimation` makes the window render at the display rate.
+        // With Xvfb and llvmpipe it triggers only on frames from other causes,
+        // thus the settle requests each frame from the View3D.
         FrameAnimation {
             running: replayRoot.visible && Replay.hasWorkout
                      && Replay.loadState === "ready"
@@ -710,8 +646,8 @@ Item {
             onTriggered: {
                 Replay.tick(frameTime)
                 if (Replay.playing) {
-                    // Feed the governor with the Quick 3D render pass cost
-                    // of playback; a still scene says nothing about it.
+                    // The governor gets the cost of the Quick 3D render pass
+                    // during playback only.
                     Replay.sampleRenderTime(scene.renderStats.frameTime)
                 } else if (replayRoot.settleFrames > 0) {
                     replayRoot.settleFrames -= 1
@@ -719,8 +655,6 @@ Item {
                         scene.update()
                     }
                 }
-                // Bench: collect renderStats.frameTime for measurement,
-                // plus wall-clock delta for cross-check.
                 if (replayRoot.benchCollecting) {
                     replayRoot.benchSample(scene.renderStats.frameTime)
                     if (replayRoot.benchWarmup <= 0)
@@ -736,17 +670,12 @@ Item {
         }
     }
 
-    // ---- HUD hit areas (round 3's 2f) ----
-    // Touch needs a larger target than a pointer: every HUD control answers
-    // within at least `minimumTarget` px each way. The mask reaches past the
-    // control's edges, so its compact visual and its place in the layout
-    // stay as they are; `reachX` caps the sideways reach where another
-    // control or the times sit beside it, so no two hit areas overlap.
-    // The mask alone is not enough: Qt 6.11 leaves an item out of pointer
-    // delivery when the point is outside its rectangle grown by its pointer
-    // handlers' largest margin, before it asks the mask
-    // (QQuickDeliveryAgentPrivate::eventTargets). So each control also
-    // carries a passive `HitMargin` whose margin reaches as far as its mask.
+    // The HUD hit areas: each control accepts touch in `minimumTarget` px in
+    // each direction. The mask extends out of the control, and `reachX` limits
+    // the horizontal reach. Qt 6.11 tests the item's rectangle, enlarged by the
+    // largest margin of its pointer handlers, before the mask
+    // (`QQuickDeliveryAgentPrivate::eventTargets`). Thus each control also has
+    // a passive `HitMargin`.
     readonly property real minimumTarget: 40
     component HitMargin: HoverHandler {
         required property real minimum
@@ -764,18 +693,10 @@ Item {
         }
     }
 
-    // ---- Transport HUD (ADR 0013, 0015) ----
-    // Floating controls over the scene: play / pause, elapsed time, the
-    // scrubber, total time and distance; then the speed, the metric chips
-    // and the race gap, which move under the speed where the two do not fit
-    // side by side (a compact window); the verdict gets its own line when a
-    // ghost finishes. The controls are the style's (ADR 0015); the panel,
-    // the times, the chips and the verdict are content, drawn as before.
-    // Back navigation is the toolbar's leading button (Main.qml). The HUD is
-    // opaque, on the grouped surface: translucent, text on it fell below AA
-    // over dark parts of the scene. All text is pre-rendered in Rust
-    // (Replay.hudText). While playing it hides after about 3 s without
-    // pointer movement (see "HUD auto-hide" below).
+    // The transport HUD (ADR 0013, ADR 0015). The controls are the style's. The
+    // panel, the times, the chips and the verdict are our content. The HUD is
+    // opaque, because text on a translucent HUD has less than AA contrast above
+    // dark parts of the scene. Rust renders all text (`Replay.hudText`).
     Rectangle {
         id: hud
 
@@ -799,12 +720,11 @@ Item {
             }
         }
 
-        // The verdict: parts[0] is win / lose / tie (locale ids from the web).
+        // `parts[0]` is win, lose or tie.
         readonly property var verdictParts: Replay.verdictText.split("|")
         readonly property bool compactGap: Theme.widthClass(replayRoot.width) === Theme.widthCompact
-        // The race gap as the web words it: parts[0] is ahead / behind, the
-        // metres fill the locale's {m} and the seconds, formatted in Rust
-        // with their unit, follow in brackets. Empty without a ghost.
+        // `parts[0]` is ahead or behind, `parts[1]` the metres and `parts[2]`
+        // the seconds with their unit.
         readonly property string gapLabel: {
             var parts = Replay.gapText.split("|")
             if (parts.length !== 3)
@@ -822,17 +742,12 @@ Item {
             anchors.margins: Theme.spacingLarge
             spacing: Theme.spacingMedium
 
-            // Each row of controls is at least the minimum target tall, so
-            // the controls' hit areas fit inside their rows and never reach
-            // the next one (a style with smaller controls, Fusion, would
-            // otherwise overlap them by a couple of pixels).
+            // The minimum height keeps the hit areas in their row.
             RowLayout {
                 Layout.fillWidth: true
                 Layout.minimumHeight: replayRoot.minimumTarget
                 spacing: Theme.spacingMedium
 
-                // Play / pause: a command button showing the platform's play
-                // or pause symbol, as the transport state has it.
                 CommandButton {
                     id: playButton
                     glyph: Replay.playing ? "pause" : "play"
@@ -850,8 +765,6 @@ Item {
                     onClicked: Replay.toggle()
                 }
 
-                // The times and the distance keep their width; the
-                // scrubber gives way in a narrow window.
                 Label {
                     Layout.minimumWidth: implicitWidth
                     text: replayRoot.clockText
@@ -860,11 +773,9 @@ Item {
                     Accessible.name: text
                 }
 
-                // The scrubber stays the HUD's own (ADR 0015: the HUD is
-                // content). The macOS style's slider draws its track beyond
-                // the knob at 243 on the HUD's 244 grey, so the rest of the
-                // workout vanished. Its hit area reaches up and down to the
-                // minimum target, not sideways, where the times sit.
+                // The HUD's own scrubber (ADR 0015): the macOS style's slider
+                // draws its track 243 grey on the HUD's 244 grey. The hit area
+                // extends up and down only.
                 AppSlider {
                     id: seekSlider
                     Layout.fillWidth: true
@@ -901,10 +812,9 @@ Item {
                 }
             }
 
-            // The speed beside the chips, or above them where the two need
-            // more than the HUD's width. The switch back waits for some
-            // spare room, so a value that widens during playback cannot
-            // flip the layout back and forth.
+            // The speed is adjacent to the chips, or above them when the two do
+            // not fit. The change back waits for spare space, which prevents
+            // oscillation.
             GridLayout {
                 id: hudLower
 
@@ -912,10 +822,8 @@ Item {
                 readonly property bool stacked: hud.compactGap || needsStack
                 readonly property real needed: speedControl.implicitWidth + columnSpacing
                                                + chipRow.implicitWidth
-                // The room the HUD gives the row, not the row's own width:
-                // side by side the row is never narrower than its two
-                // columns' minimum, which can equal `needed`, so its own
-                // width would never show that they do not fit.
+                // The HUD's width, not the row's: side by side, the row is
+                // never narrower than `needed`.
                 readonly property real room: hudColumn.width
 
                 function restack() {
@@ -936,20 +844,15 @@ Item {
                 columnSpacing: Theme.spacingXLarge
                 rowSpacing: Theme.spacingMedium
 
-                // The speed (design.md, "SegmentedControl, per use"): the
-                // style's tool buttons, checkable in an exclusive group and
-                // all as wide as the widest, at least the minimum target. One
-                // tab stop, the checked choice, as in a radio group: the
-                // arrows move the choice while it has focus, and neither they
-                // nor Space reach the window's seek and play shortcuts then.
+                // The speed: the style's tool buttons in an exclusive group.
+                // The checked choice is the one tab stop. While it has focus,
+                // the arrows and Space do not get to the window's shortcuts.
                 RowLayout {
                     id: speedControl
                     property int focusedIndex: -1
 
-                    // Every choice is as wide as the widest label in bold,
-                    // the checked choice's weight, so a change of speed moves
-                    // nothing (a layout's uniform cells take the mean), and
-                    // at least the minimum target.
+                    // The widest label in bold, thus a speed change moves
+                    // nothing.
                     readonly property real choiceWidth: {
                         var widest = replayRoot.minimumTarget
                         for (var i = 0; i < speedRepeater.count; ++i) {
@@ -982,7 +885,7 @@ Item {
                     }
 
                     // A global speed shortcut can change the checked choice
-                    // while a different choice owns keyboard focus.
+                    // while a different choice has keyboard focus.
                     Connections {
                         target: Replay
                         function onPlaybackChanged() {
@@ -995,8 +898,6 @@ Item {
                         }
                     }
 
-                    // A nested layout fills by default; the choices keep
-                    // their own width.
                     Layout.fillWidth: false
                     Layout.minimumHeight: replayRoot.minimumTarget
                     spacing: Theme.spacingXxSmall
@@ -1039,10 +940,9 @@ Item {
                             HitMargin {
                                 minimum: replayRoot.minimumTarget
                             }
-                            // The checked choice's label is bold as well as on the
-                            // style's checked wash: Basic's wash differs from the
-                            // others by 1.4:1 in light and 1.05:1 in dark, too
-                            // little to carry the choice alone.
+                            // Also bold: the checked wash of the Basic style
+                            // has a contrast of only 1.4:1 in light and 1.05:1
+                            // in dark.
                             font.bold: checked
                             Accessible.role: Accessible.RadioButton
                             Accessible.name: text
@@ -1061,11 +961,7 @@ Item {
                     }
                 }
 
-                // Beside the speed as tall as it, so its items centre in the
-                // row exactly as they did in one RowLayout. At its own
-                // height (a layout's maximum comes from its items, so
-                // fillHeight cannot stretch it) the grid centred it at a
-                // rounded 2 px, and the race gap sat 1 px lower.
+                // As tall as the speed, thus its items centre in the row.
                 GridLayout {
                     id: chipRow
                     Layout.fillWidth: true
@@ -1077,20 +973,15 @@ Item {
                     columnSpacing: Theme.spacingXLarge
                     rowSpacing: Theme.spacingMedium
 
-                    // Beside the speed the chips sit at the trailing edge,
-                    // under it at the leading edge.
                     Item {
                         Layout.fillWidth: true
                         visible: !hudLower.stacked
                     }
 
-                    // Metric chips: the web gauge caption above the tabular
-                    // value in its Metric Mapping Rule colour (the caption
-                    // names the metric, so the colour is never the only cue).
-                    // The model is constant and each chip reads its value by
-                    // index, so a new frame updates two labels in place; a
-                    // model built from the values would rebuild the chips
-                    // whenever one changed.
+                    // The metric chips: the caption names the metric, thus
+                    // colour is not the only cue. The model is constant and
+                    // each chip reads its value by index, thus a new frame does
+                    // not rebuild the chips.
                     Repeater {
                         id: metricChips
                         model: [
@@ -1129,8 +1020,6 @@ Item {
                         }
                     }
 
-                    // Race gap: the web's words and ▲ / ▼ glyph (visible
-                    // when a ghost is loaded).
                     Label {
                         id: inlineGap
                         visible: !hud.compactGap && Replay.hasGhost && hud.gapLabel.length > 0
@@ -1147,8 +1036,7 @@ Item {
                 }
             }
 
-            // Long translations get the full compact HUD width rather than
-            // competing with all four metric chips on the same line.
+            // A long translation gets the full width of the compact HUD.
             Label {
                 id: compactGap
                 Layout.fillWidth: true
@@ -1160,10 +1048,9 @@ Item {
                 Accessible.name: text
             }
 
-            // Race verdict at finish (locale ids from the web): the words
-            // carry the result, the colour only repeats it. The rival is
-            // always a past session here (the port has no pace or file
-            // ghost), named by its date and distance as on the web (#79).
+            // The race verdict. The words give the result, and the colour only
+            // repeats it. The rival is always a past session, named by its date
+            // and distance.
             Label {
                 id: verdictLabel
                 Layout.fillWidth: true
@@ -1193,11 +1080,9 @@ Item {
         }
     }
 
-    // ---- HUD auto-hide ----
-    // While playing, the HUD fades out after about 3 s without pointer
-    // movement, and the pointer hides with it. Any pointer movement, a tap,
-    // a replay key, a focus change or a pause brings it back (instantly
-    // under reduce motion). It never hides while keyboard focus is inside it.
+    // HUD auto-hide: during playback, the HUD and the pointer hide after 3 s
+    // without pointer movement. The HUD does not hide while keyboard focus is
+    // in it.
     property bool hudShown: true
     readonly property bool hudHasFocus: {
         var item = replayRoot.Window.activeFocusItem
@@ -1209,14 +1094,11 @@ Item {
         }
         return false
     }
-    // The one state in which the HUD may hide: shown, playing, and keyboard
-    // focus elsewhere. Every change of it (play or pause, the route shown or
-    // left, focus into or out of the HUD) wakes the HUD.
+    // Each change of this state wakes the HUD.
     readonly property bool hudMayHide: visible && Replay.playing && !hudHasFocus
 
-    // Shows the HUD and restarts the countdown, only while it may hide.
-    // Timer.restart() starts a stopped timer whatever a `running` binding
-    // says, so the countdown is driven here alone, never by a binding.
+    // `Timer.restart()` starts a stopped timer independently of a `running`
+    // binding, thus only this function controls the countdown.
     function wakeHud() {
         hudShown = true
         if (hudMayHide) {
@@ -1239,10 +1121,8 @@ Item {
     }
 
     // Only a real pointer move wakes the HUD. While the scene animates, Qt
-    // Quick delivers a synthetic hover event at the last pointer position
-    // after every frame that changed an item
-    // (QQuickDeliveryAgentPrivate::flushFrameSynchronousEvents, on by
-    // default), and waking on those kept the HUD up forever.
+    // Quick delivers a synthetic hover event at the last pointer position after
+    // each frame (`QQuickDeliveryAgentPrivate::flushFrameSynchronousEvents`).
     property point lastPointer: Qt.point(-1, -1)
     HoverHandler {
         cursorShape: replayRoot.hudShown ? Qt.ArrowCursor : Qt.BlankCursor
@@ -1267,8 +1147,7 @@ Item {
         }
     }
 
-    // Error / loading overlay (when no workout is loaded): the message and
-    // the way back, on the HUD's surface.
+    // The error and loading overlay, shown when no workout is loaded.
     Rectangle {
         visible: !Replay.hasWorkout
         anchors.centerIn: parent
@@ -1298,7 +1177,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 Accessible.name: text
             }
-            // The same way back as the toolbar's button, by the same name.
+            // The same action and name as the toolbar's Back button.
             Button {
                 Layout.alignment: Qt.AlignHCenter
                 text: Tr.t("common.back")
@@ -1308,8 +1187,7 @@ Item {
         }
     }
 
-    // ---- Keyboard shortcuts (web replay transport keys) ----
-    // Every one of them also brings the HUD back.
+    // The keyboard shortcuts. Each one also wakes the HUD.
     Shortcut { id: playShortcut; enabled: replayRoot.visible && Replay.hasWorkout; sequence: "Space"; onActivated: { Replay.toggle(); replayRoot.wakeHud() } }
     Shortcut { enabled: replayRoot.visible && Replay.hasWorkout; sequence: "Left"; onActivated: { Replay.seekBy(-10); replayRoot.wakeHud() } }
     Shortcut { enabled: replayRoot.visible && Replay.hasWorkout; sequence: "Right"; onActivated: { Replay.seekBy(10); replayRoot.wakeHud() } }
@@ -1319,14 +1197,9 @@ Item {
     Shortcut { enabled: replayRoot.visible && Replay.hasWorkout; sequence: "]"; onActivated: { Replay.stepSpeed(1); replayRoot.wakeHud() } }
     Shortcut { enabled: replayRoot.visible && Replay.hasWorkout; sequences: ["Home", "0"]; onActivated: { Replay.seek(0); replayRoot.wakeHud() } }
 
-    // ---- On-demand rendering while paused (#93) ----
-    // A change made while paused (a seek, the sport, tier or scheme, a
-    // ghost, the viewport) renders on its own, because it changes the
-    // scene. The tick animation then runs a few frames more, each one
-    // asking the View3D for a render: buffer uploads and the sky's light
-    // probe can take more than one frame to land. After that the scene is
-    // still and renders nothing until the next change. The HUD's fade runs
-    // its own animation.
+    // Rendering on demand while paused. After a change, the tick animation runs
+    // for `settleFrameCount` frames and requests a render for each, because
+    // buffer uploads and the sky's light probe can take more than one frame.
     readonly property int settleFrameCount: 6
     property int settleFrames: 0
     function settle() {
@@ -1334,8 +1207,7 @@ Item {
             settleFrames = settleFrameCount
         }
     }
-    // Leaving the route pauses the replay. It reloads from the start when
-    // the route opens again, so ticking it out of sight only cost frames.
+    // The replay pauses when the route closes.
     onVisibleChanged: {
         if (!visible) {
             Replay.pause()
@@ -1345,21 +1217,13 @@ Item {
             traceFrames = 0
     }
 
-    // ---- Replay-entry trace (ROWPLAY_REPLAY_TRACE, issue #67) ----
-    // Log points on the trace's clock (backend::trace): the sky rebuild,
-    // setupScene, material validation, the rule walk and the venue walk mark
-    // their start and end where they run, and the handler below logs the
-    // window's first frames after the route is shown, each with the View3D's
-    // own statistics of the last frame it rendered. Quick 3D keeps those per
-    // frame and its getters read them without a notification, so they are
-    // the latest frame's. The handler runs on the GUI thread (frameSwapped
-    // is a render-thread signal, queued here), before the next frame can
-    // sync. `gen` and `pipe` are running totals in ms since start-up: shader
-    // generation (Quick 3D's material shaders, cache misses only) and
-    // pipeline creation (QRhi: shader compilation or cache lookups).
+    // The replay-entry trace (`ROWPLAY_REPLAY_TRACE`). The handler below logs
+    // the first frames after the route shows, with the View3D statistics. `gen`
+    // and `pipe` are totals in ms from startup: shader generation and pipeline
+    // creation.
     //
-    // The sport is read when called: a binding would still hold the previous
-    // sport inside the handlers that a sport switch runs.
+    // Reads the sport at the call, because a binding is not yet updated in the
+    // handlers of a sport switch.
     function traceSport() {
         return ["row", "ski", "bike"][Replay.sportIndex] || "unknown"
     }
@@ -1388,7 +1252,6 @@ Item {
         }
     }
 
-    // ---- Connections ----
     Connections {
         target: Replay
         function onFrameChanged() {
@@ -1398,8 +1261,6 @@ Item {
         function onReplayChanged() {
             if (Replay.loadState === "ready") {
                 replayRoot.applySceneRules()
-                // Venue: all tier/quality/sport notifications share one
-                // signal, so detect what actually changed.
                 replayRoot.syncVenue()
             }
             replayRoot.settle()
@@ -1409,7 +1270,6 @@ Item {
     onWidthChanged: Replay.setViewport(width, height)
     onHeightChanged: Replay.setViewport(width, height)
 
-    // ---- roleId → material ----
     property var byRole: ({
         "athlete-skin": athlete.skinMaterial, "athlete-fabric": athlete.fabricMaterial,
         "athlete-hair": athlete.hairMaterial, "athlete-footwear": athlete.footwearMaterial,
@@ -1420,8 +1280,6 @@ Item {
         "equipment-rubber": matEquipmentRubber, "equipment-grip": matEquipmentGrip,
         "equipment-trim": matEquipmentTrim,
     })
-    // Ghost material variant: same keys, but equipment and athlete trim/shorts
-    // get 45% opacity (the web's athlete depth rule).
     property var ghostByRole: ({
         "athlete-skin": ghostAthlete.skinMaterial, "athlete-fabric": ghostAthlete.fabricMaterial,
         "athlete-hair": ghostAthlete.hairMaterial, "athlete-footwear": ghostAthlete.footwearMaterial,
@@ -1433,7 +1291,6 @@ Item {
         "equipment-trim": gMatTrimEq,
     })
 
-    // ---- helpers ----
     function quatFromFrame(f, i) {
         return Qt.quaternion(f[i + 3], f[i], f[i + 1], f[i + 2])
     }
@@ -1442,7 +1299,6 @@ Item {
     }
 
 
-    // ---- setupScene ----
     function setupScene() {
         trace("setup.begin", "sport=" + traceSport())
         var list = Replay.anchors
@@ -1451,13 +1307,11 @@ Item {
         var mlist = Replay.mirrorAnchors
         for (var i = 0; i < mlist.length; ++i)
             mirrorByTemplate[mlist[i].template] = mlist[i]
-        // Joint-node lookup (walk the athlete subtree).
         var jn = []
         for (var j = 0; j < semanticBones.length; ++j) jn.push(null)
         walkForJoints(athlete, jn)
         jointNodes = jn
         validateJoints()
-        // Ghost joint lookup.
         var gjn = []
         for (var k = 0; k < semanticBones.length; ++k) gjn.push(null)
         walkForJoints(ghostAthlete, gjn)
@@ -1471,11 +1325,8 @@ Item {
         trace("materials.validate.end", "valid=" + materialsValid)
         if (!materialsValid) return
         applySceneRules()
-        // The key light's shadow roles, as the web flags its objects: the
-        // live athlete casts and receives, the live equipment only casts,
-        // the ghost does neither (renderer3d.ts, `finalizeAvatar`). A Qt
-        // Quick 3D Model casts and receives by default, three.js meshes
-        // neither; the venue's roles come with its walk (#96).
+        // The shadow roles: the live athlete casts and receives, the live equipment only casts, the ghost
+        // does not cast or receive.
         setShadowRoles(athlete, true, true)
         setShadowRoles(rigs, true, false)
         setShadowRoles(rigsMirror, true, false)
@@ -1504,10 +1355,11 @@ Item {
         for (var i = 0; ch && i < ch.length; ++i) setShadowRoles(ch[i], casts, receives)
     }
 
-    // The athlete's meshes carry automatic levels of detail (build.rs), and
-    // Qt picks one per view from the size it covers on screen. A bias below 1
-    // keeps more detail for longer; 0 draws the full mesh. It is set on the
-    // Models, so the scene's camera and the water's mirror camera both use it.
+    // The athlete meshes have automatic levels of detail (build.rs). Qt
+    // selects one level for each view from the size of the model on the
+    // screen. A bias below 1 keeps more detail, and 0 draws the full mesh.
+    // The bias is on the Models, thus the scene camera and the mirror camera
+    // both use it (docs/qt-bridges-notes.md).
     readonly property real athleteLodBias: 0.25
     function setLodBias(node, bias) {
         if (!node) return
@@ -1517,16 +1369,17 @@ Item {
         for (var i = 0; ch && i < ch.length; ++i) setLodBias(ch[i], bias)
     }
 
-    // The close-up lens the captures judge the athlete through. It draws the
-    // full meshes: from 2.4 m, the bias above still takes a coarser level.
+    // The close-up lens for the captures of the athlete. Its camera bias is
+    // 0, thus it draws the full meshes. At 2.4 m, the Model bias alone still
+    // selects a coarser level.
     function gateSetCloseup(on) {
         camera.levelOfDetailBias = on ? 0 : 1
         Replay.setCloseupCamera(on)
     }
 
-    // Gate hooks: the vertices each view drew in its last frame, with either
-    // athlete held at full detail. The difference from the same frame as the
-    // scene draws it is what that athlete's levels save in that view.
+    // Gate hooks. They give the vertices that each view drew in its last
+    // frame, with one or both athletes at full detail. The difference from the
+    // same frame at the scene bias is the saving of that athlete's levels.
     property bool gateRenderStats: false
     function gateLodDraw(athleteFull, ghostFull) {
         gateRenderStats = true
@@ -1551,7 +1404,8 @@ Item {
         for (var i = 0; ch && i < ch.length; ++i) walkForJoints(ch[i], list)
     }
 
-    // The shoulder half-angle helpers' nodes under `root`, left then right.
+    // Returns the nodes of the shoulder half-angle helpers below `root`, left
+    // then right.
     function deformationNodes(root) {
         var names = Replay.shoulderHalfNames
         var byName = {}
@@ -1564,16 +1418,14 @@ Item {
         return nodes
     }
 
-    // Gate hook (ADR 0025): where forcing the shoulder shapes may change the
-    // picture, as "x,y" points in fractions of `target`'s size. Each probed
-    // vertex is skinned with the joint nodes and inverse bind poses Qt skins
-    // it with, at rest and forced, and the line between the two is sampled
-    // every 4 px.
+    // Gate hook (ADR 0025): the screen points that the forced shoulder shapes
+    // can change, as "x,y" fractions of the size of `target`. Each probe vertex
+    // is skinned at rest and forced, and the line between the two is sampled
+    // each 4 px.
     function gateShapeRegion(target) {
         var skin = skinOf(athlete)
         if (!skin) return ""
-        // The scene's one camera, which Quick 3D finds by itself to draw;
-        // mapFrom3DScene needs it named.
+        // `mapFrom3DScene` must have the camera set explicitly.
         scene.camera = camera
         var matrices = []
         for (var j = 0; j < skin.joints.length; ++j)
@@ -1607,7 +1459,7 @@ Item {
         }).join(" ")
     }
 
-    // The skin of the first skinned model under `node`.
+    // Returns the skin of the first skinned model below `node`.
     function skinOf(node) {
         if (!node) return null
         if (node.skin) return node.skin
@@ -1619,9 +1471,7 @@ Item {
         return null
     }
 
-    // The corrective shapes' morph targets of an Athlete, frame order. Qt
-    // reads a model's first targets only, as many as its mesh has shapes,
-    // and those are the ones the generated component lists (build.rs).
+    // The morph targets of the corrective shapes, in frame order (build.rs).
     function correctiveList(root) {
         var targets = []
         for (var i = 0; i < root.correctives.length; ++i) targets.push(root.correctives[i])
@@ -1631,8 +1481,8 @@ Item {
         return targets
     }
 
-    // Assign one frame's deformation block: a weight per corrective shape
-    // and a rotation per shoulder helper, as Rust computed them.
+    // A weight for each corrective shape and a rotation for each shoulder
+    // helper.
     function applyDeformation(f, targets, halves) {
         for (var c = 0; c < targets.length; ++c) targets[c].weight = f[fl.correctives + c]
         if (halves.length === 2) {
@@ -1641,7 +1491,6 @@ Item {
         }
     }
 
-    // Check that every semantic bone resolves to a real joint node.
     function validateJoints() {
         var missing = []
         for (var j = 0; j < semanticBones.length; ++j) {
@@ -1652,7 +1501,6 @@ Item {
         return missing.length === 0
     }
 
-    // ---- validateMaterials (same as 5a) ----
     function validateMaterials() {
         var specs = Replay.materialSpecs
         for (var i = 0; i < specs.length; ++i) {
@@ -1668,10 +1516,8 @@ Item {
         return true
     }
 
-    // ---- applySceneRules (materials + visibility + placement) ----
-    // The V3 pack's nodes the authored equipment replaces: the rowing
-    // templates and blade (the shell, Blender Phase 2) and the pole's three
-    // leaves (the pole, Blender Phase 6).
+    // The nodes of the V3 pack that the authored equipment replaces: the rowing
+    // templates and blade, and the three leaves of the pole.
     readonly property var replacedByAuthored: /^equipment:(row:|ski:pole-)/
     property int materialsApplied: 0
     property int templatesPlaced: 0
@@ -1687,16 +1533,14 @@ Item {
         oarRigNode = null; oarRigMirror = null
         wheelAssemblyNode = null; wheelMirror = null
         bladeNodes = {}; poleShaftNodes = {}; poleGripNodes = {}; poleBasketNodes = {}
-        // The V3 pack's rowing nodes and pole leaves give way to the
-        // authored shell's and pole's.
         walkRigs(rigs, anchorsByTemplate, false, undefined, replacedByAuthored)
         walkRigs(rigsMirror, mirrorByTemplate, true, undefined, replacedByAuthored)
         walkRigs(rowingRig, anchorsByTemplate, false)
         walkRigs(rowingRigMirror, mirrorByTemplate, true)
         walkRigs(skiPole, anchorsByTemplate, false)
         walkRigs(skiPoleMirror, mirrorByTemplate, true)
-        // Ghost rigs: same materials and anchors, separate node caches.
-        // Save and restore the player caches around the ghost walk.
+        // The ghost walk uses the same caches. Save the player caches and
+        // restore them after.
         var savedSeat = seatNode, savedBoat = boatNode, savedHull = hullNode
         var savedDrive = drivetrainNode, savedFrame = frameNode
         var savedOar = oarRigNode, savedOarM = oarRigMirror
@@ -1718,7 +1562,6 @@ Item {
         ghostWheelMirror = wheelMirror; ghostDrivetrainNode = drivetrainNode
         ghostBladeNodes = bladeNodes; ghostPoleShaftNodes = poleShaftNodes
         ghostGripNodes = poleGripNodes; ghostBasketNodes = poleBasketNodes
-        // Restore player caches.
         seatNode = savedSeat; boatNode = savedBoat; hullNode = savedHull
         drivetrainNode = savedDrive; frameNode = savedFrame
         oarRigNode = savedOar; oarRigMirror = savedOarM
@@ -1733,12 +1576,6 @@ Item {
               + " templates=" + templatesPlaced)
     }
 
-    // Finger grip table (Phase 7): the backend solves each sport's digit
-    // closure once per sport switch and exposes the helpers' names and their
-    // final local rotations, four floats each (x, y, z, w). Nothing else
-    // animates the finger helpers and the per-frame bundle only carries the
-    // 19 semantic joints, so one application per sport walk sticks. Ghost
-    // rigs share the helper names and get the same table.
     function collectNodesByName(node, map) {
         if (!node) return
         if (node.objectName && node.rotation !== undefined) map[node.objectName] = node
@@ -1746,6 +1583,9 @@ Item {
         for (var i = 0; ch && i < ch.length; ++i) collectNodesByName(ch[i], map)
     }
 
+    // The finger grip table: the backend solves the digit closure one time for
+    // each sport, and gives the helper names and rotations (x, y, z, w).
+    // Nothing else moves the finger helpers. The ghost uses the same table.
     function walkGripHelpers() {
         var names = Replay.gripHelpers
         var q = Replay.gripPoses
@@ -1773,12 +1613,9 @@ Item {
                          "digit contacts")
     }
 
-    // Structural equipment inventory — fixed counts from the V3 contract's
-    // anchor table. The gate test asserts every line against these numbers so
-    // missing geometry fails loudly.
+    // The equipment inventory: fixed counts from the anchor table of the V3
+    // contract (assets/replay/README.md), for the gate test.
     function equipmentCheck() {
-        // Fixed inventory per sport, derived from the V3 contract's anchor
-        // table (assets/replay/README.md):
         //   RowErg:  1 boat + its hull + 2 oars + 2 blades + 1 seat = 7
         //   SkiErg:  2 skis + 2×3 pole-parts                        = 8
         //   BikeErg: 1 frame + 1 drivetrain + 2 wheels               = 4
@@ -1795,8 +1632,8 @@ Item {
             ]
         } else if (sportPrefix === "equipment:ski:") {
             inventory = [
-                ["ski-right",     true],   // always placed by primary walk
-                ["ski-left",      true],   // always placed by mirror walk
+                ["ski-right",     true],  // the primary walk places it
+                ["ski-left",      true],  // the mirror walk places it
                 ["shaft-right",  !!poleShaftNodes["right"]],
                 ["shaft-left",   !!poleShaftNodes["left"]],
                 ["grip-right",   !!poleGripNodes["right"]],
@@ -1819,8 +1656,8 @@ Item {
         }
         var sportTag = ["row", "ski", "bike"][Replay.sportIndex]
         console.log("replay equipment " + sportTag + ":", present, "of", inventory.length)
-        // Tier readback: log the actual applied scene settings so the bench
-        // and gate can verify the tier picker is reaching the renderer.
+        // Logs the applied scene settings of the tier, for the bench and the
+        // gate.
         var ts = Replay.tierSettings
         var sets = ts ? ts.textureSets : []
         var tierTag = ["low", "medium", "high", "ultra"][Replay.qualityIndex] || "medium"
@@ -1832,30 +1669,22 @@ Item {
                     sets.length > 0 ? sets.join(",") : "(none)")
     }
 
-    // ---- Venue (Phase 6b) ----
-    // The twelve baked variants are instantiated statically inside the scene
-    // (venueRoot); exactly the (sport, effective tier) match is visible. Each
-    // variant is walked once, on first show: balsam's materials take the
-    // scheme's colour, their vertex colours and the tier's textures from the
-    // variant's `venueMaterials`, and each instance-group archetype takes its
-    // `FileInstancing` table from `venueGroups` (build.rs writes both from the
-    // vendored contract). The registries live for the whole session, and
-    // textures are shared by source.
-    // The web rower venue's nodes the authored rowing assets replace: the
-    // painted water overlays (Phase 1) and the land and vegetation (Phase 3).
+    // The venue. Each variant is walked one time, on its first show. Its
+    // materials get the scheme's colour and the tier's textures from
+    // `venueMaterials`, and each instance group gets its `FileInstancing` table
+    // from `venueGroups` (build.rs).
+    //
+    // The nodes of the rower venue that the authored rowing assets replace.
     readonly property var replacedVenueNode:
         /:(apron|ripple|reflection|sun-glint|mist-band|shoreline|horizon-far|horizon-mid|valley-ridges|pines|pine-trunks|broadleaves|campus-path|basin-center|finish-tower|launch-dock|regatta-pavilion|boathouse|timing-tower|course-bridge|distance-posts|wetland-boardwalk|wetland-hide)/
-    // The materials the walks styled, by variant and name, which a scheme
-    // change re-colours.
+    // The styled materials, by variant and name, for a scheme change.
     property var venueMaterials: ({})
     property var venueTextureCache: ({})
     property var venueWalked: ({})
-    // Per variant, the instanced Models the walk set up, which its draw
-    // inventory reads back.
+    // The instanced models of each variant, for the draw inventory.
     property var venueInstanceDraws: ({})
     property bool venueSchemeCached: false
-    // The tier's normal-map flag for the walk in progress, read once per walk
-    // instead of converting Replay.tierSettings for every texture slot.
+    // The normal-map flag of the tier, read one time for each walk.
     property bool venueNormalMaps: false
 
     function syncVenue() {
@@ -1872,8 +1701,8 @@ Item {
         venueSchemeCached = Replay.schemeDark
         var tiers = Replay.tierSettings
         venueNormalMaps = !!(tiers && tiers.normalMaps)
-        // The twelve variants sit inside venueRoot in (sport asc, tier asc)
-        // declaration order.
+        // The 12 variants are in `venueRoot` in declaration order: sport, then
+        // tier.
         var item = venueRoot.children[Replay.sportIndex * 4 + Replay.effectiveQuality]
         if (!item || item.venueMaterials === undefined) {
             failVenue("no static component for " + key)
@@ -1894,9 +1723,8 @@ Item {
         return RowingStyle.venueColor(entry.name, Replay.schemeDark ? entry.dark : entry.light)
     }
 
-    // Style one of balsam's materials from the variant's data, once per
-    // variant: its Models share balsam's materials, and a material's texture
-    // bindings count once. Returns the bindings applied.
+    // Styles one material one time for each variant. Returns the number of
+    // texture bindings.
     function styleVenueMaterial(item, key, material) {
         var name = material.objectName
         if (venueMaterials[key + "|" + name] !== undefined) return 0
@@ -1912,13 +1740,10 @@ Item {
         return bindVenueTextures(material, spec)
     }
 
-    // Tier-gated texture binding (R3.1): the variant's data holds exactly the
-    // bindings its tier makes — none at Low (the web builds those variants
-    // with no slots at all), procedural-only at Medium, sets at High, plus
-    // normals at Ultra. Texture objects are shared across variants by source
-    // (the same Poly Haven derivative). UV repeat is already baked into the
-    // GLB's UVs; textures must repeat for tiles beyond 0–1. The data keeps
-    // the web's slot names; Qt's diffuse slot is `baseColorMap`.
+    // The variant's data has only the bindings of its tier: none at Low,
+    // procedural at Medium, sets at High, normals also at Ultra. The UV repeat
+    // is in the GLB's UVs, thus the textures must repeat. The data uses the
+    // three.js slot names, and Qt's slot for `map` is `baseColorMap`.
     function bindVenueTextures(material, spec) {
         var textures = spec.textures
         if (!textures) return 0
@@ -1942,31 +1767,24 @@ Item {
         return bindings
     }
 
-    // Walk one static venue variant: style every Model's materials, and give
-    // each instance-group archetype its table.
     function walkVenue(item, key, node) {
         var children = node.children
         var applied = 0
         for (var i = 0; children && i < children.length; ++i) {
             var child = children[i]
-            // The continuous water surface replaces the old painted overlays,
-            // RowingEnvironment (Blender Phase 3) the land and vegetation (the
-            // banks, the horizon and ridge bands, the woodland and reeds), and
-            // RowingDressing (Blender Phase 4) the structures (tower, pontoons,
-            // dock, buildings, bridge, posts, boardwalk, hide) and the island.
-            // Every rower venue node is therefore hidden; the walk still
-            // styles its materials, so the venue texture counts hold.
+            // The authored rowing assets replace all nodes of the rower venue.
+            // The walk hides them but styles their materials, thus the texture
+            // counts stay correct.
             if (replacedByRowingAssets(child))
                 child.visible = false
             if (child.instancing !== undefined && child.source !== undefined) {
-                // The web's shadow flags (#96).
                 var shadowFlags = Replay.venueShadowFlags(child.objectName)
                 child.castsShadows = (shadowFlags & 1) !== 0
                 child.receivesShadows = (shadowFlags & 2) !== 0
                 var group = item.venueGroups[child.objectName]
                 if (group !== undefined) {
-                    // The archetype sits at identity (the baker premultiplied
-                    // the group transform into the instance records).
+                    // The archetype is at identity, because the baker
+                    // multiplied the group transform into the instance records.
                     child.instancing = group.instancing
                     venueInstanceDraws[key].push({ name: child.objectName, model: child,
                                                    group: group })
@@ -1998,16 +1816,11 @@ Item {
         logVenueDraws(item, key, sportTag, tierTag)
     }
 
-    // The venue's draw inventory (#121): what the walk left drawable, read
-    // back from the scene. Each of the variant's instance groups is drawn
-    // (the walk gave its Model the group's table, and the Model is visible up
-    // to the variant root), replaced (its Model hidden under a node that the
-    // authored rowing assets replace) or broken (anything else, a group the
-    // walk found no Model for included, which fails the venue). Reading a
-    // table is Qt's: a FileInstancing reads it at the first scene sync, and
-    // warns there if it cannot. The variant root's own visibility is its
-    // selection binding, which may not have re-evaluated yet inside this
-    // notification.
+    // The draw inventory of the venue. Each instance group is drawn (visible up
+    // to the variant root), replaced (hidden below a node that the rowing
+    // assets replace) or broken, which fails the venue. The walk does not read
+    // the visibility of the variant root, because its binding is possibly not
+    // updated in this notification.
     function logVenueDraws(item, key, sportTag, tierTag) {
         var draws = venueInstanceDraws[key] || []
         var found = {}
@@ -2037,17 +1850,16 @@ Item {
             failVenue("instance groups not drawn: " + broken.join(", "))
     }
 
-    // The rule walkVenue hides a rower venue node by: the authored rowing
-    // assets draw what it drew.
+    // True for a rower venue node that `walkVenue` hides, because the authored
+    // rowing assets draw its content.
     function replacedByRowingAssets(node) {
         return node.visible !== undefined && !!node.objectName
             && node.objectName.indexOf("environment:rower:") === 0
             && replacedVenueNode.test(node.objectName)
     }
 
-    // Whether a venue node is hidden only because the walk hid it or an
-    // ancestor below the variant root for the rowing assets: every hidden
-    // node on its chain must be one the walk hid.
+    // True if each hidden node between `node` and the variant root is one that
+    // the walk hid.
     function hiddenByRowingAssets(node, item) {
         var hidden = false
         while (node && node !== item) {
@@ -2060,7 +1872,7 @@ Item {
         return hidden && node === item
     }
 
-    // Scheme change: re-colour the styled materials in place — no re-walk.
+    // A scheme change colours the styled materials again, without a walk.
     function retintVenue() {
         for (var key in venueMaterials) {
             var entry = venueMaterials[key]
@@ -2068,12 +1880,10 @@ Item {
         }
     }
 
-    // Walk one balsam Rigs component: assign materials, show/hide by sport,
-    // place templates at anchors, cache nodes for per-frame updates.
-    // `isMirror` restricts the mirror copy to multi-instance templates only.
-    // `replaced` hides the nodes whose names it matches without caching them
-    // (the V3 pack's rowing equipment and pole leaves, replaced by the
-    // authored shell and pole).
+    // Walks one `Rigs` component: assigns materials, shows nodes by sport,
+    // places templates at anchors and caches nodes for `applyFrame`. `isMirror`
+    // limits the copy to the multi-instance templates. `replaced` hides the
+    // nodes that it matches.
     function walkRigs(node, anchorMap, isMirror, materialMap, replaced) {
         if (!node) return
         if (replaced && typeof node.objectName === "string"
@@ -2084,8 +1894,8 @@ Item {
         var matMap = materialMap || byRole
         var side = isMirror ? "left" : "right"
         var meta = replayRoot.meshRoles[node.objectName]
-        // The hull Model carries a material role, so it takes the first
-        // branch below; it is cached here, as the wake starts at its stern.
+        // The hull model has a material role, thus it uses the first branch
+        // below. Cache it here, because the wake starts at its stern.
         if (!isMirror && node.objectName === "equipment:row:boat-assembly:hull") hullNode = node
         if (meta !== undefined) {
             if (node.materials !== undefined && matMap[meta.role] !== undefined) {
@@ -2099,16 +1909,13 @@ Item {
                 materialsApplied += 1
             }
             if (meta.slot !== null && meta.slot !== undefined) {
-                // Equipment leaves belonging to the current sport are shown
-                // and cached for per-frame positioning; everything else hidden.
                 var leafBelongs = meta.slot.lastIndexOf(sportPrefix, 0) === 0
                 if (leafBelongs) {
                     node.visible = true
                     cacheLeaf(meta.slot, side, node)
                     if (meta.slot === "equipment:row:blade") {
-                        // The left blade is the right one reflected in its
-                        // own z, not turned (rowingPaintMirror explains the
-                        // culling); the layout holds both leaves' scales.
+                        // The left blade is reflected (see
+                        // `rowingPaintMirror`).
                         var bladeScale = el.bladeLeafScales[isMirror ? 0 : 1]
                         node.scale = Qt.vector3d(bladeScale[0], bladeScale[1], bladeScale[2])
                         if (isMirror)
@@ -2124,7 +1931,6 @@ Item {
             var belongs = node.objectName.lastIndexOf(sportPrefix, 0) === 0
             var anchor = anchorMap[node.objectName]
             var isMulti = anchor !== undefined && anchor.instances > 1
-            // The mirror copy shows only multi-instance templates.
             var show = isMirror ? (belongs && isMulti) : belongs
             node.visible = show
             if (show && anchor) {
@@ -2133,7 +1939,7 @@ Item {
                 node.eulerRotation.y = anchor.yaw * 180 / Math.PI
                 templatesPlaced += 1
             }
-            // Cache template nodes that applyFrame updates per tick.
+            // The template nodes that `applyFrame` moves.
             if (!isMirror) {
                 if (node.objectName === "equipment:row:boat-assembly") boatNode = node
                 if (node.objectName === "equipment:row:seat-carriage") seatNode = node
@@ -2160,25 +1966,23 @@ Item {
         }
     }
 
-    // ---- applyFrame (the per-tick frame-bundle reader) ----
+    // Applies the frame bundle of one tick.
     function applyFrame() {
         var f = Replay.poseFrame
         if (!f || f.length < fl.length) return
 
-        // Camera (world space).
         camera.position = vec3FromFrame(f, fl.cameraPosition)
         camera.lookAt(vec3FromFrame(f, fl.cameraAim))
         camera.fieldOfView = f[fl.cameraFov]
 
-        // Course placement.
         courseNode.position = Qt.vector3d(f[fl.courseX], 0, f[fl.courseZ])
         courseNode.rotation = quatFromFrame(f, fl.courseYaw)
 
-        // Profile accents.
+        // The profile accents.
         rigGroup.position = Qt.vector3d(0, f[fl.accentBob], f[fl.accentSurge])
         rigGroup.rotation = quatFromFrame(f, fl.accentRoll)
 
-        // Semantic joints (19 × 7 floats: tx ty tz qx qy qz qw).
+        // The semantic joints: 19 × 7 floats (tx ty tz qx qy qz qw).
         for (var j = 0; j < fl.jointCount; ++j) {
             var jn = jointNodes[j]
             if (!jn) continue
@@ -2188,32 +1992,24 @@ Item {
         }
         applyDeformation(f, correctiveTargets, shoulderHalfNodes)
 
-        // Equipment: fully composed carriage attachment (rower).
         if (seatNode) seatNode.position = vec3FromFrame(f, fl.seatPosition)
 
-        // Oar rigs: right (primary) and left (mirror).
         if (oarRigNode) oarRigNode.rotation = quatFromFrame(f, fl.oarRight)
         if (oarRigMirror) oarRigMirror.rotation = quatFromFrame(f, fl.oarLeft)
 
-        // Blades: position and oar-rig rotation precomputed in Rust, rolled
-        // about the shaft by the frame's blade roll (placeLeaf7).
+        // `placeLeaf7` adds the blade roll.
         placeLeaf7(bladeNodes["left"],  f, fl.bladeLeft, el.bladeRollSigns[0])
         placeLeaf7(bladeNodes["right"], f, fl.bladeRight, el.bladeRollSigns[1])
 
-        // Wheel assemblies: both rotate by the same amount.
         var wq = quatFromFrame(f, fl.wheel)
         if (wheelAssemblyNode) wheelAssemblyNode.rotation = wq
         if (wheelMirror) wheelMirror.rotation = wq
 
-        // Crank / drivetrain: single instance.
         if (drivetrainNode) drivetrainNode.rotation = quatFromFrame(f, fl.crank)
 
-        // Poles: positions precomputed in Rust, rotation from the pole root,
-        // drawn at size by the authored pole.
         applyPoleLeaves(f, fl.poleLeft,  fl.poleLeavesLeft,  "left")
         applyPoleLeaves(f, fl.poleRight, fl.poleLeavesRight, "right")
 
-        // HUD text parts (pipe-separated from Rust).
         var parts = Replay.hudText.split("|")
         clockText    = parts[0] || ""
         totalText    = parts[1] || ""
@@ -2223,10 +2019,10 @@ Item {
         wattsText    = parts[5] || ""
         heartText    = parts[6] || ""
 
-        // Ghost frame (same layout, separate data).
         if (Replay.hasGhost) applyGhostFrame()
 
-        // Water effects: one small bundle, read after both lanes are placed.
+        // The water effects: one small bundle, read after the two lanes are
+        // placed.
         var spray = Replay.sportIndex === 1 ? poleBasketNodes : bladeNodes
         waterEffects.apply(spray["left"], spray["right"])
     }
@@ -2235,13 +2031,11 @@ Item {
         var gf = Replay.ghostFrame
         if (!gf || gf.length < fl.length) return
 
-        // Ghost course placement.
         ghostCourseNode.position = Qt.vector3d(gf[fl.courseX], 0, gf[fl.courseZ])
         ghostCourseNode.rotation = quatFromFrame(gf, fl.courseYaw)
         ghostRigGroup.position = Qt.vector3d(0, gf[fl.accentBob], gf[fl.accentSurge])
         ghostRigGroup.rotation = quatFromFrame(gf, fl.accentRoll)
 
-        // Ghost joints.
         for (var j = 0; j < fl.jointCount; ++j) {
             var jn = ghostJointNodes[j]
             if (!jn) continue
@@ -2251,7 +2045,6 @@ Item {
         }
         applyDeformation(gf, ghostCorrectiveTargets, ghostShoulderHalfNodes)
 
-        // Ghost equipment.
         if (ghostSeatNode) ghostSeatNode.position = vec3FromFrame(gf, fl.seatPosition)
         if (ghostOarRigNode) ghostOarRigNode.rotation = quatFromFrame(gf, fl.oarRight)
         if (ghostOarRigMirror) ghostOarRigMirror.rotation = quatFromFrame(gf, fl.oarLeft)
@@ -2260,24 +2053,20 @@ Item {
         if (ghostWheelMirror) ghostWheelMirror.rotation = wq
         if (ghostDrivetrainNode) ghostDrivetrainNode.rotation = quatFromFrame(gf, fl.crank)
 
-        // Ghost blades, rolled like the player's.
         placeLeaf7(ghostBladeNodes["right"], gf, fl.bladeRight, el.bladeRollSigns[1])
         placeLeaf7(ghostBladeNodes["left"], gf, fl.bladeLeft, el.bladeRollSigns[0])
 
-        // Ghost pole positions.
         applyPoleLeaves(gf, fl.poleLeft, fl.poleLeavesLeft, "left",
                         ghostPoleShaftNodes, ghostGripNodes, ghostBasketNodes)
         applyPoleLeaves(gf, fl.poleRight, fl.poleLeavesRight, "right",
                         ghostPoleShaftNodes, ghostGripNodes, ghostBasketNodes)
     }
 
-    // Read a leaf's position (xyz) and rotation (quat xyzw) from the frame.
-    // A blade leaf: the frame's position and oar-rig quaternion, then the
-    // blade's roll about its own x, the shaft (`oarQuat ⊗ qx(sign · roll)`;
-    // Rust's equipment::blade_leaf_rotation states the same product, and the
-    // rig-phase fixture pins it against the web's rendered blades, #129).
-    // `sign` is the leaf's equipmentLayout.bladeRollSigns entry: the left
-    // leaf's π turn and z reflection flip the roll the web applies to both.
+    // Places a blade leaf: the frame's position and oar-rig quaternion, then
+    // the blade roll about the shaft (`oarQuat ⊗ qx(sign · roll)`, as
+    // `equipment::blade_leaf_rotation` in Rust). `sign` is the leaf's entry in
+    // `equipmentLayout.bladeRollSigns`: the π turn and z reflection of the left
+    // leaf reverse the roll.
     function placeLeaf7(node, f, at, sign) {
         if (!node) return
         node.position = vec3FromFrame(f, at)
@@ -2285,9 +2074,8 @@ Item {
                     Quaternion.fromAxisAndAngle(1, 0, 0, sign * f[fl.bladeRollDeg]))
     }
 
-    // Read the pole leaf positions and authored +Z visual rotation. The
-    // basket retains its separate -Y placement frame. The authored pole draws
-    // each leaf at its size in its frame, so none is scaled.
+    // The basket keeps its own -Y placement frame. The authored pole draws each
+    // leaf at its size, thus no leaf has a scale.
     function applyPoleLeaves(f, poleAt, leavesAt, side, shaftMap, gripMap, basketMap) {
         var rot = quatFromFrame(f, side === "left" ? fl.poleVisualLeft : fl.poleVisualRight)
         var shaft = (shaftMap || poleShaftNodes)[side]
@@ -2298,11 +2086,9 @@ Item {
         if (basket) { basket.position = vec3FromFrame(f, leavesAt + 6); basket.rotation = quatFromFrame(f, poleAt + 3) }
     }
 
-    // ---- Bench mode (ROWPLAY_REPLAY_BENCH=1) ----
-    // Collects View3D.renderStats.frameTime (the Qt Quick 3D render pass
-    // cost: sync + prepare + render, independent of compositor presentation).
-    // Must run with QSG_NO_VSYNC=1 — without it, renderStats.frameTime
-    // includes the vsync wait and reports the display refresh interval.
+    // Bench mode (`ROWPLAY_REPLAY_BENCH=1`): collects
+    // `View3D.renderStats.frameTime`. Run it with `QSG_NO_VSYNC=1`, because the
+    // frame time includes the vsync wait without it.
     property bool benchCollecting: false
     property var benchTimes: []
     property int benchTarget: 600
@@ -2324,8 +2110,8 @@ Item {
 
     function benchSample(renderTimeMs) {
         if (replayRoot.benchWarmup > 0) { replayRoot.benchWarmup -= 1; return }
-        // Cap at 100 ms: GC pauses and buffer uploads produce 200+ ms
-        // outliers that aren't sustained render cost.
+        // Ignore samples above 100 ms: GC pauses and buffer uploads are not
+        // sustained render cost.
         if (renderTimeMs > 100) { replayRoot.benchExcluded += 1; return }
         benchTimes.push(renderTimeMs)
         if (benchTimes.length >= benchTarget) {

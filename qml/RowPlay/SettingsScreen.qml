@@ -1,23 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Settings screen — a port of rowplay-studio's SettingsView onto web locale
-// ids (docs/source-map.md records each substitution):
-// - token section: web `token.*` / `auth.logout` instead of Studio's
-//   hardcoded labels; "connected" is expressed by the Log-out control
-//   appearing, exactly like the web header (no status string);
-// - the reduce-motion toggle uses a desktop-supplement key
-//   (settings.reduceMotion) because the web has none, and so does the token
-//   group's notice when the OS keychain is unusable
-//   (token.keychainUnavailable, issue #172);
-// - the timezone picker is a flat list (labels carry the UTC offset) instead
-//   of the web's grouped <select>, filtered as you type (round 2).
+// The settings screen. docs/source-map.md records each substituted locale id.
 //
-// ADR 0013, 0015: a grouped page of the style's own controls. Each group is
-// a GroupBox; a row puts its label (and a detail line) beside its control,
-// or above it where the two do not fit; a switch always sits beside its
-// label, which wraps and toggles it; notes sit under the groups or in row
-// details, never behind a hover. One column at most `Theme.readableWidth`
-// (640 px, scaled) wide. No dismiss button: back navigation, Escape and the
-// toolbar's settings toggle close the page.
+// The page is one column of GroupBox groups of the style's own controls, at
+// most `Theme.readableWidth` wide (ADR 0013, ADR 0015). Notes are below the
+// groups or in row details, not in tooltips. Back navigation, Escape and the
+// settings toggle of the toolbar close the page.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -26,13 +13,12 @@ import RowPlay
 Pane {
     id: screen
 
-    // The page's margin is inside the scroll view, so the style's scroll bar
-    // sits at the pane's edge and the groups keep their distance from it.
+    // The page margin is in the scroll view, thus the scroll bar is at the
+    // edge of the pane.
     padding: 0
     readonly property real pageMargin: Theme.spacingXxxLarge
 
-    // A replay quality tier's label: Rust exports the ids (Settings.qualityIds),
-    // the web's keys word them in the current language (#78).
+    // Returns the label of a replay quality tier id (Settings.qualityIds).
     function qualityLabel(id) {
         switch (id) {
         case "low": return Tr.t("replay.qualityLow")
@@ -42,15 +28,12 @@ Pane {
         }
         return id
     }
-    // The quality control's option labels and selection as shown; the gate
-    // walk logs them.
+    // For the gate walk, which logs them.
     readonly property var qualityOptions: qualityCombo.model.map(function(option) {
         return option.text
     })
     readonly property int qualityShownIndex: qualityCombo.currentIndex
 
-    // The sync section's last result / status line; every branch of the
-    // Phase 4 expression is kept.
     readonly property string syncStatusText: {
         if (Settings.demoModeEnabled && !Settings.hasToken) {
             return Tr.t("settings.syncDemo")
@@ -58,10 +41,8 @@ Pane {
         if (Sync.statusId === "sync.incrementalDone") {
             return Tr.t("sync.incrementalDone", { total: Sync.statusTotal })
         }
-        // The web's exact result strings carry the counts;
-        // `Sync.statusSkipped` is available for callers that want the skip
-        // count, but no new English is invented here (the i18n parity check
-        // only admits web keys).
+        // The line does not show `Sync.statusSkipped`, because the i18n parity
+        // check accepts only web keys.
         if (Sync.statusId === "sync.done") {
             return Tr.t("sync.done", { added: Sync.statusAdded,
                                        total: Sync.statusTotal })
@@ -80,27 +61,25 @@ Pane {
         return ""
     }
 
-    // Whether the status line reports a failure (demo mode shows its own
-    // line instead): it turns red and offers the retry.
+    // True if the status line reports a failure. Then the line is red and
+    // offers the retry.
     readonly property bool syncFailed: !(Settings.demoModeEnabled && !Settings.hasToken)
                                        && Sync.statusId === "sync.failed"
 
-    // The token section's status line (red detail text on its row).
     readonly property string tokenStatusText: Settings.statusTextId.length > 0
                                               ? Tr.t(Settings.statusTextId) : ""
 
-    // Whether the token group says the OS keychain is unusable (the gate
-    // checks it against Settings.keychainAvailable, issue #172).
+    // The gate compares it with Settings.keychainAvailable.
     readonly property bool keychainNoticeShown: keychainNotice.visible
 
-    // The delete section shows: cached workouts and no token (issue #188).
+    // The delete section shows with cached workouts and no token.
     readonly property bool cachedDataDeleteShown: !Settings.hasToken
                                                   && Library.hasCachedWorkouts
-    // Whether the page offers to delete the cached account data: Log out
-    // with a token, the delete section without one. The gate logs it.
+    // True if the page offers to delete the cached account data. The gate logs
+    // it.
     readonly property bool accountDeleteOffered: Settings.hasToken || cachedDataDeleteShown
 
-    // A row's label and its optional detail line (layout, not a control).
+    // The label of a row and its optional detail line.
     component RowLabel: ColumnLayout {
         property string text: ""
         property string detail: ""
@@ -128,10 +107,8 @@ Pane {
         }
     }
 
-    // A switch beside its label and detail (layout, not a control): they wrap
-    // where the style would elide a switch's own text (a long translation in
-    // a narrow window), and a click on them toggles the switch, as a click on
-    // that text would.
+    // A switch adjacent to its label and detail. The label wraps, and a click
+    // on it toggles the switch.
     component SwitchRow: RowLayout {
         id: switchRow
         property alias text: rowLabel.text
@@ -159,7 +136,7 @@ Pane {
         }
     }
 
-    // A group's note, under it.
+    // The note below a group.
     component Note: Label {
         Layout.fillWidth: true
         Layout.leftMargin: Theme.spacingXSmall
@@ -189,13 +166,9 @@ Pane {
                 width: Math.min(parent.width - 2 * screen.pageMargin, Theme.readableWidth)
                 spacing: Theme.spacingXxLarge
 
-                // A label and its control side by side while they fit, one
-                // above the other where they do not (large text in a narrow
-                // window).
+                // Two columns if a label and its control fit side by side.
                 readonly property int columns: width >= Theme.px(460) ? 2 : 1
 
-                // Title + the running version (Phase 9, R6.5: the one string
-                // that identifies the release in a bug report).
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.spacingXSmall
@@ -227,8 +200,7 @@ Pane {
 
                         SwitchRow {
                             width: parent.width
-                            // A desktop supplement id (#65): the web's
-                            // common.demoMode is a lower-case badge.
+                            // A desktop supplement id, tracked in #65.
                             text: Tr.t("settings.demoMode")
                             checked: Settings.demoModeEnabled
                             onToggled: {
@@ -243,9 +215,8 @@ Pane {
                 }
 
                 // Replay quality + reduce motion -------------------------
-                // The reduce-motion key is a desktop supplement
-                // (a desktop supplement id in i18n/*.ts, docs/source-map.md): the web has
-                // none.
+                // The reduce-motion id is a desktop supplement
+                // (docs/source-map.md).
                 GroupBox {
                     Layout.fillWidth: true
 
@@ -256,19 +227,13 @@ Pane {
                         rowSpacing: Theme.spacingMedium
 
                         RowLabel { text: Tr.t("replay.quality") }
-                        // A setting changed now and then: the platform's
-                        // pop-up button (design.md, "SegmentedControl, per
-                        // use").
                         ComboBox {
                             id: qualityCombo
                             Layout.preferredWidth: Theme.px(220)
-                            // Settings.qualityIds in index order, worded
-                            // with the web's keys (#78). A language change
-                            // replaces this model, and ComboBox then resets
-                            // a currentIndex-driven selection to the first
-                            // option; selecting by value (the tier's id)
-                            // survives the replacement, so the picker keeps
-                            // showing the stored tier.
+                            // A language change replaces this model, and
+                            // ComboBox then resets a selection by
+                            // currentIndex. Select by value (the tier id) to
+                            // keep the stored tier.
                             model: Settings.qualityIds.map(function(id) {
                                 return { value: id, text: screen.qualityLabel(id) }
                             })
@@ -296,8 +261,7 @@ Pane {
                 }
 
                 // Concept2 token -----------------------------------------
-                // Connected is expressed purely through the Log-out control,
-                // like the web header.
+                // The Log out control shows the connected state.
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.spacingSmall
@@ -310,8 +274,8 @@ Pane {
                             width: parent.width
                             spacing: Theme.spacingMedium
 
-                            // Not connected: the token field and the page's
-                            // one prominent action, under the row's label.
+                            // Not connected: the token field and the one
+                            // prominent action of the page.
                             RowLabel {
                                 visible: !Settings.hasToken
                                 text: Tr.t("token.apiToken")
@@ -339,19 +303,17 @@ Pane {
                                     enabled: tokenField.text.trim().length > 0
                                     Accessible.name: text
                                     onClicked: {
-                                        // The token crosses the bridge exactly
-                                        // once, into SecretToken + the OS
-                                        // keychain, and the field is cleared
-                                        // immediately.
+                                        // The token crosses the bridge one time,
+                                        // into SecretToken and the OS keychain.
+                                        // Clear the field immediately.
                                         Settings.saveToken(tokenField.text)
                                         tokenField.text = ""
                                     }
                                 }
                             }
 
-                            // Connected: the status and Log out, instead of the
-                            // token row, so the page never has both a
-                            // prominent and a destructive button.
+                            // Connected: the status and Log out replace the
+                            // token row.
                             RowLayout {
                                 visible: Settings.hasToken
                                 Layout.fillWidth: true
@@ -362,10 +324,8 @@ Pane {
                                     detailColor: Settings.statusIsError ? Theme.alertRed
                                                                         : Theme.textSecondary
                                 }
-                                // A running sync does not disable it: logging
-                                // out cancels the sync first (issue #77). While
-                                // the data is deleted it reads as the web's
-                                // delete button does.
+                                // A sync does not disable the button, because
+                                // Log out cancels the sync first.
                                 Button {
                                     text: Settings.signingOut ? Tr.t("common.loading")
                                                               : Tr.t("auth.logout")
@@ -375,10 +335,10 @@ Pane {
                                 }
                             }
 
-                            // The OS keychain did not answer (no Secret
-                            // Service, a locked or denied keychain): said
-                            // here, beside the token, in either state, and
-                            // not only in the log (issue #172).
+                            // The OS keychain gave no answer (no Secret
+                            // Service, or a locked or denied keychain). The
+                            // notice is in the UI, not only in the log
+                            // (tracked in #172).
                             Label {
                                 id: keychainNotice
                                 Layout.fillWidth: true
@@ -399,14 +359,11 @@ Pane {
                     }
                 }
 
-                // Cached workouts without a token (issue #188) ------------
-                // The keychain can lose the token (it was unavailable, or
-                // the entry was removed outside the app) while the cache
-                // keeps the workouts, and Log out shows only with a token.
-                // The web's own delete section (`settings.deleteTitle`) runs
-                // the same flow: the confirmation, then `Settings.logOut`,
-                // which deletes the cached workouts, their replay data and
-                // the sync state, and any token with them.
+                // Cached workouts without a token ------------------------
+                // The keychain can lose the token while the cache keeps the
+                // workouts, and Log out shows only with a token. This section
+                // uses the same flow: the confirmation, then
+                // `Settings.logOut`.
                 GroupBox {
                     Layout.fillWidth: true
                     visible: screen.cachedDataDeleteShown
@@ -430,9 +387,8 @@ Pane {
                 }
 
                 // Sync ---------------------------------------------------
-                // Two modes, matching settings.syncNote: the incremental
-                // button is the default; full re-sync is the slower escape
-                // hatch for when something looks wrong.
+                // The incremental sync is the default. The full re-sync is
+                // slower.
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.spacingSmall
@@ -446,9 +402,6 @@ Pane {
                             width: parent.width
                             spacing: Theme.spacingMedium
 
-                            // The two buttons stand side by side while they
-                            // fit, and one under the other when they do not
-                            // (large text in a narrow window).
                             GridLayout {
                                 columns: incremental.implicitWidth + columnSpacing
                                          + full.implicitWidth <= parent.width ? 2 : 1
@@ -471,9 +424,8 @@ Pane {
                                 }
                             }
 
-                            // While a sync runs: the progress (determinate
-                            // once the detail pass is sized; the counts are
-                            // rendered in Rust) and its one control, Cancel.
+                            // During a sync: the progress and Cancel. Rust
+                            // formats the counts.
                             RowLayout {
                                 visible: Sync.isRunning
                                 Layout.fillWidth: true
@@ -499,11 +451,8 @@ Pane {
                                 }
                             }
 
-                            // The last result: a status line, never a dialog.
-                            // A failure names itself ("Sync failed", the
-                            // row's label) above the error it met
-                            // (sync.errorHint is the error alone) and offers
-                            // its retry right here, in the mode that failed.
+                            // The last result is a status line, not a dialog.
+                            // The retry uses the mode that failed.
                             RowLayout {
                                 visible: !Sync.isRunning && screen.syncStatusText.length > 0
                                 Layout.fillWidth: true
@@ -532,7 +481,6 @@ Pane {
                     Note { text: Tr.t("settings.syncNote") }
                 }
 
-                // Live mode (logbook page-1 polling — not PM5 / Bluetooth).
                 LiveModePanel {
                     Layout.fillWidth: true
                 }
@@ -551,8 +499,7 @@ Pane {
                         ComboBox {
                             id: unitCombo
                             Layout.preferredWidth: Theme.px(220)
-                            // Unit symbols are untranslated by design
-                            // (km / mi), like the web's chart axis labels.
+                            // The unit symbols (km, mi) have no translation.
                             model: Settings.unitLabels
                             Component.onCompleted: currentIndex = Settings.distanceUnitIndex
                             onActivated: function(index) {
@@ -561,16 +508,12 @@ Pane {
                             Accessible.name: Tr.t("workoutList.sortDistance")
                         }
 
-                        // The web's explanatory note as the row's detail: it
-                        // was a hover-only tooltip.
                         RowLabel {
                             text: Tr.t("settings.timezoneLabel")
                             detail: Tr.t("settings.timezoneNote")
                         }
-                        // 48 entries: the field filters them, by city, UTC
-                        // offset or zone name (the view-model decides), and
-                        // the pop-up lists the matches. It always shows the
-                        // zone in use, filtered out or not.
+                        // The field filters the 48 entries (the view-model
+                        // matches them), and the pop-up lists the matches.
                         ColumnLayout {
                             Layout.preferredWidth: Theme.px(220)
                             spacing: Theme.spacingXSmall
@@ -579,8 +522,8 @@ Pane {
                                 id: timezoneFilter
                                 Layout.fillWidth: true
                                 placeholderText: Tr.t("workoutList.search")
-                                // The view-model reads at most 64 characters
-                                // of a filter.
+                                // The view-model reads 64 characters of a
+                                // filter at most.
                                 maximumLength: 64
                                 Accessible.name: Tr.t("workoutList.search")
                                 Accessible.description: Tr.t("settings.timezoneLabel")
@@ -590,7 +533,7 @@ Pane {
                                 Layout.fillWidth: true
                                 readonly property string utcLabel: Tr.t("settings.timezoneUtcDefault")
                                 readonly property var labels: [utcLabel].concat(Settings.timezoneLabels)
-                                /// The full-list indices the filter keeps, in order.
+                                /// The indices that the filter keeps, in order.
                                 readonly property var matches: {
                                     if (timezoneFilter.text.length === 0) {
                                         var all = []
@@ -640,21 +583,16 @@ Pane {
         }
     }
 
-    // Log out deletes the cached workouts and replay data, then the token,
-    // as the web's settings delete did (issue #77; `settings.deleteConfirm`
-    // says so). Like that flow and Studio's Disconnect it asks first. The
-    // dialog's standard buttons, in the platform's order, are named with web
-    // strings: Qt's own OK / Cancel follow the UI language since #80, but
-    // "Log out" says what OK does. On Windows and Linux they have access
-    // keys, underlined while Alt is held (ADR 0019).
+    // Log out deletes the cached workouts and the replay data, then the token.
+    // The dialog asks first. Its standard buttons use web strings, because
+    // "Log out" tells the user what OK does. On Windows and Linux they have
+    // access keys (ADR 0019).
     Dialog {
         id: disconnectDialog
         anchors.centerIn: parent
-        // Explicit width: with implicit sizing the Dialog and its content
-        // form a binding loop (caught by the runtime-error gate).
+        // Set an explicit width. With an implicit width, the Dialog and its
+        // content make a binding loop.
         width: Math.min(screen.width - 2 * Theme.spacingXLarge, Theme.px(420))
-        // Without a token it is the delete section's (issue #188), named as
-        // that section names it.
         title: Settings.hasToken ? Tr.t("auth.logout") : Tr.t("settings.deleteTitle")
         modal: true
         standardButtons: Dialog.Ok | Dialog.Cancel
@@ -669,10 +607,8 @@ Pane {
             dialog: disconnectDialog
         }
 
-        // The text wraps inside a layout that spans the dialog: a bare
-        // wrapping Label sized to its parent made the dialog's implicit
-        // height depend on itself (a binding loop the gate reports the first
-        // time the dialog opens).
+        // The layout prevents a binding loop on the implicit height of the
+        // dialog.
         ColumnLayout {
             width: parent.width
 
@@ -689,9 +625,8 @@ Pane {
         onAccepted: Settings.logOut()
     }
 
-    /// The runtime-error gate filters the timezone list once: it types
-    /// `text` into the filter ("" clears it and closes the list), opens the
-    /// list of matches and returns how many the filter keeps.
+    /// For the runtime-error gate. Sets the timezone filter and returns the
+    /// match count. "" closes the list.
     function filterTimezones(text) {
         timezoneFilter.text = text
         if (text.length === 0) {
@@ -706,8 +641,8 @@ Pane {
     property alias logoutDialog: disconnectDialog
     property alias logoutCues: disconnectCues
 
-    /// The runtime-error gate opens the logout dialog once (demo mode never
-    /// shows the button that opens it).
+    /// For the runtime-error gate. Demo mode does not show the button that
+    /// opens the dialog.
     function showLogoutDialog(open) {
         if (open) {
             disconnectDialog.open()

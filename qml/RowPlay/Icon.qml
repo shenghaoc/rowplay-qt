@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A glyph of our own symbol set (Glyphs.qml) drawn in QML, for our content
-// (the sport badges). Stock controls take their icons from the platform
-// with the same glyph as an SVG fallback (Glyphs.iconName / iconSource).
-//
-// Colour comes from the caller (`color`), exactly like a template image, so
-// a glyph takes the colour of what it sits in: a metric colour on the
-// landing page, a sidebar row's secondary text, or the style's highlighted
-// text on that row's focused selection.
+// Draws a glyph of Glyphs.qml in our own content (the sport badges). The caller
+// sets `color`, as for a template image.
 import QtQuick
 import QtQuick.Shapes
 import RowPlay
@@ -14,9 +8,9 @@ import RowPlay
 Item {
     id: icon
 
-    /// Glyph key in `Glyphs.paths` (SF Symbols-style names).
+    /// Glyph key in `Glyphs.paths`.
     property string name: ""
-    /// Rendered edge length in pixels; the 16-unit grid scales to it.
+    /// Edge length in pixels. The 16-unit grid scales to it.
     property real size: 16
     property color color: Theme.textPrimary
 
@@ -26,7 +20,6 @@ Item {
     // Decorative: the owning control carries the accessible name.
     Accessible.ignored: true
 
-    // stroke: outline path (1.5 units, round caps/joins); fill: solid parts.
 
     readonly property var glyph: Glyphs.paths[name] !== undefined ? Glyphs.paths[name]
                                                                   : { stroke: "", fill: "" }

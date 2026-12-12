@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Stroke analysis — a port of Studio's WorkoutStrokeAnalysisView: pace and
-// power over distance with split boundaries and average rule lines, plus the
-// stroke-rate and heart-rate series the Phase 4 brief adds. Missing strokes
-// show Studio's empty state; synthesised (split-derived) strokes chart like
-// recorded ones. All series arrive downsampled to ≤500 points and load with
-// one replace() each. The charts sit in one tonal card (ADR 0013).
+// The stroke analysis. Each series has 500 points at most and loads with one
+// replace(). The charts are in one tonal card (ADR 0013).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -15,7 +11,7 @@ ColumnLayout {
 
     spacing: Theme.spacingMedium
 
-    // Empty state (Studio: "No Stroke Detail").
+    // The empty state.
     Rectangle {
         Layout.fillWidth: true
         visible: !Detail.hasStrokes
@@ -69,9 +65,7 @@ ColumnLayout {
             anchors.margins: Theme.spacingXLarge
             spacing: Theme.spacingLarge
 
-            // Header + summary numbers (labels via locale ids, values from
-            // Rust). The web's per-stroke inspector section title; the
-            // splits table below keeps the splits heading.
+            // The header and the summary numbers. Rust supplies the values.
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.spacingXSmall
@@ -109,8 +103,7 @@ ColumnLayout {
                 }
             }
 
-            // Pace (negated, fast-up) with the average-pace rule and split
-            // boundaries — Studio's paceChart.
+            // Pace, negated so that faster is up.
             StrokeChart {
                 id: paceChart
                 Layout.fillWidth: true
@@ -118,8 +111,7 @@ ColumnLayout {
                 titleText: Tr.t("replay.cPace")
                 yMin: Detail.paceDomainLow
                 yMax: Detail.paceDomainHigh
-                // Pace ticks formatted in Rust (the plotted values are negated
-                // seconds per 500 m, faster up).
+                // The plotted values are negated seconds per 500 m.
                 axisValues: Detail.paceAxisValues
                 axisLabels: Detail.paceAxisLabels
                 seriesColor: Theme.metricPace
@@ -129,7 +121,6 @@ ColumnLayout {
                 accessibleText: Tr.t("replay.cPace") + ", " + Detail.averagePaceText
             }
 
-            // Power with the average-watts rule — Studio's powerChart.
             StrokeChart {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.chartStrokeHeight
@@ -145,12 +136,8 @@ ColumnLayout {
                                 + Detail.averageWattsText + " W"
             }
 
-            // Stroke rate and heart rate (the Phase 4 brief extends Studio's
-            // two charts with the rate/HR series), side by side while each
-            // keeps 240 px (scaled), one above the other in a narrower card.
-            // The HR chart draws the first gap-free segment; belt dropouts
-            // split the data and the later segments are not drawn (4b
-            // limitation, recorded in the source map).
+            // The heart-rate chart draws only the first segment without a gap,
+            // not the segments after a belt dropout (docs/source-map.md).
             GridLayout {
                 Layout.fillWidth: true
                 columns: width >= 2 * Theme.px(240) + columnSpacing ? 2 : 1
@@ -189,7 +176,6 @@ ColumnLayout {
                 }
             }
 
-            // Axis caption (Studio's distance axis label).
             Label {
                 Layout.alignment: Qt.AlignRight
                 text: Tr.t("dashboard.distance") + " (" + Detail.distanceAxis + ")"

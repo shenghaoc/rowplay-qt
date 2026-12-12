@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Busy indicator (ADR 0013): a three-quarter ring in the secondary text
-// colour that turns while running — held still under the reduce-motion
-// preference (the ring alone still says "working"). ADR 0015 keeps it as a
-// bounded exception: the macOS style's spinner is a WebP animation, and no
-// Qt install of the project carries the WebP plugin yet.
+// The busy indicator (ADR 0013): a three-quarter ring that turns, and stays
+// still under reduce motion. An exception under ADR 0015: the macOS style's
+// spinner is a WebP animation, and the project's Qt installs have no WebP
+// plugin.
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Shapes
@@ -41,8 +40,7 @@ BusyIndicator {
             }
         }
 
-        // A turn's period, not a transition, so no motion token: under
-        // reduce motion the ring holds still instead.
+        // The period of one turn, not a transition, thus no motion token.
         RotationAnimator on rotation {
             running: control.running && control.visible && !Theme.reduceMotion
             from: 0

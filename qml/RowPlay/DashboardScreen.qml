@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Dashboard — a port of Studio's DashboardView: the metric-tile grid, the
-// personal-best cards and the two trend charts (distance by sport, recent
-// pace). All values arrive pre-rendered from rowplay-viewmodel through the
-// Library singleton; the charts load their series in bulk with
-// XYSeries.replace(list<point>) — never point by point.
-//
-// Design system (ADR 0013): tonal cards on the window, balanced equal-width
-// grids, charts on the shared ChartTheme, every size from the Theme scale.
-//
-// Divergences (docs/source-map.md): the Studio "Challenge" tile is dropped
-// (no web key, the web dashboard has no challenge tile); SF Symbols are
-// replaced by the semantic colour on the value.
+// The dashboard (ADR 0013): metric tiles, personal-best cards and two trend
+// charts. rowplay-viewmodel renders all values.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -20,17 +10,13 @@ import RowPlay
 Pane {
     id: screen
 
-    // The page's margin is inside the scroll view (the column's x and y), so
-    // the style's scroll bar sits at the pane's edge and the content keeps
-    // its distance from it.
+    // The page margin is in the scroll view, thus the scroll bar is at the
+    // pane's edge.
     padding: 0
     readonly property real pageMargin: Theme.spacingXxxLarge
 
-    // M3's feed (round 3's 2d): in a large or extra-large window, where the
-    // dashboard's own column fits two panes, the two charts sit side by
-    // side; the tile and card grids gain columns as they widen and stop at
-    // a sensible tile width. The column's width is read from the pane, so a
-    // scroll bar coming or going cannot flip the layout.
+    // True when the column has space for two charts side by side. The width
+    // comes from the pane, thus a scroll bar cannot change the layout.
     readonly property bool chartsSideBySide:
         Theme.widthClass(Window.width) >= Theme.widthLarge
         && Math.min(width - 2 * pageMargin, Theme.contentMaxWidth)
@@ -40,14 +26,12 @@ Pane {
         id: scroll
         anchors.fill: parent
         clip: true
-        // The column spans the view: sized by parent.width it followed the
-        // Flickable content item, i.e. its own implicit width, and stopped a
-        // quarter to a third short of the pane.
+        // Not `parent.width`: that is the column's own implicit width, which is
+        // narrower than the pane.
         contentWidth: availableWidth
         contentHeight: content.implicitHeight + 2 * screen.pageMargin
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
-        // At most contentMaxWidth wide, centred.
         ColumnLayout {
             id: content
             width: Math.min(scroll.availableWidth - 2 * screen.pageMargin,
@@ -63,9 +47,8 @@ Pane {
                 Accessible.name: text
             }
 
-            // Metric tiles (Studio's adaptive grid): equal-width columns,
-            // balanced so no tile is left alone on a row. Once every tile
-            // sits in one row, none grows past tileMaxWidth.
+            // Equal columns, balanced to prevent a row with one tile. In one
+            // row, a tile is `tileMaxWidth` wide at most.
             GridLayout {
                 Layout.fillWidth: true
                 Layout.maximumWidth: columns < Library.tilesJson.length
@@ -90,11 +73,10 @@ Pane {
                 }
             }
 
-            // Personal bests (Studio's adaptive card grid).
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.spacingMedium
-                // The Repeater has the count; a GridLayout has none.
+                // The `Repeater` has the count. A `GridLayout` has none.
                 visible: pbRepeater.count > 0
 
                 Label {
@@ -104,7 +86,6 @@ Pane {
                     Accessible.name: text
                 }
 
-                // As the tiles: one row at most tileMaxWidth per card.
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.maximumWidth: columns < Library.pbCardsJson.length
@@ -193,8 +174,7 @@ Pane {
                 }
             }
 
-            // The two charts, one under the other, or side by side (the
-            // feed), each then as tall as the taller.
+            // Side by side, each chart is as tall as the taller one.
             GridLayout {
                 Layout.fillWidth: true
                 columns: screen.chartsSideBySide ? 2 : 1
@@ -202,7 +182,6 @@ Pane {
                 columnSpacing: Theme.spacingXxLarge
                 rowSpacing: Theme.spacingXxLarge
 
-                // Distance by sport (Studio's bar chart panel).
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -251,8 +230,8 @@ Pane {
                                 tickInterval: ChartUtils.niceInterval(sportChart.barMax, 4)
                             }
 
-                            // Headroom so labels/bars never clip (a display
-                            // constant, not a formatted metric).
+                            // Headroom for the labels and bars. A display
+                            // constant, not a formatted metric.
                             readonly property real barMax: {
                                 var max = 0
                                 for (var i = 0; i < Library.sportBarValues.length; i++) {
@@ -275,8 +254,8 @@ Pane {
                     }
                 }
 
-                // Recent pace (Studio's line chart panel; negated pace axis so
-                // faster is up, ticks pre-rendered in Rust).
+                // The pace axis is negated, thus faster is up. Rust renders the
+                // tick labels.
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -311,9 +290,6 @@ Pane {
                             Accessible.ignored: true
                         }
 
-                        // Qt Graphs gives Y labels a fixed 40 px column; the Rust
-                        // pace strings are wider, so the chart reserves the
-                        // overflow on the left (ChartUtils.yLabelOverflow).
                         FontMetrics {
                             id: paceTickMetrics
                             font: Theme.chartLabel
@@ -327,13 +303,10 @@ Pane {
                                                                   paceTickMetrics)
                             theme: ChartTheme {}
 
-                            // Every point had a date label, and they ran into
-                            // each other once dates were long or the text large
-                            // (Chinese and Japanese dates at the default size
-                            // already overlapped). Label every step-th point,
-                            // anchored on the newest, so the labels keep a gap,
-                            // and keep half a label of room on the right for the
-                            // newest one, which is centred on the last point.
+                            // Only each `step`-th point has a date label,
+                            // counted from the newest, thus long dates do not
+                            // overlap. Half a label of space stays on the right
+                            // for the newest label.
                             readonly property real widestDate: ChartUtils.widestLabel(
                                 Library.paceDateTexts, paceTickMetrics)
                             readonly property int dateLabelStep: ChartUtils.labelStep(
@@ -348,8 +321,8 @@ Pane {
                                 tickInterval: paceChart.dateLabelStep
                                 subTickCount: 0
                                 gridVisible: false
-                                // Chronological index axis; the locale date per
-                                // point comes pre-rendered from Rust.
+                                // An index axis. Rust renders each point's
+                                // date.
                                 labelDelegate: Item {
                                     property string text
                                     implicitWidth: dateLabel.implicitWidth
@@ -379,15 +352,11 @@ Pane {
                                                                       Library.paceDomainHigh,
                                                                       Library.paceAxisValues.length)
                                 subTickCount: 0
-                                // No axis line or tick marks under the long
-                                // labels, and no rotated title: it was drawn on
-                                // top of the labels, and every tick already
-                                // reads "/500m".
+                                // No axis line, tick marks or title: the title
+                                // overlaps the labels, and each tick already
+                                // shows "/500m".
                                 color: "transparent"
                                 titleVisible: false
-                                // Pace ticks display the Rust-formatted labels,
-                                // right-anchored on the tick (the delegate is
-                                // sized to the fixed 40 px column).
                                 labelDelegate: Item {
                                     property string text
                                     implicitWidth: paceLabel.implicitWidth
@@ -418,7 +387,7 @@ Pane {
         }
     }
 
-    // Bulk series loading: one replace() per change (ground rule).
+    // One `replace()` for each change.
     function reloadSeries() {
         sportBarSet.values = Library.sportBarValues
         paceLine.replace(ChartUtils.points(Library.paceSeries))

@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Blender Phase 3: the rowing environment around the basin. The terrain (near
-// bank to the rim), the far bank and the instanced vegetation come from
-// rowing-environment.blend through build.rs, which generates the declarative
-// EnvironmentScene from the exported meshes and instance tables; this component
-// gives them their Direction C materials. Vertex colours carry the authored
-// albedo, the material colour is the scheme's tint, and each plant's instance
-// colour multiplies in as well (Qt 6.11: qt_vertColor = attr_color *
-// qt_instanceColor). Nothing here casts the key light's shadow; the terrain
-// receives it, as the web's banks it replaces do (High and Ultra only).
+// The rowing environment: the terrain, the far bank and the instanced
+// vegetation. build.rs generates EnvironmentScene from
+// rowing-environment.blend. Vertex colours give the albedo, and the material
+// colour is the tint of the scheme.
+// The shadow roles follow ADR 0016: the generated scene sets them.
 import QtQuick3D
 import RowPlay.Replay
 import RowPlay.ReplayAssets
@@ -31,7 +27,7 @@ Node {
         roughness: 0.85
         specularAmount: 0.25
     }
-    // Reed blades are single triangles: drawn from both sides.
+    // A reed blade is one triangle, thus it has no culling.
     PrincipledMaterial {
         id: reedMaterial
         baseColor: RowingStyle.foliageTint
@@ -41,10 +37,8 @@ Node {
         cullMode: Material.NoCulling
     }
 
-    // The far bank's tree line is cards: each tree variant drawn from the
-    // side (tools/blender/impostors.py), on a rectangle that faces the basin.
-    // A card is lit like the canopy it stands in for; its image carries the
-    // tree's colours and its coverage.
+    // The tree line of the far bank is a set of cards. Each card shows the
+    // side view of one tree variant (tools/blender/impostors.py).
     component CardMaterial: PrincipledMaterial {
         required property string variant
         baseColor: RowingStyle.foliageTint

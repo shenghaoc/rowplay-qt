@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Blender Phase 4: the rowing course dressing. The finish tower, the start
-// jetty, the pontoons, the course bridge, the campus buildings, the wetland
-// boardwalk and hide, the distance boards and the island come from
-// rowing-dressing.blend through build.rs, which generates the declarative
-// DressingScene from the exported meshes and instance tables; this component
-// gives them their Direction C materials, one per material class. Each
-// mesh's primitives are split by class, and the scene passes the classes'
-// materials in the order the GLB lists. Vertex colours carry the authored
-// albedo, the material colour is the scheme's tint, and each furniture
-// instance's colour multiplies in. The structures cast and receive the
-// key light's shadow as the GLB records (High and Ultra only); the
-// furniture casts none.
+// The dressing of the rowing course. build.rs generates DressingScene from
+// rowing-dressing.blend. This component supplies one material for each
+// material class. Vertex colours give the albedo, and the material colour is
+// the tint of the scheme.
+// The shadow roles follow ADR 0016: the generated scene sets them.
 import QtQuick3D
 import RowPlay.Replay
 import RowPlay.ReplayAssets
@@ -56,7 +49,7 @@ Node {
         roughness: 0.7
         specularAmount: 0.2
     }
-    // The island's lawn and beach: the environment's land material.
+    // The lawn and the beach of the island.
     RowingLandMaterial { id: groundMaterial }
 
     DressingScene {
