@@ -2748,15 +2748,13 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 "replay-ghost",
             );
 
-            // The athlete's levels of detail (build.rs): one paused frame,
-            // drawn as the scene sets it up and again with one athlete at
-            // full detail; the difference is what that athlete's levels
-            // save. At the chase camera the athlete, the ghost and the
-            // water's reflection of both all draw coarser meshes, the SkiErg
-            // frame above (its shapes forced, and drawn) among them. The
-            // close-up lens draws the full meshes.
-            // A state whose frame was never drawn logs `failed`: its counts
-            // would be an earlier frame's, so it fails the gate.
+            // The levels of detail of the athlete (build.rs). The walk draws
+            // one paused frame as the scene sets it up, and again with one
+            // athlete at full detail. The difference is what the levels of
+            // that athlete save. At the chase camera the athlete, the ghost
+            // and their reflection draw coarser meshes. The close-up lens
+            // draws the full meshes. A state with no drawn frame logs
+            // `failed` and fails the gate.
             let drawn = |name: &str| -> (u64, u64) {
                 let tag = format!("gate lod {name}: ");
                 let rest = combined

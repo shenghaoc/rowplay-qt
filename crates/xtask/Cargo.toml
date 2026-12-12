@@ -11,19 +11,19 @@ description = "Development tasks for this repository: cargo xtask <task>"
 publish = false
 
 [dependencies]
-# The athlete export is checked as the app reads it before it is kept, and
-# hero-fit poses it as the app does.
+# The export check reads the athlete export as the app reads it. hero-fit
+# poses the athlete as the app does.
 rowplay-core = { workspace = true }
 rowplay-viewmodel = { workspace = true }
-# hero-fit skins the athlete: `utils` is the vertex and morph reader.
+# hero-fit skins the athlete. `utils` is the vertex and morph reader.
 gltf = { workspace = true, features = ["utils"] }
 # The command line: tasks, flags, help and usage errors.
 clap = { workspace = true }
-# launch-check's hermetic data directory.
+# The hermetic data directory of launch-check.
 tempfile = { workspace = true }
 
 [dev-dependencies]
-# Edits the athlete GLB's JSON chunk in the export check's test.
+# The test of the export check edits the JSON chunk of the athlete GLB.
 serde_json = { workspace = true }
 
 [lints]

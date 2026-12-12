@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Headless stack smoke test: launches the app, renders the Quick 3D scene for
-//! a few frames and checks the screenshot has real content.
+//! Headless stack smoke test. It starts the app, renders the Quick 3D scene
+//! for some frames and examines the content of the screenshot.
 //!
-//! Qt Quick 3D needs a real RHI backend, so this test only runs when the
-//! caller opts in with `ROWPLAY_QT_SMOKE=1` and provides a platform that can
-//! create an OpenGL context, for example on Linux:
+//! Qt Quick 3D must have a real RHI backend. Thus the test runs only with
+//! `ROWPLAY_QT_SMOKE=1` and a platform that can create an OpenGL context.
+//! For example, on Linux:
 //!
 //! ```sh
 //! QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
 //!   ROWPLAY_QT_SMOKE=1 xvfb-run -a cargo test -p rowplay-app
 //! ```
 //!
-//! Without the opt-in the test passes trivially and says so.
+//! Without `ROWPLAY_QT_SMOKE` the test passes and prints a skip message.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -38,8 +38,8 @@ fn renders_the_smoke_scene_headlessly() {
     let _ = std::fs::remove_file(&png);
     let _ = std::fs::remove_file(&ppm);
 
-    // Hermetic like the gate: the app opens its log file (issue #172) at
-    // start-up, which must not land in the developer's own log folder.
+    // Hermetic, as the gate is: the app opens its log file at start-up, and
+    // that file must not go to the log folder of the developer.
     let data_dir = std::env::temp_dir().join(format!("rowplay-smoke-data-{}", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_rowplay-app"))
         .env("ROWPLAY_SMOKE_SCREENSHOT", &png)
@@ -77,7 +77,8 @@ fn renders_the_smoke_scene_headlessly() {
         "only {} distinct colours: the 3D scene did not render",
         colours.len()
     );
-    // The sky occupies the top rows: it must read as blue, not the software fallback's flat clear colour.
+    // The top rows show the sky. It must be blue, not the flat clear colour
+    // of the software fallback.
     let top = &pixels[(width * 8 + width / 2) * 3..][..3];
     assert!(top[2] > top[0], "top-centre pixel {top:?} is not sky blue");
     eprintln!(

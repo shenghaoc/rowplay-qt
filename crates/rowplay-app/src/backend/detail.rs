@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `Detail` QML singleton: the selected workout's header, metric strip,
-//! splits/intervals table, targets and stroke-analysis series.
+//! The `Detail` QML singleton: the header, metric strip, table of splits
+//! and intervals, targets and stroke series of the selected workout.
 //!
-//! Every string and series is rendered by `rowplay_viewmodel::{detail,
-//! strokes}` (Studio's statics ported); this adapter only shapes them into
-//! bridge types. Stroke series are flat `[x0,y0,…]` vectors so Qt Graphs
-//! loads them with one `replace` — never point by point.
+//! `rowplay_viewmodel::{detail, strokes}` makes each
+//! string and series. This adapter converts them to bridge types. A stroke
+//! series is a flat `[x0,y0,…]` vector that Qt Graphs loads with one
+//! `replace`.
 
 use qtbridge::QmlElement;
 use qtbridge::qobject;
@@ -22,14 +22,14 @@ use rowplay_viewmodel::strokes::{
 
 use crate::backend::AppState;
 
-/// Studio's dashboard pseudo-selection (`ContentView.dashboardSelectionID`).
+/// The selection id of the dashboard.
 const DASHBOARD_SELECTION: i64 = -1;
 
 /// Backend for the workout-detail screen.
 pub struct DetailBackend {
     selected_workout_id: i64,
     has_selection: bool,
-    // Header.
+    // The header.
     workout_type: String,
     sport_name: String,
     date_text: String,
@@ -40,13 +40,13 @@ pub struct DetailBackend {
     comments: String,
     has_stroke_data: bool,
     header_accessible: String,
-    // Metric strip / splits / targets (read-only JSON arrays).
+    // The metric strip, the splits and the targets, as JSON arrays.
     strip_json: serde_json::Value,
     splits_json: serde_json::Value,
     targets_json: serde_json::Value,
     splits_section_id: String,
     split_column_ids: Vec<String>,
-    // Stroke analysis.
+    // The stroke analysis.
     has_strokes: bool,
     stroke_count: i64,
     split_count: i64,
@@ -64,8 +64,8 @@ pub struct DetailBackend {
     hr_segments_json: serde_json::Value,
     pace_domain_low: f64,
     pace_domain_high: f64,
-    // Pace-axis ticks: the (negated) axis values and their pace labels,
-    // formatted in Rust (never in QML) like the dashboard's pace chart.
+    // The negated values of the pace-axis ticks and their pace labels. Rust
+    // formats the labels.
     pace_axis_values: Vec<f64>,
     pace_axis_labels: Vec<String>,
     split_boundaries: Vec<f64>,
@@ -138,7 +138,7 @@ impl DetailBackend {
         Notify = detail_changed
     );
     qproperty!("sportName", Member = sport_name, Notify = detail_changed);
-    // Locale short date, formatted by the view-model (never in QML).
+    // A short date in the locale format, from the view-model.
     qproperty!("dateText", Member = date_text, Notify = detail_changed);
     qproperty!("timeText", Member = time_text, Notify = detail_changed);
     qproperty!("sourceText", Member = source_text, Notify = detail_changed);
@@ -194,7 +194,7 @@ impl DetailBackend {
         Member = peak_watts_text,
         Notify = detail_changed
     );
-    // Negated mean pace for the chart's average rule (NaN when stroke-less).
+    // The negated mean pace for the average rule. NaN without strokes.
     qproperty!(
         "averagePaceRuleY",
         Member = average_pace_rule_y,
@@ -206,10 +206,10 @@ impl DetailBackend {
         Member = average_watts,
         Notify = detail_changed
     );
-    // Single-scale chart maxima (rate/HR panels).
+    // The maxima of the rate and heart-rate charts.
     qproperty!("rateMax", Member = rate_max, Notify = detail_changed);
     qproperty!("hrMax", Member = hr_max, Notify = detail_changed);
-    // Flat [x0,y0,…] series in chart units (km/mi), downsampled to 500 points.
+    // Flat [x0,y0,…] series in chart units (km or mi), 500 points at most.
     qproperty!("paceSeries", Member = pace_series, Notify = detail_changed);
     qproperty!(
         "powerSeries",
@@ -232,9 +232,8 @@ impl DetailBackend {
         Member = pace_domain_high,
         Notify = detail_changed
     );
-    // Pace tick values (negated seconds per 500 m, spanning the domain) and
-    // their Rust-formatted labels; the stroke pace chart maps its axis ticks
-    // onto these instead of printing the raw negated numbers.
+    // The pace tick values (negated seconds for each 500 m) and their labels.
+    // The stroke pace chart shows these labels at its axis ticks.
     qproperty!(
         "paceAxisValues",
         Member = pace_axis_values,
@@ -259,8 +258,8 @@ impl DetailBackend {
     #[qsignal]
     fn detail_changed(&mut self);
 
-    /// Points the detail screen at a workout; `-1` clears it. QML calls this
-    /// from `Library.selectionChanged` so both singletons stay in step.
+    /// Selects the workout for the detail screen. `-1` clears the selection.
+    /// QML calls this slot from `Library.selectionChanged`.
     #[qslot]
     fn select_workout(&mut self, id: i64) {
         self.selected_workout_id = id;
@@ -268,8 +267,8 @@ impl DetailBackend {
         self.detail_changed();
     }
 
-    /// Re-reads the shared snapshot (after `Library.reload()`) and re-renders
-    /// with the current preferences (after unit/language/timezone changes).
+    /// Reads the shared snapshot again and renders it with the current
+    /// preferences.
     #[qslot]
     fn refresh(&mut self) {
         self.apply_selection();
@@ -365,7 +364,7 @@ impl DetailBackend {
         .unwrap_or_default();
         splits_section_id(detail.workout.is_interval).clone_into(&mut self.splits_section_id);
 
-        // Stroke analysis over the downsampled chart sample (Studio's cache).
+        // The stroke analysis uses the downsampled sample.
         let sampled = downsample_strokes(&detail.strokes, STROKE_CHART_LIMIT);
         let summary = overview(&detail.strokes, &detail.splits);
         self.has_strokes = summary.has_strokes;
@@ -439,7 +438,7 @@ impl DetailBackend {
     }
 }
 
-// Manual registration keeps the `RowPlay` URI (qt-bridges-notes #1).
+// Manual registration keeps the `RowPlay` URI (docs/qt-bridges-notes.md).
 impl QmlElement for DetailBackend {
     const URI: &str = "RowPlay";
     const ELEMENT_NAME: &str = "Detail";

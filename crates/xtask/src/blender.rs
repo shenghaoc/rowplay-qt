@@ -1,24 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Drive the Blender asset pipeline (`tools/blender/`).
+//! Runs the Blender asset pipeline. `tools/blender/README.md` gives the
+//! parts, the Blender search order and the flags of each run.
 //!
-//! `cargo xtask blender <part>` runs Blender in the background with factory
-//! startup and `PYTHONHASHSEED=0`, and with `--python-exit-code 1` so a
-//! Python exception fails the run. `assets` is the whole pack
-//! (`build_all.py`); the other build parts pass `--only <part>`; `athlete`
-//! runs `export_athlete.py` twice into staging, requires the repeat to be
-//! byte-identical and the replay's athlete and solver validation to accept
-//! the staged GLB, and only then replaces the tracked one
-//! (`tools/blender/README.md`, "Phase 5.4 modelled athlete"). The reviewed
-//! source's SHA-256 is the exporter's review gate, so the athlete part takes
-//! it as a required argument and never computes it from the file.
-//!
-//! The pipeline targets Blender 5: any 5.x release, never a named minor or
-//! patch, and never Blender 4 or older. Blender is located through the
-//! `BLENDER` environment variable, then `blender` on `PATH`, then the OS's
-//! standard install locations (Windows: `Blender Foundation\Blender 5*`
-//! under Program Files; macOS:
-//! `/Applications/Blender.app/Contents/MacOS/Blender`); a candidate's
-//! `--version` must report major 5, and nothing finer is checked.
+//! The parts other than `assets` and `athlete` use `--only <part>`. The
+//! `--version` output of a candidate Blender must give major 5.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -29,7 +14,7 @@ use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 
 use crate::util::{self, Result};
 
-/// `cargo xtask blender`'s arguments.
+/// The arguments of `cargo xtask blender`.
 #[derive(clap::Args)]
 pub struct Args {
     #[command(subcommand)]
@@ -49,24 +34,24 @@ enum Part {
     Water,
     /// The environment.
     Environment,
-    /// The far bank's tree line.
+    /// The tree line of the far bank.
     Impostors,
     /// The dressing.
     Dressing,
     /// The sport skies.
     SportSkies,
-    /// Export the reviewed athlete twice into staging and replace the
-    /// tracked GLB only if the repeat is byte-identical and the replay
-    /// accepts it.
+    /// Export the reviewed athlete two times to staging. Replace the tracked
+    /// GLB only if the two exports are identical and the replay accepts it.
     Athlete {
-        /// The reviewed source's SHA-256 (`MANIFEST.json`'s athlete record
-        /// names it). It is a review gate, never computed from the file.
+        /// The SHA-256 of the reviewed source (the athlete record of
+        /// `MANIFEST.json` names it). It is a review gate: the task does not
+        /// compute it from the file.
         #[arg(long, value_name = "SHA")]
         source_sha256: String,
     },
 }
 
-/// The athlete's export, under `assets/replay/authored/`.
+/// The file name of the athlete export in `assets/replay/authored/`.
 const ATHLETE_GLB: &str = "rowplay-athlete.glb";
 
 pub fn run(args: &Args) -> Result<ExitCode> {
@@ -88,9 +73,7 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     run_to_end(&mut command)
 }
 
-/// Validate and export the reviewed athlete (ADR 0021): two staged exports
-/// that must repeat byte for byte, and that the replay accepts, before the
-/// tracked GLB under `assets/replay/authored/` is replaced.
+/// Validates and exports the reviewed athlete (ADR 0021).
 fn athlete(sha: &str) -> Result<ExitCode> {
     let root = util::repo_root();
     let blender = locate()?;
@@ -108,7 +91,7 @@ fn athlete(sha: &str) -> Result<ExitCode> {
         command
             .args(["--", "--source-sha256", sha, "--output"])
             .arg(stage.join(ATHLETE_GLB));
-        // A failed run is the `Err`; the `Ok` code is always success.
+        // A failed run gives the `Err`. The `Ok` code is always success.
         let _ = run_to_end(&mut command)?;
     }
     let read =
@@ -120,8 +103,7 @@ fn athlete(sha: &str) -> Result<ExitCode> {
         )
         .into());
     }
-    // The grips are measured on the equipment the app draws, as `build.rs`
-    // measures them.
+    // Measure the grips as `build.rs` does.
     let shell = read(&root.join("assets/replay/authored/rowing-shell.glb"))?;
     let pole = read(&root.join("assets/replay/authored/ski-pole.glb"))?;
     let rigs = read(&root.join("assets/replay/rowplay-rigs-v3.glb"))?;
@@ -139,9 +121,9 @@ fn athlete(sha: &str) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// The replay's own validation of an exported athlete: it reads, its grips
-/// measure on the drawn equipment (`shell`, `pole`, `rigs`), and the body solver
-/// takes it, the reference strokes' pivots and joint ranges included.
+/// Validates an exported athlete as the replay does: the read, the grip
+/// measurement on the equipment and the body solver, which examines the
+/// pivots of the reference strokes and the joint ranges.
 fn check_athlete(athlete: &[u8], shell: &[u8], pole: &[u8], rigs: &[u8]) -> Result<()> {
     let read = read_athlete(athlete)?;
     let meshes = GripMeshes::read(shell, pole, rigs)?;
@@ -150,7 +132,7 @@ fn check_athlete(athlete: &[u8], shell: &[u8], pole: &[u8], rigs: &[u8]) -> Resu
     Ok(())
 }
 
-/// The invocation every part shares.
+/// Returns the Blender command that all parts share.
 fn pipeline(blender: &Path, root: &Path, script: &str) -> Command {
     let mut command = Command::new(blender);
     command.current_dir(root).env("PYTHONHASHSEED", "0").args([
@@ -175,8 +157,7 @@ fn run_to_end(command: &mut Command) -> Result<ExitCode> {
     }
 }
 
-/// Find a Blender 5 (any 5.x release). A candidate of another major is
-/// rejected, and the error names every place looked.
+/// Finds a Blender 5. The error gives each location examined.
 fn locate() -> Result<PathBuf> {
     if let Some(explicit) = std::env::var_os("BLENDER") {
         let explicit = PathBuf::from(explicit);
@@ -212,8 +193,8 @@ fn locate() -> Result<PathBuf> {
     .into())
 }
 
-/// The OS's standard install locations, newest install first. A location
-/// with nothing to try is reported through `looked` instead.
+/// Returns the standard install locations, newest install first. `looked`
+/// records a location without a candidate.
 fn standard_locations(looked: &mut Vec<String>) -> Vec<PathBuf> {
     if cfg!(target_os = "macos") {
         return vec![PathBuf::from(
@@ -241,8 +222,8 @@ fn standard_locations(looked: &mut Vec<String>) -> Vec<PathBuf> {
                 foundation.join("Blender 5*").display()
             ));
         }
-        // Shorter-then-lexical puts "Blender 5.9" before "Blender 5.10";
-        // reversed, the newest same-prefix install comes first.
+        // Sort by length, then by text, to put "Blender 5.9" before
+        // "Blender 5.10". The reverse puts the newest install first.
         found.sort_by(|a, b| {
             let key = |path: &PathBuf| (path.as_os_str().len(), path.clone());
             key(b).cmp(&key(a))
@@ -252,7 +233,7 @@ fn standard_locations(looked: &mut Vec<String>) -> Vec<PathBuf> {
     Vec::new()
 }
 
-/// The major release of the Blender at `path`, read from `--version`.
+/// Returns the major release of the Blender at `path`.
 fn major_of(path: &Path) -> Result<u32> {
     let output = Command::new(path)
         .arg("--version")
@@ -277,9 +258,9 @@ mod tests {
         std::fs::read(util::repo_root().join("assets/replay").join(path)).expect("a tracked GLB")
     }
 
-    /// The tracked athlete with a full turn added to the first reference
-    /// stroke's left pivot at every sample: the same pose, which two exports
-    /// would repeat byte for byte, outside the hand's range.
+    /// Returns the tracked athlete with a full turn added to the left pivot
+    /// of the first reference stroke. The pose is the same, but the pivot is
+    /// out of the range of the hand.
     fn turned_pivot() -> Vec<u8> {
         let glb = tracked("authored/rowplay-athlete.glb");
         let length = u32::from_le_bytes(glb[12..16].try_into().expect("a chunk length")) as usize;

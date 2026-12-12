@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `Settings` QML singleton: preferences, the keyring token flag and the
-//! picker option lists.
+//! The `Settings` QML singleton: the preferences, the token flag and the
+//! option lists of the pickers.
 //!
-//! Privacy: the Concept2 token is written straight into a `SecretToken` and
-//! the OS keychain; QML only ever sees `hasToken`. The password field's text
-//! arrives as a slot argument and is dropped here — it is never stored in a
-//! QML-readable property, echoed back, or logged.
+//! Privacy: the Concept2 token goes directly into a `SecretToken` and the
+//! OS keychain. QML sees only `hasToken`. No property stores the text of
+//! the password field and no log line shows it.
 //!
-//! Log out (issue #77) deletes what the confirmation promises: every cached
-//! workout with its replay detail and the sync state, then the token
-//! (`rowplay_platform::account`). It runs on a worker thread, because it
-//! first waits for a running sync or live poll to stop; the outcome comes
-//! back like the sync's, over a channel and a `QThreadHandle` poke, with a
-//! QML timer as the safety net while `signingOut` holds.
+//! A log out deletes the cached workouts, the sync state and then the
+//! token (`rowplay_platform::account`). It runs on a worker thread, because
+//! it waits for a sync or a live poll to stop. The result comes back
+//! through a channel, a `QThreadHandle` call and a QML timer.
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -29,20 +26,18 @@ use crate::backend::capture_check::{self, CaptureCheck, Rect, Refusal, parse_ppm
 use crate::backend::gate::{self, GateProfile, GateWalk};
 use crate::backend::{AppState, trace};
 
-/// The replay quality tiers' ids, in the order of the stored index
-/// (`replay_quality`: 0 Low, 1 Medium, 2 High, 3 Ultra). Ids, not labels:
-/// `SettingsScreen.qml` maps each to the web's `replay.quality*` key (#78).
+/// The ids of the replay quality tiers, in the order of the stored index
+/// `replay_quality` (0 Low, 1 Medium, 2 High, 3 Ultra). `SettingsScreen.qml`
+/// gives each id its `replay.quality*` label.
 const QUALITY_IDS: [&str; 4] = ["low", "medium", "high", "ultra"];
 
-/// Backend for the settings screen (Studio's `SettingsView` state).
+/// The backend for the settings screen.
 pub struct SettingsBackend {
     has_token: bool,
-    /// Whether the OS keychain answered its last call; the token row says
-    /// so when it did not (issue #172).
+    /// True if the OS keychain answered its last call (tracked in #172).
     keychain_available: bool,
-    /// The log folder (issue #172) as a native path for the About dialog,
-    /// and as a `file:` URL for `Qt.openUrlExternally`; empty when the app
-    /// keeps no log file (no log folder could be created).
+    /// The log folder as a native path and as a `file:` URL. Empty without a
+    /// log file (tracked in #172).
     log_folder_path: String,
     log_folder_url: String,
     demo_mode_enabled: bool,
@@ -59,71 +54,52 @@ pub struct SettingsBackend {
     timezone_group_starts: Vec<i32>,
     home_timezone_index: i32,
     status_text_id: String,
-    /// Whether `status_text_id` reports a failure (drawn in the alert
-    /// colour) rather than an outcome (the secondary text colour).
+    /// True if `status_text_id` reports a failure, which has the alert colour.
     status_is_error: bool,
-    /// A log out is running: its worker waits for the cache's writers,
-    /// then deletes.
     signing_out: bool,
-    /// The running log out's outcome, sent once by its worker.
+    /// The result of the log out, from its worker.
     sign_out_events: Option<Receiver<SignOutEvent>>,
     gate_mode: bool,
     screenshot_dir: String,
     color_scheme_override: String,
     contrast_override: String,
     sync_mock_mode: bool,
-    /// Comma-separated `Singleton.member` pairs the gate probes (from
-    /// `ROWPLAY_GATE_MEMBER_CHECK`); empty outside the gate.
+    /// The `Singleton.member` pairs that the gate examines
+    /// (`ROWPLAY_GATE_MEMBER_CHECK`).
     gate_member_check: String,
-    /// The quick gate profile (`ROWPLAY_GATE_PROFILE=quick`): the walk stops
-    /// after the first replay capture. The default is the full walk.
+    /// `ROWPLAY_GATE_PROFILE=quick`.
     gate_quick: bool,
-    /// The gate profile's name (`full`, `quick` or `captures`), for the log.
     gate_profile: String,
-    /// The switches that set the walk's step sequence (`gate::next_step`).
     gate_walk: GateWalk,
-    /// The workouts the entry walk opens (`ROWPLAY_GATE_ENTRY`,
-    /// `gate::entry_workouts`); read only by the entry profile.
+    /// The workouts of the entry profile (`gate::entry_workouts`).
     gate_entry_workouts: Vec<i32>,
-    /// URL of the gate's keyboard helper (`ROWPLAY_GATE_KEYS_QML`, set by
-    /// `tests/qml_runtime_gate.rs`): QtTest key events, kept out of the app's
-    /// QML module (issue #143). Empty outside the gate.
+    /// The URL of the keyboard helper of the gate (`ROWPLAY_GATE_KEYS_QML`).
+    /// The helper sends `QtTest` key events and is not in the QML module of
+    /// the application.
     gate_keys_url: String,
-    /// `ROWPLAY_GATE_GRAB=window` (issue #102): the gate saves the shell
-    /// through `QQuickWindow::grabWindow` (QtTest's `grabImage`, in the
-    /// keyboard helper) instead of `grabToImage`. Off outside the gate.
+    /// `ROWPLAY_GATE_GRAB=window`: the gate saves the shell with
+    /// `QQuickWindow::grabWindow`, not `grabToImage` (tracked in #102).
     gate_grab_window: bool,
-    /// `ROWPLAY_GATE_GRAB=swap` (issue #102): the gate issues each grab from
-    /// the next `frameSwapped` instead of its timer's tick. Off outside the
-    /// gate.
+    /// `ROWPLAY_GATE_GRAB=swap`: the gate starts each grab from the next
+    /// `frameSwapped`, not from its timer (tracked in #102).
     gate_grab_on_swap: bool,
-    /// The walk's checks of its replay captures (issue #102).
     capture_check: CaptureCheck,
-    /// Replay quality tier index (0 Low, 1 Medium, 2 High, 3 Ultra).
     quality_index: i32,
-    /// Quality tier ids for the Settings picker, in index order. QML words
-    /// each with the web's locale key (`replay.qualityLow` …), so the ids
-    /// are never shown (#78).
     quality_ids: Vec<String>,
-    /// Bench mode: run 600-tick measurements per sport per tier.
+    /// `ROWPLAY_REPLAY_BENCH`: 600-tick measurements for each sport and tier.
     bench_mode: bool,
-    /// Phase-shot mode: capture catch / mid-drive / finish / mid-recovery
-    /// per sport with the ghost loaded (T8 visual baseline).
+    /// `ROWPLAY_PHASE_SHOTS`: captures of the catch, mid-drive, finish and
+    /// mid-recovery for each sport, with the ghost.
     phase_shots: bool,
-    /// Close-up twins for the phase shots: a second, torso-and-hands
-    /// framing per capture (the wrist/posture judgement shots, T8).
+    /// `ROWPLAY_PHASE_CLOSEUPS`: a second capture of the torso and hands for
+    /// each phase shot.
     phase_closeups: bool,
-    /// The replay-entry trace (`ROWPLAY_REPLAY_TRACE`, issue #67): QML adds
-    /// its log points through `trace` only while this is set.
+    /// `ROWPLAY_REPLAY_TRACE`: QML calls `trace` only while this is true.
     replay_trace: bool,
-    /// Quit after this many rendered frames of the shell (`0` = never).
-    /// Read in every build, unlike the gate hooks: a packaged binary has
-    /// no other way to prove it starts, and an early quit is the one
-    /// override that cannot alter or expose data.
+    /// The number of rendered frames after which the shell quits (0 = no
+    /// quit). All builds read it, because a packaged binary uses it to show
+    /// that it starts.
     exit_after_frames: i32,
-    /// Application version for the Settings screen (`CARGO_PKG_VERSION`).
-    /// A release you cannot identify from inside the app makes every
-    /// future bug report worse (Phase 9, R6.5).
     app_version: String,
 }
 
@@ -157,21 +133,17 @@ impl Default for SettingsBackend {
                 timezone_labels.push(option.label.to_owned());
             }
         }
-        // Index 0 is the "UTC (default)" entry (settings.timezoneUtcDefault in
-        // QML); curated zones start at 1.
+        // Index 0 is the "UTC (default)" entry of QML. The zones start at 1.
         let home_timezone_index = prefs
             .home_timezone
             .as_deref()
             .and_then(|stored| timezone_values.iter().position(|zone| zone == stored))
             .map_or(0, |index| index as i32 + 1);
 
-        // Deliberately plain `env::var`, not `test_env`: the packaged
-        // launch check (tools/package/*) runs the *release* bundle and
-        // needs it to exit on its own. Documented in CONTRIBUTING.md
-        // ("Test and QA hooks"). Loud on
-        // purpose: the probe also engages in any *user* environment where
-        // the variable happens to be set (a leftover from packaging
-        // work), and a mysterious quit must explain itself on stderr.
+        // This is `env::var`, not `test_env`, because the launch check of the
+        // packages (tools/package/) runs the release bundle (CONTRIBUTING.md).
+        // The warning gives the cause of the quit to a user who has the
+        // variable set.
         let exit_after_frames = std::env::var("ROWPLAY_EXIT_AFTER_FRAMES")
             .ok()
             .and_then(|value| value.parse::<i32>().ok())
@@ -212,8 +184,8 @@ impl Default for SettingsBackend {
             status_is_error: false,
             signing_out: false,
             sign_out_events: None,
-            // Debug-only like the other hooks: in a release build this
-            // variable would make the app walk its screens and quit.
+            // Debug builds only. The variable makes the application walk its
+            // screens and quit.
             gate_mode: crate::backend::test_env("ROWPLAY_SMOKE_GATE").is_some(),
             screenshot_dir: std::env::var("ROWPLAY_SMOKE_SCREENSHOT_DIR").unwrap_or_default(),
             color_scheme_override: std::env::var("ROWPLAY_FORCE_COLOR_SCHEME").unwrap_or_default(),
@@ -250,14 +222,13 @@ impl Default for SettingsBackend {
 #[qobject(NoQmlElement, ConvertToCamelCase)]
 impl SettingsBackend {
     qproperty!("hasToken", Member = has_token, Notify = settings_changed);
-    // False while the OS keychain is unusable (issue #172): the token row
+    // False while the OS keychain is not available. Then the token row
     // shows `token.keychainUnavailable`.
     qproperty!(
         "keychainAvailable",
         Member = keychain_available,
         Notify = settings_changed
     );
-    // The log folder for the About dialog (issue #172); "" without one.
     qproperty!("logFolderPath", Member = log_folder_path, Constant);
     qproperty!("logFolderUrl", Member = log_folder_url, Constant);
     qproperty!(
@@ -280,7 +251,7 @@ impl SettingsBackend {
         Member = language_index,
         Notify = settings_changed
     );
-    // The active locale code; `Main.qml` binds `Qt.uiLanguage` to it.
+    // `Main.qml` binds `Qt.uiLanguage` to this locale code.
     qproperty!(
         "languageCode",
         Member = language_code,
@@ -291,110 +262,82 @@ impl SettingsBackend {
     qproperty!("unitLabels", Member = unit_labels, Constant);
     qproperty!("timezoneValues", Member = timezone_values, Constant);
     qproperty!("timezoneLabels", Member = timezone_labels, Constant);
-    // Locale message ids for the three group headers, parallel to
-    // `timezoneGroupStarts`.
+    // The locale message ids of the group headers.
     qproperty!("timezoneGroupIds", Member = timezone_group_ids, Constant);
-    // First option index of each group (one extra entry: the list length).
+    // The first option index of each group, then the length of the list.
     qproperty!(
         "timezoneGroupStarts",
         Member = timezone_group_starts,
         Constant
     );
-    // 0 = UTC default, n+1 = `timezoneValues[n]`.
+    // 0 = the UTC default, n+1 = `timezoneValues[n]`.
     qproperty!(
         "homeTimezoneIndex",
         Member = home_timezone_index,
         Notify = settings_changed
     );
-    // Locale message id of the last token or log-out outcome ("" = none).
+    // A locale message id, or "".
     qproperty!(
         "statusTextId",
         Member = status_text_id,
         Notify = settings_changed
     );
-    // Whether that outcome is a failure (alert colour) or not.
     qproperty!(
         "statusIsError",
         Member = status_is_error,
         Notify = settings_changed
     );
-    // A log out is waiting for a sync or live poll to stop, or deleting.
     qproperty!(
         "signingOut",
         Member = signing_out,
         Notify = settings_changed
     );
-    // True under the CI runtime-error gate (`ROWPLAY_SMOKE_GATE=1`).
+    // `ROWPLAY_SMOKE_GATE=1`.
     qproperty!("gateMode", Member = gate_mode, Constant);
-    // Where the gate saves per-screen PNGs ("" = off).
+    // The directory for the gate PNGs, or "".
     qproperty!("screenshotDir", Member = screenshot_dir, Constant);
-    // Test/CI override for the palette: "", "dark" or "light"
-    // (ROWPLAY_FORCE_COLOR_SCHEME); empty follows the system.
+    // "", "dark" or "light" (ROWPLAY_FORCE_COLOR_SCHEME). "" uses the system.
     qproperty!(
         "colorSchemeOverride",
         Member = color_scheme_override,
         Constant
     );
-    // Test/CI override for the contrast preference: "", "high" or "normal"
-    // (ROWPLAY_FORCE_CONTRAST); empty follows the OS
-    // (QStyleHints::accessibility()->contrastPreference()).
+    // "", "high" or "normal" (ROWPLAY_FORCE_CONTRAST). "" uses the OS.
     qproperty!("contrastOverride", Member = contrast_override, Constant);
-    // True under ROWPLAY_SYNC_MOCK=1: syncs run against the deterministic
-    // MockConcept2Client (demo details) instead of the live Logbook, with no
-    // token required. Lets CI exercise the whole worker-thread sync path.
+    // ROWPLAY_SYNC_MOCK=1: a sync uses the MockConcept2Client and no token.
     qproperty!("syncMockMode", Member = sync_mock_mode, Constant);
-    // The gate's singleton-property checklist (see Main.qml and
-    // crates/rowplay-app/tests/qml_runtime_gate.rs): a missing qtbridge
-    // property reads as `undefined` with no QML error, so the runtime gate
-    // probes every member QML references and fails on any miss.
+    // A qtbridge property that does not exist reads as `undefined` without a
+    // QML error. Thus the gate examines each member that QML uses (Main.qml,
+    // tests/qml_runtime_gate.rs).
     qproperty!("gateMemberCheck", Member = gate_member_check, Constant);
-    // Quick gate profile: shell, languages, member check, mock syncs and one
-    // replay load (CONTRIBUTING.md, "Gate profiles").
     qproperty!("gateQuick", Member = gate_quick, Constant);
     qproperty!("gateProfile", Member = gate_profile, Constant);
-    // The entry profile's workouts, in order (issue #67).
     qproperty!("gateEntryWorkouts", Member = gate_entry_workouts, Constant);
-    // The gate's keyboard helper (tests/qml/GateKeys.qml): real key events
-    // for the date fields' Tab path (issue #143).
+    // tests/qml/GateKeys.qml.
     qproperty!("gateKeysUrl", Member = gate_keys_url, Constant);
-    // The gate's grab path (ROWPLAY_GATE_GRAB=window): QQuickWindow's
-    // grabWindow instead of grabToImage (issue #102).
     qproperty!("gateGrabWindow", Member = gate_grab_window, Constant);
-    // ROWPLAY_GATE_GRAB=swap: each grab waits for the next presented frame.
     qproperty!("gateGrabOnSwap", Member = gate_grab_on_swap, Constant);
-    // Replay quality: 0 Low, 1 Medium, 2 High, 3 Ultra.
     qproperty!(
         "qualityIndex",
         Member = quality_index,
         Notify = settings_changed
     );
-    // The tiers' ids in index order; SettingsScreen.qml words them.
     qproperty!("qualityIds", Member = quality_ids, Constant);
     qproperty!("benchMode", Member = bench_mode, Constant);
-    // Phase-shot mode (ROWPLAY_PHASE_SHOTS): stroke-phase captures per
-    // sport for the T8 visual baseline.
     qproperty!("phaseShots", Member = phase_shots, Constant);
-    // Close-up twins for the phase shots (ROWPLAY_PHASE_CLOSEUPS): each
-    // phase grab also saves a torso-and-hands framing (the wrist/posture
-    // judgement captures; T8).
     qproperty!("phaseCloseups", Member = phase_closeups, Constant);
-    // The replay-entry trace (ROWPLAY_REPLAY_TRACE): read in every build,
-    // it only adds stderr lines (backend::trace).
     qproperty!("replayTrace", Member = replay_trace, Constant);
-    // Packaged-launch probe (ROWPLAY_EXIT_AFTER_FRAMES): Main.qml drives
-    // this many frames, then quits with status 0. Release-safe by design;
-    // see the field comment.
+    // Main.qml renders this number of frames, then quits with status 0.
     qproperty!("exitAfterFrames", Member = exit_after_frames, Constant);
     qproperty!("appVersion", Member = app_version, Constant);
 
-    /// Emitted after any preference or token flag changed.
     #[qsignal]
     fn settings_changed(&mut self);
 
-    /// Emitted when a log out has emptied the workout cache, before
-    /// `settingsChanged`: the shell resets every in-memory copy of the
-    /// account's data (`Main.qml`). A handler may read `Settings` but must
-    /// not call its slots: it is still mutably borrowed while they run.
+    /// Reports that a log out emptied the workout cache, before
+    /// `settingsChanged`. The shell then resets each copy of the account
+    /// data in memory (`Main.qml`). A handler can read `Settings` but must
+    /// not call its slots, because `Settings` is mutably borrowed.
     #[qsignal(qml_name = "accountDataCleared")]
     fn account_data_cleared(&mut self);
 
@@ -437,10 +380,10 @@ impl SettingsBackend {
         self.settings_changed();
     }
 
-    /// The timezone picker's type-to-filter: the picker positions a typed
-    /// filter keeps (0 is the "UTC (default)" entry, whose translated label
-    /// QML passes), in order.
-    // A slot is a method, and qtbridge hands it its arguments owned.
+    /// Returns the picker positions that the typed filter `query` keeps, in
+    /// order. Position 0 is the "UTC (default)" entry, and QML gives its
+    /// translated label.
+    // qtbridge gives a slot owned arguments, and a slot is a method.
     #[allow(clippy::unused_self, clippy::needless_pass_by_value)]
     #[qslot]
     fn timezone_matches(&self, query: String, default_label: String) -> Vec<i32> {
@@ -450,8 +393,8 @@ impl SettingsBackend {
             .collect()
     }
 
-    /// The gate step after `step`, or -1 when the walk quits
-    /// (`gate::next_step`; CONTRIBUTING.md, "Gate profiles").
+    /// Returns the gate step after `step`, or -1 when the walk quits
+    /// (`gate::next_step`).
     #[qslot]
     fn gate_next_step(&self, step: i32) -> i32 {
         u32::try_from(step)
@@ -461,18 +404,15 @@ impl SettingsBackend {
             .unwrap_or(-1)
     }
 
-    /// Checks the replay capture `name` the gate just saved
-    /// (`backend::capture_check`, issue #102) and returns the line the walk
-    /// logs after "gate capture": its measurements, or "REFUSED" and the
-    /// likely cause, also for a capture the check cannot measure. A walk
-    /// leaves a capture unchecked only where Qt Quick 3D draws nothing.
-    /// `sport` is `Replay.sportIndex`, `quick3d` the scene's
-    /// `quick3dFunctional` (Qt Quick renders through QRhi, issue #263), and
-    /// `x`, `y`, `width` and `height` the replay view as fractions of the
-    /// capture.
+    /// Examines the replay capture `name` that the gate saved
+    /// (`backend::capture_check`). Returns the log line: the measurements, or
+    /// "REFUSED" and the probable cause.
+    ///
+    /// `sport` is `Replay.sportIndex`. `quick3d` is the `quick3dFunctional` of
+    /// the scene. `x`, `y`, `width` and `height` give the replay view as
+    /// fractions of the capture.
     #[qslot]
-    // qtbridge passes QML strings to a slot as owned `String`s (bridge notes
-    // #20), and the slot's arguments are QML's call.
+    // qtbridge gives a slot owned `String`s, and QML sets the arguments.
     #[allow(clippy::too_many_arguments, clippy::needless_pass_by_value)]
     fn gate_check_capture(
         &mut self,
@@ -487,9 +427,8 @@ impl SettingsBackend {
         if !self.gate_mode {
             return format!("{name} not checked: the gate is off");
         }
-        // Qt Quick's software path (the offscreen platform, bridge notes
-        // #17) draws no Quick 3D: every replay view is the window colour, by
-        // design rather than defect.
+        // The software path of Qt Quick draws no Quick 3D
+        // (docs/qt-bridges-notes.md).
         if !quick3d {
             return format!("{name} not checked: Qt Quick 3D not functional on this platform");
         }
@@ -503,12 +442,9 @@ impl SettingsBackend {
         )
     }
 
-    /// One replay-entry trace line from QML, on the trace's own clock
-    /// (`backend::trace`). QML reads `replayTrace` first, so an untraced run
-    /// never crosses the bridge for it. It lives here, not on `Replay`,
-    /// because the scene's log points run inside `Replay`'s own slots.
-    // A slot takes an owned String and a receiver it does not read
-    // (qt-bridges-notes #20).
+    /// Writes one trace line from QML (`backend::trace`). The slot is not on
+    /// `Replay`, because the log points of the scene run in `Replay` slots.
+    // qtbridge gives a slot owned arguments, and a slot is a method.
     #[allow(clippy::unused_self, clippy::needless_pass_by_value)]
     #[qslot]
     fn trace(&self, event: String, detail: String) {
@@ -528,9 +464,8 @@ impl SettingsBackend {
         self.settings_changed();
     }
 
-    /// Stores the token in the OS keychain. The raw string exists only as
-    // this slot's argument; it is dropped here and never echoed back,
-    /// logged or exposed as a property.
+    /// Stores the token in the OS keychain. The raw string is only this
+    /// argument. No property or log line shows it.
     #[qslot]
     fn save_token(&mut self, raw: String) {
         let state = AppState::get();
@@ -542,36 +477,31 @@ impl SettingsBackend {
                 match saved {
                     Ok(()) => {
                         self.has_token = state.refresh_has_token();
-                        // The web shows no "saved" toast: the header switching
-                        // to the Log-out control is the confirmation. Same here.
+                        // Log out is the confirmation.
                         String::new()
                     }
-                    // The keychain failed, not the token: the row's
-                    // keychain notice says so (issue #172).
+                    // The keychain failed, not the token. The row shows the
+                    // keychain notice (tracked in #172).
                     Err(TokenStoreError::Unavailable(_)) => String::new(),
                     Err(TokenStoreError::Invalid(_)) => "token.rejected".to_owned(),
                 }
             }
         };
-        drop(raw); // the slot argument is the only Rust-side copy; consume it
+        drop(raw); // The only copy of the token text in Rust.
         self.status_is_error = !outcome.is_empty();
         self.status_text_id = outcome;
         self.keychain_available = state.keychain_available();
         self.settings_changed();
     }
 
-    /// Log out, as the confirmation says (web `settings.deleteConfirm`):
-    /// cancel a running sync or live poll and wait for it, delete every
-    /// cached workout with its replay detail and the sync state, then remove
-    /// the token. `signingOut` holds until the outcome is back on this
-    /// thread; `pumpEvents` reports it.
+    /// Starts the log out. `signingOut` is true until `pumpEvents` reports the
+    /// result on this thread.
     ///
-    /// The sign-out begins here, on the Qt thread, where the workers take
-    /// their leases: from this call on no sync or poll can start, and every
-    /// running one is told to stop. Only the waiting and deleting run on the
-    /// worker. The begun [`SignOut`] comes back with the outcome and keeps
-    /// refusing leases until `pumpEvents` has it: a live poll falling due
-    /// before the outcome is applied cannot write into the emptied cache.
+    /// The log out starts on the Qt thread, where the workers get their
+    /// leases. From this call, no sync or poll can start. The worker only
+    /// waits and deletes. The [`SignOut`] comes back with the result and
+    /// refuses leases until `pumpEvents` has it, thus no live poll can write
+    /// into the empty cache.
     #[qslot]
     fn log_out(&mut self) {
         let state = AppState::get();
@@ -594,20 +524,16 @@ impl SettingsBackend {
             .name("rowplay-sign-out".to_owned())
             .spawn(move || {
                 run_sign_out(sign_out, cache.as_ref(), tokens.as_ref(), &sender);
-                // `invoke_mut` aborts if this backend is mutably borrowed when
-                // the closure runs, which needs a nested event loop inside a
-                // `SettingsBackend` slot. None spins one: the same reasoning
-                // as `sync::poke`, and the handlers of the signals
-                // `pump_events` emits spin none either.
+                // `invoke_mut` aborts if this backend is mutably borrowed.
+                // Only a nested event loop in a `SettingsBackend` slot can
+                // cause that, and no code runs one (see `sync::poke`).
                 invoker.invoke_mut(SettingsBackend::pump_events);
             })
             .expect("spawn the sign-out worker");
     }
 
-    /// Reports a finished log out: the token flag, the outcome line and, when
-    /// the cache was emptied, `accountDataCleared`. Called through the
-    /// worker's poke and, as a safety net, by a QML timer while
-    /// `signingOut`.
+    /// Reports the end of a log out: the token flag, the status line and, if
+    /// the cache is empty, `accountDataCleared`.
     #[qslot]
     fn pump_events(&mut self) {
         let Some(receiver) = self.sign_out_events.take() else {
@@ -619,27 +545,24 @@ impl SettingsBackend {
                 self.sign_out_events = Some(receiver);
                 return;
             }
-            // The worker ended without an outcome (it panicked). Whether it
-            // deleted anything is unknown, so the in-memory copies are
-            // reset all the same: they re-read the cache, whatever it holds.
+            // The worker ended without a result (a panic). Reset the copies in
+            // memory, which read the cache again.
             Err(std::sync::mpsc::TryRecvError::Disconnected) => (None, None),
         };
-        // New syncs and polls may start again. They start on this thread, so
-        // none can run before the resets below (`accountDataCleared`'s
-        // handlers run inside this call); ending the sign-out first lets
-        // `Sync.refresh`, on `settingsChanged`, offer syncing again.
+        // Syncs and polls can start again, but none runs before the resets
+        // below. The drop comes first, so that `Sync.refresh` offers a sync on
+        // `settingsChanged`.
         drop(sign_out);
         let state = AppState::get();
         self.signing_out = false;
         self.has_token = state.refresh_has_token();
-        // The keychain notice follows the token removal, as it follows a
-        // save (issue #172): a locked keychain that kept the token says so.
+        // The keychain notice also shows a failed token removal.
         if let Some(Err(SignOutError::Token(error))) = &outcome {
             state.note_keychain::<()>(&Err(error.clone()));
         }
         self.keychain_available = state.keychain_available();
         let cache_cleared = match &outcome {
-            // The web's answers: done, or demo mode's "nothing was stored".
+            // Done, or "nothing was stored" in demo mode.
             Some(Ok(signed_out)) => {
                 let id = if signed_out.had_account_data() {
                     "settings.deleteDone"
@@ -649,9 +572,7 @@ impl SettingsBackend {
                 self.set_status(id, false);
                 true
             }
-            // One failure line for the whole action, as the web's toast had:
-            // the Log out control stays (the token does), and running it
-            // again finishes the job.
+            // Log out stays, and a second log out completes the work.
             Some(Err(error)) => {
                 logger("settings").warn("log out stopped part-way:", &[error]);
                 self.set_status("settings.deleteFailed", true);
@@ -680,7 +601,7 @@ impl SettingsBackend {
 }
 
 impl SettingsBackend {
-    /// The active distance unit, for other backends (4b detail formatting).
+    /// Returns the active distance unit.
     #[allow(dead_code)]
     #[must_use]
     pub fn unit(&self) -> DistanceUnit {
@@ -702,9 +623,8 @@ impl SettingsBackend {
     }
 }
 
-/// The log folder as a native path and as an encoded `file:` URL (Qt's
-/// `QUrl::fromLocalFile`, so spaces, `%` and non-ASCII names survive), or
-/// two empty strings when no log file is open.
+/// Returns the log folder as a native path and as an encoded `file:` URL
+/// (`QUrl::fromLocalFile`), or two empty strings without a log file.
 fn log_folder() -> (String, String) {
     let Some(folder) = rowplay_platform::logging::log_file_path()
         .as_deref()
@@ -719,16 +639,12 @@ fn log_folder() -> (String, String) {
     (path, url)
 }
 
-/// What the sign-out worker sends back: the outcome, and the begun sign-out,
+/// The message from the sign-out worker: the result, and the sign-out,
 /// which refuses new writers until `pumpEvents` drops it.
 type SignOutEvent = (Result<SignedOut, SignOutError>, SignOut);
 
-/// The sign-out worker's job: wait for the writers, delete, remove the token,
-/// then send the outcome back with the sign-out still refusing writers. A
-/// live poll that falls due before `pumpEvents` applies the outcome cannot
-/// write into the emptied cache, even with the token still stored after a
-/// failed removal. Were the receiver gone, dropping the sign-out here ends
-/// the refusal.
+/// Runs the log out on the worker and sends the result with the sign-out,
+/// which continues to refuse writers until `pumpEvents` drops it.
 fn run_sign_out(
     sign_out: SignOut,
     cache: &dyn WorkoutCache,
@@ -739,8 +655,8 @@ fn run_sign_out(
     let _ = sender.send((outcome, sign_out));
 }
 
-// qtbridge derives the module URI from the Cargo package name; the manual
-// impl keeps the QML-facing name `RowPlay` (qt-bridges-notes #1).
+// qtbridge makes the module URI from the Cargo package name. The manual
+// impl keeps the QML name `RowPlay` (docs/qt-bridges-notes.md).
 impl QmlElement for SettingsBackend {
     const URI: &str = "RowPlay";
     const ELEMENT_NAME: &str = "Settings";
@@ -749,8 +665,8 @@ impl QmlElement for SettingsBackend {
     const IS_SINGLETON: bool = true;
 }
 
-/// Whether `ROWPLAY_GATE_GRAB` names `option` (issue #102). It takes a
-/// comma-separated list: `window`, `swap` or `window,swap`.
+/// Returns true if `ROWPLAY_GATE_GRAB` contains `option`. The value is a
+/// list with commas: `window`, `swap` or `window,swap`.
 fn grab_option(option: &str) -> bool {
     crate::backend::test_env("ROWPLAY_GATE_GRAB")
         .is_some_and(|value| grab_options_name(&value, option))
@@ -760,13 +676,9 @@ fn grab_options_name(value: &str, option: &str) -> bool {
     value.split(',').any(|part| part.trim() == option)
 }
 
-/// Whether the PNG at `path` has alpha 0 in every sampled pixel (one in
-/// eight in each direction); false when it cannot be read or has no alpha.
-/// The PPM twin cannot tell: Qt writes a transparent pixel there as black.
-/// Checks the replay capture saved as `base`'s PNG and PPM, whose replay
-/// view is `view` (x, y, width and height as fractions of the capture).
-/// Called only where Quick 3D draws, so a capture the check cannot measure
-/// is refused too: a fully transparent PNG as such, even without its PPM.
+/// Examines the replay capture that `base` gives as a PNG and a PPM. `view`
+/// gives the replay view (x, y, width, height) as fractions of the capture.
+/// The function refuses a capture that it cannot measure.
 fn check_saved_capture(
     check: &mut CaptureCheck,
     name: &str,
@@ -796,6 +708,9 @@ fn check_saved_capture(
     check.assess(name, sport, &image, rect, transparent)
 }
 
+/// Returns true if the PNG at `path` has alpha 0 in each sampled pixel.
+/// The PPM cannot show this, because Qt writes a transparent pixel there as
+/// black.
 fn png_fully_transparent(path: &std::path::Path) -> bool {
     let Some(image) = std::fs::read(path)
         .ok()
@@ -806,8 +721,8 @@ fn png_fully_transparent(path: &std::path::Path) -> bool {
     image_fully_transparent(&image)
 }
 
-/// Whether every sampled pixel of `image` has alpha 0; an opaque capture
-/// answers on its first pixel.
+/// Returns true if each sampled pixel of `image` has alpha 0. The sample
+/// is one pixel of eight in each direction.
 fn image_fully_transparent(image: &cxx_qt_lib::QImage) -> bool {
     image.has_alpha_channel()
         && (0..image.height()).step_by(8).all(|y| {
@@ -836,7 +751,7 @@ mod tests {
         CaptureCheck, check_saved_capture, grab_options_name, image_fully_transparent, run_sign_out,
     };
 
-    /// A token store whose clear fails (a locked keychain, say).
+    /// A token store whose clear fails, as with a locked keychain.
     #[derive(Default)]
     struct StuckTokenStore(InMemoryTokenStore);
 
@@ -852,12 +767,9 @@ mod tests {
         }
     }
 
-    /// The token removal fails, so the account is still signed in with an
-    /// emptied cache, and a live poll falls due after the worker has
-    /// finished but before `pumpEvents` has applied the outcome. The poll
-    /// starts the way the backend starts one (`tick` skips while a log out
-    /// runs, `start_poll_worker` needs a lease), and must not write. When the
-    /// worker ended the sign-out itself, this poll imported every workout.
+    /// The token removal fails, thus the account stays signed in with an
+    /// empty cache. A live poll that becomes due before `pumpEvents` applies
+    /// the result must not write.
     #[test]
     fn a_live_poll_due_before_the_outcome_is_applied_writes_nothing() {
         let writers = AccountWriters::new();
@@ -886,7 +798,7 @@ mod tests {
             "a poll wrote into the emptied cache before the outcome was applied"
         );
 
-        // What `pumpEvents` does: apply the outcome, then end the sign-out.
+        // `pumpEvents` applies the result, then ends the sign-out.
         let (outcome, sign_out) = receiver.try_recv().expect("the outcome");
         assert!(matches!(outcome, Err(SignOutError::Token(_))));
         drop(sign_out);
@@ -896,7 +808,7 @@ mod tests {
         );
     }
 
-    /// `ROWPLAY_GATE_GRAB` is a list of options, and only whole names count.
+    /// `ROWPLAY_GATE_GRAB` is a list of options, and only full names match.
     #[test]
     fn the_grab_options_are_a_list_of_whole_names() {
         assert!(grab_options_name("window", "window"));
@@ -913,8 +825,8 @@ mod tests {
         image
     }
 
-    /// The issue #102 grabs: alpha 0 everywhere is refused, an opaque or a
-    /// partly transparent grab is not, and a format without alpha never is.
+    /// A grab with alpha 0 in each pixel is refused. An opaque grab, a
+    /// partly transparent grab and a format without alpha are not.
     #[test]
     fn a_fully_transparent_grab_is_told_from_an_opaque_one() {
         let clear = QColor::from_rgba(0, 0, 0, 0);
@@ -935,15 +847,14 @@ mod tests {
         )));
     }
 
-    /// A 1 × 1 PNG whose only pixel has alpha 0.
+    /// A 1 × 1 PNG whose pixel has alpha 0.
     const TRANSPARENT_PNG: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\
         \x44\x52\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\
         \x0b\x49\x44\x41\x54\x78\x9c\x63\x60\x00\x02\x00\x00\x05\x00\x01\x7a\x5e\xab\x3f\x00\x00\
         \x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
 
-    /// Where Quick 3D draws, a replay capture the check cannot measure is
-    /// refused, never passed unchecked (issue #102); a transparent PNG is
-    /// refused as such even without its PPM.
+    /// A capture that the check cannot measure is refused. A transparent PNG
+    /// is refused also without its PPM.
     #[test]
     fn a_capture_the_check_cannot_measure_is_refused() {
         let dir =

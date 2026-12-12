@@ -1,30 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! rowplay-qt desktop application entry point.
+//! The entry point of the rowplay-qt desktop application.
 //!
-//! Registers the `RowPlay` QML singletons (Library, Detail, Settings, Sync,
-//! Live, Replay — thin adapters over `rowplay-viewmodel` and
-//! `rowplay-platform`), mounts the QML module and the compiled translations,
-//! and shows the app shell. The Phase 0 smoke window stays available for the
-//! stack screenshot test (`ROWPLAY_SMOKE_SCREENSHOT` /
-//! `ROWPLAY_SMOKE_EXIT_AFTER_FRAMES`).
-//!
-//! Before anything else it opens the log file (issue #172,
-//! `rowplay_platform::logging`): a release build started from a desktop
-//! launcher has nowhere visible for stderr.
+//! It registers the `RowPlay` QML singletons, mounts the QML module and the
+//! compiled translations, and shows the app shell. The smoke window is for
+//! the stack screenshot test (`ROWPLAY_SMOKE_SCREENSHOT`,
+//! `ROWPLAY_SMOKE_EXIT_AFTER_FRAMES`). It opens the log file first, because
+//! a release build from a desktop launcher shows no stderr.
 
 #![forbid(unsafe_code)]
-// Windows (#83): link the release binary for the GUI subsystem, so starting
-// it from Explorer, a shortcut or the installer opens no console window
-// beside the app (closing that console also ended the app). Debug builds,
-// and the release gate built with debug assertions, stay console programs
-// so their logs reach the terminal. A GUI-subsystem process started from a
-// terminal prints nothing there; started with redirected handles (the
-// launch check, `subprocess`), its stdout and stderr still reach the pipes.
+// Windows: link the release binary for the GUI subsystem, thus a start from
+// Explorer opens no console window. Debug builds, and the release gate with
+// debug assertions, are console programs, thus their logs go to the terminal.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod backend;
-// The macOS application menu's titles: compiled into the catalogues by
-// `build.rs`, so the binary itself never reads the table.
+// `build.rs` compiles this table into the catalogues. The binary does not
+// read it.
 #[cfg(test)]
 mod macos_app_menu;
 mod replay;
@@ -36,50 +27,39 @@ use qtbridge::QApp;
 use rowplay_platform::logging::{self, StderrEcho};
 use rowplay_platform::paths;
 
-/// The freedesktop application ID: the desktop entry's file name without
-/// `.desktop`, the AppStream component ID and the macOS bundle identifier
-/// (`packaging/`). ADR 0018. Read at run time on Linux only; the tests pin
-/// it to `packaging/` on every platform.
+/// The freedesktop application ID (ADR 0018): the name of the desktop entry,
+/// the AppStream component ID and the macOS bundle identifier
+/// (`packaging/`). Only Linux reads it at run time.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const APP_ID: &str = "io.github.shenghaoc.rowplay";
 
-/// The `qml/` tree, compiled to a binary Qt resource by `build.rs`.
+/// The `qml/` tree. `build.rs` compiles it to a binary Qt resource.
 static RESOURCES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rowplay.rcc"));
-/// The `i18n/` catalogues, compiled by `build.rs` with `lrelease` to
-/// `:/qt/qml/RowPlay/i18n/qml_<lang>.qm`, where `QQmlApplicationEngine`
-/// picks them up when `Qt.uiLanguage` changes, and Qt's own
-/// `qtbase_<lang>.qm` beside them, which each `qml_<lang>.qm` depends on
-/// (the macOS application menu's titles, #80: `macos_app_menu`).
+/// The `i18n/` catalogues, compiled with `lrelease` to
+/// `:/qt/qml/RowPlay/i18n/qml_<lang>.qm`, and the `qtbase_<lang>.qm` on
+/// which each one depends (`macos_app_menu`).
 static I18N_RESOURCES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rowplay_i18n.rcc"));
-/// The balsam-converted replay packs (Phase 5a): the generated
-/// `RowPlay.ReplayAssets` module with the rig and athlete components and
-/// their meshes. See `build.rs` for why the scene loads through balsam
-/// instead of `RuntimeLoader`.
+/// The generated `RowPlay.ReplayAssets` module: the rig and athlete
+/// components that balsam converts, and their meshes.
 static REPLAY_RESOURCES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rowplay_replay.rcc"));
-/// The venue surface textures (Phase 6b): the Poly Haven set derivatives and
-/// the bake's procedural maps, under `/qt/qml/RowPlay/Environments/…`. Bound
-/// to venue materials only at High and Ultra (the environments README tiers).
+/// The venue surface textures under `/qt/qml/RowPlay/Environments/…`. Venue
+/// materials use them only at High and Ultra.
 static ENVIRONMENT_RESOURCES: &[u8] =
     include_bytes!(concat!(env!("OUT_DIR"), "/rowplay_environments.rcc"));
 
-/// Names the desktop entry that launches this process (ADR 0018). Without it
-/// Qt falls back to the executable's name: the Wayland `app_id` and X11's
-/// `_KDE_NET_WM_DESKTOP_FILE` / `_GTK_APPLICATION_ID` read `rowplay-qt`
-/// (`rowplay-app` under Cargo), which names no desktop entry, so a task
-/// manager or dock has to guess which launcher, icon and pin a window
-/// belongs to. Qt reads the name when it creates a window, so it is set
-/// before any QML loads. Linux only: macOS takes the identity from the
-/// bundle's `Info.plist` and Windows from the executable, and neither
-/// platform reads this value.
+/// Sets the name of the desktop entry that starts this process (ADR 0018).
+/// Without it, Qt gives the name of the executable as the Wayland `app_id`
+/// and the X11 desktop-file properties, and a dock cannot find the launcher
+/// of a window. Qt reads the name when it creates a window, thus set it
+/// before QML loads. Linux only.
 fn set_desktop_identity() {
     #[cfg(target_os = "linux")]
     cxx_qt_lib::QGuiApplication::set_desktop_file_name(&cxx_qt_lib::QString::from(APP_ID));
 }
 
-/// Opens the log file and records the start (issue #172). Debug builds also
-/// print every line to the terminal; a release build prints only while
-/// stderr is one, so a desktop launch writes the file alone. Without a log
-/// folder (no home directory, a read-only disk) lines stay on stderr.
+/// Opens the log file and records the start. A debug build also prints each
+/// line to the terminal. If no log folder is available, the lines go to
+/// stderr only.
 fn start_logging() {
     let log = logging::logger("app");
     let echo = if cfg!(debug_assertions) {
@@ -107,8 +87,7 @@ fn start_logging() {
     );
 }
 
-/// Records a panic in the log file before the default hook prints it to
-/// stderr: a release build's panic would otherwise leave no trace at all.
+/// Records a panic in the log file before the default hook prints it.
 fn install_panic_hook() {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -118,13 +97,12 @@ fn install_panic_hook() {
 }
 
 fn main() -> ExitCode {
-    // The replay-entry trace's clock starts here (ROWPLAY_REPLAY_TRACE).
     backend::trace::start();
     start_logging();
     let mut app = QApp::new();
     app.application_name("rowplay-qt");
     set_desktop_identity();
-    // The registered data must outlive the application: a `static` guarantees that.
+    // The registered data must outlive the application, thus it is `static`.
     assert!(
         qtbridge::qresource::register_bytes(RESOURCES),
         "failed to register the QML resource bundle"
@@ -142,8 +120,6 @@ fn main() -> ExitCode {
         "failed to register the environment texture bundle"
     );
 
-    // The Phase 0 smoke scene keeps its own window so the stack screenshot
-    // test exercises the same QML it always has.
     let smoke_scene = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT").is_some()
         || std::env::var_os("ROWPLAY_SMOKE_EXIT_AFTER_FRAMES").is_some();
     let root = if smoke_scene {
@@ -164,8 +140,7 @@ fn main() -> ExitCode {
     backend::trace::mark("app.qml-loaded", "");
     let code = app.run();
     logging::logger("app").info("rowplay-qt exited with status", &[&code]);
-    // Issue #102: a gate walk that refused a 3D capture ran to its end, but
-    // it fails; the walk's "gate capture REFUSED" lines say why.
+    // A gate walk that refused a 3D capture fails after it runs to its end.
     let refused = backend::capture_check::refused_in_process();
     if code == 0 && refused > 0 {
         eprintln!(
@@ -188,8 +163,8 @@ mod tests {
             .unwrap_or_else(|error| panic!("read packaging/{path}: {error}"))
     }
 
-    /// The name Qt hands the window system must name the desktop entry the
-    /// AppImage ships, the AppStream component and the macOS bundle.
+    /// The application ID is the name in the desktop entry, the AppStream
+    /// component and the macOS bundle.
     #[test]
     fn the_desktop_identity_matches_the_packaging() {
         let desktop = packaging(&format!("linux/{APP_ID}.desktop"));
@@ -205,8 +180,7 @@ mod tests {
         assert!(packaging("macos/Info.plist").contains(&format!("<string>{APP_ID}</string>")));
     }
 
-    /// Every generated web catalogue has a row, and every row a catalogue:
-    /// `build.rs` refuses to build otherwise, and this names the gap first.
+    /// Each generated web catalogue has a row, and each row has a catalogue.
     #[test]
     fn every_ui_language_has_a_row() {
         let i18n = concat!(env!("CARGO_MANIFEST_DIR"), "/../../i18n");
@@ -226,8 +200,7 @@ mod tests {
         assert_eq!(languages, rows);
     }
 
-    /// A title ends in the ellipsis character, as macOS writes it, never in
-    /// three full stops (Qt's own source string).
+    /// A title ends in the ellipsis character, not in three full stops.
     #[test]
     fn settings_titles_end_in_an_ellipsis() {
         for entry in &APP_MENU {
@@ -240,8 +213,8 @@ mod tests {
         }
     }
 
-    /// The generated source names the dependency and the override, and the
-    /// English one pins every application-menu title.
+    /// The generated source contains the dependency and the Settings title.
+    /// The English source contains each application-menu title.
     #[test]
     fn the_catalogue_source_names_the_dependency_and_the_titles() {
         let german = catalogue_ts(&APP_MENU[0]);

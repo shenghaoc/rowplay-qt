@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `Library` QML singleton: workout set, list query, sidebar list model,
-//! dashboard bundle, selection and the detail-column navigation state.
+//! The `Library` QML singleton: the workout set, the list query, the sidebar
+//! list model, the dashboard data, the selection and the navigation state.
 //!
-//! The sidebar list is a qtbridge `QListModel` (`Base = QListModel`): one
-//! `SidebarRowItem` per visible row, bulk-swapped through `reset()` so a
-//! 5,000-workout library re-filters without per-row QObjects (Phase 4 ground
-//! rule 4). All display strings and derivations come from
-//! `rowplay_viewmodel`; this adapter only shapes them into bridge types.
+//! The sidebar list is a qtbridge `QListModel` with one `SidebarRowItem`
+//! for each visible row. `reset()` replaces all rows, thus a large library
+//! needs no QObject for each row. `rowplay_viewmodel` makes all display
+//! strings.
 
 use std::collections::BTreeSet;
 
@@ -32,45 +31,44 @@ use rowplay_viewmodel::nav::{DetailNavigationState, ReplayUnavailability};
 
 use crate::backend::{AppState, trace};
 
-/// Studio's dashboard pseudo-selection (`ContentView.dashboardSelectionID`).
+/// The selection id of the dashboard.
 const DASHBOARD_SELECTION: i64 = -1;
 
-/// One sidebar row as the `ListView` sees it. Field names are the QML role
-/// names (the `QModelItem` derive uses them verbatim).
+/// One sidebar row. The field names are the QML role names.
 #[derive(Clone, Default, QModelItem)]
 pub struct SidebarRowItem {
-    /// Concept2 result id.
+    /// The Concept2 result id.
     pub workout_id: i64,
-    /// Row title (logbook workout type, else sport name).
+    /// The workout type of the logbook, or the sport name.
     pub title: String,
-    /// Locale short date.
+    /// The short date in the locale format.
     pub date_text: String,
-    /// Monitor-local time of day.
+    /// The time of day at the monitor.
     pub time_text: String,
-    /// Distance in the preferred unit.
+    /// The distance in the preferred unit.
     pub distance_text: String,
-    /// Pace.
+    /// The pace.
     pub pace_text: String,
-    /// Machine key (`rower` / `skierg` / `bike`).
+    /// The machine key (`rower`, `skierg` or `bike`).
     pub sport_key: String,
-    /// Sport display name (trademark, untranslated).
+    /// The sport name (a trademark, not translated).
     pub sport_name: String,
-    /// Personal-best badge.
+    /// True for a personal best.
     pub is_pb: bool,
-    /// `YYYY-MM-DD` day key.
+    /// The `YYYY-MM-DD` day key.
     pub section: String,
-    /// Locale day header, populated on every row for QML grouping.
+    /// The day header, on each row for the QML sections.
     pub section_text: String,
-    /// First row of its day section.
+    /// True for the first row of a day section.
     pub is_section_start: bool,
-    /// Screen-reader text.
+    /// The text for a screen reader.
     pub accessible_text: String,
 }
 
-/// Backend for the library sidebar, dashboard data and shell navigation.
+/// The backend for the library sidebar, the dashboard data and the shell
+/// navigation.
 pub struct LibraryBackend {
     details: Vec<WorkoutDetail>,
-    /// Summary rows parallel to `details` (cheap clones) for the query engine.
     summaries: Vec<Workout>,
     query: WorkoutListQuery,
     pb_ids: BTreeSet<i64>,
@@ -80,8 +78,7 @@ pub struct LibraryBackend {
     filtered_count: i64,
     total_count: i64,
     is_demo_library: bool,
-    /// The library came from the cache, which holds at least one workout:
-    /// account data that a log out deletes, with or without a token.
+    /// True if the library came from a cache that holds a workout.
     has_cached_workouts: bool,
     is_empty: bool,
     cache_error: String,
@@ -90,13 +87,12 @@ pub struct LibraryBackend {
     search_text: String,
     date_from: String,
     date_to: String,
-    /// Today in the home timezone as a day key: the date fields' example of
-    /// the form they accept.
+    /// Today as a day key in the home timezone. The date fields show it as
+    /// an example.
     day_key_example: String,
     sort_field_index: i32,
     sort_ascending: bool,
     sort_field_ids: Vec<String>,
-    // Dashboard bundle (Studio's library.filtered* properties).
     tiles_json: serde_json::Value,
     pb_cards_json: serde_json::Value,
     sport_bar_labels: Vec<String>,
@@ -109,12 +105,11 @@ pub struct LibraryBackend {
     pace_axis_labels: Vec<String>,
     distance_axis: String,
     pace_sport_name: String,
-    // Navigation.
     is_replay_presented: bool,
     replay_workout_id: i64,
-    /// Why a replay request was refused: 0 = none, 1 = library loading,
-    /// 2 = no selection, 3 = no stroke data, 4 = already presented
-    /// (`ReplayUnavailability` as an int for the bridge).
+    /// The reason for a refused replay request, as an int of
+    /// `ReplayUnavailability`: 0 = none, 1 = library loading, 2 = no
+    /// selection, 3 = no stroke data, 4 = already presented.
     replay_block_reason: i32,
 }
 
@@ -172,9 +167,6 @@ impl Default for LibraryBackend {
     }
 }
 
-/// The list-model half: `rows` is swapped wholesale in `rebuild`, then
-/// `reset()` tells the view (the macro-generated `QListModelBase::reset`
-/// wraps `reset_unnotified` in begin/endResetModel).
 impl QListModel for LibraryBackend {
     type Item = SidebarRowItem;
 
@@ -187,7 +179,7 @@ impl QListModel for LibraryBackend {
     }
 
     fn reset_unnotified(&mut self) {
-        // `rebuild` already swapped the data; nothing left to do.
+        // `rebuild` replaced the data.
     }
 }
 
@@ -209,20 +201,18 @@ impl LibraryBackend {
         Member = is_demo_library,
         Notify = library_changed
     );
-    // The cache holds workouts. Settings offers to delete them even without
-    // a token (issue #188): the keychain can lose the token and keep none.
+    // Settings offers to delete the cached workouts also without a token,
+    // because the keychain can lose the token.
     qproperty!(
         "hasCachedWorkouts",
         Member = has_cached_workouts,
         Notify = library_changed
     );
-    // No workouts at all; the shell shows the empty state when this is true
-    // *and* demo mode is off (Studio's `library.isEmpty && !demoModeEnabled`).
+    // The shell shows the empty state if this is true and demo mode is off.
     qproperty!("isEmpty", Member = is_empty, Notify = library_changed);
-    // Redacted cache failure text ("" when healthy); never silently demo.
+    // The redacted text of a cache failure, or "". No fallback to demo data.
     qproperty!("cacheError", Member = cache_error, Notify = library_changed);
-    // Sport display names (trademark terms, untranslated); index 0 of the
-    // picker is the localised "All" entry, which QML prepends.
+    // QML adds the localised "All" entry at index 0 of the picker.
     qproperty!("sportNames", Member = sport_names, Constant);
     qproperty!(
         "sportFilterIndex",
@@ -247,7 +237,7 @@ impl LibraryBackend {
         Member = sort_ascending,
         Notify = library_changed
     );
-    // Locale ids for the sort menu (web `workoutList.sort*`).
+    // The locale ids for the sort menu.
     qproperty!("sortFieldIds", Member = sort_field_ids, Constant);
     qproperty!("tilesJson", Member = tiles_json, Notify = library_changed);
     qproperty!(
@@ -265,9 +255,9 @@ impl LibraryBackend {
         Member = sport_bar_values,
         Notify = library_changed
     );
-    // Flat [x0,y0,x1,y1,…] pace series for Qt Graphs `replace`.
+    // A flat [x0,y0,x1,y1,…] pace series for the `replace` of Qt Graphs.
     qproperty!("paceSeries", Member = pace_series, Notify = library_changed);
-    // Locale short date per pace point (x-axis tick labels).
+    // One short date for each pace point, for the x-axis tick labels.
     qproperty!(
         "paceDateTexts",
         Member = pace_date_texts,
@@ -293,7 +283,7 @@ impl LibraryBackend {
         Member = pace_axis_labels,
         Notify = library_changed
     );
-    // Unit symbol for the distance axes ("km" / "mi").
+    // The unit symbol for the distance axes ("km" or "mi").
     qproperty!(
         "distanceAxis",
         Member = distance_axis,
@@ -325,7 +315,6 @@ impl LibraryBackend {
     #[qsignal]
     fn selection_changed(&mut self);
 
-    /// Re-reads the cache (or demo data) — Studio's "Reload Workout Library".
     #[qslot]
     fn reload(&mut self) {
         self.reload_data();
@@ -334,8 +323,8 @@ impl LibraryBackend {
         self.selection_changed();
     }
 
-    /// Selects a workout; `-1` returns to the dashboard. Selecting resets the
-    /// route stack like Studio's `onChange(of: selectedWorkoutID)`.
+    /// Selects a workout. `-1` selects the dashboard. A new selection resets
+    /// the route stack.
     #[qslot]
     fn select_workout(&mut self, id: i64) {
         if self.selected_workout_id == id {
@@ -347,13 +336,12 @@ impl LibraryBackend {
         self.selection_changed();
     }
 
-    /// Escape key / hidden Studio button: back to the dashboard.
     #[qslot]
     fn clear_selection(&mut self) {
         self.select_workout(DASHBOARD_SELECTION);
     }
 
-    /// 0 = All, then one index per `sportNames` entry.
+    /// 0 = all, then one index for each `sportNames` entry.
     #[qslot]
     fn set_sport_filter(&mut self, index: i32) {
         self.sport_filter_index = index;
@@ -363,7 +351,7 @@ impl LibraryBackend {
             3 => Some(Sport::Bike),
             _ => None,
         };
-        // Studio recomputes the PB set when the sport filter changes.
+        // The set of personal bests depends on the sport filter.
         self.pb_ids = pb_workout_ids(&self.summaries, self.query.sport);
         self.rebuild();
         self.notify_model_reset();
@@ -383,18 +371,18 @@ impl LibraryBackend {
         self.library_changed();
     }
 
-    /// Whether a date field's text is a date the range accepts (empty is:
-    /// no bound). The sidebar marks each refused field on its own.
-    // A slot is a method, and qtbridge hands it its arguments owned.
+    /// Returns true if the text of a date field is a date that the range
+    /// accepts. Empty text is no bound.
+    // qtbridge gives a slot owned arguments, and a slot is a method.
     #[allow(clippy::unused_self, clippy::needless_pass_by_value)]
     #[qslot]
     fn is_day_key(&self, text: String) -> bool {
         normalize_day_key(&text).is_some()
     }
 
-    /// Date-range filter; empty strings clear a bound. Returns false when a
-    /// non-empty value is not a `YYYY-MM-DD` key (the field marks itself
-    /// invalid; the bound keeps its previous value).
+    /// Sets the date range. An empty string clears a bound. Returns false if a
+    /// value that is not empty is not a `YYYY-MM-DD` key, and then keeps the
+    /// range.
     #[qslot]
     fn set_date_range(&mut self, from: String, to: String) -> bool {
         let (Some(from_key), Some(to_key)) = (normalize_day_key(&from), normalize_day_key(&to))
@@ -403,7 +391,6 @@ impl LibraryBackend {
         };
         self.query.date_from = from_key;
         self.query.date_to = to_key;
-        // Consume the raw field text for the echo properties.
         self.date_from = from;
         self.date_to = to;
         self.rebuild();
@@ -412,8 +399,8 @@ impl LibraryBackend {
         true
     }
 
-    /// Studio's sort menu: same field flips direction, new field starts
-    /// descending (pace/time ascending).
+    /// Sorts by a field. The same field changes the direction. A new field
+    /// starts descending (pace and time start ascending).
     #[qslot]
     fn toggle_sort(&mut self, field_index: i32) {
         let fields = sort_fields();
@@ -428,7 +415,7 @@ impl LibraryBackend {
         self.library_changed();
     }
 
-    /// Preference changes (unit/language/timezone) re-render every string.
+    /// Renders each string again after a change of unit, language or timezone.
     #[qslot]
     fn refresh(&mut self) {
         self.rebuild();
@@ -436,14 +423,12 @@ impl LibraryBackend {
         self.library_changed();
     }
 
-    /// Pushes the replay route for the current selection, resolving the
-    /// selection at invocation time (Studio's stale-closure fix). Phase 5
-    /// renders the route; the policy is already parity.
+    /// Pushes the replay route for the selection at the time of the call.
     #[qslot]
     fn request_replay(&mut self, is_library_loading: bool) {
         let detail = self.selected_detail();
-        // The Replay press (issue #67's clock starts here): the button, its
-        // shortcut and the gate all come through this slot.
+        // The trace clock of the replay entry starts here. The button, its
+        // shortcut and the gate all use this slot.
         if trace::enabled() {
             let sport = detail.map_or("none", |detail| trace::sport_tag(detail.workout.sport));
             trace::mark("press", &format!("sport={sport}"));
@@ -454,8 +439,7 @@ impl LibraryBackend {
         let workout_id = detail.map(WorkoutDetail::id);
         self.replay_block_reason = match reason {
             None => {
-                // The policy check passed: push by id so the detail borrow is
-                // released before nav_state is mutated again.
+                // Push by id, because `detail` borrows `self`.
                 if let Some(id) = workout_id {
                     self.nav_state.show_replay(id);
                 }
@@ -467,8 +451,8 @@ impl LibraryBackend {
             Some(ReplayUnavailability::AlreadyPresented) => 4,
         };
         self.sync_nav();
-        // QML switches the route and loads the workout synchronously inside
-        // this emission, so `press.end` is where the GUI thread is free again.
+        // During this signal, QML changes the route and loads the workout. Thus
+        // the GUI thread is free again at `press.end`.
         self.selection_changed();
         trace::mark(
             "press.end",
@@ -476,7 +460,6 @@ impl LibraryBackend {
         );
     }
 
-    /// Pops the replay route (back navigation).
     #[qslot]
     fn close_replay(&mut self) {
         self.nav_state.reset_for_selection_change();
@@ -484,13 +467,9 @@ impl LibraryBackend {
         self.selection_changed();
     }
 
-    /// After a log out emptied the cache (issue #77): drops the selection
-    /// and the replay route, then re-reads the library, which is now the
-    /// demo library or the empty state. The shared snapshot that `Detail`
-    /// and `Replay` read is replaced with it, so no signed-in workout stays
-    /// in memory. The sidebar's search, date range, sport filter and sort
-    /// are kept, as a reload keeps them: they are the view's state, not
-    /// the account's, and the sidebar's fields still show them.
+    /// Clears the selection and the replay route after a log out, then reads
+    /// the library again, thus no workout of the account stays in memory. The
+    /// sidebar filters and the sort stay.
     #[qslot]
     fn reset_for_sign_out(&mut self) {
         self.selected_workout_id = DASHBOARD_SELECTION;
@@ -514,24 +493,23 @@ impl LibraryBackend {
                 self.is_demo_library = snapshot.source == WorkoutLibrarySource::Demo;
                 self.details = snapshot.details;
                 if self.is_demo_library {
-                    // Studio: a demo reload reselects the default demo workout.
+                    // A demo reload selects the default workout.
                     self.selected_workout_id = rowplay_core::demo::DEFAULT_WORKOUT_ID;
                 }
             }
             Err(error) => {
-                // Cache failures never silently fall back to demo data.
+                // No fallback to demo data after a cache failure.
                 self.cache_error = rowplay_core::privacy::redact(&error.to_string());
                 self.details.clear();
                 self.is_demo_library = false;
             }
         }
-        // Publish for the `Detail` singleton (one snapshot, two readers).
         state.set_details(self.details.clone());
         self.summaries = self.details.iter().map(|d| d.workout.clone()).collect();
         self.pb_ids = pb_workout_ids(&self.summaries, self.query.sport);
         self.total_count = self.summaries.len() as i64;
         self.is_empty = self.details.is_empty();
-        // The selection may have vanished (e.g. cache replaced demo data).
+        // The new library can be without the selected workout.
         if self.selected_workout_id != DASHBOARD_SELECTION && self.selected_detail().is_none() {
             self.selected_workout_id = DASHBOARD_SELECTION;
         }
@@ -540,8 +518,8 @@ impl LibraryBackend {
         self.rebuild();
     }
 
-    /// Recomputes the filtered rows and the dashboard bundle from the
-    /// current summaries/query/preferences. Pure data: no Qt notifications.
+    /// Calculates the filtered rows and the dashboard data. It sends no Qt
+    /// notification.
     fn rebuild(&mut self) {
         let state = AppState::get();
         let prefs = state.prefs();
@@ -578,8 +556,6 @@ impl LibraryBackend {
             })
             .collect();
 
-        // Dashboard bundle over the *filtered* set (Studio's filtered*
-        // properties feed DashboardView the same way).
         let filtered: Vec<Workout> =
             filter_and_sort_workouts(&self.summaries, &self.query, Some(&self.pb_ids))
                 .into_iter()
@@ -632,9 +608,7 @@ impl LibraryBackend {
             .iter()
             .flat_map(|point| [point.x, point.y])
             .collect();
-        // One locale date per point: the chart's X range and its tick labels
-        // both come from this list (it was never filled, so the axis spanned
-        // only the first point and showed no dates).
+        // The X range and the tick labels of the chart come from this list.
         self.pace_date_texts = pace_points
             .iter()
             .map(|point| point.date_text.clone())
@@ -647,9 +621,8 @@ impl LibraryBackend {
         self.pace_axis_labels = axis.into_iter().map(|(_, label)| label).collect();
     }
 
-    /// Data-only rebuilds skip Qt notification before singleton attachment.
-    /// 0.3 `reset()` also guards attachment, but other model adapter paths
-    /// still require a proxy. Retain this boundary (bridge notes, 0.3 migration).
+    /// Resets the model only after the singleton has its Rust proxy. Before
+    /// that, a rebuild changes data only (docs/qt-bridges-notes.md).
     fn notify_model_reset(&mut self) {
         use qtbridge::QObjectHolder;
         if self.try_get_rust_proxy_ptr().is_some() {
@@ -675,7 +648,7 @@ impl LibraryBackend {
     }
 }
 
-// Manual registration keeps the `RowPlay` URI (qt-bridges-notes #1).
+// Manual registration keeps the `RowPlay` URI (docs/qt-bridges-notes.md).
 impl QmlElement for LibraryBackend {
     const URI: &str = "RowPlay";
     const ELEMENT_NAME: &str = "Library";
@@ -684,10 +657,8 @@ impl QmlElement for LibraryBackend {
     const IS_SINGLETON: bool = true;
 }
 
-/// Whether a library load found workouts in the cache: account data that a
-/// log out deletes, offered for deletion even without a token (issue #188).
-/// Demo data, an empty cache and a cache that could not be read hold none
-/// that the app can show.
+/// Returns true if a library load found workouts in the cache. Demo data,
+/// an empty cache and a cache error give false.
 fn holds_cached_workouts(loaded: &Result<WorkoutLibrarySnapshot, CacheError>) -> bool {
     matches!(
         loaded,
@@ -704,10 +675,8 @@ mod tests {
 
     use super::holds_cached_workouts;
 
-    /// Issue #188: the flag that offers the delete without a token is true
-    /// exactly when the library came from a cache holding workouts, demo
-    /// mode on or off, and false for demo data, an empty cache and a cache
-    /// error.
+    /// The flag is true only for a library from a cache that holds workouts,
+    /// with demo mode on or off.
     #[test]
     fn only_workouts_loaded_from_the_cache_count_as_cached() {
         let cached = InMemoryWorkoutCache::with_details(&demo_details()[..3]);

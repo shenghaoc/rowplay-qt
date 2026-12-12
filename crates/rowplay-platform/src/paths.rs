@@ -1,63 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Platform directories for on-disk state.
+//! Platform directories for on-disk state, from the `directories` crate.
 //!
-//! Uses the `directories` crate, so the paths follow each platform's convention
-//! (XDG on Linux, `~/Library/Application Support` on macOS, `%APPDATA%` on
-//! Windows). Nothing stored here is a secret: the Concept2 token lives in the
-//! OS keychain ([`crate::token_store`]).
-//!
-//! The log folder ([`log_dir`]) follows each platform's convention for
-//! application logs instead: `~/Library/Logs/rowplay-qt` on macOS (where
-//! Console.app lists it), `%LOCALAPPDATA%\rowplay-qt\logs` on Windows and
-//! `$XDG_STATE_HOME/rowplay-qt` on Linux (default `~/.local/state`).
-//!
-//! On Unix the private directories are created with mode `0700` and the files
-//! with `0600`; the local cache holds the athlete's whole logbook, which is not
-//! secret but is nobody else's business.
+//! The directories hold no secret. The Concept2 token is in the OS keychain
+//! ([`crate::token_store`]). On Unix, the directories have mode `0700` and the
+//! files have mode `0600`, because the cache holds the logbook of the athlete.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// Reverse-DNS qualifier passed to `directories`.
 const QUALIFIER: &str = "com";
-/// Organisation passed to `directories`.
 const ORGANISATION: &str = "rowplay";
-/// Application name passed to `directories`.
 const APPLICATION: &str = "rowplay-qt";
 
-/// File name of the SQLite workout cache.
 const WORKOUT_CACHE_FILE: &str = "workouts.sqlite";
-/// File name of the JSON preferences file.
 const PREFERENCES_FILE: &str = "preferences.json";
 
-/// The app's platform directories.
-///
-/// `None` only when the platform provides none (for example a container without
-/// `HOME`); callers turn that into their own error.
+/// Returns the platform directories, or `None` if the platform supplies none
+/// (for example no `HOME`).
 #[must_use]
 pub fn project_dirs() -> Option<directories::ProjectDirs> {
     directories::ProjectDirs::from(QUALIFIER, ORGANISATION, APPLICATION)
 }
 
-/// Name of the log folder on every platform (issue #172).
 const LOG_DIR_NAME: &str = APPLICATION;
 
-/// Environment override for [`data_dir`], [`config_dir`] and [`log_dir`].
-///
-/// Exists so automated runs (the QML runtime gate) are hermetic: without it a
-/// gate run would sync into — and clear — the developer's real logbook cache.
-/// Unset in normal use, where the platform conventions above apply.
+/// The environment variable that overrides [`data_dir`], [`config_dir`] and
+/// [`log_dir`]. Automated runs set it, so that they do not change the real
+/// cache of the developer.
 pub const DATA_DIR_ENV: &str = "ROWPLAY_DATA_DIR";
 
-/// The overridden base directory, if `ROWPLAY_DATA_DIR` is set and non-empty.
 fn override_dir() -> Option<PathBuf> {
     std::env::var_os(DATA_DIR_ENV)
         .map(PathBuf::from)
         .filter(|path| !path.as_os_str().is_empty())
 }
 
-/// The data directory, created with owner-only permissions if missing.
+/// Returns the data directory. Creates it if it is absent.
 pub fn data_dir() -> io::Result<PathBuf> {
     let dir = match override_dir() {
         Some(base) => base.join("data"),
@@ -70,7 +49,7 @@ pub fn data_dir() -> io::Result<PathBuf> {
     Ok(dir)
 }
 
-/// The configuration directory, created with owner-only permissions if missing.
+/// Returns the configuration directory. Creates it if it is absent.
 pub fn config_dir() -> io::Result<PathBuf> {
     let dir = match override_dir() {
         Some(base) => base.join("config"),
@@ -83,12 +62,12 @@ pub fn config_dir() -> io::Result<PathBuf> {
     Ok(dir)
 }
 
-/// The log directory, created with owner-only permissions if missing.
+/// Returns the log directory. Creates it if it is absent.
 ///
-/// macOS `~/Library/Logs/rowplay-qt`, Windows
-/// `%LOCALAPPDATA%\rowplay-qt\logs`, Linux and the other Unix systems
-/// `$XDG_STATE_HOME/rowplay-qt` (`~/.local/state/rowplay-qt` by default);
-/// `<ROWPLAY_DATA_DIR>/logs` when the override is set, like the cache.
+/// - macOS: `~/Library/Logs/rowplay-qt`
+/// - Windows: `%LOCALAPPDATA%\rowplay-qt\logs`
+/// - other systems: `$XDG_STATE_HOME/rowplay-qt`
+/// - with the override: `<ROWPLAY_DATA_DIR>/logs`
 pub fn log_dir() -> io::Result<PathBuf> {
     let dir = match override_dir() {
         Some(base) => base.join("logs"),
@@ -98,12 +77,10 @@ pub fn log_dir() -> io::Result<PathBuf> {
     Ok(dir)
 }
 
-/// The platform's log directory for this app, without the override.
 fn platform_log_dir() -> io::Result<PathBuf> {
     let base = directories::BaseDirs::new().ok_or_else(no_project_dirs)?;
-    // Only the XDG state directory can be missing. macOS and Windows always
-    // have theirs, so their `log_dir_in` returns a plain path (clippy's
-    // `unnecessary_wraps` rejects an `Option` that is never `None`).
+    // Only the XDG state directory can be absent. On macOS and Windows,
+    // clippy `unnecessary_wraps` rejects an `Option` from `log_dir_in`.
     #[cfg(any(target_os = "macos", windows))]
     let dir = Some(log_dir_in(&base));
     #[cfg(not(any(target_os = "macos", windows)))]
@@ -111,7 +88,7 @@ fn platform_log_dir() -> io::Result<PathBuf> {
     dir.ok_or_else(no_project_dirs)
 }
 
-/// macOS: `~/Library/Logs`, the folder Console.app lists as "Log Reports".
+/// macOS: `~/Library/Logs`, which Console.app shows.
 #[cfg(target_os = "macos")]
 fn log_dir_in(base: &directories::BaseDirs) -> PathBuf {
     base.home_dir()
@@ -120,31 +97,29 @@ fn log_dir_in(base: &directories::BaseDirs) -> PathBuf {
         .join(LOG_DIR_NAME)
 }
 
-/// Windows: local (not roaming) application data, beside nothing that syncs.
+/// Windows: local application data, which does not roam.
 #[cfg(windows)]
 fn log_dir_in(base: &directories::BaseDirs) -> PathBuf {
     base.data_local_dir().join(LOG_DIR_NAME).join("logs")
 }
 
-/// Linux and the other Unix systems: the XDG state directory, which the
-/// specification names for "logs, history" and other state that is not
-/// worth backing up.
+/// Other systems: the XDG state directory.
 #[cfg(not(any(target_os = "macos", windows)))]
 fn log_dir_in(base: &directories::BaseDirs) -> Option<PathBuf> {
     base.state_dir().map(|dir| dir.join(LOG_DIR_NAME))
 }
 
-/// The default SQLite workout cache path.
+/// Returns the default cache path.
 pub fn default_workout_cache_path() -> io::Result<PathBuf> {
     Ok(data_dir()?.join(WORKOUT_CACHE_FILE))
 }
 
-/// The default preferences file path.
+/// Returns the default preferences path.
 pub fn default_preferences_path() -> io::Result<PathBuf> {
     Ok(config_dir()?.join(PREFERENCES_FILE))
 }
 
-/// Create `path` and any missing parents, mode `0700` on Unix.
+/// Creates `path` and its absent parents, with mode `0700` on Unix.
 pub fn create_private_dir(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -160,7 +135,7 @@ pub fn create_private_dir(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Force `path` to owner-only permissions on Unix; a no-op elsewhere.
+/// Sets mode `0600` on `path` on Unix.
 pub fn restrict_permissions(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -175,11 +150,9 @@ pub fn restrict_permissions(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Create `path` if it does not exist, with mode `0600` on Unix, then make sure
-/// an existing file is restricted too.
-///
-/// Used before handing a path to a library that creates the file itself
-/// (SQLite), so the file never exists briefly with default permissions.
+/// Creates `path` with mode `0600` on Unix, or restricts a file that exists.
+/// Call it before a library (SQLite) creates the file with default
+/// permissions.
 pub fn ensure_private_file(path: &Path) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         create_private_dir(parent)?;
@@ -200,7 +173,6 @@ pub fn ensure_private_file(path: &Path) -> io::Result<()> {
     restrict_permissions(path)
 }
 
-/// The error returned when the platform exposes no application directories.
 fn no_project_dirs() -> io::Error {
     io::Error::new(
         io::ErrorKind::NotFound,
@@ -254,7 +226,6 @@ mod tests {
         );
     }
 
-    /// The trailing components every platform's log path ends with.
     fn platform_log_suffix() -> PathBuf {
         if cfg!(windows) {
             Path::new("rowplay-qt").join("logs")
@@ -273,7 +244,6 @@ mod tests {
         let file = dir.join("workouts.sqlite");
         ensure_private_file(&file).expect("create file");
         assert!(file.is_file());
-        // Re-creating an existing file is fine.
         ensure_private_file(&file).expect("existing file");
 
         #[cfg(unix)]
@@ -291,7 +261,6 @@ mod tests {
                 "file mode"
             );
 
-            // An existing file with wide permissions is tightened.
             fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
             ensure_private_file(&file).unwrap();
             assert_eq!(

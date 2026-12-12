@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Small helpers the tasks share.
+//! Helpers that the tasks share.
 
 use std::path::PathBuf;
 use std::process::{Child, ExitStatus};
 use std::time::{Duration, Instant};
 
-/// Every task's error type: a message for the user, printed by `main`.
+/// The error type of each task. `main` prints the message.
 pub type Error = Box<dyn std::error::Error>;
-/// Every task's result type.
+/// The result type of each task.
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// The repository root (this crate lives at `crates/xtask`).
+/// Returns the repository root, 2 levels above `crates/xtask`.
 pub fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -19,8 +19,8 @@ pub fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// Wait for `child` until `deadline`: `Some(status)` on exit, `None` on
-/// timeout (the child is then killed and reaped).
+/// Waits for `child` until `deadline`. Returns `Some(status)` on exit. On a
+/// timeout, kills the child and returns `None`.
 pub fn wait_until(child: &mut Child, deadline: Instant) -> std::io::Result<Option<ExitStatus>> {
     loop {
         if let Some(status) = child.try_wait()? {
@@ -35,7 +35,7 @@ pub fn wait_until(child: &mut Child, deadline: Instant) -> std::io::Result<Optio
     }
 }
 
-/// The last `limit` characters of `text`, cut on a character boundary.
+/// Returns the last `limit` bytes of `text`, cut on a character boundary.
 pub fn tail(text: &str, limit: usize) -> &str {
     let mut start = text.len().saturating_sub(limit);
     while !text.is_char_boundary(start) {
@@ -44,7 +44,7 @@ pub fn tail(text: &str, limit: usize) -> &str {
     &text[start..]
 }
 
-/// `status` as a short description: the exit code, or the reason there is none.
+/// Returns the exit code of `status`, or the reason why there is none.
 pub fn describe(status: ExitStatus) -> String {
     status
         .code()

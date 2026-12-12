@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Durable user preferences. Never holds credentials.
+//! Durable user preferences. They do not hold credentials.
 //!
-//! Production storage is [`FilePreferencesStore`]: a JSON file in the platform
-//! configuration directory, written atomically (temporary file + rename) and
-//! read tolerantly (a missing or corrupt file falls back to defaults).
+//! [`FilePreferencesStore`] is the production store: a JSON file in the
+//! platform configuration directory.
 
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
@@ -16,43 +15,36 @@ use serde::{Deserialize, Serialize};
 use crate::logging::logger;
 use crate::paths;
 
-/// Largest preferences file the store will read, in bytes.
-///
-/// The file holds a handful of scalars; anything larger is treated as corrupt
-/// rather than parsed.
+/// The largest preferences file that the store reads, in bytes. The store
+/// treats a larger file as corrupt.
 pub const MAX_PREFERENCES_BYTES: u64 = 64 * 1024;
 
-/// Preferences persisted between launches.
-///
-/// Deliberately has no token field: the Concept2 token lives only in the
-/// [`crate::token_store::TokenStore`].
+/// The preferences that the app keeps between launches. There is no token
+/// field: the token is only in the [`crate::token_store::TokenStore`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Preferences {
-    /// Show deterministic demo workouts when the cache is empty.
+    /// Shows demo workouts when the cache is empty.
     pub demo_mode_enabled: bool,
-    /// Freeze articulation and camera smoothing in the replay.
+    /// Stops articulation and camera smoothing in the replay.
     pub reduce_replay_motion: bool,
     /// Distance display unit.
     pub preferred_distance_unit: DistanceUnit,
-    /// IANA home time zone for calendar bucketing.
+    /// IANA home time zone for calendar buckets.
     pub home_timezone: Option<String>,
-    /// UI language code (`en`, `zh`, `de`, `es`, `fr`, `ja`). `None` reads as
-    /// the default (`en`), matching the web's stored-language fallback.
+    /// UI language code (`en`, `zh`, `de`, `es`, `fr`, `ja`). `None` means `en`.
     pub language: Option<String>,
-    /// Replay quality tier index (0 Low, 1 Medium, 2 High, 3 Ultra).
-    /// `None` reads as Medium (the web's `loadQualityPref` default).
-    /// Tolerant of absent key: a pre-5c preferences file omits this field
-    /// and serde's `default` fills `None`.
+    /// Replay quality tier (0 Low, 1 Medium, 2 High, 3 Ultra). `None` means
+    /// Medium.
     #[serde(default)]
     pub replay_quality: Option<u8>,
-    /// Live-mode enabled (web `liveModePrefs.enabled`). Absent key → false.
+    /// Live mode is on.
     #[serde(default)]
     pub live_mode_enabled: bool,
-    /// Live-mode interval seconds (one of 30/60/120/300). Absent → 60.
+    /// Live-mode interval in seconds (30, 60, 120 or 300).
     #[serde(default = "default_live_interval_sec")]
     pub live_interval_sec: u32,
-    /// Live-mode chime on new workout. Absent → false.
+    /// Live mode plays a chime for a new workout.
     #[serde(default)]
     pub live_sound_enabled: bool,
 }
@@ -80,23 +72,23 @@ impl Default for Preferences {
 /// Preference store failures.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum PreferencesError {
-    /// The store could not be read or written.
+    /// The store did not read or write.
     #[error("preferences unavailable: {0}")]
     Unavailable(String),
-    /// Stored data was corrupt; callers should fall back to defaults.
+    /// The stored data is corrupt.
     #[error("preferences corrupt: {0}")]
     Corrupt(String),
 }
 
 /// Storage for [`Preferences`].
 pub trait PreferencesStore: Send + Sync {
-    /// Load preferences, or defaults when nothing is stored.
+    /// Loads the preferences, or the defaults if the store is empty.
     fn load(&self) -> Result<Preferences, PreferencesError>;
-    /// Persist preferences.
+    /// Saves the preferences.
     fn save(&self, preferences: &Preferences) -> Result<(), PreferencesError>;
 }
 
-/// Process-local store for tests.
+/// An in-memory store for tests.
 #[derive(Debug, Default)]
 pub struct InMemoryPreferencesStore {
     value: Mutex<Option<Preferences>>,
@@ -118,14 +110,13 @@ impl PreferencesStore for InMemoryPreferencesStore {
     }
 }
 
-/// JSON-file preferences store.
+/// A preferences store in a JSON file.
 ///
-/// Writes go to a uniquely named temporary file in the same directory
-/// ([`tempfile::NamedTempFile`], mode `0600` on Unix), which is flushed to disk
-/// and then renamed over the target, so a crash mid-write can never leave a
-/// truncated file. Reads
-/// ignore unknown fields and fall back to [`Preferences::default`] for a
-/// missing, oversized or corrupt file — the app always starts.
+/// A write goes to a temporary file with a unique name in the same directory
+/// ([`tempfile::NamedTempFile`], mode `0600` on Unix). The store flushes the
+/// file to disk and renames it over the target, so that a crash cannot leave a
+/// truncated file. A read ignores unknown fields. It gives
+/// [`Preferences::default`] for an absent, too-large or corrupt file.
 pub struct FilePreferencesStore {
     path: PathBuf,
     logger: PrivacySafeLogger<'static>,
@@ -140,7 +131,7 @@ impl std::fmt::Debug for FilePreferencesStore {
 }
 
 impl FilePreferencesStore {
-    /// A store backed by `path`.
+    /// Makes a store for the file at `path`.
     #[must_use]
     pub fn new(path: impl Into<PathBuf>) -> Self {
         FilePreferencesStore {
@@ -149,14 +140,14 @@ impl FilePreferencesStore {
         }
     }
 
-    /// A store at the platform's default configuration path.
+    /// Makes a store at the default path.
     pub fn open_default() -> Result<Self, PreferencesError> {
         let path = paths::default_preferences_path()
             .map_err(|error| PreferencesError::Unavailable(redact(&error.to_string())))?;
         Ok(Self::new(path))
     }
 
-    /// Path of the JSON file.
+    /// Returns the path of the JSON file.
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
@@ -168,8 +159,7 @@ impl PreferencesStore for FilePreferencesStore {
         let metadata = match std::fs::metadata(&self.path) {
             Ok(metadata) => metadata,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                // First launch: defaults, not an error. No path in the
-                // line: it carries the account name (issue #172's audit).
+                // First launch. Do not log the path: it contains the account name.
                 self.logger
                     .info("no stored preferences; using defaults", &[]);
                 return Ok(Preferences::default());
@@ -193,7 +183,7 @@ impl PreferencesStore for FilePreferencesStore {
             }
         };
         let Ok(preferences) = serde_json::from_slice::<Preferences>(&bytes) else {
-            // Never fatal, never echoed: the file may contain anything.
+            // Do not log the content: the file can contain anything.
             self.logger.warn(
                 "stored preferences could not be decoded; using defaults",
                 &[],
@@ -212,8 +202,8 @@ impl PreferencesStore for FilePreferencesStore {
                 .map_err(|error| PreferencesError::Unavailable(redact(&error.to_string())))?;
         }
 
-        // The temporary file is removed when it is dropped unpersisted, so
-        // a failure at any step leaves nothing behind.
+        // A drop of the temporary file without `persist` removes it. Thus a
+        // failure at any step leaves no file.
         let write = || -> io::Result<()> {
             let directory = self.path.parent().unwrap_or_else(|| Path::new("."));
             let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
@@ -251,7 +241,6 @@ mod tests {
         assert!(!json.to_lowercase().contains("token"));
         let back: Preferences = serde_json::from_str(&json).unwrap();
         assert_eq!(back, prefs);
-        // Unknown or missing fields fall back to defaults rather than failing.
         let partial: Preferences =
             serde_json::from_str(r#"{"preferredDistanceUnit":"imperial"}"#).unwrap();
         assert_eq!(partial.preferred_distance_unit, DistanceUnit::Imperial);
@@ -299,8 +288,7 @@ mod tests {
         store.save(&prefs).unwrap();
         assert_eq!(store.load().unwrap(), prefs);
 
-        // The temporary file is renamed away, and nothing token-shaped lands in
-        // the file.
+        // The rename removes the temporary file. The file has no token.
         let entries: Vec<_> = std::fs::read_dir(store.path().parent().unwrap())
             .unwrap()
             .map(|entry| entry.unwrap().file_name())
@@ -309,7 +297,6 @@ mod tests {
         let text = std::fs::read_to_string(store.path()).unwrap();
         assert!(!text.to_lowercase().contains("token"), "{text}");
 
-        // A store built on the same path reads the same values.
         let reopened = FilePreferencesStore::new(store.path());
         assert_eq!(reopened.load().unwrap(), prefs);
     }
@@ -357,13 +344,9 @@ mod tests {
         let store = FilePreferencesStore::new(blocker.join("preferences.json"));
         assert!(store.save(&Preferences::default()).is_err());
 
-        // Reading through the file is where the OSes really differ. Unix
-        // reports ENOTDIR, which load surfaces as an error. Windows reports
-        // ERROR_PATH_NOT_FOUND, the same code a config directory that does not
-        // exist yet gives on first launch (`a_missing_parent_directory_*`), so
-        // load cannot tell the two apart and yields defaults. The app reaches
-        // the same state either way: it starts on defaults and the next save
-        // fails, as asserted above.
+        // Unix gives ENOTDIR here, and load returns an error. Windows gives
+        // ERROR_PATH_NOT_FOUND, the same code as for an absent config
+        // directory on first launch, thus load gives the defaults.
         let loaded = store.load();
         if cfg!(windows) {
             assert_eq!(loaded.unwrap(), Preferences::default());

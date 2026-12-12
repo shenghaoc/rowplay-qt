@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Log sinks. Every line arriving here has already been redacted by
-//! `rowplay_core::privacy`.
+//! Log sinks. `rowplay_core::privacy` redacts each line before it comes here.
 //!
-//! The app's one sink ([`logger`]) writes each line to standard error and,
-//! once the app has called [`init_file_log`], to a rotating file in the log
-//! folder ([`crate::paths::log_dir`], issue #172): `rowplay-qt.log`, rolled
-//! over to `rowplay-qt.1.log` … at [`MAX_LOG_FILE_BYTES`], keeping
-//! [`KEPT_LOG_FILES`] files in all. A release build launched from a desktop
-//! has nowhere visible for stderr, so the file is what a bug report attaches.
+//! The sink ([`logger`]) writes each line to standard error. After
+//! [`init_file_log`], it also writes to `rowplay-qt.log` in
+//! [`crate::paths::log_dir`]. A release build that starts from a desktop shows
+//! no stderr, thus a bug report uses the file. Qt and QML messages are not
+//! in the file (tracked in #172).
 //!
-//! Before a line reaches either destination the sink replaces the user's
-//! home directory with `~`: a path in an error message (the cache's, the
-//! preferences') would otherwise carry the account name into a log that is
-//! meant to be shared.
+//! The sink replaces the home directory with `~` in each line, because a path
+//! in an error message contains the account name.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, IsTerminal, Write};
@@ -23,15 +19,13 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use chrono::{SecondsFormat, Utc};
 use rowplay_core::privacy::{LogLevel, LogSink, PrivacySafeLogger};
 
-/// The current log file's name; older files are `rowplay-qt.<n>.log`.
+/// The name of the current log file. Older files are `rowplay-qt.<n>.log`.
 pub const LOG_FILE_NAME: &str = "rowplay-qt.log";
-/// The size at which the current file is rolled over (1 MiB).
+/// The size at which the current file rotates (1 MiB).
 pub const MAX_LOG_FILE_BYTES: u64 = 1024 * 1024;
-/// How many log files are kept in all, the current one included, so the
-/// folder never holds much more than `KEPT_LOG_FILES` MiB.
+/// The number of log files that the folder keeps, with the current file.
 pub const KEPT_LOG_FILES: usize = 5;
 
-/// Stem and extension of the log files.
 const LOG_STEM: &str = "rowplay-qt";
 const LOG_EXTENSION: &str = "log";
 
@@ -45,9 +39,8 @@ impl LogSink for StderrSink {
     }
 }
 
-/// A log file in `dir` that rolls over at a size cap and keeps a fixed number
-/// of files. Lines are appended whole, one write per line, so two processes
-/// sharing the folder interleave lines rather than bytes.
+/// A log file that rotates at a size limit and keeps a fixed number of files.
+/// Each line is one write, so that two processes interleave lines, not bytes.
 #[derive(Debug)]
 pub struct RotatingFile {
     dir: PathBuf,
@@ -57,8 +50,8 @@ pub struct RotatingFile {
 }
 
 impl RotatingFile {
-    /// Opens (or creates) [`LOG_FILE_NAME`] in `dir` for appending. `keep`
-    /// counts every file, the current one included, and is at least 1.
+    /// Opens or creates [`LOG_FILE_NAME`] in `dir` for append. `keep` counts
+    /// all files and is 1 at minimum.
     pub fn open(dir: &Path, max_bytes: u64, keep: usize) -> io::Result<Self> {
         crate::paths::create_private_dir(dir)?;
         let rotating = RotatingFile {
@@ -71,13 +64,13 @@ impl RotatingFile {
         Ok(rotating)
     }
 
-    /// The current file's path.
+    /// Returns the path of the current file.
     #[must_use]
     pub fn path(&self) -> PathBuf {
         self.dir.join(LOG_FILE_NAME)
     }
 
-    /// The path of the `index`th older file (`0` is the current one).
+    /// Returns the path of older file `index`. Index `0` is the current file.
     #[must_use]
     pub fn rotated_path(&self, index: usize) -> PathBuf {
         if index == 0 {
@@ -87,23 +80,21 @@ impl RotatingFile {
         }
     }
 
-    /// Appends `line` and a newline, rolling the files over first when the
-    /// line would take the current file past the cap. A line longer than
-    /// the cap still goes into a file of its own.
+    /// Appends `line` and a newline. Rotates first if the line makes the file
+    /// larger than the limit.
     pub fn append_line(&self, line: &str) -> io::Result<()> {
-        // A poisoned lock still guards a usable handle: logging must not
-        // panic, least of all from the panic hook.
+        // The log must not panic on a poisoned lock: the panic hook uses it.
         let mut guard = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         let bytes = line.len() as u64 + 1;
-        // The file's real length, not a count of our own writes: another
-        // instance of the app may be appending to the same file.
+        // Read the real file length. A second instance of the app can append
+        // to the same file.
         let length = match guard.as_ref() {
             Some(file) => file.metadata()?.len(),
             None => 0,
         };
         if guard.is_none() || (length > 0 && length + bytes > self.max_bytes) {
-            // Close the handle first: Windows renames an open file only when
-            // every handle allows it.
+            // Close the handle first. Windows renames an open file only if
+            // all handles permit it.
             *guard = None;
             *guard = Some(self.rotate()?);
         }
@@ -114,9 +105,9 @@ impl RotatingFile {
         file.write_all(buffer.as_bytes())
     }
 
-    /// Shifts every file one place older, drops the oldest and opens a new
-    /// current file. If a rename fails (a file held open elsewhere on
-    /// Windows), the current file is emptied instead: the cap holds either way.
+    /// Moves each file one place older and opens a new current file. If a
+    /// rename fails (on Windows, a file that is open in a different process),
+    /// it empties the current file.
     fn rotate(&self) -> io::Result<File> {
         let shifted = (1..self.keep).rev().try_for_each(|index| {
             let from = self.rotated_path(index - 1);
@@ -132,21 +123,17 @@ impl RotatingFile {
         self.open_current()
     }
 
-    /// Empties the current file through a handle of its own. The appending
-    /// handle cannot do it on Windows: a handle opened for appending lacks
-    /// `FILE_WRITE_DATA`, so setting its length is "Access is denied", and
-    /// the file would never be written again.
+    /// Empties the current file through a second handle. On Windows,
+    /// `set_len` fails on an append handle, which has no `FILE_WRITE_DATA`.
     fn empty_current(&self) -> io::Result<()> {
         self.open_with(private_options().create(true).write(true))?
             .set_len(0)
     }
 
-    /// Opens the current file for appending, owner-only on Unix.
     fn open_current(&self) -> io::Result<File> {
         self.open_with(private_options().create(true).append(true))
     }
 
-    /// Opens the current file with `options` and restricts it to the owner.
     fn open_with(&self, options: &OpenOptions) -> io::Result<File> {
         let path = self.path();
         let file = options.open(&path)?;
@@ -155,7 +142,6 @@ impl RotatingFile {
     }
 }
 
-/// Options that create a log file owner-only (0600) on Unix.
 fn private_options() -> OpenOptions {
     let options = OpenOptions::new();
     #[cfg(unix)]
@@ -169,15 +155,14 @@ fn private_options() -> OpenOptions {
     options
 }
 
-/// The process-wide sink behind [`logger`]: stderr, plus the log file once
-/// [`init_file_log`] has opened it.
+/// The process-wide sink of [`logger`].
 struct AppSink {
     file: OnceLock<RotatingFile>,
-    /// The user's home directory as text, replaced by `~` in every line.
+    /// The home directory as text.
     home: OnceLock<Option<String>>,
     echo_stderr: AtomicBool,
-    /// Set after the first failed file write, so a full disk is reported on
-    /// stderr once rather than on every line.
+    /// Set after the first failed file write, so that stderr reports it one
+    /// time only.
     write_failed: AtomicBool,
 }
 
@@ -201,7 +186,6 @@ impl AppSink {
             .as_deref()
     }
 
-    /// Writes one line to the file (once open) and, with `echo`, to stderr.
     fn emit(&self, level: LogLevel, category: &str, message: &str, echo: bool) {
         let message = scrub_home(message, self.home());
         if echo {
@@ -231,8 +215,8 @@ impl LogSink for AppSink {
 
 static SINK: AppSink = AppSink::new();
 
-/// The app sink's file alone: for a line something else already prints to
-/// standard error (the panic hook runs the default hook after it).
+/// Writes to the log file only. It is for a line that a different component
+/// prints to stderr, for example the panic hook.
 struct FileOnlySink;
 
 impl LogSink for FileOnlySink {
@@ -243,38 +227,30 @@ impl LogSink for FileOnlySink {
 
 static FILE_ONLY: FileOnlySink = FileOnlySink;
 
-/// A privacy-safe logger for `category` that writes to the app's sink:
-/// standard error, and the log file once [`init_file_log`] opened it.
+/// Returns a privacy-safe logger for `category` that writes to the app sink.
 #[must_use]
 pub fn logger(category: &str) -> PrivacySafeLogger<'static> {
     PrivacySafeLogger::new(category, &SINK)
 }
 
-/// A privacy-safe logger for `category` that writes to the log file only
-/// (nothing before [`init_file_log`]), for lines that reach standard error
-/// another way.
+/// Returns a privacy-safe logger for `category` that writes to the log file
+/// only. Use it for lines that get to stderr by a different path.
 #[must_use]
 pub fn file_logger(category: &str) -> PrivacySafeLogger<'static> {
     PrivacySafeLogger::new(category, &FILE_ONLY)
 }
 
-/// Where lines go besides the log file.
+/// The lines that also go to standard error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StderrEcho {
-    /// Every line is echoed to standard error (debug builds: the terminal,
-    /// and the gate tests that read the app's stderr).
+    /// All lines. Debug builds use it, and the gate tests read stderr.
     Always,
-    /// Lines are echoed only while standard error is a terminal (release
-    /// builds: started from a shell they print as before; started from a
-    /// desktop launcher, the file is the only copy).
+    /// Lines only if standard error is a terminal. Release builds use it.
     WhenTerminal,
 }
 
-/// Opens the rotating log file in `dir` and sends every later line there.
-/// Returns the current file's path.
-///
-/// Until this succeeds, lines go to standard error only; if it fails, they
-/// keep going there. Calling it again after a success keeps the first file.
+/// Opens the log file in `dir` and returns its path. Before a success, lines
+/// go to standard error only. A second call keeps the first file.
 pub fn init_file_log(dir: &Path, echo: StderrEcho) -> io::Result<PathBuf> {
     if SINK.file.get().is_none() {
         let file = RotatingFile::open(dir, MAX_LOG_FILE_BYTES, KEPT_LOG_FILES)?;
@@ -288,15 +264,14 @@ pub fn init_file_log(dir: &Path, echo: StderrEcho) -> io::Result<PathBuf> {
     Ok(SINK.file.get().expect("log file opened").path())
 }
 
-/// The current log file's path, once [`init_file_log`] has opened it.
+/// Returns the path of the current log file, after [`init_file_log`].
 #[must_use]
 pub fn log_file_path() -> Option<PathBuf> {
     SINK.file.get().map(RotatingFile::path)
 }
 
-/// One line of the log file: UTC time to the millisecond, level, category,
-/// message (`2026-12-02T21:45:03.123Z [WARN] [sync] …`). UTC so the file
-/// says nothing about where the user is.
+/// Formats one line: UTC time to the millisecond, level, category, message.
+/// UTC gives no data about the location of the user.
 fn format_line(
     now: &chrono::DateTime<Utc>,
     level: LogLevel,
@@ -310,7 +285,6 @@ fn format_line(
     )
 }
 
-/// `message` with every occurrence of `home` replaced by `~`.
 fn scrub_home(message: &str, home: Option<&str>) -> String {
     match home {
         Some(home) if message.contains(home) => message.replace(home, "~"),
@@ -342,7 +316,6 @@ mod tests {
         assert_eq!(contents(&file.path()), "first\nsecond\n");
         assert_eq!(file.path().file_name().unwrap(), LOG_FILE_NAME);
 
-        // A second open of the same folder appends (the next launch).
         drop(file);
         let file = RotatingFile::open(root.path(), 1024, 3).expect("reopen");
         file.append_line("third").unwrap();
@@ -352,8 +325,7 @@ mod tests {
     #[test]
     fn files_roll_over_at_the_cap_and_only_the_newest_are_kept() {
         let root = tempfile::tempdir().expect("temp dir");
-        // 10-byte lines (9 characters and the newline), 25-byte cap: two
-        // lines per file.
+        // Lines of 10 bytes and a limit of 25 bytes give two lines per file.
         let file = RotatingFile::open(root.path(), 25, 3).expect("open");
         for index in 0..9 {
             file.append_line(&format!("line {index:04}")).unwrap();
@@ -399,9 +371,8 @@ mod tests {
         assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
     }
 
-    /// The fallback Windows needs: a log another process holds open without
-    /// delete sharing cannot be renamed, so the current file is emptied in
-    /// place, and later lines keep reaching it.
+    /// On Windows, a rename fails for a log that a different process holds
+    /// open without delete sharing.
     #[cfg(windows)]
     #[test]
     fn a_log_held_open_elsewhere_is_emptied_instead_of_renamed() {
@@ -436,8 +407,6 @@ mod tests {
         assert_eq!(KEPT_LOG_FILES, 5);
     }
 
-    /// The shipped cap end to end: 7 MiB of 1000-byte lines leave five
-    /// files, each a whole number of lines just under 1 MiB, and no sixth.
     #[test]
     fn seven_mebibytes_leave_five_files_under_the_shipped_cap() {
         let root = tempfile::tempdir().expect("temp dir");

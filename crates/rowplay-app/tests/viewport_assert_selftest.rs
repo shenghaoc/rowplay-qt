@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Self-test for `common::assert_viewport_rendered`: a frame that is black in
-//! the 3D viewport but colourful in the sidebar passed the old whole-window
-//! check, which is exactly how a black phase-shot baseline went unnoticed
-//! (docs/qt-bridges-notes.md #17).
+//! Self-tests for the capture assertions in `common`.
+//!
+//! A frame with a black 3D viewport and a colourful sidebar passes a
+//! whole-window check. `common::assert_viewport_rendered` must fail it
+//! (docs/qt-bridges-notes.md).
 
-// Test binaries each include the shared module but use different subsets.
+// Each test binary includes the shared module but uses a different subset.
 #[allow(dead_code)]
 mod common;
 
@@ -12,7 +13,7 @@ mod common;
 fn black_viewport_fails_and_a_rendered_one_passes() {
     let (w, h) = (1200usize, 800usize);
     let mut frame = vec![0u8; w * h * 3];
-    // Sidebar band: colourful, so the whole-window check is satisfied.
+    // The sidebar band is colourful, thus the whole-window check passes.
     for y in 0..h {
         for x in 0..(w * 3 / 10) {
             let at = (y * w + x) * 3;
@@ -22,14 +23,14 @@ fn black_viewport_fails_and_a_rendered_one_passes() {
             frame[at + 2] = v / 2;
         }
     }
-    // The blind spot: whole-window passes, viewport check must fail.
+    // The whole-window check passes. The viewport check must fail.
     common::assert_rendered(w, h, &frame, "sidebar-only");
     let caught = std::panic::catch_unwind(|| {
         common::assert_viewport_rendered(w, h, &frame, "sidebar-only");
     });
     assert!(caught.is_err(), "a black viewport must fail the check");
 
-    // A genuinely rendered viewport passes.
+    // A rendered viewport passes.
     let (x0, y0, x1, y1) = common::viewport_bounds(w, h);
     for y in y0..y1 {
         for x in x0..x1 {
@@ -42,17 +43,17 @@ fn black_viewport_fails_and_a_rendered_one_passes() {
     common::assert_viewport_rendered(w, h, &frame, "rendered");
 }
 
-/// Self-test for `common::assert_shadows`: identical twins (a shadow map
-/// that rendered nothing), a shadow too small to see and one too faint to
-/// matter must fail; a real shadow passes in a light and in a dark scene,
-/// because it is measured against the same pixels unshadowed.
+/// Self-test for `common::assert_shadows`. Identical twins (an empty shadow
+/// map), a shadow that is too small and a shadow that is too faint must
+/// fail. A real shadow passes in a light scene and in a dark scene, because
+/// the check compares it with the same pixels without the shadow.
 #[test]
 fn shadow_twins_fail_without_a_shadow_and_pass_with_one() {
     let (w, h) = (400usize, 200usize);
     let fails = |with: &[u8], without: &[u8]| {
         std::panic::catch_unwind(|| common::assert_shadows(w, h, with, without, "twins")).is_err()
     };
-    // `share` of the rows, from the top, keep `kept` of their luminance.
+    // The top `share` of the rows keeps `kept` of its luminance.
     let shade = |ground: u8, share: f64, kept: f64| {
         let mut frame = vec![ground; w * h * 3];
         for y in 0..(h as f64 * share) as usize {
@@ -71,7 +72,7 @@ fn shadow_twins_fail_without_a_shadow_and_pass_with_one() {
         );
         common::assert_shadows(w, h, &shade(ground, 0.2, 0.8), &unshadowed, "shadow");
     }
-    // Darker by more than the noise delta, but by only 3.5 %: too faint.
+    // Darker by more than the noise delta, but only by 3.5 %: too faint.
     let unshadowed = shade(200, 0.0, 1.0);
     assert!(
         fails(&shade(200, 0.2, 0.965), &unshadowed),
@@ -79,9 +80,9 @@ fn shadow_twins_fail_without_a_shadow_and_pass_with_one() {
     );
 }
 
-/// Self-test for `common::assert_instanced_draws` (#121): identical twins
-/// (instanced draws that drew nothing) and differences inside the noise
-/// delta must fail; a block of drawn instances passes.
+/// Self-test for `common::assert_instanced_draws`. Identical twins (no
+/// instance drawn) and a difference in the noise delta must fail. A block
+/// of drawn instances passes.
 #[test]
 fn instanced_draw_twins_fail_without_draws_and_pass_with_them() {
     let (w, h) = (400usize, 200usize);
@@ -94,10 +95,10 @@ fn instanced_draw_twins_fail_without_draws_and_pass_with_them() {
     };
     let hidden = vec![200u8; w * h * 3];
     assert!(fails(&hidden, &hidden), "identical twins must fail");
-    // Every pixel off by the 3D noise bound's delta: still noise.
+    // Each pixel differs by the delta of the 3D noise bound: this is noise.
     let noisy: Vec<u8> = hidden.iter().map(|v| v - 4).collect();
     assert!(fails(&noisy, &hidden), "a noise-level difference must fail");
-    // `rows` full rows of a dark instanced draw over the snow.
+    // `rows` full rows of a dark instanced draw on the snow.
     let drawn = |rows: usize| {
         let mut frame = hidden.clone();
         for value in &mut frame[..rows * w * 3] {
@@ -112,21 +113,20 @@ fn instanced_draw_twins_fail_without_draws_and_pass_with_them() {
     );
 }
 
-/// Self-test for `common::assert_corrective_shapes_draw` (ADR 0025):
-/// identical twins (Qt drew no shape), a change under the minimum and a
-/// change away from the shapes (weights on other shapes) must fail; a moved
-/// shoulder passes.
+/// Self-test for `common::assert_corrective_shapes_draw` (ADR 0025).
+/// Identical twins (Qt drew no shape), a change below the minimum and a
+/// change that is not at the shapes must fail. A moved shoulder passes.
 #[test]
 fn corrective_shape_twins_fail_unless_the_change_is_where_the_shapes_are() {
     let (w, h) = (400usize, 200usize);
     let min = common::CORRECTIVE_SHAPES_MIN_PX;
     let most = common::CORRECTIVE_SHAPES_MAX_OUTSIDE_PX;
     let rest = vec![200u8; w * h * 3];
-    // The shapes are on the left half's first rows: points every 4 px.
+    // The shapes are on the first rows of the left half: a point each 4 px.
     let region: Vec<(f64, f64)> = (0..50)
         .flat_map(|x| (0..5).map(move |y| (f64::from(x) / 100.0, f64::from(y) / 50.0)))
         .collect();
-    // `px` pixels of the first row changed, and `away` of the last.
+    // `px` pixels of the first row change, and `away` pixels of the last.
     let moved = |px: usize, away: usize| {
         let mut frame = rest.clone();
         for value in &mut frame[..px * 3] {
