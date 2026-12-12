@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `Replay` QML singleton (Phase 5a assets and scene, Phase 5b
-//! playback): asset metadata, load state, the resolved venue palette and
-//! key light, and the playback transport whose every tick produces one flat
-//! frame bundle for the scene.
+//! The `Replay` QML singleton: the asset metadata, the load state, the venue
+//! palette, the key light and the playback transport.
 //!
-//! A thin adapter over `rowplay_viewmodel::replay` and
-//! `rowplay_core::replay`: the contract validation, the material-role table,
-//! the palettes, the rig-pose solver, the athlete posing, the chase camera
-//! and the race with its one-sport rule (`race::Race`) all live Qt-free;
-//! this object shapes them into bridge types. QML
-//! drives `tick(dt)` from one `FrameAnimation` and reads `poseFrame` in one
-//! `onFrameChanged` handler — exactly one bridge crossing per frame (spec
-//! R1.3), counted at the single emission site.
+//! This object converts the results of `rowplay_viewmodel::replay` and
+//! `rowplay_core::replay` to bridge types. QML calls `tick(dt)` from one
+//! `FrameAnimation` and reads `poseFrame` in one `onFrameChanged` handler.
+//! Thus each frame crosses the bridge one time.
 
 use qtbridge::QmlElement;
 use qtbridge::qobject;
@@ -23,7 +17,7 @@ use rowplay_core::replay::motion_graph::sample_motion_graph;
 use rowplay_core::replay::quality::RenderQuality;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::{
-    StrokePose, catch_transitions, fallback_stroke_pose, reduced_motion, stroke_pose_at,
+    StrokePose, catch_transitions, reduced_motion, stroke_pose_at,
 };
 use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
@@ -48,10 +42,9 @@ use rowplay_viewmodel::replay::{anchors, glb, materials, palette, venue_runtime}
 use crate::backend::{AppState, trace};
 use crate::replay::assets;
 
-/// The three sports in the sidebar filter's order.
+/// The sports, in the order of the sidebar filter.
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 
-/// The playback speed presets (core `ReplaySpeed`, sidebar order).
 const SPEEDS: [ReplaySpeed; 5] = [
     ReplaySpeed::Half,
     ReplaySpeed::One,
@@ -60,20 +53,18 @@ const SPEEDS: [ReplaySpeed; 5] = [
     ReplaySpeed::Four,
 ];
 
-/// The web clamps a frame delta to 100 ms (`clampDt`).
+/// The maximum frame delta, as on the web (`clampDt`).
 const MAX_DT_SECONDS: f64 = 0.1;
 
-/// Backend for the 3D replay route.
+/// The backend for the 3D replay route.
 pub struct ReplayBackend {
-    // Constants resolved at construction.
     asset_mode: String,
     validation_mode: String,
     material_specs: serde_json::Value,
     mesh_roles: serde_json::Value,
-    /// The 19 frame bones' joint names, frame order, from the athlete's GLB.
+    /// The joint names of the 19 frame bones, in frame order.
     bone_names: serde_json::Value,
-    /// The shoulder half-angle helpers' joint names, left then right, or
-    /// none when the athlete has no such helpers (ADR 0025).
+    /// The joint names of the shoulder helpers, left then right (ADR 0025).
     shoulder_half_names: serde_json::Value,
     anchors: serde_json::Value,
     mirror_anchors: serde_json::Value,
@@ -81,45 +72,27 @@ pub struct ReplayBackend {
     frame_layout: serde_json::Value,
     equipment_layout: serde_json::Value,
     speed_labels: Vec<String>,
-    // Tier settings resolved from (quality, sport) — the scene reads this
-    // to apply shadows, MSAA, textures.
     tier_settings: serde_json::Value,
     quality_index: i64,
-    // Load state: the startup validation result, then the scene's report.
     load_state: String,
     error_text: String,
-    // Palette inputs.
     sport_index: i64,
     scheme_dark: bool,
     sky_sun: String,
     ground_color: String,
     live_paint: String,
     ghost_paint: String,
-    // Key light (web SUN_OFFSETS / SHADOW_TARGET_HEIGHT), metres.
+    // The key light, in m.
     sun_offset: Vec<f64>,
     shadow_target_height: f64,
-    // Playback (Phase 5b).
     athlete: &'static Athlete,
     solver: Option<BodySolver>,
-    // Capture-walk close-up camera (T8): frames the athlete's torso and
-    // hands instead of the chase view while the phase-shot walk takes a
-    // "-closeup" twin. Chase state is untouched so it flips back cleanly.
+    // The cameras and the probe of the capture walk. They do not change the
+    // chase state.
     closeup_camera: bool,
-    // Capture-walk blade lens (issue #129): frames both RowErg blades for the
-    // rower phase shots' "-blades" twin, so their roll reads (squared through
-    // the drive, feathered in the recovery). Chase state is untouched.
     blade_camera: bool,
-    // Capture-walk corrective probe (ADR 0025): the frame's two shoulder
-    // shape weights are forced far past their range for one twin grab, so
-    // the gate sees whether Qt draws the model's last shapes on the upper sleeves.
     corrective_probe: bool,
-    /// Capture-strip override: when ≥ 0, `advance` poses with the guard's
-    /// `fallback_stroke_pose(sport, step/2000·τ, 30)` and `metres = step·3`
-    /// so a frame named `stepN.png` is the same sample as guard step N.
-    /// −1 (default) uses the loaded workout's timeline.
-    guard_cycle_step: i64,
-    /// The loaded workout and its rival. The view-model's [`Race`] decides
-    /// which rival may join and when it leaves; this object only shows it.
+    /// The loaded workout and its rival.
     race: Option<Race>,
     camera: CameraState,
     anim_phase: f64,
@@ -127,21 +100,18 @@ pub struct ReplayBackend {
     dirty: bool,
     reduce_motion: bool,
     aspect: f64,
-    // Water effects (Blender Phase 7): what the Qt particle systems read.
-    // The bundle is beside the 241-float frame, not in it.
+    // Water effects. This data is not in the frame.
     water_frame: Vec<f32>,
     water_layout: serde_json::Value,
-    /// The trail behind each stern, for laying it at once after a seek.
+    /// The trail behind each stern, for a seek.
     wake_trail: Vec<f32>,
     ghost_wake_trail: Vec<f32>,
-    /// The foam colour for the scheme (`theme.foam`).
     foam_color: String,
-    /// The last stroke the catch counter saw; `None` after a seek or a
-    /// load, so the jump itself is never counted as a catch.
+    /// The last stroke of the catch counter. `None` after a seek or a load.
     water_last_stroke: Option<StrokePose>,
     water_catches: u32,
     water_seek_serial: u32,
-    /// `ROWPLAY_WATER_EFFECTS=off`: a look-only override, read in every build.
+    /// `ROWPLAY_WATER_EFFECTS=off`. All builds read it.
     water_switched_off: bool,
     frame: Vec<f32>,
     frame_seq: i64,
@@ -153,24 +123,20 @@ pub struct ReplayBackend {
     has_workout: bool,
     workout_id: i64,
     emit_count: u64,
-    /// `replayChanged` emissions, counted at the single emission site like
-    /// `emit_count` (the scene re-walks its rules on every one of them).
+    /// The number of `replayChanged` signals.
     replay_notify_count: u64,
-    /// `playbackChanged` emissions, counted the same way (the scene's tick
-    /// animation runs only while `playing` says so, #93).
+    /// The number of `playbackChanged` signals.
     playback_notify_count: u64,
-    // Per-sport finger grip table (Phase 7): the helpers' objectNames and
-    // their final local rotations, solved once per sport switch and applied
-    // QML-side.
+    // The finger grip table of the sport: the helper names and their local
+    // rotations.
     grip_helpers: Vec<String>,
-    /// Four floats per helper of `grip_helpers`, the rotation's `x, y, z, w`.
+    /// Four floats (`x, y, z, w`) for each helper.
     grip_poses: Vec<f32>,
-    /// Contact count of the current table ("n/m digit contacts").
+    /// "n/m digit contacts".
     grip_contacts: String,
-    /// The rowing water's mirror camera for this frame (`camera::mirror_view`);
-    /// empty for the other sports.
+    /// The mirror camera of the rowing water (`camera::mirror_view`).
     mirror_camera: Vec<f64>,
-    // Ghost (Phase 5c); its strokes are the rival's, in `race`.
+    // The ghost.
     ghost_frame: Vec<f32>,
     ghost_camera: CameraState,
     ghost_anim_phase: f64,
@@ -178,22 +144,17 @@ pub struct ReplayBackend {
     has_ghost: bool,
     gap_text: String,
     verdict_text: String,
-    /// The ghost workout's id (−1 without a ghost), kept so its labels can be
-    /// re-formatted when the language or time zone changes.
+    /// The id of the ghost workout, or −1.
     ghost_id: i64,
-    /// The ghost workout's date and distance, formatted like the web's
-    /// `fmtDate(ghost.date)` / `fmtDistance(ghost.distance)` for the race
-    /// verdict's `{date}` / `{distance}` (#79). Empty without a ghost.
+    /// The date and distance of the ghost workout, for the race verdict.
     ghost_date_text: String,
     ghost_distance_text: String,
-    // Governor (Phase 5c).
     governor: PerfGovernor,
-    /// True = Automatic (governor applies degradation); false = pinned tier.
+    /// True for Automatic: the governor can lower the tier.
     governor_auto: bool,
-    /// The effective quality after governor degradation (may differ from
-    /// `quality_index` when the governor has stepped down).
+    /// The quality after the governor lowered it.
     effective_quality: i64,
-    /// Diagnostics text for the developer strip (updated at ~4 Hz).
+    /// The text for the developer strip.
     diagnostics_text: String,
     diag_counter: u32,
 }
@@ -202,9 +163,8 @@ impl Default for ReplayBackend {
     fn default() -> Self {
         let dev_dir = assets::dev_assets_dir();
 
-        // Development re-validates the on-disk pack at startup so an edited
-        // asset fails loudly with its slot name; release relies on the
-        // build-time validation of exactly the bundled bytes.
+        // A development run examines the pack on disk. A release uses the
+        // build-time check of the bundled bytes.
         let (validation_mode, mesh_roles, load_state, error_text) = match &dev_dir {
             Some(dir) => match assets::validate_on_disk(dir, "rowplay-rigs-v3.glb") {
                 Ok(library) => (
@@ -235,7 +195,7 @@ impl Default for ReplayBackend {
         let mut specs = Vec::new();
         for role in materials::ALL_ROLES {
             let spec = role.spec();
-            // The athlete's surfaces keep the PBR values authored on it.
+            // The athlete surfaces keep their authored PBR values.
             let (metalness, roughness) = athlete.material(role).map_or(
                 (f64::from(spec.metalness), f64::from(spec.roughness)),
                 |authored| (authored.metalness, authored.roughness),
@@ -254,8 +214,7 @@ impl Default for ReplayBackend {
                 .bones
                 .iter()
                 .map(|&joint| {
-                    // The loader checked every bone against the skeleton; an
-                    // empty name would fail the scene's joint check.
+                    // An empty name fails the joint check of the scene.
                     serde_json::Value::from(
                         athlete.joints.get(joint).map_or("", |j| j.name.as_str()),
                     )
@@ -271,10 +230,8 @@ impl Default for ReplayBackend {
                 .collect(),
         );
 
-        // The README anchor table: primary clone (index 0) and mirror clone
-        // (index 1) positions and yaws. QML places one `Rigs` at the primary
-        // anchors and a second at the mirror anchors for multi-instance
-        // templates (oars, skis, wheels).
+        // The anchor table for the primary clone (index 0) and the mirror
+        // clone (index 1) of the templates with two instances.
         let build_anchors = |clone_index: u8| -> Vec<serde_json::Value> {
             anchors::ANCHORS
                 .iter()
@@ -343,7 +300,6 @@ impl Default for ReplayBackend {
             closeup_camera: false,
             blade_camera: false,
             corrective_probe: false,
-            guard_cycle_step: -1,
             anim_phase: 0.0,
             last_distance: 0.0,
             dirty: false,
@@ -384,8 +340,8 @@ impl Default for ReplayBackend {
             ghost_id: -1,
             ghost_date_text: String::new(),
             ghost_distance_text: String::new(),
-            // Governor: 22 ms budget, 30-frame window, 60-frame grace,
-            // max 3 levels, 120-frame calibration (web defaults).
+            // The web defaults: 22 ms budget, 30-frame window, 60-frame grace,
+            // 3 levels maximum, 120-frame calibration.
             governor: PerfGovernor::new(22.0, 30, 60, 3, 120),
             governor_auto: true,
             effective_quality: i64::from(AppState::get().prefs().replay_quality.unwrap_or(1)),
@@ -423,24 +379,13 @@ fn quality_from_index(index: Option<u8>) -> RenderQuality {
     }
 }
 
-/// Athlete close-up framing for the capture walk (T8): a front three-quarter
-/// view of the torso and the hands' stroke path, in rig-local space.
+/// The camera distance of the close-up, which keeps the reach and the
+/// layback in the frustum.
 ///
-/// `placement` places the rig on the loop and gives its rig→world yaw.
-/// `aim_local` is the point to frame, in rig-local coordinates — the midpoint
-/// of the athlete's torso and hands for the current frame. The camera offset
-/// is *not* a fixed rig offset: the seat slides 0.44 m and the torso lays
-/// back, so a fixed offset cropped the near body at the catch and the finish
-/// (the two phases the lens exists to judge) while mid-drive framed well.
-/// Following the contact midpoint keeps the athlete in frame through the
-/// stroke. `distance` scales the offset: small for a tight wrist read, larger
-/// to keep the whole draw path inside the frustum at its extremes.
-/// Camera stand-off for the close-up walk: far enough that the reach and the
-/// layback stay inside the frustum at both stroke extremes, close enough to
-/// read the wrist and the draw onset.
+/// The close-up follows the midpoint of the torso and hands. A fixed rig
+/// offset crops the body at the catch and the finish.
 const CLOSEUP_DISTANCE: f64 = 2.4;
-/// Chest lift above the SkiErg pelvis so the close-up frames torso and arms
-/// rather than the hips.
+/// The height of the close-up aim above the SkiErg pelvis.
 const SKI_CLOSEUP_CHEST: f64 = 0.45;
 
 fn yaw_to_world(yaw: f64, x: f64, y: f64, z: f64) -> [f64; 3] {
@@ -449,8 +394,7 @@ fn yaw_to_world(yaw: f64, x: f64, y: f64, z: f64) -> [f64; 3] {
 }
 
 fn closeup_offset(placement: &Placement, distance: f64) -> [f64; 3] {
-    // Front three-quarter: inboard of the athlete and above, ahead of the aim
-    // along rig +z (the direction the athlete faces).
+    // Inboard of the athlete, above, and ahead of the aim along rig +z.
     yaw_to_world(
         placement.yaw,
         0.62 * distance,
@@ -459,29 +403,27 @@ fn closeup_offset(placement: &Placement, distance: f64) -> [f64; 3] {
     )
 }
 
-/// What the frame's equipment and camera read from one participant's pose.
+/// The data of one posed participant for the equipment and the camera.
 #[derive(Debug, Clone, Copy)]
 struct Posed {
-    /// RowErg: the oar yaws solved with the arms.
+    /// RowErg: the oar yaws.
     oar_yaw: Option<[f64; 2]>,
-    /// SkiErg: the poles the posed hands hold.
+    /// SkiErg: the poles.
     poles: Option<[PolePlacement; 2]>,
-    /// The hip bone's position, rig frame.
+    /// The hip position in the rig frame.
     pelvis: [f64; 3],
-    /// SkiErg: the posed trunk's forward lean, radians, which the poles'
-    /// grip leaves roll with; 0 for the other sports.
+    /// SkiErg: the forward lean of the trunk in radians.
     torso_lean: f64,
 }
 
-/// The shoulder shapes' places among the frame's corrective weights, and the
-/// weight the capture walk's probe forces on them: a shape that moves the
-/// sleeve 6 mm at weight 1 moves it 6 cm, which no noise bound can hide.
+/// The positions of the shoulder shapes in the corrective weights, and the
+/// probe weight. At weight 10, a 6 mm shape moves the sleeve 6 cm, which is
+/// more than the capture noise.
 const SHOULDER_SHAPES: std::ops::Range<usize> = 6..8;
 const CORRECTIVE_PROBE_WEIGHT: f32 = 10.0;
 
-/// Pose one participant and pack it into `out`: the SkiErg from its
-/// reference strokes (`BodySolver::pose_stroke`), the RowErg and the
-/// BikeErg from their rigs.
+/// Poses one participant and packs it into `out`. The SkiErg uses its
+/// reference strokes, and the other sports use their rigs.
 fn pose_participant(
     solver: &BodySolver,
     rig: &SportRigPose,
@@ -515,8 +457,6 @@ fn closeup_camera_view(
 ) -> ([f64; 3], [f64; 3], f64) {
     let offset = closeup_offset(placement, distance);
     let aim_world = closeup_aim_world(placement, aim_local);
-    // Placement-relative stand-off: the whole RowErg draw path stays in the
-    // frustum at the catch and the finish.
     let position = [
         placement.x + offset[0],
         aim_local[1] + offset[1],
@@ -525,9 +465,9 @@ fn closeup_camera_view(
     (position, aim_world, 45.0)
 }
 
-/// SkiErg close-up: stand off the surged torso. The 1.45 m surge lives on
-/// the rig group, not in the contact targets, and a placement-relative lens
-/// of 1.32 m sits *inside* the figure.
+/// Returns the SkiErg close-up, with the offset from the aim. The 1.45 m
+/// surge is on the rig group, thus an offset from the placement puts the
+/// camera in the athlete.
 fn closeup_camera_view_from_aim(
     placement: &Placement,
     aim_local: [f64; 3],
@@ -543,17 +483,14 @@ fn closeup_camera_view_from_aim(
     (position, aim_world, 45.0)
 }
 
-/// Rig-local eye of the blade lens (issue #129): on the centreline, 6 m
-/// toward the stern (rig +z, the way the athlete faces) and 2 m up.
+/// The eye of the blade camera in the rig frame: 6 m toward the stern and
+/// 2 m up.
 const BLADE_LENS_EYE: [f64; 3] = [0.0, 2.0, 6.0];
-/// Rig-local aim of the blade lens: just aft of the seat, near the water.
+/// The aim of the blade camera: aft of the seat, near the water.
 const BLADE_LENS_AIM: [f64; 3] = [0.0, 0.3, -0.2];
 
-/// The blade lens for the capture walk: a fixed rig-local view from ahead of
-/// the athlete, looking back down the boat. Both blades, up to 2.7 m
-/// outboard, stay in frame from the catch to the finish, and a squared
-/// blade turns its drive face toward the lens while a feathered one lies
-/// flat, so the roll is legible on both sides.
+/// Returns the blade camera, a fixed view in the rig frame that looks back
+/// along the boat and shows the roll of the two blades.
 fn blade_camera_view(placement: &Placement) -> ([f64; 3], [f64; 3], f64) {
     let world = |local: [f64; 3]| {
         let v = yaw_to_world(placement.yaw, local[0], local[1], local[2]);
@@ -564,40 +501,31 @@ fn blade_camera_view(placement: &Placement) -> ([f64; 3], [f64; 3], f64) {
 
 #[qobject(NoQmlElement, ConvertToCamelCase)]
 impl ReplayBackend {
-    // "balsam": the generated RowPlay.ReplayAssets components (build.rs).
+    // "balsam": the generated RowPlay.ReplayAssets components.
     qproperty!("assetMode", Member = asset_mode, Constant);
-    // "startup" re-validated the on-disk pack at launch (development);
-    // "build" relied on the compile-time validation of the bundled bytes.
+    // "startup" (the pack on disk) or "build" (the bundled bytes).
     qproperty!("validationMode", Member = validation_mode, Constant);
-    // [{id, themeKey, venue, metalness, roughness, ghostOpacity}] per role.
+    // [{id, themeKey, venue, metalness, roughness, ghostOpacity}]
     qproperty!("materialSpecs", Member = material_specs, Constant);
-    // { node name: {role, template, slot} } for the QML material walker.
+    // { node name: {role, template, slot} }
     qproperty!("meshRoles", Member = mesh_roles, Constant);
-    // The frame's 19 bones as joint node names, frame order: the scene poses
-    // these nodes from the frame's joint block.
+    // The scene poses these joint nodes from the frame.
     qproperty!("boneNames", Member = bone_names, Constant);
-    // The shoulder half-angle helpers' joint node names, left then right
-    // (empty when the athlete has none): the scene turns these nodes from
-    // the frame's deformation block.
     qproperty!("shoulderHalfNames", Member = shoulder_half_names, Constant);
-    // [{template, position, yaw, instances, space}] — the asset README's
-    // anchor table (primary clone), applied to the loaded template roots.
+    // [{template, position, yaw, instances, space}] for the primary clone.
     qproperty!("anchors", Member = anchors, Constant);
-    // Same table for clone index 1 (the mirror side: left oarlock, left
-    // ski, second wheel); the scene places a second Rigs component here.
+    // The same table for the mirror clone.
     qproperty!("mirrorAnchors", Member = mirror_anchors, Constant);
-    // Every node name the loaded scene must contain (gate assertion).
+    // Each node name that the scene must contain.
     qproperty!("sceneNames", Member = scene_names, Constant);
-    // The frame bundle's named offsets (rowplay_viewmodel::replay::frame).
+    // The named offsets of the frame bundle.
     qproperty!("frameLayout", Member = frame_layout, Constant);
-    // Static instance placements and leaf fits (replay::equipment).
+    // The fixed instance placements and leaf fits.
     qproperty!("equipmentLayout", Member = equipment_layout, Constant);
-    // The playback speed preset labels, in speedIndex order.
     qproperty!("speedLabels", Member = speed_labels, Constant);
-    // "loading" | "ready" | "error".
+    // "loading", "ready" or "error".
     qproperty!("loadState", Member = load_state, Notify = replay_changed);
     qproperty!("errorText", Member = error_text, Notify = replay_changed);
-    // The resolved tier settings JSON for the current quality + sport.
     qproperty!(
         "tierSettings",
         Member = tier_settings,
@@ -608,8 +536,6 @@ impl ReplayBackend {
         Member = quality_index,
         Notify = replay_changed
     );
-    // The effective quality after governor degradation (may differ from
-    // qualityIndex when the governor has stepped down).
     qproperty!(
         "effectiveQuality",
         Member = effective_quality,
@@ -620,8 +546,7 @@ impl ReplayBackend {
         Member = governor_auto,
         Notify = replay_changed
     );
-    // Its own signal: the ~4 Hz refresh must not re-run the scene's
-    // `replayChanged` handler (the full rule walk) during playback.
+    // A separate signal, to prevent the full rule walk of `replayChanged`.
     qproperty!(
         "diagnosticsText",
         Member = diagnostics_text,
@@ -630,35 +555,29 @@ impl ReplayBackend {
     // 0 = RowErg, 1 = SkiErg, 2 = BikeErg.
     qproperty!("sportIndex", Member = sport_index, Notify = replay_changed);
     qproperty!("schemeDark", Member = scheme_dark, Notify = replay_changed);
-    // The SkiErg and BikeErg key light's colour, the venue palette's sun.
-    // The skies themselves are baked per sport and scheme (issue #67).
+    // The colour of the SkiErg and BikeErg key light.
     qproperty!("skySun", Member = sky_sun, Notify = replay_changed);
     qproperty!(
         "groundColor",
         Member = ground_color,
         Notify = replay_changed
     );
-    // Lane paint for the live and ghost participants.
     qproperty!("livePaint", Member = live_paint, Notify = replay_changed);
     qproperty!("ghostPaint", Member = ghost_paint, Notify = replay_changed);
-    // The key light's position relative to its target, [x, y, z] metres
-    // (web SUN_OFFSETS).
+    // The position of the key light from its target, [x, y, z] in m.
     qproperty!("sunOffset", Member = sun_offset, Notify = replay_changed);
-    // Height of the key light's target above the ground, metres.
+    // The height of the key-light target, in m.
     qproperty!(
         "shadowTargetHeight",
         Member = shadow_target_height,
         Constant
     );
-    // Playback: the frame bundle (read in one onFrameChanged handler) and
-    // the HUD strings, updated together by tick.
     qproperty!("poseFrame", Member = frame, Notify = frame_changed);
     qproperty!("frameSeq", Member = frame_seq, Notify = frame_changed);
     qproperty!("hudText", Member = hud_text, Notify = frame_changed);
     qproperty!("progress", Member = progress, Notify = frame_changed);
-    // Water effects (Blender Phase 7): one small bundle a frame for the Qt
-    // particle systems, its named offsets, the trail to lay after a seek on
-    // each lane, and the foam colour.
+    // Water effects: the bundle, its named offsets, the trail for each lane
+    // after a seek, and the foam colour.
     qproperty!("waterFrame", Member = water_frame, Notify = frame_changed);
     qproperty!("waterLayout", Member = water_layout, Constant);
     qproperty!("wakeTrail", Member = wake_trail, Notify = frame_changed);
@@ -668,20 +587,17 @@ impl ReplayBackend {
         Notify = frame_changed
     );
     qproperty!("foamColor", Member = foam_color, Notify = replay_changed);
-    // The rowing water's mirror camera for the frame: position, aim and a
-    // row-major projection (camera::mirror_view). Empty off the water.
+    // Position, aim and a row-major projection (camera::mirror_view).
     qproperty!(
         "mirrorCamera",
         Member = mirror_camera,
         Notify = frame_changed
     );
-    // Ghost frame (same layout as poseFrame, empty when no ghost).
+    // The layout of poseFrame. Empty without a ghost.
     qproperty!("ghostFrame", Member = ghost_frame, Notify = frame_changed);
     qproperty!("hasGhost", Member = has_ghost, Notify = playback_changed);
     qproperty!("gapText", Member = gap_text, Notify = frame_changed);
     qproperty!("verdictText", Member = verdict_text, Notify = frame_changed);
-    // The ghost workout's date and distance for the verdict's {date} and
-    // {distance} (#79); QML words the sentence with Tr.t.
     qproperty!(
         "ghostDateText",
         Member = ghost_date_text,
@@ -692,9 +608,6 @@ impl ReplayBackend {
         Member = ghost_distance_text,
         Notify = ghost_labels_changed
     );
-    // Finger grip table for the current sport (the helpers and, four floats
-    // per helper, their final local rotations `x, y, z, w`) and its contact
-    // count, solved once per sport switch.
     qproperty!(
         "gripHelpers",
         Member = grip_helpers,
@@ -706,7 +619,6 @@ impl ReplayBackend {
         Member = grip_contacts,
         Notify = replay_changed
     );
-    // Transport state.
     qproperty!("playing", Member = playing, Notify = playback_changed);
     qproperty!(
         "durationSeconds",
@@ -730,36 +642,28 @@ impl ReplayBackend {
         Notify = playback_changed
     );
 
-    /// Emitted when load state, sport or scheme changed.
     #[qsignal]
     fn replay_changed(&mut self);
 
-    /// Emitted once per tick that produced a frame (and once per seek/load).
+    /// One signal for each tick, seek or load that makes a frame.
     #[qsignal(qml_name = "frameChanged")]
     fn frame_changed(&mut self);
 
-    /// Emitted when the transport state changed.
     #[qsignal(qml_name = "playbackChanged")]
     fn playback_changed(&mut self);
 
-    /// Emitted when the developer strip's diagnostics text changed (~4 Hz
-    /// while frames render).
     #[qsignal(qml_name = "diagnosticsChanged")]
     fn diagnostics_changed(&mut self);
 
-    /// Emitted when the ghost's date or distance label changed (a ghost
-    /// loaded or dismissed, or a language or time-zone change).
     #[qsignal(qml_name = "ghostLabelsChanged")]
     fn ghost_labels_changed(&mut self);
 
-    /// Re-formats the strings that depend on the preferences (the ghost's
-    /// date) after a language or time-zone change.
+    /// Formats the ghost labels again after a change of language or time zone.
     #[qslot]
     fn refresh_strings(&mut self) {
         self.format_ghost_labels();
     }
 
-    /// Selects the sport whose equipment and palette the scene shows.
     #[qslot]
     fn set_sport(&mut self, index: i64) {
         let clamped = index.clamp(0, (SPORTS.len() as i64) - 1);
@@ -781,13 +685,12 @@ impl ReplayBackend {
             return;
         }
         self.quality_index = clamped;
-        self.effective_quality = clamped; // user override resets degradation
+        self.effective_quality = clamped; // A new tier resets the governor.
         self.governor.reset();
         self.refresh_tier();
         self.notify_replay();
     }
 
-    /// Toggle automatic quality degradation (governor on/off).
     #[qslot]
     fn set_governor_auto(&mut self, auto: bool) {
         if auto == self.governor_auto {
@@ -800,13 +703,9 @@ impl ReplayBackend {
         self.notify_replay();
     }
 
-    /// Called from QML with `renderStats.frameTime` after each rendered
-    /// frame. Feeds the governor and, in Automatic mode, applies any
-    /// degradation step to the effective tier.
-    ///
-    /// Guard: zero, negative or absurdly large samples (>250 ms) are
-    /// dropped — `PerfGovernor::sample` rejects them — so a lost stats
-    /// source makes the governor sit still rather than slide to Low.
+    /// Gives the frame time of each rendered frame to the governor. In
+    /// Automatic mode, a governor step changes the effective tier.
+    /// `PerfGovernor::sample` rejects a sample that is not in 0 to 250 ms.
     #[qslot]
     fn sample_render_time(&mut self, ms: f64) {
         if !self.governor_auto || !ms.is_finite() || ms <= 0.0 {
@@ -822,7 +721,7 @@ impl ReplayBackend {
                 self.notify_replay();
             }
         }
-        // Diagnostics: update at ~4 Hz (every 15th sample).
+        // Each 15th sample (approximately 4 Hz).
         self.diag_counter += 1;
         if self.diag_counter.is_multiple_of(15) {
             let tier_names = ["Low", "Medium", "High", "Ultra"];
@@ -841,7 +740,7 @@ impl ReplayBackend {
         }
     }
 
-    /// Mirrors `Theme.dark` so the Rust palette follows the scheme.
+    /// Sets the scheme from `Theme.dark`.
     #[qslot]
     fn set_scheme_dark(&mut self, dark: bool) {
         if dark == self.scheme_dark {
@@ -852,21 +751,17 @@ impl ReplayBackend {
         self.notify_replay();
     }
 
-    /// The key light's shadow roles of one baked venue mesh, by its node
-    /// name: a mask of 1 (casts) and 2 (receives), the web's flags (#96,
-    /// `venue_runtime::venue_shadow_flags`). The scene asks once per mesh
-    /// while it walks a venue variant, never per frame.
-    // A slot is a method taking an owned String (qtbridge implements
-    // `QMetaCallArg` for `String`, not `&str`), so this pure lookup keeps a
-    // receiver it does not read (qt-bridges-notes #20).
+    /// Returns the shadow mask of a baked venue mesh for the key light: 1
+    /// (casts) and 2 (receives). The scene calls it one time for each mesh.
+    // qtbridge gives a slot an owned `String`, and a slot is a method.
     #[allow(clippy::unused_self, clippy::needless_pass_by_value)]
     #[qslot]
     fn venue_shadow_flags(&self, name: String) -> i64 {
         i64::from(venue_runtime::venue_shadow_flags(&name))
     }
 
-    /// The scene reports that both components instantiated and the scene
-    /// rules were applied. A startup validation failure stays an error.
+    /// Sets the load state to ready on the report of the scene. An error
+    /// stays.
     #[qslot]
     fn report_ready(&mut self) {
         if self.load_state != "loading" {
@@ -877,8 +772,7 @@ impl ReplayBackend {
         self.notify_replay();
     }
 
-    /// The scene reports a failure while applying its rules; the overlay
-    /// shows the message.
+    /// Records a failure of the scene rules for the overlay.
     #[qslot]
     fn report_error(&mut self, error: String) {
         self.error_text = error;
@@ -886,9 +780,8 @@ impl ReplayBackend {
         self.notify_replay();
     }
 
-    /// Loads workout `id` from the library (the demo default when `id` is
-    /// −1 or unknown), switches the scene to its sport and renders the first
-    /// frame paused.
+    /// Loads workout `id`, changes the scene to its sport and renders the
+    /// first frame paused. −1 or an unknown `id` gives the demo default.
     #[qslot]
     fn load_workout(&mut self, id: i64) {
         trace::mark("load.begin", "");
@@ -909,15 +802,11 @@ impl ReplayBackend {
         trace::mark("load.end", "loaded=1");
     }
 
-    /// Drops the loaded workout and ghost after a log out (issue #77): a
-    /// closed replay keeps its playback, and with it the workout's strokes,
-    /// until the next load. The scene keeps its sport, tier and venue; the
-    /// next replay loads its workout as it always does.
+    /// Drops the loaded workout and the ghost after a log out. The scene keeps
+    /// its sport, tier and venue.
     #[qslot]
     fn unload(&mut self) {
         self.race = None;
-        // The rival's labels name a workout of the signed-out account (#79);
-        // with its id gone, a later language change formats nothing.
         self.clear_absent_ghost();
         self.has_workout = false;
         self.workout_id = -1;
@@ -929,15 +818,10 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
-    /// Offers workout `id` from the library to the race as its rival (the
-    /// ghost). The [`Race`] takes only a workout of its own sport; one it
-    /// refuses changes nothing, like an unknown id, and so does any id while
-    /// no workout is loaded.
+    /// Offers workout `id` to the race as its rival (the ghost). [`Race`]
+    /// accepts only a workout of its sport. −1 dismisses the ghost.
     ///
-    /// The ghost is posed from its own strokes, which the race keeps at the
-    /// player's time. Pass −1 to dismiss it. A paused replay emits no
-    /// frames, so either way the change pushes one the way a seek does: the
-    /// ghost appears (or leaves) and the chase camera re-frames for it.
+    /// A paused replay emits no frames, thus a change pushes one frame.
     #[qslot]
     fn load_ghost(&mut self, id: i64) {
         if id < 0 {
@@ -945,7 +829,6 @@ impl ReplayBackend {
                 race.dismiss_rival();
             }
             self.clear_absent_ghost();
-            // The rival's wake goes with it.
             self.water_jumped();
             self.notify_playback();
             self.dirty = true;
@@ -970,28 +853,21 @@ impl ReplayBackend {
         self.ghost_anim_phase = 0.0;
         self.ghost_last_distance = 0.0;
         self.water_jumped();
-        // The verdict belongs to the rival being raced. A rival swapped in
-        // at the finish must re-derive it from the new rival's strokes, not
-        // keep showing the departed one's margin (the web's `raceFinished`
-        // formats against the active ghost).
+        // A new rival at the finish must get a new verdict.
         self.verdict_text.clear();
         self.ghost_id = id;
         self.format_ghost_labels();
         self.has_ghost = true;
         self.dirty = true;
         self.notify_playback();
-        // One pass places the ghost and frames the pair: the camera places
-        // the ghost itself, before the ghost pipeline packs it.
         if self.advance(0.0) {
             self.notify_frame();
         }
     }
 
-    /// Advance playback by `dt` seconds of wall time (one call per rendered
-    /// frame from the scene's `FrameAnimation`); emits `frameChanged` at most
-    /// once, and `playbackChanged` when playback reached the end and stopped
-    /// itself: the transport shows play again, and the scene's tick
-    /// animation stops with it (#93).
+    /// Advances playback by `dt` seconds for one rendered frame. It emits
+    /// `frameChanged` one time at most, and `playbackChanged` when playback
+    /// stops at the end.
     #[qslot]
     fn tick(&mut self, dt: f64) {
         let was_playing = self.playing;
@@ -1003,7 +879,6 @@ impl ReplayBackend {
         }
     }
 
-    /// Start playback.
     #[qslot]
     fn play(&mut self) {
         if let Some(race) = self.race.as_mut() {
@@ -1013,7 +888,6 @@ impl ReplayBackend {
         }
     }
 
-    /// Pause playback.
     #[qslot]
     fn pause(&mut self) {
         if let Some(race) = self.race.as_mut() {
@@ -1023,7 +897,6 @@ impl ReplayBackend {
         }
     }
 
-    /// Toggle playback (Space).
     #[qslot]
     fn toggle(&mut self) {
         if let Some(race) = self.race.as_mut() {
@@ -1033,7 +906,7 @@ impl ReplayBackend {
         }
     }
 
-    /// Seek to a fraction 0..1 of the workout (the transport slider).
+    /// Seeks to a fraction 0..1 of the workout.
     #[qslot]
     fn seek(&mut self, fraction: f64) {
         let Some(race) = self.race.as_mut() else {
@@ -1051,7 +924,6 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
-    /// Seek by `delta` seconds (the web's ±10 s arrows, ±30 s with Shift).
     #[qslot]
     fn seek_by(&mut self, delta: f64) {
         let Some(race) = self.race.as_mut() else {
@@ -1067,7 +939,6 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
-    /// Select a speed preset by index into `speedLabels`.
     #[qslot]
     fn set_speed_index(&mut self, index: i64) {
         let clamped = index.clamp(0, (SPEEDS.len() as i64) - 1);
@@ -1078,25 +949,7 @@ impl ReplayBackend {
         self.notify_playback();
     }
 
-    /// Capture-walk hook: pose as the dense continuity guard does at `step`
-    /// (`fallback_stroke_pose` at 30 spm, metres = step·3). Pass −1 to return
-    /// to the loaded workout. A paused replay emits no frames, so the flip
-    /// must push one the way a seek does.
-    #[qslot]
-    fn set_guard_cycle_step(&mut self, step: i64) {
-        if self.guard_cycle_step == step {
-            return;
-        }
-        self.guard_cycle_step = step;
-        self.dirty = true;
-        self.advance(0.0);
-        self.notify_frame();
-    }
-
-    /// Capture-walk hook: frame the athlete's torso and hands instead of the
-    /// chase view (the phase-shot close-up twins judge wrist and posture).
-    /// A paused replay emits no frames, so the flip must push one the way a
-    /// seek does or the lens never swaps.
+    /// Capture walk: shows the torso and hands of the athlete.
     #[qslot]
     fn set_closeup_camera(&mut self, on: bool) {
         if self.closeup_camera == on {
@@ -1108,9 +961,7 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
-    /// Capture-walk hook: frame both RowErg blades instead of the chase view
-    /// (the rower phase shots' "-blades" twin, issue #129). Other sports
-    /// ignore it. Like the close-up, the flip pushes a frame itself.
+    /// Capture walk: shows the two RowErg blades. Other sports ignore it.
     #[qslot]
     fn set_blade_camera(&mut self, on: bool) {
         if self.blade_camera == on {
@@ -1122,11 +973,10 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
-    /// Capture-walk hook: force the two shoulder shapes' weights (ADR 0025's
-    /// gate check). They are the model's seventh and eighth shapes and move
-    /// only the upper sleeves, a primitive past the first, so a grab that
-    /// changes shows Qt driving it from the list's seventh and eighth
-    /// entries, and nothing about the other shapes.
+    /// Capture walk: sets the weights of the two shoulder shapes (ADR 0025).
+    /// They are shapes 7 and 8 and move only the upper sleeves. Thus a
+    /// changed capture shows that Qt uses list entries 7 and 8 for a later
+    /// primitive.
     #[qslot]
     fn set_corrective_probe(&mut self, on: bool) {
         if self.corrective_probe == on {
@@ -1138,10 +988,8 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
-    /// The capture walk's probe (ADR 0025): the vertices its forced shapes
-    /// move, 14 numbers each (rest position, position at the probed weight,
-    /// four joints, four weights), from which the scene says where the
-    /// forced twin may differ.
+    /// Returns the vertices that the probe shapes move, 14 numbers for each:
+    /// rest position, position at the probe weight, four joints, four weights.
     #[allow(clippy::unused_self)]
     #[qslot]
     fn corrective_probe_vertices(&self) -> Vec<f64> {
@@ -1156,7 +1004,6 @@ impl ReplayBackend {
         packed
     }
 
-    /// Step the speed preset up or down (the web's `[` and `]`).
     #[qslot]
     fn step_speed(&mut self, direction: i64) {
         let next = self.speed_index + direction.signum();
@@ -1165,7 +1012,6 @@ impl ReplayBackend {
         }
     }
 
-    /// Mirrors the reduce-motion preference into the replay.
     #[qslot]
     fn set_reduce_motion(&mut self, enabled: bool) {
         if enabled == self.reduce_motion {
@@ -1180,10 +1026,8 @@ impl ReplayBackend {
         }
     }
 
-    /// The scene's viewport size, for the chase camera's aspect rules. While
-    /// paused, a new aspect pushes a frame so the camera re-frames now (a
-    /// narrow window pulls it back) instead of on the next play; playing,
-    /// the next tick picks it up.
+    /// Sets the viewport size for the aspect rules of the chase camera. While
+    /// paused, a new aspect pushes one frame.
     #[qslot]
     fn set_viewport(&mut self, width: f64, height: f64) {
         if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0) {
@@ -1195,11 +1039,8 @@ impl ReplayBackend {
         }
         self.aspect = aspect;
         if !self.playing {
-            // Paused, nothing converges on the new target afterwards, and
-            // the chase keeps a position under 3 m from it unless the
-            // narrow threshold is crossed: place the camera afresh, as a
-            // first frame does. A ghost pair's pullback changes with every
-            // aspect.
+            // A paused camera does not converge, thus put it in position again.
+            // The pullback for a ghost pair changes with each aspect.
             self.camera.initialised = false;
             self.dirty = true;
             if self.advance(0.0) {
@@ -1214,10 +1055,8 @@ impl ReplayBackend {
         SPORTS[self.sport_index as usize]
     }
 
-    /// Clears everything here that shows the rival (its frame, its labels,
-    /// the gap and the verdict) unless the race reports one. Called after
-    /// every change that can leave the race without a rival; the caller
-    /// notifies.
+    /// Clears the frame, labels, gap and verdict of the rival, unless the race
+    /// has a rival. The caller notifies.
     fn clear_absent_ghost(&mut self) {
         if self
             .race
@@ -1234,9 +1073,8 @@ impl ReplayBackend {
         self.format_ghost_labels();
     }
 
-    /// Sets the ghost workout's verdict labels ([`ghost_labels`]) from the
-    /// loaded library and the current language and home time zone. Empty
-    /// without a ghost. Notifies only on a change.
+    /// Sets the verdict labels of the ghost ([`ghost_labels`]) and notifies on
+    /// a change.
     fn format_ghost_labels(&mut self) {
         let (date, distance) = {
             let state = AppState::get();
@@ -1259,7 +1097,6 @@ impl ReplayBackend {
         }
     }
 
-    /// Build a `Workout` for `race_result` from the loaded library.
     fn workout_for_result(&self) -> Option<rowplay_core::models::Workout> {
         let state = AppState::get();
         let details = state.details();
@@ -1284,18 +1121,13 @@ impl ReplayBackend {
     }
 
     fn refresh_tier(&mut self) {
-        // Use effective_quality (which reflects governor degradation) rather
-        // than the user's selected quality_index.
+        // The effective quality includes the governor steps.
         let quality = quality_from_index(Some(self.effective_quality as u8));
         self.tier_settings = tier_settings_json(quality, self.sport());
     }
 
-    /// Solve the finger grip table for the current sport: collect both
-    /// hands' digit chains from the athlete's rest hierarchy, close each
-    /// around the sport's equipment surface in the hand's measured frame,
-    /// and bake the helpers' final local rotations for the QML sport walk.
-    /// A hand whose helpers are incomplete keeps the previous table rather
-    /// than blanking the scene.
+    /// Solves the finger grip table of the sport for the two hands. If a hand
+    /// has incomplete helpers, the previous table stays.
     fn refresh_grip(&mut self) {
         let sport = SPORTS[self.sport_index as usize];
         let Some(solver) = &self.solver else {
@@ -1333,15 +1165,15 @@ impl ReplayBackend {
         }
     }
 
-    /// The single emission site of the per-frame notify (spec R1.3): counted
-    /// always, emitted only when a QML engine holds this object.
-    /// A seek or a load moved the replay: the scene resets its particles,
-    /// and the jump is not a catch.
+    /// Records a seek or a load: the scene resets its particles, and the jump
+    /// is not a catch.
     fn water_jumped(&mut self) {
         self.water_seek_serial = self.water_seek_serial.wrapping_add(1);
         self.water_last_stroke = None;
     }
 
+    /// The only place that emits the frame notification. It counts each
+    /// call.
     fn notify_frame(&mut self) {
         self.emit_count += 1;
         if self.attached() {
@@ -1349,8 +1181,8 @@ impl ReplayBackend {
         }
     }
 
-    /// Resolve `id` in the loaded library (the demo default for −1 / unknown)
-    /// and make it the race's workout.
+    /// Makes workout `id` the workout of the race. −1 or an unknown `id`
+    /// gives the demo default.
     fn load_playback(&mut self, id: i64) -> bool {
         let state = AppState::get();
         let details = state.details();
@@ -1376,8 +1208,8 @@ impl ReplayBackend {
         race.set_speed(SPEEDS[self.speed_index as usize].factor());
         let sport = race.sport();
         self.duration_seconds = race.player().state().duration();
-        // The race decided whether the rival stays. A departed one leaves
-        // the screen before the scene hears of the new sport below.
+        // A rival that the race dropped goes off the screen before the scene
+        // gets the new sport.
         self.clear_absent_ghost();
         self.workout_id = detail.id();
         self.has_workout = true;
@@ -1396,23 +1228,19 @@ impl ReplayBackend {
             self.sport_index = index;
             self.refresh_palette();
             self.refresh_tier();
-            // As `set_sport` does: QML switches sport through here, and the
-            // hands must close around this sport's equipment (#85).
+            // As in `set_sport`.
             self.refresh_grip();
             trace::mark("load.sport-prepared", &format!("sport={tag}"));
-            // The scene's rule walk and venue walk run inside this emission.
+            // The scene walks its rules and the venue in this signal.
             self.notify_replay();
             trace::mark("load.sport-applied", &format!("sport={tag}"));
         }
         true
     }
 
-    /// The Qt signals panic on an object no QML engine holds (qtbridge's
-    /// generated `expect("No proxy")`), so every emission goes through a
-    /// guard; the unit tests drive the object unattached.
+    /// Returns true if a QML engine holds this object. Each signal goes
+    /// through this guard, because the unit tests use no engine.
     fn attached(&self) -> bool {
-        // Keep the data-only replay path free of bridge notifications. In 0.3
-        // generated signals also guard attachment; this preserves our policy.
         use qtbridge::QObjectHolder;
         self.try_get_rust_proxy_ptr().is_some()
     }
@@ -1431,8 +1259,7 @@ impl ReplayBackend {
         }
     }
 
-    /// Run the per-frame pipeline. Returns whether a new frame was produced
-    /// (playing, or a pending seek / load / preference change while paused).
+    /// Runs the pipeline for one frame. Returns true for a new frame.
     fn advance(&mut self, dt: f64) -> bool {
         let Some(race) = self.race.as_mut() else {
             return false;
@@ -1454,22 +1281,10 @@ impl ReplayBackend {
         let time = player.state().time();
         let duration = player.state().duration();
         let playing = player.state().playing();
-        // The dense guard samples `fallback_stroke_pose(..., 30 spm)` and
-        // `metres = step·3`, not the loaded workout. A capture named
-        // `stepN.png` must use that same sample or the rendered jump and
-        // the guard's failing step disagree (live 1003: drive_frac 0.46
-        // vs 0.34, jump at 522 vs 529).
-        let (mut stroke, distance) = if self.guard_cycle_step >= 0 {
-            let step_f = self.guard_cycle_step as f64;
-            let phase = step_f / 2000.0 * std::f64::consts::TAU;
-            (fallback_stroke_pose(sport, phase, 30.0), step_f * 3.0)
-        } else {
-            (stroke_pose_at(player.timeline(), time), sampled.d)
-        };
-        // Water effects (Blender Phase 7): meaning and timing for the Qt
-        // particle systems. A catch is the web's (the stroke index stepping
-        // forward while playing); a seek cleared the last stroke, so the
-        // jump is not one.
+        let mut stroke = stroke_pose_at(player.timeline(), time);
+        let distance = sampled.d;
+        // Water effects. A catch is a forward step of the stroke index during
+        // playback, as on the web.
         let budgets = quality_from_index(Some(self.effective_quality as u8)).budgets();
         let water_on = water::effects_on(
             sport,
@@ -1477,7 +1292,7 @@ impl ReplayBackend {
             self.reduce_motion,
             self.water_switched_off,
         );
-        if moved && playing && self.guard_cycle_step < 0 {
+        if moved && playing {
             self.water_catches = self.water_catches.wrapping_add(catch_transitions(
                 self.water_last_stroke.as_ref(),
                 Some(&stroke),
@@ -1523,9 +1338,8 @@ impl ReplayBackend {
             stroke = reduced_motion(&stroke);
         }
 
-        // Rig pose → the posed athlete. The posed result is kept for the
-        // equipment pack below: the RowErg oar rotations are the
-        // arm-authority yaws solved with the arms, not `oar_sweep`.
+        // The equipment below uses the posed result: the RowErg oar rotations
+        // are the yaws that the solver gets with the arms, not `oar_sweep`.
         let rig = solve_rig_pose(sport, &stroke, distance, self.reduce_motion);
         let targets = rig_targets(&rig);
         let posed = self
@@ -1540,7 +1354,6 @@ impl ReplayBackend {
         let live_oar_yaw = posed.and_then(|posed| posed.oar_yaw);
         let live_poles = posed.and_then(|posed| posed.poles);
 
-        // Course placement and the profile accents.
         let placement = place(sport, distance, LIVE_LOOP_RADIUS);
         let cues = AccentCues::from_graph(&sample_motion_graph(sport, &stroke));
         self.anim_phase = advance_anim_phase(
@@ -1558,16 +1371,10 @@ impl ReplayBackend {
             self.reduce_motion,
         );
 
-        // Chase camera.
         let advanced = distance - self.last_distance;
         self.last_distance = distance;
-        // The race keeps the ghost at the player's instant (#97), so its
-        // course position is read here, before the camera, which frames
-        // the pair from it. The web reads the placement its previous ghost
-        // render pass left, and its continuous loop corrects that a frame
-        // later; a paused replay renders no later pass, so reading last
-        // pass's packed position framed a sought pair around where the
-        // ghost had been.
+        // Read the course position of the ghost before the camera frames the
+        // pair. A paused replay renders no subsequent pass to correct it.
         let ghost_placement = race.rival().and_then(|ghost| {
             let at = place(sport, ghost.state().current_frame().d, GHOST_LOOP_RADIUS);
             (at.x.is_finite() && at.z.is_finite()).then_some((at.x, at.z))
@@ -1589,29 +1396,19 @@ impl ReplayBackend {
             self.camera,
         );
 
-        // HUD.
         let unit = AppState::get().prefs().preferred_distance_unit;
         self.hud_text = hud_bundle(&hud_strings(&sampled, duration, unit));
 
-        // Pack the scalar blocks (the joints were packed above).
         self.frame_seq += 1;
         let f = &mut self.frame;
         f[frame::SEQUENCE] = f32::from_bits(self.frame_seq as u32);
         f[frame::HUD_DISTANCE..=frame::HUD_PROGRESS]
             .copy_from_slice(&hud_numbers(&sampled, duration));
-        // Camera for this frame: the chase view, or the capture walk's
-        // athlete close-up (chase state untouched, so flipping back to it
-        // mid-session resumes smoothly).
-        // The close-up frames the midpoint of the pelvis and the hands: those
-        // follow the seat slide and the torso layback, so the athlete stays in
-        // frame at the catch and the finish where a fixed rig offset cropped
-        // the near body. Rig-local, matching `contacts`.
-        // SkiErg: the 1.45 m surge lives on the rig group, not in the contact
-        // targets. Aim at the surged chest and stand off from that point or
-        // the figure sits inside the lens (a flesh sliver on the viewport
-        // edge — the 2026-09 step-529 recapture).
-        // The SkiErg has no rig targets: it aims at its posed hips (the rig
-        // root without a solver).
+        // The chase view, or a camera of the capture walk.
+        //
+        // The close-up aims at the midpoint of the pelvis and the hands, in
+        // the rig frame. The SkiErg has no rig targets and its surge is on the
+        // rig group, thus its close-up aims at the surged chest.
         let closeup_aim = if let Some(targets) = targets {
             let contacts = targets.contacts;
             [
@@ -1660,9 +1457,7 @@ impl ReplayBackend {
         }
         match rig {
             SportRigPose::Rower(rower) => {
-                // The composed arm-authority yaw when the pose pass ran (the
-                // web renders this); `oar_sweep` is only its branch fallback,
-                // used when there is no solver/clip (e.g. reduced motion).
+                // Without a solver, `oar_sweep` is the fallback.
                 write_rower_frame(f, &rower, live_oar_yaw);
             }
             SportRigPose::SkiErg(_) => {
@@ -1685,8 +1480,7 @@ impl ReplayBackend {
                             f[at + i] = pole_pos[i] as f32;
                         }
                         write_quat(f, at + 3, pole_rot);
-                        // The three pole leaves: the authored pole draws each
-                        // in the pole's frame, so each stands at its root.
+                        // The pole draws its three leaves in its frame.
                         for leaf in 0..3 {
                             write_vec3(f, leaves_at + leaf * 3, pole_pos);
                         }
@@ -1705,17 +1499,14 @@ impl ReplayBackend {
             0.0
         };
 
-        // Ghost pipeline: the race's sport, the rival's strokes, the same
-        // pose/course/equipment but into ghost_frame.
+        // The ghost: the same steps with the strokes of the rival.
         if let Some(race) = &self.race
             && let Some(ghost) = race.rival()
         {
-            // At the player's instant, as the camera read it above.
             let g_time = ghost.state().time();
             let g_sampled = ghost.state().current_frame();
-            // The ghost's wake: its own speed on its own loop, and none
-            // once its workout has ended while the player's goes on (its
-            // sampled pace keeps its last value there).
+            // No wake after the end of the ghost workout, where the sampled
+            // pace keeps its last value.
             let g_moving = g_time < ghost.state().duration();
             let g_speed = if g_moving {
                 water::speed_from_pace(g_sampled.pace)
@@ -1743,7 +1534,6 @@ impl ReplayBackend {
             let ghost_oar_yaw = g_posed.and_then(|posed| posed.oar_yaw);
             let ghost_poles = g_posed.and_then(|posed| posed.poles);
 
-            // Ghost course placement (the camera computed the same one).
             let g_placement = place(sport, g_distance, GHOST_LOOP_RADIUS);
             let g_cues = AccentCues::from_graph(&sample_motion_graph(sport, &g_stroke));
             self.ghost_anim_phase = advance_anim_phase(
@@ -1761,7 +1551,6 @@ impl ReplayBackend {
                 self.reduce_motion,
             );
 
-            // Pack ghost course/accents into ghost_frame.
             let gf = &mut self.ghost_frame;
             gf[frame::COURSE_X] = g_placement.x as f32;
             gf[frame::COURSE_Z] = g_placement.z as f32;
@@ -1770,7 +1559,6 @@ impl ReplayBackend {
             gf[frame::ACCENT_SURGE] = g_accent.surge as f32;
             write_quat(gf, frame::ACCENT_ROLL, roll_rotation(g_accent.roll));
 
-            // Ghost equipment (same structure as player).
             for value in &mut gf[frame::EQUIPMENT..frame::EQUIPMENT + frame::EQUIPMENT_COUNT] {
                 *value = 0.0;
             }
@@ -1813,23 +1601,14 @@ impl ReplayBackend {
                 }
             }
 
-            // Race gap: passed as structured data, so QML words it with the
-            // web's locale ids (replay.ahead / replay.behind) and Rust only
-            // formats the numbers. Format: "ahead|<metres>|<seconds>" or
-            // "behind|<metres>|<seconds>"; a level race is ahead, as on the
-            // web.
+            // "ahead|<metres>|<seconds>" or "behind|<metres>|<seconds>". QML
+            // makes the text. A level race is ahead, as on the web.
             use rowplay_viewmodel::replay::hud::race_gap_bundle;
             self.gap_text = race_gap_bundle(&sampled, &g_sampled);
 
-            // Race result at finish: computed by race_result from the
-            // player and rival strokes and passed as structured data, so
-            // QML formats it with the web's locale ids (replay.raceVerdict
-            // Win/LoseSession) rather than deciding the winner. Format:
-            // "win|<seconds>|<metres>", "lose|<seconds>|<metres>" or "tie".
-            // It belongs to the finish line (the web's `raceFinished`): it
-            // appears when the player's clock reaches the end and leaves
-            // when a seek goes back, never merely because playback is
-            // paused, on the start line least of all (#97).
+            // "win|<seconds>|<metres>", "lose|<seconds>|<metres>" or "tie". QML
+            // makes the text. The verdict shows only while the clock of the
+            // player is at the end.
             if !race_finished(time, duration) {
                 self.verdict_text.clear();
             } else if self.verdict_text.is_empty() {
@@ -1873,8 +1652,7 @@ fn write_vec3(frame: &mut [f32], at: usize, v: [f64; 3]) {
     }
 }
 
-// qtbridge derives the module URI from the Cargo package name; the manual
-// impl keeps the QML-facing name `RowPlay` (qt-bridges-notes #1).
+// Manual registration keeps the `RowPlay` URI (docs/qt-bridges-notes.md).
 impl QmlElement for ReplayBackend {
     const URI: &str = "RowPlay";
     const ELEMENT_NAME: &str = "Replay";
@@ -1883,15 +1661,9 @@ impl QmlElement for ReplayBackend {
     const IS_SINGLETON: bool = true;
 }
 
-/// The race verdict's `{date}` and `{distance}` for a session rival, as the
-/// web's `fmtDate(ghost.date)` and `fmtDistance(ghost.distance)` (#79):
-/// - the date by `dates::fmt_date`, in the UI language and home time zone,
-///   as the detail header;
-/// - the distance by `formatting::fmt_distance`, the web's `fmtDistance`
-///   (`X.XX km` from 1 km, whole metres below). It takes no unit: the
-///   verdict template writes its margin in metres ("you finished {m} m
-///   ahead"), so the rival's distance in miles would mix units in one
-///   sentence.
+/// Returns `{date}` and `{distance}` of the race verdict for a rival. The
+/// distance uses no unit preference (`X.XX km` from 1 km, metres below),
+/// because the verdict gives its margin in metres.
 fn ghost_labels(
     workout: &rowplay_core::models::Workout,
     language: rowplay_viewmodel::settings::Language,
@@ -1910,13 +1682,11 @@ mod tests {
 
     use super::*;
 
-    /// The library is loaded by the `Library` singleton in the app; the
-    /// tests publish the demo library directly.
+    /// Publishes the demo library, as the `Library` singleton does.
     fn seed_demo_library() {
         AppState::get().set_details(rowplay_core::demo::demo_details());
     }
 
-    /// The loaded race's rival, if any.
     fn ghost_of(replay: &ReplayBackend) -> Option<&Playback> {
         replay.race.as_ref()?.rival()
     }
@@ -1939,10 +1709,8 @@ mod tests {
         }
     }
 
-    /// Spec R6.2: 600 driven ticks produce exactly one notify bundle each,
-    /// and every bundle has the layout's length. The singleton is built
-    /// without a QML engine, so the notify is counted at its single
-    /// emission site and the Qt signal itself is skipped (unattached).
+    /// 600 ticks give one notification each. Without a QML engine, the test
+    /// counts the notifications.
     #[test]
     fn six_hundred_ticks_cross_the_bridge_once_each() {
         seed_demo_library();
@@ -1968,7 +1736,7 @@ mod tests {
         );
         assert!(replay.frame[frame::HUD_ELAPSED] > 9.9, "ten seconds played");
         assert_eq!(replay.hud_text.split('|').count(), 7);
-        // Paused ticks produce no frame; a seek produces exactly one.
+        // A paused tick gives no frame. A seek gives one frame.
         replay.pause();
         replay.tick(1.0 / 60.0);
         assert_eq!(replay.emit_count, 601);
@@ -1977,10 +1745,8 @@ mod tests {
         assert!((replay.progress - 0.5).abs() < 1e-9);
     }
 
-    /// #93: the scene's tick animation runs only while `playing` says so.
-    /// Playback that reaches the end stops itself inside `advance`, and
-    /// until then nothing told QML: the transport kept showing pause, and
-    /// the animation (and the window) kept running.
+    /// Playback that stops at the end must tell QML, because the tick
+    /// animation of the scene runs only while `playing` is true.
     #[test]
     fn playback_that_reaches_the_end_tells_the_transport() {
         seed_demo_library();
@@ -2001,15 +1767,11 @@ mod tests {
             before + 1,
             "the stop notifies the transport exactly once"
         );
-        // Further ticks change nothing and notify nothing.
         replay.tick(MAX_DT_SECONDS);
         assert_eq!(replay.playback_notify_count, before + 1);
     }
 
-    /// #93: a paused replay renders on demand, so a change made while
-    /// paused must push its own frame, as a seek does. A ghost loaded or
-    /// dismissed waited for the next tick, which a stopped tick animation
-    /// never delivers.
+    /// A ghost load or dismissal while paused must push a frame.
     #[test]
     fn a_ghost_loaded_or_dismissed_while_paused_renders_a_frame() {
         seed_demo_library();
@@ -2029,10 +1791,8 @@ mod tests {
         assert!(!replay.has_ghost);
     }
 
-    /// The rowing water's mirror camera travels with the frame: the frame's
-    /// camera with its height negated, and nothing for the sports with no
-    /// water. The frame stores `f32`, so the comparison is at its precision
-    /// (1e-4 m on tens of metres).
+    /// The mirror camera is the frame camera with a negative height. The
+    /// frame stores `f32`, thus the tolerance is 1e-4 m.
     #[test]
     fn the_mirror_camera_follows_the_rowing_frame() {
         seed_demo_library();
@@ -2062,10 +1822,8 @@ mod tests {
         }
     }
 
-    /// #93: while paused, a new viewport aspect re-frames the chase camera
-    /// at once (a narrow window pulls it back) instead of on the next play.
-    /// An unchanged aspect pushes nothing, and while playing the next tick
-    /// picks the aspect up.
+    /// While paused, a new viewport aspect frames the chase camera again
+    /// immediately. During playback, the next tick uses the new aspect.
     #[test]
     fn a_new_aspect_reframes_a_paused_replay() {
         seed_demo_library();
@@ -2089,10 +1847,7 @@ mod tests {
         );
     }
 
-    /// A ghost loaded while paused is framed with the live athlete at once:
-    /// the camera frames the pair from the ghost's packed position, which
-    /// the pipeline writes after the camera runs, and no later paused tick
-    /// would re-frame.
+    /// A ghost loaded while paused is in the camera frame immediately.
     #[test]
     fn a_ghost_loaded_while_paused_is_framed_with_the_athlete() {
         seed_demo_library();
@@ -2106,16 +1861,15 @@ mod tests {
             0,
             "the camera's layout includes the ghost"
         );
-        // One more paused frame changes nothing: the pair is framed already.
+        // One more paused frame changes nothing.
         let framed = replay.camera.position;
         replay.dirty = true;
         replay.advance(0.0);
         assert_eq!(replay.camera.position, framed);
     }
 
-    /// Paused, any new aspect places the camera on its new target, not only
-    /// one that crosses the narrow threshold: a ghost pair's pullback
-    /// changes continuously with the aspect.
+    /// While paused, each new aspect moves the camera, not only an aspect
+    /// across the narrow threshold.
     #[test]
     fn a_small_aspect_change_reframes_a_paused_ghost_pair() {
         seed_demo_library();
@@ -2124,11 +1878,10 @@ mod tests {
         replay.set_viewport(1500.0, 1000.0);
         replay.load_ghost(1002);
         let at_1_5 = replay.camera.position;
-        // 1.5 to 1.3: both wide (the threshold is 1.25).
+        // The two aspects are wide (the threshold is 1.25).
         replay.set_viewport(1300.0, 1000.0);
         let at_1_3 = replay.camera.position;
         assert_ne!(at_1_5, at_1_3, "the camera moved for the new aspect");
-        // It sits where a camera placed afresh at 1.3 sits.
         let mut fresh = ReplayBackend::default();
         fresh.load_workout(1001);
         fresh.set_viewport(1300.0, 1000.0);
@@ -2141,12 +1894,8 @@ mod tests {
         }
     }
 
-    /// The developer strip's diagnostics refresh on every 15th render-time
-    /// sample. They must not ride `replayChanged`: its QML handler re-walks
-    /// the whole scene (materials, templates, grip helpers, venue check), so
-    /// a diagnostics notify there stalled playback every 15 frames. A
-    /// governor step, by contrast, changes the effective tier, and the scene
-    /// must still hear about that.
+    /// The diagnostics refresh must not use `replayChanged`, whose QML handler
+    /// walks the full scene. A governor step must use it.
     #[test]
     fn render_time_samples_notify_the_scene_only_on_a_tier_change() {
         let mut replay = ReplayBackend::default();
@@ -2163,7 +1912,7 @@ mod tests {
             !replay.diagnostics_text.is_empty(),
             "the diagnostics text still refreshes"
         );
-        // Sustained frames far over the calibrated budget: one step down.
+        // Frames far above the budget cause one step down.
         for _ in 0..200 {
             replay.sample_render_time(60.0);
         }
@@ -2177,11 +1926,8 @@ mod tests {
         );
     }
 
-    /// The athlete's skin has 53 joints: the 19 bones the body solver packs
-    /// into the frame, the 32 helpers the grip table poses and the two
-    /// shoulder helpers of the deformation block (ADR 0025). A bone role
-    /// pointing past the skeleton would pose nothing, so assert the counts,
-    /// that every role resolves, and that the solver can be built.
+    /// The skin has 53 joints: the 19 frame bones, the 32 grip helpers and
+    /// the two shoulder helpers (ADR 0025).
     #[test]
     fn the_embedded_athlete_has_the_frame_bones() {
         let athlete = assets::embedded_athlete();
@@ -2219,10 +1965,8 @@ mod tests {
         );
     }
 
-    /// Issue #218: a rival the race refuses shows nothing. Which rivals a
-    /// race takes is `Race`'s rule, tested in the view-model; this is what
-    /// QML sees of a refusal: no ghost, no frame, no labels, no emission.
-    /// Demo 1003 is a SkiErg piece, 1001 and 1002 are rowing.
+    /// A rival that the race refuses shows nothing in QML. Demo 1003 is a
+    /// SkiErg workout. 1001 and 1002 are rowing.
     #[test]
     fn a_refused_rival_shows_nothing() {
         seed_demo_library();
@@ -2241,7 +1985,7 @@ mod tests {
         assert_eq!(replay.emit_count, frames, "nothing changed, no frame");
         assert_eq!(replay.playback_notify_count, notified);
 
-        // Like an unknown id, it leaves the current rival on screen.
+        // As for an unknown id, the current rival stays on the screen.
         replay.load_ghost(1002);
         let shown = replay.ghost_frame.clone();
         replay.load_ghost(1003);
@@ -2250,9 +1994,8 @@ mod tests {
         assert_eq!(replay.ghost_frame, shown);
     }
 
-    /// Issue #218: a workout change the rival survives keeps it on screen,
-    /// and one that drops it clears the ghost's frame, labels, gap and
-    /// verdict, as a dismissal does. `Race` decides which is which.
+    /// A workout change keeps the rival if `Race` keeps it. If not, the ghost
+    /// data goes, as for a dismissal.
     #[test]
     fn a_rival_the_race_drops_leaves_the_screen() {
         seed_demo_library();
@@ -2275,8 +2018,7 @@ mod tests {
         assert!(replay.gap_text.is_empty() && replay.verdict_text.is_empty());
     }
 
-    /// Issue #77: a log out drops the loaded workout and ghost, strokes
-    /// and all, and leaves the scene's sport as it was.
+    /// A log out drops the workout and the ghost. The scene keeps its sport.
     #[test]
     fn unloading_drops_the_workout_and_the_ghost() {
         seed_demo_library();
@@ -2311,10 +2053,8 @@ mod tests {
         assert!(!replay.advance(0.1), "no workout, no frame");
     }
 
-    /// Issue #85: QML switches sport through `load_workout`, which refreshed
-    /// the palette and the tier but kept the rower's finger grip table, so
-    /// SkiErg and BikeErg closed the hands around the rower's handle.
-    /// `set_sport` solves the right table; loading must match it.
+    /// `load_workout` must solve the grip table of the sport, as `set_sport`
+    /// does.
     #[test]
     fn loading_a_workout_solves_its_sports_grip() {
         seed_demo_library();
@@ -2337,16 +2077,8 @@ mod tests {
         }
     }
 
-    /// The capture-walk close-up camera must frame the athlete, not the venue
-    /// centre: it is the lens used to judge wrist and posture detail, and
-    /// a camera ~one loop radius away frames venue geometry on all
-    /// three sports. Assert the camera lands within a couple of metres of the
-    /// athlete's placement, on the far side of the loop too.
-    ///
-    /// It must also *track* the stroke: a fixed rig offset cropped the near
-    /// body at the catch and the finish (where the seat slide and layback are
-    /// extreme) — the two phases this lens exists to judge. The aim follows
-    /// the contact midpoint, so it must move between catch and finish.
+    /// The close-up aim follows the contact midpoint, thus it must move
+    /// between the catch and the finish.
     #[test]
     fn the_closeup_camera_tracks_the_athlete_through_the_stroke() {
         seed_demo_library();
@@ -2369,7 +2101,6 @@ mod tests {
                 ],
             )
         };
-        // Catch and finish are the two extremes of the stroke.
         let (_, catch_aim) = replay_state(0.49995);
         let (_, finish_aim) = replay_state(0.50187);
         let moved = ((catch_aim[0] - finish_aim[0]).powi(2)
@@ -2413,8 +2144,7 @@ mod tests {
             );
             let aim_distance =
                 ((aim[0] - athlete[0]).powi(2) + (aim[2] - athlete[2]).powi(2)).sqrt();
-            // SkiErg aim includes the 1.45 m surge, so it sits farther from
-            // the unsurged course root than the row/bike midpoint.
+            // The SkiErg aim includes the 1.45 m surge.
             let aim_budget = if id == 1003 { 2.5 } else { 1.2 };
             assert!(
                 aim_distance < aim_budget,
@@ -2433,18 +2163,15 @@ mod tests {
         }
     }
 
-    /// The blade lens (issue #129) keeps both RowErg blades inside the view,
-    /// above the HUD card, at the four rower phase shots' seeks, so each
-    /// "-blades" twin shows both blades' roll. The blades are projected from
-    /// the frame the scene reads, in `ReplayScene.qml`'s order: rig-local
-    /// leaf positions, `rigGroup`'s hull roll, bob and surge, then the
-    /// course placement.
+    /// The blade camera keeps the two blades in the view and above the HUD
+    /// card at the four rower phase shots. The test projects the blades in
+    /// the order of `ReplayScene.qml`: leaf position, hull roll, bob and
+    /// surge, course placement.
     #[test]
     fn the_blade_camera_frames_both_blades_through_the_stroke() {
         use rowplay_core::replay::vector::{cross, dot, normalize as unit, sub};
-        // The narrowest viewport the captures use (1200 × 752 under the
-        // header) is 1.6 wide; 1.5 leaves a margin. The HUD card's top edge
-        // sits at NDC y ≈ −0.67 in that viewport.
+        // The narrowest capture viewport (1200 × 752) has an aspect of 1.6.
+        // The top edge of the HUD card is at NDC y = −0.67 there.
         const ASPECT: f64 = 1.5;
         seed_demo_library();
         for (phase, fraction) in [
@@ -2481,8 +2208,6 @@ mod tests {
                 ("left", frame::EQ_BLADE_LEFT),
                 ("right", frame::EQ_BLADE_RIGHT),
             ] {
-                // rigGroup rotates by the hull roll, then moves by bob and
-                // surge.
                 let rolled = rowplay_viewmodel::replay::equipment::rotate_vec(hull_roll, vec3(at));
                 let accented = [
                     rolled[0],
@@ -2509,11 +2234,7 @@ mod tests {
         }
     }
 
-    /// The race gap crosses the bridge as data (`hud::race_gap_bundle` over
-    /// the player's and the ghost's frames), and QML words it with the web's
-    /// `replay.ahead` / `replay.behind`: never English composed here
-    /// ("20 m (0:04 ahead)") in every language, nor a "—" under half a
-    /// metre that the web does not show.
+    /// The race gap crosses the bridge as data. Rust makes no English text.
     #[test]
     fn the_race_gap_crosses_the_bridge_as_data() {
         use rowplay_core::replay::engine::Frame;
@@ -2532,8 +2253,8 @@ mod tests {
         let mut replay = ReplayBackend::default();
         replay.load_workout(1001);
         replay.load_ghost(1002);
-        // The two first samples are about a metre apart, so a swapped pair
-        // shows the other side already on the start line.
+        // The first samples are 1 m apart, thus a pair in the wrong order
+        // shows the other side.
         let (player, ghost) = frames(&replay);
         assert_eq!(
             replay.gap_text,
@@ -2561,41 +2282,34 @@ mod tests {
         assert!(replay.gap_text.is_empty(), "no ghost, no gap");
     }
 
-    /// Ghost rendering: loading a rival workout produces a ghost frame
-    /// that advances in parallel with the player.
+    /// A rival workout gives a ghost frame that advances with the player.
     #[test]
     fn ghost_advances_on_the_ghost_loop() {
         seed_demo_library();
         let mut replay = ReplayBackend::default();
-        replay.load_workout(1001); // rower
-        replay.load_ghost(1002); // another rower as rival
+        replay.load_workout(1001);
+        replay.load_ghost(1002);
         assert!(replay.has_ghost);
         assert_eq!(replay.ghost_frame.len(), frame::LENGTH);
         replay.play();
         for _ in 0..60 {
             replay.tick(1.0 / 60.0);
         }
-        // The ghost frame should have moved on the course.
         assert!(
             replay.ghost_frame[frame::COURSE_X] != 0.0
                 || replay.ghost_frame[frame::COURSE_Z] != 0.0,
             "ghost should be placed on the course loop"
         );
-        // Gap text should be populated.
         assert!(!replay.gap_text.is_empty(), "gap text should be set");
-        // Dismissing the ghost clears the frame.
         replay.load_ghost(-1);
         assert!(!replay.has_ghost);
         assert!(replay.ghost_frame.is_empty());
     }
 
-    /// #97: the ghost runs on the player's clock, as the web samples it at
-    /// the player's absolute frame time (`sampleAt(ghostStrokes, f.t)`).
-    /// Its own state was built and never played, so it stayed on its start
-    /// line and the gap grew by all the ground the player covered. Studio's
-    /// `ReplayRaceGap.ghostFrame` samples at the player's elapsed time from
-    /// the ghost's own first stroke instead, which the demo pair tells
-    /// apart: their first strokes fall at different times.
+    /// The ghost uses the clock of the player, as the web does
+    /// (`sampleAt(ghostStrokes, f.t)`). Studio samples from the first stroke
+    /// of the ghost. The first strokes of the demo pair are at different
+    /// times, thus the test finds the difference.
     #[test]
     fn the_ghost_runs_on_the_players_clock() {
         use rowplay_core::replay::engine::sample_at;
@@ -2616,10 +2330,7 @@ mod tests {
                 player.t,
                 ghost.d
             );
-            // The gap the bridge carries is the one these two frames give, at
-            // this instant — so it is built from the ghost on the player's
-            // clock, not from a stale frame (`hud::race_gap_bundle` is itself
-            // pinned to the web's own output in the view-model test).
+            // The gap on the bridge is the gap of these two frames.
             assert_eq!(
                 replay.gap_text,
                 race_gap_bundle(&player, &ghost),
@@ -2662,8 +2373,8 @@ mod tests {
             "the ghost left its start line: {start:?} → {moved:?}"
         );
 
-        // A seek moves both, paused as well as playing, and past the end of
-        // a shorter rival the ghost holds its last stroke.
+        // After the end of a shorter rival, the ghost stays at its last
+        // stroke.
         replay.pause();
         for fraction in [0.5, 0.1, 1.0] {
             replay.seek(fraction);
@@ -2671,12 +2382,8 @@ mod tests {
         }
     }
 
-    /// #97: a paused seek frames the pair around where the ghost is now.
-    /// The camera read the ghost's course position as the previous pass had
-    /// packed it, a lag only a moving ghost shows: after a seek the pair
-    /// was framed around where the ghost had been, and a paused replay
-    /// renders no further pass to correct it. The seek's camera must equal
-    /// one placed afresh at the same instant.
+    /// The camera after a paused seek must be equal to a new camera at the
+    /// same time.
     #[test]
     fn a_paused_seek_frames_the_ghost_where_it_is_now() {
         seed_demo_library();
@@ -2706,10 +2413,8 @@ mod tests {
         }
     }
 
-    /// #97: the verdict belongs to the finish line, as the web's
-    /// `raceFinished` (the player's clock within 0.05 s of the end). A
-    /// pause must not show it, on the start line least of all, and a seek
-    /// back takes it down.
+    /// The verdict shows only at the finish (0.05 s or less from the end). A
+    /// pause does not show it, and a seek back removes it.
     #[test]
     fn the_verdict_waits_for_the_finish() {
         seed_demo_library();
@@ -2731,7 +2436,6 @@ mod tests {
             "a seek back takes the verdict away"
         );
 
-        // Playing across the line gives it too.
         replay.seek(0.999);
         replay.play();
         let mut ticks = 0;
@@ -2743,10 +2447,7 @@ mod tests {
         assert!(!replay.verdict_text.is_empty(), "the finish has a verdict");
     }
 
-    /// Swapping the rival at the finish re-derives the verdict from the new
-    /// rival's strokes: it belongs to the race being run, not to whatever
-    /// ghost was raced when the line was crossed (the web formats
-    /// `raceFinished` against the active ghost).
+    /// A new rival at the finish gets a new verdict from its strokes.
     #[test]
     fn swapping_the_rival_at_the_finish_replaces_the_verdict() {
         seed_demo_library();
@@ -2773,11 +2474,8 @@ mod tests {
         );
     }
 
-    /// #79: the verdict names the rival session by its date and distance,
-    /// as the web's `fmtDate(ghost.date)` / `fmtDistance(ghost.distance)`.
-    /// Passing both as "" reads "You beat your   by …".
-    /// Demo 1002 is the 5000 m steady piece of 24 May 2026; the player's own
-    /// workout (1001, a 2000 m test) must not leak into the labels.
+    /// The verdict names the rival session by its date and distance. Demo
+    /// 1002 is the 5000 m workout of 24 May 2026.
     #[test]
     fn the_ghost_labels_name_the_rival_session() {
         seed_demo_library();
@@ -2796,7 +2494,6 @@ mod tests {
         );
         assert_eq!(replay.ghost_date_text, "May 24, 2026", "kept at the finish");
 
-        // A swapped rival brings its own labels; dismissing clears them.
         replay.load_ghost(1013);
         assert_eq!(replay.ghost_distance_text, "1.00 km");
         replay.load_ghost(-1);
@@ -2804,11 +2501,8 @@ mod tests {
         assert_eq!(replay.ghost_distance_text, "");
     }
 
-    /// The rival's distance is the web's `fmtDistance` output in every case,
-    /// whatever the preferred unit: `(m / 1000).toFixed(2) + " km"` from
-    /// 1 km, `Math.round(m) + " m"` below. `ghost_labels` takes no unit, so
-    /// the verdict never puts miles beside its "{m} m" margin. The date
-    /// follows the language: the German detail header's form.
+    /// The distance of the rival has the `fmtDistance` format of the web for
+    /// each preferred unit. The date uses the language.
     #[test]
     fn ghost_labels_format_like_the_web() {
         use rowplay_core::models::Workout;
@@ -2833,7 +2527,7 @@ mod tests {
         let (date_de, _) = ghost_labels(&detail_1002.workout, Language::De, None);
         assert_eq!(date_en, "May 24, 2026");
         assert_eq!(date_de, "24. Mai 2026");
-        // Pins the signature: no unit parameter can creep back in.
+        // The signature has no unit parameter.
         let _: fn(&Workout, Language, Option<&str>) -> (String, String) = ghost_labels;
     }
 }

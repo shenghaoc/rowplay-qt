@@ -1,37 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! QML runtime-error gate (Phase 4, spec R8).
+//! QML runtime-error gate.
 //!
-//! Launches the app in gate mode (`ROWPLAY_SMOKE_GATE=1`): demo data, no
-//! token, offscreen platform. The shell walks every screen, flips through all
-//! six languages and exercises the preference slots on a timer, then exits 0.
-//! The test fails when stderr contains a QML `TypeError`, `ReferenceError`,
-//! `Binding loop`, `Unable to assign`, `is not defined` or `was not placed in
-//! the graphics scene`, or Quick 3D's `Failed to find file`, `Failed to load
-//! mesh` or a `FileInstancing` that could not read its table — the classes
-//! of silent breakage QML bindings and dynamically created Quick 3D objects
-//! produce at runtime, which the compiler and `qmllint` (no `.qmltypes` for
-//! Rust types, qt-bridges-notes #9) cannot see.
+//! The test starts the app in gate mode (`ROWPLAY_SMOKE_GATE=1`): demo data,
+//! no token. A timer in the shell walks each screen, all six languages and
+//! the preference slots, then the app exits with 0. The test fails if the
+//! output contains one of `FORBIDDEN_PATTERNS`. The compiler and `qmllint`
+//! cannot find these run-time errors, because the Rust types have no
+//! `.qmltypes` (docs/qt-bridges-notes.md).
 //!
-//! Unlike the 3D smoke screenshot test this needs no GL: the shell is pure
-//! Qt Quick 2D, so `offscreen` renders it and the gate runs in every
-//! `cargo test -p rowplay-app` invocation, including CI on all three OSes.
-//!
-//! Hermeticity: the gate **defaults** to `offscreen` but keeps a
-//! caller-provided `QT_QPA_PLATFORM` (the headless recipe uses xcb under
-//! Xvfb). With an override it runs against a real window system and is
-//! session-dependent — concurrent rendering apps have frozen gate walks
-//! before (`docs/parity-coverage.md`, capture caveat). CI's display is
-//! always clean; local runs after visual work are the risk case.
-//! Recorded 2026-09-20: one per-commit-gate execution failed once and
-//! passed unchanged on immediate re-run — cause **unproven**, recorded as
-//! unexplained rather than dismissed as flake. Two facts narrow it: the
-//! failing exec's environment had `QT_QPA_PLATFORM` unset (`.envrc` does
-//! not set it), so the gate ran on the hermetic `offscreen` default and
-//! the session-dependence above is *excluded* as that incident's cause;
-//! and the failing step's output was not retained — the gate chain pipes
-//! `cargo test` through a counting grep, which kept the failure count and
-//! discarded the failing test's name and output, so a recurrence has
-//! nothing to be compared against.
+//! The default platform is `offscreen`, which renders the 2D shell without
+//! GL. A `QT_QPA_PLATFORM` from the caller stays. The gate then depends on
+//! the session: other apps that render can stop a walk
+//! (`docs/parity-coverage.md`).
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -43,48 +23,40 @@ use rowplay_core::replay::row_equipment::HULL_STERN;
 use rowplay_platform::workout_cache::{SqliteWorkoutCache, WorkoutCache};
 
 mod common;
-// The macOS application menu's titles, as build.rs compiles them (#80).
+// The titles of the macOS application menu, as `build.rs` compiles them.
 #[allow(dead_code)]
 #[path = "../src/macos_app_menu.rs"]
 mod macos_app_menu;
 
 const FORBIDDEN_PATTERNS: [&str; 10] = [
     "TypeError",
-    // The rower's wake found no hull Model to start from (Blender Phase 7,
-    // `WaterEffects.qml` `sternOnLane`); the scene never falls back to the
-    // lane offset silently.
+    // The wake of the rower found no hull Model (`WaterEffects.qml`).
     "replay water: no hull",
     "ReferenceError",
     "Binding loop",
     "Unable to assign",
     "is not defined",
-    // A Quick 3D object created with `createObject` under a 2D parent never
-    // reaches the scene graph (Phase 5a: the rebuilt sky texture data).
+    // `createObject` made a Quick 3D object below a 2D parent.
     "was not placed in the graphics scene",
-    // Quick 3D found no file behind a Model's `source`, and the Model draws
-    // nothing. A url property keeps a relative path as written and resolves
-    // it in the context of the object that holds it, so a mesh path copied
-    // out of a balsam component points elsewhere. Logged only where Quick 3D
-    // renders, not offscreen.
+    // Quick 3D found no file for the `source` of a Model. A url property
+    // resolves a relative path in the context of its object. Quick 3D logs
+    // this only where it renders.
     "Failed to find file",
     "Failed to load mesh",
-    // A FileInstancing could not open its table, and draws nothing. Logged
-    // at the scene sync that reads it, so only where Quick 3D renders.
+    // A `FileInstancing` cannot open its table. Logged only where Quick 3D
+    // renders.
     "QQuick3DFileInstancing::getInstanceBuffer",
 ];
 
-/// What the replay scene logs once, on every platform, about Qt Quick 3D
-/// (`ReplayScene.qml`, issue #263): it draws where Qt Quick renders through
-/// QRhi, and nowhere else (the offscreen platform, `QT_QUICK_BACKEND=software`),
-/// where no mesh gets bounds and the checks that read what it drew are
-/// skipped. The scene reads `GraphicsInfo.api`, so the test takes its word
-/// rather than guessing from the environment.
+/// The line that `ReplayScene.qml` logs one time about Qt Quick 3D. Quick 3D
+/// draws only where Qt Quick renders through QRhi. On other platforms the
+/// test skips the checks of the drawn scene.
 const QUICK3D_FUNCTIONAL: &str = "replay 3D: functional";
 const QUICK3D_SKIPPED: &str =
     "replay 3D checks skipped: Qt Quick 3D not functional on this platform";
 
-/// Whether Qt Quick 3D drew during the walk, from the scene's one line about
-/// it. A walk that logged neither line, or both, fails.
+/// Returns true if Qt Quick 3D drew in the walk. The scene must log exactly
+/// one of the two lines.
 fn quick3d_functional(log: &str) -> bool {
     let reports: Vec<&str> = log
         .lines()
@@ -104,22 +76,19 @@ fn quick3d_functional(log: &str) -> bool {
 /// The Qt-bridge singletons whose members QML must resolve.
 const SINGLETONS: [&str; 5] = ["Library", "Detail", "Settings", "Sync", "Replay"];
 
-/// Every app log line starts with the seconds since the app's first message,
-/// so the walk can be timed from its log alone.
+/// Each app log line starts with the seconds from the first message.
 const MESSAGE_PATTERN: &str = "%{time process} %{if-category}%{category}: %{endif}%{message}";
 
-/// The gate steps that open each phase of the walk (`Main.qml`'s gate timer),
-/// in step order. The walk is not: the water walk (110–114) runs after the
-/// tier cycle (65) and before the phase shots (66), so `walk_timing` gives
-/// each step's time to the phase that opened last before it, in step order.
-const PHASES: [(u32, &str); 14] = [
+/// The gate steps that open each phase of the walk (the gate timer of
+/// `Main.qml`), in step order. The water walk (110 to 114) runs between the
+/// tier cycle (65) and the phase shots (66).
+const PHASES: [(u32, &str); 13] = [
     (1, "shell, languages, filters"),
     (24, "mock syncs"),
     (44, "sorting, dates, detail captures"),
     (52, "replay loads and captures"),
     (61, "tier cycling"),
     (66, "phase shots (row, ski)"),
-    (77, "step-529 strip"),
     (79, "phase shots (bike)"),
     (84, "teardown"),
     (85, "bench (ROWPLAY_REPLAY_BENCH only)"),
@@ -129,20 +98,18 @@ const PHASES: [(u32, &str); 14] = [
     (230, "timezone filter"),
 ];
 
-/// Replay entry, request to first presented frame, under llvmpipe: measured
-/// at 13.4-15.6 s (docs/roadmap.md). Over this the test warns, but does
-/// not fail: shared CI runners have produced walks 4x and 30x slower.
+/// The budget for replay entry with llvmpipe, from the request to the first
+/// frame (docs/roadmap.md). Above it the test gives a warning only, because
+/// shared CI runners can be much slower.
 const ENTRY_BUDGET_SECONDS: f64 = 30.0;
 
-/// The fewest vertices an athlete's level of detail must save a view that
-/// draws it at the chase camera (the full athlete is 145,896 indices).
+/// The smallest number of indices that the levels of detail must save in a
+/// view that draws the athlete at the chase camera. The full athlete has
+/// 145,896 indices.
 const LOD_MIN_SAVED: u64 = 10_000;
 
-/// Deletes the captures the assertions below read (the replay's, the phase
-/// shots' and the water walk's `.ppm` twins) before a walk. A reused
-/// directory would otherwise hand them a previous run's files whenever this
-/// run's grab was skipped, timed out or failed to save, none of which fails
-/// the walk.
+/// Deletes the `.ppm` captures that the assertions read. A skipped grab does
+/// not fail the walk, thus the files of an earlier run must not stay.
 fn remove_stale_captures(dir: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -161,18 +128,17 @@ fn remove_stale_captures(dir: &Path) {
     }
 }
 
-/// The walk's profile, `ROWPLAY_GATE_PROFILE` (CONTRIBUTING.md, "Gate profiles";
-/// the app's `backend::gate` holds each profile's steps).
+/// The profile of the walk, `ROWPLAY_GATE_PROFILE` (CONTRIBUTING.md). The
+/// steps of each profile are in `backend::gate`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Profile {
-    /// The whole walk (the default).
+    /// The full walk (the default).
     Full,
     /// The shell, all six languages, the member check, the mock syncs and
     /// the first replay load.
     Quick,
-    /// Start-up, the rower, the phase shots, their close-ups and the
-    /// step-529 strip; needs `ROWPLAY_PHASE_SHOTS`. CI runs it beside the
-    /// full walk with the phase shots off.
+    /// Start-up, the rower, the phase shots and their close-ups.
+    /// `ROWPLAY_PHASE_SHOTS` is necessary.
     Captures,
 }
 
@@ -192,7 +158,7 @@ fn gate_profile() -> Profile {
         Ok("quick") => Profile::Quick,
         Ok("captures") => Profile::Captures,
         Ok("entry") => panic!(
-            "the entry profile is the replay-entry measurement (issue #67) and asserts \
+            "the entry profile is the replay-entry measurement and asserts \
              nothing: run the app with it by hand (ROWPLAY_REPLAY_TRACE=1)"
         ),
         Ok(other) => panic!(
@@ -206,15 +172,13 @@ fn gate_profile() -> Profile {
     profile
 }
 
-/// The accent rule (ADR 0018, `Theme.resolveAccent`), stated over Qt's
-/// palette defaults and never over a desktop: an accent that is neither
-/// Fusion's `#308cc6` nor the uninitialised palette's `#000000` is the
-/// platform's and is used; otherwise the highlight is, Qt's documented
-/// default for an unset accent, unless it is Fusion's too; otherwise none
-/// (transparent, and `Theme` falls back to the brand blue).
+/// The accent rule (ADR 0018, `Theme.resolveAccent`). The rule uses the
+/// accent, unless it is the Fusion `#308cc6` or the `#000000` of the
+/// uninitialised palette. Then it uses the highlight, unless that is the
+/// Fusion colour. Then the result is transparent.
 fn expected_accent<'a>(accent: &'a str, highlight: &'a str) -> &'a str {
     const FUSION: &str = "#308cc6";
-    // A transparent accent (`#00000000`) is unset too, as it always was.
+    // A transparent accent (`#00000000`) is also unset.
     let transparent = |c: &str| c.len() == 9 && c.starts_with("#00"); // #AARRGGBB with alpha 00
     if accent != FUSION && accent != "#000000" && !transparent(accent) {
         accent
@@ -225,9 +189,8 @@ fn expected_accent<'a>(accent: &'a str, highlight: &'a str) -> &'a str {
     }
 }
 
-/// Checks the gate's `gate accent` lines: the fixed cases every platform
-/// runs, and this platform's own palette (whatever it is: the rule, not a
-/// colour, is the invariant).
+/// Examines the `gate accent` lines: the fixed cases and the palette of this
+/// platform.
 fn assert_accent_rule(log: &str) {
     const CASES: [(&str, &str, &str); 7] = [
         ("#3d7eff", "#aabbcc", "#3d7eff"),
@@ -280,9 +243,8 @@ fn assert_accent_rule(log: &str) {
     println!("accent: palette accent {accent}, highlight {highlight}, resolved {resolved}");
 }
 
-/// WCAG 2.x relative luminance of an opaque `#rrggbb` colour. The test's own
-/// arithmetic, so `Theme.contrastRatio` is not checked against itself. (WCAG
-/// 2.2's 0.04045 knee and 2.1's 0.03928 agree on every 8-bit value.)
+/// Returns the WCAG 2.x relative luminance of an opaque `#rrggbb` colour.
+/// The test has its own arithmetic, independent of `Theme.contrastRatio`.
 fn relative_luminance(colour: &str) -> f64 {
     let hex = colour
         .strip_prefix('#')
@@ -306,8 +268,7 @@ fn contrast_ratio(a: &str, b: &str) -> f64 {
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
-/// A measured ratio as the docs state it: truncated, never rounded up
-/// (CONTRIBUTING.md: WCAG does not round).
+/// Formats a ratio truncated, because WCAG does not round (CONTRIBUTING.md).
 fn truncated(ratio: f64, decimals: i32) -> String {
     let scale = 10_f64.powi(decimals);
     let places = usize::try_from(decimals).unwrap_or(0);
@@ -318,21 +279,18 @@ fn truncated(ratio: f64, decimals: i32) -> String {
 fn contrast_arithmetic_matches_wcag_reference_pairs() {
     assert!((contrast_ratio("#ffffff", "#000000") - 21.0).abs() < 1e-9);
     assert!((contrast_ratio("#e0383e", "#e0383e") - 1.0).abs() < 1e-12);
-    // The lightest grey that reaches 4.5:1 on white, and the next one.
+    // The lightest grey that gets 4.5:1 on white, and the next grey.
     assert_eq!(truncated(contrast_ratio("#767676", "#ffffff"), 2), "4.54");
     assert_eq!(truncated(contrast_ratio("#777777", "#ffffff"), 2), "4.47");
-    // #76's red rows: white and #0e1014 on #e0383e both under 4.5:1, and
-    // #0e1014 over it on #e8403f.
     assert_eq!(truncated(contrast_ratio("#ffffff", "#e0383e"), 2), "4.37");
     assert_eq!(truncated(contrast_ratio("#0e1014", "#e0383e"), 2), "4.35");
     assert_eq!(truncated(contrast_ratio("#ffffff", "#e8403f"), 2), "4.01");
     assert_eq!(truncated(contrast_ratio("#0e1014", "#e8403f"), 2), "4.74");
-    // Truncation never rounds up.
     assert_eq!(truncated(4.499_999, 2), "4.49");
     assert_eq!(truncated(2.999_95, 4), "2.9999");
 }
 
-/// One contrast floor and what the gate's lines measured against it.
+/// One contrast floor and its measured pairs.
 struct Floor {
     what: &'static str,
     target: f64,
@@ -352,7 +310,7 @@ impl Floor {
         }
     }
 
-    /// Measures `colour` on `surface`, unrounded; `case` names the pair.
+    /// Measures `colour` on `surface`. `case` names the pair.
     fn check(&mut self, colour: &str, surface: &str, case: &dyn Fn() -> String) {
         let ratio = contrast_ratio(colour, surface);
         self.checked += 1;
@@ -382,13 +340,10 @@ impl Floor {
     }
 }
 
-/// The contrast floors on what our own content draws on the system's colours
-/// (`Main.qml`'s `logGateContrast`, #76): the PB capsule's label on its fill
-/// at 4.5:1, the focus ring on every text surface and the scrubber's fill on
-/// its track and on the HUD at 3:1. Every fixed palette is checked normal and
-/// under high contrast, with every accent of the sweep, and then the live
-/// tokens of the palette this run has. Text on the accent itself is the
-/// style's, in the platform's own pairs (ADR 0015), and is not ours to check.
+/// The contrast floors for the content that the app draws on the system
+/// colours (`logGateContrast` in `Main.qml`): the PB capsule label on its
+/// fill at 4.5:1, and the focus ring and the scrubber fill on their surfaces
+/// at 3:1. The style owns the text on the accent (ADR 0015).
 fn assert_contrast_floors(log: &str) {
     const PALETTES: [&str; 6] = [
         "macos-light",
@@ -398,7 +353,7 @@ fn assert_contrast_floors(log: &str) {
         "white",
         "black",
     ];
-    // #76's table stays in the sweep.
+    // These three accents must stay in the sweep.
     const ISSUE_ROWS: [&str; 3] = ["#0a60ff", "#e0383e", "#e8403f"];
     let lines = |tag: &str| -> Vec<Vec<String>> {
         log.lines()
@@ -547,12 +502,10 @@ fn assert_contrast_floors(log: &str) {
     }
 }
 
-/// The keyboard contract (`Main.qml`'s `gateKeyContractShell` and
-/// `gateKeyContractReplay`, and the walk's own Esc, Alt+Left and Ctrl+Q):
-/// every chord the shell documents, sent as a real key event by
-/// `tests/qml/GateKeys.qml`. Each line is `gate keys: <chord> ok`; a check
-/// that fails says `FAILED` and why. Every line here must be present, so a
-/// contract step the walk skipped fails the test instead of passing silently.
+/// The keyboard contract: each chord that the shell documents.
+/// `tests/qml/GateKeys.qml` sends each one as a real key event. The walk
+/// logs `gate keys: <chord> ok` or `FAILED`. Each line here must be in the
+/// log, thus a skipped step fails the test.
 const KEYBOARD_CONTRACT: [&str; 19] = [
     "the gate window is the active window",
     "Ctrl+F focuses the search field",
@@ -575,11 +528,10 @@ const KEYBOARD_CONTRACT: [&str; 19] = [
     "the replay contract leaves keyboard focus where it found it",
 ];
 
-/// The access-key contract (#104, ADR 0019; `Main.qml`'s `gateAccessKeys*`): every access key of
-/// the shell's menus and dialogs triggers its control when sent as a real key event, and a
-/// dialog's underlines show only while Alt is held. The keys are the web keys of
-/// the shell's access-key contexts (ADR 0019). The logout dialog's Log out is not pressed: it clears the stored
-/// token. macOS has no access keys, and there the walk says so instead.
+/// The access-key contract (ADR 0019, `gateAccessKeys*` in `Main.qml`). Each
+/// access key triggers its control, and a dialog shows its underlines only
+/// while Alt is down. The walk does not press Log out, because that clears
+/// the stored token. macOS has no access keys.
 const ACCESS_KEY_CONTRACT: [&str; 20] = [
     "the application menu access key nav.dashboard triggers it",
     "the application menu access key workoutList.search triggers it",
@@ -627,12 +579,9 @@ fn assert_keyboard_contract(log: &str) {
         lines.join("\n")
     );
     let platform = std::env::var("QT_QPA_PLATFORM").unwrap_or_default();
-    // Shortcuts fire only in the active window. A display with no window manager (Xvfb, CI's
-    // generic path) never activates one, so there the shortcut contract says it was skipped.
-    // That is excused only where the caller says the display has no window manager
-    // (`ROWPLAY_GATE_NO_WINDOW_MANAGER=1`, set by CI's Xvfb steps and the Xvfb recipes) and the
-    // platform is xcb. On a real X11 desktop, under Wayland and offscreen the window is active,
-    // and a skip there is a failure: a window that did not activate, not something to excuse.
+    // Shortcuts operate only in the active window, and a display with no
+    // window manager (Xvfb) activates none. The skip is permitted only on xcb
+    // with `ROWPLAY_GATE_NO_WINDOW_MANAGER=1`.
     let no_window_manager = std::env::var("ROWPLAY_GATE_NO_WINDOW_MANAGER").is_ok_and(|v| v == "1");
     let skipped = lines
         .iter()
@@ -652,8 +601,7 @@ fn assert_keyboard_contract(log: &str) {
         return;
     }
     for name in KEYBOARD_CONTRACT {
-        // The application menu owns the Preferences chord on macOS: the shortcut is disabled there
-        // and the walk says so (and opens the settings directly).
+        // On macOS the application menu owns the Preferences chord.
         if name == "the Preferences chord opens the settings"
             && cfg!(target_os = "macos")
             && lines.iter().any(|line| {
@@ -669,7 +617,7 @@ fn assert_keyboard_contract(log: &str) {
             lines.join("\n")
         );
     }
-    // Access keys exist on Windows and Linux only; on macOS each context says it has none.
+    // Only Windows and Linux have access keys.
     let access_keys_off = lines
         .iter()
         .any(|line| line.contains("gate keys: access keys are off on this platform"));
@@ -689,9 +637,8 @@ fn assert_keyboard_contract(log: &str) {
             );
         }
     }
-    // The sidebar is beside the content or, at the compact and medium widths (a large window at
-    // large text is medium), a modal drawer that holds the shortcuts behind it until Escape
-    // closes it. Each mode has its own checks and one of the two sets must be complete.
+    // The sidebar is adjacent to the content, or it is a modal drawer at the
+    // compact and medium widths. One of the two check sets must be complete.
     let drawer = lines
         .iter()
         .any(|line| line.contains("gate keys: the sidebar chord opens the sidebar drawer"));
@@ -717,11 +664,9 @@ fn assert_keyboard_contract(log: &str) {
             lines.join("\n")
         );
     }
-    // The walk ends with a real Ctrl+Q where the platform has the chord,
-    // and the process must then exit 0 (the exit status assertion above).
-    // The offscreen platform and Windows define none (StandardKey.Quit is
-    // empty there) and macOS's application menu owns it: the walk says so
-    // and exits directly.
+    // The walk ends with a real Ctrl+Q where the platform has the chord. The
+    // offscreen platform and Windows have none, and on macOS the application
+    // menu owns it.
     let sent = lines
         .iter()
         .any(|line| line.contains("gate keys: Ctrl+Q sent"));
@@ -750,7 +695,7 @@ fn assert_keyboard_contract(log: &str) {
     );
 }
 
-/// `(seconds, text)` for every log line that carries the pattern's stamp.
+/// Returns `(seconds, text)` for each log line that has the time stamp.
 fn timed_lines(log: &str) -> Vec<(f64, &str)> {
     log.lines()
         .filter_map(|line| {
@@ -760,20 +705,15 @@ fn timed_lines(log: &str) -> Vec<(f64, &str)> {
         .collect()
 }
 
-/// The log lines of a gate hold that gave up at its tick bound (`Main.qml`'s
-/// gate timer: 60 ticks for a replay load or a scene settle, 40 for a grab).
-/// A healthy walk has none, because frames keep arriving and every hold
-/// releases early.
+/// The log lines of a gate hold that stopped at its tick bound (60 ticks for
+/// a replay load or a scene settle, 40 for a grab). A good walk has none.
 const BOUND_HITS: [&str; 3] = ["frames never settled", "load timed out", "grab timed out"];
 
-/// The walk's timing: seconds per phase, and for every gate step whose first
-/// presented frame came more than a second later, that latency (replay
-/// entry is step 52; the llvmpipe IBL bake shows up as each sport switch).
-/// It also names the stall signatures: holds that ran out their tick bound
-/// (no frames came, as for a covered window) and the longest silence in
-/// the log. A silence well past a bound's nominal 18 s means the gate timer
-/// itself ran slow (timer throttling). Returns the report and the entry
-/// latency, if the log carried one.
+/// Returns the timing report of the walk and the latency of replay entry
+/// (step 52), if the log has it. The report gives the seconds for each
+/// phase, the steps whose first frame came more than 1 s later, the holds
+/// that stopped at their tick bound and the longest silence. A silence much
+/// longer than the 18 s of a bound shows timer throttling.
 fn walk_timing(log: &str, profile: &str) -> (String, Option<f64>) {
     let lines = timed_lines(log);
     let mut steps: Vec<(f64, u32)> = Vec::new();
@@ -816,9 +756,8 @@ fn walk_timing(log: &str, profile: &str) -> (String, Option<f64>) {
         report,
         "gate walk ({profile} profile): {end:.1} s of app log"
     );
-    // Each step runs until the next step's mark (the last until the log's
-    // end), and its time goes to the phase that opened last before it in
-    // step order, whatever order the walk ran them in.
+    // The time of a step goes to the phase that opened last before it in step
+    // order, independent of the run order.
     let mut durations = vec![0.0_f64; PHASES.len()];
     for (index, &(at, step)) in steps.iter().enumerate() {
         let until = steps.get(index + 1).map_or(end, |(next, _)| *next);
@@ -871,8 +810,7 @@ fn walk_timing(log: &str, profile: &str) -> (String, Option<f64>) {
     (report, entry)
 }
 
-/// The timing summary reads its numbers from the log alone; a synthetic log
-/// with a starved settle checks every line of it without launching the app.
+/// Tests each line of the timing report with a synthetic log.
 #[test]
 fn walk_timing_reads_phases_entry_and_stall_signatures() {
     let log = "\
@@ -906,8 +844,7 @@ fn walk_timing_reads_phases_entry_and_stall_signatures() {
             "missing {expected:?} in\n{report}"
         );
     }
-    // The water walk runs between the tier cycle and the phase shots: its
-    // steps' time is its own, and the phases round it keep theirs.
+    // The water walk runs between the tier cycle and the phase shots.
     let log = "\
      0.000 qml: gate step 61
      4.000 qml: gate step 65
@@ -944,19 +881,16 @@ fn repo_root() -> PathBuf {
         .expect("repo root")
 }
 
-/// `tests/qml/GateKeys.qml` as the `file:` URL the gate's `Loader` takes.
-/// `CARGO_MANIFEST_DIR` is absolute already; `canonicalize` would add
-/// Windows' `\\?\` prefix, which is no URL.
+/// Returns `tests/qml/GateKeys.qml` as a `file:` URL. Do not use
+/// `canonicalize`: it adds the `\\?\` prefix on Windows.
 fn gate_keys_url() -> String {
     let path = format!("{}/tests/qml/GateKeys.qml", env!("CARGO_MANIFEST_DIR"));
     file_url(&path, cfg!(windows))
 }
 
-/// Bytes a `file:` URL path segment percent-encodes: all but RFC 3986's
-/// `pchar` (unreserved, sub-delims, `:` and `@`). A checkout path's `#`,
-/// `?`, `%`, spaces, backslashes and non-ASCII bytes stay path data instead
-/// of starting a fragment or query or reading as an escape; a drive's `C:`
-/// stays literal.
+/// The bytes that a path segment of a `file:` URL percent-encodes: all but
+/// the `pchar` of RFC 3986. Thus `#`, `?`, `%`, spaces and backslashes of a
+/// checkout path stay path data.
 const FILE_URL_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
     .remove(b'.')
@@ -976,9 +910,8 @@ const FILE_URL_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b':')
     .remove(b'@');
 
-/// An absolute native path as a `file:` URL, each segment percent-encoded.
-/// With `windows`, `\` separates segments too and a drive path becomes
-/// `file:///C:/…`; elsewhere a backslash is a file-name character.
+/// Returns an absolute native path as a `file:` URL. With `windows`, `\`
+/// also separates segments, and a drive path becomes `file:///C:/…`.
 fn file_url(path: &str, windows: bool) -> String {
     let path = if windows {
         path.replace('\\', "/")
@@ -993,7 +926,7 @@ fn file_url(path: &str, windows: bool) -> String {
     url
 }
 
-/// RFC 3986's five URI components, as its Appendix B parser splits them:
+/// The five URI components of the RFC 3986 Appendix B parser:
 /// `^(([^:/?#]+):)?(//([^/?#]*))?([^?#]*)(\?([^#]*))?(#(.*))?`.
 struct UriParts<'a> {
     scheme: Option<&'a str>,
@@ -1030,8 +963,7 @@ fn uri_parts(uri: &str) -> UriParts<'_> {
     }
 }
 
-/// Whether `uri` is RFC 3986 text: every `%` opens a two-hex-digit escape
-/// and every other byte is unreserved or reserved.
+/// Returns true if `uri` is RFC 3986 text.
 fn is_uri_text(uri: &str) -> bool {
     let bytes = uri.as_bytes();
     bytes.iter().enumerate().all(|(at, &byte)| match byte {
@@ -1042,14 +974,10 @@ fn is_uri_text(uri: &str) -> bool {
     })
 }
 
-/// A checkout path's URL-syntax characters must stay path data: an RFC 3986
-/// parser finds scheme `file`, an empty host and no query or fragment, and
-/// the percent-decoded path is the native path.
+/// The URL-syntax characters of a checkout path must stay path data.
 #[test]
 fn gate_keys_url_keeps_path_characters_out_of_url_syntax() {
-    // The oracle must see URL syntax, or the checks below prove nothing: the
-    // raw interpolation this helper replaced made `#` start a fragment and
-    // `?` a query.
+    // The oracle must find URL syntax, or the checks below prove nothing.
     assert_eq!(
         uri_parts("file:///tmp/issue #143/GateKeys.qml").fragment,
         Some("143/GateKeys.qml")
@@ -1094,7 +1022,7 @@ fn gate_keys_url_keeps_path_characters_out_of_url_syntax() {
         };
         assert_eq!(decoded, expected, "{native:?} gave {url:?}");
         if windows {
-            // QUrl::toLocalFile drops the slash before a literal drive.
+            // `QUrl::toLocalFile` removes the slash before a literal drive.
             assert!(
                 parts.path.starts_with(&format!("/{}/", &native[..2])),
                 "{native:?} gave {url:?}"
@@ -1102,7 +1030,6 @@ fn gate_keys_url_keeps_path_characters_out_of_url_syntax() {
         }
     }
 
-    // This checkout's own URL names the helper file.
     let url = gate_keys_url();
     let decoded = percent_decode_str(uri_parts(&url).path)
         .decode_utf8()
@@ -1116,8 +1043,7 @@ fn gate_keys_url_keeps_path_characters_out_of_url_syntax() {
     assert!(Path::new(local).is_file(), "{url} names no file");
 }
 
-/// Strips `//` line comments and `/* … */` blocks so commented-out examples
-/// cannot produce false positives.
+/// Removes `//` and `/* … */` comments from QML source.
 fn strip_comments(source: &str) -> String {
     let mut out = String::with_capacity(source.len());
     let bytes = source.as_bytes();
@@ -1130,7 +1056,7 @@ fn strip_comments(source: &str) -> String {
         } else if bytes[i] == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
             i += 2;
             while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                // Keep newlines so line-based diagnostics stay sensible.
+                // Keep the newlines.
                 if bytes[i] == b'\n' {
                     out.push('\n');
                 }
@@ -1156,11 +1082,8 @@ fn qml_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every `Singleton.member` reference in `qml/`, in stable order.
-///
-/// Signal-handler names (`onLibraryChanged`) and bare identifiers are not
-/// member accesses and are skipped; chained accesses keep only the first hop
-/// (`Library.tilesJson[0].labelId` → `Library.tilesJson`).
+/// Returns each `Singleton.member` reference in `qml/`, in a stable order.
+/// A chained access keeps only its first member.
 fn referenced_members() -> BTreeSet<String> {
     let mut files = Vec::new();
     qml_files(&repo_root().join("qml"), &mut files);
@@ -1176,8 +1099,8 @@ fn referenced_members() -> BTreeSet<String> {
             let mut start = 0;
             while let Some(hit) = source[start..].find(&format!("{singleton}.")) {
                 let at = start + hit;
-                // Must be a standalone identifier, not a suffix of a longer
-                // one (e.g. `MyLibrary.` or `Synchroniser.`).
+                // The name must be a full identifier, not the end of a longer
+                // one.
                 let boundary =
                     at == 0 || !(bytes[at - 1].is_ascii_alphanumeric() || bytes[at - 1] == b'_');
                 let mut end = at + singleton.len() + 1;
@@ -1197,11 +1120,9 @@ fn referenced_members() -> BTreeSet<String> {
     found
 }
 
-/// `Font.TabularNumbers` is not a Qt 6.11 enum. It reads as `undefined`, and
-/// a font object (`font: ({ …, features: Font.TabularNumbers })`) drops the
-/// undefined member without a word, so the text loses its tabular figures
-/// where the walk below cannot see it (docs/qt-bridges-notes.md). Tabular
-/// digits are the OpenType tag: `features: { "tnum": 1 }`.
+/// `Font.TabularNumbers` is not an enum in Qt 6.11. A font object drops the
+/// undefined member with no warning (docs/qt-bridges-notes.md). Use
+/// `features: { "tnum": 1 }`.
 #[test]
 fn qml_names_no_font_tabular_numbers_enum() {
     let mut files = Vec::new();
@@ -1224,8 +1145,7 @@ fn qml_names_no_font_tabular_numbers_enum() {
     );
 }
 
-/// The `<translation>` of message `id` in `i18n/rowplay_<lang>.ts` (the
-/// generated catalogue the app bundles).
+/// Returns the `<translation>` of message `id` in `i18n/rowplay_<lang>.ts`.
 fn catalogue_translation(lang: &str, id: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../i18n")
@@ -1243,16 +1163,15 @@ fn catalogue_translation(lang: &str, id: &str) -> String {
     message[start..start + end].to_owned()
 }
 
-/// The app's log file (issue #172): written under `ROWPLAY_DATA_DIR/logs`,
-/// opened by the start line and closed by the exit line, one timestamped
-/// line each.
+/// Examines the log file of the app: the start line with a UTC time stamp,
+/// and the exit line at the end.
 fn assert_log_file(log: Option<&str>) {
     let log = log.expect("the walk left no logs/rowplay-qt.log under ROWPLAY_DATA_DIR");
     let started = log
         .lines()
         .find(|line| line.contains("[INFO] [app] rowplay-qt started:"));
     let started = started.unwrap_or_else(|| panic!("no start line in the log file:\n{log}"));
-    // `2026-12-02T21:45:03.123Z [INFO] …`: UTC, to the millisecond.
+    // `2026-12-02T21:45:03.123Z [INFO] …`: UTC, with milliseconds.
     let stamp = started.split(' ').next().unwrap_or_default();
     assert!(
         stamp.len() == 24 && stamp.ends_with('Z') && stamp.as_bytes()[10] == b'T',
@@ -1266,9 +1185,8 @@ fn assert_log_file(log: Option<&str>) {
     );
 }
 
-/// The Settings keychain notice follows the keychain, and the About
-/// dialog's log folder is the walk's own (issue #172): `log_dir`, the
-/// `ROWPLAY_DATA_DIR/logs` this test set.
+/// Examines the keychain notice of Settings and the log folder of the About
+/// dialog, which must be `log_dir`.
 fn assert_log_and_keychain_lines(combined: &str, log_dir: &Path) {
     let keychain = combined
         .lines()
@@ -1298,11 +1216,8 @@ fn assert_log_and_keychain_lines(combined: &str, log_dir: &Path) {
     assert_file_url_names(url, log_dir);
 }
 
-/// `url` is a `file:` URL of exactly `dir`. Qt's `QUrl::fromLocalFile` built
-/// it, not `file_url`, and two encoders may escape the same byte
-/// differently, so this compares what names the folder, as
-/// `gate_keys_url_keeps_path_characters_out_of_url_syntax` does: scheme
-/// `file`, an empty host, no query or fragment, and the decoded path.
+/// Asserts that `url` is a `file:` URL of `dir`. Two encoders can escape the
+/// same byte differently, thus this compares the decoded parts.
 fn assert_file_url_names(url: &str, dir: &Path) {
     let native = dir.to_string_lossy();
     let expected = if cfg!(windows) {
@@ -1321,9 +1236,8 @@ fn assert_file_url_names(url: &str, dir: &Path) {
     );
 }
 
-/// The About URL check takes the folder's own URL however its bytes are
-/// escaped, and no other folder's: not another `logs`, not the raw path, not
-/// the right path behind a host or with a query or fragment.
+/// The URL check accepts any escapes of the folder URL and refuses other
+/// folders, the raw path, a host, a query and a fragment.
 #[test]
 fn file_url_check_names_one_folder() {
     let dir = Path::new(if cfg!(windows) {
@@ -1333,7 +1247,6 @@ fn file_url_check_names_one_folder() {
     });
     let url = file_url(&dir.to_string_lossy(), cfg!(windows));
     assert_file_url_names(&url, dir);
-    // The same folder with one more byte escaped (`e` as `%65`).
     assert_file_url_names(&url.replace("gate", "gat%65"), dir);
     let raw = format!("file://{}", dir.to_string_lossy());
     let hosted = url.replacen("file:///", "file://host/", 1);
@@ -1351,17 +1264,14 @@ fn file_url_check_names_one_folder() {
     }
 }
 
-/// One `replay venue <tag> draws <tier>:` line (#121): the scene's draw
-/// inventory, read back from the live venue after its walk.
+/// One `replay venue <tag> draws <tier>:` line: the draw inventory of the
+/// live venue.
 #[derive(Debug, PartialEq)]
 struct VenueDraws {
     tier: String,
-    /// Instance groups and instances drawn: every group's Model visible
-    /// below the variant root, instancing its table, which holds the
-    /// group's instances.
+    /// The instance groups and instances drawn.
     drawn: [usize; 2],
-    /// Groups and instances hidden because the authored rowing assets
-    /// (Blender Phases 3–4) draw them instead.
+    /// The groups and instances that the authored rowing assets replace.
     replaced: [usize; 2],
     broken: usize,
 }
@@ -1403,8 +1313,7 @@ fn parse_venue_draws_reads_the_scene_line() {
     );
 }
 
-/// The draw check fails a walk that never reached a tier its profile visits,
-/// before it reads any contract: one Medium load must not stand for four.
+/// The draw check fails a walk that did not draw each tier of its profile.
 #[test]
 fn venue_draws_require_every_tier_the_profile_visits() {
     let log = "replay venue ski draws medium: 14 instanced groups, 146 instances drawn; \
@@ -1429,21 +1338,16 @@ fn venue_draws_require_every_tier_the_profile_visits() {
     );
 }
 
-/// The venue draw inventory (#121): the scene once logged the plan's counts
-/// while no instance group was ever instanced, so counts alone proved
-/// nothing. Each venue load logs what its walk left drawable, and the
-/// vendored contract of the tier it was served at is the oracle:
-/// - every venue load (`loads`) has its draws line and nothing is broken;
-/// - every tier the profile visits (`tiers`) was drawn: a load count alone
-///   passes a full walk whose tier cycle stopped at Medium;
-/// - drawn and replaced partition the contract's groups and instances;
-/// - the rower draws none of them: Blender Phases 3–4 replace every web
-///   rower venue node with the authored environment and dressing;
-/// - SkiErg and BikeErg replace none.
+/// Examines the venue draw inventory against the vendored contract of each
+/// tier. The counts of the plan prove nothing, because the scene can log
+/// them while it instances no group.
+/// - Each venue load (`loads`) has its draws line, and no group is broken.
+/// - The walk drew each tier in `tiers`.
+/// - Drawn and replaced together are the instancing of the contract.
+/// - The authored assets replace all rower groups. SkiErg and BikeErg
+///   replace none.
 ///
-/// A group counts as drawn when the walk gave its Model the group's table
-/// and the Model is visible. Whether Qt could read the table is Qt's own
-/// warning, which `FORBIDDEN_PATTERNS` holds.
+/// A group is drawn if its Model has the table of the group and is visible.
 fn assert_venue_draws(
     combined: &str,
     venue_dir: &Path,
@@ -1518,18 +1422,13 @@ fn assert_venue_draws(
     }
 }
 
-/// The macOS application menu's titles in every language (#80). The walk
-/// asks Qt's `MAC_APPLICATION_MENU` context for them exactly as the Cocoa
-/// plugin does, after each live language switch, so this checks the whole
-/// catalogue chain on every platform: the app's own "Preferences..." title
-/// wins over Qt's, Qt's `qtbase_<lang>.qm` loaded as the catalogue's
-/// dependency (About and Quit translated), and the switch back to English
-/// dropped the Japanese titles. The wording itself is
-/// `macos_app_menu::APP_MENU`'s, verified against macOS's own apps.
+/// Examines the titles of the macOS application menu in each language. The
+/// walk reads them from the `MAC_APPLICATION_MENU` context after each
+/// language switch, as the Cocoa plugin does. The "Preferences..." title of
+/// the app must win, and `qtbase_<lang>.qm` must translate About and Quit.
 ///
-/// The walk logs each title percent-encoded: Qt on Windows writes its log in
-/// the ANSI code page, so the German title once arrived as
-/// "Einstellungen \u{FFFD}" (a code-page byte that is not UTF-8).
+/// The walk logs each title percent-encoded, because Qt on Windows writes
+/// its log in the ANSI code page.
 fn assert_app_menu_titles(combined: &str) {
     for entry in &macos_app_menu::APP_MENU {
         let prefix = format!("gate app menu {}: ", entry.language);
@@ -1537,7 +1436,7 @@ fn assert_app_menu_titles(combined: &str) {
             .lines()
             .filter_map(|line| line.split_once(&prefix).map(|(_, rest)| rest))
             .collect();
-        // English twice: at start-up and after the switch back from Japanese.
+        // English two times: at start-up and after the switch from Japanese.
         let expected_lines = if entry.language == "en" { 2 } else { 1 };
         assert_eq!(
             lines.len(),
@@ -1567,7 +1466,7 @@ fn assert_app_menu_titles(combined: &str) {
             if entry.language == "en" {
                 assert_eq!((about, quit), ("About %1", "Quit %1"), "en: {line:?}");
             } else {
-                // Qt's own translation: proves qtbase_<lang>.qm loaded.
+                // A Qt translation proves that `qtbase_<lang>.qm` loaded.
                 for (title, source) in [(about, "About %1"), (quit, "Quit %1")] {
                     assert!(
                         title != source && title.contains("%1"),
@@ -1581,13 +1480,9 @@ fn assert_app_menu_titles(combined: &str) {
     }
 }
 
-/// Qt's key names follow a live language switch in our tooltips too (#80).
-/// Qt translates `nativeText` from its own catalogue, but a `Shortcut` does
-/// not notify a language change, so a tooltip bound to it kept the start-up
-/// language's name. After each switch the walk logs the Back button's
-/// shortcut text beside Escape's current `nativeText` (percent-encoded, as
-/// the application-menu probe is): they must agree, and where Qt names keys
-/// in words the French one is Qt's own translation, not English.
+/// The Qt key names in the tooltips follow a language switch. A `Shortcut`
+/// does not signal a language change. Thus the walk logs the shortcut text
+/// of the Back button and the `nativeText` of Escape, which must agree.
 fn assert_shortcut_texts_follow_the_language(combined: &str) {
     let mut seen = std::collections::BTreeMap::new();
     for line in combined.lines() {
@@ -1620,8 +1515,7 @@ fn assert_shortcut_texts_follow_the_language(combined: &str) {
         ["de", "en", "es", "fr", "ja", "zh"],
         "the walk logged no shortcut probe for some language"
     );
-    // macOS writes the key as a glyph ("⎋") in every language; elsewhere
-    // Qt's French catalogue names it "Échap".
+    // macOS writes the key as a glyph in each language.
     if seen["en"] == "Esc" {
         assert_ne!(
             seen["fr"], seen["en"],
@@ -1630,14 +1524,9 @@ fn assert_shortcut_texts_follow_the_language(combined: &str) {
     }
 }
 
-/// The shell walk's assertions: languages, members, accent, keys, syncs,
-/// settings over a replay, the date range, timezones and width classes.
-/// Every profile but `captures` runs these steps.
+/// The assertions of the shell walk. Each profile but `captures` runs them.
 fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
     assert_log_and_keychain_lines(combined, log_dir);
-    // The gate logs its language probes; their presence proves the walk ran
-    // and that translations loaded and retranslated live instead of falling
-    // back to message ids.
     assert!(
         combined.contains("gate i18n en: Dashboard"),
         "translations did not load (qsTrId fell back to ids)\noutput:\n{combined}"
@@ -1646,9 +1535,7 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         combined.contains("gate i18n zh:") && !combined.contains("gate i18n zh: nav.dashboard"),
         "live language switch to zh did not retranslate\noutput:\n{combined}"
     );
-    // The replay quality control is worded by the web's keys, not English
-    // literals (#78): in German its four options are the catalogue's
-    // translations of `replay.qualityLow` … `replay.qualityUltra`, in order.
+    // The replay quality control uses the catalogue ids, not English literals.
     let options_de = ["Low", "Medium", "High", "Ultra"]
         .map(|tier| catalogue_translation("de", &format!("replay.quality{tier}")))
         .join("|");
@@ -1663,9 +1550,8 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         "the replay quality control is not translated in German (expected {options_de:?})\n\
          output:\n{combined}"
     );
-    // Each language switch replaces the control's translated model; the
-    // picker must still show the stored tier (High, set before the switches)
-    // rather than fall back to the first option (#78 review).
+    // A language switch replaces the model of the control. The picker must
+    // keep the stored tier (High).
     assert!(
         combined.lines().any(|line| line
             .trim_end()
@@ -1688,10 +1574,8 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
             );
         }
     }
-    // Singleton properties: every member QML references must resolve on the
-    // qtbridge object. A missing registration reads as `undefined` and
-    // produces no QML warning at all, so this is the only thing that catches
-    // it.
+    // A member without registration reads as `undefined` with no QML
+    // warning, thus only this check finds it.
     let members = referenced_members();
     assert!(
         members.len() > 50,
@@ -1716,15 +1600,14 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
     assert_accent_rule(combined);
     assert_contrast_floors(combined);
     assert_keyboard_contract(combined);
-    // A gate tick that fires while a step runs must be dropped (Main.qml, gateTimer): the key contracts
-    // process events, and a slow machine once ran the next step in the middle of one.
+    // The gate timer must drop a tick that fires while a step runs, because
+    // the key contracts process events.
     assert!(
         combined.contains("gate tick re-entrancy: ok")
             && !combined.contains("gate tick re-entrancy: FAILED"),
         "the gate timer let a tick run inside another\noutput:\n{combined}"
     );
 
-    // The mock sync must complete and land in the cache, not the demo data.
     assert!(
         combined.contains("gate sync: sync.done"),
         "end-to-end mock sync did not complete\noutput:\n{combined}"
@@ -1733,10 +1616,8 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         combined.contains("library 17 cache"),
         "mock sync did not populate the cache with the 17 demo workouts\noutput:\n{combined}"
     );
-    // Incremental behaviour, end to end through the worker thread: the first
-    // sync saves everything, the second skips everything (fetching no
-    // details) and reports the web's "caught up" result, and a full re-sync
-    // ignores the cache again.
+    // The first sync saves all details, the second skips all, and a full
+    // sync ignores the cache.
     assert!(
         combined.contains("gate resync: sync.incrementalDone added 0 skipped 17"),
         "an incremental re-sync over an unchanged library must skip every \
@@ -1746,16 +1627,13 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         combined.contains("gate full: sync.done added 17 skipped 0"),
         "a full re-sync must re-download every detail\noutput:\n{combined}"
     );
-    // Issue #188: the first sync runs without a token, as when the keychain
-    // lost it, and the cached workouts it leaves can still be deleted.
+    // The first sync runs without a token, as when the keychain lost it.
     assert!(
         combined.contains("gate cached without token: token false delete offered true"),
         "cached workouts without a token must still be offered for deletion\noutput:\n{combined}"
     );
-    // Issue #77: logging out in the middle of a fourth sync cancels it,
-    // empties the cache and removes the token, and the shell is signed out
-    // without a restart: the demo library (demo mode is on), no token, no
-    // sync status. `run_gate` then finds the database file empty.
+    // A log out in the middle of a fourth sync cancels it, empties the cache
+    // and removes the token, without a restart.
     assert!(
         combined.contains("gate token: true"),
         "the walk must hold a token for the log out to remove\noutput:\n{combined}"
@@ -1774,9 +1652,8 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
          reset the shell to the signed-out state\noutput:\n{combined}"
     );
 
-    // Settings opened over a replay close it on the way in: Back then lands
-    // on the workout with no replay left presented, and Replay opens again
-    // instead of being refused as already presented (block reason 4).
+    // Settings that open over a replay close it. Replay must then open
+    // again, not be refused as already presented (block reason 4).
     assert!(
         combined.contains("gate settings over the replay: screen 1 closed"),
         "settings opened over a replay must close it, and Back return to the \
@@ -1789,10 +1666,8 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         common::gate_log_lines(combined)
     );
 
-    // Issue #64: a workout without per-stroke data says why Replay is
-    // disabled, as text beside the button (which a screen reader reaches
-    // without the disabled button's focus) and as the button's accessible
-    // description; a workout with strokes shows no reason.
+    // A workout without per-stroke data shows the reason as text and as the
+    // accessible description of the Replay button.
     assert!(
         combined.contains(
             "gate replay hint 9001: shown true, enabled false, described true, \
@@ -1807,10 +1682,8 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         common::gate_log_lines(combined)
     );
 
-    // Issue #143: the range typed into the date fields and committed with
-    // Tab. Each Tab emits editingFinished, whose setDateRange resets the
-    // list model while the view re-enters roleNames(); a release build
-    // aborted there. The list must then show exactly the filtered rows.
+    // Each Tab emits `editingFinished`, and `setDateRange` resets the list
+    // model while the view calls `roleNames()`. The app must not abort.
     let tab_line = combined
         .lines()
         .find_map(|line| {
@@ -1844,8 +1717,6 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
          after the reset: \"{tab_line}\""
     );
 
-    // A date the range refuses marks its own field, and the timezone
-    // picker's filter keeps New York alone for "york".
     for expected in [
         "gate date range: from refused to accepted",
         "gate timezone filter: york keeps 1 of 48",
@@ -1857,10 +1728,8 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         );
     }
 
-    // The width classes: in a medium window the sidebar is a drawer, which
-    // a chosen workout closes on its way to the workout; a compact window
-    // reaches the replay; back at full width the sidebar is beside the
-    // content again.
+    // In a medium window the sidebar is a drawer, and a selected workout
+    // closes it.
     for expected in [
         "gate width classes: medium 1 drawer closed screen 1",
         "gate width classes: compact 0 drawer closed screen 3",
@@ -1874,8 +1743,11 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
     }
 }
 
-/// The workout count and the sync checkpoint in the walk's cache file, or
-/// why they could not be read.
+/// Returns the workout count and the sync checkpoint of the cache file of
+/// the walk.
+///
+/// # Errors
+/// Returns the step that failed and its error.
 fn read_walk_cache(path: &Path) -> Result<(usize, bool), String> {
     let cache = SqliteWorkoutCache::open(path).map_err(|error| format!("open: {error}"))?;
     cache
@@ -1893,46 +1765,37 @@ fn read_walk_cache(path: &Path) -> Result<(usize, bool), String> {
 
 #[test]
 fn shell_walk_produces_no_qml_runtime_errors() {
-    // The walk saves per-screen captures here; on a fresh CI checkout the
-    // (git-ignored) directory does not exist and every grabToImage save
-    // silently fails (saveToFile returns false, the walk logs FAILED and
-    // continues). The smoke test creates its own artifact directory; this
-    // one must too, or the capture assertions below are unrunnable.
+    // The directory is git-ignored. If it does not exist, each `grabToImage`
+    // save fails and the walk continues.
     if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR") {
         std::fs::create_dir_all(&dir).expect("create screenshot directory");
         remove_stale_captures(Path::new(&dir));
     }
     let profile = gate_profile();
     let quick = profile == Profile::Quick;
-    // The captures profile runs no shell screen: only the scan, the replay
-    // inventories and the phase shots apply to it.
+    // The captures profile runs no shell screen.
     let shell = profile != Profile::Captures;
     let mut command = Command::new(env!("CARGO_BIN_EXE_rowplay-app"));
     command
         .env("ROWPLAY_SMOKE_GATE", "1")
         .env("QT_MESSAGE_PATTERN", MESSAGE_PATTERN)
-        // On Windows Qt routes logging to OutputDebugString when stderr is a
-        // pipe, which would blind both the error scan and the walk's own
-        // console.log probes; force stderr everywhere (no-op on Unix).
+        // On Windows, Qt sends the log to `OutputDebugString` when stderr is
+        // a pipe.
         .env("QT_FORCE_STDERR_LOGGING", "1")
-        // The walk ends with an end-to-end sync against the deterministic
-        // mock client: worker thread, mpsc events, cross-thread invoker,
-        // cache writes and the completion path, then a log out — no
-        // network, and the token the walk saves stays in memory.
+        // The walk syncs with the mock client through the worker thread, then
+        // logs out. It uses no network, and the token stays in memory.
         .env("ROWPLAY_SYNC_MOCK", "1")
-        // Keep a caller-provided platform (e.g. xcb under Xvfb); default to
-        // offscreen, which is enough for the 2D shell.
+        // Keep a platform that the caller sets. The default is offscreen.
         .env(
             "QT_QPA_PLATFORM",
             std::env::var_os("QT_QPA_PLATFORM").unwrap_or_else(|| "offscreen".into()),
         )
         .env("LANG", "C.UTF-8")
-        // The date fields are driven by real key events (issue #143) from a
-        // QtTest helper that stays out of the app's QML module.
+        // A QtTest helper outside the QML module of the app sends real key
+        // events.
         .env("ROWPLAY_GATE_KEYS_QML", gate_keys_url())
-        // The member checklist is scanned from qml/ right here, so a property
-        // reference added to any screen is probed on the next gate run without
-        // anybody maintaining a hand-written list.
+        // The scan of `qml/` makes the member checklist, thus no manual list is
+        // necessary.
         .env(
             "ROWPLAY_GATE_MEMBER_CHECK",
             referenced_members()
@@ -1940,29 +1803,23 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 .collect::<Vec<_>>()
                 .join(","),
         );
-    // Hermetic state: the walk syncs and logs out, so it must never
-    // touch the developer's real logbook data directory.
+    // Hermetic: the walk must not touch the real data of the developer.
     let temp = std::env::temp_dir().join(format!("rowplay-gate-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&temp);
     command.env("ROWPLAY_DATA_DIR", &temp);
     let output = command.output().expect("launch rowplay-app in gate mode");
-    // The log file (issue #172) lands under the override, like the cache.
     let log_file = std::fs::read_to_string(temp.join("logs").join("rowplay-qt.log"));
-    // What the log out left on disk (issue #77), read before the directory
-    // goes and asserted only once the log is saved below, so a cache that
-    // cannot be read still leaves the app's own output behind.
+    // Read the cache before the directory is deleted. Assert it only after
+    // the log is saved below.
     let cache_after_walk =
         shell.then(|| read_walk_cache(&temp.join("data").join("workouts.sqlite")));
     let _ = std::fs::remove_dir_all(&temp);
 
     let stderr = String::from_utf8_lossy(&output.stderr);
     let stdout = String::from_utf8_lossy(&output.stdout);
-    // Scan both streams: console.log may land on either depending on the
-    // platform and Qt version.
+    // `console.log` can go to stdout or stderr.
     let combined = format!("{stdout}\n{stderr}");
-    // Keep the whole log and the walk's timing before any assertion can
-    // fail: a slow or failing walk is only diagnosable from them (CI
-    // uploads the log from passing walks too).
+    // Save the log and the timing before an assertion can fail.
     if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_ARTIFACT_DIR") {
         std::fs::create_dir_all(&dir).expect("create artifact directory");
         std::fs::write(Path::new(&dir).join("gate-log.txt"), &combined).expect("save the gate log");
@@ -1987,11 +1844,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             );
         }
     }
-    // Issue #102: the walk checks every replay grab once it is saved and
-    // logs "gate capture REFUSED <name>: <why>" for one that is fully
-    // transparent, flat or the previous sport's frame; the app then exits
-    // with status 3. Reported before the status, so the failure names the
-    // capture and the likely cause.
+    // The walk logs "gate capture REFUSED <name>: <why>" for a grab that is
+    // transparent, flat or the frame of the sport before, and the app exits
+    // with status 3. Report the refusal before the status.
     let refused: Vec<&str> = combined
         .lines()
         .filter(|line| line.contains("gate capture REFUSED"))
@@ -2003,9 +1858,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         refused.join("\n"),
         common::gate_log_lines(&combined)
     );
-    // Where Quick 3D draws, the check must have run, on every replay
-    // capture: a broken hook would otherwise pass captures unseen. Where it
-    // does not, every capture says it was not checked.
+    // Where Quick 3D draws, the check must run on each replay capture.
     let quick3d = quick3d_functional(&combined);
     if quick3d && std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR").is_some() {
         assert!(
@@ -2059,23 +1912,21 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             (workouts, fully_synced),
             (0, false),
             "the log out must leave the cache file with no workout and no sync \
-             checkpoint (issue #77)"
+             checkpoint"
         );
     }
 
-    // Phase 5b: structural equipment inventory check. The scene logs
-    // "replay equipment: N of M" after each applySceneRules. The expected
-    // counts are fixed here from the V3 contract's anchor table — the app's
-    // own count is the thing under test, so the oracle must be external.
+    // The equipment inventory, after each `applySceneRules`. The expected
+    // counts come from the anchor table of the V3 contract, because the
+    // oracle must be external to the app.
     //
     //   RowErg:  1 boat + its hull + 2 oars + 2 blades + 1 seat = 7
     //   SkiErg:  2 skis + 2×3 pole-parts                        = 8
     //   BikeErg: 1 frame + 1 drivetrain + 2 wheels               = 4
     //
-    // The hull is the boat's Model the wake starts from (Blender Phase 7).
+    // The wake starts at the hull, which is the Model of the boat.
     let expected_equipment: [(&str, usize); 3] = [("row", 7), ("ski", 8), ("bike", 4)];
     for (sport, expected) in expected_equipment {
-        // "replay equipment row: 5 of 5" — filter to this sport's lines.
         let sport_needle = format!("replay equipment {sport}:");
         let ok = combined
             .lines()
@@ -2097,40 +1948,24 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         );
     }
 
-    // Phase 7: finger grip contacts. The scene logs
-    // "replay grip <sport>: N/M digit contacts" from the applied table after
-    // each applySceneRules. Every line must match the athlete's recorded
-    // closure: 10/10 on the RowErg and 8/10 on the others. A FAILED
-    // line anywhere fails the walk: an unsolved hand must fail loudly.
+    // The finger grip contacts, after each `applySceneRules`.
     assert!(
         !combined.contains("replay grip FAILED"),
         "a sport's finger helpers did not resolve\n\napp log:\n{}",
         common::gate_log_lines(&combined)
     );
-    // The quick profile loads one replay (the rower); the full walk loads
-    // all three sports.
+    // The quick profile loads only the rower.
     let sports: &[&str] = if quick {
         &["row"]
     } else {
         &["row", "ski", "bike"]
     };
-    // Each sport's expected count is the athlete's own closure, holding each
-    // digit by its measured flesh on the grip surfaces measured on the drawn
-    // equipment (`athlete_body.rs`, `the_grip_seats_the_recorded_digits`):
-    //   - RowErg: all five digits of each hand. The thumb's opposition is
-    //     derived from the athlete's hand (`grip::row_thumb_on_the_end_face`),
-    //     where the web's 0.3 rad carries the knuckle inside the flat
-    //     handle-end stop.
-    //   - SkiErg: the four fingers, and no thumb: laid toward the top of the
-    //     grip it reaches past the drawn grip's top, where the measured
-    //     surface ends (it seated on the web's endless pole).
-    //   - BikeErg: the four fingers, and no thumb: the web's opposition
-    //     leaves the thumb's pad off the drawn hood, which lies away from
-    //     where the web's 18 mm cylinder put it.
-    // The SkiErg and BikeErg thumbs are open Layer C items. The web's own
-    // counts describe the web's hand; the pure closure keeps its web parity
-    // in rowplay-core's `grip_closure_parity`. A count does not prove
-    // contact of the deformed skin.
+    // The expected count is the closure of the athlete on the grip surfaces
+    // of the drawn equipment (`the_grip_seats_the_recorded_digits` in
+    // `athlete_body.rs`). The RowErg seats all five digits of each hand. The
+    // SkiErg and BikeErg seat the four fingers and no thumb, which is open
+    // work ("Thumbs" and "Open work" in docs/athlete.md). A count does not
+    // prove contact of the deformed skin.
     let expected_for = |sport: &str| if sport == "row" { "10/10" } else { "8/10" };
     for sport in sports {
         let grip_needle = format!("replay grip {sport}:");
@@ -2155,11 +1990,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             );
         }
     }
-    // Phase 5c: per-tier texture set assertion. The gate cycles through all
-    // four quality tiers on every sport's scene (the rower at steps 62-65,
-    // SkiErg and BikeErg in steps 57 and 59). The expected texture set counts
-    // per sport are from the environments README's per-tier payload table
-    // (Sets, High / Ultra), hardcoded here as the oracle.
+    // The texture sets for each tier, from the payload table of
+    // `assets/replay/environments/README.md`.
     let expected_textures: [(&str, [usize; 4]); 3] = [
         ("row", [0, 0, 8, 8]),
         ("ski", [0, 0, 4, 5]),
@@ -2189,12 +2021,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         }
     }
 
-    // Phase 6b: venue inventory. The scene logs one line per venue load with
-    // the structural counts, and one per tier texture readback. The oracle is
-    // the vendored contracts themselves (external to the app), keyed by
-    // (sport, tier): every venue line must exactly match the tier it was
-    // served at, a FAILED line anywhere fails the walk — a venue that does
-    // not load must fail the gate, not fall back to the bare ground plane.
+    // The venue inventory. The oracle is the vendored contracts, by sport
+    // and tier. A venue that does not load must fail the gate.
     let venue_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
@@ -2237,17 +2065,13 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             .lines()
             .filter(|line| line.contains(&needle))
             .collect();
-        // Every venue the walk loads must match a tier inventory, and every
-        // sport the profile loads must load one (the quick walk loads only
-        // the rower).
         assert!(
             (quick && tag != "row") || !lines.is_empty(),
             "no venue log for {sport}; the walk must load a venue per sport\n\napp log:\n{}",
             common::gate_log_lines(&combined)
         );
-        // The first rower entry has its venue: it must load before the first
-        // sport switch (step 55, SkiErg). Until #84 it came only from the
-        // later rower + ghost entry, after a switch had set a plan.
+        // The venue of the first rower entry must load before the first sport
+        // switch (step 55).
         if tag == "row" {
             let first_venue = combined.lines().position(|line| line.contains(&needle));
             let first_switch = combined
@@ -2274,9 +2098,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 common::gate_log_lines(&combined)
             );
         }
-        // The full walk cycles every sport through all four tiers; the
-        // captures walk loads each sport at Medium, and the quick walk only
-        // the rower (R4.4).
+        // The full walk puts each sport through all four tiers. The captures
+        // walk loads each sport at Medium, and the quick walk only the rower.
         let tiers: &[&str] = match profile {
             Profile::Full => &["low", "medium", "high", "ultra"],
             _ if quick && tag != "row" => &[],
@@ -2285,13 +2108,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         assert_venue_draws(&combined, &venue_dir, sport, tag, lines.len(), tiers);
     }
 
-    // Per-tier venue texture counts. Every sport's tiers cycle in the full
-    // walk; the captures profile loads each sport at Medium. The expected
-    // counts are the texture bindings the contract carries at that
-    // tier (Low binds none — the environments README rule; Ultra's normal
-    // bindings only exist in the Ultra contracts, matching the resolver's
-    // normalMaps flag). Texture *objects* are shared across variants by
-    // source; the logged count is the bindings a walk applied.
+    // The venue texture counts: the number of texture bindings in the
+    // contract of the tier. Low binds none, and only the Ultra contracts
+    // have normal bindings (`assets/replay/environments/README.md`).
     let venue_texture_counts = |sport: &str| -> Vec<(String, usize)> {
         ["low", "medium", "high", "ultra"]
             .iter()
@@ -2338,13 +2157,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         }
     }
 
-    // Phase 5a spec R6.1/R6.2: when this walk ran with a screenshot
-    // directory, each sport's replay capture must be a real render — loaded
-    // equipment, not a blank or single-colour frame. This must live in the
-    // same test as the walk: a separate #[test] runs in its own process
-    // concurrently and reads the directory before the walk has saved the
-    // captures (CI Linux, fresh checkout, fails deterministically). Only
-    // where Qt Quick 3D draws: elsewhere the replay view is the window colour.
+    // The replay capture of each sport must be a real render. Keep this in
+    // the same test as the walk: a different `#[test]` runs at the same
+    // time and reads the directory too early. Only where Qt Quick 3D draws.
     if let (true, Some(dir)) = (
         shell && quick3d,
         std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR"),
@@ -2365,12 +2180,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         }
     }
 
-    // #79: the finished ghost race's verdict names the rival session by its
-    // date and distance, as the web's `fmtDate` / `fmtDistance` (demo 1002:
-    // the 5000 m steady piece of 24 May 2026); empty labels read "You beat
-    // your   by …". The whole English sentence is the web's template: the
-    // rival's distance in km and the margin in metres, never a second unit.
-    // Only the full walk races a ghost.
+    // The verdict of the ghost race names the rival by date and distance
+    // (demo 1002: 5000 m on 24 May 2026), with one unit. Only the full walk
+    // races a ghost.
     if profile == Profile::Full {
         let verdict = combined
             .lines()
@@ -2398,16 +2210,11 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         );
     }
 
-    // Blender Phase 7: the water effects are Qt Quick 3D Particles. The
-    // tier cycle logs the tier's budgets, which are the web's
-    // (`renderer3d.ts` `QUALITY`: wake 0/20/32/52, spray pool 0/64/80/112,
-    // per side per catch 0/7/8/10); Low draws none. Qt redraws the window
-    // on every frame while a ParticleSystem3D exists, so there is one only
-    // while the replay plays and for a second after: none through the tier
-    // cycle, whose replay has not played since its load, and none once the
-    // water walk's pause has settled. The water walk's holds both lanes'
-    // wakes and the spray, allocated at the Ultra budget (Qt resets a
-    // particle whose `maxAmount` changes), and the gate fixes its seed.
+    // The water effects are Qt Quick 3D Particles with the budgets of the
+    // quality tier. Qt draws the window again on each frame while a
+    // `ParticleSystem3D` exists. Thus one exists only while the replay plays
+    // and for 1 s after. The system has the Ultra budget, because Qt resets
+    // a particle whose `maxAmount` changes.
     if profile == Profile::Full {
         let report = |tag: &str| {
             let marker = format!("gate water {tag}: ");
@@ -2444,9 +2251,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 "a replay that has not played has a particle system at {tier}: {line:?}"
             );
         }
-        // The water walk plays the rower and a rival through a catch into
-        // the drive: the scene bursts for the catch Rust reported, lays the
-        // trail after the walk's seek, and runs on the fixed seed.
+        // The water walk plays the rower and a rival through a catch.
         let walk = report("walk");
         let count_in = |line: &str, key: &str| -> u32 {
             line.split(", ")
@@ -2472,14 +2277,10 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             walk.contains(", system allocated 52/52/112,"),
             "the particles are allocated at the Ultra budget: {walk:?}"
         );
-        // Each wake starts at its hull's stern as the scene has placed it
-        // (Blender Phase 7 on Phase 6's hull): on the centre line, 3.9 m
-        // astern of the rig's origin (`row_equipment::HULL_STERN`, which
-        // `the_hull_is_the_7_8_m_shell` holds to the drawn hull), 0.02 m over
-        // the water plus the hull's bob, which stays under 0.02 m
-        // (`the_ends_stay_above_the_water`). Where Qt Quick 3D draws nothing
-        // the hull has no bounds, and the wake starts at the lane offset
-        // (issue #263).
+        // Each wake starts at the stern of its hull: on the centre line,
+        // `row_equipment::HULL_STERN` astern of the rig origin, 0.02 m above the
+        // water plus the bob of the hull, which stays below 0.02 m. Where Qt
+        // Quick 3D does not draw, the hull has no bounds.
         let at_in = |line: &str, key: &str| -> [f64; 3] {
             line.split(", ")
                 .find_map(|part| part.strip_prefix(key))
@@ -2505,10 +2306,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                  on the centre line, 0.02 m over the water plus the bob): {walk:?}"
             );
         }
-        // The in-water signal: the walk pauses mid-drive with the mist on,
-        // and both blade leaves are then under the water plane (y < 0; the
-        // drive mist is the web's window of the drive, and the blades bury
-        // where the web's do: `the_real_rig_holds_the_webs_blade_height`).
+        // The walk pauses in the middle of the drive with the mist on. The two
+        // blade leaves are then below the water plane (y < 0).
         assert!(
             walk.contains(", mist true,"),
             "the mist is off at the mid-drive pause: {walk:?}"
@@ -2539,17 +2338,15 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 leaf.position[1]
             );
         }
-        // A paused replay idles: a second after the pause the particle
-        // system is gone, and no frame is presented in the three ticks the
-        // walk then holds without asking for one.
+        // A paused replay is idle: 1 s after the pause it has no particle system
+        // and presents no frame.
         let idle = report("idle");
         assert!(
             idle.starts_with("0 frames in three ticks,") && idle.contains(", system none,"),
             "a paused replay still presents frames, or keeps its particle system: {idle:?}"
         );
-        // The SkiErg (slice 7.2) plays through a pole plant: a new system,
-        // the trail laid and a burst at the plant, counted from where the
-        // rower's walk ended.
+        // The SkiErg plays through a pole plant. The counts start at the end of
+        // the rower walk.
         let ski = report("walk ski");
         assert!(
             ski.starts_with(
@@ -2567,19 +2364,16 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             since_row("trails ") >= 1 && since_row("systems ") >= 1,
             "the SkiErg's walk makes a system and lays the snow trail: {ski:?} after {walk:?}"
         );
-        // The skier has no hull: its trail starts on the lane at the web's
-        // offset, 1.6 m behind the placement (`water::WAKE_OFFSET_OTHER`,
-        // `renderer3d.ts:2813`), the lane's −z pointing astern, 0.02 m over
-        // the snow with no bob to add.
+        // The skier has no hull. Its trail starts on the lane 1.6 m behind the
+        // placement (`water::WAKE_OFFSET_OTHER`), 0.02 m above the snow.
         let [x, y, z] = at_in(&ski, "wake at ");
         assert!(
             x.abs() < 0.01 && (z + 1.6).abs() < 0.01 && (y - 0.02).abs() < 0.001,
             "the SkiErg's trail {x},{y},{z} does not start 1.6 m behind the skier on the lane: {ski:?}"
         );
-        // The mid-drive capture against its twin without the particles, the
-        // same paused frame: the effects must have drawn something.
-        // Random particles have no pixel bound of their own, so this is a
-        // floor, not a comparison. Only under a real GPU backend.
+        // Compare the mid-drive capture with its twin without the particles.
+        // Random particles have no pixel bound, thus this is a minimum. Only
+        // with a real GPU backend.
         if let (true, Some(dir)) = (
             quick3d && std::env::var("QSG_RHI_BACKEND").is_ok(),
             std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR"),
@@ -2618,13 +2412,11 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         }
     }
 
-    // Phase 5b: the key light's shadow renders. Only High and Ultra cast
-    // shadows, so the tier cycle grabs the rower at High twice: as the tier
-    // sets the light and with its shadow off (the quick profile skips the
-    // cycle). Only checked under a real GPU backend — the offscreen QPA
-    // does not render View3D content, so its captures are flat.
-    // The venue draw (#121) and corrective shape (ADR 0025) checks below
-    // share these conditions. A run that skips them says so.
+    // The shadow of the key light. Only High and Ultra cast shadows, thus
+    // the tier cycle grabs the rower at High with and without the shadow.
+    // The offscreen QPA does not render `View3D` content, thus this runs
+    // only with a real GPU backend. The venue draw and corrective shape
+    // checks below have the same conditions.
     let unmet: Vec<&str> = [
         (profile != Profile::Full, "the gate profile is not full"),
         (!quick3d, "the replay scene says Qt Quick 3D does not draw"),
@@ -2641,8 +2433,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     .filter_map(|(missing, why)| missing.then_some(why))
     .collect();
     if !unmet.is_empty() {
-        // Written to the stream itself: the harness captures `eprintln!`
-        // from a passing test, which is the run to tell apart.
+        // Write to the stream directly: the harness captures `eprintln!`.
         use std::io::Write as _;
         let _ = writeln!(
             std::io::stderr(),
@@ -2673,16 +2464,14 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 "the shadow check's twins differ in size"
             );
             common::assert_rendered(width, height, with, "replay-row-high");
-            // A black shadowed viewport beside a normal twin would read as
-            // a strong shadow everywhere: both viewports must render first.
+            // A black shadowed viewport looks like a strong shadow. Thus the two
+            // viewports must render first.
             common::assert_viewport_rendered(width, height, with, "replay-row-high");
             common::assert_viewport_rendered(width, height, without, "replay-row-high-unshadowed");
             common::assert_shadows(width, height, with, without, "replay-row-high");
 
-            // #121: the venue's instanced draws rasterise. SkiErg's Medium
-            // venue draws every one of its 14 instance groups (the rower's
-            // are replaced by the authored rowing assets, so its twin would
-            // not differ).
+            // The instanced draws of the venue. The SkiErg venue draws its
+            // groups. The authored assets replace those of the rower.
             let (drawn, hidden) = (read("replay-ski"), read("replay-ski-uninstanced"));
             let (width, height, with) = common::parse_ppm(&drawn);
             let (twin_width, twin_height, without) = common::parse_ppm(&hidden);
@@ -2707,9 +2496,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 common::gate_log_lines(&combined)
             );
 
-            // ADR 0025: Qt draws the athlete's corrective shapes on every
-            // primitive. The same SkiErg frame again, the shoulder shapes
-            // forced.
+            // ADR 0025: the same SkiErg frame with the shoulder shapes forced.
             let forced = read("replay-ski-shapes");
             let (twin_width, twin_height, shaped) = common::parse_ppm(&forced);
             assert_eq!(
@@ -2811,11 +2598,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         }
     }
 
-    // Phase 7 T8 baseline: with ROWPLAY_PHASE_SHOTS=1 the walk captures
-    // catch / mid-drive / finish / mid-recovery per sport (ghost loaded),
-    // at deterministic mid-workout stroke fractions. Every shot must be a
-    // real render — the visual baseline future budget/weight changes
-    // compare against. Only where Qt Quick 3D draws.
+    // With `ROWPLAY_PHASE_SHOTS=1` the walk captures catch, mid-drive,
+    // finish and mid-recovery for each sport at fixed stroke fractions.
     if !quick && quick3d && std::env::var("ROWPLAY_PHASE_SHOTS").is_ok() {
         if let Some(dir) = std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR") {
             for sport in ["row", "ski", "bike"] {
@@ -2831,20 +2615,16 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                     });
                     let (width, height, pixels) = common::parse_ppm(&bytes);
                     common::assert_rendered(width, height, pixels, &name);
-                    // The whole-window check passes on a black 3D viewport
-                    // (the sidebar supplies the colours), which is exactly how
-                    // a capture path that returns no scene went unnoticed:
-                    // macOS/Metal `grabToImage` yields a black viewport while
-                    // the live window renders correctly (qt-bridges-notes #16),
-                    // so assert the viewport region itself — under a real GL
-                    // capture backend, like the shadow check.
+                    // On macOS with Metal, `grabToImage` gives a black viewport
+                    // (docs/qt-bridges-notes.md), and the sidebar makes the
+                    // whole-window check pass.
                     if std::env::var("QSG_RHI_BACKEND").is_ok() {
                         common::assert_viewport_rendered(width, height, pixels, &name);
                     }
                 }
             }
-            // With the close-ups on, each rower shot has a blade-lens twin:
-            // both blades in frame, so the roll reads in the capture (#129).
+            // With the close-ups on, each rower shot has a twin that shows
+            // the two blades.
             if std::env::var("ROWPLAY_PHASE_CLOSEUPS").is_ok() {
                 for phase in ["catch", "middrive", "finish", "midrecovery"] {
                     let name = format!("phase-row-{phase}-blades");
@@ -2866,13 +2646,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         }
     }
 
-    // Issue #129: the rower's blade leaves as rendered. Every rower grab
-    // logs both leaves (and the ghost's, when loaded); QML must compose the
-    // frame's oar-rig quaternion with the blade roll about the leaf's own x,
-    // and the phase shots must show the drive squared and the recovery
-    // feathered on both sides.
+    // The blade leaves of the rower as rendered. Each rower grab logs them.
     if std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR").is_some() {
-        // The captures profile skips the per-sport grabs (step 54 onward).
+        // The captures profile skips the grabs for each sport (from step 54).
         let mut expected = Vec::new();
         if shell {
             expected.push("replay-row");
@@ -2892,17 +2668,16 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     }
 }
 
-/// One blade leaf from a `gate blades <grab>:` line (`ReplayScene`'s
-/// `gateBladeReport`): the node's rotation and scale as rendered, and the
-/// frame values `placeLeaf7` composed it from, and where the node sits in
-/// the scene. Quaternions are x, y, z, w.
+/// One blade leaf from a `gate blades <grab>:` line (`gateBladeReport` in
+/// `ReplayScene`): the node as rendered and the frame values that
+/// `placeLeaf7` composed. Quaternions are x, y, z, w.
 struct BladeLeaf {
     rendered: [f64; 4],
     scale: [f64; 3],
     frame: [f64; 4],
     roll_degrees: f64,
     sign: f64,
-    /// The leaf's origin in the scene, metres (the water plane is y = 0).
+    /// The origin of the leaf in metres. The water plane is y = 0.
     position: [f64; 3],
 }
 
@@ -2932,7 +2707,7 @@ fn parse_blade_leaf(text: &str) -> Option<(String, BladeLeaf)> {
     ))
 }
 
-/// The Hamilton product `a ⊗ b` (apply `b` first), quaternions as x, y, z, w.
+/// Returns the Hamilton product `a ⊗ b` (`b` applies first).
 fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     let [ax, ay, az, aw] = a;
     let [bx, by, bz, bw] = b;
@@ -2944,7 +2719,7 @@ fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     ]
 }
 
-/// `v` turned by the unit quaternion `q` (x, y, z, w).
+/// Returns `vector` rotated by the unit quaternion `quat` (x, y, z, w).
 fn quat_rotate(quat: [f64; 4], vector: [f64; 3]) -> [f64; 3] {
     let [qx, qy, qz, qw] = quat;
     let cross = |a: [f64; 3], b: [f64; 3]| {
@@ -2960,23 +2735,18 @@ fn quat_rotate(quat: [f64; 4], vector: [f64; 3]) -> [f64; 3] {
     [0, 1, 2].map(|i| vector[i] + qw * twice[i] + again[i])
 }
 
-/// Issue #129's runtime check, over every `gate blades <grab>:` line named
-/// in `grabs` (each must be logged).
+/// Examines the blade roll in each `gate blades <grab>:` line of `grabs`.
 ///
-/// Every leaf, player and ghost: the node's rotation is the frame's
-/// oar-rig quaternion followed by `sign · roll` about the leaf's x (the
-/// shaft), with the left leaf's sign −1 and z reflection, the right's +1
-/// and no reflection (`equipment::BLADE_ROLL_SIGNS`, `BLADE_LEAF_SCALES`).
-/// Those signs are taken as reported — no run-derived fixture pins them
-/// against the web's rendered blades (ADR 0020) —
-/// and the shots' anatomy checks them independently:
-/// at mid-drive (roll 90°) each blade is squared — its drive face (the
-/// leaf's +y) level and turned to the stern (+z) and its long edge (the
-/// authored +z, reflected on the left) pointing down — and at mid-recovery
-/// (roll 0°) each is feathered, its face up. A wrong left sign squares the
-/// left face toward the bow with the edge to the sky.
+/// The rotation of each leaf is the oar-rig quaternion of the frame, then
+/// `sign · roll` about the x of the leaf (the shaft). The left leaf has sign
+/// −1 and a z reflection (`equipment::BLADE_ROLL_SIGNS`,
+/// `BLADE_LEAF_SCALES`). No fixture pins the signs (ADR 0020), thus the
+/// shots examine them:
+/// - at mid-drive (roll 90°) the drive face (+y) is level and points to the
+///   stern (+z), and the long edge points down;
+/// - at mid-recovery (roll 0°) the face points up.
 fn assert_blade_roll(combined: &str, grabs: &[&str]) {
-    // Rendered quaternions pass through f32 (the frame and QQuaternion).
+    // Rendered quaternions go through f32 (the frame and `QQuaternion`).
     const COMPOSITION_TOLERANCE: f64 = 1e-4;
     const ANATOMY_TOLERANCE: f64 = 1e-3;
     for grab in grabs {
@@ -3053,7 +2823,7 @@ fn assert_blade_roll(combined: &str, grabs: &[&str]) {
                 leaf.frame,
                 leaf.sign * leaf.roll_degrees
             );
-            // The ghost rows its own workout, at another point of its stroke.
+            // The ghost rows its own workout, at a different stroke point.
             let state = match *grab {
                 _ if side.starts_with("ghost") => None,
                 "phase-row-middrive" => Some(90.0),
@@ -3087,20 +2857,13 @@ fn assert_blade_roll(combined: &str, grabs: &[&str]) {
     }
 }
 
-/// Issue #186's runtime check, at the mid-drive shot: both blades are buried
-/// there (`bladeWater` 1), where the hull roll is cut by 80 % (the web's
-/// `rollDamp`, read from `renderer3dRowAvatar.ts`). The two
-/// leaves sit level with each other in the rig frame and the oars sweep
-/// symmetrically, so the line between them runs across the hull and the
-/// hull roll alone tilts it: the roll is `asin(Δy / span)`.
+/// Examines the hull roll at the mid-drive shot. The two blades are buried
+/// there, and the hull roll decreases by 80 %. The leaves are level in the
+/// rig frame, thus the roll is `asin(Δy / span)`.
 ///
-/// The bound, 0.0145 rad (0.83°), is this port's own limit, set from the
-/// largest damped roll measured over 54 buried samples of the driven web
-/// (0.01446 rad; a route ADR 0020 closes — the repository holds no such
-/// fixture). Undamped, the same samples rolled up to
-/// 0.0723 rad, and the port's undamped mid-drive shot rolled 0.037 rad,
-/// sinking the left blade 0.13 m and floating the right. The positions pass
-/// through f32, under 1e-6 rad over the 5 m span.
+/// The limit of 0.0145 rad is above the largest damped roll in 54 buried
+/// samples of the source (0.01446 rad). No fixture holds the samples
+/// (ADR 0020).
 fn assert_buried_hull_roll(grab: &str, leaves: &[(String, BladeLeaf)]) {
     const BURIED_ROLL_LIMIT: f64 = 0.0145;
     let at = |name: &str| {

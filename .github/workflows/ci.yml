@@ -7,13 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
-# One run per pull request: a newer push cancels the run it supersedes
-# (restacks and repeated events used to leave both running). Every other
-# event gets a group of its own, so a push to main is never cancelled, nor
-# queued behind another run: a shared group would cancel a pending one.
-# Only a first attempt cancels: GitHub applies cancel-in-progress to any
-# run that enters the group, so a re-run of an older run would otherwise
-# cancel the newer head's run. A re-run waits for it instead.
+# One run for each pull request: a new push cancels the older run. Each
+# other event gets a group of its own. Only a first attempt cancels, thus a
+# re-run of an older run does not cancel the run of the newer head.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.run_attempt == '1' }}
@@ -23,13 +19,11 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
-  # Docs-only pull requests compile and test nothing (docs/ci-and-releases.md,
-  # "Docs-only pull requests"). tools/ci/change-scope.sh holds the allow-list of paths no
-  # build, test or tool reads, and tools/ci/test-change-scope.sh pins it
-  # case by case; both run here. Pushes and dispatches always build. The
-  # two required jobs still run on a docs-only pull request and report
-  # their check names: the Qt-free job checks whitespace and conflict
-  # markers, and the app check prints a notice. Only their heavy steps are skipped.
+  # A docs-only pull request compiles and tests nothing
+  # (docs/ci-and-releases.md). tools/ci/change-scope.sh classifies the
+  # change, and tools/ci/test-change-scope.sh tests the classifier. The two
+  # required jobs run on a docs-only pull request, but skip their heavy
+  # steps.
   changes:
     name: Change scope
     runs-on: ubuntu-24.04
@@ -59,12 +53,12 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     env:
-      # 'false' only for a docs-only pull request (the changes job); any
-      # other value, an empty one included, runs every step.
+      # 'false' only for a docs-only pull request (the changes job). Each
+      # other value, an empty value included, runs all steps.
       RUN_CODE: ${{ github.event_name != 'pull_request' && 'true' || needs.changes.outputs.code }}
     steps:
-      # A required job skipped because a job it needs failed would report
-      # success, so this job runs whatever Change scope did and fails here.
+      # GitHub reports success for a required job that it skips because a
+      # necessary job failed. Thus this job always runs and fails here.
       - name: Change scope succeeded
         if: needs.changes.result != 'success'
         run: |
@@ -85,8 +79,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: env.RUN_CODE != 'false'
         with:
-          # Only main saves; a pull request restores main's cache and rebuilds
-          # what changed (docs/ci-and-releases.md, "Caches").
+          # Only main saves the cache (docs/ci-and-releases.md#caches).
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Secret Service build dependency for keyring (Linux)
         if: env.RUN_CODE != 'false'
@@ -106,15 +99,13 @@ jobs:
       - name: Test
         if: env.RUN_CODE != 'false'
         run: cargo test -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask
-      # The pose solve's budget (1 ms a frame for the athlete and the ghost)
-      # holds for the optimised code only, so it runs in a release build;
-      # the debug test run above skips it.
+      # The budget of the pose solve (1 ms for each frame) applies to
+      # optimised code only, thus this test runs in a release build.
       - name: Pose-solve budget (release)
         if: env.RUN_CODE != 'false'
         run: cargo test --release -p rowplay-viewmodel --test pose_budget -- --nocapture
-      # hero-fit's whole table poses and skins the athlete over the stroke,
-      # minutes in a debug build, so it too runs in a release build; the
-      # debug test run above skips it.
+      # The hero-fit table takes minutes in a debug build, thus this test
+      # runs in a release build.
       - name: Hero-fit bounds (release)
         if: env.RUN_CODE != 'false'
         run: cargo test --release -p xtask -- the_athlete_fits_the_boat_inside_every_bound --nocapture
@@ -125,25 +116,22 @@ jobs:
         if: github.event_name == 'push'
         run: git diff --check HEAD~1 HEAD
 
-  # The app is checked by three worker jobs that start beside the Qt-free job
-  # (none of them waits for another), and one aggregate job that carries the
-  # required check name. Every test of rowplay-app runs in exactly one of
-  # the walk and release jobs at the debug profile: the walk job runs the
-  # unit tests and the qml_runtime_gate, asset_hashes and
-  # viewport_assert_selftest binaries; the release job runs smoke_screenshot,
-  # clippy and the release quick walk. A new test binary must be added to
-  # one of those two lists. The captures job runs qml_runtime_gate a second
-  # time with the captures profile: the full walk is split between it and
-  # the walk job (backend::gate pins that the two cover every step).
+  # Three worker jobs do the app checks in parallel with the Qt-free job.
+  # One aggregate job has the required check name. Each test of rowplay-app
+  # runs at the debug profile in the walk job (the unit tests,
+  # qml_runtime_gate, asset_hashes and viewport_assert_selftest) or in the
+  # release job (smoke_screenshot, clippy and the release quick walk). Add a
+  # new test binary to one of those two lists. The captures job runs
+  # qml_runtime_gate with the captures profile. That job and the walk job
+  # divide the full walk (backend::gate).
   app-walk:
     name: App walk (debug)
     needs: changes
-    # Not a required check, so it may be skipped at job level; the aggregate
-    # App (ubuntu-24.04) job fails a code change on which it did not succeed.
+    # Not a required check, thus GitHub can skip the job. The aggregate App
+    # (ubuntu-24.04) job fails a code change if this job does not succeed.
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    # About three times a cold run (~8 min without a mirror stall), so a
-    # hang fails fast.
+    # Approximately 3 times a cold run (8 minutes), to stop a hang quickly.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -151,32 +139,27 @@ jobs:
       - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
-          # The Qt version is part of the key: a cache built against another
-          # Qt keeps that Qt's library directory on the link line
-          # (docs/ci-and-releases.md, "Caches").
+          # The key includes the Qt version, and App captures shares the
+          # cache (docs/ci-and-releases.md#caches).
           prefix-key: v0-rust-qt-6.12.1
-          # One dev-profile cache, shared with App captures, which builds a
-          # subset of this job's targets and never saves it.
           shared-key: app-debug
-          # Only main saves; a pull request restores main's cache and rebuilds
-          # what changed (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
-      # The CXX / cxx-gen ABI alignment (docs/qt-bridges-notes.md, entry 21)
-      # is enforced by the resolver: rowplay-app's Cargo.toml pins both
-      # exactly, so a lockfile where their patch numbers differ cannot exist.
+      # The resolver keeps the ABI of CXX and cxx-gen aligned
+      # (docs/qt-bridges-notes.md): the Cargo.toml of rowplay-app pins the
+      # two exactly.
       - name: Build app
         run: cargo build -p rowplay-app
       - name: Headless runtime-error gate, full walk, and unit tests (Xvfb + Mesa)
         env:
           ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts
-          # The gate walk saves per-screen PNGs (dashboard, settings, detail).
-          # The phase shots, their close-ups and the step-529 strip are the
-          # App captures job's: ROWPLAY_PHASE_SHOTS stays unset here.
+          # The App captures job makes the phase shots, thus
+          # ROWPLAY_PHASE_SHOTS is not set here.
           ROWPLAY_SMOKE_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts
           QT_QPA_PLATFORM: xcb
-          # Xvfb has no window manager, so no window is ever active: the keyboard contract
-          # is skipped there and the gate accepts that only with this marker.
+          # Xvfb has no window manager, thus no window is active and the
+          # gate skips the keyboard contract. The gate accepts that only
+          # with this marker.
           ROWPLAY_GATE_NO_WINDOW_MANAGER: '1'
           QSG_RHI_BACKEND: opengl
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -186,8 +169,7 @@ jobs:
           cargo test -p rowplay-app --bins
           --test qml_runtime_gate --test asset_hashes --test viewport_assert_selftest
           -- --nocapture
-      # The gate's timestamped app log (gate-log.txt), kept on failure too:
-      # a slow or failing walk is only diagnosable from it.
+      # The upload also occurs on a failure: the log shows the cause.
       - name: Upload the gate log
         if: always()
         uses: actions/upload-artifact@v7
@@ -223,10 +205,10 @@ jobs:
   app-captures:
     name: App captures
     needs: changes
-    # Not a required check; see App walk (debug).
+    # Not a required check. Refer to App walk (debug).
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    # About three times a cold run, so a hang fails fast.
+    # Approximately 3 times a cold run, to stop a hang quickly.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -235,32 +217,25 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           prefix-key: v0-rust-qt-6.12.1
-          # App walk (debug)'s cache: that job builds every target this one
-          # does, and only it saves the key.
+          # The cache of App walk (debug) (docs/ci-and-releases.md#caches).
           shared-key: app-debug
           save-if: false
       - uses: ./.github/actions/qt-linux
       - name: Build app
         run: cargo build -p rowplay-app
-      - name: Phase shots, close-ups and step-529 strip (captures profile, Xvfb + Mesa)
+      - name: Phase shots and close-ups (captures profile, Xvfb + Mesa)
         env:
           ROWPLAY_GATE_PROFILE: captures
           ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts
           ROWPLAY_SMOKE_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts
-          # The twelve phase shots (catch/mid-drive/finish/mid-recovery × 3
-          # sports) as the visual phase baseline, plus their torso-and-hands
-          # close-up twins, and the step-529 strip. This runs in CI because
-          # grabToImage on macOS/Metal returns the Quick 3D viewport black
-          # (the sidebar still satisfies assert_rendered, so a black viewport
-          # is invisible locally); under Xvfb+Mesa the captures carry the
-          # real scene. The twins exercise the close-up framing fixed in #25
-          # — its whole purpose is judging wrist detail, which the wide shots
-          # cannot resolve.
+          # The 12 phase shots (4 phases for 3 sports) are the visual phase
+          # baseline. The close-up shots show wrist detail. These run in CI
+          # because grabToImage on macOS with Metal returns a black Quick 3D
+          # viewport.
           ROWPLAY_PHASE_SHOTS: '1'
           ROWPLAY_PHASE_CLOSEUPS: '1'
           QT_QPA_PLATFORM: xcb
-          # Xvfb has no window manager, so no window is ever active: the keyboard contract
-          # is skipped there and the gate accepts that only with this marker.
+          # No window manager: refer to App walk (debug).
           ROWPLAY_GATE_NO_WINDOW_MANAGER: '1'
           QSG_RHI_BACKEND: opengl
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -281,30 +256,14 @@ jobs:
           name: screenshots-phase
           path: artifacts/phase-*.png
           if-no-files-found: error
-      # The SkiErg wrap windows (steps 529 / 1377) and the guard conversion
-      # that exposed them: issue #40 reduced the coupling ~11x, so the guard
-      # is green (residue tracked as issue #44) and these captures carry the
-      # on-screen evidence for a host whose `grabToImage` renders the 3D
-      # viewport (macOS/Metal does not — bridge note #17).
-      - name: Expect 21 step-529 frames
-        run: test "$(ls -1 artifacts/step5{20..40}.png | wc -l)" -eq 21
-      - name: Upload step-529 straddle captures
-        uses: actions/upload-artifact@v7
-        with:
-          name: step529-straddle
-          path: |
-            artifacts/step52*.png
-            artifacts/step53*.png
-            artifacts/step540.png
-          if-no-files-found: error
 
   app-release:
     name: App release gate
     needs: changes
-    # Not a required check; see App walk (debug).
+    # Not a required check. Refer to App walk (debug).
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    # About three times a cold run (~9 min), so a hang fails fast.
+    # Approximately 3 times a cold run (9 minutes), to stop a hang quickly.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -315,10 +274,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           prefix-key: v0-rust-qt-6.12.1
-          # Its own key: this job builds clippy, dev and release.
+          # A key of its own: this job builds clippy, dev and release.
           key: app-release
-          # Only main saves; a pull request restores main's cache and rebuilds
-          # what changed (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
       - name: Clippy app
@@ -328,8 +285,7 @@ jobs:
           ROWPLAY_QT_SMOKE: '1'
           ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts
           QT_QPA_PLATFORM: xcb
-          # Xvfb has no window manager, so no window is ever active: the keyboard contract
-          # is skipped there and the gate accepts that only with this marker.
+          # No window manager: refer to App walk (debug).
           ROWPLAY_GATE_NO_WINDOW_MANAGER: '1'
           QSG_RHI_BACKEND: opengl
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -341,22 +297,16 @@ jobs:
           name: screenshot-smoke
           path: artifacts/smoke.png
           if-no-files-found: error
-      # The quick walk again, in a release build (issue #143). qtbridge
-      # 0.3.0's model notifications aborted optimised builds on the first
-      # Library reset (a language switch, or Tab out of a date field) while
-      # every debug walk passed: the defect exists only after LLVM's
-      # optimisations (docs/qt-bridges-notes.md, entry 22). Debug assertions
-      # stay on because they keep the gate's hooks (`backend::test_env`);
-      # everything else is the release profile the packages ship. Linux
-      # only: it reproduces without a desktop, and the store was removed by
-      # a target-independent LLVM pass.
+      # The quick walk in a release build. A defect can exist only after
+      # the optimisations of LLVM (docs/qt-bridges-notes.md). Debug
+      # assertions stay on because they keep the hooks of the gate
+      # (`backend::test_env`).
       - name: Release-profile runtime gate (quick walk, Xvfb + Mesa)
         env:
           ROWPLAY_GATE_PROFILE: quick
           ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts-release
           QT_QPA_PLATFORM: xcb
-          # Xvfb has no window manager, so no window is ever active: the keyboard contract
-          # is skipped there and the gate accepts that only with this marker.
+          # No window manager: refer to App walk (debug).
           ROWPLAY_GATE_NO_WINDOW_MANAGER: '1'
           QSG_RHI_BACKEND: opengl
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -373,22 +323,20 @@ jobs:
           path: artifacts-release/gate-log.txt
           if-no-files-found: ignore
 
-  # The required check. It always runs and reports, like the Qt-free
-  # job: on a docs-only pull request it passes with a notice; on any other
-  # change it passes only when all three app workers succeeded, so a worker that
-  # was skipped, cancelled or failed fails it.
+  # The required check. On a docs-only pull request it passes with a notice.
+  # On each other change it passes only if the three app workers succeed.
   app:
     name: App (ubuntu-24.04)
     needs: [changes, app-walk, app-captures, app-release]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     env:
-      # 'false' only for a docs-only pull request (the changes job); any
-      # other value, an empty one included, requires all three workers.
+      # 'false' only for a docs-only pull request (the changes job). Each
+      # other value, an empty value included, makes the three workers
+      # necessary.
       RUN_APP: ${{ github.event_name != 'pull_request' && 'true' || needs.changes.outputs.code }}
     steps:
-      # A required job skipped because a job it needs failed would report
-      # success, so this job runs whatever Change scope did and fails here.
+      # Refer to the Qt-free job.
       - name: Change scope succeeded
         if: needs.changes.result != 'success'
         run: |

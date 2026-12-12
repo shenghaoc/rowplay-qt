@@ -1,34 +1,30 @@
 # Fixture provenance
 
-Every file in this directory (except this note and `manifest.json`) was copied
-verbatim from **shenghaoc/rowplay-studio** at commit `3d406a5b7677372de35fb0817c7133a2589c6564`
-(`Tests/RowPlayCoreTests/Fixtures/`). `manifest.json` lists the size and SHA-256
-of every file and is checked by `crates/rowplay-fixtures` tests, which also fail
-on a file the manifest does not list.
+Each fixture in this directory is a copy from **shenghaoc/rowplay-studio**
+at commit `3d406a5b7677372de35fb0817c7133a2589c6564`
+(`Tests/RowPlayCoreTests/Fixtures/`). The table shows the one file that
+differs from its source.
 
-**No fixture here was produced by executing rowplay's or rowplay-studio's
-code** (ADR 0020).
+- `manifest.json` lists the size and the SHA-256 of each file. The tests of
+  `crates/rowplay-fixtures` fail on a difference and on a file that the
+  manifest does not list.
+- Do not make a fixture from a run of rowplay or rowplay-studio code
+  (ADR 0020). You can add, change or write a fixture manually. Then update
+  `manifest.json` and the table.
+- `Concept2/REDACTION.md` gives the redaction policy. No fixture contains
+  real athlete data, tokens, cookies or hardware identifiers.
 
-A fixture is test data like any other: it may be added, edited or
-hand-authored. Its size and SHA-256 go in `manifest.json`, and its row below
-says where it came from and whether it differs from that source.
-
-Redaction policy: see `Concept2/REDACTION.md` (copied from Studio). No fixture
-contains real athlete data, tokens, cookies, or hardware identifiers.
-
-## What each fixture is
+## Fixtures
 
 | Fixture | Origin | Notes |
 | --- | --- | --- |
-| `Concept2/*.fixture.json` | Sanitised Concept2 Logbook API response bodies, copied from the web repo's golden fixtures into Studio | Real API-shaped data; `expected.*` values were computed by hand from the documented wire units (`Concept2/REDACTION.md`). |
-| `Concept2/REDACTION.md` | Studio | The redaction policy above. |
-| `duration-band-parity.json` | Studio | Boundary cases of `durationBand`, written in Studio's `DurationBandParityTests`. |
-| `performance-predictor-parity.json` | Studio | Predictor outputs from Studio's `PerformancePredictorParityTests`; formatted the way Swift's `JSONEncoder` pretty-prints (sorted keys, `" : "`). |
-| `replay-race-gap-parity.json`, `replay-race-result-parity.json`, `replay-rival-sources-parity.json` | Studio | Studio-semantics replay helpers (the interpolated finish crossing is a documented deviation, `docs/source-map.md`). |
-| `stroke-pose-parity.json` | Studio, edited | Three cases (one per sport) with hand-verified **ranges** for Studio's frame-based `computeAtTime`, not the web's stroke pipeline. Edited on 2026-12-09: the SkiErg case's `driveFracRange` is [0.266, 0.267] in place of Studio's [0.459, 0.461], because the SkiErg's drive share is now the published poling share, (11 × 26.9 + 5 × 26) / 16 = 26.61875 % (`stroke_model::SKIERG_POLING_SHARE`). |
+| `Concept2/*.fixture.json` | Sanitised Concept2 Logbook API response bodies, copied from the web repo's golden fixtures into Studio | Data in the shape of the real API. The `expected.*` values were computed by hand from the documented wire units (`Concept2/REDACTION.md`). |
+| `Concept2/REDACTION.md` | Studio | The redaction policy. |
+| `duration-band-parity.json` | Studio | Boundary cases of `durationBand`, from Studio's `DurationBandParityTests`. |
+| `performance-predictor-parity.json` | Studio | Predictor outputs from Studio's `PerformancePredictorParityTests`. The format is that of Swift's `JSONEncoder` (sorted keys, `" : "`). |
+| `replay-race-gap-parity.json`, `replay-race-result-parity.json`, `replay-rival-sources-parity.json` | Studio | Replay helpers with Studio semantics. The interpolated finish crossing is a documented deviation (`docs/source-map.md`). |
 
-The origin of the last four rows is stated by Studio's own specs ("verified web
-output", "hand-verified") but not shown by any script or metadata in either
-repository. Whether a person or a run of rowplay's code produced their expected
-values is **unclear**, so they were kept; the removal pull request lists them
-for the owner to decide.
+The specs of Studio give the origin of the last three rows as "verified web
+output" and "hand-verified". No script or metadata in the two repositories
+shows that origin. It is not known if a person or a run of rowplay code made
+their expected values.

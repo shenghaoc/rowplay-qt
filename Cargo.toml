@@ -9,9 +9,9 @@ members = [
     "crates/rowplay-fixtures",
     "crates/xtask",
 ]
-# Building the Qt app requires a Qt 6.12 installation (qmake on PATH or QMAKE set).
-# `cargo build` / `cargo test` at the workspace root therefore default to the
-# Qt-free crates; add `-p rowplay-app` (or `--workspace`) when Qt is available.
+# rowplay-app must have Qt 6.12 (`qmake` on PATH, or QMAKE set). Thus the
+# default members are the crates without Qt. Add `-p rowplay-app` or
+# `--workspace` to build the app.
 default-members = [
     "crates/rowplay-core",
     "crates/rowplay-platform",
@@ -34,24 +34,15 @@ rowplay-platform = { path = "crates/rowplay-platform", version = "0.1.0" }
 rowplay-viewmodel = { path = "crates/rowplay-viewmodel", version = "0.1.0" }
 rowplay-fixtures = { path = "crates/rowplay-fixtures", version = "0.1.0" }
 serde = { version = "1.0", features = ["derive"] }
-# `float_roundtrip`: serde_json's default fast float parser returns the
-# neighbouring double for a fraction of long (~16+ significant digit)
-# literals. The feature makes parsing exact. It is a production parsing
-# change: the Concept2 mapper parses API responses with this parser.
-# Realistic payloads are unaffected (0 of the 19 float literals in the
-# Concept2 fixtures are mis-rounded), so no shipped value measurably changes;
-# what changes is that exactness stops depending on payload shape. The
-# sqlite stroke cache is the one store it does change: its computed watts
-# and accumulated t/d serialise (ryu) to >=16-digit literals, 68/1147 of
-# which mis-round on a cache-shaped set — cache write->read was not
-# bit-exact before either, though a 1 ULP drift on cached training values
-# is invisible to every consumer (tolerance-based comparisons and display
-# formatting). Preferences carries no float fields.
+# `float_roundtrip` makes the float parser exact. The default parser returns
+# the adjacent double for some literals of 16 or more significant digits. The
+# Concept2 mapper and the SQLite stroke cache parse with this parser.
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 thiserror = "2.0"
-# glTF 2.0 (gltf-rs): the replay assets' reader. Default features off: no
-# file or URI import and no image decoding; the readers take byte slices.
-# `names` and `extras` keep the node names and the extras the contracts read.
+# glTF 2.0 reader for the replay assets. The default features are off: no
+# file or URI import and no image decode. The readers take byte slices.
+# `names` and `extras` keep the node names and the extras that the contracts
+# read.
 gltf = { version = "1.4.1", default-features = false, features = ["names", "extras"] }
 regex = "1.11"
 # Vector, quaternion and matrix algebra (ADR 0007's dependency rule).
@@ -60,23 +51,25 @@ glam = "0.34.3"
 clap = { version = "4.6.6", features = ["derive"] }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"
-# Rival trace readers in rowplay-core (pure, no I/O; ADR 0007's dependency rule).
+# The rival trace readers of rowplay-core (no I/O, the dependency rule of
+# ADR 0007).
 csv = "1.4.0"
 quick-xml = "0.42.0"
 fitparser = "0.12.0"
-# Test fixtures' base64 payloads (the line ureq already locks).
+# The base64 payloads of the test fixtures. ureq locks this version already.
 base64 = "0.23.1"
-# Qt Bridges for Rust (Technology Preview). Pinned exactly: the API is still moving.
+# Qt Bridges for Rust is a Technology Preview. The exact pin protects the
+# build from API changes.
 qtbridge = "=0.4.1"
-# CXX-Qt's Qt bindings, the same release qtbridge 0.4.1 locks (never a second
-# copy: the CXX alignment check in CI fails on a package resolved twice).
-# rowplay-app calls one binding qtbridge's `QApp` does not expose,
-# `QGuiApplication::setDesktopFileName` (ADR 0018); pin it with qtbridge.
+# The Qt bindings of CXX-Qt, at the release that qtbridge 0.4.1 locks. CI
+# fails if a package resolves two times. rowplay-app calls
+# `QGuiApplication::setDesktopFileName`, which the `QApp` of qtbridge does
+# not have (ADR 0018). Change this pin together with qtbridge.
 cxx-qt-lib = { version = "=0.10.0", features = ["qt_gui"] }
-# Platform services (Phase 3). Each backend is target-gated inside its crate, so
-# one declaration covers every target; see docs/decisions/0007-platform-libraries.md.
-# ureq: blocking HTTP over rustls. The `cookies`, `json`, `charset` and proxy
-# features stay off — the Concept2 client wants none of them.
+# Platform services. Each crate gates its backends by target, thus one
+# declaration is sufficient for all targets (ADR 0007).
+# ureq does blocking HTTP with rustls. The Concept2 client does not use the
+# `cookies`, `json`, `charset` and proxy features.
 ureq = { version = "3.4.1", default-features = false, features = ["rustls"] }
 # keyring 3 has NO default features: without a backend feature it silently uses
 # an in-memory mock store, so all three native backends are named explicitly.
@@ -86,19 +79,18 @@ keyring = { version = "3.6.3", default-features = false, features = [
     "sync-secret-service",
     "crypto-rust",
 ] }
-# `bundled` compiles SQLite, so Windows needs no system library.
+# `bundled` compiles SQLite, thus Windows does not use a system library.
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 directories = "6.0.0"
 # The WHATWG URL parser for the Concept2 client's URLs and redirect targets;
 # the redirect policy on top of it is ours (ADR 0007).
 url = "2.5.9"
 tempfile = "3.27.0"
-# RustCrypto's SHA-256: the fixture and asset manifests' hashes (test-only,
-# through rowplay-fixtures). 0.10 is the line keyring's Secret Service backend
-# already locks on Linux, so it builds once.
+# RustCrypto SHA-256 for the hashes of the fixture and asset manifests (tests
+# only, through rowplay-fixtures).
 sha2 = "0.10.9"
-# Test-only: percent-encodes the `file:` URL of the runtime gate's keyboard
-# helper (rowplay-app tests). Already locked through ureq; no new crate.
+# For tests only. It percent-encodes the `file:` URL of the keyboard helper
+# of the runtime gate. ureq locks it already.
 percent-encoding = "2.3.2"
 
 [workspace.lints.rust]
@@ -108,7 +100,8 @@ missing_docs = "warn"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
-# Pedantic lints we deliberately relax: the ports mirror web/Swift structure.
+# These pedantic lints are off because the ports keep the structure of their
+# sources.
 module_name_repetitions = "allow"
 must_use_candidate = "allow"
 cast_precision_loss = "allow"
@@ -119,17 +112,17 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 too_many_lines = "allow"
 struct_excessive_bools = "allow"
-# Concept2 product names (RowErg, SkiErg, BikeErg) appear in prose everywhere.
+# The Concept2 product names (RowErg, SkiErg, BikeErg) are in most doc text.
 doc_markdown = "allow"
 similar_names = "allow"
 items_after_statements = "allow"
 cast_possible_wrap = "allow"
 too_many_arguments = "allow"
-# The ports keep the web app's exact arithmetic (`(a + b) / 2`, not `midpoint`).
+# The ports keep the arithmetic of their sources (`(a + b) / 2`, not `midpoint`).
 manual_midpoint = "allow"
 # `clippy --fix` cannot apply it: its `[] as [T; 0]` rewrite names unresolved types.
 assert_is_empty = "allow"
 
-# The pinned MSRV enables let-chain style suggestions.
-# Keep the existing port structure during the qtbridge API migration.
+# Clippy suggests let chains at the pinned MSRV. The ports keep their
+# structure.
 collapsible_if = "allow"

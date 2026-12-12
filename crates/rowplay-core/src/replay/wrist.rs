@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Hand orientation and wrist budgets. Source: web `handGrip.ts`
-//! (`orientHandToGripChannel`, `refineGripSpinForWrist`,
-//! `refineGripTiltForWrist`) and `constrainWristFrame` (see
-//! `docs/source-map.md`), in the same evaluation order.
+//! Hand orientation and wrist budgets.
 //!
-//! The refinements use the free spin of the grip channel
+//! The tilt refinement turns the hand in the grip channel
 //! ([`crate::replay::hand_grip`]) to make the wrist flat. The budget moves
 //! twist above the limit into the forearm. The view-model supplies the
 //! rest-frame axes of the athlete.
@@ -33,7 +30,7 @@ pub const WRIST_DEVIATION_BUDGET: Radians = Radians::from_degrees(150.0);
 fn quat_from_unit_vectors(from: Vec3, to: Vec3) -> Quat {
     let r = dot(from, to) + 1.0;
     let axis = cross(from, to);
-    // The web examines only `r < EPSILON`. But two opposite vectors can
+    // three.js examines only `r < EPSILON`. But two opposite vectors can
     // give `r` = one ULP of 1 with a zero cross product, which normalises
     // to the identity. Thus a cross product at the rounding level with `r`
     // near zero is also opposite.
@@ -48,9 +45,9 @@ fn quat_from_unit_vectors(from: Vec3, to: Vec3) -> Quat {
     quat_normalize([axis[0], axis[1], axis[2], r])
 }
 
-/// Orients a hand so that its grip channel goes around the equipment (web
-/// `orientHandToGripChannel`). The curl axis aligns with the shaft. The
-/// spin about the shaft puts the channel on the requested side.
+/// Orients a hand so that its grip channel goes around the equipment. The
+/// curl axis aligns with the shaft. The spin about the shaft puts the
+/// channel on the requested side.
 ///
 /// - `shaft_thumbward`: channel axis, from the pinky side to the thumb side.
 /// - `roll_reference`: direction from the wrist to the channel centre.
@@ -113,49 +110,8 @@ fn orient_to_channel(
     hand
 }
 
-/// Uses the free spin about the shaft to make the wrist flat, limited by
-/// `max_palm_deviation` (web `refineGripSpinForWrist`).
-#[must_use]
-pub fn refine_grip_spin_with_axis(
-    hand: Quat,
-    long_axis: Vec3,
-    shaft_dir: Vec3,
-    forearm_dir: Vec3,
-    max_palm_deviation: f64,
-) -> Quat {
-    let Some(angle) = grip_spin_angle(hand, long_axis, shaft_dir, forearm_dir) else {
-        return hand;
-    };
-    let clamped = angle.clamp(-max_palm_deviation, max_palm_deviation);
-    if clamped.abs() < 1e-6 {
-        return hand;
-    }
-    quat_mul(axis_angle(normalize(shaft_dir), clamped), hand)
-}
-
-/// Returns the signed angle about the shaft from the hand long axis to the
-/// forearm. `None` if a projection is zero. Wraps at ±π.
-#[must_use]
-pub fn grip_spin_angle(
-    hand: Quat,
-    long_axis: Vec3,
-    shaft_dir: Vec3,
-    forearm_dir: Vec3,
-) -> Option<f64> {
-    let shaft = normalize(shaft_dir);
-    let mut long = quat_rotate(hand, long_axis);
-    long = add_scaled(long, shaft, -dot(long, shaft));
-    let mut forearm = add_scaled(forearm_dir, shaft, -dot(forearm_dir, shaft));
-    if dot(long, long) < 1e-8 || dot(forearm, forearm) < 1e-6 {
-        return None;
-    }
-    long = normalize(long);
-    forearm = normalize(forearm);
-    Some(dot(cross(long, forearm), shaft).atan2(dot(long, forearm)))
-}
-
-/// Lets the shaft go diagonally across the palm to decrease the wrist bend
-/// (web `refineGripTiltForWrist`). The rotation is about the palm normal.
+/// Lets the shaft go diagonally across the palm to decrease the wrist bend.
+/// The rotation is about the palm normal.
 #[must_use]
 pub fn refine_grip_tilt_with_frame(
     hand: Quat,
@@ -240,8 +196,7 @@ pub struct WristSolve {
     pub metrics: WristMetrics,
 }
 
-/// Applies the swing-twist wrist budget, measured from rest (web
-/// `constrainWristFrame`).
+/// Applies the swing-twist wrist budget, measured from rest.
 ///
 /// The forearm takes the twist above the budget, about its long axis. No
 /// joint moves, thus the world grip frame stays exact. Swing above its
@@ -425,54 +380,6 @@ mod tests {
         ));
         assert!(dot(applied_axis, shaft_dir) > 0.9999);
         assert!(dot(applied_channel, opposite) > 0.9999);
-    }
-
-    #[test]
-    fn spin_relief_is_bounded_and_keeps_the_axis() {
-        let shaft_dir = [0.0, 0.0, 1.0];
-        let before = orient_hand_with_frame(
-            [0.0, 0.0, 0.0, 1.0],
-            1.0,
-            SCULL_RADIUS,
-            shaft_dir,
-            [0.0, -1.0, 0.0],
-            None,
-            test_frame(1.0),
-        );
-        let after = refine_grip_spin_with_axis(
-            before,
-            test_frame(1.0).long_axis,
-            shaft_dir,
-            [0.0, 1.0, 0.0],
-            0.2,
-        );
-        let rotation = quat_angle(before, after);
-        assert!(rotation > 0.0);
-        assert!(rotation <= 0.2 + 1e-9);
-        let axis = quat_rotate(after, test_frame(1.0).thumbward(1.0));
-        assert!(dot(axis, shaft_dir) > 0.9999);
-    }
-
-    #[test]
-    fn the_spin_angle_is_what_the_relief_spends() {
-        let shaft_dir = [0.0, 0.0, 1.0];
-        let long_axis = test_frame(1.0).long_axis;
-        let before = orient_hand_with_frame(
-            [0.0, 0.0, 0.0, 1.0],
-            1.0,
-            SCULL_RADIUS,
-            shaft_dir,
-            [0.0, -1.0, 0.0],
-            None,
-            test_frame(1.0),
-        );
-        let forearm = normalize([0.3, 1.0, 0.2]);
-        let angle = grip_spin_angle(before, long_axis, shaft_dir, forearm).expect("angle");
-        assert!(angle.abs() > 0.1);
-        let after = refine_grip_spin_with_axis(before, long_axis, shaft_dir, forearm, 4.0);
-        let left = grip_spin_angle(after, long_axis, shaft_dir, forearm).expect("angle");
-        assert!(left.abs() < 1e-9, "{left}");
-        assert!(grip_spin_angle(before, long_axis, shaft_dir, shaft_dir).is_none());
     }
 
     #[test]

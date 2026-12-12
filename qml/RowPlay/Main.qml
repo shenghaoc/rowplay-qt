@@ -1,19 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The application shell — a port of rowplay-studio's ContentView:
-// a split view (sidebar column min 260 / ideal 320, detail area), the sport
-// filter and reload toolbar, the dashboard/detail navigation state and the
-// "Ready When You Are" empty state. The window title comes from Studio's app
-// scene; its 1000x680 minimum gave way to the width classes below.
-//
-// Design system (ADR 0013): the sidebar runs the full window height and can
-// be hidden (it always is during the immersive replay), and below the expanded
-// width class it becomes a drawer; the toolbar sits over the content column
-// with icon-only buttons and the sport filter as a segmented control, and
-// shows only the way back and the workout's title during the replay; the
-// empty state replaces only the content area. The platform layer lives here too:
-// StandardKey shortcuts, the native macOS menu bar (menu-item roles, so Qt
-// writes the titles) or the toolbar's menu button on Windows and Linux,
-// and the sidebar toggle.
+// The application shell (ADR 0013): the split view, the toolbar, the screen routes and the empty state. The
+// platform layer is also here: the `StandardKey` shortcuts, the native macOS
+// menu bar or the toolbar's menu button, and the sidebar toggle.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -27,83 +15,59 @@ ApplicationWindow {
     visible: true
     width: 1200
     height: 800
-    // The compact layout, checked down to 480 px (scaled with the text,
-    // like the breakpoints), or more where the toolbar needs it (very large
-    // text). The height leaves the replay scene room above its HUD.
+    // The compact layout is correct down to 480 px, scaled with the text. The
+    // height keeps space for the replay scene above its HUD.
     minimumWidth: Math.max(Theme.px(480), toolbarMinimumWidth)
     minimumHeight: 480
     title: "rowplay"
 
-    // The width class (Theme.widthClass). Expanded and up keep the sidebar
-    // beside the content. Below it the sidebar moves into a drawer: at
-    // medium a modal one over the content, at compact the list's own page
-    // under the toolbar, so the window shows one column at a time.
+    // Below expanded, the sidebar is in a drawer: a modal overlay at medium,
+    // the list's own page at compact.
     readonly property int widthClass: Theme.widthClass(width)
     readonly property bool sidebarInDrawer: widthClass < Theme.widthExpanded
     readonly property bool compactLayout: widthClass === Theme.widthCompact
 
-    // The narrowest toolbar that keeps everything reachable: its four gaps,
-    // the drawer button, the sport filter in its compact form and the
-    // trailing buttons. The content column never gets less, so a dragged
-    // sidebar stops there instead of squeezing the filter to nothing.
+    // The narrowest toolbar that shows all its controls. It is also the content
+    // column's minimum, which stops a dragged sidebar.
     readonly property real toolbarMinimumWidth: 4 * Theme.spacingLarge
                                                 + drawerButton.implicitWidth
                                                 + sportFilter.implicitWidth
                                                 + trailingButtons.implicitWidth
 
-    // Detail column routing: 0 = dashboard, 1 = workout detail, 2 = settings,
-    // 3 = the replay route.
+    // 0 = dashboard, 1 = workout detail, 2 = settings, 3 = replay.
     property int screenIndex: 0
-    // The platform layer's only branch: macOS has the native menu bar and
-    // its own sidebar-toggle chord.
+    // The platform layer's only branch.
     readonly property bool isMac: Qt.platform.os === "osx" || Qt.platform.os === "macos"
-    // The sidebar toggle (F9 / Ctrl+Cmd+S) at the expanded width class;
-    // SplitView keeps the column's width while it is hidden. Below it the
-    // toggle opens and closes the drawer instead.
+    // At the expanded width class. Below it, the toggle opens and closes the
+    // drawer.
     property bool sidebarShown: true
-    // The runtime-error gate walks every screen and exercises the language
-    // switch (driven from Rust by ROWPLAY_SMOKE_GATE=1).
+    // The runtime-error gate (`ROWPLAY_SMOKE_GATE=1`).
     readonly property bool gateMode: Settings.gateMode
     property int gateStep: 0
     // The stored replay quality before the gate's language steps set High.
     property int gateQualityBefore: 1
-    // Temporary step-529 strip (demo 1003, close-up camera, steps 520–540).
-    property int step529Cursor: 520
 
-    // Live retranslation: QQmlApplicationEngine reloads
-    // :/qt/qml/RowPlay/i18n/qml_<lang>.qm whenever Qt.uiLanguage changes.
-    // `Qt` is a JS global, not a QObject, so a Binding element cannot target
-    // it — assign imperatively at startup and on every settings change.
+    // `QQmlApplicationEngine` reloads the catalogue when `Qt.uiLanguage`
+    // changes. `Qt` is a JS global, thus a `Binding` cannot target it.
     Component.onCompleted: {
         Qt.uiLanguage = Settings.languageCode
-        // The scheme pin (ROWPLAY_FORCE_COLOR_SCHEME) also asks Qt for that
-        // scheme, so the system palette, which high contrast draws in,
-        // follows it where the platform honours the request (macOS,
-        // Windows).
+        // The scheme pin (`ROWPLAY_FORCE_COLOR_SCHEME`) also sets Qt's colour
+        // scheme, thus the system palette follows it on macOS and Windows.
         if (Settings.colorSchemeOverride === "dark") {
             Qt.styleHints.colorScheme = Qt.Dark
         } else if (Settings.colorSchemeOverride === "light") {
             Qt.styleHints.colorScheme = Qt.Light
         }
-        // The demo library starts with its default workout selected (Studio's
-        // SceneStorage initial value); route to the detail screen if so. The
-        // Library made that selection while it was constructed, before the
-        // onSelectionChanged wiring below existed, so hand it to Detail here —
-        // otherwise the first launch showed an empty detail pane.
+        // The `Library` selects the demo's default workout before
+        // `onSelectionChanged` below connects, thus give it to `Detail` here.
         Detail.selectWorkout(Library.selectedWorkoutId)
         screenIndex = Library.selectedWorkoutId === -1 ? 0 : 1
         placeSidebar()
     }
 
-    // Each platform's own Qt Quick Controls style and system palette (ADR
-    // 0015): no style is forced and no palette role is set, so stock
-    // controls draw as the platform draws them. The text size is the
-    // system font's (Qt.application.font; Theme derives its scale from it).
 
-    // Leaving the replay route by another path closes the replay first, so
-    // the Library's presentation flag never outlives the route: settings
-    // opened over a replay would otherwise return to the workout with the
-    // replay still presented, and Replay would refuse to open again.
+    // Close the replay before the route changes. If not, the `Library` refuses
+    // to open it again.
     function showDashboard() {
         if (Library.isReplayPresented) {
             Library.closeReplay()
@@ -130,9 +94,7 @@ ApplicationWindow {
         }
     }
 
-    // StandardKey.Back: one level up — the replay to its workout, settings
-    // to the workout or the dashboard (a replay was closed on the way in),
-    // a workout to the dashboard.
+    // `StandardKey.Back`: one level up.
     function goBack() {
         if (screenIndex === 3) {
             Library.closeReplay()
@@ -143,10 +105,8 @@ ApplicationWindow {
         }
     }
 
-    // `fromKeyboard`: the list takes the keyboard as the drawer opens (the
-    // sidebar toggle, or the drawer button pressed from the keyboard). A
-    // click leaves the focus with the drawer itself, so it paints no focus
-    // ring on the list.
+    // `fromKeyboard`: the list takes the focus when the drawer opens. After a
+    // click it does not, thus it shows no focus ring.
     function toggleSidebar(fromKeyboard) {
         if (screenIndex === 3) {
             return
@@ -163,8 +123,7 @@ ApplicationWindow {
         }
     }
 
-    // StandardKey.Find: bring the sidebar back if it was hidden (or open
-    // its drawer) and focus its search field.
+    // `StandardKey.Find`.
     function focusSearch() {
         if (sidebarInDrawer) {
             sidebarDrawer.open()
@@ -174,9 +133,8 @@ ApplicationWindow {
         sidebarColumn.focusSearch()
     }
 
-    // The one sidebar moves between the split view (expanded) and the drawer,
-    // so its search text, date range and scroll position go with it. The
-    // drawer closes first when the window widens past the breakpoint.
+    // One sidebar moves between the split view and the drawer, thus it keeps
+    // its search text, date range and scroll position.
     function placeSidebar() {
         if (sidebarInDrawer) {
             if (sidebarColumn.parent !== drawerHost) {
@@ -189,18 +147,14 @@ ApplicationWindow {
         }
     }
     onSidebarInDrawerChanged: placeSidebar()
-    // Between medium and compact the drawer changes its form (a modal
-    // overlay or the list's page); an open one closes rather than morph.
+    // Between medium and compact the drawer changes its form, thus an open
+    // drawer closes.
     onCompactLayoutChanged: sidebarDrawer.close()
 
-    // Everything lives inside one QML-created item: ApplicationWindow's
-    // C++ contentItem cannot grabToImage ("item has no QML engine"), and the
-    // gate screenshots need a grabbable root. The toolbar is therefore part
-    // of the content, not the window `header`. It is painted in the window
-    // colour because an item grab has no window background under it: on an
-    // unpainted root, translucent pixels were stored translucent — alpha in
-    // the PNG, the bare colour in the PPM the tests read — instead of what
-    // the screen shows.
+    // All content is in one QML item, because `ApplicationWindow`'s C++
+    // `contentItem` cannot do `grabToImage`. Thus the toolbar is not the
+    // window's `header`. The item has the window colour, because an item grab
+    // has no window background.
     Rectangle {
         id: shellRoot
         anchors.fill: parent
@@ -210,9 +164,7 @@ ApplicationWindow {
             id: splitView
             anchors.fill: parent
 
-            // A hairline divider with a wider invisible drag area: the
-            // containment mask enlarges a handle's hit region without
-            // changing its look.
+            // The containment mask makes the hairline's drag area wider.
             handle: Rectangle {
                 id: splitHandle
                 implicitWidth: Theme.ruleWidth
@@ -225,10 +177,8 @@ ApplicationWindow {
                 }
             }
 
-            // Sidebar column (Studio: min 260, ideal 320), full height;
-            // hidden during the replay, and SplitView restores its width.
-            // Below the expanded width class it lives in the drawer
-            // (placeSidebar) and shows whenever the drawer does.
+            // Below the expanded width class the sidebar is in the drawer
+            // (`placeSidebar`).
             SidebarPanel {
                 id: sidebarColumn
                 visible: root.sidebarInDrawer
@@ -237,9 +187,8 @@ ApplicationWindow {
                 SplitView.preferredWidth: Theme.px(320)
                 SplitView.minimumWidth: Theme.px(260)
                 SplitView.maximumWidth: Theme.px(480)
-                // A workout chosen in the drawer is shown: the drawer
-                // closes, and the workout replaces settings too, which the
-                // drawer covered (beside the sidebar, settings stays).
+                // A workout chosen in the drawer closes the drawer. It also
+                // replaces settings, which the drawer covered.
                 onWorkoutChosen: {
                     if (!root.sidebarInDrawer) {
                         return
@@ -251,7 +200,6 @@ ApplicationWindow {
                 }
             }
 
-            // Content column: the toolbar over the routed screens.
             ColumnLayout {
                 SplitView.fillWidth: true
                 SplitView.minimumWidth: root.toolbarMinimumWidth
@@ -264,9 +212,6 @@ ApplicationWindow {
 
                     readonly property bool replayShown: root.screenIndex === 3
 
-                    // Leading, below the expanded width class: the drawer with
-                    // the workout list (named like the web's workouts
-                    // section). Checked while the list shows.
                     CommandButton {
                         id: drawerButton
                         visible: root.sidebarInDrawer && !toolbar.replayShown
@@ -281,8 +226,6 @@ ApplicationWindow {
                         onClicked: root.toggleSidebar(visualFocus)
                     }
 
-                    // Leading, during the replay only: the way back and the
-                    // workout's title.
                     RowLayout {
                         anchors.left: parent.left
                         anchors.right: parent.right
@@ -292,11 +235,8 @@ ApplicationWindow {
                         spacing: Theme.spacingSmall
                         visible: toolbar.replayShown
 
-                        // Named "Back" (the desktop supplement's
-                        // `common.back`, #65): it returns to the workout,
-                        // where the web's "Back to dashboard" would name
-                        // the wrong place. The label is its tooltip and
-                        // accessible name too (CommandButton).
+                        // "Back" (`common.back`), because it returns to the
+                        // workout, not the dashboard (tracked in #65).
                         CommandButton {
                             id: closeReplayButton
                             glyph: "chevron.left"
@@ -306,10 +246,9 @@ ApplicationWindow {
                         }
                         Label {
                             Layout.fillWidth: true
-                            // The route always opens on the selected workout;
-                            // the guard keeps a replay loaded any other way
-                            // (the gate walk loads demo workouts straight into
-                            // Replay) from showing another workout's title.
+                            // The guard prevents the title of a different
+                            // workout. The gate walk loads demo workouts
+                            // directly into `Replay`.
                             text: Replay.workoutId === Library.selectedWorkoutId
                                   ? Detail.workoutType : ""
                             font: Theme.bodyEmphasized
@@ -319,13 +258,9 @@ ApplicationWindow {
                         }
                     }
 
-                    // Principal: the sport filter, a pop-up button (ADR 0015:
-                    // a filter changed now and then, one tab stop, the
-                    // platform's own pop-up), bound to the Library so a
-                    // filter set from anywhere, the gate walk included, shows
-                    // here. Centred, but never under the leading or trailing
-                    // buttons; as wide as its widest sport, so choosing one
-                    // does not move it.
+                    // The sport filter, the platform's pop-up button (ADR
+                    // 0015). It is centred between the leading and trailing
+                    // buttons, and as wide as its widest sport.
                     ComboBox {
                         id: sportFilter
                         readonly property real leadingEdge: drawerButton.visible
@@ -346,8 +281,6 @@ ApplicationWindow {
                         Accessible.name: Tr.t("workoutList.filtersTitle")
                     }
 
-                    // Trailing: reload, the settings toggle and, on Windows
-                    // and Linux, the application menu (not during the replay).
                     RowLayout {
                         id: trailingButtons
                         visible: !toolbar.replayShown
@@ -381,12 +314,9 @@ ApplicationWindow {
                             text: Tr.t("nav.menuOpen")
                             onClicked: appMenu.open()
 
-                            // The Windows / Linux application menu: the
-                            // shell's commands (macOS gets the native menu
-                            // bar instead). The style's menu items show no
-                            // shortcut; the toolbar's tooltips name them.
-                            // Each item has an access key (Tr.m, ADR 0019):
-                            // the open menu takes the bare letter.
+                            // The application menu of Windows and Linux. Each
+                            // item has an access key (`Tr.m`, ADR 0019), which
+                            // the open menu takes without Alt.
                             Menu {
                                 id: appMenu
                                 x: menuButton.width - width
@@ -419,9 +349,6 @@ ApplicationWindow {
                                     Accessible.name: Tr.t("settings.title")
                                     onTriggered: root.showSettings()
                                 }
-                                // The About dialog, with the log folder
-                                // (issue #172); macOS has it in the
-                                // application menu.
                                 MenuItem {
                                     id: aboutItem
                                     text: Tr.m("nav.about", { app: root.title })
@@ -433,8 +360,6 @@ ApplicationWindow {
                     }
                 }
 
-                // The rule between the toolbar and the content (2 px under
-                // high contrast): layout, drawn beside the style's toolbar.
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.ruleWidth
@@ -445,8 +370,6 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    // Detail column: dashboard | workout detail | settings |
-                    // replay route (Phase 5 renders the route itself).
                     StackLayout {
                         id: detailColumn
                         anchors.fill: parent
@@ -456,12 +379,10 @@ ApplicationWindow {
 
                         DetailScreen { id: detailScreen }
 
-                        // No dismiss button (ADR 0013): back navigation,
-                        // Escape and the toolbar's settings toggle close it.
+                        // No dismiss button (ADR 0013): Back, Escape and the
+                        // toolbar's settings toggle close it.
                         SettingsScreen { id: settingsScreen }
 
-                        // Replay route (Phase 5b): the 3D scene with the chase
-                        // camera, athlete posing and transport controls.
                         ReplayScene {
                             id: replayScene
                             Component.onCompleted: {
@@ -480,16 +401,15 @@ ApplicationWindow {
                                 function onSettingsChanged() {
                                     Replay.setReduceMotion(Settings.reduceReplayMotion)
                                     Replay.setQualityIndex(Settings.qualityIndex)
-                                    // The ghost's date follows the
-                                    // language and time zone (#79).
+                                    // The ghost's date follows the language and
+                                    // time zone.
                                     Replay.refreshStrings()
                                 }
                             }
                         }
                     }
 
-                    // Studio's empty state (library empty and demo mode off)
-                    // replaces the content area, like Studio's detail column.
+                    // The empty state. It replaces only the content area.
                     Rectangle {
                         anchors.fill: parent
                         visible: Library.isEmpty && !Settings.demoModeEnabled
@@ -536,7 +456,6 @@ ApplicationWindow {
                                 Layout.alignment: Qt.AlignHCenter
                                 spacing: Theme.spacingMedium
 
-                                // The view's one prominent action.
                                 Button {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: Tr.t("landing.exploreDemo")
@@ -558,21 +477,15 @@ ApplicationWindow {
         }
     }
 
-    // The sidebar's drawer below the expanded width class. At medium it is a
-    // modal overlay beside a strip of the dimmed content: a click on the
-    // strip, Escape or the sidebar toggle closes it. At compact it is the
-    // list's page: under the toolbar, the window's full width, and neither
-    // modal nor closed by Escape itself, because Qt blocks every window
-    // shortcut outside a popup that is either (QQuickShortcutContext): the
-    // toolbar and the shell's shortcuts stay live, the drawer button and
-    // the sidebar toggle close the page, and so do Escape (the shortcut
-    // below), settings and the menu's commands on their way.
+    // The sidebar's drawer. At medium it is a modal overlay. At compact it is
+    // the list's page below the toolbar. There it is not modal and has no close
+    // policy, because Qt blocks all window shortcuts outside such a popup
+    // (`QQuickShortcutContext`). The drawer button, the sidebar toggle and the
+    // Escape shortcut below close it.
     Drawer {
         id: sidebarDrawer
-        /// Where the drawer is going: set as it starts to open, cleared as
-        /// it starts to close. `visible` stays true through the closing
-        /// slide, so a toggle button bound to it showed a closing drawer as
-        /// open.
+        /// The drawer's target state: true when it starts to open, false when
+        /// it starts to close. `visible` stays true during the exit transition.
         property bool shown: false
         onAboutToShow: shown = true
         onAboutToHide: shown = false
@@ -583,14 +496,12 @@ ApplicationWindow {
                                   : Math.min(sidebarColumn.SplitView.preferredWidth,
                                              root.width - Theme.px(56))
         height: root.height - y
-        // Never opened by a drag from the window's edge: on a desktop a drag
-        // there is aimed at the window frame. The drawer stays interactive
-        // (a swipe can close it), because Qt 6.11 closes a non-interactive
-        // popup neither on Escape nor on a click outside
+        // No drag from the window's edge, because a drag there is for the
+        // window frame. The drawer stays interactive, because Qt 6.11 does not
+        // close a non-interactive popup on Escape or on a click outside
         // (docs/qt-bridges-notes.md).
         dragMargin: 0
-        // It slides in and out on the motion tokens, so it appears and
-        // leaves at once under the reduce-motion preference.
+        // Reduce motion makes the transitions immediate.
         enter: Transition {
             NumberAnimation {
                 duration: Theme.durationMedium
@@ -613,9 +524,8 @@ ApplicationWindow {
         contentItem: Item {
             id: drawerHost
 
-            // The modal drawer blocks the shell's shortcuts, so the two that
-            // concern the sidebar work inside it too: the toggle closes it
-            // and Find focuses its search field.
+            // The modal drawer blocks the shell's shortcuts. Thus the sidebar
+            // toggle and Find are here also.
             Shortcut {
                 sequence: root.isMac ? "Meta+Ctrl+S" : "F9"
                 enabled: sidebarDrawer.modal && sidebarDrawer.shown
@@ -628,8 +538,8 @@ ApplicationWindow {
             }
         }
     }
-    // The sidebar fills the drawer while it is there; back in the split
-    // view, SplitView sizes it again.
+    // The sidebar fills the drawer. In the split view, `SplitView` sets its
+    // size.
     Binding {
         target: sidebarColumn
         property: "width"
@@ -645,21 +555,16 @@ ApplicationWindow {
         restoreMode: Binding.RestoreNone
     }
 
-    // About: the product name, tagline, version and the not-affiliated
-    // note, then the log folder (issue #172). Opened from the native
-    // application menu's About item on macOS and from the application
-    // menu's last item on Windows and Linux (which also show the version on
-    // the settings page).
+    // About, with the log folder (tracked in #172).
     Dialog {
         id: aboutDialog
         anchors.centerIn: parent
         width: Math.min(root.width - 2 * Theme.spacingXxxLarge, Theme.px(400))
         title: root.title
         modal: true
-        // The platform's button, named with the web's word ("Dismiss"), with
-        // an access key on Windows and Linux (ADR 0019).
+        // "Dismiss", with an access key on Windows and Linux (ADR 0019).
         standardButtons: Dialog.Ok
-        /// The last "Open log folder" found no file manager to answer.
+        /// True when no file manager opened the log folder.
         property bool logFolderFailed: false
         onAboutToShow: {
             standardButton(Dialog.Ok).text = Tr.m("common.dismiss")
@@ -699,10 +604,8 @@ ApplicationWindow {
                 Accessible.name: text
             }
 
-            // The log folder: what a bug report attaches. Its path is shown
-            // as well, selectable, for when no file manager answers or the
-            // path is wanted in a report. Absent when the app keeps no log
-            // file (no folder could be created).
+            // The path is also shown and selectable, for when no file manager
+            // opens. Hidden when the app has no log file.
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.spacingSmall
@@ -743,20 +646,12 @@ ApplicationWindow {
         }
     }
 
-    // The native macOS menu bar. Its About, Preferences and Quit items carry
-    // menu-item roles, so Qt places them in the application menu with its
-    // key equivalents (⌘, and ⌘Q) and titles them itself, ignoring `text`:
-    // Qt's MAC_APPLICATION_MENU strings, translated by the UI language's
-    // catalogue ("About rowplay", "Settings…", "Quit rowplay" in English;
-    // "Über rowplay", "Einstellungen …", "rowplay beenden" in German). The
-    // catalogue supplies the Settings title in the platform's wording and
-    // takes the rest from Qt's qtbase_<lang>.qm (#80,
-    // crates/rowplay-app/src/macos_app_menu.rs). A live language switch
-    // retitles Settings at once, its text changing with the language; Qt
-    // retitles About, Quit and its own items when the window next gains
-    // focus. A menu whose items all move there is hidden. Created only on
-    // macOS: elsewhere Qt.labs.platform has no native menu bar and reports
-    // an error.
+    // The native macOS menu bar. The items have menu-item roles, thus Qt puts
+    // them in the application menu and sets their titles from its
+    // `MAC_APPLICATION_MENU` strings, not from `text`
+    // (crates/rowplay-app/src/macos_app_menu.rs). `Qt.labs.platform` has a
+    // native menu bar only on macOS, and reports an error on the other
+    // platforms.
     Instantiator {
         active: root.isMac
         delegate: Platform.MenuBar {
@@ -784,8 +679,6 @@ ApplicationWindow {
         }
     }
 
-    // Singleton wiring: the Library owns the selection, Detail mirrors it,
-    // Settings changes invalidate both, and Sync refreshes its policy.
     Connections {
         target: Library
         function onSelectionChanged() {
@@ -797,7 +690,6 @@ ApplicationWindow {
         function onLibraryChanged() {
             Detail.refresh()
         }
-        // Replay route: load the workout and switch the stack index.
         function onIsReplayPresentedChanged() {
             if (Library.isReplayPresented) {
                 root.trace("route.push")
@@ -813,14 +705,10 @@ ApplicationWindow {
         }
     }
 
-    // ---- Replay-entry trace (ROWPLAY_REPLAY_TRACE, issue #67) ----
-    // Log points only, on the trace's clock (backend::trace): the route
-    // switch above, and the window and scene-graph events that a re-created
-    // window shows (a hide and show, the scene graph invalidated and
-    // initialised again), which the review's AT-SPI drive suggested on the
-    // Replay press. The press and the load are traced in Rust, the scene's
-    // own steps and first frames in ReplayScene.qml. Signals the render
-    // thread emits reach these handlers queued, on the GUI thread.
+    // The replay-entry trace (`ROWPLAY_REPLAY_TRACE`): log points on the
+    // trace's clock (`backend::trace`). Rust traces the press and the load, and
+    // ReplayScene.qml traces the scene. Signals from the render thread arrive
+    // queued, on the GUI thread.
     function trace(event, detail) {
         if (Settings.replayTrace)
             Settings.trace(event, detail === undefined ? "" : detail)
@@ -838,10 +726,9 @@ ApplicationWindow {
             Sync.refresh()
             Library.reload()
         }
-        // A log out emptied the cache (issue #77): every singleton that
-        // held the account's data returns to the signed-out state, without
-        // a restart. Settings itself already has; this handler calls none
-        // of its slots (its signals' re-entrancy rule).
+        // After a log out, each singleton with account data returns to the
+        // signed-out state. Do not call a slot of `Settings` here (the
+        // re-entrancy rule of its signals).
         function onAccountDataCleared() {
             Sync.resetForSignOut()
             Live.resetForSignOut()
@@ -849,9 +736,8 @@ ApplicationWindow {
             Library.resetForSignOut()
         }
     }
-    // The sync worker writes to the cache on its own thread; every few
-    // details (and on completion) it asks the shell to re-read the library so
-    // new rows appear while the sync runs instead of after it.
+    // The sync worker requests a reload during the sync, thus new rows show
+    // before it ends.
     Connections {
         target: Sync
         function onLibraryRefreshRequested() {
@@ -865,39 +751,38 @@ ApplicationWindow {
         }
     }
 
-    // The gate's keyboard (issue #143): QtTest key events from a helper
-    // outside this module (tests/qml/GateKeys.qml), loaded only when the
-    // gate test names it, so the app's own QML never imports QtTest.
+    // The gate's keyboard: a helper out of this module
+    // (tests/qml/GateKeys.qml), loaded only when the gate test names it. Thus
+    // the app's QML does not import QtTest.
     Loader {
         id: gateKeys
         active: root.gateMode && Settings.gateKeysUrl !== ""
         source: Settings.gateKeysUrl
     }
 
-    // Safety-net poll for the worker thread's cross-thread pokes: while a
-    // sync runs, drain the event pump from a timer too (qt-bridges-notes).
+    // A fallback for the worker thread's cross-thread events: while a sync
+    // runs, a timer also drains the event pump (docs/qt-bridges-notes.md).
     Timer {
         interval: 50
         repeat: true
         running: Sync.isRunning
         onTriggered: Sync.pumpEvents()
     }
-    // Same pattern for live-mode polls.
+    // The same for live-mode polls.
     Timer {
         interval: 50
         repeat: true
         running: Live.polling
         onTriggered: Live.pumpEvents()
     }
-    // And for the log out's worker.
+    // The same for the log-out worker.
     Timer {
         interval: 50
         repeat: true
         running: Settings.signingOut
         onTriggered: Settings.pumpEvents()
     }
-    // Live cadence: the view-model decides when a poll is due; this timer
-    // only asks. Runs while enabled so polls continue with Settings closed.
+    // The view-model decides when a poll is due. This timer only asks.
     Timer {
         interval: 1000
         repeat: true
@@ -906,13 +791,10 @@ ApplicationWindow {
         onTriggered: Live.tick()
     }
 
-    // Keyboard — the platform layer (ADR 0013): QKeySequence.StandardKey
-    // wherever Qt defines one, so each OS gets its own chord (Qt's table:
-    // docs/qt-bridges-notes.md); a custom chord only where none exists, and
-    // none over the platform's Quit or Close. The replay route keeps its
-    // own keys (ReplayScene.qml).
+    // The keyboard (ADR 0013): `StandardKey` where Qt defines one, thus each OS
+    // gets its own chord (docs/qt-bridges-notes.md). A custom chord never
+    // replaces the platform's Quit or Close.
 
-    // Studio: Cmd+1 shows the dashboard.
     Shortcut {
         id: dashboardShortcut
         sequences: ["Ctrl+1", "Meta+1"]
@@ -921,12 +803,11 @@ ApplicationWindow {
     Shortcut {
         id: preferencesShortcut
         sequences: [StandardKey.Preferences]
-        // On macOS the application menu's Preferences… item owns ⌘,.
+        // On macOS, the application menu's Preferences item owns ⌘,.
         enabled: !root.isMac
         onActivated: root.showSettings()
     }
-    // Qt maps Preferences on macOS and KDE only; Windows and the other Linux
-    // desktops get the common Ctrl+, where the platform has no chord.
+    // Qt maps Preferences on macOS and KDE only. The other desktops get Ctrl+,.
     Shortcut {
         id: preferencesFallback
         sequence: "Ctrl+,"
@@ -936,7 +817,7 @@ ApplicationWindow {
     Shortcut {
         id: quitShortcut
         // Linux: Ctrl+Q. macOS: the application menu's Quit item owns ⌘Q.
-        // Windows has no Quit chord (the window's Alt+F4 closes the app).
+        // Windows has no Quit chord.
         sequences: [StandardKey.Quit]
         enabled: !root.isMac
         context: Qt.ApplicationShortcut
@@ -961,16 +842,15 @@ ApplicationWindow {
     Shortcut {
         id: backShortcut
         // `sequence`, not `sequences`: only the platform's primary chord
-        // (Alt+Left; ⌘[ on macOS). Windows also lists Backspace, which
-        // belongs to the text fields.
+        // (Alt+Left, ⌘[ on macOS). Windows also lists Backspace, which the text
+        // fields use.
         sequence: StandardKey.Back
         onActivated: root.goBack()
     }
     Shortcut {
         id: sidebarShortcut
-        // The sidebar toggle: F9 on Windows and Linux, Ctrl+Cmd+S on macOS
-        // (Qt's "Ctrl" is Command there and "Meta" is Control). Off during
-        // the replay.
+        // F9 on Windows and Linux, Ctrl+Cmd+S on macOS (Qt's "Ctrl" is Command
+        // and "Meta" is Control there). Off during the replay.
         sequence: root.isMac ? "Meta+Ctrl+S" : "F9"
         enabled: root.screenIndex !== 3
         onActivated: root.toggleSidebar(true)
@@ -991,12 +871,10 @@ ApplicationWindow {
         }
     }
 
-    /// Probes every `Singleton.member` pair the QML sources reference (the
-    /// list is scanned from `qml/` by the gate test and handed over as
-    /// `ROWPLAY_GATE_MEMBER_CHECK`). A property that is not registered on the
-    /// qtbridge object reads as `undefined` with no QML error or binding
-    /// warning — the exact hole that let `Sync.progressText` ship — so an
-    /// unresolved member is reported loudly for the test to fail on.
+    /// Probes each `Singleton.member` pair that the QML sources use
+    /// (`ROWPLAY_GATE_MEMBER_CHECK`). A property that the qtbridge object does
+    /// not register reads as `undefined` with no QML error, thus the gate test
+    /// fails on each unresolved member.
     function checkGateMembers() {
         if (Settings.gateMemberCheck.length === 0) {
             return
@@ -1030,30 +908,24 @@ ApplicationWindow {
         }
     }
 
-    /// The accent rule (Theme.resolveAccent, ADR 0018) over fixed palettes,
-    /// so every platform checks every branch, and then what this platform's
-    /// own palette resolves to. The test asserts both; it never names a
-    /// desktop, only Qt's palette defaults.
-    // The macOS application menu's titles (#80): Qt's Cocoa plugin titles
-    // the About, Preferences and Quit items itself, with exactly these
-    // QCoreApplication::translate lookups, so asking for them here checks
-    // the catalogue chain on every platform: qml_<lang>.qm's own
-    // "Preferences..." title, Qt's qtbase_<lang>.qm loaded as its
-    // dependency, and both reloaded by the live language switch. Gate-only
-    // probes of Qt's strings, never user-visible text (src/macos_app_menu.rs).
-    // Percent-encoded: Qt on Windows writes the log in the ANSI code page,
-    // which mangles "…" and CJK, so the gate decodes the titles itself.
+    /// Logs the titles of the macOS application menu, with the same
+    /// `QCoreApplication::translate` lookups as Qt's Cocoa plugin
+    /// (src/macos_app_menu.rs). Thus the lookups test the catalogue chain on
+    /// all platforms. The titles are percent-encoded, because Qt on Windows
+    /// writes the log in the ANSI code page.
     function logGateAppMenu() {
         const titles = ["About %1", "Preferences...", "Quit %1"].map(
             source => encodeURIComponent(qsTranslate("MAC_APPLICATION_MENU", source)))
         console.log("gate app menu " + Qt.uiLanguage + ": " + titles.join(" | "))
-        // Qt's key names follow too ("Échap" in French): a tooltip's must
-        // read what the shortcut says now, not at start-up (Tr.keys).
+        // Qt's key names also follow the language. A tooltip must show the
+        // current name (`Tr.keys`).
         console.log("gate shortcut text " + Qt.uiLanguage + ": "
                     + encodeURIComponent(closeReplayButton.shortcutText) + " | "
                     + encodeURIComponent(escapeShortcut.nativeText))
     }
 
+    /// Logs the accent rule (`Theme.resolveAccent`, ADR 0018) for fixed
+    /// palettes and for this platform's palette.
     function logGateAccent() {
         const cases = [
             ["#3d7eff", "#aabbcc"],   // a platform accent is used as is
@@ -1073,39 +945,27 @@ ApplicationWindow {
                     "| accentColor", Theme.accentColor)
     }
 
-    /// What our own content draws on the system's colours (#76). Text on the
-    /// accent is the style's, in the platform's pairs (ADR 0015); ours is
-    /// the PB capsule's label on the comparison orange (4.5:1) and the
-    /// accent's two marks, the focus ring on every text surface and the
-    /// scrubber's fill on its track and the HUD (3:1). Theme's pure
-    /// derivations run over fixed palettes, each normal and under high
-    /// contrast, and a sweep of accents; then the live tokens. Each line
-    /// lists the colours drawn and the surfaces they are drawn on, and
-    /// qml_runtime_gate.rs measures them with its own arithmetic.
+    /// Logs the colours that our content draws on the system's colours, for
+    /// fixed palettes, a sweep of accents and the live tokens: the PB capsule's
+    /// label (4.5:1), the focus ring and the scrubber's fill (3:1).
+    /// qml_runtime_gate.rs measures the contrast.
     function logGateContrast() {
-        // [name, window, window text, button, button text], as SystemPalette
-        // reports them; composited the way Theme composites the live ones.
+        // [name, window, window text, button, button text], as `SystemPalette`
+        // gives them.
         const palettes = [
-            // macOS 27 (spec ui-native-styles, design.md); its button colours
-            // are not recorded, so the window's stand in.
+            // macOS 27, with the window colours as the button colours.
             ["macos-light", "#ffffff", "#d8000000", "#ffffff", "#d8000000"],
             ["macos-dark", "#1e1e1e", "#d8ffffff", "#1e1e1e", "#d8ffffff"],
-            // Breeze Light under Plasma (ADR 0018); its button text is not
-            // recorded, so the window text stands in.
+            // Breeze Light (ADR 0018), with the window text as the button text.
             ["breeze-light", "#eff0f1", "#232629", "#fcfcfc", "#232629"],
-            // Qt 6.11's own Fusion palette (offscreen, no platform theme).
+            // The Fusion palette of Qt 6.11 (offscreen, no platform theme).
             ["fusion-light", "#efefef", "#000000", "#efefef", "#000000"],
-            // The extremes a contrast theme or a black scheme reaches.
             ["white", "#ffffff", "#000000", "#ffffff", "#000000"],
             ["black", "#000000", "#ffffff", "#000000", "#ffffff"]
         ]
-        // Every colour is logged as drawn (8 bits a channel), so the test
-        // measures what the screen shows.
+        // Each colour is logged as drawn (8 bits for each channel).
         const hex = colour => String(Theme.drawn(colour))
-        // #76's table, the brand blues, Fusion's default, Breeze's
-        // highlight, the KDE harness's loud accent and what Plasma made of
-        // it, the extremes; then every 15 degrees of hue at eight levels of
-        // lightness.
+        // Named accents, then each 15 degrees of hue at 8 levels of lightness.
         const accents = ["#0a60ff", "#e0383e", "#e8403f", "#0066cc", "#0a84ff",
                          "#308cc6", "#3daee9", "#f67400", "#f89d4c",
                          "#ffffff", "#808080", "#000000"]
@@ -1148,38 +1008,31 @@ ApplicationWindow {
                     hex(Theme.overlayBackground), "accent", hex(Theme.accentColor))
     }
 
-    // The keyboard contract (issue #143, ADR 0018): every chord the shell
-    // documents, sent to the window as real key events by the gate's
-    // helper (tests/qml/GateKeys.qml), never by calling the handler. Each
-    // check logs one line, "gate keys: <chord> ok" or "... FAILED <why>",
-    // and qml_runtime_gate.rs asserts them all. Every contract returns the
-    // shell to the state it found, so the captures that follow are the ones
-    // they always were.
+    // The keyboard contract (ADR 0018). The gate's helper sends each chord of
+    // the shell as real key events. Each check logs "gate keys: <chord> ok" or
+    // "... FAILED <why>" for qml_runtime_gate.rs. Each contract returns the
+    // shell to its initial state.
     function gateKey(name, ok, why) {
         console.log("gate keys:", name, ok ? "ok" : "FAILED " + why)
     }
 
-    /// The placeholder of the focused text field ("" for any other item):
-    /// the search field and the two date fields have distinct ones.
+    /// The placeholder of the focused text field, or "".
     function gateFocusedField() {
         const item = root.activeFocusItem
         return item && item.placeholderText !== undefined ? item.placeholderText : ""
     }
 
-    /// Whether nothing inside the window has keyboard focus: the window's invisible root item
-    /// (parent null) or the application window's content item hold it, and no control does.
+    /// True when no control has keyboard focus: the window's root item (parent
+    /// null) or the content item has it.
     function gateFocusIsBase(item) {
         return !item || item === root.contentItem || item.parent === null
     }
 
-    /// Puts keyboard focus back where a contract found it, and says whether it is there.
-    /// Measured in the real window: forceActiveFocus() on the invisible root does nothing while a
-    /// Tab-reached list view holds focus (the list then painted its selected row as focused in
-    /// every later capture), and giving the content item focus lands on a different item from the
-    /// one the walk started with, which changes how the walk's later steps (step 45's own restore)
-    /// behave. So when nothing but the base held focus before, the focus a contract took is
-    /// cleared up its scope chain until the invisible root (the item with no parent) has it
-    /// again, exactly as at the start; a control is restored itself.
+    /// Puts keyboard focus back where a contract found it, and returns true if
+    /// it is there. If no control had focus, the function clears the focus up
+    /// the scope chain until the window's root item has it.
+    /// `forceActiveFocus()` on the root does nothing while a list view has
+    /// focus.
     function gateRestoreFocus(target) {
         if (root.activeFocusItem === target) {
             return true
@@ -1194,10 +1047,9 @@ ApplicationWindow {
         return root.activeFocusItem === target
     }
 
-    // The shell contract runs in two halves, in two gate steps (6 and 10), because a modal drawer
-    // stays visible through its exit animation and keeps the shortcuts behind it quiet until that
-    // is over (measured: still visible 205 ms after Escape): a person cannot press a key in the
-    // same instant Escape closed it, and neither can a synchronous function. What the halves share:
+    // The shell contract has two halves, in two gate steps, because a modal
+    // drawer blocks the shortcuts behind it during its exit animation
+    // (measured: 205 ms). The halves share this state.
     property var gateKeyState: ({})
 
     function gateKeyContractShell() {
@@ -1206,11 +1058,12 @@ ApplicationWindow {
             console.log("gate keys: unavailable")
             return
         }
-        // Shortcuts fire only in the active window. A display with no window manager (Xvfb, the
-        // generic CI path) never activates one, and activating it just for the test would change
-        // how Fusion draws every capture (inactive selection colours), so the contract says it was
-        // skipped, and qml_runtime_gate.rs accepts that on xcb only. Wayland and the offscreen
-        // platform must have an active window: there a skip is a failure.
+        // Shortcuts work only in the active window. Xvfb has no window manager
+        // and activates no window. Do not activate the window for the test:
+        // Fusion then draws each capture with the active selection colours.
+        // Thus the contract logs a skip, which qml_runtime_gate.rs accepts on
+        // xcb only. Wayland and the offscreen platform must have an active
+        // window. On these platforms a skip is a failure.
         if (!root.active) {
             console.log("gate keys: window not active, shortcut contract skipped")
             root.gateKeyState = { skipped: true }
@@ -1222,13 +1075,10 @@ ApplicationWindow {
         const to = Tr.t("workoutList.dateTo")
         root.gateKeyState = { focus: root.activeFocusItem, screen: root.screenIndex, sidebar: root.sidebarShown }
 
-        // Ctrl+F: the search field takes the keyboard.
         keys.press(Qt.Key_F, Qt.ControlModifier)
         root.gateKey("Ctrl+F focuses the search field", root.gateFocusedField() === search,
                      "focus is on '" + root.gateFocusedField() + "'")
 
-        // Tab walks the sidebar's chain to the From field, on to To, and
-        // Shift+Tab walks back one.
         let presses = 0
         while (root.gateFocusedField() !== from && presses < 8) {
             keys.tab()
@@ -1242,17 +1092,16 @@ ApplicationWindow {
         keys.shiftTab()
         root.gateKey("Shift+Tab moves from To back to From", root.gateFocusedField() === from,
                      "focus is on '" + root.gateFocusedField() + "'")
-        // Leaving both fields by Tab commits each: the range resets the
-        // list model from inside a focus-out handler, the path issue #143
-        // aborted release builds on.
+        // Tab out of each field commits it, and the range resets the list model
+        // from a focus-out handler.
         keys.tab()
         keys.tab()
         root.gateKey("Tab out of both date fields resets the list without aborting",
                      Library.filteredCount === Library.totalCount,
                      "rows " + Library.filteredCount + " of " + Library.totalCount)
 
-        // At the compact and medium widths (a large window at large text is one) the sidebar is
-        // a modal drawer, and Ctrl+F opened it: it holds the keyboard until Escape closes it.
+        // Ctrl+F opened the modal drawer, which holds the keyboard until Escape
+        // closes it.
         if (root.sidebarInDrawer) {
             keys.press(Qt.Key_Escape)
             root.gateKey("Esc closes the sidebar drawer", !sidebarDrawer.shown, "the drawer is still open")
@@ -1273,16 +1122,13 @@ ApplicationWindow {
                          "it is still visible: its exit animation blocks the shortcuts behind it")
         }
 
-        // The platform's own chords, read from the shortcuts (F5, F9 and Alt+Left on Linux and
-        // Windows; ⌘R, ⌃⌘S and ⌘[ on macOS), never assumed. Their portable text: Qt translates
-        // the native one into the UI language (#80; "Alt+Gauche" in French, the walk's language
-        // here).
+        // Read the platform's chords from the shortcuts. Use the portable text,
+        // because Qt translates the native text into the UI language.
         const refresh = keys.chord(refreshShortcut.portableText)
         const back = keys.chord(backShortcut.portableText)
         const sidebarChord = keys.chord(sidebarShortcut.portableText)
         console.log("gate keys: chords: refresh", refresh.text, "| back", back.text, "| sidebar", sidebarChord.text)
 
-        // The Refresh chord reloads the library once (libraryChanged fires).
         let reloads = 0
         const counted = function() { ++reloads }
         Library.libraryChanged.connect(counted)
@@ -1291,14 +1137,10 @@ ApplicationWindow {
         root.gateKey("the Refresh chord reloads the library", reloads >= 1,
                      refresh.text + ": libraryChanged fired " + reloads + " times")
 
-        // Settings: Escape leaves, the platform's Preferences chord opens, Alt+Left goes back,
-        // and the chord returns to where the walk was.
         keys.press(Qt.Key_Escape)
         root.gateKey("Esc leaves the settings", root.screenIndex !== 2, "screen " + root.screenIndex)
-        // The Preferences chord: Qt maps one on macOS and KDE (Ctrl+Shift+, under Plasma);
-        // Ctrl+, is only the fallback where the platform has none. On macOS the application
-        // menu owns it and the shortcut is disabled: the walk says so and opens the settings
-        // directly.
+        // On macOS the application menu owns the Preferences chord and the
+        // shortcut is disabled, thus the walk opens the settings directly.
         const platformChord = preferencesShortcut.enabled && preferencesShortcut.portableText.length > 0
         const menuOwned = !platformChord && !preferencesFallback.enabled
         const chord = menuOwned ? null : keys.chord(platformChord ? preferencesShortcut.portableText
@@ -1322,8 +1164,6 @@ ApplicationWindow {
                 root.showSettings()
         }
 
-        // The sidebar chord hides the sidebar and brings it back; in a drawer it opens it, and
-        // Escape closes it.
         if (root.sidebarInDrawer) {
             keys.press(sidebarChord.key, sidebarChord.modifiers)
             root.gateKey("the sidebar chord opens the sidebar drawer", sidebarDrawer.shown,
@@ -1358,10 +1198,8 @@ ApplicationWindow {
         const progress = Replay.progress
         const speed = Replay.speedIndex
         const focusBefore = root.activeFocusItem
-        // The checked speed chip owns keyboard focus and consumes Space and
-        // the arrows (a button's own keys); the transport shortcuts are for
-        // when focus is elsewhere, as it is for a person who clicked the
-        // scene. Give the window the focus, and hand it back at the end.
+        // The checked speed chip has keyboard focus and uses Space and the
+        // arrows. Give the focus to the window, and restore it at the end.
         root.contentItem.forceActiveFocus()
 
         keys.press(Qt.Key_Space)
@@ -1370,7 +1208,7 @@ ApplicationWindow {
         keys.press(Qt.Key_Space)
         root.gateKey("Space toggles it back", Replay.playing === playing, "playing " + Replay.playing)
 
-        // Seeking is measured while paused, so playback adds nothing.
+        // Seek while paused, thus playback adds nothing.
         if (Replay.playing) {
             Replay.pause()
         }
@@ -1391,7 +1229,6 @@ ApplicationWindow {
         root.gateKey("] speeds it up", faster > slower || slower === Replay.speedLabels.length - 1,
                      "speed " + slower + " -> " + faster)
 
-        // The replay is as the walk left it.
         Replay.setSpeedIndex(speed)
         Replay.seek(progress)
         if (playing) {
@@ -1404,18 +1241,16 @@ ApplicationWindow {
                      "focus is on " + root.activeFocusItem + ", was " + focusBefore)
     }
 
-    // ---- The access-key contract (#104, ADR 0019) ----
-    // Every access key of the shell's menus and dialogs, sent as a real key event, triggers its
-    // control: the bare letter in an open menu, Alt+letter in a dialog, where holding Alt also
-    // shows the underline. The letters are read from the controls' texts, as Qt reads them, so the
-    // contract runs in any language; the letters themselves live in the catalogues (ADR 0019). Like the
-    // shortcut contract it needs the active window (a dialog's keys are shortcuts), and it says
-    // why it did not run: macOS has no access keys.
+    // The access-key contract (ADR 0019, tracked in #104). Each access key,
+    // sent as a real key event, must trigger its control: the letter alone in
+    // an open menu, Alt+letter in a dialog. The contract reads the letters from
+    // the control texts, and must have the active window.
 
-    /// Focus before the walk opened the menu a contract presses keys in.
+    /// The focus before the walk opened the menu of a contract.
     property var gateAccessKeyFocus: null
 
-    /// The key of `text`'s access key ("&Account && data" → Qt.Key_A, "取消(&C)" → Qt.Key_C), or 0.
+    /// Returns the key of the access key in `text` ("&Account && data" →
+    /// Qt.Key_A, "取消(&C)" → Qt.Key_C), or 0.
     function gateAccessKey(text) {
         const match = /&([^&])/.exec(text.split("&&").join(""))
         return match ? match[1].toUpperCase().charCodeAt(0) : 0
@@ -1433,8 +1268,8 @@ ApplicationWindow {
         return true
     }
 
-    /// The application menu (open since the step before): each item's bare letter triggers it.
-    /// Then the shell is put back: the dashboard, and focus where the walk had it.
+    /// The application menu: the letter of each item triggers it. Then the
+    /// shell and the focus return to their initial state.
     function gateAccessKeysAppMenu() {
         if (!root.gateAccessKeysCanRun("the application menu")) {
             return
@@ -1448,13 +1283,14 @@ ApplicationWindow {
             let triggered = 0
             const count = function() { ++triggered }
             item.triggered.connect(count)
-            // Opened afresh for each letter, as the sort menu is (gateAccessKeysSortMenu).
+            // Open the menu again for each letter, as in
+            // `gateAccessKeysSortMenu`.
             appMenu.close()
             appMenu.open()
             gateKeys.item.press(root.gateAccessKey(item.text))
             item.triggered.disconnect(count)
-            // About opens its dialog, which is closed again here: the walk opens it itself
-            // for its own checks (steps 203 and 204).
+            // About opens its dialog. Close it here, because the walk opens it
+            // in its own steps.
             const about = item === aboutItem
             const aboutShown = about && aboutDialog.visible
             if (about) {
@@ -1472,8 +1308,8 @@ ApplicationWindow {
                      "focus is on " + root.activeFocusItem + ", was " + root.gateAccessKeyFocus)
     }
 
-    /// The sort menu (open since the step before): each field's bare letter sorts by it. The
-    /// walk's sort order and focus are put back afterwards.
+    /// The sort menu: the letter of each field sorts by it. Then the sort order
+    /// and the focus return.
     function gateAccessKeysSortMenu() {
         if (!root.gateAccessKeysCanRun("the sort menu")) {
             return
@@ -1482,10 +1318,10 @@ ApplicationWindow {
         const ascending = Library.sortAscending
         const count = sidebarColumn.sortMenuItems().length
         for (let i = 0; i < count; ++i) {
-            // Opened afresh for each letter, as a person would. The menu the step before opened
-            // can have lost its focus: it opened while About was still closing, and a dialog that
-            // ends an exit transition (FluentWinUI3's, 167 ms) gives focus back to the window
-            // (QQuickPopupPrivate::finalizeExitTransition), so its letters went nowhere.
+            // Open the menu again for each letter. A dialog that ends its exit
+            // transition (FluentWinUI3, 167 ms) gives focus back to the window,
+            // and the menu loses its letters
+            // (`QQuickPopupPrivate::finalizeExitTransition`).
             sidebarColumn.showSortMenu(false)
             sidebarColumn.showSortMenu(true)
             const item = sidebarColumn.sortMenuItems()[i]
@@ -1515,9 +1351,8 @@ ApplicationWindow {
                      + Library.sortAscending + " (was " + ascending + "), focus back " + focusBack)
     }
 
-    /// An open dialog: holding Alt underlines its buttons' access keys, releasing Alt hides them
-    /// again (a zh / ja text keeps its "(X)" underlined, AccessKeyCues.qml), and Alt plus the
-    /// letter of `button` (named `key`) clicks it.
+    /// An open dialog: Alt shows the access keys of its buttons, and Alt plus
+    /// the letter of `button` (named `key`) clicks it.
     function gateAccessKeysDialog(name, dialog, cues, key, button) {
         if (!root.gateAccessKeysCanRun(name)) {
             return
@@ -1551,12 +1386,9 @@ ApplicationWindow {
                      + (dialog.opened ? "open" : "closed"))
     }
 
-    /// The walk's exit is a person's Ctrl+Q where the platform has that
-    /// chord (Linux under a desktop or Xvfb's generic theme) and an active window. The offscreen
-    /// platform and Windows define no Quit chord and macOS gives it to the
-    /// application menu, so the walk exits directly there and says so. If
-    /// the chord does not quit within three seconds the walk reports it and
-    /// exits non-zero.
+    /// Ends the walk with the platform's Quit chord if there is one and the
+    /// window is active. If not, the walk exits directly. If the chord does not
+    /// quit in 3 s, the walk exits with 1.
     function gateQuit() {
         gateTimer.running = false
         if (gateKeys.item && root.active && quitShortcut.enabled && quitShortcut.portableText.length > 0) {
@@ -1578,31 +1410,25 @@ ApplicationWindow {
         }
     }
 
-    /// The tick guard (gateTimer): a tick that fires while a step is running does nothing. Called from inside a
-    /// step, it fires one by hand and checks that the walk did not move.
+    /// Tests the tick guard of `gateTimer` from a step: a tick during a step
+    /// must not move the walk.
     function gateCheckTickGuard() {
         const step = root.gateStep
         gateTimer.triggered()
         console.log("gate tick re-entrancy:", root.gateStep === step ? "ok" : "FAILED step " + step + " -> " + root.gateStep)
     }
 
-    // CI runtime-error gate: walk the screens, flip through all six
-    // languages (live retranslation), grab per-screen PNGs when
-    // ROWPLAY_SMOKE_SCREENSHOT_DIR is set, and exit. Any QML TypeError /
-    // ReferenceError / binding loop on stderr fails the gate test.
-    // grabToImage renders when its callback runs, so the walk must not
-    // advance until the grab landed — otherwise the PNG captures a later
-    // state (observed on Wayland, where frames arrive lazily). The bailout
-    // keeps platforms that never produce frames (offscreen) moving.
+    // The runtime-error gate: it walks the screens and the six languages, and
+    // saves a PNG of each screen when `ROWPLAY_SMOKE_SCREENSHOT_DIR` is set.
+    // `grabToImage` renders when its callback runs, thus the walk waits for
+    // each grab. The wait has a bound, for platforms that give no frames
+    // (offscreen).
     property bool grabPending: false
     property int grabWaits: 0
-    // Set when a gate step starts a sync; the walk then holds until the
-    // worker is genuinely idle, so the following step reports real counts
-    // instead of a mid-run snapshot (the full re-sync is the slowest).
-    // Bench mode: the gate holds while the ReplayScene collects 600 frames.
+    // Bench mode: the gate waits while the `ReplayScene` collects 600 frames.
     property bool gateAwaitingBench: false
     function benchRun(label) {
-        // Find the ReplayScene component (it's the 4th child of detailColumn)
+        // The `ReplayScene` is the fourth child of `detailColumn`.
         var replayScene = detailColumn.children[3]
         if (replayScene && replayScene.benchStart) {
             replayScene.benchStart(label)
@@ -1610,48 +1436,39 @@ ApplicationWindow {
         }
     }
 
+    // True after a gate step starts a sync. The walk waits until the worker is
+    // idle, thus the next step reports final counts.
     property bool gateAwaitingSync: false
-    // The entry profile (ROWPLAY_GATE_PROFILE=entry, issue #67): after each
-    // Replay press the walk holds until eight frames have been presented
-    // since the press (the trace logs the first eight), bounded at 60 s so a
-    // software renderer's long first frame fits.
+    // The entry profile (`ROWPLAY_GATE_PROFILE=entry`): after each Replay
+    // press, the walk waits for 8 presented frames, 60 s at most.
     property bool gateAwaitingEntry: false
     property int gateEntryFrom: 0
     property int gateEntryWaits: 0
     property int gateEntryCursor: 0
     readonly property int gateEntryFrames: 8
-    // Set while the replay scene applies its rules; the walk holds until the
-    // scene reports ready (bounded, so a broken pack cannot hang the gate —
-    // the error is logged and the pixel assertion fails instead).
+    // The walk waits until the replay scene is ready. The wait has a bound.
     property bool gateAwaitingReplay: false
-    // The water walk (Blender Phase 7): the replay plays until it reaches
-    // this progress, then pauses, and that frame is grabbed at once: the
-    // particles run on for a second after a pause and are then unloaded.
+    // The water walk: the replay plays to this progress and pauses, and the
+    // gate grabs that frame. The particles run for 1 s after a pause.
     property bool gateAwaitingWater: false
     property real gateWaterTarget: 0
     property int gateWaterWaits: 0
     property string gateWaterGrab: ""
     property string gateWaterTag: ""
-    // The idle check: ticks held without asking for a frame (0 when not
-    // holding), and the frame counts at its start and five ticks in.
+    // The idle check: the ticks held without a frame request (0 when not
+    // holding), and the frame counts at its start and after five ticks.
     property int gateIdleTicks: 0
     property int gateIdleFrom: 0
     property int gateIdleMark: 0
     property int gateReplayWaits: 0
-    // A sport switch (or a finished load) changes materials, template
-    // visibility and the rebuilt procedural sky texture, and those land over
-    // one or two *rendered frames*, not instantly. grabToImage composites
-    // the last rendered View3D frame, so grabbing on the next 300 ms tick
-    // can still capture the previous state — observed under llvmpipe and
-    // under load as a row-palette ski frame and a half-uploaded hull. The
-    // walk holds until two frames have rendered since the scene change.
-    // Counted on presented frames (`frameSwapped`), not animation ticks.
+    // A scene change shows after one or two rendered frames, and `grabToImage`
+    // composites the last rendered View3D frame. Thus the walk counts presented
+    // frames (`frameSwapped`) after the change before a grab.
     property int gateRenderedFrames: 0
-    // The gate step whose first presented frame is still to be logged; the
-    // test turns "gate step N" / "gate frame after step N" into latencies
-    // (replay entry is step 52's).
+    // The gate step whose first presented frame is not yet logged, for the
+    // latencies of the gate test.
     property int gateFrameMarkStep: 0
-    // A grab deferred to the next presented frame (ROWPLAY_GATE_GRAB=swap).
+    // A grab deferred to the next presented frame (`ROWPLAY_GATE_GRAB=swap`).
     property var gateSwapGrab: null
     property bool gateSwapGrabNow: false
     onFrameSwapped: {
@@ -1661,15 +1478,14 @@ ApplicationWindow {
             console.log("gate frame after step", root.gateFrameMarkStep)
             root.gateFrameMarkStep = 0
         }
-        // The water walk pauses on the frame that reaches its target, not
-        // on the walk's next tick, and grabs it there.
+        // The water walk pauses and grabs on the frame that gets to its target,
+        // not on the next tick.
         if (root.gateAwaitingWater && Replay.playing
                 && Replay.progress >= root.gateWaterTarget) {
             Replay.pause()
             console.log("gate water walk" + root.gateWaterTag + ": "
                         + replayScene.gateWaterReport())
-            // The blade leaves on this frame, for the in-water check: the
-            // mist is on only while the blades are under the water plane.
+            // The mist is on only while the blades are below the water plane.
             console.log("gate blades " + root.gateWaterGrab + ": "
                         + replayScene.gateBladeReport())
             root.grabScreen(root.gateWaterGrab)
@@ -1685,10 +1501,9 @@ ApplicationWindow {
             }
         }
     }
-    // A capture right after the scene changed (sport, effective tier,
-    // workout or ghost) keeps the full settle below: new geometry uploads
-    // over rendered frames. A seek or a camera swap in an unchanged scene
-    // only needs frames rendered after it.
+    // True after a scene change (sport, effective tier, workout or ghost). The
+    // capture then uses the full settle, because new geometry uploads during
+    // rendered frames.
     property bool gateSceneFresh: true
     readonly property int gateSeenSport: Replay.sportIndex
     readonly property int gateSeenTier: Replay.effectiveQuality
@@ -1702,36 +1517,27 @@ ApplicationWindow {
     property int gateSceneFramesTarget: 0
     property int gateSceneWaits: 0
     property int gateSceneTicks: 0
-    // gateSceneMinTicks after a scene change, one tick otherwise.
+    // `gateSceneMinTicks` after a scene change, if not, 1 tick.
     property int gateSceneTicksNeeded: 0
     property string gateSceneGrabName: ""
-    // ROWPLAY_PHASE_CLOSEUPS: after a phase grab settles and saves, take a
-    // second grab of the same seek through the close-up camera (the
-    // torso-and-hands framing the wrist/posture judgement needs).
+    // `ROWPLAY_PHASE_CLOSEUPS`: a second grab of each phase shot through the
+    // close-up camera.
     property bool gateSceneCloseup: false
-    // With the close-ups on, a rower phase shot takes a third grab through
-    // the blade lens (Replay.setBladeCamera): both blades, so their roll
-    // reads, squared through the drive and feathered in the recovery (#129).
+    // And for the rower a third grab through the blade camera, which shows the
+    // roll of the blades.
     property bool gateSceneBlades: false
-    // The shadow check's twin (tests/common, assert_shadows): after the
-    // rower's High-tier grab, the same frame again with the key light's
-    // shadow off. Only High and Ultra cast shadows.
+    // The shadow check (`assert_shadows`): the rower's High-tier frame again
+    // with the key light's shadow off.
     property bool gateSceneUnshadowed: false
-    // The venue draw check's twin (#121): after the SkiErg grab, the same
-    // frame again with the venue's instanced draws hidden. An instancing
-    // assigned at run time can sit intact in the object graph and draw
-    // nothing, so the gate holds the pixels, not only the inventory.
+    // The venue draw check: the SkiErg frame again with the instanced draws
+    // hidden. An instancing assigned at run time can draw nothing, thus the
+    // gate tests the pixels.
     property bool gateSceneUninstanced: false
 
-    // An idle scene renders exactly one frame per change, so a "+N frames"
-    // settle target is unreachable and mesh-buffer uploads (which only
-    // progress on rendered frames) stall mid-geometry. Driving frames for
-    // as long as a replay hold is active advances both. A FrameAnimation
-    // only fires on frames something else caused, so it must request the
-    // next one itself: until 2026-09-24 the replay scene re-dirtied itself
-    // every few frames (a diagnostics-driven rule walk) and that kept these
-    // frames coming; without it a paused scene renders once and every
-    // settle ran out its tick bound. The gate timer kicks the first frame.
+    // An idle scene renders one frame for each change, and mesh-buffer uploads
+    // continue only on rendered frames. Thus this animation requests frames
+    // while a replay wait is active. A `FrameAnimation` must request the next
+    // frame itself.
     FrameAnimation {
         running: root.gateMode
                  && (root.gateAwaitingReplay || root.gateAwaitingScene
@@ -1740,42 +1546,35 @@ ApplicationWindow {
         onTriggered: root.update()
     }
 
-    // Packaged-launch probe (ROWPLAY_EXIT_AFTER_FRAMES=N, Phase 9): the
-    // release bundle has no gate hooks (they are compiled out), so the
-    // package scripts start the deployed binary, let the shell render N
-    // frames — every Qt framework, QML module and platform plugin the
-    // bundle must carry is loaded by then — and require a clean exit. An
-    // idle shell renders no frames at all, hence the driver.
+    // The packaged-launch probe (`ROWPLAY_EXIT_AFTER_FRAMES=N`): the package
+    // scripts start the release binary, which has no gate hooks. It renders N
+    // frames, which loads each Qt module and plugin of the bundle, and quits.
+    // An idle shell renders no frames, thus this animation drives them.
     FrameAnimation {
         running: Settings.exitAfterFrames > 0
         onTriggered: if (currentFrame >= Settings.exitAfterFrames) Qt.quit()
     }
 
-    // The release needs frames AND a minimum wall time: under llvmpipe the
-    // big rig pack's vertex buffers upload over several slow frames, and a
-    // grab before they land renders zero-filled geometry as a crumpled ball
-    // around the origin (observed on the row hull while the athlete, whose
-    // buffers had landed, rendered fine).
+    // A settle needs frames and a minimum time. In llvmpipe the vertex buffers
+    // upload during many slow frames, and an early grab renders zero-filled
+    // geometry.
     readonly property int gateSceneMinTicks: 15
     readonly property int gateSceneMaxTicks: 60
 
-    // Low, High, Ultra, then Medium again: every tier change walks that
-    // tier's venue variant on first show, synchronously, and logs its
-    // inventory.
+    // Low, High, Ultra, then Medium. On its first show, each tier walks its
+    // venue variant synchronously and logs its inventory.
     function cycleVenueTiers() {
         var tiers = [0, 2, 3, 1]
         for (var i = 0; i < tiers.length; ++i) Replay.setQualityIndex(tiers[i])
     }
 
-    // The water particles' budgets at the tier just set (the gate test
-    // holds them to the tier table).
+    // Logs the budgets of the water particles at the tier.
     function logWaterTier(tier) {
         console.log("gate water tier " + tier + ": " + replayScene.gateWaterReport())
     }
 
-    // The water walk: play the replay on to `progress`, then pause and
-    // grab that frame as `name` (the walk's timer holds until it is saved).
-    // `tag` names the sport in the report's line.
+    // Plays the replay to `progress`, then pauses and grabs that frame as
+    // `name`. `tag` names the sport in the log.
     function gatePlayWaterTo(progress, name, tag) {
         gateWaterTarget = progress
         gateWaterGrab = name
@@ -1785,10 +1584,10 @@ ApplicationWindow {
         Replay.play()
     }
 
-    // The athlete's levels of detail: on one paused frame, log what each
-    // view draws as the scene sets the athletes up and with one of them at
-    // full detail (the gate test compares the lines). The walk holds until
-    // the states are done.
+    // The levels of detail of the athlete. On one paused frame, log what
+    // each view draws as the scene sets it up, and with one athlete at full
+    // detail. The gate test compares the lines. The walk holds until each
+    // state is done.
     property var gateLodStates: []
     property var gateLodState: null
     property int gateLodTarget: 0
@@ -1810,7 +1609,7 @@ ApplicationWindow {
         gateLodStates = states
         gateLodNext()
     }
-    // Set up the next state, or restore the scene after the last one.
+    // Sets up the next state, or restores the scene after the last state.
     function gateLodNext() {
         var next = gateLodStates.length > 0 ? gateLodStates.shift() : null
         gateLodState = next
@@ -1820,9 +1619,8 @@ ApplicationWindow {
         gateLodWaits = 0
     }
 
-    // The idle check: hold the walk for eight ticks without asking for a
-    // frame. A second after the pause the particle system is gone, and a
-    // paused replay then presents nothing.
+    // Holds the walk for 8 ticks without a frame request. A paused replay must
+    // present no frames after the particle system is unloaded.
     function gateHoldIdle() {
         gateIdleTicks = 1
         gateIdleFrom = gateRenderedFrames
@@ -1849,9 +1647,7 @@ ApplicationWindow {
                     fresh ? "(scene changed)" : "(same scene)")
     }
 
-    // The detail's Replay reason (#64): whether it shows, whether the button
-    // is enabled, and whether the button's accessible description is the
-    // reason's text. The gate test reads these lines.
+    // Logs the Replay hint of the detail screen for the gate test.
     function logReplayHint(workoutId) {
         var button = detailScreen.replayButton
         var hint = detailScreen.replayHint
@@ -1862,11 +1658,8 @@ ApplicationWindow {
                     + ", text " + hint.text)
     }
 
-    // A twin of the grab just saved (same seek, another lens, light or set
-    // of draws): settle again so the change has rendered, then re-enter
-    // grabScreen for `twinName`. gateAwaitingScene holds the walk;
-    // grabPending releases so the settle branch is reachable on the next
-    // ticks.
+    // A twin of the last grab: the same seek with a different camera, light or
+    // set of draws. Settles again, then `grabScreen` runs for `twinName`.
     function settleTwin(twinName) {
         grabPending = false
         gateAwaitingScene = true
@@ -1879,16 +1672,16 @@ ApplicationWindow {
                     "from", gateRenderedFrames, "frames")
     }
 
-    // Grabs the shell, or `item` (a popup, which lives in the window's
-    // overlay, outside the shell).
+    // Grabs the shell, or `item`. A popup is in the window's overlay, out of
+    // the shell.
     function grabScreen(name, item) {
         if (Settings.screenshotDir.length === 0) {
             return
         }
         grabPending = true
         grabWaits = 0
-        // ROWPLAY_GATE_GRAB=swap (issue #102): issue the grab from the next
-        // presented frame's frameSwapped instead of the gate timer's tick.
+        // `ROWPLAY_GATE_GRAB=swap` (tracked in #102): grab from the next
+        // `frameSwapped`.
         if (Settings.gateGrabOnSwap && !gateSwapGrabNow) {
             gateSwapGrab = { "name": name, "item": item }
             root.update()
@@ -1896,10 +1689,9 @@ ApplicationWindow {
         }
         var target = item ? item : shellRoot
         var base = Settings.screenshotDir + "/" + name
-        // ROWPLAY_GATE_GRAB=window (issue #102): QQuickWindow::grabWindow
-        // renders a frame into the window's own buffer and reads it back,
-        // where grabToImage renders the shell again into an offscreen layer.
-        // It needs the QtTest helper and grabs the shell only.
+        // `ROWPLAY_GATE_GRAB=window` (tracked in #102):
+        // `QQuickWindow::grabWindow` reads the window's own buffer. It must
+        // have the QtTest helper, and grabs only the shell.
         if (Settings.gateGrabWindow && !item && gateKeys.item) {
             console.log("gate screenshot",
                         gateKeys.item.grabWindow(shellRoot, base) ? "saved" : "FAILED",
@@ -1911,19 +1703,16 @@ ApplicationWindow {
             var path = base + ".png"
             console.log("gate screenshot",
                         result.saveToFile(path) ? "saved" : "FAILED", path)
-            // A PPM twin (same callback, same pixels) feeds the gate test's
-            // pixel-diversity assertions — uncompressed P6 is trivial to
-            // parse without an image crate.
+            // A PPM twin for the pixel assertions of the gate test. P6 is easy
+            // to parse without an image crate.
             result.saveToFile(base + ".ppm")
             root.grabLanded(name, item)
         })
     }
 
-    // Issue #102: every replay grab is checked once its files are saved
-    // (backend/capture_check.rs). A fully transparent grab, a flat replay
-    // view or the previous sport's frame is logged as "gate capture
-    // REFUSED" with its likely cause, and the walk exits non-zero at its
-    // end. Popups and the 2D screens are not checked.
+    // Does a check of each saved replay grab (backend/capture_check.rs, tracked
+    // in #102). A transparent grab, a flat view or the frame of the sport
+    // before logs "gate capture REFUSED", and the walk exits with an error.
     function gateCheckCapture(name, item) {
         var scene = detailColumn.children[3]
         if (item || root.screenIndex !== 3 || !scene || !scene.visible)
@@ -1935,20 +1724,16 @@ ApplicationWindow {
                         view.width / shellRoot.width, view.height / shellRoot.height))
     }
 
-    // A capture's files are saved: check it, log the rower's blades, then
-    // take the twin it asks for (close-up, blade lens, unshadowed,
-    // uninstanced, forced shapes) or release the walk.
+    // The capture is saved. Take the next twin (close-up, blade camera,
+    // unshadowed, uninstanced, forced shapes) or release the walk.
     function grabLanded(name, item) {
         root.gateCheckCapture(name, item)
-        // The rower's blades as rendered in this grab (#129; the gate test
-        // checks the roll and, at the phase shots, its state).
         if (name === "replay-row" || name === "replay-ghost"
                 || /^phase-row-[a-z]+$/.test(name)) {
             console.log("gate blades " + name + ": "
                         + detailColumn.children[3].gateBladeReport())
         }
         if (root.gateSceneCloseup && name.indexOf("-closeup") < 0) {
-            // Same seek, close-up camera.
             root.gateSceneCloseup = false
             replayScene.gateSetCloseup(true)
             root.settleTwin(name + "-closeup")
@@ -1958,7 +1743,6 @@ ApplicationWindow {
             replayScene.gateSetCloseup(false)
         }
         if (root.gateSceneBlades && name.indexOf("-blades") < 0) {
-            // Same seek, blade lens.
             root.gateSceneBlades = false
             Replay.setBladeCamera(true)
             root.settleTwin(name.replace("-closeup", "") + "-blades")
@@ -1968,7 +1752,6 @@ ApplicationWindow {
             Replay.setBladeCamera(false)
         }
         if (root.gateSceneUnshadowed) {
-            // Same frame, the key light's shadow off.
             root.gateSceneUnshadowed = false
             detailColumn.children[3].shadowsSuppressed = true
             root.settleTwin(name + "-unshadowed")
@@ -1978,7 +1761,6 @@ ApplicationWindow {
             detailColumn.children[3].shadowsSuppressed = false
         }
         if (root.gateSceneUninstanced) {
-            // Same frame, the venue's instanced draws hidden.
             root.gateSceneUninstanced = false
             detailColumn.children[3].venueInstancesSuppressed = true
             root.settleTwin(name + "-uninstanced")
@@ -1986,14 +1768,14 @@ ApplicationWindow {
         }
         if (name.indexOf("-uninstanced") >= 0) {
             detailColumn.children[3].venueInstancesSuppressed = false
-            // Same frame, the shoulder shapes forced (ADR 0025): Qt must
-            // draw the model's last shapes on a primitive past the first.
+            // The same frame with the shoulder shapes forced (ADR 0025): Qt
+            // must draw the model's last shapes on a primitive after the first.
             Replay.setCorrectiveProbe(true)
             root.settleTwin(name.replace("-uninstanced", "-shapes"))
             return
         }
         if (name.indexOf("-shapes") >= 0) {
-            // Where those shapes are on screen, for the gate test.
+            // The screen region of those shapes, for the gate test.
             console.log("gate shapes region " + name + ": "
                         + detailColumn.children[3].gateShapeRegion(shellRoot))
             Replay.setCorrectiveProbe(false)
@@ -2019,10 +1801,9 @@ ApplicationWindow {
         interval: 300
         repeat: true
         running: root.gateMode
-        // A tick that arrives while another is still running is dropped. The key contracts send real key events
-        // through QtTest, which process events, and on a slow machine the timer comes due meanwhile: the next step
-        // then ran in the middle of a contract (macOS CI: step 7 switched the language to German while step 6's
-        // Ctrl+F check still expected the Chinese placeholder). The walk's steps are strictly sequential.
+        // Drop a tick that arrives while a step runs. The key contracts send
+        // events through QtTest, which processes events, and the timer can
+        // become due during a contract.
         property bool ticking: false
         onTriggered: {
             if (ticking) {
@@ -2035,7 +1816,7 @@ ApplicationWindow {
                 ticking = false
             }
         }
-        // One step of the walk. The body is the timer's own handler, unchanged.
+        // One step of the walk.
         function tick() {
             if (root.gateAwaitingReplay || root.gateAwaitingScene
                     || root.gateAwaitingWater) {
@@ -2043,8 +1824,8 @@ ApplicationWindow {
             }
             if (root.grabPending) {
                 root.grabWaits += 1
-                // A replay grab re-renders the 3D scene into the grab layer;
-                // on a slow software renderer that pass takes seconds.
+                // A replay grab renders the 3D scene again, which takes seconds
+                // on a software renderer.
                 if (root.grabWaits < 40) {
                     return
                 }
@@ -2149,11 +1930,9 @@ ApplicationWindow {
                 }
             }
             if (root.gateAwaitingScene) {
-                // Release and grab, but do NOT advance the step this tick:
-                // grabScreen's callback renders asynchronously, and the next
-                // sport switch must not run before it has — otherwise each
-                // capture shows the following sport's palette. The
-                // grabPending hold above paces the walk from here.
+                // Do not go to the next step in this tick. The grab renders
+                // asynchronously, and the next sport switch must not run before
+                // it.
                 root.gateSceneTicks += 1
                 if (root.gateRenderedFrames >= root.gateSceneFramesTarget
                         && root.gateSceneTicks >= root.gateSceneTicksNeeded) {
@@ -2173,11 +1952,9 @@ ApplicationWindow {
                 root.grabScreen(root.gateSceneGrabName)
                 return
             }
-            // The profile's sequence (ROWPLAY_GATE_PROFILE) is Rust's
-            // gate::next_step: full, quick (shell, languages, member check,
-            // syncs, the first replay load, then the closing steps from 200
-            // on) or captures (start-up, the rower, the phase shots and the
-            // strip). -1 ends the walk.
+            // `gate::next_step` in Rust gives the step sequence of the profile
+            // (`ROWPLAY_GATE_PROFILE`): full, quick or captures. -1 ends the
+            // walk.
             var finished = root.gateStep
             var next = finished === 0 ? 1 : Settings.gateNextStep(finished)
             if (next < 0) {
@@ -2185,8 +1962,8 @@ ApplicationWindow {
                 return
             }
             root.gateStep = next
-            // The replay's keys run once, after the first replay's capture
-            // (step 54), in the profiles that take it.
+            // The replay's keys run one time, after the capture of the first
+            // replay.
             if (finished === 54) root.gateKeyContractReplay()
             if (root.gateStep === 1) {
                 console.log("gate profile:", Settings.gateProfile)
@@ -2216,16 +1993,16 @@ ApplicationWindow {
                 break
             case 3: root.showSettings(); break
             case 4:
-                // The token row's keychain notice follows the keychain
-                // (issue #172); the gate test checks the two agree.
+                // The keychain notice must agree with the keychain (tracked in
+                // #172).
                 console.log("gate keychain: available", Settings.keychainAvailable,
                             "notice", settingsScreen.keychainNoticeShown)
                 root.grabScreen("settings")
                 break
             case 5:
-                // High before the language switches below, which replace the
-                // quality control's translated model: the picker must keep
-                // showing the stored tier (#78 review). Restored at step 8.
+                // The language switches replace the model of the quality
+                // control. The picker must continue to show the stored tier.
+                // Step 8 restores the value.
                 root.gateQualityBefore = Settings.qualityIndex
                 Settings.setQualityIndex(2)
                 Settings.setLanguageIndex(1)   // zh
@@ -2237,7 +2014,6 @@ ApplicationWindow {
                 break
             case 7: Settings.setLanguageIndex(2); break   // de
             case 8:
-                // The quality tiers are worded by the web's keys (#78).
                 console.log("gate i18n quality de:", settingsScreen.qualityOptions.join("|"))
                 console.log("gate i18n quality selection:", settingsScreen.qualityShownIndex,
                             "stored", Settings.qualityIndex)
@@ -2251,8 +2027,8 @@ ApplicationWindow {
                 break
             case 10:
                 root.logGateAppMenu()                      // fr
-                // The shell contract's second half: a second after the first, when a modal
-                // drawer's exit animation is over (200 ms is not enough: it still blocks).
+                // The second half of the shell contract, 1 s after the first. A
+                // modal drawer's exit animation still blocks after 200 ms.
                 root.gateKeyContractShortcuts()
                 Settings.setLanguageIndex(5)   // ja
                 break
@@ -2261,13 +2037,11 @@ ApplicationWindow {
                 Settings.setLanguageIndex(0)               // en
                 break
             case 12:
-                // Back in English: qtbase_ja.qm left with the Japanese catalogue.
+                // English again: qtbase_ja.qm is unloaded with the Japanese
+                // catalogue.
                 root.logGateAppMenu()
-                // 1001 is already selected at startup (demo default); pick a
-                // different workout so the selection actually changes. The
-                // walk is still on the settings screen here, so route to the
-                // detail screen too — otherwise the "detail" capture at step
-                // 13 shows settings.
+                // The demo default already selects 1001. Also route to the
+                // detail screen, because the walk is on the settings screen.
                 Library.selectWorkout(1003)
                 root.screenIndex = 1
                 break
@@ -2284,11 +2058,9 @@ ApplicationWindow {
             case 23: root.screenIndex = 0; break
             case 24:
                 if (Settings.syncMockMode) {
-                    // End-to-end worker-thread sync against the deterministic
-                    // mock client: demo mode off, start, wait, verify. The
-                    // mock mode syncs without a token, so the first sync
-                    // leaves cached workouts and no token (issue #188); the
-                    // token comes at step 31.
+                    // A sync on the worker thread with the mock client. The
+                    // mock mode syncs without a token, thus cached workouts
+                    // exist with no token until step 31.
                     Settings.setDemoModeEnabled(false)
                     Sync.refresh()
                 }
@@ -2310,17 +2082,16 @@ ApplicationWindow {
                                 "total", Sync.statusTotal,
                                 "library", Library.totalCount,
                                 Library.isDemoLibrary ? "demo" : "cache")
-                    // Cached workouts and no token, as after a keychain that
-                    // lost the token (issue #188): Settings still offers to
-                    // delete them.
+                    // With cached workouts and no token, `Settings` must still
+                    // offer to delete them.
                     console.log("gate cached without token:", "token", Settings.hasToken,
                                 "delete offered", settingsScreen.accountDeleteOffered)
-                    // The token is for the log out at step 43 to remove; the
-                    // mock mode keeps it in memory, never in the keychain.
+                    // The mock mode keeps the token in memory, not in the
+                    // keychain.
                     Settings.saveToken("rowplay-gate-token")
                     console.log("gate token:", Settings.hasToken)
-                    // Second pass over the now-caught-up library: an
-                    // incremental sync must fetch nothing.
+                    // A second incremental sync of the up-to-date library must
+                    // fetch nothing.
                     root.gateAwaitingSync = true
                     Sync.start()
                 }
@@ -2334,7 +2105,7 @@ ApplicationWindow {
                                 "added", Sync.statusAdded,
                                 "skipped", Sync.statusSkipped,
                                 "library", Library.totalCount)
-                    // Full mode re-downloads everything.
+                    // Full mode downloads all workouts again.
                     root.gateAwaitingSync = true
                     Sync.startFull()
                 }
@@ -2348,10 +2119,8 @@ ApplicationWindow {
                                 "added", Sync.statusAdded,
                                 "skipped", Sync.statusSkipped,
                                 "library", Library.totalCount)
-                    // Log out in the middle of a fourth sync (issue #77): the
-                    // sync is cancelled, then the cache emptied, then the
-                    // token removed; the walk holds until the shell is back
-                    // in the signed-out state.
+                    // Log out during a fourth sync. The walk waits until the
+                    // shell is in the signed-out state.
                     Sync.startFull()
                     Settings.setDemoModeEnabled(true)
                     Settings.logOut()
@@ -2374,16 +2143,16 @@ ApplicationWindow {
                 }
                 Library.toggleSort(3)                    // pace ascending
                 break
-            // The date range through the sidebar's fields: a range typed
-            // and committed with Tab (real key events, issue #143), a
-            // refused From (marked on that field alone), then cleared.
+            // The date range: typed and committed with Tab, a refused From
+            // value, then cleared.
             case 45:
                 if (gateKeys.item) {
-                    // The second Tab carries the focus on into the list;
-                    // give it back so later captures show no focus ring.
+                    // The second Tab moves the focus into the list. Restore the
+                    // focus, thus later captures show no focus ring.
                     const focused = root.activeFocusItem
-                    // At large text the sidebar is a modal drawer, and its date fields are
-                    // there only while it is open: open it for the typing, close it after.
+                    // At large text the sidebar is a modal drawer, and its date
+                    // fields exist only while it is open. Open it for the
+                    // typing, then close it.
                     const openedDrawer = root.sidebarInDrawer && !sidebarDrawer.shown
                     if (openedDrawer)
                         sidebarDrawer.open()
@@ -2419,9 +2188,9 @@ ApplicationWindow {
                 root.grabScreen("detail-full")
                 break
             case 52:                                 // route push + rower
-                // Pin the requested tier: the governor otherwise steps an
-                // llvmpipe scene down mid-walk, so which venue a capture
-                // shows would depend on the machine's speed.
+                // Pin the requested tier. If not, the governor steps an
+                // llvmpipe scene down during the walk, and the venue of a
+                // capture depends on the machine's speed.
                 Replay.setGovernorAuto(false)
                 Library.requestReplay(false)
                 root.gateAwaitingReplay = true
@@ -2433,19 +2202,17 @@ ApplicationWindow {
                 break
             case 55: Replay.loadWorkout(1003); break     // skierg demo workout
             case 56: root.grabSettledScene("replay-ski"); break
-            // Each sport walks its venue at every tier (#121): the draw
-            // inventory is checked per variant. The rower's tiers cycle at
-            // 62-65; SkiErg's and BikeErg's here, synchronously, before the
-            // next load, ending on Medium.
+            // Each sport walks its venue at each tier, for the draw inventory.
+            // The rower's tiers cycle at steps 62 to 65.
             case 57: root.cycleVenueTiers(); Replay.loadWorkout(1004); break     // bike demo workout
             case 58: root.grabSettledScene("replay-bike"); break
-            // Ghost: load workout 1002 as rival alongside the rower (1001).
+            // The ghost: workout 1002 as the rival of the rower (1001).
             case 59: root.cycleVenueTiers(); Replay.loadWorkout(1001); Replay.loadGhost(1002); break
             case 60: root.grabSettledScene("replay-ghost"); break
             case 61: {
-                // The finished race's verdict names the rival session by its
-                // date and distance (#79). Seek back before dismissing, so
-                // the tier captures below frame the rower where they did.
+                // The verdict of the completed race names the rival session by
+                // its date and distance. Seek back after, thus the tier
+                // captures below keep their frame.
                 const progress = Replay.progress
                 Replay.seek(1.0)
                 console.log("gate verdict:", replayScene.verdictLine)
@@ -2453,49 +2220,35 @@ ApplicationWindow {
                 Replay.loadGhost(-1)  // dismiss ghost
                 break
             }
-            // Tier cycling: exercise all four quality tiers on the rower scene
-            // so the gate can assert texture set counts per tier.
-            // Each tier also logs the water particles' budgets (Blender
-            // Phase 7): the tier settings reach the scene with the call.
+            // The four quality tiers on the rower scene, for the texture-set
+            // counts and the water budgets.
             case 62: Replay.setQualityIndex(0); root.logWaterTier("low"); break  // Low
-            // High casts shadows: the shadow check's pair (the grab and its
-            // twin with the key light's shadow off).
+            // High casts shadows: the grab and its twin for the shadow check.
             case 63: Replay.setQualityIndex(2); root.logWaterTier("high"); root.grabSettledScene("replay-row-high"); break
             case 64: Replay.setQualityIndex(3); root.logWaterTier("ultra"); break  // Ultra
             case 65: Replay.setQualityIndex(1); root.logWaterTier("medium"); break  // back to Medium
-            // The water walk (Blender Phase 7, gate::WATER_STEPS): the rower
-            // and a rival play through a catch into the drive, so both
-            // wakes are laid and the blades burst and mist, and the frame
-            // the replay pauses on is grabbed. The fractions are the phase
-            // shots' (steps 68 and 69). The particles are random on the
-            // wall clock, so this capture is not compared pixel for pixel.
+            // The water walk (`gate::WATER_STEPS`): the rower and a rival play
+            // through a catch into the drive, and the gate grabs the frame
+            // where the replay pauses. The particles are random, thus the gate
+            // does not compare this capture pixel for pixel.
             case 110:
                 Replay.loadGhost(1002)
                 Replay.seek(0.4990)
                 root.gatePlayWaterTo(0.50091, "water-row-middrive", "")
                 break
-            // A second after the pause the particle system is unloaded, and
-            // the paused replay presents no more frames.
             case 111: root.gateHoldIdle(); break
-            // The same paused frame without the particles: the twin the gate
-            // test measures the effects against.
+            // The same paused frame without the particles.
             case 112: root.grabScreen("water-row-middrive-off"); break
-            // The SkiErg: a snow trail behind the skier and a burst at each
-            // pole basket at the plant, with no mist. The plant is the
-            // phase shots' catch (step 73); the replay pauses 0.15 s after
-            // it, with the burst in the air.
+            // The SkiErg: a snow trail and a burst at each pole basket. The
+            // replay pauses 0.15 s after the plant.
             case 113: Replay.loadGhost(-1); Replay.loadWorkout(1003); break
             case 114:
                 Replay.seek(0.5000)
                 root.gatePlayWaterTo(0.50137, "water-ski-plant", " ski")
                 break
-            // Phase shots (ROWPLAY_PHASE_SHOTS=1): stroke-phase captures
-            // per sport with the ghost loaded — the T8 visual baseline.
-            // Fractions below are deterministic mid-workout stroke phases
-            // computed from the demo timelines (see the phase-scan notes in
-            // the Phase 7 tasks); each seek-then-settle lands the same
-            // frame on every run.
-            // Reached only with ROWPLAY_PHASE_SHOTS (gate::next_step).
+            // The phase shots (`ROWPLAY_PHASE_SHOTS=1`): captures of the stroke
+            // phases of each sport, with the ghost. The fractions are stroke
+            // phases in the demo timelines.
             case 66:
                 break
             case 67: Replay.loadWorkout(1001); Replay.loadGhost(1002); break
@@ -2508,75 +2261,47 @@ ApplicationWindow {
             case 74: Replay.seek(0.50201); root.grabSettledScene("phase-ski-middrive"); break
             case 75: Replay.seek(0.49710); root.grabSettledScene("phase-ski-finish"); break
             case 76: Replay.seek(0.50500); root.grabSettledScene("phase-ski-midrecovery"); break
-            // Temporary step-529 strip: Replay.loadWorkout(1003)
-            // "1000m SkiErg" 2026-05-21. Do not Library.selectWorkout —
-            // that leaves the 3D replay for the detail-chart screen.
-            // Dismiss the SkiErg ghost from case 72. Close-up camera
-            // (SkiErg: surged chest, stand-off from the aim, CLOSEUP_DISTANCE
-            // 2.4 m — the tightest framing the app has). Pose via
-            // Replay.setGuardCycleStep so frame `stepN` is guard step N
-            // (fallback 30 spm, metres = N·3) — the strip must show the
-            // guard's own sample, and live 1003 (41 spm / drive_frac 0.46)
-            // puts the same cycle_frac's discontinuity at step 522.
-            case 77:
-                Replay.loadGhost(-1)
-                Replay.loadWorkout(1003)
-                replayScene.gateSetCloseup(true)
-                root.step529Cursor = 520
-                break
-            case 78:
-                if (root.step529Cursor > 540) {
-                    Replay.setGuardCycleStep(-1)
-                    replayScene.gateSetCloseup(false)
-                    break
-                }
-                Replay.setGuardCycleStep(root.step529Cursor)
-                root.grabSettledScene("step" + root.step529Cursor)
-                root.step529Cursor += 1
-                root.gateStep = 77
-                break
             case 79: Replay.loadWorkout(1004); Replay.loadGhost(1016); break
             case 80: Replay.seek(0.49937); root.grabSettledScene("phase-bike-catch"); break
             case 81: Replay.seek(0.50001); root.grabSettledScene("phase-bike-middrive"); break
             case 82: Replay.seek(0.49960); root.grabSettledScene("phase-bike-finish"); break
             case 83: Replay.seek(0.50025); root.grabSettledScene("phase-bike-midrecovery"); break
             case 84: Replay.setQualityIndex(1); Replay.loadGhost(-1); Library.closeReplay(); Library.clearSelection(); break
-            // Bench mode (ROWPLAY_REPLAY_BENCH=1): measure 600 frames per
-            // sport × tier on hardware GL. Runs after the normal gate.
-            // Reached only with ROWPLAY_REPLAY_BENCH (gate::next_step).
+            // Bench mode (`ROWPLAY_REPLAY_BENCH=1`): 600 frames for each sport
+            // and tier.
             case 85:
                 Library.selectWorkout(1001)
                 Library.requestReplay(false)
                 root.gateAwaitingReplay = true
                 break
-            // Bench with ghost: load the ghost one step before each sport's
-            // measurement so the doubled geometry is settled by the time the
-            // 60-frame warmup starts.
-            // RowErg × 4 tiers
+            // Load the ghost one step before each measurement, thus the
+            // geometry is settled at the warm-up.
+            //
+            // RowErg, four tiers.
             case 86: Replay.loadWorkout(1001); Replay.loadGhost(1002); break
             case 87: Replay.setQualityIndex(0); Replay.play(); root.benchRun("row-low"); break
             case 88: Replay.seek(0); Replay.setQualityIndex(1); Replay.play(); root.benchRun("row-medium"); break
             case 89: Replay.seek(0); Replay.setQualityIndex(2); Replay.play(); root.benchRun("row-high"); break
             case 90: Replay.seek(0); Replay.setQualityIndex(3); Replay.play(); root.benchRun("row-ultra"); break
-            // SkiErg × 4 tiers
+            // SkiErg, four tiers.
             case 91: Replay.loadWorkout(1003); Replay.loadGhost(1008); break
             case 92: Replay.setQualityIndex(0); Replay.play(); root.benchRun("ski-low"); break
             case 93: Replay.seek(0); Replay.setQualityIndex(1); Replay.play(); root.benchRun("ski-medium"); break
             case 94: Replay.seek(0); Replay.setQualityIndex(2); Replay.play(); root.benchRun("ski-high"); break
             case 95: Replay.seek(0); Replay.setQualityIndex(3); Replay.play(); root.benchRun("ski-ultra"); break
-            // BikeErg × 4 tiers
+            // BikeErg, four tiers.
             case 96: Replay.loadWorkout(1004); Replay.loadGhost(1016); break
             case 97: Replay.setQualityIndex(0); Replay.play(); root.benchRun("bike-low"); break
             case 98: Replay.seek(0); Replay.setQualityIndex(1); Replay.play(); root.benchRun("bike-medium"); break
             case 99: Replay.seek(0); Replay.setQualityIndex(2); Replay.play(); root.benchRun("bike-high"); break
             case 100: Replay.seek(0); Replay.setQualityIndex(3); Replay.play(); root.benchRun("bike-ultra"); break
             case 101: Replay.setQualityIndex(1); Library.closeReplay(); Library.clearSelection(); break
-            // The entry profile (issue #67): select a workout, press Replay
-            // and hold for the route's first frames, close it; 302 goes back
-            // to 299 (then 300) while Settings.gateEntryWorkouts has more.
+            // The entry profile: select a workout, press Replay, wait for the
+            // first frames of the route, then close it. Step 302 goes back to
+            // 299 while `Settings.gateEntryWorkouts` has more workouts.
             case 300:
-                // ROWPLAY_GATE_ENTRY naming no sport leaves nothing to open,
-                // and selecting `undefined` would time the wrong workout.
+                // If `ROWPLAY_GATE_ENTRY` names no sport, there is no workout
+                // to open.
                 if (Settings.gateEntryWorkouts.length === 0) {
                     console.log("gate entry: ROWPLAY_GATE_ENTRY names no workout (row, ski, bike)")
                     gateTimer.running = false
@@ -2597,11 +2322,9 @@ ApplicationWindow {
                 if (root.gateEntryCursor < Settings.gateEntryWorkouts.length)
                     root.gateStep = 299
                 break
-            // The shell's platform layer (ADR 0013), after the main walk:
-            // the application menu, the sidebar toggle, the About dialog and
-            // the sort menu are opened once each for the runtime-error scan,
-            // and each one's access keys are pressed once it has been open
-            // for a step (ADR 0019).
+            // The shell's platform layer: the application menu, the sidebar
+            // toggle, the About dialog and the sort menu each open one time.
+            // After one step, the walk presses its access keys (ADR 0019).
             case 200:
                 root.screenIndex = 0
                 root.gateAccessKeyFocus = root.activeFocusItem
@@ -2615,8 +2338,8 @@ ApplicationWindow {
                 aboutDialog.open()
                 break
             case 204:
-                // The log folder the About dialog opens (issue #172): the
-                // gate test checks it is ROWPLAY_DATA_DIR's.
+                // The gate test makes sure that the log folder is in
+                // `ROWPLAY_DATA_DIR`.
                 console.log("gate about: log folder", logFolderButton.visible,
                             Settings.logFolderUrl)
                 root.gateAccessKeysDialog("About dialog", aboutDialog, aboutCues, "common.dismiss",
@@ -2625,9 +2348,8 @@ ApplicationWindow {
                 sidebarColumn.showSortMenu(true)
                 break
             case 205: root.gateAccessKeysSortMenu(); sidebarColumn.showSortMenu(false); break
-            // Settings opened over a replay: the replay closes on the way
-            // in, Back returns to the workout, and Replay opens again (the
-            // gate test asserts both lines).
+            // Settings opened above a replay: the replay closes, Back returns
+            // to the workout, and Replay opens again.
             case 206:
                 Library.selectWorkout(1001)
                 Library.requestReplay(false)
@@ -2636,10 +2358,8 @@ ApplicationWindow {
                 break
             case 207: root.showSettings(); break
             case 208:
-                // Back is Alt+Left (StandardKey.Back on Linux and Windows),
-                // sent as a real key event; the handler is called only where
-                // the helper is unavailable or the window is not active (no
-                // window manager: shortcuts do not fire).
+                // Back as a real key event. Without the helper or an active
+                // window, call the handler.
                 if (gateKeys.item && root.active) {
                     const back = gateKeys.item.chord(backShortcut.portableText)
                     gateKeys.item.press(back.key, back.modifiers)
@@ -2655,7 +2375,7 @@ ApplicationWindow {
                 root.gateAwaitingReplay = true
                 break
             case 209:
-                // Escape closes the replay route (a real key event).
+                // Escape closes the replay route.
                 if (gateKeys.item && root.active && Library.isReplayPresented) {
                     gateKeys.item.press(Qt.Key_Escape)
                     root.gateKey("Esc closes the replay", !Library.isReplayPresented,
@@ -2664,8 +2384,8 @@ ApplicationWindow {
                 Library.closeReplay()
                 Library.clearSelection()
                 break
-            // The logout dialog (demo mode never shows the button); held
-            // open for one extra tick so a screen capture can see it.
+            // The logout dialog. It stays open for one more tick, for a screen
+            // capture.
             case 210:
                 root.showSettings()
                 detailColumn.children[2].showLogoutDialog(true)
@@ -2673,9 +2393,8 @@ ApplicationWindow {
                 break
             case 211: break
             case 212: {
-                // Cancel is pressed, never Log out: that deletes the cached workouts and replay
-                // data and then the stored token (issue #77), which can be the OS keychain's real
-                // one where the gate runs on a developer's machine.
+                // Press Cancel, not Log out, which deletes the cache and the
+                // stored token. That can be a developer's real token.
                 const settingsScreen = detailColumn.children[2]
                 root.gateAccessKeysDialog("logout dialog", settingsScreen.logoutDialog,
                                           settingsScreen.logoutCues, "workoutList.compareCancel",
@@ -2684,11 +2403,8 @@ ApplicationWindow {
                 root.screenIndex = 0
                 break
             }
-            // The width classes (Theme.widthClass), at widths that scale
-            // with the text like the breakpoints: a medium window with its
-            // drawer, which a chosen workout closes, then the compact one
-            // (the list's page, settings, the dashboard and the replay HUD
-            // in two rows), then the full layout again.
+            // The width classes, at widths that scale with the text: medium
+            // with its drawer, compact, then the full layout.
             case 213: root.width = Theme.px(720); break
             case 214: root.grabScreen("dashboard-medium"); break
             case 215: root.toggleSidebar(); break
@@ -2720,14 +2436,11 @@ ApplicationWindow {
                             "screen", root.screenIndex)
                 Library.closeReplay()
                 Library.clearSelection()
-                // Full width, scaled like the breakpoints: large where the
-                // screen allows (step 229 checks expanded or wider).
                 root.width = Theme.px(1200)
                 break
-            // Expanded or wider, not "large": a real window cannot always
-            // reach the large class (the Windows runner's desktop is about
-            // 1024 px wide), and the sidebar sits beside the content from
-            // expanded up.
+            // Expanded or wider: a real window cannot always get to the large
+            // class (the Windows runner's desktop is approximately 1024 px
+            // wide).
             case 229:
                 console.log("gate width classes: full",
                             root.widthClass >= Theme.widthExpanded ? "expanded or wider"
@@ -2735,7 +2448,7 @@ ApplicationWindow {
                             "sidebar", sidebarColumn.parent === drawerHost ? "in the drawer"
                                                                              : "beside the content")
                 break
-            // Settings: the timezone list filtered as typed.
+            // Settings: the typed text filters the timezone list.
             case 230:
                 root.showSettings()
                 console.log("gate timezone filter: york keeps",
@@ -2747,8 +2460,8 @@ ApplicationWindow {
                 root.screenIndex = 0
                 if (!Settings.gateQuick) Library.selectWorkout(1004)
                 break
-            // The localized gap must fit together with all four gauges at the
-            // compact width. Check every locale after live retranslation.
+            // The localized gap must fit with the four gauges at the compact
+            // width, in each locale.
             case 232:
                 Library.requestReplay(false)
                 root.gateAwaitingReplay = true
@@ -2760,8 +2473,8 @@ ApplicationWindow {
                 Replay.seek(0.5) // four gauges and a longer real gap (shorter rival)
                 break
             case 234: case 236: case 238: case 240: case 242: case 244:
-                // Exercise live QML translation without Settings' library
-                // reload, which closes the replay route.
+                // Live QML translation without the library reload of
+                // `Settings`, which closes the replay route.
                 Qt.uiLanguage = ["en", "zh", "de", "es", "fr", "ja"][(root.gateStep - 234) / 2]
                 break
             case 235: case 237: case 239: case 241: case 243: case 245:

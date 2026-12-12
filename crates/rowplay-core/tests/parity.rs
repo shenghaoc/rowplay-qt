@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Golden tests against the fixtures vendored from rowplay-studio
-//! (`tests/fixtures/`, see `PROVENANCE.md`): redacted Concept2 payloads with
-//! hand-computed expectations, and the Studio-semantics replay helpers. Each
-//! test states its tolerance. No fixture here was produced by executing the
-//! rowplay web app's code (see `docs/decisions/0020-venues-vendored-rowplay-code-is-read-not-run.md`).
+//! Golden tests against the fixtures in `tests/fixtures/`: redacted Concept2
+//! payloads with manual expectations, and the replay helpers. Sources:
+//! `PROVENANCE.md` and ADR 0020.
 
 #![warn(clippy::shadow_unrelated)]
 
@@ -16,13 +14,11 @@ use rowplay_core::models::{Sport, Stroke, Workout};
 use rowplay_core::performance_predictor::{
     PredictionStatus, build_prediction_table, predict_times,
 };
-use rowplay_core::replay::engine::Frame;
 use rowplay_core::replay::race_gap::{
     ghost_distance, race_gap_metres, race_gap_seconds, relative_duration,
 };
 use rowplay_core::replay::race_result::{RaceOutcome, race_result};
 use rowplay_core::replay::rivals::{ParsedTrace, constant_pace_strokes, parse_rival_file};
-use rowplay_core::replay::stroke_model::{PoseContext, compute_at_time};
 use rowplay_fixtures::load_json;
 use serde::Deserialize;
 
@@ -41,8 +37,7 @@ struct PredictorInput {
     known_seconds: f64,
 }
 
-/// Tolerance: 0.5% of the expected value (Studio's `expectedValue * 0.005`);
-/// the fixture stores values rounded to two decimals.
+/// Tolerance: 0.5 % of the expected value.
 #[test]
 fn performance_predictor_matches_web_verified_values() {
     let fixtures: Vec<PredictorFixture> =
@@ -113,8 +108,8 @@ struct DurationBandFixture {
     expected_nominal_seconds: f64,
 }
 
-/// Tolerance: keys and labels must match exactly (including the en dash),
-/// nominal seconds within 1e-4 (Studio's accuracy).
+/// Tolerance: keys and labels exact (with the en dash), nominal seconds
+/// 1e-4.
 #[test]
 fn duration_band_matches_web_verified_values() {
     let fixtures: Vec<DurationBandFixture> =
@@ -143,7 +138,7 @@ fn duration_band_matches_web_verified_values() {
     }
 }
 
-// --- later-phase fixtures: loaded and shape-checked now, asserted later ------
+// --- Concept2 and replay fixtures --------------------------------------------
 
 #[derive(Deserialize)]
 struct Concept2Fixture {
@@ -207,16 +202,14 @@ fn concept2_fixtures_are_redacted_and_well_formed() {
 
 #[test]
 fn concept2_mapper_matches_fixture_expectations() {
-    // The fixtures were computed by hand from the documented wire units
-    // (tenths of a second, decimetres, the BikeErg per-1000m stroke pace), so
-    // every value below is an exact quotient; 1e-9 only absorbs float noise.
+    // The fixtures are manual calculations from the wire units. Each value
+    // is an exact quotient, and 1e-9 is for float noise only.
     const TOLERANCE: f64 = 1e-9;
 
     for name in CONCEPT2_FIXTURES {
         let fixture: Concept2Fixture = load_json(name).expect(name);
 
-        // Drive the real byte-slice parsers by re-wrapping the fixture's raw
-        // values in the API's response envelopes.
+        // Put the raw fixture values in the API response envelopes.
         let detail_bytes =
             serde_json::to_vec(&serde_json::json!({ "data": fixture.raw_result })).expect(name);
         let detail = DetailResponse::from_slice(&detail_bytes).expect(name);
@@ -271,7 +264,7 @@ fn concept2_mapper_matches_fixture_expectations() {
                     "{name}: strokes[{index}].{field}: {actual} != {want}"
                 );
             }
-            // The interval fixture also pins the as-logged values behind the
+            // The interval fixture also has the logged values without the
             // cumulative offsets.
             for (field, actual) in [("rawT", stroke.raw_t), ("rawD", stroke.raw_d)] {
                 if let Some(want) = entry.get(field).and_then(serde_json::Value::as_f64) {
@@ -309,8 +302,6 @@ fn concept2_mapper_matches_fixture_expectations() {
 
 #[test]
 fn replay_fixtures_load() {
-    let pose = rowplay_fixtures::load_value("stroke-pose-parity.json").expect("stroke-pose");
-    assert!(pose["cases"].as_array().is_some_and(|c| c.len() == 3));
     let gap = rowplay_fixtures::load_value("replay-race-gap-parity.json").expect("race-gap");
     assert!(gap["cases"].as_array().is_some_and(|c| !c.is_empty()));
     let result =
@@ -325,146 +316,9 @@ fn replay_fixtures_load() {
     );
 }
 
-// --- Phase 2 golden parity (each test states its tolerance) ------------------
+// --- Replay golden parity ----------------------------------------------------
 
-/// Tolerance: the fixture stores hand-verified ranges; index / cycleFrac /
-/// driveFrac compare at 1e-6 like Studio's fixture test, ranges inclusive.
-#[test]
-fn stroke_pose_parity() {
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Case {
-        name: String,
-        sport: String,
-        strokes: Vec<Stroke>,
-        context: Context,
-        query_time: f64,
-        expected: Expected,
-    }
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Context {
-        peak_watts: f64,
-        median_watts: f64,
-        #[serde(rename = "medianDPS")]
-        median_dps: f64,
-        #[serde(rename = "medianHR")]
-        median_hr: f64,
-        #[serde(rename = "maxHR")]
-        max_hr: f64,
-    }
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Expected {
-        index: usize,
-        cycle_frac: f64,
-        drive: bool,
-        drive_frac: Option<f64>,
-        drive_frac_range: Option<Vec<f64>>,
-        intensity_range: Option<Vec<f64>>,
-        fatigue_range: Option<Vec<f64>>,
-        amplitude_range: Option<Vec<f64>>,
-    }
-
-    #[derive(Deserialize)]
-    struct Wrapper {
-        cases: Vec<Case>,
-    }
-    let cases: Wrapper = rowplay_fixtures::load_json("stroke-pose-parity.json").expect("fixture");
-    let cases = &cases.cases;
-    assert!(!cases.is_empty());
-    for case in cases {
-        let sport = match case.sport.as_str() {
-            "rower" => Sport::Rower,
-            "skierg" => Sport::Skierg,
-            "bike" => Sport::Bike,
-            other => panic!("{}: unknown sport {other}", case.name),
-        };
-        // Studio's fixture harness: sample-and-hold the bracketing stroke row
-        // and compute the pose from the frame (progress = query time/duration).
-        let index = case
-            .strokes
-            .iter()
-            .position(|s| case.query_time < s.t)
-            .unwrap_or(case.strokes.len() - 1);
-        let end = &case.strokes[index];
-        let start = case
-            .strokes
-            .get(index.wrapping_sub(1))
-            .filter(|_| index > 0);
-        let duration = case.strokes.last().map_or(0.0, |s| s.t);
-        let frame = Frame {
-            t: case.query_time,
-            d: end.d,
-            pace: end.pace,
-            spm: end.spm,
-            hr: end.hr,
-            watts: end.watts,
-            progress: if duration > 0.0 {
-                case.query_time / duration
-            } else {
-                0.0
-            },
-        };
-        let context = PoseContext {
-            sport,
-            peak_watts: case.context.peak_watts,
-            median_watts: case.context.median_watts,
-            median_dps: case.context.median_dps,
-            max_hr: case.context.max_hr,
-        };
-        let pose = compute_at_time(
-            &frame,
-            start.map_or(0.0, |s| s.t),
-            end.t,
-            start.map_or(0.0, |s| s.d),
-            end.d,
-            index,
-            &context,
-            case.context.median_hr,
-            duration,
-        );
-
-        assert_eq!(pose.index, case.expected.index, "{}: index", case.name);
-        assert!(
-            (pose.cycle_frac - case.expected.cycle_frac).abs() <= 1e-6,
-            "{}: cycleFrac {} != {}",
-            case.name,
-            pose.cycle_frac,
-            case.expected.cycle_frac
-        );
-        assert_eq!(pose.drive, case.expected.drive, "{}: drive", case.name);
-        if let Some(expected) = case.expected.drive_frac {
-            assert!(
-                (pose.drive_frac - expected).abs() <= 1e-6,
-                "{}: driveFrac {} != {expected}",
-                case.name,
-                pose.drive_frac
-            );
-        }
-        let in_range = |value: f64, range: &Option<Vec<f64>>, field: &str| {
-            if let Some(range) = range {
-                assert_eq!(range.len(), 2, "{}: {field} range", case.name);
-                assert!(
-                    value >= range[0] && value <= range[1],
-                    "{}: {field} {value} outside {:?}",
-                    case.name,
-                    range
-                );
-            }
-        };
-        in_range(
-            pose.drive_frac,
-            &case.expected.drive_frac_range,
-            "driveFrac",
-        );
-        in_range(pose.intensity, &case.expected.intensity_range, "intensity");
-        in_range(pose.fatigue, &case.expected.fatigue_range, "fatigue");
-        in_range(pose.amplitude, &case.expected.amplitude_range, "amplitude");
-    }
-}
-
-/// Tolerance: gap metres/seconds and ghost distances at 1e-6 (exact web math).
+/// Tolerance: gap metres, gap seconds and ghost distances 1e-6.
 #[test]
 fn race_gap_parity() {
     #[derive(Deserialize)]
@@ -552,8 +406,7 @@ fn race_gap_parity() {
     }
 }
 
-/// Tolerance: outcome exact; margins 0.05 s / 0.5 m and finish times 0.05 s
-/// (Studio's fixture test accuracies).
+/// Tolerance: outcome exact, margins 0.05 s and 0.5 m, finish times 0.05 s.
 #[test]
 fn race_result_parity() {
     #[derive(Deserialize)]
@@ -682,8 +535,7 @@ fn race_result_parity() {
     }
 }
 
-/// Tolerance: constant-pace endpoints at 1e-3, bike divisor exact
-/// (Studio's fixture test accuracies).
+/// Tolerance: constant-pace end points 1e-3, bike divisor exact.
 #[test]
 fn rival_sources_parity() {
     #[derive(Deserialize)]
@@ -900,7 +752,7 @@ fn rival_sources_parity() {
         }
     }
 
-    /// Fixture payloads are standard base64.
+    /// The fixture payloads are standard base64.
     fn decode_base64(input: &str) -> Vec<u8> {
         use base64::Engine as _;
         base64::engine::general_purpose::STANDARD

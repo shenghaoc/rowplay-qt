@@ -1,31 +1,31 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Packaged builds (Phase 9, ADR 0012): the macOS .app + .dmg, the Windows
-# installer + portable zip and the Linux AppImage, each produced by its
-# script under tools/package/ and each launch-checked on the runner that
-# built it (the deployed binary starts from a clean environment, renders 30
-# frames and exits 0 — see `cargo xtask launch-check`).
+# Packaged builds (ADR 0012): the macOS .app and .dmg, the Windows installer
+# and portable zip, and the Linux AppImage. A script in tools/package/ makes
+# each package and does a launch check of it on the same runner (`cargo
+# xtask launch-check`).
 #
-# Runs on every pull request that touches a packaging input, so the scripts
-# cannot rot unexercised; nightly on main; on manual dispatch; and on a `v*`
-# tag, where the artifacts are also attached to a *draft* GitHub release for
-# the author to publish — the only route by which a release artifact is ever
-# published (docs/ci-and-releases.md).
+# The workflow runs on these events:
+# - a pull request that changes a packaging input, which keeps the scripts
+#   tested
+# - each night on main
+# - a manual dispatch
+# - a `v*` tag, which also attaches the artifacts to a draft GitHub release.
+#   The author publishes the draft. No other procedure publishes a release
+#   artifact (docs/ci-and-releases.md).
 #
-# A pull request packages Linux only. The macOS and Windows packages are
-# built nightly, on dispatch and on tags: every Cargo.lock bump touches a
-# packaging input, and the macOS leg is where runners are scarcest (#159's
-# macOS package job was never acquired and the run failed after 15
-# minutes). Dispatch this workflow on the branch to package all three
-# before merging a Qt or qtbridge bump (docs/ci-and-releases.md,
-# "Packaging and releases").
+# A pull request packages Linux only, because each Cargo.lock change is a
+# packaging input and macOS runners can wait a long time in the queue. The
+# macOS and Windows packages build each night, on dispatch and on tags.
+# Before you merge a new version of Qt or qtbridge, dispatch this workflow
+# on the branch to package the three platforms (docs/ci-and-releases.md).
 name: Release
 
 on:
   push:
     tags: ['v*']
   schedule:
-    # Beside nightly.yml's App legs (19:17 UTC).
+    # Near the App legs of nightly.yml (19:17 UTC).
     - cron: "37 19 * * *"
   workflow_dispatch:
   pull_request:
@@ -39,9 +39,8 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
 
-# Minimal by default; only the tag-gated release job below elevates to
-# contents: write — the package jobs that run on pull requests never see a
-# write token.
+# Read-only by default. Only the release job for tags gets contents: write.
+# The package jobs for pull requests do not get a write token.
 permissions:
   contents: read
 
@@ -50,9 +49,8 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
-  # A scheduled run on a commit that already packaged green on a scheduled
-  # run builds nothing; a failed night runs again the next night. Every
-  # other event packages.
+  # A scheduled run builds nothing if a scheduled run packaged the same
+  # commit. A failed run does not count. Each other event packages.
   gate:
     name: New commits since the last green nightly package?
     runs-on: ubuntu-24.04
@@ -87,11 +85,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests package Linux only (see the header). The per-OS
-        # script, artifact name and aqt source follow runner.os in the steps
-        # below rather than matrix `include` entries: GitHub adds an include
-        # entry that matches no remaining combination as a new one, so an
-        # include per OS would bring the excluded legs back.
+        # Pull requests package Linux only. The steps below select the
+        # script, the artifact name and the aqt source from runner.os, not
+        # from matrix `include` entries. GitHub adds an include entry that
+        # matches no combination as a new combination, which brings the
+        # excluded legs back.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "macos-26", "windows-2025"]') }}
     runs-on: ${{ matrix.os }}
     steps:
@@ -100,23 +98,20 @@ jobs:
       - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
-          # The Qt version is part of the key: a cache built against another
-          # Qt keeps that Qt's library directory on the link line
-          # (docs/ci-and-releases.md, "Caches").
+          # The key includes the Qt version, and only main saves the cache
+          # (docs/ci-and-releases.md#caches).
           prefix-key: v0-rust-qt-6.12.1
-          # Only main saves; a pull request, a branch dispatch or a tag run
-          # restores main's cache (docs/ci-and-releases.md, "Caches").
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # Before Install Qt: install-qt-action runs `apt-get update` itself.
+      # install-qt-action runs `apt-get update`, thus this step runs before it.
       - name: Drop the runner's Microsoft apt source
         if: runner.os == 'Linux'
         run: tools/ci/drop-microsoft-apt-source.sh
       - name: Install Qt 6.12
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.12.1'  # the same pin as ci.yml; bump both together
+          version: '6.12.1'  # the same pin as qt-linux/action.yml; change them together
           aqtversion: '==3.3.*'
-          # Windows only: the same aqt pin as ci.yml (miurahr/aqtinstall#1007).
+          # Windows only: the same aqt pin as nightly.yml (miurahr/aqtinstall#1007).
           aqtsource: ${{ runner.os == 'Windows' && 'git+https://github.com/miurahr/aqtinstall@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b' || '' }}
           modules: 'qtquick3d qtshadertools qtquicktimeline qtgraphs'
           cache: true
@@ -168,19 +163,17 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      # Linux AppImage is the distributed artifact. The macOS and Windows
-      # packages are built and launch-checked by the matrix above to keep
-      # the port cross-platform, but they are not attached to releases and
-      # are not release-verified.
+      # The Linux AppImage is the distributed artifact. The matrix above
+      # builds the macOS and Windows packages and does their launch check,
+      # but a release does not attach them.
       - name: Draft the release with the Linux AppImage and a combined checksum file
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la dist
-          # SHA256SUMS covers exactly the files attached below: the Linux
-          # AppImage. The macOS/Windows sidecars describe artifacts this
-          # release deliberately does not attach (distribution policy,
-          # ADR 0012), so they are not concatenated into it.
+          # SHA256SUMS contains only the attached file, the Linux AppImage.
+          # The release does not attach the macOS and Windows artifacts
+          # (ADR 0012), thus their checksum files are not included.
           cat dist/*.AppImage.sha256 > dist/SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --draft --generate-notes \
             --title "rowplay-qt ${GITHUB_REF_NAME#v}" \
