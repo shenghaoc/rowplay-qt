@@ -1,55 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Hand orientation and wrist budgets (Phase 7): the port of the web's
-//! grip-frame orientation (`orientHandToGripChannel`,
-//! `refineGripSpinForWrist`, `refineGripTiltForWrist` in `handGrip.ts`) and
-//! the swing–twist wrist budget of the web hero's motion controller
-//! (`constrainWristFrame` plus the SkiErg twist-keep and pronation-share
-//! rules; `docs/source-map.md` names its module).
+//! Hand orientation and wrist budgets. Source: web `handGrip.ts`
+//! (`orientHandToGripChannel`, `refineGripSpinForWrist`,
+//! `refineGripTiltForWrist`) and `constrainWristFrame` (see
+//! `docs/source-map.md`), in the same evaluation order.
 //!
-//! Everything here is pure quaternion maths over the grip channel the
-//! [`crate::replay::hand_grip`] module owns: orienting reads the channel,
-//! the refinements spend its free spin on wrist flatness, and the budget
-//! pass redistributes excess axial rotation into the forearm instead of
-//! corkscrewing the wrist. The rest-frame axes a solve needs come from the
-//! athlete at runtime (the view-model reads them); the unit tests below
-//! re-express the web `handGrip.test.ts` orientation suite.
-//! Evaluation order mirrors the web modules.
+//! The refinements use the free spin of the grip channel
+//! ([`crate::replay::hand_grip`]) to make the wrist flat. The budget moves
+//! twist above the limit into the forearm. The view-model supplies the
+//! rest-frame axes of the athlete.
 
 use crate::replay::hand_grip::{
-    HandFrame, Quat, Vec3, add_scaled, axis_angle, cross, dot, hand_channel_centre,
-    hand_curl_axis_thumbward, hand_long_axis, length, normalize, quat_inverse, quat_mul,
-    quat_rotate, scale,
+    HandFrame, Quat, Vec3, add_scaled, axis_angle, cross, dot, length, normalize, quat_inverse,
+    quat_mul, quat_rotate, scale,
 };
 use crate::replay::joint_angles::{Radians, SwingTwist, swing_components, swing_twist};
 use crate::replay::vector::quat_normalize;
 
-// The budgets below are what the wrist may carry before the solver moves
-// the excess twist into the forearm or clamps the swing. They are budgets,
-// not ranges of motion: each is wider than the published range for the same
-// movement (`joint_angles::WRIST_FLEXION`, `WRIST_DEVIATION`), and the
-// athlete checks judge the posed wrist against those ranges, in the ISB
-// convention.
+// A budget is the limit before the solver moves twist into the forearm or
+// clamps the swing. It is wider than the published range of motion
+// (`joint_angles::WRIST_FLEXION`, `WRIST_DEVIATION`), which the athlete
+// checks use.
 
-/// Wrist twist budget: the pronation/supination the wrist itself may carry
-/// (75°). Beyond it rotation is redistributed into the forearm.
+/// Wrist twist budget (75°). The forearm takes the rotation above it.
 pub const WRIST_TWIST_BUDGET: Radians = Radians::from_degrees(75.0);
-/// Wrist flexion/extension budget about the curl axis (150°).
+/// Wrist flexion and extension budget (150°).
 pub const WRIST_FLEXION_BUDGET: Radians = Radians::from_degrees(150.0);
-/// Wrist radial/ulnar deviation budget (150°).
+/// Wrist radial and ulnar deviation budget (150°).
 pub const WRIST_DEVIATION_BUDGET: Radians = Radians::from_degrees(150.0);
 
-/// Shortest-arc rotation taking one unit vector onto another (three.js
-/// `setFromUnitVectors`, including the exactly-opposite fallback axis).
+/// Returns the shortest-arc rotation from one unit vector to another (three.js
+/// `setFromUnitVectors`, with its fallback axis for opposite vectors).
 fn quat_from_unit_vectors(from: Vec3, to: Vec3) -> Quat {
     let r = dot(from, to) + 1.0;
     let axis = cross(from, to);
-    // Opposite vectors take the half turn below. The web tests only
-    // `r < EPSILON`, but `r` carries the inputs' rounding: two exactly
-    // opposite vectors can give `r` = one ULP of 1 with a cross product of
-    // zero, and that pair normalises to the identity, not a half turn. So
-    // a cross product at rounding level with `r` near zero is opposite too.
-    // A real angle that small has `r < EPSILON` already, so no other input
-    // changes.
+    // The web examines only `r < EPSILON`. But two opposite vectors can
+    // give `r` = one ULP of 1 with a zero cross product, which normalises
+    // to the identity. Thus a cross product at the rounding level with `r`
+    // near zero is also opposite.
     if r < f64::EPSILON || (r < 1e-6 && dot(axis, axis) < 1e-24) {
         let fallback = if from[0].abs() > from[2].abs() {
             normalize([-from[1], from[0], 0.0])
@@ -61,38 +48,17 @@ fn quat_from_unit_vectors(from: Vec3, to: Vec3) -> Quat {
     quat_normalize([axis[0], axis[1], axis[2], r])
 }
 
-/// Orient a hand so its authored grip channel encloses the equipment: the
-/// curl axis lands exactly on the thumb-ward signed shaft direction and the
-/// remaining spin about the shaft resolves the channel onto the requested
-/// side of the wrist (web `orientHandToGripChannel`).
+/// Orients a hand so that its grip channel goes around the equipment (web
+/// `orientHandToGripChannel`). The curl axis aligns with the shaft. The
+/// spin about the shaft puts the channel on the requested side.
 ///
-/// `shaft_thumbward` is the equipment channel axis already signed from the
-/// pinky side toward the thumb/index side; `roll_reference` is the desired
-/// direction of (channel centre − wrist); `base` is the starting orientation
-/// (the clip sample at runtime). Equipment roll about its own axis cancels
-/// out — the handle feathers inside the fingers. Pass `roll_vector_local`
-/// to resolve roll against the palm's true facing instead of the default
-/// channel-centre construction ray.
-#[must_use]
-pub fn orient_hand_to_grip_channel(
-    base: Quat,
-    side: f64,
-    radius: f64,
-    shaft_thumbward: Vec3,
-    roll_reference: Vec3,
-    roll_vector_local: Option<Vec3>,
-) -> Quat {
-    orient_to_channel(
-        base,
-        hand_curl_axis_thumbward(side),
-        hand_channel_centre(radius, side),
-        shaft_thumbward,
-        roll_reference,
-        roll_vector_local,
-    )
-}
-
-/// Orient using an athlete's measured local hand frame.
+/// - `shaft_thumbward`: channel axis, from the pinky side to the thumb side.
+/// - `roll_reference`: direction from the wrist to the channel centre.
+/// - `base`: start orientation (the clip sample at runtime).
+/// - `roll_vector_local`: roll vector, in place of the channel-centre ray.
+/// - `frame`: the hand geometry of the athlete.
+///
+/// An equipment roll about its axis has no effect.
 #[must_use]
 pub fn orient_hand_with_frame(
     base: Quat,
@@ -138,37 +104,17 @@ fn orient_to_channel(
         local = normalize(local);
         reference = normalize(reference);
         let cosine = dot(local, reference).clamp(-1.0, 1.0);
-        // Both vectors are perpendicular to the shaft, so their signed angle
-        // is an axial roll. atan2 keeps the exact 180° case on the shaft
-        // axis; the unit-vector swing has no unique cross-axis there and can
-        // destroy the alignment established above.
+        // The two vectors are perpendicular to the shaft, thus their signed
+        // angle is an axial roll. `atan2` keeps the 180° case on the shaft
+        // axis, where a unit-vector swing has no unique axis.
         let sine = dot(cross(local, reference), target);
         hand = quat_mul(axis_angle(target, sine.atan2(cosine)), hand);
     }
     hand
 }
 
-/// Spend the grip frame's free spin about the shaft on wrist flatness,
-/// bounded so the sport-requested palm side stays authoritative (web
-/// `refineGripSpinForWrist`). The channel axis is preserved exactly.
-#[must_use]
-pub fn refine_grip_spin_for_wrist(
-    hand: Quat,
-    side: f64,
-    shaft_dir: Vec3,
-    forearm_dir: Vec3,
-    max_palm_deviation: f64,
-) -> Quat {
-    refine_grip_spin_with_axis(
-        hand,
-        hand_long_axis(side),
-        shaft_dir,
-        forearm_dir,
-        max_palm_deviation,
-    )
-}
-
-/// Spend axial spin using the current athlete's measured hand long axis.
+/// Uses the free spin about the shaft to make the wrist flat, limited by
+/// `max_palm_deviation` (web `refineGripSpinForWrist`).
 #[must_use]
 pub fn refine_grip_spin_with_axis(
     hand: Quat,
@@ -187,11 +133,8 @@ pub fn refine_grip_spin_with_axis(
     quat_mul(axis_angle(normalize(shaft_dir), clamped), hand)
 }
 
-/// The signed angle about the shaft from the hand's long axis to the
-/// forearm, both projected across the shaft: the spin
-/// [`refine_grip_spin_with_axis`] spends. `None` where either projection
-/// vanishes. It wraps at ±π, where the hand's long axis points back along
-/// the forearm.
+/// Returns the signed angle about the shaft from the hand long axis to the
+/// forearm. `None` if a projection is zero. Wraps at ±π.
 #[must_use]
 pub fn grip_spin_angle(
     hand: Quat,
@@ -211,29 +154,8 @@ pub fn grip_spin_angle(
     Some(dot(cross(long, forearm), shaft).atan2(dot(long, forearm)))
 }
 
-/// Let a held shaft run diagonally across the palm to relieve remaining wrist
-/// bend, rotating about the true palm normal so palm facing is preserved
-/// (web `refineGripTiltForWrist`).
-#[must_use]
-pub fn refine_grip_tilt_for_wrist(
-    hand: Quat,
-    side: f64,
-    forearm_dir: Vec3,
-    comfort: f64,
-    max_tilt: f64,
-    strength: f64,
-) -> Quat {
-    refine_grip_tilt_with_frame(
-        hand,
-        HandFrame::legacy(side),
-        forearm_dir,
-        comfort,
-        max_tilt,
-        strength,
-    )
-}
-
-/// Relieve wrist bend in the current athlete's measured palm plane.
+/// Lets the shaft go diagonally across the palm to decrease the wrist bend
+/// (web `refineGripTiltForWrist`). The rotation is about the palm normal.
 #[must_use]
 pub fn refine_grip_tilt_with_frame(
     hand: Quat,
@@ -255,9 +177,8 @@ pub fn refine_grip_tilt_with_frame(
     quat_mul(axis_angle(normal, clamped), hand)
 }
 
-/// The signed angle in the palm plane from the hand's long axis to the
-/// forearm: the bend [`refine_grip_tilt_with_frame`] relieves. `None` where
-/// either projection vanishes. It wraps at ±π.
+/// Returns the signed angle in the palm plane from the hand long axis to
+/// the forearm. `None` if a projection is zero. Wraps at ±π.
 #[must_use]
 pub fn grip_tilt_angle(hand: Quat, frame: HandFrame, forearm_dir: Vec3) -> Option<f64> {
     let normal = normalize(quat_rotate(hand, frame.palm_normal));
@@ -272,78 +193,64 @@ pub fn grip_tilt_angle(hand: Quat, frame: HandFrame, forearm_dir: Vec3) -> Optio
     Some(dot(cross(long, forearm), normal).atan2(dot(long, forearm)))
 }
 
-/// Authored rest frame a wrist-budget solve is measured against: the hand's
-/// rest orientation plus its anatomical axes in the forearm-local frame. The
-/// view-model collects these from the athlete it draws (its GLB's rest
-/// transforms and its contract's hand constants).
+/// Rest frame of a wrist-budget solve, in the forearm-local frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WristRest {
-    /// The hand's rest orientation in the forearm-local frame.
+    /// Rest orientation of the hand.
     pub hand_rest: Quat,
-    /// Forearm-local bone axis: twist about it is pronation/supination.
+    /// Bone axis: the twist axis.
     pub bone_axis_local: Vec3,
-    /// Forearm's own long axis (through elbow and wrist).
+    /// Forearm long axis.
     pub forearm_axis_local: Vec3,
-    /// Curl-axis direction: swing about it is flexion/extension.
+    /// Curl axis: the flexion axis.
     pub flex_axis_local: Vec3,
-    /// Remaining swing axis: radial/ulnar deviation.
+    /// Deviation axis.
     pub deviation_axis_local: Vec3,
 }
 
-/// Per-hand wrist metrics after a constrained solve (radians; the web's
-/// wrist metrics, as `docs/source-map.md` names them).
+/// Wrist metrics after a constrained solve (rad).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct WristMetrics {
-    /// Pronation/supination the wrist itself carries relative to rest.
+    /// Wrist twist from rest.
     pub twist: f64,
-    /// Flexion/extension the wrist carries about the curl axis.
+    /// Wrist flexion.
     pub flexion: f64,
-    /// Radial/ulnar deviation the wrist carries.
+    /// Wrist deviation.
     pub deviation: f64,
-    /// Axial rotation redistributed into the forearm this frame.
+    /// Twist that the forearm takes.
     pub forearm_twist: f64,
-    /// Swing the clamp removed (0 while the grip frame is anatomically fine).
+    /// Swing that the clamp removes.
     pub clamped_swing: f64,
-    /// Twist the grip frame demanded *before* the budget clamp. Kept
-    /// alongside the clamped value so a saturating budget can be told apart
-    /// from an upstream frame asking for far more twist than it should: a
-    /// request sitting just past the budget is a tight budget, while 120°
-    /// or a sign flip near the catch is a frame bug the clamp is quietly
-    /// rescuing.
+    /// Twist request before the clamp. A request of 120°, or a sign change
+    /// near the catch, shows a grip-frame defect that the clamp hides.
     pub requested_twist: f64,
 }
 
-/// A constrained wrist solve: the wrist's new local orientation, the forearm
-/// share to post-multiply into the forearm's local orientation (with its
-/// inverse pre-multiplied into the wrist already applied when the swing is
-/// rebuilt, mirroring the web order), and the metrics.
+/// A constrained wrist solve.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WristSolve {
-    /// The hand's constrained local orientation.
+    /// Constrained local orientation of the hand, with the inverse forearm
+    /// rotation applied.
     pub effector: Quat,
-    /// Axial share for the forearm's local orientation (`middle * twist`).
+    /// Axial rotation for the forearm (`middle * twist`).
     pub forearm_twist: Quat,
-    /// Whether a forearm share was applied.
+    /// True if the forearm takes a rotation.
     pub redistributed: bool,
-    /// Post-solve metrics.
+    /// Metrics.
     pub metrics: WristMetrics,
 }
 
-/// Swing–twist wrist budget measured against the authored rest pose (web
+/// Applies the swing-twist wrist budget, measured from rest (web
 /// `constrainWristFrame`).
 ///
-/// The hand's local rotation decomposes about the forearm-local bone axis
-/// into twist (pronation/supination) and swing (flexion/deviation). Twist
-/// beyond the budget rotates the forearm about its own long axis instead —
-/// neither joint moves, so every joint position and the world grip frame
-/// stay exact while the visible twist is shared the way a pronating forearm
-/// shares it. Swing beyond its budget is clamped outright: anatomy wins over
-/// perfect channel alignment. Returns `None` if the solve goes non-finite.
+/// The forearm takes the twist above the budget, about its long axis. No
+/// joint moves, thus the world grip frame stays exact. Swing above its
+/// budget is clamped: anatomy has priority over the channel alignment.
+/// Returns `None` if the result is not finite.
 #[must_use]
 pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest) -> Option<WristSolve> {
-    // Deviation from rest expressed in the forearm frame: current = D · rest.
+    // Deviation from rest in the forearm frame: current = D · rest.
     let delta = quat_mul(effector, quat_inverse(rest.hand_rest));
-    // Signed twist about the bone axis, and the swing left after it.
     let SwingTwist {
         twist: twist_angle,
         swing,
@@ -354,24 +261,21 @@ pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest) -> Option<WristSo
     let excess = twist_angle - kept_twist;
     let redistributed = excess.abs() > 1e-5;
     let forearm_twist = axis_angle(rest.forearm_axis_local, excess);
-    // The forearm's long axis passes through both the elbow and the wrist,
-    // so rotating the forearm about it and counter-rotating the hand keeps
-    // the world grip frame bit-exact.
+    // The forearm long axis goes through the elbow and the wrist. Thus this
+    // rotation pair keeps the world grip frame bit-exact.
     let mut constrained = effector;
     if redistributed {
         constrained = quat_mul(quat_inverse(forearm_twist), effector);
     }
 
-    // Split the swing into flexion about the curl axis and deviation about
-    // the remaining axis; each clamps on its own budget.
     let (flexion, deviation) =
         swing_components(swing, rest.flex_axis_local, rest.deviation_axis_local);
     let kept_flexion = flexion.clamp(-WRIST_FLEXION_BUDGET.0, WRIST_FLEXION_BUDGET.0);
     let kept_deviation = deviation.clamp(-WRIST_DEVIATION_BUDGET.0, WRIST_DEVIATION_BUDGET.0);
     let clamped_swing = (flexion - kept_flexion).hypot(deviation - kept_deviation);
     if clamped_swing > 1e-5 {
-        // Rebuild the in-budget swing and recompose the hand; the recompose
-        // replaces the counter-rotation above, so restore the forearm share.
+        // This replaces the opposite rotation above, thus apply the forearm
+        // rotation again.
         let axis = add_scaled(
             scale(rest.flex_axis_local, kept_flexion),
             rest.deviation_axis_local,
@@ -411,22 +315,17 @@ pub fn constrain_wrist_frame(effector: Quat, rest: &WristRest) -> Option<WristSo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::replay::hand_grip::{
-        hand_channel_centre, hand_curl_axis_thumbward, hand_palm_normal_out,
-    };
+    use crate::replay::hand_grip::test_frame;
     use crate::replay::vector::quat_dot;
 
-    /// Shortest-arc angle between two orientations (three.js `angleTo`).
+    /// Shortest-arc angle between two orientations.
     fn quat_angle(left: Quat, right: Quat) -> f64 {
         2.0 * quat_dot(left, right).abs().clamp(-1.0, 1.0).acos()
     }
 
-    /// Opposite vectors always get a half turn. The athlete's right scull
-    /// hand asks for one on every RowErg frame, and at step 1561 of 2000
-    /// its `dot + 1` was one ULP of 1 with a zero cross product (measured
-    /// 2026-12-02, arm64), which the web's test alone reads as the identity.
-    /// The sweep walks that construction over the oar's yaw range; without
-    /// the cross-product test it fails within the first 100 yaws.
+    /// The right scull hand requests a half turn on each RowErg frame, and
+    /// `dot + 1` can be one ULP of 1 with a zero cross product (arm64).
+    /// Without the cross-product condition this sweep fails.
     #[test]
     fn opposite_unit_vectors_take_a_half_turn_whatever_their_rounding() {
         let opposite = |base: Quat| {
@@ -453,25 +352,26 @@ mod tests {
     }
 
     fn orient() -> Quat {
-        orient_hand_to_grip_channel(
+        orient_hand_with_frame(
             [0.0, 0.0, 0.0, 1.0],
             1.0,
             SCULL_RADIUS,
             shaft(),
             roll(),
             None,
+            test_frame(1.0),
         )
     }
 
     #[test]
     fn curl_axis_lands_on_the_shaft() {
-        let applied = quat_rotate(orient(), hand_curl_axis_thumbward(1.0));
+        let applied = quat_rotate(orient(), test_frame(1.0).thumbward(1.0));
         assert!(dot(applied, shaft()) > 0.9999);
     }
 
     #[test]
     fn channel_sits_on_the_requested_side() {
-        let mut channel = quat_rotate(orient(), hand_channel_centre(SCULL_RADIUS, 1.0));
+        let mut channel = quat_rotate(orient(), test_frame(1.0).channel_centre(SCULL_RADIUS));
         let shaft_dir = shaft();
         channel = normalize(add_scaled(channel, shaft_dir, -dot(channel, shaft_dir)));
         let mut reference = roll();
@@ -482,13 +382,14 @@ mod tests {
     #[test]
     fn equipment_roll_cancels_about_the_shaft() {
         let squared = orient();
-        let feathered = orient_hand_to_grip_channel(
+        let feathered = orient_hand_with_frame(
             axis_angle(shaft(), 0.72),
             1.0,
             SCULL_RADIUS,
             shaft(),
             roll(),
             None,
+            test_frame(1.0),
         );
         assert!(quat_dot(squared, feathered).abs() > 1.0 - 1e-9);
     }
@@ -501,21 +402,22 @@ mod tests {
 
     #[test]
     fn opposite_roll_keeps_shaft_alignment() {
-        let aligned = quat_from_unit_vectors(hand_curl_axis_thumbward(1.0), shaft());
-        let mut channel = quat_rotate(aligned, hand_channel_centre(SCULL_RADIUS, 1.0));
+        let aligned = quat_from_unit_vectors(test_frame(1.0).thumbward(1.0), shaft());
+        let mut channel = quat_rotate(aligned, test_frame(1.0).channel_centre(SCULL_RADIUS));
         let shaft_dir = shaft();
         channel = normalize(add_scaled(channel, shaft_dir, -dot(channel, shaft_dir)));
         let opposite = scale(channel, -1.0);
-        let solved = orient_hand_to_grip_channel(
+        let solved = orient_hand_with_frame(
             [0.0, 0.0, 0.0, 1.0],
             1.0,
             SCULL_RADIUS,
             shaft_dir,
             opposite,
             None,
+            test_frame(1.0),
         );
-        let applied_axis = quat_rotate(solved, hand_curl_axis_thumbward(1.0));
-        let mut applied_channel = quat_rotate(solved, hand_channel_centre(SCULL_RADIUS, 1.0));
+        let applied_axis = quat_rotate(solved, test_frame(1.0).thumbward(1.0));
+        let mut applied_channel = quat_rotate(solved, test_frame(1.0).channel_centre(SCULL_RADIUS));
         applied_channel = normalize(add_scaled(
             applied_channel,
             shaft_dir,
@@ -528,35 +430,41 @@ mod tests {
     #[test]
     fn spin_relief_is_bounded_and_keeps_the_axis() {
         let shaft_dir = [0.0, 0.0, 1.0];
-        let before = orient_hand_to_grip_channel(
+        let before = orient_hand_with_frame(
             [0.0, 0.0, 0.0, 1.0],
             1.0,
             SCULL_RADIUS,
             shaft_dir,
             [0.0, -1.0, 0.0],
             None,
+            test_frame(1.0),
         );
-        let after = refine_grip_spin_for_wrist(before, 1.0, shaft_dir, [0.0, 1.0, 0.0], 0.2);
+        let after = refine_grip_spin_with_axis(
+            before,
+            test_frame(1.0).long_axis,
+            shaft_dir,
+            [0.0, 1.0, 0.0],
+            0.2,
+        );
         let rotation = quat_angle(before, after);
         assert!(rotation > 0.0);
         assert!(rotation <= 0.2 + 1e-9);
-        let axis = quat_rotate(after, hand_curl_axis_thumbward(1.0));
+        let axis = quat_rotate(after, test_frame(1.0).thumbward(1.0));
         assert!(dot(axis, shaft_dir) > 0.9999);
     }
 
-    /// The spin angle is what the relief spends: spending all of it leaves
-    /// none, and with no projection across the shaft there is no angle.
     #[test]
     fn the_spin_angle_is_what_the_relief_spends() {
         let shaft_dir = [0.0, 0.0, 1.0];
-        let long_axis = HandFrame::legacy(1.0).long_axis;
-        let before = orient_hand_to_grip_channel(
+        let long_axis = test_frame(1.0).long_axis;
+        let before = orient_hand_with_frame(
             [0.0, 0.0, 0.0, 1.0],
             1.0,
             SCULL_RADIUS,
             shaft_dir,
             [0.0, -1.0, 0.0],
             None,
+            test_frame(1.0),
         );
         let forearm = normalize([0.3, 1.0, 0.2]);
         let angle = grip_spin_angle(before, long_axis, shaft_dir, forearm).expect("angle");
@@ -569,13 +477,19 @@ mod tests {
 
     #[test]
     fn tilt_relief_preserves_palm_facing() {
-        let before = hand_palm_normal_out(1.0);
-        let solved =
-            refine_grip_tilt_for_wrist([0.0, 0.0, 0.0, 1.0], 1.0, [0.0, 1.0, 0.0], 0.0, 0.3, 1.0);
+        let before = test_frame(1.0).palm_normal;
+        let solved = refine_grip_tilt_with_frame(
+            [0.0, 0.0, 0.0, 1.0],
+            test_frame(1.0),
+            [0.0, 1.0, 0.0],
+            0.0,
+            0.3,
+            1.0,
+        );
         assert!(quat_angle(solved, [0.0, 0.0, 0.0, 1.0]) > 0.0);
-        let after = quat_rotate(solved, hand_palm_normal_out(1.0));
-        // Bound the cosine shortfall, not the acos angle: acos amplifies
-        // 1-ULP rotation noise near 1 into ~1e-8 rad of apparent turn.
+        let after = quat_rotate(solved, test_frame(1.0).palm_normal);
+        // Limit the cosine, not the `acos` angle: near 1, `acos` makes 1-ULP
+        // noise into approximately 1e-8 rad.
         assert!(dot(before, after) > 1.0 - 1e-12);
     }
 
@@ -591,8 +505,7 @@ mod tests {
 
     #[test]
     fn twist_beyond_budget_moves_into_the_forearm() {
-        // 100° of twist about the bone axis: the wrist keeps 75°, the
-        // forearm carries 25°.
+        // 100° of twist: the wrist keeps 75°, the forearm takes 25°.
         let rest = rest_frame();
         let effector = axis_angle([0.0, 1.0, 0.0], 100.0 * std::f64::consts::PI / 180.0);
         let solved = constrain_wrist_frame(effector, &rest).expect("finite");
@@ -615,8 +528,8 @@ mod tests {
 
     #[test]
     fn swing_beyond_budget_clamps_on_its_own_axis() {
-        // 170° of pure flexion: kept at the 150° budget with the excess
-        // reported, while a healthy 55° grip extension is never touched.
+        // 170° of flexion clamps to the 150° budget. A 55° grip extension does
+        // not change.
         let rest = rest_frame();
         let over = axis_angle([1.0, 0.0, 0.0], 170.0 * std::f64::consts::PI / 180.0);
         let solved = constrain_wrist_frame(over, &rest).expect("finite");

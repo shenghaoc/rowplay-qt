@@ -1,22 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Live-mode poll: page-1 only over the existing Concept2 client and cache.
+//! The live-mode poll: page 1 only.
 //!
-//! A live poll must **never** set or clear [`WorkoutCache::set_fully_synced`]:
-//! that flag means "every page back to the beginning has been fetched." Page-1
-//! polling is not a full history walk. Getting this wrong in the setting
-//! direction permanently loses older history on the next incremental sync;
-//! wrong in the clearing direction re-downloads everything on every restart.
-//! The poll never writes it, not even to put back a value it read earlier: a
-//! sync may run alongside it and clears the checkpoint when it starts (issue
-//! #197), and restoring the poll's earlier reading would mark that unfinished
-//! sync complete. The tests compare the flag before and after each poll.
+//! A live poll must not write [`WorkoutCache::set_fully_synced`], also not a
+//! value that it read. A sync can run at the same time and clears the
+//! checkpoint at its start. A wrong `true` makes the next incremental sync
+//! lose older history. A wrong `false` makes each restart download all data
+//! again.
 //!
-//! "New" is identified by result **id**, not by count or position (web
-//! `knownIds`).
+//! The result id identifies a new workout, not the count or the position.
 //!
-//! A poll is cancellable like the sync: a log out sets the flag
-//! ([`crate::account`]), and the poll stops before its next detail request,
-//! keeping what it had saved.
+//! A log out sets the cancel flag ([`crate::account`]). The poll then stops
+//! before its next detail request and keeps the saved data.
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,60 +21,54 @@ use crate::concept2::{Concept2Client, Concept2Error};
 use crate::logging::logger;
 use crate::workout_cache::WorkoutCache;
 
-/// Outcome of one live poll against page 1.
+/// The result of one live poll of page 1.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LivePollResult {
-    /// Summaries returned by page 1.
+    /// Summaries on page 1.
     pub fetched_count: usize,
-    /// Details newly written to the cache.
+    /// Details written to the cache.
     pub saved_count: usize,
-    /// Page-1 ids already present in the cache (or already known).
+    /// Page-1 ids that were known.
     pub skipped_count: usize,
-    /// Ids that were unknown before this poll and were saved.
+    /// Ids that this poll saved.
     pub new_ids: Vec<i64>,
-    /// Whether the cancel flag stopped the poll before every unknown id was
-    /// imported. What it saved stays, and the next poll imports the rest.
+    /// `true` if the cancel flag stopped the poll. The next poll imports the
+    /// remaining ids.
     pub cancelled: bool,
 }
 
-/// Typed live-poll failures the UI can branch on (auth, rate limit, other).
+/// Live-poll failures.
 #[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
 pub enum LivePollError {
-    /// Token rejected (401/403) — live mode must stop and surface signed-out.
+    /// Concept2 rejected the token (401 or 403). Live mode must stop.
     #[error("Concept2 rejected the token")]
     Unauthorized,
-    /// Rate limited (429).
+    /// Rate limit (429).
     #[error("Concept2 rate limit reached")]
     RateLimited {
-        /// Seconds from `Retry-After`, when present.
+        /// Seconds from `Retry-After`, if present.
         retry_after_secs: Option<u64>,
     },
-    /// Demo / stub path has no mock workout generator yet.
+    /// The demo path has no mock workout generator.
     #[error("live poll not implemented")]
     NotImplemented,
-    /// Cache I/O failure.
+    /// A cache I/O failure.
     #[error("live poll cache failed: {0}")]
     Cache(String),
-    /// Any other client / transport failure.
+    /// A different client or transport failure.
     #[error("live poll failed: {0}")]
     Client(String),
 }
 
-/// Page size the live poll asks for (web `listRecentWorkouts(25)`).
+/// The page size of the live poll.
 pub const LIVE_PER_PAGE: u32 = 25;
 
-/// Fetch the newest results page, import unknown ids by id, leave the
-/// full-history checkpoint untouched.
+/// Fetches the newest results page and imports the unknown ids. Does not
+/// change the full-history checkpoint.
 ///
-/// `cancel` is checked before each detail request; once it is set the poll
-/// stops there and returns what it saved, marked
-/// [`LivePollResult::cancelled`].
-///
-/// `known_ids` is the set of result ids the session already treats as seen
-/// (typically the library plus any ids discovered earlier in this live
-/// session). Ids already in the cache via [`WorkoutCache::list_workouts`]
-/// are also treated as known — a corrected older result with the same id is
-/// not "new."
+/// The poll reads `cancel` before each detail request. `known_ids` holds the
+/// ids that the session knows. The ids in the cache are also known, thus a
+/// corrected result with the same id is not new.
 pub fn poll_recent(
     client: &dyn Concept2Client,
     cache: &dyn WorkoutCache,
@@ -89,9 +77,9 @@ pub fn poll_recent(
 ) -> Result<LivePollResult, LivePollError> {
     let log = logger("live-poll");
 
-    cache.migrate().map_err(|error| {
+    cache.create_schema().map_err(|error| {
         let message = redact(&error.to_string());
-        log.warn("cache migration failed", &[&message]);
+        log.warn("cache schema creation failed", &[&message]);
         LivePollError::Cache(message)
     })?;
 
@@ -131,8 +119,8 @@ pub fn poll_recent(
                     result.new_ids.push(id);
                 }
                 Err(error) => {
-                    // No result id: it names one of the athlete's logbook
-                    // entries (issue #172's audit).
+                    // Do not log the result id. It names a logbook entry of
+                    // the athlete.
                     let message = redact(&error.to_string());
                     log.warn("cache save failed", &[&message]);
                     return Err(LivePollError::Cache(message));
@@ -162,8 +150,7 @@ fn map_client_error(
     }
 }
 
-/// Assert the live-poll checkpoint invariant directly (for tests and the
-/// bite self-test).
+/// Returns `true` if the checkpoint did not change.
 #[must_use]
 pub fn checkpoint_untouched(before: bool, after: bool) -> bool {
     before == after
@@ -188,7 +175,6 @@ mod tests {
         }
     }
 
-    /// Scripted client for the live-poll fake-API matrix.
     struct ScriptedClient {
         list: Mutex<Vec<Result<ResultsPage, Concept2Error>>>,
         details: BTreeMap<i64, WorkoutDetail>,
@@ -344,7 +330,6 @@ mod tests {
             after_ids, before_ids,
             "200 with no new ids must add nothing"
         );
-        // No detail fetches when everything is known.
         assert_eq!(client.calls(), vec!["list:1:25"]);
     }
 
@@ -375,7 +360,6 @@ mod tests {
         assert!(ids.contains(&99));
         assert!(ids.contains(&1));
 
-        // Second identical poll adds nothing.
         let known = BTreeSet::from([99, 1]);
         let again = poll_recent(&client, &cache, &known, &not_cancelled()).unwrap();
         assert!(again.new_ids.is_empty());
@@ -384,8 +368,6 @@ mod tests {
         assert_eq!(cache.list_workouts().unwrap().len(), 2);
     }
 
-    /// A log out sets the lease's cancel flag: a poll that sees it set
-    /// requests no detail and saves nothing, and says it was cancelled.
     #[test]
     fn a_cancelled_poll_requests_no_detail() {
         let cache = InMemoryWorkoutCache::default();
@@ -400,12 +382,9 @@ mod tests {
         assert!(cache.list_workouts().unwrap().is_empty());
     }
 
-    /// Cancelled mid-way, a poll stops before its next detail request and
-    /// keeps what it saved; the next poll imports the rest.
     #[test]
     fn a_poll_cancelled_mid_way_keeps_what_it_saved() {
-        /// Sets the flag once the first detail has been served, as a log out
-        /// arriving during the poll would.
+        /// Sets the flag after the first detail, as a log out during the poll does.
         struct CancelAfterFirstDetail<'a> {
             inner: ScriptedClient,
             cancel: &'a AtomicBool,
@@ -455,8 +434,8 @@ mod tests {
 
     #[test]
     fn corrected_older_result_same_id_is_not_new() {
-        // A corrected/deleted logbook row can change the page count without
-        // introducing a new id. Count-based checks would mis-fire; id wins.
+        // A corrected or deleted logbook row can change the page count
+        // without a new id. Thus the poll compares ids, not counts.
         let cache = InMemoryWorkoutCache::default();
         let mut corrected = detail(7, "2026-01-01 10:00:00");
         corrected.workout.distance = 2500.0; // "correction"
@@ -529,10 +508,8 @@ mod tests {
         assert_eq!(cache.is_fully_synced().unwrap(), before);
     }
 
-    /// A sync may start while a poll is in flight (live mode does not block
-    /// syncing), and a sync clears the checkpoint when it starts (issue
-    /// #197). The poll must leave that write alone: putting its own earlier
-    /// reading back would mark an unfinished sync complete.
+    /// A sync can start during a poll and clears the checkpoint. The poll
+    /// must not write its earlier value back.
     #[test]
     fn a_sync_starting_mid_poll_keeps_the_checkpoint_it_cleared() {
         struct SyncStartsMidPoll {
@@ -540,12 +517,12 @@ mod tests {
         }
 
         impl WorkoutCache for SyncStartsMidPoll {
-            fn migrate(&self) -> Result<(), CacheError> {
-                self.inner.migrate()
+            fn create_schema(&self) -> Result<(), CacheError> {
+                self.inner.create_schema()
             }
 
             fn list_workouts(&self) -> Result<Vec<Workout>, CacheError> {
-                // The sync's first write, between the poll's two cache reads.
+                // The first write of the sync, between the two cache reads of the poll.
                 self.inner.set_fully_synced(false)?;
                 self.inner.list_workouts()
             }
@@ -593,10 +570,10 @@ mod tests {
         assert_eq!(client.calls(), vec!["list:1:25"]);
     }
 
-    /// Prove each Task-4 poll assertion bites when the covered behaviour is broken.
+    /// Each poll assertion fails when the behaviour that it covers is wrong.
     #[test]
-    fn task4_poll_assertions_bite_when_broken() {
-        // 200 no-new: fully_synced must stay put.
+    fn poll_assertions_fail_when_the_poll_is_broken() {
+        // No new id: `fully_synced` must not change.
         let caught = std::panic::catch_unwind(|| {
             assert!(
                 checkpoint_untouched(true, false),
@@ -605,7 +582,7 @@ mod tests {
         });
         assert!(caught.is_err(), "flipped fully_synced must fail");
 
-        // 200 one-new: second poll must not re-import.
+        // One new id: the second poll must not import it again.
         let cache = InMemoryWorkoutCache::default();
         let old = detail(1, "2026-01-01 10:00:00");
         cache.save_details(std::slice::from_ref(&old)).unwrap();
@@ -625,7 +602,7 @@ mod tests {
         });
         assert!(caught.is_err(), "second identical poll must add nothing");
 
-        // Corrected older id must not double-import.
+        // A corrected older id must not import again.
         let caught = std::panic::catch_unwind(|| {
             let cache = InMemoryWorkoutCache::default();
             cache
@@ -666,7 +643,7 @@ mod tests {
         });
         assert!(caught.is_err(), "403 must map to Unauthorized");
 
-        // 429 Retry-After value.
+        // 429 gives the `Retry-After` value.
         let caught = std::panic::catch_unwind(|| {
             let cache = InMemoryWorkoutCache::default();
             let client = ScriptedClient::new(

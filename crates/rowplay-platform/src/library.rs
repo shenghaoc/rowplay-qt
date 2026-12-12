@@ -1,38 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Workout library loading: cache → demo → empty (Studio `WorkoutLibraryLoader`).
+//! Loads the workout library from the cache, then demo data, then nothing.
 
 use rowplay_core::demo::demo_details;
 use rowplay_core::models::WorkoutDetail;
 
 use crate::workout_cache::{CacheError, WorkoutCache};
 
-/// Which data source the library loaded from.
+/// The data source of the library.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WorkoutLibrarySource {
-    /// The persistent cache, holding at least one workout.
+    /// The cache.
     Cache,
-    /// Deterministic demo fixtures.
+    /// The demo fixtures.
     Demo,
-    /// Nothing: the cache is empty and demo mode is off.
+    /// No data.
     Empty,
 }
 
-/// An immutable snapshot of loaded workout details.
+/// A snapshot of the loaded workout details.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkoutLibrarySnapshot {
-    /// Loaded details, newest first.
+    /// Details, newest first.
     pub details: Vec<WorkoutDetail>,
-    /// Where they came from.
+    /// Source of the details.
     pub source: WorkoutLibrarySource,
 }
 
-/// Load workouts from the cache, falling back to demo data or an empty
-/// library. Cache failures propagate; they never silently become demo data.
+/// Loads the library. An empty cache gives demo data or an empty library.
+/// Cache failures propagate.
 pub fn load_library(
     cache: &dyn WorkoutCache,
     demo_mode_enabled: bool,
 ) -> Result<WorkoutLibrarySnapshot, CacheError> {
-    cache.migrate()?;
+    cache.create_schema()?;
     let workouts = cache.list_workouts()?;
     if !workouts.is_empty() {
         let ids: Vec<i64> = workouts.iter().map(|w| w.id).collect();
@@ -75,7 +75,7 @@ mod tests {
         let snapshot = load_library(&cache, true).unwrap();
         assert_eq!(snapshot.source, WorkoutLibrarySource::Demo);
         assert_eq!(snapshot.details.len(), 17);
-        assert!(cache.is_migrated());
+        assert!(cache.has_schema());
     }
 
     #[test]
@@ -98,11 +98,11 @@ mod tests {
     #[test]
     fn cache_errors_propagate_instead_of_falling_back() {
         let cache = FailingWorkoutCache {
-            error: CacheError::Migration("bad schema".into()),
+            error: CacheError::Schema("bad schema".into()),
         };
         assert_eq!(
             load_library(&cache, true).unwrap_err(),
-            CacheError::Migration("bad schema".into())
+            CacheError::Schema("bad schema".into())
         );
     }
 }

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The cache the app falls back to when its database cannot be opened at
-//! start-up.
+//! The in-memory cache for a database that does not open at start-up.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -9,27 +8,22 @@ use rowplay_core::models::{Workout, WorkoutDetail};
 
 use super::{CacheError, InMemoryWorkoutCache, SummaryStamp, WorkoutCache};
 
-/// Opens the database a [`FallbackWorkoutCache`] stands in for.
 type OpenDatabase = dyn Fn() -> Result<Box<dyn WorkoutCache>, CacheError> + Send + Sync;
 
-/// An in-memory stand-in for a database that could not be opened.
+/// An in-memory cache that replaces a database that did not open.
 ///
-/// It keeps what this run syncs in memory, like [`InMemoryWorkoutCache`],
-/// which it delegates to. What it cannot see is the database file it stands
-/// in for, which may still hold an earlier run's workouts. So
-/// [`WorkoutCache::clear`], the sign-out's delete ([`crate::account`]),
-/// opens that database again and empties it before the memory. If the
-/// database still cannot be opened, or emptying it fails, the clear fails
-/// and deletes nothing: a log out then keeps the token and reports the
-/// failure, never a delete that left the file behind (issue #77).
+/// The database file can hold workouts of an earlier run. Thus
+/// [`WorkoutCache::clear`] empties that database before the memory. If the
+/// database does not open or the delete fails, the clear fails and deletes
+/// nothing.
 pub struct FallbackWorkoutCache {
     memory: InMemoryWorkoutCache,
     open_database: Box<OpenDatabase>,
 }
 
 impl FallbackWorkoutCache {
-    /// An empty in-memory cache standing in for the database that
-    /// `open_database` opens.
+    /// Makes an empty cache. `open_database` opens the database that it
+    /// replaces.
     #[must_use]
     pub fn new(
         open_database: impl Fn() -> Result<Box<dyn WorkoutCache>, CacheError> + Send + Sync + 'static,
@@ -51,8 +45,8 @@ impl fmt::Debug for FallbackWorkoutCache {
 }
 
 impl WorkoutCache for FallbackWorkoutCache {
-    fn migrate(&self) -> Result<(), CacheError> {
-        self.memory.migrate()
+    fn create_schema(&self) -> Result<(), CacheError> {
+        self.memory.create_schema()
     }
 
     fn list_workouts(&self) -> Result<Vec<Workout>, CacheError> {
@@ -67,12 +61,9 @@ impl WorkoutCache for FallbackWorkoutCache {
         self.memory.save_details(details)
     }
 
-    /// Empties the database it stands in for, then the memory; the counts
-    /// add up. The database goes first: if it cannot be opened or emptied,
-    /// the memory keeps its rows and nothing was deleted.
     fn clear(&self) -> Result<usize, CacheError> {
         let database = (self.open_database)()?;
-        database.migrate()?;
+        database.create_schema()?;
         let removed_from_database = database.clear()?;
         let removed_from_memory = self.memory.clear()?;
         Ok(removed_from_database + removed_from_memory)
@@ -104,15 +95,13 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = dir.path().join("workouts.sqlite");
         let database = SqliteWorkoutCache::open(&path).expect("open");
-        database.migrate().expect("migrate");
+        database.create_schema().expect("create_schema");
         database
             .save_details(&demo_details()[..count])
             .expect("seed the database");
         (dir, path)
     }
 
-    /// The sign-out's delete reaches the file the fallback stands in for:
-    /// an earlier run's workouts there go with this run's in memory.
     #[test]
     fn clearing_empties_the_database_it_stands_in_for_and_the_memory() {
         let (_dir, path) = database_with_workouts(3);
@@ -134,8 +123,6 @@ mod tests {
         );
     }
 
-    /// A database that still cannot be opened fails the clear before the
-    /// memory is touched, so nothing is deleted.
     #[test]
     fn a_database_that_still_cannot_be_opened_deletes_nothing() {
         let cache = FallbackWorkoutCache::new(|| Err(CacheError::Open("permission denied".into())));
@@ -148,12 +135,10 @@ mod tests {
         assert_eq!(cache.list_workouts().unwrap().len(), 2);
     }
 
-    /// Everything but the clear is the memory's: what this run syncs is
-    /// read back from memory, and the file is not opened for it.
     #[test]
     fn reads_and_writes_stay_in_memory() {
         let cache = FallbackWorkoutCache::new(|| panic!("only a clear opens the database"));
-        cache.migrate().unwrap();
+        cache.create_schema().unwrap();
         cache.save_details(&demo_details()[..1]).unwrap();
         let id = demo_details()[0].id();
         assert_eq!(cache.list_workouts().unwrap().len(), 1);

@@ -1,28 +1,25 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
 ;
-; Inno Setup script for the Windows x64 installer (Phase 9, ADR 0012).
-; Compiled by tools/package/windows.ps1 with:
+; Inno Setup script for the Windows x64 installer (ADR 0012).
+; tools/package/windows.ps1 compiles it with:
 ;   ISCC.exe /DAppVersion=<cargo version> /DStageDir=<staged tree> /DOutDir=<dist>
 ;            /DCrtDlls=<app-local VC++ runtime DLLs, ;-separated> rowplay-qt.iss
-; The staging tree holds rowplay-qt.exe plus everything windeployqt put next
-; to it (Qt DLLs, plugins, QML modules, dxcompiler.dll and dxil.dll) and the
-; app-local VC++ runtime DLLs windows.ps1 copied there. The portable zip is
-; packed from the same tree, so both packages hold the same files.
+; The staged tree contains rowplay-qt.exe, the files from windeployqt (Qt
+; DLLs, plugins, QML modules, dxcompiler.dll and dxil.dll) and the app-local
+; VC++ runtime DLLs. The portable zip contains the same tree.
 ;
-; A per-user install: %LOCALAPPDATA%\Programs\rowplay-qt, the uninstall entry
-; under HKCU, a Start-menu shortcut, and never an elevation prompt. The VC++
-; runtime is app-local, so nothing machine-wide is installed; it is refreshed
-; with each release, not by Windows Update (ADR 0012).
+; The install is for one user: %LOCALAPPDATA%\Programs\rowplay-qt, the
+; uninstall entry in HKCU and a Start-menu shortcut. It does not ask for
+; elevation. The VC++ runtime is app-local, thus each release updates it and
+; Windows Update does not (ADR 0012).
 
 #ifndef AppVersion
   #error Pass /DAppVersion=x.y.z /DStageDir=<dir> /DOutDir=<dir> (tools/package/windows.ps1 does)
 #endif
-; The Rust and Qt binaries link the VC++ runtime dynamically, and nothing here
-; installs it machine-wide, so an installer without the app-local copy would
-; install an app that does not start on a machine without the runtime.
-; windows.ps1 refuses to package then, and passes the DLLs it staged (the ones
-; dumpbin found imported) as /DCrtDlls=a.dll;b.dll;... Every one of them must
-; be in StageDir; a hand-run ISCC has to pass the same list.
+; The Rust and Qt binaries link the VC++ runtime dynamically. Without the
+; app-local copy the app does not start on a machine without the runtime.
+; windows.ps1 passes the DLLs that dumpbin found as /DCrtDlls=a.dll;b.dll;...
+; Each DLL must be in StageDir. If you run ISCC by hand, pass the same list.
 #ifndef CrtDlls
   #error Pass /DCrtDlls=<the app-local VC++ runtime DLLs, ;-separated> (tools/package/windows.ps1 does)
 #endif
@@ -44,8 +41,8 @@
 #endif
 
 [Setup]
-; Fixed per application, never per version: it is how Windows tells an
-; upgrade from a second program. Generated once with uuidgen.
+; One value for the application, the same for all versions. Windows uses it
+; to identify the program. uuidgen made it.
 AppId={{EAABF5B7-1D6F-40A2-A67F-B66FCFB1F775}
 AppName=rowplay
 AppVersion={#AppVersion}
@@ -68,7 +65,7 @@ Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Per-user only: no elevation, and no dialog offering it.
+; For one user only: no elevation, and no dialog that offers it.
 PrivilegesRequired=lowest
 WizardStyle=modern
 
@@ -77,11 +74,6 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-
-[InstallDelete]
-; A 0.1.0 installer built in a Visual Studio developer prompt (#83's local
-; one) copied the redistributable into {app}; an upgrade drops it.
-Type: files; Name: "{app}\vc_redist.x64.exe"
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

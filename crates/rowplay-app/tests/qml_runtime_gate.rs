@@ -1879,8 +1879,8 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
 fn read_walk_cache(path: &Path) -> Result<(usize, bool), String> {
     let cache = SqliteWorkoutCache::open(path).map_err(|error| format!("open: {error}"))?;
     cache
-        .migrate()
-        .map_err(|error| format!("migrate: {error}"))?;
+        .create_schema()
+        .map_err(|error| format!("create_schema: {error}"))?;
     let workouts = cache
         .list_workouts()
         .map_err(|error| format!("list the workouts: {error}"))?
