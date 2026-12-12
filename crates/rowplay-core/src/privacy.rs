@@ -98,8 +98,9 @@ pub(crate) fn format_privacy_safe_log_message(message: &str, args: &[&dyn Displa
     parts.join(" ")
 }
 
-/// The severity of a log line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// The severity of a log line. `<&str>::from` gives the label in upper case.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::IntoStaticStr)]
+#[strum(serialize_all = "UPPERCASE")]
 pub enum LogLevel {
     /// An expected event.
     Info,
@@ -107,18 +108,6 @@ pub enum LogLevel {
     Warn,
     /// A failure.
     Error,
-}
-
-impl LogLevel {
-    /// Returns the label in upper case.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            LogLevel::Info => "INFO",
-            LogLevel::Warn => "WARN",
-            LogLevel::Error => "ERROR",
-        }
-    }
 }
 
 /// The destination of redacted log lines.

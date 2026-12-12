@@ -31,6 +31,8 @@ serde_json.workspace = true
 chrono.workspace = true
 # Decodes the PPM of each gate capture (`capture_check`, tests/common).
 image.workspace = true
+# The variant tables of the material roles and the languages.
+strum.workspace = true
 
 [dev-dependencies]
 # SHA-256 for the hash pins of the vendored assets (tests/asset_hashes.rs).
@@ -48,6 +50,8 @@ url.workspace = true
 rowplay-core.workspace = true
 rowplay-viewmodel.workspace = true
 serde_json.workspace = true
+# The variant tables of the sports and the outfit regions.
+strum.workspace = true
 
 # The second pin of the CXX ABI: cxx-gen 0.7.N for cxx 1.0.N. No code uses
 # the crate. `cfg(false)` makes it only a limit on the resolver (Cargo's

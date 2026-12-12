@@ -34,6 +34,7 @@ use super::grip::{
 use super::grip::{PolePivot, ski_pole_pivot};
 use super::grip_surface::GripSurfaces;
 use super::stroke_clip::StrokeClips;
+use strum::VariantArray as _;
 
 mod deformation;
 mod stroke;
@@ -130,7 +131,7 @@ pub fn skin_locals(athlete: &Athlete, posed: &BodyPosed, grips: &[GripTable]) ->
             rotation: joint.rotation,
         })
         .collect();
-    for role in BoneRole::ALL {
+    for &role in BoneRole::VARIANTS {
         locals[athlete.joint(role)] = posed.locals[role.index()];
     }
     for (helper, rotation) in grips.iter().flat_map(|grip| grip.poses.iter()) {
@@ -188,7 +189,7 @@ pub struct Deformation {
 /// The posed skeleton of one step.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BodyPosed {
-    /// Bone transforms in [`BoneRole::ALL`] order.
+    /// Bone transforms in [`BoneRole::VARIANTS`] order.
     pub locals: [JointPose; BONES],
     /// The deformation block.
     pub deformation: Deformation,
@@ -364,7 +365,7 @@ impl BodySolver {
     /// or a reference stroke out of range.
     pub fn new(athlete: &Athlete, grips: GripSurfaces) -> Result<Self, BodyError> {
         let mut rest = [JointPose::REST; BONES];
-        for role in BoneRole::ALL {
+        for &role in BoneRole::VARIANTS {
             let joint = athlete
                 .joints
                 .get(athlete.joint(role))
@@ -383,7 +384,7 @@ impl BodySolver {
             rotation: [IDENTITY; BONES],
             local: [IDENTITY; BONES],
         };
-        for role in BoneRole::ALL {
+        for &role in BoneRole::VARIANTS {
             let world = role.parent().map_or(rest[role.index()].rotation, |parent| {
                 quat_mul(
                     rest_work.rotation[parent.index()],
@@ -705,7 +706,7 @@ impl BodySolver {
 
     fn locals(&self, work: &Work) -> [JointPose; BONES] {
         let mut locals = self.rest;
-        for role in BoneRole::ALL {
+        for &role in BoneRole::VARIANTS {
             let local = &mut locals[role.index()];
             local.rotation = quat_normalize_or_identity(work.local[role.index()]);
             if role == BoneRole::Hips {

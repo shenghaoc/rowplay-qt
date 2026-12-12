@@ -10,6 +10,8 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
+# Derives the variant tables and string ids of the enums (ADR 0007).
+strum.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -23,6 +23,8 @@ tempfile.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+# The sport table of the round-trip test (`Sport::VARIANTS`).
+strum.workspace = true
 
 [lints]
 workspace = true

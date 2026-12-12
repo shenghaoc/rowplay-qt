@@ -179,7 +179,7 @@ impl AppSink {
     fn emit(&self, level: LogLevel, category: &str, message: &str, echo: bool) {
         let message = scrub_home(message, self.home());
         if echo {
-            eprintln!("[{}] [{category}] {message}", level.as_str());
+            eprintln!("[{}] [{category}] {message}", <&str>::from(level));
         }
         if let Some(file) = self.file.get() {
             let line = format_line(&Utc::now(), level, category, &message);
@@ -271,7 +271,7 @@ fn format_line(
     format!(
         "{} [{}] [{category}] {message}",
         now.to_rfc3339_opts(SecondsFormat::Millis, true),
-        level.as_str()
+        <&str>::from(level)
     )
 }
 

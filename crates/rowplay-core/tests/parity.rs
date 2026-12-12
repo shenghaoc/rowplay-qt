@@ -224,7 +224,7 @@ fn concept2_mapper_matches_fixture_expectations() {
         let result = &expected["result"];
 
         assert_eq!(
-            mapped.workout.sport.as_str(),
+            <&str>::from(mapped.workout.sport),
             result["sport"].as_str().expect(name),
             "{name}: sport"
         );
@@ -764,7 +764,7 @@ fn rival_sources_parity() {
         rowplay_fixtures::load_json("replay-rival-sources-parity.json").expect("fixture");
 
     for case in &fixture.constant_pace {
-        let sport = Sport::parse(&case.sport).unwrap_or(Sport::Rower);
+        let sport = case.sport.parse::<Sport>().ok().unwrap_or(Sport::Rower);
         let strokes = constant_pace_strokes(case.pace_per_500m, case.total_distance, sport);
         assert_eq!(strokes.len(), case.expected_stroke_count, "{}", case.label);
         if case.expected_stroke_count == 2 {

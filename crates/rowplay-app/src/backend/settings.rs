@@ -25,6 +25,7 @@ use rowplay_viewmodel::settings::{Language, timezone_matches, timezone_options, 
 use crate::backend::capture_check::{self, CaptureCheck, Rect, Refusal, Rgb, parse_ppm};
 use crate::backend::gate::{self, GateProfile, GateWalk};
 use crate::backend::{AppState, trace};
+use strum::VariantArray as _;
 
 /// The ids of the replay quality tiers, in the order of the stored index
 /// `replay_quality` (0 Low, 1 Medium, 2 High, 3 Ultra). `SettingsScreen.qml`
@@ -107,7 +108,7 @@ impl Default for SettingsBackend {
         let state = AppState::get();
         let prefs = state.prefs();
 
-        let languages = Language::all();
+        let languages = Language::VARIANTS;
         let language = Language::from_preference(prefs.language.as_deref());
         let language_index = languages
             .iter()
@@ -167,8 +168,11 @@ impl Default for SettingsBackend {
             reduce_replay_motion: prefs.reduce_replay_motion,
             distance_unit_index: unit_index,
             language_index,
-            language_code: language.as_str().to_owned(),
-            language_codes: languages.iter().map(|l| l.as_str().to_owned()).collect(),
+            language_code: <&str>::from(language).to_owned(),
+            language_codes: languages
+                .iter()
+                .map(|l| <&str>::from(l).to_owned())
+                .collect(),
             language_names: languages.iter().map(|l| l.endonym().to_owned()).collect(),
             unit_labels: unit_options()
                 .iter()
@@ -368,11 +372,11 @@ impl SettingsBackend {
 
     #[qslot]
     fn set_language_index(&mut self, index: i32) {
-        let languages = Language::all();
+        let languages = Language::VARIANTS;
         let Some(language) = languages.get(index as usize) else {
             return;
         };
-        let code = language.as_str();
+        let code = <&str>::from(language);
         self.apply(|prefs| prefs.language = Some(code.to_owned()));
         self.language_index = index;
         code.clone_into(&mut self.language_code);
