@@ -34,15 +34,15 @@ const CHILD_INPUT: &str = "ROWPLAY_QUICK_TEST_INPUT";
 /// Runs the `tst_*.qml` files of `folder` as tests, with libtest's command
 /// line (test name filters, `--exact`, `--list`, `--test-threads`).
 ///
-/// Each test has the name of its file without `.qml`. In the new process
-/// of a test, `set_up` runs before Qt Quick Test: it registers the QML
-/// types and the resources. Qt Test's report goes to the output of the
-/// test.
+/// Each test has the name of its file without `.qml`. The new process of a
+/// test has the environment variables of `env` too. In that process,
+/// `set_up` runs before Qt Quick Test: it registers the QML types and the
+/// resources. Qt Test's report goes to the output of the test.
 ///
 /// # Panics
 ///
 /// When `folder` cannot be read.
-pub fn main(folder: &Path, set_up: impl FnOnce()) -> ExitCode {
+pub fn main(folder: &Path, env: &[(&str, &str)], set_up: impl FnOnce()) -> ExitCode {
     if let Some(input) = std::env::var_os(CHILD_INPUT) {
         set_up();
         let code = quick_test_main(Path::new(&input));
@@ -59,13 +59,18 @@ pub fn main(folder: &Path, set_up: impl FnOnce()) -> ExitCode {
         })
         .collect();
     files.sort();
+    let env: Vec<(String, String)> = env
+        .iter()
+        .map(|&(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     let tests = files
         .into_iter()
         .map(|file| {
             let name = file
                 .file_stem()
                 .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
-            Trial::test(name, move || run_in_new_process(&file))
+            let env = env.clone();
+            Trial::test(name, move || run_in_new_process(&file, &env))
         })
         .collect();
     libtest_mimic::run(&Arguments::from_args(), tests).exit_code()
@@ -73,9 +78,10 @@ pub fn main(folder: &Path, set_up: impl FnOnce()) -> ExitCode {
 
 /// Runs one file in a new process of the test binary and prints its
 /// output.
-fn run_in_new_process(input: &Path) -> Result<(), Failed> {
+fn run_in_new_process(input: &Path, env: &[(String, String)]) -> Result<(), Failed> {
     let binary = std::env::current_exe().map_err(|error| error.to_string())?;
     let output = Command::new(binary)
+        .envs(env.iter().map(|(name, value)| (name, value)))
         .env(CHILD_INPUT, input)
         .output()
         .map_err(|error| format!("the test binary did not start: {error}"))?;
