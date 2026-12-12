@@ -1,34 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The symbol set (ADR 0013), and how a stock control shows one (ADR 0015).
+// The symbol set (ADR 0013), and a stock control's icon (ADR 0015).
 //
-// `paths` holds the glyphs this repository draws itself: SVG path data on
-// a 16-unit grid, one 1.5-unit stroke with round caps and joins plus an
-// optional fill. Every path is original to this repository; the keys only
-// borrow familiar names. Icon.qml draws them in our own content (the sport
-// badges).
+// `paths` has this repository's own glyphs: original SVG path data on a 16-unit
+// grid, with a 1.5-unit round stroke and an optional fill. Icon.qml draws them
+// in our content.
 //
 // A stock control's icon comes from the platform (`iconName`):
-// - macOS: Qt's Apple icon engine maps freedesktop names to SF Symbols and
-//   passes any other name to the system as a symbol name;
-// - Windows: Qt's Windows icon engine maps freedesktop names to Segoe
-//   Fluent Icons (Windows 11) or Segoe MDL2 Assets glyphs, and draws a
-//   one-character name as that glyph;
-// - elsewhere (Linux), the desktop's icon theme when it has the name, and
-//   otherwise an SVG of the same path (`iconSource`). Qt's icon image
-//   prefers an icon-theme file for `icon.name` over `icon.source`, so
-//   setting both gives "themed icon, else ours" with no code of our own
-//   (qquickiconimage.cpp; measured under Breeze, ADR 0018). Only names from
-//   the freedesktop Icon Naming Specification's standard actions are given
-//   there: every compliant theme draws those as monochrome action glyphs,
-//   which the style tints. A glyph without one keeps our SVG everywhere.
-//   The AppImage carries Qt Svg's image plugin (ADR 0015).
+// - macOS: Qt maps freedesktop names to SF Symbols, and gives other names to
+//   the system as symbol names.
+// - Windows: Qt maps freedesktop names to Segoe Fluent Icons or Segoe MDL2
+//   Assets, and draws a one-character name as that glyph.
+// - Linux: the desktop's icon theme, or an SVG of our path (`iconSource`) if
+//   the theme does not have the name. Qt uses a theme file for `icon.name`
+//   before `icon.source` (qquickiconimage.cpp, ADR 0018). The AppImage includes
+//   Qt Svg's image plugin.
 pragma Singleton
 import QtQuick
 
 QtObject {
     id: glyphs
 
-    // stroke: outline path (1.5 units, round caps/joins); fill: solid parts.
+    // `stroke` is the outline path (1.5 units, round caps and joins). `fill` is the solid parts.
     readonly property var paths: ({
         "play": {
             stroke: "M5.5 3.9 L12.1 8 L5.5 12.1 Z",
@@ -45,8 +37,8 @@ QtObject {
             stroke: "M5 6.25 L8 3.25 L11 6.25 M5 9.75 L8 12.75 L11 9.75",
             fill: ""
         },
-        // Open circle with the gap at the upper right; the head at the top
-        // points clockwise.
+        // An open circle with the gap at the upper right. The head points
+        // clockwise.
         "arrow.clockwise": {
             stroke: "M12.7 6.3 A5 5 0 1 1 8.87 3.08 M7.68 1.0 L9.17 3.13 L7.04 4.62",
             fill: ""
@@ -87,15 +79,15 @@ QtObject {
             stroke: "",
             fill: "M3.1 8 a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0 Z M6.9 8 a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0 Z M10.7 8 a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0 Z"
         },
-        // RowErg: a seated rower (head, torso, arm) in a flat-deck shell, the
-        // oar running from the hands down into the water.
+        // RowErg: a seated rower in a flat-deck shell, with the oar from the
+        // hands into the water.
         "sport.rower": {
             stroke: "M1.5 10.75 H14.5 Q8 14.75 1.5 10.75 Z M6.25 6.5 L7.25 10.25"
                   + " M6.75 7.75 L10.25 8.25 L13.75 14.25",
             fill: "M7.6 4.4 A1.6 1.6 0 1 1 4.4 4.4 A1.6 1.6 0 1 1 7.6 4.4 Z"
         },
-        // SkiErg: two poles with grips planted in the snow, baskets above
-        // the snow line.
+        // SkiErg: two poles with grips in the snow, baskets above the snow
+        // line.
         "sport.skierg": {
             stroke: "M1.75 13.75 H14.25 M4.25 3.5 L6.75 12 M9.25 3.5 L11.75 12"
                   + " M5.1 10.25 H7.4 M10.1 10.25 H12.4",
@@ -112,12 +104,11 @@ QtObject {
         }
     })
 
-    /// Per glyph key: the macOS, Windows and freedesktop icon names. A
-    /// missing entry, or an empty name, uses the SVG source on Linux. The
-    /// freedesktop column holds standard action names only: no category
-    /// (preferences-system) or MIME-type (x-office-calendar) icon, which
-    /// themes draw in full colour, and no theme-specific name (open-menu,
-    /// view-more, sidebar-show), which one theme has and the next lacks.
+    /// The macOS, Windows and freedesktop icon names of each glyph key. An
+    /// empty name uses the SVG on Linux. The freedesktop column has standard
+    /// action names only, which each theme draws as monochrome glyphs that the
+    /// style tints. Category icons, MIME-type icons and theme-specific names
+    /// are not permitted.
     readonly property var platformNames: ({
         "arrow.clockwise": { mac: "view-refresh", windows: "view-refresh", other: "view-refresh" },
         "chevron.left": { mac: "go-previous", windows: "go-previous", other: "go-previous" },
@@ -142,12 +133,9 @@ QtObject {
              : Qt.platform.os === "windows" ? names.windows : names.other
     }
 
-    /// The glyph as an SVG data URL on Linux: the fallback for an icon
-    /// name the desktop's theme lacks, and the icon for a glyph without a
-    /// standard name. Drawn black; the style
-    /// tints it like any icon. No intrinsic size, so the provider renders at
-    /// size the control asks for (a 16-unit SVG scaled up after rasterising
-    /// blurs).
+    /// The glyph as an SVG data URL on Linux, or "". The glyph is black, and
+    /// the style tints it. The SVG has no intrinsic size, thus the provider
+    /// renders it at the control's size and it stays sharp.
     function iconSource(key) {
         const g = paths[key]
         if (g === undefined || Qt.platform.os === "osx" || Qt.platform.os === "windows") {

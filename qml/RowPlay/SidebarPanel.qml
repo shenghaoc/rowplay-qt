@@ -1,18 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Library sidebar — a port of Studio's SidebarView: the search field with the
-// sort menu, the date-range filter, the match count and the day-sectioned
-// workout list backed by the Library QListModel. Keyboard: arrows navigate
-// and select (selection follows focus, as in Studio), Enter/Space select,
-// Escape clears.
+// The library sidebar. Keyboard: the arrows move and select, Enter and Space
+// choose, Escape clears.
 //
-// ADR 0013, 0015: the sidebar surface runs the full window height and its
-// search row shares the content toolbar's band; the fields, the sort menu
-// and the rows are the style's own (the rows carry the workout's data);
-// day headers are the list's sections, small, bold and in sentence case;
-// each row carries its sport glyph; the selection uses the style's highlight
-// while the list has keyboard focus and a neutral content wash otherwise.
-// Below the expanded width class the shell shows the panel in
-// a drawer, which a chosen workout closes.
+// The fields, the sort menu and the rows are the style's own controls
+// (ADR 0013, ADR 0015). Below the expanded width class, the shell shows the
+// panel in a drawer, which closes when the user chooses a workout.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -21,24 +13,21 @@ import RowPlay
 Pane {
     id: panel
 
-    /// Set while the panel is the shell's drawer (below the expanded width
-    /// class): Escape in the list then closes the drawer instead of
-    /// clearing the selection.
+    /// True while the panel is the drawer of the shell. Then Escape in the
+    /// list closes the drawer and does not clear the selection.
     property bool inDrawer: false
 
-    /// A workout was chosen by a click, Enter or Space. Moving through the
-    /// list with the arrows selects too (Studio's selection follows focus)
-    /// but is not a choice: the drawer closes on this signal only.
+    /// The user chose a workout with a click, Enter or Space. The arrows
+    /// select but do not emit this signal.
     signal workoutChosen()
 
-    /// StandardKey.Find from the shell: focus the search field, text selected.
+    /// For StandardKey.Find of the shell.
     function focusSearch() {
         searchField.forceActiveFocus(Qt.ShortcutFocusReason)
         searchField.selectAll()
     }
 
-    /// The drawer opened: the list takes the keyboard, so the arrows work
-    /// at once.
+    /// For the open drawer, thus the arrows work immediately.
     function focusList() {
         listView.forceActiveFocus(Qt.OtherFocusReason)
     }
@@ -48,19 +37,17 @@ Pane {
         workoutChosen()
     }
 
-    /// The runtime-error gate enters a date range through the fields, as
-    /// typing and leaving them does.
+    /// For the runtime-error gate.
     function enterDateRange(from, to) {
         dateFromField.text = from
         dateToField.text = to
         applyDateRange()
     }
 
-    /// The runtime-error gate types a date range as a person does (issue
-    /// #143): each field focused, typed into with `keys` (real key events)
-    /// and left with Tab, so editingFinished and the Library model reset
-    /// run from key delivery. Returns what the gate asserts: where Tab took
-    /// the focus, the range Library holds and the rows the list shows.
+    /// For the runtime-error gate. Types a date range with real key events
+    /// (`keys`) and Tab, thus editingFinished and the reset of the Library
+    /// model run from key delivery. Returns the focus target of Tab, the range
+    /// in Library and the row count.
     function typeDateRange(keys, from, to) {
         dateFromField.clear()
         dateToField.clear()
@@ -78,7 +65,7 @@ Pane {
                 + " | view " + listView.count
     }
 
-    /// The runtime-error gate opens the sort menu once.
+    /// For the runtime-error gate.
     function showSortMenu(open) {
         if (open) {
             sortMenu.open()
@@ -87,12 +74,12 @@ Pane {
         }
     }
 
-    /// Whether the sort menu is open, for the gate's access-key contract.
+    /// For the gate's access-key contract.
     function sortMenuOpened() {
         return sortMenu.opened
     }
 
-    /// The sort menu's items in field order, for the gate's access-key contract.
+    /// The sort menu items in field order, for the gate's access-key contract.
     function sortMenuItems() {
         const items = []
         for (let i = 0; i < sortMenu.count; ++i) {
@@ -104,7 +91,7 @@ Pane {
         return items
     }
 
-    // The search row sits in the same band as the content toolbar.
+    // The search row is in the band of the content toolbar.
     topPadding: Math.round((Theme.toolbarHeight - Theme.controlHeight) / 2)
     leftPadding: Theme.spacingMedium + Theme.px(2)
     rightPadding: Theme.spacingMedium + Theme.px(2)
@@ -118,21 +105,18 @@ Pane {
         anchors.fill: parent
         spacing: Theme.spacingMedium
 
-        // Search + sort menu (Studio's header row).
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spacingXSmall
 
-            // The style's text field, not its search field: Qt 6.11's
-            // SearchField draws no placeholder, and "Search comments…" says
-            // what the search covers.
+            // A TextField, because SearchField draws no placeholder.
             TextField {
                 id: searchField
                 Layout.fillWidth: true
                 placeholderText: Tr.t("workoutList.searchComments")
                 Accessible.name: Tr.t("workoutList.search")
-                // Debounced: a 5k-workout rebuild takes ~65 ms, so keystrokes
-                // batch instead of re-filtering per character.
+                // Debounce the filter. A rebuild of 5000 workouts takes
+                // approximately 65 ms.
                 onTextChanged: searchDebounce.restart()
             }
 
@@ -165,21 +149,17 @@ Pane {
                             required property int index
                             readonly property bool active: Library.sortFieldIndex === index
 
-                            // Studio marks the active field and its direction:
-                            // the style's check, and the sort arrow after the
-                            // label (as an item icon it pushed the label out
-                            // of line with the others). The arrow is a symbol,
-                            // the same in every language. Each field has an
-                            // access key (Tr.m, ADR 0019), which the open menu
-                            // takes as a bare letter.
+                            // The sort arrow is after the label, because an
+                            // item icon moves the label out of line. Each
+                            // field has an access key (Tr.m, ADR 0019).
                             text: active ? Tr.m(modelData) + (Library.sortAscending ? " ↑" : " ↓")
                                          : Tr.m(modelData)
                             checkable: true
                             checked: active
                             Accessible.name: active ? Tr.t(modelData) + (Library.sortAscending ? " ↑" : " ↓")
                                                     : Tr.t(modelData)
-                            // A click re-sorts (and flips the direction of the
-                            // active field); the checkmark follows the store.
+                            // A click on the active field reverses its
+                            // direction.
                             onTriggered: {
                                 Library.toggleSort(index)
                                 checked = Qt.binding(function() { return active })
@@ -196,12 +176,9 @@ Pane {
             onTriggered: Library.setSearchText(searchField.text)
         }
 
-        // Date-range filter (web workoutList.dateFrom/dateTo). A date the
-        // range refuses marks its own field, and the message sits right
-        // under that field: "Please try again." and the form the field
-        // takes, today's date as an example. The web has no string for an
-        // invalid date (its inputs are native date pickers), so none says
-        // it in words (docs/source-map.md).
+        // The date-range filter. An invalid date marks its field, and the
+        // message below the field shows the date format. The catalogues have no
+        // string for an invalid date (docs/source-map.md).
         GridLayout {
             Layout.fillWidth: true
             columns: 2
@@ -239,7 +216,7 @@ Pane {
                     Layout.preferredWidth: 1
                     visible: index === 0 ? panel.dateFromInvalid : panel.dateToInvalid
                     spacing: 0
-                    // The field carries the message for screen readers.
+                    // The field gives the message to screen readers.
                     Accessible.ignored: true
 
                     Label {
@@ -260,7 +237,6 @@ Pane {
             }
         }
 
-        // Match count: small secondary text in sentence case (not a header).
         Label {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.spacingXSmall
@@ -287,17 +263,15 @@ Pane {
             Accessible.name: text
         }
 
-        // The list sits in a plain container so its focus ring can draw
-        // around it: children of a ListView scroll with (and are clipped to)
-        // its content.
+        // The container lets the focus ring go around the list. A ListView
+        // clips its children to its content.
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: Library.filteredCount > 0
 
-            // A ScrollView hosts the list so the style's scroll bar gets
-            // room where it is not transient (macOS with a mouse, Windows,
-            // Fusion) instead of drawing over the rows' trailing edge.
+            // The ScrollView gives space to a scroll bar that is not transient
+            // (macOS with a mouse, Windows, Fusion).
             ScrollView {
                 id: listScroll
                 anchors.fill: parent
@@ -308,12 +282,11 @@ Pane {
                     model: Library
                     spacing: Theme.spacingXxSmall
                     bottomMargin: Theme.spacingMedium
-                    // The model is rebuilt wholesale (reset), so track the selection
-                    // by workout id instead of a stale index.
+                    // The model resets on each rebuild, thus the selection
+                    // uses the workout id.
                     currentIndex: -1
-                    // Whether the selected row is on screen, where its accent shows
-                    // that the list holds keyboard focus. A search, a filter or a
-                    // scroll can take it away while a workout stays selected.
+                    // True if the selected row is in view. A search, a filter
+                    // or a scroll can move it out of view.
                     readonly property bool selectionInView: {
                         const top = contentY
                         const bottom = contentY + height
@@ -334,8 +307,7 @@ Pane {
                         }
                     }
 
-                    // Day sections: section_text is populated on every row of
-                    // a day, so adjacent workouts cannot create a blank group.
+                    // Each row of a day has section_text.
                     section.property: "section_text"
                     section.delegate: Label {
                         required property string section
@@ -350,16 +322,14 @@ Pane {
                         Accessible.ignored: true
                     }
 
-                    // A row is the style's item delegate: its background,
-                    // selection and hover are the style's, and it carries the
-                    // workout's data as its content (ADR 0015's list-delegate
-                    // exception). The native highlight is used while the list
-                    // has focus. The inactive row keeps a neutral wash in its
-                    // content, without overriding the control's palette.
+                    // A row is the item delegate of the style, with the
+                    // workout data as its content (the list-delegate exception
+                    // of ADR 0015). While the list has no focus, the selected
+                    // row shows a neutral wash.
                     delegate: ItemDelegate {
                         id: rowItem
 
-                        // Role names are the QModelItem field names verbatim.
+                        // The role names are the QModelItem field names.
                         required property int workout_id
                         required property string title
                         required property string date_text
@@ -385,8 +355,7 @@ Pane {
                                                                            : Theme.textSecondary
 
                         onClicked: {
-                            // A click focuses the list, so the selection shows
-                            // in the active highlight.
+                            // A click gives focus to the list.
                             listView.forceActiveFocus(Qt.MouseFocusReason)
                             panel.choose(rowItem.workout_id)
                         }
@@ -410,8 +379,8 @@ Pane {
                                 anchors.fill: parent
                                 spacing: Theme.spacingMedium
 
-                                // Sport badge: the sport glyph on a neutral rounded
-                                // square (sports carry no metric colour).
+                                // The sport badge. A sport has no metric
+                                // colour.
                                 Rectangle {
                                     Layout.preferredWidth: Theme.px(28)
                                     Layout.preferredHeight: Theme.px(28)
@@ -444,8 +413,6 @@ Pane {
                                             Accessible.ignored: true
                                         }
 
-                                        // PB capsule: the comparison orange with
-                                        // text picked for AA on it.
                                         Rectangle {
                                             visible: rowItem.is_pb
                                             Layout.preferredHeight: pbLabel.implicitHeight + Theme.px(2)
@@ -469,12 +436,11 @@ Pane {
                                         Layout.fillWidth: true
                                         spacing: Theme.spacingSmall
 
-                                        // The date, then the distance, which moves
-                                        // under the date when the two do not fit
-                                        // beside the pace: Chinese and Japanese
-                                        // dates at the 12 px floor elided it.
-                                        // Whole-pixel widths, so the Flow places the
-                                        // second on the pixel grid.
+                                        // The distance moves below the date if the
+                                        // two do not fit, as with Chinese and
+                                        // Japanese dates. The widths are full
+                                        // pixels, to keep the Flow on the pixel
+                                        // grid.
                                         Flow {
                                             id: metaFlow
                                             Layout.fillWidth: true
@@ -510,14 +476,11 @@ Pane {
                             }
                         }
 
-                        // Keyboard activation: ListView's arrow keys move
-                        // currentIndex; Enter/Space select the focused row.
                         Keys.onReturnPressed: panel.choose(rowItem.workout_id)
                         Keys.onEnterPressed: panel.choose(rowItem.workout_id)
                         Keys.onSpacePressed: panel.choose(rowItem.workout_id)
                     }
 
-                    // Arrow navigation selects, matching Studio's sidebar list.
                     onCurrentIndexChanged: {
                         if (currentIndex < 0 || currentIndex >= count) {
                             return
@@ -528,15 +491,14 @@ Pane {
                         }
                     }
 
-                    // The list itself takes focus, so the arrows work without
-                    // clicking a row first.
+                    // The list accepts focus, thus the arrows work before a
+                    // click on a row.
                     activeFocusOnTab: true
                 }
             }
 
-            // With no selected row on screen there is no accent row to show
-            // that the list holds keyboard focus, so ring the list itself. Its
-            // bottom edge stays inside the window.
+            // If no selected row is in view, the ring around the list shows
+            // the keyboard focus.
             FocusRing {
                 visible: listView.activeFocus && !listView.selectionInView
                 controlRadius: Theme.radiusSmall
@@ -545,7 +507,7 @@ Pane {
         }
     }
 
-    // Each date field on its own: which one the range refused.
+    // True if the field has an invalid date.
     property bool dateFromInvalid: false
     property bool dateToInvalid: false
     readonly property string dateErrorText: Tr.t("common.tryAgain") + " "

@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A command's tool button (ADR 0015): the style's own ToolButton, showing
-// the platform's icon for a glyph (Glyphs.qml) and named by its label, with
-// the label and the command's shortcut, in the platform's notation, in its
-// tooltip. A press dismisses the tooltip for the rest of the hover (it stayed
-// up over the menu a click opened), and while the button has focus Space
-// presses it, not the replay's play / pause. Used by the toolbar and the
-// replay HUD.
+// A command's tool button (ADR 0015), for the toolbar and the replay HUD: the
+// style's `ToolButton` with the platform's icon and a tooltip with the label
+// and shortcut. A press hides the tooltip, which can stay above an open
+// menu. With focus, Space presses the button, not the replay's play / pause.
 import QtQuick
 import QtQuick.Controls
 import RowPlay
@@ -13,8 +10,7 @@ import RowPlay
 ToolButton {
     /// Glyph key (Glyphs.paths / Glyphs.platformNames).
     property string glyph: ""
-    /// The command's shortcut in the platform's notation and the UI language
-    /// (`Tr.keys(shortcut)`, which follows a live switch); "" for none.
+    /// The shortcut in the platform's notation (`Tr.keys(shortcut)`), or "".
     property string shortcutText: ""
     property bool tipDismissed: false
 

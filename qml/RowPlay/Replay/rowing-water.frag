@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The water's surface (RowingWater.qml, ADR 0016), with the player's and the
-// rival's cockpits left open: a real single's floor lies under the
-// waterline, so the water must not cover it.
+// The surface of the water (RowingWater.qml, ADR 0016). The cockpits of the
+// player and the rival stay open, because the floor of a single is below
+// the waterline.
 //
-// Without a mirror image (`mirrorOn` false, the Low tier) Qt shades it like
-// the PrincipledMaterial it replaces. With one, it is a dark body under what
-// the water reflects: `mirrorTexture` is the scene drawn from the camera
-// mirrored in the water plane (ReplayScene.qml's second view), and Fresnel's
-// law shares the light between the two. Seen steeply the water shows its
-// body, toward the horizon it shows the banks and the sky.
+// Without a mirror image (`mirrorOn` false, the Low tier), Qt shades the
+// surface as a PrincipledMaterial. With a mirror image, the surface is a
+// dark body below the reflection. `mirrorTexture` is the scene from the
+// camera mirrored in the water plane (the second view of ReplayScene.qml).
+// The Fresnel law divides the light between the body and the reflection.
 //
-// The uniforms are RowingWater.qml's properties; colours arrive linear.
+// The uniforms are the properties of RowingWater.qml. The colours are linear.
 
-// The hull's half-width at station z and height y in its own frame, inset
-// by `inset`: the section law the shell carries (shell.py `hull_sections`,
-// RowingHullSections). The half-beam at the sheer is a polynomial in the
-// span's normalised station; under the water the section is a superellipse
-// to the keel, over it the flare to the sheer; the inset narrows it and
-// raises its bottom. rowing_shell::HullSections::half_width is the same law.
+// Returns the half-width of the hull at station z and height y in the hull
+// frame, made narrower by `inset`. This is the section law of the shell
+// (shell.py `hull_sections`, RowingHullSections), the same law as
+// rowing_shell::HullSections::half_width. The half-beam at the sheer is a
+// polynomial in the normalised station. Below the water the section is a
+// superellipse to the keel. Above the water it is the flare to the sheer.
+// The inset makes the section narrower and lifts its bottom.
 float hullHalfWidth(float z, float y, float inset)
 {
     float u = (2.0 * z - hullSpan.x - hullSpan.y) / (hullSpan.y - hullSpan.x);
@@ -35,11 +35,12 @@ float hullHalfWidth(float z, float y, float inset)
     return max(beam * (share + (1.0 - share) * pow(t, hullAbove.y)) - inset, 0.0);
 }
 
-// Whether a point of the surface lies inside a cockpit's opening, given the
-// hull frame's origin and its x (athlete's right), y (up) and z (stern)
-// axes: in the hull's own frame, so the bob, roll and pitch of the boat
-// move the opening with the hull, and the cut follows the hull's section
-// at the height the water meets it, half the skin inside its outer face.
+// Returns true if a point of the surface is in the opening of a cockpit.
+// The inputs are the origin of the hull frame and its x (right of the
+// athlete), y (up) and z (stern) axes. The test is in the hull frame, thus
+// the opening moves with the bob, roll and pitch of the boat. The cut
+// follows the hull section at the height of the water, half the skin
+// thickness inside the outer face.
 bool insideCockpit(vec3 at, vec3 origin, vec3 axisX, vec3 axisY, vec3 axisZ)
 {
     vec3 p = at - origin;
@@ -56,8 +57,8 @@ void MAIN()
     if (rivalOpen && insideCockpit(VAR_WORLD_POSITION, rivalOrigin, rivalAxisX, rivalAxisY, rivalAxisZ))
         discard;
 
-    // Qt's normal map: the tangent-space normal, its slope scaled by the
-    // strength, into the surface's frame.
+    // The normal map of Qt: the tangent-space normal, with its slope
+    // multiplied by the strength, in the frame of the surface.
     vec3 n = texture(normalTexture, UV0 * tiling).xyz * 2.0 - 1.0;
     n.xy *= normalStrength;
     NORMAL = normalize(mat3(TANGENT, BINORMAL, NORMAL) * n);
@@ -68,24 +69,25 @@ void MAIN()
         METALNESS = metalness;
         SPECULAR_AMOUNT = specularAmount;
     } else {
-        // For a point on the water, the mirrored camera's image is the main
-        // view's upside down: the same column and the opposite row. The
-        // mirror view's texture has its first row at the top with every
-        // graphics API, and this fragment's row counts from the bottom where
-        // the framebuffer's y points up (OpenGL). The waves push the sample
-        // sideways.
+        // For a point on the water, the image of the mirrored camera is the
+        // main view upside down: the same column and the opposite row. The
+        // first row of the mirror texture is at the top with each graphics
+        // API. The row of this fragment counts from the bottom where the y
+        // of the framebuffer points up (OpenGL). The waves move the sample
+        // to the side.
         vec2 at = FRAGCOORD.xy / viewSize;
         float row = FRAMEBUFFER_Y_UP > 0.0 ? at.y : 1.0 - at.y;
         vec2 uv = vec2(at.x, row) + n.xy * ripple;
         vec3 image = texture(mirrorTexture, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
-        // The mirror view writes sRGB with Qt's approximation of the curve
-        // (TonemapModeLinear, tonemapping.glsllib); this is that curve's
-        // inverse, so the main view tonemaps the reflected light once.
+        // The mirror view writes sRGB with the curve approximation of Qt
+        // (TonemapModeLinear, tonemapping.glsllib). This is the inverse of
+        // that curve, thus the main view tonemaps the reflected light one
+        // time only.
         image = image * (image * (image * 0.305306011 + 0.682171111) + 0.012522878);
 
         float facing = clamp(dot(NORMAL, VIEW_VECTOR), 0.0, 1.0);
         float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
-        // Light reflected at the surface does not also enter the water.
+        // The light that the surface reflects does not go into the water.
         BASE_COLOR = vec4(waterColor.rgb * (1.0 - fresnel), 1.0);
         EMISSIVE_COLOR = image * fresnel * mirrorStrength;
         METALNESS = 0.0;

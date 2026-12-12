@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One stroke-chart surface: a line series over distance with optional split
-// boundary rules and an average rule (Studio's splitBoundaryMarks /
-// RuleMark). Series load through a single bulk replace(); boundary and rule
-// lines are two-point LineSeries (the verified Qt 6.11 RuleMark equivalent).
-//
-// A chart whose values are not plain numbers — the negated pace axis — passes
-// Rust-formatted ticks (`axisValues` / `axisLabels`) exactly like the
-// dashboard's pace chart, so it never prints the raw negated seconds. Styled
-// by the shared ChartTheme; label sizes follow the system-font scale.
+// One stroke chart: a line series over distance, with optional split
+// boundaries and an average rule.
+// Each boundary and rule is a LineSeries of two points. The negated pace axis
+// uses ticks that Rust formats.
 import QtQuick
 import QtQuick.Controls
 import QtQml.Models
@@ -17,29 +12,26 @@ import RowPlay
 Rectangle {
     id: chart
 
-    /// Translated panel title (drawn above the plot).
     property string titleText: ""
     property real yMin: 0
     property real yMax: 1
     property color seriesColor: Theme.metricPace
-    /// Flat [x0,y0,…] series from the bridge.
+    /// [x0,y0,…] from the bridge.
     property var flatSeries: []
-    /// Horizontal rule value; NaN hides the rule.
+    /// NaN hides the rule.
     property real ruleY: NaN
-    /// Vertical split-boundary positions (chart units).
+    /// In chart units.
     property var boundaryLines: []
     property string accessibleText: titleText
-    /// Optional Rust-formatted Y ticks: axis values spanning yMin…yMax and
-    /// their labels (Detail.paceAxisValues / paceAxisLabels).
+    /// Optional Y ticks that Rust formats, from yMin to yMax, and their
+    /// labels.
     property var axisValues: []
     property var axisLabels: []
-    /// Left inset shared by stacked charts so their plot origins line up
-    /// (the widest label overflow in the panel).
+    /// The left inset that stacked charts share, to align their plot origins.
     property real minimumLabelOverflow: 0
 
     readonly property bool customTicks: axisValues !== undefined && axisValues !== null
                                         && axisValues.length > 1
-    // Room the Rust labels need beyond Qt Graphs' fixed 40 px label column.
     readonly property real labelOverflow: customTicks
                                           ? ChartUtils.yLabelOverflow(axisLabels, tickMetrics)
                                           : 0
@@ -49,8 +41,7 @@ Rectangle {
         font: Theme.chartLabel
     }
 
-    // No axis line or tick marks under wide Rust labels; other axes keep
-    // the theme's default colour (the Binding restores it when inactive).
+    // Wide Rust labels have no axis line and no tick marks.
     Binding {
         target: yAxis
         property: "color"
@@ -106,16 +97,16 @@ Rectangle {
                 subTickCount: 0
                 labelDecimals: 0
                 lineVisible: false
-                // About four ticks: the automatic interval packed eight to
-                // ten overlapping labels into the short plot. Rust-labelled
-                // axes put one tick on each exported value instead.
+                // Approximately four ticks, because the automatic interval
+                // gives labels that overlap. An axis with Rust labels has one
+                // tick for each value.
                 tickAnchor: chart.customTicks ? chart.yMin : 0
                 tickInterval: chart.customTicks
                               ? ChartUtils.spanInterval(chart.yMin, chart.yMax,
                                                         chart.axisValues.length)
                               : ChartUtils.niceInterval(chart.yMax - chart.yMin, 4)
-                // Qt Graphs sizes this item to its 40 px column (height 0 at
-                // the tick): right-align and centre the text on the tick.
+                // Qt Graphs gives this item the width of its 40 px column and
+                // height 0 at the tick.
                 labelDelegate: Item {
                     property string text
                     implicitWidth: tickLabel.implicitWidth
@@ -134,7 +125,6 @@ Rectangle {
                 }
             }
 
-            // Average rule (Studio: 55% opacity, dashed [5,4]).
             LineSeries {
                 id: ruleLine
                 visible: isFinite(chart.ruleY)
@@ -144,7 +134,6 @@ Rectangle {
                 dashPattern: [5, 4]
             }
 
-            // The data series.
             LineSeries {
                 id: dataLine
                 color: chart.seriesColor
@@ -153,10 +142,8 @@ Rectangle {
         }
     }
 
-    // Split boundaries (Studio: secondary colour, dashed). A Repeater cannot
-    // create them — a LineSeries is not an Item, so a Repeater instantiates
-    // nothing and the boundaries never drew — so an Instantiator builds one
-    // series per boundary and hands it to the view, behind the data.
+    // The split boundaries. A LineSeries is not an Item, thus a Repeater
+    // creates nothing.
     Instantiator {
         id: boundarySeries
         model: chart.boundaryLines
@@ -178,7 +165,7 @@ Rectangle {
         }
     }
 
-    // One bulk replace per data change — never point by point.
+    // One replace() for each data change.
     onFlatSeriesChanged: reload()
     onYMinChanged: reloadDecorations()
     onYMaxChanged: reloadDecorations()
@@ -203,8 +190,8 @@ Rectangle {
     }
 
     function reloadBoundaries() {
-        // A new model re-creates the series (each loads its two points in
-        // Component.onCompleted); a new Y range re-spans the existing ones.
+        // A new model creates the series again. A new Y range sets the span of
+        // the series that exist.
         for (var i = 0; i < boundarySeries.count; ++i) {
             var series = boundarySeries.objectAt(i)
             if (series) {

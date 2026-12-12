@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Live-mode panel — web `LiveModePanel.svelte` / Studio `LiveModePanelView`
-// over the `Live` QML singleton. Logbook polling only (no PM5 / Bluetooth).
-// A settings group of the style's own controls (ADR 0015): the switch with
-// its hint, the check row with its one button and spinner, and the status
-// lines.
+// The live-mode panel on the `Live` singleton. Logbook polling only, no PM5
+// or Bluetooth. The controls are the style's (ADR 0015).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -25,9 +22,8 @@ GroupBox {
         width: parent.width
         spacing: Theme.spacingMedium
 
-        // The switch beside its label and hint, as the settings screen's
-        // switch rows: they wrap where the style would elide a switch's own
-        // text, and a click on them toggles it.
+        // The label and hint are adjacent to the switch, because the style
+        // elides a switch's own text. A click on them toggles the switch.
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spacingXLarge
@@ -68,7 +64,8 @@ GroupBox {
                 enabled: Live.canEnable || Live.enabled
                 onToggled: {
                     Live.setEnabled(checked)
-                    // The store decides (it can refuse or clear it later).
+                    // The store decides: it can refuse the change or clear it
+                    // later.
                     checked = Qt.binding(function() { return Live.enabled })
                 }
                 Accessible.name: Tr.t("liveMode.enabled")
@@ -76,8 +73,6 @@ GroupBox {
             }
         }
 
-        // The last check (or the check in flight) and the one control, Check
-        // now.
         RowLayout {
             visible: Live.enabled
             Layout.fillWidth: true
@@ -95,9 +90,6 @@ GroupBox {
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
-            // Ours, not the style's: the macOS style's spinner is a WebP
-            // animation, and none of the project's Qt installs carries the
-            // WebP plugin (Qt Image Formats), so it would draw nothing there.
             AppBusyIndicator {
                 visible: Live.polling
                 running: Live.polling
@@ -111,8 +103,7 @@ GroupBox {
             }
         }
 
-        // Kept visible after a 401 / 403 signs the panel out (enabled becomes
-        // false).
+        // Stays visible after a 401 or 403 signs the panel out.
         Label {
             Layout.fillWidth: true
             visible: panel.statusText.length > 0 && !Live.polling

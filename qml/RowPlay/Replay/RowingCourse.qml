@@ -5,7 +5,7 @@ import RowPlay.ReplayAssets
 
 Node {
     id: course
-    // The buoy rings, from the exported instance table (build.rs).
+    // The buoy rings. build.rs exports the instance table.
     FileInstancing {
         id: placements
         source: "qrc:/qt/qml/RowPlay/ReplayAssets/instances/course.bin"

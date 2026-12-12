@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Blender Phase 7: the RowErg's wake, catch spray and drive mist, and the
-// SkiErg's snow trail and pole spray, as Qt Quick 3D Particles. The BikeErg
-// has none. Qt owns the particles (when one is emitted, where it flies,
-// how it fades, the random draws); Rust says what happened in the replay:
-// a catch, the mist window, how fast each lane travels, a seek
-// (`Replay.waterFrame`, rowplay_viewmodel::replay::water). Values are the
-// web's (renderer3d.ts at 173c6fa; the spec's design.md, section 5).
+// The water effects, as Qt Quick 3D Particles: the wake, the catch spray and
+// the drive mist of the RowErg, and the snow trail and the pole spray of the
+// SkiErg. Rust reports the replay events in `Replay.waterFrame`
+// (rowplay_viewmodel::replay::water). docs/water-effects.md gives the values.
 //
-// The emitters are children of the lane nodes, which carry the placement on
-// the loop and its yaw and nothing else, so their velocities are in the
-// lane's frame and their particles stay level. The particles themselves live
-// in the scene: a wake particle stays where it was laid.
+// The emitters are children of the lane nodes, thus their velocities are in
+// the lane frame. The particles stay in the scene frame.
 import QtQuick
 import QtQuick3D
 import QtQuick3D.Particles3D
@@ -20,18 +15,17 @@ import RowPlay.Replay
 Node {
     id: water
 
-    // The live and ghost lane nodes (placement and yaw).
+    // The lane nodes (placement and yaw).
     required property Node liveLane
     required property Node ghostLane
-    // The rig nodes under them (the hull's bob, surge and roll), and the hull
-    // Models the wakes start from; null where the sport has no hull.
+    // The rig nodes (bob, surge and roll) and the hull Models where the wakes
+    // start. Null if the sport has no hull.
     required property Node liveRig
     required property Node ghostRig
     property var liveHull: null
     property var ghostHull: null
-    // Whether Qt Quick 3D draws (the scene's `quick3dFunctional`). Where it
-    // does not, no mesh gets bounds, so the wake skips its hull lookup and
-    // starts at the lane offset; the scene logs the skip (issue #263).
+    // False if Qt Quick 3D does not draw. Then no mesh has bounds, and the
+    // wake starts at the lane offset.
     property bool quick3dFunctional: true
 
     readonly property var wl: Replay.waterLayout
@@ -40,40 +34,28 @@ Node {
     readonly property int sprayCap: ts ? ts.sprayCap : 0
     readonly property int perCatch: ts ? ts.sprayPerCatch : 0
     readonly property color foam: Replay.foamColor
-    // The wake is white in both themes, as the web's is (`trailColor`,
-    // renderer3d.ts:646); only the spray takes the theme's foam.
+    // The wake is white in the two themes. Only the spray uses the foam colour.
     readonly property color wakeColor: RowingStyle.particleMask
-    // The web's discs are at most 0.22 opaque (renderer3d.ts:798) over
-    // teal water (:649). Direction C's water is lighter, so the same disc
-    // lifts it half as far; this peak gives a fresh disc the web's lift
-    // (the spec's design.md, section 5, has the arithmetic). The SkiErg's
-    // snow is lighter than the web's too: its peak gives the web's lift at
-    // blue hour, and nothing white can on the light theme's snow.
+    // The peak opacity of a wake disc (docs/water-effects.md).
     readonly property real wakePeak: Replay.sportIndex === 0 ? 0.45 : 0.30
 
-    // Set from the bundle by apply(), once a frame.
+    // apply() sets these one time for each frame.
     property bool on: false
     property int seenCatches: -1
     property int seenSeek: -1
 
-    // The tier, the sport and reduce motion can change on a paused replay,
-    // before Rust sends another bundle.
+    // These can change while the replay is paused, before the next bundle.
     readonly property bool allowed: wakeCap > 0 && Replay.sportIndex !== 2
                                     && !Replay.reduceMotion
-    // +1 where the lane's +z points astern (the row rig is turned round),
-    // -1 where its -z does.
+    // +1 if the +z of the lane points astern (the row rig is reversed), -1 if
+    // not.
     readonly property real astern: Replay.sportIndex === 0 ? 1 : -1
-    // Whether the effects are drawn.
     readonly property bool drawn: on && allowed
     onDrawnChanged: if (!drawn) live = false
-    // Whether the particle system exists: while the replay plays with the
-    // effects drawn, and for a second after it pauses. Qt redraws the window
-    // on every frame for as long as a ParticleSystem3D exists, stopped,
-    // paused or running, so a replay that sits paused must not have one.
-    // After a pause the particles run on for that second, long enough for
-    // the spray in the air to land (a droplet lives 0.83 s at most), and
-    // then the system goes, and the foam with it. A load or a seek drops it
-    // at once. Each play makes a new system, which lays the trail.
+    // True while the particle system exists. Qt redraws the window on each
+    // frame while a ParticleSystem3D exists, thus a paused replay must not
+    // have one. The system stays for 1 s after a pause, to let the spray land
+    // (0.83 s maximum). A load or a seek removes it immediately.
     property bool live: false
     readonly property bool playing: Replay.playing
     onPlayingChanged: {
@@ -90,10 +72,10 @@ Node {
         onTriggered: water.live = false
     }
 
-    // Whether the missing hull has been logged for this particle system.
+    // True after the missing-hull warning for this system.
     property bool hullReported: false
 
-    // What the gate reads.
+    // Counters for the gate.
     property int bursts: 0
     property int catchesSeen: 0
     property int trailsLaid: 0
@@ -114,33 +96,27 @@ Node {
             property int liveLife: 1000
             property int ghostLife: 1000
             property bool mist: false
-            // A new system lays each lane's trail, on the frame after the
-            // one it was made in.
+            // A new system lays the trails on its second frame.
             property int frames: 0
             property bool trailDue: true
             readonly property string allocation: foamLive.maxAmount + "/" + foamGhost.maxAmount
                                                  + "/" + droplet.maxAmount
-            // Where the emitters sit, in their lanes' frames (the gate's line).
+            // The emitter positions, for the gate line.
             readonly property vector3d wakeAt: wakeLiveStarboard.position
             readonly property vector3d ghostWakeAt: wakeGhostStarboard.position
             readonly property vector3d sprayLeftAt: sprayLeft.position
             readonly property vector3d sprayRightAt: sprayRight.position
 
-            // The root's layers: the scene puts them on the layer the
-            // water's mirror view does not draw (ADR 0016, "The rowing
-            // water"). A Node's layers do not reach its children.
+            // The layer that the mirror view of the water does not draw
+            // (ADR 0016). The layers of a Node do not apply to its children.
             layers: water.layers
-            // The gate walk fixes the seed; a user's replay is random.
+            // The gate walk uses a fixed seed.
             useRandomSeed: !Settings.gateMode
             seed: 7
             Component.onCompleted: water.systems += 1
 
-            // The wake: flat discs on the water that spread and fade over
-            // their life. The web's discs are 0.44 m in radius
-            // (renderer3d.ts:1223), scaled 0.42 to 0.90 (:799). Each particle
-            // is allocated at the Ultra budget: the tier sets the wake's life
-            // span and the burst count, never `maxAmount`, because Qt resets
-            // a particle when it changes.
+            // `maxAmount` is the Ultra budget for all tiers, because Qt resets
+            // a particle when `maxAmount` changes.
             SpriteParticle3D {
                 id: foamLive
                 maxAmount: water.wl.wakeMax
@@ -163,8 +139,7 @@ Node {
                 fadeInDuration: 0
                 fadeOutDuration: particles.ghostLife
             }
-            // Spray and mist droplets (the web's are 0.05 m in radius, scaled
-            // 0.55 to 1.70 and shrinking to 0.4 of that as they die).
+            // The spray and mist droplets.
             SpriteParticle3D {
                 id: droplet
                 maxAmount: water.wl.sprayMax
@@ -175,14 +150,14 @@ Node {
                 fadeInDuration: 0
                 fadeOutDuration: 120
             }
-            // The web's gravity on its droplets: 5.5 m/s² (renderer3d.ts:2828).
             Gravity3D {
                 particles: [droplet]
                 magnitude: 5.5
                 direction: Qt.vector3d(0, -1, 0)
             }
 
-            // A round sprite drawn by Qt Quick, so no image file is shipped.
+            // Qt Quick draws the round sprite, thus no image file is
+            // necessary.
             Texture {
                 id: discSprite
                 sourceItem: Rectangle {
@@ -200,14 +175,9 @@ Node {
             SprayEmitter { id: sprayLeft; system: particles; particle: droplet; emitRate: particles.mist ? water.wl.mistRate : 0 }
             SprayEmitter { id: sprayRight; system: particles; particle: droplet; emitRate: particles.mist ? water.wl.mistRate : 0 }
 
-            // Once a frame: move the emitters to the bundle `w`, lay the
-            // trails if they are due, and burst for `catches` new catches.
-            // Each wake starts at its hull's stern as the scene has placed
-            // it (`sternOnLane`), rising with the hull's bob; the web's
-            // stamp point is a fixed distance astern on the lane
-            // (renderer3d.ts:2813). Neither rides the hull's stroke surge,
-            // which would bunch the stamps on the recovery and thin them in
-            // the drive.
+            // Runs one time for each frame. Moves the emitters to the bundle
+            // `w`, lays the trails if they are due, and bursts for `catches`
+            // new catches.
             function frame(w, catches, left, right) {
                 var wl = water.wl
                 liveLife = Math.round(w[wl.wakeLifeMs])
@@ -240,35 +210,29 @@ Node {
         }
     }
 
-    // Half a lane's wake: the stamps that drift to one side. The web's
-    // stamps alternate, port and starboard, and are 0.6 m off the track by
-    // the end of the trail (renderer3d.ts:794), so the wake opens in a V.
-    // `side` is +1 or -1 along the lane's x; `life` is the wake's whole
-    // life, which a stamp laid after a seek has only part of.
+    // One half of the wake of a lane. The stamps alternate between port and
+    // starboard and drift 0.6 m off the track. `side` is
+    // +1 or -1 along the x of the lane. `life` is the full life of the wake.
     component WakeEmitter: ParticleEmitter3D {
         id: wakeEmitter
         property real side: 1
         property int life: 1000
-        // Nothing is emitted once the replay has paused.
         enabled: Replay.playing
         emitRate: 0
         particleScale: 0.42
         particleEndScale: 0.90
         // Flat on the water.
         particleRotation: Qt.vector3d(-90, 0, 0)
-        // The direction is set because Qt's default is 100 units a second
-        // upward: a wake left with it leaves the water at once.
+        // Set the direction. The Qt default is 100 units per second up.
         velocity: VectorDirection3D {
             direction: Qt.vector3d(wakeEmitter.side * 600 / Math.max(1, wakeEmitter.life), 0, 0)
             directionVariation: Qt.vector3d(0, 0, 0)
         }
     }
 
-    // One emitter a blade, or a pole basket: a burst at each catch, and the
-    // RowErg's mist while the blade is in the water. `side` is +1 or -1
-    // along the lane's x, away from the athlete. The web's start velocities
-    // (renderer3d.ts:2840-2844): outward 0.35 to 1.05, astern 0.45 to 1.15,
-    // upward 1.35 to 2.90 m/s.
+    // One emitter for each blade or pole basket: a burst at each catch, and
+    // the mist of the RowErg. `side` is +1 or -1 along the x of the lane, away
+    // from the athlete.
     component SprayEmitter: ParticleEmitter3D {
         id: sprayEmitter
         property real side: 1
@@ -285,9 +249,8 @@ Node {
         }
     }
 
-    // Where a blade meets the water, or a basket the snow, in the lane's
-    // frame: under the middle of the leaf, just above the surface (the web
-    // starts its droplets 0.10 to 0.18 m up).
+    // Puts the emitter below the middle of the blade or basket, 0.1 m above
+    // the surface, in the lane frame.
     function placeSpray(emitter, blade) {
         if (!blade) return
         var b = blade.bounds
@@ -300,25 +263,17 @@ Node {
         emitter.side = at.x < 0 ? -1 : 1
     }
 
-    // Where a lane's wake starts, in the lane's frame: the hull's stern as
-    // the scene has placed it, the wake's height over the water. The stern
-    // is the hull Model's farthest vertex astern on its centre line, at the
-    // waterline (the hull's +z; `the_hull_is_the_7_8_m_shell` holds it 3.9 m
-    // from the rig's origin, `row_equipment::HULL_STERN`), mapped through
-    // the hull node, so it carries the rig's bob and roll and anything the
-    // asset places the hull with. The stroke surge (the rig's z) is taken
-    // out: the lane travels slower in the scene than the hull surges, so
-    // stamps laid from the surging stern would run backwards on the recovery
-    // and bunch (the web's stamp point does not ride it either,
-    // renderer3d.ts:2813). A sport without a hull (the SkiErg) starts its
-    // trail where Rust says, `emitterZ` on the lane: the web's offset. The
-    // rower's hull is required: without its node, or before its mesh has
-    // bounds, the wake would start off the boat, so that is logged once a
-    // system, and the gate counts the line (FORBIDDEN_PATTERNS). Bounds come
-    // from what Quick 3D drew, so the lookup runs only where it draws.
+    // Returns the start of the wake in the lane frame: the stern of the hull,
+    // at the wake height. The stern is the maximum +z of the hull bounds
+    // (`row_equipment::HULL_STERN`), mapped through the hull node. The
+    // function removes the stroke surge (the z of the rig), which bunches the
+    // stamps. Without a hull, the trail starts at
+    // `emitterZ`. If the rower has no hull bounds, the function logs one
+    // warning for each system, and the gate counts that line
+    // (FORBIDDEN_PATTERNS).
     function sternOnLane(lane, rig, hull, emitterZ) {
-        // Only the rower has a hull; the scene caches the shell's hull node
-        // whatever the sport, so the sport decides, not the node.
+        // The scene caches the hull node for all sports, thus the sport makes
+        // the decision.
         if (Replay.sportIndex !== 0 || !quick3dFunctional)
             return Qt.vector3d(0, wl.wakeHeight, emitterZ)
         var b = hull ? hull.bounds : null
@@ -334,10 +289,9 @@ Node {
         return Qt.vector3d(at.x, at.y + wl.wakeHeight, at.z - rig.position.z)
     }
 
-    // A lane's wake: both halves at the stern `at`, each emitting every
-    // other stamp. The two emit in step, so the port half sits one stamp
-    // spacing further astern (the way `z` points): its stamps then fall
-    // between the starboard half's, as the web's alternate.
+    // Sets the two halves of the wake at the stern `at`. The port half is one
+    // stamp spacing farther astern, thus its stamps go between the starboard
+    // stamps.
     function setWake(port, starboard, rate, life, at) {
         var dir = at.z < 0 ? -1 : 1
         port.emitRate = rate / 2
@@ -350,11 +304,10 @@ Node {
         starboard.position = at
     }
 
-    // Lay a lane's trail at once: one positioned burst a stamp, older stamps
-    // with less life left, further off the track and larger, as if they had
-    // been emitted in turn. Qt adds a burst's position to its emitter's
-    // (qquick3dparticleemitter.cpp:1005), so the stamp's place in the lane's
-    // frame is given from the emitter.
+    // Lays the full trail of a lane with one positioned burst for each stamp.
+    // An older stamp has less life, is farther off the track and is larger. Qt
+    // adds the burst position to the emitter position
+    // (qquick3dparticleemitter.cpp:1005).
     function layTrail(port, starboard, trail, life) {
         var n = Math.floor(trail.length / 2)
         for (var i = 0; i < n; ++i) {
@@ -373,9 +326,8 @@ Node {
         starboard.particleScale = 0.42
     }
 
-    // Once a frame, from applyFrame: read the bundle, and hand it to the
-    // particle system if there is one. `left` and `right` are the live blade
-    // leaves, or the SkiErg's pole baskets.
+    // applyFrame calls this one time for each frame. `left` and `right` are
+    // the live blade leaves or the pole baskets of the SkiErg.
     function apply(left, right) {
         var w = Replay.waterFrame
         if (!w || w.length < wl.length) return
@@ -395,11 +347,7 @@ Node {
         loader.item.frame(w, rose, left, right)
     }
 
-    // The gate's line: what is on, the tier's budgets, whether there is a
-    // particle system and what it allocates, what the scene did with the
-    // catches and seeks Rust reported, whether the mist is on, and where the
-    // emitters sit in their lanes' frames (the wakes at the sterns, the spray
-    // under the blades or baskets).
+    // Returns the gate line.
     function gateReport() {
         var s = loader.item
         function at(v) { return [v.x.toFixed(3), v.y.toFixed(3), v.z.toFixed(3)].join(",") }

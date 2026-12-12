@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Phase 0 stack smoke scene: one PBR sphere and one cube lit by the procedural
-// sky light probe, shadow-casting sun, filmic tonemapping. The Rust backend
-// (RowPlay.Smoke) owns the per-frame numbers; this file only binds them.
+// The scene of the smoke test. The Rust backend (RowPlay.Smoke) supplies the
+// per-frame numbers.
 import QtQuick
 import QtQuick3D
 import QtQuick3D.Helpers
@@ -10,8 +9,7 @@ import RowPlay
 View3D {
     id: view
 
-    // Same zenith / horizon / nadir / sun palette family as the web app's
-    // procedural sky (no downloaded, imported or scanned HDRI — ADR 0004).
+    // The palette of the procedural sky. No HDRI (ADR 0004).
     property color skyZenith: "#3b6fb6"
     property color skyHorizon: "#c9dcf2"
     property color groundHorizon: "#7c8a6b"

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Dashboard metric tile — a port of Studio's MetricTile: icon-less (no SF
-// Symbols on Qt; divergence recorded), the hero value in the semantic
-// colour over its label, a tonal card, read-only (no hover/active state).
-// The label carries the meaning, so the colour is never the only cue.
+// The dashboard metric tile, without an icon.
+// The label gives the meaning, thus colour is not the only cue.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -13,7 +11,6 @@ Pane {
 
     /// Translated label (caller resolves the locale id).
     property string label: ""
-    /// Pre-rendered value text (never formatted in QML).
     property string value: ""
     /// Semantic colour for the value (Theme.metricColor(role)).
     property color valueColor: Theme.textPrimary
@@ -33,7 +30,7 @@ Pane {
         anchors.fill: parent
         spacing: Theme.spacingSmall
 
-        // The One Hero Rule: this is the only hero-sized element per card.
+        // The only hero-size element of the card.
         Label {
             Layout.fillWidth: true
             text: tile.value

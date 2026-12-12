@@ -1,10 +1,10 @@
 <!DOCTYPE RCC>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Compiled by crates/rowplay-app/build.rs with rcc in binary mode and
-     registered from Rust through qtbridge::qresource::register_bytes. Paths are
-     relative to this file; the prefix places the module at qrc:/qt/qml/RowPlay.
-     The i18n .qm bundles are compiled by build.rs (lrelease) into a second
-     rcc blob under the same prefix. -->
+<!-- crates/rowplay-app/build.rs compiles this file with rcc in binary mode.
+     Rust registers it through qtbridge::qresource::register_bytes. The paths
+     are relative to this file. The prefix puts the module at
+     qrc:/qt/qml/RowPlay. build.rs compiles the i18n .qm bundles (lrelease)
+     into a second rcc blob with the same prefix. -->
 <RCC version="1.0">
     <qresource prefix="/qt/qml">
         <file>RowPlay/qmldir</file>
@@ -44,11 +44,11 @@
         <file>RowPlay/Replay/RowingCourse.qml</file>
         <file>RowPlay/Replay/RowingEnvironment.qml</file>
         <file>RowPlay/Replay/RowingDressing.qml</file>
-        <!-- The vendored replay packs (assets/replay/) are validated against
-             their V3 contract and converted to QML components by build.rs
-             (balsam) into the generated RowPlay.ReplayAssets module, bundled
-             as a separate binary resource; the GLBs themselves are not
-             shipped in the app. -->
+        <!-- build.rs does a check of the vendored replay packs
+             (assets/replay/) against their contract. It converts them with
+             balsam to QML components in the generated RowPlay.ReplayAssets
+             module, which is a separate binary resource. The app does not
+             include the GLB files. -->
     </qresource>
     <qresource prefix="/">
         <file>qtquickcontrols2.conf</file>
