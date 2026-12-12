@@ -21,7 +21,6 @@ use std::process::Command;
 use glam::{DQuat, DVec3};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use rowplay_core::replay::row_equipment::HULL_STERN;
-use rowplay_platform::workout_cache::{SqliteWorkoutCache, WorkoutCache};
 use url::Url;
 
 mod common;
@@ -84,9 +83,8 @@ const MESSAGE_PATTERN: &str = "%{time process} %{if-category}%{category}: %{endi
 /// The gate steps that open each phase of the walk (the gate timer of
 /// `Main.qml`), in step order. The water walk (110 to 114) runs between the
 /// tier cycle (65) and the phase shots (66).
-const PHASES: [(u32, &str); 13] = [
-    (1, "shell, languages, filters"),
-    (24, "mock syncs"),
+const PHASES: [(u32, &str); 12] = [
+    (1, "shell and languages"),
     (44, "sorting, dates, detail captures"),
     (52, "replay loads and captures"),
     (61, "tier cycling"),
@@ -136,8 +134,8 @@ fn remove_stale_captures(dir: &Path) {
 enum Profile {
     /// The full walk (the default).
     Full,
-    /// The shell, all six languages, the member check, the mock syncs and
-    /// the first replay load.
+    /// The shell, all six languages, the member check and the first replay
+    /// load.
     Quick,
     /// Start-up, the rower, the phase shots and their close-ups.
     /// `ROWPLAY_PHASE_SHOTS` is necessary.
@@ -834,7 +832,7 @@ fn walk_timing_reads_phases_entry_and_stall_signatures() {
     assert_eq!(entry, Some(13.5), "{report}");
     for expected in [
         "gate walk (full profile): 47.0 s of app log",
-        "mock syncs                                   9.0 s",
+        "shell and languages                          9.5 s",
         "replay loads and captures                   33.0 s",
         "replay entry, step 52 to first frame: 13.5 s (budget 30 s)",
         "steps whose first frame took over 1 s: 52 (13.5 s)",
@@ -1638,50 +1636,6 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
         "the gate timer let a tick run inside another\noutput:\n{combined}"
     );
 
-    assert!(
-        combined.contains("gate sync: sync.done"),
-        "end-to-end mock sync did not complete\noutput:\n{combined}"
-    );
-    assert!(
-        combined.contains("library 17 cache"),
-        "mock sync did not populate the cache with the 17 demo workouts\noutput:\n{combined}"
-    );
-    // The first sync saves all details, the second skips all, and a full
-    // sync ignores the cache.
-    assert!(
-        combined.contains("gate resync: sync.incrementalDone added 0 skipped 17"),
-        "an incremental re-sync over an unchanged library must skip every \
-         detail\noutput:\n{combined}"
-    );
-    assert!(
-        combined.contains("gate full: sync.done added 17 skipped 0"),
-        "a full re-sync must re-download every detail\noutput:\n{combined}"
-    );
-    // The first sync runs without a token, as when the keychain lost it.
-    assert!(
-        combined.contains("gate cached without token: token false delete offered true"),
-        "cached workouts without a token must still be offered for deletion\noutput:\n{combined}"
-    );
-    // A log out in the middle of a fourth sync cancels it, empties the cache
-    // and removes the token, without a restart.
-    assert!(
-        combined.contains("gate token: true"),
-        "the walk must hold a token for the log out to remove\noutput:\n{combined}"
-    );
-    assert!(
-        combined.contains("gate logout begins: sync running canSync false signingOut true"),
-        "the log out must begin while the fourth sync runs, and refuse new syncs \
-         until it is done\noutput:\n{combined}"
-    );
-    assert!(
-        combined.contains(
-            "gate logout: settings.deleteDone token false library 17 demo sync idle \
-             status \"\" total 0"
-        ),
-        "logging out must cancel the sync, delete the cache and the token, and \
-         reset the shell to the signed-out state\noutput:\n{combined}"
-    );
-
     // Settings that open over a replay close it. Replay must then open
     // again, not be refused as already presented (block reason 4).
     assert!(
@@ -1746,26 +1700,6 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
     }
 }
 
-/// Returns the workout count and the sync checkpoint of the cache file of
-/// the walk.
-///
-/// # Errors
-/// Returns the step that failed and its error.
-fn read_walk_cache(path: &Path) -> Result<(usize, bool), String> {
-    let cache = SqliteWorkoutCache::open(path).map_err(|error| format!("open: {error}"))?;
-    cache
-        .create_schema()
-        .map_err(|error| format!("create_schema: {error}"))?;
-    let workouts = cache
-        .list_workouts()
-        .map_err(|error| format!("list the workouts: {error}"))?
-        .len();
-    let fully_synced = cache
-        .is_fully_synced()
-        .map_err(|error| format!("read the sync checkpoint: {error}"))?;
-    Ok((workouts, fully_synced))
-}
-
 #[test]
 fn shell_walk_produces_no_qml_runtime_errors() {
     // The directory is git-ignored. If it does not exist, each `grabToImage`
@@ -1785,8 +1719,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         // On Windows, Qt sends the log to `OutputDebugString` when stderr is
         // a pipe.
         .env("QT_FORCE_STDERR_LOGGING", "1")
-        // The walk syncs with the mock client through the worker thread, then
-        // logs out. It uses no network, and the token stays in memory.
+        // The mock sync client and an in-memory token store: the walk uses no
+        // network and no keychain.
         .env("ROWPLAY_SYNC_MOCK", "1")
         // Keep a platform that the caller sets. The default is offscreen.
         .env(
@@ -1812,10 +1746,6 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     command.env("ROWPLAY_DATA_DIR", &temp);
     let output = command.output().expect("launch rowplay-app in gate mode");
     let log_file = std::fs::read_to_string(temp.join("logs").join("rowplay-qt.log"));
-    // Read the cache before the directory is deleted. Assert it only after
-    // the log is saved below.
-    let cache_after_walk =
-        shell.then(|| read_walk_cache(&temp.join("data").join("workouts.sqlite")));
     let _ = std::fs::remove_dir_all(&temp);
 
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -1903,20 +1833,6 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     assert_log_file(log_file.as_deref().ok());
     if shell {
         assert_shell_walk(&combined, quick, &temp.join("logs"));
-    }
-    if let Some(cache_after_walk) = cache_after_walk {
-        let (workouts, fully_synced) = cache_after_walk.unwrap_or_else(|error| {
-            panic!(
-                "the walk's workout cache could not be read: {error}\n\napp log:\n{}",
-                common::gate_log_lines(&combined)
-            )
-        });
-        assert_eq!(
-            (workouts, fully_synced),
-            (0, false),
-            "the log out must leave the cache file with no workout and no sync \
-             checkpoint"
-        );
     }
 
     // The equipment inventory, after each `applySceneRules`. The expected
