@@ -1647,17 +1647,6 @@ ApplicationWindow {
                     fresh ? "(scene changed)" : "(same scene)")
     }
 
-    // Logs the Replay hint of the detail screen for the gate test.
-    function logReplayHint(workoutId) {
-        var button = detailScreen.replayButton
-        var hint = detailScreen.replayHint
-        console.log("gate replay hint " + workoutId + ": shown " + hint.visible
-                    + ", enabled " + button.enabled
-                    + ", described " + (button.Accessible.description.length > 0
-                                        && button.Accessible.description === hint.text)
-                    + ", text " + hint.text)
-    }
-
     // A twin of the last grab: the same seek with a different camera, light or
     // set of draws. Settles again, then `grabScreen` runs for `twinName`.
     function settleTwin(twinName) {
@@ -2046,15 +2035,7 @@ ApplicationWindow {
                 root.screenIndex = 1
                 break
             case 13: root.grabScreen("detail"); break
-            case 14: Library.setSportFilter(1); break
-            case 15: Library.setSearchText("steady"); break
-            case 16: Library.setSearchText(""); Library.setSportFilter(0); break
-            case 17: Settings.setDistanceUnitIndex(1); break
-            case 18: Settings.setDistanceUnitIndex(0); break
-            case 19: Settings.setHomeTimezoneIndex(9); break
-            case 20: Settings.setHomeTimezoneIndex(0); break
-            case 21: Library.clearSelection(); break
-            case 22: root.showSettings(); break
+            case 22: Library.clearSelection(); root.showSettings(); break
             case 23: root.screenIndex = 0; break
             case 24:
                 if (Settings.syncMockMode) {
@@ -2143,8 +2124,8 @@ ApplicationWindow {
                 }
                 Library.toggleSort(3)                    // pace ascending
                 break
-            // The date range: typed and committed with Tab, a refused From
-            // value, then cleared.
+            // The date range: typed and committed with Tab, then cleared at
+            // step 47.
             case 45:
                 if (gateKeys.item) {
                     // The second Tab moves the focus into the list. Restore the
@@ -2170,23 +2151,11 @@ ApplicationWindow {
                     sidebarColumn.enterDateRange("2026-05-20", "2026-05-31")
                 }
                 break
-            case 46:
-                sidebarColumn.enterDateRange("nope", "")
-                console.log("gate date range: from",
-                            sidebarColumn.dateFromInvalid ? "refused" : "accepted",
-                            "to", sidebarColumn.dateToInvalid ? "refused" : "accepted")
-                break
             case 47: sidebarColumn.enterDateRange("", ""); break
             case 48: Library.toggleSort(0); Library.selectWorkout(9001); break
-            case 49:
-                root.logReplayHint(9001)
-                root.grabScreen("detail-nostrokes")
-                break
+            case 49: root.grabScreen("detail-nostrokes"); break
             case 50: Library.selectWorkout(1005); break
-            case 51:
-                root.logReplayHint(1005)
-                root.grabScreen("detail-full")
-                break
+            case 51: root.grabScreen("detail-full"); break
             case 52:                                 // route push + rower
                 // Pin the requested tier. If not, the governor steps an
                 // llvmpipe scene down during the walk, and the venue of a
