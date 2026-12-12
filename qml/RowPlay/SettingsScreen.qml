@@ -625,8 +625,9 @@ Pane {
         onAccepted: Settings.logOut()
     }
 
-    /// For the runtime-error gate. Sets the timezone filter and returns the
-    /// match count. "" closes the list.
+    /// Types `text` into the timezone filter ("" clears it and closes the
+    /// list), opens the list of matches and returns how many the filter
+    /// keeps. The QML test (tests/quick/tst_settings_screen.qml) calls it.
     function filterTimezones(text) {
         timezoneFilter.text = text
         if (text.length === 0) {

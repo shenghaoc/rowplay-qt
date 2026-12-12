@@ -97,7 +97,7 @@ const PHASES: [(u32, &str); 13] = [
     (110, "water walk"),
     (200, "menus, settings over a replay, dialogs"),
     (213, "width classes"),
-    (230, "timezone filter"),
+    (232, "compact gap per language"),
 ];
 
 /// The budget for replay entry with llvmpipe, from the request to the first
@@ -1747,16 +1747,12 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
          after the reset: \"{tab_line}\""
     );
 
-    for expected in [
-        "gate date range: from refused to accepted",
-        "gate timezone filter: york keeps 1 of 48",
-    ] {
-        assert!(
-            combined.contains(expected),
-            "missing \"{expected}\"\n\napp log:\n{}",
-            common::gate_log_lines(combined)
-        );
-    }
+    // A date the range refuses marks its own field.
+    assert!(
+        combined.contains("gate date range: from refused to accepted"),
+        "a refused From date must mark its own field\n\napp log:\n{}",
+        common::gate_log_lines(combined)
+    );
 
     // In a medium window the sidebar is a drawer, and a selected workout
     // closes it.
