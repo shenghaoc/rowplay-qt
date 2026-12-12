@@ -18,6 +18,7 @@ the asset bytes.
   LFS.
 - `asset_hashes.rs` fails if the total size of `assets/replay/` is more than
   100 MiB.
+- The same test fails if one file of `assets/replay/` is more than 50 MiB.
 - The same test puts a limit of 20 MiB on the authored pack.
 
 Reasons:
