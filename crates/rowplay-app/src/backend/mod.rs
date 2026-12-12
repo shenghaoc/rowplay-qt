@@ -37,7 +37,8 @@ use rowplay_platform::preferences::{
     FilePreferencesStore, InMemoryPreferencesStore, Preferences, PreferencesStore,
 };
 use rowplay_platform::token_store::{
-    InMemoryTokenStore, KeyringTokenStore, SecretToken, TokenStore, TokenStoreError,
+    FallbackTokenStore, InMemoryTokenStore, KeyringTokenStore, SecretToken, TokenStore,
+    TokenStoreError,
 };
 use rowplay_platform::workout_cache::{FallbackWorkoutCache, SqliteWorkoutCache, WorkoutCache};
 use rowplay_viewmodel::settings::Language;
@@ -126,7 +127,12 @@ impl AppState {
                         "OS keychain unavailable; tokens will not persist:",
                         &[&error],
                     );
-                    (Arc::new(InMemoryTokenStore::default()), true)
+                    // A log out must remove the token that an earlier run
+                    // saved in the keychain, or fail and keep the token.
+                    let fallback = FallbackTokenStore::new(|| {
+                        KeyringTokenStore::new().map(|store| Arc::new(store) as Arc<dyn TokenStore>)
+                    });
+                    (Arc::new(fallback), true)
                 }
             };
         let loaded = keychain.load();

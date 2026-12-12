@@ -572,6 +572,13 @@ impl SettingsBackend {
                 self.set_status(id, false);
                 true
             }
+            // The local token is removed, but the keychain can still hold
+            // the token of an earlier run.
+            Some(Err(error @ SignOutError::Token(_))) => {
+                logger("settings").warn("log out: the keychain was not cleared:", &[error]);
+                self.set_status("settings.deleteKeychainFailed", true);
+                error.cache_cleared()
+            }
             // Log out stays, and a second log out completes the work.
             Some(Err(error)) => {
                 logger("settings").warn("log out stopped part-way:", &[error]);

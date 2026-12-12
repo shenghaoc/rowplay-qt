@@ -4641,6 +4641,12 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <oldsource>Could not clear cached data</oldsource>
         <translation>无法清除缓存数据</translation>
     </message>
+    <message id="settings.deleteKeychainFailed">
+        <source></source>
+        <oldsource>Signed out on this device, but the system keychain could not be reached. A token saved earlier may still be stored there.</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>已在此设备上退出登录，但无法访问系统钥匙串。之前保存的令牌可能仍存储在其中。</translation>
+    </message>
     <message id="settings.timezoneTitle">
         <source></source>
         <oldsource>Home timezone</oldsource>

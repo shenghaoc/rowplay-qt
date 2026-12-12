@@ -4647,6 +4647,12 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
         <oldsource>Could not clear cached data</oldsource>
         <translation>Gecachte Daten konnten nicht gelöscht werden</translation>
     </message>
+    <message id="settings.deleteKeychainFailed">
+        <source></source>
+        <oldsource>Signed out on this device, but the system keychain could not be reached. A token saved earlier may still be stored there.</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>Auf diesem Gerät abgemeldet, aber der Systemschlüsselbund war nicht erreichbar. Ein früher gespeichertes Token kann dort noch gespeichert sein.</translation>
+    </message>
     <message id="settings.timezoneTitle">
         <source></source>
         <oldsource>Home timezone</oldsource>

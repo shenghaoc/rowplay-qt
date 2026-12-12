@@ -4641,6 +4641,12 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
         <oldsource>Could not clear cached data</oldsource>
         <translation>No se pudieron borrar los datos en caché</translation>
     </message>
+    <message id="settings.deleteKeychainFailed">
+        <source></source>
+        <oldsource>Signed out on this device, but the system keychain could not be reached. A token saved earlier may still be stored there.</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>Sesión cerrada en este dispositivo, pero no se pudo acceder al llavero del sistema. Es posible que un token guardado antes siga almacenado allí.</translation>
+    </message>
     <message id="settings.timezoneTitle">
         <source></source>
         <oldsource>Home timezone</oldsource>

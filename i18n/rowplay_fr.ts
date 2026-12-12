@@ -4641,6 +4641,12 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
         <oldsource>Could not clear cached data</oldsource>
         <translation>Impossible d’effacer les données en cache</translation>
     </message>
+    <message id="settings.deleteKeychainFailed">
+        <source></source>
+        <oldsource>Signed out on this device, but the system keychain could not be reached. A token saved earlier may still be stored there.</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>Déconnecté sur cet appareil, mais le trousseau du système est inaccessible. Un jeton enregistré auparavant y est peut-être encore stocké.</translation>
+    </message>
     <message id="settings.timezoneTitle">
         <source></source>
         <oldsource>Home timezone</oldsource>

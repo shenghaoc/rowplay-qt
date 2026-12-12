@@ -115,7 +115,7 @@ jobs:
           aqtsource: ${{ runner.os == 'Windows' && 'git+https://github.com/miurahr/aqtinstall@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b' || '' }}
           modules: 'qtquick3d qtshadertools qtquicktimeline qtgraphs'
           cache: true
-      - name: Linux build and launch-check runtime (Xvfb + Mesa, keyring's libdbus)
+      - name: Linux build and launch-check runtime (Xvfb + Mesa)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -123,7 +123,7 @@ jobs:
             xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
             libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
             libxcb-xinerama0 libxcb-xfixes0 libxcb-xkb1 libfontconfig1 \
-            libdbus-1-dev pkg-config file
+            pkg-config file
       - name: Toolchain report
         shell: bash
         run: |
