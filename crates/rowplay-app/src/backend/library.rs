@@ -36,7 +36,7 @@ const DASHBOARD_SELECTION: i64 = -1;
 
 /// One sidebar row. The field names are the QML role names.
 #[derive(Clone, Default, QModelItem)]
-pub struct SidebarRowItem {
+pub(crate) struct SidebarRowItem {
     /// The Concept2 result id.
     pub workout_id: i64,
     /// The workout type of the logbook, or the sport name.
@@ -67,7 +67,7 @@ pub struct SidebarRowItem {
 
 /// The backend for the library sidebar, the dashboard data and the shell
 /// navigation.
-pub struct LibraryBackend {
+pub(crate) struct LibraryBackend {
     details: Vec<WorkoutDetail>,
     summaries: Vec<Workout>,
     query: WorkoutListQuery,

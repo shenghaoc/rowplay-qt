@@ -16,25 +16,25 @@ use rowplay_core::replay::stroke_model::StrokePose;
 use super::course::{COURSE_LOOP_METERS, place};
 
 /// The scene travel between two wake stamps (m).
-pub const WAKE_STAMP_SPACING: f64 = 0.18;
+pub(crate) const WAKE_STAMP_SPACING: f64 = 0.18;
 
 /// The distance from the lane placement back to the start of the RowErg
 /// wake (m): the stern of the hull (`docs/water-effects.md`).
-pub const WAKE_OFFSET_ROWER: f64 = HULL_STERN;
+pub(crate) const WAKE_OFFSET_ROWER: f64 = HULL_STERN;
 
 /// The wake offset for the other sports (m).
-pub const WAKE_OFFSET_OTHER: f64 = 1.6;
+pub(crate) const WAKE_OFFSET_OTHER: f64 = 1.6;
 
 /// The height of the wake above the water plane (m).
-pub const WAKE_HEIGHT: f64 = 0.02;
+pub(crate) const WAKE_HEIGHT: f64 = 0.02;
 
 /// The mist is on while the drive progress is strictly between these
 /// values.
-pub const MIST_DRIVE_WINDOW: (f64, f64) = (0.08, 0.78);
+pub(crate) const MIST_DRIVE_WINDOW: (f64, f64) = (0.08, 0.78);
 
 /// The mist droplets for each second and blade: a 35 % chance for each frame
 /// at 60 frames for each second.
-pub const MIST_RATE_PER_SIDE: f64 = 21.0;
+pub(crate) const MIST_RATE_PER_SIDE: f64 = 21.0;
 
 /// The maximum life of a wake particle (ms), for a very slow boat.
 pub const WAKE_LIFE_MAX_MS: u32 = 20_000;
@@ -98,14 +98,13 @@ pub fn effects_on(sport: Sport, wake_budget: u16, reduce_motion: bool, switched_
     has_wake(sport) && wake_budget > 0 && !reduce_motion && !switched_off
 }
 
-/// Returns `true` if the sport has a wake.
 #[must_use]
-pub fn has_wake(sport: Sport) -> bool {
+pub(crate) fn has_wake(sport: Sport) -> bool {
     sport != Sport::Bike
 }
 
 /// Returns the scene speed of a lane (m/s) on the loop of `radius`. One
-/// lap is [`COURSE_LOOP_METERS`].
+/// lap is `COURSE_LOOP_METERS`.
 #[must_use]
 pub fn scene_speed(speed: f64, playback_rate: f64, radius: f64) -> f64 {
     if !speed.is_finite() || !playback_rate.is_finite() || !radius.is_finite() {
@@ -137,7 +136,7 @@ pub struct WakeEmission {
 /// Returns the wake emission for a lane at `scene_speed` and a budget of
 /// `count` particles.
 ///
-/// The rate is one particle for each [`WAKE_STAMP_SPACING`] of travel. A
+/// The rate is one particle for each `WAKE_STAMP_SPACING` of travel. A
 /// life of `count / rate` seconds keeps `count` particles alive.
 #[must_use]
 pub fn wake_emission(scene_speed: f64, count: u16) -> WakeEmission {
@@ -156,7 +155,7 @@ pub fn wake_emission(scene_speed: f64, count: u16) -> WakeEmission {
 }
 
 /// Returns `true` if the drive mist is on: the replay plays and the RowErg
-/// drive progress is in [`MIST_DRIVE_WINDOW`].
+/// drive progress is in `MIST_DRIVE_WINDOW`.
 #[must_use]
 pub fn mist_active(sport: Sport, stroke: &StrokePose, playing: bool) -> bool {
     playing

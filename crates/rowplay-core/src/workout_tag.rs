@@ -6,8 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Split, Workout};
 
-/// All tags.
-pub const WORKOUT_TAGS: [WorkoutTag; 6] = [
+pub(crate) const WORKOUT_TAGS: [WorkoutTag; 6] = [
     WorkoutTag::SteadyState,
     WorkoutTag::Interval,
     WorkoutTag::RacePiece,
@@ -61,22 +60,14 @@ impl std::fmt::Display for WorkoutTag {
     }
 }
 
-/// Returns true for a known tag.
-#[must_use]
-pub fn is_valid_workout_tag(tag: Option<&str>) -> bool {
-    tag.is_some_and(|value| WorkoutTag::parse(value).is_some())
-}
-
-/// Context of the tag rules.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct TagContext {
+pub(crate) struct TagContext {
     /// Athlete median pace (s/500 m). Optional.
     pub median_pace_secs: Option<f64>,
 }
 
-/// Median pace of a workout list.
 #[must_use]
-pub fn athlete_median_pace(workouts: &[Workout]) -> Option<f64> {
+pub(crate) fn athlete_median_pace(workouts: &[Workout]) -> Option<f64> {
     let mut paces: Vec<f64> = workouts
         .iter()
         .map(|w| w.pace)
@@ -179,7 +170,7 @@ fn pace_std_dev(splits: Option<&[Split]>) -> f64 {
 
 /// Finds the workout type. `splits` is `None` for a summary row.
 #[must_use]
-pub fn auto_detect_tag(
+pub(crate) fn auto_detect_tag(
     workout: &Workout,
     splits: Option<&[Split]>,
     ctx: Option<&TagContext>,
@@ -214,7 +205,7 @@ pub fn auto_detect_tag(
 
 /// Same as [`auto_detect_tag`].
 #[must_use]
-pub fn resolve_tag(
+pub(crate) fn resolve_tag(
     workout: &Workout,
     splits: Option<&[Split]>,
     ctx: Option<&TagContext>,
@@ -263,9 +254,6 @@ mod tests {
                 "unknown"
             ]
         );
-        assert!(is_valid_workout_tag(Some("race-piece")));
-        assert!(!is_valid_workout_tag(Some("sprint")));
-        assert!(!is_valid_workout_tag(None));
         assert_eq!(
             serde_json::to_string(&WorkoutTag::WarmupCooldown).unwrap(),
             "\"warmup-cooldown\""

@@ -42,14 +42,13 @@ equivalent.
 | Rust | Web | Studio | Note |
 | --- | --- | --- | --- |
 | `crates/rowplay-core/src/models.rs` | `types.ts` | `Models/{Sport,Workout,DistanceUnit}.swift` | Web fields, camelCase JSON. `Workout::new` uses the defaults of `tests/unit/fixtures.ts`. |
-| `crates/rowplay-core/src/formatting.rs`, `crates/rowplay-core/src/num.rs` | `format.ts` | `Support/RowPlayFormatting.swift` | `num.rs` gives `Math.round` and `toFixed`. Imperial and race margins are from Studio. |
-| `crates/rowplay-core/src/datetime.rs` | `datetime.ts` | `Support/RowPlayDateTime.swift` | Parse, day keys, date arithmetic. |
-| `crates/rowplay-core/src/pace_input.rs` | `paceInput.ts` | `Support/PaceInput.swift` | Web semantics, Studio bounds. |
-| `crates/rowplay-core/src/privacy.rs` | `privacy.ts`, `server/logger.ts` | `Support/PrivacyRedaction.swift`, `Support/PrivacySafeLogger.swift` | The share check fails closed. |
-| `crates/rowplay-core/src/analytics.rs` | `analytics.ts` (`linearTrend`, `distanceBand`, `durationBand`, `summariseBySport`) | `Analytics/WorkoutAnalytics.swift` | Also the dashboard summaries of Studio. |
-| `crates/rowplay-core/src/personal_bests.rs` | `analytics.ts` (`distancePBs`, `pbWorkoutIds`, `detectNewPBs`) | `Analytics/PersonalBests.swift` | Seven web distances, ±2 %. |
+| `crates/rowplay-core/src/formatting.rs`, `crates/rowplay-core/src/num.rs` | `format.ts` | `Support/RowPlayFormatting.swift` | `num.rs` gives `Math.round` and `toFixed`. Imperial is from Studio. |
+| `crates/rowplay-core/src/datetime.rs` | `datetime.ts` | `Support/RowPlayDateTime.swift` | Parse and day keys. |
+| `crates/rowplay-core/src/privacy.rs` | `privacy.ts`, `server/logger.ts` | `Support/PrivacyRedaction.swift`, `Support/PrivacySafeLogger.swift` | |
+| `crates/rowplay-core/src/analytics.rs` | `analytics.ts` (`distanceBand`, `durationBand`, `summariseBySport`) | `Analytics/WorkoutAnalytics.swift` | Also the dashboard summaries of Studio. |
+| `crates/rowplay-core/src/personal_bests.rs` | `analytics.ts` (`pbWorkoutIds`) | `Analytics/PersonalBests.swift` | Seven web distances, ±2 %. |
 | `crates/rowplay-core/src/performance_predictor.rs` | `performancePredictor.ts` | `Analytics/PerformancePredictor.swift` | Fixture `performance-predictor-parity.json`, 0.5 %. |
-| `crates/rowplay-core/src/workout_query.rs` | `workoutQuery.ts` | `Library/WorkoutQuery.swift` | Also `clear_filters` and chip labels of Studio. |
+| `crates/rowplay-core/src/workout_query.rs` | `workoutQuery.ts` | `Library/WorkoutQuery.swift` | |
 | `crates/rowplay-core/src/workout_tag.rs` | `workoutTag.ts` | — | The list filter uses it. |
 | `crates/rowplay-core/src/demo.rs` | `mockData.ts` | `Fixtures/DemoWorkoutLibrary.swift` | The web generator, byte for byte. |
 | `crates/rowplay-core/src/concept2.rs` | `server/concept2.ts` (raw shapes, `map*`, `synthStrokes`, `getWorkout`) | `Concept2/Concept2Models.swift`, `Concept2/Concept2Mapper.swift` | Web unit rules. 25 MiB payload limit. |
@@ -60,7 +59,7 @@ equivalent.
 | Rust | Web | Studio | Note |
 | --- | --- | --- | --- |
 | `crates/rowplay-core/src/replay/engine.rs` | `engine.ts` | `Replay/ReplaySample.swift`, `Replay/ReplayState.swift` | Web math, Studio state machine. |
-| `crates/rowplay-core/src/replay/motion.rs` | `motion.ts` | `Replay/ReplayMotion.swift`, `Replay/ReplayPerformanceGovernor.swift` | The 3D scene does not use `catch_events`. |
+| `crates/rowplay-core/src/replay/motion.rs` | `motion.ts` | `Replay/ReplayMotion.swift`, `Replay/ReplayPerformanceGovernor.swift` | |
 | `crates/rowplay-core/src/replay/stroke_model.rs` | `strokeModel.ts` | `Replay/ReplayStrokePose.swift`, `Replay/ReplayStrokePoseAggregates.swift` | |
 | `crates/rowplay-core/src/replay/motion_graph.rs` | `motionGraph.ts` | `Replay/ReplayMotionGraph.swift` | Web evaluation order. No `*Into` scratch samplers. |
 | `crates/rowplay-core/src/replay/theme.rs` | `renderer.ts` (`COLORS_*`, `VENUES_*`) | — | Exact web strings. |
@@ -73,10 +72,8 @@ equivalent.
 | `crates/rowplay-core/src/replay/row_equipment.rs` | `rowRig.ts` | — | |
 | `crates/rowplay-core/src/replay/ski_equipment.rs` | `skiEquipment.ts` | — | |
 | `crates/rowplay-core/src/replay/bike_equipment.rs` | `bikeRig.js` | — | |
-| `crates/rowplay-core/src/replay/bike_saddle.rs` | `bikeSaddle.js` | — | |
 | `crates/rowplay-core/src/replay/hand_grip.rs` | `handGrip.ts` | `ReplayHandClosure.swift` | |
 | `crates/rowplay-core/src/replay/wrist.rs` | `handGrip.ts`, `rigV4.ts`, `renderer3dV4Motion.ts` | `ReplayAthleteContactSolver.swift` | Channel orientation, wrist budgets. |
-| `crates/rowplay-core/src/replay/two_bone.rs` | `solvePositionTowardTarget`, `solveRigidContactPoint3D` | `ReplayTwoBoneSolver` | |
 | `crates/rowplay-core/src/replay/arm_ik.rs` | — | — | Tolani et al. 2000, Kallmann 2008. |
 | `crates/rowplay-core/src/replay/joint_angles.rs` | — | — | ISB convention (Wu et al. 2005). The file gives the source of each range. |
 
@@ -89,7 +86,7 @@ equivalent.
 | `crates/rowplay-platform/src/concept2/mod.rs`, `crates/rowplay-platform/src/concept2/http.rs` | `server/concept2.ts` (client) | `Sync/Concept2Client.swift`, `Concept2/{Concept2Endpoint,Concept2Error,HTTPTransport,URLSessionConcept2Client}.swift` | `ureq` with rustls. The `url` crate parses and resolves the URLs, and the redirect policy is ours. |
 | `crates/rowplay-platform/src/workout_cache/mod.rs`, `crates/rowplay-platform/src/workout_cache/sqlite.rs`, `crates/rowplay-platform/src/workout_cache/fallback.rs` | — | `Sync/WorkoutCache.swift`, `Storage/SQLiteWorkoutCache.swift` | `rusqlite`. `0700` and `0600` on Unix. |
 | `crates/rowplay-platform/src/preferences.rs` | `safeStorage.ts`, `i18n.ts`, `replayRenderer.ts` (`safeStorage`) | `Platform/AppPreferences.swift` | No token field. |
-| `crates/rowplay-platform/src/sync.rs` | `server/data.ts` (`SyncState`) | `Sync/WorkoutSync{Coordinator,Result,Error}.swift`, `Sync/SyncStateTracker.swift` | Synchronous. A flag cancels it. |
+| `crates/rowplay-platform/src/sync.rs` | `server/data.ts` | `Sync/WorkoutSync{Coordinator,Result,Error}.swift` | Synchronous. A flag cancels it. |
 | `crates/rowplay-platform/src/paths.rs` | — | `Concept2SyncController.defaultCachePath` | `directories` crate. |
 | `crates/rowplay-platform/src/logging.rs` | `server/logger.ts` | `PrivacySafeLogger` | |
 | `crates/rowplay-platform/src/account.rs` | `routes/settings/+page.svelte` (`deleteData`), `routes/api/account/delete/+server.ts`, `server/data.ts` (`clearUserCachedData`) | `Platform/Concept2SyncController.swift` (`disconnect`) | Read at `3e7443f`. |
@@ -99,7 +96,7 @@ equivalent.
 
 | Rust | Web | Studio | Note |
 | --- | --- | --- | --- |
-| `crates/rowplay-viewmodel/src/dates.rs` | `datetime.ts` (`fmtDate`, `fmtLogbookDateTime`, `fmtTimeFromEpochMillis`, `monthShortName`) | `Date.FormatStyle` | Tables for six languages. |
+| `crates/rowplay-viewmodel/src/dates.rs` | `datetime.ts` (`fmtDate`, `fmtTimeFromEpochMillis`) | `Date.FormatStyle` | Tables for six languages. |
 | `crates/rowplay-viewmodel/src/settings.rs` | `timezoneOptions.ts`, `i18n.ts` (`SUPPORTED_LANGUAGES`, `LANGUAGES`) | — | Exact option list. |
 | `crates/rowplay-viewmodel/src/nav.rs` | — | `DetailNavigationState.swift` | Route stack. |
 | `crates/rowplay-viewmodel/src/library.rs` | `workoutQuery.ts`, `components/WorkoutList.svelte` | `SidebarView.swift` | |
@@ -218,7 +215,7 @@ in the Rust column shows that the port follows Studio.
 | Time-zone names | `Intl`, not case-sensitive | `TimeZone(identifier:)` | `chrono-tz`, exact IANA name | The API sends canonical names. |
 | `parse_instant_millis` | `±HHMM` in the regex | — | `±HH:MM` and `±HHMM` | Superset of the web regex. |
 | Redaction patterns | 8 patterns | 7 patterns, 16 KiB limit | Union of the two, with the limit | Not weaker than each source. |
-| Input bounds | None | Pace, logbook and day-key limits | Studio, plus 40 for instants | Privacy invariant. |
+| Input bounds | None | Pace, logbook and day-key limits | Logbook and day-key limits of Studio, plus 40 for instants | Privacy invariant. |
 | Log levels | debug, info, warn, error | info, warn, error | info, warn, error | |
 | Date display | `Intl.DateTimeFormat`, browser zone | `Date.FormatStyle` | Tables in `dates.rs`, home time zone | Not `QLocale`: QML does no format, and tests can read a table. |
 | Demo live workout | `generateMockWorkout` | — | Not ported. A demo poll gives `LivePollError::NotImplemented`. | The mock must have an injected random source. |
@@ -264,7 +261,7 @@ in the Rust column shows that the port follows Studio.
 | SkiErg drive share | 0.34 from rate, power and duration | The same | `SKIERG_POLING_SHARE`, 26.61875 % | Owner decision. Holmberg et al. 2005 and Zhu et al. 2024. The web value has no source. |
 | Playback clock | `requestAnimationFrame` loop | Tick-driven state | Studio. The clock runs only while the replay plays. | A `FrameAnimation` renders at display rate. A change while paused renders its own frame. |
 | Ghost clock | Sampled at the player's frame time | Elapsed from the ghost's first stroke | Web (`race_gap::ghost_elapsed_at`) | The two agree only for equal start times. |
-| Rival's sport | `areComparable`: sport, axis, band | The same | `race::Race` takes a rival of the same sport only | The scene draws one sport. The axis and band rules stay in `comparability`. |
+| Rival's sport | `areComparable`: sport, axis, band | The same | `race::Race` takes a rival of the same sport only | The scene draws one sport. The axis rule stays in `comparability`. |
 | Verdict time | `frame.t >= duration - 0.05` | From the target crossing | Web (`hud::race_finished`) | |
 | `sample_at`, non-finite `t` | `NaN` | Zero frame | Studio | |
 | Frame watts and heart rate | `f64` lerp | Integer | Web | |
@@ -310,7 +307,7 @@ in the Rust column shows that the port follows Studio.
 | Seat vertical cue | The moving group follows it | — | `seat_y` is 0 | The cue lifted the wheels off the rails. |
 | Recovery blade height | About 0.5 m | — | Cap at 0.09 m (`rower_blade_height`) | Kleshnev's 8 to 10 cm. The web height put the handles in the lap. |
 | Left blade | Same leaf and roll on each side | The same | Reflected leaf, roll sign −1 (`BLADE_LEAF_SCALES`, `BLADE_ROLL_SIGNS`) | A hatchet blade has a hand. |
-| Blade roll product | In the oar group | — | QML does `oarQuat ⊗ qx(sign · roll)`. Rust states it (`blade_leaf_rotation`). | The only product that QML does. |
+| Blade roll product | In the oar group | — | QML does `oarQuat ⊗ qx(sign · roll)`. | The only product that QML does. |
 | Hull wet band | None | None | Vertex-colour masks | ADR 0016. |
 
 ### Replay scene and assets

@@ -6,12 +6,11 @@ use std::process::{Child, ExitStatus};
 use std::time::{Duration, Instant};
 
 /// The error type of each task. `main` prints the message.
-pub type Error = Box<dyn std::error::Error>;
-/// The result type of each task.
-pub type Result<T> = std::result::Result<T, Error>;
+pub(crate) type Error = Box<dyn std::error::Error>;
+pub(crate) type Result<T> = std::result::Result<T, Error>;
 
 /// Returns the repository root, 2 levels above `crates/xtask`.
-pub fn repo_root() -> PathBuf {
+pub(crate) fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(std::path::Path::parent)
@@ -21,7 +20,10 @@ pub fn repo_root() -> PathBuf {
 
 /// Waits for `child` until `deadline`. Returns `Some(status)` on exit. On a
 /// timeout, kills the child and returns `None`.
-pub fn wait_until(child: &mut Child, deadline: Instant) -> std::io::Result<Option<ExitStatus>> {
+pub(crate) fn wait_until(
+    child: &mut Child,
+    deadline: Instant,
+) -> std::io::Result<Option<ExitStatus>> {
     loop {
         if let Some(status) = child.try_wait()? {
             return Ok(Some(status));
@@ -36,7 +38,7 @@ pub fn wait_until(child: &mut Child, deadline: Instant) -> std::io::Result<Optio
 }
 
 /// Returns the last `limit` bytes of `text`, cut on a character boundary.
-pub fn tail(text: &str, limit: usize) -> &str {
+pub(crate) fn tail(text: &str, limit: usize) -> &str {
     let mut start = text.len().saturating_sub(limit);
     while !text.is_char_boundary(start) {
         start += 1;
@@ -45,7 +47,7 @@ pub fn tail(text: &str, limit: usize) -> &str {
 }
 
 /// Returns the exit code of `status`, or the reason why there is none.
-pub fn describe(status: ExitStatus) -> String {
+pub(crate) fn describe(status: ExitStatus) -> String {
     status
         .code()
         .map_or_else(|| format!("{status}"), |code| code.to_string())

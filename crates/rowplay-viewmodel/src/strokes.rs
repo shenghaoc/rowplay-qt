@@ -20,7 +20,7 @@ pub use crate::dashboard::{METRES_PER_MILE, distance_axis_label};
 
 /// Returns the chart distance in kilometres or miles.
 #[must_use]
-pub fn chart_distance(metres: f64, unit: DistanceUnit) -> f64 {
+pub(crate) fn chart_distance(metres: f64, unit: DistanceUnit) -> f64 {
     match unit {
         DistanceUnit::Metric => metres / 1_000.0,
         DistanceUnit::Imperial => metres / METRES_PER_MILE,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Replay samples and playback state.
 //!
-//! `sample_at` and `sample_index_at` are pure functions, so that a ghost
+//! `sample_at` is a pure function, so that a ghost
 //! track and the live track use the same clock. The core has no clock: a
 //! QML `FrameAnimation` calls `tick(dt)`.
 
@@ -95,34 +95,6 @@ pub fn sample_at(strokes: &[Stroke], t: f64) -> Frame {
         watts: lower.watts.lerp_monotonic(upper.watts, fraction),
         progress,
     }
-}
-
-/// Returns the index of the last stroke at or before `t`, or `None` for an
-/// empty timeline.
-#[must_use]
-pub fn sample_index_at(strokes: &[Stroke], t: f64) -> Option<usize> {
-    let n = strokes.len();
-    if n == 0 {
-        return None;
-    }
-    if t <= strokes[0].t {
-        return Some(0);
-    }
-    if t >= strokes[n - 1].t {
-        return Some(n - 1);
-    }
-
-    let mut lo = 0_usize;
-    let mut hi = n - 1;
-    while hi - lo > 1 {
-        let mid = (lo + hi) >> 1;
-        if strokes[mid].t <= t {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
-    }
-    Some(lo)
 }
 
 fn frame_from(s: &Stroke, t: f64, progress: f64) -> Frame {
@@ -428,16 +400,6 @@ mod tests {
         assert_eq!(sample_at(&strokes, 5.0).hr, Some(140.0));
         let late_hr_strokes = vec![mk(0.0, None), mk(10.0, Some(150.0))];
         assert_eq!(sample_at(&late_hr_strokes, 5.0).hr, Some(150.0));
-    }
-
-    #[test]
-    fn sample_index_at_mirrors_the_bracketing_search() {
-        let strokes = ladder_strokes();
-        assert_eq!(sample_index_at(&[], 5.0), None);
-        assert_eq!(sample_index_at(&strokes, -1.0), Some(0));
-        assert_eq!(sample_index_at(&strokes, 100.0), Some(strokes.len() - 1));
-        assert_eq!(sample_index_at(&strokes, strokes[1].t), Some(1));
-        assert_eq!(sample_index_at(&strokes, 15.0), Some(1));
     }
 
     #[test]

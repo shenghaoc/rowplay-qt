@@ -25,8 +25,7 @@ use crate::backend::AppState;
 /// The selection id of the dashboard.
 const DASHBOARD_SELECTION: i64 = -1;
 
-/// Backend for the workout-detail screen.
-pub struct DetailBackend {
+pub(crate) struct DetailBackend {
     selected_workout_id: i64,
     has_selection: bool,
     // The header.

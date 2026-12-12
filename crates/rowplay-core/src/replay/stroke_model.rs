@@ -637,7 +637,7 @@ pub fn catch_transitions(prev: Option<&StrokePose>, next: Option<&StrokePose>) -
 
 /// [`catch_transitions`] with an explicit maximum.
 #[must_use]
-pub fn catch_transitions_up_to(
+pub(crate) fn catch_transitions_up_to(
     prev: Option<&StrokePose>,
     next: Option<&StrokePose>,
     max_catches: u32,

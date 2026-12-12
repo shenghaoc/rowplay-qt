@@ -46,7 +46,7 @@ pub struct AthleteJointPose {
 
 impl AthleteJointPose {
     /// The rest pose, with each joint at 0.
-    pub const NEUTRAL: AthleteJointPose = AthleteJointPose {
+    pub(crate) const NEUTRAL: AthleteJointPose = AthleteJointPose {
         torso_lean: 0.0,
         torso_tilt: 0.0,
         head_pitch: 0.0,
@@ -78,7 +78,7 @@ pub struct Attitude {
 
 impl Attitude {
     /// No rotation.
-    pub const LEVEL: Attitude = Attitude {
+    pub(crate) const LEVEL: Attitude = Attitude {
         pitch: 0.0,
         yaw: 0.0,
         roll: 0.0,
@@ -144,25 +144,25 @@ impl BodyPose {
 }
 
 /// The RowErg trunk pitch at the catch.
-pub const ROW_BODY_PITCH_CATCH: f64 = 0.56;
+pub(crate) const ROW_BODY_PITCH_CATCH: f64 = 0.56;
 /// The RowErg trunk pitch at the finish.
-pub const ROW_BODY_PITCH_FINISH: f64 = -0.3;
+pub(crate) const ROW_BODY_PITCH_FINISH: f64 = -0.3;
 /// The RowErg pelvis pitch at the catch.
-pub const ROW_PELVIS_PITCH_CATCH: f64 = 0.07;
+pub(crate) const ROW_PELVIS_PITCH_CATCH: f64 = 0.07;
 /// The RowErg pelvis pitch at the finish.
-pub const ROW_PELVIS_PITCH_FINISH: f64 = -0.105;
+pub(crate) const ROW_PELVIS_PITCH_FINISH: f64 = -0.105;
 /// The RowErg shoe pitch at the catch, toes up.
-pub const ROW_SHOE_PITCH_CATCH: f64 = -35.0 * std::f64::consts::PI / 180.0;
+pub(crate) const ROW_SHOE_PITCH_CATCH: f64 = -35.0 * std::f64::consts::PI / 180.0;
 /// The RowErg shoe pitch at the finish.
-pub const ROW_SHOE_PITCH_FINISH: f64 = -42.0 * std::f64::consts::PI / 180.0;
+pub(crate) const ROW_SHOE_PITCH_FINISH: f64 = -42.0 * std::f64::consts::PI / 180.0;
 /// The BikeErg spine lean.
-pub const BIKE_AERO_SPINE_LEAN: f64 = 0.8;
+pub(crate) const BIKE_AERO_SPINE_LEAN: f64 = 0.8;
 /// The BikeErg head pitch that keeps the gaze forward.
-pub const BIKE_HEAD_GAZE_COMPENSATION: f64 = -0.47;
+pub(crate) const BIKE_HEAD_GAZE_COMPENSATION: f64 = -0.47;
 /// The minimum BikeErg shoe pitch on the pedal.
-pub const BIKE_ANKLE_MIN: f64 = -0.22;
+pub(crate) const BIKE_ANKLE_MIN: f64 = -0.22;
 /// The maximum BikeErg shoe pitch on the pedal.
-pub const BIKE_ANKLE_MAX: f64 = 0.14;
+pub(crate) const BIKE_ANKLE_MAX: f64 = 0.14;
 
 /// Returns the RowErg trunk and feet from the channels `spine_hinge`,
 /// `shoulder_set`, `head_bob` and `leg_extension`.
@@ -327,14 +327,9 @@ impl SportRigPose {
 /// The bike frame geometry.
 pub mod bike_geometry {
     /// The radius for the wheel rotation, in metres.
-    pub const WHEEL_RADIUS: f64 = 0.31;
-    /// The radius of the tyre tube, in metres.
-    pub const TYRE_TUBE: f64 = 0.025;
-    /// The outer tyre radius and the axle height.
-    /// Use it for placement only, not for rotation.
-    pub const AXLE_Y: f64 = WHEEL_RADIUS + TYRE_TUBE;
+    pub(crate) const WHEEL_RADIUS: f64 = 0.31;
     /// The crank length, in metres.
-    pub const CRANK_RADIUS: f64 = 0.1725;
+    pub(crate) const CRANK_RADIUS: f64 = 0.1725;
 }
 
 /// Solves the rig pose.
@@ -723,9 +718,7 @@ mod tests {
             assert!((rig.joints.elbow_flex_l - 0.4).abs() < 1e-12);
             assert!(rig.joints.torso_lean > 0.3, "{}", rig.joints.torso_lean);
         }
-        // The rim radius is for rotation and the tyre radius for placement.
         assert!((bike_geometry::WHEEL_RADIUS - 0.31).abs() < 1e-12);
-        assert!((bike_geometry::AXLE_Y - 0.335).abs() < 1e-12);
     }
 
     #[test]

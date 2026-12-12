@@ -16,7 +16,7 @@
 //!
 //! A turn of the bone about its length does not change a weight.
 
-use rowplay_core::replay::two_bone::{dot, length, scale};
+use rowplay_core::replay::vector::{dot, length, scale};
 
 use super::super::athlete::{Athlete, BoneRole, Limb, Side};
 use super::super::equipment::rotate_vec;

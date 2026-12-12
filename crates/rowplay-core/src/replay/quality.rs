@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The replay renderer kind and the 3D quality tiers. The source of each
+//! The 3D quality tiers of the replay. The source of each
 //! budget: `docs/parity-coverage.md`. The Qt scene allocates its particles
 //! one time, at the Ultra values.
-
-/// The replay renderer that the user selects.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RendererKind {
-    /// The 2D replay, the default.
-    TwoD,
-    /// The 3D replay.
-    ThreeD,
-}
 
 /// The quality ceiling that the user selects for the 3D replay. The adaptive
 /// degradation can go below it, not above it.
@@ -32,7 +23,7 @@ impl RenderQuality {
 
     /// Returns the number of tiers below this tier.
     #[must_use]
-    pub fn maximum_degradation_level(self) -> u8 {
+    pub(crate) fn maximum_degradation_level(self) -> u8 {
         match self {
             RenderQuality::Low => 0,
             RenderQuality::Medium => 1,
@@ -43,7 +34,7 @@ impl RenderQuality {
 
     /// Returns the next lower tier. `Low` stays `Low`.
     #[must_use]
-    pub fn next_lower_quality(self) -> RenderQuality {
+    pub(crate) fn next_lower_quality(self) -> RenderQuality {
         match self {
             RenderQuality::Low | RenderQuality::Medium => RenderQuality::Low,
             RenderQuality::High => RenderQuality::Medium,
@@ -128,18 +119,10 @@ pub struct QualityBudgets {
 }
 
 impl QualityBudgets {
-    /// The ceiling for [`Self::course_ring_segment_count`].
-    pub const MAXIMUM_COURSE_RING_SEGMENT_COUNT: u16 = 144;
-    /// The ceiling for [`Self::lane_marker_count`].
-    pub const MAXIMUM_LANE_MARKER_COUNT: u16 = 96;
     /// The ceiling for [`Self::wake_entry_capacity_per_participant`].
     pub const MAXIMUM_WAKE_ENTRY_CAPACITY_PER_PARTICIPANT: u16 = 52;
     /// The ceiling for [`Self::spray_particle_capacity`].
     pub const MAXIMUM_SPRAY_PARTICLE_CAPACITY: u16 = 112;
-    /// The ceiling for [`Self::spray_droplets_per_side_per_catch`].
-    pub const MAXIMUM_SPRAY_DROPLETS_PER_SIDE_PER_CATCH: u8 = 10;
-    /// The ceiling for [`Self::buoys_per_ring`].
-    pub const MAXIMUM_BUOYS_PER_RING: u16 = 28;
 }
 
 #[cfg(test)]
@@ -212,10 +195,6 @@ mod tests {
         assert_eq!(
             b.spray_particle_capacity,
             QualityBudgets::MAXIMUM_SPRAY_PARTICLE_CAPACITY
-        );
-        assert_eq!(
-            b.spray_droplets_per_side_per_catch,
-            QualityBudgets::MAXIMUM_SPRAY_DROPLETS_PER_SIDE_PER_CATCH
         );
     }
 

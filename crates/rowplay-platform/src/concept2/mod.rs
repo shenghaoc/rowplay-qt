@@ -12,7 +12,7 @@ use std::sync::Mutex;
 
 use rowplay_core::models::{Sport, Stroke, Workout, WorkoutDetail};
 
-pub use http::{Concept2HttpClient, DEFAULT_BASE_URL, HttpOptions, HttpUri, MAX_BODY_BYTES};
+pub use http::{Concept2HttpClient, HttpOptions, HttpUri};
 
 /// One page of the results list.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -79,7 +79,7 @@ impl Concept2Error {
     /// Returns `true` if a sync must stop: authentication, authorization and
     /// rate-limit failures.
     #[must_use]
-    pub fn should_abort_sync(&self) -> bool {
+    pub(crate) fn should_abort_sync(&self) -> bool {
         match self {
             Concept2Error::Unauthorized
             | Concept2Error::Forbidden
@@ -122,8 +122,8 @@ impl MockConcept2Client {
     }
 
     /// Makes each call fail with `error`.
-    #[must_use]
-    pub fn failing_with(mut self, error: Concept2Error) -> Self {
+    #[cfg(test)]
+    fn failing_with(mut self, error: Concept2Error) -> Self {
         self.failure = Some(error);
         self
     }

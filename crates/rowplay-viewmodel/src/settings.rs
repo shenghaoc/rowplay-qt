@@ -178,22 +178,13 @@ const fn tz(value: &'static str, label: &'static str) -> TimezoneOption {
     TimezoneOption { value, label }
 }
 
-/// Returns `true` if `zone` is one of the picker values.
-#[must_use]
-pub fn is_curated_timezone(zone: &str) -> bool {
-    timezone_options()
-        .iter()
-        .flat_map(|group| group.options.iter())
-        .any(|option| option.value == zone)
-}
-
 /// The maximum filter length in characters. It is longer than each label
 /// and zone name, thus a longer query matches nothing.
-pub const TIMEZONE_QUERY_MAX_CHARS: usize = 64;
+pub(crate) const TIMEZONE_QUERY_MAX_CHARS: usize = 64;
 
 /// The maximum raw filter length in bytes. [`timezone_matches`] refuses a
 /// longer text, for example a large paste, before a scan.
-pub const TIMEZONE_QUERY_MAX_BYTES: usize = 4 * TIMEZONE_QUERY_MAX_CHARS + 64;
+pub(crate) const TIMEZONE_QUERY_MAX_BYTES: usize = 4 * TIMEZONE_QUERY_MAX_CHARS + 64;
 
 /// Returns the picker positions that match a typed filter.
 ///
@@ -241,14 +232,6 @@ fn fold_for_matching(text: &str) -> String {
 #[must_use]
 pub const fn unit_options() -> [(DistanceUnit, &'static str); 2] {
     [(DistanceUnit::Metric, "km"), (DistanceUnit::Imperial, "mi")]
-}
-
-/// Validates a stored unit string. An unknown string gives metric.
-#[must_use]
-pub fn unit_from_preference(stored: Option<&str>) -> DistanceUnit {
-    stored
-        .and_then(DistanceUnit::parse)
-        .unwrap_or(DistanceUnit::Metric)
 }
 
 #[cfg(test)]
@@ -303,14 +286,6 @@ mod tests {
         assert_eq!(groups[0].options[0].label, "(UTC−10:00) Honolulu");
         assert_eq!(groups[1].options[0].value, "Atlantic/Reykjavik");
         assert_eq!(groups[2].options[15].value, "Pacific/Fiji");
-    }
-
-    #[test]
-    fn curated_timezone_lookup_accepts_only_listed_zones() {
-        assert!(is_curated_timezone("Europe/Berlin"));
-        assert!(is_curated_timezone("America/Argentina/Buenos_Aires"));
-        assert!(!is_curated_timezone("Mars/Olympus_Mons"));
-        assert!(!is_curated_timezone(""));
     }
 
     #[test]
@@ -391,14 +366,7 @@ mod tests {
     }
 
     #[test]
-    fn unit_preference_round_trips_with_metric_fallback() {
-        assert_eq!(
-            unit_from_preference(Some("imperial")),
-            DistanceUnit::Imperial
-        );
-        assert_eq!(unit_from_preference(Some("metric")), DistanceUnit::Metric);
-        assert_eq!(unit_from_preference(Some("furlongs")), DistanceUnit::Metric);
-        assert_eq!(unit_from_preference(None), DistanceUnit::Metric);
+    fn unit_options_are_km_and_mi() {
         assert_eq!(unit_options()[0].1, "km");
         assert_eq!(unit_options()[1].1, "mi");
     }

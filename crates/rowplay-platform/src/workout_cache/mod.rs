@@ -6,7 +6,7 @@ pub mod fallback;
 pub mod sqlite;
 
 pub use fallback::FallbackWorkoutCache;
-pub use sqlite::{SCHEMA_VERSION, SqliteWorkoutCache};
+pub use sqlite::SqliteWorkoutCache;
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -102,6 +102,7 @@ pub trait WorkoutCache: Send + Sync {
 #[derive(Debug, Default)]
 pub struct InMemoryWorkoutCache {
     rows: Mutex<BTreeMap<i64, WorkoutDetail>>,
+    #[cfg(test)]
     schema_created: Mutex<bool>,
     fully_synced: Mutex<bool>,
 }
@@ -118,15 +119,18 @@ impl InMemoryWorkoutCache {
     }
 
     /// Returns `true` after a call to `create_schema`.
-    #[must_use]
-    pub fn has_schema(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn has_schema(&self) -> bool {
         *self.schema_created.lock().expect("cache lock")
     }
 }
 
 impl WorkoutCache for InMemoryWorkoutCache {
     fn create_schema(&self) -> Result<(), CacheError> {
-        *self.schema_created.lock().expect("cache lock") = true;
+        #[cfg(test)]
+        {
+            *self.schema_created.lock().expect("cache lock") = true;
+        }
         Ok(())
     }
 

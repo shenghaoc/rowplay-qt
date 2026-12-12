@@ -11,21 +11,21 @@ use rowplay_core::privacy::PrivacySafeLogger;
 use crate::logging::logger;
 
 /// The service name in the OS credential store.
-pub const KEYCHAIN_SERVICE: &str = "com.rowplay-qt.concept2-token";
+pub(crate) const KEYCHAIN_SERVICE: &str = "com.rowplay-qt.concept2-token";
 
 /// The account name in the OS credential store.
-pub const KEYCHAIN_ACCOUNT: &str = "default";
+pub(crate) const KEYCHAIN_ACCOUNT: &str = "default";
 
 /// The environment variable that turns on the tests of the real keychain
 /// (value `1`). CI has no Secret Service, and macOS shows a prompt.
-pub const KEYRING_TEST_ENV: &str = "ROWPLAY_KEYRING_TESTS";
+#[cfg(test)]
+const KEYRING_TEST_ENV: &str = "ROWPLAY_KEYRING_TESTS";
 
-/// The maximum token length.
-pub const MAX_TOKEN_LEN: usize = 512;
+pub(crate) const MAX_TOKEN_LEN: usize = 512;
 
 /// A Concept2 personal API token.
 ///
-/// Only [`SecretToken::expose`] gives the value. The type has no `Display`, is
+/// Only `SecretToken::expose` gives the value. The type has no `Display`, is
 /// not serializable, and its `Debug` prints a placeholder. The drop overwrites
 /// the bytes.
 #[derive(Clone, PartialEq, Eq)]
@@ -51,7 +51,7 @@ impl SecretToken {
 
     /// Returns the raw token. Use it only for the HTTP `Authorization` header.
     #[must_use]
-    pub fn expose(&self) -> &str {
+    pub(crate) fn expose(&self) -> &str {
         std::str::from_utf8(&self.0).expect("validated ASCII")
     }
 
@@ -202,7 +202,7 @@ impl KeyringTokenStore {
     }
 
     /// Makes a store for a service and account pair, for the opt-in tests.
-    pub fn with_service(service: &str, account: &str) -> Result<Self, TokenStoreError> {
+    pub(crate) fn with_service(service: &str, account: &str) -> Result<Self, TokenStoreError> {
         let entry = keyring::Entry::new(service, account)
             .map_err(|error| TokenStoreError::Unavailable(backend_class(&error).to_owned()))?;
         Ok(KeyringTokenStore {

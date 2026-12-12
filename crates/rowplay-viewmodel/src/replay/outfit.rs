@@ -62,7 +62,7 @@ impl OutfitRegion {
 
     /// Returns the region that a GLB material name names, if any.
     #[must_use]
-    pub fn from_id(id: &str) -> Option<Self> {
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
         OUTFIT_REGIONS
             .into_iter()
             .find(|region| region.as_id() == id)

@@ -74,28 +74,6 @@ impl DetailNavigationState {
         None
     }
 
-    /// Pushes the replay route for the workout that is selected when the
-    /// command runs, and returns the route. Returns `None` when
-    /// [`replay_unavailability`](Self::replay_unavailability) gives a reason.
-    ///
-    /// Do not put a workout id into a UI closure. A menu or toolbar bridge
-    /// can dispatch a closure from an earlier render pass.
-    pub fn show_replay_for(
-        &mut self,
-        selected_detail: Option<&WorkoutDetail>,
-        is_library_loading: bool,
-    ) -> Option<Route> {
-        if self
-            .replay_unavailability(selected_detail, is_library_loading)
-            .is_some()
-        {
-            return None;
-        }
-        let workout_id = selected_detail?.id();
-        self.show_replay(workout_id);
-        self.path.last().copied()
-    }
-
     /// Clears the route stack on a selection change.
     pub fn reset_for_selection_change(&mut self) {
         self.path.clear();
@@ -107,7 +85,6 @@ mod tests {
     use std::collections::HashMap;
 
     use rowplay_core::demo::demo_details;
-    use rowplay_core::models::Sport;
 
     use super::*;
 
@@ -117,8 +94,6 @@ mod tests {
 
     /// Demo ids. 9001 has no strokes.
     const ROWER_WORKOUT_ID: i64 = 1001;
-    const SKIERG_WORKOUT_ID: i64 = 1003;
-    const BIKE_WORKOUT_ID: i64 = 1004;
     const STROKELESS_WORKOUT_ID: i64 = 9001;
 
     #[test]
@@ -128,60 +103,8 @@ mod tests {
         assert_eq!(navigation.path, [Route::Replay { workout_id: 42 }]);
     }
 
-    /// A command closure from the time when
-    /// workout A was selected must replay workout B after the selection
-    /// changes.
     #[test]
-    fn stale_replay_command_targets_newly_selected_workout() {
-        let demo = demo_by_id();
-        let mut navigation = DetailNavigationState::new();
-        let mut selected: Option<i64> = Some(ROWER_WORKOUT_ID);
-        // The stale command must not capture the id of the rower test.
-        assert!(demo.contains_key(&selected.unwrap_or_default()));
-
-        let selection_sequence = [
-            (SKIERG_WORKOUT_ID, Sport::Skierg),
-            (BIKE_WORKOUT_ID, Sport::Bike),
-            (ROWER_WORKOUT_ID, Sport::Rower),
-        ];
-        for (workout_id, sport) in selection_sequence {
-            selected = Some(workout_id);
-            navigation.reset_for_selection_change();
-
-            // The stale closure resolves the selection when it runs.
-            let detail = selected.and_then(|id| demo.get(&id));
-            navigation.show_replay_for(detail, false);
-
-            assert_eq!(
-                navigation.path,
-                [Route::Replay { workout_id }],
-                "replay command must target the newly selected workout"
-            );
-            assert_eq!(demo[&workout_id].workout.sport, sport);
-        }
-    }
-
-    #[test]
-    fn replay_command_returns_pushed_route_for_current_selection() {
-        let demo = demo_by_id();
-        let mut navigation = DetailNavigationState::new();
-        let route = navigation.show_replay_for(demo.get(&SKIERG_WORKOUT_ID), false);
-        assert_eq!(
-            route,
-            Some(Route::Replay {
-                workout_id: SKIERG_WORKOUT_ID
-            })
-        );
-        assert_eq!(
-            navigation.path,
-            [Route::Replay {
-                workout_id: SKIERG_WORKOUT_ID
-            }]
-        );
-    }
-
-    #[test]
-    fn replay_unavailability_matches_push_outcome() {
+    fn replay_unavailability_cases() {
         type Case<'a> = (
             &'a str,
             Option<&'a WorkoutDetail>,
@@ -237,13 +160,6 @@ mod tests {
                 state.replay_unavailability(detail, loading),
                 expected,
                 "case {name}"
-            );
-            let mut state = state.clone();
-            let pushed = state.show_replay_for(detail, loading);
-            assert_eq!(
-                pushed.is_some(),
-                expected.is_none(),
-                "push outcome must match the policy for {name}"
             );
         }
     }

@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Live-mode cadence and state machine. [`InstantSource`] supplies the time.
 
+#[cfg(test)]
 use std::sync::atomic::{AtomicI64, Ordering};
 
 /// Polling interval presets in seconds. Concept2's rate guidance gives the
 /// minimum of 30.
-pub const LIVE_INTERVALS: [u32; 4] = [30, 60, 120, 300];
+pub(crate) const LIVE_INTERVALS: [u32; 4] = [30, 60, 120, 300];
 
 /// Default polling interval in seconds.
 pub const DEFAULT_LIVE_INTERVAL_SEC: u32 = 60;
-
-/// Page size of the live poll.
-pub const LIVE_PAGE_SIZE: u32 = 25;
 
 /// Minimum interval of a hidden tab in seconds.
 const HIDDEN_MIN_INTERVAL_SEC: u32 = 300;
@@ -42,7 +40,7 @@ pub struct LiveModeState {
     pub enabled: bool,
     /// Lifecycle status.
     pub status: LiveModeStatus,
-    /// Interval in seconds (one of [`LIVE_INTERVALS`]).
+    /// Interval in seconds (one of `LIVE_INTERVALS`).
     pub interval_sec: u32,
     /// Consecutive failed polls.
     pub consecutive_failures: u32,
@@ -88,14 +86,14 @@ impl LiveModeState {
     }
 
     /// Starts a poll, from idle or from error (retry).
-    pub fn poll_started(&mut self) {
+    pub(crate) fn poll_started(&mut self) {
         if self.enabled && matches!(self.status, LiveModeStatus::Idle | LiveModeStatus::Error) {
             self.status = LiveModeStatus::Polling;
         }
     }
 
     /// Records a successful poll and resets the backoff.
-    pub fn poll_succeeded(&mut self, now_ms: i64) {
+    pub(crate) fn poll_succeeded(&mut self, now_ms: i64) {
         if self.enabled && self.status == LiveModeStatus::Polling {
             self.status = LiveModeStatus::Idle;
             self.consecutive_failures = 0;
@@ -103,8 +101,7 @@ impl LiveModeState {
         }
     }
 
-    /// Records a failed poll.
-    pub fn poll_failed(&mut self, now_ms: i64) {
+    pub(crate) fn poll_failed(&mut self, now_ms: i64) {
         if self.enabled && self.status == LiveModeStatus::Polling {
             self.status = LiveModeStatus::Error;
             self.consecutive_failures = self.consecutive_failures.saturating_add(1);
@@ -135,7 +132,7 @@ impl LiveModeState {
 }
 
 /// Source of the time for the live timer: wall time in production,
-/// [`FakeClock`] in tests.
+/// `FakeClock` in tests.
 pub trait InstantSource: Send + Sync {
     /// Returns the epoch time in milliseconds.
     fn now_ms(&self) -> i64;
@@ -155,31 +152,32 @@ impl InstantSource for SystemClock {
 }
 
 /// Clock that a test sets.
+#[cfg(test)]
 #[derive(Debug, Default)]
-pub struct FakeClock {
+pub(crate) struct FakeClock {
     now_ms: AtomicI64,
 }
 
+#[cfg(test)]
 impl FakeClock {
-    /// Makes a clock at `now_ms`.
     #[must_use]
-    pub fn new(now_ms: i64) -> Self {
+    pub(crate) fn new(now_ms: i64) -> Self {
         FakeClock {
             now_ms: AtomicI64::new(now_ms),
         }
     }
 
-    /// Sets the clock.
-    pub fn set(&self, now_ms: i64) {
+    pub(crate) fn set(&self, now_ms: i64) {
         self.now_ms.store(now_ms, Ordering::SeqCst);
     }
 
     /// Moves the clock forward by `delta_ms`.
-    pub fn advance(&self, delta_ms: i64) {
+    pub(crate) fn advance(&self, delta_ms: i64) {
         self.now_ms.fetch_add(delta_ms, Ordering::SeqCst);
     }
 }
 
+#[cfg(test)]
 impl InstantSource for FakeClock {
     fn now_ms(&self) -> i64 {
         self.now_ms.load(Ordering::SeqCst)
@@ -188,7 +186,7 @@ impl InstantSource for FakeClock {
 
 /// Returns the poll interval. A hidden tab uses 5 minutes minimum.
 #[must_use]
-pub fn effective_interval_sec(base_sec: u32, tab_visible: bool) -> u32 {
+pub(crate) fn effective_interval_sec(base_sec: u32, tab_visible: bool) -> u32 {
     if tab_visible {
         base_sec
     } else {
@@ -198,18 +196,12 @@ pub fn effective_interval_sec(base_sec: u32, tab_visible: bool) -> u32 {
 
 /// Returns the backoff after failures, 300 s maximum.
 #[must_use]
-pub fn next_backoff_ms(consecutive_failures: u32) -> i64 {
+pub(crate) fn next_backoff_ms(consecutive_failures: u32) -> i64 {
     if consecutive_failures == 0 {
         return 0;
     }
     let index = (consecutive_failures as usize - 1).min(BACKOFF_MS.len() - 1);
     BACKOFF_MS[index]
-}
-
-/// Returns the stale threshold in milliseconds: 2 times the interval.
-#[must_use]
-pub fn staleness_threshold_ms(interval_sec: u32) -> i64 {
-    i64::from(interval_sec) * 2 * 1000
 }
 
 /// Clamps an interval preference to a preset (default 60).
@@ -224,19 +216,13 @@ pub fn parse_interval(value: u32) -> u32 {
 
 /// Returns the delay after a successful poll (not demo mode).
 #[must_use]
-pub fn success_delay_ms(interval_sec: u32, tab_visible: bool) -> i64 {
+pub(crate) fn success_delay_ms(interval_sec: u32, tab_visible: bool) -> i64 {
     i64::from(effective_interval_sec(interval_sec, tab_visible)) * 1000
-}
-
-/// Returns the delay after a failed poll (interval plus backoff).
-#[must_use]
-pub fn failure_delay_ms(interval_sec: u32, tab_visible: bool, consecutive_failures: u32) -> i64 {
-    success_delay_ms(interval_sec, tab_visible) + next_backoff_ms(consecutive_failures)
 }
 
 /// Returns `true` when the scheduled poll is due.
 #[must_use]
-pub fn poll_is_due(state: &LiveModeState, now_ms: i64) -> bool {
+pub(crate) fn poll_is_due(state: &LiveModeState, now_ms: i64) -> bool {
     state.enabled
         && matches!(state.status, LiveModeStatus::Idle | LiveModeStatus::Error)
         && state.next_poll_at_ms.is_some_and(|at| now_ms >= at)

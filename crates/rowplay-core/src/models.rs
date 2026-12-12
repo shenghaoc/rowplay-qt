@@ -28,7 +28,7 @@ impl Sport {
     /// The match is exact and case-sensitive. All other values, and `None`,
     /// give the RowErg.
     #[must_use]
-    pub fn from_concept2_type(kind: Option<&str>) -> Sport {
+    pub(crate) fn from_concept2_type(kind: Option<&str>) -> Sport {
         match kind {
             Some("ski" | "skierg") => Sport::Skierg,
             Some("bike" | "bikeerg") => Sport::Bike,
@@ -65,16 +65,6 @@ impl Sport {
             Sport::Rower => "RowErg",
             Sport::Skierg => "SkiErg",
             Sport::Bike => "BikeErg",
-        }
-    }
-
-    /// Returns the short label.
-    #[must_use]
-    pub const fn short_name(self) -> &'static str {
-        match self {
-            Sport::Rower => "Row",
-            Sport::Skierg => "Ski",
-            Sport::Bike => "Bike",
         }
     }
 
@@ -532,9 +522,6 @@ mod tests {
         assert_eq!(Sport::Rower.display_name(), "RowErg");
         assert_eq!(Sport::Skierg.display_name(), "SkiErg");
         assert_eq!(Sport::Bike.display_name(), "BikeErg");
-        assert_eq!(Sport::Rower.short_name(), "Row");
-        assert_eq!(Sport::Skierg.short_name(), "Ski");
-        assert_eq!(Sport::Bike.short_name(), "Bike");
         assert_eq!(Sport::Rower.cadence_unit(), "spm");
         assert_eq!(Sport::Skierg.cadence_unit(), "spm");
         assert_eq!(Sport::Bike.cadence_unit(), "rpm");

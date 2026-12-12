@@ -134,8 +134,8 @@ not run their code (ADR 0020).
   Do not log a workout id, a result id or a Concept2 payload. Do not log a
   file path that the redaction does not catch. The sink writes the home
   directory as `~`.
-- Parsers limit the length of raw input before a scan (pace input, day
-  keys, logbook timestamps, redaction).
+- Parsers limit the length of raw input before a scan (day keys, logbook
+  timestamps, redaction).
 - Share and export remove the metadata that identifies hardware
   (`serial_number`, `device`).
 - `Concept2HttpClient` has these rules (ADR 0007):

@@ -12,7 +12,7 @@ use glam::{DMat4, DQuat, DVec3, DVec4};
 /// A point or direction.
 pub type Vec3 = [f64; 3];
 /// A rotation quaternion, `[x, y, z, w]`.
-pub type Quat = [f64; 4];
+pub(crate) type Quat = [f64; 4];
 
 fn v3(vector: Vec3) -> DVec3 {
     DVec3::from_array(vector)
@@ -106,20 +106,13 @@ pub fn quat_conjugate(quaternion: Quat) -> Quat {
 /// Returns the inverse of a non-zero quaternion: the conjugate divided by
 /// the squared norm. `DQuat::inverse` is correct only for a unit quaternion.
 #[must_use]
-pub fn quat_inverse(quaternion: Quat) -> Quat {
+pub(crate) fn quat_inverse(quaternion: Quat) -> Quat {
     let quaternion = q4(quaternion);
     (DVec4::from(quaternion.conjugate()) / quaternion.length_squared()).to_array()
 }
 
-/// `quaternion · factor`, component-wise.
-#[must_use]
-pub fn quat_scale(quaternion: Quat, factor: f64) -> Quat {
-    (DVec4::from_array(quaternion) * factor).to_array()
-}
-
-/// Four-component dot product.
-#[must_use]
-pub fn quat_dot(left: Quat, right: Quat) -> f64 {
+#[cfg(test)]
+pub(crate) fn quat_dot(left: Quat, right: Quat) -> f64 {
     q4(left).dot(q4(right))
 }
 
@@ -132,7 +125,7 @@ pub fn quat_rotate(quaternion: Quat, vector: Vec3) -> Vec3 {
 /// Returns the unit quaternion along `quaternion`. If the norm is zero,
 /// returns `quaternion` unchanged.
 #[must_use]
-pub fn quat_normalize(quaternion: Quat) -> Quat {
+pub(crate) fn quat_normalize(quaternion: Quat) -> Quat {
     let quaternion = DVec4::from_array(quaternion);
     let norm = quaternion.length();
     if norm == 0.0 {

@@ -44,17 +44,17 @@ pub const SEAT_DATUM: f64 = SEAT_TOP - 0.010;
 pub const SEAT_ABOVE_HEELS: f64 = 0.155;
 /// Gate height (m): [`SEAT_DATUM`] to the sill below the oar sleeve. The
 /// middle of the 16–18 cm of British Rowing for men.
-pub const GATE_HEIGHT: f64 = 0.17;
+pub(crate) const GATE_HEIGHT: f64 = 0.17;
 /// Shaft below the pin line (m, `pose::geometry::ROW_GRIP_DROP`).
-pub const SCULL_SHAFT_DROP: f64 = 0.04;
+pub(crate) const SCULL_SHAFT_DROP: f64 = 0.04;
 /// Oarlock pin (m): lateral, height, stern side.
 ///
 /// The rig follows real single sculls (ADR 0017, `docs/hero-fit.md`), not
 /// the web `ROWER_OARLOCK` (0.88, 0.51, 0.28):
 ///
 /// - Span 1.60 m. British Rowing: 159–160 cm. Concept2: 157–161 cm.
-/// - Height: [`SEAT_DATUM`] + [`GATE_HEIGHT`] + [`SCULL_SLEEVE_RADIUS`] +
-///   [`SCULL_SHAFT_DROP`] = 0.3511.
+/// - Height: [`SEAT_DATUM`] + `GATE_HEIGHT` + `SCULL_SLEEVE_RADIUS` +
+///   `SCULL_SHAFT_DROP` = 0.3511.
 /// - Fore-aft position: that of the web.
 pub const OARLOCK: [f64; 3] = [
     0.80,
@@ -66,66 +66,35 @@ pub const OARLOCK: [f64; 3] = [
 /// `2 · 0.88 − 1.60 = 0.16` m (Concept2: 12–20 cm).
 pub const SCULL_INBOARD: f64 = 0.88;
 /// Oar length (m): grip end to blade tip. British Rowing: 288–290 cm.
-pub const SCULL_LENGTH: f64 = 2.89;
+pub(crate) const SCULL_LENGTH: f64 = 2.89;
 /// Handle cap thickness (m, `tools/blender/shell.py` `handle_cap`).
 pub const SCULL_HANDLE_CAP: f64 = 0.012;
 /// Sleeve radius at the swivel sill (m, `tools/blender/shell.py`
 /// `blade_sleeve`).
-pub const SCULL_SLEEVE_RADIUS: f64 = 0.0356;
+pub(crate) const SCULL_SLEEVE_RADIUS: f64 = 0.0356;
 /// Blade tip from the blade leaf origin, along the shaft (m,
 /// `tools/blender/shell.py` `BLADE_TIP`).
-pub const SCULL_BLADE_TIP: f64 = 0.245;
+pub(crate) const SCULL_BLADE_TIP: f64 = 0.245;
 /// Blade leaf origin in the oar frame (m): 0.06 below the pin line, as in
-/// the web. The tip is [`SCULL_LENGTH`] − [`SCULL_INBOARD`] from the pin.
+/// the web. The tip is `SCULL_LENGTH` − [`SCULL_INBOARD`] from the pin.
 pub const BLADE_OFFSET: [f64; 3] = [SCULL_LENGTH - SCULL_INBOARD - SCULL_BLADE_TIP, -0.06, 0.0];
 /// Web pin height (m), the calibration height
 /// of the web oar pitch law. See [`rower_oar_roll`].
-pub const WEB_OARLOCK_HEIGHT: f64 = 0.51;
+pub(crate) const WEB_OARLOCK_HEIGHT: f64 = 0.51;
 /// Web blade leaf origin: along the shaft, below it (m).
-pub const WEB_BLADE_OFFSET: [f64; 2] = [1.82, -0.06];
-/// Elbow corridor: maximum outboard displacement from the working plane (m).
-pub const ELBOW_CORRIDOR_MAX_OUTBOARD: f64 = 0.11;
-/// Elbow corridor: maximum inboard displacement (m).
-pub const ELBOW_CORRIDOR_MAX_INBOARD: f64 = 0.05;
-/// Elbow corridor: maximum distance behind the shoulder plane (m).
-pub const ELBOW_CORRIDOR_MAX_BEHIND_SHOULDER: f64 = 0.19;
-/// Elbow corridor: maximum outboard travel for each unit of rearward travel
-/// during the draw.
-pub const ELBOW_CORRIDOR_MAX_OUTBOARD_PER_REARWARD: f64 = 0.7;
+pub(crate) const WEB_BLADE_OFFSET: [f64; 2] = [1.82, -0.06];
 /// Interior elbow flexion at a full draw (rad).
-pub const DRAW_FINISH_FLEXION: f64 = 2.46;
+pub(crate) const DRAW_FINISH_FLEXION: f64 = 2.46;
 /// Elbow flexion during the drive (rad from straight).
-pub const DRAW_SOFT_FLEXION: f64 = 0.32;
-/// Elbow-plane schedule: flexion below which the plane has no authority.
-pub const ELBOW_PLANE_AUTHORITY_START: f64 = 0.14;
-/// Elbow-plane schedule: flexion at which the drawn plane has full authority.
-pub const ELBOW_PLANE_AUTHORITY_FULL: f64 = 0.55;
-/// Plane direction for a relaxed, almost straight arm (athlete frame).
-pub const ELBOW_PLANE_RELAXED: [f64; 3] = [0.32, -1.0, -0.12];
-/// Drawn plane direction (athlete frame), the two-bone branch hint.
-pub const ELBOW_PLANE_DRAWN: [f64; 3] = [0.02, -0.72, -0.69];
-/// Outboard weight of the drawn elbow on its circle (chord frame).
-pub const ELBOW_PLANE_DRAWN_OUTBOARD_WEIGHT: f64 = 0.24;
-/// Down weight of the drawn elbow (chord frame): `sqrt(1 − 0.24²)`, thus the
-/// pair is a unit vector.
-pub const ELBOW_PLANE_DRAWN_DOWN_WEIGHT: f64 = 0.970_772_887_960_927_8;
-/// Oar yaw at the catch (rad). Positive puts the inboard
-/// grip ahead of the shoulders, on the stretcher side.
-pub const OAR_YAW_CATCH: f64 = 0.68;
-/// Oar yaw at the finish (rad), at the lower ribs.
-pub const OAR_YAW_DRAW: f64 = -0.8;
-/// Upper-arm length of the web avatar (m).
-pub const UPPER_ARM_LENGTH: f64 = 0.39;
-/// Forearm length of the web avatar (m).
-pub const FOREARM_LENGTH: f64 = 0.38;
+pub(crate) const DRAW_SOFT_FLEXION: f64 = 0.32;
 
 /// Blade leaf above the water during the recovery (m): the middle of the
 /// 8–10 cm that Kleshnev measures (row2k, "Blade work profile during
 /// recovery", 2021, `docs/hero-fit.md`).
-pub const RECOVERY_BLADE_CLEARANCE: f64 = 0.09;
+pub(crate) const RECOVERY_BLADE_CLEARANCE: f64 = 0.09;
 /// Half-width of the knee between the web height and
 /// [`RECOVERY_BLADE_CLEARANCE`] in [`rower_blade_height`] (m).
-pub const RECOVERY_BLADE_KNEE: f64 = 0.03;
+pub(crate) const RECOVERY_BLADE_KNEE: f64 = 0.03;
 
 /// Returns the blade leaf height above the water for the web oar pitch (m).
 ///
@@ -135,7 +104,7 @@ pub const RECOVERY_BLADE_KNEE: f64 = 0.03;
 /// [`RECOVERY_BLADE_CLEARANCE`], with a C¹ knee of half-width `w` =
 /// [`RECOVERY_BLADE_KNEE`]: `h − (h − c + w)² / 4w`.
 #[must_use]
-pub fn rower_blade_height(web_roll: f64) -> f64 {
+pub(crate) fn rower_blade_height(web_roll: f64) -> f64 {
     let web = if web_roll.is_finite() { web_roll } else { 0.0 };
     let h = WEB_OARLOCK_HEIGHT - WEB_BLADE_OFFSET[0] * web.sin() + WEB_BLADE_OFFSET[1] * web.cos();
     let (c, w) = (RECOVERY_BLADE_CLEARANCE, RECOVERY_BLADE_KNEE);
@@ -148,7 +117,7 @@ pub fn rower_blade_height(web_roll: f64) -> f64 {
     }
 }
 
-/// Returns the oar pitch that puts the blade leaf at [`rower_blade_height`]
+/// Returns the oar pitch that puts the blade leaf at `rower_blade_height`
 /// on this rig (rad).
 ///
 /// The roll applies before the yaw, thus the height does not change with
@@ -165,22 +134,14 @@ pub fn rower_oar_roll(web_roll: f64) -> f64 {
 /// Returns the shoulder-to-wrist reach for an `armDraw`.
 ///
 /// `armDraw` is the only velocity profile of the arm chain. The elbow
-/// flexion goes linearly from [`DRAW_SOFT_FLEXION`] to
-/// [`DRAW_FINISH_FLEXION`], less a 2 mm grip-contact bias on the reach.
+/// flexion goes linearly from `DRAW_SOFT_FLEXION` to
+/// `DRAW_FINISH_FLEXION`, less a 2 mm grip-contact bias on the reach.
 /// The oar yaw solve follows this reach.
 #[must_use]
 pub fn rower_requested_wrist_reach(arm_draw: f64, upper_arm: f64, forearm: f64) -> f64 {
     let draw = clamp(arm_draw, 0.0, 1.0);
     let flexion = DRAW_SOFT_FLEXION + draw * (DRAW_FINISH_FLEXION - DRAW_SOFT_FLEXION);
     rower_reach_for_flexion(flexion, upper_arm, forearm) - 0.002
-}
-
-/// Returns the authored web oar yaw for a draw fraction. It is the staged
-/// branch of the reach solve, not the rendered yaw.
-#[must_use]
-pub fn rower_authored_oar_yaw(arm_draw: f64) -> f64 {
-    let draw = clamp(arm_draw, 0.0, 1.0);
-    OAR_YAW_CATCH + draw * (OAR_YAW_DRAW - OAR_YAW_CATCH)
 }
 
 fn clamp(value: f64, min: f64, max: f64) -> f64 {
@@ -297,24 +258,11 @@ pub fn rower_closest_grip_distance(
 
 /// Returns the shoulder-to-wrist reach for `flexion` (law of cosines).
 #[must_use]
-pub fn rower_reach_for_flexion(flexion: f64, upper_arm: f64, forearm: f64) -> f64 {
+pub(crate) fn rower_reach_for_flexion(flexion: f64, upper_arm: f64, forearm: f64) -> f64 {
     let clamped = clamp(flexion, 0.0, std::f64::consts::PI - 1e-3);
     (upper_arm * upper_arm + forearm * forearm + 2.0 * upper_arm * forearm * clamped.cos())
         .max(0.0)
         .sqrt()
-}
-
-/// Returns the elbow flexion from straight (rad) for a reach.
-#[must_use]
-pub fn rower_elbow_flexion(chord_length: f64, upper_arm: f64, forearm: f64) -> f64 {
-    let clamped = clamp(
-        chord_length,
-        (upper_arm - forearm).abs() + 1e-6,
-        upper_arm + forearm - 1e-6,
-    );
-    let cos_interior = (upper_arm * upper_arm + forearm * forearm - clamped * clamped)
-        / (2.0 * upper_arm * forearm);
-    std::f64::consts::PI - clamp(cos_interior, -1.0, 1.0).acos()
 }
 
 #[cfg(test)]
@@ -322,29 +270,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn drawn_weights_form_a_unit_pair() {
-        let norm = (ELBOW_PLANE_DRAWN_OUTBOARD_WEIGHT * ELBOW_PLANE_DRAWN_OUTBOARD_WEIGHT
-            + ELBOW_PLANE_DRAWN_DOWN_WEIGHT * ELBOW_PLANE_DRAWN_DOWN_WEIGHT)
-            .sqrt();
-        assert!((norm - 1.0).abs() < 1e-15);
-    }
-
-    #[test]
     fn straight_arm_reaches_full_extension() {
         let reach = rower_reach_for_flexion(0.0, 0.49, 0.47);
         assert!((reach - 0.96).abs() < 1e-12);
-        // The solve clamps the chord 1 µm short of full extension, as in the
-        // web.
-        assert!(rower_elbow_flexion(reach, 0.49, 0.47) < 1e-2);
-    }
-
-    #[test]
-    fn flexion_and_reach_round_trip() {
-        for flexion in [0.3, 0.9, 1.8, 2.46] {
-            let reach = rower_reach_for_flexion(flexion, 0.49, 0.47);
-            let back = rower_elbow_flexion(reach, 0.49, 0.47);
-            assert!((back - flexion).abs() < 1e-9, "{flexion}: {back}");
-        }
     }
 
     #[test]

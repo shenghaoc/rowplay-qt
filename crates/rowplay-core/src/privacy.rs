@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Concept2 share-link check and the log redaction.
+//! The log redaction.
 //!
 //! All code that logs user data must use [`redact`] or [`PrivacySafeLogger`].
 
@@ -8,26 +8,13 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-/// The Concept2 privacy level that makes a workout public.
-const PUBLIC_PRIVACY: &str = "everyone";
-
 /// The text that replaces sensitive content.
 pub const REDACTED: &str = "[REDACTED]";
 
 /// The maximum input length, in characters. [`redact`] truncates longer input
 /// before the regex pass, so that hostile input cannot make it slow.
-pub const MAX_REDACT_INPUT_CHARS: usize = 16_384;
+pub(crate) const MAX_REDACT_INPUT_CHARS: usize = 16_384;
 const TRUNCATED_MARKER: &str = " [TRUNCATED]";
-
-/// Returns true if a public share link can show the workout.
-///
-/// A public link is permitted only if the trimmed Concept2 `privacy` value is
-/// `everyone`, in upper or lower case. All other values, and no value, are
-/// not public, thus the athlete's preference always applies.
-#[must_use]
-pub fn is_publicly_shareable(privacy: Option<&str>) -> bool {
-    privacy.is_some_and(|value| value.trim().eq_ignore_ascii_case(PUBLIC_PRIVACY))
-}
 
 struct RedactionRule {
     regex: Regex,
@@ -78,7 +65,7 @@ static RULES: LazyLock<Vec<RedactionRule>> = LazyLock::new(|| {
 /// Replaces the sensitive content of a string with [`REDACTED`].
 ///
 /// A second call on the result changes nothing. The function truncates and
-/// marks input of more than [`MAX_REDACT_INPUT_CHARS`] characters.
+/// marks input of more than `MAX_REDACT_INPUT_CHARS` characters.
 #[must_use]
 pub fn redact(input: &str) -> String {
     let mut result: String = if input.chars().count() > MAX_REDACT_INPUT_CHARS {
@@ -97,15 +84,14 @@ pub fn redact(input: &str) -> String {
     result
 }
 
-/// Redacts the `Display` text of a value.
 #[must_use]
-pub fn redact_display(value: &dyn Display) -> String {
+pub(crate) fn redact_display(value: &dyn Display) -> String {
     redact(&value.to_string())
 }
 
 /// Redacts a message and each argument, then joins them with spaces.
 #[must_use]
-pub fn format_privacy_safe_log_message(message: &str, args: &[&dyn Display]) -> String {
+pub(crate) fn format_privacy_safe_log_message(message: &str, args: &[&dyn Display]) -> String {
     let mut parts = Vec::with_capacity(args.len() + 1);
     parts.push(redact(message));
     parts.extend(args.iter().map(|arg| redact_display(*arg)));
@@ -190,19 +176,21 @@ impl<'a> PrivacySafeLogger<'a> {
 }
 
 /// A sink in memory, for tests.
+#[cfg(test)]
 #[derive(Debug, Default)]
-pub struct MemorySink {
+struct MemorySink {
     lines: std::sync::Mutex<Vec<(LogLevel, String, String)>>,
 }
 
+#[cfg(test)]
 impl MemorySink {
     /// Returns the received lines as `(level, category, message)`.
-    #[must_use]
-    pub fn lines(&self) -> Vec<(LogLevel, String, String)> {
+    fn lines(&self) -> Vec<(LogLevel, String, String)> {
         self.lines.lock().expect("sink lock").clone()
     }
 }
 
+#[cfg(test)]
 impl LogSink for MemorySink {
     fn write(&self, level: LogLevel, category: &str, message: &str) {
         self.lines.lock().expect("sink lock").push((
@@ -216,22 +204,6 @@ impl LogSink for MemorySink {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_everyone_is_shareable() {
-        assert!(is_publicly_shareable(Some("everyone")));
-        for level in ["logged_in", "partners", "private"] {
-            assert!(!is_publicly_shareable(Some(level)));
-        }
-        assert!(!is_publicly_shareable(None));
-        assert!(!is_publicly_shareable(Some("")));
-        assert!(!is_publicly_shareable(Some("public")));
-        assert!(!is_publicly_shareable(Some("everybody")));
-        assert!(!is_publicly_shareable(Some("some_random_value")));
-        assert!(is_publicly_shareable(Some(" everyone ")));
-        assert!(is_publicly_shareable(Some("EVERYONE")));
-        assert!(is_publicly_shareable(Some("Everyone")));
-    }
 
     #[test]
     fn returns_value_unchanged_when_nothing_matches() {

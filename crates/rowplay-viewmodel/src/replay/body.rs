@@ -16,8 +16,8 @@ use rowplay_core::replay::rig_pose::{Attitude, BodyPose, SportRigPose};
 use rowplay_core::replay::row_equipment::{
     rower_closest_grip_distance, rower_requested_wrist_reach, solve_rower_oar_yaw,
 };
-use rowplay_core::replay::two_bone::{add, cross, dot, length, scale, sub};
 use rowplay_core::replay::vector;
+use rowplay_core::replay::vector::{add, cross, dot, length, scale, sub};
 use rowplay_core::replay::wrist::{
     WristMetrics, WristRest, constrain_wrist_frame, grip_tilt_angle, orient_hand_with_frame,
     refine_grip_tilt_with_frame,
@@ -69,25 +69,9 @@ const ARM_TOLERANCE: f64 = 1e-10;
 /// The maximum number of alternations of a hand.
 const ARM_PASS_GUARD: usize = 64;
 
-/// Returns the arm reach of the reference athlete in metres: the upper arm,
-/// the forearm and the distance from the wrist to the grip channel centre.
-/// The reference motion has the size of that arm (ADR 0022). The SkiErg has
-/// none.
-#[must_use]
-pub const fn reference_arm_reach(sport: Sport) -> Option<f64> {
-    match sport {
-        Sport::Rower => Some(REFERENCE_REACH_ROWER),
-        Sport::Skierg => None,
-        Sport::Bike => Some(REFERENCE_REACH_BIKE),
-    }
-}
-/// See [`reference_arm_reach`].
-pub const REFERENCE_REACH_ROWER: f64 = 0.801_855_477_285_968_5;
-/// See [`reference_arm_reach`].
-pub const REFERENCE_REACH_BIKE: f64 = 0.806_711_490_900_320_5;
 /// The maximum fraction of its reach that the reference athlete uses on the
 /// BikeErg bar. The hip hinge gives the athlete the same arm extension.
-pub const BIKE_REFERENCE_EXTENSION: f64 = 0.978_530_576_426_840_5;
+pub(crate) const BIKE_REFERENCE_EXTENSION: f64 = 0.978_530_576_426_840_5;
 /// The minimum angle of the torso (hip centre to shoulder centre) above the
 /// horizontal for the BikeErg hip hinge. Source: Holliday and Swart,
 /// "Anthropometrics, flexibility and training history as determinants for
@@ -541,12 +525,6 @@ impl BodySolver {
         self.hands[slot(side)]
     }
 
-    /// Returns the wrist rest frame for `side`.
-    #[must_use]
-    pub const fn wrist_rest(&self, side: Side) -> WristRest {
-        self.wrists[slot(side)]
-    }
-
     /// Returns the centre of the grip channel of `sport` in the hand frame
     /// of `side`.
     #[must_use]
@@ -556,7 +534,7 @@ impl BodySolver {
 
     /// Returns the upper arm plus the forearm in metres.
     #[must_use]
-    pub fn structural_reach(&self, side: Side) -> f64 {
+    pub(crate) fn structural_reach(&self, side: Side) -> f64 {
         let arm = &self.arms[slot(side)];
         arm.upper_length + arm.lower_length
     }
@@ -564,7 +542,7 @@ impl BodySolver {
     /// Returns the structural reach plus the distance from the wrist to the
     /// grip channel centre, in metres.
     #[must_use]
-    pub fn arm_reach(&self, sport: Sport, side: Side) -> f64 {
+    pub(crate) fn arm_reach(&self, sport: Sport, side: Side) -> f64 {
         self.structural_reach(side) + length(self.channel(sport, side))
     }
 

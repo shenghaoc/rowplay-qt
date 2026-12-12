@@ -27,28 +27,6 @@ pub fn race_gap_seconds(gap_m: f64, player_pace_per_500m: f64) -> f64 {
     gap_m / speed_mps
 }
 
-/// Returns the player finish time minus the ghost finish time, in seconds.
-#[must_use]
-pub fn finish_delta_sec(player_strokes: &[Stroke], ghost_strokes: &[Stroke]) -> f64 {
-    let (Some(player_last), Some(ghost_last)) = (player_strokes.last(), ghost_strokes.last())
-    else {
-        return 0.0;
-    };
-    player_last.t - ghost_last.t
-}
-
-/// Returns the ghost distance when the player finishes.
-#[must_use]
-pub fn ghost_dist_at_player_finish(ghost_strokes: &[Stroke], player_time: f64) -> f64 {
-    sample_at(ghost_strokes, player_time).d
-}
-
-/// Returns the player distance when the ghost finishes.
-#[must_use]
-pub fn player_dist_at_ghost_finish(player_strokes: &[Stroke], ghost_time: f64) -> f64 {
-    sample_at(player_strokes, ghost_time).d
-}
-
 /// Returns the time from the first stroke to the last.
 #[must_use]
 pub fn relative_duration(strokes: &[Stroke]) -> f64 {
@@ -63,7 +41,7 @@ pub fn relative_duration(strokes: &[Stroke]) -> f64 {
 /// Converts a time from the first stroke to a stroke timestamp, clamped to
 /// `[first.t, last.t]`.
 #[must_use]
-pub fn absolute_time(elapsed: f64, strokes: &[Stroke]) -> f64 {
+pub(crate) fn absolute_time(elapsed: f64, strokes: &[Stroke]) -> f64 {
     let (Some(first), Some(last)) = (strokes.first(), strokes.last()) else {
         return 0.0;
     };
@@ -155,30 +133,6 @@ mod tests {
         assert!((race_gap_seconds(20.0, 120.0) - 4.8).abs() < 1e-9);
         assert_eq!(race_gap_seconds(20.0, 0.0), 0.0);
         assert!((race_gap_seconds(-20.0, 120.0) - (-4.8)).abs() < 1e-9);
-    }
-
-    #[test]
-    fn finish_delta_sec_signs_and_empties() {
-        let player = strokes(&[0.0, 480.0], &[0.0, 2000.0]);
-        let ghost = strokes(&[0.0, 495.0], &[0.0, 2000.0]);
-        assert!((finish_delta_sec(&player, &ghost) - (-15.0)).abs() < 1e-9);
-        let slower_player = strokes(&[0.0, 500.0], &[0.0, 2000.0]);
-        let faster_ghost = strokes(&[0.0, 490.0], &[0.0, 2000.0]);
-        assert!((finish_delta_sec(&slower_player, &faster_ghost) - 10.0).abs() < 1e-9);
-        let s = strokes(&[0.0, 480.0], &[0.0, 2000.0]);
-        assert_eq!(finish_delta_sec(&s, &s), 0.0);
-        assert_eq!(finish_delta_sec(&[], &[]), 0.0);
-        assert_eq!(finish_delta_sec(&s, &[]), 0.0);
-    }
-
-    #[test]
-    fn ghost_and_player_distance_at_finish() {
-        let ghost = strokes(&[0.0, 100.0, 200.0], &[0.0, 500.0, 1000.0]);
-        assert!((ghost_dist_at_player_finish(&ghost, 150.0) - 750.0).abs() < 1e-9);
-        let short_ghost = strokes(&[0.0, 100.0], &[0.0, 1000.0]);
-        assert_eq!(ghost_dist_at_player_finish(&short_ghost, 200.0), 1000.0);
-        let player = strokes(&[0.0, 100.0, 200.0], &[0.0, 500.0, 1000.0]);
-        assert!((player_dist_at_ghost_finish(&player, 50.0) - 250.0).abs() < 1e-9);
     }
 
     #[test]

@@ -25,11 +25,12 @@ pub struct Anchor {
 /// Oarlock pivots in row avatar-root coordinates. The value is the real
 /// rig's [`rowplay_core::replay::row_equipment::OARLOCK`], not the README's
 /// (0.88, 0.51, 0.28).
-pub const OARLOCK_PIVOT: [f32; 3] = [OARLOCK[0] as f32, OARLOCK[1] as f32, OARLOCK[2] as f32];
+pub(crate) const OARLOCK_PIVOT: [f32; 3] =
+    [OARLOCK[0] as f32, OARLOCK[1] as f32, OARLOCK[2] as f32];
 
 /// Height of the seat pad's top above the carriage origin (m,
 /// `tools/blender/shell.py` `SEAT_TOP`).
-pub const ROW_SEAT_PAD_TOP: f64 = 0.118;
+pub(crate) const ROW_SEAT_PAD_TOP: f64 = 0.118;
 
 /// The carriage origin in the moving rower group. Its height puts the top of
 /// the pad at [`row_equipment::SEAT_TOP`], 0.1155 m above the water. The
@@ -39,7 +40,7 @@ pub const ROW_SEAT_PAD_TOP: f64 = 0.118;
 pub const ROW_SEAT_CARRIAGE: [f64; 3] = [0.0, SEAT_TOP - ROW_SEAT_PAD_TOP, -0.14];
 
 /// Ski anchor. Each side uses `(side × 0.15, 0, 0.16)`.
-pub const SKI_ANCHOR: [f32; 3] = [0.15, 0.0, 0.16];
+pub(crate) const SKI_ANCHOR: [f32; 3] = [0.15, 0.0, 0.16];
 
 const PI: f32 = std::f32::consts::PI;
 

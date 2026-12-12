@@ -25,22 +25,21 @@ use crate::logging::logger;
 use crate::token_store::SecretToken;
 
 /// The production base URL.
-pub const DEFAULT_BASE_URL: &str = "https://log.concept2.com";
+pub(crate) const DEFAULT_BASE_URL: &str = "https://log.concept2.com";
 
 /// The explicit API version, as the Concept2 documentation recommends.
-pub const ACCEPT: &str = "application/vnd.c2logbook.v1+json";
+pub(crate) const ACCEPT: &str = "application/vnd.c2logbook.v1+json";
 
 /// The largest response body, in bytes (25 MiB).
-pub const MAX_BODY_BYTES: u64 = 25 * 1024 * 1024;
+pub(crate) const MAX_BODY_BYTES: u64 = 25 * 1024 * 1024;
 
-/// The maximum number of redirects.
-pub const MAX_REDIRECTS: u32 = 3;
+pub(crate) const MAX_REDIRECTS: u32 = 3;
 
 /// The timeout for one request and its response.
-pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The time limit for one fetch with its redirect chain.
-pub const OVERALL_TIMEOUT: Duration = Duration::from_secs(300);
+pub(crate) const OVERALL_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// The largest response header block. The ureq default is 128 KiB.
 const MAX_HEADER_BYTES: usize = 64 * 1024;
@@ -74,7 +73,7 @@ impl Default for HttpOptions {
 ///
 /// The client requests only URLs that it makes from a base URL. The only
 /// remote input is a `Location` header. [`HttpUri::resolve`] refuses the
-/// shapes that parsers read differently, and [`redirect_target`] rejects all
+/// shapes that parsers read differently, and `redirect_target` rejects all
 /// input that it cannot classify.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpUri(Url);
@@ -119,13 +118,13 @@ impl HttpUri {
 
     /// Returns the URI as a request URL, without default ports.
     #[must_use]
-    pub fn as_url(&self) -> String {
+    pub(crate) fn as_url(&self) -> String {
         self.0.as_str().to_owned()
     }
 
     /// Returns the lower-case host, without brackets around an IPv6 address.
-    #[must_use]
-    pub fn host(&self) -> String {
+    #[cfg(test)]
+    fn host(&self) -> String {
         match self.0.host() {
             Some(Host::Domain(domain)) => domain.to_owned(),
             Some(Host::Ipv4(address)) => address.to_string(),
@@ -143,13 +142,13 @@ impl HttpUri {
 
     /// Returns `true` if this URI is HTTPS.
     #[must_use]
-    pub fn is_secure(&self) -> bool {
+    pub(crate) fn is_secure(&self) -> bool {
         self.0.scheme() == "https"
     }
 
     /// Returns `true` if the host is `localhost`, `127.0.0.1` or `::1`.
     #[must_use]
-    pub fn is_loopback(&self) -> bool {
+    pub(crate) fn is_loopback(&self) -> bool {
         match self.0.host() {
             Some(Host::Domain(domain)) => domain == "localhost",
             Some(Host::Ipv4(address)) => address == Ipv4Addr::LOCALHOST,
@@ -161,7 +160,7 @@ impl HttpUri {
     /// Returns `true` for the same host and effective port. The scheme is not
     /// compared.
     #[must_use]
-    pub fn origin_matches(&self, other: &HttpUri) -> bool {
+    pub(crate) fn origin_matches(&self, other: &HttpUri) -> bool {
         self.0.host() == other.0.host() && self.port() == other.port()
     }
 
@@ -185,7 +184,7 @@ impl HttpUri {
     ///
     /// `url` resolves the reference as the URL Standard specifies, with its
     /// repairs: `https:///host/next` becomes `https://host/next`.
-    /// [`redirect_target`] then examines the origin of the result.
+    /// `redirect_target` then examines the origin of the result.
     ///
     /// Before the resolution, this function rejects the shapes that other URL
     /// parsers read differently, because such a difference can leak the token:
@@ -250,7 +249,7 @@ fn is_double_dot_segment(segment: &str) -> bool {
 /// The target must resolve, must be HTTPS (or loopback, without a change from
 /// HTTPS to `http`) and must have the same host and port. All other targets
 /// give [`Concept2Error::InsecureRedirectBlocked`].
-pub fn redirect_target(base: &HttpUri, location: &str) -> Result<HttpUri, Concept2Error> {
+pub(crate) fn redirect_target(base: &HttpUri, location: &str) -> Result<HttpUri, Concept2Error> {
     let target = base
         .resolve(location)
         .map_err(|_| Concept2Error::InsecureRedirectBlocked)?;
@@ -313,12 +312,12 @@ impl Concept2HttpClient {
     }
 
     /// Makes a client for `base_url` with the default limits.
-    pub fn with_base_url(base_url: &str, token: SecretToken) -> Result<Self, Concept2Error> {
+    pub(crate) fn with_base_url(base_url: &str, token: SecretToken) -> Result<Self, Concept2Error> {
         Self::with_options(base_url, token, HttpOptions::default())
     }
 
     /// Makes a client for `base_url` with the given limits.
-    pub fn with_options(
+    pub(crate) fn with_options(
         base_url: &str,
         token: SecretToken,
         options: HttpOptions,
@@ -346,12 +345,6 @@ impl Concept2HttpClient {
             agent: config.into(),
             logger: logger("concept2-client"),
         })
-    }
-
-    /// Returns the API base URL of this client.
-    #[must_use]
-    pub fn base_url(&self) -> String {
-        self.base.as_url()
     }
 
     fn send(&self, path_and_query: &str) -> Result<Vec<u8>, Concept2Error> {

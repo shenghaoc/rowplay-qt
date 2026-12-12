@@ -9,7 +9,8 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-pub use crate::replay::vector::{Quat, Vec3};
+pub(crate) use crate::replay::vector::Quat;
+pub use crate::replay::vector::Vec3;
 
 /// The hand geometry of one athlete, in the basis of its hand joint. A
 /// modelled athlete has its own values in its contract.
@@ -48,23 +49,23 @@ impl HandFrame {
 }
 
 /// The grip radius of the reference fist measurement, in metres.
-pub const HAND_FIST_REFERENCE_GRIP_RADIUS: f64 = 0.016;
+pub(crate) const HAND_FIST_REFERENCE_GRIP_RADIUS: f64 = 0.016;
 /// The palm cup of the fitted channel: a rotation about the local Y of the
 /// `*Fingers` helper, applied before the curl.
-pub const HAND_CLOSURE_CUP: f64 = 0.14;
+pub(crate) const HAND_CLOSURE_CUP: f64 = 0.14;
 /// The maximum flexion of the finger stages (MCP, PIP, DIP), in radians.
-pub const FINGER_STAGE_LIMITS: [f64; 3] = [1.57, 1.92, 1.4];
+pub(crate) const FINGER_STAGE_LIMITS: [f64; 3] = [1.57, 1.92, 1.4];
 /// The maximum flexion of the thumb stages, in radians.
-pub const THUMB_STAGE_LIMITS: [f64; 3] = [1.0, 1.25, 1.35];
+pub(crate) const THUMB_STAGE_LIMITS: [f64; 3] = [1.0, 1.25, 1.35];
 /// The flesh of a digit pad, in metres. The reference fist closes to a
 /// channel of radius 0.0169 around the reference grip.
-pub const DEFAULT_DIGIT_FLESH: f64 = 0.0169 - HAND_FIST_REFERENCE_GRIP_RADIUS;
+pub(crate) const DEFAULT_DIGIT_FLESH: f64 = 0.0169 - HAND_FIST_REFERENCE_GRIP_RADIUS;
 /// The axial allowance for a thumb that presses a flat handle end.
-pub const THUMB_END_PAD_ALLOWANCE: f64 = 0.0095;
+pub(crate) const THUMB_END_PAD_ALLOWANCE: f64 = 0.0095;
 /// The number of samples in a stage sweep.
-pub const CLOSURE_EMERGE_SAMPLES: u32 = 24;
+pub(crate) const CLOSURE_EMERGE_SAMPLES: u32 = 24;
 /// The grid resolution of the enclosure search.
-pub const WRAP_GRID_STEPS: u32 = 16;
+pub(crate) const WRAP_GRID_STEPS: u32 = 16;
 /// The maximum penetration of a final helper point: 0.5 mm.
 pub const WRAP_MAX_PENETRATION: f64 = 0.0005;
 /// The width of the band around the surface that counts as `contact`.
@@ -292,7 +293,7 @@ impl GripShape {
     /// Returns the smallest axial distance between stations, or `None` for
     /// a cylinder.
     #[must_use]
-    pub fn resolution(&self) -> Option<f64> {
+    pub(crate) fn resolution(&self) -> Option<f64> {
         let axials: Vec<f64> = match self {
             Self::Cylinder => return None,
             Self::Revolution(profile) => profile.iter().map(|station| station[0]).collect(),
@@ -505,10 +506,10 @@ pub struct ClosureOptions {
     pub surface: GripSurface,
     /// The opposition at the thumb root (local Z).
     pub thumb_oppose: f64,
-    /// The flesh of each finger. `None` uses [`DEFAULT_DIGIT_FLESH`].
+    /// The flesh of each finger. `None` uses `DEFAULT_DIGIT_FLESH`.
     pub finger_flesh: Option<FingerFlesh>,
-    /// The flesh of the thumb. `None` uses [`DEFAULT_DIGIT_FLESH`], or
-    /// [`THUMB_END_PAD_ALLOWANCE`] for a flat handle end.
+    /// The flesh of the thumb. `None` uses `DEFAULT_DIGIT_FLESH`, or
+    /// `THUMB_END_PAD_ALLOWANCE` for a flat handle end.
     pub thumb_flesh: Option<StationFlesh>,
     /// A surface for the thumb pose in place of [`Self::surface`]. The thumb
     /// report always uses [`Self::surface`], with the mode and the default

@@ -69,7 +69,7 @@
 //!
 //! # The swing–twist split
 //!
-//! [`swing_twist`] and [`swing_components`] are not ISB angles. The wrist
+//! [`swing_twist`] and `swing_components` are not ISB angles. The wrist
 //! budget of the solver ([`crate::replay::wrist::constrain_wrist_frame`])
 //! clamps them. They measure the same rotation as [`wrist`], with a
 //! different decomposition.
@@ -111,21 +111,13 @@ const AAOS_1965_TITLE: &str = "American Academy of Orthopaedic Surgeons, \
      Joint Motion: Method of Measuring and Recording, 1965";
 
 /// The AAOS values, from secondary tables.
-pub const AAOS_1965: Source = Source {
+pub(crate) const AAOS_1965: Source = Source {
     cited: AAOS_1965_TITLE,
     read_in: "secondary tables; the 1965 booklet was not read",
 };
 
-/// The AAOS values for the wrist, from Schoenmarklin and Marras.
-pub const AAOS_1965_WRIST: Source = Source {
-    cited: AAOS_1965_TITLE,
-    read_in: "Schoenmarklin and Marras, \"Dynamic capabilities of the wrist joint in \
-         industrial workers\", International Journal of Industrial Ergonomics 11 \
-         (1993) 207-224, Table 8",
-};
-
 /// The goniometer values of Engstrand et al. for the wrist and the forearm.
-pub const ENGSTRAND_2021: Source = Source {
+pub(crate) const ENGSTRAND_2021: Source = Source {
     cited: "Engstrand F, Tesselaar E, Gestblom R, Farnebo S. Validation of a \
          smartphone application and wearable sensor for measurements of wrist \
          motions. Journal of Hand Surgery (European Volume) 46(10):1057-1063, 2021. \
@@ -136,7 +128,7 @@ pub const ENGSTRAND_2021: Source = Source {
 };
 
 /// The passive goniometer values of Inui et al. for the shoulder.
-pub const INUI_2009: Source = Source {
+pub(crate) const INUI_2009: Source = Source {
     cited: "Inui H, Hashimoto T, Nobuhara K. External rotation during elevation of \
          the arm. Acta Orthopaedica 80(4):451-455, 2009. doi:10.3109/17453670903171867",
     read_in: "PMC2823194, Table 1: the right shoulders of 15 healthy men (aged 21 to \
@@ -249,7 +241,7 @@ pub const ELBOW_CARRYING_ANGLE: RangeOfMotion = RangeOfMotion {
 };
 
 /// The carrying angle of Alsubael and Hegazy, as Umur and Surucu cite it.
-pub const ALSUBAEL_2010: Source = Source {
+pub(crate) const ALSUBAEL_2010: Source = Source {
     cited: "Alsubael and Hegazy, \"Radiographic evaluation of the normal elbow \
              carrying angle in adults\", Journal of Medical Sciences 10 (2010) 40-44",
     read_in: "Umur and Surucu, \"Association between increased elbow carrying angle \
@@ -282,7 +274,7 @@ pub const SHOULDER_AXIAL_ROTATION: RangeOfMotion = RangeOfMotion {
 
 /// The passive goniometer values of Roaas and Andersson for the hip and the
 /// ankle.
-pub const ROAAS_1982: Source = Source {
+pub(crate) const ROAAS_1982: Source = Source {
     cited: "Roaas A, Andersson GBJ. Normal range of motion of the hip, knee and \
          ankle joints in male subjects, 30-40 years of age. Acta Orthopaedica \
          Scandinavica 53 (1982) 205-208",
@@ -592,7 +584,7 @@ pub fn swing_twist(rotation: Quat, axis: Vec3) -> SwingTwist {
 /// of a swing. The two are 0 if the sine of the half-angle is not more than
 /// 1e-7.
 #[must_use]
-pub fn swing_components(swing: Quat, first: Vec3, second: Vec3) -> (f64, f64) {
+pub(crate) fn swing_components(swing: Quat, first: Vec3, second: Vec3) -> (f64, f64) {
     let swing_half = swing[3].abs().clamp(0.0, 1.0).acos();
     let swing_full = 2.0 * swing_half;
     let swing_sin = (1.0 - swing[3] * swing[3]).max(0.0).sqrt();

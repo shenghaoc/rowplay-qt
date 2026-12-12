@@ -7,13 +7,13 @@
 //! puts the athlete on them.
 //!
 //! The SkiErg has no rig targets. Its pelvis and hands come from its
-//! reference strokes, and its feet are on [`geometry::SKI_FOOT`].
+//! reference strokes, and its feet are on `geometry::SKI_FOOT`.
 //!
 //! All values are in rig-root space: the ground is at `y = 0` and the
 //! athlete looks along `+z`. This is the glTF space of the athlete.
 
 use rowplay_core::replay::rig_pose::{BikeErgRigPose, RowerRigPose, SportRigPose};
-use rowplay_core::replay::two_bone::add;
+use rowplay_core::replay::vector::add;
 use rowplay_core::replay::vector::{quat_mul, quat_normalize_or_identity, quat_rotate};
 
 /// The rig geometry for the targets.
@@ -22,10 +22,10 @@ pub mod geometry {
 
     /// RowErg: the oarlock pivot in the coordinates of the row avatar root,
     /// as on a real rig.
-    pub const ROW_OARLOCK: [f64; 3] = row::OARLOCK;
+    pub(crate) const ROW_OARLOCK: [f64; 3] = row::OARLOCK;
     /// RowErg: the foot contact of one side (lateral, y, z), which is the
     /// position of the sole landmark (`FootConstants::sole_contact`).
-    pub const ROW_FOOT: [f64; 3] = [
+    pub(crate) const ROW_FOOT: [f64; 3] = [
         ROW_SHOE_CENTRES / 2.0 - ROW_SOLE_INBOARD,
         row::SEAT_TOP - row::SEAT_ABOVE_HEELS + ROW_FOOT_OVER_FLOOR,
         ROW_FOOT_ALONG,
@@ -35,36 +35,36 @@ pub mod geometry {
     /// This is the maximum value, to 1 mm, at which the straight leg of the
     /// athlete keeps the sole on the landmark at each step of the stroke
     /// (`athlete_body.rs`, `the_soles_reach_their_targets_on_every_step`).
-    pub const ROW_FOOT_ALONG: f64 = 0.733;
+    pub(crate) const ROW_FOOT_ALONG: f64 = 0.733;
     /// The distance between the shoe centres (m), from Postiglione and
     /// Draper for a single scull ("Practical boat rigging", World Rowing,
     /// 2020, page 7). The centre of a shoe is the centre of its heel cup.
-    pub const ROW_SHOE_CENTRES: f64 = 0.13;
+    pub(crate) const ROW_SHOE_CENTRES: f64 = 0.13;
     /// The distance of the sole landmark inboard of the heel centre (m),
     /// with the foot in its shoe (`cargo xtask hero-fit`).
-    pub const ROW_SOLE_INBOARD: f64 = 0.0065;
+    pub(crate) const ROW_SOLE_INBOARD: f64 = 0.0065;
     /// The height of the sole landmark above the floor of the heel cups (m).
     /// With this value, the heel is on the floor of its cup at the finish
     /// (`cargo xtask hero-fit`).
-    pub const ROW_FOOT_OVER_FLOOR: f64 = 0.1303;
+    pub(crate) const ROW_FOOT_OVER_FLOOR: f64 = 0.1303;
     /// RowErg: the inboard distance from the pivot to the hand on the scull
     /// grip (m). This is the inboard of a real rig, less the handle cap and
     /// less the distance from the thumb end to the palm anchor.
-    pub const ROW_INBOARD_CONTACT: f64 =
+    pub(crate) const ROW_INBOARD_CONTACT: f64 =
         row::SCULL_INBOARD - row::SCULL_HANDLE_CAP - row::SCULL_GRIP_ANCHOR_FROM_END;
     /// RowErg: the offset of the grip anchor from the pivot line (m). The
     /// anchor is below the line.
-    pub const ROW_GRIP_DROP: f64 = -0.04;
+    pub(crate) const ROW_GRIP_DROP: f64 = -0.04;
     /// The hips origin (y, z) in the moving rower group, before the vertical
     /// cue of the group. The y is [`ROW_PELVIS_OVER_SEAT`] above
     /// [`row::SEAT_TOP`].
-    pub const ROW_PELVIS: [f64; 2] = [row::SEAT_TOP + ROW_PELVIS_OVER_SEAT, -0.14];
+    pub(crate) const ROW_PELVIS: [f64; 2] = [row::SEAT_TOP + ROW_PELVIS_OVER_SEAT, -0.14];
     /// The height of the hips bone above the top of the seat pad (m). With
     /// this value the athlete sits on the pad at each step
     /// (`cargo xtask hero-fit`).
     pub const ROW_PELVIS_OVER_SEAT: f64 = 0.110;
     /// SkiErg: the foot anchor of one side (lateral, y, z).
-    pub const SKI_FOOT: [f64; 3] = [0.15, 0.055, 0.18];
+    pub(crate) const SKI_FOOT: [f64; 3] = [0.15, 0.055, 0.18];
     /// SkiErg: the length of the pole from its tip to the channel centre of
     /// the hand.
     pub const SKI_POLE_LENGTH: f64 = rowplay_core::replay::ski_equipment::POLE_LENGTH;
@@ -73,47 +73,41 @@ pub mod geometry {
     pub const SKI_CONTACT_Y: f64 = 0.055;
     /// BikeErg: the axle height (the outer radius of the tyre) and the
     /// bottom bracket.
-    pub const BIKE_AXLE_Y: f64 = 0.31 + 0.025;
+    pub(crate) const BIKE_AXLE_Y: f64 = 0.31 + 0.025;
     /// See [`BIKE_AXLE_Y`].
-    pub const BIKE_BB_Y: f64 = BIKE_AXLE_Y - 0.07;
+    pub(crate) const BIKE_BB_Y: f64 = BIKE_AXLE_Y - 0.07;
     /// See [`BIKE_AXLE_Y`].
-    pub const BIKE_BB_Z: f64 = -0.05;
+    pub(crate) const BIKE_BB_Z: f64 = -0.05;
     /// BikeErg: the length of the crank arm and the lateral offset of the
     /// pedal.
-    pub const BIKE_CRANK_RADIUS: f64 = 0.1725;
+    pub(crate) const BIKE_CRANK_RADIUS: f64 = 0.1725;
     /// See [`BIKE_CRANK_RADIUS`].
-    pub const BIKE_CRANK_LATERAL: f64 = 0.09;
+    pub(crate) const BIKE_CRANK_LATERAL: f64 = 0.09;
     /// BikeErg: the top of the head tube, from the stack and the reach.
-    pub const BIKE_HEAD_TOP_Y: f64 = BIKE_BB_Y + 0.575;
+    pub(crate) const BIKE_HEAD_TOP_Y: f64 = BIKE_BB_Y + 0.575;
     /// See [`BIKE_HEAD_TOP_Y`].
-    pub const BIKE_HEAD_TOP_Z: f64 = BIKE_BB_Z + 0.385;
+    pub(crate) const BIKE_HEAD_TOP_Z: f64 = BIKE_BB_Z + 0.385;
     /// BikeErg: the brake-hood grip: y, z forward of the head-tube top and
     /// the half span.
-    pub const BIKE_GRIP_Y: f64 = BIKE_HEAD_TOP_Y;
+    pub(crate) const BIKE_GRIP_Y: f64 = BIKE_HEAD_TOP_Y;
     /// See [`BIKE_GRIP_Y`].
-    pub const BIKE_GRIP_Z: f64 = BIKE_HEAD_TOP_Z + 0.175;
+    pub(crate) const BIKE_GRIP_Z: f64 = BIKE_HEAD_TOP_Z + 0.175;
     /// See [`BIKE_GRIP_Y`].
-    pub const BIKE_GRIP_HALF_SPAN: f64 = 0.2;
+    pub(crate) const BIKE_GRIP_HALF_SPAN: f64 = 0.2;
     /// BikeErg: the z of the rider pelvis, aft of the bottom bracket.
-    pub const BIKE_PELVIS_Z: f64 = BIKE_BB_Z - 0.12;
+    pub(crate) const BIKE_PELVIS_Z: f64 = BIKE_BB_Z - 0.12;
     /// BikeErg: the leg segments of the athlete and the knee flexion at
     /// bottom dead centre. They set the hip height above the pedals.
-    pub const BIKE_THIGH: f64 = 0.4915;
+    pub(crate) const BIKE_THIGH: f64 = 0.4915;
     /// See [`BIKE_THIGH`].
-    pub const BIKE_SHIN: f64 = 0.4794;
+    pub(crate) const BIKE_SHIN: f64 = 0.4794;
     /// See [`BIKE_THIGH`].
-    pub const BIKE_KNEE_FLEXION_AT_BDC: f64 = 30.0 * std::f64::consts::PI / 180.0;
+    pub(crate) const BIKE_KNEE_FLEXION_AT_BDC: f64 = 30.0 * std::f64::consts::PI / 180.0;
     /// See [`BIKE_THIGH`].
-    pub const BIKE_HIP_ROOT_TO_FEMORAL_HEAD: f64 = 0.025;
-    /// BikeErg seat contract: the sit surface from the hip, and the depth of
-    /// the body in the pad.
-    pub const BIKE_SIT_SURFACE_FROM_HIP_Y: f64 = -0.158;
-    /// See [`BIKE_SIT_SURFACE_FROM_HIP_Y`].
-    pub const BIKE_SIT_NESTLE: f64 = 0.005;
+    pub(crate) const BIKE_HIP_ROOT_TO_FEMORAL_HEAD: f64 = 0.025;
 
-    /// Returns the hip height of the rider.
     #[must_use]
-    pub fn bike_rider_hip_y() -> f64 {
+    pub(crate) fn bike_rider_hip_y() -> f64 {
         let leg_reach = (BIKE_THIGH * BIKE_THIGH + BIKE_SHIN * BIKE_SHIN
             - 2.0
                 * BIKE_THIGH
@@ -122,12 +116,6 @@ pub mod geometry {
         .sqrt();
         let femoral_head_rise = (leg_reach * leg_reach - 0.12 * 0.12).sqrt();
         (BIKE_BB_Y - BIKE_CRANK_RADIUS) + femoral_head_rise + BIKE_HIP_ROOT_TO_FEMORAL_HEAD
-    }
-
-    /// Returns the height of the saddle pad top.
-    #[must_use]
-    pub fn bike_saddle_pad_top_y() -> f64 {
-        bike_rider_hip_y() + BIKE_SIT_NESTLE + BIKE_SIT_SURFACE_FROM_HIP_Y
     }
 }
 
@@ -198,7 +186,7 @@ pub fn rig_targets(pose: &SportRigPose) -> Option<RigTargets> {
 /// Returns the RowErg targets. The hands are on the inboard grips of the
 /// oars.
 #[must_use]
-pub fn rower_targets(rig: &RowerRigPose) -> RigTargets {
+pub(crate) fn rower_targets(rig: &RowerRigPose) -> RigTargets {
     use geometry::{ROW_FOOT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT, ROW_OARLOCK, ROW_PELVIS};
     let hand = |side: f64| -> [f64; 3] {
         // The composition order is `qy(yaw) ⊗ qz(roll)`, as in `oar_rotations`.
@@ -228,7 +216,7 @@ pub fn rower_targets(rig: &RowerRigPose) -> RigTargets {
 /// Returns the BikeErg targets. The hands are on the hoods and the feet are
 /// on the pedals.
 #[must_use]
-pub fn bike_targets(rig: &BikeErgRigPose) -> RigTargets {
+pub(crate) fn bike_targets(rig: &BikeErgRigPose) -> RigTargets {
     use geometry::{
         BIKE_BB_Y, BIKE_BB_Z, BIKE_CRANK_LATERAL, BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z,
         BIKE_PELVIS_Z, bike_rider_hip_y,
@@ -285,7 +273,7 @@ mod tests {
     use rowplay_core::models::Sport;
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-    use rowplay_core::replay::two_bone::{length, sub};
+    use rowplay_core::replay::vector::{length, sub};
 
     #[test]
     fn rower_targets_mirror_and_feet_stay_on_the_stretcher() {

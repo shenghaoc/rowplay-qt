@@ -31,8 +31,7 @@ use crate::backend::{AppState, trace};
 /// gives each id its `replay.quality*` label.
 const QUALITY_IDS: [&str; 4] = ["low", "medium", "high", "ultra"];
 
-/// The backend for the settings screen.
-pub struct SettingsBackend {
+pub(crate) struct SettingsBackend {
     has_token: bool,
     /// True if the OS keychain answered its last call (tracked in #172).
     keychain_available: bool,
@@ -608,10 +607,9 @@ impl SettingsBackend {
 }
 
 impl SettingsBackend {
-    /// Returns the active distance unit.
     #[allow(dead_code)]
     #[must_use]
-    pub fn unit(&self) -> DistanceUnit {
+    pub(crate) fn unit(&self) -> DistanceUnit {
         unit_options()
             .get(self.distance_unit_index as usize)
             .map_or(DistanceUnit::Metric, |(unit, _)| *unit)

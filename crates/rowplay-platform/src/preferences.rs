@@ -17,7 +17,7 @@ use crate::paths;
 
 /// The largest preferences file that the store reads, in bytes. The store
 /// treats a larger file as corrupt.
-pub const MAX_PREFERENCES_BYTES: u64 = 64 * 1024;
+pub(crate) const MAX_PREFERENCES_BYTES: u64 = 64 * 1024;
 
 /// The preferences that the app keeps between launches. There is no token
 /// field: the token is only in the [`crate::token_store::TokenStore`].

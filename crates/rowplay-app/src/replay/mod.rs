@@ -5,4 +5,4 @@
 //! metadata. `backend::replay` adapts it to the `Replay` QML singleton. The
 //! contract logic is in `rowplay_viewmodel::replay`, which does not use Qt.
 
-pub mod assets;
+pub(crate) mod assets;

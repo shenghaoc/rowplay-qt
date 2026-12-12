@@ -8,7 +8,7 @@
 
 /// The walk that the gate runs (`ROWPLAY_GATE_PROFILE`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GateProfile {
+pub(crate) enum GateProfile {
     /// The full walk (the default).
     Full,
     /// The shell, the languages, the member check, the syncs and one replay
@@ -31,7 +31,7 @@ impl GateProfile {
     /// Returns the profile for an environment value. An unknown value gives
     /// the full walk. The gate test refuses unknown names before the launch.
     #[must_use]
-    pub fn parse(value: Option<&str>) -> Self {
+    pub(crate) fn parse(value: Option<&str>) -> Self {
         match value {
             Some("quick") => Self::Quick,
             Some("captures") => Self::Captures,
@@ -42,7 +42,7 @@ impl GateProfile {
 
     /// Returns the name that the walk logs (`gate profile: …`).
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Full => "full",
             Self::Quick => "quick",
@@ -68,7 +68,7 @@ fn entry_workout(sport: &str) -> Option<i32> {
 /// default opens each sport and then the rower again, with warm caches. The
 /// function ignores unknown names.
 #[must_use]
-pub fn entry_workouts(value: Option<&str>) -> Vec<i32> {
+pub(crate) fn entry_workouts(value: Option<&str>) -> Vec<i32> {
     value
         .unwrap_or("row,ski,bike,row")
         .split(',')
@@ -78,7 +78,7 @@ pub fn entry_workouts(value: Option<&str>) -> Vec<i32> {
 
 /// The switches that change the sequence of the walk.
 #[derive(Clone, Copy, Debug)]
-pub struct GateWalk {
+pub(crate) struct GateWalk {
     pub profile: GateProfile,
     /// `ROWPLAY_PHASE_SHOTS`: steps 66 to 83 (the phase shots).
     pub phase_shots: bool,
@@ -92,11 +92,11 @@ pub struct GateWalk {
 /// - the check that the paused replay presents no more frames;
 /// - the same capture without the particles;
 /// - the skier, paused after a pole plant for `water-ski-plant`.
-pub const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=114;
+pub(crate) const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=114;
 
 /// Returns the step after `step`, or `None` when the walk quits.
 #[must_use]
-pub fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
+pub(crate) fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
     if walk.profile == GateProfile::Full && step == 65 {
         return Some(*WATER_STEPS.start());
     }

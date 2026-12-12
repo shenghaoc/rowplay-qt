@@ -102,9 +102,7 @@ its design is in [athlete.md](athlete.md).
 - **Visibility decision.** The poll runs at the same interval when the
   window is hidden, which is more frequent than the web. The owner must
   select one of three options: follow the window state as the web does,
-  poll only on focus, or remove live mode. Nothing sets `tab_visible`,
-  and `failure_delay_ms` and `staleness_threshold_ms` have no production
-  caller. The selected option connects or removes them.
+  poll only on focus, or remove live mode. Nothing sets `tab_visible`.
 - **Verification on real data.** Live mode and its Qt runtime were not
   examined against real uploads. This work waits for the owner's erg.
 - **Demo mode.** A demo poll returns no workout. The port of the web's

@@ -5,11 +5,10 @@
 
 use std::collections::BTreeMap;
 
-/// The exponent of Paul's Law.
-pub const PAUL_EXPONENT: f64 = 1.06;
+pub(crate) const PAUL_EXPONENT: f64 = 1.06;
 
 /// The standard Concept2 race distances (m).
-pub const PREDICTOR_DISTANCES: [u32; 7] = [500, 1000, 2000, 5000, 6000, 10000, 21097];
+pub(crate) const PREDICTOR_DISTANCES: [u32; 7] = [500, 1000, 2000, 5000, 6000, 10000, 21097];
 
 /// The result of a personal best compared with the prediction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

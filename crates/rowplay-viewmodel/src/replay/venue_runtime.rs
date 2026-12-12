@@ -3,9 +3,9 @@
 //! them, thus the scene reads them through `Replay.venueShadowFlags`.
 
 /// The mesh casts the shadow of the key light.
-pub const SHADOW_CASTS: u8 = 1;
+pub(crate) const SHADOW_CASTS: u8 = 1;
 /// The mesh receives the shadow of the key light.
-pub const SHADOW_RECEIVES: u8 = 2;
+pub(crate) const SHADOW_RECEIVES: u8 = 2;
 
 /// The venue meshes that cast a shadow. `#` replaces an index.
 const SHADOW_CASTERS: &[&str] = &[
@@ -81,8 +81,8 @@ fn venue_mesh_family(name: &str) -> String {
     family
 }
 
-/// Returns the shadow flags of a venue mesh as a mask of [`SHADOW_CASTS`]
-/// and [`SHADOW_RECEIVES`].
+/// Returns the shadow flags of a venue mesh as a mask of `SHADOW_CASTS`
+/// and `SHADOW_RECEIVES`.
 ///
 /// A three.js mesh casts and receives no shadow unless flagged. A Qt Quick
 /// 3D `Model` does the two by default, thus the scene must set the flags.

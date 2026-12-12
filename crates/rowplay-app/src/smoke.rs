@@ -10,7 +10,7 @@ use rowplay_core::demo::mock_workouts;
 use rowplay_core::formatting::fmt_pace;
 
 /// The singleton that QML sees as `Smoke` in the `RowPlay` module.
-pub struct SmokeBackend {
+pub(crate) struct SmokeBackend {
     elapsed: f64,
     frames: u64,
     sphere_y: f64,

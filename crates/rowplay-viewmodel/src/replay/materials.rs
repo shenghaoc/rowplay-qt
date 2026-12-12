@@ -67,7 +67,8 @@ pub const ALL_ROLES: [MaterialRole; 15] = [
 ];
 
 /// The 11 roles that a mesh of the V3 pack can declare.
-pub const V3_ROLES: [MaterialRole; 11] = [
+#[cfg(test)]
+const V3_ROLES: [MaterialRole; 11] = [
     MaterialRole::AthleteSkin,
     MaterialRole::AthleteFabric,
     MaterialRole::AthleteHair,
@@ -83,12 +84,12 @@ pub const V3_ROLES: [MaterialRole; 11] = [
 
 /// The opacity of the ghost equipment and effects. The body of a ghost
 /// athlete stays opaque.
-pub const GHOST_EQUIPMENT_OPACITY: f32 = 0.45;
+pub(crate) const GHOST_EQUIPMENT_OPACITY: f32 = 0.45;
 
 impl MaterialRole {
     /// Parses a `replayMaterialRole` id from a glTF extras string.
     #[must_use]
-    pub fn from_id(id: &str) -> Option<Self> {
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
         ALL_ROLES.into_iter().find(|role| role.as_id() == id)
     }
 
@@ -116,7 +117,7 @@ impl MaterialRole {
 
     /// Returns true if a mesh of the V3 rig pack can declare this role.
     #[must_use]
-    pub const fn is_v3(self) -> bool {
+    pub(crate) const fn is_v3(self) -> bool {
         matches!(
             self,
             Self::AthleteSkin

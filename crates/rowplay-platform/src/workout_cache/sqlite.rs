@@ -22,7 +22,7 @@ use crate::logging::logger;
 use crate::paths;
 
 /// The schema version in `PRAGMA user_version`.
-pub const SCHEMA_VERSION: i32 = 1;
+pub(crate) const SCHEMA_VERSION: i32 = 1;
 
 /// The only schema. `create_schema()` creates it.
 const CREATE_SCHEMA: &str = "

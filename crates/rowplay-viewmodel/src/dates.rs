@@ -12,19 +12,6 @@ use rowplay_core::datetime::{day_key_epoch_millis, parse_instant_millis, parse_l
 
 use crate::settings::Language;
 
-/// Returns the standalone short month name for a 1-based month.
-#[must_use]
-pub fn month_short_name(month: u32, language: Language) -> &'static str {
-    let idx = month_index(month);
-    match language {
-        Language::En => EN_MONTHS[idx],
-        Language::Zh | Language::Ja => CJK_MONTHS[idx],
-        Language::De => DE_MONTHS_STANDALONE[idx],
-        Language::Es => ES_MONTHS[idx],
-        Language::Fr => FR_MONTHS[idx],
-    }
-}
-
 /// Returns the short locale date of a logbook string, an ISO instant or a day
 /// key. Returns the input if it does not parse.
 #[must_use]
@@ -33,28 +20,6 @@ pub fn fmt_date(value: &str, language: Language, home_timezone: Option<&str>) ->
         return value.to_owned();
     };
     fmt_short_date(date.year(), date.month(), date.day(), language)
-}
-
-/// Returns the locale date-time of a logbook `YYYY-MM-DD HH:MM:SS` string.
-/// Returns the input if it does not parse.
-#[must_use]
-pub fn fmt_logbook_date_time(value: &str, language: Language) -> String {
-    let Some(parts) = parse_logbook_date_time(value) else {
-        return value.to_owned();
-    };
-    let (year, month, day) = (parts.year, parts.month, parts.day);
-    let time = clock_text(language, parts.hour, parts.minute, parts.second, false);
-    let date = match language {
-        Language::En => format!("{month}/{day}/{year}"),
-        Language::De => format!("{day}.{month}.{year}"),
-        Language::Es => format!("{day}/{month}/{year}"),
-        Language::Fr => format!("{day:02}/{month:02}/{year}"),
-        Language::Zh | Language::Ja => format!("{year}/{month}/{day}"),
-    };
-    match language {
-        Language::En | Language::De | Language::Es => format!("{date}, {time}"),
-        Language::Fr | Language::Zh | Language::Ja => format!("{date} {time}"),
-    }
 }
 
 /// Returns the locale time of day for epoch milliseconds. An unknown IANA
@@ -74,7 +39,7 @@ pub fn fmt_time_from_epoch_millis(
 /// Returns the wall-clock `HH:MM` of a logbook timestamp, without a zone
 /// conversion. Returns an empty string for an input without a time.
 #[must_use]
-pub fn fmt_time_of_day(value: &str) -> String {
+pub(crate) fn fmt_time_of_day(value: &str) -> String {
     match parse_logbook_date_time(value) {
         Some(parts) => format!("{:02}:{:02}", parts.hour, parts.minute),
         None => String::new(),
@@ -114,7 +79,7 @@ fn in_timezone(epoch_ms: f64, timezone: Option<&str>) -> Option<NaiveDateTime> {
 
 /// Returns the short locale date from parsed parts.
 #[must_use]
-pub fn fmt_short_date(year: i32, month: u32, day: u32, language: Language) -> String {
+pub(crate) fn fmt_short_date(year: i32, month: u32, day: u32, language: Language) -> String {
     fmt_short_date_patterns(year, month, day, language)
 }
 
@@ -156,11 +121,6 @@ fn month_index(month: u32) -> usize {
 const EN_MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
-/// The standalone forms (`Mär`) are different from the in-date forms
-/// (`März`), as in `Intl`.
-const DE_MONTHS_STANDALONE: [&str; 12] = [
-    "Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez",
-];
 const DE_MONTHS_IN_DATE: [&str; 12] = [
     "Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez.",
 ];
@@ -171,10 +131,6 @@ const FR_MONTHS: [&str; 12] = [
     "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
     "déc.",
 ];
-const CJK_MONTHS: [&str; 12] = [
-    "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月",
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -264,22 +220,6 @@ mod tests {
     }
 
     #[test]
-    fn month_short_name_matches_intl_goldens() {
-        for month in 1..=12u32 {
-            let i = (month - 1) as usize;
-            assert_eq!(month_short_name(month, Language::En), EN_MONTHS[i]);
-            assert_eq!(
-                month_short_name(month, Language::De),
-                DE_MONTHS_STANDALONE[i]
-            );
-            assert_eq!(month_short_name(month, Language::Es), ES_MONTHS[i]);
-            assert_eq!(month_short_name(month, Language::Fr), FR_MONTHS[i]);
-            assert_eq!(month_short_name(month, Language::Ja), CJK_MONTHS[i]);
-            assert_eq!(month_short_name(month, Language::Zh), CJK_MONTHS[i]);
-        }
-    }
-
-    #[test]
     fn fmt_date_handles_logbook_strings() {
         let value = "2026-03-05 06:07:08";
         assert_eq!(fmt_date(value, Language::En, None), "Mar 5, 2026");
@@ -293,51 +233,6 @@ mod tests {
     #[test]
     fn fmt_date_falls_back_to_the_input() {
         assert_eq!(fmt_date("not a date", Language::En, None), "not a date");
-        assert_eq!(fmt_logbook_date_time("garbage", Language::En), "garbage");
-    }
-
-    #[test]
-    fn fmt_logbook_date_time_matches_intl_goldens() {
-        assert_eq!(
-            fmt_logbook_date_time("2026-03-05 06:07:08", Language::En),
-            "3/5/2026, 6:07:08 AM"
-        );
-        assert_eq!(
-            fmt_logbook_date_time("2026-12-25 23:45:09", Language::En),
-            "12/25/2026, 11:45:09 PM"
-        );
-        assert_eq!(
-            fmt_logbook_date_time("2026-01-09 00:01:02", Language::En),
-            "1/9/2026, 12:01:02 AM"
-        );
-        assert_eq!(
-            fmt_logbook_date_time("2026-03-05 06:07:08", Language::Zh),
-            "2026/3/5 6:07:08"
-        );
-        assert_eq!(
-            fmt_logbook_date_time("2026-03-05 06:07:08", Language::De),
-            "5.3.2026, 6:07:08"
-        );
-        assert_eq!(
-            fmt_logbook_date_time("2026-03-05 06:07:08", Language::Es),
-            "5/3/2026, 6:07:08"
-        );
-        assert_eq!(
-            fmt_logbook_date_time("2026-03-05 06:07:08", Language::Fr),
-            "05/03/2026 6:07:08"
-        );
-        assert_eq!(
-            fmt_logbook_date_time("2026-01-09 00:01:02", Language::Fr),
-            "09/01/2026 0:01:02"
-        );
-        assert_eq!(
-            fmt_logbook_date_time("2026-03-05 06:07:08", Language::Ja),
-            "2026/3/5 6:07:08"
-        );
-        assert_eq!(
-            fmt_logbook_date_time("2026-01-09 00:01:02", Language::Ja),
-            "2026/1/9 0:01:02"
-        );
     }
 
     #[test]

@@ -20,13 +20,13 @@ use super::athlete::{Athlete, BoneRole, Digit, DigitFlesh, HandConstants, Limb, 
 use super::equipment::{oar_rotations, quat_mul, rotate_vec};
 
 /// The maximum palm-tilt relief of the rower (rad).
-pub const ROWER_PALM_TILT: f64 = 0.75;
+pub(crate) const ROWER_PALM_TILT: f64 = 0.75;
 /// The tilt comfort band of the rower (rad).
-pub const ROWER_PALM_TILT_COMFORT: f64 = 0.3;
+pub(crate) const ROWER_PALM_TILT_COMFORT: f64 = 0.3;
 
 /// The grip frame of one hand, in rig-root space.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GripFrame {
+pub(crate) struct GripFrame {
     /// The channel axis of the equipment, from the pinky to the thumb.
     pub shaft_thumbward: [f64; 3],
     /// The target direction from the wrist to the channel centre.
@@ -43,7 +43,7 @@ pub struct GripFrame {
 
 /// Returns the three.js `MathUtils.smoothstep(x, min, max)`.
 #[must_use]
-pub fn smoothstep(x: f64, min: f64, max: f64) -> f64 {
+pub(crate) fn smoothstep(x: f64, min: f64, max: f64) -> f64 {
     if x <= min {
         return 0.0;
     }
@@ -59,7 +59,7 @@ pub fn smoothstep(x: f64, min: f64, max: f64) -> f64 {
 /// The window is open in the drive, shut in the feather window and decreases
 /// at the longest catch reach. `warped_cycle` is the warped phase, 0 to 1.
 #[must_use]
-pub fn row_flat_wrist_window(warped_cycle: f64) -> f64 {
+pub(crate) fn row_flat_wrist_window(warped_cycle: f64) -> f64 {
     let feather_shut =
         smoothstep(warped_cycle, 0.475, 0.53) - smoothstep(warped_cycle, 0.555, 0.61);
     let catch_dip = smoothstep(warped_cycle, 0.8, 0.88) - smoothstep(warped_cycle, 0.98, 1.0);
@@ -80,7 +80,7 @@ pub fn warped_cycle(warped_phase: f64) -> f64 {
 /// `seats` is the seat radius of each hand (left, right), measured on the
 /// drawn equipment ([`super::grip_surface`]).
 #[must_use]
-pub fn rower_grip_frames(
+pub(crate) fn rower_grip_frames(
     rower: &RowerRigPose,
     warped_cycle: f64,
     seats: [f64; 2],
@@ -104,7 +104,7 @@ pub fn rower_grip_frames(
 /// Returns the BikeErg grip frames (left, right), which are the same on the
 /// two sides. `seats` is as in [`rower_grip_frames`].
 #[must_use]
-pub fn bike_grip_frames(seats: [f64; 2]) -> [GripFrame; 2] {
+pub(crate) fn bike_grip_frames(seats: [f64; 2]) -> [GripFrame; 2] {
     let rotation = bike::HOOD_ROTATION_X;
     let base = super::equipment::axis_angle([1.0, 0.0, 0.0], rotation);
     seats.map(|radius| GripFrame {
@@ -507,7 +507,7 @@ impl PolePivot {
 /// # Errors
 ///
 /// Returns [`HandChainError`] as [`athlete_hand_chains`] does.
-pub fn ski_pole_pivot(
+pub(crate) fn ski_pole_pivot(
     athlete: &Athlete,
     side: Side,
     frame: HandFrame,
@@ -645,7 +645,7 @@ pub struct GripTable {
 /// The cup helper holds the carrier posture. Each other helper composes
 /// rest × oppose × flex. The solve runs one time for each sport change.
 #[must_use]
-pub fn solve_grip_table_with_frame(
+pub(crate) fn solve_grip_table_with_frame(
     chains: &[HandDigitChain],
     options: &ClosureOptions,
     rest_rotation_of: &dyn Fn(&str) -> Option<[f64; 4]>,

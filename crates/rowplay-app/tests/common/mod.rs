@@ -5,7 +5,7 @@
 ///
 /// The gate saves a PPM with each PNG, because this format parses without
 /// an image dependency.
-pub fn parse_ppm(bytes: &[u8]) -> (usize, usize, &[u8]) {
+pub(crate) fn parse_ppm(bytes: &[u8]) -> (usize, usize, &[u8]) {
     // P6\n<w> <h>\n255\n<rgb...>. Whitespace separates the header fields.
     let mut fields = Vec::new();
     let mut i = 0;
@@ -28,7 +28,7 @@ pub fn parse_ppm(bytes: &[u8]) -> (usize, usize, &[u8]) {
 
 /// Returns the number of different RGB colours and the share of the most
 /// frequent colour, from each `step`-th pixel.
-pub fn colour_diversity(pixels: &[u8], step: usize) -> (usize, f64) {
+pub(crate) fn colour_diversity(pixels: &[u8], step: usize) -> (usize, f64) {
     use std::collections::HashMap;
     let mut counts: HashMap<[u8; 3], usize> = HashMap::new();
     let mut total = 0usize;
@@ -50,7 +50,7 @@ pub fn colour_diversity(pixels: &[u8], step: usize) -> (usize, f64) {
 }
 
 /// Asserts that a screenshot is not blank and has more than one colour.
-pub fn assert_rendered(width: usize, height: usize, pixels: &[u8], what: &str) {
+pub(crate) fn assert_rendered(width: usize, height: usize, pixels: &[u8], what: &str) {
     assert!(
         width >= 320 && height >= 200,
         "{what}: unexpected size {width}x{height}"
@@ -84,7 +84,13 @@ const SHADOW_NOISE_DELTA: f64 = 4.0;
 /// of the capture by more than the noise delta, and those pixels must lose
 /// more than 5 % of their luminance on average.
 #[allow(dead_code)]
-pub fn assert_shadows(width: usize, height: usize, shadowed: &[u8], unshadowed: &[u8], what: &str) {
+pub(crate) fn assert_shadows(
+    width: usize,
+    height: usize,
+    shadowed: &[u8],
+    unshadowed: &[u8],
+    what: &str,
+) {
     let n = width * height;
     assert!(
         shadowed.len() >= n * 3 && unshadowed.len() >= n * 3,
@@ -136,7 +142,7 @@ const INSTANCE_NOISE_DELTA: u8 = 8;
 /// Medium) measures 161,707 px. The minimum is 8 times the 250 px of the 3D
 /// noise bound.
 #[allow(dead_code)]
-pub const INSTANCED_DRAW_MIN_PX: usize = 2000;
+pub(crate) const INSTANCED_DRAW_MIN_PX: usize = 2000;
 
 /// Asserts that the instanced draws of a venue rasterise, from two grabs of
 /// the same frame: `drawn`, and `hidden` with each instanced Model hidden.
@@ -144,7 +150,7 @@ pub const INSTANCED_DRAW_MIN_PX: usize = 2000;
 /// and draw nothing (docs/qt-bridges-notes.md). Thus the twins must differ
 /// by more than the noise in at least `min_px` pixels.
 #[allow(dead_code)]
-pub fn assert_instanced_draws(
+pub(crate) fn assert_instanced_draws(
     width: usize,
     height: usize,
     drawn: &[u8],
@@ -184,23 +190,23 @@ fn changed_pixels(n: usize, a: &[u8], b: &[u8]) -> usize {
 /// approximately one third of the 376 px measured on the chase view of the
 /// SkiErg (Windows, D3D11).
 #[allow(dead_code)]
-pub const CORRECTIVE_SHAPES_MIN_PX: usize = 120;
+pub(crate) const CORRECTIVE_SHAPES_MIN_PX: usize = 120;
 
 /// The minimum for the chase view of the rower. There the athlete is smaller
 /// and draws a coarser level of detail. The measured value is 98 px
 /// (Windows, D3D11).
 #[allow(dead_code)]
-pub const CORRECTIVE_SHAPES_ROWER_MIN_PX: usize = 40;
+pub(crate) const CORRECTIVE_SHAPES_ROWER_MIN_PX: usize = 40;
 
 /// The maximum number of pixels that the forced shoulder shapes can change
 /// outside their screen region.
 #[allow(dead_code)]
-pub const CORRECTIVE_SHAPES_MAX_OUTSIDE_PX: usize = 20;
+pub(crate) const CORRECTIVE_SHAPES_MAX_OUTSIDE_PX: usize = 20;
 
 /// Returns the points of the last "gate shapes region `name`:" line in
 /// `log`, as fractions of the width and height of the grab.
 #[allow(dead_code)]
-pub fn shape_region(log: &str, name: &str) -> Vec<(f64, f64)> {
+pub(crate) fn shape_region(log: &str, name: &str) -> Vec<(f64, f64)> {
     let tag = format!("gate shapes region {name}: ");
     let Some(line) = log.lines().rev().find_map(|line| line.split_once(&tag)) else {
         return Vec::new();
@@ -224,7 +230,7 @@ pub fn shape_region(log: &str, name: &str) -> Vec<(f64, f64)> {
 /// (`gateShapeRegion`). The change must be there, because weights that
 /// reach other shapes move pixels at the elbows or the knees.
 #[allow(dead_code)]
-pub fn assert_corrective_shapes_draw(
+pub(crate) fn assert_corrective_shapes_draw(
     width: usize,
     height: usize,
     rest: &[u8],
@@ -291,7 +297,7 @@ pub fn assert_corrective_shapes_draw(
 /// output, thus a failed capture assertion must include them.
 // The smoke test binary also compiles `common/` and does not call this.
 #[allow(dead_code)]
-pub fn gate_log_lines(combined: &str) -> String {
+pub(crate) fn gate_log_lines(combined: &str) -> String {
     combined
         .lines()
         .filter(|line| {
@@ -311,7 +317,7 @@ pub fn gate_log_lines(combined: &str) -> String {
 /// The sidebar fills approximately the left 27 %, and the toolbar and
 /// transport bars fill the top and bottom.
 #[allow(dead_code)]
-pub fn viewport_bounds(width: usize, height: usize) -> (usize, usize, usize, usize) {
+pub(crate) fn viewport_bounds(width: usize, height: usize) -> (usize, usize, usize, usize) {
     (
         (width as f64 * 0.30) as usize,
         (height as f64 * 0.12) as usize,
@@ -326,7 +332,7 @@ pub fn viewport_bounds(width: usize, height: usize) -> (usize, usize, usize, usi
 /// viewport passes because of the sidebar. On macOS with Metal,
 /// `grabToImage` gives a black viewport while the live window renders.
 #[allow(dead_code)]
-pub fn assert_viewport_rendered(width: usize, height: usize, pixels: &[u8], what: &str) {
+pub(crate) fn assert_viewport_rendered(width: usize, height: usize, pixels: &[u8], what: &str) {
     let (x0, y0, x1, y1) = viewport_bounds(width, height);
     assert!(
         x1 > x0 && y1 > y0 && x1 <= width && y1 <= height,

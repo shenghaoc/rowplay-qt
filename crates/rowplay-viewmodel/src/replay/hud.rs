@@ -112,7 +112,7 @@ fn whole(value: f64) -> String {
 }
 
 /// The time before the end of the replay at which the race is complete.
-pub const RACE_FINISH_TOLERANCE_SECONDS: f64 = 0.05;
+pub(crate) const RACE_FINISH_TOLERANCE_SECONDS: f64 = 0.05;
 
 /// Returns true if the replay of the player is at its finish line, where the
 /// race verdict shows. The caller examines the ghost.
