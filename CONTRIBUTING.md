@@ -17,6 +17,7 @@ cargo clippy --all-targets -- -D warnings     # add --workspace where Qt is inst
 cargo build -p rowplay-app                    # needs qmake on PATH (or QMAKE=/path/to/qmake)
 cargo run -p rowplay-app                      # the app (demo data by default)
 cargo test -p rowplay-app --test qml_runtime_gate        # QML runtime-error gate (any QPA)
+cargo test -p rowplay-app --test quick                   # QML component tests ("QML component tests")
 # headless screenshot + gate test (Linux, Mesa):
 QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
   ROWPLAY_GATE_NO_WINDOW_MANAGER=1 ROWPLAY_QT_SMOKE=1 ROWPLAY_SMOKE_ARTIFACT_DIR=$PWD/artifacts \
@@ -162,6 +163,44 @@ every push costs a CI round of about five minutes with warm caches.
   changes nothing but stderr and logs no user data, so a release build can
   be timed by hand; add `QSG_INFO=1 QSG_RENDER_TIMING=1` for Qt's own split
   of each frame.
+
+### QML component tests
+
+Qt Quick Test runs each `crates/rowplay-app/tests/quick/tst_*.qml` file
+against the real `RowPlay` module and the Rust singletons. Use them to test
+one screen or one control in seconds; the gate walk tests the full app.
+
+- `crates/rowplay-quicktest` calls Qt's `quick_test_main` from Rust. Its
+  one C++ function is in `src/quick_test.h` (ADR 0027).
+- `crates/rowplay-app/tests/quick.rs` is a test target without the libtest
+  harness (`harness = false`). Its `main` is `rowplay_quicktest::main`,
+  which makes one test for each file, with the name of the file, and
+  gives the target libtest's command line through `libtest-mimic`.
+- Each test runs its file in its own process of the test binary, on the
+  main thread: `quick_test_main` makes the one `QGuiApplication` of a
+  process, and macOS lets only the main thread start it. Thus `cargo test`
+  and `cargo nextest run` both work.
+- Before Qt Quick Test starts, `rowplay_app::set_up_quick_test` opens the
+  services of `AppState` in memory, thus no test reads or writes the real
+  profile, and registers the singletons with `QmlElement::register()`.
+  The unit tests of `rowplay-app` also keep the services in memory.
+- `QUICK_TEST_ARGS` takes Qt Test's options, separated by spaces.
+  `.cargo/config.toml` sets `QT_FORCE_STDERR_LOGGING=1`: without it, Qt on
+  Windows sends Qt Test's report to the debugger when a test runner reads
+  the output.
+
+To add a test, add `tests/quick/tst_<name>.qml`. Register in
+`set_up_quick_test` each singleton that the tested QML uses.
+
+```bash
+cargo test -p rowplay-app --test quick                   # all QML component tests
+cargo nextest run -p rowplay-app --test quick            # the same, with nextest
+QT_QPA_PLATFORM=offscreen cargo test -p rowplay-app --test quick tst_settings_screen   # one file, no window
+QUICK_TEST_ARGS=-functions cargo test -p rowplay-app --test quick tst_settings_screen
+QUICK_TEST_ARGS=SettingsScreen::test_demo_switch_click_reaches_rust \
+  cargo test -p rowplay-app --test quick tst_settings_screen   # one function
+QUICK_TEST_ARGS="-o qml.xml,junitxml" cargo test -p rowplay-app --test quick tst_settings_screen
+```
 
 ### Windows builds
 
@@ -438,7 +477,8 @@ date. These are must-fix review findings:
 - the provenance files for any vendored asset or fixture.
 
 Also must-fix: a weakened [privacy invariant](docs/architecture.md#privacy-and-security-invariants),
-new C++, or a runtime-downloaded asset.
+new C++ (other than ADR 0027's test-only function), or a runtime-downloaded
+asset.
 
 ## Pull requests
 

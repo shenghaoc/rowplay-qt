@@ -51,6 +51,9 @@ extended by the view-model crate).
 `QQuick3DGeometry`, `QQuick3DTextureData`, …), stop and write an ADR with
 options (asset baking, a QML-only alternative, a CXX-Qt island). Qt tooling
 invoked from `build.rs` (`rcc`, `balsam`, `instancer`, `lupdate`) is fine.
+The one exception is the test-only function in
+`crates/rowplay-quicktest/src/quick_test.h` (ADR 0027): it starts Qt Quick
+Test, and the app never links it.
 
 **qtbridge is pinned exactly.** It is new and changes between releases:
 read the crate sources (`qtbridge`, `qtbridge-runtime`,

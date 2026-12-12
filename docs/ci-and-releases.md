@@ -26,8 +26,8 @@ The app is checked by three worker jobs and one aggregate job, and none of
 them waits for the Qt-free job: everything after `Change scope` starts at
 once.
 
-- `App walk (debug)` builds the app and runs the unit tests and the
-  `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest`
+- `App walk (debug)` builds the app and runs the unit tests (with the QML
+  component tests, on Qt's offscreen platform) and the `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest`
   binaries with the full walk and the phase shots off. It uploads
   `gate-log` and `screenshots`.
 - `App captures` runs `qml_runtime_gate` with the `captures` profile, the

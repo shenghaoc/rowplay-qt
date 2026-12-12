@@ -7,11 +7,13 @@ members = [
     "crates/rowplay-viewmodel",
     "crates/rowplay-app",
     "crates/rowplay-fixtures",
+    "crates/rowplay-quicktest",
     "crates/xtask",
 ]
 # Building the Qt app requires a Qt 6.12 installation (qmake on PATH or QMAKE set).
 # `cargo build` / `cargo test` at the workspace root therefore default to the
 # Qt-free crates; add `-p rowplay-app` (or `--workspace`) when Qt is available.
+# rowplay-quicktest needs Qt too.
 default-members = [
     "crates/rowplay-core",
     "crates/rowplay-platform",
@@ -33,6 +35,7 @@ rowplay-core = { path = "crates/rowplay-core", version = "0.1.0" }
 rowplay-platform = { path = "crates/rowplay-platform", version = "0.1.0" }
 rowplay-viewmodel = { path = "crates/rowplay-viewmodel", version = "0.1.0" }
 rowplay-fixtures = { path = "crates/rowplay-fixtures", version = "0.1.0" }
+rowplay-quicktest = { path = "crates/rowplay-quicktest" }
 serde = { version = "1.0", features = ["derive"] }
 # `float_roundtrip`: serde_json's default fast float parser returns the
 # neighbouring double for a fraction of long (~16+ significant digit)

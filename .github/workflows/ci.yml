@@ -181,9 +181,12 @@ jobs:
           QSG_RHI_BACKEND: opengl
           LIBGL_ALWAYS_SOFTWARE: '1'
           LANG: C.UTF-8
+          # The QML component tests (`--test quick`, tests/quick.rs) run on
+          # Qt's offscreen platform; the gate keeps xcb.
+          QUICK_TEST_ARGS: -platform offscreen
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          cargo test -p rowplay-app --bins
+          cargo test -p rowplay-app --lib --test quick
           --test qml_runtime_gate --test asset_hashes --test viewport_assert_selftest
           -- --nocapture
       # The gate's timestamped app log (gate-log.txt), kept on failure too:

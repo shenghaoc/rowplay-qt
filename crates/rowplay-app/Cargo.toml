@@ -37,6 +37,8 @@ rowplay-fixtures.workspace = true
 # The keyboard helper's `file:` URL in the runtime gate
 # (tests/qml_runtime_gate.rs).
 percent-encoding.workspace = true
+# Qt Quick Test for the QML component tests (tests/quick.rs).
+rowplay-quicktest.workspace = true
 
 [build-dependencies]
 # build.rs checks the replay assets, writes the measured grip surfaces as a
@@ -50,6 +52,12 @@ serde_json.workspace = true
 # says it only constrains resolution (Cargo's `unused_dependencies` lint).
 [target.'cfg(false)'.build-dependencies]
 cxx-gen = "=0.7.198"
+
+# The QML component tests: `main` is rowplay-quicktest's, which runs each
+# tests/quick/tst_*.qml file on the main thread of its own process.
+[[test]]
+name = "quick"
+harness = false
 
 [lints]
 workspace = true

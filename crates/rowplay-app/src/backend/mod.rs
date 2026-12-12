@@ -104,11 +104,20 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// The process-wide state, opening every service on first use.
+    /// The process-wide state, opening every service on first use. A test
+    /// build opens the services in memory (`AppState::in_memory`).
     pub fn get() -> &'static AppState {
-        APP_STATE.get_or_init(AppState::open)
+        #[cfg(not(test))]
+        let open = AppState::open;
+        #[cfg(test)]
+        let open = AppState::in_memory;
+        APP_STATE.get_or_init(open)
     }
 
+    #[cfg_attr(
+        test,
+        expect(dead_code, reason = "a test build opens the services in memory")
+    )]
     fn open() -> AppState {
         let log = logger("app-state");
         let prefs_store: Arc<dyn PreferencesStore> = match FilePreferencesStore::open_default() {
@@ -254,6 +263,40 @@ impl AppState {
     /// Publishes a freshly loaded library snapshot.
     pub fn set_details(&self, details: Vec<WorkoutDetail>) {
         *self.details.lock().expect("details lock") = Arc::new(details);
+    }
+}
+
+/// The services of a test: all in memory, thus a test reads and writes no
+/// file and no keychain.
+impl AppState {
+    /// Opens the process-wide state with the services in memory, for the
+    /// QML component tests (`set_up_quick_test`).
+    ///
+    /// # Panics
+    ///
+    /// When the state is already open.
+    pub fn open_in_memory() {
+        assert!(
+            APP_STATE.set(AppState::in_memory()).is_ok(),
+            "the app state is already open"
+        );
+    }
+
+    fn in_memory() -> AppState {
+        use rowplay_platform::workout_cache::InMemoryWorkoutCache;
+        AppState {
+            prefs_store: Arc::new(InMemoryPreferencesStore::default()),
+            token_store: Arc::new(InMemoryTokenStore::default()),
+            cache: Arc::new(InMemoryWorkoutCache::default()),
+            cache_error: None,
+            writers: AccountWriters::new(),
+            prefs: Mutex::new(Preferences::default()),
+            has_token: AtomicBool::new(false),
+            keychain_fallback: false,
+            tokens_in_memory: true,
+            keychain_available: AtomicBool::new(true),
+            details: Mutex::new(Arc::new(Vec::new())),
+        }
     }
 }
 
