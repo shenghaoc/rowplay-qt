@@ -101,7 +101,7 @@ pub const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=114;
 /// Step numbers that have no step in `Main.qml`, as first and last of each
 /// run: the walk passes over them. A check of one screen's logic is a QML
 /// test, not a gate step (CONTRIBUTING.md, "QML component tests").
-pub const NO_STEP: &[(u32, u32)] = &[];
+pub const NO_STEP: &[(u32, u32)] = &[(230, 231)];
 
 /// Whether `Main.qml` has no step numbered `number`.
 fn has_no_step(number: u32) -> bool {
@@ -132,8 +132,8 @@ fn sequence_step(walk: GateWalk, step: u32) -> Option<u32> {
         step + 1
     };
     match walk.profile {
-        // The quick walk's last step is 231 (the timezone filter's reset).
-        GateProfile::Quick if step >= 231 => return None,
+        // The quick walk's last step is 229 (the width classes at full width).
+        GateProfile::Quick if step >= 229 => return None,
         // After the first replay capture (54) the quick walk tears down.
         GateProfile::Quick if (55..84).contains(&next) => return Some(84),
         // Start-up (1), then the workout the replay opens on (50), the route
@@ -200,7 +200,7 @@ mod tests {
         let whole = steps(GateProfile::Full, true);
         assert_eq!(
             whole,
-            &(&range(1, 84) | &range(110, 114)) | &range(200, 246)
+            &(&(&range(1, 84) | &range(110, 114)) | &range(200, 246)) - &range(230, 231)
         );
         let split = &steps(GateProfile::Full, false) | &steps(GateProfile::Captures, true);
         assert_eq!(
@@ -243,7 +243,7 @@ mod tests {
 
     #[test]
     fn the_quick_walk_skips_the_replay_after_the_rower() {
-        let expected = &(&range(1, 54) | &BTreeSet::from([84])) | &range(200, 231);
+        let expected = &(&range(1, 54) | &BTreeSet::from([84])) | &range(200, 229);
         assert_eq!(steps(GateProfile::Quick, false), expected);
         assert_eq!(steps(GateProfile::Quick, true), expected);
     }

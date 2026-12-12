@@ -2734,16 +2734,6 @@ ApplicationWindow {
                                                                    : root.widthClass,
                             "sidebar", sidebarColumn.parent === drawerHost ? "in the drawer"
                                                                              : "beside the content")
-                break
-            // Settings: the timezone list filtered as typed.
-            case 230:
-                root.showSettings()
-                console.log("gate timezone filter: york keeps",
-                            detailColumn.children[2].filterTimezones("york"),
-                            "of", Settings.timezoneLabels.length + 1)
-                break
-            case 231:
-                detailColumn.children[2].filterTimezones("")
                 root.screenIndex = 0
                 if (!Settings.gateQuick) Library.selectWorkout(1004)
                 break

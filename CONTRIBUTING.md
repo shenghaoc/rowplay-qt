@@ -198,10 +198,20 @@ one screen or one control in seconds; the gate walk tests the full app.
   services of `AppState` in memory, thus no test reads or writes the real
   profile, and registers the singletons with `QmlElement::register()`.
   The unit tests of `rowplay-app` also keep the services in memory.
+- `set_up_quick_test` is there only with the `quick-test` feature.
+  `rowplay-app`'s dev-dependency on itself turns the feature on for test
+  builds, thus the app never contains it.
 - `QUICK_TEST_ARGS` takes Qt Test's options, separated by spaces.
   `.cargo/config.toml` sets `QT_FORCE_STDERR_LOGGING=1`: without it, Qt on
   Windows sends Qt Test's report to the debugger when a test runner reads
   the output.
+
+A check of one screen's logic (bindings, signals and state changes, not
+how the screen looks) is a QML test, not a gate step. The gate walk keeps
+what needs the full app in a real window: the 3D scene, the captures,
+native rendering and the shortcut contract. The walk passes over the step
+numbers in `gate::NO_STEP`, which have no step in `Main.qml`; a step
+removed from the walk adds its numbers there.
 
 To add a test, add `tests/quick/tst_<name>.qml`. Register in
 `set_up_quick_test` each singleton that the tested QML uses.
