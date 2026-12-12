@@ -1,24 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Replay core: the pure, renderer-neutral replay domain ported from the
-//! rowplay web app (`src/lib/replay/*.ts`), with rowplay-studio
-//! (`Sources/RowPlayCore/Replay/*.swift`) as the second reference.
+//! The replay domain. Sources: `docs/source-map.md`.
 //!
-//! The module tree keeps the web file names so `docs/source-map.md` stays
-//! greppable: `engine`, `motion`, `stroke_model`, `motion_graph`,
-//! `sport_kinematics`, `comparability`, `ghost_pick`, `race_gap`,
-//! `race_result`, `rig_pose` and `two_bone` (Studio's rig-pose and two-bone
-//! solvers), `rivals`, `quality` and the 2D `theme` palettes. `vector` holds
-//! the geometry's vector and quaternion operations, computed by `glam`.
-//! Everything here is Qt-free and side-effect-free: playback is driven by
-//! externally supplied ticks, parsers consume byte slices, and the motion
-//! graph is a deterministic function of a [`stroke_model::StrokePose`].
+//! The code has no Qt dependency and no side effects. The caller
+//! supplies the ticks for playback, and the parsers read byte slices.
+//! `vector` computes the vector and quaternion operations with `glam`.
 
 pub mod arm_ik;
 pub mod bike_equipment;
 pub mod bike_saddle;
 pub mod comparability;
 pub mod engine;
-pub mod ghost_pick;
 pub mod hand_grip;
 pub mod joint_angles;
 pub mod motion;
@@ -30,7 +21,6 @@ pub mod rig_pose;
 pub mod rivals;
 pub mod row_equipment;
 pub mod ski_equipment;
-pub mod sport_kinematics;
 pub mod stroke_model;
 pub mod theme;
 pub mod two_bone;
@@ -39,10 +29,9 @@ pub mod wrist;
 
 pub use comparability::{ComparabilityAxis, ComparableContext, are_comparable, classify_axis};
 pub use engine::{Frame, ReplaySpeed, ReplayState, sample_at, sample_index_at};
-pub use ghost_pick::{GhostPickContext, pick_default_ghost_candidate};
 pub use motion::{
-    PerfGovernor, catch_events, clamp_dt, damp_factor, meters_per_cycle, stroke_surge,
-    warp_stroke_phase, warp_stroke_phase_rate,
+    PerfGovernor, catch_events, clamp_dt, damp_factor, stroke_surge, warp_stroke_phase,
+    warp_stroke_phase_rate,
 };
 pub use motion_graph::{ReplayMotionGraph, sample_motion_graph};
 pub use quality::{QualityBudgets, RenderQuality, RendererKind};
@@ -54,10 +43,7 @@ pub use race_result::{RaceOutcome, RaceResult, race_result, time_crossing_target
 pub use rivals::{
     ParsedTrace, RivalParseError, constant_pace_ghost, constant_pace_strokes, parse_rival_file,
 };
-pub use sport_kinematics::{
-    BikeKinematics, RowerKinematics, solve_bike_kinematics, solve_rower_kinematics,
-};
 pub use stroke_model::{
-    PoseContext, StrokePose, StrokeTimeline, StrokeTimelineEntry, build_stroke_timeline,
-    catch_transitions, compute_at_time, fallback_stroke_pose, reduced_motion, stroke_pose_at,
+    StrokePose, StrokeTimeline, StrokeTimelineEntry, build_stroke_timeline, catch_transitions,
+    fallback_stroke_pose, reduced_motion, stroke_pose_at,
 };

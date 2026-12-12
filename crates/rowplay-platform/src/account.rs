@@ -1,47 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Signing out: the ordered teardown of everything the app stores for a
-//! Concept2 account (issue #77).
+//! Sign-out: the ordered removal of all data that the app stores for a
+//! Concept2 account: the workout cache and the keychain token. In demo
+//! mode nothing is stored.
 //!
-//! The web's flow is its account-data delete (`deleteData` in
-//! `src/routes/settings/+page.svelte` and `POST /api/account/delete`, last
-//! present at rowplay `3e7443f`, removed with the server-side cache in
-//! rowplay#166): a confirmed request deletes the cached workouts, their
-//! replay detail and the sync state, then the session and token cookies;
-//! in demo mode nothing was stored and nothing is deleted. Here the same
-//! promise covers the workout cache (summary rows, the stroke and split
-//! detail the replay reads, and the sync checkpoint) and the keychain token.
+//! The steps, and the state after a failure:
 //!
-//! The order, and what a failure part-way leaves:
+//! 1. **All writers stop.** A worker that writes account data (the sync,
+//!    the live poll) holds a [`WriteLease`]. A sign-out sets each cancel
+//!    flag, refuses new leases and waits for the last drop. Thus no write
+//!    occurs after the delete. New leases are refused until the caller
+//!    drops the [`SignOut`], after it applies the outcome.
+//! 2. **The cache becomes empty** in one transaction
+//!    ([`WorkoutCache::clear`]). On failure nothing is deleted and the
+//!    token stays ([`SignOutError::Cache`]). A cancelled sync leaves the
+//!    full-sync checkpoint clear, thus the next sync reads all pages.
+//! 3. **The token goes.** On failure the cache is empty
+//!    ([`SignOutError::Token`]): the account is signed in with no cached
+//!    data, and a second sign-out completes the work. Do not remove the
+//!    token first: a cache failure then leaves the data with no Log out
+//!    control for a second try.
 //!
-//! 1. **Every writer stops.** A worker that writes account data (the sync,
-//!    the live poll) holds a [`WriteLease`] for its whole run. A sign-out
-//!    sets every lease's cancel flag, refuses new leases and waits until the
-//!    last one is dropped, so a cancelled sync or poll stops at its next
-//!    request boundary and nothing it writes can land after the delete. New
-//!    leases stay refused until the caller drops the [`SignOut`], after it
-//!    has applied the outcome: no writer can start between the delete and
-//!    the moment the app forgets what it showed.
-//! 2. **The cache is emptied** in one transaction ([`WorkoutCache::clear`]).
-//!    If that fails the transaction deletes nothing and the token is not
-//!    touched: the account stays signed in with its data
-//!    ([`SignOutError::Cache`]). A sync that step 1 cancelled keeps what it
-//!    had written. Like any sync, it cleared the full-sync checkpoint before
-//!    its first request and sets it again only at the end of a clean run, so
-//!    a cancelled one leaves it cleared and the next sync walks every page.
-//! 3. **The token is removed.** If that fails the cache is already empty:
-//!    the account is signed in with nothing cached, the state right after a
-//!    token is first connected, and signing out again finishes the job
-//!    ([`SignOutError::Token`]). Removing the token first would turn a cache
-//!    failure into the opposite: signed out, the data kept, and no Log out
-//!    control left to retry with.
-//!
-//! A crash between the steps leaves one of the same states, since each step
-//! is atomic on its own: SQLite rolls an interrupted transaction back.
-//!
-//! The in-memory copies (the loaded library, the selected workout, a loaded
-//! replay, the sync and live-mode status) belong to the app layer, which
-//! resets them whenever [`SignOutError::cache_cleared`] or success says the
-//! cache was emptied.
+//! Each step is atomic, thus a crash between steps leaves one of these
+//! states. The app layer resets its copies in memory when the cache is
+//! empty (success, or [`SignOutError::cache_cleared`]).
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -50,10 +31,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use crate::token_store::{TokenStore, TokenStoreError};
 use crate::workout_cache::{CacheError, WorkoutCache};
 
-/// The register of workers writing account data, and the sign-out that
-/// waits for them.
-///
-/// One per process, shared by every worker that writes the cache.
+/// The register of the workers that write account data. One for each
+/// process.
 #[derive(Debug, Default)]
 pub struct AccountWriters {
     state: Mutex<WritersState>,
@@ -64,23 +43,21 @@ pub struct AccountWriters {
 struct WritersState {
     signing_out: bool,
     next_lease: u64,
-    /// Each held lease's cancel flag, by lease id.
+    /// Cancel flag of each held lease, by lease id.
     leases: BTreeMap<u64, Arc<AtomicBool>>,
 }
 
 impl AccountWriters {
-    /// An empty register.
+    /// Returns an empty register.
     #[must_use]
     pub fn new() -> Arc<Self> {
         Arc::new(Self::default())
     }
 
-    /// A lease for a worker about to write account data, or `None` while a
-    /// sign-out runs.
+    /// Returns a lease for a worker, or `None` during a sign-out.
     ///
-    /// Take it on the thread that starts the worker, before the worker is
-    /// spawned, and move it into the worker: a sign-out that begins after
-    /// this returns waits until the lease is dropped.
+    /// Take it on the thread that starts the worker, before the spawn, and
+    /// move it into the worker. A later sign-out waits for its drop.
     #[must_use]
     pub fn lease(self: &Arc<Self>) -> Option<WriteLease> {
         let mut state = self.lock();
@@ -98,19 +75,19 @@ impl AccountWriters {
         })
     }
 
-    /// Whether a sign-out has begun and not yet finished.
+    /// Returns true from [`Self::begin_sign_out`] to the drop of the
+    /// [`SignOut`].
     #[must_use]
     pub fn is_signing_out(&self) -> bool {
         self.lock().signing_out
     }
 
-    /// Begins a sign-out: from here on [`Self::lease`] refuses, and every
-    /// held lease's cancel flag is set. `None` if a sign-out is already
-    /// running.
+    /// Starts a sign-out: [`Self::lease`] refuses and each held cancel flag is
+    /// set. Returns `None` during a sign-out.
     ///
-    /// Call it on the thread that takes the leases, so that no worker can
-    /// start between the decision to sign out and the refusal; run the
-    /// returned [`SignOut`] wherever waiting is acceptable.
+    /// Call it on the thread that takes the leases, thus no worker starts
+    /// between the decision and the refusal. Run the [`SignOut`] on a thread
+    /// that can wait.
     #[must_use]
     pub fn begin_sign_out(self: &Arc<Self>) -> Option<SignOut> {
         let mut state = self.lock();
@@ -126,9 +103,8 @@ impl AccountWriters {
         })
     }
 
-    /// Every update under this lock is a single insert, remove or flag
-    /// store, so a panic elsewhere cannot leave the state half-written: a
-    /// poisoned lock is recovered rather than propagated.
+    /// Recovers a poisoned lock. Each update is one insert, remove or flag
+    /// store, thus a panic cannot leave the state incomplete.
     fn lock(&self) -> MutexGuard<'_, WritersState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -145,10 +121,10 @@ impl AccountWriters {
     }
 }
 
-/// A worker's standing to write account data; dropping it ends the run.
+/// The permission of a worker to write account data.
 ///
-/// Drop it only after the worker's last cache write and its last message
-/// to the UI thread, so a sign-out that waits for it sees the worker done.
+/// Drop it only after the last cache write and the last UI message of the
+/// worker.
 #[derive(Debug)]
 #[must_use = "a lease protects the worker's writes only while it is held"]
 pub struct WriteLease {
@@ -158,8 +134,8 @@ pub struct WriteLease {
 }
 
 impl WriteLease {
-    /// The flag a sign-out sets. The worker passes it to its cancellation
-    /// check, and its own Cancel control may set it too.
+    /// Returns the flag that a sign-out sets. The Cancel control of the worker
+    /// can also set it.
     #[must_use]
     pub fn cancel_flag(&self) -> Arc<AtomicBool> {
         Arc::clone(&self.cancel)
@@ -176,8 +152,8 @@ impl Drop for WriteLease {
     }
 }
 
-/// A begun sign-out. New writers are refused until it is dropped, whether
-/// or not it has run: keep it until the outcome has been applied.
+/// A sign-out in progress. New writers are refused until its drop. Keep it
+/// until you apply the outcome.
 #[derive(Debug)]
 #[must_use = "a begun sign-out refuses every new writer until it is dropped"]
 pub struct SignOut {
@@ -185,30 +161,26 @@ pub struct SignOut {
 }
 
 impl SignOut {
-    /// Waits for every leased writer to finish, then empties `cache`, then
-    /// removes the token from `tokens` (the module docs give the order's
-    /// reasons and what each failure leaves).
+    /// Waits for all leased writers, empties `cache`, then removes the token
+    /// from `tokens`. See the module documentation.
     ///
-    /// Blocks for as long as the slowest writer takes to reach its next
-    /// cancellation check: at most one request's timeout, for the sync and
-    /// the live poll alike.
+    /// Blocks until the slowest writer gets to its next cancellation check: at
+    /// most one request timeout.
     ///
-    /// New writers are still refused when this returns. Drop `self` once
-    /// the outcome has been applied (the app does it on the thread that
-    /// takes the leases, before it resets its in-memory copies), so that no
-    /// writer starts between the delete and that reset.
+    /// Drop `self` after you apply the outcome, on the thread that takes the
+    /// leases. Thus no writer starts between the delete and the reset of the
+    /// copies in memory.
     pub fn run(
         &self,
         cache: &dyn WorkoutCache,
         tokens: &dyn TokenStore,
     ) -> Result<SignedOut, SignOutError> {
         self.writers.wait_until_idle();
-        // An unreadable store counts as holding a token: the clear below
-        // still runs, and the outcome is not mistaken for demo mode.
+        // A store that cannot be read counts as a store with a token: the
+        // outcome is not that of demo mode.
         let had_token = !matches!(tokens.load(), Ok(None));
-        // A store that has never been opened has no tables yet to delete
-        // from (Studio migrates before its delete for the same reason).
-        cache.migrate().map_err(SignOutError::Cache)?;
+        // A store that was never open has no tables for the delete.
+        cache.create_schema().map_err(SignOutError::Cache)?;
         let removed_workouts = cache.clear().map_err(SignOutError::Cache)?;
         tokens.clear().map_err(SignOutError::Token)?;
         Ok(SignedOut {
@@ -224,42 +196,37 @@ impl Drop for SignOut {
     }
 }
 
-/// What a completed sign-out removed.
+/// The data that a sign-out removed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SignedOut {
-    /// Whether a token was stored (or the store could not say).
+    /// True if a token was stored, or if the store cannot be read.
     pub had_token: bool,
-    /// Cached workouts deleted.
+    /// Number of deleted cached workouts.
     pub removed_workouts: usize,
 }
 
 impl SignedOut {
-    /// Whether anything had been stored. `false` is the web's demo-mode
-    /// answer: nothing was stored, so there was nothing to delete.
+    /// Returns true if data was stored. `false` is the demo-mode result.
     #[must_use]
     pub fn had_account_data(&self) -> bool {
         self.had_token || self.removed_workouts > 0
     }
 }
 
-/// A sign-out that stopped part-way. Descriptions carry no payload or token.
+/// A sign-out that stopped before its end. No payload or token in the text.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SignOutError {
-    /// The cache could not be emptied. Its transaction deleted nothing and
-    /// the token was kept: still signed in, with every cached workout. A
-    /// sync the sign-out cancelled leaves the full-sync checkpoint cleared,
-    /// as any cancelled sync does: it cleared it when it started.
+    /// The cache delete failed. Nothing is deleted and the token stays.
     #[error("the cached workouts could not be deleted: {0}")]
     Cache(CacheError),
-    /// The cache was emptied, but the token could not be removed: still
-    /// signed in, with nothing cached.
+    /// The cache is empty, but the token stays.
     #[error("the cached workouts were deleted, but the token was kept: {0}")]
     Token(TokenStoreError),
 }
 
 impl SignOutError {
-    /// Whether the cache had been emptied when the sign-out stopped, so the
-    /// in-memory copies of its data must go as well.
+    /// Returns true if the cache is empty. The app must then reset its copies
+    /// in memory.
     #[must_use]
     pub fn cache_cleared(&self) -> bool {
         matches!(self, Self::Token(_))
@@ -289,7 +256,7 @@ mod tests {
     fn sqlite_cache() -> (tempfile::TempDir, SqliteWorkoutCache) {
         let dir = tempfile::tempdir().expect("temp dir");
         let cache = SqliteWorkoutCache::open(&dir.path().join("workouts.sqlite")).expect("open");
-        cache.migrate().expect("migrate");
+        cache.create_schema().expect("create_schema");
         (dir, cache)
     }
 
@@ -301,7 +268,7 @@ mod tests {
         tokens
     }
 
-    /// A token store whose clear fails (a locked keychain, say).
+    /// A token store with a clear that fails, as for a locked keychain.
     #[derive(Default)]
     struct StuckTokenStore {
         inner: InMemoryTokenStore,
@@ -319,10 +286,6 @@ mod tests {
         }
     }
 
-    /// The backend path end to end, on the production cache: a synced
-    /// library (rows, stroke detail and the checkpoint) and a token, then a
-    /// sign-out; the database, reopened from its file, is empty, the
-    /// checkpoint reset and the token gone.
     #[test]
     fn signing_out_empties_the_cache_and_removes_the_token() {
         let (dir, cache) = sqlite_cache();
@@ -360,7 +323,6 @@ mod tests {
         assert!(!writers.is_signing_out(), "writers reopen afterwards");
     }
 
-    /// Demo mode: nothing stored, nothing deleted, and the outcome says so.
     #[test]
     fn signing_out_with_nothing_stored_reports_demo_mode() {
         let cache = InMemoryWorkoutCache::default();
@@ -380,7 +342,6 @@ mod tests {
         assert!(!signed_out.had_account_data());
     }
 
-    /// A cache that cannot be emptied deletes nothing: the token stays.
     #[test]
     fn a_cache_failure_keeps_the_token() {
         let cache = FailingWorkoutCache {
@@ -405,8 +366,6 @@ mod tests {
         );
     }
 
-    /// A token that cannot be removed leaves the account signed in with an
-    /// empty cache, and says the cache was cleared.
     #[test]
     fn a_token_failure_leaves_the_cache_empty() {
         let cache = InMemoryWorkoutCache::with_details(&demo_details());
@@ -427,8 +386,6 @@ mod tests {
         assert!(tokens.load().unwrap().is_some());
     }
 
-    /// No writer can start while a sign-out runs, a second sign-out is
-    /// refused, and both reopen once it is over.
     #[test]
     fn a_running_sign_out_refuses_writers_and_a_second_sign_out() {
         let writers = AccountWriters::new();
@@ -441,10 +398,8 @@ mod tests {
         assert!(writers.lease().is_some());
     }
 
-    /// A sign-out that has run still refuses writers until it is dropped.
-    /// The app drops it once it has applied the outcome on the thread that
-    /// takes the leases, so a live poll that falls due in between cannot
-    /// write into the emptied cache before the app resets.
+    /// The app drops the sign-out after it applies the outcome. Thus a live
+    /// poll in that interval cannot write into the empty cache.
     #[test]
     fn a_sign_out_refuses_writers_until_it_is_dropped_even_after_running() {
         let writers = AccountWriters::new();
@@ -459,9 +414,6 @@ mod tests {
         assert!(writers.lease().is_some());
     }
 
-    /// On the in-memory fallback, a database that still cannot be opened
-    /// fails the sign-out at the cache step: nothing is deleted, the token
-    /// stays, and no delete is reported for a file that was never reached.
     #[test]
     fn a_fallback_whose_database_stays_closed_keeps_the_token() {
         let cache = FallbackWorkoutCache::new(|| Err(CacheError::Open("permission denied".into())));
@@ -478,8 +430,6 @@ mod tests {
         assert!(tokens.load().unwrap().is_some(), "still signed in");
     }
 
-    /// A sign-out cancels a held lease and waits for it: the writer's last
-    /// write, made after the sign-out began, is still deleted.
     #[test]
     fn a_sign_out_waits_for_a_writer_and_deletes_its_last_write() {
         let cache = Arc::new(InMemoryWorkoutCache::default());
@@ -493,8 +443,8 @@ mod tests {
             while !cancel.load(Ordering::Relaxed) {
                 thread::sleep(Duration::from_millis(1));
             }
-            // One more write after the cancel, as a sync finishing the
-            // detail it was saving would make.
+            // One more write after the cancel, as from a sync that completes
+            // its detail.
             worker_cache
                 .save_details(&demo_details()[..1])
                 .expect("last write");
@@ -514,8 +464,6 @@ mod tests {
         assert!(cache.list_workouts().unwrap().is_empty());
     }
 
-    /// A client that holds its first detail request until released, so a
-    /// test can sign out while a sync is mid-request.
     struct HeldClient {
         inner: MockConcept2Client,
         in_request: Mutex<Option<Sender<()>>>,
@@ -538,9 +486,6 @@ mod tests {
         }
     }
 
-    /// The real coordinator under a lease: a sign-out that begins while the
-    /// sync waits on a request cancels it, waits for it, and leaves the
-    /// cache empty with the checkpoint reset, whatever the sync wrote.
     #[test]
     fn signing_out_during_a_sync_cancels_it_and_deletes_what_it_wrote() {
         let (_dir, cache) = sqlite_cache();
@@ -573,7 +518,7 @@ mod tests {
         let sign_out_tokens = Arc::clone(&tokens);
         let signing_out =
             thread::spawn(move || sign_out.run(sign_out_cache.as_ref(), sign_out_tokens.as_ref()));
-        // The sign-out cannot finish while the sync holds its lease.
+        // The sign-out waits while the sync holds its lease.
         thread::sleep(Duration::from_millis(50));
         assert!(!signing_out.is_finished(), "the sign-out must wait");
         release.send(()).unwrap();

@@ -1,61 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Geometry-closure hand grip (Phase 7): the port of the web's
-//! `handGrip.ts`. Solves, once per hand at install time, the per-digit
-//! flexion/opposition poses that close a hand's helper chain around a held
-//! piece of equipment (a scull rubber with a thumb stop, a pole, a brake
-//! hood), with signed contact reports.
+//! The hand grip solver.
 //!
-//! The solver is pure geometry over hand-local rest-space digit chains —
-//! the chains are *input data* (collected from the athlete's helper rest
-//! transforms by the view-model), so this
-//! module stays Qt-free and I/O-free like the rest of `rowplay-core`.
-//! Evaluation order mirrors the web module (ported by reading its source).
+//! One time for each hand, at installation, the solver finds the flexion and
+//! opposition of each digit that closes the hand around the held equipment.
+//! It reports signed contacts. The digit chains are input data in the rest
+//! space of the hand, thus this module has no Qt dependency and no I/O.
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub use crate::replay::vector::{Quat, Vec3};
 
-/// One athlete's hand geometry, in its hand joint's basis. The web hero's
-/// is [`HandFrame::legacy`], from the constants below; the modelled athlete
-/// carries its own, measured on its source's bones, in its contract.
+/// The hand geometry of one athlete, in the basis of its hand joint. A
+/// modelled athlete has its own values in its contract.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HandFrame {
-    /// Unsigned finger curl axis; handedness signs it thumbward.
+    /// The finger curl axis, without the sign of the side.
     pub curl_axis: Vec3,
-    /// Actual palm surface landmark.
+    /// The contact landmark on the palm surface.
     pub palm_contact: Vec3,
-    /// Outward normal of the palm surface.
+    /// The outward normal of the palm surface.
     pub palm_normal: Vec3,
-    /// Wrist-to-middle-metacarpal direction.
+    /// From the wrist to the middle metacarpal.
     pub long_axis: Vec3,
-    /// Palm-to-held-channel direction (distinct from the palm's surface normal).
+    /// From the palm to the held channel. Not the palm normal.
     pub channel_direction: Vec3,
-    /// Signed palm-seat allowance added to the equipment radius, metres.
+    /// The signed seat allowance, added to the equipment radius, in metres.
     pub seat_flesh: f64,
 }
 
 impl HandFrame {
-    /// The web hero's unchanged geometry, for golden fixtures and old evidence.
-    #[must_use]
-    pub fn legacy(side: f64) -> Self {
-        let sign = side_sign(side);
-        let direction = hand_palm_normal_in();
-        Self {
-            curl_axis: hand_curl_axis(side),
-            palm_contact: [
-                sign * HAND_PALM_CONTACT[0],
-                HAND_PALM_CONTACT[1],
-                HAND_PALM_CONTACT[2],
-            ],
-            palm_normal: hand_palm_normal_out(side),
-            long_axis: hand_long_axis(side),
-            channel_direction: [sign * direction[0], direction[1], direction[2]],
-            seat_flesh: hand_grip_seat_flesh(),
-        }
-    }
-
-    /// The held equipment's centre in this hand's local coordinates.
+    /// Returns the centre of the held equipment, in hand-local coordinates.
     #[must_use]
     pub fn channel_centre(self, radius: f64) -> Vec3 {
         add_scaled(
@@ -65,141 +40,69 @@ impl HandFrame {
         )
     }
 
-    /// Curl axis signed from pinky to thumb.
+    /// Returns the curl axis, signed from the pinky to the thumb.
     #[must_use]
     pub fn thumbward(self, side: f64) -> Vec3 {
         scale(self.curl_axis, side_sign(side))
     }
 }
 
-/// Fitted hand curl axis (right hand; mirrors on Y/Z per side).
-pub const HAND_CURL_AXIS: Vec3 = [-0.61, 0.16, 0.77];
-/// Fitted SkiErg fist channel centre (right hand, hand-local).
-pub const HAND_FIST_CENTRE: Vec3 = [0.0393, -0.0088, 0.0142];
-/// Fitted fist channel radius: the circle the closed SkiErg fist's helpers
-/// sit on around the 0.016 m rendered rubber.
-pub const HAND_FIST_RADIUS: f64 = 0.0169;
-/// The reference grip radius the fist was measured against.
+/// The grip radius of the reference fist measurement, in metres.
 pub const HAND_FIST_REFERENCE_GRIP_RADIUS: f64 = 0.016;
-/// Authored palm-surface contact point (right hand) — the right hand's
-/// contact offset in the web hero's contract, pinned here so the channel model and the
-/// contact solver cannot drift onto two different palms.
-pub const HAND_PALM_CONTACT: Vec3 = [0.08, -0.01, 0.035];
-/// Outward palm normal measured from the web hero's bind geometry (right
-/// hand; x mirrors per side). This is a separate measurement from
-/// [`hand_palm_normal_in`] — the construction ray used to seat a cylinder
-/// inside the hand — and describes the palm's true facing, which the wrist
-/// tilt refinement preserves.
-pub const HAND_PALM_NORMAL_OUT: Vec3 = [-0.1052, -0.8513, 0.514];
-/// Hand long axis — wrist origin toward the middle-finger root.
-pub const HAND_LONG_AXIS: Vec3 = [0.926, 0.105, 0.363];
-/// Palm-cup carrying posture the grip channel was fitted under: rotation
-/// about the finger carrier helper's (`*Fingers`) local Y applied before
-/// curling.
+/// The palm cup of the fitted channel: a rotation about the local Y of the
+/// `*Fingers` helper, applied before the curl.
 pub const HAND_CLOSURE_CUP: f64 = 0.14;
-/// Full-fist anatomical maxima (MCP ~90°, PIP ~110°, DIP ~80°).
+/// The maximum flexion of the finger stages (MCP, PIP, DIP), in radians.
 pub const FINGER_STAGE_LIMITS: [f64; 3] = [1.57, 1.92, 1.4];
-/// Thumb MCP/IP anatomical maxima (~60/80°).
+/// The maximum flexion of the thumb stages, in radians.
 pub const THUMB_STAGE_LIMITS: [f64; 3] = [1.0, 1.25, 1.35];
-/// Digit-pad flesh calibrated from the rig's own approved envelope
-/// (0.0169 − 0.016): a helper sits ~0.9 mm off the equipment it presses.
-pub const DEFAULT_DIGIT_FLESH: f64 = HAND_FIST_RADIUS - HAND_FIST_REFERENCE_GRIP_RADIUS;
-/// Axial allowance for a thumb pressing a flat handle end (the pad under the
-/// estimated tip, not the tip itself).
+/// The flesh of a digit pad, in metres. The reference fist closes to a
+/// channel of radius 0.0169 around the reference grip.
+pub const DEFAULT_DIGIT_FLESH: f64 = 0.0169 - HAND_FIST_REFERENCE_GRIP_RADIUS;
+/// The axial allowance for a thumb that presses a flat handle end.
 pub const THUMB_END_PAD_ALLOWANCE: f64 = 0.0095;
-/// Stage-flexion sweep resolution for emergence bracketing.
+/// The number of samples in a stage sweep.
 pub const CLOSURE_EMERGE_SAMPLES: u32 = 24;
-/// Grid resolution of the opt-in final-pose enclosure search.
+/// The grid resolution of the enclosure search.
 pub const WRAP_GRID_STEPS: u32 = 16;
-/// Final helper points may compress into a held surface by at most 0.5 mm.
+/// The maximum penetration of a final helper point: 0.5 mm.
 pub const WRAP_MAX_PENETRATION: f64 = 0.0005;
-/// `contact` is a band around the surface, not an exact landing.
+/// The width of the band around the surface that counts as `contact`.
 const CONTACT_BAND: f64 = 0.004;
-/// Bisection iterations per stage refinement (28 ≈ limit/2^28 precision).
+/// The bisection iterations for each stage.
 const BISECT_ITERATIONS: u32 = 28;
 
-/// Inward palm normal of the right hand: palm contact toward the fitted
-/// fist centre. Both endpoints are pinned measurements of the shipped rig.
-pub fn hand_palm_normal_in() -> Vec3 {
-    let direction = [
-        HAND_FIST_CENTRE[0] - HAND_PALM_CONTACT[0],
-        HAND_FIST_CENTRE[1] - HAND_PALM_CONTACT[1],
-        HAND_FIST_CENTRE[2] - HAND_PALM_CONTACT[2],
-    ];
-    normalize(direction)
+/// The hand frame of the tests: one fixed geometry, mirrored by side.
+#[cfg(test)]
+pub(crate) fn test_frame(side: f64) -> HandFrame {
+    let sign = side_sign(side);
+    HandFrame {
+        curl_axis: [
+            -0.612_887_371_993_452_9,
+            sign * 0.160_757_343_473_692_55,
+            sign * 0.773_644_715_467_145_4,
+        ],
+        palm_contact: [sign * 0.08, -0.01, 0.035],
+        palm_normal: [
+            sign * -0.105_201_329_227_192_22,
+            -0.851_310_756_379_360_6,
+            0.514_006_494_513_087_6,
+        ],
+        long_axis: [
+            sign * 0.925_875_015_308_830_5,
+            0.104_985_827_869_791_78,
+            0.362_951_004_921_280_2,
+        ],
+        channel_direction: [
+            sign * -0.890_147_655_397_554_8,
+            0.026_245_139_716_881_215,
+            -0.454_915_755_092_607_9,
+        ],
+        seat_flesh: 0.028_822_751_448_266_98,
+    }
 }
 
-/// Distance from the palm skin to the surface of a held cylinder.
-pub fn hand_grip_seat_flesh() -> f64 {
-    distance(HAND_PALM_CONTACT, HAND_FIST_CENTRE) - HAND_FIST_RADIUS
-}
-
-/// Outward palm normal of the shipped bind geometry (web
-/// `handPalmNormalOut`): the measured [`HAND_PALM_NORMAL_OUT`], mirrored on
-/// x per side and normalised. Distinct from the negated construction ray:
-/// the authored hand bone's metacarpal arch puts the geometric palm facing
-/// well off the palm-contact→fist-centre axis.
-#[must_use]
-pub fn hand_palm_normal_out(side: f64) -> Vec3 {
-    let mirror = side.signum();
-    let mirror = if mirror == 0.0 { 1.0 } else { mirror };
-    normalize([
-        mirror * HAND_PALM_NORMAL_OUT[0],
-        HAND_PALM_NORMAL_OUT[1],
-        HAND_PALM_NORMAL_OUT[2],
-    ])
-}
-
-/// Hand-local centre of the channel that a cylinder of `radius` occupies
-/// when held: the palm contact pushed inward by seat flesh plus the radius.
-/// x mirrors by side.
-#[must_use]
-pub fn hand_channel_centre(radius: f64, side: f64) -> Vec3 {
-    let seat = hand_grip_seat_flesh() + radius;
-    let mirror = side.signum();
-    let mirror = if mirror == 0.0 { 1.0 } else { mirror };
-    [
-        (HAND_PALM_CONTACT[0] + hand_palm_normal_in()[0] * seat) * mirror,
-        HAND_PALM_CONTACT[1] + hand_palm_normal_in()[1] * seat,
-        HAND_PALM_CONTACT[2] + hand_palm_normal_in()[2] * seat,
-    ]
-}
-
-/// Hand-local curl axis, mirrored the way the shipped rig mirrors hands.
-#[must_use]
-pub fn hand_curl_axis(side: f64) -> Vec3 {
-    let mirror = side.signum();
-    let mirror = if mirror == 0.0 { 1.0 } else { mirror };
-    normalize([
-        HAND_CURL_AXIS[0],
-        HAND_CURL_AXIS[1] * mirror,
-        HAND_CURL_AXIS[2] * mirror,
-    ])
-}
-
-/// Thumb-ward curl axis: the curl axis signed from the pinky side toward the
-/// thumb/index side, so a stopped handle's thumb end is deterministic.
-#[must_use]
-pub fn hand_curl_axis_thumbward(side: f64) -> Vec3 {
-    let mirror = side.signum();
-    let mirror = if mirror == 0.0 { 1.0 } else { mirror };
-    scale(hand_curl_axis(side), mirror)
-}
-
-/// Hand long axis — wrist origin toward the middle-finger root — measured
-/// from the web hero's helper rest transforms (right hand; x mirrors).
-#[must_use]
-pub fn hand_long_axis(side: f64) -> Vec3 {
-    let mirror = side.signum();
-    let mirror = if mirror == 0.0 { 1.0 } else { mirror };
-    normalize([
-        mirror * HAND_LONG_AXIS[0],
-        HAND_LONG_AXIS[1],
-        HAND_LONG_AXIS[2],
-    ])
-}
-
-// --- vector / quaternion algebra (glam, through `replay::vector`) ---------
+// --- vector and quaternion algebra (`glam`, through `replay::vector`) ----
 
 pub(crate) use crate::replay::vector::{
     add, add_scaled, axis_angle, cross, distance, dot, length, normalize, quat_inverse, quat_mul,
@@ -208,94 +111,78 @@ pub(crate) use crate::replay::vector::{
 
 // --- solver data model ----------------------------------------------------
 
-/// One joint of a digit chain, in hand-local rest space.
+/// One joint of a digit chain, in the rest space of the hand.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DigitJoint {
-    /// The helper's name (`athleteLeftIndexProximal`, …).
+    /// The helper name (`athleteLeftIndexProximal`, …).
     pub helper: String,
-    /// Rest position relative to the hand bone.
+    /// The rest position relative to the hand bone.
     pub position: Vec3,
-    /// Rest orientation relative to the hand bone.
+    /// The rest orientation relative to the hand bone.
     pub quaternion: Quat,
 }
 
-/// One digit's joint chain, proximal→distal, in hand-local rest space.
+/// The joint chain of one digit, in the rest space of the hand.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HandDigitChain {
     /// `index` | `middle` | `ring` | `pinky` | `thumb`.
     pub digit: &'static str,
-    /// Joints proximal→distal.
+    /// From proximal to distal.
     pub joints: Vec<DigitJoint>,
-    /// Estimated distal-tip length beyond the last joint (m).
+    /// The estimated tip length after the last joint, in metres.
     pub tip_length: f64,
-    /// The `*Fingers` palm-cup helper the chain hangs under, when present
-    /// (thumbs parent the hand directly and carry no cup node).
+    /// The `*Fingers` palm-cup helper above the chain. `None` for a thumb.
     pub cup_node: Option<DigitJoint>,
 }
 
-/// The held equipment: its surface about the closure's axis ([`GripShape`]),
-/// the radius the palm seats it at, and an optional signed axial flat-end
-/// coordinate for the thumb to press.
+/// The held equipment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GripSurface {
-    /// The equipment's distance from the channel axis under the palm (m):
-    /// the channel centre lies this far plus the palm's seat flesh from the
-    /// palm contact. For a [`GripShape::Cylinder`] it is the cylinder's
-    /// radius, the web's model: the rendered rubber, shaft or hood body,
-    /// *not* the hand's fist radius. The solver adds the digits' flesh
-    /// itself, so passing the fist channel radius would double-count it and
-    /// seat the axis too deep in the palm.
+    /// The distance of the equipment surface from the channel axis below
+    /// the palm, in metres. For a [`GripShape::Cylinder`], the radius of the
+    /// drawn part. Do not give the fist radius: the solver adds the flesh.
     pub radius: f64,
-    /// The surface the digits close on.
+    /// The surface on which the digits close.
     pub shape: GripShape,
-    /// Signed axial coordinate along the thumb-ward channel axis of a flat
-    /// handle end for the thumb to press (`None` for continuous shafts).
+    /// The axial coordinate of a flat handle end for the thumb, along the
+    /// thumb-ward axis. `None` for a continuous shaft.
     pub thumb_end_axial: Option<f64>,
 }
 
-/// The held equipment's surface about the closure's axis: the channel axis
-/// through the channel centre, thumb-ward positive, as the closure works.
-///
-/// A modelled athlete's surfaces are measured on the drawn equipment (the
-/// view-model's `grip_surface`); the web's are cylinders.
+/// The surface of the held equipment about the channel axis. The axis goes
+/// through the channel centre and is positive to the thumb.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub enum GripShape {
-    /// A cylinder of [`GripSurface::radius`] about the axis, without ends.
+    /// A cylinder of [`GripSurface::radius`], with no ends.
     #[default]
     Cylinder,
-    /// Round sections whose radius changes along the axis: `[axial,
-    /// radius]` stations in ascending axial order. Between stations the
-    /// radius runs linearly; the surface ends in a flat cap at the first and
-    /// the last station.
+    /// Round sections: `[axial, radius]` stations in ascending axial order.
+    /// The radius is linear between stations. Each end has a flat cap.
     Revolution(GripStations<[f64; 2]>),
-    /// Sections that are not round: the drawn outline at stations in
-    /// ascending axial order. Between stations the signed distance runs
-    /// linearly; the surface ends in a flat cap at the first and the last.
+    /// Sections that are not round, in ascending axial order. The signed
+    /// distance is linear between stations. Each end has a flat cap.
     Sections(GripStations<GripSection>),
 }
 
 impl GripShape {
-    /// A [`Self::Revolution`] of `profile`.
+    /// Makes a [`Self::Revolution`].
     ///
     /// # Errors
-    /// [`GripShapeError`] when `profile` has fewer than two stations.
+    /// Returns [`GripShapeError`] if `profile` has fewer than two stations.
     pub fn revolution(profile: Vec<[f64; 2]>) -> Result<Self, GripShapeError> {
         GripStations::new(profile).map(Self::Revolution)
     }
 
-    /// A [`Self::Sections`] of `sections`.
+    /// Makes a [`Self::Sections`].
     ///
     /// # Errors
-    /// [`GripShapeError`] when `sections` has fewer than two stations.
+    /// Returns [`GripShapeError`] if `sections` has fewer than two stations.
     pub fn sections(sections: Vec<GripSection>) -> Result<Self, GripShapeError> {
         GripStations::new(sections).map(Self::Sections)
     }
 }
 
-/// The stations of a [`GripShape::Revolution`] or a [`GripShape::Sections`]:
-/// at least two, so that the surface has a length to interpolate along and
-/// a cap at each end. Built with [`GripStations::new`] or deserialised, and
-/// refused with fewer.
+/// The stations of a [`GripShape`]: two or more.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<T>", into = "Vec<T>")]
 #[serde(bound(
@@ -306,7 +193,7 @@ pub struct GripStations<T>(Vec<T>);
 
 /// One station of a [`GripStations`] list.
 pub trait Station {
-    /// The [`GripShape`] variant whose stations these are, for errors.
+    /// The name of the [`GripShape`] variant, for errors.
     const SHAPE: &'static str;
 }
 
@@ -318,21 +205,21 @@ impl Station for GripSection {
     const SHAPE: &'static str = "Sections";
 }
 
-/// Why a grip shape's stations are refused.
+/// The error for a grip shape with fewer than two stations.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error("a {shape} grip shape needs at least two stations, and this one has {count}")]
 pub struct GripShapeError {
     /// The [`GripShape`] variant.
     pub shape: &'static str,
-    /// How many stations it was given.
+    /// The number of stations.
     pub count: usize,
 }
 
 impl<T: Station> GripStations<T> {
-    /// The stations, in ascending axial order.
+    /// Makes the list. The stations must be in ascending axial order.
     ///
     /// # Errors
-    /// [`GripShapeError`] naming the shape when there are fewer than two.
+    /// Returns [`GripShapeError`] if there are fewer than two stations.
     pub fn new(stations: Vec<T>) -> Result<Self, GripShapeError> {
         if stations.len() < 2 {
             return Err(GripShapeError {
@@ -375,27 +262,21 @@ impl<T> std::ops::Deref for GripStations<T> {
     }
 }
 
-/// One station of a [`GripShape::Sections`] surface.
-///
-/// Its coordinates are taken across the axis along [`section_basis`]: the
-/// first along the channel's direction from the hand's origin, the second
-/// along the thumb-ward axis crossed with the first.
+/// One station of a [`GripShape::Sections`] surface. Its coordinates across
+/// the axis are along [`section_basis`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GripSection {
-    /// Axial coordinate of the station along the thumb-ward axis, from the
-    /// channel centre (m).
+    /// The axial coordinate from the channel centre, in metres.
     pub axial: f64,
-    /// The drawn outline's edges in the station's plane, each from its first
-    /// point to its second with the equipment's outside on its right.
+    /// The edges of the outline. Each edge goes from its first point to its
+    /// second, with the outside of the equipment on its right.
     pub edges: Vec<[[f64; 2]; 2]>,
 }
 
 impl GripSurface {
-    /// Signed distance from the surface of a point at `axial` along the
-    /// thumb-ward axis from the channel centre and at `across` in the
-    /// [`section_basis`] (m, negative inside): the closure's clearance of a
-    /// bone point before its flesh. A cylinder's and a profile's depend on
-    /// the distance across alone.
+    /// Returns the signed distance from the surface, in metres, of a point
+    /// at `axial` and at `across` in the [`section_basis`]. Negative is
+    /// inside. The value does not include the flesh.
     #[must_use]
     pub fn clearance_at(&self, axial: f64, across: [f64; 2]) -> f64 {
         let radial = across[0].hypot(across[1]);
@@ -408,9 +289,8 @@ impl GripSurface {
 }
 
 impl GripShape {
-    /// The finest axial spacing of the shape's stations: the resolution a
-    /// phalanx is sampled at across it. `None` for a cylinder, whose
-    /// clearance over a segment is exact.
+    /// Returns the smallest axial distance between stations, or `None` for
+    /// a cylinder.
     #[must_use]
     pub fn resolution(&self) -> Option<f64> {
         let axials: Vec<f64> = match self {
@@ -426,15 +306,13 @@ impl GripShape {
     }
 }
 
-/// The two directions across the channel axis a [`GripSection`]'s
-/// coordinates are taken along, in the hand's own frame: the channel
-/// centre's direction from the hand's origin, made perpendicular to the
-/// thumb-ward axis, and the axis crossed with it.
+/// Returns the two directions across the channel axis for a [`GripSection`],
+/// in the hand frame. The first is the direction of the channel centre from
+/// the hand origin, made perpendicular to the thumb-ward axis. The second is
+/// the axis × the first.
 ///
-/// It is the direction the hand's roll about its equipment resolves (`wrist`
-/// `orient_hand_with_frame` without a palm roll vector), so a surface
-/// measured with the equipment's roll reference as the first coordinate
-/// lands on the hand's.
+/// The hand roll about its equipment uses the same first direction (`wrist`
+/// `orient_hand_with_frame`).
 #[must_use]
 pub fn section_basis(channel_centre: Vec3, thumbward: Vec3) -> [Vec3; 2] {
     let axis = normalize(thumbward);
@@ -442,9 +320,8 @@ pub fn section_basis(channel_centre: Vec3, thumbward: Vec3) -> [Vec3; 2] {
     [across, cross(axis, across)]
 }
 
-/// Signed distance of a point from a surface of revolution, from its axial
-/// and radial coordinates: radial outside, the nearer cap's depth inside,
-/// and the cap's rim or face beyond an end.
+/// Returns the signed distance of a point from a capped surface of
+/// revolution.
 fn revolution_clearance(profile: &[[f64; 2]], axial: f64, radial: f64) -> f64 {
     let (Some(first), Some(last)) = (profile.first(), profile.last()) else {
         return f64::INFINITY;
@@ -468,8 +345,7 @@ fn revolution_clearance(profile: &[[f64; 2]], axial: f64, radial: f64) -> f64 {
     inside_caps(radial - radius, axial, first[0], last[0])
 }
 
-/// Signed distance of a point from a sectioned surface, from its axial
-/// coordinate and its coordinates across the axis.
+/// Returns the signed distance of a point from a capped sectioned surface.
 fn sections_clearance(sections: &[GripSection], axial: f64, across: [f64; 2]) -> f64 {
     let (Some(first), Some(last)) = (sections.first(), sections.last()) else {
         return f64::INFINITY;
@@ -500,8 +376,8 @@ fn sections_clearance(sections: &[GripSection], axial: f64, across: [f64; 2]) ->
     inside_caps(distance, axial, first.axial, last.axial)
 }
 
-/// Inside a capped surface, the shallower of the side's and the caps'
-/// depths; outside, the side's distance.
+/// Inside a capped surface, returns the smaller depth of the side and the
+/// caps.
 fn inside_caps(side: f64, axial: f64, first: f64, last: f64) -> f64 {
     if side < 0.0 {
         side.max((axial - last).max(first - axial))
@@ -510,8 +386,8 @@ fn inside_caps(side: f64, axial: f64, first: f64, last: f64) -> f64 {
     }
 }
 
-/// Distance beyond a flat cap: `beyond` past its plane, `across` the signed
-/// distance across the axis from its edge (inside it when negative).
+/// Returns the distance from a flat cap. `beyond` is the distance after its
+/// plane. `across` is the signed distance from its edge.
 fn beyond_cap(beyond: f64, across: f64) -> f64 {
     if across <= 0.0 {
         beyond
@@ -520,10 +396,10 @@ fn beyond_cap(beyond: f64, across: f64) -> f64 {
     }
 }
 
-/// Signed distance of a point from one station's outline in its plane: the
-/// distance to the nearest edge, negative on the edge's left (inside). At a
-/// point two edges share, the edge the point lies more squarely off decides
-/// the side.
+/// Returns the signed distance of a point from the outline of one station:
+/// negative on the left of the nearest edge (inside). Where two edges share
+/// the nearest point, the edge that faces the point more directly gives the
+/// sign.
 fn section_distance(section: &GripSection, point: [f64; 2]) -> f64 {
     let mut best = f64::INFINITY;
     let mut side = 0.0_f64;
@@ -544,7 +420,7 @@ fn section_distance(section: &GripSection, point: [f64; 2]) -> f64 {
         } else {
             0.0
         };
-        // Two edges meeting at the nearest point reach it to within rounding.
+        // Two edges that share the nearest point.
         let tie = best.is_finite() && (distance_sq - best).abs() <= 1e-12 * best;
         if (distance_sq < best && !tie) || (tie && facing.abs() > side.abs()) {
             best = distance_sq;
@@ -558,22 +434,21 @@ fn section_distance(section: &GripSection, point: [f64; 2]) -> f64 {
     if side < 0.0 { -distance } else { distance }
 }
 
-/// The flesh under one digit's held bone points (m): how far its palm-side
-/// skin lies from the bone at each point the closure holds off a surface.
-/// The closure holds a point at the surface plus its station's flesh, so
-/// the skin, not the bone, meets the surface.
+/// The flesh below the held bone points of one digit, in metres. The closure
+/// holds each point at the surface plus its flesh, thus the skin touches the
+/// surface.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StationFlesh {
-    /// At the head of the intermediate bone (and before it).
+    /// At the head of the intermediate bone and proximal to it.
     pub intermediate: f64,
     /// At the head of the distal bone.
     pub distal: f64,
-    /// Under the pad: the flesh the fingertip point is held by.
+    /// Below the pad, for the tip point.
     pub pad: f64,
 }
 
 impl StationFlesh {
-    /// The same flesh at every station.
+    /// Makes the same flesh at each station.
     #[must_use]
     pub const fn uniform(flesh: f64) -> Self {
         Self {
@@ -583,9 +458,8 @@ impl StationFlesh {
         }
     }
 
-    /// The flesh under bone point `point` of a chain whose tip is point
-    /// `tip`, numbered as the solver poses them: the joints proximal to
-    /// distal, then the tip.
+    /// Returns the flesh below point `point` of a chain with its tip at
+    /// point `tip`. The points are the joints, then the tip.
     #[must_use]
     pub const fn under(self, point: usize, tip: usize) -> f64 {
         if point >= tip {
@@ -598,7 +472,7 @@ impl StationFlesh {
     }
 }
 
-/// [`StationFlesh`] for each of the four fingers.
+/// The [`StationFlesh`] of each finger.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[allow(missing_docs)]
 pub struct FingerFlesh {
@@ -609,8 +483,7 @@ pub struct FingerFlesh {
 }
 
 impl FingerFlesh {
-    /// The flesh of the finger a chain names (`index` … `pinky`); `None` for
-    /// the thumb or any other name.
+    /// Returns the flesh of the named finger. `None` for other names.
     #[must_use]
     pub fn of(&self, digit: &str) -> Option<StationFlesh> {
         match digit {
@@ -623,75 +496,66 @@ impl FingerFlesh {
     }
 }
 
-/// Closure options, mirroring the web `HandGripClosureOptions`.
+/// The closure options.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ClosureOptions {
-    /// −1 left hand, +1 right hand.
+    /// −1 for the left hand, +1 for the right hand.
     pub side: f64,
-    /// The held equipment's channel geometry.
+    /// The held equipment.
     pub surface: GripSurface,
-    /// Base opposition (local Z at the thumb root) bringing the thumb across.
+    /// The opposition at the thumb root (local Z).
     pub thumb_oppose: f64,
-    /// Each finger's flesh per station; `None` holds every finger point by
-    /// [`DEFAULT_DIGIT_FLESH`], the web's (a modelled athlete measures its
-    /// own, in its contract).
+    /// The flesh of each finger. `None` uses [`DEFAULT_DIGIT_FLESH`].
     pub finger_flesh: Option<FingerFlesh>,
-    /// The thumb's flesh per station; `None` holds every thumb point by
-    /// [`DEFAULT_DIGIT_FLESH`], or by [`THUMB_END_PAD_ALLOWANCE`] when
-    /// pressing a flat handle end, the web's.
+    /// The flesh of the thumb. `None` uses [`DEFAULT_DIGIT_FLESH`], or
+    /// [`THUMB_END_PAD_ALLOWANCE`] for a flat handle end.
     pub thumb_flesh: Option<StationFlesh>,
-    /// A surface the thumb is posed on in place of [`Self::surface`]; `None`
-    /// poses it on [`Self::surface`]. The thumb's contact is always reported
-    /// against [`Self::surface`], in that surface's mode (radial or flat
-    /// end) and, without [`Self::thumb_flesh`], with that surface's default
-    /// flesh; the pose takes the pose surface's. For a thumb that lies along a shaft past
-    /// the end of the drawn grip: closing on the grip itself finds nothing
-    /// under the pad and flexes every stage to its limit.
+    /// A surface for the thumb pose in place of [`Self::surface`]. The thumb
+    /// report always uses [`Self::surface`], with the mode and the default
+    /// flesh of that surface. Use it for a thumb along a shaft after the end
+    /// of the drawn grip, where the pad finds no surface.
     pub thumb_pose_surface: Option<GripSurface>,
-    /// Solve all three bounded finger stages together for a final enclosure.
+    /// Solves the three finger stages together for a final enclosure.
     pub wrap_finger_stages: bool,
 }
 
-/// One solved helper pose.
+/// The solved pose of one helper.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DigitStagePose {
-    /// The helper joint's name (`athleteLeftIndexProximal`, …).
+    /// The helper name.
     pub helper: String,
-    /// Flexion about the helper's local X (radians, sign as the web solver).
+    /// The flexion about the local X, in radians.
     pub flex: f64,
-    /// Opposition about the helper's local Z (thumb root only).
+    /// The opposition about the local Z (thumb root only).
     pub oppose: f64,
 }
 
-/// One digit's contact report.
+/// The contact report of one digit.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DigitContact {
     /// `index` | `middle` | `ring` | `pinky` | `thumb`.
     pub digit: String,
-    /// Signed clearance of the digit from the equipment surface: the least,
-    /// over the bone points the closure holds, of a point's distance to the
-    /// surface less its flesh (negative = penetration). With measured flesh
-    /// it is the skin's clearance as the closure models it.
+    /// The signed clearance from the equipment surface: the minimum, for the
+    /// held bone points, of the distance minus the flesh. Negative is a
+    /// penetration.
     pub surface_distance: f64,
-    /// The same clearance over each complete phalanx segment, its flesh
-    /// interpolated between its ends, for final-enclosure contracts.
+    /// The same clearance along each full phalanx segment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub segment_surface_distance: Option<f64>,
-    /// True when the digit stopped because it reached the surface, not its
-    /// flex limit (a 4 mm band around the surface).
+    /// True if the digit is in a band of 4 mm around the surface.
     pub contact: bool,
-    /// Solved tip position in hand-local space.
+    /// The solved tip position, in hand-local space.
     pub tip: Vec3,
 }
 
-/// The solved closure: per-helper poses (document order) + per-digit reports.
+/// The solved closure.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GripClosure {
-    /// One pose per helper joint, in document order.
+    /// One pose for each helper joint, in document order.
     pub poses: Vec<DigitStagePose>,
-    /// One report per digit, in chain order.
+    /// One report for each digit, in chain order.
     pub contacts: Vec<DigitContact>,
 }
 
@@ -710,11 +574,8 @@ fn side_sign(side: f64) -> f64 {
     if s == 0.0 { 1.0 } else { s }
 }
 
-/// Apply one solved digit-stage pose to a helper's rest orientation: the
-/// live bone rotation the renderer holds (web `applyGripHelpers`). The
-/// `*Fingers` cup helper holds the carrying posture the channel was fitted
-/// in (rest × Y-rotation); every other helper composes rest × oppose (local
-/// Z) × flex (local X). `side` signs the cup like the web (`-side * cup`).
+/// Returns the bone rotation for one solved pose. The `*Fingers` cup helper is rest × a Y rotation of `-side * cup`. Each
+/// other helper is rest × oppose (local Z) × flex (local X).
 #[must_use]
 pub fn pose_digit_stage(rest: Quat, flex: f64, oppose: f64, side: f64, is_cup: bool) -> Quat {
     if is_cup {
@@ -726,10 +587,8 @@ pub fn pose_digit_stage(rest: Quat, flex: f64, oppose: f64, side: f64, is_cup: b
     quat_mul(rest, quat_mul(secondary, curl))
 }
 
-/// Apply the carrying cup to a finger chain: conjugate every joint by the
-/// cup rotation about the `*Fingers` node — exactly the composition the
-/// renderer applies to the live helper. Chains without a cup node (thumbs,
-/// minimal test rigs) pass through untouched.
+/// Applies the palm cup to a finger chain, as the renderer does. A chain
+/// with no cup node does not change.
 fn cup_chain(chain: &HandDigitChain, side: f64) -> HandDigitChain {
     let Some(cup) = &chain.cup_node else {
         return chain.clone();
@@ -756,10 +615,8 @@ fn cup_chain(chain: &HandDigitChain, side: f64) -> HandDigitChain {
     }
 }
 
-/// Forward kinematics of one digit chain for candidate stage flexions.
-/// `points[stage]` is the flexed joint origin, `points[len]` the tip; stages
-/// beyond the chain keep their rest pose. Writes into `points` (len = joints
-/// + 1) so the hot path allocates nothing.
+/// The forward kinematics of one digit chain. `points[stage]` is the origin
+/// of a joint and `points[len]` is the tip. The function does not allocate.
 fn digit_points(chain: &HandDigitChain, flexions: &[f64; 3], oppose: f64, points: &mut [Vec3]) {
     let mut parent_position = chain.joints[0].position;
     let mut parent_quaternion = chain.joints[0].quaternion;
@@ -770,7 +627,7 @@ fn digit_points(chain: &HandDigitChain, flexions: &[f64; 3], oppose: f64, points
     for stage in 1..chain.joints.len() {
         let joint = &chain.joints[stage];
         let previous = &chain.joints[stage - 1];
-        // The child's rest offset/orientation relative to its parent joint.
+        // The rest transform of the child relative to its parent joint.
         let local_position = quat_rotate(
             quat_inverse(previous.quaternion),
             sub(joint.position, previous.position),
@@ -791,27 +648,21 @@ fn digit_points(chain: &HandDigitChain, flexions: &[f64; 3], oppose: f64, points
     points[chain.joints.len()] = add(parent_position, tip_offset);
 }
 
-/// Radial distance from a point to the grip axis through `centre`.
+/// Returns the radial distance from a point to the grip axis.
 fn distance_to_axis(point: Vec3, centre: Vec3, axis: Vec3) -> f64 {
     let delta = sub(point, centre);
     let along = dot(delta, axis);
     (dot(delta, delta) - along * along).max(0.0).sqrt()
 }
 
-/// Least clearance of a complete phalanx segment from a cylinder of
-/// `radius` about the grip axis, with the flesh running linearly from
-/// `flesh_start` at `start` to `flesh_end` at `end`: the minimum over
-/// `t ∈ [0, 1]` of the radial distance of `start + t·(end − start)`, less
-/// the radius and the flesh at `t`.
+/// Returns the minimum clearance of a phalanx segment from a cylinder about
+/// the grip axis, with the flesh linear between the two ends.
 ///
-/// The radial distance is the norm of an affine function of `t` and the
-/// flesh is affine, so the clearance is convex, and its minimum lies at an
-/// end or at its one stationary point. With `s` and `d` the radial parts of
-/// `start` and `end − start`, `a = d·d`, `b = s·d`, `k` the flesh's slope,
-/// `u = a·t + b` and `D = a·(s·s) − b² ≥ 0`, the squared distance is
-/// `(u² + D)/a` and the slope `u·√a / √(u² + D) − k`, which is zero at
-/// `u = k·√(D / (a − k²))` when `a > k²`; otherwise the clearance is
-/// monotone. With equal flesh (`k = 0`) the point is the closest one.
+/// The clearance is convex in `t`, thus its minimum is at an end or at its
+/// one stationary point. Let `s` and `d` be the radial parts of `start` and
+/// `end − start`, `a = d·d`, `b = s·d`, `k` the slope of the flesh,
+/// `u = a·t + b` and `D = a·(s·s) − b²`. The stationary point is at
+/// `u = k·√(D / (a − k²))` if `a > k²`.
 #[allow(clippy::too_many_arguments)]
 fn segment_clearance(
     start: Vec3,
@@ -845,14 +696,12 @@ fn segment_clearance(
     least
 }
 
-/// Signed axial coordinate of a point along the grip axis from `centre`.
+/// Returns the signed coordinate of a point along the grip axis.
 fn axial_coordinate(point: Vec3, centre: Vec3, axis: Vec3) -> f64 {
     dot(sub(point, centre), axis)
 }
 
-/// The closure's frame about the held surface: the channel centre, the
-/// thumb-ward axis, the [`section_basis`] across it and the resolution a
-/// phalanx is sampled at against a measured shape.
+/// The frame of the closure about the held surface.
 #[derive(Debug, Clone, Copy)]
 struct Channel {
     centre: Vec3,
@@ -872,8 +721,8 @@ impl Channel {
     }
 }
 
-/// Signed distance of a bone point from the surface, before its flesh
-/// (negative inside).
+/// Returns the signed distance of a bone point from the surface, without
+/// its flesh.
 fn surface_clearance(surface: &GripSurface, channel: &Channel, point: Vec3) -> f64 {
     match &surface.shape {
         GripShape::Cylinder => {
@@ -895,10 +744,9 @@ fn surface_clearance(surface: &GripSurface, channel: &Channel, point: Vec3) -> f
     }
 }
 
-/// Least clearance of a complete phalanx segment, its flesh running
-/// linearly between its ends: exact against a cylinder
-/// ([`segment_clearance`]); against a measured shape, the least over points
-/// along the segment no further apart than the shape's stations.
+/// Returns the minimum clearance of a phalanx segment. The result is exact
+/// against a cylinder. Against a measured shape, the sample interval is not
+/// larger than the station interval.
 fn phalanx_clearance(
     surface: &GripSurface,
     channel: &Channel,
@@ -929,10 +777,8 @@ fn phalanx_clearance(
     least
 }
 
-/// Clearance of the constrained points for one candidate stage flexion
-/// state: min over the constrained points of the signed distance to the
-/// surface (to the surface, or axial for a thumb pressing a flat handle
-/// end).
+/// Returns the minimum clearance of the constrained points for one set of
+/// stage flexions. For a thumb at a flat handle end, the distance is axial.
 #[allow(clippy::too_many_arguments)]
 fn stage_clearance(
     chain: &HandDigitChain,
@@ -967,27 +813,14 @@ fn stage_clearance(
     nearest
 }
 
-/// Close every digit of one hand around an equipment surface.
+/// Closes each digit of one hand around an equipment surface.
 ///
-/// The capsule axis runs through `hand_channel_centre(radius)` along the
-/// hand's curl axis, thumb-ward positive; finger chains are first posed into
-/// the [`HAND_CLOSURE_CUP`] carrying posture the channel was fitted in. Each
-/// stage flexes until a constrained bone point reaches the surface
-/// ([`GripSurface::shape`] + that point's flesh, [`ClosureOptions::finger_flesh`] and
-/// [`ClosureOptions::thumb_flesh`]); penetration is minimised, not forbidden — read the
-/// contact report's `surface_distance` rather than assuming non-negative.
-/// An install-time solve: cache the returned poses, never call per frame.
-#[must_use]
-pub fn solve_hand_grip_closure(chains: &[HandDigitChain], options: &ClosureOptions) -> GripClosure {
-    solve_closure(
-        chains,
-        options,
-        hand_curl_axis(options.side),
-        hand_channel_centre(options.surface.radius, options.side),
-    )
-}
-
-/// Solve the same closure against a modelled athlete's measured channel.
+/// The channel axis goes through `frame.channel_centre(radius)` along the
+/// curl axis of the frame. Each stage flexes until a constrained bone point
+/// touches the surface plus its flesh. The solver minimises penetration but
+/// does not prevent it, thus `surface_distance` can be negative.
+///
+/// Call this function one time at installation, not for each frame.
 #[must_use]
 pub fn solve_hand_grip_closure_with_frame(
     chains: &[HandDigitChain],
@@ -1012,8 +845,7 @@ fn solve_closure(
         .iter()
         .map(|chain| cup_chain(chain, options.side))
         .collect();
-    // Thumb-ward sign: the axis must point from the pinky side toward the
-    // index/thumb side so `thumb_end_axial` has one meaning on both hands.
+    // The axis must point from the pinky to the index on the two hands.
     let index = posed.iter().find(|chain| chain.digit == "index");
     let pinky = posed.iter().find(|chain| chain.digit == "pinky");
     if let (Some(index), Some(pinky)) = (index, pinky) {
@@ -1050,10 +882,8 @@ fn solve_closure(
             .map_or((&options.surface, &channel), |(surface, channel)| {
                 (*surface, channel)
             });
-        // The thumb is posed against its pose surface and reported against
-        // the held one: each takes its own mode and, where the thumb's flesh
-        // is not measured, its own default (a flat end's pad allowance or a
-        // radial surface's flesh).
+        // The pose uses the pose surface and the report uses the held
+        // surface, each with its own mode and default flesh.
         let thumb_end = is_thumb && pose_surface.thumb_end_axial.is_some();
         let reported_thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
         let digit_flesh = |at_thumb_end: bool| {
@@ -1076,9 +906,9 @@ fn solve_closure(
         let reported_flesh = digit_flesh(reported_thumb_end);
         let tip = chain.joints.len();
 
-        // A thumb lies nearly along the shaft it opposes: in radial mode only
-        // the pad tip is the opposing contact. Fingers wrap across the shaft
-        // and constrain every downstream point.
+        // A radial thumb is almost parallel to the shaft, thus only its pad
+        // tip is constrained. For a finger, each point distal to the stage
+        // is constrained.
         let collision_point = |stage: usize, at_thumb_end: bool| {
             if is_thumb && !at_thumb_end {
                 chain.joints.len()
@@ -1105,10 +935,8 @@ fn solve_closure(
 
         let mut wrapped_solved = false;
         if options.wrap_finger_stages && !is_thumb {
-            // A palm-supported hood needs a final-pose enclosure, not the
-            // first point reached while closing: search the three bounded
-            // joint ranges together so the chain can land on the far side
-            // with every phalanx segment outside the equipment.
+            // Search the three joint ranges together for a final pose in
+            // which each phalanx segment is outside the equipment.
             let mut best_score = f64::NEG_INFINITY;
             let mut best_flexions: Option<[f64; 3]> = None;
             for proximal in 0..=WRAP_GRID_STEPS {
@@ -1119,9 +947,8 @@ fn solve_closure(
                     for distal in 0..=WRAP_GRID_STEPS {
                         flexions[2] = (limits[2] * f64::from(distal)) / f64::from(WRAP_GRID_STEPS);
                         digit_points(chain, &flexions, oppose, &mut points);
-                        // The tip, then the points, can reject a pose before
-                        // its phalanges are measured: each bound below is
-                        // already broken by them alone.
+                        // The tip test and the point test are less costly
+                        // than the phalanx test.
                         let tip_distance =
                             surface_clearance(&options.surface, &channel, points[tip]) - flesh.pad;
                         if tip_distance.abs() >= CONTACT_BAND {
@@ -1189,13 +1016,11 @@ fn solve_closure(
             let limit = limits.get(stage).copied().unwrap_or(1.0);
             flexions[stage] = 0.0;
             if clearance!(stage) > 0.0 {
-                // Outside the surface: close until the first constrained bone
-                // point lands on it.
+                // The stage starts outside the surface.
                 flexions[stage] = limit;
                 if clearance!(stage) > 0.0 {
-                    // Fully flexed still clears: scan for a mid-range touch
-                    // (a non-monotone sweep can dip onto the surface and
-                    // recede again), then bisect the approach.
+                    // The sweep is not monotone and can touch the surface in
+                    // the middle of the range. Scan, then bisect.
                     let mut best = limit;
                     let mut best_clearance = clearance!(stage);
                     let mut touched: Option<f64> = None;
@@ -1217,11 +1042,10 @@ fn solve_closure(
                     }
                     match touched {
                         None => {
-                            // No touch anywhere in range: a non-terminal
-                            // finger stage still curls fully (its wrap is
-                            // what brings the next segment around the
-                            // shaft); the tip stage — and every stage of a
-                            // radial thumb — holds the closest approach.
+                            // No touch. A finger stage that is not the last
+                            // curls fully, to move the next segment around
+                            // the shaft. The other stages hold the nearest
+                            // approach.
                             let hold_closest =
                                 (is_thumb && !thumb_end) || stage == chain.joints.len() - 1;
                             flexions[stage] = if hold_closest { best } else { limit };
@@ -1244,8 +1068,7 @@ fn solve_closure(
                         }
                     }
                 }
-                // Fully flexed lands on the surface: bisect [0, limit] for the
-                // first contact.
+                // Full flexion touches the surface. Bisect [0, limit].
                 let mut low = 0.0;
                 let mut high = limit;
                 for _ in 0..BISECT_ITERATIONS {
@@ -1261,9 +1084,8 @@ fn solve_closure(
                 continue;
             }
 
-            // The stage starts *inside* the surface: close further until the
-            // segment emerges onto the far side (clearance is not monotonic
-            // across that sweep, so sample first, then bisect the bracket).
+            // The stage starts inside the surface. Close until the segment
+            // comes out on the far side. Sample first, then bisect.
             let mut previous = 0.0;
             let mut emerged: Option<f64> = None;
             for sample in 1..=CLOSURE_EMERGE_SAMPLES {
@@ -1277,9 +1099,8 @@ fn solve_closure(
             }
             match emerged {
                 None => {
-                    // No pose in anatomical range clears: hold the flexion
-                    // that penetrates least so the report is the honest best
-                    // this anatomy can reach.
+                    // No flexion in the range is clear. Hold the flexion
+                    // with the smallest penetration.
                     let mut best = 0.0;
                     let mut best_clearance = f64::NEG_INFINITY;
                     for sample in 0..=CLOSURE_EMERGE_SAMPLES {
@@ -1327,13 +1148,10 @@ fn solve_closure(
     closure
 }
 
-/// A solved closure's clearance from its held surface when the surface is
-/// held along another axis: the channel through `centre` along `axis`
-/// (thumb-ward signed as the solve signs it), the digits kept at their
-/// solved poses. Each digit is measured as the solve reports it: a radial
-/// thumb at its pad tip, the fingers at every point past their root, with
-/// each complete phalanx as well (`segment_surface_distance`). For a hold
-/// that moves on the closed hand, such as a pole pivoting in it.
+/// Returns the contact reports of a solved closure against its surface on a
+/// different channel, through `centre` along `axis`. The digits keep their
+/// solved poses. Use it for equipment that moves in the closed hand, for
+/// example a pole that pivots.
 #[must_use]
 pub fn closure_clearance(
     chains: &[HandDigitChain],
@@ -1427,9 +1245,7 @@ fn record_digit(
     digit_points(chain, flexions, oppose, points);
     let tip = chain.joints.len();
     let mut surface_distance = f64::INFINITY;
-    // Same constrained-point rule as the solver: a radial thumb's only
-    // opposing contact is its pad tip; fingers constrain every downstream
-    // point.
+    // The same constrained points as in the solver.
     for (index, point) in points.iter().enumerate().take(tip + 1).skip(first_point) {
         let flesh = flesh.under(index, tip);
         let value = if thumb_end {
@@ -1474,10 +1290,8 @@ fn record_digit(
 mod tests {
     use super::*;
 
-    /// A minimal, synthetic finger chain: three joints in a straight line
-    /// along +Y (the tip direction), curling about -X in the solver's sign
-    /// convention. Two of these stand in for index/pinky so the thumb-ward
-    /// axis signing has a line to read.
+    /// A test finger chain: three joints in a line along +Y. The index and
+    /// pinky chains set the thumb-ward sign.
     fn chain(digit: &'static str, root: Vec3) -> HandDigitChain {
         let joints = (0..3)
             .map(|stage| DigitJoint {
@@ -1519,10 +1333,13 @@ mod tests {
         }
     }
 
+    fn solve(chains: &[HandDigitChain], options: &ClosureOptions) -> GripClosure {
+        solve_hand_grip_closure_with_frame(chains, options, test_frame(options.side))
+    }
+
     #[test]
     fn stage_application_composes_rest_oppose_flex() {
         let rest = [0.0, 0.0, 0.0, 1.0];
-        // Identity rest: oppose then flex about local Z then X.
         let posed = pose_digit_stage(rest, 0.5, 0.25, 1.0, false);
         let expected = quat_mul(
             axis_angle(local_axis(2), 0.25),
@@ -1531,68 +1348,23 @@ mod tests {
         for axis in 0..4 {
             assert!((posed[axis] - expected[axis]).abs() < 1e-15);
         }
-        // The cup holds the carrying posture, ignoring flex/oppose.
+        // The cup ignores the flex and the oppose.
         let cup = pose_digit_stage(rest, 0.5, 0.25, 1.0, true);
         let expected_cup = axis_angle(local_axis(1), -HAND_CLOSURE_CUP);
         for axis in 0..4 {
             assert!((cup[axis] - expected_cup[axis]).abs() < 1e-15);
         }
-        // Cup mirrors by side.
+        // The cup mirrors by side.
         let cup_left = pose_digit_stage(rest, 0.5, 0.25, -1.0, true);
         assert!((cup_left[1] + expected_cup[1]).abs() < 1e-15);
         assert!((cup_left[3] - expected_cup[3]).abs() < 1e-15);
     }
 
     #[test]
-    fn channel_geometry_matches_its_own_constants() {
-        // channelCentre(HAND_FIST_RADIUS) reproduces the pinned fist centre.
-        let centre = hand_channel_centre(HAND_FIST_RADIUS, 1.0);
-        for axis in 0..3 {
-            assert!((centre[axis] - HAND_FIST_CENTRE[axis]).abs() < 1e-12);
-        }
-        // Seat flesh is the palm-to-fist distance minus the channel radius.
-        assert!(
-            (hand_grip_seat_flesh()
-                - (distance(HAND_PALM_CONTACT, HAND_FIST_CENTRE) - HAND_FIST_RADIUS))
-                .abs()
-                < 1e-15
-        );
-        // Palm normals: the inward construction ray is unit length, and the
-        // outward facing is the shipped rig's own measured normal (not the
-        // negated ray — the metacarpal arch puts true facing well off axis).
-        let inward = hand_palm_normal_in();
-        assert!((length(inward) - 1.0).abs() < 1e-12);
-        for side in [1.0, -1.0] {
-            let outward = hand_palm_normal_out(side);
-            assert!((length(outward) - 1.0).abs() < 1e-12);
-            let mirror = side.signum();
-            let raw = [
-                mirror * HAND_PALM_NORMAL_OUT[0],
-                HAND_PALM_NORMAL_OUT[1],
-                HAND_PALM_NORMAL_OUT[2],
-            ];
-            let raw_len = length(raw);
-            for axis in 0..3 {
-                assert!((outward[axis] - raw[axis] / raw_len).abs() < 1e-15);
-            }
-        }
-    }
-
-    #[test]
-    fn curl_axis_mirrors_by_side() {
-        let right = hand_curl_axis(1.0);
-        let left = hand_curl_axis(-1.0);
-        assert!((right[0] - left[0]).abs() < 1e-12);
-        assert!((right[1] + left[1]).abs() < 1e-12);
-    }
-
-    #[test]
     fn every_solved_flexion_stays_within_anatomical_limits() {
-        // Whatever the geometry, no stage may be driven past its anatomical
-        // maximum (fingers 1.57/1.92/1.40 rad, thumb 1.0/1.25/1.35). Reach
-        // outcomes for real hands are covered by the app gate's digit-contact
-        // counts; this guards the bound itself.
-        let closure = solve_hand_grip_closure(&chains_with_thumb(), &options(0.02, None));
+        // The gate walk does the check of the reach of real hands. This test
+        // does the check of the limits only.
+        let closure = solve(&chains_with_thumb(), &options(0.02, None));
         for pose in &closure.poses {
             let is_thumb = pose.helper.starts_with("test:thumb");
             let limits = if is_thumb {
@@ -1613,7 +1385,7 @@ mod tests {
 
     #[test]
     fn every_contact_report_is_finite() {
-        let closure = solve_hand_grip_closure(&chains_with_thumb(), &options(0.02, None));
+        let closure = solve(&chains_with_thumb(), &options(0.02, None));
         assert_eq!(closure.contacts.len(), 4, "one report per chain");
         for contact in &closure.contacts {
             assert!(
@@ -1633,20 +1405,18 @@ mod tests {
 
     #[test]
     fn a_thumb_pose_surface_poses_the_thumb_and_nothing_else() {
-        // The thumb is posed on its own surface and reported against the
-        // held one; the fingers never see the thumb's.
         let chains = chains_with_thumb();
         let held = options(0.02, None);
-        let plain = solve_hand_grip_closure(&chains, &held);
+        let plain = solve(&chains, &held);
         let mut same = held.clone();
         same.thumb_pose_surface = Some(held.surface.clone());
-        assert_eq!(solve_hand_grip_closure(&chains, &same), plain);
+        assert_eq!(solve(&chains, &same), plain);
 
         let mut thin = held.clone();
         thin.surface.radius = 0.0001;
-        let unreached = solve_hand_grip_closure(&chains, &thin);
+        let unreached = solve(&chains, &thin);
         thin.thumb_pose_surface = Some(held.surface.clone());
-        let posed = solve_hand_grip_closure(&chains, &thin);
+        let posed = solve(&chains, &thin);
         let thumb = |closure: &GripClosure| -> Vec<f64> {
             closure
                 .poses
@@ -1669,9 +1439,7 @@ mod tests {
                 .expect("the thumb's report")
                 .clone()
         };
-        // Reported against the held surface, not the one it was posed on:
-        // this thumb's pose is the same on both, so its report on the thin
-        // shaft is the thin shaft's own, and differs from the thick one's.
+        // The report uses the held surface, not the pose surface.
         assert_eq!(thumb(&posed), thumb(&unreached));
         assert_eq!(report(&posed), report(&unreached));
         assert_ne!(report(&posed), report(&plain));
@@ -1679,12 +1447,10 @@ mod tests {
 
     #[test]
     fn a_thumb_is_reported_with_the_held_surfaces_default_flesh() {
-        // Posed against a flat end with no measured thumb flesh, the thumb
-        // is held off it by the flat end's pad allowance. Reported against
-        // a radial held surface, its pad tip is measured radially and less
-        // the radial default flesh, not the flat end's 9.5 mm, which would
-        // read it 8.6 mm nearer than it is.
-        let frame = HandFrame::legacy(1.0);
+        // The pose surface is a flat end and the held surface is radial. The
+        // report must use the radial default flesh, not the 9.5 mm of the
+        // flat end.
+        let frame = test_frame(1.0);
         let mut options = options(0.02, None);
         options.thumb_pose_surface = Some(GripSurface {
             thumb_end_axial: Some(0.01),
@@ -1706,9 +1472,7 @@ mod tests {
             thumb.surface_distance
         );
         assert_eq!(thumb.contact, expected.abs() < CONTACT_BAND);
-        // The solve still took the flat end's allowance: posed on the same
-        // flat end with the radial default as its measured flesh, the
-        // thumb lands elsewhere.
+        // The pose used the allowance of the flat end.
         let mut measured = options.clone();
         measured.thumb_flesh = Some(StationFlesh::uniform(DEFAULT_DIGIT_FLESH));
         let measured = solve_hand_grip_closure_with_frame(&chains_with_thumb(), &measured, frame);
@@ -1725,10 +1489,9 @@ mod tests {
 
     #[test]
     fn an_unreachably_thin_shaft_leaves_the_tip_short() {
-        // A one-micron shaft cannot be gripped by these stubby chains: the
-        // tip holds its closest approach and reports a clear (non-contact)
-        // standoff rather than a fabricated landing.
-        let closure = solve_hand_grip_closure(&chains_with_thumb(), &options(0.0001, None));
+        // The chains cannot get to a shaft of 0.1 mm. The report must show
+        // no contact.
+        let closure = solve(&chains_with_thumb(), &options(0.0001, None));
         let index = closure
             .contacts
             .iter()
@@ -1743,10 +1506,8 @@ mod tests {
 
     #[test]
     fn flesh_offset_seats_the_axis() {
-        // Doubling the finger flesh pushes the reported standoff out by the
-        // same amount: the solver adds the flesh to the surface radius, so a
-        // larger pad rests further from the shaft.
-        let thin = solve_hand_grip_closure(&chains_with_thumb(), &options(0.02, None));
+        // The solver adds the flesh to the surface radius.
+        let thin = solve(&chains_with_thumb(), &options(0.02, None));
         let mut fat_options = options(0.02, None);
         let fat_flesh = StationFlesh::uniform(DEFAULT_DIGIT_FLESH + 0.005);
         fat_options.finger_flesh = Some(FingerFlesh {
@@ -1755,7 +1516,7 @@ mod tests {
             ring: fat_flesh,
             pinky: fat_flesh,
         });
-        let fat = solve_hand_grip_closure(&chains_with_thumb(), &fat_options);
+        let fat = solve(&chains_with_thumb(), &fat_options);
         let thin_index = thin.contacts.iter().find(|c| c.digit == "index").unwrap();
         let fat_index = fat.contacts.iter().find(|c| c.digit == "index").unwrap();
         assert!(
@@ -1768,9 +1529,8 @@ mod tests {
 
     #[test]
     fn each_point_takes_its_station_flesh() {
-        // The solver numbers a chain's points proximal joint 0, intermediate
-        // 1, distal 2, tip 3; the proximal joint is never held, and takes the
-        // intermediate station's flesh if asked.
+        // Points: proximal joint 0, intermediate 1, distal 2, tip 3. Point 0
+        // is not held.
         let flesh = StationFlesh {
             intermediate: 0.010,
             distal: 0.007,
@@ -1792,9 +1552,7 @@ mod tests {
 
     #[test]
     fn unset_flesh_is_the_web_allowance_at_every_station() {
-        // `None` keeps the web's scalar allowances: the same closure as the
-        // uniform stations set explicitly, radial and on a flat end, with
-        // and without the wrap search.
+        // `None` is equal to the uniform default allowances.
         let web = FingerFlesh {
             index: StationFlesh::uniform(DEFAULT_DIGIT_FLESH),
             middle: StationFlesh::uniform(DEFAULT_DIGIT_FLESH),
@@ -1812,8 +1570,8 @@ mod tests {
             set.finger_flesh = Some(web);
             set.thumb_flesh = Some(StationFlesh::uniform(thumb));
             assert_eq!(
-                solve_hand_grip_closure(&chains_with_thumb(), &unset),
-                solve_hand_grip_closure(&chains_with_thumb(), &set)
+                solve(&chains_with_thumb(), &unset),
+                solve(&chains_with_thumb(), &set)
             );
         }
     }
@@ -1822,9 +1580,7 @@ mod tests {
     fn segment_clearance_by_hand() {
         let z = [0.0, 0.0, 1.0];
         let origin = [0.0; 3];
-        // Parallel to the axis 0.03 m out: the radial distance is 0.03 all
-        // along, so the least clearance is at the fuller end:
-        // 0.03 − 0.02 − 0.008 = 0.002.
+        // Parallel to the axis at 0.03 m: 0.03 − 0.02 − 0.008 = 0.002.
         let along = segment_clearance(
             [0.03, 0.0, 0.0],
             [0.03, 0.0, 0.05],
@@ -1835,10 +1591,8 @@ mod tests {
             0.008,
         );
         assert!((along - 0.002).abs() < 1e-15, "{along}");
-        // Radially outward from 0.025 to 0.035 m: the clearance is
-        // 0.025 + 0.01t − 0.02 − (0.002 + 0.006t) = 0.003 + 0.004t, least at
-        // the start (0.003); with the flesh rising to 0.014 instead it is
-        // 0.003 − 0.002t, least at the end (0.001).
+        // Radially outward from 0.025 to 0.035 m: 0.003 + 0.004t, minimum
+        // 0.003. With an end flesh of 0.014: 0.003 − 0.002t, minimum 0.001.
         let outward = segment_clearance(
             [0.025, 0.0, 0.0],
             [0.035, 0.0, 0.0],
@@ -1859,8 +1613,7 @@ mod tests {
             0.014,
         );
         assert!((steep - 0.001).abs() < 1e-15, "{steep}");
-        // Across the axis at 0.03 m with equal flesh: the closest point,
-        // 0.03 − 0.02 − 0.005 = 0.005.
+        // Across the axis at 0.03 m: 0.03 − 0.02 − 0.005 = 0.005.
         let across = segment_clearance(
             [0.03, -0.01, 0.0],
             [0.03, 0.01, 0.0],
@@ -1875,10 +1628,8 @@ mod tests {
 
     #[test]
     fn segment_clearance_is_the_least_over_the_segment() {
-        // Against a dense sample of the segment (2^16 intervals): the exact
-        // minimum is never above a sample, and no sample is more than
-        // 1e-6 m above it (the clearance changes by at most ~0.1 m per unit
-        // of t here, so a sample interval moves it by under 2e-6 m).
+        // The exact minimum is not above a sample of 2^16 intervals, and not
+        // more than 1e-6 m below the lowest sample.
         let axis = normalize([0.2, -0.3, 0.9]);
         let centre = [0.01, 0.02, -0.01];
         let cases = [
@@ -1909,16 +1660,15 @@ mod tests {
 
     #[test]
     fn thumb_end_press_uses_the_pad_allowance() {
-        // With a flat handle end the thumb presses axially; its report is an
-        // axial distance and the radial pad flesh does not apply.
-        let closure = solve_hand_grip_closure(&chains_with_thumb(), &options(0.02, Some(0.01)));
+        // The report for a flat handle end is an axial distance.
+        let closure = solve(&chains_with_thumb(), &options(0.02, Some(0.01)));
         let thumb = closure
             .contacts
             .iter()
             .find(|c| c.digit == "thumb")
             .unwrap();
         assert!(thumb.surface_distance.is_finite());
-        // The thumb root is the only opposed helper.
+        // Only the thumb root has an opposition.
         let root = closure
             .poses
             .iter()
@@ -1929,14 +1679,11 @@ mod tests {
 
     #[test]
     fn wrap_mode_never_reports_beyond_the_penetration_bound() {
-        // When the final-enclosure search finds a bounded pose it emits a
-        // segment report and that report obeys WRAP_MAX_PENETRATION; when it
-        // does not (this stub geometry cannot reach), it falls back to the
-        // sequential solver with no segment report. Both are honest — what
-        // must never happen is a segment report outside the bound.
+        // If the enclosure search finds no pose, the sequential solver runs
+        // and gives no segment report.
         let mut wrap_options = options(0.02, None);
         wrap_options.wrap_finger_stages = true;
-        let closure = solve_hand_grip_closure(&chains_with_thumb(), &wrap_options);
+        let closure = solve(&chains_with_thumb(), &wrap_options);
         for contact in closure.contacts.iter().filter(|c| c.digit != "thumb") {
             if let Some(segment) = contact.segment_surface_distance {
                 assert!(
@@ -1950,13 +1697,12 @@ mod tests {
 
     #[test]
     fn closure_is_deterministic() {
-        let first = solve_hand_grip_closure(&chains_with_thumb(), &options(0.023, Some(0.04)));
-        let second = solve_hand_grip_closure(&chains_with_thumb(), &options(0.023, Some(0.04)));
+        let first = solve(&chains_with_thumb(), &options(0.023, Some(0.04)));
+        let second = solve(&chains_with_thumb(), &options(0.023, Some(0.04)));
         assert_eq!(first, second);
     }
 
-    /// A square outline of half-side `half` about the axis at `axial`, its
-    /// edges run counter-clockwise so the outside is on their right.
+    /// A square outline with the half-side `half`, counter-clockwise.
     fn square(axial: f64, half: f64) -> GripSection {
         let corners = [[half, -half], [half, half], [-half, half], [-half, -half]];
         GripSection {
@@ -1967,8 +1713,7 @@ mod tests {
         }
     }
 
-    /// A regular `sides`-gon of corner radius `radius` at `axial`, run
-    /// counter-clockwise.
+    /// A regular polygon with the corner radius `radius`, counter-clockwise.
     fn polygon(axial: f64, radius: f64, sides: u32) -> GripSection {
         let corner = |at: u32| {
             let angle = std::f64::consts::TAU * f64::from(at) / f64::from(sides);
@@ -1982,10 +1727,7 @@ mod tests {
 
     #[test]
     fn a_section_is_signed_from_its_outside() {
-        // A 20 mm square about the axis: 10 mm deep at the axis, 5 mm off
-        // 15 mm out across a side, √(5² + 5²) = 7.0711 mm off its corner,
-        // 1 mm deep 9 mm out, and 1 mm deep at (9, 9), where two sides are
-        // equally near.
+        // A 20 mm square. At (9, 9) two sides are at the same distance.
         let section = square(0.0, 0.01);
         for (point, expected) in [
             ([0.0, 0.0], -0.01),
@@ -2013,18 +1755,16 @@ mod tests {
             thumb_end_axial: None,
         };
         for (axial, across, expected) in [
-            // Halfway, 12 mm out: 2 mm off the small square, 8 mm into the
-            // large one, so 2 + 0.5 × (−8 − 2) = −3 mm.
+            // Halfway, 12 mm out: 2 + 0.5 × (−8 − 2) = −3 mm.
             (0.005, [0.012, 0.0], -0.003),
-            // 3 mm past the large square's cap and 4 mm out from its side:
-            // 5 mm off its rim.
+            // 3 mm after the cap and 4 mm out from its side: 5 mm.
             (0.013, [0.024, 0.0], 0.005),
-            // 3 mm past it on the axis: 3 mm off its face.
+            // 3 mm after the cap, on the axis.
             (0.013, [0.0, 0.0], 0.003),
-            // 2 mm before the small square, on the axis: 2 mm off.
+            // 2 mm before the small square, on the axis.
             (-0.002, [0.0, 0.0], 0.002),
-            // 1 mm short of the cap on the axis: −10 + 0.9 × (−20 + 10) =
-            // −19 mm from the sides, but only 1 mm from the cap.
+            // 1 mm before the cap, on the axis: −19 mm from the sides, 1 mm
+            // from the cap.
             (0.009, [0.0, 0.0], -0.001),
         ] {
             let clearance = surface.clearance_at(axial, across);
@@ -2037,19 +1777,18 @@ mod tests {
 
     #[test]
     fn a_profile_runs_linearly_between_stations_and_ends_in_flat_caps() {
-        // 10 mm radius at −10 mm, 20 mm at +10 mm.
+        // A radius of 10 mm at −10 mm and of 20 mm at +10 mm.
         let surface = GripSurface {
             radius: 0.015,
             shape: GripShape::revolution(vec![[-0.01, 0.01], [0.01, 0.02]]).expect("two stations"),
             thumb_end_axial: None,
         };
         for (axial, radial, expected) in [
-            // 15 mm radius halfway: 17 mm out is 2 mm off.
+            // The radius is 15 mm halfway.
             (0.0, 0.017, 0.002),
-            // 3 mm past the top and 4 mm out from its rim: 5 mm.
+            // 3 mm after the top and 4 mm out from its rim: 5 mm.
             (0.013, 0.024, 0.005),
-            // 0.5 mm above the bottom cap, on the axis: the side is 10.25
-            // mm away, the cap 0.5 mm.
+            // 0.5 mm above the bottom cap, on the axis.
             (-0.0095, 0.0, -0.0005),
         ] {
             let clearance = surface.clearance_at(axial, [radial, 0.0]);
@@ -2066,8 +1805,6 @@ mod tests {
 
     #[test]
     fn a_profile_needs_two_stations() {
-        // One station has no length to interpolate along: it is refused when
-        // built and when read, naming the shape, and two are taken.
         for count in [0, 1] {
             let refused = GripShape::revolution(vec![[0.0, 0.01]; count]);
             assert_eq!(
@@ -2105,12 +1842,9 @@ mod tests {
 
     #[test]
     fn a_round_measured_shape_closes_as_its_cylinder() {
-        // A 20 mm profile and a 256-gon of the same radius, both stationed
-        // every millimetre well past the hand, close the stub hand as the
-        // cylinder does. The polygon's sides lie 20 × (1 − cos(π/256)) =
-        // 0.0015 mm inside the circle, and a phalanx is sampled where the
-        // cylinder's is exact, so the angles agree within a milliradian and
-        // the reported distances within 0.01 mm.
+        // The sides of the 256-sided polygon are 20 × (1 − cos(π/256)) =
+        // 0.0015 mm inside the circle. Thus the angles agree to 1 mrad and
+        // the distances to 0.01 mm.
         let stations: Vec<f64> = (-100..=100).map(|at| f64::from(at) * 0.001).collect();
         let profile = GripShape::revolution(stations.iter().map(|&axial| [axial, 0.02]).collect())
             .expect("stations");
@@ -2124,11 +1858,11 @@ mod tests {
         for wrap in [false, true] {
             let mut cylinder = options(0.02, None);
             cylinder.wrap_finger_stages = wrap;
-            let reference = solve_hand_grip_closure(&chains_with_thumb(), &cylinder);
+            let reference = solve(&chains_with_thumb(), &cylinder);
             for shape in [&profile, &sections] {
                 let mut measured = cylinder.clone();
                 measured.surface.shape = shape.clone();
-                let closure = solve_hand_grip_closure(&chains_with_thumb(), &measured);
+                let closure = solve(&chains_with_thumb(), &measured);
                 for (got, want) in closure.poses.iter().zip(&reference.poses) {
                     assert!(
                         (got.flex - want.flex).abs() < 1e-3,

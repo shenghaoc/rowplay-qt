@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Local workout cache boundary (native-only offline capability; the web app
-//! is stateless).
-//!
-//! [`SqliteWorkoutCache`] is the production implementation (Phase 3);
-//! [`InMemoryWorkoutCache`] and [`FailingWorkoutCache`] stay for tests and demo
-//! mode. [`FallbackWorkoutCache`] stands in for a database that could not be
-//! opened at start-up.
+//! The local workout cache boundary. [`SqliteWorkoutCache`] is the production
+//! implementation.
 
 pub mod fallback;
 pub mod sqlite;
@@ -18,47 +13,44 @@ use std::sync::Mutex;
 
 use rowplay_core::models::{Workout, WorkoutDetail};
 
-/// Cache failures. Messages must never contain workout payloads.
+/// Cache failures. A message must not contain workout data.
 #[derive(Debug, Clone, thiserror::Error, PartialEq, Eq)]
 pub enum CacheError {
-    /// The store could not be opened.
+    /// The store did not open.
     #[error("cache could not be opened: {0}")]
     Open(String),
-    /// Schema migration failed.
-    #[error("cache migration failed: {0}")]
-    Migration(String),
+    /// The schema creation failed.
+    #[error("cache schema creation failed: {0}")]
+    Schema(String),
     /// A query failed.
     #[error("cache query failed: {0}")]
     Query(String),
-    /// A stored row could not be decoded.
+    /// A stored row did not decode.
     #[error("cache row {id} could not be decoded")]
     Decode {
-        /// Workout id of the undecodable row.
+        /// Workout id.
         id: i64,
     },
-    /// A row could not be encoded for storage.
+    /// A row did not encode.
     #[error("cache row {id} could not be encoded")]
     Encode {
-        /// Workout id of the unencodable row.
+        /// Workout id.
         id: i64,
     },
 }
 
-/// The stamp a workout summary reports for change detection.
-///
-/// The Concept2 list payload has no explicit `updated_at`, so an incremental
-/// sync treats `date` plus the optional `date_utc` instant as the identity
-/// stamp: when both match the cached row, the detail is still current.
+/// The identity of a workout summary for change detection: `date` and the
+/// optional `date_utc`. The Concept2 list payload has no `updated_at`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SummaryStamp {
-    /// Logbook wall-clock date string (`YYYY-MM-DD HH:MM:SS`).
+    /// Logbook date (`YYYY-MM-DD HH:MM:SS`).
     pub date: String,
-    /// Concept2 `date_utc`, when the summary carried it.
+    /// Concept2 `date_utc`, if present.
     pub date_utc: Option<String>,
 }
 
 impl SummaryStamp {
-    /// The stamp reported by `workout`.
+    /// Returns the stamp of `workout`.
     #[must_use]
     pub fn of(workout: &Workout) -> Self {
         SummaryStamp {
@@ -67,36 +59,28 @@ impl SummaryStamp {
         }
     }
 
-    /// Whether `workout` reports this same stamp.
+    /// Returns `true` if `workout` has this stamp.
     #[must_use]
     pub fn matches(&self, workout: &Workout) -> bool {
         self.date == workout.date && self.date_utc == workout.date_utc
     }
 }
 
-/// Persistent store of workout details, keyed by Concept2 result id.
+/// A persistent store of workout details, by Concept2 result id.
 pub trait WorkoutCache: Send + Sync {
-    /// Create or upgrade the schema. Idempotent.
-    fn migrate(&self) -> Result<(), CacheError>;
-    /// Every cached summary, newest first.
+    /// Creates the schema. Idempotent.
+    fn create_schema(&self) -> Result<(), CacheError>;
+    /// Returns all summaries, newest first.
     fn list_workouts(&self) -> Result<Vec<Workout>, CacheError>;
-    /// Details for the requested ids; ids without a row are simply absent.
+    /// Returns the details for `ids`. Absent ids are not in the map.
     fn details(&self, ids: &[i64]) -> Result<BTreeMap<i64, WorkoutDetail>, CacheError>;
-    /// Insert or replace details; returns how many rows were written.
+    /// Inserts or replaces details. Returns the row count.
     fn save_details(&self, details: &[WorkoutDetail]) -> Result<usize, CacheError>;
-    /// Remove every row and reset the sync checkpoint
-    /// ([`Self::is_fully_synced`]): the sign-out's delete
-    /// ([`crate::account`]). Returns how many rows were removed.
-    ///
-    /// All or nothing: a store with transactions removes the rows and resets
-    /// the checkpoint in one, so a failure leaves both as they were.
+    /// Removes all rows and resets the sync checkpoint, in one transaction if
+    /// the store has transactions. Returns the number of removed rows.
     fn clear(&self) -> Result<usize, CacheError>;
-    /// Identity stamps for every cached row, keyed by result id.
-    ///
-    /// An incremental sync skips the detail fetch for an id whose stamp still
-    /// matches the summary the Logbook reports, so this is the change-detection
-    /// query. The default derives it from [`Self::list_workouts`]; stores with
-    /// a cheaper path (a stamp-only column read) may override it.
+    /// Returns the stamp of each row, by result id. A store can override the
+    /// default with a faster query.
     fn summary_stamps(&self) -> Result<BTreeMap<i64, SummaryStamp>, CacheError> {
         Ok(self
             .list_workouts()?
@@ -104,31 +88,26 @@ pub trait WorkoutCache: Send + Sync {
             .map(|workout| (workout.id, SummaryStamp::of(workout)))
             .collect())
     }
-    /// Whether the last sync walked every summary page with no failures and no
-    /// cancellation.
+    /// Returns `true` if the last sync read all summary pages without a
+    /// failure or a cancellation.
     ///
-    /// The incremental early page stop is only sound while this holds: a first
-    /// sync that was cancelled (or hit failures) leaves the newest page cached
-    /// and older ones missing, and stopping at page 1 would then strand those
-    /// older workouts forever. It is persisted rather than kept in memory so a
-    /// cancelled-then-restarted app still pages all the way to the end.
+    /// Only then can an incremental sync stop at an early page. The store
+    /// persists the flag.
     fn is_fully_synced(&self) -> Result<bool, CacheError>;
-    /// Sets or clears the checkpoint (see [`Self::is_fully_synced`]). A sync
-    /// clears it before its first request and sets it at the end of a clean
-    /// run.
+    /// Sets or clears the checkpoint ([`Self::is_fully_synced`]).
     fn set_fully_synced(&self, fully_synced: bool) -> Result<(), CacheError>;
 }
 
-/// Process-local cache for tests and demo mode.
+/// An in-memory cache for tests and demo mode.
 #[derive(Debug, Default)]
 pub struct InMemoryWorkoutCache {
     rows: Mutex<BTreeMap<i64, WorkoutDetail>>,
-    migrated: Mutex<bool>,
+    schema_created: Mutex<bool>,
     fully_synced: Mutex<bool>,
 }
 
 impl InMemoryWorkoutCache {
-    /// A cache pre-populated with `details`.
+    /// Makes a cache that contains `details`.
     #[must_use]
     pub fn with_details(details: &[WorkoutDetail]) -> Self {
         let cache = Self::default();
@@ -138,16 +117,16 @@ impl InMemoryWorkoutCache {
         cache
     }
 
-    /// Whether `migrate` has been called.
+    /// Returns `true` after a call to `create_schema`.
     #[must_use]
-    pub fn is_migrated(&self) -> bool {
-        *self.migrated.lock().expect("cache lock")
+    pub fn has_schema(&self) -> bool {
+        *self.schema_created.lock().expect("cache lock")
     }
 }
 
 impl WorkoutCache for InMemoryWorkoutCache {
-    fn migrate(&self) -> Result<(), CacheError> {
-        *self.migrated.lock().expect("cache lock") = true;
+    fn create_schema(&self) -> Result<(), CacheError> {
+        *self.schema_created.lock().expect("cache lock") = true;
         Ok(())
     }
 
@@ -195,16 +174,15 @@ impl WorkoutCache for InMemoryWorkoutCache {
     }
 }
 
-/// A cache whose every operation fails with the configured error (Studio
-/// `ThrowingWorkoutCache`), for verifying that failures propagate.
+/// A cache in which each operation fails with `error`.
 #[derive(Debug, Clone)]
 pub struct FailingWorkoutCache {
-    /// Error returned by every call.
+    /// The error.
     pub error: CacheError,
 }
 
 impl WorkoutCache for FailingWorkoutCache {
-    fn migrate(&self) -> Result<(), CacheError> {
+    fn create_schema(&self) -> Result<(), CacheError> {
         Err(self.error.clone())
     }
 
@@ -241,8 +219,8 @@ mod tests {
     #[test]
     fn round_trips_details_newest_first() {
         let cache = InMemoryWorkoutCache::default();
-        cache.migrate().unwrap();
-        assert!(cache.is_migrated());
+        cache.create_schema().unwrap();
+        assert!(cache.has_schema());
         assert!(cache.list_workouts().unwrap().is_empty());
         let details = demo_details();
         assert_eq!(cache.save_details(&details).unwrap(), details.len());
@@ -296,7 +274,6 @@ mod tests {
         assert!(stamps[&1001].matches(&edited.workout));
         assert_eq!(stamps[&1001], SummaryStamp::of(&edited.workout));
 
-        // A changed logbook date (or a changed UTC instant) invalidates it.
         edited.workout.date = "2027-01-01 00:00:00".to_owned();
         assert!(!stamps[&1001].matches(&edited.workout));
         edited.workout.date = "2024-01-01 00:00:00".to_owned();
@@ -307,11 +284,9 @@ mod tests {
     #[test]
     fn the_fully_synced_flag_defaults_to_false_and_round_trips() {
         let cache = InMemoryWorkoutCache::default();
-        // A cache that has never completed a sync is not known to be current.
         assert!(!cache.is_fully_synced().unwrap());
         cache.set_fully_synced(true).unwrap();
         assert!(cache.is_fully_synced().unwrap());
-        // An interrupted run clears it again.
         cache.set_fully_synced(false).unwrap();
         assert!(!cache.is_fully_synced().unwrap());
     }
@@ -321,7 +296,10 @@ mod tests {
         let cache = FailingWorkoutCache {
             error: CacheError::Open("disk full".into()),
         };
-        assert_eq!(cache.migrate(), Err(CacheError::Open("disk full".into())));
+        assert_eq!(
+            cache.create_schema(),
+            Err(CacheError::Open("disk full".into()))
+        );
         assert!(cache.list_workouts().is_err());
         assert!(cache.details(&[1]).is_err());
         assert!(cache.save_details(&[]).is_err());
