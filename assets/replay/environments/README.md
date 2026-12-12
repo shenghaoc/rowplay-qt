@@ -23,7 +23,7 @@ the sets of each sport and tier.
 | --- | --- | --- |
 | RowErg | `aerial-grass-rock`, `forrest-ground-01`, `dry-river-pebbles`, `leafy-grass`, `forest-leaves-04`, `bark-brown-01`, `brown-planks-03`, `cobblestone-floor-03` | the same eight |
 | SkiErg | `snow-02`, `rock-01`, `bark-brown-01`, `forest-leaves-04` | the same four and `brown-planks-03` |
-| BikeErg | `brushed-concrete-2`, `concrete-floor-painted`, `brown-planks-03`, `wood-floor` | the same four |
+| BikeErg | `brushed-concrete-2`, `concrete-floor-painted`, `brown-planks-03` | the same three |
 
 If a tier budget changes, change this table in the same commit.
 
@@ -35,10 +35,9 @@ The surface column gives the use of the set in the web venue builder.
 | --- | --- | --- | --- | --- |
 | `snow-02` | [Snow 02](https://polyhaven.com/a/snow_02) | Rob Tuytel | 2026-07-25 | SkiErg piste |
 | `rock-01` | [Rock 01](https://polyhaven.com/a/rock_01) | Rob Tuytel | 2026-07-26 | SkiErg rock shoulder |
-| `wood-floor` | [Wood Floor](https://polyhaven.com/a/wood_floor) | Dimitrios Savva | 2026-07-26 | BikeErg track surface |
 | `aerial-grass-rock` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | Rob Tuytel | 2026-07-25 | RowErg grass banks and island lawn |
 | `forrest-ground-01` | [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel | 2026-07-25 | RowErg earth banks and island ground |
-| `brown-planks-03` | [Brown Planks 03](https://polyhaven.com/a/brown_planks_03) | Rob Tuytel | 2026-07-25 | RowErg decks and pavilions, BikeErg safety boards, SkiErg terrace (Ultra) |
+| `brown-planks-03` | [Brown Planks 03](https://polyhaven.com/a/brown_planks_03) | Rob Tuytel | 2026-07-25 | RowErg decks and pavilions, BikeErg track and safety boards, SkiErg terrace (Ultra) |
 | `bark-brown-01` | [Bark Brown 01](https://polyhaven.com/a/bark_brown_01) | Rob Tuytel | 2026-07-25 | RowErg and SkiErg pine trunks |
 | `forest-leaves-04` | [Forest Leaves 04](https://polyhaven.com/a/forest_leaves_04) | Rob Tuytel | 2026-07-25 | RowErg and SkiErg tree canopies, RowErg wooded shore |
 | `leafy-grass` | [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni | 2026-07-25 | RowErg reed beds and shore grass |
@@ -63,9 +62,6 @@ Poly Haven.
 | `rock-01/rock-01-diffuse-512.jpg` | `1ee06fb1752c9eab2b21d7e89e7912efd5981b923e72a6e30f5ce4c3e3bc5898` | `5897cd4496982b03cad0c3e2358486c0` |
 | `rock-01/rock-01-roughness-512.jpg` | `511ba59e965cdc61ee16d30cfc5b5e19cec2e99986945cc48cad0e14767766d0` | `d524d822733ce9958a74ef89285ca99b` |
 | `rock-01/rock-01-normal-gl-512.jpg` | `6025fd703dd261b8edcbb39b21223a850f291b1b8e7564f80d7037b48160b087` | `d5a1d0797aaeb1ac3520504911058903` |
-| `wood-floor/wood-floor-diffuse-512.jpg` | `763103fd5fb60cc18b1f3764bff98fbb666ab0c74512ec90f8f12626f59cb50e` | `b7e927d2bf2f8f103820ff3890c8407c` |
-| `wood-floor/wood-floor-roughness-512.jpg` | `6a639e0d23c6133df3a7906a8aa0ebdadfe9dba0472221dc21d7dc16fe2bcdc4` | `36146634f1dbd1bc30cd071857584c10` |
-| `wood-floor/wood-floor-normal-gl-512.jpg` | `0096fb6be668196d968459efd93cd482e16a6f62fd8b86807346930fb6a58613` | `620f174d2c09b579c5d02d37b2106668` |
 | `aerial-grass-rock/aerial-grass-rock-diffuse-512.jpg` | `0ba2f50ac5472ea90f9a7110ae8805402592997e0f0c6e5f0ac33c8f3a3e2e34` | `e920ce36afd0abff000b8366d3d768d3` |
 | `aerial-grass-rock/aerial-grass-rock-roughness-512.jpg` | `dc7c447546f9b9439b57d1a1ee730f6785c1d6189891ae2d9211949982f4e8fb` | `f78c5cdc565f990299ae7c5a81f68cf7` |
 | `aerial-grass-rock/aerial-grass-rock-normal-gl-512.jpg` | `7186ea4554c8a657869af2e5441503126b1060d4008798c2526bf229d58af653` | `c8aa4c4f09b113cc7edef89ddeaccad9` |

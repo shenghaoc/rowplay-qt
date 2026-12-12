@@ -274,9 +274,6 @@ derivatives of Poly Haven 1K JPEG files, CC0-1.0. Each row gives the creator.
 | `assets/replay/environments/snow-02/snow-diffuse-512.jpg` | rowplay | `static/replay-assets/environments/snow-02/snow-diffuse-512.jpg` | `011e8303b66b` | `0ae627f87a222d82dfe2f311ef1ba427432fdc58268d4cbcfbbff7764f4f6492` | CC0-1.0 (Poly Haven Snow 02, Rob Tuytel) (62514 B) |
 | `assets/replay/environments/snow-02/snow-normal-gl-512.jpg` | rowplay | `static/replay-assets/environments/snow-02/snow-normal-gl-512.jpg` | `011e8303b66b` | `5bc9092efa6c2d73cd6b0f04c9ed790b4c3beeed4400938911eb405918a5cc0e` | CC0-1.0 (Poly Haven Snow 02, Rob Tuytel) (156254 B) |
 | `assets/replay/environments/snow-02/snow-roughness-512.jpg` | rowplay | `static/replay-assets/environments/snow-02/snow-roughness-512.jpg` | `011e8303b66b` | `507717de6130d18c2c057ffbc4ae1575a32a5ea26e338deff6827032c4d5399f` | CC0-1.0 (Poly Haven Snow 02, Rob Tuytel) (42246 B) |
-| `assets/replay/environments/wood-floor/wood-floor-diffuse-512.jpg` | rowplay | `static/replay-assets/environments/wood-floor/wood-floor-diffuse-512.jpg` | `011e8303b66b` | `763103fd5fb60cc18b1f3764bff98fbb666ab0c74512ec90f8f12626f59cb50e` | CC0-1.0 (Poly Haven Wood Floor, Dimitrios Savva) (74574 B) |
-| `assets/replay/environments/wood-floor/wood-floor-normal-gl-512.jpg` | rowplay | `static/replay-assets/environments/wood-floor/wood-floor-normal-gl-512.jpg` | `011e8303b66b` | `0096fb6be668196d968459efd93cd482e16a6f62fd8b86807346930fb6a58613` | CC0-1.0 (Poly Haven Wood Floor, Dimitrios Savva) (26004 B) |
-| `assets/replay/environments/wood-floor/wood-floor-roughness-512.jpg` | rowplay | `static/replay-assets/environments/wood-floor/wood-floor-roughness-512.jpg` | `011e8303b66b` | `6a639e0d23c6133df3a7906a8aa0ebdadfe9dba0472221dc21d7dc16fe2bcdc4` | CC0-1.0 (Poly Haven Wood Floor, Dimitrios Savva) (66641 B) |
 
 ## Baked venues (vendored)
 

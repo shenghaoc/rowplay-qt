@@ -82,6 +82,7 @@ pub(crate) struct ReplayBackend {
     scheme_dark: bool,
     sky_sun: String,
     ground_color: String,
+    track_colors: serde_json::Value,
     live_paint: String,
     ghost_paint: String,
     // The key light, in m.
@@ -291,6 +292,7 @@ impl Default for ReplayBackend {
             scheme_dark: false,
             sky_sun: String::new(),
             ground_color: String::new(),
+            track_colors: serde_json::Value::Null,
             live_paint: String::new(),
             ghost_paint: String::new(),
             sun_offset: Vec::new(),
@@ -553,6 +555,12 @@ impl ReplayBackend {
     qproperty!(
         "groundColor",
         Member = ground_color,
+        Notify = replay_changed
+    );
+    // The paint of the BikeErg track (BikeCourse.qml).
+    qproperty!(
+        "trackColors",
+        Member = track_colors,
         Notify = replay_changed
     );
     qproperty!("livePaint", Member = live_paint, Notify = replay_changed);
@@ -1107,6 +1115,7 @@ impl ReplayBackend {
             .sun
             .clone_into(&mut self.sky_sun);
         palette::ground_color(self.sport(), self.scheme_dark).clone_into(&mut self.ground_color);
+        self.track_colors = palette::track_colors(self.scheme_dark);
         palette::live_paint(self.scheme_dark).clone_into(&mut self.live_paint);
         palette::ghost_paint(self.scheme_dark).clone_into(&mut self.ghost_paint);
         palette::foam(self.scheme_dark).clone_into(&mut self.foam_color);

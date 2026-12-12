@@ -66,6 +66,7 @@ impl RenderQuality {
                 spray_particle_capacity: 0,
                 spray_droplets_per_side_per_catch: 0,
                 buoys_per_ring: 12,
+                track_dash_count: 18,
                 target_frame_rate: 30,
             },
             RenderQuality::Medium => QualityBudgets {
@@ -75,6 +76,7 @@ impl RenderQuality {
                 spray_particle_capacity: 64,
                 spray_droplets_per_side_per_catch: 7,
                 buoys_per_ring: 18,
+                track_dash_count: 24,
                 target_frame_rate: 60,
             },
             RenderQuality::High => QualityBudgets {
@@ -84,6 +86,7 @@ impl RenderQuality {
                 spray_particle_capacity: 80,
                 spray_droplets_per_side_per_catch: 8,
                 buoys_per_ring: 22,
+                track_dash_count: 30,
                 target_frame_rate: 60,
             },
             RenderQuality::Ultra => QualityBudgets {
@@ -93,6 +96,7 @@ impl RenderQuality {
                 spray_particle_capacity: 112,
                 spray_droplets_per_side_per_catch: 10,
                 buoys_per_ring: 28,
+                track_dash_count: 36,
                 target_frame_rate: 60,
             },
         }
@@ -114,6 +118,8 @@ pub struct QualityBudgets {
     pub spray_droplets_per_side_per_catch: u8,
     /// The course buoys in each ring.
     pub buoys_per_ring: u16,
+    /// The lane dashes around the BikeErg track.
+    pub track_dash_count: u16,
     /// 30 for `Low`, 60 for the other tiers.
     pub target_frame_rate: u8,
 }
@@ -183,6 +189,20 @@ mod tests {
             ),
             (144, 96, 52, 112, 10, 28, 60)
         );
+    }
+
+    /// The web's lane dashes per `environmentDetail` (`renderer3d.ts`,
+    /// `addBikeCourseDetails`).
+    #[test]
+    fn track_dashes_match_the_web() {
+        let counts = [
+            RenderQuality::Low,
+            RenderQuality::Medium,
+            RenderQuality::High,
+            RenderQuality::Ultra,
+        ]
+        .map(|quality| quality.budgets().track_dash_count);
+        assert_eq!(counts, [18, 24, 30, 36]);
     }
 
     #[test]
