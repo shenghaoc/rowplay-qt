@@ -10,3 +10,4 @@ RowingLandMaterial 1.0 RowingLandMaterial.qml
 RowingCourse 1.0 RowingCourse.qml
 RowingEnvironment 1.0 RowingEnvironment.qml
 RowingDressing 1.0 RowingDressing.qml
+BikeCourse 1.0 BikeCourse.qml

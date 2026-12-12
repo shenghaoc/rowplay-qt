@@ -116,6 +116,7 @@ equivalent.
 | `crates/rowplay-viewmodel/src/replay/anchors.rs` | `static/replay-assets/README.md`, `renderer3dAssets.ts` (`setReplayAssetTemplateAnchor`) | `ReplayAssetCatalog.swift` | |
 | `crates/rowplay-viewmodel/src/replay/camera.rs` | `renderer3d.ts` (`CAMERA_RIGS`, `BASE_CAMERA_FOV`, `SPEED_CAMERA_FOV_GAIN`) | `ReplayCamera.swift`, `ReplayCameraController.swift` | `mirror_view` has no source. |
 | `crates/rowplay-viewmodel/src/replay/course.rs` | `renderer3d.ts` (`placeAvatar`, `SPORT_PROFILES`), `renderer3dAvatarKit.ts` | — | Loop radii 30 m and 26 m. |
+| `crates/rowplay-viewmodel/src/replay/velodrome.rs`, `qml/RowPlay/Replay/BikeCourse.qml` | `renderer3d.ts` (`makeLaneGeometry`, `addBikeCourseDetails`) | — | The markings follow UCI Regulations Part 3, Arts. 3.6.070 to 3.6.084, not the web. |
 | `crates/rowplay-viewmodel/src/replay/equipment.rs` | `renderer3dRowAvatar.ts`, `renderer3dSkiAvatar.ts`, `renderer3dBikeAvatar.ts` | `ReplayRowerRig.swift` | Quaternions for QML. |
 | `crates/rowplay-viewmodel/src/replay/pose.rs` | `rowRig.ts`, `bikeRig.js` | `ReplayRigPose.swift` | Contact targets. |
 | `crates/rowplay-viewmodel/src/replay/body.rs` | `renderer3dRowAvatar.ts` (`placeUpperBody`, `placeArms`), `rowRig.ts` (`solveRowerOarYaw`), `renderer3dBikeAvatar.ts` (`placeBikeTorso`) | `ReplayAthleteRig.swift` | ADR 0022. |
