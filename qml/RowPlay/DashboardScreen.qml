@@ -17,10 +17,7 @@ Pane {
 
     // True when the column has space for two charts side by side. The width
     // comes from the pane, thus a scroll bar cannot change the layout.
-    readonly property bool chartsSideBySide:
-        Theme.widthClass(Window.width) >= Theme.widthLarge
-        && Math.min(width - 2 * pageMargin, Theme.contentMaxWidth)
-           >= 2 * Theme.paneMinWidth + Theme.spacingXxLarge
+    readonly property bool chartsSideBySide: Theme.twoPanesFit(Window.width, width, pageMargin)
 
     ScrollView {
         id: scroll

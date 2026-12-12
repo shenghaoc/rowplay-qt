@@ -522,6 +522,14 @@ QtObject {
              : width < breakpointExtraLarge ? widthLarge : widthExtraLarge
     }
 
+    /// True when two panes fit side by side in a page of `pageWidth` with
+    /// `pageMargin` on each side, in a large or wider window.
+    function twoPanesFit(windowWidth, pageWidth, pageMargin) {
+        return widthClass(windowWidth) >= widthLarge
+            && Math.min(pageWidth - 2 * pageMargin, contentMaxWidth)
+               >= 2 * paneMinWidth + spacingXxLarge
+    }
+
     /// The maximum width of a text column or a form: approximately 90
     /// characters of body text.
     readonly property int readableWidth: px(640)
