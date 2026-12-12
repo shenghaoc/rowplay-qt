@@ -91,6 +91,20 @@ VM. A new worktree always starts with a cold build.
   0.6 GB more for a release build. `git worktree remove <path>` also
   deletes its `target/` directory.
 
+### Test runner
+
+`cargo test` and `cargo nextest run` run the same tests. nextest runs each
+test in its own process. `.config/nextest.toml` has two profiles:
+
+- `local` (`cargo nextest run --profile local`) runs as many tests at a
+  time as the machine has CPUs;
+- `ci` (`cargo nextest run --profile ci`), which CI and the nightly legs
+  use, runs four at a time.
+
+Both mark a test slow at 60 s and end it at 120 s; the gate walk is slow
+at 120 s and ended at 360 s. The config file gives the measured times
+behind these limits. A test that ends this way fails.
+
 ### QML component tests
 
 Qt Quick Test runs each `crates/rowplay-app/tests/quick/tst_*.qml` file
@@ -399,6 +413,8 @@ A reviewer must also reject:
 Fill in the
 [pull request template](.github/pull_request_template.md). Its checklist
 must pass, and each of its sections must have the results.
+CI runs the tests with `cargo nextest run`, which also works locally
+([test runner](#test-runner)).
 
 ### Commits and descriptions
 

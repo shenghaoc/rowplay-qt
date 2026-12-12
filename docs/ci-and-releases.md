@@ -12,6 +12,13 @@ the Qt-free crates on Windows. The ruleset on `main` requires two checks:
 - `Qt-free crates (fmt, clippy, test)`
 - `App (ubuntu-24.04)`
 
+CI and the nightly legs run the tests with `cargo nextest run --profile
+ci` ([test runner](../CONTRIBUTING.md#test-runner)).
+`taiki-e/install-action` installs nextest, and `.config/nextest.toml` sets
+the lowest nextest version, the profiles and the time limits. nextest runs
+no doctests, and the crates have none: each code block in a doc comment is
+`text` or `sh`.
+
 `rust-toolchain.toml` pins the Rust toolchain, and the pin is also the
 MSRV. No job checks a lower Rust version. Change `rust-toolchain.toml`,
 `rust-version` in `Cargo.toml` and the `dtolnay/rust-toolchain` refs of the
