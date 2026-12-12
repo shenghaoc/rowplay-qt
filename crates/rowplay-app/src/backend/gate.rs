@@ -1,39 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The runtime-error gate's step sequence per profile (CONTRIBUTING.md,
-//! "Gate profiles"). `Main.qml` runs one step per gate tick and asks
-//! [`next_step`] which step comes next, so the jumps that make a profile
-//! live here, in one pure function a unit test can enumerate, and not as
-//! scattered assignments in the walk.
+//! The step sequence of the gate walk for each profile (CONTRIBUTING.md).
+//! `Main.qml` runs one step for each gate tick and gets the subsequent step
+//! from [`next_step`], a pure function that a unit test can enumerate.
 //!
-//! Steps that a step itself repeats (the step-529 strip's loop, 78 → 77) and
-//! the bench steps' own sequence stay in `Main.qml`: they are content, the
-//! same in every profile.
+//! The loop of the entry walk (302 → 299) and the sequence of the bench
+//! steps stay in `Main.qml`, because they are the same in each profile.
 
-/// Which walk the gate runs (`ROWPLAY_GATE_PROFILE`).
+/// The walk that the gate runs (`ROWPLAY_GATE_PROFILE`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GateProfile {
-    /// The whole walk (the default).
+    /// The full walk (the default).
     Full,
     /// The shell, the languages, the member check, the syncs and one replay
-    /// load, then the closing steps from 200 on.
+    /// load, then the steps from 200.
     Quick,
-    /// Only what the phase shots, their close-ups and the step-529 strip
-    /// need: start-up, the route to the replay, the rower load, the tier the
-    /// shots are taken at, steps 66–83 and the teardown. CI runs it beside a
-    /// `full` walk with the phase shots off; together they are the full walk
-    /// with the phase shots on.
+    /// The steps for the phase shots and their close-ups: start-up, the route
+    /// to the replay, the rower load, the tier of the shots, steps 66 to 83
+    /// and the teardown. CI runs it with a `full` walk that has the phase
+    /// shots off.
     Captures,
-    /// The replay-entry measurement (issue #67): start-up, then for each
-    /// workout of [`entry_workouts`] select it,
-    /// press Replay, hold for the route's first frames and close it. Read
-    /// with `ROWPLAY_REPLAY_TRACE`; it asserts nothing, so the gate test
-    /// does not run it.
+    /// The measurement of the replay entry. After start-up, for each workout
+    /// of [`entry_workouts`], the walk selects it, presses Replay, holds for
+    /// the first frames and closes the replay. Use it with
+    /// `ROWPLAY_REPLAY_TRACE`. It asserts nothing, thus the gate test does
+    /// not run it.
     Entry,
 }
 
 impl GateProfile {
-    /// The profile an environment value names; anything unknown is the full
-    /// walk (the gate test refuses unknown names before it launches the app).
+    /// Returns the profile for an environment value. An unknown value gives
+    /// the full walk. The gate test refuses unknown names before the launch.
     #[must_use]
     pub fn parse(value: Option<&str>) -> Self {
         match value {
@@ -44,7 +40,7 @@ impl GateProfile {
         }
     }
 
-    /// The name the walk logs (`gate profile: …`).
+    /// Returns the name that the walk logs (`gate profile: …`).
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -56,8 +52,8 @@ impl GateProfile {
     }
 }
 
-/// The demo workout the entry walk opens for a sport name: the gate's own
-/// rower (1001), SkiErg (1003) and BikeErg (1004) workouts.
+/// Returns the demo workout that the entry walk opens for a sport name:
+/// rower 1001, SkiErg 1003 and BikeErg 1004.
 fn entry_workout(sport: &str) -> Option<i32> {
     match sport {
         "row" => Some(1001),
@@ -67,10 +63,10 @@ fn entry_workout(sport: &str) -> Option<i32> {
     }
 }
 
-/// The workouts the entry walk opens, in order, from `ROWPLAY_GATE_ENTRY`'s
-/// comma-separated sport names (`row`, `ski`, `bike`). The default enters
-/// each sport once and the rower again, which then has every cache of the
-/// process warm. Unknown names are skipped (the tool checks them first).
+/// Returns the workouts that the entry walk opens, in order, from the sport
+/// names in `ROWPLAY_GATE_ENTRY` (`row`, `ski`, `bike`, with commas). The
+/// default opens each sport and then the rower again, with warm caches. The
+/// function ignores unknown names.
 #[must_use]
 pub fn entry_workouts(value: Option<&str>) -> Vec<i32> {
     value
@@ -80,25 +76,25 @@ pub fn entry_workouts(value: Option<&str>) -> Vec<i32> {
         .collect()
 }
 
-/// The walk's switches that change its sequence.
+/// The switches that change the sequence of the walk.
 #[derive(Clone, Copy, Debug)]
 pub struct GateWalk {
     pub profile: GateProfile,
-    /// `ROWPLAY_PHASE_SHOTS`: steps 66–83 (phase shots and the strip).
+    /// `ROWPLAY_PHASE_SHOTS`: steps 66 to 83 (the phase shots).
     pub phase_shots: bool,
     /// `ROWPLAY_REPLAY_BENCH`: the bench from step 85.
     pub bench: bool,
 }
 
-/// The water walk (Blender Phase 7): the rower and a rival played into the
-/// drive and paused for `water-row-middrive`, the check that the paused
-/// replay then stops presenting frames, and the capture's twin without the
-/// particles; then the skier, paused just after a pole plant for
-/// `water-ski-plant`. It follows the tier cycle (65) in the full walk, and
-/// the walk rejoins its sequence at 66.
+/// The water steps, which the full walk does between steps 65 and 66:
+///
+/// - the rower and a rival, paused in the drive for `water-row-middrive`;
+/// - the check that the paused replay presents no more frames;
+/// - the same capture without the particles;
+/// - the skier, paused after a pole plant for `water-ski-plant`.
 pub const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=114;
 
-/// The step after `step`, or `None` when the walk quits.
+/// Returns the step after `step`, or `None` when the walk quits.
 #[must_use]
 pub fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
     if walk.profile == GateProfile::Full && step == 65 {
@@ -110,18 +106,18 @@ pub fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
         step + 1
     };
     match walk.profile {
-        // The quick walk's last step is 231 (the timezone filter's reset).
+        // The last step of the quick walk is 231.
         GateProfile::Quick if step >= 231 => return None,
-        // After the first replay capture (54) the quick walk tears down.
+        // The quick walk does the teardown after the first replay capture (54).
         GateProfile::Quick if (55..84).contains(&next) => return Some(84),
-        // Start-up (1), then the workout the replay opens on (50), the route
-        // push (52) and the rower (53); the tier the shots are taken at (65).
+        // Start-up (1), the workout for the replay (50), the route push (52),
+        // the rower (53) and the tier of the shots (65).
         GateProfile::Captures if next == 2 => return Some(50),
         GateProfile::Captures if next == 51 => return Some(52),
         GateProfile::Captures if (54..65).contains(&next) => return Some(65),
         GateProfile::Captures if step >= 84 => return None,
-        // Start-up, then select (300), press (301) and close (302); 302
-        // returns to 299 while workouts remain, as the strip's 78 does to 77.
+        // Start-up, then select (300), press (301) and close (302). `Main.qml`
+        // sends 302 back to 299 while workouts remain.
         GateProfile::Entry => {
             return match step {
                 1 | 299 => Some(300),
@@ -131,13 +127,17 @@ pub fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
         }
         _ => {}
     }
+    // Steps 77 and 78 are not used.
+    if next == 77 {
+        return Some(79);
+    }
     if !walk.phase_shots && (66..84).contains(&next) {
         return Some(84);
     }
     if next == 85 && !walk.bench {
         return Some(200);
     }
-    // The full walk's last step is 246 (the compact gap's teardown).
+    // The last step of the full walk is 246.
     if next > 246 {
         return None;
     }
@@ -169,16 +169,14 @@ mod tests {
         (from..=to).collect()
     }
 
-    /// CI runs the full walk with the phase shots off and the captures
-    /// profile in two jobs. Together they must run every step of the full
-    /// walk with the phase shots on, the walk that ran in one job before
-    /// (CONTRIBUTING.md, "Gate profiles"): a step dropped from both fails here.
+    /// The two CI walks together must run each step of the full walk with
+    /// the phase shots on (CONTRIBUTING.md).
     #[test]
     fn the_two_ci_walks_cover_the_full_walk_with_phase_shots() {
         let whole = steps(GateProfile::Full, true);
         assert_eq!(
             whole,
-            &(&range(1, 84) | &range(110, 114)) | &range(200, 246)
+            &(&(&range(1, 76) | &range(79, 84)) | &range(110, 114)) | &range(200, 246)
         );
         let split = &steps(GateProfile::Full, false) | &steps(GateProfile::Captures, true);
         assert_eq!(
@@ -189,17 +187,15 @@ mod tests {
         );
     }
 
-    /// The captures profile keeps what the shots depend on: the route push
-    /// (52) and the rower (53) before the shots, and step 65, which sets
-    /// the tier (Medium) every phase shot is taken at.
+    /// The captures profile keeps the route push (52), the rower (53) and
+    /// step 65, which sets the tier (Medium) of each phase shot.
     #[test]
     fn the_captures_walk_is_start_up_the_replay_and_the_shots() {
-        let expected = &BTreeSet::from([1, 50, 52, 53]) | &range(65, 84);
+        let expected = &(&BTreeSet::from([1, 50, 52, 53]) | &range(65, 76)) | &range(79, 84);
         assert_eq!(steps(GateProfile::Captures, true), expected);
     }
 
-    /// The water walk runs in the full walk only, after the tier cycle and
-    /// before the phase shots or the teardown.
+    /// Only the full walk has the water steps, after the tier cycle.
     #[test]
     fn the_water_walk_follows_the_tier_cycle_in_the_full_walk() {
         let walk = GateWalk {

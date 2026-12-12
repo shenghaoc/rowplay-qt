@@ -101,16 +101,6 @@
         "commit": "3d406a5b7677372de35fb0817c7133a2589c6564",
         "path": "Tests/RowPlayCoreTests/Fixtures/replay-rival-sources-parity.json"
       }
-    },
-    {
-      "path": "stroke-pose-parity.json",
-      "bytes": 2385,
-      "sha256": "198c614a89870e1e5b6232e84972bc4ad7afc01751ddfd35768e04f2ae1cc285",
-      "source": {
-        "repository": "https://github.com/shenghaoc/rowplay-studio",
-        "commit": "3d406a5b7677372de35fb0817c7133a2589c6564",
-        "path": "Tests/RowPlayCoreTests/Fixtures/stroke-pose-parity.json"
-      }
     }
   ]
 }

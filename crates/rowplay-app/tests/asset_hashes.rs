@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Pins the vendored replay assets (Phase 5a, spec R1.4).
+//! Pins the vendored replay assets.
 //!
-//! Every byte under `assets/replay/` is a byte-for-byte copy of a reviewed
-//! upstream artifact; the table below asserts size and SHA-256 per
-//! file, and the walk at the end fails on any file the table does not know,
-//! so a silent asset swap — or an unreviewed addition — fails CI. Qt-free on
-//! purpose: this runs in the default `cargo test`.
+//! Each file under `assets/replay/` is a byte-for-byte copy of a reviewed
+//! upstream artifact. The table gives the size and SHA-256 of each file,
+//! and a file that is not in the table fails the test. The test does not
+//! use Qt, thus it runs in the default `cargo test`.
 
 use std::path::{Path, PathBuf};
 
 use rowplay_fixtures::sha256_hex;
 
 /// (path relative to `assets/replay/`, byte count, SHA-256).
-// One row per reviewed copy: a refresh updates the row from the new file's
-// measured size and hash, never the other way round.
+// On a refresh, write the measured size and hash of the new file to its row.
 #[allow(clippy::unreadable_literal)]
 const EXPECTED: &[(&str, u64, &str)] = &[
     (
@@ -358,13 +356,11 @@ const EXPECTED: &[(&str, u64, &str)] = &[
     ),
 ];
 
-/// Documentation that ships with the assets but carries no hash pin.
+/// Documentation in the asset tree that has no hash pin.
 const UNPINNED_DOCS: &[&str] = &["environments/README.md", "venues/README.md"];
 
-/// The application icon set under `assets/icon/` (Phase 9): the web app's
-/// icon vendored from rowplay `static/` (MIT) and the two platform icon
-/// files derived from it. Same rule as the replay
-/// assets: every byte pinned, nothing unlisted.
+/// The application icon set under `assets/icon/`: the source icon and the
+/// two platform icon files made from it (ASSET_PROVENANCE.md).
 #[allow(clippy::unreadable_literal)]
 const ICON_EXPECTED: &[(&str, u64, &str)] = &[
     (
@@ -439,14 +435,8 @@ const AUTHORED: &[&str] = &[
     "authored/water-normal.png",
 ];
 
-/// The authored pack's plain-Git budget (ADR 0011). Blender Phase 3 raised it
-/// from 4 to 6 MiB for the environment's `.blend` source and its outputs,
-/// and Blender Phase 4 to 8 MiB for the dressing's (`docs/blender-audit.md`,
-/// "Phase 3" and "Phase 4"). The baked SkiErg and BikeErg skies raised it to
-/// 13 MiB for their four probes and HDRs (issue #67, ADR 0016). Phase 5.4
-/// adds the exact CC0 snapshot, the modelled athlete and its outputs: about
-/// 6.0 MB, for a 20 MiB pack bound. The independent complete-athlete triangle
-/// ceiling remains 75,000.
+/// The plain-Git budget of the authored pack (ADR 0011, ADR 0016). The
+/// triangle limit of the complete athlete (75,000) is independent of it.
 const AUTHORED_PACK_BUDGET: u64 = 20 * 1024 * 1024;
 
 #[test]
@@ -476,18 +466,16 @@ fn authored_assets_match_manifest_and_budgets() {
     );
     assert!(manifest["buoyTriangles"].as_u64().unwrap() <= 5000);
     assert!(manifest["textureMax"].as_u64().unwrap() <= 1024);
-    // Blender Phase 2: the shell and both oars as drawn (build.rs recounts
-    // them from the GLB itself through rowing_shell::validate_rowing_shell).
+    // `build.rs` counts the shell and the two oars again from the GLB
+    // (`rowing_shell::validate_rowing_shell`).
     let shell = &manifest["shell"];
     assert_eq!(shell["budget"].as_u64(), Some(60_000));
     assert!(shell["triangles"]["rendered"].as_u64().unwrap() <= 60_000);
-    // Blender Phase 6: one pole's three leaves (build.rs recounts them
-    // through ski_pole::validate_ski_pole).
+    // The three leaves of one pole (`ski_pole::validate_ski_pole`).
     let pole = &manifest["skiPole"];
     assert_eq!(pole["budget"].as_u64(), Some(2_000));
     assert!(pole["triangles"]["total"].as_u64().unwrap() <= 2_000);
-    // tools/blender/build_all.py writes Qt's instance table, one buoy per
-    // line, so a moved buoy is a one-line diff.
+    // `tools/blender/build_all.py` writes one buoy on each line.
     let course = table("course");
     assert_eq!(course.len(), 256);
     assert_eq!(
@@ -504,15 +492,15 @@ fn authored_assets_match_manifest_and_budgets() {
 
 /// One placed instance of an authored table.
 struct Placed {
-    /// Its tier, when the table is tiered.
+    /// The tier, if the table has tiers.
     tier: Option<usize>,
     position: [f64; 3],
-    /// Its uniform scale.
+    /// The uniform scale.
     scale: f64,
 }
 
-/// One authored instance table (`assets/replay/authored/instances/`), as
-/// the exporters write it.
+/// Returns the text of one authored instance table
+/// (`assets/replay/authored/instances/`).
 fn table_text(name: &str) -> String {
     let path = assets_dir()
         .join("authored")
@@ -521,7 +509,7 @@ fn table_text(name: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{name}: {error}"))
 }
 
-/// The instances of an authored table, one per line.
+/// Returns the instances of an authored table, one for each line.
 fn table(name: &str) -> Vec<Placed> {
     let text = table_text(name);
     let attribute = |line: &str, key: &str| -> Option<Vec<f64>> {
@@ -559,19 +547,17 @@ fn table(name: &str) -> Vec<Placed> {
     instances
 }
 
-/// The instances each tier shows, from a tiered table sorted by tier (the
-/// scene's instanceCountOverride draws a prefix of it).
+/// Returns the number of instances that each tier shows. The table is in
+/// tier order, and `instanceCountOverride` of the scene draws a prefix.
 fn tier_counts(name: &str) -> [u64; 4] {
     rowplay_viewmodel::replay::instance_table::tier_counts(&table_text(name))
         .unwrap_or_else(|error| panic!("{name}: {error}"))
         .map(|count| count as u64)
 }
 
-/// Blender Phase 3: the environment is exported from the committed `.blend`
-/// (`tools/blender/export_environment.py`). The manifest records which source
-/// the GLB and the instance tables came from, and their budgets; the triangle
-/// counts are recounted from the GLB, every budget is pinned here, and the
-/// instance tables keep the invariants the scene relies on.
+/// `tools/blender/export_environment.py` exports the environment from the
+/// committed `.blend`. This test compares the manifest with the source, the
+/// triangle counts of the GLB, the budgets and the instance tables.
 #[test]
 fn the_environment_matches_its_source_and_budgets() {
     use rowplay_viewmodel::replay::environment::{
@@ -581,7 +567,6 @@ fn the_environment_matches_its_source_and_budgets() {
     let manifest: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
     let environment = &manifest["environment"];
-    // The outputs were exported from exactly the committed source.
     assert_eq!(
         environment["source"].as_str(),
         Some("rowing-environment.blend")
@@ -594,7 +579,7 @@ fn the_environment_matches_its_source_and_budgets() {
     );
     let budget = &environment["budget"];
     let triangles = environment["triangles"].as_object().unwrap();
-    // The exporter's counts, checked against the GLB's own accessors.
+    // Compare the counts of the exporter with the accessors of the GLB.
     let recount = validate_environment(&std::fs::read(dir.join("rowing-environment.glb")).unwrap())
         .expect("the environment GLB honours its contract");
     assert_eq!(triangles.len(), recount.triangles.len());
@@ -624,7 +609,7 @@ fn the_environment_matches_its_source_and_budgets() {
         assert_eq!(
             budget[key].as_u64(),
             Some(limit),
-            "the {key} budget moved; update docs/blender-audit.md"
+            "the {key} budget moved; update docs/assets.md"
         );
     }
     for (key, limits) in [
@@ -639,12 +624,11 @@ fn the_environment_matches_its_source_and_budgets() {
         assert_eq!(
             budget[key].as_object(),
             Some(&pinned),
-            "the {key} budgets moved; update docs/blender-audit.md"
+            "the {key} budgets moved; update docs/assets.md"
         );
     }
 
-    // One table per variant, one instance per line, so a moved tree is a
-    // one-line diff, and sorted by tier, so each tier is a prefix of it.
+    // One table for each variant, in tier order: each tier is a prefix.
     let tiers = ["low", "medium", "high", "ultra"];
     let mut shown = [0_u64; 4];
     let mut drawn = [0_u64; 4];
@@ -652,9 +636,8 @@ fn the_environment_matches_its_source_and_budgets() {
         let name = format!("vegetation-{variant}");
         for plant in table(&name) {
             let radius = plant.position[0].hypot(plant.position[2]);
-            // Clear of the course: the outer buoy ring is at 33.3 m and the
-            // quay at 36.2 m or beyond; only reeds stand in the shallows, and
-            // the island's lawn (Blender Phase 4, inside 12.4 m) has its trees.
+            // Keep clear of the course: the outer buoy ring is at 33.3 m and
+            // the quay starts at 36.2 m. Only reeds are in the shallows.
             let floor = if variant == "reeds" { 35.0 } else { 38.2 };
             assert!(
                 radius >= floor || radius <= 12.4,
@@ -687,10 +670,10 @@ fn the_environment_matches_its_source_and_budgets() {
     }
 }
 
-/// The far bank's tree line (`tools/blender/impostors.py`): one card image
-/// and one instance table per tree variant, made from the committed
-/// environment source. The manifest records that source and the budgets;
-/// the images' sizes, the tables' rows and every budget are checked here.
+/// The tree line of the far bank (`tools/blender/impostors.py`): one card
+/// image and one instance table for each tree variant. This test compares
+/// the manifest with the source, the image sizes, the table rows and the
+/// budgets.
 #[test]
 fn the_tree_line_cards_match_their_source_and_budgets() {
     use rowplay_viewmodel::replay::environment::ENVIRONMENT_CARDS as CARDS;
@@ -729,7 +712,6 @@ fn the_tree_line_cards_match_their_source_and_budgets() {
     let (mut texels, mut bytes) = (0_u64, 0_u64);
     let mut shown = [0_u64; 4];
     for variant in CARDS {
-        // The image: an 8-bit RGBA PNG of the size the manifest records.
         let png = std::fs::read(dir.join(format!("impostor-{variant}.png"))).unwrap();
         assert!(png.starts_with(b"\x89PNG\r\n\x1a\n") && &png[12..16] == b"IHDR");
         let field = |at: usize| u64::from(u32::from_be_bytes(png[at..at + 4].try_into().unwrap()));
@@ -741,8 +723,8 @@ fn the_tree_line_cards_match_their_source_and_budgets() {
         texels += width * height;
         bytes += png.len() as u64;
 
-        // The table: every card on the ridge, facing the basin's centre, as
-        // large as its image at one scale.
+        // Each card is on the ridge, points to the centre of the basin and has
+        // the size of its image at one scale.
         let name = format!("impostor-{variant}");
         let text = table_text(&name);
         bytes += text.len() as u64;
@@ -783,8 +765,8 @@ fn the_tree_line_cards_match_their_source_and_budgets() {
                 rotation[0] == 0.0 && rotation[2] == 0.0 && off.abs() < 0.02,
                 "{name}: a card turned {off:.3} degrees from the basin's centre"
             );
-            // Qt's Rectangle is 100 units: the scale is the size in metres
-            // over 100, the same factor on both axes (to the table's rounding).
+            // The Qt `Rectangle` is 100 units, thus the scale is the size in
+            // metres divided by 100.
             let scale = numbers(line, "scale");
             let size = (scale[0] * 100.0 / metres[0], scale[1] * 100.0 / metres[1]);
             assert!(
@@ -807,7 +789,6 @@ fn the_tree_line_cards_match_their_source_and_budgets() {
     }
     for (i, tier) in ["low", "medium", "high", "ultra"].iter().enumerate() {
         assert_eq!(impostors["shown"][tier].as_u64(), Some(shown[i]));
-        // Two triangles a card.
         assert_eq!(
             impostors["drawnTriangles"][tier].as_u64(),
             Some(2 * shown[i])
@@ -820,11 +801,9 @@ fn the_tree_line_cards_match_their_source_and_budgets() {
     assert!(bytes <= budget["bytes"].as_u64().unwrap());
 }
 
-/// Blender Phase 4: the course dressing is exported from the committed
-/// `.blend` (`tools/blender/export_dressing.py`). The manifest records which
-/// source the GLB and the instance tables came from, and their budgets; the
-/// triangle counts are recounted from the GLB, every budget is pinned here,
-/// and the instance tables keep the invariants the scene relies on.
+/// `tools/blender/export_dressing.py` exports the course dressing from the
+/// committed `.blend`. This test compares the manifest with the source, the
+/// triangle counts of the GLB, the budgets and the instance tables.
 #[test]
 fn the_dressing_matches_its_source_and_budgets() {
     use rowplay_viewmodel::replay::dressing::{
@@ -857,12 +836,11 @@ fn the_dressing_matches_its_source_and_budgets() {
         assert_eq!(
             budget[key].as_object(),
             Some(&pinned),
-            "the {key} budgets moved; update docs/blender-audit.md"
+            "the {key} budgets moved; update docs/assets.md"
         );
     }
 
-    // The GLB's extras name the meshes' classes and roles; its counts are
-    // checked against the manifest's.
+    // The extras of the GLB name the classes and roles of the meshes.
     let recount = validate_dressing(&std::fs::read(dir.join("rowing-dressing.glb")).unwrap())
         .expect("the dressing GLB honours its contract");
     let triangles = dressing["triangles"].as_object().unwrap();
@@ -886,9 +864,9 @@ fn the_dressing_matches_its_source_and_budgets() {
     let structure_total: u64 = recount.structures.iter().map(|s| s.triangles).sum();
     assert!(structure_total <= STRUCTURES_BUDGET);
 
-    // Instances: one table per variant, one per line, sorted by tier (the
-    // scene's instanceCountOverride relies on it), clear of the lanes, the
-    // buoys on the water and everything else on the ground or a deck.
+    // One table for each variant, in tier order for `instanceCountOverride`.
+    // The instances are clear of the lanes. The buoys are on the water, and
+    // all others are on the ground or a deck.
     let tiers = ["low", "medium", "high", "ultra"];
     let mut shown = [0_u64; 4];
     let mut drawn = [0_u64; 4];
@@ -896,8 +874,8 @@ fn the_dressing_matches_its_source_and_budgets() {
         let name = format!("dressing-{}", variant.name);
         for instance in table(&name) {
             let radius = instance.position[0].hypot(instance.position[2]);
-            // The lane band (tools/blender/export_dressing.py): the buoy
-            // rings at 23.1 and 33.3 m, the blades to about 33 m.
+            // The lane band (`tools/blender/export_dressing.py`): the buoy
+            // rings at 23.1 m and 33.3 m, the blades to approximately 33 m.
             assert!(
                 !(22.8..=33.6).contains(&radius),
                 "{} at r {radius:.2} m",
@@ -909,8 +887,8 @@ fn the_dressing_matches_its_source_and_budgets() {
             }
         }
         let counts = tier_counts(&name);
-        // Furniture may be absent at Low; a variant with no instance at a
-        // tier is hidden by a binding in the generated scene.
+        // Low can have no furniture. A binding in the generated scene hides
+        // a variant that has no instance at a tier.
         assert!(
             counts[3] > 0,
             "{} has no instance at any tier",
@@ -936,9 +914,9 @@ fn the_dressing_matches_its_source_and_budgets() {
     }
 }
 
-/// Blender Phase 3: the water normal's tile is the one the scene repeats.
-/// `RowingWater.qml` draws Qt's 100-unit Rectangle scaled by 60 (6000 m) and
-/// repeats the texture `scaleU` times, so one tile is 6000 / scaleU metres.
+/// The tile of the water normal is the tile that the scene repeats.
+/// `RowingWater.qml` draws a plane of 6000 m and repeats the texture
+/// `scaleU` times.
 #[test]
 fn the_water_tile_matches_the_scene() {
     let dir = assets_dir().join("authored");
@@ -968,17 +946,16 @@ fn the_water_tile_matches_the_scene() {
         "RowingWater repeats a {} m tile, the generator draws {tile} m",
         6000.0 / u
     );
-    // The PNG's own header: width and height at offsets 16 and 20.
+    // The PNG header: width at offset 16, height at offset 20.
     let png = std::fs::read(dir.join("water-normal.png")).unwrap();
     let width = u32::from_be_bytes(png[16..20].try_into().unwrap());
     let height = u32::from_be_bytes(png[20..24].try_into().unwrap());
     assert_eq!((u64::from(width), u64::from(height)), (size, size));
 }
 
-/// The athlete's baked look (`tools/blender/athlete_look.py`) takes its
-/// brow, hairline and iris ratios against the light scheme's skin, hair and
-/// eye colours. The manifest records the colours the export used; when
-/// `Theme.qml` moves one, the athlete is exported again and looked at.
+/// The baked look of the athlete (`tools/blender/athlete_look.py`) uses the
+/// skin, hair and eye colours of the light scheme. If `Theme.qml` changes
+/// one, export the athlete again.
 #[test]
 fn the_athlete_look_was_baked_against_the_light_palette() {
     let manifest: serde_json::Value = serde_json::from_slice(
@@ -992,8 +969,8 @@ fn the_athlete_look_was_baked_against_the_light_palette() {
         ("eye", "replayEye"),
     ] {
         let baked = manifest["athlete"]["look"][key].as_str().unwrap();
-        // `readonly property color replaySkin: dark ? "#…" : "#…"`: the
-        // light scheme's colour is the second.
+        // `replaySkin: dark ? "#…" : "#…"`: the second colour is for the light
+        // scheme.
         let line = theme
             .lines()
             .find(|line| line.contains(&format!("property color {property}:")))
@@ -1012,9 +989,9 @@ fn the_athlete_look_was_baked_against_the_light_palette() {
     }
 }
 
-/// ADR 0002: original common assets are MIT. ADR 0021 permits exactly the
-/// reviewed CC0 base and three CC0 + MIT derivatives. Every file needs its
-/// approved row, and no row may name a file the pack does not have.
+/// ADR 0002: original common assets are MIT. ADR 0021 permits only the
+/// reviewed CC0 base and three CC0 + MIT derivatives. Each file must have
+/// its approved row, and each row a file.
 #[test]
 fn every_authored_asset_has_its_approved_provenance_row() {
     let provenance = std::fs::read_to_string(assets_dir().join("../../ASSET_PROVENANCE.md"))
@@ -1141,9 +1118,8 @@ fn no_unpinned_file_under_assets_replay() {
     );
 }
 
-/// The icon set is pinned like the replay assets and, like them, admits no
-/// unlisted file: a stray export in `assets/icon/` would otherwise ship in
-/// nobody's package and drift from ASSET_PROVENANCE.md unnoticed.
+/// Each file of the icon set must be in the table, or it is in no package
+/// and can disagree with ASSET_PROVENANCE.md.
 #[test]
 fn icon_assets_match_their_pins_and_nothing_else_is_present() {
     let dir = assets_dir().parent().expect("assets/").join("icon");

@@ -1,131 +1,106 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The renderer-neutral stroke pose model (web `replay/strokeModel.ts`).
+//! Stroke pose model, independent of the renderer.
 //!
-//! `build_stroke_timeline` + `stroke_pose_at` are the canonical web pipeline
-//! used by the renderers. The exported `stroke-pose-parity.json` fixture
-//! predates the web's 2026-07 amplitude / progress rework and was verified
-//! against Studio's frame-based `computeAtTime`, so that entry point
-//! ([`compute_at_time`]) is ported alongside; see `docs/source-map.md`.
+//! The renderers use `build_stroke_timeline` and `stroke_pose_at`.
 
 use crate::models::{Sport, Stroke};
-use crate::replay::engine::Frame;
 use crate::replay::motion::warp_stroke_phase;
 
 const TAU: f64 = std::f64::consts::TAU;
 
-/// One normalized stroke row on the replay timeline (web `StrokeTimelineEntry`).
+/// One normalised stroke row of the timeline.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StrokeTimelineEntry {
-    /// Stroke-row index (0-based after anchor skipping).
+    /// Row index from 0, without anchor rows.
     pub index: usize,
-    /// Integrated cycle position at the entry bounds (synthetic timelines).
+    /// Cycle position at the row start.
     pub start_cycle: f64,
-    /// End of the integrated cycle span.
+    /// Cycle position at the row end.
     pub end_cycle: f64,
-    /// Seconds since workout start at the row's catch.
+    /// Catch time (s).
     pub start_t: f64,
-    /// Seconds since workout start at the row's finish.
+    /// Finish time (s).
     pub end_t: f64,
-    /// Cumulative metres at the row's catch.
+    /// Cumulative distance at the catch (m).
     pub start_d: f64,
-    /// Cumulative metres at the row's finish.
+    /// Cumulative distance at the finish (m).
     pub end_d: f64,
-    /// Stored sec/500 m pace.
+    /// Pace (s/500 m).
     pub pace: f64,
-    /// Strokes per minute (rpm on the BikeErg).
+    /// Stroke rate (spm, rpm on the BikeErg).
     pub spm: f64,
-    /// Heart rate in bpm, when recorded.
+    /// Heart rate (bpm).
     pub hr: Option<f64>,
-    /// Watts, derived from pace when not reported.
+    /// Watts, from the pace if not recorded.
     pub watts: f64,
 }
 
-/// Stroke aggregates used to normalise pose intensity / fatigue
-/// (web `StrokeTimeline`).
+/// Timeline with the aggregates that normalise the pose.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StrokeTimeline {
-    /// Machine family the strokes belong to.
+    /// Sport.
     pub sport: Sport,
-    /// True when each row is a genuine per-stroke sample.
+    /// True if each row is a real stroke.
     pub real: bool,
-    /// Normalised stroke rows, anchor rows skipped.
+    /// Stroke rows, without anchor rows.
     pub entries: Vec<StrokeTimelineEntry>,
-    /// Total seconds covered by the timeline.
+    /// Duration (s).
     pub duration: f64,
-    /// Total metres covered by the timeline.
+    /// Distance (m).
     pub distance: f64,
-    /// Median positive watts (0 when none).
+    /// Median positive watts (0 if none).
     pub median_watts: f64,
-    /// Peak positive watts.
+    /// Peak watts.
     pub peak_watts: f64,
-    /// Median metres per stroke.
+    /// Median stroke distance (m).
     pub median_dps: f64,
-    /// Median positive heart rate (0 when none).
+    /// Median positive heart rate (0 if none).
     pub median_hr: f64,
     /// Maximum heart rate.
     pub max_hr: f64,
 }
 
-/// Per-frame pose state (web `StrokePose`).
+/// Pose state for one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StrokePose {
-    /// Stroke-row index: cycle counter and catch-transition key.
+    /// Row index: the key for a catch transition.
     pub index: usize,
-    /// Continuous phase in radians; one full cycle per modeled stroke.
+    /// Phase (rad). One stroke is one cycle.
     pub phase: f64,
-    /// Phase warped with an inferred drive/recovery split.
+    /// Phase, warped by the drive fraction.
     pub warped_phase: f64,
-    /// 0..1 within the current stroke cycle.
+    /// Cycle position, 0..1.
     pub cycle_frac: f64,
-    /// Estimated drive share of the stroke cycle; not a force curve.
+    /// Estimated drive fraction. Not a force curve.
     pub drive_frac: f64,
-    /// Whether the pose sits inside the drive window.
+    /// True in the drive.
     pub drive: bool,
-    /// 0..1 progress through the drive (1 through recovery).
+    /// Drive progress, 0..1.
     pub drive_progress: f64,
-    /// 0..1 progress through the recovery (0 through drive).
+    /// Recovery progress, 0..1.
     pub recovery_progress: f64,
-    /// Modelled duration of this stroke in seconds.
+    /// Stroke duration (s).
     pub stroke_seconds: f64,
-    /// Modelled distance of this stroke in metres: the distance the rower
-    /// travels in one cycle. On a timeline of splits it is the split's
-    /// distance over the cycles in it.
+    /// Distance of one cycle (m). On a timeline of splits: the split distance
+    /// divided by its cycles.
     pub stroke_meters: f64,
-    /// The distance a stroke the SkiErg's reference strokes are blended at
-    /// (`rowplay_viewmodel::replay::stroke_clip`), metres. Through the drive
-    /// it is [`Self::stroke_meters`]; through the recovery it eases toward
-    /// the next stroke's distance, so a change of distance between strokes
-    /// reaches the next plant without a step. It is a function of the
-    /// replay time alone: the next stroke is read from the timeline.
+    /// Blend key of the SkiErg reference strokes
+    /// (`rowplay_viewmodel::replay::stroke_clip`), m. In the drive it is
+    /// [`Self::stroke_meters`]. In the recovery it eases to the next stroke
+    /// distance, thus the next plant has no step.
     pub blend_meters: f64,
-    /// Stroke rate (spm, or rpm on the BikeErg).
+    /// Stroke rate (spm, rpm on the BikeErg).
     pub rate: f64,
-    /// Watts, derived from pace when not reported.
+    /// Watts, from the pace if not recorded.
     pub watts: f64,
-    /// Normalised intensity 0..1.
+    /// Intensity, 0..1.
     pub intensity: f64,
-    /// Amplitude multiplier (restrained 0.94..1.06 in the web pipeline).
+    /// Amplitude multiplier, 0.94..1.06.
     pub amplitude: f64,
-    /// Normalised fatigue 0..1.
+    /// Fatigue, 0..1.
     pub fatigue: f64,
-    /// True for poses built from genuine per-stroke data.
+    /// True if the pose comes from real strokes.
     pub real: bool,
-}
-
-/// Normalisation aggregates for the Studio frame-based pose path
-/// (Studio `ReplayStrokePoseContext`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PoseContext {
-    /// Machine family the pose belongs to.
-    pub sport: Sport,
-    /// Peak positive watts of the trace.
-    pub peak_watts: f64,
-    /// Median positive watts of the trace.
-    pub median_watts: f64,
-    /// Median distance per stroke (metres).
-    pub median_dps: f64,
-    /// Maximum heart rate of the trace.
-    pub max_hr: f64,
 }
 
 fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
@@ -144,8 +119,7 @@ fn default_rate(sport: Sport) -> f64 {
     }
 }
 
-/// Web-parity median: non-finite values discarded, middle (or average of the
-/// two middle) of the sorted rest.
+/// Median of the finite values.
 fn median(values: &mut Vec<f64>, fallback: f64) -> f64 {
     values.retain(|v| v.is_finite());
     if values.is_empty() {
@@ -160,8 +134,8 @@ fn median(values: &mut Vec<f64>, fallback: f64) -> f64 {
     }
 }
 
-/// Seconds per stroke from a rate, clamped to safe per-sport ranges (web
-/// `secondsFromRate`; JS `spm || base` treats 0 and NaN as "unset").
+/// Seconds for each stroke, clamped for the sport. A rate of 0 or NaN is not
+/// set.
 fn seconds_from_rate(spm: f64, sport: Sport) -> f64 {
     let base = default_rate(sport);
     let (lo, hi) = if sport == Sport::Bike {
@@ -177,8 +151,7 @@ fn seconds_from_rate(spm: f64, sport: Sport) -> f64 {
     60.0 / clamp(raw, lo, hi)
 }
 
-/// Metres covered in `seconds` at `pace` (sec/500 m, normalised for BikeErg
-/// by the time it reaches the replay model).
+/// Metres in `seconds` at `pace` (s/500 m).
 fn meters_from_pace(seconds: f64, pace: f64) -> f64 {
     if !seconds.is_finite() || seconds <= 0.0 || !pace.is_finite() || pace <= 0.0 {
         return 0.0;
@@ -186,27 +159,21 @@ fn meters_from_pace(seconds: f64, pace: f64) -> f64 {
     (seconds / pace) * 500.0
 }
 
-/// The SkiErg's drive share: the double-poling phase's share of the cycle,
-/// as measured on skiers.
+/// SkiErg drive fraction: the measured poling part of the double-poling
+/// cycle.
 ///
 /// - Holmberg et al. 2005 (*Med Sci Sports Exerc* 37(5):807–818, Table 2):
-///   26.9 ± 2.9 %, 11 elite men on roller skis at 85 % of their maximal
-///   double-poling speed.
+///   26.9 ± 2.9 %, 11 elite men, roller skis, 85 % of maximum speed.
 /// - Zhu et al. 2024 (*Sci Rep* 14:7073): 26 ± 1 %, 5 experienced men,
-///   field roller skiing at 16 km/h.
+///   roller skis, 16 km/h.
 ///
-/// The value is their mean weighted by participants:
-/// (11 × 26.9 + 5 × 26) / 16 = 26.61875 %. It is one value for every
-/// stroke: Stöggl and Holmberg 2016 (*Med Sci Sports Exerc*
-/// 48(8):1580–1589) found the poling share of flat double poling the same
-/// at 24 and 28.5 km/h (24 ± 3 %), so the share does not follow the rate.
-/// This replaces the web's estimate (0.34 moved by rate, power and duration
-/// and clamped to 0.28–0.46), which has no source.
+/// The value is the mean, weighted by participants:
+/// (11 × 26.9 + 5 × 26) / 16 = 26.61875 %. It does not follow the rate:
+/// Stöggl and Holmberg 2016 (*Med Sci Sports Exerc* 48(8):1580–1589)
+/// measure 24 ± 3 % at 24 and at 28.5 km/h.
 pub const SKIERG_POLING_SHARE: f64 = (11.0 * 0.269 + 5.0 * 0.26) / 16.0;
 
-/// Estimated drive share of the cycle, biased by rate, power and duration
-/// (web `driveFraction`). The SkiErg's is [`SKIERG_POLING_SHARE`], whatever
-/// the stroke.
+/// Drive fraction from rate, power and duration.
 fn drive_fraction(sport: Sport, seconds: f64, rate: f64, intensity: f64) -> f64 {
     if sport == Sport::Bike {
         return 0.5;
@@ -214,7 +181,7 @@ fn drive_fraction(sport: Sport, seconds: f64, rate: f64, intensity: f64) -> f64 
     if sport == Sport::Skierg {
         return SKIERG_POLING_SHARE;
     }
-    // Guard against NaN from corrupt sensor data (web-only hardening).
+    // Corrupt sensor data can give NaN.
     let safe_intensity = if intensity.is_finite() {
         intensity
     } else {
@@ -236,7 +203,6 @@ fn default_drive_fraction(sport: Sport) -> f64 {
     }
 }
 
-/// Normalise one raw stroke row into a timeline entry (web `normalizeEntry`).
 fn normalize_entry(
     stroke: &Stroke,
     index: usize,
@@ -252,9 +218,8 @@ fn normalize_entry(
     if end_d < start_d {
         end_d = start_d + meters_from_pace(end_t - start_t, stroke.pace);
     }
-    // Second pass: zero-distance real rows (e.g. rest strokes with d
-    // unchanged); pace is re-checked because it may be valid even when d has
-    // not advanced.
+    // A real row can have no distance increase (a rest stroke) and a valid
+    // pace.
     if end_d == start_d {
         end_d += meters_from_pace(end_t - start_t, stroke.pace);
     }
@@ -273,8 +238,8 @@ fn normalize_entry(
     }
 }
 
-/// Concept2 interval boundaries can repeat the current cumulative coordinate;
-/// those rows are anchors, not strokes (web `isNonAdvancingAnchor`).
+/// True for a Concept2 interval boundary that repeats the cumulative time
+/// and distance.
 fn is_non_advancing_anchor(stroke: &Stroke, start_t: f64, start_d: f64) -> bool {
     if !stroke.t.is_finite() || !stroke.d.is_finite() {
         return false;
@@ -282,7 +247,7 @@ fn is_non_advancing_anchor(stroke: &Stroke, start_t: f64, start_d: f64) -> bool 
     (stroke.t - start_t).abs() < 1e-6 && (stroke.d - start_d).abs() < 1e-6
 }
 
-/// Build the normalised replay timeline (web `buildStrokeTimeline`).
+/// Builds the normalised replay timeline.
 #[must_use]
 pub fn build_stroke_timeline(strokes: &[Stroke], sport: Sport, real: bool) -> StrokeTimeline {
     if strokes.is_empty() {
@@ -370,12 +335,11 @@ pub fn build_stroke_timeline(strokes: &[Stroke], sport: Sport, real: bool) -> St
     }
 }
 
-/// First entry whose `end_t` is after `t` (web `entryAt`).
+/// First entry with `end_t` after `t`.
 fn entry_at(entries: &[StrokeTimelineEntry], t: f64) -> Option<&StrokeTimelineEntry> {
     entry_index(entries, t).map(|at| &entries[at])
 }
 
-/// [`entry_at`]'s entry, by its place in `entries`.
 fn entry_index(entries: &[StrokeTimelineEntry], t: f64) -> Option<usize> {
     if entries.is_empty() {
         return None;
@@ -396,7 +360,6 @@ fn entry_index(entries: &[StrokeTimelineEntry], t: f64) -> Option<usize> {
     Some(lo)
 }
 
-/// The distance a stroke when no stroke says it.
 fn default_meters(sport: Sport) -> f64 {
     match sport {
         Sport::Bike => 5.0,
@@ -405,22 +368,9 @@ fn default_meters(sport: Sport) -> f64 {
     }
 }
 
-/// Which amplitude law a pose is assembled with: the current web pipeline's
-/// restrained decorative scale, or the livelier Studio formula that the
-/// exported pose fixture was verified against.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum AmplitudeLaw {
-    /// `clamp(0.94 + i·0.12, 0.94, 1.06)` — decorative surge/bob only.
-    Web,
-    /// `clamp(0.78 + i·0.44 + f·0.08, 0.72, 1.32)` — Studio / pre-#171 web.
-    Studio,
-}
-
-fn amplitude(law: AmplitudeLaw, intensity: f64, fatigue: f64) -> f64 {
-    match law {
-        AmplitudeLaw::Web => clamp(0.94 + intensity * 0.12, 0.94, 1.06),
-        AmplitudeLaw::Studio => clamp(0.78 + intensity * 0.44 + fatigue * 0.08, 0.72, 1.32),
-    }
+/// Scales the decorative surge and bob only.
+fn amplitude(intensity: f64) -> f64 {
+    clamp(0.94 + intensity * 0.12, 0.94, 1.06)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -436,7 +386,6 @@ fn make_pose(
     fatigue: f64,
     drive_frac: f64,
     real: bool,
-    law: AmplitudeLaw,
 ) -> StrokePose {
     let cycle_frac = clamp(cycle_frac, 0.0, 0.999_999);
     let phase = (index as f64 + cycle_frac) * TAU;
@@ -448,8 +397,7 @@ fn make_pose(
         (cycle_frac - drive_frac) / (1.0 - drive_frac)
     };
     let recovery_progress = clamp(recovery_progress, 0.0, 1.0);
-    // Smoothstep: the key leaves this stroke's distance and reaches the
-    // next one's with no rate, at pole-off and at the next plant.
+    // Smoothstep: zero rate at the pole-off and at the next plant.
     let eased = recovery_progress * recovery_progress * (3.0 - 2.0 * recovery_progress);
     StrokePose {
         index,
@@ -466,14 +414,12 @@ fn make_pose(
         rate,
         watts,
         intensity: clamp(intensity, 0.0, 1.0),
-        amplitude: amplitude(law, clamp(intensity, 0.0, 1.0), clamp(fatigue, 0.0, 1.0)),
+        amplitude: amplitude(clamp(intensity, 0.0, 1.0)),
         fatigue: clamp(fatigue, 0.0, 1.0),
         real,
     }
 }
 
-/// Intensity / fatigue blend shared by both pose paths (identical formulas in
-/// the web pipeline and Studio's port; only the `progress` source differs).
 #[allow(clippy::too_many_arguments)]
 fn intensity_and_fatigue(
     watts: f64,
@@ -500,7 +446,7 @@ fn intensity_and_fatigue(
     } else {
         1.0
     };
-    // Rate ceilings tuned to elite-sprint peaks (bike ~120 rpm, row/ski ~36).
+    // Rate limits of elite sprints.
     let rate_ceiling = if sport == Sport::Bike { 120.0 } else { 36.0 };
     let rate_norm = rate / rate_ceiling;
     let intensity = clamp(
@@ -527,9 +473,7 @@ fn intensity_and_fatigue(
     (intensity, fatigue)
 }
 
-/// The distance of one cycle at cycle position `at` of a timeline whose
-/// rows are splits, not strokes: that row's distance over its cycles, or
-/// the sport's default where that is not positive.
+/// Distance of one cycle at cycle position `at` of a timeline of splits.
 fn cycle_meters(timeline: &StrokeTimeline, at: f64) -> f64 {
     let entries = &timeline.entries;
     let row = entries.partition_point(|entry| entry.end_cycle <= at);
@@ -541,8 +485,7 @@ fn cycle_meters(timeline: &StrokeTimeline, at: f64) -> f64 {
         .unwrap_or_else(|| default_meters(timeline.sport))
 }
 
-/// Synthetic pose for timelines without real per-row cycles
-/// (web `syntheticPoseAt`).
+/// Pose for a timeline of splits.
 fn synthetic_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
     let sport = timeline.sport;
     let entry = entry_at(&timeline.entries, t);
@@ -575,9 +518,8 @@ fn synthetic_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
         rate / 45.0
     };
     let cycle_frac = (((phase / TAU) % 1.0) + 1.0) % 1.0;
-    // A cycle keeps the distance of the row it starts in (its plant), and
-    // eases toward the next cycle's through the recovery, so a split
-    // boundary inside a cycle does not move the pose.
+    // A cycle keeps the distance of the row in which it starts. Thus a
+    // split boundary in a cycle does not move the pose.
     let whole = cycle.max(0.0).floor();
     let stroke_meters = cycle_meters(timeline, whole);
     make_pose(
@@ -592,11 +534,10 @@ fn synthetic_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
         0.0,
         default_drive_fraction(sport),
         false,
-        AmplitudeLaw::Web,
     )
 }
 
-/// Sample the pose at replay time `t` (web `strokePoseAt`).
+/// Samples the pose at replay time `t`.
 #[must_use]
 pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
     if !timeline.real || timeline.entries.is_empty() {
@@ -646,11 +587,10 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
         fatigue,
         drive_frac,
         true,
-        AmplitudeLaw::Web,
     )
 }
 
-/// Synthetic pose for workouts without stroke data (web `fallbackStrokePose`).
+/// Returns the pose for a workout without stroke data.
 #[must_use]
 pub fn fallback_stroke_pose(sport: Sport, phase: f64, rate: f64) -> StrokePose {
     let safe_phase = finite(phase, 0.0);
@@ -672,72 +612,10 @@ pub fn fallback_stroke_pose(sport: Sport, phase: f64, rate: f64) -> StrokePose {
         0.0,
         default_drive_fraction(sport),
         false,
-        AmplitudeLaw::Web,
     )
 }
 
-/// Studio's frame-based pose path (`ReplayStrokePose.computeAtTime`), kept for
-/// parity with the exported `stroke-pose-parity.json` fixture: progress is
-/// the frame's own time fraction and the amplitude follows the livelier
-/// pre-#171 law. Renderers use [`stroke_pose_at`] instead.
-#[allow(clippy::too_many_arguments)]
-#[must_use]
-pub fn compute_at_time(
-    frame: &Frame,
-    stroke_start_time: f64,
-    stroke_end_time: f64,
-    stroke_start_distance: f64,
-    stroke_end_distance: f64,
-    stroke_index: usize,
-    context: &PoseContext,
-    median_hr: f64,
-    duration: f64,
-) -> StrokePose {
-    let sport = context.sport;
-    let rate = finite(frame.spm, default_rate(sport)).max(0.0);
-    let stroke_duration = (stroke_end_time - stroke_start_time).max(0.05);
-    let t = finite(frame.t, stroke_start_time);
-    let raw_cycle_frac = (t - stroke_start_time) / stroke_duration;
-    let cycle_frac = clamp(raw_cycle_frac, 0.0, 0.999_999);
-    let meters = (stroke_end_distance - stroke_start_distance).max(0.0);
-    let watts = frame.watts.max(0.0);
-    let progress = if duration > 0.0 {
-        clamp(frame.progress, 0.0, 1.0)
-    } else {
-        0.0
-    };
-    let (intensity, fatigue) = intensity_and_fatigue(
-        watts,
-        meters,
-        rate,
-        sport,
-        context.peak_watts,
-        context.median_watts,
-        context.median_dps,
-        context.max_hr,
-        frame.hr,
-        median_hr,
-        progress,
-    );
-    let drive_frac = drive_fraction(sport, stroke_duration, rate, intensity);
-    make_pose(
-        stroke_index,
-        cycle_frac,
-        stroke_duration,
-        meters,
-        meters,
-        rate,
-        watts,
-        intensity,
-        fatigue,
-        drive_frac,
-        true,
-        AmplitudeLaw::Studio,
-    )
-}
-
-/// Freeze a pose for reduced motion: zero out repetitive articulation while
-/// preserving spatial state (Studio `ReplayStrokePose.reducedMotion`).
+/// Returns the pose for reduced motion: no cyclic articulation.
 #[must_use]
 pub fn reduced_motion(pose: &StrokePose) -> StrokePose {
     let mut frozen = *pose;
@@ -750,14 +628,14 @@ pub fn reduced_motion(pose: &StrokePose) -> StrokePose {
     frozen
 }
 
-/// Count stroke-row catch transitions without firing on seeks or backward
-/// scrubs (web `catchTransitions`, default `max_catches = 3`).
+/// Counts catch transitions, three at most. A seek or a backward scrub
+/// gives 0.
 #[must_use]
 pub fn catch_transitions(prev: Option<&StrokePose>, next: Option<&StrokePose>) -> u32 {
     catch_transitions_up_to(prev, next, 3)
 }
 
-/// [`catch_transitions`] with an explicit ceiling.
+/// [`catch_transitions`] with an explicit maximum.
 #[must_use]
 pub fn catch_transitions_up_to(
     prev: Option<&StrokePose>,
@@ -780,10 +658,8 @@ mod tests {
 
     #[test]
     fn the_skierg_drive_share_is_the_published_poling_share_at_every_stroke() {
-        // Hand arithmetic: (11 × 26.9 + 5 × 26) / 16 = (295.9 + 130) / 16
-        // = 425.9 / 16 = 26.61875 %. Tolerance 1e-12.
+        // (11 × 26.9 + 5 × 26) / 16 = 425.9 / 16 = 26.61875 %.
         assert!((SKIERG_POLING_SHARE - 0.266_187_5).abs() < 1e-12);
-        // It ignores the rate, power and duration that move the others.
         for (seconds, rate, intensity) in [(1.0, 60.0, 1.0), (2.0, 32.0, 0.5), (4.0, 15.0, 0.0)] {
             let share = drive_fraction(Sport::Skierg, seconds, rate, intensity);
             assert!((share - SKIERG_POLING_SHARE).abs() < 1e-12);
@@ -806,7 +682,7 @@ mod tests {
 
     #[test]
     fn the_blend_key_eases_to_the_next_strokes_distance_through_the_recovery() {
-        // Three SkiErg strokes of 2 s: 9.4 m, then 5.7 m, then 8.0 m.
+        // Three 2 s SkiErg strokes: 9.4 m, 5.7 m, 8.0 m.
         let timeline = build_stroke_timeline(
             &[
                 stroke(2.0, 9.4, 30.0, 200.0, None),
@@ -817,31 +693,25 @@ mod tests {
             true,
         );
         let at = |t: f64| stroke_pose_at(&timeline, t);
-        // Tolerance 1e-9 where the key is exact, 1e-4 m beside a boundary.
-        // In the poling phase the key is the stroke's own distance.
+        // Tolerance 1e-9, or 1e-4 m near a boundary.
         assert!((at(0.2).blend_meters - 9.4).abs() < 1e-9);
         assert!((at(2.2).blend_meters - 5.7).abs() < 1e-9);
-        // Half way through the recovery the smoothstep is 0.5: the cycle
-        // fraction is 0.2661875 + 0.5 × 0.7338125 = 0.63309375, at
-        // t = 2 × 0.63309375 = 1.2661875 s, and the key is
+        // Middle of the recovery: cycle fraction
+        // 0.2661875 + 0.5 × 0.7338125 = 0.63309375, t = 1.2661875 s, key
         // 9.4 + (5.7 − 9.4) × 0.5 = 7.55 m.
         let half = at(1.266_187_5);
         assert!((half.blend_meters - 7.55).abs() < 1e-9);
-        // The stroke's own distance is unchanged.
         assert!((half.stroke_meters - 9.4).abs() < 1e-9);
-        // It arrives at the next stroke's distance by the boundary.
         assert!((at(2.0 - 1e-6).blend_meters - 5.7).abs() < 1e-4);
-        // The last stroke has no next one and keeps its own.
+        // The last stroke keeps its distance.
         assert!((at(5.9).blend_meters - 8.0).abs() < 1e-9);
-        // Without stroke data the key is the stroke's distance.
         let synthetic = fallback_stroke_pose(Sport::Skierg, 4.0, 30.0);
         assert!((synthetic.blend_meters - synthetic.stroke_meters).abs() < 1e-12);
     }
 
     #[test]
     fn a_split_only_timeline_is_keyed_by_the_distance_of_one_cycle() {
-        // Two SkiErg splits at 30 spm, 2 s a cycle: 250 m in 60 s, 30
-        // cycles of 250 / 30 = 8.333… m, then 150 m in 60 s, 30 of 5 m.
+        // Two SkiErg splits at 30 spm: 30 cycles of 250 / 30 m, then 30 of 5 m.
         let timeline = build_stroke_timeline(
             &[
                 stroke(60.0, 250.0, 30.0, 200.0, None),
@@ -851,17 +721,14 @@ mod tests {
             false,
         );
         let at = |t: f64| stroke_pose_at(&timeline, t);
-        // Tolerance 1e-9.
         let first = 250.0 / 30.0;
         for (t, meters) in [(0.2, first), (30.2, first), (60.2, 5.0), (90.2, 5.0)] {
             let pose = at(t);
             assert!((pose.blend_meters - meters).abs() < 1e-9, "{t}: {pose:?}");
             assert!((pose.stroke_meters - meters).abs() < 1e-9, "{t}: {pose:?}");
         }
-        // The last cycle of the first split (58 s to 60 s) keeps its own
-        // distance while poling, and eases to the second split's: half way
-        // through the recovery, at cycle fraction 0.63309375, it is
-        // (8.333… + 5) / 2.
+        // The last cycle of the first split eases to the second: at cycle
+        // fraction 0.63309375 the key is (8.333… + 5) / 2.
         let poling = at(58.2);
         assert!((poling.blend_meters - first).abs() < 1e-9);
         let half = at(58.0 + 2.0 * 0.633_093_75);
@@ -1106,7 +973,7 @@ mod tests {
 
     #[test]
     fn web_pose_amplitude_is_restrained() {
-        // Current web law (post #171): decorative only, 0.94..1.06.
+        // The amplitude is decorative only: 0.94..1.06.
         let pose = fallback_stroke_pose(Sport::Rower, 0.0, 40.0); // intensity 1
         assert!((pose.amplitude - 1.06).abs() < 1e-12);
         let resting = fallback_stroke_pose(Sport::Rower, 0.0, 0.0); // intensity 0
