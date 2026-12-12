@@ -214,7 +214,9 @@ numbers in `gate::NO_STEP`, which have no step in `Main.qml`; a step
 removed from the walk adds its numbers there.
 
 To add a test, add `tests/quick/tst_<name>.qml`. Register in
-`set_up_quick_test` each singleton that the tested QML uses.
+`set_up_quick_test` each singleton that the tested QML uses. Do not end a
+test function's name with `_data`: Qt Quick Test treats a function named
+`*_data` as data for another test and does not run it.
 
 ```bash
 cargo test -p rowplay-app --test quick                   # all QML component tests

@@ -101,7 +101,7 @@ pub const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=114;
 /// Step numbers that have no step in `Main.qml`, as first and last of each
 /// run: the walk passes over them. A check of one screen's logic is a QML
 /// test, not a gate step (CONTRIBUTING.md, "QML component tests").
-pub const NO_STEP: &[(u32, u32)] = &[(230, 231)];
+pub const NO_STEP: &[(u32, u32)] = &[(14, 21), (46, 46), (230, 231)];
 
 /// Whether `Main.qml` has no step numbered `number`.
 fn has_no_step(number: u32) -> bool {
@@ -170,7 +170,7 @@ fn sequence_step(walk: GateWalk, step: u32) -> Option<u32> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{GateProfile, GateWalk, NO_STEP, entry_workouts, next_step};
+    use super::{GateProfile, GateWalk, NO_STEP, entry_workouts, has_no_step, next_step};
 
     fn steps(profile: GateProfile, phase_shots: bool) -> BTreeSet<u32> {
         let walk = GateWalk {
@@ -191,6 +191,14 @@ mod tests {
         (from..=to).collect()
     }
 
+    /// `numbers` without the numbers that have no step.
+    fn with_steps(numbers: BTreeSet<u32>) -> BTreeSet<u32> {
+        numbers
+            .into_iter()
+            .filter(|&number| !has_no_step(number))
+            .collect()
+    }
+
     /// CI runs the full walk with the phase shots off and the captures
     /// profile in two jobs. Together they must run every step of the full
     /// walk with the phase shots on, the walk that ran in one job before
@@ -200,7 +208,7 @@ mod tests {
         let whole = steps(GateProfile::Full, true);
         assert_eq!(
             whole,
-            &(&(&range(1, 84) | &range(110, 114)) | &range(200, 246)) - &range(230, 231)
+            with_steps(&(&range(1, 84) | &range(110, 114)) | &range(200, 246))
         );
         let split = &steps(GateProfile::Full, false) | &steps(GateProfile::Captures, true);
         assert_eq!(
@@ -243,7 +251,7 @@ mod tests {
 
     #[test]
     fn the_quick_walk_skips_the_replay_after_the_rower() {
-        let expected = &(&range(1, 54) | &BTreeSet::from([84])) | &range(200, 229);
+        let expected = with_steps(&(&range(1, 54) | &BTreeSet::from([84])) | &range(200, 229));
         assert_eq!(steps(GateProfile::Quick, false), expected);
         assert_eq!(steps(GateProfile::Quick, true), expected);
     }
