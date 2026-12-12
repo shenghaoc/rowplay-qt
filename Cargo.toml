@@ -75,7 +75,7 @@ ureq = { version = "3.4.1", default-features = false, features = ["rustls"] }
 # platform. It has no store in memory.
 keyring = "4.2.0"
 # `bundled` compiles SQLite, thus Windows does not use a system library.
-rusqlite = { version = "0.40.2", features = ["bundled"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 directories = "6.0.0"
 # The WHATWG URL parser for the Concept2 client's URLs and redirect targets;
 # the redirect policy on top of it is ours (ADR 0007).
