@@ -268,6 +268,7 @@ impl AppState {
 
 /// The services of a test: all in memory, thus a test reads and writes no
 /// file and no keychain.
+#[cfg(any(test, feature = "quick-test"))]
 impl AppState {
     /// Opens the process-wide state with the services in memory, for the
     /// QML component tests (`set_up_quick_test`).
@@ -275,6 +276,7 @@ impl AppState {
     /// # Panics
     ///
     /// When the state is already open.
+    #[cfg(feature = "quick-test")]
     pub fn open_in_memory() {
         assert!(
             APP_STATE.set(AppState::in_memory()).is_ok(),

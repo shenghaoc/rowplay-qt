@@ -39,6 +39,14 @@ rowplay-fixtures.workspace = true
 percent-encoding.workspace = true
 # Qt Quick Test for the QML component tests (tests/quick.rs).
 rowplay-quicktest.workspace = true
+# The crate itself with `quick-test`: only test builds have the QML tests'
+# set-up, never the app.
+rowplay-app = { path = ".", features = ["quick-test"] }
+
+[features]
+# `set_up_quick_test`, for tests/quick.rs: the dev-dependency above turns it
+# on for test builds.
+quick-test = []
 
 [build-dependencies]
 # build.rs checks the replay assets, writes the measured grip surfaces as a
