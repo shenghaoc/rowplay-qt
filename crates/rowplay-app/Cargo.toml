@@ -36,6 +36,8 @@ rowplay-fixtures.workspace = true
 # The `file:` URL of the keyboard helper in the runtime gate
 # (tests/qml_runtime_gate.rs).
 percent-encoding.workspace = true
+# The WHATWG URL parser splits the `file:` URLs that the runtime gate checks.
+url.workspace = true
 
 [build-dependencies]
 # build.rs does a check of the replay assets. It writes the measured grip

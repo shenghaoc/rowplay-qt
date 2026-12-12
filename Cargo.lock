@@ -1784,6 +1784,7 @@ dependencies = [
  "rowplay-platform",
  "rowplay-viewmodel",
  "serde_json",
+ "url",
 ]
 
 [[package]]
