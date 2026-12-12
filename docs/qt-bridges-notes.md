@@ -1216,6 +1216,35 @@ runs' medians, in ms:
 The GPU time fell in every round, tier and sport, by 0.30 to 3.10 ms. The
 render thread sits on a 6.00 ms floor where the scene is light.
 
+### Specular anti-aliasing
+
+`SceneEnvironment.specularAAEnabled` makes Qt's lit materials rougher
+where the normal changes fast across a pixel, so a thin highlight spreads
+instead of sparkling. The scene's `ExtendedSceneEnvironment` turns it on
+for the rower at all four tiers (`specularAa` in the tier settings) and off
+for the SkiErg and the BikeErg. The mirror view does not use it.
+
+- **Where it changes the image.** The rower's riggers, the oar looms and
+  the deck. Without it, the rigger stays break into bright dots that move
+  from frame to frame, most at Low, which has no MSAA. With it, they are
+  solid lines. The far railings, the window frames, the far oars and the
+  water do not change.
+- **Where it does not.** The SkiErg's frames do not change. On the
+  BikeErg, only the spokes of the turning wheel change, and they flicker
+  slightly more.
+- **How it was found.** Eight frames 1/60 s apart, paused, for each sport,
+  tier and scheme, on `main` and with the setting on: a scratch patch, not
+  committed, put the strip in the gate walk. The mean second difference of
+  luminance from frame to frame fell by 2 to 5 % on the rower, changed by
+  less than 1 % on the SkiErg and rose by 1 to 5 % on the BikeErg. At most
+  0.5 % of the pixels of a frame change.
+- **Cost** (Windows 11, Direct3D 11, Intel UHD Graphics 630, Qt 6.12.1,
+  measured as in "Levels of detail on the athlete", over three
+  interleaved rounds). GPU time on the rower, in ms, without to with: Low
+  5.49 to 5.65, Medium 8.90 to 8.99, High 18.99 to 18.95, Ultra 23.63 to
+  23.68. Turned on for all sports, it cost the SkiErg and the BikeErg 0.01
+  to 0.50 ms for no visible change.
+
 ### Venue instancing (#121)
 
 Found while making the baked venues' instance groups draw (Xvfb, llvmpipe,
