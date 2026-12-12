@@ -253,6 +253,9 @@ Item {
 
         readonly property var ts: Replay.tierSettings
         readonly property int msaa: ts ? ts.msaaSamples : 4
+        // The clock of the reed sway, in seconds. It advances only during
+        // playback.
+        property real windTime: 0
 
         // Quick 3D collects the shader and pipeline totals of the trace, and
         // the vertex counts of the gate, only with the extended data on.
@@ -269,6 +272,9 @@ Item {
                                                  : SceneEnvironment.Medium
             tonemapMode: SceneEnvironment.TonemapModeFilmic
             exposure: 1.0
+            // Dithering removes the bands of the sky gradient in the 8-bit
+            // output.
+            ditheringEnabled: true
             // A light probe with a `SkyMaterial` prevents the draw of the
             // background, also with no image in it (Qt 6.12.1).
             lightProbe: Replay.sportIndex === 0 ? null : skyProbe
@@ -375,6 +381,7 @@ Item {
         RowingEnvironment {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
             tier: Replay.effectiveQuality
+            windTime: scene.windTime
         }
         // The course dressing. It replaces the structures and the island of the
         // baked venue (`walkVenue`).
@@ -646,6 +653,7 @@ Item {
             onTriggered: {
                 Replay.tick(frameTime)
                 if (Replay.playing) {
+                    scene.windTime += frameTime
                     // The governor gets the cost of the Quick 3D render pass
                     // during playback only.
                     Replay.sampleRenderTime(scene.renderStats.frameTime)
@@ -1664,6 +1672,7 @@ Item {
         console.log("replay tier " + tierTag + ": msaa="
                     + scene.environment.antialiasingMode
                     + " aaQuality=" + scene.environment.antialiasingQuality
+                    + " dither=" + scene.environment.ditheringEnabled
                     + " shadow=" + keyLight.castsShadow)
         console.log("replay textures " + sportTag + " " + tierTag + ":", sets.length, "sets",
                     sets.length > 0 ? sets.join(",") : "(none)")

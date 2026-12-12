@@ -7,6 +7,7 @@ RowingWater 1.0 RowingWater.qml
 RowingWaterWell 1.0 RowingWaterWell.qml
 WaterEffects 1.0 WaterEffects.qml
 RowingLandMaterial 1.0 RowingLandMaterial.qml
+RowingReedMaterial 1.0 RowingReedMaterial.qml
 RowingCourse 1.0 RowingCourse.qml
 RowingEnvironment 1.0 RowingEnvironment.qml
 RowingDressing 1.0 RowingDressing.qml

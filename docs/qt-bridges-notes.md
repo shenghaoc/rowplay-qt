@@ -396,6 +396,10 @@ three times: the athlete, the ghost and the reflection in the water.
 - A shaded `CustomMaterial` gets the vertex colours only if its shader
   names `VAR_COLOR`. Qt then multiplies them into `BASE_COLOR`. Name
   `VAR_COLOR` one time only (`rowing-land.frag`).
+- A `CustomMaterial` vertex shader that changes `VERTEX` also moves the
+  shadow of the model: Qt uses the shader in the shadow pass.
+  `INSTANCE_MODEL_MATRIX` gives the instance transform, but only on an
+  instanced model (`rowing-reed.vert`).
 - `PrincipledMaterial` names: `baseColorMap`, `normalStrength` (a float),
   `Model.receivesShadows`. A `Texture` must set `tilingModeHorizontal` and
   `tilingModeVertical` to repeat. No UV transform exists.
@@ -429,6 +433,21 @@ three times: the athlete, the ghost and the reflection in the water.
   16 MiB. `tools/blender/probes.py` reduces it to a 128-square top level.
 - Depth fog is `pow(smoothstep(near, far, distance), curve) * density`. Qt
   applies it to materials and not to the sky.
+
+### Scene environment
+
+- `ExtendedSceneEnvironment.ditheringEnabled` removes the bands of the sky
+  gradient in the 8-bit output. On a UHD 630, its GPU time is in the
+  noise of the measurement (from −0.95 ms to +0.23 ms on each sport and
+  tier).
+- `aoEnabled` uses `aoDistance` and `aoSoftness` in scene units, and the
+  defaults are for a scene approximately 100 times larger. The replay keeps
+  ambient occlusion off. With `aoStrength: 60`, `aoDistance: 0.25`,
+  `aoSoftness: 30` and `aoSampleRate: 2`, it adds 4.2 ms to 6.5 ms of GPU
+  time on each sport and tier on a UHD 630. Paused grabs at the chase
+  camera show no contact shadow that a user can see.
+- Measure the GPU time with `View3D.renderStats.lastCompletedGpuTime` and
+  `QSG_RHI_PROFILE=1`. `QSG_INFO=1` logs the adapter.
 
 ### Two views of one scene
 
@@ -468,6 +487,15 @@ The rowing water samples a second `View3D` that imports the same scene.
   largest quantity.
 - A colour table from a Qt Quick item is premultiplied. A fade to
   transparent becomes grey.
+- `LineParticle3D` crashes Qt 6.12.1 (access violation) when a `Loader3D`
+  removes and makes again a system that has one. A seek or a tier change
+  does this. In a walk of 480 seeks and tier changes, 9 of 10 runs
+  crashed. With the same walk, the `SpriteParticle3D` spray and the
+  `TrailEmitter3D` spray completed 2 of 2 runs each.
+- `TrailEmitter3D` puts its particles at the position of the particle that
+  it follows. In each frame, it emits `emitRate` × frame time particles for
+  each followed particle. Without a `velocity`, the trail particles do not
+  move.
 - Code: `qml/RowPlay/Replay/WaterEffects.qml`.
 
 ### Frames and captures
