@@ -1,83 +1,75 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bike fit contract (Phase 7): the port of the web's `bikeRig.js`.
-//!
-//! Authored the way a bike is actually fitted: the frame comes from real
-//! road geometry and the rider's hip is *derived* from leg reach against the
-//! bottom bracket. Every intermediate is a named constant mirroring the web
-//! module's derivation order (ported by reading the web source). Pure
-//! geometry, Qt-free and I/O-free like the rest of
-//! `rowplay-core`.
+//! The bike fit. The frame has road-bike geometry. The leg reach from the
+//! bottom bracket gives the hip position of the rider.
 
-/// Femur length: the web hero's left knee joint offset from its left hip
-/// joint (m).
+/// The femur length of the web athlete, hip joint to knee joint (m).
 pub const ATHLETE_THIGH: f64 = 0.4915;
-/// Tibia length: the web hero's left ankle joint offset from its left knee
-/// joint (m).
+/// The tibia length of the web athlete, knee joint to ankle joint (m).
 pub const ATHLETE_SHIN: f64 = 0.4794;
-/// Ankle-to-sole drop (m).
+/// The drop from the ankle to the sole (m).
 pub const ATHLETE_SOLE_DROP: f64 = 0.055;
-/// Pelvis root to femoral head: the femur starts 25 mm below the web hero's
-/// hips joint (m).
+/// From the pelvis root down to the femoral head (m).
 pub const HIP_ROOT_TO_FEMORAL_HEAD: f64 = 0.025;
-/// Knee flexion at bottom dead centre: the Holmes road-fit window is 25–35°,
-/// 30° is the middle (rad).
+/// The knee flexion at bottom dead centre (rad). The Holmes road-fit range is
+/// 25° to 35°, and 30° is the middle.
 pub const KNEE_FLEXION_AT_BDC: f64 = 30.0 * std::f64::consts::PI / 180.0;
-/// Wheel major radius, rim centreline (m).
+/// The wheel radius at the rim centreline (m).
 pub const WHEEL_RADIUS: f64 = 0.31;
-/// Radial thickness of the tyre shell (m).
+/// The radial thickness of the tyre (m).
 pub const TYRE_TUBE: f64 = 0.025;
-/// Bottom-bracket drop below the axle line (m).
+/// The drop of the bottom bracket below the axle line (m).
 pub const BB_DROP: f64 = 0.07;
-/// Bottom-bracket height (m): the axle line minus the drop.
+/// The height of the bottom bracket (m): the axle line minus the drop.
 pub const BB_Y: f64 = 0.335 - BB_DROP;
-/// Bottom-bracket fore-aft position (m).
+/// The fore-aft position of the bottom bracket (m).
 pub const BB_Z: f64 = -0.05;
-/// Crank arm length for a rider this size (m).
+/// The length of the crank arm (m).
 pub const CRANK_RADIUS: f64 = 0.1725;
-/// Femoral-head setback behind the bottom bracket (m).
+/// The setback of the femoral head behind the bottom bracket (m).
 pub const PELVIS_SETBACK: f64 = 0.12;
-/// Head tube angle from horizontal (rad, 73°).
+/// The head tube angle from horizontal (rad, 73°).
 pub const HEAD_ANGLE: f64 = 73.0 * std::f64::consts::PI / 180.0;
-/// Head tube length (m).
+/// The head tube length (m).
 pub const HEAD_TUBE_LENGTH: f64 = 0.155;
-/// Frame stack from the bottom bracket (m).
+/// The frame stack from the bottom bracket (m).
 pub const STACK: f64 = 0.575;
-/// Frame reach from the bottom bracket (m).
+/// The frame reach from the bottom bracket (m).
 pub const REACH: f64 = 0.385;
-/// Fork offset ahead of the steering axis (m).
+/// The fork offset forward of the steering axis (m).
 pub const FORK_RAKE: f64 = 0.05;
-/// Chainstay length (m).
+/// The chainstay length (m).
 pub const CHAINSTAY: f64 = 0.41;
-/// Ischial sit-bone surface relative to the web hero's hips joint (m).
+/// The height of the sit-bone surface from the hips joint (m).
 pub const SIT_SURFACE_FROM_HIP_Y: f64 = -0.158;
-/// Perineal centreline relative to the hips (m).
+/// The height of the perineal centreline from the hips joint (m).
 pub const PERINEUM_FROM_HIP_Y: f64 = -0.1952;
-/// Soft cushion nestle, sinking the sit surface into the pad (m).
+/// The depth that the sit surface goes into the soft pad (m).
 pub const SIT_NESTLE: f64 = 0.005;
-/// Saddle performance pad half-height above the centre marker (m).
+/// The half-height of the saddle pad above the saddle centre (m).
 pub const SADDLE_PAD_HALF_HEIGHT: f64 = 0.022;
-/// Sit-bone contact behind the pelvis root (m).
+/// The fore-aft position of the sit-bone contact from the pelvis root (m).
 pub const SIT_CONTACT_Z_FROM_HIP: f64 = -0.115;
-/// Seat-tube angle (rad, 73°).
+/// The seat-tube angle (rad, 73°).
 pub const SEAT_TUBE_ANGLE: f64 = 73.0 * std::f64::consts::PI / 180.0;
-/// Exposed seatpost between the seat cluster and the rail clamp (m).
+/// The seatpost length between the seat cluster and the rail clamp (m).
 pub const SEATPOST_EXPOSED: f64 = 0.06;
-/// Saddle rail clamp offset ahead of the sit-bone origin (m).
+/// The offset of the rail clamp forward of the saddle origin (m).
 pub const SADDLE_CLAMP_Z: f64 = 0.05;
-/// Crank lateral offset (m).
+/// The lateral offset of the crank (m).
 pub const CRANK_LATERAL: f64 = 0.09;
-/// Handlebar width: 40 cm bar, half-span (m).
+/// The half-span of the 40 cm handlebar (m).
 pub const HANDLEBAR_GRIP_HALF_SPAN: f64 = 0.2;
-/// Hood-body X rotation, shared with the visual hood mesh (rad).
+/// The X rotation of the hood body, also used by the hood mesh (rad).
 pub const HOOD_ROTATION_X: f64 = -0.24;
-/// Hood-body analytic contact radius: the rendered 36 mm half-section (m).
+/// The contact radius of the hood body, half of its 36 mm section (m).
 pub const HOOD_RADIUS: f64 = 0.018;
-/// Hood thumb opposition hooking under the body (rad, thumb-root bone frame;
-/// web `gripContractFor` bike branch, fitted band 1.52–1.60).
+/// The thumb opposition under the hood body, in the thumb-root bone frame
+/// (rad). The fitted range is 1.52 to 1.60. The pad
+/// does not touch the drawn hood (`docs/athlete.md`, "Thumbs").
 pub const HOOD_THUMB_OPPOSE: f64 = 1.56;
 
-/// Femoral-head-to-pedal distance at BDC, by the law of cosines (only
-/// femur + tibia count; the sole drop buys no extra reach).
+/// Returns the distance from the femoral head to the pedal at bottom dead
+/// centre. The sole drop adds no reach.
 #[must_use]
 pub fn leg_reach() -> f64 {
     (ATHLETE_THIGH * ATHLETE_THIGH + ATHLETE_SHIN * ATHLETE_SHIN
@@ -85,44 +77,43 @@ pub fn leg_reach() -> f64 {
     .sqrt()
 }
 
-/// Bottom-bracket position (m).
+/// Returns the position of the bottom bracket (m).
 #[must_use]
 pub fn bottom_bracket() -> [f64; 3] {
     [0.0, BB_Y, BB_Z]
 }
 
-/// Pelvis fore-aft position: the femoral-head setback behind the bracket (m).
+/// Returns the fore-aft position of the pelvis (m).
 #[must_use]
 pub fn pelvis_z() -> f64 {
     BB_Z - PELVIS_SETBACK
 }
 
-/// Axle height so the tyre outer shell rests on the ground plane (web
-/// `bikeWheelAxleY`).
+/// Returns the axle height that puts the tyre on the ground (m).
 #[must_use]
 pub fn wheel_axle_y() -> f64 {
     WHEEL_RADIUS + TYRE_TUBE
 }
 
-/// Front wheel axle fore-aft position (m).
+/// Returns the fore-aft position of the front axle (m).
 #[must_use]
 pub fn front_axle_z() -> f64 {
     head_top()[2] + (head_top()[1] - wheel_axle_y()) / HEAD_ANGLE.tan() + FORK_RAKE
 }
 
-/// Rear wheel axle fore-aft position (m).
+/// Returns the fore-aft position of the rear axle (m).
 #[must_use]
 pub fn rear_axle_z() -> f64 {
     BB_Z - CHAINSTAY
 }
 
-/// Head tube top (m).
+/// Returns the top of the head tube (m).
 #[must_use]
 pub fn head_top() -> [f64; 3] {
     [0.0, BB_Y + STACK, BB_Z + REACH]
 }
 
-/// Head tube bottom: the steerer leans back as it rises (m).
+/// Returns the bottom of the head tube (m).
 #[must_use]
 pub fn head_bottom() -> [f64; 3] {
     let top = head_top();
@@ -133,31 +124,32 @@ pub fn head_bottom() -> [f64; 3] {
     ]
 }
 
-/// Saddle centre (m): over the sit bones, pad top following the hip.
+/// Returns the saddle centre (m).
 #[must_use]
 pub fn saddle() -> [f64; 3] {
     [0.0, saddle_y(), saddle_z()]
 }
 
-/// Saddle centre height (m).
+/// Returns the height of the saddle centre (m).
 #[must_use]
 pub fn saddle_y() -> f64 {
     saddle_pad_top_y() - SADDLE_PAD_HALF_HEIGHT
 }
 
-/// Saddle origin fore-aft: under the sit bones, not the pelvis root (m).
+/// Returns the fore-aft position of the saddle origin, below the sit bones
+/// (m).
 #[must_use]
 pub fn saddle_z() -> f64 {
     pelvis_z() + SIT_CONTACT_Z_FROM_HIP
 }
 
-/// Pad top height (m): follows the hip so the sit surface lands on cushion.
+/// Returns the height of the pad top, which follows the hip (m).
 #[must_use]
 pub fn saddle_pad_top_y() -> f64 {
     rider_hip_y() + SIT_NESTLE + SIT_SURFACE_FROM_HIP_Y
 }
 
-/// Rail clamp position (m): under the saddle's mid-length.
+/// Returns the position of the rail clamp (m).
 #[must_use]
 pub fn saddle_clamp() -> [f64; 3] {
     [
@@ -167,7 +159,8 @@ pub fn saddle_clamp() -> [f64; 3] {
     ]
 }
 
-/// Seat-tube top (m): one exposed seatpost down the seat-tube axis.
+/// Returns the top of the seat tube (m): `SEATPOST_EXPOSED` down the
+/// seat-tube axis from the rail clamp.
 #[must_use]
 pub fn seat_cluster() -> [f64; 3] {
     let clamp = saddle_clamp();
@@ -178,27 +171,29 @@ pub fn seat_cluster() -> [f64; 3] {
     ]
 }
 
-/// Stem clamp / bar centre (m).
+/// Returns the stem clamp, the centre of the bar (m).
 #[must_use]
 pub fn handlebar_base() -> [f64; 3] {
     let top = head_top();
     [0.0, top[1] + 0.015, top[2] + 0.09]
 }
 
-/// Brake-hood grip point: height, fore-aft, half-span (m).
+/// Returns the grip point on the brake hood: height, fore-aft position and
+/// half-span (m).
 #[must_use]
 pub fn handlebar_grip() -> [f64; 3] {
     let top = head_top();
     [top[1], top[2] + 0.175, HANDLEBAR_GRIP_HALF_SPAN]
 }
 
-/// Crank lateral offset and arm length (m).
+/// Returns the lateral offset and the arm length of the crank (m).
 #[must_use]
 pub fn crank() -> [f64; 2] {
     [CRANK_LATERAL, CRANK_RADIUS]
 }
 
-/// Hip / pelvis target height (m): leg reach against the bottom bracket.
+/// Returns the target height of the hip (m), from the leg reach above the
+/// bottom bracket.
 #[must_use]
 pub fn rider_hip_y() -> f64 {
     let bdc_pedal_y = BB_Y - CRANK_RADIUS;
@@ -206,39 +201,39 @@ pub fn rider_hip_y() -> f64 {
     bdc_pedal_y + femoral_head_rise + HIP_ROOT_TO_FEMORAL_HEAD
 }
 
-/// Hip / pelvis target (m).
+/// Returns the target position of the hip (m).
 #[must_use]
 pub fn rider_root() -> [f64; 3] {
     [0.0, rider_hip_y(), pelvis_z()]
 }
 
-/// Compact residual nestle of the procedural pelvis into the seat shell (m).
+/// Returns the offset that puts the pelvis into the seat shell (m).
 #[must_use]
 pub fn rider_pelvis_offset() -> [f64; 3] {
     [0.0, 0.0, -0.005]
 }
 
-/// Measured ischial sit surface relative to the web hero's hips joint (m).
+/// Returns the sit-bone surface from the hips joint of the web athlete (m).
 #[must_use]
 pub fn rider_sit_surface_from_hip() -> [f64; 3] {
     [0.0, SIT_SURFACE_FROM_HIP_Y, SIT_CONTACT_Z_FROM_HIP]
 }
 
-/// Rider limb lengths, so procedural legs cannot drift from the web hero's
-/// rig (m).
+/// Returns the thigh length, the shin length and the sole drop of the rider
+/// (m).
 #[must_use]
 pub fn rider_athlete() -> [f64; 3] {
     [ATHLETE_THIGH, ATHLETE_SHIN, ATHLETE_SOLE_DROP]
 }
 
-/// Authored sit-bone pad top Y in avatar-local space (web `bikeSaddleTopY`).
+/// Returns the Y of the pad top in avatar-local space (m).
 #[must_use]
 pub fn saddle_top_y() -> f64 {
     saddle()[1] + SADDLE_PAD_HALF_HEIGHT
 }
 
-/// Knee flexion (radians away from a straight leg) with the crank at `angle`,
-/// 0 at top dead centre increasing forward (web `bikeKneeFlexion`).
+/// Returns the knee flexion from a straight leg (rad). The crank `angle` is 0
+/// at top dead centre and increases forward.
 #[must_use]
 pub fn knee_flexion(angle: f64) -> f64 {
     let bb = bottom_bracket();
@@ -253,8 +248,7 @@ pub fn knee_flexion(angle: f64) -> f64 {
     std::f64::consts::PI - cos_knee.clamp(-1.0, 1.0).acos()
 }
 
-/// Hip Y placing `sitSurfaceFromHip` on the pad top minus soft nestle: the
-/// single seating derivation (web `bikeRiderHipY`).
+/// Returns the hip Y that puts the sit surface `SIT_NESTLE` into the pad top.
 #[must_use]
 pub fn derived_rider_hip_y() -> f64 {
     saddle_top_y() - SIT_NESTLE - SIT_SURFACE_FROM_HIP_Y
@@ -266,8 +260,8 @@ mod tests {
 
     #[test]
     fn seating_derivation_is_self_consistent() {
-        // The rig's authored hip is exactly the seating derivation: height
-        // tweaks cannot drift the rider through the cushion.
+        // The two hip heights are equal, thus a change of height cannot move
+        // the rider through the pad.
         assert!((rider_hip_y() - derived_rider_hip_y()).abs() < 1e-12);
     }
 

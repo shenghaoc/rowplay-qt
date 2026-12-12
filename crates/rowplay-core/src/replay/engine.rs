@@ -1,36 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Replay sampling and playback state (web `replay/engine.ts`).
+//! Replay samples and playback state.
 //!
-//! `sample_at` / `sample_index_at` are pure so a ghost track can be sampled
-//! with the same clock as the live one. The web drives playback from
-//! `requestAnimationFrame`; here the clock lives outside the core, so
-//! playback is Studio's tick-driven `ReplayState` that a QML `FrameAnimation`
-//! advances with `tick(dt)`.
+//! `sample_at` and `sample_index_at` are pure functions, so that a ghost
+//! track and the live track use the same clock. The core has no clock: a
+//! QML `FrameAnimation` calls `tick(dt)`.
 
 use crate::models::Stroke;
 use glam::FloatExt as _;
 
-/// A single interpolated frame of workout state (web `Frame`).
+/// One interpolated frame of the workout state.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Frame {
-    /// Seconds since workout start.
+    /// The seconds from the start of the workout.
     pub t: f64,
-    /// Cumulative distance in metres.
+    /// The cumulative distance (m).
     pub d: f64,
-    /// Instantaneous pace, seconds per 500 m.
+    /// The pace at this time (sec/500 m).
     pub pace: f64,
-    /// Strokes per minute (rpm on the BikeErg).
+    /// The strokes per minute (rpm for the BikeErg).
     pub spm: f64,
-    /// Heart rate in bpm when recorded.
+    /// The heart rate in bpm, if recorded.
     pub hr: Option<f64>,
-    /// Watts, derived from pace when not reported.
+    /// The watts. If the logbook gives none, they come from the pace.
     pub watts: f64,
-    /// Fraction of the workout completed, 0..1 (by time).
+    /// The completed fraction of the workout time, 0 to 1.
     pub progress: f64,
 }
 
 impl Frame {
-    /// The zero frame returned for an empty timeline (web `sampleAt` on `[]`).
+    /// Returns the zero frame, the result for an empty timeline.
     #[must_use]
     pub fn zero(t: f64) -> Self {
         Frame {
@@ -45,10 +43,9 @@ impl Frame {
     }
 }
 
-/// Linearly interpolate the workout state at time `t` seconds (web `sampleAt`).
+/// Interpolates the workout state linearly at `t` seconds.
 ///
-/// Non-finite `t` yields the zero frame (Studio's guard; the web would smear
-/// `NaN` through the interpolation).
+/// A `t` that is not finite gives the zero frame.
 #[must_use]
 pub fn sample_at(strokes: &[Stroke], t: f64) -> Frame {
     let n = strokes.len();
@@ -66,7 +63,7 @@ pub fn sample_at(strokes: &[Stroke], t: f64) -> Frame {
         return frame_from(&strokes[n - 1], t, progress);
     }
 
-    // Binary search for the bracketing samples.
+    // A binary search for the two samples that bracket `t`.
     let mut lo = 0_usize;
     let mut hi = n - 1;
     while hi - lo > 1 {
@@ -100,8 +97,8 @@ pub fn sample_at(strokes: &[Stroke], t: f64) -> Frame {
     }
 }
 
-/// Index of the most recent stroke at or before `t` (sample-and-hold, web
-/// `sampleIndexAt`); `-1`-style "none" is `None` in Rust.
+/// Returns the index of the last stroke at or before `t`, or `None` for an
+/// empty timeline.
 #[must_use]
 pub fn sample_index_at(strokes: &[Stroke], t: f64) -> Option<usize> {
     let n = strokes.len();
@@ -140,7 +137,7 @@ fn frame_from(s: &Stroke, t: f64, progress: f64) -> Frame {
     }
 }
 
-/// Available playback speed presets (Studio `ReplaySpeed`).
+/// The playback speed presets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplaySpeed {
     /// 0.5×
@@ -156,7 +153,7 @@ pub enum ReplaySpeed {
 }
 
 impl ReplaySpeed {
-    /// The multiplier applied to each tick.
+    /// Returns the multiplier for each tick.
     #[must_use]
     pub fn factor(self) -> f64 {
         match self {
@@ -168,7 +165,7 @@ impl ReplaySpeed {
         }
     }
 
-    /// UI label, identical on every locale for now (Phase 4 may translate).
+    /// Returns the UI label. It is the same in each locale.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
@@ -191,32 +188,26 @@ impl ReplaySpeed {
     }
 }
 
-/// Pure playback state machine driven by external ticks (Studio `ReplayState`;
-/// the web equivalent is the rAF-driven `ReplayEngine`).
+/// The playback state machine, which external ticks move.
 ///
-/// The stored timeline keeps its original (possibly non-zero) timestamp
-/// origin; playback time is relative to the first stroke, exactly like
-/// Studio's origin-relative duration and `relativeFrame`.
+/// The stored timeline keeps its timestamp origin, which can be other than
+/// zero. The playback time is relative to the first stroke.
 #[derive(Debug, Clone)]
 pub struct ReplayState {
-    /// The stroke data being replayed (original timestamp origin intact).
     strokes: Vec<Stroke>,
-    /// Time of the first stroke (the playback origin).
+    /// The time of the first stroke.
     origin_t: f64,
-    /// Total workout duration in seconds, relative to the first stroke.
+    /// The duration in seconds, relative to the first stroke.
     duration: f64,
-    /// Current playback time (seconds, relative to the origin).
+    /// The playback time in seconds, relative to the origin.
     time: f64,
-    /// Whether playback is active.
     playing: bool,
-    /// Current playback speed preset.
     speed: ReplaySpeed,
-    /// The interpolated frame at `time`.
     current_frame: Frame,
 }
 
 impl ReplayState {
-    /// Build playback state over a stroke timeline.
+    /// Makes the playback state for a stroke timeline.
     #[must_use]
     pub fn new(strokes: Vec<Stroke>) -> Self {
         let origin_t = strokes.first().map_or(0.0, |s| s.t);
@@ -235,43 +226,43 @@ impl ReplayState {
         }
     }
 
-    /// Total duration in seconds (relative to the first stroke).
+    /// Returns the duration in seconds, relative to the first stroke.
     #[must_use]
     pub fn duration(&self) -> f64 {
         self.duration
     }
 
-    /// The stroke samples driving this replay.
+    /// Returns the stroke samples of this replay.
     #[must_use]
     pub fn strokes(&self) -> &[Stroke] {
         &self.strokes
     }
 
-    /// Current playback time in seconds.
+    /// Returns the playback time in seconds.
     #[must_use]
     pub fn time(&self) -> f64 {
         self.time
     }
 
-    /// Whether playback is active.
+    /// Returns true if the playback is active.
     #[must_use]
     pub fn playing(&self) -> bool {
         self.playing
     }
 
-    /// Current speed preset.
+    /// Returns the speed preset.
     #[must_use]
     pub fn speed(&self) -> ReplaySpeed {
         self.speed
     }
 
-    /// The interpolated frame at the current playback time.
+    /// Returns the interpolated frame at the playback time.
     #[must_use]
     pub fn current_frame(&self) -> Frame {
         self.current_frame
     }
 
-    /// Start playback; resets to the beginning when at the end.
+    /// Starts the playback. At the end, it starts again from the beginning.
     pub fn play(&mut self) {
         if self.playing || self.duration <= 0.0 {
             return;
@@ -283,13 +274,13 @@ impl ReplayState {
         self.emit();
     }
 
-    /// Pause playback.
+    /// Pauses the playback.
     pub fn pause(&mut self) {
         self.playing = false;
         self.emit();
     }
 
-    /// Toggle between play and pause.
+    /// Changes between play and pause.
     pub fn toggle(&mut self) {
         if self.playing {
             self.pause();
@@ -298,19 +289,20 @@ impl ReplayState {
         }
     }
 
-    /// Seek to a time clamped to `[0, duration]`.
+    /// Moves to a time, clamped to `[0, duration]`.
     pub fn seek(&mut self, t: f64) {
         self.time = t.clamp(0.0, self.duration);
         self.emit();
     }
 
-    /// Set the playback speed (a raw factor is snapped to the nearest preset).
+    /// Sets the playback speed. A factor that is not a preset gives 1×.
     pub fn set_speed(&mut self, factor: f64) {
         self.speed = ReplaySpeed::from_factor(factor);
     }
 
-    /// Advance the clock by `dt` seconds of wall time while playing. Returns
-    /// whether the frame changed; playback stops at the end.
+    /// Moves the clock `dt` seconds of wall time forward if the playback is
+    /// active. Returns true if the frame changed. The playback stops at the
+    /// end.
     pub fn tick(&mut self, dt: f64) -> bool {
         if !self.playing || !dt.is_finite() || dt <= 0.0 {
             return false;
@@ -347,7 +339,6 @@ mod tests {
     use super::*;
 
     fn ladder_strokes() -> Vec<Stroke> {
-        // Web `tests/unit/fixtures.ts` → `ladderStrokes()`.
         let mk = |t, d, pace, spm, hr, watts| Stroke {
             t,
             d,
@@ -541,9 +532,9 @@ mod tests {
         assert_eq!(state.time(), 20.0);
         state.pause();
         assert!(!state.playing());
-        state.tick(1.0); // paused: no advance
+        state.tick(1.0); // paused: the time does not change
         assert_eq!(state.time(), 20.0);
-        state.play(); // at the end: restarts
+        state.play(); // at the end: starts again
         assert_eq!(state.time(), 0.0);
         state.set_speed(4.0);
         for _ in 0..10 {

@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Workout list query: parsing, serialising, filtering and sorting.
-//!
-//! Port of the web app's `src/lib/workoutQuery.ts`. Queries mirror the web
-//! app's URL search parameters so deep links stay shareable; filtering and
-//! sorting are pure and run in memory (demo mode and API fallback).
-//! rowplay-studio's `clearFilters` helper and chip labels are included.
+//! Workout list query: parse, serialise, filter and sort. A query uses the
+//! URL search parameters of the web app. The filter and the sort run in
+//! memory.
 
 use std::collections::BTreeSet;
 
@@ -13,7 +10,7 @@ use crate::models::{Sport, Workout};
 use crate::personal_bests::{STANDARD_DISTANCES, matches_standard_distance};
 use crate::workout_tag::{TagContext, WorkoutTag, athlete_median_pace, resolve_tag};
 
-/// Fields the list can sort by.
+/// Sort fields of the list.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
 )]
@@ -22,7 +19,7 @@ pub enum WorkoutSortField {
     /// Logbook date.
     #[default]
     Date,
-    /// Distance in metres.
+    /// Distance (m).
     Distance,
     /// Elapsed time.
     Time,
@@ -33,7 +30,7 @@ pub enum WorkoutSortField {
 }
 
 impl WorkoutSortField {
-    /// Every field, in the web app's declaration order.
+    /// All fields.
     pub const ALL: [WorkoutSortField; 5] = [
         WorkoutSortField::Date,
         WorkoutSortField::Distance,
@@ -42,7 +39,7 @@ impl WorkoutSortField {
         WorkoutSortField::Power,
     ];
 
-    /// Wire spelling.
+    /// Wire name.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -54,7 +51,7 @@ impl WorkoutSortField {
         }
     }
 
-    /// Parse the wire spelling.
+    /// Parses the wire name.
     #[must_use]
     pub fn parse(value: &str) -> Option<WorkoutSortField> {
         WorkoutSortField::ALL
@@ -77,7 +74,7 @@ pub enum SortDir {
 }
 
 impl SortDir {
-    /// Wire spelling.
+    /// Wire name.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -87,32 +84,32 @@ impl SortDir {
     }
 }
 
-/// Parsed list query — mirrors URL search params.
+/// Parsed list query: one field for each URL search parameter.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct WorkoutListQuery {
     /// Sport tab.
     pub sport: Option<Sport>,
-    /// Resolved rowplay workout tag.
+    /// rowplay workout tag.
     pub tag: Option<WorkoutTag>,
-    /// Raw Concept2 workout type / source label.
+    /// Concept2 workout type.
     pub workout_type: Option<String>,
-    /// Inclusive `YYYY-MM-DD` lower bound.
+    /// First day (`YYYY-MM-DD`).
     pub date_from: Option<String>,
-    /// Inclusive `YYYY-MM-DD` upper bound.
+    /// Last day (`YYYY-MM-DD`).
     pub date_to: Option<String>,
-    /// Nominal metres for a distance chip (500, 2000, …).
+    /// Metres of a distance chip.
     pub distance_m: Option<f64>,
-    /// Coarse band key from [`distance_band`] (e.g. `r3000`).
+    /// Band key from [`distance_band`].
     pub distance_band_key: Option<String>,
-    /// Require (or exclude) stroke data.
+    /// Stroke data present or absent.
     pub has_stroke: Option<bool>,
-    /// Free-text match against `comments`.
+    /// Text to find in `comments`.
     pub q: Option<String>,
     /// Only personal bests.
     pub pbs_only: bool,
-    /// Minimum elapsed seconds.
+    /// Minimum time (s).
     pub duration_min: Option<f64>,
-    /// Maximum elapsed seconds.
+    /// Maximum time (s).
     pub duration_max: Option<f64>,
     /// Sort field.
     pub sort: WorkoutSortField,
@@ -120,7 +117,7 @@ pub struct WorkoutListQuery {
     pub dir: SortDir,
 }
 
-/// Distance quick chips: nominal metres, URL key and label (±2% when applied).
+/// Distance chips: metres, URL key, label (±2 %).
 pub const DISTANCE_CHIPS: [(f64, &str, &str); 5] = [
     (500.0, "500", "500m"),
     (2000.0, "2000", "2k"),
@@ -129,7 +126,7 @@ pub const DISTANCE_CHIPS: [(f64, &str, &str); 5] = [
     (42195.0, "42195", "Marathon"),
 ];
 
-/// Common piece durations: seconds, URL key and label (±10% when applied).
+/// Duration chips: seconds, URL key, label (±10 %).
 pub const DURATION_CHIPS: [(f64, &str, &str); 3] = [
     (1200.0, "20", "20 min"),
     (1800.0, "30", "30 min"),
@@ -140,7 +137,6 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
     value.filter(|v| !v.is_empty())
 }
 
-/// `parseBool`: `1`/`true` → true, `0`/`false` → false, anything else → `None`.
 fn parse_bool(value: Option<&str>) -> Option<bool> {
     match value {
         Some("1" | "true") => Some(true),
@@ -149,7 +145,6 @@ fn parse_bool(value: Option<&str>) -> Option<bool> {
     }
 }
 
-/// `parseNum`: finite numbers only; empty or missing → `None`.
 fn parse_num(value: Option<&str>) -> Option<f64> {
     let value = value?.trim();
     if value.is_empty() {
@@ -162,8 +157,8 @@ fn first<'a>(params: &'a [(&str, &str)], key: &str) -> Option<&'a str> {
     params.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 
-/// Read list filters from search parameters such as
-/// `sport=rower&sort=pace&dir=asc` (first value per key wins).
+/// Reads the list filters from search parameters. The first value of a key
+/// applies.
 #[must_use]
 pub fn parse_workout_list_query(params: &[(&str, &str)]) -> WorkoutListQuery {
     let mut q = WorkoutListQuery {
@@ -203,7 +198,7 @@ fn fmt_num(n: f64) -> String {
     }
 }
 
-/// Serialise for shareable/bookmarkable URLs (defaults omitted).
+/// Serialises the query, without default values.
 #[must_use]
 pub fn serialize_workout_list_query(q: &WorkoutListQuery) -> Vec<(String, String)> {
     let mut p: Vec<(String, String)> = Vec::new();
@@ -255,8 +250,8 @@ pub fn serialize_workout_list_query(q: &WorkoutListQuery) -> Vec<(String, String
     p
 }
 
-/// Whether any list-specific filter (beyond sort) is active. The sport is a
-/// top-level tab, not a list filter, so it does not count.
+/// Returns true if a filter other than the sort is active. The sport is a
+/// tab, not a filter.
 #[must_use]
 pub fn list_query_is_filtered(q: &WorkoutListQuery) -> bool {
     q.tag.is_some()
@@ -272,7 +267,7 @@ pub fn list_query_is_filtered(q: &WorkoutListQuery) -> bool {
         || q.duration_max.is_some()
 }
 
-/// Average watts from watt-minutes and elapsed time; `None` when either is missing.
+/// Average watts from watt-minutes and time.
 #[must_use]
 pub fn avg_power_watts(w: &Workout) -> Option<f64> {
     match w.watt_minutes {
@@ -281,10 +276,9 @@ pub fn avg_power_watts(w: &Workout) -> Option<f64> {
     }
 }
 
-/// Workout ids that are a PB at a standard distance (±2%), optionally filtered
-/// by sport. Unlike [`crate::personal_bests::pb_workout_ids`], this picks the
-/// fastest workout across every sport when no sport filter is given (the web
-/// list behaviour).
+/// Returns the ids of the personal bests at the standard distances (±2 %).
+/// With no sport filter the fastest workout of all sports applies
+/// ([`crate::personal_bests::pb_workout_ids`] differs).
 #[must_use]
 pub fn pb_workout_ids(workouts: &[Workout], sport: Option<Sport>) -> BTreeSet<i64> {
     let mut ids = BTreeSet::new();
@@ -297,7 +291,7 @@ pub fn pb_workout_ids(workouts: &[Workout], sport: Option<Sport>) -> BTreeSet<i6
             {
                 continue;
             }
-            // `reduce((a, b) => a.time <= b.time ? a : b)` keeps the earlier workout on ties.
+            // On equal times the first workout stays.
             best = match best {
                 Some(current) if current.time <= w.time => Some(current),
                 _ => Some(w),
@@ -310,7 +304,7 @@ pub fn pb_workout_ids(workouts: &[Workout], sport: Option<Sport>) -> BTreeSet<i6
     ids
 }
 
-/// In-memory filter + sort. Returns references in the sorted order.
+/// Filters and sorts in memory.
 #[must_use]
 pub fn filter_and_sort_workouts<'a>(
     workouts: &'a [Workout],
@@ -413,7 +407,7 @@ pub fn filter_and_sort_workouts<'a>(
     out
 }
 
-/// Apply a distance quick chip (toggle off if already set); clears band and duration chips.
+/// Toggles a distance chip. Clears the band and duration chips.
 #[must_use]
 pub fn toggle_distance_chip(q: &WorkoutListQuery, metres: f64) -> WorkoutListQuery {
     let on = q.distance_m == Some(metres);
@@ -426,7 +420,7 @@ pub fn toggle_distance_chip(q: &WorkoutListQuery, metres: f64) -> WorkoutListQue
     }
 }
 
-/// Apply a duration quick chip (±10%, toggle off if already set); clears distance chips.
+/// Toggles a duration chip. Clears the distance chips.
 #[must_use]
 pub fn toggle_duration_chip(q: &WorkoutListQuery, seconds: f64) -> WorkoutListQuery {
     let tol = seconds * 0.1;
@@ -440,14 +434,14 @@ pub fn toggle_duration_chip(q: &WorkoutListQuery, seconds: f64) -> WorkoutListQu
     }
 }
 
-/// Whether a duration chip's ±10% bounds are currently applied.
+/// Returns true if a duration chip is active.
 #[must_use]
 pub fn duration_chip_active(q: &WorkoutListQuery, seconds: f64) -> bool {
     let tol = seconds * 0.1;
     q.duration_min == Some(seconds - tol) && q.duration_max == Some(seconds + tol)
 }
 
-/// Clear every filter, preserving sort field and direction (Studio `clearFilters`).
+/// Clears all filters and keeps the sort.
 #[must_use]
 pub fn clear_filters(q: &WorkoutListQuery) -> WorkoutListQuery {
     WorkoutListQuery {
@@ -479,8 +473,6 @@ mod tests {
     fn ids(list: &[&Workout]) -> Vec<i64> {
         list.iter().map(|w| w.id).collect()
     }
-
-    // --- web workoutQuery.test.ts -------------------------------------------
 
     #[test]
     fn parse_defaults_and_fields() {
@@ -886,7 +878,6 @@ mod tests {
         };
         let rowers_only = pb_workout_ids(&[rower.clone(), bike.clone()], Some(Sport::Rower));
         assert!(rowers_only.contains(&1) && !rowers_only.contains(&2));
-        // Unfiltered, the fastest workout across sports wins (web list semantics).
         assert_eq!(pb_workout_ids(&[rower, bike], None), BTreeSet::from([2]));
         assert!(pb_workout_ids(&[], None).is_empty());
     }
@@ -939,8 +930,6 @@ mod tests {
         let off = toggle_duration_chip(&duration_on, 1800.0);
         assert_eq!((off.duration_min, off.duration_max), (None, None));
     }
-
-    // --- Studio WorkoutQueryTests -------------------------------------------
 
     #[test]
     fn sorts_by_pace_and_power() {

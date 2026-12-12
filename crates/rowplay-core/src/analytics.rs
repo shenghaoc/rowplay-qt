@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Pure analysis helpers: trend fits, like-for-like bands and per-sport summaries.
-//!
-//! Port of the Phase 1 subset of the web app's `src/lib/analytics.ts`
-//! (`linearTrend`, `distanceBand`, `durationBand`, `summariseBySport`) plus the
-//! dashboard derivations rowplay-studio added in `WorkoutAnalytics.swift`
-//! (`strokeSummary`, `dashboardSummary`, `dashboardPersonalBests`,
-//! `recentPaceWorkouts`). Everything else in `analytics.ts` (HR zones,
-//! critical power, training load, calendars, …) is later-phase work.
+//! Pure analysis helpers: trend fits, like-for-like bands and sport summaries.
 
 use std::collections::BTreeSet;
 
@@ -14,27 +7,28 @@ use crate::formatting::challenge_distance_metres;
 use crate::models::{Sport, Stroke, Workout};
 use crate::personal_bests::standard_distance_matching;
 
-/// Milliseconds per day, used to express trend slopes per day.
+/// Milliseconds in one day, to give a trend slope for each day.
 const MS_PER_DAY: f64 = 86_400_000.0;
 
-/// Ordinary least-squares fit of a metric against time.
+/// An ordinary least-squares fit of a metric against time.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrendFit {
-    /// Slope in y-units per day.
+    /// The slope in y-units for each day.
     pub slope_per_day: f64,
-    /// Fitted y at the first x.
+    /// The fitted y at the first x.
     pub y0: f64,
-    /// Fitted y at the last x.
+    /// The fitted y at the last x.
     pub y1: f64,
-    /// Total change implied by the fit across the whole span.
+    /// The total change of the fit across the full span.
     pub delta: f64,
-    /// Number of points.
+    /// The number of points.
     pub n: usize,
 }
 
-/// Ordinary least-squares fit of `points` (x = epoch ms, y = metric).
+/// Returns the ordinary least-squares fit of `points` (x = epoch ms, y =
+/// metric).
 ///
-/// Returns `None` with fewer than two points or when every point falls on the
+/// Returns `None` for fewer than two points, or if all points are on the
 /// same day (zero variance in x).
 #[must_use]
 pub fn linear_trend(points: &[(f64, f64)]) -> Option<TrendFit> {
@@ -88,21 +82,18 @@ pub fn linear_trend(points: &[(f64, f64)]) -> Option<TrendFit> {
 /// A like-for-like distance bucket.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DistanceBand {
-    /// Stable key, e.g. `"2000"` or `"r3000"`.
+    /// A stable key, for example `"2000"` or `"r3000"`.
     pub key: String,
-    /// Display label, e.g. `"2k"` or `"3k–7k"`.
+    /// The display label, for example `"2k"` or `"3k–7k"`.
     pub label: String,
-    /// Nominal distance in metres, for sorting.
+    /// The nominal distance in metres, for the sort.
     pub nominal: f64,
 }
 
-/// Bucket a workout distance so 2k compares with 2k rather than with a 5k.
+/// Returns the band of a workout distance, thus a 2k compares with a 2k.
 ///
-/// Standard erg distances get a tight ±6% window; anything else falls into a
-/// coarse range band. Mirrors the web app, including the lowest range band's
-/// nominal of 375 (the web fixed `(0 + min(750, 0)) / 2 = 0` upstream in
-/// rowplay#202 — the port adopted the fix when the reference pin moved past
-/// it; `docs/source-map.md` records the history).
+/// A standard erg distance has a window of ±6 %. Other distances go into a
+/// range band. The nominal of the lowest range band is 375 (rowplay#202).
 #[must_use]
 pub fn distance_band(metres: f64) -> DistanceBand {
     const STANDARDS: [(f64, &str); 9] = [
@@ -135,9 +126,9 @@ pub fn distance_band(metres: f64) -> DistanceBand {
     ];
     for (lo, hi, label) in RANGES {
         if metres >= lo && metres < hi {
-            // Web (rowplay#202): for the lowest band `lo == 0` so
-            // `min(hi, lo * 2)` would collapse the nominal to 0 — use `hi`
-            // as the upper bound in that case (nominal 375 for `<750m`).
+            // For the lowest band `lo == 0`, and
+            // `min(hi, lo * 2)` gives a nominal of 0. Thus `hi` is the upper
+            // bound there (nominal 375 for `<750m`).
             let upper = if lo == 0.0 { hi } else { hi.min(lo * 2.0) };
             return DistanceBand {
                 key: format!("r{}", lo as i64),
@@ -156,17 +147,17 @@ pub fn distance_band(metres: f64) -> DistanceBand {
 /// A like-for-like duration bucket.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DurationBand {
-    /// Stable key, e.g. `"1800"` or `"r900"`.
+    /// A stable key, for example `"1800"` or `"r900"`.
     pub key: String,
-    /// Display label, e.g. `"30 min"` or `"15–40m"`.
+    /// The display label, for example `"30 min"` or `"15–40m"`.
     pub label: String,
-    /// Nominal duration in seconds, for sorting.
+    /// The nominal duration in seconds, for the sort.
     pub nominal: f64,
 }
 
-/// Bucket a workout duration so 30min-vs-30min compares correctly and a 20 min
-/// piece is not raced against a 60 min piece. Mirrors [`distance_band`] for
-/// fixed-time pieces (standard targets snap within ±10%).
+/// Returns the band of a workout duration, thus a 30 min piece compares
+/// with a 30 min piece. It is [`distance_band`] for fixed-time pieces. A
+/// standard target has a window of ±10 %.
 #[must_use]
 pub fn duration_band(seconds: f64) -> DurationBand {
     const STANDARDS: [(f64, &str); 5] = [
@@ -195,8 +186,8 @@ pub fn duration_band(seconds: f64) -> DurationBand {
     ];
     for (lo, hi, label) in RANGES {
         if seconds >= lo && seconds < hi {
-            // For the lowest band lo == 0, so min(hi, lo * 2) would collapse the
-            // nominal to 0 — use hi as the upper bound in that case (web fix).
+            // For the lowest band `lo == 0`, and `min(hi, lo * 2)` gives a
+            // nominal of 0. Thus `hi` is the upper bound there.
             let upper = if lo == 0.0 { hi } else { hi.min(lo * 2.0) };
             return DurationBand {
                 key: format!("r{}", lo as i64),
@@ -212,28 +203,28 @@ pub fn duration_band(seconds: f64) -> DurationBand {
     }
 }
 
-/// Aggregate of one sport's sessions.
+/// The aggregate of the sessions of one sport.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SportSummary {
-    /// Machine family.
+    /// The machine family.
     pub sport: Sport,
-    /// Session count.
+    /// The session count.
     pub sessions: usize,
-    /// Total metres.
+    /// The total metres.
     pub distance: f64,
-    /// Total seconds.
+    /// The total seconds.
     pub time: f64,
-    /// Distance-weighted average pace (sec/500 m); 0 when no distance.
+    /// The distance-weighted average pace (sec/500 m). 0 with no distance.
     pub avg_pace: f64,
-    /// Best (lowest) average pace across this sport's sessions; `None` when no
-    /// session has a positive pace (the web app keeps an `Infinity` sentinel).
+    /// The best (lowest) average pace of the sessions of this sport. `None`
+    /// if no session has a positive pace.
     pub best_pace: Option<f64>,
-    /// Longest single session in metres.
+    /// The longest session in metres.
     pub longest: f64,
 }
 
-/// Summarise workouts by sport, sorted by total distance descending. Sports
-/// stay in first-seen order when distances tie (stable sort, like the web app).
+/// Summarises workouts by sport, with the largest total distance first.
+/// Sports with equal distances stay in first-seen order.
 #[must_use]
 pub fn summarise_by_sport(workouts: &[Workout]) -> Vec<SportSummary> {
     let mut groups: Vec<(Sport, Vec<&Workout>)> = Vec::new();
@@ -288,20 +279,20 @@ pub fn summarise_by_sport(workouts: &[Workout]) -> Vec<SportSummary> {
     out
 }
 
-/// Aggregate of a workout's strokes (Studio `StrokeSummary`).
+/// The aggregate of the strokes of a workout.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct StrokeSummary {
-    /// Stroke count.
+    /// The stroke count.
     pub count: usize,
-    /// Mean pace (sec/500 m).
+    /// The mean pace (sec/500 m).
     pub average_pace: f64,
-    /// Mean watts.
+    /// The mean watts.
     pub average_watts: f64,
-    /// Maximum watts.
+    /// The maximum watts.
     pub peak_watts: f64,
 }
 
-/// Single-pass stroke aggregate (Studio `strokeSummary(for:)`).
+/// Returns the stroke aggregate in one pass.
 #[must_use]
 pub fn stroke_summary(strokes: &[Stroke]) -> StrokeSummary {
     if strokes.is_empty() {
@@ -326,24 +317,24 @@ pub fn stroke_summary(strokes: &[Stroke]) -> StrokeSummary {
     }
 }
 
-/// Dashboard totals (Studio `DashboardSummary`).
+/// The dashboard totals.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DashboardSummary {
-    /// Session count.
+    /// The session count.
     pub sessions: usize,
-    /// Total metres.
+    /// The total metres.
     pub total_distance: f64,
-    /// Metres credited toward Concept2 challenges (BikeErg at half).
+    /// The metres that count for Concept2 challenges (BikeErg at half).
     pub challenge_distance: f64,
-    /// Total seconds.
+    /// The total seconds.
     pub total_time: f64,
-    /// Distance-weighted average pace (sec/500 m).
+    /// The distance-weighted average pace (sec/500 m).
     pub average_pace: f64,
-    /// Per-sport breakdown.
+    /// The breakdown by sport.
     pub by_sport: Vec<SportSummary>,
 }
 
-/// Dashboard totals in one pass (Studio `dashboardSummary(for:)`).
+/// Returns the dashboard totals in one pass.
 #[must_use]
 pub fn dashboard_summary(workouts: &[Workout]) -> DashboardSummary {
     let mut total_distance = 0.0;
@@ -369,25 +360,26 @@ pub fn dashboard_summary(workouts: &[Workout]) -> DashboardSummary {
     }
 }
 
-/// A personal best row for the dashboard (Studio `DashboardPersonalBest`).
+/// A personal-best row for the dashboard.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DashboardPersonalBest {
-    /// Workout id.
+    /// The workout id.
     pub id: i64,
-    /// Machine family.
+    /// The machine family.
     pub sport: Sport,
-    /// Standard distance the workout matched (metres).
+    /// The standard distance that the workout matched, in metres.
     pub distance: f64,
-    /// Elapsed seconds.
+    /// The elapsed seconds.
     pub time: f64,
-    /// Average pace (sec/500 m).
+    /// The average pace (sec/500 m).
     pub pace: f64,
-    /// Logbook date string.
+    /// The logbook date string.
     pub date: String,
 }
 
-/// Rows for the PB card: workouts in `pb_ids` that match a standard distance,
-/// sorted by distance ascending then date descending (Studio `dashboardPersonalBests`).
+/// Returns the rows for the PB card: the workouts in `pb_ids` that match a
+/// standard distance. The sort is by distance ascending, then date
+/// descending.
 #[must_use]
 pub fn dashboard_personal_bests(
     workouts: &[Workout],
@@ -416,7 +408,7 @@ pub fn dashboard_personal_bests(
     rows
 }
 
-/// The latest `limit` workouts of a sport in date order (Studio `recentPaceWorkouts`).
+/// Returns the latest `limit` workouts of a sport in date order.
 #[must_use]
 pub fn recent_pace_workouts(workouts: &[Workout], sport: Sport, limit: usize) -> Vec<&Workout> {
     if limit == 0 {
@@ -442,8 +434,6 @@ mod tests {
         };
         Workout::new(id, "2023-11-14 22:13:20", sport, distance, time, pace)
     }
-
-    // --- web analytics.test.ts ----------------------------------------------
 
     #[test]
     fn linear_trend_needs_two_points_and_a_span() {
@@ -549,8 +539,6 @@ mod tests {
         assert!((rows[0].avg_pace - 760.0 / 6.0).abs() < 1e-9);
         assert_eq!(rows[0].longest, 2000.0);
     }
-
-    // --- Studio WorkoutAnalyticsTests ---------------------------------------
 
     #[test]
     fn summarise_by_sport_best_pace_and_longest() {

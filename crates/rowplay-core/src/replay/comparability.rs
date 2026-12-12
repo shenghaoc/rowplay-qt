@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Comparability guard (web `replay/comparabilityGuard.ts`).
+//! Decides if two workouts are comparable.
 
 use crate::analytics::{distance_band, duration_band};
 use crate::models::Sport;
 
-/// The axis a workout is measured along: fixed-distance or fixed-time.
+/// The quantity that a workout fixes: distance or time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ComparabilityAxis {
-    /// Fixed-distance piece (the Concept2 default).
+    /// A fixed-distance piece, the Concept2 default.
     Distance,
-    /// Explicitly timed piece (`JustRow`, `FixedTime*`).
+    /// A timed piece (`JustRow`, `FixedTime*`).
     Time,
 }
 
-/// Concept2 `workout_type` is machine-agnostic: `JustRow` is the only "Just*"
-/// value (it covers every erg, recording elapsed time as its axis) and
-/// `FixedTime` catches `FixedTimeSplits` / `FixedTimeInterval`. There is no
-/// `JustSki` / `JustBike` in the API.
+/// The markers of a time-axis `workout_type`.
+///
+/// The Concept2 `workout_type` does not depend on the machine. `JustRow` is
+/// the only "Just*" value in the API, and it applies to all ergs. `FixedTime`
+/// matches `FixedTimeSplits` and `FixedTimeInterval`.
 const TIME_AXIS_MARKERS: [&str; 2] = ["JUSTROW", "FIXEDTIME"];
 
-/// Map a Concept2 `workout_type` string to its comparability axis.
+/// Returns the axis of a Concept2 `workout_type`.
 ///
-/// Time-axis types are explicitly timed workouts; everything else — including
-/// unknown strings and the calorie / watt-minute / variable-interval types —
-/// falls through to distance-axis, a safe default since Concept2's default
-/// piece is fixed-distance.
+/// A timed type gives the time axis. All other types give the distance axis,
+/// because the Concept2 default piece has a fixed distance. This includes
+/// unknown strings and the calorie, watt-minute and variable-interval types.
 #[must_use]
 pub fn classify_axis(workout_type: Option<&str>) -> ComparabilityAxis {
     let Some(workout_type) = workout_type else {
@@ -41,22 +41,21 @@ pub fn classify_axis(workout_type: Option<&str>) -> ComparabilityAxis {
     }
 }
 
-/// Context required to evaluate comparability between two workouts
-/// (web `ComparableContext`).
+/// The data of one workout for the comparison.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComparableContext {
-    /// Machine family.
+    /// The machine family.
     pub sport: Sport,
-    /// Total distance in metres.
+    /// The total distance (m).
     pub distance: f64,
-    /// Total elapsed time in seconds.
+    /// The total elapsed time (s).
     pub time: f64,
-    /// Concept2 `workout_type` string (may be absent from a list payload).
+    /// The Concept2 `workout_type`. A list payload can be without it.
     pub workout_type: Option<String>,
 }
 
-/// Hard-block predicate: true only when `a` and `b` are genuinely
-/// like-for-like — same sport, same axis, same axis-band.
+/// Returns true only when `a` and `b` have the same sport, the same axis and
+/// the same band on that axis.
 #[must_use]
 pub fn are_comparable(a: &ComparableContext, b: &ComparableContext) -> bool {
     if a.sport != b.sport {
@@ -109,7 +108,7 @@ mod tests {
             classify_axis(Some("fixedtimeinterval")),
             ComparabilityAxis::Time
         );
-        // Calorie / variable types fall through to distance.
+        // The calorie and variable types give the distance axis.
         assert_eq!(
             classify_axis(Some("FixedCalorieSplits")),
             ComparabilityAxis::Distance
@@ -136,7 +135,7 @@ mod tests {
             &a,
             &ctx(Sport::Rower, 2000.0, 1800.0, Some("JustRow"))
         ));
-        // Time axis: duration bands.
+        // The time axis uses the duration bands.
         let t = ctx(Sport::Rower, 7500.0, 1800.0, Some("JustRow"));
         assert!(are_comparable(
             &t,

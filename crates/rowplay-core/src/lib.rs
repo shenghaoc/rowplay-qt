@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `rowplay-core` — the pure domain layer of rowplay-qt.
+//! `rowplay-core` is the domain layer of rowplay-qt. It has no Qt dependency.
 //!
-//! Everything here is testable without Qt: Concept2 domain models, formatting,
-//! logbook date-time helpers, analytics, personal bests, Paul's Law predictions,
-//! the workout list query engine, workout tagging and the deterministic demo
-//! library. The modules are ports of the rowplay web app (`src/lib/*.ts`), with
-//! rowplay-studio (`Sources/RowPlayCore`) as the second reference; the web app
-//! is canonical whenever the two disagree (see `docs/source-map.md`).
+//! Sources: `docs/source-map.md`.
 //!
 //! Invariants:
-//! - no Qt types, no file or network I/O (parsers only consume byte slices/strings);
-//! - parsers bound their input length before scanning;
-//! - user data that is logged goes through [`privacy::redact`].
+//! - The crate has no Qt types and no file or network I/O. A parser reads a
+//!   byte slice or a string.
+//! - A parser limits the length of its input before the scan.
+//! - User data goes through [`privacy::redact`] before it goes to a log.
 
 #![forbid(unsafe_code)]
 #![warn(clippy::shadow_unrelated)]

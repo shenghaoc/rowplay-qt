@@ -1,27 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Analytic two-bone and rigid-contact solves (Studio `ReplayTwoBoneSolver`;
-//! the web's `solvePositionTowardTarget` / `solveRigidContactPoint3D`).
-//!
-//! Pure vector maths, no allocation, every result finite. `solve3d` places a
-//! two-segment chain's middle joint and end point for a target, bending in
-//! the plane of a hint; `solve_rigid_contact3d` finds the point on a rigid
-//! contact sphere (a planted pole basket) closest to a preferred hand while
-//! staying inside the arm's reach annulus.
+//! Analytic two-bone and rigid-contact solves. No allocation. All results
+//! are finite.
 
-/// Solver epsilon (Studio `epsilon`).
+/// Solver tolerance.
 pub const EPSILON: f64 = 1e-9;
 
 /// A two-bone solution: the middle joint and the end point.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TwoBoneSolution {
-    /// Middle joint position.
+    /// Middle joint.
     pub joint: [f64; 3],
-    /// End (effector) position, the target when reachable.
+    /// End point: the target, if the chain reaches it.
     pub end: [f64; 3],
 }
 
-/// Place a two-segment chain from `root` toward `target` with segment lengths
-/// `first` and `second`, bending toward `bend_hint` (Studio `solve3D`).
+/// Solves a two-segment chain from `root` to `target`, with the bend in the
+/// direction of `bend_hint`.
 #[must_use]
 pub fn solve3d(
     root: [f64; 3],
@@ -78,11 +72,9 @@ pub fn solve3d(
     }
 }
 
-/// The point on the sphere of radius `contact_length` around `contact_center`
-/// closest to `preferred` while inside the `[minimum_reach, maximum_reach]`
-/// annulus around `root` (Studio `solveRigidContact3D`). The flag is `false`
-/// when the two constraints do not intersect; the point then still keeps the
-/// rigid contact radius and minimises the residual deterministically.
+/// Returns the point on the sphere (`contact_center`, `contact_length`)
+/// nearest to `preferred`, in the reach range from `root`. The flag is
+/// `false` if the constraints do not intersect.
 #[must_use]
 pub fn solve_rigid_contact3d(
     root: [f64; 3],
@@ -157,7 +149,7 @@ pub fn solve_rigid_contact3d(
     )
 }
 
-/// Clamp a chain's reach into what two segments can span.
+/// Clamps a distance to the reach range of two segments.
 #[must_use]
 pub fn clamped_reach(distance: f64, first: f64, second: f64) -> f64 {
     (first - second).abs().max((first + second).min(distance))
@@ -171,8 +163,8 @@ fn segment_length(value: f64) -> f64 {
     }
 }
 
-/// The unit component of `raw_hint` perpendicular to `direction`, with a
-/// deterministic axis fallback when the hint is (anti)parallel or empty.
+/// Returns the unit component of `raw_hint` perpendicular to `direction`,
+/// or a fixed axis if the hint is parallel or zero.
 #[must_use]
 pub fn perpendicular_hint(raw_hint: [f64; 3], direction: [f64; 3]) -> [f64; 3] {
     let mut hint = finite(raw_hint);
@@ -196,7 +188,7 @@ pub fn perpendicular_hint(raw_hint: [f64; 3], direction: [f64; 3]) -> [f64; 3] {
     scale(hint, 1.0 / hint_length)
 }
 
-/// Replace non-finite components by zero.
+/// Replaces non-finite components with zero.
 #[must_use]
 pub fn finite(value: [f64; 3]) -> [f64; 3] {
     [
@@ -220,12 +212,11 @@ mod tests {
     fn a_reachable_target_bends_toward_the_hint_and_lands_exactly() {
         let solution = solve3d([0.0; 3], [1.0, 0.0, 0.0], 0.8, 0.8, [0.0, 1.0, 0.0]);
         assert!(close(solution.end, [1.0, 0.0, 0.0]));
-        // Isosceles: the joint sits above the midpoint, 0.8 from each end.
+        // Isosceles: the joint is above the midpoint, 0.8 from each end.
         assert!((solution.joint[0] - 0.5).abs() < 1e-9);
         assert!(solution.joint[1] > 0.0);
         assert!((length(sub(solution.joint, [0.0; 3])) - 0.8).abs() < 1e-9);
         assert!((length(sub(solution.end, solution.joint)) - 0.8).abs() < 1e-9);
-        // Flipping the hint flips the bend side.
         let other = solve3d([0.0; 3], [1.0, 0.0, 0.0], 0.8, 0.8, [0.0, -1.0, 0.0]);
         assert!(other.joint[1] < 0.0);
     }
@@ -235,7 +226,7 @@ mod tests {
         let solution = solve3d([0.0; 3], [5.0, 0.0, 0.0], 0.5, 0.4, [0.0, 0.0, 1.0]);
         assert!(close(solution.end, [0.9, 0.0, 0.0]));
         assert!(close(solution.joint, [0.5, 0.0, 0.0]));
-        // Too close: the chain folds to its minimum reach.
+        // Too near: the chain folds to its minimum reach.
         let folded = solve3d([0.0; 3], [0.01, 0.0, 0.0], 0.5, 0.4, [0.0, 0.0, 1.0]);
         assert!((length(sub(folded.end, [0.0; 3])) - 0.1).abs() < 1e-9);
         assert_eq!(clamped_reach(3.0, 1.0, 1.0), 2.0);
@@ -255,7 +246,7 @@ mod tests {
 
     #[test]
     fn a_rigid_contact_keeps_its_radius_and_prefers_the_hand() {
-        // A 1.37 m pole planted 0.9 m ahead and below the shoulder.
+        // A 1.37 m pole, basket 0.9 m ahead of the shoulder and below it.
         let shoulder = [0.0, 1.3, 0.0];
         let basket = [0.0, 0.0, 0.9];
         let preferred = [0.0, 0.7, 0.3];
@@ -269,12 +260,10 @@ mod tests {
             length(sub(point, shoulder)) <= 0.94 + 1e-9,
             "inside the arm's reach"
         );
-        // The reachable candidate straight toward the preferred hand is kept
-        // when it lies inside the annulus.
         let near = [0.0, 0.5, 0.2];
         let (kept, _) = solve_rigid_contact3d(shoulder, near, [0.0, 0.5, 0.2 + 0.4], 0.4, 0.0, 2.0);
         assert!(close(kept, near));
-        // Impossible constraints report infeasible but stay on the sphere.
+        // Constraints that do not intersect: `false`, point on the sphere.
         let (far, ok) =
             solve_rigid_contact3d([10.0, 0.0, 0.0], [10.0, 1.0, 0.0], [0.0; 3], 1.0, 0.0, 0.5);
         assert!(!ok);

@@ -1,35 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Concept2 domain models.
 //!
-//! Port of the web app's `src/lib/types.ts` (canonical shape and field names)
-//! with the display helpers from rowplay-studio's `Models/Sport.swift`.
-//! Numeric measurements are `f64` because every TypeScript `number` is one;
-//! identifiers are integers. JSON field names follow the web app (camelCase),
-//! and the Studio spellings `cadence` / `heartRate` are accepted as aliases on
-//! strokes so Studio's parity fixtures load unchanged.
+//! A measurement is an `f64`, as a TypeScript `number` is. An identifier is an
+//! integer. The JSON field names are camelCase. A stroke also accepts the
+//! names `cadence` and `heartRate`, so that the parity fixtures load.
 
 use serde::{Deserialize, Serialize};
 
-/// Concept2 machine families. All three report comparable results.
+/// The Concept2 machine families.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Sport {
-    /// Concept2 RowErg.
+    /// The Concept2 RowErg.
     Rower,
-    /// Concept2 SkiErg.
+    /// The Concept2 SkiErg.
     Skierg,
-    /// Concept2 BikeErg.
+    /// The Concept2 BikeErg.
     Bike,
 }
 
 impl Sport {
-    /// Every sport, in the web app's declaration order.
+    /// All sports.
     pub const ALL: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 
-    /// Maps Concept2 result `type` values onto the sport (web `toSport`).
+    /// Returns the sport of a Concept2 result `type`.
     ///
-    /// The match is exact and case-sensitive like the web app; anything else,
-    /// including `None`, is a RowErg.
+    /// The match is exact and case-sensitive. All other values, and `None`,
+    /// give the RowErg.
     #[must_use]
     pub fn from_concept2_type(kind: Option<&str>) -> Sport {
         match kind {
@@ -39,8 +36,8 @@ impl Sport {
         }
     }
 
-    /// Parses the canonical wire spelling (`rower`, `skierg`, `bike`) used by
-    /// list-query parameters. Unknown values yield `None`.
+    /// Parses the wire spelling (`rower`, `skierg`, `bike`). Returns `None`
+    /// for an unknown value.
     #[must_use]
     pub fn parse(value: &str) -> Option<Sport> {
         match value {
@@ -51,7 +48,7 @@ impl Sport {
         }
     }
 
-    /// Canonical wire spelling.
+    /// Returns the wire spelling.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -61,7 +58,7 @@ impl Sport {
         }
     }
 
-    /// Concept2 trademark name (web `SPORT_LABEL`). Never translated.
+    /// Returns the Concept2 trademark name. Do not translate it.
     #[must_use]
     pub const fn display_name(self) -> &'static str {
         match self {
@@ -71,7 +68,7 @@ impl Sport {
         }
     }
 
-    /// Short label used in compact UI (Studio `shortName`).
+    /// Returns the short label.
     #[must_use]
     pub const fn short_name(self) -> &'static str {
         match self {
@@ -81,7 +78,7 @@ impl Sport {
         }
     }
 
-    /// Cadence unit: strokes per minute, or rpm on the BikeErg (Studio `cadenceUnit`).
+    /// Returns the cadence unit: `spm`, or `rpm` for the BikeErg.
     #[must_use]
     pub const fn cadence_unit(self) -> &'static str {
         match self {
@@ -97,7 +94,7 @@ impl std::fmt::Display for Sport {
     }
 }
 
-/// Distance display unit (Studio `DistanceUnit`; the web app is metric only).
+/// The unit that distances show in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DistanceUnit {
@@ -109,7 +106,7 @@ pub enum DistanceUnit {
 }
 
 impl DistanceUnit {
-    /// Parses the preference spelling (`metric` / `imperial`).
+    /// Parses the preference spelling (`metric` or `imperial`).
     #[must_use]
     pub fn parse(value: &str) -> Option<DistanceUnit> {
         match value {
@@ -119,7 +116,7 @@ impl DistanceUnit {
         }
     }
 
-    /// Preference spelling.
+    /// Returns the preference spelling.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -129,83 +126,85 @@ impl DistanceUnit {
     }
 }
 
-/// Heart-rate summary attached to a workout or split.
+/// The heart-rate summary of a workout or a split.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HeartRateDetail {
-    /// Average bpm.
+    /// The average (bpm).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub average: Option<f64>,
-    /// Minimum bpm.
+    /// The minimum (bpm).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min: Option<f64>,
-    /// Maximum bpm.
+    /// The maximum (bpm).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max: Option<f64>,
-    /// bpm at the end of the effort.
+    /// The bpm at the end of the work.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ending: Option<f64>,
-    /// bpm during rest (split-level).
+    /// The bpm in the rest of a split.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest: Option<f64>,
-    /// bpm after the recovery window.
+    /// The bpm after the recovery time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recovery: Option<f64>,
 }
 
-/// Targets the athlete set on the monitor.
+/// The targets that the athlete set on the monitor.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkoutTargets {
-    /// Target stroke rate.
+    /// The target stroke rate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke_rate: Option<f64>,
-    /// Heart-rate zone 0–5.
+    /// The heart-rate zone, 0 to 5.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heart_rate_zone: Option<f64>,
-    /// Target pace, seconds per 500 m (normalised from API tenths).
+    /// The target pace (sec/500 m).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pace: Option<f64>,
-    /// Target watts.
+    /// The target watts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watts: Option<f64>,
-    /// Target calories.
+    /// The target calories.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calories: Option<f64>,
 }
 
-/// Logging-device metadata. `serial_number` and `device` identify hardware and
-/// are stripped from anything shared or exported.
+/// The metadata of the device that logged the workout.
+///
+/// `serial_number` and `device` identify hardware. Remove them from all data
+/// that the app shares or exports.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoggingMetadata {
-    /// Performance Monitor generation.
+    /// The Performance Monitor generation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pm_version: Option<f64>,
-    /// Monitor firmware version.
+    /// The firmware version of the monitor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firmware_version: Option<String>,
-    /// Sensitive — hardware identifying.
+    /// The serial number. Sensitive: it identifies hardware.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub serial_number: Option<String>,
-    /// Sensitive — hardware identifying.
+    /// The device name. Sensitive: it identifies hardware.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device: Option<String>,
-    /// Logging device OS.
+    /// The OS of the device.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_os: Option<String>,
-    /// Logging device OS version.
+    /// The OS version of the device.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_os_version: Option<String>,
-    /// Concept2 `erg_model_type` (0 = D/E/RowErg/Dynamic, 1 = C/B, 2 = A).
+    /// The Concept2 `erg_model_type`: 0 = D/E/RowErg/Dynamic, 1 = C/B, 2 = A.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub erg_model_type: Option<f64>,
-    /// Heart-rate transport (BT, ANT, Apple, …) as a plain string.
+    /// The heart-rate transport, for example BT, ANT or Apple.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hr_type: Option<String>,
 }
 
-/// Concept2 weight class.
+/// The Concept2 weight class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WeightClass {
     /// Heavyweight.
@@ -214,96 +213,99 @@ pub enum WeightClass {
     L,
 }
 
-/// A summary row as returned by the Concept2 results list.
+/// A summary row of the Concept2 results list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Workout {
-    /// Concept2 result id.
+    /// The Concept2 result id.
     pub id: i64,
-    /// Logbook wall-clock timestamp, `YYYY-MM-DD HH:MM:SS` (monitor local, no offset).
+    /// The logbook timestamp `YYYY-MM-DD HH:MM:SS`, in the local time of the
+    /// monitor, with no offset.
     pub date: String,
-    /// Machine family.
+    /// The machine family.
     pub sport: Sport,
-    /// Total distance in metres.
+    /// The total distance (m).
     pub distance: f64,
-    /// Elapsed time in seconds.
+    /// The elapsed time (s).
     pub time: f64,
-    /// Average pace, seconds per 500 m.
+    /// The average pace (sec/500 m).
     pub pace: f64,
-    /// Average stroke rate (spm, or rpm on the BikeErg).
+    /// The average stroke rate, in spm (rpm for the BikeErg).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke_rate: Option<f64>,
-    /// Number of strokes.
+    /// The number of strokes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke_count: Option<f64>,
-    /// Average heart rate.
+    /// The average heart rate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heart_rate_avg: Option<f64>,
-    /// Minimum heart rate over the piece.
+    /// The minimum heart rate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hr_min: Option<f64>,
-    /// Maximum heart rate over the piece.
+    /// The maximum heart rate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hr_max: Option<f64>,
-    /// Full heart-rate detail when the logbook reports it.
+    /// The heart-rate detail, if the logbook has it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heart_rate: Option<HeartRateDetail>,
-    /// Total calories.
+    /// The total calories.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calories_total: Option<f64>,
-    /// Total watt-minutes; divided by elapsed minutes gives average power.
+    /// The total watt-minutes. Divide by the elapsed minutes to get the
+    /// average power.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watt_minutes: Option<f64>,
-    /// Drag factor.
+    /// The drag factor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drag_factor: Option<f64>,
-    /// Concept2 workout type label.
+    /// The Concept2 workout type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workout_type: Option<String>,
-    /// Athlete comments.
+    /// The athlete's comments.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comments: Option<String>,
-    /// IANA time zone of the monitor, when known.
+    /// The IANA time zone of the monitor, if known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timezone: Option<String>,
-    /// True UTC instant of the workout end (Concept2 `date_utc`), when the API provides it.
+    /// The UTC instant of the end of the workout (Concept2 `date_utc`), if
+    /// the API gives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date_utc: Option<String>,
-    /// Weight class.
+    /// The weight class.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weight_class: Option<WeightClass>,
-    /// Concept2 privacy level (`everyone`, `logged_in`, `partners`, `private`).
+    /// The Concept2 privacy level: `everyone`, `logged_in`, `partners` or
+    /// `private`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub privacy: Option<String>,
-    /// Logging app/channel from Concept2 `source`.
+    /// The app that logged the workout (Concept2 `source`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
-    /// Whether Concept2 verified the result.
+    /// True if Concept2 verified the result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verified: Option<bool>,
-    /// Total rest time in seconds (interval pieces).
+    /// The total rest time of an interval piece (s).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest_time: Option<f64>,
-    /// Total rest distance in metres (interval pieces).
+    /// The total rest distance of an interval piece (m).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest_distance: Option<f64>,
-    /// Monitor targets.
+    /// The monitor targets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub targets: Option<WorkoutTargets>,
-    /// Logging-device metadata.
+    /// The metadata of the device that logged the workout.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<LoggingMetadata>,
-    /// Whether per-stroke detail is available for a real-time replay.
+    /// True if the workout has stroke data for a replay.
     #[serde(default)]
     pub has_stroke_data: bool,
-    /// Whether the splits are work intervals rather than even splits.
+    /// True if the splits are work intervals, not equal splits.
     #[serde(default)]
     pub is_interval: bool,
 }
 
 impl Workout {
-    /// A minimal workout with every optional field empty — the same defaults as
-    /// the web test fixture helper (`tests/unit/fixtures.ts` → `workout()`).
+    /// Makes a workout with each optional field empty.
     #[must_use]
     pub fn new(
         id: i64,
@@ -346,41 +348,41 @@ impl Workout {
         }
     }
 
-    /// The `YYYY-MM-DD` part of the logbook date (web `date.slice(0, 10)`).
+    /// Returns the `YYYY-MM-DD` part of the logbook date.
     #[must_use]
     pub fn day_key(&self) -> String {
         self.date.chars().take(10).collect()
     }
 }
 
-/// One sample on the workout timeline. Distances in metres, time in seconds.
+/// One sample on the workout timeline.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Stroke {
-    /// Seconds since workout start.
+    /// The seconds from the start of the workout.
     pub t: f64,
-    /// Cumulative distance in metres.
+    /// The cumulative distance (m).
     pub d: f64,
-    /// Instantaneous pace, seconds per 500 m.
+    /// The pace at this sample (sec/500 m).
     pub pace: f64,
-    /// Strokes per minute (or rpm for the bike). Studio spells this `cadence`.
+    /// The strokes per minute (rpm for the BikeErg).
     #[serde(alias = "cadence")]
     pub spm: f64,
-    /// Heart rate in bpm, if recorded. Studio spells this `heartRate`.
+    /// The heart rate in bpm, if recorded.
     #[serde(default, alias = "heartRate", skip_serializing_if = "Option::is_none")]
     pub hr: Option<f64>,
-    /// Watts, derived from pace when not reported.
+    /// The watts. If the logbook gives none, they come from the pace.
     pub watts: f64,
-    /// As-logged time before interval cumulative offsets.
+    /// The logged time, before the cumulative offset of the intervals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub raw_t: Option<f64>,
-    /// As-logged distance before interval cumulative offsets.
+    /// The logged distance, before the cumulative offset of the intervals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub raw_d: Option<f64>,
 }
 
 impl Stroke {
-    /// A stroke without heart rate or raw values.
+    /// Makes a stroke with no heart rate and no raw values.
     #[must_use]
     pub const fn new(t: f64, d: f64, pace: f64, spm: f64, watts: f64) -> Self {
         Stroke {
@@ -396,13 +398,13 @@ impl Stroke {
     }
 }
 
-/// How a split or interval was defined on the monitor.
+/// The quantity that defines a split or an interval on the monitor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SplitIntervalType {
-    /// Fixed time.
+    /// A fixed time.
     Time,
-    /// Fixed distance.
+    /// A fixed distance.
     Distance,
     /// Fixed calories.
     Calorie,
@@ -410,52 +412,52 @@ pub enum SplitIntervalType {
     Wattminute,
 }
 
-/// A split/interval summary inside a workout.
+/// The summary of a split or an interval of a workout.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Split {
-    /// Zero-based position in the workout (the web app's numbering).
+    /// The position in the workout, from 0.
     pub index: u32,
-    /// Distance in metres.
+    /// The distance (m).
     pub distance: f64,
-    /// Time in seconds.
+    /// The time (s).
     pub time: f64,
-    /// Pace, seconds per 500 m.
+    /// The pace (sec/500 m).
     pub pace: f64,
-    /// Average stroke rate. Studio spells this `cadence`.
+    /// The average stroke rate.
     #[serde(default, alias = "cadence", skip_serializing_if = "Option::is_none")]
     pub spm: Option<f64>,
-    /// Legacy scalar average HR — prefer `heart_rate.average` when present.
+    /// The average heart rate. If `heart_rate.average` is present, use that.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hr: Option<f64>,
-    /// Heart-rate detail.
+    /// The heart-rate detail.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heart_rate: Option<HeartRateDetail>,
-    /// Calories.
+    /// The calories.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calories_total: Option<f64>,
-    /// Watt-minutes.
+    /// The watt-minutes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watt_minutes: Option<f64>,
-    /// Interval definition.
+    /// The quantity that defines the interval.
     #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
     pub interval_type: Option<SplitIntervalType>,
-    /// Rest time after the interval.
+    /// The rest time after the interval.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest_time: Option<f64>,
-    /// Rest distance after the interval.
+    /// The rest distance after the interval.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest_distance: Option<f64>,
-    /// Machine for mixed-machine pieces.
+    /// The machine, for a piece with more than one machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub machine: Option<Sport>,
-    /// True when this row is a rest segment.
+    /// True if this row is a rest segment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_rest: Option<bool>,
 }
 
 impl Split {
-    /// A work split with only the core fields set.
+    /// Makes a work split with each optional field empty.
     #[must_use]
     pub const fn new(index: u32, distance: f64, time: f64, pace: f64) -> Self {
         Split {
@@ -477,32 +479,31 @@ impl Split {
     }
 }
 
-/// Full detail needed to drive a replay: the summary plus strokes and splits.
+/// The data for a replay: the summary, the strokes and the splits.
 ///
-/// Serialises to the web app's flat `WorkoutDetail` shape (summary fields,
-/// `strokes`, `splits`).
+/// The JSON is flat: the summary fields, then `strokes` and `splits`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkoutDetail {
-    /// Summary row.
+    /// The summary row.
     #[serde(flatten)]
     pub workout: Workout,
-    /// Per-stroke samples with cumulative time and distance.
+    /// The stroke samples, with cumulative time and distance.
     #[serde(default)]
     pub strokes: Vec<Stroke>,
-    /// Splits or intervals.
+    /// The splits or intervals.
     #[serde(default)]
     pub splits: Vec<Split>,
 }
 
 impl WorkoutDetail {
-    /// Result id.
+    /// Returns the result id.
     #[must_use]
     pub fn id(&self) -> i64 {
         self.workout.id
     }
 
-    /// The summary row (web `summaryOf`).
+    /// Returns the summary row.
     #[must_use]
     pub fn summary(&self) -> Workout {
         self.workout.clone()
@@ -523,7 +524,6 @@ mod tests {
         assert_eq!(Sport::from_concept2_type(None), Sport::Rower);
         assert_eq!(Sport::from_concept2_type(Some("unknown")), Sport::Rower);
         assert_eq!(Sport::from_concept2_type(Some("")), Sport::Rower);
-        // Studio lower-cases first; the web app does not, and the web app wins.
         assert_eq!(Sport::from_concept2_type(Some("SKI")), Sport::Rower);
     }
 

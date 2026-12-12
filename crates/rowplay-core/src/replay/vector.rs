@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Vector, quaternion and matrix operations for the replay's geometry,
-//! computed by `glam` (`DVec3`, `DVec4`, `DQuat`, `DMat4`; ADR 0007).
+//! Vector, quaternion and matrix operations for the replay geometry. `glam`
+//! does the arithmetic (`DVec3`, `DVec4`, `DQuat`, `DMat4`, ADR 0007).
 //!
-//! The replay's data model keeps plain arrays (`[x, y, z]`, quaternions as
-//! `[x, y, z, w]`, matrices column-major), because they cross into serde,
-//! QML and the fixtures as they are. These functions convert at the edge and
-//! leave the arithmetic to `glam`. The only rules of ours are the fallbacks
-//! for degenerate input, each stated on its function.
+//! The replay data model uses plain arrays: `[x, y, z]`, quaternions as
+//! `[x, y, z, w]` and column-major matrices. Serde, QML and the fixtures use
+//! these arrays directly. Thus these functions convert at the boundary. The
+//! doc of each function gives its fallback for degenerate input.
 
 use glam::{DMat4, DQuat, DVec3, DVec4};
 
@@ -71,22 +70,22 @@ pub fn distance(left: Vec3, right: Vec3) -> f64 {
     v3(left).distance(v3(right))
 }
 
-/// The unit vector along `vector`; a zero (or non-finite-length) vector is
-/// returned unchanged.
+/// Returns the unit vector along `vector`. If the length is zero or not
+/// finite, returns `vector` unchanged.
 #[must_use]
 pub fn normalize(vector: Vec3) -> Vec3 {
     v3(vector).normalize_or(v3(vector)).to_array()
 }
 
-/// `from` toward `to` by `factor`, in the monotonic form
+/// Interpolates from `from` to `to` by `factor`, in the monotonic form
 /// `from + (to − from) · factor`.
 #[must_use]
 pub fn lerp(from: Vec3, to: Vec3, factor: f64) -> Vec3 {
     v3(from).lerp_monotonic(v3(to), factor).to_array()
 }
 
-/// Rotation of `angle` radians about `axis`, which is normalised first
-/// (three.js `setFromAxisAngle` does the same).
+/// Returns the rotation of `angle` radians about `axis`. The function
+/// normalises `axis` first, as three.js `setFromAxisAngle` does.
 #[must_use]
 pub fn axis_angle(axis: Vec3, angle: f64) -> Quat {
     DQuat::from_axis_angle(v3(normalize(axis)), angle).to_array()
@@ -98,14 +97,14 @@ pub fn quat_mul(left: Quat, right: Quat) -> Quat {
     (q4(left) * q4(right)).to_array()
 }
 
-/// Conjugate (the inverse of a unit quaternion).
+/// Returns the conjugate, which is the inverse of a unit quaternion.
 #[must_use]
 pub fn quat_conjugate(quaternion: Quat) -> Quat {
     q4(quaternion).conjugate().to_array()
 }
 
-/// Inverse of any non-zero quaternion: the conjugate over the squared norm.
-/// (`DQuat::inverse` assumes a unit quaternion.)
+/// Returns the inverse of a non-zero quaternion: the conjugate divided by
+/// the squared norm. `DQuat::inverse` is correct only for a unit quaternion.
 #[must_use]
 pub fn quat_inverse(quaternion: Quat) -> Quat {
     let quaternion = q4(quaternion);
@@ -124,14 +123,14 @@ pub fn quat_dot(left: Quat, right: Quat) -> f64 {
     q4(left).dot(q4(right))
 }
 
-/// `vector` rotated by the unit quaternion `quaternion`.
+/// Returns `vector` rotated by the unit quaternion `quaternion`.
 #[must_use]
 pub fn quat_rotate(quaternion: Quat, vector: Vec3) -> Vec3 {
     (q4(quaternion) * v3(vector)).to_array()
 }
 
-/// The unit quaternion along `quaternion`; a zero quaternion is returned
-/// unchanged.
+/// Returns the unit quaternion along `quaternion`. If the norm is zero,
+/// returns `quaternion` unchanged.
 #[must_use]
 pub fn quat_normalize(quaternion: Quat) -> Quat {
     let quaternion = DVec4::from_array(quaternion);
@@ -142,8 +141,8 @@ pub fn quat_normalize(quaternion: Quat) -> Quat {
     (quaternion / norm).to_array()
 }
 
-/// The unit quaternion along `quaternion`, or the identity when its norm is
-/// not finite or under `minimum_norm`.
+/// Returns the unit quaternion along `quaternion`. If the norm is not
+/// finite or is less than `minimum_norm`, returns the identity.
 #[must_use]
 pub fn quat_normalize_or_identity(quaternion: Quat, minimum_norm: f64) -> Quat {
     let quaternion = DVec4::from_array(quaternion);
@@ -154,15 +153,15 @@ pub fn quat_normalize_or_identity(quaternion: Quat, minimum_norm: f64) -> Quat {
     (quaternion / norm).to_array()
 }
 
-/// The rotation taking the world axes onto the orthonormal right-handed
-/// axes `x`, `y`, `z`.
+/// Returns the rotation that turns the world axes onto the orthonormal
+/// right-handed axes `x`, `y` and `z`.
 #[must_use]
 pub fn quat_from_axes(x: Vec3, y: Vec3, z: Vec3) -> Quat {
     DQuat::from_rotation_axes(v3(x), v3(y), v3(z)).to_array()
 }
 
-/// Spherical interpolation from `from` to `to` by `factor` on the shorter
-/// arc, renormalised (both inputs are unit quaternions).
+/// Interpolates on the shorter arc from the unit quaternion `from` to the
+/// unit quaternion `to` by `factor`. The result is normalised again.
 #[must_use]
 pub fn quat_slerp(from: Quat, to: Quat, factor: f64) -> Quat {
     q4(from).slerp(q4(to), factor).normalize().to_array()

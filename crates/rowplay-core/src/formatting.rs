@@ -1,34 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Time, pace, distance and power formatting.
+//! Formats time, pace, distance and power.
 //!
-//! Port of the web app's `src/lib/format.ts` (canonical) plus the imperial
-//! distance helpers from rowplay-studio's `RowPlayFormatting.swift`, which have
-//! no web equivalent. String output mirrors the web app character for
-//! character, including `toFixed` rounding.
+//! The output strings use the `toFixed` rounding.
 
 use crate::models::{DistanceUnit, Sport, Workout};
 use crate::num::{js_round, js_to_fixed, pad_int};
 
-/// Placeholder for an unformattable time or pace.
+/// The text for a time or a pace that is not valid.
 pub const TIME_PLACEHOLDER: &str = "--:--";
-/// Placeholder for an unformattable distance.
+/// The text for a distance that is not valid.
 pub const DISTANCE_PLACEHOLDER: &str = "--";
 
-/// BikeErg stroke pace in the API is per 1000 m; we store sec/500 m for display.
-/// The PM still applies the cubic formula on the 1000 m split, so normalised
-/// sec/500 m through the rower formula overstates power by 2³ = 8.
+/// The divisor for BikeErg watts. The PM applies the cubic formula to the
+/// pace per 1000 m, and the app stores sec/500 m: 2³ = 8.
 pub const BIKE_WATTS_FROM_NORMALIZED_PACE_DIVISOR: f64 = 8.0;
 
-/// 1000 feet in metres: Studio switches from feet to miles at this distance.
+/// 1000 ft in metres. From this distance, the imperial unit is miles.
 const FEET_THRESHOLD_METRES: f64 = 304.8;
 const FEET_PER_METRE: f64 = 3.28084;
 const METRES_PER_MILE: f64 = 1_609.344;
 
-/// Seconds → `M:SS` (`M:SS.t` with `tenths`) or `H:MM:SS` above an hour (web `fmtTime`).
-///
-/// Negative, NaN or infinite input renders the placeholder. Hours that would
-/// not print as a plain integer (beyond 1e15) also render the placeholder,
-/// where the web app would print exponent notation.
+/// Formats seconds as `M:SS`, as `M:SS.t` with `tenths`, or as `H:MM:SS` from
+/// 1 hour. Returns the placeholder for input that is negative, not finite or
+/// 1e15 hours or more.
 #[must_use]
 pub fn fmt_time(seconds: f64, tenths: bool) -> String {
     if !seconds.is_finite() || seconds < 0.0 {
@@ -61,7 +55,7 @@ pub fn fmt_time(seconds: f64, tenths: bool) -> String {
     format!("{}:{}", minutes as i64, secs_str)
 }
 
-/// Pace (sec/500 m) → `M:SS.t/500m` (web `fmtPace`).
+/// Formats a pace in sec/500 m as `M:SS.t/500m`.
 #[must_use]
 pub fn fmt_pace(pace: f64) -> String {
     if !pace.is_finite() || pace <= 0.0 {
@@ -70,9 +64,8 @@ pub fn fmt_pace(pace: f64) -> String {
     format!("{}/500m", fmt_time(pace, true))
 }
 
-/// Pace without the `/500m` suffix, for gauges, charts and split labels (web `fmtPaceBare`).
-///
-/// Zero is invalid unless `allow_zero` is set, which is useful for pace deltas.
+/// Formats a pace with no `/500m` suffix. Zero is valid only with
+/// `allow_zero`, which is for pace differences.
 #[must_use]
 pub fn fmt_pace_bare(pace: f64, allow_zero: bool) -> String {
     let invalid = if allow_zero { pace < 0.0 } else { pace <= 0.0 };
@@ -82,9 +75,8 @@ pub fn fmt_pace_bare(pace: f64, allow_zero: bool) -> String {
     fmt_time(pace, true)
 }
 
-/// Metres → `N m` below 1 km, `X.XX km` from 1 km (web `fmtDistance`).
-///
-/// Non-finite input renders `--` (the web app would print `NaN m`).
+/// Formats metres as `N m` below 1 km and as `X.XX km` from 1 km. Returns `--`
+/// for input that is not finite.
 #[must_use]
 pub fn fmt_distance(metres: f64) -> String {
     if !metres.is_finite() {
@@ -100,11 +92,10 @@ pub fn fmt_distance(metres: f64) -> String {
     format!("{} m", rounded as i64)
 }
 
-/// Distance in the athlete's preferred unit (Studio `distance(_:unit:)`).
+/// Formats a distance in the athlete's unit.
 ///
-/// Metric output is [`fmt_distance`]. Imperial output switches from whole feet
-/// to `X.XX mi` at 1000 ft, using the absolute value for the threshold so
-/// negative margins keep their unit.
+/// The imperial output is whole feet below 1000 ft and `X.XX mi` from 1000 ft.
+/// The threshold uses the absolute value.
 #[must_use]
 pub fn fmt_distance_in(metres: f64, unit: DistanceUnit) -> String {
     match unit {
@@ -125,10 +116,10 @@ pub fn fmt_distance_in(metres: f64, unit: DistanceUnit) -> String {
     }
 }
 
-/// Distance formatting for race margins (Studio `distanceMargin`).
+/// Formats the distance of a race margin.
 ///
-/// Unlike general workout distance, positive sub-unit margins keep one decimal
-/// so a non-tie never renders as a misleading zero.
+/// A positive margin of less than one unit has one decimal, so that only a
+/// tie shows as zero.
 #[must_use]
 pub fn fmt_distance_margin(metres: f64, unit: DistanceUnit) -> String {
     if !metres.is_finite() || metres < 0.0 {
@@ -149,8 +140,8 @@ pub fn fmt_distance_margin(metres: f64, unit: DistanceUnit) -> String {
     }
 }
 
-/// Concept2 RowErg/SkiErg power model: watts = 2.8 / pace³ with pace in sec/m
-/// (pace-per-metre = pace/500). Invalid pace yields 0 (web `paceToWatts`).
+/// Returns the watts of the RowErg and SkiErg power model: 2.8 / pace³, with
+/// the pace in sec/m. Returns 0 for a pace that is not valid.
 #[must_use]
 pub fn pace_to_watts(pace_per_500: f64) -> f64 {
     if !pace_per_500.is_finite() || pace_per_500 <= 0.0 {
@@ -160,7 +151,7 @@ pub fn pace_to_watts(pace_per_500: f64) -> f64 {
     2.8 / per_metre.powf(3.0)
 }
 
-/// Watts from stored sec/500 m pace, accounting for sport-specific PM math (web `paceToWattsForSport`).
+/// Returns the watts of a stored sec/500 m pace for the sport.
 #[must_use]
 pub fn pace_to_watts_for_sport(sport: Sport, pace_per_500: f64) -> f64 {
     let watts = pace_to_watts(pace_per_500);
@@ -171,7 +162,8 @@ pub fn pace_to_watts_for_sport(sport: Sport, pace_per_500: f64) -> f64 {
     }
 }
 
-/// Inverse of [`pace_to_watts`]: watts → sec/500 m on the RowErg/SkiErg PM basis (web `wattsToPace`).
+/// Returns the sec/500 m pace of RowErg or SkiErg watts. The inverse of
+/// [`pace_to_watts`].
 #[must_use]
 pub fn watts_to_pace(watts: f64) -> f64 {
     if !watts.is_finite() || watts <= 0.0 {
@@ -181,7 +173,8 @@ pub fn watts_to_pace(watts: f64) -> f64 {
     per_metre * 500.0
 }
 
-/// Inverse of [`pace_to_watts_for_sport`]: normalised sec/500 m from watts (web `wattsToPaceForSport`).
+/// Returns the stored sec/500 m pace of watts. The inverse of
+/// [`pace_to_watts_for_sport`].
 #[must_use]
 pub fn watts_to_pace_for_sport(sport: Sport, watts: f64) -> f64 {
     if !watts.is_finite() || watts <= 0.0 {
@@ -194,7 +187,8 @@ pub fn watts_to_pace_for_sport(sport: Sport, watts: f64) -> f64 {
     }
 }
 
-/// Metres credited toward Concept2 logbook challenges: the BikeErg counts at half (web `challengeDistanceMetres`).
+/// Returns the metres that count for a Concept2 logbook challenge. BikeErg
+/// metres count as half.
 #[must_use]
 pub fn challenge_distance_metres(sport: Sport, distance: f64) -> f64 {
     if sport == Sport::Bike {
@@ -204,7 +198,8 @@ pub fn challenge_distance_metres(sport: Sport, distance: f64) -> f64 {
     }
 }
 
-/// Average watts from cached watt-minutes when present, else the Concept2 pace model (web `avgWatts`).
+/// Returns the average watts from the watt-minutes or, with none, from the
+/// pace model.
 #[must_use]
 pub fn avg_watts(workout: &Workout) -> f64 {
     match workout.watt_minutes {
@@ -229,8 +224,6 @@ mod tests {
             120.0,
         )
     }
-
-    // --- web format.test.ts -------------------------------------------------
 
     #[test]
     fn fmt_time_web_cases() {
@@ -269,7 +262,7 @@ mod tests {
 
     #[test]
     fn bike_pace_normalisation() {
-        // API reports 190.0 s/1000m → 95.0 s/500m (same speed as rower 1:35/500m).
+        // The API gives 190.0 s/1000 m, which is 95.0 s/500 m.
         let normalized = 1900.0 / 10.0 / 2.0;
         assert_eq!(normalized, 95.0);
         assert!(
@@ -298,8 +291,6 @@ mod tests {
         assert_eq!(challenge_distance_metres(Sport::Skierg, 5000.0), 5000.0);
     }
 
-    // --- Studio RowPlayFormattingTests --------------------------------------
-
     #[test]
     fn fmt_time_boundaries() {
         assert_eq!(fmt_time(0.0, false), "0:00");
@@ -316,7 +307,7 @@ mod tests {
         assert_eq!(fmt_time(3599.0, false), "59:59");
         assert_eq!(fmt_time(3600.0, false), "1:00:00");
         assert_eq!(fmt_time(125.0, true), "2:05.0");
-        // Web quirk kept on purpose: tenths can round up to "60.0".
+        // The tenths can round up to "60.0".
         assert_eq!(fmt_time(119.96, true), "1:60.0");
     }
 
@@ -340,8 +331,8 @@ mod tests {
         assert_eq!(fmt_distance(1234.0), "1.23 km");
         assert_eq!(fmt_distance(1_000_000.0), "1000.00 km");
         assert_eq!(fmt_distance(-1.0), "-1 m");
-        // The web app compares the signed value against 1 km, so negative
-        // distances stay in metres (Studio printed "-1.50 km").
+        // `fmt_distance` compares the signed value with 1 km, thus a negative
+        // distance is in metres.
         assert_eq!(fmt_distance(-1500.0), "-1500 m");
         assert_eq!(
             fmt_distance_in(5000.0, DistanceUnit::Metric),

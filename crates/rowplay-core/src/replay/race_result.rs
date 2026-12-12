@@ -1,48 +1,45 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Finished-race outcome calculation (Studio `ReplayRaceResult`).
-//!
-//! **Documented deviation (Studio source map):** distance-axis finish times
-//! use the first *interpolated* crossing of the target distance rather than
-//! the web's array-endpoint comparison — stricter, and it makes sparse traces
-//! (one sample spanning the finish) decide correctly.
+//! The outcome of a completed race. On the distance axis, the finish time is
+//! the first interpolated time at which the trace crosses the target
+//! distance. A comparison of the last samples is not correct for a sparse
+//! trace.
 
 use crate::models::{Stroke, Workout};
 use crate::replay::comparability::{ComparabilityAxis, classify_axis};
 use crate::replay::engine::sample_at;
 use crate::replay::race_gap::absolute_time;
 
-/// Outcome of a completed replay race.
+/// The outcome of a completed race.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RaceOutcome {
-    /// The player finished ahead.
+    /// The player is first.
     PlayerWon,
-    /// The rival finished ahead.
+    /// The rival is first.
     RivalWon,
-    /// Within the axis tie tolerance.
+    /// The difference is in the tie tolerance.
     Tie,
 }
 
-/// Deterministic race result; every numeric field is finite and non-negative
-/// (Studio `ReplayRaceResult`).
+/// The result of a race. Each number is finite and not negative.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RaceResult {
-    /// Who won.
+    /// The winner.
     pub outcome: RaceOutcome,
-    /// Which axis the race was decided on.
+    /// The axis that decides the race.
     pub axis: ComparabilityAxis,
-    /// Absolute time margin in seconds when meaningful (distance axis).
+    /// In seconds. Distance axis only.
     pub time_margin: Option<f64>,
-    /// Absolute distance margin in metres.
+    /// In metres.
     pub distance_margin: Option<f64>,
-    /// True when the rival never reached a distance-axis target.
+    /// True if the rival did not get to the target distance.
     pub rival_did_not_finish: bool,
-    /// Player finish time (relative), when available.
+    /// From the first stroke.
     pub player_finish_time: Option<f64>,
-    /// Rival finish time (relative), when available.
+    /// From the first stroke.
     pub rival_finish_time: Option<f64>,
-    /// Player distance at the decision point.
+    /// At the decision time.
     pub player_distance: Option<f64>,
-    /// Rival distance at the decision point.
+    /// At the decision time.
     pub rival_distance: Option<f64>,
 }
 
@@ -53,14 +50,13 @@ fn sanitized_non_negative(value: Option<f64>) -> Option<f64> {
     }
 }
 
-/// Distance-axis finish-time tie tolerance (seconds).
+/// The tie tolerance on the distance axis, in seconds.
 pub const DISTANCE_TIME_TIE_TOLERANCE: f64 = 0.05;
-/// Time-axis distance tie tolerance (metres).
+/// The tie tolerance on the time axis, in metres.
 pub const TIME_DISTANCE_TIE_TOLERANCE: f64 = 0.5;
 
-/// Compute a completed race result, or `None` when either trace has fewer
-/// than two strokes or the player never finishes (Studio
-/// `ReplayRaceResultCalculator.result`).
+/// Returns the race result, or `None` if a trace has fewer than two strokes
+/// or the player does not finish.
 #[must_use]
 pub fn race_result(
     player_strokes: &[Stroke],
@@ -78,9 +74,9 @@ pub fn race_result(
     }
 }
 
-/// First interpolated relative time at which the trace crosses
-/// `target_distance` (linear between consecutive samples); `None` when the
-/// trace never reaches the target.
+/// Returns the first time, from the first stroke, at which the trace crosses
+/// `target_distance`, by linear interpolation. Returns `None` if the trace
+/// does not get to the target.
 #[must_use]
 pub fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> Option<f64> {
     if !target_distance.is_finite() || target_distance <= 0.0 || strokes.len() < 2 {
@@ -91,7 +87,6 @@ pub fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> Option<
         return None;
     }
 
-    // Already past or at the target at the first sample.
     if strokes[0].d.is_finite() && strokes[0].d >= target_distance {
         return Some(0.0);
     }
@@ -103,7 +98,7 @@ pub fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> Option<
         {
             continue;
         }
-        // Skip non-forward or invalid segments.
+        // Ignore a segment in which the time decreases.
         if curr.t < prev.t {
             continue;
         }
@@ -127,8 +122,7 @@ pub fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> Option<
     None
 }
 
-/// Distance at a relative elapsed time from the first stroke timestamp
-/// (Studio `ReplayRaceResultCalculator.distanceAtRelativeTime`).
+/// Returns the distance at a time from the first stroke.
 #[must_use]
 pub fn distance_at_relative_time(strokes: &[Stroke], relative_time: f64) -> f64 {
     if strokes.is_empty() {
@@ -154,7 +148,6 @@ fn distance_axis_result(
     }
     let player_finish = time_crossing_target(player_strokes, target_distance)?;
     let Some(rival_finish) = time_crossing_target(rival_strokes, target_distance) else {
-        // Rival DNF — player wins with the shortfall at the player's finish.
         let rival_dist = distance_at_relative_time(rival_strokes, player_finish);
         return Some(RaceResult {
             outcome: RaceOutcome::PlayerWon,
@@ -187,7 +180,6 @@ fn distance_axis_result(
     }
 
     if delta < 0.0 {
-        // Player faster: shortfall is the rival's distance at the player's finish.
         let rival_at_player_finish = distance_at_relative_time(rival_strokes, player_finish);
         Some(RaceResult {
             outcome: RaceOutcome::PlayerWon,
@@ -203,7 +195,6 @@ fn distance_axis_result(
             rival_distance: Some(rival_at_player_finish),
         })
     } else {
-        // Rival faster.
         let player_at_rival_finish = distance_at_relative_time(player_strokes, rival_finish);
         Some(RaceResult {
             outcome: RaceOutcome::RivalWon,
@@ -306,14 +297,11 @@ mod tests {
     fn crossing_interpolates_between_samples() {
         let trace = strokes(&[(0.0, 0.0), (480.0, 2000.0)]);
         assert!((time_crossing_target(&trace, 1000.0).unwrap_or(-1.0) - 240.0).abs() < 1e-3);
-        // Already at target on the first sample.
         assert_eq!(time_crossing_target(&trace, -5.0), None);
         let at_start = strokes(&[(0.0, 500.0), (10.0, 600.0)]);
         assert_eq!(time_crossing_target(&at_start, 400.0), Some(0.0));
-        // Never reaches.
         let short = strokes(&[(0.0, 0.0), (240.0, 1000.0)]);
         assert_eq!(time_crossing_target(&short, 2000.0), None);
-        // Non-finite target.
         assert_eq!(time_crossing_target(&trace, f64::NAN), None);
     }
 
@@ -372,10 +360,8 @@ mod tests {
         let player = strokes(&[(0.0, 0.0), (240.0, 1000.0)]);
         let rival = strokes(&[(0.0, 0.0), (480.0, 2000.0)]);
         assert!(race_result(&player, &rival, &workout(2000.0, 480.0, None)).is_none());
-        // Short traces.
         let one = strokes(&[(0.0, 0.0)]);
         assert!(race_result(&one, &rival, &workout(2000.0, 480.0, None)).is_none());
-        // Non-finite target.
         assert!(race_result(&rival, &rival, &workout(f64::NAN, 480.0, None)).is_none());
     }
 

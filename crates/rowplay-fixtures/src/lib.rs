@@ -1,45 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Loader for the golden parity fixtures vendored under `tests/fixtures/`.
+//! Loader for the golden parity fixtures in `tests/fixtures/`.
 //!
-//! The fixtures were copied from `shenghaoc/rowplay-studio`
-//! (`Tests/RowPlayCoreTests/Fixtures/`); their origin, commit and SHA-256 are
-//! recorded in `tests/fixtures/PROVENANCE.md` and `tests/fixtures/manifest.json`.
-//! This crate is a dev-dependency only: the application never performs file I/O
-//! through it.
+//! `tests/fixtures/PROVENANCE.md` and `tests/fixtures/manifest.json` give the
+//! source, commit and SHA-256 of each fixture.
+//! This crate is a dev-dependency only.
 
 use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 
-/// Errors raised while locating or decoding a fixture.
+/// Fixture errors.
 #[derive(Debug, thiserror::Error)]
 pub enum FixtureError {
-    /// The fixture file does not exist under the fixtures directory.
+    /// The file is not in the fixtures directory.
     #[error("fixture file not found: {0}")]
     NotFound(PathBuf),
-    /// The fixture file could not be read.
+    /// The read failed.
     #[error("failed to read fixture {path}: {source}")]
     Io {
-        /// Path that failed to read.
+        /// File path.
         path: PathBuf,
-        /// Underlying I/O error.
+        /// I/O error.
         #[source]
         source: std::io::Error,
     },
-    /// The fixture file is not valid JSON for the requested type.
+    /// The file is not valid JSON for the requested type.
     #[error("failed to decode fixture {path}: {source}")]
     Json {
-        /// Path that failed to decode.
+        /// File path.
         path: PathBuf,
-        /// Underlying JSON error.
+        /// JSON error.
         #[source]
         source: serde_json::Error,
     },
 }
 
-/// Directory holding the vendored fixtures (`<repo>/tests/fixtures`).
-///
-/// `ROWPLAY_FIXTURES_DIR` overrides the compiled-in location.
+/// Returns the fixtures directory (`<repo>/tests/fixtures`).
+/// `ROWPLAY_FIXTURES_DIR` overrides it.
 #[must_use]
 pub fn fixtures_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("ROWPLAY_FIXTURES_DIR") {
@@ -52,14 +49,14 @@ pub fn fixtures_dir() -> PathBuf {
         .join("fixtures")
 }
 
-/// Absolute path of a fixture given its path relative to the fixtures directory
-/// (for example `"performance-predictor-parity.json"` or `"Concept2/rower-steady.fixture.json"`).
+/// Returns the path of a fixture from its relative path, for example
+/// `"Concept2/rower-steady.fixture.json"`.
 #[must_use]
 pub fn fixture_path(relative: &str) -> PathBuf {
     fixtures_dir().join(relative)
 }
 
-/// Read a fixture's raw bytes.
+/// Reads the bytes of a fixture.
 pub fn read_bytes(relative: &str) -> Result<Vec<u8>, FixtureError> {
     let path = fixture_path(relative);
     if !path.is_file() {
@@ -68,7 +65,7 @@ pub fn read_bytes(relative: &str) -> Result<Vec<u8>, FixtureError> {
     std::fs::read(&path).map_err(|source| FixtureError::Io { path, source })
 }
 
-/// Read a fixture as UTF-8 text.
+/// Reads a fixture as UTF-8 text.
 pub fn read_string(relative: &str) -> Result<String, FixtureError> {
     let path = fixture_path(relative);
     if !path.is_file() {
@@ -77,7 +74,7 @@ pub fn read_string(relative: &str) -> Result<String, FixtureError> {
     std::fs::read_to_string(&path).map_err(|source| FixtureError::Io { path, source })
 }
 
-/// Decode a JSON fixture into `T`.
+/// Decodes a JSON fixture into `T`.
 pub fn load_json<T: DeserializeOwned>(relative: &str) -> Result<T, FixtureError> {
     let bytes = read_bytes(relative)?;
     serde_json::from_slice(&bytes).map_err(|source| FixtureError::Json {
@@ -86,12 +83,12 @@ pub fn load_json<T: DeserializeOwned>(relative: &str) -> Result<T, FixtureError>
     })
 }
 
-/// Decode a JSON fixture into a loosely typed `serde_json::Value`.
+/// Decodes a JSON fixture into a `serde_json::Value`.
 pub fn load_value(relative: &str) -> Result<serde_json::Value, FixtureError> {
     load_json(relative)
 }
 
-/// Lower-case hex SHA-256 of `bytes` (used by the provenance manifest test).
+/// Returns the lowercase hex SHA-256 of `bytes`.
 #[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest as _, Sha256};

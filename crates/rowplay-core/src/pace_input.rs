@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Parse and format user-entered `/500m` pace strings (`M:SS` or bare seconds).
+//! Parses and formats a `/500m` pace that the user types: `M:SS` or seconds.
 //!
-//! Port of the web app's `src/lib/paceInput.ts` with the input-length bounds
-//! from rowplay-studio's `PaceInput.swift` (raw ≤ 64 characters, trimmed ≤ 20)
-//! so untrusted text is bounded before it is scanned.
+//! The parser applies the length limits before the scan, because the text is
+//! not trusted.
 
 use crate::num::{js_round, pad_int};
 
 const MAX_RAW_LEN: usize = 64;
 const MAX_TRIMMED_LEN: usize = 20;
 
-/// Parse `M:SS`, `MM:SS`, `M:SS.t` or bare seconds into positive seconds.
+/// Parses `M:SS`, `MM:SS`, `M:SS.t` or seconds to positive seconds.
 ///
-/// Returns `None` for empty, malformed, non-positive, over-long or non-finite input.
+/// Returns `None` for input that is empty, malformed, too long, not positive
+/// or not finite.
 #[must_use]
 pub fn parse_pace_input(raw: &str) -> Option<f64> {
     if raw.len() > MAX_RAW_LEN {
@@ -66,9 +66,10 @@ pub fn parse_pace_input(raw: &str) -> Option<f64> {
     }
 }
 
-/// Format positive seconds as canonical `M:SS` for display or prefill.
+/// Formats positive seconds as `M:SS`.
 ///
-/// Returns an empty string for non-positive, non-finite or unrepresentable input.
+/// Returns an empty string for input that is not positive, not finite or too
+/// large.
 #[must_use]
 pub fn format_pace_input(seconds: f64) -> String {
     if !seconds.is_finite() || seconds <= 0.0 {

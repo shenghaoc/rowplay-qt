@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! 2D replay palettes (web `replay/renderer.ts` `COLORS_*` / `VENUES_*`).
-//!
-//! Canvas can't read CSS custom properties, so the web mirrors `app.css`
-//! here; the Qt Quick Canvas in Phase 4 needs the same constants, and the
-//! `live`/`ghost` values must stay in sync with the web stylesheet. Values
-//! are transcribed from the web's `renderer.ts` and `app.css` by reading them.
+//! Palettes of the 2D replay. Keep the `live` and `ghost` values the same as the web stylesheet.
 
 use crate::models::Sport;
 
-/// Overlay / annotation colours for the 2D replay (web `CanvasColors`).
+/// Overlay colours of the 2D replay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CanvasColors {
     /// Major timeline tick.
@@ -35,7 +30,7 @@ pub struct CanvasColors {
     pub label_text: &'static str,
     /// Course surface fill.
     pub course_fill: &'static str,
-    /// Athlete skin, kept distinct from both live and ghost race-kit colours.
+    /// Live lane kit.
     pub live: &'static str,
     /// Ghost lane kit.
     pub ghost: &'static str,
@@ -51,34 +46,34 @@ pub struct CanvasColors {
     pub shadow: &'static str,
     /// Athlete skin.
     pub skin: &'static str,
-    /// Recessed / far-side skin used to preserve depth in the silhouette.
+    /// Far-side skin, for depth in the silhouette.
     pub skin_shade: &'static str,
-    /// Hair and helmet-detail colour.
+    /// Hair and helmet detail.
     pub hair: &'static str,
-    /// Shoes and contact-point footwear.
+    /// Shoes.
     pub shoe: &'static str,
 }
 
-/// One sport's venue palette (web `VenuePalette`).
+/// Venue palette of one sport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VenuePalette {
     /// Sky gradient top.
     pub sky_top: &'static str,
     /// Sky gradient horizon.
     pub sky_horizon: &'static str,
-    /// Atmospheric haze band.
+    /// Haze band.
     pub haze: &'static str,
-    /// Sun disc / glow.
+    /// Sun disc and glow.
     pub sun: &'static str,
-    /// Distant ridge silhouette.
+    /// Far ridge.
     pub ridge_far: &'static str,
-    /// Near ridge silhouette.
+    /// Near ridge.
     pub ridge_near: &'static str,
-    /// Distant foliage band.
+    /// Far foliage band.
     pub foliage_far: &'static str,
     /// Near foliage band.
     pub foliage_near: &'static str,
-    /// Boathouse / structure body.
+    /// Structure body.
     pub structure: &'static str,
     /// Structure shaded face.
     pub structure_shade: &'static str,
@@ -98,13 +93,13 @@ pub struct VenuePalette {
     pub surface_shadow: &'static str,
     /// Distance marker accent.
     pub marker: &'static str,
-    /// Safety / buoy base colour.
+    /// Base colour of safety items and buoys.
     pub safety: &'static str,
     /// Safety highlight.
     pub safety_light: &'static str,
 }
 
-/// Light-theme overlay colours (web `COLORS_LIGHT`).
+/// Light-theme overlay colours.
 pub const COLORS_LIGHT: CanvasColors = CanvasColors {
     tick_major: "#bed0d7",
     tick_minor: "#d0dbdf",
@@ -131,7 +126,7 @@ pub const COLORS_LIGHT: CanvasColors = CanvasColors {
     shoe: "#172a33",
 };
 
-/// Dark-theme overlay colours (web `COLORS_DARK`).
+/// Dark-theme overlay colours.
 pub const COLORS_DARK: CanvasColors = CanvasColors {
     tick_major: "#3d505a",
     tick_minor: "#2e3d45",
@@ -205,7 +200,7 @@ const VENUES_LIGHT_SKIERG: VenuePalette = VenuePalette {
 };
 
 const VENUES_LIGHT_BIKE: VenuePalette = VenuePalette {
-    // Bright indoor timber velodrome; the "sky" family is the roof daylight.
+    // Indoor timber velodrome. The sky colours are the roof daylight.
     sky_top: "#edf3f4",
     sky_horizon: "#cbd8da",
     haze: "#f8f4e8",
@@ -297,7 +292,7 @@ const VENUES_DARK_BIKE: VenuePalette = VenuePalette {
     safety_light: "#e8e3d8",
 };
 
-/// Light-theme venue palette per sport (web `VENUES_LIGHT`).
+/// Light venue palette for a sport.
 #[must_use]
 pub fn venues_light(sport: Sport) -> &'static VenuePalette {
     match sport {
@@ -307,7 +302,7 @@ pub fn venues_light(sport: Sport) -> &'static VenuePalette {
     }
 }
 
-/// Dark-theme venue palette per sport (web `VENUES_DARK`).
+/// Dark venue palette for a sport.
 #[must_use]
 pub fn venues_dark(sport: Sport) -> &'static VenuePalette {
     match sport {

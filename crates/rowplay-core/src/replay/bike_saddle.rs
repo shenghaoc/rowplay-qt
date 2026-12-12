@@ -1,36 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Saddle shape contract (Phase 7): the port of the web's `bikeSaddle.js`.
-//!
-//! One table, three consumers: the procedural renderer, the authored V3
-//! equipment package and the penetration guards all read the same stations.
-//! Local frame: origin at the bike rig's saddle centre, +Z forward, +Y up;
-//! the top surface at the widest station is the pad top. Pure geometry,
-//! Qt-free and I/O-free like the rest of `rowplay-core`.
+//! The saddle shape. All users of the saddle shape read the one table of stations. The local
+//! frame has its origin at the saddle centre of the bike fit, +Z forward and
+//! +Y up. The top surface at the widest station is the pad top.
 
 use glam::FloatExt as _;
 
-/// How sharply the shell climbs from the channel to the wing.
+/// The exponent of the shell curve from the channel up to the wing.
 pub const CHANNEL_FALLOFF: f64 = 0.22;
-/// Shell thickness below the top surface (m).
+/// The shell thickness below the top surface (m).
 pub const SHELL_THICKNESS: f64 = 0.016;
 
-/// One measured saddle station along the saddle's own Z, nose-ward positive.
+/// One measured station along the saddle Z, positive toward the nose.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SaddleStation {
-    /// Fore-aft position (m).
+    /// The fore-aft position (m).
     pub z: f64,
-    /// Shell half-width (m).
+    /// The half-width of the shell (m).
     pub half_width: f64,
-    /// Top surface below the pad top at the widest point (m).
+    /// The drop of the top surface below the pad top at the widest point (m).
     pub drop_outer: f64,
-    /// Top surface below the pad top at the channel edge (m).
+    /// The drop of the top surface below the pad top at the channel edge (m).
     pub drop_channel: f64,
-    /// Half-width of the through cut-out; 0 where the shell is solid (m).
+    /// The half-width of the cut-out, or 0 where the shell is solid (m).
     pub cutout: f64,
 }
 
-/// Stations from the rear (z = −0.05) to the nose (z = 0.17): the measured
-/// skin envelope minus clearance, not styling.
+/// The stations from the rear (z = −0.05) to the nose (z = 0.17). They are
+/// the measured skin envelope minus a clearance.
 pub const STATIONS: [SaddleStation; 14] = [
     SaddleStation {
         z: -0.05,
@@ -132,17 +128,17 @@ pub const STATIONS: [SaddleStation; 14] = [
     },
 ];
 
-/// Rear end of the saddle (m).
+/// The rear end of the saddle (m).
 pub const REAR_Z: f64 = -0.05;
-/// Nose end of the saddle (m).
+/// The nose end of the saddle (m).
 pub const NOSE_Z: f64 = 0.17;
-/// Saddle length, rear to nose (m).
+/// The saddle length from the rear to the nose (m).
 pub const LENGTH: f64 = 0.22;
-/// Widest shell half-width (m).
+/// The largest half-width of the shell (m).
 pub const MAX_HALF_WIDTH: f64 = 0.075;
 
-/// Station values interpolated at an arbitrary local Z, or `None` beyond the
-/// saddle's own ends (web `bikeSaddleStationAt`).
+/// Returns the station values interpolated at a local Z, or `None` out of
+/// the ends of the saddle.
 #[must_use]
 pub fn station_at(z: f64) -> Option<SaddleStation> {
     if z < STATIONS[0].z || z > STATIONS[STATIONS.len() - 1].z {
@@ -166,10 +162,10 @@ pub fn station_at(z: f64) -> Option<SaddleStation> {
     None
 }
 
-/// Top surface of the saddle at a local (x, z) as a drop below the pad top —
-/// or `None` where there is no material: outside the shell, or inside the
-/// cut-out (web `bikeSaddleDropAt`). The single definition of "is the saddle
-/// here" for penetration guards and mesh builders alike.
+/// Returns the drop of the top surface below the pad top at a local (x, z).
+///
+/// Returns `None` where there is no material: out of the shell or in the
+/// cut-out. This is the only definition of where the saddle has material.
 #[must_use]
 pub fn drop_at(x: f64, z: f64) -> Option<f64> {
     let station = station_at(z)?;
@@ -205,7 +201,7 @@ mod tests {
 
     #[test]
     fn pad_top_is_zero_drop_at_the_widest_station() {
-        // The widest station (z = 0) is the pad-top reference.
+        // The widest station (z = 0) is the reference for the pad top.
         assert_eq!(drop_at(0.075, 0.0), Some(0.0));
     }
 

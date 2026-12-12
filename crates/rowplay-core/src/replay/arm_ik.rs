@@ -1,90 +1,72 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Analytic inverse kinematics for one arm: the shoulder, a hinged elbow
-//! and the wrist, with the hand's orientation given.
+//! and the wrist. The orientation of the hand is an input.
 //!
-//! The method is Tolani, Goswami and Badler, "Real-time inverse kinematics
-//! techniques for anthropomorphic limbs", *Graphical Models* 62(5), 2000,
-//! 353-388, with the feasible ranges of the swivel angle inside the joint
-//! limits after Kallmann, "Analytical inverse kinematics with body posture
-//! control", *Computer Animation and Virtual Worlds* 19(2), 2008, 79-91.
+//! The method is from Tolani, Goswami and Badler, "Real-time inverse
+//! kinematics techniques for anthropomorphic limbs", *Graphical Models*
+//! 62(5), 2000, 353-388. The feasible ranges of the swivel are from
+//! Kallmann, "Analytical inverse kinematics with body posture control",
+//! *Computer Animation and Virtual Worlds* 19(2), 2008, 79-91.
 //!
 //! # The closed form
 //!
-//! With the shoulder S, the wrist W at distance D and the segment lengths
-//! L1 (upper arm) and L2 (forearm):
+//! S is the shoulder, W is the wrist at distance D, L1 is the length of the
+//! upper arm and L2 is the length of the forearm.
 //!
-//! - The elbow's flexion follows from D alone, by the law of cosines:
-//!   cos(π − flexion) = (L1² + L2² − D²) / (2 L1 L2).
-//! - The elbow lies on a circle about the line from S to W (unit u): its
-//!   centre C = S + u L1 cos α and radius r = L1 sin α, where
-//!   cos α = (L1² + D² − L2²) / (2 L1 D) is the angle at the shoulder.
-//! - The **swivel angle** φ places the elbow on that circle:
-//!   E(φ) = C + r (a cos φ + b sin φ). Swivel 0 is the elbow's lowest
-//!   point, a being the thorax's downward direction across u; b = a × u,
-//!   so a positive swivel raises the elbow outward when the arm reaches
-//!   forward.
-//! - The hinge, the humerus frame's Z, is d × u with d = a cos φ + b sin φ:
-//!   it is the normal of the plane of the arm, defined even for a straight
-//!   arm. The elbow bends on it exactly, so the ISB carrying angle is 0.
+//! - Elbow flexion: cos(π − flexion) = (L1² + L2² − D²) / (2 L1 L2).
+//! - The elbow is on a circle about the line from S to W (unit u), with
+//!   C = S + u L1 cos α, r = L1 sin α and
+//!   cos α = (L1² + D² − L2²) / (2 L1 D).
+//! - The **swivel angle** φ gives the elbow: E(φ) = C + r d, with
+//!   d = a cos φ + b sin φ. The vector a is the thorax down direction
+//!   across u, and b = a × u. Swivel 0 is the lowest elbow. For an arm that
+//!   points forward, a positive swivel lifts the elbow out.
+//! - The hinge is d × u, the Z axis of the humerus frame. A straight arm
+//!   also has it. The ISB carrying angle is 0.
 //!
-//! Every joint angle is then a function of φ alone. The humerus frame's
-//! axes are affine in (cos φ, sin φ), Tolani's observation:
-//! Y = −(cos α u + sin α d), Z = d × u and X = sin α u − cos α d. The
-//! forearm frame is built under the hand
-//! ([`SegmentFrame::forearm_under_hand`]), and the ISB readings come from
-//! [`crate::replay::joint_angles`].
+//! The humerus axes are affine in (cos φ, sin φ):
+//! Y = −(cos α u + sin α d), Z = d × u and X = sin α u − cos α d.
+//! [`SegmentFrame::forearm_under_hand`] builds the forearm frame and
+//! [`crate::replay::joint_angles`] gives the ISB angles.
 //!
 //! # Feasible swivels
 //!
-//! A swivel is feasible when every ranged joint angle is inside its
-//! published range: shoulder axial rotation (where the shoulder is read),
-//! elbow flexion, the elbow's sideways bend (bounded by
-//! [`ELBOW_CARRYING_ANGLE`]'s upper end), forearm pronation, wrist flexion
-//! and wrist deviation. The ranges are hard; a goal with no feasible swivel
-//! is [`Infeasible`], never a pose past a range.
+//! A swivel is feasible when each ranged angle is in its published range.
+//! The ranges are hard limits: a goal with no feasible swivel gives
+//! [`Infeasible`]. A ranged angle is at the end of its range where a
+//! trigonometric polynomial of φ is zero:
 //!
-//! The feasible set is a union of intervals of φ, and their ends are found
-//! in closed form, as Tolani finds the shoulder's: each ranged angle meets
-//! a range's end where a trigonometric polynomial of φ vanishes.
+//! - **Constant:** the elbow flexion, and the sideways bend of the elbow,
+//!   which is 0. Its limit is the upper end of [`ELBOW_CARRYING_ANGLE`].
+//! - **First order** (k + c cos φ + s sin φ): the shoulder axial rotation,
+//!   the two elevations between which the shoulder is read, and the wrist
+//!   flexion. With v = E − W and the hand axes xₕ, yₕ, zₕ:
+//!   sin(flexion) = v·xₕ / L2, and cos(flexion) has the sign of v·yₕ.
+//! - **Second order** (plus cos 2φ and sin 2φ): the forearm pronation,
+//!   atan2(−L2 (h·xₕ), (h × xₕ)·v) with the hinge h, and the wrist
+//!   deviation, sin(deviation) = −(v·zₕ) / √(L2² − (v·xₕ)²), squared.
 //!
-//! - **Constant in φ:** the elbow's flexion, and its sideways bend, which
-//!   is 0.
-//! - **First order** (k + c cos φ + s sin φ = 0): the shoulder's axial
-//!   rotation, the two elevations past which the shoulder is not read, and
-//!   the wrist's flexion. With v = E − W, |v| = L2 and the hand's axes xₕ,
-//!   yₕ, zₕ, the forearm under the hand reads sin(flexion) = v·xₕ / L2,
-//!   with cos(flexion) of the sign of v·yₕ: the one sine's polynomial
-//!   covers a wrist bent either side of a right angle.
-//! - **Second order** (adding cos 2φ and sin 2φ): forearm pronation,
-//!   atan2(−L2 (h·xₕ), (h × xₕ)·v) with the hinge h; and wrist deviation,
-//!   sin(deviation) = −(v·zₕ) / √(L2² − (v·xₕ)²), squared.
+//! A first-order polynomial k + R cos(φ − δ) has the roots
+//! φ = δ ± acos(−k / R). For the second order, the search divides the
+//! circle into halves until a limit on the second derivative proves that a
+//! piece has no root or is monotone. Newton's method, kept in its bracket,
+//! then finds the root.
 //!
-//! A first-order polynomial is k + R cos(φ − δ), so its roots are closed
-//! form: φ = δ ± acos(−k / R). A second-order one is solved without a
-//! quartic: the circle is halved until each piece provably holds no root or
-//! is monotone, both by a bound on the second derivative, and a monotone
-//! piece's root is found by Newton's method kept inside its bracket. No
-//! root is lost to ill-conditioning. The roots cut the circle into arcs; on
-//! each arc no ranged angle crosses a range's end, so
-//! one evaluation at the arc's middle decides it. Roots that end no
-//! interval (the second branch of an atan2, a squared sign) only split an
-//! arc. Nothing carries from one call to the next: the solve has no state,
-//! no warm start and no iteration on the pose.
+//! The roots divide the circle into arcs. One evaluation at the middle of
+//! an arc tells if the arc is feasible. A root that is not the end of a
+//! range only divides an arc. The solve has no state.
 //!
-//! # Choosing a swivel
+//! # The swivel choice
 //!
-//! [`SwivelChoice::Nearest`] takes the feasible swivel nearest a preferred
-//! one, as Kallmann does. [`SwivelChoice::LeastStrain`] takes the one whose
-//! worst joint is furthest inside its range ([`strain`]): each feasible
-//! interval is sampled [`STRAIN_SAMPLES`] times a turn, and the minimum is
-//! refined by golden-section search between the samples on either side of
-//! the best one.
+//! [`SwivelChoice::Nearest`] takes the feasible swivel nearest to a
+//! preferred one, as Kallmann does. [`SwivelChoice::LeastStrain`] takes the
+//! swivel with the least [`strain`]: [`STRAIN_SAMPLES`] samples for each
+//! turn, then a golden-section search about the best sample.
 //!
 //! # Coordinates
 //!
-//! Every point and frame is in ISB right-arm coordinates (X forward, Y up,
-//! Z to the arm's side). A caller mirrors a left arm across the sagittal
-//! plane first, as `joint_angles` describes.
+//! The coordinates are ISB right-arm: X forward, Y up, Z to the side of the
+//! arm. The caller first mirrors a left arm across the sagittal plane.
 
 use crate::replay::hand_grip::{Vec3, add_scaled, cross, dot, length, scale, sub};
 use crate::replay::joint_angles::{
@@ -98,25 +80,25 @@ use std::f64::consts::{PI, TAU};
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
 pub struct Metres(pub f64);
 
-/// The arm's two segments.
+/// The lengths of the two arm segments.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ArmLengths {
-    /// Shoulder centre to elbow centre.
+    /// From the shoulder centre to the elbow centre.
     pub upper: Metres,
-    /// Elbow centre to wrist centre.
+    /// From the elbow centre to the wrist centre.
     pub forearm: Metres,
 }
 
-/// What the arm must reach, in ISB right-arm coordinates.
+/// The target of the arm, in ISB right-arm coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ArmGoal {
-    /// The thorax, which the shoulder is read against.
+    /// The thorax frame, the reference for the shoulder angles.
     pub thorax: SegmentFrame,
     /// The shoulder centre (GH).
     pub shoulder: Vec3,
-    /// The wrist centre the hand's contact asks for.
+    /// The wrist centre.
     pub wrist: Vec3,
-    /// The hand's orientation the contact asks for.
+    /// The orientation of the hand.
     pub hand: SegmentFrame,
 }
 
@@ -127,7 +109,7 @@ pub enum Limit {
     ShoulderAxialRotation,
     /// [`ELBOW_FLEXION`].
     ElbowFlexion,
-    /// The forearm's bend off the elbow's hinge.
+    /// The bend of the forearm away from the elbow hinge.
     ElbowSideways,
     /// [`FOREARM_PRONATION`].
     ForearmPronation,
@@ -135,60 +117,59 @@ pub enum Limit {
     WristFlexion,
     /// [`WRIST_DEVIATION`].
     WristDeviation,
-    /// A segment frame is undefined here (the palm faces along the
-    /// forearm): no angle can be read, so the swivel is not feasible.
+    /// A segment frame is undefined: the palm points along the forearm.
     UndefinedFrame,
 }
 
-/// Why a goal has no pose.
+/// The reason that a goal has no pose.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum Infeasible {
     /// A length or a coordinate of the goal is not a finite number.
     #[error("a length or a coordinate of the goal is not a finite number")]
     NotFinite,
-    /// The wrist is further from the shoulder than the arm's length.
+    /// The wrist is further from the shoulder than the length of the arm.
     #[error(
         "the wrist is {:.3} m from the shoulder, beyond the arm's {:.3} m",
         distance.0,
         reach.0
     )]
     BeyondReach {
-        /// Shoulder to wrist.
+        /// From the shoulder to the wrist.
         distance: Metres,
-        /// The two segments' lengths together.
+        /// The sum of the two segment lengths.
         reach: Metres,
     },
-    /// The wrist is nearer the shoulder than the two segments can fold.
+    /// The wrist is nearer to the shoulder than the folded arm permits.
     #[error(
         "the wrist is {:.3} m from the shoulder, nearer than the arm's segments leave it ({:.3} m)",
         distance.0,
         least.0
     )]
     InsideReach {
-        /// Shoulder to wrist.
+        /// From the shoulder to the wrist.
         distance: Metres,
-        /// The difference of the two segments' lengths.
+        /// The difference of the two segment lengths.
         least: Metres,
     },
-    /// Reaching the wrist bends the elbow past its range.
+    /// The distance to the wrist bends the elbow out of its range.
     #[error("reaching the wrist bends the elbow {:.2} degrees, past its range", needed.degrees())]
     ElbowFlexion {
-        /// The flexion the distance needs.
+        /// The necessary flexion.
         needed: Radians,
     },
-    /// No swivel keeps every joint inside its range. `binding` is the
-    /// limit exceeded at the swivel that comes nearest.
+    /// No swivel keeps all joints in their ranges.
     #[error("no swivel keeps every joint inside its range; {binding:?} binds")]
     NoSwivel {
-        /// The limit exceeded where the goal comes nearest.
+        /// The limit that the nearest swivel exceeds.
         binding: Limit,
     },
 }
 
-/// An arm's ISB joint angles.
+/// The ISB joint angles of an arm.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ArmAngles {
-    /// `None` within [`SHOULDER_LEAST_ELEVATION`] of 0 or of 180 degrees.
+    /// `None` when the elevation is nearer than
+    /// [`SHOULDER_LEAST_ELEVATION`] to 0 or to 180 degrees.
     pub shoulder: Option<ShoulderAngles>,
     /// The forearm relative to the humerus.
     pub elbow: ElbowAngles,
@@ -196,40 +177,40 @@ pub struct ArmAngles {
     pub wrist: WristAngles,
 }
 
-/// The arm posed at one swivel.
+/// The pose of the arm at one swivel.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ArmPose {
-    /// The swivel the pose is at.
+    /// The swivel of the pose.
     pub swivel: Radians,
     /// The elbow centre.
     pub elbow: Vec3,
-    /// The humerus frame: Y up the upper arm, Z the elbow's hinge.
+    /// The humerus frame: Y up the upper arm, Z along the elbow hinge.
     pub humerus: SegmentFrame,
-    /// The forearm frame, built under the hand.
+    /// The forearm frame, which the hand frame defines.
     pub forearm: SegmentFrame,
     /// The ISB joint angles of the pose.
     pub angles: ArmAngles,
 }
 
-/// A feasible interval of the swivel, from `from` to `to` clockwise about
-/// the shoulder–wrist line (negative by the right-hand rule about shoulder
-/// toward wrist, the way the swivel grows). `to` may pass π; `to − from` is at most
-/// 2π, which is the whole circle. Each end names the limit met just past it
-/// (`None` for the whole circle).
+/// A feasible interval of the swivel, from `from` to `to`.
+///
+/// The swivel increases clockwise about the line from the shoulder to the
+/// wrist. `to` can be more than π, and `to − from` is 2π at most.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SwivelInterval {
     /// The first feasible swivel.
     pub from: Radians,
     /// The last feasible swivel.
     pub to: Radians,
-    /// The limit met just before `from`.
+    /// The limit immediately before `from`, or `None` for the full circle.
     pub from_limit: Option<Limit>,
-    /// The limit met just after `to`.
+    /// The limit immediately after `to`, or `None` for the full circle.
     pub to_limit: Option<Limit>,
 }
 
 impl SwivelInterval {
-    /// Whether `swivel` is inside, ends included, taken on any turn.
+    /// Returns true if `swivel`, on any turn, is in the interval. The ends
+    /// are included.
     #[must_use]
     pub fn contains(&self, swivel: Radians) -> bool {
         let offset = (swivel.0 - self.from.0).rem_euclid(TAU);
@@ -237,32 +218,32 @@ impl SwivelInterval {
     }
 }
 
-/// How to choose among the feasible swivels.
+/// The rule that selects one of the feasible swivels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SwivelChoice {
-    /// The feasible swivel nearest this one (Kallmann 2008).
+    /// The feasible swivel nearest to this one (Kallmann 2008).
     Nearest(Radians),
     /// The swivel whose worst joint is furthest inside its range.
     LeastStrain,
 }
 
-/// Samples a turn of the swivel that [`SwivelChoice::LeastStrain`] starts
-/// its golden-section search from: 72, five degrees apart.
+/// The samples for each turn in the [`SwivelChoice::LeastStrain`] search:
+/// 72, at 5-degree steps.
 pub const STRAIN_SAMPLES: usize = 72;
 
-/// Rounding, not a tolerance: a reach or a range met to within it is met.
+/// The rounding allowance for a reach or a range. It is not a tolerance.
 const ROUNDING: f64 = 1e-12;
 
-/// The narrowest piece of the circle the root search splits, radians. Only
-/// a double root, or two roots closer than this, reach it.
+/// The narrowest piece of the circle that the root search divides, in
+/// radians. Only a double root, or two roots nearer than this, get to it.
 const NARROWEST: f64 = 1e-7;
 
-/// One arm's closed-form solution for one goal: the elbow's circle and its
-/// flexion. Every pose of the goal is a swivel on it.
+/// The closed-form solution for one goal: the elbow circle and the elbow
+/// flexion.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ArmIk {
     goal: ArmGoal,
-    /// Unit, shoulder toward wrist.
+    /// The unit vector from the shoulder toward the wrist.
     axis: Vec3,
     /// The swivel basis across `axis`: `down` at swivel 0, `out` at π/2.
     down: Vec3,
@@ -276,14 +257,13 @@ pub struct ArmIk {
 }
 
 impl ArmIk {
-    /// The elbow's circle for `goal`, or why there is none.
+    /// Finds the elbow circle for `goal`.
     ///
     /// # Errors
     ///
-    /// [`Infeasible::NotFinite`] when a length or a coordinate is NaN or
-    /// infinite. [`Infeasible::BeyondReach`], [`Infeasible::InsideReach`] or
-    /// [`Infeasible::ElbowFlexion`] when no elbow on any swivel reaches the
-    /// wrist within the elbow's range.
+    /// Returns [`Infeasible::NotFinite`] for a NaN or infinite input. Returns
+    /// [`Infeasible::BeyondReach`], [`Infeasible::InsideReach`] or
+    /// [`Infeasible::ElbowFlexion`] when the arm cannot reach the wrist.
     pub fn new(lengths: ArmLengths, goal: ArmGoal) -> Result<Self, Infeasible> {
         let (upper, forearm) = (lengths.upper.0, lengths.forearm.0);
         let vectors = [
@@ -334,8 +314,8 @@ impl ArmIk {
             / (2.0 * upper * distance))
             .clamp(-1.0, 1.0);
         let sin_shoulder = (1.0 - cos_shoulder * cos_shoulder).sqrt();
-        // Swivel 0 is the elbow's lowest point: the thorax's down across
-        // the axis, or its back where the arm points straight down or up.
+        // Swivel 0 is the thorax down direction across the axis. It is the
+        // thorax back direction if the arm points straight down or up.
         let thorax = goal.thorax;
         let down = across(scale(thorax.y, -1.0), axis)
             .or_else(|| across(scale(thorax.x, -1.0), axis))
@@ -354,8 +334,8 @@ impl ArmIk {
         })
     }
 
-    /// The arm posed at `swivel`, in closed form. `None` where the forearm
-    /// frame is undefined (the palm faces along the forearm).
+    /// Returns the pose of the arm at `swivel`, or `None` where the forearm
+    /// frame is undefined (the palm points along the forearm).
     #[must_use]
     pub fn pose(&self, swivel: Radians) -> Option<ArmPose> {
         let (sin, cos) = swivel.0.sin_cos();
@@ -377,17 +357,15 @@ impl ArmIk {
         })
     }
 
-    /// The swivel that places the elbow nearest `elbow`: its direction from
-    /// the circle's centre, measured from the circle's lowest point toward
-    /// its outer side.
+    /// Returns the swivel that puts the elbow nearest to `elbow`.
     #[must_use]
     pub fn swivel_of(&self, elbow: Vec3) -> Radians {
         let toward = sub(elbow, self.centre);
         Radians(dot(toward, self.out).atan2(dot(toward, self.down)))
     }
 
-    /// The limit `swivel` exceeds most, and by how much (radians), or
-    /// `None` when every joint is inside its range.
+    /// Returns the limit that `swivel` exceeds most and the excess in
+    /// radians, or `None` when all joints are in their ranges.
     #[must_use]
     pub fn exceeded(&self, swivel: Radians) -> Option<(Limit, f64)> {
         match self.pose(swivel) {
@@ -400,14 +378,14 @@ impl ArmIk {
         self.exceeded(Radians(swivel)).is_none()
     }
 
-    /// The swivels where some ranged angle may meet a range's end: the
-    /// roots of each angle's trigonometric polynomial, in [−π, π), sorted.
+    /// Returns the sorted roots, in [−π, π), of the polynomial of each
+    /// ranged angle. An angle can be at the end of its range only at a root.
     #[must_use]
     pub fn crossings(&self) -> Vec<f64> {
         let (u, a, b) = (self.axis, self.down, self.out);
         let hand = self.goal.hand;
         let lower = self.forearm;
-        // d = a cos φ + b sin φ; v = E − W; the hinge h = d × u.
+        // d = a cos φ + b sin φ, v = E − W and the hinge h = d × u.
         let toward = Affine {
             k: [0.0; 3],
             c: a,
@@ -419,7 +397,7 @@ impl ArmIk {
             s: scale(b, self.radius),
         };
         let hinge = toward.cross(u);
-        // The humerus's X and Y (its Z is the hinge).
+        // The X and Y axes of the humerus. Its Z axis is the hinge.
         let humerus_x = Affine {
             k: scale(u, self.sin_shoulder),
             c: scale(a, -self.cos_shoulder),
@@ -442,8 +420,8 @@ impl ArmIk {
             let (sin, cos) = limit.sin_cos();
             first_order.push(across_x.scale(-cos).add(across_z.scale(-sin)));
         }
-        // The shoulder is read between its least elevation and 180 degrees
-        // less it: acos(Yt·Yh), so Yt·Yh = ±cos of that elevation.
+        // The shoulder is read where Yt·Yh is between ±cos of the least
+        // elevation.
         let gate = SHOULDER_LEAST_ELEVATION.0.cos();
         for cos in [gate, -gate] {
             first_order.push(humerus_y.dot_const(up).add(Harmonic1::constant(-cos)));
@@ -455,7 +433,7 @@ impl ArmIk {
             let (sin, cos) = limit.sin_cos();
             second_order.push(Harmonic2::from(sine_part.scale(-cos)).add(&cosine_part.scale(-sin)));
         }
-        // Wrist flexion: sin F = v·xₕ / L2, with cos F of the sign of v·yₕ.
+        // Wrist flexion: sin F = v·xₕ / L2, and cos F has the sign of v·yₕ.
         let volar = v.dot_const(hand.x);
         for limit in [WRIST_FLEXION.least.0, WRIST_FLEXION.most.0] {
             first_order.push(volar.add(Harmonic1::constant(-lower * limit.sin())));
@@ -484,8 +462,7 @@ impl ArmIk {
         roots
     }
 
-    /// The feasible intervals of the swivel, in ascending order of `from`
-    /// from the first infeasible arc. Empty when no swivel is feasible.
+    /// Returns the feasible intervals of the swivel, by ascending `from`.
     #[must_use]
     pub fn feasible(&self) -> Vec<SwivelInterval> {
         let roots = self.crossings();
@@ -502,8 +479,7 @@ impl ArmIk {
             };
         }
         let count = roots.len();
-        // Arc i runs from roots[i] to roots[i + 1], the last one round to
-        // the first root plus a turn.
+        // Arc i goes from roots[i] to roots[i + 1]. The last arc wraps.
         let end = |index: usize| roots[index % count] + TAU * (index / count) as f64;
         let inside: Vec<bool> = (0..count)
             .map(|index| self.feasible_at(0.5 * (end(index) + end(index + 1))))
@@ -516,7 +492,7 @@ impl ArmIk {
                 to_limit: None,
             }];
         };
-        // The limit met just past `at`, a step into the neighbouring arc.
+        // The limit immediately after `at`, one step into the adjacent arc.
         let named = |at: f64, toward: f64| {
             let step = (0.25 * (toward - at).abs()).min(1e-7) * (toward - at).signum();
             self.exceeded(Radians(at + step)).map(|(limit, _)| limit)
@@ -543,11 +519,9 @@ impl ArmIk {
         intervals
     }
 
-    /// `end`, or where the pose there is past a range, the nearest swivel
-    /// toward `middle` that is not. An end is a root of a polynomial, where
-    /// rounding can leave the angle past its range, and at the elevation the
-    /// shoulder is read from, a reading that starts there can be far past it.
-    /// The arc's `middle` passes, and no range's end lies between the two.
+    /// Returns `end`, or the nearest feasible swivel toward `middle` if
+    /// `end` is not feasible. Rounding at a root, or the shoulder angle at
+    /// its least elevation, can put `end` out of a range.
     fn passing(&self, end: f64, middle: f64) -> f64 {
         if self.feasible_at(end) {
             return end;
@@ -566,12 +540,11 @@ impl ArmIk {
         }
     }
 
-    /// The pose at the chosen feasible swivel.
+    /// Returns the pose at the feasible swivel that `choice` selects.
     ///
     /// # Errors
     ///
-    /// [`Infeasible::NoSwivel`] when no swivel keeps every joint inside its
-    /// range, naming the limit exceeded where it comes nearest.
+    /// Returns [`Infeasible::NoSwivel`] when no swivel is feasible.
     pub fn solve(&self, choice: SwivelChoice) -> Result<ArmPose, Infeasible> {
         let intervals = self.feasible();
         if intervals.is_empty() {
@@ -586,10 +559,10 @@ impl ArmIk {
         Ok(self.pose(swivel).expect("a feasible swivel has a pose"))
     }
 
-    /// The feasible swivel nearest `preferred`, on the circle.
+    /// Returns the feasible swivel nearest to `preferred` on the circle.
     fn nearest(&self, intervals: &[SwivelInterval], preferred: Radians) -> Radians {
-        // An interval can run across a swivel that fails alone, where two of
-        // its arcs meet: a step to either side of it then passes.
+        // The swivel where two arcs of an interval touch can fail alone. A
+        // small step to one side of it is feasible.
         if intervals
             .iter()
             .any(|interval| interval.contains(preferred))
@@ -614,8 +587,8 @@ impl ArmIk {
         Radians(end)
     }
 
-    /// The limit exceeded where the worst limit is exceeded least: at the
-    /// crossings and the middles of the arcs between them.
+    /// Returns the limit with the smallest worst excess, at the crossings
+    /// and at the middles of the arcs.
     fn nearest_miss(&self) -> Limit {
         let roots = self.crossings();
         let wrapped = roots.first().map(|first| first + TAU);
@@ -634,7 +607,7 @@ impl ArmIk {
     }
 
     fn least_strain(&self, intervals: &[SwivelInterval]) -> Radians {
-        // A swivel past a range is no candidate, whatever its strain.
+        // A swivel out of a range is not a candidate.
         let strain_at = |swivel: f64| match self.pose(Radians(swivel)) {
             Some(pose) if worst_excess(&pose.angles).is_none() => strain(&pose.angles),
             _ => f64::INFINITY,
@@ -655,7 +628,7 @@ impl ArmIk {
             }
         }
         let (_, swivel, from, to) = best;
-        // Golden-section search on the neighbouring samples' span.
+        // A golden-section search between the two adjacent samples.
         let (low, high) = ((swivel - step).max(from), (swivel + step).min(to));
         let refined = golden_minimum(strain_at, low, high);
         Radians(if strain_at(refined) <= strain_at(swivel) {
@@ -666,11 +639,9 @@ impl ArmIk {
     }
 }
 
-/// The minimum of `value` on [`low`, `high`] by golden-section search,
-/// one evaluation a step, to 1e-9 of the argument. It assumes one minimum
-/// in the bracket; the caller brackets it from a grid. Where the floats
-/// are too coarse to narrow the bracket that far, it stops there and
-/// returns the best point it evaluated.
+/// Finds the one minimum of `value` on [`low`, `high`] by golden-section
+/// search, to 1e-9 of the argument. If the float resolution is coarser, it
+/// returns the best point that it found.
 #[must_use]
 pub fn golden_minimum(value: impl Fn(f64) -> f64, mut low: f64, mut high: f64) -> f64 {
     const TOLERANCE: f64 = 1e-9;
@@ -710,9 +681,8 @@ pub fn golden_minimum(value: impl Fn(f64) -> f64, mut low: f64, mut high: f64) -
     0.5 * (low + high)
 }
 
-/// The ranged angles of `angles`, each with its range: the published
-/// ranges, and the elbow's sideways bend against ±[`ELBOW_CARRYING_ANGLE`]'s
-/// upper end.
+/// Returns each ranged angle with its range. The range of the sideways bend
+/// of the elbow is ± the upper end of [`ELBOW_CARRYING_ANGLE`].
 fn ranged(angles: &ArmAngles) -> impl Iterator<Item = (Limit, Radians, RangeOfMotion)> {
     let sideways = RangeOfMotion {
         least: Radians(-ELBOW_CARRYING_ANGLE.most.0),
@@ -747,7 +717,8 @@ fn ranged(angles: &ArmAngles) -> impl Iterator<Item = (Limit, Radians, RangeOfMo
         ])
 }
 
-/// The limit exceeded most, by how much, or `None` inside every range.
+/// Returns the limit with the largest excess and that excess, or `None` when
+/// all angles are in their ranges.
 fn worst_excess(angles: &ArmAngles) -> Option<(Limit, f64)> {
     ranged(angles)
         .filter_map(|(limit, angle, range)| {
@@ -757,16 +728,15 @@ fn worst_excess(angles: &ArmAngles) -> Option<(Limit, f64)> {
         .max_by(|left, right| left.1.total_cmp(&right.1))
 }
 
-/// How near its range's ends the worst joint is: for each ranged angle,
-/// its distance from the range's middle over half the range's width (0 at
-/// the middle, 1 at an end), and the largest of them.
+/// Returns the largest strain of the ranged angles. The strain of an angle
+/// is 0 at the middle of its range and 1 at an end.
 #[must_use]
 pub fn strain(angles: &ArmAngles) -> f64 {
     ranged(angles)
         .map(|(_, angle, range)| {
             let middle = 0.5 * (range.least.0 + range.most.0);
             let half = 0.5 * (range.most.0 - range.least.0);
-            // On the circle, as the range reads it (`RangeOfMotion::excess`).
+            // The distance on the circle, as in `RangeOfMotion::excess`.
             let off = (angle.0 - middle + PI).rem_euclid(TAU) - PI;
             off.abs() / half
         })
@@ -843,8 +813,8 @@ impl Harmonic1 {
         }
     }
 
-    /// The roots in [−π, π). The polynomial is k + R cos(φ − δ), with
-    /// R = √(c² + s²) and δ = atan2(s, c), so φ = δ ± acos(−k / R).
+    /// Returns the roots in [−π, π). The polynomial is k + R cos(φ − δ), with
+    /// R = √(c² + s²) and δ = atan2(s, c), thus φ = δ ± acos(−k / R).
     fn roots(self) -> impl Iterator<Item = f64> {
         let amplitude = self.c.hypot(self.s);
         let cosine = -self.k / amplitude;
@@ -906,23 +876,22 @@ impl Harmonic2 {
         -a1 * sin + b1 * cos - 2.0 * a2 * sin2 + 2.0 * b2 * cos2
     }
 
-    /// The roots in [−π, π), none of them lost. With M ≥ |f″| everywhere, a
-    /// piece of half-width h about m holds no root where
-    /// |f(m)| > |f′(m)| h + M h² / 2, and is monotone where |f′(m)| > M h,
-    /// so that a change of sign brackets its one root. Any other piece is
-    /// halved. A piece [`NARROWEST`] wide that is neither gives its middle:
-    /// there a root is double, or two are that close. A root more than there
-    /// is only splits an arc.
+    /// Returns all the roots in [−π, π).
+    ///
+    /// With M ≥ |f″|, a piece of half-width h about m has no root where
+    /// |f(m)| > |f′(m)| h + M h² / 2, and is monotone where |f′(m)| > M h.
+    /// The search divides each other piece into halves. A piece of width
+    /// [`NARROWEST`] gives its middle: a double root, or two near roots.
     fn roots(&self) -> Vec<f64> {
         let [a0, a1, b1, a2, b2] = self.0;
         let bend = a1.hypot(b1) + 4.0 * a2.hypot(b2);
         let mut found = Vec::new();
-        // A constant has no roots, or is zero everywhere and cuts nothing.
+        // A constant has no roots, or is zero at all angles.
         if bend == 0.0 {
             return found;
         }
         let rounding = 1e-14 * (a0.abs() + bend);
-        // φ = ±π is one point, whose two readings round apart.
+        // φ = ±π is one point, but its two values round differently.
         if self.at(PI).abs() <= rounding {
             found.push(-PI);
         }
@@ -944,9 +913,9 @@ impl Harmonic2 {
         found
     }
 
-    /// The root between `low` and `high`, where the polynomial is monotone,
-    /// by Newton's method, halving the bracket where a step leaves it.
-    /// `None` where it does not change sign.
+    /// Finds the root of a monotone piece by Newton's method, with a
+    /// bisection when a step goes out of the bracket. Returns `None` where
+    /// the sign does not change.
     fn bracketed(&self, mut low: f64, mut high: f64) -> Option<f64> {
         let (at_low, at_high) = (self.at(low), self.at(high));
         if at_low == 0.0 {
@@ -985,12 +954,12 @@ impl Harmonic2 {
     }
 }
 
-/// `angle` taken into [−π, π).
+/// Returns `angle` wrapped into [−π, π).
 fn wrapped(angle: f64) -> f64 {
     (angle + PI).rem_euclid(TAU) - PI
 }
 
-/// The unit part of `vector` across the unit `axis`, if it has one.
+/// Returns the unit part of `vector` across the unit `axis`, if there is one.
 fn across(vector: Vec3, axis: Vec3) -> Option<Vec3> {
     let rest = add_scaled(vector, axis, -dot(vector, axis));
     let len = length(rest);
@@ -1002,7 +971,7 @@ mod tests {
     use super::*;
     use crate::replay::joint_angles::hinge;
 
-    /// Coordinates are ISB right-arm: X forward, Y up, Z to the right.
+    /// ISB right-arm coordinates: X forward, Y up, Z to the right.
     const THORAX: SegmentFrame = SegmentFrame {
         x: [1.0, 0.0, 0.0],
         y: [0.0, 1.0, 0.0],
@@ -1015,7 +984,7 @@ mod tests {
     };
 
     /// The thumb up, the fingers forward and the palm toward the midline:
-    /// Y (proximal) back, Z (radial) up, so X (volar) = Y × Z = −Z.
+    /// Y (proximal) back, Z (radial) up, thus X (volar) = Y × Z = −Z.
     fn thumb_up() -> SegmentFrame {
         SegmentFrame::from_y_and_z([-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]).expect("hand")
     }
@@ -1034,9 +1003,9 @@ mod tests {
         ArmIk::new(LENGTHS, goal([0.35, -0.20, 0.05], thumb_up())).expect("in reach")
     }
 
-    /// The ISB angles read again from the posed points alone, by another
-    /// route than the solver's: the hinge from the three joint centres
-    /// (`joint_angles::hinge`), not from the swivel basis.
+    /// Computes the ISB angles from the points of the pose. The hinge comes
+    /// from the three joint centres (`joint_angles::hinge`), not from the
+    /// swivel basis.
     fn reread(goal: &ArmGoal, elbow_at: Vec3) -> ArmAngles {
         let axis = hinge(goal.shoulder, elbow_at, goal.wrist).expect("a bent arm");
         let humerus = SegmentFrame::humerus(goal.shoulder, elbow_at, axis).expect("humerus");
@@ -1049,9 +1018,7 @@ mod tests {
         }
     }
 
-    /// Every ranged joint inside its range, judged directly against the
-    /// typed ranges. An interval's end is on a range's end, so 1e-9 rad is
-    /// allowed there: the re-read takes another route and rounds apart.
+    /// Returns true if each ranged joint is in its range, to 1e-9 rad.
     fn inside(angles: &ArmAngles) -> bool {
         const ROUND: f64 = 1e-9;
         let within = |range: RangeOfMotion, angle: Radians| range.excess(angle) <= ROUND;
@@ -1066,16 +1033,14 @@ mod tests {
             && within(WRIST_DEVIATION, angles.wrist.ulnar_deviation)
     }
 
-    /// The grid the tests check the closed form against: 7,200 swivels,
-    /// three arc-minutes apart.
+    /// The test grid: 7,200 swivels at steps of 3 arc-minutes.
     const FINE: usize = 7200;
 
     fn fine(index: usize) -> Radians {
         Radians(-PI + TAU * index as f64 / FINE as f64)
     }
 
-    /// Hands in several attitudes, and wrists forward, down, out and up,
-    /// so that every limit meets a range's end on some goal.
+    /// Goals that put each limit at the end of a range.
     fn goals() -> Vec<ArmGoal> {
         let hands = [
             thumb_up(),
@@ -1097,7 +1062,7 @@ mod tests {
             .collect()
     }
 
-    /// Each ranged angle, re-read from the posed points, with its range.
+    /// Returns each ranged angle with its range, by `reread`.
     fn reread_ranged(goal: &ArmGoal, swivel: Radians, ik: &ArmIk) -> Vec<(Limit, f64, [f64; 2])> {
         let Some(pose) = ik.pose(swivel) else {
             return Vec::new();
@@ -1133,9 +1098,9 @@ mod tests {
         ranged
     }
 
-    /// Lengths .30 and .26 reach 0.56 and fold to 0.04. At D = 0.10 the
-    /// elbow's inside angle is acos((0.09 + 0.0676 − 0.01) / 0.156) =
-    /// acos(0.94615) = 18.89 degrees, a flexion of 161.11, past 150.
+    /// The lengths 0.30 and 0.26 reach 0.56 and fold to 0.04. At D = 0.10
+    /// the flexion is 180 − acos((0.09 + 0.0676 − 0.01) / 0.156) = 161.11
+    /// degrees, more than the limit of 150.
     #[test]
     fn a_goal_out_of_reach_or_past_the_elbow_is_infeasible() {
         let at = |distance: f64| ArmIk::new(LENGTHS, goal([distance, 0.0, 0.0], thumb_up()));
@@ -1152,11 +1117,8 @@ mod tests {
         assert!(at(0.56).is_ok() && at(0.30).is_ok());
     }
 
-    /// At every swivel the segments keep their lengths, the elbow is on
-    /// its hinge (no carrying angle, so inside the sourced bound), and the
-    /// ISB flexion is the bend between the segments. By hand:
-    /// cos(π − flexion) = (0.09 + 0.0676 − 0.165) / 0.156 = −0.04744, a
-    /// flexion of 87.28 degrees.
+    /// By hand: cos(π − flexion) = (0.09 + 0.0676 − 0.165) / 0.156 =
+    /// −0.04744, a flexion of 87.28 degrees.
     #[test]
     fn every_swivel_keeps_the_segments_and_the_hinge() {
         let ik = reaching();
@@ -1181,8 +1143,7 @@ mod tests {
         }
     }
 
-    /// Swivel 0 is the elbow's lowest point, and a quarter turn raises it
-    /// outward (+Z, the arm's side) for an arm reaching forward.
+    /// The arm points forward. Out is +Z, the side of the arm.
     #[test]
     fn swivel_zero_is_the_elbow_lowest_and_positive_turns_it_out() {
         let ik = ArmIk::new(LENGTHS, goal([0.45, 0.0, 0.0], thumb_up())).expect("in reach");
@@ -1198,9 +1159,7 @@ mod tests {
         assert!(out[2] > 0.0 && out[1].abs() < 1e-12, "{out:?}");
     }
 
-    /// Inside every feasible interval each joint, read again from the
-    /// posed points, is inside its range; just past each end some joint is
-    /// not, and it is the limit the end names.
+    /// Immediately after each end, the limit that the end names is exceeded.
     #[test]
     fn feasible_intervals_hold_every_joint_inside_its_range() {
         for wrist_at in [[0.35, -0.20, 0.05], [0.40, 0.0, 0.15], [0.20, -0.35, 0.10]] {
@@ -1230,16 +1189,12 @@ mod tests {
         }
     }
 
-    /// Tolani's closed form, as an independent route to the shoulder's
-    /// limit swivels. The humerus axes are affine in (cos φ, sin φ):
-    /// Xh = sin α u − cos α d and Zh = d × u, with d = a cos φ + b sin φ.
-    /// Axial rotation atan2(−Yt·Xh, Yt·Zh) equals a limit L where
-    /// −(Yt·Xh) cos L − (Yt·Zh) sin L = 0, which is P cos φ + Q sin φ + R
-    /// = 0, solved as φ = atan2(Q, P) ± acos(−R / √(P² + Q²)) (`cos_term`,
-    /// `sin_term` and `constant` below; a is `down`, b is `out`, u is
-    /// `along`). At every
-    /// root where the arm reads that limit, the solver's pose reads it too,
-    /// and each interval end named by the shoulder is one of the roots.
+    /// The axial rotation atan2(−Yt·Xh, Yt·Zh) is equal to a limit L where
+    /// −(Yt·Xh) cos L − (Yt·Zh) sin L = 0. That is P cos φ + Q sin φ + R = 0,
+    /// with the roots φ = atan2(Q, P) ± acos(−R / √(P² + Q²)). In the code,
+    /// P is `cos_term`, Q is `sin_term`, R is `constant`, a is `down`, b is
+    /// `out` and u is `along`. Each interval end that names the shoulder
+    /// must be one of these roots.
     #[test]
     fn the_shoulder_limits_match_tolanis_closed_form() {
         let palm_down =
@@ -1267,7 +1222,7 @@ mod tests {
             SHOULDER_AXIAL_ROTATION.most.0,
         ] {
             let (sin_l, cos_l) = limit.sin_cos();
-            // −(Yt·Xh) cos L − (Yt·Zh) sin L, term by term.
+            // The terms of −(Yt·Xh) cos L − (Yt·Zh) sin L.
             let cos_term = cos_alpha * dot(yt, down) * cos_l - dot(yt, cross(down, along)) * sin_l;
             let sin_term = cos_alpha * dot(yt, out) * cos_l - dot(yt, cross(out, along)) * sin_l;
             let constant = -sin_alpha * dot(yt, along) * cos_l;
@@ -1281,7 +1236,7 @@ mod tests {
                 let Some(shoulder) = pose.angles.shoulder else {
                     continue;
                 };
-                // The equation also holds at L + π; keep the true roots.
+                // The equation is also true at L + π. Keep the roots at L.
                 if (shoulder.axial_rotation.0 - limit).abs() < 1e-6 {
                     assert!((shoulder.axial_rotation.0 - limit).abs() < 1e-9, "{root}");
                     roots.push(root);
@@ -1315,11 +1270,10 @@ mod tests {
         }
     }
 
-    /// Tolani's method for every limit, checked by another route: where a
-    /// re-read angle crosses one of its range's ends between neighbours of
-    /// the fine grid, bisection on the re-read angle finds the crossing,
-    /// and it is within 1e-9 rad of a closed-form root. Jumps of more than a
-    /// radian between neighbours are an atan2's branch, not a crossing.
+    /// A bisection on the angle from `reread` finds each crossing of the end
+    /// of a range. The crossing must be nearer than 1e-9 rad to a closed-form
+    /// root. A step of more than 1 rad between adjacent grid points is a
+    /// branch of an atan2, not a crossing.
     #[test]
     fn every_limit_crossing_is_a_closed_form_root() {
         let mut checked = std::collections::BTreeMap::new();
@@ -1391,9 +1345,7 @@ mod tests {
         }
     }
 
-    /// The closed-form intervals are the feasible set: on the fine grid a
-    /// swivel is feasible exactly when an interval holds it, apart from
-    /// swivels within 1e-6 rad of an end.
+    /// Swivels nearer than 1e-6 rad to an end are not examined.
     #[test]
     fn the_intervals_are_the_feasible_set_on_a_fine_grid() {
         let mut both = [0, 0];
@@ -1427,9 +1379,8 @@ mod tests {
         );
     }
 
-    /// A wrist 91 degrees extended, past a right angle and inside the 92
-    /// the range allows: the hand turned from the forearm at swivel 0, so
-    /// that swivel is feasible and reads it.
+    /// The wrist is extended 91 degrees, and the range permits 92. The hand
+    /// frame is the forearm frame at swivel 0, turned 91 degrees.
     #[test]
     fn a_wrist_extended_past_a_right_angle_is_feasible() {
         let wrist_at = [0.45, 0.0, 0.0];
@@ -1457,9 +1408,8 @@ mod tests {
         assert_eq!(chosen.swivel, Radians(0.0));
     }
 
-    /// Past the elevation the shoulder is read from, its reading can start
-    /// far past the axial range, so the root there is not itself a pose. The
-    /// solver's answers beside it are.
+    /// At the least elevation of the shoulder, the axial rotation can be far
+    /// out of its range, thus the root there is not a pose.
     #[test]
     fn a_swivel_at_the_reading_gate_passes_every_range() {
         let mut gates = 0;
@@ -1501,8 +1451,8 @@ mod tests {
         assert!(gates > 0, "no goal fails at the gate");
     }
 
-    /// Wrists near the shoulder's down and up, where the elbow's circle
-    /// crosses the elevations the shoulder is read between.
+    /// Wrists almost straight below and above the shoulder, where the elbow
+    /// circle crosses the least and the largest elevation of the shoulder.
     fn gate_goals() -> Vec<ArmGoal> {
         let hands: Vec<SegmentFrame> = goals().iter().step_by(6).map(|goal| goal.hand).collect();
         let mut found = Vec::new();
@@ -1517,12 +1467,11 @@ mod tests {
         found
     }
 
-    /// A fixed-seed generator (splitmix64), so every run meets the same
-    /// goals.
+    /// A splitmix64 generator with a fixed seed.
     struct Random(u64);
 
     impl Random {
-        /// Uniform in [0, 1).
+        /// Returns a uniform value in [0, 1).
         fn next(&mut self) -> f64 {
             self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
             let mut z = self.0;
@@ -1531,7 +1480,7 @@ mod tests {
             ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
         }
 
-        /// A unit vector, uniform on the sphere.
+        /// Returns a unit vector, uniform on the sphere.
         fn direction(&mut self) -> Vec3 {
             let height = 2.0 * self.next() - 1.0;
             let (sin, cos) = (TAU * self.next()).sin_cos();
@@ -1539,7 +1488,7 @@ mod tests {
             [across * cos, height, across * sin]
         }
 
-        /// A wrist inside the arm's reach with a hand in any attitude.
+        /// Returns a goal in reach, with a hand in any attitude.
         fn goal(&mut self) -> ArmGoal {
             let hand = loop {
                 let (y, other) = (self.direction(), self.direction());
@@ -1552,10 +1501,9 @@ mod tests {
         }
     }
 
-    /// Hands whose axes lie along the thorax's, or halfway between two of
-    /// them, and wrists on a lattice, each on the lattice or just off it:
-    /// the goals whose polynomials have terms that vanish or nearly do,
-    /// which random goals almost never meet.
+    /// Goals whose polynomials have terms that are zero or almost zero: hand
+    /// axes along or halfway between the thorax axes, and wrists on or near a
+    /// lattice.
     fn near_degenerate_goals(random: &mut Random, count: usize) -> Vec<ArmGoal> {
         let mut axes: Vec<Vec3> = Vec::new();
         for x in [-1.0, 0.0, 1.0] {
@@ -1565,7 +1513,7 @@ mod tests {
                 }
             }
         }
-        // The origin is the thirteenth, and is no axis.
+        // Index 13 is the origin, which is not an axis.
         axes.remove(13);
         let mut found = Vec::new();
         while found.len() < count {
@@ -1584,14 +1532,12 @@ mod tests {
         found
     }
 
-    /// The reported intervals against a sweep of `exceeded()`: every
-    /// feasible sample is inside one, every sample inside one is feasible,
-    /// but for a sample within `END` of an interval's end. The first
-    /// disagreement, if any.
+    /// Returns the first difference between the intervals and a sweep of
+    /// `exceeded()`. Samples nearer than `END` to an interval end are ignored.
     fn disagreement(ik: &ArmIk) -> Option<String> {
-        /// Samples a turn, half a degree apart.
+        /// The samples for each turn, at steps of 0.5 degrees.
         const SWEEP: usize = 720;
-        /// Rounding at an interval's end, radians.
+        /// The rounding allowance at an interval end, in radians.
         const END: f64 = 1e-6;
         let intervals = ik.feasible();
         for index in 0..SWEEP {
@@ -1621,10 +1567,8 @@ mod tests {
         None
     }
 
-    /// The intervals are the feasible set over 20,000 random goals in reach
-    /// and 3,000 near-degenerate ones. The quartic this replaced fails on
-    /// about one random goal in 10,000, and on none of this seed's first
-    /// 10,000.
+    /// 20,000 random goals in reach and 3,000 almost degenerate goals. A
+    /// quartic solver fails on approximately 1 random goal in 10,000.
     #[test]
     fn the_intervals_match_a_sweep_on_many_goals() {
         let mut random = Random(0x524F_5750_4C41_5921);
@@ -1642,7 +1586,7 @@ mod tests {
                 .take(3000),
         );
         assert_eq!(solved.len(), 23_000);
-        // Each goal stands alone, so the sweep is split between threads.
+        // The goals are independent, thus the threads share the sweep.
         let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
         let wrong: Vec<String> = std::thread::scope(|scope| {
             let workers: Vec<_> = solved
@@ -1672,17 +1616,17 @@ mod tests {
         );
     }
 
-    /// The reported intervals are the feasible set for a hand given by its
-    /// Y and Z.
+    /// Asserts that the intervals agree with the sweep for a hand with the
+    /// axes `y` and `z`.
     fn matches_the_sweep(wrist_at: Vec3, y: Vec3, z: Vec3) {
         let hand = SegmentFrame::from_y_and_z(y, z).expect("hand");
         let ik = ArmIk::new(LENGTHS, goal(wrist_at, hand)).expect("in reach");
         assert_eq!(disagreement(&ik), None);
     }
 
-    /// Goals the quartic in tan(φ/2) got wrong, a hair off the axes: roots
-    /// near ±π, where t is large and the monic quartic ill-conditioned. It
-    /// reported no interval at all.
+    /// A goal a small distance from the axes, with roots near ±π. There
+    /// t = tan(φ/2) is large and a monic quartic in t is ill-conditioned: it
+    /// gives no interval.
     #[test]
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn a_feasible_goal_is_not_reported_empty() {
@@ -1697,7 +1641,7 @@ mod tests {
         );
     }
 
-    /// Here it reported one interval of the feasible set and lost another.
+    /// For this goal, the quartic gives only one of two feasible intervals.
     #[test]
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn no_feasible_interval_is_lost() {
@@ -1712,7 +1656,8 @@ mod tests {
         );
     }
 
-    /// Here it reported swivels with the wrist past its deviation range.
+    /// For this goal, the quartic gives swivels with the wrist out of its
+    /// deviation range.
     #[test]
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn no_infeasible_swivel_is_reported() {
@@ -1731,8 +1676,8 @@ mod tests {
         );
     }
 
-    /// The three ways the Ferrari path failed on goals in general position.
-    /// Here it reported one stretch and lost another that runs through ±π.
+    /// A goal in general position. Ferrari's method for the quartic does not
+    /// give the interval that goes through ±π.
     #[test]
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn a_stretch_across_the_half_turn_is_not_lost() {
@@ -1747,7 +1692,8 @@ mod tests {
         );
     }
 
-    /// Here it reported swivels with the shoulder past its axial range.
+    /// A goal in general position. Ferrari's method gives swivels with the
+    /// shoulder out of its axial range.
     #[test]
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn no_swivel_past_the_shoulders_axial_range_is_reported() {
@@ -1762,7 +1708,8 @@ mod tests {
         );
     }
 
-    /// Here, with the arm raised, it lost half a radian.
+    /// A goal in general position with the arm up. Ferrari's method does not
+    /// give 0.5 rad of the feasible set.
     #[test]
     #[allow(clippy::unreadable_literal, reason = "the goal as the search found it")]
     fn a_raised_arm_does_not_lose_a_stretch() {
@@ -1777,10 +1724,9 @@ mod tests {
         );
     }
 
-    /// A first-order polynomial against its roots by hand: 1 − 2 cos φ is 0
-    /// at ±60 degrees, and the second-order search finds the same two.
-    /// cos 2φ is 0 at ±45 and ±135 degrees. (1 − cos φ) is 0 only at 0,
-    /// where it touches and does not cross.
+    /// Roots by hand. 1 − 2 cos φ is 0 at ±60 degrees, and the second-order
+    /// search finds the same two roots. cos 2φ is 0 at ±45 and ±135 degrees.
+    /// 1 − cos φ is 0 only at 0, where it touches zero and does not cross.
     #[test]
     fn the_roots_are_the_hand_computed_ones() {
         let degrees = |mut roots: Vec<f64>| {
@@ -1811,7 +1757,6 @@ mod tests {
         );
     }
 
-    /// A NaN or an infinity anywhere in the goal or the lengths is refused.
     #[test]
     fn a_goal_that_is_not_finite_is_refused() {
         let good = goal([0.35, -0.20, 0.05], thumb_up());
@@ -1837,8 +1782,7 @@ mod tests {
         }
     }
 
-    /// Floats 2 apart cannot narrow a bracket to 1e-9: the search stops and
-    /// returns the best point it saw, the middle of the three.
+    /// Floats with a spacing of 2 cannot make a bracket of 1e-9.
     #[test]
     fn golden_section_stops_where_floats_cannot_narrow_the_bracket() {
         let target = 1e16 + 2.0;
@@ -1846,8 +1790,6 @@ mod tests {
         assert_eq!(found, target);
     }
 
-    /// Kallmann's choice: a preferred swivel inside the feasible set is
-    /// kept as it is; one outside moves to the nearest end.
     #[test]
     fn nearest_keeps_a_feasible_swivel_and_moves_to_the_nearest_end() {
         let ik = reaching();
@@ -1874,8 +1816,6 @@ mod tests {
         }
     }
 
-    /// No feasible swivel on a grid ten times finer than the samples has
-    /// less strain than the least-strain pose.
     #[test]
     fn least_strain_is_the_least_on_a_finer_grid() {
         for wrist_at in [[0.35, -0.20, 0.05], [0.40, 0.0, 0.15]] {
@@ -1898,9 +1838,8 @@ mod tests {
         }
     }
 
-    /// The fingers pointing back at the shoulder ask the wrist for about
-    /// 180 degrees: no swivel is feasible, and the solve says so rather
-    /// than return a pose past a range.
+    /// The fingers point back at the shoulder, which bends the wrist
+    /// approximately 180 degrees.
     #[test]
     fn an_impossible_hand_is_infeasible() {
         let back = SegmentFrame::from_y_and_z([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]).expect("hand");
@@ -1922,8 +1861,6 @@ mod tests {
         }
     }
 
-    /// The solve has no state: the same goal gives the same pose, bit for
-    /// bit, whatever was solved before it.
     #[test]
     fn the_solve_is_a_function_of_its_goal() {
         let first = reaching()

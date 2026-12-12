@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Automatic workout classification (steady state, interval, race piece, …).
-//!
-//! Port of the web app's `src/lib/workoutTag.ts`. Tags are derived from the
-//! split / interval structure and the athlete's median pace; nothing is
-//! persisted and no network is involved.
+//! Automatic workout classification from the split and interval structure
+//! and the median pace of the athlete.
 
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Split, Workout};
 
-/// Every tag, in the web app's declaration order.
+/// All tags.
 pub const WORKOUT_TAGS: [WorkoutTag; 6] = [
     WorkoutTag::SteadyState,
     WorkoutTag::Interval,
@@ -19,26 +16,26 @@ pub const WORKOUT_TAGS: [WorkoutTag; 6] = [
     WorkoutTag::Unknown,
 ];
 
-/// Auto-detected workout type.
+/// Workout type from the automatic classification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WorkoutTag {
-    /// Long, low-variance piece.
+    /// Long piece, small pace variance.
     SteadyState,
-    /// Work/rest structure.
+    /// Work and rest structure.
     Interval,
     /// Short hard piece.
     RacePiece,
-    /// Mid-duration low-variance piece.
+    /// Medium piece, small pace variance.
     TimeTrial,
-    /// Short easy piece relative to the athlete's median pace.
+    /// Short piece, slow against the athlete median pace.
     WarmupCooldown,
-    /// No rule matched.
+    /// No rule applies.
     Unknown,
 }
 
 impl WorkoutTag {
-    /// Wire spelling (`steady-state`, `interval`, …).
+    /// Wire name.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -51,7 +48,7 @@ impl WorkoutTag {
         }
     }
 
-    /// Parse the wire spelling.
+    /// Parses the wire name.
     #[must_use]
     pub fn parse(value: &str) -> Option<WorkoutTag> {
         WORKOUT_TAGS.into_iter().find(|tag| tag.as_str() == value)
@@ -64,20 +61,20 @@ impl std::fmt::Display for WorkoutTag {
     }
 }
 
-/// Whether a string is a known tag (web `isValidWorkoutTag`).
+/// Returns true for a known tag.
 #[must_use]
 pub fn is_valid_workout_tag(tag: Option<&str>) -> bool {
     tag.is_some_and(|value| WorkoutTag::parse(value).is_some())
 }
 
-/// Context shared by the tag rules.
+/// Context of the tag rules.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct TagContext {
-    /// Athlete median pace (sec/500 m); rules that need it are skipped when absent.
+    /// Athlete median pace (s/500 m). Optional.
     pub median_pace_secs: Option<f64>,
 }
 
-/// Median pace across a workout list — the athlete baseline for tag rules.
+/// Median pace of a workout list.
 #[must_use]
 pub fn athlete_median_pace(workouts: &[Workout]) -> Option<f64> {
     let mut paces: Vec<f64> = workouts
@@ -180,10 +177,7 @@ fn pace_std_dev(splits: Option<&[Split]>) -> f64 {
     (variance_sum / count as f64).sqrt()
 }
 
-/// Auto-detect the workout type from split / interval structure.
-///
-/// `splits` is the detail payload's split list when available (a summary row
-/// passes `None`).
+/// Finds the workout type. `splits` is `None` for a summary row.
 #[must_use]
 pub fn auto_detect_tag(
     workout: &Workout,
@@ -218,7 +212,7 @@ pub fn auto_detect_tag(
     WorkoutTag::Unknown
 }
 
-/// Tag derived from the live Concept2 workout payload (web `resolveTag`).
+/// Same as [`auto_detect_tag`].
 #[must_use]
 pub fn resolve_tag(
     workout: &Workout,

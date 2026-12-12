@@ -1,48 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Paul's Law distance prediction engine.
+//! Predicts race times with Paul's Law.
 //!
-//! Port of the web app's `src/lib/performancePredictor.ts`. Paul's Law is the
-//! Concept2 community standard for estimating race times across distances:
 //! `time₂ = time₁ × (distance₂ / distance₁)^1.06`.
 
 use std::collections::BTreeMap;
 
-/// Paul's Law exponent (Concept2 community standard).
+/// The exponent of Paul's Law.
 pub const PAUL_EXPONENT: f64 = 1.06;
 
-/// Standard Concept2 race distances in metres.
+/// The standard Concept2 race distances (m).
 pub const PREDICTOR_DISTANCES: [u32; 7] = [500, 1000, 2000, 5000, 6000, 10000, 21097];
 
-/// How a personal best compares with the prediction.
+/// The result of a personal best compared with the prediction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PredictionStatus {
-    /// The athlete's PB is faster than the prediction.
+    /// The personal best is faster than the prediction.
     Beaten,
-    /// The athlete's PB is equal to or slower than the prediction.
+    /// The personal best is equal to or slower than the prediction.
     Behind,
-    /// No PB at this distance.
+    /// There is no personal best at this distance.
     Untried,
 }
 
 /// One row of the prediction table.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PredictionRow {
-    /// Standard distance in metres.
+    /// The standard distance (m).
     pub distance: u32,
-    /// Predicted seconds.
+    /// The predicted time (s).
     pub predicted_seconds: f64,
-    /// Fastest known time at this distance, if any.
+    /// The fastest known time at this distance, if there is one.
     pub actual_best_seconds: Option<f64>,
-    /// Comparison status.
+    /// The result of the comparison.
     pub status: PredictionStatus,
 }
 
-/// Apply Paul's Law from one known (distance, time) pair.
-///
-/// Returns predicted seconds for each standard distance in ascending order; the
-/// source distance maps to `known_seconds` exactly. Non-positive inputs yield
-/// an empty map.
+/// Returns the predicted seconds for each standard distance, by Paul's Law.
+/// The known distance gives `known_seconds` exactly. Returns an empty map if
+/// an input is not positive.
 #[must_use]
 pub fn predict_times(known_distance: f64, known_seconds: f64) -> BTreeMap<u32, f64> {
     let mut out = BTreeMap::new();
@@ -68,12 +64,9 @@ fn classify_status(predicted_seconds: f64, actual_best_seconds: Option<f64>) -> 
     }
 }
 
-/// Build the full prediction table with status by comparing predictions against
-/// the athlete's personal bests (`(distance, seconds)` pairs; the fastest time
-/// per distance wins).
-///
-/// Non-positive inputs yield an empty table (rowplay-studio behaviour; the web
-/// app would return rows with undefined predictions).
+/// Builds the prediction table from the fastest `(distance, seconds)` pair
+/// for each distance in `personal_bests`. Returns an empty table if an input
+/// is not positive.
 #[must_use]
 pub fn build_prediction_table(
     known_distance: f64,
@@ -116,8 +109,6 @@ pub fn build_prediction_table(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // --- web performancePredictor.test.ts -----------------------------------
 
     #[test]
     fn keeps_the_source_distance_at_the_entered_time() {
@@ -190,8 +181,6 @@ mod tests {
             Some(180.0)
         );
     }
-
-    // --- Studio PerformancePredictorTests -----------------------------------
 
     #[test]
     fn pauls_law_formula_and_ordering() {
