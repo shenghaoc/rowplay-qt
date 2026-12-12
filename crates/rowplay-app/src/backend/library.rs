@@ -373,8 +373,11 @@ impl LibraryBackend {
 
     /// Returns true if the text of a date field is a date that the range
     /// accepts. Empty text is no bound.
-    // qtbridge gives a slot owned arguments, and a slot is a method.
-    #[allow(clippy::unused_self, clippy::needless_pass_by_value)]
+    #[expect(
+        clippy::unused_self,
+        clippy::needless_pass_by_value,
+        reason = "qtbridge gives a slot owned arguments, and a slot is a method"
+    )]
     #[qslot]
     fn is_day_key(&self, text: String) -> bool {
         normalize_day_key(&text).is_some()

@@ -79,34 +79,22 @@ pub fn log_dir() -> io::Result<PathBuf> {
 
 fn platform_log_dir() -> io::Result<PathBuf> {
     let base = directories::BaseDirs::new().ok_or_else(no_project_dirs)?;
-    // Only the XDG state directory can be absent. On macOS and Windows,
-    // clippy `unnecessary_wraps` rejects an `Option` from `log_dir_in`.
-    #[cfg(any(target_os = "macos", windows))]
-    let dir = Some(log_dir_in(&base));
-    #[cfg(not(any(target_os = "macos", windows)))]
-    let dir = log_dir_in(&base);
-    dir.ok_or_else(no_project_dirs)
-}
-
-/// macOS: `~/Library/Logs`, which Console.app shows.
-#[cfg(target_os = "macos")]
-fn log_dir_in(base: &directories::BaseDirs) -> PathBuf {
-    base.home_dir()
-        .join("Library")
-        .join("Logs")
-        .join(LOG_DIR_NAME)
-}
-
-/// Windows: local application data, which does not roam.
-#[cfg(windows)]
-fn log_dir_in(base: &directories::BaseDirs) -> PathBuf {
-    base.data_local_dir().join(LOG_DIR_NAME).join("logs")
-}
-
-/// Other systems: the XDG state directory.
-#[cfg(not(any(target_os = "macos", windows)))]
-fn log_dir_in(base: &directories::BaseDirs) -> Option<PathBuf> {
-    base.state_dir().map(|dir| dir.join(LOG_DIR_NAME))
+    cfg_select! {
+        // macOS: `~/Library/Logs`, which Console.app shows.
+        target_os = "macos" => {
+            Ok(base.home_dir().join("Library").join("Logs").join(LOG_DIR_NAME))
+        }
+        // Windows: local application data, which does not roam.
+        windows => {
+            Ok(base.data_local_dir().join(LOG_DIR_NAME).join("logs"))
+        }
+        // Other systems: the XDG state directory, which can be absent.
+        _ => {
+            base.state_dir()
+                .map(|dir| dir.join(LOG_DIR_NAME))
+                .ok_or_else(no_project_dirs)
+        }
+    }
 }
 
 pub(crate) fn default_workout_cache_path() -> io::Result<PathBuf> {
@@ -119,33 +107,39 @@ pub(crate) fn default_preferences_path() -> io::Result<PathBuf> {
 
 /// Creates `path` and its absent parents, with mode `0700` on Unix.
 pub(crate) fn create_private_dir(path: &Path) -> io::Result<()> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
+    cfg_select! {
+        unix => {
+            use std::os::unix::fs::DirBuilderExt;
 
-        let mut builder = fs::DirBuilder::new();
-        builder.recursive(true).mode(0o700);
-        builder.create(path)
-    }
-    #[cfg(not(unix))]
-    {
-        fs::create_dir_all(path)
+            let mut builder = fs::DirBuilder::new();
+            builder.recursive(true).mode(0o700);
+            builder.create(path)
+        }
+        _ => {
+            fs::create_dir_all(path)
+        }
     }
 }
 
 /// Sets mode `0600` on `path` on Unix.
-#[cfg_attr(not(unix), allow(clippy::unnecessary_wraps))]
+#[cfg_attr(
+    not(unix),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "only the Unix build sets a mode, which can fail"
+    )
+)]
 pub(crate) fn restrict_permissions(path: &Path) -> io::Result<()> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
+    cfg_select! {
+        unix => {
+            use std::os::unix::fs::PermissionsExt;
 
-        fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = path;
-        Ok(())
+            fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+        }
+        _ => {
+            let _ = path;
+            Ok(())
+        }
     }
 }
 
@@ -158,11 +152,13 @@ pub(crate) fn ensure_private_file(path: &Path) -> io::Result<()> {
     }
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
+    cfg_select! {
+        unix => {
+            use std::os::unix::fs::OpenOptionsExt;
 
-        options.mode(0o600);
+            options.mode(0o600);
+        }
+        _ => {}
     }
     match options.open(path) {
         Ok(_) => {}

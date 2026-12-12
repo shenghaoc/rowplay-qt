@@ -835,12 +835,12 @@ mod tests {
             half.sort_by(|a, b| a.0.total_cmp(&b.0));
         }
         let drawn_at_station = |half: &[(f64, f64)], y: f64| -> f64 {
-            let pair = half
-                .windows(2)
-                .find(|w| (w[0].0..=w[1].0).contains(&y))
+            let &[a, b] = half
+                .array_windows()
+                .find(|[a, b]| (a.0..=b.0).contains(&y))
                 .expect("the height lies on the section");
-            let t = (y - pair[0].0) / (pair[1].0 - pair[0].0).max(1e-12);
-            pair[0].1 + (pair[1].1 - pair[0].1) * t
+            let t = (y - a.0) / (b.0 - a.0).max(1e-12);
+            a.1 + (b.1 - a.1) * t
         };
         let drawn = |z: f64, y: f64| -> f64 {
             let i = stations.partition_point(|(station, _)| *station < z);

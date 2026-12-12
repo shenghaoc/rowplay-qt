@@ -584,7 +584,7 @@ pub(crate) fn declared_roles(node: &Node, template: &str) -> Result<Vec<String>,
     }
     let mut sorted = roles.clone();
     sorted.sort();
-    if sorted.windows(2).any(|pair| pair[0] == pair[1]) {
+    if sorted.array_windows().any(|[a, b]| a == b) {
         return Err(template_error(
             template,
             "has duplicate declared material roles",

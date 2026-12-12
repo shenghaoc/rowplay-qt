@@ -292,8 +292,8 @@ impl GripShape {
             Self::Sections(sections) => sections.iter().map(|section| section.axial).collect(),
         };
         axials
-            .windows(2)
-            .map(|pair| pair[1] - pair[0])
+            .array_windows()
+            .map(|[a, b]| b - a)
             .filter(|step| *step > 0.0)
             .reduce(f64::min)
     }
@@ -467,7 +467,7 @@ impl StationFlesh {
 
 /// The [`StationFlesh`] of each finger.
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[allow(missing_docs)]
+#[expect(missing_docs, reason = "the field names are the fingers")]
 pub struct FingerFlesh {
     pub index: StationFlesh,
     pub middle: StationFlesh,
@@ -653,7 +653,6 @@ fn distance_to_axis(point: DVec3, centre: DVec3, axis: DVec3) -> f64 {
 /// `end − start`, `a = d·d`, `b = s·d`, `k` the slope of the flesh,
 /// `u = a·t + b` and `D = a·(s·s) − b²`. The stationary point is at
 /// `u = k·√(D / (a − k²))` if `a > k²`.
-#[allow(clippy::too_many_arguments)]
 fn segment_clearance(
     start: DVec3,
     end: DVec3,
@@ -769,7 +768,6 @@ fn phalanx_clearance(
 
 /// Returns the minimum clearance of the constrained points for one set of
 /// stage flexions. For a thumb at a flat handle end, the distance is axial.
-#[allow(clippy::too_many_arguments)]
 fn stage_clearance(
     chain: &HandDigitChain,
     flexions: &[f64; 3],
@@ -1218,7 +1216,6 @@ pub fn closure_clearance(
     measured.contacts
 }
 
-#[allow(clippy::too_many_arguments)]
 fn record_digit(
     chain: &HandDigitChain,
     flexions: &[f64; 3],

@@ -126,7 +126,3 @@ too_many_arguments = "allow"
 manual_midpoint = "allow"
 # `clippy --fix` cannot apply it: its `[] as [T; 0]` rewrite names unresolved types.
 assert_is_empty = "allow"
-
-# Clippy suggests let chains at the pinned MSRV. The ports keep their
-# structure.
-collapsible_if = "allow"

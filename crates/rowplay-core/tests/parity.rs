@@ -393,15 +393,15 @@ fn race_gap_parity() {
                 case.label
             );
         }
-        if let Some(strokes) = &case.ghost_strokes {
-            if let Some(expected) = case.expected_relative_duration {
-                let duration = relative_duration(strokes);
-                assert!(
-                    (duration - expected).abs() <= 1e-6,
-                    "{}: relative duration {duration} != {expected}",
-                    case.label
-                );
-            }
+        if let Some(strokes) = &case.ghost_strokes
+            && let Some(expected) = case.expected_relative_duration
+        {
+            let duration = relative_duration(strokes);
+            assert!(
+                (duration - expected).abs() <= 1e-6,
+                "{}: relative duration {duration} != {expected}",
+                case.label
+            );
         }
     }
 }

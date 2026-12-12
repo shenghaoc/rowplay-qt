@@ -5,8 +5,6 @@
 //! whole-window check. `common::assert_viewport_rendered` must fail it
 //! (docs/qt-bridges-notes.md).
 
-// Each test binary includes the shared module but uses a different subset.
-#[allow(dead_code)]
 mod common;
 
 #[test]
