@@ -243,25 +243,10 @@ impl SyncBackend {
     /// Drains the event channel of the worker.
     #[qslot]
     fn pump_events(&mut self) {
-        // `self` owns the receiver: take it out, drain it and put it back.
-        let Some(receiver) = self.events.take() else {
+        let Some(drained) = super::drain_events(&mut self.events) else {
             return;
         };
-        let mut drained = Vec::new();
-        let mut disconnected = false;
-        loop {
-            match receiver.try_recv() {
-                Ok(event) => drained.push(event),
-                Err(std::sync::mpsc::TryRecvError::Empty) => break,
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    disconnected = true;
-                    break;
-                }
-            }
-        }
-        if !disconnected {
-            self.events = Some(receiver);
-        }
+        let disconnected = self.events.is_none();
 
         for event in drained {
             match event {

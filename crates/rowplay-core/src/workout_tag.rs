@@ -132,40 +132,34 @@ fn average_pace(workout: &Workout, splits: Option<&[Split]>) -> f64 {
     let Some(splits) = splits.filter(|s| !s.is_empty()) else {
         return 0.0;
     };
-    let mut sum = 0.0;
-    let mut count = 0usize;
-    for split in splits {
-        if !is_rest_split(split) && split.pace > 0.0 {
-            sum += split.pace;
-            count += 1;
-        }
+    let paces: Vec<f64> = work_paces(splits).collect();
+    if paces.is_empty() {
+        0.0
+    } else {
+        paces.iter().sum::<f64>() / paces.len() as f64
     }
-    if count == 0 { 0.0 } else { sum / count as f64 }
+}
+
+/// Returns the positive paces of the splits that are not rests.
+fn work_paces(splits: &[Split]) -> impl Iterator<Item = f64> + '_ {
+    splits
+        .iter()
+        .filter(|split| !is_rest_split(split) && split.pace > 0.0)
+        .map(|split| split.pace)
 }
 
 fn pace_std_dev(splits: Option<&[Split]>) -> f64 {
     let Some(splits) = splits.filter(|s| !s.is_empty()) else {
         return 0.0;
     };
-    let mut sum = 0.0;
-    let mut count = 0usize;
-    for split in splits {
-        if !is_rest_split(split) && split.pace > 0.0 {
-            sum += split.pace;
-            count += 1;
-        }
-    }
-    if count < 2 {
+    let paces: Vec<f64> = work_paces(splits).collect();
+    if paces.len() < 2 {
         return 0.0;
     }
-    let mean = sum / count as f64;
-    let mut variance_sum = 0.0;
-    for split in splits {
-        if !is_rest_split(split) && split.pace > 0.0 {
-            variance_sum += (split.pace - mean).powi(2);
-        }
-    }
-    (variance_sum / count as f64).sqrt()
+    let count = paces.len() as f64;
+    let mean = paces.iter().sum::<f64>() / count;
+    let variance_sum: f64 = paces.iter().map(|pace| (pace - mean).powi(2)).sum();
+    (variance_sum / count).sqrt()
 }
 
 /// Finds the workout type. `splits` is `None` for a summary row.

@@ -205,24 +205,10 @@ impl LiveBackend {
     /// timer calls it also while `polling` is true.
     #[qslot]
     fn pump_events(&mut self) {
-        let Some(receiver) = self.events.take() else {
+        let Some(drained) = super::drain_events(&mut self.events) else {
             return;
         };
-        let mut drained = Vec::new();
-        let mut disconnected = false;
-        loop {
-            match receiver.try_recv() {
-                Ok(event) => drained.push(event),
-                Err(std::sync::mpsc::TryRecvError::Empty) => break,
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    disconnected = true;
-                    break;
-                }
-            }
-        }
-        if !disconnected {
-            self.events = Some(receiver);
-        }
+        let disconnected = self.events.is_none();
 
         let now = SystemClock.now_ms();
         for event in drained {

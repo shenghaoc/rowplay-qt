@@ -631,7 +631,13 @@ impl BodySolver {
 
     /// Closes one leg on its sole target with the foot at the world rotation
     /// `held`. Returns the knee flexion.
-    fn place_leg_held(&self, work: &mut Work, side: Side, held: [f64; 4], target: [f64; 3]) -> f64 {
+    pub(super) fn place_leg_held(
+        &self,
+        work: &mut Work,
+        side: Side,
+        held: [f64; 4],
+        target: [f64; 3],
+    ) -> f64 {
         let chain = &self.legs[slot(side)];
         let ankle = sub(target, rotate_vec(held, self.soles[slot(side)]));
         let parent = work.rotation[BoneRole::Hips.index()];

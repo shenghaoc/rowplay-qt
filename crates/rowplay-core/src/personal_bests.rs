@@ -48,7 +48,7 @@ pub(crate) fn standard_distance_matching(distance: f64) -> Option<f64> {
 }
 
 /// Groups the workouts by sport, in the sequence of their first occurrence.
-fn by_sport(workouts: &[Workout]) -> Vec<(Sport, Vec<&Workout>)> {
+pub(crate) fn by_sport(workouts: &[Workout]) -> Vec<(Sport, Vec<&Workout>)> {
     let mut groups: Vec<(Sport, Vec<&Workout>)> = Vec::new();
     for workout in workouts {
         match groups.iter_mut().find(|(sport, _)| *sport == workout.sport) {

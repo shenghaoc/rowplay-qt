@@ -865,6 +865,20 @@ fn qml_object_id(object: &str, indent: usize) -> &str {
     id
 }
 
+/// Returns the byte range of the one `PrincipledMaterial` block of the
+/// generated QML whose `objectName` is `name`.
+fn material_block(qml: &str, name: &str) -> (usize, usize) {
+    let line = format!("        objectName: \"{name}\"\n");
+    assert_eq!(qml.matches(&line).count(), 1, "material {name}");
+    let named = qml.find(&line).expect("counted above");
+    let start = qml[..named]
+        .rfind("    PrincipledMaterial {\n")
+        .expect("a material block");
+    let end = start + qml[start..].find("    }\n").expect("material block end") + 6;
+    assert!(named < end, "{name} names a material");
+    (start, end)
+}
+
 /// Draws each outfit region with a role material (ADR 0026). This removes
 /// the material that balsam writes for the region. The entry of the region
 /// in the `materials` of the model becomes the material of the role that
@@ -873,14 +887,7 @@ fn bind_outfit_regions(qml: &mut String, root: &str, material_of: &[(&str, Strin
     use rowplay_core::models::Sport;
     use rowplay_viewmodel::replay::outfit::OUTFIT_REGIONS;
     for region in OUTFIT_REGIONS {
-        let name = format!("        objectName: \"{}\"\n", region.as_id());
-        assert_eq!(qml.matches(&name).count(), 1, "region {}", region.as_id());
-        let named = qml.find(&name).expect("counted above");
-        let start = qml[..named]
-            .rfind("    PrincipledMaterial {\n")
-            .expect("a material block");
-        let end = start + qml[start..].find("    }\n").expect("material block end") + 6;
-        assert!(named < end, "{} names a material", region.as_id());
+        let (start, end) = material_block(qml, region.as_id());
         let id = qml_object_id(&qml[start..end], 8).to_owned();
         qml.replace_range(start..end, "");
         let worn = Sport::ALL.map(|sport| {
@@ -938,14 +945,7 @@ fn bind_athlete_materials(path: &Path) {
         } else {
             suffix
         };
-        let name = format!("        objectName: \"{role}\"\n");
-        assert_eq!(qml.matches(&name).count(), 1, "material {role}");
-        let named = qml.find(&name).expect("counted above");
-        let start = qml[..named]
-            .rfind("    PrincipledMaterial {\n")
-            .expect("a material block");
-        let end = start + qml[start..].find("    }\n").expect("material block end") + 6;
-        assert!(named < end, "{role} names a material");
+        let (start, end) = material_block(&qml, role);
         let original = &qml[start..end];
         let material = qml_object_id(original, 8).to_owned();
         assert!(

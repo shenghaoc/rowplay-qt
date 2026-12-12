@@ -263,23 +263,29 @@ fn default_drive_fraction(sport: Sport) -> f64 {
     }
 }
 
+/// Returns the flat value of a ramp at or out of the ends of `start..end`: 0
+/// before, 1 after. Returns `None` in the ramp.
+fn ramp_end(cycle: f64, start: f64, end: f64) -> Option<Curve> {
+    let value = if cycle <= start + CURVE_BOUNDARY_EPSILON {
+        0.0
+    } else if cycle >= end - CURVE_BOUNDARY_EPSILON {
+        1.0
+    } else {
+        return None;
+    };
+    Some(Curve {
+        value,
+        d_cycle: 0.0,
+        dd_cycle: 0.0,
+    })
+}
+
 /// A quintic smootherstep with its derivatives. It is C2-flat at the two ends.
 fn quintic_ramp(cycle: f64, start: f64, end: f64) -> Curve {
+    if let Some(flat) = ramp_end(cycle, start, end) {
+        return flat;
+    }
     let span = (end - start).max(1e-6);
-    if cycle <= start + CURVE_BOUNDARY_EPSILON {
-        return Curve {
-            value: 0.0,
-            d_cycle: 0.0,
-            dd_cycle: 0.0,
-        };
-    }
-    if cycle >= end - CURVE_BOUNDARY_EPSILON {
-        return Curve {
-            value: 1.0,
-            d_cycle: 0.0,
-            dd_cycle: 0.0,
-        };
-    }
     let u = (cycle - start) / span;
     let u2 = u * u;
     let u3 = u2 * u;
@@ -297,21 +303,10 @@ fn quintic_ramp(cycle: f64, start: f64, end: f64) -> Curve {
 /// A C2-flat ramp with an almost constant rate in the middle. A smootherstep
 /// has a larger peak there.
 fn cruise_ramp(cycle: f64, start: f64, end: f64) -> Curve {
+    if let Some(flat) = ramp_end(cycle, start, end) {
+        return flat;
+    }
     let span = (end - start).max(1e-6);
-    if cycle <= start + CURVE_BOUNDARY_EPSILON {
-        return Curve {
-            value: 0.0,
-            d_cycle: 0.0,
-            dd_cycle: 0.0,
-        };
-    }
-    if cycle >= end - CURVE_BOUNDARY_EPSILON {
-        return Curve {
-            value: 1.0,
-            d_cycle: 0.0,
-            dd_cycle: 0.0,
-        };
-    }
     let ease_span = span * 0.15;
     let cruise_velocity = 1.0 / (span - ease_span);
     let elapsed = cycle - start;
