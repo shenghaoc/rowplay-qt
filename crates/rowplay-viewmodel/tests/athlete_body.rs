@@ -13,6 +13,7 @@
 
 #![warn(clippy::shadow_unrelated)]
 
+use glam::{DQuat, DVec3};
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
@@ -20,7 +21,6 @@ use rowplay_core::replay::ski_equipment::{
     ATHLETE_STATURE, POLE_FIS_LENGTH, POLE_STATURE_SHARE, POLE_STRAP_BELOW_GRIP_CENTRE,
 };
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-use rowplay_core::replay::vector::distance;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{
     ArmOutcome, BIKE_MIN_TORSO_ANGLE, BodyError, BodyPosed, BodySolver, ELBOW_FLEXION,
@@ -68,18 +68,17 @@ fn pose(solver: &BodySolver, sport: Sport, step: u32) -> BodyPosed {
     solver.pose(&rig, warped_cycle(stroke.warped_phase))
 }
 
-fn world(posed: &BodyPosed) -> ([[f64; 3]; 19], [[f64; 4]; 19]) {
-    let mut position = [[0.0; 3]; 19];
-    let mut rotation = [[0.0, 0.0, 0.0, 1.0]; 19];
+fn world(posed: &BodyPosed) -> ([DVec3; 19], [DQuat; 19]) {
+    let mut position = [DVec3::ZERO; 19];
+    let mut rotation = [DQuat::IDENTITY; 19];
     for role in BoneRole::ALL {
         let local = posed.locals[role.index()];
         let (p, r) = match role.parent() {
             None => (local.translation, local.rotation),
             Some(parent) => {
                 let moved = rotate_vec(rotation[parent.index()], local.translation);
-                let base = position[parent.index()];
                 (
-                    [base[0] + moved[0], base[1] + moved[1], base[2] + moved[2]],
+                    position[parent.index()] + moved,
                     quat_mul(rotation[parent.index()], local.rotation),
                 )
             }
@@ -92,19 +91,15 @@ fn world(posed: &BodyPosed) -> ([[f64; 3]; 19], [[f64; 4]; 19]) {
 
 /// Returns the points with a step limit for each side: wrist, grip
 /// (channel centre of the hand) and shoulder.
-fn tracked(solver: &BodySolver, sport: Sport, posed: &BodyPosed) -> [[f64; 3]; 6] {
+fn tracked(solver: &BodySolver, sport: Sport, posed: &BodyPosed) -> [DVec3; 6] {
     let (position, rotation) = world(posed);
-    let mut out = [[0.0; 3]; 6];
+    let mut out = [DVec3::ZERO; 6];
     for (index, side) in Side::BOTH.into_iter().enumerate() {
         let hand = BoneRole::sided(side, Limb::Hand).index();
         let channel = rotate_vec(rotation[hand], solver.channel(sport, side));
         let wrist = position[hand];
         out[index * 3] = wrist;
-        out[index * 3 + 1] = [
-            wrist[0] + channel[0],
-            wrist[1] + channel[1],
-            wrist[2] + channel[2],
-        ];
+        out[index * 3 + 1] = wrist + channel;
         out[index * 3 + 2] = position[BoneRole::sided(side, Limb::UpperArm).index()];
     }
     out
@@ -174,7 +169,7 @@ fn nothing_jumps_between_steps() {
         for step in 1..=STEPS {
             let current = tracked(&solver, sport, &pose(&solver, sport, step));
             for (index, name) in NAMES.into_iter().enumerate() {
-                let moved = distance(previous[index], current[index]);
+                let moved = previous[index].distance(current[index]);
                 assert!(
                     moved < STEP_BOUND,
                     "{sport:?} step {step}: the {name} moved {:.2} mm",
@@ -390,16 +385,11 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
                 }
                 path.push(parent);
             }
-            let mut position = [0.0; 3];
-            let mut rotation = [0.0, 0.0, 0.0, 1.0];
+            let mut position = DVec3::ZERO;
+            let mut rotation = DQuat::IDENTITY;
             for &node in path.iter().rev() {
                 let rest = &athlete.joints[node];
-                let moved = rotate_vec(rotation, rest.translation);
-                position = [
-                    position[0] + moved[0],
-                    position[1] + moved[1],
-                    position[2] + moved[2],
-                ];
+                position += rotate_vec(rotation, rest.translation);
                 let local = table
                     .poses
                     .iter()
@@ -413,10 +403,8 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
             in_hand(thumb(Segment::Proximal)),
             in_hand(thumb(Segment::Distal)),
         );
-        let along = [last[0] - root[0], last[1] - root[1], last[2] - root[2]];
-        let top = frame.thumbward(side.sign());
-        let cosine =
-            (along[0] * top[0] + along[1] * top[1] + along[2] * top[2]) / distance(along, [0.0; 3]);
+        let along = last - root;
+        let cosine = along.dot(frame.thumbward(side.sign())) / along.length();
         let chains = athlete_hand_chains(&athlete, side).expect("the hand");
         let mut options = closure_options(Sport::Skierg, side.sign());
         options.surface.radius = surface.radius;
@@ -534,8 +522,8 @@ fn the_skierg_pole_is_83_percent_of_stature() {
         let posed = solver.pose_stroke(&rig);
         let poles = posed.posed.poles.expect("the SkiErg pose places its poles");
         for (side, pole) in poles.iter().enumerate() {
-            let tip = distance(pole.tip, pole.root);
-            let basket = distance(pole.basket, pole.root);
+            let tip = pole.tip.distance(pole.root);
+            let basket = pole.basket.distance(pole.root);
             assert!(
                 (tip - drawn.tip).abs() < SKI_POLE_AGREEMENT
                     && (basket - drawn.basket_rim).abs() < SKI_POLE_AGREEMENT,
@@ -571,23 +559,23 @@ fn the_skierg_poles_stay_rigid_and_planted_baskets_stay_put() {
         let poles = posed.posed.poles.expect("the SkiErg pose places its poles");
         let is_planted = matches!(posed.arms[0], ArmOutcome::Planted { .. });
         for (side, pole) in poles.iter().enumerate() {
-            let shaft = distance(pole.tip, pole.root);
+            let shaft = pole.tip.distance(pole.root);
             assert!(
                 (shaft - geometry::SKI_POLE_LENGTH).abs() < 1e-9,
                 "step {step} side {side}: the shaft is {shaft} m"
             );
-            assert!((distance(pole.direction, [0.0; 3]) - 1.0).abs() < 1e-12);
+            assert!((pole.direction.distance(DVec3::ZERO) - 1.0).abs() < 1e-12);
             if let Some((cycle, before)) = previous.filter(|_| is_planted)
                 && cycle < ski.cycle_frac
             {
                 let back = ski.stroke_meters * (ski.cycle_frac - cycle);
-                let expected = [
+                let expected = DVec3::new(
                     before[side].tip[0],
                     before[side].tip[1],
                     before[side].tip[2] - back,
-                ];
+                );
                 assert!(
-                    distance(pole.tip, expected) < 1e-9,
+                    pole.tip.distance(expected) < 1e-9,
                     "step {step} side {side}: a planted tip moved off the snow's point"
                 );
             }
@@ -678,18 +666,17 @@ fn with_upper_arm_rolled(
 ) -> Athlete {
     let [upper, forearm] = [Limb::UpperArm, Limb::Forearm].map(|limb| BoneRole::sided(side, limb));
     let along = athlete.joints[athlete.joint(forearm)].translation;
-    let length = along.iter().map(|v| v * v).sum::<f64>().sqrt();
     let half = degrees.to_radians() / 2.0;
     let roll = |sign: f64| {
-        let sin = sign * half.sin() / length;
-        [along[0] * sin, along[1] * sin, along[2] * sin, half.cos()]
+        let sin = sign * half.sin() / along.length();
+        DQuat::from_vec4((along * sin).extend(half.cos()))
     };
     let mut value = serde_json::to_value(athlete).expect("serialize");
     let stored = value["skierg_stroke"]["clips"][clip]["rotations"]
         .as_array_mut()
         .expect("the clip's samples");
     for sample in &mut stored[samples] {
-        let read = |rotation: &serde_json::Value| -> [f64; 4] {
+        let read = |rotation: &serde_json::Value| -> DQuat {
             serde_json::from_value(rotation.clone()).expect("a rotation")
         };
         let turned_upper = quat_mul(read(&sample[upper.index()]), roll(1.0));
@@ -716,11 +703,13 @@ fn the_deformation_block_is_packed() {
                     || (frame::CORRECTIVES..frame::LENGTH).contains(&at);
                 assert_eq!(value.is_nan(), !written, "offset {at}");
             }
-            let expected = posed
-                .deformation
-                .correctives
-                .iter()
-                .chain(posed.deformation.shoulder_halves.iter().flatten());
+            let expected = posed.deformation.correctives.iter().copied().chain(
+                posed
+                    .deformation
+                    .shoulder_halves
+                    .iter()
+                    .flat_map(glam::DQuat::to_array),
+            );
             // `float32` rounding.
             for (value, block) in packed[frame::CORRECTIVES..].iter().zip(expected) {
                 assert!((f64::from(*value) - block).abs() < 1e-7, "{sport:?} {step}");

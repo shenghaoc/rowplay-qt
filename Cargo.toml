@@ -45,8 +45,10 @@ thiserror = "2.0"
 # read.
 gltf = { version = "1.4.1", default-features = false, features = ["names", "extras"] }
 regex = "1.11"
-# Vector, quaternion and matrix algebra (ADR 0007's dependency rule).
-glam = "0.34.3"
+# Vector, quaternion and matrix algebra (ADR 0007's dependency rule). The
+# replay maths uses its types. `serde` writes a vector as `[x, y, z]` and a
+# quaternion as `[x, y, z, w]`, the forms of the fixtures and the assets.
+glam = { version = "0.34.3", features = ["serde"] }
 # xtask's command line (ADR 0007's dependency rule).
 clap = { version = "4.6.6", features = ["derive"] }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }

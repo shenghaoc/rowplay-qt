@@ -13,6 +13,8 @@ authors.workspace = true
 rowplay-core.workspace = true
 rowplay-platform.workspace = true
 rowplay-viewmodel.workspace = true
+# The replay maths' vector and quaternion types (ADR 0007).
+glam.workspace = true
 # `serde_json` lets a bridge property hold read-only structured data
 # (docs/qt-bridges-notes.md). The viewmodel builds the values.
 qtbridge = { workspace = true, features = ["serde_json"] }

@@ -20,10 +20,10 @@
 #![warn(clippy::shadow_unrelated)]
 #![allow(clippy::many_single_char_names, clippy::needless_range_loop)]
 
+use glam::{DAffine3, DMat3, DQuat, DVec3};
 use rowplay_core::models::Sport;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-use rowplay_core::replay::vector::{add, cross, dot, length, quat_conjugate, scale, sub};
 use rowplay_viewmodel::replay::athlete::{
     Athlete, BoneRole, Limb, Segment, Side, helper_joint_name, read_athlete,
 };
@@ -32,8 +32,7 @@ use rowplay_viewmodel::replay::equipment::{quat_mul, rotate_vec};
 use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 
-type V3 = [f64; 3];
-type M3 = [V3; 3];
+type V3 = DVec3;
 
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
 const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
@@ -62,51 +61,6 @@ const STRETCHED: f64 = 2.0;
 /// The radius of the near skin about the joint at rest (m).
 const NEAR: f64 = 0.08;
 
-fn apply(m: &M3, v: V3) -> V3 {
-    [dot(m[0], v), dot(m[1], v), dot(m[2], v)]
-}
-
-#[derive(Clone, Copy)]
-struct Affine {
-    r: M3,
-    t: V3,
-}
-
-impl Affine {
-    fn of(rotation: [f64; 4], translation: V3) -> Self {
-        let column = |axis: V3| rotate_vec(rotation, axis);
-        let (x, y, z) = (
-            column([1.0, 0.0, 0.0]),
-            column([0.0, 1.0, 0.0]),
-            column([0.0, 0.0, 1.0]),
-        );
-        Self {
-            r: [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]],
-            t: translation,
-        }
-    }
-
-    fn of_gltf(m: &[f64; 16]) -> Self {
-        Self {
-            r: [[m[0], m[4], m[8]], [m[1], m[5], m[9]], [m[2], m[6], m[10]]],
-            t: [m[12], m[13], m[14]],
-        }
-    }
-
-    fn then(&self, inner: &Self) -> Self {
-        let mut r = [[0.0; 3]; 3];
-        for (i, row) in r.iter_mut().enumerate() {
-            for (j, cell) in row.iter_mut().enumerate() {
-                *cell = (0..3).map(|k| self.r[i][k] * inner.r[k][j]).sum();
-            }
-        }
-        Self {
-            r,
-            t: add(apply(&self.r, inner.t), self.t),
-        }
-    }
-}
-
 /// The skin of the GLB, with its primitives in sequence.
 struct Skin {
     rest: Vec<V3>,
@@ -134,7 +88,7 @@ fn read_skin(bytes: &[u8]) -> Skin {
         let positions: Vec<V3> = reader
             .read_positions()
             .expect("positions")
-            .map(|p| p.map(f64::from))
+            .map(|p| DVec3::from_array(p.map(f64::from)))
             .collect();
         skin.joints.extend(
             reader
@@ -160,11 +114,11 @@ fn read_skin(bytes: &[u8]) -> Skin {
             .extend(indices.as_chunks::<3>().0.iter().copied());
         for (shape, (deltas, _, _)) in reader.read_morph_targets().enumerate() {
             if skin.shapes.len() <= shape {
-                skin.shapes.push(vec![[0.0; 3]; offset]);
+                skin.shapes.push(vec![DVec3::ZERO; offset]);
             }
             let deltas: Vec<V3> = deltas
                 .expect("a position target")
-                .map(|d| d.map(f64::from))
+                .map(|d| DVec3::from_array(d.map(f64::from)))
                 .collect();
             assert_eq!(deltas.len(), positions.len(), "one delta a vertex");
             skin.shapes[shape].extend(deltas);
@@ -186,8 +140,8 @@ struct Rig {
     solver: BodySolver,
     grips: [[GripTable; 2]; 3],
     skin: Skin,
-    inverse_binds: Vec<Affine>,
-    rest: Vec<Affine>,
+    inverse_binds: Vec<DAffine3>,
+    rest: Vec<DAffine3>,
 }
 
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
@@ -222,7 +176,7 @@ fn rig(bytes: &[u8]) -> Rig {
         inverse_binds: athlete
             .joints
             .iter()
-            .map(|joint| Affine::of_gltf(&joint.inverse_bind))
+            .map(|joint| DAffine3::from_mat4(joint.inverse_bind))
             .collect(),
         skin: read_skin(bytes),
         athlete,
@@ -232,14 +186,14 @@ fn rig(bytes: &[u8]) -> Rig {
 }
 
 /// Returns the transform of each skin joint in the rig frame.
-fn world(athlete: &Athlete, locals: &[JointPose]) -> Vec<Affine> {
-    let mut placed: Vec<Option<([f64; 4], V3)>> = vec![None; locals.len()];
+fn world(athlete: &Athlete, locals: &[JointPose]) -> Vec<DAffine3> {
+    let mut placed: Vec<Option<(DQuat, V3)>> = vec![None; locals.len()];
     fn place(
         at: usize,
         athlete: &Athlete,
         locals: &[JointPose],
-        placed: &mut Vec<Option<([f64; 4], V3)>>,
-    ) -> ([f64; 4], V3) {
+        placed: &mut Vec<Option<(DQuat, V3)>>,
+    ) -> (DQuat, V3) {
         if let Some(done) = placed[at] {
             return done;
         }
@@ -249,7 +203,7 @@ fn world(athlete: &Athlete, locals: &[JointPose]) -> Vec<Affine> {
                 let (rotation, position) = place(parent, athlete, locals, placed);
                 (
                     quat_mul(rotation, locals[at].rotation),
-                    add(position, rotate_vec(rotation, locals[at].translation)),
+                    (position + rotate_vec(rotation, locals[at].translation)),
                 )
             }
         };
@@ -259,7 +213,7 @@ fn world(athlete: &Athlete, locals: &[JointPose]) -> Vec<Affine> {
     (0..locals.len())
         .map(|at| {
             let (rotation, position) = place(at, athlete, locals, &mut placed);
-            Affine::of(rotation, position)
+            DAffine3::from_rotation_translation(rotation, position)
         })
         .collect()
 }
@@ -284,46 +238,42 @@ fn pose(rig: &Rig, sport: Sport, step: u32) -> BodyPosed {
 }
 
 struct Drawn {
-    joints: Vec<Affine>,
+    joints: Vec<DAffine3>,
     /// The rest mesh plus the corrective shapes.
     shaped: Vec<V3>,
     posed: Vec<V3>,
     /// The linear part of the blended skin matrix of each vertex.
-    blend: Vec<M3>,
+    blend: Vec<DMat3>,
 }
 
 fn draw(rig: &Rig, sport: Sport, posed: &BodyPosed) -> Drawn {
     let locals = skin_locals(&rig.athlete, posed, &rig.grips[slot(sport)]);
     let joints = world(&rig.athlete, &locals);
-    let palette: Vec<Affine> = joints
+    let palette: Vec<DAffine3> = joints
         .iter()
         .zip(&rig.inverse_binds)
-        .map(|(joint, inverse)| joint.then(inverse))
+        .map(|(joint, inverse)| *joint * *inverse)
         .collect();
     let skin = &rig.skin;
     let mut shaped = skin.rest.clone();
     for (shape, weight) in skin.shapes.iter().zip(posed.deformation.correctives) {
         if weight != 0.0 {
             for (vertex, delta) in shaped.iter_mut().zip(shape) {
-                *vertex = add(*vertex, scale(*delta, weight));
+                *vertex += *delta * weight;
             }
         }
     }
     let mut out = Vec::with_capacity(shaped.len());
     let mut blend = Vec::with_capacity(shaped.len());
     for (vertex, at) in shaped.iter().enumerate() {
-        let mut r = [[0.0; 3]; 3];
-        let mut t = [0.0; 3];
+        let mut r = DMat3::ZERO;
+        let mut t = DVec3::ZERO;
         for (joint, weight) in skin.joints[vertex].iter().zip(skin.weights[vertex]) {
             let m = &palette[*joint];
-            for i in 0..3 {
-                for j in 0..3 {
-                    r[i][j] += weight * m.r[i][j];
-                }
-                t[i] += weight * m.t[i];
-            }
+            r += m.matrix3 * weight;
+            t += m.translation * weight;
         }
-        out.push(add(apply(&r, *at), t));
+        out.push(r * *at + t);
         blend.push(r);
     }
     Drawn {
@@ -356,9 +306,9 @@ struct Near {
 }
 
 fn segment_distance(p: V3, a: V3, b: V3) -> f64 {
-    let d = sub(b, a);
-    let t = (dot(sub(p, a), d) / dot(d, d)).clamp(0.0, 1.0);
-    length(sub(p, add(a, scale(d, t))))
+    let d = b - a;
+    let t = ((p - a).dot(d) / d.dot(d)).clamp(0.0, 1.0);
+    (p - (a + (d * t))).length()
 }
 
 fn near(rig: &Rig, hinge: Hinge, side: Side) -> Near {
@@ -385,7 +335,7 @@ fn near(rig: &Rig, hinge: Hinge, side: Side) -> Near {
     let between = (hinge == Hinge::Shoulder)
         .then(|| athlete.shoulder_halves.map(|halves| *halves.get(side)))
         .flatten();
-    let [a, b, c] = bones.map(|joint| rig.rest[joint].t);
+    let [a, b, c] = bones.map(|joint| rig.rest[joint].translation);
     let skin = &rig.skin;
     let mut out = Near {
         bones,
@@ -407,7 +357,7 @@ fn near(rig: &Rig, hinge: Hinge, side: Side) -> Near {
                 lower += weight / 2.0;
             }
         }
-        if upper + lower > 0.5 && length(sub(*at, b)) < NEAR {
+        if upper + lower > 0.5 && (*at - b).length() < NEAR {
             inside[vertex] = true;
             out.vertices.push(vertex);
             out.upper.push(upper >= lower);
@@ -440,37 +390,33 @@ struct Measure {
 /// of the largest eigenvalue of `FᵀF`, where `F` maps the rest plane to
 /// the posed plane.
 fn principal_stretch(rest: [V3; 3], posed: [V3; 3]) -> Option<f64> {
-    let (u, v) = (sub(rest[1], rest[0]), sub(rest[2], rest[0]));
-    let e1 = scale(u, 1.0 / length(u));
-    let across = sub(v, scale(e1, dot(v, e1)));
-    if length(u) < 1e-9 || length(across) < 1e-9 {
+    let (u, v) = (rest[1] - rest[0], rest[2] - rest[0]);
+    let e1 = u * (1.0 / u.length());
+    let across = v - (e1 * v.dot(e1));
+    if u.length() < 1e-9 || across.length() < 1e-9 {
         return None;
     }
-    let e2 = scale(across, 1.0 / length(across));
+    let e2 = across * (1.0 / across.length());
     // The rest edges in the plane: U = (ux, 0), V = (vx, vy).
-    let (ux, vx, vy) = (length(u), dot(v, e1), dot(v, e2));
-    let (a, b) = (sub(posed[1], posed[0]), sub(posed[2], posed[0]));
+    let (ux, vx, vy) = (u.length(), v.dot(e1), v.dot(e2));
+    let (a, b) = (posed[1] - posed[0], posed[2] - posed[0]);
     // The columns of F = [a b] [U V]⁻¹.
-    let f1 = scale(a, 1.0 / ux);
-    let f2 = scale(sub(b, scale(f1, vx)), 1.0 / vy);
-    let (c11, c12, c22) = (dot(f1, f1), dot(f1, f2), dot(f2, f2));
+    let f1 = a * (1.0 / ux);
+    let f2 = (b - (f1 * vx)) * (1.0 / vy);
+    let (c11, c12, c22) = (f1.dot(f1), f1.dot(f2), f2.dot(f2));
     let mean = (c11 + c22) / 2.0;
     let spread = ((c11 - c22) / 2.0).hypot(c12);
     Some((mean + spread).sqrt())
 }
 
-fn determinant(m: &M3) -> f64 {
-    dot(m[0], cross(m[1], m[2]))
-}
-
 /// Applies the cofactor matrix of `m` to the normal `n`.
-fn carry_normal(m: &M3, n: V3) -> V3 {
-    let rows = [cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1])];
-    apply(&rows, n)
+fn carry_normal(m: &DMat3, n: V3) -> V3 {
+    let [a, b, c] = [0, 1, 2].map(|i| m.row(i));
+    DMat3::from_cols(b.cross(c), c.cross(a), a.cross(b)).transpose() * n
 }
 
 fn measure(rig: &Rig, near: &Near, drawn: &Drawn) -> Measure {
-    let [a, b, c] = near.bones.map(|joint| drawn.joints[joint].t);
+    let [a, b, c] = near.bones.map(|joint| drawn.joints[joint].translation);
     let thin = near
         .vertices
         .iter()
@@ -490,7 +436,7 @@ fn measure(rig: &Rig, near: &Near, drawn: &Drawn) -> Measure {
     for triangle in &near.triangles {
         let rest = triangle.map(|v| rig.skin.rest[v]);
         let posed = triangle.map(|v| drawn.posed[v]);
-        let size = length(cross(sub(rest[1], rest[0]), sub(rest[2], rest[0]))) / 2.0;
+        let size = (rest[1] - rest[0]).cross(rest[2] - rest[0]).length() / 2.0;
         if let Some(stretch) = principal_stretch(rest, posed) {
             area += size;
             if stretch > STRETCHED {
@@ -499,20 +445,15 @@ fn measure(rig: &Rig, near: &Near, drawn: &Drawn) -> Measure {
         }
         // The fold: the shaped triangle against its skinned orientation.
         let shaped = triangle.map(|v| drawn.shaped[v]);
-        let normal = cross(sub(shaped[1], shaped[0]), sub(shaped[2], shaped[0]));
-        let mut mean = [[0.0; 3]; 3];
-        for vertex in triangle {
-            for i in 0..3 {
-                for j in 0..3 {
-                    mean[i][j] += drawn.blend[*vertex][i][j] / 3.0;
-                }
-            }
-        }
-        let expected = scale(carry_normal(&mean, normal), determinant(&mean).signum());
-        let turned = cross(sub(posed[1], posed[0]), sub(posed[2], posed[0]));
-        fold_area += length(normal);
-        if dot(turned, expected) < 0.0 {
-            folded += length(normal);
+        let normal = (shaped[1] - shaped[0]).cross(shaped[2] - shaped[0]);
+        let mean = triangle
+            .iter()
+            .fold(DMat3::ZERO, |sum, vertex| sum + drawn.blend[*vertex] / 3.0);
+        let expected = carry_normal(&mean, normal) * mean.determinant().signum();
+        let turned = (posed[1] - posed[0]).cross(posed[2] - posed[0]);
+        fold_area += normal.length();
+        if turned.dot(expected) < 0.0 {
+            folded += normal.length();
         }
     }
     #[allow(clippy::cast_precision_loss)]
@@ -524,16 +465,15 @@ fn measure(rig: &Rig, near: &Near, drawn: &Drawn) -> Measure {
 }
 
 fn included(a: V3, b: V3, c: V3) -> f64 {
-    let (u, v) = (sub(a, b), sub(c, b));
-    (dot(u, v) / length(u) / length(v))
+    let (u, v) = (a - b, c - b);
+    (u.dot(v) / u.length() / v.length())
         .clamp(-1.0, 1.0)
         .acos()
         .to_degrees()
 }
 
-fn turn(from: [f64; 4], to: [f64; 4]) -> f64 {
-    let d: f64 = from.iter().zip(to).map(|(a, b)| a * b).sum();
-    (2.0 * d.abs().min(1.0).acos()).to_degrees()
+fn turn(from: DQuat, to: DQuat) -> f64 {
+    (2.0 * from.dot(to).abs().min(1.0).acos()).to_degrees()
 }
 
 /// Returns each measure as `[phase][hinge][side]`, with the joint angle.
@@ -559,7 +499,7 @@ fn table(rig: &Rig) -> Vec<[[(f64, Measure); 2]; 4]> {
             ); 2]; 4];
             for (h, hinge) in HINGES.iter().enumerate() {
                 for (s, near) in nears[h].iter().enumerate() {
-                    let [a, b, c] = near.bones.map(|joint| drawn.joints[joint].t);
+                    let [a, b, c] = near.bones.map(|joint| drawn.joints[joint].translation);
                     let angle = match hinge {
                         Hinge::Elbow | Hinge::Knee => included(a, b, c),
                         Hinge::Shoulder | Hinge::Wrist => {
@@ -646,7 +586,7 @@ fn print_the_deepest_poses() {
                 .find(|role| rig.athlete.joint(*role) == lower)
                 .expect("a semantic bone");
             for sport in SPORTS {
-                let mut deepest: Option<(f64, u32, [f64; 4])> = None;
+                let mut deepest: Option<(f64, u32, DQuat)> = None;
                 for step in (0..2000).step_by(10) {
                     let posed = pose(&rig, sport, step);
                     let local = posed.locals[role.index()].rotation;
@@ -654,7 +594,7 @@ fn print_the_deepest_poses() {
                         Hinge::Elbow | Hinge::Knee => {
                             let locals = skin_locals(&rig.athlete, &posed, &rig.grips[slot(sport)]);
                             let joints = world(&rig.athlete, &locals);
-                            let [a, b, c] = near.bones.map(|joint| joints[joint].t);
+                            let [a, b, c] = near.bones.map(|joint| joints[joint].translation);
                             180.0 - included(a, b, c)
                         }
                         Hinge::Shoulder | Hinge::Wrist => {
@@ -686,11 +626,11 @@ fn print_the_deepest_poses() {
 /// With the feet of the rower in their shoes, the thin skin of the right
 /// knee at the catch is 13.2 %, because the knee shape has its key on
 /// splayed feet. Thus the limit is 14.5 % (tracked in #259).
-const BOUNDS: [(Hinge, [f64; 3]); 4] = [
-    (Hinge::Elbow, [0.135, 0.075, 0.065]),
-    (Hinge::Knee, [0.145, 0.08, 0.10]),
-    (Hinge::Shoulder, [0.14, 0.015, 0.035]),
-    (Hinge::Wrist, [0.065, 0.055, 0.035]),
+const BOUNDS: [(Hinge, DVec3); 4] = [
+    (Hinge::Elbow, DVec3::new(0.135, 0.075, 0.065)),
+    (Hinge::Knee, DVec3::new(0.145, 0.08, 0.10)),
+    (Hinge::Shoulder, DVec3::new(0.14, 0.015, 0.035)),
+    (Hinge::Wrist, DVec3::new(0.065, 0.055, 0.035)),
 ];
 
 #[test]
@@ -790,10 +730,10 @@ fn the_weights_and_helpers_follow_the_pose_at_every_step() {
             // Two times the turn of a helper from rest is the turn of its arm.
             for (arm, half) in arms.iter().zip(posed.deformation.shoulder_halves) {
                 let rest = rig.athlete.joints[rig.athlete.joint(*arm)].rotation;
-                let once = quat_mul(quat_conjugate(rest), half);
+                let once = quat_mul(rest.conjugate(), half);
                 let twice = quat_mul(once, once);
-                let whole = quat_mul(quat_conjugate(rest), posed.locals[arm.index()].rotation);
-                let same: f64 = twice.iter().zip(whole).map(|(a, b)| a * b).sum();
+                let whole = quat_mul(rest.conjugate(), posed.locals[arm.index()].rotation);
+                let same = twice.dot(whole);
                 assert!(1.0 - same.abs() < 1e-9, "{sport:?} {step}: {arm:?}");
             }
             last = Some(posed);
@@ -812,16 +752,16 @@ fn the_shapes_are_small_and_keep_the_seams_closed() {
         .iter()
         .zip(&skin.shapes)
     {
-        let largest = shape.iter().map(|d| length(*d)).fold(0.0, f64::max);
+        let largest = shape.iter().map(|d| d.length()).fold(0.0, f64::max);
         assert!(largest > 1e-3 && largest <= 0.03, "{name}: {largest}");
         places.clear();
         for (vertex, at) in skin.rest.iter().enumerate() {
             #[allow(clippy::cast_possible_truncation)]
-            let place = at.map(|v| (v as f32).to_bits());
+            let place = at.to_array().map(|v| (v as f32).to_bits());
             let first = *places.entry(place).or_insert(vertex);
             // `float32` storage.
             assert!(
-                length(sub(shape[first], shape[vertex])) < 1e-6,
+                (shape[first] - shape[vertex]).length() < 1e-6,
                 "{name}: vertices {first} and {vertex} part"
             );
         }

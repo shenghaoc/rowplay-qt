@@ -9,23 +9,22 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-pub(crate) use crate::replay::vector::Quat;
-pub use crate::replay::vector::Vec3;
+use glam::{DQuat, DVec3};
 
 /// The hand geometry of one athlete, in the basis of its hand joint. A
 /// modelled athlete has its own values in its contract.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HandFrame {
     /// The finger curl axis, without the sign of the side.
-    pub curl_axis: Vec3,
+    pub curl_axis: DVec3,
     /// The contact landmark on the palm surface.
-    pub palm_contact: Vec3,
+    pub palm_contact: DVec3,
     /// The outward normal of the palm surface.
-    pub palm_normal: Vec3,
+    pub palm_normal: DVec3,
     /// From the wrist to the middle metacarpal.
-    pub long_axis: Vec3,
+    pub long_axis: DVec3,
     /// From the palm to the held channel. Not the palm normal.
-    pub channel_direction: Vec3,
+    pub channel_direction: DVec3,
     /// The signed seat allowance, added to the equipment radius, in metres.
     pub seat_flesh: f64,
 }
@@ -33,18 +32,14 @@ pub struct HandFrame {
 impl HandFrame {
     /// Returns the centre of the held equipment, in hand-local coordinates.
     #[must_use]
-    pub fn channel_centre(self, radius: f64) -> Vec3 {
-        add_scaled(
-            self.palm_contact,
-            self.channel_direction,
-            self.seat_flesh + radius,
-        )
+    pub fn channel_centre(self, radius: f64) -> DVec3 {
+        self.palm_contact + self.channel_direction * (self.seat_flesh + radius)
     }
 
     /// Returns the curl axis, signed from the pinky to the thumb.
     #[must_use]
-    pub fn thumbward(self, side: f64) -> Vec3 {
-        scale(self.curl_axis, side_sign(side))
+    pub fn thumbward(self, side: f64) -> DVec3 {
+        self.curl_axis * side_sign(side)
     }
 }
 
@@ -78,37 +73,34 @@ const BISECT_ITERATIONS: u32 = 28;
 pub(crate) fn test_frame(side: f64) -> HandFrame {
     let sign = side_sign(side);
     HandFrame {
-        curl_axis: [
+        curl_axis: DVec3::new(
             -0.612_887_371_993_452_9,
             sign * 0.160_757_343_473_692_55,
             sign * 0.773_644_715_467_145_4,
-        ],
-        palm_contact: [sign * 0.08, -0.01, 0.035],
-        palm_normal: [
+        ),
+        palm_contact: DVec3::new(sign * 0.08, -0.01, 0.035),
+        palm_normal: DVec3::new(
             sign * -0.105_201_329_227_192_22,
             -0.851_310_756_379_360_6,
             0.514_006_494_513_087_6,
-        ],
-        long_axis: [
+        ),
+        long_axis: DVec3::new(
             sign * 0.925_875_015_308_830_5,
             0.104_985_827_869_791_78,
             0.362_951_004_921_280_2,
-        ],
-        channel_direction: [
+        ),
+        channel_direction: DVec3::new(
             sign * -0.890_147_655_397_554_8,
             0.026_245_139_716_881_215,
             -0.454_915_755_092_607_9,
-        ],
+        ),
         seat_flesh: 0.028_822_751_448_266_98,
     }
 }
 
-// --- vector and quaternion algebra (`glam`, through `replay::vector`) ----
+// --- vector and quaternion algebra (`glam` and `replay::vector`) --------
 
-pub(crate) use crate::replay::vector::{
-    add, add_scaled, axis_angle, cross, distance, dot, length, normalize, quat_inverse, quat_mul,
-    quat_rotate, scale, sub,
-};
+use crate::replay::vector::quat_inverse;
 
 // --- solver data model ----------------------------------------------------
 
@@ -118,9 +110,9 @@ pub struct DigitJoint {
     /// The helper name (`athleteLeftIndexProximal`, …).
     pub helper: String,
     /// The rest position relative to the hand bone.
-    pub position: Vec3,
+    pub position: DVec3,
     /// The rest orientation relative to the hand bone.
-    pub quaternion: Quat,
+    pub quaternion: DQuat,
 }
 
 /// The joint chain of one digit, in the rest space of the hand.
@@ -315,10 +307,10 @@ impl GripShape {
 /// The hand roll about its equipment uses the same first direction (`wrist`
 /// `orient_hand_with_frame`).
 #[must_use]
-pub fn section_basis(channel_centre: Vec3, thumbward: Vec3) -> [Vec3; 2] {
-    let axis = normalize(thumbward);
-    let across = normalize(add_scaled(channel_centre, axis, -dot(channel_centre, axis)));
-    [across, cross(axis, across)]
+pub fn section_basis(channel_centre: DVec3, thumbward: DVec3) -> [DVec3; 2] {
+    let axis = thumbward.normalize_or_zero();
+    let across = (channel_centre + axis * (-channel_centre.dot(axis))).normalize_or_zero();
+    [across, axis.cross(across)]
 }
 
 /// Returns the signed distance of a point from a capped surface of
@@ -548,7 +540,7 @@ pub struct DigitContact {
     /// True if the digit is in a band of 4 mm around the surface.
     pub contact: bool,
     /// The solved tip position, in hand-local space.
-    pub tip: Vec3,
+    pub tip: DVec3,
 }
 
 /// The solved closure.
@@ -562,11 +554,11 @@ pub struct GripClosure {
 
 // --- solver internals ------------------------------------------------------
 
-fn local_axis(index: usize) -> Vec3 {
+fn local_axis(index: usize) -> DVec3 {
     match index {
-        0 => [1.0, 0.0, 0.0],
-        1 => [0.0, 1.0, 0.0],
-        _ => [0.0, 0.0, 1.0],
+        0 => DVec3::X,
+        1 => DVec3::Y,
+        _ => DVec3::Z,
     }
 }
 
@@ -578,14 +570,15 @@ fn side_sign(side: f64) -> f64 {
 /// Returns the bone rotation for one solved pose. The `*Fingers` cup helper is rest × a Y rotation of `-side * cup`. Each
 /// other helper is rest × oppose (local Z) × flex (local X).
 #[must_use]
-pub fn pose_digit_stage(rest: Quat, flex: f64, oppose: f64, side: f64, is_cup: bool) -> Quat {
+pub fn pose_digit_stage(rest: DQuat, flex: f64, oppose: f64, side: f64, is_cup: bool) -> DQuat {
     if is_cup {
         let sign = side_sign(side);
-        return quat_mul(rest, axis_angle(local_axis(1), -sign * HAND_CLOSURE_CUP));
+        return rest
+            * DQuat::from_axis_angle(local_axis(1).normalize_or_zero(), -sign * HAND_CLOSURE_CUP);
     }
-    let secondary = axis_angle(local_axis(2), oppose);
-    let curl = axis_angle(local_axis(0), -flex);
-    quat_mul(rest, quat_mul(secondary, curl))
+    let secondary = DQuat::from_axis_angle(local_axis(2).normalize_or_zero(), oppose);
+    let curl = DQuat::from_axis_angle(local_axis(0).normalize_or_zero(), -flex);
+    rest * (secondary * curl)
 }
 
 /// Applies the palm cup to a finger chain, as the renderer does. A chain
@@ -594,18 +587,18 @@ fn cup_chain(chain: &HandDigitChain, side: f64) -> HandDigitChain {
     let Some(cup) = &chain.cup_node else {
         return chain.clone();
     };
-    let roll = axis_angle(local_axis(1), -side_sign(side) * HAND_CLOSURE_CUP);
-    let conjugate = quat_mul(quat_mul(cup.quaternion, roll), quat_inverse(cup.quaternion));
+    let roll = DQuat::from_axis_angle(
+        local_axis(1).normalize_or_zero(),
+        -side_sign(side) * HAND_CLOSURE_CUP,
+    );
+    let conjugate = (cup.quaternion * roll) * quat_inverse(cup.quaternion);
     let joints = chain
         .joints
         .iter()
         .map(|joint| DigitJoint {
             helper: joint.helper.clone(),
-            position: add(
-                quat_rotate(conjugate, sub(joint.position, cup.position)),
-                cup.position,
-            ),
-            quaternion: quat_mul(conjugate, joint.quaternion),
+            position: conjugate * (joint.position - cup.position) + cup.position,
+            quaternion: (conjugate * joint.quaternion),
         })
         .collect();
     HandDigitChain {
@@ -618,42 +611,38 @@ fn cup_chain(chain: &HandDigitChain, side: f64) -> HandDigitChain {
 
 /// The forward kinematics of one digit chain. `points[stage]` is the origin
 /// of a joint and `points[len]` is the tip. The function does not allocate.
-fn digit_points(chain: &HandDigitChain, flexions: &[f64; 3], oppose: f64, points: &mut [Vec3]) {
+fn digit_points(chain: &HandDigitChain, flexions: &[f64; 3], oppose: f64, points: &mut [DVec3]) {
     let mut parent_position = chain.joints[0].position;
     let mut parent_quaternion = chain.joints[0].quaternion;
-    let oppose_rot = axis_angle(local_axis(2), oppose);
-    let stage_rot = axis_angle(local_axis(0), -flexions[0]);
-    parent_quaternion = quat_mul(quat_mul(parent_quaternion, oppose_rot), stage_rot);
+    let oppose_rot = DQuat::from_axis_angle(local_axis(2).normalize_or_zero(), oppose);
+    let stage_rot = DQuat::from_axis_angle(local_axis(0).normalize_or_zero(), -flexions[0]);
+    parent_quaternion = (parent_quaternion * oppose_rot) * stage_rot;
     points[0] = parent_position;
     for stage in 1..chain.joints.len() {
         let joint = &chain.joints[stage];
         let previous = &chain.joints[stage - 1];
         // The rest transform of the child relative to its parent joint.
-        let local_position = quat_rotate(
-            quat_inverse(previous.quaternion),
-            sub(joint.position, previous.position),
-        );
-        let local_quaternion = quat_mul(quat_inverse(previous.quaternion), joint.quaternion);
-        let world_position = add(
-            quat_rotate(parent_quaternion, local_position),
-            parent_position,
-        );
-        let mut world_quaternion = quat_mul(parent_quaternion, local_quaternion);
-        let stage_rotation = axis_angle(local_axis(0), -flexions[stage]);
-        world_quaternion = quat_mul(world_quaternion, stage_rotation);
+        let local_position =
+            quat_inverse(previous.quaternion) * (joint.position - previous.position);
+        let local_quaternion = quat_inverse(previous.quaternion) * joint.quaternion;
+        let world_position = (parent_quaternion * local_position) + parent_position;
+        let mut world_quaternion = parent_quaternion * local_quaternion;
+        let stage_rotation =
+            DQuat::from_axis_angle(local_axis(0).normalize_or_zero(), -flexions[stage]);
+        world_quaternion *= stage_rotation;
         points[stage] = world_position;
         parent_position = world_position;
         parent_quaternion = world_quaternion;
     }
-    let tip_offset = quat_rotate(parent_quaternion, [0.0, chain.tip_length, 0.0]);
-    points[chain.joints.len()] = add(parent_position, tip_offset);
+    let tip_offset = parent_quaternion * DVec3::new(0.0, chain.tip_length, 0.0);
+    points[chain.joints.len()] = parent_position + tip_offset;
 }
 
 /// Returns the radial distance from a point to the grip axis.
-fn distance_to_axis(point: Vec3, centre: Vec3, axis: Vec3) -> f64 {
-    let delta = sub(point, centre);
-    let along = dot(delta, axis);
-    (dot(delta, delta) - along * along).max(0.0).sqrt()
+fn distance_to_axis(point: DVec3, centre: DVec3, axis: DVec3) -> f64 {
+    let delta = point - centre;
+    let along = delta.dot(axis);
+    (delta.dot(delta) - along * along).max(0.0).sqrt()
 }
 
 /// Returns the minimum clearance of a phalanx segment from a cylinder about
@@ -666,20 +655,20 @@ fn distance_to_axis(point: Vec3, centre: Vec3, axis: Vec3) -> f64 {
 /// `u = k·√(D / (a − k²))` if `a > k²`.
 #[allow(clippy::too_many_arguments)]
 fn segment_clearance(
-    start: Vec3,
-    end: Vec3,
-    centre: Vec3,
-    axis: Vec3,
+    start: DVec3,
+    end: DVec3,
+    centre: DVec3,
+    axis: DVec3,
     radius: f64,
     flesh_start: f64,
     flesh_end: f64,
 ) -> f64 {
-    let from = add_scaled(sub(start, centre), axis, -dot(sub(start, centre), axis));
-    let mut run = sub(end, centre);
-    run = add_scaled(run, axis, -dot(run, axis));
-    run = sub(run, from);
+    let from = (start - centre) + axis * (-(start - centre).dot(axis));
+    let mut run = end - centre;
+    run = run + axis * (-run.dot(axis));
+    run -= from;
     // `a`, `b` and `s·s` of the derivation.
-    let (run_sq, cross, from_sq) = (dot(run, run), dot(from, run), dot(from, from));
+    let (run_sq, cross, from_sq) = (run.dot(run), from.dot(run), from.dot(from));
     let slope = flesh_end - flesh_start;
     let at = |along: f64| {
         (run_sq * along * along + 2.0 * cross * along + from_sq)
@@ -698,21 +687,21 @@ fn segment_clearance(
 }
 
 /// Returns the signed coordinate of a point along the grip axis.
-fn axial_coordinate(point: Vec3, centre: Vec3, axis: Vec3) -> f64 {
-    dot(sub(point, centre), axis)
+fn axial_coordinate(point: DVec3, centre: DVec3, axis: DVec3) -> f64 {
+    (point - centre).dot(axis)
 }
 
 /// The frame of the closure about the held surface.
 #[derive(Debug, Clone, Copy)]
 struct Channel {
-    centre: Vec3,
-    axis: Vec3,
-    across: [Vec3; 2],
+    centre: DVec3,
+    axis: DVec3,
+    across: [DVec3; 2],
     resolution: Option<f64>,
 }
 
 impl Channel {
-    fn new(centre: Vec3, axis: Vec3, surface: &GripSurface) -> Self {
+    fn new(centre: DVec3, axis: DVec3, surface: &GripSurface) -> Self {
         Self {
             centre,
             axis,
@@ -724,7 +713,7 @@ impl Channel {
 
 /// Returns the signed distance of a bone point from the surface, without
 /// its flesh.
-fn surface_clearance(surface: &GripSurface, channel: &Channel, point: Vec3) -> f64 {
+fn surface_clearance(surface: &GripSurface, channel: &Channel, point: DVec3) -> f64 {
     match &surface.shape {
         GripShape::Cylinder => {
             distance_to_axis(point, channel.centre, channel.axis) - surface.radius
@@ -735,11 +724,11 @@ fn surface_clearance(surface: &GripSurface, channel: &Channel, point: Vec3) -> f
             distance_to_axis(point, channel.centre, channel.axis),
         ),
         GripShape::Sections(sections) => {
-            let delta = sub(point, channel.centre);
+            let delta = point - channel.centre;
             sections_clearance(
                 sections,
-                dot(delta, channel.axis),
-                [dot(delta, channel.across[0]), dot(delta, channel.across[1])],
+                delta.dot(channel.axis),
+                [delta.dot(channel.across[0]), delta.dot(channel.across[1])],
             )
         }
     }
@@ -751,7 +740,7 @@ fn surface_clearance(surface: &GripSurface, channel: &Channel, point: Vec3) -> f
 fn phalanx_clearance(
     surface: &GripSurface,
     channel: &Channel,
-    [start, end]: [Vec3; 2],
+    [start, end]: [DVec3; 2],
     [flesh_start, flesh_end]: [f64; 2],
 ) -> f64 {
     let Some(step) = channel.resolution else {
@@ -765,12 +754,12 @@ fn phalanx_clearance(
             flesh_end,
         );
     };
-    let count = (distance(start, end) / step).ceil().max(1.0);
+    let count = (start.distance(end) / step).ceil().max(1.0);
     let mut least = f64::INFINITY;
     let mut sample = 0.0;
     while sample <= count {
         let along = sample / count;
-        let point = add_scaled(start, sub(end, start), along);
+        let point = start + (end - start) * along;
         let flesh = flesh_start + along * (flesh_end - flesh_start);
         least = least.min(surface_clearance(surface, channel, point) - flesh);
         sample += 1.0;
@@ -790,7 +779,7 @@ fn stage_clearance(
     flesh: StationFlesh,
     channel: &Channel,
     first_collision_point: usize,
-    points: &mut [Vec3; 4],
+    points: &mut [DVec3; 4],
 ) -> f64 {
     digit_points(chain, flexions, oppose, points);
     let tip = chain.joints.len();
@@ -839,8 +828,8 @@ pub fn solve_hand_grip_closure_with_frame(
 fn solve_closure(
     chains: &[HandDigitChain],
     options: &ClosureOptions,
-    mut axis: Vec3,
-    centre: Vec3,
+    mut axis: DVec3,
+    centre: DVec3,
 ) -> GripClosure {
     let posed: Vec<HandDigitChain> = chains
         .iter()
@@ -850,15 +839,15 @@ fn solve_closure(
     let index = posed.iter().find(|chain| chain.digit == "index");
     let pinky = posed.iter().find(|chain| chain.digit == "pinky");
     if let (Some(index), Some(pinky)) = (index, pinky) {
-        let delta = sub(index.joints[0].position, pinky.joints[0].position);
-        if dot(delta, axis) < 0.0 {
-            axis = scale(axis, -1.0);
+        let delta = index.joints[0].position - pinky.joints[0].position;
+        if delta.dot(axis) < 0.0 {
+            axis = -axis;
         }
     }
 
     let channel = Channel::new(centre, axis, &options.surface);
     let mut closure = GripClosure::default();
-    let mut points = [[0.0; 3]; 4];
+    let mut points = [DVec3::ZERO; 4];
 
     for chain in &posed {
         let is_thumb = chain.digit == "thumb";
@@ -1158,8 +1147,8 @@ pub fn closure_clearance(
     chains: &[HandDigitChain],
     options: &ClosureOptions,
     closure: &GripClosure,
-    centre: Vec3,
-    mut axis: Vec3,
+    centre: DVec3,
+    mut axis: DVec3,
 ) -> Vec<DigitContact> {
     let posed: Vec<HandDigitChain> = chains
         .iter()
@@ -1168,14 +1157,14 @@ pub fn closure_clearance(
     let index = posed.iter().find(|chain| chain.digit == "index");
     let pinky = posed.iter().find(|chain| chain.digit == "pinky");
     if let (Some(index), Some(pinky)) = (index, pinky) {
-        let delta = sub(index.joints[0].position, pinky.joints[0].position);
-        if dot(delta, axis) < 0.0 {
-            axis = scale(axis, -1.0);
+        let delta = index.joints[0].position - pinky.joints[0].position;
+        if delta.dot(axis) < 0.0 {
+            axis = -axis;
         }
     }
     let channel = Channel::new(centre, axis, &options.surface);
     let mut measured = GripClosure::default();
-    let mut points = [[0.0; 3]; 4];
+    let mut points = [DVec3::ZERO; 4];
     for chain in &posed {
         let is_thumb = chain.digit == "thumb";
         let mut flexions = [0.0_f64; 3];
@@ -1240,7 +1229,7 @@ fn record_digit(
     flesh: StationFlesh,
     channel: &Channel,
     report_segments: bool,
-    points: &mut [Vec3; 4],
+    points: &mut [DVec3; 4],
     closure: &mut GripClosure,
 ) {
     digit_points(chain, flexions, oppose, points);
@@ -1293,12 +1282,12 @@ mod tests {
 
     /// A test finger chain: three joints in a line along +Y. The index and
     /// pinky chains set the thumb-ward sign.
-    fn chain(digit: &'static str, root: Vec3) -> HandDigitChain {
+    fn chain(digit: &'static str, root: DVec3) -> HandDigitChain {
         let joints = (0..3)
             .map(|stage| DigitJoint {
                 helper: format!("test:{digit}:{stage}"),
-                position: [root[0], root[1] + 0.02 * f64::from(stage), root[2]],
-                quaternion: [0.0, 0.0, 0.0, 1.0],
+                position: DVec3::new(root[0], root[1] + 0.02 * f64::from(stage), root[2]),
+                quaternion: DQuat::IDENTITY,
             })
             .collect();
         HandDigitChain {
@@ -1311,10 +1300,10 @@ mod tests {
 
     fn chains_with_thumb() -> Vec<HandDigitChain> {
         vec![
-            chain("index", [0.03, 0.0, 0.0]),
-            chain("middle", [0.0, 0.0, 0.0]),
-            chain("pinky", [-0.03, 0.0, 0.0]),
-            chain("thumb", [0.03, -0.04, 0.0]),
+            chain("index", DVec3::new(0.03, 0.0, 0.0)),
+            chain("middle", DVec3::ZERO),
+            chain("pinky", DVec3::new(-0.03, 0.0, 0.0)),
+            chain("thumb", DVec3::new(0.03, -0.04, 0.0)),
         ]
     }
 
@@ -1340,25 +1329,24 @@ mod tests {
 
     #[test]
     fn stage_application_composes_rest_oppose_flex() {
-        let rest = [0.0, 0.0, 0.0, 1.0];
+        let rest = DQuat::IDENTITY;
         let posed = pose_digit_stage(rest, 0.5, 0.25, 1.0, false);
-        let expected = quat_mul(
-            axis_angle(local_axis(2), 0.25),
-            axis_angle(local_axis(0), -0.5),
-        );
-        for axis in 0..4 {
-            assert!((posed[axis] - expected[axis]).abs() < 1e-15);
+        let expected = DQuat::from_axis_angle(local_axis(2).normalize_or_zero(), 0.25)
+            * DQuat::from_axis_angle(local_axis(0).normalize_or_zero(), -0.5);
+        for (got, want) in posed.to_array().into_iter().zip(expected.to_array()) {
+            assert!((got - want).abs() < 1e-15);
         }
         // The cup ignores the flex and the oppose.
         let cup = pose_digit_stage(rest, 0.5, 0.25, 1.0, true);
-        let expected_cup = axis_angle(local_axis(1), -HAND_CLOSURE_CUP);
-        for axis in 0..4 {
-            assert!((cup[axis] - expected_cup[axis]).abs() < 1e-15);
+        let expected_cup =
+            DQuat::from_axis_angle(local_axis(1).normalize_or_zero(), -HAND_CLOSURE_CUP);
+        for (got, want) in cup.to_array().into_iter().zip(expected_cup.to_array()) {
+            assert!((got - want).abs() < 1e-15);
         }
         // The cup mirrors by side.
         let cup_left = pose_digit_stage(rest, 0.5, 0.25, -1.0, true);
-        assert!((cup_left[1] + expected_cup[1]).abs() < 1e-15);
-        assert!((cup_left[3] - expected_cup[3]).abs() < 1e-15);
+        assert!((cup_left.y + expected_cup.y).abs() < 1e-15);
+        assert!((cup_left.w - expected_cup.w).abs() < 1e-15);
     }
 
     #[test]
@@ -1579,12 +1567,12 @@ mod tests {
 
     #[test]
     fn segment_clearance_by_hand() {
-        let z = [0.0, 0.0, 1.0];
-        let origin = [0.0; 3];
+        let z = DVec3::Z;
+        let origin = DVec3::ZERO;
         // Parallel to the axis at 0.03 m: 0.03 − 0.02 − 0.008 = 0.002.
         let along = segment_clearance(
-            [0.03, 0.0, 0.0],
-            [0.03, 0.0, 0.05],
+            DVec3::new(0.03, 0.0, 0.0),
+            DVec3::new(0.03, 0.0, 0.05),
             origin,
             z,
             0.02,
@@ -1595,8 +1583,8 @@ mod tests {
         // Radially outward from 0.025 to 0.035 m: 0.003 + 0.004t, minimum
         // 0.003. With an end flesh of 0.014: 0.003 − 0.002t, minimum 0.001.
         let outward = segment_clearance(
-            [0.025, 0.0, 0.0],
-            [0.035, 0.0, 0.0],
+            DVec3::new(0.025, 0.0, 0.0),
+            DVec3::new(0.035, 0.0, 0.0),
             origin,
             z,
             0.02,
@@ -1605,8 +1593,8 @@ mod tests {
         );
         assert!((outward - 0.003).abs() < 1e-15, "{outward}");
         let steep = segment_clearance(
-            [0.025, 0.0, 0.0],
-            [0.035, 0.0, 0.0],
+            DVec3::new(0.025, 0.0, 0.0),
+            DVec3::new(0.035, 0.0, 0.0),
             origin,
             z,
             0.02,
@@ -1616,8 +1604,8 @@ mod tests {
         assert!((steep - 0.001).abs() < 1e-15, "{steep}");
         // Across the axis at 0.03 m: 0.03 − 0.02 − 0.005 = 0.005.
         let across = segment_clearance(
-            [0.03, -0.01, 0.0],
-            [0.03, 0.01, 0.0],
+            DVec3::new(0.03, -0.01, 0.0),
+            DVec3::new(0.03, 0.01, 0.0),
             origin,
             z,
             0.02,
@@ -1631,13 +1619,33 @@ mod tests {
     fn segment_clearance_is_the_least_over_the_segment() {
         // The exact minimum is not above a sample of 2^16 intervals, and not
         // more than 1e-6 m below the lowest sample.
-        let axis = normalize([0.2, -0.3, 0.9]);
-        let centre = [0.01, 0.02, -0.01];
+        let axis = DVec3::new(0.2, -0.3, 0.9).normalize_or_zero();
+        let centre = DVec3::new(0.01, 0.02, -0.01);
         let cases = [
-            ([0.04, -0.03, 0.0], [0.03, 0.04, 0.02], 0.0, 0.008),
-            ([0.04, -0.03, 0.0], [0.03, 0.04, 0.02], 0.011, 0.007),
-            ([0.05, 0.01, 0.01], [0.02, 0.03, -0.01], 0.009, 0.009),
-            ([0.03, 0.03, 0.0], [0.031, 0.029, 0.04], 0.012, 0.003),
+            (
+                DVec3::new(0.04, -0.03, 0.0),
+                DVec3::new(0.03, 0.04, 0.02),
+                0.0,
+                0.008,
+            ),
+            (
+                DVec3::new(0.04, -0.03, 0.0),
+                DVec3::new(0.03, 0.04, 0.02),
+                0.011,
+                0.007,
+            ),
+            (
+                DVec3::new(0.05, 0.01, 0.01),
+                DVec3::new(0.02, 0.03, -0.01),
+                0.009,
+                0.009,
+            ),
+            (
+                DVec3::new(0.03, 0.03, 0.0),
+                DVec3::new(0.031, 0.029, 0.04),
+                0.012,
+                0.003,
+            ),
         ];
         for (start, end, flesh_start, flesh_end) in cases {
             let exact = segment_clearance(start, end, centre, axis, 0.016, flesh_start, flesh_end);
@@ -1645,7 +1653,7 @@ mod tests {
             let sampled = (0..=steps)
                 .map(|step| {
                     let t = f64::from(step) / f64::from(steps);
-                    let point = add_scaled(start, sub(end, start), t);
+                    let point = start + (end - start) * t;
                     distance_to_axis(point, centre, axis)
                         - 0.016
                         - (flesh_start + (flesh_end - flesh_start) * t)

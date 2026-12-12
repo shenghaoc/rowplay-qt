@@ -7,6 +7,7 @@
 //! At construction, the solver examines the arms of each clip at each
 //! sample against the joint ranges (`BodyError::StrokeRange`).
 
+use glam::{DQuat, DVec3};
 use rowplay_core::replay::arm_ik::{
     ArmGoal, ArmIk, ArmLengths, ArmPose, Infeasible, Limit, Metres, SwivelChoice,
 };
@@ -16,7 +17,6 @@ use rowplay_core::replay::joint_angles::{
 };
 use rowplay_core::replay::rig_pose::SkiErgRigPose;
 use rowplay_core::replay::stroke_model::SKIERG_POLING_SHARE;
-use rowplay_core::replay::vector::{lerp, quat_conjugate};
 
 use super::super::athlete::{BoneRole, Limb, Side};
 use super::super::equipment::{axis_angle, quat_mul, rotate_vec};
@@ -27,8 +27,7 @@ use super::super::pose::{PolePlacement, Residuals, geometry};
 use super::super::stroke_clip::StrokeClips;
 use super::super::stroke_clip::{Blend, ClipSample, StrokeClip};
 use super::{
-    BONES, BodyPosed, BodySolver, Flexion, IDENTITY, Work, add, cross, dot, length, normalise,
-    scale, slot, solve_limb, sub, unit_or,
+    BONES, BodyPosed, BodySolver, Flexion, IDENTITY, Work, normalise, slot, solve_limb, unit_or,
 };
 use rowplay_core::replay::joint_angles::Radians;
 use rowplay_core::replay::rig_pose::SportRigPose;
@@ -44,17 +43,17 @@ const BASKET_RISE: f64 = rowplay_core::replay::ski_equipment::POLE_BASKET_RISE;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ClipArm {
     /// Shoulder centre.
-    pub shoulder: [f64; 3],
+    pub shoulder: DVec3,
     /// Elbow centre.
-    pub elbow: [f64; 3],
+    pub elbow: DVec3,
     /// Wrist centre.
-    pub wrist: [f64; 3],
+    pub wrist: DVec3,
     /// World rotation of the hand.
-    pub hand: [f64; 4],
+    pub hand: DQuat,
     /// Grip point of the pole, one pole length from the tip.
-    pub grip: [f64; 3],
+    pub grip: DVec3,
     /// Direction of the pole from the grip to the tip.
-    pub direction: [f64; 3],
+    pub direction: DVec3,
     /// Pivot of the pole in the hand in radians.
     pub pivot: f64,
 }
@@ -62,8 +61,8 @@ pub struct ClipArm {
 /// A pole as the arm of a clip holds it at one sample, in the rig frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct ClipPole {
-    grip: [f64; 3],
-    tip: [f64; 3],
+    grip: DVec3,
+    tip: DVec3,
 }
 
 /// The result of the IK layer for one arm.
@@ -128,8 +127,8 @@ pub struct StrokePosed {
 
 struct Held {
     pose: ArmPose,
-    wrist: [f64; 3],
-    hand: [f64; 4],
+    wrist: DVec3,
+    hand: DQuat,
     pivot: f64,
     turn: f64,
 }
@@ -137,26 +136,26 @@ struct Held {
 /// Returns `v` in ISB right-arm coordinates for the arm on `side`: X
 /// forward, Y up, Z to the side of that arm.
 #[must_use]
-pub fn isb(v: [f64; 3], side: Side) -> [f64; 3] {
-    [v[2], v[1], side.sign() * v[0]]
+pub fn isb(v: DVec3, side: Side) -> DVec3 {
+    DVec3::new(v[2], v[1], side.sign() * v[0])
 }
 
 /// The inverse of [`isb`].
 #[must_use]
-pub fn from_isb(v: [f64; 3], side: Side) -> [f64; 3] {
-    [side.sign() * v[2], v[1], v[0]]
+pub fn from_isb(v: DVec3, side: Side) -> DVec3 {
+    DVec3::new(side.sign() * v[2], v[1], v[0])
 }
 
 impl BodySolver {
     /// Returns the points (left, right) where the poles of the clip touch
     /// the snow at the plant.
-    pub(super) fn stroke_plant_tips(&self, clip: &StrokeClip) -> [[f64; 3]; 2] {
+    pub(super) fn stroke_plant_tips(&self, clip: &StrokeClip) -> [DVec3; 2] {
         let sample = clip.sample(0.0);
         let work = self.stroke_work(&sample);
         Side::BOTH.map(|side| {
             let arm = self.clip_arm(&work, side, sample.pivots[slot(side)]);
-            let tip = add(arm.grip, scale(arm.direction, POLE));
-            [tip[0], SNOW, tip[2]]
+            let tip = arm.grip + (arm.direction * POLE);
+            tip.with_y(SNOW)
         })
     }
 
@@ -171,7 +170,7 @@ impl BodySolver {
                     let arm = self.clip_arm(&work, side, sample.pivots[slot(side)]);
                     ClipPole {
                         grip: arm.grip,
-                        tip: add(arm.grip, scale(arm.direction, POLE)),
+                        tip: (arm.grip + (arm.direction * POLE)),
                     }
                 })
             })
@@ -276,7 +275,7 @@ impl BodySolver {
                 isb(arm.elbow, side),
                 isb(arm.wrist, side),
             )?;
-            let off = length(cross(humerus.z, made)).atan2(dot(humerus.z, made));
+            let off = humerus.z.cross(made).length().atan2(humerus.z.dot(made));
             return (off > ELBOW_CARRYING_ANGLE.most.0).then(|| {
                 format!(
                     "the upper arm's elbow hinge is {:.3} degrees off the arm's, where the \
@@ -303,21 +302,21 @@ impl BodySolver {
             let poles = &self.clip_poles[index];
             let (a, b) = (poles[before][s], poles[after][s]);
             ClipPole {
-                grip: lerp(a.grip, b.grip, f),
-                tip: lerp(a.tip, b.tip, f),
+                grip: a.grip.lerp_monotonic(b.grip, f),
+                tip: a.tip.lerp_monotonic(b.tip, f),
             }
         };
         let (lower, upper) = (at(blend.lower), at(blend.upper));
         ClipPole {
-            grip: lerp(lower.grip, upper.grip, blend.weight),
-            tip: lerp(lower.tip, upper.tip, blend.weight),
+            grip: lower.grip.lerp_monotonic(upper.grip, blend.weight),
+            tip: lower.tip.lerp_monotonic(upper.tip, blend.weight),
         }
     }
 
     /// Returns the pose of the clip sample from forward kinematics.
     fn stroke_work(&self, sample: &ClipSample) -> Work {
         let mut work = Work {
-            position: [[0.0; 3]; BONES],
+            position: [DVec3::ZERO; BONES],
             rotation: [IDENTITY; BONES],
             local: [IDENTITY; BONES],
         };
@@ -332,10 +331,8 @@ impl BodySolver {
                 }
                 Some(parent) => {
                     let p = parent.index();
-                    work.position[i] = add(
-                        work.position[p],
-                        rotate_vec(work.rotation[p], self.rest[i].translation),
-                    );
+                    work.position[i] =
+                        work.position[p] + rotate_vec(work.rotation[p], self.rest[i].translation);
                     work.rotation[i] = normalise(quat_mul(work.rotation[p], local));
                 }
             }
@@ -354,11 +351,8 @@ impl BodySolver {
             elbow: work.position[at(Limb::Forearm)],
             wrist,
             hand,
-            grip: add(wrist, rotate_vec(hand, held.grip(pivot))),
-            direction: unit_or(
-                scale(rotate_vec(hand, held.axis(pivot)), -1.0),
-                [0.0, -1.0, 0.0],
-            ),
+            grip: (wrist + rotate_vec(hand, held.grip(pivot))),
+            direction: unit_or(rotate_vec(hand, held.axis(pivot)) * -1.0, DVec3::NEG_Y),
             pivot,
         }
     }
@@ -386,40 +380,39 @@ impl BodySolver {
         side: Side,
         thorax: &SegmentFrame,
         arm: &ClipArm,
-        grip: [f64; 3],
-        direction: [f64; 3],
+        grip: DVec3,
+        direction: DVec3,
     ) -> Result<Held, Infeasible> {
         let s = slot(side);
         let chain = &self.arms[s];
         let measured = self.hands[s];
         let held = &self.pivots[s];
-        let up = scale(direction, -1.0);
+        let up = direction * -1.0;
         // The sign makes a positive pivot turn the thumb-ward axis to the
         // fingers.
-        let normal = cross(held.thumbward, held.distal);
+        let normal = held.thumbward.cross(held.distal);
         let undefined = Infeasible::NoSwivel {
             binding: Limit::UndefinedFrame,
         };
-        let across = cross(rotate_vec(arm.hand, normal), up);
-        if length(across) < 1e-9 {
+        let across = rotate_vec(arm.hand, normal).cross(up);
+        if across.length() < 1e-9 {
             return Err(undefined);
         }
-        let tilt = dot(rotate_vec(arm.hand, normal), up)
-            .clamp(-1.0, 1.0)
-            .acos()
+        let tilt = rotate_vec(arm.hand, normal).dot(up).clamp(-1.0, 1.0).acos()
             - std::f64::consts::FRAC_PI_2;
         let hand = normalise(quat_mul(
-            axis_angle(scale(across, 1.0 / length(across)), tilt),
+            axis_angle(across * (1.0 / across.length()), tilt),
             arm.hand,
         ));
-        let wanted =
-            dot(up, rotate_vec(hand, held.distal)).atan2(dot(up, rotate_vec(hand, held.thumbward)));
+        let wanted = up
+            .dot(rotate_vec(hand, held.distal))
+            .atan2(up.dot(rotate_vec(hand, held.thumbward)));
         let pivot = wanted.clamp(held.least, held.most);
         let hand = normalise(quat_mul(
             axis_angle(rotate_vec(hand, normal), wanted - pivot),
             hand,
         ));
-        let wrist = sub(grip, rotate_vec(hand, held.grip(pivot)));
+        let wrist = grip - rotate_vec(hand, held.grip(pivot));
         let frame = SegmentFrame::hand(
             isb(rotate_vec(hand, measured.long_axis), side),
             isb(rotate_vec(hand, measured.thumbward(side.sign())), side),
@@ -464,11 +457,11 @@ impl BodySolver {
             parent,
             shoulder,
             held.wrist,
-            sub(elbow, shoulder),
+            elbow - shoulder,
         );
         let relative = normalise(quat_mul(
-            quat_mul(quat_conjugate(limb.lower), held.hand),
-            quat_conjugate(self.rest[chain.terminal.index()].rotation),
+            quat_mul(limb.lower.conjugate(), held.hand),
+            self.rest[chain.terminal.index()].rotation.conjugate(),
         ));
         let twist = axis_angle(
             chain.lower_axis,
@@ -493,13 +486,7 @@ impl BodySolver {
 
     fn pose_stroke_at(&self, ski: &SkiErgRigPose) -> StrokePosed {
         let position = ski.cycle_frac.rem_euclid(1.0);
-        let feet = [-1.0, 1.0].map(|side: f64| {
-            [
-                side * geometry::SKI_FOOT[0],
-                geometry::SKI_FOOT[1],
-                geometry::SKI_FOOT[2],
-            ]
-        });
+        let feet = [-1.0, 1.0].map(|side: f64| geometry::SKI_FOOT * DVec3::new(side, 1.0, 1.0));
         let blend = self.stroke.blend(ski.blend_meters);
         let sample = self.stroke.sample(position, &blend);
         let mut work = self.stroke_work(&sample);
@@ -525,23 +512,23 @@ impl BodySolver {
                     self.plant_tips[blend.lower][s],
                     self.plant_tips[blend.upper][s],
                 );
-                let plant = lerp(lower, upper, blend.weight);
+                let plant = lower.lerp_monotonic(upper, blend.weight);
                 (
-                    [plant[0], SNOW, plant[2] - blend.meters * position],
+                    DVec3::new(plant.x, SNOW, plant.z - blend.meters * position),
                     arm.grip,
                 )
             } else {
                 let free = self.free_pole(&blend, position, side);
                 (free.tip, free.grip)
             };
-            let out = unit_or(sub(toward, tip), [0.0, 1.0, 0.0]);
-            let target = add(tip, scale(out, POLE));
-            let moved = length(sub(target, arm.grip));
+            let out = unit_or(toward - tip, DVec3::Y);
+            let target = tip + (out * POLE);
+            let moved = (target - arm.grip).length();
             let outcome = Self::stroke_thorax(&work, side)
                 .ok_or(Infeasible::NoSwivel {
                     binding: Limit::UndefinedFrame,
                 })
-                .and_then(|thorax| self.stroke_hold(side, &thorax, &arm, target, scale(out, -1.0)));
+                .and_then(|thorax| self.stroke_hold(side, &thorax, &arm, target, out * -1.0));
             let (grip, direction, pivot, turn) = match outcome {
                 Ok(held) => {
                     flexion.elbows[s] = Radians(self.stroke_place_arm(&mut work, side, &held));
@@ -550,7 +537,7 @@ impl BodySolver {
                     } else {
                         ArmOutcome::Free { moved }
                     };
-                    (target, scale(out, -1.0), held.pivot, held.turn)
+                    (target, -out, held.pivot, held.turn)
                 }
                 Err(reason) => {
                     arms[s] = ArmOutcome::Infeasible {
@@ -558,29 +545,26 @@ impl BodySolver {
                         moved,
                         planted,
                     };
-                    let upper = sub(arm.elbow, arm.shoulder);
-                    let lower = sub(arm.wrist, arm.elbow);
-                    let cosine = dot(upper, lower) / (length(upper) * length(lower)).max(1e-12);
+                    let upper = arm.elbow - arm.shoulder;
+                    let lower = arm.wrist - arm.elbow;
+                    let cosine = upper.dot(lower) / (upper.length() * lower.length()).max(1e-12);
                     flexion.elbows[s] = Radians(cosine.clamp(-1.0, 1.0).acos());
                     (arm.grip, arm.direction, arm.pivot, arm.pivot)
                 }
             };
             pivots[s] = pivot;
             turns[s] = turn;
-            let end = add(grip, scale(direction, POLE));
+            let end = grip + (direction * POLE);
             poles[s] = PolePlacement {
                 root: grip,
                 direction,
-                basket: sub(end, scale(direction, BASKET_RISE)),
+                basket: (end - (direction * BASKET_RISE)),
                 tip: end,
             };
         }
-        let contact = |role: BoneRole, offset: [f64; 3], target: [f64; 3]| {
-            let at = add(
-                work.position[role.index()],
-                rotate_vec(work.rotation[role.index()], offset),
-            );
-            length(sub(at, target))
+        let contact = |role: BoneRole, offset: DVec3, target: DVec3| {
+            let at = work.position[role.index()] + rotate_vec(work.rotation[role.index()], offset);
+            (at - target).length()
         };
         let residuals = Residuals {
             left_hand: contact(
@@ -598,10 +582,7 @@ impl BodySolver {
             // The clip sets the position of the hips.
             pelvis: None,
         };
-        let trunk = sub(
-            work.position[BoneRole::Neck.index()],
-            work.position[BoneRole::Hips.index()],
-        );
+        let trunk = work.position[BoneRole::Neck.index()] - work.position[BoneRole::Hips.index()];
         let locals = self.locals(&work);
         StrokePosed {
             posed: BodyPosed {
@@ -635,11 +616,11 @@ impl BodySolver {
         &self,
         work: &mut Work,
         side: Side,
-        held: [f64; 4],
-        target: [f64; 3],
+        held: DQuat,
+        target: DVec3,
     ) -> f64 {
         let chain = &self.legs[slot(side)];
-        let ankle = sub(target, rotate_vec(held, self.soles[slot(side)]));
+        let ankle = target - rotate_vec(held, self.soles[slot(side)]);
         let parent = work.rotation[BoneRole::Hips.index()];
         let hip = self.child_position(work, chain.upper);
         let limb = solve_limb(chain, &self.rest, parent, hip, ankle, chain.pole);
