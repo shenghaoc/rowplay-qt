@@ -122,8 +122,9 @@ every push costs a CI round of about five minutes with warm caches.
 - `ROWPLAY_SMOKE_GATE=1` walks every screen and exits, and
   `ROWPLAY_SYNC_MOCK=1` runs syncs against the deterministic mock client (no
   token needed) and keeps a saved token in memory, never in the OS keychain
-  (whose notice shows what start-up found). Both are compiled out of release
-  builds (`backend::test_env`).
+  (whose notice shows what start-up found). The gate walk and the QML
+  component tests set it. Both are compiled out of release builds
+  (`backend::test_env`).
 - `ROWPLAY_FORCE_COLOR_SCHEME=dark|light` pins the scheme and asks Qt for
   it (the macOS and Windows system palettes follow; under Xvfb the palette
   stays light and so does the walk, so add
@@ -218,9 +219,15 @@ To add a test, add `tests/quick/tst_<name>.qml`. Register in
 test function's name with `_data`: Qt Quick Test treats a function named
 `*_data` as data for another test and does not run it.
 
+`tests/sqlite_sync.rs` runs `tests/sqlite/tst_*.qml` the same way, but the
+workout cache is a SQLite file in a new temporary directory, not the
+real profile: a mock sync writes the file and a log out empties it. Its
+`SqliteFile` singleton reads the file through its own connection.
+
 ```bash
 cargo test -p rowplay-app --test quick                   # all QML component tests
 cargo nextest run -p rowplay-app --test quick            # the same, with nextest
+cargo test -p rowplay-app --test sqlite_sync             # the sync into a SQLite file
 QT_QPA_PLATFORM=offscreen cargo test -p rowplay-app --test quick tst_settings_screen   # one file, no window
 QUICK_TEST_ARGS=-functions cargo test -p rowplay-app --test quick tst_settings_screen
 QUICK_TEST_ARGS=SettingsScreen::test_demo_switch_click_reaches_rust \
@@ -252,8 +259,7 @@ test hooks it is compiled out of release builds. `backend::gate::next_step`
 holds every profile's sequence.
 
 - `full` (the default) is the whole walk. That covers every screen, all six
-  languages, the member check, the three mock syncs and a log out that
-  cancels a fourth (issue #77), then the replay: all three sports plus the
+  languages and the member check, then the replay: all three sports plus the
   ghost, the SkiErg's two twin grabs (the venue's instanced draws hidden,
   and the athlete's shoulder shapes forced: ADR 0025), the shapes forced on
   the ghost frame too, the athlete's levels of detail counted on both
@@ -267,8 +273,8 @@ holds every profile's sequence.
   step-529 strip.
 - `quick` skips the rest of the replay walk after the first replay capture
   (the rower): the other sports, the ghost, tier cycling, the phase shots
-  and the strip. It runs the shell, the languages, the member check, the
-  syncs and one replay load, then the teardown and the shell's closing
+  and the strip. It runs the shell, the languages, the member check and
+  one replay load, then the teardown and the shell's closing
   steps: the application menu, the sidebar toggle, the About dialog, the
   sort menu, settings opened over a replay, and the logout dialog. The same
   forbidden-pattern scan applies, and so do the rower's equipment, grip,

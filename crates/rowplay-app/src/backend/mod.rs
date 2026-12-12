@@ -284,6 +284,26 @@ impl AppState {
         );
     }
 
+    /// Opens the process-wide state as [`AppState::open_in_memory`] does,
+    /// but with the workout cache in the SQLite file `path`.
+    ///
+    /// # Panics
+    ///
+    /// When the file cannot be opened, or the state is already open.
+    #[cfg(feature = "quick-test")]
+    pub fn open_with_cache_file(path: &std::path::Path) {
+        let cache = SqliteWorkoutCache::open(path)
+            .unwrap_or_else(|error| panic!("open {}: {error}", path.display()));
+        let state = AppState {
+            cache: Arc::new(cache),
+            ..AppState::in_memory()
+        };
+        assert!(
+            APP_STATE.set(state).is_ok(),
+            "the app state is already open"
+        );
+    }
+
     fn in_memory() -> AppState {
         use rowplay_platform::workout_cache::InMemoryWorkoutCache;
         AppState {
