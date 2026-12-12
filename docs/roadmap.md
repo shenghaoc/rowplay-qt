@@ -77,8 +77,10 @@ its design is in [athlete.md](athlete.md).
   generator in the repository. A builder ported from
   `renderer3dEnvironment.ts` can replace them. Decision: ADR 0020.
 - **Course ring segments.** The tiers use 48, 72, 96 and 144 segments
-  (Studio). The web uses 48, 80, 112 and 160. No decision is made, and no
-  code reads `course_ring_segment_count`.
+  (Studio). The BikeErg track reads `course_ring_segment_count`. The web
+  uses 48, 80, 112 and 160.
+- **SkiErg course.** The SkiErg draws a flat ground where the web draws its
+  course ring and gates (`addSkierCourseDetails`).
 - **Single-scull rig in rowplay.** The rig and the cockpit of the real
   single scull are not ported back to the web application.
 

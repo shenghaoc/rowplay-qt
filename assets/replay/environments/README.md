@@ -35,10 +35,10 @@ The surface column gives the use of the set in the web venue builder.
 | --- | --- | --- | --- | --- |
 | `snow-02` | [Snow 02](https://polyhaven.com/a/snow_02) | Rob Tuytel | 2026-07-25 | SkiErg piste |
 | `rock-01` | [Rock 01](https://polyhaven.com/a/rock_01) | Rob Tuytel | 2026-07-26 | SkiErg rock shoulder |
-| `wood-floor` | [Wood Floor](https://polyhaven.com/a/wood_floor) | Dimitrios Savva | 2026-07-26 | BikeErg track surface |
+| `wood-floor` | [Wood Floor](https://polyhaven.com/a/wood_floor) | Dimitrios Savva | 2026-07-26 | The web's BikeErg track surface. The app does not draw it. |
 | `aerial-grass-rock` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | Rob Tuytel | 2026-07-25 | RowErg grass banks and island lawn |
 | `forrest-ground-01` | [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel | 2026-07-25 | RowErg earth banks and island ground |
-| `brown-planks-03` | [Brown Planks 03](https://polyhaven.com/a/brown_planks_03) | Rob Tuytel | 2026-07-25 | RowErg decks and pavilions, BikeErg safety boards, SkiErg terrace (Ultra) |
+| `brown-planks-03` | [Brown Planks 03](https://polyhaven.com/a/brown_planks_03) | Rob Tuytel | 2026-07-25 | RowErg decks and pavilions, BikeErg track and safety boards, SkiErg terrace (Ultra) |
 | `bark-brown-01` | [Bark Brown 01](https://polyhaven.com/a/bark_brown_01) | Rob Tuytel | 2026-07-25 | RowErg and SkiErg pine trunks |
 | `forest-leaves-04` | [Forest Leaves 04](https://polyhaven.com/a/forest_leaves_04) | Rob Tuytel | 2026-07-25 | RowErg and SkiErg tree canopies, RowErg wooded shore |
 | `leafy-grass` | [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni | 2026-07-25 | RowErg reed beds and shore grass |

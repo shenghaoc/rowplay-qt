@@ -516,6 +516,7 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         &mut qrc_entries,
     );
     build_hull_sections(&assets, &module_root, &mut qmldir, &mut qrc_entries);
+    build_bike_course(&balsam, &tables, &module_root, &mut qrc_entries);
     tables.check_all_converted();
     std::fs::write(module_root.join("qmldir"), qmldir).expect("write ReplayAssets qmldir");
     qrc_entries.insert(
@@ -1033,21 +1034,33 @@ impl Tables<'_> {
         println!("cargo::rerun-if-changed={}", xml.display());
         let text = std::fs::read_to_string(&xml)
             .unwrap_or_else(|error| panic!("read {}: {error}", xml.display()));
+        self.instance(name, &xml, &text, qrc_entries);
+        self.converted.borrow_mut().push(format!("{name}.xml"));
+        text
+    }
+
+    /// Converts a table that the build script makes. It is not in
+    /// `authored/instances`.
+    fn convert_generated(&self, name: &str, text: &str, qrc_entries: &mut Vec<String>) {
+        let xml = self.out.join(format!("{name}.xml"));
+        std::fs::write(&xml, text).unwrap_or_else(|error| panic!("write {name}.xml: {error}"));
+        self.instance(name, &xml, text, qrc_entries);
+    }
+
+    /// Runs `instancer` on one XML table and adds the binary to the module.
+    fn instance(&self, name: &str, xml: &Path, text: &str, qrc_entries: &mut Vec<String>) {
         let instances = text.matches("<Instance ").count();
-        assert!(
-            instances > 0,
-            "authored/instances/{name}.xml places nothing"
-        );
+        assert!(instances > 0, "instances/{name}.xml places nothing");
         let binary = self.out.join(format!("{name}.bin"));
         let output = Command::new(self.instancer)
             .env("QT_QPA_PLATFORM", "offscreen")
-            .arg(&xml)
+            .arg(xml)
             .arg(&binary)
             .output()
             .unwrap_or_else(|error| panic!("run instancer on {name}.xml: {error}"));
         assert!(
             output.status.success() && binary.is_file(),
-            "instancer failed on authored/instances/{name}.xml: {}",
+            "instancer failed on instances/{name}.xml: {}",
             String::from_utf8_lossy(&output.stdout)
         );
         // instancer does not report a table that it cannot read, thus
@@ -1058,13 +1071,11 @@ impl Tables<'_> {
             .map(|field| u32::from_le_bytes(field.try_into().expect("four bytes")));
         assert!(
             bytes.starts_with(b"QtIR") && count == u32::try_from(instances).ok(),
-            "instancer converted authored/instances/{name}.xml to {count:?} instances, not {instances}"
+            "instancer converted instances/{name}.xml to {count:?} instances, not {instances}"
         );
         qrc_entries.push(format!(
             "        <file alias=\"RowPlay/ReplayAssets/instances/{name}.bin\">replay-balsam/instances/{name}.bin</file>"
         ));
-        self.converted.borrow_mut().push(format!("{name}.xml"));
-        text
     }
 
     /// Makes sure that the scene draws each table.
@@ -1312,6 +1323,63 @@ import QtQuick
         "        <file alias=\"RowPlay/ReplayAssets/RowingHullSections.qml\">replay-balsam/RowingHullSections.qml</file>"
             .to_owned(),
     );
+}
+
+/// Makes the BikeErg course layer (`BikeCourse.qml`). The module
+/// `rowplay_viewmodel::replay::velodrome` makes the track mesh of each tier
+/// and the lane dash in one GLB, which balsam converts for its meshes only,
+/// and the lane dash table of each tier. The tier resolver gives the ring
+/// segments and the dash count of each tier.
+fn build_bike_course(
+    balsam: &Path,
+    tables: &Tables,
+    module_root: &Path,
+    qrc_entries: &mut Vec<String>,
+) {
+    use rowplay_core::replay::quality::RenderQuality;
+    use rowplay_viewmodel::replay::velodrome;
+
+    const TIERS: [(&str, RenderQuality); 4] = [
+        ("low", RenderQuality::Low),
+        ("medium", RenderQuality::Medium),
+        ("high", RenderQuality::High),
+        ("ultra", RenderQuality::Ultra),
+    ];
+    let out = module_root.join("bike-course");
+    std::fs::create_dir_all(&out).expect("create bike-course dir");
+    let names = TIERS.map(|(tier, _)| format!("bike-track-{tier}"));
+    let meshes: Vec<(&str, u16)> = names
+        .iter()
+        .zip(TIERS)
+        .map(|(name, (_, quality))| (name.as_str(), quality.budgets().course_ring_segment_count))
+        .collect();
+    let glb = out.join("bike-course.glb");
+    std::fs::write(&glb, velodrome::track_glb(&meshes)).expect("write bike-course.glb");
+    let status = Command::new(balsam)
+        .env("QT_QPA_PLATFORM", "offscreen")
+        .arg("-o")
+        .arg(&out)
+        .arg(&glb)
+        .status()
+        .unwrap_or_else(|error| panic!("run balsam on the bike course: {error}"));
+    assert!(status.success(), "balsam failed on bike-course.glb");
+    for name in names.iter().map(String::as_str).chain(["dash"]) {
+        let file = balsam_mesh_file(name);
+        assert!(
+            out.join("meshes").join(&file).is_file(),
+            "balsam wrote no meshes/{file} for {name}; its mesh naming changed"
+        );
+        qrc_entries.push(format!(
+            "        <file alias=\"RowPlay/ReplayAssets/bike-course/meshes/{file}\">replay-balsam/bike-course/meshes/{file}</file>"
+        ));
+    }
+    for (tier, quality) in TIERS {
+        tables.convert_generated(
+            &format!("bike-dashes-{tier}"),
+            &velodrome::dash_table(quality.budgets().track_dash_count),
+            qrc_entries,
+        );
+    }
 }
 
 /// Returns the mesh file name that balsam writes for a glTF mesh: lower

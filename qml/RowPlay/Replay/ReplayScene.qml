@@ -351,8 +351,9 @@ Item {
             }
         }
 
+        // The SkiErg ground. The BikeErg draws its track (BikeCourse).
         Model {
-            visible: Replay.sportIndex !== 0
+            visible: Replay.sportIndex === 1
             source: "#Rectangle"; y: 0; scale: Qt.vector3d(60, 60, 1)
             eulerRotation.x: -90; receivesShadows: true; castsShadows: false
             materials: PrincipledMaterial { baseColor: Replay.groundColor; roughness: 0.9 }
@@ -370,6 +371,10 @@ Item {
                                   scene.height * Screen.devicePixelRatio)
         }
         RowingCourse { visible: Replay.sportIndex === 0 && Replay.loadState !== "error" }
+        BikeCourse {
+            visible: Replay.sportIndex === 2 && Replay.loadState !== "error"
+            tier: Replay.effectiveQuality
+        }
         // The banks, the woodland and the far bank. They replace the land and
         // vegetation of the baked venue (`walkVenue`).
         RowingEnvironment {
