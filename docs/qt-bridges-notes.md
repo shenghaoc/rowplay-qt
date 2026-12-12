@@ -38,7 +38,7 @@ and `https://qt-project.atlassian.net/browse/QTBRIDGES`.
 - Workaround: `build.rs` runs `rcc --binary` and the application calls
   `qtbridge::qresource::register_bytes` for each bundle. Four bundles are
   registered.
-- Code: `crates/rowplay-app/build.rs`, `crates/rowplay-app/src/main.rs`.
+- Code: `crates/rowplay-app/build.rs`, `crates/rowplay-app/src/lib.rs`.
 
 ### Property and argument types
 
@@ -166,7 +166,7 @@ defect, thus CI also runs the quick gate walk on a release build.
 - Workaround: `rowplay-app` depends directly on cxx-qt-lib at the version
   that qtbridge locks. It calls
   `cxx_qt_lib::QGuiApplication::set_desktop_file_name` before the QML load.
-- Code: `crates/rowplay-app/src/main.rs`, `Cargo.toml`.
+- Code: `crates/rowplay-app/src/lib.rs`, `Cargo.toml`.
 
 ### No `QTranslator`
 
@@ -255,6 +255,28 @@ must include `libQt6QuickTest`.
 
 qtbridge lists Linux x86_64, Windows x64 and macOS arm64. It does not list
 Linux aarch64 or macOS x86_64.
+
+### No Qt Quick Test entry point
+
+qtbridge 0.4.1 and cxx-qt-lib 0.10.0 do not bind `quick_test_main`, the C++
+function that starts Qt Quick Test. Its `char **argv` argument cannot cross
+CXX. qtbridge-rust has a `quicktest` crate with a host for it, but crates.io
+does not have the crate. A Git dependency on it brings a second
+`qtbridge-type-lib`, which Cargo refuses (`links = "qtbridge-type-lib"`)
+unless a `[patch]` replaces it with the crates.io copy.
+
+The `Class` option of `#[run_quick_test]` gives QML one object as a context
+property. It does not register a QML type.
+
+- Reproduce: add `quicktest = { git = "https://github.com/qt/qtbridge-rust",
+  rev = "cdd681c4efd0ccb9e670c407bf5b9a0e4962ecb3" }` to a crate that uses
+  qtbridge 0.4.1 from crates.io. `cargo metadata` fails with the `links`
+  conflict.
+- Workaround: one test-only C++ function in `crates/rowplay-quicktest`
+  (ADR 0001). A test calls `QmlElement::register()` for each type before Qt
+  Quick Test starts.
+- Request: `quicktest` on crates.io, or
+  `quick_test_main(args: &[String], name: &str) -> i32` in qtbridge.
 
 ## Qt Quick 3D
 

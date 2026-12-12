@@ -828,6 +828,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "escape8259"
+version = "0.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9f1f0d310082fd5de539d4f41601182241147498444a7695c520288a0cdbead6"
+
+[[package]]
 name = "event-listener"
 version = "5.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1379,6 +1385,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "libtest-mimic"
+version = "0.8.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14e6ba06f0ade6e504aff834d7c34298e5155c6baca353cc6a4aaff2f9fd7f33"
+dependencies = [
+ "anstream",
+ "anstyle",
+ "clap",
+ "escape8259",
+]
+
+[[package]]
 name = "link-cplusplus"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1823,6 +1841,7 @@ dependencies = [
  "rowplay-core",
  "rowplay-fixtures",
  "rowplay-platform",
+ "rowplay-quicktest",
  "rowplay-viewmodel",
  "serde_json",
  "strum",
@@ -1874,6 +1893,15 @@ dependencies = [
  "thiserror 2.0.21",
  "ureq",
  "url",
+]
+
+[[package]]
+name = "rowplay-quicktest"
+version = "0.1.0"
+dependencies = [
+ "cxx",
+ "cxx-qt-build",
+ "libtest-mimic",
 ]
 
 [[package]]

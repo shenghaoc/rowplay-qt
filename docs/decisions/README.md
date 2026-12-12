@@ -18,7 +18,7 @@ An architecture decision record (ADR) gives one decision of the project.
 
 | ADR | Decision |
 | --- | --- |
-| [0001](0001-rust-core-with-qt-bridges-and-qt-quick-3d.md) | Rust implements all logic. Qt Bridges for Rust exposes it to QML. Qt Quick 3D and Qt Graphs render. No C++. |
+| [0001](0001-rust-core-with-qt-bridges-and-qt-quick-3d.md) | Rust implements all logic. Qt Bridges for Rust exposes it to QML. Qt Quick 3D and Qt Graphs render. No C++, except one test-only function for Qt Quick Test. |
 | [0002](0002-gpl-3-licence-and-asset-provenance.md) | GPL-3.0-or-later, SPDX headers and recorded asset provenance. Common assets of the RowPlay projects are MIT. |
 | [0003](0003-gltf-runtime-assets-authored-in-blender.md) | glTF 2.0 `.glb` is the only runtime 3D format. Blender is the authoring tool. No USDZ. |
 | [0004](0004-procedural-sky-image-based-lighting.md) | The sky radiance is procedural. No HDRI that is downloaded, imported or scanned. |
@@ -41,3 +41,4 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0024](0024-rust-and-qt-native-data-formats.md) | rowplay-qt is the lead implementation, and rowplay and rowplay-studio are prior art. The data formats are those of Rust and Qt. Numbers cross the bridge as numeric lists. |
 | [0025](0025-deformation-block-in-the-frame.md) | The replay frame has a block of 16 floats for deformation. Rust computes it and QML assigns it. |
 | [0026](0026-an-outfit-per-sport-on-one-mesh.md) | An outfit for each sport on one mesh. Eight outfit regions are eight more primitives, each drawn with the role material that Rust gives for the sport. |
+| [0027](0027-qml-tests-run-qt-on-the-main-thread.md) | QML component tests are a `harness = false` test target. Each file runs Qt on the main thread of its own process. |

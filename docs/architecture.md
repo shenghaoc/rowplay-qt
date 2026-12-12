@@ -39,7 +39,9 @@ navigation state.
   `rowplay-core`. Do not format data values in QML: no `toFixed`, no
   `toLocaleString` and no JS `Date`.
 
-`rowplay-app` is the binary and the only crate that links Qt.
+`rowplay-app` is the application: a library and a thin binary, whose `main`
+calls `rowplay_app::run`. It is the only crate of the application that links
+Qt. `rowplay-quicktest` also links Qt, for the tests only.
 
 - The backend objects (the `Library`, `Detail`, `Settings` and `Sync` QML
   singletons, with the `RowPlay` URI) are adapters for the view model. They
@@ -54,6 +56,9 @@ Rules for all layers:
 
 - Do not write C++ (ADR 0001). `build.rs` can run the Qt tools `rcc`,
   `balsam`, `instancer` and `lupdate`.
+- The one exception is the test-only function in
+  `crates/rowplay-quicktest/src/quick_test.h` (ADR 0001). It starts Qt
+  Quick Test, and the application does not link it.
 - qtbridge has an exact version pin. Before you use an API, read the crate
   sources (`qtbridge`, `qtbridge-runtime`, `qtbridge-interfaces`,
   `qtbridge-gen`) and `github.com/qt/qtbridge-rust-examples`.
