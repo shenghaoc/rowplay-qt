@@ -73,6 +73,7 @@ use crate::replay::joint_angles::{
     SHOULDER_AXIAL_ROTATION, SHOULDER_LEAST_ELEVATION, SegmentFrame, ShoulderAngles,
     WRIST_DEVIATION, WRIST_FLEXION, WristAngles, elbow, humerothoracic, wrist,
 };
+use crate::replay::vector::unit_above;
 use glam::DVec3;
 use std::f64::consts::{PI, TAU};
 
@@ -315,8 +316,9 @@ impl ArmIk {
         // Swivel 0 is the thorax down direction across the axis. It is the
         // thorax back direction if the arm points straight down or up.
         let thorax = goal.thorax;
-        let down = across(thorax.y * -1.0, axis)
-            .or_else(|| across(thorax.x * -1.0, axis))
+        let across = |direction: DVec3| unit_above(direction.reject_from_normalized(axis), 1e-9);
+        let down = across(-thorax.y)
+            .or_else(|| across(-thorax.x))
             .expect("the thorax's down and back are not both along one line");
         let out = down.cross(axis);
         Ok(ArmIk {
@@ -954,13 +956,6 @@ impl Harmonic2 {
 /// Returns `angle` wrapped into [−π, π).
 fn wrapped(angle: f64) -> f64 {
     (angle + PI).rem_euclid(TAU) - PI
-}
-
-/// Returns the unit part of `vector` across the unit `axis`, if there is one.
-fn across(vector: DVec3, axis: DVec3) -> Option<DVec3> {
-    let rest = vector + axis * (-vector.dot(axis));
-    let len = rest.length();
-    (len > 1e-9).then(|| rest * (1.0 / len))
 }
 
 #[cfg(test)]
@@ -1877,5 +1872,22 @@ mod tests {
             .solve(SwivelChoice::LeastStrain)
             .expect("feasible");
         assert_eq!(first, again);
+    }
+
+    /// The arm points along the thorax Y of a tilted thorax. Rounding leaves
+    /// a residue of thorax down across the arm. The swivel basis refuses it
+    /// and uses thorax back, thus swivel 0 has a pose.
+    #[test]
+    fn swivel_basis_refuses_rounding_residue() {
+        let thorax =
+            SegmentFrame::from_y_and_z(DVec3::ONE, DVec3::new(1.0, -1.0, 0.0)).expect("thorax");
+        let goal = ArmGoal {
+            thorax,
+            shoulder: DVec3::ZERO,
+            wrist: thorax.y * -0.4,
+            hand: thumb_up(),
+        };
+        let ik = ArmIk::new(LENGTHS, goal).expect("in reach");
+        assert!(ik.pose(Radians(0.0)).is_some());
     }
 }
