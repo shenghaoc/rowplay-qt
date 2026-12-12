@@ -1,24 +1,22 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# CI change scope: does a pull request touch code, or only documentation?
-# Prints `code=true` or `code=false` (the CI workflow appends it to
-# $GITHUB_OUTPUT); docs/ci-and-releases.md, "Docs-only pull requests",
-# states the policy.
+# CI change scope: finds if a pull request changes code or only
+# documentation. Prints `code=true` or `code=false`, which the CI workflow
+# appends to $GITHUB_OUTPUT. docs/ci-and-releases.md gives the policy.
 #
 #   tools/ci/change-scope.sh --diff <base-ref>   classify <base-ref>...HEAD
 #   tools/ci/change-scope.sh < paths             classify one path per line
 #
 # A path is documentation only if no build, test or tool reads it. The
-# allow-list names those paths; everything else is code, and so is an empty
-# change list. A path on the deny-list is code even where the allow-list
-# matches it: ASSET_PROVENANCE.md is a root *.md, but asset_hashes.rs reads
-# it as the asset contract. Markdown under assets/, tests/fixtures/, i18n/ or
-# anywhere else not named here is code, since the asset and fixture manifest
-# tests police those directories. Tool READMEs are documentation: no script
-# or test reads them (checked 2026-09-26; widen or narrow this only with the
-# same check). A path git quotes (non-ASCII, say) matches nothing, so it
-# counts as code. tools/ci/test-change-scope.sh pins every case.
+# allow-list names those paths. All other paths are code, and an empty
+# change list is code. A path on the deny-list is code: asset_hashes.rs
+# reads ASSET_PROVENANCE.md as the asset contract. Markdown in assets/,
+# tests/fixtures/ and i18n/ is code, because the manifest tests examine
+# those directories. Tool READMEs are documentation. Before you change the
+# lists, make sure that no script or test reads the path. A path that git
+# quotes (for example, non-ASCII) matches nothing, thus it is code.
+# tools/ci/test-change-scope.sh has a test for each case.
 set -euo pipefail
 
 docs='^(docs/|LICENSES/|LICENSE$|\.github/pull_request_template\.md$|[^/]+\.md$|tools/([^/]+/)*README\.md$)'
@@ -26,9 +24,9 @@ deny='^ASSET_PROVENANCE\.md$'
 
 if [ "${1:-}" = "--diff" ]; then
   [ -n "${2:-}" ] || { echo "usage: $0 --diff <base-ref>" >&2; exit 2; }
-  # --no-renames: a rename must count its old path too. With rename
-  # detection, moving a code file under docs/ lists only the new path and
-  # would pass as docs-only.
+  # --no-renames: a rename must count its old path also. With rename
+  # detection, a code file moved into docs/ shows only the new path and
+  # passes as documentation.
   changed=$(git diff --no-renames --name-only "$2...HEAD")
 else
   changed=$(cat)

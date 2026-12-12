@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Controlled matrix for rowplay-qt#143: the same QListModel backend under four
-// QML exposure paths. Only the registration and the QML line that names the
-// model differ between variants.
+// Reproducer for rowplay-qt#143: one QListModel backend that QML gets in 4
+// ways. The variants differ only in the registration and in the QML line
+// that names the model.
 use qtbridge::{QApp, QListModel, QListModelBase, QModelItem, qobject};
 #[cfg(any(feature = "singleton", feature = "creatable"))]
 use qtbridge::QmlElement;
@@ -54,8 +54,8 @@ fn main() -> std::process::ExitCode {
     app.set_initial_object("backend", std::rc::Rc::new(std::cell::RefCell::new(Backend::default())));
     #[cfg(feature = "initial_selfref")]
     app.set_initial_object("model", std::rc::Rc::new(std::cell::RefCell::new(Backend::default())));
-    // The event loop's status is the process's: the QML exits 0 only after
-    // the count went from 0 to 1, and 2 otherwise. Codes outside 0-255 fail.
+    // The QML exits with 0 only after the count goes from 0 to 1, and with
+    // 2 if not. A code outside 0 to 255 becomes 1.
     let code = app.load_qml(QML).run();
     eprintln!("rust: event loop returned {code}");
     std::process::ExitCode::from(u8::try_from(code).unwrap_or(1))

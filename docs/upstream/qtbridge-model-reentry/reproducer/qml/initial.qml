@@ -19,8 +19,8 @@ Window {
             root.backend.resetRows()
             const after = list.count
             console.log("count after reset:", after)
-            // A pass needs the view's reset too, not only a return: exit 2
-            // unless the count went from 0 to 1.
+            // A pass must also have the reset of the view. Exit with 2 unless
+            // the count changes from 0 to 1.
             if (before !== 0 || after !== 1) {
                 console.error("count went", before, "->", after, "instead of 0 -> 1")
                 Qt.exit(2)

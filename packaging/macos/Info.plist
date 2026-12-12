@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Bundle manifest template for rowplay-qt.app; tools/package/macos.sh
-     substitutes @VERSION@ (Cargo package version) and @MIN_MACOS@ (the Qt
-     install's QMAKE_MACOSX_DEPLOYMENT_TARGET). -->
+<!-- Bundle manifest template for rowplay-qt.app. tools/package/macos.sh
+     replaces @VERSION@ (the Cargo package version) and @MIN_MACOS@ (the
+     QMAKE_MACOSX_DEPLOYMENT_TARGET of the Qt install). -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>

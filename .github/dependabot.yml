@@ -10,6 +10,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    # These refs select the deliberately synchronized Rust toolchains.
+    # These refs select the Rust toolchains. Change them together by hand.
     ignore:
       - dependency-name: "dtolnay/rust-toolchain"

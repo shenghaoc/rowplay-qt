@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Bake Qt IBL, retaining every roughness level at a bounded face resolution."""
+"""Bakes the Qt IBL probe and keeps each roughness level at a smaller face size."""
 
 import os
 from pathlib import Path
@@ -19,19 +19,19 @@ def compact_ktx(source, output):
     if (endian, typ, size, fmt, internal, base, width, height, depth, arrays, faces, levels) != (
             0x04030201, 0x140B, 2, 0x1908, 0x881A, 0x1908, 512, 512, 0, 0, 6, 6):
         raise ValueError(f"unexpected Qt IBL layout: {header}")
-    # Qt 6.11.2 qssgiblbaker.cpp writes this exact version-1 marker.
-    # The runtime uses its presence to bypass online IBL baking. A changed
-    # baker contract must be reviewed, not copied into an apparently valid KTX.
+    # qssgiblbaker.cpp of Qt 6.11.2 writes this version-1 marker. The
+    # runtime skips the online IBL bake if the marker is there. If the baker
+    # contract changes, examine the change before you accept the marker.
     expected_metadata = struct.pack("<I", 23) + b"QT_IBL_BAKER_VERSION\x001\x00\x00"
     if metadata != len(expected_metadata) or data[64:64 + metadata] != expected_metadata:
         raise ValueError("unexpected Qt IBL baker metadata")
     expected_size = 64 + metadata + sum(4 + 6 * (512 >> level) ** 2 * 8 for level in range(6))
     if len(data) != expected_size:
         raise ValueError("unexpected Qt IBL payload length")
-    # RGBA16F rows and every face at both resolutions are multiples of four:
-    # KTX1 cubePadding and mipPadding are zero. imageSize is PER FACE.
-    # Do not discard top levels: their indices encode roughness, not just size.
-    # Box-reduce each independently, including the final diffuse level.
+    # RGBA16F rows and each face at the two resolutions are multiples of 4,
+    # thus KTX1 cubePadding and mipPadding are zero. imageSize is for one
+    # face. Keep all levels: a level index gives the roughness, not only the
+    # size. Box-reduce each level, the last diffuse level included.
     header[6] = header[7] = 128
     result = bytearray(magic + struct.pack("<13I", *header) + data[64:64 + metadata])
     offset = 64 + metadata

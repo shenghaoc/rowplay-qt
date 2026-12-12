@@ -1,36 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Export and validate the rowing environment (Blender Phase 3).
+"""Exports and examines the rowing environment.
 
-The environment is a modelled asset under ADR 0016's source rule: the reviewed
-`assets/replay/authored/rowing-environment.blend` is its source of truth. This
-script does not model anything. It opens that file, checks it against the
-contract below, and writes two runtime outputs:
+The source is `assets/replay/authored/rowing-environment.blend` (ADR 0016).
+This script models nothing. `validate` compares the source with its contract.
+Then the script writes two runtime outputs:
 
 - `rowing-environment.glb`: the terrain, the far bank, the woodland masses
-  and the vegetation variants, one mesh each, with vertex colours and no materials (the scene's
-  materials are declared in `RowingEnvironment.qml`);
-- `instances/vegetation-<variant>.xml`: one Qt instance table per variant
-  (`FileInstancing`'s XML), one instance per line, sorted by tier, so each
-  tier is a prefix of its variant's table.
+  and the vegetation variants, one mesh each, with vertex colours and no
+  materials (`RowingEnvironment.qml` declares the materials).
+- `instances/vegetation-<variant>.xml`: one Qt instance table for each
+  variant, sorted by tier, thus each tier is a prefix of it.
 
-The contract of the source file:
-
-- a collection `rowplay-environment` holding `land`, `vegetation-variants`
-  and one collection per quality tier, `vegetation-low` to `vegetation-ultra`;
-- `land`: exactly `environment:row:terrain`, `environment:row:far-bank` and
-  `environment:row:woodland` (the continuous canopy behind the woodland edges);
-- `vegetation-variants`: exactly the names in VARIANTS;
-- every mesh named like its object, unparented, with an identity world
-  transform (the exporter writes it onto the node, and balsam's mesh files,
-  all the scene reads, drop it), a point colour attribute `Col` and no
-  modifiers;
-- every instance a linked duplicate of one variant, turned about +Z only,
-  scaled uniformly, tinted by its object colour, in exactly one tier, and
-  where its own transform channels put it (the placements are read from
-  those, so a parent, constraint or delta transform must not move it).
-
-Blender axes are converted to glTF / Qt axes: (x, y, z) -> (x, z, -y), and a
-turn about Blender +Z is the same turn about Qt +Y.
+Each mesh has an identity transform, because the balsam mesh files do not
+keep a node transform. Only the transform channels of an instance set its
+position: a parent, a constraint or a delta transform must not move it. The
+export converts Blender axes to glTF / Qt axes: (x, y, z) -> (x, z, -y).
 """
 
 import hashlib
@@ -52,8 +36,8 @@ TIERS = ("low", "medium", "high", "ultra")
 PREFIX = "environment:row:"
 VENUE_PREFIX = "environment:rower:"
 
-# Budgets (docs/blender-audit.md, "Phase 3"). Triangles are counted as drawn:
-# a variant's triangles once per instance shown at that tier.
+# Budgets (docs/assets.md). Triangles are counted as drawn: the triangles of
+# a variant count one time for each instance shown at that tier.
 BUDGET = {
     "terrain": 16_000,
     "far-bank": 8_000,
@@ -62,21 +46,19 @@ BUDGET = {
     "instances": {"low": 100, "medium": 200, "high": 300, "ultra": 400},
     "drawn": {"low": 60_000, "medium": 90_000, "high": 120_000, "ultra": 150_000},
 }
-# The water ring the environment must stay out of: the outer buoy ring is at
-# 33.3 m (instances/course.xml) and the oar blades reach about 33 m on the
-# live lane.
-# The quay meets the launch pontoon's gangway, at 36.27 m.
+# The water ring where the environment must not be. The outer buoy ring is
+# at 33.3 m (instances/course.xml), and the oar blades extend to
+# approximately 33 m on the live lane.
+# The quay touches the gangway of the launch pontoon, at 36.27 m.
 SHORE_MIN = 36.2
-# The island at the course's centre (Blender Phase 4, the dressing): its
-# lawn may carry plants, its beach and skirt may not, and nothing else stands
-# inside the basin.
+# The island at the centre of the course (a part of the dressing). Its lawn
+# can have plants. Its beach and skirt cannot. No other object stands in the
+# basin.
 ISLAND_LAWN = 12.4
 ISLAND_RADIUS = 16.5
-# The course dressing's structures (Blender Phase 4) read from its GLB's
-# node extras as annular sectors (radius and loop angle ranges), which fit the
-# compact buildings, the radial bridge and the curved boardwalk alike;
-# nothing is planted inside them. The dressing's own export checks that they
-# stand on this terrain.
+# The structures of the course dressing, read from the node extras of its
+# GLB as annular sectors (ranges of radius and loop angle). No plant is in a
+# sector.
 DRESSING = "authored/rowing-dressing.glb"
 
 
@@ -85,7 +67,7 @@ class ContractError(ValueError):
 
 
 def _srgb(linear):
-    """Blender's object colour is scene-linear; QML colour strings are sRGB."""
+    """Converts an object colour of Blender (scene-linear) to sRGB for a QML colour string."""
     if linear <= 0.0031308:
         return 12.92 * linear
     return 1.055 * linear ** (1 / 2.4) - 0.055
@@ -97,7 +79,7 @@ def _triangles(obj):
 
 
 def _is_identity(obj):
-    """The world matrix covers delta transforms, constraints and every rotation mode."""
+    """The world matrix includes delta transforms, constraints and each rotation mode."""
     m = obj.matrix_world
     return all(abs(m[i][j] - (1.0 if i == j else 0.0)) < 1e-6 for i in range(4) for j in range(4))
 
@@ -118,12 +100,12 @@ def _check_mesh(obj, problems):
 
 
 def _dressing_footprints(assets):
-    """{structure: (r_min, r_max, a_min, a_max)} from the dressing GLB's node
-    extras (`export_dressing.py`).
+    """Returns {structure: (r_min, r_max, a_min, a_max)} from the node extras
+    of the dressing GLB (`export_dressing.py`).
 
-    Radii in metres from the basin centre, angles in degrees round the loop
-    (atan2(x, z), as the course places the boat); a footprint past 360
-    degrees straddles the loop's 0."""
+    The radii are in metres from the basin centre. The angles are in degrees
+    about the loop (atan2(x, z), as the course places the boat). A footprint
+    that goes above 360 degrees goes across the 0 of the loop."""
     data = (assets / DRESSING).read_bytes()
     size = struct.unpack_from("<I", data, 12)[0]
     found = {}
@@ -153,11 +135,11 @@ def _inside(footprint, x, z, margin):
 
 
 def _distance_to_axis(polygon):
-    """Horizontal distance from the basin centre to a convex polygon of (x, y)."""
+    """Returns the horizontal distance from the basin centre to a convex polygon of (x, y)."""
     edges = list(zip(polygon, polygon[1:] + polygon[:1]))
     crosses = [p[0] * q[1] - q[0] * p[1] for p, q in edges]
-    # Twice the signed area: a polygon collapsed to a point or a segment
-    # cannot contain the centre, whatever the signs say.
+    # Two times the signed area. A polygon that is a point or a segment
+    # cannot contain the centre, and the signs do not show that.
     if abs(sum(crosses)) > 1e-12 and (min(crosses) >= 0.0 or max(crosses) <= 0.0):
         return 0.0
 
@@ -171,12 +153,12 @@ def _distance_to_axis(polygon):
 
 
 def _above_water_within(triangle, radius):
-    """Whether any point of a land triangle ((x, y, z) in Blender axes) is at
-    or above the water, z >= 0, closer than `radius` to the basin centre.
+    """Returns true if a point of a land triangle ((x, y, z) in Blender axes)
+    is at or above the water, z >= 0, and nearer than `radius` to the basin
+    centre.
 
-    The triangle is flat, so its part at or above the water is the triangle
-    clipped by z >= 0, a convex polygon. Vertices alone miss an edge that
-    surfaces between a sunken vertex inside the radius and a dry one outside."""
+    The test clips the triangle by z >= 0. A test of the vertices only does
+    not find an edge that comes out of the water between two vertices."""
     clipped = []
     for a, b in zip(triangle, triangle[1:] + triangle[:1]):
         if a[2] >= 0.0:
@@ -188,14 +170,12 @@ def _above_water_within(triangle, radius):
 
 
 def _terrain_height(bvh, x, z):
-    """Height of the terrain under the Qt point (x, z), by a downward ray."""
     hit = bvh.ray_cast(Vector((x, -z, 500.0)), Vector((0.0, 0.0, -1.0)))
     return None if hit[0] is None else hit[0].z
 
 
 def validate(assets):
-    """Check the open file against the contract; return the export plan."""
-    # World matrices as the file now stands: deltas and constraints included.
+    # The world matrices of the file, with deltas and constraints included.
     bpy.context.view_layer.update()
     problems = []
     root = bpy.data.collections.get("rowplay-environment")
@@ -213,7 +193,7 @@ def validate(assets):
         problems.append(f"vegetation-variants holds {sorted(variants)}")
     for obj in [*land.values(), *variants.values()]:
         _check_mesh(obj, problems)
-    # A part that is not a mesh is already a problem; it has no triangles to count.
+    # A part that is not a mesh is a problem and has no triangles to count.
     triangles = {name: _triangles(obj) for name, obj in [*land.items(), *variants.items()]
                  if obj.type == "MESH"}
     for name, count in triangles.items():
@@ -224,8 +204,8 @@ def validate(assets):
     if problems:
         raise ContractError("; ".join(problems))
 
-    # The waterline: no land at or above the water inside SHORE_MIN, anywhere
-    # on its surface (the loop triangles were computed with the counts).
+    # The waterline: no land at or above the water in SHORE_MIN, at each
+    # point of its surface (the loop triangles come from the counts above).
     for name in LAND:
         vertices = land[name].data.vertices
         wet = sum(1 for tri in land[name].data.loop_triangles
@@ -278,9 +258,9 @@ def validate(assets):
                 "yaw": round(yaw, 3), "scale": round(s.x, 4),
                 "color": "#" + "".join(f"{round(_srgb(c) * 255):02x}" for c in colour[:3]),
             }
-            # What is written must be where Blender shows the object, to 1 mm:
-            # a delta transform or a constraint moves it without touching the
-            # channels read above.
+            # The written position must be the position that Blender shows,
+            # to 1 mm. A delta transform or a constraint moves the object
+            # with no change to the channels read above.
             px, py, pz = entry["position"]
             written = Matrix.LocRotScale(Vector((px, -pz, py)), Euler((0.0, 0.0, math.radians(entry["yaw"]))),
                                          Vector((entry["scale"],) * 3))
@@ -312,7 +292,7 @@ def validate(assets):
 
 
 def export(glb, plan):
-    """One mesh per land part and variant; no materials, no instances."""
+    """Writes one mesh for each land part and variant, with no materials and no instances."""
     scene = bpy.context.scene
     staging = bpy.data.collections.new("export")
     scene.collection.children.link(staging)
@@ -336,7 +316,6 @@ def export(glb, plan):
 
 
 def write_tables(output, instances):
-    """One instance table per variant, its instances sorted by tier."""
     tables = output / "instances"
     tables.mkdir(exist_ok=True)
     for variant in VARIANTS:
@@ -345,9 +324,10 @@ def write_tables(output, instances):
 
 
 def build(source, output):
-    """Open the source, validate it, write the GLB and the instance tables.
+    """Opens the source, examines it, and writes the GLB and the instance tables.
 
-    Returns the manifest's `environment` section."""
+    Returns the `environment` section of the manifest."""
+
     assets = Path(source).resolve().parents[1]
     bpy.ops.wm.open_mainfile(filepath=str(source))
     plan = validate(assets)

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Pinned so CI and local builds see the same clippy/rustfmt. Bump deliberately,
-# in its own PR (see docs/ci-and-releases.md).
+# The pin gives CI and local builds the same clippy and rustfmt. It is also
+# the MSRV. Change it, `rust-version` in Cargo.toml and the
+# `dtolnay/rust-toolchain` refs together, in a pull request of their own
+# (docs/ci-and-releases.md).
 [toolchain]
 channel = "1.100.1"
 components = ["rustfmt", "clippy"]
