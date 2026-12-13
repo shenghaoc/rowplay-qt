@@ -253,6 +253,9 @@ Item {
 
         readonly property var ts: Replay.tierSettings
         readonly property int msaa: ts ? ts.msaaSamples : 4
+        // The clock of the reed sway, in seconds. It advances only during
+        // playback and stops when reduce motion is on.
+        property real windTime: 0
 
         // Quick 3D collects the shader and pipeline totals of the trace, and
         // the vertex counts of the gate, only with the extended data on.
@@ -386,6 +389,7 @@ Item {
         RowingEnvironment {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
             tier: Replay.effectiveQuality
+            windTime: scene.windTime
         }
         // The course dressing. It replaces the structures and the island of the
         // baked venue (`walkVenue`).
@@ -657,6 +661,8 @@ Item {
             onTriggered: {
                 Replay.tick(frameTime)
                 if (Replay.playing) {
+                    if (!Replay.reduceMotion)
+                        scene.windTime += frameTime
                     // The governor gets the cost of the Quick 3D render pass
                     // during playback only.
                     Replay.sampleRenderTime(scene.renderStats.frameTime)

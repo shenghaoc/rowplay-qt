@@ -94,12 +94,12 @@
       "sha256": "1db54b88f43929f37794e0e928dd95e62b79cccd6e8529507b4f7a02c16147ca"
     },
     "rowing-environment.blend": {
-      "bytes": 2300785,
-      "sha256": "e90cdb5c6ff26d98fdfb4ef30cd753c0c566d6802bac341047cf9e94c7476d1f"
+      "bytes": 2308297,
+      "sha256": "f2817252ec89b347fac2029eeaadb858421682aca6ebe8cc86407138f430df44"
     },
     "rowing-environment.glb": {
-      "bytes": 609748,
-      "sha256": "ea8509f3bed3b96d4ff7078e8cd663552a77882f7a644f528d3aa39229b875c4"
+      "bytes": 616016,
+      "sha256": "4cf0fd1ff6d1073743218a0cb53c81a1b238584305144cb3ea9efce786c62142"
     },
     "rowing-shell.glb": {
       "bytes": 925096,
@@ -194,7 +194,7 @@
   },
   "environment": {
     "source": "rowing-environment.blend",
-    "sourceSha256": "e90cdb5c6ff26d98fdfb4ef30cd753c0c566d6802bac341047cf9e94c7476d1f",
+    "sourceSha256": "f2817252ec89b347fac2029eeaadb858421682aca6ebe8cc86407138f430df44",
     "blender": "5.3.0",
     "triangles": {
       "terrain": 13350,
@@ -462,7 +462,7 @@
   },
   "impostors": {
     "source": "rowing-environment.blend",
-    "sourceSha256": "e90cdb5c6ff26d98fdfb4ef30cd753c0c566d6802bac341047cf9e94c7476d1f",
+    "sourceSha256": "f2817252ec89b347fac2029eeaadb858421682aca6ebe8cc86407138f430df44",
     "blender": "5.3.0",
     "seed": 20261210,
     "pixelsPerMetre": 16,

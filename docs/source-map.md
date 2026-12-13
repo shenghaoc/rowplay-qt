@@ -333,6 +333,7 @@ in the Rust column shows that the port follows Studio.
 | Shadow roles | Flags on some meshes | — | `venue_shadow_flags`, `setShadowRoles` | A Qt `Model` casts and receives by default. |
 | Camera | Near 0.1, far 500, QA cameras | Own camera | Web chase camera. Far 1000 (`camera::CLIP_FAR`). No QA cameras. | The QA cameras are for the web capture harness only. |
 | Rowing land and plants | Flat banks, ridge bands | Own port | `rowing-environment.glb`, instance tables, tree cards for the far bank | ADR 0016. |
+| Reed wind | — | — | The `wind` shape key of the reeds, a morph target. Four instanced groups with their own weight (`write_reed_groups`, `RowingEnvironment.qml`). | The clock stops while the replay is paused and when reduce motion is on. Not a `CustomMaterial` (docs/qt-bridges-notes.md). |
 | Rowing structures | Venue builder | Own port | `rowing-dressing.glb`, numbered boards, start jetty on the finish line | ADR 0016. The web zones and angles stay. |
 | Rowing water | Flat surface, painted overlays | — | Fixed normal map. From Medium up, a mirror view and a dark body. Wet bank band. | ADR 0016. No scroll and no speed term. |
 | Cockpit water | — | — | `RowingWater.qml` leaves the cockpits open. `RowingWaterWell.qml` is below the rival's keel. | No water surface in the hull. |

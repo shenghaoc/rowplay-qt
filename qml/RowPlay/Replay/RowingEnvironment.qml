@@ -11,6 +11,19 @@ import RowPlay.ReplayAssets
 Node {
     id: environment
     required property int tier
+    // The playback clock of the reed sway, in seconds.
+    property real windTime: 0
+    // The morph weight of the wind pose of each reed group (build.rs). Each
+    // group has its own period and phase, thus the bank does not move in
+    // lockstep. A slow wave and a fast flutter give a gust. The weight stays
+    // between -0.1 and 1.0, thus the reeds lean downwind.
+    readonly property list<real> reedWind: [
+        gust(3.7, 0.0), gust(4.3, 2.1), gust(3.3, 4.0), gust(4.9, 1.1)
+    ]
+    function gust(period, phase) {
+        const a = 2 * Math.PI * windTime / period + phase
+        return 0.45 + 0.35 * Math.sin(a) + 0.2 * Math.sin(2.7 * a + 1.3)
+    }
 
     RowingLandMaterial { id: landMaterial }
     PrincipledMaterial {
@@ -73,6 +86,7 @@ Node {
         far: farMaterial
         canopy: canopyMaterial
         reeds: reedMaterial
+        reedWind: environment.reedWind
         cards: [broadleafACard, broadleafBCard, coniferCard]
     }
 }
