@@ -35,6 +35,8 @@
         <file>RowPlay/Replay/RowingStyle.qml</file>
         <file>RowPlay/Replay/RowingSky.qml</file>
         <file>RowPlay/Replay/rowing-sky.frag</file>
+        <file>RowPlay/Replay/SkiSky.qml</file>
+        <file>RowPlay/Replay/ski-sky.frag</file>
         <file>RowPlay/Replay/RowingWater.qml</file>
         <file>RowPlay/Replay/rowing-water.frag</file>
         <file>RowPlay/Replay/RowingWaterWell.qml</file>

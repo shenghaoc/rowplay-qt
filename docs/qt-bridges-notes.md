@@ -487,7 +487,7 @@ nothing visible, and the spokes of the BikeErg flicker slightly more.
   has its own instance.
 - A change to a `ProceduralSkyTextureData` does not update a light probe
   that Qt rendered before. A new `textureData` object does. The replay uses
-  baked KTX probes for the SkiErg and the BikeErg (ADR 0016).
+  baked KTX probes for the BikeErg (ADR 0016).
 - Qt's HDR baker writes a six-face RGBA16F KTX1 file of approximately
   16 MiB. `tools/blender/probes.py` reduces it to a 128-square top level.
 - Depth fog is `pow(smoothstep(near, far, distance), curve) * density`. Qt

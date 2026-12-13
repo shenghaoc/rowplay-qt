@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The baked SkiErg and BikeErg skies must agree with the palette of this
+//! The baked BikeErg skies must agree with the palette of this
 //! crate (ADR 0016). `tools/blender/build_all.py` records the sky inputs
 //! in the `MANIFEST.json` of the authored pack. If this test fails,
 //! generate the skies again with `cargo xtask blender sport-skies`
@@ -24,23 +24,15 @@ fn the_baked_sport_skies_match_the_palette() {
         .expect("sportSkies.skies");
     let mut seen = Vec::new();
     for (name, sky) in skies {
-        let sport = match sky["sport"].as_str() {
-            Some("ski") => Sport::Skierg,
-            Some("bike") => Sport::Bike,
-            other => panic!("{name}: unexpected sport {other:?}"),
-        };
+        assert_eq!(sky["sport"].as_str(), Some("bike"), "{name} sport");
+        let sport = Sport::Bike;
         let dark = match sky["scheme"].as_str() {
             Some("light") => false,
             Some("dark") => true,
             other => panic!("{name}: unexpected scheme {other:?}"),
         };
-        let tag = if sport == Sport::Skierg {
-            "ski"
-        } else {
-            "bike"
-        };
         let scheme = if dark { "dark" } else { "light" };
-        assert_eq!(name, &format!("sky-{tag}-{scheme}"), "file name");
+        assert_eq!(name, &format!("sky-bike-{scheme}"), "file name");
         let colors = palette::sky_palette(sport, dark);
         assert_eq!(sky["skyTop"].as_str(), Some(colors.zenith), "{name} skyTop");
         assert_eq!(
@@ -69,12 +61,7 @@ fn the_baked_sport_skies_match_the_palette() {
     seen.sort();
     assert_eq!(
         seen,
-        [
-            "sky-bike-dark",
-            "sky-bike-light",
-            "sky-ski-dark",
-            "sky-ski-light"
-        ],
-        "one baked sky per sport and scheme besides the rower's"
+        ["sky-bike-dark", "sky-bike-light"],
+        "one baked BikeErg sky per scheme"
     );
 }

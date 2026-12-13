@@ -139,12 +139,12 @@ furniture has no shadows.
 | File | Contents |
 | --- | --- |
 | `water-normal.png` | A periodic normal map, 512 px square, for an 8 m tile. It has 360 wave components from 6 cm to 2.8 m and an RMS slope of 0.11 |
-| `sky-ski-light.hdr`, `sky-ski-dark.hdr`, `sky-bike-light.hdr`, `sky-bike-dark.hdr` | Linear radiance, 1024 x 512 px, from the procedural-sky formula of Qt |
-| The four `.ktx` files with the same names | Light probes that Qt prefilters from the HDR files. Each face is 128 px square, with six levels |
+| `sky-bike-light.hdr`, `sky-bike-dark.hdr` | Linear radiance, 1024 x 512 px, from the procedural-sky formula of Qt |
+| The two `.ktx` files with the same names | Light probes that Qt prefilters from the HDR files. Each face is 128 px square, with six levels |
 | The three `impostor-*.png` files | The tree-line cards (above), 8-bit RGBA |
 
-Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag`. It has
-no file.
+Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag` and the
+SkiErg sky from `qml/RowPlay/Replay/ski-sky.frag`. They have no file.
 
 ### Sources and instance tables
 

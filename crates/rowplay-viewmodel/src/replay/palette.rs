@@ -17,9 +17,10 @@ fn canvas(dark: bool) -> &'static rowplay_core::replay::theme::CanvasColors {
 
 /// The four sky inputs. The scene uses no external HDRI (ADR 0004).
 ///
-/// The SkiErg and BikeErg skies are bakes of the Qt procedural sky from
-/// these inputs (ADR 0016). `tests/baked_sky_inputs.rs` compares them with
-/// the copy in `tools/blender/sport_skies.py`.
+/// The BikeErg sky is a bake of the Qt procedural sky from these inputs
+/// (ADR 0016). `tests/baked_sky_inputs.rs` compares them with the copy in
+/// `tools/blender/sport_skies.py`. The SkiErg sky (`ski-sky.frag`) draws
+/// the same formula from them at run time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SkyPalette {
     /// The `skyTopColor` of the generator.
@@ -46,6 +47,19 @@ pub fn sky_palette(sport: Sport, dark: bool) -> SkyPalette {
         ground: venue.ground_mid,
         sun: venue.sun,
     }
+}
+
+/// Returns the sky inputs as JSON for the SkyMaterial of the SkiErg
+/// (`SkiSky.qml`): `zenith`, `horizon`, `ground` and `sun`.
+#[must_use]
+pub fn sky_colors(sport: Sport, dark: bool) -> serde_json::Value {
+    let sky = sky_palette(sport, dark);
+    serde_json::json!({
+        "zenith": sky.zenith,
+        "horizon": sky.horizon,
+        "ground": sky.ground,
+        "sun": sky.sun,
+    })
 }
 
 /// Returns the tint of the ground plane (`ground_top` of the venue).
@@ -146,7 +160,7 @@ pub const SHADOW_TARGET_HEIGHT: f32 = 0.55;
 
 /// Returns the elevation of the sun above the horizon in degrees:
 /// `asin(y / |offset|)` of [`sun_offset`]. It is the `sunLatitude` of the
-/// baked SkiErg and BikeErg skies.
+/// baked BikeErg skies.
 ///
 /// The angles are f32 constants. Do not calculate them at runtime: `asinf`
 /// and `atan2f` give results 1 ULP apart on Windows (MSVC) and Linux
@@ -162,8 +176,8 @@ pub fn sun_elevation_degrees(sport: Sport) -> f32 {
 }
 
 /// Returns the azimuth of the sun in degrees: `atan2(-x, -z)` of
-/// [`sun_offset`]. It is the `sunLongitude` of the baked SkiErg and BikeErg
-/// skies, and a constant, as in [`sun_elevation_degrees`].
+/// [`sun_offset`]. It is the `sunLongitude` of the baked BikeErg skies, and
+/// a constant, as in [`sun_elevation_degrees`].
 ///
 /// The Qt generator (`proceduralskytexturedata.cpp`) starts the sun at
 /// `(0, 0, -1)`, tilts it by the latitude about X and then turns it by the
@@ -219,6 +233,19 @@ mod tests {
     fn the_foam_is_the_webs() {
         assert_eq!(foam(false), "#ffffff");
         assert_eq!(foam(true), "#bcd3dd");
+    }
+
+    #[test]
+    fn the_ski_sky_colours_are_the_palette() {
+        for dark in [false, true] {
+            let sky = sky_palette(Sport::Skierg, dark);
+            let json = sky_colors(Sport::Skierg, dark);
+            assert_eq!(json["zenith"], sky.zenith);
+            assert_eq!(json["horizon"], sky.horizon);
+            assert_eq!(json["ground"], sky.ground);
+            assert_eq!(json["sun"], sky.sun);
+        }
+        assert_eq!(sky_colors(Sport::Skierg, false)["horizon"], "#dcecf5");
     }
 
     #[test]

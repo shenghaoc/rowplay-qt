@@ -16,7 +16,7 @@ This ADR supersedes only that restriction of ADR 0004. Downloaded, imported
 and scanned HDRIs stay prohibited, whatever their licence.
 
 - A procedural asset has a reviewed, seeded script as its source and no
-  `.blend` file. The baked skies, the water normals, the course buoy, the
+  `.blend` file. The baked BikeErg skies, the water normals, the course buoy, the
   far-bank cards, the shell and the oars are procedural.
 - A modelled asset has a reviewed `.blend` source in the repository. A
   deterministic script exports it and does the budget and contract checks.
@@ -30,9 +30,10 @@ and scanned HDRIs stay prohibited, whatever their licence.
   MIT. The source type does not change the licence.
 - The generation, export and validation scripts are GPL-3.0-or-later. A
   GPL script does not make its output GPL.
-- `tools/blender/sport_skies.py` is GPL-3.0-only, with the copyright
-  notice of Qt. It follows `proceduralskytexturedata.cpp`, which Qt
-  licenses as `LicenseRef-Qt-Commercial OR GPL-3.0-only`. Its skies are
+- `tools/blender/sport_skies.py` and `qml/RowPlay/Replay/ski-sky.frag`
+  are GPL-3.0-only, with the copyright notice of Qt. They follow
+  `proceduralskytexturedata.cpp`, which Qt licenses as
+  `LicenseRef-Qt-Commercial OR GPL-3.0-only`. The skies of the script are
   MIT, because they contain radiance and no Qt code.
 
 ### Lighting and skies
@@ -44,10 +45,30 @@ and scanned HDRIs stay prohibited, whatever their licence.
   `rowing-sky.frag`. The sky is a function of the direction only. Qt
   renders it into a 512 px cube, which is the background and the source of
   the image-based lighting.
-- The fog has the horizon colour of the sky. It starts at 10 m and gets
-  its full density at 700 m.
-- The SkiErg and the BikeErg load one of four committed probes with 128 px
-  faces. `sport_skies.py` computes them with the formula of the Qt 6.11.3
+- Qt draws the SkiErg sky: `SkiSky.qml`, a `SkyMaterial` with
+  `ski-sky.frag`. It is a clear winter sky with the gradient, the sun disc
+  and the glow of the Qt procedural sky, from `palette::sky_colors`, and
+  scattered cloud. The sky is a function of the direction only. Qt renders
+  it into a 512 px cube, which is the background and the source of the
+  image-based lighting.
+- The clouds light the scene. Thus they cover approximately an eighth of
+  the sky between 3° and 35° elevation, and the sky overhead and within
+  30° of the sun stays clear. Against the clear sky, this cover changes
+  the light on the snow and the athlete by 1.5 % to 4 % in the light scheme
+  and by less than 1 % in the dark scheme.
+- The sun of `ski-sky.frag` has the direction of the key light: the scene
+  gives `sunOffset` minus the light target to the sky and the light.
+- The horizon of the SkiErg is the terrain of `ski-environment.blend`,
+  from 93 m to 180 m from the centre of the course, and the snow plane,
+  which goes past the far clip plane (1,000 m).
+- The fog has the horizon colour of the sky, and the same values at each
+  tier. Rowing: it starts at 10 m and gets a density of 0.75 at 700 m.
+  SkiErg: it starts at 70 m, beyond the far side of the course, and gets
+  its full density at 220 m. The track, the gates and the athlete stay
+  clear. The terrain is 62 m to 211 m from the chase camera, thus it fades,
+  and the snow merges into the horizon of the sky.
+- The BikeErg loads one of two committed probes with 128 px faces.
+  `sport_skies.py` computes them with the formula of the Qt 6.11.3
   generator, from `palette::sky_palette`, `sun_elevation_degrees` and
   `sun_azimuth_degrees`. balsam prefilters them and keeps all roughness
   levels.

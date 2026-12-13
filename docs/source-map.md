@@ -168,7 +168,8 @@ equivalent.
 | `tools/blender/skierg_stroke.py` | `SKI_HEAD_GAZE_COUNTER_TILT` only | — | Published double poling data. |
 | `assets/replay/authored/rowing-shell.glb`, `tools/blender/shell.py` | V3 names and roles, `rowRig.ts` grip | — | |
 | `assets/replay/authored/ski-pole.glb`, `tools/blender/ski_pole.py` | V3 pole leaves, `renderer3dSkiAvatar.ts` fit | — | |
-| `tools/blender/sport_skies.py` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | Baked SkiErg and BikeErg skies. |
+| `tools/blender/sport_skies.py` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | Baked BikeErg skies. |
+| `qml/RowPlay/Replay/SkiSky.qml`, `qml/RowPlay/Replay/ski-sky.frag` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | SkiErg sky. The web has no clouds. |
 | `tools/blender/export_environment.py`, `tools/blender/export_dressing.py`, `tools/blender/impostors.py`, `tools/blender/water.py` | zones and angles of the venue builder | — | Rowing venue (ADR 0016). |
 | `tools/blender/export_ski_environment.py`, `qml/RowPlay/Replay/SkiEnvironment.qml` | sectors of the hills and the snowbanks of the venue builder | — | SkiErg terrain and snowdrifts (ADR 0016). |
 
@@ -328,8 +329,9 @@ in the Rust column shows that the port follows Studio.
 | Equipment copies | `clone()` or `InstancedMesh` | One model each | Two `Rigs` components, primary and mirror | A JS-assigned `InstanceList` did not render there. |
 | Leaf transforms | JS or shader | Swift | Rust packs them into the frame | All replay maths is in Rust. |
 | Frame | One property write for each channel | JSON `ReplayFrame` | One `Vec<f32>` of 241 floats | One bridge call for each frame. |
-| Light rig | Hemisphere, key, fills, rim | Sun and fill | Key light and the sky probe | The probe gives the ambient light (ADR 0004). |
-| Sky | Vertex colours changed in place | — | SkiErg, BikeErg: four baked KTX probes. Rowing: `RowingSky.qml`. | ADR 0016. A procedural sky cost a prefilter at each change. |
+| Light rig | Hemisphere, key, fills, rim | Sun and fill | Key light and the sky | The sky gives the ambient light (ADR 0004). |
+| Sky | Vertex colours changed in place | — | Rowing: `RowingSky.qml`. SkiErg: `SkiSky.qml`, with the sun in the direction of the key light. BikeErg: two baked KTX probes. | ADR 0016. `ProceduralSkyTextureData` costs a prefilter on the CPU at each change. A `SkyMaterial` filters on the GPU. |
+| Fog | `THREE.Fog` from the venue contract (`fog`, `fogNear`, `fogFar`) | — | Qt depth `Fog` in the horizon colour of the sky. Rowing: 10 m to 700 m. SkiErg: 70 m to 220 m, at each tier. | ADR 0016. The SkiErg fog of the web (74 m to 205 m) has its own colour. |
 | Sun angles | — | — | Pinned f32 constants in `palette.rs` | `atan2f` differs by one ULP between platforms. |
 | Shadows | Orthographic envelopes, normal bias | — | Three cascades (two splits) to 60 m, bias 0.05, 32-bit map, PCF16 | Qt defaults assume a scene 100 times larger. |
 | Shadow roles | Flags on some meshes | — | `venue_shadow_flags`, `setShadowRoles` | A Qt `Model` casts and receives by default. |

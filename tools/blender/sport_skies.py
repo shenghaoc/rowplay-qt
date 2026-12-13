@@ -8,11 +8,11 @@
 # it is GPL-3.0-only, where the repository's other tooling is
 # GPL-3.0-or-later (ADR 0016). The skies it computes hold no Qt code and are
 # MIT (ASSET_PROVENANCE.md).
-"""The SkiErg and BikeErg skies: the procedural sky of Qt, baked.
+"""The BikeErg skies: the procedural sky of Qt, baked.
 
 The inputs of these skies are constants of the sport and the colour scheme,
 and a prefilter at run time takes approximately 14 s with llvmpipe. Thus this
-script generates the four skies one time (ADR 0016): an equirectangular HDR
+script generates the two skies one time (ADR 0016): an equirectangular HDR
 written through the image API of Blender, prefiltered by the balsam of Qt and
 compacted by `probes.compact_ktx`.
 
@@ -55,12 +55,6 @@ WIDTH, HEIGHT = 1024, 512
 # The inputs for each sport and scheme. groundHorizonColor and
 # groundBottomColor are the ground of the palette.
 SKIES = (
-    {"name": "sky-ski-light", "sport": "ski", "scheme": "light",
-     "skyTop": "#357db3", "skyHorizon": "#dcecf5", "ground": "#d5e4ee", "sun": "#fff5cf",
-     "sunLatitude": "56.025715", "sunLongitude": "-122.00538"},
-    {"name": "sky-ski-dark", "sport": "ski", "scheme": "dark",
-     "skyTop": "#061522", "skyHorizon": "#28516a", "ground": "#9fbfd0", "sun": "#e8d5a1",
-     "sunLatitude": "56.025715", "sunLongitude": "-122.00538"},
     {"name": "sky-bike-light", "sport": "bike", "scheme": "light",
      "skyTop": "#edf3f4", "skyHorizon": "#cbd8da", "ground": "#c99b68", "sun": "#fff7d8",
      "sunLatitude": "52.009274", "sunLongitude": "-50.19443"},

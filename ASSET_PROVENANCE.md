@@ -35,10 +35,6 @@ GPL-3.0-only, because it follows the GPL-3.0-only sky generator of Qt.
 
 | Asset | Licence | Kind | Made from | Tooling |
 | --- | --- | --- | --- | --- |
-| `assets/replay/authored/sky-ski-light.hdr` | MIT | source radiance | Qt's procedural sky formula, the web's SkiErg light sky palette and sun offset (inputs below) | `sport_skies.py`, `build_all.py` |
-| `assets/replay/authored/sky-ski-light.ktx` | MIT | runtime probe (derived) | `sky-ski-light.hdr`, prefiltered by Qt 6.11.3 balsam | `build_all.py`, `probes.py` |
-| `assets/replay/authored/sky-ski-dark.hdr` | MIT | source radiance | Qt's procedural sky formula, the web's SkiErg dark sky palette and sun offset (inputs below) | `sport_skies.py`, `build_all.py` |
-| `assets/replay/authored/sky-ski-dark.ktx` | MIT | runtime probe (derived) | `sky-ski-dark.hdr`, prefiltered by Qt 6.11.3 balsam | `build_all.py`, `probes.py` |
 | `assets/replay/authored/sky-bike-light.hdr` | MIT | source radiance | Qt's procedural sky formula, the web's BikeErg light sky palette and sun offset (inputs below) | `sport_skies.py`, `build_all.py` |
 | `assets/replay/authored/sky-bike-light.ktx` | MIT | runtime probe (derived) | `sky-bike-light.hdr`, prefiltered by Qt 6.11.3 balsam | `build_all.py`, `probes.py` |
 | `assets/replay/authored/sky-bike-dark.hdr` | MIT | source radiance | Qt's procedural sky formula, the web's BikeErg dark sky palette and sun offset (inputs below) | `sport_skies.py`, `build_all.py` |

@@ -81,6 +81,7 @@ pub(crate) struct ReplayBackend {
     sport_index: i64,
     scheme_dark: bool,
     sky_sun: String,
+    sky_colors: serde_json::Value,
     ground_color: String,
     track_colors: serde_json::Value,
     snow_colors: serde_json::Value,
@@ -292,6 +293,7 @@ impl Default for ReplayBackend {
             sport_index: 0,
             scheme_dark: false,
             sky_sun: String::new(),
+            sky_colors: serde_json::Value::Null,
             ground_color: String::new(),
             track_colors: serde_json::Value::Null,
             snow_colors: serde_json::Value::Null,
@@ -554,6 +556,8 @@ impl ReplayBackend {
     qproperty!("schemeDark", Member = scheme_dark, Notify = replay_changed);
     // The colour of the SkiErg and BikeErg key light.
     qproperty!("skySun", Member = sky_sun, Notify = replay_changed);
+    // The sky inputs of the sport and scheme (SkiSky.qml).
+    qproperty!("skyColors", Member = sky_colors, Notify = replay_changed);
     qproperty!(
         "groundColor",
         Member = ground_color,
@@ -1139,6 +1143,7 @@ impl ReplayBackend {
         palette::sky_palette(self.sport(), self.scheme_dark)
             .sun
             .clone_into(&mut self.sky_sun);
+        self.sky_colors = palette::sky_colors(self.sport(), self.scheme_dark);
         palette::ground_color(self.sport(), self.scheme_dark).clone_into(&mut self.ground_color);
         self.track_colors = palette::track_colors(self.scheme_dark);
         self.snow_colors = palette::snow_colors(self.scheme_dark);
@@ -1979,6 +1984,7 @@ mod tests {
         assert_eq!(replay.workout_id, 1003);
         assert_eq!(replay.sport_index, 1, "1003 is the demo SkiErg workout");
         assert_eq!(replay.sky_sun, "#fff5cf", "the SkiErg light key colour");
+        assert_eq!(replay.sky_colors["sun"], "#fff5cf", "the SkiErg sky's sun");
         replay.load_workout(1004);
         assert_eq!(replay.sport_index, 2);
         replay.load_workout(424_242);
