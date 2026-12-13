@@ -208,7 +208,8 @@ Rules:
   platforms in the same pull request. Dispatch `release.yml` and
   `nightly.yml` on the branch and link the runs in the pull request.
 - In CI, the visual assertions of the gate run on Linux only. A release
-  pull request must tell what a person looked at, and on which platform.
+  pull request must tell what an agent with computer use examined, and on
+  which platform.
 - Convert a new icon in `assets/icon/` with the tools of the platform, then
   update its pins (`asset_hashes.rs`, `ASSET_PROVENANCE.md`).
 - Build a local AppImage in `ubuntu:24.04`, not on a Fedora 44 host

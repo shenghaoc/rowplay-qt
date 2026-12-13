@@ -1,12 +1,13 @@
-# ADR 0014 — Distribution on Linux, macOS and Windows; Windows ships CI-verified only
+# ADR 0014 — Distribution on Linux, macOS and Windows; tooling and agents verify the builds
 
 Status: accepted
 
 ## Context
 
 ADR 0012 gives the packaging procedure for the three platforms. The author
-distributes rowplay-qt on Linux, macOS and Windows, but has no Windows
-machine. Thus no person examines the Windows build before a release.
+distributes rowplay-qt on Linux, macOS and Windows. The verification uses
+framework and language tooling, and an AI agent with computer use. No
+person examines a build.
 
 ## Decision
 
@@ -19,9 +20,9 @@ machine. Thus no person examines the Windows build before a release.
 - Releases are drafts that the author publishes (ADR 0012). Each artifact
   comes only from `release.yml`.
 
-### Windows builds are verified by CI only
+### Windows: CI, then an agent with computer use
 
-The release notes say so. CI does these checks:
+CI does these checks:
 
 - The nightly Windows leg builds the application and passes clippy and the
   tests of the application crate. The tests include the gate walk, which
@@ -33,19 +34,20 @@ CI does not do these checks on Windows:
 - The tests of the crates without Qt, which run on Linux only. The test that
   prevents the `keyring` mock store does not run on Windows. In the gate
   walk, a keychain failure changes to a store in memory and does not fail.
-- All that a person sees or does: the rendered image, the fonts and text
-  scale, the accent and contrast theme, the keyboard and mouse, the 3D
+- All that is on the screen or uses input: the rendered image, the fonts and
+  text scale, the accent and contrast theme, the keyboard and mouse, the 3D
   replay on real GPUs, the installer screens, the uninstall and SmartScreen.
 
-An AI agent examined one build (commit `7cee553`) once, with tooling and
-computer use on a Windows machine. No person examined it, and no release
-repeats these checks. Reports from Windows users are the only verification
-by persons.
+An agent with computer use on a Windows machine does these checks. One run
+examined commit `7cee553`, and [roadmap.md](../roadmap.md) lists the open
+defects. A run applies only to the build that it examined. If no such check
+ran for a release, the release notes say that only CI verifies the Windows
+build.
 
-### A person examines macOS
+### macOS: an agent with computer use
 
-- Before the author publishes a release, a person opens the packaged
-  application on a Mac and looks at it.
+- Before the author publishes a release, an agent with computer use opens
+  the packaged application on a Mac and examines its screens.
 - On a Mac, the gate walk can run in a real window, capture each screen
   and run the visual assertions ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
@@ -71,8 +73,12 @@ the author.
 
 ## Consequences
 
-- A Windows defect that CI cannot find can get to users. Each Windows
-  report gets its own issue.
+- A defect that the tooling and the agent cannot find can get to users. Each
+  Windows report gets its own issue.
+- An agent cannot hear a screen reader and cannot touch a touch screen. For
+  VoiceOver, it examines the text and the accessibility tree instead, by the
+  method of the macOS check in [roadmap.md](../roadmap.md). Thus the audio is
+  not examined.
 - Gatekeeper and SmartScreen warnings are part of the installation until the
   author decides on signing.
 - For macOS notarisation, an Apple Developer Program membership, a

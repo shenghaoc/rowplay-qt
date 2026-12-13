@@ -27,8 +27,10 @@ Rules:
 - Keep the six files in step: the same ids, in the same sequence, with the
   same `{name}` placeholders. A translation can omit a placeholder but must
   not add one.
-- A pull request that adds or changes a translation must list it, thus a
-  native speaker can examine it.
+- A pull request that adds or changes a translation must list it, thus an
+  AI agent can review it against the English source: the meaning, the
+  register, the terms already in use and the style rules of the repository.
+  It files each finding as an issue. No person is a gate for this review.
 - The ids below `desktop.mnemonic.` are the access keys. ADR 0019 gives
   the rules for their letters.
 

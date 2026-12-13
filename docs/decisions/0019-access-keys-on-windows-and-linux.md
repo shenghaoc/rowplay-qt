@@ -104,9 +104,12 @@ It does not make the underline conditional on Alt.
    - The other shortcuts of the window are Ctrl+1, F9 and Escape.
    - The `StandardKey` values in use (Find, Refresh, Preferences, Quit,
      Close) have no Alt+letter binding on Windows or KDE.
-8. **The reviewer applies rules 1, 6 and 7.** Maintainers edit the
-   catalogues by hand (ADR 0020), and no automatic test examines the
-   letters. These are defects:
+8. **A test examines that a letter is unique.** The test
+   `crates/rowplay-viewmodel/tests/access_keys.rs` checks that no two access
+   keys in one menu or dialog of rule 6 have the same letter, in each of the
+   six catalogues. The reviewer applies the other parts of rules 1 and 7,
+   because maintainers edit the catalogues by hand (ADR 0020). These are
+   defects:
    - a letter that is not in its string
    - two keys with the same letter in one context
    - a key with letters in some languages only
@@ -119,8 +122,7 @@ It does not make the underline conditional on Alt.
   On macOS, `Tr.m` is the same as `Tr.t`.
 - The application menu of Windows and Linux contains About. Its letter is
   B in en, zh, ja and de, because Account & data has A.
-- A speaker of the language must examine each letter. en, zh and ja use
-  the English letter.
+- en, zh and ja use the English letter.
 - If an id gets a new name, its `desktop.mnemonic.<key>` id gets the same
   new name.
 - The gate walk examines the keys in a real window

@@ -95,7 +95,7 @@ These records contain the decisions:
 | Icons | SF Symbols | Segoe Fluent Icons (Windows 11) or Segoe MDL2 Assets | Standard action icons of the icon theme. If the theme does not have the name, the SVG of the application. |
 | Palette | The system palette | The system palette | The palette of the platform theme. Under Plasma, the KDE theme of qtbase reads `kdeglobals`. |
 | Access keys | None | Alt+letter | Alt+letter |
-| Checks | The gate walk, natively | The nightly captures in a real window, for the two styles, light and dark. One check with tooling and computer use by an AI agent, not by a person; [roadmap.md](roadmap.md) lists the open defects. | CI under Xvfb, with no platform theme. The gate walk by hand on a Plasma desktop. |
+| Checks | The gate walk, natively | The nightly captures in a real window, for the two styles, light and dark. An agent with computer use checks the contrast themes, input and the installer (ADR 0014); [roadmap.md](roadmap.md) lists the open defects. | CI under Xvfb, with no platform theme. The gate walk by hand on a Plasma desktop. |
 | Known limits | The spinner of the style needs the WebP plugin. The slider of the style shows almost no track after the knob on a grey surface. | The Windows style is not readable in the dark scheme. The application does not use it. | Plasma reports no contrast preference. The AppImage has no GTK platform theme. On a themed desktop the toolbar shows theme icons and application glyphs together. |
 
 The procedure for a native gate walk is in

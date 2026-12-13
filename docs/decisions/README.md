@@ -29,7 +29,7 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0011](0011-venue-assets-stay-in-plain-git.md) | Vendored assets stay in plain Git, without Git LFS. The ceiling for `assets/replay/` is 100 MiB. |
 | [0012](0012-packaging-route.md) | Packaging with `macdeployqt`, `windeployqt` and Inno Setup, and `linuxdeploy`. Each package has a launch check. Releases are drafts. |
 | [0013](0013-cross-platform-design-system.md) | One design system on `Theme.qml` tokens, with a thin layer for platform behaviour. ADR 0015 replaces its control layer. |
-| [0014](0014-distribution-on-linux-macos-and-windows.md) | Distribution on Linux, macOS and Windows. Windows builds are verified by CI only. Signing and notarisation are not decided. |
+| [0014](0014-distribution-on-linux-macos-and-windows.md) | Distribution on Linux, macOS and Windows. Tooling and agents with computer use verify the builds. Signing and notarisation are not decided. |
 | [0015](0015-native-qt-styles.md) | Native Qt styles for the standard controls. The identity of the application is in the content. Surfaces and text come from the system palette. |
 | [0016](0016-authored-overcast-lighting.md) | The authored rowing environment, course dressing, lighting and skies. Skies that reviewed scripts generate are permitted. Outputs are MIT, and tooling is GPL. |
 | [0017](0017-athlete-contact-truth-and-hero-fit.md) | Athlete contact truth and hero fit: the contacts of the athlete with the equipment, and the fit of the athlete to the boat. |
