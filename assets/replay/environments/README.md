@@ -22,7 +22,7 @@ the sets of each sport and tier.
 | Sport | Sets at High | Sets at Ultra |
 | --- | --- | --- |
 | RowErg | `aerial-grass-rock`, `forrest-ground-01`, `dry-river-pebbles`, `leafy-grass`, `forest-leaves-04`, `bark-brown-01`, `brown-planks-03`, `cobblestone-floor-03` | the same eight |
-| SkiErg | `snow-02`, `rock-01`, `bark-brown-01`, `forest-leaves-04` | the same four and `brown-planks-03` |
+| SkiErg | `rock-01`, `bark-brown-01`, `forest-leaves-04` | the same three and `brown-planks-03` |
 | BikeErg | `brushed-concrete-2`, `concrete-floor-painted`, `brown-planks-03` | the same three |
 
 If a tier budget changes, change this table in the same commit.
@@ -33,7 +33,6 @@ The surface column gives the use of the set in the web venue builder.
 
 | Directory | Poly Haven asset | Creator | Retrieved | Surface |
 | --- | --- | --- | --- | --- |
-| `snow-02` | [Snow 02](https://polyhaven.com/a/snow_02) | Rob Tuytel | 2026-07-25 | SkiErg piste |
 | `rock-01` | [Rock 01](https://polyhaven.com/a/rock_01) | Rob Tuytel | 2026-07-26 | SkiErg rock shoulder |
 | `aerial-grass-rock` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | Rob Tuytel | 2026-07-25 | RowErg grass banks and island lawn |
 | `forrest-ground-01` | [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel | 2026-07-25 | RowErg earth banks and island ground |
@@ -56,9 +55,6 @@ Poly Haven.
 
 | File | SHA-256 | Source MD5 |
 | --- | --- | --- |
-| `snow-02/snow-diffuse-512.jpg` | `0ae627f87a222d82dfe2f311ef1ba427432fdc58268d4cbcfbbff7764f4f6492` | `fc54766c6b36ff298699115a619d440b` |
-| `snow-02/snow-roughness-512.jpg` | `507717de6130d18c2c057ffbc4ae1575a32a5ea26e338deff6827032c4d5399f` | `1dbae0269e53dbf80d4fd1c4335f25a2` |
-| `snow-02/snow-normal-gl-512.jpg` | `5bc9092efa6c2d73cd6b0f04c9ed790b4c3beeed4400938911eb405918a5cc0e` | `f16b5701f9ad521cdd6af10c1d6d2b48` |
 | `rock-01/rock-01-diffuse-512.jpg` | `1ee06fb1752c9eab2b21d7e89e7912efd5981b923e72a6e30f5ce4c3e3bc5898` | `5897cd4496982b03cad0c3e2358486c0` |
 | `rock-01/rock-01-roughness-512.jpg` | `511ba59e965cdc61ee16d30cfc5b5e19cec2e99986945cc48cad0e14767766d0` | `d524d822733ce9958a74ef89285ca99b` |
 | `rock-01/rock-01-normal-gl-512.jpg` | `6025fd703dd261b8edcbb39b21223a850f291b1b8e7564f80d7037b48160b087` | `d5a1d0797aaeb1ac3520504911058903` |

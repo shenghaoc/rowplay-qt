@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The shadow roles of the baked venues. The vendored GLBs do not contain
-//! them, thus the scene reads them through `Replay.venueShadowFlags`.
+//! The facts of the baked venues that the scene needs at run time: the shadow
+//! roles, which the vendored GLBs do not contain, and the height changes that
+//! the course layers need. The scene reads them through
+//! `Replay.venueShadowFlags` and `Replay.venueOffsetY`.
 
 /// The mesh casts the shadow of the key light.
 pub(crate) const SHADOW_CASTS: u8 = 1;
@@ -97,4 +99,18 @@ pub fn venue_shadow_flags(name: &str) -> u8 {
         flags |= SHADOW_RECEIVES;
     }
     flags
+}
+
+/// Returns the change of the height of a venue mesh, in metres.
+///
+/// The SkiErg course ([`super::piste`]) lies over the stadium field (0.02) and
+/// under the start chute (0.05). The skis stand out of snow at 0.02, thus the
+/// scene moves the field and the chute down and keeps the course low.
+#[must_use]
+pub fn venue_offset_y(name: &str) -> f32 {
+    match name {
+        "environment:skierg:stadium-field" => -0.02,
+        "environment:skierg:start-chute" => -0.035,
+        _ => 0.0,
+    }
 }

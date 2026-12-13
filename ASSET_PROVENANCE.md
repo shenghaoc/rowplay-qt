@@ -271,9 +271,6 @@ derivatives of Poly Haven 1K JPEG files, CC0-1.0. Each row gives the creator.
 | `assets/replay/environments/rock-01/rock-01-diffuse-512.jpg` | rowplay | `static/replay-assets/environments/rock-01/rock-01-diffuse-512.jpg` | `011e8303b66b` | `1ee06fb1752c9eab2b21d7e89e7912efd5981b923e72a6e30f5ce4c3e3bc5898` | CC0-1.0 (Poly Haven Rock 01, Rob Tuytel) (120693 B) |
 | `assets/replay/environments/rock-01/rock-01-normal-gl-512.jpg` | rowplay | `static/replay-assets/environments/rock-01/rock-01-normal-gl-512.jpg` | `011e8303b66b` | `6025fd703dd261b8edcbb39b21223a850f291b1b8e7564f80d7037b48160b087` | CC0-1.0 (Poly Haven Rock 01, Rob Tuytel) (110358 B) |
 | `assets/replay/environments/rock-01/rock-01-roughness-512.jpg` | rowplay | `static/replay-assets/environments/rock-01/rock-01-roughness-512.jpg` | `011e8303b66b` | `511ba59e965cdc61ee16d30cfc5b5e19cec2e99986945cc48cad0e14767766d0` | CC0-1.0 (Poly Haven Rock 01, Rob Tuytel) (99142 B) |
-| `assets/replay/environments/snow-02/snow-diffuse-512.jpg` | rowplay | `static/replay-assets/environments/snow-02/snow-diffuse-512.jpg` | `011e8303b66b` | `0ae627f87a222d82dfe2f311ef1ba427432fdc58268d4cbcfbbff7764f4f6492` | CC0-1.0 (Poly Haven Snow 02, Rob Tuytel) (62514 B) |
-| `assets/replay/environments/snow-02/snow-normal-gl-512.jpg` | rowplay | `static/replay-assets/environments/snow-02/snow-normal-gl-512.jpg` | `011e8303b66b` | `5bc9092efa6c2d73cd6b0f04c9ed790b4c3beeed4400938911eb405918a5cc0e` | CC0-1.0 (Poly Haven Snow 02, Rob Tuytel) (156254 B) |
-| `assets/replay/environments/snow-02/snow-roughness-512.jpg` | rowplay | `static/replay-assets/environments/snow-02/snow-roughness-512.jpg` | `011e8303b66b` | `507717de6130d18c2c057ffbc4ae1575a32a5ea26e338deff6827032c4d5399f` | CC0-1.0 (Poly Haven Snow 02, Rob Tuytel) (42246 B) |
 
 ## Baked venues (vendored)
 

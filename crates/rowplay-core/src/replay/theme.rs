@@ -340,6 +340,55 @@ pub fn track_dark() -> &'static TrackPalette {
     &TRACK_DARK
 }
 
+/// Paint of the SkiErg course. The values are the web's course palette
+/// (`renderer3d.ts`, `SPORT_PROFILES`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SnowPalette {
+    /// Groomed snow.
+    pub snow: &'static str,
+    /// Packed snow of a lane: the web's secondary colour at 34 % over the
+    /// snow.
+    pub packed: &'static str,
+    /// Grooves.
+    pub groove: &'static str,
+    /// Edge lines.
+    pub edge: &'static str,
+    /// Comb marks, which the scene draws at a low opacity.
+    pub comb: &'static str,
+    /// Gates.
+    pub gate: &'static str,
+}
+
+const SNOW_LIGHT: SnowPalette = SnowPalette {
+    snow: "#c7d6e2",
+    packed: "#acc1ce",
+    groove: "#8eafbd",
+    edge: "#b6ccd8",
+    comb: "#7898a7",
+    gate: "#6d5ef5",
+};
+
+const SNOW_DARK: SnowPalette = SnowPalette {
+    snow: "#849daa",
+    packed: "#748d9a",
+    groove: "#607f8e",
+    edge: "#7893a2",
+    comb: "#556e7b",
+    gate: "#7c6cf0",
+};
+
+/// Light paint of the SkiErg course.
+#[must_use]
+pub fn snow_light() -> &'static SnowPalette {
+    &SNOW_LIGHT
+}
+
+/// Dark paint of the SkiErg course.
+#[must_use]
+pub fn snow_dark() -> &'static SnowPalette {
+    &SNOW_DARK
+}
+
 /// Light venue palette for a sport.
 #[must_use]
 pub fn venues_light(sport: Sport) -> &'static VenuePalette {
