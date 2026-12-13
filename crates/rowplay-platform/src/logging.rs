@@ -5,7 +5,7 @@
 //! [`init_file_log`], it also writes to `rowplay-qt.log` in
 //! [`crate::paths::log_dir`]. A release build that starts from a desktop shows
 //! no stderr, thus a bug report uses the file. Qt and QML messages are not
-//! in the file (tracked in #172).
+//! in the file (tracked in #193).
 //!
 //! The sink replaces the home directory with `~` in each line, because a path
 //! in an error message contains the account name.

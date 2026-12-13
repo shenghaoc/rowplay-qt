@@ -141,7 +141,7 @@ Item {
             compare(sidebar.dateFromInvalid, false)
         }
 
-        // Issue #64: a workout without per-stroke data says why Replay is
+        // A workout without per-stroke data says why Replay is
         // disabled, as text and as the button's accessible description; a
         // workout with strokes shows no reason. (A name that ends in "_data"
         // is a data function to Qt Quick Test, not a test.)

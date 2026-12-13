@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A mock sync through the app's `Sync` and `Settings` singletons into a
-//! SQLite file, then a log out that empties it (issue #77).
+//! SQLite file, then a log out that empties it.
 //!
 //! Qt Quick Test runs `tests/sqlite/tst_*.qml` as `tests/quick.rs` runs its
 //! files, but the workout cache is the SQLite file `workouts.sqlite` in a

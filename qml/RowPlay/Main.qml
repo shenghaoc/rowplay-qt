@@ -556,7 +556,7 @@ ApplicationWindow {
         restoreMode: Binding.RestoreNone
     }
 
-    // About, with the log folder (tracked in #172).
+    // About, with the log folder.
     Dialog {
         id: aboutDialog
         anchors.centerIn: parent
@@ -2044,8 +2044,7 @@ ApplicationWindow {
                 break
             case 3: root.showSettings(); break
             case 4:
-                // The keychain notice must agree with the keychain (tracked in
-                // #172).
+                // The keychain notice must agree with the keychain.
                 console.log("gate keychain: available", Settings.keychainAvailable,
                             "notice", settingsScreen.keychainNoticeShown)
                 root.grabScreen("settings")
