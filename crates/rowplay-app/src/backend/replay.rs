@@ -565,7 +565,8 @@ impl ReplayBackend {
         Member = track_colors,
         Notify = replay_changed
     );
-    // The paint of the SkiErg course (SkiCourse.qml).
+    // The paint of the SkiErg course and its surroundings (SkiCourse.qml,
+    // SkiEnvironment.qml).
     qproperty!("snowColors", Member = snow_colors, Notify = replay_changed);
     qproperty!("livePaint", Member = live_paint, Notify = replay_changed);
     qproperty!("ghostPaint", Member = ghost_paint, Notify = replay_changed);

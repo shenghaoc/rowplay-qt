@@ -5,6 +5,9 @@ and the BikeErg velodrome as static glTF. The files come from one bake of
 the MIT venue builders of rowplay at `011e830` (ADR 0005). They are vendored
 assets, and this repository has no generator for them (ADR 0020).
 
+The SkiErg files do not have the hills and the snowbanks of the bake.
+`assets/replay/authored/ski-environment.blend` supplies that scenery.
+
 ## Files
 
 Each sport has one `.glb` file and one `.json` contract for each quality
@@ -39,7 +42,8 @@ read the contract at run time.
 | `hidden` | Names of meshes that the web builds but hides. They are not in the GLB. |
 | `environmentDetail` | The tier detail level of the web |
 | `innerR` (22), `outerR` (34) | The course radii that the venue surrounds |
-| `inventory`, `bounds` | Structure data that the build-time drift gate and the gate tests examine |
+| `inventory` | The counts of the nodes, meshes, instance groups, instances and materials. The venue validation (`venue.rs`) compares them with the GLB, and the gate walk compares them with the venue that it loads. |
+| `bounds` | The union of the POSITION bounds of the meshes in the GLB. No code reads it. |
 
 - A `set` texture binding gives a Poly Haven derivative in
   `assets/replay/environments/`. A `procedural` binding gives a map in

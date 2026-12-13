@@ -12,8 +12,13 @@
 //! ([`course_glb`]), which `balsam` converts, and the comb marks and the gates
 //! as instance tables for each tier ([`comb_table`], [`gate_table`]) of Qt's
 //! `#Cube`.
+//!
+//! The authored environment (`ski-environment.blend`) stands around the
+//! course. Its exporter examines it against [`environment_contract`].
 
 use std::f64::consts::TAU;
+
+use rowplay_core::replay::quality::RenderQuality;
 
 use super::course::{GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS};
 use super::course_mesh::{Mesh, Placement, Primitive, Tiling, glb, instance_table};
@@ -212,6 +217,28 @@ pub fn gate_table(count: u16) -> String {
     }))
 }
 
+/// The facts of the course that the authored SkiErg environment must agree
+/// with: the snow edge and its height, and the gates of each tier.
+/// `cargo xtask blender` gives them to
+/// `tools/blender/export_ski_environment.py`, which records them in the
+/// `skiEnvironment` section of `MANIFEST.json`.
+#[must_use]
+pub fn environment_contract() -> serde_json::Value {
+    let gates = |quality: RenderQuality| gate_angles(quality.budgets().snow_gate_count);
+    serde_json::json!({
+        "snowEdge": APRON_EDGE,
+        "snowLift": SNOW_LIFT,
+        "gateRadius": GATE_RADIUS,
+        "gateSize": GATE_SIZE,
+        "gates": {
+            "low": gates(RenderQuality::Low),
+            "medium": gates(RenderQuality::Medium),
+            "high": gates(RenderQuality::High),
+            "ultra": gates(RenderQuality::Ultra),
+        },
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::course_mesh::assert_faces_up;
@@ -273,6 +300,17 @@ mod tests {
         let chute = moved("environment:skierg:start-chute", 0.05);
         let heights = [field, SNOW_LIFT, chute, LANE_LIFT, COMB_LIFT, 0.045];
         assert!(heights.is_sorted_by(|a, b| a + 1e-4 < *b), "{heights:?}");
+    }
+
+    /// The exporter examined the committed environment against this course.
+    /// If this test fails, run `cargo xtask blender ski-environment`.
+    #[test]
+    fn the_authored_environment_agrees_with_the_course() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/replay/authored/MANIFEST.json");
+        let text = std::fs::read_to_string(&path).expect("read the authored manifest");
+        let manifest: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(manifest["skiEnvironment"]["course"], environment_contract());
     }
 
     /// The venue contracts place the course where this module draws it.

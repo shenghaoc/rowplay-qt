@@ -113,6 +113,14 @@
       "bytes": 2324024,
       "sha256": "b4c560ecad24c165c81a256c845c25f0ecdbd8deef15f311c1d7f05fff86e6ed"
     },
+    "ski-environment.blend": {
+      "bytes": 569004,
+      "sha256": "c906eeaf12583e50348c7c9c703d34d842a44d04d78c01ca729910b27f17d748"
+    },
+    "ski-environment.glb": {
+      "bytes": 651576,
+      "sha256": "af8dcd9f9c662e720fef750272af0a6cbe89d24225b234a1ad42c2b4a18b26be"
+    },
     "ski-pole.glb": {
       "bytes": 20400,
       "sha256": "42ed33451db5427ecfae49e550f56d80090f71488912c1e6b4dccb433ea56006"
@@ -545,6 +553,83 @@
       },
       "texels": 131072,
       "bytes": 262144
+    }
+  },
+  "skiEnvironment": {
+    "source": "ski-environment.blend",
+    "sourceSha256": "c906eeaf12583e50348c7c9c703d34d842a44d04d78c01ca729910b27f17d748",
+    "blender": "5.3.0",
+    "triangles": {
+      "terrain-low": 934,
+      "drifts-low": 360,
+      "terrain-medium": 2698,
+      "drifts-medium": 1056,
+      "terrain-high": 5714,
+      "drifts-high": 2200,
+      "terrain-ultra": 10222,
+      "drifts-ultra": 3840
+    },
+    "budget": {
+      "terrain": {
+        "low": 1200,
+        "medium": 3200,
+        "high": 7000,
+        "ultra": 12000
+      },
+      "drifts": {
+        "low": 500,
+        "medium": 1200,
+        "high": 2400,
+        "ultra": 4000
+      }
+    },
+    "course": {
+      "gateRadius": 33.52,
+      "gateSize": [
+        0.55,
+        0.07,
+        0.18
+      ],
+      "gates": {
+        "high": [
+          -15.25,
+          182.625,
+          -4.25,
+          194.125,
+          6.75,
+          205.625,
+          17.75,
+          217.125
+        ],
+        "low": [
+          -12.5,
+          191.25,
+          9.5,
+          214.25
+        ],
+        "medium": [
+          -14.333333333333334,
+          185.5,
+          0.3333333333333357,
+          200.83333333333334,
+          15.0,
+          216.16666666666666
+        ],
+        "ultra": [
+          -15.8,
+          180.9,
+          -7.0,
+          190.1,
+          1.8000000000000007,
+          199.3,
+          10.600000000000001,
+          208.5,
+          19.4,
+          217.7
+        ]
+      },
+      "snowEdge": 34.2,
+      "snowLift": 0.01
     }
   }
 }

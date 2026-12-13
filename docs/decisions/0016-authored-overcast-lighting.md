@@ -77,6 +77,19 @@ and scanned HDRIs stay prohibited, whatever their licence.
 - Do not increase the speed of the water texture to compensate for the
   compressed course distance. A change to that mapping is a new decision.
 
+### The SkiErg scene
+
+- `ski-environment.blend` is the hills and the snowdrifts of the SkiErg
+  scene. The vendored SkiErg venue does not have the foothills, the
+  mountain peaks, the snowcaps and the snowbanks of its bake.
+- Each tier has one terrain mesh and one snowdrift mesh. The scene draws
+  the two meshes of the tier, with no instancing.
+- `tools/blender/export_ski_environment.py` examines the meshes against the
+  course of `rowplay_viewmodel::replay::piste`, which `cargo xtask blender`
+  gives to it.
+- The terrain casts and receives no shadow. The snowdrifts receive the
+  key-light shadow at High and Ultra.
+
 The exporters and `asset_hashes.rs` enforce these budgets:
 
 | Budget | Limit |
@@ -90,6 +103,8 @@ The exporters and `asset_hashes.rs` enforce these budgets:
 | Furniture triangles drawn, Low to Ultra | 4,000, 10,000, 20,000, 30,000 |
 | Cards, Low to Ultra | 500, 750, 1,000, 1,000 |
 | Card images and tables | 131,072 texels and 262,144 bytes |
+| SkiErg terrain triangles, Low to Ultra | 1,200, 3,200, 7,000, 12,000 |
+| SkiErg snowdrift triangles, Low to Ultra | 500, 1,200, 2,400, 4,000 |
 
 ### The rowing water
 

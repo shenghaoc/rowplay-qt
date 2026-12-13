@@ -14,7 +14,7 @@ asset one source:
 | Kind | Source | Assets |
 | --- | --- | --- |
 | Procedural | The script. No `.blend` file is in the tree. | The SkiErg and BikeErg skies and probes, the water normal, the buoy and its placements, the shell and oars, the SkiErg pole, the far-bank cards |
-| Modelled | A reviewed `.blend` file. The script only validates and exports it. | The environment, the course dressing, the athlete |
+| Modelled | A reviewed `.blend` file. The script only validates and exports it. | The rowing environment, the SkiErg environment, the course dressing, the athlete |
 
 Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag`. The
 pipeline does not make it.
@@ -30,9 +30,10 @@ cargo xtask blender assets        # the full authored pack
 cargo xtask blender shell         # the shell and oars
 cargo xtask blender ski-pole      # the SkiErg pole
 cargo xtask blender water         # the water normal
-cargo xtask blender environment   # export the environment from its .blend
+cargo xtask blender environment   # export the rowing environment from its .blend
 cargo xtask blender impostors     # the far-bank cards, from the environment's .blend
 cargo xtask blender dressing      # export the course dressing from its .blend
+cargo xtask blender ski-environment   # export the SkiErg environment from its .blend
 cargo xtask blender sport-skies   # the SkiErg and BikeErg skies
 cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend
 ```
@@ -188,7 +189,7 @@ the FIS rule. `build.rs` examines the GLB again through
 repeats the tile each 8 m. The tile has a fixed position in the world and
 does not scroll.
 
-## Environment
+## Rowing environment
 
 `assets/replay/authored/rowing-environment.blend` is the source.
 `export_environment.py` validates it and writes `rowing-environment.glb` and
@@ -244,6 +245,44 @@ same bytes. The docstring of the script gives the details.
 The asset tests compare the SHA-256 in the `impostors` section of the
 manifest with the environment file. Thus run the script after each change
 to that file.
+
+
+## SkiErg environment
+
+`assets/replay/authored/ski-environment.blend` is the source.
+`export_ski_environment.py` validates it and writes `ski-environment.glb`.
+The docstring of the script gives the contract of the file. The collection
+`ski-<tier>` holds the terrain mesh and the snowdrift mesh of that tier. The
+mesh checks and the GLB writer are those of `export_environment.py`.
+
+The course is not in the script. `cargo xtask blender` reads
+`piste::environment_contract` (the snow edge, the height of the snow and the
+gates of each tier) and gives it to `build_all.py` as `--ski-course`. Thus
+run this part through `cargo xtask blender`.
+
+The exporter refuses these conditions:
+
+- a mesh above its budget
+- an open edge of a mesh above -0.03 m, where the scene shows it
+- a surface at or above the snow of the course inside the snow edge, on each
+  full triangle
+- a surface above the snow nearer than 0.5 m to a gate
+- a snowdrift farther than 6 m from the snow edge
+
+To change the environment:
+
+1. Open the file in Blender, change each tier and save it.
+2. Run `cargo xtask blender ski-environment`.
+
+The `skiEnvironment` section of the manifest records the SHA-256 of the
+file, the triangle counts, the budgets and the course. The asset tests
+examine these values, and a test of `piste.rs` compares the course with the
+code. `build.rs` examines the GLB through
+`replay::environment::validate_ski_environment`.
+
+The exporter does not examine the objects of the baked venue. Keep the
+terrain outside the trees (92 m from the centre) and the drifts away from
+the course fencing.
 
 ## Course dressing
 
