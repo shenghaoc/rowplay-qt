@@ -52,9 +52,11 @@ Environment:
 
 Rules:
 
-- For work on the replay (the 3D scene, the materials, the athlete), run
-  the application locally and look at the result. A CI pass is not
-  sufficient.
+- Verification uses framework and language tooling, and an AI agent with
+  computer use. No person inspects a build.
+- For work on the replay (the 3D scene, the materials, the athlete), a CI
+  pass is not sufficient. Run the application locally, and let an agent
+  with computer use examine the result.
 - If `cargo build -p rowplay-app` fails locally, repair the environment
   before you start 3D work.
 - Run `cargo test && cargo test -p rowplay-app` for a fast result. These
@@ -368,6 +370,25 @@ Rules:
 - Do not commit captures or screenshots.
 - If a failure does not occur again, record it as not explained. Give what
   you examined, the possible cause and the output of the command.
+
+## Performance
+
+### Performance evidence
+
+This is the controlling rule for all performance work.
+
+- Read the code and the scene first, and argue the cost from them: for
+  example the draw calls, the passes, the shaded area and the samples of
+  each fragment.
+- Measure only for a concrete open question that affects a decision.
+- Before a measurement, name the question, the arms (the builds or settings
+  that you compare) and the decision rule.
+- Use the cheapest sufficient measurement. For the replay, this is the
+  frame time of the Ultra case or of the affected case.
+- Attribute a gap to its cause only after a measurement shows the gap. Do
+  this once, on the case that shows it.
+- Stop as soon as the answer cannot change the decision.
+- No number of runs and no order of alternation is mandatory.
 
 ## Code style
 
