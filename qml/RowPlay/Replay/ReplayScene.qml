@@ -225,7 +225,7 @@ Item {
             // Its own sky: on OpenGL, a `SkyMaterial` shared by two views is
             // drawn incorrectly in one of them (docs/qt-bridges-notes.md).
             skyMaterial: RowingSky { radianceMapSize: 256 }
-            fog: rowingHaze
+            fog: haze
             // Linear, thus the scene's view tonemaps this light one time, with
             // the water.
             tonemapMode: SceneEnvironment.TonemapModeLinear
@@ -264,9 +264,9 @@ Item {
                                                    || replayRoot.gateRenderStats
 
         environment: ExtendedSceneEnvironment {
-            backgroundMode: Replay.sportIndex === 0 ? SceneEnvironment.SkyMaterial
-                                                    : SceneEnvironment.SkyBox
-            skyMaterial: Replay.sportIndex === 0 ? rowingSky : null
+            backgroundMode: Replay.sportIndex === 2 ? SceneEnvironment.SkyBox
+                                                    : SceneEnvironment.SkyMaterial
+            skyMaterial: [rowingSky, skiSky, null][Replay.sportIndex] || null
             antialiasingMode: scene.msaa > 0 ? SceneEnvironment.MSAA
                                               : SceneEnvironment.NoAA
             antialiasingQuality: scene.msaa >= 4 ? SceneEnvironment.High
@@ -281,24 +281,32 @@ Item {
             ditheringEnabled: true
             // A light probe with a `SkyMaterial` prevents the draw of the
             // background, also with no image in it (Qt 6.12.1).
-            lightProbe: Replay.sportIndex === 0 ? null : skyProbe
+            lightProbe: Replay.sportIndex === 2 ? skyProbe : null
             fog: Fog {
-                id: rowingHaze
-                enabled: Replay.sportIndex === 0
+                id: haze
+                readonly property bool ski: Replay.sportIndex === 1
+                enabled: Replay.sportIndex <= 1
                 depthEnabled: true
-                // The haze starts at the boat. The far bank, 240 m to 300 m
-                // away, merges into the horizon.
-                depthNear: 10
-                depthFar: 700
+                // Rowing: the haze starts at the boat. The far bank, 240 m to
+                // 300 m away, merges into the horizon.
+                // SkiErg: the haze starts beyond the far side of the course
+                // (the camera is at most approximately 70 m from it). The
+                // terrain, 62 m to 211 m from the camera, fades, and the snow
+                // merges into the horizon of the sky from approximately
+                // 220 m. The same at each tier.
+                depthNear: ski ? 70 : 10
+                depthFar: ski ? 220 : 700
                 depthCurve: 0.6
-                density: 0.75
-                color: RowingStyle.fog
+                density: ski ? 1.0 : 0.75
+                color: ski ? Replay.skyColors.horizon : RowingStyle.fog
             }
         }
 
-        // The sky (ADR 0016). The rowing venue uses `RowingSky`. The SkiErg and
-        // BikeErg skies are one committed, prefiltered probe for each scheme.
+        // The sky (ADR 0016). The rowing venue uses `RowingSky` and the SkiErg
+        // venue `SkiSky`. The BikeErg sky is one committed, prefiltered probe
+        // for each scheme.
         RowingSky { id: rowingSky }
+        SkiSky { id: skiSky; toSun: scene.sunOffset.minus(sunTarget.position) }
         Texture { id: skyProbe }
         property string builtSkyKey: ""
         readonly property string skyKey: Replay.sportIndex + "/" + Replay.schemeDark
@@ -306,14 +314,13 @@ Item {
         function rebuildSky() {
             if (scene.builtSkyKey === scene.skyKey) return
             scene.builtSkyKey = scene.skyKey
-            if (Replay.sportIndex === 0) {
+            if (Replay.sportIndex !== 2) {
                 replayRoot.trace("sky.rebuild", "kind=material sport=" + replayRoot.traceSport())
                 skyProbe.source = ""
                 return
             }
             replayRoot.trace("sky.rebuild", "kind=ktx sport=" + replayRoot.traceSport())
-            skyProbe.source = "qrc:/qt/qml/RowPlay/Environments/authored/"
-                    + (Replay.sportIndex === 1 ? "sky-ski-" : "sky-bike-")
+            skyProbe.source = "qrc:/qt/qml/RowPlay/Environments/authored/sky-bike-"
                     + (Replay.schemeDark ? "dark" : "light") + ".ktx"
         }
 
@@ -327,10 +334,13 @@ Item {
             layers: ContentLayer.Layer0 | ContentLayer.Layer1
         }
 
+        // The key light shines from `sunOffset` at `sunTarget`. `SkiSky` draws
+        // its sun in the same direction.
+        readonly property vector3d sunOffset: Qt.vector3d(Replay.sunOffset[0], Replay.sunOffset[1],
+                                                          Replay.sunOffset[2])
         Node { id: sunTarget; y: Replay.shadowTargetHeight }
         LookAtNode {
-            position: Qt.vector3d(Replay.sunOffset[0], Replay.sunOffset[1],
-                                  Replay.sunOffset[2])
+            position: scene.sunOffset
             target: sunTarget
             // The same light without the shadow, which saves a shadow pass. The
             // layers of a camera also select its lights.

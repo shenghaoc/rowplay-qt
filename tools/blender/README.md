@@ -13,11 +13,12 @@ asset one source:
 
 | Kind | Source | Assets |
 | --- | --- | --- |
-| Procedural | The script. No `.blend` file is in the tree. | The SkiErg and BikeErg skies and probes, the water normal, the buoy and its placements, the shell and oars, the SkiErg pole, the far-bank cards |
+| Procedural | The script. No `.blend` file is in the tree. | The BikeErg skies and probes, the water normal, the buoy and its placements, the shell and oars, the SkiErg pole, the far-bank cards |
 | Modelled | A reviewed `.blend` file. The script only validates and exports it. | The rowing environment, the SkiErg environment, the course dressing, the athlete |
 
-Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag`. The
-pipeline does not make it.
+Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag` and the
+SkiErg sky from `qml/RowPlay/Replay/ski-sky.frag`. The pipeline does not
+make them.
 
 ## Build
 
@@ -34,7 +35,7 @@ cargo xtask blender environment   # export the rowing environment from its .blen
 cargo xtask blender impostors     # the far-bank cards, from the environment's .blend
 cargo xtask blender dressing      # export the course dressing from its .blend
 cargo xtask blender ski-environment   # export the SkiErg environment from its .blend
-cargo xtask blender sport-skies   # the SkiErg and BikeErg skies
+cargo xtask blender sport-skies   # the BikeErg skies
 cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend
 ```
 
@@ -79,10 +80,10 @@ accessor addresses. `bound_attributes` writes the minimum and the maximum of
 each vertex attribute, because the application refuses an attribute without
 finite bounds.
 
-## SkiErg and BikeErg skies
+## BikeErg skies
 
-`sport_skies.py` computes four skies: SkiErg and BikeErg, each in the light
-and the dark scheme. It follows the formula and the defaults of
+`sport_skies.py` computes two BikeErg skies: one in the light and one in
+the dark scheme. It follows the formula and the defaults of
 `proceduralskytexturedata.cpp` in Qt 6.11.3, at 1024 by 512. The inputs are
 the sky colours of the web venue palette and the elevation and azimuth of
 the sun. The replay loads the committed probes and does not generate a sky

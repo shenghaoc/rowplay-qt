@@ -469,8 +469,9 @@ Each case prints one `replay bench <case>:` line:
 - QML obeys the [design system](docs/design-system.md#writing-qml).
 - Each source file (Rust, QML, scripts, workflows, qrc) starts with
   `SPDX-License-Identifier: GPL-3.0-or-later` (ADR 0002).
-- The one exception is `tools/blender/sport_skies.py`. It is GPL-3.0-only
-  and has the Qt copyright notice (ADR 0016).
+- The two exceptions are `tools/blender/sport_skies.py` and
+  `qml/RowPlay/Replay/ski-sky.frag`. They are GPL-3.0-only and have the Qt
+  copyright notice (ADR 0016).
 
 ### Asset licensing
 

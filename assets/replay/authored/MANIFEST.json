@@ -141,22 +141,6 @@
       "bytes": 1048436,
       "sha256": "e9d789f10e32e8e5076a31e662d19407b6370c27e471d52ed94314883976893d"
     },
-    "sky-ski-dark.hdr": {
-      "bytes": 156700,
-      "sha256": "120256e5c45a36aa3aa1779ea7c076614a995c90f3b0adbf603853356061a329"
-    },
-    "sky-ski-dark.ktx": {
-      "bytes": 1048436,
-      "sha256": "d4c7361f646a0316ed94ea983c138309a1c4a5c266dace4ab770acce36b636fd"
-    },
-    "sky-ski-light.hdr": {
-      "bytes": 81825,
-      "sha256": "97eca91babd78bd41646dc13b6a468e44076dc65a5797e4878378429a83ce74d"
-    },
-    "sky-ski-light.ktx": {
-      "bytes": 1048436,
-      "sha256": "df78f0797c96b2347fecbdfd1579e35143f66e87c5b7c3413dda8827bb72fe3e"
-    },
     "sources/rowplay-human-base-male-v1.4.1.blend": {
       "bytes": 2246454,
       "sha256": "1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457"
@@ -387,28 +371,6 @@
     "width": 1024,
     "height": 512,
     "skies": {
-      "sky-ski-light": {
-        "sport": "ski",
-        "scheme": "light",
-        "skyTop": "#357db3",
-        "skyHorizon": "#dcecf5",
-        "ground": "#d5e4ee",
-        "sun": "#fff5cf",
-        "sunLatitude": 56.025715,
-        "sunLongitude": -122.00538,
-        "hdrError": 0.007765
-      },
-      "sky-ski-dark": {
-        "sport": "ski",
-        "scheme": "dark",
-        "skyTop": "#061522",
-        "skyHorizon": "#28516a",
-        "ground": "#9fbfd0",
-        "sun": "#e8d5a1",
-        "sunLatitude": 56.025715,
-        "sunLongitude": -122.00538,
-        "hdrError": 0.007799
-      },
       "sky-bike-light": {
         "sport": "bike",
         "scheme": "light",

@@ -405,10 +405,6 @@ const AUTHORED: &[&str] = &[
     "authored/sky-bike-dark.ktx",
     "authored/sky-bike-light.hdr",
     "authored/sky-bike-light.ktx",
-    "authored/sky-ski-dark.hdr",
-    "authored/sky-ski-dark.ktx",
-    "authored/sky-ski-light.hdr",
-    "authored/sky-ski-light.ktx",
     "authored/sources/rowplay-human-base-male-v1.4.1.blend",
     "authored/water-normal.png",
 ];

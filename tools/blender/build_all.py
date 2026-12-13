@@ -48,7 +48,7 @@ def sport_sky(output, sky):
 
 
 def sport_skies_pack(output, balsam):
-    """Writes the four sport skies and their Qt-prefiltered probes. Returns
+    """Writes the BikeErg skies and their Qt-prefiltered probes. Returns
     the inputs that crates/rowplay-viewmodel/tests/baked_sky_inputs.rs pins."""
     record = {"generator": sport_skies.QT_SOURCE, "width": sport_skies.WIDTH,
               "height": sport_skies.HEIGHT, "skies": {}}
@@ -251,7 +251,7 @@ def carried_records(manifest):
 
 # The plain-Git budget of the authored pack (ADR 0011, ADR 0016, ADR 0021):
 # 20 MiB, the same limit as in `asset_hashes.rs`. The pack contains the
-# environment and dressing sources and outputs, the four sport sky probes
+# environment and dressing sources and outputs, the two BikeErg sky probes
 # and HDRs, and the athlete (approximately 6.0 MB).
 PACK_BUDGET = 20 * 1024 * 1024
 
