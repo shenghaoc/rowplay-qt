@@ -197,6 +197,13 @@ one instance table for each vegetation variant,
 contract of the file. An instance in `vegetation-medium` shows at Medium,
 High and Ultra.
 
+The reed mesh has the shape keys `Basis` and `wind`, and the exporter
+refuses other shape keys. `wind` is the bent pose: each point moves along
++x by 0.06 m for each square metre of height above the water, and down so
+that a blade keeps its length. The tip moves 0.32 m. The value of the key
+in the file is 0. `build.rs` divides the reeds into four groups, and
+`RowingEnvironment.qml` animates the weight of each group.
+
 The exporter refuses these conditions:
 
 - a part above its budget, or a tier above its instance count or triangle

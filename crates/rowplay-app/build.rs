@@ -1030,13 +1030,71 @@ struct Tables<'a> {
 impl Tables<'_> {
     /// Converts one table and returns its text.
     fn convert(&self, name: &str, qrc_entries: &mut Vec<String>) -> String {
-        let xml = self.source.join(format!("{name}.xml"));
-        println!("cargo::rerun-if-changed={}", xml.display());
-        let text = std::fs::read_to_string(&xml)
-            .unwrap_or_else(|error| panic!("read {}: {error}", xml.display()));
-        self.instance(name, &xml, &text, qrc_entries);
+        let text = self.read(name);
+        self.instance(
+            name,
+            &self.source.join(format!("{name}.xml")),
+            &text,
+            qrc_entries,
+        );
         self.converted.borrow_mut().push(format!("{name}.xml"));
         text
+    }
+
+    fn read(&self, name: &str) -> String {
+        let xml = self.source.join(format!("{name}.xml"));
+        println!("cargo::rerun-if-changed={}", xml.display());
+        std::fs::read_to_string(&xml)
+            .unwrap_or_else(|error| panic!("read {}: {error}", xml.display()))
+    }
+
+    /// Divides one tiered table into `parts` tables, `{name}-{part}`, in the
+    /// order of the source, and returns the tier counts of each part. A part
+    /// with no instance has no table and no counts.
+    /// `part_of` gets the ordinal and the line of each instance.
+    fn convert_split(
+        &self,
+        name: &str,
+        parts: usize,
+        part_of: impl Fn(usize, &str) -> usize,
+        qrc_entries: &mut Vec<String>,
+    ) -> Vec<Option<[usize; 4]>> {
+        let text = self.read(name);
+        let mut bodies = vec![String::new(); parts];
+        let mut ordinal = 0;
+        let mut head = String::new();
+        let mut tail = String::new();
+        for line in text.lines() {
+            if line.contains("<Instance ") {
+                let body = &mut bodies[part_of(ordinal, line)];
+                body.push_str(line);
+                body.push('\n');
+                ordinal += 1;
+            } else if ordinal == 0 {
+                head.push_str(line);
+                head.push('\n');
+            } else {
+                tail.push_str(line);
+                tail.push('\n');
+            }
+        }
+        self.converted.borrow_mut().push(format!("{name}.xml"));
+        bodies
+            .into_iter()
+            .enumerate()
+            .map(|(part, body)| {
+                if body.is_empty() {
+                    return None;
+                }
+                let part_name = format!("{name}-{part}");
+                let part_text = format!("{head}{body}{tail}");
+                self.convert_generated(&part_name, &part_text, qrc_entries);
+                Some(
+                    rowplay_viewmodel::replay::instance_table::tier_counts(&part_text)
+                        .unwrap_or_else(|error| panic!("{part_name}: {error}")),
+                )
+            })
+            .collect()
     }
 
     /// Converts a table that the build script makes. It is not in
@@ -1202,6 +1260,8 @@ fn build_environment(
          Node {\n    id: environment\n    required property int tier\n\
          \x20   required property Material land\n    required property Material far\n\
          \x20   required property Material canopy\n    required property Material reeds\n\
+         \x20   // The morph weight of the wind pose of each reed group.\n\
+         \x20   required property list<real> reedWind\n\
          \x20   // One per far-bank card, in ENVIRONMENT_CARDS' order.\n\
          \x20   required property list<Material> cards\n\
          \x20   readonly property int tierIndex: Math.max(0, Math.min(3, tier))\n",
@@ -1217,6 +1277,10 @@ fn build_environment(
     }
     for (index, (name, material)) in VARIANTS.iter().enumerate() {
         let table = format!("vegetation-{name}");
+        if *name == "reeds" {
+            write_reed_groups(&mut qml, tables, &table, &mesh_file(name), qrc_entries);
+            continue;
+        }
         let counts = tables.convert_tiered(&table, qrc_entries);
         assert!(
             counts[0] > 0,
@@ -1268,6 +1332,73 @@ fn build_environment(
         "        <file alias=\"RowPlay/ReplayAssets/EnvironmentScene.qml\">replay-balsam/EnvironmentScene.qml</file>"
             .to_owned(),
     );
+}
+
+/// The wind direction of the reeds on the water plane (x, z).
+const REED_WIND: [f64; 2] = [0.8, 0.6];
+
+/// Writes the reeds as `REED_GROUPS.len()` instanced models with the `wind`
+/// morph target, which bends a clump towards its local +x. A clump turns
+/// with the yaw of its instance, thus a group holds the clumps that bend
+/// downwind or upwind, and an upwind group has a negative weight. Each
+/// group has its own weight (`reedWind`), thus the groups do not move in
+/// lockstep. The groups keep the tier order of the table.
+fn write_reed_groups(
+    qml: &mut String,
+    tables: &Tables,
+    table: &str,
+    mesh: &str,
+    qrc_entries: &mut Vec<String>,
+) {
+    // (sign of the weight) for each group: two downwind, two upwind.
+    const REED_GROUPS: [f64; 4] = [1.0, 1.0, -1.0, -1.0];
+    const PREFIX: &str = rowplay_viewmodel::replay::environment::ENVIRONMENT_PREFIX;
+    let seen = std::cell::Cell::new([0_usize; 2]);
+    let counts = tables.convert_split(
+        table,
+        REED_GROUPS.len(),
+        |_, line| {
+            let yaw = line
+                .split_once("eulerRotation=\"")
+                .and_then(|(_, rest)| rest.split(['"', ' ']).nth(1))
+                .and_then(|y| y.parse::<f64>().ok())
+                .unwrap_or_else(|| panic!("{table}: no yaw in {line}"))
+                .to_radians();
+            // Qt turns the local +x to (cos yaw, 0, -sin yaw).
+            let half = usize::from(yaw.cos() * REED_WIND[0] - yaw.sin() * REED_WIND[1] < 0.0);
+            let mut halves = seen.get();
+            let part = 2 * half + halves[half] % 2;
+            halves[half] += 1;
+            seen.set(halves);
+            part
+        },
+        qrc_entries,
+    );
+    for (group, (sign, counts)) in REED_GROUPS.iter().zip(&counts).enumerate() {
+        // A group with no instance has no table. A group with no instance
+        // at a tier is not visible, because Qt does not draw an empty
+        // instance table.
+        let Some(counts) = counts else { continue };
+        let weight = if *sign < 0.0 { "-" } else { "" };
+        writeln!(
+            qml,
+            "    Model {{\n        id: reeds{group}\n        objectName: \"{PREFIX}reeds-{group}\"\n\
+             \x20       source: \"environment/meshes/{mesh}\"\n        materials: [environment.reeds]\n\
+             \x20       castsShadows: false\n        receivesShadows: false\n\
+             \x20       morphTargets: [\n            MorphTarget {{\n\
+             \x20               attributes: MorphTarget.Position | MorphTarget.Normal\n\
+             \x20               weight: {weight}environment.reedWind[{group}]\n\
+             \x20           }}\n        ]\n\
+             \x20       readonly property var tierCounts: [{}]\n\
+             \x20       visible: reeds{group}.tierCounts[environment.tierIndex] > 0\n\
+             \x20       instancing: FileInstancing {{\n\
+             \x20           source: \"instances/{table}-{group}.bin\"\n\
+             \x20           instanceCountOverride: reeds{group}.tierCounts[environment.tierIndex]\n\
+             \x20       }}\n    }}",
+            counts.map(|c| c.to_string()).join(", ")
+        )
+        .expect("format reed group");
+    }
 }
 
 /// Writes the section law of the hull as the QML singleton

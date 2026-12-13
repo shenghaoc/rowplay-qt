@@ -343,6 +343,11 @@ entries that Qt Quick 3D reads, and the limit of eight shapes.
 - The declaration sequence of the `MorphTarget` objects is different between
   platforms. Take the sequence from `morphTargets`.
 - `View3D.mapFrom3DScene` works only if the view names its `camera`.
+- A morph target operates on an instanced model: Qt applies the target to
+  the vertex position before the instance transform
+  (`qssgvertexpipelineimpl.cpp`). The weight is a property of the model,
+  thus all instances of a model have the same pose. The reeds are four
+  instanced models with one weight each (`write_reed_groups`).
 - Code: `crates/rowplay-app/build.rs`, `assert_corrective_shapes_draw` in
   `crates/rowplay-app/tests/common/mod.rs`.
 
@@ -443,6 +448,23 @@ nothing visible, and the spokes of the BikeErg flicker slightly more.
 - In the replay bench (Windows 11, Direct3D 11, Intel UHD Graphics 630,
   Qt 6.12.1, release builds, 600 frames for each tier), it costs the rower
   0.0 to 0.2 ms of GPU time.
+
+### A `CustomMaterial` always receives shadows
+
+- Problem: a model with a `CustomMaterial` ignores
+  `Model.receivesShadows: false`. `qssgrhicustommaterialsystem.cpp` gives
+  `true` to `setRhiMaterialProperties` as `receivesShadows`. The default
+  material gives the flag of the model (`qssgrenderhelpers.cpp`). Thus
+  `enableShadows` is 1 for each shadow light, and each fragment samples the
+  shadow map. `castsShadows: false` operates correctly: the shadow pass
+  draws only the casters.
+- Cost: a vertex shader that bends the reeds (a shaded `CustomMaterial`
+  in place of their `PrincipledMaterial`) added 1.18 ms of GPU time at
+  High and 1.28 ms at Ultra on a UHD 630. With the key-light shadow off,
+  the difference is approximately 0 ms.
+- Workaround: the reeds keep their `PrincipledMaterial`, and a morph
+  target bends them (see "Morph targets"). Do not give a `CustomMaterial`
+  to a model that must not receive shadows.
 
 ### Scale defaults
 

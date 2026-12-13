@@ -7,7 +7,8 @@ Then the script writes two runtime outputs:
 
 - `rowing-environment.glb`: the terrain, the far bank, the woodland masses
   and the vegetation variants, one mesh each, with vertex colours and no
-  materials (`RowingEnvironment.qml` declares the materials).
+  materials (`RowingEnvironment.qml` declares the materials). The reeds
+  have one morph target, the `wind` shape key (`SHAPE_KEYS`).
 - `instances/vegetation-<variant>.xml`: one Qt instance table for each
   variant, sorted by tier, thus each tier is a prefix of it.
 
@@ -33,6 +34,9 @@ from common import instance_table
 LAND = ("environment:row:terrain", "environment:row:far-bank", "environment:row:woodland")
 VARIANTS = ("tree-broadleaf-a", "tree-broadleaf-b", "tree-conifer", "tree-poplar", "shrub", "reeds")
 TIERS = ("low", "medium", "high", "ultra")
+# The shape keys of a part, `Basis` first. The `wind` key of the reeds is the
+# bent pose: the scene animates its morph weight (RowingEnvironment.qml).
+SHAPE_KEYS = {"reeds": ("Basis", "wind")}
 PREFIX = "environment:row:"
 VENUE_PREFIX = "environment:rower:"
 
@@ -97,6 +101,13 @@ def _check_mesh(obj, problems):
     colour = obj.data.color_attributes.get("Col")
     if colour is None or colour.domain != "POINT":
         problems.append(f"{obj.name} has no point colour attribute 'Col'")
+    keys = obj.data.shape_keys
+    names = [k.name for k in keys.key_blocks] if keys else []
+    wanted = list(SHAPE_KEYS.get(obj.name[len(PREFIX):], ()))
+    if names != wanted:
+        problems.append(f"{obj.name} has the shape keys {names}, expected {wanted}")
+    elif keys and any(k.value != 0.0 for k in keys.key_blocks[1:]):
+        problems.append(f"{obj.name}: set the value of each shape key to 0")
 
 
 def _dressing_footprints(assets):
@@ -306,12 +317,13 @@ def export(glb, plan):
         export_materials="NONE", export_vertex_color="NAME", export_vertex_color_name="Col",
         export_all_vertex_colors=False, export_texcoords=False, export_normals=True,
         export_tangents=False, export_extras=False, export_apply=False,
+        export_morph=True, export_morph_normal=True, export_morph_tangent=False,
         export_animations=False, export_cameras=False, export_lights=False,
         export_draco_mesh_compression_enable=False, export_meshopt_compression_enable=False,
         export_use_gltfpack=False,
     )
     bpy.data.collections.remove(staging)
-    canonicalize_pack(glb)
+    canonicalize_pack(glb, morph_targets=True)
     bound_attributes(glb)
 
 
