@@ -231,8 +231,8 @@ All builds read these variables:
   close-ups with `ROWPLAY_PHASE_CLOSEUPS=1`.
 - `quick` and `captures` do the forbidden-pattern scan and the equipment,
   grip and venue checks on the content that they load.
-- The shadow check runs in `full` only, because it uses the High tier pair
-  of the tier cycle.
+- The shadow check runs in `full` only. It uses a pair of grabs, with and
+  without the shadow, of each sport at High and at Ultra.
 - `full` without phase shots and `captures` together run each step of
   `full` with phase shots. A unit test makes sure of this.
 - Run `entry` manually with `ROWPLAY_REPLAY_TRACE=1`. For each sport in

@@ -72,14 +72,15 @@ const SHADOW_NOISE_DELTA: f64 = 4.0;
 /// off.
 ///
 /// The check compares each pixel with the same pixel in `unshadowed`, thus
-/// it does not depend on the palette. The shadow must darken at least 1 %
-/// of the capture by more than the noise delta, and those pixels must lose
-/// more than 5 % of their luminance on average.
+/// it does not depend on the palette. The shadow must darken at least
+/// `min_area` (a fraction) of the capture by more than the noise delta, and
+/// those pixels must lose more than 5 % of their luminance on average.
 pub(crate) fn assert_shadows(
     width: usize,
     height: usize,
     shadowed: &[u8],
     unshadowed: &[u8],
+    min_area: f64,
     what: &str,
 ) {
     let n = width * height;
@@ -106,15 +107,17 @@ pub(crate) fn assert_shadows(
     // Print the values on a pass also: they are the record for each platform.
     eprintln!(
         "{what}: the key light's shadow darkens {:.2} % of the capture ({darker} px) \
-         by {:.2} % (need at least 1 % and more than 5 %)",
+         by {:.2} % (need at least {} % and more than 5 %)",
         area * 100.0,
-        margin * 100.0
+        margin * 100.0,
+        min_area * 100.0
     );
     assert!(
-        area >= 0.01,
+        area >= min_area,
         "{what}: the key light's shadow darkens only {:.2} % of the capture \
-         ({darker} px), need at least 1 % — the shadow map did not render",
-        area * 100.0
+         ({darker} px), need at least {} % — the shadow map did not render",
+        area * 100.0,
+        min_area * 100.0
     );
     assert!(
         margin > 0.05,

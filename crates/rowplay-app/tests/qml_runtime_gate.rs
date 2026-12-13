@@ -2378,7 +2378,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     }
 
     // The shadow of the key light. Only High and Ultra cast shadows, thus
-    // the tier cycle grabs the rower at High with and without the shadow.
+    // the walk grabs each sport at those tiers with and without the shadow.
     // The offscreen QPA does not render `View3D` content, thus this runs
     // only with a real GPU backend. The venue draw and corrective shape
     // checks below have the same conditions.
@@ -2422,20 +2422,36 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 )
             })
         };
-        let (shadowed, unshadowed) = (read("replay-row-high"), read("replay-row-high-unshadowed"));
-        let (width, height, with) = common::parse_ppm(&shadowed);
-        let (twin_width, twin_height, without) = common::parse_ppm(&unshadowed);
-        assert_eq!(
-            (width, height),
-            (twin_width, twin_height),
-            "the shadow check's twins differ in size"
-        );
-        common::assert_rendered(width, height, &with, "replay-row-high");
-        // A black shadowed viewport looks like a strong shadow. Thus the two
-        // viewports must render first.
-        common::assert_viewport_rendered(width, height, &with, "replay-row-high");
-        common::assert_viewport_rendered(width, height, &without, "replay-row-high-unshadowed");
-        common::assert_shadows(width, height, &with, &without, "replay-row-high");
+        // The least part of the capture that the shadow must darken. The
+        // skier and the poles shade less of the frame than a boat or a bike
+        // with its rival.
+        for (case, min_area) in [
+            ("row-high", 0.01),
+            ("row-ultra", 0.01),
+            ("ski-high", 0.005),
+            ("ski-ultra", 0.005),
+            ("bike-high", 0.01),
+            ("bike-ultra", 0.01),
+        ] {
+            let (name, twin) = (
+                format!("replay-{case}"),
+                format!("replay-{case}-unshadowed"),
+            );
+            let (shadowed, unshadowed) = (read(&name), read(&twin));
+            let (width, height, with) = common::parse_ppm(&shadowed);
+            let (twin_width, twin_height, without) = common::parse_ppm(&unshadowed);
+            assert_eq!(
+                (width, height),
+                (twin_width, twin_height),
+                "the shadow check's twins of {case} differ in size"
+            );
+            common::assert_rendered(width, height, &with, &name);
+            // A black shadowed viewport looks like a strong shadow. Thus the
+            // two viewports must render first.
+            common::assert_viewport_rendered(width, height, &with, &name);
+            common::assert_viewport_rendered(width, height, &without, &twin);
+            common::assert_shadows(width, height, &with, &without, min_area, &name);
+        }
 
         // The instanced draws of the venue. The SkiErg venue draws its
         // groups. The authored assets replace those of the rower.
