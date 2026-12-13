@@ -179,6 +179,7 @@ reads `ROWPLAY_GATE_NO_WINDOW_MANAGER`, and the application does not.
 | `ROWPLAY_GATE_PROFILE` | Selects the gate profile. See [Gate profiles](#gate-profiles). |
 | `ROWPLAY_BENCH` | Selects the cases of the `bench` profile. See [The replay bench](#the-replay-bench). |
 | `ROWPLAY_REPLAY_HIDE` | Turns parts of the replay scene off. See [The replay bench](#the-replay-bench). |
+| `ROWPLAY_BENCH_SHADOWS` | Replaces the key-light shadow settings in the `bench` profile. See [The replay bench](#the-replay-bench). |
 
 Notes:
 
@@ -415,7 +416,23 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
   `athlete` (both athletes) and `ghost` (the rival). The mirror view draws
   also with `water` hidden, thus hide the two to remove the water and its
   cost. `ROWPLAY_WATER_EFFECTS=off` stops the particles.
-- An unknown name in one of the two lists stops the run with an error.
+- `ROWPLAY_BENCH_SHADOWS` is a list of `key=value` with commas. It replaces
+  settings of the key-light shadow, to compare them with one build. A
+  setting that is not in the list stays as the tier has it. Only the
+  `bench` profile reads the variable.
+
+  | Key | Values | Setting |
+  | --- | --- | --- |
+  | `splits` | `0` to `3` | `csmNumSplits`. The light has one cascade more. |
+  | `far` | a distance in m | `shadowMapFar` |
+  | `soft` | `hard`, `pcf4`, `pcf8`, `pcf16`, `pcf32`, `pcf64` | `softShadowQuality` |
+  | `map` | `256`, `512`, `1024`, `2048`, `4096` | `shadowMapQuality`, as the size of the map |
+  | `depth` | `16`, `32` | `use32BitShadowmap` |
+  | `casters` | `all`, `structures`, `none` | The meshes of the baked venue that cast (`venue_runtime::VenueCasters`). `structures` removes the instanced posts. |
+
+  The athlete, the equipment and the rowing structures always cast.
+- An unknown name or value in one of the three lists stops the run with an
+  error.
 - The test sets `QSG_NO_VSYNC=1` and uses the platform of the session. Keep
   the window visible and the screen on (see [Native walks](#native-walks)).
 - Run it on the GPU that the question is about. `QSG_INFO=1` logs the
@@ -424,15 +441,22 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
 Each case prints one `replay bench <case>:` line:
 
 - `median` and `p95` are `renderStats.frameTime`, and `wall` is the interval
-  between frames.
+  between frames. The render loop holds the two at the display interval
+  when the scene is lighter than that, thus they do not show the cost of a
+  light case.
+- `gpu` is `renderStats.lastCompletedGpuTime`: the time of the GPU for the
+  window. The display interval does not limit it. The test sets
+  `QSG_RHI_PROFILE=1` for it. The line has `gpu n/a` when the timestamps
+  are off (`QSG_RHI_PROFILE=0`), and with a backend other than Metal,
+  Direct3D 11 and Direct3D 12. With Vulkan and OpenGL the device decides
+  if it has timestamps, and the application cannot read that.
+- Give a cost as a ratio to the Low case of the same sport in the same
+  run, and name the machine as context. A budget does not name a device.
 - `draws` and `vertices` are the draw calls and the vertices of the main
   view and of the mirror view, as Qt Quick 3D counts them. The bench reads
   them from one paused frame at the middle of the workout, thus they do not
   change with the speed of the machine. Compare them first: they can answer
   a question without a timing.
-
-On Cocoa with Metal, the frame rate stays at the display rate, thus the
-frame time of a light case does not show its cost.
 
 ## Code style
 

@@ -72,9 +72,13 @@ pub(crate) struct SettingsBackend {
     gate_walk: GateWalk,
     /// The cases of the bench profile (`gate::bench_cases`).
     gate_bench_cases: Vec<String>,
-    /// The fault in `ROWPLAY_BENCH` or `ROWPLAY_REPLAY_HIDE`, or empty. The
-    /// gate walk stops with it.
+    /// The fault in `ROWPLAY_BENCH`, `ROWPLAY_REPLAY_HIDE` or
+    /// `ROWPLAY_BENCH_SHADOWS`, or empty. The gate walk stops with it.
     gate_bench_error: String,
+    /// The shadow settings that the bench replaces (`gate::bench_shadows`),
+    /// and the same as text for the log.
+    bench_shadows: serde_json::Value,
+    bench_shadows_text: String,
     /// The parts of the replay that `ROWPLAY_REPLAY_HIDE` turns off.
     replay_hidden: Vec<String>,
     /// The workouts of the entry profile (`gate::entry_workouts`).
@@ -89,6 +93,8 @@ pub(crate) struct SettingsBackend {
     /// `ROWPLAY_GATE_GRAB=swap`: the gate starts each grab from the next
     /// `frameSwapped`, not from its timer (tracked in #102).
     gate_grab_on_swap: bool,
+    /// Whether Qt Quick asks for GPU timestamps (`gate::gpu_timestamps`).
+    gate_gpu_timestamps: bool,
     capture_check: CaptureCheck,
     quality_index: i32,
     quality_ids: Vec<String>,
@@ -166,13 +172,19 @@ impl Default for SettingsBackend {
         let cases = gate::bench_cases(crate::backend::test_env("ROWPLAY_BENCH").as_deref());
         let hidden =
             gate::hidden_layers(crate::backend::test_env("ROWPLAY_REPLAY_HIDE").as_deref());
-        let gate_bench_error = [cases.as_ref().err(), hidden.as_ref().err()]
-            .into_iter()
-            .flatten()
-            .cloned()
-            .collect::<Vec<_>>()
-            .join("; ");
+        let shadows = gate::bench_shadows();
+        let gate_bench_error = [
+            cases.as_ref().err(),
+            hidden.as_ref().err(),
+            shadows.as_ref().err(),
+        ]
+        .into_iter()
+        .flatten()
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("; ");
         let cases = cases.unwrap_or_default();
+        let shadows = shadows.unwrap_or_default();
         SettingsBackend {
             has_token: state.has_token(),
             keychain_available: state.keychain_available(),
@@ -219,6 +231,8 @@ impl Default for SettingsBackend {
             },
             gate_bench_cases: cases.into_iter().map(str::to_owned).collect(),
             gate_bench_error,
+            bench_shadows: shadows.json(),
+            bench_shadows_text: shadows.text(),
             replay_hidden: hidden
                 .unwrap_or_default()
                 .into_iter()
@@ -230,6 +244,9 @@ impl Default for SettingsBackend {
             gate_keys_url: crate::backend::test_env("ROWPLAY_GATE_KEYS_QML").unwrap_or_default(),
             gate_grab_window: grab_option("window"),
             gate_grab_on_swap: grab_option("swap"),
+            gate_gpu_timestamps: gate::gpu_timestamps(
+                std::env::var("QSG_RHI_PROFILE").ok().as_deref(),
+            ),
             capture_check: CaptureCheck::default(),
             quality_index: i32::from(prefs.replay_quality.unwrap_or(1)),
             quality_ids: QUALITY_IDS.iter().map(|&id| id.to_owned()).collect(),
@@ -340,6 +357,7 @@ impl SettingsBackend {
     qproperty!("gateKeysUrl", Member = gate_keys_url, Constant);
     qproperty!("gateGrabWindow", Member = gate_grab_window, Constant);
     qproperty!("gateGrabOnSwap", Member = gate_grab_on_swap, Constant);
+    qproperty!("gateGpuTimestamps", Member = gate_gpu_timestamps, Constant);
     qproperty!(
         "qualityIndex",
         Member = quality_index,
@@ -349,6 +367,8 @@ impl SettingsBackend {
     qproperty!("gateBenchCases", Member = gate_bench_cases, Constant);
     qproperty!("gateBenchError", Member = gate_bench_error, Constant);
     qproperty!("replayHidden", Member = replay_hidden, Constant);
+    qproperty!("benchShadows", Member = bench_shadows, Constant);
+    qproperty!("benchShadowsText", Member = bench_shadows_text, Constant);
     qproperty!("phaseShots", Member = phase_shots, Constant);
     qproperty!("phaseCloseups", Member = phase_closeups, Constant);
     qproperty!("replayTrace", Member = replay_trace, Constant);

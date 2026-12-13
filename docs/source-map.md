@@ -330,7 +330,7 @@ in the Rust column shows that the port follows Studio.
 | Light rig | Hemisphere, key, fills, rim | Sun and fill | Key light and the sky probe | The probe gives the ambient light (ADR 0004). |
 | Sky | Vertex colours changed in place | — | SkiErg, BikeErg: four baked KTX probes. Rowing: `RowingSky.qml`. | ADR 0016. A procedural sky cost a prefilter at each change. |
 | Sun angles | — | — | Pinned f32 constants in `palette.rs` | `atan2f` differs by one ULP between platforms. |
-| Shadows | Orthographic envelopes, normal bias | — | Two cascades to 60 m, bias 0.05, 32-bit map, PCF16 | Qt defaults assume a scene 100 times larger. |
+| Shadows | Orthographic envelopes, normal bias | — | Three cascades (two splits) to 60 m, bias 0.05, 32-bit map, PCF16 | Qt defaults assume a scene 100 times larger. |
 | Shadow roles | Flags on some meshes | — | `venue_shadow_flags`, `setShadowRoles` | A Qt `Model` casts and receives by default. |
 | Camera | Near 0.1, far 500, QA cameras | Own camera | Web chase camera. Far 1000 (`camera::CLIP_FAR`). No QA cameras. | The QA cameras are for the web capture harness only. |
 | Rowing land and plants | Flat banks, ridge bands | Own port | `rowing-environment.glb`, instance tables, tree cards for the far bank | ADR 0016. |

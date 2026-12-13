@@ -28,6 +28,44 @@ const SHADOW_CASTERS: &[&str] = &[
     "environment:skierg:timing-arch-leg-#",
 ];
 
+/// The casters that are one instanced mesh of many thin posts.
+const POST_CASTERS: &[&str] = &[
+    "environment:bike:rail-posts",
+    "environment:rower:distance-posts",
+    "environment:rower:wetland-boardwalk-posts",
+    "environment:skierg:piste-poles",
+];
+
+/// A subset of `SHADOW_CASTERS`. The replay bench selects one to measure
+/// the cost of the venue casters (CONTRIBUTING.md, "The replay bench").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum VenueCasters {
+    /// All of `SHADOW_CASTERS`.
+    #[default]
+    All,
+    /// `SHADOW_CASTERS` without the instanced posts.
+    Structures,
+    /// No venue mesh casts. The athlete and the equipment still cast.
+    None,
+}
+
+impl VenueCasters {
+    /// The names that `ROWPLAY_BENCH_SHADOWS` accepts for `casters`.
+    pub const NAMES: [(&'static str, Self); 3] = [
+        ("all", Self::All),
+        ("structures", Self::Structures),
+        ("none", Self::None),
+    ];
+
+    fn casts(self, family: &str) -> bool {
+        match self {
+            Self::All => SHADOW_CASTERS.contains(&family),
+            Self::Structures => SHADOW_CASTERS.contains(&family) && !POST_CASTERS.contains(&family),
+            Self::None => false,
+        }
+    }
+}
+
 /// The venue meshes that receive a shadow. `#` replaces an index.
 const SHADOW_RECEIVERS: &[&str] = &[
     "environment:bike:ad-band",
@@ -84,15 +122,15 @@ fn venue_mesh_family(name: &str) -> String {
 }
 
 /// Returns the shadow flags of a venue mesh as a mask of `SHADOW_CASTS`
-/// and `SHADOW_RECEIVES`.
+/// and `SHADOW_RECEIVES`. `casters` selects the meshes that cast.
 ///
 /// A three.js mesh casts and receives no shadow unless flagged. A Qt Quick
 /// 3D `Model` does the two by default, thus the scene must set the flags.
 #[must_use]
-pub fn venue_shadow_flags(name: &str) -> u8 {
+pub fn venue_shadow_flags(name: &str, casters: VenueCasters) -> u8 {
     let family = venue_mesh_family(name);
     let mut flags = 0;
-    if SHADOW_CASTERS.contains(&family.as_str()) {
+    if casters.casts(&family) {
         flags |= SHADOW_CASTS;
     }
     if SHADOW_RECEIVERS.contains(&family.as_str()) {
@@ -112,5 +150,27 @@ pub fn venue_offset_y(name: &str) -> f32 {
         "environment:skierg:stadium-field" => -0.02,
         "environment:skierg:start-chute" => -0.035,
         _ => 0.0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{POST_CASTERS, SHADOW_CASTERS, SHADOW_CASTS, VenueCasters, venue_shadow_flags};
+
+    #[test]
+    fn each_caster_set_is_a_subset_of_the_casters() {
+        for post in POST_CASTERS {
+            assert!(SHADOW_CASTERS.contains(post), "{post}");
+        }
+        let casts = |name, casters| venue_shadow_flags(name, casters) & SHADOW_CASTS != 0;
+        for (name, all, structures) in [
+            ("environment:skierg:timing-arch-leg-2", true, true),
+            ("environment:skierg:piste-poles", true, false),
+            ("environment:skierg:snowbank", false, false),
+        ] {
+            assert_eq!(casts(name, VenueCasters::All), all, "{name}");
+            assert_eq!(casts(name, VenueCasters::Structures), structures, "{name}");
+            assert!(!casts(name, VenueCasters::None), "{name}");
+        }
     }
 }

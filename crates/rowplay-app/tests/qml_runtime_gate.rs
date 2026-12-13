@@ -1777,6 +1777,10 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     if bench && std::env::var_os("QSG_NO_VSYNC").is_none() {
         command.env("QSG_NO_VSYNC", "1");
     }
+    // The timestamps of the GPU, for the `gpu` figures of the bench.
+    if bench && std::env::var_os("QSG_RHI_PROFILE").is_none() {
+        command.env("QSG_RHI_PROFILE", "1");
+    }
     // Hermetic: the walk must not touch the real data of the developer.
     let temp = std::env::temp_dir().join(format!("rowplay-gate-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&temp);
