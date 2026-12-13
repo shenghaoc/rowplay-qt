@@ -25,7 +25,7 @@ chrono-tz.workspace = true
 # `utils` gives the primitive reader. Only the deformation tests read vertex
 # data through it. The readers use `glb::dense`.
 gltf = { workspace = true, features = ["utils"] }
-regex.workspace = true
+quick-xml.workspace = true
 
 [lints]
 workspace = true

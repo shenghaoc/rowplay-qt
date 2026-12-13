@@ -1913,7 +1913,7 @@ dependencies = [
  "chrono-tz",
  "glam",
  "gltf",
- "regex",
+ "quick-xml",
  "rowplay-core",
  "serde",
  "serde_json",
