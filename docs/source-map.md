@@ -191,6 +191,8 @@ translations.
 | `liveMode.refresh`, `liveMode.neverUpdated`, `liveMode.notImplemented`, `liveMode.rateLimitRetry` | `LiveModePanel.qml`, `backend/live.rs` | The web panel has no manual check, demo stub or countdown. |
 | `about.openLogFolder`, `about.logFolderFailed` | About dialog | The web has no local log. |
 | `nav.about` | Application menu, Windows and Linux | The web has no About. |
+| `token.introAfterKeychain` | `SettingsScreen.qml` | `token.introAfter` of the web names a browser cookie. |
+| `token.introAfterNoKeychain` | `SettingsScreen.qml` | The web has no keychain. |
 | `token.keychainUnavailable` | `SettingsScreen.qml` | The web has no keychain. |
 | `settings.deleteKeychainFailed` | `backend/settings.rs` | The web has no keychain. |
 | `desktop.mnemonic.<key>` | `Tr.m` | Access keys (ADR 0019). |

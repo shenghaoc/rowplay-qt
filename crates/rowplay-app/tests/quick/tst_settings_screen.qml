@@ -120,6 +120,9 @@ Item {
             compare(Settings.hasToken, false)
             compare(screen.accountDeleteOffered, false)
             compare(screen.keychainNoticeShown, false)
+            compare(screen.tokenNoteText,
+                    Tr.t("token.introBefore") + Tr.t("token.introLink")
+                    + Tr.t("token.introAfterKeychain"))
             compare(screen.tokenStatusText, "")
         }
     }

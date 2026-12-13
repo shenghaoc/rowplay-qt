@@ -237,7 +237,8 @@ ApplicationWindow {
                         visible: toolbar.replayShown
 
                         // "Back" (`common.back`), because it returns to the
-                        // workout, not the dashboard (tracked in #65).
+                        // workout, and `replay.back` of the web names the
+                        // dashboard.
                         CommandButton {
                             id: closeReplayButton
                             glyph: "chevron.left"
@@ -2044,9 +2045,13 @@ ApplicationWindow {
                 break
             case 3: root.showSettings(); break
             case 4:
-                // The keychain notice must agree with the keychain.
+                // The keychain notice and the token note must agree with the
+                // keychain.
                 console.log("gate keychain: available", Settings.keychainAvailable,
-                            "notice", settingsScreen.keychainNoticeShown)
+                            "notice", settingsScreen.keychainNoticeShown,
+                            "note", settingsScreen.tokenNoteText.endsWith(Tr.t(
+                                Settings.keychainAvailable ? "token.introAfterKeychain"
+                                                           : "token.introAfterNoKeychain")))
                 root.grabScreen("settings")
                 break
             case 5:

@@ -4737,6 +4737,18 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
         <oldsource>). The token is sent over HTTPS, validated, and kept only in a secure browser cookie — never stored on any server.</oldsource>
         <translation>). Le jeton est envoyé en HTTPS, validé et conservé uniquement dans un cookie de navigateur sécurisé — jamais stocké sur un serveur.</translation>
     </message>
+    <message id="token.introAfterKeychain">
+        <source></source>
+        <oldsource>). The token is kept in your system keychain and is sent only to Concept2, over HTTPS.</oldsource>
+        <extracomment>Desktop supplement: the web text names a browser cookie (docs/source-map.md).</extracomment>
+        <translation>). Le jeton est conservé dans le trousseau du système et envoyé uniquement à Concept2, en HTTPS.</translation>
+    </message>
+    <message id="token.introAfterNoKeychain">
+        <source></source>
+        <oldsource>). While the system keychain is unavailable, the token is not saved: the app keeps it at most until you quit. It is sent only to Concept2, over HTTPS.</oldsource>
+        <extracomment>Desktop supplement: the web text names a browser cookie (docs/source-map.md).</extracomment>
+        <translation>). Tant que le trousseau du système n’est pas disponible, le jeton n’est pas enregistré : l’application le conserve au plus jusqu’à ce que vous la quittiez. Il est envoyé uniquement à Concept2, en HTTPS.</translation>
+    </message>
     <message id="token.trustTitle">
         <source></source>
         <oldsource>How rowplay handles the token</oldsource>
