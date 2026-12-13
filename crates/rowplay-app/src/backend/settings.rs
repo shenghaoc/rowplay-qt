@@ -70,6 +70,13 @@ pub(crate) struct SettingsBackend {
     gate_quick: bool,
     gate_profile: String,
     gate_walk: GateWalk,
+    /// The cases of the bench profile (`gate::bench_cases`).
+    gate_bench_cases: Vec<String>,
+    /// The fault in `ROWPLAY_BENCH` or `ROWPLAY_REPLAY_HIDE`, or empty. The
+    /// gate walk stops with it.
+    gate_bench_error: String,
+    /// The parts of the replay that `ROWPLAY_REPLAY_HIDE` turns off.
+    replay_hidden: Vec<String>,
     /// The workouts of the entry profile (`gate::entry_workouts`).
     gate_entry_workouts: Vec<i32>,
     /// The URL of the keyboard helper of the gate (`ROWPLAY_GATE_KEYS_QML`).
@@ -85,8 +92,6 @@ pub(crate) struct SettingsBackend {
     capture_check: CaptureCheck,
     quality_index: i32,
     quality_ids: Vec<String>,
-    /// `ROWPLAY_REPLAY_BENCH`: 600-tick measurements for each sport and tier.
-    bench_mode: bool,
     /// `ROWPLAY_PHASE_SHOTS`: captures of the catch, mid-drive, finish and
     /// mid-recovery for each sport, with the ghost.
     phase_shots: bool,
@@ -158,6 +163,16 @@ impl Default for SettingsBackend {
         let profile =
             GateProfile::parse(crate::backend::test_env("ROWPLAY_GATE_PROFILE").as_deref());
         let (log_folder_path, log_folder_url) = log_folder();
+        let cases = gate::bench_cases(crate::backend::test_env("ROWPLAY_BENCH").as_deref());
+        let hidden =
+            gate::hidden_layers(crate::backend::test_env("ROWPLAY_REPLAY_HIDE").as_deref());
+        let gate_bench_error = [cases.as_ref().err(), hidden.as_ref().err()]
+            .into_iter()
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("; ");
+        let cases = cases.unwrap_or_default();
         SettingsBackend {
             has_token: state.has_token(),
             keychain_available: state.keychain_available(),
@@ -200,8 +215,15 @@ impl Default for SettingsBackend {
             gate_walk: GateWalk {
                 profile,
                 phase_shots: crate::backend::test_env("ROWPLAY_PHASE_SHOTS").is_some(),
-                bench: crate::backend::test_env("ROWPLAY_REPLAY_BENCH").is_some(),
+                cases: cases.clone(),
             },
+            gate_bench_cases: cases.into_iter().map(str::to_owned).collect(),
+            gate_bench_error,
+            replay_hidden: hidden
+                .unwrap_or_default()
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
             gate_entry_workouts: gate::entry_workouts(
                 crate::backend::test_env("ROWPLAY_GATE_ENTRY").as_deref(),
             ),
@@ -211,7 +233,6 @@ impl Default for SettingsBackend {
             capture_check: CaptureCheck::default(),
             quality_index: i32::from(prefs.replay_quality.unwrap_or(1)),
             quality_ids: QUALITY_IDS.iter().map(|&id| id.to_owned()).collect(),
-            bench_mode: crate::backend::test_env("ROWPLAY_REPLAY_BENCH").is_some(),
             phase_shots: crate::backend::test_env("ROWPLAY_PHASE_SHOTS").is_some(),
             phase_closeups: crate::backend::test_env("ROWPLAY_PHASE_CLOSEUPS").is_some(),
             replay_trace: trace::enabled(),
@@ -325,7 +346,9 @@ impl SettingsBackend {
         Notify = settings_changed
     );
     qproperty!("qualityIds", Member = quality_ids, Constant);
-    qproperty!("benchMode", Member = bench_mode, Constant);
+    qproperty!("gateBenchCases", Member = gate_bench_cases, Constant);
+    qproperty!("gateBenchError", Member = gate_bench_error, Constant);
+    qproperty!("replayHidden", Member = replay_hidden, Constant);
     qproperty!("phaseShots", Member = phase_shots, Constant);
     qproperty!("phaseCloseups", Member = phase_closeups, Constant);
     qproperty!("replayTrace", Member = replay_trace, Constant);
@@ -404,9 +427,31 @@ impl SettingsBackend {
     fn gate_next_step(&self, step: i32) -> i32 {
         u32::try_from(step)
             .ok()
-            .and_then(|step| gate::next_step(self.gate_walk, step))
+            .and_then(|step| gate::next_step(&self.gate_walk, step))
             .and_then(|next| i32::try_from(next).ok())
             .unwrap_or(-1)
+    }
+
+    /// Returns the draw calls and vertices of the two replay views as the
+    /// end of a `replay bench` line (`gate::bench_counts`). A count below
+    /// zero reads as zero.
+    #[qslot]
+    #[expect(clippy::unused_self, reason = "a QML slot is a method")]
+    fn gate_bench_counts(
+        &self,
+        main_draws: i64,
+        mirror_draws: i64,
+        main_vertices: i64,
+        mirror_vertices: i64,
+    ) -> String {
+        let view = |draws: i64, vertices: i64| gate::ViewCounts {
+            draws: u64::try_from(draws).unwrap_or(0),
+            vertices: u64::try_from(vertices).unwrap_or(0),
+        };
+        gate::bench_counts(
+            view(main_draws, main_vertices),
+            view(mirror_draws, mirror_vertices),
+        )
     }
 
     /// Examines the replay capture `name` that the gate saved

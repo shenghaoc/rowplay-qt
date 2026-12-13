@@ -581,8 +581,10 @@ The rowing water samples a second `View3D` that imports the same scene.
   calls `Replay.setGovernorAuto(false)`.
 - `renderStats.frameTime` with `QSG_NO_VSYNC=1` is the cost of the render
   pass. `FrameAnimation.frameTime` is the interval that the user sees.
-  `drawCallCount` and `drawVertexCount` read zero. On Cocoa with Metal,
-  `QSG_NO_VSYNC` does not remove the frame limit.
+  On Cocoa with Metal, `QSG_NO_VSYNC` does not remove the frame limit.
+- `drawCallCount` and `drawVertexCount` read zero unless
+  `extendedDataCollectionEnabled` is true. The collection has a cost, thus
+  the replay bench turns it on only after its timed frames.
 - Code: `qml/RowPlay/Main.qml`, `crates/rowplay-app/tests/qml_runtime_gate.rs`.
 
 ## Qt Quick, Controls and Graphs

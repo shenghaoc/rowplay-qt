@@ -177,6 +177,8 @@ reads `ROWPLAY_GATE_NO_WINDOW_MANAGER`, and the application does not.
 | `ROWPLAY_GATE_GRAB=window` | Saves the shell with `QQuickWindow::grabWindow`, not `grabToImage`. The helper `ROWPLAY_GATE_KEYS_QML` is necessary, and the gate test sets it. |
 | `ROWPLAY_GATE_GRAB=swap` | Does each grab from the subsequent `frameSwapped` signal. `window,swap` does the two. |
 | `ROWPLAY_GATE_PROFILE` | Selects the gate profile. See [Gate profiles](#gate-profiles). |
+| `ROWPLAY_BENCH` | Selects the cases of the `bench` profile. See [The replay bench](#the-replay-bench). |
+| `ROWPLAY_REPLAY_HIDE` | Turns parts of the replay scene off. See [The replay bench](#the-replay-bench). |
 
 Notes:
 
@@ -222,6 +224,7 @@ All builds read these variables:
 | `quick` | The shell, the languages, the member check and one replay load (the rower). Then the teardown and the last steps of the shell. |
 | `captures` | Only the steps that the phase shots and their close-ups use. `ROWPLAY_PHASE_SHOTS=1` is necessary. |
 | `entry` | The replay-entry measurement. It makes no assertions, and the gate test refuses it. |
+| `bench` | Start-up and the replay bench, without the other steps of the walk. See [The replay bench](#the-replay-bench). |
 
 - `full` adds the phase shots with `ROWPLAY_PHASE_SHOTS=1` and their
   close-ups with `ROWPLAY_PHASE_CLOSEUPS=1`.
@@ -389,6 +392,47 @@ This is the controlling rule for all performance work.
   this once, on the case that shows it.
 - Stop as soon as the answer cannot change the decision.
 - No number of runs and no order of alternation is mandatory.
+
+### The replay bench
+
+The `bench` gate profile plays the demo replays and measures 600 frames of
+each case, after 120 frames of warm-up. The counts of frames are defaults
+of the tool, not a required sample. The cases are
+`<row|ski|bike>-<low|medium|high|ultra>`, each with a rival.
+
+```bash
+ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
+  --config profile.release.debug-assertions=true \
+  -p rowplay-app --test qml_runtime_gate shell_walk -- --nocapture
+```
+
+- `ROWPLAY_BENCH` is a list of cases with commas. Without it, all 12 cases
+  run.
+- `ROWPLAY_REPLAY_HIDE` is a list of parts with commas, to attribute a cost
+  without a rebuild: `venue`, `course`, `environment` and `dressing` (the
+  rowing scenery), `water` (the surface and the well below the rival),
+  `mirror` (the second view for the reflection and its light), `shadows`,
+  `athlete` (both athletes) and `ghost` (the rival). The mirror view draws
+  also with `water` hidden, thus hide the two to remove the water and its
+  cost. `ROWPLAY_WATER_EFFECTS=off` stops the particles.
+- An unknown name in one of the two lists stops the run with an error.
+- The test sets `QSG_NO_VSYNC=1` and uses the platform of the session. Keep
+  the window visible and the screen on (see [Native walks](#native-walks)).
+- Run it on the GPU that the question is about. `QSG_INFO=1` logs the
+  adapter.
+
+Each case prints one `replay bench <case>:` line:
+
+- `median` and `p95` are `renderStats.frameTime`, and `wall` is the interval
+  between frames.
+- `draws` and `vertices` are the draw calls and the vertices of the main
+  view and of the mirror view, as Qt Quick 3D counts them. The bench reads
+  them from one paused frame at the middle of the workout, thus they do not
+  change with the speed of the machine. Compare them first: they can answer
+  a question without a timing.
+
+On Cocoa with Metal, the frame rate stays at the display rate, thus the
+frame time of a light case does not show its cost.
 
 ## Code style
 

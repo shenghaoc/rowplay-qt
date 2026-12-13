@@ -154,7 +154,6 @@ Design: [design-system.md](design-system.md).
 | Issue | Subject |
 | --- | --- |
 | #268 | The rival FIT reader must make the data CRC trailer mandatory. |
-| #253 | The gate test fails with `ROWPLAY_REPLAY_BENCH=1`. |
 | #198 | The reference pin checks accept a checkout with local edits. |
 | #191 | The 2D gate captures are more than the noise bound in cloud containers. |
 | #190 | The hand oracle does not cover the SkiErg bone roll. |

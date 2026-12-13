@@ -214,6 +214,7 @@ Item {
     View3D {
         id: mirrorView
         readonly property bool wanted: Replay.sportIndex === 0 && Replay.effectiveQuality > 0
+                                       && replayRoot.shows("mirror")
         visible: false
         width: scene.width / 2
         height: scene.height / 2
@@ -344,7 +345,7 @@ Item {
                 layers: ContentLayer.Layer1
                 color: Replay.sportIndex === 0 ? RowingStyle.key : Replay.skySun
                 brightness: Replay.sportIndex === 0 ? RowingStyle.keyBrightness : 1.2
-                castsShadow: !replayRoot.shadowsSuppressed
+                castsShadow: !replayRoot.shadowsSuppressed && replayRoot.shows("shadows")
                              && (scene.ts ? scene.ts.shadows : true)
                 // 1024 at High, 2048 at Ultra (`TierSettings.shadow_map_size`).
                 shadowMapQuality: scene.ts && scene.ts.shadowMapSize >= 2048
@@ -363,7 +364,7 @@ Item {
         // The snow beyond the SkiErg venue. It is below the venue's apron
         // (-0.005). The course is SkiCourse.
         Model {
-            visible: Replay.sportIndex === 1
+            visible: Replay.sportIndex === 1 && replayRoot.shows("course")
             source: "#Rectangle"; y: -0.02; scale: Qt.vector3d(60, 60, 1)
             eulerRotation.x: -90; receivesShadows: true; castsShadows: false
             materials: PrincipledMaterial { baseColor: Replay.groundColor; roughness: 0.9 }
@@ -371,7 +372,7 @@ Item {
 
         RowingWater {
             id: rowingWater
-            visible: Replay.sportIndex === 0
+            visible: Replay.sportIndex === 0 && replayRoot.shows("water")
             tier: Replay.effectiveQuality
             cockpit: Replay.loadState !== "error" ? rigGroup : null
             rival: Replay.hasGhost && Replay.loadState !== "error" ? ghostRigGroup : null
@@ -380,19 +381,25 @@ Item {
             viewSize: Qt.vector2d(scene.width * Screen.devicePixelRatio,
                                   scene.height * Screen.devicePixelRatio)
         }
-        RowingCourse { visible: Replay.sportIndex === 0 && Replay.loadState !== "error" }
+        RowingCourse {
+            visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
+                     && replayRoot.shows("course")
+        }
         SkiCourse {
             visible: Replay.sportIndex === 1 && Replay.loadState !== "error"
+                     && replayRoot.shows("course")
             tier: Replay.effectiveQuality
         }
         BikeCourse {
             visible: Replay.sportIndex === 2 && Replay.loadState !== "error"
+                     && replayRoot.shows("course")
             tier: Replay.effectiveQuality
         }
         // The banks, the woodland and the far bank. They replace the land and
         // vegetation of the baked venue (`walkVenue`).
         RowingEnvironment {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
+                     && replayRoot.shows("environment")
             tier: Replay.effectiveQuality
             windTime: scene.windTime
         }
@@ -400,6 +407,7 @@ Item {
         // baked venue (`walkVenue`).
         RowingDressing {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
+                     && replayRoot.shows("dressing")
             tier: Replay.effectiveQuality
         }
         PrincipledMaterial {
@@ -454,6 +462,7 @@ Item {
         // without a reload.
         Node {
             id: venueRoot
+            visible: replayRoot.shows("venue")
 
             VenueRowerLow {
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 0
@@ -570,13 +579,14 @@ Item {
                     faceDetailColor: Theme.replayFaceDetail
                     sport: Replay.sportIndex
                     visible: Replay.loadState !== "error"
+                             && replayRoot.shows("athlete")
                 }
             }
         }
 
         Node {
             id: ghostCourseNode
-            visible: Replay.hasGhost
+            visible: Replay.hasGhost && replayRoot.shows("ghost")
             Node {
                 id: ghostRigGroup
                 Rigs {
@@ -619,6 +629,7 @@ Item {
                 // The water below the rival's open cockpit.
                 RowingWaterWell {
                     visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
+                             && replayRoot.shows("water")
                     water: rowingWater
                 }
                 // The ghost athlete: an opaque body, with the shorts and trim
@@ -636,6 +647,7 @@ Item {
                     sport: Replay.sportIndex
                     ghost: true
                     visible: Replay.hasGhost && Replay.loadState !== "error"
+                             && replayRoot.shows("athlete")
                 }
             }
         }
@@ -675,9 +687,11 @@ Item {
                     replayRoot.settleFrames -= 1
                     if (replayRoot.settleFrames > 0) {
                         scene.update()
+                    } else if (replayRoot.benchCounting) {
+                        replayRoot.benchReport()
                     }
                 }
-                if (replayRoot.benchCollecting) {
+                if (replayRoot.benchCollecting && !replayRoot.benchCounting) {
                     replayRoot.benchSample(scene.renderStats.frameTime)
                     if (replayRoot.benchWarmup <= 0)
                         replayRoot.benchWallSample(frameTime * 1000)
@@ -2112,10 +2126,18 @@ Item {
         if (basket) { basket.position = vec3FromFrame(f, leavesAt + 6); basket.rotation = quatFromFrame(f, poleAt + 3) }
     }
 
-    // Bench mode (`ROWPLAY_REPLAY_BENCH=1`): collects
+    // False for a part that `ROWPLAY_REPLAY_HIDE` turns off, to measure its
+    // cost without a rebuild (CONTRIBUTING.md, "The replay bench").
+    function shows(layer) {
+        return Settings.replayHidden.indexOf(layer) < 0
+    }
+
+    // The replay bench (`ROWPLAY_GATE_PROFILE=bench`): collects
     // `View3D.renderStats.frameTime`. Run it with `QSG_NO_VSYNC=1`, because the
     // frame time includes the vsync wait without it.
     property bool benchCollecting: false
+    // True after the samples, while the frame for the counts draws.
+    property bool benchCounting: false
     property var benchTimes: []
     property int benchTarget: 600
     property int benchWarmup: 120
@@ -2140,10 +2162,18 @@ Item {
         // sustained render cost.
         if (renderTimeMs > 100) { replayRoot.benchExcluded += 1; return }
         benchTimes.push(renderTimeMs)
-        if (benchTimes.length >= benchTarget) {
-            benchCollecting = false
-            benchReport()
-        }
+        if (benchTimes.length >= benchTarget) benchCount()
+    }
+
+    // Draws one still frame for the counts. It is paused at a fixed place,
+    // thus two runs draw the same frame. The extended data is on only now,
+    // because it has a cost.
+    function benchCount() {
+        benchCounting = true
+        gateRenderStats = true
+        Replay.pause()
+        Replay.seek(0.5)
+        replayRoot.settle()
     }
 
     function benchWallSample(wallMs) {
@@ -2152,6 +2182,13 @@ Item {
     }
 
     function benchReport() {
+        var mirror = mirrorView.wanted ? mirrorView.renderStats : null
+        var counts = Settings.gateBenchCounts(
+                    scene.renderStats.drawCallCount, mirror ? mirror.drawCallCount : 0,
+                    scene.renderStats.drawVertexCount, mirror ? mirror.drawVertexCount : 0)
+        benchCounting = false
+        benchCollecting = false
+        gateRenderStats = false
         var sorted = benchTimes.slice().sort(function(a, b) { return a - b })
         var n = sorted.length
         if (n === 0) return
@@ -2168,6 +2205,7 @@ Item {
                     + " p95=" + p95.toFixed(2) + "ms"
                     + " | wall median=" + wmedian.toFixed(2) + "ms"
                     + " p95=" + wp95.toFixed(2) + "ms"
-                    + " >50ms=" + replayRoot.benchWallOver50)
+                    + " >50ms=" + replayRoot.benchWallOver50
+                    + " | " + counts)
     }
 }

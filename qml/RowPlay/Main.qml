@@ -1425,7 +1425,7 @@ ApplicationWindow {
     // (offscreen).
     property bool grabPending: false
     property int grabWaits: 0
-    // Bench mode: the gate waits while the `ReplayScene` collects 600 frames.
+    // The replay bench: the gate waits while the `ReplayScene` collects 600 frames.
     property bool gateAwaitingBench: false
     function benchRun(label) {
         // The `ReplayScene` is the fourth child of `detailColumn`.
@@ -1933,8 +1933,7 @@ ApplicationWindow {
                 return
             }
             // `gate::next_step` in Rust gives the step sequence of the profile
-            // (`ROWPLAY_GATE_PROFILE`): full, quick or captures. -1 ends the
-            // walk.
+            // (`ROWPLAY_GATE_PROFILE`). -1 ends the walk.
             var finished = root.gateStep
             var next = finished === 0 ? 1 : Settings.gateNextStep(finished)
             if (next < 0) {
@@ -1957,6 +1956,16 @@ ApplicationWindow {
             root.gateFrameMarkStep = root.gateStep
             switch (root.gateStep) {
             case 1:
+                if (Settings.gateBenchError.length > 0) {
+                    console.log("gate bench:", Settings.gateBenchError)
+                    gateTimer.running = false
+                    Qt.exit(1)
+                    break
+                }
+                if (Settings.gateProfile === "bench") {
+                    console.log("replay bench cases:", Settings.gateBenchCases.join(","))
+                    console.log("replay bench hidden:", Settings.replayHidden.join(",") || "none")
+                }
                 root.screenIndex = 0
                 console.log("gate i18n en:", Tr.t("nav.dashboard"), "|",
                             Tr.t("workoutList.matching",
@@ -2141,9 +2150,11 @@ ApplicationWindow {
             case 82: Replay.seek(0.49960); root.grabSettledScene("phase-bike-finish"); break
             case 83: Replay.seek(0.50025); root.grabSettledScene("phase-bike-midrecovery"); break
             case 84: Replay.setQualityIndex(1); Replay.loadGhost(-1); Library.closeReplay(); Library.clearSelection(); break
-            // Bench mode (`ROWPLAY_REPLAY_BENCH=1`): 600 frames for each sport
-            // and tier.
+            // The bench profile: 600 frames for each case. `gate::BENCH_CASES`
+            // gives the step of each case.
             case 85:
+                // A governor step would change the tier under measurement.
+                Replay.setGovernorAuto(false)
                 Library.selectWorkout(1001)
                 Library.requestReplay(false)
                 root.gateAwaitingReplay = true
