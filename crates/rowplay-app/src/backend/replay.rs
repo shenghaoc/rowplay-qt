@@ -757,15 +757,18 @@ impl ReplayBackend {
     }
 
     /// Returns the shadow mask of a baked venue mesh for the key light: 1
-    /// (casts) and 2 (receives). The scene calls it one time for each mesh.
+    /// (casts) and 2 (receives). `casters` is the name of a
+    /// `venue_runtime::ShadowCasters` set. The scene calls it one time for
+    /// each mesh.
     #[expect(
         clippy::unused_self,
         clippy::needless_pass_by_value,
         reason = "qtbridge gives a slot an owned `String`, and a slot is a method"
     )]
     #[qslot]
-    fn venue_shadow_flags(&self, name: String) -> i64 {
-        i64::from(venue_runtime::venue_shadow_flags(&name))
+    fn venue_shadow_flags(&self, name: String, casters: String) -> i64 {
+        let casters = casters.parse().unwrap_or(venue_runtime::ShadowCasters::All);
+        i64::from(venue_runtime::venue_shadow_flags(&name, casters))
     }
 
     /// The change of the height of a venue mesh, in m (`venue_runtime`).

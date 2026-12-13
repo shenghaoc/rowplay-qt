@@ -28,6 +28,44 @@ const SHADOW_CASTERS: &[&str] = &[
     "environment:skierg:timing-arch-leg-#",
 ];
 
+/// The venue casters that are instanced posts and poles.
+const SHADOW_POSTS: &[&str] = &[
+    "environment:bike:rail-posts",
+    "environment:rower:distance-posts",
+    "environment:rower:wetland-boardwalk-posts",
+    "environment:skierg:piste-poles",
+];
+
+/// The set of models that cast the shadow of the key light.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::EnumString)]
+#[strum(serialize_all = "kebab-case")]
+pub enum ShadowCasters {
+    /// The athlete, the equipment and [`SHADOW_CASTERS`].
+    All,
+    /// As `All`, without the instanced posts and poles of the venue.
+    Structures,
+    /// The athlete and the equipment.
+    Equipment,
+    /// The athlete.
+    Athlete,
+}
+
+impl ShadowCasters {
+    /// `true` if the equipment of the athlete casts a shadow.
+    #[must_use]
+    pub fn equipment(self) -> bool {
+        self != Self::Athlete
+    }
+
+    fn venue_mesh(self, family: &str) -> bool {
+        match self {
+            Self::All => SHADOW_CASTERS.contains(&family),
+            Self::Structures => SHADOW_CASTERS.contains(&family) && !SHADOW_POSTS.contains(&family),
+            Self::Equipment | Self::Athlete => false,
+        }
+    }
+}
+
 /// The venue meshes that receive a shadow. `#` replaces an index.
 const SHADOW_RECEIVERS: &[&str] = &[
     "environment:bike:ad-band",
@@ -89,10 +127,10 @@ fn venue_mesh_family(name: &str) -> String {
 /// A three.js mesh casts and receives no shadow unless flagged. A Qt Quick
 /// 3D `Model` does the two by default, thus the scene must set the flags.
 #[must_use]
-pub fn venue_shadow_flags(name: &str) -> u8 {
+pub fn venue_shadow_flags(name: &str, casters: ShadowCasters) -> u8 {
     let family = venue_mesh_family(name);
     let mut flags = 0;
-    if SHADOW_CASTERS.contains(&family.as_str()) {
+    if casters.venue_mesh(&family) {
         flags |= SHADOW_CASTS;
     }
     if SHADOW_RECEIVERS.contains(&family.as_str()) {

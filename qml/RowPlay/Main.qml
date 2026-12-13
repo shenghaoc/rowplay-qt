@@ -1965,6 +1965,7 @@ ApplicationWindow {
                 if (Settings.gateProfile === "bench") {
                     console.log("replay bench cases:", Settings.gateBenchCases.join(","))
                     console.log("replay bench hidden:", Settings.replayHidden.join(",") || "none")
+                    console.log("replay bench shadows:", JSON.stringify(Settings.gateBenchShadows))
                 }
                 root.screenIndex = 0
                 console.log("gate i18n en:", Tr.t("nav.dashboard"), "|",

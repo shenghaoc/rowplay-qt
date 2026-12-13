@@ -179,6 +179,7 @@ reads `ROWPLAY_GATE_NO_WINDOW_MANAGER`, and the application does not.
 | `ROWPLAY_GATE_PROFILE` | Selects the gate profile. See [Gate profiles](#gate-profiles). |
 | `ROWPLAY_BENCH` | Selects the cases of the `bench` profile. See [The replay bench](#the-replay-bench). |
 | `ROWPLAY_REPLAY_HIDE` | Turns parts of the replay scene off. See [The replay bench](#the-replay-bench). |
+| `ROWPLAY_BENCH_SHADOWS` | Replaces shadow settings of the key light. Only the `bench` profile reads it. See [The replay bench](#the-replay-bench). |
 
 Notes:
 
@@ -415,7 +416,22 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
   `athlete` (both athletes) and `ghost` (the rival). The mirror view draws
   also with `water` hidden, thus hide the two to remove the water and its
   cost. `ROWPLAY_WATER_EFFECTS=off` stops the particles.
-- An unknown name in one of the two lists stops the run with an error.
+- `ROWPLAY_BENCH_SHADOWS` is a list of `key=value` pairs with commas. Each
+  pair replaces one shadow setting of the key light for all cases, without
+  a rebuild. A setting that is not in the list keeps its value. Only the
+  `bench` profile reads the variable.
+
+  | Key | Setting | Values |
+  | --- | --- | --- |
+  | `splits` | `csmNumSplits` | 0 to 3 |
+  | `far` | `shadowMapFar`, in m | A number above 0 |
+  | `soft` | `softShadowQuality` | `hard`, `pcf4`, `pcf8`, `pcf16`, `pcf32`, `pcf64` |
+  | `map` | The size of the shadow map | 256, 512, 1024, 2048, 4096 |
+  | `bits` | The depth of the shadow map | 16, 32 |
+  | `casters` | The models that cast | `all`, `structures` (no venue posts and poles), `equipment` (no venue), `athlete` |
+
+- An unknown name or value in one of the three variables stops the run with
+  an error.
 - The test sets `QSG_NO_VSYNC=1` and uses the platform of the session. Keep
   the window visible and the screen on (see [Native walks](#native-walks)).
 - Run it on the GPU that the question is about. `QSG_INFO=1` logs the

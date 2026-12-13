@@ -72,9 +72,12 @@ pub(crate) struct SettingsBackend {
     gate_walk: GateWalk,
     /// The cases of the bench profile (`gate::bench_cases`).
     gate_bench_cases: Vec<String>,
-    /// The fault in `ROWPLAY_BENCH` or `ROWPLAY_REPLAY_HIDE`, or empty. The
-    /// gate walk stops with it.
+    /// The fault in `ROWPLAY_BENCH`, `ROWPLAY_REPLAY_HIDE` or
+    /// `ROWPLAY_BENCH_SHADOWS`, or empty. The gate walk stops with it.
     gate_bench_error: String,
+    /// The shadow settings that `ROWPLAY_BENCH_SHADOWS` replaces
+    /// (`gate::shadow_override`). Only the bench profile reads the variable.
+    gate_bench_shadows: serde_json::Value,
     /// The parts of the replay that `ROWPLAY_REPLAY_HIDE` turns off.
     replay_hidden: Vec<String>,
     /// The workouts of the entry profile (`gate::entry_workouts`).
@@ -166,12 +169,22 @@ impl Default for SettingsBackend {
         let cases = gate::bench_cases(crate::backend::test_env("ROWPLAY_BENCH").as_deref());
         let hidden =
             gate::hidden_layers(crate::backend::test_env("ROWPLAY_REPLAY_HIDE").as_deref());
-        let gate_bench_error = [cases.as_ref().err(), hidden.as_ref().err()]
-            .into_iter()
-            .flatten()
-            .cloned()
-            .collect::<Vec<_>>()
-            .join("; ");
+        let shadows = gate::shadow_override(
+            (profile == GateProfile::Bench)
+                .then(|| crate::backend::test_env("ROWPLAY_BENCH_SHADOWS"))
+                .flatten()
+                .as_deref(),
+        );
+        let gate_bench_error = [
+            cases.as_ref().err(),
+            hidden.as_ref().err(),
+            shadows.as_ref().err(),
+        ]
+        .into_iter()
+        .flatten()
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("; ");
         let cases = cases.unwrap_or_default();
         SettingsBackend {
             has_token: state.has_token(),
@@ -219,6 +232,7 @@ impl Default for SettingsBackend {
             },
             gate_bench_cases: cases.into_iter().map(str::to_owned).collect(),
             gate_bench_error,
+            gate_bench_shadows: shadows.unwrap_or_else(|_| serde_json::json!({})),
             replay_hidden: hidden
                 .unwrap_or_default()
                 .into_iter()
@@ -348,6 +362,7 @@ impl SettingsBackend {
     qproperty!("qualityIds", Member = quality_ids, Constant);
     qproperty!("gateBenchCases", Member = gate_bench_cases, Constant);
     qproperty!("gateBenchError", Member = gate_bench_error, Constant);
+    qproperty!("gateBenchShadows", Member = gate_bench_shadows, Constant);
     qproperty!("replayHidden", Member = replay_hidden, Constant);
     qproperty!("phaseShots", Member = phase_shots, Constant);
     qproperty!("phaseCloseups", Member = phase_closeups, Constant);

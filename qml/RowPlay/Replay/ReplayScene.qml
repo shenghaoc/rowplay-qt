@@ -97,6 +97,11 @@ Item {
     property var ghostBasketNodes: ({})
     // Gate hook: the key light's shadow off (Main.qml).
     property bool shadowsSuppressed: false
+    // The shadow settings that the replay bench replaces
+    // (`ROWPLAY_BENCH_SHADOWS`). It is empty outside the bench profile.
+    readonly property var shadowBench: Settings.gateBenchShadows
+    // The `ShadowCasters` set of the key light.
+    readonly property string shadowCasters: shadowBench.casters ?? "all"
     // Gate hook: the instanced draws of the shown venue variant hidden
     // (Main.qml).
     property bool venueInstancesSuppressed: false
@@ -348,16 +353,19 @@ Item {
                 castsShadow: !replayRoot.shadowsSuppressed && replayRoot.shows("shadows")
                              && (scene.ts ? scene.ts.shadows : true)
                 // 1024 at High, 2048 at Ultra (`TierSettings.shadow_map_size`).
-                shadowMapQuality: scene.ts && scene.ts.shadowMapSize >= 2048
-                                  ? Light.ShadowMapQualityVeryHigh
-                                  : Light.ShadowMapQualityHigh
+                shadowMapQuality: replayRoot.shadowMapQuality(
+                                      replayRoot.shadowBench.mapSize
+                                      ?? (scene.ts ? scene.ts.shadowMapSize : 1024))
                 shadowFactor: 80
                 // A bias of 0.05 m with a 32-bit depth map and 16 PCF samples
                 // removes the acne on the athlete. A bias of 0.1 m makes the
                 // rower's shadow too thin for the gate's shadow check.
-                shadowBias: 0.05; use32BitShadowmap: true
-                softShadowQuality: Light.PCF16; pcfFactor: 0.05
-                shadowMapFar: 60; csmNumSplits: 2
+                shadowBias: 0.05
+                use32BitShadowmap: replayRoot.shadowBench.bits32 ?? true
+                softShadowQuality: Light[replayRoot.shadowBench.soft ?? "PCF16"]
+                pcfFactor: 0.05
+                shadowMapFar: replayRoot.shadowBench.far ?? 60
+                csmNumSplits: replayRoot.shadowBench.splits ?? 2
             }
         }
 
@@ -1364,10 +1372,11 @@ Item {
         // The shadow roles: the live athlete casts and receives, the live equipment only casts, the ghost
         // does not cast or receive.
         setShadowRoles(athlete, true, true)
-        setShadowRoles(rigs, true, false)
-        setShadowRoles(rigsMirror, true, false)
-        setShadowRoles(rowingRig, true, false)
-        setShadowRoles(rowingRigMirror, true, false)
+        var equipmentCasts = shadowCasters !== "athlete"
+        setShadowRoles(rigs, equipmentCasts, false)
+        setShadowRoles(rigsMirror, equipmentCasts, false)
+        setShadowRoles(rowingRig, equipmentCasts, false)
+        setShadowRoles(rowingRigMirror, equipmentCasts, false)
         setShadowRoles(ghostAthlete, false, false)
         setShadowRoles(ghostRigs, false, false)
         setShadowRoles(ghostRigsMirror, false, false)
@@ -1379,6 +1388,14 @@ Item {
         syncVenue()
         Replay.reportReady()
         trace("setup.end", "sport=" + traceSport())
+    }
+
+    function shadowMapQuality(size) {
+        return size >= 4096 ? Light.ShadowMapQualityUltra
+             : size >= 2048 ? Light.ShadowMapQualityVeryHigh
+             : size >= 1024 ? Light.ShadowMapQualityHigh
+             : size >= 512 ? Light.ShadowMapQualityMedium
+             : Light.ShadowMapQualityLow
     }
 
     function setShadowRoles(node, casts, receives) {
@@ -1816,7 +1833,7 @@ Item {
             if (replacedByRowingAssets(child))
                 child.visible = false
             if (child.instancing !== undefined && child.source !== undefined) {
-                var shadowFlags = Replay.venueShadowFlags(child.objectName)
+                var shadowFlags = Replay.venueShadowFlags(child.objectName, shadowCasters)
                 child.castsShadows = (shadowFlags & 1) !== 0
                 child.receivesShadows = (shadowFlags & 2) !== 0
                 var offsetY = Replay.venueOffsetY(child.objectName)

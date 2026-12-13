@@ -6,6 +6,8 @@
 //! The loop of the entry walk (302 → 299) and the work of each bench step
 //! stay in `Main.qml`.
 
+use rowplay_viewmodel::replay::venue_runtime::ShadowCasters;
+
 /// The walk that the gate runs (`ROWPLAY_GATE_PROFILE`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum GateProfile {
@@ -156,6 +158,75 @@ pub(crate) fn hidden_layers(value: Option<&str>) -> Result<Vec<&'static str>, St
         .collect()
 }
 
+/// Returns the settings of the key light's shadow that
+/// `ROWPLAY_BENCH_SHADOWS` replaces, as the object that `ReplayScene.qml`
+/// reads. The value is a list of `key=value` pairs with commas:
+///
+/// - `splits`: `csmNumSplits`, 0 to 3.
+/// - `far`: `shadowMapFar`, in m.
+/// - `soft`: `softShadowQuality`: `hard`, `pcf4`, `pcf8`, `pcf16`, `pcf32`
+///   or `pcf64`.
+/// - `map`: the size of the shadow map: 256, 512, 1024, 2048 or 4096.
+/// - `bits`: the depth of the shadow map: 16 or 32.
+/// - `casters`: a `ShadowCasters` set: `all`, `structures`, `equipment` or
+///   `athlete`.
+///
+/// An unknown key or value is an error.
+pub(crate) fn shadow_override(value: Option<&str>) -> Result<serde_json::Value, String> {
+    let fault = |pair: &str| {
+        format!(
+            "ROWPLAY_BENCH_SHADOWS: cannot use {pair:?}, use splits=0..3, far=<m>, \
+             soft=hard|pcf4|pcf8|pcf16|pcf32|pcf64, map=256|512|1024|2048|4096, \
+             bits=16|32, casters=all|structures|equipment|athlete"
+        )
+    };
+    let mut settings = serde_json::Map::new();
+    for pair in list(value) {
+        let (key, setting) = pair.split_once('=').ok_or_else(|| fault(pair))?;
+        let entry = match key {
+            "splits" => setting
+                .parse::<u8>()
+                .ok()
+                .filter(|splits| *splits <= 3)
+                .map(|splits| ("splits", splits.into())),
+            "far" => setting
+                .parse::<f64>()
+                .ok()
+                .filter(|far| far.is_finite() && *far > 0.0)
+                .map(|far| ("far", far.into())),
+            // The name of the `Light.SoftShadowQuality` value.
+            "soft" => ["hard", "pcf4", "pcf8", "pcf16", "pcf32", "pcf64"]
+                .contains(&setting)
+                .then(|| {
+                    let name = if setting == "hard" {
+                        "Hard".to_owned()
+                    } else {
+                        setting.to_uppercase()
+                    };
+                    ("soft", name.into())
+                }),
+            "map" => setting
+                .parse::<u16>()
+                .ok()
+                .filter(|size| [256, 512, 1024, 2048, 4096].contains(size))
+                .map(|size| ("mapSize", size.into())),
+            "bits" => match setting {
+                "16" => Some(("bits32", false.into())),
+                "32" => Some(("bits32", true.into())),
+                _ => None,
+            },
+            "casters" => setting
+                .parse::<ShadowCasters>()
+                .ok()
+                .map(|casters| ("casters", <&str>::from(casters).into())),
+            _ => None,
+        };
+        let (name, setting) = entry.ok_or_else(|| fault(pair))?;
+        settings.insert(name.to_owned(), setting);
+    }
+    Ok(serde_json::Value::Object(settings))
+}
+
 /// The draw calls and the vertices of a view in one frame, as Qt Quick 3D
 /// counts them (`View3D.renderStats`).
 #[derive(Clone, Copy, Debug)]
@@ -297,7 +368,7 @@ mod tests {
 
     use super::{
         GateProfile, GateWalk, NO_STEP, REPLAY_LAYERS, ViewCounts, bench_cases, bench_counts,
-        entry_workouts, has_no_step, hidden_layers, next_step,
+        entry_workouts, has_no_step, hidden_layers, next_step, shadow_override,
     };
 
     const SCENE: &str = include_str!("../../../../qml/RowPlay/Replay/ReplayScene.qml");
@@ -510,6 +581,36 @@ mod tests {
             Ok(vec!["water", "mirror"])
         );
         assert_eq!(hidden_layers(None), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn the_shadow_override_holds_only_the_given_settings() {
+        assert_eq!(shadow_override(None), Ok(serde_json::json!({})));
+        assert_eq!(
+            shadow_override(Some(
+                "splits=1, far=40,soft=pcf8,map=1024,bits=16,casters=athlete"
+            )),
+            Ok(serde_json::json!({
+                "splits": 1, "far": 40.0, "soft": "PCF8", "mapSize": 1024,
+                "bits32": false, "casters": "athlete",
+            }))
+        );
+        assert_eq!(
+            shadow_override(Some("soft=hard")),
+            Ok(serde_json::json!({ "soft": "Hard" }))
+        );
+        for fault in [
+            "splits=4",
+            "far=0",
+            "soft=pcss",
+            "map=1000",
+            "bits=24",
+            "casters=venue",
+            "bias=1",
+            "splits",
+        ] {
+            assert!(shadow_override(Some(fault)).is_err(), "{fault}");
+        }
     }
 
     #[test]
