@@ -296,9 +296,44 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::{
-        GateProfile, GateWalk, NO_STEP, ViewCounts, bench_cases, bench_counts, entry_workouts,
-        has_no_step, hidden_layers, next_step,
+        GateProfile, GateWalk, NO_STEP, REPLAY_LAYERS, ViewCounts, bench_cases, bench_counts,
+        entry_workouts, has_no_step, hidden_layers, next_step,
     };
+
+    const SCENE: &str = include_str!("../../../../qml/RowPlay/Replay/ReplayScene.qml");
+
+    fn shows(layer: &str) -> String {
+        format!("replayRoot.shows(\"{layer}\")")
+    }
+
+    /// A layer, and the test for the type names of its components.
+    type Kind = (&'static str, fn(&str) -> bool);
+
+    /// Returns each object of a type that `wanted` accepts, from its type
+    /// name to its closing brace.
+    fn objects(wanted: fn(&str) -> bool) -> Vec<&'static str> {
+        let mut found = Vec::new();
+        let mut at = 0;
+        for line in SCENE.split_inclusive('\n') {
+            if let Some((name, _)) = line.trim_start().split_once(" {")
+                && wanted(name)
+            {
+                let object = &SCENE[at..];
+                let mut depth = 0;
+                let end = object.find(|c| {
+                    depth += match c {
+                        '{' => 1,
+                        '}' => -1,
+                        _ => 0,
+                    };
+                    c == '}' && depth == 0
+                });
+                found.push(&object[..=end.expect("a closing brace")]);
+            }
+            at += line.len();
+        }
+        found
+    }
 
     fn steps(profile: GateProfile, phase_shots: bool) -> BTreeSet<u32> {
         walk_steps(&GateWalk {
@@ -475,6 +510,36 @@ mod tests {
             Ok(vec!["water", "mirror"])
         );
         assert_eq!(hidden_layers(None), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn each_replay_layer_is_wired_to_a_scene_part() {
+        for layer in REPLAY_LAYERS {
+            assert!(
+                SCENE.contains(&shows(layer)),
+                "ReplayScene.qml has no part for the layer {layer:?}"
+            );
+        }
+    }
+
+    /// A wired name does not show that all its parts are wired: a new course
+    /// or water component must have its layer too.
+    #[test]
+    fn each_course_and_water_component_has_its_layer() {
+        let kinds: [Kind; 2] = [
+            ("course", |name| name.ends_with("Course")),
+            ("water", |name| name.starts_with("RowingWater")),
+        ];
+        for (layer, wanted) in kinds {
+            let found = objects(wanted);
+            assert!(!found.is_empty(), "no {layer} component");
+            for object in found {
+                assert!(
+                    object.contains(&shows(layer)),
+                    "not under the layer {layer:?}:\n{object}"
+                );
+            }
+        }
     }
 
     #[test]
