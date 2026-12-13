@@ -71,6 +71,13 @@ Pane {
 
     // The gate compares it with Settings.keychainAvailable.
     readonly property bool keychainNoticeShown: keychainNotice.visible
+    // The note below the token group, empty with a token. Its end tells where
+    // the token goes, thus it follows `Settings.keychainAvailable`.
+    readonly property string tokenNoteText: Settings.hasToken
+        ? ""
+        : Tr.t("token.introBefore") + Tr.t("token.introLink")
+          + Tr.t(Settings.keychainAvailable ? "token.introAfterKeychain"
+                                            : "token.introAfterNoKeychain")
 
     // The delete section shows with cached workouts and no token.
     readonly property bool cachedDataDeleteShown: !Settings.hasToken
@@ -200,7 +207,8 @@ Pane {
 
                         SwitchRow {
                             width: parent.width
-                            // A desktop supplement id, tracked in #65.
+                            // A desktop supplement id: `common.demoMode` of
+                            // the web is a lower-case badge.
                             text: Tr.t("settings.demoMode")
                             checked: Settings.demoModeEnabled
                             onToggled: {
@@ -350,12 +358,7 @@ Pane {
                             }
                         }
                     }
-                    Note {
-                        text: Settings.hasToken
-                              ? ""
-                              : Tr.t("token.introBefore") + Tr.t("token.introLink")
-                                + Tr.t("token.introAfter")
-                    }
+                    Note { text: screen.tokenNoteText }
                 }
 
                 // Cached workouts without a token ------------------------

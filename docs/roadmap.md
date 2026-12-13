@@ -93,8 +93,6 @@ its design is in [athlete.md](athlete.md).
 
 - **Detail features.** Heart-rate import, annotations, the comparison
   panel, and file actions with export are not built.
-- **Web wording.** The token note in Settings uses the web string, which
-  speaks of a browser cookie. Tracked in #65.
 - **Stroke chart.** The heart-rate stroke chart draws only the first
   segment. `hrSegmentsJson` exports all segments.
 - **Time zone picker.** The picker shows no region groups.

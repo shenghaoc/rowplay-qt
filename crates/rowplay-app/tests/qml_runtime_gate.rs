@@ -1241,8 +1241,8 @@ fn assert_log_file(log: Option<&str>) {
     );
 }
 
-/// Examines the keychain notice of Settings and the log folder of the About
-/// dialog, which must be `log_dir`.
+/// Examines the keychain notice and the token note of Settings and the log
+/// folder of the About dialog, which must be `log_dir`.
 fn assert_log_and_keychain_lines(combined: &str, log_dir: &Path) {
     let keychain = combined
         .lines()
@@ -1252,9 +1252,11 @@ fn assert_log_and_keychain_lines(combined: &str, log_dir: &Path) {
         })
         .unwrap_or_else(|| panic!("the walk logged no keychain line\n{combined}"));
     let shown = match keychain {
-        "true notice false" => false,
-        "false notice true" => true,
-        other => panic!("the keychain notice disagrees with the keychain: {other}"),
+        "true notice false note true" => false,
+        "false notice true note true" => true,
+        other => {
+            panic!("the keychain notice or the token note disagrees with the keychain: {other}")
+        }
     };
     eprintln!("gate: keychain notice shown: {shown}");
     let about = combined

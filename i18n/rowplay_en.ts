@@ -4737,6 +4737,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <oldsource>). The token is sent over HTTPS, validated, and kept only in a secure browser cookie — never stored on any server.</oldsource>
         <translation>). The token is sent over HTTPS, validated, and kept only in a secure browser cookie — never stored on any server.</translation>
     </message>
+    <message id="token.introAfterKeychain">
+        <source></source>
+        <oldsource>). The token is kept in your system keychain and is sent only to Concept2, over HTTPS.</oldsource>
+        <extracomment>Desktop supplement: the web text names a browser cookie (docs/source-map.md).</extracomment>
+        <translation>). The token is kept in your system keychain and is sent only to Concept2, over HTTPS.</translation>
+    </message>
+    <message id="token.introAfterNoKeychain">
+        <source></source>
+        <oldsource>). While the system keychain is unavailable, the token is not saved: the app keeps it at most until you quit. It is sent only to Concept2, over HTTPS.</oldsource>
+        <extracomment>Desktop supplement: the web text names a browser cookie (docs/source-map.md).</extracomment>
+        <translation>). While the system keychain is unavailable, the token is not saved: the app keeps it at most until you quit. It is sent only to Concept2, over HTTPS.</translation>
+    </message>
     <message id="token.trustTitle">
         <source></source>
         <oldsource>How rowplay handles the token</oldsource>
