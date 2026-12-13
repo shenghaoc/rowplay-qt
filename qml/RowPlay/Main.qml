@@ -1523,9 +1523,20 @@ ApplicationWindow {
     // And for the rower a third grab through the blade camera, which shows the
     // roll of the blades.
     property bool gateSceneBlades: false
-    // The shadow check (`assert_shadows`): the rower's High-tier frame again
-    // with the key light's shadow off.
+    // The shadow check (`assert_shadows`): the frame of each sport at High
+    // and at Ultra, again with the key light's shadow off.
     property bool gateSceneUnshadowed: false
+    // The tier to restore after the pairs of the SkiErg or the bike.
+    property int gateShadowRestore: 1
+    // Grabs the High pair of the sport. Its Ultra pair follows in
+    // `grabLanded`. Only the full walk has the shadow check.
+    function gateShadowPairs(sport) {
+        if (Settings.gateProfile !== "full" || Settings.screenshotDir.length === 0)
+            return
+        gateShadowRestore = Replay.qualityIndex
+        Replay.setQualityIndex(2)
+        root.grabSettledScene("replay-" + sport + "-high")
+    }
     // The venue draw check: the SkiErg frame again with the instanced draws
     // hidden. An instancing assigned at run time can draw nothing, thus the
     // gate tests the pixels.
@@ -1608,12 +1619,16 @@ ApplicationWindow {
     }
     // Sets up the next state, or restores the scene after the last state.
     function gateLodNext() {
+        var last = gateLodState
         var next = gateLodStates.length > 0 ? gateLodStates.shift() : null
         gateLodState = next
         replayScene.gateSetCloseup(next ? next.closeup : false)
         replayScene.gateLodDraw(next ? next.athleteFull : false, next ? next.ghostFull : false)
         gateLodTarget = gateRenderedFrames + 3
         gateLodWaits = 0
+        // The SkiErg's shadow pairs follow its probe.
+        if (!next && last && last.name.indexOf("ski-") === 0)
+            root.gateShadowPairs("ski")
     }
 
     // Holds the walk for 8 ticks without a frame request. A paused replay must
@@ -1637,7 +1652,7 @@ ApplicationWindow {
         gateSceneGrabName = name
         gateSceneCloseup = Settings.phaseCloseups && name.indexOf("phase-") === 0
         gateSceneBlades = Settings.phaseCloseups && name.indexOf("phase-row-") === 0
-        gateSceneUnshadowed = name === "replay-row-high"
+        gateSceneUnshadowed = /^replay-(row|ski|bike)-(high|ultra)$/.test(name)
         gateSceneUninstanced = name === "replay-ski"
         console.log("gate scene: settling", name, "from",
                     gateRenderedFrames, "frames",
@@ -1745,6 +1760,17 @@ ApplicationWindow {
         }
         if (name.indexOf("-unshadowed") >= 0) {
             detailColumn.children[3].shadowsSuppressed = false
+            // The SkiErg and the bike: the Ultra pair, then the tier of
+            // before. The rower has its pairs in the tier steps.
+            var pair = /^replay-(ski|bike)-(high|ultra)-unshadowed$/.exec(name)
+            if (pair && pair[2] === "high") {
+                root.grabPending = false
+                Replay.setQualityIndex(3)
+                root.grabSettledScene("replay-" + pair[1] + "-ultra")
+                return
+            }
+            if (pair)
+                Replay.setQualityIndex(root.gateShadowRestore)
         }
         if (root.gateSceneUninstanced) {
             root.gateSceneUninstanced = false
@@ -1780,6 +1806,8 @@ ApplicationWindow {
             root.gateLodProbe("ski")
         if (name === "replay-ghost-shapes")
             root.gateLodProbe("row")
+        if (name === "replay-bike")
+            root.gateShadowPairs("bike")
     }
 
     Timer {
@@ -2107,9 +2135,10 @@ ApplicationWindow {
             // The four quality tiers on the rower scene, for the texture-set
             // counts and the water budgets.
             case 62: Replay.setQualityIndex(0); root.logWaterTier("low"); break  // Low
-            // High casts shadows: the grab and its twin for the shadow check.
+            // High and Ultra cast shadows: the grab and its twin for the
+            // shadow check.
             case 63: Replay.setQualityIndex(2); root.logWaterTier("high"); root.grabSettledScene("replay-row-high"); break
-            case 64: Replay.setQualityIndex(3); root.logWaterTier("ultra"); break  // Ultra
+            case 64: Replay.setQualityIndex(3); root.logWaterTier("ultra"); root.grabSettledScene("replay-row-ultra"); break
             case 65: Replay.setQualityIndex(1); root.logWaterTier("medium"); break  // back to Medium
             // The water walk (`gate::WATER_STEPS`): the rower and a rival play
             // through a catch into the drive, and the gate grabs the frame

@@ -220,8 +220,10 @@ jobs:
             artifacts/replay-ski-shapes.png
             artifacts/replay-bike.png
             artifacts/replay-ghost.png
-            artifacts/replay-row-high.png
-            artifacts/replay-row-high-unshadowed.png
+            artifacts/replay-*-high.png
+            artifacts/replay-*-high-unshadowed.png
+            artifacts/replay-*-ultra.png
+            artifacts/replay-*-ultra-unshadowed.png
             artifacts/*-medium.png
             artifacts/*-compact.png
             artifacts/replay-gap-compact-*.png
