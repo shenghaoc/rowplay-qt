@@ -17,6 +17,7 @@ from common import contact_sheet, export, instance_table, material, reset
 from probes import bake
 import export_dressing
 import export_environment
+import export_ski_environment
 import impostors
 import shell
 import ski_pole
@@ -144,15 +145,20 @@ def main():
     parser.add_argument("--previews", type=Path, default=ROOT / "build/previews")
     parser.add_argument("--balsam", default=os.environ.get("ROWPLAY_BALSAM", "balsam"))
     parser.add_argument("--only", choices=("all", "shell", "ski-pole", "water", "environment", "impostors",
-                                            "dressing", "sport-skies"),
+                                            "dressing", "ski-environment", "sport-skies"),
                         default="all",
                         help="rebuild one part alone and re-pin it in MANIFEST.json: shell, "
                              "ski-pole, "
                              "water or environment, impostors (the far bank's tree line), "
-                             "dressing, sport-skies")
+                             "dressing, ski-environment, sport-skies")
+    parser.add_argument("--ski-course", type=json.loads,
+                        help="the SkiErg course as JSON (piste::environment_contract); "
+                             "`cargo xtask blender` gives it")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if bpy.app.version[0] != 5:
         sys.exit("Blender 5 is required (any 5.x release); this is " + bpy.app.version_string)
+    if args.only in ("all", "ski-environment") and args.ski_course is None:
+        sys.exit("the ski environment needs --ski-course: run `cargo xtask blender`, which gives it from piste.rs")
     args.output.mkdir(parents=True, exist_ok=True)
     print("Blender", bpy.app.version_string, "seed", SEED)
     if args.only != "all":
@@ -174,6 +180,10 @@ def main():
             report["dressing"] = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
             pinned = ["rowing-dressing.blend", "rowing-dressing.glb",
                       *(f"instances/dressing-{v}.xml" for v in export_dressing.VARIANTS)]
+        elif args.only == "ski-environment":
+            report["skiEnvironment"] = export_ski_environment.build(
+                args.output / "ski-environment.blend", args.output, args.ski_course)
+            pinned = ["ski-environment.blend", "ski-environment.glb"]
         else:
             report["environment"] = export_environment.build(
                 args.output / "rowing-environment.blend", args.output)
@@ -198,10 +208,13 @@ def main():
     dressing_report = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
     environment_report = export_environment.build(args.output / "rowing-environment.blend", args.output)
     impostors_report, _ = impostors.build(args.output / "rowing-environment.blend", args.output)
+    ski_environment_report = export_ski_environment.build(
+        args.output / "ski-environment.blend", args.output, args.ski_course)
     report = {"blender": bpy.app.version_string, "seed": SEED,
               "buoyTriangles": triangles, "buoyInstances": 256,
               "textureMax": 512, "shell": shell_report, "skiPole": pole_report, "water": water_report,
               "environment": environment_report, "impostors": impostors_report, "dressing": dressing_report,
+              "skiEnvironment": ski_environment_report,
               "sportSkies": sport_skies_report, "files": pin_files(args.output)}
     report.update(carried_records(args.output / "MANIFEST.json"))
     write_manifest(args.output, report)

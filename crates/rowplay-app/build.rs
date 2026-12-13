@@ -518,6 +518,7 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     build_hull_sections(&assets, &module_root, &mut qmldir, &mut qrc_entries);
     build_bike_course(&balsam, &tables, &module_root, &mut qrc_entries);
     build_ski_course(&balsam, &tables, &module_root, &mut qrc_entries);
+    build_ski_environment(&balsam, &assets, &module_root, &mut qrc_entries);
     tables.check_all_converted();
     std::fs::write(module_root.join("qmldir"), qmldir).expect("write ReplayAssets qmldir");
     qrc_entries.insert(
@@ -1584,6 +1585,41 @@ fn build_ski_course(
             qrc_entries,
         );
     }
+}
+
+/// Converts the meshes of `authored/ski-environment.glb`
+/// (`tools/blender/export_ski_environment.py`) for `SkiEnvironment.qml`: the
+/// terrain and the snowdrifts, one mesh of each for each tier.
+fn build_ski_environment(
+    balsam: &Path,
+    assets: &Path,
+    module_root: &Path,
+    qrc_entries: &mut Vec<String>,
+) {
+    use rowplay_viewmodel::replay::environment;
+
+    let glb = assets.join("authored").join("ski-environment.glb");
+    println!("cargo::rerun-if-changed={}", glb.display());
+    let bytes =
+        std::fs::read(&glb).unwrap_or_else(|error| panic!("read {}: {error}", glb.display()));
+    environment::validate_ski_environment(&bytes).unwrap_or_else(|error| {
+        panic!(
+            "authored/ski-environment.glb fails its contract: {error}; \
+             re-export it with `cargo xtask blender ski-environment`"
+        )
+    });
+    let names: Vec<String> = environment::ski_environment_meshes()
+        .iter()
+        .map(|name| format!("{}{name}", environment::SKI_ENVIRONMENT_PREFIX))
+        .collect();
+    build_course_meshes(
+        balsam,
+        module_root,
+        "ski-environment",
+        &bytes,
+        &names,
+        qrc_entries,
+    );
 }
 
 /// Returns the mesh file name that balsam writes for a glTF mesh: lower

@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The authored rowing environment.
+//! The authored environments.
 //!
 //! `tools/blender/export_environment.py` exports
 //! `assets/replay/authored/rowing-environment.glb`, with one mesh for each
 //! land part and each vegetation variant. The vegetation instance tables
 //! give the placements and QML gives the materials.
 //!
+//! `tools/blender/export_ski_environment.py` exports
+//! `assets/replay/authored/ski-environment.glb`, with one mesh for each part
+//! and tier ([`ski_environment_meshes`]).
+//!
 //! The app build keeps only the mesh files that balsam makes. Thus a node
 //! transform or a material in the GLB has no effect.
-//! [`validate_environment`] is the build-time gate for the mesh list, the
-//! node rules and the primitive rules.
+//! [`validate_environment`] and [`validate_ski_environment`] are the
+//! build-time gates for the mesh list, the node rules and the primitive
+//! rules.
 
 use super::glb::{AssetError, is_identity, read, validate_accessors};
 use super::rowing_shell::mesh_triangles;
@@ -36,6 +41,30 @@ pub const ENVIRONMENT_VARIANTS: [&str; 6] = [
     "reeds",
 ];
 
+/// The prefix of every mesh name of the SkiErg environment.
+pub const SKI_ENVIRONMENT_PREFIX: &str = "environment:ski:";
+
+/// The parts of the SkiErg environment: the foothills and the range, and the
+/// snowdrifts at the course. Each part has one mesh for each quality tier.
+pub const SKI_ENVIRONMENT_PARTS: [&str; 2] = ["terrain", "drifts"];
+
+/// The quality tiers of a part of the SkiErg environment.
+pub const SKI_ENVIRONMENT_TIERS: [&str; 4] = ["low", "medium", "high", "ultra"];
+
+/// The mesh names of the SkiErg environment, with no prefix:
+/// `<part>-<tier>`, the parts in turn for each tier.
+#[must_use]
+pub fn ski_environment_meshes() -> Vec<String> {
+    SKI_ENVIRONMENT_TIERS
+        .iter()
+        .flat_map(|tier| {
+            SKI_ENVIRONMENT_PARTS
+                .iter()
+                .map(move |part| format!("{part}-{tier}"))
+        })
+        .collect()
+}
+
 /// The vertex colours are the albedo.
 const ATTRIBUTES: [&str; 3] = ["POSITION", "NORMAL", "COLOR_0"];
 
@@ -44,16 +73,37 @@ const ATTRIBUTES: [&str; 3] = ["POSITION", "NORMAL", "COLOR_0"];
 pub struct Environment {
     /// Byte length of the container.
     pub byte_length: usize,
-    /// The triangles of each mesh, with no prefix: [`ENVIRONMENT_LAND`], then
-    /// [`ENVIRONMENT_VARIANTS`].
+    /// The triangles of each mesh, with no prefix. The rowing environment
+    /// has [`ENVIRONMENT_LAND`], then [`ENVIRONMENT_VARIANTS`]. The SkiErg
+    /// environment has [`ski_environment_meshes`].
     pub triangles: Vec<(String, u64)>,
 }
 
-/// Validates the authored environment pack and counts its triangles.
+/// Validates the authored rowing environment pack and counts its triangles.
 ///
 /// # Errors
 /// Returns an error that names the mesh or the node that breaks a rule.
 pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
+    let names: Vec<&str> = ENVIRONMENT_LAND
+        .iter()
+        .chain(&ENVIRONMENT_VARIANTS)
+        .copied()
+        .collect();
+    validate_pack(bytes, ENVIRONMENT_PREFIX, &names)
+}
+
+/// Validates the authored SkiErg environment pack and counts its triangles.
+///
+/// # Errors
+/// Returns an error that names the mesh or the node that breaks a rule.
+pub fn validate_ski_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
+    let names = ski_environment_meshes();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    validate_pack(bytes, SKI_ENVIRONMENT_PREFIX, &names)
+}
+
+/// Validates a pack that has one flat node and one mesh for each name.
+fn validate_pack(bytes: &[u8], prefix: &str, parts: &[&str]) -> Result<Environment, AssetError> {
     let glb = read(bytes)?;
     let nodes = glb.nodes()?;
     validate_accessors(&glb, &nodes)?;
@@ -68,11 +118,7 @@ pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
         .iter()
         .map(|mesh| mesh.name().unwrap_or_default())
         .collect();
-    let expected: Vec<String> = ENVIRONMENT_LAND
-        .iter()
-        .chain(&ENVIRONMENT_VARIANTS)
-        .map(|name| format!("{ENVIRONMENT_PREFIX}{name}"))
-        .collect();
+    let expected: Vec<String> = parts.iter().map(|name| format!("{prefix}{name}")).collect();
     let mut found = names.clone();
     found.sort_unstable();
     let mut wanted: Vec<&str> = expected.iter().map(String::as_str).collect();
@@ -133,7 +179,7 @@ pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
             }
         }
         let count = mesh_triangles(&glb, mesh, name)?;
-        triangles.push((name[ENVIRONMENT_PREFIX.len()..].to_owned(), count));
+        triangles.push((name[prefix.len()..].to_owned(), count));
     }
     Ok(Environment {
         byte_length: bytes.len(),
@@ -246,5 +292,46 @@ mod tests {
             .collect();
         assert_eq!(names, expected);
         assert!(environment.triangles.iter().all(|(_, count)| *count > 0));
+    }
+
+    #[test]
+    fn the_authored_ski_environment_honours_the_contract() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/replay/authored/ski-environment.glb");
+        let environment = validate_ski_environment(&std::fs::read(path).expect("environment GLB"))
+            .expect("valid");
+        let names: Vec<&str> = environment
+            .triangles
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect();
+        assert_eq!(names, ski_environment_meshes());
+        assert!(environment.triangles.iter().all(|(_, count)| *count > 0));
+    }
+
+    #[test]
+    fn a_ski_pack_with_a_missing_tier_fails() {
+        let names = ski_environment_meshes();
+        let bounds = json!({"count": 3, "min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]});
+        let accessors = vec![bounds.clone(), bounds.clone(), bounds, json!({"count": 3})];
+        let mesh = |name: &String| {
+            json!({"name": format!("{SKI_ENVIRONMENT_PREFIX}{name}"), "primitives": [{
+                "attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2}, "indices": 3,
+            }]})
+        };
+        let pack = |held: &[String]| {
+            let meshes: Vec<Value> = held.iter().map(mesh).collect();
+            let nodes: Vec<Value> = (0..held.len()).map(|i| json!({"mesh": i})).collect();
+            glb(&json!({"nodes": nodes, "meshes": meshes, "accessors": accessors}))
+        };
+        assert_eq!(
+            validate_ski_environment(&pack(&names))
+                .expect("valid")
+                .triangles
+                .len(),
+            8
+        );
+        let error = validate_ski_environment(&pack(&names[..7])).expect_err("no drifts-ultra");
+        assert!(error.to_string().contains("expected"), "{error}");
     }
 }

@@ -32,12 +32,14 @@ enum Part {
     SkiPole,
     /// The water.
     Water,
-    /// The environment.
+    /// The rowing environment.
     Environment,
     /// The tree line of the far bank.
     Impostors,
     /// The dressing.
     Dressing,
+    /// The SkiErg environment.
+    SkiEnvironment,
     /// The sport skies.
     SportSkies,
     /// Export the reviewed athlete two times to staging. Replace the tracked
@@ -63,12 +65,16 @@ pub(crate) fn run(args: &Args) -> Result<ExitCode> {
         Part::Environment => Some("environment"),
         Part::Impostors => Some("impostors"),
         Part::Dressing => Some("dressing"),
+        Part::SkiEnvironment => Some("ski-environment"),
         Part::SportSkies => Some("sport-skies"),
         Part::Athlete { source_sha256 } => return athlete(source_sha256),
     };
     let mut command = pipeline(&locate()?, &util::repo_root(), "tools/blender/build_all.py");
+    // The exporter of the SkiErg environment examines it against the course.
+    let course = rowplay_viewmodel::replay::piste::environment_contract().to_string();
+    command.args(["--", "--ski-course", &course]);
     if let Some(only) = only {
-        command.args(["--", "--only", only]);
+        command.args(["--only", only]);
     }
     run_to_end(&mut command)
 }

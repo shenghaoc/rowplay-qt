@@ -401,6 +401,12 @@ Item {
                      && replayRoot.shows("course")
             tier: Replay.effectiveQuality
         }
+        // The foothills, the range and the snowdrifts beyond the baked venue.
+        SkiEnvironment {
+            visible: Replay.sportIndex === 1 && Replay.loadState !== "error"
+                     && replayRoot.shows("environment")
+            tier: Replay.effectiveQuality
+        }
         // The banks, the woodland and the far bank. They replace the land and
         // vegetation of the baked venue (`walkVenue`).
         RowingEnvironment {

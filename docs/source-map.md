@@ -170,6 +170,7 @@ equivalent.
 | `assets/replay/authored/ski-pole.glb`, `tools/blender/ski_pole.py` | V3 pole leaves, `renderer3dSkiAvatar.ts` fit | — | |
 | `tools/blender/sport_skies.py` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | Baked SkiErg and BikeErg skies. |
 | `tools/blender/export_environment.py`, `tools/blender/export_dressing.py`, `tools/blender/impostors.py`, `tools/blender/water.py` | zones and angles of the venue builder | — | Rowing venue (ADR 0016). |
+| `tools/blender/export_ski_environment.py`, `qml/RowPlay/Replay/SkiEnvironment.qml` | sectors of the hills and the snowbanks of the venue builder | — | SkiErg terrain and snowdrifts (ADR 0016). |
 
 ### Desktop supplement
 
@@ -334,6 +335,7 @@ in the Rust column shows that the port follows Studio.
 | Shadow roles | Flags on some meshes | — | `venue_shadow_flags`, `setShadowRoles` | A Qt `Model` casts and receives by default. |
 | Camera | Near 0.1, far 500, QA cameras | Own camera | Web chase camera. Far 1000 (`camera::CLIP_FAR`). No QA cameras. | The QA cameras are for the web capture harness only. |
 | Rowing land and plants | Flat banks, ridge bands | Own port | `rowing-environment.glb`, instance tables, tree cards for the far bank | ADR 0016. |
+| SkiErg hills and snowbanks | Instanced foothills, peaks, snowcaps and snowbanks | Own port | `ski-environment.glb`: one terrain mesh and one snowdrift mesh for each tier | ADR 0016. |
 | Reed wind | — | — | The `wind` shape key of the reeds, a morph target. Four instanced groups with their own weight (`write_reed_groups`, `RowingEnvironment.qml`). | The clock stops while the replay is paused and when reduce motion is on. Not a `CustomMaterial` (docs/qt-bridges-notes.md). |
 | Rowing structures | Venue builder | Own port | `rowing-dressing.glb`, numbered boards, start jetty on the finish line | ADR 0016. The web zones and angles stay. |
 | Rowing water | Flat surface, painted overlays | — | Fixed normal map. From Medium up, a mirror view and a dark body. Wet bank band. | ADR 0016. No scroll and no speed term. |

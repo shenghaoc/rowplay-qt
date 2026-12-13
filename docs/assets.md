@@ -33,7 +33,7 @@ of its sixteen slots: eight roles and eight outfit regions (ADR 0026).
 `build.rs` binds them to the colours of the scene, and `export_athlete.py`
 refuses an athlete without them. The shell, the ski pole and the buoy each
 have one placeholder material, and QML replaces it with the material of its
-role. The environment and the dressing have no material. Vertex colours
+role. The environments and the dressing have no material. Vertex colours
 carry the albedo of the meshes that have them. One glTF unit is 1 m in the
 scene.
 
@@ -46,6 +46,7 @@ scene.
 | `ski-pole.glb` | 704 | One SkiErg pole: shaft, grip and basket |
 | `buoy.glb` | 224 | One course buoy, drawn as 256 instances |
 | `rowing-environment.glb` | 24,669 | The land and six vegetation variants (nine meshes) |
+| `ski-environment.glb` | 27,024 | The SkiErg terrain and snowdrifts, one mesh of each for each tier (eight meshes) |
 | `rowing-dressing.glb` | 16,254 | 14 structures and six furniture variants (20 meshes) |
 
 The athlete has these triangles for each region:
@@ -61,7 +62,7 @@ The athlete has these triangles for each region:
 | Hair | 766 |
 | Eyes | 596 |
 
-### Environment
+### Rowing environment
 
 | Part | Triangles |
 | --- | ---: |
@@ -89,6 +90,19 @@ the centre of the basin. Each card is two triangles and faces the centre.
 The three card images are `impostor-tree-broadleaf-a.png` (213 x 164 px),
 `impostor-tree-broadleaf-b.png` (220 x 214 px) and
 `impostor-tree-conifer.png` (92 x 236 px), at 16 px for each metre.
+
+### SkiErg environment
+
+| Part | Low | Medium | High | Ultra |
+| --- | ---: | ---: | ---: | ---: |
+| `terrain` | 934 | 2,698 | 5,714 | 10,222 |
+| `drifts` | 360 | 1,056 | 2,200 | 3,840 |
+
+The terrain is the foothills and the range beyond the trees of the venue,
+in two arcs. The drifts are the snowdrifts along the outside of the course.
+The scene draws the two meshes of the tier. The vendored SkiErg venue has
+no hills and no snowbanks. The terrain casts and receives no shadow. The
+drifts receive the shadow of the key light.
 
 ### Course dressing
 
@@ -136,7 +150,8 @@ no file.
 
 | File | Contents |
 | --- | --- |
-| `rowing-environment.blend` | The source of the environment and of the tree-line cards |
+| `rowing-environment.blend` | The source of the rowing environment and of the tree-line cards |
+| `ski-environment.blend` | The source of the SkiErg environment |
 | `rowing-dressing.blend` | The source of the course dressing |
 | `rowplay-athlete.blend` | The source of the athlete: geometry, UVs, materials, rig and weights |
 | `sources/rowplay-human-base-male-v1.4.1.blend` | The CC0 base of the athlete, kept as approved (ADR 0021) |
@@ -177,8 +192,10 @@ the test, the exporter and this document together.
 | Each furniture variant | 600 triangles | Yes |
 | Furniture instances, Low / Medium / High / Ultra | 10 / 40 / 80 / 120 | Yes |
 | Furniture triangles drawn, Low / Medium / High / Ultra | 4,000 / 10,000 / 20,000 / 30,000 | Yes |
+| SkiErg terrain, Low / Medium / High / Ultra | 1,200 / 3,200 / 7,000 / 12,000 triangles | Yes |
+| SkiErg snowdrifts, Low / Medium / High / Ultra | 500 / 1,200 / 2,400 / 4,000 triangles | Yes |
 
-The files of `authored/` use approximately 90 % of the 20 MiB budget. Before you add
+The files of `authored/` use approximately 96 % of the 20 MiB budget. Before you add
 a modelled asset, get a decision on the budget.
 
 ADR 0021 gives the triangle budget of the athlete. `export_athlete.py` and
@@ -236,10 +253,14 @@ The same test file also holds these facts:
 - Each environment mesh and each dressing mesh has one flat node with no
   transform, triangle lists and vertex colours. `build.rs` refuses a GLB
   that does not obey its contract (`validate_environment`,
-  `validate_dressing`, `validate_rowing_shell`, `validate_ski_pole`).
+  `validate_ski_environment`, `validate_dressing`, `validate_rowing_shell`,
+  `validate_ski_pole`).
 - The dimensions of the shell that connect to the rig are equal to the Rust
   constants in `rowing_shell.rs`. The hull is 7.8 m long.
 - The land is below the water surface in 36.2 m of the centre.
+- The SkiErg terrain and snowdrifts are below the snow of the course inside
+  its snow edge, and 0.5 m or more from each gate. The exporter gets the
+  course from `piste::environment_contract`.
 - No solid object is in the lane band below the bridge. The exporter of the
   dressing refuses a structure that does not stand on the terrain or float
   correctly.

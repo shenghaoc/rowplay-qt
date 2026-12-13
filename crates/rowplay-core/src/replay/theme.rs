@@ -340,8 +340,8 @@ pub fn track_dark() -> &'static TrackPalette {
     &TRACK_DARK
 }
 
-/// Paint of the SkiErg course. The values are the web's course palette
-/// (`renderer3d.ts`, `SPORT_PROFILES`).
+/// Paint of the SkiErg course and its surroundings. The course values are
+/// the web's course palette (`renderer3d.ts`, `SPORT_PROFILES`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SnowPalette {
     /// Groomed snow.
@@ -357,6 +357,9 @@ pub struct SnowPalette {
     pub comb: &'static str,
     /// Gates.
     pub gate: &'static str,
+    /// The tint of the land and the snowdrifts around the course. Their
+    /// vertex colours are the albedo.
+    pub land: &'static str,
 }
 
 const SNOW_LIGHT: SnowPalette = SnowPalette {
@@ -366,6 +369,7 @@ const SNOW_LIGHT: SnowPalette = SnowPalette {
     edge: "#b6ccd8",
     comb: "#7898a7",
     gate: "#6d5ef5",
+    land: "#ffffff",
 };
 
 const SNOW_DARK: SnowPalette = SnowPalette {
@@ -375,6 +379,7 @@ const SNOW_DARK: SnowPalette = SnowPalette {
     edge: "#7893a2",
     comb: "#556e7b",
     gate: "#7c6cf0",
+    land: "#a3b7c2",
 };
 
 /// Light paint of the SkiErg course.

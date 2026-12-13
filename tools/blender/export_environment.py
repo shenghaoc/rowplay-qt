@@ -88,7 +88,8 @@ def _is_identity(obj):
     return all(abs(m[i][j] - (1.0 if i == j else 0.0)) < 1e-6 for i in range(4) for j in range(4))
 
 
-def _check_mesh(obj, problems):
+def _check_mesh(obj, problems, shape_keys=()):
+    """Examines one exported mesh. `shape_keys` are its shape keys, `Basis` first."""
     if obj.type != "MESH":
         problems.append(f"{obj.name} is not a mesh")
         return
@@ -103,7 +104,7 @@ def _check_mesh(obj, problems):
         problems.append(f"{obj.name} has no point colour attribute 'Col'")
     keys = obj.data.shape_keys
     names = [k.name for k in keys.key_blocks] if keys else []
-    wanted = list(SHAPE_KEYS.get(obj.name[len(PREFIX):], ()))
+    wanted = list(shape_keys)
     if names != wanted:
         problems.append(f"{obj.name} has the shape keys {names}, expected {wanted}")
     elif keys and any(k.value != 0.0 for k in keys.key_blocks[1:]):
@@ -146,7 +147,7 @@ def _inside(footprint, x, z, margin):
 
 
 def _distance_to_axis(polygon):
-    """Returns the horizontal distance from the basin centre to a convex polygon of (x, y)."""
+    """Returns the horizontal distance from the origin to a convex polygon of (x, y)."""
     edges = list(zip(polygon, polygon[1:] + polygon[:1]))
     crosses = [p[0] * q[1] - q[0] * p[1] for p, q in edges]
     # Two times the signed area. A polygon that is a point or a segment
@@ -163,15 +164,16 @@ def _distance_to_axis(polygon):
     return min(to_segment(p, q) for p, q in edges)
 
 
-def _above_water_within(triangle, radius):
-    """Returns true if a point of a land triangle ((x, y, z) in Blender axes)
-    is at or above the water, z >= 0, and nearer than `radius` to the basin
-    centre.
+def _above_within(triangle, level, radius, centre=(0.0, 0.0)):
+    """Returns true if a point of a triangle ((x, y, z) in Blender axes) is
+    at or above `level`, z >= level, and nearer than `radius` to `centre`,
+    which is the centre of the course unless given.
 
-    The test clips the triangle by z >= 0. A test of the vertices only does
-    not find an edge that comes out of the water between two vertices."""
+    The test clips the triangle by z >= level. A test of the vertices only
+    does not find an edge that comes above the level between two vertices."""
     clipped = []
-    for a, b in zip(triangle, triangle[1:] + triangle[:1]):
+    points = [(p[0] - centre[0], p[1] - centre[1], p[2] - level) for p in triangle]
+    for a, b in zip(points, points[1:] + points[:1]):
         if a[2] >= 0.0:
             clipped.append((a[0], a[1]))
         if (a[2] >= 0.0) != (b[2] >= 0.0):
@@ -203,7 +205,7 @@ def validate(assets):
     if set(variants) != {PREFIX + v for v in VARIANTS}:
         problems.append(f"vegetation-variants holds {sorted(variants)}")
     for obj in [*land.values(), *variants.values()]:
-        _check_mesh(obj, problems)
+        _check_mesh(obj, problems, SHAPE_KEYS.get(obj.name[len(PREFIX):], ()))
     # A part that is not a mesh is a problem and has no triangles to count.
     triangles = {name: _triangles(obj) for name, obj in [*land.items(), *variants.items()]
                  if obj.type == "MESH"}
@@ -220,7 +222,7 @@ def validate(assets):
     for name in LAND:
         vertices = land[name].data.vertices
         wet = sum(1 for tri in land[name].data.loop_triangles
-                  if _above_water_within([tuple(vertices[i].co) for i in tri.vertices], SHORE_MIN))
+                  if _above_within([tuple(vertices[i].co) for i in tri.vertices], 0.0, SHORE_MIN))
         if wet:
             problems.append(f"{name} is at or above the water inside {SHORE_MIN} m in {wet} triangles")
     terrain = land[LAND[0]]
@@ -302,14 +304,14 @@ def validate(assets):
             "shown": shown, "drawn": drawn, "triangles": triangles}
 
 
-def export(glb, plan):
-    """Writes one mesh for each land part and variant, with no materials and no instances."""
+def export(glb, objects):
+    """Writes one mesh for each object, with no materials and no instances."""
     scene = bpy.context.scene
     staging = bpy.data.collections.new("export")
     scene.collection.children.link(staging)
-    for obj in [*plan["land"].values(), *plan["variants"].values()]:
+    for obj in objects:
         staging.objects.link(obj)
-    layer = bpy.context.view_layer.layer_collection.children["export"]
+    layer = bpy.context.view_layer.layer_collection.children[staging.name]
     bpy.context.view_layer.active_layer_collection = layer
     bpy.ops.export_scene.gltf(
         filepath=str(glb), export_format="GLB", export_yup=True,
@@ -344,7 +346,7 @@ def build(source, output):
     bpy.ops.wm.open_mainfile(filepath=str(source))
     plan = validate(assets)
     glb = output / "rowing-environment.glb"
-    export(glb, plan)
+    export(glb, [*plan["land"].values(), *plan["variants"].values()])
     write_tables(output, plan["instances"])
     return {
         "source": Path(source).name,

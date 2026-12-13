@@ -114,7 +114,8 @@ pub fn track_colors(dark: bool) -> serde_json::Value {
     })
 }
 
-/// Returns the paint of the SkiErg course as JSON for `SkiCourse.qml`.
+/// Returns the paint of the SkiErg course as JSON for `SkiCourse.qml` and
+/// `SkiEnvironment.qml`.
 #[must_use]
 pub fn snow_colors(dark: bool) -> serde_json::Value {
     let snow = if dark { snow_dark() } else { snow_light() };
@@ -125,6 +126,7 @@ pub fn snow_colors(dark: bool) -> serde_json::Value {
         "edge": snow.edge,
         "comb": snow.comb,
         "gate": snow.gate,
+        "land": snow.land,
     })
 }
 

@@ -1354,13 +1354,13 @@ fn parse_venue_draws(line: &str, tag: &str) -> Option<VenueDraws> {
 
 #[test]
 fn parse_venue_draws_reads_the_scene_line() {
-    let line = "  19.711 qml: replay venue ski draws medium: 14 instanced groups, 146 \
+    let line = "  19.711 qml: replay venue ski draws medium: 10 instanced groups, 106 \
                 instances drawn; 0 groups, 0 instances replaced; 0 broken";
     assert_eq!(
         parse_venue_draws(line, "ski"),
         Some(VenueDraws {
             tier: "medium".to_owned(),
-            drawn: [14, 146],
+            drawn: [10, 106],
             replaced: [0, 0],
             broken: 0,
         })
@@ -1376,7 +1376,7 @@ fn parse_venue_draws_reads_the_scene_line() {
 /// The draw check fails a walk that did not draw each tier of its profile.
 #[test]
 fn venue_draws_require_every_tier_the_profile_visits() {
-    let log = "replay venue ski draws medium: 14 instanced groups, 146 instances drawn; \
+    let log = "replay venue ski draws medium: 10 instanced groups, 106 instances drawn; \
                0 groups, 0 instances replaced; 0 broken";
     let result = std::panic::catch_unwind(|| {
         assert_venue_draws(

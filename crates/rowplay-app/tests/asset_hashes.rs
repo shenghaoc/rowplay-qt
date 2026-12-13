@@ -289,43 +289,43 @@ const EXPECTED: &[(&str, u64, &str)] = &[
     ),
     (
         "venues/rowplay-venue-skierg-high.glb",
-        787976,
-        "217fdfa0483f29efd7ab54c54ca4d623782b3d660e337689d81a0261ead75dfb",
+        654964,
+        "31fa9f06f530a90fc1ff4b6e0a01af25315c8fa98f1fb1e2a0ebe6c57e45387d",
     ),
     (
         "venues/rowplay-venue-skierg-high.json",
-        111533,
-        "76d3906e1e5144afabb3ae34ff42a4f8616d703c5e2e205ea4acc60d57727ee9",
+        90754,
+        "e39c3325e9ae12e71f0c1084845562638857c8a64f171dfbd12c95ad63c836a4",
     ),
     (
         "venues/rowplay-venue-skierg-low.glb",
-        419116,
-        "d3debeead44db6117d0327ee2db799b48c2c794de805f3065d34e35412b255bd",
+        306512,
+        "0ca941707ad3d3c114433263e3ed45468a99d2363e79e85b756c112bed8541f4",
     ),
     (
         "venues/rowplay-venue-skierg-low.json",
-        18021,
-        "39de8397cdc7e87b2243038c1f65d3277033ab1cf720b9ad7c8f21520b8ce695",
+        13405,
+        "aed771f1529e82a8fbdbb2514216ad2a73019e6654b8b9fc03007c0164958889",
     ),
     (
         "venues/rowplay-venue-skierg-medium.glb",
-        720856,
-        "ca61b72400ec87842c90d576f7535cfda15f37996c95d3ef7d737bdf139cea99",
+        577396,
+        "f3ba63b3e86359f797231d56f65e3fa1b283431a1b0e41933bf260efaa4a9423",
     ),
     (
         "venues/rowplay-venue-skierg-medium.json",
-        57729,
-        "b60e4e246340be1d404e85981f4e89d58b1aa2ddea9ffd6d79d4068db4580a23",
+        45071,
+        "c069da0eb9393ea638fc0ea4be3a291d7ea6ec21a2202f5492969ba6e25cfa2c",
     ),
     (
         "venues/rowplay-venue-skierg-ultra.glb",
-        1104968,
-        "dee072effbaf6a0d5800b4562ff11553a0a96e47148a8331f87e223367d746a0",
+        971920,
+        "7feb8fd0499caff9ce5e9b1b27586ecb963f6c4071e3a9e5446aa25d5c78afc3",
     ),
     (
         "venues/rowplay-venue-skierg-ultra.json",
-        163323,
-        "70c9fc4842732e4f254435a92b9ee5bd0c222bf7dcc9e3dd54915e49e56fbb6c",
+        133382,
+        "64df25282845c376d738d42bc7eaf7eee41592d02783f4f19c6e627589552fa4",
     ),
 ];
 
@@ -398,6 +398,8 @@ const AUTHORED: &[&str] = &[
     "authored/rowing-environment.blend",
     "authored/rowing-environment.glb",
     "authored/rowing-shell.glb",
+    "authored/ski-environment.blend",
+    "authored/ski-environment.glb",
     "authored/ski-pole.glb",
     "authored/sky-bike-dark.hdr",
     "authored/sky-bike-dark.ktx",
@@ -529,6 +531,62 @@ fn tier_counts(name: &str) -> [u64; 4] {
     rowplay_viewmodel::replay::instance_table::tier_counts(&table_text(name))
         .unwrap_or_else(|error| panic!("{name}: {error}"))
         .map(|count| count as u64)
+}
+
+/// `tools/blender/export_ski_environment.py` exports the SkiErg environment
+/// from the committed `.blend`. This test compares the manifest with the
+/// source, the triangle counts of the GLB and the budgets.
+#[test]
+fn the_ski_environment_matches_its_source_and_budgets() {
+    use rowplay_viewmodel::replay::environment::validate_ski_environment;
+    // (part, the limit at Low, Medium, High and Ultra)
+    const BUDGET: [(&str, [u64; 4]); 2] = [
+        ("terrain", [1_200, 3_200, 7_000, 12_000]),
+        ("drifts", [500, 1_200, 2_400, 4_000]),
+    ];
+    let dir = assets_dir().join("authored");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
+    let environment = &manifest["skiEnvironment"];
+    assert_eq!(
+        environment["source"].as_str(),
+        Some("ski-environment.blend")
+    );
+    let blend = std::fs::read(dir.join("ski-environment.blend")).unwrap();
+    assert_eq!(
+        environment["sourceSha256"].as_str(),
+        Some(sha256_hex(&blend).as_str()),
+        "ski-environment.blend changed without a re-export (cargo xtask blender ski-environment)"
+    );
+    let triangles = environment["triangles"].as_object().unwrap();
+    // Compare the counts of the exporter with the accessors of the GLB.
+    let recount =
+        validate_ski_environment(&std::fs::read(dir.join("ski-environment.glb")).unwrap())
+            .expect("the environment GLB honours its contract");
+    assert_eq!(triangles.len(), recount.triangles.len());
+    for (name, count) in &recount.triangles {
+        assert_eq!(
+            triangles[name.as_str()].as_u64(),
+            Some(*count),
+            "{name}: the manifest's triangle count is not the GLB's"
+        );
+    }
+    for (part, limits) in BUDGET {
+        let mut lighter = 0;
+        for (tier, limit) in ["low", "medium", "high", "ultra"].into_iter().zip(limits) {
+            assert_eq!(
+                environment["budget"][part][tier].as_u64(),
+                Some(limit),
+                "{part} {tier}: the budget of the exporter"
+            );
+            let count = triangles[format!("{part}-{tier}").as_str()]
+                .as_u64()
+                .unwrap();
+            assert!(count <= limit, "{part} {tier}: {count} over {limit}");
+            assert!(count > lighter, "{part} {tier}: a lower tier is lighter");
+            lighter = count;
+        }
+    }
 }
 
 /// `tools/blender/export_environment.py` exports the environment from the

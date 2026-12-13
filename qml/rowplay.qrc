@@ -46,6 +46,7 @@
         <file>RowPlay/Replay/RowingDressing.qml</file>
         <file>RowPlay/Replay/BikeCourse.qml</file>
         <file>RowPlay/Replay/SkiCourse.qml</file>
+        <file>RowPlay/Replay/SkiEnvironment.qml</file>
         <!-- build.rs does a check of the vendored replay packs
              (assets/replay/) against their contract. It converts them with
              balsam to QML components in the generated RowPlay.ReplayAssets

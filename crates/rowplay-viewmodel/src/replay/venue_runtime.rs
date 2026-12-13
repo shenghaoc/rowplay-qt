@@ -92,7 +92,6 @@ const SHADOW_RECEIVERS: &[&str] = &[
     "environment:rower:wet-edge-#",
     "environment:rower:wetland-boardwalk-deck",
     "environment:skierg:apron",
-    "environment:skierg:snowbank",
     "environment:skierg:stadium-field",
     "environment:skierg:start-chute",
     "environment:skierg:start-pad",
