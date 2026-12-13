@@ -37,8 +37,10 @@ CI does not do these checks on Windows:
   scale, the accent and contrast theme, the keyboard and mouse, the 3D
   replay on real GPUs, the installer screens, the uninstall and SmartScreen.
 
-The examination by a person with Windows is tracked in #81. Until then,
-reports from Windows users are the only other verification.
+An AI agent examined one build (commit `7cee553`) once, with tooling and
+computer use on a Windows machine. No person examined it, and no release
+repeats these checks. Reports from Windows users are the only verification
+by persons.
 
 ### A person examines macOS
 
@@ -69,8 +71,8 @@ the author.
 
 ## Consequences
 
-- A Windows defect that CI cannot find can get to users. #81 is the place
-  for Windows reports.
+- A Windows defect that CI cannot find can get to users. Each Windows
+  report gets its own issue.
 - Gatekeeper and SmartScreen warnings are part of the installation until the
   author decides on signing.
 - For macOS notarisation, an Apple Developer Program membership, a

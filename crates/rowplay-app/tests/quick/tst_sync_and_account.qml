@@ -74,7 +74,7 @@ Item {
             signOut()
         }
 
-        // Issue #188: a sync without a token, as when the keychain lost it,
+        // A sync without a token, as when the keychain lost it,
         // saves every workout, and Settings still offers to delete them.
         function test_first_sync_saves_every_workout() {
             sync(false)
@@ -100,7 +100,7 @@ Item {
             compare(Sync.statusSkipped, 0)
         }
 
-        // Issue #77: a log out during a sync cancels it, empties the cache
+        // A log out during a sync cancels it, empties the cache
         // and its sync checkpoint, and removes the token, without a restart.
         function test_log_out_during_a_sync() {
             sync(false)

@@ -223,7 +223,7 @@ defect, thus CI also runs the quick gate walk on a release build.
   binding must have a C++ trampoline. Qt and QML messages go to stderr, or
   to `OutputDebugString` on Windows without a console.
 - Workaround: none. The log file contains only the Rust lines. Tracked in
-  #172 and #193.
+  #193.
 
 ### No safe way to set logging rules or the message pattern
 

@@ -82,6 +82,10 @@ its design is in [athlete.md](athlete.md).
 - **SkiErg snow height.** A pole tip plants at 0.055 (`SKI_CONTACT_Y`), and
   the lanes of the course are at 0.02, the height that the skis stand out
   of. Thus a planted tip is 3.5 cm above the snow.
+- **Tools cleanup.** The test
+  `constants_match_the_web_source_when_the_reference_checkout_exists` in
+  `replay/camera.rs` reads `reference/rowplay` with no check of the pin or of
+  local edits.
 - **Single-scull rig in rowplay.** The rig and the cockpit of the real
   single scull are not ported back to the web application.
 
@@ -119,7 +123,7 @@ its design is in [athlete.md](athlete.md).
   each one needs.
 - **Qt messages in the log file.** The messages of Qt and QML do not go to
   `rowplay-qt.log`, because the bridge has no message handler. Tracked in
-  #193 and #172.
+  #193.
 - **Windows console.** A start from a terminal shows no output. The fix
   (`AttachConsole`) needs `unsafe` code and an ADR.
 - **Other packages.** Flatpak is deferred (ADR 0012). macOS x86_64 and
@@ -133,16 +137,22 @@ its design is in [athlete.md](athlete.md).
 
 Design: [design-system.md](design-system.md).
 
-- **Windows check.** No person examined the Windows interface. Examine
-  the contrast themes, the focus ring, Snap layouts, the text sizes and
-  the installer. Tracked in #81.
+- **Windows defects.** The focused sidebar row is unreadable in light mode
+  and under the contrast themes (#309). In Settings, Tab does not scroll the
+  focused control into view (#310), and a hidden control keeps the focus
+  (#311). Under the Desert theme, text fields have no visible border (#313).
+  The interface does not follow the Windows text size setting. Tracked in
+  #331. The API token field and the workout list report an empty name to UI
+  Automation. Tracked in #332. An AI agent found these with tooling on one
+  build (commit `7cee553`); no person examined the Windows interface.
 - **macOS check.** VoiceOver is not examined. Tracked in #66.
 - **Access keys on screens.** The push buttons and the settings rows have
   no access keys. Each settings row needs a `Shortcut`, because Qt Quick
   has no buddy. Decision: ADR 0019. Tracked in #104.
 - **Access keys, checks.** Do a native check on KDE Plasma (Wayland) in en
   and in zh or ja. Native speakers must examine the de, es and fr letters.
-  The Windows check is in #81.
+  On Windows, the menu underlines are missing in German and Spanish
+  (#312).
 - **Plasma contrast.** Plasma reports no contrast preference to Qt, thus
   the high-contrast variant does not start there. Decision: ADR 0018.
 - **Live-mode spinner.** The spinner uses the Basic style, because the
@@ -154,7 +164,4 @@ Design: [design-system.md](design-system.md).
 | Issue | Subject |
 | --- | --- |
 | #268 | The rival FIT reader must make the data CRC trailer mandatory. |
-| #198 | The reference pin checks accept a checkout with local edits. |
-| #191 | The 2D gate captures are more than the noise bound in cloud containers. |
-| #190 | The hand oracle does not cover the SkiErg bone roll. |
 | #189 | Move the rowplay pin forward and port the web's PB-by-pace and rest-split changes. |
