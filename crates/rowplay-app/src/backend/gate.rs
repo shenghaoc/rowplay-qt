@@ -3,8 +3,8 @@
 //! `Main.qml` runs one step for each gate tick and gets the subsequent step
 //! from [`next_step`], a pure function that a unit test can enumerate.
 //!
-//! The loop of the entry walk (302 → 299) and the sequence of the bench
-//! steps stay in `Main.qml`, because they are the same in each profile.
+//! The loop of the entry walk (302 → 299) and the work of each bench step
+//! stay in `Main.qml`.
 
 /// The walk that the gate runs (`ROWPLAY_GATE_PROFILE`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +25,9 @@ pub(crate) enum GateProfile {
     /// `ROWPLAY_REPLAY_TRACE`. It asserts nothing, thus the gate test does
     /// not run it.
     Entry,
+    /// The replay bench: after start-up, steps 85 to 101 for the cases of
+    /// `ROWPLAY_BENCH` (CONTRIBUTING.md, "The replay bench").
+    Bench,
 }
 
 impl GateProfile {
@@ -36,6 +39,7 @@ impl GateProfile {
             Some("quick") => Self::Quick,
             Some("captures") => Self::Captures,
             Some("entry") => Self::Entry,
+            Some("bench") => Self::Bench,
             _ => Self::Full,
         }
     }
@@ -48,6 +52,7 @@ impl GateProfile {
             Self::Quick => "quick",
             Self::Captures => "captures",
             Self::Entry => "entry",
+            Self::Bench => "bench",
         }
     }
 }
@@ -76,14 +81,124 @@ pub(crate) fn entry_workouts(value: Option<&str>) -> Vec<i32> {
         .collect()
 }
 
-/// The switches that change the sequence of the walk.
+/// The bench cases, each with its step in `Main.qml`. The step before the
+/// first case of a sport (86, 91 and 96) loads that sport and its rival.
+const BENCH_CASES: [(u32, &str); 12] = [
+    (87, "row-low"),
+    (88, "row-medium"),
+    (89, "row-high"),
+    (90, "row-ultra"),
+    (92, "ski-low"),
+    (93, "ski-medium"),
+    (94, "ski-high"),
+    (95, "ski-ultra"),
+    (97, "bike-low"),
+    (98, "bike-medium"),
+    (99, "bike-high"),
+    (100, "bike-ultra"),
+];
+
+/// The parts of the replay scene that `ROWPLAY_REPLAY_HIDE` can turn off.
+/// `ReplayScene.qml` has one `shows` call for each.
+const REPLAY_LAYERS: [&str; 9] = [
+    "venue",
+    "course",
+    "environment",
+    "dressing",
+    "water",
+    "mirror",
+    "shadows",
+    "athlete",
+    "ghost",
+];
+
+/// The names of a list with commas, without blanks and empty entries.
+fn list(value: Option<&str>) -> impl Iterator<Item = &str> {
+    value
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+}
+
+/// Returns the cases of `ROWPLAY_BENCH` in the order of the walk. No name
+/// gives all the cases. An unknown name is an error, because a run that
+/// silently measures something else misleads.
+pub(crate) fn bench_cases(value: Option<&str>) -> Result<Vec<&'static str>, String> {
+    let names: Vec<&str> = list(value).collect();
+    let known = BENCH_CASES.map(|(_, case)| case);
+    if let Some(unknown) = names.iter().find(|name| !known.contains(name)) {
+        return Err(format!(
+            "ROWPLAY_BENCH: unknown case {unknown:?}, use {}",
+            known.join(", ")
+        ));
+    }
+    Ok(known
+        .into_iter()
+        .filter(|case| names.is_empty() || names.contains(case))
+        .collect())
+}
+
+/// Returns the layers of `ROWPLAY_REPLAY_HIDE`. An unknown name is an error.
+pub(crate) fn hidden_layers(value: Option<&str>) -> Result<Vec<&'static str>, String> {
+    list(value)
+        .map(|name| {
+            REPLAY_LAYERS
+                .into_iter()
+                .find(|&layer| layer == name)
+                .ok_or_else(|| {
+                    format!(
+                        "ROWPLAY_REPLAY_HIDE: unknown layer {name:?}, use {}",
+                        REPLAY_LAYERS.join(", ")
+                    )
+                })
+        })
+        .collect()
+}
+
+/// The draw calls and the vertices of a view in one frame, as Qt Quick 3D
+/// counts them (`View3D.renderStats`).
 #[derive(Clone, Copy, Debug)]
+pub(crate) struct ViewCounts {
+    pub draws: u64,
+    pub vertices: u64,
+}
+
+/// Returns the counts of the main view and of the mirror view as the end of
+/// a `replay bench` line.
+#[must_use]
+pub(crate) fn bench_counts(main: ViewCounts, mirror: ViewCounts) -> String {
+    format!(
+        "draws main={} mirror={} vertices main={} mirror={}",
+        main.draws, mirror.draws, main.vertices, mirror.vertices
+    )
+}
+
+/// The switches that change the sequence of the walk.
+#[derive(Clone, Debug)]
 pub(crate) struct GateWalk {
     pub profile: GateProfile,
     /// `ROWPLAY_PHASE_SHOTS`: steps 66 to 83 (the phase shots).
     pub phase_shots: bool,
-    /// `ROWPLAY_REPLAY_BENCH`: the bench from step 85.
-    pub bench: bool,
+    /// The cases of the bench profile ([`bench_cases`]).
+    pub cases: Vec<&'static str>,
+}
+
+impl GateWalk {
+    /// Whether the bench walk passes over `step`: a case that is not
+    /// selected, or the load of a sport with no selected case.
+    #[must_use]
+    fn skips(&self, step: u32) -> bool {
+        let selected = |number: u32| {
+            BENCH_CASES
+                .iter()
+                .any(|&(at, case)| at == number && self.cases.contains(&case))
+        };
+        match step {
+            86 | 91 | 96 => !(step + 1..=step + 4).any(selected),
+            _ => BENCH_CASES.iter().any(|&(at, _)| at == step) && !selected(step),
+        }
+    }
 }
 
 /// The water steps, which the full walk does between steps 65 and 66:
@@ -108,9 +223,9 @@ fn has_no_step(number: u32) -> bool {
 
 /// Returns the step after `step`, or `None` when the walk quits.
 #[must_use]
-pub(crate) fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
+pub(crate) fn next_step(walk: &GateWalk, step: u32) -> Option<u32> {
     let mut next = sequence_step(walk, step)?;
-    while has_no_step(next) {
+    while has_no_step(next) || walk.skips(next) {
         next = sequence_step(walk, next)?;
     }
     Some(next)
@@ -118,7 +233,7 @@ pub(crate) fn next_step(walk: GateWalk, step: u32) -> Option<u32> {
 
 /// The number after `step` in the profile's sequence, a number in
 /// [`NO_STEP`] included.
-fn sequence_step(walk: GateWalk, step: u32) -> Option<u32> {
+fn sequence_step(walk: &GateWalk, step: u32) -> Option<u32> {
     if walk.profile == GateProfile::Full && step == 65 {
         return Some(*WATER_STEPS.start());
     }
@@ -147,6 +262,15 @@ fn sequence_step(walk: GateWalk, step: u32) -> Option<u32> {
                 _ => None,
             };
         }
+        // Start-up, then the bench: its replay route (85), its cases and its
+        // teardown (101).
+        GateProfile::Bench => {
+            return match step {
+                1 => Some(85),
+                85..=100 => Some(next),
+                _ => None,
+            };
+        }
         _ => {}
     }
     // Steps 77 and 78 are not used.
@@ -156,7 +280,8 @@ fn sequence_step(walk: GateWalk, step: u32) -> Option<u32> {
     if !walk.phase_shots && (66..84).contains(&next) {
         return Some(84);
     }
-    if next == 85 && !walk.bench {
+    // Steps 85 to 101 are the bench profile's.
+    if next == 85 {
         return Some(200);
     }
     // The last step of the full walk is 246.
@@ -170,14 +295,20 @@ fn sequence_step(walk: GateWalk, step: u32) -> Option<u32> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{GateProfile, GateWalk, NO_STEP, entry_workouts, has_no_step, next_step};
+    use super::{
+        GateProfile, GateWalk, NO_STEP, ViewCounts, bench_cases, bench_counts, entry_workouts,
+        has_no_step, hidden_layers, next_step,
+    };
 
     fn steps(profile: GateProfile, phase_shots: bool) -> BTreeSet<u32> {
-        let walk = GateWalk {
+        walk_steps(&GateWalk {
             profile,
             phase_shots,
-            bench: false,
-        };
+            cases: Vec::new(),
+        })
+    }
+
+    fn walk_steps(walk: &GateWalk) -> BTreeSet<u32> {
         let mut visited = BTreeSet::new();
         let mut step = Some(1);
         while let Some(current) = step {
@@ -231,16 +362,16 @@ mod tests {
         let walk = GateWalk {
             profile: GateProfile::Full,
             phase_shots: false,
-            bench: false,
+            cases: Vec::new(),
         };
-        assert_eq!(next_step(walk, 65), Some(110));
-        assert_eq!(next_step(walk, 113), Some(114));
-        assert_eq!(next_step(walk, 114), Some(84));
+        assert_eq!(next_step(&walk, 65), Some(110));
+        assert_eq!(next_step(&walk, 113), Some(114));
+        assert_eq!(next_step(&walk, 114), Some(84));
         let shots = GateWalk {
             phase_shots: true,
             ..walk
         };
-        assert_eq!(next_step(shots, 114), Some(66));
+        assert_eq!(next_step(&shots, 114), Some(66));
         assert!(!steps(GateProfile::Captures, true).contains(&110));
         assert!(!steps(GateProfile::Quick, false).contains(&110));
     }
@@ -277,9 +408,9 @@ mod tests {
         let walk = GateWalk {
             profile: GateProfile::Entry,
             phase_shots: false,
-            bench: false,
+            cases: Vec::new(),
         };
-        assert_eq!(next_step(walk, 299), Some(300));
+        assert_eq!(next_step(&walk, 299), Some(300));
     }
 
     #[test]
@@ -290,24 +421,60 @@ mod tests {
         assert!(entry_workouts(Some("")).is_empty());
     }
 
-    #[test]
-    fn the_bench_follows_the_teardown() {
-        let walk = GateWalk {
-            profile: GateProfile::Full,
+    fn bench_walk(value: Option<&str>) -> BTreeSet<u32> {
+        walk_steps(&GateWalk {
+            profile: GateProfile::Bench,
             phase_shots: false,
-            bench: true,
+            cases: bench_cases(value).expect("known cases"),
+        })
+    }
+
+    #[test]
+    fn the_bench_counts_name_each_view() {
+        let main = ViewCounts {
+            draws: 310,
+            vertices: 870_354,
         };
-        assert_eq!(next_step(walk, 84), Some(85));
+        let mirror = ViewCounts {
+            draws: 163,
+            vertices: 415_023,
+        };
         assert_eq!(
-            next_step(
-                GateWalk {
-                    bench: false,
-                    ..walk
-                },
-                84
-            ),
-            Some(200)
+            bench_counts(main, mirror),
+            "draws main=310 mirror=163 vertices main=870354 mirror=415023"
         );
+    }
+
+    #[test]
+    fn the_bench_walk_is_start_up_and_the_bench_steps() {
+        assert_eq!(bench_walk(None), &BTreeSet::from([1]) | &range(85, 101));
+        assert_eq!(
+            steps(GateProfile::Bench, true),
+            BTreeSet::from([1, 85, 101])
+        );
+    }
+
+    #[test]
+    fn the_bench_filter_loads_only_the_selected_sports() {
+        assert_eq!(
+            bench_walk(Some("ski-ultra")),
+            BTreeSet::from([1, 85, 91, 95, 101])
+        );
+        assert_eq!(
+            bench_walk(Some(" bike-low , row-high,")),
+            BTreeSet::from([1, 85, 86, 89, 96, 97, 101])
+        );
+    }
+
+    #[test]
+    fn an_unknown_bench_case_or_layer_is_an_error() {
+        assert!(bench_cases(Some("ski-ulta")).is_err());
+        assert!(hidden_layers(Some("water,sky")).is_err());
+        assert_eq!(
+            hidden_layers(Some("water, mirror")),
+            Ok(vec!["water", "mirror"])
+        );
+        assert_eq!(hidden_layers(None), Ok(Vec::new()));
     }
 
     #[test]
@@ -317,6 +484,7 @@ mod tests {
             GateProfile::Quick,
             GateProfile::Captures,
             GateProfile::Entry,
+            GateProfile::Bench,
         ] {
             assert_eq!(GateProfile::parse(Some(profile.name())), profile);
         }

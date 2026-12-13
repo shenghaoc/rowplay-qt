@@ -91,7 +91,7 @@ const PHASES: [(u32, &str); 12] = [
     (66, "phase shots (row, ski)"),
     (79, "phase shots (bike)"),
     (84, "teardown"),
-    (85, "bench (ROWPLAY_REPLAY_BENCH only)"),
+    (85, "bench (bench profile only)"),
     (110, "water walk"),
     (200, "menus, settings over a replay, dialogs"),
     (213, "width classes"),
@@ -140,6 +140,9 @@ enum Profile {
     /// Start-up, the rower, the phase shots and their close-ups.
     /// `ROWPLAY_PHASE_SHOTS` is necessary.
     Captures,
+    /// Start-up and the replay bench. It asserts that each selected case
+    /// gave its figures, not what they are.
+    Bench,
 }
 
 impl Profile {
@@ -148,6 +151,7 @@ impl Profile {
             Self::Full => "full",
             Self::Quick => "quick",
             Self::Captures => "captures",
+            Self::Bench => "bench",
         }
     }
 }
@@ -157,12 +161,14 @@ fn gate_profile() -> Profile {
         Err(_) | Ok("full") => Profile::Full,
         Ok("quick") => Profile::Quick,
         Ok("captures") => Profile::Captures,
+        Ok("bench") => Profile::Bench,
         Ok("entry") => panic!(
             "the entry profile is the replay-entry measurement and asserts \
              nothing: run the app with it by hand (ROWPLAY_REPLAY_TRACE=1)"
         ),
         Ok(other) => panic!(
-            "unknown ROWPLAY_GATE_PROFILE {other:?}: use \"full\", \"quick\" or \"captures\""
+            "unknown ROWPLAY_GATE_PROFILE {other:?}: use \"full\", \"quick\", \"captures\" \
+             or \"bench\""
         ),
     };
     assert!(
@@ -170,6 +176,32 @@ fn gate_profile() -> Profile {
         "the captures profile takes the phase shots: set ROWPLAY_PHASE_SHOTS=1"
     );
     profile
+}
+
+/// Prints the bench lines and examines that each selected case has one.
+fn assert_bench(log: &str, quick3d: bool) {
+    assert!(
+        quick3d,
+        "the bench needs a platform where Qt Quick 3D draws"
+    );
+    let lines: Vec<&str> = log
+        .lines()
+        .filter_map(|line| line.find("replay bench ").map(|at| line[at..].trim_end()))
+        .collect();
+    for line in &lines {
+        eprintln!("{line}");
+    }
+    let cases = lines
+        .iter()
+        .find_map(|line| line.strip_prefix("replay bench cases: "))
+        .expect("the walk logged no bench cases");
+    for case in cases.split(',') {
+        let result = format!("replay bench {case}: ");
+        assert!(
+            lines.iter().any(|line| line.starts_with(&result)),
+            "no figures for the bench case {case}"
+        );
+    }
 }
 
 /// The accent rule (ADR 0018, `Theme.resolveAccent`). The rule uses the
@@ -1710,8 +1742,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     }
     let profile = gate_profile();
     let quick = profile == Profile::Quick;
-    // The captures profile runs no shell screen.
-    let shell = profile != Profile::Captures;
+    // The captures and bench profiles run no shell screen.
+    let bench = profile == Profile::Bench;
+    let shell = !bench && profile != Profile::Captures;
     let mut command = Command::new(env!("CARGO_BIN_EXE_rowplay-app"));
     command
         .env("ROWPLAY_SMOKE_GATE", "1")
@@ -1722,11 +1755,6 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         // The mock sync client and an in-memory token store: the walk uses no
         // network and no keychain.
         .env("ROWPLAY_SYNC_MOCK", "1")
-        // Keep a platform that the caller sets. The default is offscreen.
-        .env(
-            "QT_QPA_PLATFORM",
-            std::env::var_os("QT_QPA_PLATFORM").unwrap_or_else(|| "offscreen".into()),
-        )
         .env("LANG", "C.UTF-8")
         // A QtTest helper outside the QML module of the app sends real key
         // events.
@@ -1740,6 +1768,15 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 .collect::<Vec<_>>()
                 .join(","),
         );
+    // Keep a platform that the caller sets. The default is offscreen, where
+    // Qt Quick 3D draws nothing, thus the bench takes the platform's own.
+    if !bench && std::env::var_os("QT_QPA_PLATFORM").is_none() {
+        command.env("QT_QPA_PLATFORM", "offscreen");
+    }
+    // With vsync, the frame time includes the wait for the display.
+    if bench && std::env::var_os("QSG_NO_VSYNC").is_none() {
+        command.env("QSG_NO_VSYNC", "1");
+    }
     // Hermetic: the walk must not touch the real data of the developer.
     let temp = std::env::temp_dir().join(format!("rowplay-gate-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&temp);
@@ -1791,9 +1828,10 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         refused.join("\n"),
         common::gate_log_lines(&combined)
     );
-    // Where Quick 3D draws, the check must run on each replay capture.
+    // Where Quick 3D draws, the check must run on each replay capture. The
+    // bench takes none.
     let quick3d = quick3d_functional(&combined);
-    if quick3d && std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR").is_some() {
+    if quick3d && !bench && std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR").is_some() {
         assert!(
             combined
                 .lines()
@@ -1831,6 +1869,10 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         output.status
     );
     assert_log_file(log_file.as_deref().ok());
+    if bench {
+        assert_bench(&combined, quick3d);
+        return;
+    }
     if shell {
         assert_shell_walk(&combined, quick, &temp.join("logs"));
     }
