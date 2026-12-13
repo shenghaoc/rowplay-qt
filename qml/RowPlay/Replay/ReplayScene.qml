@@ -360,10 +360,11 @@ Item {
             }
         }
 
-        // The SkiErg ground. The BikeErg draws its track (BikeCourse).
+        // The snow beyond the SkiErg venue. It is below the venue's apron
+        // (-0.005). The course is SkiCourse.
         Model {
             visible: Replay.sportIndex === 1
-            source: "#Rectangle"; y: 0; scale: Qt.vector3d(60, 60, 1)
+            source: "#Rectangle"; y: -0.02; scale: Qt.vector3d(60, 60, 1)
             eulerRotation.x: -90; receivesShadows: true; castsShadows: false
             materials: PrincipledMaterial { baseColor: Replay.groundColor; roughness: 0.9 }
         }
@@ -380,6 +381,10 @@ Item {
                                   scene.height * Screen.devicePixelRatio)
         }
         RowingCourse { visible: Replay.sportIndex === 0 && Replay.loadState !== "error" }
+        SkiCourse {
+            visible: Replay.sportIndex === 1 && Replay.loadState !== "error"
+            tier: Replay.effectiveQuality
+        }
         BikeCourse {
             visible: Replay.sportIndex === 2 && Replay.loadState !== "error"
             tier: Replay.effectiveQuality
@@ -1800,6 +1805,9 @@ Item {
                 var shadowFlags = Replay.venueShadowFlags(child.objectName)
                 child.castsShadows = (shadowFlags & 1) !== 0
                 child.receivesShadows = (shadowFlags & 2) !== 0
+                var offsetY = Replay.venueOffsetY(child.objectName)
+                // Added to the node's own height. The walk runs one time.
+                if (offsetY !== 0) child.y += offsetY
                 var group = item.venueGroups[child.objectName]
                 if (group !== undefined) {
                     // The archetype is at identity, because the baker

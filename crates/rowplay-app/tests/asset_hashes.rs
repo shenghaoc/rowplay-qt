@@ -183,21 +183,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "511ba59e965cdc61ee16d30cfc5b5e19cec2e99986945cc48cad0e14767766d0",
     ),
     (
-        "environments/snow-02/snow-diffuse-512.jpg",
-        62514,
-        "0ae627f87a222d82dfe2f311ef1ba427432fdc58268d4cbcfbbff7764f4f6492",
-    ),
-    (
-        "environments/snow-02/snow-normal-gl-512.jpg",
-        156254,
-        "5bc9092efa6c2d73cd6b0f04c9ed790b4c3beeed4400938911eb405918a5cc0e",
-    ),
-    (
-        "environments/snow-02/snow-roughness-512.jpg",
-        42246,
-        "507717de6130d18c2c057ffbc4ae1575a32a5ea26e338deff6827032c4d5399f",
-    ),
-    (
         "rowplay-rigs-v3.glb",
         733864,
         "31418f4808b30fa786830129b0b637fc025b6e5ddbb539d848fc8cab74806925",

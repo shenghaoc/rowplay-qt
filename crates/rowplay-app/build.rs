@@ -517,6 +517,7 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
     );
     build_hull_sections(&assets, &module_root, &mut qmldir, &mut qrc_entries);
     build_bike_course(&balsam, &tables, &module_root, &mut qrc_entries);
+    build_ski_course(&balsam, &tables, &module_root, &mut qrc_entries);
     tables.check_all_converted();
     std::fs::write(module_root.join("qmldir"), qmldir).expect("write ReplayAssets qmldir");
     qrc_entries.insert(
@@ -1456,58 +1457,130 @@ import QtQuick
     );
 }
 
-/// Makes the BikeErg course layer (`BikeCourse.qml`). The module
-/// `rowplay_viewmodel::replay::velodrome` makes the track mesh of each tier
-/// and the lane dash in one GLB, which balsam converts for its meshes only,
-/// and the lane dash table of each tier. The tier resolver gives the ring
-/// segments and the dash count of each tier.
-fn build_bike_course(
-    balsam: &Path,
-    tables: &Tables,
-    module_root: &Path,
-    qrc_entries: &mut Vec<String>,
-) {
+/// The quality tiers by the names of their generated course files.
+const COURSE_TIERS: [(&str, rowplay_core::replay::quality::RenderQuality); 4] = {
     use rowplay_core::replay::quality::RenderQuality;
-    use rowplay_viewmodel::replay::velodrome;
-
-    const TIERS: [(&str, RenderQuality); 4] = [
+    [
         ("low", RenderQuality::Low),
         ("medium", RenderQuality::Medium),
         ("high", RenderQuality::High),
         ("ultra", RenderQuality::Ultra),
-    ];
-    let out = module_root.join("bike-course");
-    std::fs::create_dir_all(&out).expect("create bike-course dir");
-    let names = TIERS.map(|(tier, _)| format!("bike-track-{tier}"));
-    let meshes: Vec<(&str, u16)> = names
-        .iter()
-        .zip(TIERS)
-        .map(|(name, (_, quality))| (name.as_str(), quality.budgets().course_ring_segment_count))
-        .collect();
-    let glb = out.join("bike-course.glb");
-    std::fs::write(&glb, velodrome::track_glb(&meshes)).expect("write bike-course.glb");
+    ]
+};
+
+/// Converts the meshes of one course GLB with balsam, for its meshes only, and
+/// adds them to the module at `<course>/meshes/`.
+fn build_course_meshes(
+    balsam: &Path,
+    module_root: &Path,
+    course: &str,
+    bytes: &[u8],
+    names: &[String],
+    qrc_entries: &mut Vec<String>,
+) {
+    let out = module_root.join(course);
+    std::fs::create_dir_all(&out)
+        .unwrap_or_else(|error| panic!("create the {course} dir: {error}"));
+    let glb = out.join(format!("{course}.glb"));
+    std::fs::write(&glb, bytes).unwrap_or_else(|error| panic!("write {course}.glb: {error}"));
     let status = Command::new(balsam)
         .env("QT_QPA_PLATFORM", "offscreen")
         .arg("-o")
         .arg(&out)
         .arg(&glb)
         .status()
-        .unwrap_or_else(|error| panic!("run balsam on the bike course: {error}"));
-    assert!(status.success(), "balsam failed on bike-course.glb");
-    for name in names.iter().map(String::as_str).chain(["dash"]) {
+        .unwrap_or_else(|error| panic!("run balsam on {course}.glb: {error}"));
+    assert!(status.success(), "balsam failed on {course}.glb");
+    for name in names {
         let file = balsam_mesh_file(name);
         assert!(
             out.join("meshes").join(&file).is_file(),
             "balsam wrote no meshes/{file} for {name}; its mesh naming changed"
         );
         qrc_entries.push(format!(
-            "        <file alias=\"RowPlay/ReplayAssets/bike-course/meshes/{file}\">replay-balsam/bike-course/meshes/{file}</file>"
+            "        <file alias=\"RowPlay/ReplayAssets/{course}/meshes/{file}\">replay-balsam/{course}/meshes/{file}</file>"
         ));
     }
-    for (tier, quality) in TIERS {
+}
+
+/// Makes the BikeErg course layer (`BikeCourse.qml`). The module
+/// `rowplay_viewmodel::replay::velodrome` makes the track mesh of each tier
+/// and the lane dash in one GLB, and the lane dash table of each tier. The
+/// tier resolver gives the ring segments and the dash count of each tier.
+fn build_bike_course(
+    balsam: &Path,
+    tables: &Tables,
+    module_root: &Path,
+    qrc_entries: &mut Vec<String>,
+) {
+    use rowplay_viewmodel::replay::velodrome;
+
+    let mut names = COURSE_TIERS
+        .map(|(tier, _)| format!("bike-track-{tier}"))
+        .to_vec();
+    let meshes: Vec<(&str, u16)> = names
+        .iter()
+        .zip(COURSE_TIERS)
+        .map(|(name, (_, quality))| (name.as_str(), quality.budgets().course_ring_segment_count))
+        .collect();
+    let bytes = velodrome::track_glb(&meshes);
+    names.push("dash".to_owned());
+    build_course_meshes(
+        balsam,
+        module_root,
+        "bike-course",
+        &bytes,
+        &names,
+        qrc_entries,
+    );
+    for (tier, quality) in COURSE_TIERS {
         tables.convert_generated(
             &format!("bike-dashes-{tier}"),
             &velodrome::dash_table(quality.budgets().track_dash_count),
+            qrc_entries,
+        );
+    }
+}
+
+/// Makes the SkiErg course layer (`SkiCourse.qml`). The module
+/// `rowplay_viewmodel::replay::piste` makes the course mesh of each tier in one
+/// GLB, and the comb mark and gate tables of each tier. The tier resolver
+/// gives the ring segments, the comb count and the gate count of each tier.
+fn build_ski_course(
+    balsam: &Path,
+    tables: &Tables,
+    module_root: &Path,
+    qrc_entries: &mut Vec<String>,
+) {
+    use rowplay_viewmodel::replay::piste;
+
+    let names = COURSE_TIERS
+        .map(|(tier, _)| format!("ski-course-{tier}"))
+        .to_vec();
+    let meshes: Vec<(&str, u16)> = names
+        .iter()
+        .zip(COURSE_TIERS)
+        .map(|(name, (_, quality))| (name.as_str(), quality.budgets().course_ring_segment_count))
+        .collect();
+    let bytes = piste::course_glb(&meshes);
+    build_course_meshes(
+        balsam,
+        module_root,
+        "ski-course",
+        &bytes,
+        &names,
+        qrc_entries,
+    );
+    for (tier, quality) in COURSE_TIERS {
+        let budgets = quality.budgets();
+        tables.convert_generated(
+            &format!("ski-combs-{tier}"),
+            &piste::comb_table(budgets.snow_comb_count),
+            qrc_entries,
+        );
+        tables.convert_generated(
+            &format!("ski-gates-{tier}"),
+            &piste::gate_table(budgets.snow_gate_count),
             qrc_entries,
         );
     }
@@ -1746,8 +1819,8 @@ fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) 
         }
     }
     assert!(
-        entries.len() >= 36 + 4,
-        "expected the 36 environment maps plus the procedural PNGs, found {}",
+        entries.len() >= 33 + 4,
+        "expected the 33 environment maps plus the procedural PNGs, found {}",
         entries.len()
     );
     let qrc = out_dir.join("rowplay_environments.qrc");

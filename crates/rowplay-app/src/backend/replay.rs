@@ -83,6 +83,7 @@ pub(crate) struct ReplayBackend {
     sky_sun: String,
     ground_color: String,
     track_colors: serde_json::Value,
+    snow_colors: serde_json::Value,
     live_paint: String,
     ghost_paint: String,
     // The key light, in m.
@@ -293,6 +294,7 @@ impl Default for ReplayBackend {
             sky_sun: String::new(),
             ground_color: String::new(),
             track_colors: serde_json::Value::Null,
+            snow_colors: serde_json::Value::Null,
             live_paint: String::new(),
             ghost_paint: String::new(),
             sun_offset: Vec::new(),
@@ -563,6 +565,8 @@ impl ReplayBackend {
         Member = track_colors,
         Notify = replay_changed
     );
+    // The paint of the SkiErg course (SkiCourse.qml).
+    qproperty!("snowColors", Member = snow_colors, Notify = replay_changed);
     qproperty!("livePaint", Member = live_paint, Notify = replay_changed);
     qproperty!("ghostPaint", Member = ghost_paint, Notify = replay_changed);
     // The position of the key light from its target, [x, y, z] in m.
@@ -762,6 +766,17 @@ impl ReplayBackend {
     #[qslot]
     fn venue_shadow_flags(&self, name: String) -> i64 {
         i64::from(venue_runtime::venue_shadow_flags(&name))
+    }
+
+    /// The change of the height of a venue mesh, in m (`venue_runtime`).
+    #[expect(
+        clippy::needless_pass_by_value,
+        clippy::unused_self,
+        reason = "qtbridge gives a slot an owned `String`, and a slot is a method"
+    )]
+    #[qslot]
+    fn venue_offset_y(&self, name: String) -> f64 {
+        f64::from(venue_runtime::venue_offset_y(&name))
     }
 
     /// Sets the load state to ready on the report of the scene. An error
@@ -1116,6 +1131,7 @@ impl ReplayBackend {
             .clone_into(&mut self.sky_sun);
         palette::ground_color(self.sport(), self.scheme_dark).clone_into(&mut self.ground_color);
         self.track_colors = palette::track_colors(self.scheme_dark);
+        self.snow_colors = palette::snow_colors(self.scheme_dark);
         palette::live_paint(self.scheme_dark).clone_into(&mut self.live_paint);
         palette::ghost_paint(self.scheme_dark).clone_into(&mut self.ghost_paint);
         palette::foam(self.scheme_dark).clone_into(&mut self.foam_color);

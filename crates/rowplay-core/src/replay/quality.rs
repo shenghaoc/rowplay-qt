@@ -67,6 +67,8 @@ impl RenderQuality {
                 spray_droplets_per_side_per_catch: 0,
                 buoys_per_ring: 12,
                 track_dash_count: 18,
+                snow_comb_count: 14,
+                snow_gate_count: 4,
                 target_frame_rate: 30,
             },
             RenderQuality::Medium => QualityBudgets {
@@ -77,6 +79,8 @@ impl RenderQuality {
                 spray_droplets_per_side_per_catch: 7,
                 buoys_per_ring: 18,
                 track_dash_count: 24,
+                snow_comb_count: 20,
+                snow_gate_count: 6,
                 target_frame_rate: 60,
             },
             RenderQuality::High => QualityBudgets {
@@ -87,6 +91,8 @@ impl RenderQuality {
                 spray_droplets_per_side_per_catch: 8,
                 buoys_per_ring: 22,
                 track_dash_count: 30,
+                snow_comb_count: 28,
+                snow_gate_count: 8,
                 target_frame_rate: 60,
             },
             RenderQuality::Ultra => QualityBudgets {
@@ -97,6 +103,8 @@ impl RenderQuality {
                 spray_droplets_per_side_per_catch: 10,
                 buoys_per_ring: 28,
                 track_dash_count: 36,
+                snow_comb_count: 36,
+                snow_gate_count: 10,
                 target_frame_rate: 60,
             },
         }
@@ -120,6 +128,10 @@ pub struct QualityBudgets {
     pub buoys_per_ring: u16,
     /// The lane dashes around the BikeErg track.
     pub track_dash_count: u16,
+    /// The comb marks around the SkiErg course.
+    pub snow_comb_count: u16,
+    /// The gates on the SkiErg course.
+    pub snow_gate_count: u16,
     /// 30 for `Low`, 60 for the other tiers.
     pub target_frame_rate: u8,
 }
@@ -203,6 +215,23 @@ mod tests {
         ]
         .map(|quality| quality.budgets().track_dash_count);
         assert_eq!(counts, [18, 24, 30, 36]);
+    }
+
+    /// The web's comb marks and gates per `environmentDetail`
+    /// (`renderer3d.ts`, `addSkierCourseDetails`).
+    #[test]
+    fn snow_marks_and_gates_match_the_web() {
+        let counts = [
+            RenderQuality::Low,
+            RenderQuality::Medium,
+            RenderQuality::High,
+            RenderQuality::Ultra,
+        ]
+        .map(|quality| {
+            let budgets = quality.budgets();
+            (budgets.snow_comb_count, budgets.snow_gate_count)
+        });
+        assert_eq!(counts, [(14, 4), (20, 6), (28, 8), (36, 10)]);
     }
 
     #[test]

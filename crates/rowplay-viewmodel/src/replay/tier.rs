@@ -69,7 +69,7 @@ fn high_sets(sport: Sport) -> Vec<&'static str> {
             "brown-planks-03",
             "cobblestone-floor-03",
         ],
-        Sport::Skierg => vec!["snow-02", "rock-01", "bark-brown-01", "forest-leaves-04"],
+        Sport::Skierg => vec!["rock-01", "bark-brown-01", "forest-leaves-04"],
         Sport::Bike => vec![
             "brushed-concrete-2",
             "concrete-floor-painted",
@@ -116,8 +116,8 @@ mod tests {
     fn texture_set_counts_match_the_readme() {
         assert_eq!(high_sets(Sport::Rower).len(), 8);
         assert_eq!(ultra_sets(Sport::Rower).len(), 8);
-        assert_eq!(high_sets(Sport::Skierg).len(), 4);
-        assert_eq!(ultra_sets(Sport::Skierg).len(), 5);
+        assert_eq!(high_sets(Sport::Skierg).len(), 3);
+        assert_eq!(ultra_sets(Sport::Skierg).len(), 4);
         assert_eq!(high_sets(Sport::Bike).len(), 3);
         assert_eq!(ultra_sets(Sport::Bike).len(), 3);
     }

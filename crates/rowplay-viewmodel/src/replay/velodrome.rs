@@ -18,9 +18,9 @@
 //! `a = m / 1000 · 2π`, as for the riders ([`super::course`]).
 
 use std::f64::consts::TAU;
-use std::fmt::Write as _;
 
 use super::course::{COURSE_LOOP_METERS, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS};
+use super::course_mesh::{Mesh, Placement, Primitive, Tiling, glb, instance_table};
 
 /// The inside edge of the track (the venue's `innerR`), in metres.
 pub const INSIDE_EDGE: f64 = 22.0;
@@ -227,52 +227,17 @@ pub fn marks() -> Vec<Mark> {
     marks
 }
 
-/// The vertices and triangles of one material.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Primitive {
-    /// Positions, in metres.
-    pub positions: Vec<[f32; 3]>,
-    /// The tangents: the direction of `+u`, with the handedness in `w`.
-    pub tangents: Vec<[f32; 4]>,
-    /// Texture coordinates: `u` across the track, `v` along the lap.
-    pub uvs: Vec<[f32; 2]>,
-    /// Counter-clockwise triangles, seen from `+y`.
-    pub indices: Vec<u32>,
-}
-
-impl Primitive {
-    fn vertex(&mut self, radius: f64, angle: f64, along: f64, lift: f64, v_repeats: f64) -> u32 {
-        let index = u32::try_from(self.positions.len()).expect("a small mesh");
-        let (sin, cos) = angle.sin_cos();
-        let (tx, tz) = (cos, -sin);
-        let x = radius * sin + along * tx;
-        let z = radius * cos + along * tz;
-        self.positions.push([x as f32, lift as f32, z as f32]);
-        self.tangents.push([sin as f32, 0.0, cos as f32, 1.0]);
-        // The plank texture: its boards run along `v`.
-        let u = (radius - INSIDE_EDGE) / PLANK_TILE;
-        let v = (angle / TAU + along / (TAU * radius)) * v_repeats;
-        self.uvs.push([u as f32, v as f32]);
-        index
-    }
-
-    fn quad(&mut self, [a, b, c, d]: [u32; 4]) {
-        // a and b on the inner side, c and d on the outer side, b and d
-        // ahead on the lap.
-        self.indices.extend([a, c, b, c, d, b]);
-    }
-}
-
-/// The plank tiles along one lap: square tiles on the middle of the track.
-fn v_repeats() -> f64 {
-    (TAU * (INSIDE_EDGE + OUTSIDE_EDGE) / 2.0 / PLANK_TILE).round()
+/// The plank texture: its boards run along the lap. The tiles are square on
+/// the middle of the track.
+fn tiling() -> Tiling {
+    Tiling::new(INSIDE_EDGE, (INSIDE_EDGE + OUTSIDE_EDGE) / 2.0, PLANK_TILE)
 }
 
 /// The track mesh with `segments` steps around the lap: one primitive for
 /// each [`Paint`], in [`Paint::ALL`] order.
 #[must_use]
 pub fn track_mesh(segments: u16) -> Vec<Primitive> {
-    let v_repeats = v_repeats();
+    let tiling = tiling();
     let mut primitives = vec![Primitive::default(); Paint::ALL.len()];
     let slot = |paint: Paint| {
         Paint::ALL
@@ -281,205 +246,29 @@ pub fn track_mesh(segments: u16) -> Vec<Primitive> {
             .expect("a paint")
     };
     for strip in strips() {
-        let primitive = &mut primitives[slot(strip.paint)];
-        let mut previous = None;
-        for step in 0..=segments {
-            let angle = f64::from(step) / f64::from(segments) * TAU;
-            let inner = primitive.vertex(strip.inner, angle, 0.0, 0.0, v_repeats);
-            let outer = primitive.vertex(strip.outer, angle, 0.0, 0.0, v_repeats);
-            if let Some((a, c)) = previous {
-                primitive.quad([a, inner, c, outer]);
-            }
-            previous = Some((inner, outer));
-        }
+        let span = [strip.inner, strip.outer];
+        primitives[slot(strip.paint)].ring(span, 0.0, segments, tiling);
     }
     for mark in marks() {
-        let primitive = &mut primitives[slot(mark.paint)];
         let angle = mark.metres / COURSE_LOOP_METERS * TAU;
-        let half = mark.width / 2.0;
-        let [inner, outer] = mark.span;
-        let a = primitive.vertex(inner, angle, -half, mark.lift, v_repeats);
-        let b = primitive.vertex(inner, angle, half, mark.lift, v_repeats);
-        let c = primitive.vertex(outer, angle, -half, mark.lift, v_repeats);
-        let d = primitive.vertex(outer, angle, half, mark.lift, v_repeats);
-        primitive.quad([a, b, c, d]);
+        primitives[slot(mark.paint)].line_across(mark.span, angle, mark.width, mark.lift, tiling);
     }
     primitives
 }
 
-/// The lane dash: a unit square in the plane `y = 0`, centred on the
-/// origin, which the instance table scales and turns.
-#[must_use]
-pub fn dash_mesh() -> Primitive {
-    let mut dash = Primitive::default();
-    for [x, z] in [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] {
-        dash.positions.push([x, 0.0, z]);
-        dash.tangents.push([1.0, 0.0, 0.0, 1.0]);
-        dash.uvs.push([x + 0.5, z + 0.5]);
-    }
-    // a and b on -z, b and d toward +x: the same winding as the track.
-    dash.quad([0, 1, 2, 3]);
-    dash
-}
-
 /// The instance table of `count` lane dashes, evenly spaced on
-/// [`DASH_RADIUS`], in the XML that Qt's `instancer` reads.
+/// [`DASH_RADIUS`].
 #[must_use]
 pub fn dash_table(count: u16) -> String {
-    let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<InstanceTable>\n");
-    for index in 0..count {
-        let angle = f64::from(index) / f64::from(count) * TAU;
-        let (sin, cos) = angle.sin_cos();
-        // A turn of θ about +y takes +z to (sin θ, 0, cos θ): the lap's
-        // tangent is a quarter turn past the radius.
-        writeln!(
-            xml,
-            "<Instance position=\"{:.6} {} {:.6}\" eulerRotation=\"0 {:.6} 0\" scale=\"{} 1 {}\"/>",
-            DASH_RADIUS * sin,
-            PAINT_LIFT[0],
-            DASH_RADIUS * cos,
-            angle.to_degrees() + 90.0,
-            DASH_SIZE[0],
-            DASH_SIZE[1],
-        )
-        .expect("format an instance");
-    }
-    xml.push_str("</InstanceTable>\n");
-    xml
-}
-
-/// A GLB that holds one mesh for each `(name, primitives, materials)`
-/// entry, each on its own node. All normals are `+y`.
-#[must_use]
-pub fn glb(meshes: &[(&str, &[Primitive], &[&str])]) -> Vec<u8> {
-    use serde_json::{Value, json};
-
-    let mut bin = Vec::<u8>::new();
-    let mut views = Vec::new();
-    let mut accessors = Vec::new();
-    let mut materials: Vec<&str> = Vec::new();
-    let mut gltf_meshes = Vec::new();
-    let mut push = |buffer: &mut Vec<u8>, bytes: Vec<u8>, target: u32| -> usize {
-        while !buffer.len().is_multiple_of(4) {
-            buffer.push(0);
-        }
-        views.push(json!({
-            "buffer": 0, "byteOffset": buffer.len(), "byteLength": bytes.len(), "target": target
-        }));
-        buffer.extend(bytes);
-        views.len() - 1
-    };
-    let floats = |values: &mut dyn Iterator<Item = f32>| -> Vec<u8> {
-        values.flat_map(f32::to_le_bytes).collect()
-    };
-    for (name, primitives, names) in meshes {
-        let mut gltf_primitives = Vec::new();
-        for (primitive, material) in primitives.iter().zip(names.iter()) {
-            let count = primitive.positions.len();
-            let (mut min, mut max) = ([f32::MAX; 3], [f32::MIN; 3]);
-            for position in &primitive.positions {
-                for axis in 0..3 {
-                    min[axis] = min[axis].min(position[axis]);
-                    max[axis] = max[axis].max(position[axis]);
-                }
-            }
-            let mut attribute = |bytes: Vec<u8>, kind: &str, extra: Value| -> usize {
-                let view = push(&mut bin, bytes, 34962);
-                let mut accessor = json!({ "bufferView": view, "componentType": 5126, "count": count, "type": kind });
-                if let (Value::Object(accessor), Value::Object(extra)) = (&mut accessor, extra) {
-                    accessor.extend(extra);
-                }
-                accessors.push(accessor);
-                accessors.len() - 1
-            };
-            let position = attribute(
-                floats(&mut primitive.positions.iter().flatten().copied()),
-                "VEC3",
-                json!({ "min": min, "max": max }),
-            );
-            let normal = attribute(
-                floats(&mut std::iter::repeat_n([0.0, 1.0, 0.0], count).flatten()),
-                "VEC3",
-                json!({}),
-            );
-            let tangent = attribute(
-                floats(&mut primitive.tangents.iter().flatten().copied()),
-                "VEC4",
-                json!({}),
-            );
-            let uv = attribute(
-                floats(&mut primitive.uvs.iter().flatten().copied()),
-                "VEC2",
-                json!({}),
-            );
-            let index_view = push(
-                &mut bin,
-                primitive
-                    .indices
-                    .iter()
-                    .flat_map(|i| i.to_le_bytes())
-                    .collect(),
-                34963,
-            );
-            accessors.push(json!({
-                "bufferView": index_view, "componentType": 5125,
-                "count": primitive.indices.len(), "type": "SCALAR"
-            }));
-            let indices = accessors.len() - 1;
-            let material = materials
-                .iter()
-                .position(|m| m == material)
-                .unwrap_or_else(|| {
-                    materials.push(material);
-                    materials.len() - 1
-                });
-            gltf_primitives.push(json!({
-                "attributes": { "POSITION": position, "NORMAL": normal, "TANGENT": tangent, "TEXCOORD_0": uv },
-                "indices": indices,
-                "material": material,
-            }));
-        }
-        gltf_meshes.push(json!({ "name": name, "primitives": gltf_primitives }));
-    }
-    while !bin.len().is_multiple_of(4) {
-        bin.push(0);
-    }
-    let nodes: Vec<Value> = meshes
-        .iter()
-        .enumerate()
-        .map(|(index, (name, ..))| json!({ "name": name, "mesh": index }))
-        .collect();
-    let document = json!({
-        "asset": { "version": "2.0", "generator": "rowplay-viewmodel velodrome" },
-        "scene": 0,
-        "scenes": [{ "nodes": (0..nodes.len()).collect::<Vec<_>>() }],
-        "nodes": nodes,
-        "meshes": gltf_meshes,
-        "materials": materials.iter().map(|name| json!({ "name": name })).collect::<Vec<_>>(),
-        "accessors": accessors,
-        "bufferViews": views,
-        "buffers": [{ "byteLength": bin.len() }],
-    });
-    let mut text = serde_json::to_vec(&document).expect("serialise the glTF");
-    while !text.len().is_multiple_of(4) {
-        text.push(b' ');
-    }
-    let total = 12 + 8 + text.len() + 8 + bin.len();
-    let mut out = Vec::with_capacity(total);
-    out.extend(b"glTF");
-    out.extend(2u32.to_le_bytes());
-    out.extend(u32::try_from(total).expect("a small GLB").to_le_bytes());
-    out.extend(
-        u32::try_from(text.len())
-            .expect("a small GLB")
-            .to_le_bytes(),
-    );
-    out.extend(b"JSON");
-    out.extend(text);
-    out.extend(u32::try_from(bin.len()).expect("a small GLB").to_le_bytes());
-    out.extend(b"BIN\0");
-    out.extend(bin);
-    out
+    instance_table((0..count).map(|index| Placement {
+        radius: DASH_RADIUS,
+        angle: f64::from(index) / f64::from(count) * TAU,
+        lift: PAINT_LIFT[0],
+        // The dash is long in `z`: a quarter turn past the radius lays it
+        // along the lap.
+        turn: 90.0,
+        scale: [DASH_SIZE[0], 1.0, DASH_SIZE[1]],
+    }))
 }
 
 /// The track GLB: one mesh for each `(name, segments)` entry, and the lane
@@ -491,9 +280,9 @@ pub fn track_glb(tiers: &[(&str, u16)]) -> Vec<u8> {
         .iter()
         .map(|(name, segments)| (*name, track_mesh(*segments)))
         .collect();
-    let dash = [dash_mesh()];
+    let dash = [Primitive::unit_square()];
     let blue = [Paint::Blue.name()];
-    let mut meshes: Vec<(&str, &[Primitive], &[&str])> = tracks
+    let mut meshes: Vec<Mesh> = tracks
         .iter()
         .map(|(name, primitives)| (*name, primitives.as_slice(), names.as_slice()))
         .collect();
@@ -503,6 +292,7 @@ pub fn track_glb(tiers: &[(&str, u16)]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::course_mesh::assert_faces_up;
     use super::*;
 
     #[test]
@@ -571,14 +361,8 @@ mod tests {
     fn the_track_faces_up_and_its_planks_follow_the_lap() {
         let primitives = track_mesh(48);
         assert_eq!(primitives.len(), Paint::ALL.len());
-        for primitive in primitives.iter().chain([&dash_mesh()]) {
-            for triangle in primitive.indices.chunks(3) {
-                let [a, b, c] = [0, 1, 2].map(|i| primitive.positions[triangle[i] as usize]);
-                let e1 = [b[0] - a[0], b[2] - a[2]];
-                let e2 = [c[0] - a[0], c[2] - a[2]];
-                // The y of (b − a) × (c − a).
-                assert!(e1[1] * e2[0] - e1[0] * e2[1] > 0.0, "a triangle faces down");
-            }
+        for primitive in primitives.iter().chain([&Primitive::unit_square()]) {
+            assert_faces_up(primitive);
         }
         // Along one radius, v is constant and u grows outward.
         let timber = &primitives[0];
@@ -586,7 +370,7 @@ mod tests {
         assert!(timber.uvs[1][0] > timber.uvs[0][0]);
         // One lap is a whole number of tiles, thus the seam is invisible.
         let last = timber.uvs[2 * 48];
-        assert!((last[1] - v_repeats() as f32).abs() < 1e-3);
+        assert!((last[1] - tiling().v_repeats() as f32).abs() < 1e-3);
     }
 
     #[test]

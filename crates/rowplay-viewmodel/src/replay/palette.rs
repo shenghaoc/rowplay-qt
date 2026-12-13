@@ -7,7 +7,8 @@
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::theme::{
-    COLORS_DARK, COLORS_LIGHT, track_dark, track_light, venues_dark, venues_light,
+    COLORS_DARK, COLORS_LIGHT, snow_dark, snow_light, track_dark, track_light, venues_dark,
+    venues_light,
 };
 
 fn canvas(dark: bool) -> &'static rowplay_core::replay::theme::CanvasColors {
@@ -113,6 +114,20 @@ pub fn track_colors(dark: bool) -> serde_json::Value {
     })
 }
 
+/// Returns the paint of the SkiErg course as JSON for `SkiCourse.qml`.
+#[must_use]
+pub fn snow_colors(dark: bool) -> serde_json::Value {
+    let snow = if dark { snow_dark() } else { snow_light() };
+    serde_json::json!({
+        "snow": snow.snow,
+        "packed": snow.packed,
+        "groove": snow.groove,
+        "edge": snow.edge,
+        "comb": snow.comb,
+        "gate": snow.gate,
+    })
+}
+
 /// Returns the position of the key light from its target, in metres. The
 /// scene points a `DirectionalLight` from this offset at the shadow target.
 #[must_use]
@@ -175,6 +190,23 @@ mod tests {
             ("red", "#c63f38", "#e9685e"),
             ("blue", "#2f7298", "#5fa4c4"),
             ("white", "#f4f2eb", "#dfe7e8"),
+        ] {
+            assert_eq!(light[key], light_value, "{key}");
+            assert_eq!(dark[key], dark_value, "{key}");
+        }
+    }
+
+    #[test]
+    fn the_snow_paint_is_the_webs() {
+        let light = snow_colors(false);
+        let dark = snow_colors(true);
+        for (key, light_value, dark_value) in [
+            ("snow", "#c7d6e2", "#849daa"),
+            ("packed", "#acc1ce", "#748d9a"),
+            ("groove", "#8eafbd", "#607f8e"),
+            ("edge", "#b6ccd8", "#7893a2"),
+            ("comb", "#7898a7", "#556e7b"),
+            ("gate", "#6d5ef5", "#7c6cf0"),
         ] {
             assert_eq!(light[key], light_value, "{key}");
             assert_eq!(dark[key], dark_value, "{key}");
