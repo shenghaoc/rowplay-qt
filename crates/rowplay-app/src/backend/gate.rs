@@ -6,6 +6,8 @@
 //! The loop of the entry walk (302 → 299) and the work of each bench step
 //! stay in `Main.qml`.
 
+use rowplay_viewmodel::replay::venue_runtime::VenueCasters;
+
 /// The walk that the gate runs (`ROWPLAY_GATE_PROFILE`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum GateProfile {
@@ -156,6 +158,155 @@ pub(crate) fn hidden_layers(value: Option<&str>) -> Result<Vec<&'static str>, St
         .collect()
 }
 
+/// The key-light shadow settings that `ROWPLAY_BENCH_SHADOWS` replaces in a
+/// bench walk, to measure them without a rebuild. `None` keeps the setting
+/// of the tier.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct ShadowOverride {
+    /// `csmNumSplits`, 0 to 3. The light has one cascade more.
+    pub splits: Option<u8>,
+    /// `shadowMapFar`, in m.
+    pub far: Option<f64>,
+    /// The index of the `softShadowQuality` value ([`SOFT_SHADOWS`]).
+    pub soft: Option<usize>,
+    /// The index of the `shadowMapQuality` value ([`SHADOW_MAPS`]).
+    pub map: Option<usize>,
+    /// `use32BitShadowmap`.
+    pub depth32: Option<bool>,
+    /// The venue meshes that cast.
+    pub casters: Option<VenueCasters>,
+}
+
+/// The names of `soft`, in the order of `Light.softShadowQuality`.
+const SOFT_SHADOWS: [&str; 6] = ["hard", "pcf4", "pcf8", "pcf16", "pcf32", "pcf64"];
+
+/// The names of `map` (the size of the map in pixels), in the order of
+/// `Light.shadowMapQuality`.
+const SHADOW_MAPS: [&str; 5] = ["256", "512", "1024", "2048", "4096"];
+
+impl ShadowOverride {
+    /// The settings for the scene, which reads only the members that are
+    /// present. `soft` and `map` are the Qt enumeration values.
+    pub(crate) fn json(&self) -> serde_json::Value {
+        let mut settings = serde_json::Map::new();
+        let mut set = |key: &str, value: Option<serde_json::Value>| {
+            if let Some(value) = value {
+                settings.insert(key.to_owned(), value);
+            }
+        };
+        set("splits", self.splits.map(Into::into));
+        set("far", self.far.map(Into::into));
+        set("soft", self.soft.map(Into::into));
+        set("map", self.map.map(Into::into));
+        set("depth32", self.depth32.map(Into::into));
+        settings.into()
+    }
+
+    /// The settings as the bench logs them, in the form of the variable.
+    pub(crate) fn text(&self) -> String {
+        let casters = self.casters.and_then(|casters| {
+            VenueCasters::NAMES
+                .into_iter()
+                .find_map(|(name, set)| (set == casters).then_some(name))
+        });
+        let entries: Vec<String> = [
+            self.splits.map(|splits| format!("splits={splits}")),
+            self.far.map(|far| format!("far={far}")),
+            self.soft.map(|soft| format!("soft={}", SOFT_SHADOWS[soft])),
+            self.map.map(|map| format!("map={}", SHADOW_MAPS[map])),
+            self.depth32
+                .map(|depth32| format!("depth={}", if depth32 { 32 } else { 16 })),
+            casters.map(|casters| format!("casters={casters}")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        entries.join(",")
+    }
+}
+
+/// Returns the settings of `ROWPLAY_BENCH_SHADOWS`: a list of `key=value`
+/// with commas. An unknown key or value is an error.
+pub(crate) fn shadow_override(value: Option<&str>) -> Result<ShadowOverride, String> {
+    let fault = |entry: &str, wanted: &str| {
+        format!("ROWPLAY_BENCH_SHADOWS: {entry:?} is not correct, use {wanted}")
+    };
+    let index = |names: &[&str], entry: &str, value: &str| {
+        names
+            .iter()
+            .position(|&name| name == value)
+            .ok_or_else(|| fault(entry, &names.join(", ")))
+    };
+    let mut settings = ShadowOverride::default();
+    for entry in list(value) {
+        let (key, value) = entry
+            .split_once('=')
+            .map(|(key, value)| (key.trim(), value.trim()))
+            .ok_or_else(|| fault(entry, "key=value"))?;
+        match key {
+            "splits" => {
+                settings.splits = Some(
+                    value
+                        .parse()
+                        .ok()
+                        .filter(|splits| *splits <= 3)
+                        .ok_or_else(|| fault(entry, "0 to 3"))?,
+                );
+            }
+            "far" => {
+                settings.far = Some(
+                    value
+                        .parse()
+                        .ok()
+                        .filter(|far: &f64| far.is_finite() && *far > 0.0)
+                        .ok_or_else(|| fault(entry, "a distance in m above 0"))?,
+                );
+            }
+            "soft" => settings.soft = Some(index(&SOFT_SHADOWS, entry, value)?),
+            "map" => settings.map = Some(index(&SHADOW_MAPS, entry, value)?),
+            "depth" => {
+                settings.depth32 = Some(index(&["16", "32"], entry, value)? == 1);
+            }
+            "casters" => {
+                settings.casters = Some(
+                    VenueCasters::NAMES
+                        .into_iter()
+                        .find_map(|(name, casters)| (name == value).then_some(casters))
+                        .ok_or_else(|| fault(entry, "all, structures, none"))?,
+                );
+            }
+            _ => {
+                return Err(fault(
+                    entry,
+                    "the keys splits, far, soft, map, depth, casters",
+                ));
+            }
+        }
+    }
+    Ok(settings)
+}
+
+/// Returns the shadow settings of the bench. Only the bench profile reads
+/// `ROWPLAY_BENCH_SHADOWS`: no other walk and no user build has it.
+pub(crate) fn bench_shadows() -> Result<ShadowOverride, String> {
+    let profile = GateProfile::parse(crate::backend::test_env("ROWPLAY_GATE_PROFILE").as_deref());
+    if profile != GateProfile::Bench {
+        return Ok(ShadowOverride::default());
+    }
+    shadow_override(crate::backend::test_env("ROWPLAY_BENCH_SHADOWS").as_deref())
+}
+
+/// Whether Qt Quick asks the QRhi for GPU timestamps, from the value of
+/// `QSG_RHI_PROFILE`: an integer that is not zero, as
+/// `QQuickGraphicsConfiguration` reads it. The application sets no graphics
+/// configuration, thus the variable is the only source.
+#[must_use]
+pub(crate) fn gpu_timestamps(value: Option<&str>) -> bool {
+    value
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .is_some_and(|value| value != 0)
+}
+
 /// The draw calls and the vertices of a view in one frame, as Qt Quick 3D
 /// counts them (`View3D.renderStats`).
 #[derive(Clone, Copy, Debug)]
@@ -296,8 +447,9 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::{
-        GateProfile, GateWalk, NO_STEP, REPLAY_LAYERS, ViewCounts, bench_cases, bench_counts,
-        entry_workouts, has_no_step, hidden_layers, next_step,
+        GateProfile, GateWalk, NO_STEP, REPLAY_LAYERS, ShadowOverride, VenueCasters, ViewCounts,
+        bench_cases, bench_counts, entry_workouts, gpu_timestamps, has_no_step, hidden_layers,
+        next_step, shadow_override,
     };
 
     const SCENE: &str = include_str!("../../../../qml/RowPlay/Replay/ReplayScene.qml");
@@ -510,6 +662,73 @@ mod tests {
             Ok(vec!["water", "mirror"])
         );
         assert_eq!(hidden_layers(None), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn the_shadow_override_reads_each_key() {
+        assert_eq!(shadow_override(None), Ok(ShadowOverride::default()));
+        assert_eq!(ShadowOverride::default().json(), serde_json::json!({}));
+        let settings = shadow_override(Some(
+            "splits=1, far=40,soft=pcf8,map=1024,depth=16,casters=structures",
+        ))
+        .expect("known settings");
+        assert_eq!(settings.casters, Some(VenueCasters::Structures));
+        assert_eq!(
+            settings.text(),
+            "splits=1,far=40,soft=pcf8,map=1024,depth=16,casters=structures"
+        );
+        // `soft` and `map` are the values of the Qt enumerations.
+        assert_eq!(
+            settings.json(),
+            serde_json::json!({
+                "splits": 1, "far": 40.0, "soft": 2, "map": 2, "depth32": false,
+            })
+        );
+        assert_eq!(
+            shadow_override(Some("soft=hard")).map(|s| s.json()),
+            Ok(serde_json::json!({ "soft": 0 }))
+        );
+    }
+
+    #[test]
+    fn the_gpu_timestamps_follow_the_qt_variable() {
+        assert!(gpu_timestamps(Some("1")));
+        assert!(gpu_timestamps(Some(" 2 ")));
+        for off in [None, Some("0"), Some(""), Some("on")] {
+            assert!(!gpu_timestamps(off), "{off:?}");
+        }
+    }
+
+    #[test]
+    fn a_fault_in_the_shadow_override_is_an_error() {
+        for fault in [
+            "splits",
+            "splits=4",
+            "far=0",
+            "far=inf",
+            "soft=pcss",
+            "map=1000",
+            "depth=24",
+            "casters=some",
+            "bias=0.1",
+        ] {
+            assert!(shadow_override(Some(fault)).is_err(), "{fault}");
+        }
+    }
+
+    /// The scene reads each member of the override, and falls back to its
+    /// own setting.
+    #[test]
+    fn each_shadow_setting_is_wired_in_the_scene() {
+        let all = shadow_override(Some("splits=0,far=1,soft=hard,map=256,depth=16"))
+            .expect("known settings")
+            .json();
+        for key in all.as_object().expect("an object").keys() {
+            assert!(
+                SCENE.contains(&format!("benchShadows.{key} ??")),
+                "ReplayScene.qml does not read the shadow setting {key:?}"
+            );
+        }
     }
 
     #[test]

@@ -765,7 +765,16 @@ impl ReplayBackend {
     )]
     #[qslot]
     fn venue_shadow_flags(&self, name: String) -> i64 {
-        i64::from(venue_runtime::venue_shadow_flags(&name))
+        // The bench can select the casters. No other walk and no user build
+        // reads its variable.
+        static CASTERS: std::sync::LazyLock<venue_runtime::VenueCasters> =
+            std::sync::LazyLock::new(|| {
+                crate::backend::gate::bench_shadows()
+                    .ok()
+                    .and_then(|shadows| shadows.casters)
+                    .unwrap_or_default()
+            });
+        i64::from(venue_runtime::venue_shadow_flags(&name, *CASTERS))
     }
 
     /// The change of the height of a venue mesh, in m (`venue_runtime`).

@@ -348,16 +348,22 @@ Item {
                 castsShadow: !replayRoot.shadowsSuppressed && replayRoot.shows("shadows")
                              && (scene.ts ? scene.ts.shadows : true)
                 // 1024 at High, 2048 at Ultra (`TierSettings.shadow_map_size`).
-                shadowMapQuality: scene.ts && scene.ts.shadowMapSize >= 2048
-                                  ? Light.ShadowMapQualityVeryHigh
-                                  : Light.ShadowMapQualityHigh
+                // Each `benchShadows` member is a setting that the bench
+                // replaces (`ROWPLAY_BENCH_SHADOWS`).
+                shadowMapQuality: replayRoot.benchShadows.map ??
+                                  (scene.ts && scene.ts.shadowMapSize >= 2048
+                                   ? Light.ShadowMapQualityVeryHigh
+                                   : Light.ShadowMapQualityHigh)
                 shadowFactor: 80
                 // A bias of 0.05 m with a 32-bit depth map and 16 PCF samples
                 // removes the acne on the athlete. A bias of 0.1 m makes the
                 // rower's shadow too thin for the gate's shadow check.
-                shadowBias: 0.05; use32BitShadowmap: true
-                softShadowQuality: Light.PCF16; pcfFactor: 0.05
-                shadowMapFar: 60; csmNumSplits: 2
+                shadowBias: 0.05
+                use32BitShadowmap: replayRoot.benchShadows.depth32 ?? true
+                softShadowQuality: replayRoot.benchShadows.soft ?? Light.PCF16
+                pcfFactor: 0.05
+                shadowMapFar: replayRoot.benchShadows.far ?? 60
+                csmNumSplits: replayRoot.benchShadows.splits ?? 2
             }
         }
 
@@ -693,8 +699,10 @@ Item {
                 }
                 if (replayRoot.benchCollecting && !replayRoot.benchCounting) {
                     replayRoot.benchSample(scene.renderStats.frameTime)
-                    if (replayRoot.benchWarmup <= 0)
+                    if (replayRoot.benchWarmup <= 0) {
                         replayRoot.benchWallSample(frameTime * 1000)
+                        replayRoot.benchGpuTimes.push(scene.renderStats.lastCompletedGpuTime)
+                    }
                 }
             }
         }
@@ -2132,6 +2140,10 @@ Item {
         return Settings.replayHidden.indexOf(layer) < 0
     }
 
+    // The key-light shadow settings that the bench replaces, as
+    // `gate::ShadowOverride` gives them. It is empty in all other runs.
+    readonly property var benchShadows: Settings.benchShadows
+
     // The replay bench (`ROWPLAY_GATE_PROFILE=bench`): collects
     // `View3D.renderStats.frameTime`. Run it with `QSG_NO_VSYNC=1`, because the
     // frame time includes the vsync wait without it.
@@ -2143,6 +2155,18 @@ Item {
     property int benchWarmup: 120
     property int benchExcluded: 0
     property var benchWallTimes: []
+    // The GPU time of the window. The display rate does not limit it. Each
+    // sample after the warm-up stays, a zero included.
+    property var benchGpuTimes: []
+    // Whether `lastCompletedGpuTime` is a measurement: Qt Quick asks for
+    // timestamps (`QSG_RHI_PROFILE`), and the QRhi backend has them. The
+    // Metal and Direct3D backends always have them. With Vulkan and OpenGL
+    // the device decides, and QML cannot read that, thus they count as
+    // without. The sample values do not decide this.
+    readonly property bool benchGpuTimed:
+        Settings.gateGpuTimestamps
+        && [GraphicsInfo.Metal, GraphicsInfo.Direct3D11,
+            GraphicsInfo.Direct3D12].indexOf(replayRoot.graphicsApi) >= 0
     property int benchWallOver50: 0
     property string benchLabel: ""
 
@@ -2152,6 +2176,7 @@ Item {
         replayRoot.benchWarmup = 120
         replayRoot.benchExcluded = 0
         replayRoot.benchWallTimes = []
+        replayRoot.benchGpuTimes = []
         replayRoot.benchWallOver50 = 0
         replayRoot.benchCollecting = true
     }
@@ -2189,22 +2214,22 @@ Item {
         benchCounting = false
         benchCollecting = false
         gateRenderStats = false
-        var sorted = benchTimes.slice().sort(function(a, b) { return a - b })
-        var n = sorted.length
+        var n = benchTimes.length
         if (n === 0) return
-        var median = sorted[Math.floor(n / 2)]
-        var p95 = sorted[Math.floor(n * 0.95)]
-        var wn = replayRoot.benchWallTimes.length
-        var wsorted = wn > 0 ? replayRoot.benchWallTimes.slice().sort(function(a,b){return a-b}) : [0]
-        var wmedian = wsorted[Math.floor(wsorted.length / 2)]
-        var wp95 = wsorted[Math.floor(wsorted.length * 0.95)]
+        // The median and the 95th percentile of a list, as text.
+        function figures(times) {
+            var sorted = times.slice().sort(function(a, b) { return a - b })
+            if (sorted.length === 0) sorted = [0]
+            return "median=" + sorted[Math.floor(sorted.length / 2)].toFixed(2) + "ms"
+                    + " p95=" + sorted[Math.floor(sorted.length * 0.95)].toFixed(2) + "ms"
+        }
         console.log("replay bench " + benchLabel + ":"
                     + " n=" + n
                     + " excluded=" + replayRoot.benchExcluded
-                    + " median=" + median.toFixed(2) + "ms"
-                    + " p95=" + p95.toFixed(2) + "ms"
-                    + " | wall median=" + wmedian.toFixed(2) + "ms"
-                    + " p95=" + wp95.toFixed(2) + "ms"
+                    + " " + figures(benchTimes)
+                    + " | gpu " + (replayRoot.benchGpuTimed
+                                   ? figures(replayRoot.benchGpuTimes) : "n/a")
+                    + " | wall " + figures(replayRoot.benchWallTimes)
                     + " >50ms=" + replayRoot.benchWallOver50
                     + " | " + counts)
     }
