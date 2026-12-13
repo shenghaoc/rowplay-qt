@@ -140,8 +140,8 @@ of principles. They are not sources of a look.
   packaging scripts deploy the modules that `qml/` imports.
 - The key names in the tooltips are Qt strings (`Shortcut.nativeText`).
   They obey the UI language through `Tr.keys`.
-- ADR 0014 gives the Windows checks. The open macOS check is tracked in
-  #66.
+- Tooling and an agent with computer use verify the platform behaviour
+  (ADR 0014). #66 tracks the open macOS check.
 
 ## Alternatives
 
