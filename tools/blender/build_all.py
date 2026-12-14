@@ -13,6 +13,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import contact_sheet, export, instance_table, material, reset
+import bike
 import export_bike_dressing
 import export_dressing
 import export_environment
@@ -101,16 +102,28 @@ def skierg_pole(output):
             "skiLength": ski_pole.SKI_LENGTH}
 
 
+def bicycle(output):
+    """Exports the BikeErg bicycle. Examines the budget before the export."""
+    counts = bike.build(output.with_name("bike.blend"))
+    total = sum(counts.values())
+    if total > bike.TRIANGLE_BUDGET:
+        raise ValueError(f"bike: {total} triangles exceeds {bike.TRIANGLE_BUDGET}")
+    bike.export(output)
+    bike.validate(output)
+    return {"blender": bpy.app.version_string, "triangles": dict(counts, total=total),
+            "budget": bike.TRIANGLE_BUDGET}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=ROOT / "assets/replay/authored")
     parser.add_argument("--previews", type=Path, default=ROOT / "build/previews")
-    parser.add_argument("--only", choices=("all", "shell", "ski-pole", "water", "environment", "impostors",
+    parser.add_argument("--only", choices=("all", "shell", "ski-pole", "bike", "water", "environment", "impostors",
                                             "dressing", "ski-environment", "ski-impostors", "ski-dressing",
                                             "bike-dressing"),
                         default="all",
                         help="rebuild one part alone and re-pin it in MANIFEST.json: shell, "
-                             "ski-pole, "
+                             "ski-pole, bike, "
                              "water or environment, impostors (the far bank's tree line), "
                              "dressing, ski-environment, ski-impostors (the cards of the SkiErg "
                              "ridges), ski-dressing, bike-dressing")
@@ -129,6 +142,9 @@ def main():
         if args.only == "shell":
             report["shell"] = rowing_shell(args.output / "rowing-shell.glb", args.previews)
             pinned = ["rowing-shell.glb"]
+        elif args.only == "bike":
+            report["bike"] = bicycle(args.output / "bike.glb")
+            pinned = ["bike.blend", "bike.glb"]
         elif args.only == "ski-pole":
             report["skiPole"] = skierg_pole(args.output / "ski-pole.glb")
             pinned = ["ski-equipment.blend", "ski-pole.glb"]
@@ -174,6 +190,7 @@ def main():
                                                       newline="\n")
     shell_report = rowing_shell(args.output / "rowing-shell.glb", args.previews)
     pole_report = skierg_pole(args.output / "ski-pole.glb")
+    bike_report = bicycle(args.output / "bike.glb")
     # These run last: each opens its source file and replaces the scene. The
     # dressing is first, because the environment export reads its footprints.
     dressing_report = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
@@ -188,7 +205,7 @@ def main():
     bike_dressing_report = export_bike_dressing.build(args.output / "bike-dressing.blend", args.output)
     report = {"blender": bpy.app.version_string, "seed": SEED,
               "buoyTriangles": triangles, "buoyInstances": 256,
-              "textureMax": 512, "shell": shell_report, "skiPole": pole_report, "water": water_report,
+              "textureMax": 512, "shell": shell_report, "skiPole": pole_report, "bike": bike_report, "water": water_report,
               "environment": environment_report, "impostors": impostors_report, "dressing": dressing_report,
               "skiEnvironment": ski_environment_report, "skiImpostors": ski_impostors_report,
               "skiDressing": ski_dressing_report, "bikeDressing": bike_dressing_report,

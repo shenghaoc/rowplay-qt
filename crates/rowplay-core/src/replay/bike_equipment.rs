@@ -1,40 +1,70 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The bike fit. The frame has road-bike geometry. The leg reach from the
-//! bottom bracket gives the hip position of the rider.
+//! The contact of the rider with the track bicycle. The dimensions of the
+//! bicycle are in `assets/replay/authored/bike.glb`, not here.
 
-/// The femur length of the web athlete, hip joint to knee joint (m).
-pub(crate) const ATHLETE_THIGH: f64 = 0.4915;
-/// The tibia length of the web athlete, knee joint to ankle joint (m).
-pub(crate) const ATHLETE_SHIN: f64 = 0.4794;
-/// The knee flexion at bottom dead centre (rad). The Holmes road-fit range is
-/// 25° to 35°, and 30° is the middle.
-pub(crate) const KNEE_FLEXION_AT_BDC: f64 = 30.0 * std::f64::consts::PI / 180.0;
-/// The length of the crank arm (m).
-pub(crate) const CRANK_RADIUS: f64 = 0.1725;
-/// The frame reach from the bottom bracket (m).
-pub const REACH: f64 = 0.385;
-/// The lateral offset of the crank (m).
-pub(crate) const CRANK_LATERAL: f64 = 0.09;
-/// The X rotation of the hood body, also used by the hood mesh (rad).
-pub const HOOD_ROTATION_X: f64 = -0.24;
-/// The contact radius of the hood body, half of its 36 mm section (m).
-pub const HOOD_RADIUS: f64 = 0.018;
-/// The thumb opposition under the hood body, in the thumb-root bone frame
-/// (rad). The fitted range is 1.52 to 1.60. The pad
-/// does not touch the drawn hood (`docs/athlete.md`, "Thumbs").
-pub const HOOD_THUMB_OPPOSE: f64 = 1.56;
+use std::f64::consts::TAU;
 
-/// Returns the distance from the femoral head to the pedal at bottom dead
-/// centre. The sole drop adds no reach.
+/// The contact radius of the taped drop of the handlebar (m): a 23.8 mm bar
+/// and its tape.
+pub const DROP_RADIUS: f64 = 0.0136;
+/// The thumb opposition on the drop, in the thumb-root bone frame (rad).
+pub const DROP_THUMB_OPPOSE: f64 = 1.56;
+/// The height of the sole above the pedal axle (m): the platform of a
+/// clipless pedal and the cleat.
+pub const SOLE_OVER_AXLE: f64 = 0.012;
+
+/// The angle of the pedal (degrees) at each 10° of crank angle from top
+/// dead centre. A negative angle is toe down.
+///
+/// Source: S. A. Kautz et al. (1991), "The pedaling technique of elite
+/// endurance cyclists: changes with increasing workload at constant
+/// cadence", Int. J. Sport Biomech. 7, 29-53. The values are the column
+/// SPINDLE of `highw.avg` in the ISB data archive
+/// (<https://isbweb.org/data/kautz/>): the average of 14 cyclists at
+/// 90.3 rpm. The archive does not give the sign. The sign here is the
+/// reading that agrees with the paper: the heel is low in the downstroke.
+const PEDAL_ANGLE_DEG: [f64; 36] = [
+    -19.65, -15.14, -10.43, -5.94, -1.88, 1.47, 4.19, 6.13, 7.51, 8.48, 9.27, 9.89, 10.44, 10.66,
+    10.43, 9.41, 7.46, 4.47, 0.59, -4.08, -9.11, -14.24, -19.03, -23.25, -26.65, -29.15, -30.94,
+    -32.10, -32.74, -33.01, -32.90, -32.44, -31.37, -29.58, -27.02, -23.67,
+];
+
+/// Returns the forward pitch of the shoe and of its pedal (rad) for a crank
+/// angle from top dead centre (rad). Positive is toe down. The cleat locks
+/// the sole to the pedal, thus the two have one angle.
 #[must_use]
-pub fn leg_reach() -> f64 {
-    (ATHLETE_THIGH * ATHLETE_THIGH + ATHLETE_SHIN * ATHLETE_SHIN
-        - 2.0 * ATHLETE_THIGH * ATHLETE_SHIN * (std::f64::consts::PI - KNEE_FLEXION_AT_BDC).cos())
-    .sqrt()
+pub fn shoe_pitch(crank_from_top: f64) -> f64 {
+    if !crank_from_top.is_finite() {
+        return -PEDAL_ANGLE_DEG[0].to_radians();
+    }
+    let steps = crank_from_top.rem_euclid(TAU) / TAU * 36.0;
+    let index = (steps.floor() as usize) % 36;
+    let t = steps - steps.floor();
+    let at = |offset: usize| PEDAL_ANGLE_DEG[(index + 35 + offset) % 36];
+    // A Catmull-Rom segment through the four nearest table values.
+    let (p0, p1, p2, p3) = (at(0), at(1), at(2), at(3));
+    let degrees = 0.5
+        * (2.0 * p1
+            + (p2 - p0) * t
+            + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t
+            + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t);
+    -degrees.to_radians()
 }
 
-/// Returns the lateral offset and the arm length of the crank (m).
-#[must_use]
-pub fn crank() -> [f64; 2] {
-    [CRANK_LATERAL, CRANK_RADIUS]
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shoe_pitch_goes_through_the_table() {
+        for (index, degrees) in PEDAL_ANGLE_DEG.iter().enumerate() {
+            let crank = (index as f64) * TAU / 36.0;
+            assert!((shoe_pitch(crank) + degrees.to_radians()).abs() < 1e-12);
+            assert!((shoe_pitch(crank + TAU) + degrees.to_radians()).abs() < 1e-9);
+        }
+        // The heel is low in the downstroke and the toe is low in the
+        // upstroke.
+        assert!(shoe_pitch(TAU * 0.3) < 0.0 && shoe_pitch(TAU * 0.8) > 0.5);
+        assert!(shoe_pitch(f64::NAN).is_finite());
+    }
 }

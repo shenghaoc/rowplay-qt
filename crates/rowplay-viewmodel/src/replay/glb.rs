@@ -801,6 +801,19 @@ pub struct MeshTriangles {
 /// cannot be read. Returns [`AssetError::Geometry`], which names the node,
 /// for all other failures.
 pub fn node_triangles(bytes: &[u8], name: &str) -> Result<MeshTriangles, AssetError> {
+    triangles_of(bytes, name, false)
+}
+
+/// Returns the triangles of the mesh node `name` in the frame of its
+/// parent. The node must have no transform. Its ancestors can have one.
+///
+/// # Errors
+/// As [`node_triangles`].
+pub fn part_triangles(bytes: &[u8], name: &str) -> Result<MeshTriangles, AssetError> {
+    triangles_of(bytes, name, true)
+}
+
+fn triangles_of(bytes: &[u8], name: &str, in_parent: bool) -> Result<MeshTriangles, AssetError> {
     let glb = read(bytes)?;
     let nodes = glb.nodes()?;
     let fail = |reason: String| AssetError::Geometry {
@@ -819,7 +832,7 @@ pub fn node_triangles(bytes: &[u8], name: &str) -> Result<MeshTriangles, AssetEr
                 nodes[index].description()
             )));
         }
-        at = nodes[index].parent;
+        at = nodes[index].parent.filter(|_| !in_parent);
     }
     let mesh = node
         .mesh

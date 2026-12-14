@@ -46,6 +46,7 @@
         <file>RowPlay/Replay/MapMaterial.qml</file>
         <file>RowPlay/Replay/SrgbProbe.qml</file>
         <file>RowPlay/Replay/map-surface.frag</file>
+        <file>RowPlay/Replay/map-surface.vert</file>
         <file>RowPlay/Replay/RowingCourse.qml</file>
         <file>RowPlay/Replay/RowingEnvironment.qml</file>
         <file>RowPlay/Replay/RowingDressing.qml</file>

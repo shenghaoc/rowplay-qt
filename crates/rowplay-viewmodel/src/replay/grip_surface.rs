@@ -9,7 +9,7 @@
 //! | --- | --- | --- |
 //! | RowErg | `equipment:row:oar-rig:grip` (`authored/rowing-shell.glb`) | the oar rig template |
 //! | SkiErg | `equipment:ski:pole-grip` (`authored/ski-pole.glb`, [`super::ski_pole`]) | the pole |
-//! | BikeErg | `equipment:bike:frame-assembly:brake-hoods` (`rowplay-rigs-v3.glb`), the hood of the hand | the bike |
+//! | BikeErg | `bike:frame:bar-tape` (`authored/bike.glb`, [`super::bike`]), the drop of the hand | the bike |
 //!
 //! # The closure frame
 //!
@@ -49,7 +49,6 @@ use std::collections::HashMap;
 
 use glam::DVec3;
 use rowplay_core::models::Sport;
-use rowplay_core::replay::bike_equipment::HOOD_ROTATION_X;
 use rowplay_core::replay::hand_grip::{
     GripSection, GripShape, GripSurface, HandFrame, section_basis,
 };
@@ -58,19 +57,18 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::athlete::{Athlete, Side};
+use super::bike::BikeFit;
 use super::body::athlete_hand_frame;
 use super::glb::{AssetError, MeshTriangles, node_triangles};
 use super::grip::{HandChainError, athlete_hand_chains};
-use super::pose::geometry::{
-    BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z, ROW_GRIP_DROP, ROW_INBOARD_CONTACT,
-};
+use super::pose::geometry::{ROW_GRIP_DROP, ROW_INBOARD_CONTACT};
 
 /// The mesh node of the RowErg grip, in `authored/rowing-shell.glb`.
 pub(crate) const ROWER_GRIP_NODE: &str = "equipment:row:oar-rig:grip";
 /// The leaf slot of the SkiErg grip, in `authored/ski-pole.glb`.
 pub(crate) const SKIERG_GRIP_NODE: &str = "equipment:ski:pole-grip";
-/// The mesh node of the BikeErg hoods, in `rowplay-rigs-v3.glb`.
-pub(crate) const BIKE_HOOD_NODE: &str = "equipment:bike:frame-assembly:brake-hoods";
+/// The mesh node of the tape on the BikeErg drops, in `authored/bike.glb`.
+pub(crate) const BIKE_GRIP_NODE: &str = super::bike::BIKE_GRIP_NODE;
 
 /// The tolerance for a round section (m): the maximum distance of its
 /// outline from a circle about the axis.
@@ -109,20 +107,23 @@ pub struct GripMeshes {
     pub rower: MeshTriangles,
     /// The SkiErg grip, in the frame of the pole.
     pub skierg: MeshTriangles,
-    /// The two BikeErg hoods, in the frame of the bike.
+    /// The tape of the two BikeErg drops, in the frame of the bike.
     pub bike: MeshTriangles,
+    /// The markers of the bicycle.
+    pub bike_fit: BikeFit,
 }
 
 impl GripMeshes {
-    /// Reads the three grips from the shell, the pole and the rig pack.
+    /// Reads the three grips from the shell, the pole and the bike.
     ///
     /// # Errors
     /// Returns [`AssetError`] if a file or a node cannot be read.
-    pub fn read(shell_glb: &[u8], pole_glb: &[u8], rigs_glb: &[u8]) -> Result<Self, AssetError> {
+    pub fn read(shell_glb: &[u8], pole_glb: &[u8], bike_glb: &[u8]) -> Result<Self, AssetError> {
         Ok(Self {
             rower: node_triangles(shell_glb, ROWER_GRIP_NODE)?,
             skierg: node_triangles(pole_glb, SKIERG_GRIP_NODE)?,
-            bike: node_triangles(rigs_glb, BIKE_HOOD_NODE)?,
+            bike: node_triangles(bike_glb, BIKE_GRIP_NODE)?,
+            bike_fit: BikeFit::read(bike_glb)?,
         })
     }
 }
@@ -153,6 +154,8 @@ pub struct GripSurfaces {
     /// right). The field is public because the app compiles the table that
     /// `build.rs` writes.
     pub grips: [[MeasuredGrip; 2]; 3],
+    /// The markers of the bicycle, which give the BikeErg contacts.
+    pub bike: BikeFit,
 }
 
 impl GripSurfaces {
@@ -174,6 +177,7 @@ impl GripSurfaces {
                 measure(Sport::Skierg)?,
                 measure(Sport::Bike)?,
             ],
+            bike: meshes.bike_fit,
         })
     }
 
@@ -211,7 +215,7 @@ impl Axis {
     }
 }
 
-/// On the BikeErg, the mesh is only the hood of that hand.
+/// On the BikeErg, the mesh is only the taped drop of that hand.
 fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriangles, &'static str) {
     match sport {
         // The two oars draw the right template. Thus the target of each
@@ -237,33 +241,36 @@ fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriang
             SKIERG_GRIP_NODE,
         ),
         // The shaft and the roll reference of `bike_grip_frames`, through
-        // the hand target of `rig_targets`.
+        // the grip marker of the side. The mesh is the tape of the two
+        // drops, thus only the triangles of the side are measured.
         Sport::Bike => {
-            let along = DVec3::new(0.0, -HOOD_ROTATION_X.sin(), HOOD_ROTATION_X.cos());
-            let reference = DVec3::new(0.0, -HOOD_ROTATION_X.cos(), -HOOD_ROTATION_X.sin());
+            let fit = &meshes.bike_fit;
+            let along = fit.drop_axis(side);
+            let reference = super::grip::bike_roll_reference(side);
             let first = (reference + along * (-reference.dot(along))).normalize_or_zero();
-            let hood = &meshes.bike;
-            let triangles = hood
+            let tape = &meshes.bike;
+            let triangles = tape
                 .triangles
                 .iter()
                 .filter(|triangle| {
                     triangle
                         .iter()
-                        .all(|&index| hood.positions[index as usize][0] * side.sign() > 0.0)
+                        .all(|&index| tape.positions[index as usize][0] * side.sign() > 0.0)
                 })
                 .copied()
                 .collect();
+            let s = usize::from(side == Side::Right);
             (
                 Axis {
-                    origin: DVec3::new(side.sign() * BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z),
+                    origin: DVec3::from(fit.grips[s]),
                     along,
                     across: Some([first, along.cross(first)]),
                 },
                 MeshTriangles {
-                    positions: hood.positions.clone(),
+                    positions: tape.positions.clone(),
                     triangles,
                 },
-                BIKE_HOOD_NODE,
+                BIKE_GRIP_NODE,
             )
         }
     }
@@ -815,7 +822,7 @@ mod tests {
         GripMeshes::read(
             &asset("authored/rowing-shell.glb"),
             &asset("authored/ski-pole.glb"),
-            &asset("rowplay-rigs-v3.glb"),
+            &asset("authored/bike.glb"),
         )
         .expect("the drawn grips")
     }
@@ -1026,14 +1033,14 @@ mod tests {
             ),
             (
                 Sport::Bike,
-                BIKE_HOOD_NODE,
+                BIKE_GRIP_NODE,
                 "sections",
-                131,
-                20.92,
+                181,
+                13.0,
                 None,
                 None,
-                [-84.03, 45.09],
-                [-84.03, 45.09],
+                [-110.2, 69.0],
+                [-110.2, 69.0],
             ),
         ];
         for (sport, node, shape, stations, seat, roundness, radii, extent, drawn) in pins {
@@ -1078,8 +1085,8 @@ mod tests {
             ),
             (
                 Sport::Bike,
-                BIKE_HOOD_NODE,
-                [0x3233_4648_62ab_8c90, 0xe2f5_7002_fc06_c363],
+                BIKE_GRIP_NODE,
+                [0x9cce_c7ff_ba6b_026e, 0xf27b_16f9_395c_b308],
             ),
         ];
         let measured = fingerprints.map(|(sport, ..)| {
@@ -1137,9 +1144,9 @@ mod tests {
     }
 
     #[test]
-    fn the_hood_is_signed_from_its_outside() {
+    fn the_drop_is_signed_from_its_outside() {
         // Each segment between two crossings of the model surface must be in
-        // the model only if it is in the drawn hood. The test ignores points
+        // the model only if it is in the drawn drop. The test ignores points
         // less than 1 mm from the surface.
         let athlete = athlete();
         let meshes = meshes();
@@ -1169,7 +1176,7 @@ mod tests {
                             clearance < 0.0,
                             inside_drawn(&framed, axial, across),
                             "{side:?} at {axial} m, {degree} degrees, {reach} m out: the model's \
-                             clearance {clearance} m disagrees with the drawn hood"
+                             clearance {clearance} m disagrees with the drawn drop"
                         );
                         checked += 1;
                     }
@@ -1326,13 +1333,12 @@ mod tests {
 
     #[test]
     fn framing_closes_every_drawn_part() {
-        // The RowErg grip and the SkiErg grip are closed and get no cap. The
-        // hood lever is open.
+        // Each drawn grip is closed and gets no cap.
         let meshes = meshes();
         for (sport, mesh, caps) in [
             (Sport::Rower, &meshes.rower, false),
             (Sport::Skierg, &meshes.skierg, false),
-            (Sport::Bike, &meshes.bike, true),
+            (Sport::Bike, &meshes.bike, false),
         ] {
             let (axis, ..) = equipment(&meshes, sport, Side::Right);
             let framed = Framed::new(mesh, &axis);

@@ -15,7 +15,6 @@ use serde_json::{Value, json};
 
 use super::anchors::{OARLOCK_PIVOT, SKI_ANCHOR};
 use super::frame;
-use super::pose::geometry::{BIKE_AXLE_Y, BIKE_BB_Z, BIKE_HEAD_TOP_Y, BIKE_HEAD_TOP_Z};
 
 /// Returns the seat position: the carriage attachment plus the offset of the
 /// moving rower group.
@@ -41,23 +40,6 @@ pub(crate) const BLADE_LEAF_SCALES: [DVec3; 2] =
 /// turn about y ([`oar_rotations`]), which reverses a roll about x. Thus the
 /// left leaf has the opposite sign. `replay-rig-phase-parity.json` pins this.
 pub(crate) const BLADE_ROLL_SIGNS: [f64; 2] = [-1.0, 1.0];
-
-const BIKE_HEAD_ANGLE: f64 = 73.0 * PI / 180.0;
-/// Fork rake and chainstay (m).
-const BIKE_FORK_RAKE: f64 = 0.05;
-const BIKE_CHAINSTAY: f64 = 0.41;
-
-/// Returns the z of the front axle on the bike frame.
-#[must_use]
-pub(crate) fn bike_front_axle_z() -> f64 {
-    BIKE_HEAD_TOP_Z + (BIKE_HEAD_TOP_Y - BIKE_AXLE_Y) / BIKE_HEAD_ANGLE.tan() + BIKE_FORK_RAKE
-}
-
-/// Returns the z of the rear axle on the bike frame.
-#[must_use]
-pub(crate) fn bike_rear_axle_z() -> f64 {
-    BIKE_BB_Z - BIKE_CHAINSTAY
-}
 
 /// Returns the rotation about a unit axis (`DQuat::from_axis_angle`), or the
 /// identity for an angle that is not finite.
@@ -182,15 +164,10 @@ pub fn pole_visual_rotation(direction: DVec3, torso_lean: f64) -> DQuat {
     )
 }
 
-/// Returns the crank rotation about local X.
+/// Returns the crank rotation about local X. `bike::BikeFit` gives the
+/// rotation of the wheels and the placement of the pedals.
 #[must_use]
 pub fn crank_rotation(angle: f64) -> DQuat {
-    axis_angle(DVec3::X, angle)
-}
-
-/// Returns the wheel rotation about local X.
-#[must_use]
-pub fn wheel_rotation(angle: f64) -> DQuat {
     axis_angle(DVec3::X, angle)
 }
 
@@ -220,10 +197,6 @@ pub fn layout_json() -> Value {
         "skiInstances": [
             [-SKI_ANCHOR[0], SKI_ANCHOR[1], SKI_ANCHOR[2]],
             [SKI_ANCHOR[0], SKI_ANCHOR[1], SKI_ANCHOR[2]],
-        ],
-        "wheelInstances": [
-            [0.0, BIKE_AXLE_Y, bike_front_axle_z()],
-            [0.0, BIKE_AXLE_Y, bike_rear_axle_z()],
         ],
     })
 }
@@ -322,7 +295,6 @@ mod tests {
             pedal[1].abs() < 1e-9 && (pedal[2] - 0.1725).abs() < 1e-9,
             "{pedal:?}"
         );
-        assert_eq!(wheel_rotation(0.0), DQuat::IDENTITY);
         let flipped = pole_rotation(DVec3::Y);
         let v = flipped * DVec3::NEG_Y;
         assert!((v[1] - 1.0).abs() < 1e-9);
@@ -330,7 +302,7 @@ mod tests {
     }
 
     #[test]
-    fn the_layout_places_the_repeated_templates_from_the_readme_and_bike_rig() {
+    fn the_layout_places_the_repeated_templates() {
         let layout = layout_json();
         let near = |value: &Value, expected: [f64; 3]| {
             let got: Vec<f64> = value
@@ -343,13 +315,6 @@ mod tests {
         };
         assert!(near(&layout["oarInstances"][1], [0.80, 0.3511, 0.28]));
         assert!(near(&layout["skiInstances"][0], [-0.11, 0.021, 0.16]));
-        let front = layout["wheelInstances"][0][2].as_f64().expect("front z");
-        let rear = layout["wheelInstances"][1][2].as_f64().expect("rear z");
-        assert!(
-            (front - 0.5394).abs() < 1e-3 && (rear + 0.46).abs() < 1e-9,
-            "{front} {rear}"
-        );
-        assert!(near(&layout["wheelInstances"][0], [0.0, 0.335, front]));
         let blade = layout["bladeOffset"][0].as_f64().expect("blade x");
         assert!((blade - 1.765).abs() < 1e-12, "{blade}");
     }

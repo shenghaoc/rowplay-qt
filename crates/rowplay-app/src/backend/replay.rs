@@ -29,7 +29,7 @@ use rowplay_viewmodel::replay::course::{
 };
 use rowplay_viewmodel::replay::equipment::{
     crank_rotation, layout_json as equipment_layout_json, pole_rotation, pole_visual_rotation,
-    roll_rotation, wheel_rotation, write_rower_frame, yaw_rotation,
+    roll_rotation, write_rower_frame, yaw_rotation,
 };
 use rowplay_viewmodel::replay::frame;
 use rowplay_viewmodel::replay::grip::{athlete_grip_table, warped_cycle};
@@ -1423,7 +1423,7 @@ impl ReplayBackend {
         // The equipment below uses the posed result: the RowErg oar rotations
         // are the yaws that the solver gets with the arms, not `oar_sweep`.
         let rig = solve_rig_pose(sport, &stroke, distance, self.reduce_motion);
-        let targets = rig_targets(&rig);
+        let targets = rig_targets(&rig, &assets::embedded_grip_surfaces().bike);
         let posed = self
             .solver
             .as_ref()
@@ -1564,8 +1564,7 @@ impl ReplayBackend {
                 }
             }
             SportRigPose::Bike(bike) => {
-                write_quat(f, frame::EQ_CRANK, crank_rotation(bike.crank_angle));
-                write_quat(f, frame::EQ_WHEEL, wheel_rotation(bike.wheel_angle));
+                write_bike_frame(f, &bike);
             }
         }
         self.playing = playing;
@@ -1672,8 +1671,7 @@ impl ReplayBackend {
                     }
                 }
                 SportRigPose::Bike(bike) => {
-                    write_quat(gf, frame::EQ_CRANK, crank_rotation(bike.crank_angle));
-                    write_quat(gf, frame::EQ_WHEEL, wheel_rotation(bike.wheel_angle));
+                    write_bike_frame(gf, &bike);
                 }
             }
 
@@ -1713,6 +1711,27 @@ impl ReplayBackend {
         }
 
         true
+    }
+}
+
+/// Writes the BikeErg equipment: the crank, the wheels and the two pedals.
+/// The dimensions come from the markers of the drawn bicycle.
+fn write_bike_frame(frame: &mut [f32], bike: &rowplay_core::replay::rig_pose::BikeErgRigPose) {
+    use rowplay_viewmodel::replay::athlete::Side;
+    let fit = &assets::embedded_grip_surfaces().bike;
+    write_quat(frame, frame::EQ_CRANK, crank_rotation(bike.crank_angle));
+    write_quat(
+        frame,
+        frame::EQ_WHEEL,
+        fit.wheel_rotation(bike.wheel_travel),
+    );
+    for (side, at) in [
+        (Side::Left, frame::EQ_PEDAL_LEFT),
+        (Side::Right, frame::EQ_PEDAL_RIGHT),
+    ] {
+        let (position, rotation) = fit.pedal(side, bike);
+        write_vec3(frame, at, position);
+        write_quat(frame, at + 3, rotation);
     }
 }
 

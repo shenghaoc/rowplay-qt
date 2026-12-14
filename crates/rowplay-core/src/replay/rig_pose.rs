@@ -7,7 +7,10 @@
 //! radians and lengths in metres. The rig root has the ground at `y = 0` and the
 //! travel along `+z`.
 
+use std::f64::consts::PI;
+
 use crate::models::Sport;
+use crate::replay::bike_equipment;
 use crate::replay::motion_graph::{sample_bike_motion_graph, sample_rower_motion_graph};
 use crate::replay::row_equipment::rower_oar_roll;
 use crate::replay::stroke_model::StrokePose;
@@ -159,10 +162,6 @@ pub(crate) const ROW_SHOE_PITCH_FINISH: f64 = -42.0 * std::f64::consts::PI / 180
 pub(crate) const BIKE_AERO_SPINE_LEAN: f64 = 0.8;
 /// The BikeErg head pitch that keeps the gaze forward.
 pub(crate) const BIKE_HEAD_GAZE_COMPENSATION: f64 = -0.47;
-/// The minimum BikeErg shoe pitch on the pedal.
-pub(crate) const BIKE_ANKLE_MIN: f64 = -0.22;
-/// The maximum BikeErg shoe pitch on the pedal.
-pub(crate) const BIKE_ANKLE_MAX: f64 = 0.14;
 
 /// Returns the RowErg trunk and feet from the channels `spine_hinge`,
 /// `shoulder_set`, `head_bob` and `leg_extension`.
@@ -196,12 +195,14 @@ struct BikeBodyChannels {
     load_shift: f64,
     /// Left leg extension minus right.
     extension_shift: f64,
-    ankle_flex: [f64; 2],
+    /// The crank angle: zero with the left pedal at the bottom.
+    crank_angle: f64,
 }
 
 fn bike_body(c: BikeBodyChannels) -> BodyPose {
-    let shoe =
-        |flex: f64| Attitude::pitch((-0.05 + flex * 0.3).clamp(BIKE_ANKLE_MIN, BIKE_ANKLE_MAX));
+    // The cleat locks the shoe to the pedal. The left pedal is half a turn
+    // from the right pedal.
+    let shoe = |from_top: f64| Attitude::pitch(bike_equipment::shoe_pitch(from_top));
     BodyPose {
         pelvis: Attitude {
             pitch: c.spine_lean * 0.3 + c.extension_shift * 0.01,
@@ -224,7 +225,7 @@ fn bike_body(c: BikeBodyChannels) -> BodyPose {
             yaw: -c.load_shift * 0.018,
             roll: c.head_stabilization * 0.55,
         },
-        feet: [shoe(c.ankle_flex[0]), shoe(c.ankle_flex[1])],
+        feet: [shoe(c.crank_angle + PI), shoe(c.crank_angle)],
     }
 }
 
@@ -273,15 +274,6 @@ pub struct SkiErgRigPose {
     pub blend_meters: f64,
 }
 
-/// A pedal position from the bottom bracket.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct PedalPosition {
-    /// The vertical offset.
-    pub y: f64,
-    /// The forward offset.
-    pub z: f64,
-}
-
 /// The BikeErg rig pose.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BikeErgRigPose {
@@ -289,14 +281,11 @@ pub struct BikeErgRigPose {
     pub joints: AthleteJointPose,
     /// The trunk and feet.
     pub body: BodyPose,
-    /// The crank angle, continuous.
+    /// The crank angle, continuous. At zero the left pedal is at the
+    /// bottom. A positive angle moves it to the rear.
     pub crank_angle: f64,
-    /// The wheel angle, continuous.
-    pub wheel_angle: f64,
-    /// The left pedal.
-    pub pedal_pos_l: PedalPosition,
-    /// The right pedal.
-    pub pedal_pos_r: PedalPosition,
+    /// The distance that the wheels rolled (m).
+    pub wheel_travel: f64,
     /// The lateral sway angle of the rider.
     pub rider_sway: f64,
 }
@@ -322,14 +311,6 @@ impl SportRigPose {
             SportRigPose::Bike(rig) => Some(&rig.body),
         }
     }
-}
-
-/// The bike frame geometry.
-pub mod bike_geometry {
-    /// The radius for the wheel rotation, in metres.
-    pub(crate) const WHEEL_RADIUS: f64 = 0.31;
-    /// The crank length, in metres.
-    pub(crate) const CRANK_RADIUS: f64 = 0.1725;
 }
 
 /// Solves the rig pose.
@@ -434,8 +415,9 @@ fn solve_skierg(pose: &StrokePose) -> SkiErgRigPose {
 fn solve_bike(pose: &StrokePose, distance: f64) -> BikeErgRigPose {
     let graph = sample_bike_motion_graph(pose);
     let crank_angle = graph.crank.angle;
-    let wheel_angle = finite(distance, 0.0) / bike_geometry::WHEEL_RADIUS;
-    let crank_radius = bike_geometry::CRANK_RADIUS;
+    // The hip angles below are hints with the scale of a 170 mm crank. The
+    // solver closes the legs on the drawn pedals.
+    let crank_radius = 0.17;
     let cos_crank = graph.left_pedal.rotation.cos;
     let sin_crank = graph.left_pedal.rotation.sin;
     let pedal_y_l = -crank_radius * cos_crank;
@@ -473,10 +455,7 @@ fn solve_bike(pose: &StrokePose, distance: f64) -> BikeErgRigPose {
         load_shift: graph.left_pedal.drive.value - graph.right_pedal.drive.value,
         extension_shift: graph.left_pedal.leg_extension.value
             - graph.right_pedal.leg_extension.value,
-        ankle_flex: [
-            graph.left_pedal.ankle_flex.value,
-            graph.right_pedal.ankle_flex.value,
-        ],
+        crank_angle,
     })
     .finite_or(bike_body(BikeBodyChannels::default()));
 
@@ -484,15 +463,7 @@ fn solve_bike(pose: &StrokePose, distance: f64) -> BikeErgRigPose {
         joints,
         body,
         crank_angle: finite(crank_angle, 0.0),
-        wheel_angle: finite(wheel_angle, 0.0),
-        pedal_pos_l: PedalPosition {
-            y: finite(pedal_y_l, 0.0),
-            z: finite(pedal_z_l, 0.0),
-        },
-        pedal_pos_r: PedalPosition {
-            y: finite(pedal_y_r, 0.0),
-            z: finite(pedal_z_r, 0.0),
-        },
+        wheel_travel: finite(distance, 0.0),
         rider_sway: finite(rider_sway, 0.0),
     }
 }
@@ -541,15 +512,7 @@ pub fn reduced_pose(sport: Sport) -> SportRigPose {
             },
             body: bike_body(BikeBodyChannels::default()),
             crank_angle: 0.0,
-            wheel_angle: 0.0,
-            pedal_pos_l: PedalPosition {
-                y: -bike_geometry::CRANK_RADIUS,
-                z: 0.0,
-            },
-            pedal_pos_r: PedalPosition {
-                y: bike_geometry::CRANK_RADIUS,
-                z: 0.0,
-            },
+            wheel_travel: 0.0,
             rider_sway: 0.0,
         }),
     }
@@ -705,20 +668,14 @@ mod tests {
                 panic!("sport mismatch");
             };
             assert_joints_bounded(&rig.joints);
-            let r = bike_geometry::CRANK_RADIUS;
-            let l = rig.pedal_pos_l;
-            assert!(
-                (l.y * l.y + l.z * l.z - r * r).abs() < 1e-9,
-                "left pedal off the circle"
-            );
-            assert!(
-                (rig.pedal_pos_r.y + l.y).abs() < 1e-12 && (rig.pedal_pos_r.z + l.z).abs() < 1e-12
-            );
-            assert!((rig.wheel_angle - distance / bike_geometry::WHEEL_RADIUS).abs() < 1e-12);
+            assert!((rig.wheel_travel - distance).abs() < 1e-12);
+            // The two shoes are half a turn apart.
+            let pitch = |from_top: f64| bike_equipment::shoe_pitch(from_top);
+            assert!((rig.body.feet[0].pitch - pitch(rig.crank_angle + PI)).abs() < 1e-12);
+            assert!((rig.body.feet[1].pitch - pitch(rig.crank_angle)).abs() < 1e-12);
             assert!((rig.joints.elbow_flex_l - 0.4).abs() < 1e-12);
             assert!(rig.joints.torso_lean > 0.3, "{}", rig.joints.torso_lean);
         }
-        assert!((bike_geometry::WHEEL_RADIUS - 0.31).abs() < 1e-12);
     }
 
     #[test]
@@ -745,8 +702,7 @@ mod tests {
         }
         match reduced_pose(Sport::Bike) {
             SportRigPose::Bike(rig) => {
-                assert_eq!(rig.pedal_pos_l.y, -bike_geometry::CRANK_RADIUS);
-                assert_eq!(rig.pedal_pos_r.y, bike_geometry::CRANK_RADIUS);
+                assert_eq!(rig.crank_angle, 0.0);
                 assert_eq!(rig.joints.torso_lean, 0.74);
             }
             _ => panic!("sport mismatch"),
@@ -761,7 +717,7 @@ mod tests {
         else {
             panic!("sport mismatch");
         };
-        assert_eq!(rig.wheel_angle, 0.0);
+        assert_eq!(rig.wheel_travel, 0.0);
         assert_eq!(unit(f64::NAN), 0.0);
         assert_eq!(finite(f64::NEG_INFINITY, 7.0), 7.0);
     }
@@ -794,20 +750,19 @@ mod tests {
         close(leading.pelvis.pitch, 0.07 + 0.025);
     }
 
-    /// The shoe pitch stays in its limits for each value of the channel.
+    /// The shoe pitch stays in the range of the pedal angle.
     #[test]
     fn the_bike_trunk_leans_into_the_aero_position() {
         let rest = bike_body(BikeBodyChannels::default());
         assert!((rest.torso.pitch - 0.8).abs() < 1e-12);
         assert!((rest.head.pitch + 0.47).abs() < 1e-12);
-        assert!((rest.feet[0].pitch + 0.05).abs() < 1e-12);
-        for flex in [-10.0, 10.0] {
+        for step in 0..360 {
             let body = bike_body(BikeBodyChannels {
-                ankle_flex: [flex, -flex],
+                crank_angle: f64::from(step).to_radians(),
                 ..BikeBodyChannels::default()
             });
             for foot in body.feet {
-                assert!((BIKE_ANKLE_MIN..=BIKE_ANKLE_MAX).contains(&foot.pitch));
+                assert!((-0.19..=0.58).contains(&foot.pitch));
             }
         }
     }

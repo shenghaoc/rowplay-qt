@@ -36,6 +36,7 @@ static ATHLETE: LazyLock<Athlete> =
 )]
 static GRIP_SURFACES: LazyLock<GripSurfaces> = LazyLock::new(|| {
     use rowplay_core::replay::hand_grip::{GripSection, GripShape, GripSurface};
+    use rowplay_viewmodel::replay::bike::BikeFit;
     use rowplay_viewmodel::replay::grip_surface::MeasuredGrip;
     include!(concat!(env!("OUT_DIR"), "/replay_grip_surfaces.rs"))
 });
@@ -136,7 +137,7 @@ mod tests {
         let meshes = GripMeshes::read(
             &asset("authored/rowing-shell.glb"),
             &asset("authored/ski-pole.glb"),
-            &asset("rowplay-rigs-v3.glb"),
+            &asset("authored/bike.glb"),
         )
         .expect("the drawn grips");
         assert_eq!(

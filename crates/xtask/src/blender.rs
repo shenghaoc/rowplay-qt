@@ -30,6 +30,8 @@ enum Part {
     Shell,
     /// The ski poles.
     SkiPole,
+    /// The BikeErg bicycle.
+    Bike,
     /// The water.
     Water,
     /// The rowing environment.
@@ -65,6 +67,7 @@ pub(crate) fn run(args: &Args) -> Result<ExitCode> {
         Part::Assets => None,
         Part::Shell => Some("shell"),
         Part::SkiPole => Some("ski-pole"),
+        Part::Bike => Some("bike"),
         Part::Water => Some("water"),
         Part::Environment => Some("environment"),
         Part::Impostors => Some("impostors"),
@@ -119,8 +122,8 @@ fn athlete(sha: &str) -> Result<ExitCode> {
     // Measure the grips as `build.rs` does.
     let shell = read(&root.join("assets/replay/authored/rowing-shell.glb"))?;
     let pole = read(&root.join("assets/replay/authored/ski-pole.glb"))?;
-    let rigs = read(&root.join("assets/replay/rowplay-rigs-v3.glb"))?;
-    check_athlete(&staged, &shell, &pole, &rigs)
+    let bike = read(&root.join("assets/replay/authored/bike.glb"))?;
+    check_athlete(&staged, &shell, &pole, &bike)
         .map_err(|error| format!("{ATHLETE_GLB}: {error}; the tracked GLB was not replaced"))?;
     std::fs::copy(
         stages[0].join(ATHLETE_GLB),
@@ -137,9 +140,9 @@ fn athlete(sha: &str) -> Result<ExitCode> {
 /// Validates an exported athlete as the replay does: the read, the grip
 /// measurement on the equipment and the body solver, which examines the
 /// pivots of the reference strokes and the joint ranges.
-fn check_athlete(athlete: &[u8], shell: &[u8], pole: &[u8], rigs: &[u8]) -> Result<()> {
+fn check_athlete(athlete: &[u8], shell: &[u8], pole: &[u8], bike: &[u8]) -> Result<()> {
     let read = read_athlete(athlete)?;
-    let meshes = GripMeshes::read(shell, pole, rigs)?;
+    let meshes = GripMeshes::read(shell, pole, bike)?;
     let grips = GripSurfaces::measure(&read, &meshes)?;
     BodySolver::new(&read, grips)?;
     Ok(())
@@ -303,16 +306,16 @@ mod tests {
     fn the_export_check_is_the_replays_own_validation() {
         let shell = tracked("authored/rowing-shell.glb");
         let pole = tracked("authored/ski-pole.glb");
-        let rigs = tracked("rowplay-rigs-v3.glb");
+        let bike = tracked("authored/bike.glb");
         check_athlete(
             &tracked("authored/rowplay-athlete.glb"),
             &shell,
             &pole,
-            &rigs,
+            &bike,
         )
         .expect("the tracked athlete");
         let refused =
-            check_athlete(&turned_pivot(), &shell, &pole, &rigs).expect_err("a full turn");
+            check_athlete(&turned_pivot(), &shell, &pole, &bike).expect_err("a full turn");
         assert!(refused.to_string().contains("pivot"), "{refused}");
     }
 }

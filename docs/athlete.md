@@ -158,6 +158,13 @@ Each sole has a target: the footboard on the RowErg (`geometry::ROW_FOOT`),
 the platform on the SkiErg (`geometry::SKI_FOOT`) and the pedal on the
 BikeErg. The `soleContact` of each foot joint goes to the target.
 
+The BikeErg targets are the marker nodes of `bike.glb`
+(`bike::BikeFit`): the saddle, the two grips in the hooks of the handlebar
+and the two pedal axles. The hips target is 0.110 m above the saddle
+marker. The pitch of each shoe is the pedal angle of Kautz et al. (1991)
+at the crank angle (`bike_equipment::shoe_pitch`), and the pedal has the
+same pitch.
+
 `cargo xtask hero-fit` measures the seat, the feet and the cockpit against
 the skinned athlete. [The hero fit](hero-fit.md) gives the rows.
 
@@ -174,7 +181,7 @@ minute.
 | Movement of a wrist, grip or shoulder in one step | less than 28 mm | `nothing_jumps_between_steps` |
 | Turn of a SkiErg joint in one step | 4.9° maximum | `nothing_turns_far_between_steps_at_any_glide` |
 | The same turn where the stroke distance changes | 1.23° maximum | `nothing_turns_far_where_the_distance_changes_between_strokes` |
-| BikeErg torso above the horizontal | 40° minimum | `the_bike_hinge_keeps_the_torso_inside_its_bound` |
+| BikeErg torso above the horizontal | 22° minimum | `the_bike_hinge_keeps_the_torso_inside_its_bound` |
 | A step after a seek | bit-identical | `a_step_does_not_depend_on_the_steps_before_it` |
 | Drawn pole against the solver pole | 1 µm | `the_skierg_pole_is_83_percent_of_stature` |
 | Digit counted as seated | 4 mm band | `the_grip_seats_the_recorded_digits` |
@@ -211,7 +218,6 @@ that no test shows. These values are outside their ranges:
 
 - RowErg wrist ulnar deviation: 54.82° on 23 steps after the finish.
 - RowErg shoulder internal rotation: 79.92° on steps 799 to 854.
-- BikeErg ankle dorsiflexion: 20.37° to 63.17° on all steps.
 
 All other pinned angles are in their ranges.
 
@@ -287,16 +293,16 @@ The measurement cuts the mesh across the closure axis at stations that are
   cylinder. Its end is the stop that the thumb pushes, 0.04 m thumb-ward of
   the channel centre.
 - A surface that is not round is the drawn sections. Only the BikeErg can
-  use sections, because its hand keeps one roll about the hood.
+  use sections, because its hand keeps one roll about the drop.
 
-| | RowErg handle | SkiErg grip | BikeErg hood |
+| | RowErg handle | SkiErg grip | BikeErg drop |
 | --- | --- | --- | --- |
-| Node | `equipment:row:oar-rig:grip` | `equipment:ski:pole-grip` | `equipment:bike:frame-assembly:brake-hoods` |
-| File | `authored/rowing-shell.glb` | `authored/ski-pole.glb` | `rowplay-rigs-v3.glb` |
-| Shape | cylinder | revolution, 115 stations | sections, 131 stations |
+| Node | `equipment:row:oar-rig:grip` | `equipment:ski:pole-grip` | `bike:frame:bar-tape` |
+| File | `authored/rowing-shell.glb` | `authored/ski-pole.glb` | `authored/bike.glb` |
+| Shape | cylinder | revolution, 115 stations | sections, 181 stations |
 | Radius | 21.41 to 23.30 mm | 6.75 to 17.24 mm | not applicable |
-| Held length from the channel centre | -280.00 to 39.99 mm | -80.63 to 32.99 mm | -84.03 to 45.09 mm |
-| Seat radius | 22.35 mm | 15.34 mm | 20.92 mm |
+| Held length from the channel centre | -280.00 to 39.99 mm | -80.63 to 32.99 mm | -110.20 to 69.00 mm |
+| Seat radius | 22.35 mm | 15.34 mm | 13.00 mm |
 
 `the_measured_grips_are_pinned` pins these values. If a drawn grip changes,
 the test fails. Then run the `grip_surfaces` example, examine the hands
@@ -316,7 +322,7 @@ oppositions from the hand of the athlete.
   the pad is on a shaft of the seat radius
   (`grip::ski_thumb_toward_the_grip_top`). The thumb stays straight. The
   cosine of its angle to the grip top must be more than 0.97.
-- **BikeErg.** The thumb hooks below the hood at an opposition of 1.56 rad.
+- **BikeErg.** The thumb hooks around the drop at an opposition of 1.56 rad.
   The grip closure holds only its pad.
 
 The grip closure seats these digits, and the gate walk expects these
@@ -325,7 +331,7 @@ counts:
 - RowErg: 10 of 10.
 - SkiErg: 8 of 10. The drawn grip ends 32.99 mm above the channel centre,
   and the straight thumbs go farther than that.
-- BikeErg: 8 of 10. The pads of the thumbs do not touch the drawn hood.
+- BikeErg: 8 of 10. The pads of the thumbs do not touch the drawn drop.
 
 The drawn top of the SkiErg grip is correct, because a real pole grip ends
 a few centimetres above the fist.
@@ -355,8 +361,9 @@ vertex. Three parts of the design decrease the loss of volume at a joint.
   parts and the laws of their values.
 
 The key poses are SkiErg step 310 for the elbow, RowErg step 0 for the
-knee, BikeErg steps 490 (left) and 1,510 (right) for the wrist, and RowErg
-step 760 for the shoulder.
+knee, BikeErg steps 700 (left) and 1,300 (right) for the wrist, and RowErg
+step 760 for the shoulder. At the wrist key, the hand is in the hook of the
+drop of the track handlebar.
 
 `tests/athlete_deformation.rs` skins the athlete on the CPU with the frame
 values at the 11 phases of "Skin evidence". It measures the skin that is
@@ -374,7 +381,7 @@ and `print_the_deformation_table` prints the measured values:
 - Elbow: thin 13.5 %, stretched 7.5 %, folded 6.5 %.
 - Knee: thin 14.5 %, stretched 8.0 %, folded 10.0 %.
 - Shoulder: thin 14.0 %, stretched 1.5 %, folded 3.5 %.
-- Wrist: thin 6.5 %, stretched 5.5 %, folded 3.5 %.
+- Wrist: thin 8.5 %, stretched 5.5 %, folded 3.5 %.
 
 ### Known limits of the skin
 
@@ -478,7 +485,7 @@ The upper arm can get twist joints by the same design, for 16 more floats.
 - **SkiErg thumb seat.** With the thumb along the pole, no pose in the
   thumb limits puts the pad on the drawn grip.
 - **BikeErg thumb seat.** A real hand puts the thumb around the inner side
-  of the hood. The surface has no brake lever.
+  of the drop.
 - **Grip limits.** Measure the digit flesh on the flexed skin, and correct
   the end digits that are off the grip at one phase.
 - **Skin limits.** Key the shoulder shape and the knee shape again, then

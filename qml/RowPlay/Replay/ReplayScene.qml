@@ -70,12 +70,11 @@ Item {
     property var seatNode: null
     property var boatNode: null          // boat-assembly (single instance)
     property var hullNode: null          // the boat's hull Model: the wake starts at its stern
-    property var drivetrainNode: null
-    property var frameNode: null         // bike frame-assembly (single instance)
+    // The groups of the bicycle (bike.rs), by node name.
+    property var bikeNodes: ({})
+    property var ghostBikeNodes: ({})
     property var oarRigNode: null        // primary (right) oar
     property var oarRigMirror: null      // mirror (left) oar
-    property var wheelAssemblyNode: null
-    property var wheelMirror: null       // second wheel
     // The blade and pole leaves, keyed "right" and "left".
     property var bladeNodes: ({})
     property var poleShaftNodes: ({})
@@ -87,9 +86,6 @@ Item {
     property var ghostSeatNode: null
     property var ghostOarRigNode: null
     property var ghostOarRigMirror: null
-    property var ghostWheelNode: null
-    property var ghostWheelMirror: null
-    property var ghostDrivetrainNode: null
     property var ghostBladeNodes: ({})
     property var ghostHullNode: null
     function gateWaterReport() { return waterEffects.gateReport() }
@@ -606,6 +602,34 @@ Item {
             vertexColorRedMask: PrincipledMaterial.RoughnessMask
             vertexColorGreenMask: PrincipledMaterial.ClearcoatRoughnessAmountMask
         }
+        // The bicycle: ambientCG maps in the space of each part, from
+        // Medium up (ADR 0028). The frame keeps the paint of the rider.
+        PrincipledMaterial {
+            id: bikeCarbon
+            baseColor: Theme.replayEquipmentDark
+            roughness: 0.35
+        }
+        MapMaterial {
+            id: bikeRubber; set: "rubber004"; resolution: "512"; tint: Theme.replayEquipmentRubber; tileSize: 0.04; bump: 0.7; dryRoughness: 0.9
+            maps: Replay.effectiveQuality >= 1; meshSpace: true; occlusion: 0.0; roughFloor: 0.0
+            drySpecular: 1.0; nearDistance: 6; farDistance: 30; farDetail: 0.3
+        }
+        PrincipledMaterial {
+            id: bikeMetal
+            baseColor: Theme.replayEquipmentMetal
+            metalness: 0.9
+            roughness: 0.3
+        }
+        MapMaterial {
+            id: bikeSaddle; set: "leather037"; resolution: "512"; tint: Theme.replayEquipmentDark; tileSize: 0.05; bump: 0.7; dryRoughness: 0.6
+            maps: Replay.effectiveQuality >= 1; meshSpace: true; occlusion: 0.0; roughFloor: 0.0
+            drySpecular: 1.0; nearDistance: 6; farDistance: 30; farDetail: 0.3
+        }
+        MapMaterial {
+            id: bikeTape; set: "leather037"; resolution: "512"; tint: Theme.replayEquipmentGrip; tileSize: 0.03; bump: 0.9; dryRoughness: 0.85
+            maps: Replay.effectiveQuality >= 1; meshSpace: true; occlusion: 0.0; roughFloor: 0.0
+            drySpecular: 1.0; nearDistance: 6; farDistance: 30; farDetail: 0.3
+        }
         PrincipledMaterial {
             id: rowingMetal
             baseColor: RowingStyle.metal
@@ -783,6 +807,15 @@ Item {
                     visible: Replay.loadState !== "error"
                 }
 
+                // The track bicycle (bike.rs). `walkBike` gives it its
+                // materials, and `applyBike` moves its groups.
+                BikeRig {
+                    id: bikeRig
+                    visible: Replay.sportIndex === 2 && Replay.loadState !== "error"
+                    shadowCasts: !replayRoot.athleteShadowSuppressed
+                    shadowReceives: false
+                }
+
                 // The athlete's materials keep their authored PBR values
                 // (build.rs binds them). The palette gives their colours,
                 // and the sport gives the outfit (ADR 0026).
@@ -854,6 +887,13 @@ Item {
                 SkiPole {
                     id: ghostSkiPoleMirror
                     visible: Replay.hasGhost && Replay.loadState !== "error"
+                }
+                BikeRig {
+                    id: ghostBikeRig
+                    visible: Replay.sportIndex === 2 && Replay.hasGhost
+                             && Replay.loadState !== "error"
+                    shadowCasts: false
+                    shadowReceives: false
                 }
                 // The water below the rival's open cockpit.
                 RowingWaterWell {
@@ -1560,6 +1600,16 @@ Item {
         "equipment-rubber": matEquipmentRubber, "equipment-grip": matEquipmentGrip,
         "equipment-trim": matEquipmentTrim,
     })
+    // The material of each part of the bicycle, by the last word of its
+    // node name. The frame has the paint of the rider.
+    property var bikeParts: ({
+        "paint": matEquipmentPainted,
+        "tyre": bikeRubber,
+        "fork": bikeCarbon, "rim": bikeCarbon, "seat-post": bikeCarbon, "body": bikeCarbon,
+        "saddle": bikeSaddle, "bar-tape": bikeTape,
+        "stem": bikeMetal, "bar": bikeMetal, "hub": bikeMetal, "spokes": bikeMetal,
+        "cog": bikeMetal, "chain": bikeMetal, "chainring": bikeMetal, "arms": bikeMetal,
+    })
     property var ghostByRole: ({
         "athlete-skin": ghostAthlete.skinMaterial, "athlete-fabric": ghostAthlete.fabricMaterial,
         "athlete-hair": ghostAthlete.hairMaterial, "athlete-footwear": ghostAthlete.footwearMaterial,
@@ -1769,8 +1819,9 @@ Item {
     }
 
     // The nodes of the V3 pack that the authored equipment replaces: the rowing
-    // templates and blade, the pole and the ski.
-    readonly property var replacedByAuthored: /^equipment:(row:|ski:)/
+    // templates and blade, the pole and the ski, and the bike templates. The
+    // bicycle has no node of the pack.
+    readonly property var replacedByAuthored: /^equipment:(row:|ski:|bike:)/
     property int materialsApplied: 0
     property int templatesPlaced: 0
     property int leavesHidden: 0
@@ -1781,9 +1832,7 @@ Item {
         trace("rules.begin", "sport=" + traceSport())
         materialsApplied = 0; templatesPlaced = 0; leavesHidden = 0
         seatNode = null; boatNode = null; hullNode = null
-        drivetrainNode = null; frameNode = null
         oarRigNode = null; oarRigMirror = null
-        wheelAssemblyNode = null; wheelMirror = null
         bladeNodes = {}; poleShaftNodes = {}; poleGripNodes = {}; poleBasketNodes = {}
         walkRigs(rigs, anchorsByTemplate, false, undefined, replacedByAuthored)
         walkRigs(rigsMirror, mirrorByTemplate, true, undefined, replacedByAuthored)
@@ -1791,17 +1840,18 @@ Item {
         walkRigs(rowingRigMirror, mirrorByTemplate, true)
         walkRigs(skiPole, anchorsByTemplate, false)
         walkRigs(skiPoleMirror, mirrorByTemplate, true)
+        var bike = {}, ghostBike = {}
+        walkBike(bikeRig, false, bike)
+        walkBike(ghostBikeRig, true, ghostBike)
+        bikeNodes = bike; ghostBikeNodes = ghostBike
         // The ghost walk uses the same caches. Save the player caches and
         // restore them after.
         var savedSeat = seatNode, savedBoat = boatNode, savedHull = hullNode
-        var savedDrive = drivetrainNode, savedFrame = frameNode
         var savedOar = oarRigNode, savedOarM = oarRigMirror
-        var savedWheel = wheelAssemblyNode, savedWheelM = wheelMirror
         var savedBlade = bladeNodes, savedShaft = poleShaftNodes
         var savedGrip = poleGripNodes, savedBasket = poleBasketNodes
-        seatNode = null; boatNode = null; hullNode = null; drivetrainNode = null; frameNode = null
+        seatNode = null; boatNode = null; hullNode = null
         oarRigNode = null; oarRigMirror = null
-        wheelAssemblyNode = null; wheelMirror = null
         bladeNodes = {}; poleShaftNodes = {}; poleGripNodes = {}; poleBasketNodes = {}
         walkRigs(ghostRigs, anchorsByTemplate, false, ghostByRole, replacedByAuthored)
         walkRigs(ghostRigsMirror, mirrorByTemplate, true, ghostByRole, replacedByAuthored)
@@ -1810,14 +1860,11 @@ Item {
         walkRigs(ghostSkiPole, anchorsByTemplate, false, ghostByRole)
         walkRigs(ghostSkiPoleMirror, mirrorByTemplate, true, ghostByRole)
         ghostSeatNode = seatNode; ghostOarRigNode = oarRigNode; ghostHullNode = hullNode
-        ghostOarRigMirror = oarRigMirror; ghostWheelNode = wheelAssemblyNode
-        ghostWheelMirror = wheelMirror; ghostDrivetrainNode = drivetrainNode
+        ghostOarRigMirror = oarRigMirror
         ghostBladeNodes = bladeNodes; ghostPoleShaftNodes = poleShaftNodes
         ghostGripNodes = poleGripNodes; ghostBasketNodes = poleBasketNodes
         seatNode = savedSeat; boatNode = savedBoat; hullNode = savedHull
-        drivetrainNode = savedDrive; frameNode = savedFrame
         oarRigNode = savedOar; oarRigMirror = savedOarM
-        wheelAssemblyNode = savedWheel; wheelMirror = savedWheelM
         bladeNodes = savedBlade; poleShaftNodes = savedShaft
         poleGripNodes = savedGrip; poleBasketNodes = savedBasket
         console.log("replay scene rules:", materialsApplied, "materials,",
@@ -1870,7 +1917,7 @@ Item {
     function equipmentCheck() {
         //   RowErg:  1 boat + its hull + 2 oars + 2 blades + 1 seat = 7
         //   SkiErg:  2 skis + 2×3 pole-parts                        = 8
-        //   BikeErg: 1 frame + 1 drivetrain + 2 wheels               = 4
+        //   BikeErg: 1 frame + 1 crankset + 2 wheels + 2 pedals      = 6
         var inventory = []
         if (sportPrefix === "equipment:row:") {
             inventory = [
@@ -1895,10 +1942,12 @@ Item {
             ]
         } else if (sportPrefix === "equipment:bike:") {
             inventory = [
-                ["frame",        frameNode !== null],
-                ["drivetrain",   drivetrainNode !== null],
-                ["wheel-front",  wheelAssemblyNode !== null],
-                ["wheel-rear",   wheelMirror !== null],
+                ["frame",        !!bikeNodes["bike:frame"]],
+                ["crankset",     !!bikeNodes["bike:crankset"]],
+                ["wheel-front",  !!bikeNodes["bike:wheel-front"]],
+                ["wheel-rear",   !!bikeNodes["bike:wheel-rear"]],
+                ["pedal-left",   !!bikeNodes["bike:pedal-left"]],
+                ["pedal-right",  !!bikeNodes["bike:pedal-right"]],
             ]
         }
         var present = 0
@@ -2100,17 +2149,46 @@ Item {
                 if (node.objectName === "equipment:row:boat-assembly") boatNode = node
                 if (node.objectName === "equipment:row:seat-carriage") seatNode = node
                 if (node.objectName === "equipment:row:oar-rig") oarRigNode = node
-                if (node.objectName === "equipment:bike:frame-assembly") frameNode = node
-                if (node.objectName === "equipment:bike:drivetrain-assembly") drivetrainNode = node
-                if (node.objectName === "equipment:bike:wheel-assembly") wheelAssemblyNode = node
             } else {
                 if (node.objectName === "equipment:row:oar-rig") oarRigMirror = node
-                if (node.objectName === "equipment:bike:wheel-assembly") wheelMirror = node
             }
         }
         var ch = node.children
         for (let i = 0; ch && i < ch.length; ++i)
             walkRigs(ch[i], anchorMap, isMirror, materialMap, replaced)
+    }
+
+    // Walks the bicycle: gives each part its material and records each
+    // group in `cache`. The rival has the two ghost materials.
+    function walkBike(node, ghost, cache) {
+        if (!node) return
+        var name = node.objectName
+        if (typeof name === "string" && name.indexOf("bike:") === 0) {
+            if (node.materials !== undefined) {
+                let part = name.slice(name.lastIndexOf(":") + 1)
+                let material = ghost ? (part === "paint" ? gMatPainted : gMatDark)
+                                     : bikeParts[part]
+                if (material !== undefined) {
+                    node.materials = [material]
+                    materialsApplied += 1
+                }
+            } else {
+                cache[name] = node
+            }
+        }
+        var ch = node.children
+        for (let i = 0; ch && i < ch.length; ++i) walkBike(ch[i], ghost, cache)
+    }
+
+    // Moves the groups of one bicycle: the wheels and the crankset turn, and
+    // each pedal goes to its axle with the pitch of its shoe.
+    function applyBike(nodes, f) {
+        var wheel = quatFromFrame(f, fl.wheel)
+        if (nodes["bike:wheel-front"]) nodes["bike:wheel-front"].rotation = wheel
+        if (nodes["bike:wheel-rear"]) nodes["bike:wheel-rear"].rotation = wheel
+        if (nodes["bike:crankset"]) nodes["bike:crankset"].rotation = quatFromFrame(f, fl.crank)
+        placeLeaf7(nodes["bike:pedal-left"], f, fl.pedalLeft, 0)
+        placeLeaf7(nodes["bike:pedal-right"], f, fl.pedalRight, 0)
     }
 
     function cacheLeaf(slot, side, node) {
@@ -2157,11 +2235,7 @@ Item {
         placeLeaf7(bladeNodes["left"],  f, fl.bladeLeft, el.bladeRollSigns[0])
         placeLeaf7(bladeNodes["right"], f, fl.bladeRight, el.bladeRollSigns[1])
 
-        var wq = quatFromFrame(f, fl.wheel)
-        if (wheelAssemblyNode) wheelAssemblyNode.rotation = wq
-        if (wheelMirror) wheelMirror.rotation = wq
-
-        if (drivetrainNode) drivetrainNode.rotation = quatFromFrame(f, fl.crank)
+        if (Replay.sportIndex === 2) applyBike(bikeNodes, f)
 
         applyPoleLeaves(f, fl.poleLeft,  fl.poleLeavesLeft,  "left")
         applyPoleLeaves(f, fl.poleRight, fl.poleLeavesRight, "right")
@@ -2204,10 +2278,7 @@ Item {
         if (ghostSeatNode) ghostSeatNode.position = vec3FromFrame(gf, fl.seatPosition)
         if (ghostOarRigNode) ghostOarRigNode.rotation = quatFromFrame(gf, fl.oarRight)
         if (ghostOarRigMirror) ghostOarRigMirror.rotation = quatFromFrame(gf, fl.oarLeft)
-        var wq = quatFromFrame(gf, fl.wheel)
-        if (ghostWheelNode) ghostWheelNode.rotation = wq
-        if (ghostWheelMirror) ghostWheelMirror.rotation = wq
-        if (ghostDrivetrainNode) ghostDrivetrainNode.rotation = quatFromFrame(gf, fl.crank)
+        if (Replay.sportIndex === 2) applyBike(ghostBikeNodes, gf)
 
         placeLeaf7(ghostBladeNodes["right"], gf, fl.bladeRight, el.bladeRollSigns[1])
         placeLeaf7(ghostBladeNodes["left"], gf, fl.bladeLeft, el.bladeRollSigns[0])

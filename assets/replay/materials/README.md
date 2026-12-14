@@ -27,11 +27,18 @@ linear data (ADR 0028).
 decodes these maps. Only a shader can sample the colour map and the normal
 map. A `PrincipledMaterial` cannot decode them.
 
+A set that only small parts use keeps the chain from 512 px down
+(`-512.ktx`): the levels above 512 px are not written, thus the file is the
+mip tail of the 1K chain. The closest camera that shows the part decides the
+edge.
+
 ## Sets
 
 | Directory | Source | Page | Resolution | Tile | Surface |
 | --- | --- | --- | --- | --- | --- |
 | `grass004` | ambientCG Grass004 | <https://ambientcg.com/a/Grass004> | 1K (1,024 px) | 1.4 m | The rowing banks and the island lawn, from Medium up (`RowingLandMaterial.qml`) |
+| `leather037` | ambientCG Leather037 | <https://ambientcg.com/a/Leather037> | 512 px, from the 1K archive | 0.03 m and 0.05 m | The bar tape and the saddle of the bicycle, from Medium up (`ReplayScene.qml`). No colour map |
+| `rubber004` | ambientCG Rubber004 | <https://ambientcg.com/a/Rubber004> | 512 px, from the 1K archive | 0.04 m | The tyres of the bicycle, from Medium up (`ReplayScene.qml`). No colour map |
 | `snow005` | ambientCG Snow005 | <https://ambientcg.com/a/Snow005> | 1K (1,024 px) | 1.5 m | The groomed snow of the SkiErg course, from Medium up (`SkiCourse.qml`). No colour map |
 | `snow010a` | ambientCG Snow010A | <https://ambientcg.com/a/Snow010A> | 1K (1,024 px) | 3.0 m | The SkiErg terrain and snowdrifts, from Medium up (`SkiEnvironment.qml`). No colour map |
 

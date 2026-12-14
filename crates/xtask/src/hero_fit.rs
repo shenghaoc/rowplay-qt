@@ -36,7 +36,7 @@ type V3 = DVec3;
 const ATHLETE: &str = "assets/replay/authored/rowplay-athlete.glb";
 const SHELL: &str = "assets/replay/authored/rowing-shell.glb";
 const POLE: &str = "assets/replay/authored/ski-pole.glb";
-const RIGS: &str = "assets/replay/rowplay-rigs-v3.glb";
+const BIKE: &str = "assets/replay/authored/bike.glb";
 
 /// The phases of the RowErg: a name and a step of the 2000-step cycle. The
 /// cycle has 30 strokes per minute and 3 m per step.
@@ -671,7 +671,7 @@ impl Rig {
         let meshes = GripMeshes::read(
             &shell,
             &std::fs::read(root.join(POLE))?,
-            &std::fs::read(root.join(RIGS))?,
+            &std::fs::read(root.join(BIKE))?,
         )?;
         let surfaces = GripSurfaces::measure(&athlete, &meshes)?;
         let solver = BodySolver::new(&athlete, surfaces)?;

@@ -10,13 +10,17 @@ import QtQuick3D
 CustomMaterial {
     id: surface
     shadingMode: CustomMaterial.Shaded
+    vertexShader: "map-surface.vert"
     fragmentShader: "map-surface.frag"
 
-    // The directory of the set, for example "grass004". The maps are 1K.
+    // The directory of the set, for example "grass004".
     required property string set
     // The directory that holds the sets. Only the gate's sRGB probe
     // (SrgbProbe.qml) gives a different one.
     property string mapRoot: "qrc:/qt/qml/RowPlay/Environments/materials/"
+    // The edge of the largest level in the file name: "1k", or "512" for a
+    // set that only small parts use.
+    property string resolution: "1k"
     // False draws the colours of the mesh only and loads no map.
     property bool maps: false
     // The set has a colour map, and the surface uses it.
@@ -49,6 +53,11 @@ CustomMaterial {
     property real nearDistance: 12
     property real farDistance: 45
     property real farDetail: 0.12
+    // A part that moves has the maps in the space of its mesh. `tileSize` is
+    // then in the units of the mesh.
+    property bool meshSpace: false
+    property real meshMapping: meshSpace ? 1.0 : 0.0
+    property real metalness: 0.0
     // Groomed ridges along a ring around the origin: the slope of a ridge,
     // the distance between two ridges in metres, and the shade in a furrow.
     property real ridge: 0.0
@@ -66,7 +75,7 @@ CustomMaterial {
         required property string map
         required property bool used
         source: used
-                ? surface.mapRoot + surface.set + "/" + surface.set + "-" + map + "-1k.ktx"
+                ? surface.mapRoot + surface.set + "/" + surface.set + "-" + map + "-" + surface.resolution + ".ktx"
                 : ""
         // The file has its mip levels.
         mipFilter: Texture.Linear

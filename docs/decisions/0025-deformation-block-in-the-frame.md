@@ -19,15 +19,17 @@ in the frame.
 ## Decision
 
 1. **The frame has a deformation block after the equipment block.** The
-   frame is 241 floats: 28 of header, 19 joints of 7, 64 of equipment and
-   16 of deformation. The athlete and the ghost each have a frame of this
+   frame is 255 floats: 28 of header, 19 joints of 7, 78 of equipment and
+   16 of deformation. The equipment block ends with one slot of 7 floats
+   for each pedal of the bicycle (`pedalLeft`, `pedalRight`): a position
+   and a rotation. No sport uses a slot of a different sport. The athlete and the ghost each have a frame of this
    layout.
 
    | Offset | Floats | Contents |
    | --- | --- | --- |
-   | 225 | 8 | corrective shape weights, 0 to 1, in the order below |
-   | 233 | 4 | rotation of the left shoulder helper, `x, y, z, w` |
-   | 237 | 4 | rotation of the right shoulder helper, `x, y, z, w` |
+   | 239 | 8 | corrective shape weights, 0 to 1, in the order below |
+   | 247 | 4 | rotation of the left shoulder helper, `x, y, z, w` |
+   | 251 | 4 | rotation of the right shoulder helper, `x, y, z, w` |
 
    [The athlete](../athlete.md) gives the open design of the forearm twist
    joints, which extend the frame.
@@ -76,7 +78,7 @@ in the frame.
 
 ## Consequences
 
-- `frame::LENGTH` is 241. The layout that the scene reads has
+- `frame::LENGTH` is 255. The layout that the scene reads has
   `correctives`, `correctiveCount`, `shoulderHalfLeft` and
   `shoulderHalfRight`.
 - The reader refuses an athlete that does not obey items 2 to 6. It also

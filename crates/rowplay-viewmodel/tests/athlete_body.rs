@@ -40,7 +40,7 @@ use strum::VariantArray as _;
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
 const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
 const POLE: &[u8] = include_bytes!("../../../assets/replay/authored/ski-pole.glb");
-const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
+const BIKE: &[u8] = include_bytes!("../../../assets/replay/authored/bike.glb");
 
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 const STEPS: u32 = 2000;
@@ -52,7 +52,7 @@ const STEP_BOUND: f64 = 0.028;
 
 /// Returns the grip surfaces of `athlete`, measured as `build.rs` does.
 fn grips(athlete: &Athlete) -> GripSurfaces {
-    let meshes = GripMeshes::read(SHELL, POLE, RIGS).expect("the drawn grips");
+    let meshes = GripMeshes::read(SHELL, POLE, BIKE).expect("the drawn grips");
     GripSurfaces::measure(athlete, &meshes).expect("the grip surfaces")
 }
 

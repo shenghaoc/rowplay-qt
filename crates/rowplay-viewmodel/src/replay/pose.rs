@@ -12,6 +12,8 @@
 //! All values are in rig-root space: the ground is at `y = 0` and the
 //! athlete looks along `+z`. This is the glTF space of the athlete.
 
+use super::athlete::Side;
+use super::bike::BikeFit;
 use super::equipment::axis_angle;
 use glam::DVec3;
 use rowplay_core::replay::rig_pose::{BikeErgRigPose, RowerRigPose, SportRigPose};
@@ -76,52 +78,10 @@ pub mod geometry {
     /// SkiErg: the height of the snow on the course (m), which is the height
     /// of a planted pole tip.
     pub const SKI_CONTACT_Y: f64 = 0.055;
-    /// BikeErg: the axle height (the outer radius of the tyre) and the
-    /// bottom bracket.
-    pub(crate) const BIKE_AXLE_Y: f64 = 0.31 + 0.025;
-    /// See [`BIKE_AXLE_Y`].
-    pub(crate) const BIKE_BB_Y: f64 = BIKE_AXLE_Y - 0.07;
-    /// See [`BIKE_AXLE_Y`].
-    pub(crate) const BIKE_BB_Z: f64 = -0.05;
-    /// BikeErg: the length of the crank arm and the lateral offset of the
-    /// pedal.
-    pub(crate) const BIKE_CRANK_RADIUS: f64 = 0.1725;
-    /// See [`BIKE_CRANK_RADIUS`].
-    pub(crate) const BIKE_CRANK_LATERAL: f64 = 0.09;
-    /// BikeErg: the top of the head tube, from the stack and the reach.
-    pub(crate) const BIKE_HEAD_TOP_Y: f64 = BIKE_BB_Y + 0.575;
-    /// See [`BIKE_HEAD_TOP_Y`].
-    pub(crate) const BIKE_HEAD_TOP_Z: f64 = BIKE_BB_Z + 0.385;
-    /// BikeErg: the brake-hood grip: y, z forward of the head-tube top and
-    /// the half span.
-    pub(crate) const BIKE_GRIP_Y: f64 = BIKE_HEAD_TOP_Y;
-    /// See [`BIKE_GRIP_Y`].
-    pub(crate) const BIKE_GRIP_Z: f64 = BIKE_HEAD_TOP_Z + 0.175;
-    /// See [`BIKE_GRIP_Y`].
-    pub(crate) const BIKE_GRIP_HALF_SPAN: f64 = 0.2;
-    /// BikeErg: the z of the rider pelvis, aft of the bottom bracket.
-    pub(crate) const BIKE_PELVIS_Z: f64 = BIKE_BB_Z - 0.12;
-    /// BikeErg: the leg segments of the athlete and the knee flexion at
-    /// bottom dead centre. They set the hip height above the pedals.
-    pub(crate) const BIKE_THIGH: f64 = 0.4915;
-    /// See [`BIKE_THIGH`].
-    pub(crate) const BIKE_SHIN: f64 = 0.4794;
-    /// See [`BIKE_THIGH`].
-    pub(crate) const BIKE_KNEE_FLEXION_AT_BDC: f64 = 30.0 * std::f64::consts::PI / 180.0;
-    /// See [`BIKE_THIGH`].
-    pub(crate) const BIKE_HIP_ROOT_TO_FEMORAL_HEAD: f64 = 0.025;
-
-    #[must_use]
-    pub(crate) fn bike_rider_hip_y() -> f64 {
-        let leg_reach = (BIKE_THIGH * BIKE_THIGH + BIKE_SHIN * BIKE_SHIN
-            - 2.0
-                * BIKE_THIGH
-                * BIKE_SHIN
-                * (std::f64::consts::PI - BIKE_KNEE_FLEXION_AT_BDC).cos())
-        .sqrt();
-        let femoral_head_rise = (leg_reach * leg_reach - 0.12 * 0.12).sqrt();
-        (BIKE_BB_Y - BIKE_CRANK_RADIUS) + femoral_head_rise + BIKE_HIP_ROOT_TO_FEMORAL_HEAD
-    }
+    /// BikeErg: the height of the pelvis joint above the top of the saddle
+    /// (m). The dimensions of the bicycle are the markers of `bike.glb`
+    /// ([`crate::replay::bike::BikeFit`]).
+    pub const BIKE_PELVIS_OVER_SADDLE: f64 = 0.110;
 }
 
 /// The rig targets for the pelvis, the hands and the feet in one frame, in
@@ -180,11 +140,11 @@ pub struct RigTargets {
 /// Returns the contact targets for the rig pose of the sport. Returns `None`
 /// for the SkiErg.
 #[must_use]
-pub fn rig_targets(pose: &SportRigPose) -> Option<RigTargets> {
+pub fn rig_targets(pose: &SportRigPose, bike: &BikeFit) -> Option<RigTargets> {
     match pose {
         SportRigPose::Rower(rig) => Some(rower_targets(rig)),
         SportRigPose::SkiErg(_) => None,
-        SportRigPose::Bike(rig) => Some(bike_targets(rig)),
+        SportRigPose::Bike(rig) => Some(bike_targets(rig, bike)),
     }
 }
 
@@ -218,29 +178,20 @@ pub(crate) fn rower_targets(rig: &RowerRigPose) -> RigTargets {
     }
 }
 
-/// Returns the BikeErg targets. The hands are on the hoods and the feet are
-/// on the pedals.
+/// Returns the BikeErg targets from the markers of the bicycle. The pelvis
+/// is above the saddle, the hands are on the drops and the soles are on the
+/// pedals.
 #[must_use]
-pub(crate) fn bike_targets(rig: &BikeErgRigPose) -> RigTargets {
-    use geometry::{
-        BIKE_BB_Y, BIKE_BB_Z, BIKE_CRANK_LATERAL, BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z,
-        BIKE_PELVIS_Z, bike_rider_hip_y,
-    };
+pub(crate) fn bike_targets(rig: &BikeErgRigPose, bike: &BikeFit) -> RigTargets {
+    let [left_hand, right_hand] = bike.grips.map(DVec3::from);
     RigTargets {
         contacts: ContactTargets {
-            pelvis: DVec3::new(0.0, bike_rider_hip_y(), BIKE_PELVIS_Z),
-            left_hand: DVec3::new(-BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z),
-            right_hand: DVec3::new(BIKE_GRIP_HALF_SPAN, BIKE_GRIP_Y, BIKE_GRIP_Z),
-            left_foot: DVec3::new(
-                -BIKE_CRANK_LATERAL,
-                BIKE_BB_Y + rig.pedal_pos_l.y,
-                BIKE_BB_Z + rig.pedal_pos_l.z,
-            ),
-            right_foot: DVec3::new(
-                BIKE_CRANK_LATERAL,
-                BIKE_BB_Y + rig.pedal_pos_r.y,
-                BIKE_BB_Z + rig.pedal_pos_r.z,
-            ),
+            pelvis: DVec3::from(bike.saddle)
+                + DVec3::new(0.0, geometry::BIKE_PELVIS_OVER_SADDLE, 0.0),
+            left_hand,
+            right_hand,
+            left_foot: bike.sole(Side::Left, rig),
+            right_foot: bike.sole(Side::Right, rig),
         },
         oar: None,
     }
@@ -265,6 +216,7 @@ pub struct Residuals {
 mod tests {
     use super::*;
     use rowplay_core::models::Sport;
+    use rowplay_core::replay::bike_equipment::SOLE_OVER_AXLE;
     use rowplay_core::replay::rig_pose::solve_rig_pose;
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 
@@ -272,7 +224,7 @@ mod tests {
     fn rower_targets_mirror_and_feet_stay_on_the_stretcher() {
         let pose = fallback_stroke_pose(Sport::Rower, 1.0, 28.0);
         let rig = solve_rig_pose(Sport::Rower, &pose, 0.0, false);
-        let targets = rig_targets(&rig).expect("the RowErg's targets");
+        let targets = rig_targets(&rig, &fit()).expect("the RowErg's targets");
         let c = targets.contacts;
         assert!(
             (c.left_hand[0] + c.right_hand[0]).abs() < 1e-9
@@ -283,8 +235,11 @@ mod tests {
         assert!((c.left_foot[2] - 0.733).abs() < 1e-12);
         // The handles overlap, thus the right hand can go across the centre
         // line by half the overlap.
-        let neutral = rig_targets(&rowplay_core::replay::rig_pose::reduced_pose(Sport::Rower))
-            .expect("the RowErg's targets");
+        let neutral = rig_targets(
+            &rowplay_core::replay::rig_pose::reduced_pose(Sport::Rower),
+            &fit(),
+        )
+        .expect("the RowErg's targets");
         let hand = neutral.contacts.right_hand;
         let pivot = geometry::ROW_OARLOCK;
         let arm = (geometry::ROW_INBOARD_CONTACT.powi(2) + geometry::ROW_GRIP_DROP.powi(2)).sqrt();
@@ -312,30 +267,37 @@ mod tests {
     #[test]
     fn the_skierg_has_no_rig_targets() {
         let pose = fallback_stroke_pose(Sport::Skierg, 1.0, 30.0);
-        assert!(rig_targets(&solve_rig_pose(Sport::Skierg, &pose, 0.0, false)).is_none());
+        assert!(rig_targets(&solve_rig_pose(Sport::Skierg, &pose, 0.0, false), &fit()).is_none());
+    }
+
+    fn fit() -> BikeFit {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/replay/authored/bike.glb");
+        BikeFit::read(&std::fs::read(path).expect("bike.glb")).expect("the markers")
     }
 
     #[test]
-    fn bike_feet_ride_the_pedals_and_the_pelvis_sits_over_the_bracket() {
+    fn bike_soles_ride_the_pedals_and_the_pelvis_sits_over_the_saddle() {
+        let fit = fit();
         let pose = fallback_stroke_pose(Sport::Bike, 2.0, 85.0);
         let rig = solve_rig_pose(Sport::Bike, &pose, 12.0, false);
-        let targets = rig_targets(&rig).expect("the BikeErg's targets");
+        let targets = rig_targets(&rig, &fit).expect("the BikeErg's targets");
         let SportRigPose::Bike(bike) = rig else {
             panic!()
         };
         let c = targets.contacts;
-        assert!((c.left_foot[1] - (geometry::BIKE_BB_Y + bike.pedal_pos_l.y)).abs() < 1e-12);
-        assert!((c.right_foot[2] - (geometry::BIKE_BB_Z + bike.pedal_pos_r.z)).abs() < 1e-12);
-        assert_eq!(c.left_foot[0], -0.09);
-        assert!((c.pelvis[1] - geometry::bike_rider_hip_y()).abs() < 1e-12);
-        assert!(c.pelvis[1] > 1.0 && c.pelvis[1] < 1.1, "{}", c.pelvis[1]);
+        for (side, sole) in [(Side::Left, c.left_foot), (Side::Right, c.right_foot)] {
+            let axle = fit.pedal_axle(side, bike.crank_angle);
+            let rise = (sole - axle).length();
+            assert!((rise - SOLE_OVER_AXLE).abs() < 1e-12, "{rise}");
+            assert_eq!(sole.x, axle.x);
+        }
+        assert!((c.left_foot.x + c.right_foot.x).abs() < 1e-12);
         assert_eq!(
-            c.left_hand,
-            DVec3::new(-0.2, geometry::BIKE_GRIP_Y, geometry::BIKE_GRIP_Z)
+            c.pelvis.y,
+            fit.saddle[1] + geometry::BIKE_PELVIS_OVER_SADDLE
         );
-        assert!(
-            (geometry::BIKE_GRIP_Y - 0.84).abs() < 1e-12
-                && (geometry::BIKE_GRIP_Z - 0.51).abs() < 1e-12
-        );
+        assert_eq!(c.left_hand, DVec3::from(fit.grips[0]));
+        assert_eq!(c.right_hand, DVec3::from(fit.grips[1]));
     }
 }
