@@ -50,7 +50,10 @@ Node {
         specularAmount: 0.2
     }
     // The lawn and the beach of the island.
-    RowingLandMaterial { id: dressingGround }
+    RowingLandMaterial {
+        id: dressingGround
+        maps: dressing.tier >= 1
+    }
 
     // The ids differ from the properties of DressingScene (qmllint,
     // id-shadows-member).

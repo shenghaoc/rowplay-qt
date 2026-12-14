@@ -2,8 +2,8 @@
 
 This directory contains pipeline scripts. The application links none of
 them. The development tasks are in `crates/xtask`. Run them as
-`cargo xtask <task>`: `launch-check`, `blender`, `hero-fit`, `qmltypes`
-and `qmllint`.
+`cargo xtask <task>`: `launch-check`, `assets`, `blender`, `hero-fit`,
+`qmltypes` and `qmllint`.
 `cargo xtask --help` gives the list, and the module docs of each task give
 the details.
 
@@ -15,6 +15,25 @@ the details.
 
 No script runs the TypeScript of rowplay (ADR 0020). The toolchain is Rust,
 shell and Blender.
+
+## CC0 sources
+
+`assets/cc0-sources.json` pins each download from Poly Haven and ambientCG
+(ADR 0028). `cargo xtask assets fetch` downloads them into `.cache/cc0/`
+and refuses a file with a different SHA-256. It also refuses a redirect to
+a host that is not a host or a file server of the site (`SITES` in
+`crates/xtask/src/assets.rs`). `cargo xtask assets materials` makes
+`assets/replay/materials/` from the cache. It makes only the sets of
+`SETS` in the same file.
+
+To add a source of material maps:
+
+1. Add the entry of the source to `assets/cc0-sources.json`.
+2. Add its set to `SETS`: the name of the set, the source and the names of
+   its maps, the edge of the maps and the label of the files.
+3. Run the two tasks.
+4. Record the outputs in `ASSET_PROVENANCE.md` and
+   `crates/rowplay-app/tests/asset_hashes.rs`.
 
 ## Replacing vendored files
 

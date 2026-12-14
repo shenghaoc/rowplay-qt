@@ -21,7 +21,7 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0001](0001-rust-core-with-qt-bridges-and-qt-quick-3d.md) | Rust implements all logic. Qt Bridges for Rust exposes it to QML. Qt Quick 3D and Qt Graphs render. No C++, except one test-only function for Qt Quick Test. |
 | [0002](0002-gpl-3-licence-and-asset-provenance.md) | GPL-3.0-or-later, SPDX headers and recorded asset provenance. Common assets of the RowPlay projects are MIT. |
 | [0003](0003-gltf-runtime-assets-authored-in-blender.md) | glTF 2.0 `.glb` is the only runtime 3D format. Blender is the authoring tool. No USDZ. |
-| [0004](0004-procedural-sky-image-based-lighting.md) | The sky radiance is procedural. No HDRI that is downloaded, imported or scanned. |
+| [0004](0004-procedural-sky-image-based-lighting.md) | The sky radiance is procedural. The only permitted HDRIs are the CC0 HDRIs of Poly Haven and ambientCG (ADR 0028). |
 | [0005](0005-bake-venues-do-not-port-the-environment-builder.md) | The venues are baked `.glb` assets. The runtime generates no venue geometry. |
 | [0006](0006-rust-core-first-layering.md) | The crate layers are app, platform and core. No code that tests can examine depends on Qt. |
 | [0007](0007-platform-libraries.md) | The platform libraries are `ureq` (rustls, blocking), `keyring`, `rusqlite` (bundled), `directories` and `url` under our redirect policy. No tokio. The dependency rule: use a maintained library before you write the code. |
@@ -42,3 +42,4 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0025](0025-deformation-block-in-the-frame.md) | The replay frame has a block of 16 floats for deformation. Rust computes it and QML assigns it. |
 | [0026](0026-an-outfit-per-sport-on-one-mesh.md) | An outfit for each sport on one mesh. Eight outfit regions are eight more primitives, each drawn with the role material that Rust gives for the sport. |
 | [0027](0027-qml-tests-run-qt-on-the-main-thread.md) | QML component tests are a `harness = false` test target. Each file runs Qt on the main thread of its own process. |
+| [0028](0028-cc0-assets-from-poly-haven-and-ambientcg.md) | CC0 models, textures and HDRIs from Poly Haven and ambientCG are permitted inputs, with pinned sources outside Git. Material maps are KTX 1 files with BC1 and BC3 blocks. |

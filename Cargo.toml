@@ -98,6 +98,10 @@ image = { version = "0.25.10", default-features = false, features = ["pnm"] }
 # locks these versions already.
 syn = { version = "2.0.119", default-features = false, features = ["full", "parsing", "printing", "clone-impls"] }
 quote = "1.0"
+# xtask only: the reader of the source archives of the CC0 materials.
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+# xtask only: the BC1 and BC3 encoders of the material maps, in Rust only.
+texpresso = "2.0.2"
 # Derives the variant tables and string ids of the enums.
 strum = { version = "0.28.0", features = ["derive"] }
 # For tests only. It percent-encodes the `file:` URL of the keyboard helper
@@ -134,3 +138,11 @@ too_many_arguments = "allow"
 manual_midpoint = "allow"
 # `clippy --fix` cannot apply it: its `[] as [T; 0]` rewrite names unresolved types.
 assert_is_empty = "allow"
+
+# `cargo xtask assets materials` encodes a million texels for each map. The
+# block encoder is too slow without optimisation.
+[profile.dev.package.texpresso]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3

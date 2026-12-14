@@ -78,6 +78,21 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "511ba59e965cdc61ee16d30cfc5b5e19cec2e99986945cc48cad0e14767766d0",
     ),
     (
+        "materials/grass004/grass004-color-1k.ktx",
+        699172,
+        "e5e4b2dc22631b86d4b52a3ca72d8bb6acfcc80f9710e1626f4f43a285504e46",
+    ),
+    (
+        "materials/grass004/grass004-normal-1k.ktx",
+        1398236,
+        "6745f9d02cd9fb7ddf2f6ffa79b2d82e6e574cc0d7a2bd503ba5b98d64337c2a",
+    ),
+    (
+        "materials/grass004/grass004-orm-1k.ktx",
+        699172,
+        "9130333b0f32c57739ddbcd9a464a44acc0251bb990fa98f67c652c41b6d8a0d",
+    ),
+    (
         "rowplay-rigs-v3.glb",
         733864,
         "31418f4808b30fa786830129b0b637fc025b6e5ddbb539d848fc8cab74806925",
@@ -175,7 +190,11 @@ const EXPECTED: &[(&str, u64, &str)] = &[
 ];
 
 /// Documentation in the asset tree that has no hash pin.
-const UNPINNED_DOCS: &[&str] = &["environments/README.md", "venues/README.md"];
+const UNPINNED_DOCS: &[&str] = &[
+    "environments/README.md",
+    "materials/README.md",
+    "venues/README.md",
+];
 
 /// The application icon set under `assets/icon/`: the source icon and the
 /// two platform icon files made from it (ASSET_PROVENANCE.md).
@@ -1312,6 +1331,58 @@ fn no_unpinned_file_under_assets_replay() {
         "assets/replay has {total} B, more than the total ceiling of ADR 0011 \
          ({TOTAL_CEILING_BYTES} B); write a new ADR (Git LFS or separate \
          packs) before you add more"
+    );
+}
+
+/// The CC0 material maps (ADR 0028). Each map has a CC0-1.0 row that names a
+/// pinned source, and the directory keeps its limit of ADR 0011.
+#[test]
+fn the_cc0_material_maps_have_their_rows_and_their_limit() {
+    const MATERIALS_LIMIT_BYTES: u64 = 32 * 1024 * 1024;
+    let root = assets_dir().join("../..");
+    let provenance =
+        std::fs::read_to_string(root.join("ASSET_PROVENANCE.md")).expect("ASSET_PROVENANCE.md");
+    let sources: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root.join("assets/cc0-sources.json")).expect("cc0-sources.json"),
+    )
+    .expect("the source pins");
+    let sources = sources["sources"].as_array().expect("sources");
+    let maps: Vec<_> = EXPECTED
+        .iter()
+        .filter(|(rel, ..)| rel.starts_with("materials/"))
+        .collect();
+    assert!(!maps.is_empty(), "no material map is pinned");
+    for (rel, _, digest) in &maps {
+        let start = format!("| `assets/replay/{rel}` |");
+        let row = provenance
+            .lines()
+            .find(|line| line.starts_with(&start))
+            .unwrap_or_else(|| panic!("assets/replay/{rel} has no row in ASSET_PROVENANCE.md"));
+        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+        assert_eq!(cells[2], "CC0-1.0", "{rel}: ADR 0028 licence");
+        let source = cells[3].trim_matches('`');
+        assert!(
+            sources.iter().any(|pin| pin["id"] == source),
+            "{rel}: {source} is not a source of assets/cc0-sources.json"
+        );
+        assert!(
+            row.contains(digest),
+            "{rel}: the row has a different SHA-256"
+        );
+    }
+    for pin in sources {
+        let digest = pin["sha256"].as_str().expect("sha256");
+        assert!(
+            provenance.contains(digest),
+            "{} has no row in ASSET_PROVENANCE.md",
+            pin["id"]
+        );
+    }
+    let total: u64 = maps.iter().map(|(_, size, _)| size).sum();
+    assert!(
+        total <= MATERIALS_LIMIT_BYTES,
+        "assets/replay/materials has {total} B, more than its limit of ADR 0011 \
+         ({MATERIALS_LIMIT_BYTES} B)"
     );
 }
 

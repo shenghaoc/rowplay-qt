@@ -23,6 +23,7 @@ pub(crate) mod library;
 pub(crate) mod live;
 pub(crate) mod replay;
 pub(crate) mod settings;
+pub(crate) mod srgb_probe;
 pub(crate) mod sync;
 pub(crate) mod trace;
 

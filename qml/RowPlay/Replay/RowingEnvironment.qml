@@ -25,7 +25,10 @@ Node {
         return 0.45 + 0.35 * Math.sin(a) + 0.2 * Math.sin(2.7 * a + 1.3)
     }
 
-    RowingLandMaterial { id: landMaterial }
+    RowingLandMaterial {
+        id: landMaterial
+        maps: environment.tier >= 1
+    }
     PrincipledMaterial {
         id: farMaterial
         baseColor: RowingStyle.farTint

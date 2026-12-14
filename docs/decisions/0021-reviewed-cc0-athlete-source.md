@@ -96,5 +96,8 @@ committed outputs through balsam and does not run Blender.
 
 - No commit can bring in the CC0 source without this decision.
 - All other source prohibitions of ADR 0002 stay in force.
+  [ADR 0028](0028-cc0-assets-from-poly-haven-and-ambientcg.md) permits CC0
+  textures and models from Poly Haven and ambientCG. It permits no human
+  model.
 - A new measurement must identify the asset, the source, the instrument
   and the renderer state. This ADR does not accept a skin.

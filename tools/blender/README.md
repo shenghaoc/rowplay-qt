@@ -14,6 +14,10 @@ asset one source:
 | --- | --- | --- |
 | Procedural | The script. No `.blend` file is in the tree. | The water normal, the buoy and its placements, the shell and oars, the SkiErg pole, the far-bank cards |
 | Modelled | A reviewed `.blend` file. The script only validates and exports it. | The rowing environment, the SkiErg environment, the course dressing, the athlete |
+| CC0 | A pinned download from Poly Haven or ambientCG in `.cache/cc0/` (ADR 0028). The file is not in the tree. | The material maps of `assets/replay/materials/`, which `cargo xtask assets materials` makes without Blender |
+
+A script that uses a CC0 model imports it from `.cache/cc0/` and makes all
+changes itself. Run `cargo xtask assets fetch` before such a script.
 
 Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag` and the
 SkiErg sky from `qml/RowPlay/Replay/ski-sky.frag`. A `ReflectionProbe`

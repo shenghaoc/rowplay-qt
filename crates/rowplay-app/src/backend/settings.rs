@@ -23,6 +23,7 @@ use rowplay_viewmodel::settings::{Language, timezone_matches, timezone_options, 
 
 use crate::backend::capture_check::{self, CaptureCheck, Rect, Refusal, Rgb, parse_ppm};
 use crate::backend::gate::{self, GateProfile, GateWalk};
+use crate::backend::srgb_probe;
 use crate::backend::{AppState, trace};
 use strum::VariantArray as _;
 
@@ -472,6 +473,54 @@ impl SettingsBackend {
             view(main_draws, main_vertices),
             view(mirror_draws, mirror_vertices),
         )
+    }
+
+    /// Writes the maps of the sRGB probe (`backend::srgb_probe`) into the
+    /// screenshot directory. Returns the URL of the directory that holds the
+    /// set, with a final slash, or an empty string when the gate is off.
+    #[qslot]
+    fn gate_srgb_probe_maps(&self) -> String {
+        if !self.gate_mode || self.screenshot_dir.is_empty() {
+            return String::new();
+        }
+        let dir = std::path::Path::new(&self.screenshot_dir).join("srgb-probe");
+        // QML logs the failure of an empty URL.
+        if srgb_probe::write_maps(&dir).is_err() {
+            return String::new();
+        }
+        let path = format!("{}/", dir.to_string_lossy());
+        let url = cxx_qt_lib::QUrl::from_local_file(&cxx_qt_lib::QString::from(path.as_str()));
+        String::from_utf8_lossy(url.to_encoded().as_slice()).into_owned()
+    }
+
+    /// The 8-bit sRGB colour of the probe texel, as `#rrggbb`
+    /// (`backend::srgb_probe`).
+    #[qslot]
+    #[expect(clippy::unused_self, reason = "a slot is a method")]
+    fn gate_srgb_probe_texel(&self) -> String {
+        let [r, g, b] = srgb_probe::texel_srgb();
+        format!("#{r:02x}{g:02x}{b:02x}")
+    }
+
+    /// Compares the two halves of the sRGB probe grab `name`
+    /// (`backend::srgb_probe`). Returns the log line.
+    #[qslot]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "qtbridge gives a slot owned `String`s, and QML sets the arguments"
+    )]
+    fn gate_check_srgb_probe(&self, name: String, quick3d: bool) -> String {
+        if !self.gate_mode {
+            return "not checked: the gate is off".to_owned();
+        }
+        if !quick3d {
+            return "not checked: Qt Quick 3D not functional on this platform".to_owned();
+        }
+        let path = std::path::Path::new(&self.screenshot_dir).join(format!("{name}.ppm"));
+        match std::fs::read(&path) {
+            Ok(bytes) => srgb_probe::check(&bytes),
+            Err(error) => format!("FAILED: read {}: {error}", path.display()),
+        }
     }
 
     /// Examines the replay capture `name` that the gate saved

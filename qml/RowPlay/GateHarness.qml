@@ -10,6 +10,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import RowPlay
+import RowPlay.Replay
 
 Item {
     id: harness
@@ -34,6 +35,20 @@ Item {
         active: harness.gateMode && Settings.gateKeysUrl !== ""
         source: Settings.gateKeysUrl
     }
+
+    // The check of the colour decode of MapMaterial (steps 20 and 21,
+    // backend/srgb_probe.rs). It is in front of the shell during the two
+    // steps only.
+    Loader {
+        id: srgbProbe
+        active: false
+        z: 1000
+        sourceComponent: SrgbProbe {
+            mapRoot: harness.srgbProbeRoot
+            texel: Settings.gateSrgbProbeTexel()
+        }
+    }
+    property string srgbProbeRoot: ""
 
     /// Probes each `Singleton.member` pair that the QML sources use
     /// (`ROWPLAY_GATE_MEMBER_CHECK`). A property that the qtbridge object does
@@ -905,8 +920,7 @@ Item {
                         result.saveToFile(path) ? "saved" : "FAILED", path)
             // A PPM twin for the pixel assertions of the gate test. P6 is easy
             // to parse without an image crate.
-            result.saveToFile(base + ".ppm")
-            harness.grabLanded(name, item)
+            harness.grabLanded(name, item, result.saveToFile(base + ".ppm"))
         })
     }
 
@@ -926,8 +940,21 @@ Item {
 
     // The capture is saved. Take the next twin (close-up, blade camera,
     // athlete shadow off, uninstanced, forced shapes) or release the walk.
-    function grabLanded(name, item) {
+    // `ppmSaved` is false when the PPM twin of the grab was not written.
+    function grabLanded(name, item, ppmSaved) {
         harness.gateCheckCapture(name, item)
+        if (name === "srgb-probe") {
+            // The software path of Qt Quick and the Null backend draw no
+            // Quick 3D.
+            const drawn = [GraphicsInfo.OpenGL, GraphicsInfo.Direct3D11, GraphicsInfo.Direct3D12,
+                           GraphicsInfo.Vulkan, GraphicsInfo.Metal].indexOf(GraphicsInfo.api) >= 0
+            // Without the new PPM, the check would read the file of an
+            // earlier walk.
+            console.log("gate srgb probe: " + (ppmSaved
+                        ? Settings.gateCheckSrgbProbe(name, drawn)
+                        : "FAILED: the grab was not saved as " + name + ".ppm"))
+            srgbProbe.active = false
+        }
         if (name === "replay-row" || name === "replay-ghost"
                 || /^phase-row-[a-z]+$/.test(name)) {
             console.log("gate blades " + name + ": "
@@ -1272,6 +1299,20 @@ Item {
                 harness.shell.screenIndex = 1
                 break
             case 13: harness.grabScreen("detail"); break
+            case 20:
+                // The check compares a grab: a walk that saves none (no
+                // ROWPLAY_SMOKE_SCREENSHOT_DIR) leaves it out.
+                if (Settings.screenshotDir.length === 0)
+                    break
+                harness.srgbProbeRoot = Settings.gateSrgbProbeMaps()
+                if (harness.srgbProbeRoot === "")
+                    console.log("gate srgb probe: FAILED: no maps")
+                srgbProbe.active = harness.srgbProbeRoot !== ""
+                break
+            case 21:
+                if (srgbProbe.item)
+                    harness.grabScreen("srgb-probe", srgbProbe.item)
+                break
             case 22: Library.clearSelection(); harness.shell.showSettings(); break
             case 23: harness.shell.screenIndex = 0; break
             case 44: Library.toggleSort(3); break        // pace ascending

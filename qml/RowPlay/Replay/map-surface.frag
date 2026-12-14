@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The one shader of the CC0 material maps (MapMaterial.qml, ADR 0028). Each
+// surface that samples a map of assets/replay/materials/ uses this file,
+// thus the decode of the maps is in one place.
+//
+// MAIN gives Qt the base colour, the roughness and the normal. Qt then
+// lights the surface as it lights a PrincipledMaterial: the same lights,
+// light probe, shadows and fog.
+//
+// The uniforms are the properties of MapMaterial.qml. The colours are
+// linear.
+
+// Qt loads a KTX map as linear data, thus the shader decodes the sRGB
+// values of the colour map (IEC 61966-2-1).
+vec3 mapSrgbToLinear(vec3 c)
+{
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
+
+// The normal map has x in alpha and y in green (BC3). The result is the
+// slope in the two axes of the map.
+vec2 mapSlope(sampler2D map, vec2 uv)
+{
+    return texture(map, uv).ag * 2.0 - 1.0;
+}
+
+void MAIN()
+{
+    // The name VAR_COLOR makes Qt bind the colours of the mesh. Qt multiplies
+    // them into BASE_COLOR after MAIN. The shader names it one time only
+    // (docs/qt-bridges-notes.md).
+    vec4 mesh = VAR_COLOR;
+    // The wet band is at the water plane (y = 0). `wetHeight` 0 gives none.
+    float wet = wetHeight > 0.0 ? 1.0 - smoothstep(0.0, wetHeight, VAR_WORLD_POSITION.y) : 0.0;
+    vec3 albedo = vec3(1.0);
+    float roughness = dryRoughness;
+    if (detail > 0.0) {
+        // The maps lie on the ground plane. One tile is `tileSize` metres.
+        vec2 uv = VAR_WORLD_POSITION.xz / tileSize;
+        // Far ground keeps a part of the detail, thus it does not sparkle.
+        float near = 1.0 - smoothstep(nearDistance, farDistance,
+                                      distance(CAMERA_POSITION, VAR_WORLD_POSITION));
+        float amount = detail * mix(farDetail, 1.0, near);
+        // The colour map divided by its mean changes the detail and keeps
+        // the colour of the mesh. A second sample at a larger scale hides
+        // the repeat of the tile.
+        vec3 ratio = vec3(1.0);
+        if (colorDetail > 0.0) {
+            vec3 fine = mapSrgbToLinear(texture(colorMapInput, uv).rgb) / colorMean;
+            vec3 broad = vec3(1.0);
+            if (broadMix > 0.0) {
+                vec2 wide = mat2(0.8, 0.6, -0.6, 0.8) * uv * 0.173;
+                broad = mapSrgbToLinear(texture(colorMapInput, wide).rgb) / colorMean;
+            }
+            ratio = clamp(fine * mix(vec3(1.0), broad, broadMix), 0.45, 1.7);
+            // With `hueOnGreen`, only the green of the mesh gets the hue of
+            // the map. Sand and earth get its grain.
+            float green = clamp((mesh.g - max(mesh.r, mesh.b)) * 12.0, 0.0, 1.0);
+            float grain = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
+            ratio = mix(vec3(grain), ratio, max(green, 1.0 - hueOnGreen));
+        }
+        // Red is occlusion and green is roughness.
+        vec3 orm = texture(ormMap, uv).rgb;
+        // The occlusion divided by its mean keeps the brightness of the
+        // surface, thus a surface with maps joins one without.
+        float shade = mix(1.0, min(orm.r / occlusionMean, 1.25), occlusion);
+        albedo = mix(vec3(1.0), ratio * shade, amount);
+        roughness = mix(dryRoughness, mix(orm.g, max(dryRoughness, orm.g), roughFloor), amount);
+        // The tangent is +x and the bitangent is +z, the axes of `uv`.
+        vec2 slope = mapSlope(normalMap, uv) * bump * amount;
+        NORMAL = normalize(NORMAL + vec3(slope.x, 0.0, slope.y));
+    }
+    BASE_COLOR = vec4(tint.rgb * albedo * mix(1.0, wetShade, wet), mesh.a);
+    METALNESS = 0.0;
+    ROUGHNESS = mix(roughness, wetRoughness, wet);
+    SPECULAR_AMOUNT = mix(drySpecular, wetSpecular, wet);
+}

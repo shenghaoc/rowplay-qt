@@ -146,9 +146,10 @@ rules for the letters, the contexts that have access keys and the checks.
   button with the platform icon and a tooltip that shows the shortcut.
 - Get the colours of the content from the tokens of `Theme`.
 - Use a literal colour out of `Theme` only for these: `transparent`, an
-  alpha wash of a token, the colours of the smoke test, and the palette of
-  the rowing scene in `Replay/RowingStyle.qml`. That palette colours the
-  3D scene only (ADR 0016).
+  alpha wash of a token, the colours of the smoke test and of the sRGB
+  probe of the gate walk (`Replay/SrgbProbe.qml`), and the palette of the
+  rowing scene in `Replay/RowingStyle.qml`. That palette colours the 3D
+  scene only (ADR 0016).
 - Set each type size through `Theme.fontPx`.
 - If a layout depends on the window width, read `Theme.widthClass`.
 - If a content layout divides into panes, also compare its column with

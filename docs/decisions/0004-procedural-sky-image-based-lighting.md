@@ -18,6 +18,9 @@ from colours and sun parameters.
   repository, and the runtime loads none.
 - ADR 0016 gives the skies of the replay and permits sky files that a
   reviewed script generates from the palette.
+- [ADR 0028](0028-cc0-assets-from-poly-haven-and-ambientcg.md) permits an
+  HDRI from Poly Haven or ambientCG. An HDRI from a different source stays
+  prohibited.
 - The smoke scene (`qml/RowPlay/SmokeScene.qml`) uses
   `ProceduralSkyTextureData` from `QtQuick3D.Helpers` as its `lightProbe`.
 

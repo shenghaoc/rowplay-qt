@@ -23,8 +23,15 @@ strum = { workspace = true }
 gltf = { workspace = true, features = ["utils"] }
 # The command line: tasks, flags, help and usage errors.
 clap = { workspace = true }
-# The hermetic data directory of launch-check.
+# The hermetic data directory of launch-check, and the cache files of
+# `assets fetch`.
 tempfile = { workspace = true }
+# `assets fetch` downloads the pinned CC0 sources and compares their SHA-256.
+# It follows each redirect itself (`url` resolves the location).
+ureq = { workspace = true }
+url = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
 # qmltypes parses the Rust sources of the QML singletons.
 syn = { workspace = true }
 quote = { workspace = true }
@@ -32,6 +39,11 @@ quote = { workspace = true }
 # check edits the JSON chunk of the athlete GLB.
 serde = { workspace = true }
 serde_json = { workspace = true }
+# `assets materials` reads the source archives, decodes their JPEG maps and
+# writes BC1 and BC3 blocks.
+zip = { workspace = true }
+image = { workspace = true, features = ["jpeg"] }
+texpresso = { workspace = true }
 
 [lints]
 workspace = true

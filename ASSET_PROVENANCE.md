@@ -6,6 +6,8 @@ authored assets and pins the bytes of each asset file.
 
 [ADR 0002](docs/decisions/0002-gpl-3-licence-and-asset-provenance.md) sets
 the licence rule and the source prohibitions.
+[ADR 0028](docs/decisions/0028-cc0-assets-from-poly-haven-and-ambientcg.md)
+permits CC0 assets from Poly Haven and ambientCG.
 [ADR 0021](docs/decisions/0021-reviewed-cc0-athlete-source.md) gives the
 one human source. ADR 0003, ADR 0004 and ADR 0016 give the formats and the
 lighting sources.
@@ -18,7 +20,7 @@ lighting sources.
 | Original common RowPlay-family assets authored here | MIT (`LICENSES/MIT-rowplay.txt`) |
 | The athlete (ADR 0021) | CC0 anatomical base + MIT RowPlay modifications (`MIT AND CC0-1.0`); file-level rows below |
 | Assets vendored from rowplay: the V3 rig pack, the baked venues, the icon | MIT (rowplay) |
-| Third-party inputs: the athlete's Human Base Meshes base mesh, the Poly Haven material maps | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
+| Third-party inputs: the athlete's Human Base Meshes base mesh, the Poly Haven material maps, the material maps of `assets/replay/materials/` | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
 
 ADR 0002 gives the conditions for the MIT licence of a common asset.
 
@@ -252,6 +254,25 @@ bytes of the pinned Git object of rowplay. The extraction records Dan Ulrich
   athlete again.
 
 `docs/athlete.md` describes the RowPlay modifications of the base.
+
+## CC0 material maps
+
+`cargo xtask assets materials` makes the files in `assets/replay/materials/`
+from the downloads that `assets/cc0-sources.json` pins (ADR 0028). The
+sources are not in the repository. Each map keeps the CC0-1.0 licence of its
+source, because the task changes only the encoding and the channel layout.
+`crates/rowplay-app/tests/asset_hashes.rs` pins the same sizes and SHA-256
+values.
+
+| Source | Site | Asset | Page | Resolution | Download | SHA-256 of the download | Licence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ambientcg-grass004-1k` | ambientcg.com | Grass004 | <https://ambientcg.com/a/Grass004> | 1K, JPEG | `https://ambientcg.com/get?file=Grass004_1K-JPG.zip` (11003149 B), retrieved 2026-12-14 | `4b63495f459db8481f4d5144e4e9069345c81cf898cc71f2216f5dd3bb344469` | CC0-1.0 |
+
+| Asset | Licence | Source | Changes | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `assets/replay/materials/grass004/grass004-color-1k.ktx` | CC0-1.0 | `ambientcg-grass004-1k` | the colour map as BC1 with its mip levels, 1,024 px (699172 B) | `e5e4b2dc22631b86d4b52a3ca72d8bb6acfcc80f9710e1626f4f43a285504e46` |
+| `assets/replay/materials/grass004/grass004-normal-1k.ktx` | CC0-1.0 | `ambientcg-grass004-1k` | the OpenGL normal map as BC3 (x in alpha, y in green) with its mip levels, 1,024 px (1398236 B) | `6745f9d02cd9fb7ddf2f6ffa79b2d82e6e574cc0d7a2bd503ba5b98d64337c2a` |
+| `assets/replay/materials/grass004/grass004-orm-1k.ktx` | CC0-1.0 | `ambientcg-grass004-1k` | the ambient occlusion (red) and the roughness (green) as BC1 with their mip levels, 1,024 px (699172 B) | `9130333b0f32c57739ddbcd9a464a44acc0251bb990fa98f67c652c41b6d8a0d` |
 
 ## Application icon
 

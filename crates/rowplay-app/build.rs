@@ -2323,6 +2323,7 @@ fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) 
     let mut entries = Vec::new();
     for (dir, alias_prefix) in [
         (replay.join("environments"), "environments"),
+        (replay.join("materials"), "materials"),
         (replay.join("venues").join("procedural"), "procedural"),
         (replay.join("authored"), "authored"),
     ] {

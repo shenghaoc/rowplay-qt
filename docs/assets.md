@@ -8,6 +8,8 @@ Related documents:
   and the contract of each source file.
 - ADR 0016 gives the art direction and the source rule. ADR 0002 and
   ADR 0021 give the licences. ADR 0011 gives the storage decision.
+- ADR 0028 permits CC0 assets from Poly Haven and ambientCG, and gives the
+  format of the material maps.
 
 ## Asset groups
 
@@ -17,9 +19,11 @@ Related documents:
 | `rowplay-rigs-v3.glb` | The equipment rigs, 29,292 triangles, no textures | Vendored |
 | `venues/` | 8 baked venues (the SkiErg and the BikeErg, four tiers), each a GLB with a contract JSON, and two procedural PNG maps. The rower has none: `authored/` draws its whole scene. | Vendored |
 | `environments/` | 6 material sets, each with a diffuse, a normal and a roughness JPEG of 512 px | Vendored |
+| `materials/` | The CC0 material sets, each with a colour, a normal and an occlusion-roughness-metalness KTX map | Made by `cargo xtask assets materials` from pinned downloads |
 
 `assets/replay/venues/README.md` and `assets/replay/environments/README.md`
-describe the vendored groups. The remaining sections describe `authored/`.
+describe the vendored groups. `assets/replay/materials/README.md` describes
+the CC0 material sets. The remaining sections describe `authored/`.
 
 ## Authored assets
 
@@ -320,7 +324,12 @@ The same test file also holds these facts:
 
 - Each file has one row in `ASSET_PROVENANCE.md`. The test fails for a file
   without a row and for a row without a file.
-- Do not use a downloaded texture.
+- A downloaded model, texture or HDRI comes only from Poly Haven or
+  ambientCG, as a pinned source of `assets/cc0-sources.json` (ADR 0028).
+  The source file stays out of the repository. The one other downloaded
+  source is the reviewed Human Base Meshes snapshot, the base of the
+  athlete (ADR 0021). The repository keeps it as
+  `authored/sources/rowplay-human-base-male-v1.4.1.blend`.
 - Do not show a brand: no shape of a manufacturer, no logo, no sponsor
   board and no club colours. The flags and the finish board are plain.
 

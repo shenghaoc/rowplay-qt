@@ -438,7 +438,7 @@ three times: the athlete, the ghost and the reflection in the water.
   a material with `cullMode: Material.FrontFaceCulling`.
 - A shaded `CustomMaterial` gets the vertex colours only if its shader
   names `VAR_COLOR`. Qt then multiplies them into `BASE_COLOR`. Name
-  `VAR_COLOR` one time only (`rowing-land.frag`).
+  `VAR_COLOR` one time only (`map-surface.frag`).
 - `PrincipledMaterial` names: `baseColorMap`, `normalStrength` (a float),
   `Model.receivesShadows`. A `Texture` must set `tilingModeHorizontal` and
   `tilingModeVertical` to repeat. No UV transform exists.

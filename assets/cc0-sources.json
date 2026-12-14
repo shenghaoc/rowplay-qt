@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "id": "ambientcg-grass004-1k",
+      "site": "ambientcg.com",
+      "asset": "Grass004",
+      "page": "https://ambientcg.com/a/Grass004",
+      "url": "https://ambientcg.com/get?file=Grass004_1K-JPG.zip",
+      "file": "Grass004_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 11003149,
+      "sha256": "4b63495f459db8481f4d5144e4e9069345c81cf898cc71f2216f5dd3bb344469"
+    }
+  ]
+}
