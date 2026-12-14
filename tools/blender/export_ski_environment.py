@@ -6,7 +6,8 @@ This script models nothing. `validate` compares the source with its contract.
 Then the script writes `ski-environment.glb`: the terrain (the foothills and
 the range beyond the trees) and the snowdrifts at the course, one mesh of
 each for each quality tier, with vertex colours and no materials
-(`SkiEnvironment.qml` declares the material).
+(`SkiEnvironment.qml` declares the materials), and `ski-bough.png`, the
+image of the boughs of the conifers.
 
 The collection `rowplay-ski-environment` holds one collection `ski-<tier>`
 for each tier, with the meshes `environment:ski:terrain-<tier>` and
@@ -14,7 +15,11 @@ for each tier, with the meshes `environment:ski:terrain-<tier>` and
 export are those of `export_environment.py`.
 
 `ski-tree-variants` holds the conifer variants, and `ski-forest-<tier>`
-holds the trees that the tier adds, as linked duplicates of a variant. The
+holds the trees that the tier adds, as linked duplicates of a variant. A
+variant is a trunk and bough cards with the UV map `UVMap` on the image
+`ski-bough` of the file. `ski-bough-source` holds the boughs that the image
+shows: twigs of the Poly Haven model `fir_tree_01` (CC0) with snow on them
+(`ski-environment.md` gives the steps). The
 script writes the variants to the GLB and the trees to
 `instances/ski-forest-<variant>.xml`. `validate_forest` examines each tree
 on the terrain triangles of the exported GLB (`exported_grounds`), not on
@@ -46,6 +51,7 @@ from export_environment import (TIERS, ContractError, _above_within, _check_grou
                                 export, instance_entry)
 
 PARTS = ("terrain", "drifts")
+BOUGH = "ski-bough"
 VARIANTS = ("spruce", "fir", "young-spruce")
 PREFIX = "environment:ski:"
 
@@ -53,9 +59,11 @@ PREFIX = "environment:ski:"
 BUDGET = {
     "terrain": {"low": 1_200, "medium": 3_200, "high": 7_000, "ultra": 12_000},
     "drifts": {"low": 500, "medium": 1_200, "high": 2_400, "ultra": 4_000},
-    "variant": 400,
+    "variant": 600,
     "instances": {"low": 60, "medium": 140, "high": 220, "ultra": 300},
-    "drawn": {"low": 15_000, "medium": 35_000, "high": 55_000, "ultra": 75_000},
+    "drawn": {"low": 30_000, "medium": 70_000, "high": 110_000, "ultra": 150_000},
+    # The image of the boughs: its side in texels and its file in bytes.
+    "bough": {"side": 1024, "bytes": 1_048_576},
 }
 # The drifts lie in this band outside the snow edge of the course, in metres.
 DRIFT_BAND = 6.0
@@ -285,6 +293,9 @@ def validate_variants(problems):
     for name, obj in variants.items():
         _check_mesh(obj, problems)
         if obj.type == "MESH":
+            if [layer.name for layer in obj.data.uv_layers] != ["UVMap"]:
+                problems.append(f"{name} has the UV maps {[layer.name for layer in obj.data.uv_layers]}, "
+                                "expected ['UVMap']")
             triangles[name] = _triangles(obj)
             if triangles[name] > BUDGET["variant"]:
                 problems.append(f"{name}: {triangles[name]} triangles over its budget of {BUDGET['variant']}")
@@ -413,10 +424,35 @@ def validate(course):
                     problems.append(f"{name} spans {min(radii):.2f}-{max(radii):.2f} m, outside the band of "
                                     f"{DRIFT_BAND} m at the snow edge ({snow_edge} m)")
     variants = validate_variants(problems)
+    bough = bpy.data.images.get(BOUGH)
+    side = BUDGET["bough"]["side"]
+    if bough is None or tuple(bough.size) != (side, side) or bough.channels != 4:
+        problems.append(f"no image {BOUGH!r} of {side} x {side} texels with alpha")
     if problems:
         raise ContractError("ski environment: " + "; ".join(problems))
     return {"meshes": meshes, "triangles": {**triangles, **variants["triangles"]},
             "variants": variants["variants"]}
+
+
+def write_bough(path):
+    """Writes the image of the boughs as 8-bit PNG with straight alpha.
+    Returns its size in bytes."""
+    source = bpy.data.images[BOUGH]
+    side = source.size[0]
+    pixels = [0.0] * (side * side * 4)
+    source.pixels.foreach_get(pixels)
+    image = bpy.data.images.new(path.stem + "-export", side, side, alpha=True)
+    image.alpha_mode = "STRAIGHT"
+    # Full 8-bit steps, thus Blender writes the stored values.
+    image.pixels.foreach_set([round(min(1.0, max(0.0, v)) * 255.0) / 255.0 for v in pixels])
+    image.filepath_raw = str(path)
+    image.file_format = "PNG"
+    image.save()
+    bpy.data.images.remove(image)
+    size = path.stat().st_size
+    if size > BUDGET["bough"]["bytes"]:
+        raise ContractError(f"{path.name}: {size} bytes over {BUDGET['bough']['bytes']}")
+    return size
 
 
 def build(source, output, course):
@@ -431,9 +467,11 @@ def build(source, output, course):
     # the output only if the forest passes.
     with tempfile.TemporaryDirectory() as staging:
         glb = Path(staging) / "ski-environment.glb"
-        export(glb, [*plan["meshes"].values(), *plan["variants"].values()])
+        # The terrain and the drifts have no UV map, thus only the variants get TEXCOORD_0.
+        export(glb, [*plan["meshes"].values(), *plan["variants"].values()], texcoords=True)
         forest = validate_forest(assets, output, course, plan["variants"], plan["triangles"], exported_grounds(glb))
         shutil.copyfile(glb, output / "ski-environment.glb")
+    bough = write_bough(output / f"{BOUGH}.png")
     tables = output / "instances"
     tables.mkdir(exist_ok=True)
     for variant in VARIANTS:
@@ -448,6 +486,7 @@ def build(source, output, course):
         "instances": forest["counts"],
         "shown": forest["shown"],
         "drawnTriangles": forest["drawn"],
+        "boughBytes": bough,
         "budget": BUDGET,
         "course": course,
     }

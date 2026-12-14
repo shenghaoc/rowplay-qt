@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick3D
 import RowPlay
@@ -12,10 +13,25 @@ Node {
     readonly property int level: Math.max(0, Math.min(3, tier))
     readonly property string tierName: ["low", "medium", "high", "ultra"][level]
 
-    // The paint is in rowplay_core::replay::theme (SnowPalette). The course
-    // has flat colour at each tier.
-    PrincipledMaterial { id: snow; baseColor: Replay.snowColors.snow; roughness: 0.94; metalness: 0.01 }
-    PrincipledMaterial { id: packed; baseColor: Replay.snowColors.packed; roughness: 0.94; metalness: 0.01 }
+    // The paint is in rowplay_core::replay::theme (SnowPalette). From Medium
+    // up, the groomed snow has the fine grain of ambientCG Snow005 and the
+    // ridges of the groomer.
+    component Groomed: MapMaterial {
+        set: "snow005"
+        maps: course.level >= 1
+        tileSize: 1.5
+        occlusion: 0.0
+        roughFloor: 0.0
+        dryRoughness: 0.94
+        drySpecular: 1.0
+        nearDistance: 10
+        farDistance: 60
+        farDetail: 0.2
+        ridgeSpacing: 0.06
+    }
+    Groomed { id: snow; tint: Replay.snowColors.snow; bump: 0.45; ridge: maps ? 0.35 : 0.0 }
+    // A ski lane is pressed flat.
+    Groomed { id: packed; tint: Replay.snowColors.packed; bump: 0.2 }
     PrincipledMaterial { id: groove; baseColor: Replay.snowColors.groove; roughness: 0.96; metalness: 0.01 }
     PrincipledMaterial { id: edge; baseColor: Replay.snowColors.edge; roughness: 0.52; metalness: 0.04 }
 

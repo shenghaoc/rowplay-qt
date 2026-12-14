@@ -73,7 +73,12 @@ enum Part {
     /// Download the pinned CC0 sources into .cache/cc0/ and compare each SHA-256.
     Fetch,
     /// Make assets/replay/materials/ from the fetched sources.
-    Materials,
+    Materials {
+        /// Make only this set, for example `snow005`. Without it, the task
+        /// makes each set.
+        #[arg(long)]
+        set: Option<String>,
+    },
 }
 
 /// One pinned source of `assets/cc0-sources.json`.
@@ -112,34 +117,58 @@ struct MaterialSet {
     name: &'static str,
     /// The `id` of the source archive.
     source: &'static str,
-    /// The entries of the archive: colour, OpenGL normal, roughness and
-    /// ambient occlusion.
-    color: &'static str,
-    normal: &'static str,
-    roughness: &'static str,
-    occlusion: &'static str,
+    /// The prefix of the entries of the archive. The entries are
+    /// `<prefix>_Color.jpg`, `_NormalGL.jpg`, `_Roughness.jpg`,
+    /// `_AmbientOcclusion.jpg` and `_Metalness.jpg`.
+    prefix: &'static str,
+    /// The archive has an ambient occlusion map. Without one, the
+    /// occlusion is 1.
+    occlusion: bool,
+    /// The archive has a metalness map. Without one, the metalness is 0.
+    metalness: bool,
+    /// Write the colour map. A surface that keeps its own colour does not
+    /// use it.
+    color_map: bool,
     /// The edge of the maps in pixels, and its name in a file name.
     size: u32,
     label: &'static str,
 }
 
-const SETS: [MaterialSet; 1] = [MaterialSet {
-    name: "grass004",
-    source: "ambientcg-grass004-1k",
-    color: "Grass004_1K-JPG_Color.jpg",
-    normal: "Grass004_1K-JPG_NormalGL.jpg",
-    roughness: "Grass004_1K-JPG_Roughness.jpg",
-    occlusion: "Grass004_1K-JPG_AmbientOcclusion.jpg",
-    size: 1024,
-    label: "1k",
-}];
+impl MaterialSet {
+    const fn new(name: &'static str, source: &'static str, prefix: &'static str) -> Self {
+        Self {
+            name,
+            source,
+            prefix,
+            occlusion: true,
+            metalness: false,
+            color_map: true,
+            size: 1024,
+            label: "1k",
+        }
+    }
+}
+
+const SETS: [MaterialSet; 3] = [
+    MaterialSet::new("grass004", "ambientcg-grass004-1k", "Grass004_1K-JPG"),
+    // The snow keeps the colours of the scheme.
+    MaterialSet {
+        color_map: false,
+        ..MaterialSet::new("snow010a", "ambientcg-snow010a-1k", "Snow010A_1K-JPG")
+    },
+    MaterialSet {
+        color_map: false,
+        occlusion: false,
+        ..MaterialSet::new("snow005", "ambientcg-snow005-1k", "Snow005_1K-JPG")
+    },
+];
 
 pub(crate) fn run(args: &Args) -> Result<ExitCode> {
     let root = repo_root();
     let sources = read_sources(&root)?;
     match args.part {
         Part::Fetch => fetch(&root, &sources)?,
-        Part::Materials => materials(&root, &sources)?,
+        Part::Materials { ref set } => materials(&root, &sources, set.as_deref())?,
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -326,8 +355,16 @@ fn cached(root: &Path, sources: &[Source], id: &str) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn materials(root: &Path, sources: &[Source]) -> Result<()> {
-    for set in &SETS {
+fn materials(root: &Path, sources: &[Source], only: Option<&str>) -> Result<()> {
+    if let Some(name) = only
+        && !SETS.iter().any(|set| set.name == name)
+    {
+        return Err(format!("{name} is not a material set").into());
+    }
+    for set in SETS
+        .iter()
+        .filter(|set| only.is_none_or(|name| set.name == name))
+    {
         let archive = cached(root, sources, set.source)?;
         let mut archive = zip::ZipArchive::new(Cursor::new(archive))?;
         let mut entry = |name: &str| -> Result<image::DynamicImage> {
@@ -339,10 +376,21 @@ fn materials(root: &Path, sources: &[Source]) -> Result<()> {
             }
             Ok(map)
         };
-        let color = entry(set.color)?.to_rgb8();
-        let normal = entry(set.normal)?.to_rgb8();
-        let roughness = entry(set.roughness)?.to_luma8();
-        let occlusion = entry(set.occlusion)?.to_luma8();
+        let mut map = |kind: &str| entry(&format!("{}_{kind}.jpg", set.prefix));
+        let color = map("Color")?.to_rgb8();
+        let normal = map("NormalGL")?.to_rgb8();
+        let roughness = map("Roughness")?.to_luma8();
+        let flat = |value: u8| GrayImage::from_pixel(set.size, set.size, image::Luma([value]));
+        let occlusion = if set.occlusion {
+            map("AmbientOcclusion")?.to_luma8()
+        } else {
+            flat(255)
+        };
+        let metalness = if set.metalness {
+            map("Metalness")?.to_luma8()
+        } else {
+            flat(0)
+        };
 
         // MapMaterial.qml divides the maps by these means, thus a map
         // changes the detail and not the brightness of the surface.
@@ -359,9 +407,15 @@ fn materials(root: &Path, sources: &[Source]) -> Result<()> {
         let maps = [
             ("color", ktx(Format::Bc1, &color_levels(&color))),
             ("normal", ktx(Format::Bc3, &normal_levels(&normal))),
-            ("orm", ktx(Format::Bc1, &orm_levels(&occlusion, &roughness))),
+            (
+                "orm",
+                ktx(Format::Bc1, &orm_levels(&occlusion, &roughness, &metalness)),
+            ),
         ];
         for (map, bytes) in maps {
+            if map == "color" && !set.color_map {
+                continue;
+            }
             let name = format!("{}-{map}-{}.ktx", set.name, set.label);
             std::fs::write(dir.join(&name), &bytes).map_err(|e| format!("{name}: {e}"))?;
             println!(
@@ -478,15 +532,16 @@ fn normal_levels(normal: &RgbImage) -> Vec<Level> {
 }
 
 /// Occlusion in red, roughness in green and no metal in blue.
-fn orm_levels(occlusion: &GrayImage, roughness: &GrayImage) -> Vec<Level> {
+fn orm_levels(occlusion: &GrayImage, roughness: &GrayImage, metalness: &GrayImage) -> Vec<Level> {
     let values = occlusion
         .pixels()
         .zip(roughness.pixels())
-        .map(|(o, r)| [f32::from(o.0[0]), f32::from(r.0[0]), 0.0])
+        .zip(metalness.pixels())
+        .map(|((o, r), m)| [f32::from(o.0[0]), f32::from(r.0[0]), f32::from(m.0[0])])
         .collect();
     levels(occlusion.width(), values, |texel| {
-        let [o, r, _] = texel.map(|c| c.round() as u8);
-        [o, r, 0, 255]
+        let [o, r, m] = texel.map(|c| c.round() as u8);
+        [o, r, m, 255]
     })
 }
 

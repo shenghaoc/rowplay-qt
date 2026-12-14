@@ -667,8 +667,11 @@ fn the_skin_holds_its_shape_at_every_phase() {
 /// The shoulder key comes from a rower finish on a different rig. On the
 /// floating hull, the arm at the finish has 0.410 of the key. A new
 /// key is a change to the `.blend` of the athlete (tracked in #259).
+///
+/// The elbow key comes from the SkiErg on a different pole grip. On the
+/// drawn grip, the arm at that step has 0.99997 of the key.
 const KEYS: [(Hinge, Sport, [u32; 2], Option<f64>); 4] = [
-    (Hinge::Elbow, Sport::Skierg, [310, 310], None),
+    (Hinge::Elbow, Sport::Skierg, [310, 310], Some(0.99997)),
     (Hinge::Knee, Sport::Rower, [0, 0], None),
     (Hinge::Wrist, Sport::Bike, [490, 1510], None),
     (Hinge::Shoulder, Sport::Rower, [760, 760], Some(0.40953)),

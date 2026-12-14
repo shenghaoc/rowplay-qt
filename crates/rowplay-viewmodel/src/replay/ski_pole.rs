@@ -1,22 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The authored SkiErg pole, `assets/replay/authored/ski-pole.glb`.
+//! The authored SkiErg pole and ski, `assets/replay/authored/ski-pole.glb`.
 //!
-//! The file replaces the three pole leaves of the V3 pack. Each leaf has
-//! its final size in the frame of its placement:
+//! The file has the three leaves of the pole and the ski template. Each
+//! leaf has its final size in the frame of its placement:
 //!
-//! - Shaft and grip: origin at the centre of the hand channel, +z down the
-//!   shaft (`equipment::pole_visual_rotation`).
+//! - Shaft and grip: origin at the centre of the hand, +z down the shaft
+//!   (`equipment::pole_visual_rotation`). The strap is a part of the grip.
 //! - Basket: the same origin, -y down the shaft (`equipment::pole_rotation`).
 //!
-//! [`validate_ski_pole`] is the build-time gate. The leaves must equal the
-//! V3 leaves in name, role and slot. The tip must be at [`POLE_LENGTH`],
-//! the strap top at [`POLE_STRAP_BELOW_GRIP_CENTRE`] (thus
-//! [`POLE_FIS_LENGTH`] from the tip) and the basket rim
-//! [`POLE_BASKET_RISE`] above the tip.
+//! The ski is the template [`SKI_TEMPLATE`]: its base is on y = 0 and +z is
+//! to its tip.
+//!
+//! [`validate_ski_pole`] is the build-time gate. The leaves must have the
+//! names, the roles and the slots of the scene. The tip must be at
+//! [`POLE_LENGTH`], the strap attachment [`POLE_STRAP_ABOVE_GRIP_CENTRE`]
+//! above the hand (thus [`POLE_FIS_LENGTH`] from the tip) and the basket
+//! rim [`POLE_BASKET_RISE`] above the tip. The ski must have
+//! [`SKI_LENGTH`] and [`SKI_WIDTH`].
 
 use glam::DVec3;
 use rowplay_core::replay::ski_equipment::{
-    POLE_BASKET_RISE, POLE_FIS_LENGTH, POLE_LENGTH, POLE_STRAP_BELOW_GRIP_CENTRE,
+    POLE_BASKET_RISE, POLE_FIS_LENGTH, POLE_LENGTH, POLE_STRAP_ABOVE_GRIP_CENTRE, SKI_LENGTH,
+    SKI_WIDTH,
 };
 
 use super::glb::{
@@ -32,7 +37,15 @@ pub(crate) const SKI_POLE_LEAVES: [&str; 3] = [
     "equipment:ski:pole-basket",
 ];
 
-/// The triangle budget for one pole.
+/// The template of the ski.
+pub(crate) const SKI_TEMPLATE: &str = "equipment:ski:ski-assembly";
+/// The parts of the ski body, which give its length and its width.
+const SKI_BODY: [&str; 2] = [
+    "equipment:ski:ski-assembly:base",
+    "equipment:ski:ski-assembly:top-deck",
+];
+
+/// The triangle budget for one pole and one ski.
 pub(crate) const SKI_POLE_TRIANGLE_BUDGET: u64 = 2_000;
 
 /// The tolerance between the pole and the solver constants (m). It is much
@@ -55,7 +68,8 @@ pub struct SkiPole {
 pub struct PoleMeasure {
     /// The tip of the shaft.
     pub tip: f64,
-    /// The top of the strap ring ([`strap_top`]).
+    /// The highest attachment of the strap ([`strap_top`]). It is above
+    /// the hand, thus it is negative.
     pub strap_top: f64,
     /// The mid-plane of the basket rim.
     pub basket_rim: f64,
@@ -63,13 +77,14 @@ pub struct PoleMeasure {
     pub farthest: f64,
 }
 
-/// Returns the top of the strap ring of a grip (m down the shaft).
+/// Returns the highest attachment of the strap of a grip (m down the
+/// shaft, thus negative above the hand).
 ///
-/// The strap ring is the one connected part below the channel centre that
-/// goes around the axis and does not touch it.
+/// The strap is the one connected part of the grip that goes more than
+/// 30 mm from the axis.
 ///
 /// # Errors
-/// [`AssetError::Geometry`] unless the grip has exactly one such ring.
+/// [`AssetError::Geometry`] unless the grip has exactly one such part.
 pub fn strap_top(grip: &MeshTriangles) -> Result<f64, AssetError> {
     let count = grip.positions.len();
     let mut parent: Vec<usize> = (0..count).collect();
@@ -92,25 +107,16 @@ pub fn strap_top(grip: &MeshTriangles) -> Result<f64, AssetError> {
         let part = root(&mut parent, at);
         parts.entry(part).or_default().push(position);
     }
-    let rings: Vec<f64> = parts
+    let straps: Vec<f64> = parts
         .values()
-        .filter(|points| {
-            let off_axis = points
-                .iter()
-                .map(|p| p[0].hypot(p[1]))
-                .fold(f64::INFINITY, f64::min);
-            off_axis > 0.005 && points.iter().all(|p| p[2] > 0.0)
-        })
+        .filter(|points| points.iter().any(|p| p[0].hypot(p[1]) > 0.03))
         .map(|points| points.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min))
         .collect();
-    match rings[..] {
+    match straps[..] {
         [top] => Ok(top),
         _ => Err(AssetError::Geometry {
             node: SKI_POLE_LEAVES[1].to_owned(),
-            reason: format!(
-                "the grip has {} rings below the channel centre, not one strap ring",
-                rings.len()
-            ),
+            reason: format!("the grip has {} straps, not one", straps.len()),
         }),
     }
 }
@@ -163,7 +169,12 @@ pub fn validate_ski_pole(bytes: &[u8], base: &V3Library) -> Result<SkiPole, Asse
     validate_accessors(&glb, &nodes)?;
     let mut triangles = [0; 3];
     let mut roles = Vec::new();
+    let mut ski_triangles = 0;
     for node in nodes.iter().filter(|node| node.mesh.is_some()) {
+        if extra_str(node, "replayAssetTemplateSlot") == Some(SKI_TEMPLATE) {
+            ski_triangles += mesh_triangles(&glb, node.mesh.expect("a mesh node"), &node.name)?;
+            continue;
+        }
         let slot = extra_str(node, "replayAssetSlot").unwrap_or_default();
         let Some(at) = SKI_POLE_LEAVES.iter().position(|&leaf| leaf == slot) else {
             return Err(AssetError::Hierarchy(format!(
@@ -209,7 +220,7 @@ pub fn validate_ski_pole(bytes: &[u8], base: &V3Library) -> Result<SkiPole, Asse
             "the pole's leaves drift from the V3 pack's: {actual:?}, expected {expected:?}"
         )));
     }
-    let total: u64 = triangles.iter().sum();
+    let total: u64 = triangles.iter().sum::<u64>() + ski_triangles;
     if total > SKI_POLE_TRIANGLE_BUDGET {
         return Err(AssetError::Geometry {
             node: "ski pole".to_owned(),
@@ -219,11 +230,44 @@ pub fn validate_ski_pole(bytes: &[u8], base: &V3Library) -> Result<SkiPole, Asse
 
     let measured = measure_pole(bytes)?;
     agree_with_solver(&measured)?;
+    agree_with_ski(bytes)?;
     Ok(SkiPole {
         byte_length: bytes.len(),
         triangles,
         measured,
     })
+}
+
+/// Compares the drawn ski with [`SKI_LENGTH`] and [`SKI_WIDTH`]. The base
+/// must be on y = 0.
+fn agree_with_ski(bytes: &[u8]) -> Result<(), AssetError> {
+    let mut points = Vec::new();
+    for part in SKI_BODY {
+        points.extend(node_triangles(bytes, part)?.positions);
+    }
+    let span = |axis: usize| {
+        let low = points.iter().map(|p| p[axis]).fold(f64::INFINITY, f64::min);
+        let high = points
+            .iter()
+            .map(|p| p[axis])
+            .fold(f64::NEG_INFINITY, f64::max);
+        (low, high)
+    };
+    let (length, width, base) = (span(2), span(0), span(1).0);
+    let checks = [
+        ("length", length.1 - length.0, SKI_LENGTH),
+        ("width", width.1 - width.0, SKI_WIDTH[1]),
+        ("base height", base, 0.0),
+    ];
+    for (what, drawn, contract) in checks {
+        if !drawn.is_finite() || (drawn - contract).abs() >= 1e-4 {
+            return Err(AssetError::Geometry {
+                node: SKI_TEMPLATE.to_owned(),
+                reason: format!("the {what} of the ski is {drawn} m, not {contract} m"),
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Compares the measurements with the solver to [`SKI_POLE_AGREEMENT`].
@@ -233,9 +277,9 @@ fn agree_with_solver(measured: &PoleMeasure) -> Result<(), AssetError> {
     let checks = [
         ("the tip", measured.tip, POLE_LENGTH),
         (
-            "the strap ring's top",
+            "the strap attachment",
             measured.strap_top,
-            POLE_STRAP_BELOW_GRIP_CENTRE,
+            -POLE_STRAP_ABOVE_GRIP_CENTRE,
         ),
         (
             "the basket's rim",
@@ -286,10 +330,10 @@ mod tests {
         let base = validate_v3(&asset("rowplay-rigs-v3.glb")).expect("V3 pack");
         let pole = validate_ski_pole(&asset("authored/ski-pole.glb"), &base).expect("the pole");
         let m = pole.measured;
-        // 1.557 m from tip to strap (83 % of 1.876 m) plus 7.53 mm from the
-        // strap to the channel centre.
+        // 1.595 m from tip to strap (85 % of 1.876 m) less 30 mm from the
+        // strap to the centre of the hand.
         assert!((m.tip - 1.564_610_722).abs() < 1e-6, "{m:?}");
-        assert!((m.tip - m.strap_top - 0.83 * 1.875_996_112_823).abs() < 1e-6);
+        assert!((m.tip - m.strap_top - 0.85 * 1.875_996_112_823).abs() < 1e-6);
         assert!((m.tip - m.basket_rim - 0.026).abs() < 1e-6, "{m:?}");
         assert!(m.farthest <= m.tip + 1e-6, "{m:?}");
         assert!(pole.triangles.iter().sum::<u64>() <= SKI_POLE_TRIANGLE_BUDGET);

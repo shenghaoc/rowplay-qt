@@ -9,19 +9,29 @@ import RowPlay.ReplayAssets
 // ski-environment.blend, one of each part for each tier, and generates
 // SkiForestScene from the conifer variants, their instance tables and the
 // cards of the ridges. The vendored venue has no hills, no snowbanks and
-// no trees. Vertex colours give the albedo, and the material colour is the
-// tint of the scheme.
+// no trees. Vertex colours give the albedo of the land, and the material
+// colour is the tint of the scheme.
 Node {
     id: environment
     required property int tier
     readonly property string tierName: ["low", "medium", "high", "ultra"][Math.max(0, Math.min(3, tier))]
     readonly property string meshes: "qrc:/qt/qml/RowPlay/ReplayAssets/ski-environment/meshes/environment_ski_"
 
-    PrincipledMaterial {
+    // Snow that no machine touched: ambientCG Snow010A, from Medium up.
+    MapMaterial {
         id: land
-        baseColor: Replay.snowColors.land
-        vertexColorsEnabled: true
-        roughness: 0.95
+        set: "snow010a"
+        maps: environment.tier >= 1
+        tint: Replay.snowColors.land
+        tileSize: 3.0
+        occlusion: 0.8
+        occlusionMean: 0.9618
+        bump: 0.8
+        roughFloor: 0.0
+        drySpecular: 1.0
+        nearDistance: 15
+        farDistance: 80
+        farDetail: 0.25
     }
 
     Model {
@@ -41,10 +51,24 @@ Node {
         receivesShadows: true
     }
 
+    // A conifer is a trunk and bough cards. ski-bough.png shows the boughs
+    // (twigs of the Poly Haven model fir_tree_01, with snow) and the bark.
+    // A card shows the two sides. The vertex colours shade the crown from
+    // the trunk to the tips.
     PrincipledMaterial {
         id: treeMaterial
         baseColor: Replay.snowColors.land
+        baseColorMap: Texture {
+            source: "qrc:/qt/qml/RowPlay/Environments/authored/ski-bough.png"
+            generateMipmaps: true
+            mipFilter: Texture.Linear
+            tilingModeHorizontal: Texture.ClampToEdge
+            tilingModeVertical: Texture.ClampToEdge
+        }
         vertexColorsEnabled: true
+        alphaMode: PrincipledMaterial.Mask
+        alphaCutoff: 0.4
+        cullMode: Material.NoCulling
         roughness: 0.9
         specularAmount: 0.2
     }

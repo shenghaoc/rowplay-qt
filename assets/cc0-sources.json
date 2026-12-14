@@ -11,6 +11,66 @@
       "licence": "CC0-1.0",
       "bytes": 11003149,
       "sha256": "4b63495f459db8481f4d5144e4e9069345c81cf898cc71f2216f5dd3bb344469"
+    },
+    {
+      "id": "ambientcg-snow010a-1k",
+      "site": "ambientcg.com",
+      "asset": "Snow010A",
+      "page": "https://ambientcg.com/a/Snow010A",
+      "url": "https://ambientcg.com/get?file=Snow010A_1K-JPG.zip",
+      "file": "Snow010A_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 6581401,
+      "sha256": "06852017cc69c885b4ee375f4dc8cf16184456b7f6f02de821fb7d2f3cbe8768"
+    },
+    {
+      "id": "ambientcg-snow005-1k",
+      "site": "ambientcg.com",
+      "asset": "Snow005",
+      "page": "https://ambientcg.com/a/Snow005",
+      "url": "https://ambientcg.com/get?file=Snow005_1K-JPG.zip",
+      "file": "Snow005_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 7239557,
+      "sha256": "ebf266890e826d40a14c929a14233327acd8145138232049d9bf2348ff94108a"
+    },
+    {
+      "id": "polyhaven-fir-tree-01-bark-diff-1k",
+      "site": "polyhaven.com",
+      "asset": "fir_tree_01",
+      "page": "https://polyhaven.com/a/fir_tree_01",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fir_tree_01/fir_tree_01_bark_diff_1k.png",
+      "file": "fir_tree_01_bark_diff_1k.png",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 5652976,
+      "sha256": "508ca0a40d118beec98e8375b4611e8a16123eec94b5d2b4870617cf4d24e6fa"
+    },
+    {
+      "id": "polyhaven-fir-tree-01-twig-alpha-1k",
+      "site": "polyhaven.com",
+      "asset": "fir_tree_01",
+      "page": "https://polyhaven.com/a/fir_tree_01",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fir_tree_01/fir_tree_01_twig_alpha_1k.png",
+      "file": "fir_tree_01_twig_alpha_1k.png",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 371026,
+      "sha256": "3f399629337e7ac3af27a01b08ffb9c0d60224a9dd374a1427761a5c2eea9d6e"
+    },
+    {
+      "id": "polyhaven-fir-tree-01-twig-diff-1k",
+      "site": "polyhaven.com",
+      "asset": "fir_tree_01",
+      "page": "https://polyhaven.com/a/fir_tree_01",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fir_tree_01/fir_tree_01_twig_diff_1k.png",
+      "file": "fir_tree_01_twig_diff_1k.png",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 3411459,
+      "sha256": "76f6d0c0044d76bac08fbbd3d2ac1c9b66bb046de7d0b1a22aa9b319308f3833"
     }
   ]
 }

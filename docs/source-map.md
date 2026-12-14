@@ -167,7 +167,7 @@ equivalent.
 | `assets/replay/authored/rowplay-athlete.glb`, `tools/blender/export_athlete.py` | bone names and hierarchy only | — | CC0 base mesh (ADR 0021). |
 | `tools/blender/skierg_stroke.py` | `SKI_HEAD_GAZE_COUNTER_TILT` only | — | Published double poling data. |
 | `assets/replay/authored/rowing-shell.glb`, `tools/blender/shell.py` | V3 names and roles, `rowRig.ts` grip | — | |
-| `assets/replay/authored/ski-pole.glb`, `tools/blender/ski_pole.py` | V3 pole leaves, `renderer3dSkiAvatar.ts` fit | — | |
+| `assets/replay/authored/ski-pole.glb`, `ski-equipment.blend` | — | — | Our model. The node names are those of the V3 pack. |
 | `qml/RowPlay/Replay/SkiSky.qml`, `qml/RowPlay/Replay/ski-sky.frag` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | SkiErg sky. The web has no clouds. |
 | `tools/blender/export_environment.py`, `tools/blender/export_dressing.py`, `tools/blender/impostors.py`, `tools/blender/water.py` | zones and angles of the venue builder | — | Rowing venue (ADR 0016). |
 | `tools/blender/export_ski_environment.py`, `qml/RowPlay/Replay/SkiEnvironment.qml` | sectors of the hills and the snowbanks of the venue builder, and the tree sites of its bake | — | SkiErg terrain, snowdrifts and conifer forest (ADR 0016). |
@@ -306,7 +306,7 @@ in the Rust column shows that the port follows Studio.
 | Grip surfaces | Cylinders of 23, 16 and 18 mm | — | Measured on the drawn grips (`GripSurfaces::measure`) | The application draws its own grips. |
 | SkiErg thumb | Opposed 1.75 rad | — | Derived, along the pole to the grip top | The web value points the thumb to the tip. The thumb seat is open. |
 | RowErg thumb | Opposed 0.3 rad | — | Derived, on the end face | The web value keeps the longer thumb off the end. |
-| SkiErg pole length | 1.37 m | — | 83 % of stature (`ski_equipment::POLE_LENGTH`) | FIS measure. Owner decision. |
+| SkiErg pole length | 1.37 m | — | 85 % of stature to the strap (`ski_equipment::POLE_LENGTH`) | FIS measure. Owner decision. |
 | SkiErg pole mesh | V3 leaves, grip 0.042 m down | Y-long fit, 0.075 m | `ski-pole.glb`, `+Z`, the web fit | The leaves stay at the pole root, not scaled. |
 | Rowing shell and sculls | V3 open-U shell, spoon blade | Converted V3 | `rowing-shell.glb` with the V3 names and roles | ADR 0016. |
 | Rower rig | Span 1.76, grip 0.66 from the pin, leaf at 1.82 | Web numbers | Real single scull: `row_equipment::{OARLOCK, SCULL_INBOARD, SCULL_LENGTH, BLADE_OFFSET}`. `rower_oar_roll` keeps the web blade height. | Owner decision (ADR 0017). Published rig ranges. |
@@ -334,7 +334,7 @@ in the Rust column shows that the port follows Studio.
 | Frame | One property write for each channel | JSON `ReplayFrame` | One `Vec<f32>` of 241 floats | One bridge call for each frame. |
 | Light rig | Hemisphere, key, fills, rim | Sun and fill | Key light and the sky. BikeErg: an almost vertical key light from the roof, emissive lamps and skylights, and the hall probe. | The sky gives the ambient light (ADR 0004). In the BikeErg hall, a `ReflectionProbe` gives it from the lamps, the skylights and the surfaces of the hall (ADR 0016). |
 | Sky | Vertex colours changed in place | — | Rowing: `RowingSky.qml`. SkiErg: `SkiSky.qml`, with the sun in the direction of the key light. BikeErg: no sky. The background is the colour of the hall's haze, and `hallProbe` in `ReplayScene.qml` lights the hall. | ADR 0016. `ProceduralSkyTextureData` costs a prefilter on the CPU at each change. A `SkyMaterial` filters on the GPU. |
-| Fog | `THREE.Fog` from the venue contract (`fog`, `fogNear`, `fogFar`) | — | Qt depth `Fog` in the horizon colour of the sky. Rowing: 10 m to 700 m. SkiErg: 70 m to 220 m, at each tier. BikeErg: the contract's depths (72 m to 165 m) in a faint warm grey, at each tier. | ADR 0016. The SkiErg fog of the web (74 m to 205 m) has its own colour. The BikeErg fog of the contract is blue-grey; the hall's haze is warm grey. |
+| Fog | `THREE.Fog` from the venue contract (`fog`, `fogNear`, `fogFar`) | — | Qt depth `Fog` in the horizon colour of the sky. Rowing: 10 m to 700 m. SkiErg: 110 m to 1,100 m, at each tier, thus the summits show. BikeErg: the contract's depths (72 m to 165 m) in a faint warm grey, at each tier. | ADR 0016. The SkiErg fog of the web (74 m to 205 m) has its own colour. The BikeErg fog of the contract is blue-grey; the hall's haze is warm grey. |
 | Sun angles | — | — | Pinned f32 constants in `palette.rs` | `atan2f` differs by one ULP between platforms. |
 | Shadows | Orthographic envelopes, normal bias | — | Three cascades (two splits) to 60 m, bias 0.05, 32-bit map, PCF16 | Qt defaults assume a scene 100 times larger. |
 | Shadow roles | Flags on some meshes | — | `venue_caster_rank`, `venue_receives`, `venue_qml` (build.rs writes the roles into the generated QML) | A Qt `Model` casts and receives by default. |

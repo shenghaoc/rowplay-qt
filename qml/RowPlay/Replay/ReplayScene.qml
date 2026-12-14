@@ -345,20 +345,19 @@ Item {
                 depthEnabled: true
                 // Rowing: the haze starts at the boat. The far bank, 240 m to
                 // 300 m away, merges into the horizon.
-                // SkiErg: the haze starts beyond the far side of the course
-                // (the camera is at most approximately 70 m from it). The
-                // terrain, 62 m to 211 m from the camera, fades, and the snow
-                // merges into the horizon of the sky from approximately
-                // 220 m. The same at each tier.
+                // SkiErg: the haze starts beyond the forest at the course.
+                // The foothills, to 250 m, stay clear. The range, to 640 m
+                // from the centre, fades but does not merge into the sky.
+                // The same at each tier.
                 // BikeErg: the fog depths of the venue contract, a faint warm
                 // grey. The track is at most approximately 90 m from the
                 // camera, and the curve keeps it, the rider and the ghost
                 // clear. The far walls and the roof fade. The same at each
                 // tier.
-                depthNear: hall ? sceneView.bikeVenue.venueFogNear : ski ? 70 : 10
-                depthFar: hall ? sceneView.bikeVenue.venueFogFar : ski ? 220 : 700
+                depthNear: hall ? sceneView.bikeVenue.venueFogNear : ski ? 110 : 10
+                depthFar: hall ? sceneView.bikeVenue.venueFogFar : ski ? 1100 : 700
                 depthCurve: hall ? 1.5 : 0.6
-                density: hall ? 0.35 : ski ? 1.0 : 0.75
+                density: hall ? 0.35 : ski ? 0.8 : 0.75
                 color: hall ? Replay.hallHaze : ski ? Replay.skyColors.horizon : RowingStyle.fog
             }
         }
@@ -618,6 +617,16 @@ Item {
             baseColor: RowingStyle.blade
             roughness: 0.34
             clearcoatAmount: 0.4
+        }
+        // The top deck of a ski: the colours of its graphic (ski-equipment.md)
+        // multiply the paint of the athlete, thus the shoulders, the tip and
+        // the tail are dark lacquer.
+        PrincipledMaterial {
+            id: skiDeck
+            baseColor: Replay.livePaint
+            vertexColorsEnabled: true
+            metalness: 0.05
+            roughness: 0.3
         }
         // The left blade is the right blade reflected in its own z, because a
         // hatchet blade has a handedness. The reflection reverses the winding,
@@ -1760,8 +1769,8 @@ Item {
     }
 
     // The nodes of the V3 pack that the authored equipment replaces: the rowing
-    // templates and blade, and the three leaves of the pole.
-    readonly property var replacedByAuthored: /^equipment:(row:|ski:pole-)/
+    // templates and blade, the pole and the ski.
+    readonly property var replacedByAuthored: /^equipment:(row:|ski:)/
     property int materialsApplied: 0
     property int templatesPlaced: 0
     property int leavesHidden: 0
@@ -2045,6 +2054,8 @@ Item {
         if (meta !== undefined) {
             if (node.materials !== undefined && matMap[meta.role] !== undefined) {
                 node.materials = [matMap[meta.role]]
+                if (!materialMap && node.objectName === "equipment:ski:ski-assembly:top-deck")
+                    node.materials = [skiDeck]
                 if (!materialMap && node.objectName.indexOf("equipment:row:") === 0) {
                     let rowing = { "equipment-painted": rowingPaint,
                         "equipment-dark": rowingCarbon, "equipment-metal": rowingMetal,

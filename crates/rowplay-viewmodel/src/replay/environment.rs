@@ -133,7 +133,43 @@ pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
 pub fn validate_ski_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
     let names = ski_environment_meshes();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    validate_pack(bytes, SKI_ENVIRONMENT_PREFIX, &names, &ATTRIBUTES)
+    let pack = validate_pack(bytes, SKI_ENVIRONMENT_PREFIX, &names, &ATTRIBUTES)?;
+    // A conifer has bough cards: the image of the boughs is on its UV map.
+    let variants: Vec<&str> = SKI_ENVIRONMENT_VARIANTS.to_vec();
+    validate_pack_meshes(bytes, SKI_ENVIRONMENT_PREFIX, &variants, &["TEXCOORD_0"])?;
+    Ok(pack)
+}
+
+/// Examines the named meshes of a pack for attributes that only they have.
+fn validate_pack_meshes(
+    bytes: &[u8],
+    prefix: &str,
+    parts: &[&str],
+    attributes: &[&str],
+) -> Result<(), AssetError> {
+    let glb = read(bytes)?;
+    for mesh in glb.document.meshes() {
+        let name = mesh.name().unwrap_or_default();
+        if !parts
+            .iter()
+            .any(|part| name.strip_prefix(prefix) == Some(*part))
+        {
+            continue;
+        }
+        for primitive in mesh.primitives() {
+            if let Some(missing) = attributes.iter().find(|attribute| {
+                !primitive
+                    .attributes()
+                    .any(|(semantic, _)| semantic.to_string() == **attribute)
+            }) {
+                return Err(AssetError::Geometry {
+                    node: name.to_owned(),
+                    reason: format!("a primitive has no {missing}"),
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The validated cards of one sport.
@@ -471,7 +507,8 @@ mod tests {
         let accessors = vec![bounds.clone(), bounds.clone(), bounds, json!({"count": 3})];
         let mesh = |name: &String| {
             json!({"name": format!("{SKI_ENVIRONMENT_PREFIX}{name}"), "primitives": [{
-                "attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2}, "indices": 3,
+                "attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2, "TEXCOORD_0": 2},
+                "indices": 3,
             }]})
         };
         let pack = |held: &[String]| {

@@ -114,19 +114,22 @@ it must agree with.
 
 ## SkiErg pole
 
-`ski_pole.py` generates `ski-pole.glb` at the pole length of the solver,
-with the names and roles of the three pole leaves of the V3 rig pack.
+`ski_pole.py` exports `ski-pole.glb` from `ski-equipment.blend`: the three
+leaves of the pole and the ski. [ski-equipment.md](ski-equipment.md) gives
+the modelling steps.
 
-- The grip is the grip leaf of `rowplay-rigs-v3.glb`, with its strap ring.
+- The strap is a part of the grip leaf.
 - The shaft goes from the channel centre of the hand to the tip.
-- The basket plate is `POLE_BASKET_RISE` (26 mm) above the tip.
+- The edge of the basket is `POLE_BASKET_RISE` (26 mm) above the tip.
 - The origin of each leaf is the channel centre. Thus the scene draws each
   leaf at the pole root with no scale.
+- The ski is the template `equipment:ski:ski-assembly`. Its origin is on
+  its base, below the toe bar of the binding.
 
-`validate()` refuses an incorrect tip, strap top, basket or length. The
-length from the tip to the strap top is 83 % of the stature of the athlete,
-the FIS rule. `build.rs` examines the GLB again through
-`ski_pole::validate_ski_pole`.
+`validate()` refuses an incorrect tip, ski length or ski width. `build.rs`
+examines the GLB again through `ski_pole::validate_ski_pole`, which also
+measures the strap attachment: the length from the tip to it is 85 % of
+the stature of the athlete.
 
 ## Water
 
@@ -211,9 +214,11 @@ to that file.
 ## SkiErg environment
 
 `assets/replay/authored/ski-environment.blend` is the source.
-`export_ski_environment.py` validates it and writes `ski-environment.glb`
-and one instance table for each conifer variant,
-`instances/ski-forest-<variant>.xml`. The docstring of the script gives the
+[ski-environment.md](ski-environment.md) gives the modelling steps.
+`export_ski_environment.py` validates it and writes `ski-environment.glb`,
+the bough image `ski-bough.png` and one instance table for each conifer
+variant, `instances/ski-forest-<variant>.xml`. Run `cargo xtask assets
+fetch` first: the file refers to three Poly Haven maps in `.cache/cc0/`. The docstring of the script gives the
 contract of the file. The collection `ski-<tier>` holds the terrain mesh and
 the snowdrift mesh of that tier. `ski-tree-variants` holds the three conifer
 variants, and `ski-forest-<tier>` holds the trees that the tier adds, as
@@ -246,7 +251,8 @@ The exporter refuses these conditions:
   - Faces that are vertical (the Z component of the normal is zero):
     reshape or remove them. A flip does not repair them, because the Z
     component stays zero.
-- a conifer variant above 400 triangles, or a tier above its tree count or
+- a conifer variant above 600 triangles or with no UV set, a bough image
+  that is not 1,024 px, or a tier above its tree count or
   its drawn triangles
 - a variant with no Low tree
 - a tree nearer to the course than 8 m outside the drift band
@@ -290,7 +296,7 @@ from the course fencing.
 ### Ridge cards
 
 `impostors.py` (`build_ski`) draws the three conifer variants as cards on
-the upper slopes of the terrain, 140 m to 178 m from the centre, as the
+the slopes of the terrain, 120 m to 260 m from the centre, as the
 far-bank tree line. It writes `impostor-ski-<variant>.png` and
 `instances/impostor-ski-<variant>.xml`.
 

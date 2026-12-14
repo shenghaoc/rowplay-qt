@@ -39,8 +39,11 @@ pub(crate) const ROW_SEAT_PAD_TOP: f64 = 0.118;
 /// [`row_equipment::SEAT_TOP`]: rowplay_core::replay::row_equipment::SEAT_TOP
 pub const ROW_SEAT_CARRIAGE: DVec3 = DVec3::new(0.0, SEAT_TOP - ROW_SEAT_PAD_TOP, -0.14);
 
-/// Ski anchor. Each side uses `(side × 0.15, 0, 0.16)`.
-pub(crate) const SKI_ANCHOR: [f32; 3] = [0.15, 0.0, 0.16];
+/// Ski anchor: the base of the ski below the toe bar of the binding. Each
+/// side uses `(side × 0.11, 0.021, 0.16)`. The lateral value is half of
+/// `ski_equipment::TRACK_SPACING`. The height puts the base on the lane
+/// (`piste::LANE_LIFT`).
+pub(crate) const SKI_ANCHOR: [f32; 3] = [0.11, 0.021, 0.16];
 
 const PI: f32 = std::f32::consts::PI;
 
@@ -72,7 +75,7 @@ pub const ANCHORS: [Anchor; 7] = [
         position: SKI_ANCHOR,
         yaw: 0.0,
         instances: 2,
-        space: "ski avatar root (side × 0.15)",
+        space: "ski avatar root (side × 0.11)",
     },
     Anchor {
         template: "equipment:bike:wheel-assembly",
@@ -147,11 +150,11 @@ mod tests {
         );
         assert_eq!(clone_yaw("equipment:row:oar-rig", 1), PI);
         assert_eq!(clone_yaw("equipment:row:oar-rig", 0), 0.0);
-        // One ski for each side at (side × 0.15, 0, 0.16).
+        // One ski for each side at (side × 0.11, 0.021, 0.16).
         assert_eq!(clone_position("equipment:ski:ski-assembly", 0), SKI_ANCHOR);
         assert_eq!(
             clone_position("equipment:ski:ski-assembly", 1),
-            [-0.15, 0.0, 0.16]
+            [-0.11, 0.021, 0.16]
         );
         assert_eq!(
             anchor("equipment:ski:ski-assembly").expect("ski").instances,

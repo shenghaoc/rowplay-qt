@@ -65,7 +65,11 @@ pub mod geometry {
     /// (`cargo xtask hero-fit`).
     pub const ROW_PELVIS_OVER_SEAT: f64 = 0.110;
     /// SkiErg: the foot anchor of one side (lateral, y, z).
-    pub(crate) const SKI_FOOT: DVec3 = DVec3::new(0.15, 0.055, 0.18);
+    pub(crate) const SKI_FOOT: DVec3 = DVec3::new(
+        rowplay_core::replay::ski_equipment::TRACK_SPACING / 2.0,
+        0.055,
+        0.18,
+    );
     /// SkiErg: the length of the pole from its tip to the channel centre of
     /// the hand.
     pub const SKI_POLE_LENGTH: f64 = rowplay_core::replay::ski_equipment::POLE_LENGTH;

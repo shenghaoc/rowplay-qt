@@ -70,6 +70,19 @@ void MAIN()
         vec2 slope = mapSlope(normalMap, uv) * bump * amount;
         NORMAL = normalize(NORMAL + vec3(slope.x, 0.0, slope.y));
     }
+    if (ridge > 0.0) {
+        // Groomed snow: ridges along a course that is a ring around the
+        // origin. Where a ridge is smaller than two pixels, it fades out,
+        // thus it does not flicker.
+        vec2 fromCentre = VAR_WORLD_POSITION.xz;
+        float radius = max(length(fromCentre), 0.001);
+        float phase = radius / ridgeSpacing;
+        float keep = ridge * (1.0 - smoothstep(0.15, 0.5, fwidth(phase)));
+        vec2 outward = fromCentre / radius;
+        float wave = cos(6.2831853 * phase);
+        NORMAL = normalize(NORMAL + vec3(outward.x, 0.0, outward.y) * wave * keep);
+        albedo *= 1.0 - ridgeShade * keep * (0.5 - 0.5 * sin(6.2831853 * phase));
+    }
     BASE_COLOR = vec4(tint.rgb * albedo * mix(1.0, wetShade, wet), mesh.a);
     METALNESS = 0.0;
     ROUGHNESS = mix(roughness, wetRoughness, wet);

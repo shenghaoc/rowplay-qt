@@ -72,6 +72,14 @@ pub struct VenueFacts {
     pub hall_box: Option<([f64; 3], [f64; 3])>,
 }
 
+/// The venue nodes that the scene does not draw. The terrain of
+/// `authored/ski-environment.glb` goes around the SkiErg course, thus it
+/// replaces the horizon rings of the baked venue.
+pub const REPLACED: [&str; 2] = [
+    "environment:skierg:horizon-far",
+    "environment:skierg:horizon-mid",
+];
+
 /// The root properties that the scene sets on each venue variant.
 pub const VENUE_ROOT_PROPERTIES: &str = concat!(
     "    // Set by the scene: the scheme, the venue casters of the bench\n",
@@ -492,6 +500,9 @@ pub fn style_venue(
                             name.clone(),
                             id.clone().ok_or_else(|| format!("{name} has no id"))?,
                         ));
+                    }
+                    if REPLACED.contains(&name.as_str()) {
+                        lines.push(format!("{inner}visible: false"));
                     }
                     let dy = metres(offset_y(&name));
                     if dy != 0.0 && !frame.saw_position {
