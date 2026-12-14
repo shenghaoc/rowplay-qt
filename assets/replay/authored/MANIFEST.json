@@ -125,22 +125,6 @@
       "bytes": 20400,
       "sha256": "42ed33451db5427ecfae49e550f56d80090f71488912c1e6b4dccb433ea56006"
     },
-    "sky-bike-dark.hdr": {
-      "bytes": 123640,
-      "sha256": "613d7734d3457f13c84aec33d4aff75c4d8c86abceac1193312f411022b16236"
-    },
-    "sky-bike-dark.ktx": {
-      "bytes": 1048436,
-      "sha256": "8fd55a47236a2f9759afc1505b3735b14a6da0a22c48de32aadcd8028dec05f9"
-    },
-    "sky-bike-light.hdr": {
-      "bytes": 49874,
-      "sha256": "dce312e7a2dc957fbd836acde51e8e29a14e04ccd4b794830151a8e813c84dcd"
-    },
-    "sky-bike-light.ktx": {
-      "bytes": 1048436,
-      "sha256": "e9d789f10e32e8e5076a31e662d19407b6370c27e471d52ed94314883976893d"
-    },
     "sources/rowplay-human-base-male-v1.4.1.blend": {
       "bytes": 2246454,
       "sha256": "1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457"
@@ -359,39 +343,6 @@
         "medium": 10000,
         "high": 20000,
         "ultra": 30000
-      }
-    }
-  },
-  "sportSkies": {
-    "generator": {
-      "file": "qtquick3d/src/helpers/proceduralskytexturedata.cpp",
-      "tag": "v6.11.3",
-      "sha256": "da96b6d0dbec9eb68f25e2892f08bf03141115f31ac03e609f0ddfbf9d63bc5d"
-    },
-    "width": 1024,
-    "height": 512,
-    "skies": {
-      "sky-bike-light": {
-        "sport": "bike",
-        "scheme": "light",
-        "skyTop": "#edf3f4",
-        "skyHorizon": "#cbd8da",
-        "ground": "#c99b68",
-        "sun": "#fff7d8",
-        "sunLatitude": 52.009274,
-        "sunLongitude": -50.19443,
-        "hdrError": 0.006998
-      },
-      "sky-bike-dark": {
-        "sport": "bike",
-        "scheme": "dark",
-        "skyTop": "#1b2934",
-        "skyHorizon": "#40515b",
-        "ground": "#775337",
-        "sun": "#f2c981",
-        "sunLatitude": 52.009274,
-        "sunLongitude": -50.19443,
-        "hdrError": 0.007736
       }
     }
   },

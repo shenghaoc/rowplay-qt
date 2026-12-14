@@ -5,7 +5,6 @@ import argparse
 import hashlib
 import json
 import math
-import os
 from pathlib import Path
 import sys
 
@@ -14,55 +13,16 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import contact_sheet, export, instance_table, material, reset
-from probes import bake
 import export_dressing
 import export_environment
 import export_ski_environment
 import impostors
 import shell
 import ski_pole
-import sport_skies
 from water import normals as water_field
 
 SEED = 20260926
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def sport_sky(output, sky):
-    """Writes one SkiErg or BikeErg sky (sport_skies.py) as linear Radiance
-    HDR through the image API of Blender, then reads it back as a check."""
-    reset()
-    pixels = sport_skies.radiance(sky)
-    height, width, _ = pixels.shape
-    rgba = np.ones((height, width, 4), dtype=np.float32)
-    rgba[:, :, :3] = pixels[::-1]  # the pixel rows of Blender go from bottom to top
-    img = bpy.data.images.new(sky["name"], width, height, alpha=False, float_buffer=True)
-    # Non-Color writes the floats as they are. "Linear Rec.709", the default
-    # of a float image, makes Blender sRGB-encode them on save.
-    img.colorspace_settings.name = "Non-Color"
-    img.pixels.foreach_set(rgba.ravel())
-    img.filepath_raw = str(output)
-    img.file_format = "HDR"
-    img.save()
-    return sport_skies.check_written(output, pixels)
-
-
-def sport_skies_pack(output, balsam):
-    """Writes the BikeErg skies and their Qt-prefiltered probes. Returns
-    the inputs that crates/rowplay-viewmodel/tests/baked_sky_inputs.rs pins."""
-    record = {"generator": sport_skies.QT_SOURCE, "width": sport_skies.WIDTH,
-              "height": sport_skies.HEIGHT, "skies": {}}
-    names = []
-    for sky in sport_skies.SKIES:
-        name = sky["name"]
-        error = sport_sky(output / f"{name}.hdr", sky)
-        bake(output / f"{name}.hdr", output / f"{name}.ktx", balsam, ROOT / "build/blender-probes")
-        inputs = {key: value for key, value in sky.items() if key != "name"}
-        inputs["sunLatitude"] = float(inputs["sunLatitude"])
-        inputs["sunLongitude"] = float(inputs["sunLongitude"])
-        record["skies"][name] = dict(inputs, hdrError=round(error, 6))
-        names += [f"{name}.hdr", f"{name}.ktx"]
-    return record, names
 
 
 def water(output):
@@ -143,14 +103,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=ROOT / "assets/replay/authored")
     parser.add_argument("--previews", type=Path, default=ROOT / "build/previews")
-    parser.add_argument("--balsam", default=os.environ.get("ROWPLAY_BALSAM", "balsam"))
     parser.add_argument("--only", choices=("all", "shell", "ski-pole", "water", "environment", "impostors",
-                                            "dressing", "ski-environment", "sport-skies"),
+                                            "dressing", "ski-environment"),
                         default="all",
                         help="rebuild one part alone and re-pin it in MANIFEST.json: shell, "
                              "ski-pole, "
                              "water or environment, impostors (the far bank's tree line), "
-                             "dressing, ski-environment, sport-skies")
+                             "dressing, ski-environment")
     parser.add_argument("--ski-course", type=json.loads,
                         help="the SkiErg course as JSON (piste::environment_contract); "
                              "`cargo xtask blender` gives it")
@@ -172,8 +131,6 @@ def main():
         elif args.only == "water":
             report["water"] = water(args.output / "water-normal.png")
             pinned = ["water-normal.png"]
-        elif args.only == "sport-skies":
-            report["sportSkies"], pinned = sport_skies_pack(args.output, args.balsam)
         elif args.only == "impostors":
             report["impostors"], pinned = impostors.build(args.output / "rowing-environment.blend", args.output)
         elif args.only == "dressing":
@@ -195,7 +152,6 @@ def main():
         report["files"] = dict(sorted(report["files"].items()))
         write_manifest(args.output, report)
         return
-    sport_skies_report, _ = sport_skies_pack(args.output, args.balsam)
     water_report = water(args.output / "water-normal.png")
     triangles = buoy(args.output / "buoy.glb", args.previews)
     (args.output / "instances").mkdir(exist_ok=True)
@@ -214,8 +170,7 @@ def main():
               "buoyTriangles": triangles, "buoyInstances": 256,
               "textureMax": 512, "shell": shell_report, "skiPole": pole_report, "water": water_report,
               "environment": environment_report, "impostors": impostors_report, "dressing": dressing_report,
-              "skiEnvironment": ski_environment_report,
-              "sportSkies": sport_skies_report, "files": pin_files(args.output)}
+              "skiEnvironment": ski_environment_report, "files": pin_files(args.output)}
     report.update(carried_records(args.output / "MANIFEST.json"))
     write_manifest(args.output, report)
 
@@ -251,8 +206,8 @@ def carried_records(manifest):
 
 # The plain-Git budget of the authored pack (ADR 0011, ADR 0016, ADR 0021):
 # 20 MiB, the same limit as in `asset_hashes.rs`. The pack contains the
-# environment and dressing sources and outputs, the two BikeErg sky probes
-# and HDRs, and the athlete (approximately 6.0 MB).
+# environment and dressing sources and outputs, and the athlete
+# (approximately 6.0 MB).
 PACK_BUDGET = 20 * 1024 * 1024
 
 
