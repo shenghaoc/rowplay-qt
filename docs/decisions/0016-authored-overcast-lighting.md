@@ -108,11 +108,18 @@ and scanned HDRIs stay prohibited, whatever their licence.
   key-light shadow at High and Ultra.
 - The forest is three conifer variants, drawn with instancing from one
   table each, in tier order. The exporter keeps each tree on the ground of
-  each tier that shows it and out of the structures of the venue. The
+  each tier that shows it and 1 m out of the structures of the venue and of
+  the SkiErg dressing (its exported GLB and floodlight table). The
   ground is the terrain triangles of the exported GLB. Cards of the
   variants (`impostors.py`) cover the upper slopes. Each card is a
   rectangle of the size of its image, with a uniform scale. The forest
   casts and receives no shadow, as the rowing vegetation.
+- `ski-dressing.blend` is the structures and the floodlights of the SkiErg
+  scene, with the contract of the rowing dressing. They replace the timing
+  arch, the pavilions, the terrace and the floodlights of the vendored
+  venue. The structures cast and receive the key-light shadow at High and
+  Ultra. The floodlights do not. The dressing shows no real venue, brand,
+  timing company, logo, emblem or sponsor.
 
 The exporters and `asset_hashes.rs` enforce these budgets:
 

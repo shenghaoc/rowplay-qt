@@ -1953,7 +1953,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // `assets/replay/environments/README.md`.
     let expected_textures: [(&str, [usize; 4]); 3] = [
         ("row", [0, 0, 0, 0]),
-        ("ski", [0, 0, 1, 2]),
+        ("ski", [0, 0, 1, 1]),
         ("bike", [0, 0, 3, 3]),
     ];
     for (sport, counts) in expected_textures {

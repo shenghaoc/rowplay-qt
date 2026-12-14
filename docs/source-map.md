@@ -171,6 +171,7 @@ equivalent.
 | `qml/RowPlay/Replay/SkiSky.qml`, `qml/RowPlay/Replay/ski-sky.frag` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | SkiErg sky. The web has no clouds. |
 | `tools/blender/export_environment.py`, `tools/blender/export_dressing.py`, `tools/blender/impostors.py`, `tools/blender/water.py` | zones and angles of the venue builder | — | Rowing venue (ADR 0016). |
 | `tools/blender/export_ski_environment.py`, `qml/RowPlay/Replay/SkiEnvironment.qml` | sectors of the hills and the snowbanks of the venue builder, and the tree sites of its bake | — | SkiErg terrain, snowdrifts and conifer forest (ADR 0016). |
+| `tools/blender/export_ski_dressing.py`, `qml/RowPlay/Replay/SkiDressing.qml` | positions and sizes of the SkiErg structures of the venue builder | — | SkiErg structures and floodlights (ADR 0016). |
 
 ### Desktop supplement
 
@@ -342,6 +343,7 @@ in the Rust column shows that the port follows Studio.
 | SkiErg forest | Instanced pines, pine trunks and broadleaves | Own port | `ski-environment.glb`: three conifer variants, drawn from `instances/ski-forest-*.xml`; ridge cards from `impostors.py` | ADR 0016. |
 | Reed wind | — | — | The `wind` shape key of the reeds, a morph target. Four instanced groups with their own weight (`write_reed_groups`, `RowingEnvironment.qml`). | The clock stops while the replay is paused and when reduce motion is on. Not a `CustomMaterial` (docs/qt-bridges-notes.md). |
 | Rowing structures | Venue builder | Own port | `rowing-dressing.glb`, numbered boards, start jetty on the finish line | ADR 0016. The web zones and angles stay. |
+| SkiErg structures | Venue builder | Own port | `ski-dressing.glb`: timing arch, three pavilions, terrace, eight floodlights | ADR 0016. The web positions stay. The arch's legs stand outside the course. |
 | Rowing water | Flat surface, painted overlays | — | Fixed normal map. From Medium up, a mirror view and a dark body. Wet bank band. | ADR 0016. No scroll and no speed term. |
 | Cockpit water | — | — | `RowingWater.qml` leaves the cockpits open. `RowingWaterWell.qml` is below the rival's keel. | No water surface in the hull. |
 | Wake length | Newest n stamps, one each 0.18 m | Bounded history | Qt particles with a life span for n alive, 20 s maximum | Qt particles live by time. |

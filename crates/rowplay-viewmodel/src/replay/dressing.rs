@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The authored dressing of the rowing course.
+//! The authored dressing of the rowing course and of the SkiErg course.
 //!
 //! `tools/blender/export_dressing.py` exports
-//! `assets/replay/authored/rowing-dressing.glb`, with one mesh for each
-//! course structure and each furniture variant. Qt instance tables
-//! ([`super::instance_table`]) place the furniture.
+//! `assets/replay/authored/rowing-dressing.glb`, and
+//! `tools/blender/export_ski_dressing.py` exports `ski-dressing.glb`, with the
+//! same contract: one mesh for each course structure and each furniture
+//! variant. Qt instance tables ([`super::instance_table`]) place the
+//! furniture.
 //!
 //! The app build keeps only the mesh files that balsam makes. Thus a node
 //! transform or a material in the GLB has no effect. [`validate_dressing`]
@@ -15,11 +17,16 @@ use serde_json::{Map, Value};
 use super::glb::{AssetError, extras, is_identity, read, validate_accessors};
 use super::rowing_shell::mesh_triangles;
 
-/// The prefix of every dressing mesh name.
+/// The prefix of every mesh name of the rowing dressing.
 pub const DRESSING_PREFIX: &str = "dressing:row:";
 
-/// The material classes of a primitive, by scene name.
-pub const DRESSING_CLASSES: [&str; 6] = ["paint", "timber", "metal", "glass", "float", "ground"];
+/// The prefix of every mesh name of the SkiErg dressing.
+pub const SKI_DRESSING_PREFIX: &str = "dressing:ski:";
+
+/// The material classes of a primitive, by scene name. A pack uses a subset.
+pub const DRESSING_CLASSES: [&str; 7] = [
+    "paint", "timber", "metal", "glass", "float", "ground", "lamp",
+];
 
 /// The kinds of structure (`tools/blender/export_dressing.py`).
 pub(crate) const STRUCTURE_KINDS: [&str; 4] = ["land", "water", "span", "island"];
@@ -122,11 +129,12 @@ fn described(name: &str, extras: &Map<String, Value>) -> Result<Option<(bool, bo
     }
 }
 
-/// Validates the authored dressing pack and counts its triangles.
+/// Validates an authored dressing pack whose mesh names begin with `prefix`
+/// and counts its triangles.
 ///
 /// # Errors
 /// Returns an error that names the mesh or the node that breaks a rule.
-pub fn validate_dressing(bytes: &[u8]) -> Result<Dressing, AssetError> {
+pub fn validate_dressing(bytes: &[u8], prefix: &str) -> Result<Dressing, AssetError> {
     let glb = read(bytes)?;
     let nodes = glb.nodes()?;
     validate_accessors(&glb, &nodes)?;
@@ -164,10 +172,8 @@ pub fn validate_dressing(bytes: &[u8]) -> Result<Dressing, AssetError> {
         }
         drawn[mesh] += 1;
         let full = meshes[mesh].name().unwrap_or_default();
-        let Some(name) = full.strip_prefix(DRESSING_PREFIX) else {
-            return Err(hierarchy(format!(
-                "mesh {full:?} is not named {DRESSING_PREFIX}…"
-            )));
+        let Some(name) = full.strip_prefix(prefix) else {
+            return Err(hierarchy(format!("mesh {full:?} is not named {prefix}…")));
         };
         if node.name != full {
             return Err(hierarchy(format!(
@@ -300,7 +306,7 @@ mod tests {
 
     #[test]
     fn a_flat_pack_with_its_extras_validates_and_is_recounted() {
-        let dressing = validate_dressing(&glb(&synthetic())).expect("valid");
+        let dressing = validate_dressing(&glb(&synthetic()), DRESSING_PREFIX).expect("valid");
         assert_eq!(dressing.structures.len(), 2);
         assert_eq!(dressing.variants.len(), 1);
         assert_eq!(dressing.structures[0].name, "finish-tower");
@@ -377,12 +383,12 @@ mod tests {
         ] {
             let mut json = synthetic();
             mutate(&mut json);
-            let error = validate_dressing(&glb(&json)).expect_err(label);
+            let error = validate_dressing(&glb(&json), DRESSING_PREFIX).expect_err(label);
             assert!(error.to_string().contains(needle), "{label}: {error}");
         }
         let mut truncated = glb(&synthetic());
         truncated.truncate(30);
-        let error = validate_dressing(&truncated).expect_err("truncated");
+        let error = validate_dressing(&truncated, DRESSING_PREFIX).expect_err("truncated");
         assert!(matches!(error, AssetError::Container(_)), "{error}");
     }
 
@@ -390,7 +396,7 @@ mod tests {
     fn the_authored_dressing_honours_the_contract() {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/replay/authored");
         let bytes = std::fs::read(dir.join("rowing-dressing.glb")).expect("dressing GLB");
-        let dressing = validate_dressing(&bytes).expect("valid");
+        let dressing = validate_dressing(&bytes, DRESSING_PREFIX).expect("valid");
         assert!(dressing.structures.iter().any(|s| s.name == "finish-tower"));
         assert!(dressing.variants.iter().any(|v| v.name == "finish-buoy"));
         assert!(
@@ -400,5 +406,27 @@ mod tests {
                 .chain(&dressing.variants)
                 .all(|mesh| mesh.triangles > 0)
         );
+    }
+
+    #[test]
+    fn the_authored_ski_dressing_honours_the_contract() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/replay/authored");
+        let bytes = std::fs::read(dir.join("ski-dressing.glb")).expect("ski dressing GLB");
+        let dressing = validate_dressing(&bytes, SKI_DRESSING_PREFIX).expect("valid");
+        let names: Vec<&str> = dressing
+            .structures
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect();
+        assert_eq!(
+            names.len(),
+            5,
+            "the arch, the three pavilions and the terrace: {names:?}"
+        );
+        assert!(names.contains(&"timing-arch"));
+        assert!(dressing.variants.iter().any(|v| v.name == "floodlight"));
+        // The packs do not share a prefix.
+        let error = validate_dressing(&bytes, DRESSING_PREFIX).expect_err("rowing prefix");
+        assert!(error.to_string().contains("is not named"), "{error}");
     }
 }

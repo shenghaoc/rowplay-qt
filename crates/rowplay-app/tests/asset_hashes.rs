@@ -134,43 +134,43 @@ const EXPECTED: &[(&str, u64, &str)] = &[
     ),
     (
         "venues/rowplay-venue-skierg-high.glb",
-        594572,
-        "41306df015efb62081135008f5e05ea01cf7d04873666284d8659c09211417b5",
+        304592,
+        "2674dc93241f4168da97648595ed025e07a8364aa694095890f4c3ef09a3be22",
     ),
     (
         "venues/rowplay-venue-skierg-high.json",
-        26340,
-        "1825eb3c5f58e04ec72592ffa39401452fbfa319c5e2e9422784b62a2acee130",
+        21205,
+        "2bf3ed997c91476caa09f9fe5021acaeed3695845242368b20a79141db264f7e",
     ),
     (
         "venues/rowplay-venue-skierg-low.glb",
-        246148,
-        "a2f5481b2a2fba11fb7eb790e440c3366ac5ef17aa7482074230a570dc76f87a",
+        29252,
+        "c326dd01a86d7c228379ccdad9ea4bed647da52608b785e5a634e568953d440f",
     ),
     (
         "venues/rowplay-venue-skierg-low.json",
-        5039,
-        "d8402f8ebc86b6b99d1f56ddabb6e3390d7c9d7481433140e014af62d482b6bd",
+        3775,
+        "e94abe6d116dc133b3f2bf91a623306ca0ba4644f1a636df17ac374e512a5777",
     ),
     (
         "venues/rowplay-venue-skierg-medium.glb",
-        517008,
-        "a223c0f34bb70aea9bf88f4160f5291cefc2c917c6a27d380ef04d3609b1972c",
+        232528,
+        "8f3528b2707dbbdb78ebee2305777cd79bbbc0a99848423864059707f1d0b684",
     ),
     (
         "venues/rowplay-venue-skierg-medium.json",
-        18466,
-        "471b92950a8a20f56d332d72b9146c198c3aa1b0dff3fc86711ea36f5c3cd94f",
+        14329,
+        "6ce101e444fc31a276125f5e897b4e319f91a5f87dbed47bbb65f3ff86a40583",
     ),
     (
         "venues/rowplay-venue-skierg-ultra.glb",
-        911532,
-        "7e6a5e264f743b7130eac6302716d701617d8161d201bcf137e212c24fb51445",
+        335204,
+        "423b18216b73cf888790e71ddbfeb2c5272a78285355e92f1f90214d7dd27fed",
     ),
     (
         "venues/rowplay-venue-skierg-ultra.json",
-        37441,
-        "1a5caa3f4f775721727f08edd1d4dbdd29c09a00df92c9571455daed2e9d8b42",
+        29789,
+        "6865e19bb72c956ee5dd2840e08c6c44c8b2532f52cf35e112e913452c21cece",
     ),
 ];
 
@@ -238,6 +238,7 @@ const AUTHORED: &[&str] = &[
     "authored/instances/impostor-tree-broadleaf-a.xml",
     "authored/instances/impostor-tree-broadleaf-b.xml",
     "authored/instances/impostor-tree-conifer.xml",
+    "authored/instances/ski-dressing-floodlight.xml",
     "authored/instances/ski-forest-fir.xml",
     "authored/instances/ski-forest-spruce.xml",
     "authored/instances/ski-forest-young-spruce.xml",
@@ -254,6 +255,8 @@ const AUTHORED: &[&str] = &[
     "authored/rowing-environment.blend",
     "authored/rowing-environment.glb",
     "authored/rowing-shell.glb",
+    "authored/ski-dressing.blend",
+    "authored/ski-dressing.glb",
     "authored/ski-environment.blend",
     "authored/ski-environment.glb",
     "authored/ski-pole.glb",
@@ -832,7 +835,8 @@ fn check_cards(contract: &CardSet<'_>) {
 #[test]
 fn the_dressing_matches_its_source_and_budgets() {
     use rowplay_viewmodel::replay::dressing::{
-        DRESSING_CLASSES, STRUCTURE_BUDGET, STRUCTURES_BUDGET, VARIANT_BUDGET, validate_dressing,
+        DRESSING_CLASSES, DRESSING_PREFIX, STRUCTURE_BUDGET, STRUCTURES_BUDGET, VARIANT_BUDGET,
+        validate_dressing,
     };
     let dir = assets_dir().join("authored");
     let manifest: serde_json::Value =
@@ -866,8 +870,11 @@ fn the_dressing_matches_its_source_and_budgets() {
     }
 
     // The extras of the GLB name the classes and roles of the meshes.
-    let recount = validate_dressing(&std::fs::read(dir.join("rowing-dressing.glb")).unwrap())
-        .expect("the dressing GLB honours its contract");
+    let recount = validate_dressing(
+        &std::fs::read(dir.join("rowing-dressing.glb")).unwrap(),
+        DRESSING_PREFIX,
+    )
+    .expect("the dressing GLB honours its contract");
     let triangles = dressing["triangles"].as_object().unwrap();
     assert_eq!(
         triangles.len(),
@@ -919,6 +926,119 @@ fn the_dressing_matches_its_source_and_budgets() {
             "{} has no instance at any tier",
             variant.name
         );
+        let recorded: Vec<u64> = dressing["instances"][&variant.name]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_u64().unwrap())
+            .collect();
+        assert_eq!(recorded, counts, "{} tier counts", variant.name);
+        for (i, count) in counts.iter().enumerate() {
+            shown[i] += count;
+            drawn[i] += count * variant.triangles;
+        }
+    }
+    for (i, tier) in tiers.iter().enumerate() {
+        assert_eq!(dressing["shown"][tier].as_u64(), Some(shown[i]));
+        assert_eq!(dressing["drawnTriangles"][tier].as_u64(), Some(drawn[i]));
+        assert!(shown[i] <= budget["instances"][tier].as_u64().unwrap());
+        assert!(drawn[i] <= budget["drawn"][tier].as_u64().unwrap());
+    }
+}
+
+/// `tools/blender/export_ski_dressing.py` exports the SkiErg structures and
+/// floodlights from the committed `.blend`. This test compares the manifest
+/// with the source, the triangle counts of the GLB, the budgets
+/// (docs/assets.md) and the instance table.
+#[test]
+fn the_ski_dressing_matches_its_source_and_budgets() {
+    use rowplay_viewmodel::replay::dressing::{SKI_DRESSING_PREFIX, validate_dressing};
+    use rowplay_viewmodel::replay::piste::{APRON_EDGE, INSIDE_EDGE};
+    let dir = assets_dir().join("authored");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
+    let dressing = &manifest["skiDressing"];
+    assert_eq!(dressing["source"].as_str(), Some("ski-dressing.blend"));
+    let blend = std::fs::read(dir.join("ski-dressing.blend")).unwrap();
+    assert_eq!(
+        dressing["sourceSha256"].as_str(),
+        Some(sha256_hex(&blend).as_str()),
+        "ski-dressing.blend changed without a re-export (cargo xtask blender ski-dressing)"
+    );
+    // The exporter examined the structures against this course.
+    assert_eq!(dressing["course"]["innerR"].as_f64(), Some(INSIDE_EDGE));
+    assert_eq!(dressing["course"]["snowEdge"].as_f64(), Some(APRON_EDGE));
+    let budget = &dressing["budget"];
+    assert_eq!(budget["structure"].as_u64(), Some(600));
+    assert_eq!(budget["structures"].as_u64(), Some(2_000));
+    assert_eq!(budget["variant"].as_u64(), Some(120));
+    for (key, limits) in [("instances", [0, 4, 6, 8]), ("drawn", [0, 500, 750, 1_000])] {
+        for (tier, limit) in ["low", "medium", "high", "ultra"].into_iter().zip(limits) {
+            assert_eq!(
+                budget[key][tier].as_u64(),
+                Some(limit),
+                "the {key} budget at {tier} moved; update docs/assets.md"
+            );
+        }
+    }
+
+    let recount = validate_dressing(
+        &std::fs::read(dir.join("ski-dressing.glb")).unwrap(),
+        SKI_DRESSING_PREFIX,
+    )
+    .expect("the ski dressing GLB honours its contract");
+    let triangles = dressing["triangles"].as_object().unwrap();
+    assert_eq!(
+        triangles.len(),
+        recount.structures.len() + recount.variants.len()
+    );
+    for mesh in recount.structures.iter().chain(&recount.variants) {
+        assert_eq!(
+            triangles[&mesh.name].as_u64(),
+            Some(mesh.triangles),
+            "{}: the manifest's triangle count is not the GLB's",
+            mesh.name
+        );
+    }
+    // The limits of docs/assets.md, on the triangles of the GLB: the manifest
+    // can agree with a GLB that is over them.
+    for structure in &recount.structures {
+        assert!(
+            structure.triangles <= 600,
+            "{}: {} triangles, over 600 for each SkiErg structure (docs/assets.md)",
+            structure.name,
+            structure.triangles
+        );
+    }
+    for variant in &recount.variants {
+        assert!(
+            variant.triangles <= 120,
+            "{}: {} triangles, over 120 for each SkiErg furniture variant (docs/assets.md)",
+            variant.name,
+            variant.triangles
+        );
+    }
+    let structure_total: u64 = recount.structures.iter().map(|s| s.triangles).sum();
+    assert!(
+        structure_total <= 2_000,
+        "the SkiErg structures have {structure_total} triangles, over 2,000 (docs/assets.md)"
+    );
+
+    let tiers = ["low", "medium", "high", "ultra"];
+    let mut shown = [0_u64; 4];
+    let mut drawn = [0_u64; 4];
+    for variant in &recount.variants {
+        let name = format!("ski-dressing-{}", variant.name);
+        for instance in table(&name) {
+            // Clear of the course, its margin and the reach of a variant.
+            let radius = instance.position[0].hypot(instance.position[2]);
+            assert!(
+                !(INSIDE_EDGE - 5.0..=APRON_EDGE + 5.0).contains(&radius),
+                "{} at r {radius:.2} m",
+                variant.name
+            );
+        }
+        let counts = tier_counts(&name);
         let recorded: Vec<u64> = dressing["instances"][&variant.name]
             .as_array()
             .unwrap()

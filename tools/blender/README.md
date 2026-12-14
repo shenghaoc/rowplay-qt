@@ -36,6 +36,7 @@ cargo xtask blender impostors     # the far-bank cards, from the environment's .
 cargo xtask blender dressing      # export the course dressing from its .blend
 cargo xtask blender ski-environment   # export the SkiErg environment from its .blend
 cargo xtask blender ski-impostors     # the SkiErg ridge cards, from the same .blend
+cargo xtask blender ski-dressing      # export the SkiErg structures from their .blend
 cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend
 ```
 
@@ -255,7 +256,15 @@ The exporter refuses these conditions:
 - a tree nearer than 1 m to a structure of the venue of a tier that shows
   it. The script reads the structures from the venue files: each mesh node
   and each instance of a group. A flat node and a node round the centre
-  (the ground, the horizon rings) are not structures.
+  (the ground, the horizon rings) are not structures
+- a tree nearer than 1 m, in plan, to a structure or a floodlight of the
+  SkiErg dressing at a tier that shows it. The script reads the committed
+  `ski-dressing.glb`: the triangles of each structure (shown at every tier)
+  and of each floodlight, placed by its row of
+  `instances/ski-dressing-floodlight.xml` (shown from the tier of the row).
+  The dressing exporter reads `ski-environment.glb` for its ground, thus
+  export the dressing first when a structure or a floodlight moves, then
+  the environment
 
 To change the environment:
 
@@ -336,6 +345,46 @@ files only and generates `DressingScene.qml`:
 
 Each instance table is in tier sequence. Thus `instanceCountOverride`
 selects a prefix. `RowingDressing.qml` declares the six class materials.
+
+## SkiErg dressing
+
+`assets/replay/authored/ski-dressing.blend` is the source.
+`export_ski_dressing.py` validates it and writes `ski-dressing.glb` and
+`instances/ski-dressing-floodlight.xml`. The file has the contract of the
+course dressing, under the root collection `rowplay-ski-dressing` and the
+prefix `dressing:ski:`. The script uses the mesh checks, the GLB writer, the
+class matching and the extras of `export_dressing.py`.
+
+The exporter refuses these conditions:
+
+- a mesh or a tier above its budget
+- a face below 4 m in the course or 0.3 m from its edges (the inner
+  edge of the venue contract, the snow edge of `piste.rs`). The check cuts
+  each triangle at 4 m and examines the part below it, thus it does not
+  depend on the vertices or the edges of the face. A flat roof across the
+  course at 3 m fails it.
+- a span without a connected part that reaches beyond both edges of the
+  course with their margins, thus a beam with its legs a half of the way
+  across fails
+- a base vertex or a floodlight that does not meet the ground of every
+  tier. The ground of a tier is the highest of the snow plain at -0.02 m,
+  its terrain and its drifts, in the triangles of the exported
+  `ski-environment.glb` (as for the forest), not the quads of the `.blend`.
+  `cargo xtask blender ski-dressing` reads the GLB in `authored/`.
+- a floodlight in the course or in the plan of a structure
+
+To change the dressing:
+
+1. Open the file in Blender, change it and save it.
+2. Run `cargo xtask blender ski-dressing`, which gives the course.
+
+The `skiDressing` section of the manifest records the SHA-256 of the file,
+the triangle counts, the instance counts, the budgets and the course.
+`build.rs` examines the GLB through `replay::dressing::validate_dressing`
+with the prefix of the pack and generates `SkiDressingScene.qml`, as for the
+course dressing. The generated scene requires a material only for each
+class that the pack uses. `SkiDressing.qml` declares the five class
+materials.
 
 ## Athlete
 

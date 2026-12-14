@@ -524,14 +524,17 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         &mut qmldir,
         &mut qrc_entries,
     );
-    build_dressing(
-        &balsam,
-        &tables,
-        &assets,
-        &module_root,
-        &mut qmldir,
-        &mut qrc_entries,
-    );
+    for pack in &DRESSING_PACKS {
+        build_dressing(
+            pack,
+            &balsam,
+            &tables,
+            &assets,
+            &module_root,
+            &mut qmldir,
+            &mut qrc_entries,
+        );
+    }
     build_hull_sections(&assets, &module_root, &mut qmldir, &mut qrc_entries);
     build_bike_course(&balsam, &tables, &module_root, &mut qrc_entries);
     build_ski_course(&balsam, &tables, &module_root, &mut qrc_entries);
@@ -2061,14 +2064,51 @@ fn balsam_mesh_file(name: &str) -> String {
     format!("{stem}_mesh.mesh")
 }
 
-/// Builds `DressingScene.qml` from `authored/rowing-dressing.glb`
-/// (`tools/blender/export_dressing.py`).
+/// A dressing pack: the rowing dressing or the SkiErg dressing. The two
+/// packs have one contract (`rowplay_viewmodel::replay::dressing`).
+struct DressingPack {
+    /// The GLB in `authored/`.
+    glb: &'static str,
+    /// The prefix of its mesh names.
+    prefix: &'static str,
+    /// The generated component.
+    scene: &'static str,
+    /// The directory of its meshes in the module, and the stem of its
+    /// instance tables (`<stem>-<variant>`).
+    stem: &'static str,
+    /// The part of `cargo xtask blender` that exports it.
+    part: &'static str,
+}
+
+const DRESSING_PACKS: [DressingPack; 2] = [
+    DressingPack {
+        glb: "rowing-dressing.glb",
+        prefix: rowplay_viewmodel::replay::dressing::DRESSING_PREFIX,
+        scene: "DressingScene",
+        stem: "dressing",
+        part: "dressing",
+    },
+    DressingPack {
+        glb: "ski-dressing.glb",
+        prefix: rowplay_viewmodel::replay::dressing::SKI_DRESSING_PREFIX,
+        scene: "SkiDressingScene",
+        stem: "ski-dressing",
+        part: "ski-dressing",
+    },
+];
+
+/// Builds the scene of a dressing pack (`DressingScene.qml` from
+/// `authored/rowing-dressing.glb` and `tools/blender/export_dressing.py`,
+/// `SkiDressingScene.qml` from `authored/ski-dressing.glb` and
+/// `tools/blender/export_ski_dressing.py`).
 ///
 /// balsam converts the GLB only for its meshes. `validate_dressing` reads
-/// the material classes of each mesh, one for each primitive. A structure
+/// the material classes of each mesh, one for each primitive. The scene
+/// requires a material for each class that the pack uses. A structure
 /// is one Model with the shadow roles of its node. A furniture variant is
 /// one instanced Model with a table in tier order.
 fn build_dressing(
+    pack: &DressingPack,
     balsam: &Path,
     tables: &Tables,
     assets: &Path,
@@ -2076,21 +2116,26 @@ fn build_dressing(
     qmldir: &mut String,
     qrc_entries: &mut Vec<String>,
 ) {
-    const PREFIX: &str = rowplay_viewmodel::replay::dressing::DRESSING_PREFIX;
-
-    let glb = assets.join("authored").join("rowing-dressing.glb");
+    let DressingPack {
+        glb: glb_name,
+        prefix,
+        scene,
+        stem,
+        part,
+    } = *pack;
+    let glb = assets.join("authored").join(glb_name);
     println!("cargo::rerun-if-changed={}", glb.display());
     let bytes =
         std::fs::read(&glb).unwrap_or_else(|error| panic!("read {}: {error}", glb.display()));
-    let dressing =
-        rowplay_viewmodel::replay::dressing::validate_dressing(&bytes).unwrap_or_else(|error| {
+    let dressing = rowplay_viewmodel::replay::dressing::validate_dressing(&bytes, prefix)
+        .unwrap_or_else(|error| {
             panic!(
-                "authored/rowing-dressing.glb fails its contract: {error}; \
-                 re-export it with `cargo xtask blender dressing`"
+                "authored/{glb_name} fails its contract: {error}; \
+                 re-export it with `cargo xtask blender {part}`"
             )
         });
 
-    let out = module_root.join("dressing");
+    let out = module_root.join(stem);
     std::fs::create_dir_all(&out).expect("create dressing dir");
     let status = Command::new(balsam)
         .env("QT_QPA_PLATFORM", "offscreen")
@@ -2099,20 +2144,17 @@ fn build_dressing(
         .arg(&out)
         .arg(&glb)
         .status()
-        .unwrap_or_else(|error| panic!("run balsam on the dressing: {error}"));
-    assert!(
-        status.success(),
-        "balsam failed on authored/rowing-dressing.glb"
-    );
+        .unwrap_or_else(|error| panic!("run balsam on {glb_name}: {error}"));
+    assert!(status.success(), "balsam failed on authored/{glb_name}");
     for mesh in dressing.structures.iter().chain(&dressing.variants) {
-        let file = balsam_mesh_file(&format!("{PREFIX}{}", mesh.name));
+        let file = balsam_mesh_file(&format!("{prefix}{}", mesh.name));
         assert!(
             out.join("meshes").join(&file).is_file(),
-            "balsam wrote no meshes/{file} for {PREFIX}{}; its mesh naming changed",
+            "balsam wrote no meshes/{file} for {prefix}{}; its mesh naming changed",
             mesh.name
         );
         qrc_entries.push(format!(
-            "        <file alias=\"RowPlay/ReplayAssets/dressing/meshes/{file}\">replay-balsam/dressing/meshes/{file}</file>"
+            "        <file alias=\"RowPlay/ReplayAssets/{stem}/meshes/{file}\">replay-balsam/{stem}/meshes/{file}</file>"
         ));
     }
     let materials = |classes: &[String]| -> String {
@@ -2123,24 +2165,31 @@ fn build_dressing(
             .join(", ")
     };
 
-    let mut qml = String::from(
+    let mut qml = format!(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n\
-         // Generated by build.rs from authored/rowing-dressing.glb and\n\
+         // Generated by build.rs from authored/{glb_name} and\n\
          // its instance tables. Do not edit.\n\
          import QtQuick3D\n\n\
-         Node {\n    id: dressing\n    required property int tier\n",
+         Node {{\n    id: dressing\n    required property int tier\n",
     );
     for class in rowplay_viewmodel::replay::dressing::DRESSING_CLASSES {
-        writeln!(qml, "    required property Material {class}Material").expect("format class");
+        let used = dressing
+            .structures
+            .iter()
+            .chain(&dressing.variants)
+            .any(|mesh| mesh.classes.iter().any(|c| c == class));
+        if used {
+            writeln!(qml, "    required property Material {class}Material").expect("format class");
+        }
     }
     qml.push_str("    readonly property int tierIndex: Math.max(0, Math.min(3, tier))\n");
     for structure in &dressing.structures {
         writeln!(
             qml,
-            "    Model {{\n        objectName: \"{PREFIX}{}\"\n        source: \"dressing/meshes/{}\"\n\
+            "    Model {{\n        objectName: \"{prefix}{}\"\n        source: \"{stem}/meshes/{}\"\n\
              \x20       materials: [{}]\n        castsShadows: {}\n        receivesShadows: {}\n    }}",
             structure.name,
-            balsam_mesh_file(&format!("{PREFIX}{}", structure.name)),
+            balsam_mesh_file(&format!("{prefix}{}", structure.name)),
             materials(&structure.classes),
             structure.casts,
             structure.receives
@@ -2148,14 +2197,14 @@ fn build_dressing(
         .expect("format structure model");
     }
     for (index, variant) in dressing.variants.iter().enumerate() {
-        let table = format!("dressing-{}", variant.name);
+        let table = format!("{stem}-{}", variant.name);
         let counts = tables.convert_tiered(&table, qrc_entries);
         // A variant with no instance at a tier is not visible, because
         // Qt does not draw an empty instance table.
         writeln!(
             qml,
-            "    Model {{\n        id: furniture{index}\n        objectName: \"{PREFIX}{}\"\n\
-             \x20       source: \"dressing/meshes/{}\"\n        materials: [{}]\n\
+            "    Model {{\n        id: furniture{index}\n        objectName: \"{prefix}{}\"\n\
+             \x20       source: \"{stem}/meshes/{}\"\n        materials: [{}]\n\
              \x20       castsShadows: false\n        receivesShadows: false\n\
              \x20       readonly property var tierCounts: [{}]\n\
              \x20       visible: furniture{index}.tierCounts[dressing.tierIndex] > 0\n\
@@ -2164,19 +2213,18 @@ fn build_dressing(
              \x20           instanceCountOverride: furniture{index}.tierCounts[dressing.tierIndex]\n\
              \x20       }}\n    }}",
             variant.name,
-            balsam_mesh_file(&format!("{PREFIX}{}", variant.name)),
+            balsam_mesh_file(&format!("{prefix}{}", variant.name)),
             materials(&variant.classes),
             counts.map(|c| c.to_string()).join(", ")
         )
         .expect("format furniture model");
     }
     qml.push_str("}\n");
-    std::fs::write(module_root.join("DressingScene.qml"), qml).expect("write dressing scene");
-    qmldir.push_str("DressingScene 1.0 DressingScene.qml\n");
-    qrc_entries.push(
-        "        <file alias=\"RowPlay/ReplayAssets/DressingScene.qml\">replay-balsam/DressingScene.qml</file>"
-            .to_owned(),
-    );
+    std::fs::write(module_root.join(format!("{scene}.qml")), qml).expect("write dressing scene");
+    writeln!(qmldir, "{scene} 1.0 {scene}.qml").expect("format qmldir");
+    qrc_entries.push(format!(
+        "        <file alias=\"RowPlay/ReplayAssets/{scene}.qml\">replay-balsam/{scene}.qml</file>"
+    ));
 }
 
 fn main() {

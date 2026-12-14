@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import contact_sheet, export, instance_table, material, reset
 import export_dressing
 import export_environment
+import export_ski_dressing
 import export_ski_environment
 import impostors
 import shell
@@ -104,21 +105,21 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "assets/replay/authored")
     parser.add_argument("--previews", type=Path, default=ROOT / "build/previews")
     parser.add_argument("--only", choices=("all", "shell", "ski-pole", "water", "environment", "impostors",
-                                            "dressing", "ski-environment", "ski-impostors"),
+                                            "dressing", "ski-environment", "ski-impostors", "ski-dressing"),
                         default="all",
                         help="rebuild one part alone and re-pin it in MANIFEST.json: shell, "
                              "ski-pole, "
                              "water or environment, impostors (the far bank's tree line), "
                              "dressing, ski-environment, ski-impostors (the cards of the SkiErg "
-                             "ridges)")
+                             "ridges), ski-dressing")
     parser.add_argument("--ski-course", type=json.loads,
                         help="the SkiErg course as JSON (piste::environment_contract); "
                              "`cargo xtask blender` gives it")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if bpy.app.version[0] != 5:
         sys.exit("Blender 5 is required (any 5.x release); this is " + bpy.app.version_string)
-    if args.only in ("all", "ski-environment") and args.ski_course is None:
-        sys.exit("the ski environment needs --ski-course: run `cargo xtask blender`, which gives it from piste.rs")
+    if args.only in ("all", "ski-environment", "ski-dressing") and args.ski_course is None:
+        sys.exit("the ski environment and the ski dressing need --ski-course: run `cargo xtask blender`, which gives it from piste.rs")
     args.output.mkdir(parents=True, exist_ok=True)
     print("Blender", bpy.app.version_string, "seed", SEED)
     if args.only != "all":
@@ -145,6 +146,11 @@ def main():
                 args.output / "ski-environment.blend", args.output, args.ski_course)
             pinned = ["ski-environment.blend", "ski-environment.glb",
                       *(f"instances/ski-forest-{v}.xml" for v in export_ski_environment.VARIANTS)]
+        elif args.only == "ski-dressing":
+            report["skiDressing"] = export_ski_dressing.build(
+                args.output / "ski-dressing.blend", args.output, args.ski_course)
+            pinned = ["ski-dressing.blend", "ski-dressing.glb",
+                      *(f"instances/ski-dressing-{v}.xml" for v in export_ski_dressing.VARIANTS)]
         else:
             report["environment"] = export_environment.build(
                 args.output / "rowing-environment.blend", args.output)
@@ -171,12 +177,15 @@ def main():
     ski_environment_report = export_ski_environment.build(
         args.output / "ski-environment.blend", args.output, args.ski_course)
     ski_impostors_report, _ = impostors.build_ski(args.output / "ski-environment.blend", args.output)
+    # The ski dressing reads the ground of the ski environment.
+    ski_dressing_report = export_ski_dressing.build(
+        args.output / "ski-dressing.blend", args.output, args.ski_course)
     report = {"blender": bpy.app.version_string, "seed": SEED,
               "buoyTriangles": triangles, "buoyInstances": 256,
               "textureMax": 512, "shell": shell_report, "skiPole": pole_report, "water": water_report,
               "environment": environment_report, "impostors": impostors_report, "dressing": dressing_report,
               "skiEnvironment": ski_environment_report, "skiImpostors": ski_impostors_report,
-              "files": pin_files(args.output)}
+              "skiDressing": ski_dressing_report, "files": pin_files(args.output)}
     report.update(carried_records(args.output / "MANIFEST.json"))
     write_manifest(args.output, report)
 

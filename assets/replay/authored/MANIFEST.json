@@ -93,6 +93,10 @@
       "bytes": 23022,
       "sha256": "a7feebf43525e4e6fbf32306e431c7c37ef41d11fbae6440e787867abb00b6c8"
     },
+    "instances/ski-dressing-floodlight.xml": {
+      "bytes": 966,
+      "sha256": "5885103dd9a3606a85fc9bf889858c1bae7bceb4963f523994d7c6a5db374aed"
+    },
     "instances/ski-forest-fir.xml": {
       "bytes": 5932,
       "sha256": "4ec2b69b094c68b9a8f85657fbb4f191832c060f5ad1f13a7908580b03983ae0"
@@ -156,6 +160,14 @@
     "rowplay-athlete.glb": {
       "bytes": 2324024,
       "sha256": "b4c560ecad24c165c81a256c845c25f0ecdbd8deef15f311c1d7f05fff86e6ed"
+    },
+    "ski-dressing.blend": {
+      "bytes": 101669,
+      "sha256": "9d01a96483839564089fa8f597e7e54437541dbcb3a564bcf8179e5950de7003"
+    },
+    "ski-dressing.glb": {
+      "bytes": 60984,
+      "sha256": "1c57bfa6375baea2ab68644f6b12dce55c73621145cc3eadc2832a754d1cc4a2"
     },
     "ski-environment.blend": {
       "bytes": 594723,
@@ -722,6 +734,60 @@
       },
       "texels": 65536,
       "bytes": 131072
+    }
+  },
+  "skiDressing": {
+    "source": "ski-dressing.blend",
+    "sourceSha256": "9d01a96483839564089fa8f597e7e54437541dbcb3a564bcf8179e5950de7003",
+    "blender": "5.2.1 LTS",
+    "triangles": {
+      "timing-arch": 192,
+      "timing-lodge": 96,
+      "wax-hut": 96,
+      "rescue-shelter": 106,
+      "spectator-terrace": 94,
+      "floodlight": 44
+    },
+    "instances": {
+      "floodlight": [
+        0,
+        4,
+        6,
+        8
+      ]
+    },
+    "shown": {
+      "low": 0,
+      "medium": 4,
+      "high": 6,
+      "ultra": 8
+    },
+    "drawnTriangles": {
+      "low": 0,
+      "medium": 176,
+      "high": 264,
+      "ultra": 352
+    },
+    "budget": {
+      "structure": 600,
+      "structures": 2000,
+      "variant": 120,
+      "instances": {
+        "low": 0,
+        "medium": 4,
+        "high": 6,
+        "ultra": 8
+      },
+      "drawn": {
+        "low": 0,
+        "medium": 500,
+        "high": 750,
+        "ultra": 1000
+      }
+    },
+    "course": {
+      "innerR": 22,
+      "snowEdge": 34.2
     }
   }
 }

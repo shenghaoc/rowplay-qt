@@ -100,13 +100,11 @@ fn high_sets(sport: Sport) -> Vec<&'static str> {
     }
 }
 
-/// Returns the Ultra sets: the High sets with normal maps.
+/// Returns the Ultra sets: the High sets, with normal maps. No SkiErg
+/// material has a set that High lacks, now that the spectator terrace (the
+/// Ultra-only user of `brown-planks-03`) is an authored structure.
 fn ultra_sets(sport: Sport) -> Vec<&'static str> {
-    let mut sets = high_sets(sport);
-    if sport == Sport::Skierg {
-        sets.push("brown-planks-03"); // Ultra-only spectator terrace
-    }
-    sets
+    high_sets(sport)
 }
 
 /// Returns the tier settings as JSON for the QML scene.
@@ -140,7 +138,7 @@ mod tests {
         assert!(high_sets(Sport::Rower).is_empty());
         assert!(ultra_sets(Sport::Rower).is_empty());
         assert_eq!(high_sets(Sport::Skierg).len(), 1);
-        assert_eq!(ultra_sets(Sport::Skierg).len(), 2);
+        assert_eq!(ultra_sets(Sport::Skierg).len(), 1);
         assert_eq!(high_sets(Sport::Bike).len(), 3);
         assert_eq!(ultra_sets(Sport::Bike).len(), 3);
     }

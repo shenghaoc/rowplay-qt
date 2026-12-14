@@ -7,7 +7,10 @@ assets, and this repository has no generator for them (ADR 0020).
 
 The SkiErg files do not have the hills, the snowbanks and the trees of the
 bake. `assets/replay/authored/ski-environment.blend` supplies that
-scenery. The SkiErg Low file thus has no instance group.
+scenery. They do not have the timing arch, the pavilions, the terrace and
+the floodlight poles and panels of the bake.
+`assets/replay/authored/ski-dressing.blend` supplies those. The SkiErg Low
+file thus has no instance group.
 
 The RowErg regatta basin of the bake is not here. The authored rowing
 assets (`rowing-environment.blend`, `rowing-dressing.blend` and the water)
