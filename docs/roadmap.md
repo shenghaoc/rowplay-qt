@@ -96,8 +96,10 @@ its design is in [athlete.md](athlete.md).
 - **Stroke chart.** The heart-rate stroke chart draws only the first
   segment. `hrSegmentsJson` exports all segments.
 - **Time zone picker.** The picker shows no region groups.
-- **Translations.** A native speaker must do a check of the de, es and fr
-  strings of the desktop supplement.
+- **Translations.** An AI agent must review each catalogue in `i18n/`
+  against the English source: the meaning, the register, the terms already
+  in use and the style rules of the repository. It files each finding as an
+  issue. No person is a gate for this review.
 - **Annotation store.** There is none. When one is added, the sign-out
   must clear it.
 - **Dead field.** `DashboardSummary.challenge_distance` has no reader.
@@ -143,14 +145,27 @@ Design: [design-system.md](design-system.md).
   #331. The API token field and the workout list report an empty name to UI
   Automation. Tracked in #332. An AI agent found these with tooling on one
   build (commit `7cee553`); no person examined the Windows interface.
-- **macOS check.** VoiceOver is not examined. Tracked in #66.
+- **macOS check.** No check of VoiceOver, the menu bar on screen, real key
+  presses or the System Settings toggles ran. An agent with computer use on
+  a Mac must do them. It does not need to hear VoiceOver:
+  - The caption panel shows the spoken text on screen, for screen captures
+    (VoiceOver Utility → Visuals → Panels and Menus → Show caption panel).
+  - Accessibility Inspector or the AX API gives the attributes of each
+    element: `AXRole`, `AXTitle` or `AXDescription`, and `AXValue`. These
+    are the values of `kAXRoleAttribute`, `kAXTitleAttribute`,
+    `kAXDescriptionAttribute` and `kAXValueAttribute`
+    ([Apple's attribute constants](https://developer.apple.com/documentation/applicationservices/carbon_accessibility/attributes)).
+
+  Tracked in #66.
 - **Access keys on screens.** The push buttons and the settings rows have
   no access keys. Each settings row needs a `Shortcut`, because Qt Quick
   has no buddy. Decision: ADR 0019. Tracked in #104.
-- **Access keys, checks.** Do a native check on KDE Plasma (Wayland) in en
-  and in zh or ja. Native speakers must examine the de, es and fr letters.
-  On Windows, the menu underlines are missing in German and Spanish
-  (#312).
+- **Access keys, checks.** An agent with computer use must do a native
+  check on KDE Plasma (Wayland) in en and in zh or ja. On Windows, the menu
+  underlines are missing in German and Spanish (#312). The test
+  `crates/rowplay-viewmodel/tests/access_keys.rs` checks that no two access
+  keys in one menu or dialog have the same letter, in each of the six
+  catalogues.
 - **Plasma contrast.** Plasma reports no contrast preference to Qt, thus
   the high-contrast variant does not start there. Decision: ADR 0018.
 - **Live-mode spinner.** The spinner uses the Basic style, because the
