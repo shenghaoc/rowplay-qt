@@ -114,12 +114,12 @@
       "sha256": "b4c560ecad24c165c81a256c845c25f0ecdbd8deef15f311c1d7f05fff86e6ed"
     },
     "ski-environment.blend": {
-      "bytes": 569004,
-      "sha256": "c906eeaf12583e50348c7c9c703d34d842a44d04d78c01ca729910b27f17d748"
+      "bytes": 565287,
+      "sha256": "6278edfc63a6255c87fd27cd4adad56a459b4a17624e86c5c74dffb8d7ad30a2"
     },
     "ski-environment.glb": {
-      "bytes": 651576,
-      "sha256": "af8dcd9f9c662e720fef750272af0a6cbe89d24225b234a1ad42c2b4a18b26be"
+      "bytes": 651560,
+      "sha256": "65163ecb398d5cd2c0cdbaa336dfdd5c8b8574113822b566ed4faf5a0288961e"
     },
     "ski-pole.glb": {
       "bytes": 20400,
@@ -519,7 +519,7 @@
   },
   "skiEnvironment": {
     "source": "ski-environment.blend",
-    "sourceSha256": "c906eeaf12583e50348c7c9c703d34d842a44d04d78c01ca729910b27f17d748",
+    "sourceSha256": "6278edfc63a6255c87fd27cd4adad56a459b4a17624e86c5c74dffb8d7ad30a2",
     "blender": "5.3.0",
     "triangles": {
       "terrain-low": 934,
