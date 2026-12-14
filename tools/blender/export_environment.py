@@ -45,7 +45,6 @@ TIERS = ("low", "medium", "high", "ultra")
 # bent pose: the scene animates its morph weight (RowingEnvironment.qml).
 SHAPE_KEYS = {"reeds": ("Basis", "wind")}
 PREFIX = "environment:row:"
-VENUE_PREFIX = "environment:rower:"
 
 # Budgets (docs/assets.md). Triangles are counted as drawn: the triangles of
 # a variant count one time for each instance shown at that tier.

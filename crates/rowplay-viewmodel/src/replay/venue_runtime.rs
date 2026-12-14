@@ -14,15 +14,6 @@ const SHADOW_CASTERS: &[&str] = &[
     "environment:bike:finish-gantry-deck",
     "environment:bike:finish-gantry-leg-#",
     "environment:bike:rail-posts",
-    "environment:rower:course-bridge-deck",
-    "environment:rower:course-bridge-leg-#",
-    "environment:rower:distance-posts",
-    "environment:rower:finish-tower-cabin",
-    "environment:rower:finish-tower-glazing",
-    "environment:rower:finish-tower-mast",
-    "environment:rower:finish-tower-shaft",
-    "environment:rower:finish-tower-wing",
-    "environment:rower:wetland-boardwalk-posts",
     "environment:skierg:piste-poles",
     "environment:skierg:timing-arch-deck",
     "environment:skierg:timing-arch-leg-#",
@@ -31,8 +22,6 @@ const SHADOW_CASTERS: &[&str] = &[
 /// The casters that are one instanced mesh of many thin posts.
 const POST_CASTERS: &[&str] = &[
     "environment:bike:rail-posts",
-    "environment:rower:distance-posts",
-    "environment:rower:wetland-boardwalk-posts",
     "environment:skierg:piste-poles",
 ];
 
@@ -76,21 +65,6 @@ const SHADOW_RECEIVERS: &[&str] = &[
     "environment:bike:stands-tier-#-sector-#",
     "environment:bike:track-boards-inner",
     "environment:bike:track-boards-outer",
-    "environment:rower:apron",
-    "environment:rower:bank-terrace-#",
-    "environment:rower:campus-path",
-    "environment:rower:earth-bank-#",
-    "environment:rower:grass-bank-#",
-    "environment:rower:island-core",
-    "environment:rower:island-lawn",
-    "environment:rower:mist-band-#",
-    "environment:rower:reflection-band-#",
-    "environment:rower:vista-shingle",
-    "environment:rower:vista-wet-edge",
-    "environment:rower:water-ripple-#",
-    "environment:rower:waterline-#",
-    "environment:rower:wet-edge-#",
-    "environment:rower:wetland-boardwalk-deck",
     "environment:skierg:apron",
     "environment:skierg:stadium-field",
     "environment:skierg:start-chute",
@@ -99,8 +73,7 @@ const SHADOW_RECEIVERS: &[&str] = &[
     "environment:skierg:valley-shadow-#",
     "environment:skierg:valley-sun-#",
     "environment:skierg:wind-lip-#",
-    // Only the bike infield is in a GLB. The other infields are hidden.
-    "environment:rower:infield",
+    // Only the bike infield is in a GLB. The SkiErg infield is hidden.
     "environment:skierg:infield",
 ];
 

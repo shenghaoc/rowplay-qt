@@ -18,21 +18,6 @@ use rowplay_fixtures::sha256_hex;
 )]
 const EXPECTED: &[(&str, u64, &str)] = &[
     (
-        "environments/aerial-grass-rock/aerial-grass-rock-diffuse-512.jpg",
-        99466,
-        "0ba2f50ac5472ea90f9a7110ae8805402592997e0f0c6e5f0ac33c8f3a3e2e34",
-    ),
-    (
-        "environments/aerial-grass-rock/aerial-grass-rock-normal-gl-512.jpg",
-        105694,
-        "7186ea4554c8a657869af2e5441503126b1060d4008798c2526bf229d58af653",
-    ),
-    (
-        "environments/aerial-grass-rock/aerial-grass-rock-roughness-512.jpg",
-        76118,
-        "dc7c447546f9b9439b57d1a1ee730f6785c1d6189891ae2d9211949982f4e8fb",
-    ),
-    (
         "environments/bark-brown-01/bark-brown-01-diffuse-512.jpg",
         123431,
         "3a5c636bf35244e6bf436b5a5da999f29efffa04882c24d42387f80ec9e21049",
@@ -78,21 +63,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "500e543fa6bf4a14a43233352ff6273b326ab63f0e49b5d0af14edb729e43f55",
     ),
     (
-        "environments/cobblestone-floor-03/cobblestone-floor-03-diffuse-512.jpg",
-        100997,
-        "999a8745fbf6996860e9c64995728c97185032389201931b29ff6f80691ff0e9",
-    ),
-    (
-        "environments/cobblestone-floor-03/cobblestone-floor-03-normal-gl-512.jpg",
-        83551,
-        "947b46c737dbfe5890e264636ec437be09665a8a227a11c8b8228eec4089c335",
-    ),
-    (
-        "environments/cobblestone-floor-03/cobblestone-floor-03-roughness-512.jpg",
-        49569,
-        "daeab61257a199ae69efd7ecd278f7555ed5a68ef0ba4f43fa9f7e8c492e7281",
-    ),
-    (
         "environments/concrete-floor-painted/concrete-floor-painted-diffuse-512.jpg",
         113161,
         "19c89793bd4a07d5f233799a0a372da2faa58b9ecf50d47220e762ba9101dd1e",
@@ -108,21 +78,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "0ba04433f0a61569d4e1d19eef1e947364ad43280b92ebb0e4c7bf5cd98cc613",
     ),
     (
-        "environments/dry-river-pebbles/dry-river-pebbles-diffuse-512.jpg",
-        116529,
-        "717c0d224a024e72909504dbbe9e26f85914894067b29c909a5241df0b526662",
-    ),
-    (
-        "environments/dry-river-pebbles/dry-river-pebbles-normal-gl-512.jpg",
-        146796,
-        "a35aeba24d6e3744771053a5e9074d29a89afbee185bfc6917dc87245085db6d",
-    ),
-    (
-        "environments/dry-river-pebbles/dry-river-pebbles-roughness-512.jpg",
-        69869,
-        "cebf7ff77629c6ea308bfc46358314a515aeb59d076153a58712a87159cd1470",
-    ),
-    (
         "environments/forest-leaves-04/forest-leaves-04-diffuse-512.jpg",
         146693,
         "0c4a19d3e4f81ac2bd28475d1c0c15e0b951cf68e6b35a72ec48bdd790331b47",
@@ -136,36 +91,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "environments/forest-leaves-04/forest-leaves-04-roughness-512.jpg",
         121895,
         "001bfa94e88d2debe0b3f91c8aa72577a6d4db4e79392ba9d0354b1c86d5b925",
-    ),
-    (
-        "environments/forrest-ground-01/forrest-ground-01-diffuse-512.jpg",
-        130009,
-        "655b2425d9b18d150c4a7854002e9c71ed1c321f72a8b2f929436ea557af0acb",
-    ),
-    (
-        "environments/forrest-ground-01/forrest-ground-01-normal-gl-512.jpg",
-        152007,
-        "07b8bb3fa23ceb43b6f5ebdccdb49786f78222ab16a33941597c577b87e25938",
-    ),
-    (
-        "environments/forrest-ground-01/forrest-ground-01-roughness-512.jpg",
-        63945,
-        "632e6bc9faf39d25afae2af708524e7a30e4daf05eba6eee7f6b66923e79958d",
-    ),
-    (
-        "environments/leafy-grass/leafy-grass-diffuse-512.jpg",
-        130499,
-        "92cd6d767e9502ab4d8b1aed49b6f40e16d4b9c761020e833681fabe371506d4",
-    ),
-    (
-        "environments/leafy-grass/leafy-grass-normal-gl-512.jpg",
-        150504,
-        "946fc165aa732befa8bbfe55073c66d1662c2463998bc24cfeb37afd32f8afaa",
-    ),
-    (
-        "environments/leafy-grass/leafy-grass-roughness-512.jpg",
-        40551,
-        "6cca720bf619d284bedd2dac4be5a6126a3abfa566fc410312efdb9f0392391d",
     ),
     (
         "environments/rock-01/rock-01-diffuse-512.jpg",
@@ -196,16 +121,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "venues/procedural/snow-groomed-64.png",
         3044,
         "3aac39a5ee7135b57f587a530d4168d566f716581b71ed9e0dcf81d5c827d067",
-    ),
-    (
-        "venues/procedural/water-sheen-128.png",
-        11533,
-        "f1698cd276a55ed231439e30586ff2925c364c962a3f74d0f48fc73dc84029bf",
-    ),
-    (
-        "venues/procedural/water-sheen-64.png",
-        3494,
-        "21f08366a14382e5afb0e9aed968ef7e7bb6ab73758eeec578e3e8d3af8c3b51",
     ),
     (
         "venues/rowplay-venue-bike-high.glb",
@@ -246,46 +161,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "venues/rowplay-venue-bike-ultra.json",
         20603,
         "1fee74c1eb748480dd91a4af656b76c84be32f11dc7207d6cea4172666fea827",
-    ),
-    (
-        "venues/rowplay-venue-rower-high.glb",
-        908748,
-        "964a81298bb38fe54b6c3898a3db2e0cb92afbbe0b3ce2be3bcea89491abc7bb",
-    ),
-    (
-        "venues/rowplay-venue-rower-high.json",
-        91750,
-        "128f7d5f8dacd65a232d56b54e5425545771cc28b7fd15bca3c85b364c1ecdd4",
-    ),
-    (
-        "venues/rowplay-venue-rower-low.glb",
-        386824,
-        "c609412411136b5029c042ad05ba34dabb866daead0696c7f8bba3b862fa11a7",
-    ),
-    (
-        "venues/rowplay-venue-rower-low.json",
-        22285,
-        "c9b27a7c57e09f042991b30835e96d243b8052a896f1a54aae95e12f0775846a",
-    ),
-    (
-        "venues/rowplay-venue-rower-medium.glb",
-        747096,
-        "1996bf067bc2a7e9211f936197955f084c8073fa865c8d462be385e46f6adafc",
-    ),
-    (
-        "venues/rowplay-venue-rower-medium.json",
-        47293,
-        "ecb28ed4301e808af1011d19c82a9b3a95af4ef49c214a578375ee5fb28b3893",
-    ),
-    (
-        "venues/rowplay-venue-rower-ultra.glb",
-        1122548,
-        "3486eed1b6c637f08816c67759b5c7efb010f4c4fda34d43eeabdf8ae8c75c65",
-    ),
-    (
-        "venues/rowplay-venue-rower-ultra.json",
-        135099,
-        "f5460a5b80f8f30cfb7340b47acff6356d0799df04a7cc9b6951180a63748e75",
     ),
     (
         "venues/rowplay-venue-skierg-high.glb",

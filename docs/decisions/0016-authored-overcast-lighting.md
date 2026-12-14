@@ -79,7 +79,7 @@ and scanned HDRIs stay prohibited, whatever their licence.
 
 - `rowing-environment.blend` and `rowing-dressing.blend` replace the land,
   vegetation, structures and island of the baked rowing venue (ADR 0020).
-  The venue walk hides the replaced nodes by name.
+  They replaced every node of it, so the rower venue files were removed.
 - The dressing shows no real venue, brand, logo or sponsor.
 - `build.rs` writes a declarative scene with one instanced draw for each
   variant. `FileInstancing` loads the instance tables

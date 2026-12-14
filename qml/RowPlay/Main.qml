@@ -1594,6 +1594,19 @@ ApplicationWindow {
         for (let i = 0; i < tiers.length; ++i) Replay.setQualityIndex(tiers[i])
     }
 
+    // A scheme change on the rower, which has no venue, then the first walk
+    // of the bike venue: the SkiErg materials must have the new scheme. It
+    // starts on the walked SkiErg and ends on the bike in the scheme of before.
+    function gateVenueSchemeChange() {
+        Replay.loadWorkout(1001)
+        Replay.setSchemeDark(!Theme.dark)
+        Replay.loadWorkout(1004)
+        Replay.loadWorkout(1003)
+        console.log("gate venue scheme:", replayScene.gateVenueSchemeReport())
+        Replay.setSchemeDark(Theme.dark)
+        Replay.loadWorkout(1004)
+    }
+
     // Logs the budgets of the water particles at the tier.
     function logWaterTier(tier) {
         console.log("gate water tier " + tier + ": " + replayScene.gateWaterReport())
@@ -2134,9 +2147,9 @@ ApplicationWindow {
                 break
             case 55: Replay.loadWorkout(1003); break     // skierg demo workout
             case 56: root.grabSettledScene("replay-ski"); break
-            // Each sport walks its venue at each tier, for the draw inventory.
-            // The rower's tiers cycle at steps 62 to 65.
-            case 57: root.cycleVenueTiers(); Replay.loadWorkout(1004); break     // bike demo workout
+            // The SkiErg and the bike walk their venues at each tier, for the draw
+            // inventory.
+            case 57: root.cycleVenueTiers(); root.gateVenueSchemeChange(); break // to the bike
             case 58: root.grabSettledScene("replay-bike"); break
             // The ghost: workout 1002 as the rival of the rower (1001).
             case 59: root.cycleVenueTiers(); Replay.loadWorkout(1001); Replay.loadGhost(1002); break

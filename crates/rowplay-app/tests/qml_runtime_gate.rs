@@ -1331,8 +1331,6 @@ struct VenueDraws {
     tier: String,
     /// The instance groups and instances drawn.
     drawn: [usize; 2],
-    /// The groups and instances that the authored rowing assets replace.
-    replaced: [usize; 2],
     broken: usize,
 }
 
@@ -1347,25 +1345,23 @@ fn parse_venue_draws(line: &str, tag: &str) -> Option<VenueDraws> {
     Some(VenueDraws {
         tier: tier.to_owned(),
         drawn: [*counts.first()?, *counts.get(1)?],
-        replaced: [*counts.get(2)?, *counts.get(3)?],
-        broken: *counts.get(4).filter(|_| counts.len() == 5)?,
+        broken: *counts.get(2).filter(|_| counts.len() == 3)?,
     })
 }
 
 #[test]
 fn parse_venue_draws_reads_the_scene_line() {
     let line = "  19.711 qml: replay venue ski draws medium: 10 instanced groups, 106 \
-                instances drawn; 0 groups, 0 instances replaced; 0 broken";
+                instances drawn; 0 broken";
     assert_eq!(
         parse_venue_draws(line, "ski"),
         Some(VenueDraws {
             tier: "medium".to_owned(),
             drawn: [10, 106],
-            replaced: [0, 0],
             broken: 0,
         })
     );
-    assert_eq!(parse_venue_draws(line, "row"), None);
+    assert_eq!(parse_venue_draws(line, "bike"), None);
     assert_eq!(
         parse_venue_draws(&line.replace("; 0 broken", ""), "ski"),
         None,
@@ -1376,8 +1372,7 @@ fn parse_venue_draws_reads_the_scene_line() {
 /// The draw check fails a walk that did not draw each tier of its profile.
 #[test]
 fn venue_draws_require_every_tier_the_profile_visits() {
-    let log = "replay venue ski draws medium: 10 instanced groups, 106 instances drawn; \
-               0 groups, 0 instances replaced; 0 broken";
+    let log = "replay venue ski draws medium: 10 instanced groups, 106 instances drawn; 0 broken";
     let result = std::panic::catch_unwind(|| {
         assert_venue_draws(
             log,
@@ -1403,9 +1398,7 @@ fn venue_draws_require_every_tier_the_profile_visits() {
 /// them while it instances no group.
 /// - Each venue load (`loads`) has its draws line, and no group is broken.
 /// - The walk drew each tier in `tiers`.
-/// - Drawn and replaced together are the instancing of the contract.
-/// - The authored assets replace all rower groups. SkiErg and BikeErg
-///   replace none.
+/// - The drawn groups and instances are the instancing of the contract.
 ///
 /// A group is drawn if its Model has the table of the group and is visible.
 fn assert_venue_draws(
@@ -1459,26 +1452,10 @@ fn assert_venue_draws(
         let context = format!("{sport} {}: {line}", draws.tier);
         assert_eq!(draws.broken, 0, "instance groups not drawn, {context}");
         assert_eq!(
-            [
-                draws.drawn[0] + draws.replaced[0],
-                draws.drawn[1] + draws.replaced[1]
-            ],
+            draws.drawn,
             [groups.len(), instances],
-            "drawn and replaced must cover the contract's instancing, {context}"
+            "the drawn groups must be the contract's instancing, {context}"
         );
-        if sport == "rower" {
-            assert_eq!(
-                draws.drawn,
-                [0, 0],
-                "the authored rowing assets replace every rower venue group, {context}"
-            );
-        } else {
-            assert_eq!(
-                draws.replaced,
-                [0, 0],
-                "nothing replaces this venue, {context}"
-            );
-        }
     }
 }
 
@@ -1958,7 +1935,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // The texture sets for each tier, from the payload table of
     // `assets/replay/environments/README.md`.
     let expected_textures: [(&str, [usize; 4]); 3] = [
-        ("row", [0, 0, 8, 8]),
+        ("row", [0, 0, 0, 0]),
         ("ski", [0, 0, 3, 4]),
         ("bike", [0, 0, 3, 3]),
     ];
@@ -2023,7 +2000,14 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         "a venue failed to load; there is no silent fallback\n\napp log:\n{}",
         common::gate_log_lines(&combined)
     );
-    for (sport, tag) in [("rower", "row"), ("skierg", "ski"), ("bike", "bike")] {
+    // The rower has no baked venue: the authored rowing assets draw its
+    // scene (`assets/replay/venues/README.md`).
+    assert!(
+        !combined.contains("replay venue row"),
+        "the rower loaded a baked venue\n\napp log:\n{}",
+        common::gate_log_lines(&combined)
+    );
+    for (sport, tag) in [("skierg", "ski"), ("bike", "bike")] {
         let expected = venue_inventory(sport);
         let needle = format!("replay venue {tag}:");
         let lines: Vec<&str> = combined
@@ -2031,24 +2015,10 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             .filter(|line| line.contains(&needle))
             .collect();
         assert!(
-            (quick && tag != "row") || !lines.is_empty(),
+            quick || !lines.is_empty(),
             "no venue log for {sport}; the walk must load a venue per sport\n\napp log:\n{}",
             common::gate_log_lines(&combined)
         );
-        // The venue of the first rower entry must load before the first sport
-        // switch (step 55).
-        if tag == "row" {
-            let first_venue = combined.lines().position(|line| line.contains(&needle));
-            let first_switch = combined
-                .lines()
-                .position(|line| line.trim_end().ends_with("gate step 55"));
-            assert!(
-                matches!((first_venue, first_switch), (Some(venue), Some(switch)) if venue < switch)
-                    || (first_venue.is_some() && first_switch.is_none()),
-                "the first rower entry has no venue: none loaded before the first sport switch\n\napp log:\n{}",
-                common::gate_log_lines(&combined)
-            );
-        }
         for line in &lines {
             let rest = line.split(&needle).nth(1).unwrap_or("");
             let numbers: Vec<usize> = rest
@@ -2064,13 +2034,32 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             );
         }
         // The full walk puts each sport through all four tiers. The captures
-        // walk loads each sport at Medium, and the quick walk only the rower.
+        // walk loads each sport at Medium, and the quick walk only the rower,
+        // which has no venue.
         let tiers: &[&str] = match profile {
             Profile::Full => &["low", "medium", "high", "ultra"],
-            _ if quick && tag != "row" => &[],
+            _ if quick => &[],
             _ => &["medium"],
         };
         assert_venue_draws(&combined, &venue_dir, sport, tag, lines.len(), tiers);
+    }
+
+    // A scheme change on the rower reaches the walked SkiErg materials
+    // (`gateVenueSchemeChange`, step 57 of the full walk).
+    if matches!(profile, Profile::Full) {
+        let report = combined
+            .lines()
+            .find_map(|line| line.split("gate venue scheme: ").nth(1))
+            .unwrap_or("");
+        let counts: Vec<usize> = report
+            .split(|c: char| !c.is_ascii_digit())
+            .filter_map(|part| part.parse().ok())
+            .collect();
+        assert!(
+            matches!(counts.as_slice(), [total, two_tone, 0] if *total > 0 && *two_tone > 0),
+            "the SkiErg venue did not follow the scheme change: {report:?}\n\napp log:\n{}",
+            common::gate_log_lines(&combined)
+        );
     }
 
     // The venue texture counts: the number of texture bindings in the
@@ -2097,7 +2086,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             })
             .collect()
     };
-    for (sport, tag) in [("rower", "row"), ("skierg", "ski"), ("bike", "bike")] {
+    for (sport, tag) in [("skierg", "ski"), ("bike", "bike")] {
         let expected = venue_texture_counts(sport);
         let needle = format!("replay venue {tag} textures ");
         for line in combined.lines().filter(|line| line.contains(&needle)) {

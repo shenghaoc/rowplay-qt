@@ -23,7 +23,9 @@ fn venue_dir() -> PathBuf {
 
 use std::path::Path;
 
-const SPORTS: [&str; 3] = ["rower", "skierg", "bike"];
+/// The rower has no baked venue: the authored rowing assets replace all of
+/// it (`assets/replay/venues/README.md`).
+const SPORTS: [&str; 2] = ["skierg", "bike"];
 const TIERS: [&str; 4] = ["low", "medium", "high", "ultra"];
 
 #[test]
@@ -70,20 +72,18 @@ fn every_vendored_venue_validates_against_its_contract() {
 #[test]
 fn hidden_meshes_are_recorded_not_shipped() {
     let dir = venue_dir();
-    for sport in ["rower", "skierg"] {
-        let stem = format!("rowplay-venue-{sport}-low");
-        let glb = std::fs::read(dir.join(format!("{stem}.glb"))).unwrap();
-        let contract = std::fs::read_to_string(dir.join(format!("{stem}.json"))).unwrap();
-        let package = validate_venue(&glb, &contract).unwrap();
-        assert!(
-            package.hidden.iter().any(|name| name.ends_with(":infield")),
-            "{stem}: the hidden generic infield should be recorded"
-        );
-        assert!(
-            !package.nodes.iter().any(|name| name.ends_with(":infield")),
-            "{stem}: the hidden infield must not be in the GLB"
-        );
-    }
+    let stem = "rowplay-venue-skierg-low";
+    let glb = std::fs::read(dir.join(format!("{stem}.glb"))).unwrap();
+    let contract = std::fs::read_to_string(dir.join(format!("{stem}.json"))).unwrap();
+    let package = validate_venue(&glb, &contract).unwrap();
+    assert!(
+        package.hidden.iter().any(|name| name.ends_with(":infield")),
+        "{stem}: the hidden generic infield should be recorded"
+    );
+    assert!(
+        !package.nodes.iter().any(|name| name.ends_with(":infield")),
+        "{stem}: the hidden infield must not be in the GLB"
+    );
 }
 
 #[test]
