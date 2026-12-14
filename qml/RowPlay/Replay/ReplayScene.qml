@@ -2138,14 +2138,11 @@ Item {
     // sample after the warm-up stays, a zero included.
     property var benchGpuTimes: []
     // Whether `lastCompletedGpuTime` is a measurement: Qt Quick asks for
-    // timestamps (`QSG_RHI_PROFILE`), and the QRhi backend has them. The
-    // Metal and Direct3D backends always have them. With Vulkan and OpenGL
-    // the device decides, and QML cannot read that, thus they count as
-    // without. The sample values do not decide this.
-    readonly property bool benchGpuTimed:
-        Settings.gateGpuTimestamps
-        && [GraphicsInfo.Metal, GraphicsInfo.Direct3D11,
-            GraphicsInfo.Direct3D12].indexOf(replayRoot.graphicsApi) >= 0
+    // timestamps (`QSG_RHI_PROFILE`). Every backend counts: the application
+    // runs only on desktop systems, and their Vulkan and OpenGL drivers have
+    // timestamps, as Metal and Direct3D do. The sample values do not decide
+    // this.
+    readonly property bool benchGpuTimed: Settings.gateGpuTimestamps
     property int benchWallOver50: 0
     property string benchLabel: ""
 

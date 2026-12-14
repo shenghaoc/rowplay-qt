@@ -450,9 +450,8 @@ Each case prints one `replay bench <case>:` line:
 - `gpu` is `renderStats.lastCompletedGpuTime`: the time of the GPU for the
   window. The display interval does not limit it. The test sets
   `QSG_RHI_PROFILE=1` for it. The line has `gpu n/a` when the timestamps
-  are off (`QSG_RHI_PROFILE=0`), and with a backend other than Metal,
-  Direct3D 11 and Direct3D 12. With Vulkan and OpenGL the device decides
-  if it has timestamps, and the application cannot read that.
+  are off (`QSG_RHI_PROFILE=0`).
+- The figure assumes desktop drivers, which support timestamps.
 - Give a cost as a ratio to the Low case of the same sport in the same
   run, and name the machine as context. A budget does not name a device.
 - `draws` and `vertices` are the draw calls and the vertices of the main
