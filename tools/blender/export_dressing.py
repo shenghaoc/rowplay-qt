@@ -34,7 +34,7 @@ from canonical import bound_attributes, canonicalize_pack, set_extras
 from common import instance_table
 
 PREFIX = "dressing:row:"
-CLASSES = ("paint", "timber", "metal", "glass", "float", "ground")
+CLASSES = ("paint", "timber", "metal", "glass", "float", "ground", "lamp")
 TIERS = ("low", "medium", "high", "ultra")
 
 # The structures, their kind (how they touch the world) and their shadow
@@ -127,6 +127,101 @@ def in_lane_band(radius, extent=0.0):
     """Returns true if an object of horizontal `extent` centred at `radius`
     extends into the lane band."""
     return radius + extent >= LANE_BAND[0] and radius - extent <= LANE_BAND[1]
+
+
+def _clipped_below(triangle, clearance):
+    """Returns the part of a triangle (three points) below `clearance` as a
+    convex polygon: a list of points, empty if no part is below. A face at
+    `clearance` or above is not below."""
+    limit = clearance - 1e-6
+    polygon = []
+    for a, b in zip(triangle, triangle[1:] + triangle[:1]):
+        a_in, b_in = a[2] <= limit, b[2] <= limit
+        if a_in:
+            polygon.append(a)
+        if a_in != b_in:
+            t = (limit - a[2]) / (b[2] - a[2])
+            polygon.append(tuple(a[k] + t * (b[k] - a[k]) for k in range(3)))
+    return polygon
+
+
+def _plan_distances(polygon):
+    """Returns the nearest and the farthest distance from the vertical axis
+    through the origin to a convex polygon, seen from above. The nearest
+    distance is 0 if the axis passes through the polygon."""
+    farthest = max(math.hypot(x, y) for x, y, _ in polygon)
+    nearest = math.inf
+    for index in range(1, len(polygon) - 1):
+        (ax, ay, _), (bx, by, _), (cx, cy, _) = polygon[0], polygon[index], polygon[index + 1]
+        area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        if abs(area) > 1e-9:
+            signs = [(bx - ax) * (0.0 - ay) - (by - ay) * (0.0 - ax),
+                     (cx - bx) * (0.0 - by) - (cy - by) * (0.0 - bx),
+                     (ax - cx) * (0.0 - cy) - (ay - cy) * (0.0 - cx)]
+            if all(v * area >= 0.0 for v in signs):
+                return 0.0, farthest
+    for (ax, ay, _), (bx, by, _) in zip(polygon, polygon[1:] + polygon[:1]):
+        dx, dy = bx - ax, by - ay
+        length = dx * dx + dy * dy
+        t = 0.0 if length == 0.0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / length))
+        nearest = min(nearest, math.hypot(ax + t * dx, ay + t * dy))
+    return nearest, farthest
+
+
+def course_face_below(mesh, inner, outer, clearance, margin):
+    """Returns the first face of the mesh that is in the course below
+    `clearance`, or None. The course is the band of radii from `inner` less
+    `margin` to `outer` plus `margin`.
+
+    Each triangle is cut at `clearance`, and the part below it is a convex
+    polygon. The polygon is in the band if its radial range, seen from above,
+    meets the band: the radial function is continuous over a convex polygon.
+    Thus the test examines the whole face and not its vertices or edges, and
+    a flat roof across the course at 3 m is in the course though its corners
+    are not. A face wholly outside the band, or at `clearance` or above, is
+    not. Returns (nearest radius, farthest radius, lowest z)."""
+    low, high = inner - margin, outer + margin
+    mesh.calc_loop_triangles()
+    for triangle in mesh.loop_triangles:
+        polygon = _clipped_below([tuple(mesh.vertices[i].co) for i in triangle.vertices], clearance)
+        if not polygon:
+            continue
+        nearest, farthest = _plan_distances(polygon)
+        if nearest <= high and farthest >= low:
+            return nearest, farthest, min(z for _, _, z in polygon)
+    return None
+
+
+def span_reach(mesh, inner, outer, margin):
+    """Returns the radial range (nearest, farthest) of the connected part of
+    the mesh that reaches farthest across the course, and whether it reaches
+    beyond both boundaries of the band (from `inner` less `margin` to `outer`
+    plus `margin`). A part is the faces that share vertices. A beam with its
+    legs a half of the way across has a range that stops inside the band."""
+    low, high = inner - margin, outer + margin
+    mesh.calc_loop_triangles()
+    parent = list(range(len(mesh.vertices)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for triangle in mesh.loop_triangles:
+        a, b, c = triangle.vertices
+        parent[find(b)] = find(a)
+        parent[find(c)] = find(a)
+    ranges = {}
+    for triangle in mesh.loop_triangles:
+        nearest, farthest = _plan_distances([tuple(mesh.vertices[i].co) for i in triangle.vertices])
+        root = find(triangle.vertices[0])
+        old = ranges.get(root, (math.inf, 0.0))
+        ranges[root] = (min(old[0], nearest), max(old[1], farthest))
+    if not ranges:
+        return (math.inf, 0.0), False
+    best = max(ranges.values(), key=lambda r: r[1] - r[0])
+    return best, any(near < low and far > high for near, far in ranges.values())
 
 
 def _is_identity(obj):
@@ -232,6 +327,37 @@ def _check_placement(name, kind, coords, terrain, problems):
             problems.append(f"{name}: its landing at {z:.2f} m does not meet the bank at {ground}")
 
 
+def instance_entry(obj, variant, tier, problems):
+    """Examines the transform and the tint of a furniture instance. Returns
+    its table row; the world transform must be what the row gives."""
+    if obj.parent is not None or obj.modifiers:
+        problems.append(f"{obj.name} must be unparented and unmodified")
+    rx, ry, _ = obj.rotation_euler
+    if abs(rx) > 1e-6 or abs(ry) > 1e-6 or obj.rotation_mode != "XYZ":
+        problems.append(f"{obj.name} is turned about more than +Z")
+    s = obj.scale
+    if max(s) - min(s) > 1e-6 or not 0.5 <= s.x <= 2.0:
+        problems.append(f"{obj.name} scale {tuple(s)} is not uniform in 0.5-2.0")
+    colour = obj.color
+    if abs(colour[3] - 1.0) > 1e-6 or not all(0.0 <= c <= 1.0 for c in colour[:3]):
+        problems.append(f"{obj.name} tint {tuple(colour)} is not an opaque colour")
+    bx, by, bz = obj.location
+    x, y, z = bx, bz, -by
+    yaw = math.degrees(obj.rotation_euler.z) % 360.0
+    entry = {
+        "variant": variant, "tier": tier, "name": obj.name,
+        "position": [round(x, 4), round(y, 4), round(z, 4)],
+        "yaw": round(yaw, 3), "scale": round(s.x, 4),
+        "color": "#" + "".join(f"{round(_srgb(c) * 255):02x}" for c in colour[:3]),
+    }
+    px, py, pz = entry["position"]
+    written = Matrix.LocRotScale(Vector((px, -pz, py)), Euler((0.0, 0.0, math.radians(entry["yaw"]))),
+                                 Vector((entry["scale"],) * 3))
+    if max(abs(a - b) for row, other in zip(obj.matrix_world, written) for a, b in zip(row, other)) > 1e-3:
+        problems.append(f"{obj.name}: its world transform differs from its location, rotation and scale")
+    return entry
+
+
 def validate(assets):
     bpy.context.view_layer.update()
     problems = []
@@ -299,20 +425,10 @@ def validate(assets):
             if variant not in VARIANTS:
                 problems.append(f"{obj.name} is not a linked duplicate of a variant")
                 continue
-            if obj.parent is not None or obj.modifiers:
-                problems.append(f"{obj.name} must be unparented and unmodified")
-            rx, ry, _ = obj.rotation_euler
-            if abs(rx) > 1e-6 or abs(ry) > 1e-6 or obj.rotation_mode != "XYZ":
-                problems.append(f"{obj.name} is turned about more than +Z")
-            s = obj.scale
-            if max(s) - min(s) > 1e-6 or not 0.5 <= s.x <= 2.0:
-                problems.append(f"{obj.name} scale {tuple(s)} is not uniform in 0.5-2.0")
-            colour = obj.color
-            if abs(colour[3] - 1.0) > 1e-6 or not all(0.0 <= c <= 1.0 for c in colour[:3]):
-                problems.append(f"{obj.name} tint {tuple(colour)} is not an opaque colour")
+            entry = instance_entry(obj, variant, tier, problems)
             bx, by, bz = obj.location
             radius = math.hypot(bx, by)
-            extent = max(math.hypot(v.co.x, v.co.y) for v in obj.data.vertices) * s.x
+            extent = max(math.hypot(v.co.x, v.co.y) for v in obj.data.vertices) * obj.scale.x
             if in_lane_band(radius, extent):
                 problems.append(f"{obj.name} reaches into the lane band (r {radius:.2f} m)")
             if variant in WATER_VARIANTS:
@@ -322,19 +438,6 @@ def validate(assets):
                 ground = _terrain_height(island_bvh, bx, by) if radius < ISLAND_RADIUS and island_bvh else _terrain_height(terrain, bx, by)
                 if ground is None or not ground + GROUND_BELOW <= bz <= ground + GROUND_ABOVE:
                     problems.append(f"{obj.name} at {bz:.2f} m does not meet the ground ({ground})")
-            x, y, z = bx, bz, -by
-            yaw = math.degrees(obj.rotation_euler.z) % 360.0
-            entry = {
-                "variant": variant, "tier": tier, "name": obj.name,
-                "position": [round(x, 4), round(y, 4), round(z, 4)],
-                "yaw": round(yaw, 3), "scale": round(s.x, 4),
-                "color": "#" + "".join(f"{round(_srgb(c) * 255):02x}" for c in colour[:3]),
-            }
-            px, py, pz = entry["position"]
-            written = Matrix.LocRotScale(Vector((px, -pz, py)), Euler((0.0, 0.0, math.radians(entry["yaw"]))),
-                                         Vector((entry["scale"],) * 3))
-            if max(abs(a - b) for row, other in zip(obj.matrix_world, written) for a, b in zip(row, other)) > 1e-3:
-                problems.append(f"{obj.name}: its world transform differs from its location, rotation and scale")
             instances.append(entry)
     instanced = {o.name for o in bpy.data.objects if o.type == "MESH" and o.data.name.startswith(PREFIX)
                  and o.data.name[len(PREFIX):] in VARIANTS and o.name not in variants}
@@ -457,22 +560,22 @@ def match_classes(slots, primitives):
     return classes
 
 
-def write_extras(glb, plan, classes):
+def write_extras(glb, plan, classes, prefix=PREFIX, structures=STRUCTURES, variants=VARIANTS):
     nodes = {}
-    for name, (kind, casts, receives) in STRUCTURES.items():
-        nodes[PREFIX + name] = {"kind": kind, "casts": casts, "receives": receives,
+    for name, (kind, casts, receives) in structures.items():
+        nodes[prefix + name] = {"kind": kind, "casts": casts, "receives": receives,
                                 "footprint": plan["footprints"][name]}
-    for name in VARIANTS:
-        nodes[PREFIX + name] = {"kind": "furniture"}
+    for name in variants:
+        nodes[prefix + name] = {"kind": "furniture"}
     set_extras(glb, nodes=nodes, meshes={name: {"classes": found} for name, found in classes.items()})
 
 
-def write_tables(output, instances):
+def write_tables(output, instances, variants=VARIANTS, stem="dressing"):
     tables = output / "instances"
     tables.mkdir(exist_ok=True)
-    for variant in VARIANTS:
+    for variant in variants:
         rows = [e for e in instances if e["variant"] == variant]
-        (tables / f"dressing-{variant}.xml").write_text(instance_table(rows), encoding="utf-8", newline="\n")
+        (tables / f"{stem}-{variant}.xml").write_text(instance_table(rows), encoding="utf-8", newline="\n")
 
 
 def build(source, output):

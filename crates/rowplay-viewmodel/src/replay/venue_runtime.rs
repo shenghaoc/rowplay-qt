@@ -16,8 +16,6 @@ const SHADOW_CASTERS: &[&str] = &[
     "environment:bike:finish-gantry-leg-#",
     "environment:bike:rail-posts",
     "environment:skierg:piste-poles",
-    "environment:skierg:timing-arch-deck",
-    "environment:skierg:timing-arch-leg-#",
 ];
 
 /// The casters that are one instanced mesh of many thin posts.
@@ -102,7 +100,6 @@ const SHADOW_RECEIVERS: &[&str] = &[
     "environment:skierg:stadium-field",
     "environment:skierg:start-chute",
     "environment:skierg:start-pad",
-    "environment:skierg:terrace-step-#",
     "environment:skierg:valley-shadow-#",
     "environment:skierg:valley-sun-#",
     "environment:skierg:wind-lip-#",
@@ -172,7 +169,7 @@ mod tests {
         }
         let casts = |name, casters| venue_shadow_flags(name, casters) & SHADOW_CASTS != 0;
         for (name, all, structures) in [
-            ("environment:skierg:timing-arch-leg-2", true, true),
+            ("environment:bike:finish-gantry-leg-2", true, true),
             ("environment:skierg:piste-poles", true, false),
             ("environment:skierg:snowbank", false, false),
         ] {
@@ -184,7 +181,6 @@ mod tests {
     #[test]
     fn the_rank_and_the_receivers_match_the_shadow_flags() {
         for name in [
-            "environment:skierg:timing-arch-leg-2",
             "environment:skierg:piste-poles",
             "environment:skierg:snowbank",
             "environment:skierg:stadium-field",

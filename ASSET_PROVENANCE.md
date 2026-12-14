@@ -53,6 +53,9 @@ The scripts in `tools/blender/` make the files
 | `assets/replay/authored/instances/impostor-ski-fir.xml` | MIT | instance table (generated) | a seeded scatter of the 57 `fir` cards over the upper slopes of the terrain of `ski-environment.blend`, by tier, in Qt's instance-table XML | `impostors.py`, `export_ski_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/impostor-ski-spruce.xml` | MIT | instance table (generated) | a seeded scatter of the 112 `spruce` cards over the upper slopes of the terrain of `ski-environment.blend`, by tier, in Qt's instance-table XML | `impostors.py`, `export_ski_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/impostor-ski-young-spruce.xml` | MIT | instance table (generated) | a seeded scatter of the 37 `young-spruce` cards over the upper slopes of the terrain of `ski-environment.blend`, by tier, in Qt's instance-table XML | `impostors.py`, `export_ski_environment.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/ski-dressing.blend` | MIT | modelled source | authored in Blender 5: the SkiErg timing arch, timing lodge, wax hut, rescue shelter and spectator terrace, one floodlight variant and its eight placements by tier (inputs below); boxes and gable prisms in point colours | none: it is the source |
+| `assets/replay/authored/ski-dressing.glb` | MIT | mesh (derived) | exported from `ski-dressing.blend`: five structures and one variant, one mesh each with its primitives split by material class, vertex colours, no materials; glTF extras as in `rowing-dressing.glb` | `export_ski_dressing.py`, `export_dressing.py`, `canonical.py`, `build_all.py` |
+| `assets/replay/authored/instances/ski-dressing-floodlight.xml` | MIT | instance table (derived) | exported from `ski-dressing.blend`: the 8 `floodlight` placements by tier, in Qt's instance-table XML | `export_ski_dressing.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-reeds.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 126 `reeds` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-shrub.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 137 `shrub` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-tree-broadleaf-a.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 34 `tree-broadleaf-a` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
@@ -86,8 +89,9 @@ plain Git (ADR 0011).
 
 ADR 0016 gives each file one source, procedural or modelled
 ([`tools/blender/README.md`](tools/blender/README.md)). The `environment`,
-`dressing`, `impostors`, `skiEnvironment` and `skiImpostors` sections of
-the manifest record the SHA-256 of the modelled source of each export.
+`dressing`, `impostors`, `skiEnvironment`, `skiImpostors` and `skiDressing`
+sections of the manifest record the SHA-256 of the modelled source of each
+export.
 
 Notes on the files:
 
@@ -149,6 +153,15 @@ Notes on the files:
   `export_dressing.py` examines the budgets, the lane band, the terrain
   contact of each structure, the plants and the tiers before it writes the
   files.
+- **`ski-dressing.blend`.** Five structures where the SkiErg venue had
+  them, one floodlight variant at the origin and eight placements in four
+  tier collections. Each design is generic and original. No real venue,
+  manufacturer, timing company, logo, sponsor board, emblem or reference
+  image is an input, and the file contains no image.
+- **`ski-dressing.glb` and `instances/ski-dressing-floodlight.xml`.**
+  `export_ski_dressing.py` examines the budgets, the course and its edges,
+  the ground of every tier under each structure and floodlight, and the
+  tiers before it writes the files.
 - **Vendored packs.** The V3 rig pack stays vendored. The scene draws
   `rowing-shell.glb` and not the rowing templates and the blade leaf of the
   pack. The scene draws `ski-pole.glb` and not the three pole leaves of the
@@ -194,6 +207,7 @@ three athlete files contain the CC0 anatomical base, thus they are
 | `rowing-dressing.blend` and its exports | Numbers: where the web venue placed its structures round the loop, kept so that the terrain meets them (the finish tower at 52 degrees on the quay, the launch at 31 degrees, the campus buildings at 17, 32 and 43 degrees, the bridge at 148 degrees, the boardwalk from 304 to 350 degrees and the hide at 335 degrees, the island's 15.5 m radius), and the lane band the structures keep out of (buoy rings at 23.1 and 33.3 m). No venue geometry is copied. | rowplay `src/lib/replay/renderer3dEnvironment.ts` (`addRowerRegattaWorld` and the builders it calls, `ROW_LANDMARKS`) and `renderer3d.ts` @ `173c6fa` | MIT (rowplay) |
 | `rowing-dressing.blend` and its exports | Visual reference only: the typology, proportions and construction of generic regatta-course furniture (judges' towers, aligning and launch pontoons, distance boards, footbridges) and of generic club buildings (boathouses, clubhouses, bird hides) as commonly built; no photograph, drawing or measurement of any particular venue was used or copied, and nothing was traced. | general knowledge of rowing courses | none incorporated |
 | `ski-environment.blend` and its exports | Numbers: the sectors of the lap where the web venue has its hills (near 38-92 and 213-273 degrees) and its snowbanks (near 41-144 and 195-317 degrees), the radius of the snowbanks (36 m to 37 m) and the limit of the trees (92 m), taken approximately; the snow edge of the course and its gates, which the exporter examines; the 132 tree sites of the Ultra venue (where a pine or a broadleaf stood, 57 m to 92 m from the centre), which place the trees on the plain; and the footprints of the venue's structures, which the exporter keeps the trees out of. No venue geometry is copied. | the instance records of the hills, the snowbanks and the trees in the bake of the SkiErg venue (rowplay `renderer3dEnvironment.ts` @ `173c6fa`, baked; see "Baked venues"), which the vendored files do not have, the vendored SkiErg venue files and `rowplay_viewmodel::replay::piste` | MIT (rowplay) |
+| `ski-dressing.blend` and its exports | Numbers: where the web venue placed its SkiErg structures and how large they were, kept so that the scene keeps its layout (the timing arch across the course at -8 degrees, the timing lodge, the wax hut and the rescue shelter with their turns, the terrace's three step heights 0.28, 0.66 and 1.04 m and its canopy at 3.55 m, the eight floodlight poles at 53 to 55.5 m, 8 m tall). The arch's legs moved out of the course. No venue geometry is copied. | rowplay `src/lib/replay/renderer3dEnvironment.ts` @ `173c6fa`, read from the baked venue contract and GLB | MIT (rowplay) |
 | `rowing-environment.blend` and its exports | Numbers: the land-use sectors round the basin (campus near 8-56 degrees, open vista near 300-358 degrees, woodland between), taken approximately; and the basin they surround (loop radius 30 m, `outerR` 34 m) | rowplay `src/lib/replay/renderer3dEnvironment.ts` (`ROW_CAMPUS_SECTOR`, `ROW_VISTA_SECTOR`, `ROW_WOODLAND_SECTORS`) and `renderer3d.ts` @ `173c6fa` | MIT (rowplay) |
 
 No mesh, texture, scan, photograph or HDRI from a different source goes
@@ -279,9 +293,11 @@ and this repository has no generator for them (ADR 0020).
   its files, its water-sheen maps and the five texture sets that only it
   used were removed (in git history at `7e60c6c`).
 - The SkiErg files do not have the foothills, the mountain peaks, the
-  snowcaps, the snowbanks, the pines, the pine trunks and the broadleaves of
-  the bake, nor their materials. `ski-environment.blend` supplies that
-  scenery. The counts in the
+  snowcaps, the snowbanks, the pines, the pine trunks, the broadleaves, the
+  timing arch, the timing lodge, the wax hut, the mountain rescue shelter,
+  the spectator terrace and the floodlight poles and panels of the bake, nor
+  their materials. `ski-environment.blend` supplies the scenery and
+  `ski-dressing.blend` the structures. The counts in the
   `inventory` of each contract are the counts of the file.
 - Each `.glb` file has a contract JSON. The contract describes the
   materials, the texture bindings of the tier and the instance transforms.
@@ -302,11 +318,11 @@ and this repository has no generator for them (ADR 0020).
 | `assets/replay/venues/rowplay-venue-bike-medium.json` | rowplay (generated) | vendored as baked (contract sidecar); no in-repo generator (ADR 0020) | `011e8303b66b` | `e54f0a3f62777d04b0ae05949c881eb57228b8a21ee16419b9151d3dda68d5c3` | MIT (rowplay, generated contract) (10197 B) |
 | `assets/replay/venues/rowplay-venue-bike-ultra.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`; no in-repo generator (ADR 0020) | `011e8303b66b` | `a41dae5364675539f9e59c667678c728b3724894d029ad94a9ce661e7bcbe958` | MIT (rowplay, generated) (1452864 B) |
 | `assets/replay/venues/rowplay-venue-bike-ultra.json` | rowplay (generated) | vendored as baked (contract sidecar); no in-repo generator (ADR 0020) | `011e8303b66b` | `1fee74c1eb748480dd91a4af656b76c84be32f11dc7207d6cea4172666fea827` | MIT (rowplay, generated contract) (20603 B) |
-| `assets/replay/venues/rowplay-venue-skierg-high.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the hills, the snowbanks and the trees; no in-repo generator (ADR 0020) | `011e8303b66b` | `41306df015efb62081135008f5e05ea01cf7d04873666284d8659c09211417b5` | MIT (rowplay, generated) (594572 B) |
-| `assets/replay/venues/rowplay-venue-skierg-high.json` | rowplay (generated) | vendored as baked (contract sidecar), without the hills, the snowbanks and the trees; no in-repo generator (ADR 0020) | `011e8303b66b` | `1825eb3c5f58e04ec72592ffa39401452fbfa319c5e2e9422784b62a2acee130` | MIT (rowplay, generated contract) (26340 B) |
-| `assets/replay/venues/rowplay-venue-skierg-low.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the hills, the snowbanks and the trees; no in-repo generator (ADR 0020) | `011e8303b66b` | `a2f5481b2a2fba11fb7eb790e440c3366ac5ef17aa7482074230a570dc76f87a` | MIT (rowplay, generated) (246148 B) |
-| `assets/replay/venues/rowplay-venue-skierg-low.json` | rowplay (generated) | vendored as baked (contract sidecar), without the hills, the snowbanks and the trees; no in-repo generator (ADR 0020) | `011e8303b66b` | `d8402f8ebc86b6b99d1f56ddabb6e3390d7c9d7481433140e014af62d482b6bd` | MIT (rowplay, generated contract) (5039 B) |
-| `assets/replay/venues/rowplay-venue-skierg-medium.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the hills, the snowbanks and the trees; no in-repo generator (ADR 0020) | `011e8303b66b` | `a223c0f34bb70aea9bf88f4160f5291cefc2c917c6a27d380ef04d3609b1972c` | MIT (rowplay, generated) (517008 B) |
-| `assets/replay/venues/rowplay-venue-skierg-medium.json` | rowplay (generated) | vendored as baked (contract sidecar), without the hills, the snowbanks and the trees; no in-repo generator (ADR 0020) | `011e8303b66b` | `471b92950a8a20f56d332d72b9146c198c3aa1b0dff3fc86711ea36f5c3cd94f` | MIT (rowplay, generated contract) (18466 B) |
-| `assets/replay/venues/rowplay-venue-skierg-ultra.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the hills, the snowbanks and the trees; no in-repo generator (ADR 0020) | `011e8303b66b` | `7e6a5e264f743b7130eac6302716d701617d8161d201bcf137e212c24fb51445` | MIT (rowplay, generated) (911532 B) |
-| `assets/replay/venues/rowplay-venue-skierg-ultra.json` | rowplay (generated) | vendored as baked (contract sidecar), without the hills, the snowbanks and the trees; no in-repo generator (ADR 0020) | `011e8303b66b` | `1a5caa3f4f775721727f08edd1d4dbdd29c09a00df92c9571455daed2e9d8b42` | MIT (rowplay, generated contract) (37441 B) |
+| `assets/replay/venues/rowplay-venue-skierg-high.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `2674dc93241f4168da97648595ed025e07a8364aa694095890f4c3ef09a3be22` | MIT (rowplay, generated) (304592 B) |
+| `assets/replay/venues/rowplay-venue-skierg-high.json` | rowplay (generated) | vendored as baked (contract sidecar), without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `2bf3ed997c91476caa09f9fe5021acaeed3695845242368b20a79141db264f7e` | MIT (rowplay, generated contract) (21205 B) |
+| `assets/replay/venues/rowplay-venue-skierg-low.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `c326dd01a86d7c228379ccdad9ea4bed647da52608b785e5a634e568953d440f` | MIT (rowplay, generated) (29252 B) |
+| `assets/replay/venues/rowplay-venue-skierg-low.json` | rowplay (generated) | vendored as baked (contract sidecar), without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `e94abe6d116dc133b3f2bf91a623306ca0ba4644f1a636df17ac374e512a5777` | MIT (rowplay, generated contract) (3775 B) |
+| `assets/replay/venues/rowplay-venue-skierg-medium.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `8f3528b2707dbbdb78ebee2305777cd79bbbc0a99848423864059707f1d0b684` | MIT (rowplay, generated) (232528 B) |
+| `assets/replay/venues/rowplay-venue-skierg-medium.json` | rowplay (generated) | vendored as baked (contract sidecar), without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `6ce101e444fc31a276125f5e897b4e319f91a5f87dbed47bbb65f3ff86a40583` | MIT (rowplay, generated contract) (14329 B) |
+| `assets/replay/venues/rowplay-venue-skierg-ultra.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `423b18216b73cf888790e71ddbfeb2c5272a78285355e92f1f90214d7dd27fed` | MIT (rowplay, generated) (335204 B) |
+| `assets/replay/venues/rowplay-venue-skierg-ultra.json` | rowplay (generated) | vendored as baked (contract sidecar), without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `6865e19bb72c956ee5dd2840e08c6c44c8b2532f52cf35e112e913452c21cece` | MIT (rowplay, generated contract) (29789 B) |

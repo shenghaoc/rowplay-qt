@@ -18,7 +18,10 @@ holds the trees that the tier adds, as linked duplicates of a variant. The
 script writes the variants to the GLB and the trees to
 `instances/ski-forest-<variant>.xml`. `validate_forest` examines each tree
 on the terrain triangles of the exported GLB (`exported_grounds`), not on
-the quads of the source.
+the quads of the source. A tree keeps 1 m from the structures of the venue
+files and from the structures and the floodlights of the SkiErg dressing,
+read from the exported `ski-dressing.glb` and its floodlight table, each at
+the tiers that show it.
 
 The course comes from `rowplay_viewmodel::replay::piste`
 (`environment_contract`). `cargo xtask blender` gives it to `build_all.py`
@@ -29,6 +32,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 import shutil
 import struct
 import tempfile
@@ -67,8 +71,15 @@ PLAIN = -0.02
 SINK_MAX = 0.8
 # A tree is this far outside the drift band of the course, in metres.
 FOREST_CLEARANCE = 8.0
-# A tree is this far from the footprint of a structure of the venue, in metres.
+# A tree is this far from the footprint of a structure of the venue or of the
+# SkiErg dressing, in metres.
 STRUCTURE_CLEARANCE = 1.0
+# The SkiErg dressing that the forest keeps away from (`export_ski_dressing.py`
+# writes them): the GLB, whose meshes are the structures and the floodlight,
+# and the table of the floodlight placements, with the tier that shows each.
+DRESSING_GLB = "ski-dressing.glb"
+DRESSING_FLOODLIGHT = "instances/ski-dressing-floodlight.xml"
+DRESSING_PREFIX = "dressing:ski:"
 # A venue node lower than this, in metres, is a mark on the snow.
 FLAT = 0.05
 # The venue files of each tier (assets/replay/venues). The instance groups
@@ -201,6 +212,57 @@ def _venue_footprints(assets, tier):
     return [(name, b) for name, b in found if b and not (b[0] <= 0.0 <= b[2] and b[1] <= 0.0 <= b[3])]
 
 
+def _dressing_shapes(authored):
+    """Returns the structures and the floodlights of the SkiErg dressing as
+    (name, first tier, triangles in plan), the plan in Blender axes (x, y).
+
+    The structures come from the triangles of the exported
+    `ski-dressing.glb`, shown at every tier. Each floodlight is the mesh of
+    the variant, placed by a row of its table (`yaw` about +Z, `scale`),
+    shown from the tier of the row. The dressing exporter reads the ground
+    of `ski-environment.glb`, and this check reads the dressing: export the
+    dressing first when a structure or a floodlight moves, then the
+    environment."""
+    glb, table = Path(authored) / DRESSING_GLB, Path(authored) / DRESSING_FLOODLIGHT
+    if not glb.is_file() or not table.is_file():
+        raise ContractError(f"the forest keeps away from the SkiErg dressing: {glb.name} and {table.name} "
+                            f"are missing (cargo xtask blender ski-dressing)")
+    doc = _glb_json(glb)
+    shapes = []
+    for mesh in doc["meshes"]:
+        name = mesh.get("name", "")
+        triangles = [tuple((x, y) for x, y, _ in t) for t in glb_triangles(glb, name)]
+        if name == DRESSING_PREFIX + "floodlight":
+            for row in re.finditer(r"<Instance ([^>]*)/>", table.read_text(encoding="utf-8")):
+                a = dict(re.findall(r'(\w+)="([^"]*)"', row.group(1)))
+                px, _, pz = (float(v) for v in a["position"].split())
+                yaw = math.radians(float(a["eulerRotation"].split()[1]))
+                scale = float(a["scale"].split()[0])
+                c, d = math.cos(yaw) * scale, math.sin(yaw) * scale
+                placed = [tuple((px + c * x - d * y, -pz + d * x + c * y) for x, y in t) for t in triangles]
+                shapes.append((f"floodlight at ({px:g}, {pz:g})", int(a.get("tier", 0)), placed))
+        else:
+            shapes.append((name, 0, triangles))
+    return shapes
+
+
+def _plan_distance(triangles, x, y):
+    """The distance in plan from a point to the nearest of `triangles`, 0
+    inside one."""
+    best = math.inf
+    for a, b, c in triangles:
+        inside = []
+        for (ax, ay), (bx, by) in ((a, b), (b, c), (c, a)):
+            ex, ey = bx - ax, by - ay
+            length = ex * ex + ey * ey
+            t = 0.0 if length == 0.0 else max(0.0, min(1.0, ((x - ax) * ex + (y - ay) * ey) / length))
+            best = min(best, math.hypot(x - ax - t * ex, y - ay - t * ey))
+            inside.append(ex * (y - ay) - ey * (x - ax))
+        if all(v >= 0.0 for v in inside) or all(v <= 0.0 for v in inside):
+            return 0.0
+    return best
+
+
 def _outside(footprint, x, z, margin):
     x0, z0, x1, z1 = footprint
     return math.hypot(max(x0 - x, 0.0, x - x1), max(z0 - z, 0.0, z - z1)) >= margin
@@ -229,11 +291,12 @@ def validate_variants(problems):
     return None if problems else {"variants": variants, "triangles": triangles}
 
 
-def validate_forest(assets, course, variants, triangles, grounds):
+def validate_forest(assets, authored, course, variants, triangles, grounds):
     """Examines the forest on `grounds`, the ground of each tier from the
     exported GLB (`exported_grounds`). Returns the plan of the forest."""
     problems = []
     footprints = [_venue_footprints(assets, tier) for tier in TIERS]
+    dressing = _dressing_shapes(authored)
     forest_min = course["snowEdge"] + DRIFT_BAND + FOREST_CLEARANCE
     seen = {}
     instances = []
@@ -259,6 +322,10 @@ def validate_forest(assets, course, variants, triangles, grounds):
                 for name, footprint in footprints[shown]:
                     if not _outside(footprint, x, z, STRUCTURE_CLEARANCE):
                         problems.append(f"{obj.name} stands in {name} of the {TIERS[shown]} venue")
+                for name, first, plan in dressing:
+                    if first <= shown and _plan_distance(plan, x, -z) < STRUCTURE_CLEARANCE:
+                        problems.append(f"{obj.name} is nearer than {STRUCTURE_CLEARANCE} m to {name} of the "
+                                        f"SkiErg dressing at {TIERS[shown]}")
             instances.append(entry)
     instanced = {o.name for o in bpy.data.objects if o.type == "MESH" and o.data.name.startswith(PREFIX)
                  and o.data.name[len(PREFIX):] in VARIANTS and o.name not in variants}
@@ -365,7 +432,7 @@ def build(source, output, course):
     with tempfile.TemporaryDirectory() as staging:
         glb = Path(staging) / "ski-environment.glb"
         export(glb, [*plan["meshes"].values(), *plan["variants"].values()])
-        forest = validate_forest(assets, course, plan["variants"], plan["triangles"], exported_grounds(glb))
+        forest = validate_forest(assets, output, course, plan["variants"], plan["triangles"], exported_grounds(glb))
         shutil.copyfile(glb, output / "ski-environment.glb")
     tables = output / "instances"
     tables.mkdir(exist_ok=True)

@@ -557,6 +557,13 @@ Item {
                      && replayRoot.shows("environment")
             tier: Replay.effectiveQuality
         }
+        // The SkiErg structures and floodlights. They replace the arch, the
+        // pavilions, the terrace and the floodlights of the baked venue.
+        SkiDressing {
+            visible: Replay.sportIndex === 1 && Replay.loadState !== "error"
+                     && replayRoot.shows("dressing")
+            tier: Replay.effectiveQuality
+        }
         // The banks, the woodland and the far bank of the rowing course.
         RowingEnvironment {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"

@@ -432,7 +432,8 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
 - `ROWPLAY_REPLAY_HIDE` is a list of parts with commas, to attribute a cost
   without a rebuild: `venue`, `course`, `environment` (the rowing scenery
   and the SkiErg terrain, snowdrifts and forest), `dressing` (the rowing
-  structures), `water` (the surface and the well below the rival),
+  structures and the SkiErg structures and floodlights), `water` (the
+  surface and the well below the rival),
   `mirror` (the second view for the reflection and its light), `shadows`,
   `athlete` (both athletes) and `ghost` (the rival). The mirror view draws
   also with `water` hidden, thus hide the two to remove the water and its
@@ -451,7 +452,8 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
   | `depth` | `16`, `32` | `use32BitShadowmap` |
   | `casters` | `all`, `structures`, `none` | The meshes of the baked venue that cast (`venue_runtime::VenueCasters`). `structures` removes the instanced posts. |
 
-  The athlete, the equipment and the rowing structures always cast.
+  The athlete, the equipment and the rowing and SkiErg structures always
+  cast.
 - An unknown name or value in one of the three lists stops the run with an
   error.
 - The test sets `QSG_NO_VSYNC=1` and uses the platform of the session. Keep

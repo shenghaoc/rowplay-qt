@@ -22,7 +22,7 @@ the sets of each sport and tier.
 | Sport | Sets at High | Sets at Ultra |
 | --- | --- | --- |
 | RowErg | none | none |
-| SkiErg | `rock-01` | `rock-01` and `brown-planks-03` |
+| SkiErg | `rock-01` | `rock-01` |
 | BikeErg | `brushed-concrete-2`, `concrete-floor-painted`, `brown-planks-03` | the same three |
 
 If a tier budget changes, change this table in the same commit.
@@ -34,7 +34,7 @@ The surface column gives the use of the set in the web venue builder.
 | Directory | Poly Haven asset | Creator | Retrieved | Surface |
 | --- | --- | --- | --- | --- |
 | `rock-01` | [Rock 01](https://polyhaven.com/a/rock_01) | Rob Tuytel | 2026-07-26 | SkiErg rock shoulder |
-| `brown-planks-03` | [Brown Planks 03](https://polyhaven.com/a/brown_planks_03) | Rob Tuytel | 2026-07-25 | BikeErg track and safety boards, SkiErg terrace (Ultra) |
+| `brown-planks-03` | [Brown Planks 03](https://polyhaven.com/a/brown_planks_03) | Rob Tuytel | 2026-07-25 | BikeErg track and safety boards |
 | `brushed-concrete-2` | [Brushed Concrete 2](https://polyhaven.com/a/brushed_concrete_2) | Dimitrios Savva (Photography), Dario Barresi (Processing) | 2026-07-25 | BikeErg arena slab and infield |
 | `concrete-floor-painted` | [Concrete Floor Painted](https://polyhaven.com/a/concrete_floor_painted) | Rob Tuytel | 2026-07-25 | BikeErg wall and staging bays |
 

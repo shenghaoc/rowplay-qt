@@ -144,6 +144,63 @@ pub fn snow_colors(dark: bool) -> serde_json::Value {
     })
 }
 
+/// The colours of the authored structures of a venue (`SkiDressing.qml`,
+/// `BikeDressing.qml`). The rowing structures have `RowingStyle`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DressingPalette {
+    /// The tint of the vertex colours. Blue hour makes it cooler and darker.
+    pub tint: &'static str,
+    /// The emission of the windows and of the screens. Black when the scheme
+    /// lights nothing.
+    pub glow: &'static str,
+    /// The emission of the lamps, the displays and the clocks, which are lit
+    /// in both schemes.
+    pub lamp: &'static str,
+}
+
+/// Returns the colours of the structures of a sport, or `None` for the
+/// RowErg, whose structures take their colours from `RowingStyle`.
+#[must_use]
+pub fn dressing_palette(sport: Sport, dark: bool) -> Option<DressingPalette> {
+    let tint = if dark { "#b3bfde" } else { "#ffffff" };
+    match sport {
+        Sport::Rower => None,
+        // Warm windows at blue hour, as the rowing windows.
+        Sport::Skierg => Some(DressingPalette {
+            tint,
+            glow: if dark { "#ffb361" } else { "#000000" },
+            lamp: "#fff2d1",
+        }),
+        // The scoreboard screen glows blue at blue hour.
+        Sport::Bike => Some(DressingPalette {
+            tint,
+            glow: if dark { "#334d73" } else { "#000000" },
+            lamp: "#ffd18c",
+        }),
+    }
+}
+
+/// Returns the colours of the structures of the SkiErg and the BikeErg as
+/// JSON, by sport (`skierg` and `bike`): `tint`, `glow` and `lamp`, for
+/// `SkiDressing.qml` and `BikeDressing.qml`. Each scene reads its own sport,
+/// thus a sport change leaves the value of the other scene as it is. The
+/// RowErg has no entry.
+#[must_use]
+pub fn dressing_colors(dark: bool) -> serde_json::Value {
+    let entry = |sport| {
+        let palette = dressing_palette(sport, dark).expect("a sport with structure colours");
+        serde_json::json!({
+            "tint": palette.tint,
+            "glow": palette.glow,
+            "lamp": palette.lamp,
+        })
+    };
+    serde_json::json!({
+        "skierg": entry(Sport::Skierg),
+        "bike": entry(Sport::Bike),
+    })
+}
+
 /// Returns the position of the key light from its target, in metres. The
 /// scene points a `DirectionalLight` from this offset at the shadow target.
 ///
@@ -206,6 +263,42 @@ mod tests {
             assert_eq!(light[key], light_value, "{key}");
             assert_eq!(dark[key], dark_value, "{key}");
         }
+    }
+
+    #[test]
+    fn the_dressing_colours_follow_the_sport_and_scheme() {
+        assert!(dressing_palette(Sport::Rower, false).is_none());
+        for dark in [false, true] {
+            let json = dressing_colors(dark);
+            assert!(
+                json.get("rower").is_none(),
+                "RowingStyle has the rowing colours"
+            );
+            for (key, sport) in [("skierg", Sport::Skierg), ("bike", Sport::Bike)] {
+                let palette = dressing_palette(sport, dark).expect("structure colours");
+                for (name, colour) in [
+                    ("tint", palette.tint),
+                    ("glow", palette.glow),
+                    ("lamp", palette.lamp),
+                ] {
+                    assert_eq!(json[key][name], colour, "{key} {dark} {name}");
+                    assert!(
+                        colour.len() == 7
+                            && colour.starts_with('#')
+                            && colour[1..].bytes().all(|b| b.is_ascii_hexdigit()),
+                        "{key} {dark} {name}: {colour}"
+                    );
+                }
+                // The lamps are lit in both schemes. The windows and the
+                // screens glow only at blue hour.
+                assert_ne!(palette.lamp, "#000000", "{key}");
+                assert_eq!(palette.glow == "#000000", !dark, "{key}");
+            }
+        }
+        assert_eq!(dressing_colors(false)["skierg"]["tint"], "#ffffff");
+        assert_eq!(dressing_colors(true)["bike"]["tint"], "#b3bfde");
+        assert_eq!(dressing_colors(true)["skierg"]["glow"], "#ffb361");
+        assert_eq!(dressing_colors(true)["bike"]["glow"], "#334d73");
     }
 
     #[test]

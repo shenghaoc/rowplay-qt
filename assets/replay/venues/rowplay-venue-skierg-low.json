@@ -125,63 +125,6 @@
         1
       ]
     },
-    "environment:skierg:pavilion-body-material": {
-      "type": "standard",
-      "color": {
-        "light": "#25394a",
-        "dark": "#192f3d"
-      },
-      "roughness": 0.76,
-      "metalness": 0.06,
-      "opacity": 1,
-      "alphaMode": "opaque",
-      "doubleSided": false,
-      "vertexColors": false,
-      "depthWrite": true,
-      "textures": {},
-      "normalScale": [
-        1,
-        1
-      ]
-    },
-    "environment:skierg:pavilion-roof-material": {
-      "type": "standard",
-      "color": {
-        "light": "#e04852",
-        "dark": "#ff6670"
-      },
-      "roughness": 0.5,
-      "metalness": 0.16,
-      "opacity": 1,
-      "alphaMode": "opaque",
-      "doubleSided": false,
-      "vertexColors": false,
-      "depthWrite": true,
-      "textures": {},
-      "normalScale": [
-        1,
-        1
-      ]
-    },
-    "environment:skierg:pavilion-glass-material": {
-      "type": "physical",
-      "color": {
-        "light": "#8ed4e5",
-        "dark": "#8ed4e5"
-      },
-      "roughness": 0.18,
-      "metalness": 0.12,
-      "opacity": 0.72,
-      "alphaMode": "blend",
-      "doubleSided": false,
-      "vertexColors": false,
-      "depthWrite": false,
-      "textures": {},
-      "normalScale": [
-        1,
-        1
-      ]
-    },
     "environment:skierg:apron-material": {
       "type": "standard",
       "color": {
@@ -207,11 +150,11 @@
     "environment:skierg:infield"
   ],
   "inventory": {
-    "nodes": 18,
-    "meshes": 11,
+    "nodes": 11,
+    "meshes": 7,
     "instancedMeshes": 0,
     "instances": 0,
-    "materials": 9
+    "materials": 6
   },
   "bounds": {
     "min": [

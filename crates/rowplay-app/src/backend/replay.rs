@@ -122,6 +122,7 @@ pub(crate) struct ReplayBackend {
     ground_color: String,
     track_colors: serde_json::Value,
     snow_colors: serde_json::Value,
+    dressing_colors: serde_json::Value,
     live_paint: String,
     ghost_paint: String,
     // The key light, in m.
@@ -335,6 +336,7 @@ impl Default for ReplayBackend {
             ground_color: String::new(),
             track_colors: serde_json::Value::Null,
             snow_colors: serde_json::Value::Null,
+            dressing_colors: serde_json::Value::Null,
             live_paint: String::new(),
             ghost_paint: String::new(),
             sun_offset: Vec::new(),
@@ -612,6 +614,13 @@ impl ReplayBackend {
     // The paint of the SkiErg course and its surroundings (SkiCourse.qml,
     // SkiEnvironment.qml).
     qproperty!("snowColors", Member = snow_colors, Notify = replay_changed);
+    // The colours of the SkiErg and BikeErg structures, by sport
+    // (SkiDressing.qml, BikeDressing.qml).
+    qproperty!(
+        "dressingColors",
+        Member = dressing_colors,
+        Notify = replay_changed
+    );
     qproperty!("livePaint", Member = live_paint, Notify = replay_changed);
     qproperty!("ghostPaint", Member = ghost_paint, Notify = replay_changed);
     // The position of the key light from its target, [x, y, z] in m.
@@ -1183,6 +1192,7 @@ impl ReplayBackend {
         }
         self.track_colors["plankRoughness"] = serde_json::Value::from(PLANK_MEAN.1);
         self.snow_colors = palette::snow_colors(self.scheme_dark);
+        self.dressing_colors = palette::dressing_colors(self.scheme_dark);
         palette::live_paint(self.scheme_dark).clone_into(&mut self.live_paint);
         palette::ghost_paint(self.scheme_dark).clone_into(&mut self.ghost_paint);
         palette::foam(self.scheme_dark).clone_into(&mut self.foam_color);
@@ -2021,9 +2031,17 @@ mod tests {
         assert_eq!(replay.sport_index, 1, "1003 is the demo SkiErg workout");
         assert_eq!(replay.sky_sun, "#fff5cf", "the SkiErg light key colour");
         assert_eq!(replay.sky_colors["sun"], "#fff5cf", "the SkiErg sky's sun");
+        assert_eq!(
+            replay.dressing_colors["skierg"]["lamp"], "#fff2d1",
+            "the SkiErg structures' lamp"
+        );
         replay.load_workout(1004);
         assert_eq!(replay.sport_index, 2);
         assert_eq!(replay.hall_haze, "#dad4ca", "the BikeErg hall's light haze");
+        assert_eq!(
+            replay.dressing_colors["bike"]["lamp"], "#ffd18c",
+            "the BikeErg structures' lamp"
+        );
         assert_eq!(
             replay.track_colors["timberPlain"],
             times_linear("#dbc09a", PLANK_MEAN.0),
