@@ -67,20 +67,23 @@ pub(crate) fn assert_rendered(width: usize, height: usize, pixels: &[u8], what: 
 /// noise bound for 3D captures (CONTRIBUTING.md).
 const SHADOW_NOISE_DELTA: f64 = 4.0;
 
-/// Asserts that the shadow of the key light renders, from two grabs of the
-/// same frame: `shadowed`, and `unshadowed` with the shadow of the light
-/// off.
+/// Asserts that a shadow of the key light renders, from two grabs of the
+/// same frame: `shadowed`, and `unshadowed` without that shadow. The gate
+/// gives the frame with the athlete and the equipment as casters and the
+/// frame without them, thus the shadow is that of the athlete.
 ///
 /// The check compares each pixel with the same pixel in `unshadowed`, thus
 /// it does not depend on the palette. The shadow must darken at least
 /// `min_area` (a fraction) of the capture by more than the noise delta, and
-/// those pixels must lose more than 5 % of their luminance on average.
+/// those pixels must lose more than `min_loss` (a fraction) of their
+/// luminance on average.
 pub(crate) fn assert_shadows(
     width: usize,
     height: usize,
     shadowed: &[u8],
     unshadowed: &[u8],
     min_area: f64,
+    min_loss: f64,
     what: &str,
 ) {
     let n = width * height;
@@ -106,24 +109,26 @@ pub(crate) fn assert_shadows(
     let margin = if base > 0.0 { lost / base } else { 0.0 };
     // Print the values on a pass also: they are the record for each platform.
     eprintln!(
-        "{what}: the key light's shadow darkens {:.2} % of the capture ({darker} px) \
-         by {:.2} % (need at least {} % and more than 5 %)",
+        "{what}: the athlete's shadow darkens {:.2} % of the capture ({darker} px) \
+         by {:.2} % (need at least {} % and more than {} %)",
         area * 100.0,
         margin * 100.0,
-        min_area * 100.0
+        min_area * 100.0,
+        min_loss * 100.0
     );
     assert!(
         area >= min_area,
-        "{what}: the key light's shadow darkens only {:.2} % of the capture \
-         ({darker} px), need at least {} % — the shadow map did not render",
+        "{what}: the athlete's shadow darkens only {:.2} % of the capture \
+         ({darker} px), need at least {} % — the athlete casts no shadow",
         area * 100.0,
         min_area * 100.0
     );
     assert!(
-        margin > 0.05,
+        margin > min_loss,
         "{what}: the shadow takes {:.1} % of the luminance where it falls, \
-         need more than 5 %",
-        margin * 100.0
+         need more than {} %",
+        margin * 100.0,
+        min_loss * 100.0
     );
 }
 

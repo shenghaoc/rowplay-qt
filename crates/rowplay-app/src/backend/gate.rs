@@ -27,7 +27,7 @@ pub(crate) enum GateProfile {
     /// `ROWPLAY_REPLAY_TRACE`. It asserts nothing, thus the gate test does
     /// not run it.
     Entry,
-    /// The replay bench: after start-up, steps 85 to 101 for the cases of
+    /// The replay bench: after start-up, steps 85 to 102 for the cases of
     /// `ROWPLAY_BENCH` (CONTRIBUTING.md, "The replay bench").
     Bench,
 }
@@ -85,7 +85,9 @@ pub(crate) fn entry_workouts(value: Option<&str>) -> Vec<i32> {
 
 /// The bench cases, each with its step in `Main.qml`. The step before the
 /// first case of a sport (86, 91 and 96) loads that sport and its rival.
-const BENCH_CASES: [(u32, &str); 12] = [
+/// `bike-switch` switches the colour scheme two times on the BikeErg at
+/// Ultra and logs the longest frame after each switch.
+const BENCH_CASES: [(u32, &str); 13] = [
     (87, "row-low"),
     (88, "row-medium"),
     (89, "row-high"),
@@ -98,6 +100,7 @@ const BENCH_CASES: [(u32, &str); 12] = [
     (98, "bike-medium"),
     (99, "bike-high"),
     (100, "bike-ultra"),
+    (101, "bike-switch"),
 ];
 
 /// The parts of the replay scene that `ROWPLAY_REPLAY_HIDE` can turn off.
@@ -346,7 +349,8 @@ impl GateWalk {
                 .any(|&(at, case)| at == number && self.cases.contains(&case))
         };
         match step {
-            86 | 91 | 96 => !(step + 1..=step + 4).any(selected),
+            86 | 91 => !(step + 1..=step + 4).any(selected),
+            96 => !(97..=101).any(selected),
             _ => BENCH_CASES.iter().any(|&(at, _)| at == step) && !selected(step),
         }
     }
@@ -414,11 +418,11 @@ fn sequence_step(walk: &GateWalk, step: u32) -> Option<u32> {
             };
         }
         // Start-up, then the bench: its replay route (85), its cases and its
-        // teardown (101).
+        // teardown (102).
         GateProfile::Bench => {
             return match step {
                 1 => Some(85),
-                85..=100 => Some(next),
+                85..=101 => Some(next),
                 _ => None,
             };
         }
@@ -431,7 +435,7 @@ fn sequence_step(walk: &GateWalk, step: u32) -> Option<u32> {
     if !walk.phase_shots && (66..84).contains(&next) {
         return Some(84);
     }
-    // Steps 85 to 101 are the bench profile's.
+    // Steps 85 to 102 are the bench profile's.
     if next == 85 {
         return Some(200);
     }
@@ -634,10 +638,10 @@ mod tests {
 
     #[test]
     fn the_bench_walk_is_start_up_and_the_bench_steps() {
-        assert_eq!(bench_walk(None), &BTreeSet::from([1]) | &range(85, 101));
+        assert_eq!(bench_walk(None), &BTreeSet::from([1]) | &range(85, 102));
         assert_eq!(
             steps(GateProfile::Bench, true),
-            BTreeSet::from([1, 85, 101])
+            BTreeSet::from([1, 85, 102])
         );
     }
 
@@ -645,11 +649,15 @@ mod tests {
     fn the_bench_filter_loads_only_the_selected_sports() {
         assert_eq!(
             bench_walk(Some("ski-ultra")),
-            BTreeSet::from([1, 85, 91, 95, 101])
+            BTreeSet::from([1, 85, 91, 95, 102])
         );
         assert_eq!(
             bench_walk(Some(" bike-low , row-high,")),
-            BTreeSet::from([1, 85, 86, 89, 96, 97, 101])
+            BTreeSet::from([1, 85, 86, 89, 96, 97, 102])
+        );
+        assert_eq!(
+            bench_walk(Some("bike-switch")),
+            BTreeSet::from([1, 85, 96, 101, 102])
         );
     }
 

@@ -196,11 +196,26 @@ fn assert_bench(log: &str, quick3d: bool) {
         .find_map(|line| line.strip_prefix("replay bench cases: "))
         .expect("the walk logged no bench cases");
     for case in cases.split(',') {
-        let result = format!("replay bench {case}: ");
-        assert!(
-            lines.iter().any(|line| line.starts_with(&result)),
-            "no figures for the bench case {case}"
-        );
+        // `bike-switch` logs one line for each of its two switches, one to
+        // dark and one to light: a platform that keeps its palette logs a
+        // `FAILED` line instead of a figure.
+        let results = match case {
+            "bike-switch" => vec![
+                format!("replay bench {case} to dark: "),
+                format!("replay bench {case} to light: "),
+            ],
+            _ => vec![format!("replay bench {case}: ")],
+        };
+        for result in results {
+            assert_eq!(
+                lines
+                    .iter()
+                    .filter(|line| line.starts_with(&result))
+                    .count(),
+                1,
+                "the figures of the bench case {case}: {result}"
+            );
+        }
     }
 }
 
@@ -1973,6 +1988,24 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         .join("assets")
         .join("replay")
         .join("venues");
+    // The light sources of a BikeErg tier's GLB.
+    let hall_emitters = |tier: &str| -> usize {
+        let stem = format!("rowplay-venue-bike-{tier}");
+        let glb = std::fs::read(venue_dir.join(format!("{stem}.glb")))
+            .unwrap_or_else(|error| panic!("read {stem}.glb: {error}"));
+        let contract = std::fs::read_to_string(venue_dir.join(format!("{stem}.json")))
+            .unwrap_or_else(|error| panic!("read {stem}.json: {error}"));
+        rowplay_viewmodel::replay::venue::validate_venue(&glb, &contract)
+            .unwrap_or_else(|error| panic!("{stem}: {error}"))
+            .nodes
+            .iter()
+            .filter(|name| {
+                rowplay_viewmodel::replay::hall::EMITTER_NODES
+                    .iter()
+                    .any(|prefix| name.starts_with(prefix))
+            })
+            .count()
+    };
     let venue_inventory = |sport: &str| -> Vec<[usize; 4]> {
         ["low", "medium", "high", "ultra"]
             .iter()
@@ -1986,8 +2019,16 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 let contract: serde_json::Value =
                     serde_json::from_str(&text).expect("vendored venue contract is valid JSON");
                 let inventory = &contract["inventory"];
+                // Medium and High of the BikeErg draw the light sources of
+                // Ultra in place of their own (build.rs).
+                let nodes = inventory["nodes"].as_u64().expect("nodes") as usize;
+                let nodes = if sport == "bike" && matches!(*tier, "medium" | "high") {
+                    nodes - hall_emitters(tier) + hall_emitters("ultra")
+                } else {
+                    nodes
+                };
                 [
-                    inventory["nodes"].as_u64().expect("nodes") as usize,
+                    nodes,
                     contract["instancing"]
                         .as_object()
                         .map_or(0, serde_json::Map::len),
@@ -2163,6 +2204,40 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         assert!(
             !verdict.contains("  ") && !verdict.contains(" mi") && !verdict.contains(" ft"),
             "the verdict has an empty substitution or a second unit: {verdict:?}"
+        );
+    }
+
+    // The reflection roles of the BikeErg scene (`gateReflectionReport`):
+    // each model of the hall, the track, the athletes and the equipment
+    // receives the light of the hall probe, and no visible model that moves
+    // is in its cube. Only the full walk logs them.
+    if profile == Profile::Full {
+        let report = combined
+            .lines()
+            .find_map(|line| {
+                line.split_once("gate reflections bike: ")
+                    .map(|(_, v)| v.trim_end())
+            })
+            .unwrap_or_else(|| {
+                panic!(
+                    "the walk logged no reflection roles\n\napp log:\n{}",
+                    common::gate_log_lines(&combined)
+                )
+            });
+        let count = |key: &str| -> u32 {
+            report
+                .split_whitespace()
+                .find_map(|field| field.strip_prefix(key)?.parse().ok())
+                .unwrap_or_else(|| panic!("`{report}` has no {key}"))
+        };
+        assert!(
+            count("receivers=") > 0 && count("movers=") > 0,
+            "the reflection check found no models: {report}"
+        );
+        assert_eq!(
+            count("faults="),
+            0,
+            "a model of the BikeErg scene has an incorrect reflection role: {report}"
         );
     }
 
@@ -2413,20 +2488,28 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 )
             })
         };
-        // The least part of the capture that the shadow must darken. The
-        // skier and the poles shade less of the frame than a boat or a bike
-        // with its rival.
-        for (case, min_area) in [
-            ("row-high", 0.01),
-            ("row-ultra", 0.01),
-            ("ski-high", 0.005),
-            ("ski-ultra", 0.005),
-            ("bike-high", 0.01),
-            ("bike-ultra", 0.01),
+        // The least part of the capture that the shadow of the athlete and
+        // the equipment must darken. The twin has all other shadows, thus a
+        // shadow of the venue or the scenery does not count. Each floor is
+        // approximately half of the measured part: 0.6 % for the rower and
+        // the boat, 0.8 % for the skier and the poles, 1.3 % for the rider
+        // and the bike.
+        //
+        // The least part of their luminance that those pixels must lose.
+        // The rower's shadow is on the rower in the overcast light, and it
+        // takes 5.5 % to 5.7 %, thus its limit is 3 %. The skier (8 %) and
+        // the rider (17 %) keep 5 %.
+        for (case, min_area, min_loss) in [
+            ("row-high", 0.003, 0.03),
+            ("row-ultra", 0.003, 0.03),
+            ("ski-high", 0.005, 0.05),
+            ("ski-ultra", 0.005, 0.05),
+            ("bike-high", 0.006, 0.05),
+            ("bike-ultra", 0.006, 0.05),
         ] {
             let (name, twin) = (
                 format!("replay-{case}"),
-                format!("replay-{case}-unshadowed"),
+                format!("replay-{case}-athlete-unshadowed"),
             );
             let (shadowed, unshadowed) = (read(&name), read(&twin));
             let (width, height, with) = common::parse_ppm(&shadowed);
@@ -2441,7 +2524,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             // two viewports must render first.
             common::assert_viewport_rendered(width, height, &with, &name);
             common::assert_viewport_rendered(width, height, &without, &twin);
-            common::assert_shadows(width, height, &with, &without, min_area, &name);
+            common::assert_shadows(width, height, &with, &without, min_area, min_loss, &name);
         }
 
         // The instanced draws of the venue. The SkiErg venue draws its

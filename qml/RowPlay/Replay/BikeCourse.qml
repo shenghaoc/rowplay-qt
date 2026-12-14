@@ -37,12 +37,16 @@ Node {
 
     // The paint is in rowplay_core::replay::theme (TrackPalette), as are the
     // other venue palettes: a light tint that the plank map darkens, and the
-    // lines.
+    // lines. Without the maps, the timber and the blue band have the tint
+    // times the mean colour of the colour map (`timberPlain`,
+    // `blueBandPlain`), and the roughness times the mean of the roughness
+    // map (`plankRoughness`), thus each tier has the same mean albedo and
+    // roughness.
     PrincipledMaterial {
         id: timber
-        baseColor: Replay.trackColors.timber
+        baseColor: course.planks ? Replay.trackColors.timber : Replay.trackColors.timberPlain
         baseColorMap: course.planks ? plankColor : null
-        roughness: 0.82
+        roughness: 0.82 * (course.planks ? 1 : Replay.trackColors.plankRoughness)
         roughnessMap: course.planks ? plankRoughness : null
         normalMap: course.plankNormals ? plankNormal : null
         normalStrength: 0.1
@@ -50,9 +54,9 @@ Node {
     }
     PrincipledMaterial {
         id: blueBand
-        baseColor: Replay.trackColors.blueBand
+        baseColor: course.planks ? Replay.trackColors.blueBand : Replay.trackColors.blueBandPlain
         baseColorMap: timber.baseColorMap
-        roughness: 0.55
+        roughness: 0.55 * (course.planks ? 1 : Replay.trackColors.plankRoughness)
         roughnessMap: timber.roughnessMap
         normalMap: timber.normalMap
         normalStrength: timber.normalStrength
@@ -70,6 +74,9 @@ Node {
         materials: [timber, blueBand, black, red, blue, white]
         castsShadows: false
         receivesShadows: true
+        // The hall probe lights the track, and the track is in its cube
+        // (`castsReflections` is true by default).
+        receivesReflections: true
     }
     Model {
         objectName: "bike-course:dashes"
@@ -77,6 +84,7 @@ Node {
         materials: [blue]
         castsShadows: false
         receivesShadows: true
+        receivesReflections: true
         // One table for each tier: the dashes stay evenly spaced, thus a
         // tier is not a prefix of the next one.
         instancing: dashTables[Math.max(0, Math.min(3, course.tier))]

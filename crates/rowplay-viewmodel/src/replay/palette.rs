@@ -17,10 +17,10 @@ fn canvas(dark: bool) -> &'static rowplay_core::replay::theme::CanvasColors {
 
 /// The four sky inputs. The scene uses no external HDRI (ADR 0004).
 ///
-/// The BikeErg sky is a bake of the Qt procedural sky from these inputs
-/// (ADR 0016). `tests/baked_sky_inputs.rs` compares them with the copy in
-/// `tools/blender/sport_skies.py`. The SkiErg sky (`ski-sky.frag`) draws
-/// the same formula from them at run time.
+/// The SkiErg sky (`ski-sky.frag`) draws the formula of the Qt procedural
+/// sky from these inputs at run time (ADR 0016). The BikeErg hall has no
+/// sky: its `horizon` is the clear colour behind the open side of the hall
+/// and of the hall probe, and its `sun` is the colour of the key light.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SkyPalette {
     /// The `skyTopColor` of the generator.
@@ -146,50 +146,29 @@ pub fn snow_colors(dark: bool) -> serde_json::Value {
 
 /// Returns the position of the key light from its target, in metres. The
 /// scene points a `DirectionalLight` from this offset at the shadow target.
+///
+/// The BikeErg key light is the light of the hall's roof: it is almost
+/// vertical (approximately 80° above the floor), thus the shadow falls
+/// below the rider.
 #[must_use]
 pub fn sun_offset(sport: Sport) -> [f32; 3] {
     match sport {
         Sport::Rower => [-22.0, 18.0, 14.0],
         Sport::Skierg => [16.0, 28.0, 10.0],
-        Sport::Bike => [12.0, 20.0, -10.0],
+        Sport::Bike => [2.0, 20.0, -3.0],
     }
+}
+
+/// Returns the colour of the BikeErg hall's haze: a faint warm grey with
+/// the luminance of the hall's sky horizon (`VenuePalette::sky_horizon`).
+/// It is the colour of the fog and of the open side of the hall.
+#[must_use]
+pub fn hall_haze(dark: bool) -> &'static str {
+    if dark { "#524e48" } else { "#dad4ca" }
 }
 
 /// The height of the key-light target above the ground plane, in metres.
 pub const SHADOW_TARGET_HEIGHT: f32 = 0.55;
-
-/// Returns the elevation of the sun above the horizon in degrees:
-/// `asin(y / |offset|)` of [`sun_offset`]. It is the `sunLatitude` of the
-/// baked BikeErg skies.
-///
-/// The angles are f32 constants. Do not calculate them at runtime: `asinf`
-/// and `atan2f` give results 1 ULP apart on Windows (MSVC) and Linux
-/// (glibc). `tests/baked_sky_inputs.rs` compares them with the sky bake
-/// (`assets/replay/authored/MANIFEST.json`).
-#[must_use]
-pub fn sun_elevation_degrees(sport: Sport) -> f32 {
-    match sport {
-        Sport::Rower => 34.616_096,
-        Sport::Skierg => 56.025_715,
-        Sport::Bike => 52.009_274,
-    }
-}
-
-/// Returns the azimuth of the sun in degrees: `atan2(-x, -z)` of
-/// [`sun_offset`]. It is the `sunLongitude` of the baked BikeErg skies, and
-/// a constant, as in [`sun_elevation_degrees`].
-///
-/// The Qt generator (`proceduralskytexturedata.cpp`) starts the sun at
-/// `(0, 0, -1)`, tilts it by the latitude about X and then turns it by the
-/// longitude about Y.
-#[must_use]
-pub fn sun_azimuth_degrees(sport: Sport) -> f32 {
-    match sport {
-        Sport::Rower => 122.471_19,
-        Sport::Skierg => -122.005_38,
-        Sport::Bike => -50.194_43,
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -267,59 +246,27 @@ mod tests {
     }
 
     #[test]
-    fn the_key_light_offsets_are_the_web_constants() {
+    fn the_outdoor_key_lights_are_the_web_constants() {
         assert_eq!(sun_offset(Sport::Rower), [-22.0, 18.0, 14.0]);
         assert_eq!(sun_offset(Sport::Skierg), [16.0, 28.0, 10.0]);
-        assert_eq!(sun_offset(Sport::Bike), [12.0, 20.0, -10.0]);
         assert_eq!(SHADOW_TARGET_HEIGHT, 0.55);
-        for (sport, expected) in [
-            (Sport::Rower, 34.6),
-            (Sport::Skierg, 56.0),
-            (Sport::Bike, 52.0),
-        ] {
-            let elevation = sun_elevation_degrees(sport);
-            assert!(
-                (elevation - expected).abs() < 0.1,
-                "{sport:?}: {elevation} vs {expected}"
-            );
-        }
-        for (sport, expected) in [
-            (Sport::Rower, 122.5),
-            (Sport::Skierg, -122.0),
-            (Sport::Bike, -50.2),
-        ] {
-            let azimuth = sun_azimuth_degrees(sport);
-            assert!(
-                (azimuth - expected).abs() < 0.1,
-                "{sport:?}: {azimuth} vs {expected}"
-            );
-        }
-    }
-
-    /// Returns 1 f32 ULP at `value`.
-    fn f32_ulp(value: f32) -> f64 {
-        let next = f32::from_bits(value.to_bits() + 1);
-        (f64::from(next) - f64::from(value)).abs()
     }
 
     #[test]
-    fn the_pinned_sun_angles_follow_the_offsets() {
-        // The limit is 1 ULP and not 0.5 ULP, because the sky bake used the
-        // Linux `atan2f`.
-        for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
-            let [x, y, z] = sun_offset(sport).map(f64::from);
-            let elevation = (y / (x * x + y * y + z * z).sqrt()).asin().to_degrees();
-            let azimuth = (-x).atan2(-z).to_degrees();
-            for (what, pinned, exact) in [
-                ("elevation", sun_elevation_degrees(sport), elevation),
-                ("azimuth", sun_azimuth_degrees(sport), azimuth),
-            ] {
-                let error = (f64::from(pinned) - exact).abs();
-                assert!(
-                    error <= f32_ulp(pinned),
-                    "{sport:?} {what}: pinned {pinned} is {error:e} from {exact}"
-                );
-            }
+    fn the_hall_key_light_is_almost_vertical() {
+        let [x, y, z] = sun_offset(Sport::Bike).map(f64::from);
+        let elevation = (y / (x * x + z * z).sqrt()).atan().to_degrees();
+        assert!((70.0..=85.0).contains(&elevation), "{elevation}");
+    }
+
+    #[test]
+    fn the_hall_haze_is_a_warm_grey() {
+        for dark in [false, true] {
+            let hex = hall_haze(dark);
+            let channel = |i: usize| u8::from_str_radix(&hex[1 + 2 * i..3 + 2 * i], 16).unwrap();
+            let (r, g, b) = (channel(0), channel(1), channel(2));
+            assert!(r >= g && g >= b, "{hex}");
+            assert!(r > b && r - b < 24, "{hex}");
         }
     }
 

@@ -435,6 +435,28 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         if exported == "Athlete" {
             bind_athlete_materials(&generated);
         }
+        // The hall probe of the BikeErg (`ReplayScene.qml`, ADR 0016). The
+        // venue takes its light from the probe and is in its cube. The
+        // athlete and the equipment take the light, but they move, thus the
+        // cube that the probe renders one time must not contain them. With no
+        // probe (RowErg, SkiErg) the two properties have no effect.
+        if exported.starts_with("VenueBike") {
+            set_model_reflections(&generated, true, true);
+            // Ultra is the last BikeErg pack, thus Medium and High exist.
+            if exported == "VenueBikeUltra" {
+                for (tier, wrapper) in [
+                    ("medium", "VenueBikeMedium.qml"),
+                    ("high", "VenueBikeHigh.qml"),
+                ] {
+                    let dir = module_root.join(format!("venues/bike-{tier}"));
+                    let component = format!("Rowplay_venue_bike_{tier}.qml");
+                    use_ultra_emitters(&dir, &component, &generated);
+                    set_venue_nodes(&dir.join(wrapper), &dir.join(component));
+                }
+            }
+        } else if exported == "Athlete" || exported == "Rigs" {
+            set_model_reflections(&generated, true, false);
+        }
         qrc_entries.push(format!(
             "        <file alias=\"RowPlay/ReplayAssets/{subdir}/{component}\">replay-balsam/{subdir}/{component}</file>"
         ));
@@ -652,17 +674,69 @@ fn wrap_venue(
         .expect("format table");
     }
 
+    // The emission of the lamps and the skylights of the BikeErg hall, as a
+    // multiple of the colour (`rowplay_viewmodel::replay::hall`).
+    let emissions = [
+        (HALL_LAMP, rowplay_viewmodel::replay::hall::lamp_emission()),
+        (
+            HALL_SKYLIGHT,
+            rowplay_viewmodel::replay::hall::SKYLIGHT_EMISSION,
+        ),
+    ];
+    // The BikeErg hall: a colour map multiplies the base colour, thus a
+    // material with its map at High and Ultra is darker than the same
+    // material without it at Low and Medium. A Qt colour cannot be more than
+    // 1, thus the textured tiers cannot take the albedo of the others.
+    // Instead, at a tier without the map, the colour is multiplied by the
+    // mean colour of the map of Ultra. Thus each tier has the same mean
+    // albedo.
+    // The same for the roughness: at a tier without the roughness map of
+    // Ultra, the roughness is multiplied by the mean of that map.
+    let ultra_textures: serde_json::Map<String, Value> = if stem.starts_with("rowplay-venue-bike-")
+    {
+        let path = assets.join("venues").join("rowplay-venue-bike-ultra.json");
+        println!("cargo::rerun-if-changed={}", path.display());
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+        let ultra: Value = serde_json::from_str(&text).expect("the Ultra contract is JSON");
+        ultra["materials"]
+            .as_object()
+            .expect("materials")
+            .iter()
+            .filter(|(_, spec)| spec["textures"].is_object())
+            .map(|(name, spec)| (name.clone(), spec["textures"].clone()))
+            .collect()
+    } else {
+        serde_json::Map::new()
+    };
     let mut materials = String::new();
     for (name, spec) in contract["materials"].as_object().expect("materials") {
+        // The path of a set map of Ultra that this tier does not bind.
+        let ultra_only = |slot: &str| {
+            ultra_textures
+                .get(name)
+                .map(|textures| &textures[slot])
+                .filter(|map| map["kind"] == "set" && spec["textures"][slot].is_null())
+                .and_then(|map| map["path"].as_str())
+                .and_then(|path| path.strip_prefix("/replay-assets/"))
+                .map(|path| assets.join(path))
+        };
+        let map_mean = ultra_only("map").map(|path| mean_colour(&path));
+        let roughness_mean = ultra_only("roughnessMap").map(|path| mean_channel(&path));
         let colour = |which: &str| {
             let hex = spec["color"][which].as_str().expect("a colour");
-            match tint_scales.get(name) {
-                Some(scale) => srgb_hex((1..7).step_by(2).map(|at| {
-                    let channel = u8::from_str_radix(&hex[at..at + 2], 16).expect("a hex colour");
-                    linear(f64::from(channel) / 255.0) * scale
-                })),
-                None => hex.to_owned(),
+            let scale = [0, 1, 2].map(|channel| {
+                tint_scales.get(name).copied().unwrap_or(1.0)
+                    * map_mean.map_or(1.0, |mean| mean[channel])
+            });
+            if scale == [1.0; 3] {
+                return hex.to_owned();
             }
+            srgb_hex((0..3).map(|channel| {
+                let at = 1 + 2 * channel;
+                let value = u8::from_str_radix(&hex[at..at + 2], 16).expect("a hex colour");
+                linear(f64::from(value) / 255.0) * scale[channel]
+            }))
         };
         let mut fields = vec![
             format!("light: \"{}\"", colour("light")),
@@ -670,6 +744,13 @@ fn wrap_venue(
         ];
         if spec["vertexColors"] == true {
             fields.push("vertexColors: true".to_owned());
+        }
+        if let Some(mean) = roughness_mean {
+            let roughness = spec["roughness"].as_f64().expect("a roughness");
+            fields.push(format!("roughness: {:.4}", roughness * mean));
+        }
+        if let Some((_, emission)) = emissions.iter().find(|(source, _)| source == name) {
+            fields.push(format!("emission: {emission:.4}"));
         }
         let textures = spec["textures"].as_object().cloned().unwrap_or_default();
         if !textures.is_empty() {
@@ -711,18 +792,53 @@ fn wrap_venue(
 
     let base = component.strip_suffix(".qml").expect("a QML component");
     let file = format!("{exported}.qml");
+    // The fog depths of the contract's environment, and the box of a hall
+    // for the BikeErg hall probe.
+    let fog = |key: &str| {
+        contract["environment"][key]
+            .as_f64()
+            .unwrap_or_else(|| panic!("{stem}: environment.{key} is not a number"))
+    };
+    let mut venue_space = format!(
+        "\x20   // The fog depths of the environment, in metres.\n\
+         \x20   readonly property real venueFogNear: {}\n\
+         \x20   readonly property real venueFogFar: {}\n",
+        fog("fogNear"),
+        fog("fogFar")
+    );
+    if let Some((min, max)) = package.hall_box {
+        let vector = |v: [f64; 3]| format!("Qt.vector3d({}, {}, {})", v[0], v[1], v[2]);
+        write!(
+            venue_space,
+            "\x20   // The box of the hall, from the wall bays and the roof shell,\n\
+             \x20   // in metres (`VenuePackage::hall_box`).\n\
+             \x20   readonly property vector3d venueHallMin: {}\n\
+             \x20   readonly property vector3d venueHallMax: {}\n",
+            vector(min),
+            vector(max)
+        )
+        .expect("format the hall box");
+    }
+    // The balsam component has each node of the contract and nothing more.
+    let venue_nodes = count_venue_nodes(&out.join(component));
+    assert_eq!(
+        venue_nodes,
+        package.nodes.len(),
+        "{stem}: the nodes of the balsam component and of the contract"
+    );
     std::fs::write(
         out.join(&file),
         format!(
             "// SPDX-License-Identifier: GPL-3.0-or-later\n\
              // Generated by build.rs from venues/{stem}.glb and .json. Do not edit.\n\
              import QtQuick\nimport QtQuick3D\n\n{base} {{\n\
-             \x20   readonly property int venueNodes: {}\n\
+             \x20   // The nodes of the balsam component below its root.\n\
+             \x20   readonly property int venueNodes: {venue_nodes}\n\
+             {venue_space}\
              \x20   // Each material's colours and the tier's texture bindings.\n\
              \x20   readonly property var venueMaterials: ({{\n{materials}    }})\n\
              \x20   // Each instanced archetype's table and instance count.\n\
-             \x20   readonly property var venueGroups: ({{\n{groups}    }})\n{tables}}}\n",
-            package.nodes.len()
+             \x20   readonly property var venueGroups: ({{\n{groups}    }})\n{tables}}}\n"
         ),
     )
     .expect("write venue component");
@@ -730,6 +846,35 @@ fn wrap_venue(
         "        <file alias=\"RowPlay/ReplayAssets/{subdir}/{file}\">replay-balsam/{subdir}/{file}</file>"
     ));
     file
+}
+
+/// Returns the mean of the first channel of a data image (a roughness map),
+/// as Qt reads it: without an sRGB decode.
+fn mean_channel(path: &Path) -> f64 {
+    println!("cargo::rerun-if-changed={}", path.display());
+    let image = image::open(path)
+        .unwrap_or_else(|error| panic!("decode {}: {error}", path.display()))
+        .to_rgb8();
+    let sum: f64 = image
+        .pixels()
+        .map(|pixel| f64::from(pixel.0[0]) / 255.0)
+        .sum();
+    sum / f64::from(image.width() * image.height())
+}
+
+/// Returns the mean linear colour of an sRGB image.
+fn mean_colour(path: &Path) -> [f64; 3] {
+    println!("cargo::rerun-if-changed={}", path.display());
+    let image = image::open(path)
+        .unwrap_or_else(|error| panic!("decode {}: {error}", path.display()))
+        .to_rgb8();
+    let mut sum = [0.0; 3];
+    for pixel in image.pixels() {
+        for (total, channel) in sum.iter_mut().zip(pixel.0) {
+            *total += linear(f64::from(channel) / 255.0);
+        }
+    }
+    sum.map(|total| total / f64::from(image.width() * image.height()))
 }
 
 /// Converts an sRGB channel to linear light.
@@ -903,6 +1048,219 @@ fn bind_outfit_regions(qml: &mut String, root: &str, material_of: &[(&str, Strin
             ),
         );
     }
+}
+
+/// The material of the glow panel of a lamp of the BikeErg hall.
+const HALL_LAMP: &str = "environment:bike:hangar-light-glow";
+/// The material of the skylights of the BikeErg hall.
+const HALL_SKYLIGHT: &str = "environment:bike:skylight-material";
+
+/// Returns the number of nodes of a balsam component below its root: its
+/// `Node` and `Model` objects.
+fn count_venue_nodes(component: &Path) -> usize {
+    let text = std::fs::read_to_string(component)
+        .unwrap_or_else(|error| panic!("read {}: {error}", component.display()));
+    let nodes = text
+        .lines()
+        .filter(|line| matches!(line.trim(), "Node {" | "Model {"))
+        .count();
+    nodes.checked_sub(1).expect("a balsam component has a root")
+}
+
+/// Writes the node count of a changed balsam component into `venueNodes`
+/// of its venue component, which `wrap_venue` wrote before the change.
+fn set_venue_nodes(wrapper: &Path, component: &Path) {
+    let text = std::fs::read_to_string(wrapper)
+        .unwrap_or_else(|error| panic!("read {}: {error}", wrapper.display()));
+    let key = "    readonly property int venueNodes: ";
+    let mut found = 0;
+    let lines: Vec<String> = text
+        .lines()
+        .map(|line| {
+            if line.starts_with(key) {
+                found += 1;
+                format!("{key}{}", count_venue_nodes(component))
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect();
+    assert_eq!(found, 1, "{}: one venueNodes", wrapper.display());
+    std::fs::write(wrapper, lines.join("\n") + "\n")
+        .unwrap_or_else(|error| panic!("write {}: {error}", wrapper.display()));
+}
+
+/// The names of the light sources of the BikeErg hall
+/// (`rowplay_viewmodel::replay::hall::EMITTER_NODES`).
+const HALL_EMITTERS: [&str; 3] = rowplay_viewmodel::replay::hall::EMITTER_NODES;
+
+/// One `Model` of a balsam component: its first line, its last line and
+/// the kind of light source (an index of `HALL_EMITTERS`).
+struct EmitterBlock {
+    first: usize,
+    last: usize,
+    kind: usize,
+}
+
+/// Returns the `Model` blocks of the light sources in the lines of a
+/// balsam component.
+#[must_use]
+fn emitter_blocks(lines: &[&str]) -> Vec<EmitterBlock> {
+    let mut blocks = Vec::new();
+    let mut at = 0;
+    while at < lines.len() {
+        let line = lines[at];
+        if line.trim() != "Model {" {
+            at += 1;
+            continue;
+        }
+        let close = format!("{}}}", &line[..line.len() - line.trim_start().len()]);
+        let last = (at..lines.len())
+            .find(|&index| lines[index] == close)
+            .expect("a Model block has an end");
+        let kind = lines[at..last].iter().find_map(|inner| {
+            let name = inner.trim().strip_prefix("objectName: \"")?;
+            let name = name.strip_suffix('"')?;
+            HALL_EMITTERS.iter().position(|prefix| {
+                name.strip_prefix(prefix)
+                    .is_some_and(|rest| rest.parse::<u32>().is_ok())
+            })
+        });
+        if let Some(kind) = kind {
+            blocks.push(EmitterBlock {
+                first: at,
+                last,
+                kind,
+            });
+        }
+        at = last + 1;
+    }
+    blocks
+}
+
+/// Gives a Medium or High BikeErg venue the lamps and the skylights of
+/// Ultra, in place of its own (ADR 0016).
+///
+/// The bake has fewer lamps and skylights at Medium and High, at different
+/// positions. Thus the light of the hall probe was different at each tier.
+/// The function replaces the `Model` blocks of the light sources in the
+/// balsam component of the tier with those of Ultra. Each block keeps the
+/// mesh file of the tier, which must be the mesh of Ultra byte for byte.
+/// The vendored files do not change.
+fn use_ultra_emitters(tier_dir: &Path, component: &str, ultra: &Path) {
+    let read = |path: &Path| {
+        std::fs::read_to_string(path)
+            .unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+    };
+    let source_of = |lines: &[&str], block: &EmitterBlock| -> (usize, String) {
+        let at = (block.first..block.last)
+            .find(|&index| lines[index].trim_start().starts_with("source: \""))
+            .expect("a Model has a source");
+        let file = lines[at]
+            .trim()
+            .trim_start_matches("source: \"")
+            .trim_end_matches('"');
+        (at, file.to_owned())
+    };
+    let ultra_dir = ultra.parent().expect("the Ultra pack directory");
+    let ultra_text = read(ultra);
+    let ultra_lines: Vec<&str> = ultra_text.lines().collect();
+    let ultra_blocks = emitter_blocks(&ultra_lines);
+    let tier_path = tier_dir.join(component);
+    let tier_text = read(&tier_path);
+    let tier_lines: Vec<&str> = tier_text.lines().collect();
+    let tier_blocks = emitter_blocks(&tier_lines);
+
+    // For each kind: the place of the first block of the tier and its mesh.
+    let mut places = Vec::new();
+    for (kind, prefix) in HALL_EMITTERS.iter().enumerate() {
+        let own = tier_blocks
+            .iter()
+            .find(|block| block.kind == kind)
+            .unwrap_or_else(|| panic!("{component} has no {prefix}"));
+        let (_, mesh) = source_of(&tier_lines, own);
+        let indent = tier_lines[own.first].len() - tier_lines[own.first].trim_start().len();
+        places.push((own.first, mesh, indent));
+    }
+    let mut out: Vec<String> = Vec::new();
+    for (at, line) in tier_lines.iter().enumerate() {
+        if let Some(kind) = places.iter().position(|(first, _, _)| *first == at) {
+            let (_, mesh, indent) = &places[kind];
+            for block in ultra_blocks.iter().filter(|block| block.kind == kind) {
+                let (source_at, ultra_mesh) = source_of(&ultra_lines, block);
+                assert!(
+                    std::fs::read(tier_dir.join(mesh)).expect("the mesh of the tier")
+                        == std::fs::read(ultra_dir.join(&ultra_mesh)).expect("the mesh of Ultra"),
+                    "{component}: the mesh of {} is not that of Ultra",
+                    HALL_EMITTERS[kind]
+                );
+                let ultra_indent =
+                    ultra_lines[block.first].len() - ultra_lines[block.first].trim_start().len();
+                for (index, line) in ultra_lines
+                    .iter()
+                    .enumerate()
+                    .take(block.last + 1)
+                    .skip(block.first)
+                {
+                    let text = &line[ultra_indent..];
+                    let pad = " ".repeat(*indent);
+                    if index == source_at {
+                        let inner = text.len() - text.trim_start().len();
+                        out.push(format!("{pad}{}source: \"{mesh}\"", " ".repeat(inner)));
+                    } else {
+                        out.push(format!("{pad}{text}"));
+                    }
+                }
+            }
+        }
+        if tier_blocks
+            .iter()
+            .any(|block| (block.first..=block.last).contains(&at))
+        {
+            continue;
+        }
+        out.push((*line).to_owned());
+    }
+    let count = |kind: usize| {
+        ultra_blocks
+            .iter()
+            .filter(|block| block.kind == kind)
+            .count()
+    };
+    assert_eq!(
+        [count(0), count(1), count(2)],
+        [14, 14, 4],
+        "the light sources of the Ultra BikeErg venue"
+    );
+    std::fs::write(&tier_path, out.join("\n") + "\n")
+        .unwrap_or_else(|error| panic!("write {}: {error}", tier_path.display()));
+}
+
+/// Writes `receivesReflections` and `castsReflections` into each `Model` of
+/// a component that balsam generated. Qt's defaults are `false` and `true`.
+/// A `ReflectionProbe` lights only a model that receives reflections, and
+/// renders into its cube only a model that casts them.
+fn set_model_reflections(path: &Path, receives: bool, casts: bool) {
+    let qml = std::fs::read_to_string(path).expect("read generated component");
+    let mut out = String::with_capacity(qml.len() + 4096);
+    let mut models = 0;
+    for line in qml.lines() {
+        out.push_str(line);
+        out.push('\n');
+        if line.trim_start() == "Model {" {
+            let indent = line.len() - line.trim_start().len() + 4;
+            writeln!(out, "{:indent$}receivesReflections: {receives}", "").expect("format");
+            writeln!(out, "{:indent$}castsReflections: {casts}", "").expect("format");
+            models += 1;
+        }
+    }
+    assert!(models > 0, "{}: no Model to set", path.display());
+    assert!(
+        !qml.contains("receivesReflections") && !qml.contains("castsReflections"),
+        "{}: balsam already sets the reflection properties",
+        path.display()
+    );
+    std::fs::write(path, out).expect("write generated component");
 }
 
 /// Binds the eight material roles of the athlete to properties of the
@@ -1771,6 +2129,23 @@ fn main() {
     build_replay_balsam(&manifest_dir, &out_dir, &rcc);
     build_replay_asset_meta(&manifest_dir, &out_dir);
     build_environments_resource(&manifest_dir, &rcc, &out_dir);
+    write_plank_mean(&manifest_dir, &out_dir);
+}
+
+/// Writes the mean linear colour of the plank colour map of the BikeErg
+/// track (`BikeCourse.qml`) and the mean of its roughness map as a Rust
+/// constant. The tiers without the maps paint the track with its colour and
+/// roughness times these means, thus each tier has the same mean albedo and
+/// roughness.
+fn write_plank_mean(manifest_dir: &Path, out_dir: &Path) {
+    let set = manifest_dir.join("../../assets/replay/environments/brown-planks-03");
+    let [r, g, b] = mean_colour(&set.join("brown-planks-03-diffuse-512.jpg"));
+    let roughness = mean_channel(&set.join("brown-planks-03-roughness-512.jpg"));
+    std::fs::write(
+        out_dir.join("replay_plank_mean.rs"),
+        format!("([{r:?}, {g:?}, {b:?}], {roughness:?})\n"),
+    )
+    .expect("write replay_plank_mean.rs");
 }
 
 /// Bundles the venue textures as a binary resource at

@@ -1450,7 +1450,10 @@ ApplicationWindow {
         // The `ReplayScene` is the fourth child of `detailColumn`.
         var replayScene = detailColumn.children[3]
         if (replayScene && replayScene.benchStart) {
-            replayScene.benchStart(label)
+            if (label === "bike-switch")
+                replayScene.benchSwitchStart(label)
+            else
+                replayScene.benchStart(label)
             root.gateAwaitingBench = true
         }
     }
@@ -1547,12 +1550,19 @@ ApplicationWindow {
     property bool gateSceneUnshadowed: false
     // The tier to restore after the pairs of the SkiErg or the bike.
     property int gateShadowRestore: 1
+    // The progress of the bike's shadow pairs (`gateShadowPairs`).
+    readonly property real gateBikeShadowProgress: 0.002
     // Grabs the High pair of the sport. Its Ultra pair follows in
     // `grabLanded`. Only the full walk has the shadow check.
     function gateShadowPairs(sport) {
         if (Settings.gateProfile !== "full" || Settings.screenshotDir.length === 0)
             return
         gateShadowRestore = Replay.qualityIndex
+        // The bike starts below the finish gantry, where the shadow of the
+        // deck hides the shadow of the rider. Thus its pairs are some
+        // seconds into the ride, on the open track.
+        if (sport === "bike")
+            Replay.seek(root.gateBikeShadowProgress)
         Replay.setQualityIndex(2)
         root.grabSettledScene("replay-" + sport + "-high")
     }
@@ -1760,7 +1770,7 @@ ApplicationWindow {
     }
 
     // The capture is saved. Take the next twin (close-up, blade camera,
-    // unshadowed, uninstanced, forced shapes) or release the walk.
+    // athlete shadow off, uninstanced, forced shapes) or release the walk.
     function grabLanded(name, item) {
         root.gateCheckCapture(name, item)
         if (name === "replay-row" || name === "replay-ghost"
@@ -1788,23 +1798,26 @@ ApplicationWindow {
         }
         if (root.gateSceneUnshadowed) {
             root.gateSceneUnshadowed = false
-            detailColumn.children[3].shadowsSuppressed = true
-            root.settleTwin(name + "-unshadowed")
+            detailColumn.children[3].athleteShadowSuppressed = true
+            root.settleTwin(name + "-athlete-unshadowed")
             return
         }
-        if (name.indexOf("-unshadowed") >= 0) {
-            detailColumn.children[3].shadowsSuppressed = false
+        if (name.indexOf("-athlete-unshadowed") >= 0) {
+            detailColumn.children[3].athleteShadowSuppressed = false
             // The SkiErg and the bike: the Ultra pair, then the tier of
             // before. The rower has its pairs in the tier steps.
-            let pair = /^replay-(ski|bike)-(high|ultra)-unshadowed$/.exec(name)
+            let pair = /^replay-(ski|bike)-(high|ultra)-athlete-unshadowed$/.exec(name)
             if (pair && pair[2] === "high") {
                 root.grabPending = false
                 Replay.setQualityIndex(3)
                 root.grabSettledScene("replay-" + pair[1] + "-ultra")
                 return
             }
-            if (pair)
+            if (pair) {
                 Replay.setQualityIndex(root.gateShadowRestore)
+                if (pair[1] === "bike")
+                    Replay.seek(0)
+            }
         }
         if (root.gateSceneUninstanced) {
             root.gateSceneUninstanced = false
@@ -1976,8 +1989,11 @@ ApplicationWindow {
                 // asynchronously, and the next sport switch must not run before
                 // it.
                 root.gateSceneTicks += 1
+                // The BikeErg hall has its light only when the hall probe has
+                // its cube (`ReplayScene.lightingReady`).
+                let lit = replayScene.lightingReady
                 if (root.gateRenderedFrames >= root.gateSceneFramesTarget
-                        && root.gateSceneTicks >= root.gateSceneTicksNeeded) {
+                        && root.gateSceneTicks >= root.gateSceneTicksNeeded && lit) {
                     root.gateAwaitingScene = false
                     console.log("gate scene: settled", root.gateSceneGrabName,
                                 "after", root.gateSceneTicks, "ticks,",
@@ -1989,7 +2005,8 @@ ApplicationWindow {
                 if (root.gateSceneWaits < root.gateSceneMaxTicks) {
                     return
                 }
-                console.log("gate scene: frames never settled, grabbing anyway")
+                console.log("gate scene: frames never settled"
+                            + (lit ? "" : " (the hall probe has no cube)") + ", grabbing anyway")
                 root.gateAwaitingScene = false
                 root.grabScreen(root.gateSceneGrabName)
                 return
@@ -2154,7 +2171,10 @@ ApplicationWindow {
             // The SkiErg and the bike walk their venues at each tier, for the draw
             // inventory.
             case 57: root.cycleVenueTiers(); root.gateVenueSchemeChange(); break // to the bike
-            case 58: root.grabSettledScene("replay-bike"); break
+            case 58:
+                console.log("gate reflections bike: " + replayScene.gateReflectionReport())
+                root.grabSettledScene("replay-bike")
+                break
             // The ghost: workout 1002 as the rival of the rower (1001).
             case 59: root.cycleVenueTiers(); Replay.loadWorkout(1001); Replay.loadGhost(1002); break
             case 60: root.grabSettledScene("replay-ghost"); break
@@ -2247,7 +2267,9 @@ ApplicationWindow {
             case 98: Replay.seek(0); Replay.setQualityIndex(1); Replay.play(); root.benchRun("bike-medium"); break
             case 99: Replay.seek(0); Replay.setQualityIndex(2); Replay.play(); root.benchRun("bike-high"); break
             case 100: Replay.seek(0); Replay.setQualityIndex(3); Replay.play(); root.benchRun("bike-ultra"); break
-            case 101: Replay.setQualityIndex(1); Library.closeReplay(); Library.clearSelection(); break
+            // The BikeErg at Ultra through two switches of the colour scheme.
+            case 101: Replay.seek(0); Replay.setQualityIndex(3); Replay.play(); root.benchRun("bike-switch"); break
+            case 102: Replay.setQualityIndex(1); Library.closeReplay(); Library.clearSelection(); break
             // The entry profile: select a workout, press Replay, wait for the
             // first frames of the route, then close it. Step 302 goes back to
             // 299 while `Settings.gateEntryWorkouts` has more workouts.

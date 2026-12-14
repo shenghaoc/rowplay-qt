@@ -20,6 +20,9 @@ pub struct TierSettings {
     pub texture_sets: Vec<&'static str>,
     /// `true` if the scene binds OpenGL normal maps (Ultra only).
     pub normal_maps: bool,
+    /// The face size in pixels of the cube of the hall probe (the BikeErg
+    /// `ReflectionProbe`), or 0 for a sport with no hall.
+    pub hall_probe_size: u16,
     /// The entity budgets from `RenderQuality::budgets()`.
     pub budgets: QualityBudgets,
 }
@@ -37,6 +40,11 @@ pub fn tier_settings(quality: RenderQuality, sport: Sport) -> TierSettings {
     let normal_maps = quality == RenderQuality::Ultra;
     let specular_aa = sport == Sport::Rower;
     let texture_sets = texture_sets_for(quality, sport);
+    let hall_probe_size = if sport == Sport::Bike {
+        hall_probe_size(quality)
+    } else {
+        0
+    };
     TierSettings {
         shadows,
         shadow_map_size,
@@ -44,7 +52,28 @@ pub fn tier_settings(quality: RenderQuality, sport: Sport) -> TierSettings {
         specular_aa,
         texture_sets,
         normal_maps,
+        hall_probe_size,
         budgets,
+    }
+}
+
+/// Returns the face size of the cube of the hall probe for a tier.
+///
+/// Qt keeps six mip levels of the cube. A material reads the level
+/// `min(5 * roughness, 4)` for its specular light and level 5 for its diffuse
+/// light (`sampleReflectionProbe.glsllib`, Qt 6.12.1). The walls, the stands,
+/// the floor and the timber of the hall have a roughness of 0.78 to 0.9, thus
+/// they read levels 3.9 to 5: 4 to 8 pixels of a 128-pixel face. More pixels
+/// change only the smoother parts: the blue band (0.55), the glass (0.14 to
+/// 0.18, High and Ultra) and the metal and paint of the bike (0.25 to 0.35).
+/// The sizes are those of `ReflectionProbe.quality`: VeryLow, Low, Low and
+/// Medium. The largest two, High (1024) and VeryHigh (2048), have no use
+/// here.
+fn hall_probe_size(quality: RenderQuality) -> u16 {
+    match quality {
+        RenderQuality::Low => 128,
+        RenderQuality::Medium | RenderQuality::High => 256,
+        RenderQuality::Ultra => 512,
     }
 }
 
@@ -91,6 +120,7 @@ pub fn tier_settings_json(quality: RenderQuality, sport: Sport) -> serde_json::V
         "specularAa": ts.specular_aa,
         "textureSets": ts.texture_sets,
         "normalMaps": ts.normal_maps,
+        "hallProbeSize": ts.hall_probe_size,
         "buoysPerRing": ts.budgets.buoys_per_ring,
         "laneMarkerCount": ts.budgets.lane_marker_count,
         "wakeCap": ts.budgets.wake_entry_capacity_per_participant,
@@ -113,6 +143,28 @@ mod tests {
         assert_eq!(ultra_sets(Sport::Skierg).len(), 4);
         assert_eq!(high_sets(Sport::Bike).len(), 3);
         assert_eq!(ultra_sets(Sport::Bike).len(), 3);
+    }
+
+    #[test]
+    fn only_the_bike_has_a_hall_probe() {
+        let sizes = [
+            RenderQuality::Low,
+            RenderQuality::Medium,
+            RenderQuality::High,
+            RenderQuality::Ultra,
+        ]
+        .map(|quality| {
+            for sport in [Sport::Rower, Sport::Skierg] {
+                assert_eq!(tier_settings(quality, sport).hall_probe_size, 0);
+            }
+            tier_settings(quality, Sport::Bike).hall_probe_size
+        });
+        // The face sizes of `ReflectionProbe.quality` (Qt 6.12.1): 128 to 2048.
+        assert_eq!(sizes, [128, 256, 256, 512]);
+        assert_eq!(
+            tier_settings_json(RenderQuality::Ultra, Sport::Bike)["hallProbeSize"],
+            512
+        );
     }
 
     #[test]

@@ -16,7 +16,7 @@ This ADR supersedes only that restriction of ADR 0004. Downloaded, imported
 and scanned HDRIs stay prohibited, whatever their licence.
 
 - A procedural asset has a reviewed, seeded script as its source and no
-  `.blend` file. The baked BikeErg skies, the water normals, the course buoy, the
+  `.blend` file. The water normals, the course buoy, the
   far-bank cards, the shell and the oars are procedural.
 - A modelled asset has a reviewed `.blend` source in the repository. A
   deterministic script exports it and does the budget and contract checks.
@@ -30,11 +30,9 @@ and scanned HDRIs stay prohibited, whatever their licence.
   MIT. The source type does not change the licence.
 - The generation, export and validation scripts are GPL-3.0-or-later. A
   GPL script does not make its output GPL.
-- `tools/blender/sport_skies.py` and `qml/RowPlay/Replay/ski-sky.frag`
-  are GPL-3.0-only, with the copyright notice of Qt. They follow
-  `proceduralskytexturedata.cpp`, which Qt licenses as
-  `LicenseRef-Qt-Commercial OR GPL-3.0-only`. The skies of the script are
-  MIT, because they contain radiance and no Qt code.
+- `qml/RowPlay/Replay/ski-sky.frag` is GPL-3.0-only, with the copyright
+  notice of Qt. It follows `proceduralskytexturedata.cpp`, which Qt
+  licenses as `LicenseRef-Qt-Commercial OR GPL-3.0-only`.
 
 ### Lighting and skies
 
@@ -67,13 +65,9 @@ and scanned HDRIs stay prohibited, whatever their licence.
   its full density at 220 m. The track, the gates and the athlete stay
   clear. The terrain is 62 m to 211 m from the chase camera, thus it fades,
   and the snow merges into the horizon of the sky.
-- The BikeErg loads one of two committed probes with 128 px faces.
-  `sport_skies.py` computes them with the formula of the Qt 6.11.3
-  generator, from `palette::sky_palette`, `sun_elevation_degrees` and
-  `sun_azimuth_degrees`. balsam prefilters them and keeps all roughness
-  levels.
-- These skies are baked because their inputs are constants. At run time,
-  `ProceduralSkyTextureData` takes approximately 14 s on llvmpipe.
+- The BikeErg has no sky and no committed probe. The background is the
+  haze colour of `palette::hall_haze`. The section "The BikeErg hall"
+  gives its light.
 
 ### The rowing scene
 
@@ -126,6 +120,107 @@ The exporters and `asset_hashes.rs` enforce these budgets:
 | Card images and tables | 131,072 texels and 262,144 bytes |
 | SkiErg terrain triangles, Low to Ultra | 1,200, 3,200, 7,000, 12,000 |
 | SkiErg snowdrift triangles, Low to Ultra | 500, 1,200, 2,400, 4,000 |
+
+### The BikeErg hall
+
+- One `ReflectionProbe` (`hallProbe` in `ReplayScene.qml`) is at the centre
+  of its box, above the centre of the track. It renders the hall into a
+  cube one time.
+- The cube has three light inputs: the lamps and the skylights of the
+  vendored venue, the surfaces that the key light illuminates, and the
+  clear colour that shows through the open side of the hall.
+- The clear colour of the probe, the background of the view and the fog
+  are one faint warm grey (`palette::hall_haze`). The open side of the
+  hall fades into the haze. One flat colour keeps the background, its
+  light and the fog equal, and it has no sun and no ground band that the
+  roof must hide.
+- The lamps and the skylights have an emission. The bake gives them unlit
+  materials, and an unlit material in Qt draws a colour of 1.0 at most.
+  Thus the scene makes them lit, black materials whose colour is their
+  emission (`styleVenueMaterial`). `build.rs` writes the emission into the
+  venue component. The vendored files do not change.
+- The glow panel of a lamp points up in the bake, thus it does not show
+  from the track. The scene draws its two sides.
+- The emission of a lamp at Ultra is 71 times the white of the scene
+  (`hall::lamp_emission`). The panel is 0.35 m by 1.5 m, the size of a
+  1 ft by 4 ft linear LED high bay, which gives approximately 28,000 lm at
+  200 W. A diffuse panel with that flux has a luminance of Φ / (π A),
+  17,000 cd/m². The white of the scene is a white diffuse surface in the
+  light of the hall, E / π. With E = 750 lx, an assumed level for a
+  competition hall, that is 240 cd/m². The ratio is Φ / (A E) = 71. A
+  wall with a reflectance of 0.5 is 140 times darker than a lamp.
+- The filmic tonemap of the view makes a lamp white on the screen.
+- The 14 lamps of Ultra give approximately 9 % of that illuminance on the
+  floor (14 × 28,000 lm on approximately 6,000 m²). The key light stays the
+  largest source: it stands for the fixtures that the venue does not model.
+- The emission of a skylight is its colour (`hall::SKYLIGHT_EMISSION`).
+- Medium, High and Ultra have the same light sources: the 14 lamps and
+  the 4 skylights of Ultra, each with one emission. The bake has 6 lamps
+  and 2 skylights at Medium and 10 and 3 at High, at different positions:
+  Medium has no skylight near the middle of the roof, and High has one
+  directly above the probe. With its own sources, a tier had a different
+  light. `build.rs` (`use_ultra_emitters`) replaces the `Model` blocks of
+  the lamps and the skylights in the balsam component of Medium and of
+  High with the blocks of Ultra. Each block keeps the mesh file of its
+  tier, which must be the mesh of Ultra byte for byte. A tier can remove
+  detail, but not light.
+- From the probe, the 14 glow panels cover 0.019 % of the sphere and the
+  4 skylights cover 10.1 %, at each of the three tiers.
+- A model that receives the probe takes its diffuse, specular and clearcoat
+  light from the cube, in place of image-based lighting. The venue, the
+  track, the athletes and the equipment receive it.
+- `parallaxCorrection` is on. The box is the hall, and `build.rs`
+  calculates it from the GLB (`VenuePackage::hall_box`). It is centred on
+  the track. Its half width is the largest distance of the wall bays from
+  the centre (61.5 m), and it goes from the base of the walls to the roof
+  shell (0 m to 13.7 m). The walls, and not the edge of the roof at 72 m,
+  are the surfaces that a reflection shows. The contract's `bounds` are
+  the bounds of each mesh in its own space, thus they are not the hall.
+- The key light of the hall is the light of the roof: almost vertical
+  (approximately 80°, `palette::sun_offset`) and warm white, thus the
+  shadow falls below the rider. Its brightness (1.15) is balanced against
+  the emissive lamps: the lamps and the key light together keep the mean
+  level of the track and the rider at the level of the lamps and a key
+  light at 52° with 1.2.
+- The hall has a faint depth fog with the depths of the venue contract
+  (72 m to 165 m), the same at each tier. Its curve keeps the track, the
+  rider and the ghost clear, and the far walls and the roof fade.
+- The athletes and the equipment have `castsReflections: false`. They
+  move, and the cube does not change. Thus the cube does not contain them.
+- `build.rs` writes `receivesReflections` and `castsReflections` into the
+  generated venue, athlete and equipment components. `BikeCourse.qml` sets
+  `receivesReflections` on the track.
+- `refreshMode` is `FirstFrame` and `timeSlicing` is `IndividualFaces`. In
+  Qt 6.12.1, that pair renders and filters one face for each scheduled
+  update, and the filter of a face reads the six faces. Thus the scene
+  calls `scheduleUpdate()` in 12 successive frames: the second turn filters
+  each face from a complete cube. The scene does this when the venue
+  loads and when the tier or the colour scheme changes.
+- `ReplayScene.lightingReady` is false during those frames. The gate
+  captures and the bench measure only when it is true.
+- The face size is a tier setting (`TierSettings.hall_probe_size`): 128,
+  256, 256 and 512 px from Low to Ultra. The specular level of a material
+  is `5 × roughness`, to a maximum of 4, and the diffuse light is level 5.
+  The walls, the stands, the timber and the floor have a roughness of 0.78
+  to 0.9, thus they read levels 4 and 5, which are 8 px and 4 px at 128 px.
+  The larger sizes are for the smooth materials near the camera: the frame
+  paint (0.35) and metal (0.25) of the equipment, and the glass (0.14 to
+  0.18) that only High and Ultra have.
+- Each tier has the same mean albedo and roughness. A colour map and a
+  roughness map multiply the colour and the roughness of a material, thus
+  High and Ultra, which bind the maps, were darker and glossier than Low
+  and Medium: the mean linear albedo of the plank map is 0.14, and the
+  mean of its roughness map is 0.52. A Qt colour cannot be more than 1,
+  thus the textured tiers cannot take the albedo of the others. Instead,
+  at a tier without a map of Ultra, `build.rs` multiplies the colour by
+  the mean colour of that map and the roughness by the mean of the
+  roughness map. The track (`BikeCourse.qml`) does the same with
+  `timberPlain`, `blueBandPlain` and `plankRoughness`.
+- The Low venue has no lamps and no skylights. That is the vendored bake
+  (ADR 0020).
+- The research for the rowing water rejected a `ReflectionProbe`. That
+  rejection does not apply here: the hall is static, and the probe captures
+  it one time.
 
 ### The rowing water
 
