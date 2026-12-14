@@ -215,6 +215,8 @@ The exporter refuses these conditions:
   outer buoy ring is at 33.3 m)
 - a plant in the footprint of a dressing structure, which the exporter reads
   from the node extras of the dressing GLB
+- a face of the terrain that has no area or does not point up (see the SkiErg
+  environment)
 
 To change the environment:
 
@@ -269,6 +271,19 @@ The exporter refuses these conditions:
   full triangle
 - a surface above the snow nearer than 0.5 m to a gate
 - a snowdrift farther than 6 m from the snow edge
+- a face of the terrain or of the drifts that has no area or does not
+  point up. The winding of a face sets its normal. A face that points down
+  shows its back to the camera: the material culls it, or the sky lights it
+  from below and it is dark. The exporter reports each kind of face
+  separately, with its repair:
+  - Faces with no area (at most 1e-8 m²): remove or reshape them. Blender
+    gives such a face the normal +Z, thus the exporter examines the area
+    of each face directly.
+  - Faces that point down: select them in Edit Mode and use
+    Mesh > Normals > Flip.
+  - Faces that are vertical (the Z component of the normal is zero):
+    reshape or remove them. A flip does not repair them, because the Z
+    component stays zero.
 
 To change the environment:
 
