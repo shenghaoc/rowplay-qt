@@ -1,12 +1,18 @@
 # Baked venues
 
-This directory contains the RowErg regatta basin, the SkiErg alpine stadium
-and the BikeErg velodrome as static glTF. The files come from one bake of
+This directory contains the SkiErg alpine stadium and the BikeErg velodrome
+as static glTF. The files come from one bake of
 the MIT venue builders of rowplay at `011e830` (ADR 0005). They are vendored
 assets, and this repository has no generator for them (ADR 0020).
 
 The SkiErg files do not have the hills and the snowbanks of the bake.
 `assets/replay/authored/ski-environment.blend` supplies that scenery.
+
+The RowErg regatta basin of the bake is not here. The authored rowing
+assets (`rowing-environment.blend`, `rowing-dressing.blend` and the water)
+replaced every one of its nodes, so its files, its `water-sheen` maps and
+the five texture sets that only it used were removed. The last version is
+in git history at `7e60c6c`.
 
 ## Files
 
@@ -14,7 +20,7 @@ Each sport has one `.glb` file and one `.json` contract for each quality
 tier. The four tiers have different geometry.
 
 ```
-rowplay-venue-<sport>-<tier>.glb    sport = rower | skierg | bike
+rowplay-venue-<sport>-<tier>.glb    sport = skierg | bike
 rowplay-venue-<sport>-<tier>.json   tier  = low | medium | high | ultra
 procedural/<map>-<size>.png
 ```

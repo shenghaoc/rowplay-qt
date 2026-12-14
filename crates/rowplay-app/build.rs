@@ -323,7 +323,7 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         .join("replay");
 
     // (source GLB, generated component, module subdirectory, exported type)
-    const PACKS: [(&str, &str, &str, &str); 17] = [
+    const PACKS: [(&str, &str, &str, &str); 13] = [
         ("authored/buoy.glb", "Buoy.qml", "buoy", "CourseBuoy"),
         (
             "authored/rowing-shell.glb",
@@ -343,30 +343,6 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
             "Rowplay_athlete.qml",
             "athlete",
             "Athlete",
-        ),
-        (
-            "venues/rowplay-venue-rower-low.glb",
-            "Rowplay_venue_rower_low.qml",
-            "venues/rower-low",
-            "VenueRowerLow",
-        ),
-        (
-            "venues/rowplay-venue-rower-medium.glb",
-            "Rowplay_venue_rower_medium.qml",
-            "venues/rower-medium",
-            "VenueRowerMedium",
-        ),
-        (
-            "venues/rowplay-venue-rower-high.glb",
-            "Rowplay_venue_rower_high.qml",
-            "venues/rower-high",
-            "VenueRowerHigh",
-        ),
-        (
-            "venues/rowplay-venue-rower-ultra.glb",
-            "Rowplay_venue_rower_ultra.qml",
-            "venues/rower-ultra",
-            "VenueRowerUltra",
         ),
         (
             "venues/rowplay-venue-skierg-low.glb",
@@ -1855,8 +1831,8 @@ fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) 
         }
     }
     assert!(
-        entries.len() >= 33 + 4,
-        "expected the 33 environment maps plus the procedural PNGs, found {}",
+        entries.len() >= 18 + 2,
+        "expected the 18 environment maps plus the procedural PNGs, found {}",
         entries.len()
     );
     let qrc = out_dir.join("rowplay_environments.qrc");

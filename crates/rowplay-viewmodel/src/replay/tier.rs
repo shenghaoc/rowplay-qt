@@ -59,16 +59,9 @@ fn texture_sets_for(quality: RenderQuality, sport: Sport) -> Vec<&'static str> {
 /// Returns the High sets (diffuse and roughness maps).
 fn high_sets(sport: Sport) -> Vec<&'static str> {
     match sport {
-        Sport::Rower => vec![
-            "aerial-grass-rock",
-            "forrest-ground-01",
-            "dry-river-pebbles",
-            "leafy-grass",
-            "forest-leaves-04",
-            "bark-brown-01",
-            "brown-planks-03",
-            "cobblestone-floor-03",
-        ],
+        // The rower has no baked venue: the authored rowing assets draw its
+        // scene with vertex colours and their own maps.
+        Sport::Rower => Vec::new(),
         Sport::Skierg => vec!["rock-01", "bark-brown-01", "forest-leaves-04"],
         Sport::Bike => vec![
             "brushed-concrete-2",
@@ -114,8 +107,8 @@ mod tests {
     /// The counts agree with the README.
     #[test]
     fn texture_set_counts_match_the_readme() {
-        assert_eq!(high_sets(Sport::Rower).len(), 8);
-        assert_eq!(ultra_sets(Sport::Rower).len(), 8);
+        assert!(high_sets(Sport::Rower).is_empty());
+        assert!(ultra_sets(Sport::Rower).is_empty());
         assert_eq!(high_sets(Sport::Skierg).len(), 3);
         assert_eq!(ultra_sets(Sport::Skierg).len(), 4);
         assert_eq!(high_sets(Sport::Bike).len(), 3);
@@ -225,7 +218,7 @@ mod tests {
         assert_eq!(j["shadowMapSize"], 1024);
         assert_eq!(j["msaaSamples"], 4);
         assert_eq!(j["specularAa"], true);
-        assert_eq!(j["textureSets"].as_array().unwrap().len(), 8);
+        assert!(j["textureSets"].as_array().unwrap().is_empty());
         assert_eq!(j["normalMaps"], false);
         assert_eq!(j["buoysPerRing"], 22);
     }

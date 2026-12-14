@@ -419,16 +419,14 @@ Item {
                      && replayRoot.shows("environment")
             tier: Replay.effectiveQuality
         }
-        // The banks, the woodland and the far bank. They replace the land and
-        // vegetation of the baked venue (`walkVenue`).
+        // The banks, the woodland and the far bank of the rowing course.
         RowingEnvironment {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
                      && replayRoot.shows("environment")
             tier: Replay.effectiveQuality
             windTime: sceneView.windTime
         }
-        // The course dressing. It replaces the structures and the island of the
-        // baked venue (`walkVenue`).
+        // The course dressing: the structures and the island.
         RowingDressing {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
                      && replayRoot.shows("dressing")
@@ -479,7 +477,9 @@ Item {
             cullMode: Material.FrontFaceCulling
         }
 
-        // The 12 baked venue variants, in course space (y-up, metres). All are static instances, because a dynamically created
+        // The 8 baked venue variants of the SkiErg and the BikeErg, in course
+        // space (y-up, metres). The rower has none: the authored rowing
+        // assets draw its whole scene. All are static instances, because a dynamically created
         // balsam component is not reliably in the renderable scene
         // (docs/qt-bridges-notes.md). Only the variant of the sport and
         // effective tier is visible, thus a governor step changes the venue
@@ -488,22 +488,6 @@ Item {
             id: venueRoot
             visible: replayRoot.shows("venue")
 
-            VenueRowerLow {
-                visible: Replay.loadState !== "error" && Replay.sportIndex === 0
-                         && Replay.effectiveQuality === 0
-            }
-            VenueRowerMedium {
-                visible: Replay.loadState !== "error" && Replay.sportIndex === 0
-                         && Replay.effectiveQuality === 1
-            }
-            VenueRowerHigh {
-                visible: Replay.loadState !== "error" && Replay.sportIndex === 0
-                         && Replay.effectiveQuality === 2
-            }
-            VenueRowerUltra {
-                visible: Replay.loadState !== "error" && Replay.sportIndex === 0
-                         && Replay.effectiveQuality === 3
-            }
             VenueSkiLow {
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 1
                          && Replay.effectiveQuality === 0
@@ -1401,7 +1385,6 @@ Item {
         setShadowRoles(ghostRowingRigMirror, false, false)
         setLodBias(athlete, athleteLodBias)
         setLodBias(ghostAthlete, athleteLodBias)
-        venueSchemeCached = Replay.schemeDark
         syncVenue()
         Replay.reportReady()
         trace("setup.end", "sport=" + traceSport())
@@ -1733,14 +1716,11 @@ Item {
                     sets.length > 0 ? sets.join(",") : "(none)")
     }
 
-    // The venue. Each variant is walked one time, on its first show. Its
-    // materials get the scheme's colour and the tier's textures from
-    // `venueMaterials`, and each instance group gets its `FileInstancing` table
-    // from `venueGroups` (build.rs).
-    //
-    // The nodes of the rower venue that the authored rowing assets replace.
-    readonly property var replacedVenueNode:
-        /:(apron|ripple|reflection|sun-glint|mist-band|shoreline|horizon-far|horizon-mid|valley-ridges|pines|pine-trunks|broadleaves|campus-path|basin-center|finish-tower|launch-dock|regatta-pavilion|boathouse|timing-tower|course-bridge|distance-posts|wetland-boardwalk|wetland-hide)/
+    // The venue of the SkiErg and the BikeErg. Each variant is walked one
+    // time, on its first show. Its materials get the scheme's colour and the
+    // tier's textures from `venueMaterials`, and each instance group gets its
+    // `FileInstancing` table from `venueGroups` (build.rs). The rower has no
+    // venue.
     // The styled materials, by variant and name, for a scheme change.
     property var venueMaterials: ({})
     property var venueTextureCache: ({})
@@ -1752,22 +1732,21 @@ Item {
     property bool venueNormalMaps: false
 
     function syncVenue() {
-        if (Replay.loadState !== "ready") return
-        var key = Replay.sportIndex + "|" + Replay.effectiveQuality
-        if (venueWalked[key] === true) {
-            if (venueSchemeCached !== Replay.schemeDark) {
-                venueSchemeCached = Replay.schemeDark
-                retintVenue()
-            }
-            return
+        // Before each return, thus a scheme change on the rower or during a
+        // load also colours the walked venues.
+        if (venueSchemeCached !== Replay.schemeDark) {
+            venueSchemeCached = Replay.schemeDark
+            retintVenue()
         }
+        if (Replay.loadState !== "ready" || Replay.sportIndex === 0) return
+        var key = Replay.sportIndex + "|" + Replay.effectiveQuality
+        if (venueWalked[key] === true) return
         venueWalked[key] = true
-        venueSchemeCached = Replay.schemeDark
         var tiers = Replay.tierSettings
         venueNormalMaps = !!(tiers && tiers.normalMaps)
-        // The 12 variants are in `venueRoot` in declaration order: sport, then
-        // tier.
-        var item = venueRoot.children[Replay.sportIndex * 4 + Replay.effectiveQuality]
+        // The 8 variants are in `venueRoot` in declaration order: sport (the
+        // SkiErg, then the BikeErg), then tier.
+        let item = venueRoot.children[(Replay.sportIndex - 1) * 4 + Replay.effectiveQuality]
         if (!item || item.venueMaterials === undefined) {
             failVenue("no static component for " + key)
             return
@@ -1784,7 +1763,7 @@ Item {
     }
 
     function venueBaseColor(entry) {
-        return RowingStyle.venueColor(entry.name, Replay.schemeDark ? entry.dark : entry.light)
+        return Replay.schemeDark ? entry.dark : entry.light
     }
 
     // Styles one material one time for each variant. Returns the number of
@@ -1836,11 +1815,6 @@ Item {
         var applied = 0
         for (let i = 0; children && i < children.length; ++i) {
             let child = children[i]
-            // The authored rowing assets replace all nodes of the rower venue.
-            // The walk hides them but styles their materials, thus the texture
-            // counts stay correct.
-            if (replacedByRowingAssets(child))
-                child.visible = false
             if (child.instancing !== undefined && child.source !== undefined) {
                 let shadowFlags = Replay.venueShadowFlags(child.objectName)
                 child.castsShadows = (shadowFlags & 1) !== 0
@@ -1884,14 +1858,13 @@ Item {
     }
 
     // The draw inventory of the venue. Each instance group is drawn (visible up
-    // to the variant root), replaced (hidden below a node that the rowing
-    // assets replace) or broken, which fails the venue. The walk does not read
+    // to the variant root) or broken, which fails the venue. The walk does not read
     // the visibility of the variant root, because its binding is possibly not
     // updated in this notification.
     function logVenueDraws(item, key, sportTag, tierTag) {
         var draws = venueInstanceDraws[key] || []
         var found = {}
-        var shown = [0, 0], replaced = [0, 0], broken = []
+        let shown = [0, 0], broken = []
         for (let d = 0; d < draws.length; ++d) {
             let draw = draws[d]
             found[draw.name] = true
@@ -1900,9 +1873,6 @@ Item {
             if (node === item) {
                 shown[0] += 1
                 shown[1] += draw.group.instances
-            } else if (hiddenByRowingAssets(draw.model, item)) {
-                replaced[0] += 1
-                replaced[1] += draw.group.instances
             } else {
                 broken.push(draw.name)
             }
@@ -1911,32 +1881,23 @@ Item {
             if (found[name] !== true) broken.push(name)
         console.log("replay venue " + sportTag + " draws " + tierTag + ":",
                     shown[0], "instanced groups,", shown[1], "instances drawn;",
-                    replaced[0], "groups,", replaced[1], "instances replaced;",
                     broken.length, "broken")
         if (broken.length > 0)
             failVenue("instance groups not drawn: " + broken.join(", "))
     }
 
-    // True for a rower venue node that `walkVenue` hides, because the authored
-    // rowing assets draw its content.
-    function replacedByRowingAssets(node) {
-        return node.visible !== undefined && !!node.objectName
-            && node.objectName.indexOf("environment:rower:") === 0
-            && replacedVenueNode.test(node.objectName)
-    }
-
-    // True if each hidden node between `node` and the variant root is one that
-    // the walk hid.
-    function hiddenByRowingAssets(node, item) {
-        var hidden = false
-        while (node && node !== item) {
-            if (!node.visible) {
-                if (!replacedByRowingAssets(node)) return false
-                hidden = true
-            }
-            node = node.parent
+    // The gate's check of the SkiErg materials against the current scheme.
+    // `two-tone` counts the materials whose two colours differ.
+    function gateVenueSchemeReport() {
+        let total = 0, stale = 0, twoTone = 0
+        for (let key in venueMaterials) {
+            if (!key.startsWith("1|")) continue
+            let entry = venueMaterials[key]
+            total += 1
+            if (!Qt.colorEqual(entry.material.baseColor, venueBaseColor(entry))) stale += 1
+            if (!Qt.colorEqual(entry.light, entry.dark)) twoTone += 1
         }
-        return hidden && node === item
+        return total + " materials, " + twoTone + " two-tone, " + stale + " stale"
     }
 
     // A scheme change colours the styled materials again, without a walk.

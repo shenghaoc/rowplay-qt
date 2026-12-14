@@ -38,15 +38,4 @@ QtObject {
     readonly property color farTint: dark ? "#b3bfde" : "#ffffff"
     readonly property color foliageTint: dark ? "#b3bfde" : "#ffffff"
     readonly property color dressingTint: dark ? "#b3bfde" : "#ffffff"
-
-    function venueColor(name, fallback) {
-        if (name.indexOf("environment:rower:") !== 0) return fallback
-        // All rower venue nodes are hidden, but the walk still builds their
-        // materials with these tones.
-        if (/grass|lawn|canopy|shrub|reed/.test(name)) return dark ? "#3d4b45" : "#5a6751"
-        if (/earth|beach|pontoon|path|trunk/.test(name)) return dark ? "#657077" : "#979e99"
-        if (/tower-accent/.test(name)) return dark ? "#778593" : "#8f9b9e"
-        if (/tower-material|pavilion-body/.test(name)) return dark ? "#a5b2c2" : "#cbd0d0"
-        return fallback
-    }
 }

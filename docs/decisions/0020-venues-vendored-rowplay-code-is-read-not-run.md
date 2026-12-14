@@ -31,7 +31,9 @@ different repository.
      by SHA-256.
    - `ASSET_PROVENANCE.md` records their source: a bake of the web builder
      at rowplay `011e830`. The SkiErg files are that bake without its hills
-     and snowbanks, which `ski-environment.blend` supplies (ADR 0016).
+     and snowbanks, which `ski-environment.blend` supplies (ADR 0016). The
+     rower files were removed, because the authored rowing assets replace
+     all of the rower bake (ADR 0016).
    - A change to a venue asset is a reviewed change of the hash table.
 5. **`build.rs` changes each venue contract into the data that Qt reads.**
    - Adjacent to the balsam component, it writes a QML component. The

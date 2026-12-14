@@ -15,8 +15,8 @@ Related documents:
 | --- | --- | --- |
 | `authored/` | The rowing venue, the shell, the athlete, the SkiErg pole, the skies and the water normal map | Made for this application with Blender |
 | `rowplay-rigs-v3.glb` | The equipment rigs, 29,292 triangles, no textures | Vendored |
-| `venues/` | 12 baked venues (three sports, four tiers), each a GLB with a contract JSON, and four procedural PNG maps | Vendored |
-| `environments/` | 13 material sets, each with a diffuse, a normal and a roughness JPEG of 512 px | Vendored |
+| `venues/` | 8 baked venues (the SkiErg and the BikeErg, four tiers), each a GLB with a contract JSON, and two procedural PNG maps. The rower has none: `authored/` draws its whole scene. | Vendored |
+| `environments/` | 6 material sets, each with a diffuse, a normal and a roughness JPEG of 512 px | Vendored |
 
 `assets/replay/venues/README.md` and `assets/replay/environments/README.md`
 describe the vendored groups. The remaining sections describe `authored/`.
