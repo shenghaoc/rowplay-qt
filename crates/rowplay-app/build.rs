@@ -2172,10 +2172,7 @@ fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) 
         paths.sort();
         for path in paths {
             if alias_prefix == "authored"
-                && !matches!(
-                    path.extension().and_then(|s| s.to_str()),
-                    Some("ktx" | "png")
-                )
+                && !matches!(path.extension().and_then(|s| s.to_str()), Some("png"))
             {
                 continue;
             }

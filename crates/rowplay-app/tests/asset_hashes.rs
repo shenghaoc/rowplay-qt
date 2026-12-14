@@ -276,10 +276,6 @@ const AUTHORED: &[&str] = &[
     "authored/ski-environment.blend",
     "authored/ski-environment.glb",
     "authored/ski-pole.glb",
-    "authored/sky-bike-dark.hdr",
-    "authored/sky-bike-dark.ktx",
-    "authored/sky-bike-light.hdr",
-    "authored/sky-bike-light.ktx",
     "authored/sources/rowplay-human-base-male-v1.4.1.blend",
     "authored/water-normal.png",
 ];

@@ -12,8 +12,8 @@
 // The gradient, the sun disc and the glow use the formula and the defaults
 // of `ProceduralSkyTextureData` (Qt Quick 3D 6.12,
 // `src/helpers/proceduralskytexturedata.cpp`, LicenseRef-Qt-Commercial OR
-// GPL-3.0-only). As a port of that formula this file is GPL-3.0-only, as
-// `tools/blender/sport_skies.py` is (ADR 0016).
+// GPL-3.0-only). As a port of that formula this file is GPL-3.0-only
+// (ADR 0016).
 
 const float PI = 3.14159265359;
 const float HALF_PI = PI * 0.5;

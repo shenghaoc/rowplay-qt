@@ -4,8 +4,7 @@ The pipeline makes the authored pack in `assets/replay/authored/`. The
 outputs are MIT common assets, except the athlete: `rowplay-athlete.blend`
 and `rowplay-athlete.glb` are MIT AND CC0-1.0, and their input
 `sources/rowplay-human-base-male-v1.4.1.blend` is CC0-1.0 (ADR 0021). The
-scripts are GPL-3.0-or-later tooling, except `sport_skies.py`, which is
-GPL-3.0-only because it follows the sky formula of Qt Quick 3D (ADR 0016)
+scripts are GPL-3.0-or-later tooling
 ([ADR 0002](../../docs/decisions/0002-gpl-3-licence-and-asset-provenance.md)).
 `ASSET_PROVENANCE.md` records each file.
 [ADR 0016](../../docs/decisions/0016-authored-overcast-lighting.md) gives each
@@ -13,11 +12,12 @@ asset one source:
 
 | Kind | Source | Assets |
 | --- | --- | --- |
-| Procedural | The script. No `.blend` file is in the tree. | The BikeErg skies and probes, the water normal, the buoy and its placements, the shell and oars, the SkiErg pole, the far-bank cards |
+| Procedural | The script. No `.blend` file is in the tree. | The water normal, the buoy and its placements, the shell and oars, the SkiErg pole, the far-bank cards |
 | Modelled | A reviewed `.blend` file. The script only validates and exports it. | The rowing environment, the SkiErg environment, the course dressing, the athlete |
 
 Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag` and the
-SkiErg sky from `qml/RowPlay/Replay/ski-sky.frag`. The pipeline does not
+SkiErg sky from `qml/RowPlay/Replay/ski-sky.frag`. A `ReflectionProbe`
+renders the light of the BikeErg hall at run time. The pipeline does not
 make them.
 
 ## Build
@@ -35,7 +35,6 @@ cargo xtask blender environment   # export the rowing environment from its .blen
 cargo xtask blender impostors     # the far-bank cards, from the environment's .blend
 cargo xtask blender dressing      # export the course dressing from its .blend
 cargo xtask blender ski-environment   # export the SkiErg environment from its .blend
-cargo xtask blender sport-skies   # the BikeErg skies
 cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend
 ```
 
@@ -58,8 +57,8 @@ them.
 `MANIFEST.json` records the Blender release of each part. The seed is
 20260926. Two builds on one platform give the same bytes. A shell build on a
 different platform differs in the last bytes of some floats, by
-approximately 1e-19 in value. After a change of the Blender release, the Qt
-version or the probe baker, build the part again and review the result.
+approximately 1e-19 in value. After a change of the Blender release, build
+the part again and review the result.
 
 ## Shared modules
 
@@ -79,61 +78,6 @@ Each primitive that shares an accessor must have the vertex count that the
 accessor addresses. `bound_attributes` writes the minimum and the maximum of
 each vertex attribute, because the application refuses an attribute without
 finite bounds.
-
-## BikeErg skies
-
-`sport_skies.py` computes two BikeErg skies: one in the light and one in
-the dark scheme. It follows the formula and the defaults of
-`proceduralskytexturedata.cpp` in Qt 6.11.3, at 1024 by 512. The inputs are
-the sky colours of the web venue palette and the elevation and azimuth of
-the sun. The replay loads the committed probes and does not generate a sky
-at run time.
-
-For each sky, `build_all.py --only sport-skies` does these steps:
-
-1. It writes `sky-<sport>-<scheme>.hdr` as linear Radiance HDR. The image
-   colour space is Non-Color, because the default setting applies the sRGB
-   curve.
-2. It reads the HDR again and refuses a difference larger than the 8-bit
-   precision of RGBE.
-3. `probes.py` bakes the HDR with balsam and reduces the result into
-   `sky-<sport>-<scheme>.ktx`.
-4. It pins the files and records the inputs in the `sportSkies` section of
-   `MANIFEST.json`.
-
-`crates/rowplay-viewmodel/tests/baked_sky_inputs.rs` compares those inputs
-with `rowplay_viewmodel::replay::palette`. `sport_skies.py` has its own copy
-of the inputs in `SKIES`. If the palette changes, the test fails. Then put
-the new values in `SKIES` and run:
-
-```sh
-cargo xtask blender sport-skies
-```
-
-balsam must have a display for its OpenGL context. On a Linux machine with
-no display, run the command in `xvfb-run -a` with `LIBGL_ALWAYS_SOFTWARE=1`.
-If the Blender application is not available, use the `bpy` module from PyPI:
-
-```sh
-python3 -m venv /tmp/bpy && /tmp/bpy/bin/pip install "bpy==5.*"
-PYTHONHASHSEED=0 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a /tmp/bpy/bin/python \
-  tools/blender/build_all.py -- --only sport-skies --balsam "$(qmake -query QT_HOST_BINS)/balsam"
-```
-
-The committed probes (`sky-*.ktx`) come from this procedure on Linux with
-balsam of Qt 6.11.3 and llvmpipe. `.envrc` puts Qt 6.12.1 on `PATH`, thus a
-rebuild uses balsam of 6.12.1. If you commit probes from a different Qt
-version, record that version in `ASSET_PROVENANCE.md`.
-
-`probes.py` pins the KTX layout of the Qt baker: little-endian RGBA16F,
-512 px square, six faces, six levels, baker metadata version 1 and the full
-payload length. A different baker output must have a review. The script
-reduces each level to a 128 px base with a box filter. Do not remove the
-large levels, because the level index gives the roughness.
-
-The run-time filter of Quick 3D makes faces of 512 px. Thus the horizon line
-of a committed sky is softer than that of a run-time sky. The remaining sky
-agrees in a delta of 3 (ADR 0016).
 
 ## Shell and oars
 

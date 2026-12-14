@@ -30,15 +30,10 @@ the exception of ADR 0021, `MIT AND CC0-1.0`. No external image, logo,
 branded equipment design or HDRI is an input.
 
 The scripts in `tools/blender/` make the files
-([`tools/blender/README.md`](tools/blender/README.md)). `sport_skies.py` is
-GPL-3.0-only, because it follows the GPL-3.0-only sky generator of Qt.
+([`tools/blender/README.md`](tools/blender/README.md)).
 
 | Asset | Licence | Kind | Made from | Tooling |
 | --- | --- | --- | --- | --- |
-| `assets/replay/authored/sky-bike-light.hdr` | MIT | source radiance | Qt's procedural sky formula, the web's BikeErg light sky palette and sun offset (inputs below) | `sport_skies.py`, `build_all.py` |
-| `assets/replay/authored/sky-bike-light.ktx` | MIT | runtime probe (derived) | `sky-bike-light.hdr`, prefiltered by Qt 6.11.3 balsam | `build_all.py`, `probes.py` |
-| `assets/replay/authored/sky-bike-dark.hdr` | MIT | source radiance | Qt's procedural sky formula, the web's BikeErg dark sky palette and sun offset (inputs below) | `sport_skies.py`, `build_all.py` |
-| `assets/replay/authored/sky-bike-dark.ktx` | MIT | runtime probe (derived) | `sky-bike-dark.hdr`, prefiltered by Qt 6.11.3 balsam | `build_all.py`, `probes.py` |
 | `assets/replay/authored/water-normal.png` | MIT | texture | seeded periodic wind-sea spectrum, 360 wave vectors on an 8 m tile | `water.py`, `build_all.py` |
 | `assets/replay/authored/buoy.glb` | MIT | mesh | generated in Blender | `build_all.py`, `common.py`, `canonical.py` |
 | `assets/replay/authored/instances/course.xml` | MIT | instance table | generated: two buoy rings just outside the web's two lanes (inputs below), in Qt's instance-table XML | `build_all.py`, `common.py` |
@@ -85,14 +80,6 @@ the modelled source of each export.
 
 Notes on the files:
 
-- **`sky-*.hdr`.** Linear equirectangular radiance, 1024 by 512.
-  `tools/blender/sport_skies.py` computes it with the formula, the inputs
-  and the size of `ProceduralSkyTextureData` of Qt Quick 3D. The `sportSkies`
-  section of the manifest records the inputs.
-  `crates/rowplay-viewmodel/tests/baked_sky_inputs.rs` compares them with the
-  palette of the replay.
-- **`sky-*.ktx`.** balsam of Qt 6.11.3 filters each HDR. `probes.py` reduces
-  the faces to 128 px and keeps each roughness level.
 - **`water-normal.png`.** Seeded periodic wave derivatives from a wind-sea
   spectrum: 360 integer wave vectors on a tile of 8 m, wavelengths from 6 cm
   to 2.8 m. No photo is an input. The `water` section of the manifest
@@ -160,9 +147,6 @@ three athlete files contain the CC0 anatomical base, thus they are
 
 | Asset | Input | Source | Licence |
 | --- | --- | --- | --- |
-| `sky-*.hdr` (four) | The sky colours per sport and scheme: the venue's sky top, sky horizon, mid ground band and sun | rowplay `src/lib/replay/renderer.ts` (`VENUES_LIGHT`, `VENUES_DARK`) @ `173c6fa`, through `rowplay_core::replay::theme` and `rowplay_viewmodel::replay::palette::sky_palette` | MIT (rowplay) |
-| `sky-*.hdr` (four) | The sun's direction: the key light's offsets, SkiErg `[16, 28, 10]` and BikeErg `[12, 20, -10]`, as elevation and azimuth | rowplay `src/lib/replay/renderer3d.ts` (`SUN_OFFSETS`) @ `173c6fa`, through `palette::{sun_elevation_degrees, sun_azimuth_degrees}` | MIT (rowplay) |
-| `sky-*.hdr` (four) | The sky's formula and defaults: the sRGB-to-linear conversion, the horizon-to-top and ground curves, the one-degree sun disc and its 100-degree glow | Qt Quick 3D 6.11.3 `src/helpers/proceduralskytexturedata.cpp` (SHA-256 `da96b6d0dbec9eb68f25e2892f08bf03141115f31ac03e609f0ddfbf9d63bc5d`), reimplemented in `tools/blender/sport_skies.py` | LicenseRef-Qt-Commercial OR GPL-3.0-only. It covers the code, not what the code computes: the HDRs hold radiance computed from the two rowplay inputs above, and no Qt code. `sport_skies.py` is GPL-3.0-only for it, with Qt's copyright notice |
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The anatomical base mesh: the male figure of Human Base Meshes v1.4.1 (Dan Ulrich / Blender Studio), scaled uniformly by 1.1064884850315604 and then modelled on | `authored/sources/rowplay-human-base-male-v1.4.1.blend`, SHA-256 `1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457`; the exact bytes of rowplay `static/replay-assets/source/rowplay-human-base-male-v1.4.1.blend` @ `173c6fa`; upstream bundle and licence check under "Athlete source" | CC0-1.0 (`LICENSES/CC0-1.0.txt`): no attribution required; the credit is kept for provenance |
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The parent hierarchy of the 19 semantic bones and 32 helpers, and the body-part words of their names. No bone position, helper geometry, weight, motion or mesh of the web's athlete is taken. | rowplay's hero athlete contract, `static/replay-assets/rowplay-athlete-v4.contract.json` @ `011e8303b66b`, SHA-256 `62dd814ba6113ca57419aac42905233f8e07589846be5c3a25bbadcf55d63dd3` | MIT (rowplay) |
 | `rowplay-athlete.blend`, `rowplay-athlete.glb` | The eight material role names | rowplay's athlete role vocabulary, as ported in `crates/rowplay-viewmodel/src/replay/materials.rs` | MIT (rowplay) |
