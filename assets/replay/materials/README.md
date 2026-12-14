@@ -1,0 +1,45 @@
+# Replay material maps
+
+This directory contains material maps from CC0 sources
+([ADR 0028](../../../docs/decisions/0028-cc0-assets-from-poly-haven-and-ambientcg.md)).
+The licence of each map is
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The
+application loads no asset from the network.
+
+`cargo xtask assets fetch` downloads the sources that
+`assets/cc0-sources.json` pins. `cargo xtask assets materials` makes the
+maps from them. The rows in `ASSET_PROVENANCE.md` and the pins in
+`crates/rowplay-app/tests/asset_hashes.rs` cover each file.
+
+## Format
+
+Each map is a KTX 1 file with all its mip levels. Qt 6.12.1 loads only
+these two block formats on each desktop backend, and it reads the texels as
+linear data (ADR 0028).
+
+| Map | Format | Contents |
+| --- | --- | --- |
+| `-color-` | BC1 | The colour as sRGB values. The shader decodes them |
+| `-normal-` | BC3 | The OpenGL normal: x in alpha, y in green. The shader computes z |
+| `-orm-` | BC1 | Occlusion in red, roughness in green, metalness in blue |
+
+`MapMaterial.qml` and `map-surface.frag` are the one place that samples and
+decodes these maps. Only a shader can sample the colour map and the normal
+map. A `PrincipledMaterial` cannot decode them.
+
+## Sets
+
+| Directory | Source | Page | Resolution | Tile | Surface |
+| --- | --- | --- | --- | --- | --- |
+| `grass004` | ambientCG Grass004 | <https://ambientcg.com/a/Grass004> | 1K (1,024 px) | 1.4 m | The rowing banks and the island lawn, from Medium up (`RowingLandMaterial.qml`) |
+
+The changes to the source maps of a set: the colour, the OpenGL normal,
+the roughness and the ambient occlusion keep their size. The task packs
+them as the table above gives, makes the mip levels with a box filter
+(the colour in linear light, the normal with a new length of 1), and
+encodes the blocks. The displacement map and the DirectX normal map are not
+used.
+
+The mean of the Grass004 colour map in linear light is
+(0.1269, 0.1612, 0.0343). `map-surface.frag` divides the map by it, thus the
+map gives the detail and the mesh keeps the colour of the scheme.

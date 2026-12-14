@@ -118,7 +118,7 @@ fn remove_stale_captures(dir: &Path) {
         let name = entry.file_name();
         let name = name.to_string_lossy();
         if name.ends_with(".ppm")
-            && ["replay-", "phase-", "water-"]
+            && ["replay-", "phase-", "water-", "srgb-probe."]
                 .iter()
                 .any(|prefix| name.starts_with(prefix))
         {
@@ -1579,6 +1579,40 @@ fn assert_shortcut_texts_follow_the_language(combined: &str) {
 }
 
 /// The assertions of the shell walk. Each profile but `captures` runs them.
+/// The check of the colour decode of `MapMaterial` (steps 20 and 21,
+/// `backend/srgb_probe.rs`): the full and the quick walk measure it once
+/// where Quick 3D draws and the walk saves grabs.
+fn assert_srgb_probe(combined: &str, profile: Profile, quick3d: bool) {
+    let lines: Vec<&str> = combined
+        .lines()
+        .filter(|line| line.contains("gate srgb probe: "))
+        .collect();
+    let failed: Vec<&&str> = lines
+        .iter()
+        .filter(|line| line.contains("FAILED"))
+        .collect();
+    assert!(
+        failed.is_empty(),
+        "the sRGB decode of MapMaterial differs from PrincipledMaterial:\n{}\n\napp log:\n{}",
+        lines.join("\n"),
+        common::gate_log_lines(combined)
+    );
+    let walked = matches!(profile, Profile::Full | Profile::Quick)
+        && std::env::var_os("ROWPLAY_SMOKE_SCREENSHOT_DIR").is_some();
+    if walked && quick3d {
+        assert!(
+            lines
+                .iter()
+                .filter(|line| line.contains("gate srgb probe: ok"))
+                .count()
+                == 1,
+            "the walk must measure the sRGB decode once (\"gate srgb probe: ok\"); it logged:\n{}\n\napp log:\n{}",
+            lines.join("\n"),
+            common::gate_log_lines(combined)
+        );
+    }
+}
+
 fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
     assert_log_and_keychain_lines(combined, log_dir);
     assert!(
@@ -1849,6 +1883,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             common::gate_log_lines(&combined)
         );
     }
+    assert_srgb_probe(&combined, profile, quick3d);
     if !quick3d {
         let checked: Vec<&str> = combined
             .lines()

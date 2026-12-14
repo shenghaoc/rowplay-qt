@@ -20,6 +20,11 @@ the asset bytes.
   100 MiB.
 - The same test fails if one file of `assets/replay/` is more than 50 MiB.
 - The same test puts a limit of 20 MiB on the authored pack.
+- The same test puts a limit of 32 MiB on the CC0 material maps of
+  `assets/replay/materials/` (ADR 0028). The authored pack had 2.0 MiB
+  free on 2026-12-14, and one set of maps at 1,024 px is 2.67 MiB. The maps
+  are CC0 and not authored assets, thus they have their own directory and
+  limit below the same ceiling.
 
 Reasons:
 

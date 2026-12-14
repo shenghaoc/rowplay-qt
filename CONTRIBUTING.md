@@ -314,6 +314,16 @@ Quick 3D draws, the test requires checked captures.
 Do not trust hardware GL captures on Intel iris (tracked in #102). Use
 `LIBGL_ALWAYS_SOFTWARE=1`.
 
+### The sRGB probe
+
+`full` and `quick` draw one probe at steps 20 and 21 (`SrgbProbe.qml`). The
+backend writes a 4 by 4 KTX set with one known BC1 texel (`srgb_probe.rs`).
+The left half draws it through `MapMaterial`, the right half draws the
+same colour, decoded by Qt, through a `PrincipledMaterial`. The walk grabs
+the probe and refuses it if a channel of the two halves differs by more
+than 3. A missing or a double sRGB decode moves a channel by 40 or more.
+The log line `gate srgb probe: ok: ...` gives the two colours.
+
 ### Native walks
 
 - Keep the window visible, active and at the front, and keep the screen

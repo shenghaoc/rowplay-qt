@@ -453,6 +453,20 @@ Module {
             Parameter { name: "mirrorVertices"; type: "qlonglong" }
         }
         Method {
+            name: "gateSrgbProbeMaps"
+            type: "QString"
+        }
+        Method {
+            name: "gateSrgbProbeTexel"
+            type: "QString"
+        }
+        Method {
+            name: "gateCheckSrgbProbe"
+            type: "QString"
+            Parameter { name: "name"; type: "QString" }
+            Parameter { name: "quick3d"; type: "bool" }
+        }
+        Method {
             name: "gateCheckCapture"
             type: "QString"
             Parameter { name: "name"; type: "QString" }

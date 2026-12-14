@@ -21,6 +21,9 @@ the MIT licence. They cannot use artwork that has only the GPL licence.
 - No downloaded human model, third-party character, scan, likeness, avatar
   generator output or user image goes into the repository. ADR 0021 gives
   the one exception.
+- A model, a texture or an HDRI from a different source is permitted only
+  from Poly Haven and ambientCG, with the CC0 1.0 licence and the
+  conditions of [ADR 0028](0028-cc0-assets-from-poly-haven-and-ambientcg.md).
 
 ### Common assets of the RowPlay projects are MIT
 
@@ -44,7 +47,9 @@ skies and probes, placement data and the manifest of a pack. All files in
 - An input from a different source keeps its terms, and the record gives its
   source and licence. This is also true for the work of the owner in a
   different repository. Inputs from rowplay keep their MIT notice. CC0
-  material stays CC0.
+  material stays CC0. A map that only changes the size or the encoding of
+  a CC0 map is CC0-1.0. An asset that the owner models on a CC0 base is
+  `MIT AND CC0-1.0`.
 - Each asset has an entry in `ASSET_PROVENANCE.md` that gives its licence,
   its inputs and its tooling. Do not give the MIT licence to an asset if its
   ownership or its inputs are not clear.

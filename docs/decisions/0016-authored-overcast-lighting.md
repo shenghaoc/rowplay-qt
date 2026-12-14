@@ -12,8 +12,12 @@ and thus prevents a sky that a script in the repository generates.
 
 ### Asset sources and licences
 
-This ADR supersedes only that restriction of ADR 0004. Downloaded, imported
-and scanned HDRIs stay prohibited, whatever their licence.
+This ADR supersedes only that restriction of ADR 0004. A downloaded,
+imported or scanned HDRI, mesh or texture stays prohibited, with two
+exceptions: [ADR 0021](0021-reviewed-cc0-athlete-source.md) permits the
+reviewed Human Base Meshes snapshot as the source of the athlete, and
+[ADR 0028](0028-cc0-assets-from-poly-haven-and-ambientcg.md) permits CC0
+assets from Poly Haven and ambientCG.
 
 - A procedural asset has a reviewed, seeded script as its source and no
   `.blend` file. The water normals, the course buoy, the
@@ -21,10 +25,14 @@ and scanned HDRIs stay prohibited, whatever their licence.
 - A modelled asset has a reviewed `.blend` source in the repository. A
   deterministic script exports it and does the budget and contract checks.
   Each new hero asset is a modelled asset.
+- A CC0 asset has a pinned download as its source (ADR 0028). The source
+  is not in the repository. `cargo xtask assets fetch` puts it into a
+  cache, and a reviewed script or task makes the output from it.
 - A rebuild gives each committed output byte for byte. An application
   build uses the committed outputs and does not run Blender.
 - `ASSET_PROVENANCE.md` records each output and its source type. The
-  authored pack has a limit of 20 MiB (`asset_hashes.rs`, ADR 0011).
+  authored pack has a limit of 20 MiB and the CC0 material maps have a
+  limit of 32 MiB (`asset_hashes.rs`, ADR 0011).
 - An asset and its `.blend` source are MIT (ADR 0002) when the owner holds
   the copyright and each outside input has a recorded licence that permits
   MIT. The source type does not change the licence.
