@@ -96,8 +96,11 @@ Item {
     property var ghostPoleShaftNodes: ({})
     property var ghostGripNodes: ({})
     property var ghostBasketNodes: ({})
-    // Gate hook: the key light's shadow off (Main.qml).
-    property bool shadowsSuppressed: false
+    // Gate hook: the live athlete and its equipment do not cast a shadow
+    // (Main.qml). The venue casts as before, thus the difference from the
+    // capture of before is the shadow of the athlete and the equipment only.
+    property bool athleteShadowSuppressed: false
+    onAthleteShadowSuppressedChanged: setLiveCasting(!athleteShadowSuppressed)
     // Gate hook: the instanced draws of the shown venue variant hidden
     // (Main.qml).
     property bool venueInstancesSuppressed: false
@@ -168,6 +171,47 @@ Item {
     // Gate hook: each blade leaf as rendered (quaternions as x, y, z, w) and
     // the frame values that `placeLeaf7` used, for the blade-roll check. `p` is
     // the leaf's scene position with the hull roll.
+    // The reflection roles of the BikeErg scene for the gate. Each model of
+    // the four hall tiers, the track, the athletes and the equipment must
+    // receive the light of the hall probe. Each visible model that moves
+    // (below `courseNode` and `ghostCourseNode`) must not be in its cube.
+    // Returns `receivers=N movers=N faults=N`, then up to eight faults.
+    function gateReflectionReport() {
+        var faults = []
+        var counts = { receivers: 0, movers: 0 }
+        function walk(node, path, receives, moves) {
+            if (!node || (moves && !node.visible)) return
+            if (node.receivesReflections !== undefined) {
+                let name = path + "/" + (node.objectName || "?")
+                if (receives) {
+                    counts.receivers += 1
+                    if (!node.receivesReflections) faults.push(name + " does not receive")
+                }
+                if (moves) {
+                    counts.movers += 1
+                    if (node.castsReflections) faults.push(name + " casts")
+                }
+            }
+            var children = node.children
+            for (let i = 0; children && i < children.length; ++i)
+                walk(children[i], path, receives, moves)
+        }
+        var hall = [venueBikeLow, venueBikeMedium, venueBikeHigh, venueBikeUltra]
+        for (let tier = 0; tier < hall.length; ++tier)
+            walk(hall[tier], "venue" + tier, true, false)
+        walk(bikeCourse, "track", true, false)
+        var receivers = { athlete: athlete, rigs: rigs, rigsMirror: rigsMirror,
+                          ghostAthlete: ghostAthlete, ghostRigs: ghostRigs,
+                          ghostRigsMirror: ghostRigsMirror }
+        for (let key in receivers)
+            walk(receivers[key], key, true, false)
+        walk(courseNode, "live", false, true)
+        walk(ghostCourseNode, "ghost", false, true)
+        return "receivers=" + counts.receivers + " movers=" + counts.movers
+                + " faults=" + faults.length
+                + (faults.length > 0 ? " " + faults.slice(0, 8).join(", ") : "")
+    }
+
     function gateBladeReport() {
         var parts = []
         function report(tag, node, f, at, sign) {
@@ -266,8 +310,12 @@ Item {
 
         environment: ExtendedSceneEnvironment {
             id: sceneEnvironment
-            backgroundMode: Replay.sportIndex === 2 ? SceneEnvironment.SkyBox
+            // The BikeErg hall has a roof and no sky. Its one open side shows
+            // the colour of the haze, which is also the clear colour of the
+            // hall probe.
+            backgroundMode: Replay.sportIndex === 2 ? SceneEnvironment.Color
                                                     : SceneEnvironment.SkyMaterial
+            clearColor: Replay.hallHaze
             skyMaterial: [rowingSky, skiSky, null][Replay.sportIndex] || null
             antialiasingMode: sceneView.msaa > 0 ? SceneEnvironment.MSAA
                                               : SceneEnvironment.NoAA
@@ -281,13 +329,15 @@ Item {
             // Dithering removes the bands of the sky gradient in the 8-bit
             // output.
             ditheringEnabled: true
-            // A light probe with a `SkyMaterial` prevents the draw of the
-            // background, also with no image in it (Qt 6.12.1).
-            lightProbe: Replay.sportIndex === 2 ? skyProbe : null
+            // No light probe: one with a `SkyMaterial` prevents the draw of
+            // the background, also with no image in it (Qt 6.12.1). The sky
+            // cube lights the RowErg and the SkiErg, and `hallProbe` lights
+            // the BikeErg.
             fog: Fog {
                 id: haze
                 readonly property bool ski: Replay.sportIndex === 1
-                enabled: Replay.sportIndex <= 1
+                readonly property bool hall: Replay.sportIndex === 2
+                enabled: true
                 depthEnabled: true
                 // Rowing: the haze starts at the boat. The far bank, 240 m to
                 // 300 m away, merges into the horizon.
@@ -296,34 +346,115 @@ Item {
                 // terrain, 62 m to 211 m from the camera, fades, and the snow
                 // merges into the horizon of the sky from approximately
                 // 220 m. The same at each tier.
-                depthNear: ski ? 70 : 10
-                depthFar: ski ? 220 : 700
-                depthCurve: 0.6
-                density: ski ? 1.0 : 0.75
-                color: ski ? Replay.skyColors.horizon : RowingStyle.fog
+                // BikeErg: the fog depths of the venue contract, a faint warm
+                // grey. The track is at most approximately 90 m from the
+                // camera, and the curve keeps it, the rider and the ghost
+                // clear. The far walls and the roof fade. The same at each
+                // tier.
+                depthNear: hall ? sceneView.bikeVenue.venueFogNear : ski ? 70 : 10
+                depthFar: hall ? sceneView.bikeVenue.venueFogFar : ski ? 220 : 700
+                depthCurve: hall ? 1.5 : 0.6
+                density: hall ? 0.35 : ski ? 1.0 : 0.75
+                color: hall ? Replay.hallHaze : ski ? Replay.skyColors.horizon : RowingStyle.fog
             }
         }
 
         // The sky (ADR 0016). The rowing venue uses `RowingSky` and the SkiErg
-        // venue `SkiSky`. The BikeErg sky is one committed, prefiltered probe
-        // for each scheme.
+        // venue `SkiSky`. The BikeErg hall has no sky.
         RowingSky { id: rowingSky }
         SkiSky { id: skiSky; toSun: sceneView.sunOffset.minus(sunTarget.position) }
-        Texture { id: skyProbe }
-        property string builtSkyKey: ""
-        readonly property string skyKey: Replay.sportIndex + "/" + Replay.schemeDark
-        onSkyKeyChanged: rebuildSky()
-        function rebuildSky() {
-            if (sceneView.builtSkyKey === sceneView.skyKey) return
-            sceneView.builtSkyKey = sceneView.skyKey
-            if (Replay.sportIndex !== 2) {
-                replayRoot.trace("sky.rebuild", "kind=material sport=" + replayRoot.traceSport())
-                skyProbe.source = ""
+
+        // The hall probe (ADR 0016): the BikeErg hall lights itself. The probe
+        // renders the hall into a cube from the centre of the track, and Qt
+        // filters the cube. Each model in the box with `receivesReflections`
+        // takes its diffuse, specular and clearcoat light from the cube, in
+        // place of image-based lighting. The lamps and the skylights have an
+        // emission (`styleVenueMaterial`), thus they are light sources of the
+        // cube, with the surfaces in the key light and the clear colour.
+        //
+        // - The box is the hall: build.rs calculates it from the wall bays
+        //   and the roof shell of the venue (`VenuePackage::hall_box`), 61.5 m
+        //   from the centre and 0 m to 13.7 m high. The probe is at its
+        //   centre. `parallaxCorrection` puts each reflection on that box, not
+        //   at an infinite distance.
+        // - The athletes and the equipment have `castsReflections: false`
+        //   (build.rs), thus the cube does not contain them.
+        // - `FirstFrame` with `IndividualFaces` renders and filters one face
+        //   for each scheduled update (`rhiRenderReflectionMap`, Qt 6.12.1),
+        //   not six faces in six frames. The filter of a face reads all six
+        //   faces. Thus `hallProbeStep` schedules 12 updates, one in each
+        //   frame: the second turn filters each face from a complete cube.
+        // The BikeErg venue of the effective tier: its hall box and its fog.
+        readonly property var bikeVenue: [venueBikeLow, venueBikeMedium, venueBikeHigh,
+                                           venueBikeUltra][Math.max(0, Math.min(3, Replay.effectiveQuality))]
+        ReflectionProbe {
+            id: hallProbe
+            visible: Replay.sportIndex === 2
+            readonly property vector3d hallMin: sceneView.bikeVenue.venueHallMin
+            readonly property vector3d hallMax: sceneView.bikeVenue.venueHallMax
+            position: hallMin.plus(hallMax).times(0.5)
+            boxSize: hallMax.minus(hallMin)
+            parallaxCorrection: true
+            refreshMode: ReflectionProbe.FirstFrame
+            timeSlicing: ReflectionProbe.IndividualFaces
+            // `TierSettings.hall_probe_size`: 128, 256, 256 and 512 pixels.
+            quality: {
+                var size = sceneView.ts ? sceneView.ts.hallProbeSize : 256
+                return size >= 512 ? ReflectionProbe.Medium
+                     : size >= 256 ? ReflectionProbe.Low : ReflectionProbe.VeryLow
+            }
+            clearColor: Replay.hallHaze
+        }
+        // The updates that the probe must still get, and 1 for the frame that
+        // shows the complete cube. 0: the hall has its light.
+        property int hallProbePending: 0
+        readonly property int hallProbeFaces: 12
+        // The time of the last step and the longest frame of a refresh, in ms,
+        // for the trace.
+        property real hallProbeStamp: 0
+        property real hallProbeLongest: 0
+        // Each input of the cube: the sport, the tier (the venue variant), the
+        // colour scheme, the load state and the size of the cube.
+        readonly property string hallProbeKey:
+            Replay.sportIndex + "/" + Replay.effectiveQuality + "/" + Replay.schemeDark
+            + "/" + Replay.loadState + "/" + hallProbe.quality
+        onHallProbeKeyChanged: refreshHallProbe()
+        function refreshHallProbe() {
+            if (Replay.sportIndex !== 2 || Replay.loadState !== "ready"
+                    || !replayRoot.quick3dFunctional) {
+                sceneView.hallProbePending = 0
                 return
             }
-            replayRoot.trace("sky.rebuild", "kind=ktx sport=" + replayRoot.traceSport())
-            skyProbe.source = "qrc:/qt/qml/RowPlay/Environments/authored/sky-bike-"
-                    + (Replay.schemeDark ? "dark" : "light") + ".ktx"
+            replayRoot.trace("hall.probe", "refresh key=" + sceneView.hallProbeKey)
+            sceneView.hallProbePending = sceneView.hallProbeFaces + 1
+            sceneView.hallProbeStamp = 0
+            sceneView.hallProbeLongest = 0
+            sceneView.update()
+        }
+        // Runs one time for each frame of the window, before the frame's
+        // synchronization. Thus each `scheduleUpdate` gets its own frame.
+        function hallProbeStep() {
+            // A hidden View3D is not synchronized, and would lose the update.
+            if (!replayRoot.visible || sceneView.hallProbePending <= 0) return
+            if (Settings.replayTrace) {
+                let now = Date.now()
+                if (sceneView.hallProbeStamp > 0)
+                    sceneView.hallProbeLongest = Math.max(sceneView.hallProbeLongest,
+                                                      now - sceneView.hallProbeStamp)
+                sceneView.hallProbeStamp = now
+            }
+            sceneView.hallProbePending -= 1
+            if (sceneView.hallProbePending > 0) {
+                hallProbe.scheduleUpdate()
+                sceneView.update()
+            } else {
+                replayRoot.trace("hall.probe", "complete faces=" + sceneView.hallProbeFaces
+                                 + " longest=" + sceneView.hallProbeLongest + "ms")
+            }
+        }
+        Connections {
+            target: sceneView.hallProbePending > 0 ? replayRoot.Window.window : null
+            function onAfterAnimating() { sceneView.hallProbeStep() }
         }
 
         PerspectiveCamera {
@@ -341,6 +472,10 @@ Item {
         readonly property vector3d sunOffset: Qt.vector3d(Replay.sunOffset[0], Replay.sunOffset[1],
                                                           Replay.sunOffset[2])
         Node { id: sunTarget; y: Replay.shadowTargetHeight }
+        // The BikeErg key light is the light of the hall's roof, almost
+        // vertical (`palette::sun_offset`). Its brightness is balanced
+        // against the emissive lamps (ADR 0016).
+        readonly property real hallKeyBrightness: 1.15
         LookAtNode {
             position: sceneView.sunOffset
             target: sunTarget
@@ -356,8 +491,8 @@ Item {
                 id: keyLight
                 layers: ContentLayer.Layer1
                 color: Replay.sportIndex === 0 ? RowingStyle.key : Replay.skySun
-                brightness: Replay.sportIndex === 0 ? RowingStyle.keyBrightness : 1.2
-                castsShadow: !replayRoot.shadowsSuppressed && replayRoot.shows("shadows")
+                brightness: [RowingStyle.keyBrightness, 1.2, sceneView.hallKeyBrightness][Replay.sportIndex]
+                castsShadow: replayRoot.shows("shadows")
                              && (sceneView.ts ? sceneView.ts.shadows : true)
                 // 1024 at High, 2048 at Ultra (`TierSettings.shadow_map_size`).
                 // Each `benchShadows` member is a setting that the bench
@@ -409,6 +544,7 @@ Item {
             tier: Replay.effectiveQuality
         }
         BikeCourse {
+            id: bikeCourse
             visible: Replay.sportIndex === 2 && Replay.loadState !== "error"
                      && replayRoot.shows("course")
             tier: Replay.effectiveQuality
@@ -505,18 +641,22 @@ Item {
                          && Replay.effectiveQuality === 3
             }
             VenueBikeLow {
+                id: venueBikeLow
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 2
                          && Replay.effectiveQuality === 0
             }
             VenueBikeMedium {
+                id: venueBikeMedium
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 2
                          && Replay.effectiveQuality === 1
             }
             VenueBikeHigh {
+                id: venueBikeHigh
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 2
                          && Replay.effectiveQuality === 2
             }
             VenueBikeUltra {
+                id: venueBikeUltra
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 2
                          && Replay.effectiveQuality === 3
             }
@@ -699,7 +839,14 @@ Item {
                         replayRoot.benchReport()
                     }
                 }
-                if (replayRoot.benchCollecting && !replayRoot.benchCounting) {
+                // The bench measures the steady scene: it starts after the
+                // hall probe has its cube. The `bike-switch` case measures
+                // the frames after a switch of the colour scheme.
+                if (replayRoot.benchSwitchesLeft > 0) {
+                    replayRoot.benchSwitchSample(frameTime * 1000, sceneView.renderStats.frameTime,
+                                                 sceneView.renderStats.lastCompletedGpuTime)
+                } else if (replayRoot.benchCollecting && !replayRoot.benchCounting
+                           && replayRoot.lightingReady) {
                     replayRoot.benchSample(sceneView.renderStats.frameTime)
                     if (replayRoot.benchWarmup <= 0) {
                         replayRoot.benchWallSample(frameTime * 1000)
@@ -710,8 +857,8 @@ Item {
         }
 
         Component.onCompleted: {
-            replayRoot.trace("scene.create")
-            sceneView.rebuildSky()
+            replayRoot.trace("sceneView.create")
+            sceneView.refreshHallProbe()
             replayRoot.setupScene()
         }
     }
@@ -742,7 +889,7 @@ Item {
     // The transport HUD (ADR 0013, ADR 0015). The controls are the style's. The
     // panel, the times, the chips and the verdict are our content. The HUD is
     // opaque, because text on a translucent HUD has less than AA contrast above
-    // dark parts of the scene. Rust renders all text (`Replay.hudText`).
+    // dark parts of the sceneView. Rust renders all text (`Replay.hudText`).
     Rectangle {
         id: hud
 
@@ -1245,8 +1392,11 @@ Item {
 
     // Rendering on demand while paused. After a change, the tick animation runs
     // for `settleFrameCount` frames and requests a render for each, because
-    // buffer uploads and the sky's light probe can take more than one frame.
+    // buffer uploads can take more than one frame.
     readonly property int settleFrameCount: 6
+    // False while the hall probe of the BikeErg renders its cube. The gate
+    // waits for it before a capture, and the bench before its samples.
+    readonly property bool lightingReady: sceneView.hallProbePending === 0
     property int settleFrames: 0
     function settle() {
         if (!Replay.playing) {
@@ -1258,7 +1408,7 @@ Item {
         if (!visible) {
             Replay.pause()
         }
-        trace("scene.visible", "value=" + visible)
+        trace("sceneView.visible", "value=" + visible)
         if (visible)
             traceFrames = 0
     }
@@ -1373,11 +1523,7 @@ Item {
         applySceneRules()
         // The shadow roles: the live athlete casts and receives, the live equipment only casts, the ghost
         // does not cast or receive.
-        setShadowRoles(athlete, true, true)
-        setShadowRoles(rigs, true, false)
-        setShadowRoles(rigsMirror, true, false)
-        setShadowRoles(rowingRig, true, false)
-        setShadowRoles(rowingRigMirror, true, false)
+        setLiveCasting(!athleteShadowSuppressed)
         setShadowRoles(ghostAthlete, false, false)
         setShadowRoles(ghostRigs, false, false)
         setShadowRoles(ghostRigsMirror, false, false)
@@ -1388,6 +1534,14 @@ Item {
         syncVenue()
         Replay.reportReady()
         trace("setup.end", "sport=" + traceSport())
+    }
+
+    function setLiveCasting(casts) {
+        setShadowRoles(athlete, casts, true)
+        setShadowRoles(rigs, casts, false)
+        setShadowRoles(rigsMirror, casts, false)
+        setShadowRoles(rowingRig, casts, false)
+        setShadowRoles(rowingRigMirror, casts, false)
     }
 
     function setShadowRoles(node, casts, receives) {
@@ -1776,9 +1930,25 @@ Item {
             failVenue("no data for material " + name)
             return 0
         }
-        var entry = { material: material, name: name, light: spec.light, dark: spec.dark }
+        var entry = { material: material, name: name, light: spec.light, dark: spec.dark,
+                      emission: spec.emission }
         venueMaterials[key + "|" + name] = entry
-        material.baseColor = Qt.color(venueBaseColor(entry))
+        if (spec.emission !== undefined) {
+            // A light source of the hall (`hall::lamp_emission`). An
+            // unlit material draws only its base colour, which cannot be
+            // more than 1. Thus the material is lit, black and without a
+            // specular term, and its colour is its emission. The glow panel
+            // of a lamp points up in the bake, thus the material draws the
+            // two sides.
+            material.lighting = PrincipledMaterial.FragmentLighting
+            material.baseColor = "black"
+            material.specularAmount = 0
+            material.cullMode = Material.NoCulling
+        }
+        paintVenueMaterial(entry)
+        // The roughness of a tier without the roughness map of Ultra
+        // (build.rs).
+        if (spec.roughness !== undefined) material.roughness = spec.roughness
         if (spec.vertexColors) material.vertexColorsEnabled = true
         return bindVenueTextures(material, spec)
     }
@@ -1904,8 +2074,24 @@ Item {
     function retintVenue() {
         for (let key in venueMaterials) {
             let entry = venueMaterials[key]
-            entry.material.baseColor = Qt.color(venueBaseColor(entry))
+            paintVenueMaterial(entry)
         }
+    }
+
+    // Gives a styled material the colour of the scheme: its base colour, or
+    // its emission for a light source of the hall. `emissiveFactor` is
+    // linear, thus the function decodes the sRGB colour.
+    function paintVenueMaterial(entry) {
+        var colour = Qt.color(venueBaseColor(entry))
+        if (entry.emission === undefined) {
+            entry.material.baseColor = colour
+            return
+        }
+        function linear(c) {
+            return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        entry.material.emissiveFactor = Qt.vector3d(linear(colour.r), linear(colour.g),
+                                                    linear(colour.b)).times(entry.emission)
     }
 
     // Walks one `Rigs` component: assigns materials, shows nodes by sport,
@@ -2145,6 +2331,53 @@ Item {
     readonly property bool benchGpuTimed: Settings.gateGpuTimestamps
     property int benchWallOver50: 0
     property string benchLabel: ""
+
+    // The scheme case of the bench (`bike-switch`): after the warm-up, the
+    // colour scheme switches two times. For each switch, the case logs the
+    // longest of the `benchSwitchFrames` frames that follow it. The new cube
+    // of the hall probe renders in those frames.
+    readonly property int benchSwitchFrames: 60
+    property int benchSwitchesLeft: 0
+    property int benchSwitchFramesLeft: 0
+    property bool benchSwitchFromDark: false
+    property var benchSwitchLongest: ({})
+    function benchSwitchStart(label) {
+        benchStart(label)
+        benchSwitchFramesLeft = 0
+        benchSwitchesLeft = 2
+    }
+    function benchSwitchSample(wallMs, renderMs, gpuMs) {
+        if (benchSwitchFramesLeft === 0) {
+            if (!lightingReady) return
+            if (benchWarmup > 0) { benchWarmup -= 1; return }
+            benchSwitchLongest = { wall: 0, render: 0, gpu: 0 }
+            benchSwitchFramesLeft = benchSwitchFrames
+            benchSwitchFromDark = Replay.schemeDark
+            Application.styleHints.colorScheme = Replay.schemeDark ? Qt.Light : Qt.Dark
+            return
+        }
+        var longest = benchSwitchLongest
+        longest.wall = Math.max(longest.wall, wallMs)
+        longest.render = Math.max(longest.render, renderMs)
+        longest.gpu = Math.max(longest.gpu, gpuMs)
+        benchSwitchFramesLeft -= 1
+        if (benchSwitchFramesLeft > 0) return
+        // A platform that keeps its palette (Xvfb without a GTK theme) takes
+        // no switch: a figure then times a scene that did not change, thus
+        // the case logs no figure and the gate fails on the count.
+        if (Replay.schemeDark === benchSwitchFromDark)
+            console.log("replay bench " + benchLabel + " FAILED: the scheme did not change")
+        else
+            console.log("replay bench " + benchLabel + " to " + (Replay.schemeDark ? "dark" : "light")
+                        + ": frames=" + benchSwitchFrames
+                        + " longest wall=" + longest.wall.toFixed(2) + "ms"
+                        + " render=" + longest.render.toFixed(2) + "ms"
+                        + " gpu=" + (benchGpuTimed ? longest.gpu.toFixed(2) + "ms" : "n/a"))
+        benchSwitchesLeft -= 1
+        benchWarmup = 30
+        if (benchSwitchesLeft === 0)
+            benchCollecting = false
+    }
 
     function benchStart(label) {
         replayRoot.benchLabel = label

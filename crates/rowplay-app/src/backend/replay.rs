@@ -48,6 +48,42 @@ use strum::VariantArray as _;
 /// The sports, in the order of the sidebar filter.
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 
+/// The mean linear colour of the plank colour map of the BikeErg track and
+/// the mean of its roughness map (build.rs).
+#[expect(
+    clippy::unreadable_literal,
+    reason = "build.rs writes the measured values in full"
+)]
+const PLANK_MEAN: ([f64; 3], f64) = include!(concat!(env!("OUT_DIR"), "/replay_plank_mean.rs"));
+
+/// Returns an sRGB `#rrggbb` colour with each linear channel multiplied by
+/// `scale`.
+#[must_use]
+fn times_linear(hex: &str, scale: [f64; 3]) -> String {
+    let mut out = String::from("#");
+    for (channel, factor) in scale.iter().enumerate() {
+        let value = hex
+            .get(1 + 2 * channel..3 + 2 * channel)
+            .and_then(|digits| u8::from_str_radix(digits, 16).ok())
+            .map_or(0.0, |value| f64::from(value) / 255.0);
+        let linear = if value <= 0.040_45 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        } * factor;
+        let encoded = if linear <= 0.003_130_8 {
+            linear * 12.92
+        } else {
+            1.055 * linear.powf(1.0 / 2.4) - 0.055
+        };
+        let _ = std::fmt::Write::write_fmt(
+            &mut out,
+            format_args!("{:02x}", (encoded.clamp(0.0, 1.0) * 255.0).round() as u8),
+        );
+    }
+    out
+}
+
 const SPEEDS: [ReplaySpeed; 5] = [
     ReplaySpeed::Half,
     ReplaySpeed::One,
@@ -81,6 +117,7 @@ pub(crate) struct ReplayBackend {
     sport_index: i64,
     scheme_dark: bool,
     sky_sun: String,
+    hall_haze: String,
     sky_colors: serde_json::Value,
     ground_color: String,
     track_colors: serde_json::Value,
@@ -293,6 +330,7 @@ impl Default for ReplayBackend {
             sport_index: 0,
             scheme_dark: false,
             sky_sun: String::new(),
+            hall_haze: String::new(),
             sky_colors: serde_json::Value::Null,
             ground_color: String::new(),
             track_colors: serde_json::Value::Null,
@@ -556,6 +594,8 @@ impl ReplayBackend {
     qproperty!("schemeDark", Member = scheme_dark, Notify = replay_changed);
     // The colour of the SkiErg and BikeErg key light.
     qproperty!("skySun", Member = sky_sun, Notify = replay_changed);
+    // The colour of the BikeErg hall's haze: the fog and the open side.
+    qproperty!("hallHaze", Member = hall_haze, Notify = replay_changed);
     // The sky inputs of the sport and scheme (SkiSky.qml).
     qproperty!("skyColors", Member = sky_colors, Notify = replay_changed);
     qproperty!(
@@ -1144,8 +1184,18 @@ impl ReplayBackend {
             .sun
             .clone_into(&mut self.sky_sun);
         self.sky_colors = palette::sky_colors(self.sport(), self.scheme_dark);
+        palette::hall_haze(self.scheme_dark).clone_into(&mut self.hall_haze);
         palette::ground_color(self.sport(), self.scheme_dark).clone_into(&mut self.ground_color);
         self.track_colors = palette::track_colors(self.scheme_dark);
+        // The track at Low and Medium, which have no plank maps: the paint
+        // times the mean colour of the map, and the mean of the roughness
+        // map, thus each tier has the same mean albedo and roughness
+        // (`BikeCourse.qml`).
+        for (key, plain) in [("timber", "timberPlain"), ("blueBand", "blueBandPlain")] {
+            let paint = self.track_colors[key].as_str().unwrap_or("#000000");
+            self.track_colors[plain] = serde_json::Value::from(times_linear(paint, PLANK_MEAN.0));
+        }
+        self.track_colors["plankRoughness"] = serde_json::Value::from(PLANK_MEAN.1);
         self.snow_colors = palette::snow_colors(self.scheme_dark);
         palette::live_paint(self.scheme_dark).clone_into(&mut self.live_paint);
         palette::ghost_paint(self.scheme_dark).clone_into(&mut self.ghost_paint);
@@ -1987,6 +2037,12 @@ mod tests {
         assert_eq!(replay.sky_colors["sun"], "#fff5cf", "the SkiErg sky's sun");
         replay.load_workout(1004);
         assert_eq!(replay.sport_index, 2);
+        assert_eq!(replay.hall_haze, "#dad4ca", "the BikeErg hall's light haze");
+        assert_eq!(
+            replay.track_colors["timberPlain"],
+            times_linear("#dbc09a", PLANK_MEAN.0),
+            "the BikeErg track without planks has the mean of the plank map"
+        );
         replay.load_workout(424_242);
         assert_eq!(
             replay.workout_id, DEFAULT_WORKOUT_ID,

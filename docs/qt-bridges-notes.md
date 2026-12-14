@@ -502,10 +502,22 @@ nothing visible, and the spokes of the BikeErg flicker slightly more.
 - On OpenGL, two `View3D` items cannot share one `SkyMaterial`. Each view
   has its own instance.
 - A change to a `ProceduralSkyTextureData` does not update a light probe
-  that Qt rendered before. A new `textureData` object does. The replay uses
-  baked KTX probes for the BikeErg (ADR 0016).
-- Qt's HDR baker writes a six-face RGBA16F KTX1 file of approximately
-  16 MiB. `tools/blender/probes.py` reduces it to a 128-square top level.
+  that Qt rendered before. A new `textureData` object does.
+- A model that receives a `ReflectionProbe` takes its diffuse, specular and
+  clearcoat light from the cube of the probe, and no image-based light
+  (`qssgrenderdefaultmaterialshadergenerator.cpp`, Qt 6.12.1).
+- `ReflectionProbe.FirstFrame` with `ReflectionProbe.IndividualFaces`
+  renders and filters one face for each scheduled update
+  (`rhiRenderReflectionMap`), not six faces in six frames. The filter of a
+  face reads the six faces. Thus a complete cube needs 12 calls of
+  `scheduleUpdate()`, each in a different frame (ADR 0016).
+- A material with `lighting: PrincipledMaterial.NoLighting` draws only its
+  base colour and ignores `emissiveFactor`
+  (`qssgrenderdefaultmaterialshadergenerator.cpp`, Qt 6.12.1). A `color`
+  is 1.0 at most. For an emission above 1.0, use a lit, black material with
+  `specularAmount: 0` and an `emissiveFactor` vector.
+- The cube pass draws the sky only for `SkyBox` and `SkyMaterial`
+  backgrounds. If not, it clears to `ReflectionProbe.clearColor`.
 - Depth fog is `pow(smoothstep(near, far, distance), curve) * density`. Qt
   applies it to materials and not to the sky.
 

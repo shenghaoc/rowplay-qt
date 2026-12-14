@@ -233,8 +233,11 @@ All builds read these variables:
   close-ups with `ROWPLAY_PHASE_CLOSEUPS=1`.
 - `quick` and `captures` do the forbidden-pattern scan and the equipment,
   grip and venue checks on the content that they load.
-- The shadow check runs in `full` only. It uses a pair of grabs, with and
-  without the shadow, of each sport at High and at Ultra.
+- The shadow check runs in `full` only. It uses a pair of grabs of each
+  sport at High and at Ultra: the frame, and the same frame in which the
+  athlete and the equipment do not cast. Thus it measures the shadow of the
+  athlete only. The bike pair is some seconds into the ride, because the
+  shadow of the finish gantry hides the shadow of the rider at the start.
 - `full` without phase shots and `captures` together run each step of
   `full` with phase shots. A unit test makes sure of this.
 - Run `entry` manually with `ROWPLAY_REPLAY_TRACE=1`. For each sport in
@@ -401,7 +404,11 @@ This is the controlling rule for all performance work.
 The `bench` gate profile plays the demo replays and measures 600 frames of
 each case, after 120 frames of warm-up. The counts of frames are defaults
 of the tool, not a required sample. The cases are
-`<row|ski|bike>-<low|medium|high|ultra>`, each with a rival.
+`<row|ski|bike>-<low|medium|high|ultra>`, each with a rival, and
+`bike-switch`. `bike-switch` plays the BikeErg at Ultra and switches the
+colour scheme two times. For each switch it logs the longest frame of the
+60 frames that follow it, in which the hall probe renders its new cube.
+The samples of each case start after the hall probe has its cube.
 
 ```bash
 ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
@@ -409,7 +416,7 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
   -p rowplay-app --test qml_runtime_gate shell_walk -- --nocapture
 ```
 
-- `ROWPLAY_BENCH` is a list of cases with commas. Without it, all 12 cases
+- `ROWPLAY_BENCH` is a list of cases with commas. Without it, all 13 cases
   run.
 - `ROWPLAY_REPLAY_HIDE` is a list of parts with commas, to attribute a cost
   without a rebuild: `venue`, `course`, `environment` (the rowing scenery

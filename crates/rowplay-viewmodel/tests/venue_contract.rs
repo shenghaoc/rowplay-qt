@@ -68,6 +68,36 @@ fn every_vendored_venue_validates_against_its_contract() {
     }
 }
 
+/// The box of the BikeErg hall: 123 m square between the wall bays and
+/// from the floor to the roof shell at 13.7 m. The other venues have no
+/// hall.
+#[test]
+fn the_bike_hall_box_is_the_walls_to_the_roof() {
+    let dir = venue_dir();
+    for sport in ["skierg", "bike"] {
+        for tier in TIERS {
+            let stem = format!("rowplay-venue-{sport}-{tier}");
+            let glb = std::fs::read(dir.join(format!("{stem}.glb"))).expect("vendored GLB");
+            let contract = std::fs::read_to_string(dir.join(format!("{stem}.json")))
+                .expect("vendored contract");
+            let package = validate_venue(&glb, &contract).expect("valid venue");
+            let Some((min, max)) = package.hall_box else {
+                assert_ne!(sport, "bike", "{stem}: no hall box");
+                continue;
+            };
+            assert_eq!(sport, "bike", "{stem}: a hall box");
+            for (axis, low, high) in [(0, -61.5, 61.5), (1, 0.0, 13.7), (2, -61.5, 61.5)] {
+                assert!(
+                    (min[axis] - low).abs() < 0.05 && (max[axis] - high).abs() < 0.05,
+                    "{stem}: axis {axis} spans [{}, {}]",
+                    min[axis],
+                    max[axis]
+                );
+            }
+        }
+    }
+}
+
 /// The hidden infield underlay is in the contract and not in the GLB.
 #[test]
 fn hidden_meshes_are_recorded_not_shipped() {

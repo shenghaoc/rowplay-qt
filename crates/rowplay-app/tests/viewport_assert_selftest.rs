@@ -49,8 +49,10 @@ fn black_viewport_fails_and_a_rendered_one_passes() {
 fn shadow_twins_fail_without_a_shadow_and_pass_with_one() {
     let (w, h) = (400usize, 200usize);
     let fails = |with: &[u8], without: &[u8]| {
-        std::panic::catch_unwind(|| common::assert_shadows(w, h, with, without, 0.01, "twins"))
-            .is_err()
+        std::panic::catch_unwind(|| {
+            common::assert_shadows(w, h, with, without, 0.01, 0.05, "twins");
+        })
+        .is_err()
     };
     // The top `share` of the rows keeps `kept` of its luminance.
     let shade = |ground: u8, share: f64, kept: f64| {
@@ -69,7 +71,15 @@ fn shadow_twins_fail_without_a_shadow_and_pass_with_one() {
             fails(&shade(ground, 0.005, 0.5), &unshadowed),
             "a shadow over 0.5 % of the capture must fail"
         );
-        common::assert_shadows(w, h, &shade(ground, 0.2, 0.8), &unshadowed, 0.01, "shadow");
+        common::assert_shadows(
+            w,
+            h,
+            &shade(ground, 0.2, 0.8),
+            &unshadowed,
+            0.01,
+            0.05,
+            "shadow",
+        );
     }
     // Darker by more than the noise delta, but only by 3.5 %: too faint.
     let unshadowed = shade(200, 0.0, 1.0);
