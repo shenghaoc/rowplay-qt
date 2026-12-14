@@ -93,6 +93,26 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "9130333b0f32c57739ddbcd9a464a44acc0251bb990fa98f67c652c41b6d8a0d",
     ),
     (
+        "materials/snow005/snow005-normal-1k.ktx",
+        1398236,
+        "884f13ecee29fd97c86540712f1428ed765b0719998a063854e57cecfefc0108",
+    ),
+    (
+        "materials/snow005/snow005-orm-1k.ktx",
+        699172,
+        "316539354400291344da14fadba5cb93ca7cb5bd5d55743efca8b6769b0e646b",
+    ),
+    (
+        "materials/snow010a/snow010a-normal-1k.ktx",
+        1398236,
+        "b396682e42afd461e791f9392a0b9f07f30e2f62d7ee61d97d0c057d94b5d1e2",
+    ),
+    (
+        "materials/snow010a/snow010a-orm-1k.ktx",
+        699172,
+        "cd9f2a99c8728f9b7ebe0664ff9d52d173c4a18bf6e217d71ff87920ad9b7d9c",
+    ),
+    (
         "rowplay-rigs-v3.glb",
         733864,
         "31418f4808b30fa786830129b0b637fc025b6e5ddbb539d848fc8cab74806925",
@@ -276,10 +296,12 @@ const AUTHORED: &[&str] = &[
     "authored/rowing-environment.blend",
     "authored/rowing-environment.glb",
     "authored/rowing-shell.glb",
+    "authored/ski-bough.png",
     "authored/ski-dressing.blend",
     "authored/ski-dressing.glb",
     "authored/ski-environment.blend",
     "authored/ski-environment.glb",
+    "authored/ski-equipment.blend",
     "authored/ski-pole.glb",
     "authored/sources/rowplay-human-base-male-v1.4.1.blend",
     "authored/water-normal.png",
@@ -321,7 +343,7 @@ fn authored_assets_match_manifest_and_budgets() {
     let shell = &manifest["shell"];
     assert_eq!(shell["budget"].as_u64(), Some(60_000));
     assert!(shell["triangles"]["rendered"].as_u64().unwrap() <= 60_000);
-    // The three leaves of one pole (`ski_pole::validate_ski_pole`).
+    // The three leaves of one pole and one ski (`ski_pole::validate_ski_pole`).
     let pole = &manifest["skiPole"];
     assert_eq!(pole["budget"].as_u64(), Some(2_000));
     assert!(pole["triangles"]["total"].as_u64().unwrap() <= 2_000);
@@ -467,12 +489,12 @@ fn the_ski_environment_matches_its_source_and_budgets() {
     let budget = &environment["budget"];
     assert_eq!(
         budget["variant"].as_u64(),
-        Some(400),
+        Some(600),
         "the variant budget moved; update docs/assets.md"
     );
     for (key, limits) in [
         ("instances", [60, 140, 220, 300]),
-        ("drawn", [15_000, 35_000, 55_000, 75_000]),
+        ("drawn", [30_000, 70_000, 110_000, 150_000]),
     ] {
         let pinned: serde_json::Map<String, serde_json::Value> = ["low", "medium", "high", "ultra"]
             .into_iter()
@@ -493,7 +515,7 @@ fn the_ski_environment_matches_its_source_and_budgets() {
     let mut drawn = [0_u64; 4];
     for variant in SKI_ENVIRONMENT_VARIANTS {
         let triangles_of = triangles[variant].as_u64().unwrap();
-        assert!(triangles_of <= 400, "{variant} over its budget");
+        assert!(triangles_of <= 600, "{variant} over its budget");
         let name = format!("ski-forest-{variant}");
         for tree in table(&name) {
             let radius = tree.position[0].hypot(tree.position[2]);
@@ -675,10 +697,10 @@ fn the_ski_ridge_cards_match_their_source_and_budgets() {
         meshes: "impostor-ski-cards.glb",
         validate: validate_ski_cards,
         variants: &SKI_ENVIRONMENT_CARDS,
-        ring: [140.0, 178.0],
-        cards: [150, 260, 360, 360],
+        ring: [120.0, 260.0],
+        cards: [200, 300, 400, 400],
         texels: 65_536,
-        bytes: 131_072,
+        bytes: 196_608,
     });
 }
 
@@ -1229,7 +1251,15 @@ fn every_authored_asset_has_its_approved_provenance_row() {
             .unwrap_or_else(|| panic!("assets/replay/{rel} has no row in ASSET_PROVENANCE.md"));
         let expected = match *rel {
             "authored/sources/rowplay-human-base-male-v1.4.1.blend" => "CC0-1.0",
-            "authored/rowplay-athlete.blend" | "authored/rowplay-athlete.glb" => "MIT AND CC0-1.0",
+            // The athlete, and the boughs from the Poly Haven twig and bark
+            // maps.
+            "authored/rowplay-athlete.blend"
+            | "authored/rowplay-athlete.glb"
+            | "authored/ski-environment.blend"
+            | "authored/ski-bough.png"
+            | "authored/impostor-ski-fir.png"
+            | "authored/impostor-ski-spruce.png"
+            | "authored/impostor-ski-young-spruce.png" => "MIT AND CC0-1.0",
             _ => "MIT",
         };
         assert_eq!(

@@ -9,7 +9,7 @@
 //! - The grip closure seats the recorded digits.
 //! - The SkiErg poles stay rigid and a planted tip does not move. The
 //!   RowErg oar yaw keeps the authored branch.
-//! - The SkiErg pole is 83 % of the stature of the athlete.
+//! - The SkiErg pole is 85 % of the stature of the athlete.
 
 #![warn(clippy::shadow_unrelated)]
 
@@ -18,7 +18,7 @@ use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::ski_equipment::{
-    ATHLETE_STATURE, POLE_FIS_LENGTH, POLE_STATURE_SHARE, POLE_STRAP_BELOW_GRIP_CENTRE,
+    ATHLETE_STATURE, POLE_FIS_LENGTH, POLE_STATURE_SHARE, POLE_STRAP_ABOVE_GRIP_CENTRE,
 };
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
@@ -480,12 +480,12 @@ fn the_skin_carries_the_body_and_the_grip() {
     }
 }
 
-/// The pole has the FIS size of a classic pole (article 343.8.1): 83 % of
-/// stature, from the tip to the highest attachment of the strap. The test
+/// The pole is `POLE_STATURE_SHARE` of the stature, from the tip to the
+/// highest attachment of the strap, which are the two points of the FIS rule. The test
 /// measures the assets, and the solver placements must agree with them to
 /// `ski_pole::SKI_POLE_AGREEMENT`.
 #[test]
-fn the_skierg_pole_is_83_percent_of_stature() {
+fn the_skierg_pole_is_its_share_of_stature() {
     let mesh = node_triangles(GLB, "rowplayAthlete").expect("the athlete's mesh");
     let top = mesh
         .positions
@@ -499,8 +499,8 @@ fn the_skierg_pole_is_83_percent_of_stature() {
 
     let drawn = measure_pole(POLE).expect("the drawn pole");
     assert!(
-        (drawn.strap_top - POLE_STRAP_BELOW_GRIP_CENTRE).abs() < SKI_POLE_AGREEMENT,
-        "the strap's top is {} m below the channel centre",
+        (drawn.strap_top + POLE_STRAP_ABOVE_GRIP_CENTRE).abs() < SKI_POLE_AGREEMENT,
+        "the strap attachment is {} m down from the centre of the hand",
         drawn.strap_top
     );
     let fis = drawn.tip - drawn.strap_top;

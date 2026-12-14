@@ -49,6 +49,11 @@ CustomMaterial {
     property real nearDistance: 12
     property real farDistance: 45
     property real farDetail: 0.12
+    // Groomed ridges along a ring around the origin: the slope of a ridge,
+    // the distance between two ridges in metres, and the shade in a furrow.
+    property real ridge: 0.0
+    property real ridgeSpacing: 0.05
+    property real ridgeShade: 0.08
     // The wet band at the water plane. A `wetHeight` of 0 gives none.
     property real wetHeight: 0.0
     property real wetShade: 0.6

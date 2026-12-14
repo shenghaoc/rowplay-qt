@@ -126,11 +126,13 @@ Then an inverse-kinematics layer closes the contacts. The hands stay closed
 on the grips, and the pole pivots in the closed hand.
 [The athlete's motion](athlete-motion.md) gives the design.
 
-The pole length from the tip to the top of the strap ring is 83 % of the
-stature, the limit for classical technique in the FIS rules (article
-343.8.1). The solver measures the pole from the tip to the centre of the
-grip channel, which is 7.53 mm more. Thus `ski_equipment::POLE_LENGTH` is
-1.5646 m. The basket is 26 mm above the tip.
+The pole length from the tip to the strap attachment is 85 % of the
+stature. The FIS limit for classical technique is 83 % between the same
+points, thus the pole is a training pole. The solver measures the pole
+from the tip to the centre of the grip channel, which is 30 mm less. Thus
+`ski_equipment::POLE_LENGTH` is 1.5646 m, the length of the reference
+strokes. The basket is 26 mm above the tip. The feet and the skis are
+0.22 m apart, on the two tracks.
 
 ADR 0025 gives the layout of the frame (`replay::frame`).
 [docs/ci-and-releases.md](ci-and-releases.md) gives the pose budget.
@@ -486,7 +488,7 @@ The upper arm can get twist joints by the same design, for 16 more floats.
   seat. The pelvis law must follow the pitch.
 - **Toe joint.** The foot is one rigid segment. At the RowErg catch the
   toe is 1.4 mm below the plane of the sole.
-- **Strap ring.** The drawn strap ring of the SkiErg pole is 40.5 mm below
-  the top of the grip, and the pole length is measured to it.
+- **Pole length.** A pole at the FIS limit of 83 % is 37.5 mm shorter. It
+  needs new reference strokes.
 - **Final check.** Measure the drawn skin against the drawn equipment in
   native captures.

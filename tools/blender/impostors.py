@@ -83,6 +83,20 @@ def card(obj):
     colour = colour.reshape(count, 4)[:, :3]
     shade = SHADE[0] + (SHADE[1] - SHADE[0]) * (0.5 + 0.5 * normal[:, 2])
     lit = np.clip(colour * shade[:, None], 0.0, 1.0)
+    # A conifer of the SkiErg has bough cards: the image gives the colour
+    # and cuts the card where its alpha is below 0.5, as the material does.
+    uv = texture = None
+    if mesh.uv_layers:
+        uv = np.zeros((count, 2))
+        for loop, at in zip(mesh.loops, mesh.uv_layers[0].data):
+            uv[loop.vertex_index] = at.uv
+        source = bpy.data.images[ski.BOUGH]
+        side = source.size[0]
+        texture = np.empty(side * side * 4, dtype=np.float32)
+        source.pixels.foreach_get(texture)
+        texture = texture.reshape(side, side, 4)
+        texture[..., :3] = np.where(texture[..., :3] <= 0.04045, texture[..., :3] / 12.92,
+                                    ((texture[..., :3] + 0.055) / 1.055) ** 2.4)
 
     x0, x1 = co[:, 0].min(), co[:, 0].max()
     z0, z1 = co[:, 2].min(), co[:, 2].max()
@@ -118,8 +132,15 @@ def card(obj):
         d = wa * depth[a] + wb * depth[b] + wc * depth[c]
         view = nearest[top:bottom, left:right]
         hit = (wa >= 0) & (wb >= 0) & (wc >= 0) & (d < view)
-        view[hit] = d[hit]
         tone = wa[..., None] * lit[a] + wb[..., None] * lit[b] + wc[..., None] * lit[c]
+        if texture is not None:
+            at = wa[..., None] * uv[a] + wb[..., None] * uv[b] + wc[..., None] * uv[c]
+            last = texture.shape[0] - 1
+            texel = texture[np.clip((at[..., 1] * last).round().astype(int), 0, last),
+                            np.clip((at[..., 0] * last).round().astype(int), 0, last)]
+            hit &= texel[..., 3] >= 0.5
+            tone = tone * texel[..., :3]
+        view[hit] = d[hit]
         image[top:bottom, left:right][hit] = tone[hit]
         covered[top:bottom, left:right] |= hit
 
@@ -297,17 +318,17 @@ def build(source, output):
 SKI = {
     "seed": 20261214,
     "cards": (("spruce", 0.5), ("fir", 0.3), ("young-spruce", 0.2)),
-    "ring": (140.0, 178.0),
+    "ring": (120.0, 260.0),
     "woods": {"tries": 60_000, "scale": 40.0, "threshold": 0.42, "size": (0.85, 1.3),
               "tint": (0.84, 1.04), "warm": 0.03, "slope": 0.7},
     "tierShare": (0.4, 0.3, 0.3, 0.0),
     # The cards that each tier adds. The scatter draws sites until each tier
     # has its count, and `tries` is the limit of the draws.
-    "count": (86, 65, 55, 0),
+    "count": (150, 110, 100, 0),
     # The foot of a card is this far below the lowest ground of its tiers.
     "foot": 0.3,
-    "budget": {"cards": {"low": 150, "medium": 260, "high": 360, "ultra": 360},
-               "texels": 65_536, "bytes": 131_072},
+    "budget": {"cards": {"low": 200, "medium": 300, "high": 400, "ultra": 400},
+               "texels": 65_536, "bytes": 196_608},
 }
 
 

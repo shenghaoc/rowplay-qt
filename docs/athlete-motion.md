@@ -222,7 +222,7 @@ The blended clip is the base. The layer changes only the legs and the arms.
 Hard constraints:
 
 1. Each hand is closed on its grip.
-2. The pole is rigid. Its FIS length is 83 % of stature
+2. The pole is rigid. Its length as FIS measures it is 85 % of stature
    (`ski_equipment::POLE_LENGTH`).
 3. In contact, the tip stays at its planted point in the world. This
    applies from 5.7 to 9.4 m of glide.

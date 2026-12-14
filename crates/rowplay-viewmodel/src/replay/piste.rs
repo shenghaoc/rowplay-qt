@@ -34,7 +34,7 @@ pub const EDGE_WIDTH: f64 = 0.07;
 /// The width of one packed lane, in metres.
 pub const LANE_WIDTH: f64 = 0.38;
 /// The distance from a rider's line to each groove's centre, in metres.
-pub const GROOVE_OFFSET: f64 = 0.11;
+pub const GROOVE_OFFSET: f64 = rowplay_core::replay::ski_equipment::TRACK_SPACING / 2.0;
 /// The width of one groove, in metres.
 pub const GROOVE_WIDTH: f64 = 0.052;
 /// The height of the snow, in metres. The venue's surfaces and the course
@@ -43,8 +43,8 @@ pub const GROOVE_WIDTH: f64 = 0.052;
 /// moves the field and the chute to these heights
 /// ([`super::venue_runtime::venue_offset_y`]).
 pub const SNOW_LIFT: f64 = 0.010;
-/// The height of the lanes and the edge lines, in metres. The skis, which have
-/// their base at 0.005 and their deck to 0.046, stand out of this snow.
+/// The height of the lanes and the edge lines, in metres. The skis have their
+/// base 1 mm above this height (`anchors::SKI_ANCHOR`).
 pub const LANE_LIFT: f64 = 0.020;
 /// The height of the comb marks, in metres.
 pub const COMB_LIFT: f64 = 0.024;

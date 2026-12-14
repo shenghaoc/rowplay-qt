@@ -89,16 +89,16 @@ def rowing_shell(output, previews):
 
 
 def skierg_pole(output):
-    """Builds the SkiErg pole at its length. Examines the budget before the export."""
-    reset()
-    counts = ski_pole.build(material("rowplay-neutral", "#8c9399", 0.5))
+    """Exports the SkiErg pole and ski. Examines the budget before the export."""
+    counts = ski_pole.build(output.with_name("ski-equipment.blend"))
     total = sum(counts.values())
     if total > ski_pole.TRIANGLE_BUDGET:
-        raise ValueError(f"ski pole: {total} triangles exceeds {ski_pole.TRIANGLE_BUDGET}")
+        raise ValueError(f"ski equipment: {total} triangles exceeds {ski_pole.TRIANGLE_BUDGET}")
     ski_pole.export(output)
     ski_pole.validate(output)
     return {"blender": bpy.app.version_string, "triangles": dict(counts, total=total),
-            "budget": ski_pole.TRIANGLE_BUDGET, "length": ski_pole.POLE_LENGTH}
+            "budget": ski_pole.TRIANGLE_BUDGET, "length": ski_pole.POLE_LENGTH,
+            "skiLength": ski_pole.SKI_LENGTH}
 
 
 def main():
@@ -131,7 +131,7 @@ def main():
             pinned = ["rowing-shell.glb"]
         elif args.only == "ski-pole":
             report["skiPole"] = skierg_pole(args.output / "ski-pole.glb")
-            pinned = ["ski-pole.glb"]
+            pinned = ["ski-equipment.blend", "ski-pole.glb"]
         elif args.only == "water":
             report["water"] = water(args.output / "water-normal.png")
             pinned = ["water-normal.png"]
@@ -146,7 +146,7 @@ def main():
         elif args.only == "ski-environment":
             report["skiEnvironment"] = export_ski_environment.build(
                 args.output / "ski-environment.blend", args.output, args.ski_course)
-            pinned = ["ski-environment.blend", "ski-environment.glb",
+            pinned = ["ski-environment.blend", "ski-environment.glb", "ski-bough.png",
                       *(f"instances/ski-forest-{v}.xml" for v in export_ski_environment.VARIANTS)]
         elif args.only == "bike-dressing":
             report["bikeDressing"] = export_bike_dressing.build(args.output / "bike-dressing.blend", args.output)

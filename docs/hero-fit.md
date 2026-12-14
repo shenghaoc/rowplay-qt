@@ -183,9 +183,9 @@ sports:
 - `the_rower_oar_yaw_is_solved_with_the_arm`.
 
 The drawn pole is `assets/replay/authored/ski-pole.glb`
-(`tools/blender/ski_pole.py`, `cargo xtask blender ski-pole`).
-`ski_pole::validate_ski_pole` does a check of it in `build.rs`. Its FIS
-length is 83 % of stature (`ski_equipment`). The basket is 0.026 m above
+(`ski-equipment.blend`, `cargo xtask blender ski-pole`).
+`ski_pole::validate_ski_pole` does a check of it in `build.rs`. Its length
+from the tip to the strap attachment is 85 % of stature (`ski_equipment`). The basket is 0.026 m above
 the tip (`POLE_BASKET_RISE`).
 
 `the_legs_against_their_normal_ranges` in `athlete_checks.rs` reads the
@@ -274,10 +274,8 @@ All items are tracked in #259 unless the item says differently.
   of the floating hull are the cause.
 - **BikeErg ankle.** The dorsiflexion is 20.37° to 63.17°, which exceeds
   26.9°.
-- **Pole strap ring.** The ring is inside the grip body, 40.5 mm below the
-  top of the grip. On a real pole, the strap leaves the grip at the top. A
-  move of the ring makes the solver pole 40.5 mm shorter and changes the
-  pull.
+- **Pole strap.** The strap is a rigid loop on the grip. It does not
+  follow the wrist.
 - **Rigid foot.** Not tracked in an issue. The athlete has no toe joint.
   At the catch the toe goes 1.4 mm below the plane of the sole, and the
   footboard is 1.6 mm below that plane to clear it. A toe joint in the

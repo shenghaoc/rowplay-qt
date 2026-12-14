@@ -15,7 +15,7 @@ Related documents:
 
 | Directory | Contents | Origin |
 | --- | --- | --- |
-| `authored/` | The rowing venue, the shell, the athlete, the SkiErg pole, the skies and the water normal map | Made for this application with Blender |
+| `authored/` | The rowing venue, the shell, the athlete, the SkiErg pole, the skis and the water normal map | Made for this application with Blender |
 | `rowplay-rigs-v3.glb` | The equipment rigs, 29,292 triangles, no textures | Vendored |
 | `venues/` | 8 baked venues (the SkiErg and the BikeErg, four tiers), each a GLB with a contract JSON, and two procedural PNG maps. The rower has none: `authored/` draws its whole scene. | Vendored |
 | `environments/` | 6 material sets, each with a diffuse, a normal and a roughness JPEG of 512 px | Vendored |
@@ -47,10 +47,10 @@ scene.
 | --- | ---: | --- |
 | `rowing-shell.glb` | 46,488 as drawn | The single scull: hull, cockpit, riggers, oarlocks, seat, foot stretcher, fin and one oar. The scene draws the oar two times |
 | `rowplay-athlete.glb` | 48,632 | The athlete: one skinned mesh |
-| `ski-pole.glb` | 704 | One SkiErg pole: shaft, grip and basket |
+| `ski-pole.glb` | 1,964 | One SkiErg pole (shaft, grip and basket) and one ski (base, painted top deck, binding plate, toe and heel) |
 | `buoy.glb` | 224 | One course buoy, drawn as 256 instances |
 | `rowing-environment.glb` | 24,669 | The land and six vegetation variants (nine meshes) |
-| `ski-environment.glb` | 27,628 | The SkiErg terrain and snowdrifts, one mesh of each for each tier, and three conifer variants (eleven meshes) |
+| `ski-environment.glb` | 28,798 | The SkiErg terrain and snowdrifts, one mesh of each for each tier, and three conifer variants (eleven meshes) |
 | `rowing-dressing.glb` | 16,254 | 14 structures and six furniture variants (20 meshes) |
 | `ski-dressing.glb` | 628 | Five SkiErg structures and one floodlight variant (six meshes) |
 | `bike-dressing.glb` | 1,162 | Five BikeErg structures (five meshes) |
@@ -103,39 +103,41 @@ the image in metres. Thus each card has one scale for its three axes.
 
 | Part | Low | Medium | High | Ultra |
 | --- | ---: | ---: | ---: | ---: |
-| `terrain` | 934 | 2,698 | 5,714 | 10,222 |
+| `terrain` | 1,000 | 3,000 | 5,400 | 10,800 |
 | `drifts` | 360 | 1,056 | 2,200 | 3,840 |
 
-The terrain is the foothills and the range beyond the forest, in two arcs.
-The drifts are the snowdrifts along the outside of the course. The scene
-draws the two meshes of the tier. The vendored SkiErg venue has no hills,
-no snowbanks and no trees. The terrain casts and receives no shadow. The
+The terrain is a ring from 90 m to 640 m from the centre: foothills, then
+summits to 172 m. Its vertex colours are snow in sun and in shade, rock on
+the steep slopes and the dark of the forest below the tree line. The drifts
+are the snowdrifts along the outside of the course. The scene draws the two
+meshes of the tier. The scene hides the two horizon rings of the vendored
+SkiErg venue (`venue_qml::REPLACED`), because the terrain replaces them. The terrain casts and receives no shadow. The
 drifts receive the shadow of the key light.
 
 | Conifer variant | Triangles |
 | --- | ---: |
-| `spruce` | 236 |
-| `fir` | 220 |
-| `young-spruce` | 148 |
+| `spruce` | 478 |
+| `fir` | 398 |
+| `young-spruce` | 266 |
 
-The forest stands on the snow plain 57 m to 92 m from the centre, where
-the trees of the venue stood, and on the lower slopes to 138 m. It keeps
-1 m from the structures and the floodlights of the SkiErg dressing, at
-each tier that shows them. The scene
-draws each variant as one instanced model. The forest casts and receives
-no shadow.
+A variant is a trunk and bough cards. The cards use `ski-bough.png`
+(1,024 x 1,024 px, alpha test), which has two boughs, the same boughs with
+snow and a strip of bark. The forest stands in 28 groves, 52 m to 158 m
+from the centre. It keeps 1 m from the structures and the floodlights of
+the SkiErg dressing, at each tier that shows them. The scene draws each
+variant as one instanced model. The forest casts and receives no shadow.
 
 | | Low | Medium | High | Ultra |
 | --- | ---: | ---: | ---: | ---: |
-| Trees | 16 | 52 | 151 | 227 |
-| Tree triangles drawn | 3,184 | 10,600 | 31,548 | 47,452 |
-| Ridge cards | 86 | 151 | 206 | 206 |
+| Trees | 59 | 140 | 220 | 300 |
+| Tree triangles drawn | 24,170 | 54,376 | 83,044 | 111,524 |
+| Ridge cards | 150 | 260 | 360 | 360 |
 
-The ridge cards stand on the upper slopes, 140 m to 178 m from the centre.
+The ridge cards stand on the slopes, 120 m to 260 m from the centre.
 Each faces the centre. The foot of a card is at or below the ground of each
 tier that shows it, by at most 0.8 m. The three card images are `impostor-ski-spruce.png`
-(56 x 122 px), `impostor-ski-fir.png` (63 x 107 px) and
-`impostor-ski-young-spruce.png` (37 x 69 px), at 16 px for each metre.
+(87 x 247 px), `impostor-ski-fir.png` (74 x 193 px) and
+`impostor-ski-young-spruce.png` (55 x 110 px), at 16 px for each metre.
 `impostor-ski-cards.glb` has one rectangle for each image, with the size of
 the image in metres. Thus each card has one scale for its three axes.
 
@@ -274,10 +276,11 @@ the test, the exporter and this document together.
 | Furniture triangles drawn, Low / Medium / High / Ultra | 4,000 / 10,000 / 20,000 / 30,000 | Yes |
 | SkiErg terrain, Low / Medium / High / Ultra | 1,200 / 3,200 / 7,000 / 12,000 triangles | Yes |
 | SkiErg snowdrifts, Low / Medium / High / Ultra | 500 / 1,200 / 2,400 / 4,000 triangles | Yes |
-| Each SkiErg conifer variant | 400 triangles | Yes |
+| Each SkiErg conifer variant | 600 triangles | Yes |
+| SkiErg bough image | 1,024 px, 1 MiB | Yes |
 | SkiErg trees, Low / Medium / High / Ultra | 60 / 140 / 220 / 300 | Yes |
-| SkiErg tree triangles drawn, Low / Medium / High / Ultra | 15,000 / 35,000 / 55,000 / 75,000 | Yes |
-| SkiErg ridge cards, Low / Medium / High / Ultra | 150 / 260 / 360 / 360 | Yes |
+| SkiErg tree triangles drawn, Low / Medium / High / Ultra | 30,000 / 70,000 / 110,000 / 150,000 | Yes |
+| SkiErg ridge cards, Low / Medium / High / Ultra | 200 / 300 / 400 / 400 | Yes |
 | SkiErg ridge card images, all three | 65,536 texels | Yes |
 | SkiErg ridge card images and their tables | 131,072 bytes | Yes |
 | Each SkiErg structure, and all together | 600 and 2,000 triangles | Yes |

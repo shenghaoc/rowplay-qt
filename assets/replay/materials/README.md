@@ -32,8 +32,11 @@ map. A `PrincipledMaterial` cannot decode them.
 | Directory | Source | Page | Resolution | Tile | Surface |
 | --- | --- | --- | --- | --- | --- |
 | `grass004` | ambientCG Grass004 | <https://ambientcg.com/a/Grass004> | 1K (1,024 px) | 1.4 m | The rowing banks and the island lawn, from Medium up (`RowingLandMaterial.qml`) |
+| `snow005` | ambientCG Snow005 | <https://ambientcg.com/a/Snow005> | 1K (1,024 px) | 1.5 m | The groomed snow of the SkiErg course, from Medium up (`SkiCourse.qml`). No colour map |
+| `snow010a` | ambientCG Snow010A | <https://ambientcg.com/a/Snow010A> | 1K (1,024 px) | 3.0 m | The SkiErg terrain and snowdrifts, from Medium up (`SkiEnvironment.qml`). No colour map |
 
-The changes to the source maps of a set: the colour, the OpenGL normal,
+A set for a surface that keeps its own colour has no colour map. The
+changes to the source maps of a set: the colour, the OpenGL normal,
 the roughness and the ambient occlusion keep their size. The task packs
 them as the table above gives, makes the mip levels with a box filter
 (the colour in linear light, the normal with a new length of 1), and

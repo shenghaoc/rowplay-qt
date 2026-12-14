@@ -607,7 +607,9 @@ fn measure_grip(
         let mut spread = [f64::INFINITY, f64::NEG_INFINITY];
         let mut profile = Vec::new();
         for axial in stations(extent[0], extent[1]) {
-            let Some(radii) = silhouette(&framed.cut(axial, &|_| true)) else {
+            // Only the held parts: a strap is not a surface for the palm.
+            let held_cut = framed.cut(axial, &|index| held.contains(&framed.parts[index]));
+            let Some(radii) = silhouette(&held_cut) else {
                 worst = f64::INFINITY;
                 break;
             };
@@ -1011,18 +1013,16 @@ mod tests {
                 [-280.00, 39.99],
                 [-280.00, 39.99],
             ),
-            // The drawn length truncates to 116.99 mm, because the pole
-            // stores the grip in float32.
             (
                 Sport::Skierg,
                 SKIERG_GRIP_NODE,
                 "revolution",
-                115,
-                15.34,
-                Some(1.17),
-                Some([6.75, 17.24]),
-                [-80.63, 32.99],
-                [-116.99, 32.99],
+                137,
+                15.76,
+                Some(0.15),
+                Some([8.33, 16.0]),
+                [-101.99, 34.0],
+                [-101.99, 34.0],
             ),
             (
                 Sport::Bike,
@@ -1074,7 +1074,7 @@ mod tests {
             (
                 Sport::Skierg,
                 SKIERG_GRIP_NODE,
-                [0x9860_ca3d_1265_ded0, 0x9860_ca3d_1265_ded0],
+                [0x6399_9225_9adc_81b7, 0x6399_9225_9adc_81b7],
             ),
             (
                 Sport::Bike,
@@ -1326,12 +1326,12 @@ mod tests {
 
     #[test]
     fn framing_closes_every_drawn_part() {
-        // The RowErg grip is closed and gets no cap. The hood lever and some
-        // SkiErg parts are open.
+        // The RowErg grip and the SkiErg grip are closed and get no cap. The
+        // hood lever is open.
         let meshes = meshes();
         for (sport, mesh, caps) in [
             (Sport::Rower, &meshes.rower, false),
-            (Sport::Skierg, &meshes.skierg, true),
+            (Sport::Skierg, &meshes.skierg, false),
             (Sport::Bike, &meshes.bike, true),
         ] {
             let (axis, ..) = equipment(&meshes, sport, Side::Right);

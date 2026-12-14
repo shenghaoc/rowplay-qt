@@ -22,20 +22,20 @@
       "sha256": "4bc55f1eb7ff90dec3ec82e3c367f68993bed99be9cba2d9c2d6630114c71fd4"
     },
     "impostor-ski-cards.glb": {
-      "bytes": 2768,
-      "sha256": "e79b873790b3f0adecc19551873239554be2602b4bb9f5f660d5c3084f2d5870"
+      "bytes": 2772,
+      "sha256": "f1824b43165b82a4481f2fbf1c10abb5bbcc2ddb9e469d424572302fb3334926"
     },
     "impostor-ski-fir.png": {
-      "bytes": 7241,
-      "sha256": "d85bedf716fc9acc24349cc98ebaece8c844ac55161fb9c0387525601361c056"
+      "bytes": 25373,
+      "sha256": "3085d2791969c0107f3a1827ec949140de13f0a99e48b53680cc8bb687e5f5a4"
     },
     "impostor-ski-spruce.png": {
-      "bytes": 7657,
-      "sha256": "455c373591367013a10caa8dc1a695d2e73ea4245d30a62bc482cf9cb3243fa3"
+      "bytes": 34927,
+      "sha256": "6802f87d9f661f6ce3437a78bdd296a86738026abfbec826bf2bbeb8273e50ba"
     },
     "impostor-ski-young-spruce.png": {
-      "bytes": 3678,
-      "sha256": "f8bcf385acba88fd0c923f64c92e90ab04a89d5b250ab8367390b80cfabea0dc"
+      "bytes": 12403,
+      "sha256": "567d49736d5fedcb3d510165aa79c34a423424ac15c402da9ef962888a608ccd"
     },
     "impostor-tree-broadleaf-a.png": {
       "bytes": 24219,
@@ -78,16 +78,16 @@
       "sha256": "cd76ae8fcba167c6c16892c481a879c69475ebdb8f6615536b7933f74b375f40"
     },
     "instances/impostor-ski-fir.xml": {
-      "bytes": 7376,
-      "sha256": "f22114d0eaae42c983e6f937b52f491cca04cdc00f8d395ab007759ab3be0e07"
+      "bytes": 11549,
+      "sha256": "f9f9b1bb9bf80c5c077f03ecc9e20631faeffb05361cbaef0a3e2527eba5e887"
     },
     "instances/impostor-ski-spruce.xml": {
-      "bytes": 14420,
-      "sha256": "4313034302b460716a0de9fdb128a05a91e4c1e163218750c66a3050b62e01bb"
+      "bytes": 24844,
+      "sha256": "7cbe07f525851d5c50b6006e13c431de3913fb46e263e0e957a47986e514558b"
     },
     "instances/impostor-ski-young-spruce.xml": {
-      "bytes": 4814,
-      "sha256": "06fc49f22475ff2b19862bed4510a045a69bf94ecf3dfa0670eb092420e2908e"
+      "bytes": 10255,
+      "sha256": "0574e370a7a102f32bb78a4aceb91480ee2ef441891de6bfd16063928722e575"
     },
     "instances/impostor-tree-broadleaf-a.xml": {
       "bytes": 47465,
@@ -106,16 +106,16 @@
       "sha256": "5885103dd9a3606a85fc9bf889858c1bae7bceb4963f523994d7c6a5db374aed"
     },
     "instances/ski-forest-fir.xml": {
-      "bytes": 5932,
-      "sha256": "4ec2b69b094c68b9a8f85657fbb4f191832c060f5ad1f13a7908580b03983ae0"
+      "bytes": 5944,
+      "sha256": "34461902f90ccbbf026ee26b25b37f20ea28d38af40e529de3681bf27f3cb412"
     },
     "instances/ski-forest-spruce.xml": {
-      "bytes": 14999,
-      "sha256": "43c4e28b92708d6a31636e3b9bc00ed492653bbdb1a4b7677f37da3b2216db25"
+      "bytes": 15483,
+      "sha256": "359647a8f541a44796b96a82900c11ae2307081902dd91257a9dfa1213be92cb"
     },
     "instances/ski-forest-young-spruce.xml": {
-      "bytes": 7560,
-      "sha256": "9df553bcc9a4673c06443342b9b1a914d3e248fa4c99af62f77b39d21962af21"
+      "bytes": 17059,
+      "sha256": "9f57a9c1aecbebd0648e486f88878e06db523310fe2137cd2b46aa7154a64ea8"
     },
     "instances/vegetation-reeds.xml": {
       "bytes": 16253,
@@ -169,6 +169,10 @@
       "bytes": 2324024,
       "sha256": "b4c560ecad24c165c81a256c845c25f0ecdbd8deef15f311c1d7f05fff86e6ed"
     },
+    "ski-bough.png": {
+      "bytes": 979616,
+      "sha256": "187776353fdcc01068cd48cf12c4f4c32bd957e8c7f98dcabb6825d9f09e5806"
+    },
     "ski-dressing.blend": {
       "bytes": 101669,
       "sha256": "9d01a96483839564089fa8f597e7e54437541dbcb3a564bcf8179e5950de7003"
@@ -178,16 +182,20 @@
       "sha256": "1c57bfa6375baea2ab68644f6b12dce55c73621145cc3eadc2832a754d1cc4a2"
     },
     "ski-environment.blend": {
-      "bytes": 594723,
-      "sha256": "209632b45e4265cd5483d0bbf190b5775ca7ccf8f0ce5cd2504af107fe1df5c8"
+      "bytes": 1916812,
+      "sha256": "28af5dbc04ac4db2e5eb5b41077e48b201a38ec707b8fcf803cbe31b4ff9b092"
     },
     "ski-environment.glb": {
-      "bytes": 705124,
-      "sha256": "81a947c2192f8cbe2a33c7855ae836c99bb23128bfdbbc85d66c666ce946da4e"
+      "bytes": 758000,
+      "sha256": "b6f5b0c50e0e498aa94d6f67fa049827f921091895337c8ad98ec842c5e44da4"
+    },
+    "ski-equipment.blend": {
+      "bytes": 135333,
+      "sha256": "855d2b23a950d50b7617a8fedec632b0f91b0d1b78b44ba2bd34de8314dfe2f4"
     },
     "ski-pole.glb": {
-      "bytes": 20400,
-      "sha256": "42ed33451db5427ecfae49e550f56d80090f71488912c1e6b4dccb433ea56006"
+      "bytes": 50728,
+      "sha256": "8128774900fa5bb3b1b67bee40fc2df9a654d152d1cdb8e5fd24864120900a10"
     },
     "sources/rowplay-human-base-male-v1.4.1.blend": {
       "bytes": 2246454,
@@ -437,13 +445,19 @@
   "skiPole": {
     "blender": "5.3.0",
     "triangles": {
-      "equipment:ski:pole-shaft": 128,
-      "equipment:ski:pole-grip": 384,
-      "equipment:ski:pole-basket": 192,
-      "total": 704
+      "equipment:ski:pole-shaft": 168,
+      "equipment:ski:pole-grip": 608,
+      "equipment:ski:pole-basket": 196,
+      "equipment:ski:ski-assembly:base": 368,
+      "equipment:ski:ski-assembly:top-deck": 360,
+      "equipment:ski:ski-assembly:binding-plate": 106,
+      "equipment:ski:ski-assembly:binding-toe": 86,
+      "equipment:ski:ski-assembly:binding-heel": 72,
+      "total": 1964
     },
     "budget": 2000,
-    "length": 1.56461072164309
+    "length": 1.5646107218995502,
+    "skiLength": 2.07
   },
   "impostors": {
     "source": "rowing-environment.blend",
@@ -534,53 +548,54 @@
   },
   "skiEnvironment": {
     "source": "ski-environment.blend",
-    "sourceSha256": "209632b45e4265cd5483d0bbf190b5775ca7ccf8f0ce5cd2504af107fe1df5c8",
+    "sourceSha256": "28af5dbc04ac4db2e5eb5b41077e48b201a38ec707b8fcf803cbe31b4ff9b092",
     "blender": "5.3.0",
     "triangles": {
-      "terrain-low": 934,
+      "terrain-low": 1000,
       "drifts-low": 360,
-      "terrain-medium": 2698,
+      "terrain-medium": 3000,
       "drifts-medium": 1056,
-      "terrain-high": 5714,
+      "terrain-high": 5400,
       "drifts-high": 2200,
-      "terrain-ultra": 10222,
+      "terrain-ultra": 10800,
       "drifts-ultra": 3840,
-      "spruce": 236,
-      "fir": 220,
-      "young-spruce": 148
+      "spruce": 478,
+      "fir": 398,
+      "young-spruce": 266
     },
     "instances": {
       "spruce": [
-        6,
-        24,
-        80,
-        119
+        35,
+        69,
+        97,
+        121
       ],
       "fir": [
-        4,
-        11,
+        8,
+        19,
         30,
-        47
+        46
       ],
       "young-spruce": [
-        6,
-        17,
-        41,
-        61
+        16,
+        52,
+        93,
+        133
       ]
     },
     "shown": {
-      "low": 16,
-      "medium": 52,
-      "high": 151,
-      "ultra": 227
+      "low": 59,
+      "medium": 140,
+      "high": 220,
+      "ultra": 300
     },
     "drawnTriangles": {
-      "low": 3184,
-      "medium": 10600,
-      "high": 31548,
-      "ultra": 47452
+      "low": 24170,
+      "medium": 54376,
+      "high": 83044,
+      "ultra": 111524
     },
+    "boughBytes": 979616,
     "budget": {
       "terrain": {
         "low": 1200,
@@ -594,7 +609,7 @@
         "high": 2400,
         "ultra": 4000
       },
-      "variant": 400,
+      "variant": 600,
       "instances": {
         "low": 60,
         "medium": 140,
@@ -602,10 +617,14 @@
         "ultra": 300
       },
       "drawn": {
-        "low": 15000,
-        "medium": 35000,
-        "high": 55000,
-        "ultra": 75000
+        "low": 30000,
+        "medium": 70000,
+        "high": 110000,
+        "ultra": 150000
+      },
+      "bough": {
+        "side": 1024,
+        "bytes": 1048576
       }
     },
     "course": {
@@ -659,89 +678,89 @@
   },
   "skiImpostors": {
     "source": "ski-environment.blend",
-    "sourceSha256": "209632b45e4265cd5483d0bbf190b5775ca7ccf8f0ce5cd2504af107fe1df5c8",
+    "sourceSha256": "28af5dbc04ac4db2e5eb5b41077e48b201a38ec707b8fcf803cbe31b4ff9b092",
     "blender": "5.3.0",
     "seed": 20261214,
     "pixelsPerMetre": 16,
     "ring": [
-      140.0,
-      178.0
+      120.0,
+      260.0
     ],
     "cards": {
       "spruce": {
         "pixels": [
-          56,
-          122
+          87,
+          247
         ],
         "metres": [
-          3.5,
-          7.625
+          5.4375,
+          15.4375
         ]
       },
       "fir": {
         "pixels": [
-          63,
-          107
+          74,
+          193
         ],
         "metres": [
-          3.9375,
-          6.6875
+          4.625,
+          12.0625
         ]
       },
       "young-spruce": {
         "pixels": [
-          37,
-          69
+          55,
+          110
         ],
         "metres": [
-          2.3125,
-          4.3125
+          3.4375,
+          6.875
         ]
       }
     },
     "instances": {
       "spruce": [
-        44,
-        80,
-        112,
-        112
+        77,
+        141,
+        192,
+        192
       ],
       "fir": [
-        20,
         39,
-        57,
-        57
+        62,
+        89,
+        89
       ],
       "young-spruce": [
-        22,
-        32,
-        37,
-        37
+        34,
+        57,
+        79,
+        79
       ]
     },
     "shown": {
-      "low": 86,
-      "medium": 151,
-      "high": 206,
-      "ultra": 206
+      "low": 150,
+      "medium": 260,
+      "high": 360,
+      "ultra": 360
     },
     "drawnTriangles": {
-      "low": 172,
-      "medium": 302,
-      "high": 412,
-      "ultra": 412
+      "low": 300,
+      "medium": 520,
+      "high": 720,
+      "ultra": 720
     },
-    "texels": 16126,
-    "bytes": 47954,
+    "texels": 41821,
+    "bytes": 122123,
     "budget": {
       "cards": {
-        "low": 150,
-        "medium": 260,
-        "high": 360,
-        "ultra": 360
+        "low": 200,
+        "medium": 300,
+        "high": 400,
+        "ultra": 400
       },
       "texels": 65536,
-      "bytes": 131072
+      "bytes": 196608
     }
   },
   "skiDressing": {
