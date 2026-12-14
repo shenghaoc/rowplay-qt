@@ -13,21 +13,21 @@ Node {
     required property int tier
 
     PrincipledMaterial {
-        id: paintMaterial
+        id: dressingPaint
         baseColor: RowingStyle.dressingTint
         vertexColorsEnabled: true
         roughness: 0.6
         specularAmount: 0.35
     }
     PrincipledMaterial {
-        id: timberMaterial
+        id: dressingTimber
         baseColor: RowingStyle.dressingTint
         vertexColorsEnabled: true
         roughness: 0.85
         specularAmount: 0.2
     }
     PrincipledMaterial {
-        id: metalMaterial
+        id: dressingMetal
         baseColor: RowingStyle.dressingTint
         vertexColorsEnabled: true
         roughness: 0.42
@@ -35,7 +35,7 @@ Node {
         specularAmount: 0.6
     }
     PrincipledMaterial {
-        id: glassMaterial
+        id: dressingGlass
         baseColor: RowingStyle.dressingTint
         vertexColorsEnabled: true
         emissiveFactor: RowingStyle.windowLight
@@ -43,22 +43,24 @@ Node {
         specularAmount: 1.0
     }
     PrincipledMaterial {
-        id: floatMaterial
+        id: dressingFloat
         baseColor: RowingStyle.dressingTint
         vertexColorsEnabled: true
         roughness: 0.7
         specularAmount: 0.2
     }
     // The lawn and the beach of the island.
-    RowingLandMaterial { id: groundMaterial }
+    RowingLandMaterial { id: dressingGround }
 
+    // The ids differ from the properties of DressingScene (qmllint,
+    // id-shadows-member).
     DressingScene {
         tier: dressing.tier
-        paintMaterial: paintMaterial
-        timberMaterial: timberMaterial
-        metalMaterial: metalMaterial
-        glassMaterial: glassMaterial
-        floatMaterial: floatMaterial
-        groundMaterial: groundMaterial
+        paintMaterial: dressingPaint
+        timberMaterial: dressingTimber
+        metalMaterial: dressingMetal
+        glassMaterial: dressingGlass
+        floatMaterial: dressingFloat
+        groundMaterial: dressingGround
     }
 }

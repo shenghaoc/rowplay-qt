@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The workout detail (ADR 0013, ADR 0015): header, metric strip, stroke
 // analysis, table of splits or intervals, and targets.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -188,6 +189,7 @@ Pane {
                         model: Detail.stripJson
 
                         ColumnLayout {
+                            id: stripTile
                             required property var modelData
                             Layout.fillWidth: true
                             spacing: Theme.spacingXSmall
@@ -200,7 +202,7 @@ Pane {
 
                             Label {
                                 Layout.fillWidth: true
-                                text: Tr.t(modelData.labelId)
+                                text: Tr.t(stripTile.modelData.labelId)
                                 font: Theme.metricLabel
                                 color: Theme.textSecondary
                                 elide: Text.ElideRight
@@ -208,9 +210,9 @@ Pane {
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: modelData.valueText
+                                text: stripTile.modelData.valueText
                                 font: Theme.stripMetric
-                                color: Theme.metricColor(modelData.role)
+                                color: Theme.metricColor(stripTile.modelData.role)
                                 elide: Text.ElideRight
                                 fontSizeMode: Text.HorizontalFit
                                 minimumPixelSize: Theme.fontPx(13)
@@ -254,9 +256,9 @@ Pane {
                     var ids = Detail.splitColumnIds
                     var rows = Detail.splitsJson
                     var widths = []
-                    for (var c = 0; c < cellKeys.length; ++c) {
-                        var w = headerMetrics.advanceWidth(Tr.t(ids[c]))
-                        for (var r = 0; r < rows.length; ++r) {
+                    for (let c = 0; c < cellKeys.length; ++c) {
+                        let w = headerMetrics.advanceWidth(Tr.t(ids[c]))
+                        for (let r = 0; r < rows.length; ++r) {
                             w = Math.max(w, valueMetrics.advanceWidth(rows[r][cellKeys[c]]))
                         }
                         widths.push(Math.ceil(w) + Theme.px(4))
@@ -265,7 +267,7 @@ Pane {
                 }
                 readonly property real minimumTableWidth: {
                     var sum = 0
-                    for (var c = 0; c < contentWidths.length; ++c) {
+                    for (let c = 0; c < contentWidths.length; ++c) {
                         sum += contentWidths[c]
                     }
                     return sum + (contentWidths.length - 1) * Theme.spacingLarge
@@ -281,7 +283,7 @@ Pane {
                     var spare = Math.max(0, Math.floor(tableWidth - minimumTableWidth))
                     var share = Math.floor(spare / n)
                     var widths = []
-                    for (var c = 0; c < contentWidths.length; ++c) {
+                    for (let c = 0; c < contentWidths.length; ++c) {
                         widths.push(contentWidths[c] + (c > 0 ? share : 0)
                                     + (c === n ? spare - share * n : 0))
                     }
@@ -443,13 +445,14 @@ Pane {
                         model: Detail.targetsJson
 
                         RowLayout {
+                            id: targetRow
                             required property var modelData
                             Layout.fillWidth: true
                             spacing: Theme.spacingLarge
 
                             Label {
                                 Layout.preferredWidth: Theme.px(180)
-                                text: Tr.t(modelData.labelId)
+                                text: Tr.t(targetRow.modelData.labelId)
                                 font: Theme.subheadline
                                 color: Theme.textSecondary
                                 elide: Text.ElideRight
@@ -457,11 +460,11 @@ Pane {
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: modelData.valueText
+                                text: targetRow.modelData.valueText
                                 font: Theme.tabularBody
                                 color: Theme.textPrimary
-                                Accessible.name: Tr.t(modelData.labelId) + ": "
-                                                 + modelData.valueText
+                                Accessible.name: Tr.t(targetRow.modelData.labelId) + ": "
+                                                 + targetRow.modelData.valueText
                             }
                         }
                     }

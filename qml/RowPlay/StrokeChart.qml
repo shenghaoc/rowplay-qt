@@ -3,6 +3,7 @@
 // boundaries and an average rule.
 // Each boundary and rule is a LineSeries of two points. The negated pace axis
 // uses ticks that Rust formats.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQml.Models
@@ -54,10 +55,10 @@ Rectangle {
 
     readonly property real xMax: {
         var max = 0
-        for (var i = 0; i < flatSeries.length; i += 2) {
+        for (let i = 0; i < flatSeries.length; i += 2) {
             max = Math.max(max, flatSeries[i])
         }
-        for (var b = 0; b < boundaryLines.length; b++) {
+        for (let b = 0; b < boundaryLines.length; b++) {
             max = Math.max(max, boundaryLines[b])
         }
         return max > 0 ? max * 1.02 : 1
@@ -192,10 +193,10 @@ Rectangle {
     function reloadBoundaries() {
         // A new model creates the series again. A new Y range sets the span of
         // the series that exist.
-        for (var i = 0; i < boundarySeries.count; ++i) {
-            var series = boundarySeries.objectAt(i)
+        for (let i = 0; i < boundarySeries.count; ++i) {
+            let series = boundarySeries.objectAt(i) as LineSeries
             if (series) {
-                series.replace(ChartUtils.vrule(series.modelData, yMin, yMax))
+                series.replace(ChartUtils.vrule(chart.boundaryLines[i], yMin, yMax))
             }
         }
     }

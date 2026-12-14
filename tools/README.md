@@ -2,7 +2,8 @@
 
 This directory contains pipeline scripts. The application links none of
 them. The development tasks are in `crates/xtask`. Run them as
-`cargo xtask <task>`: `launch-check`, `blender` and `hero-fit`.
+`cargo xtask <task>`: `launch-check`, `blender`, `hero-fit`, `qmltypes`
+and `qmllint`.
 `cargo xtask --help` gives the list, and the module docs of each task give
 the details.
 

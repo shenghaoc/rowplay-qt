@@ -6,6 +6,7 @@
 //
 // The emitters are children of the lane nodes, thus their velocities are in
 // the lane frame. The particles stay in the scene frame.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick3D
 import QtQuick3D.Particles3D
@@ -334,9 +335,9 @@ Node {
     // (qquick3dparticleemitter.cpp:1005).
     function layTrail(port, starboard, trail, life) {
         var n = Math.floor(trail.length / 2)
-        for (var i = 0; i < n; ++i) {
-            var left = 1 - (i + 1) / (n + 1)
-            var emitter = i % 2 === 0 ? starboard : port
+        for (let i = 0; i < n; ++i) {
+            let left = 1 - (i + 1) / (n + 1)
+            let emitter = i % 2 === 0 ? starboard : port
             emitter.lifeSpan = Math.max(1, Math.round(life * left))
             emitter.particleScale = 0.42 + 0.48 * (1 - left)
             emitter.burst(1, 0, Qt.vector3d(trail[2 * i] + emitter.side * 0.6 * (1 - left)
@@ -368,6 +369,8 @@ Node {
         seenCatches = catches
         if (!loader.item) return
         catchesSeen += rose
+        // qmllint: Loader.item is the ParticleSystem3D of `system`, whose own members qmllint cannot see.
+        // qmllint disable missing-property
         loader.item.frame(w, rose, left, right)
     }
 
@@ -390,5 +393,6 @@ Node {
                 + ", wake at " + (s ? at(s.wakeAt) : "none")
                 + ", ghost wake at " + (s ? at(s.ghostWakeAt) : "none")
                 + ", spray at " + (s ? at(s.sprayLeftAt) + " / " + at(s.sprayRightAt) : "none")
+                // qmllint enable missing-property
     }
 }

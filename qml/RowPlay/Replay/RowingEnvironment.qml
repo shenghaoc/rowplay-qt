@@ -53,10 +53,11 @@ Node {
     // The tree line of the far bank is a set of cards. Each card shows the
     // side view of one tree variant (tools/blender/impostors.py).
     component CardMaterial: PrincipledMaterial {
+        id: cardMaterial
         required property string variant
         baseColor: RowingStyle.foliageTint
         baseColorMap: Texture {
-            source: "qrc:/qt/qml/RowPlay/Environments/authored/impostor-" + variant + ".png"
+            source: "qrc:/qt/qml/RowPlay/Environments/authored/impostor-" + cardMaterial.variant + ".png"
             generateMipmaps: true
             mipFilter: Texture.Linear
             tilingModeHorizontal: Texture.ClampToEdge

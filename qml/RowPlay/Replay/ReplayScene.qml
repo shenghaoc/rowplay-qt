@@ -3,6 +3,7 @@
 // athlete as balsam components (ADR 0008), the chase camera and the HUD (ADR
 // 0013). One `onFrameChanged` applies the flat frame bundle, thus each rendered
 // frame crosses the bridge one time.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -103,9 +104,9 @@ Item {
     property var venueSuppressedModels: []
     onVenueInstancesSuppressedChanged: {
         if (venueInstancesSuppressed) {
-            var draws = venueInstanceDraws[Replay.sportIndex + "|" + Replay.effectiveQuality] || []
-            var hidden = []
-            for (var i = 0; i < draws.length; ++i) {
+            let draws = venueInstanceDraws[Replay.sportIndex + "|" + Replay.effectiveQuality] || []
+            let hidden = []
+            for (let i = 0; i < draws.length; ++i) {
                 if (draws[i].model.visible) {
                     draws[i].model.visible = false
                     hidden.push(draws[i].model)
@@ -114,7 +115,7 @@ Item {
             venueSuppressedModels = hidden
             console.log("replay venue instanced draws hidden:", hidden.length)
         } else {
-            for (var j = 0; j < venueSuppressedModels.length; ++j)
+            for (let j = 0; j < venueSuppressedModels.length; ++j)
                 venueSuppressedModels[j].visible = true
             venueSuppressedModels = []
         }
@@ -147,16 +148,16 @@ Item {
             return false
         }
         // This demo has the four gauges, thus a missing chip cannot pass.
-        for (var i = 0; i < metricChips.count; ++i) {
-            var chip = metricChips.itemAt(i)
+        for (let i = 0; i < metricChips.count; ++i) {
+            let chip = metricChips.itemAt(i)
             if (!chip || !chip.visible || !inside(chip)
                     || chip.implicitWidth > chip.width + 1) {
                 console.log("gate metric chip:", i, chip ? chip.implicitWidth : -1,
                             "allocated", chip ? chip.width : -1)
                 return false
             }
-            var at = chip.mapToItem(hud, 0, 0)
-            var gapAt = gap.mapToItem(hud, 0, 0)
+            let at = chip.mapToItem(hud, 0, 0)
+            let gapAt = gap.mapToItem(hud, 0, 0)
             if (at.x < gapAt.x + gap.width && at.x + chip.width > gapAt.x
                     && at.y < gapAt.y + gap.height && at.y + chip.height > gapAt.y)
                 return false
@@ -185,7 +186,7 @@ Item {
         report("left", bladeNodes["left"], f, fl.bladeLeft, el.bladeRollSigns[0])
         report("right", bladeNodes["right"], f, fl.bladeRight, el.bladeRollSigns[1])
         if (Replay.hasGhost) {
-            var gf = Replay.ghostFrame
+            let gf = Replay.ghostFrame
             report("ghost-left", ghostBladeNodes["left"], gf, fl.bladeLeft, el.bladeRollSigns[0])
             report("ghost-right", ghostBladeNodes["right"], gf, fl.bladeRight, el.bladeRollSigns[1])
         }
@@ -195,8 +196,8 @@ Item {
     function gateSpeedFocusTracksSelection() {
         var original = Replay.speedIndex
         var next = original === 0 ? 1 : 0
-        var oldChoice = speedRepeater.itemAt(original)
-        var nextChoice = speedRepeater.itemAt(next)
+        var oldChoice = speedRepeater.itemAt(original) as ToolButton
+        var nextChoice = speedRepeater.itemAt(next) as ToolButton
         if (!oldChoice || !nextChoice)
             return false
         oldChoice.forceActiveFocus(Qt.TabFocusReason)
@@ -216,9 +217,9 @@ Item {
         readonly property bool wanted: Replay.sportIndex === 0 && Replay.effectiveQuality > 0
                                        && replayRoot.shows("mirror")
         visible: false
-        width: scene.width / 2
-        height: scene.height / 2
-        importScene: scene.scene
+        width: sceneView.width / 2
+        height: sceneView.height / 2
+        importScene: sceneView.scene
         camera: mirrorCamera
         environment: SceneEnvironment {
             backgroundMode: SceneEnvironment.SkyMaterial
@@ -249,7 +250,7 @@ Item {
         }
     }
     View3D {
-        id: scene
+        id: sceneView
         anchors.fill: parent
 
         readonly property var ts: Replay.tierSettings
@@ -264,18 +265,19 @@ Item {
                                                    || replayRoot.gateRenderStats
 
         environment: ExtendedSceneEnvironment {
+            id: sceneEnvironment
             backgroundMode: Replay.sportIndex === 2 ? SceneEnvironment.SkyBox
                                                     : SceneEnvironment.SkyMaterial
             skyMaterial: [rowingSky, skiSky, null][Replay.sportIndex] || null
-            antialiasingMode: scene.msaa > 0 ? SceneEnvironment.MSAA
+            antialiasingMode: sceneView.msaa > 0 ? SceneEnvironment.MSAA
                                               : SceneEnvironment.NoAA
-            antialiasingQuality: scene.msaa >= 4 ? SceneEnvironment.High
+            antialiasingQuality: sceneView.msaa >= 4 ? SceneEnvironment.High
                                                  : SceneEnvironment.Medium
             tonemapMode: SceneEnvironment.TonemapModeFilmic
             exposure: 1.0
             // Specular anti-aliasing stops the sparkle on the riggers of
             // the rower. `tier.rs` sets it.
-            specularAAEnabled: scene.ts ? scene.ts.specularAa : false
+            specularAAEnabled: sceneView.ts ? sceneView.ts.specularAa : false
             // Dithering removes the bands of the sky gradient in the 8-bit
             // output.
             ditheringEnabled: true
@@ -306,14 +308,14 @@ Item {
         // venue `SkiSky`. The BikeErg sky is one committed, prefiltered probe
         // for each scheme.
         RowingSky { id: rowingSky }
-        SkiSky { id: skiSky; toSun: scene.sunOffset.minus(sunTarget.position) }
+        SkiSky { id: skiSky; toSun: sceneView.sunOffset.minus(sunTarget.position) }
         Texture { id: skyProbe }
         property string builtSkyKey: ""
         readonly property string skyKey: Replay.sportIndex + "/" + Replay.schemeDark
         onSkyKeyChanged: rebuildSky()
         function rebuildSky() {
-            if (scene.builtSkyKey === scene.skyKey) return
-            scene.builtSkyKey = scene.skyKey
+            if (sceneView.builtSkyKey === sceneView.skyKey) return
+            sceneView.builtSkyKey = sceneView.skyKey
             if (Replay.sportIndex !== 2) {
                 replayRoot.trace("sky.rebuild", "kind=material sport=" + replayRoot.traceSport())
                 skyProbe.source = ""
@@ -340,7 +342,7 @@ Item {
                                                           Replay.sunOffset[2])
         Node { id: sunTarget; y: Replay.shadowTargetHeight }
         LookAtNode {
-            position: scene.sunOffset
+            position: sceneView.sunOffset
             target: sunTarget
             // The same light without the shadow, which saves a shadow pass. The
             // layers of a camera also select its lights.
@@ -356,12 +358,12 @@ Item {
                 color: Replay.sportIndex === 0 ? RowingStyle.key : Replay.skySun
                 brightness: Replay.sportIndex === 0 ? RowingStyle.keyBrightness : 1.2
                 castsShadow: !replayRoot.shadowsSuppressed && replayRoot.shows("shadows")
-                             && (scene.ts ? scene.ts.shadows : true)
+                             && (sceneView.ts ? sceneView.ts.shadows : true)
                 // 1024 at High, 2048 at Ultra (`TierSettings.shadow_map_size`).
                 // Each `benchShadows` member is a setting that the bench
                 // replaces (`ROWPLAY_BENCH_SHADOWS`).
                 shadowMapQuality: replayRoot.benchShadows.map ??
-                                  (scene.ts && scene.ts.shadowMapSize >= 2048
+                                  (sceneView.ts && sceneView.ts.shadowMapSize >= 2048
                                    ? Light.ShadowMapQualityVeryHigh
                                    : Light.ShadowMapQualityHigh)
                 shadowFactor: 80
@@ -394,8 +396,8 @@ Item {
             rival: Replay.hasGhost && Replay.loadState !== "error" ? ghostRigGroup : null
             layers: ContentLayer.Layer1
             mirror: mirrorView.wanted ? mirrorView : null
-            viewSize: Qt.vector2d(scene.width * Screen.devicePixelRatio,
-                                  scene.height * Screen.devicePixelRatio)
+            viewSize: Qt.vector2d(sceneView.width * Screen.devicePixelRatio,
+                                  sceneView.height * Screen.devicePixelRatio)
         }
         RowingCourse {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
@@ -423,7 +425,7 @@ Item {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
                      && replayRoot.shows("environment")
             tier: Replay.effectiveQuality
-            windTime: scene.windTime
+            windTime: sceneView.windTime
         }
         // The course dressing. It replaces the structures and the island of the
         // baked venue (`walkVenue`).
@@ -684,8 +686,8 @@ Item {
             ghostLane: ghostCourseNode
             liveRig: rigGroup
             ghostRig: ghostRigGroup
-            liveHull: hullNode
-            ghostHull: ghostHullNode
+            liveHull: replayRoot.hullNode
+            ghostHull: replayRoot.ghostHullNode
             quick3dFunctional: replayRoot.quick3dFunctional
         }
 
@@ -701,23 +703,23 @@ Item {
                 Replay.tick(frameTime)
                 if (Replay.playing) {
                     if (!Replay.reduceMotion)
-                        scene.windTime += frameTime
+                        sceneView.windTime += frameTime
                     // The governor gets the cost of the Quick 3D render pass
                     // during playback only.
-                    Replay.sampleRenderTime(scene.renderStats.frameTime)
+                    Replay.sampleRenderTime(sceneView.renderStats.frameTime)
                 } else if (replayRoot.settleFrames > 0) {
                     replayRoot.settleFrames -= 1
                     if (replayRoot.settleFrames > 0) {
-                        scene.update()
+                        sceneView.update()
                     } else if (replayRoot.benchCounting) {
                         replayRoot.benchReport()
                     }
                 }
                 if (replayRoot.benchCollecting && !replayRoot.benchCounting) {
-                    replayRoot.benchSample(scene.renderStats.frameTime)
+                    replayRoot.benchSample(sceneView.renderStats.frameTime)
                     if (replayRoot.benchWarmup <= 0) {
                         replayRoot.benchWallSample(frameTime * 1000)
-                        replayRoot.benchGpuTimes.push(scene.renderStats.lastCompletedGpuTime)
+                        replayRoot.benchGpuTimes.push(sceneView.renderStats.lastCompletedGpuTime)
                     }
                 }
             }
@@ -725,7 +727,7 @@ Item {
 
         Component.onCompleted: {
             replayRoot.trace("scene.create")
-            scene.rebuildSky()
+            sceneView.rebuildSky()
             replayRoot.setupScene()
         }
     }
@@ -915,8 +917,8 @@ Item {
                     // nothing.
                     readonly property real choiceWidth: {
                         var widest = replayRoot.minimumTarget
-                        for (var i = 0; i < speedRepeater.count; ++i) {
-                            var choice = speedRepeater.itemAt(i)
+                        for (let i = 0; i < speedRepeater.count; ++i) {
+                            let choice = speedRepeater.itemAt(i) as ToolButton
                             if (choice) {
                                 widest = Math.max(widest, choice.implicitWidth,
                                                   Math.ceil(boldMetrics.advanceWidth(choice.text))
@@ -929,8 +931,8 @@ Item {
                     FontMetrics {
                         id: boldMetrics
                         font: {
-                            var base = speedRepeater.count > 0 ? speedRepeater.itemAt(0).font
-                                                               : Qt.application.font
+                            var base = speedRepeater.count > 0 ? (speedRepeater.itemAt(0) as ToolButton).font
+                                                               : Application.font
                             return Qt.font({ family: base.family, pixelSize: base.pixelSize,
                                              bold: true })
                         }
@@ -1299,7 +1301,7 @@ Item {
             if (replayRoot.traceFrames >= replayRoot.traceFrameCount)
                 return
             replayRoot.traceFrames += 1
-            var stats = scene.renderStats
+            var stats = sceneView.renderStats
             replayRoot.trace("frame", "n=" + replayRoot.traceFrames
                              + " sport=" + replayRoot.traceSport()
                              + " sync=" + stats.syncTime
@@ -1362,18 +1364,18 @@ Item {
     function setupScene() {
         trace("setup.begin", "sport=" + traceSport())
         var list = Replay.anchors
-        for (var i = 0; i < list.length; ++i)
+        for (let i = 0; i < list.length; ++i)
             anchorsByTemplate[list[i].template] = list[i]
         var mlist = Replay.mirrorAnchors
-        for (var i = 0; i < mlist.length; ++i)
+        for (let i = 0; i < mlist.length; ++i)
             mirrorByTemplate[mlist[i].template] = mlist[i]
         var jn = []
-        for (var j = 0; j < semanticBones.length; ++j) jn.push(null)
+        for (let j = 0; j < semanticBones.length; ++j) jn.push(null)
         walkForJoints(athlete, jn)
         jointNodes = jn
         validateJoints()
         var gjn = []
-        for (var k = 0; k < semanticBones.length; ++k) gjn.push(null)
+        for (let k = 0; k < semanticBones.length; ++k) gjn.push(null)
         walkForJoints(ghostAthlete, gjn)
         ghostJointNodes = gjn
         shoulderHalfNodes = deformationNodes(athlete)
@@ -1412,7 +1414,7 @@ Item {
             node.receivesShadows = receives
         }
         var ch = node.children
-        for (var i = 0; ch && i < ch.length; ++i) setShadowRoles(ch[i], casts, receives)
+        for (let i = 0; ch && i < ch.length; ++i) setShadowRoles(ch[i], casts, receives)
     }
 
     // The athlete meshes have automatic levels of detail (build.rs). Qt
@@ -1426,7 +1428,7 @@ Item {
         if (node.levelOfDetailBias !== undefined)
             node.levelOfDetailBias = bias
         var ch = node.children
-        for (var i = 0; ch && i < ch.length; ++i) setLodBias(ch[i], bias)
+        for (let i = 0; ch && i < ch.length; ++i) setLodBias(ch[i], bias)
     }
 
     // The close-up lens for the captures of the athlete. Its camera bias is
@@ -1447,21 +1449,21 @@ Item {
         setLodBias(ghostAthlete, ghostFull ? 0 : athleteLodBias)
     }
     function gateRedraw() {
-        scene.update()
+        sceneView.update()
         mirrorView.update()
     }
     function gateDrawnVertices() {
-        return "main=" + scene.renderStats.drawVertexCount
+        return "main=" + sceneView.renderStats.drawVertexCount
                + " mirror=" + (mirrorView.wanted ? mirrorView.renderStats.drawVertexCount : 0)
     }
 
     function walkForJoints(node, list) {
         if (!node) return
-        for (var j = 0; j < semanticBones.length; ++j) {
+        for (let j = 0; j < semanticBones.length; ++j) {
             if (node.objectName === semanticBones[j]) { list[j] = node; break }
         }
         var ch = node.children
-        for (var i = 0; ch && i < ch.length; ++i) walkForJoints(ch[i], list)
+        for (let i = 0; ch && i < ch.length; ++i) walkForJoints(ch[i], list)
     }
 
     // Returns the nodes of the shoulder half-angle helpers below `root`, left
@@ -1471,7 +1473,7 @@ Item {
         var byName = {}
         collectNodesByName(root, byName)
         var nodes = []
-        for (var i = 0; i < names.length; ++i) {
+        for (let i = 0; i < names.length; ++i) {
             if (byName[names[i]] !== undefined) nodes.push(byName[names[i]])
             else console.warn("replay: unresolved shoulder helper:", names[i])
         }
@@ -1486,30 +1488,30 @@ Item {
         var skin = skinOf(athlete)
         if (!skin) return ""
         // `mapFrom3DScene` must have the camera set explicitly.
-        scene.camera = camera
+        sceneView.camera = camera
         var matrices = []
-        for (var j = 0; j < skin.joints.length; ++j)
+        for (let j = 0; j < skin.joints.length; ++j)
             matrices.push(skin.joints[j].sceneTransform.times(skin.inverseBindPoses[j]))
         var v = Replay.correctiveProbeVertices()
         function projected(i, from) {
             var p = Qt.vector3d(v[i + from], v[i + from + 1], v[i + from + 2])
-            var sum = Qt.vector3d(0, 0, 0)
-            for (var k = 0; k < 4; ++k) {
+            // Four joint weights: a reduce, not a block-scoped loop in a nested
+            // function (qmllint 6.12.1 stops on that file without a message).
+            var sum = [0, 1, 2, 3].reduce(function(acc, k) {
                 var weight = v[i + 10 + k]
-                if (weight > 0)
-                    sum = sum.plus(matrices[v[i + 6 + k]].times(p).times(weight))
-            }
-            var at = scene.mapFrom3DScene(sum)
-            return scene.mapToItem(target, at.x, at.y)
+                return weight > 0 ? acc.plus(matrices[v[i + 6 + k]].times(p).times(weight)) : acc
+            }, Qt.vector3d(0, 0, 0))
+            var at = sceneView.mapFrom3DScene(sum)
+            return sceneView.mapToItem(target, at.x, at.y)
         }
         var cells = {}
-        for (var i = 0; i < v.length; i += 14) {
-            var a = projected(i, 0)
-            var b = projected(i, 3)
-            var steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4))
-            for (var s = 0; s <= steps; ++s) {
-                var x = a.x + (b.x - a.x) * s / steps
-                var y = a.y + (b.y - a.y) * s / steps
+        for (let i = 0; i < v.length; i += 14) {
+            let a = projected(i, 0)
+            let b = projected(i, 3)
+            let steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4))
+            for (let s = 0; s <= steps; ++s) {
+                let x = a.x + (b.x - a.x) * s / steps
+                let y = a.y + (b.y - a.y) * s / steps
                 cells[Math.round(x / 2) * 2 + " " + Math.round(y / 2) * 2] = true
             }
         }
@@ -1524,8 +1526,8 @@ Item {
         if (!node) return null
         if (node.skin) return node.skin
         var ch = node.children
-        for (var i = 0; ch && i < ch.length; ++i) {
-            var skin = skinOf(ch[i])
+        for (let i = 0; ch && i < ch.length; ++i) {
+            let skin = skinOf(ch[i])
             if (skin) return skin
         }
         return null
@@ -1534,7 +1536,7 @@ Item {
     // The morph targets of the corrective shapes, in frame order (build.rs).
     function correctiveList(root) {
         var targets = []
-        for (var i = 0; i < root.correctives.length; ++i) targets.push(root.correctives[i])
+        for (let i = 0; i < root.correctives.length; ++i) targets.push(root.correctives[i])
         if (targets.length !== 0 && targets.length !== fl.correctiveCount)
             console.warn("replay: the athlete has", targets.length, "corrective shapes, the frame",
                          fl.correctiveCount)
@@ -1544,7 +1546,7 @@ Item {
     // A weight for each corrective shape and a rotation for each shoulder
     // helper.
     function applyDeformation(f, targets, halves) {
-        for (var c = 0; c < targets.length; ++c) targets[c].weight = f[fl.correctives + c]
+        for (let c = 0; c < targets.length; ++c) targets[c].weight = f[fl.correctives + c]
         if (halves.length === 2) {
             halves[0].rotation = quatFromFrame(f, fl.shoulderHalfLeft)
             halves[1].rotation = quatFromFrame(f, fl.shoulderHalfRight)
@@ -1553,7 +1555,7 @@ Item {
 
     function validateJoints() {
         var missing = []
-        for (var j = 0; j < semanticBones.length; ++j) {
+        for (let j = 0; j < semanticBones.length; ++j) {
             if (!jointNodes[j]) missing.push(semanticBones[j])
         }
         if (missing.length > 0)
@@ -1563,9 +1565,9 @@ Item {
 
     function validateMaterials() {
         var specs = Replay.materialSpecs
-        for (var i = 0; i < specs.length; ++i) {
-            var spec = specs[i]
-            var mat = byRole[spec.id]
+        for (let i = 0; i < specs.length; ++i) {
+            let spec = specs[i]
+            let mat = byRole[spec.id]
             if (mat === undefined) {
                 Replay.reportError("no QML material for role " + spec.id); return false
             }
@@ -1640,7 +1642,7 @@ Item {
         if (!node) return
         if (node.objectName && node.rotation !== undefined) map[node.objectName] = node
         var ch = node.children
-        for (var i = 0; ch && i < ch.length; ++i) collectNodesByName(ch[i], map)
+        for (let i = 0; ch && i < ch.length; ++i) collectNodesByName(ch[i], map)
     }
 
     // The finger grip table: the backend solves the digit closure one time for
@@ -1653,9 +1655,9 @@ Item {
         collectNodesByName(athlete, playerMap)
         collectNodesByName(ghostAthlete, ghostMap)
         var found = 0, missing = []
-        for (var i = 0; i < names.length; ++i) {
-            var quat = Qt.quaternion(q[4 * i + 3], q[4 * i], q[4 * i + 1], q[4 * i + 2])
-            var posed = false
+        for (let i = 0; i < names.length; ++i) {
+            let quat = Qt.quaternion(q[4 * i + 3], q[4 * i], q[4 * i + 1], q[4 * i + 2])
+            let posed = false
             if (playerMap[names[i]] !== undefined) {
                 playerMap[names[i]].rotation = quat; posed = true
             }
@@ -1710,7 +1712,7 @@ Item {
             ]
         }
         var present = 0
-        for (var i = 0; i < inventory.length; ++i) {
+        for (let i = 0; i < inventory.length; ++i) {
             if (inventory[i][1]) present += 1
             else console.warn("replay equipment missing:", inventory[i][0])
         }
@@ -1722,10 +1724,10 @@ Item {
         var sets = ts ? ts.textureSets : []
         var tierTag = ["low", "medium", "high", "ultra"][Replay.qualityIndex] || "medium"
         console.log("replay tier " + tierTag + ": msaa="
-                    + scene.environment.antialiasingMode
-                    + " aaQuality=" + scene.environment.antialiasingQuality
-                    + " specularAA=" + scene.environment.specularAAEnabled
-                    + " dither=" + scene.environment.ditheringEnabled
+                    + sceneEnvironment.antialiasingMode
+                    + " aaQuality=" + sceneEnvironment.antialiasingQuality
+                    + " specularAA=" + sceneEnvironment.specularAAEnabled
+                    + " dither=" + sceneEnvironment.ditheringEnabled
                     + " shadow=" + keyLight.castsShadow)
         console.log("replay textures " + sportTag + " " + tierTag + ":", sets.length, "sets",
                     sets.length > 0 ? sets.join(",") : "(none)")
@@ -1810,14 +1812,14 @@ Item {
         var textures = spec.textures
         if (!textures) return 0
         var bindings = 0
-        for (var slot in textures) {
+        for (let slot in textures) {
             if (slot === "normalMap" && !venueNormalMaps) continue
-            var source = textures[slot]
-            var texture = venueTextureCache[source]
+            let source = textures[slot]
+            let texture = venueTextureCache[source]
             if (texture === undefined) {
                 texture = Qt.createQmlObject(
                     "import QtQuick3D; Texture { tilingModeHorizontal: Texture.Repeat; tilingModeVertical: Texture.Repeat }",
-                    venueRoot, "venueTexture")
+                    venueRoot, "venueTexture") as Texture
                 texture.source = source
                 venueTextureCache[source] = texture
             }
@@ -1832,21 +1834,21 @@ Item {
     function walkVenue(item, key, node) {
         var children = node.children
         var applied = 0
-        for (var i = 0; children && i < children.length; ++i) {
-            var child = children[i]
+        for (let i = 0; children && i < children.length; ++i) {
+            let child = children[i]
             // The authored rowing assets replace all nodes of the rower venue.
             // The walk hides them but styles their materials, thus the texture
             // counts stay correct.
             if (replacedByRowingAssets(child))
                 child.visible = false
             if (child.instancing !== undefined && child.source !== undefined) {
-                var shadowFlags = Replay.venueShadowFlags(child.objectName)
+                let shadowFlags = Replay.venueShadowFlags(child.objectName)
                 child.castsShadows = (shadowFlags & 1) !== 0
                 child.receivesShadows = (shadowFlags & 2) !== 0
-                var offsetY = Replay.venueOffsetY(child.objectName)
+                let offsetY = Replay.venueOffsetY(child.objectName)
                 // Added to the node's own height. The walk runs one time.
                 if (offsetY !== 0) child.y += offsetY
-                var group = item.venueGroups[child.objectName]
+                let group = item.venueGroups[child.objectName]
                 if (group !== undefined) {
                     // The archetype is at identity, because the baker
                     // multiplied the group transform into the instance records.
@@ -1854,7 +1856,7 @@ Item {
                     venueInstanceDraws[key].push({ name: child.objectName, model: child,
                                                    group: group })
                 }
-                for (var m = 0; m < child.materials.length; ++m)
+                for (let m = 0; m < child.materials.length; ++m)
                     applied += styleVenueMaterial(item, key, child.materials[m])
             }
             applied += walkVenue(item, key, child)
@@ -1867,7 +1869,7 @@ Item {
         var applied = walkVenue(item, key, item)
         var groupCount = 0
         var instances = 0
-        for (var name in item.venueGroups) {
+        for (let name in item.venueGroups) {
             groupCount += 1
             instances += item.venueGroups[name].instances
         }
@@ -1890,10 +1892,10 @@ Item {
         var draws = venueInstanceDraws[key] || []
         var found = {}
         var shown = [0, 0], replaced = [0, 0], broken = []
-        for (var d = 0; d < draws.length; ++d) {
-            var draw = draws[d]
+        for (let d = 0; d < draws.length; ++d) {
+            let draw = draws[d]
             found[draw.name] = true
-            var node = draw.model
+            let node = draw.model
             while (node && node !== item && node.visible) node = node.parent
             if (node === item) {
                 shown[0] += 1
@@ -1905,7 +1907,7 @@ Item {
                 broken.push(draw.name)
             }
         }
-        for (var name in item.venueGroups)
+        for (let name in item.venueGroups)
             if (found[name] !== true) broken.push(name)
         console.log("replay venue " + sportTag + " draws " + tierTag + ":",
                     shown[0], "instanced groups,", shown[1], "instances drawn;",
@@ -1939,8 +1941,8 @@ Item {
 
     // A scheme change colours the styled materials again, without a walk.
     function retintVenue() {
-        for (var key in venueMaterials) {
-            var entry = venueMaterials[key]
+        for (let key in venueMaterials) {
+            let entry = venueMaterials[key]
             entry.material.baseColor = Qt.color(venueBaseColor(entry))
         }
     }
@@ -1966,7 +1968,7 @@ Item {
             if (node.materials !== undefined && matMap[meta.role] !== undefined) {
                 node.materials = [matMap[meta.role]]
                 if (!materialMap && node.objectName.indexOf("equipment:row:") === 0) {
-                    var rowing = { "equipment-painted": rowingPaint,
+                    let rowing = { "equipment-painted": rowingPaint,
                         "equipment-dark": rowingCarbon, "equipment-metal": rowingMetal,
                         "equipment-light": rowingBlade }
                     if (rowing[meta.role] !== undefined) node.materials = [rowing[meta.role]]
@@ -1974,14 +1976,14 @@ Item {
                 materialsApplied += 1
             }
             if (meta.slot !== null && meta.slot !== undefined) {
-                var leafBelongs = meta.slot.lastIndexOf(sportPrefix, 0) === 0
+                let leafBelongs = meta.slot.lastIndexOf(sportPrefix, 0) === 0
                 if (leafBelongs) {
                     node.visible = true
                     cacheLeaf(meta.slot, side, node)
                     if (meta.slot === "equipment:row:blade") {
                         // The left blade is reflected (see
                         // `rowingPaintMirror`).
-                        var bladeScale = el.bladeLeafScales[isMirror ? 0 : 1]
+                        let bladeScale = el.bladeLeafScales[isMirror ? 0 : 1]
                         node.scale = Qt.vector3d(bladeScale[0], bladeScale[1], bladeScale[2])
                         if (isMirror)
                             node.materials = [materialMap ? gMatPaintedMirror : rowingPaintMirror]
@@ -1993,10 +1995,10 @@ Item {
             }
         } else if (typeof node.objectName === "string"
                    && node.objectName.lastIndexOf("equipment:", 0) === 0) {
-            var belongs = node.objectName.lastIndexOf(sportPrefix, 0) === 0
-            var anchor = anchorMap[node.objectName]
-            var isMulti = anchor !== undefined && anchor.instances > 1
-            var show = isMirror ? (belongs && isMulti) : belongs
+            let belongs = node.objectName.lastIndexOf(sportPrefix, 0) === 0
+            let anchor = anchorMap[node.objectName]
+            let isMulti = anchor !== undefined && anchor.instances > 1
+            let show = isMirror ? (belongs && isMulti) : belongs
             node.visible = show
             if (show && anchor) {
                 node.position = Qt.vector3d(
@@ -2018,7 +2020,7 @@ Item {
             }
         }
         var ch = node.children
-        for (var i = 0; ch && i < ch.length; ++i)
+        for (let i = 0; ch && i < ch.length; ++i)
             walkRigs(ch[i], anchorMap, isMirror, materialMap, replaced)
     }
 
@@ -2048,10 +2050,10 @@ Item {
         rigGroup.rotation = quatFromFrame(f, fl.accentRoll)
 
         // The semantic joints: 19 × 7 floats (tx ty tz qx qy qz qw).
-        for (var j = 0; j < fl.jointCount; ++j) {
-            var jn = jointNodes[j]
+        for (let j = 0; j < fl.jointCount; ++j) {
+            let jn = jointNodes[j]
             if (!jn) continue
-            var at = fl.joints + j * fl.jointStride
+            let at = fl.joints + j * fl.jointStride
             jn.position = Qt.vector3d(f[at], f[at + 1], f[at + 2])
             jn.rotation = Qt.quaternion(f[at + 6], f[at + 3], f[at + 4], f[at + 5])
         }
@@ -2101,10 +2103,10 @@ Item {
         ghostRigGroup.position = Qt.vector3d(0, gf[fl.accentBob], gf[fl.accentSurge])
         ghostRigGroup.rotation = quatFromFrame(gf, fl.accentRoll)
 
-        for (var j = 0; j < fl.jointCount; ++j) {
-            var jn = ghostJointNodes[j]
+        for (let j = 0; j < fl.jointCount; ++j) {
+            let jn = ghostJointNodes[j]
             if (!jn) continue
-            var at = fl.joints + j * fl.jointStride
+            let at = fl.joints + j * fl.jointStride
             jn.position = Qt.vector3d(gf[at], gf[at + 1], gf[at + 2])
             jn.rotation = Qt.quaternion(gf[at + 6], gf[at + 3], gf[at + 4], gf[at + 5])
         }
@@ -2225,8 +2227,8 @@ Item {
     function benchReport() {
         var mirror = mirrorView.wanted ? mirrorView.renderStats : null
         var counts = Settings.gateBenchCounts(
-                    scene.renderStats.drawCallCount, mirror ? mirror.drawCallCount : 0,
-                    scene.renderStats.drawVertexCount, mirror ? mirror.drawVertexCount : 0)
+                    sceneView.renderStats.drawCallCount, mirror ? mirror.drawCallCount : 0,
+                    sceneView.renderStats.drawVertexCount, mirror ? mirror.drawVertexCount : 0)
         benchCounting = false
         benchCollecting = false
         gateRenderStats = false

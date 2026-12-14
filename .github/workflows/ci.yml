@@ -172,6 +172,14 @@ jobs:
       # two exactly.
       - name: Build app
         run: cargo build -p rowplay-app
+      # qmllint over qml/ (docs/design-system.md, "qmllint"). It runs after
+      # the build, because the replay imports the module that build.rs
+      # generates. A warning fails the step; the compiler report goes to the
+      # job summary.
+      - name: qmllint
+        env:
+          LANG: C.UTF-8
+        run: cargo xtask qmllint
       - name: Headless runtime-error gate, full walk, and unit tests (Xvfb + Mesa)
         env:
           ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts

@@ -9,6 +9,8 @@
 mod blender;
 mod hero_fit;
 mod launch_check;
+mod qmllint;
+mod qmltypes;
 mod util;
 
 use std::process::ExitCode;
@@ -37,6 +39,12 @@ enum Task {
     /// the RowErg and print the hero-fit table (docs/hero-fit.md) from the
     /// committed GLB files.
     HeroFit,
+    /// Write qml/RowPlay/backend.qmltypes, the members of the Rust QML
+    /// singletons, for qmllint.
+    Qmltypes(qmltypes::Args),
+    /// Run Qt's qmllint over qml/, after a build of rowplay-app. A warning
+    /// fails it. A second run reports what the QML compiler cannot compile.
+    Qmllint(qmllint::Args),
 }
 
 impl Task {
@@ -46,6 +54,8 @@ impl Task {
             Self::LaunchCheck(_) => "launch-check",
             Self::Blender(_) => "blender",
             Self::HeroFit => "hero-fit",
+            Self::Qmltypes(_) => "qmltypes",
+            Self::Qmllint(_) => "qmllint",
         }
     }
 }
@@ -57,6 +67,8 @@ fn main() -> ExitCode {
         Task::LaunchCheck(args) => launch_check::run(&args),
         Task::Blender(args) => blender::run(&args),
         Task::HeroFit => hero_fit::run(),
+        Task::Qmltypes(args) => qmltypes::run(&args),
+        Task::Qmllint(args) => qmllint::run(&args),
     };
     match result {
         Ok(code) => code,

@@ -25,9 +25,12 @@ gltf = { workspace = true, features = ["utils"] }
 clap = { workspace = true }
 # The hermetic data directory of launch-check.
 tempfile = { workspace = true }
-
-[dev-dependencies]
-# The test of the export check edits the JSON chunk of the athlete GLB.
+# qmltypes parses the Rust sources of the QML singletons.
+syn = { workspace = true }
+quote = { workspace = true }
+# qmllint reads the JSON report of Qt's qmllint. The test of the export
+# check edits the JSON chunk of the athlete GLB.
+serde = { workspace = true }
 serde_json = { workspace = true }
 
 [lints]

@@ -161,3 +161,32 @@ rules for the letters, the contexts that have access keys and the checks.
   image file.
 - Format data values in Rust. Do the arithmetic of each frame in Rust. See
   [architecture.md](architecture.md).
+
+### qmllint
+
+`cargo xtask qmllint` runs Qt's qmllint over `qml/` with
+`qml/.qmllint.ini`, and CI fails on a warning. Build `rowplay-app` before
+you run it: the replay imports the `RowPlay.ReplayAssets` module that
+`build.rs` generates. The task uses the qmllint beside `qmake` (`QMAKE`, or
+`qmake` on `PATH`), or the binary that `QMLLINT` names.
+
+- Put `pragma ComponentBehavior: Bound` in each file with a delegate or an
+  inline `Component`. Give a delegate a `required property` for each model
+  role that it reads, and read the role through the delegate's id in its
+  children.
+- Use `let` or `const`, not a `var` in a block.
+- Read `Application`, not `Qt.application` or `Qt.styleHints`: qmllint
+  knows the members of `Application`.
+- Cast an item from `Repeater.itemAt`, `Menu.itemAt` or
+  `Instantiator.objectAt` with `as` to the delegate type.
+- Where qmllint cannot know a type, for example `Loader.item` of an inline
+  `Component` or the gate's keyboard helper, put
+  `// qmllint disable missing-property` and `// qmllint enable
+  missing-property` around the reads, with a comment that gives the
+  reason.
+- The second run of the task turns on the compiler category and lists
+  each function and binding that qmlsc cannot compile, with the line and
+  column of each compiler message. It is a report:
+  `build.rs` stores the QML source with `rcc --binary`, thus the
+  application does not compile QML ahead of time, and the engine compiles
+  it at run time.

@@ -19,6 +19,8 @@ ROWPLAY_KEYRING_TESTS=1 cargo test -p rowplay-platform   # opt-in OS keychain ro
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings     # add --workspace where Qt is installed
 cargo build -p rowplay-app                    # needs qmake on PATH (or QMAKE=/path/to/qmake)
+cargo xtask qmllint                           # qmllint over qml/, after the app build
+cargo xtask qmltypes                          # after a change to a Rust QML singleton
 cargo run -p rowplay-app                      # the app (demo data by default)
 cargo test -p rowplay-app --test qml_runtime_gate        # QML runtime-error gate (any QPA)
 cargo test -p rowplay-app --test quick                   # QML component tests ("QML component tests")

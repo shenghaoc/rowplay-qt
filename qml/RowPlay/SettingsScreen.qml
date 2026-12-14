@@ -536,8 +536,8 @@ Pane {
                                 /// The indices that the filter keeps, in order.
                                 readonly property var matches: {
                                     if (timezoneFilter.text.length === 0) {
-                                        var all = []
-                                        for (var i = 0; i < labels.length; ++i) {
+                                        let all = []
+                                        for (let i = 0; i < labels.length; ++i) {
                                             all.push(i)
                                         }
                                         return all

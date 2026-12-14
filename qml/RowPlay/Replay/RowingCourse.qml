@@ -21,7 +21,7 @@ Node {
             node.receivesShadows = false
         }
         var children = node.children
-        for (var i = 0; children && i < children.length; ++i)
+        for (let i = 0; children && i < children.length; ++i)
             applyInstances(children[i])
     }
     Component.onCompleted: applyInstances(buoy)
