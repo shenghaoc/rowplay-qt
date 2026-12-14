@@ -118,14 +118,15 @@ Notes on the files:
   or downloaded, and the file contains no image.
 - **`rowing-environment.glb` and `instances/vegetation-*.xml`.**
   `export_environment.py` examines the budgets, the waterline, the dressing
-  footprints and the tiers before it writes the files.
+  footprints, the tiers and the faces of the terrain before it writes the
+  files.
 - **`ski-environment.blend`.** The foothills and the range in two arcs, 93 m
   to 180 m from the centre, and the snowdrifts along the outside of the
   course. Each tier has its own two meshes. No part is imported, scanned or
   downloaded, and the file contains no image.
 - **`ski-environment.glb`.** `export_ski_environment.py` examines the
-  budgets, the open edges, the course and the gates before it writes the
-  file.
+  budgets, the open edges, the course, the gates and the faces of each
+  mesh before it writes the file. Each face points up.
 - **`rowing-dressing.blend`.** 14 structures in their positions on the loop,
   six furniture variants at the origin and 24 placements in four tier
   collections. Each design is generic and original. No real venue,

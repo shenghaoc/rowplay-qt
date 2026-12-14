@@ -32,6 +32,13 @@ from canonical import bound_attributes, canonicalize_pack
 from common import instance_table
 
 LAND = ("environment:row:terrain", "environment:row:far-bank", "environment:row:woodland")
+# The ground surfaces: height fields that the camera sees from above. Each
+# face of a ground surface points up (`_check_ground`). The far bank and the
+# woodland have faces that point down, thus they are not in this list.
+GROUND = ("environment:row:terrain",)
+# A face of a ground surface with an area at or below this (square metres)
+# has no area (`_check_ground`).
+DEGENERATE_AREA = 1e-8
 VARIANTS = ("tree-broadleaf-a", "tree-broadleaf-b", "tree-conifer", "tree-poplar", "shrub", "reeds")
 TIERS = ("low", "medium", "high", "ultra")
 # The shape keys of a part, `Basis` first. The `wind` key of the reeds is the
@@ -109,6 +116,38 @@ def _check_mesh(obj, problems, shape_keys=()):
         problems.append(f"{obj.name} has the shape keys {names}, expected {wanted}")
     elif keys and any(k.value != 0.0 for k in keys.key_blocks[1:]):
         problems.append(f"{obj.name}: set the value of each shape key to 0")
+
+
+def _check_ground(obj, problems):
+    """Examines a ground surface: each face has an area, and its normal
+    points up (+Z).
+
+    The winding of a face sets its normal. A face that points down shows
+    its back to the camera: the material culls it, or the sky lights it
+    from below and it is dark. The vertex colours and the material cannot
+    show this fault, thus the export refuses it here. Blender gives a face
+    of zero area the normal +Z, thus the area is examined directly."""
+    if obj.type != "MESH":
+        return
+    total = len(obj.data.polygons)
+    degenerate = down = level = 0
+    for polygon in obj.data.polygons:
+        if polygon.area <= DEGENERATE_AREA:
+            degenerate += 1
+        elif polygon.normal.z < 0.0:
+            down += 1
+        elif polygon.normal.z == 0.0:
+            level += 1
+    if degenerate:
+        problems.append(f"{obj.name}: {degenerate} of {total} faces have no area; "
+                        "remove them or reshape them in the source")
+    if down:
+        problems.append(f"{obj.name}: {down} of {total} faces point down; "
+                        "flip them in the source")
+    if level:
+        # A flip keeps a Z component of zero, thus a flip cannot repair these faces.
+        problems.append(f"{obj.name}: {level} of {total} faces are vertical; "
+                        "reshape or remove them in the source (a flip does not repair them)")
 
 
 def _dressing_footprints(assets):
@@ -206,6 +245,9 @@ def validate(assets):
         problems.append(f"vegetation-variants holds {sorted(variants)}")
     for obj in [*land.values(), *variants.values()]:
         _check_mesh(obj, problems, SHAPE_KEYS.get(obj.name[len(PREFIX):], ()))
+    for name in GROUND:
+        if name in land:
+            _check_ground(land[name], problems)
     # A part that is not a mesh is a problem and has no triangles to count.
     triangles = {name: _triangles(obj) for name, obj in [*land.items(), *variants.items()]
                  if obj.type == "MESH"}

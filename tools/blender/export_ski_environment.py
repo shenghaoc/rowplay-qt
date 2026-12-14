@@ -24,7 +24,8 @@ from pathlib import Path
 
 import bpy
 
-from export_environment import TIERS, ContractError, _above_within, _check_mesh, _triangles, export
+from export_environment import (TIERS, ContractError, _above_within, _check_ground, _check_mesh, _triangles,
+                                export)
 
 PARTS = ("terrain", "drifts")
 PREFIX = "environment:ski:"
@@ -82,6 +83,8 @@ def validate(course):
             continue
         for name in wanted:
             _check_mesh(found[name], problems)
+            # The terrain and the drifts are ground surfaces.
+            _check_ground(found[name], problems)
             meshes[name] = found[name]
     if problems:
         raise ContractError("; ".join(problems))
