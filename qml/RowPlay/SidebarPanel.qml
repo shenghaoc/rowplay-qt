@@ -5,6 +5,7 @@
 // The fields, the sort menu and the rows are the style's own controls
 // (ADR 0013, ADR 0015). Below the expanded width class, the shell shows the
 // panel in a drawer, which closes when the user chooses a workout.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -83,7 +84,7 @@ Pane {
     function sortMenuItems() {
         const items = []
         for (let i = 0; i < sortMenu.count; ++i) {
-            const item = sortMenu.itemAt(i)
+            const item = sortMenu.itemAt(i) as MenuItem
             if (item && item.checkable) {
                 items.push(item)
             }
@@ -487,7 +488,10 @@ Pane {
                         }
                         var item = itemAtIndex(currentIndex)
                         if (item !== null) {
+                            // qmllint: itemAtIndex() returns the delegate as Item; workout_id is its required property.
+                            // qmllint disable missing-property
                             Library.selectWorkout(item.workout_id)
+                            // qmllint enable missing-property
                         }
                     }
 

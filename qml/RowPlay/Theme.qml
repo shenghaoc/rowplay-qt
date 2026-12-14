@@ -32,16 +32,16 @@ QtObject {
         if (forced === "normal") {
             return false
         }
-        return Qt.styleHints.accessibility.contrastPreference === Qt.HighContrast
+        return Application.styleHints.accessibility.contrastPreference === Qt.HighContrast
     }
 
     /// The size of the system font in pixels.
     readonly property real basePx: {
-        const font = Qt.application.font
+        const font = Application.font
         if (font.pixelSize > 0) {
             return font.pixelSize
         }
-        const screens = Qt.application.screens
+        const screens = Application.screens
         const pxPerMm = screens.length > 0 ? screens[0].logicalPixelDensity : 96 / 25.4
         return Math.max(9, font.pointSize * pxPerMm * 25.4 / 72)
     }
@@ -128,7 +128,7 @@ QtObject {
     /// Returns the lowest contrast of `colour` on `surfaces`.
     function worstContrast(colour, surfaces) {
         var worst = Infinity
-        for (var i = 0; i < surfaces.length; ++i) {
+        for (let i = 0; i < surfaces.length; ++i) {
             worst = Math.min(worst, contrastRatio(colour, surfaces[i]))
         }
         return worst
@@ -179,7 +179,7 @@ QtObject {
     /// `target` on all `surfaces`, as the blend and as drawn. If no step gets
     /// it, returns `toward`.
     function fitContrastToward(colour, toward, surfaces, target) {
-        for (var step = 0; step <= 50; ++step) {
+        for (let step = 0; step <= 50; ++step) {
             const candidate = mix(colour, toward, step / 50)
             if (worstContrast(candidate, surfaces) >= target
                     && surfaces.every(s => blendContrast(candidate, s) >= target)) {

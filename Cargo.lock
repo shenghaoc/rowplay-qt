@@ -2784,10 +2784,13 @@ dependencies = [
  "clap",
  "glam",
  "gltf",
+ "quote",
  "rowplay-core",
  "rowplay-viewmodel",
+ "serde",
  "serde_json",
  "strum",
+ "syn 2.0.119",
  "tempfile",
 ]
 

@@ -14,7 +14,7 @@ QtObject {
             return []
         }
         var pts = new Array(flat.length >> 1)
-        for (var i = 0; i + 1 < flat.length; i += 2) {
+        for (let i = 0; i + 1 < flat.length; i += 2) {
             pts[i >> 1] = { x: flat[i], y: flat[i + 1] }
         }
         return pts
@@ -63,7 +63,7 @@ QtObject {
         // dependency (docs/qt-bridges-notes.md).
         void metrics.font
         var widest = 0
-        for (var i = 0; i < labels.length; ++i) {
+        for (let i = 0; i < labels.length; ++i) {
             widest = Math.max(widest, metrics.advanceWidth(String(labels[i])))
         }
         return widest
@@ -97,8 +97,8 @@ QtObject {
         }
         var best = 0
         var bestDistance = Math.abs(v - values[0])
-        for (var i = 1; i < values.length; i++) {
-            var d = Math.abs(v - values[i])
+        for (let i = 1; i < values.length; i++) {
+            let d = Math.abs(v - values[i])
             if (d < bestDistance) {
                 bestDistance = d
                 best = i

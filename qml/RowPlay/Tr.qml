@@ -25,7 +25,7 @@ QtObject {
             return text
         }
         // The ECMAScript engine of Qt has no replaceAll.
-        for (var key in vars) {
+        for (let key in vars) {
             text = text.split("{" + key + "}").join(String(vars[key]))
         }
         return text

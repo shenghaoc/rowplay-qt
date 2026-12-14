@@ -43,7 +43,7 @@ QtObject {
     }
 
     function buttons() {
-        const box = dialog.footer
+        const box = dialog.footer as DialogButtonBox
         const found = []
         if (!box || box.count === undefined) {
             return found
@@ -96,9 +96,9 @@ QtObject {
     }
 
     readonly property Connections application: Connections {
-        target: Qt.application
+        target: Application
         function onStateChanged() {
-            if (Qt.application.state !== Qt.ApplicationActive) {
+            if (Application.state !== Qt.ApplicationActive) {
                 cues.altHeld = false
             }
         }

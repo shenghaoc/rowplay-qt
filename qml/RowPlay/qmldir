@@ -1,5 +1,7 @@
 module RowPlay
 prefer :/qt/qml/RowPlay/
+typeinfo backend.qmltypes
+depends QtQml.Models
 singleton Theme 1.0 Theme.qml
 singleton Tr 1.0 Tr.qml
 singleton ChartUtils 1.0 ChartUtils.qml

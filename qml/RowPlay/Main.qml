@@ -2,6 +2,7 @@
 // The application shell (ADR 0013): the split view, the toolbar, the screen routes and the empty state. The
 // platform layer is also here: the `StandardKey` shortcuts, the native macOS
 // menu bar or the toolbar's menu button, and the sidebar toggle.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -54,9 +55,9 @@ ApplicationWindow {
         // The scheme pin (`ROWPLAY_FORCE_COLOR_SCHEME`) also sets Qt's colour
         // scheme, thus the system palette follows it on macOS and Windows.
         if (Settings.colorSchemeOverride === "dark") {
-            Qt.styleHints.colorScheme = Qt.Dark
+            Application.styleHints.colorScheme = Qt.Dark
         } else if (Settings.colorSchemeOverride === "light") {
-            Qt.styleHints.colorScheme = Qt.Light
+            Application.styleHints.colorScheme = Qt.Light
         }
         // The `Library` selects the demo's default workout before
         // `onSelectionChanged` below connects, thus give it to `Detail` here.
@@ -886,17 +887,17 @@ ApplicationWindow {
         }
         var pairs = Settings.gateMemberCheck.split(",")
         var missing = []
-        for (var i = 0; i < pairs.length; ++i) {
-            var pair = pairs[i]
+        for (let i = 0; i < pairs.length; ++i) {
+            let pair = pairs[i]
             if (pair.length === 0) {
                 continue
             }
-            var dot = pair.indexOf(".")
+            let dot = pair.indexOf(".")
             if (dot < 0) {
                 continue
             }
-            var object = objects[pair.slice(0, dot)]
-            var member = pair.slice(dot + 1)
+            let object = objects[pair.slice(0, dot)]
+            let member = pair.slice(dot + 1)
             if (object === undefined || typeof object[member] === "undefined") {
                 missing.push(pair)
             }
@@ -1019,7 +1020,10 @@ ApplicationWindow {
     /// The placeholder of the focused text field, or "".
     function gateFocusedField() {
         const item = root.activeFocusItem
+        // qmllint: the gate's keyboard helper (ROWPLAY_GATE_KEYS_QML) is outside the module and has no type.
+        // qmllint disable missing-property
         return item && item.placeholderText !== undefined ? item.placeholderText : ""
+        // qmllint enable missing-property
     }
 
     /// True when no control has keyboard focus: the window's root item (parent
@@ -1075,6 +1079,7 @@ ApplicationWindow {
         const to = Tr.t("workoutList.dateTo")
         root.gateKeyState = { focus: root.activeFocusItem, screen: root.screenIndex, sidebar: root.sidebarShown }
 
+        // qmllint disable missing-property
         keys.press(Qt.Key_F, Qt.ControlModifier)
         root.gateKey("Ctrl+F focuses the search field", root.gateFocusedField() === search,
                      "focus is on '" + root.gateFocusedField() + "'")
@@ -1104,6 +1109,7 @@ ApplicationWindow {
         // closes it.
         if (root.sidebarInDrawer) {
             keys.press(Qt.Key_Escape)
+            // qmllint enable missing-property
             root.gateKey("Esc closes the sidebar drawer", !sidebarDrawer.shown, "the drawer is still open")
         }
     }
@@ -1124,6 +1130,7 @@ ApplicationWindow {
 
         // Read the platform's chords from the shortcuts. Use the portable text,
         // because Qt translates the native text into the UI language.
+        // qmllint disable missing-property
         const refresh = keys.chord(refreshShortcut.portableText)
         const back = keys.chord(backShortcut.portableText)
         const sidebarChord = keys.chord(sidebarShortcut.portableText)
@@ -1175,6 +1182,7 @@ ApplicationWindow {
             root.gateKey("the sidebar chord hides the sidebar", root.sidebarShown !== before.sidebar,
                          sidebarChord.text + ": sidebarShown " + root.sidebarShown)
             keys.press(sidebarChord.key, sidebarChord.modifiers)
+            // qmllint enable missing-property
             root.gateKey("the sidebar chord shows the sidebar again", root.sidebarShown === before.sidebar,
                          sidebarChord.text + ": sidebarShown " + root.sidebarShown)
         }
@@ -1202,6 +1210,7 @@ ApplicationWindow {
         // arrows. Give the focus to the window, and restore it at the end.
         root.contentItem.forceActiveFocus()
 
+        // qmllint disable missing-property
         keys.press(Qt.Key_Space)
         root.gateKey("Space toggles play and pause", Replay.playing !== playing,
                      "playing " + Replay.playing)
@@ -1223,6 +1232,7 @@ ApplicationWindow {
         keys.press(Qt.Key_BracketLeft)
         const slower = Replay.speedIndex
         keys.press(Qt.Key_BracketRight)
+        // qmllint enable missing-property
         const faster = Replay.speedIndex
         root.gateKey("[ slows the replay", slower < speed || speed === 0,
                      "speed " + speed + " -> " + slower)
@@ -1287,7 +1297,9 @@ ApplicationWindow {
             // `gateAccessKeysSortMenu`.
             appMenu.close()
             appMenu.open()
+            // qmllint disable missing-property
             gateKeys.item.press(root.gateAccessKey(item.text))
+            // qmllint enable missing-property
             item.triggered.disconnect(count)
             // About opens its dialog. Close it here, because the walk opens it
             // in its own steps.
@@ -1328,7 +1340,9 @@ ApplicationWindow {
             let triggered = 0
             const countTrigger = function() { ++triggered }
             item.triggered.connect(countTrigger)
+            // qmllint disable missing-property
             gateKeys.item.press(root.gateAccessKey(item.text))
+            // qmllint enable missing-property
             item.triggered.disconnect(countTrigger)
             const menuOpen = sidebarColumn.sortMenuOpened()
             root.gateKey("the sort menu access key " + Library.sortFieldIds[i] + " triggers it",
@@ -1369,6 +1383,7 @@ ApplicationWindow {
         }
         root.gateKey("the " + name + "'s access keys rest hidden", buttons.length > 0 && atRest(),
                      buttons.length + " buttons, underlines " + state())
+        // qmllint disable missing-property
         gateKeys.item.holdAlt()
         root.gateKey("Alt shows the " + name + "'s access keys",
                      cues.altHeld && labels.every(function(l) { return l !== null && l.mnemonicVisible }),
@@ -1380,6 +1395,7 @@ ApplicationWindow {
         const count = function() { ++clicked }
         button.clicked.connect(count)
         gateKeys.item.pressAlt(root.gateAccessKey(button.text))
+        // qmllint enable missing-property
         button.clicked.disconnect(count)
         root.gateKey("the " + name + " access key " + key + " triggers it", clicked === 1 && !dialog.opened,
                      "'" + button.text + "' clicked " + clicked + " time(s), dialog "
@@ -1392,9 +1408,11 @@ ApplicationWindow {
     function gateQuit() {
         gateTimer.running = false
         if (gateKeys.item && root.active && quitShortcut.enabled && quitShortcut.portableText.length > 0) {
+            // qmllint disable missing-property
             const quit = gateKeys.item.chord(quitShortcut.portableText)
             console.log("gate keys: Ctrl+Q sent", quit.text)
             gateKeys.item.press(quit.key, quit.modifiers)
+            // qmllint enable missing-property
             gateQuitFallback.start()
         } else {
             console.log("gate keys: no Quit chord (the platform has none, or the window is not active)")
@@ -1488,7 +1506,7 @@ ApplicationWindow {
             root.grabScreen(root.gateWaterGrab)
         }
         if (root.gateSwapGrab) {
-            var grab = root.gateSwapGrab
+            let grab = root.gateSwapGrab
             root.gateSwapGrab = null
             root.gateSwapGrabNow = true
             try {
@@ -1573,7 +1591,7 @@ ApplicationWindow {
     // venue variant synchronously and logs its inventory.
     function cycleVenueTiers() {
         var tiers = [0, 2, 3, 1]
-        for (var i = 0; i < tiers.length; ++i) Replay.setQualityIndex(tiers[i])
+        for (let i = 0; i < tiers.length; ++i) Replay.setQualityIndex(tiers[i])
     }
 
     // Logs the budgets of the water particles at the tier.
@@ -1695,7 +1713,9 @@ ApplicationWindow {
         // have the QtTest helper, and grabs only the shell.
         if (Settings.gateGrabWindow && !item && gateKeys.item) {
             console.log("gate screenshot",
+                        // qmllint disable missing-property
                         gateKeys.item.grabWindow(shellRoot, base) ? "saved" : "FAILED",
+                        // qmllint enable missing-property
                         base + ".png")
             root.grabLanded(name, item)
             return
@@ -1762,7 +1782,7 @@ ApplicationWindow {
             detailColumn.children[3].shadowsSuppressed = false
             // The SkiErg and the bike: the Ultra pair, then the tier of
             // before. The rower has its pairs in the tier steps.
-            var pair = /^replay-(ski|bike)-(high|ultra)-unshadowed$/.exec(name)
+            let pair = /^replay-(ski|bike)-(high|ultra)-unshadowed$/.exec(name)
             if (pair && pair[2] === "high") {
                 root.grabPending = false
                 Replay.setQualityIndex(3)
@@ -1862,7 +1882,7 @@ ApplicationWindow {
                     console.log("gate lod " + root.gateLodState.name
                                 + ": failed, no frame within "
                                 + root.gateSceneMaxTicks + " ticks")
-                    for (var i = 0; i < root.gateLodStates.length; ++i)
+                    for (let i = 0; i < root.gateLodStates.length; ++i)
                         console.log("gate lod " + root.gateLodStates[i].name
                                     + ": failed, not measured after an earlier timeout")
                     root.gateLodStates = []
@@ -1875,7 +1895,7 @@ ApplicationWindow {
                 return
             }
             if (root.gateAwaitingBench) {
-                var rs = detailColumn.children[3]
+                let rs = detailColumn.children[3]
                 if (rs && !rs.benchCollecting) {
                     root.gateAwaitingBench = false
                 } else {
@@ -2276,8 +2296,10 @@ ApplicationWindow {
                 // Back as a real key event. Without the helper or an active
                 // window, call the handler.
                 if (gateKeys.item && root.active) {
+                    // qmllint disable missing-property
                     const back = gateKeys.item.chord(backShortcut.portableText)
                     gateKeys.item.press(back.key, back.modifiers)
+                    // qmllint enable missing-property
                 } else {
                     root.goBack()
                 }
@@ -2292,7 +2314,9 @@ ApplicationWindow {
             case 209:
                 // Escape closes the replay route.
                 if (gateKeys.item && root.active && Library.isReplayPresented) {
+                    // qmllint disable missing-property
                     gateKeys.item.press(Qt.Key_Escape)
+                    // qmllint enable missing-property
                     root.gateKey("Esc closes the replay", !Library.isReplayPresented,
                                  "replay still presented")
                 }

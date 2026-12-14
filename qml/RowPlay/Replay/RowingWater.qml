@@ -14,7 +14,7 @@ Model {
     // below its opening.
     property Node rival: null
     // For RowingWaterWell.
-    readonly property CustomMaterial surface: surfaceMaterial
+    readonly property alias surface: surfaceMaterial
     readonly property real tileMetres: 100 * scale.x / waterNormal.scaleU
     // The view that draws the scene mirrored in the water plane. Null on the
     // Low tier.

@@ -50,7 +50,7 @@ job.
 
 | Job | Work | Artifacts |
 | --- | --- | --- |
-| `App walk (debug)` | Builds the application. Runs the unit tests (with the QML component tests, on the offscreen platform of Qt) and the `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest` binaries, with the full walk and no phase shots. | `gate-log`, `screenshots` |
+| `App walk (debug)` | Builds the application and runs qmllint over `qml/` (`cargo xtask qmllint`). Runs the unit tests (with the QML component tests, on the offscreen platform of Qt) and the `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest` binaries, with the full walk and no phase shots. | `gate-log`, `screenshots` |
 | `App captures` | Runs `qml_runtime_gate` with the `captures` profile, the phase shots and the close-ups. | `gate-log-captures`, `screenshots-phase` |
 | `App release gate` | Runs `cargo clippy -p rowplay-app --all-targets`, the `smoke_screenshot` test and the quick walk in a release build. | `screenshot-smoke`, `gate-log-release` |
 | `App (ubuntu-24.04)` | Compiles nothing. Passes only if all three workers pass. | None |

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The dashboard (ADR 0013): metric tiles, personal-best cards and two trend
 // charts. rowplay-viewmodel renders all values.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -100,6 +101,7 @@ Pane {
                         model: Library.pbCardsJson
 
                         Pane {
+                            id: pbCard
                             required property var modelData
                             Layout.fillWidth: true
                             padding: Theme.spacingLarge
@@ -126,14 +128,14 @@ Pane {
                                     spacing: Theme.spacingSmall
 
                                     Label {
-                                        text: modelData.label
+                                        text: pbCard.modelData.label
                                         font: Theme.bodyEmphasized
                                         color: Theme.textPrimary
                                         Accessible.ignored: true
                                     }
                                     Label {
                                         Layout.fillWidth: true
-                                        text: modelData.sportName
+                                        text: pbCard.modelData.sportName
                                         font: Theme.subheadline
                                         color: Theme.textSecondary
                                         elide: Text.ElideRight
@@ -143,7 +145,7 @@ Pane {
 
                                 Label {
                                     Layout.fillWidth: true
-                                    text: modelData.timeText
+                                    text: pbCard.modelData.timeText
                                     font: Theme.cardMetric
                                     color: Theme.metricDuration
                                     elide: Text.ElideRight
@@ -151,7 +153,7 @@ Pane {
                                 }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: modelData.paceText
+                                    text: pbCard.modelData.paceText
                                     font: Theme.metricLabel
                                     color: Theme.metricPace
                                     elide: Text.ElideRight
@@ -159,7 +161,7 @@ Pane {
                                 }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: modelData.dateText
+                                    text: pbCard.modelData.dateText
                                     font: Theme.metricLabel
                                     color: Theme.textSecondary
                                     elide: Text.ElideRight
@@ -231,7 +233,7 @@ Pane {
                             // constant, not a formatted metric.
                             readonly property real barMax: {
                                 var max = 0
-                                for (var i = 0; i < Library.sportBarValues.length; i++) {
+                                for (let i = 0; i < Library.sportBarValues.length; i++) {
                                     max = Math.max(max, Library.sportBarValues[i])
                                 }
                                 return max > 0 ? max * 1.15 : 1
