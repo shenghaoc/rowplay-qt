@@ -272,8 +272,6 @@ All items are tracked in #259 unless the item says differently.
   ulnar range (54.82° against 51°, 23 steps). The shoulders exceed their
   internal rotation range (79.92° against 70°, 56 steps). The higher pins
   of the floating hull are the cause.
-- **BikeErg ankle.** The dorsiflexion is 20.37° to 63.17°, which exceeds
-  26.9°.
 - **Pole strap.** The strap is a rigid loop on the grip. It does not
   follow the wrist.
 - **Rigid foot.** Not tracked in an issue. The athlete has no toe joint.

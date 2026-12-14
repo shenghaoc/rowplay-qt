@@ -18,6 +18,7 @@ use rowplay_core::replay::row_equipment as row;
 use rowplay_core::replay::ski_equipment as ski;
 
 use super::athlete::{Athlete, BoneRole, Digit, DigitFlesh, HandConstants, Limb, Segment, Side};
+use super::bike::BikeFit;
 use super::equipment::{oar_rotations, quat_mul};
 
 /// The maximum palm-tilt relief of the rower (rad).
@@ -102,19 +103,26 @@ pub(crate) fn rower_grip_frames(
     })
 }
 
-/// Returns the BikeErg grip frames (left, right), which are the same on the
-/// two sides. `seats` is as in [`rower_grip_frames`].
+/// The direction from the wrist to the centre of the drop for a hand on
+/// `side`: down, and in to the centre plane. The hand is on the outside of
+/// the drop and above it.
 #[must_use]
-pub(crate) fn bike_grip_frames(seats: [f64; 2]) -> [GripFrame; 2] {
-    let rotation = bike::HOOD_ROTATION_X;
-    let base = super::equipment::axis_angle(DVec3::X, rotation);
-    seats.map(|radius| GripFrame {
-        shaft_thumbward: DVec3::new(0.0, -rotation.sin(), rotation.cos()),
-        roll_reference: DVec3::new(0.0, -rotation.cos(), -rotation.sin()),
-        base,
+pub(crate) fn bike_roll_reference(side: Side) -> DVec3 {
+    DVec3::new(-0.45 * side.sign(), -1.0, 0.0).normalize()
+}
+
+/// Returns the BikeErg grip frames (left, right): each hand on its drop,
+/// with the thumb to the front. `seats` is as in [`rower_grip_frames`].
+#[must_use]
+pub(crate) fn bike_grip_frames(bike: &BikeFit, seats: [f64; 2]) -> [GripFrame; 2] {
+    let frame = |side: Side, radius: f64| GripFrame {
+        shaft_thumbward: bike.drop_axis(side),
+        roll_reference: bike_roll_reference(side),
+        base: DQuat::IDENTITY,
         radius,
         flat_window: 1.0,
-    })
+    };
+    [frame(Side::Left, seats[0]), frame(Side::Right, seats[1])]
 }
 
 /// Returns the install-time closure options of a sport.
@@ -141,11 +149,11 @@ pub fn closure_options(sport: Sport, side: f64) -> ClosureOptions {
         ),
         Sport::Bike => (
             GripSurface {
-                radius: bike::HOOD_RADIUS,
+                radius: bike::DROP_RADIUS,
                 shape: GripShape::Cylinder,
                 thumb_end_axial: None,
             },
-            bike::HOOD_THUMB_OPPOSE,
+            bike::DROP_THUMB_OPPOSE,
             true,
         ),
     };
@@ -744,7 +752,7 @@ mod tests {
         assert!((ski.thumb_oppose - 1.75).abs() < 1e-15);
         assert!(!ski.wrap_finger_stages);
         let bike = closure_options(Sport::Bike, -1.0);
-        assert!((bike.surface.radius - 0.018).abs() < 1e-15);
+        assert!((bike.surface.radius - 0.0136).abs() < 1e-15);
         assert_eq!(bike.surface.thumb_end_axial, None);
         assert!((bike.thumb_oppose - 1.56).abs() < 1e-15);
         assert!(bike.wrap_finger_stages);
@@ -767,9 +775,20 @@ mod tests {
                 frame.shaft_thumbward
             );
         }
-        for frame in bike_grip_frames([0.02; 2]) {
-            assert!((frame.shaft_thumbward[1] - 0.237_702_626_427_134_6).abs() < 1e-12);
-            assert!((frame.shaft_thumbward[2] - 0.971_337_974_852_029_7).abs() < 1e-12);
+        // In the hook of the drops the thumb points to the front and up, and
+        // the palm closes from the outside.
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/replay/authored/bike.glb");
+        let fit = BikeFit::read(&std::fs::read(path).expect("bike.glb")).expect("the markers");
+        for (side, frame) in
+            [(-1.0, 0), (1.0, 1)].map(|(s, i)| (s, bike_grip_frames(&fit, [0.02; 2])[i]))
+        {
+            assert!(
+                frame.shaft_thumbward[2] > 0.7 && frame.shaft_thumbward[1] > 0.5,
+                "{:?}",
+                frame.shaft_thumbward
+            );
+            assert!(side * frame.roll_reference[0] < -0.3 && frame.roll_reference[1] < -0.8);
         }
     }
 }

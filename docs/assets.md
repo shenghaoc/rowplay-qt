@@ -15,7 +15,7 @@ Related documents:
 
 | Directory | Contents | Origin |
 | --- | --- | --- |
-| `authored/` | The rowing venue, the shell, the athlete, the SkiErg pole, the skis and the water normal map | Made for this application with Blender |
+| `authored/` | The rowing venue, the shell, the athlete, the SkiErg pole, the bicycle, the skis and the water normal map | Made for this application with Blender |
 | `rowplay-rigs-v3.glb` | The equipment rigs, 29,292 triangles, no textures | Vendored |
 | `venues/` | 8 baked venues (the SkiErg and the BikeErg, four tiers), each a GLB with a contract JSON, and two procedural PNG maps. The rower has none: `authored/` draws its whole scene. | Vendored |
 | `environments/` | 6 material sets, each with a diffuse, a normal and a roughness JPEG of 512 px | Vendored |
@@ -35,8 +35,8 @@ the manifest.
 No authored GLB contains a texture. The athlete has one material for each
 of its sixteen slots: eight roles and eight outfit regions (ADR 0026).
 `build.rs` binds them to the colours of the scene, and `export_athlete.py`
-refuses an athlete without them. The shell, the ski pole and the buoy each
-have one placeholder material, and QML replaces it with the material of its
+refuses an athlete without them. The shell, the ski pole, the bicycle and
+the buoy each have one placeholder material, and QML replaces it with the material of its
 role. The environments and the dressing have no material. Vertex colours
 carry the albedo of the meshes that have them. One glTF unit is 1 m in the
 scene.
@@ -48,6 +48,8 @@ scene.
 | `rowing-shell.glb` | 46,488 as drawn | The single scull: hull, cockpit, riggers, oarlocks, seat, foot stretcher, fin and one oar. The scene draws the oar two times |
 | `rowplay-athlete.glb` | 48,632 | The athlete: one skinned mesh |
 | `ski-pole.glb` | 1,964 | One SkiErg pole (shaft, grip and basket) and one ski (base, painted top deck, binding plate, toe and heel) |
+| `bike.blend` | — | The source of the bicycle |
+| `bike.glb` | 10,452 | The BikeErg track bicycle: the frame, two wheels, the crankset, two pedals and ten marker nodes |
 | `buoy.glb` | 224 | One course buoy, drawn as 256 instances |
 | `rowing-environment.glb` | 24,669 | The land and six vegetation variants (nine meshes) |
 | `ski-environment.glb` | 28,798 | The SkiErg terrain and snowdrifts, one mesh of each for each tier, and three conifer variants (eleven meshes) |
@@ -260,6 +262,7 @@ the test, the exporter and this document together.
 | Largest texture dimension (`textureMax`) | 1,024 px | No |
 | Shell and two oars, as drawn | 60,000 triangles | Yes |
 | One SkiErg pole | 2,000 triangles | Yes |
+| Bicycle | 16,000 triangles | Yes |
 | Terrain | 16,000 triangles | Yes |
 | Far bank | 8,000 triangles | Yes |
 | Woodland | 6,000 triangles | Yes |
@@ -353,7 +356,7 @@ The same test file also holds these facts:
   transform, triangle lists and vertex colours. `build.rs` refuses a GLB
   that does not obey its contract (`validate_environment`,
   `validate_ski_environment`, `validate_dressing`, `validate_rowing_shell`,
-  `validate_ski_pole`).
+  `validate_ski_pole`, `validate_bike`).
 - The dimensions of the shell that connect to the rig are equal to the Rust
   constants in `rowing_shell.rs`. The hull is 7.8 m long.
 - The land is below the water surface in 36.2 m of the centre.

@@ -77,7 +77,7 @@ mod current {
     /// The equipment for the measurement of the grip surfaces.
     const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
     const POLE: &[u8] = include_bytes!("../../../assets/replay/authored/ski-pole.glb");
-    const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
+    const BIKE: &[u8] = include_bytes!("../../../assets/replay/authored/bike.glb");
 
     pub(crate) type Athlete = Read;
     pub(crate) type Local = JointPose;
@@ -99,7 +99,7 @@ mod current {
 
     pub(crate) fn rig() -> Rig {
         let athlete = read_athlete(GLB).expect("the athlete");
-        let meshes = GripMeshes::read(SHELL, POLE, RIGS).expect("the drawn grips");
+        let meshes = GripMeshes::read(SHELL, POLE, BIKE).expect("the drawn grips");
         let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
         let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
         let grips = [Sport::Rower, Sport::Skierg, Sport::Bike].map(|sport| {
@@ -126,6 +126,8 @@ mod current {
         /// SkiErg, for each hand (left, right): the unit direction up the
         /// pole and a point on its axis.
         pub poles: Option<[(V3, V3); 2]>,
+        /// The flexion of the knees from straight, in degrees.
+        pub knees: [f64; 2],
     }
 
     /// Returns the pose at step `at` of the 2000-step cycle.
@@ -138,6 +140,7 @@ mod current {
             poles: posed
                 .poles
                 .map(|poles| poles.map(|pole| (-pole.direction, pole.root))),
+            knees: posed.flexion.knees.map(|knee| knee.0.to_degrees()),
         }
     }
 
@@ -312,7 +315,7 @@ mod current {
     pub(crate) const WRISTS: [(Sport, [f64; 4], usize); 3] = [
         (Sport::Rower, [64.12, 0.0, 3.20, 54.82], 23),
         (Sport::Skierg, [46.85, 56.06, 27.84, 45.39], 0),
-        (Sport::Bike, [0.0, 37.65, 0.0, 42.14], 0),
+        (Sport::Bike, [0.38, 7.50, 0.0, 5.06], 0),
     ];
 
     pub(crate) type Steps = &'static [(u32, u32)];
@@ -331,7 +334,7 @@ mod current {
     pub(crate) const FOREARMS: [(Sport, [f64; 2], Steps); 3] = [
         (Sport::Rower, [72.79, 152.24], &[]),
         (Sport::Skierg, [3.46, 91.37], &[]),
-        (Sport::Bike, [49.93, 54.78], &[]),
+        (Sport::Bike, [32.83, 34.73], &[]),
     ];
 
     /// The shoulder record for each sport: the minimum and the maximum
@@ -343,15 +346,15 @@ mod current {
     pub(crate) const SHOULDERS: [(Sport, [f64; 2], Steps, usize); 3] = [
         (Sport::Rower, [-43.78, 79.92], &[(799, 854)], 0),
         (Sport::Skierg, [-79.67, 16.87], &[], 632),
-        (Sport::Bike, [-44.16, -26.24], &[], 0),
+        (Sport::Bike, [-54.24, -29.44], &[], 0),
     ];
 
     pub(crate) type LegRecord = ([f64; 2], Steps);
 
     /// The leg record for each sport, in the order of `LEG_RANGES`.
     ///
-    /// BikeErg: the ankle dorsiflexion exceeds the range at each step
-    /// (tracked in #259).
+    /// BikeErg: the pitch of each shoe is the pedal angle of
+    /// `bike_equipment::shoe_pitch`.
     pub(crate) const LEGS: [(Sport, [LegRecord; 5]); 3] = [
         (
             Sport::Rower,
@@ -376,11 +379,11 @@ mod current {
         (
             Sport::Bike,
             [
-                ([45.84, 89.12], &[]),
-                ([-4.18, 6.34], &[]),
-                ([-16.44, -3.00], &[]),
-                ([20.37, 63.17], &[(0, 2000)]),
-                ([-13.41, -9.04], &[]),
+                ([72.49, 121.71], &[]),
+                ([-5.21, 3.13], &[]),
+                ([-14.83, -0.81], &[]),
+                ([7.01, 25.37], &[]),
+                ([-13.49, -8.03], &[]),
             ],
         ),
     ];
@@ -994,6 +997,25 @@ fn the_skierg_shaft_leaves_the_hand_on_the_little_finger_side() {
 fn print_the_measurements() {
     let rig = current::rig();
     for sport in SPORTS {
+        for ((name, _, _), (extent, out)) in
+            LEG_RANGES.iter().zip(leg_extents(&leg_sweep(&rig, sport)))
+        {
+            println!(
+                "leg {sport:?}: {name} [{:.2}, {:.2}] degrees, outside at {}",
+                extent[0],
+                extent[1],
+                listed(&out)
+            );
+        }
+        let knees = (0..=2000u32)
+            .flat_map(|step| current::step(&rig, sport, f64::from(step)).knees)
+            .fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], knee| {
+                [low.min(knee), high.max(knee)]
+            });
+        println!(
+            "leg {sport:?}: knee flexion [{:.2}, {:.2}] degrees",
+            knees[0], knees[1]
+        );
         let samples = sweep(&rig, sport);
         let WristSweep {
             worst,

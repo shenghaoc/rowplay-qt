@@ -41,7 +41,7 @@ type V3 = DVec3;
 const GLB: &[u8] = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
 const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
 const POLE: &[u8] = include_bytes!("../../../assets/replay/authored/ski-pole.glb");
-const RIGS: &[u8] = include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb");
+const BIKE: &[u8] = include_bytes!("../../../assets/replay/authored/bike.glb");
 
 /// The eleven phases: a sport and a step of the 2000-step cycle.
 const PHASES: [(&str, Sport, u32); 11] = [
@@ -152,7 +152,7 @@ const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 
 fn rig(bytes: &[u8]) -> Rig {
     let athlete = read_athlete(bytes).expect("the athlete");
-    let meshes = GripMeshes::read(SHELL, POLE, RIGS).expect("the drawn grips");
+    let meshes = GripMeshes::read(SHELL, POLE, BIKE).expect("the drawn grips");
     let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
     let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
     let grips = SPORTS.map(|sport| {
@@ -631,11 +631,14 @@ fn print_the_deepest_poses() {
 /// With the feet of the rower in their shoes, the thin skin of the right
 /// knee at the catch is 13.2 %, because the knee shape has its key on
 /// splayed feet. Thus the limit is 14.5 % (tracked in #259).
+///
+/// The wrist shape has its key on the hand in the hook of the track
+/// handlebar. There the thin skin of the wrist is 7.3 %.
 const BOUNDS: [(Hinge, DVec3); 4] = [
     (Hinge::Elbow, DVec3::new(0.135, 0.075, 0.065)),
     (Hinge::Knee, DVec3::new(0.145, 0.08, 0.10)),
     (Hinge::Shoulder, DVec3::new(0.14, 0.015, 0.035)),
-    (Hinge::Wrist, DVec3::new(0.065, 0.055, 0.035)),
+    (Hinge::Wrist, DVec3::new(0.085, 0.055, 0.035)),
 ];
 
 #[test]
@@ -673,7 +676,7 @@ fn the_skin_holds_its_shape_at_every_phase() {
 const KEYS: [(Hinge, Sport, [u32; 2], Option<f64>); 4] = [
     (Hinge::Elbow, Sport::Skierg, [310, 310], Some(0.99997)),
     (Hinge::Knee, Sport::Rower, [0, 0], None),
-    (Hinge::Wrist, Sport::Bike, [490, 1510], None),
+    (Hinge::Wrist, Sport::Bike, [700, 1300], None),
     (Hinge::Shoulder, Sport::Rower, [760, 760], Some(0.40953)),
 ];
 
@@ -721,8 +724,8 @@ fn the_weights_and_helpers_follow_the_pose_at_every_step() {
                 weights.iter().all(|w| (0.0..=1.0).contains(w)),
                 "{sport:?} {step}: {weights:?}"
             );
-            // No shape pops. Each key is more than 0.5 rad from rest, thus a
-            // turn of θ changes the weight by 2θ maximum. The 1e-6 margin is
+            // No shape pops. The nearest key is the wrist key, approximately
+            // 0.3 rad from rest. A turn of θ changes the weight by 3.5θ maximum. The 1e-6 margin is
             // for the `acos` resolution of `turn`.
             if let Some(last) = &last {
                 for (k, (a, b)) in last.deformation.correctives.iter().zip(weights).enumerate() {
@@ -730,7 +733,7 @@ fn the_weights_and_helpers_follow_the_pose_at_every_step() {
                     let turned =
                         turn(last.locals[bone].rotation, posed.locals[bone].rotation).to_radians();
                     assert!(
-                        (a - b).abs() <= 2.0 * turned + 1e-6,
+                        (a - b).abs() <= 3.5 * turned + 1e-6,
                         "{sport:?} {step}: shape {k} {a} to {b} in a turn of {turned}"
                     );
                 }

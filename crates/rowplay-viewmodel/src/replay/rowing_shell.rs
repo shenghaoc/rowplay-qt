@@ -227,26 +227,33 @@ pub(crate) fn mesh_triangles(glb: &Glb, mesh: usize, owner: &str) -> Result<u64,
     Ok(total)
 }
 
-/// Validates the authored rowing pack against the rowing entries of the
-/// vendored V3 library and the triangle budget.
+/// The mesh roles and the triangles of each template root.
+pub(crate) type AuthoredTemplates = (Vec<MeshNodeRole>, Vec<(String, u64)>);
+
+/// Validates the template roots of an authored pack: each of `templates`
+/// one time, not nested, with the version, the part count and the roles of
+/// its meshes. `pack` and `sport` name the pack in an error.
+///
+/// Returns the role of each mesh node and the triangles of each template.
 ///
 /// # Errors
-/// Returns an error that names the template, the slot or the node that
-/// breaks a rule.
-pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShell, AssetError> {
-    let glb = read(bytes)?;
-    let nodes = glb.nodes()?;
-    validate_accessors(&glb, &nodes)?;
-
+/// Returns an error that names the template or the node that breaks a rule.
+pub(crate) fn authored_templates(
+    glb: &Glb,
+    nodes: &[Node],
+    templates: &[&str],
+    pack: &str,
+    sport: &str,
+) -> Result<AuthoredTemplates, AssetError> {
     let mut roots = Vec::new();
-    for node in &nodes {
+    for node in nodes {
         if extra_str(node, "replayAssetKind") != Some("composite") {
             continue;
         }
         let template = template_of(node).unwrap_or_default();
-        if !ROWING_TEMPLATES.contains(&template) {
+        if !templates.contains(&template) {
             return Err(AssetError::Hierarchy(format!(
-                "the rowing shell carries a non-rowing composite {} ({template})",
+                "the {pack} carries a non-{sport} composite {} ({template})",
                 node.description()
             )));
         }
@@ -255,14 +262,14 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
             .any(|&root: &usize| template_of(&nodes[root]) == Some(template))
         {
             return Err(AssetError::Hierarchy(format!(
-                "duplicate rowing template {template}"
+                "duplicate {sport} template {template}"
             )));
         }
         let mut parent = node.parent;
         while let Some(index) = parent {
             if extra_str(&nodes[index], "replayAssetKind") == Some("composite") {
                 return Err(AssetError::Hierarchy(format!(
-                    "rowing templates cannot be nested: {template}"
+                    "{sport} templates cannot be nested: {template}"
                 )));
             }
             parent = nodes[index].parent;
@@ -272,13 +279,13 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
 
     let mut mesh_roles = Vec::new();
     let mut triangles = Vec::new();
-    for template in ROWING_TEMPLATES {
+    for &template in templates {
         let Some(&root) = roots
             .iter()
             .find(|&&root| template_of(&nodes[root]) == Some(template))
         else {
             return Err(AssetError::Hierarchy(format!(
-                "the rowing shell is missing {template}"
+                "the {pack} is missing {template}"
             )));
         };
         let node = &nodes[root];
@@ -305,7 +312,7 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
         let mut roles = Vec::new();
         let before = mesh_roles.len();
         let meshes = u64::from(snapshot(
-            &nodes,
+            nodes,
             root,
             template,
             &mut roles,
@@ -331,7 +338,7 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
                 .iter()
                 .find(|candidate| candidate.name == role.name)
                 .expect("snapshot names come from the node list");
-            let part = mesh_triangles(&glb, mesh_node.mesh.expect("a mesh part"), &role.name)?;
+            let part = mesh_triangles(glb, mesh_node.mesh.expect("a mesh part"), &role.name)?;
             total = u64::checked_add(total, part).ok_or_else(|| AssetError::Geometry {
                 node: role.name.clone(),
                 reason: TOO_MANY.to_owned(),
@@ -339,6 +346,22 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
         }
         triangles.push((template.to_owned(), total));
     }
+    Ok((mesh_roles, triangles))
+}
+
+/// Validates the authored rowing pack against the rowing entries of the
+/// vendored V3 library and the triangle budget.
+///
+/// # Errors
+/// Returns an error that names the template, the slot or the node that
+/// breaks a rule.
+pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShell, AssetError> {
+    let glb = read(bytes)?;
+    let nodes = glb.nodes()?;
+    validate_accessors(&glb, &nodes)?;
+
+    let (mut mesh_roles, mut triangles) =
+        authored_templates(&glb, &nodes, &ROWING_TEMPLATES, "rowing shell", "rowing")?;
 
     let leaves: Vec<_> = nodes
         .iter()

@@ -104,9 +104,14 @@ pub const EQ_BLADE_RIGHT: usize = EQUIPMENT + 39;
 pub const EQ_POLE_LEAVES_LEFT: usize = EQUIPMENT + 46;
 /// The positions of the SkiErg right pole leaves.
 pub const EQ_POLE_LEAVES_RIGHT: usize = EQUIPMENT + 55;
+/// The BikeErg left pedal: the position xyz of its axle, then the rotation
+/// xyzw.
+pub const EQ_PEDAL_LEFT: usize = EQUIPMENT + 64;
+/// The BikeErg right pedal: position xyz, then rotation xyzw.
+pub const EQ_PEDAL_RIGHT: usize = EQUIPMENT + 71;
 
 /// The number of floats in the equipment block.
-pub const EQUIPMENT_COUNT: usize = 64;
+pub const EQUIPMENT_COUNT: usize = 78;
 
 /// The start of the deformation block: one weight for each corrective shape,
 /// in the order of [`CORRECTIVE_NAMES`].
@@ -183,6 +188,8 @@ pub fn layout_json() -> Value {
         ("bladeRight", EQ_BLADE_RIGHT),
         ("poleLeavesLeft", EQ_POLE_LEAVES_LEFT),
         ("poleLeavesRight", EQ_POLE_LEAVES_RIGHT),
+        ("pedalLeft", EQ_PEDAL_LEFT),
+        ("pedalRight", EQ_PEDAL_RIGHT),
         ("correctives", CORRECTIVES),
         ("correctiveCount", CORRECTIVE_COUNT),
         ("shoulderHalfLeft", SHOULDER_HALF_LEFT),
@@ -228,12 +235,14 @@ mod tests {
         assert_eq!(EQ_BLADE_RIGHT, EQ_BLADE_LEFT + 7);
         assert_eq!(EQ_POLE_LEAVES_LEFT, EQ_BLADE_RIGHT + 7);
         assert_eq!(EQ_POLE_LEAVES_RIGHT, EQ_POLE_LEAVES_LEFT + 9);
-        assert_eq!(EQ_POLE_LEAVES_RIGHT + 9, EQUIPMENT + EQUIPMENT_COUNT);
-        assert_eq!(CORRECTIVES, 28 + 133 + 64);
+        assert_eq!(EQ_PEDAL_LEFT, EQ_POLE_LEAVES_RIGHT + 9);
+        assert_eq!(EQ_PEDAL_RIGHT, EQ_PEDAL_LEFT + 7);
+        assert_eq!(EQ_PEDAL_RIGHT + 7, EQUIPMENT + EQUIPMENT_COUNT);
+        assert_eq!(CORRECTIVES, 28 + 133 + 78);
         assert_eq!(SHOULDER_HALF_LEFT, CORRECTIVES + 8);
         assert_eq!(SHOULDER_HALF_RIGHT + 4, LENGTH);
-        assert_eq!(LENGTH, 28 + 133 + 64 + 8 + 2 * 4);
-        assert_eq!(LENGTH, 241);
+        assert_eq!(LENGTH, 28 + 133 + 78 + 8 + 2 * 4);
+        assert_eq!(LENGTH, 255);
         assert_eq!(joint_offset(18) + JOINT_STRIDE, EQUIPMENT);
         assert_eq!(empty_frame().len(), LENGTH);
     }
@@ -250,7 +259,7 @@ mod tests {
         assert_eq!(object["wheel"], json!(EQ_WHEEL));
         assert_eq!(object["correctives"], json!(EQUIPMENT + EQUIPMENT_COUNT));
         assert_eq!(object["correctiveCount"], json!(8));
-        assert_eq!(object.len(), 42);
+        assert_eq!(object.len(), 44);
         assert_eq!(object["seatPosition"], object["poleLeft"]);
         assert_eq!(object["poleVisualLeft"], object["oarLeft"]);
         assert_eq!(object["poleVisualRight"], object["oarRight"]);

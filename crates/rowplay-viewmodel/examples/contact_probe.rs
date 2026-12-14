@@ -27,7 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let meshes = GripMeshes::read(
         include_bytes!("../../../assets/replay/authored/rowing-shell.glb"),
         include_bytes!("../../../assets/replay/authored/ski-pole.glb"),
-        include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb"),
+        include_bytes!("../../../assets/replay/authored/bike.glb"),
     )?;
     let solver = BodySolver::new(&athlete, GripSurfaces::measure(&athlete, &meshes)?)?;
     let dense = std::env::args().any(|arg| arg == "--dense");
@@ -81,7 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let at = f64::from(step);
                 let stroke = fallback_stroke_pose(sport, at / 2000.0 * std::f64::consts::TAU, 30.0);
                 let rig = solve_rig_pose(sport, &stroke, at * 3.0, false);
-                let targets = rig_targets(&rig);
+                let targets = rig_targets(&rig, &meshes.bike_fit);
                 let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
                 // The SkiErg has no rig targets. Its poles give the grips.
                 let hands = match (posed.poles, targets) {

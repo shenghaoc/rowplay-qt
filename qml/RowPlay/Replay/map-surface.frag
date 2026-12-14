@@ -12,6 +12,11 @@
 
 // Qt loads a KTX map as linear data, thus the shader decodes the sRGB
 // values of the colour map (IEC 61966-2-1).
+// map-surface.vert gives the position and the normal in the space of the
+// mesh.
+VARYING vec3 mapMeshPosition;
+VARYING vec3 mapMeshNormal;
+
 vec3 mapSrgbToLinear(vec3 c)
 {
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
@@ -36,7 +41,29 @@ void MAIN()
     float roughness = dryRoughness;
     if (detail > 0.0) {
         // The maps lie on the ground plane. One tile is `tileSize` metres.
+        // The tangent is +x and the bitangent is +z, the axes of `uv`.
         vec2 uv = VAR_WORLD_POSITION.xz / tileSize;
+        vec3 tangent = vec3(1.0, 0.0, 0.0);
+        vec3 bitangent = vec3(0.0, 0.0, 1.0);
+        if (meshMapping > 0.0) {
+            // A part that moves: the maps lie on the plane of the mesh that
+            // faces the surface most, thus they move with the part.
+            vec3 at = mapMeshPosition / tileSize;
+            vec3 facing = abs(mapMeshNormal);
+            if (facing.x >= facing.y && facing.x >= facing.z) {
+                uv = at.zy;
+                tangent = vec3(0.0, 0.0, 1.0);
+                bitangent = vec3(0.0, 1.0, 0.0);
+            } else if (facing.y >= facing.z) {
+                uv = at.xz;
+            } else {
+                uv = at.xy;
+                bitangent = vec3(0.0, 1.0, 0.0);
+            }
+            mat3 turn = mat3(MODEL_MATRIX);
+            tangent = normalize(turn * tangent);
+            bitangent = normalize(turn * bitangent);
+        }
         // Far ground keeps a part of the detail, thus it does not sparkle.
         float near = 1.0 - smoothstep(nearDistance, farDistance,
                                       distance(CAMERA_POSITION, VAR_WORLD_POSITION));
@@ -66,9 +93,8 @@ void MAIN()
         float shade = mix(1.0, min(orm.r / occlusionMean, 1.25), occlusion);
         albedo = mix(vec3(1.0), ratio * shade, amount);
         roughness = mix(dryRoughness, mix(orm.g, max(dryRoughness, orm.g), roughFloor), amount);
-        // The tangent is +x and the bitangent is +z, the axes of `uv`.
         vec2 slope = mapSlope(normalMap, uv) * bump * amount;
-        NORMAL = normalize(NORMAL + vec3(slope.x, 0.0, slope.y));
+        NORMAL = normalize(NORMAL + tangent * slope.x + bitangent * slope.y);
     }
     if (ridge > 0.0) {
         // Groomed snow: ridges along a course that is a ring around the
@@ -84,7 +110,7 @@ void MAIN()
         albedo *= 1.0 - ridgeShade * keep * (0.5 - 0.5 * sin(6.2831853 * phase));
     }
     BASE_COLOR = vec4(tint.rgb * albedo * mix(1.0, wetShade, wet), mesh.a);
-    METALNESS = 0.0;
+    METALNESS = metalness;
     ROUGHNESS = mix(roughness, wetRoughness, wet);
     SPECULAR_AMOUNT = mix(drySpecular, wetSpecular, wet);
 }

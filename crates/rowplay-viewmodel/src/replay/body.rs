@@ -70,15 +70,22 @@ const ARM_TOLERANCE: f64 = 1e-10;
 /// The maximum number of alternations of a hand.
 const ARM_PASS_GUARD: usize = 64;
 
-/// The maximum fraction of its reach that the reference athlete uses on the
-/// BikeErg bar. The hip hinge gives the athlete the same arm extension.
-pub(crate) const BIKE_REFERENCE_EXTENSION: f64 = 0.978_530_576_426_840_5;
+/// The maximum fraction of the shoulder-to-wrist length of the straight arm
+/// that the rider uses on the drops. The hip hinge leans the trunk until the
+/// arms have this extension. At 0.96, the elbow has a flexion of
+/// approximately 33 degrees. The value is an owner decision.
+pub(crate) const BIKE_ARM_EXTENSION: f64 = 0.96;
 /// The minimum angle of the torso (hip centre to shoulder centre) above the
-/// horizontal for the BikeErg hip hinge. Source: Holliday and Swart,
-/// "Anthropometrics, flexibility and training history as determinants for
-/// bicycle configuration", *Sports Medicine and Health Science* 3(2), 2021,
-/// Table 2.
-pub const BIKE_MIN_TORSO_ANGLE: Radians = Radians::from_degrees(40.0);
+/// horizontal for the BikeErg hip hinge. The rider holds the drops of a
+/// track handlebar. Holliday and Swart, "Anthropometrics, flexibility and
+/// training history as determinants for bicycle configuration", *Sports
+/// Medicine and Health Science* 3(2), 2021, Table 2, give 40 degrees for the
+/// hoods of a road handlebar. Fintelman, Sterling, Hemida and Li, "Optimal
+/// cycling time trial position models: aerodynamics versus power output and
+/// metabolic energy", *Journal of Biomechanics* 47(8), 2014, measured 0 to
+/// 24 degrees in the time-trial position of 19 cyclists. The drops lie
+/// between the two; the 22 degrees is an owner decision within that range.
+pub const BIKE_MIN_TORSO_ANGLE: Radians = Radians::from_degrees(22.0);
 /// Half of the width of the RowErg tangency ease, in square metres of the
 /// squared reach margin ([`ease_tangency`]). It limits the oar yaw to
 /// approximately 0.01 rad for each replay step at the finish.
@@ -274,16 +281,19 @@ impl Trunk {
         }
     }
 
-    /// Returns the trunk turned forward about the hips by `angle`.
+    /// Returns the trunk turned forward about the hips by `angle`. The neck
+    /// takes half of the turn and the head takes none, thus the rider
+    /// continues to look along the track.
     fn hinged(self, angle: f64) -> Self {
         let turn = axis_angle(DVec3::X, angle);
         let on = |q: DQuat| quat_normalize_or_identity(quat_mul(turn, q));
+        let half = axis_angle(DVec3::X, 0.5 * angle);
         Trunk {
             pelvis: on(self.pelvis),
             spine: on(self.spine),
             chest: on(self.chest),
-            neck: on(self.neck),
-            head: on(self.head),
+            neck: quat_normalize_or_identity(quat_mul(half, self.neck)),
+            head: self.head,
             clavicles: on(self.clavicles),
         }
     }
@@ -539,13 +549,6 @@ impl BodySolver {
         arm.upper_length + arm.lower_length
     }
 
-    /// Returns the structural reach plus the distance from the wrist to the
-    /// grip channel centre, in metres.
-    #[must_use]
-    pub(crate) fn arm_reach(&self, sport: Sport, side: Side) -> f64 {
-        self.structural_reach(side) + self.channel(sport, side).length()
-    }
-
     /// Poses the athlete for one step. `warped_cycle`
     /// ([`super::grip::warped_cycle`]) is the clock of the RowErg's
     /// flat-wrist window. The SkiErg uses [`Self::pose_stroke`].
@@ -561,8 +564,8 @@ impl BodySolver {
             SportRigPose::Bike(bike) => (
                 Sport::Bike,
                 &bike.body,
-                bike_targets(bike),
-                bike_grip_frames(self.seats(Sport::Bike)),
+                bike_targets(bike, &self.grips.bike),
+                bike_grip_frames(&self.grips.bike, self.seats(Sport::Bike)),
             ),
             SportRigPose::SkiErg(_) => return self.pose_stroke(rig).posed,
         };
@@ -575,7 +578,8 @@ impl BodySolver {
 
         let trunk = Trunk::new(body);
         self.place_trunk(&mut work, &trunk, contacts.pelvis);
-        let hip_hinge = (sport == Sport::Bike).then(|| self.bike_hip_hinge(&work, &contacts));
+        let hip_hinge =
+            (sport == Sport::Bike).then(|| self.bike_hip_hinge(&work, &contacts, &frames));
         if let Some(angle) = hip_hinge.filter(|angle| *angle > 0.0) {
             self.place_trunk(&mut work, &trunk.hinged(angle), contacts.pelvis);
         }
@@ -966,9 +970,14 @@ impl BodySolver {
     }
 
     /// Returns the minimum forward hip hinge in radians that brings the two
-    /// shoulders to [`BIKE_REFERENCE_EXTENSION`] of their reach from the
-    /// bar, limited by [`BIKE_MIN_TORSO_ANGLE`].
-    fn bike_hip_hinge(&self, work: &Work, contacts: &ContactTargets) -> f64 {
+    /// shoulders to [`BIKE_ARM_EXTENSION`] of their reach from the wrists
+    /// on the bar, limited by [`BIKE_MIN_TORSO_ANGLE`].
+    fn bike_hip_hinge(
+        &self,
+        work: &Work,
+        contacts: &ContactTargets,
+        frames: &[GripFrame; 2],
+    ) -> f64 {
         let pivot = work.position[BoneRole::Hips.index()];
         let turned =
             |point: DVec3, angle: f64| pivot + (axis_angle(DVec3::X, angle) * (point - pivot));
@@ -980,10 +989,18 @@ impl BodySolver {
             self.child_position(work, BoneRole::LeftUpperLeg),
             self.child_position(work, BoneRole::RightUpperLeg),
         ];
-        let hands = [contacts.left_hand, contacts.right_hand];
+        // The wrist of each hand, with the hand in its channel orientation.
+        let wrist = |side: Side, target: DVec3| {
+            let hand = self.channel_orientation(side, &frames[slot(side)]);
+            target - (hand * self.channel(Sport::Bike, side))
+        };
+        let hands = [
+            wrist(Side::Left, contacts.left_hand),
+            wrist(Side::Right, contacts.right_hand),
+        ];
         let limits = [
-            self.arm_reach(Sport::Bike, Side::Left) * BIKE_REFERENCE_EXTENSION,
-            self.arm_reach(Sport::Bike, Side::Right) * BIKE_REFERENCE_EXTENSION,
+            self.structural_reach(Side::Left) * BIKE_ARM_EXTENSION,
+            self.structural_reach(Side::Right) * BIKE_ARM_EXTENSION,
         ];
         let reaches = |angle: f64| {
             (0..2).all(|i| (hands[i] - turned(shoulders[i], angle)).length() <= limits[i])
@@ -1028,7 +1045,7 @@ impl BodySolver {
     }
 
     /// Returns the pole of the BikeErg elbow: the arm pole, turned about the
-    /// shoulder-to-wrist line to the contact axis of the hood. The turn is
+    /// shoulder-to-wrist line to the contact axis of the drop. The turn is
     /// the minimum that brings the forearm to 51 degrees from square to that
     /// axis, the ulnar limit of [`WRIST_DEVIATION`]. The limit is on the
     /// lean of the forearm, not on the ISB wrist angle. The hand and the

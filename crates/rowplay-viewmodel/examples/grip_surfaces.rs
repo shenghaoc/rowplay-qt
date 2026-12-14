@@ -110,7 +110,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let meshes = GripMeshes::read(
         include_bytes!("../../../assets/replay/authored/rowing-shell.glb"),
         include_bytes!("../../../assets/replay/authored/ski-pole.glb"),
-        include_bytes!("../../../assets/replay/rowplay-rigs-v3.glb"),
+        include_bytes!("../../../assets/replay/authored/bike.glb"),
     )?;
     let surfaces = GripSurfaces::measure(&athlete, &meshes)?;
     for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {

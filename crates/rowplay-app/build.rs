@@ -236,13 +236,17 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     let pole = read("authored/ski-pole.glb");
     rowplay_viewmodel::replay::ski_pole::validate_ski_pole(&pole, &library)
         .unwrap_or_else(|error| panic!("authored ski pole fails its contract: {error}"));
+    // The track bicycle. Its markers give the pose of the athlete.
+    let bike = read("authored/bike.glb");
+    rowplay_viewmodel::replay::bike::validate_bike(&bike)
+        .unwrap_or_else(|error| panic!("authored bike fails its contract: {error}"));
     let athlete =
         rowplay_viewmodel::replay::athlete::read_athlete(&read("authored/rowplay-athlete.glb"))
             .unwrap_or_else(|error| panic!("the athlete GLB is refused: {error}"));
 
     // The grip surfaces, measured on the handle, the SkiErg grip and the
-    // BikeErg hoods in the closure frame of each hand.
-    let meshes = rowplay_viewmodel::replay::grip_surface::GripMeshes::read(&shell, &pole, &rigs)
+    // BikeErg drops in the closure frame of each hand.
+    let meshes = rowplay_viewmodel::replay::grip_surface::GripMeshes::read(&shell, &pole, &bike)
         .unwrap_or_else(|error| panic!("read the grip meshes: {error}"));
     let surfaces =
         rowplay_viewmodel::replay::grip_surface::GripSurfaces::measure(&athlete, &meshes)
@@ -297,7 +301,7 @@ fn write_grip_surfaces(
         }
         source.push_str("    ],\n");
     }
-    source.push_str("] }\n");
+    writeln!(source, "], bike: {:?} }}", surfaces.bike).expect("format the bike fit");
     std::fs::write(out_dir.join("replay_grip_surfaces.rs"), source)
         .expect("write replay_grip_surfaces.rs");
 }
@@ -323,7 +327,8 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         .join("replay");
 
     // (source GLB, generated component, module subdirectory, exported type)
-    const PACKS: [(&str, &str, &str, &str); 13] = [
+    const PACKS: [(&str, &str, &str, &str); 14] = [
+        ("authored/bike.glb", "Bike.qml", "bike", "BikeRig"),
         ("authored/buoy.glb", "Buoy.qml", "buoy", "CourseBuoy"),
         (
             "authored/rowing-shell.glb",
@@ -438,7 +443,7 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         // The shadow roles and the athlete's level-of-detail bias, which the
         // scene sets on each instance (ReplayScene.qml).
         let roles = rowplay_viewmodel::replay::venue_qml::ModelRoles {
-            shadows: matches!(exported, "Athlete" | "Rigs" | "RowingRig"),
+            shadows: matches!(exported, "Athlete" | "Rigs" | "RowingRig" | "BikeRig"),
             lod_bias: exported == "Athlete",
         };
         if roles.shadows || roles.lod_bias {
@@ -473,7 +478,7 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
                     use_ultra_emitters(&dir, &component, &generated);
                 }
             }
-        } else if exported == "Athlete" || exported == "Rigs" {
+        } else if matches!(exported, "Athlete" | "Rigs" | "BikeRig") {
             set_model_reflections(&generated, true, false);
         }
         qrc_entries.push(format!(

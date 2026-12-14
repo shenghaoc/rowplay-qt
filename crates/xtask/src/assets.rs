@@ -129,8 +129,12 @@ struct MaterialSet {
     /// Write the colour map. A surface that keeps its own colour does not
     /// use it.
     color_map: bool,
-    /// The edge of the maps in pixels, and its name in a file name.
+    /// The edge of the maps of the archive in pixels.
     size: u32,
+    /// The edge of the largest level written, and its name in a file name.
+    /// A smaller edge than `size` drops the top levels of the chain, thus
+    /// the file is the mip tail of the full set.
+    keep: u32,
     label: &'static str,
 }
 
@@ -144,17 +148,35 @@ impl MaterialSet {
             metalness: false,
             color_map: true,
             size: 1024,
+            keep: 1024,
             label: "1k",
         }
     }
 }
 
-const SETS: [MaterialSet; 3] = [
+const SETS: [MaterialSet; 5] = [
     MaterialSet::new("grass004", "ambientcg-grass004-1k", "Grass004_1K-JPG"),
     // The snow keeps the colours of the scheme.
     MaterialSet {
         color_map: false,
         ..MaterialSet::new("snow010a", "ambientcg-snow010a-1k", "Snow010A_1K-JPG")
+    },
+    // The bicycle keeps the colours of the scheme and of the rider.
+    MaterialSet {
+        color_map: false,
+        occlusion: false,
+        metalness: false,
+        keep: 512,
+        label: "512",
+        ..MaterialSet::new("leather037", "ambientcg-leather037-1k", "Leather037_1K-JPG")
+    },
+    MaterialSet {
+        color_map: false,
+        occlusion: false,
+        metalness: false,
+        keep: 512,
+        label: "512",
+        ..MaterialSet::new("rubber004", "ambientcg-rubber004-1k", "Rubber004_1K-JPG")
     },
     MaterialSet {
         color_map: false,
@@ -404,12 +426,17 @@ fn materials(root: &Path, sources: &[Source], only: Option<&str>) -> Result<()> 
 
         let dir = root.join(MATERIALS).join(set.name);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        // The levels above `keep` are not written.
+        let skip = (set.size / set.keep).trailing_zeros() as usize;
         let maps = [
-            ("color", ktx(Format::Bc1, &color_levels(&color))),
-            ("normal", ktx(Format::Bc3, &normal_levels(&normal))),
+            ("color", ktx(Format::Bc1, &color_levels(&color)[skip..])),
+            ("normal", ktx(Format::Bc3, &normal_levels(&normal)[skip..])),
             (
                 "orm",
-                ktx(Format::Bc1, &orm_levels(&occlusion, &roughness, &metalness)),
+                ktx(
+                    Format::Bc1,
+                    &orm_levels(&occlusion, &roughness, &metalness)[skip..],
+                ),
             ),
         ];
         for (map, bytes) in maps {

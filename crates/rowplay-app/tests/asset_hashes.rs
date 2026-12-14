@@ -93,6 +93,26 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "9130333b0f32c57739ddbcd9a464a44acc0251bb990fa98f67c652c41b6d8a0d",
     ),
     (
+        "materials/leather037/leather037-normal-512.ktx",
+        349656,
+        "fec3a7b64b2b7bd0daf9ae641d23b886df4a98b89f6d67c195fb1d7a96099b06",
+    ),
+    (
+        "materials/leather037/leather037-orm-512.ktx",
+        174880,
+        "5706d07ae219e789cd64d96f660064495a867ba060e0c942a5d86d5783e603eb",
+    ),
+    (
+        "materials/rubber004/rubber004-normal-512.ktx",
+        349656,
+        "f83160ee8e66be202ca19ca1eb0d086f9b25d8648fff0d1fe49d66a919b1a408",
+    ),
+    (
+        "materials/rubber004/rubber004-orm-512.ktx",
+        174880,
+        "46845c2b6cd9363492da6230f9c74f8f9b8dfab4308aaa7eb24aac131d20fbe9",
+    ),
+    (
         "materials/snow005/snow005-normal-1k.ktx",
         1398236,
         "884f13ecee29fd97c86540712f1428ed765b0719998a063854e57cecfefc0108",
@@ -257,6 +277,8 @@ const AUTHORED: &[&str] = &[
     "authored/MANIFEST.json",
     "authored/bike-dressing.blend",
     "authored/bike-dressing.glb",
+    "authored/bike.blend",
+    "authored/bike.glb",
     "authored/buoy.glb",
     "authored/impostor-cards.glb",
     "authored/impostor-ski-cards.glb",
@@ -347,6 +369,11 @@ fn authored_assets_match_manifest_and_budgets() {
     let pole = &manifest["skiPole"];
     assert_eq!(pole["budget"].as_u64(), Some(2_000));
     assert!(pole["triangles"]["total"].as_u64().unwrap() <= 2_000);
+    // The frame, the crankset, the two wheels and the two pedals
+    // (`bike::validate_bike`).
+    let bike = &manifest["bike"];
+    assert_eq!(bike["budget"].as_u64(), Some(16_000));
+    assert!(bike["triangles"]["total"].as_u64().unwrap() <= 16_000);
     // `tools/blender/build_all.py` writes one buoy on each line.
     let course = table("course");
     assert_eq!(course.len(), 256);

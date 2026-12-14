@@ -50,15 +50,21 @@ jumps (ADR 0017).
    - Where the oar cannot bring the grip to the scheduled reach, the reach
      eases onto the tangency across a squared margin of 4 × 10⁻³ m². A
      hard limit made the grip jump at the finish.
-6. **BikeErg.** The athlete hinges forward at the hip until its arms have
-   the extension of the hero. The pelvis, saddle, bar and pedals do not
-   move.
-   - The torso, from hip joint centre to shoulder joint centre, stays 40°
-     or more above the horizontal. This is the lower end for fitness
-     cyclists in Holliday and Swart, *Sports Medicine and Health Science*
-     3(2):93–100, 2021, doi:10.1016/j.smhs.2021.02.007, Table 2. Concept2
-     publishes no torso angle.
-   - The elbow pole turns toward the contact axis of the hood until the
+6. **BikeErg.** The athlete rides a track bicycle with its hands in the
+   hooks of the drops. It hinges forward at the hip until the length from
+   each shoulder to its wrist is 0.96 of the straight arm. The neck takes
+   half of the hinge and the head takes none. The pelvis, saddle, bar and
+   pedals do not move. The marker nodes of `bike.glb` give their positions.
+   - The torso, from hip joint centre to shoulder joint centre, stays 22°
+     or more above the horizontal. The value is an owner decision for the
+     drops. Holliday and Swart, *Sports Medicine and Health Science*
+     3(2):93–100, 2021, doi:10.1016/j.smhs.2021.02.007, Table 2, give 40°
+     as the lower end for fitness cyclists on the hoods of a road
+     handlebar.
+   - The pitch of each shoe and of its pedal is the pedal angle of Kautz
+     et al., *International Journal of Sport Biomechanics* 7:29–53, 1991,
+     at the crank angle.
+   - The elbow pole turns toward the contact axis of the drop until the
      forearm is 51° or less from square to it. 51° is the ulnar end of
      `WRIST_DEVIATION`. The hand, wrist and trunk do not move with it.
 7. **SkiErg.** Rust samples keyframed reference strokes and corrects the

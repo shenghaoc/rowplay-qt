@@ -13,6 +13,14 @@
       "bytes": 90428,
       "sha256": "73770eee97beae56c57fee1eca9f6e8306456e538d2ebb08c13feeaded367db8"
     },
+    "bike.blend": {
+      "bytes": 170898,
+      "sha256": "5584b85bfc090c309bcd39ecc6d2038f7f91b39e77ccbd3c9513c2e7e3f5e3ab"
+    },
+    "bike.glb": {
+      "bytes": 239656,
+      "sha256": "50203e05fcc21e7bfc02bd095b0b48cae30c4603de16f7c3610693853a625e68"
+    },
     "buoy.glb": {
       "bytes": 7404,
       "sha256": "529a4257bed0bf7726c423d3f2c6b6508d24e15a9a7fcfd1dba1045217f9a1a8"
@@ -162,12 +170,12 @@
       "sha256": "1761d7d9610170fb8e943a3262254dff5f804f81fa986e32e3115c545d467f27"
     },
     "rowplay-athlete.blend": {
-      "bytes": 2406051,
-      "sha256": "81a3380ecb966477e6978745d15131d2f6babfb02ca17467a8178929e975e6b4"
+      "bytes": 2406218,
+      "sha256": "01b1ab0b66cff7d7cd2ae23de846bc47bfbc7894ad533f07c5f6610a2cc81c1e"
     },
     "rowplay-athlete.glb": {
-      "bytes": 2324024,
-      "sha256": "b4c560ecad24c165c81a256c845c25f0ecdbd8deef15f311c1d7f05fff86e6ed"
+      "bytes": 2324208,
+      "sha256": "af4e9d643e1b6390b71b56a47797b54eafcf776331b5460dd06fe3f442d0272a"
     },
     "ski-bough.png": {
       "bytes": 979616,
@@ -836,5 +844,33 @@
       "innerR": 22,
       "outerR": 34
     }
+  },
+  "bike": {
+    "blender": "5.3.0",
+    "triangles": {
+      "bike:frame:paint": 700,
+      "bike:frame:fork": 240,
+      "bike:frame:stem": 156,
+      "bike:frame:bar": 872,
+      "bike:frame:bar-tape": 752,
+      "bike:frame:seat-post": 88,
+      "bike:frame:saddle": 260,
+      "bike:frame:chain": 152,
+      "bike:wheel-front:tyre": 1120,
+      "bike:wheel-front:rim": 1008,
+      "bike:wheel-front:hub": 448,
+      "bike:wheel-front:spokes": 160,
+      "bike:wheel-rear:tyre": 1120,
+      "bike:wheel-rear:rim": 1008,
+      "bike:wheel-rear:hub": 448,
+      "bike:wheel-rear:spokes": 192,
+      "bike:wheel-rear:cog": 420,
+      "bike:crankset:chainring": 768,
+      "bike:crankset:arms": 404,
+      "bike:pedal-right:body": 68,
+      "bike:pedal-left:body": 68,
+      "total": 10452
+    },
+    "budget": 16000
   }
 }

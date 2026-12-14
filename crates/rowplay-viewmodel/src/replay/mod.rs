@@ -21,6 +21,7 @@
 
 pub mod anchors;
 pub mod athlete;
+pub mod bike;
 pub mod body;
 pub mod camera;
 pub mod course;

@@ -13,16 +13,28 @@
       "sha256": "4b63495f459db8481f4d5144e4e9069345c81cf898cc71f2216f5dd3bb344469"
     },
     {
-      "id": "ambientcg-snow010a-1k",
+      "id": "ambientcg-leather037-1k",
       "site": "ambientcg.com",
-      "asset": "Snow010A",
-      "page": "https://ambientcg.com/a/Snow010A",
-      "url": "https://ambientcg.com/get?file=Snow010A_1K-JPG.zip",
-      "file": "Snow010A_1K-JPG.zip",
+      "asset": "Leather037",
+      "page": "https://ambientcg.com/a/Leather037",
+      "url": "https://ambientcg.com/get?file=Leather037_1K-JPG.zip",
+      "file": "Leather037_1K-JPG.zip",
       "resolution": "1K",
       "licence": "CC0-1.0",
-      "bytes": 6581401,
-      "sha256": "06852017cc69c885b4ee375f4dc8cf16184456b7f6f02de821fb7d2f3cbe8768"
+      "bytes": 7323418,
+      "sha256": "7ec86a1e5e4a1a8ddf1db9bf999dd3f495eaa109b72406d7ff2eb65f1b6775fc"
+    },
+    {
+      "id": "ambientcg-rubber004-1k",
+      "site": "ambientcg.com",
+      "asset": "Rubber004",
+      "page": "https://ambientcg.com/a/Rubber004",
+      "url": "https://ambientcg.com/get?file=Rubber004_1K-JPG.zip",
+      "file": "Rubber004_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 8419107,
+      "sha256": "d8933e73c3b983892209bb143ca4bc13a48e4d55720ab12f6e6a303c96c84a31"
     },
     {
       "id": "ambientcg-snow005-1k",
@@ -35,6 +47,18 @@
       "licence": "CC0-1.0",
       "bytes": 7239557,
       "sha256": "ebf266890e826d40a14c929a14233327acd8145138232049d9bf2348ff94108a"
+    },
+    {
+      "id": "ambientcg-snow010a-1k",
+      "site": "ambientcg.com",
+      "asset": "Snow010A",
+      "page": "https://ambientcg.com/a/Snow010A",
+      "url": "https://ambientcg.com/get?file=Snow010A_1K-JPG.zip",
+      "file": "Snow010A_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 6581401,
+      "sha256": "06852017cc69c885b4ee375f4dc8cf16184456b7f6f02de821fb7d2f3cbe8768"
     },
     {
       "id": "polyhaven-fir-tree-01-bark-diff-1k",

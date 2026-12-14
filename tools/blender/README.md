@@ -12,8 +12,8 @@ asset one source:
 
 | Kind | Source | Assets |
 | --- | --- | --- |
-| Procedural | The script. No `.blend` file is in the tree. | The water normal, the buoy and its placements, the shell and oars, the SkiErg pole, the far-bank cards |
-| Modelled | A reviewed `.blend` file. The script only validates and exports it. | The rowing environment, the SkiErg environment, the course dressing, the athlete |
+| Procedural | The script. No `.blend` file is in the tree. | the water normal, the buoy and its placements, the shell and oars, the far-bank cards |
+| Modelled | A reviewed `.blend` file. The script only validates and exports it. | The rowing environment, the SkiErg environment, the course dressing, the athlete, the SkiErg pole and ski, the bicycle |
 | CC0 | A pinned download from Poly Haven or ambientCG in `.cache/cc0/` (ADR 0028). The file is not in the tree. | The material maps of `assets/replay/materials/`, which `cargo xtask assets materials` makes without Blender |
 
 A script that uses a CC0 model imports it from `.cache/cc0/` and makes all
@@ -34,6 +34,7 @@ Qt 6.12.1. Then run one of these commands:
 cargo xtask blender assets        # the full authored pack
 cargo xtask blender shell         # the shell and oars
 cargo xtask blender ski-pole      # the SkiErg pole
+cargo xtask blender bike          # the BikeErg bicycle
 cargo xtask blender water         # the water normal
 cargo xtask blender environment   # export the rowing environment from its .blend
 cargo xtask blender impostors     # the far-bank cards, from the environment's .blend
@@ -130,6 +131,30 @@ the modelling steps.
 examines the GLB again through `ski_pole::validate_ski_pole`, which also
 measures the strap attachment: the length from the tip to it is 85 % of
 the stature of the athlete.
+
+## Bicycle
+
+`bike.py` exports `bike.glb` from `bike.blend`: a generic track bicycle
+with one fixed gear, a track handlebar and no brake.
+[bike.md](bike.md) gives the modelling steps and the sources.
+
+- **Groups.** `bike:frame` does not move. `bike:wheel-front` and
+  `bike:wheel-rear` have their origins on their axles. `bike:crankset` has
+  its origin at the centre of the bottom bracket, with the left crank
+  down. Each of `bike:pedal-left` and `bike:pedal-right` has its origin on
+  its axle. The scene turns the wheels and the crankset, and it gives each
+  pedal the position of its axle and the pitch of its shoe.
+- **Markers.** Ten nodes without a mesh give the pose its dimensions: the
+  bottom bracket, the two axles, the saddle, the two pedal axles, and a
+  grip and a thumb marker for each hand. The grip marker is in the hook of
+  the drop, and the thumb marker is 50 mm along the tube from it.
+  `bike::BikeFit` reads them, and the pose has no bicycle constant.
+- **Budget.** 16,000 triangles.
+
+`validate()` refuses an absent group or marker and a part with a name of a
+brake or a derailleur. `build.rs` examines the GLB again through
+`bike::validate_bike`, which measures the bicycle against the UCI limits,
+the crank length and the pedal stance.
 
 ## Water
 

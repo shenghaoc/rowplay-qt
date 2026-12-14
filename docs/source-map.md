@@ -71,7 +71,7 @@ equivalent.
 | `crates/rowplay-core/src/replay/rig_pose.rs` | `renderer3dRowAvatar.ts`, `renderer3dBikeAvatar.ts` (`animate`) | `Replay/ReplayRigPose.swift` | Web phase calibration. |
 | `crates/rowplay-core/src/replay/row_equipment.rs` | `rowRig.ts` | — | |
 | `crates/rowplay-core/src/replay/ski_equipment.rs` | `skiEquipment.ts` | — | |
-| `crates/rowplay-core/src/replay/bike_equipment.rs` | `bikeRig.js` | — | |
+| `crates/rowplay-core/src/replay/bike_equipment.rs` | — | — | The pedal angle of Kautz et al. (1991) and the grip closure of the drop. |
 | `crates/rowplay-core/src/replay/hand_grip.rs` | `handGrip.ts` | `ReplayHandClosure.swift` | |
 | `crates/rowplay-core/src/replay/wrist.rs` | `handGrip.ts`, `rigV4.ts`, `renderer3dV4Motion.ts` | `ReplayAthleteContactSolver.swift` | Channel orientation, wrist budgets. |
 | `crates/rowplay-core/src/replay/arm_ik.rs` | — | — | Tolani et al. 2000, Kallmann 2008. |
@@ -119,7 +119,7 @@ equivalent.
 | `crates/rowplay-viewmodel/src/replay/velodrome.rs`, `qml/RowPlay/Replay/BikeCourse.qml` | `renderer3d.ts` (`makeLaneGeometry`, `addBikeCourseDetails`) | — | The markings follow UCI Regulations Part 3, Arts. 3.6.070 to 3.6.084, not the web. |
 | `crates/rowplay-viewmodel/src/replay/piste.rs`, `qml/RowPlay/Replay/SkiCourse.qml` | `renderer3d.ts` (`addSkierCourseDetails`, the course ring and its edge lines) | — | The layout is the web's. The lanes and grooves are flat strips, not tubes. |
 | `crates/rowplay-viewmodel/src/replay/equipment.rs` | `renderer3dRowAvatar.ts`, `renderer3dSkiAvatar.ts`, `renderer3dBikeAvatar.ts` | `ReplayRowerRig.swift` | Quaternions for QML. |
-| `crates/rowplay-viewmodel/src/replay/pose.rs` | `rowRig.ts`, `bikeRig.js` | `ReplayRigPose.swift` | Contact targets. |
+| `crates/rowplay-viewmodel/src/replay/pose.rs` | `rowRig.ts` | `ReplayRigPose.swift` | Contact targets. The BikeErg targets are the markers of `bike.glb`. |
 | `crates/rowplay-viewmodel/src/replay/body.rs` | `renderer3dRowAvatar.ts` (`placeUpperBody`, `placeArms`), `rowRig.ts` (`solveRowerOarYaw`), `renderer3dBikeAvatar.ts` (`placeBikeTorso`) | `ReplayAthleteRig.swift` | ADR 0022. |
 | `crates/rowplay-viewmodel/src/replay/body/stroke.rs`, `crates/rowplay-viewmodel/src/replay/stroke_clip.rs` | — | — | SkiErg reference strokes: [athlete-motion.md](athlete-motion.md). |
 | `crates/rowplay-viewmodel/src/replay/body/deformation.rs` | — | — | ADR 0025. |
@@ -131,8 +131,8 @@ equivalent.
 | `crates/rowplay-viewmodel/src/replay/tier.rs` | `renderer3d.ts` (`QUALITY`) | `ReplayRenderConfiguration` | |
 | `crates/rowplay-viewmodel/src/replay/venue.rs`, `crates/rowplay-viewmodel/src/replay/venue_runtime.rs` | `renderer3dEnvironment.ts`, `renderer3dVenueKit.ts` | `ReplayEnvironment*.swift` | Contract check, shadow roles, height changes. `crates/rowplay-viewmodel/src/replay/venue_qml.rs` writes them, the materials and the instance groups of the 8 venue variants (the SkiErg and the BikeErg) into the balsam QML at build time. |
 | `crates/rowplay-viewmodel/src/replay/water.rs` | `renderer3d.ts` (`WakeTrail`, catch spray, drive mist) | `ReplayWakeHistory` | [water-effects.md](water-effects.md). |
-| `crates/rowplay-viewmodel/src/replay/frame.rs` | — | `ReplayFrame` | 241 floats. |
-| `crates/rowplay-viewmodel/src/replay/rowing_shell.rs`, `crates/rowplay-viewmodel/src/replay/ski_pole.rs`, `crates/rowplay-viewmodel/src/replay/environment.rs`, `crates/rowplay-viewmodel/src/replay/dressing.rs`, `crates/rowplay-viewmodel/src/replay/instance_table.rs` | — | — | Checks of the authored assets. |
+| `crates/rowplay-viewmodel/src/replay/frame.rs` | — | `ReplayFrame` | 255 floats. |
+| `crates/rowplay-viewmodel/src/replay/rowing_shell.rs`, `crates/rowplay-viewmodel/src/replay/ski_pole.rs`, `crates/rowplay-viewmodel/src/replay/bike.rs`, `crates/rowplay-viewmodel/src/replay/environment.rs`, `crates/rowplay-viewmodel/src/replay/dressing.rs`, `crates/rowplay-viewmodel/src/replay/instance_table.rs` | — | — | Checks of the authored assets. |
 
 ### `rowplay-app`, QML and catalogues
 
@@ -168,6 +168,7 @@ equivalent.
 | `tools/blender/skierg_stroke.py` | `SKI_HEAD_GAZE_COUNTER_TILT` only | — | Published double poling data. |
 | `assets/replay/authored/rowing-shell.glb`, `tools/blender/shell.py` | V3 names and roles, `rowRig.ts` grip | — | |
 | `assets/replay/authored/ski-pole.glb`, `ski-equipment.blend` | — | — | Our model. The node names are those of the V3 pack. |
+| `assets/replay/authored/bike.blend`, `bike.glb`, `tools/blender/bike.py`, `crates/rowplay-viewmodel/src/replay/bike.rs` | — | — | A track bicycle of this project. [ASSET_PROVENANCE.md](../ASSET_PROVENANCE.md) gives the sources of its dimensions. |
 | `qml/RowPlay/Replay/SkiSky.qml`, `qml/RowPlay/Replay/ski-sky.frag` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | SkiErg sky. The web has no clouds. |
 | `tools/blender/export_environment.py`, `tools/blender/export_dressing.py`, `tools/blender/impostors.py`, `tools/blender/water.py` | zones and angles of the venue builder | — | Rowing venue (ADR 0016). |
 | `tools/blender/export_ski_environment.py`, `qml/RowPlay/Replay/SkiEnvironment.qml` | sectors of the hills and the snowbanks of the venue builder, and the tree sites of its bake | — | SkiErg terrain, snowdrifts and conifer forest (ADR 0016). |
@@ -279,7 +280,7 @@ in the Rust column shows that the port follows Studio.
 | Quality budgets | Counts and browser fields | Portable budgets | Studio budgets with the web wake and spray counts | Browser fields have no Qt meaning. |
 | `PerfGovernor` spikes | Samples up to 250 ms | — | Clamps at 3× budget. A step down must gain 10 %, or it rolls back and locks. | Stalls that a tier change cannot cure. |
 | Rower rig phase | Seat `0.26 − 0.44·pelvisTravel`, sweep on `armDraw`, roll on `bladeWater` | Inverted, roll on feather | Web | The chain of Studio moves the athlete backward. |
-| BikeErg phase | Pedals `−(r·cos, r·sin)`, wheel radius 0.31 | Pedals π away, 0.335 | Web | |
+| BikeErg phase | Pedals `−(r·cos, r·sin)`, wheel radius 0.31 | Pedals π away, 0.335 | The pedal axles, the crank length (0.165 m) and the wheel radius (0.335 m) are the markers of `bike.glb` | A track bicycle with real dimensions. |
 | Oar rotation order | `qy(yaw) ⊗ qz(roll)` | `qz(roll) ⊗ qy(yaw)` | Web | The order of Studio scales the handle lift by `cos(yaw)`. |
 | Hull roll, buried blades | `rollDamp = 1 − 0.8·bladeWater` | None | Web (`course::BURIED_BLADE_ROLL_DAMPING`) | |
 | Opposite unit vectors | Half turn if `dot + 1 < EPSILON` | — | `glam`'s `DQuat::from_rotation_arc`: half turn if `dot < −(1 − 2ε)` (`wrist.rs`) | The web check gave the identity for some opposite pairs, where `dot + 1` is one ULP of 1. |
@@ -301,7 +302,7 @@ in the Rust column shows that the port follows Studio.
 | RowErg grip lever | Inboard only | — | Inboard and the 0.04 m drop (`grip_lever`) | Without the drop, the hands were 12.7 mm off. |
 | RowErg reach at tangency | Pins to the nearest point | — | C¹ ramp (`ease_tangency`) | The pin gave a 53 mm step at the finish. |
 | RowErg tilt relief | Not guarded | — | Fades with the forearm's share in the palm plane (`tilt_guard`) | The wrist stepped 28 mm near the palm normal. |
-| BikeErg elbow | Elbow below the shoulder | — | The pole turns toward the hood axis until the ulnar deviation is in range (`bike_arm_pole`) | Owner decision. The fixed pole was out of range on each step. |
+| BikeErg elbow | Elbow below the shoulder | — | The pole turns toward the drop axis until the ulnar deviation is in range (`bike_arm_pole`) | Owner decision. The fixed pole was out of range on each step. |
 | Digit flesh | 0.9 mm for all digits | — | One value for each digit and station, from the GLB (`StationFlesh`) | The web value put the skin 8 to 15 mm into the grips. |
 | Grip surfaces | Cylinders of 23, 16 and 18 mm | — | Measured on the drawn grips (`GripSurfaces::measure`) | The application draws its own grips. |
 | SkiErg thumb | Opposed 1.75 rad | — | Derived, along the pole to the grip top | The web value points the thumb to the tip. The thumb seat is open. |
@@ -331,7 +332,7 @@ in the Rust column shows that the port follows Studio.
 | Role materials | Built at load | SceneKit materials | 15 static `PrincipledMaterial`s, checked by `validateMaterials` | A material without an owner disappears. |
 | Equipment copies | `clone()` or `InstancedMesh` | One model each | Two `Rigs` components, primary and mirror | A JS-assigned `InstanceList` did not render there. |
 | Leaf transforms | JS or shader | Swift | Rust packs them into the frame | All replay maths is in Rust. |
-| Frame | One property write for each channel | JSON `ReplayFrame` | One `Vec<f32>` of 241 floats | One bridge call for each frame. |
+| Frame | One property write for each channel | JSON `ReplayFrame` | One `Vec<f32>` of 255 floats | One bridge call for each frame. |
 | Light rig | Hemisphere, key, fills, rim | Sun and fill | Key light and the sky. BikeErg: an almost vertical key light from the roof, emissive lamps and skylights, and the hall probe. | The sky gives the ambient light (ADR 0004). In the BikeErg hall, a `ReflectionProbe` gives it from the lamps, the skylights and the surfaces of the hall (ADR 0016). |
 | Sky | Vertex colours changed in place | — | Rowing: `RowingSky.qml`. SkiErg: `SkiSky.qml`, with the sun in the direction of the key light. BikeErg: no sky. The background is the colour of the hall's haze, and `hallProbe` in `ReplayScene.qml` lights the hall. | ADR 0016. `ProceduralSkyTextureData` costs a prefilter on the CPU at each change. A `SkyMaterial` filters on the GPU. |
 | Fog | `THREE.Fog` from the venue contract (`fog`, `fogNear`, `fogFar`) | — | Qt depth `Fog` in the horizon colour of the sky. Rowing: 10 m to 700 m. SkiErg: 110 m to 1,100 m, at each tier, thus the summits show. BikeErg: the contract's depths (72 m to 165 m) in a faint warm grey, at each tier. | ADR 0016. The SkiErg fog of the web (74 m to 205 m) has its own colour. The BikeErg fog of the contract is blue-grey; the hall's haze is warm grey. |
