@@ -337,8 +337,7 @@ Pane {
 
                             // The OS keychain gave no answer (no Secret
                             // Service, or a locked or denied keychain). The
-                            // notice is in the UI, not only in the log
-                            // (tracked in #172).
+                            // notice is in the UI, not only in the log.
                             Label {
                                 id: keychainNotice
                                 Layout.fillWidth: true

@@ -3,7 +3,7 @@
 # the client's core.autocrlf says (attributes override client config).
 #
 # Tests and tools pin the exact bytes of committed text files, so a checkout
-# that converts to CRLF (Windows, core.autocrlf=true) fails them (#82):
+# that converts to CRLF (Windows, core.autocrlf=true) fails them:
 # - tests/fixtures/manifest.json pins the size and SHA-256 of every fixture,
 #   REDACTION.md included (1805 vs 1765 bytes under CRLF);
 # - assets/replay/authored/MANIFEST.json and asset_hashes.rs pin the

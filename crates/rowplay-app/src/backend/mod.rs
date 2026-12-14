@@ -89,7 +89,7 @@ pub(crate) struct AppState {
     tokens_in_memory: bool,
     /// True if the OS keychain answered its last load, save or clear. False
     /// after a `TokenStoreError::Unavailable` and with the store in memory.
-    /// Settings shows this state (tracked in #172).
+    /// Settings shows this state.
     keychain_available: AtomicBool,
     /// The loaded workout library. `Library.reload` writes it, and `Detail`
     /// reads it.

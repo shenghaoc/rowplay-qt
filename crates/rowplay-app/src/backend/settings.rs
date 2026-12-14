@@ -33,10 +33,10 @@ const QUALITY_IDS: [&str; 4] = ["low", "medium", "high", "ultra"];
 
 pub(crate) struct SettingsBackend {
     has_token: bool,
-    /// True if the OS keychain answered its last call (tracked in #172).
+    /// True if the OS keychain answered its last call.
     keychain_available: bool,
     /// The log folder as a native path and as a `file:` URL. Empty without a
-    /// log file (tracked in #172).
+    /// log file.
     log_folder_path: String,
     log_folder_url: String,
     demo_mode_enabled: bool,
@@ -556,7 +556,7 @@ impl SettingsBackend {
                         String::new()
                     }
                     // The keychain failed, not the token. The row shows the
-                    // keychain notice (tracked in #172).
+                    // keychain notice.
                     Err(TokenStoreError::Unavailable(_)) => String::new(),
                     Err(TokenStoreError::Invalid(_)) => "token.rejected".to_owned(),
                 }

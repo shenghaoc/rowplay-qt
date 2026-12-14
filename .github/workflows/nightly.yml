@@ -117,15 +117,15 @@ jobs:
         # directory as an LC_RPATH on macOS (docs/qt-bridges-notes.md). The
         # tests make sure that the rpath is sufficient.
         run: cargo nextest run --profile ci -p rowplay-app
-      # Captures of the native Windows styles (ADR 0015). The verification on
-      # Windows is tracked in #81, thus CI takes the captures. The test run above
-      # is offscreen and draws no Quick 3D. These quick walks run in a real
-      # window on the desktop of the runner, with the replay on D3D11. They
-      # run for the Windows style and for FluentWinUI3, light and dark. The
-      # app selects FluentWinUI3 on Windows through
+      # Captures of the native Windows styles (ADR 0015). No person examines the
+      # Windows build before a release (ADR 0014), thus CI takes the captures.
+      # The test run above is offscreen and draws no Quick 3D. These quick walks
+      # run in a real window on the desktop of the runner, with the replay on
+      # D3D11. They run for the Windows style and for FluentWinUI3, light and
+      # dark. The app selects FluentWinUI3 on Windows through
       # qml/+windows/qtquickcontrols2.conf, and the variable below overrides
-      # that file. The walks are for information only: a failed walk does
-      # not fail the run.
+      # that file. The walks are for information only: a failed walk does not
+      # fail the run.
       - name: Windows captures in a real window (informational)
         if: runner.os == 'Windows'
         continue-on-error: true
