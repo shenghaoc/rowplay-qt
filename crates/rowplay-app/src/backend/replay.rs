@@ -39,7 +39,7 @@ use rowplay_viewmodel::replay::pose::{PolePlacement, rig_targets};
 use rowplay_viewmodel::replay::race::Race;
 use rowplay_viewmodel::replay::tier::tier_settings_json;
 use rowplay_viewmodel::replay::water;
-use rowplay_viewmodel::replay::{anchors, glb, palette, venue_runtime};
+use rowplay_viewmodel::replay::{anchors, glb, palette};
 
 use crate::backend::{AppState, trace};
 use crate::replay::assets;
@@ -801,36 +801,22 @@ impl ReplayBackend {
         self.notify_replay();
     }
 
-    /// Returns the shadow mask of a baked venue mesh for the key light: 1
-    /// (casts) and 2 (receives). The scene calls it one time for each mesh.
+    /// Returns the level of the venue casters (`VenueCasters::level`). The
+    /// generated venue QML compares it with the rank of each mesh (build.rs).
+    /// The scene reads it one time.
     #[expect(
         clippy::unused_self,
-        clippy::needless_pass_by_value,
-        reason = "qtbridge gives a slot an owned `String`, and a slot is a method"
+        reason = "a slot is a method; the value is the bench's, not the object's"
     )]
     #[qslot]
-    fn venue_shadow_flags(&self, name: String) -> i64 {
+    fn venue_casters(&self) -> i64 {
         // The bench can select the casters. No other walk and no user build
         // reads its variable.
-        static CASTERS: std::sync::LazyLock<venue_runtime::VenueCasters> =
-            std::sync::LazyLock::new(|| {
-                crate::backend::gate::bench_shadows()
-                    .ok()
-                    .and_then(|shadows| shadows.casters)
-                    .unwrap_or_default()
-            });
-        i64::from(venue_runtime::venue_shadow_flags(&name, *CASTERS))
-    }
-
-    /// The change of the height of a venue mesh, in m (`venue_runtime`).
-    #[expect(
-        clippy::needless_pass_by_value,
-        clippy::unused_self,
-        reason = "qtbridge gives a slot an owned `String`, and a slot is a method"
-    )]
-    #[qslot]
-    fn venue_offset_y(&self, name: String) -> f64 {
-        f64::from(venue_runtime::venue_offset_y(&name))
+        let casters = crate::backend::gate::bench_shadows()
+            .ok()
+            .and_then(|shadows| shadows.casters)
+            .unwrap_or_default();
+        i64::from(casters.level())
     }
 
     /// Sets the load state to ready on the report of the scene. An error

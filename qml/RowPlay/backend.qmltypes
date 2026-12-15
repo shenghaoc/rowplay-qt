@@ -284,14 +284,8 @@ Module {
             Parameter { name: "dark"; type: "bool" }
         }
         Method {
-            name: "venueShadowFlags"
+            name: "venueCasters"
             type: "qlonglong"
-            Parameter { name: "name"; type: "QString" }
-        }
-        Method {
-            name: "venueOffsetY"
-            type: "double"
-            Parameter { name: "name"; type: "QString" }
         }
         Method {
             name: "reportReady"

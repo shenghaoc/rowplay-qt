@@ -47,5 +47,6 @@ pub mod stroke_clip;
 pub mod tier;
 pub mod velodrome;
 pub mod venue;
+pub mod venue_qml;
 pub mod venue_runtime;
 pub mod water;

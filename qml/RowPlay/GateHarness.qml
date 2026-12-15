@@ -730,8 +730,8 @@ Item {
         harness.grabSettledScene("replay-" + sport + "-high")
     }
     // The venue draw check: the SkiErg frame again with the instanced draws
-    // hidden. An instancing assigned at run time can draw nothing, thus the
-    // gate tests the pixels.
+    // hidden (`venueGroups` of the generated variant). A group with its table
+    // can still draw nothing, thus the gate tests the pixels.
     property bool gateSceneUninstanced: false
 
     // An idle scene renders one frame for each change, and mesh-buffer uploads
@@ -752,16 +752,17 @@ Item {
     readonly property int gateSceneMinTicks: 15
     readonly property int gateSceneMaxTicks: 60
 
-    // Low, High, Ultra, then Medium. On its first show, each tier walks its
-    // venue variant synchronously and logs its inventory.
+    // Low, High, Ultra, then Medium. On its first show, the scene checks the
+    // venue variant of each tier synchronously and logs its inventory.
     function cycleVenueTiers() {
         var tiers = [0, 2, 3, 1]
         for (let i = 0; i < tiers.length; ++i) Replay.setQualityIndex(tiers[i])
     }
 
-    // A scheme change on the rower, which has no venue, then the first walk
-    // of the bike venue: the SkiErg materials must have the new scheme. It
-    // starts on the walked SkiErg and ends on the bike in the scheme of before.
+    // A scheme change on the rower, which has no venue, then the first show
+    // of the bike venue: the generated SkiErg materials must have the colour
+    // of the new scheme (their `baseColor` is bound to it, build.rs). It
+    // starts on the SkiErg and ends on the bike in the scheme of before.
     function gateVenueSchemeChange() {
         Replay.loadWorkout(1001)
         Replay.setSchemeDark(!Theme.dark)

@@ -136,9 +136,9 @@ The exporters and `asset_hashes.rs` enforce these budgets:
   roof must hide.
 - The lamps and the skylights have an emission. The bake gives them unlit
   materials, and an unlit material in Qt draws a colour of 1.0 at most.
-  Thus the scene makes them lit, black materials whose colour is their
-  emission (`styleVenueMaterial`). `build.rs` writes the emission into the
-  venue component. The vendored files do not change.
+  Thus `build.rs` makes them lit, black materials whose colour is their
+  emission (`venue_qml::style_venue`), in the generated venue component.
+  The vendored files do not change.
 - The glow panel of a lamp points up in the bake, thus it does not show
   from the track. The scene draws its two sides.
 - The emission of a lamp at Ultra is 71 times the white of the scene
