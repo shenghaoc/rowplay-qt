@@ -121,6 +121,16 @@ and scanned HDRIs stay prohibited, whatever their licence.
   Ultra. The floodlights do not. The dressing shows no real venue, brand,
   timing company, logo, emblem or sponsor.
 
+### The BikeErg scene
+
+- `bike-dressing.blend` is the stands, the finish gantry, the scoreboard
+  and the roof trusses of the BikeErg scene, with the contract of the
+  rowing dressing and no furniture. They replace those of the vendored
+  venue. The stands, the gantry and the scoreboard cast and receive the
+  key-light shadow, and the trusses do neither. The stands also cast,
+  unlike those of the venue, so that the shadow of the key light covers
+  at least 1 % of the high-tier capture that the walk checks. The scoreboard shows no text, brand or sponsor.
+
 The exporters and `asset_hashes.rs` enforce these budgets:
 
 | Budget | Limit |
@@ -209,8 +219,9 @@ The exporters and `asset_hashes.rs` enforce these budgets:
 - The athletes and the equipment have `castsReflections: false`. They
   move, and the cube does not change. Thus the cube does not contain them.
 - `build.rs` writes `receivesReflections` and `castsReflections` into the
-  generated venue, athlete and equipment components. `BikeCourse.qml` sets
-  `receivesReflections` on the track.
+  generated venue, athlete and equipment components, and into the models
+  of the BikeErg dressing scene (`build_dressing`), which stand in the
+  hall. `BikeCourse.qml` sets `receivesReflections` on the track.
 - `refreshMode` is `FirstFrame` and `timeSlicing` is `IndividualFaces`. In
   Qt 6.12.1, that pair renders and filters one face for each scheduled
   update, and the filter of a face reads the six faces. Thus the scene

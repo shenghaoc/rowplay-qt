@@ -18,6 +18,10 @@ replaced every one of its nodes, so its files, its `water-sheen` maps and
 the five texture sets that only it used were removed. The last version is
 in git history at `7e60c6c`.
 
+The BikeErg files do not have the stands, the finish gantry, the scoreboard
+and the roof trusses of the bake. `assets/replay/authored/bike-dressing.blend`
+supplies those.
+
 ## Files
 
 Each sport has one `.glb` file and one `.json` contract for each quality

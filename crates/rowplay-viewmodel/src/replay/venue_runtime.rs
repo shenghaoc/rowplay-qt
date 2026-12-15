@@ -12,8 +12,6 @@ pub(crate) const SHADOW_RECEIVES: u8 = 2;
 
 /// The venue meshes that cast a shadow. `#` replaces an index.
 const SHADOW_CASTERS: &[&str] = &[
-    "environment:bike:finish-gantry-deck",
-    "environment:bike:finish-gantry-leg-#",
     "environment:bike:rail-posts",
     "environment:skierg:piste-poles",
 ];
@@ -31,7 +29,9 @@ pub enum VenueCasters {
     /// All of `SHADOW_CASTERS`.
     #[default]
     All,
-    /// `SHADOW_CASTERS` without the instanced posts.
+    /// `SHADOW_CASTERS` without the instanced posts. The structures of the
+    /// venues are dressing packs, which set their own shadow roles
+    /// (ADR 0016), thus no baked mesh is left in this set.
     Structures,
     /// No venue mesh casts. The athlete and the equipment still cast.
     None,
@@ -93,7 +93,6 @@ const SHADOW_RECEIVERS: &[&str] = &[
     "environment:bike:arena-wall-bay-#",
     "environment:bike:infield",
     "environment:bike:infield-floor",
-    "environment:bike:stands-tier-#-sector-#",
     "environment:bike:track-boards-inner",
     "environment:bike:track-boards-outer",
     "environment:skierg:apron",
@@ -169,7 +168,7 @@ mod tests {
         }
         let casts = |name, casters| venue_shadow_flags(name, casters) & SHADOW_CASTS != 0;
         for (name, all, structures) in [
-            ("environment:bike:finish-gantry-leg-2", true, true),
+            ("environment:bike:rail-posts", true, false),
             ("environment:skierg:piste-poles", true, false),
             ("environment:skierg:snowbank", false, false),
         ] {

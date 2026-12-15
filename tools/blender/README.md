@@ -37,6 +37,7 @@ cargo xtask blender dressing      # export the course dressing from its .blend
 cargo xtask blender ski-environment   # export the SkiErg environment from its .blend
 cargo xtask blender ski-impostors     # the SkiErg ridge cards, from the same .blend
 cargo xtask blender ski-dressing      # export the SkiErg structures from their .blend
+cargo xtask blender bike-dressing     # export the BikeErg structures from their .blend
 cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend
 ```
 
@@ -385,6 +386,34 @@ with the prefix of the pack and generates `SkiDressingScene.qml`, as for the
 course dressing. The generated scene requires a material only for each
 class that the pack uses. `SkiDressing.qml` declares the five class
 materials.
+
+## BikeErg dressing
+
+`assets/replay/authored/bike-dressing.blend` is the source.
+`export_bike_dressing.py` validates it and writes `bike-dressing.glb`. The
+file has the contract of the course dressing, under the root collection
+`rowplay-bike-dressing` and the prefix `dressing:bike:`, with empty
+furniture collections. A structure of the kind `roof` hangs under the roof
+of the velodrome.
+
+The exporter refuses these conditions:
+
+- a mesh above its budget
+- a face that reaches the track band (from 0.3 m inside `innerR` to 0.3 m
+  outside `outerR` of the venue contract) below 3.5 m: the face test cuts
+  each triangle at 3.5 m and examines the part below it
+- a span or a roof structure with no connected part that reaches beyond both
+  edges of the track, with the margins
+- a base vertex that does not meet the floor or a stand
+- a roof structure below 8 m, or with its top not within 0.6 m below the
+  roof shell (13.7 m)
+
+To change the dressing, change and save the file, then run
+`cargo xtask blender bike-dressing`. The `bikeDressing` section of the
+manifest records the SHA-256 of the file, the triangle counts, the budgets
+and the track. `build.rs` generates `BikeDressingScene.qml`, whose models
+receive the hall probe and are in its cube (ADR 0016), and
+`BikeDressing.qml` declares the four class materials.
 
 ## Athlete
 

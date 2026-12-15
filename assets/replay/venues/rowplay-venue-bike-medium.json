@@ -110,25 +110,6 @@
         1
       ]
     },
-    "environment:bike:stands-material": {
-      "type": "standard",
-      "color": {
-        "light": "#454f58",
-        "dark": "#314352"
-      },
-      "roughness": 0.88,
-      "metalness": 0.02,
-      "opacity": 1,
-      "alphaMode": "opaque",
-      "doubleSided": true,
-      "vertexColors": false,
-      "depthWrite": true,
-      "textures": {},
-      "normalScale": [
-        1,
-        1
-      ]
-    },
     "environment:bike:arena-wall-material": {
       "type": "standard",
       "color": {
@@ -193,25 +174,6 @@
       "opacity": 1,
       "alphaMode": "opaque",
       "doubleSided": true,
-      "vertexColors": false,
-      "depthWrite": true,
-      "textures": {},
-      "normalScale": [
-        1,
-        1
-      ]
-    },
-    "environment:bike:roof-truss-material": {
-      "type": "standard",
-      "color": {
-        "light": "#73828a",
-        "dark": "#2a3946"
-      },
-      "roughness": 0.54,
-      "metalness": 0.48,
-      "opacity": 1,
-      "alphaMode": "opaque",
-      "doubleSided": false,
       "vertexColors": false,
       "depthWrite": true,
       "textures": {},
@@ -530,11 +492,11 @@
   },
   "hidden": [],
   "inventory": {
-    "nodes": 48,
-    "meshes": 28,
+    "nodes": 38,
+    "meshes": 21,
     "instancedMeshes": 1,
     "instances": 12,
-    "materials": 15
+    "materials": 13
   },
   "bounds": {
     "min": [

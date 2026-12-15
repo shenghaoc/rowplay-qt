@@ -49,6 +49,7 @@ scene.
 | `ski-environment.glb` | 27,628 | The SkiErg terrain and snowdrifts, one mesh of each for each tier, and three conifer variants (eleven meshes) |
 | `rowing-dressing.glb` | 16,254 | 14 structures and six furniture variants (20 meshes) |
 | `ski-dressing.glb` | 628 | Five SkiErg structures and one floodlight variant (six meshes) |
+| `bike-dressing.glb` | 1,162 | Five BikeErg structures (five meshes) |
 
 The athlete has these triangles for each region:
 
@@ -185,6 +186,23 @@ receive shadows at High and Ultra. The floodlights have no shadows.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `floodlight` | 44 | 0 | 4 | 6 | 8 |
 
+### BikeErg dressing
+
+`bike-dressing.glb` has the contract of the rowing dressing, with no
+furniture, and replaces the structures of the vendored BikeErg venue. The
+structures are in the scene at all tiers:
+
+| Structure | Triangles | Kind | Shadow |
+| --- | ---: | --- | --- |
+| `stands-east`, `stands-west`: five stepped tiers with risers and a back wall, at the venue's tier radii and heights | 240, 174 | land | Casts and receives |
+| `finish-gantry`: over the finish line, its legs off the track, its deck 3.9 m above it | 104 | span | Casts and receives |
+| `scoreboard`: on the top tier of the east stand, facing the centre, with no text | 56 | land | Casts and receives |
+| `roof-trusses`: seven Warren trusses under the roof shell | 588 | roof | None |
+
+The material classes are `paint`, `metal`, `glass` and `lamp`. The venue
+showed two to five stand tiers and two to seven trusses by tier. The pack
+draws all of them at every tier.
+
 ### Textures
 
 | File | Contents |
@@ -208,6 +226,7 @@ no file.
 | `ski-environment.blend` | The source of the SkiErg environment and of the ridge cards |
 | `rowing-dressing.blend` | The source of the course dressing |
 | `ski-dressing.blend` | The source of the SkiErg dressing |
+| `bike-dressing.blend` | The source of the BikeErg dressing |
 | `rowplay-athlete.blend` | The source of the athlete: geometry, UVs, materials, rig and weights |
 | `sources/rowplay-human-base-male-v1.4.1.blend` | The CC0 base of the athlete, kept as approved (ADR 0021) |
 | `instances/course.xml` | 256 buoys |
@@ -261,6 +280,7 @@ the test, the exporter and this document together.
 | Each SkiErg furniture variant | 120 triangles | Yes |
 | SkiErg furniture instances, Low / Medium / High / Ultra | 0 / 4 / 6 / 8 | Yes |
 | SkiErg furniture triangles drawn, Low / Medium / High / Ultra | 0 / 500 / 750 / 1,000 | Yes |
+| Each BikeErg structure, and all together | 800 and 2,000 triangles | Yes |
 
 The files of `authored/` use approximately 76 % of the 20 MiB budget. Before you add
 a modelled asset, get a decision on the budget.
@@ -340,6 +360,11 @@ The same test file also holds these facts:
   every tier. The ground of a tier is the highest of the snow plain, its
   terrain and its drifts, in the triangles of the exported
   `ski-environment.glb`.
+- No face of a BikeErg structure is on the track or 0.3 m from its edges
+  below 3.5 m (the same face test), and a span or a roof structure has a
+  connected part that reaches beyond both edges, with their margins. Each
+  BikeErg structure stands on the floor or a stand, but the roof trusses,
+  which end within 0.6 m below the roof shell (13.7 m).
 - No plant is in the footprint of a structure, but the lawn of the island
   can have plants.
 - An instance turns around the vertical axis only and has a uniform scale.

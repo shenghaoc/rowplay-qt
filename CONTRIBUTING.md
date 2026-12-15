@@ -432,8 +432,8 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
 - `ROWPLAY_REPLAY_HIDE` is a list of parts with commas, to attribute a cost
   without a rebuild: `venue`, `course`, `environment` (the rowing scenery
   and the SkiErg terrain, snowdrifts and forest), `dressing` (the rowing
-  structures and the SkiErg structures and floodlights), `water` (the
-  surface and the well below the rival),
+  structures, the SkiErg structures and floodlights and the BikeErg
+  structures), `water` (the surface and the well below the rival),
   `mirror` (the second view for the reflection and its light), `shadows`,
   `athlete` (both athletes) and `ghost` (the rival). The mirror view draws
   also with `water` hidden, thus hide the two to remove the water and its
@@ -450,10 +450,10 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
   | `soft` | `hard`, `pcf4`, `pcf8`, `pcf16`, `pcf32`, `pcf64` | `softShadowQuality` |
   | `map` | `256`, `512`, `1024`, `2048`, `4096` | `shadowMapQuality`, as the size of the map |
   | `depth` | `16`, `32` | `use32BitShadowmap` |
-  | `casters` | `all`, `structures`, `none` | The meshes of the baked venue that cast (`venue_runtime::VenueCasters`). `structures` removes the instanced posts. |
+  | `casters` | `all`, `structures`, `none` | The meshes of the baked venue that cast (`venue_runtime::VenueCasters`). `structures` removes the instanced posts, and no other baked mesh casts, because the dressing packs hold the structures (`ROWPLAY_REPLAY_HIDE=dressing` removes those). |
 
-  The athlete, the equipment and the rowing and SkiErg structures always
-  cast.
+  The athlete, the equipment and the authored dressing keep their shadow
+  roles.
 - An unknown name or value in one of the three lists stops the run with an
   error.
 - The test sets `QSG_NO_VSYNC=1` and uses the platform of the session. Keep
