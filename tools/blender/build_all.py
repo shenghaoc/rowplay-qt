@@ -14,11 +14,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import contact_sheet, export, instance_table, material, reset
 import bike
-import export_bike_dressing
 import export_dressing
 import export_environment
 import export_ski_dressing
 import export_ski_environment
+import export_velodrome
 import impostors
 import shell
 import ski_pole
@@ -120,13 +120,13 @@ def main():
     parser.add_argument("--previews", type=Path, default=ROOT / "build/previews")
     parser.add_argument("--only", choices=("all", "shell", "ski-pole", "bike", "water", "environment", "impostors",
                                             "dressing", "ski-environment", "ski-impostors", "ski-dressing",
-                                            "bike-dressing"),
+                                            "velodrome"),
                         default="all",
                         help="rebuild one part alone and re-pin it in MANIFEST.json: shell, "
                              "ski-pole, bike, "
                              "water or environment, impostors (the far bank's tree line), "
                              "dressing, ski-environment, ski-impostors (the cards of the SkiErg "
-                             "ridges), ski-dressing, bike-dressing")
+                             "ridges), ski-dressing, velodrome")
     parser.add_argument("--ski-course", type=json.loads,
                         help="the SkiErg course as JSON (piste::environment_contract); "
                              "`cargo xtask blender` gives it")
@@ -159,14 +159,14 @@ def main():
             report["dressing"] = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
             pinned = ["rowing-dressing.blend", "rowing-dressing.glb",
                       *(f"instances/dressing-{v}.xml" for v in export_dressing.VARIANTS)]
+        elif args.only == "velodrome":
+            report["velodrome"] = export_velodrome.build(args.output / "velodrome.blend", args.output)
+            pinned = ["velodrome.blend", "velodrome.glb", "velodrome-line.json"]
         elif args.only == "ski-environment":
             report["skiEnvironment"] = export_ski_environment.build(
                 args.output / "ski-environment.blend", args.output, args.ski_course)
             pinned = ["ski-environment.blend", "ski-environment.glb", "ski-bough.png",
                       *(f"instances/ski-forest-{v}.xml" for v in export_ski_environment.VARIANTS)]
-        elif args.only == "bike-dressing":
-            report["bikeDressing"] = export_bike_dressing.build(args.output / "bike-dressing.blend", args.output)
-            pinned = ["bike-dressing.blend", "bike-dressing.glb"]
         elif args.only == "ski-dressing":
             report["skiDressing"] = export_ski_dressing.build(
                 args.output / "ski-dressing.blend", args.output, args.ski_course)
@@ -202,13 +202,13 @@ def main():
     # The ski dressing reads the ground of the ski environment.
     ski_dressing_report = export_ski_dressing.build(
         args.output / "ski-dressing.blend", args.output, args.ski_course)
-    bike_dressing_report = export_bike_dressing.build(args.output / "bike-dressing.blend", args.output)
+    velodrome_report = export_velodrome.build(args.output / "velodrome.blend", args.output)
     report = {"blender": bpy.app.version_string, "seed": SEED,
               "buoyTriangles": triangles, "buoyInstances": 256,
               "textureMax": 512, "shell": shell_report, "skiPole": pole_report, "bike": bike_report, "water": water_report,
               "environment": environment_report, "impostors": impostors_report, "dressing": dressing_report,
               "skiEnvironment": ski_environment_report, "skiImpostors": ski_impostors_report,
-              "skiDressing": ski_dressing_report, "bikeDressing": bike_dressing_report,
+              "skiDressing": ski_dressing_report, "velodrome": velodrome_report,
               "files": pin_files(args.output)}
     report.update(carried_records(args.output / "MANIFEST.json"))
     write_manifest(args.output, report)
@@ -244,10 +244,10 @@ def carried_records(manifest):
 
 
 # The plain-Git budget of the authored pack (ADR 0011, ADR 0016, ADR 0021):
-# 20 MiB, the same limit as in `asset_hashes.rs`. The pack contains the
+# 24 MiB, the same limit as in `asset_hashes.rs`. The pack contains the
 # environment and dressing sources and outputs, and the athlete
 # (approximately 6.0 MB).
-PACK_BUDGET = 20 * 1024 * 1024
+PACK_BUDGET = 24 * 1024 * 1024
 
 
 def write_manifest(output, report):

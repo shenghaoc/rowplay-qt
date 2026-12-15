@@ -25,7 +25,8 @@ use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase, mirror_view};
 use rowplay_viewmodel::replay::course::{
-    AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Placement, accents, advance_anim_phase, place,
+    AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Lane, Placement, accents, advance_anim_phase,
+    place,
 };
 use rowplay_viewmodel::replay::equipment::{
     crank_rotation, layout_json as equipment_layout_json, pole_rotation, pole_visual_rotation,
@@ -47,42 +48,6 @@ use strum::VariantArray as _;
 
 /// The sports, in the order of the sidebar filter.
 const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
-
-/// The mean linear colour of the plank colour map of the BikeErg track and
-/// the mean of its roughness map (build.rs).
-#[expect(
-    clippy::unreadable_literal,
-    reason = "build.rs writes the measured values in full"
-)]
-const PLANK_MEAN: ([f64; 3], f64) = include!(concat!(env!("OUT_DIR"), "/replay_plank_mean.rs"));
-
-/// Returns an sRGB `#rrggbb` colour with each linear channel multiplied by
-/// `scale`.
-#[must_use]
-fn times_linear(hex: &str, scale: [f64; 3]) -> String {
-    let mut out = String::from("#");
-    for (channel, factor) in scale.iter().enumerate() {
-        let value = hex
-            .get(1 + 2 * channel..3 + 2 * channel)
-            .and_then(|digits| u8::from_str_radix(digits, 16).ok())
-            .map_or(0.0, |value| f64::from(value) / 255.0);
-        let linear = if value <= 0.040_45 {
-            value / 12.92
-        } else {
-            ((value + 0.055) / 1.055).powf(2.4)
-        } * factor;
-        let encoded = if linear <= 0.003_130_8 {
-            linear * 12.92
-        } else {
-            1.055 * linear.powf(1.0 / 2.4) - 0.055
-        };
-        let _ = std::fmt::Write::write_fmt(
-            &mut out,
-            format_args!("{:02x}", (encoded.clamp(0.0, 1.0) * 255.0).round() as u8),
-        );
-    }
-    out
-}
 
 const SPEEDS: [ReplaySpeed; 5] = [
     ReplaySpeed::Half,
@@ -121,6 +86,7 @@ pub(crate) struct ReplayBackend {
     sky_colors: serde_json::Value,
     ground_color: String,
     track_colors: serde_json::Value,
+    track_paint: serde_json::Value,
     snow_colors: serde_json::Value,
     dressing_colors: serde_json::Value,
     live_paint: String,
@@ -335,6 +301,7 @@ impl Default for ReplayBackend {
             sky_colors: serde_json::Value::Null,
             ground_color: String::new(),
             track_colors: serde_json::Value::Null,
+            track_paint: rowplay_viewmodel::replay::velodrome::paint_json(),
             snow_colors: serde_json::Value::Null,
             dressing_colors: serde_json::Value::Null,
             live_paint: String::new(),
@@ -401,6 +368,25 @@ impl Default for ReplayBackend {
         backend.refresh_grip();
         backend
     }
+}
+
+/// The roll of a rig on the banking under its placement: a positive roll
+/// about the local `+z` tilts the rig to its right, thus the rig leans into
+/// the bend with the negative banking.
+fn lean(placement: &Placement) -> f64 {
+    -placement.bank
+}
+
+/// Puts a view of the rig frame, made for a level rig at the placement, on
+/// the banked rig: up by the height of the surface, and rolled with the rig
+/// about its direction of travel.
+fn on_banking(placement: &Placement, view: (DVec3, DVec3, f64)) -> (DVec3, DVec3, f64) {
+    let base = DVec3::new(placement.x, 0.0, placement.z);
+    let axis = DVec3::new(placement.tx, 0.0, placement.tz).normalize_or_zero();
+    let roll = DQuat::from_axis_angle(axis, lean(placement));
+    let lift = DVec3::new(0.0, placement.y, 0.0);
+    let put = |point: DVec3| base + lift + roll * (point - base);
+    (put(view.0), put(view.1), view.2)
 }
 
 fn mesh_roles_json(library: &glb::V3Library) -> serde_json::Value {
@@ -611,11 +597,12 @@ impl ReplayBackend {
         Member = track_colors,
         Notify = replay_changed
     );
+    // The lines of the BikeErg track (VelodromeTrack.qml).
+    qproperty!("trackPaint", Member = track_paint, Constant);
     // The paint of the SkiErg course and its surroundings (SkiCourse.qml,
     // SkiEnvironment.qml).
     qproperty!("snowColors", Member = snow_colors, Notify = replay_changed);
-    // The colours of the SkiErg and BikeErg structures, by sport
-    // (SkiDressing.qml, BikeDressing.qml).
+    // The colours of the SkiErg structures, by sport (SkiDressing.qml).
     qproperty!(
         "dressingColors",
         Member = dressing_colors,
@@ -1007,6 +994,37 @@ impl ReplayBackend {
         self.notify_frame();
     }
 
+    /// The gate's probe of the velodrome ghost framing. It seeks the race
+    /// through fixed fractions and reports the lap gap and the framing at
+    /// each, as `<gap>:<0|1>` fields, then returns to its position. Empty
+    /// without a BikeErg rival.
+    #[qslot]
+    fn gate_velodrome_camera(&mut self) -> String {
+        let Some(race) = self.race.as_ref() else {
+            return String::new();
+        };
+        if race.sport() != Sport::Bike || race.rival().is_none() {
+            return String::new();
+        }
+        let before = race.player().state().time();
+        let duration = race.player().state().duration();
+        let mut fields = Vec::new();
+        for percent in [0_u32, 15, 30, 45, 60, 75, 90] {
+            self.seek(f64::from(percent) / 100.0);
+            let race = self.race.as_ref().expect("the race was read above");
+            let rival = race.rival().expect("the rival was read above");
+            let gap = rowplay_viewmodel::replay::velodrome::lap_gap(
+                race.player().state().current_frame().d,
+                rival.state().current_frame().d,
+            );
+            fields.push(format!("{gap:.1}:{}", u8::from(self.camera.framing_ghost)));
+        }
+        if duration > 0.0 {
+            self.seek(before / duration);
+        }
+        fields.join(" ")
+    }
+
     #[qslot]
     fn set_speed_index(&mut self, index: i64) {
         let clamped = index.clamp(0, (SPEEDS.len() as i64) - 1);
@@ -1182,15 +1200,6 @@ impl ReplayBackend {
         palette::hall_haze(self.scheme_dark).clone_into(&mut self.hall_haze);
         palette::ground_color(self.sport(), self.scheme_dark).clone_into(&mut self.ground_color);
         self.track_colors = palette::track_colors(self.scheme_dark);
-        // The track at Low and Medium, which have no plank maps: the paint
-        // times the mean colour of the map, and the mean of the roughness
-        // map, thus each tier has the same mean albedo and roughness
-        // (`BikeCourse.qml`).
-        for (key, plain) in [("timber", "timberPlain"), ("blueBand", "blueBandPlain")] {
-            let paint = self.track_colors[key].as_str().unwrap_or("#000000");
-            self.track_colors[plain] = serde_json::Value::from(times_linear(paint, PLANK_MEAN.0));
-        }
-        self.track_colors["plankRoughness"] = serde_json::Value::from(PLANK_MEAN.1);
         self.snow_colors = palette::snow_colors(self.scheme_dark);
         self.dressing_colors = palette::dressing_colors(self.scheme_dark);
         palette::live_paint(self.scheme_dark).clone_into(&mut self.live_paint);
@@ -1436,7 +1445,7 @@ impl ReplayBackend {
         let live_oar_yaw = posed.and_then(|posed| posed.oar_yaw);
         let live_poles = posed.and_then(|posed| posed.poles);
 
-        let placement = place(sport, distance, LIVE_LOOP_RADIUS);
+        let placement = place(sport, distance, Lane::Live);
         let cues = AccentCues::from_graph(&sample_motion_graph(sport, &stroke));
         self.anim_phase = advance_anim_phase(
             self.anim_phase,
@@ -1457,10 +1466,21 @@ impl ReplayBackend {
         self.last_distance = distance;
         // Read the course position of the ghost before the camera frames the
         // pair. A paused replay renders no subsequent pass to correct it.
-        let ghost_placement = race.rival().and_then(|ghost| {
-            let at = place(sport, ghost.state().current_frame().d, GHOST_LOOP_RADIUS);
+        let ghost_distance = race.rival().map(|ghost| ghost.state().current_frame().d);
+        let ghost_placement = ghost_distance.and_then(|d| {
+            let at = place(sport, d, Lane::Ghost);
             (at.x.is_finite() && at.z.is_finite()).then_some((at.x, at.z))
         });
+        // The velodrome frames the pair only while the ghost is close along
+        // the lap (`camera::GHOST_FRAME_ENGAGE`); the loop sports frame it
+        // at any distance.
+        let ghost_gap = if sport == Sport::Bike {
+            ghost_distance.map_or(f64::INFINITY, |d| {
+                rowplay_viewmodel::replay::velodrome::lap_gap(distance, d)
+            })
+        } else {
+            f64::INFINITY
+        };
         self.camera = chase(
             sport,
             CameraInput {
@@ -1474,6 +1494,7 @@ impl ReplayBackend {
                 aspect: self.aspect,
                 reduce_motion: self.reduce_motion,
                 ghost_placement,
+                ghost_gap,
             },
             self.camera,
         );
@@ -1502,17 +1523,28 @@ impl ReplayBackend {
                 pelvis.z + accent.surge,
             )
         };
+        // On the velodrome the rig goes up the banking and leans with it.
+        // The views of the rig frame roll with the rig; the chase view only
+        // goes up with it, thus its horizon stays level.
+        let lifted = DVec3::new(0.0, placement.y, 0.0);
         let (camera_position, camera_aim, camera_fov) =
             if self.blade_camera && sport == Sport::Rower {
                 blade_camera_view(&placement)
             } else if self.closeup_camera {
-                if sport == Sport::Skierg {
-                    closeup_camera_view_from_aim(&placement, closeup_aim, CLOSEUP_DISTANCE)
-                } else {
-                    closeup_camera_view(&placement, closeup_aim, CLOSEUP_DISTANCE)
-                }
+                on_banking(
+                    &placement,
+                    if sport == Sport::Skierg {
+                        closeup_camera_view_from_aim(&placement, closeup_aim, CLOSEUP_DISTANCE)
+                    } else {
+                        closeup_camera_view(&placement, closeup_aim, CLOSEUP_DISTANCE)
+                    },
+                )
             } else {
-                (self.camera.position, self.camera.aim, self.camera.fov)
+                (
+                    self.camera.position + lifted,
+                    self.camera.aim + lifted,
+                    self.camera.fov,
+                )
             };
         write_vec3(f, frame::CAMERA_POSITION, camera_position);
         write_vec3(f, frame::CAMERA_AIM, camera_aim);
@@ -1525,9 +1557,13 @@ impl ReplayBackend {
         f[frame::COURSE_X] = placement.x as f32;
         f[frame::COURSE_Z] = placement.z as f32;
         write_quat(f, frame::COURSE_YAW, yaw_rotation(placement.yaw));
-        f[frame::ACCENT_BOB] = accent.bob as f32;
+        f[frame::ACCENT_BOB] = (accent.bob + placement.y) as f32;
         f[frame::ACCENT_SURGE] = accent.surge as f32;
-        write_quat(f, frame::ACCENT_ROLL, roll_rotation(accent.roll));
+        write_quat(
+            f,
+            frame::ACCENT_ROLL,
+            roll_rotation(accent.roll + lean(&placement)),
+        );
         for value in &mut f[frame::EQUIPMENT..frame::EQUIPMENT + frame::EQUIPMENT_COUNT] {
             *value = 0.0;
         }
@@ -1609,7 +1645,7 @@ impl ReplayBackend {
             let ghost_oar_yaw = g_posed.and_then(|posed| posed.oar_yaw);
             let ghost_poles = g_posed.and_then(|posed| posed.poles);
 
-            let g_placement = place(sport, g_distance, GHOST_LOOP_RADIUS);
+            let g_placement = place(sport, g_distance, Lane::Ghost);
             let g_cues = AccentCues::from_graph(&sample_motion_graph(sport, &g_stroke));
             self.ghost_anim_phase = advance_anim_phase(
                 self.ghost_anim_phase,
@@ -1630,9 +1666,13 @@ impl ReplayBackend {
             gf[frame::COURSE_X] = g_placement.x as f32;
             gf[frame::COURSE_Z] = g_placement.z as f32;
             write_quat(gf, frame::COURSE_YAW, yaw_rotation(g_placement.yaw));
-            gf[frame::ACCENT_BOB] = g_accent.bob as f32;
+            gf[frame::ACCENT_BOB] = (g_accent.bob + g_placement.y) as f32;
             gf[frame::ACCENT_SURGE] = g_accent.surge as f32;
-            write_quat(gf, frame::ACCENT_ROLL, roll_rotation(g_accent.roll));
+            write_quat(
+                gf,
+                frame::ACCENT_ROLL,
+                roll_rotation(g_accent.roll + lean(&g_placement)),
+            );
 
             for value in &mut gf[frame::EQUIPMENT..frame::EQUIPMENT + frame::EQUIPMENT_COUNT] {
                 *value = 0.0;
@@ -2057,15 +2097,7 @@ mod tests {
         replay.load_workout(1004);
         assert_eq!(replay.sport_index, 2);
         assert_eq!(replay.hall_haze, "#dad4ca", "the BikeErg hall's light haze");
-        assert_eq!(
-            replay.dressing_colors["bike"]["lamp"], "#ffd18c",
-            "the BikeErg structures' lamp"
-        );
-        assert_eq!(
-            replay.track_colors["timberPlain"],
-            times_linear("#dbc09a", PLANK_MEAN.0),
-            "the BikeErg track without planks has the mean of the plank map"
-        );
+
         replay.load_workout(424_242);
         assert_eq!(
             replay.workout_id, DEFAULT_WORKOUT_ID,

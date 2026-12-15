@@ -9,7 +9,7 @@ This document gives the state of the application and the open work.
 | Logbook and analytics | The sidebar, the dashboard, the workout detail and the stroke charts show the cached workouts. Rust formats each value. |
 | Sync and cache | The app syncs the Concept2 Logbook with the user's token into a SQLite cache. The OS keychain holds the token. Log out deletes the cache and the token. Demo mode needs no account. |
 | Replay, per sport | RowErg, SkiErg and BikeErg replay in 3D with a transport, a chase camera, a HUD and four quality tiers. A ghost of the same sport gives a race gap and a verdict. |
-| Venues and surroundings | The RowErg basin is an authored asset: terrain, plants, structures, course dressing, a cloud sky and water with a reflection. The SkiErg terrain, snowdrifts, conifer forest and structures are an authored asset on its vendored venue. The SkiErg has a sky with clouds and a sun, and a depth fog. BikeErg uses a vendored venue with authored structures. A reflection probe lights the hall from its lamps, its skylights and its surfaces. |
+| Venues and surroundings | The RowErg basin is an authored asset: terrain, plants, structures, course dressing, a cloud sky and water with a reflection. The SkiErg terrain, snowdrifts, conifer forest and structures are an authored asset on its vendored venue. The SkiErg has a sky with clouds and a sun, and a depth fog. The BikeErg velodrome is an authored asset: a 250 m track and its hall, with baked light. A reflection probe lights the athletes and the equipment from the hall. |
 | Athlete | Rust poses one modelled athlete. The SkiErg pull blends keyframed reference strokes. `cargo xtask hero-fit` holds the fit of the athlete in the boat. |
 | Water effects | RowErg has a wake, catch spray and drive mist. SkiErg has a snow trail and pole spray. BikeErg has no effect. The effects are off at Low and under reduce motion. |
 | Live mode | Settings can start a poll of the newest Logbook page at a fixed interval, with a backoff after a failure. |
@@ -73,11 +73,17 @@ its design is in [athlete.md](athlete.md).
 - **Rival controls.** The interface has no control that selects a rival or
   imports a rival file. Only the gate walk loads a ghost. The CSV, TCX and
   FIT parsers are in `rowplay-core`.
-- **Native venue builder.** The venues are vendored assets with no
+- **Native venue builder.** The SkiErg venue is a vendored asset with no
   generator in the repository. A builder ported from
-  `renderer3dEnvironment.ts` can replace them. Decision: ADR 0020.
+  `renderer3dEnvironment.ts` can replace it. Decision: ADR 0020.
+- **Velodrome spectators.** The hall has no spectators. They are work for
+  the effects stage. Decision: ADR 0029.
+- **Velodrome scoreboards.** The two scoreboards are blank. A live picture
+  is not built.
+- **Velodrome seats.** Each seat is one quad. A seat with a back and a
+  pan is not modelled.
 - **Course ring segments.** The tiers use 48, 72, 96 and 144 segments
-  (Studio). The BikeErg track and the SkiErg course read
+  (Studio). The SkiErg course reads
   `course_ring_segment_count`. The web uses 48, 80, 112 and 160.
 - **SkiErg snow height.** A pole tip plants at 0.055 (`SKI_CONTACT_Y`), and
   the lanes of the course are at 0.02, the height that the skis stand out

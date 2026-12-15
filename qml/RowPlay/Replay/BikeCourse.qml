@@ -1,98 +1,110 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick3D
 import RowPlay
 
-// The BikeErg track: the timber ring, the blue band and the UCI markings,
-// and the lane dashes between the riders' lines. build.rs makes the meshes
-// and the dash tables (rowplay_viewmodel::replay::velodrome).
+// The BikeErg velodrome: a 250 m indoor track and its hall, modelled in
+// Blender (assets/replay/authored/velodrome.blend, ADR 0029). build.rs
+// converts velodrome.glb. The colours are in rowplay_core::replay::theme
+// (TrackPalette).
+//
+// The light of the hall is baked: each mesh but the lamps has the light of
+// the floodlights as its vertex colour, a grey level that is 1.0 where the
+// timber is brightest (tools/blender/velodrome.md, step 22). The hall
+// materials are unlit and draw their colour times that level, thus one
+// bake serves the light and the dark scheme and the hall costs no light in
+// the frame. The track and the infield also take the key light: the riders
+// cast their shadows on them. No mesh of the hall casts a shadow.
 Node {
     id: course
     required property int tier
-    readonly property string tierName: ["low", "medium", "high", "ultra"][Math.max(0, Math.min(3, tier))]
-    // High and Ultra put the plank maps on the timber and the blue band,
-    // Ultra its normal map too (TierSettings.texture_sets, normal_maps).
-    readonly property bool planks: tier >= 2
-    readonly property bool plankNormals: tier >= 3
-    readonly property string plankSet: "qrc:/qt/qml/RowPlay/Environments/environments/brown-planks-03/brown-planks-03-"
 
-    Texture {
-        id: plankColor
-        source: course.planks ? course.plankSet + "diffuse-512.jpg" : ""
-        tilingModeHorizontal: Texture.Repeat; tilingModeVertical: Texture.Repeat
-        generateMipmaps: true; mipFilter: Texture.Linear
-    }
-    Texture {
-        id: plankRoughness
-        source: course.planks ? course.plankSet + "roughness-512.jpg" : ""
-        tilingModeHorizontal: Texture.Repeat; tilingModeVertical: Texture.Repeat
-        generateMipmaps: true; mipFilter: Texture.Linear
-    }
-    Texture {
-        id: plankNormal
-        source: course.plankNormals ? course.plankSet + "normal-gl-512.jpg" : ""
-        tilingModeHorizontal: Texture.Repeat; tilingModeVertical: Texture.Repeat
-        generateMipmaps: true; mipFilter: Texture.Linear
+    readonly property var colors: Replay.trackColors
+    readonly property string meshes: "qrc:/qt/qml/RowPlay/ReplayAssets/velodrome/meshes/"
+
+    // An sRGB colour (a string from the palette) in linear light. Black
+    // until the palette arrives.
+    function linearColor(value) {
+        function linear(c) {
+            return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        if (!value) return Qt.vector3d(0, 0, 0)
+        var c = Qt.color(value)
+        return Qt.vector3d(linear(c.r), linear(c.g), linear(c.b))
     }
 
-    // The paint is in rowplay_core::replay::theme (TrackPalette), as are the
-    // other venue palettes: a light tint that the plank map darkens, and the
-    // lines. Without the maps, the timber and the blue band have the tint
-    // times the mean colour of the colour map (`timberPlain`,
-    // `blueBandPlain`), and the roughness times the mean of the roughness
-    // map (`plankRoughness`), thus each tier has the same mean albedo and
-    // roughness.
-    PrincipledMaterial {
-        id: timber
-        baseColor: course.planks ? Replay.trackColors.timber : Replay.trackColors.timberPlain
-        baseColorMap: course.planks ? plankColor : null
-        roughness: 0.82 * (course.planks ? 1 : Replay.trackColors.plankRoughness)
-        roughnessMap: course.planks ? plankRoughness : null
-        normalMap: course.plankNormals ? plankNormal : null
-        normalStrength: 0.1
-        metalness: 0.025
+    // A surface of the hall: its colour times the baked light.
+    component Baked: PrincipledMaterial {
+        lighting: PrincipledMaterial.NoLighting
+        vertexColorsEnabled: true
     }
-    PrincipledMaterial {
-        id: blueBand
-        baseColor: course.planks ? Replay.trackColors.blueBand : Replay.trackColors.blueBandPlain
-        baseColorMap: timber.baseColorMap
-        roughness: 0.55 * (course.planks ? 1 : Replay.trackColors.plankRoughness)
-        roughnessMap: timber.roughnessMap
-        normalMap: timber.normalMap
-        normalStrength: timber.normalStrength
-        metalness: 0.02
-    }
-    PrincipledMaterial { id: black; baseColor: Replay.trackColors.black; roughness: 0.52; metalness: 0.02 }
-    PrincipledMaterial { id: red; baseColor: Replay.trackColors.red; roughness: 0.48; metalness: 0.02 }
-    PrincipledMaterial { id: blue; baseColor: Replay.trackColors.blue; roughness: 0.5; metalness: 0.05 }
-    PrincipledMaterial { id: white; baseColor: Replay.trackColors.white; roughness: 0.52; metalness: 0.04 }
-
-    Model {
-        objectName: "bike-course:track"
-        source: "qrc:/qt/qml/RowPlay/ReplayAssets/bike-course/meshes/bike_track_" + course.tierName + "_mesh.mesh"
-        // velodrome::Paint::ALL order.
-        materials: [timber, blueBand, black, red, blue, white]
+    // A mesh of the hall. It casts and receives no shadow, and it is not
+    // a receiver of the hall probe: an unlit material reflects nothing.
+    component Part: Model {
+        required property string part
+        objectName: "velodrome:" + part
+        source: course.meshes + "velodrome_" + part + "_mesh.mesh"
         castsShadows: false
-        receivesShadows: true
-        // The hall probe lights the track, and the track is in its cube
-        // (`castsReflections` is true by default).
-        receivesReflections: true
+        receivesShadows: false
+        receivesReflections: false
     }
-    Model {
-        objectName: "bike-course:dashes"
-        source: "qrc:/qt/qml/RowPlay/ReplayAssets/bike-course/meshes/dash_mesh.mesh"
-        materials: [blue]
-        castsShadows: false
-        receivesShadows: true
-        receivesReflections: true
-        // One table for each tier: the dashes stay evenly spaced, thus a
-        // tier is not a prefix of the next one.
-        instancing: dashTables[Math.max(0, Math.min(3, course.tier))]
-        readonly property list<FileInstancing> dashTables: [
-            FileInstancing { source: "qrc:/qt/qml/RowPlay/ReplayAssets/instances/bike-dashes-low.bin" },
-            FileInstancing { source: "qrc:/qt/qml/RowPlay/ReplayAssets/instances/bike-dashes-medium.bin" },
-            FileInstancing { source: "qrc:/qt/qml/RowPlay/ReplayAssets/instances/bike-dashes-high.bin" },
-            FileInstancing { source: "qrc:/qt/qml/RowPlay/ReplayAssets/instances/bike-dashes-ultra.bin" }
-        ]
+
+    VelodromeTrack { id: track; boards: course.tier >= 1 }
+    // From Medium up, the infield has the surface of Poly Haven "Concrete
+    // Floor Painted" (assets/replay/materials/README.md), at 512 px: the
+    // worn paint and the patches of the floor. The scheme gives the colour
+    // in both schemes.
+    MapMaterial {
+        id: infield
+        set: "concrete_floor_painted"
+        resolution: "512"
+        maps: course.tier >= 1
+        colorMap: true
+        detail: maps ? 0.6 : 0.0
+        broadMix: 0.85
+        bump: 0.1
+        colorMean: Qt.vector3d(0.0924, 0.0754, 0.0533)
+        occlusionMean: 0.4803
+        tileSize: 3.0
+        tint: course.colors.infield
+        dryRoughness: 0.8
+        nearDistance: 12
+        farDistance: 60
+        farDetail: 0.4
     }
+    Baked { id: wall; baseColor: course.colors.wall }
+    Baked { id: concrete; baseColor: course.colors.concrete }
+    // A seat is one quad: it shows both of its sides.
+    Baked { id: seats; baseColor: course.colors.seats; cullMode: Material.NoCulling }
+    Baked { id: shell; baseColor: course.colors.shell }
+    Baked { id: steel; baseColor: course.colors.steel; cullMode: Material.NoCulling }
+    Baked { id: cases; baseColor: course.colors.cases }
+    // The lenses of the floodlights are the light sources of the hall probe
+    // (`hall::lamp_emission`). An unlit material draws its base colour, at
+    // most 1, thus the material is lit, black and without a specular term,
+    // and its colour is its emission.
+    PrincipledMaterial {
+        id: lamp
+        baseColor: "black"
+        specularAmount: 0
+        emissiveFactor: {
+            var emission = Number(Replay.trackPaint.lampEmission)
+            return course.linearColor(course.colors.lamp).times(isFinite(emission) ? emission : 0)
+        }
+    }
+
+    // The track and the infield are not receivers of the hall probe: a
+    // shaded CustomMaterial receiver draws dark into the cube of the probe,
+    // and the glossy frame of the bike reflects black (Qt 6.12.1,
+    // docs/qt-bridges-notes.md).
+    Part { part: "track"; materials: [track]; receivesShadows: true }
+    Part { part: "infield"; materials: [infield]; receivesShadows: true }
+    Part { part: "wall"; materials: [wall] }
+    Part { part: "tiers"; materials: [concrete] }
+    Part { part: "seats"; materials: [seats] }
+    Part { part: "shell"; materials: [shell] }
+    Part { part: "steel"; materials: [steel] }
+    Part { part: "cases"; materials: [cases] }
+    Part { part: "lamps"; materials: [lamp] }
 }

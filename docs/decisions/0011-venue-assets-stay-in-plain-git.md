@@ -19,10 +19,12 @@ the asset bytes.
 - `asset_hashes.rs` fails if the total size of `assets/replay/` is more than
   100 MiB.
 - The same test fails if one file of `assets/replay/` is more than 50 MiB.
-- The same test puts a limit of 20 MiB on the authored pack.
+- The same test puts a limit of 24 MiB on the authored pack. The pack is
+  22.8 MiB: the velodrome with its hall and its baked light is 3.5 MiB of
+  GLB and 1.1 MiB of source (ADR 0029). The light of the hall is in the
+  vertices, thus it adds no texture.
 - The same test puts a limit of 32 MiB on the CC0 material maps of
-  `assets/replay/materials/` (ADR 0028). The authored pack had 2.0 MiB
-  free on 2026-12-14, and one set of maps at 1,024 px is 2.67 MiB. The maps
+  `assets/replay/materials/` (ADR 0028). One set of maps at 1,024 px is 2.67 MiB. The maps
   are CC0 and not authored assets, thus they have their own directory and
   limit below the same ceiling.
 

@@ -169,11 +169,11 @@ Item {
     // Gate hook: each blade leaf as rendered (quaternions as x, y, z, w) and
     // the frame values that `placeLeaf7` used, for the blade-roll check. `p` is
     // the leaf's scene position with the hull roll.
-    // The reflection roles of the BikeErg scene for the gate. Each model of
-    // the four hall tiers, the BikeErg dressing, the track, the athletes and
-    // the equipment must receive the light of the hall probe. Each visible
-    // model that moves (below `courseNode` and `ghostCourseNode`) must not be
-    // in its cube.
+    // The reflection roles of the BikeErg scene for the gate. The athletes
+    // and the equipment must receive the light of the hall probe. No model
+    // of the velodrome receives it: the hall has its light baked
+    // (`BikeCourse.qml`). Each visible model that moves (below `courseNode`
+    // and `ghostCourseNode`) must not be in its cube.
     // Returns `receivers=N movers=N faults=N`, then up to eight faults.
     function gateReflectionReport() {
         var faults = []
@@ -185,6 +185,8 @@ Item {
                 if (receives) {
                     counts.receivers += 1
                     if (!node.receivesReflections) faults.push(name + " does not receive")
+                } else if (!moves && node.receivesReflections) {
+                    faults.push(name + " receives")
                 }
                 if (moves) {
                     counts.movers += 1
@@ -195,11 +197,7 @@ Item {
             for (let i = 0; children && i < children.length; ++i)
                 walk(children[i], path, receives, moves)
         }
-        var hall = [venueBikeLow, venueBikeMedium, venueBikeHigh, venueBikeUltra]
-        for (let tier = 0; tier < hall.length; ++tier)
-            walk(hall[tier], "venue" + tier, true, false)
-        walk(bikeDressing, "dressing", true, false)
-        walk(bikeCourse, "track", true, false)
+        walk(bikeCourse, "velodrome", false, false)
         var receivers = { athlete: athlete, rigs: rigs, rigsMirror: rigsMirror,
                           ghostAthlete: ghostAthlete, ghostRigs: ghostRigs,
                           ghostRigsMirror: ghostRigsMirror }
@@ -345,13 +343,13 @@ Item {
                 // The foothills, to 250 m, stay clear. The range, to 640 m
                 // from the centre, fades but does not merge into the sky.
                 // The same at each tier.
-                // BikeErg: the fog depths of the venue contract, a faint warm
-                // grey. The track is at most approximately 90 m from the
+                // BikeErg: the fog depths of the hall (`velodrome::FOG_NEAR`,
+                // `FOG_FAR`), a faint warm grey. The track is at most approximately 90 m from the
                 // camera, and the curve keeps it, the rider and the ghost
                 // clear. The far walls and the roof fade. The same at each
                 // tier.
-                depthNear: hall ? sceneView.bikeVenue.venueFogNear : ski ? 110 : 10
-                depthFar: hall ? sceneView.bikeVenue.venueFogFar : ski ? 1100 : 700
+                depthNear: hall ? Replay.trackPaint.fogNear : ski ? 110 : 10
+                depthFar: hall ? Replay.trackPaint.fogFar : ski ? 1100 : 700
                 depthCurve: hall ? 1.5 : 0.6
                 density: hall ? 0.35 : ski ? 0.8 : 0.75
                 color: hall ? Replay.hallHaze : ski ? Replay.skyColors.horizon : RowingStyle.fog
@@ -363,19 +361,19 @@ Item {
         RowingSky { id: rowingSky }
         SkiSky { id: skiSky; toSun: sceneView.sunOffset.minus(sunTarget.position) }
 
-        // The hall probe (ADR 0016): the BikeErg hall lights itself. The probe
-        // renders the hall into a cube from the centre of the track, and Qt
-        // filters the cube. Each model in the box with `receivesReflections`
-        // takes its diffuse, specular and clearcoat light from the cube, in
-        // place of image-based lighting. The lamps and the skylights have an
-        // emission (build.rs, `venue_qml::style_venue`), thus they are light sources of the
-        // cube, with the surfaces in the key light and the clear colour.
+        // The hall probe (ADR 0016): the BikeErg hall lights the riders. The
+        // probe renders the hall into a cube from the centre of the track,
+        // and Qt filters the cube. Each model in the box with
+        // `receivesReflections` (the athletes and the equipment) takes its
+        // diffuse, specular and clearcoat light from the cube, in place of
+        // image-based lighting. The cube holds the hall in its baked light
+        // and the lenses of the floodlights with their emission
+        // (`BikeCourse.qml`).
         //
-        // - The box is the hall: build.rs calculates it from the wall bays
-        //   and the roof shell of the venue (`VenuePackage::hall_box`), 61.5 m
-        //   from the centre and 0 m to 13.7 m high. The probe is at its
-        //   centre. `parallaxCorrection` puts each reflection on that box, not
-        //   at an infinite distance.
+        // - The box is the hall: the bounds of the shell of the velodrome
+        //   (`velodrome::hall_box`, from the export), 142 m by 92 m and 0 m
+        //   to 24 m high. The probe is at its centre. `parallaxCorrection`
+        //   puts each reflection on that box, not at an infinite distance.
         // - The athletes and the equipment have `castsReflections: false`
         //   (build.rs), thus the cube does not contain them.
         // - `FirstFrame` with `IndividualFaces` renders and filters one face
@@ -383,14 +381,12 @@ Item {
         //   not six faces in six frames. The filter of a face reads all six
         //   faces. Thus `hallProbeStep` schedules 12 updates, one in each
         //   frame: the second turn filters each face from a complete cube.
-        // The BikeErg venue of the effective tier: its hall box and its fog.
-        readonly property var bikeVenue: [venueBikeLow, venueBikeMedium, venueBikeHigh,
-                                           venueBikeUltra][Math.max(0, Math.min(3, Replay.effectiveQuality))]
         ReflectionProbe {
             id: hallProbe
             visible: Replay.sportIndex === 2
-            readonly property vector3d hallMin: sceneView.bikeVenue.venueHallMin
-            readonly property vector3d hallMax: sceneView.bikeVenue.venueHallMax
+            readonly property var hall: Replay.trackPaint
+            readonly property vector3d hallMin: Qt.vector3d(hall.hallMin[0], hall.hallMin[1], hall.hallMin[2])
+            readonly property vector3d hallMax: Qt.vector3d(hall.hallMax[0], hall.hallMax[1], hall.hallMax[2])
             position: hallMin.plus(hallMax).times(0.5)
             boxSize: hallMax.minus(hallMin)
             parallaxCorrection: true
@@ -561,14 +557,6 @@ Item {
                      && replayRoot.shows("dressing")
             tier: Replay.effectiveQuality
         }
-        // The BikeErg structures. They replace the stands, the finish gantry,
-        // the scoreboard and the roof trusses of the baked venue.
-        BikeDressing {
-            id: bikeDressing
-            visible: Replay.sportIndex === 2 && Replay.loadState !== "error"
-                     && replayRoot.shows("dressing")
-            tier: Replay.effectiveQuality
-        }
         // The banks, the woodland and the far bank of the rowing course.
         RowingEnvironment {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
@@ -665,9 +653,9 @@ Item {
             cullMode: Material.FrontFaceCulling
         }
 
-        // The 8 baked venue variants of the SkiErg and the BikeErg, in course
-        // space (y-up, metres). The rower has none: the authored rowing
-        // assets draw its whole scene. All are static instances, because a dynamically created
+        // The 4 baked venue variants of the SkiErg, in course space (y-up,
+        // metres). The rower and the BikeErg have none: the authored assets
+        // draw their whole scenes. All are static instances, because a dynamically created
         // balsam component is not reliably in the renderable scene
         // (docs/qt-bridges-notes.md). Only the variant of the sport and
         // effective tier is visible, thus a governor step changes the venue
@@ -710,38 +698,7 @@ Item {
                 venueCasters: replayRoot.venueCasters
                 venueNormalMaps: replayRoot.venueNormalMaps
             }
-            VenueBikeLow {
-                id: venueBikeLow
-                visible: Replay.loadState !== "error" && Replay.sportIndex === 2
-                         && Replay.effectiveQuality === 0
-                venueDark: Replay.schemeDark
-                venueCasters: replayRoot.venueCasters
-                venueNormalMaps: replayRoot.venueNormalMaps
-            }
-            VenueBikeMedium {
-                id: venueBikeMedium
-                visible: Replay.loadState !== "error" && Replay.sportIndex === 2
-                         && Replay.effectiveQuality === 1
-                venueDark: Replay.schemeDark
-                venueCasters: replayRoot.venueCasters
-                venueNormalMaps: replayRoot.venueNormalMaps
-            }
-            VenueBikeHigh {
-                id: venueBikeHigh
-                visible: Replay.loadState !== "error" && Replay.sportIndex === 2
-                         && Replay.effectiveQuality === 2
-                venueDark: Replay.schemeDark
-                venueCasters: replayRoot.venueCasters
-                venueNormalMaps: replayRoot.venueNormalMaps
-            }
-            VenueBikeUltra {
-                id: venueBikeUltra
-                visible: Replay.loadState !== "error" && Replay.sportIndex === 2
-                         && Replay.effectiveQuality === 3
-                venueDark: Replay.schemeDark
-                venueCasters: replayRoot.venueCasters
-                venueNormalMaps: replayRoot.venueNormalMaps
-            }
+
         }
 
         Node {
@@ -1972,10 +1929,11 @@ Item {
                     sets.length > 0 ? sets.join(",") : "(none)")
     }
 
-    // The venue of the SkiErg and the BikeErg. build.rs declares in each
+    // The venue of the SkiErg. build.rs declares in each
     // variant what the scene used to set by walking it
     // (`venue_qml::style_venue`). On its first show, the scene logs the
-    // inventory of each variant and checks its draws. The rower has no venue.
+    // inventory of each variant and checks its draws. The rower and the
+    // BikeErg have no venue.
     //
     // The level of the venue casters (`VenueCasters::level`): the replay
     // bench can select a subset.
@@ -1985,20 +1943,16 @@ Item {
     property var venueChecked: ({})
     // The variants of the SkiErg, by tier.
     readonly property var skiVenues: [venueSkiLow, venueSkiMedium, venueSkiHigh, venueSkiUltra]
-    // The variants of each sport, by tier. The rower has none.
-    readonly property var venueVariants: [
-        [],
-        skiVenues,
-        [venueBikeLow, venueBikeMedium, venueBikeHigh, venueBikeUltra]
-    ]
+    // The variants of each sport, by tier.
+    readonly property var venueVariants: [[], skiVenues, []]
 
-    // The variant of the sport and effective tier, or null for the rower.
+    // The variant of the sport and effective tier, or null.
     function shownVenue() {
         return venueVariants[Replay.sportIndex][Replay.effectiveQuality] || null
     }
 
     function syncVenue() {
-        if (Replay.loadState !== "ready" || Replay.sportIndex === 0) return
+        if (Replay.loadState !== "ready" || Replay.sportIndex !== 1) return
         let key = Replay.sportIndex + "|" + Replay.effectiveQuality
         if (venueChecked[key] === true) return
         venueChecked[key] = true
@@ -2066,14 +2020,13 @@ Item {
     // The gate's check of the SkiErg materials against the current scheme:
     // the colour that each generated material has now, against the colour of
     // the scheme in the variant's `venueMaterials`. `two-tone` counts the
-    // materials whose two colours differ. The SkiErg has no light source.
+    // materials whose two colours differ.
     function gateVenueSchemeReport() {
         let total = 0, stale = 0, twoTone = 0
         for (let tier = 0; tier < skiVenues.length; ++tier) {
             let entries = skiVenues[tier].venueMaterials
             for (let i = 0; i < entries.length; ++i) {
                 let entry = entries[i]
-                if (entry.emits) continue
                 total += 1
                 let expected = Replay.schemeDark ? entry.dark : entry.light
                 if (!Qt.colorEqual(entry.material.baseColor, expected)) stale += 1

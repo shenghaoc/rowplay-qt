@@ -17,7 +17,7 @@ Related documents:
 | --- | --- | --- |
 | `authored/` | The rowing venue, the shell, the athlete, the SkiErg pole, the bicycle, the skis and the water normal map | Made for this application with Blender |
 | `rowplay-rigs-v3.glb` | The equipment rigs, 29,292 triangles, no textures | Vendored |
-| `venues/` | 8 baked venues (the SkiErg and the BikeErg, four tiers), each a GLB with a contract JSON, and two procedural PNG maps. The rower has none: `authored/` draws its whole scene. | Vendored |
+| `venues/` | 4 baked venues (the SkiErg, four tiers), each a GLB with a contract JSON, and two procedural PNG maps. The rower and the BikeErg have none: `authored/` draws their scenes. | Vendored |
 | `environments/` | 6 material sets, each with a diffuse, a normal and a roughness JPEG of 512 px | Vendored |
 | `materials/` | The CC0 material sets, each with a colour, a normal and an occlusion-roughness-metalness KTX map | Made by `cargo xtask assets materials` from pinned downloads |
 
@@ -55,7 +55,7 @@ scene.
 | `ski-environment.glb` | 28,798 | The SkiErg terrain and snowdrifts, one mesh of each for each tier, and three conifer variants (eleven meshes) |
 | `rowing-dressing.glb` | 16,254 | 14 structures and six furniture variants (20 meshes) |
 | `ski-dressing.glb` | 628 | Five SkiErg structures and one floodlight variant (six meshes) |
-| `bike-dressing.glb` | 1,162 | Five BikeErg structures (five meshes) |
+| `velodrome.glb` | 54,187 | The BikeErg velodrome: track, infield, wall, tiers, seats, shell, steel, cases and lamps (nine meshes) |
 
 The athlete has these triangles for each region:
 
@@ -143,6 +143,56 @@ tier that shows it, by at most 0.8 m. The three card images are `impostor-ski-sp
 `impostor-ski-cards.glb` has one rectangle for each image, with the size of
 the image in metres. Thus each card has one scale for its three axes.
 
+### BikeErg velodrome
+
+`velodrome.blend` is the source of the velodrome (ADR 0029). It was
+modelled in Blender through the Blender MCP server; the steps are in
+[tools/blender/velodrome.md](../tools/blender/velodrome.md).
+`export_velodrome.py` writes `velodrome.glb` (nine meshes, no materials)
+and `velodrome-line.json` (the edges of the track at each of its 493
+columns, and the box of the hall). `rowplay_viewmodel::replay::velodrome` reads the line at build
+time: the riders ride it. `velodrome-track.frag` paints the track from its
+texture coordinates. The colours are in `TrackPalette`
+(`rowplay_core::replay::theme`).
+
+| Value | In the scene | Source |
+| --- | --- | --- |
+| Lap | 250 m on the measuring line; four laps in a kilometre of the workout | UCI page "What is track cycling?"; Art. 3.6.068 |
+| Form | Two straights and two 180° bends, joined by transition curves with a linear curvature; bend radius 21.5 m, transition 31.56 m | Stanoev, arXiv 2207.13556 (the symmetric design; Table 1 gives 19 m to 25 m for 250 m). The radius and the transition are estimates |
+| Width | 7.5 m, constant | UCI page; Art. 3.6.070 |
+| Banking | 13° on the straights, 45° in the bends, a sinusoidal change in the transitions | UCI page; Stanoev |
+| Blue band | 0.75 m (10 % of the width), at 12° | Art. 3.6.071; Stanoev |
+| Safety zone | 3.25 m, level; with the blue band 4 m | Art. 3.6.072 |
+| Lines | Black measuring line at 20 cm, red sprinters' line at 85 cm, blue stayers' line at 2.5 m, 5 cm wide, measured across the slope; finish line on a 72 cm white band, 200 m line and pursuit lines | Arts. 3.6.078 to 3.6.084. The finish 8 m before the end of the home straight is an estimate |
+| Riders | The live rider on the measuring line, the ghost on the stayers' line | ADR 0029 |
+| Timber | Boards 4 cm wide along the lap, drawn by the shader from Medium up | Wikipedia, "Velodrome": pine boards |
+| Hall | Barrier 1.1 m above the top of the track, a walkway, twelve rows of tip-up seats with stair aisles and vomitories, an upper concourse with doors, a vault to 24 m, 15 fish-belly trusses at each 9 m with purlins, a catwalk ring at 14.5 m, a scoreboard with no text over each bend. No spectators | Estimates |
+| Floodlights | 87 over the track and 45 over the infield, and 30 house lights | Estimates |
+| Infield | A stair to the tunnel, boards, team pens and a judges' stand. From Medium up, the floor has the CC0 set `concrete_floor_painted` | Estimates |
+
+Each mesh has one budget in `PARTS` of `export_velodrome.py`:
+
+| Mesh | Contents | Triangles | Budget |
+| --- | --- | ---: | ---: |
+| `velodrome:track` | The track, with its texture coordinates | 4,920 | 5,200 |
+| `velodrome:infield` | The floor of the infield | 1,264 | 1,600 |
+| `velodrome:wall` | The barrier, and the boards of the infield | 3,320 | 3,600 |
+| `velodrome:tiers` | The steps of the bowl | 15,892 | 17,000 |
+| `velodrome:seats` | The seats, one quad for each seat | 10,872 | 12,000 |
+| `velodrome:shell` | The walls and the roof | 1,537 | 2,400 |
+| `velodrome:steel` | The trusses, the purlins, the catwalk, the housings of the floodlights and the rails | 15,892 | 17,000 |
+| `velodrome:cases` | The scoreboards and the doors | 166 | 400 |
+| `velodrome:lamps` | The lenses of the floodlights | 324 | 400 |
+| Total | | 54,187 | |
+
+The light of the hall is baked. Cycles bakes the light of the spot lights
+of the source into the `light` colour attribute of each mesh but the
+lamps, and the export writes it as the vertex colour. The hall materials
+are unlit and draw their colour times that level. The track and the
+infield also take the key light and the shadows of the riders. The lamps
+are emissive. To bake the light again, do step 22 of
+[tools/blender/velodrome.md](../tools/blender/velodrome.md).
+
 ### Course dressing
 
 The structures are in the scene at all tiers:
@@ -194,23 +244,6 @@ receive shadows at High and Ultra. The floodlights have no shadows.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `floodlight` | 44 | 0 | 4 | 6 | 8 |
 
-### BikeErg dressing
-
-`bike-dressing.glb` has the contract of the rowing dressing, with no
-furniture, and replaces the structures of the vendored BikeErg venue. The
-structures are in the scene at all tiers:
-
-| Structure | Triangles | Kind | Shadow |
-| --- | ---: | --- | --- |
-| `stands-east`, `stands-west`: five stepped tiers with risers and a back wall, at the venue's tier radii and heights | 240, 174 | land | Casts and receives |
-| `finish-gantry`: over the finish line, its legs off the track, its deck 3.9 m above it | 104 | span | Casts and receives |
-| `scoreboard`: on the top tier of the east stand, facing the centre, with no text | 56 | land | Casts and receives |
-| `roof-trusses`: seven Warren trusses under the roof shell | 588 | roof | None |
-
-The material classes are `paint`, `metal`, `glass` and `lamp`. The venue
-showed two to five stand tiers and two to seven trusses by tier. The pack
-draws all of them at every tier.
-
 ### Textures
 
 | File | Contents |
@@ -223,8 +256,8 @@ draws all of them at every tier.
 
 Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag` and the
 SkiErg sky from `qml/RowPlay/Replay/ski-sky.frag`. A `ReflectionProbe`
-renders the light of the BikeErg hall from the hall at run time. They have
-no file.
+renders the BikeErg hall into a cube at run time, which lights the
+athletes and the equipment. They have no file.
 
 ### Sources and instance tables
 
@@ -232,9 +265,11 @@ no file.
 | --- | --- |
 | `rowing-environment.blend` | The source of the rowing environment and of the tree-line cards |
 | `ski-environment.blend` | The source of the SkiErg environment and of the ridge cards |
+| `ski-environment.blend` | The source of the SkiErg environment |
+| `velodrome.blend` | The source of the BikeErg velodrome |
+| `velodrome-line.json` | The edges of the track at each column of its mesh, for the route (`export_velodrome.py`) |
 | `rowing-dressing.blend` | The source of the course dressing |
 | `ski-dressing.blend` | The source of the SkiErg dressing |
-| `bike-dressing.blend` | The source of the BikeErg dressing |
 | `rowplay-athlete.blend` | The source of the athlete: geometry, UVs, materials, rig and weights |
 | `sources/rowplay-human-base-male-v1.4.1.blend` | The CC0 base of the athlete, kept as approved (ADR 0021) |
 | `instances/course.xml` | 256 buoys |
@@ -290,9 +325,9 @@ the test, the exporter and this document together.
 | Each SkiErg furniture variant | 120 triangles | Yes |
 | SkiErg furniture instances, Low / Medium / High / Ultra | 0 / 4 / 6 / 8 | Yes |
 | SkiErg furniture triangles drawn, Low / Medium / High / Ultra | 0 / 500 / 750 / 1,000 | Yes |
-| Each BikeErg structure, and all together | 800 and 2,000 triangles | Yes |
+| Velodrome, all nine meshes (`velodrome.rs`, `asset_hashes.rs`; `export_velodrome.py` holds one budget for each mesh) | 60,000 triangles | No |
 
-The files of `authored/` use approximately 76 % of the 20 MiB budget. Before you add
+The files of `authored/` use approximately 95 % of the 24 MiB budget. Before you add
 a modelled asset, get a decision on the budget.
 
 ADR 0021 gives the triangle budget of the athlete. `export_athlete.py` and
@@ -375,11 +410,6 @@ The same test file also holds these facts:
   every tier. The ground of a tier is the highest of the snow plain, its
   terrain and its drifts, in the triangles of the exported
   `ski-environment.glb`.
-- No face of a BikeErg structure is on the track or 0.3 m from its edges
-  below 3.5 m (the same face test), and a span or a roof structure has a
-  connected part that reaches beyond both edges, with their margins. Each
-  BikeErg structure stands on the floor or a stand, but the roof trusses,
-  which end within 0.6 m below the roof shell (13.7 m).
 - No plant is in the footprint of a structure, but the lawn of the island
   can have plants.
 - An instance turns around the vertical axis only and has a uniform scale.

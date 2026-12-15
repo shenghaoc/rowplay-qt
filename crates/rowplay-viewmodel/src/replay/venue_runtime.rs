@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The facts of the baked venues that the GLBs do not contain: the shadow
-//! roles and the height changes that the course layers need. build.rs
+//! The facts of the baked SkiErg venue that its GLBs do not contain: the
+//! shadow roles and the height changes that the course needs. build.rs
 //! writes them into the generated venue QML ([`super::venue_qml`]). Only the
 //! caster set of the replay bench is read at run time
 //! (`Replay.venueCasters`).
@@ -11,16 +11,10 @@ pub(crate) const SHADOW_CASTS: u8 = 1;
 pub(crate) const SHADOW_RECEIVES: u8 = 2;
 
 /// The venue meshes that cast a shadow. `#` replaces an index.
-const SHADOW_CASTERS: &[&str] = &[
-    "environment:bike:rail-posts",
-    "environment:skierg:piste-poles",
-];
+const SHADOW_CASTERS: &[&str] = &["environment:skierg:piste-poles"];
 
 /// The casters that are one instanced mesh of many thin posts.
-const POST_CASTERS: &[&str] = &[
-    "environment:bike:rail-posts",
-    "environment:skierg:piste-poles",
-];
+const POST_CASTERS: &[&str] = &["environment:skierg:piste-poles"];
 
 /// A subset of `SHADOW_CASTERS`. The replay bench selects one to measure
 /// the cost of the venue casters (CONTRIBUTING.md, "The replay bench").
@@ -30,8 +24,8 @@ pub enum VenueCasters {
     #[default]
     All,
     /// `SHADOW_CASTERS` without the instanced posts. The structures of the
-    /// venues are dressing packs, which set their own shadow roles
-    /// (ADR 0016), thus no baked mesh is left in this set.
+    /// venue are dressing packs, which set their own shadow roles
+    /// (ADR 0016), thus this set has no baked mesh.
     Structures,
     /// No venue mesh casts. The athlete and the equipment still cast.
     None,
@@ -88,13 +82,6 @@ pub fn venue_receives(name: &str) -> bool {
 
 /// The venue meshes that receive a shadow. `#` replaces an index.
 const SHADOW_RECEIVERS: &[&str] = &[
-    "environment:bike:ad-band",
-    "environment:bike:apron",
-    "environment:bike:arena-wall-bay-#",
-    "environment:bike:infield",
-    "environment:bike:infield-floor",
-    "environment:bike:track-boards-inner",
-    "environment:bike:track-boards-outer",
     "environment:skierg:apron",
     "environment:skierg:stadium-field",
     "environment:skierg:start-chute",
@@ -102,7 +89,7 @@ const SHADOW_RECEIVERS: &[&str] = &[
     "environment:skierg:valley-shadow-#",
     "environment:skierg:valley-sun-#",
     "environment:skierg:wind-lip-#",
-    // Only the bike infield is in a GLB. The SkiErg infield is hidden.
+    // The SkiErg infield is hidden: it is not in the GLB.
     "environment:skierg:infield",
 ];
 
@@ -168,24 +155,35 @@ mod tests {
         }
         let casts = |name, casters| venue_shadow_flags(name, casters) & SHADOW_CASTS != 0;
         for (name, all, structures) in [
-            ("environment:bike:rail-posts", true, false),
             ("environment:skierg:piste-poles", true, false),
             ("environment:skierg:snowbank", false, false),
+            ("environment:skierg:stadium-field", false, false),
         ] {
             assert_eq!(casts(name, VenueCasters::All), all, "{name}");
             assert_eq!(casts(name, VenueCasters::Structures), structures, "{name}");
             assert!(!casts(name, VenueCasters::None), "{name}");
         }
     }
+
+    #[test]
+    fn an_index_selects_the_family_of_a_mesh() {
+        assert_eq!(venue_caster_rank("environment:skierg:piste-poles"), Some(2));
+        assert_eq!(venue_caster_rank("environment:skierg:snowbank"), None);
+        assert!(venue_receives("environment:skierg:valley-sun-0"));
+        assert!(venue_receives("environment:skierg:wind-lip-11"));
+        assert!(!venue_receives("environment:skierg:wind-lip-north"));
+        assert!(!venue_receives("environment:skierg:piste-poles"));
+    }
+
     #[test]
     fn the_rank_and_the_receivers_match_the_shadow_flags() {
         for name in [
             "environment:skierg:piste-poles",
             "environment:skierg:snowbank",
             "environment:skierg:stadium-field",
-            "environment:bike:rail-posts",
-            "environment:bike:finish-gantry-deck",
-            "environment:bike:stands-tier-2-sector-11",
+            "environment:skierg:start-chute",
+            "environment:skierg:valley-shadow-3",
+            "environment:skierg:wind-lip-11",
         ] {
             for casters in [
                 VenueCasters::All,

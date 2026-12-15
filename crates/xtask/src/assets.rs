@@ -111,20 +111,36 @@ struct Sources {
     sources: Vec<Source>,
 }
 
+/// The source maps of a set, as the site packs them.
+enum Maps {
+    /// An ambientCG archive: the `id` of the source, and the prefix of its
+    /// entries. The entries are `<prefix>_Color.jpg`, `_NormalGL.jpg`,
+    /// `_Roughness.jpg`, `_AmbientOcclusion.jpg` and `_Metalness.jpg`.
+    Archive {
+        source: &'static str,
+        prefix: &'static str,
+    },
+    /// Poly Haven map files, each the `id` of a pinned source: the colour,
+    /// the OpenGL normal and the `arm` map, which holds the occlusion in
+    /// red, the roughness in green and the metalness in blue.
+    Files {
+        color: &'static str,
+        normal: &'static str,
+        arm: &'static str,
+    },
+}
+
 /// One set of material maps.
 struct MaterialSet {
     /// The directory and the file prefix of the set.
     name: &'static str,
-    /// The `id` of the source archive.
-    source: &'static str,
-    /// The prefix of the entries of the archive. The entries are
-    /// `<prefix>_Color.jpg`, `_NormalGL.jpg`, `_Roughness.jpg`,
-    /// `_AmbientOcclusion.jpg` and `_Metalness.jpg`.
-    prefix: &'static str,
+    /// The source maps.
+    maps: Maps,
     /// The archive has an ambient occlusion map. Without one, the
-    /// occlusion is 1.
+    /// occlusion is 1. [`Maps::Files`] always has one.
     occlusion: bool,
     /// The archive has a metalness map. Without one, the metalness is 0.
+    /// [`Maps::Files`] always has one.
     metalness: bool,
     /// Write the colour map. A surface that keeps its own colour does not
     /// use it.
@@ -142,8 +158,7 @@ impl MaterialSet {
     const fn new(name: &'static str, source: &'static str, prefix: &'static str) -> Self {
         Self {
             name,
-            source,
-            prefix,
+            maps: Maps::Archive { source, prefix },
             occlusion: true,
             metalness: false,
             color_map: true,
@@ -154,8 +169,23 @@ impl MaterialSet {
     }
 }
 
-const SETS: [MaterialSet; 5] = [
+const SETS: [MaterialSet; 6] = [
     MaterialSet::new("grass004", "ambientcg-grass004-1k", "Grass004_1K-JPG"),
+    // The velodrome infield. The scheme gives the colour; the maps give the
+    // worn paint.
+    MaterialSet {
+        maps: Maps::Files {
+            color: "polyhaven-concrete-floor-painted-diff-1k",
+            normal: "polyhaven-concrete-floor-painted-nor-gl-1k",
+            arm: "polyhaven-concrete-floor-painted-arm-1k",
+        },
+        // A texel of 512 px over the tile of 3 m is 6 mm. From about 5 m out
+        // a pixel of the chase camera is larger than that, thus a level of
+        // 1,024 px would show only on the nearest metres of the infield.
+        keep: 512,
+        label: "512",
+        ..MaterialSet::new("concrete_floor_painted", "", "")
+    },
     // The snow keeps the colours of the scheme.
     MaterialSet {
         color_map: false,
@@ -387,31 +417,57 @@ fn materials(root: &Path, sources: &[Source], only: Option<&str>) -> Result<()> 
         .iter()
         .filter(|set| only.is_none_or(|name| set.name == name))
     {
-        let archive = cached(root, sources, set.source)?;
-        let mut archive = zip::ZipArchive::new(Cursor::new(archive))?;
-        let mut entry = |name: &str| -> Result<image::DynamicImage> {
-            let mut bytes = Vec::new();
-            archive.by_name(name)?.read_to_end(&mut bytes)?;
-            let map = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg)?;
+        let decode = |name: &str, bytes: &[u8]| -> Result<image::DynamicImage> {
+            let map = image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg)?;
             if map.width() != set.size || map.height() != set.size {
                 return Err(format!("{name} is not {} px square", set.size).into());
             }
             Ok(map)
         };
-        let mut map = |kind: &str| entry(&format!("{}_{kind}.jpg", set.prefix));
-        let color = map("Color")?.to_rgb8();
-        let normal = map("NormalGL")?.to_rgb8();
-        let roughness = map("Roughness")?.to_luma8();
         let flat = |value: u8| GrayImage::from_pixel(set.size, set.size, image::Luma([value]));
-        let occlusion = if set.occlusion {
-            map("AmbientOcclusion")?.to_luma8()
-        } else {
-            flat(255)
-        };
-        let metalness = if set.metalness {
-            map("Metalness")?.to_luma8()
-        } else {
-            flat(0)
+        let (color, normal, occlusion, roughness, metalness) = match set.maps {
+            Maps::Archive { source, prefix } => {
+                let archive = cached(root, sources, source)?;
+                let mut archive = zip::ZipArchive::new(Cursor::new(archive))?;
+                let mut map = |kind: &str| -> Result<image::DynamicImage> {
+                    let name = format!("{prefix}_{kind}.jpg");
+                    let mut bytes = Vec::new();
+                    archive.by_name(&name)?.read_to_end(&mut bytes)?;
+                    decode(&name, &bytes)
+                };
+                let color = map("Color")?.to_rgb8();
+                let normal = map("NormalGL")?.to_rgb8();
+                let occlusion = if set.occlusion {
+                    map("AmbientOcclusion")?.to_luma8()
+                } else {
+                    flat(255)
+                };
+                let roughness = map("Roughness")?.to_luma8();
+                let metalness = if set.metalness {
+                    map("Metalness")?.to_luma8()
+                } else {
+                    flat(0)
+                };
+                (color, normal, occlusion, roughness, metalness)
+            }
+            Maps::Files { color, normal, arm } => {
+                let file = |id: &str| -> Result<image::DynamicImage> {
+                    decode(id, &cached(root, sources, id)?)
+                };
+                let arm = file(arm)?.to_rgb8();
+                let channel = |index: usize| {
+                    GrayImage::from_fn(set.size, set.size, |x, y| {
+                        image::Luma([arm.get_pixel(x, y).0[index]])
+                    })
+                };
+                (
+                    file(color)?.to_rgb8(),
+                    file(normal)?.to_rgb8(),
+                    channel(0),
+                    channel(1),
+                    channel(2),
+                )
+            }
         };
 
         // MapMaterial.qml divides the maps by these means, thus a map
@@ -663,8 +719,16 @@ mod tests {
     #[test]
     fn the_committed_manifest_obeys_the_policy() {
         let sources = read_sources(&repo_root()).expect("the manifest");
+        let pinned = |id: &str| sources.iter().any(|source| source.id == id);
         for set in &SETS {
-            assert!(sources.iter().any(|source| source.id == set.source));
+            match set.maps {
+                Maps::Archive { source, .. } => assert!(pinned(source), "{source}"),
+                Maps::Files { color, normal, arm } => {
+                    for id in [color, normal, arm] {
+                        assert!(pinned(id), "{id}");
+                    }
+                }
+            }
         }
     }
 

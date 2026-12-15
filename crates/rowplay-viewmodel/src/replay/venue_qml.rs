@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Rewrites the QML that `balsam` writes for a replay asset, so that the
-//! values the scene used to set by walking the scene tree are declared in the
-//! generated component (build.rs).
+//! generated component declares the values of the asset (build.rs).
 //!
-//! - [`style_venue`]: a venue variant of the SkiErg or the BikeErg. Each
-//!   `Model` gets its shadow roles, its height change and its
-//!   `FileInstancing` table. Each material gets its light and dark colours,
-//!   its vertex colours and the texture bindings of its tier, and in the
-//!   BikeErg hall the roughness of the tier and the emission of a light
-//!   source. The facts come from [`super::venue_runtime`] and the venue
-//!   contract.
+//! - [`style_venue`]: a venue variant of the SkiErg. Each `Model` gets its
+//!   shadow roles, its height change and its `FileInstancing` table. Each
+//!   material gets its light and dark colours, its vertex colours and the
+//!   texture bindings of its tier. The facts come from
+//!   [`super::venue_runtime`] and the venue contract.
 //! - [`bind_model_roles`]: the athlete and the rigs. Each `Model` binds its
 //!   shadow roles (and for the athlete its level-of-detail bias) to a
 //!   property of the root, which the scene sets on each instance.
@@ -37,12 +34,6 @@ pub struct VenueMaterial {
     pub textures: Vec<(String, String)>,
     /// The normal strength, for a material with a `normalMap`.
     pub normal_strength: Option<f64>,
-    /// The roughness that replaces the roughness of the GLB: at a tier
-    /// without the roughness map of Ultra (build.rs).
-    pub roughness: Option<f64>,
-    /// For a light source of the BikeErg hall: its emission, as a multiple
-    /// of its colour ([`super::hall`]).
-    pub emission: Option<f64>,
 }
 
 /// An instance group of a venue contract.
@@ -67,9 +58,6 @@ pub struct VenueFacts {
     pub groups: Vec<VenueGroup>,
     /// The fog depths of the contract's environment (near, far), in metres.
     pub fog: (f64, f64),
-    /// The box of a hall (minimum, maximum), in metres
-    /// ([`super::venue::VenuePackage::hall_box`]).
-    pub hall_box: Option<([f64; 3], [f64; 3])>,
 }
 
 /// The venue nodes that the scene does not draw. The terrain of
@@ -283,36 +271,6 @@ fn moved_position(value: &str, dy: f64) -> Result<String, String> {
     ))
 }
 
-/// Converts an sRGB channel to linear light.
-fn linear(channel: f64) -> f64 {
-    if channel <= 0.04045 {
-        channel / 12.92
-    } else {
-        ((channel + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-/// Returns `Qt.vector3d(r, g, b)` for the emission of a light source: its
-/// `#rrggbb` colour in linear light, because `emissiveFactor` is linear,
-/// multiplied by `emission`.
-fn emissive_factor(hex: &str, emission: f64) -> Result<String, String> {
-    let channel = |at: usize| {
-        hex.get(at..at + 2)
-            .and_then(|pair| u8::from_str_radix(pair, 16).ok())
-            .map(|value| linear(f64::from(value) / 255.0) * emission)
-            .ok_or_else(|| format!("unexpected colour: {hex}"))
-    };
-    if !hex.starts_with('#') || hex.len() != 7 {
-        return Err(format!("unexpected colour: {hex}"));
-    }
-    Ok(format!(
-        "Qt.vector3d({}, {}, {})",
-        qml_number(channel(1)?),
-        qml_number(channel(3)?),
-        qml_number(channel(5)?)
-    ))
-}
-
 /// The Qt property of a texture slot of the contract (three.js names).
 fn texture_property(slot: &str) -> Result<&'static str, String> {
     match slot {
@@ -336,10 +294,8 @@ fn texture_property(slot: &str) -> Result<&'static str, String> {
 ///   the materials, without and only the normal maps.
 /// - `venueGroups`: for each instance group, its model, its table and its
 ///   instance count.
-/// - `venueMaterials`: each material with its light and dark colours, and
-///   whether it is a light source.
-/// - `venueFogNear`, `venueFogFar`, and for a hall `venueHallMin` and
-///   `venueHallMax`.
+/// - `venueMaterials`: each material with its light and dark colours.
+/// - `venueFogNear`, `venueFogFar`.
 ///
 /// # Errors
 ///
@@ -356,8 +312,8 @@ pub fn style_venue(
     let mut root_insert = None;
     let mut textures: Vec<String> = Vec::new();
     let mut grouped: Vec<(String, String)> = Vec::new();
-    // Each styled material: its id, its name and whether it is a light source.
-    let mut styled: Vec<(String, String, bool)> = Vec::new();
+    // Each styled material: its id and its name.
+    let mut styled: Vec<(String, String)> = Vec::new();
     let mut bindings = (0_usize, 0_usize);
     while let Some(event) = walk.next_event()? {
         match event {
@@ -368,23 +324,9 @@ pub fn style_venue(
                     .name
                     .as_deref()
                     .map_or(0.0, |name| metres(offset_y(name)));
-                let spec = frame
-                    .name
-                    .as_deref()
-                    .filter(|_| frame.kind == "PrincipledMaterial")
-                    .and_then(|name| facts.materials.get(name));
-                let emits = spec.is_some_and(|spec| spec.emission.is_some());
-                let rough = spec.is_some_and(|spec| spec.roughness.is_some());
                 match (frame.kind.as_str(), key.as_str()) {
                     // balsam's colour of the GLB; the contract's replaces it.
                     ("PrincipledMaterial", "baseColor") => {}
-                    // The roughness of the tier replaces that of the GLB.
-                    ("PrincipledMaterial", "roughness") if rough => {}
-                    // A light source is a lit, black material (below).
-                    (
-                        "PrincipledMaterial",
-                        "lighting" | "specularAmount" | "cullMode" | "emissiveFactor",
-                    ) if emits => {}
                     ("Model", "castsShadows" | "receivesShadows" | "instancing")
                     | (
                         "PrincipledMaterial",
@@ -423,41 +365,18 @@ pub fn style_venue(
                         .materials
                         .get(&name)
                         .ok_or_else(|| format!("the contract has no material {name}"))?;
-                    if styled.iter().any(|(_, known, _)| *known == name) {
+                    if styled.iter().any(|(_, known)| *known == name) {
                         return Err(format!("two materials have the name {name}"));
                     }
                     styled.push((
                         id.clone().ok_or_else(|| format!("{name} has no id"))?,
                         name.clone(),
-                        spec.emission.is_some(),
                     ));
                     let root = walk.root_id.as_deref().unwrap_or("root");
-                    if let Some(emission) = spec.emission {
-                        // An unlit material draws only its base colour, which
-                        // cannot be more than 1. Thus the material is lit,
-                        // black and without a specular term, and its colour
-                        // is its emission. The glow panel of a lamp points up
-                        // in the bake, thus the material draws the two sides.
-                        lines.push(format!(
-                            "{inner}lighting: PrincipledMaterial.FragmentLighting"
-                        ));
-                        lines.push(format!("{inner}baseColor: \"black\""));
-                        lines.push(format!("{inner}specularAmount: 0"));
-                        lines.push(format!("{inner}cullMode: Material.NoCulling"));
-                        lines.push(format!(
-                            "{inner}emissiveFactor: {root}.venueDark ? {} : {}",
-                            emissive_factor(&spec.dark, emission)?,
-                            emissive_factor(&spec.light, emission)?
-                        ));
-                    } else {
-                        lines.push(format!(
-                            "{inner}baseColor: {root}.venueDark ? \"{}\" : \"{}\"",
-                            spec.dark, spec.light
-                        ));
-                    }
-                    if let Some(roughness) = spec.roughness {
-                        lines.push(format!("{inner}roughness: {}", qml_number(roughness)));
-                    }
+                    lines.push(format!(
+                        "{inner}baseColor: {root}.venueDark ? \"{}\" : \"{}\"",
+                        spec.dark, spec.light
+                    ));
                     if spec.vertex_colors {
                         lines.push(format!("{inner}vertexColorsEnabled: true"));
                     }
@@ -525,7 +444,7 @@ pub fn style_venue(
     let unused: Vec<_> = facts
         .materials
         .keys()
-        .filter(|name| !styled.iter().any(|(_, known, _)| known == *name))
+        .filter(|name| !styled.iter().any(|(_, known)| known == *name))
         .collect();
     if !unused.is_empty() {
         return Err(format!("balsam wrote no material for {unused:?}"));
@@ -563,11 +482,11 @@ pub fn style_venue(
     root.push_str("    })\n");
     root.push_str("    // Each material with the colours of the two schemes.\n");
     root.push_str("    readonly property var venueMaterials: [\n");
-    for (id, name, emits) in &styled {
+    for (id, name) in &styled {
         let spec = &facts.materials[name];
         writeln!(
             root,
-            "        {{ material: {id}, light: {:?}, dark: {:?}, emits: {emits} }},",
+            "        {{ material: {id}, light: {:?}, dark: {:?} }},",
             spec.light, spec.dark
         )
         .expect("format");
@@ -581,25 +500,6 @@ pub fn style_venue(
         qml_number(facts.fog.1)
     )
     .expect("format");
-    if let Some((min, max)) = facts.hall_box {
-        let vector = |v: [f64; 3]| {
-            format!(
-                "Qt.vector3d({}, {}, {})",
-                qml_number(v[0]),
-                qml_number(v[1]),
-                qml_number(v[2])
-            )
-        };
-        root.push_str("    // The box of the hall, from the wall bays and the roof shell,\n");
-        root.push_str("    // in metres (`VenuePackage::hall_box`).\n");
-        writeln!(
-            root,
-            "    readonly property vector3d venueHallMin: {}\n    readonly property vector3d venueHallMax: {}",
-            vector(min),
-            vector(max)
-        )
-        .expect("format");
-    }
     for (index, group) in facts.groups.iter().enumerate() {
         writeln!(
             root,
@@ -708,8 +608,7 @@ pub fn bind_model_roles(qml: &str, roles: ModelRoles) -> Result<String, String> 
 mod tests {
     use super::{ModelRoles, VenueFacts, VenueGroup, VenueMaterial, bind_model_roles, style_venue};
 
-    /// The form that `balsam` 6.12 writes (shortened), with the reflection
-    /// roles that build.rs writes into a BikeErg venue.
+    /// The form that `balsam` 6.12 writes (shortened).
     const BALSAM: &str = r##"import QtQuick
 import QtQuick3D
 
@@ -719,17 +618,10 @@ Node {
 
     // Resources
     PrincipledMaterial {
-        id: boards_material
-        objectName: "environment:bike:track-boards-material"
+        id: apron_material
+        objectName: "environment:skierg:apron-material"
         baseColor: "#ff55724b"
         roughness: 0.94
-    }
-    PrincipledMaterial {
-        id: glow_material
-        objectName: "environment:bike:hangar-light-glow"
-        baseColor: "#fffff4d6"
-        lighting: PrincipledMaterial.NoLighting
-        cullMode: Material.BackFaceCulling
     }
     PrincipledMaterial {
         id: snow_material
@@ -741,17 +633,14 @@ Node {
     // Nodes:
     Node {
         id: venue
-        objectName: "venue-bike-low"
+        objectName: "venue-skierg-low"
         Model {
-            receivesReflections: true
-            castsReflections: true
             id: apron
-            objectName: "environment:bike:apron"
+            objectName: "environment:skierg:apron"
             position: Qt.vector3d(0, -0.005, 0)
             source: "meshes/mesh_24_mesh.mesh"
             materials: [
-                boards_material,
-                glow_material
+                apron_material
             ]
         }
         Model {
@@ -786,24 +675,13 @@ Node {
                 instances: 12,
             }],
             fog: (95.0, 260.5),
-            hall_box: Some(([-61.5, 0.0, -40.0], [61.5, 13.7, 40.0])),
             ..VenueFacts::default()
         };
         facts.materials.insert(
-            "environment:bike:track-boards-material".to_owned(),
+            "environment:skierg:apron-material".to_owned(),
             VenueMaterial {
                 light: "#5a6751".to_owned(),
                 dark: "#3d4b45".to_owned(),
-                roughness: Some(0.5123),
-                ..VenueMaterial::default()
-            },
-        );
-        facts.materials.insert(
-            "environment:bike:hangar-light-glow".to_owned(),
-            VenueMaterial {
-                light: "#ffffff".to_owned(),
-                dark: "#000000".to_owned(),
-                emission: Some(71.0),
                 ..VenueMaterial::default()
             },
         );
@@ -818,7 +696,6 @@ Node {
                     ("normalMap".to_owned(), "qrc:/n.png".to_owned()),
                 ],
                 normal_strength: Some(0.3),
-                ..VenueMaterial::default()
             },
         );
         facts
@@ -833,38 +710,29 @@ Node {
     }
 
     #[test]
-    fn the_venue_declares_what_the_walk_set() {
+    fn the_venue_declares_its_facts() {
         let qml = style_venue(BALSAM, &facts(), offset).expect("styled");
         for expected in [
             "    property int venueCasters: 2\n",
-            "    readonly property int venueNodes: 4\n    readonly property int venueMaterialCount: 3\n",
+            "    readonly property int venueNodes: 4\n    readonly property int venueMaterialCount: 2\n",
             "    readonly property int venueTextureBindings: 1\n",
             "    readonly property int venueNormalBindings: 1\n",
             "        \"environment:skierg:piste-poles\": { model: poles, instancing: venueGroup0, instances: 12 },\n",
-            "        { material: boards_material, light: \"#5a6751\", dark: \"#3d4b45\", emits: false },\n        { material: glow_material, light: \"#ffffff\", dark: \"#000000\", emits: true },\n",
+            "        { material: apron_material, light: \"#5a6751\", dark: \"#3d4b45\" },\n        { material: snow_material, light: \"#ffffff\", dark: \"#c0c8d0\" },\n",
             "    readonly property real venueFogNear: 95.0\n    readonly property real venueFogFar: 260.5\n",
-            "    readonly property vector3d venueHallMin: Qt.vector3d(-61.5, 0.0, -40.0)\n    readonly property vector3d venueHallMax: Qt.vector3d(61.5, 13.7, 40.0)\n",
             "    FileInstancing { id: venueGroup0; source: \"instances/0.xml\" }\n",
             "    Texture { id: venueTexture0; source: \"qrc:/a.png\";",
-            // The roughness of the tier replaces that of the GLB.
-            "        objectName: \"environment:bike:track-boards-material\"\n        baseColor: root.venueDark ? \"#3d4b45\" : \"#5a6751\"\n        roughness: 0.5123\n    }\n",
-            // A light source: lit, black, two-sided, with its emission.
-            "        objectName: \"environment:bike:hangar-light-glow\"\n        lighting: PrincipledMaterial.FragmentLighting\n        baseColor: \"black\"\n        specularAmount: 0\n        cullMode: Material.NoCulling\n        emissiveFactor: root.venueDark ? Qt.vector3d(0.0, 0.0, 0.0) : Qt.vector3d(71.0, 71.0, 71.0)\n    }\n",
-            // A material without a roughness of the tier keeps the GLB's.
+            // A material keeps the roughness of the GLB.
+            "        objectName: \"environment:skierg:apron-material\"\n        baseColor: root.venueDark ? \"#3d4b45\" : \"#5a6751\"\n        roughness: 0.94\n    }\n",
             "        objectName: \"environment:skierg:snow\"\n        baseColor: root.venueDark ? \"#c0c8d0\" : \"#ffffff\"\n        vertexColorsEnabled: true\n        baseColorMap: venueTexture0\n        normalMap: root.venueNormalMaps ? venueTexture1 : null\n        normalStrength: 0.3\n        roughness: 0.8\n    }\n",
-            "            receivesReflections: true\n            castsReflections: true\n            id: apron\n            objectName: \"environment:bike:apron\"\n            castsShadows: false\n            receivesShadows: true\n            position: Qt.vector3d(0, -0.005, 0)\n",
+            "    Texture { id: venueTexture1; source: \"qrc:/n.png\";",
+            "            id: apron\n            objectName: \"environment:skierg:apron\"\n            castsShadows: false\n            receivesShadows: true\n            position: Qt.vector3d(0, -0.005, 0)\n",
             "            objectName: \"environment:skierg:stadium-field\"\n            castsShadows: false\n            receivesShadows: true\n            y: -0.02\n            source:",
             "            objectName: \"environment:skierg:piste-poles\"\n            castsShadows: root.venueCasters >= 2\n            receivesShadows: false\n            instancing: venueGroup0\n",
         ] {
             assert!(qml.contains(expected), "missing {expected:?} in\n{qml}");
         }
-        for gone in [
-            "#ff55724b",
-            "0.94",
-            "NoLighting",
-            "BackFaceCulling",
-            "visible",
-        ] {
+        for gone in ["#ff55724b", "#ffffffff", "visible", "venueHall"] {
             assert!(!qml.contains(gone), "{gone} stays:\n{qml}");
         }
     }
@@ -889,7 +757,7 @@ Node {
         );
         assert!(style_venue(&set, &facts(), offset).is_err());
         let twice = BALSAM.replace(
-            "environment:bike:hangar-light-glow",
+            "environment:skierg:apron-material",
             "environment:skierg:snow",
         );
         assert!(style_venue(&twice, &facts(), offset).is_err());

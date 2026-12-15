@@ -13,7 +13,7 @@ use rowplay_core::replay::quality::QualityBudgets;
 use rowplay_core::replay::row_equipment::HULL_STERN;
 use rowplay_core::replay::stroke_model::StrokePose;
 
-use super::course::{COURSE_LOOP_METERS, place};
+use super::course::{COURSE_LOOP_METERS, place_on_loop};
 
 /// The scene travel between two wake stamps (m).
 pub(crate) const WAKE_STAMP_SPACING: f64 = 0.18;
@@ -195,10 +195,10 @@ pub fn wake_trail(sport: Sport, metres: f64, radius: f64, count: u16) -> Vec<f32
     };
     // The course metres for each stamp.
     let step = WAKE_STAMP_SPACING / (std::f64::consts::TAU * radius / COURSE_LOOP_METERS);
-    let here = place(sport, metres, radius);
+    let here = place_on_loop(sport, metres, radius);
     let (sin, cos) = here.yaw.sin_cos();
     for i in 1..=count {
-        let then = place(sport, metres - f64::from(i) * step, radius);
+        let then = place_on_loop(sport, metres - f64::from(i) * step, radius);
         let wx = then.x - then.tx * offset - here.x;
         let wz = then.z - then.tz * offset - here.z;
         // The inverse of a yaw about +Y.
@@ -376,7 +376,7 @@ mod tests {
             assert!(trail[2 * i + 1] > trail[2 * i - 1], "stamp {i}");
         }
         // The stamp points are on one circle of radius √(30² + 3.9²).
-        let here = place(Sport::Rower, 0.0, LIVE_LOOP_RADIUS);
+        let here = place_on_loop(Sport::Rower, 0.0, LIVE_LOOP_RADIUS);
         let (sin, cos) = here.yaw.sin_cos();
         let wx = here.x + x20 * cos + z20 * sin;
         let wz = here.z - x20 * sin + z20 * cos;

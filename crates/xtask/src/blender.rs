@@ -46,8 +46,8 @@ enum Part {
     SkiImpostors,
     /// The SkiErg structures and floodlights.
     SkiDressing,
-    /// The BikeErg structures.
-    BikeDressing,
+    /// The BikeErg velodrome.
+    Velodrome,
     /// Export the reviewed athlete two times to staging. Replace the tracked
     /// GLB only if the two exports are identical and the replay accepts it.
     Athlete {
@@ -75,7 +75,7 @@ pub(crate) fn run(args: &Args) -> Result<ExitCode> {
         Part::SkiEnvironment => Some("ski-environment"),
         Part::SkiImpostors => Some("ski-impostors"),
         Part::SkiDressing => Some("ski-dressing"),
-        Part::BikeDressing => Some("bike-dressing"),
+        Part::Velodrome => Some("velodrome"),
         Part::Athlete { source_sha256 } => return athlete(source_sha256),
     };
     let mut command = pipeline(&locate()?, &util::repo_root(), "tools/blender/build_all.py");

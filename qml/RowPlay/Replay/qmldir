@@ -14,7 +14,7 @@ RowingCourse 1.0 RowingCourse.qml
 RowingEnvironment 1.0 RowingEnvironment.qml
 RowingDressing 1.0 RowingDressing.qml
 BikeCourse 1.0 BikeCourse.qml
+VelodromeTrack 1.0 VelodromeTrack.qml
 SkiCourse 1.0 SkiCourse.qml
 SkiEnvironment 1.0 SkiEnvironment.qml
 SkiDressing 1.0 SkiDressing.qml
-BikeDressing 1.0 BikeDressing.qml

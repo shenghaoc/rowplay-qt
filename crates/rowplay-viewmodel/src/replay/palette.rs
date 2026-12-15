@@ -125,6 +125,15 @@ pub fn track_colors(dark: bool) -> serde_json::Value {
         "red": track.red,
         "blue": track.blue,
         "white": track.white,
+        "safety": track.safety,
+        "infield": track.infield,
+        "wall": track.wall,
+        "seats": track.seats,
+        "shell": track.shell,
+        "steel": track.steel,
+        "concrete": track.concrete,
+        "cases": track.cases,
+        "lamp": track.lamp,
     })
 }
 
@@ -144,8 +153,8 @@ pub fn snow_colors(dark: bool) -> serde_json::Value {
     })
 }
 
-/// The colours of the authored structures of a venue (`SkiDressing.qml`,
-/// `BikeDressing.qml`). The rowing structures have `RowingStyle`.
+/// The colours of the authored structures of a venue (`SkiDressing.qml`).
+/// The rowing structures have `RowingStyle`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DressingPalette {
     /// The tint of the vertex colours. Blue hour makes it cooler and darker.
@@ -159,32 +168,24 @@ pub struct DressingPalette {
 }
 
 /// Returns the colours of the structures of a sport, or `None` for the
-/// RowErg, whose structures take their colours from `RowingStyle`.
+/// RowErg, whose structures take their colours from `RowingStyle`, and for
+/// the BikeErg, whose hall takes its colours from the theme.
 #[must_use]
 pub fn dressing_palette(sport: Sport, dark: bool) -> Option<DressingPalette> {
     let tint = if dark { "#b3bfde" } else { "#ffffff" };
     match sport {
-        Sport::Rower => None,
+        Sport::Rower | Sport::Bike => None,
         // Warm windows at blue hour, as the rowing windows.
         Sport::Skierg => Some(DressingPalette {
             tint,
             glow: if dark { "#ffb361" } else { "#000000" },
             lamp: "#fff2d1",
         }),
-        // The scoreboard screen glows blue at blue hour.
-        Sport::Bike => Some(DressingPalette {
-            tint,
-            glow: if dark { "#334d73" } else { "#000000" },
-            lamp: "#ffd18c",
-        }),
     }
 }
 
-/// Returns the colours of the structures of the SkiErg and the BikeErg as
-/// JSON, by sport (`skierg` and `bike`): `tint`, `glow` and `lamp`, for
-/// `SkiDressing.qml` and `BikeDressing.qml`. Each scene reads its own sport,
-/// thus a sport change leaves the value of the other scene as it is. The
-/// RowErg has no entry.
+/// Returns the colours of the structures of the SkiErg as JSON, by sport
+/// (`skierg`): `tint`, `glow` and `lamp`, for `SkiDressing.qml`.
 #[must_use]
 pub fn dressing_colors(dark: bool) -> serde_json::Value {
     let entry = |sport| {
@@ -197,7 +198,6 @@ pub fn dressing_colors(dark: bool) -> serde_json::Value {
     };
     serde_json::json!({
         "skierg": entry(Sport::Skierg),
-        "bike": entry(Sport::Bike),
     })
 }
 
@@ -268,13 +268,14 @@ mod tests {
     #[test]
     fn the_dressing_colours_follow_the_sport_and_scheme() {
         assert!(dressing_palette(Sport::Rower, false).is_none());
+        assert!(dressing_palette(Sport::Bike, false).is_none());
         for dark in [false, true] {
             let json = dressing_colors(dark);
             assert!(
                 json.get("rower").is_none(),
                 "RowingStyle has the rowing colours"
             );
-            for (key, sport) in [("skierg", Sport::Skierg), ("bike", Sport::Bike)] {
+            for (key, sport) in [("skierg", Sport::Skierg)] {
                 let palette = dressing_palette(sport, dark).expect("structure colours");
                 for (name, colour) in [
                     ("tint", palette.tint),
@@ -296,9 +297,8 @@ mod tests {
             }
         }
         assert_eq!(dressing_colors(false)["skierg"]["tint"], "#ffffff");
-        assert_eq!(dressing_colors(true)["bike"]["tint"], "#b3bfde");
+        assert_eq!(dressing_colors(true)["skierg"]["tint"], "#b3bfde");
         assert_eq!(dressing_colors(true)["skierg"]["glow"], "#ffb361");
-        assert_eq!(dressing_colors(true)["bike"]["glow"], "#334d73");
     }
 
     #[test]

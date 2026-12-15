@@ -13,7 +13,7 @@ asset one source:
 | Kind | Source | Assets |
 | --- | --- | --- |
 | Procedural | The script. No `.blend` file is in the tree. | the water normal, the buoy and its placements, the shell and oars, the far-bank cards |
-| Modelled | A reviewed `.blend` file. The script only validates and exports it. | The rowing environment, the SkiErg environment, the course dressing, the athlete, the SkiErg pole and ski, the bicycle |
+| Modelled | A reviewed `.blend` file. The script only validates and exports it. | The rowing environment, the SkiErg environment, the BikeErg velodrome, the course dressing, the athlete, the SkiErg pole and ski, the bicycle |
 | CC0 | A pinned download from Poly Haven or ambientCG in `.cache/cc0/` (ADR 0028). The file is not in the tree. | The material maps of `assets/replay/materials/`, which `cargo xtask assets materials` makes without Blender |
 
 A script that uses a CC0 model imports it from `.cache/cc0/` and makes all
@@ -21,7 +21,7 @@ changes itself. Run `cargo xtask assets fetch` before such a script.
 
 Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag` and the
 SkiErg sky from `qml/RowPlay/Replay/ski-sky.frag`. A `ReflectionProbe`
-renders the light of the BikeErg hall at run time. The pipeline does not
+renders the BikeErg hall into a cube at run time. The pipeline does not
 make them.
 
 ## Build
@@ -42,7 +42,7 @@ cargo xtask blender dressing      # export the course dressing from its .blend
 cargo xtask blender ski-environment   # export the SkiErg environment from its .blend
 cargo xtask blender ski-impostors     # the SkiErg ridge cards, from the same .blend
 cargo xtask blender ski-dressing      # export the SkiErg structures from their .blend
-cargo xtask blender bike-dressing     # export the BikeErg structures from their .blend
+cargo xtask blender velodrome         # export the BikeErg velodrome from its .blend
 cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend
 ```
 
@@ -344,6 +344,73 @@ far-bank tree line. It writes `impostor-ski-<variant>.png` and
 The `skiImpostors` section of the manifest records the SHA-256 of the
 source, thus run the script after each change to the file.
 
+## BikeErg velodrome
+
+`assets/replay/authored/velodrome.blend` is the source (ADR 0029). It was
+modelled through the Blender MCP server; the steps are in
+`tools/blender/velodrome.md`. `velodrome_track.py` is the geometry
+of the track that the steps use: the 250 m lap, the transition curves and
+the ruled surface of Stanoev (arXiv 2207.13556). It has no Blender import
+and runs alone: `python3 tools/blender/velodrome_track.py` prints its
+checks.
+
+The root collection `rowplay-velodrome` holds six collections:
+`velodrome-track`, `velodrome-hall`, `velodrome-props`, `velodrome-route`,
+`velodrome-guides` (the curve that the bowl follows) and `velodrome-lights`
+(the spot lights of the light bake). The script exports nothing from the
+last two.
+
+`export_velodrome.py` validates the file and writes `velodrome.glb` and
+`velodrome-line.json` (the edges of the track and the box of the hall).
+`PARTS` gives the objects that make each mesh of the GLB, and its budget:
+
+| Mesh | Objects | Budget, triangles |
+| --- | --- | ---: |
+| `velodrome:track` | `velodrome:track` | 5,200 |
+| `velodrome:infield` | `velodrome:infield` | 1,600 |
+| `velodrome:wall` | `velodrome:wall`, `velodrome:boards` | 3,600 |
+| `velodrome:tiers` | `velodrome:tiers` | 17,000 |
+| `velodrome:seats` | `velodrome:seats` | 12,000 |
+| `velodrome:shell` | `velodrome:shell` | 2,400 |
+| `velodrome:steel` | `velodrome:structure`, `velodrome:rig`, `velodrome:rails`, `velodrome:rail` | 17,000 |
+| `velodrome:cases` | `velodrome:cases`, `velodrome:doors` | 400 |
+| `velodrome:lamps` | `velodrome:lamps` | 400 |
+
+The GLB has 54,187 triangles. The Rust tests (`velodrome.rs`,
+`asset_hashes.rs`) limit the total to 60,000.
+
+Each object but `velodrome:lamps` must have the colour attribute `light`:
+the baked light of the hall, a grey level. The script writes it as the
+vertex colour (`COLOR_0`) of the mesh. The meshes have no materials, and
+only the track has texture coordinates.
+
+The script refuses these conditions:
+
+- a collection or an object of the contract that is missing
+- an object without the `light` attribute, but `velodrome:lamps`
+- a track or a measuring line with a parent, a transform or a modifier:
+  the route reads their mesh data, and the GLB has the evaluated mesh in
+  world space
+- a column of the track without its inner or its outer edge
+- a face of the track that does not point up
+- a measuring line that is not 250 m long within 5 cm, or that leaves the
+  surface by more than 1 cm
+- a banking outside 13° and 45° (half a degree each way)
+- a mesh above its budget
+
+To change the velodrome:
+
+1. Open the file in Blender, change it and save it. The texture
+   coordinates of the track are the lap in metres along the measuring line
+   and the distance from the inner edge; keep them, the paint and the route
+   use them.
+2. After a change to the hall, to a luminaire or to the vertices of a
+   mesh, bake the light again: step 22 of `tools/blender/velodrome.md`.
+3. Run `cargo xtask blender velodrome`.
+
+`build.rs` examines the GLB through `replay::velodrome::validate`, and the
+tests of `velodrome.rs` examine the line against the GLB.
+
 ## Course dressing
 
 `assets/replay/authored/rowing-dressing.blend` is the source.
@@ -421,34 +488,6 @@ with the prefix of the pack and generates `SkiDressingScene.qml`, as for the
 course dressing. The generated scene requires a material only for each
 class that the pack uses. `SkiDressing.qml` declares the five class
 materials.
-
-## BikeErg dressing
-
-`assets/replay/authored/bike-dressing.blend` is the source.
-`export_bike_dressing.py` validates it and writes `bike-dressing.glb`. The
-file has the contract of the course dressing, under the root collection
-`rowplay-bike-dressing` and the prefix `dressing:bike:`, with empty
-furniture collections. A structure of the kind `roof` hangs under the roof
-of the velodrome.
-
-The exporter refuses these conditions:
-
-- a mesh above its budget
-- a face that reaches the track band (from 0.3 m inside `innerR` to 0.3 m
-  outside `outerR` of the venue contract) below 3.5 m: the face test cuts
-  each triangle at 3.5 m and examines the part below it
-- a span or a roof structure with no connected part that reaches beyond both
-  edges of the track, with the margins
-- a base vertex that does not meet the floor or a stand
-- a roof structure below 8 m, or with its top not within 0.6 m below the
-  roof shell (13.7 m)
-
-To change the dressing, change and save the file, then run
-`cargo xtask blender bike-dressing`. The `bikeDressing` section of the
-manifest records the SHA-256 of the file, the triangle counts, the budgets
-and the track. `build.rs` generates `BikeDressingScene.qml`, whose models
-receive the hall probe and are in its cube (ADR 0016), and
-`BikeDressing.qml` declares the four class materials.
 
 ## Athlete
 
