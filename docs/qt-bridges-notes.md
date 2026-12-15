@@ -106,7 +106,7 @@ and `https://qt-project.atlassian.net/browse/QTBRIDGES`.
   `Vec<T>` is `QVariantList`. Each other type is `QVariant`.
 - Code: `crates/xtask/src/qmltypes.rs`,
   `crates/rowplay-app/tests/qml_runtime_gate.rs`, `checkGateMembers` in
-  `qml/RowPlay/Main.qml`.
+  `qml/RowPlay/GateHarness.qml`.
 
 ### `qproperty!` refuses doc comments
 
@@ -613,7 +613,7 @@ The rowing water samples a second `View3D` that imports the same scene.
 - `drawCallCount` and `drawVertexCount` read zero unless
   `extendedDataCollectionEnabled` is true. The collection has a cost, thus
   the replay bench turns it on only after its timed frames.
-- Code: `qml/RowPlay/Main.qml`, `crates/rowplay-app/tests/qml_runtime_gate.rs`.
+- Code: `qml/RowPlay/GateHarness.qml`, `crates/rowplay-app/tests/qml_runtime_gate.rs`.
 
 ## Qt Quick, Controls and Graphs
 

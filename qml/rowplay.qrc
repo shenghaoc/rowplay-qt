@@ -9,6 +9,7 @@
     <qresource prefix="/qt/qml">
         <file>RowPlay/qmldir</file>
         <file>RowPlay/Main.qml</file>
+        <file>RowPlay/GateHarness.qml</file>
         <file>RowPlay/SmokeMain.qml</file>
         <file>RowPlay/SettingsScreen.qml</file>
         <file>RowPlay/LiveModePanel.qml</file>
