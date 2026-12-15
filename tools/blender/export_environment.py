@@ -225,6 +225,40 @@ def _terrain_height(bvh, x, z):
     return None if hit[0] is None else hit[0].z
 
 
+def instance_entry(obj, variant, tier, problems):
+    """Examines one linked duplicate of a variant and returns its row of the
+    instance table, in Qt axes: an unparented, unmodified object, turned
+    about +Z only, with a uniform scale in 0.3-2.0 and an opaque tint."""
+    if obj.parent is not None or obj.modifiers:
+        problems.append(f"{obj.name} must be unparented and unmodified")
+    rx, ry, _ = obj.rotation_euler
+    if abs(rx) > 1e-6 or abs(ry) > 1e-6 or obj.rotation_mode != "XYZ":
+        problems.append(f"{obj.name} is turned about more than +Z")
+    s = obj.scale
+    if max(s) - min(s) > 1e-6 or not 0.3 <= s.x <= 2.0:
+        problems.append(f"{obj.name} scale {tuple(s)} is not uniform in 0.3-2.0")
+    colour = obj.color
+    if abs(colour[3] - 1.0) > 1e-6 or not all(0.0 <= c <= 1.0 for c in colour[:3]):
+        problems.append(f"{obj.name} tint {tuple(colour)} is not an opaque colour")
+    x, y, z = obj.location.x, obj.location.z, -obj.location.y
+    yaw = math.degrees(obj.rotation_euler.z) % 360.0
+    entry = {
+        "variant": variant, "tier": tier, "name": obj.name,
+        "position": [round(x, 4), round(y, 4), round(z, 4)],
+        "yaw": round(yaw, 3), "scale": round(s.x, 4),
+        "color": "#" + "".join(f"{round(_srgb(c) * 255):02x}" for c in colour[:3]),
+    }
+    # The written position must be the position that Blender shows, to 1 mm.
+    # A delta transform or a constraint moves the object with no change to
+    # the channels read above.
+    px, py, pz = entry["position"]
+    written = Matrix.LocRotScale(Vector((px, -pz, py)), Euler((0.0, 0.0, math.radians(entry["yaw"]))),
+                                 Vector((entry["scale"],) * 3))
+    if max(abs(a - b) for row, other in zip(obj.matrix_world, written) for a, b in zip(row, other)) > 1e-3:
+        problems.append(f"{obj.name}: its world transform differs from its location, rotation and scale")
+    return entry
+
+
 def validate(assets):
     # The world matrices of the file, with deltas and constraints included.
     bpy.context.view_layer.update()
@@ -283,18 +317,8 @@ def validate(assets):
             if variant not in VARIANTS:
                 problems.append(f"{obj.name} is not a linked duplicate of a variant")
                 continue
-            if obj.parent is not None or obj.modifiers:
-                problems.append(f"{obj.name} must be unparented and unmodified")
-            rx, ry, _ = obj.rotation_euler
-            if abs(rx) > 1e-6 or abs(ry) > 1e-6 or obj.rotation_mode != "XYZ":
-                problems.append(f"{obj.name} is turned about more than +Z")
-            s = obj.scale
-            if max(s) - min(s) > 1e-6 or not 0.3 <= s.x <= 2.0:
-                problems.append(f"{obj.name} scale {tuple(s)} is not uniform in 0.3-2.0")
-            colour = obj.color
-            if abs(colour[3] - 1.0) > 1e-6 or not all(0.0 <= c <= 1.0 for c in colour[:3]):
-                problems.append(f"{obj.name} tint {tuple(colour)} is not an opaque colour")
-            x, y, z = obj.location.x, obj.location.z, -obj.location.y
+            entry = instance_entry(obj, variant, tier, problems)
+            x, z = obj.location.x, -obj.location.y
             radius = math.hypot(x, z)
             on_island = radius <= ISLAND_LAWN
             if radius < (35.0 if variant == "reeds" else SHORE_MIN + 2.0) and not on_island:
@@ -305,21 +329,6 @@ def validate(assets):
                     continue
                 if _inside(footprint, x, z, margin):
                     problems.append(f"{obj.name} stands in the {name}")
-            yaw = math.degrees(obj.rotation_euler.z) % 360.0
-            entry = {
-                "variant": variant, "tier": tier, "name": obj.name,
-                "position": [round(x, 4), round(y, 4), round(z, 4)],
-                "yaw": round(yaw, 3), "scale": round(s.x, 4),
-                "color": "#" + "".join(f"{round(_srgb(c) * 255):02x}" for c in colour[:3]),
-            }
-            # The written position must be the position that Blender shows,
-            # to 1 mm. A delta transform or a constraint moves the object
-            # with no change to the channels read above.
-            px, py, pz = entry["position"]
-            written = Matrix.LocRotScale(Vector((px, -pz, py)), Euler((0.0, 0.0, math.radians(entry["yaw"]))),
-                                         Vector((entry["scale"],) * 3))
-            if max(abs(a - b) for row, other in zip(obj.matrix_world, written) for a, b in zip(row, other)) > 1e-3:
-                problems.append(f"{obj.name}: its world transform differs from its location, rotation and scale")
             instances.append(entry)
     instanced = {o.name for o in bpy.data.objects if o.type == "MESH" and o.data.name.startswith(PREFIX)
                  and o.data.name[len(PREFIX):] in VARIANTS and o.name not in variants}
@@ -345,7 +354,7 @@ def validate(assets):
             "shown": shown, "drawn": drawn, "triangles": triangles}
 
 
-def export(glb, objects):
+def export(glb, objects, texcoords=False):
     """Writes one mesh for each object, with no materials and no instances."""
     scene = bpy.context.scene
     staging = bpy.data.collections.new("export")
@@ -358,7 +367,7 @@ def export(glb, objects):
         filepath=str(glb), export_format="GLB", export_yup=True,
         use_active_collection=True, use_active_collection_with_nested=False,
         export_materials="NONE", export_vertex_color="NAME", export_vertex_color_name="Col",
-        export_all_vertex_colors=False, export_texcoords=False, export_normals=True,
+        export_all_vertex_colors=False, export_texcoords=texcoords, export_normals=True,
         export_tangents=False, export_extras=False, export_apply=False,
         export_morph=True, export_morph_normal=True, export_morph_tangent=False,
         export_animations=False, export_cameras=False, export_lights=False,

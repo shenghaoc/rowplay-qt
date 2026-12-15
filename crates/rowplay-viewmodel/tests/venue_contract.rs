@@ -47,9 +47,12 @@ fn every_vendored_venue_validates_against_its_contract() {
             assert_eq!(package.quality, tier, "{stem}: tier");
             assert_eq!(package.seed, 20_260_913, "{stem}: bake seed");
             assert!(!package.nodes.is_empty(), "{stem}: venue has no nodes");
-            assert!(
-                !package.instance_groups.is_empty(),
-                "{stem}: venue has no instance groups (trees/berms should instance)"
+            // The trees were the only groups of the SkiErg Low venue, and
+            // ski-environment.blend replaces them.
+            assert_eq!(
+                package.instance_groups.is_empty(),
+                stem == "rowplay-venue-skierg-low",
+                "{stem}: the instance groups of the venue"
             );
             assert!(
                 package

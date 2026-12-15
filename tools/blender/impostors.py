@@ -14,6 +14,17 @@ Each card faces the centre of the basin. The scene draws the unit
 `#Rectangle` of Qt (100 by 100) for each card, thus the scale of a row is the
 card size in metres divided by 100. Poplars are not included: at this
 distance their columns look like spikes.
+
+`build_ski` does the same for the SkiErg: it reads `ski-environment.blend`
+and draws its conifer variants as cards on the upper slopes of the terrain
+(`SKI`), above the trees of the forest. It writes
+`impostor-ski-<variant>.png`, `instances/impostor-ski-<variant>.xml` and
+`impostor-ski-cards.glb`. The GLB has one rectangle for each variant, with
+the size of its image in metres. Thus the scale of a row is one number, the
+size of the card, as the instance rule demands. The foot of a card is at or
+below the ground of each tier that shows it, by at most 0.8 m
+(`ski_card_problems`). The ground is the terrain triangles of
+`ski-environment.glb`, which must be the export of the source.
 """
 
 import hashlib
@@ -27,7 +38,8 @@ from mathutils import Vector, noise
 from mathutils.bvhtree import BVHTree
 
 from common import instance_table
-from export_environment import PREFIX, TIERS, _srgb
+from export_environment import PREFIX, TIERS, _srgb, export
+import export_ski_environment as ski
 
 SEED = 20261210
 # The variants that become cards, with their share of the tree line.
@@ -248,4 +260,183 @@ def build(source, output):
         "texels": texels,
         "bytes": size,
         "budget": BUDGET,
+    }, names
+
+
+# The SkiErg ridges. The forest of the environment ends at 138 m
+# (ski-environment.blend), and the terrain at 180 m.
+SKI = {
+    "seed": 20261214,
+    "cards": (("spruce", 0.5), ("fir", 0.3), ("young-spruce", 0.2)),
+    "ring": (140.0, 178.0),
+    "woods": {"tries": 60_000, "scale": 40.0, "threshold": 0.42, "size": (0.85, 1.3),
+              "tint": (0.84, 1.04), "warm": 0.03, "slope": 0.7},
+    "tierShare": (0.4, 0.3, 0.3, 0.0),
+    # The cards that each tier adds. The scatter draws sites until each tier
+    # has its count, and `tries` is the limit of the draws.
+    "count": (86, 65, 55, 0),
+    # The foot of a card is this far below the lowest ground of its tiers.
+    "foot": 0.3,
+    "budget": {"cards": {"low": 150, "medium": 260, "high": 360, "ultra": 360},
+               "texels": 65_536, "bytes": 131_072},
+}
+
+
+def ski_card_meshes(glb, sizes):
+    """Writes one rectangle for each card to `glb`: the size of the image in
+    metres, centred, upright, with the image over all of it. In Qt it is in
+    the XY plane and faces +Z, as `#Rectangle`."""
+    objects = []
+    for variant, _ in SKI["cards"]:
+        (width, height), _ = sizes[variant]
+        name = f"{ski.PREFIX}card-{variant}"
+        mesh = bpy.data.meshes.new(name)
+        x, z = width / 2.0, height / 2.0
+        # Blender axes: the card is in the XZ plane and faces -Y.
+        mesh.from_pydata([(-x, 0.0, -z), (x, 0.0, -z), (x, 0.0, z), (-x, 0.0, z)], [], [(0, 1, 2, 3)])
+        uv = mesh.uv_layers.new(name="UVMap")
+        for loop, corner in zip(uv.data, ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
+            loop.uv = corner
+        mesh.validate()
+        objects.append(bpy.data.objects.new(name, mesh))
+    export(glb, objects, texcoords=True)
+
+
+def ski_card_problems(entries, sizes, grounds):
+    """Examines each card on the ground of each tier that shows it, as
+    `ski.validate_forest` examines a tree: the foot of the card is at or
+    below the ground, and no deeper than `ski.SINK_MAX`. Returns the faults."""
+    problems = []
+    for e in entries:
+        x, y, z = e["position"]
+        (_, height), _ = sizes[e["variant"]]
+        foot = y - height * e["scale"] / 2
+        for shown in range(e["tier"], len(TIERS)):
+            ground = ski._ground(grounds[shown], x, z)
+            if not ground - ski.SINK_MAX <= foot <= ground:
+                problems.append(f"a {e['variant']} card at ({x}, {z}) has its foot at {foot:.3f} m on the "
+                                f"{TIERS[shown]} ground at {ground:.3f} m; the foot is at or below it, by at most "
+                                f"{ski.SINK_MAX} m")
+    return problems
+
+
+def ski_scatter(sizes, grounds):
+    """Returns the cards on the SkiErg ridges as instance-table entries, in
+    Qt axes. `grounds` is the ground of each tier (`ski.exported_grounds`).
+
+    A card has one position for all the tiers that show it. Thus a site is
+    used only if the grounds of those tiers are near enough to each other:
+    the foot is `SKI["foot"]` below the lowest of them and no deeper than
+    `ski.SINK_MAX` below the highest. The scatter draws sites until each
+    tier has its count (`SKI["count"]`)."""
+    woods = SKI["woods"]
+    rng = random.Random(SKI["seed"])
+    entries = []
+    wanted = list(SKI["count"])
+    # The position is written to 1 mm.
+    spread = ski.SINK_MAX - SKI["foot"] - 0.002
+    for _ in range(woods["tries"]):
+        if not any(wanted):
+            break
+        angle = rng.uniform(0.0, 2.0 * math.pi)
+        radius = math.sqrt(rng.uniform(SKI["ring"][0] ** 2, SKI["ring"][1] ** 2))
+        pick, size, tint, warm, tier = (rng.random(), rng.uniform(*woods["size"]), rng.uniform(*woods["tint"]),
+                                        rng.uniform(-woods["warm"], woods["warm"]), rng.random())
+        x, y = radius * math.cos(angle), radius * math.sin(angle)  # Blender axes
+        wood = noise.noise(Vector((x / woods["scale"], y / woods["scale"], 5.7))) * 0.5 + 0.5
+        if wood < woods["threshold"]:
+            continue
+        hit, normal, _, _ = grounds[-1].ray_cast(Vector((x, y, 500.0)), Vector((0.0, 0.0, -1.0)))
+        if hit is None or hit.z < 2.0 or abs(normal.z) < woods["slope"]:
+            continue
+        share = 0.0
+        for variant, part in SKI["cards"]:
+            share += part
+            if pick < share:
+                break
+        level = 0
+        while level < len(TIERS) - 1 and tier >= sum(SKI["tierShare"][:level + 1]):
+            level += 1
+        if not wanted[level]:
+            continue
+        qx, qz = round(hit.x, 3), round(-hit.y, 3)
+        shown = [ski._ground(grounds[tier], qx, qz) for tier in range(level, len(TIERS))]
+        if max(shown) - min(shown) > spread:
+            continue
+        wanted[level] -= 1
+        (width, height), centre = sizes[variant]
+        entries.append({
+            "variant": variant,
+            "tier": level,
+            "position": [qx, round(min(shown) - SKI["foot"] + height * size / 2, 3), qz],
+            "yaw": round(math.degrees(math.atan2(-qx, -qz)) % 360.0, 2),
+            # The mesh of the card has the size of the image in metres.
+            "scale": round(size, 5),
+            "color": "#" + "".join(f"{round(min(1.0, _srgb(c)) * 255):02x}"
+                                   for c in (tint + warm, tint, tint - warm)),
+        })
+    if any(wanted):
+        raise ValueError(f"SkiErg impostors: {woods['tries']} draws leave {wanted} cards of the tiers without a site")
+    entries.sort(key=lambda e: (e["variant"], e["tier"]))
+    return entries
+
+
+def build_ski(source, output):
+    """Opens the SkiErg source and writes its cards and their tables.
+
+    Returns (the `skiImpostors` section of the manifest, the written files)."""
+    bpy.ops.wm.open_mainfile(filepath=str(source))
+    bpy.context.view_layer.update()
+    grounds = ski.exported_grounds(output / "ski-environment.glb")
+    sizes, cards, names, texels = {}, {}, [], 0
+    for variant, _ in SKI["cards"]:
+        rgba, metres, centre = card(bpy.data.objects[ski.PREFIX + variant])
+        name = f"impostor-ski-{variant}.png"
+        write_png(output / name, rgba)
+        names.append(name)
+        sizes[variant] = (metres, centre)
+        height, width, _ = rgba.shape
+        texels += width * height
+        cards[variant] = {"pixels": [width, height], "metres": [round(m, 4) for m in metres]}
+    ski_card_meshes(output / "impostor-ski-cards.glb", sizes)
+    names.append("impostor-ski-cards.glb")
+    entries = ski_scatter(sizes, grounds)
+    # The tables are written only if each card passes on each of its tiers.
+    faults = ski_card_problems(entries, sizes, grounds)
+    if faults:
+        raise ValueError("SkiErg impostors: " + "; ".join(faults[:10]))
+    tables = output / "instances"
+    tables.mkdir(exist_ok=True)
+    counts = {}
+    for variant, _ in SKI["cards"]:
+        rows = [e for e in entries if e["variant"] == variant]
+        counts[variant] = [sum(1 for e in rows if e["tier"] <= t) for t in range(len(TIERS))]
+        name = f"instances/impostor-ski-{variant}.xml"
+        (output / name).write_text(instance_table(rows), encoding="utf-8", newline="\n")
+        names.append(name)
+    shown = {t: sum(c[i] for c in counts.values()) for i, t in enumerate(TIERS)}
+    size = sum((output / name).stat().st_size for name in names)
+    budget = SKI["budget"]
+    problems = [f"{t}: {shown[t]} cards over {budget['cards'][t]}" for t in TIERS if shown[t] > budget["cards"][t]]
+    problems += [f"{v} has no Low card; an empty instance table is never drawn" for v, c in counts.items() if not c[0]]
+    if texels > budget["texels"]:
+        problems.append(f"{texels} texels over {budget['texels']}")
+    if size > budget["bytes"]:
+        problems.append(f"{size} bytes over {budget['bytes']}")
+    if problems:
+        raise ValueError("SkiErg impostors: " + "; ".join(problems))
+    return {
+        "source": Path(source).name,
+        "sourceSha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),
+        "blender": bpy.app.version_string,
+        "seed": SKI["seed"],
+        "pixelsPerMetre": PX_PER_M,
+        "ring": list(SKI["ring"]),
+        "cards": cards,
+        "instances": counts,
+        "shown": shown,
+        "drawnTriangles": {t: 2 * n for t, n in shown.items()},
+        "texels": texels,
+        "bytes": size,
+        "budget": budget,
     }, names

@@ -94,9 +94,10 @@ and scanned HDRIs stay prohibited, whatever their licence.
 
 ### The SkiErg scene
 
-- `ski-environment.blend` is the hills and the snowdrifts of the SkiErg
-  scene. The vendored SkiErg venue does not have the foothills, the
-  mountain peaks, the snowcaps and the snowbanks of its bake.
+- `ski-environment.blend` is the hills, the snowdrifts and the conifer
+  forest of the SkiErg scene. The vendored SkiErg venue does not have the
+  foothills, the mountain peaks, the snowcaps, the snowbanks and the trees
+  of its bake.
 - Each tier has one terrain mesh and one snowdrift mesh. The scene draws
   the two meshes of the tier, with no instancing.
 - `tools/blender/export_ski_environment.py` examines the meshes against the
@@ -104,6 +105,13 @@ and scanned HDRIs stay prohibited, whatever their licence.
   gives to it.
 - The terrain casts and receives no shadow. The snowdrifts receive the
   key-light shadow at High and Ultra.
+- The forest is three conifer variants, drawn with instancing from one
+  table each, in tier order. The exporter keeps each tree on the ground of
+  each tier that shows it and out of the structures of the venue. The
+  ground is the terrain triangles of the exported GLB. Cards of the
+  variants (`impostors.py`) cover the upper slopes. Each card is a
+  rectangle of the size of its image, with a uniform scale. The forest
+  casts and receives no shadow, as the rowing vegetation.
 
 The exporters and `asset_hashes.rs` enforce these budgets:
 
@@ -120,6 +128,11 @@ The exporters and `asset_hashes.rs` enforce these budgets:
 | Card images and tables | 131,072 texels and 262,144 bytes |
 | SkiErg terrain triangles, Low to Ultra | 1,200, 3,200, 7,000, 12,000 |
 | SkiErg snowdrift triangles, Low to Ultra | 500, 1,200, 2,400, 4,000 |
+| SkiErg conifer triangles, each variant | 400 |
+| SkiErg trees, Low to Ultra | 60, 140, 220, 300 |
+| SkiErg tree triangles drawn, Low to Ultra | 15,000, 35,000, 55,000, 75,000 |
+| SkiErg cards, Low to Ultra | 150, 260, 360, 360 |
+| SkiErg card images and tables | 65,536 texels and 131,072 bytes |
 
 ### The BikeErg hall
 
