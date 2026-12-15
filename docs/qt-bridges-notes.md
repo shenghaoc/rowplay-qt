@@ -436,6 +436,24 @@ three times: the athlete, the ghost and the reflection in the water.
 - A negative scale does not change the winding. Qt culls the front faces of
   a reflected model, and `NoCulling` inverts its light. The left blade uses
   a material with `cullMode: Material.FrontFaceCulling`.
+- A `CustomMaterial` whose shader does not compile draws nothing, and
+  the walk goes on. Qt logs `Failed to compile fragment shader` with the
+  GLSL error once, at the first draw. The names of the snippet are GLSL
+  names: `half` is reserved and failed `velodrome-track.frag`. The gate
+  fails on the line.
+- One NaN in the cube of a `ReflectionProbe` turns every model that the
+  probe lights black. A colour from `Replay.trackColors` is a string, not
+  a `color`: `.r` of it is `undefined`, and an `emissiveFactor` from it
+  was NaN. Convert with `Qt.color()` first.
+- A shaded `CustomMaterial` (`velodrome-track.frag`) with
+  `receivesReflections: true` draws dark into the cube of the
+  `ReflectionProbe` that lights it (Qt 6.12.1, OpenGL on llvmpipe). The
+  glossy frame of the bike, which reflects the floor of the cube, was
+  black. With the track not a receiver, the frame has its paint again and
+  the track looks the same in the view. The cause inside Qt was not
+  isolated: the probe may read its own cube while it renders it.
+- glTF stores 1 minus Blender's v. balsam turns it back: `UV0` in a
+  shader is Blender's coordinate (`velodrome-track.frag`).
 - A shaded `CustomMaterial` gets the vertex colours only if its shader
   names `VAR_COLOR`. Qt then multiplies them into `BASE_COLOR`. Name
   `VAR_COLOR` one time only (`map-surface.frag`).
@@ -515,7 +533,8 @@ nothing visible, and the spokes of the BikeErg flicker slightly more.
   base colour and ignores `emissiveFactor`
   (`qssgrenderdefaultmaterialshadergenerator.cpp`, Qt 6.12.1). A `color`
   is 1.0 at most. For an emission above 1.0, use a lit, black material with
-  `specularAmount: 0` and an `emissiveFactor` vector.
+  `specularAmount: 0` and an `emissiveFactor` vector. The lamps of
+  `BikeCourse.qml` are such a material.
 - The cube pass draws the sky only for `SkyBox` and `SkyMaterial`
   backgrounds. If not, it clears to `ReflectionProbe.clearColor`.
 - Depth fog is `pow(smoothstep(near, far, distance), curve) * density`. Qt

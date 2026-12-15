@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The authored dressing of the rowing course, the SkiErg course and the
-//! BikeErg velodrome.
+//! The authored dressing of the rowing course and the SkiErg course.
 //!
 //! `tools/blender/export_dressing.py` exports
-//! `assets/replay/authored/rowing-dressing.glb`,
-//! `tools/blender/export_ski_dressing.py` exports `ski-dressing.glb` and
-//! `tools/blender/export_bike_dressing.py` exports `bike-dressing.glb`, with
+//! `assets/replay/authored/rowing-dressing.glb` and
+//! `tools/blender/export_ski_dressing.py` exports `ski-dressing.glb`, with
 //! the same contract: one mesh for each course structure and each furniture
-//! variant. A pack can have no furniture variant. Qt instance tables ([`super::instance_table`]) place the
+//! variant. Qt instance tables ([`super::instance_table`]) place the
 //! furniture.
 //!
 //! The app build keeps only the mesh files that balsam makes. Thus a node
@@ -25,18 +23,13 @@ pub const DRESSING_PREFIX: &str = "dressing:row:";
 /// The prefix of every mesh name of the SkiErg dressing.
 pub const SKI_DRESSING_PREFIX: &str = "dressing:ski:";
 
-/// The prefix of every mesh name of the BikeErg dressing.
-pub const BIKE_DRESSING_PREFIX: &str = "dressing:bike:";
-
 /// The material classes of a primitive, by scene name. A pack uses a subset.
 pub const DRESSING_CLASSES: [&str; 7] = [
     "paint", "timber", "metal", "glass", "float", "ground", "lamp",
 ];
 
-/// The kinds of structure (`tools/blender/export_dressing.py`). A `roof`
-/// structure hangs under the roof of the velodrome
-/// (`tools/blender/export_bike_dressing.py`).
-pub(crate) const STRUCTURE_KINDS: [&str; 5] = ["land", "water", "span", "island", "roof"];
+/// The kinds of structure (`tools/blender/export_dressing.py`).
+pub(crate) const STRUCTURE_KINDS: [&str; 4] = ["land", "water", "span", "island"];
 
 /// The kind of a furniture-variant node.
 pub(crate) const FURNITURE_KIND: &str = "furniture";
@@ -433,27 +426,5 @@ mod tests {
         // The packs do not share a prefix.
         let error = validate_dressing(&bytes, DRESSING_PREFIX).expect_err("rowing prefix");
         assert!(error.to_string().contains("is not named"), "{error}");
-    }
-
-    #[test]
-    fn the_authored_bike_dressing_honours_the_contract() {
-        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/replay/authored");
-        let bytes = std::fs::read(dir.join("bike-dressing.glb")).expect("bike dressing GLB");
-        let dressing = validate_dressing(&bytes, BIKE_DRESSING_PREFIX).expect("valid");
-        let names: Vec<&str> = dressing
-            .structures
-            .iter()
-            .map(|s| s.name.as_str())
-            .collect();
-        for name in [
-            "stands-east",
-            "stands-west",
-            "finish-gantry",
-            "scoreboard",
-            "roof-trusses",
-        ] {
-            assert!(names.contains(&name), "{name} in {names:?}");
-        }
-        assert!(dressing.variants.is_empty());
     }
 }

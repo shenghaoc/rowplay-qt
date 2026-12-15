@@ -442,8 +442,8 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
 - `ROWPLAY_REPLAY_HIDE` is a list of parts with commas, to attribute a cost
   without a rebuild: `venue`, `course`, `environment` (the rowing scenery
   and the SkiErg terrain, snowdrifts and forest), `dressing` (the rowing
-  structures, the SkiErg structures and floodlights and the BikeErg
-  structures), `water` (the surface and the well below the rival),
+  structures and the SkiErg structures and floodlights), `water` (the
+  surface and the well below the rival),
   `mirror` (the second view for the reflection and its light), `shadows`,
   `athlete` (both athletes) and `ghost` (the rival). The mirror view draws
   also with `water` hidden, thus hide the two to remove the water and its

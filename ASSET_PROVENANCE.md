@@ -62,8 +62,9 @@ The scripts in `tools/blender/` make the files
 | `assets/replay/authored/ski-dressing.blend` | MIT | modelled source | authored in Blender 5: the SkiErg timing arch, timing lodge, wax hut, rescue shelter and spectator terrace, one floodlight variant and its eight placements by tier (inputs below); boxes and gable prisms in point colours | none: it is the source |
 | `assets/replay/authored/ski-dressing.glb` | MIT | mesh (derived) | exported from `ski-dressing.blend`: five structures and one variant, one mesh each with its primitives split by material class, vertex colours, no materials; glTF extras as in `rowing-dressing.glb` | `export_ski_dressing.py`, `export_dressing.py`, `canonical.py`, `build_all.py` |
 | `assets/replay/authored/instances/ski-dressing-floodlight.xml` | MIT | instance table (derived) | exported from `ski-dressing.blend`: the 8 `floodlight` placements by tier, in Qt's instance-table XML | `export_ski_dressing.py`, `common.py`, `build_all.py` |
-| `assets/replay/authored/bike-dressing.blend` | MIT | modelled source | authored in Blender 5: the BikeErg east and west stands (five stepped tiers each), the finish gantry, the scoreboard and seven roof trusses (inputs below); boxes and stepped ring sectors in point colours | none: it is the source |
-| `assets/replay/authored/bike-dressing.glb` | MIT | mesh (derived) | exported from `bike-dressing.blend`: five structures, one mesh each with its primitives split by material class, vertex colours, no materials; glTF extras as in `rowing-dressing.glb` | `export_bike_dressing.py`, `export_dressing.py`, `canonical.py`, `build_all.py` |
+| `assets/replay/authored/velodrome.blend` | MIT | modelled source | authored in Blender 5 through the Blender MCP server: the 250 m track, the infield, the wall, the bowl of seats, the hall, its steel, its floodlights and the props of the infield, with the spot lights of the light bake (inputs below) | none: it is the source |
+| `assets/replay/authored/velodrome.glb` | MIT | mesh (derived) | exported from `velodrome.blend`: nine meshes, texture coordinates on the track, the baked light of the hall as the vertex colour of each mesh but the lamps, no materials | `export_velodrome.py`, `canonical.py`, `build_all.py` |
+| `assets/replay/authored/velodrome-line.json` | MIT | data (derived) | exported from `velodrome.blend`: the inner and the outer edge of the track at each column of the track mesh, and the box of the hall | `export_velodrome.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-reeds.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 126 `reeds` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-shrub.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 137 `shrub` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-tree-broadleaf-a.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 34 `tree-broadleaf-a` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
@@ -98,8 +99,7 @@ plain Git (ADR 0011).
 ADR 0016 gives each file one source, procedural or modelled
 ([`tools/blender/README.md`](tools/blender/README.md)). The `environment`,
 `dressing`, `impostors`, `skiEnvironment`, `skiImpostors`, `skiDressing` and
-`bikeDressing`
-sections of the manifest record the SHA-256 of the modelled source of each
+`velodrome` sections of the manifest record the SHA-256 of the modelled source of each
 export.
 
 Notes on the files:
@@ -165,6 +165,21 @@ Notes on the files:
   Each face points up. Then it examines the ground of each tier under each
   tree, on the terrain triangles of the GLB, and the structures of the
   venue before it writes the tables.
+- **`velodrome.blend`.** The track follows `velodrome_track.py`: the ruled
+  surface and the transition curves of Stanoev (arXiv 2207.13556) with the
+  UCI values (250 m, 7.5 m, 13° and 45°). The hall is original and generic:
+  a walkway, twelve rows of tip-up seats, an upper concourse, a vault on
+  15 trusses, a catwalk with floodlights, a scoreboard over each bend, and
+  the stair, the boards, the team pens and the judges' stand of the
+  infield. Its dimensions are estimates. Cycles bakes the light of the
+  spot lights of the file into the `light` colour attribute of each mesh.
+  No part is imported, scanned or downloaded, and the file contains no
+  image. No real venue, brand, logo or reference image is an input, and
+  the scoreboards show no text. The steps are in
+  `tools/blender/velodrome.md`.
+- **`velodrome.glb` and `velodrome-line.json`.** `export_velodrome.py`
+  examines the lap of the measuring line, the banking, the baked light
+  and the budgets before it writes the files.
 - **`rowing-dressing.blend`.** 14 structures in their positions on the loop,
   six furniture variants at the origin and 24 placements in four tier
   collections. Each design is generic and original. No real venue,
@@ -183,14 +198,6 @@ Notes on the files:
   `export_ski_dressing.py` examines the budgets, the faces in the course,
   the reach of the spans, the ground of every tier under each structure and
   floodlight, and the tiers before it writes the files.
-- **`bike-dressing.blend`.** Five structures where the BikeErg venue had
-  them, and no furniture. Each design is generic and original. No real
-  velodrome, manufacturer, timing company, logo, sponsor board or reference
-  image is an input, the scoreboard shows no text, and the file contains no
-  image.
-- **`bike-dressing.glb`.** `export_bike_dressing.py` examines the budgets,
-  the faces on the track, the reach of the span and the roof trusses, the floor and the stands under each structure,
-  and the roof trusses against the roof shell before it writes the file.
 - **Vendored packs.** The V3 rig pack stays vendored. The scene draws
   `rowing-shell.glb` and not the rowing templates and the blade leaf of the
   pack. The scene draws `ski-pole.glb` and not the three pole leaves and the
@@ -244,9 +251,9 @@ three athlete files contain the CC0 anatomical base, thus they are
 | `rowing-environment.blend` and its exports | Constraints: the footprints and base heights of the web rower venue's structures (finish tower, launch dock, pavilion, boathouse, timing tower, course bridge leg, wetland boardwalk and hide). The terrain meets them. No venue geometry is copied. | the baked rower venue `rowplay-venue-rower-ultra.glb` that this repository vendored until the authored rowing assets replaced all of it (in git history at `7e60c6c`; rowplay `renderer3dEnvironment.ts` @ `173c6fa`, baked; see "Baked venues") | MIT (rowplay) |
 | `rowing-dressing.blend` and its exports | Numbers: where the web venue placed its structures round the loop, kept so that the terrain meets them (the finish tower at 52 degrees on the quay, the launch at 31 degrees, the campus buildings at 17, 32 and 43 degrees, the bridge at 148 degrees, the boardwalk from 304 to 350 degrees and the hide at 335 degrees, the island's 15.5 m radius), and the lane band the structures keep out of (buoy rings at 23.1 and 33.3 m). No venue geometry is copied. | rowplay `src/lib/replay/renderer3dEnvironment.ts` (`addRowerRegattaWorld` and the builders it calls, `ROW_LANDMARKS`) and `renderer3d.ts` @ `173c6fa` | MIT (rowplay) |
 | `rowing-dressing.blend` and its exports | Visual reference only: the typology, proportions and construction of generic regatta-course furniture (judges' towers, aligning and launch pontoons, distance boards, footbridges) and of generic club buildings (boathouses, clubhouses, bird hides) as commonly built; no photograph, drawing or measurement of any particular venue was used or copied, and nothing was traced. | general knowledge of rowing courses | none incorporated |
+| `velodrome.blend` and its exports | Numbers: the lap, the width and the banking of a 250 m track; the blue band, the safety zone and the lines; the transition curves and the ruled surface. No drawing or photograph is traced | UCI, "What is track cycling?" (www.uci.org); Wikipedia, "Velodrome"; S. Stanoev, "Geometry of UCI track cycling velodromes", arXiv 2207.13556, and the UCI articles it quotes | facts (numbers); the paper's text is not copied |
 | `ski-environment.blend` and its exports | Numbers: the sectors of the lap where the web venue has its hills (near 38-92 and 213-273 degrees) and its snowbanks (near 41-144 and 195-317 degrees), the radius of the snowbanks (36 m to 37 m) and the limit of the trees (92 m), taken approximately; the snow edge of the course and its gates, which the exporter examines; and the footprints of the venue's structures, which the exporter keeps the trees out of. No venue geometry is copied. | the instance records of the hills, the snowbanks and the trees in the bake of the SkiErg venue (rowplay `renderer3dEnvironment.ts` @ `173c6fa`, baked; see "Baked venues"), which the vendored files do not have, the vendored SkiErg venue files and `rowplay_viewmodel::replay::piste` | MIT (rowplay) |
 | `ski-dressing.blend` and its exports | Numbers: where the web venue placed its SkiErg structures and how large they were, kept so that the scene keeps its layout (the timing arch across the course at -8 degrees, the timing lodge, the wax hut and the rescue shelter with their turns, the terrace's three step heights 0.28, 0.66 and 1.04 m and its canopy at 3.55 m, the eight floodlight poles at 53 to 55.5 m, 8 m tall). The arch's legs moved out of the course. No venue geometry is copied. | rowplay `src/lib/replay/renderer3dEnvironment.ts` @ `173c6fa`, read from the baked venue contract and GLB | MIT (rowplay) |
-| `bike-dressing.blend` and its exports | Numbers: where the web venue placed its BikeErg structures and how large they were, kept so that the scene keeps its layout (the stands' two sectors at 55-140 and 220-280 degrees, their five tier radii from 44.5 m to 60.2 m and heights 0.42, 0.92, 1.62, 2.46 and 3.35 m; the gantry over the finish line at 2 degrees, its deck at 3.9-4.4 m; the scoreboard at 95.8 degrees and 58 m; the seven roof trusses at z -30 to 30 m, x ±59 m, 11.6-13.3 m, under the roof shell at 13.7 m). The gantry's legs moved off the track, and the scoreboard stands on the top tier. No venue geometry is copied. | rowplay `src/lib/replay/renderer3dEnvironment.ts` @ `173c6fa`, read from the baked venue contract and GLB | MIT (rowplay) |
 | `rowing-environment.blend` and its exports | Numbers: the land-use sectors round the basin (campus near 8-56 degrees, open vista near 300-358 degrees, woodland between), taken approximately; and the basin they surround (loop radius 30 m, `outerR` 34 m) | rowplay `src/lib/replay/renderer3dEnvironment.ts` (`ROW_CAMPUS_SECTOR`, `ROW_VISTA_SECTOR`, `ROW_WOODLAND_SECTORS`) and `renderer3d.ts` @ `173c6fa` | MIT (rowplay) |
 
 No mesh, texture, scan, photograph or HDRI from a different source goes
@@ -294,6 +301,9 @@ values.
 | `ambientcg-grass004-1k` | ambientcg.com | Grass004 | <https://ambientcg.com/a/Grass004> | 1K, JPEG | `https://ambientcg.com/get?file=Grass004_1K-JPG.zip` (11003149 B), retrieved 2026-12-14 | `4b63495f459db8481f4d5144e4e9069345c81cf898cc71f2216f5dd3bb344469` | CC0-1.0 |
 | `ambientcg-leather037-1k` | ambientcg.com | Leather037 | <https://ambientcg.com/a/Leather037> | 1K, JPEG | `https://ambientcg.com/get?file=Leather037_1K-JPG.zip` (7323418 B), retrieved 2026-12-15 | `7ec86a1e5e4a1a8ddf1db9bf999dd3f495eaa109b72406d7ff2eb65f1b6775fc` | CC0-1.0 |
 | `ambientcg-rubber004-1k` | ambientcg.com | Rubber004 | <https://ambientcg.com/a/Rubber004> | 1K, JPEG | `https://ambientcg.com/get?file=Rubber004_1K-JPG.zip` (8419107 B), retrieved 2026-12-15 | `d8933e73c3b983892209bb143ca4bc13a48e4d55720ab12f6e6a303c96c84a31` | CC0-1.0 |
+| `polyhaven-concrete-floor-painted-diff-1k` | polyhaven.com | concrete_floor_painted | <https://polyhaven.com/a/concrete_floor_painted> | 1K, JPEG | `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_painted/concrete_floor_painted_diff_1k.jpg` (665654 B), retrieved 2026-12-15 | `f99ff99ed191e924d3bcbf4f345bb9973467ae18dceddee34bc013f01702c358` | CC0-1.0 |
+| `polyhaven-concrete-floor-painted-nor-gl-1k` | polyhaven.com | concrete_floor_painted | <https://polyhaven.com/a/concrete_floor_painted> | 1K, JPEG | `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_painted/concrete_floor_painted_nor_gl_1k.jpg` (855350 B), retrieved 2026-12-15 | `b32425acf0b2aefca1c6bf7eed08d988f5c27a21eb75bd26ab1fd2b64903d4c6` | CC0-1.0 |
+| `polyhaven-concrete-floor-painted-arm-1k` | polyhaven.com | concrete_floor_painted | <https://polyhaven.com/a/concrete_floor_painted> | 1K, JPEG | `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_painted/concrete_floor_painted_arm_1k.jpg` (274177 B), retrieved 2026-12-15 | `6dc9558e4ed1aa90e114d5972ce7f67720ecf70d22384ecfa78f75165da7233d` | CC0-1.0 |
 | `ambientcg-snow005-1k` | ambientcg.com | Snow005 | <https://ambientcg.com/a/Snow005> | 1K, JPEG | `https://ambientcg.com/get?file=Snow005_1K-JPG.zip` (7239557 B), retrieved 2026-12-15 | `ebf266890e826d40a14c929a14233327acd8145138232049d9bf2348ff94108a` | CC0-1.0 |
 | `ambientcg-snow010a-1k` | ambientcg.com | Snow010A | <https://ambientcg.com/a/Snow010A> | 1K, JPEG | `https://ambientcg.com/get?file=Snow010A_1K-JPG.zip` (6581401 B), retrieved 2026-12-15 | `06852017cc69c885b4ee375f4dc8cf16184456b7f6f02de821fb7d2f3cbe8768` | CC0-1.0 |
 | `polyhaven-fir-tree-01-bark-diff-1k` | polyhaven.com | fir_tree_01 | <https://polyhaven.com/a/fir_tree_01> | 1K, PNG | `https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fir_tree_01/fir_tree_01_bark_diff_1k.png` (5652976 B), retrieved 2026-12-16 | `508ca0a40d118beec98e8375b4611e8a16123eec94b5d2b4870617cf4d24e6fa` | CC0-1.0 |
@@ -302,6 +312,9 @@ values.
 
 | Asset | Licence | Source | Changes | SHA-256 |
 | --- | --- | --- | --- | --- |
+| `assets/replay/materials/concrete_floor_painted/concrete_floor_painted-color-512.ktx` | CC0-1.0 | `polyhaven-concrete-floor-painted-diff-1k` | the colour map as BC1 with its mip levels, 512 px, the mip tail of the 1,024 px chain (174880 B) | `110f3028ae00ea89e4cd79dd0a11ad3b88fc806fb085b220f42ba54585534607` |
+| `assets/replay/materials/concrete_floor_painted/concrete_floor_painted-normal-512.ktx` | CC0-1.0 | `polyhaven-concrete-floor-painted-nor-gl-1k` | the OpenGL normal map as BC3 (x in alpha, y in green) with its mip levels, 512 px, the mip tail of the 1,024 px chain (349656 B) | `20a76f66ceff79862edd5333b0ffdfd0ba596c92f089e1ee04fadc7c6bfd28c8` |
+| `assets/replay/materials/concrete_floor_painted/concrete_floor_painted-orm-512.ktx` | CC0-1.0 | `polyhaven-concrete-floor-painted-arm-1k` | the occlusion (red), the roughness (green) and the metalness (blue) of the `arm` map as BC1 with their mip levels, 512 px, the mip tail of the 1,024 px chain (174880 B) | `7bf2a962ef425542ef5e7c6b0ae450b1f0d19cb39b1134a6c782e16d524130b7` |
 | `assets/replay/materials/grass004/grass004-color-1k.ktx` | CC0-1.0 | `ambientcg-grass004-1k` | the colour map as BC1 with its mip levels, 1,024 px (699172 B) | `e5e4b2dc22631b86d4b52a3ca72d8bb6acfcc80f9710e1626f4f43a285504e46` |
 | `assets/replay/materials/grass004/grass004-normal-1k.ktx` | CC0-1.0 | `ambientcg-grass004-1k` | the OpenGL normal map as BC3 (x in alpha, y in green) with its mip levels, 1,024 px (1398236 B) | `6745f9d02cd9fb7ddf2f6ffa79b2d82e6e574cc0d7a2bd503ba5b98d64337c2a` |
 | `assets/replay/materials/grass004/grass004-orm-1k.ktx` | CC0-1.0 | `ambientcg-grass004-1k` | the ambient occlusion (red) and the roughness (green) as BC1 with their mip levels, 1,024 px (699172 B) | `9130333b0f32c57739ddbcd9a464a44acc0251bb990fa98f67c652c41b6d8a0d` |
@@ -342,15 +355,7 @@ derivatives of Poly Haven 1K JPEG files, CC0-1.0. Each row gives the creator.
 | Asset | Source repository | Source path | Commit | SHA-256 | Licence |
 | --- | --- | --- | --- | --- | --- |
 | `assets/replay/rowplay-rigs-v3.glb` | rowplay | `static/replay-assets/rowplay-rigs-v3.glb` | `011e8303b66b` | `31418f4808b30fa786830129b0b637fc025b6e5ddbb539d848fc8cab74806925` | MIT (rowplay) (733864 B) |
-| `assets/replay/environments/brown-planks-03/brown-planks-03-diffuse-512.jpg` | rowplay | `static/replay-assets/environments/brown-planks-03/brown-planks-03-diffuse-512.jpg` | `011e8303b66b` | `3b53a63afb2a1ce6ee1fa45e6c7bab5b0241cb5f03f267e8c223b3e7694b66c2` | CC0-1.0 (Poly Haven Brown Planks 03, Rob Tuytel) (98228 B) |
-| `assets/replay/environments/brown-planks-03/brown-planks-03-normal-gl-512.jpg` | rowplay | `static/replay-assets/environments/brown-planks-03/brown-planks-03-normal-gl-512.jpg` | `011e8303b66b` | `6ef4b139a08ef9f0bf75e84c0182176d5866fa2e4364c0ba5685b45e16834f37` | CC0-1.0 (Poly Haven Brown Planks 03, Rob Tuytel) (40437 B) |
-| `assets/replay/environments/brown-planks-03/brown-planks-03-roughness-512.jpg` | rowplay | `static/replay-assets/environments/brown-planks-03/brown-planks-03-roughness-512.jpg` | `011e8303b66b` | `edc3f1996678a5d3ba5a306180ff6b4a0d0364b9cbdcf4e2ef0362cafbf0e3ee` | CC0-1.0 (Poly Haven Brown Planks 03, Rob Tuytel) (46319 B) |
-| `assets/replay/environments/brushed-concrete-2/brushed-concrete-2-diffuse-512.jpg` | rowplay | `static/replay-assets/environments/brushed-concrete-2/brushed-concrete-2-diffuse-512.jpg` | `011e8303b66b` | `e0552acd803f63c2e055aac8c096f5a1dddc4668cd3008017bcdc0f46a2e173f` | CC0-1.0 (Poly Haven Brushed Concrete 2, Dimitrios Savva (photography), Dario Barresi (processing)) (61922 B) |
-| `assets/replay/environments/brushed-concrete-2/brushed-concrete-2-normal-gl-512.jpg` | rowplay | `static/replay-assets/environments/brushed-concrete-2/brushed-concrete-2-normal-gl-512.jpg` | `011e8303b66b` | `18a8e69e29c18478b07ac00cdb4ceada80f3be3a5fdfd4a0b3b05824ba2fd7b4` | CC0-1.0 (Poly Haven Brushed Concrete 2, Dimitrios Savva (photography), Dario Barresi (processing)) (68254 B) |
-| `assets/replay/environments/brushed-concrete-2/brushed-concrete-2-roughness-512.jpg` | rowplay | `static/replay-assets/environments/brushed-concrete-2/brushed-concrete-2-roughness-512.jpg` | `011e8303b66b` | `500e543fa6bf4a14a43233352ff6273b326ab63f0e49b5d0af14edb729e43f55` | CC0-1.0 (Poly Haven Brushed Concrete 2, Dimitrios Savva (photography), Dario Barresi (processing)) (41777 B) |
-| `assets/replay/environments/concrete-floor-painted/concrete-floor-painted-diffuse-512.jpg` | rowplay | `static/replay-assets/environments/concrete-floor-painted/concrete-floor-painted-diffuse-512.jpg` | `011e8303b66b` | `19c89793bd4a07d5f233799a0a372da2faa58b9ecf50d47220e762ba9101dd1e` | CC0-1.0 (Poly Haven Concrete Floor Painted, Rob Tuytel) (113161 B) |
-| `assets/replay/environments/concrete-floor-painted/concrete-floor-painted-normal-gl-512.jpg` | rowplay | `static/replay-assets/environments/concrete-floor-painted/concrete-floor-painted-normal-gl-512.jpg` | `011e8303b66b` | `20253d5ec67097b4ee522afd787e926396add5c55a2565bc40fe3917ccecb66a` | CC0-1.0 (Poly Haven Concrete Floor Painted, Rob Tuytel) (73925 B) |
-| `assets/replay/environments/concrete-floor-painted/concrete-floor-painted-roughness-512.jpg` | rowplay | `static/replay-assets/environments/concrete-floor-painted/concrete-floor-painted-roughness-512.jpg` | `011e8303b66b` | `0ba04433f0a61569d4e1d19eef1e947364ad43280b92ebb0e4c7bf5cd98cc613` | CC0-1.0 (Poly Haven Concrete Floor Painted, Rob Tuytel) (114214 B) |
+
 | `assets/replay/environments/rock-01/rock-01-diffuse-512.jpg` | rowplay | `static/replay-assets/environments/rock-01/rock-01-diffuse-512.jpg` | `011e8303b66b` | `1ee06fb1752c9eab2b21d7e89e7912efd5981b923e72a6e30f5ce4c3e3bc5898` | CC0-1.0 (Poly Haven Rock 01, Rob Tuytel) (120693 B) |
 | `assets/replay/environments/rock-01/rock-01-normal-gl-512.jpg` | rowplay | `static/replay-assets/environments/rock-01/rock-01-normal-gl-512.jpg` | `011e8303b66b` | `6025fd703dd261b8edcbb39b21223a850f291b1b8e7564f80d7037b48160b087` | CC0-1.0 (Poly Haven Rock 01, Rob Tuytel) (110358 B) |
 | `assets/replay/environments/rock-01/rock-01-roughness-512.jpg` | rowplay | `static/replay-assets/environments/rock-01/rock-01-roughness-512.jpg` | `011e8303b66b` | `511ba59e965cdc61ee16d30cfc5b5e19cec2e99986945cc48cad0e14767766d0` | CC0-1.0 (Poly Haven Rock 01, Rob Tuytel) (99142 B) |
@@ -365,16 +370,17 @@ and this repository has no generator for them (ADR 0020).
   `rowing-dressing.blend` and the water replace every node of its bake, and
   its files, its water-sheen maps and the five texture sets that only it
   used were removed (in git history at `7e60c6c`).
+- The BikeErg has no files: `velodrome.blend` replaces its bake, and its
+  files and the two texture sets that only it used (`brushed-concrete-2`,
+  `concrete-floor-painted`) were removed (in git history at `63465c4`).
 - The SkiErg files do not have the foothills, the mountain peaks, the
   snowcaps, the snowbanks, the pines, the pine trunks, the broadleaves, the
   timing arch, the timing lodge, the wax hut, the mountain rescue shelter,
   the spectator terrace and the floodlight poles and panels of the bake, nor
   their materials. `ski-environment.blend` supplies the scenery and
   `ski-dressing.blend` the structures.
-- The BikeErg files do not have the stands, the finish gantry, the
-  scoreboard and the roof trusses of the bake, nor their materials.
-  `bike-dressing.blend` supplies those. The counts in the
-  `inventory` of each contract are the counts of the file.
+- The counts in the `inventory` of each contract are the counts of the
+  file.
 - Each `.glb` file has a contract JSON. The contract describes the
   materials, the texture bindings of the tier and the instance transforms.
 - The maps in `procedural/` are the water and snow `DataTexture` data of the
@@ -386,14 +392,6 @@ and this repository has no generator for them (ADR 0020).
 | --- | --- | --- | --- | --- | --- |
 | `assets/replay/venues/procedural/snow-groomed-128.png` | rowplay (generated) | vendored as baked: the web builder's `DataTexture` encoded to PNG; no in-repo generator (ADR 0020) | `011e8303b66b` | `ec67239ff29c551d3f9386850f2a8d7cf4f9012bc78350111cb63afd6c7eb14a` | MIT (rowplay, generated) (10630 B) |
 | `assets/replay/venues/procedural/snow-groomed-64.png` | rowplay (generated) | vendored as baked: the web builder's `DataTexture` encoded to PNG; no in-repo generator (ADR 0020) | `011e8303b66b` | `3aac39a5ee7135b57f587a530d4168d566f716581b71ed9e0dcf81d5c827d067` | MIT (rowplay, generated) (3044 B) |
-| `assets/replay/venues/rowplay-venue-bike-high.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `db8e26514aa30face925648dede8512c651287e995298b24f1411ebb9de3c387` | MIT (rowplay, generated) (930828 B) |
-| `assets/replay/venues/rowplay-venue-bike-high.json` | rowplay (generated) | vendored as baked (contract sidecar), without the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `7229b6ab54026af485fad54b69a2911f35e2419553cdbdf082143d45f8dd2179` | MIT (rowplay, generated contract) (14795 B) |
-| `assets/replay/venues/rowplay-venue-bike-low.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `e7da2ad56abcea4aab69b566d1be837b599098d4dcfb27fd6036e50314bfdc72` | MIT (rowplay, generated) (39292 B) |
-| `assets/replay/venues/rowplay-venue-bike-low.json` | rowplay (generated) | vendored as baked (contract sidecar), without the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `8c6c611003bb964adbc7c15208cb7df18b1070f8bfcf2112f2cdf4e2ae6d3675` | MIT (rowplay, generated contract) (6544 B) |
-| `assets/replay/venues/rowplay-venue-bike-medium.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `9913191a1d2ee909c579312aef6c47564dfb5c262815438128e801c152cf4a5b` | MIT (rowplay, generated) (408956 B) |
-| `assets/replay/venues/rowplay-venue-bike-medium.json` | rowplay (generated) | vendored as baked (contract sidecar), without the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `5ad78157c245ff0bcc8603354c7e0fb5c74b3ae98f5b6e3093da967aa74f6de4` | MIT (rowplay, generated contract) (9372 B) |
-| `assets/replay/venues/rowplay-venue-bike-ultra.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `83569da5332c4b3c2dbb0d8bf9a3b1f1d44dfb3aa08514f4f31172b573f2be24` | MIT (rowplay, generated) (1097624 B) |
-| `assets/replay/venues/rowplay-venue-bike-ultra.json` | rowplay (generated) | vendored as baked (contract sidecar), without the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `5852a0b70df0559f6b6ae655639b91d0156c66d394758d52712392284e9e9118` | MIT (rowplay, generated contract) (17809 B) |
 | `assets/replay/venues/rowplay-venue-skierg-high.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `2674dc93241f4168da97648595ed025e07a8364aa694095890f4c3ef09a3be22` | MIT (rowplay, generated) (304592 B) |
 | `assets/replay/venues/rowplay-venue-skierg-high.json` | rowplay (generated) | vendored as baked (contract sidecar), without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `2bf3ed997c91476caa09f9fe5021acaeed3695845242368b20a79141db264f7e` | MIT (rowplay, generated contract) (21205 B) |
 | `assets/replay/venues/rowplay-venue-skierg-low.glb` | rowplay (generated) | vendored as baked from `src/lib/replay/renderer3dEnvironment.ts`, without the hills, the snowbanks, the trees and the structures; no in-repo generator (ADR 0020) | `011e8303b66b` | `c326dd01a86d7c228379ccdad9ea4bed647da52608b785e5a634e568953d440f` | MIT (rowplay, generated) (29252 B) |

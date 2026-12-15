@@ -61,11 +61,10 @@ pub fn tier_settings(quality: RenderQuality, sport: Sport) -> TierSettings {
 ///
 /// Qt keeps six mip levels of the cube. A material reads the level
 /// `min(5 * roughness, 4)` for its specular light and level 5 for its diffuse
-/// light (`sampleReflectionProbe.glsllib`, Qt 6.12.1). The walls, the stands,
-/// the floor and the timber of the hall have a roughness of 0.78 to 0.9, thus
-/// they read levels 3.9 to 5: 4 to 8 pixels of a 128-pixel face. More pixels
-/// change only the smoother parts: the blue band (0.55), the glass (0.14 to
-/// 0.18, High and Ultra) and the metal and paint of the bike (0.25 to 0.35).
+/// light (`sampleReflectionProbe.glsllib`, Qt 6.12.1). The receivers are the
+/// athletes and the equipment: no mesh of the velodrome receives the probe.
+/// More pixels change only the smooth parts: the metal and the paint of the
+/// bike (0.25 to 0.35).
 /// The sizes are those of `ReflectionProbe.quality`: VeryLow, Low, Low and
 /// Medium. The largest two, High (1024) and VeryHigh (2048), have no use
 /// here.
@@ -88,21 +87,15 @@ fn texture_sets_for(quality: RenderQuality, sport: Sport) -> Vec<&'static str> {
 /// Returns the High sets (diffuse and roughness maps).
 fn high_sets(sport: Sport) -> Vec<&'static str> {
     match sport {
-        // The rower has no baked venue: the authored rowing assets draw its
-        // scene with vertex colours and their own maps.
-        Sport::Rower => Vec::new(),
+        // The rower and the BikeErg have no baked venue: the authored assets
+        // draw their scenes.
+        Sport::Rower | Sport::Bike => Vec::new(),
         Sport::Skierg => vec!["rock-01"],
-        Sport::Bike => vec![
-            "brushed-concrete-2",
-            "concrete-floor-painted",
-            "brown-planks-03",
-        ],
     }
 }
 
 /// Returns the Ultra sets: the High sets, with normal maps. No SkiErg
-/// material has a set that High lacks, now that the spectator terrace (the
-/// Ultra-only user of `brown-planks-03`) is an authored structure.
+/// material has a set that High lacks.
 fn ultra_sets(sport: Sport) -> Vec<&'static str> {
     high_sets(sport)
 }
@@ -139,8 +132,8 @@ mod tests {
         assert!(ultra_sets(Sport::Rower).is_empty());
         assert_eq!(high_sets(Sport::Skierg).len(), 1);
         assert_eq!(ultra_sets(Sport::Skierg).len(), 1);
-        assert_eq!(high_sets(Sport::Bike).len(), 3);
-        assert_eq!(ultra_sets(Sport::Bike).len(), 3);
+        assert!(high_sets(Sport::Bike).is_empty());
+        assert!(ultra_sets(Sport::Bike).is_empty());
     }
 
     #[test]

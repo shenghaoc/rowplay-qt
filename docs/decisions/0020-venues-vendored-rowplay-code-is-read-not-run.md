@@ -33,8 +33,6 @@ different repository.
      at rowplay `011e830`. The SkiErg files are that bake without its hills,
       snowbanks and trees, which `ski-environment.blend` supplies, and without
       its structures, which `ski-dressing.blend` supplies (ADR 0016). The
-      BikeErg files are that bake without its stands, finish gantry,
-      scoreboard and roof trusses, which `bike-dressing.blend` supplies. The
       rower files were removed, because the authored rowing assets replace
       all of the rower bake (ADR 0016).
    - A change to a venue asset is a reviewed change of the hash table.

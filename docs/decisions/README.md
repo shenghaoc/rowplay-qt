@@ -43,3 +43,4 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0026](0026-an-outfit-per-sport-on-one-mesh.md) | An outfit for each sport on one mesh. Eight outfit regions are eight more primitives, each drawn with the role material that Rust gives for the sport. |
 | [0027](0027-qml-tests-run-qt-on-the-main-thread.md) | QML component tests are a `harness = false` test target. Each file runs Qt on the main thread of its own process. |
 | [0028](0028-cc0-assets-from-poly-haven-and-ambientcg.md) | CC0 models, textures and HDRIs from Poly Haven and ambientCG are permitted inputs, with pinned sources outside Git. Material maps are KTX 1 files with BC1 and BC3 blocks. |
+| [0029](0029-the-velodrome-is-a-modelled-venue.md) | The velodrome is a modelled venue: a 250 m UCI track in `velodrome.blend`. The BikeErg riders ride its measuring line and stayers' line, which the export gives to Rust. |

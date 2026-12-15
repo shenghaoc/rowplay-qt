@@ -327,7 +327,7 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         .join("replay");
 
     // (source GLB, generated component, module subdirectory, exported type)
-    const PACKS: [(&str, &str, &str, &str); 14] = [
+    const PACKS: [(&str, &str, &str, &str); 10] = [
         ("authored/bike.glb", "Bike.qml", "bike", "BikeRig"),
         ("authored/buoy.glb", "Buoy.qml", "buoy", "CourseBuoy"),
         (
@@ -372,30 +372,6 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
             "Rowplay_venue_skierg_ultra.qml",
             "venues/skierg-ultra",
             "VenueSkiUltra",
-        ),
-        (
-            "venues/rowplay-venue-bike-low.glb",
-            "Rowplay_venue_bike_low.qml",
-            "venues/bike-low",
-            "VenueBikeLow",
-        ),
-        (
-            "venues/rowplay-venue-bike-medium.glb",
-            "Rowplay_venue_bike_medium.qml",
-            "venues/bike-medium",
-            "VenueBikeMedium",
-        ),
-        (
-            "venues/rowplay-venue-bike-high.glb",
-            "Rowplay_venue_bike_high.qml",
-            "venues/bike-high",
-            "VenueBikeHigh",
-        ),
-        (
-            "venues/rowplay-venue-bike-ultra.glb",
-            "Rowplay_venue_bike_ultra.qml",
-            "venues/bike-ultra",
-            "VenueBikeUltra",
         ),
     ];
 
@@ -464,21 +440,11 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
             ));
         }
         // The hall probe of the BikeErg (`ReplayScene.qml`, ADR 0016). The
-        // venue takes its light from the probe and is in its cube. The
-        // athlete and the equipment take the light, but they move, thus the
-        // cube that the probe renders one time must not contain them. With no
-        // probe (RowErg, SkiErg) the two properties have no effect.
-        if exported.starts_with("VenueBike") {
-            set_model_reflections(&generated, true, true);
-            // Ultra is the last BikeErg pack, thus Medium and High exist.
-            if exported == "VenueBikeUltra" {
-                for tier in ["medium", "high"] {
-                    let dir = module_root.join(format!("venues/bike-{tier}"));
-                    let component = format!("Rowplay_venue_bike_{tier}.qml");
-                    use_ultra_emitters(&dir, &component, &generated);
-                }
-            }
-        } else if matches!(exported, "Athlete" | "Rigs" | "BikeRig") {
+        // athlete and the equipment take its light, but they move, thus the
+        // cube that the probe renders one time must not contain them
+        // (`BikeCourse.qml` puts the velodrome in it). With no probe (RowErg,
+        // SkiErg) the two properties have no effect.
+        if matches!(exported, "Athlete" | "Rigs" | "BikeRig") {
             set_model_reflections(&generated, true, false);
         }
         qrc_entries.push(format!(
@@ -500,8 +466,6 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
             }
         }
     }
-    // After the loop: Medium and High of the BikeErg have the light sources
-    // of Ultra only when the Ultra pack exists (`use_ultra_emitters`).
     for (source, subdir, generated, balsam_nodes) in &venues {
         style_venue(
             &assets,
@@ -541,7 +505,7 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         );
     }
     build_hull_sections(&assets, &module_root, &mut qmldir, &mut qrc_entries);
-    build_bike_course(&balsam, &tables, &module_root, &mut qrc_entries);
+    build_velodrome(&balsam, &assets, &module_root, &mut qrc_entries);
     build_ski_course(&balsam, &tables, &module_root, &mut qrc_entries);
     build_ski_environment(
         &balsam,
@@ -551,6 +515,7 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         &mut qmldir,
         &mut qrc_entries,
     );
+
     tables.check_all_converted();
     std::fs::write(module_root.join("qmldir"), qmldir).expect("write ReplayAssets qmldir");
     qrc_entries.insert(
@@ -574,15 +539,13 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
 /// Writes the facts of a venue variant into the balsam component of its
 /// GLB (`venue_qml::style_venue`): the shadow roles and the height changes
 /// of the meshes, and for each material the light and dark colours, the
-/// vertex colours, the texture bindings of the tier and, in the BikeErg
-/// hall, the roughness of the tier and the emission of a light source.
+/// vertex colours and the texture bindings of the tier.
 /// Each instance group becomes a Qt instance table for a `FileInstancing`.
 /// The scene sets nothing on the variant but the scheme, the bench's
 /// casters and the tier's normal maps.
 ///
 /// `balsam_nodes` is the node count of the component as balsam wrote it,
-/// which must be that of the contract. The component can have other nodes
-/// now (`use_ultra_emitters`).
+/// which must be that of the contract.
 ///
 /// A table colour cannot be more than 1. Thus the build divides the tints
 /// of a group by its largest channel and multiplies the colours of its
@@ -649,7 +612,6 @@ fn style_venue(
     let mut facts = venue_qml::VenueFacts {
         nodes: count_venue_nodes(generated),
         fog: (fog("fogNear"), fog("fogFar")),
-        hall_box: package.hall_box,
         ..venue_qml::VenueFacts::default()
     };
     let instancing = contract["instancing"].as_object().expect("instancing");
@@ -724,81 +686,21 @@ fn style_venue(
         });
     }
 
-    // The emission of the lamps and the skylights of the BikeErg hall, as a
-    // multiple of the colour (`rowplay_viewmodel::replay::hall`).
-    let emissions = [
-        (HALL_LAMP, rowplay_viewmodel::replay::hall::lamp_emission()),
-        (
-            HALL_SKYLIGHT,
-            rowplay_viewmodel::replay::hall::SKYLIGHT_EMISSION,
-        ),
-    ];
-    // The BikeErg hall: a colour map multiplies the base colour, thus a
-    // material with its map at High and Ultra is darker than the same
-    // material without it at Low and Medium. A Qt colour cannot be more than
-    // 1, thus the textured tiers cannot take the albedo of the others.
-    // Instead, at a tier without the map, the colour is multiplied by the
-    // mean colour of the map of Ultra. Thus each tier has the same mean
-    // albedo.
-    // The same for the roughness: at a tier without the roughness map of
-    // Ultra, the roughness is multiplied by the mean of that map.
-    let ultra_textures: serde_json::Map<String, Value> = if stem.starts_with("rowplay-venue-bike-")
-    {
-        let path = assets.join("venues").join("rowplay-venue-bike-ultra.json");
-        println!("cargo::rerun-if-changed={}", path.display());
-        let text = std::fs::read_to_string(&path)
-            .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-        let ultra: Value = serde_json::from_str(&text).expect("the Ultra contract is JSON");
-        ultra["materials"]
-            .as_object()
-            .expect("materials")
-            .iter()
-            .filter(|(_, spec)| spec["textures"].is_object())
-            .map(|(name, spec)| (name.clone(), spec["textures"].clone()))
-            .collect()
-    } else {
-        serde_json::Map::new()
-    };
     for (name, spec) in contract["materials"].as_object().expect("materials") {
-        // The path of a set map of Ultra that this tier does not bind.
-        let ultra_only = |slot: &str| {
-            ultra_textures
-                .get(name)
-                .map(|textures| &textures[slot])
-                .filter(|map| map["kind"] == "set" && spec["textures"][slot].is_null())
-                .and_then(|map| map["path"].as_str())
-                .and_then(|path| path.strip_prefix("/replay-assets/"))
-                .map(|path| assets.join(path))
-        };
-        let map_mean = ultra_only("map").map(|path| mean_colour(&path));
-        let roughness_mean = ultra_only("roughnessMap").map(|path| mean_channel(&path));
         let colour = |which: &str| {
             let hex = spec["color"][which].as_str().expect("a colour");
-            let scale = [0, 1, 2].map(|channel| {
-                tint_scales.get(name).copied().unwrap_or(1.0)
-                    * map_mean.map_or(1.0, |mean| mean[channel])
-            });
-            if scale == [1.0; 3] {
-                return hex.to_owned();
+            match tint_scales.get(name) {
+                Some(scale) => srgb_hex((1..7).step_by(2).map(|at| {
+                    let channel = u8::from_str_radix(&hex[at..at + 2], 16).expect("a hex colour");
+                    linear(f64::from(channel) / 255.0) * scale
+                })),
+                None => hex.to_owned(),
             }
-            srgb_hex((0..3).map(|channel| {
-                let at = 1 + 2 * channel;
-                let value = u8::from_str_radix(&hex[at..at + 2], 16).expect("a hex colour");
-                linear(f64::from(value) / 255.0) * scale[channel]
-            }))
         };
-        // Four decimals, the precision of the values that the scene set.
-        let rounded = |value: f64| (value * 1e4).round() / 1e4;
         let mut material = venue_qml::VenueMaterial {
             light: colour("light"),
             dark: colour("dark"),
             vertex_colors: spec["vertexColors"] == true,
-            roughness: roughness_mean
-                .map(|mean| rounded(spec["roughness"].as_f64().expect("a roughness") * mean)),
-            emission: emissions
-                .iter()
-                .find(|(source, _)| source == name)
-                .map(|(_, emission)| rounded(*emission)),
             ..venue_qml::VenueMaterial::default()
         };
         let textures = spec["textures"].as_object().cloned().unwrap_or_default();
@@ -842,35 +744,6 @@ fn style_venue(
     let styled = venue_qml::style_venue(&qml, &facts, venue_runtime::venue_offset_y)
         .unwrap_or_else(|error| panic!("venue {stem}: {error}"));
     std::fs::write(generated, styled).expect("write venue component");
-}
-
-/// Returns the mean of the first channel of a data image (a roughness map),
-/// as Qt reads it: without an sRGB decode.
-fn mean_channel(path: &Path) -> f64 {
-    println!("cargo::rerun-if-changed={}", path.display());
-    let image = image::open(path)
-        .unwrap_or_else(|error| panic!("decode {}: {error}", path.display()))
-        .to_rgb8();
-    let sum: f64 = image
-        .pixels()
-        .map(|pixel| f64::from(pixel.0[0]) / 255.0)
-        .sum();
-    sum / f64::from(image.width() * image.height())
-}
-
-/// Returns the mean linear colour of an sRGB image.
-fn mean_colour(path: &Path) -> [f64; 3] {
-    println!("cargo::rerun-if-changed={}", path.display());
-    let image = image::open(path)
-        .unwrap_or_else(|error| panic!("decode {}: {error}", path.display()))
-        .to_rgb8();
-    let mut sum = [0.0; 3];
-    for pixel in image.pixels() {
-        for (total, channel) in sum.iter_mut().zip(pixel.0) {
-            *total += linear(f64::from(channel) / 255.0);
-        }
-    }
-    sum.map(|total| total / f64::from(image.width() * image.height()))
 }
 
 /// Converts an sRGB channel to linear light.
@@ -1046,11 +919,6 @@ fn bind_outfit_regions(qml: &mut String, root: &str, material_of: &[(&str, Strin
     }
 }
 
-/// The material of the glow panel of a lamp of the BikeErg hall.
-const HALL_LAMP: &str = "environment:bike:hangar-light-glow";
-/// The material of the skylights of the BikeErg hall.
-const HALL_SKYLIGHT: &str = "environment:bike:skylight-material";
-
 /// Returns the number of nodes of a balsam component below its root: its
 /// `Node` and `Model` objects.
 fn count_venue_nodes(component: &Path) -> usize {
@@ -1061,152 +929,6 @@ fn count_venue_nodes(component: &Path) -> usize {
         .filter(|line| matches!(line.trim(), "Node {" | "Model {"))
         .count();
     nodes.checked_sub(1).expect("a balsam component has a root")
-}
-
-/// The names of the light sources of the BikeErg hall
-/// (`rowplay_viewmodel::replay::hall::EMITTER_NODES`).
-const HALL_EMITTERS: [&str; 3] = rowplay_viewmodel::replay::hall::EMITTER_NODES;
-
-/// One `Model` of a balsam component: its first line, its last line and
-/// the kind of light source (an index of `HALL_EMITTERS`).
-struct EmitterBlock {
-    first: usize,
-    last: usize,
-    kind: usize,
-}
-
-/// Returns the `Model` blocks of the light sources in the lines of a
-/// balsam component.
-#[must_use]
-fn emitter_blocks(lines: &[&str]) -> Vec<EmitterBlock> {
-    let mut blocks = Vec::new();
-    let mut at = 0;
-    while at < lines.len() {
-        let line = lines[at];
-        if line.trim() != "Model {" {
-            at += 1;
-            continue;
-        }
-        let close = format!("{}}}", &line[..line.len() - line.trim_start().len()]);
-        let last = (at..lines.len())
-            .find(|&index| lines[index] == close)
-            .expect("a Model block has an end");
-        let kind = lines[at..last].iter().find_map(|inner| {
-            let name = inner.trim().strip_prefix("objectName: \"")?;
-            let name = name.strip_suffix('"')?;
-            HALL_EMITTERS.iter().position(|prefix| {
-                name.strip_prefix(prefix)
-                    .is_some_and(|rest| rest.parse::<u32>().is_ok())
-            })
-        });
-        if let Some(kind) = kind {
-            blocks.push(EmitterBlock {
-                first: at,
-                last,
-                kind,
-            });
-        }
-        at = last + 1;
-    }
-    blocks
-}
-
-/// Gives a Medium or High BikeErg venue the lamps and the skylights of
-/// Ultra, in place of its own (ADR 0016).
-///
-/// The bake has fewer lamps and skylights at Medium and High, at different
-/// positions. Thus the light of the hall probe was different at each tier.
-/// The function replaces the `Model` blocks of the light sources in the
-/// balsam component of the tier with those of Ultra. Each block keeps the
-/// mesh file of the tier, which must be the mesh of Ultra byte for byte.
-/// The vendored files do not change.
-fn use_ultra_emitters(tier_dir: &Path, component: &str, ultra: &Path) {
-    let read = |path: &Path| {
-        std::fs::read_to_string(path)
-            .unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
-    };
-    let source_of = |lines: &[&str], block: &EmitterBlock| -> (usize, String) {
-        let at = (block.first..block.last)
-            .find(|&index| lines[index].trim_start().starts_with("source: \""))
-            .expect("a Model has a source");
-        let file = lines[at]
-            .trim()
-            .trim_start_matches("source: \"")
-            .trim_end_matches('"');
-        (at, file.to_owned())
-    };
-    let ultra_dir = ultra.parent().expect("the Ultra pack directory");
-    let ultra_text = read(ultra);
-    let ultra_lines: Vec<&str> = ultra_text.lines().collect();
-    let ultra_blocks = emitter_blocks(&ultra_lines);
-    let tier_path = tier_dir.join(component);
-    let tier_text = read(&tier_path);
-    let tier_lines: Vec<&str> = tier_text.lines().collect();
-    let tier_blocks = emitter_blocks(&tier_lines);
-
-    // For each kind: the place of the first block of the tier and its mesh.
-    let mut places = Vec::new();
-    for (kind, prefix) in HALL_EMITTERS.iter().enumerate() {
-        let own = tier_blocks
-            .iter()
-            .find(|block| block.kind == kind)
-            .unwrap_or_else(|| panic!("{component} has no {prefix}"));
-        let (_, mesh) = source_of(&tier_lines, own);
-        let indent = tier_lines[own.first].len() - tier_lines[own.first].trim_start().len();
-        places.push((own.first, mesh, indent));
-    }
-    let mut out: Vec<String> = Vec::new();
-    for (at, line) in tier_lines.iter().enumerate() {
-        if let Some(kind) = places.iter().position(|(first, _, _)| *first == at) {
-            let (_, mesh, indent) = &places[kind];
-            for block in ultra_blocks.iter().filter(|block| block.kind == kind) {
-                let (source_at, ultra_mesh) = source_of(&ultra_lines, block);
-                assert!(
-                    std::fs::read(tier_dir.join(mesh)).expect("the mesh of the tier")
-                        == std::fs::read(ultra_dir.join(&ultra_mesh)).expect("the mesh of Ultra"),
-                    "{component}: the mesh of {} is not that of Ultra",
-                    HALL_EMITTERS[kind]
-                );
-                let ultra_indent =
-                    ultra_lines[block.first].len() - ultra_lines[block.first].trim_start().len();
-                for (index, line) in ultra_lines
-                    .iter()
-                    .enumerate()
-                    .take(block.last + 1)
-                    .skip(block.first)
-                {
-                    let text = &line[ultra_indent..];
-                    let pad = " ".repeat(*indent);
-                    if index == source_at {
-                        let inner = text.len() - text.trim_start().len();
-                        out.push(format!("{pad}{}source: \"{mesh}\"", " ".repeat(inner)));
-                    } else {
-                        out.push(format!("{pad}{text}"));
-                    }
-                }
-            }
-        }
-        if tier_blocks
-            .iter()
-            .any(|block| (block.first..=block.last).contains(&at))
-        {
-            continue;
-        }
-        out.push((*line).to_owned());
-    }
-    let count = |kind: usize| {
-        ultra_blocks
-            .iter()
-            .filter(|block| block.kind == kind)
-            .count()
-    };
-    assert_eq!(
-        [count(0), count(1), count(2)],
-        [14, 14, 4],
-        "the light sources of the Ultra BikeErg venue"
-    );
-    std::fs::write(&tier_path, out.join("\n") + "\n")
-        .unwrap_or_else(|error| panic!("write {}: {error}", tier_path.display()));
 }
 
 /// Writes `receivesReflections` and `castsReflections` into each `Model` of
@@ -1838,43 +1560,53 @@ fn build_course_meshes(
     }
 }
 
-/// Makes the BikeErg course layer (`BikeCourse.qml`). The module
-/// `rowplay_viewmodel::replay::velodrome` makes the track mesh of each tier
-/// and the lane dash in one GLB, and the lane dash table of each tier. The
-/// tier resolver gives the ring segments and the dash count of each tier.
-fn build_bike_course(
+/// Makes the BikeErg velodrome (`BikeCourse.qml`) from
+/// `authored/velodrome.glb` (`tools/blender/export_velodrome.py`, ADR 0029).
+fn build_velodrome(
     balsam: &Path,
-    tables: &Tables,
+    assets: &Path,
     module_root: &Path,
     qrc_entries: &mut Vec<String>,
 ) {
     use rowplay_viewmodel::replay::velodrome;
 
-    let mut names = COURSE_TIERS
-        .map(|(tier, _)| format!("bike-track-{tier}"))
-        .to_vec();
-    let meshes: Vec<(&str, u16)> = names
+    let glb = assets.join("authored").join("velodrome.glb");
+    println!("cargo::rerun-if-changed={}", glb.display());
+    println!(
+        "cargo::rerun-if-changed={}",
+        assets
+            .join("authored")
+            .join("velodrome-line.json")
+            .display()
+    );
+    let bytes =
+        std::fs::read(&glb).unwrap_or_else(|error| panic!("read {}: {error}", glb.display()));
+    velodrome::validate(&bytes).unwrap_or_else(|error| {
+        panic!(
+            "authored/velodrome.glb fails its contract: {error}; \
+             re-export it with `cargo xtask blender velodrome`"
+        )
+    });
+    // The route and the probe box of the hall come from the line, which
+    // the viewmodel compiles in: it must be the line of this GLB.
+    velodrome::check_line(&bytes).unwrap_or_else(|error| {
+        panic!(
+            "authored/velodrome-line.json does not match authored/velodrome.glb: \
+             {error}; re-export both with `cargo xtask blender velodrome`"
+        )
+    });
+    let names: Vec<String> = velodrome::MESHES
         .iter()
-        .zip(COURSE_TIERS)
-        .map(|(name, (_, quality))| (name.as_str(), quality.budgets().course_ring_segment_count))
+        .map(|name| format!("{}{name}", velodrome::PREFIX))
         .collect();
-    let bytes = velodrome::track_glb(&meshes);
-    names.push("dash".to_owned());
     build_course_meshes(
         balsam,
         module_root,
-        "bike-course",
+        "velodrome",
         &bytes,
         &names,
         qrc_entries,
     );
-    for (tier, quality) in COURSE_TIERS {
-        tables.convert_generated(
-            &format!("bike-dashes-{tier}"),
-            &velodrome::dash_table(quality.budgets().track_dash_count),
-            qrc_entries,
-        );
-    }
 }
 
 /// Makes the SkiErg course layer (`SkiCourse.qml`). The module
@@ -2083,22 +1815,15 @@ struct DressingPack {
     stem: &'static str,
     /// The part of `cargo xtask blender` that exports it.
     part: &'static str,
-    /// Whether the pack stands in the BikeErg hall. Its models then receive
-    /// the light of the hall probe and are in its cube (`receivesReflections`
-    /// and `castsReflections`, ADR 0016), as the venue nodes that they
-    /// replaced were (`set_model_reflections` on `VenueBike*`). The RowErg
-    /// and the SkiErg have no probe, and their packs set neither property.
-    hall_probe: bool,
 }
 
-const DRESSING_PACKS: [DressingPack; 3] = [
+const DRESSING_PACKS: [DressingPack; 2] = [
     DressingPack {
         glb: "rowing-dressing.glb",
         prefix: rowplay_viewmodel::replay::dressing::DRESSING_PREFIX,
         scene: "DressingScene",
         stem: "dressing",
         part: "dressing",
-        hall_probe: false,
     },
     DressingPack {
         glb: "ski-dressing.glb",
@@ -2106,30 +1831,19 @@ const DRESSING_PACKS: [DressingPack; 3] = [
         scene: "SkiDressingScene",
         stem: "ski-dressing",
         part: "ski-dressing",
-        hall_probe: false,
-    },
-    DressingPack {
-        glb: "bike-dressing.glb",
-        prefix: rowplay_viewmodel::replay::dressing::BIKE_DRESSING_PREFIX,
-        scene: "BikeDressingScene",
-        stem: "bike-dressing",
-        part: "bike-dressing",
-        hall_probe: true,
     },
 ];
 
 /// Builds the scene of a dressing pack (`DressingScene.qml` from
 /// `authored/rowing-dressing.glb` and `tools/blender/export_dressing.py`,
 /// `SkiDressingScene.qml` from `authored/ski-dressing.glb` and
-/// `tools/blender/export_ski_dressing.py`, `BikeDressingScene.qml` from
-/// `authored/bike-dressing.glb` and `tools/blender/export_bike_dressing.py`).
+/// `tools/blender/export_ski_dressing.py`).
 ///
 /// balsam converts the GLB only for its meshes. `validate_dressing` reads
 /// the material classes of each mesh, one for each primitive. The scene
 /// requires a material for each class that the pack uses. A structure
 /// is one Model with the shadow roles of its node. A furniture variant is
-/// one instanced Model with a table in tier order. In the BikeErg hall,
-/// each Model also receives the hall probe and is in its cube.
+/// one instanced Model with a table in tier order.
 fn build_dressing(
     pack: &DressingPack,
     balsam: &Path,
@@ -2145,7 +1859,6 @@ fn build_dressing(
         scene,
         stem,
         part,
-        hall_probe,
     } = *pack;
     let glb = assets.join("authored").join(glb_name);
     println!("cargo::rerun-if-changed={}", glb.display());
@@ -2188,13 +1901,6 @@ fn build_dressing(
             .collect::<Vec<_>>()
             .join(", ")
     };
-    // The reflection roles of the hall (ADR 0016). Qt's defaults are
-    // `false` and `true`; the venue components write both.
-    let reflections = if hall_probe {
-        "        receivesReflections: true\n        castsReflections: true\n"
-    } else {
-        ""
-    };
 
     let mut qml = format!(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n\
@@ -2218,7 +1924,7 @@ fn build_dressing(
         writeln!(
             qml,
             "    Model {{\n        objectName: \"{prefix}{}\"\n        source: \"{stem}/meshes/{}\"\n\
-             \x20       materials: [{}]\n        castsShadows: {}\n        receivesShadows: {}\n{reflections}    }}",
+             \x20       materials: [{}]\n        castsShadows: {}\n        receivesShadows: {}\n    }}",
             structure.name,
             balsam_mesh_file(&format!("{prefix}{}", structure.name)),
             materials(&structure.classes),
@@ -2236,7 +1942,7 @@ fn build_dressing(
             qml,
             "    Model {{\n        id: furniture{index}\n        objectName: \"{prefix}{}\"\n\
              \x20       source: \"{stem}/meshes/{}\"\n        materials: [{}]\n\
-             \x20       castsShadows: false\n        receivesShadows: false\n{reflections}\
+             \x20       castsShadows: false\n        receivesShadows: false\n\
              \x20       readonly property var tierCounts: [{}]\n\
              \x20       visible: furniture{index}.tierCounts[dressing.tierIndex] > 0\n\
              \x20       instancing: FileInstancing {{\n\
@@ -2297,23 +2003,6 @@ fn main() {
     build_replay_balsam(&manifest_dir, &out_dir, &rcc);
     build_replay_asset_meta(&manifest_dir, &out_dir);
     build_environments_resource(&manifest_dir, &rcc, &out_dir);
-    write_plank_mean(&manifest_dir, &out_dir);
-}
-
-/// Writes the mean linear colour of the plank colour map of the BikeErg
-/// track (`BikeCourse.qml`) and the mean of its roughness map as a Rust
-/// constant. The tiers without the maps paint the track with its colour and
-/// roughness times these means, thus each tier has the same mean albedo and
-/// roughness.
-fn write_plank_mean(manifest_dir: &Path, out_dir: &Path) {
-    let set = manifest_dir.join("../../assets/replay/environments/brown-planks-03");
-    let [r, g, b] = mean_colour(&set.join("brown-planks-03-diffuse-512.jpg"));
-    let roughness = mean_channel(&set.join("brown-planks-03-roughness-512.jpg"));
-    std::fs::write(
-        out_dir.join("replay_plank_mean.rs"),
-        format!("([{r:?}, {g:?}, {b:?}], {roughness:?})\n"),
-    )
-    .expect("write replay_plank_mean.rs");
 }
 
 /// Bundles the venue textures as a binary resource at
@@ -2372,8 +2061,8 @@ fn build_environments_resource(manifest_dir: &Path, rcc: &Path, out_dir: &Path) 
         }
     }
     assert!(
-        entries.len() >= 18 + 2,
-        "expected the 18 environment maps plus the procedural PNGs, found {}",
+        entries.len() >= 12 + 2,
+        "expected the 12 environment maps plus the procedural PNGs, found {}",
         entries.len()
     );
     let qrc = out_dir.join("rowplay_environments.qrc");

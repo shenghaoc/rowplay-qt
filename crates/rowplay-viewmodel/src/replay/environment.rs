@@ -252,8 +252,9 @@ fn validate_card_pack(bytes: &[u8], prefix: &str, variants: &[&str]) -> Result<C
     })
 }
 
-/// Validates a pack that has one flat node and one mesh for each name.
-fn validate_pack(
+/// Validates a pack that has one flat node and one mesh for each name, and
+/// the vertex `attributes` in each primitive.
+pub(crate) fn validate_pack(
     bytes: &[u8],
     prefix: &str,
     parts: &[&str],

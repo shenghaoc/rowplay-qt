@@ -306,8 +306,26 @@ pub struct TrackPalette {
     pub red: &'static str,
     /// Stayers' line and lane dashes.
     pub blue: &'static str,
-    /// Finish band, 200 m line and outside trim.
+    /// Finish band and 200 m line.
     pub white: &'static str,
+    /// The level safety zone inside the blue band.
+    pub safety: &'static str,
+    /// The floor of the infield.
+    pub infield: &'static str,
+    /// The wall at the top of the track and the barrier.
+    pub wall: &'static str,
+    /// The seats of the bowl.
+    pub seats: &'static str,
+    /// The concrete of the bowl: the tiers, the steps and the concourse.
+    pub concrete: &'static str,
+    /// The walls and the roof of the hall, seen from inside.
+    pub shell: &'static str,
+    /// The roof trusses, the catwalk and the rails.
+    pub steel: &'static str,
+    /// The cases of the scoreboards and the doors.
+    pub cases: &'static str,
+    /// The lenses of the floodlights.
+    pub lamp: &'static str,
 }
 
 const TRACK_LIGHT: TrackPalette = TrackPalette {
@@ -317,6 +335,15 @@ const TRACK_LIGHT: TrackPalette = TrackPalette {
     red: "#c63f38",
     blue: "#2f7298",
     white: "#f4f2eb",
+    safety: "#c3ccd1",
+    infield: "#4f6470",
+    wall: "#eef0ee",
+    seats: "#2f6f96",
+    concrete: "#b4b6b1",
+    shell: "#d5dadd",
+    steel: "#78838b",
+    cases: "#1f2429",
+    lamp: "#fffbea",
 };
 
 const TRACK_DARK: TrackPalette = TrackPalette {
@@ -326,6 +353,15 @@ const TRACK_DARK: TrackPalette = TrackPalette {
     red: "#e9685e",
     blue: "#5fa4c4",
     white: "#dfe7e8",
+    safety: "#4f5a62",
+    infield: "#2b3f4c",
+    wall: "#8f989e",
+    seats: "#244a62",
+    concrete: "#5d646a",
+    shell: "#262d34",
+    steel: "#4b555d",
+    cases: "#14181c",
+    lamp: "#fff2d0",
 };
 
 /// Light paint of the BikeErg track.

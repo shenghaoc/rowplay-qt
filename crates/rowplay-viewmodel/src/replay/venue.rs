@@ -119,12 +119,6 @@ pub struct VenuePackage {
     pub bounds: ([f64; 3], [f64; 3]),
     /// The number of meshes in the document.
     pub mesh_count: u64,
-    /// The box of a hall in world space, `(min, max)` in metres, or `None`
-    /// for a venue with no walls. It is centred on the track. Its half width
-    /// is the largest horizontal distance of the wall bays from the centre,
-    /// and it goes from the base of the walls to the roof shell. It is the
-    /// box of the BikeErg hall probe.
-    pub hall_box: Option<([f64; 3], [f64; 3])>,
 }
 
 /// Reads and validates one venue `.glb` against its contract JSON.
@@ -296,7 +290,6 @@ pub fn validate_venue(glb_bytes: &[u8], contract_json: &str) -> Result<VenuePack
         hidden: contract.hidden,
         bounds,
         mesh_count,
-        hall_box: hall_box(&glb.document),
     })
 }
 
@@ -358,81 +351,4 @@ fn position_bounds(glb: &glb::Glb, nodes: &[String]) -> Result<([f64; 3], [f64; 
         });
     }
     Ok((min, max))
-}
-
-/// The name of the wall bays and of the roof shell of a hall.
-const HALL_WALL: &str = ":arena-wall-bay-";
-const HALL_ROOF: &str = ":roof-shell";
-
-/// A column-major 4x4 matrix, as glTF gives it.
-type Matrix = [[f64; 4]; 4];
-
-fn multiply(a: &Matrix, b: &Matrix) -> Matrix {
-    let mut out = [[0.0; 4]; 4];
-    for (column, out_column) in out.iter_mut().enumerate() {
-        for (row, value) in out_column.iter_mut().enumerate() {
-            *value = (0..4).map(|k| a[k][row] * b[column][k]).sum();
-        }
-    }
-    out
-}
-
-/// Returns [`VenuePackage::hall_box`].
-fn hall_box(document: &gltf::Document) -> Option<([f64; 3], [f64; 3])> {
-    // The world-space box of each mesh node whose name contains `part`.
-    fn visit(node: &gltf::Node, parent: &Matrix, part: &str, bounds: &mut ([f64; 3], [f64; 3])) {
-        let local = node
-            .transform()
-            .matrix()
-            .map(|column| column.map(f64::from));
-        let world = multiply(parent, &local);
-        if let Some(mesh) = node
-            .mesh()
-            .filter(|_| node.name().is_some_and(|name| name.contains(part)))
-        {
-            for primitive in mesh.primitives() {
-                let corners = primitive.bounding_box();
-                for corner in 0..8 {
-                    let point = [0, 1, 2].map(|axis| {
-                        f64::from(if corner >> axis & 1 == 0 {
-                            corners.min[axis]
-                        } else {
-                            corners.max[axis]
-                        })
-                    });
-                    for axis in 0..3 {
-                        let value =
-                            world[3][axis] + (0..3).map(|k| world[k][axis] * point[k]).sum::<f64>();
-                        bounds.0[axis] = bounds.0[axis].min(value);
-                        bounds.1[axis] = bounds.1[axis].max(value);
-                    }
-                }
-            }
-        }
-        for child in node.children() {
-            visit(&child, &world, part, bounds);
-        }
-    }
-    let extent = |part: &str| {
-        let identity = [
-            [1.0, 0.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0, 0.0],
-            [0.0, 0.0, 1.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-        ];
-        let mut bounds = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
-        for scene in document.scenes() {
-            for node in scene.nodes() {
-                visit(&node, &identity, part, &mut bounds);
-            }
-        }
-        bounds.0[0].is_finite().then_some(bounds)
-    };
-    let walls = extent(HALL_WALL)?;
-    let roof = extent(HALL_ROOF)?;
-    let half = [walls.0[0], walls.1[0], walls.0[2], walls.1[2]]
-        .into_iter()
-        .map(f64::abs)
-        .fold(0.0, f64::max);
-    Some(([-half, walls.0[1], -half], [half, roof.1[1], half]))
 }

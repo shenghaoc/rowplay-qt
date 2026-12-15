@@ -62,8 +62,6 @@ rowplay-viewmodel.workspace = true
 serde_json.workspace = true
 # The variant tables of the sports and the outfit regions.
 strum.workspace = true
-# The mean albedo of the colour maps of the BikeErg hall.
-image = { workspace = true, features = ["jpeg"] }
 
 # The second pin of the CXX ABI: cxx-gen 0.7.N for cxx 1.0.N. No code uses
 # the crate. `cfg(false)` makes it only a limit on the resolver (Cargo's

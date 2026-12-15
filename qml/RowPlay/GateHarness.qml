@@ -774,10 +774,9 @@ Item {
         for (let i = 0; i < tiers.length; ++i) Replay.setQualityIndex(tiers[i])
     }
 
-    // A scheme change on the rower, which has no venue, then the first show
-    // of the bike venue: the generated SkiErg materials must have the colour
-    // of the new scheme (their `baseColor` is bound to it, build.rs). It
-    // starts on the SkiErg and ends on the bike in the scheme of before.
+    // A scheme change on the rower, then a load of the bike. Neither has a
+    // venue, and the SkiErg materials must have the new scheme. It starts on
+    // the walked SkiErg and ends on the bike in the scheme of before.
     function gateVenueSchemeChange() {
         Replay.loadWorkout(1001)
         Replay.setSchemeDark(!Theme.dark)
@@ -1363,15 +1362,22 @@ Item {
                 break
             case 55: Replay.loadWorkout(1003); break     // skierg demo workout
             case 56: harness.grabSettledScene("replay-ski"); break
-            // The SkiErg and the bike walk their venues at each tier, for the draw
-            // inventory.
+            // The SkiErg walks its venue at each tier, for the draw inventory.
+            // The bike has no venue: its cycle only shows each tier.
             case 57: harness.cycleVenueTiers(); harness.gateVenueSchemeChange(); break // to the bike
             case 58:
                 console.log("gate reflections bike: " + harness.ui.replayScene.gateReflectionReport())
                 harness.grabSettledScene("replay-bike")
                 break
             // The ghost: workout 1002 as the rival of the rower (1001).
-            case 59: harness.cycleVenueTiers(); Replay.loadWorkout(1001); Replay.loadGhost(1002); break
+            case 59:
+                // First the velodrome ghost framing, from the lap gaps of
+                // the demo race (1004 against 1016). The bike is still up.
+                Replay.loadGhost(1016)
+                console.log("gate velodrome camera:", Replay.gateVelodromeCamera())
+                Replay.loadGhost(-1)
+                harness.cycleVenueTiers(); Replay.loadWorkout(1001); Replay.loadGhost(1002)
+                break
             case 60: harness.grabSettledScene("replay-ghost"); break
             case 61: {
                 // The verdict of the completed race names the rival session by

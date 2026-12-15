@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The course loop and the sport motion profiles.
 //!
-//! The live athlete moves on a circle of 1 km: `a = metres / 1000 · 2π`,
-//! position `(r·sin a, 0, r·cos a)`, unit tangent `(cos a, −sin a)`. The rig
-//! yaws to the tangent. The row rig turns π more, because the rower faces
-//! the stern.
+//! The RowErg and the SkiErg athletes move on a circle of 1 km:
+//! `a = metres / 1000 · 2π`, position `(r·sin a, 0, r·cos a)`, unit tangent
+//! `(cos a, −sin a)`. The BikeErg riders ride the 250 m velodrome
+//! ([`super::velodrome`]): the live rider on the measuring line, the ghost on
+//! the stayers' line, up and down the banking. The rig yaws to the tangent.
+//! The row rig turns π more, because the rower faces the stern.
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::motion_graph::ReplayMotionGraph;
+
+use super::velodrome;
 
 pub(crate) const COURSE_LOOP_METERS: f64 = 1000.0;
 /// Radius of the live lane in metres.
@@ -48,11 +52,33 @@ pub fn profile(sport: Sport) -> SportProfile {
     }
 }
 
-/// The position and the direction of the rig root on the loop.
+/// The lane of a participant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lane {
+    /// The athlete of the workout.
+    Live,
+    /// The comparison.
+    Ghost,
+}
+
+impl Lane {
+    /// The radius of the lane on the loop, in metres.
+    #[must_use]
+    pub fn radius(self) -> f64 {
+        match self {
+            Lane::Live => LIVE_LOOP_RADIUS,
+            Lane::Ghost => GHOST_LOOP_RADIUS,
+        }
+    }
+}
+
+/// The position and the direction of the rig root on the course.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
     /// World x in metres.
     pub x: f64,
+    /// World y in metres: the height of the surface under the rig.
+    pub y: f64,
     /// World z in metres.
     pub z: f64,
     /// Unit tangent x (direction of increasing distance).
@@ -61,12 +87,40 @@ pub struct Placement {
     pub tz: f64,
     /// Rig yaw about +Y in radians (`atan2(tx, tz)`, plus π for the shell).
     pub yaw: f64,
+    /// The banking under the rig in radians: the rig leans by it about its
+    /// direction of travel, into the bend. Only the velodrome is banked.
+    pub bank: f64,
 }
 
-/// Puts the rig root `metres` along the loop of `radius`.
-/// A non-finite distance gives the start line.
+/// Puts the rig root `metres` along the course in `lane`. A non-finite
+/// distance gives the start line.
 #[must_use]
-pub fn place(sport: Sport, metres: f64, radius: f64) -> Placement {
+pub fn place(sport: Sport, metres: f64, lane: Lane) -> Placement {
+    let metres = if metres.is_finite() { metres } else { 0.0 };
+    if sport == Sport::Bike {
+        let ruling = match lane {
+            Lane::Live => velodrome::LIVE_RULING,
+            Lane::Ghost => velodrome::GHOST_RULING,
+        };
+        let point = velodrome::point(metres, ruling);
+        let [tx, tz] = point.tangent;
+        return Placement {
+            x: point.position[0],
+            y: point.position[1],
+            z: point.position[2],
+            tx,
+            tz,
+            yaw: tx.atan2(tz),
+            bank: point.bank,
+        };
+    }
+    place_on_loop(sport, metres, lane.radius())
+}
+
+/// Puts the rig root `metres` along the loop of `radius`. A non-finite
+/// distance gives the start line.
+#[must_use]
+pub fn place_on_loop(sport: Sport, metres: f64, radius: f64) -> Placement {
     let metres = if metres.is_finite() { metres } else { 0.0 };
     let a = metres / COURSE_LOOP_METERS * std::f64::consts::TAU;
     let (sin, cos) = a.sin_cos();
@@ -78,10 +132,12 @@ pub fn place(sport: Sport, metres: f64, radius: f64) -> Placement {
     }
     Placement {
         x: radius * sin,
+        y: 0.0,
         z: radius * cos,
         tx,
         tz,
         yaw,
+        bank: 0.0,
     }
 }
 
@@ -202,31 +258,46 @@ mod tests {
 
     #[test]
     fn a_kilometre_is_one_lap_and_the_tangent_follows_the_circle() {
-        let start = place(Sport::Skierg, 0.0, LIVE_LOOP_RADIUS);
+        let start = place(Sport::Skierg, 0.0, Lane::Live);
         assert!((start.x).abs() < 1e-12 && (start.z - 30.0).abs() < 1e-12);
         assert!((start.tx - 1.0).abs() < 1e-12 && start.tz.abs() < 1e-12);
         assert!((start.yaw - FRAC_PI_2).abs() < 1e-12);
-        let quarter = place(Sport::Skierg, 250.0, LIVE_LOOP_RADIUS);
+        let quarter = place(Sport::Skierg, 250.0, Lane::Live);
         assert!((quarter.x - 30.0).abs() < 1e-9 && quarter.z.abs() < 1e-9);
         assert!(quarter.tx.abs() < 1e-9 && (quarter.tz + 1.0).abs() < 1e-9);
-        let lap = place(Sport::Skierg, 1000.0, LIVE_LOOP_RADIUS);
+        let lap = place(Sport::Skierg, 1000.0, Lane::Live);
         assert!((lap.x - start.x).abs() < 1e-9 && (lap.z - start.z).abs() < 1e-9);
         for metres in [0.0, 137.5, 600.0, 999.9] {
-            let p = place(Sport::Bike, metres, LIVE_LOOP_RADIUS);
+            let p = place(Sport::Rower, metres, Lane::Live);
             assert!((p.tx * p.tx + p.tz * p.tz - 1.0).abs() < 1e-12);
             assert!((p.x * p.x + p.z * p.z - 900.0).abs() < 1e-9);
         }
     }
 
     #[test]
+    fn the_bike_rides_the_velodrome_and_the_ghost_rides_outside() {
+        for metres in [0.0, 62.5, 137.5, 600.0, 999.9] {
+            let live = place(Sport::Bike, metres, Lane::Live);
+            let ghost = place(Sport::Bike, metres, Lane::Ghost);
+            assert!((live.tx * live.tx + live.tz * live.tz - 1.0).abs() < 1e-9);
+            assert!(live.x.hypot(live.z) < ghost.x.hypot(ghost.z));
+            assert!(ghost.y > live.y && live.bank > 0.0);
+        }
+        // Four laps of the velodrome in a kilometre.
+        let start = place(Sport::Bike, 0.0, Lane::Live);
+        let four = place(Sport::Bike, 1000.0, Lane::Live);
+        assert!((start.x - four.x).abs() < 1e-9 && (start.z - four.z).abs() < 1e-9);
+    }
+
+    #[test]
     fn the_row_shell_travels_bow_first() {
-        let ski = place(Sport::Skierg, 100.0, LIVE_LOOP_RADIUS);
-        let row = place(Sport::Rower, 100.0, LIVE_LOOP_RADIUS);
+        let ski = place(Sport::Skierg, 100.0, Lane::Live);
+        let row = place(Sport::Rower, 100.0, Lane::Live);
         assert!(((row.yaw - ski.yaw) - PI).abs() < 1e-12);
         assert_eq!((row.x, row.z), (ski.x, ski.z));
         assert_eq!(
-            place(Sport::Rower, f64::NAN, 30.0),
-            place(Sport::Rower, 0.0, 30.0)
+            place(Sport::Rower, f64::NAN, Lane::Live),
+            place(Sport::Rower, 0.0, Lane::Live)
         );
     }
 

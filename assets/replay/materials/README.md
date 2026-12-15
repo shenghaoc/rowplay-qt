@@ -36,6 +36,7 @@ edge.
 
 | Directory | Source | Page | Resolution | Tile | Surface |
 | --- | --- | --- | --- | --- | --- |
+| `concrete_floor_painted` | Poly Haven Concrete Floor Painted | <https://polyhaven.com/a/concrete_floor_painted> | 512 px, the mip tail of 1K | 3.0 m | The velodrome infield, from Medium up (`BikeCourse.qml`) |
 | `grass004` | ambientCG Grass004 | <https://ambientcg.com/a/Grass004> | 1K (1,024 px) | 1.4 m | The rowing banks and the island lawn, from Medium up (`RowingLandMaterial.qml`) |
 | `leather037` | ambientCG Leather037 | <https://ambientcg.com/a/Leather037> | 512 px, from the 1K archive | 0.03 m and 0.05 m | The bar tape and the saddle of the bicycle, from Medium up (`ReplayScene.qml`). No colour map |
 | `rubber004` | ambientCG Rubber004 | <https://ambientcg.com/a/Rubber004> | 512 px, from the 1K archive | 0.04 m | The tyres of the bicycle, from Medium up (`ReplayScene.qml`). No colour map |
@@ -48,8 +49,10 @@ the roughness and the ambient occlusion keep their size. The task packs
 them as the table above gives, makes the mip levels with a box filter
 (the colour in linear light, the normal with a new length of 1), and
 encodes the blocks. The displacement map and the DirectX normal map are not
-used.
+used. An ambientCG set comes from one archive; a Poly Haven set comes from
+the pinned map files, and its `arm` map is the ORM layout.
 
-The mean of the Grass004 colour map in linear light is
-(0.1269, 0.1612, 0.0343). `map-surface.frag` divides the map by it, thus the
-map gives the detail and the mesh keeps the colour of the scheme.
+The mean of a colour map in linear light, which the task prints:
+Grass004 (0.1269, 0.1612, 0.0343) and Concrete Floor Painted
+(0.0924, 0.0754, 0.0533). `map-surface.frag` divides the map by it, thus
+the map gives the detail and the mesh keeps the colour of the scheme.

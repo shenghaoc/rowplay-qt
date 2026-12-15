@@ -18,51 +18,6 @@ use rowplay_fixtures::sha256_hex;
 )]
 const EXPECTED: &[(&str, u64, &str)] = &[
     (
-        "environments/brown-planks-03/brown-planks-03-diffuse-512.jpg",
-        98228,
-        "3b53a63afb2a1ce6ee1fa45e6c7bab5b0241cb5f03f267e8c223b3e7694b66c2",
-    ),
-    (
-        "environments/brown-planks-03/brown-planks-03-normal-gl-512.jpg",
-        40437,
-        "6ef4b139a08ef9f0bf75e84c0182176d5866fa2e4364c0ba5685b45e16834f37",
-    ),
-    (
-        "environments/brown-planks-03/brown-planks-03-roughness-512.jpg",
-        46319,
-        "edc3f1996678a5d3ba5a306180ff6b4a0d0364b9cbdcf4e2ef0362cafbf0e3ee",
-    ),
-    (
-        "environments/brushed-concrete-2/brushed-concrete-2-diffuse-512.jpg",
-        61922,
-        "e0552acd803f63c2e055aac8c096f5a1dddc4668cd3008017bcdc0f46a2e173f",
-    ),
-    (
-        "environments/brushed-concrete-2/brushed-concrete-2-normal-gl-512.jpg",
-        68254,
-        "18a8e69e29c18478b07ac00cdb4ceada80f3be3a5fdfd4a0b3b05824ba2fd7b4",
-    ),
-    (
-        "environments/brushed-concrete-2/brushed-concrete-2-roughness-512.jpg",
-        41777,
-        "500e543fa6bf4a14a43233352ff6273b326ab63f0e49b5d0af14edb729e43f55",
-    ),
-    (
-        "environments/concrete-floor-painted/concrete-floor-painted-diffuse-512.jpg",
-        113161,
-        "19c89793bd4a07d5f233799a0a372da2faa58b9ecf50d47220e762ba9101dd1e",
-    ),
-    (
-        "environments/concrete-floor-painted/concrete-floor-painted-normal-gl-512.jpg",
-        73925,
-        "20253d5ec67097b4ee522afd787e926396add5c55a2565bc40fe3917ccecb66a",
-    ),
-    (
-        "environments/concrete-floor-painted/concrete-floor-painted-roughness-512.jpg",
-        114214,
-        "0ba04433f0a61569d4e1d19eef1e947364ad43280b92ebb0e4c7bf5cd98cc613",
-    ),
-    (
         "environments/rock-01/rock-01-diffuse-512.jpg",
         120693,
         "1ee06fb1752c9eab2b21d7e89e7912efd5981b923e72a6e30f5ce4c3e3bc5898",
@@ -76,6 +31,21 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "environments/rock-01/rock-01-roughness-512.jpg",
         99142,
         "511ba59e965cdc61ee16d30cfc5b5e19cec2e99986945cc48cad0e14767766d0",
+    ),
+    (
+        "materials/concrete_floor_painted/concrete_floor_painted-color-512.ktx",
+        174880,
+        "110f3028ae00ea89e4cd79dd0a11ad3b88fc806fb085b220f42ba54585534607",
+    ),
+    (
+        "materials/concrete_floor_painted/concrete_floor_painted-normal-512.ktx",
+        349656,
+        "20a76f66ceff79862edd5333b0ffdfd0ba596c92f089e1ee04fadc7c6bfd28c8",
+    ),
+    (
+        "materials/concrete_floor_painted/concrete_floor_painted-orm-512.ktx",
+        174880,
+        "7bf2a962ef425542ef5e7c6b0ae450b1f0d19cb39b1134a6c782e16d524130b7",
     ),
     (
         "materials/grass004/grass004-color-1k.ktx",
@@ -146,46 +116,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "venues/procedural/snow-groomed-64.png",
         3044,
         "3aac39a5ee7135b57f587a530d4168d566f716581b71ed9e0dcf81d5c827d067",
-    ),
-    (
-        "venues/rowplay-venue-bike-high.glb",
-        930828,
-        "db8e26514aa30face925648dede8512c651287e995298b24f1411ebb9de3c387",
-    ),
-    (
-        "venues/rowplay-venue-bike-high.json",
-        14795,
-        "7229b6ab54026af485fad54b69a2911f35e2419553cdbdf082143d45f8dd2179",
-    ),
-    (
-        "venues/rowplay-venue-bike-low.glb",
-        39292,
-        "e7da2ad56abcea4aab69b566d1be837b599098d4dcfb27fd6036e50314bfdc72",
-    ),
-    (
-        "venues/rowplay-venue-bike-low.json",
-        6544,
-        "8c6c611003bb964adbc7c15208cb7df18b1070f8bfcf2112f2cdf4e2ae6d3675",
-    ),
-    (
-        "venues/rowplay-venue-bike-medium.glb",
-        408956,
-        "9913191a1d2ee909c579312aef6c47564dfb5c262815438128e801c152cf4a5b",
-    ),
-    (
-        "venues/rowplay-venue-bike-medium.json",
-        9372,
-        "5ad78157c245ff0bcc8603354c7e0fb5c74b3ae98f5b6e3093da967aa74f6de4",
-    ),
-    (
-        "venues/rowplay-venue-bike-ultra.glb",
-        1097624,
-        "83569da5332c4b3c2dbb0d8bf9a3b1f1d44dfb3aa08514f4f31172b573f2be24",
-    ),
-    (
-        "venues/rowplay-venue-bike-ultra.json",
-        17809,
-        "5852a0b70df0559f6b6ae655639b91d0156c66d394758d52712392284e9e9118",
     ),
     (
         "venues/rowplay-venue-skierg-high.glb",
@@ -275,8 +205,6 @@ fn assets_dir() -> PathBuf {
 
 const AUTHORED: &[&str] = &[
     "authored/MANIFEST.json",
-    "authored/bike-dressing.blend",
-    "authored/bike-dressing.glb",
     "authored/bike.blend",
     "authored/bike.glb",
     "authored/buoy.glb",
@@ -326,12 +254,15 @@ const AUTHORED: &[&str] = &[
     "authored/ski-equipment.blend",
     "authored/ski-pole.glb",
     "authored/sources/rowplay-human-base-male-v1.4.1.blend",
+    "authored/velodrome-line.json",
+    "authored/velodrome.blend",
+    "authored/velodrome.glb",
     "authored/water-normal.png",
 ];
 
 /// The plain-Git budget of the authored pack (ADR 0011, ADR 0016). The
 /// triangle limit of the complete athlete (75,000) is independent of it.
-const AUTHORED_PACK_BUDGET: u64 = 20 * 1024 * 1024;
+const AUTHORED_PACK_BUDGET: u64 = 24 * 1024 * 1024;
 
 #[test]
 fn authored_assets_match_manifest_and_budgets() {
@@ -1129,52 +1060,6 @@ fn the_ski_dressing_matches_its_source_and_budgets() {
     }
 }
 
-/// `tools/blender/export_bike_dressing.py` exports the BikeErg structures
-/// from the committed `.blend`. This test compares the manifest with the
-/// source, the triangle counts of the GLB, the budgets (docs/assets.md) and
-/// the track that the exporter examined.
-#[test]
-fn the_bike_dressing_matches_its_source_and_budgets() {
-    use rowplay_viewmodel::replay::dressing::{BIKE_DRESSING_PREFIX, validate_dressing};
-    use rowplay_viewmodel::replay::velodrome::{INSIDE_EDGE, OUTSIDE_EDGE};
-    let dir = assets_dir().join("authored");
-    let manifest: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
-    let dressing = &manifest["bikeDressing"];
-    assert_eq!(dressing["source"].as_str(), Some("bike-dressing.blend"));
-    let blend = std::fs::read(dir.join("bike-dressing.blend")).unwrap();
-    assert_eq!(
-        dressing["sourceSha256"].as_str(),
-        Some(sha256_hex(&blend).as_str()),
-        "bike-dressing.blend changed without a re-export (cargo xtask blender bike-dressing)"
-    );
-    assert_eq!(dressing["track"]["innerR"].as_f64(), Some(INSIDE_EDGE));
-    assert_eq!(dressing["track"]["outerR"].as_f64(), Some(OUTSIDE_EDGE));
-    let budget = &dressing["budget"];
-    assert_eq!(budget["structure"].as_u64(), Some(800));
-    assert_eq!(budget["structures"].as_u64(), Some(2_000));
-
-    let recount = validate_dressing(
-        &std::fs::read(dir.join("bike-dressing.glb")).unwrap(),
-        BIKE_DRESSING_PREFIX,
-    )
-    .expect("the bike dressing GLB honours its contract");
-    assert!(recount.variants.is_empty(), "the BikeErg has no furniture");
-    let triangles = dressing["triangles"].as_object().unwrap();
-    assert_eq!(triangles.len(), recount.structures.len());
-    for mesh in &recount.structures {
-        assert_eq!(
-            triangles[&mesh.name].as_u64(),
-            Some(mesh.triangles),
-            "{}: the manifest's triangle count is not the GLB's",
-            mesh.name
-        );
-        assert!(mesh.triangles <= 800, "{}", mesh.name);
-    }
-    let total: u64 = recount.structures.iter().map(|s| s.triangles).sum();
-    assert!(total <= 2_000);
-}
-
 /// The tile of the water normal is the tile that the scene repeats.
 /// `RowingWater.qml` draws a plane of 6000 m and repeats the texture
 /// `scaleU` times.
@@ -1471,4 +1356,28 @@ fn icon_assets_match_their_pins_and_nothing_else_is_present() {
          ASSET_PROVENANCE.md, or delete them"
     );
     assert_eq!(present.len(), ICON_EXPECTED.len(), "icon inventory drift");
+}
+
+/// The velodrome record of the manifest: the source has not changed since
+/// the export, and the meshes keep to the budget (docs/assets.md).
+#[test]
+fn the_velodrome_export_matches_its_source() {
+    let dir = assets_dir().join("authored");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
+    let velodrome = &manifest["velodrome"];
+    assert_eq!(velodrome["source"].as_str(), Some("velodrome.blend"));
+    let blend = std::fs::read(dir.join("velodrome.blend")).unwrap();
+    assert_eq!(
+        velodrome["sourceSha256"].as_str(),
+        Some(sha256_hex(&blend).as_str()),
+        "velodrome.blend changed without a re-export (cargo xtask blender velodrome)"
+    );
+    let total: u64 = velodrome["triangles"]
+        .as_object()
+        .unwrap()
+        .values()
+        .map(|count| count.as_u64().unwrap())
+        .sum();
+    assert!(total <= 60_000, "the velodrome has {total} triangles");
 }

@@ -5,14 +5,6 @@
   "buoyInstances": 256,
   "textureMax": 512,
   "files": {
-    "bike-dressing.blend": {
-      "bytes": 105615,
-      "sha256": "d0e0dd316dcc7e5aa777341551e1462b76c21e1ed135343b306dd7b984ddc173"
-    },
-    "bike-dressing.glb": {
-      "bytes": 90428,
-      "sha256": "73770eee97beae56c57fee1eca9f6e8306456e538d2ebb08c13feeaded367db8"
-    },
     "bike.blend": {
       "bytes": 170898,
       "sha256": "5584b85bfc090c309bcd39ecc6d2038f7f91b39e77ccbd3c9513c2e7e3f5e3ab"
@@ -208,6 +200,18 @@
     "sources/rowplay-human-base-male-v1.4.1.blend": {
       "bytes": 2246454,
       "sha256": "1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457"
+    },
+    "velodrome-line.json": {
+      "bytes": 40661,
+      "sha256": "1c261ae465609c301da51594de74eddf5ad9cfc21187026584eb3758c39338dd"
+    },
+    "velodrome.blend": {
+      "bytes": 1199654,
+      "sha256": "e8b79780668f4ce7df8dfb096b88b8400b85c42b17da15fd960142fbe2b54004"
+    },
+    "velodrome.glb": {
+      "bytes": 3694564,
+      "sha256": "3258e73a388bae318cab4bfed3d4a7bf755349eafb11c0c2a6e1da2ed20ad029"
     },
     "water-normal.png": {
       "bytes": 297417,
@@ -825,26 +829,6 @@
       "snowEdge": 34.2
     }
   },
-  "bikeDressing": {
-    "source": "bike-dressing.blend",
-    "sourceSha256": "d0e0dd316dcc7e5aa777341551e1462b76c21e1ed135343b306dd7b984ddc173",
-    "blender": "5.2.1 LTS",
-    "triangles": {
-      "stands-east": 240,
-      "stands-west": 174,
-      "finish-gantry": 104,
-      "scoreboard": 56,
-      "roof-trusses": 588
-    },
-    "budget": {
-      "structure": 800,
-      "structures": 2000
-    },
-    "track": {
-      "innerR": 22,
-      "outerR": 34
-    }
-  },
   "bike": {
     "blender": "5.3.0",
     "triangles": {
@@ -872,5 +856,22 @@
       "total": 10452
     },
     "budget": 16000
+  },
+  "velodrome": {
+    "blender": "5.3.0",
+    "source": "velodrome.blend",
+    "sourceSha256": "e8b79780668f4ce7df8dfb096b88b8400b85c42b17da15fd960142fbe2b54004",
+    "triangles": {
+      "velodrome:track": 4920,
+      "velodrome:infield": 1264,
+      "velodrome:wall": 3320,
+      "velodrome:tiers": 15892,
+      "velodrome:seats": 10872,
+      "velodrome:shell": 1537,
+      "velodrome:steel": 15892,
+      "velodrome:cases": 166,
+      "velodrome:lamps": 324
+    },
+    "columns": 493
   }
 }

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The chase camera, with the ghost-comparison framing. The close-up uses
+//! The chase camera, with the ghost-comparison framing. The BikeErg frames
+//! the pair only while the ghost is close along the lap
+//! ([`GHOST_FRAME_ENGAGE`]), and it fits the pair in the vertical FOV as
+//! well ([`BIKE_PAIR_BOX`]). The close-up uses
 //! `closeup_camera_view`. Rust does the mathematics in `tick`, and QML only
 //! assigns the results. [`mirror_view`] is the second camera of the rowing
 //! water. The damping uses [`rowplay_core::replay::motion::damp_factor`],
@@ -20,7 +23,8 @@ pub struct ChaseRig {
     pub height: f64,
     /// Distance of the aim point ahead of the focus.
     pub ahead: f64,
-    /// Lateral offset along the radial direction of the loop.
+    /// Lateral offset to the outside of the course (the right of the
+    /// direction of travel). The BikeErg camera takes it to the inside.
     pub lateral: f64,
     /// Aim height.
     pub aim_y: f64,
@@ -44,12 +48,17 @@ pub fn rig(sport: Sport) -> ChaseRig {
             lateral: 1.86,
             aim_y: 1.14,
         },
+        // The velodrome rig is not the web's (3.12 m back, aim 0.58 m
+        // ahead): that framing looks down at the rider, and on a banked
+        // 250 m track the picture is timber only. This rig is farther back
+        // and aims down the track, thus the track ahead and the hall are
+        // in the picture.
         Sport::Bike => ChaseRig {
-            back: 3.12,
-            height: 1.96,
-            ahead: 0.58,
-            lateral: 1.92,
-            aim_y: 0.92,
+            back: 5.4,
+            height: 2.0,
+            ahead: 5.0,
+            lateral: 1.4,
+            aim_y: 1.0,
         },
     }
 }
@@ -85,6 +94,22 @@ pub(crate) const COMPARISON_FILL: f64 = 0.9;
 pub(crate) const COMPARISON_HEIGHT_RATE: f64 = 0.16;
 /// Maximum added height from [`COMPARISON_HEIGHT_RATE`].
 pub(crate) const COMPARISON_HEIGHT_CAP: f64 = 2.5;
+/// The corners of a BikeErg rig that the pair framing keeps in the
+/// vertical FOV: (metres ahead of the root, metres above the track). The
+/// wheels of `bike.glb` touch the track 0.76 m behind and 0.88 m ahead of
+/// the root, and the box goes up over the head of the rider.
+pub(crate) const BIKE_PAIR_BOX: [(f64, f64); 4] =
+    [(-0.8, 0.0), (0.9, 0.0), (-0.8, 1.6), (0.9, 1.6)];
+/// The farthest that the vertical fit of the BikeErg pair moves the camera
+/// back from the horizontal fit, in metres.
+const BIKE_PAIR_FIT_REACH: f64 = 40.0;
+/// The BikeErg frames the pair when the ghost comes within this gap along
+/// the lap, in metres.
+pub const GHOST_FRAME_ENGAGE: f64 = 20.0;
+/// The BikeErg follows the rider alone when the ghost passes this gap
+/// along the lap, in metres. The band between the two gaps keeps the
+/// camera from pumping when the gap crosses one value and back.
+pub const GHOST_FRAME_RELEASE: f64 = 30.0;
 
 /// The camera inputs of one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -110,8 +135,13 @@ pub struct CameraInput {
     pub reduce_motion: bool,
     /// Ghost position `(x, z)` in the frame of the focus, if a ghost is
     /// present. The camera then frames the midpoint of the pair and moves
-    /// back until the pair is in the horizontal FOV.
+    /// back until the pair is in the horizontal FOV. The BikeErg camera
+    /// also moves back until the pair is in the vertical FOV.
     pub ghost_placement: Option<(f64, f64)>,
+    /// The distance between the live athlete and the ghost along the
+    /// course, the shorter way around the lap, in metres. Infinity without
+    /// a ghost. Only the BikeErg camera reads it ([`GHOST_FRAME_ENGAGE`]).
+    pub ghost_gap: f64,
 }
 
 /// The camera state. Pass the state of the previous frame.
@@ -129,6 +159,10 @@ pub struct CameraState {
     pub initialised: bool,
     /// The last layout mode. A change makes the camera snap.
     pub layout_mode: u8,
+    /// `true` while the camera frames the pair. On the BikeErg the flag
+    /// holds the framing through the band between [`GHOST_FRAME_ENGAGE`]
+    /// and [`GHOST_FRAME_RELEASE`].
+    pub framing_ghost: bool,
 }
 
 impl CameraState {
@@ -142,6 +176,7 @@ impl CameraState {
             smoothed_speed: 0.0,
             initialised: false,
             layout_mode: 0,
+            framing_ghost: false,
         }
     }
 }
@@ -187,7 +222,23 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     let rig = rig(sport);
     let narrow = input.aspect < NARROW_ASPECT;
     let rower = sport == Sport::Rower;
-    let ghost = input.ghost_placement;
+    // On the 250 m velodrome the camera frames the pair only while the
+    // ghost is close along the lap. A ghost on the far side would put the
+    // midpoint of the pair in the infield, and the comparison pullback
+    // would shrink the riders to a few pixels. The engage and release gaps
+    // differ, thus the framing does not pump when the gap wanders about
+    // one value.
+    let ghost = match input.ghost_placement {
+        Some(at) if sport == Sport::Bike => {
+            let hold = if prev.framing_ghost {
+                GHOST_FRAME_RELEASE
+            } else {
+                GHOST_FRAME_ENGAGE
+            };
+            (input.ghost_gap <= hold).then_some(at)
+        }
+        other => other,
+    };
     let ghost_pullback = if ghost.is_some() { GHOST_PULLBACK } else { 0.0 };
     let narrow_scale = if rower {
         if ghost.is_some() {
@@ -214,7 +265,11 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     } else {
         rig.height + if narrow { 0.3 } else { 0.0 }
     };
-    let lateral = rig.lateral
+    // On the velodrome the banking rises to the outside, thus the camera
+    // keeps to the inside of the rider, above the blue band.
+    let side = if sport == Sport::Bike { -1.0 } else { 1.0 };
+    let lateral = side
+        * rig.lateral
         * if narrow && sport == Sport::Skierg {
             0.68
         } else {
@@ -229,7 +284,8 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     };
     // With a ghost, the back increases until the pair and its margin fill
     // `COMPARISON_FILL` of the horizontal half-tangent. This is correct up
-    // to the largest chord of the 1 km loop.
+    // to the largest chord of the 1 km loop. On the velodrome the gate
+    // above holds the chord to the release gap.
     let vertical_half_fov = fov.to_radians() * 0.5;
     let horizontal_half_fov = (vertical_half_fov.tan() * input.aspect.max(0.01)).atan();
     let comparison_margin = if rower {
@@ -250,14 +306,38 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
 
     let tangent_len = input.tangent_x.hypot(input.tangent_z).max(1e-6);
     let (tx, tz) = (input.tangent_x / tangent_len, input.tangent_z / tangent_len);
-    let focus_radius = focus_x.hypot(focus_z).max(1e-6);
-    let (rx, rz) = (focus_x / focus_radius, focus_z / focus_radius);
-    let chase = DVec3::new(
-        focus_x - tx * back + rx * lateral,
-        height,
-        focus_z - tz * back + rz * lateral,
-    );
+    // The outside of the course: the radial direction of the loop, and the
+    // right of the direction of travel on the velodrome, which is not a
+    // circle.
+    let (rx, rz) = if sport == Sport::Bike {
+        (-tz, tx)
+    } else {
+        let focus_radius = focus_x.hypot(focus_z).max(1e-6);
+        (focus_x / focus_radius, focus_z / focus_radius)
+    };
+    let eye = |distance: f64| {
+        DVec3::new(
+            focus_x - tx * distance + rx * lateral,
+            height,
+            focus_z - tz * distance + rz * lateral,
+        )
+    };
     let look_at = DVec3::new(focus_x + tx * ahead, rig.aim_y, focus_z + tz * ahead);
+    // The BikeErg rig aims down the track, thus on a wide viewport the
+    // horizontal fit can put the nearer rider below the picture. The
+    // camera then also moves back until both rigs are in the vertical FOV.
+    let back = match ghost {
+        Some((gx, gz)) if sport == Sport::Bike => fit_bike_pair(
+            back,
+            vertical_half_fov.tan(),
+            [DVec3::new(fx, 0.0, fz), DVec3::new(gx, 0.0, gz)],
+            DVec3::new(tx, 0.0, tz),
+            eye,
+            look_at,
+        ),
+        _ => back,
+    };
+    let chase = eye(back);
 
     let layout_mode =
         u8::from(narrow) | (u8::from(input.reduce_motion) << 1) | (u8::from(ghost.is_some()) << 2);
@@ -270,6 +350,7 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
         smoothed_speed: smoothed,
         initialised: true,
         layout_mode,
+        framing_ghost: ghost.is_some(),
     };
     if !prev.initialised || (input.playing && input.reduce_motion) {
         // First frame, or reduced motion during playback: no lag.
@@ -303,6 +384,54 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
         next.fov = base;
     }
     next
+}
+
+/// Returns the least back distance, from `back` up, at which every corner
+/// of [`BIKE_PAIR_BOX`] on both `roots` is within `COMPARISON_FILL` of the
+/// vertical half-tangent. `along` is the direction of travel, and `eye`
+/// gives the camera position for a back distance; the camera looks at
+/// `aim`. The roots are on the track of the live rider: the ghost rides
+/// higher up the banking, which lifts it in the picture. A corner that the
+/// camera sees below its aim goes up in the picture as the camera moves
+/// back, thus a bisection finds the distance.
+fn fit_bike_pair(
+    back: f64,
+    half_tangent: f64,
+    roots: [DVec3; 2],
+    along: DVec3,
+    eye: impl Fn(f64) -> DVec3,
+    aim: DVec3,
+) -> f64 {
+    let fits = |distance: f64| {
+        let camera = eye(distance);
+        let forward = (aim - camera).normalize();
+        let right = forward.cross(DVec3::Y).normalize();
+        let up = right.cross(forward);
+        roots.iter().all(|&root| {
+            BIKE_PAIR_BOX.iter().all(|&(ahead, rise)| {
+                let to = root + along * ahead + DVec3::Y * rise - camera;
+                let depth = to.dot(forward);
+                depth > CLIP_NEAR && to.dot(up).abs() <= depth * half_tangent * COMPARISON_FILL
+            })
+        })
+    };
+    if fits(back) {
+        return back;
+    }
+    // `far` is always a distance that fits.
+    let (mut near, mut far) = (back, back + BIKE_PAIR_FIT_REACH);
+    if !fits(far) {
+        return far;
+    }
+    for _ in 0..40 {
+        let middle = f64::midpoint(near, far);
+        if fits(middle) {
+            far = middle;
+        } else {
+            near = middle;
+        }
+    }
+    far
 }
 
 /// Near clip plane of the scene camera in metres (`ReplayScene.qml`).
@@ -414,6 +543,7 @@ mod tests {
             aspect: 1.5,
             reduce_motion: false,
             ghost_placement: None,
+            ghost_gap: f64::INFINITY,
         }
     }
 
@@ -465,7 +595,9 @@ mod tests {
         // The focus moves 2 m ahead and the camera follows exponentially.
         let mut moved = input(true, 0.1, 0.5);
         moved.focus_x = 2.0;
-        let target_x = 2.0 - 3.12 + 2.0 / 2.0_f64.hypot(30.0) * 1.92;
+        // The BikeErg lateral is across the direction of travel (+x), thus
+        // it adds nothing on x.
+        let target_x = 2.0 - rig(Sport::Bike).back;
         let before = state.position[0];
         state = chase(Sport::Bike, moved, state);
         let smoothed = 5.0 * damp_factor(3.0, 0.1);
@@ -478,8 +610,8 @@ mod tests {
         );
         assert!(state.position[0] > before && state.position[0] < target_x);
         // The aim rate is lower than the position rate.
-        let aim_before = 0.58;
-        let aim_target = 2.58;
+        let aim_before = rig(Sport::Bike).ahead;
+        let aim_target = 2.0 + aim_before;
         assert!(state.aim[0] > aim_before && state.aim[0] < aim_target);
         let position_progress = (state.position[0] - before) / (target_x - before);
         let aim_progress = (state.aim[0] - aim_before) / (aim_target - aim_before);
@@ -551,7 +683,6 @@ mod tests {
         for needle in [
             "rower: { back: 4.05, height: 1.78, ahead: 0.88, lateral: 2.16, aimY: 0.84 }",
             "skierg: { back: 3.15, height: 2.3, ahead: 0.9, lateral: 1.86, aimY: 1.14 }",
-            "bike: { back: 3.12, height: 1.96, ahead: 0.58, lateral: 1.92, aimY: 0.92 }",
             "const speedFollow = Math.min(18, this.smoothedSpeed * 0.55);",
             "const positionRate = 8 + speedFollow;",
             "const aimRate = 6 + speedFollow * 0.65;",
@@ -589,16 +720,16 @@ mod tests {
         // BikeErg, aspect 1.5, ghost 6 m ahead along +x.
         let mut inp = input(true, 0.016, 0.0);
         inp.ghost_placement = Some((6.0, 30.0));
+        inp.ghost_gap = 6.0;
         let state = chase(Sport::Bike, inp, CameraState::new(Sport::Bike));
         let rig_bike = rig(Sport::Bike);
         // The midpoint (3, 30), not the live focus, sets the position. The
-        // radial is approximately (0.0995, 0.9950), thus the lateral adds
-        // 0.191 on x and 1.910 on z.
+        // BikeErg camera is on the inside of the direction of travel (+x):
+        // the lateral is -1.92 on z.
         let mid_x: f64 = 3.0;
         let mid_z: f64 = 30.0;
-        let radial_len = mid_x.hypot(mid_z);
-        let expected_lateral_x = mid_x / radial_len * rig_bike.lateral;
-        let expected_lateral_z = mid_z / radial_len * rig_bike.lateral;
+        let expected_lateral_x = 0.0;
+        let expected_lateral_z = -rig_bike.lateral;
         let base_back = rig_bike.back + GHOST_PULLBACK;
         // The back is the base back minimum.
         let back = mid_x - state.position[0] + expected_lateral_x;
@@ -610,7 +741,7 @@ mod tests {
             "{}",
             state.position[1]
         );
-        // The camera is on the +z side of the midpoint.
+        // The camera is on the -z side of the midpoint, inside the lap.
         assert!(
             (state.position[2] - (mid_z + expected_lateral_z - back * 0.0)).abs() < 1e-3,
             "{} vs mid+lateral_z={}",
@@ -657,12 +788,14 @@ mod tests {
     #[test]
     fn a_wide_pair_forces_comparison_pullback_from_the_horizontal_fov() {
         // A 200 m gap between live and ghost must keep the pair in view.
+        // The SkiErg loop frames the pair at any distance: the velodrome
+        // gate is the BikeErg's alone.
         let mut inp = input(true, 0.016, 0.0);
         inp.focus_x = -100.0;
         inp.aspect = 1.5;
         inp.ghost_placement = Some((100.0, 30.0));
-        let state = chase(Sport::Bike, inp, CameraState::new(Sport::Bike));
-        let rig_bike = rig(Sport::Bike);
+        let state = chase(Sport::Skierg, inp, CameraState::new(Sport::Skierg));
+        let rig_ski = rig(Sport::Skierg);
         // At fov 42° and aspect 1.5, the horizontal half-tangent is
         // tan(atan(tan(21°)·1.5)) = 0.575. The necessary back is
         // (100 + 1.1) / (0.575·0.9) = 195.4 m, approximately.
@@ -670,12 +803,12 @@ mod tests {
         let horiz_half = (vertical_half.tan() * 1.5).atan();
         let expected_required =
             (200.0f64 * 0.5 + COMPARISON_MARGIN_SPRINT) / (horiz_half.tan() * COMPARISON_FILL);
-        let expected_base = rig_bike.back + GHOST_PULLBACK;
+        let expected_base = rig_ski.back + GHOST_PULLBACK;
         let expected_back = expected_required.max(expected_base);
         // The height is at the 2.5 limit (200 * 0.16 = 32).
         let mid_x: f64 = 0.0;
         let mid_z: f64 = 30.0;
-        let lateral = rig_bike.lateral;
+        let lateral = rig_ski.lateral;
         let radial_len = mid_x.hypot(mid_z);
         let lateral_x = mid_x / radial_len * lateral;
         assert!(
@@ -685,11 +818,116 @@ mod tests {
             mid_x - expected_back + lateral_x,
         );
         assert!(
-            (state.position[1] - (rig_bike.height + COMPARISON_HEIGHT_CAP)).abs() < 1e-9,
+            (state.position[1] - (rig_ski.height + COMPARISON_HEIGHT_CAP)).abs() < 1e-9,
             "height {} did not cap at {}",
             state.position[1],
-            rig_bike.height + COMPARISON_HEIGHT_CAP
+            rig_ski.height + COMPARISON_HEIGHT_CAP
         );
+        assert!(state.framing_ghost);
+    }
+
+    #[test]
+    fn a_far_ghost_on_the_velodrome_leaves_the_camera_on_the_rider() {
+        // The ghost on the opposite straight: 125 m along the lap. The
+        // camera follows the rider alone, with no midpoint, no pullback
+        // and no added height.
+        let mut inp = input(true, 0.016, 0.0);
+        inp.ghost_placement = Some((40.0, -30.0));
+        inp.ghost_gap = 125.0;
+        let state = chase(Sport::Bike, inp, CameraState::new(Sport::Bike));
+        let rig_bike = rig(Sport::Bike);
+        assert!(!state.framing_ghost);
+        // Focus (0, 30), tangent +x; the BikeErg lateral is to the inside
+        // (-z here).
+        assert!((state.position[0] + rig_bike.back).abs() < 1e-9);
+        assert!((state.position[1] - rig_bike.height).abs() < 1e-9);
+        assert!((state.position[2] - (30.0 - rig_bike.lateral)).abs() < 1e-9);
+        assert!((state.aim[0] - rig_bike.ahead).abs() < 1e-9);
+        assert!((state.aim[2] - 30.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_velodrome_framing_holds_through_the_hysteresis_band() {
+        let mut inp = input(true, 0.016, 0.0);
+        inp.ghost_placement = Some((10.0, 30.0));
+        inp.ghost_gap = 10.0;
+        let mut state = chase(Sport::Bike, inp, CameraState::new(Sport::Bike));
+        assert!(state.framing_ghost, "engaged below the engage gap");
+        // In the band between the two gaps: the framing holds.
+        inp.ghost_gap = (GHOST_FRAME_ENGAGE + GHOST_FRAME_RELEASE) * 0.5;
+        state = chase(Sport::Bike, inp, state);
+        assert!(state.framing_ghost, "held through the band");
+        // Past the release gap: the rider alone.
+        inp.ghost_gap = GHOST_FRAME_RELEASE + 0.1;
+        state = chase(Sport::Bike, inp, state);
+        assert!(!state.framing_ghost, "released past the release gap");
+        // Back in the band: not framed again until the engage gap.
+        inp.ghost_gap = (GHOST_FRAME_ENGAGE + GHOST_FRAME_RELEASE) * 0.5;
+        state = chase(Sport::Bike, inp, state);
+        assert!(!state.framing_ghost, "the band does not re-engage");
+        inp.ghost_gap = GHOST_FRAME_ENGAGE;
+        state = chase(Sport::Bike, inp, state);
+        assert!(state.framing_ghost, "re-engaged at the engage gap");
+    }
+
+    #[test]
+    fn the_velodrome_pair_keeps_both_riders_in_the_picture() {
+        use super::super::course::{Lane, place};
+        // Asserts that every corner of the two rigs is in the picture, and
+        // returns the lowest corner in normalised device coordinates.
+        let lowest = |aspect: f64, lap: f64, gap: f64| {
+            let live = place(Sport::Bike, lap, Lane::Live);
+            let ghost = place(Sport::Bike, lap + gap, Lane::Ghost);
+            let mut inp = input(false, 0.0, 0.0);
+            inp.focus_x = live.x;
+            inp.focus_z = live.z;
+            inp.tangent_x = live.tx;
+            inp.tangent_z = live.tz;
+            inp.aspect = aspect;
+            inp.ghost_placement = Some((ghost.x, ghost.z));
+            inp.ghost_gap = f64::abs(gap);
+            let state = chase(Sport::Bike, inp, CameraState::new(Sport::Bike));
+            assert!(state.framing_ghost);
+            // The backend lifts the chase view with the live rig.
+            let eye = state.position + DVec3::new(0.0, live.y, 0.0);
+            let forward = (state.aim - state.position).normalize();
+            let right = forward.cross(DVec3::Y).normalize();
+            let up = right.cross(forward);
+            let half = (state.fov.to_radians() * 0.5).tan();
+            let mut lowest = f64::INFINITY;
+            for rig in [live, ghost] {
+                for (ahead, rise) in BIKE_PAIR_BOX {
+                    let corner =
+                        DVec3::new(rig.x + rig.tx * ahead, rig.y + rise, rig.z + rig.tz * ahead);
+                    let to = corner - eye;
+                    let depth = to.dot(forward);
+                    let (x, y) = (
+                        to.dot(right) / (depth * half * aspect),
+                        to.dot(up) / (depth * half),
+                    );
+                    assert!(
+                        depth > CLIP_NEAR && x.abs() <= 1.0 && y.abs() <= 1.0,
+                        "aspect {aspect}, lap {lap}, gap {gap}: ({x:.2}, {y:.2})"
+                    );
+                    lowest = lowest.min(y);
+                }
+            }
+            lowest
+        };
+        // The paused comparison at 250 m and 258 m on a viewport of aspect
+        // 2: the horizontal fit alone puts the wheels of the live rider
+        // below the picture. The camera moves back until they are at the
+        // edge of the fill, and no farther.
+        assert!((lowest(2.0, 250.0, 8.0) + COMPARISON_FILL).abs() < 1e-6);
+        // The ghost ahead and behind within the engage gap, on the
+        // straights and on the bends, on narrow and wide viewports.
+        for aspect in [1.0, 1.5, 16.0 / 9.0, 2.0, 2.4] {
+            for lap in [0.0, 40.0, 62.5, 100.0, 125.0, 165.0, 187.5, 230.0] {
+                for gap in [-20.0, -8.0, -2.0, 2.0, 8.0, 14.0, 20.0] {
+                    lowest(aspect, lap, gap);
+                }
+            }
+        }
     }
 
     /// Returns the clip-space coordinates of a world point through a

@@ -37,6 +37,42 @@
       "sha256": "d8933e73c3b983892209bb143ca4bc13a48e4d55720ab12f6e6a303c96c84a31"
     },
     {
+      "id": "polyhaven-concrete-floor-painted-diff-1k",
+      "site": "polyhaven.com",
+      "asset": "concrete_floor_painted",
+      "page": "https://polyhaven.com/a/concrete_floor_painted",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_painted/concrete_floor_painted_diff_1k.jpg",
+      "file": "concrete_floor_painted_diff_1k.jpg",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 665654,
+      "sha256": "f99ff99ed191e924d3bcbf4f345bb9973467ae18dceddee34bc013f01702c358"
+    },
+    {
+      "id": "polyhaven-concrete-floor-painted-nor-gl-1k",
+      "site": "polyhaven.com",
+      "asset": "concrete_floor_painted",
+      "page": "https://polyhaven.com/a/concrete_floor_painted",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_painted/concrete_floor_painted_nor_gl_1k.jpg",
+      "file": "concrete_floor_painted_nor_gl_1k.jpg",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 855350,
+      "sha256": "b32425acf0b2aefca1c6bf7eed08d988f5c27a21eb75bd26ab1fd2b64903d4c6"
+    },
+    {
+      "id": "polyhaven-concrete-floor-painted-arm-1k",
+      "site": "polyhaven.com",
+      "asset": "concrete_floor_painted",
+      "page": "https://polyhaven.com/a/concrete_floor_painted",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_painted/concrete_floor_painted_arm_1k.jpg",
+      "file": "concrete_floor_painted_arm_1k.jpg",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 274177,
+      "sha256": "6dc9558e4ed1aa90e114d5972ce7f67720ecf70d22384ecfa78f75165da7233d"
+    },
+    {
       "id": "ambientcg-snow005-1k",
       "site": "ambientcg.com",
       "asset": "Snow005",

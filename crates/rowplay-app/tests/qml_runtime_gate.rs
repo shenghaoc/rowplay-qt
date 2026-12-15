@@ -29,7 +29,7 @@ mod common;
 #[path = "../src/macos_app_menu.rs"]
 mod macos_app_menu;
 
-const FORBIDDEN_PATTERNS: [&str; 10] = [
+const FORBIDDEN_PATTERNS: [&str; 12] = [
     "TypeError",
     // The wake of the rower found no hull Model (`WaterEffects.qml`).
     "replay water: no hull",
@@ -47,6 +47,10 @@ const FORBIDDEN_PATTERNS: [&str; 10] = [
     // A `FileInstancing` cannot open its table. Logged only where Quick 3D
     // renders.
     "QQuick3DFileInstancing::getInstanceBuffer",
+    // A CustomMaterial whose shader does not compile draws nothing. Logged
+    // only where Quick 3D renders.
+    "Failed to compile fragment shader",
+    "Failed to compile vertex shader",
 ];
 
 /// The line that `ReplayScene.qml` logs one time about Qt Quick 3D. Quick 3D
@@ -1989,7 +1993,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     let expected_textures: [(&str, [usize; 4]); 3] = [
         ("row", [0, 0, 0, 0]),
         ("ski", [0, 0, 1, 1]),
-        ("bike", [0, 0, 3, 3]),
+        ("bike", [0, 0, 0, 0]),
     ];
     for (sport, counts) in expected_textures {
         for (tier, expected_count) in ["low", "medium", "high", "ultra"].into_iter().zip(counts) {
@@ -2023,24 +2027,6 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         .join("assets")
         .join("replay")
         .join("venues");
-    // The light sources of a BikeErg tier's GLB.
-    let hall_emitters = |tier: &str| -> usize {
-        let stem = format!("rowplay-venue-bike-{tier}");
-        let glb = std::fs::read(venue_dir.join(format!("{stem}.glb")))
-            .unwrap_or_else(|error| panic!("read {stem}.glb: {error}"));
-        let contract = std::fs::read_to_string(venue_dir.join(format!("{stem}.json")))
-            .unwrap_or_else(|error| panic!("read {stem}.json: {error}"));
-        rowplay_viewmodel::replay::venue::validate_venue(&glb, &contract)
-            .unwrap_or_else(|error| panic!("{stem}: {error}"))
-            .nodes
-            .iter()
-            .filter(|name| {
-                rowplay_viewmodel::replay::hall::EMITTER_NODES
-                    .iter()
-                    .any(|prefix| name.starts_with(prefix))
-            })
-            .count()
-    };
     let venue_inventory = |sport: &str| -> Vec<[usize; 4]> {
         ["low", "medium", "high", "ultra"]
             .iter()
@@ -2054,16 +2040,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 let contract: serde_json::Value =
                     serde_json::from_str(&text).expect("vendored venue contract is valid JSON");
                 let inventory = &contract["inventory"];
-                // Medium and High of the BikeErg draw the light sources of
-                // Ultra in place of their own (build.rs).
-                let nodes = inventory["nodes"].as_u64().expect("nodes") as usize;
-                let nodes = if sport == "bike" && matches!(*tier, "medium" | "high") {
-                    nodes - hall_emitters(tier) + hall_emitters("ultra")
-                } else {
-                    nodes
-                };
                 [
-                    nodes,
+                    inventory["nodes"].as_u64().expect("nodes") as usize,
                     contract["instancing"]
                         .as_object()
                         .map_or(0, serde_json::Map::len),
@@ -2078,14 +2056,17 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         "a venue failed to load; there is no silent fallback\n\napp log:\n{}",
         common::gate_log_lines(&combined)
     );
-    // The rower has no baked venue: the authored rowing assets draw its
-    // scene (`assets/replay/venues/README.md`).
-    assert!(
-        !combined.contains("replay venue row"),
-        "the rower loaded a baked venue\n\napp log:\n{}",
-        common::gate_log_lines(&combined)
-    );
-    for (sport, tag) in [("skierg", "ski"), ("bike", "bike")] {
+    // The rower and the BikeErg have no baked venue: the authored assets
+    // draw their scenes (`assets/replay/venues/README.md`).
+    for (sport, tag) in [("rower", "row"), ("bike", "bike")] {
+        assert!(
+            !combined.contains(&format!("replay venue {tag}")),
+            "the {sport} loaded a baked venue\n\napp log:\n{}",
+            common::gate_log_lines(&combined)
+        );
+    }
+    {
+        let (sport, tag) = ("skierg", "ski");
         let expected = venue_inventory(sport);
         let needle = format!("replay venue {tag}:");
         let lines: Vec<&str> = combined
@@ -2111,9 +2092,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 common::gate_log_lines(&combined)
             );
         }
-        // The full walk puts each sport through all four tiers. The captures
-        // walk loads each sport at Medium, and the quick walk only the rower,
-        // which has no venue.
+        // The full walk puts the SkiErg through all four tiers. The captures
+        // walk loads it at Medium, and the quick walk only the rower, which
+        // has no venue.
         let tiers: &[&str] = match profile {
             Profile::Full => &["low", "medium", "high", "ultra"],
             _ if quick => &[],
@@ -2164,7 +2145,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             })
             .collect()
     };
-    for (sport, tag) in [("skierg", "ski"), ("bike", "bike")] {
+    {
+        let (sport, tag) = ("skierg", "ski");
         let expected = venue_texture_counts(sport);
         let needle = format!("replay venue {tag} textures ");
         for line in combined.lines().filter(|line| line.contains(&needle)) {
@@ -2242,10 +2224,59 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         );
     }
 
+    // The velodrome ghost framing (`camera::GHOST_FRAME_ENGAGE`): the walk
+    // probes the demo race of the BikeErg (1004 against 1016) through seeks
+    // and logs `<lap gap>:<framed>` fields. The framing must hold only
+    // inside the release gap, must not engage past the engage gap, and the
+    // probe must see both states. Only the full walk probes it.
+    if profile == Profile::Full {
+        use rowplay_viewmodel::replay::camera::{GHOST_FRAME_ENGAGE, GHOST_FRAME_RELEASE};
+        let report = combined
+            .lines()
+            .find_map(|line| {
+                line.split_once("gate velodrome camera: ")
+                    .map(|(_, v)| v.trim_end())
+            })
+            .unwrap_or_else(|| {
+                panic!(
+                    "the walk logged no velodrome camera probe\n\napp log:\n{}",
+                    common::gate_log_lines(&combined)
+                )
+            });
+        let mut seen = [false; 2];
+        for field in report.split_whitespace() {
+            let (gap, framed) = field
+                .split_once(':')
+                .unwrap_or_else(|| panic!("a probe field has no colon: {report}"));
+            let gap: f64 = gap
+                .parse()
+                .unwrap_or_else(|_| panic!("a probe gap is not a number: {report}"));
+            let framed = framed == "1";
+            seen[usize::from(framed)] = true;
+            if framed {
+                assert!(
+                    gap <= GHOST_FRAME_RELEASE,
+                    "the pair is framed with the ghost {gap} m away along the lap: {report}"
+                );
+            } else {
+                assert!(
+                    gap > GHOST_FRAME_ENGAGE,
+                    "the rider is alone with the ghost {gap} m away along the lap: {report}"
+                );
+            }
+        }
+        assert!(
+            seen[0] && seen[1],
+            "the probe must frame the pair and release it: {report}"
+        );
+    }
+
     // The reflection roles of the BikeErg scene (`gateReflectionReport`):
-    // each model of the hall, the track, the athletes and the equipment
-    // receives the light of the hall probe, and no visible model that moves
-    // is in its cube. Only the full walk logs them.
+    // each model of the hall but the track and the infield, the athletes
+    // and the equipment receive the light of the hall probe, the track and
+    // the infield do not (a shaded CustomMaterial receiver drew dark into
+    // the cube), and no visible model that moves is in its cube. Only the
+    // full walk logs them.
     if profile == Profile::Full {
         let report = combined
             .lines()
@@ -2527,8 +2558,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         // the equipment must darken. The twin has all other shadows, thus a
         // shadow of the venue or the scenery does not count. Each floor is
         // approximately half of the measured part: 0.6 % for the rower and
-        // the boat, 0.8 % for the skier and the poles, 1.3 % for the rider
-        // and the bike.
+        // the boat, 0.8 % for the skier and the poles, 0.5 % for the rider
+        // and the bike, whom the camera sees from 5.4 m.
         //
         // The least part of their luminance that those pixels must lose.
         // The rower's shadow is on the rower in the overcast light, and it
@@ -2539,8 +2570,8 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             ("row-ultra", 0.003, 0.03),
             ("ski-high", 0.005, 0.05),
             ("ski-ultra", 0.005, 0.05),
-            ("bike-high", 0.006, 0.05),
-            ("bike-ultra", 0.006, 0.05),
+            ("bike-high", 0.0025, 0.05),
+            ("bike-ultra", 0.0025, 0.05),
         ] {
             let (name, twin) = (
                 format!("replay-{case}"),
