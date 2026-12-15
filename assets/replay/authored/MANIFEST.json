@@ -9,6 +9,10 @@
       "bytes": 7404,
       "sha256": "529a4257bed0bf7726c423d3f2c6b6508d24e15a9a7fcfd1dba1045217f9a1a8"
     },
+    "impostor-cards.glb": {
+      "bytes": 2816,
+      "sha256": "4bc55f1eb7ff90dec3ec82e3c367f68993bed99be9cba2d9c2d6630114c71fd4"
+    },
     "impostor-ski-cards.glb": {
       "bytes": 2768,
       "sha256": "e79b873790b3f0adecc19551873239554be2602b4bb9f5f660d5c3084f2d5870"
@@ -78,16 +82,16 @@
       "sha256": "06fc49f22475ff2b19862bed4510a045a69bf94ecf3dfa0670eb092420e2908e"
     },
     "instances/impostor-tree-broadleaf-a.xml": {
-      "bytes": 45334,
-      "sha256": "8bd5d415b7be5a02805b38ce1e54314cafa497889ec8f0398effa29caf445b29"
+      "bytes": 47465,
+      "sha256": "10d0f8388214fc16665023c900ff18550afd25975adae861fafc307951299072"
     },
     "instances/impostor-tree-broadleaf-b.xml": {
-      "bytes": 42587,
-      "sha256": "55978aec088606b436908e717a3ab3579eb67d15499a02bfedfcd8f7d92a7a72"
+      "bytes": 44640,
+      "sha256": "ef773be15bdb9580c9e809efce4c0ee8749eac8a44c853c2d5e083814cd197f5"
     },
     "instances/impostor-tree-conifer.xml": {
-      "bytes": 21979,
-      "sha256": "e38f42f53cff0b7da5047f6fe84c05163f0843c5a5cb070e027937a97e11c777"
+      "bytes": 23022,
+      "sha256": "a7feebf43525e4e6fbf32306e431c7c37ef41d11fbae6440e787867abb00b6c8"
     },
     "instances/ski-forest-fir.xml": {
       "bytes": 5932,
@@ -496,7 +500,7 @@
       "ultra": 1774
     },
     "texels": 103724,
-    "bytes": 179722,
+    "bytes": 187765,
     "budget": {
       "cards": {
         "low": 500,

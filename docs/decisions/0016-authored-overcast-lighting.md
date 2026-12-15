@@ -79,7 +79,8 @@ and scanned HDRIs stay prohibited, whatever their licence.
   variant. `FileInstancing` loads the instance tables
   (`assets/replay/authored/instances/`). Each tier is a prefix of its
   table.
-- The far-bank tree line is cards from `tools/blender/impostors.py`. The
+- The far-bank tree line is cards from `tools/blender/impostors.py`. Each
+  card is a rectangle of the size of its image, with a uniform scale. The
   cards do not turn, because the camera stays near the basin centre.
 - Only High and Ultra draw the key-light shadow. The structures cast and
   receive it, with two exceptions: the distance boards cast it only, and

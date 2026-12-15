@@ -1,27 +1,27 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The tree line of the far bank: cards made from the trees of the environment.
 
-This script reads `rowing-environment.blend` and writes two files for each
-tree variant in CARDS:
+This script reads `rowing-environment.blend` and writes these files:
 
-- `impostor-<variant>.png`: the side view of the variant, with the coverage
-  in the alpha channel. numpy rasterises it from the mesh without a
-  renderer, thus the same source gives the same bytes.
-- `instances/impostor-<variant>.xml`: a seeded scatter of that card on the
-  ridge of the far bank, sorted by tier.
+- `impostor-<variant>.png` for each tree variant in CARDS: the side view of
+  the variant, with the coverage in the alpha channel. numpy rasterises it
+  from the mesh without a renderer, thus the same source gives the same
+  bytes.
+- `impostor-cards.glb`: one rectangle for each variant, with the size of
+  its image in metres (`write_cards`).
+- `instances/impostor-<variant>.xml` for each variant: a seeded scatter of
+  that card on the ridge of the far bank, sorted by tier.
 
-Each card faces the centre of the basin. The scene draws the unit
-`#Rectangle` of Qt (100 by 100) for each card, thus the scale of a row is the
-card size in metres divided by 100. Poplars are not included: at this
-distance their columns look like spikes.
+Each card faces the centre of the basin. The scene draws the rectangle of
+the variant for each card. Thus the scale of a row is one number, the size
+of the card, as the instance rule demands. Poplars are not included: at
+this distance their columns look like spikes.
 
 `build_ski` does the same for the SkiErg: it reads `ski-environment.blend`
 and draws its conifer variants as cards on the upper slopes of the terrain
 (`SKI`), above the trees of the forest. It writes
-`impostor-ski-<variant>.png`, `instances/impostor-ski-<variant>.xml` and
-`impostor-ski-cards.glb`. The GLB has one rectangle for each variant, with
-the size of its image in metres. Thus the scale of a row is one number, the
-size of the card, as the instance rule demands. The foot of a card is at or
+`impostor-ski-<variant>.png`, `impostor-ski-cards.glb` and
+`instances/impostor-ski-<variant>.xml`. The foot of a card is at or
 below the ground of each tier that shows it, by at most 0.8 m
 (`ski_card_problems`). The ground is the terrain triangles of
 `ski-environment.glb`, which must be the export of the source.
@@ -167,6 +167,43 @@ def write_png(path, rgba):
     bpy.data.images.remove(img)
 
 
+def write_cards(output, mesh_prefix, file_prefix, variants):
+    """Writes the cards of one sport to `output`: `<file_prefix><variant>.png`
+    for each variant, and `<file_prefix>cards.glb` with one rectangle for
+    each variant, named `<mesh_prefix>card-<variant>`.
+
+    A rectangle has the size of its image in metres. It is centred and
+    upright, with the image over all of it. In Qt it is in the XY plane and
+    faces +Z, as `#Rectangle`.
+
+    Returns (the size in metres and the centre height of each variant, the
+    `cards` section of the manifest, the written files, the texels)."""
+    sizes, cards, names, texels, objects = {}, {}, [], 0, []
+    for variant in variants:
+        rgba, metres, centre = card(bpy.data.objects[mesh_prefix + variant])
+        name = f"{file_prefix}{variant}.png"
+        write_png(output / name, rgba)
+        names.append(name)
+        sizes[variant] = (metres, centre)
+        height, width, _ = rgba.shape
+        texels += width * height
+        cards[variant] = {"pixels": [width, height], "metres": [round(m, 4) for m in metres]}
+        name = f"{mesh_prefix}card-{variant}"
+        mesh = bpy.data.meshes.new(name)
+        x, z = metres[0] / 2.0, metres[1] / 2.0
+        # Blender axes: the card is in the XZ plane and faces -Y.
+        mesh.from_pydata([(-x, 0.0, -z), (x, 0.0, -z), (x, 0.0, z), (-x, 0.0, z)], [], [(0, 1, 2, 3)])
+        uv = mesh.uv_layers.new(name="UVMap")
+        for loop, corner in zip(uv.data, ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
+            loop.uv = corner
+        mesh.validate()
+        objects.append(bpy.data.objects.new(name, mesh))
+    name = f"{file_prefix}cards.glb"
+    export(output / name, objects, texcoords=True)
+    names.append(name)
+    return sizes, cards, names, texels
+
+
 def scatter(far_bank, sizes):
     """Returns the cards on the ridge as instance-table entries, in Qt axes."""
     surface = BVHTree.FromObject(far_bank, bpy.context.evaluated_depsgraph_get())
@@ -191,7 +228,7 @@ def scatter(far_bank, sizes):
             share += part
             if pick < share:
                 break
-        (width, height), centre = sizes[variant]
+        _, centre = sizes[variant]
         level = 0
         while level < len(TIERS) - 1 and tier >= sum(TIER_SHARE[:level + 1]):
             level += 1
@@ -200,9 +237,10 @@ def scatter(far_bank, sizes):
             "variant": variant,
             "tier": level,
             "position": [round(qx, 3), round(hit.z + centre * size, 3), round(qz, 3)],
-            # The Rectangle of Qt faces +Z. A turn about +Y points it at the centre.
+            # The rectangle faces +Z. A turn about +Y points it at the centre.
             "yaw": round(math.degrees(math.atan2(-qx, -qz)) % 360.0, 2),
-            "scale": [round(width * size / 100.0, 5), round(height * size / 100.0, 5), 1],
+            # The mesh of the card has the size of the image in metres.
+            "scale": round(size, 5),
             "color": "#" + "".join(f"{round(min(1.0, _srgb(c)) * 255):02x}"
                                    for c in (tint + warm, tint, tint - warm)),
         })
@@ -216,16 +254,7 @@ def build(source, output):
     Returns (the `impostors` section of the manifest, the written files)."""
     bpy.ops.wm.open_mainfile(filepath=str(source))
     bpy.context.view_layer.update()
-    sizes, cards, names, texels = {}, {}, [], 0
-    for variant, _ in CARDS:
-        rgba, metres, centre = card(bpy.data.objects[PREFIX + variant])
-        name = f"impostor-{variant}.png"
-        write_png(output / name, rgba)
-        names.append(name)
-        sizes[variant] = (metres, centre)
-        height, width, _ = rgba.shape
-        texels += width * height
-        cards[variant] = {"pixels": [width, height], "metres": [round(m, 4) for m in metres]}
+    sizes, cards, names, texels = write_cards(output, PREFIX, "impostor-", [v for v, _ in CARDS])
     entries = scatter(bpy.data.objects[FAR_BANK], sizes)
     tables = output / "instances"
     tables.mkdir(exist_ok=True)
@@ -280,26 +309,6 @@ SKI = {
     "budget": {"cards": {"low": 150, "medium": 260, "high": 360, "ultra": 360},
                "texels": 65_536, "bytes": 131_072},
 }
-
-
-def ski_card_meshes(glb, sizes):
-    """Writes one rectangle for each card to `glb`: the size of the image in
-    metres, centred, upright, with the image over all of it. In Qt it is in
-    the XY plane and faces +Z, as `#Rectangle`."""
-    objects = []
-    for variant, _ in SKI["cards"]:
-        (width, height), _ = sizes[variant]
-        name = f"{ski.PREFIX}card-{variant}"
-        mesh = bpy.data.meshes.new(name)
-        x, z = width / 2.0, height / 2.0
-        # Blender axes: the card is in the XZ plane and faces -Y.
-        mesh.from_pydata([(-x, 0.0, -z), (x, 0.0, -z), (x, 0.0, z), (-x, 0.0, z)], [], [(0, 1, 2, 3)])
-        uv = mesh.uv_layers.new(name="UVMap")
-        for loop, corner in zip(uv.data, ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
-            loop.uv = corner
-        mesh.validate()
-        objects.append(bpy.data.objects.new(name, mesh))
-    export(glb, objects, texcoords=True)
 
 
 def ski_card_problems(entries, sizes, grounds):
@@ -388,18 +397,7 @@ def build_ski(source, output):
     bpy.ops.wm.open_mainfile(filepath=str(source))
     bpy.context.view_layer.update()
     grounds = ski.exported_grounds(output / "ski-environment.glb")
-    sizes, cards, names, texels = {}, {}, [], 0
-    for variant, _ in SKI["cards"]:
-        rgba, metres, centre = card(bpy.data.objects[ski.PREFIX + variant])
-        name = f"impostor-ski-{variant}.png"
-        write_png(output / name, rgba)
-        names.append(name)
-        sizes[variant] = (metres, centre)
-        height, width, _ = rgba.shape
-        texels += width * height
-        cards[variant] = {"pixels": [width, height], "metres": [round(m, 4) for m in metres]}
-    ski_card_meshes(output / "impostor-ski-cards.glb", sizes)
-    names.append("impostor-ski-cards.glb")
+    sizes, cards, names, texels = write_cards(output, ski.PREFIX, "impostor-ski-", [v for v, _ in SKI["cards"]])
     entries = ski_scatter(sizes, grounds)
     # The tables are written only if each card passes on each of its tiers.
     faults = ski_card_problems(entries, sizes, grounds)
