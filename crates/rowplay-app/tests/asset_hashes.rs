@@ -217,6 +217,7 @@ fn assets_dir() -> PathBuf {
 const AUTHORED: &[&str] = &[
     "authored/MANIFEST.json",
     "authored/buoy.glb",
+    "authored/impostor-cards.glb",
     "authored/impostor-ski-cards.glb",
     "authored/impostor-ski-fir.png",
     "authored/impostor-ski-spruce.png",
@@ -616,18 +617,19 @@ fn the_environment_matches_its_source_and_budgets() {
 }
 
 /// The tree line of the far bank (`tools/blender/impostors.py`): one card
-/// image and one instance table for each tree variant. This test compares
-/// the manifest with the source, the image sizes, the table rows and the
-/// budgets.
+/// image, one rectangle and one instance table for each tree variant. This
+/// test compares the manifest with the source, the image sizes, the
+/// rectangles, the table rows and the budgets.
 #[test]
 fn the_tree_line_cards_match_their_source_and_budgets() {
-    use rowplay_viewmodel::replay::environment::ENVIRONMENT_CARDS;
+    use rowplay_viewmodel::replay::environment::{ENVIRONMENT_CARDS, validate_cards};
     check_cards(&CardSet {
         section: "impostors",
         source: "rowing-environment.blend",
         task: "impostors",
         prefix: "impostor-",
-        meshes: None,
+        meshes: "impostor-cards.glb",
+        validate: validate_cards,
         variants: &ENVIRONMENT_CARDS,
         ring: [240.0, 300.0],
         cards: [500, 750, 1000, 1000],
@@ -637,17 +639,17 @@ fn the_tree_line_cards_match_their_source_and_budgets() {
 }
 
 /// The cards of the SkiErg ridges (`impostors.py`, `build_ski`), as the
-/// tree line of the far bank. Each card has its own rectangle, thus its
-/// scale is uniform.
+/// tree line of the far bank.
 #[test]
 fn the_ski_ridge_cards_match_their_source_and_budgets() {
-    use rowplay_viewmodel::replay::environment::SKI_ENVIRONMENT_CARDS;
+    use rowplay_viewmodel::replay::environment::{SKI_ENVIRONMENT_CARDS, validate_ski_cards};
     check_cards(&CardSet {
         section: "skiImpostors",
         source: "ski-environment.blend",
         task: "ski-impostors",
         prefix: "impostor-ski-",
-        meshes: Some("impostor-ski-cards.glb"),
+        meshes: "impostor-ski-cards.glb",
+        validate: validate_ski_cards,
         variants: &SKI_ENVIRONMENT_CARDS,
         ring: [140.0, 178.0],
         cards: [150, 260, 360, 360],
@@ -667,8 +669,15 @@ struct CardSet<'a> {
     /// The prefix of the image and table names.
     prefix: &'a str,
     /// The GLB with one rectangle for each card, of the size of its image in
-    /// metres. `None` if the cards are the `#Rectangle` of Qt.
-    meshes: Option<&'a str>,
+    /// metres. Thus each row of a table has one scale for its three axes.
+    meshes: &'a str,
+    /// The contract of the GLB.
+    validate: fn(
+        &[u8],
+    ) -> Result<
+        rowplay_viewmodel::replay::environment::Cards,
+        rowplay_viewmodel::replay::glb::AssetError,
+    >,
     variants: &'a [&'a str],
     /// The radii of the ring of the cards, in metres.
     ring: [f64; 2],
@@ -715,13 +724,11 @@ fn check_cards(contract: &CardSet<'_>) {
 
     let (mut texels, mut bytes) = (0_u64, 0_u64);
     let mut shown = [0_u64; 4];
-    let rectangles = contract.meshes.map(|file| {
-        let glb = std::fs::read(dir.join(file)).unwrap();
-        bytes += glb.len() as u64;
-        rowplay_viewmodel::replay::environment::validate_ski_cards(&glb)
-            .unwrap_or_else(|error| panic!("{file}: {error}"))
-            .sizes
-    });
+    let glb = std::fs::read(dir.join(contract.meshes)).unwrap();
+    bytes += glb.len() as u64;
+    let rectangles = (contract.validate)(&glb)
+        .unwrap_or_else(|error| panic!("{}: {error}", contract.meshes))
+        .sizes;
     for variant in contract.variants {
         let name = format!("{}{variant}", contract.prefix);
         let png = std::fs::read(dir.join(format!("{name}.png"))).unwrap();
@@ -776,33 +783,22 @@ fn check_cards(contract: &CardSet<'_>) {
                 rotation[0] == 0.0 && rotation[2] == 0.0 && off.abs() < 0.02,
                 "{name}: a card turned {off:.3} degrees from the centre"
             );
+            // The rectangle of the card has the size of the image, thus the
+            // scale is the size of the card on its three axes.
             let scale = numbers(line, "scale");
-            if rectangles.is_some() {
-                // The rectangle of the card has the size of the image, thus
-                // the scale is the size of the card on its three axes.
-                assert!(
-                    scale[0] == scale[1]
-                        && scale[1] == scale[2]
-                        && (0.8..=1.35).contains(&scale[0]),
-                    "{name}: a card scaled {scale:?}"
-                );
-                continue;
-            }
-            // The Qt `Rectangle` is 100 units, thus the scale is the size in
-            // metres divided by 100.
-            let size = (scale[0] * 100.0 / metres[0], scale[1] * 100.0 / metres[1]);
             assert!(
-                scale[2] == 1.0 && (0.8..=1.35).contains(&size.0) && (size.0 - size.1).abs() < 1e-3,
-                "{name}: a card scaled {size:?}"
+                scale.len() == 3
+                    && scale[0] == scale[1]
+                    && scale[1] == scale[2]
+                    && (0.8..=1.35).contains(&scale[0]),
+                "{name}: a card scaled {scale:?}"
             );
         }
-        if let Some(rectangles) = &rectangles {
-            let (_, size) = rectangles
-                .iter()
-                .find(|(card, _)| card == variant)
-                .unwrap_or_else(|| panic!("{name}: no rectangle"));
-            assert_eq!(size.to_vec(), metres, "{name}: the rectangle is the image");
-        }
+        let (_, size) = rectangles
+            .iter()
+            .find(|(card, _)| card == variant)
+            .unwrap_or_else(|| panic!("{name}: no rectangle"));
+        assert_eq!(size.to_vec(), metres, "{name}: the rectangle is the image");
         let counts = tier_counts(&name);
         assert!(counts[0] > 0, "{variant} has no Low card");
         let recorded: Vec<u64> = impostors["instances"][variant]

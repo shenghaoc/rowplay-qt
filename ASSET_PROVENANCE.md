@@ -59,6 +59,7 @@ The scripts in `tools/blender/` make the files
 | `assets/replay/authored/instances/vegetation-tree-broadleaf-b.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 40 `tree-broadleaf-b` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-tree-conifer.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 23 `tree-conifer` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
 | `assets/replay/authored/instances/vegetation-tree-poplar.xml` | MIT | instance table (derived) | exported from `rowing-environment.blend`: the 8 `tree-poplar` placements by tier, in Qt's instance-table XML | `export_environment.py`, `common.py`, `build_all.py` |
+| `assets/replay/authored/impostor-cards.glb` | MIT | mesh (generated) | one rectangle for each card of the tree line of the far bank, with the size of its image in metres and one UV set; no materials | `impostors.py`, `export_environment.py`, `canonical.py`, `build_all.py` |
 | `assets/replay/authored/impostor-tree-broadleaf-a.png` | MIT | texture (derived) | the `tree-broadleaf-a` variant of `rowing-environment.blend` seen from the side: its vertex colours, shaded by how far each surface faces the sky, with its coverage as alpha; rasterised by the script, no renderer and no photo input | `impostors.py`, `build_all.py` |
 | `assets/replay/authored/impostor-tree-broadleaf-b.png` | MIT | texture (derived) | the `tree-broadleaf-b` variant of `rowing-environment.blend` seen from the side: its vertex colours, shaded by how far each surface faces the sky, with its coverage as alpha; rasterised by the script, no renderer and no photo input | `impostors.py`, `build_all.py` |
 | `assets/replay/authored/impostor-tree-conifer.png` | MIT | texture (derived) | the `tree-conifer` variant of `rowing-environment.blend` seen from the side: its vertex colours, shaded by how far each surface faces the sky, with its coverage as alpha; rasterised by the script, no renderer and no photo input | `impostors.py`, `build_all.py` |
@@ -94,11 +95,12 @@ Notes on the files:
   spectrum: 360 integer wave vectors on a tile of 8 m, wavelengths from 6 cm
   to 2.8 m. No photo is an input. The `water` section of the manifest
   records the spectrum.
-- **`impostor-*.png` and `instances/impostor-*.xml`.** The tree line of the
-  far bank. `impostors.py` reads `rowing-environment.blend` and draws three
-  of its tree variants from the side at 16 texels for each metre. A fixed
-  seed puts 887 cards on the ridge, 240 m to 300 m from the centre of the
-  basin. No data comes from a different file.
+- **`impostor-*.png`, `impostor-cards.glb` and `instances/impostor-*.xml`.**
+  The tree line of the far bank. `impostors.py` reads
+  `rowing-environment.blend` and draws three of its tree variants from the
+  side at 16 texels for each metre. The GLB has one rectangle of the size
+  of each image. A fixed seed puts 887 cards on the ridge, 240 m to 300 m
+  from the centre of the basin. No data comes from a different file.
 - **`impostor-ski-*.png`, `impostor-ski-cards.glb` and
   `instances/impostor-ski-*.xml`.** The SkiErg ridges. `impostors.py` reads
   `ski-environment.blend` and draws its three conifer variants from the

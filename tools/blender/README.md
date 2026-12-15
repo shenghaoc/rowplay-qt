@@ -186,9 +186,16 @@ Two traps:
 
 `impostors.py` reads the environment file and draws three of its tree
 variants as cards, because a tree on the far ridge is a silhouette. It
-writes `impostor-<variant>.png` and `instances/impostor-<variant>.xml`. The
-script has its own rasteriser and a fixed seed. Thus a second run gives the
-same bytes. The docstring of the script gives the details.
+writes `impostor-<variant>.png`, `impostor-cards.glb` and
+`instances/impostor-<variant>.xml`. The script has its own rasteriser and a
+fixed seed. Thus a second run gives the same bytes. The docstring of the
+script gives the details.
+
+`impostor-cards.glb` has one rectangle for each variant, with the size of
+its image in metres. Thus the scale of a card is one number, its size, on
+the three axes. `write_cards` writes the images and the rectangles of the
+tree line and of the SkiErg ridges. `build.rs` examines the GLB through
+`replay::environment::validate_cards`.
 
 The asset tests compare the SHA-256 in the `impostors` section of the
 manifest with the environment file. Thus run the script after each change
@@ -285,11 +292,9 @@ far-bank tree line. It writes `impostor-ski-<variant>.png` and
   are not the triangles of the open file. Thus run
   `cargo xtask blender ski-environment` first.
 - **Rectangles.** The script writes `impostor-ski-cards.glb`: one rectangle
-  for each variant, with the size of its image in metres. Thus the scale of
-  a card is one number, its size, on the three axes. `build.rs` examines
-  the GLB through `replay::environment::validate_ski_cards`. The cards of
-  the far bank use the square `#Rectangle` of Qt, and their scale is the
-  width and the height of the image.
+  for each variant, with the size of its image in metres, as the cards of
+  the far bank. `build.rs` examines the GLB through
+  `replay::environment::validate_ski_cards`.
 
 The `skiImpostors` section of the manifest records the SHA-256 of the
 source, thus run the script after each change to the file.

@@ -90,6 +90,8 @@ the centre of the basin. Each card is two triangles and faces the centre.
 The three card images are `impostor-tree-broadleaf-a.png` (213 x 164 px),
 `impostor-tree-broadleaf-b.png` (220 x 214 px) and
 `impostor-tree-conifer.png` (92 x 236 px), at 16 px for each metre.
+`impostor-cards.glb` has one rectangle for each image, with the size of
+the image in metres. Thus each card has one scale for its three axes.
 
 ### SkiErg environment
 
@@ -166,6 +168,7 @@ furniture has no shadows.
 | `water-normal.png` | A periodic normal map, 512 px square, for an 8 m tile. It has 360 wave components from 6 cm to 2.8 m and an RMS slope of 0.11 |
 | The three `impostor-tree-*.png` files | The tree-line cards (above), 8-bit RGBA |
 | The three `impostor-ski-*.png` files | The SkiErg ridge cards (above), 8-bit RGBA |
+| `impostor-cards.glb` | The rectangles of the tree-line cards, one for each image (6 triangles) |
 | `impostor-ski-cards.glb` | The rectangles of the SkiErg ridge cards, one for each image (6 triangles) |
 
 Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag` and the
@@ -214,7 +217,7 @@ the test, the exporter and this document together.
 | Vegetation triangles drawn, Low / Medium / High / Ultra | 60,000 / 90,000 / 120,000 / 150,000 | Yes |
 | Tree-line cards, Low / Medium / High / Ultra | 500 / 750 / 1,000 / 1,000 | Yes |
 | Tree-line card images, all three | 131,072 texels | Yes |
-| Tree-line card images and their tables | 262,144 bytes | Yes |
+| Tree-line card images, their rectangles and their tables | 262,144 bytes | Yes |
 | Each structure | 5,000 triangles | Yes |
 | All structures together | 30,000 triangles | Yes |
 | Each furniture variant | 600 triangles | Yes |
@@ -245,7 +248,7 @@ The same test file also holds these facts:
 - No furniture instance is in the lane band, 22.8 m to 33.6 m. Its scale is
   0.5 to 2.0. A finish buoy floats at a height of 0.
 - Each card is on the ring, faces the centre in 0.02 degrees and has one
-  scale on its two axes.
+  scale on its three axes.
 - The tile of `water-normal.png` is the tile that `RowingWater.qml`
   repeats.
 - The skin, hair and eye colours in the manifest are the light colours in
@@ -301,9 +304,6 @@ The same test file also holds these facts:
 - No plant is in the footprint of a structure, but the lawn of the island
   can have plants.
 - An instance turns around the vertical axis only and has a uniform scale.
-  The cards of the far bank are the exception: each is the square
-  `#Rectangle` of Qt, with the width and the height of its image as its
-  scale.
 - An instance table has one instance for each line, so a moved object
   changes one line. A table with tiers is in tier order. The scene draws
   the first rows of the table for each tier.

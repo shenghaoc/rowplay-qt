@@ -18,6 +18,8 @@
 //! rules.
 //!
 //! `tools/blender/impostors.py` writes
+//! `assets/replay/authored/impostor-cards.glb`, with one rectangle for each
+//! card of the tree line of the far bank ([`validate_cards`]), and
 //! `assets/replay/authored/impostor-ski-cards.glb`, with one rectangle for
 //! each card of the SkiErg ridges ([`validate_ski_cards`]).
 
@@ -33,7 +35,8 @@ pub const ENVIRONMENT_LAND: [&str; 3] = ["terrain", "far-bank", "woodland"];
 /// The tree variants that the tree line of the far bank draws as cards
 /// (`tools/blender/impostors.py`). The files are
 /// `authored/impostor-<variant>.png` and
-/// `authored/instances/impostor-<variant>.xml`.
+/// `authored/instances/impostor-<variant>.xml`, and the meshes are in
+/// `authored/impostor-cards.glb` ([`card_meshes`]).
 pub const ENVIRONMENT_CARDS: [&str; 3] = ["tree-broadleaf-a", "tree-broadleaf-b", "tree-conifer"];
 
 /// The vegetation variants. The scene draws each one with instancing.
@@ -64,14 +67,15 @@ pub const SKI_ENVIRONMENT_VARIANTS: [&str; 3] = ["spruce", "fir", "young-spruce"
 /// (`tools/blender/impostors.py`, `build_ski`). The files are
 /// `authored/impostor-ski-<variant>.png` and
 /// `authored/instances/impostor-ski-<variant>.xml`, and the meshes are in
-/// `authored/impostor-ski-cards.glb` ([`ski_card_meshes`]).
+/// `authored/impostor-ski-cards.glb` ([`card_meshes`]).
 pub const SKI_ENVIRONMENT_CARDS: [&str; 3] = SKI_ENVIRONMENT_VARIANTS;
 
-/// The mesh names of the cards of the SkiErg ridges, with no prefix:
-/// `card-<variant>`, in the sequence of [`SKI_ENVIRONMENT_CARDS`].
+/// The mesh names of a set of cards, with no prefix: `card-<variant>`, in
+/// the sequence of `variants` ([`ENVIRONMENT_CARDS`] or
+/// [`SKI_ENVIRONMENT_CARDS`]).
 #[must_use]
-pub fn ski_card_meshes() -> Vec<String> {
-    SKI_ENVIRONMENT_CARDS
+pub fn card_meshes(variants: &[&str]) -> Vec<String> {
+    variants
         .iter()
         .map(|variant| format!("card-{variant}"))
         .collect()
@@ -132,17 +136,27 @@ pub fn validate_ski_environment(bytes: &[u8]) -> Result<Environment, AssetError>
     validate_pack(bytes, SKI_ENVIRONMENT_PREFIX, &names, &ATTRIBUTES)
 }
 
-/// The validated cards of the SkiErg ridges.
+/// The validated cards of one sport.
 #[derive(Debug, Clone, PartialEq)]
-pub struct SkiCards {
+pub struct Cards {
     /// Byte length of the container.
     pub byte_length: usize,
     /// The width and the height of each card in metres, in the sequence of
-    /// [`SKI_ENVIRONMENT_CARDS`].
+    /// the card variants of the sport.
     pub sizes: Vec<(String, [f64; 2])>,
 }
 
-/// Validates the meshes of the cards of the SkiErg ridges.
+/// Validates the meshes of the cards of the tree line of the far bank
+/// (`authored/impostor-cards.glb`), as [`validate_ski_cards`].
+///
+/// # Errors
+/// Returns an error that names the mesh or the node that breaks a rule.
+pub fn validate_cards(bytes: &[u8]) -> Result<Cards, AssetError> {
+    validate_card_pack(bytes, ENVIRONMENT_PREFIX, &ENVIRONMENT_CARDS)
+}
+
+/// Validates the meshes of the cards of the SkiErg ridges
+/// (`authored/impostor-ski-cards.glb`).
 ///
 /// Each card is a rectangle of two triangles in the XY plane. Its centre is
 /// the origin and its front is +Z, as the `#Rectangle` of Qt. The rectangle
@@ -151,13 +165,18 @@ pub struct SkiCards {
 ///
 /// # Errors
 /// Returns an error that names the mesh or the node that breaks a rule.
-pub fn validate_ski_cards(bytes: &[u8]) -> Result<SkiCards, AssetError> {
-    let names = ski_card_meshes();
+pub fn validate_ski_cards(bytes: &[u8]) -> Result<Cards, AssetError> {
+    validate_card_pack(bytes, SKI_ENVIRONMENT_PREFIX, &SKI_ENVIRONMENT_CARDS)
+}
+
+/// Validates a pack with one rectangle for each card variant.
+fn validate_card_pack(bytes: &[u8], prefix: &str, variants: &[&str]) -> Result<Cards, AssetError> {
+    let names = card_meshes(variants);
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let pack = validate_pack(bytes, SKI_ENVIRONMENT_PREFIX, &names, &CARD_ATTRIBUTES)?;
+    let pack = validate_pack(bytes, prefix, &names, &CARD_ATTRIBUTES)?;
     let mut sizes = Vec::with_capacity(names.len());
-    for (variant, (name, triangles)) in SKI_ENVIRONMENT_CARDS.iter().zip(&pack.triangles) {
-        let node = format!("{SKI_ENVIRONMENT_PREFIX}{name}");
+    for (variant, (name, triangles)) in variants.iter().zip(&pack.triangles) {
+        let node = format!("{prefix}{name}");
         let geometry = |reason: String| AssetError::Geometry {
             node: node.clone(),
             reason,
@@ -191,7 +210,7 @@ pub fn validate_ski_cards(bytes: &[u8]) -> Result<SkiCards, AssetError> {
         }
         sizes.push(((*variant).to_owned(), [width, height]));
     }
-    Ok(SkiCards {
+    Ok(Cards {
         byte_length: bytes.len(),
         sizes,
     })
@@ -407,6 +426,21 @@ mod tests {
             .collect();
         assert_eq!(names, ski_environment_meshes());
         assert!(environment.triangles.iter().all(|(_, count)| *count > 0));
+    }
+
+    #[test]
+    fn the_authored_tree_line_cards_are_upright_rectangles() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/replay/authored/impostor-cards.glb");
+        let bytes = std::fs::read(path).expect("card GLB");
+        let cards = validate_cards(&bytes).expect("valid");
+        let names: Vec<&str> = cards.sizes.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(names, ENVIRONMENT_CARDS);
+        // Each rectangle has the aspect of its image, not of a square.
+        assert!(cards.sizes.iter().all(|(_, [w, h])| *w > 1.0 && h != w));
+        // The cards of one sport are not the cards of the other.
+        let error = validate_ski_cards(&bytes).expect_err("rowing cards");
+        assert!(error.to_string().contains("expected"), "{error}");
     }
 
     #[test]
