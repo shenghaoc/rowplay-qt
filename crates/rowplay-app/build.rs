@@ -2064,8 +2064,8 @@ fn balsam_mesh_file(name: &str) -> String {
     format!("{stem}_mesh.mesh")
 }
 
-/// A dressing pack: the rowing dressing or the SkiErg dressing. The two
-/// packs have one contract (`rowplay_viewmodel::replay::dressing`).
+/// A dressing pack: the rowing, SkiErg or BikeErg dressing. The packs have
+/// one contract (`rowplay_viewmodel::replay::dressing`).
 struct DressingPack {
     /// The GLB in `authored/`.
     glb: &'static str,
@@ -2078,15 +2078,22 @@ struct DressingPack {
     stem: &'static str,
     /// The part of `cargo xtask blender` that exports it.
     part: &'static str,
+    /// Whether the pack stands in the BikeErg hall. Its models then receive
+    /// the light of the hall probe and are in its cube (`receivesReflections`
+    /// and `castsReflections`, ADR 0016), as the venue nodes that they
+    /// replaced were (`set_model_reflections` on `VenueBike*`). The RowErg
+    /// and the SkiErg have no probe, and their packs set neither property.
+    hall_probe: bool,
 }
 
-const DRESSING_PACKS: [DressingPack; 2] = [
+const DRESSING_PACKS: [DressingPack; 3] = [
     DressingPack {
         glb: "rowing-dressing.glb",
         prefix: rowplay_viewmodel::replay::dressing::DRESSING_PREFIX,
         scene: "DressingScene",
         stem: "dressing",
         part: "dressing",
+        hall_probe: false,
     },
     DressingPack {
         glb: "ski-dressing.glb",
@@ -2094,19 +2101,30 @@ const DRESSING_PACKS: [DressingPack; 2] = [
         scene: "SkiDressingScene",
         stem: "ski-dressing",
         part: "ski-dressing",
+        hall_probe: false,
+    },
+    DressingPack {
+        glb: "bike-dressing.glb",
+        prefix: rowplay_viewmodel::replay::dressing::BIKE_DRESSING_PREFIX,
+        scene: "BikeDressingScene",
+        stem: "bike-dressing",
+        part: "bike-dressing",
+        hall_probe: true,
     },
 ];
 
 /// Builds the scene of a dressing pack (`DressingScene.qml` from
 /// `authored/rowing-dressing.glb` and `tools/blender/export_dressing.py`,
 /// `SkiDressingScene.qml` from `authored/ski-dressing.glb` and
-/// `tools/blender/export_ski_dressing.py`).
+/// `tools/blender/export_ski_dressing.py`, `BikeDressingScene.qml` from
+/// `authored/bike-dressing.glb` and `tools/blender/export_bike_dressing.py`).
 ///
 /// balsam converts the GLB only for its meshes. `validate_dressing` reads
 /// the material classes of each mesh, one for each primitive. The scene
 /// requires a material for each class that the pack uses. A structure
 /// is one Model with the shadow roles of its node. A furniture variant is
-/// one instanced Model with a table in tier order.
+/// one instanced Model with a table in tier order. In the BikeErg hall,
+/// each Model also receives the hall probe and is in its cube.
 fn build_dressing(
     pack: &DressingPack,
     balsam: &Path,
@@ -2122,6 +2140,7 @@ fn build_dressing(
         scene,
         stem,
         part,
+        hall_probe,
     } = *pack;
     let glb = assets.join("authored").join(glb_name);
     println!("cargo::rerun-if-changed={}", glb.display());
@@ -2164,6 +2183,13 @@ fn build_dressing(
             .collect::<Vec<_>>()
             .join(", ")
     };
+    // The reflection roles of the hall (ADR 0016). Qt's defaults are
+    // `false` and `true`; the venue components write both.
+    let reflections = if hall_probe {
+        "        receivesReflections: true\n        castsReflections: true\n"
+    } else {
+        ""
+    };
 
     let mut qml = format!(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n\
@@ -2187,7 +2213,7 @@ fn build_dressing(
         writeln!(
             qml,
             "    Model {{\n        objectName: \"{prefix}{}\"\n        source: \"{stem}/meshes/{}\"\n\
-             \x20       materials: [{}]\n        castsShadows: {}\n        receivesShadows: {}\n    }}",
+             \x20       materials: [{}]\n        castsShadows: {}\n        receivesShadows: {}\n{reflections}    }}",
             structure.name,
             balsam_mesh_file(&format!("{prefix}{}", structure.name)),
             materials(&structure.classes),
@@ -2205,7 +2231,7 @@ fn build_dressing(
             qml,
             "    Model {{\n        id: furniture{index}\n        objectName: \"{prefix}{}\"\n\
              \x20       source: \"{stem}/meshes/{}\"\n        materials: [{}]\n\
-             \x20       castsShadows: false\n        receivesShadows: false\n\
+             \x20       castsShadows: false\n        receivesShadows: false\n{reflections}\
              \x20       readonly property var tierCounts: [{}]\n\
              \x20       visible: furniture{index}.tierCounts[dressing.tierIndex] > 0\n\
              \x20       instancing: FileInstancing {{\n\

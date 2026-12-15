@@ -94,43 +94,43 @@ const EXPECTED: &[(&str, u64, &str)] = &[
     ),
     (
         "venues/rowplay-venue-bike-high.glb",
-        1257000,
-        "c9d602511d9e8fcec31e9c3ebf631ae52bf5df57827fde6e5e7f1eca03b637b9",
+        930828,
+        "db8e26514aa30face925648dede8512c651287e995298b24f1411ebb9de3c387",
     ),
     (
         "venues/rowplay-venue-bike-high.json",
-        17588,
-        "fe5431a2090ea89b1901b8c7b8dedec8463c64f8d54d3f08105d504e7704adf5",
+        14795,
+        "7229b6ab54026af485fad54b69a2911f35e2419553cdbdf082143d45f8dd2179",
     ),
     (
         "venues/rowplay-venue-bike-low.glb",
-        52668,
-        "72edcdd4f7920f560f64fa8ea23e73fa71fa3eb7af67a30fb59b13506f6de70f",
+        39292,
+        "e7da2ad56abcea4aab69b566d1be837b599098d4dcfb27fd6036e50314bfdc72",
     ),
     (
         "venues/rowplay-venue-bike-low.json",
-        7370,
-        "2881d536a6f81b28d4c463725b3a9f69a609e3ae195079ed1d7f9d3e1f9fdeda",
+        6544,
+        "8c6c611003bb964adbc7c15208cb7df18b1070f8bfcf2112f2cdf4e2ae6d3675",
     ),
     (
         "venues/rowplay-venue-bike-medium.glb",
-        435412,
-        "8b6b21bce86f5ec9d2d82086645ba522d2c28bf544abd1327ae79a5f737ad490",
+        408956,
+        "9913191a1d2ee909c579312aef6c47564dfb5c262815438128e801c152cf4a5b",
     ),
     (
         "venues/rowplay-venue-bike-medium.json",
-        10197,
-        "e54f0a3f62777d04b0ae05949c881eb57228b8a21ee16419b9151d3dda68d5c3",
+        9372,
+        "5ad78157c245ff0bcc8603354c7e0fb5c74b3ae98f5b6e3093da967aa74f6de4",
     ),
     (
         "venues/rowplay-venue-bike-ultra.glb",
-        1452864,
-        "a41dae5364675539f9e59c667678c728b3724894d029ad94a9ce661e7bcbe958",
+        1097624,
+        "83569da5332c4b3c2dbb0d8bf9a3b1f1d44dfb3aa08514f4f31172b573f2be24",
     ),
     (
         "venues/rowplay-venue-bike-ultra.json",
-        20603,
-        "1fee74c1eb748480dd91a4af656b76c84be32f11dc7207d6cea4172666fea827",
+        17809,
+        "5852a0b70df0559f6b6ae655639b91d0156c66d394758d52712392284e9e9118",
     ),
     (
         "venues/rowplay-venue-skierg-high.glb",
@@ -216,6 +216,8 @@ fn assets_dir() -> PathBuf {
 
 const AUTHORED: &[&str] = &[
     "authored/MANIFEST.json",
+    "authored/bike-dressing.blend",
+    "authored/bike-dressing.glb",
     "authored/buoy.glb",
     "authored/impostor-cards.glb",
     "authored/impostor-ski-cards.glb",
@@ -1057,6 +1059,52 @@ fn the_ski_dressing_matches_its_source_and_budgets() {
         assert!(shown[i] <= budget["instances"][tier].as_u64().unwrap());
         assert!(drawn[i] <= budget["drawn"][tier].as_u64().unwrap());
     }
+}
+
+/// `tools/blender/export_bike_dressing.py` exports the BikeErg structures
+/// from the committed `.blend`. This test compares the manifest with the
+/// source, the triangle counts of the GLB, the budgets (docs/assets.md) and
+/// the track that the exporter examined.
+#[test]
+fn the_bike_dressing_matches_its_source_and_budgets() {
+    use rowplay_viewmodel::replay::dressing::{BIKE_DRESSING_PREFIX, validate_dressing};
+    use rowplay_viewmodel::replay::velodrome::{INSIDE_EDGE, OUTSIDE_EDGE};
+    let dir = assets_dir().join("authored");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
+    let dressing = &manifest["bikeDressing"];
+    assert_eq!(dressing["source"].as_str(), Some("bike-dressing.blend"));
+    let blend = std::fs::read(dir.join("bike-dressing.blend")).unwrap();
+    assert_eq!(
+        dressing["sourceSha256"].as_str(),
+        Some(sha256_hex(&blend).as_str()),
+        "bike-dressing.blend changed without a re-export (cargo xtask blender bike-dressing)"
+    );
+    assert_eq!(dressing["track"]["innerR"].as_f64(), Some(INSIDE_EDGE));
+    assert_eq!(dressing["track"]["outerR"].as_f64(), Some(OUTSIDE_EDGE));
+    let budget = &dressing["budget"];
+    assert_eq!(budget["structure"].as_u64(), Some(800));
+    assert_eq!(budget["structures"].as_u64(), Some(2_000));
+
+    let recount = validate_dressing(
+        &std::fs::read(dir.join("bike-dressing.glb")).unwrap(),
+        BIKE_DRESSING_PREFIX,
+    )
+    .expect("the bike dressing GLB honours its contract");
+    assert!(recount.variants.is_empty(), "the BikeErg has no furniture");
+    let triangles = dressing["triangles"].as_object().unwrap();
+    assert_eq!(triangles.len(), recount.structures.len());
+    for mesh in &recount.structures {
+        assert_eq!(
+            triangles[&mesh.name].as_u64(),
+            Some(mesh.triangles),
+            "{}: the manifest's triangle count is not the GLB's",
+            mesh.name
+        );
+        assert!(mesh.triangles <= 800, "{}", mesh.name);
+    }
+    let total: u64 = recount.structures.iter().map(|s| s.triangles).sum();
+    assert!(total <= 2_000);
 }
 
 /// The tile of the water normal is the tile that the scene repeats.

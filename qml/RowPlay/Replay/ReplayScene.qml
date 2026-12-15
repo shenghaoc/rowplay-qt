@@ -174,9 +174,10 @@ Item {
     // the frame values that `placeLeaf7` used, for the blade-roll check. `p` is
     // the leaf's scene position with the hull roll.
     // The reflection roles of the BikeErg scene for the gate. Each model of
-    // the four hall tiers, the track, the athletes and the equipment must
-    // receive the light of the hall probe. Each visible model that moves
-    // (below `courseNode` and `ghostCourseNode`) must not be in its cube.
+    // the four hall tiers, the BikeErg dressing, the track, the athletes and
+    // the equipment must receive the light of the hall probe. Each visible
+    // model that moves (below `courseNode` and `ghostCourseNode`) must not be
+    // in its cube.
     // Returns `receivers=N movers=N faults=N`, then up to eight faults.
     function gateReflectionReport() {
         var faults = []
@@ -201,6 +202,7 @@ Item {
         var hall = [venueBikeLow, venueBikeMedium, venueBikeHigh, venueBikeUltra]
         for (let tier = 0; tier < hall.length; ++tier)
             walk(hall[tier], "venue" + tier, true, false)
+        walk(bikeDressing, "dressing", true, false)
         walk(bikeCourse, "track", true, false)
         var receivers = { athlete: athlete, rigs: rigs, rigsMirror: rigsMirror,
                           ghostAthlete: ghostAthlete, ghostRigs: ghostRigs,
@@ -561,6 +563,14 @@ Item {
         // pavilions, the terrace and the floodlights of the baked venue.
         SkiDressing {
             visible: Replay.sportIndex === 1 && Replay.loadState !== "error"
+                     && replayRoot.shows("dressing")
+            tier: Replay.effectiveQuality
+        }
+        // The BikeErg structures. They replace the stands, the finish gantry,
+        // the scoreboard and the roof trusses of the baked venue.
+        BikeDressing {
+            id: bikeDressing
+            visible: Replay.sportIndex === 2 && Replay.loadState !== "error"
                      && replayRoot.shows("dressing")
             tier: Replay.effectiveQuality
         }
