@@ -104,12 +104,13 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "assets/replay/authored")
     parser.add_argument("--previews", type=Path, default=ROOT / "build/previews")
     parser.add_argument("--only", choices=("all", "shell", "ski-pole", "water", "environment", "impostors",
-                                            "dressing", "ski-environment"),
+                                            "dressing", "ski-environment", "ski-impostors"),
                         default="all",
                         help="rebuild one part alone and re-pin it in MANIFEST.json: shell, "
                              "ski-pole, "
                              "water or environment, impostors (the far bank's tree line), "
-                             "dressing, ski-environment")
+                             "dressing, ski-environment, ski-impostors (the cards of the SkiErg "
+                             "ridges)")
     parser.add_argument("--ski-course", type=json.loads,
                         help="the SkiErg course as JSON (piste::environment_contract); "
                              "`cargo xtask blender` gives it")
@@ -133,6 +134,8 @@ def main():
             pinned = ["water-normal.png"]
         elif args.only == "impostors":
             report["impostors"], pinned = impostors.build(args.output / "rowing-environment.blend", args.output)
+        elif args.only == "ski-impostors":
+            report["skiImpostors"], pinned = impostors.build_ski(args.output / "ski-environment.blend", args.output)
         elif args.only == "dressing":
             report["dressing"] = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
             pinned = ["rowing-dressing.blend", "rowing-dressing.glb",
@@ -140,7 +143,8 @@ def main():
         elif args.only == "ski-environment":
             report["skiEnvironment"] = export_ski_environment.build(
                 args.output / "ski-environment.blend", args.output, args.ski_course)
-            pinned = ["ski-environment.blend", "ski-environment.glb"]
+            pinned = ["ski-environment.blend", "ski-environment.glb",
+                      *(f"instances/ski-forest-{v}.xml" for v in export_ski_environment.VARIANTS)]
         else:
             report["environment"] = export_environment.build(
                 args.output / "rowing-environment.blend", args.output)
@@ -166,11 +170,13 @@ def main():
     impostors_report, _ = impostors.build(args.output / "rowing-environment.blend", args.output)
     ski_environment_report = export_ski_environment.build(
         args.output / "ski-environment.blend", args.output, args.ski_course)
+    ski_impostors_report, _ = impostors.build_ski(args.output / "ski-environment.blend", args.output)
     report = {"blender": bpy.app.version_string, "seed": SEED,
               "buoyTriangles": triangles, "buoyInstances": 256,
               "textureMax": 512, "shell": shell_report, "skiPole": pole_report, "water": water_report,
               "environment": environment_report, "impostors": impostors_report, "dressing": dressing_report,
-              "skiEnvironment": ski_environment_report, "files": pin_files(args.output)}
+              "skiEnvironment": ski_environment_report, "skiImpostors": ski_impostors_report,
+              "files": pin_files(args.output)}
     report.update(carried_records(args.output / "MANIFEST.json"))
     write_manifest(args.output, report)
 

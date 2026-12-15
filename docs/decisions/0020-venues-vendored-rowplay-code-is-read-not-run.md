@@ -30,8 +30,8 @@ different repository.
      contract sidecars and the procedural maps in `assets/replay/venues/`
      by SHA-256.
    - `ASSET_PROVENANCE.md` records their source: a bake of the web builder
-     at rowplay `011e830`. The SkiErg files are that bake without its hills
-     and snowbanks, which `ski-environment.blend` supplies (ADR 0016). The
+     at rowplay `011e830`. The SkiErg files are that bake without its hills,
+     snowbanks and trees, which `ski-environment.blend` supplies (ADR 0016). The
      rower files were removed, because the authored rowing assets replace
      all of the rower bake (ADR 0016).
    - A change to a venue asset is a reviewed change of the hash table.

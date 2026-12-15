@@ -35,6 +35,7 @@ cargo xtask blender environment   # export the rowing environment from its .blen
 cargo xtask blender impostors     # the far-bank cards, from the environment's .blend
 cargo xtask blender dressing      # export the course dressing from its .blend
 cargo xtask blender ski-environment   # export the SkiErg environment from its .blend
+cargo xtask blender ski-impostors     # the SkiErg ridge cards, from the same .blend
 cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend
 ```
 
@@ -197,10 +198,14 @@ to that file.
 ## SkiErg environment
 
 `assets/replay/authored/ski-environment.blend` is the source.
-`export_ski_environment.py` validates it and writes `ski-environment.glb`.
-The docstring of the script gives the contract of the file. The collection
-`ski-<tier>` holds the terrain mesh and the snowdrift mesh of that tier. The
-mesh checks and the GLB writer are those of `export_environment.py`.
+`export_ski_environment.py` validates it and writes `ski-environment.glb`
+and one instance table for each conifer variant,
+`instances/ski-forest-<variant>.xml`. The docstring of the script gives the
+contract of the file. The collection `ski-<tier>` holds the terrain mesh and
+the snowdrift mesh of that tier. `ski-tree-variants` holds the three conifer
+variants, and `ski-forest-<tier>` holds the trees that the tier adds, as
+linked duplicates. The mesh checks, the instance checks and the GLB writer
+are those of `export_environment.py`.
 
 The course is not in the script. `cargo xtask blender` reads
 `piste::environment_contract` (the snow edge, the height of the snow and the
@@ -228,11 +233,28 @@ The exporter refuses these conditions:
   - Faces that are vertical (the Z component of the normal is zero):
     reshape or remove them. A flip does not repair them, because the Z
     component stays zero.
+- a conifer variant above 400 triangles, or a tier above its tree count or
+  its drawn triangles
+- a variant with no Low tree
+- a tree nearer to the course than 8 m outside the drift band
+- a tree above the ground, or more than 0.8 m below it, on the terrain of a
+  tier that shows it (the snow plain of the scene is at -0.02 m beyond the
+  terrain). The ground is the terrain triangles of the GLB that the script
+  exports, not the quads of the source. The export divides each quad along
+  one diagonal, and a quad that is not flat has a different height along
+  the other diagonal. The script exports to a temporary directory, reads
+  the triangles back, and writes the GLB and the tables only if the forest
+  passes
+- a tree nearer than 1 m to a structure of the venue of a tier that shows
+  it. The script reads the structures from the venue files: each mesh node
+  and each instance of a group. A flat node and a node round the centre
+  (the ground, the horizon rings) are not structures.
 
 To change the environment:
 
 1. Open the file in Blender, change each tier and save it.
 2. Run `cargo xtask blender ski-environment`.
+3. Run `cargo xtask blender ski-impostors`.
 
 The `skiEnvironment` section of the manifest records the SHA-256 of the
 file, the triangle counts, the budgets and the course. The asset tests
@@ -240,9 +262,37 @@ examine these values, and a test of `piste.rs` compares the course with the
 code. `build.rs` examines the GLB through
 `replay::environment::validate_ski_environment`.
 
-The exporter does not examine the objects of the baked venue. Keep the
-terrain outside the trees (92 m from the centre) and the drifts away from
-the course fencing.
+The exporter does not examine the terrain and the drifts against the baked
+venue. Keep the terrain outside 92 m from the centre and the drifts away
+from the course fencing.
+
+### Ridge cards
+
+`impostors.py` (`build_ski`) draws the three conifer variants as cards on
+the upper slopes of the terrain, 140 m to 178 m from the centre, as the
+far-bank tree line. It writes `impostor-ski-<variant>.png` and
+`instances/impostor-ski-<variant>.xml`.
+
+- **Ground.** A card has one position for all the tiers that show it. The
+  rule is the rule of a tree: the foot of the card is at or below the
+  ground of each of those tiers, by at most 0.8 m. The foot is 0.3 m below
+  the lowest of those grounds. Thus the scatter does not use a site where
+  the grounds of the tiers differ by more than 0.5 m. It draws sites from
+  its seeded sequence until each tier has its count: 86, 65 and 55 cards
+  for Low, Medium and High. The script refuses a table with a card that
+  breaks the rule. The ground is the terrain triangles of
+  `ski-environment.glb`. The script refuses a GLB whose terrain triangles
+  are not the triangles of the open file. Thus run
+  `cargo xtask blender ski-environment` first.
+- **Rectangles.** The script writes `impostor-ski-cards.glb`: one rectangle
+  for each variant, with the size of its image in metres. Thus the scale of
+  a card is one number, its size, on the three axes. `build.rs` examines
+  the GLB through `replay::environment::validate_ski_cards`. The cards of
+  the far bank use the square `#Rectangle` of Qt, and their scale is the
+  width and the height of the image.
+
+The `skiImpostors` section of the manifest records the SHA-256 of the
+source, thus run the script after each change to the file.
 
 ## Course dressing
 
