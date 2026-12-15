@@ -142,7 +142,7 @@ A check of one screen's logic (bindings, signals and state changes, not
 how the screen looks) is a QML test, not a gate step. The gate walk keeps
 what needs the full app in a real window: the 3D scene, the captures,
 native rendering and the shortcut contract. The walk passes over the step
-numbers in `gate::NO_STEP`, which have no step in `Main.qml`; a step
+numbers in `gate::NO_STEP`, which have no step in `GateHarness.qml`; a step
 removed from the walk adds its numbers there.
 
 To add a test, add `tests/quick/tst_<name>.qml`. Register in
@@ -215,6 +215,17 @@ All builds read these variables:
   `QSG_INFO=1 QSG_RENDER_TIMING=1` for the Qt frame times.
 
 ## The gate walk
+
+The walk is `qml/RowPlay/GateHarness.qml`. `Main.qml` does not name
+`GateHarness` as a type, and `qmldir` does not list it. When
+`Settings.gateMode` is on, the `Loader` `gateHarness` of `Main.qml` loads
+the file by its URL (`setSource`). Thus a normal start does not read,
+compile or create it, and an error in the file cannot stop a normal start.
+The harness reaches the window through its `shell` property and the items
+of `Main.qml` that it drives through `ui`, a map of their ids. The walk
+refers to an item by its name in that map, not by its position in a
+layout. A new item that the walk must reach gets an `id` and an entry in
+the map in `Main.qml`.
 
 ### Gate profiles
 

@@ -81,7 +81,7 @@ const SINGLETONS: [&str; 5] = ["Library", "Detail", "Settings", "Sync", "Replay"
 const MESSAGE_PATTERN: &str = "%{time process} %{if-category}%{category}: %{endif}%{message}";
 
 /// The gate steps that open each phase of the walk (the gate timer of
-/// `Main.qml`), in step order. The water walk (110 to 114) runs between the
+/// `GateHarness.qml`), in step order. The water walk (110 to 114) runs between the
 /// tier cycle (65) and the phase shots (66).
 const PHASES: [(u32, &str); 12] = [
     (1, "shell and languages"),
@@ -388,7 +388,7 @@ impl Floor {
 }
 
 /// The contrast floors for the content that the app draws on the system
-/// colours (`logGateContrast` in `Main.qml`): the PB capsule label on its
+/// colours (`logGateContrast` in `GateHarness.qml`): the PB capsule label on its
 /// fill at 4.5:1, and the focus ring and the scrubber fill on their surfaces
 /// at 3:1. The style owns the text on the accent (ADR 0015).
 fn assert_contrast_floors(log: &str) {
@@ -575,7 +575,7 @@ const KEYBOARD_CONTRACT: [&str; 19] = [
     "the replay contract leaves keyboard focus where it found it",
 ];
 
-/// The access-key contract (ADR 0019, `gateAccessKeys*` in `Main.qml`). Each
+/// The access-key contract (ADR 0019, `gateAccessKeys*` in `GateHarness.qml`). Each
 /// access key triggers its control, and a dialog shows its underlines only
 /// while Alt is down. The walk does not press Log out, because that clears
 /// the stored token. macOS has no access keys.

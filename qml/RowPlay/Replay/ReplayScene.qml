@@ -97,12 +97,12 @@ Item {
     property var ghostGripNodes: ({})
     property var ghostBasketNodes: ({})
     // Gate hook: the live athlete and its equipment do not cast a shadow
-    // (Main.qml). The venue casts as before, thus the difference from the
+    // (GateHarness.qml). The venue casts as before, thus the difference from the
     // capture of before is the shadow of the athlete and the equipment only.
     property bool athleteShadowSuppressed: false
     onAthleteShadowSuppressedChanged: setLiveCasting(!athleteShadowSuppressed)
     // Gate hook: the instanced draws of the shown venue variant hidden
-    // (Main.qml).
+    // (GateHarness.qml).
     property bool venueInstancesSuppressed: false
     property var venueSuppressedModels: []
     onVenueInstancesSuppressedChanged: {

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The step sequence of the gate walk for each profile (CONTRIBUTING.md).
-//! `Main.qml` runs one step for each gate tick and gets the subsequent step
+//! `GateHarness.qml` runs one step for each gate tick and gets the subsequent step
 //! from [`next_step`], a pure function that a unit test can enumerate.
 //!
 //! The loop of the entry walk (302 → 299) and the work of each bench step
-//! stay in `Main.qml`.
+//! stay in `GateHarness.qml`.
 
 use rowplay_viewmodel::replay::venue_runtime::VenueCasters;
 
@@ -83,7 +83,7 @@ pub(crate) fn entry_workouts(value: Option<&str>) -> Vec<i32> {
         .collect()
 }
 
-/// The bench cases, each with its step in `Main.qml`. The step before the
+/// The bench cases, each with its step in `GateHarness.qml`. The step before the
 /// first case of a sport (86, 91 and 96) loads that sport and its rival.
 /// `bike-switch` switches the colour scheme two times on the BikeErg at
 /// Ultra and logs the longest frame after each switch.
@@ -364,12 +364,12 @@ impl GateWalk {
 /// - the skier, paused after a pole plant for `water-ski-plant`.
 pub(crate) const WATER_STEPS: std::ops::RangeInclusive<u32> = 110..=114;
 
-/// Step numbers that have no step in `Main.qml`, as first and last of each
+/// Step numbers that have no step in `GateHarness.qml`, as first and last of each
 /// run: the walk passes over them. A check of one screen's logic is a QML
 /// test, not a gate step (CONTRIBUTING.md, "QML component tests").
 pub(crate) const NO_STEP: &[(u32, u32)] = &[(14, 21), (24, 43), (46, 46), (230, 231)];
 
-/// Whether `Main.qml` has no step numbered `number`.
+/// Whether `GateHarness.qml` has no step numbered `number`.
 fn has_no_step(number: u32) -> bool {
     NO_STEP
         .iter()
@@ -408,7 +408,7 @@ fn sequence_step(walk: &GateWalk, step: u32) -> Option<u32> {
         GateProfile::Captures if next == 51 => return Some(52),
         GateProfile::Captures if (54..65).contains(&next) => return Some(65),
         GateProfile::Captures if step >= 84 => return None,
-        // Start-up, then select (300), press (301) and close (302). `Main.qml`
+        // Start-up, then select (300), press (301) and close (302). `GateHarness.qml`
         // sends 302 back to 299 while workouts remain.
         GateProfile::Entry => {
             return match step {

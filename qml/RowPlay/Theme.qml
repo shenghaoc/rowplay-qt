@@ -168,7 +168,7 @@ QtObject {
     // Functions of a palette `p`: its opaque `window`, `text`, `button` and
     // `buttonText` colours and its `highContrast` flag. The tokens apply them to
     // `systemColours`. The gate runs them on fixed palettes (`gate contrast`,
-    // Main.qml).
+    // GateHarness.qml).
 
     readonly property var systemColours: ({
         window: sysWindow, text: sysText, button: hcButton,
