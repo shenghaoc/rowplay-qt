@@ -2087,7 +2087,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         assert_venue_draws(&combined, &venue_dir, sport, tag, lines.len(), tiers);
     }
 
-    // A scheme change on the rower reaches the walked SkiErg materials
+    // A scheme change on the rower reaches the generated SkiErg materials
     // (`gateVenueSchemeChange`, step 57 of the full walk).
     if matches!(profile, Profile::Full) {
         let report = combined

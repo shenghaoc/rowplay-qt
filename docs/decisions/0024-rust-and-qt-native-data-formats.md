@@ -36,9 +36,9 @@ two actively.
      (110 ms) are such a value.
 5. **Data that only QML uses does not go through Rust.** It is in the
    asset, where balsam generates it (the light materials of the venues).
-   Or it is QML properties that `build.rs` writes adjacent to the balsam
-   component: the dark colours, texture bindings and instance groups of
-   each venue component.
+   Or it is QML properties that `build.rs` writes into the balsam
+   component: the colours, texture bindings, shadow roles and instance
+   groups of each venue component.
 6. **Numbers cross the bridge as lists of numbers.** Per-frame and
    per-step values are flat numeric lists, with their names adjacent to
    them. Examples are the pose frame and the grip poses. Structured values

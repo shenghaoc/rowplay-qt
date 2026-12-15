@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The facts of the baked venues that the scene needs at run time: the shadow
-//! roles, which the vendored GLBs do not contain, and the height changes that
-//! the course layers need. The scene reads them through
-//! `Replay.venueShadowFlags` and `Replay.venueOffsetY`.
+//! The facts of the baked venues that the GLBs do not contain: the shadow
+//! roles and the height changes that the course layers need. build.rs
+//! writes them into the generated venue QML ([`super::venue_qml`]). Only the
+//! caster set of the replay bench is read at run time
+//! (`Replay.venueCasters`).
 
 /// The mesh casts the shadow of the key light.
 pub(crate) const SHADOW_CASTS: u8 = 1;
@@ -53,6 +54,38 @@ impl VenueCasters {
             Self::None => false,
         }
     }
+
+    /// The level that the generated venue QML compares with
+    /// [`venue_caster_rank`]: a mesh casts if the level is at least its rank.
+    #[must_use]
+    pub const fn level(self) -> u8 {
+        match self {
+            Self::None => 0,
+            Self::Structures => 1,
+            Self::All => 2,
+        }
+    }
+}
+
+/// Returns the lowest [`VenueCasters::level`] at which a venue mesh casts:
+/// 1 for a structure, 2 for an instanced mesh of posts, `None` for a mesh
+/// that never casts.
+#[must_use]
+pub fn venue_caster_rank(name: &str) -> Option<u8> {
+    let family = venue_mesh_family(name);
+    if !SHADOW_CASTERS.contains(&family.as_str()) {
+        None
+    } else if POST_CASTERS.contains(&family.as_str()) {
+        Some(2)
+    } else {
+        Some(1)
+    }
+}
+
+/// True if a venue mesh receives the shadow of the key light.
+#[must_use]
+pub fn venue_receives(name: &str) -> bool {
+    SHADOW_RECEIVERS.contains(&venue_mesh_family(name).as_str())
 }
 
 /// The venue meshes that receive a shadow. `#` replaces an index.
@@ -127,7 +160,10 @@ pub fn venue_offset_y(name: &str) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{POST_CASTERS, SHADOW_CASTERS, SHADOW_CASTS, VenueCasters, venue_shadow_flags};
+    use super::{
+        POST_CASTERS, SHADOW_CASTERS, SHADOW_CASTS, SHADOW_RECEIVES, VenueCasters,
+        venue_caster_rank, venue_receives, venue_shadow_flags,
+    };
 
     #[test]
     fn each_caster_set_is_a_subset_of_the_casters() {
@@ -143,6 +179,29 @@ mod tests {
             assert_eq!(casts(name, VenueCasters::All), all, "{name}");
             assert_eq!(casts(name, VenueCasters::Structures), structures, "{name}");
             assert!(!casts(name, VenueCasters::None), "{name}");
+        }
+    }
+    #[test]
+    fn the_rank_and_the_receivers_match_the_shadow_flags() {
+        for name in [
+            "environment:skierg:timing-arch-leg-2",
+            "environment:skierg:piste-poles",
+            "environment:skierg:snowbank",
+            "environment:skierg:stadium-field",
+            "environment:bike:rail-posts",
+            "environment:bike:finish-gantry-deck",
+            "environment:bike:stands-tier-2-sector-11",
+        ] {
+            for casters in [
+                VenueCasters::All,
+                VenueCasters::Structures,
+                VenueCasters::None,
+            ] {
+                let flags = venue_shadow_flags(name, casters);
+                let ranked = venue_caster_rank(name).is_some_and(|rank| casters.level() >= rank);
+                assert_eq!(flags & SHADOW_CASTS != 0, ranked, "{name} {casters:?}");
+                assert_eq!(flags & SHADOW_RECEIVES != 0, venue_receives(name), "{name}");
+            }
         }
     }
 }
