@@ -38,6 +38,7 @@ use super::stroke_clip::StrokeClips;
 use strum::VariantArray as _;
 
 mod deformation;
+pub mod mass;
 mod stroke;
 use super::pose::{
     ContactTargets, PolePlacement, Residuals, RowerOarInputs, bike_targets, geometry, rower_targets,

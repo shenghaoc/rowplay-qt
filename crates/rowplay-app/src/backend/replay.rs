@@ -23,10 +23,10 @@ use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase, mirror_view};
-use rowplay_viewmodel::replay::course::{AccentCues, Lane, Placement, accents, advance_anim_phase};
+use rowplay_viewmodel::replay::course::{AccentCues, Lane, Placement};
 use rowplay_viewmodel::replay::equipment::{
-    crank_rotation, layout_json as equipment_layout_json, pole_rotation, pole_visual_rotation,
-    roll_rotation, write_rower_frame, yaw_rotation,
+    accent_rotation, crank_rotation, layout_json as equipment_layout_json, pole_rotation,
+    pole_visual_rotation, write_rower_frame, yaw_rotation,
 };
 use rowplay_viewmodel::replay::frame;
 use rowplay_viewmodel::replay::grip::{athlete_grip_table, warped_cycle};
@@ -100,7 +100,6 @@ pub(crate) struct ReplayBackend {
     /// The loaded workout and its rival.
     race: Option<Race>,
     camera: CameraState,
-    anim_phase: f64,
     last_distance: f64,
     dirty: bool,
     reduce_motion: bool,
@@ -144,7 +143,6 @@ pub(crate) struct ReplayBackend {
     // The ghost.
     ghost_frame: Vec<f32>,
     ghost_camera: CameraState,
-    ghost_anim_phase: f64,
     ghost_last_distance: f64,
     has_ghost: bool,
     gap_text: String,
@@ -309,7 +307,6 @@ impl Default for ReplayBackend {
             closeup_camera: false,
             blade_camera: false,
             corrective_probe: false,
-            anim_phase: 0.0,
             last_distance: 0.0,
             dirty: false,
             reduce_motion: false,
@@ -341,7 +338,6 @@ impl Default for ReplayBackend {
             mirror_camera: Vec::new(),
             ghost_frame: Vec::new(),
             ghost_camera: CameraState::new(Sport::Rower),
-            ghost_anim_phase: 0.0,
             ghost_last_distance: 0.0,
             has_ghost: false,
             gap_text: String::new(),
@@ -495,9 +491,8 @@ fn closeup_camera_view(
     (position, aim_world, 45.0)
 }
 
-/// Returns the SkiErg close-up, with the offset from the aim. The 1.45 m
-/// surge is on the rig group, thus an offset from the placement puts the
-/// camera in the athlete.
+/// Returns the SkiErg close-up, with the offset from the aim. The aim has
+/// the surge of the rig group.
 fn closeup_camera_view_from_aim(
     placement: &Placement,
     aim_local: DVec3,
@@ -905,7 +900,6 @@ impl ReplayBackend {
         }
         self.ghost_frame = frame::empty_frame();
         self.ghost_camera = CameraState::new(race.sport());
-        self.ghost_anim_phase = 0.0;
         self.ghost_last_distance = 0.0;
         self.water_jumped();
         // A new rival at the finish must get a new verdict.
@@ -973,10 +967,7 @@ impl ReplayBackend {
             0.0
         };
         race.seek(fraction * race.player().state().duration());
-        self.water_jumped();
-        self.dirty = true;
-        self.advance(0.0);
-        self.notify_frame();
+        self.show_seek();
     }
 
     #[qslot]
@@ -988,10 +979,7 @@ impl ReplayBackend {
             return;
         }
         race.seek(race.player().state().time() + delta);
-        self.water_jumped();
-        self.dirty = true;
-        self.advance(0.0);
-        self.notify_frame();
+        self.show_seek();
     }
 
     /// The gate's probe of the velodrome ghost framing. It seeks the race
@@ -1256,6 +1244,17 @@ impl ReplayBackend {
         }
     }
 
+    /// Makes the first frame after a seek. The cameras start again at their
+    /// rigs, thus their damping does not move them across the course.
+    fn show_seek(&mut self) {
+        self.water_jumped();
+        self.camera.initialised = false;
+        self.ghost_camera.initialised = false;
+        self.dirty = true;
+        self.advance(0.0);
+        self.notify_frame();
+    }
+
     /// Records a seek or a load: the scene resets its particles, and the jump
     /// is not a catch.
     fn water_jumped(&mut self) {
@@ -1307,7 +1306,6 @@ impl ReplayBackend {
         self.playing = false;
         self.progress = 0.0;
         self.camera = CameraState::new(sport);
-        self.anim_phase = 0.0;
         self.last_distance = 0.0;
         self.water_jumped();
         let index = SPORTS.iter().position(|s| *s == sport).unwrap_or(0) as i64;
@@ -1448,20 +1446,7 @@ impl ReplayBackend {
 
         let placement = race.course().place(distance, Lane::Live);
         let cues = AccentCues::from_graph(&sample_motion_graph(sport, &stroke));
-        self.anim_phase = advance_anim_phase(
-            self.anim_phase,
-            sampled.spm,
-            dt,
-            playing,
-            self.reduce_motion,
-        );
-        let accent = accents(
-            sport,
-            cues,
-            self.anim_phase,
-            sampled.spm,
-            self.reduce_motion,
-        );
+        let accent = player.accents(cues, race.course(), Lane::Live, self.reduce_motion);
 
         let course_moved = distance != self.last_distance;
         self.last_distance = distance;
@@ -1565,7 +1550,10 @@ impl ReplayBackend {
         write_quat(
             f,
             frame::ACCENT_ROLL,
-            roll_rotation(accent.roll + lean(&placement) + live_boat_roll),
+            accent_rotation(
+                accent.roll + lean(&placement) + live_boat_roll,
+                accent.pitch,
+            ),
         );
         for value in &mut f[frame::EQUIPMENT..frame::EQUIPMENT + frame::EQUIPMENT_COUNT] {
             *value = 0.0;
@@ -1652,20 +1640,7 @@ impl ReplayBackend {
 
             let g_placement = race.course().place(g_distance, Lane::Ghost);
             let g_cues = AccentCues::from_graph(&sample_motion_graph(sport, &g_stroke));
-            self.ghost_anim_phase = advance_anim_phase(
-                self.ghost_anim_phase,
-                g_sampled.spm,
-                dt,
-                playing,
-                self.reduce_motion,
-            );
-            let g_accent = accents(
-                sport,
-                g_cues,
-                self.ghost_anim_phase,
-                g_sampled.spm,
-                self.reduce_motion,
-            );
+            let g_accent = ghost.accents(g_cues, race.course(), Lane::Ghost, self.reduce_motion);
 
             let gf = &mut self.ghost_frame;
             gf[frame::COURSE_X] = g_placement.x as f32;
@@ -1676,7 +1651,10 @@ impl ReplayBackend {
             write_quat(
                 gf,
                 frame::ACCENT_ROLL,
-                roll_rotation(g_accent.roll + lean(&g_placement) + ghost_boat_roll),
+                accent_rotation(
+                    g_accent.roll + lean(&g_placement) + ghost_boat_roll,
+                    g_accent.pitch,
+                ),
             );
 
             for value in &mut gf[frame::EQUIPMENT..frame::EQUIPMENT + frame::EQUIPMENT_COUNT] {
@@ -2289,8 +2267,7 @@ mod tests {
             );
             let aim_distance =
                 ((aim[0] - athlete[0]).powi(2) + (aim[2] - athlete[2]).powi(2)).sqrt();
-            // The SkiErg aim includes the 1.45 m surge.
-            let aim_budget = if id == 1003 { 2.5 } else { 1.2 };
+            let aim_budget = 1.2;
             assert!(
                 aim_distance < aim_budget,
                 "workout {id}: close-up aim is {aim_distance:.2} m off the athlete"
@@ -2540,6 +2517,37 @@ mod tests {
                     (placed - sought).abs() < 1e-9,
                     "seek to {fraction}, camera component {axis}: {sought} after the seek, \
                      {placed} placed afresh"
+                );
+            }
+        }
+    }
+
+    /// A seek in playback puts the camera at the rig in its first frame. The
+    /// damping of the camera must not move it across the course.
+    #[test]
+    fn a_seek_in_playback_snaps_the_camera() {
+        seed_demo_library();
+        for workout in [1001, 1003] {
+            let mut replay = ReplayBackend::default();
+            replay.load_workout(workout);
+            replay.play();
+            for _ in 0..120 {
+                replay.tick(1.0 / 60.0);
+            }
+            for fraction in [0.5, 0.25, 0.8] {
+                let before = replay.camera.position;
+                replay.seek(fraction);
+                assert!(replay.playing, "the seek must not pause");
+                let sought = replay.camera;
+                assert!(before.distance(sought.position) > 1.0, "the camera moved");
+                replay.camera.initialised = false;
+                replay.dirty = true;
+                replay.advance(0.0);
+                assert!(
+                    sought.position.distance(replay.camera.position) < 1e-9
+                        && sought.aim.distance(replay.camera.aim) < 1e-9,
+                    "{workout} at {fraction}: {sought:?} and {:?}",
+                    replay.camera
                 );
             }
         }

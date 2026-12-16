@@ -164,7 +164,7 @@ Quick draws. The application ships no image file for them.
 The RowErg wake starts at the stern of the hull as the scene draws it.
 `sternOnLane` maps the farthest point astern of the hull model, on its
 centre line at the waterline, into the frame of the lane. The start point
-follows the bob and the roll of the hull. It does not follow the stroke
+follows the bob, the roll and the pitch of the hull. It does not follow the stroke
 surge, because the surge puts the stamps too near to each other in the
 recovery. The stern is 3.9 m astern (`row_equipment::HULL_STERN`). The web
 renderer uses a fixed point 4.15 m astern on the lane.
@@ -245,7 +245,8 @@ The water walk makes these captures:
   after the seek.
 - The seed is `fixed 7`, and the allocation is `52/52/112`.
 - Each wake starts on the centre line, 3.9 m astern, above the water by
-  0.045 m at most.
+  0.072 m at most: 0.045 m, and the 0.027 m that the stern rises at the
+  full pitch of the hull (3.9 m · sin 0.4°).
 - At the pause in the drive, the mist is on and the two blade leaves are
   below the water plane.
 - After the pause, the application presents no frame in three ticks, and no

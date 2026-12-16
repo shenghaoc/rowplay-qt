@@ -17,11 +17,13 @@ use glam::{DQuat, DVec3};
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
+use rowplay_core::replay::rower_centre;
 use rowplay_core::replay::ski_equipment::{
     ATHLETE_STATURE, POLE_FIS_LENGTH, POLE_STATURE_SHARE, POLE_STRAP_ABOVE_GRIP_CENTRE,
 };
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
+use rowplay_viewmodel::replay::body::mass::centre_of_mass;
 use rowplay_viewmodel::replay::body::{
     ArmOutcome, BIKE_MIN_TORSO_ANGLE, BodyError, BodyPosed, BodySolver, ELBOW_FLEXION,
     KNEE_FLEXION, skin_locals,
@@ -750,4 +752,104 @@ fn the_deformation_block_is_packed() {
             );
         }
     }
+}
+
+/// The centre of mass of the posed rower at the part `progress` of the
+/// drive or of the recovery, at `rate` (spm): toward the bow and up (m).
+/// The drive part of a RowErg stroke at `rate` (spm).
+fn drive_fraction(rate: f64) -> f64 {
+    fallback_stroke_pose(Sport::Rower, 0.0, rate).drive_frac
+}
+
+fn posed_centre(solver: &BodySolver, drive: bool, progress: f64, rate: f64) -> [f64; 2] {
+    let share = drive_fraction(rate);
+    let cycle = if drive {
+        progress * share
+    } else {
+        share + progress * (1.0 - share)
+    };
+    // The end of the recovery is the catch of the next stroke.
+    let stroke = fallback_stroke_pose(
+        Sport::Rower,
+        cycle.rem_euclid(1.0) * std::f64::consts::TAU,
+        rate,
+    );
+    let rig = solve_rig_pose(Sport::Rower, &stroke, 0.0, false);
+    let posed = solver.pose(&rig, warped_cycle(stroke.warped_phase));
+    let centre = centre_of_mass(solver, Sport::Rower, &posed);
+    // The stern is at +z in the frame of the shell.
+    [-centre.z, centre.y]
+}
+
+/// Prints the tables of `rowplay_core::replay::rower_centre`:
+/// `cargo test -p rowplay-viewmodel --test athlete_body -- --ignored
+/// --nocapture print_the_rower_centre_tables`.
+#[test]
+#[ignore = "prints the tables of rower_centre.rs"]
+fn print_the_rower_centre_tables() {
+    let (_, solver) = athlete();
+    for (name, drive) in [("DRIVE", true), ("RECOVERY", false)] {
+        println!("pub const {name}: [[f64; 2]; POINTS] = [");
+        for at in 0..rower_centre::POINTS {
+            let progress = at as f64 / (rower_centre::POINTS - 1) as f64;
+            let [bow, up] = posed_centre(&solver, drive, progress, rower_centre::TABLE_RATE);
+            println!("    [{bow:.7}, {up:.7}],");
+        }
+        println!("];");
+    }
+}
+
+/// The tables of `rower_centre` are the centre of mass of the posed body
+/// at 30 spm, to 0.01 mm at their points and to 0.1 mm between them. At
+/// another rate the feather and the squaring, whose times are in seconds,
+/// turn the forearms at another part of the stroke: the centre of mass is
+/// then 0.15 mm from the tables in the drive and 0.6 mm in the recovery, at
+/// most.
+#[test]
+fn the_rower_centre_tables_are_the_posed_body() {
+    let (_, solver) = athlete();
+    // The distance from the posed body to the curve through the tables.
+    let off = |drive: bool, progress: f64, rate: f64| {
+        let share = drive_fraction(rate);
+        let cycle = if drive {
+            progress * share
+        } else {
+            share + progress * (1.0 - share)
+        };
+        let [bow, up] = rower_centre::rower_centre(cycle, share);
+        let posed = posed_centre(&solver, drive, progress, rate);
+        (bow - posed[0]).hypot(up - posed[1])
+    };
+    let last = (rower_centre::POINTS - 1) as f64;
+    let mut between = 0.0_f64;
+    let mut other_rates = [0.0_f64; 2];
+    for drive in [true, false] {
+        let table = if drive {
+            &rower_centre::DRIVE
+        } else {
+            &rower_centre::RECOVERY
+        };
+        for (at, point) in table.iter().enumerate() {
+            let posed = posed_centre(&solver, drive, at as f64 / last, rower_centre::TABLE_RATE);
+            assert!(
+                (posed[0] - point[0]).hypot(posed[1] - point[1]) < 1.0e-5,
+                "drive {drive}, point {at}: {posed:?} and {point:?}"
+            );
+        }
+        for at in 0..400 {
+            let progress = (f64::from(at) + 0.5) / 400.0;
+            between = between.max(off(drive, progress, rower_centre::TABLE_RATE));
+            for rate in [18.0, 24.0, 34.7, 40.0, 44.0] {
+                let worst = &mut other_rates[usize::from(drive)];
+                *worst = worst.max(off(drive, progress, rate));
+            }
+        }
+    }
+    let [recovery, drive] = other_rates;
+    println!(
+        "between the points {between:.6} m, at another rate {drive:.6} m in the drive and \
+         {recovery:.6} m in the recovery"
+    );
+    assert!(between < 1.0e-4, "{between}");
+    assert!(drive < 0.2e-3 && recovery < 0.7e-3, "{drive} {recovery}");
 }
