@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The course of each sport and the sport motion profiles.
+//! The course of each sport and the accents of the rig.
 //!
 //! A [`Course`] is a [`Route`], a scale and the offset of each [`Lane`]
 //! across the route. The target scale is 1: one metre on the screen for each
@@ -20,8 +20,10 @@
 //! The rig yaws to the tangent. The row rig turns π more, because the rower
 //! faces the stern.
 
+use noise::{NoiseFn, Perlin};
 use rowplay_core::models::Sport;
 use rowplay_core::replay::motion_graph::ReplayMotionGraph;
+use rowplay_core::replay::surge::rower_hull_pitch;
 
 use glam::DVec3;
 
@@ -39,39 +41,6 @@ pub(crate) const COURSE_LOOP_METERS: f64 = 1000.0;
 pub const LIVE_LOOP_RADIUS: f64 = 30.0;
 /// Radius of the comparison lane of the scaled loop in metres.
 pub const GHOST_LOOP_RADIUS: f64 = 26.0;
-
-/// The accent amplitudes of one sport.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SportProfile {
-    /// Bob amplitude in metres.
-    pub bob_amp: f64,
-    /// Surge amplitude in metres.
-    pub surge_amp: f64,
-    /// `true` if the rig rolls (only the shell).
-    pub roll: bool,
-}
-
-/// Returns the accent amplitudes of a sport.
-#[must_use]
-pub fn profile(sport: Sport) -> SportProfile {
-    match sport {
-        Sport::Rower => SportProfile {
-            bob_amp: 0.13,
-            surge_amp: 0.48,
-            roll: true,
-        },
-        Sport::Skierg => SportProfile {
-            bob_amp: 0.08,
-            surge_amp: 1.45,
-            roll: false,
-        },
-        Sport::Bike => SportProfile {
-            bob_amp: 0.03,
-            surge_amp: 0.0,
-            roll: false,
-        },
-    }
-}
 
 /// The lane of a participant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -420,10 +389,13 @@ pub enum CourseError {
 pub struct Accents {
     /// Vertical offset in metres.
     pub bob: f64,
-    /// Longitudinal offset in metres, negative along the rower's local z.
+    /// Offset along the rig's local z in metres on the screen. The rower
+    /// travels toward −z.
     pub surge: f64,
     /// Roll about the rig's local z in radians.
     pub roll: f64,
+    /// Pitch about the rig's local x in radians, positive with the bow up.
+    pub pitch: f64,
 }
 
 /// The part of the hull roll that buried blades remove
@@ -431,94 +403,78 @@ pub struct Accents {
 /// the roll sinks one blade and lifts the other during the drive.
 pub(crate) const BURIED_BLADE_ROLL_DAMPING: f64 = 0.8;
 
+/// The size of the roll noise (rad).
+///
+/// It gives a mean range of 1.7° in a stroke with the damping, the measured
+/// mean of a single (Loschner et al., ISBS, "The effect of boat orientation
+/// on boat drag", table). See `the_roll_has_the_measured_range`.
+const ROLL_SIZE: f64 = 0.0301;
+/// The periods of the roll noise in one stroke. No roll spectrum is
+/// published.
+const ROLL_CELLS: f64 = 2.0;
+
 /// The motion-graph channel values that make the accents.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct AccentCues {
-    /// The rower's `accents.vertical`, the skier's `accents.rebound`, zero
-    /// for the bike.
-    pub vertical: f64,
-    /// The `accents.surge` channel (zero for the bike).
-    pub surge: f64,
-    /// The rower's `contacts.bladeWater`, from 0 (clear) to 1 (buried).
-    pub blade_water: f64,
+    /// The vertical offset in metres.
+    pub bob: f64,
+    /// The pitch of the hull in radians (zero for the skier and the bike).
+    pub pitch: f64,
+    /// The part of the roll noise that stays, from 0 to 1 (zero for the
+    /// skier and the bike).
+    pub roll_share: f64,
 }
 
 impl AccentCues {
-    /// Returns the cues of one sampled motion graph.
+    /// Returns the cues of one sampled motion graph. The amplitudes of the
+    /// vertical movement are authored.
     #[must_use]
     pub fn from_graph(graph: &ReplayMotionGraph) -> Self {
         match graph {
             ReplayMotionGraph::Rower(graph) => Self {
-                vertical: graph.accents.vertical.value,
-                surge: graph.accents.surge.value,
-                blade_water: graph.contacts.blade_water.value,
+                bob: graph.accents.vertical.value * 0.13,
+                pitch: rower_hull_pitch(graph),
+                roll_share: 1.0 - BURIED_BLADE_ROLL_DAMPING * graph.contacts.blade_water.value,
             },
             ReplayMotionGraph::Skierg(graph) => Self {
-                vertical: graph.accents.rebound.value,
-                surge: graph.accents.surge.value,
-                blade_water: 0.0,
+                bob: graph.accents.rebound.value * 0.08,
+                ..Self::default()
             },
             ReplayMotionGraph::Bike(_) => Self::default(),
         }
     }
 }
 
-/// Returns the accents. `anim_phase` is the renderer's
-/// free clock ([`advance_anim_phase`]) and `cadence` is the stroke rate.
-/// Reduced motion gives zero.
+/// Returns the roll of the hull (rad) before the damping: smooth noise over
+/// the strokes. `noise` has the seed of the workout, thus the roll is a
+/// function of the replay time only.
+#[must_use]
+pub fn roll_noise(noise: &Perlin, strokes: f64) -> f64 {
+    // Gradient noise is zero at each corner of its grid, thus the line is
+    // between two rows of the grid.
+    ROLL_SIZE * noise.get([strokes * ROLL_CELLS, 0.5])
+}
+
+/// Returns the accents. `surge` is the displacement from the mean distance
+/// in metres on the screen, positive in the direction of travel, and `roll`
+/// is [`roll_noise`]. Reduced motion gives zero.
 #[must_use]
 pub fn accents(
     sport: Sport,
     cues: AccentCues,
-    anim_phase: f64,
-    cadence: f64,
+    surge: f64,
+    roll: f64,
     reduce_motion: bool,
 ) -> Accents {
-    let profile = profile(sport);
     if reduce_motion {
         return Accents::default();
     }
-    let bob = if profile.bob_amp == 0.0 {
-        0.0
-    } else {
-        cues.vertical * profile.bob_amp
-    };
-    let surge = if profile.surge_amp == 0.0 {
-        0.0
-    } else {
-        cues.surge * profile.surge_amp
-    };
-    let surge = if sport == Sport::Rower { -surge } else { surge };
-    let roll = if profile.roll {
-        let ambient = (anim_phase + cadence * 0.05).sin() * 0.035;
-        let stroke = cues.surge * 0.045;
-        let steadiness = 1.0 - BURIED_BLADE_ROLL_DAMPING * cues.blade_water;
-        (ambient + stroke) * steadiness
-    } else {
-        0.0
-    };
     Accents {
-        bob: finite(bob),
-        surge: finite(surge),
-        roll: finite(roll),
+        bob: finite(cues.bob),
+        surge: finite(if sport == Sport::Rower { -surge } else { surge }),
+        roll: finite(roll * cues.roll_share),
+        pitch: finite(cues.pitch),
     }
-}
-
-/// Moves the renderer's free phase forward
-/// (`animPhase += (2.4 + spm / 13) · dt`).
-#[must_use]
-pub fn advance_anim_phase(
-    anim_phase: f64,
-    spm: f64,
-    dt: f64,
-    playing: bool,
-    reduce_motion: bool,
-) -> f64 {
-    if !playing || reduce_motion || !dt.is_finite() || dt <= 0.0 {
-        return anim_phase;
-    }
-    let spm = if spm.is_finite() { spm } else { 0.0 };
-    anim_phase + (2.4 + spm / 13.0) * dt
 }
 
 fn finite(value: f64) -> f64 {
@@ -530,6 +486,8 @@ mod tests {
     use super::*;
     use crate::replay::route::{Continuation, RouteNode};
     use glam::DVec3;
+    use rowplay_core::replay::motion_graph::sample_motion_graph;
+    use rowplay_core::replay::stroke_model::fallback_stroke_pose;
     use std::f64::consts::{FRAC_PI_2, PI};
 
     fn place(sport: Sport, metres: f64) -> Placement {
@@ -687,61 +645,61 @@ mod tests {
     }
 
     #[test]
-    fn accents_scale_the_cues_by_the_sport_profile() {
+    fn the_surge_is_in_the_direction_of_travel() {
         let cues = AccentCues {
-            vertical: 0.5,
-            surge: 1.0,
-            blade_water: 0.0,
+            bob: 0.05,
+            pitch: 0.002,
+            roll_share: 0.5,
         };
-        let row = accents(Sport::Rower, cues, 0.0, 30.0, false);
-        assert!((row.bob - 0.065).abs() < 1e-12);
-        assert!((row.surge + 0.48).abs() < 1e-12, "rower surge is negative");
-        assert!((row.roll - ((1.5_f64).sin() * 0.035 + 0.045)).abs() < 1e-12);
-        let ski = accents(Sport::Skierg, cues, 0.0, 30.0, false);
-        assert!((ski.bob - 0.04).abs() < 1e-12);
-        assert!((ski.surge - 1.45).abs() < 1e-12);
-        assert_eq!(ski.roll, 0.0);
-        let bike = accents(Sport::Bike, cues, 0.0, 30.0, false);
-        assert!((bike.bob - 0.015).abs() < 1e-12);
-        assert_eq!(bike.surge, 0.0);
+        let row = accents(Sport::Rower, cues, 0.1, 0.02, false);
         assert_eq!(
-            accents(Sport::Rower, cues, 3.0, 30.0, true),
+            (row.bob, row.surge, row.roll, row.pitch),
+            (0.05, -0.1, 0.01, 0.002)
+        );
+        assert_eq!(accents(Sport::Skierg, cues, 0.1, 0.0, false).surge, 0.1);
+        assert_eq!(accents(Sport::Rower, cues, f64::NAN, 0.0, false).surge, 0.0);
+        assert_eq!(
+            accents(Sport::Rower, cues, 0.1, 0.02, true),
             Accents::default()
         );
     }
 
-    #[test]
-    fn buried_blades_steady_the_hull_roll() {
-        let clear = AccentCues {
-            vertical: 0.2,
-            surge: 0.6,
-            blade_water: 0.0,
-        };
-        let buried = AccentCues {
-            blade_water: 1.0,
-            ..clear
-        };
-        let half = AccentCues {
-            blade_water: 0.5,
-            ..clear
-        };
-        let free = accents(Sport::Rower, clear, 0.4, 28.0, false);
-        let steadied = accents(Sport::Rower, buried, 0.4, 28.0, false);
-        assert!((steadied.roll - free.roll * 0.2).abs() < 1e-15);
-        let partly = accents(Sport::Rower, half, 0.4, 28.0, false);
-        assert!((partly.roll - free.roll * 0.6).abs() < 1e-15);
-        assert_eq!((steadied.bob, steadied.surge), (free.bob, free.surge));
+    fn rower_cues(cycle: f64) -> AccentCues {
+        let pose = fallback_stroke_pose(Sport::Rower, cycle * 2.0 * PI, 30.0);
+        AccentCues::from_graph(&sample_motion_graph(Sport::Rower, &pose))
     }
 
     #[test]
-    fn the_anim_phase_only_advances_while_playing() {
-        assert_eq!(advance_anim_phase(1.0, 26.0, 0.1, false, false), 1.0);
-        assert_eq!(advance_anim_phase(1.0, 26.0, 0.1, true, true), 1.0);
-        let advanced = advance_anim_phase(1.0, 26.0, 0.1, true, false);
-        assert!((advanced - (1.0 + (2.4 + 2.0) * 0.1)).abs() < 1e-12);
-        assert_eq!(
-            advance_anim_phase(1.0, f64::NAN, 0.5, true, false),
-            1.0 + 2.4 * 0.5
-        );
+    fn buried_blades_steady_the_hull_roll() {
+        assert!((rower_cues(0.25).roll_share - 0.2).abs() < 1e-9);
+        assert!((rower_cues(0.75).roll_share - 1.0).abs() < 1e-9);
+    }
+
+    /// The mean range in a stroke is 1.7°. The noise has no jump, and it is
+    /// different for each workout.
+    #[test]
+    fn the_roll_has_the_measured_range() {
+        let noise = Perlin::new(1001);
+        let roll = |strokes: f64| {
+            (roll_noise(&noise, strokes) * rower_cues(strokes.fract()).roll_share).to_degrees()
+        };
+        let mut sum = 0.0;
+        for stroke in 0..400 {
+            let values = (0..=50).map(|i| roll(f64::from(stroke) + f64::from(i) / 50.0));
+            let (low, high) = values.fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+                (low.min(v), high.max(v))
+            });
+            sum += high - low;
+        }
+        let mean = sum / 400.0;
+        println!("mean roll range {mean:.3}");
+        assert!((mean - 1.7).abs() < 0.1, "{mean}");
+        let other = Perlin::new(1002);
+        assert_ne!(roll_noise(&noise, 10.3), roll_noise(&other, 10.3));
+        for step in 0..4000 {
+            let strokes = f64::from(step) * 0.005;
+            let change = roll_noise(&noise, strokes + 1e-6) - roll_noise(&noise, strokes);
+            assert!(change.abs() < 1e-6, "{strokes}");
+        }
     }
 }

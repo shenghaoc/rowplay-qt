@@ -21,8 +21,10 @@ pub mod race_result;
 pub mod rig_pose;
 pub mod rivals;
 pub mod row_equipment;
+pub mod rower_centre;
 pub mod ski_equipment;
 pub mod stroke_model;
+pub mod surge;
 pub mod theme;
 pub mod vector;
 pub mod wrist;
@@ -42,3 +44,4 @@ pub use stroke_model::{
     StrokePose, StrokeTimeline, build_stroke_timeline, catch_transitions, fallback_stroke_pose,
     reduced_motion, stroke_pose_at,
 };
+pub use surge::{Surge, rower_hull_pitch};

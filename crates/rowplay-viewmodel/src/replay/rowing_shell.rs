@@ -325,11 +325,15 @@ pub fn validate_rowing_shell(bytes: &[u8]) -> Result<RowingShell, AssetError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::replay::course::AccentCues;
     use crate::replay::pose::geometry::{ROW_GRIP_AFT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT};
+    use rowplay_core::models::Sport;
+    use rowplay_core::replay::motion_graph::sample_motion_graph;
     use rowplay_core::replay::row_equipment::{
         HULL_LENGTH, HULL_STERN, OARLOCK, SCULL_COLLAR_INSET, SCULL_GRIP_ANCHOR_FROM_END,
         SCULL_GRIP_LENGTH, SCULL_GRIP_RADIUS, SCULL_LEVER, SEAT_DATUM, SEAT_TOP, oarlock,
     };
+    use rowplay_core::replay::stroke_model::fallback_stroke_pose;
     use serde_json::json;
 
     fn shell_bytes() -> Vec<u8> {
@@ -796,6 +800,18 @@ mod tests {
         );
         for top in [bow_tip, stern_tip] {
             assert!(top > BOB, "{report}");
+        }
+        // The bob and the pitch together, over the stroke.
+        for step in 0..200 {
+            let phase = f64::from(step) / 200.0 * std::f64::consts::TAU;
+            for rate in [20.0, 30.0, 40.0] {
+                let pose = fallback_stroke_pose(Sport::Rower, phase, rate);
+                let cues = AccentCues::from_graph(&sample_motion_graph(Sport::Rower, &pose));
+                for (z, top) in [(lo, bow_tip), (hi, stern_tip)] {
+                    let height = top + cues.bob - z * cues.pitch;
+                    assert!(height > 0.0, "{step} at {rate} spm: {height:.4}; {report}");
+                }
+            }
         }
         for top in [bow_deck, stern_deck] {
             assert!(top - BOB > 0.04, "{report}");

@@ -237,6 +237,12 @@ impl ReplayState {
         self.speed
     }
 
+    /// Returns the distance curve over the logged time.
+    #[must_use]
+    pub(crate) fn curve(&self) -> &MonotoneCurve {
+        &self.curve
+    }
+
     /// Returns the playback time on the clock of the logged strokes (s). The
     /// playback starts at the end of the first logged stroke.
     #[must_use]
